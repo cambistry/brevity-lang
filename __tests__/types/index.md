@@ -42,13 +42,24 @@ i.bump!          // i <- Item.bump(i): an entry that takes the type and gives it
 y = i.label      // Item.label(i), on a cell only
 ```
 
-A one-field type presents itself as other types (`type_namespaces.test.js`):
+A type presents itself as other types. An `as` takes the type's value, which it destructures
+(`type_namespaces.test.js`):
 
 ```brevity
 type Lines(Text) {
-  as List[Text] = (text) -> Text.split(text, "\n")
+  as List[Text] = (lines) -> {
+    (text) = lines
+    Text.split(text, "\n")
+  }
+}
+type Point(Integer, Integer) {
+  as Text = (point) -> {
+    x, y = point
+    "#{x}, #{y}"
+  }
 }
 xs List[Text] = Lines("a\nb")   // through the List presentation
+t Text = Point(3, 4)             // "3, 4"
 (text) = Lines("a")              // the stored value
 ```
 

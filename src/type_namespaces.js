@@ -47,14 +47,15 @@ export function hoistTypeNamespaces(program) {
     if ((ns.nestedActors || []).length || (ns.types || []).length) {
       throw new Error(`${where[0].toUpperCase()}${where.slice(1)} holds functions only`);
     }
-    // `as T = (v) -> …`: a presentation of a one-field type's value as a T.
+    // `as T = (v) -> …`: a presentation of the type's value as a T.
     const presents = [];
     for (const c of ns.asClauses || []) {
-      const fields = t.fields || [];
-      if (fields.length !== 1) throw new Error(`'as ${c.targetType}' in ${where}: only a type of one field presents itself as another, and '${shown}' has ${fields.length}`);
       if (c.negated) throw new Error(`'as !${c.targetType}' in ${where}: a type presents itself as a type, not as anything but one`);
       const fn = c.expr;
-      if ((fn.params || []).length !== 1) throw new Error(`'as ${c.targetType}' in ${where} takes the type's value, one param: '(v) -> …'`);
+      const ps = fn.params || [];
+      if (ps.length !== 1 || ps[0].rest || ps[0].positional === false || (ps[0].type != null && ps[0].type !== shown)) {
+        throw new Error(`'as ${c.targetType}' in ${where} takes the type's value, one param: '(v) -> …'`);
+      }
       presents.push({ clause: c, fn });
     }
     const fieldNames = new Set((t.fields || []).map(f => f.name));
@@ -70,18 +71,16 @@ export function hoistTypeNamespaces(program) {
       entries.set(f.name, { fn: f, name: `${tag}__${f.name}` });
     }
     const owner = t.ownerClass ? byName.get(t.ownerClass) ?? fileActor : fileActor;
-    // Each presentation is a function of a value of the type: its one field, bound to
-    // the clause's param, then the clause's body. `presents` keeps the target type,
-    // encoded with the rest.
+    // Each presentation is a function of a value of the type, its param: the clause's
+    // body destructures it as any value. `presents` keeps the target type, encoded with
+    // the rest.
     const presentFns = presents.map(({ clause, fn }, k) => {
-      const param = fn.params[0];
-      const bind = { type: 'DestructureAssign', pattern: [{ positional: true, name: param.name, idx: 0, type: null }], source: { type: 'Identifier', name: '__v' } };
       const body = Array.isArray(fn.body)
-        ? [bind, ...asDeclBody(fn.body)]
-        : [bind, { type: 'Reply', fields: [{ expr: fn.expr, type: null, positional: true }], tailValue: true }];
+        ? asDeclBody(fn.body)
+        : [{ type: 'Reply', fields: [{ expr: fn.expr, type: null, positional: true }], tailValue: true }];
       return {
         type: 'FunctionDecl', name: `${tag}__as${k}`,
-        params: [{ name: '__v', type: shown, positional: true }],
+        params: [{ name: fn.params[0].name, type: shown, positional: true }],
         body,
         presents: { type: 'AsClause', targetType: clause.targetType, negated: false, written: String(clause.targetType) },
       };

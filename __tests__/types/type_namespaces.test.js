@@ -88,13 +88,29 @@ describe('a type namespace', () => {
   });
 });
 
-// A one-field type presents itself as other types: `as T = (v) -> …` takes its
-// stored value. A typed bind of another type reads through the matching one.
-describe('a one-field type presents itself', () => {
+// A type presents itself as other types: `as T = (v) -> …` takes the type's value,
+// which its body destructures. A typed bind of another type reads through the
+// matching one.
+describe('a type presents itself', () => {
   const script = `
     type Lines(Text) {
-      as List[Text] = (text) -> Text.split(text, ",")
-      as Integer = (text) -> Text.size(text)
+      as List[Text] = (lines) -> {
+        (text) = lines
+        Text.split(text, ",")
+      }
+      as Integer = (lines) -> {
+        (text) = lines
+        Text.size(text)
+      }
+    }
+    type Point(Integer, Integer) {
+      as Text = (point) -> {
+        x, y = point
+        "#{x}, #{y}"
+      }
+    }
+    type Span(from: Integer, to: Integer) {
+      as Integer = (span Span) -> span.to - span.from
     }
     @list = {
       xs List[Text] = Lines("a,b")
@@ -109,6 +125,15 @@ describe('a one-field type presents itself', () => {
       ls Lines = Lines("q")
       (text) = ls
       return text
+    }
+    @point = {
+      t Text = Point(3, 4)
+      return t
+    }
+    @span = {
+      s Span = Span(from: 2, to: 7)
+      k Integer = s
+      return k
     }
   `;
 
@@ -132,31 +157,54 @@ describe('a one-field type presents itself', () => {
       { output: { id: '1', re: ['q'], ty: ['Text'], to: 'c' } },
     );
   });
+
+  it('a type of several positional fields', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'point', from: 'c' } },
+      { output: { id: '1', re: ['3, 4'], ty: ['Text'], to: 'c' } },
+    );
+  });
+
+  it('a type of named fields, its param typed', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'span', from: 'c' } },
+      { output: { id: '1', re: [5], ty: ['Integer'], to: 'c' } },
+    );
+  });
 });
 
-describe('a one-field type presents itself — compile errors', () => {
+describe('a type presents itself — compile errors', () => {
   it('no presentation as the bind\'s type', () => {
     expect(() => compileSource(`
       type Lines(Text) {
-        as Integer = (text) -> Text.size(text)
+        as Integer = (lines) -> 1
       }
       @go = { b Boolean = Lines("a"); return b }
     `)).toThrow("'b': 'Lines' presents itself as 'Integer', not as the type 'b' is declared with");
   });
 
-  it('a type of more than one field', () => {
-    expect(() => compileSource(`
-      type Pair(Integer, Integer) {
-        as Integer = (a) -> a
-      }
-      @go = () -> 1
-    `)).toThrow("'as Integer' in the block of 'type Pair': only a type of one field presents itself as another, and 'Pair' has 2");
-  });
-
-  it('a presentation takes the value', () => {
+  it('a presentation takes the value: not no param', () => {
     expect(() => compileSource(`
       type Lines(Text) {
         as Integer = () -> 1
+      }
+      @go = () -> 1
+    `)).toThrow("'as Integer' in the block of 'type Lines' takes the type's value, one param: '(v) -> …'");
+  });
+
+  it('a presentation takes the value: not two params', () => {
+    expect(() => compileSource(`
+      type Pair(Integer, Integer) {
+        as Integer = (a, b) -> 1
+      }
+      @go = () -> 1
+    `)).toThrow("'as Integer' in the block of 'type Pair' takes the type's value, one param: '(v) -> …'");
+  });
+
+  it('a presentation takes the value: not a param of another type', () => {
+    expect(() => compileSource(`
+      type Lines(Text) {
+        as Integer = (text Text) -> 1
       }
       @go = () -> 1
     `)).toThrow("'as Integer' in the block of 'type Lines' takes the type's value, one param: '(v) -> …'");

@@ -45,3 +45,12 @@ Out of scope:
 - Destructuring in a param list (`as Text = (x Integer, y Integer) -> …`):
   `a-function-takes-its-params-from-part-of-an-input-object`.
 - Writes: a type's block has no `set` (`a-type-s-block-declares-no-set`, landed before this).
+
+**Done (2026-11-28):** an `as` in a type's block takes one param, the type's value, and its body
+destructures it; the one-field restriction is gone (src/type_namespaces.js). No param, more than
+one, a named or rest param, or a param typed other than the type is a compile error. Tests in
+`__tests__/types/type_namespaces.test.js` ("a type presents itself": Lines, `Point(3, 4)` as
+Text, `Span(from:, to:)` as Integer); `__tests__/types/index.md` follows. Reading a one-field
+type's value with a typed bind (`text Text = lines`) is
+`a-type-s-value-is-read-by-under-destructure-unless-it-presents-as`
+(`notes/a-type-s-value-under-destructure-and-as-2026-11-28.md`).
