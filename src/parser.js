@@ -3846,8 +3846,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     if (!isRefDecl && typeof typeName === 'string' && /[-=~]>/.test(typeName) && (emptyList || emptyFunction)) {
       take(); take(); if (emptyFunction) take();
       functionNames.add(name);
-      if (onEmptyClauses) onEmptyClauses(name);
-      else body.push(AST.assign(name, Object.assign(AST.functionNode([], []), { emptyOverload: true })));
+      if (onEmptyClauses) onEmptyClauses(name, typeName);
+      else body.push(AST.assign(name, Object.assign(AST.functionNode([], []), { emptyOverload: true, declaredType: typeName })));
       return;
     }
     let value;
@@ -5492,7 +5492,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         }
       } else if (isTypedAssignStart()) {
         // Top-level typed assignment: name : Type = expr
-        parseTypedAssign(constructorBody, { onEmptyClauses: (name) => functions.push(AST.functionDecl(name, [], [], { emptyOverload: true })) });
+        parseTypedAssign(constructorBody, { onEmptyClauses: (name, declaredType) => functions.push(Object.assign(AST.functionDecl(name, [], [], { emptyOverload: true }), { declaredType })) });
       } else if (isBareTypeDeclStart()) {
         // Top-level bare type declaration: name Type
         const name = take().value;

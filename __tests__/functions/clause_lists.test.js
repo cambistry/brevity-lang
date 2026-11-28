@@ -213,3 +213,43 @@ describe('clause lists — a clause body is checked', () => {
     `)).toThrow("Cannot bind 't Text' to 'x', which is Integer");
   });
 });
+
+// A name declared with a function type keeps it: what's bound to it, and each clause
+// `<<` appends after an empty `[]` or `Function()`, takes what the type takes and
+// gives what it gives.
+describe('a function type is kept by its clauses — compile errors', () => {
+  it('a clause appended to a typed []', () => {
+    expect(() => compileSource(`
+      shape (Integer) -> (Text) = []
+      shape << (n Integer) -> 1
+      @go = () -> 1
+    `)).toThrow("'shape' is declared (Integer) -> (Text), and this function is (Integer) -> (Integer)");
+  });
+
+  it('a clause appended to Function()', () => {
+    expect(() => compileSource(`
+      shape (Integer) -> (t: Text) = Function()
+      shape << (n Integer) -> "n"
+      @go = () -> 1
+    `)).toThrow("'shape' is declared (Integer) -> (t: Text), and this function is (Integer) -> (Text)");
+  });
+
+  it('a clause appended in a body', () => {
+    expect(() => compileSource(`
+      @go = (k Integer) {
+        f (Integer) -> (Text) = []
+        f << (n Text) -> "l"
+        return 1
+      }
+    `)).toThrow("'f' is declared (Integer) -> (Text), and this function is (Text) -> (Text)");
+  });
+
+  it('a function bound to the type', () => {
+    expect(() => compileSource(`
+      @go = (k Integer) {
+        f (Integer) -> (Text) = (n Integer) -> 1
+        return 1
+      }
+    `)).toThrow("'f' is declared (Integer) -> (Text), and this function is (Integer) -> (Integer)");
+  });
+});

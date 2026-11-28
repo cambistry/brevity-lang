@@ -1610,6 +1610,7 @@ function validateProgram(ast, options = {}) {
   markOuterReads(ast);
   markFieldTypes(ast);
   markCallResultTypes(ast);
+  checkFunctionTypeClauses(ast, actorByName);
   // ── A constructor block reads a cell only below its declaration ──────
   checkInitOrder(ast);
   // Last, so every check above reads `as` as written.
@@ -4553,6 +4554,73 @@ function checkAnnotationCovers(s, label, { alternatives, orSelf, opaque }, actor
       }
     }
     if (orSelf) throw new Error(`Cannot destructure '${key}' from '${label}()' — some of its paths return self`);
+  }
+}
+
+// A name declared with a function type: each function bound to it or appended to it
+// with `<<` fits the type. Its params take what the type takes, and each of its replies
+// is one the type gives. An empty `[]` or `Function()` keeps the declared type
+// (`declaredTypeEnc`) for the clauses appended after it.
+function checkFunctionTypeClauses(ast, actorByName) {
+  // An entry list as slots: positional items, then the named entries of an object.
+  const slotsOf = (list) => {
+    const slots = [];
+    for (const e of list || []) {
+      if (e && typeof e === 'object' && !Array.isArray(e) && !('%or' in e) && !('%opt' in e) && !('%fn' in e) && !('%t' in e)) {
+        for (const [name, typeEnc] of Object.entries(e)) slots.push({ name, typeEnc });
+      } else slots.push({ name: null, typeEnc: e });
+    }
+    return slots;
+  };
+  const overlaps = (a, b) => a === undefined || b === undefined || mentionsAnythingEnc(a) || mentionsAnythingEnc(b)
+    || assignableEnc(a, b, actorByName) !== false || assignableEnc(b, a, actorByName) !== false;
+  const sameSlots = (got, want, fits) => got.length === want.length
+    && got.every((g, i) => (g.name ?? null) === (want[i].name ?? null) && fits(g.typeEnc, want[i].typeEnc));
+  const paramsOf = (fn) => (fn.params || []).filter(p => !p.rest).map(p => ({ name: p.positional === false ? (p.key ?? p.name) : null, typeEnc: p.typeEnc }));
+  // A lambda's `-> expr` is its one reply.
+  const repliesOf = (fn) => returnShapes(Array.isArray(fn.body) ? fn : { ...fn, body: [{ type: 'Reply', fields: [{ expr: fn.expr, positional: true, type: null }], tailValue: true }] }, fnOuterTypes(fn));
+  const into = (g, w) => g === undefined || w === undefined || mentionsAnythingEnc(g) || mentionsAnythingEnc(w) || assignableEnc(g, w, actorByName) !== false;
+  const fitsSig = (fn, sig) => {
+    if (!sameSlots(paramsOf(fn), slotsOf(sig.args), overlaps)) return false;
+    const { alternatives, orSelf, opaque } = repliesOf(fn);
+    if (opaque || orSelf) return true;
+    const want = slotsOf(sig.re);
+    return alternatives.every(alt => sameSlots(alt, want, into));
+  };
+  const showSlots = (slots) => `(${slots.map(x => (x.name ? `${x.name}: ` : '') + (x.typeEnc === undefined ? 'Anything' : shown(x.typeEnc))).join(', ')})`;
+  const check = (name, typeEnc, fn) => {
+    const sigs = typeEnc?.['%fn'];
+    if (!Array.isArray(sigs) || !fn) return;
+    if (!sigs.some(sig => fitsSig(fn, sig))) {
+      const { alternatives } = repliesOf(fn);
+      const gives = alternatives.length ? alternatives.map(showSlots).join(' | ') : '()';
+      throw new Error(`'${name}' is declared ${shown(typeEnc)}, and this function is ${showSlots(paramsOf(fn))} -> ${gives}`);
+    }
+  };
+  const visitBody = (list) => {
+    if (!Array.isArray(list)) return;
+    const declared = new Map();
+    for (const s of list) {
+      if (!s || typeof s !== 'object') continue;
+      if (s.type === 'Assign' && s.value?.type === 'Function') {
+        if (s.value.emptyOverload && s.value.declaredTypeEnc !== undefined) declared.set(s.name, s.value.declaredTypeEnc);
+        else if (s.value.overloadMode === 'append' && declared.has(s.name)) check(s.name, declared.get(s.name), s.value);
+      }
+      if (s.type === 'TypedAssign' && s.value?.type === 'Function') check(s.name, s.typeNameEnc, s.value);
+    }
+  };
+  const walk = (node) => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) { visitBody(node); node.forEach(walk); return; }
+    for (const [k, v] of Object.entries(node)) if (k !== 'loc' && v && typeof v === 'object') walk(v);
+  };
+  for (const actor of ast.actors || []) {
+    const declared = new Map();
+    for (const f of actor.functions || []) {
+      if (f.emptyOverload && f.declaredTypeEnc !== undefined) declared.set(f.name, f.declaredTypeEnc);
+      else if (f.overloadMode === 'append' && declared.has(f.name)) check(f.name, declared.get(f.name), f);
+    }
+    walk(actor);
   }
 }
 
