@@ -213,7 +213,7 @@ describe('subclass interface — ^ forms', () => {
   });
 
   it('a param type ending in a bare `|` is an error', () => {
-    expect(() => parseInterface('{\n  Text *(Node |) -> {}\n}')).toThrow("In '(Node |)': Unexpected token in a type: PIPE ''");
+    expect(() => parseInterface('{\n  Text *(Node |) -> {}\n}')).toThrow("In '(Node |)': Unexpected token in a type: PIPE");
   });
 });
 

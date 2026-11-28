@@ -198,12 +198,34 @@ function parseProgram(tokensIn, options) {
 // (`;` lexes as NEWLINE). Consuming one is using it.
 const STRUCTURAL_TOKENS = new Set(['NEWLINE', 'BLOCK_SEP', 'DIVIDER', 'LPAREN', 'RPAREN', 'LBRACE', 'RBRACE', 'LBRACKET', 'RBRACKET', 'COMMA']);
 
+// A token as an error shows it: its type, and its text when it has one.
+// The last token an error showed: the error is about it, so it gives the line.
+let lastShown = null;
+function shownToken(t) {
+  lastShown = t ?? null;
+  if (!t) return 'end of input';
+  if (t.type === 'EOF') return 'end of input';
+  return t.value !== undefined && t.value !== null && t.value !== '' ? `${t.type} '${t.value}'` : t.type;
+}
+
 function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = null, typeNamesRead = null, remotes = null } = {}) {
   const { tokens: joined, written: ownCellWrites } = joinOwnCellWrites(tokensIn);
   // A pass may splice tokens in (`|>`), so it owns its array.
   let tokens = foldSelfClass(joined).slice();
   const fileTokens = tokens;
   let pos = 0;
+  // An error met while reading the tokens names the line it was met on, unless it
+  // names one already: the failing token's.
+  const atToken = (read) => {
+    lastShown = null;
+    try { return read(); } catch (e) {
+      if (e instanceof Error && e.line === undefined && !/\(line \d+\)/.test(e.message)) {
+        const line = lastShown?.line ?? (tokens[pos] ?? tokens[pos - 1])?.line;
+        if (line !== undefined) { e.message += ` (line ${line})`; e.line = line; }
+      }
+      throw e;
+    }
+  };
   // A name's node keeps the line it was read on (`loc`), for the errors about it
   // (src/names.js). Passes that walk the tree skip `loc`.
   const located = (make) => (...args) => {
@@ -446,12 +468,12 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   };
   const expectListSeparator = (open, what) => {
     if (pos === open || peek().type === 'COMMA' || LIST_SEPARATORS.has(tokens[pos - 1]?.type)) return;
-    throw new Error(`Expected ',' between ${what}, got ${peek().type} '${peek().value || ''}'`);
+    throw new Error(`Expected ',' between ${what}, got ${shownToken(peek())}`);
   };
   // A lineal header's params are one per line, or separated by commas.
   const expectParamSeparator = () => {
     if (['NEWLINE', 'BLOCK_SEP', 'COMMA', 'EQUALS', 'LPAREN'].includes(tokens[pos - 1]?.type)) return;
-    throw new Error(`Expected a line break or ',' between params, got ${peek().type} '${peek().value || ''}'`);
+    throw new Error(`Expected a line break or ',' between params, got ${shownToken(peek())}`);
   };
   const LIST_OPENERS = new Set(['COMMA', 'LPAREN', 'LBRACE', 'LBRACKET', 'EQUALS']);
   const expectItemBeforeComma = (open, what) => {
@@ -465,12 +487,12 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   const expectEntryEnd = (last, ends, what) => {
     if (last < 0 || pos === last) return;
     if (ENTRY_SEPARATORS.has(tokens[pos - 1]?.type) || ENTRY_SEPARATORS.has(peek().type) || ends()) return;
-    throw new Error(`Expected a line break or ',' between ${what}, got ${peek().type} '${peek().value || ''}'`);
+    throw new Error(`Expected a line break or ',' between ${what}, got ${shownToken(peek())}`);
   };
   const expectStatementEnd = (last, ends) => {
     if (inAttrBlock || last < 0 || pos === last) return;
     if (STATEMENT_SEPARATORS.has(tokens[pos - 1]?.type) || STATEMENT_SEPARATORS.has(peek().type) || ends()) return;
-    throw new Error(`Expected a line break or ';' after a statement, got ${peek().type} '${peek().value || ''}'`);
+    throw new Error(`Expected a line break or ';' after a statement, got ${shownToken(peek())}`);
   };
   // `return` is the explicit value-return keyword. `->` is the lambda /
   // body-opener arrow; standing on its own where a statement is expected, it is
@@ -721,7 +743,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   function expect(type, value) {
     const tok = take();
     if (tok.type !== type || (value !== undefined && tok.value !== value)) {
-      throw new Error(`Expected ${type}${value ? ` '${value}'` : ''}, got ${tok.type} '${tok.value}'`);
+      throw new Error(`Expected ${type}${value ? ` '${value}'` : ''}, got ${shownToken(tok)}`);
     }
     return tok;
   }
@@ -773,7 +795,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     }
     const tok = take();
     if (tok.type !== 'IDENT')
-      throw new Error(`Expected type name, got ${tok.type} '${tok.value || ''}'`);
+      throw new Error(`Expected type name, got ${shownToken(tok)}`);
     const typeName = tok.value;
     if (atTypeArg(pos)) {
       take(); // [
@@ -901,7 +923,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         // Unnamed type (single IDENT followed by comma/rparen)
         fields.push({ name: null, type: parseTypeNode() });
       } else {
-        throw new Error(`Expected type in object type, got ${peek().type} '${peek().value || ''}'`);
+        throw new Error(`Expected type in object type, got ${shownToken(peek())}`);
       }
     }
     expect('RPAREN');
@@ -937,7 +959,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         const name = take().value;
         args.push({ positional: true, expr: AST.identifier(name), type: null });
       } else {
-        throw new Error(`Unexpected token in an Object: ${peek().type} '${peek().value || ''}'`);
+        throw new Error(`Unexpected token in an Object: ${shownToken(peek())}`);
       }
     }
     expect('RPAREN');
@@ -1364,7 +1386,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     let separated = true;
     while (peek().type !== 'RPAREN' && peek().type !== 'EOF') {
       if (peek().type === 'NEWLINE' || peek().type === 'COMMA') { if (peek().type === 'COMMA') expectItemBeforeComma(undefined, 'the list'); consume(); separated = true; continue; }
-      if (!separated) throw new Error(`Expected ',' or a newline between params ${where}, got ${peek().type} '${peek().value || ''}'`);
+      if (!separated) throw new Error(`Expected ',' or a newline between params ${where}, got ${shownToken(peek())}`);
       const p = parseOneParam();
       if (p === null) break;
       ctorParams.push(p);
@@ -1422,7 +1444,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       if (skipListBreaks()) { separated = true; continue; }
       if (peek().type === 'COMMA') { expectItemBeforeComma(undefined, 'the list'); consume(); separated = true; continue; }
       if (!separated) {
-        throw new Error(`Expected ',' between params, got ${peek().type} '${peek().value || ''}'`);
+        throw new Error(`Expected ',' between params, got ${shownToken(peek())}`);
       }
       separated = false;
       if (peek().type === 'AT' && tokens[pos + 1]?.type === 'IDENT') {
@@ -1474,7 +1496,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     if (peek().type === 'KEYWORD' && (peek().value === 'true' || peek().value === 'false')) return AST.boolLiteral(take().value === 'true');
     if (peek().type === 'KEYWORD' && peek().value === 'null') { take(); return AST.nullLiteral(); }
     if (peek().type === 'LPAREN' && tokens[pos + 1]?.type === 'RPAREN') { consume(); consume(); return AST.objectLiteral([]); }
-    throw new Error(`Expected literal default value, got ${peek().type} '${peek().value || ''}'`);
+    throw new Error(`Expected literal default value, got ${shownToken(peek())}`);
   }
   function inferDefaultType(node) {
     if (node.type === 'IntLiteral') return 'Integer';
@@ -1600,7 +1622,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         const expr = parseExpr();
         pushExprOrBang(body, expr);
       } else {
-        throw new Error(`Unexpected token in while body: ${peek().type} '${peek().value || ''}'`);
+        throw new Error(`Unexpected token in while body: ${shownToken(peek())}`);
       }
     }
     return body;
@@ -1610,7 +1632,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     take(); // 'repeat'
     const next = peek();
     if (next.type !== 'KEYWORD' || (next.value !== 'while' && next.value !== 'until')) {
-      throw new Error(`Expected 'while' or 'until' after 'repeat', got ${next.type} '${next.value || ''}'`);
+      throw new Error(`Expected 'while' or 'until' after 'repeat', got ${shownToken(next)}`);
     }
     const negated = next.value === 'until';
     take(); // 'while' or 'until'
@@ -1667,7 +1689,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       const expr = parseExpr();
       pushExprOrBang(body, expr);
     } else {
-      throw new Error(`Unexpected token in while body: ${peek().type} '${peek().value || ''}'`);
+      throw new Error(`Unexpected token in while body: ${shownToken(peek())}`);
     }
     return AST.whileStatement(cond, body, negated);
   }
@@ -1956,7 +1978,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           expect('RPAREN');
         }
       } else {
-        throw new Error(`Unexpected token in a clause's head: ${peek().type} '${peek().value || ''}'`);
+        throw new Error(`Unexpected token in a clause's head: ${shownToken(peek())}`);
       }
       if (peek().type === 'COMMA' && lineMode) { take(); continue; }
       break;
@@ -2147,7 +2169,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     }
     // Reaching here means params parsed but no body marker (`->` consumed
     // above, or `{` handled by Path 1). The grammar requires one.
-    throw new Error(`Expected '->' or '{' after function params, got ${peek().type} '${peek().value || ''}'`);
+    throw new Error(`Expected '->' or '{' after function params, got ${shownToken(peek())}`);
   }
 
   function parseIfBranch() {
@@ -2390,7 +2412,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       // Attribute: name="value" or name={expr}
       if (atClass() || atBase()) tokens[pos] = { ...tokens[pos], type: 'IDENT' };
       if (peek().type !== 'IDENT') {
-        throw new Error(`Expected attribute name or '/>' in XML tag <${name}>, got ${peek().type} '${peek().value || ''}'`);
+        throw new Error(`Expected attribute name or '/>' in XML tag <${name}>, got ${shownToken(peek())}`);
       }
       const attrName = take().value;
       expect('EQUALS');
@@ -2492,7 +2514,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   function parseCatchExpr() {
     // 'catch' keyword has just been consumed by parsePrimary's tok-consume.
     if (peek().type !== 'HASH_IDENT') {
-      throw new Error(`Expected #label after 'catch', got ${peek().type} '${peek().value ?? ''}'`);
+      throw new Error(`Expected #label after 'catch', got ${shownToken(peek())}`);
     }
     const labelTok = take();
     const labelName = '#' + labelTok.value;
@@ -2631,7 +2653,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     }
     const next = peek();
     if (next.type === 'DOT' || next.type === 'DCOLON' || next.type === 'EQUALS' || next.type === 'SET' || next.type === 'UPDATE') {
-      throw new Error(`Unexpected token in expression: ${next.type} '${next.value ?? ''}'`);
+      throw new Error(`Unexpected token in expression: ${shownToken(next)}`);
     }
     const args = next.type === 'LPAREN' ? parseCallArgs() : null;
     return { type: 'SuperCall', layer, args, ...(tok.loc && { loc: tok.loc }) };
@@ -2892,7 +2914,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         // `self` as a value: the actor's own address, `#<:>`.
         result = AST.selfValue();
       } else {
-        throw new Error(`Unexpected token in expression: ${tok.type} '${tok.value}'`);
+        throw new Error(`Unexpected token in expression: ${shownToken(tok)}`);
       }
     }
     while (peek().type === 'LPAREN') {
@@ -3792,7 +3814,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       if (isRHSObjectLiteralTerminator()) break;
       if (peek().type === 'COMMA') { expectItemBeforeComma(undefined, 'the list'); consume(); continue; }
       // An element follows a comma.
-      if (args.length && tokens[pos - 1]?.type !== 'COMMA') throw new Error(`Expected ',' between elements, got ${peek().type} '${peek().value || ''}'`);
+      if (args.length && tokens[pos - 1]?.type !== 'COMMA') throw new Error(`Expected ',' between elements, got ${shownToken(peek())}`);
       const elem = parseRHSObjectElem();
       if (elem === null) break;
       args.push(elem);
@@ -4507,7 +4529,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     if (opTok.type === 'IDENT' || opTok.type === 'KEYWORD') {
       op = opTok.value;
     } else {
-      throw new Error(`Expected op name after '@', got ${opTok.type} '${opTok.value}'`);
+      throw new Error(`Expected op name after '@', got ${shownToken(opTok)}`);
     }
     declCtx = declFor('@' + op);
 
@@ -4885,7 +4907,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       if (peek().type === 'NEWLINE' || peek().type === 'COMMA') { if (peek().type === 'COMMA') expectItemBeforeComma(undefined, 'the list'); consume(); continue; }
       // An entry is named: `@name` or `name`, a keyword among them (`@set`).
       const entryName = () => {
-        if (peek().type !== 'IDENT' && peek().type !== 'KEYWORD') throw new Error(`Expected a name for the entry, got ${peek().type} '${peek().value}'`);
+        if (peek().type !== 'IDENT' && peek().type !== 'KEYWORD') throw new Error(`Expected a name for the entry, got ${shownToken(peek())}`);
         return take().value;
       };
       let methodName;
@@ -4939,7 +4961,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         }
         expect('RPAREN');
       }
-      if (!['NEWLINE', 'COMMA', 'RBRACE'].includes(peek().type)) throw new Error(`Unexpected ${peek().type} '${peek().value || ''}' after '${methodName}' in an interface`);
+      if (!['NEWLINE', 'COMMA', 'RBRACE'].includes(peek().type)) throw new Error(`Unexpected ${shownToken(peek())} after '${methodName}' in an interface`);
       constraint[methodName] = { params, returns };
     }
     expect('RBRACE');
@@ -4957,7 +4979,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     while (peek().type !== 'RPAREN' && peek().type !== 'EOF') {
       if (peek().type === 'NEWLINE' || peek().type === 'COMMA') { if (peek().type === 'COMMA') expectItemBeforeComma(undefined, 'the list'); consume(); separated = true; continue; }
       if (!separated) {
-        throw new Error(`Expected ',' or a newline between params, got ${peek().type} '${peek().value || ''}'`);
+        throw new Error(`Expected ',' or a newline between params, got ${shownToken(peek())}`);
       }
       separated = false;
       if (peek().type === 'IDENT' && tokens[pos + 1]?.type === 'LBRACE') {
@@ -5818,7 +5840,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         pushValueStatement();
       } else {
         if (isActorKw(peek()) && tokens[pos + 1]?.type === 'LBRACE') throw new Error(WHOLE_FILE_ACTOR_MSG);
-        throw new Error(`Unexpected token at top level: ${peek().type} '${peek().value || ''}'`);
+        throw new Error(`Unexpected token at top level: ${shownToken(peek())}`);
       }
     }
     if (fileNewStop !== null) stopAtBlankLine = fileNewStop;
@@ -6708,6 +6730,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     throw new Error(`file-level class header requires a body — use '*( ... ) { ... }' or a lineal header`);
   }
 
+  // A type read from a document's text has no source line to name.
   if (typeOnly) {
     skipNewlines();
     // A leading `*` marks a cell, unless it opens a constructor profile.
@@ -6717,12 +6740,13 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       : star ? TT.cell(parseTypeNode())
       : parseTypeNode();
     skipNewlines();
-    if (peek().type !== 'EOF') throw new Error(`Unexpected token in a type: ${peek().type} '${peek().value || ''}'`);
+    if (peek().type !== 'EOF') throw new Error(`Unexpected token in a type: ${shownToken(peek())}`);
     checkTokensAccounted();
     if (typeTree) return node;
     return node.k === 'cell' ? renderType(node.type) : renderType(node);
   }
 
+  atToken(() => {
   while (peek().type !== 'EOF') {
     skipBlanks();
     if (peek().type === 'EOF') break;
@@ -6839,9 +6863,10 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       // Promote nested actor definitions to top-level actors
       actors.push(...nestedActors);
     } else {
-      throw new Error(`Unexpected token at top level: ${peek().type} '${peek().value || ''}'`);
+      throw new Error(`Unexpected token at top level: ${shownToken(peek())}`);
     }
   }
+  });
 
   actors.push(...hoistedClasses);
   resolveUseExprs();

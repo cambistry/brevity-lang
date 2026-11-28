@@ -42,7 +42,7 @@ describe('every token is used', () => {
 
   it('a token read and dropped at the file level is a parser bug', async () => {
     const parse = await parserWith(
-      "      throw new Error(`Unexpected token at top level: ${peek().type} '${peek().value || ''}'`);",
+      "      throw new Error(`Unexpected token at top level: ${shownToken(peek())}`);",
       '      consume();');
     expect(() => parse(tokenize('**\n@get = () -> 1\n'))).toThrow("Parser bug: STARSTAR '**' (token 0, line 1) was read and dropped in the file");
   });
@@ -81,7 +81,7 @@ const box = (label) => `
 
 describe('input the parser dropped is an error', () => {
   it('`} : Type` after a public function body', () => {
-    expect(() => compileSource('@f = (a Integer) { return a } : Integer\n')).toThrow("Expected a line break or ';' after a statement, got COLON ''");
+    expect(() => compileSource('@f = (a Integer) { return a } : Integer\n')).toThrow("Expected a line break or ';' after a statement, got COLON");
   });
 
   it('`} as Type` after a public function body', () => {

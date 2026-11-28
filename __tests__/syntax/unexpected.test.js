@@ -22,7 +22,7 @@ describe('unexpected input', () => {
   });
 
   it('a leading `=`', () => {
-    expect(() => compileSource('=\n@get = () -> 1\n')).toThrow("Unexpected token at top level: EQUALS ''");
+    expect(() => compileSource('=\n@get = () -> 1\n')).toThrow("Unexpected token at top level: EQUALS");
   });
 
   it('two statements on one line', () => {
@@ -91,7 +91,7 @@ describe('unseparated input', () => {
   });
 
   it('a type declaration and the next one on its line', () => {
-    expect(() => compileSource('type Sink(n: Integer) @go = () -> 1\n')).toThrow("Expected a line break or ';' after a statement, got AT ''");
+    expect(() => compileSource('type Sink(n: Integer) @go = () -> 1\n')).toThrow("Expected a line break or ';' after a statement, got AT");
   });
 
   it('a type\'s fields with no comma', () => {
@@ -152,10 +152,38 @@ describe('a name with no `=`', () => {
   });
 
   it('a `[` after a space is not a subscript', () => {
-    expect(() => compileSource('@f = (xs List) -> result: xs [0]\n')).toThrow("Expected a line break or ';' after a statement, got LBRACKET ''");
+    expect(() => compileSource('@f = (xs List) -> result: xs [0]\n')).toThrow("Expected a line break or ';' after a statement, got LBRACKET");
   });
 
   it('two lists with no comma between', () => {
-    expect(() => compileSource('@f = () -> result: [[1, 2] [3]]\n')).toThrow("Expected ',' between list elements, got LBRACKET ''");
+    expect(() => compileSource('@f = () -> result: [[1, 2] [3]]\n')).toThrow("Expected ',' between list elements, got LBRACKET");
+  });
+});
+
+// A parse error names the line it was met on, and the token as it was written: its
+// type, and its text when it has some.
+describe('where a parse error is', () => {
+  it('names its line', () => {
+    expect(() => compileSource(`
+      @a = () -> 1
+      @b = { f(1 :columns) }
+    `)).toThrow("Expected ',' between args, got SIGIL 'columns' (line 3)");
+  });
+
+  it('shows a token with no text by its type alone', () => {
+    expect(() => compileSource(`
+      @a = {
+        x = (
+      }
+    `)).toThrow('Unexpected token in expression: NEWLINE (line 3)');
+  });
+
+  it('inside a body, on the line of the token it names', () => {
+    expect(() => compileSource(`
+      @go = {
+        i *Integer = 0
+        repeat while (i < 3) { grid }
+      }
+    `)).toThrow("Unexpected token in while body: IDENT 'grid' (line 4)");
   });
 });

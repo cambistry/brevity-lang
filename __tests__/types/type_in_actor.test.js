@@ -306,7 +306,7 @@ describe('reaching a type: errors', () => {
   });
 
   it('a type annotation with a dot', () => {
-    expect(() => compileSource(`${W}@go = (p W.X) -> 1\n`)).toThrow(/^Unexpected '\.' in type 'W\.X'$/);
+    expect(() => compileSource(`${W}@go = (p W.X) -> 1\n`)).toThrow(/^Unexpected '\.' in type 'W\.X' \(line 5\)$/);
   });
 
   it('a type as a value', () => {
@@ -326,6 +326,6 @@ describe('reaching a type: errors', () => {
   });
 
   it('`::Name (…)` in a class body', () => {
-    expect(() => compileSource('W = *{\n  ::X (n Integer)\n}\n')).toThrow(/^Unexpected '::'$/);
+    expect(() => compileSource('W = *{\n  ::X (n Integer)\n}\n')).toThrow(/^Unexpected '::' \(line \d+\)$/);
   });
 });

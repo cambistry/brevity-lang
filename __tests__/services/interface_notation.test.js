@@ -161,7 +161,7 @@ describe('service document — invalid forms are rejected', () => {
   });
 
   it('a definition that is no type', () => {
-    expect(() => parseInterface('{ val: *Integer }')).toThrow("Interface entry 'val': Expected type name, got COLON ''");
+    expect(() => parseInterface('{ val: *Integer }')).toThrow("Interface entry 'val': Expected type name, got COLON");
   });
 });
 
@@ -379,7 +379,7 @@ Coerced = Thing as *(a: Integer) -> { get () -> (value: Integer) }
   });
 
   it('::Name (…) in source is unrecognized syntax', () => {
-    expect(() => extract('::Point (x Integer, y Integer)\n@go = () -> 1\n')).toThrow(/^Unexpected '::'$/);
+    expect(() => extract('::Point (x Integer, y Integer)\n@go = () -> 1\n')).toThrow(/^Unexpected '::' \(line \d+\)$/);
   });
 
   it('lineal type declaration: type Name then fields', () => {
@@ -417,7 +417,7 @@ describe('service document — param and return fields', () => {
   });
 
   it('a param type that does not parse', () => {
-    expect(() => parseInterface('{ first (List[) -> (Element) }')).toThrow("In '(List[)': Expected type name, got EOF ''");
+    expect(() => parseInterface('{ first (List[) -> (Element) }')).toThrow("In '(List[)': Expected type name, got end of input");
   });
 
   it('a return type that does not parse', () => {
@@ -425,6 +425,6 @@ describe('service document — param and return fields', () => {
   });
 
   it('a setter type that does not parse', () => {
-    expect(() => parseInterface('{ set label (Text |) }')).toThrow("Interface entry 'set label': Unexpected token in a type: PIPE ''");
+    expect(() => parseInterface('{ set label (Text |) }')).toThrow("Interface entry 'set label': Unexpected token in a type: PIPE");
   });
 });
