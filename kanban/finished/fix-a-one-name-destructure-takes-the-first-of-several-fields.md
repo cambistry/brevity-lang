@@ -34,5 +34,20 @@ Expected:
 - `x, _ = v` keeps working at any arity: the `_` says it is a destructure.
 - Every target.
 
-Decide: where `v`'s shape isn't known at compile time (an `Object`, as above), whether the
-destructure fails at run time or is a compile error until the shape is known.
+Decision (2026-11-28): where `v`'s shape isn't known at compile time (an `Object`, a reply,
+a param typed `Object`), the check is at run time: one positional and no named fields binds,
+anything else fails where it's met. `Object` holds any shape by design, and `(x) = Object(7)`
+must stay writable. A value of a declared type, whose shape is known, is a compile error.
+
+## Done (2026-11-28)
+
+- `src/validate.js`: `(x) = v` of a declared type with more than one positional field, or any
+  named one, is a compile error naming both other spellings. `x, ... = v` is a prefix: the `...`
+  ends the pattern and is read off once the checks have run; elsewhere it is an error. A one-name
+  destructure is marked `sole`, and each target checks it where it runs (`_bvSole`, `bv_sole`).
+- Parser: a pattern ending in `...` is a destructure; a comma in a destructure is followed by a
+  name, so `(x,)` is a parse error.
+- `src/type_value_reads.js`: the under-destructure is a prefix, so it reads a type with named
+  fields beside the first.
+- Tests: `types/type_destructure`, `core_types/structure` (`posTrailing` is `posPrefix`, and
+  `(a,)` errors); seven tests respelled `(x) = v` of several fields as `x, ... = v`.

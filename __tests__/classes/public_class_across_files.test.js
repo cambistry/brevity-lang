@@ -646,7 +646,7 @@ describe('end to end: type values cross to and from a class in another file', ()
     @got = {
       w = Svc.W()
       p Svc::Point = w.get()
-      (x) = p
+      x, ... = p
       return x
     }
 

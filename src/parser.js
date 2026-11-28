@@ -3570,9 +3570,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
 
       if (peek().type === 'COMMA') {
         take();
-        // trailing comma — if next is terminator, we're done
-        if (paren && peek().type === 'RPAREN') break;
-        if (!paren && peek().type === 'EQUALS') break;
+        if ((paren && peek().type === 'RPAREN') || (!paren && peek().type === 'EQUALS')) {
+          throw new Error(`Expected a name after ',' in a destructure, got ${shownToken(peek())}`);
+        }
       } else {
         break;
       }
@@ -3702,7 +3702,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       let i = pos;
       while (i < tokens.length) {
         const t = tokens[i].type;
-        if (t === 'IDENT' || t === 'COMMA' || t === 'SIGIL' || t === 'COLON' || t === 'DISCARD') { i++; continue; }
+        if (t === 'IDENT' || t === 'COMMA' || t === 'SIGIL' || t === 'COLON' || t === 'DISCARD' || t === 'ELLIPSIS') { i++; continue; }
         break;
       }
       return tokens[i]?.type === 'EQUALS';
@@ -3718,7 +3718,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         let i = pos;
         while (i < tokens.length) {
           const t = tokens[i].type;
-          if (t === 'IDENT' || t === 'COMMA' || t === 'SIGIL' || t === 'COLON' || t === 'DISCARD') { i++; continue; }
+          if (t === 'IDENT' || t === 'COMMA' || t === 'SIGIL' || t === 'COLON' || t === 'DISCARD' || t === 'ELLIPSIS') { i++; continue; }
           break;
         }
         return tokens[i]?.type === 'EQUALS';

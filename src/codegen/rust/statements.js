@@ -997,6 +997,14 @@ function genRustTypedAssign(...args) {
 // `x Integer = f() + g()`, `return n: (a + b) as Integer`: arithmetic whose
 // operands have no type of their own (replies are Values) computes in the type
 // stated for it: a typed bind's, a reply field's, an attestation's.
+
+// A destructure's positional slot. `(x) = v` takes a value of one positional value and
+// nothing else (src/validate.js marks it sole).
+function posRead(obj, idx, s) {
+  if (s.sole) return `bv_sole(&${obj}, ${JSON.stringify(s.pattern[0].name)})`;
+  return `${obj}.positional.get(${idx}).cloned().unwrap_or_else(|| panic!("destructure: no positional value {}", ${idx}))`;
+}
+
 export function markExpectedTypes(node) {
   if (!node || typeof node !== 'object') return;
   if (Array.isArray(node)) { node.forEach(markExpectedTypes); return; }
@@ -1295,7 +1303,7 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
               const accessor = `${tempName}.named.get(${JSON.stringify(item.key)}).cloned().unwrap_or(Value::Null)`;
               lines.push(`${I}let ${mintRustSsa(item.name)}: ${rustType(item.typeEnc)} = ${convertFromValue(accessor, item.typeEnc)};`);
             } else if (item.positional) {
-              const accessor = `${tempName}.positional.get(${item.idx}).cloned().unwrap_or_else(|| panic!("destructure: no positional value {}", ${item.idx}))`;
+              const accessor = posRead(tempName, item.idx, s);
               lines.push(`${I}let ${mintRustSsa(item.name)}: ${rustType(item.typeEnc)} = ${convertFromValue(accessor, item.typeEnc)};`);
             }
           }
@@ -1312,7 +1320,7 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
               const accessor = `${tempName}.named.get(${JSON.stringify(item.key)}).cloned().unwrap_or(Value::Null)`;
               lines.push(`${I}let ${mintRustSsa(item.name)}: ${rustType(item.typeEnc)} = ${convertFromValue(accessor, item.typeEnc)};`);
             } else if (item.positional) {
-              const accessor = `${tempName}.positional.get(${item.idx}).cloned().unwrap_or_else(|| panic!("destructure: no positional value {}", ${item.idx}))`;
+              const accessor = posRead(tempName, item.idx, s);
               lines.push(`${I}let ${mintRustSsa(item.name)}: ${rustType(item.typeEnc)} = ${convertFromValue(accessor, item.typeEnc)};`);
             }
           }
@@ -1327,7 +1335,7 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
             const key = item.named ? item.name : item.key;
             const accessor = key !== undefined && !item.positional
               ? `${tempName}.named.get(${JSON.stringify(key)}).cloned().unwrap_or(Value::Null)`
-              : `${tempName}.positional.get(${item.idx}).cloned().unwrap_or_else(|| panic!("destructure: no positional value {}", ${item.idx}))`;
+              : posRead(tempName, item.idx, s);
             lines.push(item.typeEnc !== undefined
               ? `${I}let ${mintRustSsa(item.name)}: ${rustType(item.typeEnc)} = ${convertFromValue(accessor, item.typeEnc)};`
               : `${I}let ${mintRustSsa(item.name)} = ${accessor};`);
@@ -1415,7 +1423,7 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
           for (const item of s.pattern) {
             if (item.discard) continue;
             const accessor = item.positional
-              ? `${tempName}_s.positional.get(${item.idx}).cloned().unwrap_or_else(|| panic!("destructure: no positional value {}", ${item.idx}))`
+              ? posRead(`${tempName}_s`, item.idx, s)
               : `${tempName}_s.named.get(${JSON.stringify(item.key || item.name)}).cloned().unwrap_or(Value::Null)`;
             if (item.typeEnc !== undefined) {
               lines.push(`${I}let ${mintRustSsa(item.name)}: ${rustType(item.typeEnc)} = ${convertFromValue(accessor, item.typeEnc)};`);
@@ -1434,7 +1442,7 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
             const key = item.key !== undefined ? item.key : item.named ? item.name : null;
             const accessor = key !== null
               ? `${tempName}_s.named.get(${JSON.stringify(key)}).cloned().unwrap_or(Value::Null)`
-              : `${tempName}_s.positional.get(${item.idx || 0}).cloned().unwrap_or_else(|| panic!("destructure: no positional value {}", ${item.idx || 0}))`;
+              : posRead(`${tempName}_s`, item.idx || 0, s);
             if (item.typeEnc !== undefined) lines.push(`${I}let ${mintRustSsa(item.name)}: ${rustType(item.typeEnc)} = ${convertFromValue(accessor, item.typeEnc)};`);
             else lines.push(`${I}let ${mintRustSsa(item.name)} = ${accessor};`);
           }
@@ -1563,7 +1571,7 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
             const accessor = `${srcExpr}.named.get(${JSON.stringify(item.key)}).cloned().unwrap_or(Value::Null)`;
             lines.push(`${I}let ${mintRustSsa(item.name)}: ${rType} = ${convertFromValue(accessor, itemType)};`);
           } else if (item.positional) {
-            const accessor = `${srcExpr}.positional.get(${item.idx}).cloned().unwrap_or_else(|| panic!("destructure: no positional value {}", ${item.idx}))`;
+            const accessor = posRead(srcExpr, item.idx, s);
             lines.push(`${I}let ${mintRustSsa(item.name)}: ${rType} = ${convertFromValue(accessor, itemType)};`);
           }
         }

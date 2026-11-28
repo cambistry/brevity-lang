@@ -1276,7 +1276,7 @@ function isChainReceiver(ctx, obj) {
   return false;
 }
 
-export function genDestructureAssign(ctx, { pattern, source }, overrideSrc, indent = '        ') {
+export function genDestructureAssign(ctx, { pattern, source, sole }, overrideSrc, indent = '        ') {
   const src = overrideSrc !== undefined ? overrideSrc : genExpr(ctx, source);
   // Typed-value source: tagged object `{ __type, x, y }` — read fields by
   // name. Positional pattern items resolve to the type's declared field at
@@ -1318,7 +1318,7 @@ export function genDestructureAssign(ctx, { pattern, source }, overrideSrc, inde
     if (item.key !== undefined)
       return `\n${indent}const ${ssaName} = ${wrapList(named(item.key), item.typeEnc)};`;
     if (item.positional)
-      return `\n${indent}const ${ssaName} = ${wrapList(`_bvPositional(${src}, ${item.idx})`, item.typeEnc)};`;
+      return `\n${indent}const ${ssaName} = ${wrapList(sole ? `_bvSole(${src}, ${JSON.stringify(item.name)})` : `_bvPositional(${src}, ${item.idx})`, item.typeEnc)};`;
     return '';
   }).join('');
 }

@@ -668,6 +668,15 @@ function _bvAsTry(v, d) {
 }
 // A label's exit from inside a function (an over or reduce body), thrown to its catch.
 class _BvLabelExit { constructor(label, value) { this.label = label; this.value = value; } }
+// \`(x) = v\`: v holds one positional value and nothing else, or the destructure fails.
+function _bvSole(v, name) {
+  if (!v || !Array.isArray(v.positional) || v.positional.length !== 1 || Object.keys(v.named || {}).length > 0) {
+    const e = new Error('(' + name + ') = …: one name takes a value of one positional value and nothing else');
+    e.bvEx = e.message;
+    throw e;
+  }
+  return v.positional[0];
+}
 // A destructure's positional slot: the value has one there, or the destructure fails.
 function _bvPositional(v, i) {
   if (!v || !Array.isArray(v.positional) || v.positional.length <= i) throw new Error('destructure: no positional value ' + i);

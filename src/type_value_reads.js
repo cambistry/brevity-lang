@@ -63,13 +63,12 @@ export function lowerTypeValueReads(ast, decls, envOf) {
   };
 
   const call = (clause, arg) => ({ type: 'FunctionCallExpr', callee: { type: 'Identifier', name: clause.fn.name }, args: [arg], resultTypeEnc: clause.type });
-  // `x T = v` reading v's first field: `x' F, _, … = v`, then `x T = x'`.
+  // `x T = v` reading v's first field: `x' F, ... = v`, then `x T = x'`.
   const fieldRead = (name, t, value, read) => {
     const into = `__field${seq++}`;
     const pattern = [{ positional: true, name: into, idx: 0, typeEnc: read.field }];
-    for (let i = 1; i < read.arity; i++) pattern.push({ discard: true, idx: i });
     return [
-      { type: 'DestructureAssign', pattern, source: value },
+      { type: 'DestructureAssign', pattern, source: value, prefix: true },
       { type: 'TypedAssign', name, typeNameEnc: t, value: { type: 'Identifier', name: into } },
     ];
   };

@@ -1599,6 +1599,7 @@ function validateProgram(ast, options = {}) {
   checkTypeFieldAccess(ast);
   // ── Destructure on typed values: arity + declared-field checks ─────────
   checkTypeDestructure(ast);
+  lowerPrefixDestructures(ast);
   // ── Silent reference calls must precede the first reply-awaiting send ──
   checkSilentRefOrdering(ast);
   checkSilentCallForm(ast, remotesParsed);
@@ -2212,6 +2213,30 @@ function checkSilentRefOrdering(ast) {
 // may be pulled) but strict existence (referencing an undeclared field is an
 // error). Positional destructure may take at most N fields where N is the
 // count of positional fields; named destructure reaches named fields only.
+// `(x) = v`: a destructure of one positional name and nothing else, no `_` or `...`.
+export function isSoleDestructure(s) {
+  return s?.type === 'DestructureAssign' && !s.prefix && s.pattern?.length === 1 && s.pattern[0].positional && !s.pattern[0].discard && !s.pattern[0].spread;
+}
+
+// `x, ... = v`: a prefix of v, the rest left. The `...` comes last, and goes once the
+// checks have read it: the destructure is marked a prefix. `(x) = v` is marked sole.
+function lowerPrefixDestructures(ast) {
+  const visit = (n) => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) { n.forEach(visit); return; }
+    // `(x) = v` of a value whose shape isn't known here is checked where it runs.
+    if (isSoleDestructure(n)) n.sole = true;
+    if (n.type === 'DestructureAssign' && n.pattern?.length > 1 && n.pattern.some(i => i.spread)) {
+      const at = n.pattern.findIndex(i => i.spread);
+      if (at !== n.pattern.length - 1) throw new Error(`'...' ends a destructure: it takes what the names before it leave`);
+      n.pattern.pop();
+      n.prefix = true;
+    }
+    for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') visit(v);
+  };
+  visit(ast.actors);
+}
+
 function checkTypeDestructure(ast) {
   const typesByName = typesByAddress(ast);
   if (typesByName.size === 0) return;
@@ -2230,6 +2255,12 @@ function checkTypeDestructure(ast) {
     const tname = shown(t);
     const posCount = (decl.fields || []).filter(f => !f.named).length;
     const named = (decl.fields || []).filter(f => f.named);
+    // `(x) = v`: one name takes the one positional, of a value of nothing else.
+    if (isSoleDestructure(s) && (posCount !== 1 || named.length > 0)) {
+      const src = s.source?.type === 'Identifier' ? s.source.name : 'v';
+      const x = s.pattern[0].name;
+      throw new Error(`'(${x}) = ${src}': one name takes a value of one positional field and nothing else, and '${tname}' has ${posCount} positional field${posCount === 1 ? '' : 's'}${named.length ? ` and ${named.length} named` : ''}: write '${x}, ... = ${src}' for the first, or '${x} = ${src}' for the whole value`);
+    }
     for (const item of s.pattern) {
       if (item.discard || item.spread) continue;
       if (item.positional) {

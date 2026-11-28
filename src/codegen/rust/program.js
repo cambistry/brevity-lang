@@ -2108,6 +2108,13 @@ fn bv_as(v0: &Value, d: &Value, name: &str) -> Value {
     }
 }
 
+// (x) = v: v holds one positional value and nothing else, or the destructure fails.
+#[allow(dead_code)]
+fn bv_sole(o: &BvObject, name: &str) -> Value {
+    if o.positional.len() == 1 && o.named.is_empty() { return o.positional[0].clone(); }
+    panic!("{}", format!("bv_as:({}) = …: one name takes a value of one positional value and nothing else", name));
+}
+
 // An actor with no clause for the type replies with nothing.
 fn bv_as_reply(v: Value) -> Value {
     if v.is_null() { panic!("no as clause"); }

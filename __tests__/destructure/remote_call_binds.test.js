@@ -141,7 +141,7 @@ describe('destructured service member — bare read', () => {
 describe('reference-field callback — typed bind', () => {
   const fixture = `
     type Call(Integer, fn: (value: Integer) -> (Integer))
-    @go = (c: Call) { (arg) = c; out Integer = c.fn(arg); return a1: out }
+    @go = (c: Call) { arg, ... = c; out Integer = c.fn(arg); return a1: out }
   `;
   const run = (reply, expected) => expectBehavior(fixture,
     { input: { id: '50', op: [[{ c: [200, { fn: '#<caller:cb>' }] }], 'go'], 'ty': [[{ c: ':Call' }]], from: 'caller' } },

@@ -1,4 +1,4 @@
-import { expectBehavior } from '../helpers.js';
+import { expectBehavior, compileSource } from '../helpers.js';
 
 describe('structure — runtime', () => {
   const script = `
@@ -19,7 +19,8 @@ describe('structure — runtime', () => {
     @posTwo      = (...args) a, b = args;       return result: a
     @posIndex    = (...args) a = args[0];       return result: a
     @posParen    = (...args) (a, b) = args;     return result: a
-    @posTrailing = (...args) (a,) = args;       return result: a
+    @posPrefix   = (...args) a, ... = args;     return result: a
+    @posSole     = (...args) (a) = args;        return result: a
     @mixedThree  = (...args) a, b, :c = args;   return result: a
     @mixedParen  = (...args) (a, b, :c) = args; return result: c
     @keyMap      = (...args) a: x = args;       return result: x
@@ -139,8 +140,20 @@ describe('structure — runtime', () => {
     await expectBehavior(script, { input: { id: '6', op: [[5, 6], 'posParen'], 'ty': [['Integer', 'Integer']], from: 'c' } }, { output: { id: '6', re: [{ result: 5 }], to: 'c' } });
   });
 
-  it('Object destructuring — positional — trailing-comma paren form', async () => {
-    await expectBehavior(script, { input: { id: '7', op: [[11, 22], 'posTrailing'], 'ty': [['Integer', 'Integer']], from: 'c' } }, { output: { id: '7', re: [{ result: 11 }], to: 'c' } });
+  it('Object destructuring — positional — a, ... = args takes the first and leaves the rest', async () => {
+    await expectBehavior(script, { input: { id: '7', op: [[11, 22, { k: 3 }], 'posPrefix'], 'ty': [['Integer', 'Integer', { k: 'Integer' }]], from: 'c' } }, { output: { id: '7', re: [{ result: 11 }], to: 'c' } });
+  });
+
+  it('Object destructuring — positional — (a) = args takes the one positional value', async () => {
+    await expectBehavior(script, { input: { id: '7', op: [[11], 'posSole'], 'ty': [['Integer']], from: 'c' } }, { output: { id: '7', re: [{ result: 11 }], to: 'c' } });
+  });
+
+  it('Object destructuring — positional — (a) = args of more than one value fails', async () => {
+    await expectBehavior(script, { input: { id: '7', op: [[11, 22], 'posSole'], 'ty': [['Integer', 'Integer']], from: 'c' } }, { output: { id: '7', ex: { posSole: '(a) = …: one name takes a value of one positional value and nothing else' }, to: 'c' } });
+  });
+
+  it('Object destructuring — positional — (a) = args of a named value too fails', async () => {
+    await expectBehavior(script, { input: { id: '7', op: [[11, { k: 3 }], 'posSole'], 'ty': [['Integer', { k: 'Integer' }]], from: 'c' } }, { output: { id: '7', ex: { posSole: '(a) = …: one name takes a value of one positional value and nothing else' }, to: 'c' } });
   });
 
   it('Object destructuring — mixed — a, b, :c = args', async () => {
@@ -220,6 +233,17 @@ describe('structure — runtime', () => {
 // ═══════════════════════════════════════════════════════════════════════════════
 // Runtime errors (deferred)
 // ═══════════════════════════════════════════════════════════════════════════════
+
+describe('Object destructuring — compile errors', () => {
+  it('a comma in a destructure is followed by a name', () => {
+    expect(() => compileSource(`
+      @go = (...args) {
+        (a,) = args
+        return result: a
+      }
+    `)).toThrow();
+  });
+});
 
 describe('Object destructuring — runtime errors (deferred)', () => {
   it.skip('a, b, c = args — too many positionals is a runtime error', async () => {

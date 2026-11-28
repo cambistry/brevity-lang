@@ -29,9 +29,29 @@ describe('type destructure — runtime', () => {
       return rx: x, ry: y
     }
 
+    type One(Integer)
+
     @singlePositional = {
       p = Point(7, 8)
-      (x) = p
+      x, ... = p
+      return rx: x
+    }
+
+    @prefixOfMixed = {
+      m = Mixed(5, label: "a")
+      x, ... = m
+      return rx: x
+    }
+
+    @discardRest = {
+      p = Point(7, 8)
+      x, _ = p
+      return rx: x
+    }
+
+    @soleOfOne = {
+      o = One(9)
+      (x) = o
       return rx: x
     }
 
@@ -106,10 +126,31 @@ describe('type destructure — runtime', () => {
     );
   });
 
-  it('positional — (x) = p — single positional drops trailing fields', async () => {
+  it('positional — x, ... = p — the first positional, the rest left', async () => {
     await expectBehavior(script,
       { input: { id: '3', op: 'singlePositional', from: 'c' } },
       { output: { id: '3', 'ty': [{ rx: 'Integer' }], re: [{ rx: 7 }], to: 'c' } },
+    );
+  });
+
+  it('positional — x, ... = m — the rest takes named fields too', async () => {
+    await expectBehavior(script,
+      { input: { id: '3', op: 'prefixOfMixed', from: 'c' } },
+      { output: { id: '3', 'ty': [{ rx: 'Integer' }], re: [{ rx: 5 }], to: 'c' } },
+    );
+  });
+
+  it('positional — x, _ = p — a discard says it is a destructure', async () => {
+    await expectBehavior(script,
+      { input: { id: '3', op: 'discardRest', from: 'c' } },
+      { output: { id: '3', 'ty': [{ rx: 'Integer' }], re: [{ rx: 7 }], to: 'c' } },
+    );
+  });
+
+  it('positional — (x) = o — one name, a type of one positional field', async () => {
+    await expectBehavior(script,
+      { input: { id: '3', op: 'soleOfOne', from: 'c' } },
+      { output: { id: '3', 'ty': [{ rx: 'Integer' }], re: [{ rx: 9 }], to: 'c' } },
     );
   });
 
@@ -191,6 +232,39 @@ describe('type destructure — runtime', () => {
 });
 
 describe('type destructure — compile errors', () => {
+  it('one name takes a type of one positional field and nothing else: not several', () => {
+    expect(() => compileSource(`
+      type Point(Integer, Integer)
+      @go = {
+        p = Point(1, 2)
+        (x) = p
+        return result: x
+      }
+    `)).toThrow("'(x) = p': one name takes a value of one positional field and nothing else, and 'Point' has 2 positional fields: write 'x, ... = p' for the first, or 'x = p' for the whole value");
+  });
+
+  it('one name takes a type of one positional field and nothing else: not named ones', () => {
+    expect(() => compileSource(`
+      type N(Integer, k: Integer)
+      @go = {
+        n = N(1, k: 2)
+        (x) = n
+        return result: x
+      }
+    `)).toThrow("'(x) = n': one name takes a value of one positional field and nothing else, and 'N' has 1 positional field and 1 named: write 'x, ... = n' for the first, or 'x = n' for the whole value");
+  });
+
+  it('... ends a destructure', () => {
+    expect(() => compileSource(`
+      type Point(Integer, Integer)
+      @go = {
+        p = Point(1, 2)
+        x, ..., y = p
+        return result: x
+      }
+    `)).toThrow("'...' ends a destructure: it takes what the names before it leave");
+  });
+
   it('rejects positional destructure with more locals than fields', () => {
     expect(() => compileSource(`
       type Point(Integer, Integer)

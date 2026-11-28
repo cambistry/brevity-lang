@@ -1208,6 +1208,13 @@ function genErlMemberCallAwait(ctx, call, typeEnv, sCtx, I, lines) {
   return reVar;
 }
 
+// A destructure's positional slot. `(x) = v` takes a value of one positional value and
+// nothing else (src/validate.js marks it sole).
+function erlPosRead(pos, named, idx, s) {
+  if (s.sole) return `bv_sole(${pos}, ${named}, ${erlString(s.pattern[0].name)})`;
+  return `lists:nth(${idx + 1}, ${pos})`;
+}
+
 function genDestructureAssign(ctx, s, typeEnv, sCtx, ssaEnv, I, lines, stmtIdx) {
   // Destructured member call: :v = greet(name) → send + await response
   if (s.source.type === 'FunctionCallExpr' && s.source.callee?.type === 'Identifier' && ctx.destructuredMembers?.has(s.source.callee.name)) {
@@ -1273,7 +1280,7 @@ function genDestructureAssign(ctx, s, typeEnv, sCtx, ssaEnv, I, lines, stmtIdx) 
       } else if (item.key !== undefined) {
         lines.push(`${I}${varName} = maps:get(${erlString(item.key)}, ${tempName}_named, null),`);
       } else if (item.positional) {
-        lines.push(`${I}${varName} = lists:nth(${item.idx + 1}, ${tempName}_pos),`);
+        lines.push(`${I}${varName} = ${erlPosRead(`${tempName}_pos`, `${tempName}_named`, item.idx, s)},`);
       }
     }
   } else {
@@ -1302,7 +1309,7 @@ function genDestructureAssign(ctx, s, typeEnv, sCtx, ssaEnv, I, lines, stmtIdx) 
           } else if (item.key !== undefined) {
             lines.push(`${I}${varName} = maps:get(${erlString(item.key)}, ${prefix}_named, null),`);
           } else if (item.positional) {
-            lines.push(`${I}${varName} = lists:nth(${item.idx + 1}, ${prefix}_pos),`);
+            lines.push(`${I}${varName} = ${erlPosRead(`${prefix}_pos`, `${prefix}_named`, item.idx, s)},`);
           }
         }
       } else {
@@ -1325,7 +1332,7 @@ function genDestructureAssign(ctx, s, typeEnv, sCtx, ssaEnv, I, lines, stmtIdx) 
           } else if (item.key !== undefined) {
             lines.push(`${I}${varName} = maps:get(${erlString(item.key)}, ${prefix}_d_named, null),`);
           } else if (item.positional) {
-            lines.push(`${I}${varName} = lists:nth(${item.idx + 1}, ${prefix}_d_pos),`);
+            lines.push(`${I}${varName} = ${erlPosRead(`${prefix}_d_pos`, `${prefix}_d_named`, item.idx, s)},`);
           }
         }
       }

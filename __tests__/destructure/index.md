@@ -42,6 +42,22 @@ a, _, b = args
 
 Multiple `_` entries create no bindings.
 
+## Prefix and One Name
+
+`...` ends a destructure and leaves the rest, positional and named:
+
+```brevity
+a, ... = args            // the first positional, at any arity
+```
+
+One name takes a value of one positional value and nothing else. Of a declared type with more
+fields it is a compile error; of an Object, it fails where it runs:
+
+```brevity
+(a) = One(7)             // 7
+(a) = Point(1, 2)        // compile error: write `a, ... = p`, or `a = p` for the whole value
+```
+
 ## File-Level Dependency Destructure
 
 Dependency headers can destructure public members from a remote service:

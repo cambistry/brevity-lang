@@ -68,7 +68,7 @@ describe('type wire — inbound payload reconstruction', () => {
     await expectBehavior(`
       type Point(Integer, Integer)
       @get_x = (p: Point) {
-        (x) = p
+        x, ... = p
         return result: x
       }
     `,
@@ -91,7 +91,7 @@ describe('type wire — inbound payload reconstruction', () => {
     await expectBehavior(`
       type Game(? Boolean, ? turn: Integer)
       @read = (g: Game) {
-        (started) = g
+        started, ... = g
         return s: started ?? false, t: g.turn ?? 0
       }
     `,

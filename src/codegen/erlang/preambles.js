@@ -192,6 +192,9 @@ bv_as(V0, D, Name) ->
             no -> error({bv_as, <<"as ", Name/binary, ": got ", (bv_as_kind(V))/binary>>})
         end
     end.
+%% (x) = v: v holds one positional value and nothing else, or the destructure fails.
+bv_sole([V], M, _) when is_map(M), map_size(M) =:= 0 -> V;
+bv_sole(_, _, Name) -> error({bv_as, <<"("/utf8, Name/binary, ") = …: one name takes a value of one positional value and nothing else"/utf8>>}).
 %% A declared type's value that isn't a D: its first positional field, if that is one.
 bv_as_field_(#{<<"__type">> := _, <<"0">> := F}, D) -> bv_as_try(F, D);
 bv_as_field_(_, _) -> no.

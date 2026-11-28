@@ -12,7 +12,7 @@ describe('type coercion — typed assignment', () => {
       type Point(Integer, Integer)
       @go = {
         p Point = 1, 2
-        (x) = p
+        x, ... = p
         return result: x
       }
     `);
@@ -27,7 +27,7 @@ describe('type coercion — typed assignment', () => {
       type Point(Integer, Integer)
       @go = {
         p Point = 1, 2
-        (x) = p
+        x, ... = p
         return result: x
       }
     `,
