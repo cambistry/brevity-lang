@@ -1,3 +1,5 @@
+kanban/tickets/an-empty-clause-list-keeps-its-declared-type.md
+kanban/tickets/design-what-a-function-type-promises-of-a-list-bound-to-it.md
 kanban/tickets/a-cell-write-is-type-checked-like-a-bind.md
 kanban/tickets/an-entry-of-a-type-s-block-is-overloaded-with-append.md
 kanban/tickets/fix-a-one-name-destructure-takes-the-first-of-several-fields.md
