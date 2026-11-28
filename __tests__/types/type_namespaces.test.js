@@ -77,6 +77,81 @@ describe('a type namespace', () => {
   });
 });
 
+// A one-field type presents itself as other types: `self as T = (v) -> …` takes its
+// stored value. A typed bind of another type reads through the matching one.
+describe('a one-field type presents itself', () => {
+  const script = `
+    type Lines(Text) {
+      self as List[Text] = (text) -> Text.split(text, ",")
+      self as Integer = (text) -> Text.size(text)
+    }
+    @list = {
+      xs List[Text] = Lines("a,b")
+      return value: xs
+    }
+    @size = {
+      ls Lines = Lines("abc")
+      k Integer = ls
+      return k
+    }
+    @stored = {
+      ls Lines = Lines("q")
+      (text) = ls
+      return text
+    }
+  `;
+
+  it('as a List, through its List presentation', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'list', from: 'c' } },
+      { output: { id: '1', re: [{ value: ['a', 'b'] }], ty: [{ value: 'List[Text]' }], to: 'c' } },
+    );
+  });
+
+  it('as an Integer, from a name of the type', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'size', from: 'c' } },
+      { output: { id: '1', re: [3], ty: ['Integer'], to: 'c' } },
+    );
+  });
+
+  it('a destructure still reads the stored value', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'stored', from: 'c' } },
+      { output: { id: '1', re: ['q'], ty: ['Text'], to: 'c' } },
+    );
+  });
+});
+
+describe('a one-field type presents itself — compile errors', () => {
+  it('no presentation as the bind\'s type', () => {
+    expect(() => compileSource(`
+      type Lines(Text) {
+        self as Integer = (text) -> Text.size(text)
+      }
+      @go = { b Boolean = Lines("a"); return b }
+    `)).toThrow("'b': 'Lines' presents itself as 'Integer', not as the type 'b' is declared with");
+  });
+
+  it('a type of more than one field', () => {
+    expect(() => compileSource(`
+      type Pair(Integer, Integer) {
+        self as Integer = (a) -> a
+      }
+      @go = () -> 1
+    `)).toThrow("'self as Integer' in the block of 'type Pair': only a type of one field presents itself as another, and 'Pair' has 2");
+  });
+
+  it('a presentation takes the value', () => {
+    expect(() => compileSource(`
+      type Lines(Text) {
+        self as Integer = () -> 1
+      }
+      @go = () -> 1
+    `)).toThrow("'self as Integer' in the block of 'type Lines' takes the type's value, one param: '(v) -> …'");
+  });
+});
+
 describe('a type namespace — compile errors', () => {
   it('holds functions only: no cell', () => {
     expect(() => compileSource(`

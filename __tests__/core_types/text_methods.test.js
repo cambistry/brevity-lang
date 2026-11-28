@@ -486,6 +486,36 @@ describe('Text methods', () => {
   });
 });
 
+// Text.split and Text.lines give a List of Text.
+describe('Text methods — split and lines', () => {
+  const script = `
+    @split = () -> result: Text.split("a,b,c", ",")
+    @lines = () -> result: Text.lines("x\\ny")
+    @count = { xs List[Text] = Text.split("a b", " "); return result: List.size(xs) }
+  `;
+
+  it('split gives a List of Text', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'split', from: 'c' } },
+      { output: { id: '1', re: [{ result: ['a', 'b', 'c'] }], ty: [{ result: 'List[Text]' }], to: 'c' } },
+    );
+  });
+
+  it('lines splits at line breaks', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'lines', from: 'c' } },
+      { output: { id: '1', re: [{ result: ['x', 'y'] }], ty: [{ result: 'List[Text]' }], to: 'c' } },
+    );
+  });
+
+  it('the List is a List to the List functions', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'count', from: 'c' } },
+      { output: { id: '1', re: [{ result: 2 }], ty: [{ result: 'Integer' }], to: 'c' } },
+    );
+  });
+});
+
 // A Text or Blob function takes its subject and its other args by type: a value
 // known to be something else is an error. A literal takes the form its slot asks for.
 describe('Text methods — args are checked by type', () => {

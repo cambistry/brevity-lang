@@ -68,10 +68,10 @@ export const RUST_BLOB_METHODS = {
     return `${s}.replacen(&*${genArg(1)}, &*${rep}, 1)`;
   },
   'split':       ({ s, expr, genArg }) => {
-    if (expr.args[1].type === 'RegexLiteral') return `${genArg(1)}.split(${s}).map(|p| Value::String(p.to_string())).collect::<Vec<_>>()`;
-    return `${s}.split(&*${genArg(1)}).map(|p| Value::String(p.to_string())).collect::<Vec<_>>()`;
+    if (expr.args[1].type === 'RegexLiteral') return `Value::Array(${genArg(1)}.split(${s}).map(|p| Value::String(p.to_string())).collect::<Vec<_>>())`;
+    return `Value::Array(${s}.split(&*${genArg(1)}).map(|p| Value::String(p.to_string())).collect::<Vec<_>>())`;
   },
-  'lines':       ({ s }) => `${s}.lines().map(|l| Value::String(l.to_string())).collect::<Vec<_>>()`,
+  'lines':       ({ s }) => `Value::Array(${s}.lines().map(|l| Value::String(l.to_string())).collect::<Vec<_>>())`,
   'concat':      ({ s, genArg }) => `format!("{}{}", ${s}, ${genArg(1)})`,
   'append':      ({ s, genArg }) => `format!("{}{}", ${s}, ${genArg(1)})`,
   'prepend':     ({ s, genArg }) => `format!("{}{}", ${genArg(1)}, ${s})`,
@@ -156,10 +156,10 @@ export const RUST_TEXT_METHODS = {
     return `${s}.replacen(&*${genArg(1)}, &*${rep}, 1)`;
   },
   'split':       ({ s, expr, genArg }) => {
-    if (expr.args[1].type === 'RegexLiteral') return `${genArg(1)}.split(${s}).map(|p| Value::String(p.to_string())).collect::<Vec<_>>()`;
-    return `${s}.split(&*${genArg(1)}).map(|p| Value::String(p.to_string())).collect::<Vec<_>>()`;
+    if (expr.args[1].type === 'RegexLiteral') return `Value::Array(${genArg(1)}.split(${s}).map(|p| Value::String(p.to_string())).collect::<Vec<_>>())`;
+    return `Value::Array(${s}.split(&*${genArg(1)}).map(|p| Value::String(p.to_string())).collect::<Vec<_>>())`;
   },
-  'lines':       ({ s }) => `${s}.lines().map(|l| Value::String(l.to_string())).collect::<Vec<_>>()`,
+  'lines':       ({ s }) => `Value::Array(${s}.lines().map(|l| Value::String(l.to_string())).collect::<Vec<_>>())`,
   'concat':      ({ s, genArg }) => `format!("{}{}", ${s}, ${genArg(1)})`,
   'append':      ({ s, genArg }) => `format!("{}{}", ${s}, ${genArg(1)})`,
   'prepend':     ({ s, genArg }) => `format!("{}{}", ${genArg(1)}, ${s})`,
@@ -224,10 +224,10 @@ export const RUST_GRAPHEME_METHODS = {
     return `${s}.replacen(&*${genArg(1)}, &*${rep}, 1)`;
   },
   'split':       ({ s, expr, genArg }) => {
-    if (expr.args[1].type === 'RegexLiteral') return `${genArg(1)}.split(${s}).map(|p| Value::String(p.to_string())).collect::<Vec<_>>()`;
-    return `${s}.split(&*${genArg(1)}).map(|p| Value::String(p.to_string())).collect::<Vec<_>>()`;
+    if (expr.args[1].type === 'RegexLiteral') return `Value::Array(${genArg(1)}.split(${s}).map(|p| Value::String(p.to_string())).collect::<Vec<_>>())`;
+    return `Value::Array(${s}.split(&*${genArg(1)}).map(|p| Value::String(p.to_string())).collect::<Vec<_>>())`;
   },
-  'lines':       ({ s }) => `${s}.lines().map(|l| Value::String(l.to_string())).collect::<Vec<_>>()`,
+  'lines':       ({ s }) => `Value::Array(${s}.lines().map(|l| Value::String(l.to_string())).collect::<Vec<_>>())`,
   'concat':      ({ s, genArg }) => `format!("{}{}", ${s}, ${genArg(1)})`,
   'append':      ({ s, genArg }) => `format!("{}{}", ${s}, ${genArg(1)})`,
   'prepend':     ({ s, genArg }) => `format!("{}{}", ${genArg(1)}, ${s})`,

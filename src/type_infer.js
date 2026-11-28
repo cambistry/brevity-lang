@@ -19,7 +19,9 @@ const METHOD_REGISTRY = {
 };
 
 // A registry names what a method returns: a type, or `List` for a list of anything.
-const registryType = (returns) => (returns === 'List' ? ANY_LIST : returns);
+// `List[Text]`: a list of that element.
+const registryType = (returns) => (returns === 'List' ? ANY_LIST
+  : typeof returns === 'string' && /^List\[(\w+)\]$/.test(returns) ? listOf(returns.slice(5, -1)) : returns);
 
 const known = (t) => t !== undefined;
 

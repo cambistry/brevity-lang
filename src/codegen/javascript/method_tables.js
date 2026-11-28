@@ -61,8 +61,8 @@ export const JS_BLOB_METHODS = {
     }
     return `${s}.replace(${genArg(1)}, ${rep})`;
   },
-  'split':       ({ s, genArg }) => `${s}.split(${genArg(1)})`,
-  'lines':       ({ s }) => `${s}.split(/\\r?\\n/)`,
+  'split':       ({ s, genArg }) => `_List.from(${s}.split(${genArg(1)}))`,
+  'lines':       ({ s }) => `_List.from(${s}.split(/\\r?\\n/))`,
   'concat':      ({ s, genArg }) => `(${s} + ${genArg(1)})`,
   'append':      ({ s, genArg }) => `(${s} + ${genArg(1)})`,
   'prepend':     ({ s, genArg }) => `(${genArg(1)} + ${s})`,
@@ -132,8 +132,8 @@ export const JS_TEXT_METHODS = {
   'trim_end':    ({ s }) => `${s}.trimEnd()`,
   'before':      ({ s, genArg }) => `_bv_text_before(${s}, ${genArg(1)})`,
   'after':       ({ s, genArg }) => `_bv_text_after(${s}, ${genArg(1)})`,
-  'split':       ({ s, genArg }) => `${s}.split(${genArg(1)})`,
-  'lines':       ({ s }) => `${s}.split(/\\r?\\n/)`,
+  'split':       ({ s, genArg }) => `_List.from(${s}.split(${genArg(1)}))`,
+  'lines':       ({ s }) => `_List.from(${s}.split(/\\r?\\n/))`,
   'concat':      ({ s, genArg }) => `(${s} + ${genArg(1)})`,
   'append':      ({ s, genArg }) => `(${s} + ${genArg(1)})`,
   'prepend':     ({ s, genArg }) => `(${genArg(1)} + ${s})`,
@@ -193,8 +193,8 @@ export const JS_GRAPHEME_METHODS = {
     }
     return `${s}.replace(${genArg(1)}, ${rep})`;
   },
-  'split':       ({ s, genArg }) => `${s}.split(${genArg(1)})`,
-  'lines':       ({ s }) => `${s}.split(/\\r?\\n/)`,
+  'split':       ({ s, genArg }) => `_List.from(${s}.split(${genArg(1)}))`,
+  'lines':       ({ s }) => `_List.from(${s}.split(/\\r?\\n/))`,
   'concat':      ({ s, genArg }) => `(${s} + ${genArg(1)})`,
   'append':      ({ s, genArg }) => `(${s} + ${genArg(1)})`,
   'prepend':     ({ s, genArg }) => `(${genArg(1)} + ${s})`,

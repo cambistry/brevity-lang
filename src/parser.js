@@ -401,6 +401,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   const peek = () => tokens[pos];
   // Effect arrows belong to signatures. A body's arrow is always `->`.
   let inSignature = 0;
+  // Inside a type's block: a `self as T` clause is a function of the stored value.
+  let inTypeBlock = 0;
   let ctorArrow = '->';
   // Every token of the file is accounted for: a structural token by being
   // consumed, any other by being taken — consumed by the code that puts its
@@ -4850,6 +4852,12 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       throw new Error(`Expected '=' after 'self as ${negated ? '!' : ''}${targetType}'`);
     }
     skipNewlines();
+    // In a type's block, a function of the stored value: `self as T = (text) -> …`.
+    if (inTypeBlock) {
+      const fn = parseExpr();
+      if (fn?.type !== 'Function') throw new Error(`'self as ${targetType}' in a type's block is a function of the type's value: write 'self as ${targetType} = (v) -> …'`);
+      return AST.asClause(targetType, negated, fn);
+    }
     // The clause is a function of no params: `self as T = () -> expr`, or, lineal,
     // a body that returns the value (`=` on its own line, then `return expr`).
     if (lineal) {
@@ -6437,7 +6445,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         take();
         const savedStop = stopAtBlankLine;
         stopAtBlankLine = false;
-        const namespace = parseActorBody(() => peek().type === 'RBRACE');
+        inTypeBlock++;
+        let namespace;
+        try { namespace = parseActorBody(() => peek().type === 'RBRACE'); } finally { inTypeBlock--; }
         stopAtBlankLine = savedStop;
         skipNewlines();
         expect('RBRACE');

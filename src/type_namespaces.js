@@ -41,8 +41,18 @@ export function hoistTypeNamespaces(program) {
     const ns = t.namespace;
     const where = `the block of 'type ${shown}'`;
     for (const d of ns.stateVarDecls || []) throw new Error(`'${d.name}' in ${where}: a type's block holds functions only, and this is a cell`);
-    if ((ns.nestedActors || []).length || (ns.asClauses || []).length || (ns.types || []).length) {
+    if ((ns.nestedActors || []).length || (ns.types || []).length) {
       throw new Error(`${where[0].toUpperCase()}${where.slice(1)} holds functions only`);
+    }
+    // `self as T = (v) -> …`: a presentation of a one-field type's value as a T.
+    const presents = [];
+    for (const c of ns.asClauses || []) {
+      const fields = t.fields || [];
+      if (fields.length !== 1) throw new Error(`'self as ${c.targetType}' in ${where}: only a type of one field presents itself as another, and '${shown}' has ${fields.length}`);
+      if (c.negated) throw new Error(`'self as !${c.targetType}' in ${where}: a type presents itself as a type, not as anything but one`);
+      const fn = c.expr;
+      if ((fn.params || []).length !== 1) throw new Error(`'self as ${c.targetType}' in ${where} takes the type's value, one param: '(v) -> …'`);
+      presents.push({ clause: c, fn });
     }
     const fieldNames = new Set((t.fields || []).map(f => f.name));
     const entries = new Map();
@@ -57,7 +67,23 @@ export function hoistTypeNamespaces(program) {
       entries.set(f.name, { fn: f, name: `${tag}__${f.name}` });
     }
     const owner = t.ownerClass ? byName.get(t.ownerClass) ?? fileActor : fileActor;
-    spaces.set(shown, { t, shown, entries, owner, enc: `:${t.name}` });
+    // Each presentation is a function of a value of the type: its one field, bound to
+    // the clause's param, then the clause's body. `presents` keeps the target type,
+    // encoded with the rest.
+    const presentFns = presents.map(({ clause, fn }, k) => {
+      const param = fn.params[0];
+      const bind = { type: 'DestructureAssign', pattern: [{ positional: true, name: param.name, idx: 0, type: null }], source: { type: 'Identifier', name: '__v' } };
+      const body = Array.isArray(fn.body)
+        ? [bind, ...fn.body]
+        : [bind, { type: 'Reply', fields: [{ expr: fn.expr, type: null, positional: true }], tailValue: true }];
+      return {
+        type: 'FunctionDecl', name: `${tag}__as${k}`,
+        params: [{ name: '__v', type: shown, positional: true }],
+        body,
+        presents: { type: 'AsClause', targetType: clause.targetType, negated: false, written: String(clause.targetType) },
+      };
+    });
+    spaces.set(shown, { t, shown, entries, owner, enc: `:${t.name}`, presentFns });
   }
 
   // The entries become their owner's functions; a sibling is called by its name.
@@ -71,6 +97,7 @@ export function hoistTypeNamespaces(program) {
       Object.defineProperty(f, 'namespaceOf', { value: { type: space.shown, entry }, configurable: true, enumerable: false });
       space.owner.functions.push(f);
     }
+    for (const f of space.presentFns) space.owner.functions.push(f);
   }
   Object.defineProperty(program, 'typeNamespaces', { value: spaces, configurable: true, enumerable: false });
 }
@@ -141,6 +168,19 @@ export function lowerTypeNamespaces(program) {
       walk(body, (n) => { for (const k of ['body', 'then', 'else']) if (Array.isArray(n[k])) aliasLists(n[k], null); });
       aliasLists(body, body === actor.initBody || body === actor.constructorBody ? actor : null);
 
+      // A typed bind of another type, of a value of a view type: its presentation.
+      const sameType = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+      const typeOfValue = (v) => v?.type === 'TypeConstruction' ? v.typeNameEnc
+        : v?.type === 'RefRead' ? cells.get(v.name)
+        : v?.type === 'Identifier' ? (values.get(v.name) ?? cells.get(v.name)) : undefined;
+      walk(body, (n) => {
+        if (n.type !== 'TypedAssign' || n.typeNameEnc === undefined || !n.value) return;
+        const space = spaceOfEnc(typeOfValue(n.value));
+        if (!space || !space.presentFns.length || sameType(n.typeNameEnc, space.enc)) return;
+        const f = space.presentFns.find(p => sameType(p.presents.targetTypeEnc, n.typeNameEnc));
+        if (!f) throw new Error(`'${n.name}': '${space.shown}' presents itself as ${space.presentFns.map(p => `'${p.presents.written}'`).join(', ')}, not as the type '${n.name}' is declared with`);
+        n.value = call({ name: f.name }, [n.value]);
+      });
       walk(body, (n, parent) => {
         // `Item.bump(i)`: the entry, called.
         if (n.type === 'DotCallExpr' && n.object?.type === 'Identifier' && spaces.has(n.object.name) && !values.has(n.object.name) && !cells.has(n.object.name)) {
