@@ -142,6 +142,22 @@ export function markFieldTypes(ast) {
         if (!n || typeof n !== 'object') return;
         if (Array.isArray(n)) { n.forEach(visit); return; }
         for (const v of Object.values(n)) if (v && typeof v === 'object') visit(v);
+        // A destructure of a value of a known type: each untyped item is its field's type.
+        if (n.type === 'DestructureAssign' && Array.isArray(n.pattern)) {
+          const decl = table.get(typeOf(n.source) ?? n.source?.typeNameEnc);
+          if (decl) {
+            const positional = (decl.fields || []).filter(f => !f.named);
+            for (const item of n.pattern) {
+              if (!item || item.discard || item.spread || item.typeEnc !== undefined) continue;
+              const f = item.positional ? positional[item.idx] : (decl.fields || []).find(x => x.name === (item.key ?? item.name));
+              if (f && !f.optional && f.paramTypeEnc !== undefined) {
+                item.typeEnc = f.paramTypeEnc;
+                if (typeof item.name === 'string') env.set(item.name, f.paramTypeEnc);
+              }
+            }
+          }
+          return;
+        }
         if (n.type !== 'DotAccessExpr' || n.fieldTypeEnc !== undefined || typeof n.property !== 'string') return;
         const t = fieldOf(typeOf(n.object), n.property);
         if (t !== undefined) n.fieldTypeEnc = t;

@@ -5305,6 +5305,14 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       if (peek().type === 'DCOLON') throw new Error(`Unexpected '::'`);
       if (peek().type === 'KEYWORD' && peek().value === 'self' && tokens[pos + 1]?.type === 'KEYWORD' && tokens[pos + 1]?.value === 'as') {
         asClauses.push(parseSelfAsClause());
+      } else if (inTypeBlock && peek().type === 'KEYWORD' && peek().value === 'self' && tokens[pos + 1]?.type === 'KEYWORD' && tokens[pos + 1]?.value === 'set') {
+        // `self set = (lines List[Text]) -> …`: how a cell of the type takes a write of another type.
+        take(); take(); // self set
+        expect('EQUALS');
+        skipNewlines();
+        const fn = parseExpr();
+        if (fn?.type !== 'Function') throw new Error(`'self set' in a type's block is a function of the value written: write 'self set = (v T) -> …'`);
+        asClauses.push({ type: 'AsClause', set: true, negated: false, expr: fn });
       } else if (peek().type === 'IDENT' && tokens[pos + 1]?.type === 'STAR' && tokens[pos + 2]?.type === 'IDENT' && functions.length === 0) {
         // Service block: name *Type [= value] — ref declaration before any @ functions
         const name = take().value;

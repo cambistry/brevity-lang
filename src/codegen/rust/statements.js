@@ -3235,7 +3235,9 @@ function genRustListDestructure(node, typeEnv, I) {
   const lines = [];
   const src = genRustExpr(node.source, typeEnv);
   const tempBase = `_ld${G.ctx.fnTempCounter++}`;
-  lines.push(`${I}let ${tempBase} = ${src};`);
+  // Reading a name's list leaves the name as it was: the destructure takes a copy.
+  const named = node.source?.type === 'Identifier' || node.source?.type === 'RefRead';
+  lines.push(`${I}let ${tempBase} = ${src}${named ? '.clone()' : ''};`);
 
   const pattern = node.pattern;
   const hasRest = pattern.some(p => p.rest);

@@ -11,6 +11,10 @@
 // type, `i.label` is `Item.label(i)`, and `i.bump!` is `i <- Item.bump(i)` when the
 // entry takes the type first and returns it. On a plain value neither is a form.
 import { returnShapes } from './return_shapes.js';
+import { inferType } from './type_infer.js';
+
+// A lambda's body as a function declaration's: its top-level `return` is the reply.
+const asDeclBody = (body) => body.map(st => (st?.type === 'Return' ? { ...st, type: 'Reply' } : st));
 
 const replace = (n, next) => { for (const k of Object.keys(n)) if (k !== 'loc') delete n[k]; Object.assign(n, next); };
 
@@ -46,7 +50,19 @@ export function hoistTypeNamespaces(program) {
     }
     // `self as T = (v) -> …`: a presentation of a one-field type's value as a T.
     const presents = [];
+    const sets = [];
     for (const c of ns.asClauses || []) {
+      if (c.set) {
+        // `self set = (new T)` or `(current, new T)`: the new value is typed, to dispatch on.
+        const fields = t.fields || [];
+        if (fields.length !== 1) throw new Error(`'self set' in ${where}: only a type of one field takes a write of another type, and '${shown}' has ${fields.length}`);
+        const ps = c.expr.params || [];
+        if (ps.length !== 1 && ps.length !== 2) throw new Error(`'self set' in ${where} takes the value written, after the current value if it reads it: '(v T) -> …' or '(current, v T) -> …'`);
+        const written = ps[ps.length - 1];
+        if (!written.type) throw new Error(`'self set' in ${where}: the value written, '${written.name}', needs its type, which a write is matched on`);
+        sets.push({ fn: c.expr, current: ps.length === 2 ? ps[0] : null, written });
+        continue;
+      }
       const fields = t.fields || [];
       if (fields.length !== 1) throw new Error(`'self as ${c.targetType}' in ${where}: only a type of one field presents itself as another, and '${shown}' has ${fields.length}`);
       if (c.negated) throw new Error(`'self as !${c.targetType}' in ${where}: a type presents itself as a type, not as anything but one`);
@@ -74,7 +90,7 @@ export function hoistTypeNamespaces(program) {
       const param = fn.params[0];
       const bind = { type: 'DestructureAssign', pattern: [{ positional: true, name: param.name, idx: 0, type: null }], source: { type: 'Identifier', name: '__v' } };
       const body = Array.isArray(fn.body)
-        ? [bind, ...fn.body]
+        ? [bind, ...asDeclBody(fn.body)]
         : [bind, { type: 'Reply', fields: [{ expr: fn.expr, type: null, positional: true }], tailValue: true }];
       return {
         type: 'FunctionDecl', name: `${tag}__as${k}`,
@@ -83,7 +99,21 @@ export function hoistTypeNamespaces(program) {
         presents: { type: 'AsClause', targetType: clause.targetType, negated: false, written: String(clause.targetType) },
       };
     });
-    spaces.set(shown, { t, shown, entries, owner, enc: `:${t.name}`, presentFns });
+    // Each set is a function of the current value and the one written; it gives the new
+    // stored value, which the cell takes as a value of the type.
+    const setFns = sets.map(({ fn, current, written }, k) => {
+      const bind = current ? [{ type: 'DestructureAssign', pattern: [{ positional: true, name: current.name, idx: 0, type: null }], source: { type: 'Identifier', name: '__v' } }] : [];
+      const body = Array.isArray(fn.body)
+        ? [...bind, ...asDeclBody(fn.body)]
+        : [...bind, { type: 'Reply', fields: [{ expr: fn.expr, type: null, positional: true }], tailValue: true }];
+      return {
+        type: 'FunctionDecl', name: `${tag}__set${k}`,
+        params: [{ name: '__v', type: shown, positional: true }, { ...written, positional: true }],
+        body,
+        writes: String(written.type),
+      };
+    });
+    spaces.set(shown, { t, shown, entries, owner, enc: `:${t.name}`, presentFns, setFns });
   }
 
   // The entries become their owner's functions; a sibling is called by its name.
@@ -97,7 +127,7 @@ export function hoistTypeNamespaces(program) {
       Object.defineProperty(f, 'namespaceOf', { value: { type: space.shown, entry }, configurable: true, enumerable: false });
       space.owner.functions.push(f);
     }
-    for (const f of space.presentFns) space.owner.functions.push(f);
+    for (const f of [...space.presentFns, ...space.setFns]) space.owner.functions.push(f);
   }
   Object.defineProperty(program, 'typeNamespaces', { value: spaces, configurable: true, enumerable: false });
 }
@@ -106,6 +136,7 @@ export function hoistTypeNamespaces(program) {
 export function lowerTypeNamespaces(program) {
   const spaces = program.typeNamespaces;
   if (!spaces?.size) return;
+  let setSeq = 0;
   const actors = program.actors || [];
   const entryOf = (space, name, written) => {
     const e = space.entries.get(name);
@@ -180,6 +211,23 @@ export function lowerTypeNamespaces(program) {
         const f = space.presentFns.find(p => sameType(p.presents.targetTypeEnc, n.typeNameEnc));
         if (!f) throw new Error(`'${n.name}': '${space.shown}' presents itself as ${space.presentFns.map(p => `'${p.presents.written}'`).join(', ')}, not as the type '${n.name}' is declared with`);
         n.value = call({ name: f.name }, [n.value]);
+      });
+      // A write of another type into a cell of a view type: through its matching `self set`,
+      // which gives the new stored value. A set that fails fails the write: the cell keeps its value.
+      walk(body, (n, parent) => {
+        if (n.type !== 'SetStatement' || n.updateOp || !n.value || !cells.has(n.name) || !Array.isArray(parent)) return;
+        const space = spaceOfEnc(cells.get(n.name));
+        if (!space || !space.setFns.length) return;
+        const env = new Map([...values, ...cells]);
+        const vt = inferType(n.value, env);
+        if (vt === undefined || sameType(vt, space.enc)) return;
+        const f = space.setFns.find(sf => sameType(sf.params[1].typeEnc, vt));
+        if (!f) throw new Error(`'${n.name} <- …': '${space.shown}' takes a write of ${space.setFns.map(sf => `'${sf.writes}'`).join(', ')}, and this value is another type`);
+        // The set's value is bound first, as its field's type, then stored as the type.
+        const local = `__set${setSeq++}`;
+        const fieldEnc = space.t.fields?.[0]?.paramTypeEnc;
+        parent.splice(parent.indexOf(n), 0, { type: 'TypedAssign', name: local, typeNameEnc: fieldEnc, value: call({ name: f.name }, [{ type: 'RefRead', name: n.name }, n.value]) });
+        n.value = { type: 'TypeConstruction', typeName: space.shown, typeNameEnc: space.enc, args: [{ type: 'Identifier', name: local }] };
       });
       walk(body, (n, parent) => {
         // `Item.bump(i)`: the entry, called.

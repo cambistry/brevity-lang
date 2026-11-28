@@ -26,3 +26,11 @@ Want:
 - A `set` that throws fails the write; the cell keeps its value.
 - No matching `set` is a compile error.
 - Every target.
+
+**Done (2026-11-27):** in a type's block, `self set = (v T) -> …` or `(current, v T) -> …` is an
+entry of the type (src/parser.js, src/type_namespaces.js); `x <- v` into a cell of the type, `v`
+another type, calls the set whose written type matches, binds its result as the field's type, and
+stores the type built from it. A set that fails fails the write. No match, an untyped written
+value, or a type of more fields is a compile error. Also: a destructure of a value of known type
+types its items (src/call_types.js); rust's list destructure copies a named list. Tests in
+__tests__/types/type_namespaces.test.js.
