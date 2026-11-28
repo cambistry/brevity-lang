@@ -795,11 +795,18 @@ export function genExpr(ctx, expr) {
     const w = JSON.stringify(wireLabel(expr.name));
     if (expr.outerSelf) return `await this.#_ctxSet(_ctx, ${w}, ${genExpr(ctx, expr.value)})`;
     const owner = JSON.stringify(expr.outerClass ?? null);
-    return expr.ctxCell && ctx.inBlock ? `await this.#_ctxSet(_ctx, ${w}, ${genExpr(ctx, expr.value)}, true, ${owner})` : `this.#_baseSet(${w}, ${genExpr(ctx, expr.value)}, ${owner})`;
+    // Tagged with the cell's type, which the base's arm checks.
+    const t = expr.outerTypeEnc;
+    const tag = JSON.stringify(t !== undefined && !isDynamicTy(t) ? typeTag(ctx, t) : 'Anything');
+    return expr.ctxCell && ctx.inBlock ? `await this.#_ctxSet(_ctx, ${w}, ${genExpr(ctx, expr.value)}, true, ${owner}, ${tag})` : `this.#_baseSet(${w}, ${genExpr(ctx, expr.value)}, ${owner}, ${tag})`;
   }
   if (expr.type === 'OuterSet') {
     const op = expr.updateOp === '<|' ? '$update' : '$set';
-    return `this.#_up(${expr.outerLevel}).receive({ id: String(++this.#nextId), op: [[${genExpr(ctx, expr.value)}], ${JSON.stringify(op)}], to: ${JSON.stringify(':' + wireLabel(expr.name))}, _route: () => {} })`;
+    // Tagged with the cell's type, as any arg is: an owner that relays it on (a class
+    // block, to the base that holds the cell) sends it as from itself.
+    const t = expr.outerTypeEnc;
+    const ty = t !== undefined && !isDynamicTy(t) ? `, ty: [[${JSON.stringify(typeTag(ctx, t))}]]` : '';
+    return `this.#_up(${expr.outerLevel}).receive({ id: String(++this.#nextId), op: [[${genExpr(ctx, expr.value)}], ${JSON.stringify(op)}], to: ${JSON.stringify(':' + wireLabel(expr.name))}${ty}, _route: () => {} })`;
   }
   // A call to a function of an actor this class is declared in: a message to it.
   // A param default the file evaluates for a class (`$new` with a default left out)

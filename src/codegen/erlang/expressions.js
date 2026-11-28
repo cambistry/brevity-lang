@@ -2,7 +2,8 @@ import { isSendOperand } from '../send_operands.js';
 // ── Expression codegen for Erlang ────────────────────────────────────────────
 
 import { isDependencyValue } from '../dep_address.js';
-import { erlVarName, erlString, erlStateKey, erlOpExpr, erlOp } from './preambles.js';
+import { erlVarName, erlString, erlJson, erlStateKey, erlOpExpr, erlOp } from './preambles.js';
+import { isDynamicTy } from '../ty_tags.js';
 import { selfAddress, addressToken, memberOp, wireLabel, actorAddress } from '../wire_labels.js';
 import { publicLabel } from '../../singleton_classes.js';
 import { isFn, fnReply, members } from '../../type_enc.js';
@@ -17,6 +18,7 @@ import {
   erlGenLambdaArgLabel,
   erlSlotTag,
   erlTypeWireWrap,
+  erlTypeTag,
 } from './types.js';
 import { inferType } from '../../type_infer.js';
 import { parseDecimalLiteral } from '../decimal_utils.js';
@@ -476,8 +478,11 @@ function genExpr(ctx, expr, typeEnv, sCtx) {
     if (expr.updateOp === '<|') throw new Error(`'${expr.name} <|' on a cell a class block inherits isn't supported yet: write '${expr.name} <- …'`);
     const w = erlString(wireLabel(expr.name));
     const owner = expr.outerClass ? erlString(expr.outerClass) : 'undefined';
-    if (expr.ctxCell && ctx.inBlock) return `bv_ctx_set_(${w}, ${genExpr(ctx, expr.value, typeEnv, sCtx)}, ${!!expr.outerBase}, ${owner})`;
-    return `bv_base_set_(${w}, [${genExpr(ctx, expr.value, typeEnv, sCtx)}], ${owner})`;
+    // Tagged with the cell's type, which a base in another file checks.
+    const t = expr.outerTypeEnc;
+    const tag = t !== undefined && !isDynamicTy(t) ? erlJson(erlTypeTag(ctx, t)) : 'undefined';
+    if (expr.ctxCell && ctx.inBlock) return `bv_ctx_set_(${w}, ${genExpr(ctx, expr.value, typeEnv, sCtx)}, ${!!expr.outerBase}, ${owner}, ${tag})`;
+    return `bv_base_set_(${w}, [${genExpr(ctx, expr.value, typeEnv, sCtx)}], ${owner}, ${tag})`;
   }
   // \`super(args)\` for a parent in another file: its layer, built there (\`$new\`, \`as\` us).
   if (expr.type === 'RemoteNew') {

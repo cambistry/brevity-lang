@@ -869,18 +869,27 @@ function lowerMemberAccess(actor, from, members, isType, byName) {
   const via = members.name;
   // An actor of a class reaches a block cell through its own class's block, which
   // forwards it to the block that holds it: nobody talks past their direct parent.
-  // That's the cell its own block sees, so a qualifier that sees another one (a block
-  // between redeclares it) isn't reachable that way yet.
+  // Where its own block sees another cell by that name (it, or a block between,
+  // redeclares it), the actor asks its block for the one it names: the block reads
+  // or writes it as its own `base::x` would (`reachThrough`).
   const ownBlock = actor.membersClass && !actor.membersOf && byName ? actor.membersClass : null;
-  const cellVia = (name, written) => {
+  // The block the cell is reached through, or null when the block's own view differs.
+  const cellVia = (name) => {
     const at = owner.get(name) ?? via;
     if (!ownBlock || ownBlock === at) return at;
-    const mine = memberNames(byName.get(ownBlock), byName).owner.get(name);
-    if (mine !== at) {
-      const cls = shownBlock(byName, ownBlock);
-      throw new Error(`'${written}' in '${shownBlock(byName, null, actor)}': the class block of '${cls}' redeclares '${name}', and reaching another block's '${name}' from an actor of '${cls}' isn't supported yet`);
-    }
-    return ownBlock;
+    return memberNames(byName.get(ownBlock), byName).owner.get(name) === at ? ownBlock : null;
+  };
+  const read = (name) => {
+    const v = cellVia(name);
+    return v !== null
+      ? { type: 'Identifier', name, viaClass: v }
+      : { type: 'FunctionCallExpr', callee: { type: 'Identifier', name: reachThrough(byName, ownBlock, owner.get(name) ?? via, name) }, args: [], viaClass: ownBlock };
+  };
+  const write = (name, value, updateOp) => {
+    const v = cellVia(name);
+    return v !== null
+      ? { type: 'SetStatement', name, value, ...(updateOp && { updateOp }), viaClass: v }
+      : { type: 'ExprStatement', expr: { type: 'FunctionCallExpr', callee: { type: 'Identifier', name: reachThrough(byName, ownBlock, owner.get(name) ?? via, name, updateOp ?? '<-') }, args: [value], viaClass: ownBlock } };
   };
   // After `::`, a name is bare: a protected member.
   const isPublic = (x) => cells.has('@' + x) || fns.has('@' + x);
@@ -890,12 +899,12 @@ function lowerMemberAccess(actor, from, members, isType, byName) {
   for (const b of bodies(actor)) walk(b, (n) => {
     if (n.type === 'ActorFieldSet' && n.objectName === from && n.protected) {
       if (!cells.has(n.fieldName)) throw protectedError(n.objectWritten, n.fieldName);
-      replace(n, { type: 'SetStatement', name: n.fieldName, value: n.value, ...(n.updateOp && { updateOp: n.updateOp }), viaClass: cellVia(n.fieldName, `${n.objectWritten ?? shown}::${n.fieldName}`) });
+      replace(n, write(n.fieldName, n.value, n.updateOp));
     } else if (n.type === 'QualifiedMember' && isC(n.object)) {
       if (isType([from, members.name, members.membersOf], n.name)) throw new Error(`'${n.object.written ?? shown}::${n.name}' is a type, not a value`);
       if (fns.has(n.name)) throw new Error(`'${n.object.written ?? shown}::${n.name}' is a function: call it, '${n.object.written ?? shown}::${n.name}()'`);
       if (!cells.has(n.name)) throw protectedError(n.object.written, n.name);
-      replace(n, { type: 'Identifier', name: n.name, viaClass: cellVia(n.name, `${n.object.written ?? shown}::${n.name}`) });
+      replace(n, read(n.name));
     } else if (n.type === 'TypeConstruction' && n.qualifier?.length === 1 && n.qualifier[0] === from
                && (fns.has(n.typeName) || isPublic(n.typeName) || cells.has(n.typeName))) {
       // A type of the class keeps its construction: a type name is reserved, so no
@@ -904,14 +913,34 @@ function lowerMemberAccess(actor, from, members, isType, byName) {
       replace(n, { type: 'FunctionCallExpr', callee: { type: 'Identifier', name: n.typeName }, args: n.args, viaClass: via });
     } else if (n.type === 'ActorFieldSet' && n.objectName === from) {
       if (!cells.has('@' + n.fieldName)) throw noPublic(n.fieldName);
-      replace(n, { type: 'SetStatement', name: '@' + n.fieldName, value: n.value, ...(n.updateOp && { updateOp: n.updateOp }), viaClass: cellVia('@' + n.fieldName, `${shown}.${n.fieldName}`) });
+      replace(n, write('@' + n.fieldName, n.value, n.updateOp));
     } else if (n.type === 'DotAccessExpr' && isC(n.object)) {
-      if (cells.has('@' + n.property)) replace(n, { type: 'Identifier', name: '@' + n.property, viaClass: cellVia('@' + n.property, `${shown}.${n.property}`) });
+      if (cells.has('@' + n.property)) replace(n, read('@' + n.property));
       else if (!fns.has('@' + n.property)) throw noPublic(n.property);
     } else if (n.type === 'DotCallExpr' && isC(n.object) && n.method !== 'new') {
       if (!fns.has('@' + n.method) && !cells.has('@' + n.method)) throw noPublic(n.method);
     }
   });
+}
+
+// A protected function of `block` that reads (or, with `op`, writes) the cell `name`
+// of the ancestor block `at`, as the block's own `base::name` does
+// (lowerInheritedBlockCells): how an actor of its class reaches a cell its block
+// redeclares. One per cell and operation.
+function reachThrough(byName, block, at, name, op = null) {
+  const b = byName.get(block);
+  const key = `${at}\u0000${name}\u0000${op ?? ''}`;
+  if (!b.reaches) Object.defineProperty(b, 'reaches', { value: new Map(), configurable: true });
+  if (b.reaches.has(key)) return b.reaches.get(key);
+  // A write is named as one: `!`.
+  const fn = `__reach${b.reaches.size}${op === null ? '' : '!'}`;
+  b.reaches.set(key, fn);
+  const type = (byName.get(at)?.stateVarDecls || []).find(d => d.name === name)?.typeName ?? 'Anything';
+  const cell = { type: 'Identifier', name, viaClass: at };
+  b.functions.push(op === null
+    ? { type: 'FunctionDecl', name: fn, params: [], body: [{ type: 'TypedAssign', name: 'v', typeName: type, value: cell }, { type: 'Reply', fields: [{ name: 'v', positional: true }] }] }
+    : { type: 'FunctionDecl', name: fn, params: [{ name: 'v', type, positional: true }], body: [{ type: 'SetStatement', name, value: { type: 'Identifier', name: 'v' }, viaClass: at, ...(op !== '<-' && { updateOp: op }) }] });
+  return fn;
 }
 
 const shownBlock = (byName, blockName, actor = null) => {

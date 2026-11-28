@@ -1793,10 +1793,12 @@ bv_base_get_local_(Token) ->
     get(bv_base_) ! {bv_outer_get, self(), Token, Ref_},
     receive {bv_reply, Ref_, V_} -> V_ end.
 bv_base_set_(Token, Payload) -> bv_base_set_(Token, Payload, undefined).
-bv_base_set_(Token, Payload, Owner) ->
+bv_base_set_(Token, Payload, Owner) -> bv_base_set_(Token, Payload, Owner, undefined).
+%% Tag: the cell's type, which a layer in another file checks the write against.
+bv_base_set_(Token, Payload, Owner, Tag) ->
     case bv_remote_(Owner) of
         <<>> -> bv_base_set_local_(Token, Payload);
-        RA_ -> bv_wire_call_(RA_, {<<"$set">>, Token}, Payload, undefined, false), ok
+        RA_ -> bv_wire_call_(RA_, {<<"$set">>, Token}, Payload, undefined, false, case Tag of undefined -> undefined; _ -> [[Tag]] end), ok
     end.
 bv_base_set_local_(Token, Payload) ->
     Ref_ = make_ref(),
@@ -1903,11 +1905,12 @@ bv_ctx_get_(Name, Own) ->
         false -> Own()
     end.
 bv_ctx_set_(Name, V, Inherited) -> bv_ctx_set_(Name, V, Inherited, undefined).
+bv_ctx_set_(Name, V, Inherited, Owner) -> bv_ctx_set_(Name, V, Inherited, Owner, undefined).
 %% Owner: the parent the cell is from, for a class with two layers.
-bv_ctx_set_(Name, V, Inherited, Owner) ->
+bv_ctx_set_(Name, V, Inherited, Owner, Tag) ->
     case bv_ctx_has_(Name) of
         true -> bv_callback_(bv_cur_ctx_(), {<<"$set">>, Name}, [V]), ok;
-        false when Inherited -> bv_base_set_(Name, [V], Owner);
+        false when Inherited -> bv_base_set_(Name, [V], Owner, Tag);
         false -> bv_run_own_({<<"$set">>, Name}, [V]), ok
     end.
 bv_deliver_(Pid, Op, Payload, From, As) ->

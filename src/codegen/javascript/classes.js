@@ -501,13 +501,13 @@ function blockExtension(ctx, actor) {
   }
 
   // And written there; otherwise ours (through its own \`$set\`), or our base's.
-  async #_ctxSet(ctx, name, value, inherited = false, owner = null) {
+  async #_ctxSet(ctx, name, value, inherited = false, owner = null, tag = 'Anything') {
     if (ctx && ctx.table.includes(name)) {
       const msg = { id: String(++this.#nextId), op: [[value], '$set'], to: ':' + name, from: ${SELF}, as: ctx.as, _route: () => {} };
       queueMicrotask(() => ctx.send(msg));
       return;
     }
-    ${hasBase ? `if (inherited) { this.#_baseSet(name, value, owner); return; }` : ''}
+    ${hasBase ? `if (inherited) { this.#_baseSet(name, value, owner, tag); return; }` : ''}
     await this.#dispatch({ id: '.' + (++this.#localId), op: [[value], '$set'], to: ':' + name, from: '__self', _route: () => {} });
   }
 ${!isBlock && layers.length ? `
@@ -532,8 +532,8 @@ ${!isBlock && layers.length ? `
   }
 
   // A write to a cell we inherit, sent to our base.
-  #_baseSet(name, value, owner = null) {
-    queueMicrotask(() => ${baseFor('owner')}.receive({ id: String(++this.#nextId), op: [[value], '$set'], to: ':' + name, from: ${SELF}, ty: [['Anything']], _route: () => {} }));
+  #_baseSet(name, value, owner = null, tag = 'Anything') {
+    queueMicrotask(() => ${baseFor('owner')}.receive({ id: String(++this.#nextId), op: [[value], '$set'], to: ':' + name, from: ${SELF}, ty: [[tag]], _route: () => {} }));
   }
 ` : ''}${base ? `
   // Register with our base: for ourselves, or (\`as\`) an extender of ours.

@@ -155,7 +155,7 @@ describe('the child of a parent class in another file', () => {
       { input: { id: '6', re: ['#<svc:T:1>'], ty: ['svc:T'], to: ':U:1', from: 'svc' } },
       { output: { id: '7', op: '$get', to: 'svc:T:1:~count', from: ':U:1' } },
       { input: { id: '7', re: [10], to: ':U:1', from: 'svc:T:1' } },
-      { output: { id: '8', op: [[11], '$set'], ty: [['Anything']], to: 'svc:T:1:~count', from: ':U:1' } },
+      { output: { id: '8', op: [[11], '$set'], ty: [['Integer']], to: 'svc:T:1:~count', from: ':U:1' } },
       { output: { id: '9', op: 'bump!', as: ':U:1', to: 'svc:T:1', from: ':U:1' } },
       { input: { id: '9', re: ['#<svc:T:1>'], ty: ['svc:T'], to: ':U:1', from: 'svc:T:1' } },
       { output: { id: '10', op: '$get', to: 'svc:T:1:~count', from: ':U:1' } },

@@ -1247,6 +1247,12 @@ ${hasBlocks ? `    // A class block that extends another holds it as its base: t
     // is an arm key: "$get ~x" goes to \`to:~x\`.
     #[allow(dead_code)]
     fn bv_wire_call(&mut self, to: &str, op: &str, payload: &Value, from: &str, as_: Option<&str>, wait: bool) -> Value {
+        self.bv_wire_call_ty(to, op, payload, from, as_, wait, None)
+    }
+
+    // \`ty\`: the args' tags, where they're known; otherwise each is \`Anything\`.
+    #[allow(dead_code)]
+    fn bv_wire_call_ty(&mut self, to: &str, op: &str, payload: &Value, from: &str, as_: Option<&str>, wait: bool, ty: Option<Value>) -> Value {
         let seq = self.send_seq.get();
         self.send_seq.set(seq + 1);
         let id = seq.to_string();
@@ -1259,7 +1265,7 @@ ${hasBlocks ? `    // A class block that extends another holds it as its base: t
         // A message with \`as\` is the delegation's, untyped, as \`$extend\`'s table is.
         if has_args && wire_op != "$extend" && as_.is_none() {
             let arity = payload.as_array().map(|a| a.len()).unwrap_or(1);
-            msg.insert("ty".to_string(), json!([vec![json!("Anything"); arity]]));
+            msg.insert("ty".to_string(), ty.unwrap_or_else(|| json!([vec![json!("Anything"); arity]])));
         }
         msg.insert("to".to_string(), json!(to));
         msg.insert("from".to_string(), json!(from));
@@ -1286,14 +1292,16 @@ ${hasBlocks ? `    // A class block that extends another holds it as its base: t
     }
 
     #[allow(dead_code)]
-    fn bv_base_set(&mut self, token: &str, value: Value) { self.bv_base_set_of(token, value, None) }
+    fn bv_base_set(&mut self, token: &str, value: Value) { self.bv_base_set_of(token, value, None, None) }
 
+    // \`tag\`: the cell's type, which a layer in another file checks the write against.
     #[allow(dead_code)]
-    fn bv_base_set_of(&mut self, token: &str, value: Value, owner: Option<&str>) {
+    fn bv_base_set_of(&mut self, token: &str, value: Value, owner: Option<&str>, tag: Option<Value>) {
         let remote = self.bv_remote(owner);
         if !remote.is_empty() {
             let me = self.bv_self();
-            let _ = self.bv_wire_call(&remote, &format!("$set {}", token), &Value::Array(vec![value]), &me, None, false);
+            let ty = tag.map(|t| json!([[t]]));
+            let _ = self.bv_wire_call_ty(&remote, &format!("$set {}", token), &Value::Array(vec![value]), &me, None, false, ty);
             return;
         }
         let base = self.state.get("__base").and_then(|v| v.as_str()).unwrap_or("").to_string();
@@ -1480,13 +1488,13 @@ ${hasBlocks ? `    // A class block that extends another holds it as its base: t
     // A write to a cell an extender may redeclare: there, ours (through its own
     // \`$set\`), or our base's for one we inherit.
     #[allow(dead_code)]
-    fn bv_ctx_set(&mut self, name: &str, value: Value, inherited: bool) { self.bv_ctx_set_of(name, value, inherited, None) }
+    fn bv_ctx_set(&mut self, name: &str, value: Value, inherited: bool) { self.bv_ctx_set_of(name, value, inherited, None, None) }
 
     #[allow(dead_code)]
-    fn bv_ctx_set_of(&mut self, name: &str, value: Value, inherited: bool, owner: Option<&str>) {
+    fn bv_ctx_set_of(&mut self, name: &str, value: Value, inherited: bool, owner: Option<&str>, tag: Option<Value>) {
         let op = format!("$set {}", name);
         if self.bv_ctx_has(name) { let ctx = self.bv_ctx(); let _ = self.bv_callback(&ctx, &op, &Value::Array(vec![value])); return; }
-        if inherited { self.bv_base_set_of(name, value, owner); return; }
+        if inherited { self.bv_base_set_of(name, value, owner, tag); return; }
         let me = self.state_owner.clone();
         let _ = self.run_as(&me, &op, &Value::Array(vec![value]));
     }

@@ -15,8 +15,9 @@ import {
   resolveVarExpr, forceJsonWrap, convertBranchExpr, isBoolExpr,
   buildTypeEnv, findMutableVars, analyzeFunctions, rsStore, stateKey,
   classNeedsSpawnedInstances, rustTypeWireWrap, outerRead, rustSlotTag,
-  instDispatchAt,
+  instDispatchAt, rustTypeTag,
 } from './types.js';
+import { isDynamicTy } from '../ty_tags.js';
 import { intLiteral, intFromValue, intToValue, intFromI64, intArithOp, intPow, intToUsize, valueArray } from './int_repr.js';
 import { decLiteral, decFromValue, decArithOp, decPow } from './dec_repr.js';
 import { genRustLiftedLambda, genRustLocals, genRustValueCatchExpr, genRustCatchBodyStmt } from './statements.js';
@@ -679,8 +680,10 @@ ${subRegLines.join('\n')}
     const t = orAny(expr.outerTypeEnc ?? inferType(expr.value, typeEnv));
     const w = JSON.stringify(wireLabel(expr.name));
     const owner = expr.outerClass ? `Some(${JSON.stringify(expr.outerClass)})` : 'None';
-    if (expr.ctxCell && G.ctx.inBlock) return `{ let _v = ${toJsonValue(genRustExpr(expr.value, typeEnv), t)}; self.bv_ctx_set_of(${w}, _v, ${!!expr.outerBase}, ${owner}); }`;
-    return `{ let _v = ${toJsonValue(genRustExpr(expr.value, typeEnv), t)}; self.bv_base_set_of(${w}, _v, ${owner}); }`;
+    // Tagged with the cell's type, which a base in another file checks.
+    const tag = expr.outerTypeEnc !== undefined && !isDynamicTy(expr.outerTypeEnc) ? `Some(serde_json::from_str::<Value>(${JSON.stringify(JSON.stringify(rustTypeTag(expr.outerTypeEnc)))}).unwrap())` : 'None';
+    if (expr.ctxCell && G.ctx.inBlock) return `{ let _v = ${toJsonValue(genRustExpr(expr.value, typeEnv), t)}; self.bv_ctx_set_of(${w}, _v, ${!!expr.outerBase}, ${owner}, ${tag}); }`;
+    return `{ let _v = ${toJsonValue(genRustExpr(expr.value, typeEnv), t)}; self.bv_base_set_of(${w}, _v, ${owner}, ${tag}); }`;
   }
   // \`super(args)\` for a parent in another file: its layer, built there.
   if (expr.type === 'RemoteNew') {

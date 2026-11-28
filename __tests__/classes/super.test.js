@@ -697,13 +697,68 @@ describe('class::base — a write', () => {
   });
 });
 
+// Where the class's own block redeclares the cell, `class::base::count` and
+// `G::count` still name the parent block's: the actor asks its own block, which
+// reaches it as its own `base::count` does. `class::count` is the block's own. A
+// cell the block doesn't redeclare (`shared`) is the parent's one cell.
+describe('class::base — a cell the class block redeclares', () => {
+  const script = `
+    G = *{} ^ {
+      count *Integer = 3
+      @pub *Integer = 30
+      @shared *Integer = 8
+    }
+    @T = G ^ *{
+      @resetBase! = { class::base::count <- 0 }
+      @setG! = { G::count <- 7 }
+      @setPub! = { class::base.pub <- 31 }
+      @setShared! = { class.shared <- 9 }
+      @counts = {
+        b Integer = class::base::count
+        g Integer = G::count
+        o Integer = class::count
+        p Integer = class::base.pub
+        q Integer = class.pub
+        s Integer = class.shared
+        return base: b, g: g, own: o, pub: p, ownPub: q, shared: s
+      }
+    } ^ {
+      count *Integer = 5
+      @pub *Integer = 50
+    }
+  `;
+
+  it("reads the parent block's cell, and the block's own is unchanged", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[], '$new'], to: ':T', from: 'c' } },
+      { output: { id: '1', re: ['#<:T:1>'], ty: [':T'], to: 'c' } },
+      { input: { id: '2', op: 'counts', to: ':T:1', from: 'c' } },
+      { output: { id: '2', re: [{ base: 3, g: 3, own: 5, pub: 30, ownPub: 50, shared: 8 }], ty: [{ base: 'Integer', g: 'Integer', own: 'Integer', pub: 'Integer', ownPub: 'Integer', shared: 'Integer' }], to: 'c', from: ':T:1' } },
+    );
+  });
+
+  it("writes the parent block's cell, by class::base and by the parent's name", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[], '$new'], to: ':T', from: 'c' } },
+      { output: { id: '1', re: ['#<:T:1>'], ty: [':T'], to: 'c' } },
+      { input: { id: '2', op: 'resetBase!', to: ':T:1', from: 'c' } },
+      { output: { id: '2', re: ['#<:T:1>'], ty: [':T'], to: 'c', from: ':T:1' } },
+      { input: { id: '3', op: 'counts', to: ':T:1', from: 'c' } },
+      { output: { id: '3', re: [{ base: 0, g: 0, own: 5, pub: 30, ownPub: 50, shared: 8 }], ty: [{ base: 'Integer', g: 'Integer', own: 'Integer', pub: 'Integer', ownPub: 'Integer', shared: 'Integer' }], to: 'c', from: ':T:1' } },
+      { input: { id: '4', op: 'setG!', to: ':T:1', from: 'c' } },
+      { output: { id: '4', re: ['#<:T:1>'], ty: [':T'], to: 'c', from: ':T:1' } },
+      { input: { id: '5', op: 'setPub!', to: ':T:1', from: 'c' } },
+      { output: { id: '5', re: ['#<:T:1>'], ty: [':T'], to: 'c', from: ':T:1' } },
+      { input: { id: '6', op: 'setShared!', to: ':T:1', from: 'c' } },
+      { output: { id: '6', re: ['#<:T:1>'], ty: [':T'], to: 'c', from: ':T:1' } },
+      { input: { id: '7', op: 'counts', to: ':T:1', from: 'c' } },
+      { output: { id: '7', re: [{ base: 7, g: 7, own: 5, pub: 31, ownPub: 50, shared: 9 }], ty: [{ base: 'Integer', g: 'Integer', own: 'Integer', pub: 'Integer', ownPub: 'Integer', shared: 'Integer' }], to: 'c', from: ':T:1' } },
+    );
+  });
+});
+
 describe('class::base — compile errors', () => {
   const compile = (source) => () => compileSource(`${source}@go = () -> 1\n`);
-
-  it("a write to a cell the class's own block redeclares", () => {
-    expect(compile('G = *{} ^ { count *Integer = 3 }\nT = G ^ *{\n  @r! = { class::base::count <- 0 }\n} ^ { count *Integer = 5 }\n'))
-      .toThrow();
-  });
 
   it('in a class with no parent', () => {
     expect(compile('V = *{\n  @a = { x Integer = class::base::h(); return x }\n}\n'))
