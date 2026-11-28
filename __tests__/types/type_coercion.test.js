@@ -774,9 +774,18 @@ describe('as — provably wrong is a compile error', () => {
     ['true as Text', 'return true as Text', 'Boolean as Text'],
     ['bound first', 'x = "x" as Integer\nreturn x', 'Text as Integer'],
     ['"x" as a Type', 'return "x" as Point', 'Text as Point'],
-    ['a Type as a scalar', 'p Point = Point(x: 1, y: 2)\nreturn p as Text', 'Point as Text'],
   ])('%s', (_, body, message) => {
     expect(() => compileSource(`type Point(x: Integer, y: Integer)\n@go = {\n${body}\n}\n`)).toThrow(`Cannot render ${message}`);
+  });
+
+  it('a Type as a scalar it neither presents itself as nor holds first', () => {
+    expect(() => compileSource(`
+      type Point(x: Integer, y: Integer)
+      @go = {
+        p Point = Point(x: 1, y: 2)
+        return p as Text
+      }
+    `)).toThrow("'p as Text' reads a Point as a Text, and 'Point' presents itself as nothing and holds no positional field");
   });
 
   it.each([

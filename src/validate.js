@@ -10,6 +10,7 @@ import { isFn, fnReply, fnSignature, isList, listElement, listOf, show, members 
 import { _opre_split as splitAddress, _opre_quote as quoteToken } from './codegen/opre_tokens.js';
 import { inferType, typesCompatible as typesCompatibleEnc, binaryResultType as binaryResultTypeEnc, ANY_LIST } from './type_infer.js';
 import { lowerAs } from './as_check.js';
+import { lowerTypeValueReads } from './type_value_reads.js';
 import { buildTypeTable } from './codegen/type_table.js';
 import { addressShown, dependencyAliases } from './type_shown.js';
 import { renderType } from './type_tree.js';
@@ -1611,6 +1612,13 @@ function validateProgram(ast, options = {}) {
   markFieldTypes(ast);
   markCallResultTypes(ast);
   checkFunctionTypeClauses(ast, actorByName);
+  // A typed read of a type's value: the value, a presentation, or its first field.
+  lowerTypeValueReads(ast, typesByAddress(ast), (actor, fn, body) => {
+    const env = buildTypeEnv(fn ? fn.params || [] : [], fn ? fn.body : body);
+    for (const d of actor.stateVarDecls || []) if (d.typeNameEnc !== undefined && !env.has(d.name)) env.set(d.name, d.typeNameEnc);
+    for (const p of actor.initParams || []) if (p.typeEnc !== undefined && !env.has(p.name)) env.set(p.name, p.typeEnc);
+    return env;
+  });
   // ── A constructor block reads a cell only below its declaration ──────
   checkInitOrder(ast);
   // Last, so every check above reads `as` as written.
@@ -3825,11 +3833,21 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     if (enc === undefined || enc === null || mentionsAnythingEnc(enc) || isUnion(enc) || enc === 'Object' || isFn(enc)) return null;
     return enc;
   };
+  // `x = y`: a copy of a value, of y's type. A declared type stays itself; only an
+  // Object of one value unwraps, and that happens where the Object is made.
+  const namedType = (e) => {
+    if (e?.type !== 'Identifier') return null;
+    const enc = typeEnv.get(e.name);
+    if (enc === undefined || enc === null || mentionsAnythingEnc(enc) || isUnion(enc) || enc === 'Object' || isFn(enc)) return null;
+    if (isInstance(enc) || classOfEnc(enc, actorByName) || [...actorNameSet].some(n => classEnc(n) === enc)
+      || [...dependencyNames].some(n => classEnc(n) === enc)) return null;
+    return enc;
+  };
   if (inferOnly) {
     let inferred = 0;
     for (const s of body) {
       if (s.type !== 'Assign') continue;
-      const type = isCall(s.value) ? singleReturnType(s.value) : computedType(s.value);
+      const type = isCall(s.value) ? singleReturnType(s.value) : (computedType(s.value) ?? namedType(s.value));
       if (!type) continue;
       s.type = 'TypedAssign';
       s.typeNameEnc = type;

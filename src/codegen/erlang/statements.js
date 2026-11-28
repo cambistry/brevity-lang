@@ -426,7 +426,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
       }
       // Typed assign from local actor ref (handler-scoped): n Integer = t → send [Type, as]
       if (s.type === 'TypedAssign' && s.typeNameEnc !== undefined && s.value?.type === 'Identifier' && ctx.localInstanceVars?.has(s.value.name)) {
-        const resolved = resolveSSAName(s.value.name, ssaEnv);
+        const resolved = resolveSSAName(s.value.name, stmtIdx, ssaEnv);
         const target = erlVarName(resolved);
         genErlAsSend(ctx, varName, s.typeNameEnc, target, I, lines);
         continue;

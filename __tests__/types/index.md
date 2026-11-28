@@ -42,13 +42,13 @@ i.bump!          // i <- Item.bump(i): an entry that takes the type and gives it
 y = i.label      // Item.label(i), on a cell only
 ```
 
-A type presents itself as other types. An `as` takes the type's value, which it destructures
+A type presents itself as other types. An `as` takes the type's value, which it reads
 (`type_namespaces.test.js`):
 
 ```brevity
 type Lines(Text) {
   as List[Text] = (lines) -> {
-    (text) = lines
+    text Text = lines
     Text.split(text, "\n")
   }
 }
@@ -60,7 +60,18 @@ type Point(Integer, Integer) {
 }
 xs List[Text] = Lines("a\nb")   // through the List presentation
 t Text = Point(3, 4)             // "3, 4"
-(text) = Lines("a")              // the stored value
+```
+
+A typed read of a type's value, `x T = v` or `v as T`, is the whole value when it is a T, else
+the type's presentation as a T, else its first positional field when that is a T. A plain bind
+copies; only Object unwraps (`type_value_reads.test.js`):
+
+```brevity
+p = Point(3, 4)
+q = p                            // a Point
+x Integer = p                    // 3, the first positional field
+k = p as Integer                 // the same
+text Text = Lines("a")           // "a"
 ```
 
 Use unions:

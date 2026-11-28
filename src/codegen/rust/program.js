@@ -2092,7 +2092,12 @@ fn bv_as(v0: &Value, d: &Value, name: &str) -> Value {
         Value::Array(a) if a.len() == 1 && !is_list => &a[0],
         _ => v0,
     };
-    match bv_as_try(v, d) {
+    // A declared type's value that isn't a d: its first positional field, if that is one.
+    let field = || match v {
+        Value::Object(m) if m.contains_key("__type") => m.get("0").and_then(|f| bv_as_try(f, d)),
+        _ => None,
+    };
+    match bv_as_try(v, d).or_else(field) {
         Some(r) => r,
         None => panic!("bv_as:as {}: got {}", name, bv_as_kind(v)),
     }

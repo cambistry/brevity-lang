@@ -95,11 +95,11 @@ describe('a type presents itself', () => {
   const script = `
     type Lines(Text) {
       as List[Text] = (lines) -> {
-        (text) = lines
+        text Text = lines
         Text.split(text, ",")
       }
       as Integer = (lines) -> {
-        (text) = lines
+        text Text = lines
         Text.size(text)
       }
     }
@@ -180,7 +180,7 @@ describe('a type presents itself — compile errors', () => {
         as Integer = (lines) -> 1
       }
       @go = { b Boolean = Lines("a"); return b }
-    `)).toThrow("'b': 'Lines' presents itself as 'Integer', not as the type 'b' is declared with");
+    `)).toThrow("'b' is declared Boolean, and 'Lines' presents itself as 'Integer' and holds Text first");
   });
 
   it('a presentation takes the value: not no param', () => {

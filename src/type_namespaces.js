@@ -170,19 +170,6 @@ export function lowerTypeNamespaces(program) {
       walk(body, (n) => { for (const k of ['body', 'then', 'else']) if (Array.isArray(n[k])) aliasLists(n[k], null); });
       aliasLists(body, body === actor.initBody || body === actor.constructorBody ? actor : null);
 
-      // A typed bind of another type, of a value of a view type: its presentation.
-      const sameType = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-      const typeOfValue = (v) => v?.type === 'TypeConstruction' ? v.typeNameEnc
-        : v?.type === 'RefRead' ? cells.get(v.name)
-        : v?.type === 'Identifier' ? (values.get(v.name) ?? cells.get(v.name)) : undefined;
-      walk(body, (n) => {
-        if (n.type !== 'TypedAssign' || n.typeNameEnc === undefined || !n.value) return;
-        const space = spaceOfEnc(typeOfValue(n.value));
-        if (!space || !space.presentFns.length || sameType(n.typeNameEnc, space.enc)) return;
-        const f = space.presentFns.find(p => sameType(p.presents.targetTypeEnc, n.typeNameEnc));
-        if (!f) throw new Error(`'${n.name}': '${space.shown}' presents itself as ${space.presentFns.map(p => `'${p.presents.written}'`).join(', ')}, not as the type '${n.name}' is declared with`);
-        n.value = call({ name: f.name }, [n.value]);
-      });
       walk(body, (n, parent) => {
         // `Item.bump(i)`: the entry, called.
         if (n.type === 'DotCallExpr' && n.object?.type === 'Identifier' && spaces.has(n.object.name) && !values.has(n.object.name) && !cells.has(n.object.name)) {

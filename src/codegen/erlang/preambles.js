@@ -187,8 +187,14 @@ bv_as(V0, D, Name) ->
     end,
     case bv_as_try(V, D) of
         {ok, R_} -> R_;
-        no -> error({bv_as, <<"as ", Name/binary, ": got ", (bv_as_kind(V))/binary>>})
+        no -> case bv_as_field_(V, D) of
+            {ok, F_} -> F_;
+            no -> error({bv_as, <<"as ", Name/binary, ": got ", (bv_as_kind(V))/binary>>})
+        end
     end.
+%% A declared type's value that isn't a D: its first positional field, if that is one.
+bv_as_field_(#{<<"__type">> := _, <<"0">> := F}, D) -> bv_as_try(F, D);
+bv_as_field_(_, _) -> no.
 bv_as_kind(null) -> <<"null">>;
 bv_as_kind(true) -> <<"Boolean">>;
 bv_as_kind(false) -> <<"Boolean">>;

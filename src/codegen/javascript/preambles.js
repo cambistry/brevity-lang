@@ -688,7 +688,9 @@ function _bvAs(v0, d, name) {
   const sole = v0 !== null && typeof v0 === 'object' && Array.isArray(v0.positional) && 'named' in v0
     && v0.positional.length === 1 && Object.keys(v0.named).length === 0;
   const v = sole ? v0.positional[0] : v0;
-  const r = _bvAsTry(v, d);
+  let r = _bvAsTry(v, d);
+  // A declared type's value that isn't a \`d\`: its first positional field, if that is one.
+  if (r === _BV_AS_NO && v !== null && typeof v === 'object' && typeof v.__type === 'string' && '0' in v) r = _bvAsTry(v['0'], d);
   if (r === _BV_AS_NO) {
     const e = new Error('as ' + name + ': got ' + _bvAsKind(v));
     e.bvEx = e.message;
