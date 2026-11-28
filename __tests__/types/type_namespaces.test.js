@@ -11,6 +11,7 @@ describe('a type namespace', () => {
       bump = (i Item) -> Item(count: i.count + 1)
       label = (i Item) -> "n=#{i.count}"
       twice = (i Item) -> bump(bump(i))
+      from = (t Text) -> Item(count: Text.size(t))
     }
     i *Item = Item(count: 0)
     @label = { x Text = Item.label(Item(count: 4)); return x }
@@ -24,6 +25,7 @@ describe('a type namespace', () => {
     }
     @bump! = { i.bump! }
     @read = { x Text = i.label; return x }
+    @from! = { i <- Item.from("abcd") }
     @local = {
       j *Item = Item(count: 5)
       j.bump!
@@ -66,6 +68,15 @@ describe('a type namespace', () => {
       { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
       { input: { id: '2', op: 'read', from: 'c' } },
       { output: { id: '2', re: ['n=1'], ty: ['Text'], to: 'c' } },
+    );
+  });
+
+  it('a cell overwritten from another type, through an entry that builds the type', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'from!', from: 'c' } },
+      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { input: { id: '2', op: 'read', from: 'c' } },
+      { output: { id: '2', re: ['n=4'], ty: ['Text'], to: 'c' } },
     );
   });
 
@@ -120,84 +131,6 @@ describe('a one-field type presents itself', () => {
       { input: { id: '1', op: 'stored', from: 'c' } },
       { output: { id: '1', re: ['q'], ty: ['Text'], to: 'c' } },
     );
-  });
-});
-
-// A cell of a view type takes a write of another type through the matching `self set`,
-// chosen by the written value's type. A set gives the new stored value; one may take the
-// current value first. A set that fails fails the write, and the cell keeps its value.
-describe('a cell of a view type takes writes through self set', () => {
-  const script = `
-    type Lines(Text) {
-      self as List[Text] = (text) -> Text.split(text, ",")
-      self set = (lines List[Text]) {
-        [a, b] = lines
-        return List.join(lines, ",")
-      }
-      self set = (text, n Integer) -> Text.repeat(text, n)
-    }
-    ls *Lines = Lines("a,b")
-    @put! = { ls <- ["x", "y"] }
-    @times! = { ls <- 2 }
-    @bad! = { ls <- ["only"] }
-    @read = { (text) = ls; return text }
-  `;
-
-  it('a List, through the List set', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: 'put!', from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
-      { input: { id: '2', op: 'read', from: 'c' } },
-      { output: { id: '2', re: ['x,y'], ty: ['Text'], to: 'c' } },
-    );
-  });
-
-  it('a set that takes the current value', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: 'times!', from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
-      { input: { id: '2', op: 'read', from: 'c' } },
-      { output: { id: '2', re: ['a,ba,b'], ty: ['Text'], to: 'c' } },
-    );
-  });
-
-  it('a set that fails fails the write; the cell keeps its value', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: 'bad!', from: 'c' } },
-      { output: { id: '1', ex: { 'bad!': 'error' }, to: 'c' } },
-      { input: { id: '2', op: 'read', from: 'c' } },
-      { output: { id: '2', re: ['a,b'], ty: ['Text'], to: 'c' } },
-    );
-  });
-});
-
-describe('a cell of a view type takes writes through self set — compile errors', () => {
-  it('no set for the value written', () => {
-    expect(() => compileSource(`
-      type Lines(Text) {
-        self set = (n Integer) -> "x"
-      }
-      ls *Lines = Lines("a")
-      @go! = { ls <- true }
-    `)).toThrow("'ls <- …': 'Lines' takes a write of 'Integer', and this value is another type");
-  });
-
-  it('the value written needs its type', () => {
-    expect(() => compileSource(`
-      type Lines(Text) {
-        self set = (v) -> "x"
-      }
-      @go = () -> 1
-    `)).toThrow("'self set' in the block of 'type Lines': the value written, 'v', needs its type, which a write is matched on");
-  });
-
-  it('a type of more than one field', () => {
-    expect(() => compileSource(`
-      type Pair(Integer, Integer) {
-        self set = (n Integer) -> 1
-      }
-      @go = () -> 1
-    `)).toThrow("'self set' in the block of 'type Pair': only a type of one field takes a write of another type, and 'Pair' has 2");
   });
 });
 
@@ -293,5 +226,23 @@ describe('a type namespace — compile errors', () => {
       i *Item = Item(count: 0)
       @go! = { i.label! }
     `)).toThrow("'i.label!': 'Item.label' must take the type first and give the type back to update the cell");
+  });
+
+  it('declares no set', () => {
+    expect(() => compileSource(`
+      type Lines(Text) {
+        set = (xs List[Text]) -> Lines("x")
+      }
+      @go = () -> 1
+    `)).toThrow();
+  });
+
+  it('declares no self set', () => {
+    expect(() => compileSource(`
+      type Lines(Text) {
+        self set = (xs List[Text]) -> "x"
+      }
+      @go = () -> 1
+    `)).toThrow();
   });
 });

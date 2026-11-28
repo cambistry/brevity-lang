@@ -52,17 +52,6 @@ xs List[Text] = Lines("a\nb")   // through the List presentation
 (text) = Lines("a")              // the stored value
 ```
 
-And a cell of it takes writes of another type through `self set`, chosen by the value's type:
-
-```brevity
-type Lines(Text) {
-  self set = (lines List[Text]) -> List.join(lines, "\n")
-  self set = (text, n Integer) -> Text.repeat(text, n)   // the current value first
-}
-ls *Lines = Lines("a")
-ls <- ["x", "y"]       // Lines("x\ny"); a set that fails fails the write
-```
-
 Use unions:
 
 ```brevity
