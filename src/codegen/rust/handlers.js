@@ -590,7 +590,7 @@ function genRustLambdaArms(start, privateFns) {
   return arms;
 }
 
-// What a `self as` clause reads: the actor's cells and constructor params.
+// What an `as` clause reads: the actor's cells and constructor params.
 const asClauseEnv = (decls, params) => new Map([
   ...(decls || []).map(d => [d.name, d.typeNameEnc]),
   ...(params || []).map(p => [p.name, envTypeOf(p)]),
@@ -637,7 +637,7 @@ function genRustDispatch(publicFns, privateFns, preInitLambdas = [], constructor
     arms.push(`            ${JSON.stringify(wireLabel("@" + accessorName))} => {\n                re = Some(Value::Array(vec![self.state.get("${sk}").cloned().unwrap_or(Value::Null)]));\n                handled = true;\n            }`);
   }
 
-  // As-clause dispatch arms for self-as type coercion
+  // As-clause dispatch arms for type coercion
   const asEnv = asClauseEnv(G.ctx.stateVarDecls, constructorParams);
   for (const clause of asClauses) {
     const val = genRustExpr(clause.expr, asEnv);
@@ -934,7 +934,7 @@ function genRustChildDispatch(actor) {
     const sk = stateKey(p.name);
     arms.push(`            ${JSON.stringify(wireLabel("@" + accessorName))} => {\n                re = Some(Value::Array(vec![self.state.get("${sk}").cloned().unwrap_or(Value::Null)]));\n            }`);
   }
-  // As-clause dispatch arms for child actor self-as type coercion
+  // As-clause dispatch arms for a child actor's type coercion
   const asEnv = asClauseEnv(actor.stateVarDecls, childConstructorParams);
   for (const clause of (actor.asClauses || [])) {
     const val = genRustExpr(clause.expr, asEnv);

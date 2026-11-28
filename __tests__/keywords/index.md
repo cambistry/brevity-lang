@@ -12,7 +12,7 @@ before generating keyword examples.
 - `over`: list mapping.
 - `reduce`: list folding.
 - `repeat while` / `repeat until`: loop forms.
-- `self as`: typed actor projection.
+- `as` clause: typed actor projection.
 - `size`: size queries.
 - `subscribe`: subscription behavior.
 
@@ -25,5 +25,5 @@ before generating keyword examples.
 
 - [`over`](over.md)
 - [`reduce`](reduce.md)
-- [`self as`](self_as.md)
+- [`as` clauses](self_as.md)
 - [`ref`](../operators/ref.md)

@@ -10,7 +10,7 @@ describe('as in an argument', () => {
       put (p: Point) -> ()
     }
     type Point(Integer, Integer)
-    C = *(x Integer) { self as Point = () -> Point(x, x) }
+    C = *(x Integer) { as Point = () -> Point(x, x) }
     pass = (p Point) -> { Svc.take(p) }
     @inArg = {
       c = C(3)

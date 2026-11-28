@@ -88,13 +88,13 @@ describe('a type namespace', () => {
   });
 });
 
-// A one-field type presents itself as other types: `self as T = (v) -> …` takes its
+// A one-field type presents itself as other types: `as T = (v) -> …` takes its
 // stored value. A typed bind of another type reads through the matching one.
 describe('a one-field type presents itself', () => {
   const script = `
     type Lines(Text) {
-      self as List[Text] = (text) -> Text.split(text, ",")
-      self as Integer = (text) -> Text.size(text)
+      as List[Text] = (text) -> Text.split(text, ",")
+      as Integer = (text) -> Text.size(text)
     }
     @list = {
       xs List[Text] = Lines("a,b")
@@ -138,7 +138,7 @@ describe('a one-field type presents itself — compile errors', () => {
   it('no presentation as the bind\'s type', () => {
     expect(() => compileSource(`
       type Lines(Text) {
-        self as Integer = (text) -> Text.size(text)
+        as Integer = (text) -> Text.size(text)
       }
       @go = { b Boolean = Lines("a"); return b }
     `)).toThrow("'b': 'Lines' presents itself as 'Integer', not as the type 'b' is declared with");
@@ -147,19 +147,19 @@ describe('a one-field type presents itself — compile errors', () => {
   it('a type of more than one field', () => {
     expect(() => compileSource(`
       type Pair(Integer, Integer) {
-        self as Integer = (a) -> a
+        as Integer = (a) -> a
       }
       @go = () -> 1
-    `)).toThrow("'self as Integer' in the block of 'type Pair': only a type of one field presents itself as another, and 'Pair' has 2");
+    `)).toThrow("'as Integer' in the block of 'type Pair': only a type of one field presents itself as another, and 'Pair' has 2");
   });
 
   it('a presentation takes the value', () => {
     expect(() => compileSource(`
       type Lines(Text) {
-        self as Integer = () -> 1
+        as Integer = () -> 1
       }
       @go = () -> 1
-    `)).toThrow("'self as Integer' in the block of 'type Lines' takes the type's value, one param: '(v) -> …'");
+    `)).toThrow("'as Integer' in the block of 'type Lines' takes the type's value, one param: '(v) -> …'");
   });
 });
 

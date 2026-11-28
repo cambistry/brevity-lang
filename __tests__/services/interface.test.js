@@ -614,12 +614,12 @@ describe('service interface — imported type address resolution', () => {
   });
 });
 
-// ── self-as declarations surface in service interface ─────────────────────
+// ── as declarations surface in service interface ─────────────────────
 
-describe('service interface — self-as declarations', () => {
-  it('single self-as type appended after service interface body', () => {
+describe('service interface — as declarations', () => {
+  it('single as type appended after service interface body', () => {
     const { interface: iface } = extract(`
-      self as Integer = () -> 100
+      as Integer = () -> 100
       @get
         =
         return 1
@@ -629,10 +629,10 @@ describe('service interface — self-as declarations', () => {
     });
   });
 
-  it('multiple self-as types appended in declaration order', () => {
+  it('multiple as types appended in declaration order', () => {
     const { interface: iface } = extract(`
-      self as Text = () -> "one hundred"
-      self as Integer = () -> 100
+      as Text = () -> "one hundred"
+      as Integer = () -> 100
       @get
         =
         return num: 100
@@ -645,16 +645,16 @@ describe('service interface — self-as declarations', () => {
     });
   });
 
-  it('self-as with no public handlers', () => {
+  it('as with no public handlers', () => {
     const { interface: iface } = extract(`
-      self as Integer = () -> 42
+      as Integer = () -> 42
     `);
     expect(iface.service).toEqual({ public: { $as: [{ re: ['Integer'], writes: false }] } });
   });
 
-  it('negated self-as excluded from interface', () => {
+  it('negated as excluded from interface', () => {
     const { interface: iface } = extract(`
-      self as !Wrapper = () -> 0
+      as !Wrapper = () -> 0
       @ping = () -> pong: "ok"
     `);
     expect(iface.service).toEqual({ public: { ping: [{ re: [{ pong: 'Text' }], writes: false }] } });
@@ -662,8 +662,8 @@ describe('service interface — self-as declarations', () => {
 
   it('mixed positive and negated — only positive types listed', () => {
     const { interface: iface } = extract(`
-      self as Integer = () -> 42
-      self as !Fallback = () -> 0
+      as Integer = () -> 42
+      as !Fallback = () -> 0
       @ping = () -> pong: "ok"
     `);
     expect(iface.service).toEqual({
@@ -674,11 +674,11 @@ describe('service interface — self-as declarations', () => {
     });
   });
 
-  it('self-as with imported type resolves to backtick address', () => {
+  it('as with imported type resolves to backtick address', () => {
     const { interface: iface } = extract(`
       use Token = "/models/token"
 
-      self as Token = () -> Token()
+      as Token = () -> Token()
       @get
         =
         return 1

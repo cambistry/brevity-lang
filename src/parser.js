@@ -401,7 +401,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   const peek = () => tokens[pos];
   // Effect arrows belong to signatures. A body's arrow is always `->`.
   let inSignature = 0;
-  // Inside a type's block: a `self as T` clause is a function of the stored value.
+  // Inside a type's block: an `as T` clause is a function of the type's value.
   let inTypeBlock = 0;
   let ctorArrow = '->';
   // Every token of the file is accounted for: a structural token by being
@@ -2159,7 +2159,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       const expr = parseExpr();
       skipNewlines();
       if (peek().type === 'DOT') { take(); returnType = '.'; }
-      else if (isTypeAttestation()) { returnType = consumeTypeAttestation(); }
+      else if (isTypeAttestation() && !asClauseAhead()) { returnType = consumeTypeAttestation(); }
       else if (peek().type === 'COLON') { take(); returnType = parseType(); }
       readonlyParamScopes.pop();
       refVarScopes.pop();
@@ -4831,8 +4831,26 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
 
   // parseInitBlock removed — init/$var syntax deprecated
 
-  function parseSelfAsClause() {
-    take(); // 'self'
+  // `as T = …` at the start of a block entry: the block's clause. After the type, an `=`
+  // on the same line or the next decides it; anything else is no clause.
+  function asClauseAhead() {
+    if (!(peek().type === 'KEYWORD' && peek().value === 'as')) return false;
+    let i = pos + 1;
+    if (tokens[i]?.type === 'BANG') i++;
+    const start = i;
+    let depth = 0;
+    for (; i < tokens.length; i++) {
+      const t = tokens[i].type;
+      if (t === 'LBRACKET' || t === 'LPAREN') depth++;
+      else if (t === 'RBRACKET' || t === 'RPAREN') depth--;
+      else if (depth === 0 && (t === 'NEWLINE' || t === 'BLOCK_SEP' || t === 'EQUALS' || t === 'EOF')) break;
+    }
+    if (i === start) return false;
+    while (tokens[i]?.type === 'NEWLINE') i++;
+    return tokens[i]?.type === 'EQUALS';
+  }
+
+  function parseAsClause() {
     take(); // 'as'
     let negated = false;
     if (peek().type === 'BANG') {
@@ -4845,23 +4863,23 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       take(); // '='
     } else if (peek().type === 'NEWLINE') {
       skipNewlines();
-      if (peek().type !== 'EQUALS') throw new Error(`Expected '=' after 'self as ${negated ? '!' : ''}${targetType}'`);
+      if (peek().type !== 'EQUALS') throw new Error(`Expected '=' after 'as ${negated ? '!' : ''}${targetType}'`);
       take(); // '='
       lineal = true;
     } else {
-      throw new Error(`Expected '=' after 'self as ${negated ? '!' : ''}${targetType}'`);
+      throw new Error(`Expected '=' after 'as ${negated ? '!' : ''}${targetType}'`);
     }
     skipNewlines();
-    // In a type's block, a function of the stored value: `self as T = (text) -> …`.
+    // In a type's block, a function of the type's value: `as T = (text) -> …`.
     if (inTypeBlock) {
       const fn = parseExpr();
-      if (fn?.type !== 'Function') throw new Error(`'self as ${targetType}' in a type's block is a function of the type's value: write 'self as ${targetType} = (v) -> …'`);
+      if (fn?.type !== 'Function') throw new Error(`'as ${targetType}' in a type's block is a function of the type's value: write 'as ${targetType} = (v) -> …'`);
       return AST.asClause(targetType, negated, fn);
     }
-    // The clause is a function of no params: `self as T = () -> expr`, or, lineal,
+    // The clause is a function of no params: `as T = () -> expr`, or, lineal,
     // a body that returns the value (`=` on its own line, then `return expr`).
     if (lineal) {
-      if (!isReturnKw()) throw new Error(`Expected 'return' in a lineal 'self as' clause body`);
+      if (!isReturnKw()) throw new Error(`Expected 'return' in a lineal 'as' clause body`);
       take(); // return
     } else {
       expect('LPAREN');
@@ -5303,8 +5321,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         continue;
       }
       if (peek().type === 'DCOLON') throw new Error(`Unexpected '::'`);
-      if (peek().type === 'KEYWORD' && peek().value === 'self' && tokens[pos + 1]?.type === 'KEYWORD' && tokens[pos + 1]?.value === 'as') {
-        asClauses.push(parseSelfAsClause());
+      if (asClauseAhead()) {
+        asClauses.push(parseAsClause());
       } else if (peek().type === 'IDENT' && tokens[pos + 1]?.type === 'STAR' && tokens[pos + 2]?.type === 'IDENT' && functions.length === 0) {
         // Service block: name *Type [= value] — ref declaration before any @ functions
         const name = take().value;
@@ -6877,7 +6895,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     if (peek().type === 'AT' || peek().type === 'IDENT' || peek().type === 'HASH_IDENT' ||
                peek().type === 'DIVIDER' || coreDestructureAhead() ||
                peek().type === 'STRING' || peek().type === 'INTERP_STRING' || peek().type === 'NUMBER' ||
-               peek().type === 'LPAREN' || peek().type === 'LBRACKET' ||
+               peek().type === 'LPAREN' || peek().type === 'LBRACKET' || asClauseAhead() ||
                (peek().type === 'KEYWORD' && (peek().value === 'untracked' || peek().value === 'self' || peek().value === 'true' || peek().value === 'false' || peek().value === 'new' || peek().value === 'use'))) {
       // anonymous actor — collect functions and nested actor definitions
       const { functions, nestedActors, stateVarDecls, initBody, initParams, constructorBody, asClauses } = parseActorBody(

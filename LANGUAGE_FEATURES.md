@@ -27,7 +27,7 @@ notes themselves to stay explanatory rather than test-oriented.
 - [Keywords Overview](__tests__/keywords/index.md)
 - [`over`](__tests__/keywords/over.md)
 - [`reduce`](__tests__/keywords/reduce.md)
-- [`self as`](__tests__/keywords/self_as.md)
+- [`as` clauses](__tests__/keywords/self_as.md)
 
 ## CAM / Interop
 

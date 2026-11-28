@@ -17,7 +17,7 @@ describe('return in a class constructor block', () => {
       n <- n + 1
       "a value here is a statement"
       @n = () -> n
-      self as Integer = () -> k * 3
+      as Integer = () -> k * 3
     }
   `;
 
@@ -69,7 +69,7 @@ describe('return in a file constructor block', () => {
     if (factor < 0) return
     m <- factor
     @m = () -> m
-    self as Integer = () -> factor * 3
+    as Integer = () -> factor * 3
   `;
 
   it('runs to the end with no return taken; a projection reads the param', async () => {

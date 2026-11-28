@@ -25,3 +25,17 @@ queue.
   follow. Dated notes stay as written.
 
 Lands after `a-type-s-block-declares-no-set`, so a type's block has no `set` left to respell.
+
+Decision (2026-11-28): the mutation test's seed-1 mutant (`shape (Integer) -> (Text Text) = []`,
+which compiled on `main` too) was fixed first in its own ticket,
+`an-empty-clause-list-keeps-its-declared-type`; its design questions are
+`design-what-a-function-type-promises-of-a-list-bound-to-it`.
+
+**Done (2026-11-28):** a clause is `as T = …` (or `as T`, then `=` on the next line) at the start
+of an entry in an actor's block, a type's block or the file's top level (`asClauseAhead`,
+`parseAsClause` in src/parser.js); the type is followed by `=` on the same or the next line, and
+a blank line ends the look. A `->` body's `as T` on the next line is its return type unless an
+`=` follows (a type's block needs it: one clause's lambda would take the next clause's type).
+`self as` fails as an ordinary parse error. Tests, `__tests__/**/*.md`, LANGUAGE_FEATURES.md,
+docs/SYNTAX_CRIB.md and the "'as' clause" messages follow; `self_as.*` file names are kept, as
+dated notes link them.

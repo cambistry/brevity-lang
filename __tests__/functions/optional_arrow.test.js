@@ -144,10 +144,10 @@ describe('an arrow follows params', () => {
     `)).toThrow();
   });
 
-  it('a self-as clause', () => {
+  it('an as clause', () => {
     expect(() => compileSource(`
       C = *{
-        self as Integer = -> 1
+        as Integer = -> 1
       }
     `)).toThrow();
   });

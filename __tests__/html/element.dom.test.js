@@ -3273,7 +3273,7 @@ use :div, :p, :span = HTML
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// An actor's element projection (`self as div`) binds through an annotation or
+// An actor's element projection (`as div`) binds through an annotation or
 // `as`, naming the class as it's imported: `el div = t`, `el = t as div`.
 // ═══════════════════════════════════════════════════════════════════════════════
 
@@ -3287,7 +3287,7 @@ describe('binding an element projection', () => {
 use HTML::div
 TextDiv = *(initial Text) {
   text *Text = initial
-  self as HTML::div = () -> <div>made</div>
+  as HTML::div = () -> <div>made</div>
 }
 @build. = {
   body = document.body()
@@ -3314,7 +3314,7 @@ TextDiv = *(initial Text) {
       use HTML::div
       TextDiv = *(initial Text) {
         text *Text = initial
-        self as HTML::div = () -> <div>{ text }</div>
+        as HTML::div = () -> <div>{ text }</div>
       }
       @go = {
         t = TextDiv("a")

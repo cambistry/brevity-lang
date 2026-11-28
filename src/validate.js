@@ -2884,7 +2884,7 @@ function checkAsClauseMatch(targetType, actorName, actorInfo) {
     if (!clause.negated && clause.targetTypeEnc === targetType) return; // positive match
     if (clause.negated && clause.targetTypeEnc !== targetType) return; // negated catch-all
   }
-  throw new Error(`No matching 'self-as' clause in actor '${actorName}' for type '${shown(targetType)}'`);
+  throw new Error(`No matching 'as' clause in actor '${actorName}' for type '${shown(targetType)}'`);
 }
 
 function checkNamespaceConflict(actor) {
@@ -4013,9 +4013,9 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
       if (depName && classEnc(depName) !== s.typeNameEnc && dependencyNames.has(depName) && remotesParsed[depName]) {
         const asTypes = remotesParsed[depName].__asTypesEnc;
         if (asTypes && !asTypes.includes(s.typeNameEnc)) {
-          throw new Error(`No matching 'self-as' clause in service '${depName}' for type '${shown(s.typeNameEnc)}'`);
+          throw new Error(`No matching 'as' clause in service '${depName}' for type '${shown(s.typeNameEnc)}'`);
         } else if (!asTypes && !actorInfo?.has(depName)) {
-          throw new Error(`No matching 'self-as' clause in service '${depName}' for type '${shown(s.typeNameEnc)}'`);
+          throw new Error(`No matching 'as' clause in service '${depName}' for type '${shown(s.typeNameEnc)}'`);
         }
       }
     }

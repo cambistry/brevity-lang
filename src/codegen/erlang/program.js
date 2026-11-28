@@ -599,7 +599,7 @@ function genDispatch(ctx, publicFns, actor = null) {
     }
   }
 
-  // As-clause dispatch arms for self-as type coercion
+  // As-clause dispatch arms for type coercion
   const asClauses = ctx.asClauses || [];
   for (const clause of asClauses) {
     const val = genExpr(ctx, clause.expr, new Map(ctx.stateVarTypeEnv || []), {});
@@ -1051,7 +1051,7 @@ function genChildHandleOp(ctx, actor) {
     clauses.push(`${prefix}_handle_op(${erlOp('@' + accessorName)}, _Message, _Payload, _Id, _From) ->\n    {ok, [get(${stateKey})], null}`);
   }
 
-  // As-clause dispatch arms for child actor self-as type coercion
+  // As-clause dispatch arms for a child actor's type coercion
   for (const clause of (actor.asClauses || [])) {
     const val = genExpr(ctx, clause.expr, new Map(ctx.stateVarTypeEnv || []), {});
     if (clause.negated) {

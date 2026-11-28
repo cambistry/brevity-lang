@@ -48,7 +48,7 @@ describe('type coercion — runtime', () => {
 
     // as — values in this file
     Answer = * {
-      self as Integer = () -> 42
+      as Integer = () -> 42
     }
 
     NoClauses = * {
@@ -56,7 +56,7 @@ describe('type coercion — runtime', () => {
     }
 
     Liar = *(v Anything) {
-      self as Integer = () -> v
+      as Integer = () -> v
     }
 
     mixed = (b Boolean) {

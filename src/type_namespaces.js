@@ -47,14 +47,14 @@ export function hoistTypeNamespaces(program) {
     if ((ns.nestedActors || []).length || (ns.types || []).length) {
       throw new Error(`${where[0].toUpperCase()}${where.slice(1)} holds functions only`);
     }
-    // `self as T = (v) -> …`: a presentation of a one-field type's value as a T.
+    // `as T = (v) -> …`: a presentation of a one-field type's value as a T.
     const presents = [];
     for (const c of ns.asClauses || []) {
       const fields = t.fields || [];
-      if (fields.length !== 1) throw new Error(`'self as ${c.targetType}' in ${where}: only a type of one field presents itself as another, and '${shown}' has ${fields.length}`);
-      if (c.negated) throw new Error(`'self as !${c.targetType}' in ${where}: a type presents itself as a type, not as anything but one`);
+      if (fields.length !== 1) throw new Error(`'as ${c.targetType}' in ${where}: only a type of one field presents itself as another, and '${shown}' has ${fields.length}`);
+      if (c.negated) throw new Error(`'as !${c.targetType}' in ${where}: a type presents itself as a type, not as anything but one`);
       const fn = c.expr;
-      if ((fn.params || []).length !== 1) throw new Error(`'self as ${c.targetType}' in ${where} takes the type's value, one param: '(v) -> …'`);
+      if ((fn.params || []).length !== 1) throw new Error(`'as ${c.targetType}' in ${where} takes the type's value, one param: '(v) -> …'`);
       presents.push({ clause: c, fn });
     }
     const fieldNames = new Set((t.fields || []).map(f => f.name));

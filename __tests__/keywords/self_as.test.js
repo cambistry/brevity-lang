@@ -1,49 +1,49 @@
 import { expectBehavior, compileSource } from '../helpers.js';
 
-describe('self-as clauses', () => {
+describe('as clauses', () => {
   const script = `
     One =
       *
-      self as Integer = () -> 1
-      self as Text = () -> "one"
-      self as Boolean = () -> true
+      as Integer = () -> 1
+      as Text = () -> "one"
+      as Boolean = () -> true
       @ping = () -> pong: "ok" as Text
       .
     end#One
 
     Multi =
       *
-      self as Integer = () -> 42
-      self as Text = () -> "forty-two"
-      self as Boolean = () -> false
+      as Integer = () -> 42
+      as Text = () -> "forty-two"
+      as Boolean = () -> false
       @ping = () -> pong: "ok" as Text
       .
     end#Multi
 
     Greeter =
       *
-      self as Integer = () -> 99
+      as Integer = () -> 99
       @hello = () -> answer: "world" as Text
       .
     end#Greeter
 
     Wrapper =
       *
-      self as !Wrapper = () -> 0
+      as !Wrapper = () -> 0
       @ping = () -> pong: "ok" as Text
       .
     end#Wrapper
 
     WrapperText =
       *
-      self as !WrapperText = () -> "default"
+      as !WrapperText = () -> "default"
       @ping = () -> pong: "ok" as Text
       .
     end#WrapperText
 
     OneTwoLine =
       *
-      self as Integer
+      as Integer
         =
         return 1
       @ping = () -> pong: "ok" as Text
@@ -52,10 +52,17 @@ describe('self-as clauses', () => {
 
     Dual =
       *
-      self as Integer = () -> 7
+      as Integer = () -> 7
       @greet = () -> msg: "hi" as Text
       .
     end#Dual
+
+    Ruled =
+      *
+      @next = (n Integer) -> n + 1
+      as Text = () -> "ruled"
+      .
+    end#Ruled
 
     @asInt
       =
@@ -100,21 +107,27 @@ describe('self-as clauses', () => {
       d = *Dual()
       :msg = d.greet()
       return n: n as Integer, msg: msg as Text
+    @ruled
+      =
+      r = *Ruled()
+      k Integer = r.next(2)
+      t Text = Ruled()
+      return k: k, t: t
   `;
 
-  it('self as Integer — literal cast', async () => {
+  it('as Integer — literal cast', async () => {
     await expectBehavior(script, { input: { id: '1', op: 'asInt', from: 'c' } }, { output: { id: '1', 'ty': ['Integer'], re: [1], to: 'c' } });
   });
 
-  it('self as Text — literal cast', async () => {
+  it('as Text — literal cast', async () => {
     await expectBehavior(script, { input: { id: '2', op: 'asText', from: 'c' } }, { output: { id: '2', 'ty': ['Text'], re: ['one'], to: 'c' } });
   });
 
-  it('self as Boolean — literal cast', async () => {
+  it('as Boolean — literal cast', async () => {
     await expectBehavior(script, { input: { id: '3', op: 'asBool', from: 'c' } }, { output: { id: '3', 'ty': ['Boolean'], re: [true], to: 'c' } });
   });
 
-  it('multiple self-as clauses — correct one selected by target type', async () => {
+  it('multiple as clauses — correct one selected by target type', async () => {
     await expectBehavior(script,
       { input: { id: '4', op: 'multiCast', from: 'c' } },
       { output: { id: '4', 'ty': [{ n: 'Integer', t: 'Text', b: 'Boolean' }], re: [{ n: 42, t: 'forty-two', b: false }], to: 'c' } },
@@ -133,8 +146,15 @@ describe('self-as clauses', () => {
     await expectBehavior(script, { input: { id: '7', op: 'negatedText', from: 'c' } }, { output: { id: '7', 'ty': ['Text'], re: ['default'], to: 'c' } });
   });
 
-  it('self-as clause — two-line form', async () => {
+  it('as clause — two-line form', async () => {
     await expectBehavior(script, { input: { id: '8', op: 'twoLineForm', from: 'c' } }, { output: { id: '8', 'ty': ['Integer'], re: [1], to: 'c' } });
+  });
+
+  it('a clause right after a function entry', async () => {
+    await expectBehavior(script,
+      { input: { id: '10', op: 'ruled', from: 'c' } },
+      { output: { id: '10', 'ty': [{ k: 'Integer', t: 'Text' }], re: [{ k: 3, t: 'ruled' }], to: 'c' } },
+    );
   });
 
   it('actor with both as clauses and public functions coexist', async () => {
@@ -147,9 +167,9 @@ describe('self-as clauses', () => {
 
 // ── CAM message protocol: [Type, "as"] op ───────────────────────────────────
 
-describe('self as — CAM message (file-level actor)', () => {
+describe('as — CAM message (file-level actor)', () => {
   const script = `
-    self as Integer = () -> 42
+    as Integer = () -> 42
     @ping = () -> pong: "ok" as Text
   `;
 
@@ -168,11 +188,11 @@ describe('self as — CAM message (file-level actor)', () => {
   });
 });
 
-describe('self as — CAM message (file-level, multiple clauses)', () => {
+describe('as — CAM message (file-level, multiple clauses)', () => {
   const script = `
-    self as Integer = () -> 42
-    self as Text = () -> "forty-two"
-    self as Boolean = () -> false
+    as Integer = () -> 42
+    as Text = () -> "forty-two"
+    as Boolean = () -> false
     @ping = () -> pong: "ok" as Text
   `;
 
@@ -198,9 +218,9 @@ describe('self as — CAM message (file-level, multiple clauses)', () => {
   });
 });
 
-describe('self as — CAM message (file-level, negated catch-all)', () => {
+describe('as — CAM message (file-level, negated catch-all)', () => {
   const script = `
-    self as !class = () -> 0
+    as !class = () -> 0
     @ping = () -> pong: "ok" as Text
   `;
 
@@ -219,11 +239,11 @@ describe('self as — CAM message (file-level, negated catch-all)', () => {
   });
 });
 
-describe('self as — CAM message (two-step: ref then typed assign)', () => {
+describe('as — CAM message (two-step: ref then typed assign)', () => {
   const script = `
     C = * {
-      self as Integer = () -> 42
-      self as Text = () -> "forty-two"
+      as Integer = () -> 42
+      as Text = () -> "forty-two"
       @ping = () -> pong: "ok" as Text
     }
 
@@ -255,13 +275,13 @@ describe('self as — CAM message (two-step: ref then typed assign)', () => {
   });
 });
 
-describe('self as — compile errors', () => {
-  it('no matching self-as clause → compile-time error', () => {
+describe('as — compile errors', () => {
+  it('no matching as clause → compile-time error', () => {
     expect(() => compileSource(`
       One =
         *
-        self as Integer = () -> 1
-        self as Text = () -> "one"
+        as Integer = () -> 1
+        as Text = () -> "one"
         @ping = () -> pong: "ok" as Text
         .
 
@@ -269,6 +289,25 @@ describe('self as — compile errors', () => {
         =
         d Decimal = One()
         return d as Decimal
-    `)).toThrow(/No matching 'self-as' clause in actor 'One' for type 'Decimal'/);
+    `)).toThrow(/No matching 'as' clause in actor 'One' for type 'Decimal'/);
+  });
+
+  it("a clause takes no 'self'", () => {
+    expect(() => compileSource(`
+      One =
+        *
+        self as Integer = () -> 1
+        .
+      @go = () -> 1
+    `)).toThrow();
+  });
+
+  it("a type's clause takes no 'self'", () => {
+    expect(() => compileSource(`
+      type Lines(Text) {
+        self as Integer = (lines) -> 1
+      }
+      @go = () -> 1
+    `)).toThrow();
   });
 });

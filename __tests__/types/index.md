@@ -46,7 +46,7 @@ A one-field type presents itself as other types (`type_namespaces.test.js`):
 
 ```brevity
 type Lines(Text) {
-  self as List[Text] = (text) -> Text.split(text, "\n")
+  as List[Text] = (text) -> Text.split(text, "\n")
 }
 xs List[Text] = Lines("a\nb")   // through the List presentation
 (text) = Lines("a")              // the stored value
