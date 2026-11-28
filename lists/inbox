@@ -1,6 +1,5 @@
 kanban/tickets/fix-a-one-name-destructure-takes-the-first-of-several-fields.md
 kanban/tickets/a-function-takes-its-params-from-part-of-an-input-object.md
-kanban/tickets/an-as-clause-destructures-the-type-s-construction.md
 kanban/tickets/check-that-a-type-namespace-function-is-pure.md
 kanban/tickets/an-annotation-constructs-its-type-from-the-initializer.md
 kanban/tickets/dogfood-the-kanban-board-in-brevity.md
