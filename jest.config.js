@@ -20,16 +20,22 @@ for (const entry of readdirSync(codegenDir, { withFileTypes: true })) {
   // Optional jest.json sidecar for target name override and test exclusions
   let targetName = entry.name;
   let excludeTests = [];
+  let lacks = [];
   const metaPath = join(codegenDir, entry.name, 'jest.json');
   if (existsSync(metaPath)) {
     const meta = JSON.parse(readFileSync(metaPath, 'utf-8'));
     if (meta.targetName) targetName = meta.targetName;
     excludeTests = meta.excludeTests || [];
+    lacks = meta.lacks || [];
   }
 
   // `*.dom.test.js` files need a DOM; they run only in the `dom` project
   // below. Every target project (browser included) runs the shared suite.
-  const ignorePatterns = ['/node_modules/', WORKTREES, ...exclude(excludeTests), '\\.dom\\.test\\.js$'];
+  // A test of a capability a target lacks by design (`lacks` in its jest.json:
+  // `fs`, a file system) is named for it, `*.fs.test.js`, and that target
+  // doesn't run it. A port a target hasn't done stays red: memory/testing.md.
+  const ignorePatterns = ['/node_modules/', WORKTREES, ...exclude(excludeTests), '\\.dom\\.test\\.js$',
+    ...lacks.map(cap => `\\.${cap}\\.test\\.js$`)];
 
   // Optional per-target setup file (e.g. raise test/hook timeouts).
   const setupPath = join(codegenDir, entry.name, 'jest.setup.js');

@@ -16,6 +16,7 @@ metadata:
 
 ## Never hide a failure
 - No per-target skipping by any mechanism: describe guards, `excludeTests` in `jest.json`, ignore patterns, file naming, or early returns. A feature on one target leaves the others red; that red is the port's to-do list. Say "breaks other targets; port pending" in the commit.
+- The one exception: a capability a target lacks by design. The target names it in `lacks` in its `jest.json` (the browser: `fs`, no file system), and the tests that need it are named for it (`*.fs.test.js`), so each exclusion says why. A new capability gets its own suffix. The lacking target keeps a plain test that the capability's forms are compile errors there. A port not yet done is never a lack.
 - Never drop or withhold a test because it exposes a bug, even an unrelated one. Keep it, and fix the bug or report the failure.
 
 ## Rust

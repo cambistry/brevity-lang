@@ -1,3 +1,4 @@
 {
-  "targetName": "browser"
+  "targetName": "browser",
+  "lacks": ["fs"]
 }
