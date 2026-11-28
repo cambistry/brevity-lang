@@ -1,0 +1,27 @@
+# Untyped op and re are suspect — 2026-11-27
+
+Decided in discussion: "Any op/re traveling without type info is highly suspect."
+
+## Rule
+
+- A message whose `op` carries args, and a reply whose `re` carries values, carries `ty` for them.
+  A bare op (`op: 'get'`) or an empty reply (`re: []`) has nothing to tag.
+- The tag is the value's type as the sender knows it: a declared cell or param type, a typed
+  local, a function's one known return type. `Anything` is a claim of nothing. A receiver that
+  checks types (a public `$set`, a typed param) refuses it, so `Anything` is not a placeholder
+  for a type the sender could know.
+- An untyped `op`/`re` in generated code or in a test's expected output is a defect until shown
+  otherwise, not a style choice. Tests assert the exact reply, `ty` included, so a test expecting
+  no `ty` records the gap.
+
+## Cases that motivated it
+
+- An actor's write to its class block's inherited public cell went out with no `ty`, then was
+  relayed to the base, whose `$set` arm refused it: the write was silently lost (js).
+- A write to a cell held by a parent class in another file was tagged `Anything` on every target.
+- A reply of a call to an own function (`return f()`) went out untagged, though `f`'s return type
+  was known; the same value through a typed local was tagged.
+
+## Open
+
+- Which runtime paths still send an untyped `op` or `re`, and which tests expect one.
