@@ -1,4 +1,5 @@
 import { returnShapes } from './return_shapes.js';
+import { buildTypeTable } from './codegen/type_table.js';
 import { isUnion, isInstance, ownNames } from './type_enc.js';
 import { markSendOperands, isSendOperand } from './codegen/send_operands.js';
 
@@ -110,5 +111,42 @@ export function markCallResultTypes(ast) {
     visit(actor.initBody);
     visit(actor.constructorBody);
     visit(actor.initParams);
+  }
+}
+
+// The type of a field read (`x.count`) of a value whose type the function knows (a
+// param, a typed bind, a cell), when the field is required: kept on the read
+// (`fieldTypeEnc`) for inference (src/type_infer.js), so a reply of it is tagged.
+export function markFieldTypes(ast) {
+  const table = new Map([...buildTypeTable(ast).values()].map(e => [e.key, e]));
+  if (!table.size) return;
+  const fieldOf = (enc, name) => {
+    const f = table.get(enc)?.fields?.find(x => x.name === name);
+    return f && !f.optional ? f.paramTypeEnc : undefined;
+  };
+  for (const actor of ast.actors || []) {
+    const cells = new Map((actor.stateVarDecls || []).filter(d => typeof d.name === 'string').map(d => [d.name, d.typeNameEnc]));
+    const bodies = [...(actor.functions || []).map(f => ({ body: f.body, params: f.params || [] })), { body: actor.initBody, params: actor.initParams || [] }];
+    for (const { body, params } of bodies) {
+      const env = new Map(cells);
+      for (const p of params) if (p?.name && p.typeEnc !== undefined) env.set(p.name, p.typeEnc);
+      const scan = (n) => {
+        if (!n || typeof n !== 'object') return;
+        if (Array.isArray(n)) { n.forEach(scan); return; }
+        if ((n.type === 'TypedAssign' || n.type === 'RefDecl') && typeof n.name === 'string' && n.typeNameEnc !== undefined) env.set(n.name, n.typeNameEnc);
+        for (const v of Object.values(n)) if (v && typeof v === 'object') scan(v);
+      };
+      scan(body);
+      const typeOf = (o) => (o?.type === 'Identifier' || o?.type === 'RefRead') ? env.get(o.name) : o?.type === 'DotAccessExpr' ? o.fieldTypeEnc : undefined;
+      const visit = (n) => {
+        if (!n || typeof n !== 'object') return;
+        if (Array.isArray(n)) { n.forEach(visit); return; }
+        for (const v of Object.values(n)) if (v && typeof v === 'object') visit(v);
+        if (n.type !== 'DotAccessExpr' || n.fieldTypeEnc !== undefined || typeof n.property !== 'string') return;
+        const t = fieldOf(typeOf(n.object), n.property);
+        if (t !== undefined) n.fieldTypeEnc = t;
+      };
+      visit(body);
+    }
   }
 }

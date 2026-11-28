@@ -78,6 +78,7 @@ export function inferType(expr, env) {
     case 'ActorValue': return 'Actor';
     case 'SelfValue': return 'Actor';
     case 'FunctionCallExpr': if (known(expr.resultTypeEnc)) return expr.resultTypeEnc; break;
+    case 'DotAccessExpr': if (known(expr.fieldTypeEnc)) return expr.fieldTypeEnc; break;
     case 'DotCallExpr': if (known(expr.resultTypeEnc)) return expr.resultTypeEnc; break;
   }
 

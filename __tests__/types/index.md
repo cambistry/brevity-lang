@@ -28,6 +28,20 @@ type Pair(x: Integer, y: Integer)
 @get_x = () -> result: Pair(x: 7, y: 8).x
 ```
 
+Give a type functions, reached through the type (`type_namespaces.test.js`):
+
+```brevity
+type Item(count: Integer) {
+  bump = (i Item) -> Item(count: i.count + 1)
+  label = (i Item) -> "n=#{i.count}"
+}
+x = Item.label(Item(count: 1))
+:label = Item
+i *Item = Item(count: 0)
+i.bump!          // i <- Item.bump(i): an entry that takes the type and gives it back
+y = i.label      // Item.label(i), on a cell only
+```
+
 Use unions:
 
 ```brevity

@@ -11,6 +11,7 @@ import { encodeAstTypes } from './parser_types.js';
 import { lowerSingletonClasses, lowerInheritedBlockCells, lowerBlockDelegation, addRemoteParents, dropRemoteParents, CLASS_SELF, CLASS_BASE } from './singleton_classes.js';
 import { lowerBaseLayers } from './base_layers.js';
 import { lowerSuperCalls, lowerFunctionSupers, lowerInheritedAppends } from './super_calls.js';
+import { hoistTypeNamespaces } from './type_namespaces.js';
 import { settleInitExits } from './init_exits.js';
 import { lowerClauseList, isPatternClause } from './clause_lists.js';
 import { resolveSuperclassChain } from './subclass.js';
@@ -6431,6 +6432,19 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         fields.push(parseTypeField(fields));
       }
       expect('RPAREN');
+      // A block of functions: the type's namespace (src/type_namespaces.js).
+      if (peek().type === 'LBRACE') {
+        take();
+        const savedStop = stopAtBlankLine;
+        stopAtBlankLine = false;
+        const namespace = parseActorBody(() => peek().type === 'RBRACE');
+        stopAtBlankLine = savedStop;
+        skipNewlines();
+        expect('RBRACE');
+        const decl = AST.typeDecl(name, fields);
+        Object.defineProperty(decl, 'namespace', { value: namespace, configurable: true, writable: true, enumerable: false });
+        return decl;
+      }
     } else {
       // Lineal: the fields start on the line below the name.
       if (!['NEWLINE', 'BLOCK_SEP', 'EOF'].includes(peek().type)) {
@@ -6905,6 +6919,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   // The file's names are settled: its classes, its types' paths, which lone names
   // are types. Its types are encoded here (src/parser_types.js), and the lowerings
   // after read and make encoded types.
+  hoistTypeNamespaces(result);
   encodeAstTypes(result, remotes);
   withInstanceTypes(result.instanceTypes, () => {
     lowerInheritedAppends(actors);

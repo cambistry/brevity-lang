@@ -1,3 +1,4 @@
+import { lowerTypeNamespaces } from './type_namespaces.js';
 // The passes `extract` runs on a parsed file, before validation. Shared by the
 // Node entry point (index.js) and the in-page compiler (src/codegen/browser/brevity.js),
 // so this module must not import anything that needs Node.
@@ -495,4 +496,6 @@ export function runExtractPasses(ast) {
   synthesizeTemplateClosures(ast);
   rewriteTypeConstructions(ast);
   coerceObjectsToTypes(ast);
+  // A type's functions, called: once a type's construction is known as one.
+  lowerTypeNamespaces(ast);
 }

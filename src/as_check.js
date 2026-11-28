@@ -101,8 +101,11 @@ export function lowerAs(ast) {
   const isCtorCall = (e) => e?.type === 'FunctionCallExpr' && e.callee?.type === 'Identifier'
     && (classes.has(e.callee.name) || deps.has(e.callee.name) || e.callee.name === 'class');
   const isActorSource = (e) => isCtorCall(e) || (e?.type === 'Identifier' && (deps.has(e.name) || actorish.has(e.name)));
+  // A call to a function of this actor (or one it's in) is a message too: its reply
+  // comes back in its wire form, to be read into the bind's type.
+  const ownFns = new Set((ast.actors || []).flatMap(a => (a.functions || []).map(f => f.name)).filter(n => typeof n === 'string'));
   const isRemoteCall = (e) => e?.type === 'DotCallExpr' || e?.type === 'DotAccessExpr'
-    || (e?.type === 'FunctionCallExpr' && e.callee?.type === 'Identifier' && members_.has(e.callee.name));
+    || (e?.type === 'FunctionCallExpr' && e.callee?.type === 'Identifier' && (members_.has(e.callee.name) || ownFns.has(e.callee.name)));
 
   const collectActors = (node) => {
     if (!node || typeof node !== 'object') return;
@@ -133,7 +136,9 @@ export function lowerAs(ast) {
   // A Type can come back as the whole reply (`return x: 1, y: 2`), so its check
   // reads every field; an actor still has to be asked for T.
   const onLocalChild = (e) => e?.object && (e.object.type === 'FunctionCallExpr' ? classes.has(e.object.callee?.name) : localChildren.has(e.object.name));
-  const rawType = (t, desc, expr) => (desc?.t && isRemoteCall(expr) && !onLocalChild(expr) ? OBJECT : t);
+  // An own function's reply is its one value, as the bind types it.
+  const ownCall = (e) => e?.type === 'FunctionCallExpr' && e.callee?.type === 'Identifier' && ownFns.has(e.callee.name) && !members_.has(e.callee.name);
+  const rawType = (t, desc, expr) => (desc?.t && isRemoteCall(expr) && !onLocalChild(expr) && !ownCall(expr) ? OBJECT : t);
 
   // An `as` on a value in statement position: anything that needs a typed bind's
   // machinery (a call, an actor) binds first, then the check reads the local.
@@ -333,7 +338,9 @@ export function lowerAs(ast) {
       returnTailCall(node);
       lowerList(node.body, inner);
       if (node.type === 'Function') lambdaDepth--;
-      if (typeof node.name === 'string' && node.name.startsWith('@') && !node.name.startsWith('@@')) checkParams(node);
+      // A public handler's params come from another actor; any function's may be a call's
+      // reply, in its wire form: each is read into its type on arrival.
+      if (typeof node.name === 'string' && !node.name.startsWith('@@') && node.type !== 'Function') checkParams(node);
       if (node.expr) visit(node.expr, inner);
       return;
     }

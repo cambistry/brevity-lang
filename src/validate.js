@@ -21,7 +21,7 @@ import { lowerOwnCellWrites } from './published_cells.js';
 import { markOuterReads } from './outer_reads.js';
 import { resolveNames } from './names.js';
 import { resolveTypeNames } from './type_names.js';
-import { markCallResultTypes } from './call_types.js';
+import { markCallResultTypes, markFieldTypes } from './call_types.js';
 import { checkInitOrder } from './init_order.js';
 import { returnShapes, docReturnShapes, fieldAcrossReturns, mergeShapes, mergeTypesEnc } from './return_shapes.js';
 import { parseDecimalLiteral, isTerminatingDivision } from './codegen/decimal_utils.js';
@@ -1608,6 +1608,7 @@ function validateProgram(ast, options = {}) {
   lowerParamScope(ast);
   lowerOwnCellWrites(ast);
   markOuterReads(ast);
+  markFieldTypes(ast);
   markCallResultTypes(ast);
   // ── A constructor block reads a cell only below its declaration ──────
   checkInitOrder(ast);
