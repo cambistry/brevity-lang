@@ -52,9 +52,9 @@ describe('line breaks in brackets', () => {
   it('call args, positional and named; params one per line', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'args', from: 'c' } },
-      { output: { id: '1', re: [3], to: 'c' } },
+      { output: { id: '1', re: [3], ty: ['Integer'], to: 'c' } },
       { input: { id: '2', op: 'named', from: 'c' } },
-      { output: { id: '2', re: [12], to: 'c' } },
+      { output: { id: '2', re: [12], ty: ['Integer'], to: 'c' } },
     );
   });
 

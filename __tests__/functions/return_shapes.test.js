@@ -614,11 +614,11 @@ describe('a tail value after a guard', () => {
     );
   });
 
-  // A call's reply is forwarded, and claims no type of its own here.
+  // A call's reply takes the type of the function's one return.
   it('a call as the tail value', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: [[false], 'call'], ty: [['Boolean']], from: 'c' } },
-      { output: { id: '1', re: [9], to: 'c' } },
+      { output: { id: '1', re: [9], ty: ['Integer'], to: 'c' } },
     );
   });
 

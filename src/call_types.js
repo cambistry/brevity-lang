@@ -74,15 +74,33 @@ export function markCallResultTypes(ast) {
     for (const fn of actor.functions || []) markSends(actor, fn);
     markSends(actor, null);
   }
+  const hasFn = (a, name, seen) => {
+    if (!a || seen.has(a)) return false;
+    seen.add(a);
+    return (a.functions || []).some(f => f.name === name) || (a.supertypes || []).some(st => hasFn(byName.get(st.supertype), name, seen));
+  };
   for (const actor of ast.actors) {
-    // Only an operand needs it: elsewhere a call's reply already says its type.
+    // An operand needs it, and so does a call replied as a value (`return f(x)`), whose
+    // reply takes its tag from it. Elsewhere a call's reply says its own type.
     const visit = (node, operand = false) => {
       if (!node || typeof node !== 'object') return;
       if (Array.isArray(node)) { node.forEach(n => visit(n)); return; }
+      if (node.type === 'Reply' || node.type === 'Return') {
+        for (const f of node.fields || []) {
+          if (f?.expr) visit(f.expr, true);
+          for (const [k, v] of Object.entries(f || {})) if (k !== 'expr' && v && typeof v === 'object') visit(v);
+        }
+        return;
+      }
       const arith = node.type === 'BinaryExpr' || node.type === 'UnaryExpr';
       for (const v of Object.values(node)) if (v && typeof v === 'object') visit(v, arith);
       if (!operand || node.type !== 'FunctionCallExpr' || node.callee?.type !== 'Identifier' || node.resultTypeEnc !== undefined) return;
-      const owner = node.inheritedFrom ? byName.get(node.inheritedFrom) : node.outerFnCall ? byName.get(node.outerClass ?? null) : actor;
+      let owner = node.inheritedFrom ? byName.get(node.inheritedFrom) : node.outerFnCall ? byName.get(node.outerClass ?? null) : actor;
+      // A function the class inherits (a parent layer's, `f__base_…`) is its parent's.
+      for (const seen = new Set(); owner && !seen.has(owner) && !(owner.functions || []).some(f => f.name === node.callee.name);) {
+        seen.add(owner);
+        owner = (owner.supertypes || []).map(st => byName.get(st.supertype)).find(p => p && hasFn(p, node.callee.name, new Set())) ?? null;
+      }
       if (!owner) return;
       const t = typeOf(owner, node.callee.name);
       if (t === undefined) return;

@@ -757,6 +757,75 @@ describe('class::base — a cell the class block redeclares', () => {
   });
 });
 
+// `f << clause` on a name the class inherits adds to the inherited clause list: the
+// parent's clauses first (the earlier wins), then the class's. A `super` in an added
+// clause dispatches over the parent's clauses only. A protected name works the same,
+// and the parent's own code calling it sees the added clause.
+describe('<< on an inherited name', () => {
+  const script = `
+    @T = *{
+      @o = (x Integer) -> x + 1
+      h = (n Integer) -> n * 10
+      @useH = (n Integer) { x Integer = h(n); return x }
+      @useHt = (t Text) { x Integer = h(t); return x }
+    }
+    @U = @T ^ *{
+      @o << (t Text) -> 2
+      @o << (b Boolean) { y Integer = super(5) + 100; return y }
+      h << (t Text) -> 7
+    }
+  `;
+
+  it("the parent's clause answers its own profile", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[], '$new'], to: ':U', from: 'c' } },
+      { output: { id: '1', re: ['#<:U:1>'], ty: [':U'], to: 'c' } },
+      { input: { id: '2', op: [[4], 'o'], ty: [['Integer']], to: ':U:1', from: 'c' } },
+      { output: { id: '2', re: [5], ty: ['Integer'], to: 'c', from: ':U:1' } },
+    );
+  });
+
+  it('an added clause answers its profile; super in it is the parent\'s', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[], '$new'], to: ':U', from: 'c' } },
+      { output: { id: '1', re: ['#<:U:1>'], ty: [':U'], to: 'c' } },
+      { input: { id: '2', op: [['a'], 'o'], ty: [['Text']], to: ':U:1', from: 'c' } },
+      { output: { id: '2', re: [2], ty: ['Integer'], to: 'c', from: ':U:1' } },
+      { input: { id: '3', op: [[true], 'o'], ty: [['Boolean']], to: ':U:1', from: 'c' } },
+      { output: { id: '3', re: [106], ty: ['Integer'], to: 'c', from: ':U:1' } },
+    );
+  });
+
+  it("a protected name: the parent's code calls the clause list, late-bound", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[], '$new'], to: ':U', from: 'c' } },
+      { output: { id: '1', re: ['#<:U:1>'], ty: [':U'], to: 'c' } },
+      { input: { id: '2', op: [[3], 'useH'], ty: [['Integer']], to: ':U:1', from: 'c' } },
+      { output: { id: '2', re: [30], ty: ['Integer'], to: 'c', from: ':U:1' } },
+      { input: { id: '3', op: [['t'], 'useHt'], ty: [['Text']], to: ':U:1', from: 'c' } },
+      { output: { id: '3', re: [7], ty: ['Integer'], to: 'c', from: ':U:1' } },
+    );
+  });
+});
+
+describe('<< on an inherited name — compile errors', () => {
+  it('with two parents that define it: start it with = and name the parent', () => {
+    expect(() => compileSource(`
+      A = *{
+        @f = (n Integer) -> 1
+      }
+      B = *{
+        @f = (n Integer) -> 2
+      }
+      C = A ^ B ^ *{
+        @f << (t Text) -> 3
+      }
+      @go = () -> 1
+    `))
+      .toThrow("'@f <<' in 'C': 'C' has parents 'A' and 'B' that define '@f' — start it with '@f = …' and call 'super[…](…)'");
+  });
+});
+
 describe('class::base — compile errors', () => {
   const compile = (source) => () => compileSource(`${source}@go = () -> 1\n`);
 

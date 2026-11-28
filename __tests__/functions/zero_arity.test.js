@@ -114,7 +114,7 @@ describe('zero-arity calls without parens', () => {
   it('a local function as the tail', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'tail', from: 'c' } },
-      { output: { id: '1', re: [10], to: 'c' } },
+      { output: { id: '1', re: [10], ty: ['Integer'], to: 'c' } },
     );
   });
 

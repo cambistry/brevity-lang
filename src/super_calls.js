@@ -244,6 +244,52 @@ export function expandSuperInits(actorByName, A, init, chain) {
 // the same BaseCall the `base` forms make (src/base_layers.js), which resolves it.
 // Bare `super` passes the function's args as received. In a lambda inside `h`,
 // `super` is `h`'s.
+// `f << clause` on a name a class inherits adds to the inherited clause list: the
+// class's `f` is its parent's clauses, then its own, tried in that order (the earlier
+// wins). Each parent clause stands in the class as a clause of its profile that runs
+// the parent's (`super`); a `super` in an added clause dispatches over the parent's
+// clauses only. The added clauses override nothing (`addedClause`).
+// See notes/clause-lists-2026-11-25.md.
+export function lowerInheritedAppends(actors) {
+  const byName = new Map(actors.filter(a => a.name).map(a => [a.name, a]));
+  const clausesOf = (cls, name, seen = new Set()) => {
+    if (!cls || seen.has(cls)) return [];
+    seen.add(cls);
+    const own = (cls.functions || []).filter(f => f.name === name && !f.actorDef && !f.baseOf);
+    if (own.length) return own;
+    for (const st of cls.supertypes || []) {
+      const found = clausesOf(byName.get(st.supertype), name, seen);
+      if (found.length) return found;
+    }
+    return [];
+  };
+  for (const U of actors) {
+    const parents = (U.supertypes || []).map(st => byName.get(st.supertype)).filter(Boolean);
+    if (!parents.length) continue;
+    const fns = U.functions || [];
+    const names = [...new Set(fns.filter(f => typeof f.name === 'string' && !f.actorDef && !f.name.startsWith('#')).map(f => f.name))];
+    for (const name of names) {
+      const first = fns.findIndex(f => f.name === name && !f.actorDef);
+      if (fns[first].overloadMode !== 'append') continue;
+      const from = parents.map(P => ({ P, clauses: clausesOf(P, name) })).filter(x => x.clauses.length);
+      if (!from.length) continue;
+      if (from.length > 1) {
+        throw new Error(`'${name} <<' in '${U.name}': '${U.name}' has parents ${from.map(x => `'${x.P.name}'`).join(' and ')} that define '${name}' — start it with '${name} = …' and call 'super[…](…)'`);
+      }
+      for (const f of fns) if (f.name === name && !f.actorDef) f.addedClause = true;
+      const standIns = from[0].clauses.map((c, i) => ({
+        type: 'FunctionDecl',
+        name,
+        params: (c.params || []).map(p => ({ ...p })),
+        body: [{ type: 'Reply', fields: [{ expr: { type: 'SuperCall', layer: null, args: null }, type: null, positional: true }], tailValue: true }],
+        ...(i > 0 && { overloadMode: 'append' }),
+        inheritedClause: true,
+      }));
+      fns.splice(first, 0, ...standIns);
+    }
+  }
+}
+
 export function lowerFunctionSupers(actors) {
   for (const U of actors) {
     const parents = (U.supertypes || []).map(st => st.supertype);

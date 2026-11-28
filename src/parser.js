@@ -10,7 +10,7 @@ import { wireLabel } from './codegen/wire_labels.js';
 import { encodeAstTypes } from './parser_types.js';
 import { lowerSingletonClasses, lowerInheritedBlockCells, lowerBlockDelegation, addRemoteParents, dropRemoteParents, CLASS_SELF, CLASS_BASE } from './singleton_classes.js';
 import { lowerBaseLayers } from './base_layers.js';
-import { lowerSuperCalls, lowerFunctionSupers } from './super_calls.js';
+import { lowerSuperCalls, lowerFunctionSupers, lowerInheritedAppends } from './super_calls.js';
 import { settleInitExits } from './init_exits.js';
 import { lowerClauseList, isPatternClause } from './clause_lists.js';
 import { resolveSuperclassChain } from './subclass.js';
@@ -6882,6 +6882,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   // after read and make encoded types.
   encodeAstTypes(result, remotes);
   withInstanceTypes(result.instanceTypes, () => {
+    lowerInheritedAppends(actors);
     lowerFunctionSupers(actors);
     lowerBaseLayers(actors);
     settleInitExits(actors);

@@ -86,7 +86,7 @@ describe('`Self` is an ordinary name', () => {
     `, { fileName: 'c.bv' });
     await expectActorBehavior(actor,
       { input: { id: '1', op: 'a', from: 'caller' } },
-      { output: { id: '1', re: [6], to: 'caller' } },
+      { output: { id: '1', re: [6], ty: ['Integer'], to: 'caller' } },
     );
   });
 });

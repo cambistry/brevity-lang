@@ -145,7 +145,8 @@ function singletonShape(ast, cls, purportedByActor) {
 // an extender may use and override), composite over the blocks it extends. With
 // `own`, its own only. See notes/opre-extend-and-as-2026-11-20.md ("The extension doc").
 function blockShape(ast, block, purportedByActor, doc = {}, { own: ownOnly = false } = {}) {
-  const view = ownOnly ? { ...block, functions: (block.functions || []).filter(f => !f.inheritedFrom), blockParent: null, remoteBase: null } : block;
+  // A clause added to an inherited name (`f << …`) overrides nothing.
+  const view = ownOnly ? { ...block, functions: (block.functions || []).filter(f => !f.inheritedFrom && !f.addedClause), blockParent: null, remoteBase: null } : block;
   blockPublicShape(ast, view, purportedByActor, doc);
   const prot = protectedShape(ast, view, purportedByActor);
   if (entryNames(prot).size) doc.__protected = prot;
@@ -202,8 +203,9 @@ function instanceMembers(ast, cls, { own: ownOnly = false } = {}) {
   const byName = new Map(ast.actors.filter(a => a.name).map(a => [a.name, a]));
   const chain = ownOnly ? { inheritedFunctions: [], inheritedState: [], inheritedParams: [] } : resolveSuperclassChain(byName, cls);
   const ownNames = new Set((cls.functions || []).map(f => f.name));
+  // A clause added to an inherited name (`f << …`) overrides nothing.
   const functions = [...chain.inheritedFunctions.filter(f => !ownNames.has(f.name)), ...(cls.functions || [])]
-    .filter(f => typeof f.name === 'string' && !f.actorDef && !f.baseOf && !f.name.includes('__'));
+    .filter(f => typeof f.name === 'string' && !f.actorDef && !f.baseOf && !f.name.includes('__') && !(ownOnly && f.addedClause));
   const ownCells = new Set((cls.stateVarDecls || []).map(d => d.name));
   const cells = [...(cls.stateVarDecls || []), ...chain.inheritedState.filter(d => !ownCells.has(d.name))]
     .filter(d => typeof d.name === 'string' && !d.baseOf && !d.name.includes('__') && !d.name.startsWith('#'));
