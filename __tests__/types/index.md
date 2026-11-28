@@ -74,6 +74,35 @@ k = p as Integer                 // the same
 text Text = Lines("a")           // "a"
 ```
 
+A view is an entry and its put, `set name`. A put takes the value, then what is set, and gives a
+new value; on a cell, `x.name <- p` writes through it (`type_views.test.js`):
+
+```brevity
+type Doc(Text) {
+  body = (doc Doc) -> {
+    text Text = doc
+    text
+  }
+  set body = (doc, body Text) -> Doc(body)
+}
+doc2 = Doc.body(Doc("a"), "b")   // a new value, nothing written
+d *Doc = Doc("a")
+d.body <- "b"                    // d <- Doc.body(d, "b")
+d.body!("b")                     // the same, by the automatic !
+```
+
+What follows `<-` is the put's params after the current value, written as a call's args:
+
+```brevity
+type Span(from: Integer, to: Integer) {
+  set to = (s Span, by: Integer, times: Integer) -> Span(from: s.from, to: s.to + by * times)
+}
+sp *Span = Span(from: 1, to: 2)
+sp.to <- by: 2, times: 3         // sp <- Span.to(sp, by: 2, times: 3)
+```
+
+A named field may have a `set`, as `to` does; without one, `x.field <- v` is a compile error.
+
 Use unions:
 
 ```brevity

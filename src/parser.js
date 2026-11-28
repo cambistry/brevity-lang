@@ -2595,8 +2595,19 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     const fieldName = take().value;
     const isUpdate = peek().type === 'UPDATE';
     takeOp(); // SET (<-) or UPDATE (<|)
-    const value = parseExpr();
-    const set = AST.actorFieldSet(objName, fieldName, value, { updateOp: isUpdate ? '<|' : undefined });
+    // `x.f <- v`, or args as a call's: `x.f <- v, k: w`, `x.f <- a: 1, b: "s"`.
+    const arg = () => {
+      if (peek().type === 'IDENT' && tokens[pos + 1]?.type === 'COLON') {
+        const name = take().value; take(); // COLON
+        return { name, expr: parseExpr(), positional: false };
+      }
+      return { expr: parseExpr(), positional: true };
+    };
+    const args = [arg()];
+    while (peek().type === 'COMMA') { take(); args.push(arg()); }
+    const sole = args.length === 1 && args[0].positional;
+    const set = AST.actorFieldSet(objName, fieldName, sole ? args[0].expr : null, { updateOp: isUpdate ? '<|' : undefined });
+    if (!sole) set.args = args;
     if (isProtected) set.protected = true;
     return set;
   }
@@ -5246,9 +5257,20 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     // While the file's `new =` is read: what `stopAtBlankLine` was before it.
     let fileNewStop = null;
     let last = -1;
+    // In a type's block, `set name = …`: the entry read after `set` is the put of `name`.
+    let putAt = null;
+    let putFrom = -1;
+    const markPut = () => {
+      if (putAt === null || functions.length === putAt && pos === putFrom) return;
+      const f = functions[putAt];
+      if (functions.length !== putAt + 1 || typeof f?.name !== 'string') throw new Error(`'set' in a type's block is a function: 'set name = (v, …) -> …'`);
+      f.put = true;
+      putAt = null;
+    };
     while (peek().type !== 'EOF') {
       expectStatementEnd(last, () => isEnd() || peek().type === 'DOT' || (peek().type === 'KEYWORD' && peek().value === 'end'));
       last = pos;
+      markPut();
       declCtx = null;
       if (fileNewStop !== null) { stopAtBlankLine = fileNewStop; fileNewStop = null; }
       if (stopAtBlankLine && peek().type === 'BLOCK_SEP') break;
@@ -5259,6 +5281,13 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       }
       skipBlanks();
       if (peek().type === 'EOF' || isEnd()) break;
+      if (inTypeBlock && peek().type === 'KEYWORD' && peek().value === 'set' && tokens[pos + 1]?.type === 'IDENT' && tokens[pos + 2]?.type === 'EQUALS') {
+        take(); // 'set'
+        putAt = functions.length;
+        putFrom = pos;
+        last = -1;
+        continue;
+      }
       // An actor literal standing alone: the whole file if it opens the file, else
       // it needs a name.
       if (isSingletonStart()) {
@@ -5871,6 +5900,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       }
     }
     if (fileNewStop !== null) stopAtBlankLine = fileNewStop;
+    markPut();
     // The file's `new`: the file is the singleton, so its class is a class of the
     // file (src/singleton_classes.js).
     if (isFileTop) {

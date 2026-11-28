@@ -2,6 +2,8 @@ import { expectBehavior, compileSource } from "../helpers.js";
 
 describe("set operation", () => {
   const script = `
+    type Tag(name: Text, n: Integer)
+
     Box =
       *
         seed Integer
@@ -109,6 +111,18 @@ describe("set operation", () => {
       fn!()
       :value Integer = b.get()
       return :value
+
+    three = () -> 3
+    named = (s Text) -> Tag(name: s, n: 2)
+    tag *Tag = Tag(name: "a", n: 1)
+
+    @fromCall!
+      =
+      x *Integer = 0
+      x <- three()
+      tag <- named("b")
+      s Text = tag.name
+      return result: x, name: s
   `;
 
   it("single positional set — actor receives via set handler", async () => {
@@ -195,6 +209,21 @@ describe("set operation", () => {
           id: "6",
           "ty": [{ value: "Integer" }],
           re: [{ value: 55 }],
+          to: "c",
+        },
+      },
+    );
+  });
+
+  it("a cell set from a call holds the call's value", async () => {
+    await expectBehavior(
+      script,
+      { input: { id: "7", op: "fromCall!", from: "c" } },
+      {
+        output: {
+          id: "7",
+          "ty": [{ result: "Integer", name: "Text" }],
+          re: [{ result: 3, name: "b" }],
           to: "c",
         },
       },

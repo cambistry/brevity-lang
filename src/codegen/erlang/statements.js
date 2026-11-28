@@ -708,7 +708,8 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
     if (s.type === 'SetStatement') {
       {
         const val = genExpr(ctx, s.value, typeEnv, stmtCtx);
-        lines.push(`${I}put(${erlSetTarget(ctx, s.name)}, ${val}),`);
+        // A call to the actor's own function: the cell holds the reply's one value.
+        lines.push(`${I}put(${erlSetTarget(ctx, s.name)}, ${s.soleValue ? `bv_object_one(${val})` : val}),`);
         // In-process subscribers: cell_subs entries tagged {inproc, Pid,
         // Class, Callback} represent spawn-needing class instances whose
         // class body subscribed to this cell via a constructor-param ref.
@@ -870,7 +871,8 @@ function buildErlWhileGuardCase(ctx, ifExpr, typeEnv, sCtx, makeThrow) {
         exprs.push(bind.map(l => l.trim()).join(' ').replace(/,$/, ''));
         bindLocalType(env, s);
       } else if (s.type === 'SetStatement') {
-        exprs.push(`put(${erlSetTarget(ctx, s.name)}, ${genExpr(ctx, s.value, env, scope)})`);
+        const val = genExpr(ctx, s.value, env, scope);
+        exprs.push(`put(${erlSetTarget(ctx, s.name)}, ${s.soleValue ? `bv_object_one(${val})` : val})`);
       } else if (s.type === 'ActorSetStatement') {
         exprs.push(erlActorSet(ctx, s, scope, env, (e) => genExpr(ctx, e, env, scope)));
       } else if (s.type === 'StateAssign') {
@@ -984,7 +986,8 @@ function genErlCatchBodyExpr(ctx, s, typeEnv, sCtx, indent, opts = {}) {
   }
   if (s.type === 'BareTypeDecl') return '';
   if (s.type === 'SetStatement') {
-    return `${indent}put(${erlSetTarget(ctx, s.name)}, ${genExpr(ctx, s.value, typeEnv, sCtx)})`;
+    const val = genExpr(ctx, s.value, typeEnv, sCtx);
+    return `${indent}put(${erlSetTarget(ctx, s.name)}, ${s.soleValue ? `bv_object_one(${val})` : val})`;
   }
   if (s.type === 'ActorSetStatement') {
     return `${indent}${erlActorSet(ctx, s, sCtx, typeEnv, (e) => genExpr(ctx, e, typeEnv, sCtx))}`;
@@ -1113,7 +1116,8 @@ function genWhileStatement(ctx, node, typeEnv, sCtx, indent) {
       return;
     }
     if (s.type === 'SetStatement') {
-      bodyLines.push(`${I}            put(${erlSetTarget(ctx, s.name)}, ${genExpr(ctx, s.value, env, scope)})`);
+      const val = genExpr(ctx, s.value, env, scope);
+      bodyLines.push(`${I}            put(${erlSetTarget(ctx, s.name)}, ${s.soleValue ? `bv_object_one(${val})` : val})`);
     } else if (s.type === 'ActorSetStatement') {
       bodyLines.push(`${I}            ${erlActorSet(ctx, s, scope, env, (e) => genExpr(ctx, e, env, scope))}`);
     } else if (s.type === 'StateAssign') {

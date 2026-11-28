@@ -2088,6 +2088,11 @@ fn bv_as_try(v: &Value, d: &Value) -> Option<Value> {
 // Renders v as the type d describes, or ends the enclosing call with an ex naming both.
 fn bv_as(v0: &Value, d: &Value, name: &str) -> Value {
     let is_list = d.get("l").is_some();
+    // A type of one positional field travels as a list of one: read it as the type
+    // before reading it as a reply of one value.
+    if d.get("t").is_some() && matches!(v0, Value::Array(a) if a.len() == 1) {
+        if let Some(r) = bv_as_try(v0, d) { return r; }
+    }
     let v = match v0 {
         Value::Array(a) if a.len() == 1 && !is_list => &a[0],
         _ => v0,

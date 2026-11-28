@@ -60,6 +60,7 @@ export function hoistTypeNamespaces(program) {
     }
     const fieldNames = new Set((t.fields || []).map(f => f.name));
     const entries = new Map();
+    const puts = new Map();
     const tag = (shown.replace(/::/g, '_'));
     for (const f of ns.functions || []) {
       if (typeof f.name !== 'string' || f.actorDef) throw new Error(`${where[0].toUpperCase()}${where.slice(1)} holds functions only`);
@@ -67,8 +68,28 @@ export function hoistTypeNamespaces(program) {
       if (f.name.startsWith('#')) throw new Error(`'${f.name}' in ${where}: a type's functions are all reached through the type, so none is private: write '${f.name.slice(1)} = …'`);
       if (f.name.endsWith('!')) throw new Error(`'${f.name}' in ${where}: a type's functions write nothing, so none takes '!'`);
       if (f.name.endsWith('.')) throw new Error(`'${f.name}' in ${where}: a type's functions give a value, so none is silent`);
+      if (f.put) {
+        if (puts.has(f.name)) throw new Error(`'set ${f.name}' in ${where}: '${f.name}' has one set`);
+        puts.set(f.name, { fn: f, name: `${tag}__set_${f.name}` });
+        continue;
+      }
       if (fieldNames.has(f.name)) throw new Error(`'${f.name}' in ${where}: '${shown}' has a field '${f.name}', and a function of the type can't share its name`);
       entries.set(f.name, { fn: f, name: `${tag}__${f.name}` });
+    }
+    // `set name = (v, …) -> T`: the put of the entry `name`, or of the named field `name`.
+    for (const [name, p] of puts) {
+      const get = entries.get(name);
+      const field = (t.fields || []).find(f => f.named && f.name === name);
+      if (!get && !field) throw new Error(`'set ${name}' in ${where}: '${shown}' has no entry or named field '${name}' for it to put`);
+      if (get && (get.fn.params || []).length !== 1) throw new Error(`'set ${name}' in ${where}: its get, '${name}', takes one param, the type's value`);
+      const ps = p.fn.params || [];
+      // An untyped param of a declared function reads as Anything.
+      const untyped = ps[0]?.type == null || ps[0].type === 'Anything';
+      if (ps.length < 2 || ps[0].rest || ps[0].positional === false || (!untyped && ps[0].type !== shown)) {
+        throw new Error(`'set ${name}' in ${where} takes the type's value, then what is set: '(v, …) -> ${shown}'`);
+      }
+      // Its first param is the current value.
+      if (untyped) ps[0].type = shown;
     }
     const owner = t.ownerClass ? byName.get(t.ownerClass) ?? fileActor : fileActor;
     // Each presentation is a function of a value of the type, its param: the clause's
@@ -85,18 +106,31 @@ export function hoistTypeNamespaces(program) {
         presents: { type: 'AsClause', targetType: clause.targetType, negated: false, written: String(clause.targetType) },
       };
     });
-    spaces.set(shown, { t, shown, entries, owner, enc: `:${t.name}`, presentFns });
+    spaces.set(shown, { t, shown, entries, puts, owner, enc: `:${t.name}`, presentFns });
   }
 
   // The entries become their owner's functions; a sibling is called by its name.
   for (const space of spaces.values()) {
+    // A sibling called by its name: its put when it's given the put's number of args.
+    const sibling = (n) => {
+      if (n.type !== 'FunctionCallExpr' || n.callee?.type !== 'Identifier') return;
+      const put = space.puts.get(n.callee.name);
+      if (put && (n.args || []).length === put.fn.params.length) n.callee.name = put.name;
+      else if (space.entries.has(n.callee.name)) n.callee.name = space.entries.get(n.callee.name).name;
+    };
+    for (const p of space.puts.values()) walk(p.fn.body, sibling);
     for (const [entry, e] of space.entries) {
       const f = e.fn;
-      walk(f.body, (n) => {
-        if (n.type === 'FunctionCallExpr' && n.callee?.type === 'Identifier' && space.entries.has(n.callee.name)) n.callee.name = space.entries.get(n.callee.name).name;
-      });
+      walk(f.body, sibling);
       f.name = e.name;
       Object.defineProperty(f, 'namespaceOf', { value: { type: space.shown, entry }, configurable: true, enumerable: false });
+      space.owner.functions.push(f);
+    }
+    for (const [entry, p] of space.puts) {
+      const f = p.fn;
+      f.name = p.name;
+      delete f.put;
+      Object.defineProperty(f, 'namespaceOf', { value: { type: space.shown, entry, put: true }, configurable: true, enumerable: false });
       space.owner.functions.push(f);
     }
     for (const f of space.presentFns) space.owner.functions.push(f);
@@ -106,13 +140,19 @@ export function hoistTypeNamespaces(program) {
 
 // After the types are encoded: calls through the type, `:x = T`, and the sugar on a cell.
 export function lowerTypeNamespaces(program) {
-  const spaces = program.typeNamespaces;
-  if (!spaces?.size) return;
+  const spaces = program.typeNamespaces ?? new Map();
+  const declared = new Map((program.types || []).map(t => [`:${t.name}`, t]));
   const actors = program.actors || [];
   const entryOf = (space, name, written) => {
     const e = space.entries.get(name);
     if (!e) throw new Error(`'${written}': '${space.shown}' has no function '${name}'`);
     return e;
+  };
+  // `T.name(…)`: the put when it takes this many args, else the entry.
+  const clauseOf = (space, name, args, written) => {
+    const put = space.puts.get(name);
+    if (put && args.length === put.fn.params.length) return put;
+    return entryOf(space, name, written);
   };
   const call = (e, args) => ({ type: 'FunctionCallExpr', callee: { type: 'Identifier', name: e.name }, args });
   // A dot call's args, as a call's: positional values, then a bag of named ones.
@@ -131,9 +171,21 @@ export function lowerTypeNamespaces(program) {
   const takesAndGives = (e, space) => {
     const first = (e.fn.params || [])[0];
     if (!first || first.typeEnc !== space.enc) return false;
-    const { alternatives, orSelf, opaque } = returnShapes(e.fn);
+    // A block's tail value is its reply.
+    const body = e.fn.body;
+    const last = Array.isArray(body) ? body[body.length - 1] : null;
+    const fn = (last?.type === 'ImplicitReturn' || last?.type === 'ExprStatement') && last.expr
+      ? { ...e.fn, body: [...body.slice(0, -1), { type: 'Reply', fields: [{ expr: last.expr, type: null, positional: true }], tailValue: true }] }
+      : e.fn;
+    const { alternatives, orSelf, opaque } = returnShapes(fn);
     return !orSelf && !opaque && alternatives.length > 0 && alternatives.every(a => a.length === 1 && !a[0].name && a[0].typeEnc === space.enc);
   };
+
+  for (const space of spaces.values()) {
+    for (const [name, put] of space.puts) {
+      if (!takesAndGives(put, space)) throw new Error(`'set ${name}' in the block of 'type ${space.shown}' gives back the type's whole value, a '${space.shown}'`);
+    }
+  }
 
   for (const actor of actors) {
     const cellTypes = new Map((actor.stateVarDecls || []).filter(d => d.isRef && typeof d.name === 'string').map(d => [d.name, d.typeNameEnc]));
@@ -174,8 +226,44 @@ export function lowerTypeNamespaces(program) {
         // `Item.bump(i)`: the entry, called.
         if (n.type === 'DotCallExpr' && n.object?.type === 'Identifier' && spaces.has(n.object.name) && !values.has(n.object.name) && !cells.has(n.object.name)) {
           const space = spaces.get(n.object.name);
-          replace(n, call(entryOf(space, n.method, `${space.shown}.${n.method}`), callArgs(n.args)));
+          const args = callArgs(n.args);
+          replace(n, call(clauseOf(space, n.method, args, `${space.shown}.${n.method}`), args));
           return;
+        }
+        // `x.name <- p` on a cell: `x <- T.name(x, p)`, through the put.
+        if (n.type === 'ActorFieldSet' && (cells.has(n.objectName) || values.has(n.objectName)) && declared.has(cells.get(n.objectName) ?? values.get(n.objectName))) {
+          const enc = cells.get(n.objectName) ?? values.get(n.objectName);
+          const t = declared.get(enc);
+          const shown = t.bareName ?? t.name;
+          const written = `${n.objectName}.${n.fieldName} <- …`;
+          if (!cells.has(n.objectName)) throw new Error(`'${written}': '${n.objectName}' is a value, not a cell, and '<-' writes a cell`);
+          const space = spaceOfEnc(enc);
+          const put = space?.puts.get(n.fieldName);
+          if (!put) {
+            const isField = (t.fields || []).some(f => f.named && f.name === n.fieldName);
+            throw new Error(isField
+              ? `'${written}': '${n.fieldName}' is a field of '${shown}', and has no set`
+              : `'${written}': '${shown}' has no set '${n.fieldName}'`);
+          }
+          // What follows `<-` is the put's args after the current value, as a call's.
+          const given = n.args ?? [{ expr: n.value, positional: true }];
+          const rest = put.fn.params.slice(1);
+          const posParams = rest.filter(q => q.positional !== false);
+          const namedParams = rest.filter(q => q.positional === false);
+          const posGiven = given.filter(a => a.positional !== false).length;
+          const namedGiven = given.filter(a => a.positional === false).map(a => a.name);
+          const fits = posGiven === posParams.length
+            && namedGiven.every(k => namedParams.some(q => (q.key ?? q.name) === k))
+            && namedParams.every(q => q.optional || namedGiven.includes(q.key ?? q.name));
+          if (!fits) {
+            const shownParams = rest.map(q => q.positional === false ? `${q.key ?? q.name}: ${q.type ?? q.typeEnc ?? '…'}` : `${q.name} ${q.type ?? q.typeEnc ?? '…'}`).join(', ');
+            throw new Error(`'${written}': 'set ${n.fieldName}' of '${shown}' takes the current value, then (${shownParams})`);
+          }
+          replace(n, { type: 'SetStatement', name: n.objectName, value: call(put, [{ type: 'RefRead', name: n.objectName }, ...callArgs(given)]) });
+          return;
+        }
+        if (n.type === 'ActorFieldSet' && n.args) {
+          throw new Error(`'${n.objectName}.${n.fieldName} <- …' writes one value`);
         }
         const obj = n.object;
         if ((n.type !== 'DotCallExpr' && n.type !== 'DotAccessExpr') || !obj || (obj.type !== 'RefRead' && obj.type !== 'Identifier')) return;
@@ -185,8 +273,9 @@ export function lowerTypeNamespaces(program) {
         const entry = bang ? member.slice(0, -1) : member;
         const isCell = obj.type === 'RefRead' && cells.has(obj.name);
         const space = spaceOfEnc(isCell ? cells.get(obj.name) : values.get(obj.name));
-        if (!space || !space.entries.has(entry)) return;
-        const e = space.entries.get(entry);
+        if (!space || !(space.entries.has(entry) || bang && space.puts.has(entry))) return;
+        // `x.name!(…)` writes through the put when there is one.
+        const e = bang && space.puts.get(entry) || space.entries.get(entry);
         const written = `${obj.name}.${member}`;
         if (!isCell) {
           throw new Error(`'${written}': '${entry}' is a function of '${space.shown}', reached through the type: write '${space.shown}.${entry}(${obj.name})'`);

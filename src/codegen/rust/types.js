@@ -714,7 +714,11 @@ function convertFromValue(expr, brevityType) {
   return expr;
 }
 
+// A field read off a typed value: a Value, whatever the field's type.
+const FIELD_READ = /^\(\w+\)\.get\("[^"]*"\)\.cloned\(\)\.unwrap_or\(Value::Null\)$/;
+
 function toJsonValue(expr, brevityType) {
+  if (FIELD_READ.test(expr)) return expr;
   // Element-returning list helpers always produce a Value (Value::Null on
   // out-of-range, Value::* otherwise). Inference reports the element's type
   // (Integer/Decimal/Text/...), but the runtime call already yields Value —

@@ -276,9 +276,9 @@ export function genFunctionBodyCode(ctx, params, body, outerEnv = null, declared
       _lastTypedName = null;
       _lastSetName = s.name;
       if (ctx.stateVarNames.has(s.name)) {
-        code += `\n  this.#${stateKey(s.name)} = ${genExpr(ctx, s.value)};`;
+        code += `\n  this.#${stateKey(s.name)} = ${genSetValue(ctx, s)};`;
       } else {
-        code += `\n  ${s.name}.value = ${genExpr(ctx, s.value)};`;
+        code += `\n  ${s.name}.value = ${genSetValue(ctx, s)};`;
       }
     } else if (s.type === 'ListDestructure') {
       _lastTypedName = null;
@@ -592,9 +592,9 @@ function genWhileBody(ctx, body, inner, outerEnv, counters) {
       code += `\n${inner}${genBlockBind(ctx, s, outerEnv)}`;
     } else if (s.type === 'SetStatement') {
       if (ctx.stateVarNames.has(s.name)) {
-        code += `\n${inner}this.#${stateKey(s.name)} = ${genExpr(ctx, s.value)};`;
+        code += `\n${inner}this.#${stateKey(s.name)} = ${genSetValue(ctx, s)};`;
       } else {
-        code += `\n${inner}${jsIdent(s.name)}.value = ${genExpr(ctx, s.value)};`;
+        code += `\n${inner}${jsIdent(s.name)}.value = ${genSetValue(ctx, s)};`;
       }
     } else if (s.type === 'WhileStatement') {
       code += genWhileStatement(ctx, s, inner, outerEnv, counters);
@@ -895,12 +895,12 @@ export function genLocals(ctx, body, outerEnv) {
         } }`;
           }
         }
-        return `\n        this.#${stateKey(s.name)} = ${genExpr(ctx, s.value)};${replay}`;
+        return `\n        this.#${stateKey(s.name)} = ${genSetValue(ctx, s)};${replay}`;
       }
       if (!refVars.has(s.name)) {
         throw new Error(`Cannot set '${s.name}' — only 'ref' variables and actor references support '<-'`);
       }
-      return `\n        ${resolved}.value = ${genExpr(ctx, s.value)};`;
+      return `\n        ${resolved}.value = ${genSetValue(ctx, s)};`;
     }
     if (s.type === 'ActorFieldSet') return genActorFieldSet(ctx, s);
     if (s.type === 'ActorSetStatement') return genActorSet(ctx, s);
@@ -1195,9 +1195,15 @@ function genActorSet(ctx, s) {
 
 // A write to a cell or a local ref. A cell holding an actor stores the new one; its
 // `set` is an ActorSetStatement (src/validate.js lowerPointerWrites).
+// A cell set from a call to the actor's own function takes the reply's one value
+// (src/as_check.js).
+function genSetValue(ctx, s) {
+  return s.soleValue ? `BvObject.one(${genExpr(ctx, s.value)}, ${JSON.stringify(s.name)})` : genExpr(ctx, s.value);
+}
+
 function genSetStatement(ctx, s, indent) {
-  if (ctx.stateVarNames.has(s.name)) return `\n${indent}this.#${stateKey(s.name)} = ${genExpr(ctx, s.value)};`;
-  return `\n${indent}${jsIdent(s.name)}.value = ${genExpr(ctx, s.value)};`;
+  if (ctx.stateVarNames.has(s.name)) return `\n${indent}this.#${stateKey(s.name)} = ${genSetValue(ctx, s)};`;
+  return `\n${indent}${jsIdent(s.name)}.value = ${genSetValue(ctx, s)};`;
 }
 
 function genCatchBodyStmt(ctx, s, indent, outerEnv, counters, opts = {}) {
