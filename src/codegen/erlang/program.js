@@ -2076,8 +2076,11 @@ read_loop() ->
                         error ->
                         case maps:find(<<"ex">>, Message) of
                             {ok, _ExVal} ->
+                                Ex_msg_id_ = maps:get(<<"id">>, Message, <<>>),
+                                %% A subscription refused or ended by its source is over.
+                                erase({pending_subscribe, Ex_msg_id_}),
                                 ${allNewVars.size > 0
-      ? `Ex_msg_id_ = maps:get(<<"id">>, Message, <<>>),\n                                ${[...allNewVars].map(name =>
+      ? `${[...allNewVars].map(name =>
           `case get(pending_new_${name}) of Ex_msg_id_ -> erase(pending_new_${name}); _ -> ok end`,
         ).join(',\n                                ')},\n                                ok`
       : 'ok'};

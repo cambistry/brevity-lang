@@ -1621,7 +1621,8 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
       const newResolve = this.#_newPending.get(message.id);
       if (newResolve) { this.#_newPending.delete(message.id); newResolve(null); return; }
       const pending = this.#pending.get(message.id);
-      if (pending) { this.#pending.delete(message.id); pending.reject(message.ex); return; }
+      // A subscription refused or ended by its source is over: it has no caller to tell.
+      if (pending) { this.#pending.delete(message.id); if (!pending.persistent) pending.reject(message.ex); return; }
       // No matching pending — may need to forward to a proxy via remote routes
     }
     if (message.cam === 'capture') {

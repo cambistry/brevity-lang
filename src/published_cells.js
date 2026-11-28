@@ -63,6 +63,14 @@ export function lowerOwnCellWrites(ast) {
       if (Array.isArray(node)) { node.forEach(findSubs); return; }
       const t = node.type === 'SubscribeCall' ? node.target : null;
       if ((t?.type === 'Identifier' || t?.type === 'RefRead') && !t.name.startsWith('@') && state.get(t.name)?.isRef) subscribed.add(t.name);
+      // A cell passed to a class it builds: the class may subscribe to it (passing a
+      // cell grants that), so writing it tells the class too.
+      if (node.type === 'FunctionCallExpr' && node.callee?.type === 'Identifier' && classes.has(node.callee.name)) {
+        const args = (node.args || []).flatMap(a => (a?.type === 'NamedArgsBag' ? Object.values(a.fields || {}) : [a]));
+        for (const a of args) {
+          if ((a?.type === 'Identifier' || a?.type === 'RefRead') && !a.name.startsWith('@') && state.get(a.name)?.isRef) subscribed.add(a.name);
+        }
+      }
       for (const v of Object.values(node)) if (v && typeof v === 'object') findSubs(v);
     };
     [actor.functions, actor.initBody, actor.constructorBody].forEach(findSubs);

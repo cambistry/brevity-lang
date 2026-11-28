@@ -905,8 +905,9 @@ export function genExpr(ctx, expr) {
             if (!p?.ref && !p?.readonly) return null;
             if (!subscribed?.has(p.name)) return null;
             if (!ctx.stateVarNames?.has(argExpr.name)) return null;
-            // The handle names the public member: `peers` and `@peers` are both `:peers`.
-            return `{host: this, cell: ${JSON.stringify(quoteToken(argExpr.name.replace(/^@/, '')))}}`;
+            // The handle names the cell by its wire label: `~n` for a private `n`, `m` for a
+            // published `@m`. Passing the cell grants the class its subscription.
+            return `{host: this, cell: ${JSON.stringify(wireLabel(argExpr.name))}}`;
           };
           // If the call uses named args, reorder to match constructor param order
           const namedBag = expr.args.find(a => a.type === 'NamedArgsBag');

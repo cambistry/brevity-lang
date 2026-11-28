@@ -166,6 +166,7 @@ import { isFn } from '../../type_enc.js';
 import { addressToken, wireLabel, selfAddress } from '../wire_labels.js';
 import { _opre_quote as quoteToken } from '../opre_tokens.js';
 import * as AST from '../../ast.js';
+import { argForParam } from '../../call_args.js';
 import {
   G, createRustContext, setCtx, TYPE_MEMBER_OF_FN, TAG_MATCHES_FN, MATCH_TYPES_FN, MATCH_TYPES_POSITIONAL_FN,
   RUST_OBJECT_PREAMBLE, RUST_WIRE_HELPERS, BV_TY_OF_FN,
@@ -614,10 +615,36 @@ ${sourceArms}
         } else if (s.value?.type === 'FunctionCallExpr' && G.ctx.actorInfo.has(s.value.callee?.name)) {
           // Local child actor construction — a fresh instance; the cell holds its ref
           const childName = s.value.callee.name.toLowerCase();
+          const childActor = G.ctx.actorInfo.get(s.value.callee.name)?.actor;
           const positionalArgs = s.value.args.filter(a => a.type !== 'NamedArgsBag');
-          const argsJson = positionalArgs.length > 0
-            ? `json!([${positionalArgs.map(a => forceJsonWrap(toJsonValue(genRustExpr(a, initTypeEnv), inferLiteralType(a)))).join(', ')}])`
-            : 'json!([])';
+          const namedBag = s.value.args.find(a => a.type === 'NamedArgsBag');
+          // There's no `self` in main: a cell an arg reads is read through `actor`.
+          const argJson = (a) => forceJsonWrap(toJsonValue(genRustExpr(a, initTypeEnv), inferLiteralType(a))).replace(/\bself\./g, 'actor.');
+          // Named args go in the constructor's param order, as at any other construction.
+          let argsJson;
+          if (namedBag && childActor?.initParams) {
+            const named = namedBag.fields || {};
+            let posIdx = 0;
+            const items = childActor.initParams.map(p => {
+              const key = p.key || p.name;
+              if (named[key]) return argJson(named[key]);
+              if (p.positional && posIdx < positionalArgs.length) return argJson(positionalArgs[posIdx++]);
+              return 'Value::Null';
+            });
+            argsJson = `Value::Array(vec![${items.join(', ')}])`;
+          } else {
+            argsJson = positionalArgs.length > 0 ? `json!([${positionalArgs.map(argJson).join(', ')}])` : 'json!([])';
+          }
+          // A cell of ours passed to a param it subscribes to: the instance is told of
+          // each write (inproc_cell_subs), and of the value it holds now.
+          const subRegs = (childActor?._paramSubscriptions || []).flatMap(ps => {
+            const argExpr = argForParam(childActor.initParams, s.value.args, ps.paramName);
+            if (!argExpr || (argExpr.type !== 'Identifier' && argExpr.type !== 'RefRead') || !G.ctx.stateVarNames?.has(argExpr.name)) return [];
+            return [
+              ` actor.inproc_cell_subs.entry(${JSON.stringify(wireLabel(argExpr.name))}.to_string()).or_insert_with(Vec::new).push((${JSON.stringify(childName)}.to_string(), _id, ${JSON.stringify(ps.callbackName)}.to_string()));`,
+              ` let _initial_val = actor.state.get(${JSON.stringify(stateKey(argExpr.name))}).cloned().unwrap_or(Value::Null); actor.child_${childName}_dispatch_at(_id, ${JSON.stringify(ps.callbackName)}, &Value::Array(vec![_initial_val]), "", "__parent");`,
+            ];
+          }).join('');
           const singletonLabel = publicLabel(G.ctx.actorNodes?.get(s.value.callee.name));
           const deferred = s.value.deferredConstruct;
           if (deferred) {
@@ -626,7 +653,7 @@ ${sourceArms}
             stateInitLines.push(`    { let _id = actor.${childName}_next_id.get(); actor.${childName}_next_id.set(_id + 1); actor.${childName}_instances.insert(_id, std::collections::HashMap::new()); actor.state.insert(${JSON.stringify(`__deferred_${deferred.site}`)}.to_string(), Value::Array(vec![json!(_id), ${argsJson}])); actor.state.insert("${stateKey(s.name)}".to_string(), bv_inst_ref(${JSON.stringify(childName)}, _id)); }`);
             continue;
           }
-          stateInitLines.push(`    { let _id = actor.spawn_${childName}_instance(&${argsJson}); actor.state.insert("${stateKey(s.name)}".to_string(), bv_inst_ref(${JSON.stringify(childName)}, _id));${singletonLabel ? ` actor.bv_singleton_made(${JSON.stringify(quoteToken(addressToken(singletonLabel)))}, bv_inst_ref(${JSON.stringify(childName)}, _id).as_str().unwrap_or("").to_string());` : ''} }`);
+          stateInitLines.push(`    { let _id = actor.spawn_${childName}_instance(&${argsJson}); actor.state.insert("${stateKey(s.name)}".to_string(), bv_inst_ref(${JSON.stringify(childName)}, _id));${subRegs}${singletonLabel ? ` actor.bv_singleton_made(${JSON.stringify(quoteToken(addressToken(singletonLabel)))}, bv_inst_ref(${JSON.stringify(childName)}, _id).as_str().unwrap_or("").to_string());` : ''} }`);
         } else {
           // There's no `self` in main: a self-call here goes through `actor`, so
           // the value is bound before `actor.state` is borrowed.
@@ -892,6 +919,8 @@ ${bodyLines}
             ${remoteNewChecks ? remoteNewChecks + '\n            ' : ''}return;
         }
         if message.get("ex").is_some() {
+            // A subscription refused or ended by its source is over.
+            if let Some(ex_id) = message.get("id").and_then(|v| v.as_str()) { self.sub_slots.remove(ex_id); }
             ${exNewChecks ? exNewChecks + '\n            ' : ''}return;
         }
         if let Some(cam) = message.get("cam") {

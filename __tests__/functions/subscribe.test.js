@@ -226,6 +226,21 @@ describe('subscribe — runtime', () => {
     });
   });
 
+  // A publisher that refuses the subscription ends it: the subscriber goes on, and a
+  // later value under that id isn't delivered.
+  it('subscribe — remote fn (stubbed publisher) — an ex ends the subscription', async () => {
+    await createActor(script, {
+      expects: [
+        { input: { id: '1', op: 'doPubSub3.', from: 'caller' } },
+        { output: expect.objectContaining({ id: '1', op: '$sub', to: 'Pub:pub' }) },
+        { input: { id: '1', ex: { $sub: 'unhandled' } } },
+        { input: { id: '1', re: [42] } },
+        { input: { id: '2', op: 'readLast', from: 'caller' } },
+        { output: { id: '2', 'ty': [{ last: 'Integer' }], re: [{ last: 0 }], to: 'caller' } },
+      ],
+    });
+  });
+
   it('subscribe — remote fn (stubbed publisher) — stubbed later re replays to subscriber handler', async () => {
     await createActor(script, {
       expects: [

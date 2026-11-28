@@ -35,3 +35,9 @@ Tests:
 - The same with published @n, which already passes, as a control.
 - A subscription that gets an ex back doesn't crash the class.
 - In __tests__/classes/outer_reads.test.js, "a class reaches its file actor while the file actor is idle" uses @n to avoid this bug. Once it's fixed, a private-n version of the two subscription tests can go in alongside.
+
+**Done (2026-11-27):** on every target. The js handle names the cell by its wire label (`~n`,
+`m`); a private cell passed to a class it builds is notified on write (src/published_cells.js);
+rust's file-level construction passes named args and registers the param subscription; an `ex`
+ends a subscription on js (no crash), erlang and rust. Rust failed both private and published
+before. Tests in __tests__/classes/cell_params.test.js and __tests__/functions/subscribe.test.js.
