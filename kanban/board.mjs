@@ -163,6 +163,8 @@ const S = {
   left: 0,
   grab: null,
   prompt: null,
+  filter: '',
+  filtering: false,
   message: '',
   editing: false,
   peek: null,
@@ -200,18 +202,32 @@ function members(colSlug) {
   return S.lists.get(colSlug) || [];
 }
 
+// A ticket matches the filter when its title or slug contains every word of it, ignoring case.
+function matches(slug) {
+  const words = S.filter.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return true;
+  const t = S.tickets.get(slug);
+  const text = `${slug} ${t ? t.title : ''}`.toLowerCase();
+  return words.every(w => text.includes(w));
+}
+
+// The members of a column the board shows: all of them, or those matching the filter.
+function visible(colSlug) {
+  return S.filter ? members(colSlug).filter(matches) : members(colSlug);
+}
+
 function currentColumn() {
   return boardColumns()[S.col];
 }
 
 function currentRow() {
   const c = currentColumn();
-  return c ? Math.min(S.rows[c.slug] || 0, Math.max(0, members(c.slug).length - 1)) : 0;
+  return c ? Math.min(S.rows[c.slug] || 0, Math.max(0, visible(c.slug).length - 1)) : 0;
 }
 
 function selected() {
   const c = currentColumn();
-  return c ? S.tickets.get(members(c.slug)[currentRow()]) : undefined;
+  return c ? S.tickets.get(visible(c.slug)[currentRow()]) : undefined;
 }
 
 // Put `slug` in `colSlug` after `prev`, else before `next`, else at `row`: where it
@@ -262,19 +278,21 @@ function moveCursor(dc, dr, { skipEmpty = false } = {}) {
   const cols = boardColumns();
   if (dc) {
     let ni = S.col + dc;
-    while (skipEmpty && ni >= 0 && ni < cols.length && !members(cols[ni].slug).length) ni += dc;
+    while (skipEmpty && ni >= 0 && ni < cols.length && !visible(cols[ni].slug).length) ni += dc;
     if (ni < 0 || ni >= cols.length) { if (skipEmpty) return; ni = clamp(ni, 0, cols.length - 1); }
     if (ni === S.col) return;
     const L = layout();
     const c = currentColumn();
-    const y = c && members(c.slug).length ? cardY(c.slug, currentRow(), L) : 0;
+    const y = c && visible(c.slug).length ? cardY(c.slug, currentRow(), L) : 0;
     S.col = ni;
     S.rows[cols[ni].slug] = rowAtY(cols[ni].slug, y, L);
   }
   const c = currentColumn();
-  if (dr && c) S.rows[c.slug] = stepRow(currentRow(), dr, members(c.slug).length);
+  if (dr && c) S.rows[c.slug] = stepRow(currentRow(), dr, visible(c.slug).length);
 }
 
+// Under a filter a card is carried among the cards shown: up/down passes one
+// shown card, and the card lands beside it among all of the column's cards.
 function moveGrabbed(dc, dr) {
   const g = S.grab;
   const t = S.tickets.get(g.slug);
@@ -284,16 +302,28 @@ function moveGrabbed(dc, dr) {
     if (nc === S.col) return;
     const row = currentRow();
     t.status = cols[nc].slug;
-    place(g.slug, t.status, row);
+    placeShown(g.slug, t.status, row);
     S.col = nc;
   } else if (dr) {
-    const m = members(t.status);
-    const i = m.indexOf(g.slug);
-    const ni = stepRow(i, dr, m.length);
+    const v = visible(t.status);
+    const i = v.indexOf(g.slug);
+    const ni = stepRow(i, dr, v.length);
     if (ni === i) return;
-    place(g.slug, t.status, ni);
+    placeShown(g.slug, t.status, ni);
   }
-  S.rows[t.status] = members(t.status).indexOf(g.slug);
+  S.rows[t.status] = visible(t.status).indexOf(g.slug);
+}
+
+// Put `slug` at position `row` among the cards column `colSlug` shows: before
+// the card shown there, or after the last one shown.
+function placeShown(slug, colSlug, row) {
+  if (!S.filter) return place(slug, colSlug, row);
+  const shownHere = visible(colSlug).filter(s => s !== slug);
+  const all = members(colSlug).filter(s => s !== slug);
+  const at = row < shownHere.length ? all.indexOf(shownHere[row])
+    : shownHere.length ? all.indexOf(shownHere[shownHere.length - 1]) + 1
+    : 0;
+  place(slug, colSlug, at);
 }
 
 function grabOrDrop() {
@@ -337,7 +367,7 @@ function focusSlug(slug) {
   const i = boardColumns().findIndex(c => c.slug === t.status);
   if (i < 0) return;
   S.col = i;
-  S.rows[t.status] = members(t.status).indexOf(slug);
+  S.rows[t.status] = Math.max(0, visible(t.status).indexOf(slug));
 }
 
 function newTicket(title) {
@@ -475,11 +505,11 @@ function splitPane(W, height) {
 }
 
 function cardsOf(colSlug, cw) {
-  return members(colSlug).map(slug => cardLines(S.tickets.get(slug).title, cw));
+  return visible(colSlug).map(slug => cardLines(S.tickets.get(slug).title, cw));
 }
 
 function rememberedRow(colSlug) {
-  return Math.min(S.rows[colSlug] || 0, Math.max(0, members(colSlug).length - 1));
+  return Math.min(S.rows[colSlug] || 0, Math.max(0, visible(colSlug).length - 1));
 }
 
 // First card shown in a column: keeps `row` whole on screen, and fills the
@@ -536,7 +566,7 @@ function render() {
   const lines = [];
 
   lines.push(cols.map((c, i) => {
-    const n = members(c.slug).length;
+    const n = visible(c.slug).length;
     const count = left + i === S.col && n ? `${currentRow() + 1} / ${n}` : `${n}`;
     let label = fit(` ${c.name} ${count}`, cw);
     if (i === 0 && left > 0) label = '‹' + label.slice(1);
@@ -548,7 +578,7 @@ function render() {
   // Per column: display lines from the first card shown, keeping the selected card whole.
   const colLines = cols.map((c, i) => {
     const ci = left + i;
-    const m = members(c.slug);
+    const m = visible(c.slug);
     const cards = cardsOf(c.slug, cw);
     const row = ci === S.col ? currentRow() : rememberedRow(c.slug);
     const top = scrollTop(c.slug, row, L);
@@ -570,10 +600,16 @@ function render() {
     lines.push(`${ESC}2m${fit(t ? `${t.title}  (${t.slug})` : '', W)}${ESC}0m`);
   }
   if (S.prompt !== null) lines.push(fit(`New ticket title: ${S.prompt}`, W));
+  else if (S.filtering) {
+    const hint = '  enter or / done  esc clear';
+    lines.push(`${fit(`Filter: ${S.filter}█`, Math.max(0, W - hint.length))}${ESC}2m${fit(hint, Math.min(W, hint.length))}${ESC}0m`);
+  }
   else if (S.message) lines.push(fit(S.message, W));
   else lines.push(`${ESC}2m${fit(S.grab
     ? 'arrows carry  space drop  esc cancel'
-    : `arrows move  space grab  enter view  f ${S.split ? 'full' : 'split'}  e edit  c copy  n new  r reload  q quit`, W)}${ESC}0m`);
+    : S.filter
+      ? `filter "${S.filter}"  / change  esc clear  arrows move  space grab  enter view  e edit  q quit`
+      : `arrows move  space grab  enter view  / filter  f ${S.split ? 'full' : 'split'}  e edit  c copy  n new  r reload  q quit`, W)}${ESC}0m`);
 
   out.write(`${ESC}H` + lines.slice(0, H).map(l => `${l}${ESC}K`).join('\r\n') + `${ESC}J`);
 }
@@ -826,7 +862,7 @@ const KEYS = {
   '\x1b[H': 'home', '\x1b[1~': 'home', '\x1bOH': 'home', 'g': 'home',
   '\x1b[F': 'end', '\x1b[4~': 'end', '\x1bOF': 'end', 'G': 'end',
   ' ': 'space', '\r': 'enter', '\n': 'enter', '\x1b': 'esc', '\x03': 'quit', 'q': 'quit',
-  'n': 'new', 'r': 'reload', 'e': 'edit', 'd': 'delete', 'c': 'copy', 'f': 'split',
+  'n': 'new', 'r': 'reload', 'e': 'edit', 'd': 'delete', 'c': 'copy', 'f': 'split', '/': 'filter',
 };
 
 function onPromptKey(k) {
@@ -834,6 +870,36 @@ function onPromptKey(k) {
   else if (k === '\x1b' || k === '\x03') S.prompt = null;
   else if (k === '\x7f' || k === '\b') S.prompt = [...S.prompt].slice(0, -1).join('');
   else if (k.length === 1 && k >= ' ') S.prompt += k;
+}
+
+// Typing narrows the board as it goes, and arrows still move. Space separates
+// words; grabbing waits until typing ends. Enter or `/` keeps the filter, Esc clears it. The cursor stays on its ticket while that still matches.
+function onFilterKey(k) {
+  const key = KEYS[k];
+  if (k.length > 1 && ['up', 'down', 'left', 'right'].includes(key)) {
+    return moveCursor(...{ up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[key]);
+  }
+  const t = selected();
+  if (k === '\r' || k === '\n' || k === '/') S.filtering = false;
+  else if (k === '\x1b' || k === '\x03') { S.filtering = false; S.filter = ''; }
+  else if (k === '\x7f' || k === '\b') S.filter = [...S.filter].slice(0, -1).join('');
+  else if (k.length === 1 && k >= ' ') S.filter += k;
+  if (t && matches(t.slug)) focusSlug(t.slug);
+  else if (!selected()) {
+    // The cursor's column has no match: go to the nearest column that has one.
+    const cols = boardColumns();
+    const order = cols.map((_, i) => i).sort((a, b) => Math.abs(a - S.col) - Math.abs(b - S.col));
+    const i = order.find(i => visible(cols[i].slug).length);
+    if (i !== undefined) S.col = i;
+  }
+}
+
+// Clears the filter, keeping the cursor on its ticket.
+function clearFilter() {
+  if (!S.filter) return;
+  const t = selected();
+  S.filter = '';
+  if (t) focusSlug(t.slug);
 }
 
 function onPeekKey(key, page) {
@@ -852,6 +918,7 @@ function onPeekKey(key, page) {
 
 function onKey(k) {
   if (S.prompt !== null) return onPromptKey(k);
+  if (S.filtering) return onFilterKey(k);
   S.message = '';
   if (S.confirm) {
     const { slug } = S.confirm;
@@ -866,12 +933,13 @@ function onKey(k) {
   if (step) return S.grab ? moveGrabbed(...step) : moveCursor(...step);
   switch (key) {
     case 'space': return grabOrDrop();
-    case 'esc': return cancelGrab();
+    case 'esc': if (S.grab) cancelGrab(); else if (S.filter) clearFilter(); return;
+    case 'filter': if (!S.grab) S.filtering = true; return;
     case 'enter': if (!S.grab && selected()) S.peek = { slug: selected().slug, top: 0 }; return;
     case 'edit': if (!S.grab) editSelected(); return;
     case 'copy': if (!S.grab) copyTitle(); return;
     case 'split': S.split = !S.split; return;
-    case 'new': if (!S.grab) S.prompt = ''; return;
+    case 'new': if (!S.grab) { clearFilter(); S.prompt = ''; } return;
     case 'reload': if (!S.grab) { const t = selected(); reload(); if (t) focusSlug(t.slug); } return;
     case 'quit': return quit();
   }
