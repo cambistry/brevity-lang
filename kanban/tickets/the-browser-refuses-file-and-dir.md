@@ -11,3 +11,8 @@ src/codegen/browser/jest.json; memory/testing.md).
 Want: once File and Dir compile on js, erlang and rust, the browser target refuses them with a
 compile error that says the browser has no file system, tested in a plain `*.test.js` that runs
 everywhere and compiles for the browser target.
+
+## Out of scope (2026-11-29)
+
+Browser file access is out of scope for now (the user, planning the queue). Not worked in this
+queue.

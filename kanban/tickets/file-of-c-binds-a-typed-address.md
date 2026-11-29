@@ -41,3 +41,14 @@ Want:
   `write`.
 
 js, erlang, rust.
+
+## Decisions (2026-11-29)
+
+- **A `File[C]` is written as a cell of `C`,** by `notes/type-view-chains-2026-11-29.md`:
+  `columns.lines <- xs` needs `set lines`; `columns.lines!(xs)` comes free; a chain through it
+  is one versioned read, put, write, under one version check.
+- **`sub` is in this ticket:** `sub columns, (ls List[Text]) { … }` pushes each change, read
+  through `C` at the handler's param type (`File.sub` underneath).
+- **A missing file reads as `null`** (`file-should-be-a-host-actor`), so `columns ?? …` works;
+  a typed bind of it fails as any bind of `null` does.
+- **Every target speaks to opre's one File host** (in JS); no target has a file-system runtime.

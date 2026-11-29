@@ -13,8 +13,8 @@ services: `notes/file-and-dir-are-host-services-2026-11-29.md`. Depends on
 tickets = Dir[TicketFile]("../tickets/*.md")
 tickets.keys
 body = tickets[slug].body
-tickets[slug].front_matter.status <- "review"
-tickets[slug] <- TicketFile.front_matter(TicketFile("# T\n"), (status: "inbox"))
+tickets[slug].front_matter.status!("review")
+tickets.add!(slug, TicketFile.front_matter(TicketFile("# T\n"), (status: "inbox")))
 tickets.remove!(slug)
 ```
 
@@ -27,3 +27,25 @@ Want:
 - Writing a new key creates the file; a key that can't fit the glob is a failed write.
 
 js, erlang, rust.
+
+## Waiting on the bracket design (2026-11-29)
+
+`tickets[slug]` is bracket access, which isn't designed yet (`a-subscript-refuses-what-it-cannot-use`:
+today a subscript takes only a literal). Don't improvise it: this ticket waits until the user
+settles how a key reaches an entry. Skip it in the queue until then.
+
+## Decisions (2026-11-29)
+
+- **An entry is a part of the Dir,** as a field is of a value: a typed address for its File, no
+  message sent, written by the rules of `notes/type-view-chains-2026-11-29.md`. (How it is
+  written in source is the open bracket question.)
+- **`add!` creates without overwriting:** `tickets.add!(k, v)` writes only if `k` is absent, and
+  otherwise fails with `exists` (the host's write on condition the file doesn't exist). Writing
+  an entry creates or replaces it. Programs get no other `add`.
+- **Globs are standard `*` and `**`.** A key is the matched path with the glob's fixed prefix
+  and suffix stripped (`tickets/**/*.md` gives `a/b/slug`). Writing a key creates the
+  directories it names; a key the glob can't match fails to write. `sub` watches recursively
+  under `**`. Keys come back sorted.
+- **A missing entry reads as `null`.**
+- **The listing is subscribed as `sub tickets.keys`;** an entry's changes by subscribing to the
+  entry. (Revisit with the bracket design.)

@@ -14,8 +14,21 @@ by `notes/type-views-get-and-put-2026-11-28.md`:
   `type Lines(Text)` with `as List[Text]`, `lines` / `set lines` and `from`. No generics.
 - `Dir[TicketFile]`, `Dir[Lines]`, `File[Lines]`.
 - Reads: `tickets[slug].body`, `:status, :created = tickets[slug].front_matter`, typed binds.
-- Restatus: `tickets[t.slug].front_matter.status <- status`
-  (`a-field-through-a-view-of-its-own-type-is-a-reactive-chain`).
-- Create: one write of a value built purely, `TicketFile.front_matter(TicketFile(…), …)`.
+- Restatus: `tickets[t.slug].front_matter.status!(status)`
+  (`notes/type-view-chains-2026-11-29.md`; `TicketMeta` has no `set status`).
+- Create: `tickets.add!(slug, TicketFile.front_matter(TicketFile(…), …))`, one write of a value
+  built purely, failing if the slug exists.
 - Editor: `body = tickets[slug].body`, then `tickets[slug].body <- edited`.
 - No `::` and no `<!`.
+
+## Waiting on the bracket design (2026-11-29)
+
+Every entry here is reached with `tickets[slug]`, bracket access, which isn't designed yet. This
+ticket waits with `dir-of-c-is-a-keyed-collection-of-files`; skip it in the queue until then.
+
+## Decisions (2026-11-29)
+
+- `type TicketMeta(? status: Text, ? created: Text)`: the optional-field syntax that parses.
+- The Editor's scratch file lives in the app's tree, `scratch = Dir("./.scratch/*")`
+  (`what-an-app-s-scratch-dir-implies`).
+- Actors beside the app are reached by path (`use Clock = "./clock"`), not `host/…`.

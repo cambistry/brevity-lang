@@ -27,3 +27,8 @@ Want: `kanban/bv/terminal.mjs`, an opre actor:
 It restores the terminal on exit, on SIGTERM and SIGHUP, and on a crash, whatever state the
 program is in. Its streams come through the binding, so tests drive it with stand-ins. Tested
 in `kanban/bv/__tests__/`, exact replies.
+
+## Decisions (2026-11-29)
+
+- On SIGTERM or SIGHUP: restore the terminal, then exit with 128 plus the signal's number, as a
+  shell reports it. On a crash: restore, then let the crash go on as it would have.
