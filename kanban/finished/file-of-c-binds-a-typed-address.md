@@ -55,3 +55,30 @@ js, erlang, rust.
 - **Making a `File[C]` sends one `$new`** (option (a)): the host's address for the path, with
   the static type `C` on top. Not "no message at the binding", as the file-views note had it;
   `evaluate-path-derived-file-addresses` weighs the alternative.
+
+## Done (2026-11-29)
+
+- **Parser:** `X[C](…)`, a construction given the type of what it holds; `X[C]` without args is
+  an error. A type is a name's, so `x[0]` stays a subscript.
+- **`src/type_namespaces.js` (`lowerFileViews`):** a name bound to `File[C](…)` (a file's cell or
+  a local) is lowered, per statement, through a local cell of C made from the File's `read`:
+  typed binds and view reads read through it; `<-` and `!` on a part (and chains) write the
+  cell, then `write!(text, if: version)`, failing with `conflict`; `f <- v` writes v's text with
+  `$set`; a destructure takes the content positionally, metadata by name; `sub f, (x T)`
+  subscribes to `read` and reads each change as C, then T. C must be one Text field; the type
+  must be given to a service's construction. `File[Text]` is plain `File`. A `Fail` node fails a
+  handler with a reason, on every target.
+- **Fixed on the way:** a built-in method's name on a value of a declared type with an entry
+  of that name (`ls.lines`) reached Text's built-in, not the entry; a typed bind inside a `sub`
+  or lambda body didn't know the body's cells or params (`src/type_value_reads.js`); js
+  self-sends took ids from the wire sequence, so js numbered its sends unlike erlang and rust
+  (they use `#localId`); erlang string literals held raw line breaks, which re-indenting broke
+  (`Text.split(t, "\n")` failed there); rust destructured a call's reply by name, positional
+  items included.
+- **Not here:** `f ?? default` on a missing File (with the Dir and bracket work); the conflict
+  when the file changes between the read and the write is tested against the host in
+  `__tests__/opre/files/` (a stale version) and against a stand-in host in
+  `__tests__/services/file_views.fs.test.js` (the host saying `conflict`). Filed
+  `an-own-call-s-reply-as-a-built-in-s-arg-is-read-as-its-type`.
+- Tests: `__tests__/services/file_views.fs.test.js` (every target); a File of a type in
+  `__tests__/opre/files/`.

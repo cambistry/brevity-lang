@@ -82,4 +82,10 @@ describe('opre File', () => {
     await until(async () => (await ask(app, 'last')).re[0] === '{"f":6}');
     expect(await ask(app, 'last')).toEqual({ id: String(n), re: ['{"f":6}'], ty: ['Text'], to: 'c' });
   });
+
+  it('a File of a type is read and written through the type', async () => {
+    expect(await ask(app, 'columns')).toEqual({ id: String(n), re: [['inbox', 'review']], ty: ['List[Text]'], to: 'c' });
+    expect(await ask(app, [[['todo', 'done']], 'set_columns!'], [['List[Text]']])).toEqual({ id: String(n), re: ['#<:>'], ty: ['*'], to: 'c' });
+    expect(readFileSync(join(root, 'app', 'columns'), 'utf8')).toBe('todo\ndone');
+  });
 });

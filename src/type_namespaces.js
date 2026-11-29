@@ -16,6 +16,14 @@ import { isFn } from './type_enc.js';
 // A lambda's body as a function declaration's: its top-level `return` is the reply.
 const asDeclBody = (body) => body.map(st => (st?.type === 'Return' ? { ...st, type: 'Reply' } : st));
 
+// A built-in method's name on a value of a declared type with an entry of that name
+// (`ls.lines`, `Lines`'s `lines`, not Text's): the parser reads it as the built-in before any
+// type is known. The dot form, for the type's entry.
+const METHOD_EXPRS = new Set(['TextMethodExpr', 'ListMethodExpr', 'BlobMethodExpr', 'GraphemeTextMethodExpr']);
+const dotForm = (n) => (n.args.length === 1
+  ? { type: 'DotAccessExpr', object: n.args[0], property: n.method }
+  : { type: 'DotCallExpr', object: n.args[0], method: n.method, args: n.args.slice(1).map(expr => ({ expr, positional: true })) });
+
 const replace = (n, next) => { for (const k of Object.keys(n)) if (k !== 'loc') delete n[k]; Object.assign(n, next); };
 
 // The statement list that holds `stmt`.
@@ -302,7 +310,23 @@ export function lowerTypeNamespaces(program) {
     return stmts;
   };
 
+  const dependencyNames = new Set((program.dependencies || []).filter(d => d.type === 'Dependency').map(d => d.name));
   for (const actor of actors) {
+    // `f = File[C](…)`: the File is read and written as a cell of C (lowerFileViews).
+    const fileCells = new Map();
+    for (const s of actor.initBody || []) {
+      if (s.type === 'StateAssign' && typeof s.name === 'string') {
+        const c = fileContent(s.value, { declared, dependencyNames });
+        if (c) fileCells.set(s.name, c);
+      }
+    }
+    const fileBodies = [...(actor.functions || []).map(f => ({ body: f.body, params: f.params || [] })), { body: actor.constructorBody, params: [] }];
+    for (const { body, params } of fileBodies) {
+      if (!body) continue;
+      const shadowed = new Set(params.map(p => p?.name));
+      lowerFileViews(body, new Map([...fileCells].filter(([k]) => !shadowed.has(k))), { declared, dependencyNames, spaces });
+    }
+    for (const s of actor.initBody || []) if (s.type === 'StateAssign') fileContent(s.value, { declared, dependencyNames, strip: true });
     const cellTypes = new Map((actor.stateVarDecls || []).filter(d => d.isRef && typeof d.name === 'string').map(d => [d.name, d.typeNameEnc]));
     const bodies = [...(actor.functions || []).map(f => ({ body: f.body, params: f.params || [] })), { body: actor.initBody, params: [] }, { body: actor.constructorBody, params: [] }];
     for (const { body, params } of bodies) {
@@ -337,6 +361,15 @@ export function lowerTypeNamespaces(program) {
       walk(body, (n) => { for (const k of ['body', 'then', 'else']) if (Array.isArray(n[k])) aliasLists(n[k], null); });
       aliasLists(body, body === actor.initBody || body === actor.constructorBody ? actor : null);
 
+      // `x.lines` on a cell or value of a type with an entry `lines`: that entry.
+      walk(body, (n) => {
+        if (!METHOD_EXPRS.has(n.type) || !(n.args?.[0]?.type === 'RefRead' || n.args?.[0]?.type === 'Identifier')) return;
+        const recv = n.args[0];
+        const enc = recv.type === 'RefRead' ? cells.get(recv.name) ?? values.get(recv.name) : values.get(recv.name) ?? cells.get(recv.name);
+        const space = enc !== undefined ? spaceOfEnc(enc) : null;
+        const entry = n.method.endsWith('!') ? n.method.slice(0, -1) : n.method;
+        if (space && (space.entries.has(entry) || space.puts.has(entry))) replace(n, dotForm(n));
+      });
       const chains = [];
       // The type of a part of a cell's value, read through a chain (`x.a`, `x.a.b`), each
       // view on the way lowered to its get. Undefined off a cell of a declared type.
@@ -473,4 +506,193 @@ export function lowerTypeNamespaces(program) {
       }
     }
   }
+}
+
+// ── A File's content, as a cell of its type ──────────────────────────────────
+// `columns = File[Lines]("./columns")` binds the File's address, typed with what it holds
+// (notes/file-views-and-codecs-2026-11-27.md, notes/type-view-chains-2026-11-29.md). Each
+// use is lowered here, on the program's side, through a local cell of the type made from
+// the File's text: a read reads the File (`read`), makes the cell, and reads it as any cell
+// is read; a write of a part does that, writes the cell, and writes the cell's text back
+// on condition that the File's version hasn't moved (`write!(t, if: v)`), failing with
+// `conflict` when it has. A whole write (`f <- v`) is one unconditional write of v's text.
+
+// The content type of `X[C](…)`, the construction of a service given what it holds: C's
+// shown name, its encoding and its declaration. `strip` drops the type from the call.
+function fileContent(value, { declared, dependencyNames, strip = false }) {
+  if (value?.type !== 'FunctionCallExpr' || value.contentType == null) return null;
+  const written = `${value.callee?.name}[${value.contentType}]`;
+  if (value.callee?.type !== 'Identifier' || !dependencyNames.has(value.callee.name)) {
+    throw new Error(`'${written}(…)': a type of what it holds is given to the construction of a service, as 'File[Lines](…)'`);
+  }
+  const name = value.contentType;
+  if (strip) { delete value.contentType; return null; }
+  if (name === 'Text') return { plain: true };
+  const t = declared.get(`:${name}`);
+  const fields = t?.fields || [];
+  if (!t || fields.length !== 1 || fields[0].named || fields[0].paramTypeEnc !== 'Text') {
+    throw new Error(`'${written}': a File holds Text, so its type is one of one Text field, as 'type Lines(Text)'`);
+  }
+  return { name, enc: `:${name}` };
+}
+
+const FILE_OPS = new Set(['read', 'write!', 'created_at', 'modified', 'path']);
+
+let fileSeq = 0;
+function lowerFileViews(body, outer, ctx) {
+  if (!Array.isArray(body)) return;
+  const files = new Map(outer);
+  // Locals bound to a File[C] are known from their binding on.
+  const id = (n) => ({ type: 'Identifier', name: n });
+  const isFile = (e) => (e?.type === 'Identifier' || e?.type === 'RefRead') && files.has(e.name) && !files.get(e.name).plain;
+  // The root of a dot chain, and its first member.
+  const chainRoot = (e) => { let o = e; let first = null; while (o?.type === 'DotAccessExpr' || o?.type === 'DotCallExpr') { first = o.type === 'DotCallExpr' ? o.method : o.property; o = o.object; } return { root: o, first }; };
+  const isContentChain = (e) => {
+    if (e?.type !== 'DotAccessExpr' && e?.type !== 'DotCallExpr') return false;
+    const { root, first } = chainRoot(e);
+    return isFile(root) && !FILE_OPS.has(first);
+  };
+
+  // `__t, __v = f.read()` and `__c *C = C(__t)`: a cell of the File's content.
+  const readInto = (f, pre) => {
+    const k = ++fileSeq;
+    const t = `file${k}_text`, v = `file${k}_version`, c = `file${k}_cell`;
+    const { name, enc } = files.get(f);
+    pre.push({ type: 'DestructureAssign', pattern: [{ positional: true, name: t, idx: 0 }, { positional: true, name: v, idx: 1 }], source: { type: 'DotCallExpr', object: id(f), method: 'read', args: [] } });
+    pre.push({ type: 'RefDecl', name: c, typeNameEnc: enc, value: { type: 'TypeConstruction', typeName: name, typeNameEnc: enc, args: [id(t)] } });
+    return { t, v, c };
+  };
+  // The cell's text back to the File, if its version is the one read.
+  const writeBack = (f, { v, c }, post) => {
+    const k = ++fileSeq;
+    const t2 = `file${k}_new`, r = `file${k}_written`;
+    post.push({ type: 'TypedAssign', name: t2, typeNameEnc: 'Text', value: { type: 'RefRead', name: c } });
+    post.push({ type: 'TypedAssign', name: r, typeNameEnc: 'Text', value: { type: 'DotCallExpr', object: id(f), method: 'write!', args: [{ expr: id(t2), positional: true }, { name: 'if', expr: id(v), positional: false }] } });
+    post.push({ type: 'ExprStatement', expr: { type: 'IfExpr', cond: { type: 'BinaryExpr', op: '===', left: id(r), right: { type: 'StringLiteral', value: 'conflict' } }, then: { type: 'IfBranch', body: [{ type: 'ExprStatement', expr: { type: 'Fail', reason: 'conflict' } }] }, else: null } });
+  };
+  // Each use of a File's content in `node`, its root swapped for the cell; the reads go in `pre`.
+  const swapReads = (node, pre, cellsByFile) => {
+    const cellOf = (f) => { if (!cellsByFile.has(f)) cellsByFile.set(f, readInto(f, pre)); return cellsByFile.get(f); };
+    const visit = (n, holder, key) => {
+      if (!n || typeof n !== 'object') return;
+      if (Array.isArray(n)) { n.forEach((x, i) => visit(x, n, i)); return; }
+      if (n.type === 'Function') return;
+      if (isContentChain(n)) {
+        let o = n; while (o.object && (o.object.type === 'DotAccessExpr' || o.object.type === 'DotCallExpr')) o = o.object;
+        o.object = { type: 'RefRead', name: cellOf(o.object.name).c };
+        for (const k of Object.keys(n)) if (k !== 'object' && n[k] && typeof n[k] === 'object') visit(n[k], n, k);
+        return;
+      }
+      for (const k of Object.keys(n)) if (k !== 'loc' && n[k] && typeof n[k] === 'object') visit(n[k], n, k);
+    };
+    visit(node, null, null);
+  };
+
+  // `f.lines`, read by the parser as Text's: the content's entry, when its type has one.
+  const normalize = (n) => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) { n.forEach(normalize); return; }
+    if (METHOD_EXPRS.has(n.type) && isFile(n.args?.[0])) {
+      const space = [...ctx.spaces.values()].find(sp => sp.enc === files.get(n.args[0].name).enc);
+      const entry = n.method.endsWith('!') ? n.method.slice(0, -1) : n.method;
+      if (space && (space.entries.has(entry) || space.puts.has(entry))) replace(n, dotForm(n));
+    }
+    for (const k of Object.keys(n)) if (k !== 'loc' && n[k] && typeof n[k] === 'object') normalize(n[k]);
+  };
+  for (let i = 0; i < body.length; i++) {
+    const s = body[i];
+    if (!s || typeof s !== 'object') continue;
+    normalize(s);
+    // Nested bodies: a branch's, a lambda's.
+    for (const k of ['body', 'then', 'else']) if (s[k] && typeof s[k] === 'object') walkNested(s[k], files, ctx);
+    if (s.expr) walkNested(s.expr, files, ctx);
+    // `ls, :created_at = File[Lines](…)`: the File bound first, then destructured.
+    if (s.type === 'DestructureAssign' && s.source?.contentType != null) {
+      const c = fileContent(s.source, ctx);
+      const name = `file${++fileSeq}_file`;
+      fileContent(s.source, { ...ctx, strip: true });
+      body.splice(i, 0, { type: 'Assign', name, value: s.source });
+      s.source = id(name);
+      if (c && !c.plain) files.set(name, c);
+      i++;
+    }
+    if ((s.type === 'Assign' || s.type === 'TypedAssign') && typeof s.name === 'string') {
+      const c = fileContent(s.value, ctx);
+      if (c) { files.set(s.name, c); fileContent(s.value, { ...ctx, strip: true }); continue; }
+      files.delete(s.name);
+    }
+    const pre = [], post = [];
+    const cells = new Map();
+    let replace = null;
+    // `x T = f`: the content, bound as its type; `x Text = f`, its text.
+    if ((s.type === 'TypedAssign' || s.type === 'RefDecl') && isFile(s.value)) {
+      const { c } = readInto(s.value.name, pre);
+      s.value = { type: 'RefRead', name: c };
+    } else if (s.type === 'SetStatement' && isFile({ type: 'Identifier', name: s.name })) {
+      // `f <- v`: v, a C, written whole.
+      const k = ++fileSeq;
+      const { name, enc } = files.get(s.name);
+      pre.push({ type: 'TypedAssign', name: `file${k}_value`, typeNameEnc: enc, value: s.value });
+      pre.push({ type: 'TypedAssign', name: `file${k}_text`, typeNameEnc: 'Text', value: id(`file${k}_value`) });
+      s.value = id(`file${k}_text`);
+    } else if (s.type === 'ActorFieldSet' && isFile({ type: 'Identifier', name: s.objectName })) {
+      const f = s.objectName;
+      const cell = readInto(f, pre);
+      s.objectName = cell.c;
+      writeBack(f, cell, post);
+    } else if (s.type === 'ExprStatement' && (s.expr?.type === 'DotCallExpr' || s.expr?.type === 'DotAccessExpr') && isContentChain(s.expr)
+      && (s.expr.method ?? s.expr.property)?.endsWith('!')) {
+      const { root } = chainRoot(s.expr);
+      const f = root.name;
+      swapReads(s.expr, pre, cells);
+      writeBack(f, cells.get(f), post);
+    } else if (s.type === 'DestructureAssign' && isFile(s.source)) {
+      // `ls, :created_at = f`: the positional item is the content, the named ones members.
+      const positional = (s.pattern || []).filter(it => it.positional);
+      if (positional.length > 1) throw new Error(`A destructure of '${s.source.name}', a File, takes its content as one value`);
+      if (positional.length) {
+        const { c } = readInto(s.source.name, pre);
+        const it = positional[0];
+        pre.push(it.typeEnc !== undefined
+          ? { type: 'TypedAssign', name: it.name, typeNameEnc: it.typeEnc, value: { type: 'RefRead', name: c } }
+          : { type: 'TypedAssign', name: it.name, typeNameEnc: files.get(s.source.name).enc, value: { type: 'RefRead', name: c } });
+        s.pattern = s.pattern.filter(x => x !== it);
+        if (!s.pattern.length) replace = [];
+      }
+    } else if (s.type === 'ExprStatement' && s.expr?.type === 'SubscribeCall' && isFile(s.expr.target)) {
+      // `sub f, (x T) { … }`: each change, read as the content.
+      const sub = s.expr;
+      const f = sub.target.name;
+      const k = ++fileSeq;
+      const { name, enc } = files.get(f);
+      const [param] = sub.params || [];
+      const t = `file${k}_text`, c = `file${k}_cell`;
+      sub.target = { type: 'DotAccessExpr', object: id(f), property: 'read' };
+      sub.params = [{ name: t, typeEnc: { '%or': ['Text', null] }, positional: true }, { name: `file${k}_version`, typeEnc: { '%or': ['Text', null] }, positional: true }];
+      const head = [{ type: 'RefDecl', name: c, typeNameEnc: enc, value: { type: 'TypeConstruction', typeName: name, typeNameEnc: enc, args: [id(t)] } }];
+      if (param?.name) head.push({ type: 'TypedAssign', name: param.name, typeNameEnc: param.typeEnc ?? enc, value: { type: 'RefRead', name: c } });
+      sub.body = [...head, ...(sub.body || [])];
+    } else {
+      swapReads(s, pre, cells);
+    }
+    const out = [...pre, ...(replace ?? [s]), ...post];
+    body.splice(i, 1, ...out);
+    i += out.length - 1;
+  }
+}
+
+function walkNested(n, files, ctx) {
+  if (!n || typeof n !== 'object') return;
+  if (Array.isArray(n)) {
+    if (n.some(x => x && typeof x === 'object' && /Statement|Assign|Reply|Return|RefDecl|ActorFieldSet/.test(x.type || ''))) lowerFileViews(n, files, ctx);
+    else n.forEach(x => walkNested(x, files, ctx));
+    return;
+  }
+  if (Array.isArray(n.body)) {
+    // A lambda's params shadow.
+    const inner = new Map(files);
+    for (const p of n.params || []) if (p?.name) inner.delete(p.name);
+    lowerFileViews(n.body, inner, ctx);
+  }
+  for (const k of ['then', 'else']) if (n[k]) walkNested(n[k], files, ctx);
 }

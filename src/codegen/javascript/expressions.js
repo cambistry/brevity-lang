@@ -415,6 +415,8 @@ export function genExpr(ctx, expr) {
   }
   // A clause list with no clause for its input (src/clause_lists.js): unhandled.
   if (expr.type === 'NoMatch') return "(() => { const e = new Error('unhandled'); e.bvEx = 'unhandled'; throw e; })()";
+  // The handler fails with a reason of the compiler's (a File write's `conflict`).
+  if (expr.type === 'Fail') return `(() => { const e = new Error(${JSON.stringify(expr.reason)}); e.bvEx = ${JSON.stringify(expr.reason)}; throw e; })()`;
   if (expr.type === 'CellNotify') return `(() => ${genCellNotify(ctx, expr.cell, expr.cellTypeEnc, expr.label)})()`;
   if (expr.type === 'LabelInvoke') {
     throw new Error(`Label ${expr.label} is a control-flow exit, not a value — it can only appear at statement position or as a single-expression if-branch.`);

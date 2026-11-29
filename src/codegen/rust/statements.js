@@ -1492,17 +1492,8 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
           }
           const tempName = `_dc${G.ctx.fnTempCounter++}`;
           lines.push(`${I}let ${tempName} = self.child_${actorName.toLowerCase()}_dispatch(${method}, &${payload}, "", "__parent");`);
-          // Destructure the response
-          for (const item of s.pattern) {
-            if (item.discard) continue;
-            const key = item.key || item.name;
-            const accessor = `${tempName}.get("${key}").cloned().unwrap_or(Value::Null)`;
-            if (item.typeEnc !== undefined) {
-              lines.push(`${I}let ${mintRustSsa(item.name)}: ${rustType(item.typeEnc)} = ${convertFromValue(accessor, item.typeEnc)};`);
-            } else {
-              lines.push(`${I}let ${mintRustSsa(item.name)} = ${accessor};`);
-            }
-          }
+          // Destructure the response: positional items by index, named ones by name.
+          bindReplyPattern(s, tempName, I, lines);
         } else {
           // External DotCallExpr await: send outgoing message, then await response on stdin
           const dotObjName = expr.object.type === 'RefRead' ? expr.object.name : (expr.object.type === 'Identifier' ? expr.object.name : null);
@@ -1532,29 +1523,11 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
             const tempName = `_dc${G.ctx.fnTempCounter++}`;
             lines.push(`${I}let _cn = ${childRef};`);
             lines.push(`${I}let ${tempName} = self.child_dispatch(&_cn, ${method}, &${payload}, "", "__parent");`);
-            for (const item of s.pattern) {
-              if (item.discard) continue;
-              const key = item.key || item.name;
-              const accessor = `${tempName}.get("${key}").cloned().unwrap_or(Value::Null)`;
-              if (item.typeEnc !== undefined) {
-                lines.push(`${I}let ${mintRustSsa(item.name)}: ${rustType(item.typeEnc)} = ${convertFromValue(accessor, item.typeEnc)};`);
-              } else {
-                lines.push(`${I}let ${mintRustSsa(item.name)} = ${accessor};`);
-              }
-            }
+            bindReplyPattern(s, tempName, I, lines);
           } else {
           const tempName = genRustRemoteDotCallAwait(expr, typeEnv, I, lines);
-          // Destructure the response
-          for (const item of s.pattern) {
-            if (item.discard) continue;
-            const key = item.key || item.name;
-            const accessor = `${tempName}.get("${key}").cloned().unwrap_or(Value::Null)`;
-            if (item.typeEnc !== undefined) {
-              lines.push(`${I}let ${mintRustSsa(item.name)}: ${rustType(item.typeEnc)} = ${convertFromValue(accessor, item.typeEnc)};`);
-            } else {
-              lines.push(`${I}let ${mintRustSsa(item.name)} = ${accessor};`);
-            }
-          }
+          // Destructure the response: positional items by index, named ones by name.
+          bindReplyPattern(s, tempName, I, lines);
           } // close isWrappedChildD else
           } // close isConstructsProxyD else block scope
         }
@@ -1974,6 +1947,20 @@ function genRustActorSet(s, typeEnv, sCtx) {
     return `{ let mut _arr: Vec<Value> = vec![${posArgExprs.join(', ')}]; let mut _nm = Map::new(); ${namedInserts} _arr.push(Value::Object(_nm)); ${dispatch('&Value::Array(_arr)')}; }`;
   }
   return `{ let mut _nm = Map::new(); ${namedInserts} ${dispatch('&Value::Object(_nm)')}; }`;
+}
+
+// A destructure of a call's reply: positional items by index, named ones by name.
+function bindReplyPattern(s, tempName, I, lines) {
+  lines.push(`${I}let ${tempName}_s = BvObject::pack(&${tempName});`);
+  for (const item of s.pattern) {
+    if (item.discard) continue;
+    const key = item.key !== undefined ? item.key : item.positional ? null : item.name;
+    const accessor = key === null
+      ? posRead(`${tempName}_s`, item.idx || 0, s)
+      : `${tempName}_s.named.get(${JSON.stringify(key)}).cloned().unwrap_or(Value::Null)`;
+    if (item.typeEnc !== undefined) lines.push(`${I}let ${mintRustSsa(item.name)}: ${rustType(item.typeEnc)} = ${convertFromValue(accessor, item.typeEnc)};`);
+    else lines.push(`${I}let ${mintRustSsa(item.name)} = ${accessor};`);
+  }
 }
 
 function storeInsert(store, key, value) {

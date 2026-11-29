@@ -139,15 +139,20 @@ export function lowerTypeValueReads(ast, decls, envOf) {
         else if (read) out = fieldRead(s.name, t, inner, read);
         env.set(s.name, t);
       }
+      // A local cell is read as the type it's declared.
+      if (s.type === 'RefDecl' && typeof s.name === 'string' && s.typeNameEnc !== undefined) env.set(s.name, s.typeNameEnc);
       list.splice(i, 1, ...pre, ...out);
       i += pre.length + out.length - 1;
       // The bodies inside it, with what this one knows so far.
       const nested = (n) => {
         if (!n || typeof n !== 'object') return;
         if (Array.isArray(n)) { n.forEach(nested); return; }
+        // A handler's body (a `sub`'s, a lambda's) knows its typed params too.
+        const scope = new Map(env);
+        if (Array.isArray(n.params) && Array.isArray(n.body)) for (const p of n.params) if (p?.name && p.typeEnc !== undefined) scope.set(p.name, p.typeEnc);
         for (const k of Object.keys(n)) {
           if (k === 'loc' || !n[k] || typeof n[k] !== 'object') continue;
-          if (BODY_KEYS.includes(k) && Array.isArray(n[k])) lowerList(n[k], new Map(env), inFn);
+          if (BODY_KEYS.includes(k) && Array.isArray(n[k])) lowerList(n[k], new Map(scope), inFn);
           else nested(n[k]);
         }
       };

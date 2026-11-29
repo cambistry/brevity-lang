@@ -253,6 +253,8 @@ function genExpr(ctx, expr, typeEnv, sCtx) {
   if (!expr) return 'null';
   // A clause list with no clause for its input (src/clause_lists.js): unhandled.
   if (expr.type === 'NoMatch') return 'erlang:error({bv_as, <<"unhandled">>})';
+  // The handler fails with a reason of the compiler's (a File write's `conflict`).
+  if (expr.type === 'Fail') return `erlang:error({bv_as, ${erlString(expr.reason)}})`;
   if (expr.type === 'CellNotify') {
     const lines = erlCellNotifyLines(ctx, expr.cell, expr.cellTypeEnc, '    ', `N${ctx.ephCounter++}`, expr.label ?? '@' + expr.cell);
     return `begin\n${lines.join('\n')}\n    ok\nend`;

@@ -2937,6 +2937,17 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         throw new Error(`Unexpected token in expression: ${shownToken(tok)}`);
       }
     }
+    // `File[Lines]("./columns")`: a construction given the type of what it holds
+    // (notes/file-views-and-codecs-2026-11-27.md). The type is a name's, so `x[0]` stays a
+    // subscript; the construction's args must follow.
+    let contentType = null;
+    if (result.type === 'Identifier' && peek().type === 'LBRACKET' && !peek().spaced
+      && tokens[pos + 1]?.type === 'IDENT' && /^[A-Z]/.test(tokens[pos + 1].value)) {
+      consume(); // [
+      contentType = parseType();
+      expect('RBRACKET');
+      if (peek().type !== 'LPAREN' || peek().spaced) throw new Error(`'${result.name}[${contentType}]' is a construction: its args follow, '${result.name}[${contentType}](…)'`);
+    }
     while (peek().type === 'LPAREN') {
       const args = parseCallArgs();
       appendTrailingBlocks(args, false);
@@ -2945,6 +2956,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         checkRefArgs(args, result.name);
       }
       result = AST.functionCallExpr(result, args);
+      if (contentType !== null) { result.contentType = contentType; contentType = null; }
     }
     // Subscript: expr[0] or expr["key"], the `[` glued to expr.
     while (peek().type === 'LBRACKET' && !peek().spaced) {

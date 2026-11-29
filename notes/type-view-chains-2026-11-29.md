@@ -37,6 +37,17 @@ and the cell keeps its value.
 A value (not a cell) has no `!`, through a chain or not. A field that holds a function's address
 is invoked by `!` (`reference-fields-in-types-2026-10-26.md`), not written.
 
+## A File of a type is written as a cell of it
+
+`columns = File[Lines]("./columns")` binds the File's address (one `$new`), typed with `Lines`.
+Each use is lowered on the program's side through a cell of `Lines` made from the File's text,
+so every rule above applies to it: a read reads the File, then the cell; a write of a part
+reads, puts through each part, and writes the text back on condition the version read hasn't
+moved, failing with `conflict` when it has (the host's version check, so it catches a writer
+outside the program too); a whole write (`columns <- Lines.from(xs)`) is one unconditional write
+of the value's text. A destructure takes the content positionally and the File's metadata by
+name. A File holds Text, so its type is one of one Text field.
+
 ## Open
 
 - Replacing a field of a type with positional fields needs a way to name them; for now such a

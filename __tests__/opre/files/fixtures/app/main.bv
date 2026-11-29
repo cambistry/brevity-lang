@@ -35,3 +35,18 @@ last *Text = ""
   r Text = Writer.write!(text: t)
   return r
 }
+
+type Lines(Text) {
+  lines = (ls Lines) -> {
+    t Text = ls
+    Text.lines(t)
+  }
+  set lines = (ls Lines, xs List[Text]) -> Lines(List.join(xs, "\n"))
+}
+columns = File[Lines]("./columns")
+
+@columns = {
+  xs List[Text] = columns.lines
+  return xs
+}
+@set_columns! = (xs List[Text]) { columns.lines <- xs }

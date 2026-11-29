@@ -2399,7 +2399,10 @@ function erlVarName(name) {
 
 function erlString(s) {
   // Erlang binary string literal with UTF-8 encoding
-  const escaped = s.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+  // A control character is escaped, so no literal spans lines: generated code is
+  // re-indented, and a raw line break in a literal would take the indent in.
+  const escaped = s.replace(/\\/g, '\\\\').replace(/"/g, '\\"')
+    .replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t');
   return `<<"${escaped}"/utf8>>`;
 }
 

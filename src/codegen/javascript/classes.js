@@ -1401,7 +1401,8 @@ ${readsOuter ? `  // A read of a cell of an actor this class is declared in, \`l
     const _sel = (v) => (typeof v === 'string' && v.startsWith('#<:') && v.endsWith('>') ? v.slice(3, -1) : v);
     op = Array.isArray(op) ? [...op.slice(0, -1), _sel(op[op.length - 1])] : _sel(op);
     const _opName = Array.isArray(op) ? op[op.length - 1] : op;
-    const id = String(++this.#nextId);${[...silentFnNames].some(n => !intrinsicArm(n)) ? `
+    // A call to ourself never leaves us: a local id (#localId).
+    const id = '.' + (++this.#localId);${[...silentFnNames].some(n => !intrinsicArm(n)) ? `
     if (${JSON.stringify([...silentFnNames].filter(n => !intrinsicArm(n)).map(wireLabel))}.includes(_opName)) {
       this.#dispatch({ id, op, from: '__self' });
       return;

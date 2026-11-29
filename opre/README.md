@@ -42,6 +42,11 @@ r Text = config.write!("{}", if: v)  // "ok", or "conflict" if the version isn't
 sub config.read, (t Text | null, v Text | null) { … }   // now, and on every change
 ```
 
+A File may be given the type of what it holds, `File[Lines]("./columns")`, a type of one Text
+field. Its uses then go through that type on the program's side: `xs List[Text] = columns`,
+`columns.lines <- xs` (read, put, and a write on condition the version read hasn't moved, else
+`conflict`), `columns <- Lines.from(xs)` (one unconditional write).
+
 The protocol is in `opre/file.mjs`. Actors beside an app read and write files through it, never
 through Node's `fs`.
 
