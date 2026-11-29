@@ -36,7 +36,6 @@ const script = `
         return x
       }
       @setPub! = { @Nested.pub <- 5 }
-      @updatePub! = { @Nested.pub <| 9 }
       @closure = {
         f = () -> @Nested.pub + 1
         x Integer = f()
@@ -66,7 +65,6 @@ const script = `
       return x
     }
     @setPub! = { @Trailing.pub <- 5 }
-    @updatePub! = { @Trailing.pub <| 9 }
     @closure = {
       f = () -> @Trailing.pub + 1
       x Integer = f()
@@ -192,27 +190,7 @@ describe('class scope — a public cell written through the class, and every act
     );
   });
 
-  it('nested: <|', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: [[1], '$new'], ty: [['Integer']], to: ':Nested', from: 'c' } },
-      { output: { id: '1', re: ['#<:Nested:1>'], ty: [':Nested'], to: 'c' } },
-      { input: { id: '2', op: 'updatePub!', to: ':Nested:1', from: 'c' } },
-      { output: { id: '2', re: ['#<:Nested:1>'], ty: [':Nested'], to: 'c', from: ':Nested:1' } },
-      { input: { id: '3', op: 'rPub', to: ':Nested:1', from: 'c' } },
-      { output: { id: '3', re: [9], ty: ['Integer'], to: 'c', from: ':Nested:1' } },
-    );
-  });
 
-  it('trailing: <|', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: [[1], '$new'], ty: [['Integer']], to: ':Trailing', from: 'c' } },
-      { output: { id: '1', re: ['#<:Trailing:1>'], ty: [':Trailing'], to: 'c' } },
-      { input: { id: '2', op: 'updatePub!', to: ':Trailing:1', from: 'c' } },
-      { output: { id: '2', re: ['#<:Trailing:1>'], ty: [':Trailing'], to: 'c', from: ':Trailing:1' } },
-      { input: { id: '3', op: 'rPub', to: ':Trailing:1', from: 'c' } },
-      { output: { id: '3', re: [9], ty: ['Integer'], to: 'c', from: ':Trailing:1' } },
-    );
-  });
 
   it('a write is seen at the class\'s address', async () => {
     await expectBehavior(script,
@@ -586,5 +564,18 @@ describe('class scope — closures in a class reach the actors it\'s declared in
       { input: { id: '2', op: 'inner', to: ':W:1', from: 'c' } },
       { output: { id: '2', re: [110], ty: ['Integer'], to: 'c', from: ':W:1' } },
     );
+  });
+});
+
+describe('a class member reached by name — the update operator', () => {
+  it('a class cell of a built-in scalar has no update: <- writes it', () => {
+    expect(() => compileSource(`
+      @Nested = actor {
+        @pub *Integer = 1
+        new = *(seed Integer) {
+          @updatePub! = { @Nested.pub <| 9 }
+        }
+      }
+    `)).toThrow("'@pub <| …': '@pub' holds an Integer, which has no update; '@pub <- …' writes it");
   });
 });

@@ -1,9 +1,11 @@
 import { compileSource, expectBehavior } from '../helpers.js';
 
 // The update operator on a cell of a type: `t <| args` is `t <- T.update(t, args)`, the type's
-// declared `update`, its args after the value written as a call's. A type of named fields
-// without one has a free `update`: the fields given replaced, the rest kept. Through a chain,
-// the last part is updated, then put back as `<-` puts it.
+// declared `update`, its args after the value written as a call's. Every type without one has a
+// free `update`: the fields given replaced, positional ones by place (`_` keeps one) and named
+// ones by name, the rest kept. `T.update(v, …)` gives the new value; `t.update!(…)` and `t <| …`
+// write it. Parens around the args are optional. Through a chain, the last part is updated,
+// then put back as `<-` puts it. A built-in scalar or a List has no update.
 
 describe('the update operator on a type', () => {
   const script = `
@@ -85,21 +87,111 @@ describe('the update operator on a type', () => {
   });
 });
 
+describe('a free update', () => {
+  const script = `
+    type P(Integer, Integer, tag: Text)
+    type Lines(Text)
+    p = *P(1, 2, tag: "a")
+    ls = *Lines("a")
+    @first! = { p <| 9 }
+    @second! = { p <| _, 8 }
+    @mixed! = { p <| 7, tag: "b" }
+    @paren! = { p <| (5, 6, tag: "c") }
+    @bang! = { p.update!(_, 4) }
+    @pure = {
+      q P = P.update(P(1, 1, tag: "x"), _, 3)
+      (a, b) = q
+      return a, b, q.tag
+    }
+    @one! = { ls <| "z" }
+    @p = {
+      (a, b) = p
+      return a, b, p.tag
+    }
+    @ls = {
+      t Text = ls
+      return t
+    }
+  `;
+  const P_TY = ['Integer', 'Integer', 'Text'];
+
+  it('a positional field by place; the rest kept', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'first!', from: 'c' } },
+      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { input: { id: '2', op: 'p', from: 'c' } },
+      { output: { id: '2', re: [9, 2, 'a'], ty: P_TY, to: 'c' } },
+    );
+  });
+
+  it('_ keeps a positional field', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'second!', from: 'c' } },
+      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { input: { id: '2', op: 'p', from: 'c' } },
+      { output: { id: '2', re: [1, 8, 'a'], ty: P_TY, to: 'c' } },
+    );
+  });
+
+  it('positional and named fields together', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'mixed!', from: 'c' } },
+      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { input: { id: '2', op: 'p', from: 'c' } },
+      { output: { id: '2', re: [7, 2, 'b'], ty: P_TY, to: 'c' } },
+    );
+  });
+
+  it('the args in parens are the same', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'paren!', from: 'c' } },
+      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { input: { id: '2', op: 'p', from: 'c' } },
+      { output: { id: '2', re: [5, 6, 'c'], ty: P_TY, to: 'c' } },
+    );
+  });
+
+  it('update! takes the same args', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'bang!', from: 'c' } },
+      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { input: { id: '2', op: 'p', from: 'c' } },
+      { output: { id: '2', re: [1, 4, 'a'], ty: P_TY, to: 'c' } },
+    );
+  });
+
+  it('T.update gives the new value, and writes nothing', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'pure', from: 'c' } },
+      { output: { id: '1', re: [1, 3, 'x'], ty: P_TY, to: 'c' } },
+    );
+  });
+
+  it('a one-field type\'s update replaces its field', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'one!', from: 'c' } },
+      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { input: { id: '2', op: 'ls', from: 'c' } },
+      { output: { id: '2', re: ['z'], ty: ['Text'], to: 'c' } },
+    );
+  });
+});
+
 describe('the update operator on a type — compile errors', () => {
-  it('a type without an update, and not of named fields, has none', () => {
+  it('more positional args than the type has positional fields', () => {
     expect(() => compileSource(`
       type Count(Integer)
       c = *Count(1)
-      @go! = { c <| 2 }
-    `)).toThrow("'c <| …': 'Count' has no update");
+      @go! = { c <| 2, 3 }
+    `)).toThrow("'c <| …': 'Count' has 1 positional field, and 2 are given");
   });
 
-  it('a free update names the fields it replaces', () => {
+  it('a type of named fields only takes named args', () => {
     expect(() => compileSource(`
       type Ticket(status: Text, n: Integer)
       t = *Ticket(status: "open", n: 1)
       @go! = { t <| "done" }
-    `)).toThrow("'t <| …': 'Ticket' is updated by naming its fields: '<| status: …'");
+    `)).toThrow("'t <| …': 'Ticket' has 0 positional fields, and 1 are given");
   });
 
   it('a free update names fields of the type', () => {
@@ -110,7 +202,7 @@ describe('the update operator on a type — compile errors', () => {
     `)).toThrow("'t <| …': 'Ticket' has no field 'state' to update");
   });
 
-  it('what follows <| is the update\'s args after the value', () => {
+  it('what follows <| is a declared update\'s args after the value', () => {
     expect(() => compileSource(`
       type Count(Integer) {
         update = (c Count, by: Integer) -> c
@@ -118,6 +210,26 @@ describe('the update operator on a type — compile errors', () => {
       c = *Count(1)
       @go! = { c <| 2 }
     `)).toThrow("'c <| …': 'update' of 'Count' takes the current value, then (by: Integer)");
+  });
+
+  it('_ keeps a field of the free update; a declared update\'s params are its own', () => {
+    expect(() => compileSource(`
+      type Count(Integer) {
+        update = (c Count, by: Integer) -> c
+      }
+      c = *Count(1)
+      @go! = { c <| _ }
+    `)).toThrow("'c <| …': '_' keeps a field in the free update; 'Count' declares its own, whose params are its author's");
+  });
+
+  it('_ is no value anywhere else', () => {
+    expect(() => compileSource(`
+      f = (x Integer) -> x
+      @go = {
+        n Integer = f(_)
+        return n
+      }
+    `)).toThrow("'_' keeps a field in an update's args ('v <| _, 2'), and is no value anywhere else");
   });
 
   it('<| writes a cell, not a value', () => {
@@ -131,7 +243,14 @@ describe('the update operator on a type — compile errors', () => {
     `)).toThrow("'t <| …': 't' is a value, not a cell, and '<|' writes a cell");
   });
 
-  it('a part of a type that has no update', () => {
+  it('a cell of a built-in scalar has no update', () => {
+    expect(() => compileSource(`
+      x *Integer = 0
+      @go! = { x <| 1 }
+    `)).toThrow("'x <| …': 'x' holds an Integer, which has no update; 'x <- …' writes it");
+  });
+
+  it('a part of a built-in type has no update', () => {
     expect(() => compileSource(`
       type Ticket(status: Text, n: Integer)
       t = *Ticket(status: "open", n: 1)

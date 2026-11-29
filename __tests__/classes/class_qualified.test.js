@@ -34,7 +34,7 @@ const forms = `
         class.pub <- 3
         class::prot <- 4
       }
-      @bump! = { class::prot <| 7 }
+      @bump! = { class::prot <- 7 }
       @closure = {
         f = () -> class.pub + class::prot + class::protFn()
         x Integer = f()
@@ -69,7 +69,7 @@ const forms = `
       class.pub <- 3
       class::prot <- 4
     }
-    @bump! = { class::prot <| 7 }
+    @bump! = { class::prot <- 7 }
     @closure = {
       f = () -> class.pub + class::prot + class::protFn()
       x Integer = f()
@@ -267,7 +267,7 @@ const subclass = `
       return x
     }
     @uSet! = { @T::prot <- u }
-    @uClassSet! = { class::prot <| u + 1 }
+    @uClassSet! = { class::prot <- u + 1 }
     @uClosure = {
       f = () -> @T::prot + class::protFn()
       x Integer = f()
@@ -543,5 +543,18 @@ describe('self::class — the same as class', () => {
         return x
       }
     `)).toThrow(/^'c::class' isn't supported yet: only 'self::class' \(or 'class'\), the class of the running actor \(line 5\)$/);
+  });
+});
+
+describe('a class member reached by name — the update operator', () => {
+  it('a class cell of a built-in scalar has no update: <- writes it', () => {
+    expect(() => compileSource(`
+      @N = actor {
+        prot *Integer = 2
+        new = *(seed Integer) {
+          @bump! = { class::prot <| 7 }
+        }
+      }
+    `)).toThrow("'prot <| …': 'prot' holds an Integer, which has no update; 'prot <- …' writes it");
   });
 });

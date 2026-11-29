@@ -461,6 +461,21 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   const takeOp = () => {
     const tok = take();
     while (peek().type === 'NEWLINE') take();
+    // `v <| (pos, key: named)`: the parens around an update's args are optional, so the
+    // parenthesized args that end the statement are read as the args written bare.
+    if (tok.type === 'UPDATE' && peek().type === 'LPAREN') {
+      let depth = 0, j = pos;
+      for (; j < tokens.length; j++) {
+        const t = tokens[j].type;
+        if (t === 'LPAREN' || t === 'LBRACKET' || t === 'LBRACE') depth++;
+        else if (t === 'RPAREN' || t === 'RBRACKET' || t === 'RBRACE') { depth--; if (depth === 0) break; }
+      }
+      const after = tokens[j + 1]?.type;
+      if (tokens[j]?.type === 'RPAREN' && (after === undefined || ['NEWLINE', 'RBRACE', 'EOF', 'BLOCK_SEP', 'SEMI'].includes(after))) {
+        tokens.splice(j, 1);
+        tokens.splice(pos, 1);
+      }
+    }
     return tok;
   };
   // In a bracket, a line break separates items as a comma does: consume it.
@@ -2900,6 +2915,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         }
       } else if (tok.type === 'REGEX') {
         result = AST.regexLiteral(tok.pattern, tok.flags);
+      } else if (tok.type === 'DISCARD') {
+        // `_` in an update's args keeps that field (src/type_namespaces.js); nowhere else.
+        result = { type: 'KeepArg' };
       } else if (tok.type === 'KEYWORD' && tok.value === 'null') {
         result = AST.nullLiteral();
       } else if (tok.type === 'KEYWORD' && (tok.value === 'true' || tok.value === 'false')) {

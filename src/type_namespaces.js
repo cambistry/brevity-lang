@@ -250,6 +250,45 @@ export function lowerTypeNamespaces(program) {
   // (notes/type-view-chains-2026-11-29.md): the type's declared `update`, else, for a type of
   // named fields, the fields given replaced and the rest kept. `value` is read more than once,
   // so it is a name.
+  // `t <| args`, `T.update(v, args)`, `t.update!(args)`: a value of `enc` updated
+  // (notes/type-view-chains-2026-11-29.md). The type's declared `update`; else the free one
+  // every type has: the fields given replaced, positional ones by place (`_` keeps one) and
+  // named ones by name, the rest kept. A free update is a function of the type made for each
+  // call (`T__update<n>`), so it is a call wherever it's written.
+  let freeSeq = 0;
+  const isKeep = (a) => a.expr?.type === 'KeepArg';
+  // The fields a free update's args replace, checked: { positional: [arg|null…], named }.
+  const freeArgs = (t, given, written) => {
+    const shown = shownOf(t);
+    const fields = t.fields || [];
+    const pos = fields.filter(f => !f.named);
+    const named = fields.filter(f => f.named);
+    const posGiven = given.filter(a => a.positional !== false);
+    if (posGiven.length > pos.length) {
+      throw new Error(`'${written}': '${shown}' has ${pos.length} positional field${pos.length === 1 ? '' : 's'}, and ${posGiven.length} are given`);
+    }
+    for (const a of given.filter(x => x.positional === false)) {
+      if (!named.some(f => f.name === a.name)) throw new Error(`'${written}': '${shown}' has no field '${a.name}' to update`);
+    }
+    return { pos, named, posGiven, namedGiven: new Map(given.filter(x => x.positional === false).map(x => [x.name, x])) };
+  };
+  // Whether the args replace every field: a whole new value, nothing of the old one read.
+  const replacesAll = (enc, given) => {
+    const t = declared.get(enc);
+    if (!t || spaceOfEnc(enc)?.entries.get('update')) return false;
+    const fields = t.fields || [];
+    const posGiven = given.filter(a => a.positional !== false);
+    return !given.some(isKeep) && posGiven.length === fields.filter(f => !f.named).length
+      && fields.filter(f => f.named).every(f => given.some(a => a.positional === false && a.name === f.name));
+  };
+  // The whole value the args build, when they replace every field.
+  const construction = (enc, given) => {
+    const t = declared.get(enc);
+    const posGiven = given.filter(a => a.positional !== false).map(a => a.expr);
+    const named = given.filter(a => a.positional === false);
+    return { type: 'TypeConstruction', typeName: shownOf(t), typeNameEnc: enc,
+      args: [...posGiven, ...(named.length ? [{ type: 'NamedArgsBag', fields: Object.fromEntries(named.map(a => [a.name, a.expr ?? { type: 'Identifier', name: a.name }])) }] : [])] };
+  };
   const updated = (enc, value, given, written) => {
     const t = declared.get(enc);
     if (!t) throw new Error(`'${written}': '<|' updates a value of a declared type`);
@@ -257,18 +296,32 @@ export function lowerTypeNamespaces(program) {
     const space = spaceOfEnc(enc);
     const own = space?.entries.get('update');
     if (own) {
+      if (given.some(isKeep)) throw new Error(`'${written}': '_' keeps a field in the free update; '${shown}' declares its own, whose params are its author's`);
       if (!takesAndGives(own, space)) throw new Error(`'${written}': '${shown}.update' must take the type first and give the type back to update the cell`);
       checkFits(own, given, written, 'update', shown, 'update');
       return call(own, [value, ...callArgs(given)]);
     }
-    const fields = t.fields || [];
-    if (!fields.length || fields.some(f => !f.named)) throw new Error(`'${written}': '${shown}' has no update`);
-    for (const a of given) {
-      if (a.positional !== false) throw new Error(`'${written}': '${shown}' is updated by naming its fields: '<| ${fields[0].name}: …'`);
-      if (!fields.some(f => f.name === a.name)) throw new Error(`'${written}': '${shown}' has no field '${a.name}' to update`);
-    }
-    const byName = new Map(given.map(a => [a.name, a.expr ?? { type: 'Identifier', name: a.name }]));
-    return { type: 'TypeConstruction', typeName: shown, typeNameEnc: enc, args: [{ type: 'NamedArgsBag', fields: Object.fromEntries(fields.map(f => [f.name, byName.get(f.name) ?? { type: 'DotAccessExpr', object: value, property: f.name }])) }] };
+    const { pos, named, posGiven, namedGiven } = freeArgs(t, given, written);
+    // The function: (v T, a0, a1, …) -> T(…), each kept field read off v.
+    const k = ++freeSeq;
+    const params = [{ name: 'v', type: shown, typeEnc: enc, positional: true }];
+    const passed = [];
+    const param = (f, a) => {
+      const name = `a${params.length - 1}`;
+      params.push({ name, typeEnc: f.paramTypeEnc, ...(typeof f.paramTypeEnc === 'string' ? { type: f.paramTypeEnc } : {}), positional: true });
+      passed.push(a.expr ?? { type: 'Identifier', name: a.name });
+      return { type: 'Identifier', name };
+    };
+    const body = [];
+    const keptPos = pos.some((f, i) => !posGiven[i] || isKeep(posGiven[i]));
+    if (keptPos) body.push({ type: 'DestructureAssign', pattern: pos.map((f, i) => ({ positional: true, name: `p${i}`, idx: i, typeEnc: f.paramTypeEnc })), source: { type: 'Identifier', name: 'v' } });
+    const posVals = pos.map((f, i) => (posGiven[i] && !isKeep(posGiven[i]) ? param(f, posGiven[i]) : { type: 'Identifier', name: `p${i}` }));
+    const namedVals = Object.fromEntries(named.map(f => [f.name, namedGiven.has(f.name) ? param(f, namedGiven.get(f.name)) : { type: 'DotAccessExpr', object: { type: 'Identifier', name: 'v' }, property: f.name }]));
+    body.push({ type: 'Reply', fields: [{ positional: true, type: null, expr: { type: 'TypeConstruction', typeName: shown, typeNameEnc: enc, args: [...posVals, ...(named.length ? [{ type: 'NamedArgsBag', fields: namedVals }] : [])] } }] });
+    const fn = { type: 'FunctionDecl', name: `${shown.replace(/::/g, '_')}__update${k}`, params, body };
+    Object.defineProperty(fn, 'namespaceOf', { value: { type: shown, entry: 'update' }, configurable: true, enumerable: false });
+    (space?.owner ?? actors.find(x => x.name == null) ?? actors[0]).functions.push(fn);
+    return { type: 'FunctionCallExpr', callee: { type: 'Identifier', name: fn.name }, args: [value, ...passed] };
   };
 
   let chainSeq = 0;
@@ -356,7 +409,7 @@ export function lowerTypeNamespaces(program) {
     for (const { body, params } of fileBodies) {
       if (!body) continue;
       const shadowed = new Set(params.map(p => p?.name));
-      lowerFileViews(body, new Map([...fileCells].filter(([k]) => !shadowed.has(k))), { declared, dependencyNames, spaces });
+      lowerFileViews(body, new Map([...fileCells].filter(([k]) => !shadowed.has(k))), { declared, dependencyNames, spaces, replacesAll, construction });
     }
     for (const s of actor.initBody || []) if (s.type === 'StateAssign') fileContent(s.value, { declared, dependencyNames, strip: true });
     const cellTypes = new Map((actor.stateVarDecls || []).filter(d => d.isRef && typeof d.name === 'string').map(d => [d.name, d.typeNameEnc]));
@@ -430,6 +483,16 @@ export function lowerTypeNamespaces(program) {
           replace(n, { type: 'SetStatement', name: n.name, value: updated(cells.get(n.name), { type: 'RefRead', name: n.name }, given, written) });
           return;
         }
+        // `x <| v` on a cell of a built-in scalar or a List: no update; `<-` writes it.
+        // A cell of the class a member is written through (`class::prot <| 7`) is its singleton's.
+        const viaEnc = n.viaClass ? (actors.find(a => a.name === n.viaClass)?.stateVarDecls || []).find(d => d.name === n.name)?.typeNameEnc : undefined;
+        if ((n.type === 'SetStatement' || n.type === 'ActorSetStatement') && n.updateOp === '<|' && typeof n.name === 'string' && (cells.has(n.name) || viaEnc !== undefined)) {
+          const enc = viaEnc ?? cells.get(n.name);
+          if (typeof enc === 'string' && !enc.startsWith(':') || Array.isArray(enc)) {
+            const held = typeof enc === 'string' ? enc : 'List';
+            throw new Error(`'${n.name} <| …': '${n.name}' holds ${/^[AEIOU]/.test(held) ? 'an' : 'a'} ${held}, which has no update; '${n.name} <- …' writes it`);
+          }
+        }
         const updatePart = n.type === 'ActorFieldSet' && n.updateOp === '<|' && declared.has(cells.get(n.objectName) ?? values.get(n.objectName));
         if (n.type === 'ActorFieldSet' && (n.path || updatePart)) {
           const path = n.path ?? [n.fieldName];
@@ -465,6 +528,15 @@ export function lowerTypeNamespaces(program) {
             const written = `${root}.${path.join('.')}!`;
             if (parent?.type !== 'ExprStatement' || parent.expr !== n) throw new Error(`'${written}' updates the cell, and has no value: write it as a statement`);
             const given = (n.args || []).map(a => (a.positional === false || (a.name !== undefined && a.expr !== undefined && a.positional !== true)) ? { name: a.name, expr: a.expr ?? { type: 'Identifier', name: a.name }, positional: false } : { expr: a.expr ?? a, positional: true });
+            // `t.update!(…)` and `t.a.update!(…)`: `t <| …` and `t.a <| …`, the update declared or free.
+            if (path[path.length - 1] === 'update') {
+              const prefix = path.slice(0, -1);
+              const stmts = prefix.length
+                ? chainWrite({ root, cellEnc: enc, path: prefix, given, mode: 'update', written })
+                : [{ type: 'SetStatement', name: root, value: updated(enc, { type: 'RefRead', name: root }, given, written) }];
+              chains.push({ node: parent, stmts });
+              return;
+            }
             const stmts = chainWrite({ root, cellEnc: enc, path, given, mode: 'bang', written });
             chains.push({ node: parent, stmts });
             return;
@@ -480,6 +552,15 @@ export function lowerTypeNamespaces(program) {
             if (e) replace(n, call(e, [n.object, ...(n.type === 'DotCallExpr' ? callArgs(n.args) : [])]));
             if (enc !== undefined) return;
           }
+        }
+        // `T.update(v, …)`: the type's update, declared or free, called.
+        if (n.type === 'DotCallExpr' && n.method === 'update' && n.object?.type === 'Identifier' && declared.has(`:${n.object.name}`)
+          && !values.has(n.object.name) && !cells.has(n.object.name)) {
+          const [first, ...rest] = n.args || [];
+          const written = `${n.object.name}.update(…)`;
+          if (!first || first.positional === false) throw new Error(`'${written}' takes the value to update first`);
+          replace(n, updated(`:${n.object.name}`, first.expr, rest, written));
+          return;
         }
         // `Item.bump(i)`: the entry, called.
         if (n.type === 'DotCallExpr' && n.object?.type === 'Identifier' && spaces.has(n.object.name) && !values.has(n.object.name) && !cells.has(n.object.name)) {
@@ -563,6 +644,13 @@ export function lowerTypeNamespaces(program) {
 
 // The content type of `X[C](…)`, the construction of a service given what it holds: C's
 // shown name, its encoding and its declaration. `strip` drops the type from the call.
+// `_` is a field kept in an update's args; anywhere else it is no value.
+export function refuseKeptArgs(program) {
+  walk(program.actors || [], (n) => {
+    if (n.type === 'KeepArg') throw new Error("'_' keeps a field in an update's args ('v <| _, 2'), and is no value anywhere else");
+  });
+}
+
 function fileContent(value, { declared, dependencyNames, strip = false }) {
   if (value?.type !== 'FunctionCallExpr' || value.contentType == null) return null;
   const written = `${value.callee?.name}[${value.contentType}]`;
@@ -672,6 +760,16 @@ function lowerFileViews(body, outer, ctx) {
     if ((s.type === 'TypedAssign' || s.type === 'RefDecl') && isFile(s.value)) {
       const { c } = readInto(s.value.name, pre);
       s.value = { type: 'RefRead', name: c };
+    } else if ((s.type === 'SetStatement' || s.type === 'ActorSetStatement') && s.updateOp === '<|' && isFile({ type: 'Identifier', name: s.name })
+      && ctx.replacesAll(files.get(s.name).enc, s.type === 'SetStatement' ? [{ expr: s.value, positional: true }] : s.args)) {
+      // `f <| args` replacing every field: a whole new value, so one unconditional write, with
+      // nothing read ("the wire should optimize").
+      const k = ++fileSeq;
+      const { enc } = files.get(s.name);
+      const given = s.type === 'SetStatement' ? [{ expr: s.value, positional: true }] : s.args;
+      pre.push({ type: 'TypedAssign', name: `file${k}_value`, typeNameEnc: enc, value: ctx.construction(enc, given) });
+      pre.push({ type: 'TypedAssign', name: `file${k}_text`, typeNameEnc: 'Text', value: id(`file${k}_value`) });
+      replace = [{ type: 'SetStatement', name: s.name, value: id(`file${k}_text`) }];
     } else if ((s.type === 'SetStatement' || s.type === 'ActorSetStatement') && s.updateOp === '<|' && isFile({ type: 'Identifier', name: s.name })) {
       // `f <| args`: the content updated, as a cell's is, then written back on its version.
       const f = s.name;

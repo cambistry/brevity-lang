@@ -123,8 +123,10 @@ d.meta.status <- "done"          // Meta's set status, then Doc's set meta, then
 d.meta.created!("mon")           // created replaced in a new Meta, then Doc's set meta
 ```
 
-`t <| args` updates a cell through its type's `update` entry, or, for a type of named
-fields, replaces the fields given and keeps the rest (`type_update.test.js`).
+`t <| args` updates a cell through its type's `update`: the declared one, or the free one
+every type has, which replaces the fields given (positional by place, `_` keeping one; named by
+name) and keeps the rest. `T.update(v, …)` gives the new value; `t.update!(…)` writes it as `<|`
+does (`type_update.test.js`). A built-in scalar or a List has no update.
 
 `<-` writes a part through its `set`. `!` takes the `set`, else a function of the part's type
 that takes and gives it, else, for a named field, replaces it. A part in the middle is put back

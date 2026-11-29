@@ -86,16 +86,11 @@ describe('@a <- v', () => {
     );
   });
 
-  it('updates with <|', async () => {
-    await expectBehavior(`
+  it('a cell of a built-in scalar has no update: <- writes it', () => {
+    expect(() => compileSource(`
       @a *Integer = 3
       @replace! = { @a <| 7 }
-    `,
-      { input: { id: '1', op: 'replace!', from: 'c' } },
-      { output: expect.objectContaining({ id: '1', re: ['#<:>'] }) },
-      { input: { id: '2', op: 'a', from: 'c' } },
-      { output: reply('2', 7) },
-    );
+    `)).toThrow("'@a <| …': '@a' holds an Integer, which has no update; '@a <- …' writes it");
   });
 
   it('stays separate from a private cell of the same name', async () => {
