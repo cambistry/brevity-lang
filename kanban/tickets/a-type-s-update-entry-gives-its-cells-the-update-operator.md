@@ -20,14 +20,27 @@ is what the update operator, `<|`, does on a cell of the type: `t <| args` is
 as `x.name <- p` is the put of a `set` (`notes/type-views-get-and-put-2026-11-28.md`). Natively
 supported: nothing else declared.
 
-To settle before code:
-- **The operator is the existing one, `<|`** (`UPDATE`, `src/lexer.js`; the user, 2026-11-29),
-  today an actor's `update` (`$update`) and refused on a chain. No new token.
-- **What follows the operator:** the entry's params after the value, written as a call's args
-  (as `<-` takes a put's), or one parenthesized value.
-- **`t = *T("…")`:** the cell made from a construction. Check it against the existing spellings
-  of a cell (`t *T = T("…")`) before taking it as written.
-- **Through a view:** whether `t.view <| args` updates a part through its put (the chain rules,
-  `notes/type-view-chains-2026-11-29.md`), and on a `File[C]` (a versioned write).
-- **The `update` checks**, as for `set`: takes the value first, gives the type back; a type
-  without one refuses the operator.
+`t = *T("…")` is the existing form of a cell made from a construction
+(`__tests__/types/type_actorization.test.js`, `coords = *Point(0, 0)`).
+
+## Decisions (2026-11-29)
+
+1. **What follows `<|` is the entry's params after the value, written as a call's args,** as
+   an actor's `update` takes them (`a <| name: "x"`, `s <| 42, label: "x"`;
+   `__tests__/operators/update.test.js`) and as `<-` takes a put's: `t <| status: "done"`.
+2. **`<|` on a cell of a type with no `update` is a compile error,** as on an actor without
+   one and as `<-` without a `set`. (A scalar cell's `<|`, a replace, stays as it is.)
+3. **A type of named fields has a free `update`:** the fields given are replaced, the rest kept
+   (`tk <| status: "done", n: 2`), the merge `<!` was meant for. A declared `update` takes its
+   place.
+4. **Through a chain:** `t.view <| args` updates the last part through its type's `update`
+   (declared or free), then puts back up the chain as `<-` does
+   (`notes/type-view-chains-2026-11-29.md`); the refusal of `<|` on a chain goes.
+5. **On a `File[C]`:** `columns <| args` is a versioned read, update, write, as a view write is.
+6. **`t <| args` is the operator's spelling of `t.update!(args)`,** the automatic `!` of an
+   entry that takes and gives the type. Both write the same.
+7. **One `update` per type** for now. Several (overloads, other shapes) are
+   `review-a-type-s-update-shapes`.
+
+The operator is the existing `<|` (`UPDATE`, `src/lexer.js`). Every target.
+
