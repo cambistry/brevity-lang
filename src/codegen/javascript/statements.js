@@ -135,6 +135,15 @@ export function genSubscribeCall(ctx, expr) {
           this.#binding.post({ id: _sub_id, op: ${opExpr}, to: ${toExpr}${tyField} });
         }`;
   }
+  // An actor of a class from another file, by the address a name holds
+  // (src/validate.js lowerRemotePointerWrites): posted to `<address>:member`.
+  if (target.heldRemote) {
+    const addr = ctx.stateVarNames?.has(objectName) ? `this.#${stateKey(objectName)}` : (ctx.ssaScope?.get(objectName) || jsIdent(objectName));
+    return `
+        {${pendingSetup}
+          this.#binding.post({ id: _sub_id, op: ${opExpr}, to: _opre_join([..._opre_split(${addr}), ${JSON.stringify(toSelector)}])${tyField} });
+        }`;
+  }
   // Local or state-held child actor instance: route via child.receive. `to`
   // is relative to the child, the receiver: `:x`.
   let childTarget;
@@ -1174,6 +1183,15 @@ function genActorFieldSet(ctx, s) {
 // `a <- v` where `a` names an actor: `$set` (or `$update`) to it, its `set`.
 function genActorSet(ctx, s) {
   const resolved = ctx.ssaScope?.get(s.name) || jsIdent(s.name);
+  // An actor of a class from another file, by its address (src/validate.js
+  // lowerRemotePointerWrites): its `$set`, posted. A cell's `$set` has no reply.
+  if (s.remoteClass) {
+    const addr = ctx.stateVarNames?.has(s.name) ? `this.#${stateKey(s.name)}` : resolved;
+    const wireOp = s.updateOp === '<|' ? '$update' : '$set';
+    const [a] = s.args;
+    const v = genExpr(ctx, a.expr);
+    return `\n        this.#fire([[${v}], "${wireOp}"], ${addr}, [[${jsSlotTag(ctx, a.typeNameEnc, v)}]]);`;
+  }
   const target = ctx.stateVarNames?.has(s.name) && !ctx.childActorVars.has(s.name) ? `this.#${stateKey(s.name)}`
     : ctx.childActorVars.get(s.name) ? `${resolved}.value` : resolved;
   const wireOp = s.updateOp === '<|' ? '$update' : '$set';

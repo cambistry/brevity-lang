@@ -223,6 +223,19 @@ function erlActorSet(ctx, s, sCtx, typeEnv, val) {
   } else {
     payload = `[${posArgs.join(', ')}]`;
   }
+  // An actor of a class from another file, by the address the name holds
+  // (src/validate.js lowerRemotePointerWrites): its `$set`, posted; a cell's has no reply.
+  if (s.remoteClass) {
+    const n = ctx.ephCounter++;
+    const v = val(s.args[0].expr);
+    const addr = genExpr(ctx, { type: sCtx?.refVars?.has(s.name) || ctx.refNames?.has(s.name) || ctx.stateVarNames?.has(s.name) ? 'RefRead' : 'Identifier', name: s.name }, typeEnv, sCtx);
+    return `begin
+        Set_v_${n}_ = ${v},
+        Set_seq_${n}_ = bv_next_seq_(),
+        io:put_chars([json_encode(bv_wire_out_(#{<<"id">> => integer_to_binary(Set_seq_${n}_), <<"op">> => [[Set_v_${n}_], <<"${wireOp}">>], <<"to">> => bv_to_addr_(${addr}), <<"ty">> => [[${erlSlotTag(ctx, s.args[0].typeNameEnc, `Set_v_${n}_`)}]]})), $\n]),
+        ok
+    end`;
+  }
   const child = sCtx?.childActorRefs?.get(s.name);
   if (child) return `child_${child.toLowerCase()}_handle_op(<<"${wireOp}">>, #{}, ${payload}, _Id, _From)`;
   const pid = genExpr(ctx, { type: sCtx?.refVars?.has(s.name) || ctx.refNames?.has(s.name) ? 'RefRead' : 'Identifier', name: s.name }, typeEnv, sCtx);

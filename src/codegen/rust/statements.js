@@ -1939,6 +1939,22 @@ function genRustRemoteDotCallAwait(expr, typeEnv, I, lines) {
 // (src/validate.js lowerPointerWrites), as one statement. The actor is a flat
 // child, an instance this body spawned, or the instance a pointer holds.
 function genRustActorSet(s, typeEnv, sCtx) {
+  // An actor of a class from another file, by the address the name holds
+  // (src/validate.js lowerRemotePointerWrites): its `$set`, posted; a cell's has no reply.
+  if (s.remoteClass) {
+    const wireOp = s.updateOp === '<|' ? '$update' : '$set';
+    const addr = genRustExpr({ type: G.ctx.refNames?.has(s.name) || G.ctx.stateVarNames.has(s.name) ? 'RefRead' : 'Identifier', name: s.name }, typeEnv);
+    const t = s.args[0].typeNameEnc;
+    const v = toJsonValue(genRustExpr(s.args[0].expr, typeEnv), orAny(t ?? inferType(s.args[0].expr, typeEnv)));
+    return `{ let _v: Value = ${v}; let _to: Value = ${addr}.clone();
+        let seq = self.send_seq.get(); self.send_seq.set(seq + 1);
+        let mut send_msg = Map::new();
+        send_msg.insert("id".to_string(), json!(seq.to_string()));
+        send_msg.insert("op".to_string(), json!([[_v.clone()], "${wireOp}"]));
+        send_msg.insert("to".to_string(), _to);
+        send_msg.insert("ty".to_string(), json!([[${rustSlotTag(t, '_v')}]]));
+        self.bv_send(Value::Object(send_msg)); }`;
+  }
   const isFlatChild = sCtx?.childActorRefs?.has(s.name);
   const isInstance = sCtx?.selfSpawnedRefs?.has(s.name) && sCtx.selfSpawnedRefs.get(s.name) !== '__self__';
   if (!isFlatChild && !isInstance && !s.className) throw new Error(`Cannot set '${s.name}': it doesn't name an actor`);
@@ -2742,6 +2758,23 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
           lines.push(`${I}    sub_msg.insert("id".to_string(), json!(sub_id));`);
           lines.push(`${I}    sub_msg.insert("op".to_string(), ${wireOpExpr});`);
           lines.push(`${I}    sub_msg.insert("to".to_string(), json!(${JSON.stringify(toFieldStr)}));`);
+          if (tyExpr) lines.push(`${I}    sub_msg.insert("ty".to_string(), ${tyExpr});`);
+          lines.push(`${I}    self.bv_send(Value::Object(sub_msg));`);
+          lines.push(`${I}}`);
+        } else if (target.heldRemote) {
+          // An actor of a class from another file, by the address a name holds
+          // (src/validate.js lowerRemotePointerWrites): posted to `<address>:member`.
+          const addr = genRustExpr(target.object, typeEnv);
+          lines.push(`${I}{`);
+          lines.push(`${I}    let seq = self.send_seq.get();`);
+          lines.push(`${I}    self.send_seq.set(seq + 1);`);
+          lines.push(`${I}    let sub_id = seq.to_string();`);
+          lines.push(`${I}    self.sub_slots.insert(format!("{}", sub_id), json!(${slot}));`);
+          lines.push(`${I}    let _at = ${addr}.as_str().unwrap_or("").to_string();`);
+          lines.push(`${I}    let mut sub_msg = Map::new();`);
+          lines.push(`${I}    sub_msg.insert("id".to_string(), json!(sub_id));`);
+          lines.push(`${I}    sub_msg.insert("op".to_string(), ${wireOpExpr});`);
+          lines.push(`${I}    sub_msg.insert("to".to_string(), json!(format!("{}{}", _at, ${JSON.stringify(joinAddress([null, toSelector]))})));`);
           if (tyExpr) lines.push(`${I}    sub_msg.insert("ty".to_string(), ${tyExpr});`);
           lines.push(`${I}    self.bv_send(Value::Object(sub_msg));`);
           lines.push(`${I}}`);

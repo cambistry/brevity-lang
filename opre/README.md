@@ -25,6 +25,26 @@ export default { document, create(binding) { return { receive(msg) { binding.pos
 `binding.post` sends a message, and `binding.process` is the process it runs in. Messages pass
 as objects: an Integer is a BigInt. Apps in one host share an actor they both use.
 
+## Services opre provides
+
+`File` is opre's own, as `HTML` is a browser's: a program says `use File` and writes
+`config = File("./config.json")`; an actor beside it sends `$new` to `File`. Either way the
+host hands out one representative per path, so writes are serialised and every watcher sees
+every change, through the File or on disk. A path keeps its extension: `./` and `../` from the
+file that names it, `/` from the app's root.
+
+```brevity
+t Text = config                      // its text (null for a missing file)
+text, version = config.read()        // and its version, a hash of the content
+config <- "{}"                       // one unconditional write
+r Text = config.write!("{}", if: v)  // "ok", or "conflict" if the version isn't v
+:path, :modified = config            // its metadata (and :created_at)
+sub config.read, (t Text | null, v Text | null) { … }   // now, and on every change
+```
+
+The protocol is in `opre/file.mjs`. Actors beside an app read and write files through it, never
+through Node's `fs`.
+
 An app may name each file's target in its own `opre.json` (`{ "targets": { "main.bv": "js" } }`);
 opre builds js so far.
 

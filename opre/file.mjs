@@ -1,0 +1,139 @@
+// `File`, a service of the host (notes/file-and-dir-are-host-services-2026-11-29.md): a
+// program says `use File`, and `File(path)` asks the host for the representative of that
+// path. Every actor reaches the same one for a path, a Brevity program or a `.mjs` actor
+// beside it, so the writes through it are serialised and its watchers see every change,
+// through it or on disk.
+//
+// A path keeps its extension: `./` and `../` from the file that names it, `/` from the
+// app's root. A representative holds the file's bytes and answers:
+//
+//   read            (text, version): null, null for a missing file
+//   write!(t, if:)  "ok", or "conflict" when the file's version isn't `if` (null: absent)
+//   $set(t)         an unconditional write of the whole text (`f <- t`)
+//   $as Text        the text
+//   created_at, modified, path   its metadata: ISO-8601 times, the path from the app's root
+//   $sub on read    the text and version now, then on every change
+//
+// A version is a hash of the content: an mtime is too coarse, and the hash also catches a
+// writer outside the host (an editor, git).
+import { readFileSync, writeFileSync, statSync, existsSync, mkdirSync, watch } from 'fs';
+import { createHash } from 'crypto';
+import { dirname, basename, join, relative, resolve, sep } from 'path';
+
+const MAYBE = { '%or': ['Text', null] };
+
+export const document = {
+  public: { $new: [{ args: ['Text'], re: [':'], writes: false }] },
+  instance: {
+    public: {
+      read: [{ re: [MAYBE, MAYBE], writes: false }],
+      'write!': [{ args: ['Text', { if: { '%opt': MAYBE } }], re: ['Text'], writes: true }],
+      $set: [{ args: ['Text'], writes: true }],
+      $as: [{ re: [MAYBE], writes: false }],
+      created_at: [{ re: [MAYBE], writes: false }],
+      modified: [{ re: [MAYBE], writes: false }],
+      path: [{ re: [MAYBE], writes: false }],
+    },
+  },
+};
+
+const tagOf = (v) => (v === null ? 'null' : 'Text');
+const versionOf = (bytes) => createHash('sha256').update(bytes).digest('hex');
+
+// The host's File service. `post` sends a message from it; `appRootOf(file)` is the root of
+// the app a sender's file is in.
+export function createFiles({ post, appRootOf }) {
+  const byPath = new Map();   // absolute path → representative
+  const byId = new Map();     // id → representative
+  const reply = (msg, re) => post({ id: msg.id, re, ty: re.map(tagOf), to: msg.from });
+  const fail = (msg, why) => post({ id: msg.id, ex: { [opName(msg)]: why }, to: msg.from });
+
+  function representative(abs, appRoot) {
+    if (byPath.has(abs)) return byPath.get(abs);
+    const rep = { id: String(byId.size + 1), abs, appRoot, subs: [], last: undefined, watcher: null };
+    byPath.set(abs, rep);
+    byId.set(rep.id, rep);
+    return rep;
+  }
+
+  const current = (rep) => {
+    if (!existsSync(rep.abs)) return { text: null, version: null };
+    const bytes = readFileSync(rep.abs);
+    return { text: bytes.toString('utf8'), version: versionOf(bytes) };
+  };
+
+  // Each watcher hears the file's text and version now, and again whenever it changes.
+  const changed = (rep) => {
+    const { text, version } = current(rep);
+    if (version === rep.last) return;
+    rep.last = version;
+    for (const s of rep.subs) post({ id: s.id, re: [text, version], ty: [tagOf(text), tagOf(version)], to: s.to });
+  };
+  const watchDisk = (rep) => {
+    if (rep.watcher) return;
+    const dir = dirname(rep.abs);
+    mkdirSync(dir, { recursive: true });
+    // The folder, not the file: an editor writes a new file and renames it over the old.
+    rep.watcher = watch(dir, (_event, name) => { if (name == null || name === basename(rep.abs)) changed(rep); });
+    rep.watcher.unref?.();
+  };
+
+  const write = (rep, text) => {
+    mkdirSync(dirname(rep.abs), { recursive: true });
+    writeFileSync(rep.abs, text);
+    changed(rep);
+  };
+
+  const meta = (rep, name) => {
+    if (!existsSync(rep.abs)) return null;
+    if (name === 'path') return '/' + relative(rep.appRoot, rep.abs).split(sep).join('/');
+    const st = statSync(rep.abs);
+    return (name === 'created_at' ? st.birthtime : st.mtime).toISOString();
+  };
+
+  // A message to `File` (rest: []) or to a representative (`File:<id>`, `File:<id>:read`).
+  function receive(msg, fromFile, rest) {
+    const op = opName(msg);
+    if (rest.length === 0) {
+      if (op !== '$new') return fail(msg, 'unhandled');
+      const [[path]] = msg.op;
+      if (typeof path !== 'string' || !/^(\.\.?\/|\/)/.test(path)) return fail(msg, 'path');
+      const appRoot = appRootOf(fromFile);
+      const abs = path.startsWith('/') ? join(appRoot, path.slice(1)) : resolve(dirname(fromFile), path);
+      const rep = representative(abs, appRoot);
+      return post({ id: msg.id, re: [`#<File:${rep.id}>`], ty: ['File'], to: msg.from });
+    }
+    const rep = byId.get(String(rest[0]));
+    if (!rep) return fail(msg, 'unhandled');
+    const member = rest[1];
+    if (member !== undefined) {
+      if (member !== 'read' || op !== '$sub') return fail(msg, 'unhandled');
+      rep.subs.push({ id: msg.id, to: msg.from });
+      watchDisk(rep);
+      const { text, version } = current(rep);
+      rep.last = version;
+      return reply(msg, [text, version]);
+    }
+    switch (op) {
+      case 'read': { const { text, version } = current(rep); return reply(msg, [text, version]); }
+      case '$as': return reply(msg, [current(rep).text]);
+      // A cell's `$set` is silent: nothing is replied.
+      case '$set': { const [[text]] = msg.op; write(rep, text); return undefined; }
+      case 'write!': {
+        const [[text, named = {}]] = msg.op;
+        if ('if' in named && named.if !== current(rep).version) return reply(msg, ['conflict']);
+        write(rep, text);
+        return reply(msg, ['ok']);
+      }
+      case 'created_at': case 'modified': case 'path': return reply(msg, [meta(rep, op)]);
+      default: return fail(msg, 'unhandled');
+    }
+  }
+
+  return { receive, close: () => { for (const rep of byId.values()) rep.watcher?.close(); } };
+}
+
+// The op's name: the last element of an op chain (`[args, 'write!']`, `['Text', '$as']`).
+function opName(msg) {
+  return Array.isArray(msg.op) ? msg.op[msg.op.length - 1] : msg.op;
+}

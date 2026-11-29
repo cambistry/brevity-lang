@@ -1,0 +1,37 @@
+use File
+use Writer = "./writer"
+
+config = File("./config.json")
+missing = File("/missing.json")
+last *Text = ""
+
+@start. = { sub config.read, (t Text | null, v Text | null) { last <- t ?? "" } }
+@last = {
+  t Text = last
+  return t
+}
+@text = {
+  t Text = config
+  return t
+}
+@read = {
+  text, version = config.read()
+  return text, version
+}
+@missing = {
+  text, version = missing.read()
+  return text, version
+}
+@put! = (t Text) { config <- t }
+@put_if! = (t Text, v Text) {
+  r Text = config.write!(t, if: v)
+  return r
+}
+@meta = {
+  :path, :modified = config
+  return path, modified
+}
+@through_writer! = (t Text) {
+  r Text = Writer.write!(text: t)
+  return r
+}

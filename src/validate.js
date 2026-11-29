@@ -408,6 +408,84 @@ function lowerPointerWrites(ast) {
   }
 }
 
+// A name bound to an actor of a class from another file (`f = File("./x")`, a file's
+// cell or a local) holds that actor's address, as a name bound to one of ours holds the
+// actor (lowerPointerWrites): `f <- v` is the actor's `$set`, sent to it. Its document
+// says whether it has one.
+function lowerRemotePointerWrites(ast, remotesParsed, factoryDecls) {
+  const remoteClass = (v) => (v?.type === 'FunctionCallExpr' && v.callee?.type === 'Identifier'
+    && factoryDecls[v.callee.name] && remotesParsed[v.callee.name] ? v.callee.name : null);
+  const lower = (body, bound) => {
+    if (!Array.isArray(body)) return;
+    const names = new Map(bound);
+    const collect = (n) => {
+      if (!n || typeof n !== 'object' || n.type === 'Function') return;
+      if (Array.isArray(n)) { n.forEach(collect); return; }
+      if ((n.type === 'Assign' || n.type === 'TypedAssign') && typeof n.name === 'string') {
+        const cls = remoteClass(n.value);
+        if (cls) names.set(n.name, cls); else names.delete(n.name);
+      }
+      for (const k in n) if (k !== 'loc' && n[k] && typeof n[k] === 'object') collect(n[k]);
+    };
+    collect(body);
+    const walk = (n) => {
+      if (!n || typeof n !== 'object') return;
+      if (Array.isArray(n)) {
+        for (let i = 0; i < n.length; i++) {
+          const s = n[i];
+          // `:modified, :path = f`: each name is the actor's member, asked of it.
+          if (s?.type === 'DestructureAssign' && (s.source?.type === 'Identifier' || s.source?.type === 'RefRead') && names.has(s.source.name)) {
+            const items = (s.pattern || []).filter(it => !it.discard);
+            const positional = items.find(it => it.positional);
+            if (items.some(it => it.spread) || positional) throw new Error(`A destructure of '${s.source.name}', a ${names.get(s.source.name)}, names its members: ':name = ${s.source.name}'`);
+            const asks = items.map(it => {
+              const value = { type: 'DotCallExpr', object: { ...s.source }, method: it.key ?? it.name, args: [] };
+              return it.typeEnc !== undefined
+                ? { type: 'TypedAssign', name: it.name, typeNameEnc: it.typeEnc, value }
+                : { type: 'Assign', name: it.name, value };
+            });
+            n.splice(i, 1, ...asks);
+            i += asks.length - 1;
+            continue;
+          }
+          if ((s?.type === 'SetStatement' && !s.cell && !s.setter) && names.has(s.name)) {
+            const cls = names.get(s.name);
+            const op = s.updateOp === '<|' ? '$update' : '$set';
+            if (!remotesParsed[cls][op]) throw new Error(`'${s.name}' names a ${cls}, which has no '${op}', so '${s.name} ${s.updateOp || '<-'} …' has nothing to send to`);
+            const sig = remotesParsed[cls][op][0];
+            if ((sig.params || []).filter(p => !p.optional).length !== 1) throw new Error(`'${s.name} ${s.updateOp || '<-'} …' writes one value, and a ${cls}'s '${op}' takes ${(sig.params || []).length}`);
+            n[i] = { type: 'ActorSetStatement', name: s.name, args: [{ expr: s.value, positional: true, typeNameEnc: sig.params[0].typeEnc }], remoteClass: cls,
+              ...(s.updateOp && { updateOp: s.updateOp }), ...(s.loc && { loc: s.loc }) };
+          } else walk(s);
+        }
+        return;
+      }
+      // `sub f.read, …`: the subscription goes to the address `f` holds.
+      if (n.type === 'SubscribeCall' && n.target?.type === 'DotAccessExpr'
+        && (n.target.object?.type === 'Identifier' || n.target.object?.type === 'RefRead') && names.has(n.target.object.name)) {
+        n.target.heldRemote = names.get(n.target.object.name);
+      }
+      for (const k in n) if (k !== 'loc' && n[k] && typeof n[k] === 'object') walk(n[k]);
+    };
+    walk(body);
+  };
+  for (const actor of ast.actors || []) {
+    // The file's cells, bound in its initBody.
+    const cells = new Map();
+    for (const s of actor.initBody || []) {
+      if (s.type === 'StateAssign' && typeof s.name === 'string') {
+        const cls = remoteClass(s.value);
+        if (cls) cells.set(s.name, cls);
+      }
+    }
+    for (const fn of actor.functions || []) {
+      const shadowed = new Set((fn.params || []).map(p => p?.name));
+      lower(fn.body, new Map([...cells].filter(([k]) => !shadowed.has(k))));
+    }
+    lower(actor.constructorBody, cells);
+  }
+}
+
 // An `as` on a call's arg (`f(x as T)`, `f(k: x as T)`, `o.m(x as T)`) is a bind's:
 // the arg is x as T, bound first, as `y = x as T; f(y)` binds it (a projection for
 // an actor, a coercion or a check for a value; src/as_check.js lowerAs). An `as`
@@ -631,6 +709,7 @@ function validateProgram(ast, options = {}) {
       throw new Error(`'${d.path}' (bound as '${d.name}') has no type — declare one in the header, or supply its document via options.remotes`);
     }
   }
+  lowerRemotePointerWrites(ast, remotesParsed, factoryDecls);
 
   // ── DI bindings in body form are lexical ────────────────────────────────
   // `(:div, p: para, ...) = HTML` (parens optional) with `HTML` a dependency, and

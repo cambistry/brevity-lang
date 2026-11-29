@@ -16,6 +16,7 @@ import { dirname, basename, extname, join, relative, resolve, sep } from 'path';
 import { pathToFileURL } from 'url';
 import { extract, compile } from '../index.js';
 import { _opre_split as split, _opre_join as join_ } from '../src/codegen/opre_tokens.js';
+import { document as FILE_DOCUMENT, createFiles } from './file.mjs';
 
 const ROOT_NAME = 'main';
 const BUILD_DIR = '.opre-build';
@@ -27,6 +28,11 @@ const isFile = (p) => existsSync(p) && statSync(p).isFile();
 // `use` paths opre answers: relative to a file, or from the app's root. Others (`"svc"`,
 // `"Remote"`) are service addresses, filled from elsewhere.
 const isFilePath = (p) => p.startsWith('./') || p.startsWith('../') || p.startsWith('/');
+
+// The services opre provides itself, as a browser provides `HTML`: by a bare name, to a
+// program (`use File`) and to an actor beside it (a message to `File`) alike
+// (notes/file-and-dir-are-host-services-2026-11-29.md).
+const HOST_SERVICES = { File: FILE_DOCUMENT };
 
 // The one actor a path names: a file of that name in any language opre loads, or a
 // folder's `main`.
@@ -109,6 +115,10 @@ export async function build(app) {
   const remotes = [];
   const deps = [];
   for (const d of uses) {
+    if (d.path && Object.hasOwn(HOST_SERVICES, d.path)) {
+      if (!d.interface) remotes.push({ path: d.path, service: HOST_SERVICES[d.path] });
+      continue;
+    }
     if (!d.path || !isFilePath(d.path)) continue;
     const dep = resolveActor(d.path, { from: dirname(file), appRoot: app.dir });
     if (extname(dep) !== '.mjs') throw new Error(`'${d.path}' is ${relative(app.dir, dep)}: opre runs a .bv root beside .mjs actors so far`);
@@ -143,6 +153,11 @@ export async function start(apps, { process: proc = globalThis.process, external
     }
     external(msg);
   };
+  // The host's File: replies and pushes go to the actors that asked, by their file.
+  const files = createFiles({
+    post: (msg) => route('File', msg),
+    appRootOf: (file) => actors.get(file)?.app.dir,
+  });
   const route = (fromFile, msg) => {
     const to = msg.to;
     if (typeof to !== 'string' || to === '') return outside(msg);
@@ -150,6 +165,10 @@ export async function start(apps, { process: proc = globalThis.process, external
     if (actors.has(to)) return deliver(to, fromFile, msg, []);
     let head, rest;
     try { [head, ...rest] = split(to); } catch { return outside(msg); }
+    if (head === 'File' && actors.has(fromFile)) {
+      const next = { ...msg, from: msg.from ?? fromFile };
+      return queueMicrotask(() => files.receive(next, fromFile, rest));
+    }
     if (typeof head !== 'string' || !isFilePath(head)) return outside(msg);
     const sender = actors.get(fromFile);
     let file;
@@ -163,7 +182,9 @@ export async function start(apps, { process: proc = globalThis.process, external
     // Every delivery waits a turn, as a message does.
     queueMicrotask(() => actors.get(file).actor.receive(next));
   };
-  const bindingOf = (file) => ({ post: (msg) => route(file, msg), process: proc });
+  // `created` hands us the actor before its construction runs, so a reply to what it
+  // asks while it's built (a File it makes at file level) reaches it.
+  const bindingOf = (file) => ({ post: (msg) => route(file, msg), process: proc, created: (actor) => { actors.get(file).actor = actor; } });
 
   const roots = [];
   for (const app of apps) {
@@ -181,6 +202,8 @@ export async function start(apps, { process: proc = globalThis.process, external
   }
   return {
     roots: roots.map(r => r.file),
+    // Stops watching the files any actor here subscribed to.
+    close() { files.close(); },
     // Each root that answers `start.`, started: what `opre run` does once all are up.
     run() { for (const r of roots) if (r.starts) queueMicrotask(() => actors.get(r.file).actor.receive({ op: 'start.', from: 'opre' })); },
     // A message from outside to an app's root; resolves with its reply, to `from`.

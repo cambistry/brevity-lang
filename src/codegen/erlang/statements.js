@@ -115,8 +115,9 @@ function genSubscribeCallStmt(ctx, expr, _typeEnv, _sCtx, I, outLines) {
 
   const paramName = params[0]?.name ? erlVarName(params[0].name) : 'V_';
 
-  outLines.push(`${I}${V('Sub_seq_')} = case get(bv_next_id_) of undefined -> 1; ${V('N_')} -> ${V('N_')} + 1 end,`);
-  outLines.push(`${I}put(bv_next_id_, ${V('Sub_seq_')}),`);
+  // A subscription's id comes from the same sequence as every send's, so it can't
+  // collide with a reply still awaited.
+  outLines.push(`${I}${V('Sub_seq_')} = bv_next_seq_(),`);
   outLines.push(`${I}${V('Sub_id_')} = integer_to_binary(${V('Sub_seq_')}),`);
   outLines.push(`${I}put({pending_subscribe, ${V('Sub_id_')}}, fun(${V('Sub_re_')}) ->`);
   outLines.push(`${funI}${V('Sub_pos_')} = case ${V('Sub_re_')} of ${V('Sub_l_')} when is_list(${V('Sub_l_')}) -> ${V('Sub_l_')}; _ -> [${V('Sub_re_')}] end,`);
@@ -198,6 +199,14 @@ function genSubscribeCallStmt(ctx, expr, _typeEnv, _sCtx, I, outLines) {
     const tyField = tyExpr ? `, <<"ty">> => ${tyExpr}` : '';
     const toBin = erlString(joinAddress([ctx.depSource(objectName), toSelector]));
     outLines.push(`${I}${V('Sub_msg_')} = #{<<"id">> => ${V('Sub_id_')}, <<"op">> => ${wireOpExpr}, <<"to">> => ${toBin}${tyField}},`);
+    outLines.push(`${I}io:put_chars([json_encode(${V('Sub_msg_')}), $\\n]),`);
+  } else if (target.heldRemote) {
+    // An actor of a class from another file, by the address a name holds
+    // (src/validate.js lowerRemotePointerWrites): posted to `<address>:member`.
+    const tyField = tyExpr ? `, <<"ty">> => ${tyExpr}` : '';
+    const addr = genExpr(ctx, target.object, _typeEnv, _sCtx);
+    outLines.push(`${I}${V('Sub_to_')} = <<(${addr})/binary, ${erlString(joinAddress([null, toSelector]))}/binary>>,`);
+    outLines.push(`${I}${V('Sub_msg_')} = #{<<"id">> => ${V('Sub_id_')}, <<"op">> => ${wireOpExpr}, <<"to">> => ${V('Sub_to_')}${tyField}},`);
     outLines.push(`${I}io:put_chars([json_encode(${V('Sub_msg_')}), $\\n]),`);
   } else if (childActorType || _sCtx?.selfSpawnedRefs?.has(objectName)) {
     // Instance process: subscribe there; its later notifications come back
