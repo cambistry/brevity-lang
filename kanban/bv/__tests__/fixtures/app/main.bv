@@ -1,0 +1,16 @@
+use Process = "../../../process"
+
+@env = (name: Text) {
+  v Text = Process.env(:name, fallback: "none")
+  return v
+}
+
+@today = {
+  t Text = Process.today()
+  return t
+}
+
+@quit! = (code: Integer) {
+  Process.exit(:code)...
+  return done: true
+}

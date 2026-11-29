@@ -10,6 +10,8 @@ const exclude = (names) => names.map(n => `__tests__/${n}.test.js`);
 // Ticket worktrees (`.worktrees/<slug>`) hold their own copy of the suite. Anchored to
 // <rootDir> so a run from inside a worktree still finds its own tests.
 const WORKTREES = '<rootDir>/.worktrees/';
+// opre's own suite and the board's run in projects of their own, outside the targets'.
+const OWN_SUITES = ['<rootDir>/__tests__/opre/', '<rootDir>/kanban/bv/__tests__/'];
 
 // Discover targets by scanning src/codegen/*/index.js
 const projects = [];
@@ -34,7 +36,7 @@ for (const entry of readdirSync(codegenDir, { withFileTypes: true })) {
   // A test of a capability a target lacks by design (`lacks` in its jest.json:
   // `fs`, a file system) is named for it, `*.fs.test.js`, and that target
   // doesn't run it. A port a target hasn't done stays red: memory/testing.md.
-  const ignorePatterns = ['/node_modules/', WORKTREES, ...exclude(excludeTests), '\\.dom\\.test\\.js$',
+  const ignorePatterns = ['/node_modules/', WORKTREES, ...OWN_SUITES, ...exclude(excludeTests), '\\.dom\\.test\\.js$',
     ...lacks.map(cap => `\\.${cap}\\.test\\.js$`)];
 
   // Optional per-target setup file (e.g. raise test/hook timeouts).
@@ -70,13 +72,26 @@ for (const entry of readdirSync(codegenDir, { withFileTypes: true })) {
       testEnvironment: 'node',
       transform: {},
       testMatch: ['**/__tests__/**/*.dom.test.js'],
-      testPathIgnorePatterns: ['/node_modules/', WORKTREES, ...exclude(excludeTests)],
+      testPathIgnorePatterns: ['/node_modules/', WORKTREES, ...OWN_SUITES, ...exclude(excludeTests)],
       modulePathIgnorePatterns: [WORKTREES],
       globals: { BREVITY_TARGET: targetName },
       ...(setupFilesAfterEnv.length ? { setupFilesAfterEnv } : {}),
       ...globalFiles,
     });
   }
+}
+
+// opre (opre/host.mjs): its build, run and messaging, against fixture projects.
+// The board's own actors (kanban/bv/), likewise. Neither is part of `npm run test`.
+for (const [displayName, dir] of [['opre', '__tests__/opre'], ['board', 'kanban/bv/__tests__']]) {
+  projects.push({
+    displayName,
+    testEnvironment: 'node',
+    transform: {},
+    testMatch: [`<rootDir>/${dir}/**/*.test.js`],
+    testPathIgnorePatterns: ['/node_modules/', WORKTREES],
+    modulePathIgnorePatterns: [WORKTREES],
+  });
 }
 
 // A worker's heap grows with every test file it runs (module graphs under

@@ -1,0 +1,6 @@
+use Counter = "../counter"
+
+@bump! = {
+  n Integer = Counter.bump!()
+  return n
+}

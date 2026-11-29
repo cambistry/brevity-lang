@@ -67,3 +67,4 @@ erl_crash.dump
 
 # Ticket worktrees (one branch per ticket)
 .worktrees/
+.opre-build/

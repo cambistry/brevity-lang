@@ -64,3 +64,19 @@ Decisions (2026-11-29), superseding the layout above:
   is an error that says to name the folder; so is `path/to/app/main`, a second spelling of the
   same actor. A file inside an app isn't run on its own. The board becomes `kanban/bv/main.bv`,
   run as `opre run kanban/bv`.
+
+## Done (2026-11-29)
+
+- `opre/opre.mjs`: `opre build <app>` and `opre run <app>` (`npm run opre -- …`, or bare after
+  `npm link`: `bin` in `package.json`), apps read from the root `opre/opre.json` names.
+- `opre/host.mjs`: an app is a folder with a `main.bv`; a `use` path resolves to the one actor
+  it names (a file of that name, or a folder's `main`); the root builds to js in
+  `<app>/.opre-build/main.bv.build/build.mjs`; messages route between the root and its actors
+  as objects; apps in one host share an actor. `run` sends `start.` to a root that answers it.
+- An actor beside an app is a module exporting `{ document, create(binding) }`: `document` is
+  its service document, the dependency's type; `binding.process` is the process it runs in.
+- `kanban/bv/process.mjs`: `env`, `today`, `exit.`; SIGTERM and SIGHUP exit 143 and 129.
+- Tests: `npm run test:opre` (`__tests__/opre/`: build, the folder rule, resolution, messaging,
+  a shared actor, the command) and `npm run test:board` (`kanban/bv/__tests__/`), their own jest
+  projects, outside the targets'. `.opre-build/` is ignored by git and lint.
+- Not yet: a `.bv` dependency of the root, targets other than js, the other capabilities.

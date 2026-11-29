@@ -1,0 +1,3 @@
+use Ender = "./ender"
+
+@start. = { Ender.stop(code: 7)... }

@@ -4,7 +4,7 @@ import globals from 'globals';
 
 export default [
   {
-    ignores: ['node_modules/**', 'convert_tests*.py'],
+    ignores: ['node_modules/**', 'convert_tests*.py', '**/.opre-build/**'],
   },
   js.configs.recommended,
   {
@@ -19,7 +19,7 @@ export default [
     },
   },
   {
-    files: ['__tests__/**/*.js'],
+    files: ['__tests__/**/*.js', 'kanban/bv/__tests__/**/*.js'],
     plugins: { jest },
     languageOptions: {
       globals: jest.environments.globals.globals,

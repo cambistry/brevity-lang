@@ -1,0 +1,193 @@
+// The opre host: builds an app's Brevity root to the js target and runs it beside the
+// actors it uses, routing messages among them (notes/board-host-2026-11-27.md; ticket
+// a-thin-node-host-for-compiled-programs).
+//
+// An app is a folder; its root actor is `main`. A `use` path names an actor, not its
+// file: `./x` and `../x` from the file that uses it, `/x` from the app's root. An actor
+// is a `.bv` file, built here, or a `.mjs` module beside it that is an opre actor itself:
+//
+//   export default { document, create(binding) }   // create returns { receive(msg) }
+//
+// `document` is the actor's service document, as a Brevity actor's is; the compiler takes
+// it as the dependency's `remotes`. Messages pass as objects, never through JSON: an
+// Integer is a BigInt.
+import { readFileSync, readdirSync, statSync, existsSync, mkdirSync, writeFileSync } from 'fs';
+import { dirname, basename, extname, join, relative, resolve, sep } from 'path';
+import { pathToFileURL } from 'url';
+import { extract, compile } from '../index.js';
+import { _opre_split as split, _opre_join as join_ } from '../src/codegen/opre_tokens.js';
+
+const ROOT_NAME = 'main';
+const BUILD_DIR = '.opre-build';
+const LOADERS = new Set(['.bv', '.mjs']);
+
+const isDir = (p) => existsSync(p) && statSync(p).isDirectory();
+const isFile = (p) => existsSync(p) && statSync(p).isFile();
+
+// `use` paths opre answers: relative to a file, or from the app's root. Others (`"svc"`,
+// `"Remote"`) are service addresses, filled from elsewhere.
+const isFilePath = (p) => p.startsWith('./') || p.startsWith('../') || p.startsWith('/');
+
+// The one actor a path names: a file of that name in any language opre loads, or a
+// folder's `main`.
+export function resolveActor(path, { from, appRoot }) {
+  const base = path.startsWith('/') ? join(appRoot, path.slice(1)) : resolve(from, path);
+  const dir = dirname(base);
+  const name = basename(base);
+  const found = [];
+  if (isDir(dir)) {
+    for (const f of readdirSync(dir)) {
+      if (LOADERS.has(extname(f)) && basename(f, extname(f)) === name && isFile(join(dir, f))) found.push(join(dir, f));
+    }
+  }
+  if (isDir(base)) {
+    const main = resolveFolderRoot(base);
+    if (main) found.push(main);
+  }
+  if (found.length === 0) throw new Error(`'${path}' names no actor: no ${name}.bv or ${name}.mjs, and no folder ${name} with a ${ROOT_NAME}`);
+  if (found.length > 1) throw new Error(`'${path}' names ${found.length} actors: ${found.map(f => relative(dir, f)).join(', ')}`);
+  return found[0];
+}
+
+function resolveFolderRoot(folder) {
+  const roots = readdirSync(folder).filter(f => LOADERS.has(extname(f)) && basename(f, extname(f)) === ROOT_NAME);
+  if (roots.length > 1) throw new Error(`'${folder}' has ${roots.length} root actors: ${roots.join(', ')}`);
+  return roots.length ? join(folder, roots[0]) : null;
+}
+
+// The app a CLI path names: a folder, with a root actor. A file is not an app.
+export function appOf(path, { root }) {
+  const dir = resolve(root, path);
+  const shown = relative(root, dir) || '.';
+  if (!isDir(dir)) {
+    const folder = dirname(dir);
+    const hint = basename(dir, extname(dir)) === ROOT_NAME ? `: name its folder, '${relative(root, folder) || '.'}'` : '';
+    throw new Error(`'${path}' is not an app: an app is a folder${hint}`);
+  }
+  const main = resolveFolderRoot(dir);
+  if (!main) throw new Error(`'${shown}' has no root actor: a ${ROOT_NAME}.bv`);
+  if (extname(main) !== '.bv') throw new Error(`'${shown}': its root actor is ${basename(main)}, and opre builds a ${ROOT_NAME}.bv`);
+  return { dir, main, config: readConfig(dir) };
+}
+
+// An app's own config, beside its root: each file's target, js by default.
+function readConfig(dir) {
+  const file = join(dir, 'opre.json');
+  return isFile(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
+}
+
+function targetOf(app, file) {
+  const t = app.config.targets?.[relative(app.dir, file).split(sep).join('/')] ?? 'js';
+  if (t !== 'js') throw new Error(`'${relative(app.dir, file)}' is built for '${t}', and opre builds js so far`);
+  return t;
+}
+
+const actorModules = new Map();
+async function loadModule(file) {
+  if (!actorModules.has(file)) {
+    const mod = await import(pathToFileURL(file).href);
+    const actor = mod.default;
+    if (!actor || typeof actor.create !== 'function') throw new Error(`'${file}' is not an opre actor: it exports no default { create(binding) }`);
+    actorModules.set(file, actor);
+  }
+  return actorModules.get(file);
+}
+
+// Where a source's build goes: a hidden folder beside the app's root, one folder per
+// source file, a dependency's path mirrored.
+export function buildPathOf(app, file) {
+  return join(app.dir, BUILD_DIR, `${relative(app.dir, file)}.build`, 'build.mjs');
+}
+
+// Builds the app's root to js, with each actor it uses resolved: a `.mjs` actor's
+// document is the dependency's type. Returns the root's build and the actors it uses.
+export async function build(app) {
+  const file = app.main;
+  targetOf(app, file);
+  const source = readFileSync(file, 'utf8');
+  const uses = extract(source).ast.dependencies || [];
+  const remotes = [];
+  const deps = [];
+  for (const d of uses) {
+    if (!d.path || !isFilePath(d.path)) continue;
+    const dep = resolveActor(d.path, { from: dirname(file), appRoot: app.dir });
+    if (extname(dep) !== '.mjs') throw new Error(`'${d.path}' is ${relative(app.dir, dep)}: opre runs a .bv root beside .mjs actors so far`);
+    const actor = await loadModule(dep);
+    if (!d.interface) remotes.push({ path: d.path, service: actor.document });
+    deps.push({ path: d.path, file: dep });
+  }
+  const { ast, interface: iface } = extract(source, { remotes });
+  const code = compile(ast, { target: 'js', remotes, fileName: `/${basename(file, '.bv')}` });
+  const out = buildPathOf(app, file);
+  mkdirSync(dirname(out), { recursive: true });
+  writeFileSync(out, code);
+  // A root that answers `start.` is started by the host once it is built.
+  const starts = Object.prototype.hasOwnProperty.call(iface?.service?.public || {}, 'start.');
+  return { file, out, deps, starts };
+}
+
+// Runs apps in one host: each app's root, and one instance of each actor any of them
+// uses, shared. A message goes to the actor its `to` names, read from where its sender
+// is; one to no actor here goes to `external`. `process` is what the actors see as the
+// process (the real one, or a stand-in in tests).
+export async function start(apps, { process: proc = globalThis.process, external = () => {} } = {}) {
+  const actors = new Map();   // file → { actor, app, dir }
+  // Replies awaited by `send`, by the address they answer and the id.
+  const awaited = new Map();
+  const outside = (msg) => {
+    const key = `${msg.to}\u0000${msg.id}`;
+    if (msg.op === undefined && awaited.has(key)) {
+      awaited.get(key)(msg);
+      awaited.delete(key);
+      return;
+    }
+    external(msg);
+  };
+  const route = (fromFile, msg) => {
+    const to = msg.to;
+    if (typeof to !== 'string' || to === '') return outside(msg);
+    // A reply names its sender's file as it was given: `from`.
+    if (actors.has(to)) return deliver(to, fromFile, msg, []);
+    let head, rest;
+    try { [head, ...rest] = split(to); } catch { return outside(msg); }
+    if (typeof head !== 'string' || !isFilePath(head)) return outside(msg);
+    const sender = actors.get(fromFile);
+    let file;
+    try { file = resolveActor(head, { from: sender.dir, appRoot: sender.app.dir }); } catch { return outside(msg); }
+    if (!actors.has(file)) return outside(msg);
+    return deliver(file, fromFile, msg, rest);
+  };
+  const deliver = (file, fromFile, msg, rest) => {
+    const next = { ...msg, from: msg.from ?? fromFile };
+    if (rest.length) next.to = join_(['', ...rest]); else delete next.to;
+    // Every delivery waits a turn, as a message does.
+    queueMicrotask(() => actors.get(file).actor.receive(next));
+  };
+  const bindingOf = (file) => ({ post: (msg) => route(file, msg), process: proc });
+
+  const roots = [];
+  for (const app of apps) {
+    const built = await build(app);
+    for (const dep of built.deps) {
+      if (actors.has(dep.file)) continue;
+      const Actor = await loadModule(dep.file);
+      actors.set(dep.file, { app, dir: dirname(dep.file), actor: null });
+      actors.get(dep.file).actor = await Actor.create(bindingOf(dep.file));
+    }
+    const Root = (await import(`${pathToFileURL(built.out).href}?v=${Date.now()}${Math.random()}`)).default;
+    actors.set(app.main, { app, dir: dirname(app.main), actor: null });
+    actors.get(app.main).actor = await Root.create(bindingOf(app.main));
+    roots.push({ file: app.main, starts: built.starts });
+  }
+  return {
+    roots: roots.map(r => r.file),
+    // Each root that answers `start.`, started: what `opre run` does once all are up.
+    run() { for (const r of roots) if (r.starts) queueMicrotask(() => actors.get(r.file).actor.receive({ op: 'start.', from: 'opre' })); },
+    // A message from outside to an app's root; resolves with its reply, to `from`.
+    send(rootFile, msg) {
+      const reply = new Promise((resolve) => awaited.set(`${msg.from}\u0000${msg.id}`, resolve));
+      queueMicrotask(() => actors.get(rootFile).actor.receive(msg));
+      return reply;
+    },
+  };
+}

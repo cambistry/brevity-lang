@@ -1,0 +1,18 @@
+use Greeter = "./greeter"
+use Rooted = "/greeter"
+use Counter = "../counter"
+
+@greet = (name: Text) {
+  g Text = Greeter.greet(:name)
+  return g
+}
+
+@rooted = (name: Text) {
+  g Text = Rooted.greet(:name)
+  return g
+}
+
+@bump! = {
+  n Integer = Counter.bump!()
+  return n
+}
