@@ -65,10 +65,7 @@ describe('a typed read of a type\'s value', () => {
       p = Point(3, 4)
       return inc(p as Integer)
     }
-    @param = {
-      x Integer = first(Point(5, 6))
-      return x
-    }
+    @param = () -> first(Point(5, 6))
     @mixed = {
       m = Mixed(7, label: "x")
       x Integer = m

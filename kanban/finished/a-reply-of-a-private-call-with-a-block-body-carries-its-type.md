@@ -20,3 +20,10 @@ gives.
 
 Found while writing `__tests__/types/type_value_reads.test.js`, whose `param` case binds the call
 first to avoid this.
+
+## Done (2026-11-29)
+
+Fixed by `file-of-c-binds-a-typed-address`: a braced body's tail value types its function
+(`withTailReply`, `src/return_shapes.js`), so the call's reply is tagged. The `param` case in
+`__tests__/types/type_value_reads.test.js` replies the call directly (`@param = () -> first(…)`),
+as it couldn't before; it passes on js, erlang and rust.
