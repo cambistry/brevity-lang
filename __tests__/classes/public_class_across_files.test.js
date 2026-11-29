@@ -7,7 +7,7 @@ import { resolve } from '../../src/codegen/opre_tokens.js';
 
 // `@W!` writes while constructing, as a class named with `!` must: it tells `Log`.
 const SVC = `
-  use Log = "log.bv" as {
+  use Log = "./log" as {
     note. () => .
   }
 
@@ -46,14 +46,14 @@ const DOC = {
     instance: { public: { one: [{ re: ['Integer'], writes: false }] } },
   },
 };
-const remotes = [{ path: 'svc.bv', service: DOC }];
+const remotes = [{ path: './svc', service: DOC }];
 
 describe('caller side', () => {
   const callers = {
-    'Svc.Counter()': `use Svc = "svc.bv"\n@go = {\n  w = Svc.Counter(5, step: 2)\n  v Integer = w.get()\n  return v\n}\n`,
-    'a header binding': `use :Counter = "svc.bv"\n@go = {\n  w = Counter(5, step: 2)\n  v Integer = w.get()\n  return v\n}\n`,
+    'Svc.Counter()': `use Svc = "./svc"\n@go = {\n  w = Svc.Counter(5, step: 2)\n  v Integer = w.get()\n  return v\n}\n`,
+    'a header binding': `use :Counter = "./svc"\n@go = {\n  w = Counter(5, step: 2)\n  v Integer = w.get()\n  return v\n}\n`,
   };
-  const target = { 'Svc.Counter()': 'svc.bv:Counter', 'a header binding': 'svc.bv:Counter' };
+  const target = { 'Svc.Counter()': './svc:Counter', 'a header binding': './svc:Counter' };
 
   for (const [label, source] of Object.entries(callers)) {
     it(`${label} sends #new, then calls the address in the reply`, async () => {
@@ -61,18 +61,18 @@ describe('caller side', () => {
       await expectActorBehavior(actor,
         { input: { id: 'x', op: 'go', from: 'c' } },
         { output: { id: '1', op: [[5, { step: 2 }], '$new'], ty: [['Integer', { step: 'Integer' }]], to: target[label] } },
-        { input: { id: '1', re: ['#<svc.bv:Counter:1>'], 'ty': ['svc.bv:Counter'], from: 'svc.bv' } },
-        { output: expect.objectContaining({ op: 'get', to: 'svc.bv:Counter:1' }) },
+        { input: { id: '1', re: ['#<./svc:Counter:1>'], 'ty': ['./svc:Counter'], from: './svc' } },
+        { output: expect.objectContaining({ op: 'get', to: './svc:Counter:1' }) },
       );
     });
   }
 
   it('an instance constructs through its own address', async () => {
-    const actor = await createActor(`use Svc = "svc.bv"\n@go! = {\n  s = Svc()\n  w = s.W!()\n  return 1\n}\n`, { compileOptions: { remotes } });
+    const actor = await createActor(`use Svc = "./svc"\n@go! = {\n  s = Svc()\n  w = s.W!()\n  return 1\n}\n`, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
       { input: { id: 'x', op: 'go!', from: 'c' } },
-      { output: { id: '1', op: '$new', to: 'svc.bv' } },
-      { input: { id: '1', re: ['#<Svc/7>'], 'ty': ['svc.bv'], from: 'svc.bv' } },
+      { output: { id: '1', op: '$new', to: './svc' } },
+      { input: { id: '1', re: ['#<Svc/7>'], 'ty': ['./svc'], from: './svc' } },
       { output: { id: '2', op: '$new', to: 'Svc/7:W!' } },
     );
   });
@@ -80,7 +80,7 @@ describe('caller side', () => {
 
 describe('checks', () => {
   const compile = (source) => compileSource(source, { remotes });
-  const header = 'use Svc = "svc.bv"\n';
+  const header = 'use Svc = "./svc"\n';
 
   it('checks members of the new actor', () => {
     expect(() => compile(`${header}w = Svc.Counter(1, step: 1)\n@go = {\n  w.nope()\n  return 1\n}\n`)).toThrow(/no method 'nope'/);
@@ -92,7 +92,7 @@ describe('checks', () => {
 
   it('a class named with ! counts as a write for its caller', () => {
     expect(() => compile(`${header}@go = {\n  w = Svc.W!()\n  return 1\n}\n`)).toThrow(/'@go' writes/);
-    expect(() => compile(`use :W! = "svc.bv"\n@go = {\n  w = W!()\n  return 1\n}\n`)).toThrow(/'@go' writes/);
+    expect(() => compile(`use :W! = "./svc"\n@go = {\n  w = W!()\n  return 1\n}\n`)).toThrow(/'@go' writes/);
     expect(() => compile(`${header}@go! = {\n  w = Svc.W!()\n  return 1\n}\n`)).not.toThrow();
   });
 
@@ -105,10 +105,10 @@ describe('checks', () => {
   });
 
   it('a header-bound class can be constructed in place', async () => {
-    const actor = await createActor('use :Counter = "svc.bv"\n@go = {\n  return Counter(1, step: 1)\n}\n', { compileOptions: { remotes } });
+    const actor = await createActor('use :Counter = "./svc"\n@go = {\n  return Counter(1, step: 1)\n}\n', { compileOptions: { remotes } });
     await expectActorBehavior(actor,
       { input: { id: 'x', op: 'go', from: 'c' } },
-      { output: { id: '1', op: [[1, { step: 1 }], '$new'], ty: [['Integer', { step: 'Integer' }]], to: 'svc.bv:Counter' } },
+      { output: { id: '1', op: [[1, { step: 1 }], '$new'], ty: [['Integer', { step: 'Integer' }]], to: './svc:Counter' } },
     );
   });
 
@@ -129,7 +129,7 @@ describe('checks', () => {
         instance: {},
       },
     };
-    const check = (cls, args) => compileSource(`use :${cls} = "svc.bv"\n@go = {\n  s = ${cls}(${args})\n  return 1\n}\n`, { remotes: [{ path: 'svc.bv', service }] });
+    const check = (cls, args) => compileSource(`use :${cls} = "./svc"\n@go = {\n  s = ${cls}(${args})\n  return 1\n}\n`, { remotes: [{ path: './svc', service }] });
     expect(() => check('Sub', 'b: 2')).not.toThrow();
     expect(() => check('Sub', 'a: 1, b: 2')).toThrow(/doesn't match any constructor clause/);
     expect(() => check('Same', 'a: 1')).not.toThrow();
@@ -144,7 +144,7 @@ describe('checks', () => {
 // A new actor needn't be bound first: `Svc` is an actor, and this is a message to it.
 describe('a new actor used in place', () => {
   const script = `
-    use Svc = "svc.bv"
+    use Svc = "./svc"
 
     read = (w) { return w.get() }
 
@@ -158,9 +158,9 @@ describe('a new actor used in place', () => {
     const actor = await createActor(script, { compileOptions });
     await expectActorBehavior(actor,
       { input: { id: 'x', op: 'chain', from: 'c' } },
-      { output: { id: '1', op: [[5, { step: 2 }], '$new'], ty: [['Integer', { step: 'Integer' }]], to: 'svc.bv:Counter' } },
-      { input: { id: '1', re: ['#<svc.bv:Counter:1>'], 'ty': ['svc.bv:Counter'], from: 'svc.bv' } },
-      { output: expect.objectContaining({ id: '2', op: 'get', to: 'svc.bv:Counter:1' }) },
+      { output: { id: '1', op: [[5, { step: 2 }], '$new'], ty: [['Integer', { step: 'Integer' }]], to: './svc:Counter' } },
+      { input: { id: '1', re: ['#<./svc:Counter:1>'], 'ty': ['./svc:Counter'], from: './svc' } },
+      { output: expect.objectContaining({ id: '2', op: 'get', to: './svc:Counter:1' }) },
     );
   });
 
@@ -168,9 +168,9 @@ describe('a new actor used in place', () => {
     const actor = await createActor(script, { compileOptions });
     await expectActorBehavior(actor,
       { input: { id: 'x', op: 'give', from: 'c' } },
-      { output: { id: '1', op: [[5, { step: 2 }], '$new'], ty: [['Integer', { step: 'Integer' }]], to: 'svc.bv:Counter' } },
-      { input: { id: '1', re: ['#<svc.bv:Counter:1>'], 'ty': ['svc.bv:Counter'], from: 'svc.bv' } },
-      { output: expect.objectContaining({ id: 'x', re: ['svc.bv:Counter:1'], to: 'c' }) },
+      { output: { id: '1', op: [[5, { step: 2 }], '$new'], ty: [['Integer', { step: 'Integer' }]], to: './svc:Counter' } },
+      { input: { id: '1', re: ['#<./svc:Counter:1>'], 'ty': ['./svc:Counter'], from: './svc' } },
+      { output: expect.objectContaining({ id: 'x', re: ['./svc:Counter:1'], to: 'c' }) },
     );
   });
 
@@ -178,15 +178,15 @@ describe('a new actor used in place', () => {
     const actor = await createActor(script, { compileOptions });
     await expectActorBehavior(actor,
       { input: { id: 'x', op: 'pass', from: 'c' } },
-      { output: { id: '1', op: [[5, { step: 2 }], '$new'], ty: [['Integer', { step: 'Integer' }]], to: 'svc.bv:Counter' } },
-      { input: { id: '1', re: ['#<svc.bv:Counter:1>'], 'ty': ['svc.bv:Counter'], from: 'svc.bv' } },
-      { output: expect.objectContaining({ op: 'get', to: 'svc.bv:Counter:1' }) },
+      { output: { id: '1', op: [[5, { step: 2 }], '$new'], ty: [['Integer', { step: 'Integer' }]], to: './svc:Counter' } },
+      { input: { id: '1', re: ['#<./svc:Counter:1>'], 'ty': ['./svc:Counter'], from: './svc' } },
+      { output: expect.objectContaining({ op: 'get', to: './svc:Counter:1' }) },
     );
   });
 
   describe('through an instance', () => {
     const script = `
-      use Svc = "svc.bv"
+      use Svc = "./svc"
 
       read = (w) { return w.get() }
 
@@ -209,8 +209,8 @@ describe('a new actor used in place', () => {
       const actor = await createActor(script, { compileOptions });
       await expectActorBehavior(actor,
         { input: { id: 'x', op: 'chain', from: 'c' } },
-        { output: { id: '1', op: '$new', to: 'svc.bv' } },
-        { input: { id: '1', re: ['#<Svc/7>'], 'ty': ['svc.bv'], from: 'svc.bv' } },
+        { output: { id: '1', op: '$new', to: './svc' } },
+        { input: { id: '1', re: ['#<Svc/7>'], 'ty': ['./svc'], from: './svc' } },
         { output: { id: '2', op: [[5, { step: 2 }], '$new'], ty: [['Integer', { step: 'Integer' }]], to: 'Svc/7:Counter' } },
         { input: { id: '2', re: ['#<Svc/7:Counter:1>'], 'ty': ['Svc/7:Counter'], from: 'Svc/7' } },
         { output: expect.objectContaining({ id: '3', op: 'get', to: 'Svc/7:Counter:1' }) },
@@ -221,8 +221,8 @@ describe('a new actor used in place', () => {
       const actor = await createActor(script, { compileOptions });
       await expectActorBehavior(actor,
         { input: { id: 'x', op: 'give', from: 'c' } },
-        { output: { id: '1', op: '$new', to: 'svc.bv' } },
-        { input: { id: '1', re: ['#<Svc/7>'], 'ty': ['svc.bv'], from: 'svc.bv' } },
+        { output: { id: '1', op: '$new', to: './svc' } },
+        { input: { id: '1', re: ['#<Svc/7>'], 'ty': ['./svc'], from: './svc' } },
         { output: { id: '2', op: [[5, { step: 2 }], '$new'], ty: [['Integer', { step: 'Integer' }]], to: 'Svc/7:Counter' } },
       );
     });
@@ -231,8 +231,8 @@ describe('a new actor used in place', () => {
       const actor = await createActor(script, { compileOptions });
       await expectActorBehavior(actor,
         { input: { id: 'x', op: 'pass', from: 'c' } },
-        { output: { id: '1', op: '$new', to: 'svc.bv' } },
-        { input: { id: '1', re: ['#<Svc/7>'], 'ty': ['svc.bv'], from: 'svc.bv' } },
+        { output: { id: '1', op: '$new', to: './svc' } },
+        { input: { id: '1', re: ['#<Svc/7>'], 'ty': ['./svc'], from: './svc' } },
         { output: { id: '2', op: [[5, { step: 2 }], '$new'], ty: [['Integer', { step: 'Integer' }]], to: 'Svc/7:Counter' } },
       );
     });
@@ -241,8 +241,8 @@ describe('a new actor used in place', () => {
       const actor = await createActor(script, { compileOptions });
       await expectActorBehavior(actor,
         { input: { id: 'x', op: 'own', from: 'c' } },
-        { output: { id: '1', op: '$new', to: 'svc.bv' } },
-        { input: { id: '1', re: ['#<Svc/7>'], 'ty': ['svc.bv'], from: 'svc.bv' } },
+        { output: { id: '1', op: '$new', to: './svc' } },
+        { input: { id: '1', re: ['#<Svc/7>'], 'ty': ['./svc'], from: './svc' } },
         { output: expect.objectContaining({ id: '2', op: 'plain', to: 'Svc/7' }) },
       );
     });
@@ -250,7 +250,7 @@ describe('a new actor used in place', () => {
 
   describe('from a header binding', () => {
     const script = `
-      use :Counter = "svc.bv"
+      use :Counter = "./svc"
 
       @chain = { return Counter(5, step: 2).get() }
     `;
@@ -259,16 +259,16 @@ describe('a new actor used in place', () => {
       const actor = await createActor(script, { compileOptions });
       await expectActorBehavior(actor,
         { input: { id: 'x', op: 'chain', from: 'c' } },
-        { output: { id: '1', op: [[5, { step: 2 }], '$new'], ty: [['Integer', { step: 'Integer' }]], to: 'svc.bv:Counter' } },
-        { input: { id: '1', re: ['#<svc.bv:Counter:1>'], 'ty': ['svc.bv:Counter'], from: 'svc.bv' } },
-        { output: expect.objectContaining({ id: '2', op: 'get', to: 'svc.bv:Counter:1' }) },
+        { output: { id: '1', op: [[5, { step: 2 }], '$new'], ty: [['Integer', { step: 'Integer' }]], to: './svc:Counter' } },
+        { input: { id: '1', re: ['#<./svc:Counter:1>'], 'ty': ['./svc:Counter'], from: './svc' } },
+        { output: expect.objectContaining({ id: '2', op: 'get', to: './svc:Counter:1' }) },
       );
     });
   });
 
   it('a param typed as a different class refuses it', () => {
     expect(() => compileSource(`
-      use Svc = "svc.bv"
+      use Svc = "./svc"
       read = (w W) { return w.one() }
       @go = { return read(Svc.Counter(1, step: 1)) }
     `, { remotes })).toThrow(/not assignable to 'W'/);
@@ -276,14 +276,14 @@ describe('a new actor used in place', () => {
 
   it('checks members of the new actor', () => {
     expect(() => compileSource(`
-      use Svc = "svc.bv"
+      use Svc = "./svc"
       @go = { return Svc.Counter(1, step: 1).nope() }
     `, { remotes })).toThrow(/no method 'nope'/);
   });
 
   it('a file-level construction can\'t be used in place', () => {
     expect(() => compileSource(`
-      use Svc = "svc.bv"
+      use Svc = "./svc"
       n Integer = Svc.Counter(1, step: 1).get()
       @go = { return n }
     `, { remotes })).toThrow(/Bind the new 'Counter' first/);
@@ -291,7 +291,7 @@ describe('a new actor used in place', () => {
 
   it('a class named with ! still counts as a write for its caller', () => {
     expect(() => compileSource(`
-      use Svc = "svc.bv"
+      use Svc = "./svc"
       @go = { return Svc.W!().one() }
     `, { remotes })).toThrow(/'@go' writes/);
   });
@@ -302,7 +302,7 @@ describe('a new actor used in place', () => {
 describe('constructing and messaging a dependency', () => {
   it('a declared constructor can be constructed', () => {
     expect(() => compileSource(`
-      use Svc = "svc.bv" as *() -> { get () -> (Integer) }
+      use Svc = "./svc" as *() -> { get () -> (Integer) }
       @go = {
         s = Svc()
         v Integer = s.get()
@@ -313,13 +313,13 @@ describe('constructing and messaging a dependency', () => {
 
   it('an unclaimed dependency with a constructor document can be constructed', () => {
     expect(() => compileSource(`
-      use Thing = "thing.bv"
+      use Thing = "./thing"
       @go = {
         t = Thing(a: 5)
         v Integer = t.get()
         return v
       }
-    `, { remotes: [{ path: 'thing.bv', service: {
+    `, { remotes: [{ path: './thing', service: {
       public: { $new: [{ args: [{ a: 'Integer' }], re: [':'], writes: false }] },
       instance: { public: { get: [{ re: ['Integer'], writes: false }] } },
     } }] })).not.toThrow();
@@ -330,7 +330,7 @@ describe('constructing and messaging a dependency', () => {
 describe('qualified annotations', () => {
   it('a wrong qualified type is refused', () => {
     expect(() => compileSource(`
-      use Svc = "svc.bv"
+      use Svc = "./svc"
       @go = {
         p Svc::Nope = Svc.origin()
         return 1
@@ -340,7 +340,7 @@ describe('qualified annotations', () => {
 
   it('an alias that isn\'t in the header is refused', () => {
     expect(() => compileSource(`
-      use Svc = "svc.bv"
+      use Svc = "./svc"
       @go = {
         p Other::Point = Svc.origin()
         return 1
@@ -350,7 +350,7 @@ describe('qualified annotations', () => {
 
   it('a class has no :: form', () => {
     expect(() => compileSource(`
-      use Svc = "svc.bv"
+      use Svc = "./svc"
       @go = {
         w Svc::Counter = Svc.Counter(1, step: 1)
         return 1
@@ -387,7 +387,7 @@ describe('receiver side', () => {
   it('keeps the ! in the selector', async () => {
     await expectBehavior(SVC,
       { input: { id: '1', op: '$new', to: ':W!', from: 'c' } },
-      { output: expect.objectContaining({ op: 'note.', to: 'log.bv' }) },
+      { output: expect.objectContaining({ op: 'note.', to: './log' }) },
       { output: { id: '1', re: ['#<:W!:1>'], 'ty': [':W!'], to: 'c' } },
       { input: { id: '2', op: 'one', to: ':W!:1', from: 'c' } },
       { output: expect.objectContaining({ id: '2', re: [1] }) },
@@ -447,7 +447,7 @@ describe('end to end', () => {
       await settle(caller, answered);
       const msg = caller.posts[answered++];
       if (msg.to === 'c') return msg;
-      const to = msg.to.startsWith('svc.bv') ? msg.to.slice('svc.bv'.length).trim() : msg.to;
+      const to = msg.to.startsWith('./svc') ? msg.to.slice('./svc'.length).trim() : msg.to;
       await svc.sendAsync({ ...msg, to: to || undefined, from: 'Caller' });
       // The service's own calls, such as `@W!` telling `Log`, aren't replies.
       let reply;
@@ -456,7 +456,7 @@ describe('end to end', () => {
         reply = svc.posts[served++];
       } while (reply && 'op' in reply);
       const { ty, ...rest } = reply;
-      await caller.sendAsync({ ...promote(rest, 'svc.bv'), ...('ty' in reply ? { ty: promoteTy(ty, 'svc.bv') } : {}), to: undefined, from: reply.from ? resolve(reply.from, 'svc.bv') : 'svc.bv' });
+      await caller.sendAsync({ ...promote(rest, './svc'), ...('ty' in reply ? { ty: promoteTy(ty, './svc') } : {}), to: undefined, from: reply.from ? resolve(reply.from, './svc') : './svc' });
     }
     throw new Error('the caller never replied');
   }
@@ -469,16 +469,16 @@ describe('end to end', () => {
   };
 
   it('constructs a class from another file and calls it', async () => {
-    expect(await run(`use Svc = "svc.bv"\n@go! = {\n  w = Svc.Counter(5, step: 2)\n  w.inc!()\n  v Integer = w.get()\n  return v\n}\n`, 'go!')).toEqual([7]);
+    expect(await run(`use Svc = "./svc"\n@go! = {\n  w = Svc.Counter(5, step: 2)\n  w.inc!()\n  v Integer = w.get()\n  return v\n}\n`, 'go!')).toEqual([7]);
   }, 120000);
 
   it('constructs a class named with ! and calls it', async () => {
-    expect(await run(`use Svc = "svc.bv"\n@go! = {\n  w W = Svc.W!()\n  v Integer = w.one()\n  return v\n}\n`, 'go!')).toEqual([1]);
+    expect(await run(`use Svc = "./svc"\n@go! = {\n  w W = Svc.W!()\n  v Integer = w.one()\n  return v\n}\n`, 'go!')).toEqual([1]);
   }, 120000);
 
   describe('in place', () => {
     const script = `
-      use Svc = "svc.bv"
+      use Svc = "./svc"
 
       read = (w) { return w.get() }
       readTyped = (w Counter) { return w.get() }
@@ -542,7 +542,7 @@ describe('end to end', () => {
 
   describe('in place, from a header binding', () => {
     const script = `
-      use :Counter = "svc.bv"
+      use :Counter = "./svc"
 
       @chain = { return Counter(5, step: 2).get() }
     `;
@@ -566,15 +566,15 @@ describe('end to end: Svc.W() and s.W() read different actors', () => {
 
     @bump! = { total <- total + 10 }
   `;
-  const readerRemotes = [{ path: 'svc.bv', service: {
+  const readerRemotes = [{ path: './svc', service: {
     public: { 'bump!': [{ re: [':*'], writes: true }] },
     ':Reader': {
       public: { $new: [{ re: [':Reader'], writes: false }] },
       instance: { public: { get: [{ re: ['Integer'], writes: false }] } },
     },
   } }];
-  const shared = `use Svc = "svc.bv"\n@read = { return Svc.Reader().get() }\n`;
-  const own = `use Svc = "svc.bv"\n@read = {\n  s = Svc()\n  return s.Reader().get()\n}\n`;
+  const shared = `use Svc = "./svc"\n@read = { return Svc.Reader().get() }\n`;
+  const own = `use Svc = "./svc"\n@read = {\n  s = Svc()\n  return s.Reader().get()\n}\n`;
 
   const promote = (v, name) => {
     if (typeof v === 'string') return v.replace(/#<([^>]*)>/g, (_, c) => `#<${resolve(c, name)}>`);
@@ -590,7 +590,7 @@ describe('end to end: Svc.W() and s.W() read different actors', () => {
     const svc = await (await compileActor(READER_SVC)).spawn();
     await svc.sendAsync({ id: 'b', op: 'bump!', from: 'other' });
     await settle(svc, 0);
-    const actors = { 'svc.bv': { actor: svc, served: 1 } };
+    const actors = { './svc': { actor: svc, served: 1 } };
     const caller = await (await compileActor(callerSource, { compileOptions: { remotes: readerRemotes } })).spawn();
     await caller.sendAsync({ id: 'x', op: 'read', from: 'c' });
     let answered = 0;
@@ -598,12 +598,12 @@ describe('end to end: Svc.W() and s.W() read different actors', () => {
       await settle(caller, answered);
       const msg = caller.posts[answered++];
       if (msg.to === 'c') return msg.re;
-      if (msg.to === 'svc.bv' && (Array.isArray(msg.op) ? msg.op[msg.op.length - 1] : msg.op) === '$new') {
+      if (msg.to === './svc' && (Array.isArray(msg.op) ? msg.op[msg.op.length - 1] : msg.op) === '$new') {
         actors['Svc/7'] = { actor: await (await compileActor(READER_SVC)).spawn(), served: 0 };
-        await caller.sendAsync({ id: msg.id, re: ['#<Svc/7>'], 'ty': ['svc.bv'], from: 'svc.bv' });
+        await caller.sendAsync({ id: msg.id, re: ['#<Svc/7>'], 'ty': ['./svc'], from: './svc' });
         continue;
       }
-      const name = msg.to.startsWith('Svc/7') ? 'Svc/7' : 'svc.bv';
+      const name = msg.to.startsWith('Svc/7') ? 'Svc/7' : './svc';
       const target = actors[name];
       const to = msg.to.slice(name.length).trim();
       await target.actor.sendAsync({ ...msg, to: to || undefined, from: 'Caller' });
@@ -639,9 +639,9 @@ describe('end to end: type values cross to and from a class in another file', ()
       @y = { return p.y }
     }
   `;
-  const pointRemotes = [{ path: 'svc.bv', service: extract(POINT_SVC).interface.service }];
+  const pointRemotes = [{ path: './svc', service: extract(POINT_SVC).interface.service }];
   const CALLER = `
-    use Svc = "svc.bv"
+    use Svc = "./svc"
 
     @got = {
       w = Svc.W()
@@ -718,18 +718,18 @@ describe('end to end: type values cross to and from a class in another file', ()
       const msg = caller.posts[answered++];
       if (msg.to === 'c') return { sent, served: svcReplies, received, reply: msg };
       sent.push(msg);
-      const to = msg.to.slice('svc.bv'.length).trim();
-      // A tag naming svc.bv reaches svc.bv relative to it: `:Point`.
-      const arrived = 'ty' in msg ? { ty: localTy(msg.ty, 'svc.bv') } : {};
+      const to = msg.to.slice('./svc'.length).trim();
+      // A tag naming ./svc reaches ./svc relative to it: `:Point`.
+      const arrived = 'ty' in msg ? { ty: localTy(msg.ty, './svc') } : {};
       await svc.sendAsync({ ...msg, ...arrived, to: to || undefined, from: 'Caller' });
       await settle(svc, served);
       svcReplies.push(svc.posts[served]);
       const { ty, ...reply } = svc.posts[served++];
       const relayed = {
-        ...promote(reply, 'svc.bv'),
-        ...(ty !== undefined && { ty: promoteTy(ty, 'svc.bv') }),
+        ...promote(reply, './svc'),
+        ...(ty !== undefined && { ty: promoteTy(ty, './svc') }),
         to: undefined,
-        from: reply.from ? resolve(reply.from, 'svc.bv') : 'svc.bv',
+        from: reply.from ? resolve(reply.from, './svc') : './svc',
       };
       received.push(relayed);
       await caller.sendAsync(relayed);
@@ -743,7 +743,7 @@ describe('end to end: type values cross to and from a class in another file', ()
   }, 120000);
 
   // A type's authority is the file that declares it, never the instance that uses it: the
-  // instance leaves `:Point` as it is, and the caller gets it as `svc.bv:Point`.
+  // instance leaves `:Point` as it is, and the caller gets it as `./svc:Point`.
   it('the class replies with the value in wire form, and its ty', async () => {
     const { sent, served } = await call('got');
     const get = sent.findIndex(m => m.op === 'get');
@@ -753,7 +753,7 @@ describe('end to end: type values cross to and from a class in another file', ()
   it('the caller receives the ty with the file as its authority', async () => {
     const { sent, received } = await call('got');
     const get = sent.findIndex(m => m.op === 'get');
-    expect(received[get]).toEqual({ id: expect.any(String), re: [[1, { y: 2 }]], ty: ['svc.bv:Point'], to: undefined, from: 'svc.bv:W:1' });
+    expect(received[get]).toEqual({ id: expect.any(String), re: [[1, { y: 2 }]], ty: ['./svc:Point'], to: undefined, from: './svc:W:1' });
   }, 120000);
 
   it('a type nested in a reply decodes in the caller', async () => {
@@ -776,7 +776,7 @@ describe('end to end: type values cross to and from a class in another file', ()
     const { sent, served, received } = await call('paired');
     const pair = sent.findIndex(m => m.op === 'pair');
     expect(served[pair]).toEqual({ id: expect.any(String), re: [{ p: [1, { y: 2 }], n: 1 }], ty: [{ p: ':Point', n: 'Integer' }], to: 'Caller', from: ':W:1' });
-    expect(received[pair]).toEqual({ id: expect.any(String), re: [{ p: [1, { y: 2 }], n: 1 }], ty: [{ p: 'svc.bv:Point', n: 'Integer' }], to: undefined, from: 'svc.bv:W:1' });
+    expect(received[pair]).toEqual({ id: expect.any(String), re: [{ p: [1, { y: 2 }], n: 1 }], ty: [{ p: './svc:Point', n: 'Integer' }], to: undefined, from: './svc:W:1' });
   }, 120000);
 
   it('a type value passed to a constructor decodes in the class', async () => {
@@ -786,6 +786,6 @@ describe('end to end: type values cross to and from a class in another file', ()
 
   it('the #new carries the value in wire form, and its ty', async () => {
     const { sent } = await call('passed');
-    expect(sent.find(m => m.to === 'svc.bv:Holder')).toEqual({ id: expect.any(String), op: [[[1, { y: 2 }]], '$new'], ty: [['svc.bv:Point']], to: 'svc.bv:Holder' });
+    expect(sent.find(m => m.to === './svc:Holder')).toEqual({ id: expect.any(String), op: [[[1, { y: 2 }]], '$new'], ty: [['./svc:Point']], to: './svc:Holder' });
   }, 120000);
 });

@@ -83,7 +83,7 @@ export function walkServices(doc, members) {
 }
 
 // A dependency's wire address is its source, never its local name: `use Svc =
-// "svc.bv"` is addressed as `svc.bv`. Name → source, for each dependency.
+// "./svc"` is addressed as `./svc`. Name → source, for each dependency.
 export function dependencyAddresses(ast) {
   const out = new Map();
   for (const d of ast.dependencies || []) if (d.type === 'Dependency') out.set(d.name, d.path ?? d.name);

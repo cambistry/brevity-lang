@@ -150,8 +150,8 @@ the scopes inside it, shadows an outer binding, and is unknown elsewhere.
 ```brevity
 @render = {
   :div, p: para = use("HTML")            // scoped to @render
-  n Integer = use("svc.bv").n()          // used directly
-  svc = use("svc.bv") as { n () -> (Integer) }
+  n Integer = use("./svc").n()          // used directly
+  svc = use("./svc") as { n () -> (Integer) }
   return div()
 }
 ```
@@ -214,8 +214,8 @@ A file's public actor with a `new` (`@W = *{ … }`) is built through the file, 
 name. Bind it before use. One named with `!` keeps the `!` at the call, and its type doesn't.
 
 ```brevity
-use Svc = "svc.bv"
-use :Item, :Widget! = "other.bv"
+use Svc = "./svc"
+use :Item, :Widget! = "./other"
 
 @go! = {
   c = Svc.Counter(5)             // the shared Svc actor makes it

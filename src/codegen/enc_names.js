@@ -47,7 +47,7 @@ export { dependencyAliases } from '../type_shown.js';
 export const leadsWithList = (t) => t !== undefined && isList(members(t)[0]);
 
 // The wire tag for a type-valued slot, `t` encoded: a type's address (`:Point`,
-// `svc.bv:Point`; perspective translation fills the authority as the value rises),
+// `./svc:Point`; perspective translation fills the authority as the value rises),
 // `*` for any actor or one no `new` built, a dependency's class's address, and a
 // scalar or list as Brevity writes it. `null` is tagged `null`; no type, no tag.
 // `ctx` has the program, `typeDecls` by address and `depAliases`.
@@ -76,7 +76,7 @@ export function typeTag(ctx, t) {
   if (node && (publicLabel(node) ?? node.singletonOf)) return '*';
   if (cls && isInstance(t)) return cls;
   // An actor of a dependency's class is tagged with the class's address
-  // (`thing.bv`, `svc.bv:Counter`), never the local name it is bound to.
+  // (`./thing`, `./svc:Counter`), never the local name it is bound to.
   if (typeof t === 'string' && !t.startsWith(':') && ownPath(t) === null && !SCALARS.has(t)) return t.replace(/:\*$/, '');
   return typeText(t, ctx.depAliases);
 }

@@ -3063,8 +3063,8 @@ ${heldSingletonArms}            _ => None,
                                 // A reply whose re isn't a list is malformed.
                                 if !re.is_array() { panic!("ex_response"); }
                                 // A reply whose whole value is one actor: its address is in re,
-                                // and ty, if any, is its class: the address it heads (svc.bv:Counter
-                                // of svc.bv:Counter:1; thing.bv:9 of thing.bv).
+                                // and ty, if any, is its class: the address it heads (./svc:Counter
+                                // of ./svc:Counter:1; ./thing:9 of ./thing).
                                 let one = |v: Option<&Value>| v.and_then(|v| v.as_array()).filter(|a| a.len() == 1).and_then(|a| a[0].as_str().map(str::to_string));
                                 let one_actor = one(Some(re)).as_deref().and_then(|t| t.strip_prefix("#<")).and_then(|t| t.strip_suffix('>')).is_some_and(|x| {
                                     msg.get("ty").is_none_or(|a| one(Some(a)).is_some_and(|c| x == c || (x.starts_with(c.as_str()) && matches!(x.as_bytes().get(c.len()), Some(b':') | Some(b'/')))))

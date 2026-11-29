@@ -2436,7 +2436,7 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
     } else if (s.type === 'ActorFieldSet') {
       // c.field <- v — dispatch the synthesized setter. In process the arm key
       // is the pair "$set field"; on the wire the op is "$set", the field the
-      // last token of the address (`svc.bv:field`).
+      // last token of the address (`./svc:field`).
       const internalSetSelector = '$set ' + wireLabel('@' + s.fieldName);
       const toSelector = s.fieldName;
       const val = genRustExpr(s.value, typeEnv);

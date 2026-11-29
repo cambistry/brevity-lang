@@ -130,7 +130,7 @@ describe('a typed reply from a class in the same file', () => {
 
 describe('a typed reply from a remote', () => {
   const source = `
-    use Thing = "thing.bv" as *(a: Integer) -> {
+    use Thing = "./thing" as *(a: Integer) -> {
       pop () -> (Item)
     }
     type Item(name: Text)
@@ -144,13 +144,13 @@ describe('a typed reply from a remote', () => {
 
   it('decodes by the tag, whatever authority it names', async () => {
     const actor = await createActor(source, {
-      expects: [{ output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: 'thing.bv' }) }],
+      expects: [{ output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: './thing' }) }],
     });
     await expectActorBehavior(actor,
-      { input: { id: '1', re: ['#<Thing/1>'], 'ty': ['thing.bv'], from: 'thing.bv' } },
+      { input: { id: '1', re: ['#<Thing/1>'], 'ty': ['./thing'], from: './thing' } },
       { input: { id: '99', op: 'go', from: 'caller' } },
       { output: expect.objectContaining({ op: 'pop', to: 'Thing/1' }) },
-      { input: { id: '2', re: [[{ name: 'x' }]], 'ty': ['thing.bv:Item'] } },
+      { input: { id: '2', re: [[{ name: 'x' }]], 'ty': ['./thing:Item'] } },
       { output: expect.objectContaining({ id: '99', re: ['x'], to: 'caller' }) },
     );
   });

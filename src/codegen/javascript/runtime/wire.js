@@ -31,7 +31,7 @@ export function _bv_to_wire(v, _bv_types) {
 }
 
 // A type's tag is its address: its authority, the classes that own it, and its
-// bare name (`:Point`, `:W:X`, `svc.bv:Point`). Nothing in its shape says it
+// bare name (`:Point`, `:W:X`, `./svc:Point`). Nothing in its shape says it
 // names a type: it does when the registry has it, under its key or the alias
 // spelling of its authority (`Svc:Point`). Returns the type's key, or null.
 export function _bv_type_name(tag, _bv_types) {

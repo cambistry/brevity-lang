@@ -1510,7 +1510,7 @@ bv_mod_() -> get(bv_mod).
 
 
 %% A type's wire tag is its address: its authority, the classes that own it,
-%% and its bare name (:Point, :W:X, svc.bv:Point). bv_type_name/1, emitted
+%% and its bare name (:Point, :W:X, ./svc:Point). bv_type_name/1, emitted
 %% with the program's registry, gives the key of the type a tag names, under
 %% its key or the alias spelling of its authority (Svc:Point), or undefined.
 
@@ -2238,7 +2238,7 @@ bv_await_wire_(Id) ->
 %% come to the type's key.
 type_member_of(Actual, Expected) when Actual =:= Expected -> true;
 %% \`*\` expects an actor, any actor: one no \`new\` built (\`*\`), or one tagged with
-%% its maker's address (\`:C\`, \`svc.bv:C\`), which isn't a type's.
+%% its maker's address (\`:C\`, \`./svc:C\`), which isn't a type's.
 type_member_of(Actual, <<"*">>) when is_binary(Actual) ->
     ((bv_mod_()):bv_type_name(Actual) =:= undefined) andalso
         (Actual =:= <<"*">> orelse binary:match(Actual, [<<":">>, <<".">>]) =/= nomatch);

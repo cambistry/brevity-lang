@@ -74,7 +74,7 @@ describe('remote actor — sequential calls to actor', () => {
 // other messages, so a bump that arrives first is seen by the waiting handler.
 describe('a call used as a statement waits for its reply', () => {
   const script = `
-    use Svc = "svc.bv" as {
+    use Svc = "./svc" as {
       ping! () => self
     }
     n *Integer = 0
@@ -89,10 +89,10 @@ describe('a call used as a statement waits for its reply', () => {
     const actor = await createActor(script);
     await expectActorBehavior(actor,
       { input: { id: '1', op: 'go!', from: 'c' } },
-      { output: expect.objectContaining({ id: '1', op: 'ping!', to: 'svc.bv' }) },
+      { output: expect.objectContaining({ id: '1', op: 'ping!', to: './svc' }) },
       { input: { id: '2', op: 'bump!', from: 'c' } },
       { output: expect.objectContaining({ id: '2', to: 'c' }) },
-      { input: { id: '1', re: ['#<Svc>'], from: 'svc.bv' } },
+      { input: { id: '1', re: ['#<Svc>'], from: './svc' } },
       { output: { id: '1', re: [1], 'ty': ['Integer'], to: 'c' } },
     );
   });
@@ -100,7 +100,7 @@ describe('a call used as a statement waits for its reply', () => {
 
 describe('a call that doesn\'t wait for a reply', () => {
   const script = `
-    use Svc = "svc.bv" as {
+    use Svc = "./svc" as {
       log (Text) => .
       note. (Text) => .
       ping! () => self
@@ -128,15 +128,15 @@ describe('a call that doesn\'t wait for a reply', () => {
     const actor = await createActor(script);
     await expectActorBehavior(actor,
       { input: { id: '1', op: 'go!', from: 'c' } },
-      { output: expect.objectContaining({ op: [['x'], 'log'], to: 'svc.bv' }) },
-      { output: expect.objectContaining({ op: [['z'], 'note.'], to: 'svc.bv' }) },
-      { output: expect.objectContaining({ op: 'ping!', to: 'svc.bv' }) },
+      { output: expect.objectContaining({ op: [['x'], 'log'], to: './svc' }) },
+      { output: expect.objectContaining({ op: [['z'], 'note.'], to: './svc' }) },
+      { output: expect.objectContaining({ op: 'ping!', to: './svc' }) },
       { output: { id: '1', re: [1], 'ty': ['Integer'], to: 'c' } },
     );
   });
 
   it('a doc\'s silent function needs its `...`, as one named with a dot does', () => {
-    const src = (call) => `use Svc = "svc.bv" as {\n  log (Text) => .\n  note. (Text) => .\n}\n@go! = {\n  ${call}\n  return 1\n}\n`;
+    const src = (call) => `use Svc = "./svc" as {\n  log (Text) => .\n  note. (Text) => .\n}\n@go! = {\n  ${call}\n  return 1\n}\n`;
     expect(() => compileSource(src('Svc.log("x")'))).toThrow(/'Svc\.log' is silent — call it 'Svc\.log\(…\)\.\.\.'/);
     expect(() => compileSource(src('Svc.note.("x")'))).toThrow(/'Svc\.note\.' is silent/);
   });
@@ -145,7 +145,7 @@ describe('a call that doesn\'t wait for a reply', () => {
     const actor = await createActor(script);
     await expectActorBehavior(actor,
       { input: { id: '1', op: 'inClass!', from: 'c' } },
-      { output: expect.objectContaining({ op: [['y'], 'log'], to: 'svc.bv' }) },
+      { output: expect.objectContaining({ op: [['y'], 'log'], to: './svc' }) },
       { output: { id: '1', re: [2], 'ty': ['Integer'], to: 'c' } },
     );
   });

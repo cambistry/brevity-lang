@@ -202,7 +202,7 @@ export async function expectLocalAndRemote({ local, parent, child, path = 'svc' 
 //   { input:  `new` reply }      — the test's response with the instance addr
 //
 // `fileName` declares the wire path this source pretends to live at
-// (e.g. 'c.bv'). The class is provisioned with that address at construction
+// (e.g. './c'). The class is provisioned with that address at construction
 // so `class` in value position can render it. Required only when class-as-value
 // is referenced; absent that, the address is never read.
 

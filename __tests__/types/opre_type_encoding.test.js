@@ -5,15 +5,15 @@ import { parseTypeTree } from '../../src/parser.js';
 // Brevity type notation as an Opre type: notes/opre-type-encoding-2026-11-21.md
 // ("Types", "Addresses"). Each type the parser accepts, encoded in a file that
 // declares a type `Point`, a type `X` in its class `W`, classes `T` and `@Pub`,
-// and uses a service `Svc` ("svc.bv") with a class `C` and a binding `:B` of
+// and uses a service `Svc` ("./svc") with a class `C` and a binding `:B` of
 // another service's class.
 
 const scope = typeScope({
   types: ['Point', 'W::X'],
   classes: ['T', '@Pub', 'W'],
-  services: { Svc: 'svc.bv' },
-  serviceClasses: (path, rest) => path === 'svc.bv' && rest.join(':') === 'C',
-  bindings: { B: { address: 'other.bv:B', isClass: true } },
+  services: { Svc: './svc' },
+  serviceClasses: (path, rest) => path === './svc' && rest.join(':') === 'C',
+  bindings: { B: { address: './other:B', isClass: true } },
 });
 const enc = (text) => encodeTypeText(text, scope);
 const params = (text) => encodeParams(parseTypeTree(text).params, scope);
@@ -36,10 +36,10 @@ describe('a type is an address', () => {
   });
 
   it('a type reached through another service', () => {
-    expect(enc('Svc')).toEqual('svc.bv');
-    expect(enc('Svc::Point')).toEqual('svc.bv:Point');
-    expect(enc('Svc::C')).toEqual('svc.bv:C');
-    expect(enc('B')).toEqual('other.bv:B');
+    expect(enc('Svc')).toEqual('./svc');
+    expect(enc('Svc::Point')).toEqual('./svc:Point');
+    expect(enc('Svc::C')).toEqual('./svc:C');
+    expect(enc('B')).toEqual('./other:B');
   });
 });
 
@@ -149,6 +149,6 @@ describe('entry lists', () => {
   });
 
   it('actor-typed params: a class, a service\'s class, a cell, a read-only cell', () => {
-    expect(params('*(t T, c: Svc::C, n *Integer, r: &Text) -> {}')).toEqual([':T', 'Integer', { c: 'svc.bv:C', r: 'Text' }]);
+    expect(params('*(t T, c: Svc::C, n *Integer, r: &Text) -> {}')).toEqual([':T', 'Integer', { c: './svc:C', r: 'Text' }]);
   });
 });

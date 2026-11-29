@@ -12,7 +12,7 @@
 // pass settles the rest, in a construction (`TypeConstruction` with a `qualifier`)
 // or a type's encoding, at the type's address:
 //   - a path through a local (`w::X`, encoded `w:X`), at its class's type;
-//   - a type of an injected service (`svc.bv:C:X`), registered in
+//   - a type of an injected service (`./svc:C:X`), registered in
 //     `ast.crossModuleTypes` with its authority (the service's path) and its
 //     owner classes;
 //   - a bare type of a class (`X`), at the one declared nearest the scope it's

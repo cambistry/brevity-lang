@@ -69,9 +69,9 @@ describe('file singleton header — kind', () => {
 describe('factory header — no DI', () => {
   const refused = /A '\*' file header is a factory's params and takes no DI/;
   const entries = {
-    'a service': '"svc.bv": Svc { get () -> (Integer) }',
-    'a bare path': '"svc.bv": Svc',
-    'a declared constructor': '"svc.bv": Svc *(a: Integer) -> { get () -> (Integer) }',
+    'a service': '"./svc": Svc { get () -> (Integer) }',
+    'a bare path': '"./svc": Svc',
+    'a declared constructor': '"./svc": Svc *(a: Integer) -> { get () -> (Integer) }',
     'a destructure': 'HTML: (:div)',
     'a path shorthand': ':document',
     'an untyped key': 'HTML: Html',
@@ -84,12 +84,12 @@ describe('factory header — no DI', () => {
   }
 
   it('refuses DI in a delimited header', () => {
-    expect(() => extract('*( "svc.bv": Svc, n Integer ) {\n  @get = () -> n\n}\n')).toThrow(refused);
+    expect(() => extract('*( "./svc": Svc, n Integer ) {\n  @get = () -> n\n}\n')).toThrow(refused);
   });
 
   it('names the entry and points to `use`', () => {
-    expect(() => extract('*\n  n Integer\n  "svc.bv": Svc\n*\n@get = () -> n\n'))
-      .toThrow(`A '*' file header is a factory's params and takes no DI ('"svc.bv"') — declare DI with 'use' in the constructor body`);
+    expect(() => extract('*\n  n Integer\n  "./svc": Svc\n*\n@get = () -> n\n'))
+      .toThrow(`A '*' file header is a factory's params and takes no DI ('"./svc"') — declare DI with 'use' in the constructor body`);
   });
 
   it('accepts params of every kind', () => {
@@ -107,9 +107,9 @@ describe('factory header — no DI', () => {
 
   it('the same DI is fine in a `use`', () => {
     const bindings = [
-      'Svc = "svc.bv" as { get () -> (Integer) }',
-      'Svc = "svc.bv"',
-      'Svc = "svc.bv" as *(a: Integer) -> { get () -> (Integer) }',
+      'Svc = "./svc" as { get () -> (Integer) }',
+      'Svc = "./svc"',
+      'Svc = "./svc" as *(a: Integer) -> { get () -> (Integer) }',
       ':div = HTML',
       'document',
       'Html = HTML',

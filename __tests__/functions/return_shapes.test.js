@@ -95,8 +95,8 @@ describe('a caller\'s annotation', () => {
   });
 
   it('checks a doc', () => {
-    const h = 'use Svc = "s.bv"\n';
-    const docs = (service) => ({ remotes: [{ path: 's.bv', service }] });
+    const h = 'use Svc = "./s"\n';
+    const docs = (service) => ({ remotes: [{ path: './s', service }] });
     rejects(`${h}@g = {\n  x Text = Svc.f()\n  return x\n}\n`, /'x Text' to 'Svc\.f\(\)' — it can return Integer/, docs({ public: { f: [{ re: ['Integer'], writes: false }] } }));
     rejects(`${h}@g = {\n  x Integer = Svc.f()\n  return x\n}\n`, /it can return Integer \| Text/, docs({ public: { f: [{ re: [{ '%or': ['Integer', 'Text'] }], writes: false }] } }));
     rejects(`${h}@g = {\n  x Integer = Svc.f()\n  return x\n}\n`, /it can return Integer \| Text/, docs({ public: { f: [{ re: { '%or': [['Integer'], ['Text']] }, writes: false }] } }));
@@ -195,8 +195,8 @@ describe('a caller\'s annotation on an overload', () => {
   });
 
   it('checks a doc', () => {
-    const h = 'use Svc = "s.bv"\n';
-    const docs = { remotes: [{ path: 's.bv', service: {
+    const h = 'use Svc = "./s"\n';
+    const docs = { remotes: [{ path: './s', service: {
       public: {
         f: [
           { args: ['Integer'], re: ['Text'], writes: false },
@@ -210,7 +210,7 @@ describe('a caller\'s annotation on an overload', () => {
 });
 
 describe('a dependency instance held in a handler\'s local', () => {
-  const h = 'use Thing = "thing.bv" as *(a: Integer) -> { get () -> (Text) }\n';
+  const h = 'use Thing = "./thing" as *(a: Integer) -> { get () -> (Text) }\n';
 
   it('checks its members', () => {
     expect(() => compileSource(`${h}@g = {\n  t = Thing(a: 5)\n  t.nope()\n  return 1\n}\n`)).toThrow(/'Thing' has no function 'nope'/);
@@ -256,20 +256,20 @@ describe('at runtime', () => {
   });
 
   it('a typed bind waits for a service\'s reply', async () => {
-    const actor = await createActor('use Svc = "s.bv"\n@go = {\n  x Integer = Svc.f()\n  return x + 1\n}\n', { compileOptions: { remotes: [{ path: 's.bv', service: { public: { f: [{ re: ['Integer'], writes: false }] } } }] } });
+    const actor = await createActor('use Svc = "./s"\n@go = {\n  x Integer = Svc.f()\n  return x + 1\n}\n', { compileOptions: { remotes: [{ path: './s', service: { public: { f: [{ re: ['Integer'], writes: false }] } } }] } });
     await expectActorBehavior(actor,
       { input: { id: 'x', op: 'go', from: 'c' } },
-      { output: expect.objectContaining({ op: 'f', to: 's.bv' }) },
+      { output: expect.objectContaining({ op: 'f', to: './s' }) },
       { input: { id: '1', re: [4], 'ty': ['Integer'], from: 'Svc' } },
       { output: expect.objectContaining({ id: 'x', re: [5] }) },
     );
   });
 
   it('a remote\'s shapes reach the caller', async () => {
-    const actor = await createActor('use Svc = "s.bv"\n@go = {\n  x Integer | Text = Svc.f()\n  return x\n}\n', { compileOptions: { remotes: [{ path: 's.bv', service: { public: { f: [{ re: { '%or': [['Integer'], ['Text']] }, writes: false }] } } }] } });
+    const actor = await createActor('use Svc = "./s"\n@go = {\n  x Integer | Text = Svc.f()\n  return x\n}\n', { compileOptions: { remotes: [{ path: './s', service: { public: { f: [{ re: { '%or': [['Integer'], ['Text']] }, writes: false }] } } }] } });
     await expectActorBehavior(actor,
       { input: { id: 'x', op: 'go', from: 'c' } },
-      { output: expect.objectContaining({ op: 'f', to: 's.bv' }) },
+      { output: expect.objectContaining({ op: 'f', to: './s' }) },
       { input: { id: '1', re: ['y'], 'ty': ['Text'], from: 'Svc' } },
       { output: expect.objectContaining({ id: 'x', re: ['y'] }) },
     );
@@ -357,7 +357,7 @@ describe('a reply\'s tag', () => {
 // one, as if annotated with it, so a reply carrying the name is tagged with it.
 describe('an unannotated bind of a call', () => {
   const script = `
-    use Svc = "svc.bv" as {
+    use Svc = "./svc" as {
       count () => (Integer)
     }
     @seed = { return 9 }

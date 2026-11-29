@@ -179,9 +179,9 @@ describe('a type of another file, reached through the service', () => {
       instance: { public: { get: [{ re: [':W:X'], writes: false }] } },
     },
   };
-  const remotes = [{ path: 'svc.bv', service: DOC }];
+  const remotes = [{ path: './svc', service: DOC }];
   const script = `
-    use Svc = "svc.bv"
+    use Svc = "./svc"
     @point = () -> result: Svc::Point(1, 2)
     @classType = () -> result: Svc::W::X(4)
     @got = {
@@ -197,7 +197,7 @@ describe('a type of another file, reached through the service', () => {
     const actor = await createActor(script, { compileOptions });
     await expectActorBehavior(actor,
       { input: { id: '1', op: 'point', from: 'c' } },
-      { output: { id: '1', ty: [{ result: 'svc.bv:Point' }], re: [{ result: [1, 2] }], to: 'c' } },
+      { output: { id: '1', ty: [{ result: './svc:Point' }], re: [{ result: [1, 2] }], to: 'c' } },
     );
   });
 
@@ -205,7 +205,7 @@ describe('a type of another file, reached through the service', () => {
     const actor = await createActor(script, { compileOptions });
     await expectActorBehavior(actor,
       { input: { id: '1', op: 'classType', from: 'c' } },
-      { output: { id: '1', ty: [{ result: 'svc.bv:W:X' }], re: [{ result: [4] }], to: 'c' } },
+      { output: { id: '1', ty: [{ result: './svc:W:X' }], re: [{ result: [4] }], to: 'c' } },
     );
   });
 
@@ -213,10 +213,10 @@ describe('a type of another file, reached through the service', () => {
     const actor = await createActor(script, { compileOptions });
     await expectActorBehavior(actor,
       { input: { id: 'x', op: 'got', from: 'c' } },
-      { output: expect.objectContaining({ op: '$new', to: 'svc.bv:W' }) },
-      { input: { id: '1', re: ['#<svc.bv:W:1>'], ty: ['svc.bv:W'], from: 'svc.bv' } },
-      { output: expect.objectContaining({ op: 'get', to: 'svc.bv:W:1' }) },
-      { input: { id: '2', re: [[7]], ty: ['svc.bv:W:X'], from: 'svc.bv:W:1' } },
+      { output: expect.objectContaining({ op: '$new', to: './svc:W' }) },
+      { input: { id: '1', re: ['#<./svc:W:1>'], ty: ['./svc:W'], from: './svc' } },
+      { output: expect.objectContaining({ op: 'get', to: './svc:W:1' }) },
+      { input: { id: '2', re: [[7]], ty: ['./svc:W:X'], from: './svc:W:1' } },
       { output: { id: 'x', re: [{ result: 7 }], ty: [{ result: 'Integer' }], to: 'c' } },
     );
   });
@@ -225,18 +225,18 @@ describe('a type of another file, reached through the service', () => {
 // Two services' types of one name are two types: each is known by its address.
 describe('types of one name in two services', () => {
   const remotes = [
-    { path: 'svc.bv', service: {
+    { path: './svc', service: {
       public: { origin: [{ re: [':Point'], writes: false }] },
       types: { ':Point': ['Integer', 'Integer'] },
     } },
-    { path: 'geo.bv', service: {
+    { path: './geo', service: {
       public: { origin: [{ re: [':Point'], writes: false }] },
       types: { ':Point': ['Integer', 'Integer', 'Integer'] },
     } },
   ];
   const script = `
-    use Svc = "svc.bv"
-    use Geo = "geo.bv"
+    use Svc = "./svc"
+    use Geo = "./geo"
     @svc = () -> result: Svc::Point(1, 2)
     @geo = () -> result: Geo::Point(1, 2, 3)
     @fromSvc = {
@@ -256,9 +256,9 @@ describe('types of one name in two services', () => {
     const actor = await createActor(script, { compileOptions });
     await expectActorBehavior(actor,
       { input: { id: '1', op: 'svc', from: 'c' } },
-      { output: { id: '1', ty: [{ result: 'svc.bv:Point' }], re: [{ result: [1, 2] }], to: 'c' } },
+      { output: { id: '1', ty: [{ result: './svc:Point' }], re: [{ result: [1, 2] }], to: 'c' } },
       { input: { id: '2', op: 'geo', from: 'c' } },
-      { output: { id: '2', ty: [{ result: 'geo.bv:Point' }], re: [{ result: [1, 2, 3] }], to: 'c' } },
+      { output: { id: '2', ty: [{ result: './geo:Point' }], re: [{ result: [1, 2, 3] }], to: 'c' } },
     );
   });
 
@@ -266,12 +266,12 @@ describe('types of one name in two services', () => {
     const actor = await createActor(script, { compileOptions });
     await expectActorBehavior(actor,
       { input: { id: 'a', op: 'fromGeo', from: 'c' } },
-      { output: expect.objectContaining({ op: 'origin', to: 'geo.bv' }) },
-      { input: { id: '1', re: [[7, 8, 9]], ty: ['geo.bv:Point'], from: 'geo.bv' } },
+      { output: expect.objectContaining({ op: 'origin', to: './geo' }) },
+      { input: { id: '1', re: [[7, 8, 9]], ty: ['./geo:Point'], from: './geo' } },
       { output: { id: 'a', re: [{ result: 9 }], ty: [{ result: 'Integer' }], to: 'c' } },
       { input: { id: 'b', op: 'fromSvc', from: 'c' } },
-      { output: expect.objectContaining({ op: 'origin', to: 'svc.bv' }) },
-      { input: { id: '2', re: [[5, 6]], ty: ['svc.bv:Point'], from: 'svc.bv' } },
+      { output: expect.objectContaining({ op: 'origin', to: './svc' }) },
+      { input: { id: '2', re: [[5, 6]], ty: ['./svc:Point'], from: './svc' } },
       { output: { id: 'b', re: [{ result: 6 }], ty: [{ result: 'Integer' }], to: 'c' } },
     );
   });
@@ -279,12 +279,12 @@ describe('types of one name in two services', () => {
   // A dependency's local name is the file's own: on the wire, a tag spelled with it
   // names no type, so it is read as any unknown tag is (here: by the binding's
   // declared type).
-  it.each([['the local alias', 'Geo:Point'], ['an unknown authority', 'nope.bv:Nothing']])('a tag spelled with %s is unknown', async (_, tag) => {
+  it.each([['the local alias', 'Geo:Point'], ['an unknown authority', './nope:Nothing']])('a tag spelled with %s is unknown', async (_, tag) => {
     const actor = await createActor(script, { compileOptions });
     await expectActorBehavior(actor,
       { input: { id: 'a', op: 'fromGeo', from: 'c' } },
-      { output: expect.objectContaining({ op: 'origin', to: 'geo.bv' }) },
-      { input: { id: '1', re: [[7, 8, 9]], ty: [tag], from: 'geo.bv' } },
+      { output: expect.objectContaining({ op: 'origin', to: './geo' }) },
+      { input: { id: '1', re: [[7, 8, 9]], ty: [tag], from: './geo' } },
       { output: { id: 'a', re: [{ result: 9 }], ty: [{ result: 'Integer' }], to: 'c' } },
     );
   });

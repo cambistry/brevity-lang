@@ -54,20 +54,20 @@ describe('extract — params rendering', () => {
 
   it('class DI with an inline profile renders the profile', () => {
     const { interface: iface } = extract(`
-      use Thing = "thing.bv" as *(a: Integer) -> { get () -> (value: Integer) }
+      use Thing = "./thing" as *(a: Integer) -> { get () -> (value: Integer) }
 
       t = Thing(a: 5)
 
       @go = { :value Integer = t.get(); return :value }
     `);
-    expect(iface.params).toBe('(\n  "thing.bv": *(a: Integer) -> {\n    get () -> (value: Integer)\n  }\n)');
+    expect(iface.params).toBe('(\n  "./thing": *(a: Integer) -> {\n    get () -> (value: Integer)\n  }\n)');
   });
 
   it('an unclaimed dependency renders with no type — its type is its document', () => {
     const { interface: iface } = extract(`
-      use Thing = "thing.bv"
+      use Thing = "./thing"
     `);
-    expect(iface.params).toBe('(\n  "thing.bv":\n)');
+    expect(iface.params).toBe('(\n  "./thing":\n)');
   });
 
   it('named scalar param renders as "name": Type', () => {
@@ -113,19 +113,19 @@ describe('extract — params rendering', () => {
 
   it('a dependency key is always quoted', () => {
     const { interface: iface } = extract(`
-      use App = "my-app.bv"
+      use App = "./my-app"
     `);
-    expect(iface.params).toBe('(\n  "my-app.bv":\n)');
+    expect(iface.params).toBe('(\n  "./my-app":\n)');
   });
 
   it('dependencies and named params mixed, declaration order preserved', () => {
     const { interface: iface } = extract(`
       use DB = "/db"
       use value Integer = value
-      use Thing = "thing.bv"
+      use Thing = "./thing"
     `);
     expect(iface.params).toBe(
-      '(\n  "/db":\n  "value": Integer\n  "thing.bv":\n)',
+      '(\n  "/db":\n  "value": Integer\n  "./thing":\n)',
     );
   });
 
@@ -305,10 +305,10 @@ describe('params document — read back as constructor params', () => {
     *
   `).interface;
   const consumer = (call) => extract(`
-    use Svc = "svc.bv"
+    use Svc = "./svc"
     @make = () -> ${call}
   `).ast;
-  const remotes = [{ path: 'svc.bv', params: remote.params, service: remote.service }];
+  const remotes = [{ path: './svc', params: remote.params, service: remote.service }];
 
   it('accepts a call matching the positional and named params', () => {
     expect(() => compile(consumer('Svc("a", limit: 3)'), { remotes })).not.toThrow();
@@ -321,14 +321,14 @@ describe('params document — read back as constructor params', () => {
   it('reads past multi-line dependency entries', () => {
     const typed = extract(`
       use DB = "/db" as { get (key: Text) -> (value: Text) }
-      use Lib = "lib.bv" as *(a: Integer, b: Text) -> { ping. () => . }
+      use Lib = "./lib" as *(a: Integer, b: Text) -> { ping. () => . }
       use lim Integer = limit
     `).interface;
     expect(typed.params).toBe(
       '(\n  "/db": {\n    get (key: Text) -> (value: Text)\n  }\n' +
-      '  "lib.bv": *(a: Integer, b: Text) -> {\n    ping. () => .\n  }\n  "limit": Integer\n)',
+      '  "./lib": *(a: Integer, b: Text) -> {\n    ping. () => .\n  }\n  "limit": Integer\n)',
     );
-    const typedRemotes = [{ path: 'svc.bv', params: typed.params, service: typed.service }];
+    const typedRemotes = [{ path: './svc', params: typed.params, service: typed.service }];
     expect(() => compile(consumer('Svc(limit: 3)'), { remotes: typedRemotes })).not.toThrow();
     expect(() => compile(consumer('Svc()'), { remotes: typedRemotes })).toThrow(/missing: limit/);
   });

@@ -111,8 +111,8 @@ describe('unseparated input', () => {
   });
 
   it('a leading or doubled comma in a document', () => {
-    expect(() => compileSource('use Svc = "svc.bv" as {, \n get () -> (Integer) }\n@f = () -> 1\n')).toThrow("Unexpected ','");
-    expect(() => compileSource('use Svc = "svc.bv" as *(a: Integer) -> { get () -> (, Text) }\n@f = () -> 1\n')).toThrow("Unexpected ','");
+    expect(() => compileSource('use Svc = "./svc" as {, \n get () -> (Integer) }\n@f = () -> 1\n')).toThrow("Unexpected ','");
+    expect(() => compileSource('use Svc = "./svc" as *(a: Integer) -> { get () -> (, Text) }\n@f = () -> 1\n')).toThrow("Unexpected ','");
   });
 
   it('a stray token after a signature in an interface', () => {

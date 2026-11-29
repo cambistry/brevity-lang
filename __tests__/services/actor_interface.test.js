@@ -529,7 +529,7 @@ describe('class interface — a class named with `!`', () => {
   });
 
   // A class named with `!` has to write while constructing.
-  const SVC = 'use Svc = "svc.bv" as {\n  note. () => .\n}\n';
+  const SVC = 'use Svc = "./svc" as {\n  note. () => .\n}\n';
 
   it('the annotation is the class name without `!`', () => {
     const body = (type) => `${SVC}W! = *{\n  Svc.note...\n  @get = { return 1 }\n}\n@go! = {\n  x ${type} = W!()\n  n Integer = x.get()\n  return n\n}\n`;

@@ -18,7 +18,7 @@ const SVC_DOC = {
     instance: { public: { one: [{ re: ['Integer'], writes: false }] } },
   },
 };
-const remotes = { remotes: [{ path: 'svc.bv', service: SVC_DOC }] };
+const remotes = { remotes: [{ path: './svc', service: SVC_DOC }] };
 
 describe('a name that is not a type', () => {
   it('in an annotation', () => {
@@ -54,15 +54,15 @@ describe('a name that is not a type', () => {
   });
 
   it('through a dependency whose document doesn\'t declare it', () => {
-    expect(() => compileSource('use Svc = "svc.bv" as { n () -> (Integer) }\n@f = (p Svc::Point) -> 1\n')).toThrow("'Svc::Point' is not a type");
+    expect(() => compileSource('use Svc = "./svc" as { n () -> (Integer) }\n@f = (p Svc::Point) -> 1\n')).toThrow("'Svc::Point' is not a type");
   });
 
   it('in a constructor profile', () => {
-    expect(() => compileSource('use Svc = "svc.bv" as *(n: Nope) -> { get () -> (Integer) }\n@f = () -> 1\n')).toThrow("'Nope' is not a type");
+    expect(() => compileSource('use Svc = "./svc" as *(n: Nope) -> { get () -> (Integer) }\n@f = () -> 1\n')).toThrow("'Nope' is not a type");
   });
 
   it('in a document written here', () => {
-    expect(() => compileSource('use Svc = "svc.bv" as { n () -> (Pointt) }\n@f = () -> 1\n')).toThrow("'Pointt' is not a type");
+    expect(() => compileSource('use Svc = "./svc" as { n () -> (Pointt) }\n@f = () -> 1\n')).toThrow("'Pointt' is not a type");
   });
 });
 
@@ -76,10 +76,10 @@ describe('a type is', () => {
   it('a declared type after `of`', () => compiles('type Point(Integer)\n@f = (ps List[Point]) -> 1\n'));
   it('a class', () => compiles('C = *{ @ping = () -> 1 }\n@f = {\n  c C = C()\n  return c.ping()\n}\n'));
   it('a public class, as `@C`', () => compiles('@Pub = *{}\n@go = (p @Pub) { return 1 }\n'));
-  it('a writing class, without its `!`', () => compiles('use Log = "log.bv" as { note. () => . }\nW! = *{\n  Log.note...\n  @one = () -> 1\n}\n@f! = {\n  w W = W!()\n  return w.one()\n}\n'));
+  it('a writing class, without its `!`', () => compiles('use Log = "./log" as { note. () => . }\nW! = *{\n  Log.note...\n  @one = () -> 1\n}\n@f! = {\n  w W = W!()\n  return w.one()\n}\n'));
   it('`class`', () => compiles('C = *{\n  @peer *class | null = null\n  @f = () -> 1\n}\n@g = () -> 1\n'));
-  it('a type a dependency\'s document declares, through it', () => compiles('use Svc = "svc.bv"\n@f = (p Svc::Point) -> p.x\n', remotes));
-  it('a class a dependency\'s document declares, bare', () => compiles('use Svc = "svc.bv"\nread = (w Counter) { return w.get() }\n@f = () -> 1\n', remotes));
-  it('a type a document written here declares', () => compiles('use Svc = "svc.bv" as { type Point(x: Integer)\n  n () -> (Point) }\n@f = (p Svc::Point) -> 1\n'));
-  it('in a constructor profile', () => compiles('use Svc = "svc.bv" as *(n: Integer) -> { get () -> (Integer) }\n@f = () -> 1\n'));
+  it('a type a dependency\'s document declares, through it', () => compiles('use Svc = "./svc"\n@f = (p Svc::Point) -> p.x\n', remotes));
+  it('a class a dependency\'s document declares, bare', () => compiles('use Svc = "./svc"\nread = (w Counter) { return w.get() }\n@f = () -> 1\n', remotes));
+  it('a type a document written here declares', () => compiles('use Svc = "./svc" as { type Point(x: Integer)\n  n () -> (Point) }\n@f = (p Svc::Point) -> 1\n'));
+  it('in a constructor profile', () => compiles('use Svc = "./svc" as *(n: Integer) -> { get () -> (Integer) }\n@f = () -> 1\n'));
 });

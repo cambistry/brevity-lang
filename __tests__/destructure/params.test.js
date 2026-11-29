@@ -9,10 +9,10 @@ import { extract } from '../../index.js';
 // constants, and cells are all the same thing: addressable ops.
 //
 // Forms:
-//   *( "path.bv": (:Name) )                 single destructure
-//   *( "path.bv": (:A, :B, :C) )            multiple destructures
-//   *( "path.bv": (Local: remote) )          aliased destructure
-//   *( "path.bv": (Local: remote Type) )     aliased with type annotation
+//   *( "./path": (:Name) )                 single destructure
+//   *( "./path": (:A, :B, :C) )            multiple destructures
+//   *( "./path": (Local: remote) )          aliased destructure
+//   *( "./path": (Local: remote Type) )     aliased with type annotation
 //
 // Destructurable member kinds (all @-prefixed in the source):
 //   @fn = (args) -> result        function
@@ -34,24 +34,24 @@ describe('destructure params — single function', () => {
 
   it('single destructured function compiles', () => {
     expect(() => compileSource(`
-      use :Point = "geometry.bv"
+      use :Point = "./geometry"
 
       @go
         =
         p = Point(1, 2)
         return :p
-    `, { remotes: [{ path: 'geometry.bv', service: manifest }] })).not.toThrow();
+    `, { remotes: [{ path: './geometry', service: manifest }] })).not.toThrow();
   });
 
   it('compact single-line form compiles', () => {
     expect(() => compileSource(`
-      use :Point = "geometry.bv"
+      use :Point = "./geometry"
 
       @go
         =
         p = Point(1, 2)
         return :p
-    `, { remotes: [{ path: 'geometry.bv', service: manifest }] })).not.toThrow();
+    `, { remotes: [{ path: './geometry', service: manifest }] })).not.toThrow();
   });
 });
 
@@ -60,10 +60,10 @@ describe('destructure params — single constant', () => {
 
   it('destructured constant compiles', () => {
     expect(() => compileSource(`
-      use :MAGIC = "config.bv"
+      use :MAGIC = "./config"
 
       @go = () -> value: MAGIC as Text
-    `, { remotes: [{ path: 'config.bv', service: manifest }] })).not.toThrow();
+    `, { remotes: [{ path: './config', service: manifest }] })).not.toThrow();
   });
 });
 
@@ -72,13 +72,13 @@ describe('destructure params — single cell', () => {
 
   it('destructured cell read compiles', () => {
     expect(() => compileSource(`
-      use :count = "counter.bv"
+      use :count = "./counter"
 
       @go
         =
         n Integer = count
         return :n
-    `, { remotes: [{ path: 'counter.bv', service: manifest }] })).not.toThrow();
+    `, { remotes: [{ path: './counter', service: manifest }] })).not.toThrow();
   });
 });
 
@@ -102,25 +102,25 @@ describe('destructure params — multiple members', () => {
 
   it('multiple destructured functions compile', () => {
     expect(() => compileSource(`
-      use :Element, :div, :p = "dom.bv"
+      use :Element, :div, :p = "./dom"
 
       @render
         =
         d = div()
         para = p()
         return :d
-    `, { remotes: [{ path: 'dom.bv', service: domDocument }] })).not.toThrow();
+    `, { remotes: [{ path: './dom', service: domDocument }] })).not.toThrow();
   });
 
   it('mixed function, constant, and cell destructures compile', () => {
     expect(() => compileSource(`
-      use :greet, :VERSION, :count = "service.bv"
+      use :greet, :VERSION, :count = "./service"
 
       @go
         =
         msg Text = greet("world")
         return :msg
-    `, { remotes: [{ path: 'service.bv', service: mixedManifest }] })).not.toThrow();
+    `, { remotes: [{ path: './service', service: mixedManifest }] })).not.toThrow();
   });
 });
 
@@ -142,43 +142,43 @@ describe('destructure params — aliasing', () => {
 
   it('aliased destructure compiles', () => {
     expect(() => compileSource(`
-      use create: fn = "service.bv"
+      use create: fn = "./service"
 
       @go
         =
         result = fn()
         return :result
-    `, { remotes: [{ path: 'service.bv', service: manifest }] })).not.toThrow();
+    `, { remotes: [{ path: './service', service: manifest }] })).not.toThrow();
   });
 
   it('aliased destructure with type annotation compiles', () => {
     expect(() => compileSource(`
-      use CONFIG: cfg Text = "service.bv"
+      use CONFIG: cfg Text = "./service"
 
       @go = () -> value: cfg
-    `, { remotes: [{ path: 'service.bv', service: manifest }] })).not.toThrow();
+    `, { remotes: [{ path: './service', service: manifest }] })).not.toThrow();
   });
 
   it('multiple aliased destructures compile', () => {
     expect(() => compileSource(`
-      use Func: fn, CONFIG: cfg Text = "service.bv"
+      use Func: fn, CONFIG: cfg Text = "./service"
 
       @go
         =
         result = fn()
         return :result
-    `, { remotes: [{ path: 'service.bv', service: manifest }] })).not.toThrow();
+    `, { remotes: [{ path: './service', service: manifest }] })).not.toThrow();
   });
 
   it('mixed bare and aliased destructures compile', () => {
     expect(() => compileSource(`
-      use :Point, Scale: scale Integer = "service.bv"
+      use :Point, Scale: scale Integer = "./service"
 
       @go
         =
         p = Point(1, 2)
         return :p
-    `, { remotes: [{ path: 'service.bv', service: manifest }] })).not.toThrow();
+    `, { remotes: [{ path: './service', service: manifest }] })).not.toThrow();
   });
 });
 
@@ -190,15 +190,15 @@ describe('destructure params — unclaimed source', () => {
       public: { greet: [{ args: [{ name: 'Text' }], re: [{ greeting: 'Text' }], writes: false }] },
     };
     expect(() => compileSource(`
-      use :greet = "service.bv"
+      use :greet = "./service"
 
       @go = () -> 1
-    `, { remotes: [{ path: 'service.bv', service: manifest }] })).not.toThrow();
+    `, { remotes: [{ path: './service', service: manifest }] })).not.toThrow();
   });
 
   it('without a document, throws', () => {
     expect(() => compileSource(`
-      use :Point = "geometry.bv"
+      use :Point = "./geometry"
 
       @go = () -> 1
     `)).toThrow(/has no type/);
@@ -210,7 +210,7 @@ describe('destructure params — unclaimed source', () => {
 describe('destructure params — requires interface', () => {
   it('bare * without remotes throws', () => {
     expect(() => compileSource(`
-      use :Point = "geometry.bv"
+      use :Point = "./geometry"
 
       @go
         =
@@ -221,7 +221,7 @@ describe('destructure params — requires interface', () => {
 
   it('multiple destructures without remotes throws', () => {
     expect(() => compileSource(`
-      use :greet, :VERSION = "service.bv"
+      use :greet, :VERSION = "./service"
 
       @go = () -> 1
     `)).toThrow(/has no type/);
@@ -229,7 +229,7 @@ describe('destructure params — requires interface', () => {
 
   it('aliased destructure without remotes throws', () => {
     expect(() => compileSource(`
-      use Func: fn = "service.bv"
+      use Func: fn = "./service"
 
       @go = () -> 1
     `)).toThrow(/has no type/);
@@ -241,7 +241,7 @@ describe('destructure params — requires interface', () => {
 describe('destructure params — inline interface', () => {
   it('destructure with explicit inline interface compiles', () => {
     expect(() => compileSource(`
-      use :greet = "greeter.bv" as {
+      use :greet = "./greeter" as {
         greet (name: Text) -> (greeting: Text)
       }
 
@@ -260,32 +260,32 @@ describe('destructure params — inline interface', () => {
 describe('destructure params — extraction', () => {
   it('single destructure renders in iface.params (key only; the destructure is a binding)', () => {
     const { interface: iface } = extract(`
-      use :Point = "geometry.bv"
+      use :Point = "./geometry"
     `);
-    expect(iface.params).toBe('(\n  "geometry.bv":\n)');
+    expect(iface.params).toBe('(\n  "./geometry":\n)');
   });
 
   it('multiple destructures render in iface.params', () => {
     const { interface: iface } = extract(`
-      use :Element, :div, :p = "dom.bv"
+      use :Element, :div, :p = "./dom"
     `);
-    expect(iface.params).toContain('dom.bv');
+    expect(iface.params).toContain('./dom');
   });
 
   it('aliased destructure renders in iface.params', () => {
     const { interface: iface } = extract(`
-      use Func: fn, CONFIG: cfg Text = "service.bv"
+      use Func: fn, CONFIG: cfg Text = "./service"
     `);
-    expect(iface.params).toContain('service.bv');
+    expect(iface.params).toContain('./service');
   });
 
   it('destructured member appears in constructor block with qualified path', () => {
     const { interface: iface } = extract(`
-      use :Point = "geometry.bv"
+      use :Point = "./geometry"
 
       @go = (p Point) -> p
     `);
-    expect(iface.service.public.go).toEqual([{ args: ['geometry.bv:Point'], re: ['geometry.bv:Point'], writes: false }]);
+    expect(iface.service.public.go).toEqual([{ args: ['./geometry:Point'], re: ['./geometry:Point'], writes: false }]);
   });
 });
 
@@ -301,7 +301,7 @@ describe('destructure params — outgoing messages', () => {
 
   it('destructured function call sends message to source service', async () => {
     const compiled = await compileActor(`
-      use :greet = "greeter.bv"
+      use :greet = "./greeter"
 
       @go
         =
@@ -309,7 +309,7 @@ describe('destructure params — outgoing messages', () => {
         =
         :greeting Text = greet(name: name)
         return :greeting
-    `, { compileOptions: { remotes: [{ path: 'greeter.bv', service: manifest }] } });
+    `, { compileOptions: { remotes: [{ path: './greeter', service: manifest }] } });
 
     const actor = await compiled.spawn();
     await actor.sendAsync({ id: '1', op: [[{ name: 'Alice' }], 'go'], from: 'caller', 'ty': [[{ name: 'Text' }]] });
@@ -323,10 +323,10 @@ describe('destructure params — outgoing messages', () => {
 
   it('destructured silent call sends message to source service', async () => {
     const compiled = await compileActor(`
-      use :ping. = "greeter.bv"
+      use :ping. = "./greeter"
 
       @go. = { ping... }
-    `, { compileOptions: { remotes: [{ path: 'greeter.bv', service: manifest }] } });
+    `, { compileOptions: { remotes: [{ path: './greeter', service: manifest }] } });
 
     const actor = await compiled.spawn();
     await actor.sendAsync({ id: '1', op: 'go.', from: 'caller' });
@@ -343,7 +343,7 @@ describe('destructure params — full roundtrip', () => {
 
   it('destructured function: call out, mock response, return to caller', async () => {
     const compiled = await compileActor(`
-      use :greet = "greeter.bv"
+      use :greet = "./greeter"
 
       @hello
         =
@@ -351,7 +351,7 @@ describe('destructure params — full roundtrip', () => {
         =
         :greeting Text = greet(name: name)
         return :greeting
-    `, { compileOptions: { remotes: [{ path: 'greeter.bv', service: manifest }] } });
+    `, { compileOptions: { remotes: [{ path: './greeter', service: manifest }] } });
 
     const actor = await compiled.spawn();
     await actor.sendAsync({ id: '42', op: [[{ name: 'Alice' }], 'hello'], from: 'caller', 'ty': [[{ name: 'Text' }]] });
@@ -382,8 +382,8 @@ describe('destructure params — full roundtrip', () => {
 describe('destructure params — validation', () => {
   it('rejects duplicate destructure names across deps', () => {
     expect(() => compileSource(`
-      use :foo = "a.bv"
-      use :foo = "b.bv"
+      use :foo = "./a"
+      use :foo = "./b"
 
       @go = () -> 1
     `)).toThrow();
@@ -391,7 +391,7 @@ describe('destructure params — validation', () => {
 
   it('bare * without remotes rejects even with destructures', () => {
     expect(() => compileSource(`
-      use :greet = "service.bv"
+      use :greet = "./service"
       @go = () -> 1
     `)).toThrow(/has no type/);
   });
@@ -410,7 +410,7 @@ describe('destructure params — uniform addressable ops', () => {
 
   it('function, constant, and cell are all callable as ops', async () => {
     const compiled = await compileActor(`
-      use :greet, :VERSION, :count = "service.bv"
+      use :greet, :VERSION, :count = "./service"
 
       @useFunction
         =
@@ -428,7 +428,7 @@ describe('destructure params — uniform addressable ops', () => {
         =
         n Integer = count
         return value: n
-    `, { compileOptions: { remotes: [{ path: 'service.bv', service: manifest }] } });
+    `, { compileOptions: { remotes: [{ path: './service', service: manifest }] } });
 
     const actor = await compiled.spawn();
 

@@ -63,7 +63,7 @@ fields it is a compile error; of an Object, it fails where it runs:
 Dependency headers can destructure public members from a remote service:
 
 ```brevity
-use :Point = "geometry.bv"
+use :Point = "./geometry"
 
 @go
   =
@@ -74,19 +74,19 @@ use :Point = "geometry.bv"
 Multiple members:
 
 ```brevity
-use :Element, :div, :p = "dom.bv"
+use :Element, :div, :p = "./dom"
 ```
 
 Aliased member:
 
 ```brevity
-use create: fn = "service.bv"
+use create: fn = "./service"
 ```
 
 Aliased with type annotation:
 
 ```brevity
-use CONFIG: cfg Text = "service.bv"
+use CONFIG: cfg Text = "./service"
 ```
 
 ## Interface Requirement

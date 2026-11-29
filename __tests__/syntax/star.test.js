@@ -429,7 +429,7 @@ describe('public class @Cls = *(...) {...}', () => {
 describe('service coercion — `as *(...)`', () => {
   it('Coerced = Alias as *(p: Type) -> { iface }', () => {
     expect(() => compileSource(`
-      use Thing = "thing.bv"
+      use Thing = "./thing"
 
       Coerced = Thing as *(a: Integer) -> { get () -> (value: Integer) }
       @test = () -> 1
@@ -461,7 +461,7 @@ describe('file-level header — lineal', () => {
 
   it('inline manifest class: (Alias) *(p: Type) -> { iface }', () => {
     expect(() => compileSource(`
-      use Thing = "thing.bv" as *(a: Integer) -> { get () -> (value: Integer) }
+      use Thing = "./thing" as *(a: Integer) -> { get () -> (value: Integer) }
       use start Integer = start
 
       t = Thing(a: start)
@@ -493,14 +493,14 @@ describe('hard error — old `<...>` syntax', () => {
   });
 
   it('rejects file-level <...> header with deps', () => {
-    expect(() => compileSource('<\n  "thing.bv": Thing #\n>\n=\n\n@test = () -> 1\n')).toThrow();
+    expect(() => compileSource('<\n  "./thing": Thing #\n>\n=\n\n@test = () -> 1\n')).toThrow();
   });
 
   it('rejects old service coercion as *(p: Type)', () => {
     // Build with concatenation so the conversion script can't rewrite the
     // literal old-syntax fixture.
     const oldAsClause = 'as ' + '<' + ':a Integer' + '>';
-    expect(() => compileSource(`*\n  "thing.bv": Thing #\n*\n\nCoerced = Thing ${oldAsClause} -> { get: () -> (value: Integer) }\n@test = () -> 1\n`)).toThrow();
+    expect(() => compileSource(`*\n  "./thing": Thing #\n*\n\nCoerced = Thing ${oldAsClause} -> { get: () -> (value: Integer) }\n@test = () -> 1\n`)).toThrow();
   });
 });
 
@@ -535,7 +535,7 @@ describe('the star after the params', () => {
 
   it('a constructor profile', () => {
     expect(() => compileSource(`
-      use Thing = "thing.bv" as (a: Integer) -> *{ get () -> (value: Integer) }
+      use Thing = "./thing" as (a: Integer) -> *{ get () -> (value: Integer) }
       @go = () -> 1
     `)).toThrow();
   });

@@ -19,9 +19,9 @@ const script = `
     return n
   }
 
-  use Svc = "svc.bv" as { n () -> (Integer) }
-  use Log = "log.bv" as { note. (Text) => . }
-  use Svc = "svc.bv" as { n () -> (Integer) }
+  use Svc = "./svc" as { n () -> (Integer) }
+  use Log = "./log" as { note. (Text) => . }
+  use Svc = "./svc" as { n () -> (Integer) }
 
   count *Integer = 0
 
@@ -49,8 +49,8 @@ describe('use', () => {
   it('a name declared below is visible above it', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'early', from: 'c' } },
-      { output: { id: '1', op: 'n', to: 'svc.bv' } },
-      { input: { id: '1', re: [7], ty: ['Integer'], from: 'svc.bv' } },
+      { output: { id: '1', op: 'n', to: './svc' } },
+      { input: { id: '1', re: [7], ty: ['Integer'], from: './svc' } },
       { output: { id: '1', re: [7], ty: ['Integer'], to: 'c' } },
     );
   });
@@ -58,7 +58,7 @@ describe('use', () => {
   it('a second binding', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'logged.', from: 'c' } },
-      { output: { id: '1', op: [['hi'], 'note.'], ty: [['Text']], to: 'log.bv' } },
+      { output: { id: '1', op: [['hi'], 'note.'], ty: [['Text']], to: './log' } },
     );
   });
 
@@ -106,7 +106,7 @@ describe('use — the manifest', () => {
     ['use d Div = HTML::div', 'use div: d Div = HTML', [dep('HTML', { destructures: [{ local: 'd', remote: 'div', typeEnc: 'Div' }] })]],
     ['use :div, :span, p: para = HTML', 'use (:div, :span, p: para) = HTML',
       [dep('HTML', { destructures: [member('div'), member('span'), member('para', 'p')] })]],
-    ['use Svc = "svc.bv"', 'use Svc = \'svc.bv\'', [dep('Svc', { path: 'svc.bv' })]],
+    ['use Svc = "./svc"', 'use Svc = \'./svc\'', [dep('Svc', { path: './svc' })]],
     ['use limit Integer = limit', 'use limit = limit as Integer', [{ type: 'FileParam', name: 'limit', paramTypeEnc: 'Integer', positional: false }]],
     ['use n Integer = size', 'use n = size as Integer', [{ type: 'FileParam', name: 'n', key: 'size', paramTypeEnc: 'Integer', positional: false }]],
     ['use slot *Integer = slot', 'use slot Integer = slot', [{ type: 'FileParam', name: 'slot', paramTypeEnc: 'Integer', positional: false }]],
@@ -139,7 +139,7 @@ describe('use — the manifest', () => {
   });
 
   it('the same source under two names is two bindings', () => {
-    expect(deps('use A = "svc.bv"\nuse B = "svc.bv"')).toEqual([dep('A', { path: 'svc.bv' }), dep('B', { path: 'svc.bv' })]);
+    expect(deps('use A = "./svc"\nuse B = "./svc"')).toEqual([dep('A', { path: './svc' }), dep('B', { path: './svc' })]);
     expect(deps('use a = HTML::div\nuse b = HTML::div')).toEqual([dep('HTML', { destructures: [member('a', 'div'), member('b', 'div')] })]);
   });
 
@@ -150,17 +150,17 @@ describe('use — the manifest', () => {
   });
 
   it('`as` claims the shape: an interface, a constructor profile', () => {
-    expect(deps('use Svc = "svc.bv" as { n () -> (Integer) }')).toEqual([
-      dep('Svc', { path: 'svc.bv', interface: '{\n  n () -> (Integer)\n}', interfaceDoc: expect.any(Object) }),
+    expect(deps('use Svc = "./svc" as { n () -> (Integer) }')).toEqual([
+      dep('Svc', { path: './svc', interface: '{\n  n () -> (Integer)\n}', interfaceDoc: expect.any(Object) }),
     ]);
-    expect(deps('use Svc = "svc.bv" as {\n  n () -> (Integer)\n}')).toEqual(deps('use Svc = "svc.bv" as { n () -> (Integer) }'));
-    expect(deps('use Thing = "thing.bv" as *(a: Integer) -> { get () -> (Integer) }')).toEqual([
-      dep('Thing', { path: 'thing.bv', interface: '{\n  get () -> (Integer)\n}', interfaceDoc: expect.any(Object), constructorParams: [{ name: 'a', typeEnc: 'Integer', positional: false }], constructorArrow: '->' }),
+    expect(deps('use Svc = "./svc" as {\n  n () -> (Integer)\n}')).toEqual(deps('use Svc = "./svc" as { n () -> (Integer) }'));
+    expect(deps('use Thing = "./thing" as *(a: Integer) -> { get () -> (Integer) }')).toEqual([
+      dep('Thing', { path: './thing', interface: '{\n  get () -> (Integer)\n}', interfaceDoc: expect.any(Object), constructorParams: [{ name: 'a', typeEnc: 'Integer', positional: false }], constructorArrow: '->' }),
     ]);
   });
 
   it('an unclaimed destructure of a source', () => {
-    expect(deps('use :em, ... = "html.bv"')).toEqual([dep('html.bv', { destructures: [member('em'), { spread: true }] })]);
+    expect(deps('use :em, ... = "./html"')).toEqual([dep('./html', { destructures: [member('em'), { spread: true }] })]);
   });
 
   it('a discard in a destructure', () => {
@@ -168,9 +168,9 @@ describe('use — the manifest', () => {
   });
 
   it('`use` in a whole-file actor { … }', () => {
-    const wrapped = extract('actor {\n  use document\n  use Svc = "svc.bv"\n  @get = () -> 1\n}\n');
+    const wrapped = extract('actor {\n  use document\n  use Svc = "./svc"\n  @get = () -> 1\n}\n');
     expect(wrapped.ast.fileKind).toBe('singleton');
-    expect(wrapped.ast.dependencies).toEqual(deps('use document\nuse Svc = "svc.bv"'));
+    expect(wrapped.ast.dependencies).toEqual(deps('use document\nuse Svc = "./svc"'));
   });
 });
 
@@ -245,7 +245,7 @@ describe('use — errors', () => {
     expect(() => compileSource(`
       use
       @get = () -> 1
-    `)).toThrow(`'use' takes a binding or names: 'use HTML', 'use Svc = "svc.bv"'`);
+    `)).toThrow(`'use' takes a binding or names: 'use HTML', 'use Svc = "./svc"'`);
   });
 
   it('a shorthand whose last segment is quoted', () => {
@@ -264,8 +264,8 @@ describe('use — errors', () => {
   });
 
   it('a shape claimed twice', () => {
-    expect(() => compileSource(`use Lib Thing = "lib.bv" as { n () -> (Integer) }\n@get = () -> 1\n`))
-      .toThrow(`'use Lib Thing = "lib.bv" as { n () -> (Integer) }' claims its shape twice`);
+    expect(() => compileSource(`use Lib Thing = "./lib" as { n () -> (Integer) }\n@get = () -> 1\n`))
+      .toThrow(`'use Lib Thing = "./lib" as { n () -> (Integer) }' claims its shape twice`);
   });
 
   it('a source of three segments', () => {
@@ -274,8 +274,8 @@ describe('use — errors', () => {
   });
 
   it('a value from a quoted source', () => {
-    expect(() => compileSource(`use n Integer = "a.bv"\n@get = () -> n\n`))
-      .toThrow(`'use n Integer = "a.bv"': a value's source is a name, not '"a.bv"'`);
+    expect(() => compileSource(`use n Integer = "./a"\n@get = () -> n\n`))
+      .toThrow(`'use n Integer = "./a"': a value's source is a name, not '"./a"'`);
   });
 
   it('a whole-file actor { … } after a `use`', () => {
@@ -291,9 +291,9 @@ describe('use — errors', () => {
     expect(() => compileSource(`
       *
         n Integer
-        "svc.bv": Svc
+        "./svc": Svc
       *
       @get = () -> n
-    `)).toThrow(`A '*' file header is a factory's params and takes no DI ('"svc.bv"') — declare DI with 'use' in the constructor body`);
+    `)).toThrow(`A '*' file header is a factory's params and takes no DI ('"./svc"') — declare DI with 'use' in the constructor body`);
   });
 });

@@ -92,7 +92,7 @@ describe("file scalar params — compilation", () => {
   it("scalar params mixed with constructor DI in same header compile", () => {
     expect(() =>
       compileSource(`
-      use Thing = "thing.bv" as *(a: Integer) -> { get () -> (value: Integer) }
+      use Thing = "./thing" as *(a: Integer) -> { get () -> (value: Integer) }
       use start Integer = start
 
       t = Thing(a: start)

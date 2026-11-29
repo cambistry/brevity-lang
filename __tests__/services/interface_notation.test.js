@@ -263,7 +263,7 @@ describe('service document — emitted form', () => {
 });
 
 describe('props and cells — validation', () => {
-  const remote = (iface, body) => compileSrc(`use Remote = "remote.bv" as ${iface}\n${body}\n`);
+  const remote = (iface, body) => compileSrc(`use Remote = "./remote" as ${iface}\n${body}\n`);
 
   it('a prop can be read', () => {
     expect(() => remote('{ count Integer }', '@go = { n Integer = Remote.count(); return n }')).not.toThrow();
@@ -338,7 +338,7 @@ describe('props and cells — validation', () => {
 describe('constructor profiles in source', () => {
   it('header dependency: (Alias) *(params) -> { iface }, arrow optional', () => {
     for (const arrow of ['-> ', '']) {
-      const { ast } = extract(`use Thing = "thing.bv" as *(a: Integer) ${arrow}{ get () -> (value: Integer) }\n@go = () -> 1\n`);
+      const { ast } = extract(`use Thing = "./thing" as *(a: Integer) ${arrow}{ get () -> (value: Integer) }\n@go = () -> 1\n`);
       const dep = ast.dependencies[0];
       expect(dep.constructorParams).toEqual([expect.objectContaining({ name: 'a', typeEnc: 'Integer' })]);
       expect(parseInterface(dep.interface).get).toHaveLength(1);
@@ -347,7 +347,7 @@ describe('constructor profiles in source', () => {
 
   it('header dependency in a whole-file actor { … }', () => {
     expect(() => compileSrc(`actor {
-  use Thing = "thing.bv" as *(a: Integer) -> { get () -> (value: Integer) }
+  use Thing = "./thing" as *(a: Integer) -> { get () -> (value: Integer) }
   t = Thing(a: 1)
   @go = { :value Integer = t.get(); return :value }
 }
@@ -355,7 +355,7 @@ describe('constructor profiles in source', () => {
   });
 
   it('header dependency: multi-line iface with a nested constructor body', () => {
-    const { ast } = extract(`use Lib = "lib.bv" as {
+    const { ast } = extract(`use Lib = "./lib" as {
   type Point(Integer, Integer)
   Counter *(start: Integer) -> {
     get () -> (value: Integer)
@@ -372,7 +372,7 @@ describe('constructor profiles in source', () => {
   });
 
   it('coercion: x = Dep as *(params) -> { iface }', () => {
-    expect(() => compileSrc(`use Thing = "thing.bv"
+    expect(() => compileSrc(`use Thing = "./thing"
 Coerced = Thing as *(a: Integer) -> { get () -> (value: Integer) }
 @go = () -> 1
 `)).not.toThrow();

@@ -8,11 +8,11 @@ import { split, join, quote, isRelative, under, resolve, mapBracketed } from '..
 
 describe('split and join', () => {
   it.each([
-    ['factory.bv:s:get', ['factory.bv', 's', 'get']],
+    ['./factory:s:get', ['./factory', 's', 'get']],
     [':Box:1', [null, 'Box', '1']],
     [':', [null]],
     ['file/with spaces/:Name', ['file/with spaces/', 'Name']],
-    ['My Notes.bv:x', ['My Notes.bv', 'x']],
+    ['My ./Notes:x', ['My ./Notes', 'x']],
     ["'bluster://n1':inbox", ['bluster://n1', 'inbox']],
     ["'host:8080'", ['host:8080']],
     ["'it''s:here'", ["it's:here"]],
@@ -73,7 +73,7 @@ it('join refuses self after the head', () => {
 });
 
 it('quoting a token with a space is invalid', () => {
-  expect(() => split("main:'My Notes.bv'")).toThrow(/quoted but needn't be/);
+  expect(() => split("main:'My ./Notes'")).toThrow(/quoted but needn't be/);
 });
 
 describe('isRelative', () => {
@@ -119,15 +119,15 @@ describe('translation', () => {
   });
 
   it.each([
-    [':', 'app.bv', 'app.bv'],
-    [':x', 'app.bv', 'app.bv:x'],
-    [':Box:1:tally', 'my app.bv', 'my app.bv:Box:1:tally'],
+    [':', './app', './app'],
+    [':x', './app', './app:x'],
+    [':Box:1:tally', 'my ./app', 'my ./app:Box:1:tally'],
     [':x', "'bluster://n1'", "'bluster://n1':x"],
-    ['@foreign:x', 'app.bv', '@foreign:x'],
-    ['.hidden.file:x', 'app.bv', '.hidden.file:x'],
-    ['#tag:x', 'app.bv', '#tag:x'],
-    ['@:xyz', 'app.bv', '@:xyz'],
-    [":'a:b':x", 'my app.bv', "my app.bv:'a:b':x"],
+    ['@foreign:x', './app', '@foreign:x'],
+    ['.hidden.file:x', './app', '.hidden.file:x'],
+    ['#tag:x', './app', '#tag:x'],
+    ['@:xyz', './app', '@:xyz'],
+    [":'a:b':x", 'my ./app', "my ./app:'a:b':x"],
   ])('resolve: %s at %s', (address, self, translated) => {
     expect(resolve(address, self)).toBe(translated);
   });

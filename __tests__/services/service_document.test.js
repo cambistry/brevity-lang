@@ -8,7 +8,7 @@ import { extract } from '../../index.js';
 describe('the service document', () => {
   it('lists every op at every address', () => {
     const { interface: iface } = extract(`
-      use Widget = "widget.bv" as { total () ~> (Integer) }
+      use Widget = "./widget" as { total () ~> (Integer) }
       type Point(Integer, y: Integer)
       @val = 100
       @origin = Point(0, y: 0)
@@ -141,12 +141,12 @@ describe('the service document', () => {
 
   it('a type reached through another service is its address there', () => {
     const { interface: iface } = extract(`
-      use Geo = "geo.bv"
+      use Geo = "./geo"
       @p = (q Geo::Point) -> q
     `);
     expect(iface.service).toEqual({
       public: {
-        p: [{ args: ['geo.bv:Point'], re: ['geo.bv:Point'], writes: false }],
+        p: [{ args: ['./geo:Point'], re: ['./geo:Point'], writes: false }],
       },
     });
   });

@@ -162,7 +162,7 @@ describe('a protected cell', () => {
 // picks the wire form from the service document.
 describe('a caller reads, subscribes to and sets what the document declares', () => {
   const script = `
-    use Remote = "remote.bv" as {
+    use Remote = "./remote" as {
       count Integer
       seen &Integer
       slot *Integer
@@ -183,7 +183,7 @@ describe('a caller reads, subscribes to and sets what the document declares', ()
     await createActor(script, {
       expects: [
         { input: { id: '1', op: 'readProp', from: 'c' } },
-        { output: expect.objectContaining({ op: 'count', to: 'remote.bv' }) },
+        { output: expect.objectContaining({ op: 'count', to: './remote' }) },
       ],
     });
   });
@@ -192,7 +192,7 @@ describe('a caller reads, subscribes to and sets what the document declares', ()
     await createActor(script, {
       expects: [
         { input: { id: '1', op: 'readSeen', from: 'c' } },
-        { output: expect.objectContaining({ op: '$get', to: 'remote.bv:seen' }) },
+        { output: expect.objectContaining({ op: '$get', to: './remote:seen' }) },
       ],
     });
   });
@@ -201,7 +201,7 @@ describe('a caller reads, subscribes to and sets what the document declares', ()
     await createActor(script, {
       expects: [
         { input: { id: '1', op: 'readSlot', from: 'c' } },
-        { output: expect.objectContaining({ op: '$get', to: 'remote.bv:slot' }) },
+        { output: expect.objectContaining({ op: '$get', to: './remote:slot' }) },
       ],
     });
   });
@@ -210,7 +210,7 @@ describe('a caller reads, subscribes to and sets what the document declares', ()
     await createActor(script, {
       expects: [
         { input: { id: '1', op: 'watchSeen.', from: 'c' } },
-        { output: expect.objectContaining({ op: '$sub', to: 'remote.bv:seen' }) },
+        { output: expect.objectContaining({ op: '$sub', to: './remote:seen' }) },
       ],
     });
   });
@@ -219,7 +219,7 @@ describe('a caller reads, subscribes to and sets what the document declares', ()
     await createActor(script, {
       expects: [
         { input: { id: '1', op: 'watchSlot.', from: 'c' } },
-        { output: expect.objectContaining({ op: '$sub', to: 'remote.bv:slot' }) },
+        { output: expect.objectContaining({ op: '$sub', to: './remote:slot' }) },
       ],
     });
   });
@@ -228,7 +228,7 @@ describe('a caller reads, subscribes to and sets what the document declares', ()
     await createActor(script, {
       expects: [
         { input: { id: '1', op: 'watchSum.', from: 'c' } },
-        { output: expect.objectContaining({ op: [[{ a: 2 }], '$sub'], to: 'remote.bv:sum' }) },
+        { output: expect.objectContaining({ op: [[{ a: 2 }], '$sub'], to: './remote:sum' }) },
       ],
     });
   });
@@ -237,7 +237,7 @@ describe('a caller reads, subscribes to and sets what the document declares', ()
     await createActor(script, {
       expects: [
         { input: { id: '1', op: 'setSlot.', from: 'c' } },
-        { output: expect.objectContaining({ op: [[5], '$set'], to: 'remote.bv:slot' }) },
+        { output: expect.objectContaining({ op: [[5], '$set'], to: './remote:slot' }) },
       ],
     });
   });

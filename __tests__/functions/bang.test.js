@@ -827,7 +827,7 @@ describe('a `!` function by name', () => {
     });
 
     it('rejects one in a doc param', () => {
-      expect(() => compileSource(`use Svc = "svc.bv" as *() -> { run (f: () -> ()) -> (n: Integer) }\n${FILE}@go! = {\n  s = Svc()\n  :n Integer = s.run(f: &bump!)\n  return :n\n}\n`)).toThrow(rejected);
+      expect(() => compileSource(`use Svc = "./svc" as *() -> { run (f: () -> ()) -> (n: Integer) }\n${FILE}@go! = {\n  s = Svc()\n  :n Integer = s.run(f: &bump!)\n  return :n\n}\n`)).toThrow(rejected);
     });
 
     it('accepts a read-only function', () => {
@@ -966,7 +966,7 @@ describe('effect arrows in signatures', () => {
 
   it('a claim spreads: a function reading a `~>` gets `~>` in its own doc', () => {
     const { interface: doc } = compileSource(`
-      use Svc = "svc.bv" as *() -> { guess () ~> (n: Integer) }
+      use Svc = "./svc" as *() -> { guess () ~> (n: Integer) }
       s = Svc()
       helper = {
         :n Integer = s.guess()
@@ -1144,7 +1144,7 @@ describe('effect enforcement', () => {
   });
 
   describe('calling a `~>`', () => {
-    const SVC = 'use Svc = "svc.bv" as *() -> { guess () ~> (n: Integer) }\ns = Svc()\n';
+    const SVC = 'use Svc = "./svc" as *() -> { guess () ~> (n: Integer) }\ns = Svc()\n';
     const reads = '  :n Integer = s.guess()\n  x Integer = n\n';
 
     it('a `!` function may rest on it alone', () => {
@@ -1161,7 +1161,7 @@ describe('effect enforcement', () => {
 
     it('a claim crosses classes and locals, until nothing changes', () => {
       const { interface: doc } = compileSource(`
-        use Svc = "svc.bv" as *() -> {
+        use Svc = "./svc" as *() -> {
           guess () ~> (n: Integer)
           sure () -> (n: Integer)
         }
@@ -1298,7 +1298,7 @@ describe('effect enforcement', () => {
     `;
     const body = (lines) => `${CLASSES}\n@go! = (c C) {\n  a <- 0\n  ${lines}\n}\n`;
     const service = '{ take (f: () -> ()) -> (n: Integer)\n pos (() -> ()) -> (n: Integer)\n give (f: () => ()) => self }';
-    const remote = (lines) => `use Svc = "svc.bv" as *() -> ${service}\na *Integer = 0\n@go! = {\n  a <- 0\n  s = Svc()\n  ${lines}\n}\n`;
+    const remote = (lines) => `use Svc = "./svc" as *() -> ${service}\na *Integer = 0\n@go! = {\n  a <- 0\n  s = Svc()\n  ${lines}\n}\n`;
 
     it.each([
       ['a type field', `r = R(f: ${WRITER}, g!: () -> { a <- 2 })`],
@@ -1388,13 +1388,13 @@ describe('effect enforcement', () => {
   });
 
   it('a file constructor\'s alias and arrow must agree', () => {
-    expect(() => compileSource('use Widget = "w.bv" as *(a: Integer) => { get () -> (n: Integer) }\n@go = { return 1 }\n')).toThrow(/alias must be 'Widget!'/);
-    expect(() => compileSource('use Widget! = "w.bv" as *(a: Integer) -> { get () -> (n: Integer) }\n@go = { return 1 }\n')).toThrow(/can't carry '!'/);
+    expect(() => compileSource('use Widget = "./w" as *(a: Integer) => { get () -> (n: Integer) }\n@go = { return 1 }\n')).toThrow(/alias must be 'Widget!'/);
+    expect(() => compileSource('use Widget! = "./w" as *(a: Integer) -> { get () -> (n: Integer) }\n@go = { return 1 }\n')).toThrow(/can't carry '!'/);
   });
 });
 
 describe('a fresh actor writes only itself — validation', () => {
-  const SVC = 'use Svc = "svc.bv" as {\n  ping! () => self\n  Thing *() -> { poke! () => self }\n}\n';
+  const SVC = 'use Svc = "./svc" as {\n  ping! () => self\n  Thing *() -> { poke! () => self }\n}\n';
   const W = (body) => `${SVC}W = *{\n  n *Integer = 0\n  @hit! = { ${body} }\n}\n`;
 
   it('a call that writes only the fresh actor isn\'t a write', () => {
@@ -1503,7 +1503,7 @@ describe('untracked', () => {
 describe('chained calls', () => {
   // A class named with `!` writes while constructing: here it tells `Svc`.
   const script = `
-    use Svc = "svc.bv" as {
+    use Svc = "./svc" as {
       note. () => .
     }
 
@@ -1679,7 +1679,7 @@ describe('chained calls', () => {
   it('an actor of a class named with `!` is annotated without the `!`', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'bangClassAnnotated!', from: 'c' } },
-      { output: expect.objectContaining({ op: 'note.', to: 'svc.bv' }) },
+      { output: expect.objectContaining({ op: 'note.', to: './svc' }) },
       { output: { id: '1', re: [3], 'ty': ['Integer'], to: 'c' } },
     );
   });
@@ -1687,7 +1687,7 @@ describe('chained calls', () => {
   it('a subclass inherits from a class named with `!`', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'bangSuper!', from: 'c' } },
-      { output: expect.objectContaining({ op: 'note.', to: 'svc.bv' }) },
+      { output: expect.objectContaining({ op: 'note.', to: './svc' }) },
       { output: { id: '1', re: [11], 'ty': ['Integer'], to: 'c' } },
     );
   });
@@ -1695,7 +1695,7 @@ describe('chained calls', () => {
   it('a class named with `!` is constructed and chains on the new actor', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'bangClass!', from: 'c' } },
-      { output: expect.objectContaining({ op: 'note.', to: 'svc.bv' }) },
+      { output: expect.objectContaining({ op: 'note.', to: './svc' }) },
       { output: { id: '1', re: [2], 'ty': ['Integer'], to: 'c' } },
     );
   });
@@ -1722,7 +1722,7 @@ describe('chained calls', () => {
 
 describe('chained calls through a remote', () => {
   const source = `
-    use Thing = "thing.bv" as *(a: Integer) -> {
+    use Thing = "./thing" as *(a: Integer) -> {
       inc! (Integer) => self
       total () -> (value: Integer)
     }
@@ -1735,14 +1735,14 @@ describe('chained calls through a remote', () => {
 
   it('the next call goes to the address in `ty`', async () => {
     const actor = await createActor(source, {
-      expects: [{ output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: 'thing.bv' }) }],
+      expects: [{ output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: './thing' }) }],
     });
     await expectActorBehavior(actor,
-      { input: { id: '1', re: ['#<thing.bv:1>'], 'ty': ['thing.bv'], from: 'thing.bv' } },
+      { input: { id: '1', re: ['#<./thing:1>'], 'ty': ['./thing'], from: './thing' } },
       { input: { id: '99', op: 'go!', from: 'caller' } },
-      { output: expect.objectContaining({ op: [[2], 'inc!'], to: 'thing.bv:1' }) },
-      { input: { id: '2', re: ['#<thing.bv:9>'], 'ty': ['thing.bv'] } },
-      { output: expect.objectContaining({ op: 'total', to: 'thing.bv:9' }) },
+      { output: expect.objectContaining({ op: [[2], 'inc!'], to: './thing:1' }) },
+      { input: { id: '2', re: ['#<./thing:9>'], 'ty': ['./thing'] } },
+      { output: expect.objectContaining({ op: 'total', to: './thing:9' }) },
       { input: { id: '3', re: [{ value: 7 }] } },
       { output: expect.objectContaining({ id: '99', re: [{ value: 7 }], to: 'caller' }) },
     );
@@ -1752,7 +1752,7 @@ describe('chained calls through a remote', () => {
 describe('a public class named with `!`', () => {
   it('is constructed by that name in its own file', async () => {
     await expectBehavior(`
-      use Svc = "svc.bv" as {
+      use Svc = "./svc" as {
         note. () => .
       }
 
@@ -1768,7 +1768,7 @@ describe('a public class named with `!`', () => {
       }
     `,
       { input: { id: '1', op: 'go!', from: 'c' } },
-      { output: expect.objectContaining({ op: 'note.', to: 'svc.bv' }) },
+      { output: expect.objectContaining({ op: 'note.', to: './svc' }) },
       { output: { id: '1', re: [5], 'ty': ['Integer'], to: 'c' } },
     );
   });

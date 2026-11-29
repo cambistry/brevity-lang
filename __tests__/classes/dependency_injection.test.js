@@ -7,7 +7,7 @@ import { compileSource, createActor, expectActorBehavior, compileActor } from '.
 // declaration includes a class header, the file can construct actors of
 // that dependency at top level:
 //
-//   *( "thing.bv": Thing *(a: Integer) -> { get: () -> (value: Integer) } )
+//   *( "./thing": Thing *(a: Integer) -> { get: () -> (value: Integer) } )
 //
 //   t = Thing(a: 5)
 //
@@ -31,7 +31,7 @@ import { compileSource, createActor, expectActorBehavior, compileActor } from '.
 describe('explicit form — compilation', () => {
   it('single dependency with explicit class header compiles', () => {
     expect(() => compileSource(`
-      use Thing = "thing.bv" as *(a: Integer) -> {
+      use Thing = "./thing" as *(a: Integer) -> {
         get () -> (value: Integer)
       }
 
@@ -43,7 +43,7 @@ describe('explicit form — compilation', () => {
 
   it('empty class params *() compiles', () => {
     expect(() => compileSource(`
-      use Thing = "thing.bv" as *() -> { ping. () => . }
+      use Thing = "./thing" as *() -> { ping. () => . }
 
       t = Thing()
 
@@ -53,8 +53,8 @@ describe('explicit form — compilation', () => {
 
   it('multiple dependencies with class headers compile', () => {
     expect(() => compileSource(`
-      use DB = "db.bv" as *(host: Text) -> { lookup (key: Text) -> (value: Text) }
-      use Cache = "cache.bv" as *(size: Integer) -> { get (key: Text) -> (value: Text) }
+      use DB = "./db" as *(host: Text) -> { lookup (key: Text) -> (value: Text) }
+      use Cache = "./cache" as *(size: Integer) -> { get (key: Text) -> (value: Text) }
 
       db = DB(host: "localhost")
       cache = Cache(size: 100)
@@ -78,7 +78,7 @@ describe('explicit form — compilation', () => {
 
 describe('explicit form — actor routing', () => {
   const source = `
-    use Thing = "thing.bv" as *(a: Integer) -> {
+    use Thing = "./thing" as *(a: Integer) -> {
     get () -> (value: Integer)
     ping. () => .
   }
@@ -93,12 +93,12 @@ describe('explicit form — actor routing', () => {
     const actor = await createActor(source, {
       expects: [
         // The actor's construction emission, then the test's reply
-        { output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: 'thing.bv' }) },
+        { output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: './thing' }) },
       ],
     });
     await expectActorBehavior(actor,
       // Reply to `new` (id '1'), supplying the actor address
-      { input: { id: '1', re: ['#<Thing/1>'], 'ty': ['thing.bv'], from: 'thing.bv' } },
+      { input: { id: '1', re: ['#<Thing/1>'], 'ty': ['./thing'], from: './thing' } },
       // Trigger the user-facing handler
       { input: { id: '99', op: 'go', from: 'caller' } },
       // First post after the cursor: t.get() routed to the actor
@@ -113,11 +113,11 @@ describe('explicit form — actor routing', () => {
   it('silent method call routes to actor address', async () => {
     const actor = await createActor(source, {
       expects: [
-        { output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: 'thing.bv' }) },
+        { output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: './thing' }) },
       ],
     });
     await expectActorBehavior(actor,
-      { input: { id: '1', re: ['#<Thing/77>'], 'ty': ['thing.bv'], from: 'thing.bv' } },
+      { input: { id: '1', re: ['#<Thing/77>'], 'ty': ['./thing'], from: './thing' } },
       { input: { id: '2', op: 'notify.', from: 'caller' } },
       { output: expect.objectContaining({ op: 'ping.', to: 'Thing/77' }) },
     );
@@ -127,7 +127,7 @@ describe('explicit form — actor routing', () => {
 describe('explicit form — multiple actors', () => {
   it('two actors of the same dep route to independent addresses', async () => {
     const actor = await createActor(`
-      use Thing = "thing.bv" as *(tag: Text) -> {
+      use Thing = "./thing" as *(tag: Text) -> {
       ping () -> (ok: Text)
     }
 
@@ -144,14 +144,14 @@ describe('explicit form — multiple actors', () => {
         return :ok
     `, {
       expects: [
-        { output: expect.objectContaining({ op: [[{ tag: 'first' }], '$new'], to: 'thing.bv' }) },
-        { output: expect.objectContaining({ op: [[{ tag: 'second' }], '$new'], to: 'thing.bv' }) },
+        { output: expect.objectContaining({ op: [[{ tag: 'first' }], '$new'], to: './thing' }) },
+        { output: expect.objectContaining({ op: [[{ tag: 'second' }], '$new'], to: './thing' }) },
       ],
     });
     await expectActorBehavior(actor,
       // Reply to both `new`s in seq order: id '1' = a, id '2' = b
-      { input: { id: '1', re: ['#<Thing/A>'], 'ty': ['thing.bv'], from: 'thing.bv' } },
-      { input: { id: '2', re: ['#<Thing/B>'], 'ty': ['thing.bv'], from: 'thing.bv' } },
+      { input: { id: '1', re: ['#<Thing/A>'], 'ty': ['./thing'], from: './thing' } },
+      { input: { id: '2', re: ['#<Thing/B>'], 'ty': ['./thing'], from: './thing' } },
       // Hit a
       { input: { id: '10', op: 'ping_a', from: 'caller' } },
       { output: expect.objectContaining({ op: 'ping', to: 'Thing/A' }) },
@@ -169,7 +169,7 @@ describe('explicit form — multiple actors', () => {
 describe('explicit form — full roundtrip', () => {
   it('construct, call method with arg, mock reply, return to caller', async () => {
     const actor = await createActor(`
-      use Math = "math.bv" as *(base: Integer) -> {
+      use Math = "./math" as *(base: Integer) -> {
       double (n: Integer) -> (result: Integer)
     }
 
@@ -183,11 +183,11 @@ describe('explicit form — full roundtrip', () => {
         return answer: result + 1
     `, {
       expects: [
-        { output: expect.objectContaining({ op: [[{ base: 0 }], '$new'], to: 'math.bv' }) },
+        { output: expect.objectContaining({ op: [[{ base: 0 }], '$new'], to: './math' }) },
       ],
     });
     await expectActorBehavior(actor,
-      { input: { id: '1', re: ['#<Math/1>'], 'ty': ['math.bv'], from: 'math.bv' } },
+      { input: { id: '1', re: ['#<Math/1>'], 'ty': ['./math'], from: './math' } },
       { input: { id: '7', op: [[{ n: 5 }], 'compute'], from: 'tester', 'ty': [[{ n: 'Integer' }]] } },
       { output: expect.objectContaining({ op: [[{ n: 5 }], 'double'], to: 'Math/1' }) },
       { input: { id: '2', re: [{ result: 10 }] } },
@@ -199,7 +199,7 @@ describe('explicit form — full roundtrip', () => {
 describe('explicit form — deferred (function-body) construction', () => {
   it('construction inside a handler emits `new` lazily', async () => {
     const actor = await createActor(`
-      use Thing = "thing.bv" as *(a: Integer) -> { ping. () => . }
+      use Thing = "./thing" as *(a: Integer) -> { ping. () => . }
 
       @spawn. = {
         t = Thing(a: 5)
@@ -207,14 +207,14 @@ describe('explicit form — deferred (function-body) construction', () => {
     `);
     await expectActorBehavior(actor,
       { input: { id: '99', op: 'spawn.', from: 'caller' } },
-      { output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: 'thing.bv' }) },
-      { input: { id: '1', re: ['#<Thing/1>'], 'ty': ['thing.bv'], from: 'thing.bv' } },
+      { output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: './thing' }) },
+      { input: { id: '1', re: ['#<Thing/1>'], 'ty': ['./thing'], from: './thing' } },
     );
   });
 
   it('construction + method call inside one handler', async () => {
     const actor = await createActor(`
-      use Thing = "thing.bv" as *(a: Integer) -> { get () -> (value: Integer) }
+      use Thing = "./thing" as *(a: Integer) -> { get () -> (value: Integer) }
 
       @go
         =
@@ -224,8 +224,8 @@ describe('explicit form — deferred (function-body) construction', () => {
     `);
     await expectActorBehavior(actor,
       { input: { id: '99', op: 'go', from: 'caller' } },
-      { output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: 'thing.bv' }) },
-      { input: { id: '1', re: ['#<Thing/42>'], 'ty': ['thing.bv'], from: 'thing.bv' } },
+      { output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: './thing' }) },
+      { input: { id: '1', re: ['#<Thing/42>'], 'ty': ['./thing'], from: './thing' } },
       { output: expect.objectContaining({ op: 'get', to: 'Thing/42' }) },
       { input: { id: '2', re: [{ value: 17 }] } },
       { output: expect.objectContaining({ id: '99', re: [{ value: 17 }], to: 'caller' }) },
@@ -236,7 +236,7 @@ describe('explicit form — deferred (function-body) construction', () => {
 describe('explicit form — class arg validation', () => {
   it('rejects wrong class arg type', () => {
     expect(() => compileSource(`
-      use Thing = "thing.bv" as *(a: Integer) -> { ping. () => . }
+      use Thing = "./thing" as *(a: Integer) -> { ping. () => . }
 
       t = Thing(a: "not-an-int")
 
@@ -246,7 +246,7 @@ describe('explicit form — class arg validation', () => {
 
   it('rejects extra class args', () => {
     expect(() => compileSource(`
-      use Thing = "thing.bv" as *(a: Integer) -> { ping. () => . }
+      use Thing = "./thing" as *(a: Integer) -> { ping. () => . }
 
       t = Thing(a: 5, b: 99)
 
@@ -256,7 +256,7 @@ describe('explicit form — class arg validation', () => {
 
   it('rejects missing class args', () => {
     expect(() => compileSource(`
-      use Thing = "thing.bv" as *(a: Integer, b: Text) -> { ping. () => . }
+      use Thing = "./thing" as *(a: Integer, b: Text) -> { ping. () => . }
 
       t = Thing(a: 5)
 
@@ -266,7 +266,7 @@ describe('explicit form — class arg validation', () => {
 
   it('rejects construction against (Alias) { iface } service-only form', () => {
     expect(() => compileSource(`
-      use Thing = "thing.bv" as { ping. () => . }
+      use Thing = "./thing" as { ping. () => . }
 
       t = Thing()
 
@@ -279,7 +279,7 @@ describe('explicit form — class arg validation', () => {
 describe('explicit form — method call validation', () => {
   it('rejects undefined method on inline interface', () => {
     expect(() => compileSource(`
-      use Thing = "thing.bv" as *(a: Integer) -> { ping. () => . }
+      use Thing = "./thing" as *(a: Integer) -> { ping. () => . }
 
       t = Thing(a: 5)
 
@@ -289,7 +289,7 @@ describe('explicit form — method call validation', () => {
 
   it('rejects wrong arg type at method call site', () => {
     expect(() => compileSource(`
-      use Thing = "thing.bv" as *(a: Integer) -> { call. (msg: Text) => . }
+      use Thing = "./thing" as *(a: Integer) -> { call. (msg: Text) => . }
 
       t = Thing(a: 5)
 
@@ -299,7 +299,7 @@ describe('explicit form — method call validation', () => {
 
   it('rejects returning silent method call', () => {
     expect(() => compileSource(`
-      use Thing = "thing.bv" as *(a: Integer) -> { fire. () => . }
+      use Thing = "./thing" as *(a: Integer) -> { fire. () => . }
 
       t = Thing(a: 5)
 
@@ -312,32 +312,32 @@ describe('explicit form — method call validation', () => {
 
 describe('constructor block — calls are checked as in a handler body', () => {
   const GREETER_MANIFEST = { public: { greet: [{ args: [{ name: 'Text' }], re: ['Text'], writes: false }] } };
-  const remotes = [{ path: 'greeter.bv', service: GREETER_MANIFEST }];
+  const remotes = [{ path: './greeter', service: GREETER_MANIFEST }];
 
   it('a call the manifest declares → compiles', () => {
     expect(() => compileSource(`
-      use Greeter = "greeter.bv"
+      use Greeter = "./greeter"
       x = Greeter.greet(name: "a")
     `, { remotes })).not.toThrow();
   });
 
   it('a call the manifest lacks → compile error', () => {
     expect(() => compileSource(`
-      use Greeter = "greeter.bv"
+      use Greeter = "./greeter"
       x = Greeter.gret(name: "a")
     `, { remotes })).toThrow(/'Greeter' has no function 'gret'/);
   });
 
   it('a bare call statement the manifest lacks → compile error', () => {
     expect(() => compileSource(`
-      use Greeter = "greeter.bv"
+      use Greeter = "./greeter"
       Greeter.gret(name: "a")
     `, { remotes })).toThrow(/'Greeter' has no function 'gret'/);
   });
 
   it('a wrong arg type → compile error', () => {
     expect(() => compileSource(`
-      use Greeter = "greeter.bv"
+      use Greeter = "./greeter"
       x = Greeter.greet(name: 5)
     `, { remotes })).toThrow(/named arg 'name': expected Text, got Integer/);
   });
@@ -354,7 +354,7 @@ describe('constructor block — calls are checked as in a handler body', () => {
 describe('an unclaimed dependency — requires a document', () => {
   it('throws without options.remotes', () => {
     expect(() => compileSource(`
-      use Thing = "thing.bv"
+      use Thing = "./thing"
 
       @go = () -> 1
     `)).toThrow(/has no type/);
@@ -362,7 +362,7 @@ describe('an unclaimed dependency — requires a document', () => {
 
   it('with construction, throws without options.remotes', () => {
     expect(() => compileSource(`
-      use Thing = "thing.bv"
+      use Thing = "./thing"
 
       t = Thing(a: 5)
 
@@ -381,37 +381,37 @@ describe('an unclaimed dependency — document from options.remotes', () => {
 
   it('compiles when a constructor document is supplied via options.remotes', () => {
     expect(() => compileSource(`
-      use Thing = "thing.bv"
+      use Thing = "./thing"
 
       t = Thing(a: 5)
 
       @go. = { t.ping... }
-    `, { remotes: [{ path: 'thing.bv', service: ctorManifest }] })).not.toThrow();
+    `, { remotes: [{ path: './thing', service: ctorManifest }] })).not.toThrow();
   });
 
   it('validates constructor args against the document', () => {
     expect(() => compileSource(`
-      use Thing = "thing.bv"
+      use Thing = "./thing"
 
       t = Thing(a: "not-an-int")
 
       @go. = { t.ping... }
-    `, { remotes: [{ path: 'thing.bv', service: ctorManifest }] })).toThrow(/expected Integer, got Text/);
+    `, { remotes: [{ path: './thing', service: ctorManifest }] })).toThrow(/expected Integer, got Text/);
   });
 
   it('validates method calls against the document', () => {
     expect(() => compileSource(`
-      use Thing = "thing.bv"
+      use Thing = "./thing"
 
       t = Thing(a: 5)
 
       @go. = { t.missing() }
-    `, { remotes: [{ path: 'thing.bv', service: ctorManifest }] })).toThrow(/has no function 'missing'/);
+    `, { remotes: [{ path: './thing', service: ctorManifest }] })).toThrow(/has no function 'missing'/);
   });
 
   it('constructs, and a method call routes to the new actor\'s address', async () => {
     const actor = await createActor(`
-      use Thing = "thing.bv"
+      use Thing = "./thing"
 
       t = Thing(a: 5)
 
@@ -420,13 +420,13 @@ describe('an unclaimed dependency — document from options.remotes', () => {
         :value Integer = t.get()
         return :value
     `, {
-      compileOptions: { remotes: [{ path: 'thing.bv', service: ctorManifest }] },
+      compileOptions: { remotes: [{ path: './thing', service: ctorManifest }] },
       expects: [
-        { output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: 'thing.bv' }) },
+        { output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: './thing' }) },
       ],
     });
     await expectActorBehavior(actor,
-      { input: { id: '1', re: ['#<Thing/9>'], 'ty': ['thing.bv'], from: 'thing.bv' } },
+      { input: { id: '1', re: ['#<Thing/9>'], 'ty': ['./thing'], from: './thing' } },
       { input: { id: '50', op: 'go', from: 'caller' } },
       { output: expect.objectContaining({ op: 'get', to: 'Thing/9' }) },
       { input: { id: '2', re: [{ value: 17 }] } },
@@ -440,7 +440,7 @@ describe('an unclaimed dependency — document from options.remotes', () => {
 describe('coercion to typed class — compilation', () => {
   it('coercion of a dep to a typed class compiles', () => {
     expect(() => compileSource(`
-      use Thing = "thing.bv"
+      use Thing = "./thing"
 
       Coerced = Thing as *(a: Integer) -> { get () -> (value: Integer) }
 
@@ -452,7 +452,7 @@ describe('coercion to typed class — compilation', () => {
 
   it('coercion validates class args', () => {
     expect(() => compileSource(`
-      use Thing = "thing.bv"
+      use Thing = "./thing"
 
       Coerced = Thing as *(a: Integer) -> { get () -> (value: Integer) }
 
@@ -464,7 +464,7 @@ describe('coercion to typed class — compilation', () => {
 
   it('coercion validates method calls', () => {
     expect(() => compileSource(`
-      use Thing = "thing.bv"
+      use Thing = "./thing"
 
       Coerced = Thing as *(a: Integer) -> { get () -> (value: Integer) }
 
@@ -481,7 +481,7 @@ describe('coercion to typed class — runtime', () => {
     // The actor address from that reply is what subsequent method calls
     // route to.
     const actor = await createActor(`
-      use Thing = "thing.bv"
+      use Thing = "./thing"
 
       Coerced = Thing as *(a: Integer) -> { get () -> (value: Integer) }
 
@@ -493,13 +493,13 @@ describe('coercion to typed class — runtime', () => {
         return :value
     `, {
       expects: [
-        { output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: 'thing.bv' }) },
+        { output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: './thing' }) },
       ],
     });
     await expectActorBehavior(actor,
       // `new` is addressed to the underlying dep 'Thing', so the reply
       // arrives under id '1' and supplies the actor address.
-      { input: { id: '1', re: ['#<Thing/42>'], 'ty': ['thing.bv'], from: 'thing.bv' } },
+      { input: { id: '1', re: ['#<Thing/42>'], 'ty': ['./thing'], from: './thing' } },
       { input: { id: '7', op: 'go', from: 'caller' } },
       // The actor address came from the Thing reply, not 'Coerced/...'
       { output: expect.objectContaining({ op: 'get', to: 'Thing/42' }) },
@@ -582,7 +582,7 @@ describe('destructure entries — must be exported by the manifest', () => {
 
   it('a body-form entry is checked against an inline interface', () => {
     expect(() => compileSource(`
-      use Math = "math.bv" as { double (n: Integer) -> (result: Integer) }
+      use Math = "./math" as { double (n: Integer) -> (result: Integer) }
       @go = {
         :inc = Math
         :result Integer = inc(n: 5)

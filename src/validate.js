@@ -638,7 +638,7 @@ function validateProgram(ast, options = {}) {
   // manifest entry, marked `fromUse`), bind where they're written: the rest of
   // their block, and what's lexically inside it. In a class's constructor block
   // that is the class (its methods, and classes nested in it); at the file's own
-  // level it is the file. An alias, `svc = use("svc.bv")`, binds the same way.
+  // level it is the file. An alias, `svc = use("./svc")`, binds the same way.
   //
   // The names are routed by the dependency's destructures list (→
   // destructuredMembers → codegen), so codegen keeps one picture: a binding at

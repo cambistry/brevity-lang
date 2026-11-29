@@ -219,7 +219,7 @@ describe('base — reserved', () => {
   });
 
   it('a use binding named base', () => {
-    expect(() => compileSource('use base = "x.bv" as { n () -> (Integer) }\n@f = () -> 1\n')).toThrow(reserved(1));
+    expect(() => compileSource('use base = "./x" as { n () -> (Integer) }\n@f = () -> 1\n')).toThrow(reserved(1));
   });
 });
 

@@ -64,10 +64,10 @@ export function selfAddress(name) {
 }
 
 // A declared actor's address as a value (src/actor_values.js): `#<:C>` from the
-// actor that declares it, `#<c.bv:C>` from anywhere else, `#<c.bv>` for the file.
+// actor that declares it, `#<./c:C>` from anywhere else, `#<./c>` for the file.
 export function actorAddress(fileName, { label, relative }) {
   if (relative) return '#<' + label + '>';
-  if (!fileName) throw new Error('A declared actor as a value outside the actor that declares it requires a fileName (e.g. compile(ast, { fileName: "c.bv" }))');
+  if (!fileName) throw new Error('A declared actor as a value outside the actor that declares it requires a fileName (e.g. compile(ast, { fileName: "./c" }))');
   return '#<' + quote(fileName) + label + '>';
 }
 

@@ -17,7 +17,7 @@ import {
 // Escape a string for use inside a #<...> wire address.
 // Subscribe call-site codegen. `c.x.subscribe |v| { ... }` posts
 // op:"$sub" to c's address, with the member `x` appended to the `to`
-// field as its last token (`svc.bv:x` for a remote, `:x` for a child).
+// field as its last token (`./svc:x` for a remote, `:x` for a child).
 // Registers a persistent pending entry keyed by a fresh id, and routes each
 // incoming `re` to the handler body with params bound from the positional
 // payload. The statement produces no value and is not assignable.
@@ -127,7 +127,7 @@ export function genSubscribeCall(ctx, expr) {
         }`;
   }
   // Remote dep (declared via `*( "Alias": Alias { ... } ) { }`): post through
-  // binding addressed to the dependency's source and the member: `svc.bv:member`.
+  // binding addressed to the dependency's source and the member: `./svc:member`.
   if (ctx.dependencyNames?.has(objectName) && !ctx.stateVarNames?.has(objectName)) {
     const toExpr = JSON.stringify(joinAddress([ctx.depSource(objectName), toSelector]));
     return `
@@ -1145,7 +1145,7 @@ function genActorFieldSet(ctx, s) {
   const v = genExpr(ctx, s.value);
   // Remote dep (imported via *( "Alias": Alias { ... } )): post via
   // binding addressed to the dependency's source and the field
-  // (`svc.bv:field`), bare as `to` always is. Include `ty` so the
+  // (`./svc:field`), bare as `to` always is. Include `ty` so the
   // remote's schema check succeeds.
   if (ctx.dependencyNames?.has(s.objectName) && !ctx.stateVarNames?.has(s.objectName)) {
     const inferred = inferLiteralType(s.value);

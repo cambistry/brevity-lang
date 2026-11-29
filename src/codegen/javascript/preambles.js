@@ -765,7 +765,7 @@ function _matchTypes(types, named, positional, requiredPos) {
   if (types === null) return named.length === 0 && positional.length === 0;
   const minPos = requiredPos !== undefined ? requiredPos : positional.length;
   if (types.positional.length < minPos || types.positional.length > positional.length) return false;
-  // A type value's tag is its address (\`:Point\`, \`svc.bv:W:X\`, or the alias
+  // A type value's tag is its address (\`:Point\`, \`./svc:W:X\`, or the alias
   // spelling \`Svc:Point\`); the parameter spells the type as the source does
   // (\`Point\`, \`Svc::Point\`). Both come to the type's key.
   const keyOf = (t) => (typeof t === 'string' && Object.hasOwn(_bv_type_keys, t) ? _bv_type_keys[t] : null);
@@ -775,7 +775,7 @@ function _matchTypes(types, named, positional, requiredPos) {
     if (Array.isArray(actual) && actual[0] === '%f') return expected === 'Function' || JSON.stringify(actual) === JSON.stringify(expected);
     const key = _bv_type_name(actual);
     // \`*\` expects an actor, any actor: one no \`new\` built (\`*\`), or one tagged
-    // with its maker's address (\`:C\`, \`svc.bv:C\`), which isn't a type's.
+    // with its maker's address (\`:C\`, \`./svc:C\`), which isn't a type's.
     if (expected === '*') return typeof actual === 'string' && !key && (actual === '*' || /[:.]/.test(actual));
     if (key && key === keyOf(expected)) return true;
     if (typeof expected === 'string' && expected.indexOf('|') !== -1) {

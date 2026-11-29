@@ -575,32 +575,32 @@ describe('service interface — imported type address resolution', () => {
 
   it('member type via :: resolves as path::Member', () => {
     const { interface: iface } = extract(`
-      use Geo = "geometry.bv"
+      use Geo = "./geometry"
 
       @assign. = (p Geo::Point) {}
     `);
-    expect(iface.service).toEqual({ public: { 'assign.': [{ args: ['geometry.bv:Point'], writes: true }] } });
+    expect(iface.service).toEqual({ public: { 'assign.': [{ args: ['./geometry:Point'], writes: true }] } });
   });
 
   it('member type in return position resolves as path::Member', () => {
     const { interface: iface } = extract(`
-      use Geo = "geometry.bv"
+      use Geo = "./geometry"
 
       @make
         =
         return Geo::Point(1, 2) as Geo::Point
     `);
-    expect(iface.service).toEqual({ public: { make: [{ re: ['geometry.bv:Point'], writes: false }] } });
+    expect(iface.service).toEqual({ public: { make: [{ re: ['./geometry:Point'], writes: false }] } });
   });
 
   it('member type with named param resolves as path::Member', () => {
     const { interface: iface } = extract(`
-      use Geo = "geometry.bv"
+      use Geo = "./geometry"
 
       @move. = (point: Geo::Point, dx: Integer) {}
     `);
     expect(iface.service).toEqual({
-      public: { 'move.': [{ args: [{ point: 'geometry.bv:Point', dx: 'Integer' }], writes: true }] },
+      public: { 'move.': [{ args: [{ point: './geometry:Point', dx: 'Integer' }], writes: true }] },
     });
   });
 

@@ -1,10 +1,10 @@
 // A dependency's wire address is its source, never its local name: `use Svc =
-// "svc.bv"` is addressed as `svc.bv`, `use HTML` as `HTML`. The local name only
+// "./svc"` is addressed as `./svc`, `use HTML` as `HTML`. The local name only
 // binds. A source is one Opre token, quoted on the wire when it needs it
-// (`'a:b.bv'`); see opre_tokens.js.
+// (`'a:./b'`); see opre_tokens.js.
 //
 // A class reached through a dependency (src/public_classes.js) already carries
-// its full wire address as `wireTarget` (`svc.bv:Counter`).
+// its full wire address as `wireTarget` (`./svc:Counter`).
 import { _opre_quote } from './opre_tokens.js';
 
 export function dependencyAddressing(ast) {

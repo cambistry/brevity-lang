@@ -8,7 +8,7 @@ describe('type coercion — runtime', () => {
     use Store = "/services/store" as {
       ping. () => .
     } | Integer | Text
-    use Service = "service.bv" as *() -> {
+    use Service = "./service" as *() -> {
       ping. () => .
     } | Integer | Text
     use Svc = "/s" as {
@@ -228,8 +228,8 @@ describe('type coercion — runtime', () => {
   it('type coercion — declared in the header — class ref, one step — new, then [Integer, as]', async () => {
     await expectBehavior(script,
       { input: { id: '99', op: 'serviceInt', from: 'caller' } },
-      { output: expect.objectContaining({ id: '1', op: '$new', to: 'service.bv' }) },
-      { input: { id: '1', re: ['#<Service/1>'], 'ty': ['service.bv'], from: 'service.bv' } },
+      { output: expect.objectContaining({ id: '1', op: '$new', to: './service' }) },
+      { input: { id: '1', re: ['#<Service/1>'], 'ty': ['./service'], from: './service' } },
       { output: expect.objectContaining({ id: '2', op: ['Integer', '$as'], to: 'Service/1' }) },
       { input: { id: '2', re: [42], 'ty': ['Integer'] } },
       { output: { id: '99', re: [42], 'ty': ['Integer'], to: 'caller' } },
@@ -239,8 +239,8 @@ describe('type coercion — runtime', () => {
   it('type coercion — declared in the header — class ref, one step — new, then [Text, as]', async () => {
     await expectBehavior(script,
       { input: { id: '99', op: 'serviceText', from: 'caller' } },
-      { output: expect.objectContaining({ id: '1', op: '$new', to: 'service.bv' }) },
-      { input: { id: '1', re: ['#<Service/1>'], 'ty': ['service.bv'], from: 'service.bv' } },
+      { output: expect.objectContaining({ id: '1', op: '$new', to: './service' }) },
+      { input: { id: '1', re: ['#<Service/1>'], 'ty': ['./service'], from: './service' } },
       { output: expect.objectContaining({ id: '2', op: ['Text', '$as'], to: 'Service/1' }) },
       { input: { id: '2', re: ['hello'], 'ty': ['Text'] } },
       { output: { id: '99', re: ['hello'], 'ty': ['Text'], to: 'caller' } },
@@ -575,7 +575,7 @@ describe('type coercion — documents supplied through options.remotes', () => {
   const script = `
     use Counter = "/services/counter"
     use Store = "/services/store"
-    use Service = "service.bv"
+    use Service = "./service"
 
     @counterInt
       =
@@ -615,7 +615,7 @@ describe('type coercion — documents supplied through options.remotes', () => {
         $as: [{ re: ['Integer'], writes: false }, { re: ['Text'], writes: false }],
       },
     } },
-    { path: 'service.bv', params: '()', service: {
+    { path: './service', params: '()', service: {
       public: {
         'ping.': [{ writes: true }],
         $as: [{ re: ['Integer'], writes: false }, { re: ['Text'], writes: false }],
@@ -646,8 +646,8 @@ describe('type coercion — documents supplied through options.remotes', () => {
   it('class ref, one step — new, then [Integer, as]', async () => {
     await expectActorBehavior(await createActor(script, { compileOptions: { remotes } }),
       { input: { id: '99', op: 'serviceInt', from: 'caller' } },
-      { output: expect.objectContaining({ id: '1', op: '$new', to: 'service.bv' }) },
-      { input: { id: '1', re: ['#<Service/1>'], 'ty': ['service.bv'], from: 'service.bv' } },
+      { output: expect.objectContaining({ id: '1', op: '$new', to: './service' }) },
+      { input: { id: '1', re: ['#<Service/1>'], 'ty': ['./service'], from: './service' } },
       { output: expect.objectContaining({ id: '2', op: ['Integer', '$as'], to: 'Service/1' }) },
       { input: { id: '2', re: [42], 'ty': ['Integer'] } },
       { output: { id: '99', re: [42], 'ty': ['Integer'], to: 'caller' } },
@@ -657,8 +657,8 @@ describe('type coercion — documents supplied through options.remotes', () => {
   it('class ref, one step — new, then [Text, as]', async () => {
     await expectActorBehavior(await createActor(script, { compileOptions: { remotes } }),
       { input: { id: '99', op: 'serviceText', from: 'caller' } },
-      { output: expect.objectContaining({ id: '1', op: '$new', to: 'service.bv' }) },
-      { input: { id: '1', re: ['#<Service/1>'], 'ty': ['service.bv'], from: 'service.bv' } },
+      { output: expect.objectContaining({ id: '1', op: '$new', to: './service' }) },
+      { input: { id: '1', re: ['#<Service/1>'], 'ty': ['./service'], from: './service' } },
       { output: expect.objectContaining({ id: '2', op: ['Text', '$as'], to: 'Service/1' }) },
       { input: { id: '2', re: ['hello'], 'ty': ['Text'] } },
       { output: { id: '99', re: ['hello'], 'ty': ['Text'], to: 'caller' } },
@@ -669,7 +669,7 @@ describe('type coercion — documents supplied through options.remotes', () => {
 describe('type coercion — class ref constructed at the top level', () => {
   it('declared in the header', async () => {
     const actor = await createActor(`
-      use Service = "service.bv" as *() -> {
+      use Service = "./service" as *() -> {
         ping. () => .
       } | Integer
 
@@ -679,9 +679,9 @@ describe('type coercion — class ref constructed at the top level', () => {
         =
         n Integer = s
         return n as Integer
-    `, { expects: [{ output: expect.objectContaining({ op: '$new', to: 'service.bv' }) }] });
+    `, { expects: [{ output: expect.objectContaining({ op: '$new', to: './service' }) }] });
     await expectActorBehavior(actor,
-      { input: { id: '1', re: ['#<Service/1>'], 'ty': ['service.bv'], from: 'service.bv' } },
+      { input: { id: '1', re: ['#<Service/1>'], 'ty': ['./service'], from: './service' } },
       { input: { id: '99', op: 'asInt', from: 'caller' } },
       { output: expect.objectContaining({ op: ['Integer', '$as'], to: 'Service/1' }) },
       { input: { id: '2', re: [42], 'ty': ['Integer'] } },
@@ -691,7 +691,7 @@ describe('type coercion — class ref constructed at the top level', () => {
 
   it('document supplied through options.remotes', async () => {
     const actor = await createActor(`
-      use Service = "service.bv"
+      use Service = "./service"
 
       s = Service()
 
@@ -700,11 +700,11 @@ describe('type coercion — class ref constructed at the top level', () => {
         n Integer = s
         return n as Integer
     `, {
-      compileOptions: { remotes: [{ path: 'service.bv', params: '()', service: { public: { 'ping.': [{ writes: true }], $as: [{ re: ['Integer'], writes: false }] } } }] },
-      expects: [{ output: expect.objectContaining({ op: '$new', to: 'service.bv' }) }],
+      compileOptions: { remotes: [{ path: './service', params: '()', service: { public: { 'ping.': [{ writes: true }], $as: [{ re: ['Integer'], writes: false }] } } }] },
+      expects: [{ output: expect.objectContaining({ op: '$new', to: './service' }) }],
     });
     await expectActorBehavior(actor,
-      { input: { id: '1', re: ['#<Service/1>'], 'ty': ['service.bv'], from: 'service.bv' } },
+      { input: { id: '1', re: ['#<Service/1>'], 'ty': ['./service'], from: './service' } },
       { input: { id: '99', op: 'asInt', from: 'caller' } },
       { output: expect.objectContaining({ op: ['Integer', '$as'], to: 'Service/1' }) },
       { input: { id: '2', re: [42], 'ty': ['Integer'] } },
@@ -738,7 +738,7 @@ describe('type coercion — compile errors when the document lacks the as type',
 
   it('class ref, declared in the header', () => {
     expect(() => compileSource(`
-      use Service = "service.bv" as *() -> {
+      use Service = "./service" as *() -> {
         ping. () => .
       }
       ${service}
@@ -754,9 +754,9 @@ describe('type coercion — compile errors when the document lacks the as type',
 
   it('class ref, through options.remotes', () => {
     expect(() => compileSource(`
-      use Service = "service.bv"
+      use Service = "./service"
       ${service}
-    `, { remotes: [{ path: 'service.bv', params: '()', service: { public: { 'ping.': [{ writes: true }] } } }] })).toThrow();
+    `, { remotes: [{ path: './service', params: '()', service: { public: { 'ping.': [{ writes: true }] } } }] })).toThrow();
   });
 });
 
@@ -789,7 +789,7 @@ describe('as — provably wrong is a compile error', () => {
   });
 
   it.each([
-    ['a path as a constructor profile', 'Thing = "thing.bv" as *(a: Integer) -> { get () -> (Integer) }', 'Text'],
+    ['a path as a constructor profile', 'Thing = "./thing" as *(a: Integer) -> { get () -> (Integer) }', 'Text'],
     ['a number as an interface', 'Thing = 5 as { get () -> (Integer) }', 'Integer'],
     ['a list as an interface', 'Thing = [1] as { get () -> (Integer) }', 'List[Integer]'],
     ['a Type as an interface', 'Thing = Point(x: 1, y: 2) as { get () -> (Integer) }', 'Point'],
@@ -801,7 +801,7 @@ describe('as — provably wrong is a compile error', () => {
 // a null isn't a List, [] is, and a List that may be null takes either.
 describe('a List from a remote', () => {
   const script = `
-    use Svc = "svc.bv" as {
+    use Svc = "./svc" as {
       get () -> (List[Integer])
       maybe () -> (List[Integer] | null)
     }
@@ -818,7 +818,7 @@ describe('a List from a remote', () => {
     const actor = await createActor(script);
     await expectActorBehavior(actor,
       { input: { id: '99', op: 'list', from: 'caller' } },
-      { output: expect.objectContaining({ op: 'get', to: 'svc.bv' }) },
+      { output: expect.objectContaining({ op: 'get', to: './svc' }) },
       { input: { id: '1', re: [null], ty: ['List[Integer]'] } },
       { output: { id: '99', ex: { list: 'as List[Integer]: got null' }, to: 'caller' } },
     );
@@ -828,7 +828,7 @@ describe('a List from a remote', () => {
     const actor = await createActor(script);
     await expectActorBehavior(actor,
       { input: { id: '99', op: 'list', from: 'caller' } },
-      { output: expect.objectContaining({ op: 'get', to: 'svc.bv' }) },
+      { output: expect.objectContaining({ op: 'get', to: './svc' }) },
       { input: { id: '1', re: [[]], ty: ['List[Integer]'] } },
       { output: { id: '99', re: [0], ty: ['Integer'], to: 'caller' } },
     );
@@ -838,14 +838,14 @@ describe('a List from a remote', () => {
     const actor = await createActor(script);
     await expectActorBehavior(actor,
       { input: { id: '99', op: 'maybe', from: 'caller' } },
-      { output: expect.objectContaining({ op: 'maybe', to: 'svc.bv' }) },
+      { output: expect.objectContaining({ op: 'maybe', to: './svc' }) },
       { input: { id: '1', re: [null], ty: ['List[Integer] | null'] } },
       { output: { id: '99', re: [1], ty: ['Integer'], to: 'caller' } },
     );
     const other = await createActor(script);
     await expectActorBehavior(other,
       { input: { id: '98', op: 'maybe', from: 'caller' } },
-      { output: expect.objectContaining({ op: 'maybe', to: 'svc.bv' }) },
+      { output: expect.objectContaining({ op: 'maybe', to: './svc' }) },
       { input: { id: '1', re: [[]], ty: ['List[Integer] | null'] } },
       { output: { id: '98', re: [1], ty: ['Integer'], to: 'caller' } },
     );

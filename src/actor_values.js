@@ -8,7 +8,7 @@ import { selfAddress } from './codegen/wire_labels.js';
 // An actor declared in the actor whose code names it is at `:C` under it, so that
 // code writes it `#<:C>`. Code anywhere else can't always say where the declaring
 // actor is relative to itself (an instance can't name its file actor), so an actor
-// declared in the file actor is written by its absolute address, `#<c.bv:C>`, which
+// declared in the file actor is written by its absolute address, `#<./c:C>`, which
 // needs the file's name. (`self`, the actor's own address, is `#<:>` anywhere.)
 //
 // A name bound to a declared actor (`k = C`) may stand for it statically:

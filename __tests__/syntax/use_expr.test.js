@@ -4,9 +4,9 @@ import { extract } from '../../index.js';
 // ═══════════════════════════════════════════════════════════════════════════════
 // `use("source")` — `use` in value position
 //
-//   svc = use("svc.bv")                     an actor ref
+//   svc = use("./svc")                     an actor ref
 //   :div, p: para = use("HTML")             a destructure
-//   n Integer = use("svc.bv").n()           used directly
+//   n Integer = use("./svc").n()           used directly
 //
 // The expression is the dependency the host supplies for its source. It is
 // hoisted into the file's manifest, one entry per source (shared with a `use`
@@ -18,31 +18,31 @@ import { extract } from '../../index.js';
 
 const script = `
   @viaDestructure = {
-    :n = use("svc.bv")
+    :n = use("./svc")
     x Integer = n()
     return x
   }
 
   @viaAlias = {
-    s = use("svc.bv")
+    s = use("./svc")
     x Integer = s.n()
     return x
   }
 
   @direct = {
-    x Integer = use('svc.bv').n()
+    x Integer = use('./svc').n()
     return x
   }
 
-  use Svc = "svc.bv" as { n () -> (Integer) }
+  use Svc = "./svc" as { n () -> (Integer) }
 `;
 
 describe('use("…") — calls reach the dependency', () => {
   it('through a destructure in a function body', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'viaDestructure', from: 'c' } },
-      { output: { id: '1', op: 'n', to: 'svc.bv' } },
-      { input: { id: '1', re: [7], ty: ['Integer'], from: 'svc.bv' } },
+      { output: { id: '1', op: 'n', to: './svc' } },
+      { input: { id: '1', re: [7], ty: ['Integer'], from: './svc' } },
       { output: { id: '1', re: [7], ty: ['Integer'], to: 'c' } },
     );
   });
@@ -50,8 +50,8 @@ describe('use("…") — calls reach the dependency', () => {
   it('through an alias in a function body', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'viaAlias', from: 'c' } },
-      { output: { id: '1', op: 'n', to: 'svc.bv' } },
-      { input: { id: '1', re: [8], ty: ['Integer'], from: 'svc.bv' } },
+      { output: { id: '1', op: 'n', to: './svc' } },
+      { input: { id: '1', re: [8], ty: ['Integer'], from: './svc' } },
       { output: { id: '1', re: [8], ty: ['Integer'], to: 'c' } },
     );
   });
@@ -59,8 +59,8 @@ describe('use("…") — calls reach the dependency', () => {
   it('used directly', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'direct', from: 'c' } },
-      { output: { id: '1', op: 'n', to: 'svc.bv' } },
-      { input: { id: '1', re: [9], ty: ['Integer'], from: 'svc.bv' } },
+      { output: { id: '1', op: 'n', to: './svc' } },
+      { input: { id: '1', re: [9], ty: ['Integer'], from: './svc' } },
       { output: { id: '1', re: [9], ty: ['Integer'], to: 'c' } },
     );
   });
@@ -69,16 +69,16 @@ describe('use("…") — calls reach the dependency', () => {
 describe('use("…") — in a constructor block', () => {
   it('constructs through an alias bound in the file actor', async () => {
     const actor = await createActor(`
-      Thing = use("thing.bv") as *(a: Integer) -> { get () -> (value: Integer) }
+      Thing = use("./thing") as *(a: Integer) -> { get () -> (value: Integer) }
       t = Thing(a: 5)
       @go = { :value Integer = t.get(); return :value }
     `, {
       expects: [
-        { output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: 'thing.bv' }) },
+        { output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: './thing' }) },
       ],
     });
     await expectActorBehavior(actor,
-      { input: { id: '1', re: ['#<Thing/1>'], ty: ['thing.bv'], from: 'thing.bv' } },
+      { input: { id: '1', re: ['#<Thing/1>'], ty: ['./thing'], from: './thing' } },
       { input: { id: '99', op: 'go', from: 'caller' } },
       { output: expect.objectContaining({ op: 'get', to: 'Thing/1' }) },
       { input: { id: '2', re: [{ value: 42 }] } },
@@ -92,26 +92,26 @@ const hidden = (name, path, fields = {}) => ({ type: 'Dependency', name, interfa
 
 describe('use("…") — the manifest', () => {
   it.each([
-    ['svc = use("svc.bv")', 'svc.bv'],
-    ['svc = use("svc.bv") as { n () -> (Integer) }', 'svc.bv'],
+    ['svc = use("./svc")', './svc'],
+    ['svc = use("./svc") as { n () -> (Integer) }', './svc'],
     [':div = use("HTML")', 'HTML'],
     [':div, :span, p: para = use("HTML")', 'HTML'],
-    ['n Integer = use("svc.bv").n()', 'svc.bv'],
+    ['n Integer = use("./svc").n()', './svc'],
   ])('%s has one entry, for its source', (line, path) => {
     expect(deps(`@go = {\n  ${line}\n  return 1\n}`).map(d => d.path)).toEqual([path]);
   });
 
   it('at the file\'s level, too', () => {
-    expect(deps('svc = use("svc.bv")').map(d => d.path)).toEqual(['svc.bv']);
+    expect(deps('svc = use("./svc")').map(d => d.path)).toEqual(['./svc']);
   });
 
   it('an entry is hidden: it binds no name of its own', () => {
-    expect(deps('@a = () -> use("svc.bv")')).toEqual([hidden('__use_svcBv', 'svc.bv')]);
+    expect(deps('@a = () -> use("./svc")')).toEqual([hidden('__use_svc', './svc')]);
   });
 
   it('`as` on the expression claims the entry\'s shape', () => {
-    expect(deps('@a = {\n  s = use("svc.bv") as { n () -> (Integer) }\n  return 1\n}')).toEqual([
-      hidden('__use_svcBv', 'svc.bv', { interface: '{\n  n () -> (Integer)\n}', interfaceDoc: expect.any(Object) }),
+    expect(deps('@a = {\n  s = use("./svc") as { n () -> (Integer) }\n  return 1\n}')).toEqual([
+      hidden('__use_svc', './svc', { interface: '{\n  n () -> (Integer)\n}', interfaceDoc: expect.any(Object) }),
     ]);
   });
 
@@ -201,31 +201,31 @@ describe('use("…") — the claimed interface', () => {
   it('calls are checked against it', () => {
     expect(() => compileSource(`
       @a = {
-        s = use("svc.bv") as { n () -> (Integer) }
+        s = use("./svc") as { n () -> (Integer) }
         x Integer = s.m()
         return x
       }
-    `)).toThrow(`'use("svc.bv")' has no function 'm'. Available: n`);
+    `)).toThrow(`'use("./svc")' has no function 'm'. Available: n`);
   });
 
   it('with no claim and no document, the source has no type', () => {
     expect(() => compileSource(`
       @a = {
-        s = use("svc.bv")
+        s = use("./svc")
         x Integer = s.n()
         return x
       }
-    `)).toThrow(`'use("svc.bv")' has no type — claim one with 'as { … }', or supply its document via options.remotes`);
+    `)).toThrow(`'use("./svc")' has no type — claim one with 'as { … }', or supply its document via options.remotes`);
   });
 
   it('claimed twice, differently, is an error', () => {
     expect(() => extract(`
-      use Svc = "svc.bv" as { n () -> (Integer) }
+      use Svc = "./svc" as { n () -> (Integer) }
       @a = {
-        s = use("svc.bv") as { m () -> (Integer) }
+        s = use("./svc") as { m () -> (Integer) }
         return 1
       }
-    `)).toThrow(`'use("svc.bv")' claims a shape its source already has — claim it once, on one 'use'`);
+    `)).toThrow(`'use("./svc")' claims a shape its source already has — claim it once, on one 'use'`);
   });
 });
 
@@ -237,7 +237,7 @@ describe('use("…") — errors', () => {
     ['interpolation', 'x = 1\n@a = () -> use("/svc/#{x}")', `A 'use' source is static: it takes no interpolation`],
     ['no argument', '@a = () -> use()', `'use(…)' takes one source, a string: 'use("HTML")'`],
     ['more than one', '@a = () -> use("a", "b")', `'use(…)' takes one source, a string: 'use("HTML")'`],
-    ['no parens, in value position', '@a = {\n  x = use "svc.bv"\n  return x\n}', `'use' in an expression takes its source in parens: write 'use("svc.bv")'`],
+    ['no parens, in value position', '@a = {\n  x = use "./svc"\n  return x\n}', `'use' in an expression takes its source in parens: write 'use("./svc")'`],
   ])('%s', (_, src, message) => {
     expect(() => extract(src)).toThrow(message);
   });

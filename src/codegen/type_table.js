@@ -2,7 +2,7 @@
 // address that identifies each one. A type's key is its address: its authority
 // followed by the classes that own it and its bare name.
 //   - a type of this file:      `:Point`, `:W:X`
-//   - a type of a service:      `svc.bv:Point`, `svc.bv:W:X` (the dependency's path)
+//   - a type of a service:      `./svc:Point`, `./svc:W:X` (the dependency's path)
 // The key is the type's runtime identity (`__type`), its key in the wire
 // registry, and its tag. See notes/type-keyword-and-actor-scoped-types-2026-11-13.md.
 import { _opre_quote as quoteToken } from './opre_tokens.js';
@@ -39,7 +39,7 @@ export function buildTypeTable(ast) {
 }
 
 // The wire registry: one entry per type, under its key. A tag reached through a
-// dependency names it by its source (`svc.bv:Point`), never by its local alias:
+// dependency names it by its source (`./svc:Point`), never by its local alias:
 // dependencies are addressed by source, so no parent spells it otherwise. Each
 // entry is [lookup, key, fields].
 // Two local names for one type (`Point`, `Svc::Point`) are one entry.

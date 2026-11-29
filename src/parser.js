@@ -5988,7 +5988,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   // A `use` entry is a declaration with `use` in front: `target = source`, where
   // the source is a `::` path the host resolves (notes/use-as-binding-2026-11-18.md).
   //   use d = HTML::div            use :div, p: para = HTML
-  //   use n Integer = size         use Svc = "svc.bv" as { … }
+  //   use n Integer = size         use Svc = "./svc" as { … }
   // A lone source is shorthand, binding its last segment: `use HTML, HTML::div`.
   // One statement is a list of shorthands or one binding. Each lowers to the
   // Dependency / FileParam a header entry made; the same one twice is one.
@@ -5999,7 +5999,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   const showSeg = (s) => (isBvName(s) ? s : JSON.stringify(s));
   const showSource = (segs) => segs.map(showSeg).join('::');
   const nameFor = (seg) => {
-    const camel = seg.replace(/[^A-Za-z0-9_]+(.)?/g, (_, c) => (c ? c.toUpperCase() : '')).replace(/^[^A-Za-z_]+/, '');
+    // A path's leading `./`, `../` or `/` says where it is, not what it's called.
+    const camel = seg.replace(/^[^A-Za-z0-9_]+/, '').replace(/[^A-Za-z0-9_]+(.)?/g, (_, c) => (c ? c.toUpperCase() : '')).replace(/^[^A-Za-z_]+/, '');
     return isBvName(camel) ? camel : 'name';
   };
   // The `use` statement from token `k`: where it ends (its line, carried on by a
@@ -6050,7 +6051,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   function parseUseStatement(emit) {
     const useTok = pos;
     take(); // use
-    if (USE_END.includes(peek().type)) throw new Error(`'use' takes a binding or names: 'use HTML', 'use Svc = "svc.bv"'`);
+    if (USE_END.includes(peek().type)) throw new Error(`'use' takes a binding or names: 'use HTML', 'use Svc = "./svc"'`);
     const { eq, end } = scanUse(pos);
     const shown = () => `use ${showTokens(useTok + 1, end)}`;
     if (eq === null) {
@@ -6680,7 +6681,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         expect('COLON');
       }
       skipNewlines();
-      // The binding: a local name (`"thing.bv": Thing #`), one member
+      // The binding: a local name (`"./thing": Thing #`), one member
       // (`HTML: :div`), or a destructure group (`HTML: (:div, :span)`).
       if (peek().type === 'IDENT') {
         alias = take().value;
@@ -7463,7 +7464,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       for (const v of Object.values(node)) if (v && typeof v === 'object') walk(v);
     };
     // Every header key is a path. A keyed entry with no type is resolved by
-    // its key — a dependency: `HTML: Html`, `"svc.bv": Svc`, `limit: n`,
+    // its key — a dependency: `HTML: Html`, `"./svc": Svc`, `limit: n`,
     // `limit:`. A typed one is a value supplied at construction.
     const fileActor = program.actors.find(a => !a.name);
     program.dependencies = program.dependencies.map(d => {

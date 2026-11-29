@@ -13,7 +13,7 @@ import { typeTag, typeText, envTypeOf, classNameOf } from '../enc_names.js';
 const TYPE_MEMBER_OF_FN = `fn type_member_of(actual: &str, expected: &str) -> bool {
     if actual == expected { return true; }
     // \`*\` expects an actor, any actor: one no \`new\` built (\`*\`), or one tagged
-    // with its maker's address (\`:C\`, \`svc.bv:C\`), which isn't a type's.
+    // with its maker's address (\`:C\`, \`./svc:C\`), which isn't a type's.
     if expected == "*" { return bv_type_name(actual).is_none() && (actual == "*" || actual.contains(':') || actual.contains('.')); }
     // A type value's tag is its address (or the alias spelling of its
     // authority); the parameter spells the type as the source does (Point,

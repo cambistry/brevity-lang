@@ -3,7 +3,7 @@
 //
 //   "Integer"                           a type the service's parent defines
 //   ":Point"                            the file's own type
-//   "svc.bv:Point"                      a type reached through another service
+//   "./svc:Point"                      a type reached through another service
 //   ":T"                                an instance of the file's class `T`: a class's
 //                                       address is its instances' type (which an
 //                                       address names, a class or a type, is what it is)

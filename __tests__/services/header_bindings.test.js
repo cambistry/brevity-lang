@@ -17,20 +17,20 @@ const deps = (entry) => extract(`use ${entry}\n@go = () -> 1\n`).ast.dependencie
 
 describe('use bindings — forms', () => {
   it('Name = "path" — service dependency bound as Name', () => {
-    expect(deps('Svc = "svc.bv"')).toEqual([expect.objectContaining({ name: 'Svc', path: 'svc.bv' })]);
+    expect(deps('Svc = "./svc"')).toEqual([expect.objectContaining({ name: 'Svc', path: './svc' })]);
   });
 
   it('Name = "path" as { iface }, and as a constructor profile', () => {
     expect(deps('DB = "/db" as { get (key: Text) -> (value: Text) }')[0])
       .toEqual(expect.objectContaining({ name: 'DB', iface: '{\n  get (key: Text) -> (value: Text)\n}' }));
-    expect(deps('Lib = "lib.bv" as *(a: Integer) -> { ping. () => . }')[0])
+    expect(deps('Lib = "./lib" as *(a: Integer) -> { ping. () => . }')[0])
       .toEqual(expect.objectContaining({ name: 'Lib', constructorParams: [{ name: 'a', typeEnc: 'Integer', positional: false }] }));
   });
 
   it(':member = Source, Source::member and member = Source::member are one binding', () => {
     expect(deps('HTML::div')).toEqual(deps(':div = HTML'));
     expect(deps('div = HTML::div')).toEqual(deps(':div = HTML'));
-    expect(deps(':div = "dom.bv"')).toEqual(deps('(:div) = "dom.bv"'));
+    expect(deps(':div = "./dom"')).toEqual(deps('(:div) = "./dom"'));
   });
 
   it('S = Shapes — a bare source with a binding', () => {
@@ -47,7 +47,7 @@ describe('use bindings — forms', () => {
 
   it.each([
     ['Html = HTML', { name: 'Html', path: 'HTML' }],
-    ['Svc = "svc.bv"', { name: 'Svc', path: 'svc.bv' }],
+    ['Svc = "./svc"', { name: 'Svc', path: './svc' }],
     ['n = limit', { name: 'n', path: 'limit' }],
     ['limit', { name: 'limit', path: 'limit' }],
   ])('an untyped binding is a dependency resolved by its source: %s', (entry, dep) => {
@@ -85,8 +85,8 @@ describe('inline definition wins over the remote document', () => {
   });
 
   it('an inline constructor profile wins too', () => {
-    const src = 'use Lib = "lib.bv" as *(a: Integer) -> { ping. () => . }\nl = Lib(a: 1)\n@go. = { l.ping... }\n';
-    const libRemotes = [{ path: 'lib.bv', params: '(\n  Text\n)', service: { public: { 'pong.': [{ writes: true }] } } }];
+    const src = 'use Lib = "./lib" as *(a: Integer) -> { ping. () => . }\nl = Lib(a: 1)\n@go. = { l.ping... }\n';
+    const libRemotes = [{ path: './lib', params: '(\n  Text\n)', service: { public: { 'pong.': [{ writes: true }] } } }];
     expect(() => compile(extract(src).ast, { remotes: libRemotes })).not.toThrow();
   });
 

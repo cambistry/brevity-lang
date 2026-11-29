@@ -99,7 +99,7 @@ export const ownPath = (t) => {
 // is its wire label's, not its name's.
 export const ownNames = (t) => ownPath(t)?.map(s => s.replace(/^~/, '')) ?? null;
 
-// An instance's type is its class's address (`:Box`, `svc.bv:W`), spelled as a
+// An instance's type is its class's address (`:Box`, `./svc:W`), spelled as a
 // declared type's is (`:Point`): which one an address names is what it names. The
 // program being compiled says which addresses are classes (`ast.instanceTypes`,
 // filled as its types are encoded); `withInstanceTypes` makes them the ones
@@ -154,7 +154,7 @@ export function show(t, nameOf = showName, opts = {}) {
 // ── Perspective ───────────────────────────────────────────────────────────────
 
 // `t` as written by the service at `path`, in the reader's terms: each of the
-// service's own addresses (`:Point`, `:T:*`) is under `path` (`svc.bv:Point`), as
+// service's own addresses (`:Point`, `:T:*`) is under `path` (`./svc:Point`), as
 // any Opre value's addresses are when it passes between perspectives. An address
 // the service reaches through its parent (`Integer`) is the reader's too.
 export function translate(t, path) {

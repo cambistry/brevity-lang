@@ -646,14 +646,14 @@ describe('boundaries', () => {
 
   it('a file\'s `use` name isn\'t bound again in the file', () => {
     expect(() => compileSource(`
-      use Svc = "svc.bv" as { n () -> (Integer) }
+      use Svc = "./svc" as { n () -> (Integer) }
       Svc = 3
     `)).toThrow("'Svc' is bound by 'use' in this file, so it can't be bound or assigned again here");
   });
 
   it('…nor inside it', () => {
     expect(() => compileSource(`
-      use Svc = "svc.bv" as { n () -> (Integer) }
+      use Svc = "./svc" as { n () -> (Integer) }
       @go = {
         Svc = 3
         return 1

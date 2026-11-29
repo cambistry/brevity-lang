@@ -8,17 +8,17 @@ import { compileSource, createActor, expectActorBehavior, expectBehavior } from 
 // ═══════════════════════════════════════════════════════════════════════════════
 
 const THING = `
-  use Thing = "thing.bv" as *(a: Integer) -> {
+  use Thing = "./thing" as *(a: Integer) -> {
     get () -> (Integer)
     pair () -> (x: Integer)
   }
 `;
 
 const constructed = (src) => createActor(src, {
-  expects: [{ output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: 'thing.bv' }) }],
+  expects: [{ output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: './thing' }) }],
 });
 
-const NEW_REPLY = { input: { id: '1', re: ['#<Thing/1>'], 'ty': ['thing.bv'], from: 'thing.bv' } };
+const NEW_REPLY = { input: { id: '1', re: ['#<Thing/1>'], 'ty': ['./thing'], from: './thing' } };
 
 describe('remote actor (constructor-block construction)', () => {
   it('x T = r.m() binds a one-element positional reply', async () => {
@@ -67,7 +67,7 @@ describe('remote actor (constructor-block construction)', () => {
 describe('remote actor (handler-local construction)', () => {
   const run = (src, reply) => createActor(src).then(actor => expectActorBehavior(actor,
     { input: { id: '99', op: 'go', from: 'caller' } },
-    { output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: 'thing.bv' }) },
+    { output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: './thing' }) },
     NEW_REPLY,
     { output: expect.objectContaining({ to: 'Thing/1' }) },
     { input: { id: '2', ...reply } },
@@ -119,12 +119,12 @@ describe('remote reply carrying only a field named like the local — not a sing
 
 describe('destructured service member — bare read', () => {
   const run = (reply, expected) => createActor(`
-    use :count = "counter.bv"
+    use :count = "./counter"
     @go = { n Integer = count; return a1: n }
-  `, { compileOptions: { remotes: [{ path: 'counter.bv', service: { public: { count: [{ re: ['Integer'], writes: false }] } } }] } })
+  `, { compileOptions: { remotes: [{ path: './counter', service: { public: { count: [{ re: ['Integer'], writes: false }] } } }] } })
     .then(actor => expectActorBehavior(actor,
       { input: { id: '99', op: 'go', from: 'caller' } },
-      { output: expect.objectContaining({ op: 'count', to: 'counter.bv' }) },
+      { output: expect.objectContaining({ op: 'count', to: './counter' }) },
       { input: { id: '1', ...reply } },
       { output: expect.objectContaining({ id: '99', ...expected, to: 'caller' }) },
     ));

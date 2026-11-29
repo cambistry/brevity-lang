@@ -23,7 +23,7 @@ import { expectBehavior } from '../helpers.js';
 const fn = ['%f', { re: ['Integer'], writes: false }];
 
 const script = `
-  use Svc = "svc.bv" as {
+  use Svc = "./svc" as {
     take (r: () -> (Integer)) -> ()
   }
   @Box = *{
@@ -136,7 +136,7 @@ describe('grandchild to child to parent', () => {
       { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
       { output: { id: '1', re: ['#<:Box:1>'], ty: [':Box'], to: 'c' } },
       { input: { id: '2', op: 'tell', to: ':Box:1:tally', from: 'c' } },
-      { output: expect.objectContaining({ op: [[{ r: '#<:Box:1:tally:~x>' }], 'take'], ty: [[{ r: fn }]], to: 'svc.bv' }) },
+      { output: expect.objectContaining({ op: [[{ r: '#<:Box:1:tally:~x>' }], 'take'], ty: [[{ r: fn }]], to: './svc' }) },
     );
   });
 });

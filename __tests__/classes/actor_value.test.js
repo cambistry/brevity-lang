@@ -2,7 +2,7 @@ import { compileSource, createActor, expectActorBehavior } from '../helpers.js';
 
 // An actor is a value. A declared actor (an actor with a `new`, a singleton, the
 // file as `self`) named where a value goes is its address, tagged `*`: no `new`
-// built it. `#<:C>` from the actor that declares it; the absolute `#<c.bv:C>` from
+// built it. `#<:C>` from the actor that declares it; the absolute `#<./c:C>` from
 // anywhere else, which can't say where the declaring actor is relative to itself.
 //
 // `k(args)` is `$new` to the actor `k` holds and `k.x` a message to it, however `k`
@@ -136,7 +136,7 @@ describe('a declared actor as a value — from the file actor', () => {
     }
   `;
 
-  const actor = () => createActor(script, { fileName: 'c.bv' });
+  const actor = () => createActor(script, { fileName: './c' });
   const ask = (op, re, ty) => [
     { input: { id: '1', op, from: 'c' } },
     { output: { id: '1', re, ty, to: 'c' } },
@@ -270,7 +270,7 @@ describe('a declared actor as a value — from an instance', () => {
   `;
 
   const built = async () => {
-    const a = await createActor(script, { fileName: 'c.bv' });
+    const a = await createActor(script, { fileName: './c' });
     await expectActorBehavior(a,
       { input: { id: '1', op: [[1], '$new'], ty: [['Integer']], to: ':N', from: 'c' } },
       { output: { id: '1', re: ['#<:N:1>'], ty: [':N'], to: 'c' } },
@@ -283,11 +283,11 @@ describe('a declared actor as a value — from an instance', () => {
   ];
 
   it('names the file\'s declared actor by its absolute address', async () => {
-    await expectActorBehavior(await built(), ...ask('named', ['#<c.bv:N>'], ['*']));
+    await expectActorBehavior(await built(), ...ask('named', ['#<./c:N>'], ['*']));
   });
 
   it('`k = class`', async () => {
-    await expectActorBehavior(await built(), ...ask('own', ['#<c.bv:N>'], ['*']));
+    await expectActorBehavior(await built(), ...ask('own', ['#<./c:N>'], ['*']));
   });
 
   it('`self` is the actor itself, tagged with its maker', async () => {

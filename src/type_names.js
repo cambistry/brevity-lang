@@ -68,7 +68,7 @@ export function resolveTypeNames(program, remotesParsed = {}) {
   }
 
   // Every name a type is written with is an address in its encoding: the file's
-  // own (`:Point`), one through a dependency (`svc.bv:Point`), or a name the file
+  // own (`:Point`), one through a dependency (`./svc:Point`), or a name the file
   // didn't resolve, which is itself. `own`: the types a document declares, in
   // scope inside it.
   const checkAddress = (a, own) => {

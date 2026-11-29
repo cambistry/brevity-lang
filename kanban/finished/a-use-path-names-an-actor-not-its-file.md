@@ -44,3 +44,22 @@ Open:
   addresses, filled from `remotes`.
 - **A folder's root actor is `main`:** `use Lib = "./lib"` names `lib/main`. A fixed name, by
   convention; to revisit (`decide-the-name-of-a-folder-s-root-actor`).
+- **A path from the root, `/name`, is from the app's root:** the folder that holds the opre
+  app's config. In `container/` holding `app.bv`, `widgets/tool.bv` and `service.mjs`, both
+  `app.bv` and `tool.bv` write `/service`. Such a path is an actor address, as `/services/db`
+  is; the host decides whether a file or a running service answers it.
+- **A file's own name (`fileName`) is written as others reach it:** `./c`, `/factory`.
+- **The address is the path as written:** `./svc:Point`, `/factory:C`. Normalising `./svc` to
+  `svc` would make a file read like the service `"svc"`.
+
+## Done (2026-11-29)
+
+- Respelled every `.bv` path as an actor's address: `"svc.bv"` is `"./svc"`, `"/factory.bv"` is
+  `"/factory"`, in `use` paths, `remotes` keys, `fileName`s, asserted addresses (`./svc:Point`)
+  and docs; `src/` in its comments and error examples. The compiler resolves no files, so no
+  logic changed but one: a hidden `use("…")` entry's name drops the path's leading `./`, `../`
+  or `/` (`__use_svc`).
+- Not changed: how hosts resolve files. The browser keeps addressing a script by its file name
+  (`the-browser-addresses-a-script-by-its-path-without-extension`); opre takes the rule
+  (`a-thin-node-host-for-compiled-programs`); Tensile is a separate repo. Notes stay as written.
+- Filed: `decide-the-name-of-a-folder-s-root-actor`.

@@ -10,7 +10,7 @@ import { createActor, expectActorBehavior, compileSource } from '../helpers.js';
 //   - Value position:       covered here
 //
 // Evaluating `class` (no call) yields the address of what builds the file: the
-// file's own, `#<c.bv>`. It's a declared actor, so its tag is `*`, as any actor
+// file's own, `#<./c>`. It's a declared actor, so its tag is `*`, as any actor
 // no `new` built is (__tests__/classes/actor_value.test.js,
 // notes/actors-not-classes-2026-11-18.md). In an actor a `new` built, `class` is
 // that `new`'s actor.
@@ -25,7 +25,7 @@ describe('class as a value — compilation', () => {
       *
       @class = { class }
       @ping = () -> ok: "pong" as Text
-    `, { fileName: 'c.bv' })).not.toThrow();
+    `, { fileName: './c' })).not.toThrow();
   });
 
   it('@class = { class } compiles in a named class body', () => {
@@ -34,7 +34,7 @@ describe('class as a value — compilation', () => {
         @class = { class }
       }
       @ping = () -> ok: "pong" as Text
-    `, { fileName: 'host.bv' })).not.toThrow();
+    `, { fileName: './host' })).not.toThrow();
   });
 
   it('handler name is not reserved — any name returning class compiles', () => {
@@ -43,7 +43,7 @@ describe('class as a value — compilation', () => {
       *
       @kind = { class }
       @species = { class }
-    `, { fileName: 'c.bv' })).not.toThrow();
+    `, { fileName: './c' })).not.toThrow();
   });
 
   it('class as a value without fileName fails to compile', () => {
@@ -60,7 +60,7 @@ describe('class as a value — compilation', () => {
 // ─── Runtime: wire shape ─────────────────────────────────────────────────────
 //
 // `fileName` declares the wire path this source pretends to live at. `class` in a
-// handler body is that address, `#<c.bv>`, tagged `*` when it's returned. In a real
+// handler body is that address, `#<./c>`, tagged `*` when it's returned. In a real
 // (filesystem-rooted) compile the path is supplied by the compiler; tests stand
 // in for that source.
 
@@ -69,10 +69,10 @@ describe('class as a value — wire shape', () => {
     const actor = await createActor(`
       *
       @class = { return class }
-    `, { fileName: 'c.bv' });
+    `, { fileName: './c' });
     await expectActorBehavior(actor,
       { input: { id: '1', op: 'class', from: 'caller' } },
-      { output: { id: '1', re: ['#<c.bv>'], 'ty': ['*'], to: 'caller' } },
+      { output: { id: '1', re: ['#<./c>'], 'ty': ['*'], to: 'caller' } },
     );
   });
 });
@@ -83,7 +83,7 @@ describe('`Self` is an ordinary name', () => {
       *
       Self = (n Integer) -> n * 2
       @a = { return Self(3) }
-    `, { fileName: 'c.bv' });
+    `, { fileName: './c' });
     await expectActorBehavior(actor,
       { input: { id: '1', op: 'a', from: 'caller' } },
       { output: { id: '1', re: [6], ty: ['Integer'], to: 'caller' } },

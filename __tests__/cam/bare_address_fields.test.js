@@ -3,7 +3,7 @@ import { expectBehavior } from '../helpers.js';
 // ═══════════════════════════════════════════════════════════════════════════════
 // `to`, `from` and `ty` are never bracketed
 //
-// An address field holds a bare address (`svc.bv:x`), and `ty` bare tags. The
+// An address field holds a bare address (`./svc:x`), and `ty` bare tags. The
 // `#<…>` that marks an address belongs only in a payload. A received message
 // with a bracketed `to`, `from` or `ty` is malformed: the receiver answers it
 // with an `ex` (when it has an `id`) and never routes it.

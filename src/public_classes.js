@@ -1,8 +1,8 @@
 // Public classes across files. A doc's constructor entry (`W *() -> { … }`) is
 // reached three ways, all sending `$new` with the class as the last token of `to`:
 //
-//   "svc.bv": (:W)    W()        to: `svc.bv:W`
-//   "svc.bv": Svc     Svc.W()    to: `Svc:W`
+//   "./svc": (:W)    W()        to: `./svc:W`
+//   "./svc": Svc     Svc.W()    to: `Svc:W`
 //   s = Svc()         s.W()      to: `<s's address> W`
 //
 // The caller's side lowers each to a dependency of its own, which every backend
@@ -62,7 +62,7 @@ export function lowerPublicClassCalls(ast, remotesParsed, factoryDecls, dependen
     return [...inherited.filter(p => !own.some(o => o.name === p.name)), ...own];
   };
   // A class of a dependency is reached at the dependency's address (its source)
-  // and the class's token: `svc.bv:Counter`.
+  // and the class's token: `./svc:Counter`.
   const addDependency = (name, dep, cls, type) => {
     if (synthetic.has(name)) return;
     synthetic.add(name);
