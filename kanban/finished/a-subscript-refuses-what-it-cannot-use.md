@@ -12,3 +12,10 @@ Want: a subscript that isn't a form is a parse error where it's met. What a subs
 (a name, any expression) waits on the bracket design for collections and Dirs
 (`dir-of-c-is-a-keyed-collection-of-files`); until then, anything but a literal number or text
 is an error.
+
+## Done (2026-11-29)
+
+- `src/parser.js`: a subscript holds a literal number or text; anything else is a parse error
+  where it's met ("Expected a number or text in '[…]', got …"), not dropped. `File[C](…)`'s
+  type, a capitalized name before a construction's args, is read before the subscript loop.
+- Tests: `__tests__/syntax/unexpected.test.js`.

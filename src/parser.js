@@ -2962,10 +2962,13 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     while (peek().type === 'LBRACKET' && !peek().spaced) {
       consume(); // [
       const keyTok = take();
+      if (keyTok.type !== 'NUMBER' && keyTok.type !== 'STRING') {
+        throw new Error(`Expected a number or text in '[…]', got ${shownToken(keyTok)}`);
+      }
       expect('RBRACKET');
       if (keyTok.type === 'NUMBER') {
         result = AST.indexExpr(result, { index: keyTok.value });
-      } else if (keyTok.type === 'STRING') {
+      } else {
         result = AST.indexExpr(result, { key: keyTok.value });
       }
     }

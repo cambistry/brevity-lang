@@ -13,6 +13,16 @@ describe('unexpected input', () => {
     expect(() => compileSource('@f = () -> 1\n@g = () -> 2 ` 3\n')).toThrow("Unexpected character '`' (line 2)");
   });
 
+  it('a subscript holds a number or a text, and nothing else is taken', () => {
+    expect(() => compileSource(`
+      @go = {
+        t = "ab"
+        x = t[slug]
+        return x
+      }
+    `)).toThrow("Expected a number or text in '[…]', got IDENT 'slug'");
+  });
+
   it('a carriage return is whitespace', () => {
     expect(() => compileSource('@f = () -> 1\r\n@g = () -> 2\r\n')).not.toThrow();
   });
