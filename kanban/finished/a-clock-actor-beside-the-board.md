@@ -26,3 +26,15 @@ through the binding, as the process does, so tests tick it by hand. Tested in
   default), also ticks at once. Check that a `sub` whose first reply comes later doesn't hold up
   the handler that makes it (`board.bv`'s `@start.`).
 - **Each tick carries the time** as Text, ISO-8601.
+
+## Done (2026-11-29)
+
+- `kanban/bv/clock.mjs`: answers `$sub` on `every(seconds:, immediate:)` with a reply on the
+  subscription's id per tick, the time as ISO-8601 Text; the first after the interval, and one
+  at once when `immediate`. The pattern for a `.mjs` actor answering a subscription.
+- opre's binding carries `timers` (the real ones by default; `start(…, { timers })` in tests).
+- A `sub` doesn't wait for its first reply on any target (each posts `$sub` and goes on), so
+  `board.bv`'s `@start.` isn't held up by a first tick 15 s away.
+- Fixed: opre delivered a message whose address went past an actor (`./clock:every`) with
+  `to: "'':every"`; it is `:every`, relative to the actor.
+- Tests: `kanban/bv/__tests__/clock.test.js` (stand-in timers, exact replies).

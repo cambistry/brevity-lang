@@ -22,7 +22,10 @@ export default { document, create(binding) { return { receive(msg) { binding.pos
 ```
 
 `document` is the actor's service document, as a Brevity actor's is; it types the `use`.
-`binding.post` sends a message, and `binding.process` is the process it runs in. Messages pass
+`binding.post` sends a message, `binding.process` is the process it runs in, and
+`binding.timers` its timers (`setInterval`, `clearInterval`, `setTimeout`, `clearTimeout`,
+`now`): stand-ins in tests, so they tick by hand. An actor answers a subscription by replying
+on its id, once per change (`kanban/bv/clock.mjs`). Messages pass
 as objects: an Integer is a BigInt. Apps in one host share an actor they both use.
 
 ## Services opre provides

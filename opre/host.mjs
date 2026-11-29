@@ -136,11 +136,20 @@ export async function build(app) {
   return { file, out, deps, starts };
 }
 
+// The timers the actors see (the real ones, or stand-ins a test ticks by hand).
+const REAL_TIMERS = {
+  setInterval: (fn, ms) => setInterval(fn, ms),
+  clearInterval: (t) => clearInterval(t),
+  setTimeout: (fn, ms) => setTimeout(fn, ms),
+  clearTimeout: (t) => clearTimeout(t),
+  now: () => Date.now(),
+};
+
 // Runs apps in one host: each app's root, and one instance of each actor any of them
 // uses, shared. A message goes to the actor its `to` names, read from where its sender
-// is; one to no actor here goes to `external`. `process` is what the actors see as the
-// process (the real one, or a stand-in in tests).
-export async function start(apps, { process: proc = globalThis.process, external = () => {} } = {}) {
+// is; one to no actor here goes to `external`. `process` and `timers` are what the actors
+// see as the process and its timers (the real ones, or stand-ins in tests).
+export async function start(apps, { process: proc = globalThis.process, timers = REAL_TIMERS, external = () => {} } = {}) {
   const actors = new Map();   // file → { actor, app, dir }
   // Replies awaited by `send`, by the address they answer and the id.
   const awaited = new Map();
@@ -178,13 +187,14 @@ export async function start(apps, { process: proc = globalThis.process, external
   };
   const deliver = (file, fromFile, msg, rest) => {
     const next = { ...msg, from: msg.from ?? fromFile };
-    if (rest.length) next.to = join_(['', ...rest]); else delete next.to;
+    // What's left of the address is relative to the actor it reaches: `:every`.
+    if (rest.length) next.to = join_([null, ...rest]); else delete next.to;
     // Every delivery waits a turn, as a message does.
     queueMicrotask(() => actors.get(file).actor.receive(next));
   };
   // `created` hands us the actor before its construction runs, so a reply to what it
   // asks while it's built (a File it makes at file level) reaches it.
-  const bindingOf = (file) => ({ post: (msg) => route(file, msg), process: proc, created: (actor) => { actors.get(file).actor = actor; } });
+  const bindingOf = (file) => ({ post: (msg) => route(file, msg), process: proc, timers, created: (actor) => { actors.get(file).actor = actor; } });
 
   const roots = [];
   for (const app of apps) {
