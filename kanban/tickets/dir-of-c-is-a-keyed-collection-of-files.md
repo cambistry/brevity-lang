@@ -32,7 +32,7 @@ js, erlang, rust.
 
 `tickets[slug]` is bracket access, which isn't designed yet (`a-subscript-refuses-what-it-cannot-use`:
 today a subscript takes only a literal). Don't improvise it: this ticket waits until the user
-settles how a key reaches an entry. Skip it in the queue until then.
+settles how a key reaches an entry. Skip it in the queue until then (`design-bracket-access`).
 
 ## Decisions (2026-11-29)
 

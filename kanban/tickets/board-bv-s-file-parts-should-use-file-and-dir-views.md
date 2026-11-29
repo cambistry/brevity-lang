@@ -24,7 +24,7 @@ by `notes/type-views-get-and-put-2026-11-28.md`:
 ## Waiting on the bracket design (2026-11-29)
 
 Every entry here is reached with `tickets[slug]`, bracket access, which isn't designed yet. This
-ticket waits with `dir-of-c-is-a-keyed-collection-of-files`; skip it in the queue until then.
+ticket waits with `dir-of-c-is-a-keyed-collection-of-files`; skip it in the queue until then (`design-bracket-access`).
 
 ## Decisions (2026-11-29)
 
