@@ -7,6 +7,8 @@ Today: the agent edits `kanban/tickets/*.md` and `.kanban/lists/` by hand (`memo
 
 Want: once the board runs in Brevity (`dogfood-the-kanban-board-in-brevity`), its file actor opens an Opre API, and the agent creates tickets, edits their text, changes status and moves cards through it instead of editing files.
 
+A rename belongs in the API too. Today a ticket file in no list goes to the top of Inbox, which is right for a new one, but a `git mv` of a ticket (seen 2026-11-28, commit `cd8a912c` on `kanban`) drops the old path from its column and adds the new one to Inbox. Renamed through the API, a ticket keeps its column and place.
+
 The agent could already work through a script without the port; the point is to exercise the board as a Brevity actor. The actor surface in `kanban/speculative/board.bv` (`@find`, `@restatus.`, `@create!`, `@place!`) sketches what such an API would expose.
 
 Open: which operations the API exposes, how the agent reaches it (a CLI client, a running board, or both), and how moves sync between workstations.

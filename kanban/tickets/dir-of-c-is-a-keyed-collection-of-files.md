@@ -3,13 +3,17 @@ created: 2026-11-27
 ---
 # `Dir[C]` should be a keyed collection of Files
 
-Design: `notes/file-views-and-codecs-2026-11-27.md`, "Collections" and "A glob is a key focus". Depends on `file-of-c-binds-a-typed-address`.
+Design: `notes/file-views-and-codecs-2026-11-27.md`, "Collections" and "A glob is a key focus",
+as revised by `notes/type-views-get-and-put-2026-11-28.md`. Depends on
+`file-of-c-binds-a-typed-address` and, for `.front_matter.status <-`,
+`a-field-through-a-view-of-its-own-type-is-a-reactive-chain`.
 
 ```brevity
 tickets = Dir[TicketFile]("../tickets/*.md")
 tickets.keys
-body Text = tickets[slug]
-tickets[slug]::FrontMatter <! :status
+body = tickets[slug].body
+tickets[slug].front_matter.status <- "review"
+tickets[slug] <- TicketFile.front_matter(TicketFile("# T\n"), (status: "inbox"))
 tickets.remove!(slug)
 ```
 

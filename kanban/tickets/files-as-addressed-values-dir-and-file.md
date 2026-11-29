@@ -4,53 +4,64 @@ created: 2026-11-25
 # Files as addressed values: `Dir` and `File`
 
 Design: `notes/file-views-and-codecs-2026-11-27.md`, which revises
-`notes/files-as-addressed-values-2026-11-25.md`. Mocked up in `kanban/speculative/board.bv`.
+`notes/files-as-addressed-values-2026-11-25.md`, and `notes/type-views-get-and-put-2026-11-28.md`,
+which revises its view types. Mocked up in `kanban/speculative/board.bv`.
 
 ```brevity
 use Dir, File
 
 type TicketMeta(status: Text?, created: Text?)
-type TicketFile Markdown[TicketMeta]
+type TicketFile(Text) {
+  front_matter = (doc TicketFile) -> TicketMeta
+  set front_matter = (doc TicketFile, fm TicketMeta) -> TicketFile
+}
 
 tickets = Dir[TicketFile]("./tickets/*.md")
 specs List[Text] = File[Lines]("./columns")
 
-tickets[slug]::FrontMatter <! status: "review"
+tickets[slug].front_matter.status <- "review"
 ```
 
 Want: the series below, in order. Each is testable without the ones after it.
 
-Tests:
+Tests (done):
 - `a-test-suffix-marks-tests-that-need-a-file-system`
 
 View types (pure, no files):
-- `a-one-field-type-declares-self-as-presentations`
-- `a-cell-of-a-view-type-takes-writes-through-self-set`
-- `a-named-presentation-is-reached-with-double-colon`
-- `element-writes-and-merge-derive-from-a-collection-presentation`
+- `a-one-field-type-declares-self-as-presentations` (done)
+- `a-cell-of-a-view-type-takes-writes-through-self-set` (done, then removed)
+- `a-type-s-block-declares-no-set` (done)
+- `an-as-clause-is-written-without-self` (done)
+- `an-as-clause-destructures-the-type-s-construction` (done)
+- `a-type-s-value-is-read-by-under-destructure-unless-it-presents-as` (done)
+- `a-set-clause-gives-a-type-s-view-a-put` (done)
+- `fix-a-one-name-destructure-takes-the-first-of-several-fields`
+- `element-writes-derive-from-a-view-s-get-and-put` (decided: no `[]` through a view in this
+  series)
+- `a-field-through-a-view-of-its-own-type-is-a-reactive-chain`
 - `design-a-view-type-passed-to-a-parameter`
-- `design-generic-one-field-types`
-
-The cell protocol:
-- `a-write-needing-the-current-value-is-a-versioned-write`
 
 Host file actors:
+- `a-thin-node-host-for-compiled-programs`
 - `file-should-be-a-host-actor`
 - `every-file-on-one-path-reaches-one-representative`
 - `file-of-c-binds-a-typed-address`
 - `dir-of-c-is-a-keyed-collection-of-files`
+- `the-browser-refuses-file-and-dir`
 
 The board:
 - `board-bv-s-file-parts-should-use-file-and-dir-views`
 
 Open design, taken up when it blocks something:
-- `design-an-atomic-write-of-several-presentations`
 - `design-a-read-only-file-view`
 - `design-positional-focus-stability-under-sub`
 - `design-a-dir-as-a-view-type`
 - `design-key-focuses-beyond-globs`
-- `design-merge-operator-beside-bang-names`
 
-Separate: `an-annotation-constructs-its-type-from-the-initializer`.
+Separate: `an-annotation-constructs-its-type-from-the-initializer`, `design-generic-one-field-types`,
+`design-where-a-host-s-grants-come-from`, `a-named-field-has-an-automatic-bang-on-a-cell`.
+Won't Do: `a-write-needing-the-current-value-is-a-versioned-write` (merged into
+`file-of-c-binds-a-typed-address`), `design-an-atomic-write-of-several-presentations` (transactions),
+`design-merge-operator-beside-bang-names` (`update`).
 
 Done when the series is done.
