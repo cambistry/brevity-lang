@@ -13,7 +13,7 @@ It depends on these tickets landing (and on the design notes they point to):
 - Lineal bodies closed by `end#name` on functions and constructors (`notes/lineal-definitions-2026-11-25.md`, a concept).
 - Collections: `filter-find-map-sum-in-the-shape-of-over`, `list-concat-and-list-sort`.
 - Types and inference: `lambda-params-take-their-types-from-the-slot`, `an-unannotated-bind-infers-only-literals-and-own-calls`, `destructure-a-core-type-s-functions`, `a-type-declaration-carries-a-namespace-of-functions`.
-- Host: `files-as-addressed-values-dir-and-file`, `dogfood-the-kanban-board-in-brevity` (a Node host for terminal, process, clock and git).
+- Host: opre (`a-thin-node-host-for-compiled-programs`, done): the board becomes `kanban/bv/main.bv`, run as `opre run kanban/bv`, its capabilities actors beside it (`./process`, done; `a-clock-actor-beside-the-board`, `a-terminal-actor-beside-the-board`, `a-git-actor-beside-the-board`); files through the host's `File` and `Dir` (`files-as-addressed-values-dir-and-file`, `notes/file-and-dir-are-host-services-2026-11-29.md`).
 - Bugs it hit while still compilable: `a-private-zero-arity-function-computing-from-a-cell-is-not-defined`, `a-private-silent-function-that-writes-is-not-defined-at-its-calls`, `a-call-on-an-actor-typed-cell-leaks-an-internal-name`, `parse-errors-carry-no-position`.
 
 Still under discussion, so the file may change: dropping `*` on remote construction (`*Git(:dir)`), the dot-chain question (`investigate-dot-chains-on-a-cell-derive-a-live-cell`), and idempotence (`!!`).

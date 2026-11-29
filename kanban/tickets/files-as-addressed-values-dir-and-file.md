@@ -5,7 +5,8 @@ created: 2026-11-25
 
 Design: `notes/file-views-and-codecs-2026-11-27.md`, which revises
 `notes/files-as-addressed-values-2026-11-25.md`, and `notes/type-views-get-and-put-2026-11-28.md`,
-which revises its view types. Mocked up in `kanban/speculative/board.bv`.
+which revises its view types, and `notes/file-and-dir-are-host-services-2026-11-29.md` (File and Dir
+built into the host). Mocked up in `kanban/speculative/board.bv`.
 
 ```brevity
 use Dir, File
@@ -35,19 +36,24 @@ View types (pure, no files):
 - `an-as-clause-destructures-the-type-s-construction` (done)
 - `a-type-s-value-is-read-by-under-destructure-unless-it-presents-as` (done)
 - `a-set-clause-gives-a-type-s-view-a-put` (done)
-- `fix-a-one-name-destructure-takes-the-first-of-several-fields`
+- `fix-a-one-name-destructure-takes-the-first-of-several-fields` (done)
 - `element-writes-derive-from-a-view-s-get-and-put` (decided: no `[]` through a view in this
-  series)
+  series; later work)
 - `a-field-through-a-view-of-its-own-type-is-a-reactive-chain`
 - `design-a-view-type-passed-to-a-parameter`
 
 Host file actors:
-- `a-thin-node-host-for-compiled-programs`
+- `a-thin-node-host-for-compiled-programs` (done)
 - `file-should-be-a-host-actor`
 - `every-file-on-one-path-reaches-one-representative`
 - `file-of-c-binds-a-typed-address`
 - `dir-of-c-is-a-keyed-collection-of-files`
 - `the-browser-refuses-file-and-dir`
+
+The board's other capabilities (actors beside it, not file actors):
+- `a-clock-actor-beside-the-board`
+- `a-terminal-actor-beside-the-board`
+- `a-git-actor-beside-the-board`
 
 The board:
 - `board-bv-s-file-parts-should-use-file-and-dir-views`

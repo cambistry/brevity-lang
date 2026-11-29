@@ -4,7 +4,8 @@ created: 2026-11-27
 # `Dir[C]` should be a keyed collection of Files
 
 Design: `notes/file-views-and-codecs-2026-11-27.md`, "Collections" and "A glob is a key focus",
-as revised by `notes/type-views-get-and-put-2026-11-28.md`. Depends on
+as revised by `notes/type-views-get-and-put-2026-11-28.md`; File and Dir as the host's
+services: `notes/file-and-dir-are-host-services-2026-11-29.md`. Depends on
 `file-of-c-binds-a-typed-address` and, for `.front_matter.status <-`,
 `a-field-through-a-view-of-its-own-type-is-a-reactive-chain`.
 

@@ -4,7 +4,8 @@ created: 2026-11-27
 # `File[C]` should bind a typed address and lower each use through `C`
 
 Design: `notes/file-views-and-codecs-2026-11-27.md`, "What runs where" and "The file is
-parameterized by what it holds", as revised by `notes/type-views-get-and-put-2026-11-28.md`.
+parameterized by what it holds", as revised by `notes/type-views-get-and-put-2026-11-28.md`; File and Dir as the host's
+services: `notes/file-and-dir-are-host-services-2026-11-29.md`.
 Depends on `file-should-be-a-host-actor` and `a-set-clause-gives-a-type-s-view-a-put`. Takes in
 `a-write-needing-the-current-value-is-a-versioned-write` (merged here 2026-11-28).
 
