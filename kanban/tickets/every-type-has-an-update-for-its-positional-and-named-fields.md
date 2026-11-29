@@ -28,11 +28,13 @@ Want:
 - Through a chain and on a `File[C]`, as `<|` is today.
 - Every target.
 
-To settle before code:
-- `_` as a positional arg: it exists as a discard in a destructure; check it isn't a form in a
-  call's args already, and that it only means "keep" here (or in any call to an `update`).
-- More positional args than the type has fields, or a name it doesn't have: a compile error.
-- A one-field type (`type Lines(Text)`): `ls <| "x"` replaces its one field, so it is a whole
-  write of a new value, the same as `ls <- Lines("x")`.
-- Whether a declared `update` may still be called with the free one's args (it replaces it, so
-  no), and the review in `review-a-type-s-update-shapes`.
+## Decisions (2026-11-29)
+
+1. **`_` means "keep this field" in an `update`'s args only** (`T.update`, `.update!`, `<|`);
+   anywhere else in a call's args it is an error.
+2. **More positional args than the type has fields, or a name it doesn't have, is a compile
+   error.**
+3. **A one-field type's `<|` replaces its one field:** `ls <| "x"` is the same write as
+   `ls <- Lines("x")`.
+4. Whether a declared `update` may also take the free one's args: no, it replaces it. The rest
+   stays with `review-a-type-s-update-shapes`.
