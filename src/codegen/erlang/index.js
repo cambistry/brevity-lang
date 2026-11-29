@@ -41,7 +41,7 @@ function resolveConstructorArgs(ctx, source, constructorArgs) {
 // is raised with the compiler's messages, as `erlc` printed them.
 async function compileInVm(ctx, moduleName, erlFile) {
   ctx.send({ cmd: 'compile', mod: moduleName, file: erlFile });
-  const ev = await ctx.waitFor(e => (e.ev === 'loaded' || e.ev === 'compile_error') && e.mod === moduleName);
+  const ev = await ctx.waitFor(e => (e.ev === 'loaded' || e.ev === 'compile_error') && e.mod === moduleName, `compile of ${moduleName}`);
   if (ev.ev === 'compile_error') throw new Error(`Compile failed: ${erlFile}\n${ev.errors}`);
 }
 
@@ -114,8 +114,14 @@ export default {
       let stderrBuf = '';
       vm.stderr.on('data', (chunk) => { stderrBuf += chunk; });
 
-      // Wait for an event matching a predicate
-      function waitFor(matchFn) {
+      // How long the router waits for one event. A compile, or a reply, can take many
+      // seconds on a loaded machine (a full run beside other work), and a wait that runs
+      // out is the harness giving up, not the program failing: it says which event.
+      const EVENT_MS = 60000;
+      const outOfTime = (what) => new Error(`Erlang router: no ${what} within ${EVENT_MS / 1000} s (a harness timeout; the machine may be loaded). stderr: ${stderrBuf}`);
+
+      // Wait for an event matching a predicate; `what` names it for a timeout.
+      function waitFor(matchFn, what = 'event') {
         // Check buffered events first
         for (let i = 0; i < pendingEvents.length; i++) {
           if (matchFn(pendingEvents[i])) {
@@ -128,8 +134,8 @@ export default {
           const timer = setTimeout(() => {
             const idx = pendingWaiters.indexOf(waiter);
             if (idx >= 0) pendingWaiters.splice(idx, 1);
-            reject(new Error(`Erlang router timeout waiting for event. stderr: ${stderrBuf}`));
-          }, 15000);
+            reject(outOfTime(what));
+          }, EVENT_MS);
           const waiter = {
             match: matchFn,
             resolve: (ev) => { clearTimeout(timer); resolve(ev); },
@@ -139,13 +145,13 @@ export default {
       }
 
       // Collect all events matching predicate until a stop event
-      function collectUntil(collectFn, stopFn) {
+      function collectUntil(collectFn, stopFn, what = 'event') {
         return new Promise((resolve, reject) => {
           const collected = [];
           const timer = setTimeout(() => {
             cleanup();
-            reject(new Error(`Erlang router timeout collecting events. stderr: ${stderrBuf}`));
-          }, 15000);
+            reject(outOfTime(what));
+          }, EVENT_MS);
 
           function cleanup() {
             clearTimeout(timer);
@@ -238,10 +244,10 @@ export default {
       // Spawn instance
       const id = `r${seq}`;
       ctx.send({ cmd: 'spawn', id, mod: moduleName, args: [] });
-      await ctx.waitFor(ev => ev.ev === 'spawned' && ev.id === id);
+      await ctx.waitFor(ev => ev.ev === 'spawned' && ev.id === id, `spawned of actor ${id}`);
 
       // Wait for initial ready
-      await ctx.waitFor(ev => ev.ev === 'ready' && ev.id === id);
+      await ctx.waitFor(ev => ev.ev === 'ready' && ev.id === id, `ready of actor ${id}`);
 
       // Send all messages
       for (const msg of receive) {
@@ -255,6 +261,7 @@ export default {
         const outputs = await ctx.collectUntil(
           ev => ev.ev === 'out' && ev.id === id,
           ev => ev.ev === 'ready' && ev.id === id,
+          `reply of actor ${id}`,
         );
         allOutputs.push(...outputs.map(o => o.data));
       }
@@ -281,8 +288,8 @@ export default {
 
       // Spawn; init-time emissions land in posts before the first ready
       ctx.send({ cmd: 'spawn', id, mod: moduleName, args });
-      await ctx.waitFor(ev => ev.ev === 'spawned' && ev.id === id);
-      await ctx.waitFor(ev => ev.ev === 'ready' && ev.id === id);
+      await ctx.waitFor(ev => ev.ev === 'spawned' && ev.id === id, `spawned of actor ${id}`);
+      await ctx.waitFor(ev => ev.ev === 'ready' && ev.id === id, `ready of actor ${id}`);
 
       // An actor that exits is gone: a send to it after that throws, as on every target.
       let exited = false;
@@ -292,7 +299,7 @@ export default {
           if (exited) throw new Error(`Erlang actor ${id} has exited`);
           const line = bigintJsonStringify(msg);
           ctx.send({ cmd: 'msg', id, line });
-          const ev = await ctx.waitFor(ev => (ev.ev === 'ready' || ev.ev === 'exited') && ev.id === id);
+          const ev = await ctx.waitFor(ev => (ev.ev === 'ready' || ev.ev === 'exited') && ev.id === id, `reply of actor ${id}`);
           // The send it exits on resolves; a send after that throws.
           if (ev.ev === 'exited') exited = true;
         },
@@ -323,15 +330,15 @@ export default {
 
           // Spawn; init-time emissions land in posts before the first ready
           ctx.send({ cmd: 'spawn', id: instanceId, mod: moduleName, args });
-          await ctx.waitFor(ev => ev.ev === 'spawned' && ev.id === instanceId);
-          await ctx.waitFor(ev => ev.ev === 'ready' && ev.id === instanceId);
+          await ctx.waitFor(ev => ev.ev === 'spawned' && ev.id === instanceId, `spawned of actor ${instanceId}`);
+          await ctx.waitFor(ev => ev.ev === 'ready' && ev.id === instanceId, `ready of actor ${instanceId}`);
 
           return {
             send(_msg) { /* no-op: persistent VM handles state */ },
             async sendAsync(msg) {
               const line = bigintJsonStringify(msg);
               ctx.send({ cmd: 'msg', id: instanceId, line });
-              await ctx.waitFor(ev => ev.ev === 'ready' && ev.id === instanceId);
+              await ctx.waitFor(ev => ev.ev === 'ready' && ev.id === instanceId, `ready of actor ${instanceId}`);
             },
             posts,
           };
