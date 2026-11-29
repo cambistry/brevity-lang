@@ -15,3 +15,13 @@ against a temporary repository, exact replies.
 ## Decisions (2026-11-29)
 
 - `out` and `err` come back raw, untrimmed. Wrapper types over them come later.
+
+## Done (2026-11-29)
+
+- `kanban/bv/git.mjs`: `run!(dir:, args:)` replies `(code:, out:, err:)`, the output raw; a
+  command that can't start at all gives code 127 and the error. Commands run one at a time in
+  the order they arrive, with `GIT_TERMINAL_PROMPT=0`. A relative `dir` is read from the asking
+  file. The op is `run!`: a git command may write.
+- `kanban/speculative/board.bv`'s Sync calls `Git.run!(:dir, …)` and reads `code:` and `out:`.
+  Its other `host/…` uses are `board-bv-s-file-parts-should-use-file-and-dir-views`'s.
+- Tests: `kanban/bv/__tests__/git.test.js`, against a temporary repository.

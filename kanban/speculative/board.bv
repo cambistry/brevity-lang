@@ -263,33 +263,32 @@ end#Board
 SYNC
 ====
 
--- Its mailbox runs one message at a time, so git operations never overlap. --
+-- Git runs one command at a time, so its operations never overlap. --
 Sync = *(dir Text)
-  use Git = "host/git"
-  git = *Git(:dir)
+  use Git = "../bv/git"
   @problem *Text = ""
 
   -- Commits lists/ if it changed, then rebases onto origin and pushes. --
   @publish! = {
-    git.run!(args: ["add", "-A", "lists"])
-    ok: unchanged = git.run!(args: ["diff", "--cached", "--quiet"])
-    if (not unchanged) { git.run!(args: ["commit", "-q", "-m", "order"]) }
+    Git.run!(:dir, args: ["add", "-A", "lists"])
+    code: staged = Git.run!(:dir, args: ["diff", "--cached", "--quiet"])
+    if (staged != 0) { Git.run!(:dir, args: ["commit", "-q", "-m", "order"]) }
     @integrate!
-    ok: pushed = git.run!(args: ["push", "-q", "-u", "origin", "kanban"])
-    @problem <- if (pushed) "" else "sync: push failed"
+    code: pushed = Git.run!(:dir, args: ["push", "-q", "-u", "origin", "kanban"])
+    @problem <- if (pushed == 0) "" else "sync: push failed"
   }
 
   -- Fetches and rebases; true when other machines' moves came in. --
   @integrate! = () : Boolean {
-    out: was = git.run!(args: ["rev-parse", "HEAD"])
-    git.run!(args: ["fetch", "-q", "origin", "kanban"])
-    ok: rebased = git.run!(args: ["rebase", "-q", "--autostash", "origin/kanban"])
-    if (not rebased) {
-      git.run!(args: ["rebase", "--abort"])
+    out: was = Git.run!(:dir, args: ["rev-parse", "HEAD"])
+    Git.run!(:dir, args: ["fetch", "-q", "origin", "kanban"])
+    code: rebased = Git.run!(:dir, args: ["rebase", "-q", "--autostash", "origin/kanban"])
+    if (rebased != 0) {
+      Git.run!(:dir, args: ["rebase", "--abort"])
       @problem <- "sync: rebase conflict; order left local"
       return false
     }
-    out: now = git.run!(args: ["rev-parse", "HEAD"])
+    out: now = Git.run!(:dir, args: ["rev-parse", "HEAD"])
     now != was
   }
 end#Sync
