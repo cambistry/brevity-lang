@@ -871,12 +871,18 @@ ${[...G.ctx.stateVarNames].map(n => {
         let _ = slot; let _ = re;
         match slot {
 ${subSlots.map(s => {
-  const paramName = s.params?.[0]?.name ? rustIdent(s.params[0].name) : '_sub_arg';
-  const paramType = orAny((s.params?.[0] && envTypeOf(s.params[0])));
-  const bindV = convertFromValue(`re.as_array().and_then(|a| a.get(0)).cloned().unwrap_or(Value::Null)`, paramType);
-  // Build typeEnv for body
+  // Each param from the reply: a positional one by its place, a named one by its name
+  // (a reply's named values are its last element, `re: [{ … }]`).
   const subTypeEnv = new Map();
-  if (s.params?.[0]?.name) subTypeEnv.set(s.params[0].name, paramType);
+  let at = 0;
+  const binds = (s.params || []).filter(p => p?.name).map(p => {
+    const t = orAny(envTypeOf(p));
+    subTypeEnv.set(p.name, t);
+    const read = p.positional === false
+      ? `_p.named.get(${JSON.stringify(p.key ?? p.name)}).cloned().unwrap_or(Value::Null)`
+      : `_p.positional.get(${at++}).cloned().unwrap_or(Value::Null)`;
+    return `                let ${rustIdent(p.name)} = ${convertFromValue(read, t)};`;
+  });
   for (const d of (G.ctx.stateVarDecls || [])) subTypeEnv.set(d.name, d.typeNameEnc);
   // Compile body using genRustLocals
   const savedScope = G.ctx.ssaScope;
@@ -892,7 +898,8 @@ ${subSlots.map(s => {
   G.ctx.ssaScope = savedScope;
   G.ctx.ssaCounts = savedCounts;
   return `            ${s.slot} => {
-                let ${paramName} = ${bindV};
+                let _p = BvObject::pack(re);
+${binds.join('\n')}
 ${bodyLines}
             }`;
 }).join('\n')}

@@ -113,15 +113,25 @@ function genSubscribeCallStmt(ctx, expr, _typeEnv, _sCtx, I, outLines) {
   const bodyLines = genLocals(ctx, expr.body, bodyTypeEnv, bodySCtx, funI);
   ctx.currentTypeEnv = savedTypeEnv;
 
-  const paramName = params[0]?.name ? erlVarName(params[0].name) : 'V_';
 
   // A subscription's id comes from the same sequence as every send's, so it can't
   // collide with a reply still awaited.
   outLines.push(`${I}${V('Sub_seq_')} = bv_next_seq_(),`);
   outLines.push(`${I}${V('Sub_id_')} = integer_to_binary(${V('Sub_seq_')}),`);
   outLines.push(`${I}put({pending_subscribe, ${V('Sub_id_')}}, fun(${V('Sub_re_')}) ->`);
+  // Each param from the reply: a positional one by its place, a named one by its name
+  // (a reply's named values are its last element, `re: [{ … }]`).
   outLines.push(`${funI}${V('Sub_pos_')} = case ${V('Sub_re_')} of ${V('Sub_l_')} when is_list(${V('Sub_l_')}) -> ${V('Sub_l_')}; _ -> [${V('Sub_re_')}] end,`);
-  outLines.push(`${funI}${paramName} = lists:nth(1, ${V('Sub_pos_')}),`);
+  outLines.push(`${funI}{${V('Sub_p_')}, ${V('Sub_n_')}} = bv_object_pack(${V('Sub_pos_')}),`);
+  let subAt = 0;
+  const bound = (params || []).filter(p => p?.name);
+  outLines.push(`${funI}_ = ${V('Sub_p_')}, _ = ${V('Sub_n_')},`);
+  for (const p of bound) {
+    const read = p.positional === false
+      ? `maps:get(${erlString(p.key ?? p.name)}, ${V('Sub_n_')}, null)`
+      : `case length(${V('Sub_p_')}) > ${subAt} of true -> lists:nth(${++subAt}, ${V('Sub_p_')}); false -> null end`;
+    outLines.push(`${funI}${erlVarName(p.name)} = ${read},`);
+  }
   outLines.push(...bodyLines);
   if (outLines.length > 0 && outLines[outLines.length - 1].endsWith(',')) {
     outLines[outLines.length - 1] = outLines[outLines.length - 1].replace(/,$/, '');

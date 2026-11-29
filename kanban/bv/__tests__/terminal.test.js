@@ -1,0 +1,96 @@
+import { EventEmitter } from 'events';
+import { dirname, join } from 'path';
+import { fileURLToPath } from 'url';
+import { appOf, start } from '../../../opre/host.mjs';
+
+// kanban/bv/terminal.mjs: the screen, keys, size, a command handed the terminal, and the
+// terminal restored whatever happens. Its process, streams and spawn are stand-ins here.
+const root = join(dirname(fileURLToPath(import.meta.url)), 'fixtures');
+const written = [];
+const stdin = Object.assign(new EventEmitter(), {
+  raw: false, paused: true,
+  setRawMode(on) { this.raw = on; }, resume() { this.paused = false; }, pause() { this.paused = true; }, setEncoding() {},
+});
+const stdout = Object.assign(new EventEmitter(), { columns: 100, rows: 30, write: (s) => { written.push(s); return true; } });
+const handlers = {};
+const exits = [];
+const proc = {
+  env: { TERM_PROGRAM: 'iTerm.app' }, stdin, stdout,
+  on: (event, fn) => { (handlers[event] ??= []).push(fn); },
+  exit: (code) => { exits.push(code); for (const fn of handlers.exit ?? []) fn(code); },
+};
+const commands = [];
+const spawn = (command, opts) => { commands.push({ command, opts, raw: stdin.raw }); return { status: 3 }; };
+const host = await start([appOf('terminal', { root })], { process: proc, spawn });
+const [app] = host.roots;
+const settle = () => new Promise((r) => setImmediate(r));
+let n = 0;
+const ask = (op) => host.send(app, { id: String(++n), op, from: 'c' });
+host.run();
+await settle();
+const take = () => written.splice(0).join('');
+
+describe('terminal', () => {
+  it('size is told at once', async () => {
+    expect(await ask('seen')).toEqual({ id: String(n), re: ['', 100n, 30n], ty: ['Text', 'Integer', 'Integer'], to: 'c' });
+  });
+
+  it('enter takes the screen: the title pushed and set, the alternate screen, mouse reporting, raw mode', async () => {
+    expect(await ask('enter!')).toEqual({ id: String(n), re: [{ done: true }], ty: [{ done: 'Boolean' }], to: 'c' });
+    await settle();
+    expect(take()).toBe('\x1b[22;0t\x1b[?1049h\x1b[?25l\x1b[?1000h\x1b[?1006h\x1b]0;Kanban\x07\x1b]1;Kanban\x07\x1b]2;Kanban\x07');
+    expect({ raw: stdin.raw, paused: stdin.paused }).toEqual({ raw: true, paused: false });
+  });
+
+  it('paint draws the lines from the top, clearing what was there', async () => {
+    await ask('paint!');
+    await settle();
+    expect(take()).toBe('\x1b[Hone\x1b[K\r\ntwo\x1b[K\x1b[J');
+  });
+
+  it('a key reaches the subscriber by name, or as its character; a mouse report is dropped', async () => {
+    stdin.emit('data', '\x1b[A');
+    await settle();
+    expect((await ask('seen')).re[0]).toBe('up');
+    stdin.emit('data', 'x\x1b[<64;10;5M');
+    await settle();
+    expect((await ask('seen')).re[0]).toBe('x');
+    stdin.emit('data', '\r');
+    await settle();
+    expect((await ask('seen')).re[0]).toBe('enter');
+  });
+
+  it('a resize reaches the subscriber', async () => {
+    Object.assign(stdout, { columns: 120, rows: 40 });
+    stdout.emit('resize');
+    await settle();
+    expect(await ask('seen')).toEqual({ id: String(n), re: ['enter', 120n, 40n], ty: ['Text', 'Integer', 'Integer'], to: 'c' });
+  });
+
+  it('hand gives the terminal to a command, takes it back, and replies its exit code', async () => {
+    take();
+    expect(await ask('hand!')).toEqual({ id: String(n), re: [3n], ty: ['Integer'], to: 'c' });
+    expect(commands).toEqual([{ command: 'vi x.md', opts: { stdio: 'inherit', shell: true }, raw: false }]);
+    expect(stdin.raw).toBe(true);
+    expect(take()).toBe('\x1b[?1006l\x1b[?1000l\x1b[?25h\x1b[?1049l\x1b[?1049h\x1b[?25l\x1b[?1000h\x1b[?1006h\x1b]0;Kanban\x07\x1b]1;Kanban\x07\x1b]2;Kanban\x07');
+  });
+
+  it('SIGTERM restores the terminal, then exits with 143', () => {
+    take();
+    for (const fn of handlers.SIGTERM) fn();
+    expect(take()).toBe('\x1b[?1006l\x1b[?1000l\x1b[?25h\x1b[?1049l\x1b[23;0t');
+    expect({ raw: stdin.raw, exits }).toEqual({ raw: false, exits: [143] });
+  });
+
+  it('it restores once: an exit after it writes nothing', () => {
+    for (const fn of handlers.exit) fn(0);
+    expect(take()).toBe('');
+  });
+
+  it('leave, after enter again, restores it too', async () => {
+    await ask('enter!');
+    await ask('leave!');
+    await settle();
+    expect(take()).toBe('\x1b[22;0t\x1b[?1049h\x1b[?25l\x1b[?1000h\x1b[?1006h\x1b]0;Kanban\x07\x1b]1;Kanban\x07\x1b]2;Kanban\x07\x1b[?1006l\x1b[?1000l\x1b[?25h\x1b[?1049l\x1b[23;0t');
+  });
+});

@@ -1,0 +1,35 @@
+use Terminal = "../../../terminal"
+
+last *Text = ""
+width *Integer = 0
+height *Integer = 0
+
+@start. = {
+  sub Terminal.key, (key Text) { last <- key }
+  sub Terminal.size, (columns: Integer, rows: Integer) {
+    width <- columns
+    height <- rows
+  }
+}
+@enter! = {
+  Terminal.enter(title: "Kanban")...
+  return done: true
+}
+@paint! = {
+  Terminal.paint(lines: ["one", "two"])...
+  return done: true
+}
+@hand! = {
+  code Integer = Terminal.hand!(command: "vi x.md")
+  return code
+}
+@leave! = {
+  Terminal.leave...
+  return done: true
+}
+@seen = {
+  k Text = last
+  w Integer = width
+  h Integer = height
+  return k, w, h
+}

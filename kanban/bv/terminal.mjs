@@ -1,0 +1,149 @@
+// The terminal an app draws on, as an opre actor (opre/host.mjs).
+//
+//   use Terminal = "./terminal"
+//   Terminal.enter(title: "Kanban")...           // the alternate screen, raw mode, the title
+//   sub Terminal.key, (key Text) { … }           // "up", "enter", "esc", "space", … or the character
+//   sub Terminal.size, (columns: Integer, rows: Integer) { … }   // now, and on every resize
+//   Terminal.paint(lines: ["…", …])...           // the screen, from the top
+//   code Integer = Terminal.hand!(command: "vi file")   // the terminal to a command, and back
+//   Terminal.leave...
+//
+// It restores the terminal whenever the process exits, whatever the program's state: on an
+// exit, on SIGTERM and SIGHUP (it then exits with 128 plus the signal's number, as a shell
+// reports it), and on a crash (Node's exit runs it; the crash goes on as it would have). Its
+// streams are the binding's process's, and commands run through the binding's spawn, so tests
+// drive it with stand-ins.
+
+export const document = {
+  public: {
+    'enter.': [{ args: [{ title: 'Text' }], writes: true }],
+    'leave.': [{ writes: true }],
+    'paint.': [{ args: [{ lines: [['Text'], { '%t': 'List' }] }], writes: true }],
+    key: [{ re: ['Text'], writes: false }],
+    size: [{ re: [{ columns: 'Integer', rows: 'Integer' }], writes: false }],
+    'hand!': [{ args: [{ command: 'Text' }], re: ['Integer'], writes: true }],
+  },
+};
+
+const ESC = '\x1b[';
+const SIGNALS = { SIGHUP: 1, SIGTERM: 15 };
+
+// A key's name: the terminal's own keys by name, any other the character.
+const KEYS = {
+  '\x1b[A': 'up', '\x1bOA': 'up',
+  '\x1b[B': 'down', '\x1bOB': 'down',
+  '\x1b[C': 'right', '\x1bOC': 'right',
+  '\x1b[D': 'left', '\x1bOD': 'left',
+  '\x1b[5~': 'pgup', '\x1b[6~': 'pgdn',
+  '\x1b[H': 'home', '\x1b[1~': 'home', '\x1bOH': 'home',
+  '\x1b[F': 'end', '\x1b[4~': 'end', '\x1bOF': 'end',
+  ' ': 'space', '\r': 'enter', '\n': 'enter', '\x1b': 'esc', '\x7f': 'backspace', '\t': 'tab',
+  '\x03': 'ctrl-c',
+};
+
+// The keys in what the terminal sent: escape sequences whole; mouse reports dropped.
+export function keysOf(data) {
+  const out = [];
+  let i = 0;
+  while (i < data.length) {
+    const rest = data.slice(i);
+    const mouse = rest.match(/^\x1b\[<[0-9;]*[Mm]/);
+    if (mouse) { i += mouse[0].length; continue; }
+    const seq = rest.match(/^\x1b\[[0-9;]*[A-Za-z~]/) || rest.match(/^\x1bO[A-Za-z]/);
+    const k = seq ? seq[0] : [...rest][0];
+    out.push(KEYS[k] ?? k);
+    i += k.length;
+  }
+  return out;
+}
+
+// A List as it arrives: messages pass as objects, so a Brevity List is its cells (head,
+// tail), not an array.
+const itemsOf = (l) => {
+  if (Array.isArray(l)) return l;
+  const out = [];
+  for (let c = l; c != null; c = c.tail) out.push(c.head);
+  return out;
+};
+
+function create(binding) {
+  const proc = binding.process;
+  const { stdin, stdout } = proc;
+  const apple = proc.env?.TERM_PROGRAM === 'Apple_Terminal';
+  let title = null;   // set while the screen is ours
+  const keyWatchers = [];
+  const sizeWatchers = [];
+
+  const show = (t) => stdout.write(`\x1b]0;${t}\x07\x1b]1;${t}\x07\x1b]2;${t}\x07`);
+  const takeScreen = () => {
+    // Mouse reporting on (SGR), so a wheel scroll arrives as a mouse report, dropped, not as
+    // arrow keys or scrollback.
+    stdout.write(`${ESC}?1049h${ESC}?25l${ESC}?1000h${ESC}?1006h`);
+    show(title);
+    stdin.setRawMode(true);
+    stdin.resume();
+  };
+  const giveScreen = () => {
+    stdout.write(`${ESC}?1006l${ESC}?1000l${ESC}?25h${ESC}?1049l`);
+    stdin.setRawMode(false);
+  };
+  // The terminal as it was: once, whenever it was ours.
+  const restore = () => {
+    if (title === null) return;
+    giveScreen();
+    // Apple Terminal ignores the title stack, so its title is emptied; elsewhere it's popped.
+    stdout.write(apple ? '\x1b]1;\x07\x1b]2;\x07' : `${ESC}23;0t`);
+    title = null;
+  };
+  proc.on('exit', restore);
+  for (const [signal, n] of Object.entries(SIGNALS)) proc.on(signal, () => { restore(); proc.exit(128 + n); });
+
+  const reply = (msg, re, ty) => binding.post({ id: msg.id, re, ty, to: msg.from });
+  const size = () => [{ columns: BigInt(stdout.columns || 80), rows: BigInt(stdout.rows || 24) }];
+  const SIZE_TY = [{ columns: 'Integer', rows: 'Integer' }];
+  stdin.setEncoding?.('utf8');
+  stdin.on('data', (data) => {
+    for (const k of keysOf(String(data))) for (const w of keyWatchers) reply(w, [k], ['Text']);
+  });
+  stdout.on('resize', () => { for (const w of sizeWatchers) reply(w, size(), SIZE_TY); });
+
+  const ops = {
+    'enter.': (_msg, [{ title: t }]) => {
+      if (title !== null) return;
+      title = t;
+      if (!apple) stdout.write(`${ESC}22;0t`);   // push the title there was
+      takeScreen();
+    },
+    'leave.': () => restore(),
+    'paint.': (_msg, [{ lines }]) => {
+      if (title === null) return;
+      const rows = stdout.rows || 24;
+      stdout.write(`${ESC}H` + itemsOf(lines).slice(0, rows).map(l => `${l}${ESC}K`).join('\r\n') + `${ESC}J`);
+    },
+    'hand!': (msg, [{ command }]) => {
+      const ours = title !== null;
+      if (ours) giveScreen();
+      stdin.pause();
+      const r = binding.spawn(command, { stdio: 'inherit', shell: true });
+      if (ours) takeScreen();
+      reply(msg, [BigInt(r.status ?? 1)], ['Integer']);
+    },
+  };
+
+  return {
+    receive(msg) {
+      const [args, op] = Array.isArray(msg.op) ? msg.op : [[], msg.op];
+      // A subscription: `$sub` to a member, `:key` or `:size`.
+      if (op === '$sub' && msg.to === ':key') { keyWatchers.push(msg); return; }
+      if (op === '$sub' && msg.to === ':size') { sizeWatchers.push(msg); reply(msg, size(), SIZE_TY); return; }
+      const handler = msg.to === undefined ? ops[op] : null;
+      if (!handler) {
+        if (msg.id !== undefined) binding.post({ id: msg.id, ex: { [op]: 'unhandled' }, to: msg.from });
+        return;
+      }
+      handler(msg, args);
+    },
+  };
+}
+
+export default { document, create };

@@ -24,8 +24,10 @@ export default { document, create(binding) { return { receive(msg) { binding.pos
 `document` is the actor's service document, as a Brevity actor's is; it types the `use`.
 `binding.post` sends a message, `binding.process` is the process it runs in, and
 `binding.timers` its timers (`setInterval`, `clearInterval`, `setTimeout`, `clearTimeout`,
-`now`): stand-ins in tests, so they tick by hand. An actor answers a subscription by replying
-on its id, once per change (`kanban/bv/clock.mjs`). Messages pass
+`now`), and `binding.spawn` runs a command (Node's `spawnSync`): stand-ins in tests, so they
+tick and run by hand. An actor answers a subscription by replying
+on its id, once per change (`kanban/bv/clock.mjs`, `kanban/bv/terminal.mjs`). A List arrives
+as its cells (`head`, `tail`), not an array. Messages pass
 as objects: an Integer is a BigInt. Apps in one host share an actor they both use.
 
 ## Services opre provides

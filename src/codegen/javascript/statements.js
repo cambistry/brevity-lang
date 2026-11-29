@@ -60,7 +60,8 @@ export function genSubscribeCall(ctx, expr) {
           this.#pending.set(_sub_id, {
             persistent: true,
             handler: async (_re) => {
-              const _s = { positional: Array.isArray(_re) ? _re : [], named: (_re && !Array.isArray(_re) && typeof _re === 'object') ? _re : {} };
+              // A reply's named values are its last element (\`re: [{ … }]\`).
+              const _s = BvObject.pack(_re);
               await (${fnCode})(_s);
             }
           });`;

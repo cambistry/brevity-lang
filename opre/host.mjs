@@ -14,6 +14,7 @@
 import { readFileSync, readdirSync, statSync, existsSync, mkdirSync, writeFileSync } from 'fs';
 import { dirname, basename, extname, join, relative, resolve, sep } from 'path';
 import { pathToFileURL } from 'url';
+import { spawnSync } from 'child_process';
 import { extract, compile } from '../index.js';
 import { _opre_split as split, _opre_join as join_ } from '../src/codegen/opre_tokens.js';
 import { document as FILE_DOCUMENT, createFiles } from './file.mjs';
@@ -147,9 +148,10 @@ const REAL_TIMERS = {
 
 // Runs apps in one host: each app's root, and one instance of each actor any of them
 // uses, shared. A message goes to the actor its `to` names, read from where its sender
-// is; one to no actor here goes to `external`. `process` and `timers` are what the actors
-// see as the process and its timers (the real ones, or stand-ins in tests).
-export async function start(apps, { process: proc = globalThis.process, timers = REAL_TIMERS, external = () => {} } = {}) {
+// is; one to no actor here goes to `external`. `process`, `timers` and `spawn` (Node's
+// spawnSync) are what the actors see as the process, its timers and its way to run a
+// command (the real ones, or stand-ins in tests).
+export async function start(apps, { process: proc = globalThis.process, timers = REAL_TIMERS, spawn = spawnSync, external = () => {} } = {}) {
   const actors = new Map();   // file → { actor, app, dir }
   // Replies awaited by `send`, by the address they answer and the id.
   const awaited = new Map();
@@ -194,7 +196,7 @@ export async function start(apps, { process: proc = globalThis.process, timers =
   };
   // `created` hands us the actor before its construction runs, so a reply to what it
   // asks while it's built (a File it makes at file level) reaches it.
-  const bindingOf = (file) => ({ post: (msg) => route(file, msg), process: proc, timers, created: (actor) => { actors.get(file).actor = actor; } });
+  const bindingOf = (file) => ({ post: (msg) => route(file, msg), process: proc, timers, spawn, created: (actor) => { actors.get(file).actor = actor; } });
 
   const roots = [];
   for (const app of apps) {
