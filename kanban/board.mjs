@@ -873,15 +873,21 @@ function onDiskChange(fn) {
 
 // --watch: the board printed at start and again on each change on disk,
 // each print ending with a line `.`. Reads only: no git, no writes.
+// A print only when the board changed. A watch can miss a change made in its first moments
+// (FSEvents starts late on macOS), so the board is read once more just after it starts.
+const RECHECK_MS = 250;
 function watchBoard(filter) {
+  let last = null;
   const show = () => {
     const unlisted = tryRebuild();
-    if (unlisted) printBoard(filter);
-    else console.log(S.message);
-    console.log('.');
+    const text = unlisted ? boardText(filter) : `${S.message}\n`;
+    if (text === last) return;
+    last = text;
+    process.stdout.write(`${text}.\n`);
   };
   onDiskChange(show); // before the first print, so nothing after it is missed
   show();
+  setTimeout(show, RECHECK_MS);
 }
 
 function poll() {
@@ -1033,15 +1039,21 @@ function onKey(k) {
 
 // ---------- print mode ----------
 
-function printBoard(filter) {
+function boardText(filter) {
   const cols = boardColumns()
     .filter(c => !filter.length || filter.includes(c.slug));
+  let out = '';
   for (const c of cols) {
     const m = members(c.slug);
-    console.log(`## ${c.name} (${c.slug}, ${m.length})`);
-    for (const s of m) console.log(`- ${S.tickets.get(s).title}  [${s}]`);
-    console.log();
+    out += `## ${c.name} (${c.slug}, ${m.length})\n`;
+    for (const s of m) out += `- ${S.tickets.get(s).title}  [${s}]\n`;
+    out += '\n';
   }
+  return out;
+}
+
+function printBoard(filter) {
+  process.stdout.write(boardText(filter));
 }
 
 // ---------- main ----------

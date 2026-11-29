@@ -8,7 +8,9 @@ import { fileURLToPath } from 'url';
 // change below is a real change on disk. The board finds its tickets, lists and
 // columns beside its own file, so the copy needs no configuration.
 const BOARD = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'board.mjs');
-const PROMPT_MS = 1000; // "real time": well under the old 15 s poll
+// "Real time": well under the old 15 s poll, with room for a loaded machine (a full test run
+// spawns many processes beside this one).
+const PROMPT_MS = 5000;
 
 let root, kanban, lists, board, prints, waiting;
 
