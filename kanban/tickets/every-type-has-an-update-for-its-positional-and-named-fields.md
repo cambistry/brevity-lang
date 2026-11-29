@@ -20,6 +20,10 @@ Want:
   `!`), and `v <| …` is the operator's spelling of the same. The same args work in all three.
 - **Its args are the fields to replace:** positional ones by place, named ones by name; `_` in a
   positional place keeps that field. The fields not given are kept.
+- **Parens around the args are allowed and optional** (the user, 2026-11-29):
+  `v <| (pos, key: named)` is `v <| pos, key: named`. The parenthesized form is the input
+  Object written whole; check what `t <| (status: "done")` parses to today (likely one
+  positional value, an Object) and make the two the same.
 - **A declared `update` replaces the free one** (as today).
 - Through a chain and on a `File[C]`, as `<|` is today.
 - Every target.
