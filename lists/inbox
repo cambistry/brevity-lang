@@ -1,10 +1,6 @@
-kanban/tickets/erlang-tests-time-out-under-a-slow-full-run.md
 kanban/tickets/a-type-s-update-entry-gives-its-cells-the-update-operator.md
-kanban/tickets/the-board-s-watch-test-is-flaky.md
-kanban/tickets/an-own-call-s-reply-as-a-built-in-s-arg-is-read-as-its-type.md
 kanban/tickets/evaluate-path-derived-file-addresses.md
 kanban/tickets/what-an-app-s-scratch-dir-implies.md
-kanban/tickets/a-subscript-refuses-what-it-cannot-use.md
 kanban/tickets/the-browser-addresses-a-script-by-its-path-without-extension.md
 kanban/tickets/decide-the-name-of-a-folder-s-root-actor.md
 kanban/tickets/an-as-in-a-type-construction-s-arg-is-checked.md
