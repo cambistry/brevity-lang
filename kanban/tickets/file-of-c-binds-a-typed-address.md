@@ -52,3 +52,6 @@ js, erlang, rust.
 - **A missing file reads as `null`** (`file-should-be-a-host-actor`), so `columns ?? …` works;
   a typed bind of it fails as any bind of `null` does.
 - **Every target speaks to opre's one File host** (in JS); no target has a file-system runtime.
+- **Making a `File[C]` sends one `$new`** (option (a)): the host's address for the path, with
+  the static type `C` on top. Not "no message at the binding", as the file-views note had it;
+  `evaluate-path-derived-file-addresses` weighs the alternative.
