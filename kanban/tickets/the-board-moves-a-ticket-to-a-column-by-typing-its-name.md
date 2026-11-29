@@ -14,5 +14,9 @@ Want: a quick-move mode for the selected ticket.
 - Space: drops it there.
 - Esc: reverts, the ticket back where it was.
 
-To settle: whether a column matches on its name, its slug, or both; how the pick shows while typing (the column
-highlighted, the typed text in the footer, as the filter shows `/`).
+## Decisions (2026-11-29)
+
+- **A column matches on its name or its slug,** case-insensitive.
+- **While typing, the ticket itself moves:** to the top of the column picked so far, selected,
+  and the view scrolls to keep it in sight. No separate highlight. Enter keeps it there,
+  grabbed; Space drops it; Esc puts it back where it was.
