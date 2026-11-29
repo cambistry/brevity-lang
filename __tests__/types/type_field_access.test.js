@@ -41,6 +41,25 @@ describe('type field access — value.field', () => {
     );
   });
 
+  it('reads a field from a call\'s result, by the type its function gives', async () => {
+    await expectBehavior(`
+      type Point(x: Integer, y: Integer)
+      make = () -> Point(x: 7, y: 8)
+      built = (k Integer) -> {
+        n Integer = k * 2
+        Point(x: n, y: k)
+      }
+      @go = {
+        a Integer = make().y
+        b Integer = built(3).x
+        return a, b
+      }
+    `,
+      { input: { id: '4', op: 'go', from: 'c' } },
+      { output: { id: '4', ty: ['Integer', 'Integer'], re: [8, 6], to: 'c' } },
+    );
+  });
+
   it('a positional field has no name to read', () => {
     expect(() => compileSource(`
       type Point(Integer, y: Integer)

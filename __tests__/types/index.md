@@ -102,6 +102,31 @@ sp.to <- by: 2, times: 3         // sp <- Span.to(sp, by: 2, times: 3)
 ```
 
 A named field may have a `set`, as `to` does; without one, `x.field <- v` is a compile error.
+The automatic `!` needs none: `x.field!(v)` replaces the field in a new value. A value (not a
+cell) has no `!`.
+
+A view's part is a value of its own type, with its own views and fields. On a cell, a chain
+reads through each part, and a write puts back through each, from the last up, writing the
+cell once (`view_chains.test.js`):
+
+```brevity
+type Meta(status: Text, created: Text) {
+  set status = (m Meta, s Text) -> Meta(status: "#{s}!", created: m.created)
+}
+type Doc(Text) {
+  meta = (d Doc) -> Meta(…)
+  set meta = (d Doc, m Meta) -> Doc(…)
+}
+d *Doc = Doc("…")
+s Text = d.meta.status           // Meta's status of Doc.meta(d)
+d.meta.status <- "done"          // Meta's set status, then Doc's set meta, then d is written
+d.meta.created!("mon")           // created replaced in a new Meta, then Doc's set meta
+```
+
+`<-` writes a part through its `set`. `!` takes the `set`, else a function of the part's type
+that takes and gives it, else, for a named field, replaces it. A part in the middle is put back
+by its `set`: a view needs one, and a named field without one is replaced. A put that fails
+fails the whole write, and the cell keeps its value.
 
 Use unions:
 

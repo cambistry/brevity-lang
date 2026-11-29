@@ -361,6 +361,16 @@ export function lowerAs(ast) {
       }
       return;
     }
+    // `f().status`: the call's reply comes back in its wire form, so it is read into
+    // the type its function returns before the field is.
+    if (node.type === 'DotAccessExpr' && ownCall(node.object) && typeDecls.has(node.object.resultTypeEnc)) {
+      visit(node.object, env);
+      const t = node.object.resultTypeEnc;
+      node.object = asExpr(node.object, t, asDescriptor(t, typeDecls));
+      const f = typeDecls.get(t).fields?.find(x => x.name === node.property);
+      if (f && !f.optional && node.fieldTypeEnc === undefined && f.paramTypeEnc !== undefined) node.fieldTypeEnc = f.paramTypeEnc;
+      return;
+    }
     if (node.type === 'IfBranch' || (node.expr && node.typeNameEnc !== undefined && !STATEMENTS.has(node.type))) {
       visit(node.expr, env);
       if (node.body) visit(node.body, new Map(env));

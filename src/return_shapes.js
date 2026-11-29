@@ -96,6 +96,17 @@ function addAlternative(alternatives, slots) {
 }
 
 // `{ alternatives: [[{ name, typeEnc }]], orSelf }`. A `name` is null for a positional slot.
+// A braced body's tail value is its reply: the function as one that replies it, for its
+// shapes. A writer's (`!`) or a silent function's (`.`) tail is a statement.
+export function withTailReply(fn) {
+  if (typeof fn.name === 'string' && (fn.name.endsWith('!') || fn.name.endsWith('.'))) return fn;
+  const body = fn.body;
+  const last = Array.isArray(body) ? body[body.length - 1] : null;
+  if (!((last?.type === 'ImplicitReturn' || last?.type === 'ExprStatement') && last.expr)) return fn;
+  if (last.type === 'ImplicitReturn' && last.expr.type === 'IfExpr') return fn;
+  return { ...fn, body: [...body.slice(0, -1), { type: 'Reply', fields: [{ expr: last.expr, type: null, positional: true }], tailValue: true }] };
+}
+
 export function returnShapes(fn, outer = null) {
   const alternatives = [];
   let orSelf = false;

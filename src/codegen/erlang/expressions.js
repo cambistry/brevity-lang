@@ -940,6 +940,9 @@ function genExpr(ctx, expr, typeEnv, sCtx) {
     // this to RefRead: type-valued state cells (`coords *Point`).
     const objStaticType = (() => {
       if (expr.object?.type === 'TypeConstruction') return expr.object.typeNameEnc;
+      // A call's reply read as its type (src/as_check.js), or a field of a known type.
+      if (expr.object?.type === 'AsExpr') return expr.object.typeNameEnc;
+      if (expr.object?.type === 'DotAccessExpr' && expr.object.fieldTypeEnc !== undefined) return expr.object.fieldTypeEnc;
       if (expr.object?.type === 'Identifier' && typeEnv?.has(expr.object.name)) {
         return typeEnv.get(expr.object.name);
       }

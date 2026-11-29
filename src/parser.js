@@ -2585,14 +2585,19 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   const fieldSetAhead = () => {
     if (atBase()) return baseSetAhead();
     const at = receiverEnd();
-    return at >= 0 && (tokens[at]?.type === 'DOT' || tokens[at]?.type === 'DCOLON') && tokens[at + 1]?.type === 'IDENT'
-      && (tokens[at + 2]?.type === 'SET' || tokens[at + 2]?.type === 'UPDATE');
+    if (!(at >= 0 && (tokens[at]?.type === 'DOT' || tokens[at]?.type === 'DCOLON') && tokens[at + 1]?.type === 'IDENT')) return false;
+    // `x.a.b <- v`: a chain of dotted names on a cell.
+    let end = at + 2;
+    while (tokens[at]?.type === 'DOT' && tokens[end]?.type === 'DOT' && tokens[end + 1]?.type === 'IDENT') end += 2;
+    return tokens[end]?.type === 'SET' || tokens[end]?.type === 'UPDATE';
   };
   function parseFieldSet() {
     if (atBase()) return parseBaseSet();
     const objName = consumeReceiver();
     const isProtected = take().type === 'DCOLON';
     const fieldName = take().value;
+    const path = [fieldName];
+    while (!isProtected && peek().type === 'DOT') { take(); path.push(take().value); }
     const isUpdate = peek().type === 'UPDATE';
     takeOp(); // SET (<-) or UPDATE (<|)
     // `x.f <- v`, or args as a call's: `x.f <- v, k: w`, `x.f <- a: 1, b: "s"`.
@@ -2608,6 +2613,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     const sole = args.length === 1 && args[0].positional;
     const set = AST.actorFieldSet(objName, fieldName, sole ? args[0].expr : null, { updateOp: isUpdate ? '<|' : undefined });
     if (!sole) set.args = args;
+    if (path.length > 1) set.path = path;
     if (isProtected) set.protected = true;
     return set;
   }

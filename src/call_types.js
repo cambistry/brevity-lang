@@ -1,4 +1,4 @@
-import { returnShapes } from './return_shapes.js';
+import { returnShapes, withTailReply } from './return_shapes.js';
 import { buildTypeTable } from './codegen/type_table.js';
 import { isUnion, isInstance, ownNames } from './type_enc.js';
 import { markSendOperands, isSendOperand } from './codegen/send_operands.js';
@@ -20,7 +20,7 @@ export function markCallResultTypes(ast) {
     const fns = (actor.functions || []).filter(f => f.name === name);
     let type;
     if (fns.length === 1 && !fns[0].params?.some(p => p.rest)) {
-      const { alternatives, orSelf, opaque } = returnShapes(fns[0]);
+      const { alternatives, orSelf, opaque } = returnShapes(withTailReply(fns[0]));
       const [only] = alternatives;
       if (!orSelf && !opaque && alternatives.length === 1 && only.length === 1 && !only[0].name
         && only[0].typeEnc !== undefined && only[0].typeEnc !== 'Anything' && !isUnion(only[0].typeEnc)) type = only[0].typeEnc;
@@ -94,7 +94,11 @@ export function markCallResultTypes(ast) {
         return;
       }
       const arith = node.type === 'BinaryExpr' || node.type === 'UnaryExpr';
-      for (const v of Object.values(node)) if (v && typeof v === 'object') visit(v, arith);
+      // A field read on a call's result (`f().status`) reads the reply as its type.
+      if (node.type === 'DotAccessExpr') {
+        visit(node.object, true);
+        for (const [k, v] of Object.entries(node)) if (k !== 'object' && v && typeof v === 'object') visit(v);
+      } else for (const v of Object.values(node)) if (v && typeof v === 'object') visit(v, arith);
       if (!operand || node.type !== 'FunctionCallExpr' || node.callee?.type !== 'Identifier' || node.resultTypeEnc !== undefined) return;
       let owner = node.inheritedFrom ? byName.get(node.inheritedFrom) : node.outerFnCall ? byName.get(node.outerClass ?? null) : actor;
       // A function the class inherits (a parent layer's, `f__base_…`) is its parent's.
