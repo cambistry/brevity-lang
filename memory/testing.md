@@ -9,6 +9,7 @@ metadata:
 - **Iterate** with js only: `--selectProjects=js --testPathPattern=<pattern>`. Add rust or erlang when their codegen changed, and browser/dom when browser code changed.
 - **Trap:** always use the `=` form. In `--selectProjects js path`, the flag swallows the path, so the whole suite runs.
 - **Before reporting done,** run the full js project (`--selectProjects=js`) as a smoke test, then `npm run test` (js, erlang, rust, dom; about 3 min). Add `browser` only for browser code. Scoped js runs miss cross-target failures.
+- **The full suite is for compiler and target changes only.** Board work (`kanban/board.mjs`, its tests) runs `npm run test:board`. A test-config change is checked with `--listTests` per project, never a full run.
 - **Run one test process at a time,** background runs included. Parallel runs hang, and two rust runs share `rust/w{N}` workspaces and poison the cache.
 - If the user says they're running the suite, don't start one.
 - Never run tests to answer a status or "where did I leave off?" question. Use git log and notes.

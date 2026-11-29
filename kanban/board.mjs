@@ -7,7 +7,9 @@
 // Each change to the order (a drop, a new or deleted ticket) is applied to the
 // lists as they are after rebasing onto origin and re-reading lists/, then
 // committed and pushed; so a move made elsewhere since the last read survives.
-// While open, the board also polls origin and rebases onto other stations' moves.
+// While open, the board redraws as soon as a ticket file, a list or the columns
+// file changes on disk, and polls origin to rebase onto other stations' moves.
+// `--watch` prints the board on each such change instead (no git, no writes).
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -170,17 +172,52 @@ const S = {
   peek: null,
   split: true,
   confirm: null,
-  stale: false,
   quitting: false,
 };
 
 // Returns the slugs of tickets no list holds (they sit at the top of their column).
+// All or nothing: on a read that fails, the board keeps what it had.
 function reload() {
-  S.columns = loadColumns();
-  S.tickets = loadTickets();
-  const { lists, unlisted } = loadLists(S.tickets);
+  const columns = loadColumns();
+  const tickets = loadTickets();
+  const { lists, unlisted } = loadLists(tickets);
+  S.columns = columns;
+  S.tickets = tickets;
   S.lists = lists;
   return unlisted;
+}
+
+// Changes to the order the board has made but not yet written: each a function
+// that applies one to S.lists. Every reload applies them again, so a reload
+// while one waits behind a fetch never shows the lists without it.
+const pending = [];
+
+// The lists on disk, with the board's changes not yet written applied on top.
+function rebuild() {
+  const unlisted = reload();
+  for (const apply of pending) apply();
+  return unlisted;
+}
+
+// Runs `fn`, which replaces S's lists, and keeps the view: the cursor on its
+// ticket, and a carried card where it is being carried.
+function keepView(fn) {
+  const sel = selected();
+  let carried = null;
+  if (S.grab) {
+    const t = S.tickets.get(S.grab.slug);
+    const list = members(t.status);
+    const row = list.indexOf(t.slug);
+    carried = { slug: t.slug, status: t.status, at: { prev: list[row - 1], next: list[row + 1], row } };
+  }
+  const result = fn();
+  if (carried) {
+    const t = S.tickets.get(carried.slug);
+    if (t) { t.status = carried.status; placeNear(carried.slug, carried.status, carried.at); }
+    else S.grab = null;
+  }
+  if (sel) focusSlug(sel.slug);
+  return result;
 }
 
 function knownSlugs() {
@@ -252,12 +289,27 @@ function copyLists(lists) {
   return new Map([...lists].map(([k, v]) => [k, [...v]]));
 }
 
+// Each list is replaced whole (written aside, then renamed over it), and the
+// lists a ticket joins are replaced before those it leaves: a reader between
+// two of them may see a moved ticket twice, never in no list.
 function writeOrder() {
   fs.mkdirSync(ORDER_DIR, { recursive: true });
+  const writes = [];
   for (const [status, list] of S.lists) {
     const file = path.join(ORDER_DIR, status);
-    if (!list.length && !fs.existsSync(file)) continue;
-    fs.writeFileSync(file, list.map(s => `${ticketPath(s, status)}\n`).join(''));
+    const exists = fs.existsSync(file);
+    if (!list.length && !exists) continue;
+    const text = list.map(s => `${ticketPath(s, status)}\n`).join('');
+    const before = exists ? fs.readFileSync(file, 'utf8') : '';
+    if (text === before) continue;
+    const had = new Set(before.split('\n'));
+    writes.push({ file, text, joins: text.split('\n').some(l => l && !had.has(l)) });
+  }
+  writes.sort((a, b) => b.joins - a.joins);
+  for (const { file, text } of writes) {
+    const aside = path.join(path.dirname(ORDER_DIR), `.${path.basename(file)}.${process.pid}`);
+    fs.writeFileSync(aside, text);
+    fs.renameSync(aside, file);
   }
 }
 
@@ -341,24 +393,24 @@ function grabOrDrop() {
   const at = { prev: list[row - 1], next: list[row + 1], row };
   fileTicket(t, col);
   S.grab = null;
-  S.stale = false;
   change(() => {
     const moved = S.tickets.get(t.slug);
     if (!moved) return;
     moved.status = col;
     placeNear(t.slug, col, at);
-    focusSlug(t.slug);
   });
 }
 
 function cancelGrab() {
   if (!S.grab) return;
-  const t = S.tickets.get(S.grab.slug);
-  S.lists = S.grab.lists;
-  t.status = S.grab.status;
+  const g = S.grab;
   S.grab = null;
-  if (S.stale) { S.stale = false; adopt(reload()); }
-  focusSlug(t.slug);
+  if (!tryRebuild()) {
+    // The disk can't be read: back to the lists as they were when it was picked up.
+    S.lists = g.lists;
+    S.tickets.get(g.slug).status = g.status;
+  }
+  focusSlug(g.slug);
 }
 
 function focusSlug(slug) {
@@ -392,7 +444,6 @@ function newTicket(title) {
     if (!t) return;
     t.status = status;
     place(slug, status, 0);
-    focusSlug(slug);
   });
 }
 
@@ -676,9 +727,7 @@ function editSelected() {
   }
   enterScreen();
   S.editing = false;
-  const slug = t.slug;
-  reload();
-  focusSlug(slug);
+  keepView(tryRebuild);
 }
 
 // ---------- sync ----------
@@ -725,6 +774,8 @@ async function integrate() {
     return false; // branch not on origin yet; the next push creates it
   }
   const before = await git('rev-parse', 'HEAD');
+  // Nothing new on origin: no rebase, which would reset lists/ under anyone writing it.
+  if (await git('merge-base', '--is-ancestor', `origin/${BRANCH}`, 'HEAD').then(() => true, () => false)) return false;
   try {
     await git('rebase', '-q', '--autostash', `origin/${BRANCH}`);
   } catch {
@@ -737,24 +788,27 @@ async function integrate() {
 // Called after the board writes lists/: reload if the rebase brought in
 // another station's moves.
 function absorb(moved) {
-  if (!moved) return;
-  if (S.grab || S.editing) { S.stale = true; return; }
-  const t = selected();
-  reload();
-  if (t) focusSlug(t.slug);
+  if (!moved || S.editing) return; // the editor reloads on return
+  keepView(tryRebuild);
 }
 
 // A change to the order: rebase onto origin, re-read lists/ (which also holds
 // moves other sessions committed here), apply `apply` to those lists, then write,
 // commit and push. The board's own lists are never written over newer ones.
 function change(apply) {
+  pending.push(apply);
   return enqueue(async () => {
     await integrate();
-    const t = selected();
-    reload();
-    if (t) focusSlug(t.slug);
-    apply();
-    writeOrder();
+    // Write this change and those before it, each applied once, in order; the
+    // ones after it are still waiting, so they go on the view but not to disk.
+    keepView(() => {
+      reload();
+      const upTo = pending.indexOf(apply) + 1;
+      pending.slice(0, upTo).forEach(p => p());
+      writeOrder();
+      pending.splice(0, upTo);
+      pending.forEach(p => p());
+    });
     const committed = await commitLists();
     if (await origin()) {
       const ahead = await git('rev-list', '--count', `origin/${BRANCH}..HEAD`).catch(() => '1');
@@ -772,32 +826,62 @@ function adopt(unlisted) {
   S.message = unlisted.length === 1 ? `found ${unlisted[0]}.md` : `found ${unlisted.length} tickets`;
 }
 
-// A ticket file added, changed or removed on disk: reload, keeping the cursor
-// (and the quick-view, when its ticket still exists).
-function refreshTickets() {
-  if (S.editing || S.quitting) return; // the editor reloads on return
-  if (S.grab) { S.stale = true; return; }
-  const t = selected();
-  const unlisted = reload();
-  if (t) focusSlug(t.slug);
-  if (S.peek && !S.tickets.has(S.peek.slug)) {
-    const next = selected();
-    S.peek = next ? { slug: next.slug, top: 0 } : null;
+const RELOAD_FAILED = 'board: not reloaded: ';
+// Reloads, or leaves the board as it was and says why. Returns the unlisted
+// slugs, or null when the read failed.
+function tryRebuild() {
+  try {
+    return rebuild();
+  } catch (e) {
+    S.message = `${RELOAD_FAILED}${e.message.replace(/^board: /, '')}`;
+    return null;
   }
-  if (S.confirm && !S.tickets.has(S.confirm.slug)) S.confirm = null;
-  adopt(unlisted);
+}
+
+// Something the board shows changed on disk: reload, keeping the cursor
+// (and the quick-view, when its ticket still exists).
+function refreshBoard() {
+  if (S.editing || S.quitting) return; // the editor reloads on return
+  const unlisted = keepView(tryRebuild);
+  if (unlisted) {
+    if (S.message.startsWith(RELOAD_FAILED)) S.message = '';
+    if (S.peek && !S.tickets.has(S.peek.slug)) {
+      const next = selected();
+      S.peek = next ? { slug: next.slug, top: 0 } : null;
+    }
+    if (S.confirm && !S.tickets.has(S.confirm.slug)) S.confirm = null;
+    adopt(unlisted);
+  }
   draw();
 }
 
-let watchTimer = null;
-function watchTickets() {
-  for (const dir of [TICKETS, FINISHED]) {
+// Calls `fn` soon after any change to what the board shows: ticket files,
+// the lists (written by hand, by another session, or by a rebase in .kanban)
+// and the columns file. Changes close together make one call.
+const SETTLE_MS = 50;
+function onDiskChange(fn) {
+  let timer = null;
+  const soon = () => { clearTimeout(timer); timer = setTimeout(fn, SETTLE_MS); };
+  const watchers = [TICKETS, FINISHED, ORDER_DIR].map(dir => {
     fs.mkdirSync(dir, { recursive: true });
-    fs.watch(dir, () => {
-      clearTimeout(watchTimer);
-      watchTimer = setTimeout(refreshTickets, 150);
-    });
-  }
+    return fs.watch(dir, soon);
+  });
+  // The folder, not the file: an editor's save replaces the file, which ends a watch on it.
+  watchers.push(fs.watch(HERE, (_, name) => { if (name === path.basename(COLUMNS_FILE)) soon(); }));
+  return () => { clearTimeout(timer); watchers.forEach(w => w.close()); };
+}
+
+// --watch: the board printed at start and again on each change on disk,
+// each print ending with a line `.`. Reads only: no git, no writes.
+function watchBoard(filter) {
+  const show = () => {
+    const unlisted = tryRebuild();
+    if (unlisted) printBoard(filter);
+    else console.log(S.message);
+    console.log('.');
+  };
+  onDiskChange(show); // before the first print, so nothing after it is missed
+  show();
 }
 
 function poll() {
@@ -833,9 +917,11 @@ function restoreTerminal() {
   leaveScreen();
   restoreTitle();
 }
-for (const sig of ['SIGTERM', 'SIGHUP']) process.on(sig, () => { restoreTerminal(); process.exit(1); });
-process.on('uncaughtException', err => { restoreTerminal(); console.error(err); process.exit(1); });
-process.on('unhandledRejection', err => { restoreTerminal(); console.error(err); process.exit(1); });
+function exitRestoring() {
+  for (const sig of ['SIGTERM', 'SIGHUP']) process.on(sig, () => { restoreTerminal(); process.exit(1); });
+  process.on('uncaughtException', err => { restoreTerminal(); console.error(err); process.exit(1); });
+  process.on('unhandledRejection', err => { restoreTerminal(); console.error(err); process.exit(1); });
+}
 
 function tokens(data) {
   const out = [];
@@ -940,7 +1026,7 @@ function onKey(k) {
     case 'copy': if (!S.grab) copyTitle(); return;
     case 'split': S.split = !S.split; return;
     case 'new': if (!S.grab) { clearFilter(); S.prompt = ''; } return;
-    case 'reload': if (!S.grab) { const t = selected(); reload(); if (t) focusSlug(t.slug); } return;
+    case 'reload': if (!S.grab) refreshBoard(); return;
     case 'quit': return quit();
   }
 }
@@ -960,11 +1046,21 @@ function printBoard(filter) {
 
 // ---------- main ----------
 
-const startUnlisted = reload();
-const args = process.argv.slice(2);
-if (args[0] === '--print') {
+// Imported (by the tests), the board is its model: keys in, lists out, no screen.
+export { S, reload, onKey, enqueue, onDiskChange, refreshBoard, selected, members };
+
+const MAIN = process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url));
+const args = MAIN ? process.argv.slice(2) : [];
+if (!MAIN) {
+  // imported: nothing runs
+} else if (args[0] === '--print') {
+  if (!tryRebuild()) { console.error(S.message); process.exit(1); }
   printBoard(args.slice(1));
+} else if (args[0] === '--watch') {
+  watchBoard(args.slice(1));
 } else {
+  const startUnlisted = tryRebuild();
+  if (!startUnlisted) { console.error(S.message); process.exit(1); }
   if (!fs.existsSync(path.join(WORKTREE, '.git'))) {
     console.error('board: no .kanban worktree. Set up with:\n  git fetch origin kanban\n  git worktree add .kanban kanban');
     process.exit(1);
@@ -973,10 +1069,11 @@ if (args[0] === '--print') {
     console.error('board: needs a terminal (or use --print [status...])');
     process.exit(1);
   }
+  exitRestoring();
   if (!APPLE) out.write(`${ESC}22;0t`); // push the current title
   enterScreen();
   adopt(startUnlisted);
-  watchTickets();
+  onDiskChange(refreshBoard);
   process.stdin.setEncoding('utf8');
   process.stdin.on('data', data => {
     for (const k of tokens(data)) onKey(k);

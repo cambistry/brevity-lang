@@ -11,7 +11,7 @@ const exclude = (names) => names.map(n => `__tests__/${n}.test.js`);
 // <rootDir> so a run from inside a worktree still finds its own tests.
 const WORKTREES = '<rootDir>/.worktrees/';
 // opre's own suite and the board's run in projects of their own, outside the targets'.
-const OWN_SUITES = ['<rootDir>/__tests__/opre/', '<rootDir>/kanban/bv/__tests__/'];
+const OWN_SUITES = ['<rootDir>/__tests__/opre/', '<rootDir>/kanban/bv/__tests__/', '<rootDir>/kanban/__tests__/'];
 
 // Discover targets by scanning src/codegen/*/index.js
 const projects = [];
@@ -82,13 +82,14 @@ for (const entry of readdirSync(codegenDir, { withFileTypes: true })) {
 }
 
 // opre (opre/host.mjs): its build, run and messaging, against fixture projects.
-// The board's own actors (kanban/bv/), likewise. Neither is part of `npm run test`.
-for (const [displayName, dir] of [['opre', '__tests__/opre'], ['board', 'kanban/bv/__tests__']]) {
+// The board: its app (kanban/board.mjs) and its own actors (kanban/bv/), likewise.
+// Neither is part of `npm run test`.
+for (const [displayName, dirs] of [['opre', ['__tests__/opre']], ['board', ['kanban/__tests__', 'kanban/bv/__tests__']]]) {
   projects.push({
     displayName,
     testEnvironment: 'node',
     transform: {},
-    testMatch: [`<rootDir>/${dir}/**/*.test.js`],
+    testMatch: dirs.map(dir => `<rootDir>/${dir}/**/*.test.js`),
     testPathIgnorePatterns: ['/node_modules/', WORKTREES],
     modulePathIgnorePatterns: [WORKTREES],
   });

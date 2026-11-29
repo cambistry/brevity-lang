@@ -19,7 +19,7 @@ export default [
     },
   },
   {
-    files: ['__tests__/**/*.js', 'kanban/bv/__tests__/**/*.js'],
+    files: ['__tests__/**/*.js', 'kanban/__tests__/**/*.js', 'kanban/bv/__tests__/**/*.js'],
     plugins: { jest },
     languageOptions: {
       globals: jest.environments.globals.globals,
