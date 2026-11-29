@@ -203,7 +203,7 @@ export function lowerTypeNamespaces(program) {
   }
 
   // What follows `<-` fits the put: its params after the current value, as a call's args.
-  const checkFits = (put, given, written, name, shown) => {
+  const checkFits = (put, given, written, name, shown, label = `set ${name}`) => {
     const rest = put.fn.params.slice(1);
     const posParams = rest.filter(q => q.positional !== false);
     const namedParams = rest.filter(q => q.positional === false);
@@ -214,7 +214,7 @@ export function lowerTypeNamespaces(program) {
       && namedParams.every(q => q.optional || namedGiven.includes(q.key ?? q.name));
     if (!fits) {
       const shownParams = rest.map(q => q.positional === false ? `${q.key ?? q.name}: ${q.type ?? q.typeEnc ?? '…'}` : `${q.name} ${q.type ?? q.typeEnc ?? '…'}`).join(', ');
-      throw new Error(`'${written}': 'set ${name}' of '${shown}' takes the current value, then (${shownParams})`);
+      throw new Error(`'${written}': '${label}' of '${shown}' takes the current value, then (${shownParams})`);
     }
   };
   // The one type an entry gives, when it says.
@@ -246,6 +246,31 @@ export function lowerTypeNamespaces(program) {
   // without one is replaced in a new value of its type. The last part is what's
   // written: `<-` needs its `set`; `!` takes its `set`, else a function of the type that
   // takes and gives it, else, for a named field, replaces it. Returns the statements.
+  // `t <| args`: a value of `enc` updated, the update operator's meaning
+  // (notes/type-view-chains-2026-11-29.md): the type's declared `update`, else, for a type of
+  // named fields, the fields given replaced and the rest kept. `value` is read more than once,
+  // so it is a name.
+  const updated = (enc, value, given, written) => {
+    const t = declared.get(enc);
+    if (!t) throw new Error(`'${written}': '<|' updates a value of a declared type`);
+    const shown = shownOf(t);
+    const space = spaceOfEnc(enc);
+    const own = space?.entries.get('update');
+    if (own) {
+      if (!takesAndGives(own, space)) throw new Error(`'${written}': '${shown}.update' must take the type first and give the type back to update the cell`);
+      checkFits(own, given, written, 'update', shown, 'update');
+      return call(own, [value, ...callArgs(given)]);
+    }
+    const fields = t.fields || [];
+    if (!fields.length || fields.some(f => !f.named)) throw new Error(`'${written}': '${shown}' has no update`);
+    for (const a of given) {
+      if (a.positional !== false) throw new Error(`'${written}': '${shown}' is updated by naming its fields: '<| ${fields[0].name}: …'`);
+      if (!fields.some(f => f.name === a.name)) throw new Error(`'${written}': '${shown}' has no field '${a.name}' to update`);
+    }
+    const byName = new Map(given.map(a => [a.name, a.expr ?? { type: 'Identifier', name: a.name }]));
+    return { type: 'TypeConstruction', typeName: shown, typeNameEnc: enc, args: [{ type: 'NamedArgsBag', fields: Object.fromEntries(fields.map(f => [f.name, byName.get(f.name) ?? { type: 'DotAccessExpr', object: value, property: f.name }])) }] };
+  };
+
   let chainSeq = 0;
   const chainWrite = ({ root, cellEnc, path, given, mode, written }) => {
     const seq = ++chainSeq;
@@ -255,7 +280,8 @@ export function lowerTypeNamespaces(program) {
     let above = root;
     const links = [];
     path.forEach((name, i) => {
-      const last = i === path.length - 1;
+      // `<|` updates the last part itself, then puts it back: every link is put back.
+      const last = mode !== 'update' && i === path.length - 1;
       const t = declared.get(enc);
       if (!t) throw new Error(`'${written}': '${above}' has no parts to write: it isn't a value of a declared type`);
       const shown = shownOf(t);
@@ -291,11 +317,17 @@ export function lowerTypeNamespaces(program) {
       enc = partEnc;
       above = `${above}.${name}`;
     });
-    // From the last part up: each new value of the one above it.
+    // `<|`: the last part, updated.
     let next = null;
+    if (mode === 'update') {
+      const nv = `chain${seq}_updated`;
+      stmts.push({ type: 'TypedAssign', name: nv, typeNameEnc: enc, value: updated(enc, current, given, written) });
+      next = { type: 'Identifier', name: nv };
+    }
+    // From the last part up: each new value of the one above it.
     for (let i = links.length - 1; i >= 0; i--) {
       const { name, t, enc: e, put, entry, how, value } = links[i];
-      const last = i === links.length - 1;
+      const last = mode !== 'update' && i === links.length - 1;
       const args = last ? given : [{ expr: next, positional: true }];
       if (last && how === 'put') checkFits(put, args, written, name, shownOf(t));
       if (last && how === 'replace' && (args.length !== 1 || args[0].positional === false)) throw new Error(`'${written}' writes one value`);
@@ -389,15 +421,27 @@ export function lowerTypeNamespaces(program) {
       };
       walk(body, (n, parent) => {
         // `x.a.b <- v` on a cell of a type: its statements, spliced in after the walk.
-        if (n.type === 'ActorFieldSet' && n.path) {
+        // `t <| args` on a cell of a type: the cell takes its value updated.
+        if ((n.type === 'SetStatement' || n.type === 'ActorSetStatement') && n.updateOp === '<|' && typeof n.name === 'string'
+          && declared.has(cells.get(n.name) ?? values.get(n.name))) {
+          const written = `${n.name} <| …`;
+          if (!cells.has(n.name)) throw new Error(`'${written}': '${n.name}' is a value, not a cell, and '<|' writes a cell`);
+          const given = n.type === 'SetStatement' ? [{ expr: n.value, positional: true }] : n.args;
+          replace(n, { type: 'SetStatement', name: n.name, value: updated(cells.get(n.name), { type: 'RefRead', name: n.name }, given, written) });
+          return;
+        }
+        const updatePart = n.type === 'ActorFieldSet' && n.updateOp === '<|' && declared.has(cells.get(n.objectName) ?? values.get(n.objectName));
+        if (n.type === 'ActorFieldSet' && (n.path || updatePart)) {
+          const path = n.path ?? [n.fieldName];
           const enc = cells.get(n.objectName) ?? values.get(n.objectName);
-          const written = `${n.objectName}.${n.path.join('.')} <- …`;
-          if (n.updateOp) throw new Error(`'${n.objectName}.${n.path.join('.')} <| …': a chain through a value's parts is written with '<-'`);
+          const op = n.updateOp === '<|' ? '<|' : '<-';
+          const written = `${n.objectName}.${path.join('.')} ${op} …`;
+          if (n.updateOp && n.updateOp !== '<|') throw new Error(`'${written}': a chain through a value's parts is written with '<-' or '<|'`);
           if (!declared.has(enc)) throw new Error(`'${written}': a chain of names writes through the parts of a cell's value, and '${n.objectName}' is no cell of a declared type`);
-          if (!cells.has(n.objectName)) throw new Error(`'${written}': '${n.objectName}' is a value, not a cell, and '<-' writes a cell`);
+          if (!cells.has(n.objectName)) throw new Error(`'${written}': '${n.objectName}' is a value, not a cell, and '${op}' writes a cell`);
           if (!Array.isArray(parent)) throw new Error(`'${written}' is a statement`);
           const given = n.args ?? [{ expr: n.value, positional: true }];
-          chains.push({ list: parent, node: n, stmts: chainWrite({ root: n.objectName, cellEnc: enc, path: n.path, given, mode: 'set', written }) });
+          chains.push({ list: parent, node: n, stmts: chainWrite({ root: n.objectName, cellEnc: enc, path, given, mode: op === '<|' ? 'update' : 'set', written }) });
           return;
         }
         // `x.a.b!(v)`: the same chain, by the automatic `!`.
@@ -628,6 +672,12 @@ function lowerFileViews(body, outer, ctx) {
     if ((s.type === 'TypedAssign' || s.type === 'RefDecl') && isFile(s.value)) {
       const { c } = readInto(s.value.name, pre);
       s.value = { type: 'RefRead', name: c };
+    } else if ((s.type === 'SetStatement' || s.type === 'ActorSetStatement') && s.updateOp === '<|' && isFile({ type: 'Identifier', name: s.name })) {
+      // `f <| args`: the content updated, as a cell's is, then written back on its version.
+      const f = s.name;
+      const cell = readInto(f, pre);
+      s.name = cell.c;
+      writeBack(f, cell, post);
     } else if (s.type === 'SetStatement' && isFile({ type: 'Identifier', name: s.name })) {
       // `f <- v`: v, a C, written whole.
       const k = ++fileSeq;

@@ -37,6 +37,15 @@ and the cell keeps its value.
 A value (not a cell) has no `!`, through a chain or not. A field that holds a function's address
 is invoked by `!` (`reference-fields-in-types-2026-10-26.md`), not written.
 
+## `<|` updates (2026-11-29, `a-type-s-update-entry-gives-its-cells-the-update-operator`)
+
+The update operator, `<|`, on a cell of a type is `t <- T.update(t, args)`: the type's
+`update` entry, its args after the value written as a call's (`c <| by: 2`). A type of named
+fields without one has a free `update`: the fields given replaced, the rest kept
+(`tk <| status: "done"`). Any other type has none, and `<|` on its cell is an error. Through a
+chain the last part is updated, then put back as `<-` puts it; on a `File[C]` it is a versioned
+write. `t <| args` and `t.update!(args)` write the same.
+
 ## A File of a type is written as a cell of it
 
 `columns = File[Lines]("./columns")` binds the File's address (one `$new`), typed with `Lines`.

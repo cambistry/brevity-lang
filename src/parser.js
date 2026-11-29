@@ -2975,9 +2975,11 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     // Dot-call: expr.method(args), expr.method!(args), or dot-access: expr.property
     const _isMethodKeyword = () => tokens[pos + 1]?.type === 'KEYWORD' && (TEXT_METHODS.has(tokens[pos + 1]?.value) || BLOB_METHODS.has(tokens[pos + 1]?.value) || GRAPHEME_TEXT_METHODS.has(tokens[pos + 1]?.value) || LIST_METHODS.has(tokens[pos + 1]?.value));
     // `x.#name` / `x.@name` after a call (the lexer catches them after a name).
-    while (peek().type === 'DOT' && (tokens[pos + 1]?.type === 'IDENT' || _isMethodKeyword())) {
+    // `t.update!(…)`: a type's `update` entry is a member like any, though `update` is a keyword.
+    const _isUpdateMember = () => tokens[pos + 1]?.type === 'KEYWORD' && tokens[pos + 1].value === 'update';
+    while (peek().type === 'DOT' && (tokens[pos + 1]?.type === 'IDENT' || _isMethodKeyword() || _isUpdateMember())) {
       take(); // DOT
-      let method = (peek().type === 'KEYWORD' && (TEXT_METHODS.has(peek().value) || BLOB_METHODS.has(peek().value) || GRAPHEME_TEXT_METHODS.has(peek().value) || LIST_METHODS.has(peek().value) || MATH_METHODS.has(peek().value))) ? take().value : expect('IDENT').value;
+      let method = (peek().type === 'KEYWORD' && (TEXT_METHODS.has(peek().value) || BLOB_METHODS.has(peek().value) || GRAPHEME_TEXT_METHODS.has(peek().value) || LIST_METHODS.has(peek().value) || MATH_METHODS.has(peek().value) || peek().value === 'update')) ? take().value : expect('IDENT').value;
       if (peek().type === 'BANG') {
         take(); // !
         method += '!';
@@ -5302,6 +5304,11 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       }
       skipBlanks();
       if (peek().type === 'EOF' || isEnd()) break;
+      // `update = (v T, …) -> …` in a type's block: an entry like any, named `update`, which
+      // the update operator (`<|`) on a cell of the type calls (src/type_namespaces.js).
+      if (inTypeBlock && peek().type === 'KEYWORD' && peek().value === 'update' && tokens[pos + 1]?.type === 'EQUALS') {
+        tokens[pos] = { ...tokens[pos], type: 'IDENT' };
+      }
       if (inTypeBlock && peek().type === 'KEYWORD' && peek().value === 'set' && tokens[pos + 1]?.type === 'IDENT' && tokens[pos + 2]?.type === 'EQUALS') {
         take(); // 'set'
         putAt = functions.length;

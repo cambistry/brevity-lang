@@ -311,7 +311,7 @@ describe('a chain through a view — compile errors', () => {
     `)).toThrow("'d.m.status!' updates the cell, and has no value: write it as a statement");
   });
 
-  it('a chain is written with <-, not <|', () => {
+  it('<| on a chain updates the last part, which is a value of a declared type', () => {
     expect(() => compileSource(`
       type Meta(status: Text) {
         set status = (m Meta, s Text) -> Meta(status: s)
@@ -319,6 +319,6 @@ describe('a chain through a view — compile errors', () => {
       type Doc(m: Meta)
       d *Doc = Doc(m: Meta(status: "x"))
       @go! = { d.m.status <| "y" }
-    `)).toThrow("'d.m.status <| …': a chain through a value's parts is written with '<-'");
+    `)).toThrow("'d.m.status <| …': '<|' updates a value of a declared type");
   });
 });

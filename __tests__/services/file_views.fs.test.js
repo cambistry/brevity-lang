@@ -21,6 +21,10 @@ const script = `
     }
     set lines = (ls Lines, xs List[Text]) -> Lines(List.join(xs, "\\n"))
     from = (xs List[Text]) -> Lines(List.join(xs, "\\n"))
+    update = (ls Lines, line: Text) -> {
+      t Text = ls
+      Lines("#{t}\\n#{line}")
+    }
   }
   columns = File[Lines]("./columns")
   last *Text = ""
@@ -39,6 +43,7 @@ const script = `
   @set_lines! = { columns.lines <- ["x", "y"] }
   @bang! = { columns.lines!(["z"]) }
   @whole! = { columns <- Lines.from(["w"]) }
+  @append! = { columns <| line: "z" }
   @snap = {
     ls, :modified = columns
     xs List[Text] = ls
@@ -135,6 +140,20 @@ describe('a File of a type', () => {
         { output: { id: '3', op: [['x\ny', { if: 'v1' }], 'write!'], to: 'File:1' } },
         { input: { id: '3', re: ['conflict'], ty: ['Text'] } },
         { output: { id: 'a', ex: { 'set_lines!': 'conflict' }, to: 'c' } },
+      ],
+    });
+  });
+
+  it('<| updates its content through the type, a write on condition of the version read', async () => {
+    await createActor(script, {
+      compileOptions: { remotes },
+      expects: [
+        ...made,
+        { input: { id: 'a', op: 'append!', from: 'c' } },
+        ...read('2'),
+        { output: { id: '3', op: [['a\nb\nz', { if: 'v1' }], 'write!'], to: 'File:1' } },
+        { input: { id: '3', re: ['ok'], ty: ['Text'] } },
+        { output: { id: 'a', re: ['#<:>'], ty: ['*'], to: 'c' } },
       ],
     });
   });

@@ -44,3 +44,17 @@ supported: nothing else declared.
 
 The operator is the existing `<|` (`UPDATE`, `src/lexer.js`). Every target.
 
+## Done (2026-11-29)
+
+- Parser: `update = …` in a type's block is an entry named `update`; `t.update!(…)` parses (a
+  member named by a keyword).
+- `src/type_namespaces.js`: `<|` on a cell of a type (one value, or several as a call's args)
+  calls its `update`, checked to take the value first and give the type back, its args fitted;
+  or, with none, the free field merge of a type of named fields; else an error. Through a
+  chain (`t.a.b <| …`, `t.view <| …`) the last part is updated and put back; the one-link form
+  used to drop the `<|` and write as `<-`. On a `File[C]`, `columns <| …` reads, updates, and
+  writes on the version read.
+- Rust reads a field off a cell's state as a Value.
+- Tests: `__tests__/types/type_update.test.js`; `<|` on a File in
+  `__tests__/services/file_views.fs.test.js`; `view_chains.test.js`'s refusal of `<|` on a
+  chain is now its error for a part of no declared type.

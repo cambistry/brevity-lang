@@ -123,6 +123,9 @@ d.meta.status <- "done"          // Meta's set status, then Doc's set meta, then
 d.meta.created!("mon")           // created replaced in a new Meta, then Doc's set meta
 ```
 
+`t <| args` updates a cell through its type's `update` entry, or, for a type of named
+fields, replaces the fields given and keeps the rest (`type_update.test.js`).
+
 `<-` writes a part through its `set`. `!` takes the `set`, else a function of the part's type
 that takes and gives it, else, for a named field, replaces it. A part in the middle is put back
 by its `set`: a view needs one, and a named field without one is replaced. A put that fails
