@@ -12,3 +12,10 @@ and each project passed run alone.
 Expected: a full run is green when every project is green on its own. Find what saturates: the
 worker count per project (four projects' workers at once), the rust builds, the erlang VMs, and
 size timeouts or workers so a failure means a real fault.
+
+## Erlang half done (2026-11-29)
+
+`erlang-tests-time-out-under-a-slow-full-run`: the router waits up to 60 s per event and an
+erlang test up to 120 s, and a router timeout names its event. What's left: rust's "binary
+timed out waiting to read input" and files near 300 s, and whether the four projects' workers
+at once are what saturates the machine.
