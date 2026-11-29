@@ -47,5 +47,7 @@ settles how a key reaches an entry. Skip it in the queue until then.
   directories it names; a key the glob can't match fails to write. `sub` watches recursively
   under `**`. Keys come back sorted.
 - **A missing entry reads as `null`.**
+- **One Dir representative per path** (the Dir half of `every-file-on-one-path-reaches-one-representative`):
+  two Dirs on one path, in any compilations, reach the same one, and a `sub` from any sees every change.
 - **The listing is subscribed as `sub tickets.keys`;** an entry's changes by subscribing to the
   entry. (Revisit with the bracket design.)
