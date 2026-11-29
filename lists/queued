@@ -1,4 +1,3 @@
-kanban/tickets/a-reply-of-an-own-function-call-is-untyped.md
 kanban/tickets/an-as-in-a-type-construction-s-arg-is-checked.md
 kanban/tickets/a-method-call-on-a-list-compiles-to-a-send.md
 kanban/tickets/a-cell-write-is-type-checked-like-a-bind.md
