@@ -1,9 +1,5 @@
-kanban/tickets/a-clock-actor-beside-the-board.md
-kanban/tickets/a-git-actor-beside-the-board.md
-kanban/tickets/a-terminal-actor-beside-the-board.md
 kanban/tickets/the-browser-addresses-a-script-by-its-path-without-extension.md
 kanban/tickets/decide-the-name-of-a-folder-s-root-actor.md
-kanban/tickets/a-field-through-a-view-of-its-own-type-is-a-reactive-chain.md
 kanban/tickets/an-as-in-a-type-construction-s-arg-is-checked.md
 kanban/tickets/a-named-field-has-an-automatic-bang-on-a-cell.md
 kanban/tickets/design-where-a-host-s-grants-come-from.md
@@ -19,7 +15,6 @@ kanban/tickets/valueless-attributes.md
 kanban/tickets/implement-return-unhandled-bv-equivalent-of-a-guard.md
 kanban/tickets/full-test-runs-time-out-under-load.md
 kanban/tickets/misapplication-of-the-unhandled-exception-to-addressing.md
-kanban/tickets/the-browser-refuses-file-and-dir.md
 kanban/tickets/a-type-namespace-from-another-file.md
 kanban/tickets/a-method-call-on-a-list-compiles-to-a-send.md
 kanban/tickets/a-reply-of-an-own-function-call-is-untyped.md
@@ -39,7 +34,6 @@ kanban/tickets/extend-provides-the-full-relevant-service-description-not.md
 kanban/tickets/opre-op-chains-args1-op1-args2-op2.md
 kanban/tickets/document-pure-functions-in-the-service-document.md
 kanban/tickets/agent-updates-tickets-through-the-board-s-opre-api.md
-kanban/tickets/make-kanban-speculative-board-bv-compile-and-run.md
 kanban/tickets/type-of-type.md
 kanban/tickets/type-inheritance-inheritance-test.md
 kanban/tickets/invoke-add-trace-when-a-function-or-constructor-returns-a.md

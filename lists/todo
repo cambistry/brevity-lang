@@ -1,12 +1,9 @@
-kanban/tickets/board-bv-s-file-parts-should-use-file-and-dir-views.md
+kanban/tickets/make-kanban-speculative-board-bv-compile-and-run.md
 kanban/tickets/design-a-dir-as-a-view-type.md
 kanban/tickets/design-a-read-only-file-view.md
 kanban/tickets/design-a-view-type-passed-to-a-parameter.md
 kanban/tickets/design-generic-one-field-types.md
 kanban/tickets/design-key-focuses-beyond-globs.md
 kanban/tickets/design-positional-focus-stability-under-sub.md
-kanban/tickets/dir-of-c-is-a-keyed-collection-of-files.md
-kanban/tickets/every-file-on-one-path-reaches-one-representative.md
-kanban/tickets/file-of-c-binds-a-typed-address.md
-kanban/tickets/file-should-be-a-host-actor.md
 kanban/tickets/files-as-addressed-values-dir-and-file.md
+kanban/tickets/element-writes-derive-from-a-view-s-get-and-put.md
