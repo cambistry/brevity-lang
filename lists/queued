@@ -1,1 +1,8 @@
 kanban/tickets/a-type-s-update-entry-gives-its-cells-the-update-operator.md
+kanban/tickets/a-reply-of-a-private-call-with-a-block-body-carries-its-type.md
+kanban/tickets/a-reply-of-an-own-function-call-is-untyped.md
+kanban/tickets/an-as-in-a-type-construction-s-arg-is-checked.md
+kanban/tickets/a-method-call-on-a-list-compiles-to-a-send.md
+kanban/tickets/a-cell-write-is-type-checked-like-a-bind.md
+kanban/tickets/js-an-empty-list-equals-null.md
+kanban/tickets/full-test-runs-time-out-under-load.md
