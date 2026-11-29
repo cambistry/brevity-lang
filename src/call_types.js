@@ -10,6 +10,8 @@ import { markSendOperands, isSendOperand } from './codegen/send_operands.js';
 // (src/type_infer.js), so `x Integer = f() + #f()`
 // is Integer arithmetic on every target.
 
+const BUILT_IN_METHODS = new Set(['TextMethodExpr', 'ListMethodExpr', 'BlobMethodExpr', 'GraphemeTextMethodExpr', 'MathMethodExpr']);
+
 export function markCallResultTypes(ast) {
   const byName = new Map(ast.actors.map(a => [a.name ?? null, a]));
   const resultOf = new Map();
@@ -98,6 +100,9 @@ export function markCallResultTypes(ast) {
       if (node.type === 'DotAccessExpr') {
         visit(node.object, true);
         for (const [k, v] of Object.entries(node)) if (k !== 'object' && v && typeof v === 'object') visit(v);
+      } else if (BUILT_IN_METHODS.has(node.type)) {
+        // A built-in method's arg (`List.size(f())`): the reply read as its type.
+        for (const a of node.args || []) visit(a, true);
       } else for (const v of Object.values(node)) if (v && typeof v === 'object') visit(v, arith);
       if (!operand || node.type !== 'FunctionCallExpr' || node.callee?.type !== 'Identifier' || node.resultTypeEnc !== undefined) return;
       let owner = node.inheritedFrom ? byName.get(node.inheritedFrom) : node.outerFnCall ? byName.get(node.outerClass ?? null) : actor;

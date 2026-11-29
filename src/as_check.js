@@ -16,6 +16,7 @@ const RENDERS = {
   Text: new Set(['Text', 'Blob']), Blob: new Set(['Text', 'Blob']),
   Boolean: new Set(['Boolean']), null: new Set(['null']),
 };
+const BUILT_IN_METHODS = new Set(['TextMethodExpr', 'ListMethodExpr', 'BlobMethodExpr', 'GraphemeTextMethodExpr', 'MathMethodExpr']);
 const CALLS = new Set(['FunctionCallExpr', 'DotCallExpr', 'DotAccessExpr', 'IfExpr', 'CatchExpr']);
 
 // What the runtime checks against: a scalar's name, { u } for a union, { l } for
@@ -359,6 +360,16 @@ export function lowerAs(ast) {
           if (a.typeNameEnc !== undefined) wrapInPlace(a, 'expr', a.typeNameEnc, env);
         } else visit(a, env);
       }
+      return;
+    }
+    // `List.size(f())`: a built-in takes the reply as the value it is, read into its type.
+    if (BUILT_IN_METHODS.has(node.type)) {
+      node.args = (node.args || []).map(a => {
+        visit(a, env);
+        const t = ownCall(a) ? a.resultTypeEnc : undefined;
+        const desc = t !== undefined ? asDescriptor(t, typeDecls) : null;
+        return desc !== null ? asExpr(a, t, desc) : a;
+      });
       return;
     }
     // `f().status`: the call's reply comes back in its wire form, so it is read into
