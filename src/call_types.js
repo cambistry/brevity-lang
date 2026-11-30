@@ -22,7 +22,9 @@ export function markCallResultTypes(ast) {
     const fns = (actor.functions || []).filter(f => f.name === name);
     let type;
     if (fns.length === 1 && !fns[0].params?.some(p => p.rest)) {
-      const { alternatives, orSelf, opaque } = returnShapes(withTailReply(fns[0]));
+      // Its actor's cells are in scope: \`@get = () -> n\` replies \`n\`'s type.
+      const cells = new Map((actor.stateVarDecls || []).filter(d => d.name && d.typeNameEnc !== undefined).map(d => [d.name, d.typeNameEnc]));
+      const { alternatives, orSelf, opaque } = returnShapes(withTailReply(fns[0]), cells);
       const [only] = alternatives;
       if (!orSelf && !opaque && alternatives.length === 1 && only.length === 1 && !only[0].name
         && only[0].typeEnc !== undefined && only[0].typeEnc !== 'Anything' && !isUnion(only[0].typeEnc)) type = only[0].typeEnc;
@@ -31,7 +33,7 @@ export function markCallResultTypes(ast) {
     return type;
   };
   // A call on an actor of one of the file's classes (`k.n()`, `k` bound by `k = K()`,
-  // typed with the class, or a cell of it), as an operand, types as that class's
+  // typed with the class, or a cell of it; or \`K().n()\`), as an operand, types as that class's
   // function does. Elsewhere its reply claims no type: an unannotated bind of it
   // takes none.
   const classOfType = (t) => {
@@ -64,8 +66,9 @@ export function markCallResultTypes(ast) {
       for (const v of Object.values(n)) if (v && typeof v === 'object') visit(v);
       if (n.type !== 'DotCallExpr' || n.resultTypeEnc !== undefined || !isSendOperand(n)) return;
       const o = n.object;
-      // An outer name (`class`, a cell of an enclosing actor) carries the actor it names.
-      const cls = (o?.type === 'Identifier' || o?.type === 'RefRead') ? env.get(o.name) ?? (o.outerTypeEnc ? byName.get(o.outerTypeEnc) : null) : null;
+      // An outer name (`class`, a cell of an enclosing actor) carries the actor it names;
+      // a construction (`K().n()`), the class it makes.
+      const cls = (o?.type === 'Identifier' || o?.type === 'RefRead') ? env.get(o.name) ?? (o.outerTypeEnc ? byName.get(o.outerTypeEnc) : null) : classOfValue(o);
       if (!cls) return;
       const t = typeOf(cls, '@' + n.method) ?? typeOf(cls, n.method);
       if (t !== undefined) n.resultTypeEnc = t;

@@ -1092,7 +1092,8 @@ ${subRegLines.join('\n')}
     // delivers it here, or sends it out (src/codegen/rust/program.js).
     const held = expr.opre?.address?.kind !== 'static' && !(expr.method.endsWith('.') || expr.launched);
     if (held) G.ctx.needsAwaitNew = true;
-    if (held && positional.length === 0 && named.length === 0) return `self.bv_held_send(${to}, json!(${method}), None)`;
+    // Its receiver is worked out before the send borrows \`self\` (a construction does too).
+    if (held && positional.length === 0 && named.length === 0) return `{ let _to = ${to}; self.bv_held_send(_to, json!(${method}), None) }`;
     if (positional.length === 0 && named.length === 0) {
       return `{
         let seq = self.send_seq.get();
@@ -1140,7 +1141,7 @@ ${subRegLines.join('\n')}
       const posTy = positional.map(argTag).join(', ');
       tyExpr = `json!([[${posTy}]])`;
     }
-    if (held) return `self.bv_held_send(${to}, ${opExpr}, Some(${tyExpr}))`;
+    if (held) return `{ let _to = ${to}; self.bv_held_send(_to, ${opExpr}, Some(${tyExpr})) }`;
     return `{
         let seq = self.send_seq.get();
         self.send_seq.set(seq + 1);

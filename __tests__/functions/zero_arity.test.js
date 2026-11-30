@@ -188,7 +188,7 @@ describe('zero-arity calls without parens', () => {
       { input: { id: '2', op: 'setM!', from: 'c' } },
       { output: expect.objectContaining({ id: '2', to: 'c' }) },
       { input: { id: '3', op: 'fromCellBare', from: 'c' } },
-      { output: { id: '3', re: [11], to: 'c' } },
+      { output: { id: '3', re: [11], ty: ['Integer'], to: 'c' } },
       { input: { id: '4', op: 'fromCellInClass', from: 'c' } },
       { output: { id: '4', re: [11], ty: ['Integer'], to: 'c' } },
     );

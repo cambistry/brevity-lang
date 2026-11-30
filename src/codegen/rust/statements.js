@@ -1126,12 +1126,6 @@ function genRustTypedAssignBody(s, typeEnv, fnDefs, sCtx, I, lines, i, body, mut
         handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines);
       } else if (s.value?.type === 'DotCallExpr' && refFieldInvocationRust(s.value.object, s.value.method, typeEnv)?.discipline === 'callback') {
         handleTypedAssign_RefFieldCall(s, typeEnv, I, lines);
-      } else if (s.value?.type === 'DotCallExpr' && (
-        (s.value.object.type === 'FunctionCallExpr' && s.value.object.callee?.type === 'Identifier' && G.ctx.actorInfo.has(s.value.object.callee.name)) ||
-        ((s.value.object.type === 'RefRead' || s.value.object.type === 'Identifier') && sCtx.childActorRefs.has(s.value.object.name))
-      )) {
-        // Child-actor method: dispatch and bind the sole positional reply.
-        genRustAssignChildDotCall(s, typeEnv, sCtx, I, lines);
       } else if (s.value?.type === 'DotCallExpr' && (s.value.object.type === 'Identifier' || s.value.object.type === 'RefRead')
           && sCtx?.selfSpawnedRefs?.has(s.value.object.name)) {
         // Self-spawned actor: same dispatch as a destructure, binding the sole positional.
@@ -1454,53 +1448,7 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
           }
           return;
         }
-        const isChild = (expr.object.type === 'FunctionCallExpr' && expr.object.callee?.type === 'Identifier' && G.ctx.actorInfo.has(expr.object.callee.name)) ||
-                        (expr.object.type === 'RefRead' && sCtx?.childActorRefs?.has(expr.object.name)) ||
-                        (expr.object.type === 'Identifier' && sCtx?.childActorRefs?.has(expr.object.name));
-        if (isChild) {
-          // Child actor dispatch — call local method directly
-          let actorName;
-          if (expr.object.type === 'RefRead' || expr.object.type === 'Identifier') {
-            actorName = sCtx.childActorRefs.get(expr.object.name);
-          } else {
-            actorName = expr.object.callee.name;
-          }
-          if (expr.object.type === 'FunctionCallExpr') {
-            const childActorObj = G.ctx.actorInfo.get(actorName)?.actor;
-            const hasInit = expr.object.args.length > 0 || childActorObj?.initParams?.length > 0;
-            if (hasInit) {
-              if (expr.object.args.length > 0) {
-                const initArgs = expr.object.args.map(a => genRustExpr(a, typeEnv)).join(', ');
-                lines.push(`${I}self.child_${actorName.toLowerCase()}_init(&${valueArray(initArgs.split(', '))});`);
-              } else {
-                lines.push(`${I}self.child_${actorName.toLowerCase()}_init(&json!({}));`);
-              }
-            }
-          }
-          const method = JSON.stringify(wireOpOf(expr));
-          // Build payload from method args
-          const positional = expr.args.filter(a => a.positional);
-          const named = expr.args.filter(a => !a.positional);
-          let payload;
-          const wrapArg = (expr) => { const raw = genRustExpr(expr, typeEnv); const t = (inferLiteralType(expr) ?? inferType(expr, typeEnv)); return toJsonValue(raw, orAny(t)); };
-          if (positional.length > 0 && named.length > 0) {
-            const posVals = positional.map(a => wrapArg(a.expr));
-            const namedInserts = named.map(a => `_nm.insert("${a.name}".to_string(), ${wrapArg(a.expr || { type: 'Identifier', name: a.name })});`).join(' ');
-            payload = `{ let mut _arr: Vec<Value> = vec![${posVals.join(', ')}]; let mut _nm = Map::new(); ${namedInserts} _arr.push(Value::Object(_nm)); Value::Array(_arr) }`;
-          } else if (positional.length > 0) {
-            const posVals = positional.map(a => wrapArg(a.expr));
-            payload = valueArray(posVals);
-          } else if (named.length > 0) {
-            const namedInserts = named.map(a => `_nm.insert("${a.name}".to_string(), ${wrapArg(a.expr || { type: 'Identifier', name: a.name })});`).join(' ');
-            payload = `{ let mut _nm = Map::new(); ${namedInserts} Value::Object(_nm) }`;
-          } else {
-            payload = 'json!({})';
-          }
-          const tempName = `_dc${G.ctx.fnTempCounter++}`;
-          lines.push(`${I}let ${tempName} = self.child_${actorName.toLowerCase()}_dispatch(${method}, &${payload}, "", "__parent");`);
-          // Destructure the response: positional items by index, named ones by name.
-          bindReplyPattern(s, tempName, I, lines);
-        } else {
+        {
           // External DotCallExpr await: send outgoing message, then await response on stdin
           const dotObjName = expr.object.type === 'RefRead' ? expr.object.name : (expr.object.type === 'Identifier' ? expr.object.name : null);
           // Check for wrapped child dispatch
@@ -1749,58 +1697,6 @@ function genRustAssignFnCall(s, typeEnv, sCtx, I, lines, fnDefs, body, mutableVa
             lines.push(`${I}let ${mintRustSsa(s.name)}: Value = ${val};`);
           }
         }
-      }
-}
-
-// Handles Assign/TypedAssign + DotCallExpr on child actors.
-
-function genRustAssignChildDotCall(s, typeEnv, sCtx, I, lines) {
-      const expr = s.value;
-      let actorName;
-      if (expr.object.type === 'RefRead' || expr.object.type === 'Identifier') {
-        actorName = sCtx.childActorRefs.get(expr.object.name);
-      } else {
-        actorName = expr.object.callee.name;
-        {
-          const childActorObj = G.ctx.actorInfo.get(actorName)?.actor;
-          const hasInit = expr.object.args.length > 0 || childActorObj?.initParams?.length > 0;
-          if (hasInit) {
-            if (expr.object.args.length > 0) {
-              const initArgs = expr.object.args.map(a => genRustExpr(a, typeEnv)).join(', ');
-              lines.push(`${I}self.child_${actorName.toLowerCase()}_init(&${valueArray(initArgs.split(', '))});`);
-            } else {
-              lines.push(`${I}self.child_${actorName.toLowerCase()}_init(&json!({}));`);
-            }
-          }
-        }
-      }
-      const method = JSON.stringify(wireOpOf(expr));
-      const positional = expr.args.filter(a => a.positional);
-      const named = expr.args.filter(a => !a.positional);
-      let payload;
-      const wrapArgDC = (expr) => { const raw = genRustExpr(expr, typeEnv); const t = (inferLiteralType(expr) ?? inferType(expr, typeEnv)); return toJsonValue(raw, orAny(t)); };
-      if (positional.length > 0 && named.length > 0) {
-        const posVals = positional.map(a => wrapArgDC(a.expr));
-        const namedInserts = named.map(a => `_nm.insert("${a.name}".to_string(), ${wrapArgDC(a.expr || { type: 'Identifier', name: a.name })});`).join(' ');
-        payload = `{ let mut _arr: Vec<Value> = vec![${posVals.join(', ')}]; let mut _nm = Map::new(); ${namedInserts} _arr.push(Value::Object(_nm)); Value::Array(_arr) }`;
-      } else if (positional.length > 0) {
-        const posVals = positional.map(a => wrapArgDC(a.expr));
-        payload = valueArray(posVals);
-      } else if (named.length > 0) {
-        const namedInserts = named.map(a => `_nm.insert("${a.name}".to_string(), ${wrapArgDC(a.expr || { type: 'Identifier', name: a.name })});`).join(' ');
-        payload = `{ let mut _nm = Map::new(); ${namedInserts} Value::Object(_nm) }`;
-      } else {
-        payload = 'json!({})';
-      }
-      const childCall = `self.child_${actorName.toLowerCase()}_dispatch(${method}, &${payload}, "", "__parent")`;
-      const knownType = (s.type === 'TypedAssign' ? s.typeNameEnc : undefined) ?? typeEnv.get(s.name);
-      if (knownType) {
-        // Extract single value: child dispatch returns a json object, use Object to extract the one value
-        const accessor = `{ let _cr = ${childCall}; let _cs = BvObject::pack(&_cr); _cs.one() }`;
-        lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(knownType)} = ${convertFromValue(accessor, knownType)};`);
-      } else {
-        // Untyped: extract single positional value
-        lines.push(`${I}let ${mintRustSsa(s.name)} = { let _cr = ${childCall}; let _cs = BvObject::pack(&_cr); _cs.one() };`);
       }
 }
 
@@ -2212,12 +2108,6 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
       genRustDestructureAssign(s, typeEnv, sCtx, I, lines, i, fnDefs);
     } else if (s.type === 'Assign' && s.value.type === 'FunctionCallExpr') {
       genRustAssignFnCall(s, typeEnv, sCtx, I, lines, fnDefs, body, mutableVars, fns, i);
-    } else if ((s.type === 'Assign' || s.type === 'TypedAssign') && s.value?.type === 'DotCallExpr' && (
-      (s.value.object.type === 'FunctionCallExpr' && s.value.object.callee?.type === 'Identifier' && G.ctx.actorInfo.has(s.value.object.callee.name)) ||
-      (s.value.object.type === 'RefRead' && sCtx.childActorRefs.has(s.value.object.name)) ||
-      (s.value.object.type === 'Identifier' && sCtx.childActorRefs.has(s.value.object.name))
-    )) {
-      genRustAssignChildDotCall(s, typeEnv, sCtx, I, lines);
     } else if (s.type === 'Assign' && isStateChildCall(s.value)) {
       lines.push(`${I}let ${mintRustSsa(s.name)} = { let _r = ${genRustExpr(s.value, typeEnv)}; BvObject::pack(&_r).one() };`);
     } else if (s.type === 'Assign' && s.value?.type === 'DotCallExpr' && (s.value.object.type === 'Identifier' || s.value.object.type === 'RefRead')
@@ -3519,4 +3409,4 @@ function genRustTyBody(fields, typeEnv, refNames) {
   return null;
 }
 
-export { genRustLiftedLambda, genRustTypedAssign, genRustDestructureAssign, genRustAssignFnCall, genRustAssignChildDotCall, genRustAssignRemoteDotCall, genRustLocals, genRustWhileStatement, genRustListDestructure, genRustIfStatementBody, genRustIfStatement, genRustReBody, genRustTyBody };
+export { genRustLiftedLambda, genRustTypedAssign, genRustDestructureAssign, genRustAssignFnCall, genRustAssignRemoteDotCall, genRustLocals, genRustWhileStatement, genRustListDestructure, genRustIfStatementBody, genRustIfStatement, genRustReBody, genRustTyBody };

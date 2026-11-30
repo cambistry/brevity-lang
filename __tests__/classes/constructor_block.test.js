@@ -264,3 +264,27 @@ describe('an if statement in a constructor block', () => {
     );
   });
 });
+
+// A call on a new instance in a loop condition makes the instance: its constructor
+// block runs, though the class has no params.
+describe('a call on a new instance in a loop condition', () => {
+  const script = `
+    Box = *{
+      n *Integer = 1
+      n <- n + 4
+      @get = () -> n
+    }
+    @loop = {
+      i *Integer = 0
+      repeat while Box().get() > i { i <- i + 1 }
+      return i
+    }
+  `;
+
+  it('runs the class\'s constructor block', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'loop', from: 'c' } },
+      { output: { id: '1', re: [5], 'ty': ['Integer'], to: 'c' } },
+    );
+  });
+});

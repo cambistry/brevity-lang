@@ -208,7 +208,7 @@ describe('a read below its declaration', () => {
   it('a function declared above the cell it reads, called after construction', async () => {
     await expectBehavior(script,
       { input: { id: '3', op: 'f', from: 'c' } },
-      { output: { id: '3', re: [10], to: 'c' } },
+      { output: { id: '3', re: [10], ty: ['Integer'], to: 'c' } },
     );
   });
 });
