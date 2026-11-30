@@ -1,4 +1,4 @@
-import { expectBehavior, compileSource } from '../helpers.js';
+import { expectBehavior, compileSource, createActor } from '../helpers.js';
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // A constructor block calls its own functions as statements: `@reg!(1)` and
@@ -286,5 +286,74 @@ describe('a call on a new instance in a loop condition', () => {
       { input: { id: '1', op: 'loop', from: 'c' } },
       { output: { id: '1', re: [5], 'ty': ['Integer'], to: 'c' } },
     );
+  });
+});
+
+// A cell set from another actor's reply is bound as a handler's typed local is, then
+// stored: the reply's one value, its `as` checked. A failed `as` fails the
+// construction: a class's caller gets the failure; the file takes no message after.
+describe('a cell in a class\'s constructor block set from another actor\'s reply', () => {
+  const script = `
+    use Svc = "svc" as { one () -> (Integer) }
+    W = *{
+      n Integer = Svc.one()
+      @get = () -> n
+    }
+    @make = {
+      w = W()
+      k Integer = w.get()
+      return k
+    }
+  `;
+
+  it('holds the reply\'s value', async () => {
+    await createActor(script, {
+      expects: [
+        { input: { id: 'a', op: 'make', from: 'c' } },
+        { output: { id: '1', op: 'one', to: 'svc', from: ':~W:1' } },
+        { input: { id: '1', re: [4], ty: ['Integer'], to: ':~W:1' } },
+        { output: { id: 'a', re: [4], ty: ['Integer'], to: 'c' } },
+      ],
+    });
+  });
+
+  it('fails the construction when the reply isn\'t its type', async () => {
+    await createActor(script, {
+      expects: [
+        { input: { id: 'a', op: 'make', from: 'c' } },
+        { output: { id: '1', op: 'one', to: 'svc', from: ':~W:1' } },
+        { input: { id: '1', re: ['x'], ty: ['Text'], to: ':~W:1' } },
+        { output: { id: 'a', ex: { make: 'error' }, to: 'c' } },
+      ],
+    });
+  });
+});
+
+describe('a cell in the file\'s constructor block set from another actor\'s reply', () => {
+  const script = `
+    use Svc = "svc" as { one () -> (Integer) }
+    n Integer = Svc.one()
+    @get = () -> n
+  `;
+
+  it('holds the reply\'s value', async () => {
+    await createActor(script, {
+      expects: [
+        { output: { id: '1', op: 'one', to: 'svc' } },
+        { input: { id: '1', re: [4], ty: ['Integer'] } },
+        { input: { id: 'g', op: 'get', from: 'c' } },
+        { output: { id: 'g', re: [4], ty: ['Integer'], to: 'c' } },
+      ],
+    });
+  });
+
+  it('fails the construction when the reply isn\'t its type', async () => {
+    const actor = await createActor(script, {
+      expects: [
+        { output: { id: '1', op: 'one', to: 'svc' } },
+        { input: { id: '1', re: ['x'], ty: ['Text'] } },
+      ],
+    });
+    await expect(actor.sendAsync({ id: 'g', op: 'get', from: 'c' })).rejects.toThrow();
   });
 });

@@ -31,7 +31,7 @@ import {
   rustCellNotifyLines, genRustFnCallExpr,
 } from './expressions.js';
 import {
-  genRustLocals, genRustReBody, genRustTyBody,
+  genRustLocals, genRustReBody, genRustTyBody, genRustBlockBind, blockBindRun,
 } from './statements.js';
 import { capturedRefs } from '../ref_captures.js';
 
@@ -1105,10 +1105,14 @@ function genRustChildInit(actor) {
   }
   for (const [n, t] of outerTypesOf(actor)) if (t !== undefined && !initTypeEnv.has(n)) initTypeEnv.set(n, t);
 
-  const isInstanceCall = (e) => e?.type === 'DotCallExpr' && e.object?.type === 'FunctionCallExpr' && G.ctx.actorInfo.has(e.object.callee?.name);
 
-  for (const s of initBody) {
-    if (s.type === 'ExprStatement' && s.expr?.type === 'RunDeferred') {
+  for (let bi = 0; bi < initBody.length; bi++) {
+    const s = initBody[bi];
+    if (s.type === 'TypedAssign' || s.type === 'Assign') {
+      const run = blockBindRun(initBody, bi);
+      lines.push(genRustBlockBind(run, initTypeEnv, '        '));
+      bi += run.length - 1;
+    } else if (s.type === 'ExprStatement' && s.expr?.type === 'RunDeferred') {
       lines.push(`    ${genRunDeferred(s.expr, 'self')}`);
     } else if (isOwnCallStatement(s)) {
       // A call to the class's own function, run while constructing.
@@ -1129,30 +1133,9 @@ function genRustChildInit(actor) {
           ? `json!([${positionalArgs.map(a => forceJsonWrap(toJsonValue(genRustExpr(a, initTypeEnv), inferLiteralType(a)))).join(', ')}])`
           : 'json!([])';
         lines.push(`        self.child_${childName}_init(&${argsJson});`);
-      } else if (isInstanceCall(s.value?.type === 'AsExpr' ? s.value.expr : s.value)) {
-        // A call on a new instance binds the instance and then the reply, as in a handler.
-        const name = 'cell_call';
-        const call = s.value.type === 'AsExpr' ? s.value.expr : s.value;
-        const binds = [
-          { type: 'Assign', name: 'cell_recv', value: call.object },
-          { type: 'Assign', name, value: { ...call, object: { type: 'Identifier', name: 'cell_recv' } } },
-        ];
-        const bound = genRustLocals(binds, initTypeEnv, analyzeFunctions(binds, new Set(), initTypeEnv), findMutableVars(binds), '            ');
-        const read = { type: 'Identifier', name };
-        const val = genRustExpr(s.value.type === 'AsExpr' ? { ...s.value, expr: read } : read, initTypeEnv);
-        lines.push(`        {\n${bound}\n            let _v = ${forceJsonWrap(toJsonValue(val, initTypeEnv.get(s.name)))};\n            self.state.insert("${stateKey(s.name)}".to_string(), _v);\n        }`);
-      } else if (s.value?.type === 'DotCallExpr') {
-        // A call on another actor binds its reply as a handler's local would, then
-        // the cell holds it.
-        const t = initTypeEnv.get(s.name);
-        const name = 'cell_call';
-        const binds = [t !== undefined && t !== null && t !== 'Anything'
-          ? { type: 'TypedAssign', name, typeNameEnc: t, value: s.value }
-          : { type: 'Assign', name, value: s.value }];
-        const bound = genRustLocals(binds, initTypeEnv, analyzeFunctions(binds, new Set(), initTypeEnv), findMutableVars(binds), '            ');
-        const val = genRustExpr({ type: 'Identifier', name }, new Map([...initTypeEnv, [name, t]]));
-        lines.push(`        {\n${bound}\n            let _v = ${forceJsonWrap(toJsonValue(val, t))};\n            self.state.insert("${stateKey(s.name)}".to_string(), _v);\n        }`);
       } else {
+        // A cell set from a call is bound to a local first (src/as_check.js).
+        if (s.value?.type === 'DotCallExpr') throw new Error(`internal: the block's cell '${s.name}' is set from a call that wasn't bound first`);
         const val = genRustExpr(s.value, initTypeEnv);
         const t = initTypeEnv.get(s.name);
         lines.push(`        { let _v = ${forceJsonWrap(toJsonValue(val, t))}; self.state.insert("${stateKey(s.name)}".to_string(), _v); }`);

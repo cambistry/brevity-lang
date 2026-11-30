@@ -846,17 +846,9 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
         lines.push(`${I}put(${erlStateKey(ctx, s.name)}, ${genExpr(ctx, s.value, typeEnv, stmtCtx)}),`);
         sCtx.selfSpawnedRefs?.add(s.name);
       } else {
-        const val = genExpr(ctx, s.value, typeEnv, stmtCtx);
-        // A call on an actor in this process replies with an Object; the cell holds
-        // its one value, unless it is an Object cell.
-        const instanceReply = s.value?.type === 'DotCallExpr' && val.includes('bv_object_pack(Eph_re_')
-          && ctx.stateVarTypeEnv?.get(s.name) !== 'Object';
-        // In a constructor, a cell set from a call on another actor holds the reply's one
-        // value, unless it's an Object cell: the reply's list, packed, then its one value.
-        const sendReply = ctx.inChildInit && s.value?.type === 'DotCallExpr' && !instanceReply
-          && ctx.stateVarTypeEnv?.get(s.name) !== 'Object';
-        const one = sendReply ? `bv_object_one(bv_object_pack(${val}))` : `bv_object_one(${val})`;
-        lines.push(`${I}put(${erlStateKey(ctx, s.name)}, ${(s.soleValue && s.value.type !== 'AsExpr') || instanceReply || sendReply ? one : val}),`);
+        // A cell set from a call is bound to a local first (src/as_check.js).
+        if (s.value?.type === 'DotCallExpr') throw new Error(`internal: the block's cell '${s.name}' is set from a call that wasn't bound first`);
+        lines.push(`${I}put(${erlStateKey(ctx, s.name)}, ${genExpr(ctx, s.value, typeEnv, stmtCtx)}),`);
       }
     }
 

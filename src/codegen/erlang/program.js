@@ -1103,10 +1103,7 @@ function genChildInit(ctx, actor) {
 
   const typeEnv = buildTypeEnv(constructorParams, initBody, ctx.typeDecls);
   const sCtx = { restVars: new Set(), refVars: new Set(), ssaEnv: buildSSAEnv(initBody) };
-  const savedInChildInit = ctx.inChildInit;
-  ctx.inChildInit = true;
   lines.push(...genLocals(ctx, initBody, typeEnv, sCtx, I));
-  ctx.inChildInit = savedInChildInit;
 
   // Service coercion aliases — copy ref state to alias.
   // Constructor coercions have no runtime presence (compile-time aliases only).
@@ -1658,8 +1655,6 @@ function genProgram(ctx, actor, allActors, options = {}) {
       stateInitLines.push(`    bv_class_handshake_(${erlString(':' + quoteToken(selectorOf(a)))}, ${erlString(L.address)}, [${(a.instanceTables?.[L.name] || []).map(erlString).join(', ')}])`);
     }
   }
-  // A cell set from a call to the file's own function holds the reply's one value.
-  const soleValueOf = (s, val) => (s.soleValue && s.value.type !== 'AsExpr' ? `bv_object_one(${val})` : val);
   // The constructor block runs in source order, once every param is set
   // (notes/forward-reads-in-constructor-blocks-2026-11-11.md). Cells a class
   // constructed here waits on are held until their lines (src/init_order.js).
@@ -1672,7 +1667,20 @@ function genProgram(ctx, actor, allActors, options = {}) {
     ...constructorParams.map(p => [p.name, orAny(envTypeOf(p))]),
   ]);
   const declOf = new Map(stateVarDecls.map(v => [v.name, v]));
-  for (const s of withCellReady(actor.initBody || [], pendingCells)) {
+  // A cell set from a call is bound to the block's locals, then stored
+  // (src/as_check.js): the run is generated as a handler's body is.
+  const blockStatements = withCellReady(actor.initBody || [], pendingCells);
+  for (let bi = 0; bi < blockStatements.length; bi++) {
+    const s = blockStatements[bi];
+    if (s.type === 'TypedAssign' || s.type === 'Assign') {
+      let end = bi;
+      while (blockStatements[end]?.type === 'TypedAssign' || blockStatements[end]?.type === 'Assign') end++;
+      const run = blockStatements.slice(bi, end + 1);
+      const sCtx = { restVars: new Set(), refVars: new Set(), ssaEnv: buildSSAEnv(run) };
+      blockLines.push(genLocals(ctx, run, ownCallEnv, sCtx, '    ').join('\n').replace(/,\s*$/, ''));
+      bi = end;
+      continue;
+    }
     if (s.type === 'ExprStatement' && s.expr?.type === 'CellReady') {
       blockLines.push(`    ${genExpr(ctx, s.expr, new Map(), {})}`);
       continue;
@@ -1705,7 +1713,7 @@ function genProgram(ctx, actor, allActors, options = {}) {
       blockLines.push(`    put(${erlStateKey(ctx, v.name)}, ${genExpr(ctx, s.value, new Map(), {})})`);
       continue;
     }
-    blockLines.push(`    put(${erlStateKey(ctx, v.name)}, ${soleValueOf(s, genExpr(ctx, s.value, new Map(), {}))})`);
+    blockLines.push(`    put(${erlStateKey(ctx, v.name)}, ${genExpr(ctx, s.value, new Map(), {})})`);
   }
   if (pendingCells.length) blockLines.push('    bv_join_all_()');
   // A lambda the constructor block or a private function made (`f *Function = (x) -> …`)

@@ -1085,6 +1085,8 @@ function fnReturnsFunction(fn) {
 }
 
 function needsDotCallAwait(actor) {
+  // A constructor block's local bound from a send waits for its reply.
+  if ((actor.initBody || []).some(s => (s.type === 'TypedAssign' || s.type === 'Assign') && s.value?.type === 'DotCallExpr')) return true;
   // Only need stdin-based await for non-child DotCallExpr
   return actor.functions.filter(f => f.name && (f.name.startsWith('@') || f.name === 'set' || f.name === 'update')).some(h => h.body.some(s => {
     if (s.type !== 'DestructureAssign' || s.source.type !== 'DotCallExpr') return false;

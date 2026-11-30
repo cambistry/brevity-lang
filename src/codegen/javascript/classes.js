@@ -728,7 +728,17 @@ function genClass(ctx, actor, exportKw, remotes = null) {
     ctx.dependencyNames.add(c.name);
   }
   const VALUE_TYPES = new Set(['Text', 'Integer', 'Decimal', 'Float', 'Boolean', 'Anything']);
-  for (const s of initBody) {
+  // A cell set from a call is stored from the block's local the call was bound to
+  // (src/as_check.js): the cell is what it holds.
+  const boundTo = new Map(initBody.filter(s => s.type === 'TypedAssign' || s.type === 'Assign').map(s => [s.name, s.value]));
+  const valueOf = (s) => {
+    let v = s.value;
+    while (v?.type === 'Identifier' && boundTo.has(v.name)) v = boundTo.get(v.name);
+    return v?.type === 'AsExpr' && v.expr?.type === 'Identifier' && boundTo.has(v.expr.name) ? valueOf({ value: v.expr }) : v;
+  };
+  for (const s0 of initBody) {
+    if (s0.type !== 'StateAssign') continue;
+    const s = { ...s0, value: valueOf(s0) };
     if (s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && ctx.dependencyNames.has(s.value.callee.name)) {
       ctx.remoteInstanceVars.add(s.name);
     }
@@ -850,20 +860,19 @@ function genClass(ctx, actor, exportKw, remotes = null) {
       return `    this.#${stateKey(s.name)} = ${ctx.wrappedChildParams.has(refName) || ctx.stateVarNames.has(refName) ? `this.#${stateKey(refName)}` : genExpr(ctx, s.ref)};`;
     }
     if (s.value === null) return `    this.#${stateKey(s.name)} = undefined;`;
-    let expr = genExpr(ctx, s.value);
-    const isAsyncSend = s.value.type === 'DotCallExpr' && expr.includes('this.#send(');
-    if ((s.isRef || ctx.remoteInstanceVars.has(s.name)) && isAsyncSend) {
-      expr = expr.replace('this.#send(', 'this.#sendRef(');
+    // A local of the block (src/as_check.js lowers a cell set from a call to one, then
+    // stores it): a call's reply, an Object, or its one value.
+    if (s.type === 'TypedAssign' || s.type === 'Assign') {
+      let local = genExpr(ctx, s.value);
+      const send = s.value.type === 'DotCallExpr' && (local.startsWith('this.#childSend(') || local.startsWith('this.#send('));
+      if (send) local = `BvObject.pack(await ${local})`;
+      const call = send || s.value.type === 'FunctionCallExpr';
+      if (call && s.typeNameEnc !== 'Object') local = `BvObject.one(${local}, ${JSON.stringify(s.name)})`;
+      return `    const ${jsIdent(s.name)} = ${local};`;
     }
-    if (s.soleValue && s.value.type !== 'AsExpr') expr = `BvObject.one(${expr}, ${JSON.stringify(s.name)})`;
-    // A call on another actor (a child, one held in an enclosing actor's cell, or
-    // a remote) waits for its reply, and the cell holds its one value.
-    if (s.value.type === 'DotCallExpr' && (expr.startsWith('this.#childSend(') || expr.startsWith('this.#send('))) {
-      const decl = (mergedActor.stateVarDecls || []).find(d => d.name === s.name);
-      const reply = `BvObject.pack(await ${expr})`;
-      return `    this.#${stateKey(s.name)} = ${decl?.typeNameEnc === 'Object' ? reply : `BvObject.one(${reply}, ${JSON.stringify(s.name)})`};`;
-    }
-    return `    this.#${stateKey(s.name)} = ${isAsyncSend ? 'await ' : ''}${expr};`;
+    // A cell set from a call is bound to a local first (src/as_check.js).
+    if (s.value.type === 'DotCallExpr') throw new Error(`internal: the block's cell '${s.name}' is set from a call that wasn't bound first`);
+    return `    this.#${stateKey(s.name)} = ${genExpr(ctx, s.value)};`;
   }
   const bodyLines = initBody.map(genOneInitLine);
   const coercionInitLines = serviceCoercions.map(s => {

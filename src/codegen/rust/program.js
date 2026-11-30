@@ -194,7 +194,7 @@ import { lowerChains } from '../../chains.js';
 import { fileOuterNames, hasOuterReads, readableNames, propNames } from '../../outer_reads.js';
 import { withDeferredRuns } from '../../init_order.js';
 import { publicLabel, FILE_CLASS, replyTy } from '../../singleton_classes.js';
-import { genRustLocals, markExpectedTypes } from './statements.js';
+import { genRustLocals, markExpectedTypes, genRustBlockBind, blockBindRun } from './statements.js';
 import { capturedRefs } from '../ref_captures.js';
 
 function genRustProgram(actor, allActors) {
@@ -578,7 +578,15 @@ ${sourceArms}
       initTypeEnv.set(d.name, d.typeNameEnc);
     }
     const initBody = withDeferredRuns(actor.initBody || [], actor);
-    for (const s of initBody) {
+    for (let bi = 0; bi < initBody.length; bi++) {
+      const s = initBody[bi];
+      if (s.type === 'TypedAssign' || s.type === 'Assign') {
+        // There's no \`self\` in main: the block's binds go through \`actor\`.
+        const run = blockBindRun(initBody, bi);
+        stateInitLines.push(genRustBlockBind(run, initTypeEnv, '    ').replace(/\bself\./g, 'actor.'));
+        bi += run.length - 1;
+        continue;
+      }
       if (s.type === 'ExprStatement' && s.expr?.type === 'RunDeferred') {
         stateInitLines.push(genRunDeferred(s.expr, 'actor'));
         continue;

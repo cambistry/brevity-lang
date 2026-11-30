@@ -15,7 +15,7 @@ import {
   G, inferLiteralType, rustIdent, mintRustSsa, rustSsaResolve, rustType, convertFromValue, toJsonValue,
   forceJsonWrap, rsStore, stateKey, findRsAsClauseMatch, substituteCaptures,
   buildTypeEnv, fnReturnsFunction, resolveVarExpr, classNeedsSpawnedInstances, rustTypeTag, rustTyOf, rustSlotTag, rustTypeWireWrap,
-  instDispatchAt,
+  instDispatchAt, analyzeFunctions, findMutableVars,
 } from './types.js';
 import { isDynamicTy } from '../ty_tags.js';
 import { intToValue, valueArray } from './int_repr.js';
@@ -1143,9 +1143,10 @@ function genRustTypedAssignBody(s, typeEnv, fnDefs, sCtx, I, lines, i, body, mut
         // Constructor-block child: dispatch through the cell's instance ref
         // and bind the sole positional.
         lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${convertFromValue(`{ let _r = ${genRustExpr(s.value, typeEnv)}; BvObject::pack(&_r).one() }`, s.typeNameEnc)};`);
-      } else if (s.value?.type === 'DotCallExpr' && (s.value.object.type === 'Identifier' || s.value.object.type === 'RefRead')
-          && heldActorValue(s.value.object, typeEnv)) {
-        // A message to an actor held as a value: its reply's sole positional.
+      } else if (s.value?.type === 'DotCallExpr' && (((s.value.object.type === 'Identifier' || s.value.object.type === 'RefRead')
+          && heldActorValue(s.value.object, typeEnv))
+          || (s.value.object.type === 'FunctionCallExpr' && G.ctx.actorInfo.has(s.value.object.callee?.name)))) {
+        // A message to an actor held as a value, or one just made: its reply's sole positional.
         lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${convertFromValue(`{ let _r = ${genRustExpr(s.value, typeEnv, sCtx)}; BvObject::pack(&_r).one() }`, s.typeNameEnc)};`);
       } else {
         handleTypedAssign_Generic(s, typeEnv, fnDefs, I, lines);
@@ -3407,6 +3408,27 @@ function genRustTyBody(fields, typeEnv, refNames) {
   if (pos.length > 0) return `json!([${posTypes.join(', ')}])`;
   if (named.length > 0) return `json!({${namedTypes.join(', ')}})`;
   return null;
+}
+
+// A run of a constructor block's locals and the cell store after them (src/as_check.js
+// binds a cell's call to locals as a handler would, then stores it): bound as in a
+// handler, then the cell holds the value. One scope, so the store reads the binds.
+export function genRustBlockBind(run, initTypeEnv, I) {
+  const locals = run.slice(0, -1);
+  const store = run[run.length - 1];
+  const bound = genRustLocals(locals, initTypeEnv, analyzeFunctions(locals, new Set(), initTypeEnv), findMutableVars(locals), I + '    ');
+  const env = new Map([...initTypeEnv, ...locals.map(l => [l.name, l.typeNameEnc])]);
+  const t = initTypeEnv.get(store.name);
+  const val = genRustExpr(store.value, env);
+  return `${I}{\n${bound}\n${I}    let _v = ${forceJsonWrap(toJsonValue(val, t))};\n${I}    self.state.insert("${stateKey(store.name)}".to_string(), _v);\n${I}}`;
+}
+
+// The run that starts at a block's local: its locals, then the store.
+export function blockBindRun(body, i) {
+  let end = i;
+  while (body[end]?.type === 'TypedAssign' || body[end]?.type === 'Assign') end++;
+  if (body[end]?.type !== 'StateAssign') throw new Error(`internal: a constructor block's local isn't followed by its cell's store`);
+  return body.slice(i, end + 1);
 }
 
 export { genRustLiftedLambda, genRustTypedAssign, genRustDestructureAssign, genRustAssignFnCall, genRustAssignRemoteDotCall, genRustLocals, genRustWhileStatement, genRustListDestructure, genRustIfStatementBody, genRustIfStatement, genRustReBody, genRustTyBody };

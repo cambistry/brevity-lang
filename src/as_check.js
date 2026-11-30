@@ -395,20 +395,31 @@ export function lowerAs(ast) {
     }
   }
 
-  // What a constructor block runs is its initBody, whose cells store the value in
-  // place. A cell set from a call to the actor's own function, or to one of an actor
-  // it's declared in, holds the reply's one value. In a class, a failed `as` fails the construction. The file's own block
-  // gets no `as` lowering: nothing has a call open on it to report to.
+  // What a constructor block runs is its initBody. A cell set from a call (to the
+  // actor's own function, one of an actor it's declared in, or another actor) or with
+  // a claimed type binds it as a handler's typed local is bound, then stores it: the
+  // reply's one value, its \`as\` checked. A failed \`as\` fails the construction, the
+  // file's own included.
   const lowerConstructorBlock = (actor) => {
     const env = new Map((actor.initParams || []).filter(p => p?.name).map(p => [p.name, p.typeEnc]));
     const ownFns = new Set((actor.functions || []).map(f => f.name));
+    const isCall = (v) => v?.type === 'DotCallExpr' || (v?.type === 'FunctionCallExpr' && (ownFns.has(v.callee?.name) || v.outerFnCall));
+    const out = [];
     for (const s of actor.initBody || []) {
-      if (s.type !== 'StateAssign') continue;
-      const decl = (actor.stateVarDecls || []).find(d => d.name === s.name);
-      if (s.value?.type === 'FunctionCallExpr' && (ownFns.has(s.value.callee?.name) || s.value.outerFnCall) && decl?.typeNameEnc !== 'Object') s.soleValue = true;
-      if (actor.name && s.value?.attestedAsEnc !== undefined) wrapInPlace(s, 'value', s.value.attestedAsEnc, env);
-      env.set(s.name, decl?.typeNameEnc);
+      const decl = s.type === 'StateAssign' ? (actor.stateVarDecls || []).find(d => d.name === s.name) : null;
+      const t = decl?.typeNameEnc;
+      if (!decl || !(isCall(s.value) || s.value?.attestedAsEnc !== undefined)) {
+        out.push(s);
+        if (s.type === 'StateAssign') env.set(s.name, t);
+        continue;
+      }
+      const name = raw(s.name);
+      const bound = [];
+      lowerStatement(t === undefined ? { type: 'Assign', name, value: s.value } : typedAssign(name, t, s.value), env, bound);
+      out.push(...bound, { ...s, value: { type: 'Identifier', name } });
+      env.set(s.name, t);
     }
+    if (actor.initBody) actor.initBody.splice(0, actor.initBody.length, ...out);
   };
 
   // `c <- f()` anywhere, f a function of the actor or of one it's in: the cell holds
