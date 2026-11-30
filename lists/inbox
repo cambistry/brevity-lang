@@ -24,7 +24,6 @@ kanban/tickets/list-map-xs-x-x-10.md
 kanban/tickets/lists-of-functions-as-runtime-values.md
 kanban/tickets/spelled-out-constructor-returns-an-actor-literal.md
 kanban/tickets/a-makers-style-element-styles-the-elements-it-makes.md
-kanban/tickets/warn-on-an-unused-value-in-a-body.md
 kanban/tickets/return-types-in-the-function-header.md
 kanban/tickets/synonym-of-actor.md
 kanban/tickets/extend-provides-the-full-relevant-service-description-not.md
@@ -33,7 +32,6 @@ kanban/tickets/document-pure-functions-in-the-service-document.md
 kanban/tickets/agent-updates-tickets-through-the-board-s-opre-api.md
 kanban/tickets/type-of-type.md
 kanban/tickets/type-inheritance-inheritance-test.md
-kanban/tickets/invoke-add-trace-when-a-function-or-constructor-returns-a.md
 kanban/tickets/pass-event-to-html-handler-and-read-properties-e-g.md
 kanban/tickets/allow-calls-to-stoppropagation-and-preventdefault-checking.md
 kanban/tickets/browser-load-html-template-from-file.md
@@ -42,7 +40,6 @@ kanban/tickets/nested-reactivity.md
 kanban/tickets/repeat.md
 kanban/tickets/a-constructor-profile-or-interface-as-a-param-s-type.md
 kanban/tickets/protected-classes-as-values-decide-what-leaves-the-actor.md
-kanban/tickets/broaden-catch-to-cover-error-handling.md
 kanban/tickets/consolidate-runtime-test-fixtures-phase-2-hand-merge.md
 kanban/tickets/explore-atomic-read-modify-write-on-another-actor-s-cell.md
 kanban/tickets/explore-type-rules-for-redeclaring-an-inherited-cell.md
@@ -50,7 +47,6 @@ kanban/tickets/private-constants-and-cells.md
 kanban/tickets/opre-subops-object-elements-in-op.md
 kanban/tickets/lineal-rethink.md
 kanban/tickets/on-a-class-typed-declaration.md
-kanban/tickets/error-replies-don-t-say-which-member-an-intrinsic-op-failed.md
 kanban/tickets/opre-call-context-decide-the-mechanism-behind-call-scoped.md
 kanban/tickets/for-reactive-text-interpolation-beyond-element-content.md
 kanban/tickets/docs-on-github.md
@@ -72,8 +68,6 @@ kanban/tickets/map-type-package.md
 kanban/tickets/optimisation-flatten-single-construction-classes-on-rust.md
 kanban/tickets/preamble-tree-shaking.md
 kanban/tickets/catch-label-passing.md
-kanban/tickets/xml-reactivity.md
-kanban/tickets/optional-field-prefer-no-space-after-slot-opening.md
 kanban/tickets/release-expired-dom-rep-actors-reference-counting-gc.md
 kanban/tickets/represent-negated-self-as-clauses-in-service-document.md
 kanban/tickets/predicates.md
