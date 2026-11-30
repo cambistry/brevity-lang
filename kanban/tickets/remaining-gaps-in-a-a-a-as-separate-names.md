@@ -31,3 +31,15 @@ created: 2026-11-02
 - Each box above is either fixed or closed with a recorded reason, and each unverified item has a probe result.
 - Every behaviour fix has tests on JS, Rust and Erlang, in the shared-fixture style with no per-target skips.
 - notes/session-2026-11-02-at-names.md is updated, and any language-visible change is reflected in docs/SYNTAX_CRIB.md.
+
+## Decision (the user, 2026-11-29): a sweep
+
+This ticket predates `protected-names-dot-prefix-2026-11-11.md`,
+`at-sigil-internal-and-quoted-names-2026-11-12.md`, `opre-colon-separator-2026-11-14.md` and
+`private-names-lexical-2026-11-16.md`, and `Box__pub` is no longer in `src/`. Check each item
+against today's code and those notes:
+
+- Still a bug: fix it, tested on JS, Rust and Erlang.
+- Obsolete: close it here, naming the note or commit that settled it.
+- "Actors from remote callers" is a design question: file it as its own ticket, don't decide it
+  here.
