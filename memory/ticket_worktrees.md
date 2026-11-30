@@ -27,6 +27,9 @@ A ticket is blocked when I move on to another ticket while it waits: on a design
 
 Never wait at a prompt while working the queue. Ask and move on.
 
+## Rejected
+A ticket the user rejects from Review goes to Blocked / Rejected (the `blocked` list), and its file stays in `kanban/finished/`. Its fix is a follow-up ticket, or reopening it; when the fix lands, the rejected ticket returns to Review in the same commit (its file is already in `finished/`). Take it up as an unblocked ticket: after the active one, before any new Queued ticket.
+
 ## Unblocked
 - When the user answers, write the answer into the ticket in the main checkout, in place of `## Blocked`, as a decision. When the tickets it waited on have landed, drop the section and `git rebase main`.
 - Finish the active ticket first (one ticket at a time). Then resume the unblocked one, before any new Queued ticket: move its line from Blocked to the bottom of Active.
