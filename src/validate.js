@@ -3609,16 +3609,48 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     if (acceptsArg(valueType, declared)) return;
     throw new Error(`Cannot ${verb} '${name} ${sigil}${shown(declared)}' to a value that is ${shown(valueType)}: '${shown(valueType)}' is not assignable to '${shown(declared)}'`);
   };
+  // A plain value (a scalar, a List of them) bound or written where its type can't go: a cell
+  // write is judged as a bind of the cell's type is, and both judge declared types and Lists.
+  // A one-field type takes its field's value (`x P = 3`, `type P(Integer)`). A value of a
+  // declared type or a class isn't judged here: a presentation or an under-destructure may read
+  // it as another type, and instances are checkInstanceFits'.
+  const declaredTypes = new Map((run.ast?.types || []).map(t => [`:${t.name}`, t]));
+  const isPlain = (m) => m === 'Anything' || comparable(m) || (isList(m) && isPlain(listElement(m)));
+  const fits = (m, d, literal) => {
+    if (d === undefined || d === 'Anything' || m === 'Anything' || m === d) return true;
+    if (isUnion(d)) return encMembers(d).some(x => fits(m, x, literal));
+    if (comparable(d)) return literal && typeof m === 'string' && !!LITERAL_FORMS.get(m)?.includes(d);
+    if (isList(d)) return isList(m) && fits(listElement(m), listElement(d), false);
+    const decl = declaredTypes.get(d);
+    if (!decl) return true;
+    const fields = decl.fields || [];
+    return fields.length === 1 && !fields[0].named && fields[0].paramTypeEnc !== undefined && fits(m, fields[0].paramTypeEnc, literal);
+  };
+  const LITERALS = new Set(['IntLiteral', 'DecimalLiteral', 'FloatLiteral', 'StringLiteral']);
+  const checkValueFits = (name, declared, value, verb, sigil) => {
+    if (declared === undefined || !value || value.type === 'FunctionCallExpr' || value.type === 'DotCallExpr' || value.attestedAsEnc !== undefined) return;
+    const t = argTypeOf(value) ?? inferType(value, typeEnv);
+    if (t === undefined || t === null && !comparable(declared)) return;
+    if (!encMembers(t).every(isPlain)) return;
+    if (encMembers(t).every(m => fits(m, declared, LITERALS.has(value.type)))) return;
+    throw new Error(`Cannot ${verb} '${name} ${sigil}${shown(declared)}' to a value that is ${shown(t)}`);
+  };
   const walkForInstanceFits = (node) => {
     if (!node || typeof node !== 'object') return;
     if (node.type === 'Function') return; // function literal: validated by recursive validateBody
-    if (node.type === 'TypedAssign') checkInstanceFits(node.name, node.typeNameEnc, node.value, 'bind', '');
+    if (node.type === 'TypedAssign') {
+      checkInstanceFits(node.name, node.typeNameEnc, node.value, 'bind', '');
+      // Scalars are judged where a bind is (checkAnnotationValue); a declared type or a List here.
+      if (!comparable(node.typeNameEnc)) checkValueFits(node.name, node.typeNameEnc, node.value, 'bind', '');
+    }
     if (node.type === 'RefDecl' && node.typeNameEnc !== undefined) {
       cellTypes.set(node.name, node.typeNameEnc);
       checkInstanceFits(node.name, node.typeNameEnc, node.value, 'bind', '*');
+      checkValueFits(node.name, node.typeNameEnc, node.value, 'bind', '*');
     }
     if (node.type === 'SetStatement' || (node.type === 'StateAssign' && node.isRef)) {
       checkInstanceFits(node.name, cellType(node.name), node.value, node.type === 'SetStatement' ? 'set' : 'bind', '*');
+      if (!node.updateOp && !node.setter) checkValueFits(node.name, cellType(node.name), node.value, node.type === 'SetStatement' ? 'set' : 'bind', '*');
     }
     for (const val of Object.values(node)) {
       if (Array.isArray(val)) {
