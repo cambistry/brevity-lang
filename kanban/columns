@@ -2,7 +2,7 @@
 # Board order, left to right.
 inbox          Inbox
 plan           Plan
-backlog        Backlog
+hopper         Hopper
 exterminate    Exterminate
 todo           To Do
 queued         Queued
