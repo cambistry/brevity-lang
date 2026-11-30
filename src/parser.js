@@ -3627,6 +3627,13 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     if (peek().type === 'NUMBER' || peek().type === 'STRING' || peek().type === 'INTERP_STRING' ||
         (peek().type === 'IDENT' && tokens[pos + 1]?.type === 'COLON')) {
       source = parseInlineObject();
+    } else if (atParenObject()) {
+      // In parens, as bare.
+      expect('LPAREN');
+      skipNewlines();
+      source = parseInlineObject();
+      skipNewlines();
+      expect('RPAREN');
     } else {
       // Disable bare-form here so `:a, :b = args -> result: a` keeps its
       // trailing `-> result: a` for the surrounding lineal reply, rather
@@ -3773,9 +3780,43 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     return false;
   }
 
+  // A bind's value in parens is an Object when it's the whole value (its \`)\` ends the
+  // bind) and it holds one: a top-level comma, or a \`key:\` or \`:name\` first. Anything
+  // else in parens groups; \`(a: 1) { … }\` and \`(a: 1) -> …\` are functions.
+  const PAREN_OBJECT_ENDS = new Set(['NEWLINE', 'BLOCK_SEP', 'EOF', 'DIVIDER', 'RBRACE', 'SEMICOLON']);
+  function atParenObject() {
+    if (peek().type !== 'LPAREN') return false;
+    const first = tokens[pos + 1];
+    let comma = false;
+    let depth = 0;
+    for (let i = pos; i < tokens.length; i++) {
+      const t = tokens[i].type;
+      if (t === 'LPAREN' || t === 'LBRACKET' || t === 'LBRACE') depth++;
+      else if (t === 'RPAREN' || t === 'RBRACKET' || t === 'RBRACE') {
+        if (--depth === 0) {
+          if (!PAREN_OBJECT_ENDS.has(tokens[i + 1]?.type)) return false;
+          return comma || first?.type === 'SIGIL' || (first?.type === 'IDENT' && tokens[pos + 2]?.type === 'COLON');
+        }
+      } else if (t === 'COMMA' && depth === 1) comma = true;
+      else if (t === 'EOF') return false;
+    }
+    return false;
+  }
+
+  // \`(…)\` around an Object: what's inside, as the bare form reads it.
+  function parseParenObject() {
+    expect('LPAREN');
+    skipNewlines();
+    const value = parseRHSValue();
+    skipNewlines();
+    expect('RPAREN');
+    return value;
+  }
+
   function parseRHSValue() {
     // Parses the RHS of a plain assign (name = ...). Returns the value node.
     // Detects object literals: sigil-start, or expr followed by COMMA, or key-value pattern.
+    if (atParenObject()) return parseParenObject();
     if (peek().type === 'SIGIL') {
       return parseRHSObjectLiteral(null);
     }
@@ -3859,7 +3900,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
 
   function isRHSObjectLiteralTerminator() {
     const t = peek().type;
-    return t === 'NEWLINE' || t === 'BLOCK_SEP' || t === 'EOF' || t === 'DIVIDER' || t === 'RBRACE';
+    return t === 'NEWLINE' || t === 'BLOCK_SEP' || t === 'EOF' || t === 'DIVIDER' || t === 'RBRACE' || t === 'RPAREN';
   }
 
   function parseRHSObjectLiteral(firstElem) {
@@ -3903,9 +3944,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       return;
     }
     let value;
-    // For Object type, check if RHS starts with sigil
-    if (typeName === 'Object' && peek().type === 'SIGIL') {
-      value = parseRHSObjectLiteral(null);
+    // An Object, bare or in parens: as an untyped bind's.
+    if (typeName === 'Object' && (peek().type === 'SIGIL' || atParenObject() || (peek().type === 'IDENT' && tokens[pos + 1]?.type === 'COLON'))) {
+      value = parseRHSValue();
     } else {
       value = parseExpr();
       // Treat any user type (non-builtin) the same as

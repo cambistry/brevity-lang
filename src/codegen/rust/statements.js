@@ -942,6 +942,8 @@ function handleTypedAssign_Generic(s, typeEnv, fnDefs, I, lines) {
     // A call on a wrapped superclass answers with a Value.
     val = convertFromValue(`BvObject::pack(&${val}).one()`, s.typeNameEnc);
   } else if ((s.typeNameEnc === 'Text' || s.typeNameEnc === 'Blob') && s.value.type === 'StringLiteral') val += '.to_string()';
+  // A bind from another name copies its value: the name may be read again.
+  else if (s.value.type === 'Identifier' && /^[a-z_]\w*$/i.test(val)) val += '.clone()';
   if (!isIterExpr2 && isUnion(s.typeNameEnc) && s.value.type !== 'NullLiteral' && s.value.type !== 'IfExpr') val = `bv_val(${val})`;
   lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${val};`);
 }

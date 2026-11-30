@@ -129,6 +129,144 @@ describe('RHS object literal', () => {
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════
+// An Object in parens on a bind: the same as its bare form. Parens with a top-level
+// comma, a \`key:\` or a \`:name\` hold an Object; anything else in parens groups.
+// ═══════════════════════════════════════════════════════════════════════════════
+
+describe('an Object in parens on a bind', () => {
+  const script = `
+    @positional = {
+      x = (1, 2)
+      return ...x
+    }
+    @keyed = {
+      x = (a: 1)
+      return ...x
+    }
+    @named = {
+      a Integer = 3
+      x = (:a)
+      return ...x
+    }
+    @namedTwo = {
+      a Integer = 3
+      b Integer = 4
+      x = (:a, :b)
+      return ...x
+    }
+    @mixed = {
+      x = (1, b: 2)
+      return ...x
+    }
+    @typedPositional = {
+      x Object = (1, 2)
+      return ...x
+    }
+    @typedKeyed = {
+      x Object = (a: 1)
+      return ...x
+    }
+    @typedBare = {
+      x Object = a: 1
+      return ...x
+    }
+    @grouped = {
+      a Integer = 1
+      b Integer = 2
+      x = (a)
+      y = (a + b)
+      return x, y
+    }
+    @destructured = {
+      :a, :b = (a: 1, b: 2)
+      return sum: (a + b) as Integer
+    }
+    @function = {
+      g = (n: Integer) -> n + 1
+      k Integer = g(n: 2)
+      return k
+    }
+  `;
+
+  it('positional: (1, 2)', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'positional', from: 'c' } },
+      { output: { id: '1', re: [1, 2], to: 'c' } },
+    );
+  });
+
+  it('keyed: (a: 1)', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'keyed', from: 'c' } },
+      { output: { id: '1', re: [{ a: 1 }], to: 'c' } },
+    );
+  });
+
+  it('named: (:a)', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'named', from: 'c' } },
+      { output: { id: '1', re: [{ a: 3 }], to: 'c' } },
+    );
+  });
+
+  it('named: (:a, :b)', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'namedTwo', from: 'c' } },
+      { output: { id: '1', re: [{ a: 3, b: 4 }], to: 'c' } },
+    );
+  });
+
+  it('mixed: (1, b: 2)', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'mixed', from: 'c' } },
+      { output: { id: '1', re: [1, { b: 2 }], to: 'c' } },
+    );
+  });
+
+  it('typed: x Object = (1, 2)', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'typedPositional', from: 'c' } },
+      { output: { id: '1', re: [1, 2], to: 'c' } },
+    );
+  });
+
+  it('typed: x Object = (a: 1)', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'typedKeyed', from: 'c' } },
+      { output: { id: '1', re: [{ a: 1 }], to: 'c' } },
+    );
+  });
+
+  it('typed, bare: x Object = a: 1', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'typedBare', from: 'c' } },
+      { output: { id: '1', re: [{ a: 1 }], to: 'c' } },
+    );
+  });
+
+  it('(a) and (a + b) are the plain value', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'grouped', from: 'c' } },
+      { output: { id: '1', re: [1, 3], ty: ['Integer', 'Integer'], to: 'c' } },
+    );
+  });
+
+  it('a destructure from one: :a, :b = (a: 1, b: 2)', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'destructured', from: 'c' } },
+      { output: { id: '1', re: [{ sum: 3 }], ty: [{ sum: 'Integer' }], to: 'c' } },
+    );
+  });
+
+  it('(n: Integer) -> … is still a function', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'function', from: 'c' } },
+      { output: { id: '1', re: [3], ty: ['Integer'], to: 'c' } },
+    );
+  });
+});
+
+// ═══════════════════════════════════════════════════════════════════════════════
 // Object coercion + named-field destructure
 // ═══════════════════════════════════════════════════════════════════════════════
 
