@@ -1,5 +1,4 @@
 kanban/tickets/fix-an-unknown-parent-class-crashes-the-compiler.md
-kanban/tickets/a-lambda-is-callable-at-its-qualified-address.md
 kanban/tickets/the-board-keeps-a-list-line-whose-ticket-it-cannot-find.md
 kanban/tickets/a-pure-value-mid-body-is-dropped-silently.md
 kanban/tickets/used-for-accessing-nested-constants.md
@@ -8,4 +7,4 @@ kanban/tickets/unannotated-call-arithmetic-in-a-return-differs-between.md
 kanban/tickets/find-op-and-re-that-travel-without-ty.md
 kanban/tickets/investigate-a-bare-zero-arity-lambda-in-an-untyped-slot.md
 kanban/tickets/an-entry-of-a-type-s-block-is-overloaded-with-append.md
-kanban/tickets/investigate-construction-time-reads-of-a-subclass-cell.md
+kanban/tickets/a-parent-s-body-reads-a-redeclared-cell-before-its-line.md

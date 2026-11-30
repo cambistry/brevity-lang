@@ -16,4 +16,4 @@ kanban/tickets/what-an-app-s-scratch-dir-implies.md
 kanban/tickets/the-browser-addresses-a-script-by-its-path-without-extension.md
 kanban/tickets/an-annotation-constructs-its-type-from-the-initializer.md
 kanban/tickets/dogfood-the-kanban-board-in-brevity.md
-kanban/tickets/agent-updates-tickets-through-the-board-s-opre-api.md
+kanban/tickets/a-lambda-is-callable-at-its-qualified-address.md

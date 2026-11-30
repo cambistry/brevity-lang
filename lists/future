@@ -1,3 +1,6 @@
 kanban/tickets/the-browser-refuses-file-and-dir.md
 kanban/tickets/inference.md
 kanban/tickets/declared-serialization-deserialization.md
+kanban/tickets/array-type-package.md
+kanban/tickets/map-type-package.md
+kanban/tickets/agent-updates-tickets-through-the-board-s-opre-api.md

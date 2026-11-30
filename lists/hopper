@@ -16,5 +16,3 @@ kanban/tickets/opre-op-chains-args1-op1-args2-op2.md
 kanban/tickets/opre-subops-object-elements-in-op.md
 kanban/tickets/preamble-tree-shaking.md
 kanban/tickets/optimisation-flatten-single-construction-classes-on-rust.md
-kanban/tickets/array-type-package.md
-kanban/tickets/map-type-package.md

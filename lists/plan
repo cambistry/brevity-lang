@@ -54,10 +54,3 @@ kanban/tickets/optimize-and-or-inline-local-self-call-messages.md
 kanban/tickets/release-expired-dom-rep-actors-reference-counting-gc.md
 kanban/tickets/docs-on-github.md
 kanban/tickets/represent-negated-self-as-clauses-in-service-document.md
-kanban/tickets/non-dom-browser-capabilities.md
-kanban/tickets/possible-future-form-u-actor-t-giving-t-responsive-precedent.md
-kanban/tickets/multiple-inheritance-diamond-case.md
-kanban/tickets/could-the-extract-compile-cycle-itself-be-run-over-cam-at.md
-kanban/tickets/predicates.md
-kanban/tickets/clone.md
-kanban/tickets/recursive-capture-process.md
