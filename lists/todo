@@ -10,3 +10,10 @@ kanban/tickets/design-key-focuses-beyond-globs.md
 kanban/tickets/design-positional-focus-stability-under-sub.md
 kanban/tickets/files-as-addressed-values-dir-and-file.md
 kanban/tickets/element-writes-derive-from-a-view-s-get-and-put.md
+kanban/tickets/a-mechanism-for-getting-the-from-key-of-an-incoming-message.md
+kanban/tickets/design-using-a-type-as-a-reactive-focus-for-an-xml-view.md
+kanban/tickets/what-an-app-s-scratch-dir-implies.md
+kanban/tickets/the-browser-addresses-a-script-by-its-path-without-extension.md
+kanban/tickets/an-annotation-constructs-its-type-from-the-initializer.md
+kanban/tickets/dogfood-the-kanban-board-in-brevity.md
+kanban/tickets/agent-updates-tickets-through-the-board-s-opre-api.md
