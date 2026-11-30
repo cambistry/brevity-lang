@@ -19,17 +19,17 @@ Every ticket I start is worked on its own branch, in a worktree under `.worktree
 - Board moves happen as before, in `.kanban` from the main checkout ([workflow](workflow.md)).
 
 ## Blocked
-A real question for the user, which a sensible default can't settle:
-1. Add a `## Blocked` section to the ticket on the branch: the question, the options and my leaning, what's done, what's next. It must be enough to resume from cold, since my memory of the ticket won't survive compaction.
+A ticket is blocked when I move on to another ticket while it waits: on a design question for the user that a sensible default can't settle, or on other tickets that must land first.
+1. Add a `## Blocked` section to the ticket on the branch: what it waits on (the question, the options and my leaning; or the tickets, by slug), what's done, what's next. It must be enough to resume from cold, since my memory of the ticket won't survive compaction.
 2. Commit on `t/<slug>` with the message `WIP: <slug>`. Standing-authorized, branch only. Never stash: stashes are shared across worktrees and invisible on the board.
-3. Ask in chat, naming the slug, and send a push notification.
-4. Leave its board line in Active, and start the next Queued ticket in a new worktree.
+3. For a question, ask in chat, naming the slug, and send a push notification.
+4. Move its board line to the bottom of Blocked ([workflow](workflow.md)), and start the next Queued ticket in a new worktree.
 
 Never wait at a prompt while working the queue. Ask and move on.
 
 ## Unblocked
-- When the user answers, write the answer into the ticket in place of `## Blocked`, as a decision.
-- Finish the active ticket first (one ticket at a time). Then resume the unblocked one, before any new Queued ticket.
+- When the user answers, write the answer into the ticket in place of `## Blocked`, as a decision. When the tickets it waited on have landed, drop the section and `git rebase main`.
+- Finish the active ticket first (one ticket at a time). Then resume the unblocked one, before any new Queued ticket: move its line from Blocked to the bottom of Active.
 
 ## Landing
 1. In the worktree: `git rebase main`, then full green ([testing](testing.md)) on the rebased branch. The ticket's `git mv` to `kanban/finished/` is in the branch's final commit.
