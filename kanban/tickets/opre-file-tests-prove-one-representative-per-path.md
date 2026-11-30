@@ -4,7 +4,8 @@ created: 2026-11-30
 # opre's File tests should prove one representative per path
 
 Follow-up to `file-should-be-a-host-actor` and `every-file-on-one-path-reaches-one-representative`
-(both `ca1aff62`), from review.
+(both `ca1aff62`), from review. This is the fix for the second, rejected from Review on
+2026-11-30 (now in Blocked / Rejected): when this lands, it returns to Review in the same commit.
 
 Problem: `__tests__/opre/files/files.test.js` claims that every route to a path reaches one
 representative, but it only checks that a write by one route reaches another's `sub`. Each
