@@ -4,8 +4,5 @@ kanban/tickets/board-bv-s-file-parts-should-use-file-and-dir-views.md
 kanban/tickets/make-kanban-speculative-board-bv-compile-and-run.md
 kanban/tickets/design-a-view-type-passed-to-a-parameter.md
 kanban/tickets/files-as-addressed-values-dir-and-file.md
-kanban/tickets/a-mechanism-for-getting-the-from-key-of-an-incoming-message.md
-kanban/tickets/the-browser-addresses-a-script-by-its-path-without-extension.md
-kanban/tickets/a-lambda-is-callable-at-its-qualified-address.md
 kanban/tickets/return-types-in-the-function-header.md
 kanban/tickets/investigate-nullable-type-suffix.md

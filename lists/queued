@@ -1,1 +1,12 @@
 kanban/tickets/remaining-gaps-in-a-a-a-as-separate-names.md
+kanban/tickets/the-board-keeps-a-list-line-whose-ticket-it-cannot-find.md
+kanban/tickets/fix-an-unknown-parent-class-crashes-the-compiler.md
+kanban/tickets/a-parent-s-body-reads-a-redeclared-cell-before-its-line.md
+kanban/tickets/an-entry-of-a-type-s-block-is-overloaded-with-append.md
+kanban/tickets/an-element-s-value-is-its-address-on-every-target.md
+kanban/tickets/a-lambda-is-callable-at-its-qualified-address.md
+kanban/tickets/the-browser-addresses-a-script-by-its-path-without-extension.md
+kanban/tickets/a-mechanism-for-getting-the-from-key-of-an-incoming-message.md
+kanban/tickets/take-eval-off-document-make-arbitrary-js-an-explicit-grant.md
+kanban/tickets/a-pure-value-mid-body-is-dropped-silently.md
+kanban/tickets/unannotated-call-arithmetic-in-a-return-differs-between.md
