@@ -43,3 +43,25 @@ against today's code and those notes:
 - Obsolete: close it here, naming the note or commit that settled it.
 - "Actors from remote callers" is a design question: file it as its own ticket, don't decide it
   here.
+
+## Results (2026-11-30)
+
+- [x] **untracked:** works as expected: `untracked a` doesn't cover `@a`. Tested
+  (`__tests__/classes/at_names.test.js`).
+- [x] **Templates:** `<Box />` reaches only `Box`; with only `@Box` it's the scope error. Tested.
+  `<@Box />` isn't a tag form: filed `design-a-public-class-as-a-template-tag`.
+- [x] **Box as a plain value:** already the scope error. Tested.
+- [x] **False compile error:** none: a class's `helper()` calls the file's, `@helper()` its own,
+  on every target. Tested.
+- [x] **Box__pub in runtime messages:** obsolete: no runtime reply names a class (a failed `as`
+  is `error`, a wrong param tag `unhandled`); `__pub` is internal only.
+- [x] **Actors from remote callers:** filed `design-a-remote-caller-s-actor-for-a-param-typed-as-a-class`.
+- [x] **Rust address numbers:** obsolete: every actor has its ID as it's made, on every target
+  (`notes/instance-address-at-new-2026-11-30.md`), so two `@Box()` then `#new` give `:Box:3`
+  everywhere. Tested.
+- [x] **Class names that differ only by case:** fixed: a compile error, on every target. Tested.
+- [x] **Wrapped-call fix cleanup:** fixed: the branch that makes the call marks its node
+  (`isWrappedChildCall`), and the typed bind checks that.
+
+Notes: `notes/session-2026-11-02-at-names.md` ("Checked 2026-11-30"); `docs/SYNTAX_CRIB.md`.
+
