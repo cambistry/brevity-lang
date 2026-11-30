@@ -32,6 +32,7 @@ describe('namespace methods — a name the file binds', () => {
   });
 
   it('a param named like a namespace', () => {
-    expect(() => compileSource('@go = (Math Integer) -> Math.nope(1)\n')).not.toThrow();
+    // The param, not the namespace: an Integer, which has no methods.
+    expect(() => compileSource('@go = (Math Integer) -> Math.nope(1)\n')).toThrow("'Math.nope(…)': an Integer has no method 'nope'");
   });
 });

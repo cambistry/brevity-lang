@@ -1,4 +1,5 @@
 import { extract, compile } from '../../index.js';
+import { compileSource } from '../helpers.js';
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // List method element-type validation — compile-time rejection of mismatches.
@@ -289,5 +290,27 @@ describe('error positions across statement contexts', () => {
         ns *List[Integer] = [1,2,3]
         return result: ns.contains("x")
     `)).toThrow(/contains/);
+  });
+});
+
+// A List or a scalar is no actor: a call on one that the parser hasn't taken as its method
+// (`List.map(xs, …)`, a cell's bang form) names a method it hasn't, and is an error.
+describe('a method call on a value of a built-in type', () => {
+  it('a List has no method of its own beyond the List functions', () => {
+    expect(() => compileSource(`
+      @go = {
+        xs List[Integer] = [1, 2]
+        return xs.map((x Integer) -> x + 1)
+      }
+    `)).toThrow("'xs.map(…)': a List[Integer] has no method 'map'");
+  });
+
+  it('nor has a Text', () => {
+    expect(() => compileSource(`
+      @go = {
+        t Text = "a"
+        return t.shout()
+      }
+    `)).toThrow("'t.shout(…)': a Text has no method 'shout'");
   });
 });

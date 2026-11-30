@@ -3444,6 +3444,14 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     if (obj?.type !== 'Identifier' && obj?.type !== 'RefRead') return;
     const objName = obj.name;
     if (dependencyNames?.has(objName)) return;
+    // A value of a built-in scalar or a List is no actor: its methods are taken as the
+    // parser reads them (`Text.split(t, …)`, `List.map(xs, …)`, a cell's bang forms), so a
+    // call left on one names a method it hasn't, and would be sent to it.
+    const held = typeEnv.get(objName);
+    if (isList(held) || ['Integer', 'Text', 'Decimal', 'Float', 'Boolean', 'Blob'].includes(held)) {
+      const shownHeld = show(held);
+      throw new Error(`'${objName}.${call.method}(…)': ${/^[AEIOU]/.test(shownHeld) ? 'an' : 'a'} ${shownHeld} has no method '${call.method}'`);
+    }
     const typeName = resolveObjType(objName);
     if (!typeName) return;
     // Manifest tag locals (`b = br()` after `(:br) = HTML`) appear in
