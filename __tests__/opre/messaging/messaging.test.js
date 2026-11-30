@@ -20,6 +20,11 @@ describe('opre messaging', () => {
       .toEqual({ id: '2', re: ['hello, bo'], ty: ['Text'], to: 'c' });
   });
 
+  it('a reply to a scope of its sender (from: \':waiting\') comes back to that scope', async () => {
+    expect(await host.send(app, { id: '6', op: [[{ name: 'cy' }], 'relayed'], ty: [[{ name: 'Text' }]], from: 'c' }))
+      .toEqual({ id: '6', re: ['hello, cy, at :waiting'], ty: ['Text'], to: 'c' });
+  });
+
   it('two apps share one actor they both use', async () => {
     expect(await host.send(app, { id: '3', op: 'bump!', from: 'c' })).toEqual({ id: '3', re: [1n], ty: ['Integer'], to: 'c' });
     expect(await host.send(two, { id: '4', op: 'bump!', from: 'c' })).toEqual({ id: '4', re: [2n], ty: ['Integer'], to: 'c' });

@@ -1447,6 +1447,9 @@ ${subRegLines.join('\n')}
               stmtLines.push(`let ${rustIdent(item.name)} = ${accessor};`);
             }
           }
+        } else if (bs.type === 'TypedAssign' && (bs.value.type === 'DotCallExpr' || bs.value.type === 'DotAccessExpr')) {
+          // A call on another actor waits for its reply, whose one value takes the bind's type.
+          stmtLines.push(`let ${rustIdent(bs.name)}: ${rustType(bs.typeNameEnc)} = ${convertFromValue(`BvObject::pack(&(${genRustExpr(bs.value, typeEnv, eCtx)})).one()`, bs.typeNameEnc)};`);
         } else if (bs.type === 'TypedAssign') {
           stmtLines.push(`let ${rustIdent(bs.name)}: ${rustType(bs.typeNameEnc)} = ${genRustExpr(bs.value, typeEnv, eCtx)};`);
         } else if (bs.type === 'Assign') {

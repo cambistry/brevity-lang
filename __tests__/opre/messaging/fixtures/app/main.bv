@@ -16,3 +16,10 @@ use Counter = "../counter"
   n Integer = Counter.bump!()
   return n
 }
+
+use Relay = "./relay"
+
+@relayed = (name: Text) {
+  g Text = Relay.relay(:name)
+  return g
+}

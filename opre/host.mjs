@@ -169,6 +169,14 @@ export async function start(apps, { process: proc = globalThis.process, timers =
     post: (msg) => route('File', msg),
     appRootOf: (file) => actors.get(file)?.app.dir,
   });
+  // A sender's \`from\` names a scope of its own (\`:g\`, \`:Box:1:get\`) relative to it: on the
+  // way out it goes under the sender's file, so a reply to it comes back there.
+  const fromOf = (fromFile, msg) => {
+    const f = msg.from;
+    if (f === undefined || f === null || f === ':') return fromFile;
+    if (typeof f === 'string' && f.startsWith(':')) return join_([fromFile, ...split(f).slice(1)]);
+    return f;
+  };
   const route = (fromFile, msg) => {
     const to = msg.to;
     if (typeof to !== 'string' || to === '') return outside(msg);
@@ -177,9 +185,11 @@ export async function start(apps, { process: proc = globalThis.process, timers =
     let head, rest;
     try { [head, ...rest] = split(to); } catch { return outside(msg); }
     if (head === 'File' && actors.has(fromFile)) {
-      const next = { ...msg, from: msg.from ?? fromFile };
+      const next = { ...msg, from: fromOf(fromFile, msg) };
       return queueMicrotask(() => files.receive(next, fromFile, rest));
     }
+    // A reply to a scope of an actor here (\`<file>:waiting\`): that actor, the rest under it.
+    if (actors.has(head)) return deliver(head, fromFile, msg, rest);
     if (typeof head !== 'string' || !isFilePath(head)) return outside(msg);
     const sender = actors.get(fromFile);
     let file;
@@ -188,7 +198,7 @@ export async function start(apps, { process: proc = globalThis.process, timers =
     return deliver(file, fromFile, msg, rest);
   };
   const deliver = (file, fromFile, msg, rest) => {
-    const next = { ...msg, from: msg.from ?? fromFile };
+    const next = { ...msg, from: fromOf(fromFile, msg) };
     // What's left of the address is relative to the actor it reaches: `:every`.
     if (rest.length) next.to = join_([null, ...rest]); else delete next.to;
     // Every delivery waits a turn, as a message does.
