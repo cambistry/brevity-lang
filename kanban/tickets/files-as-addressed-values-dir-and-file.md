@@ -26,7 +26,7 @@ tickets[slug].front_matter.status <- "review"
 Want: the series below, in order. Each is testable without the ones after it.
 
 Tests (done):
-- `a-test-suffix-marks-tests-that-need-a-file-system`
+- `a-test-suffix-marks-tests-that-need-a-file-system` (done)
 
 View types (pure, no files):
 - `a-one-field-type-declares-self-as-presentations` (done)
@@ -38,25 +38,25 @@ View types (pure, no files):
 - `a-set-clause-gives-a-type-s-view-a-put` (done)
 - `fix-a-one-name-destructure-takes-the-first-of-several-fields` (done)
 - `element-writes-derive-from-a-view-s-get-and-put` (decided: no `[]` through a view in this
-  series; later work)
-- `a-field-through-a-view-of-its-own-type-is-a-reactive-chain`
+  series; later work, after `design-bracket-access`)
+- `a-field-through-a-view-of-its-own-type-is-a-reactive-chain` (done)
 - `design-a-view-type-passed-to-a-parameter`
 
 Host file actors:
 - `a-thin-node-host-for-compiled-programs` (done)
-- `file-should-be-a-host-actor`
-- `every-file-on-one-path-reaches-one-representative`
-- `file-of-c-binds-a-typed-address`
-- `dir-of-c-is-a-keyed-collection-of-files`
-- `the-browser-refuses-file-and-dir`
+- `file-should-be-a-host-actor` (done)
+- `every-file-on-one-path-reaches-one-representative` (done)
+- `file-of-c-binds-a-typed-address` (done)
+- `dir-of-c-is-a-keyed-collection-of-files` (waits on `design-bracket-access`)
+- `the-browser-refuses-file-and-dir` (Future Work)
 
 The board's other capabilities (actors beside it, not file actors):
-- `a-clock-actor-beside-the-board`
-- `a-terminal-actor-beside-the-board`
-- `a-git-actor-beside-the-board`
+- `a-clock-actor-beside-the-board` (done)
+- `a-terminal-actor-beside-the-board` (done)
+- `a-git-actor-beside-the-board` (done)
 
 The board:
-- `board-bv-s-file-parts-should-use-file-and-dir-views`
+- `board-bv-s-file-parts-should-use-file-and-dir-views` (waits on `design-bracket-access`)
 
 Open design, taken up when it blocks something:
 - `design-a-read-only-file-view`

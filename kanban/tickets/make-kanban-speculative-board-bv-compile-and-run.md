@@ -19,3 +19,20 @@ It depends on these tickets landing (and on the design notes they point to):
 Still under discussion, so the file may change: dropping `*` on remote construction (`*Git(:dir)`), the dot-chain question (`investigate-dot-chains-on-a-cell-derive-a-live-cell`), and idempotence (`!!`).
 
 While the language moves, keep the file current with each decision (its README says so); a form here that no ticket covers is a gap to file.
+
+## Merged from `dogfood-the-kanban-board-in-brevity` (2026-11-30)
+
+The aim: port `kanban/board.mjs` to Brevity, on the JS target plus the thin Node host
+(`notes/board-host-2026-11-27.md`). What the board leans on, and where each stands:
+
+- Files: read, write, list a directory, existence (the Files series,
+  `files-as-addressed-values-dir-and-file`); temp files (`what-an-app-s-scratch-dir-implies`).
+- Processes: async `git` run serially (`a-git-actor-beside-the-board`, done); a blocking editor
+  run that inherits the terminal.
+- Terminal: raw keys, ANSI output, size and resize, alternate screen
+  (`a-terminal-actor-beside-the-board`, done).
+- Timers: an interval poll (`a-clock-actor-beside-the-board`, done).
+- Process lifecycle: env vars, exit codes, SIGTERM/SIGHUP, last-chance cleanup on crash.
+- Text: line splitting, front-matter and list-file parsing, Unicode-aware width and wrapping.
+
+Follow-on: `agent-updates-tickets-through-the-board-s-opre-api`.

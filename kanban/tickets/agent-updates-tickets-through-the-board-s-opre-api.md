@@ -5,7 +5,7 @@ created: 2026-11-26
 
 Today: the agent edits `kanban/tickets/*.md` and `.kanban/lists/` by hand (`memory/workflow.md`, "Tickets and pasteables").
 
-Want: once the board runs in Brevity (`dogfood-the-kanban-board-in-brevity`), its file actor opens an Opre API, and the agent creates tickets, edits their text, changes status and moves cards through it instead of editing files.
+Want: once the board runs in Brevity (`make-kanban-speculative-board-bv-compile-and-run`), its file actor opens an Opre API, and the agent creates tickets, edits their text, changes status and moves cards through it instead of editing files.
 
 A rename belongs in the API too. Today a ticket file in no list goes to the top of Inbox, which is right for a new one, but a `git mv` of a ticket (seen 2026-11-28, commit `cd8a912c` on `kanban`) drops the old path from its column and adds the new one to Inbox. Renamed through the API, a ticket keeps its column and place.
 

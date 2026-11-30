@@ -41,3 +41,9 @@ means in general.
   `update`, as its own follow-up, `a-field-through-a-view-of-its-own-type-is-a-reactive-chain`.
 - **A put's shape is the programmer's;** what a write through it takes follows from how it is
   written.
+
+## Status (2026-11-30)
+
+The field case is done in `a-field-through-a-view-of-its-own-type-is-a-reactive-chain`. What's
+left is element writes through a view (`ls.lines[1] <- "x"`, `m.view["k"] <- v`), which waits on
+`design-bracket-access`.
