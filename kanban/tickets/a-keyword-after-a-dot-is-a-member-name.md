@@ -20,7 +20,9 @@ function, `@update` above all (the user, 2026-11-30: "even @update should work o
 Maybe."). Codegen names some of its own handlers after them (`f.name === 'update'`, the
 `$update` / `$set` arms, `intrinsicArm`), so `@update = …` and `x.update()` may collide with the
 cell's `$update`. Either they work as any name does, or the collision is a design question for
-the user before this lands.
+the user before this lands. Probed in `keywords-can-t-be-bare-names-inflected-forms-must-work`:
+`@update` declared, called by name and over the wire (`update`) works on every target, beside a
+cell's `$get`; the cell's own `$update` beside it is still to check.
 
 Done when: a test goes through every keyword in `KEYWORDS`, as a member read, call and write on
 an actor that publishes it as `@keyword`, on every target. A keyword added to `KEYWORDS` later
