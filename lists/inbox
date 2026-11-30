@@ -52,7 +52,6 @@ kanban/tickets/for-reactive-text-interpolation-beyond-element-content.md
 kanban/tickets/docs-on-github.md
 kanban/tickets/non-dom-browser-capabilities.md
 kanban/tickets/reference-to-a-foreign-function-svc-fn-not-svc-fn.md
-kanban/tickets/what-s-the-ty-type-of-a-value-cell.md
 kanban/tickets/replace-caller-based-type-inference-for-actor-params.md
 kanban/tickets/define-what-a-failed-file-construction-does.md
 kanban/tickets/as-doesn-t-check-class-types-function-types-or-undeclared.md
