@@ -22,3 +22,4 @@ kanban/finished/fix-reactive-interpolation-in-a-self-as-element-clause.md
 kanban/finished/design-a-reply-s-from-names-the-member-it-came-from.md
 kanban/finished/objects-in-parens-on-a-bind.md
 kanban/finished/remove-the-flat-call-paths-for-class-instances.md
+kanban/finished/constructor-blocks-bind-cells-the-way-handlers-do.md
