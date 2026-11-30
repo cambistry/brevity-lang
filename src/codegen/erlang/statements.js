@@ -1185,7 +1185,8 @@ function genListDestructure(ctx, s, typeEnv, sCtx, ssaEnv, I, lines, stmtIdx) {
       if (!item.discard && item.name) {
         const ssaName = getSSANameForAssignment(item.name, stmtIdx, ssaEnv);
         const varName = erlVarName(ssaName);
-        lines.push(`${I}${varName} = case ${cur} of [] -> null; _ -> ${cur} end,`);
+        // The rest of a list is a list, the empty one included: never null.
+        lines.push(`${I}${varName} = ${cur},`);
       }
       break;
     }

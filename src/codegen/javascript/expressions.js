@@ -1340,6 +1340,8 @@ export function genListDestructureAssign(ctx, { pattern, source }, ldIdx = 0, in
       }
       break;
     }
+    // An element the list hasn't: the destructure fails.
+    lines.push(`\n${indent}if (_L_END(${cur})) throw new Error('List destructure arity mismatch');`);
     if (!item.discard && item.name) {
       const ssaName = mintSsaName(ctx, item.name);
       lines.push(`\n${indent}const ${ssaName} = (${cur}).head;`);
@@ -1351,7 +1353,7 @@ export function genListDestructureAssign(ctx, { pattern, source }, ldIdx = 0, in
     }
   }
   if (!hasRest && pattern.length > 0) {
-    lines.push(`\n${indent}if ((${cur}).tail !== null) throw new Error('List destructure arity mismatch');`);
+    lines.push(`\n${indent}if (!_L_END((${cur}).tail)) throw new Error('List destructure arity mismatch');`);
   }
   return lines.join('');
 }

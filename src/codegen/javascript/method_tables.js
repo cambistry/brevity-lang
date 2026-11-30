@@ -205,8 +205,8 @@ export const JS_GRAPHEME_METHODS = {
 // All helpers live in LIST_PREAMBLE; this table just dispatches by name.
 export const JS_LIST_METHODS = {
   'size':          ({ s }) => `_bv_list_size(${s})`,
-  'empty?':        ({ s }) => `(${s} === null)`,
-  'first':         ({ s }) => `(${s} === null ? null : ${s}.head)`,
+  'empty?':        ({ s }) => `_L_END(${s})`,
+  'first':         ({ s }) => `(_L_END(${s}) ? null : ${s}.head)`,
   'last':          ({ s }) => `_bv_list_last(${s})`,
   'at':            ({ s, genArg }) => `_bv_list_at(${s}, Number(${genArg(1)}))`,
   'slice':         ({ s, expr, genArg }) => {

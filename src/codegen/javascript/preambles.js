@@ -28,15 +28,15 @@ export const WIRE_PREAMBLE = [
 ].join('\n');
 
 export const LIST_PREAMBLE = `const _List = {
-  empty: null,
+  empty: _L_NIL,
   cons(head, tail) { return { head, tail }; },
-  from(arr) { if (arr === null) return null; return arr.reduceRight((tail, head) => ({ head, tail }), null); },
-  toArray(list) { if (list === null) return []; const a = []; while (list !== null) { a.push(list.head); list = list.tail; } return a; },
+  from(arr) { if (arr === null) return null; return arr.reduceRight((tail, head) => ({ head, tail }), _L_NIL); },
+  toArray(list) { if (_L_END(list)) return []; const a = []; while (!_L_END(list)) { a.push(list.head); list = list.tail; } return a; },
   async mapAsync(list, fn) {
-    if (list === null) return null;
+    if (_L_END(list)) return _L_NIL;
     const results = [];
     let cur = list;
-    while (cur !== null) {
+    while (!_L_END(cur)) {
       const r = await fn(BvObject.pack([cur.head]));
       results.push(BvObject.one(r, 'over'));
       cur = cur.tail;
@@ -67,15 +67,15 @@ export const LIST_PREAMBLE = `const _List = {
     return _List.from(await sort(a));
   },
   async foldAsync(list, initial, fn) {
-    if (list === null) return null;
+    if (_L_END(list)) return null;
     let acc = initial;
     let cur = list;
     if (acc === null) {
       acc = cur.head;
       cur = cur.tail;
-      if (cur === null) return acc;
+      if (_L_END(cur)) return acc;
     }
-    while (cur !== null) {
+    while (!_L_END(cur)) {
       const r = await fn(BvObject.pack([acc, cur.head]));
       acc = BvObject.one(r, 'reduce');
       cur = cur.tail;
@@ -84,31 +84,32 @@ export const LIST_PREAMBLE = `const _List = {
   },
 };
 
-// List method runtime helpers. Cons-cell list: null = empty, otherwise { head, tail }.
+// List method runtime helpers. Cons-cell list: _L_NIL = empty (a cell's tail may also be null),
+// otherwise { head, tail }.
 // All slicing operations clamp at receiver length to match Text/Blob conventions.
 // Equality checks (contains/index_of/replace/before/after/starts_with/ends_with)
 // route through _bv_eq for Decimal value-equality, BigInt/Number cross-type,
 // recursive list equality, and identity for actor refs.
-function _bv_list_size(l) { let n = 0n; while (l !== null) { n++; l = l.tail; } return n; }
-function _bv_list_last(l) { if (l === null) return null; while (l.tail !== null) l = l.tail; return l.head; }
+function _bv_list_size(l) { let n = 0n; while (!_L_END(l)) { n++; l = l.tail; } return n; }
+function _bv_list_last(l) { if (_L_END(l)) return null; while (!_L_END(l.tail)) l = l.tail; return l.head; }
 function _bv_list_at(l, n) {
   if (n < 0) return null;
   let i = 0; let cur = l;
-  while (cur !== null) { if (i === n) return cur.head; i++; cur = cur.tail; }
+  while (!_L_END(cur)) { if (i === n) return cur.head; i++; cur = cur.tail; }
   return null;
 }
 function _bv_list_take(l, n) {
-  if (n <= 0) return null;
+  if (n <= 0) return _L_NIL;
   const a = [];
   let cur = l;
-  while (cur !== null && a.length < n) { a.push(cur.head); cur = cur.tail; }
+  while (!_L_END(cur) && a.length < n) { a.push(cur.head); cur = cur.tail; }
   return _List.from(a);
 }
 function _bv_list_from(l, n) {
   if (n <= 0) return l;
   let cur = l;
-  while (cur !== null && n > 0) { cur = cur.tail; n--; }
-  return cur;
+  while (!_L_END(cur) && n > 0) { cur = cur.tail; n--; }
+  return cur === null ? _L_NIL : cur;
 }
 function _bv_list_slice(l, start, end) {
   // end === null  → from start to end of list
@@ -119,26 +120,26 @@ function _bv_list_slice(l, start, end) {
   return _bv_list_take(cur, end - start);
 }
 function _bv_list_reverse(l) {
-  let acc = null;
-  while (l !== null) { acc = { head: l.head, tail: acc }; l = l.tail; }
+  let acc = _L_NIL;
+  while (!_L_END(l)) { acc = { head: l.head, tail: acc }; l = l.tail; }
   return acc;
 }
 function _bv_list_repeat(l, n) {
-  if (n <= 0 || l === null) return null;
+  if (n <= 0 || _L_END(l)) return _L_NIL;
   const a = _List.toArray(l);
   const out = [];
   for (let i = 0; i < n; i++) out.push(...a);
   return _List.from(out);
 }
 function _bv_list_concat(a, b) {
-  if (a === null) return b;
+  if (_L_END(a)) return b === null ? _L_NIL : b;
   const out = _List.toArray(a);
   out.push(..._List.toArray(b));
   return _List.from(out);
 }
 function _bv_list_append(l, v) {
   // Single-element append. O(n) — walks to end. concat for list+list.
-  if (l === null) return { head: v, tail: null };
+  if (_L_END(l)) return { head: v, tail: _L_NIL };
   const out = _List.toArray(l);
   out.push(v);
   return _List.from(out);
@@ -149,16 +150,16 @@ function _bv_list_prepend(l, v) {
 }
 function _bv_list_index_of(l, v) {
   let i = 0n; let cur = l;
-  while (cur !== null) { if (_bv_eq(cur.head, v)) return i; i++; cur = cur.tail; }
+  while (!_L_END(cur)) { if (_bv_eq(cur.head, v)) return i; i++; cur = cur.tail; }
   return -1n;
 }
 function _bv_list_contains(l, v) {
-  while (l !== null) { if (_bv_eq(l.head, v)) return true; l = l.tail; }
+  while (!_L_END(l)) { if (_bv_eq(l.head, v)) return true; l = l.tail; }
   return false;
 }
 function _bv_list_starts_with(l, prefix) {
-  while (prefix !== null) {
-    if (l === null) return false;
+  while (!_L_END(prefix)) {
+    if (_L_END(l)) return false;
     if (!_bv_eq(l.head, prefix.head)) return false;
     l = l.tail; prefix = prefix.tail;
   }
@@ -172,16 +173,16 @@ function _bv_list_ends_with(l, suffix) {
 }
 function _bv_list_before(l, v) {
   const out = [];
-  while (l !== null) { if (_bv_eq(l.head, v)) return _List.from(out); out.push(l.head); l = l.tail; }
+  while (!_L_END(l)) { if (_bv_eq(l.head, v)) return _List.from(out); out.push(l.head); l = l.tail; }
   return _List.from(out);
 }
 function _bv_list_after(l, v) {
-  while (l !== null) { if (_bv_eq(l.head, v)) return l.tail; l = l.tail; }
-  return null;
+  while (!_L_END(l)) { if (_bv_eq(l.head, v)) return l.tail === null ? _L_NIL : l.tail; l = l.tail; }
+  return _L_NIL;
 }
 function _bv_list_replace(l, needle, repl, all) {
   const out = []; let replaced = false;
-  while (l !== null) {
+  while (!_L_END(l)) {
     if ((!replaced || all) && _bv_eq(l.head, needle)) { out.push(repl); replaced = true; }
     else out.push(l.head);
     l = l.tail;
@@ -189,18 +190,18 @@ function _bv_list_replace(l, needle, repl, all) {
   return _List.from(out);
 }
 function _bv_list_flatten(l) {
-  // One-level flatten: each element must itself be a list (or null).
+  // One-level flatten: each element must itself be a list.
   const out = [];
-  while (l !== null) {
+  while (!_L_END(l)) {
     let inner = l.head;
-    while (inner !== null) { out.push(inner.head); inner = inner.tail; }
+    while (!_L_END(inner)) { out.push(inner.head); inner = inner.tail; }
     l = l.tail;
   }
   return _List.from(out);
 }
 function _bv_list_unique(l) {
   const out = [];
-  while (l !== null) {
+  while (!_L_END(l)) {
     let dup = false;
     for (const x of out) { if (_bv_eq(x, l.head)) { dup = true; break; } }
     if (!dup) out.push(l.head);
@@ -228,7 +229,7 @@ function _bv_list_cmp(x, y) {
   return x < y ? -1 : x > y ? 1 : 0;
 }
 function _bv_list_join(l, sep) {
-  const a = []; while (l !== null) { a.push(l.head); l = l.tail; }
+  const a = []; while (!_L_END(l)) { a.push(l.head); l = l.tail; }
   return a.join(sep);
 }`;
 
@@ -534,6 +535,11 @@ export const STRING_PREAMBLE = `function _bv_str(v) {
 }`;
 
 export const AS_PREAMBLE = `const _BV_AS_NO = Symbol('no');
+// The empty List: never null, so a List | null knows which it holds; a frozen empty array, so
+// it goes on the wire as []. A list ends in it (a cell's tail may also be null).
+const _L_NIL = Object.freeze([]);
+// A copy of a value (a message's) may hold another empty array: any one ends a list.
+const _L_END = (l) => l == null || (Array.isArray(l) && l.length === 0);
 const _bvAsKind = (v) => {
   if (v === null || v === undefined) return 'null';
   if (typeof v === 'bigint') return 'Integer';
@@ -584,7 +590,7 @@ const _bvTyOf = (v, m) => {
     const el = m.filter(e => e[0] !== 'List');
     if (Array.isArray(v)) return v.map(x => _bvTyOf(x, el));
     const a = [];
-    for (let l = v; l != null; l = l.tail) a.push(_bvTyOf(l.head, el));
+    for (let l = v; !_L_END(l); l = l.tail) a.push(_bvTyOf(l.head, el));
     return a;
   }
   if (typeof v?.__type === 'string') return v.__type;
@@ -653,9 +659,9 @@ function _bvAsTry(v, d) {
     if (v === null) return null;
     let items;
     if (Array.isArray(v)) items = v;
-    else if (typeof v === 'object' && 'head' in v && 'tail' in v) { items = []; for (let c = v; c !== null; c = c.tail) items.push(c.head); }
+    else if (typeof v === 'object' && 'head' in v && 'tail' in v) { items = []; for (let c = v; !_L_END(c); c = c.tail) items.push(c.head); }
     else return _BV_AS_NO;
-    let tail = null;
+    let tail = _L_NIL;
     for (let i = items.length - 1; i >= 0; i--) {
       const r = d.l === null ? items[i] : _bvAsTry(items[i], d.l);
       if (r === _BV_AS_NO) return _BV_AS_NO;

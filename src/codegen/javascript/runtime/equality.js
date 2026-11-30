@@ -42,11 +42,13 @@ export function _bv_eq(a, b) {
   const bList = typeof b === 'object' && 'head' in b && 'tail' in b;
   if (aList && bList) {
     let la = a, lb = b;
-    while (la !== null && lb !== null) {
+    // A list ends in the empty List (a frozen empty array) or, in a cell's tail, null.
+    const end = (l) => l == null || (Array.isArray(l) && l.length === 0);
+    while (!end(la) && !end(lb)) {
       if (!_bv_eq(la.head, lb.head)) return false;
       la = la.tail; lb = lb.tail;
     }
-    return la === null && lb === null;
+    return end(la) && end(lb);
   }
 
   // Tagged structures (Brevity Types): same __type tag and field-equal.

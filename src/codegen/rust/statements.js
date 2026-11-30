@@ -3274,7 +3274,7 @@ function genRustListDestructure(node, typeEnv, I) {
   for (let i = 0; i < pattern.length; i++) {
     const item = pattern[i];
     if (item.rest) {
-      // Rest: take remaining as array (or null if empty)
+      // Rest: what remains, a list (the empty one included)
       if (!item.discard && item.name) {
         const rType = rustType(item.typeEnc);
         lines.push(`${I}let ${mintRustSsa(item.name)}: ${rType} = ${cur};`);
@@ -3290,7 +3290,7 @@ function genRustListDestructure(node, typeEnv, I) {
     // Advance to tail
     if (i < pattern.length - 1) {
       const next = `${tempBase}_${i}`;
-      lines.push(`${I}let ${next}: Value = ${cur}.as_array().map(|a| if a.len() > 1 { json!(&a[1..]) } else { Value::Null }).unwrap_or(Value::Null);`);
+      lines.push(`${I}let ${next}: Value = ${cur}.as_array().map(|a| json!(&a[1..])).unwrap_or(Value::Null);`);
       cur = next;
     }
   }
