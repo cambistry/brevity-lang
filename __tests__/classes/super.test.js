@@ -279,7 +279,7 @@ describe('super — in a constructor — compile errors', () => {
   });
 
   it('super stays reserved', () => {
-    expect(compile(`${T}U = T ^ *(n Integer) {\n  super = 1\n}\n`)).toThrow('Unexpected token in expression: EQUALS');
+    expect(compile(`${T}U = T ^ *(n Integer) {\n  super = 1\n}\n`)).toThrow("'super' is a keyword and can't name a cell");
     expect(compile(`${T}U = T ^ *(n Integer) {\n  super(n)\n  @x = () -> super.seen()\n}\n`)).toThrow('Unexpected token in expression: DOT');
     expect(compile(`${T}U = T ^ *(n Integer) {\n  super(n)\n  @x = () -> super::h()\n}\n`)).toThrow('Unexpected token in expression: DCOLON');
   });

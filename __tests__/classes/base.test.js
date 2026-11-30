@@ -263,7 +263,7 @@ describe('super — reserved: not a receiver, not settable', () => {
   });
 
   it('super = …', () => {
-    expect(() => compileSource(`${T}U = T ^ *{ super = 1 }\n`)).toThrow("Unexpected token in expression: EQUALS");
+    expect(() => compileSource(`${T}U = T ^ *{ super = 1 }\n`)).toThrow("'super' is a keyword and can't name a cell");
   });
 });
 

@@ -153,7 +153,60 @@ export function typeNamesIn(text) {
 // then with each chain decided. So is `D = A ^ "x"`: when `A` is a class, what
 // follows `^` must be a layer.
 export function parse(tokensIn, options = {}) {
+  checkBareKeywordNames(tokensIn);
   return parseProgram(tokensIn, options);
+}
+
+// A keyword reserves only its bare name (the inflected \`@over\`, \`#over\` are names), so a
+// declaration that starts with one is an error that says so: a function, a cell or a local
+// (\`over = …\`, \`over *Integer = …\`), or a type (\`::over = …\`). \`new\`,
+// \`update\` and \`set\` declare a class's or a type's own entries there (\`new = *(…) { … }\`).
+const KEYWORD_ENTRIES = new Set(['new', 'update', 'set']);
+export const keywordNameError = (name, kind, line, use = `use '@${name}' or '#${name}'`) =>
+  new Error(`'${name}' is a keyword and can't name ${kind}${use ? `; ${use}` : ''}${line ? ` (line ${line})` : ''}`);
+function checkBareKeywordNames(tokens) {
+  const STARTS = new Set(['NEWLINE', 'BLOCK_SEP', 'LBRACE', 'DIVIDER']);
+  // Each open brace: whether it opens an actor's body (cells) or a function's (locals).
+  const braces = [];
+  for (let i = 0; i < tokens.length; i++) {
+    const t = tokens[i];
+    if (t.type === 'LBRACE') {
+      // A class's params come between its \`*\` and its body: \`*(n Integer) {\`.
+      let b = i - 1;
+      if (tokens[b]?.type === 'RPAREN') {
+        for (let depth = 0; b >= 0; b--) {
+          if (tokens[b].type === 'RPAREN') depth++;
+          else if (tokens[b].type === 'LPAREN' && --depth === 0) { b--; break; }
+        }
+      }
+      const p = tokens[b];
+      braces.push(p?.type === 'STAR' || (p?.type === 'IDENT' && p.value === 'actor') || p?.type === 'POWER');
+      continue;
+    }
+    if (t.type === 'RBRACE') { braces.pop(); continue; }
+    const prev = tokens[i - 1];
+    if (prev && !STARTS.has(prev.type)) continue;
+    let k = i;
+    if (t.type === 'DCOLON' && tokens[i + 1]?.type === 'KEYWORD') k = i + 1;
+    const kw = tokens[k];
+    if (kw?.type !== 'KEYWORD' || KEYWORD_ENTRIES.has(kw.value)) continue;
+    // What follows the name: \`=\`, or a cell's type and then \`=\` (\`over *Integer =\`). A
+    // statement keyword takes a name of its own after it (\`use Svc = …\`, \`type T = …\`).
+    let j = k + 1;
+    if (tokens[j]?.type === 'STAR' && tokens[j + 1]?.type === 'IDENT') j += 2;
+    if (tokens[j]?.type !== 'EQUALS') continue;
+    // A function's value: a body, an arrow, or params and then one of those.
+    let v = j + 1;
+    if (tokens[v]?.type === 'LPAREN') {
+      for (let depth = 0; v < tokens.length; v++) {
+        if (tokens[v].type === 'LPAREN') depth++;
+        else if (tokens[v].type === 'RPAREN' && --depth === 0) { v++; break; }
+      }
+    }
+    const fn = tokens[v]?.type === 'LBRACE' || tokens[v]?.type === '->';
+    const kind = k > i ? 'a type' : fn ? 'a function' : (braces.length === 0 || braces[braces.length - 1]) ? 'a cell' : 'a local';
+    throw keywordNameError(kw.value, kind, kw.line, kind === 'a type' ? '' : undefined);
+  }
 }
 
 function parseProgram(tokensIn, options) {
@@ -3558,6 +3611,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       if (!paren && peek().type === 'EQUALS') break;
 
       if (peek().type === 'SIGIL') {
+        // \`:name\` binds the local \`name\`: a keyword can't be one (\`over: n = …\` can).
+        if (KEYWORDS.has(peek().value)) throw keywordNameError(peek().value, 'a local', peek().line, `take it under another name, '${peek().value}: other'`);
         const name = take().value;
         let typeName = null;
         if (isTypeAttestation()) typeName = consumeTypeAttestation();
@@ -4133,6 +4188,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     ...(p.ref && { ref: true }), ...(p.readonly && { readonly: true }),
   });
   function parseParamForm() {
+    // A keyword can't be a param's name; a key may be one (\`over: n Integer\`).
+    if (peek().type === 'KEYWORD') throw keywordNameError(peek().value, 'a param', peek().line, `take it under another name, '${peek().value}: other'`);
     const isOneParamDelim = () => {
       const t = peek().type;
       return t === 'COMMA' || t === 'PIPE' || t === 'RPAREN' || t === 'GT' || t === 'EOF' || t === 'NEWLINE' || t === 'BLOCK_SEP' || t === 'DIVIDER' || t === 'EQUALS';
@@ -4621,7 +4678,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     take(); // AT
     const opTok = take();
     let op;
-    if (opTok.type === 'KEYWORD' && opTok.value === 'new') throw new Error(NEW_RESERVED_MSG);
+    if ((opTok.type === 'KEYWORD' || opTok.type === 'IDENT') && opTok.value === 'new') throw new Error(NEW_RESERVED_MSG);
     if (opTok.type === 'IDENT' || opTok.type === 'KEYWORD') {
       op = opTok.value;
     } else {

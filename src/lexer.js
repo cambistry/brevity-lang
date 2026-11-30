@@ -555,8 +555,9 @@ export function tokenize(source) {
         // A keyword keeps its own token (`.reduce!` is a built-in method).
         emit({ type: 'IDENT', value: value + '!' });
         i++;
-      } else if ((value === 'untracked' || value === 'class' || value === 'base' || value === 'super' || value === 'use') && (tokens[tokens.length - 1]?.type === 'DOT' || (value === 'use' && tokens[tokens.length - 1]?.type === 'AT') || (source[i] === ':' && source[i + 1] !== ':'))) {
-        // Reserved as a name of its own: a member or a key can have this name.
+      } else if (KEYWORDS.has(value) && (tokens[tokens.length - 1]?.type === 'DOT' || tokens[tokens.length - 1]?.type === 'AT' || (source[i] === ':' && source[i + 1] !== ':'))) {
+        // A keyword reserves only the bare name: a member (\`x.over\`), a published name
+        // (\`@over\`) or a key (\`over: 1\`) may have it, as \`#over\` may.
         emit({ type: 'IDENT', value });
       } else {
         // `class` names the running actor's class, so nothing can be declared or set
