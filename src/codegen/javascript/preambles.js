@@ -674,6 +674,9 @@ function _bvAsTry(v, d) {
 }
 // A label's exit from inside a function (an over or reduce body), thrown to its catch.
 class _BvLabelExit { constructor(label, value) { this.label = label; this.value = value; } }
+// A reactive hole in an element a class instance makes: the instance's closure, by name. Its
+// file actor names it, #<:Box:1:@0>, as the element's $new leaves (#_wireOwn).
+class _BvHole { constructor(owner, name) { this.owner = owner; this.name = name; } }
 // \`(x) = v\`: v holds one positional value and nothing else, or the destructure fails.
 function _bvSole(v, name) {
   if (!v || !Array.isArray(v.positional) || v.positional.length !== 1 || Object.keys(v.named || {}).length > 0) {

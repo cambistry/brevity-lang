@@ -323,7 +323,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
       let val;
       if (v.type === 'text') val = erlString(v.value);
       else if (v.type === 'strinterp') val = `bv_str(${genExpr(ctx, v.expr, typeEnv, sCtx)})`;
-      else if (v.type === 'closure_ref') val = erlString('#<' + selfAddress(v.name) + '>');
+      else if (v.type === 'closure_ref') val = holeRef(v.name);
       else throw new Error('Unexpected DomConstructor attr value type: ' + v.type);
       return `${erlString(a.name)} => ${val}`;
     });
@@ -339,18 +339,35 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
         if (c.type === 'text') { (run ??= { pieces: [], texts: [], hasInterp: false }); run.texts.push(c.value); run.pieces.push(`(${erlString(c.value)})/binary`); continue; }
         if (c.type === 'strinterp') { (run ??= { pieces: [], texts: [], hasInterp: false }); run.hasInterp = true; run.pieces.push(strCoerce(c.expr)); continue; }
         flush();
-        if (c.type === 'closure_ref') { entries.push(erlString('#<' + selfAddress(c.name) + '>')); continue; }
+        if (c.type === 'closure_ref') { entries.push(holeRef(c.name)); continue; }
         if (c.type === 'DomConstructor') { entries.push(domSend(c)); continue; }
         throw new Error('Unexpected DomConstructor child: ' + (c && c.type));
       }
       flush();
       return entries;
     }
+    // A closure of ours: `#<:@N>` from the file actor; from a class, a hole its file
+    // actor names by the class's address as the element leaves.
+    function holeRef(name) {
+      return ctx.inClass ? `{bv_hole, ${erlString(name)}}` : erlString('#<' + selfAddress(name) + '>');
+    }
+    function hasHole(dc) {
+      return (dc.children || []).some(c => c.type === 'closure_ref' || (c.type === 'DomConstructor' && hasHole(c)))
+        || (dc.attrs || []).some(a => a.value?.type === 'closure_ref');
+    }
     function domSend(dc) {
       const entries = childEntries(dc.children);
       const payloadPairs = [`<<"children">> => [${entries.join(', ')}]`, ...attrPairs(dc.attrs)];
       const v = erlSendVars(ctx);
       const to = erlString(erlDomHostAddr(ctx, dc.tag));
+      // A class's element with a hole of its own goes out through the file actor,
+      // which names the hole by the class's address (bv_lift_).
+      if (ctx.inClass && hasHole(dc)) {
+        return `begin
+        bv_outer_call_(#{<<"op">> => [[#{${payloadPairs.join(', ')}}], ${erlString('$new')}], <<"to">> => ${to}${erlFrom(ctx)}}, true),
+        null
+    end`;
+      }
       return `begin
         ${v.seq} = bv_next_seq_(),
         ${v.id} = integer_to_binary(${v.seq}),

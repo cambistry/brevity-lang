@@ -988,6 +988,9 @@ function genChildHandleOp(ctx, actor) {
   const node = (ctx.program?.actors || []).find(a => a.name === actor.name) ?? actor;
   const savedInBlock = ctx.inBlock;
   ctx.inBlock = isExtensible(node);
+  // In a class: a reactive hole in an element it makes is its own (expressions.js).
+  const savedInClass = ctx.inClass;
+  ctx.inClass = true;
 
   // A name with typed params or overloads tries each clause in its own function,
   // so a call from outside falls through to `unhandled` when its tags fit none.
@@ -1041,6 +1044,7 @@ function genChildHandleOp(ctx, actor) {
 
   ctx.selfSendPrefix = savedSelfSendPrefix;
   ctx.inBlock = savedInBlock;
+  ctx.inClass = savedInClass;
   ctx._refCapturedBy = savedRefCapturedBy;
 
   // Auto-generate accessor clauses for child constructor params
@@ -1054,7 +1058,11 @@ function genChildHandleOp(ctx, actor) {
 
   // As-clause dispatch arms for a child actor's type coercion
   for (const clause of (actor.asClauses || [])) {
+    // The class's own code, as its functions are (a hole in its element is its own).
+    const savedClass = ctx.inClass;
+    ctx.inClass = true;
     const val = genExpr(ctx, clause.expr, new Map(ctx.stateVarTypeEnv || []), {});
+    ctx.inClass = savedClass;
     if (clause.negated) {
       clauses.push(`${prefix}_handle_op(<<"$as">>, _Message, Payload, _Id, _From) when is_binary(Payload) andalso Payload =/= ${erlString(typeText(clause.targetTypeEnc, ctx.depAliases))} ->\n    {ok, [${val}], [Payload]}`);
     } else {

@@ -3354,8 +3354,9 @@ function codegenRust(ast, options = {}) {
   // An actor that may be extended, or extends one in another file, runs as a class
   // that reaches the actors around it (its delegation runtime is there).
   // A class an instance body declares is addressed under that instance, which its
-  // chain of enclosing actors names (bv_encl_of).
-  G.ctx.readsOuter = hasOuterReads(ast) || G.ctx.publicSingletons || ast.actors.some(a => a.membersOf || a.isPublic || a.remoteLayers?.length)
+  // chain of enclosing actors names (bv_encl_of). And any actor of a class or a
+  // singleton sends from its own scope, with its own ids, which go with its state.
+  G.ctx.readsOuter = hasOuterReads(ast) || G.ctx.publicSingletons || ast.actors.some(a => a.name || a.membersOf || a.isPublic || a.remoteLayers?.length)
     || [...classSites(ast).values()].some(st => st.inInstance);
   G.ctx.outerTypes = fileOuterNames(ast);
   G.ctx.program = ast;

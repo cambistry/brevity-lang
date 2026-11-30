@@ -3277,6 +3277,42 @@ use :div, :p, :span = HTML
 // `as`, naming the class as it's imported: `el div = t`, `el = t as div`.
 // ═══════════════════════════════════════════════════════════════════════════════
 
+describe('a reactive hole in an element a class instance makes', () => {
+  const html = `<html><head>
+    <script type="module" src="/src/codegen/browser/brevity.js"></script>
+    <script type="text/brevity" src="/builder.bv"></script>
+    </head><body></body></html>`;
+
+  const builderSource = `use document
+use HTML::div
+TextDiv = *(initial Text) {
+  text *Text = initial
+  as HTML::div = () -> <div>{{ text }}</div>
+  @retext! = (t Text) { text <- t }
+  @make = () -> <div>{{ text }}</div>
+}
+@build. = {
+  body = document.body()
+  t = TextDiv("first")
+  body.append!(t as div)
+  body.append!(t.make())
+  t.retext!("second")
+}
+`;
+
+  it('in its projection and in its function\'s element, shows the cell and follows it', async () => {
+    const page = await loadPage(html, { sources: { '/builder.bv': builderSource } });
+    const actor = await page.connectActor('builder.bv');
+    await actor.sendAsync({ id: '1', op: 'build.' });
+    // The update reaches the div after the reply: wait for it, up to a second.
+    await page.evaluate(async () => {
+      const done = () => [...document.querySelectorAll('div')].every(d => d.textContent === 'second');
+      for (let i = 0; i < 100 && !done(); i++) await new Promise(r => setTimeout(r, 10));
+    });
+    expect(await page.evaluate(() => [...document.body.querySelectorAll('div')].map(d => d.textContent))).toEqual(['second', 'second']);
+  });
+});
+
 describe('binding an element projection', () => {
   const html = `<html><head>
     <script type="module" src="/src/codegen/browser/brevity.js"></script>

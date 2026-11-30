@@ -2118,11 +2118,31 @@ bv_outer_post_(Pid, Msg, Silent) ->
 %% A class's call goes out as ours, so its relative addresses and tags are
 %% translated as we translate what it replies: under its address, when we
 %% published it.
-bv_lift_(Pid, Msg) ->
+bv_lift_(Pid, Msg0) ->
+    Msg = bv_name_holes_(Pid, Msg0),
     case get({bv_addr_of, Pid}) of
         undefined -> Msg;
         A_ -> maps:map(fun(<<"to">>, V_) -> V_; (<<"ty">>, V_) -> bv_local_tag_(V_, A_); (_, V_) -> bv_under_payload_(V_, A_) end, Msg)
     end.
+%% A reactive hole of a class's ({bv_hole, Name}) is its closure, #<:Name>, which the
+%% lift names under its address: published first, as it's first needed.
+bv_name_holes_(Pid, Msg) ->
+    case bv_has_hole_(Msg) of
+        false -> Msg;
+        true ->
+            case bv_wire_own_(Pid) of
+                <<"#<:", _/binary>> -> bv_holes_(Msg);
+                _ -> error(hole_of_an_actor_with_no_address)
+            end
+    end.
+bv_has_hole_({bv_hole, _}) -> true;
+bv_has_hole_(L) when is_list(L) -> lists:any(fun bv_has_hole_/1, L);
+bv_has_hole_(M) when is_map(M) -> lists:any(fun bv_has_hole_/1, maps:values(M));
+bv_has_hole_(_) -> false.
+bv_holes_({bv_hole, N}) -> <<"#<:", N/binary, ">">>;
+bv_holes_(L) when is_list(L) -> [bv_holes_(X) || X <- L];
+bv_holes_(M) when is_map(M) -> maps:map(fun(_, X) -> bv_holes_(X) end, M);
+bv_holes_(V) -> V.
 bv_outer_send_(Msg, Silent) ->
     Seq_ = bv_next_seq_(),
     Id_ = integer_to_binary(Seq_),
@@ -2147,6 +2167,8 @@ bv_await_line_from_(Id) ->
     receive
         {bv_line, Id, eof} -> eof;
         {bv_line, Id, M_} -> bv_reply_kind_(M_);
+        %% While it waits, the file actor may ask it (which class it is, to publish it).
+        {bv_get, GFrom_, GKey_, GRef_} -> GFrom_ ! {bv_reply, GRef_, get(GKey_)}, bv_await_line_from_(Id);
         {bv_outer_get, OFrom_, OKey_, ORef_} -> bv_answer_outer_(OFrom_, OKey_, ORef_), bv_await_line_from_(Id);
         {bv_outer_sub, SFrom_, SKey_, SId_, SRef_} -> bv_answer_outer_sub_(SFrom_, SKey_, SId_, SRef_), bv_await_line_from_(Id);
         {bv_outer_op, PFrom_, PClass_, POp_, PPayload_, PRef_} -> bv_answer_outer_op_(PFrom_, PClass_, POp_, PPayload_, PRef_), bv_await_line_from_(Id)

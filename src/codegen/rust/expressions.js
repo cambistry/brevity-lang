@@ -307,12 +307,19 @@ function genRustExprBody(expr, typeEnv, eCtx) {
     // invoke back through CAM). Fire-and-forget like every rust send: each #new
     // posts and yields Null (nested children post their own #new).
     const strCoerce = (e) => `(&(${genRustExpr(e, typeEnv, eCtx)})).bv_str()`;
+    // A closure of ours, \`#<:@N>\`. A class instance's is under its address, which the
+    // send's lift (bv_lift) puts it under: the instance is published as it's first
+    // needed.
+    const lc = G.ctx.childStatePrefix;
+    const holeRef = (name) => lc
+      ? `{ let _at = self.bv_wire_own(&bv_inst_ref(${JSON.stringify(lc)}, self.current_${lc}_instance.unwrap_or(0))); assert!(_at.as_str().is_some_and(|a| a.starts_with("#<:")), "a reactive hole of an actor with no address"); json!(${JSON.stringify('#<' + selfAddress(name) + '>')}) }`
+      : `json!(${JSON.stringify('#<' + selfAddress(name) + '>')})`;
     const attrInserts = (attrs) => (attrs || []).map(a => {
       const v = a.value;
       let valExpr;
       if (v.type === 'text') valExpr = `json!(${JSON.stringify(v.value)})`;
       else if (v.type === 'strinterp') valExpr = `json!(${strCoerce(v.expr)})`;
-      else if (v.type === 'closure_ref') valExpr = `json!(${JSON.stringify('#<' + selfAddress(v.name) + '>')})`;
+      else if (v.type === 'closure_ref') valExpr = holeRef(v.name);
       else throw new Error('Unexpected DomConstructor attr value type: ' + v.type);
       return `_payload.insert(${JSON.stringify(a.name)}.to_string(), ${valExpr});`;
     }).join(' ');
@@ -330,7 +337,7 @@ function genRustExprBody(expr, typeEnv, eCtx) {
         if (c.type === 'text') { (run ??= { fmt: [], args: [] }).fmt.push(c.value.replace(/\{/g, '{{').replace(/\}/g, '}}')); continue; }
         if (c.type === 'strinterp') { (run ??= { fmt: [], args: [] }).fmt.push('{}'); run.args.push(strCoerce(c.expr)); continue; }
         flush();
-        if (c.type === 'closure_ref') { entries.push(`json!(${JSON.stringify('#<' + selfAddress(c.name) + '>')})`); continue; }
+        if (c.type === 'closure_ref') { entries.push(holeRef(c.name)); continue; }
         if (c.type === 'DomConstructor') { entries.push(domSend(c)); continue; }
         throw new Error('Unexpected DomConstructor child: ' + (c && c.type));
       }

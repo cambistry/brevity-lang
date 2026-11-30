@@ -1619,6 +1619,11 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
   // actor of a class of ours built here (not by \`$new\`) is published as it first
   // leaves, under its class: it lives where its class is declared.
   #_wireOwn(v) {
+    if (v instanceof _BvHole) {
+      const at = this.#_wireOwn(v.owner);
+      if (typeof at !== 'string' || !at.startsWith('#<:')) throw new Error('a reactive hole of an actor with no address');
+      return at.slice(0, -1) + ':' + v.name + '>';
+    }
     let addr = v && typeof v === 'object' ? this.#_addrOf.get(v) : undefined;
     if (!addr && v && typeof v === 'object' && this.#_classes.has(v.constructor)) addr = this.#_publishBuilt(v);
     if (addr) return '#<:' + addr + '>';

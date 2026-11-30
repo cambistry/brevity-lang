@@ -154,6 +154,8 @@ export function synthesizeTemplateClosures(ast) {
     for (const fn of (actor.functions || [])) walk(fn);
     for (const stmt of (actor.constructorBody || [])) walk(stmt);
     for (const stmt of (actor.initBody || [])) walk(stmt);
+    // A `self as` clause's element is element content like any other.
+    for (const c of (actor.asClauses || [])) walk(c.expr);
     if (synthesized.length) actor.functions.push(...synthesized);
   }
 }
@@ -239,8 +241,9 @@ export function liftReactiveElements(ast) {
       return out;
     };
 
-    // Walk and transform constructorBody, initBody, and function bodies
+    // Walk and transform constructorBody, initBody, function bodies and `self as` clauses
     if (actor.constructorBody) actor.constructorBody = actor.constructorBody.map(processNode);
+    for (const c of (actor.asClauses || [])) c.expr = processNode(c.expr);
     if (actor.initBody) actor.initBody = actor.initBody.map(processNode);
     for (const fn of (actor.functions || [])) {
       if (Array.isArray(fn.body)) fn.body = fn.body.map(processNode);
