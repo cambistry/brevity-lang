@@ -320,8 +320,9 @@ export function lowerAs(ast) {
       // The param is the checked value: the check reads the wire form into the type's own (a List, …).
       if (desc !== null) checks.push(typedAssign(p.name, p.typeEnc, asExpr({ type: 'Identifier', name: p.name }, p.typeEnc, desc)));
     }
-    // Never last: a trailing bare expression would become the reply.
-    if (at < fn.body.length) fn.body.splice(at, 0, ...checks);
+    // Before the body's first statement. The checks are binds, so none becomes the reply,
+    // in a body of only its params too.
+    fn.body.splice(at, 0, ...checks);
   };
 
   function visit(node, env) {
