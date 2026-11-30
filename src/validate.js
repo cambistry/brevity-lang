@@ -517,7 +517,8 @@ function hoistArgAs(ast) {
             }
           }
         }
-        if (n.type === 'FunctionCallExpr') {
+        // A type's construction takes its args as a call does: `T(n: k as Integer)`.
+        if (n.type === 'FunctionCallExpr' || n.type === 'TypeConstruction') {
           const args = n.args || [];
           for (let k = 0; k < args.length; k++) {
             const a = args[k];
