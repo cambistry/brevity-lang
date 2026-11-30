@@ -81,3 +81,20 @@ c @Box = @Box()                     // @Box as a type
 - **`untracked` is still by bare name** in `effects.js` (`untrackedNames`), so `untracked a` also
   exempts `@a`.
 - **`Box` as a plain value,** not a call, with only `@Box` declared isn't checked at compile time.
+
+## Checked 2026-11-30
+
+- **`untracked a`** names only `a`: a write to `@a` still needs its function's `!` or `.`.
+- **A tag names the class it spells:** `<Box />` with only `@Box` declared is
+  `'Box' isn't in scope — the public class is '@Box'`. `<@Box />` isn't a tag form; whether a
+  public class may be one is `design-a-public-class-as-a-template-tag`.
+- **A class's bare call reaches the file's function:** `helper()` in a class that declares its
+  own `@helper` calls the file's `helper`; `@helper()` calls its own.
+- **`#new` numbers its actor after those already made**, on every target: each actor has its ID as
+  it's made (`instance-address-at-new-2026-11-30.md`), so two `@Box()` then `#new` give `:Box:3`.
+- **Names that differ only by case** (`Box`, `box`) are a compile error: a target that keys a class
+  by its lowercase name couldn't tell them apart.
+- **No internal name reaches the wire:** a failed `as` or a param's wrong tag replies `error` or
+  `unhandled`, naming no class.
+- **A param typed `@Box` from a remote caller** is open: `design-a-remote-caller-s-actor-for-a-param-typed-as-a-class`.
+

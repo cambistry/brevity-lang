@@ -1009,6 +1009,7 @@ function validateProgram(ast, options = {}) {
 
   // ── Types reached through an actor (`A::X`), and where a bare type is seen ──
   checkTypeClassConflicts(ast);
+  checkCaseOnlyClassNames(ast);
   resolveTypePaths(ast, remotesParsed, dependencyNames);
   lowerPublicClassCalls(ast, remotesParsed, factoryDecls, dependencyNames);
 
@@ -5154,4 +5155,23 @@ function checkWhileReturnType(fnNode) {
   throw new Error(
     `tail \`repeat\` makes this function Void — declared return '${declared}' cannot be satisfied by a loop`,
   );
+}
+
+// Two classes whose names differ only by case (\`Box\`, \`box\`) are one name to a target that
+// keys a class by its lowercase name (rust's and erlang's per-class code): an error, wherever
+// they're declared.
+function checkCaseOnlyClassNames(ast) {
+  const seen = new Map();
+  for (const a of ast.actors || []) {
+    if (!a.name) continue;
+    const shown = (a.sourceName ?? a.name).replace(/__pub$/, '');
+    const key = a.name.toLowerCase();
+    const other = seen.get(key);
+    if (other !== undefined && other !== a.name) {
+      const line = a.loc?.line ?? a.line;
+      throw new Error(`'${shown}' and '${seen.get(key + '\u0000shown')}' differ only by case: give one of them another name${line ? ` (line ${line})` : ''}`);
+    }
+    seen.set(key, a.name);
+    seen.set(key + '\u0000shown', shown);
+  }
 }

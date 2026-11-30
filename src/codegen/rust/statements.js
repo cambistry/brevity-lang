@@ -25,7 +25,7 @@ import {
   genRustCondition, isRustGuardIf, buildRustGuardChainExpr, inRustBranchScope, genRustBranchBind,
   refFieldInvocationRust, refAddrExpr,
   rustNewOpInserts,
-  isOpreAddressed, rustOpreTo, wireOpOf, rustFrom } from './expressions.js';
+  isOpreAddressed, rustOpreTo, wireOpOf, rustFrom, isWrappedChildCall } from './expressions.js';
 
 function genRustDefaultExpr(param, typeEnv) {
   let expr = genRustExpr(param.defaultValue, typeEnv);
@@ -938,7 +938,7 @@ function handleTypedAssign_Generic(s, typeEnv, fnDefs, I, lines) {
   } else if (/^self\.(state|refs)\.get\(/.test(val) && rustType(s.typeNameEnc) !== 'Value') {
     // A name read from state (a class's param) is a Value.
     val = convertFromValue(val, s.typeNameEnc);
-  } else if (s.value.type === 'DotCallExpr' && val.startsWith('{ let _cn = ') && rustType(s.typeNameEnc) !== 'Value') {
+  } else if (s.value.type === 'DotCallExpr' && isWrappedChildCall(s.value) && rustType(s.typeNameEnc) !== 'Value') {
     // A call on a wrapped superclass answers with a Value.
     val = convertFromValue(`BvObject::pack(&${val}).one()`, s.typeNameEnc);
   } else if ((s.typeNameEnc === 'Text' || s.typeNameEnc === 'Blob') && s.value.type === 'StringLiteral') val += '.to_string()';

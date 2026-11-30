@@ -29,6 +29,11 @@ import { RUST_BLOB_METHODS, RUST_TEXT_METHODS, RUST_GRAPHEME_METHODS, RUST_LIST_
 // Reference-field invocation (Rust). Mirrors the JS classifier: if `objExpr`
 // is a typed value whose field `rawName` is behavioral,
 // classify the discipline ('silent' | 'callback' | 'value'); null otherwise.
+// A call on a wrapped child (a cell holding a class's actor as a value) dispatched
+// through child_dispatch: its reply is a Value, which a typed bind converts.
+const WRAPPED_CHILD_CALLS = new WeakSet();
+export const isWrappedChildCall = (expr) => WRAPPED_CHILD_CALLS.has(expr);
+
 export function refFieldInvocationRust(objExpr, rawName, typeEnv) {
   let t;
   if (objExpr?.type === 'TypeConstruction') t = objExpr.typeNameEnc;
@@ -1066,6 +1071,7 @@ ${subRegLines.join('\n')}
     // Wrapped child param: dispatch through child_dispatch
     const isWrappedChild = dotObjName && G.ctx.stateVarNames.has(dotObjName) && (G.ctx.stateVarDecls?.find(d => d.name === dotObjName)?.typeNameEnc === 'Anything' || (expr.object.type === 'Identifier' && !G.ctx.actorInfo.has(dotObjName) && !G.ctx.remoteInstanceVars.has(dotObjName)));
     if (isWrappedChild) {
+      WRAPPED_CHILD_CALLS.add(expr);
       const childRef = `self.state.get("${stateKey(dotObjName)}").and_then(|v| v.as_str()).unwrap_or("").to_string()`;
       const method = JSON.stringify(wireOpOf(expr));
       let payload;

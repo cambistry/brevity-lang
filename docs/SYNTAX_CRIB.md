@@ -208,6 +208,10 @@ status = () -> "private"
 @check = { return @status() }    // @status; `status()` would be the private one
 ```
 
+Two declared actors can't have names that differ only by case (`Box` and `box`). A keyword
+(`over`, `if`, …) can't be a bare name, but `@over`, `#over`, a key (`over: 1`) and a member
+(`x.over()`) can.
+
 ## A Public Actor From Another File
 
 A file's public actor with a `new` (`@W = *{ … }`) is built through the file, or imported by
