@@ -1,4 +1,3 @@
-kanban/tickets/fix-reactive-interpolation-in-a-self-as-element-clause.md
 kanban/tickets/typed-params-go-unchecked-on-public-handlers-with-an-empty.md
 kanban/tickets/objects-in-parens-on-a-bind.md
 kanban/tickets/remove-the-flat-call-paths-for-class-instances.md
