@@ -177,7 +177,7 @@ describe('template emission — structured children wire shape', () => {
   // `from` values, and rewrites payload `#<:@N>` addresses to
   // `#<selfAddr:@N>` space-inside-angles form.
   describe('parent-layer translation on outbound', () => {
-    it('missing `from` on outbound is filled in with selfAddr', async () => {
+    it('a local-form `from` on outbound (the sending function, `:create`) is prefixed with selfAddr', async () => {
       const script = `
         use :div = HTML
         content *Text = "x"
@@ -188,7 +188,7 @@ describe('template emission — structured children wire shape', () => {
         { output: expect.objectContaining({
           op: [[{ children: ['#<main:@0>'] }], '$new'],
           to: 'HTML:div',
-          from: 'main',
+          from: 'main:create',
         }) },
       );
     });

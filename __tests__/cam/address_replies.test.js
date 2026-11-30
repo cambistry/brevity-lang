@@ -66,9 +66,9 @@ describe('a dependency\'s reply to `$new`', () => {
   it('names the new actor in its one value', async () => {
     await expectActorBehavior(await createActor(script),
       { input: { id: '1', op: 'make', from: 'c' } },
-      { output: { id: '1', op: [[{ tag: 'x' }], '$new'], ty: [[{ tag: 'Text' }]], to: './thing' } },
+      { output: { id: '1', op: [[{ tag: 'x' }], '$new'], ty: [[{ tag: 'Text' }]], to: './thing', from: ':make' } },
       { input: { id: '1', re: ['#<./thing:9>'], ty: ['./thing'], from: './thing' } },
-      { output: { id: '2', op: 'ping', to: './thing:9' } },
+      { output: { id: '2', op: 'ping', to: './thing:9', from: ':make' } },
       { input: { id: '2', re: [{ ok: 'pong' }], ty: [{ ok: 'Text' }], from: './thing:9' } },
       { output: { id: '1', re: [{ ok: 'pong' }], ty: [{ ok: 'Text' }], to: 'c' } },
     );
@@ -77,7 +77,7 @@ describe('a dependency\'s reply to `$new`', () => {
   it('a bare `re` isn\'t an address reply: the construction fails', async () => {
     await expectActorBehavior(await createActor(script),
       { input: { id: '1', op: 'make', from: 'c' } },
-      { output: { id: '1', op: [[{ tag: 'x' }], '$new'], ty: [[{ tag: 'Text' }]], to: './thing' } },
+      { output: { id: '1', op: [[{ tag: 'x' }], '$new'], ty: [[{ tag: 'Text' }]], to: './thing', from: ':make' } },
       { input: { id: '1', re: '#<./thing:9>', ty: './thing', from: './thing' } },
       { output: { id: '1', ex: { make: 'error' }, to: 'c' } },
     );
@@ -86,9 +86,9 @@ describe('a dependency\'s reply to `$new`', () => {
   it('a bare `re` to an ordinary call is malformed: the call fails', async () => {
     await expectActorBehavior(await createActor(script),
       { input: { id: '1', op: 'make', from: 'c' } },
-      { output: { id: '1', op: [[{ tag: 'x' }], '$new'], ty: [[{ tag: 'Text' }]], to: './thing' } },
+      { output: { id: '1', op: [[{ tag: 'x' }], '$new'], ty: [[{ tag: 'Text' }]], to: './thing', from: ':make' } },
       { input: { id: '1', re: ['#<./thing:9>'], ty: ['./thing'], from: './thing' } },
-      { output: { id: '2', op: 'ping', to: './thing:9' } },
+      { output: { id: '2', op: 'ping', to: './thing:9', from: ':make' } },
       { input: { id: '2', re: { ok: 'pong' }, ty: { ok: 'Text' }, from: './thing:9' } },
       { output: { id: '1', ex: { make: 'error' }, to: 'c' } },
     );

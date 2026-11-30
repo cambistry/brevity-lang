@@ -30,7 +30,7 @@ describe('a reply addressed to a scope of the file actor', () => {
     await createActor(script, {
       expects: [
         { input: { id: 'a', op: 'g', from: 'c' } },
-        { output: expect.objectContaining({ id: '1', op: 'one' }) },
+        { output: { id: '1', op: 'one', to: 'svc.bv', from: ':g' } },
         { input: { id: '1', re: [4], ty: ['Integer'], to: ':g' } },
         { output: { id: 'a', re: [5], ty: ['Integer'], to: 'c' } },
       ],
@@ -41,7 +41,7 @@ describe('a reply addressed to a scope of the file actor', () => {
     await createActor(script, {
       expects: [
         { input: { id: 'a', op: 'p', from: 'c' } },
-        { output: expect.objectContaining({ id: '1', op: 'one' }) },
+        { output: { id: '1', op: 'one', to: 'svc.bv', from: ':#h' } },
         { input: { id: '1', re: [4], ty: ['Integer'], to: ':#h' } },
         { output: { id: 'a', re: [40], ty: ['Integer'], to: 'c' } },
       ],
@@ -52,7 +52,7 @@ describe('a reply addressed to a scope of the file actor', () => {
     await createActor(script, {
       expects: [
         { input: { id: 'a', op: 'l', from: 'c' } },
-        { output: expect.objectContaining({ id: '1', op: 'one' }) },
+        { output: { id: '1', op: 'one', to: 'svc.bv', from: ':l:@0' } },
         { input: { id: '1', re: [4], ty: ['Integer'], to: ':l:@0' } },
         { output: { id: 'a', re: [[5]], ty: ['List[Integer]'], to: 'c' } },
       ],

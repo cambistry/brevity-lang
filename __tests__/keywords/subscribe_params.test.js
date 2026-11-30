@@ -42,8 +42,8 @@ describe('subscribe — the handler\'s params', () => {
       compileOptions: { remotes: [{ path: 'Pane', service: PANE }] },
       expects: [
         { input: { id: 'a', op: 'watch.', from: 'c' } },
-        { output: { id: '1', op: '$sub', to: 'Pane:size' } },
-        { output: { id: '2', op: '$sub', to: 'Pane:pair' } },
+        { output: { id: '1', op: '$sub', to: 'Pane:size', from: ':watch.' } },
+        { output: { id: '2', op: '$sub', to: 'Pane:pair', from: ':watch.' } },
         { input: { id: '1', re: [{ columns: 80, rows: 24 }], ty: [{ columns: 'Integer', rows: 'Integer' }] } },
         { input: { id: '2', re: ['p', 'q'], ty: ['Text', 'Text'] } },
         { input: { id: 'b', op: 'seen', from: 'c' } },

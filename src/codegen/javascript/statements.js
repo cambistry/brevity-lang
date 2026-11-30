@@ -1,3 +1,4 @@
+import { sendTail, fromField } from './send_from.js';
 import { nextLambdaNumber } from '../lambda_numbers.js';
 import * as AST from '../../ast.js';
 import { inferLiteralType, buildTypeEnv } from './types.js';
@@ -133,7 +134,7 @@ export function genSubscribeCall(ctx, expr) {
     const toExpr = JSON.stringify(joinAddress([ctx.depSource(objectName), toSelector]));
     return `
         {${pendingSetup}
-          this.#binding.post({ id: _sub_id, op: ${opExpr}, to: ${toExpr}${tyField} });
+          this.#binding.post({ id: _sub_id, op: ${opExpr}, to: ${toExpr}${tyField}${fromField(expr)} });
         }`;
   }
   // An actor of a class from another file, by the address a name holds
@@ -142,7 +143,7 @@ export function genSubscribeCall(ctx, expr) {
     const addr = ctx.stateVarNames?.has(objectName) ? `this.#${stateKey(objectName)}` : (ctx.ssaScope?.get(objectName) || jsIdent(objectName));
     return `
         {${pendingSetup}
-          this.#binding.post({ id: _sub_id, op: ${opExpr}, to: _opre_join([..._opre_split(${addr}), ${JSON.stringify(toSelector)}])${tyField} });
+          this.#binding.post({ id: _sub_id, op: ${opExpr}, to: _opre_join([..._opre_split(${addr}), ${JSON.stringify(toSelector)}])${tyField}${fromField(expr)} });
         }`;
   }
   // Local or state-held child actor instance: route via child.receive. `to`
@@ -661,15 +662,15 @@ function genDepConstructorAssign(ctx, s, emitBinding) {
   const toExpr = s.value.viaInstance
     ? `${genExpr(ctx, AST.identifier(s.value.viaInstance))} + ${JSON.stringify(':' + s.value.viaSelector)}`
     : JSON.stringify(targetName);
-  return emitBinding(s.name, `await ${genSendNew(ctx, s.value.args, toExpr)}`);
+  return emitBinding(s.name, `await ${genSendNew(ctx, s.value.args, toExpr, s.value)}`);
 }
 
 function genDepConstructorAsAssign(ctx, s, emitBinding) {
   const calleeName = s.value.callee.name;
   const targetName = ctx.constructorCoercions?.get(calleeName) || ctx.depAddress(calleeName);
   const tmpRef = `_ref_${s.name}`;
-  const newLine = `const ${tmpRef} = await ${genSendNew(ctx, s.value.args, JSON.stringify(targetName))};`;
-  const asLine = emitBinding(s.name, `(await this.#send([${JSON.stringify(typeText(s.typeNameEnc, ctx.depAliases))}, "$as"], ${tmpRef}))[0]`);
+  const newLine = `const ${tmpRef} = await ${genSendNew(ctx, s.value.args, JSON.stringify(targetName), s.value)};`;
+  const asLine = emitBinding(s.name, `(await this.#send([${JSON.stringify(typeText(s.typeNameEnc, ctx.depAliases))}, "$as"], ${tmpRef}${sendTail(s)}))[0]`);
   return `\n        ${newLine}${asLine}`;
 }
 
@@ -699,10 +700,10 @@ export function genTypedAssignStmt(ctx, s, emitBinding, outerEnv, indent, counte
   if (s.value.type === 'Identifier' && ctx.dependencyNames.has(s.value.name) && s.typeNameEnc !== undefined) {
     if (ctx.destructuredMembers?.has(s.value.name)) {
       const { service, remote } = ctx.destructuredMembers.get(s.value.name);
-      return emitBinding(s.name, `BvObject.one(BvObject.pack(await this.#send(${JSON.stringify(memberOp(remote))}, ${JSON.stringify(service)})), ${JSON.stringify(s.name)})`);
+      return emitBinding(s.name, `BvObject.one(BvObject.pack(await this.#send(${JSON.stringify(memberOp(remote))}, ${JSON.stringify(service)}${sendTail(s)})), ${JSON.stringify(s.name)})`);
     }
     const target = ctx.stateVarNames.has(s.value.name) ? `this.#${stateKey(s.value.name)}` : JSON.stringify(ctx.depAddress(s.value.name));
-    return emitBinding(s.name, `(await this.#send([${JSON.stringify(typeText(s.typeNameEnc, ctx.depAliases))}, "$as"], ${target}))[0]`);
+    return emitBinding(s.name, `(await this.#send([${JSON.stringify(typeText(s.typeNameEnc, ctx.depAliases))}, "$as"], ${target}${sendTail(s)}))[0]`);
   }
   // Typed assign from child actor ref: n Integer = c → childSend [Type, as]
   if (s.value.type === 'Identifier' && s.typeNameEnc !== undefined) {
@@ -714,10 +715,10 @@ export function genTypedAssignStmt(ctx, s, emitBinding, outerEnv, indent, counte
     }
     if (ctx.localInstanceVars?.has(varName)) {
       const resolved = ctx.ssaScope?.get(varName) || varName;
-      return emitBinding(s.name, `(await this.#send([${JSON.stringify(typeText(s.typeNameEnc, ctx.depAliases))}, "$as"], ${resolved}))[0]`);
+      return emitBinding(s.name, `(await this.#send([${JSON.stringify(typeText(s.typeNameEnc, ctx.depAliases))}, "$as"], ${resolved}${sendTail(s)}))[0]`);
     }
     if (ctx.remoteInstanceVars?.has(varName)) {
-      return emitBinding(s.name, `(await this.#send([${JSON.stringify(typeText(s.typeNameEnc, ctx.depAliases))}, "$as"], this.#${stateKey(varName)}))[0]`);
+      return emitBinding(s.name, `(await this.#send([${JSON.stringify(typeText(s.typeNameEnc, ctx.depAliases))}, "$as"], this.#${stateKey(varName)}${sendTail(s)}))[0]`);
     }
   }
   if (s.value.type === 'IfExpr') {
@@ -1167,7 +1168,7 @@ function genActorFieldSet(ctx, s) {
       : s.value?.type === 'Identifier' ? jsTyOf(ctx, typeHint, v) : null;
     const tyField = hintTag ? `, 'ty': [[${hintTag}]]` : '';
     const toExpr = JSON.stringify(joinAddress([ctx.depSource(s.objectName), toSelector]));
-    return `\n        this.#binding.post({ op: [[${v}], "$set"], to: ${toExpr}${tyField} });`;
+    return `\n        this.#binding.post({ op: [[${v}], "$set"], to: ${toExpr}${tyField}${fromField(s)} });`;
   }
   let target;
   if (ctx.stateVarNames?.has(s.objectName)) {
@@ -1191,7 +1192,7 @@ function genActorSet(ctx, s) {
     const wireOp = s.updateOp === '<|' ? '$update' : '$set';
     const [a] = s.args;
     const v = genExpr(ctx, a.expr);
-    return `\n        this.#fire([[${v}], "${wireOp}"], ${addr}, [[${jsSlotTag(ctx, a.typeNameEnc, v)}]]);`;
+    return `\n        this.#fire([[${v}], "${wireOp}"], ${addr}${sendTail(s, `[[${jsSlotTag(ctx, a.typeNameEnc, v)}]]`)});`;
   }
   const target = ctx.stateVarNames?.has(s.name) && !ctx.childActorVars.has(s.name) ? `this.#${stateKey(s.name)}`
     : ctx.childActorVars.get(s.name) ? `${resolved}.value` : resolved;

@@ -1,3 +1,4 @@
+import { markSendScopes } from '../send_scopes.js';
 import { inspectableFunctions, fnSignatureForm, fnAddress, fnKey } from '../fn_signature.js';
 import { isInstance } from '../../type_enc.js';
 import { markSendOperands } from '../send_operands.js';
@@ -1225,6 +1226,14 @@ function genChildActorCode(ctx, actors) {
     // Note: child private functions are dispatched via child_X_handle_op clauses (generated in genChildHandleOp).
     // No standalone genFn needed — child_X_self_send routes through child_X_handle_op.
 
+    // A top-level singleton's requests are from its scopes under its address
+    // (erlFrom); an instance's address isn't known here.
+    const savedScopeAt = ctx.scopeAt;
+    {
+      const node = (ctx.program?.actors || []).find(a => a.name === name);
+      ctx.scopeAt = node?.singletonOf && !node.enclosing ? selfAddress(publicLabel(node) ?? node.singletonOf) : undefined;
+    }
+
     // Generate init function
     // A call in the constructor block is a call on the class's own functions.
     const savedInitSelfSend = ctx.selfSendPrefix;
@@ -1235,6 +1244,7 @@ function genChildActorCode(ctx, actors) {
 
     // Generate public function dispatch
     sections.push(genChildHandleOp(ctx, mergedActor));
+    ctx.scopeAt = savedScopeAt;
 
     // Generate child-specific self_send if the child has functions to call
     if (mergedActor.functions.some(f => f.type === 'FunctionDecl' && f.name)) {
@@ -2342,6 +2352,7 @@ function createErlContext() {
 
 export function codegenErlang(ast, options = {}) {
   markSendOperands(ast);
+  markSendScopes(ast);
   lowerChains(ast);
   // A file with only public classes still answers their `#new`.
   // A class with no functions of its own still has to be constructible.

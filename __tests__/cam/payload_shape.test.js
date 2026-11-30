@@ -41,7 +41,7 @@ describe('payload shape — named-only args are [{k: v}]', () => {
     await expectActorBehavior(actor,
       { input: { id: '1', re: ['#<Thing/1>'], 'ty': ['./thing'], from: './thing' } },
       { input: { id: '90', op: 'go', from: 'c' } },
-      { output: { id: '2', op: [[{ k: 1 }], 'put'], to: 'Thing/1' } },
+      { output: { id: '2', op: [[{ k: 1 }], 'put'], to: 'Thing/1', from: ':go' } },
       { input: { id: '2', re: [{ value: 42 }] } },
       { output: { id: '90', re: [{ value: 42 }], 'ty': [{ value: 'Integer' }], to: 'c' } },
     );

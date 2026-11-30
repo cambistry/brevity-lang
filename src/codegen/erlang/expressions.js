@@ -1,3 +1,4 @@
+import { sendFromOf, hasSendScope } from '../send_scopes.js';
 import { isSendOperand } from '../send_operands.js';
 // ── Expression codegen for Erlang ────────────────────────────────────────────
 
@@ -100,10 +101,10 @@ function erlArgSlots(positional, named, method, { argVal, argTag }) {
 function erlOuterCall(ctx, expr, positional, named, method, to, argHelpers) {
   const silent = expr.method.endsWith('.') || !!expr.launched;
   if (positional.length === 0 && named.length === 0) {
-    return `bv_outer_call_(#{<<"op">> => ${method}, <<"to">> => ${to}}, ${silent})`;
+    return `bv_outer_call_(#{<<"op">> => ${method}, <<"to">> => ${to}${erlFrom(ctx)}}, ${silent})`;
   }
   const { opExpr, tyExpr } = erlArgSlots(positional, named, method, argHelpers);
-  return `bv_outer_call_(#{<<"op">> => ${opExpr}, <<"to">> => ${to}, <<"ty">> => ${tyExpr}}, ${silent})`;
+  return `bv_outer_call_(#{<<"op">> => ${opExpr}, <<"to">> => ${to}${erlFrom(ctx)}, <<"ty">> => ${tyExpr}}, ${silent})`;
 }
 
 function erlSetTarget(ctx, name) {
@@ -164,7 +165,7 @@ function genRefFieldSend(ctx, expr, typeEnv, sCtx, ref, awaitReply) {
   const selfTail = awaitReply ? selfSend : `begin ${selfSend}, null end`;
   const postBranch = `${v.seq} = bv_next_seq_(),
                 ${v.id} = integer_to_binary(${v.seq}),
-                ${v.msg} = #{<<"id">> => ${v.id}, <<"op">> => ${opExpr}, <<"to">> => bv_to_addr_(${v.addr})},
+                ${v.msg} = #{<<"id">> => ${v.id}, <<"op">> => ${opExpr}, <<"to">> => bv_to_addr_(${v.addr})${erlFrom(ctx)}},
                 io:put_chars([json_encode(bv_reply_from_(bv_wire_out_(${v.msg}))), $\\n]),
                 ${tail}`;
   return `begin
@@ -232,7 +233,7 @@ function erlActorSet(ctx, s, sCtx, typeEnv, val) {
     return `begin
         Set_v_${n}_ = ${v},
         Set_seq_${n}_ = bv_next_seq_(),
-        io:put_chars([json_encode(bv_reply_from_(bv_wire_out_(#{<<"id">> => integer_to_binary(Set_seq_${n}_), <<"op">> => [[Set_v_${n}_], <<"${wireOp}">>], <<"to">> => bv_to_addr_(${addr}), <<"ty">> => [[${erlSlotTag(ctx, s.args[0].typeNameEnc, `Set_v_${n}_`)}]]}))), $\n]),
+        io:put_chars([json_encode(bv_reply_from_(bv_wire_out_(#{<<"id">> => integer_to_binary(Set_seq_${n}_), <<"op">> => [[Set_v_${n}_], <<"${wireOp}">>], <<"to">> => bv_to_addr_(${addr})${erlFrom(ctx)}, <<"ty">> => [[${erlSlotTag(ctx, s.args[0].typeNameEnc, `Set_v_${n}_`)}]]}))), $\n]),
         ok
     end`;
   }
@@ -242,7 +243,22 @@ function erlActorSet(ctx, s, sCtx, typeEnv, val) {
   return `bv_inst_call_(${pid}, <<"${wireOp}">>, ${payload})`;
 }
 
+// The scope a request is sent from (src/codegen/send_scopes.js): the node's, as
+// it's generated, or the enclosing one's for a node made in codegen.
 function genExpr(ctx, expr, typeEnv, sCtx) {
+  const saved = ctx.sendFrom;
+  if (hasSendScope(expr)) ctx.sendFrom = sendFromOf(expr);
+  try { return genExprBody(ctx, expr, typeEnv, sCtx); } finally { ctx.sendFrom = saved; }
+}
+
+// A request's `from` entry, for the map being built: the scope it's sent from, or
+// nothing for the actor's own code.
+export function erlFrom(ctx) {
+  const from = ctx.scopeAt === undefined ? ctx.sendFrom : ctx.scopeAt + (ctx.sendFrom ?? '');
+  return from === undefined ? '' : `, <<"from">> => ${erlString(from)}`;
+}
+
+function genExprBody(ctx, expr, typeEnv, sCtx) {
   // Code already generated in an inner scope (a lambda's args to a construction).
   if (expr?.type === 'ErlCode') return expr.code;
   // A send as an operand is its reply's one value (src/codegen/send_operands.js).
@@ -336,7 +352,7 @@ function genExpr(ctx, expr, typeEnv, sCtx) {
       return `begin
         ${v.seq} = bv_next_seq_(),
         ${v.id} = integer_to_binary(${v.seq}),
-        ${v.msg} = #{<<"id">> => ${v.id}, <<"op">> => [[#{${payloadPairs.join(', ')}}], ${erlString('$new')}], <<"to">> => ${to}},
+        ${v.msg} = #{<<"id">> => ${v.id}, <<"op">> => [[#{${payloadPairs.join(', ')}}], ${erlString('$new')}], <<"to">> => ${to}${erlFrom(ctx)}},
         io:put_chars([json_encode(bv_reply_from_(bv_wire_out_(${v.msg}))), $\\n]),
         null
     end`;
@@ -531,7 +547,7 @@ function genExpr(ctx, expr, typeEnv, sCtx) {
     return `begin
         New_seq_${seq} = bv_next_seq_(),
         New_id_${seq} = integer_to_binary(New_seq_${seq}),
-        io:put_chars([json_encode(bv_reply_from_(#{<<"id">> => New_id_${seq}, ${erlNewOpEntries(ctx, expr.args, typeEnv, sCtx)}, <<"to">> => ${newTo}})), $\n]),
+        io:put_chars([json_encode(bv_reply_from_(#{<<"id">> => New_id_${seq}, ${erlNewOpEntries(ctx, expr.args, typeEnv, sCtx)}, <<"to">> => ${newTo}${erlFrom(ctx)}})), $\n]),
         await_new_response_(New_id_${seq})
     end`;
   }
@@ -547,7 +563,7 @@ function genExpr(ctx, expr, typeEnv, sCtx) {
     return `begin
         ${v.seq} = bv_next_seq_(),
         ${v.id} = integer_to_binary(${v.seq}),
-        ${v.msg} = #{<<"id">> => ${v.id}, <<"op">> => ${opExpr}, <<"to">> => ${to}},
+        ${v.msg} = #{<<"id">> => ${v.id}, <<"op">> => ${opExpr}, <<"to">> => ${to}${erlFrom(ctx)}},
         io:put_chars([json_encode(bv_reply_from_(bv_wire_out_(${v.msg}))), $\n]),
         ok
     end`;
@@ -881,7 +897,7 @@ function genExpr(ctx, expr, typeEnv, sCtx) {
       const v = erlSendVars(ctx);
       return `begin
         ${v.seq} = bv_next_seq_(),
-        ${v.msg} = #{<<"id">> => integer_to_binary(${v.seq}), <<"op">> => ${opExpr}, <<"to">> => ${to}},
+        ${v.msg} = #{<<"id">> => integer_to_binary(${v.seq}), <<"op">> => ${opExpr}, <<"to">> => ${to}${erlFrom(ctx)}},
         io:put_chars([json_encode(bv_reply_from_(bv_wire_out_(${v.msg}))), $\n]),
         ${awaitUnlessSilent(v.seq)}
     end`;
@@ -906,7 +922,7 @@ function genExpr(ctx, expr, typeEnv, sCtx) {
     if (positional.length === 0 && named.length === 0) {
       return `begin
         ${v2.seq} = bv_next_seq_(),
-        ${v2.msg} = #{<<"id">> => integer_to_binary(${v2.seq}), <<"op">> => ${method}, <<"to">> => ${to}},
+        ${v2.msg} = #{<<"id">> => integer_to_binary(${v2.seq}), <<"op">> => ${method}, <<"to">> => ${to}${erlFrom(ctx)}},
         io:put_chars([json_encode(bv_reply_from_(bv_wire_out_(${v2.msg}))), $\n]),
         ${awaitUnlessSilent(v2.seq)}
     end`;
@@ -917,7 +933,7 @@ function genExpr(ctx, expr, typeEnv, sCtx) {
         ${v2.seq} = bv_next_seq_(),
         ${v2.op} = ${opExpr},
         ${v2.ty} = ${tyExpr},
-        ${v2.msg} = #{<<"id">> => integer_to_binary(${v2.seq}), <<"op">> => ${v2.op}, <<"to">> => ${to}, <<"ty">> => ${v2.ty}},
+        ${v2.msg} = #{<<"id">> => integer_to_binary(${v2.seq}), <<"op">> => ${v2.op}, <<"to">> => ${to}${erlFrom(ctx)}, <<"ty">> => ${v2.ty}},
         io:put_chars([json_encode(bv_reply_from_(bv_wire_out_(${v2.msg}))), $\n]),
         ${awaitUnlessSilent(v2.seq)}
     end`;
@@ -1023,7 +1039,7 @@ function genErlStaticSend(ctx, expr, typeEnv, sCtx, awaited, argHelpers) {
     return `begin
         ${v.seq} = bv_next_seq_(),
         ${v.id} = integer_to_binary(${v.seq}),
-        ${v.msg} = #{<<"id">> => ${v.id}, <<"op">> => ${method}, <<"to">> => ${to}},
+        ${v.msg} = #{<<"id">> => ${v.id}, <<"op">> => ${method}, <<"to">> => ${to}${erlFrom(ctx)}},
         io:put_chars([json_encode(bv_reply_from_(bv_wire_out_(${v.msg}))), $\n]),
         ${wait}
     end`;
@@ -1034,7 +1050,7 @@ function genErlStaticSend(ctx, expr, typeEnv, sCtx, awaited, argHelpers) {
         ${v.id} = integer_to_binary(${v.seq}),
         ${v.op} = ${opExpr},
         ${v.ty} = ${tyExpr},
-        ${v.msg} = #{<<"id">> => ${v.id}, <<"op">> => ${v.op}, <<"to">> => ${to}, <<"ty">> => ${v.ty}},
+        ${v.msg} = #{<<"id">> => ${v.id}, <<"op">> => ${v.op}, <<"to">> => ${to}${erlFrom(ctx)}, <<"ty">> => ${v.ty}},
         io:put_chars([json_encode(bv_reply_from_(bv_wire_out_(${v.msg}))), $\n]),
         ${wait}
     end`;
@@ -1106,7 +1122,7 @@ function genDotCallAwait(ctx, expr, typeEnv, sCtx) {
     return `begin
         ${v.seq} = bv_next_seq_(),
         ${v.id} = integer_to_binary(${v.seq}),
-        ${v.msg} = #{<<"id">> => ${v.id}, <<"op">> => ${opExpr}, <<"to">> => ${to}},
+        ${v.msg} = #{<<"id">> => ${v.id}, <<"op">> => ${opExpr}, <<"to">> => ${to}${erlFrom(ctx)}},
         io:put_chars([json_encode(bv_reply_from_(bv_wire_out_(${v.msg}))), $\n]),
         bv_object_pack(await_response_(${v.id}))
     end`;
@@ -1122,7 +1138,7 @@ function genDotCallAwait(ctx, expr, typeEnv, sCtx) {
     return `begin
         ${v2.seq} = bv_next_seq_(),
         ${v2.id} = integer_to_binary(${v2.seq}),
-        ${v2.msg} = #{<<"id">> => ${v2.id}, <<"op">> => ${method}, <<"to">> => ${to}},
+        ${v2.msg} = #{<<"id">> => ${v2.id}, <<"op">> => ${method}, <<"to">> => ${to}${erlFrom(ctx)}},
         io:put_chars([json_encode(bv_reply_from_(bv_wire_out_(${v2.msg}))), $\n]),
         bv_object_pack(await_response_(${v2.id}))
     end`;
@@ -1134,7 +1150,7 @@ function genDotCallAwait(ctx, expr, typeEnv, sCtx) {
         ${v2.id} = integer_to_binary(${v2.seq}),
         ${v2.op} = ${opExpr},
         ${v2.ty} = ${tyExpr},
-        ${v2.msg} = #{<<"id">> => ${v2.id}, <<"op">> => ${v2.op}, <<"to">> => ${to}, <<"ty">> => ${v2.ty}},
+        ${v2.msg} = #{<<"id">> => ${v2.id}, <<"op">> => ${v2.op}, <<"to">> => ${to}${erlFrom(ctx)}, <<"ty">> => ${v2.ty}},
         io:put_chars([json_encode(bv_reply_from_(bv_wire_out_(${v2.msg}))), $\n]),
         bv_object_pack(await_response_(${v2.id}))
     end`;

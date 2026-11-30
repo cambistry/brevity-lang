@@ -149,7 +149,7 @@ describe('reference fields — runtime invocation', () => {
     // post (a handler reply) would break this exact match.
     await expectBehavior(fixture,
       { input: { id: '2', op: [[{ s: [{ push: '#<x:p>', flush: '#<x:f>' }] }], 'one.'], 'ty': [[{ s: ':Sink' }]], from: 'caller' } },
-      { output: { id: expect.any(String), op: 'p', to: 'x:p' } },
+      { output: { id: expect.any(String), op: 'p', to: 'x:p', from: ':one.' } },
     );
   });
 

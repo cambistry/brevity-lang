@@ -49,7 +49,7 @@ describe('use', () => {
   it('a name declared below is visible above it', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'early', from: 'c' } },
-      { output: { id: '1', op: 'n', to: './svc' } },
+      { output: { id: '1', op: 'n', to: './svc', from: ':early' } },
       { input: { id: '1', re: [7], ty: ['Integer'], from: './svc' } },
       { output: { id: '1', re: [7], ty: ['Integer'], to: 'c' } },
     );
@@ -58,7 +58,7 @@ describe('use', () => {
   it('a second binding', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'logged.', from: 'c' } },
-      { output: { id: '1', op: [['hi'], 'note.'], ty: [['Text']], to: './log' } },
+      { output: { id: '1', op: [['hi'], 'note.'], ty: [['Text']], to: './log', from: ':logged.' } },
     );
   });
 

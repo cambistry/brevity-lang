@@ -242,7 +242,7 @@ describe('an actor of ours leaves as an arg', () => {
   it('as its address and type, and the same one when it leaves again', async () => {
     await expectBehavior(script,
       { input: { id: '9', op: 'forward', from: 'c' } },
-      { output: { id: '1', op: [[{ b: '#<:Box:1>' }], 'take'], ty: [[{ b: ':Box' }]], to: 'Sink' } },
+      { output: { id: '1', op: [[{ b: '#<:Box:1>' }], 'take'], ty: [[{ b: ':Box' }]], to: 'Sink', from: ':forward' } },
       { input: { id: '1', re: [], from: 'Sink' } },
       { output: { id: '9', re: ['#<:Box:1>'], ty: [':Box'], to: 'c' } },
     );

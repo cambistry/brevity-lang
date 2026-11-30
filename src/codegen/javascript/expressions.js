@@ -1,3 +1,5 @@
+import { publicLabel } from '../../singleton_classes.js';
+import { sendTail } from './send_from.js';
 import { nextLambdaNumber } from '../lambda_numbers.js';
 import { isSendOperand } from '../send_operands.js';
 import { exitsOuterLabel } from '../label_exits.js';
@@ -74,7 +76,11 @@ export function childBinding(ctx, cls) {
   const baseField = base && (node.home ?? null) === here ? `, base: this.#${stateKey(base.singletonOf)}` : '';
   // A class the file publishes as it's made, or builds as a layer (homeExtension).
   const birth = ctx.canBirth && node && !node.membersOf && (node.isPublic || node.remoteLayers?.length) ? `, ...this.#_birth(${JSON.stringify(cls)})` : '';
-  return `{post: (msg) => this.receive(msg), outer: ${outer}, chain: ${chain}${baseField}${birth}}`;
+  // A singleton's address, from the file actor: the scope its calls are sent
+  // from (notes/from-names-the-sending-scope-2026-11-29.md).
+  const atField = node?.singletonOf
+    ? `, at: ${ctx.inClass ? `(this.#_at ?? '') + ` : ''}${JSON.stringify(selfAddress(publicLabel(node) ?? node.singletonOf))}` : '';
+  return `{post: (msg) => this.receive(msg), outer: ${outer}, chain: ${chain}${baseField}${birth}${atField}}`;
 }
 
 export function stateKey(name) {
@@ -476,7 +482,7 @@ export function genExpr(ctx, expr) {
           const attrsInner = renderAttrs(c.attrs);
           const fields = [`children: [${childrenInner}]`];
           if (attrsInner) fields.push(attrsInner);
-          entries.push({ str: `_bv_reply_one(await this.#send([[{${fields.join(', ')}}], "$new"], ${JSON.stringify(domHostAddr(ctx, c.tag))}))` });
+          entries.push({ str: `_bv_reply_one(await this.#send([[{${fields.join(', ')}}], "$new"], ${JSON.stringify(domHostAddr(ctx, c.tag))}${sendTail(expr)}))` });
           continue;
         }
         throw new Error('Unexpected DomConstructor child: ' + (c && c.type));
@@ -490,7 +496,7 @@ export function genExpr(ctx, expr) {
     const attrsJs = renderAttrs(expr.attrs);
     const topFields = [`children: [${childrenJs}]`];
     if (attrsJs) topFields.push(attrsJs);
-    return `_bv_reply_one(await this.#send([[{${topFields.join(', ')}}], "$new"], ${JSON.stringify(domHostAddr(ctx, expr.tag))}))`;
+    return `_bv_reply_one(await this.#send([[{${topFields.join(', ')}}], "$new"], ${JSON.stringify(domHostAddr(ctx, expr.tag))}${sendTail(expr)}))`;
   }
   // In a class block's function, a cell an extender may redeclare is read there when
   // the call's context says so (blockExtension, classes.js).
@@ -962,7 +968,7 @@ export function genExpr(ctx, expr) {
         const to = expr.viaInstance
           ? `${genExpr(ctx, { type: 'Identifier', name: expr.viaInstance })} + ${JSON.stringify(':' + expr.viaSelector)}`
           : JSON.stringify(ctx.constructorCoercions.get(name));
-        return `BvObject.pack([await ${genSendNew(ctx, expr.args, to)}])`;
+        return `BvObject.pack([await ${genSendNew(ctx, expr.args, to, expr)}])`;
       }
       // Destructured member call → route to source service. A lambda argument
       // crosses to another actor, so it travels as a routable self-address.
@@ -971,17 +977,17 @@ export function genExpr(ctx, expr) {
         const to = JSON.stringify(service);
         const method = JSON.stringify(memberOp(remote));
         if (expr.args.length === 0) {
-          return `this.#send(${method}, ${to})`;
+          return `this.#send(${method}, ${to}${sendTail(expr)})`;
         }
         const wireArg = (v) => (v?.type === 'Function' ? genLambdaArgLabel(ctx, v, { wire: true }) : genExpr(ctx, v));
         const argExprs = expr.args.filter(a => a.type !== 'NamedArgsBag');
         const namedBag = expr.args.find(a => a.type === 'NamedArgsBag');
         if (namedBag) {
           const fields = Object.entries(namedBag.fields).map(([k, v]) => `${k}: ${wireArg(v)}`).join(', ');
-          return `this.#send([[{${fields}}], ${method}], ${to})`;
+          return `this.#send([[{${fields}}], ${method}], ${to}${sendTail(expr)})`;
         }
         const vals = argExprs.map(a => wireArg(a)).join(', ');
-        return `this.#send([[${vals}], ${method}], ${to})`;
+        return `this.#send([[${vals}], ${method}], ${to}${sendTail(expr)})`;
       }
     }
     const genArg = arg => {
@@ -992,7 +998,7 @@ export function genExpr(ctx, expr) {
     // `$new` to it, answered with the new actor's address.
     if ((expr.callee?.type === 'Identifier' || expr.callee?.type === 'RefRead')
         && ctx.currentTypeEnv?.get(expr.callee.name) === 'Actor') {
-      return `BvObject.pack([await ${genSendNew(ctx, expr.args, genExpr(ctx, expr.callee))}])`;
+      return `BvObject.pack([await ${genSendNew(ctx, expr.args, genExpr(ctx, expr.callee), expr)}])`;
     }
     // If callee is a local variable, it may hold a string label (lambda) or closure at runtime
     if (expr.callee?.type === 'Identifier') {
@@ -1074,8 +1080,8 @@ export function genExpr(ctx, expr) {
         const argVals = positional.map(a => genExpr(ctx, a.expr)).join(', ');
         const op = positional.length ? `[[${argVals}], _bv_sel(${addr})]` : `_bv_sel(${addr})`;
         return ref.discipline === 'silent'
-          ? `this.#fire(${op}, ${addr})`
-          : `this.#send(${op}, ${addr})`;
+          ? `this.#fire(${op}, ${addr}${sendTail(expr)})`
+          : `this.#send(${op}, ${addr}${sendTail(expr)})`;
       }
     }
     // A message to an address the front end worked out (src/opre.js): a dependency,
@@ -1092,8 +1098,8 @@ export function genExpr(ctx, expr) {
         : `(${genExpr(ctx, opreRoot(expr))} + ${JSON.stringify(':' + joinAddress(address.path))})`;
       const method = JSON.stringify(wireOp);
       const send = (op, ty) => {
-        if (expr.method.endsWith('.') || expr.launched) return `this.#fire(${op}, ${to}${ty ? `, ${ty}` : ''})`;
-        return `this.#send(${op}, ${to}${ty ? `, ${ty}` : ''})`;
+        if (expr.method.endsWith('.') || expr.launched) return `this.#fire(${op}, ${to}${sendTail(expr, ty)})`;
+        return `this.#send(${op}, ${to}${sendTail(expr, ty)})`;
       };
       if (positional.length === 0 && named.length === 0) return send(method);
       const { posVals, namedFields, posTy, namedTy } = genArgSlots(ctx, positional, named);
@@ -1133,7 +1139,7 @@ export function genExpr(ctx, expr) {
       const op = positional.length && named.length ? `[[${posVals}, {${namedFields}}], ${wireMethod}]`
         : named.length ? `[[{${namedFields}}], ${wireMethod}]` : positional.length ? `[[${posVals}], ${wireMethod}]` : wireMethod;
       const to = JSON.stringify(joinAddress([..._opre_split_tokens(classMember.service), classMember.remote]));
-      return expr.method.endsWith('.') || expr.launched ? `this.#fire(${op}, ${to})` : `this.#send(${op}, ${to})`;
+      return expr.method.endsWith('.') || expr.launched ? `this.#fire(${op}, ${to}${sendTail(expr)})` : `this.#send(${op}, ${to}${sendTail(expr)})`;
     }
     const isRemote = dotObjName && ctx.remoteInstanceVars.has(dotObjName);
     const isChild = !isRemote && (expr.object.type === 'RefRead' ||
@@ -1195,7 +1201,7 @@ export function genExpr(ctx, expr) {
           op = `[[${posVals}], ${JSON.stringify(method)}]`;
         }
       }
-      return expr.method.endsWith('.') || expr.launched ? `this.#fire(${op}, ${to})` : `this.#send(${op}, ${to})`;
+      return expr.method.endsWith('.') || expr.launched ? `this.#fire(${op}, ${to}${sendTail(expr)})` : `this.#send(${op}, ${to}${sendTail(expr)})`;
     }
     // Any other receiver is a value holding an actor or its address (a local, a
     // lambda param from `over(peers) |p|`, a cell): send to whatever it holds.
@@ -1246,8 +1252,8 @@ export function genExpr(ctx, expr) {
       if (ref && ref.discipline !== 'value') {
         const addr = `${genExpr(ctx, expr.object)}[${JSON.stringify(ref.field)}]`;
         return ref.discipline === 'silent'
-          ? `this.#fire(_bv_sel(${addr}), ${addr})`
-          : `this.#send(_bv_sel(${addr}), ${addr})`;
+          ? `this.#fire(_bv_sel(${addr}), ${addr}${sendTail(expr)})`
+          : `this.#send(_bv_sel(${addr}), ${addr}${sendTail(expr)})`;
       }
     }
     // Bare field read on a child actor: c.val → this.#childSend(c, "val")
@@ -1539,9 +1545,9 @@ export function genNewArgs(ctx, args) {
 }
 
 // The call that sends a #new and waits for the new actor's address.
-export function genSendNew(ctx, args, to) {
+export function genSendNew(ctx, args, to, node) {
   const { payload, ty } = genNewArgs(ctx, args);
-  return `this.#sendNew(${payload ?? 'undefined'}, ${to}${ty ? `, ${ty}` : ''})`;
+  return `this.#sendNew(${payload ?? 'undefined'}, ${to}${sendTail(node, ty)})`;
 }
 
 export function genTyBody(ctx, fields, typeEnv) {

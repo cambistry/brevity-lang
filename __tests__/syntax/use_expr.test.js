@@ -41,7 +41,7 @@ describe('use("…") — calls reach the dependency', () => {
   it('through a destructure in a function body', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'viaDestructure', from: 'c' } },
-      { output: { id: '1', op: 'n', to: './svc' } },
+      { output: { id: '1', op: 'n', to: './svc', from: ':viaDestructure' } },
       { input: { id: '1', re: [7], ty: ['Integer'], from: './svc' } },
       { output: { id: '1', re: [7], ty: ['Integer'], to: 'c' } },
     );
@@ -50,7 +50,7 @@ describe('use("…") — calls reach the dependency', () => {
   it('through an alias in a function body', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'viaAlias', from: 'c' } },
-      { output: { id: '1', op: 'n', to: './svc' } },
+      { output: { id: '1', op: 'n', to: './svc', from: ':viaAlias' } },
       { input: { id: '1', re: [8], ty: ['Integer'], from: './svc' } },
       { output: { id: '1', re: [8], ty: ['Integer'], to: 'c' } },
     );
@@ -59,7 +59,7 @@ describe('use("…") — calls reach the dependency', () => {
   it('used directly', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'direct', from: 'c' } },
-      { output: { id: '1', op: 'n', to: './svc' } },
+      { output: { id: '1', op: 'n', to: './svc', from: ':direct' } },
       { input: { id: '1', re: [9], ty: ['Integer'], from: './svc' } },
       { output: { id: '1', re: [9], ty: ['Integer'], to: 'c' } },
     );

@@ -1,3 +1,4 @@
+import { sendFromOf, hasSendScope } from '../send_scopes.js';
 // statements.js — Statement generation for Rust codegen
 import { nextLambdaNumber } from '../lambda_numbers.js';
 import { selfSlotTag } from '../../actor_values.js';
@@ -24,7 +25,7 @@ import {
   genRustCondition, isRustGuardIf, buildRustGuardChainExpr, inRustBranchScope, genRustBranchBind,
   refFieldInvocationRust, refAddrExpr,
   rustNewOpInserts,
-  isOpreAddressed, rustOpreTo, wireOpOf } from './expressions.js';
+  isOpreAddressed, rustOpreTo, wireOpOf, rustFrom } from './expressions.js';
 
 function genRustDefaultExpr(param, typeEnv) {
   let expr = genRustExpr(param.defaultValue, typeEnv);
@@ -41,7 +42,7 @@ function genRustAsSend(varName, typeName, targetExpr, I, lines) {
   lines.push(`${I}    let send_id = seq.to_string();`);
   lines.push(`${I}    let mut send_msg = Map::new();`);
   lines.push(`${I}    send_msg.insert("id".to_string(), json!(send_id.clone()));`);
-  lines.push(`${I}    send_msg.insert("op".to_string(), json!(["${typeText(typeName, G.ctx.depAliases)}", "$as"]));`);
+  lines.push(`${I}    send_msg.insert("op".to_string(), json!(["${typeText(typeName, G.ctx.depAliases)}", "$as"]));${rustFrom('send_msg')}`);
   lines.push(`${I}    send_msg.insert("to".to_string(), json!(${targetExpr}));`);
   lines.push(`${I}    self.bv_send(Value::Object(send_msg));`);
   lines.push(`${I}    let _re = self.await_response(&send_id);`);
@@ -74,7 +75,7 @@ function handleTypedAssign_DepServiceRef(s, I, lines) {
     lines.push(`${I}    let send_id = seq.to_string();`);
     lines.push(`${I}    let mut send_msg = Map::new();`);
     lines.push(`${I}    send_msg.insert("id".to_string(), json!(send_id.clone()));`);
-    lines.push(`${I}    send_msg.insert("op".to_string(), json!(${method}));`);
+    lines.push(`${I}    send_msg.insert("op".to_string(), json!(${method}));${rustFrom('send_msg')}`);
     lines.push(`${I}    send_msg.insert("to".to_string(), json!(${to}));`);
     lines.push(`${I}    self.bv_send(Value::Object(send_msg));`);
     lines.push(`${I}    let _re = self.await_response(&send_id);`);
@@ -705,6 +706,9 @@ function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines) {
           const bsVal = substituteCaptures(bs.value, tracked.captures);
           if (bs.typeNameEnc === 'Object' && bsVal.type === 'FunctionCallExpr') {
             blockLines.push(`${I}    let ${bs.name} = ${genRustFnCallExpr(bsVal, typeEnv)};`);
+          } else if (bsVal.type === 'DotCallExpr' || bsVal.type === 'DotAccessExpr') {
+            // A call on another actor waits for its reply, whose one value takes the bind's type.
+            blockLines.push(`${I}    let ${bs.name}: ${rustType(bs.typeNameEnc)} = ${convertFromValue(`BvObject::pack(&(${genRustExpr(bsVal, typeEnv)})).one()`, bs.typeNameEnc)};`);
           } else {
             blockLines.push(`${I}    let ${bs.name}: ${rustType(bs.typeNameEnc)} = ${genRustExpr(bsVal, typeEnv)};`);
           }
@@ -903,7 +907,7 @@ function handleTypedAssign_RefFieldCall(s, typeEnv, I, lines) {
   lines.push(`${I}    let send_id = seq.to_string();`);
   lines.push(`${I}    let mut send_msg = Map::new();`);
   lines.push(`${I}    send_msg.insert("id".to_string(), json!(send_id.clone()));`);
-  lines.push(`${I}    send_msg.insert("op".to_string(), ${opExpr});`);
+  lines.push(`${I}    send_msg.insert("op".to_string(), ${opExpr});${rustFrom('send_msg')}`);
   lines.push(`${I}    send_msg.insert("to".to_string(), json!(_addr));`);
   lines.push(`${I}    self.bv_send(Value::Object(send_msg));`);
   lines.push(`${I}    let _re = self.await_response(&send_id);`);
@@ -982,7 +986,7 @@ function genRustMemberCallAwait(call, typeEnv, I, lines) {
   lines.push(`${I}    let send_id = seq.to_string();`);
   lines.push(`${I}    let mut send_msg = Map::new();`);
   lines.push(`${I}    send_msg.insert("id".to_string(), json!(send_id.clone()));`);
-  lines.push(`${I}    send_msg.insert("op".to_string(), ${opExpr});`);
+  lines.push(`${I}    send_msg.insert("op".to_string(), ${opExpr});${rustFrom('send_msg')}`);
   lines.push(`${I}    send_msg.insert("to".to_string(), json!(${to}));`);
   lines.push(`${I}    self.bv_send(Value::Object(send_msg));`);
   lines.push(`${I}    self.await_response(&send_id)`);
@@ -1360,7 +1364,7 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
           lines.push(`${I}    let send_id = seq.to_string();`);
           lines.push(`${I}    let mut send_msg = Map::new();`);
           lines.push(`${I}    send_msg.insert("id".to_string(), json!(send_id.clone()));`);
-          lines.push(`${I}    send_msg.insert("op".to_string(), ${opJson});`);
+          lines.push(`${I}    send_msg.insert("op".to_string(), ${opJson});${rustFrom('send_msg')}`);
           lines.push(`${I}    send_msg.insert("to".to_string(), json!(_addr));`);
           lines.push(`${I}    self.bv_send(Value::Object(send_msg));`);
           lines.push(`${I}    send_id`);
@@ -1578,7 +1582,7 @@ function genRustDepConstructorAsAssign(s, typeEnv, I, lines) {
   lines.push(`${I}    let as_id = seq2.to_string();`);
   lines.push(`${I}    let mut as_msg = Map::new();`);
   lines.push(`${I}    as_msg.insert("id".to_string(), json!(as_id.clone()));`);
-  lines.push(`${I}    as_msg.insert("op".to_string(), json!(["${typeText(s.typeNameEnc, G.ctx.depAliases)}", "$as"]));`);
+  lines.push(`${I}    as_msg.insert("op".to_string(), json!(["${typeText(s.typeNameEnc, G.ctx.depAliases)}", "$as"]));${rustFrom('as_msg')}`);
   lines.push(`${I}    as_msg.insert("to".to_string(), json!(bv_addr_to(addr.as_str().unwrap_or(""))));`);
   lines.push(`${I}    let _ = self.binding.send(Value::Object(as_msg));`);
   lines.push(`${I}    let _re = self.await_response(&as_id);`);
@@ -1866,7 +1870,7 @@ function genRustRemoteDotCallAwait(expr, typeEnv, I, lines) {
       lines.push(`${I}    let send_id = seq.to_string();`);
       lines.push(`${I}    let mut send_msg = Map::new();`);
       lines.push(`${I}    send_msg.insert("id".to_string(), json!(send_id.clone()));`);
-      lines.push(`${I}    send_msg.insert("op".to_string(), ${opJson});`);
+      lines.push(`${I}    send_msg.insert("op".to_string(), ${opJson});${rustFrom('send_msg')}`);
       lines.push(`${I}    send_msg.insert("to".to_string(), json!(${to}));`);
       if (!isRemoteInst && (positional.length > 0 || named.length > 0)) {
         // A union or `Anything` arg is tagged from its value, read again only when it is a name.
@@ -1923,7 +1927,7 @@ function genRustActorSet(s, typeEnv, sCtx) {
         let seq = self.send_seq.get(); self.send_seq.set(seq + 1);
         let mut send_msg = Map::new();
         send_msg.insert("id".to_string(), json!(seq.to_string()));
-        send_msg.insert("op".to_string(), json!([[_v.clone()], "${wireOp}"]));
+        send_msg.insert("op".to_string(), json!([[_v.clone()], "${wireOp}"]));${rustFrom('send_msg')}
         send_msg.insert("to".to_string(), _to);
         send_msg.insert("ty".to_string(), json!([[${rustSlotTag(t, '_v')}]]));
         self.bv_send(Value::Object(send_msg)); }`;
@@ -2074,8 +2078,11 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
   const savedMakeRetExpr = G.ctx.makeRetExpr;
   G.ctx.makeRetExpr = makeRetExpr;
 
+  // Each statement is sent from its own scope (src/codegen/send_scopes.js).
+  const savedSendFrom = G.ctx.sendFrom;
   for (let i = 0; i < body.length; i++) {
     const s = body[i];
+    if (hasSendScope(s)) G.ctx.sendFrom = sendFromOf(s);
 
     // Emit capture points for fnDefs defined at this index
     if (capturePoints.has(i)) {
@@ -2486,7 +2493,7 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
         const toFieldStr = joinAddress([G.ctx.depSource(s.objectName), toSelector]);
         lines.push(`${I}{`);
         lines.push(`${I}    let mut set_msg = Map::new();`);
-        lines.push(`${I}    set_msg.insert("op".to_string(), Value::Array(vec![Value::Array(vec![${valAsValue}]), json!("$set")]));`);
+        lines.push(`${I}    set_msg.insert("op".to_string(), Value::Array(vec![Value::Array(vec![${valAsValue}]), json!("$set")]));${rustFrom('set_msg')}`);
         lines.push(`${I}    set_msg.insert("to".to_string(), json!(${JSON.stringify(toFieldStr)}));${tyPart}`);
         lines.push(`${I}    self.bv_send(Value::Object(set_msg));`);
         lines.push(`${I}}`);
@@ -2743,7 +2750,7 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
           lines.push(`${I}    self.sub_slots.insert(format!("{}", sub_id), json!(${slot}));`);
           lines.push(`${I}    let mut sub_msg = Map::new();`);
           lines.push(`${I}    sub_msg.insert("id".to_string(), json!(sub_id));`);
-          lines.push(`${I}    sub_msg.insert("op".to_string(), ${wireOpExpr});`);
+          lines.push(`${I}    sub_msg.insert("op".to_string(), ${wireOpExpr});${rustFrom('sub_msg')}`);
           lines.push(`${I}    sub_msg.insert("to".to_string(), json!(${JSON.stringify(toFieldStr)}));`);
           if (tyExpr) lines.push(`${I}    sub_msg.insert("ty".to_string(), ${tyExpr});`);
           lines.push(`${I}    self.bv_send(Value::Object(sub_msg));`);
@@ -2760,7 +2767,7 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
           lines.push(`${I}    let _at = ${addr}.as_str().unwrap_or("").to_string();`);
           lines.push(`${I}    let mut sub_msg = Map::new();`);
           lines.push(`${I}    sub_msg.insert("id".to_string(), json!(sub_id));`);
-          lines.push(`${I}    sub_msg.insert("op".to_string(), ${wireOpExpr});`);
+          lines.push(`${I}    sub_msg.insert("op".to_string(), ${wireOpExpr});${rustFrom('sub_msg')}`);
           lines.push(`${I}    sub_msg.insert("to".to_string(), json!(format!("{}{}", _at, ${JSON.stringify(joinAddress([null, toSelector]))})));`);
           if (tyExpr) lines.push(`${I}    sub_msg.insert("ty".to_string(), ${tyExpr});`);
           lines.push(`${I}    self.bv_send(Value::Object(sub_msg));`);
@@ -2942,6 +2949,7 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
   }
   G.ctx._lambdaStartIdx = savedLambdaStartIdx;
   G.ctx.makeRetExpr = savedMakeRetExpr;
+  G.ctx.sendFrom = savedSendFrom;
   return lines.join('\n');
 }
 

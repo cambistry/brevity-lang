@@ -16,7 +16,7 @@ const N = '{ n () -> (Integer) }';
 
 const call = (k, reply) => [
   { input: { id: '1', op: 'get', from: 'c' } },
-  { output: { id: '1', op: 'n', to: './svc' } },
+  { output: { id: '1', op: 'n', to: './svc', from: ':get' } },
   { input: { id: '1', re: [reply], ty: ['Integer'], from: './svc' } },
   { output: { id: '1', re: [reply + k], ty: ['Integer'], to: 'c' } },
 ];
@@ -92,8 +92,8 @@ use Svc = "./svc" as ${N}
   it('each instance calls the dependency itself, and gets its own reply', async () => {
     const one = await createActor(source, { constructorArgs: [1] });
     const two = await createActor(source, { constructorArgs: [2] });
-    await expectActorBehavior(one, { input: { id: '1', op: 'get', from: 'c' } }, { output: { id: '1', op: 'n', to: './svc' } });
-    await expectActorBehavior(two, { input: { id: '1', op: 'get', from: 'c' } }, { output: { id: '1', op: 'n', to: './svc' } });
+    await expectActorBehavior(one, { input: { id: '1', op: 'get', from: 'c' } }, { output: { id: '1', op: 'n', to: './svc', from: ':get' } });
+    await expectActorBehavior(two, { input: { id: '1', op: 'get', from: 'c' } }, { output: { id: '1', op: 'n', to: './svc', from: ':get' } });
     await expectActorBehavior(two,
       { input: { id: '1', re: [20], ty: ['Integer'], from: './svc' } },
       { output: { id: '1', re: [22], ty: ['Integer'], to: 'c' } },

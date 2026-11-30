@@ -1,3 +1,4 @@
+import { sendFromOf, hasSendScope } from '../send_scopes.js';
 // ── Statement codegen for Erlang ─────────────────────────────────────────────
 
 import { nextLambdaNumber } from '../lambda_numbers.js';
@@ -43,6 +44,7 @@ import {
   refFieldInvocationErl,
   genExprScalar,
   isOpreAddressed,
+  erlFrom,
 } from './expressions.js';
 
 // Subscribe call-site codegen. `c.field.subscribe |v| { body }` emits:
@@ -208,7 +210,7 @@ function genSubscribeCallStmt(ctx, expr, _typeEnv, _sCtx, I, outLines) {
     // Remote wire: bare verb in op, the dependency's source and the selector as `to`.
     const tyField = tyExpr ? `, <<"ty">> => ${tyExpr}` : '';
     const toBin = erlString(joinAddress([ctx.depSource(objectName), toSelector]));
-    outLines.push(`${I}${V('Sub_msg_')} = #{<<"id">> => ${V('Sub_id_')}, <<"op">> => ${wireOpExpr}, <<"to">> => ${toBin}${tyField}},`);
+    outLines.push(`${I}${V('Sub_msg_')} = #{<<"id">> => ${V('Sub_id_')}, <<"op">> => ${wireOpExpr}, <<"to">> => ${toBin}${tyField}${erlFrom(ctx)}},`);
     outLines.push(`${I}io:put_chars([json_encode(bv_reply_from_(${V('Sub_msg_')})), $\\n]),`);
   } else if (target.heldRemote) {
     // An actor of a class from another file, by the address a name holds
@@ -216,7 +218,7 @@ function genSubscribeCallStmt(ctx, expr, _typeEnv, _sCtx, I, outLines) {
     const tyField = tyExpr ? `, <<"ty">> => ${tyExpr}` : '';
     const addr = genExpr(ctx, target.object, _typeEnv, _sCtx);
     outLines.push(`${I}${V('Sub_to_')} = <<(${addr})/binary, ${erlString(joinAddress([null, toSelector]))}/binary>>,`);
-    outLines.push(`${I}${V('Sub_msg_')} = #{<<"id">> => ${V('Sub_id_')}, <<"op">> => ${wireOpExpr}, <<"to">> => ${V('Sub_to_')}${tyField}},`);
+    outLines.push(`${I}${V('Sub_msg_')} = #{<<"id">> => ${V('Sub_id_')}, <<"op">> => ${wireOpExpr}, <<"to">> => ${V('Sub_to_')}${tyField}${erlFrom(ctx)}},`);
     outLines.push(`${I}io:put_chars([json_encode(bv_reply_from_(${V('Sub_msg_')})), $\\n]),`);
   } else if (childActorType || _sCtx?.selfSpawnedRefs?.has(objectName)) {
     // Instance process: subscribe there; its later notifications come back
@@ -249,7 +251,7 @@ function genErlDepConstructorAssign(ctx, s, varName, typeEnv, stmtCtx, I, lines)
   lines.push(`${I}New_seq_${seq} = bv_next_seq_(),`);
   lines.push(`${I}New_id_${seq} = integer_to_binary(New_seq_${seq}),`);
   const toBare = toExpr.startsWith('<<"') ? toExpr : `bv_to_addr_(${toExpr})`;
-  lines.push(`${I}New_msg_${seq} = #{<<"id">> => New_id_${seq}, ${erlNewOpEntries(ctx, s.value.args, typeEnv, stmtCtx)}, <<"to">> => ${toBare}},`);
+  lines.push(`${I}New_msg_${seq} = #{<<"id">> => New_id_${seq}, ${erlNewOpEntries(ctx, s.value.args, typeEnv, stmtCtx)}, <<"to">> => ${toBare}${erlFrom(ctx)}},`);
   lines.push(`${I}io:put_chars([json_encode(bv_reply_from_(New_msg_${seq})), $\n]),`);
   lines.push(`${I}${varName} = await_new_response_(New_id_${seq}),`);
 }
@@ -261,7 +263,7 @@ function genErlAsSend(ctx, varName, type, target, I, lines) {
   lines.push(`${I}${v.id} = integer_to_binary(${v.seq}),`);
   // `to` is bare: an address value held in a cell or local loses its brackets.
   const to = target.startsWith('<<"') ? target : `bv_to_addr_(${target})`;
-  lines.push(`${I}${v.msg} = #{<<"id">> => ${v.id}, <<"op">> => [${erlString(typeText(type, ctx.depAliases))}, <<"$as">>], <<"to">> => ${to}},`);
+  lines.push(`${I}${v.msg} = #{<<"id">> => ${v.id}, <<"op">> => [${erlString(typeText(type, ctx.depAliases))}, <<"$as">>], <<"to">> => ${to}${erlFrom(ctx)}},`);
   lines.push(`${I}io:put_chars([json_encode(bv_reply_from_(${v.msg})), $\n]),`);
   lines.push(`${I}${varName} = hd(await_response_(${v.id})),`);
 }
@@ -272,7 +274,7 @@ function genErlDepConstructorAsAssign(ctx, s, varName, typeEnv, stmtCtx, I, line
   const seq = ctx.sendCounter++;
   lines.push(`${I}New_seq_${seq} = bv_next_seq_(),`);
   lines.push(`${I}New_id_${seq} = integer_to_binary(New_seq_${seq}),`);
-  lines.push(`${I}New_msg_${seq} = #{<<"id">> => New_id_${seq}, ${erlNewOpEntries(ctx, s.value.args, typeEnv, stmtCtx)}, <<"to">> => ${erlString(targetName)}},`);
+  lines.push(`${I}New_msg_${seq} = #{<<"id">> => New_id_${seq}, ${erlNewOpEntries(ctx, s.value.args, typeEnv, stmtCtx)}, <<"to">> => ${erlString(targetName)}${erlFrom(ctx)}},`);
   lines.push(`${I}io:put_chars([json_encode(bv_reply_from_(New_msg_${seq})), $\n]),`);
   lines.push(`${I}New_addr_${seq} = await_new_response_(New_id_${seq}),`);
   genErlAsSend(ctx, varName, s.typeNameEnc, `New_addr_${seq}`, I, lines);
@@ -298,8 +300,11 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
     }
   }
 
+  // Each statement is sent from its own scope (src/codegen/send_scopes.js).
+  const savedSendFrom = ctx.sendFrom;
   for (let i = 0; i < body.length; i++) {
     const s = body[i];
+    if (hasSendScope(s)) ctx.sendFrom = sendFromOf(s);
     const stmtIdx = sCtx.inBranch ? sCtx.stmtIdx + i : i;
     // A bind's value reads the names before it, so `r = r + 1` sees the old `r`.
     // A function may name itself.
@@ -412,7 +417,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
           const v = erlSendVars(ctx);
           lines.push(`${I}${v.seq} = bv_next_seq_(),`);
           lines.push(`${I}${v.id} = integer_to_binary(${v.seq}),`);
-          lines.push(`${I}${v.msg} = #{<<"id">> => ${v.id}, <<"op">> => ${method}, <<"to">> => ${to}},`);
+          lines.push(`${I}${v.msg} = #{<<"id">> => ${v.id}, <<"op">> => ${method}, <<"to">> => ${to}${erlFrom(ctx)}},`);
           lines.push(`${I}io:put_chars([json_encode(bv_reply_from_(${v.msg})), $\n]),`);
           lines.push(`${I}${varName} = bv_object_one(bv_object_pack(await_response_(${v.id}))),`);
           continue;
@@ -830,7 +835,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
           ? `, <<"ty">> => [[${hintTag}]]`
           : '';
         const toBin = erlString(joinAddress([ctx.depSource(s.objectName), toSelector]));
-        lines.push(`${I}Set_msg_ = #{<<"op">> => [[${val}], <<"$set">>], <<"to">> => ${toBin}${tyField}},`);
+        lines.push(`${I}Set_msg_ = #{<<"op">> => [[${val}], <<"$set">>], <<"to">> => ${toBin}${tyField}${erlFrom(ctx)}},`);
         lines.push(`${I}io:put_chars([json_encode(bv_reply_from_(Set_msg_)), $\\n]),`);
       }
     }
@@ -861,6 +866,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
   }
 
   ctx._lambdaStartIdx = savedLambdaStartIdx;
+  ctx.sendFrom = savedSendFrom;
   return lines;
 }
 
@@ -1221,7 +1227,7 @@ function genErlMemberCallAwait(ctx, call, typeEnv, sCtx, I, lines) {
   const v = erlSendVars(ctx);
   lines.push(`${I}${v.seq} = bv_next_seq_(),`);
   lines.push(`${I}${v.id} = integer_to_binary(${v.seq}),`);
-  lines.push(`${I}${v.msg} = #{<<"id">> => ${v.id}, <<"op">> => ${opExpr}, <<"to">> => ${to}},`);
+  lines.push(`${I}${v.msg} = #{<<"id">> => ${v.id}, <<"op">> => ${opExpr}, <<"to">> => ${to}${erlFrom(ctx)}},`);
   lines.push(`${I}io:put_chars([json_encode(bv_reply_from_(${v.msg})), $\n]),`);
   const reVar = v.seq.replace('Send_seq_', 'Dre_');
   lines.push(`${I}${reVar} = await_response_(${v.id}),`);

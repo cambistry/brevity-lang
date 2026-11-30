@@ -24,7 +24,7 @@ describe('external send', () => {
   it('fires outgoing message for DotCallExpr', async () => {
     await expectBehavior(script,
       { input: { id: '42', op: [[{ url: 'http://example.com' }], 'call_remote_fire.'], from: 'caller', 'ty': [[{ url: 'Text' }]] } },
-      { output: { id: '1', op: [[{ url: 'http://example.com' }], 'get.'], to: 'Remote', 'ty': [[{ url: 'Text' }]] } },
+      { output: { id: '1', op: [[{ url: 'http://example.com' }], 'get.'], to: 'Remote', 'ty': [[{ url: 'Text' }]], from: ':call_remote_fire.' } },
     );
   });
 

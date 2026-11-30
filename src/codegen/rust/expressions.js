@@ -1,3 +1,4 @@
+import { sendFromOf, hasSendScope } from '../send_scopes.js';
 import { nextLambdaNumber } from '../lambda_numbers.js';
 import { isSendOperand } from '../send_operands.js';
 // expressions.js — Expression generation for Rust codegen
@@ -127,8 +128,8 @@ export function rustNewArgs(args, typeEnv, eCtx) {
 // No args, the op is bare `$new`.
 export function rustNewOpInserts(args, typeEnv, eCtx, msg = 'send_msg') {
   const { payload, ty } = rustNewArgs(args, typeEnv, eCtx);
-  if (payload === null) return `${msg}.insert("op".to_string(), json!("$new"));`;
-  return `${msg}.insert("op".to_string(), Value::Array(vec![${payload}, json!("$new")]));${ty ? ` ${msg}.insert("ty".to_string(), ${ty});` : ''}`;
+  if (payload === null) return `${msg}.insert("op".to_string(), json!("$new"));${rustFrom(msg)}`;
+  return `${msg}.insert("op".to_string(), Value::Array(vec![${payload}, json!("$new")]));${rustFrom(msg)}${ty ? ` ${msg}.insert("ty".to_string(), ${ty});` : ''}`;
 }
 
 function rustLambdaWireRef(fnNode) {
@@ -229,7 +230,22 @@ function genRustLabelExitLoop(expr, typeEnv, eCtx) {
 // The sends genRustExpr is converting as operands, so it generates each one's own code once.
 const SENDS_CONVERTING = new Set();
 
+// The scope a request is sent from (src/codegen/send_scopes.js): the node's, as
+// it's generated, or the enclosing one's for a node made in codegen.
 function genRustExpr(expr, typeEnv, eCtx) {
+  const saved = G.ctx.sendFrom;
+  if (hasSendScope(expr)) G.ctx.sendFrom = sendFromOf(expr);
+  try { return genRustExprBody(expr, typeEnv, eCtx); } finally { G.ctx.sendFrom = saved; }
+}
+
+// A request's `from`, inserted into the message being built: the scope it's sent
+// from, or nothing for the actor's own code.
+export function rustFrom(msg) {
+  const from = G.ctx.sendFrom;
+  return from === undefined ? '' : ` ${msg}.insert("from".to_string(), json!(${JSON.stringify(from)}));`;
+}
+
+function genRustExprBody(expr, typeEnv, eCtx) {
   // A send as an operand gives its reply's value, as the type its function replies
   // (src/codegen/send_operands.js, src/call_types.js).
   if (expr && isSendOperand(expr) && !SENDS_CONVERTING.has(expr) && expr.resultTypeEnc !== undefined && rustType(expr.resultTypeEnc) !== 'Value') {
@@ -333,7 +349,7 @@ function genRustExpr(expr, typeEnv, eCtx) {
         ${attrs}
         let mut send_msg = Map::new();
         send_msg.insert("id".to_string(), json!(seq.to_string()));
-        send_msg.insert("op".to_string(), Value::Array(vec![Value::Array(vec![Value::Object(_payload)]), json!("$new")]));
+        send_msg.insert("op".to_string(), Value::Array(vec![Value::Array(vec![Value::Object(_payload)]), json!("$new")]));${rustFrom('send_msg')}
         send_msg.insert("to".to_string(), json!(${JSON.stringify(rustDomHostAddr(dc.tag))}));
         self.bv_send(Value::Object(send_msg));
         Value::Null
@@ -743,7 +759,7 @@ ${subRegLines.join('\n')}
         self.send_seq.set(seq + 1);
         let mut send_msg = Map::new();
         send_msg.insert("id".to_string(), json!(seq.to_string()));
-        send_msg.insert("op".to_string(), ${opExpr});
+        send_msg.insert("op".to_string(), ${opExpr});${rustFrom('send_msg')}
         send_msg.insert("to".to_string(), json!(${to}));
         self.bv_send(Value::Object(send_msg));
         Value::Null
@@ -866,7 +882,7 @@ ${subRegLines.join('\n')}
             let seq = self.send_seq.get(); self.send_seq.set(seq + 1);
             let mut send_msg = Map::new();
             send_msg.insert("id".to_string(), json!(seq.to_string()));
-            send_msg.insert("op".to_string(), ${opExpr});
+            send_msg.insert("op".to_string(), ${opExpr});${rustFrom('send_msg')}
             send_msg.insert("to".to_string(), json!(_addr));
             self.bv_send(Value::Object(send_msg));
             Value::Null
@@ -1028,7 +1044,7 @@ ${subRegLines.join('\n')}
         self.send_seq.set(seq + 1);
         let mut send_msg = Map::new();
         send_msg.insert("id".to_string(), json!(seq.to_string()));
-        send_msg.insert("op".to_string(), ${opExpr});
+        send_msg.insert("op".to_string(), ${opExpr});${rustFrom('send_msg')}
         send_msg.insert("to".to_string(), json!(${to}));
         self.bv_send(Value::Object(send_msg));
         ${awaitUnlessSilent('seq.to_string()')}
@@ -1076,7 +1092,7 @@ ${subRegLines.join('\n')}
         self.send_seq.set(seq + 1);
         let mut send_msg = Map::new();
         send_msg.insert("id".to_string(), json!(seq.to_string()));
-        send_msg.insert("op".to_string(), json!(${method}));
+        send_msg.insert("op".to_string(), json!(${method}));${rustFrom('send_msg')}
         send_msg.insert("to".to_string(), json!(${to}));
         self.bv_send(Value::Object(send_msg));
         ${awaitUnlessSilent('seq.to_string()')}
@@ -1124,7 +1140,7 @@ ${subRegLines.join('\n')}
         let send_id = seq.to_string();
         let mut send_msg = Map::new();
         send_msg.insert("id".to_string(), json!(send_id));
-        send_msg.insert("op".to_string(), ${opExpr});
+        send_msg.insert("op".to_string(), ${opExpr});${rustFrom('send_msg')}
         send_msg.insert("to".to_string(), json!(${to}));
         send_msg.insert("ty".to_string(), ${tyExpr});
         self.bv_send(Value::Object(send_msg));
@@ -1529,7 +1545,7 @@ ${subRegLines.join('\n')}
         let seq = self.send_seq.get(); self.send_seq.set(seq + 1);
         let mut send_msg = Map::new();
         send_msg.insert("id".to_string(), json!(seq.to_string()));
-        send_msg.insert("op".to_string(), json!(bv_sel(&_addr)));
+        send_msg.insert("op".to_string(), json!(bv_sel(&_addr)));${rustFrom('send_msg')}
         send_msg.insert("to".to_string(), json!(_addr));
         self.bv_send(Value::Object(send_msg));
         Value::Null

@@ -1,4 +1,5 @@
 import { inspectableFunctions, fnSignatureForm, fnAddress, fnKey } from '../fn_signature.js';
+import { markSendScopes } from '../send_scopes.js';
 import { markSendOperands } from '../send_operands.js';
 import { dependencyAddressing } from '../dep_address.js';
 import { buildTypeTable, registryEntries } from '../type_table.js';
@@ -821,7 +822,7 @@ function genClass(ctx, actor, exportKw, remotes = null) {
       const calleeName = s.value.callee.name;
       const targetName = ctx.constructorCoercions.get(calleeName) || ctx.depAddress(calleeName);
       ctx.remoteInstanceVars.add(s.name);
-      return `    ${genSendNew(ctx, s.value.args, JSON.stringify(targetName))}.then(addr => { this.#${stateKey(s.name)} = addr; });`;
+      return `    ${genSendNew(ctx, s.value.args, JSON.stringify(targetName), s.value)}.then(addr => { this.#${stateKey(s.name)} = addr; });`;
     }
     if (s.type === 'ExprStatement') {
       if (s.expr?.type === 'SubscribeCall') {
@@ -1111,7 +1112,7 @@ function genClass(ctx, actor, exportKw, remotes = null) {
   // the wire's, so the ids we post run 1, 2, 3, … on every target.
   #localId = 0${publishesClasses ? `\n  #_instances = new Map()\n  #_layerOwner = new Map()\n  #_instanceSeq = new Map()\n  #_addrOf = new Map()\n  #_tyOf = new Map()\n  #_classes = new Map([${ownClasses.map(a => `[${a.name}, ${JSON.stringify(sites.get(a.name))}]`).join(', ')}])` : ''}
   #_remoteRoutes = null
-  #_lift = null${hasDeferred ? '\n  #_pendingCells = new Map()\n  #_joins = []' : ''}${actor.spawnable ? '\n  #_starting = null' : ''}${actor.name && ctx.readsOuter ? '\n  #outer = null\n  #chain = []' : ''}${!actor.name && ctx.readsOuter ? '\n  #_outerFwd = new Map()\n  #_selfFwd = new Map()' : ''}${homeExt ? homeExt.fields : ''}${ext ? ext.fields : ''}
+  #_lift = null${hasDeferred ? '\n  #_pendingCells = new Map()\n  #_joins = []' : ''}${actor.spawnable ? '\n  #_starting = null' : ''}${actor.name && ctx.readsOuter ? '\n  #outer = null\n  #chain = []\n  #_at = null' : ''}${!actor.name && ctx.readsOuter ? '\n  #_outerFwd = new Map()\n  #_selfFwd = new Map()' : ''}${homeExt ? homeExt.fields : ''}${ext ? ext.fields : ''}
 ${fieldSection ? fieldSection + '\n' : ''}
   // A reply's \`from\` is the \`to\` its request named: by sender and id, kept for a
   // subscription's updates.
@@ -1130,7 +1131,7 @@ ${fieldSection ? fieldSection + '\n' : ''}
     } };
   }
 
-  constructor(binding) { this.#binding = this.#_withReplyFrom(binding);${actor.name ? ' this.#_encl = binding.chain?.[0] ?? null;' : ''}${actor.name && ctx.readsOuter ? ' this.#outer = binding.outer ?? null; this.#chain = binding.chain ?? (binding.outer ? [binding.outer] : []);' : ''}${ext?.base && !ext.remote ? ' this.#base = binding.base ?? null;' : ''}${ext && !ext.isBlock ? ' this.#_layerCtx = binding.layerCtx ?? null;' : ''} }
+  constructor(binding) { this.#binding = this.#_withReplyFrom(binding);${actor.name ? ' this.#_encl = binding.chain?.[0] ?? null;' : ''}${actor.name && ctx.readsOuter ? ' this.#outer = binding.outer ?? null; this.#chain = binding.chain ?? (binding.outer ? [binding.outer] : []); this.#_at = binding.at ?? null;' : ''}${ext?.base && !ext.remote ? ' this.#base = binding.base ?? null;' : ''}${ext && !ext.isBlock ? ' this.#_layerCtx = binding.layerCtx ?? null;' : ''} }
 
 ${actor.name ? `  // The actor this one's class is declared in, for its address (the file's #_publishBuilt).
   #_encl = null
@@ -1171,7 +1172,7 @@ ${actor.spawnable ? `
     return Object.hasOwn(held, addr) ? held[addr]() : null;
   }
 
-  async #send(op, to, ty) {
+  async #send(op, to, ty, from) {
     const id = String(++this.#nextId);
     // A Text arg goes on the wire escaped (_bv_text_map).
     if (ty !== undefined && Array.isArray(op) && op.length > 1) op = [_bv_text_map(op[0], ty[0], _bv_text_esc), ...op.slice(1)];
@@ -1190,11 +1191,12 @@ ${actor.spawnable ? `
       this.#pending.set(id, { resolve, reject });
       const _msg = { id, op, to };
       if (ty !== undefined) _msg['ty'] = ty;
+      if (from !== undefined) _msg['from'] = from;
       this.#out(_msg);
     });
   }
 
-  #fire(op, to, ty) {
+  #fire(op, to, ty, from) {
     // Fire-and-forget: post with no pending and no reply awaited. Used for
     // silent reference-field invocations (v.endpoint!) -- there is no reply
     // to consume, and unlike #send the caller never suspends on one.
@@ -1210,6 +1212,7 @@ ${actor.spawnable ? `
     }
     const _msg = { id, op, to };
     if (ty !== undefined) _msg['ty'] = ty;
+    if (from !== undefined) _msg['from'] = from;
     this.#out(_msg, true);
   }
 
@@ -1222,22 +1225,28 @@ ${actor.spawnable ? `
     if (typeof msg.to === 'string' && msg.to.startsWith('#<') && msg.to.endsWith('>')) msg = { ...msg, to: _opre_unbracket(msg.to) };${readsOuter ? `
     // The file actor sends it as its own, so it gets our addresses translated
     // as our parents would translate them (\`lift\`).
-    if (this.#outer) { this.#outer.receive({ ...(this.#_lift ? this.#_lift(msg) : msg), from: '__child', _route: (m) => this.receive(m), _silent: silent }); return; }` : ''}
+    // It's sent from our scope, under our address: unknown for an instance (until it has one).
+    if (this.#outer) {
+      const _asScope = this.#_at === null ? undefined : this.#_at + (msg.from ?? '');
+      this.#outer.receive({ ...(this.#_lift ? this.#_lift(msg) : msg), from: '__child', _route: (m) => this.receive(m), _silent: silent, _asScope });
+      return;
+    }` : ''}
     this.#binding.post(${!actor.name && publishesClasses ? 'this.#_wireArgs(msg)' : 'msg'});
   }
 
-  async #sendRef(op, to, ty) {
+  async #sendRef(op, to, ty, from) {
     const id = String(++this.#nextId);
     return new Promise((resolve, reject) => {
       // A reply whose \`re\` isn't a list is malformed.
       this.#_newPending.set(id, (addr) => addr === undefined ? reject(new Error("a reply's re is a list")) : resolve(addr));
       const _msg = { id, op, to };
       if (ty !== undefined) _msg['ty'] = ty;
+      if (from !== undefined) _msg['from'] = from;
       this.#out(_msg);
     });
   }
 
-  async #sendNew(args, to, ty) {
+  async #sendNew(args, to, ty, from) {
     const id = String(++this.#nextId);
     const op = args === undefined ? '$new' : [args, '$new'];
     // An actor held as a value (\`#<…>\`) answers with one: the address comes back
@@ -1251,6 +1260,7 @@ ${actor.spawnable ? `
       if (held && /^#<:/.test(to)) { this.receive({ id, op, to: _opre_unbracket(to), from: '__parent', _route: (m) => this.receive(m), ...(ty !== undefined && { ty }) }); return; }
       const _msg = { id, op, to };
       if (ty !== undefined) _msg['ty'] = ty;
+      if (from !== undefined) _msg['from'] = from;
       this.#out(_msg);
     });
   }${(!mergedActor.name && ctx.actorNames.size > 0) || ctx.wrappedChildParams.size > 0 || ctx.usesChildSend ? `
@@ -1382,7 +1392,7 @@ ${readsOuter ? `  // A read of a cell of an actor this class is declared in, \`l
   // A class block speaks for itself across the wire (\`$extend\`, a delegated call, a
   // callback): its address, under ours, is the message's \`from\` (\`_asFrom\`).
   #_outerCall(message) {
-    const { _route, _silent, from, _asFrom, id: childId, ...call } = message;
+    const { _route, _silent, from, _asFrom, _asScope, id: childId, ...call } = message;
     // Its own id, so the reply, to its address, is routed to it as it is.
     if (_asFrom) {
       // Under an id of ours, as every call a class of ours makes is; its reply, to its
@@ -1393,7 +1403,8 @@ ${readsOuter ? `  // A read of a cell of an actor this class is declared in, \`l
       return;
     }
     const id = String(++this.#nextId);
-    if (!_silent) this.#_outerFwd.set(id, { route: _route, id: childId });
+    if (!_silent) this.#_outerFwd.set(id, { route: _route, id: childId, scope: _asScope });
+    if (_asScope !== undefined) call.from = _asScope;
     this.#binding.post(${publishesClasses ? 'this.#_wireArgs({ ...call, id })' : '{ ...call, id }'});
   }
 
@@ -1589,6 +1600,14 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
       const { to: _to, ...reply } = message;
       fwd.route({ ...reply, id: fwd.id });
       return;
+    }
+    // A reply to a call a class of ours made from its scope, addressed to that scope: ours
+    // to pass back, though the scope is under an actor we publish.
+    if (!('op' in message) && typeof message.to === 'string' && this.#_outerFwd.get(message.id)?.scope === message.to) {
+      const fwd = this.#_outerFwd.get(message.id);
+      this.#_outerFwd.delete(message.id);
+      fwd.route({ ...message, id: fwd.id });
+      return;
     }` : ''}${actor.spawnable ? `
     // Still being constructed: a request waits; a reply is what construction waits on.
     if (this.#_starting && ('op' in message || message.test || message.cam)) {
@@ -1768,6 +1787,7 @@ ${ifChain}
 
 export function codegen(ast, options = {}) {
   markSendOperands(ast);
+  markSendScopes(ast);
   const ctx = createContext();
   // Wire late binding for genFunctionBodyCode
   ctx.genFunctionBodyCode = genFunctionBodyCode;

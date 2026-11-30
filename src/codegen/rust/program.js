@@ -1,3 +1,4 @@
+import { markSendScopes } from '../send_scopes.js';
 import { inspectableFunctions, fnSignatureForm, fnAddress, fnKey } from '../fn_signature.js';
 import { markSendOperands } from '../send_operands.js';
 import { hasInterface } from '../../actor_interface.js';
@@ -439,6 +440,12 @@ ${sourceArms}
       const keys = [...new Set([stateKey(a.singletonOf), ...(cls ? [`${cls}_${stateKey(a.singletonOf)}`] : [])])];
       return `            ${JSON.stringify(selfAddress(a.singletonOf))} => [${keys.map(k => JSON.stringify(k)).join(', ')}].iter().find_map(|k| self.state.get(*k).and_then(|v| v.as_str()).map(str::to_string)),\n`;
     }).join('');
+
+  // The same singletons, from the ref of the one running to its address (bv_owner_at).
+  const ownerAtArms = (allActors || [])
+    .filter(a => a.singletonOf && !a.membersOf && !publicLabel(a) && !a.enclosing)
+    .map(a => `        if [${JSON.stringify(stateKey(a.singletonOf))}].iter().any(|k| self.state.get(*k).or_else(|| self.outer_states.first().and_then(|(_, s)| s.get(*k))).and_then(|v| v.as_str()) == Some(owner)) { return Some(${JSON.stringify(selfAddress(a.singletonOf))}.to_string()); }\n`)
+    .join('');
 
   // Actor struct fields
   const structFields = ['    binding: Binding'];
@@ -1763,10 +1770,40 @@ ${(allActors || []).filter(a => a.name && G.ctx.actorInfo?.has(a.name)).map(a =>
                 Value::Object(m)
             }
             other => other,
-        };` : ''}
+        };` : ''}${G.ctx.readsOuter ? `
+        let msg = self.bv_scope_from(msg);` : ''}
         let _ = self.binding.send(msg);
     }
+${G.ctx.readsOuter ? `
+    // A request a singleton of ours sends is from its scope under its address
+    // (notes/from-names-the-sending-scope-2026-11-29.md): \`:ask\` from \`:~q\` is
+    // \`:~q:ask\`, and its own code's is \`:~q\`. An instance's address is unknown here.
+    #[allow(dead_code)]
+    fn bv_scope_from(&self, msg: Value) -> Value {
+        if self.state_owner.is_empty() { return msg; }
+        let at = match self.bv_owner_at() { Some(a) => a, None => return msg };
+        match msg {
+            Value::Object(mut m) if m.contains_key("op") => {
+                let from = match m.get("from").and_then(|v| v.as_str()) {
+                    Some(f) if f.starts_with(':') => format!("{}{}", at, f),
+                    Some(f) => f.to_string(),
+                    None => at,
+                };
+                m.insert("from".to_string(), json!(from));
+                Value::Object(m)
+            }
+            other => other,
+        }
+    }
 
+    // The address of the actor whose code is running, if it's a singleton of ours.
+    #[allow(dead_code)]
+    fn bv_owner_at(&self) -> Option<String> {
+        let owner = self.state_owner.as_str();${hasPublicSingletons ? `
+        if let Some(a) = self.addr_of.get(owner) { return Some(format!(":{}", a)); }` : ''}
+${ownerAtArms}        None
+    }
+` : ''}
     fn bv_lift(&self, msg: Value) -> Value {
         let msg = bv_bare_to(msg);${publishesClasses && G.ctx.readsOuter ? `
         let addr = match self.lift_of.get(&self.state_owner) { Some(a) => a.clone(), None => return msg };
@@ -3201,6 +3238,7 @@ ${hasDotCallAwait ? `    let mut buf = String::new();
 
 function codegenRust(ast, options = {}) {
   markSendOperands(ast);
+  markSendScopes(ast);
   lowerChains(ast);
   markExpectedTypes(ast);
   setCtx(createRustContext());

@@ -73,7 +73,7 @@ describe('a call through a sub-service', () => {
 
   it('is a call to the sub-service\'s address', async () => {
     await run('one',
-      { output: { id: '1', op: 'get', to: './svc:s' } },
+      { output: { id: '1', op: 'get', to: './svc:s', from: ':one' } },
       { input: { id: '1', re: [7], ty: ['Integer'], from: './svc:s' } },
       { output: { id: 'x', re: [7], ty: ['Integer'], to: 'c' } },
     );
@@ -81,7 +81,7 @@ describe('a call through a sub-service', () => {
 
   it('nests to any depth', async () => {
     await run('nested',
-      { output: { id: '1', op: 'ping', to: './svc:s:inner' } },
+      { output: { id: '1', op: 'ping', to: './svc:s:inner', from: ':nested' } },
       { input: { id: '1', re: [8], ty: ['Integer'], from: './svc:s:inner' } },
       { output: { id: 'x', re: [8], ty: ['Integer'], to: 'c' } },
     );
@@ -89,7 +89,7 @@ describe('a call through a sub-service', () => {
 
   it('carries its args and their types', async () => {
     await run('args',
-      { output: { id: '1', op: [[2, { by: 3 }], 'add'], ty: [['Integer', { by: 'Integer' }]], to: './svc:s' } },
+      { output: { id: '1', op: [[2, { by: 3 }], 'add'], ty: [['Integer', { by: 'Integer' }]], to: './svc:s', from: ':args' } },
       { input: { id: '1', re: [5], ty: ['Integer'], from: './svc:s' } },
       { output: { id: 'x', re: [5], ty: ['Integer'], to: 'c' } },
     );
@@ -97,14 +97,14 @@ describe('a call through a sub-service', () => {
 
   it('a silent one doesn\'t wait', async () => {
     await run('silent!',
-      { output: { id: '1', op: 'note.', to: './svc:s' } },
+      { output: { id: '1', op: 'note.', to: './svc:s', from: ':silent!' } },
       { output: { id: 'x', re: [1], ty: ['Integer'], to: 'c' } },
     );
   });
 
   it('a dependency\'s own function is still a call to the dependency', async () => {
     await run('top',
-      { output: { id: '1', op: 'top', to: './svc' } },
+      { output: { id: '1', op: 'top', to: './svc', from: ':top' } },
       { input: { id: '1', re: [9], ty: ['Integer'], from: './svc' } },
       { output: { id: 'x', re: [9], ty: ['Integer'], to: 'c' } },
     );
@@ -119,7 +119,7 @@ describe('a local bound to a sub-service', () => {
 
   it('holds its address', async () => {
     await run('bound',
-      { output: { id: '1', op: 'get', to: './svc:s' } },
+      { output: { id: '1', op: 'get', to: './svc:s', from: ':bound' } },
       { input: { id: '1', re: [7], ty: ['Integer'], from: './svc:s' } },
       { output: { id: 'x', re: [7], ty: ['Integer'], to: 'c' } },
     );
@@ -127,7 +127,7 @@ describe('a local bound to a sub-service', () => {
 
   it('reaches the sub-services under it', async () => {
     await run('boundNested',
-      { output: { id: '1', op: 'ping', to: './svc:s:inner' } },
+      { output: { id: '1', op: 'ping', to: './svc:s:inner', from: ':boundNested' } },
       { input: { id: '1', re: [8], ty: ['Integer'], from: './svc:s:inner' } },
       { output: { id: 'x', re: [8], ty: ['Integer'], to: 'c' } },
     );
@@ -226,7 +226,7 @@ box = Svc.Box(5)
       { input: { id: 'x', op: 'local', from: 'c' } },
       { output: expect.objectContaining({ op: [[1], '$new'], to: './svc:Box' }) },
       { input: { id: '2', re: ['#<./svc:Box:2>'], ty: ['./svc:Box'], from: './svc' } },
-      { output: { id: '3', op: 'get', to: './svc:Box:2:tally' } },
+      { output: { id: '3', op: 'get', to: './svc:Box:2:tally', from: ':local' } },
       { input: { id: '3', re: [4], ty: ['Integer'], from: './svc:Box:2:tally' } },
       { output: { id: 'x', re: [4], ty: ['Integer'], to: 'c' } },
     );
@@ -242,7 +242,7 @@ box = Svc.Box(5)
     });
     await expectActorBehavior(actor,
       { input: { id: 'x', op: 'cell', from: 'c' } },
-      { output: { id: '2', op: 'get', to: './svc:Box:1:tally' } },
+      { output: { id: '2', op: 'get', to: './svc:Box:1:tally', from: ':cell' } },
       { input: { id: '2', re: [6], ty: ['Integer'], from: './svc:Box:1:tally' } },
       { output: { id: 'x', re: [6], ty: ['Integer'], to: 'c' } },
     );

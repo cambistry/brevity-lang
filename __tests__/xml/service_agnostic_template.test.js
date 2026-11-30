@@ -39,7 +39,7 @@ describe('service-agnostic templating — `#new` routes to the imported service'
     const actor = await (await compileActor(src, { compileOptions: { remotes: [{ path: 'Scene', service: HOST }] } })).spawn();
     await expectActorBehavior(actor,
       { input: { id: '1', op: 'build.', from: 'caller' } },
-      { output: { id: expect.any(String), op: [[{ children: ['hello'], x: '1' }], '$new'], to: 'Scene:node' } },
+      { output: { id: expect.any(String), op: [[{ children: ['hello'], x: '1' }], '$new'], to: 'Scene:node', from: ':build.' } },
     );
   });
 
@@ -51,7 +51,7 @@ describe('service-agnostic templating — `#new` routes to the imported service'
     const actor = await (await compileActor(src, { compileOptions: { remotes: [{ path: 'Canvas', service: HOST }] } })).spawn();
     await expectActorBehavior(actor,
       { input: { id: '1', op: 'build.', from: 'caller' } },
-      { output: { id: expect.any(String), op: [[{ children: ['hello'], x: '1' }], '$new'], to: 'Canvas:node' } },
+      { output: { id: expect.any(String), op: [[{ children: ['hello'], x: '1' }], '$new'], to: 'Canvas:node', from: ':build.' } },
     );
   });
 
