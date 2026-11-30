@@ -1890,7 +1890,7 @@ bv_block_wire_op_(Op, Msg, Payload, WFrom_) ->
         {<<"$get">>, T_} ->
             case bv_forwards_(T_) andalso (bv_is_extender_(WFrom_) orelse bv_public_token_(T_)) of true -> {reply, [bv_base_get_(T_)], bv_forward_tys_(T_)}; false -> bv_admit_(T_, WFrom_) end;
         {<<"$sub">>, T_} ->
-            case bv_forwards_(T_) andalso (bv_is_extender_(WFrom_) orelse bv_public_token_(T_)) of true -> bv_forward_sub_(T_, maps:get(<<"id">>, Msg, null), WFrom_); false -> pass end;
+            case bv_forwards_(T_) andalso (bv_is_extender_(WFrom_) orelse bv_public_token_(T_)) of true -> bv_forward_sub_(T_, maps:get(<<"id">>, Msg, null), WFrom_, maps:get(<<"to">>, Msg, null)); false -> pass end;
         {<<"$set">>, T_} ->
             case bv_forwards_(T_) andalso (bv_is_extender_(WFrom_) orelse bv_public_token_(T_)) of true -> bv_base_set_(T_, Payload), {reply, null}; false -> bv_admit_(T_, WFrom_) end;
         _ -> pass
@@ -1898,12 +1898,13 @@ bv_block_wire_op_(Op, Msg, Payload, WFrom_) ->
 %% A cell we inherit's type, for our answer for it.
 bv_forward_tys_(T) -> case (bv_mod_()):bv_forward_ty_(bv_my_class_(), T) of null -> null; Ty_ -> [Ty_] end.
 %% A subscription to a cell we inherit: we subscribe at our base, and tell the
-%% subscriber each value under its id, as from us.
-bv_forward_sub_(T, Id, To) ->
+%% subscriber each value under its id, from the address it subscribed to (Sub).
+bv_forward_sub_(T, Id, To, Sub) ->
     Key_ = {bv_fwd_sub, make_ref()},
     Ty_ = bv_forward_tys_(T),
     put({pending_subscribe, Key_}, fun(Re_) ->
-        Resp_ = #{<<"id">> => Id, <<"re">> => Re_, <<"to">> => To},
+        Resp0_ = #{<<"id">> => Id, <<"re">> => Re_, <<"to">> => To},
+        Resp_ = case Sub of S_ when is_binary(S_) -> Resp0_#{<<"from">> => S_}; _ -> Resp0_ end,
         io:put_chars([json_encode(bv_reply_from_(case Ty_ of null -> Resp_; _ -> Resp_#{<<"ty">> => Ty_} end)), $\n])
     end),
     Ref_ = make_ref(),

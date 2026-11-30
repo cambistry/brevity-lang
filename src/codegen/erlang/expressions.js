@@ -199,6 +199,10 @@ export function erlCellNotifyLines(ctx, cell, cellType, I, sfx = '', label = '@'
     `${I}            end;`,
     `${I}        SubPid${sfx}_ when is_pid(SubPid${sfx}_) ->`,
     `${I}            SubPid${sfx}_ ! {bv_notify, SubId${sfx}_, [${value}]};`,
+    // A subscriber from the wire, handed to us by our file actor: told from the address it subscribed to.
+    `${I}        {wire, WTo${sfx}_, WAt${sfx}_} ->`,
+    `${I}            WResp${sfx}_ = #{<<"id">> => SubId${sfx}_, <<"re">> => [${value}], <<"to">> => WTo${sfx}_${tyPart}},`,
+    `${I}            io:put_chars([json_encode(case WAt${sfx}_ of null -> WResp${sfx}_; _ -> WResp${sfx}_#{<<"from">> => WAt${sfx}_} end), $\\n]);`,
     `${I}        _ ->`,
     `${I}            Resp${sfx}_ = #{<<"id">> => SubId${sfx}_, <<"re">> => [${value}], <<"to">> => SubFrom${sfx}_${tyPart}},`,
     `${I}            io:put_chars([json_encode(bv_reply_from_(Resp${sfx}_)), $\\n])`,

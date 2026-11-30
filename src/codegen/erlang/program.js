@@ -539,7 +539,13 @@ ${fnName}({<<"$sub">>, Target_}, Message, Payload, Id, From) ->
     SubArgs_ = ${extractArgs},
     %% Kept as in process, where a named-only call is its fields alone.
     SubTy_ = case maps:get(<<"ty">>, Message, null) of [[TM_] | TR_] when is_map(TM_) -> [TM_ | TR_]; T_ -> T_ end,
-    SubFrom_ = case From of <<"__bv_internal">> -> get(bv_caller_); <<"__bv_wire">> -> get(bv_caller_); _ -> From end,
+    %% One from the wire, handed to us by our file actor: its subscriber, and the address
+    %% it subscribed to, which each update comes from.
+    SubFrom_ = case From of
+        <<"__bv_internal">> -> get(bv_caller_);
+        <<"__bv_wire">> -> {wire, maps:get(<<"from">>, Message, null), maps:get(<<"to">>, Message, null)};
+        _ -> From
+    end,
     CellSubs_ = case get({cell_subs, Target_}) of undefined -> []; L_ -> L_ end,
     put({cell_subs, Target_}, CellSubs_ ++ [{Id, SubFrom_, SubArgs_, SubTy_}]),
     ${answer}`,

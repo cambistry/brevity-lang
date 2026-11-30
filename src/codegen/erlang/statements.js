@@ -784,7 +784,10 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
             lines.push(`${I}                    FnSubPid${sfx}_ ! {bv_notify, FnSubId${sfx}_, FnRe${sfx}_};`);
             lines.push(`${I}                _ ->`);
             lines.push(`${I}                    {FnW${sfx}_, FnWTy${sfx}_} = bv_wrap_reply_(FnRe${sfx}_, case FnTy${sfx}_ of undefined -> null; _ -> FnTy${sfx}_ end),`);
-            lines.push(`${I}                    FnResp${sfx}_0 = #{<<"id">> => FnSubId${sfx}_, <<"re">> => FnW${sfx}_, <<"to">> => FnSubFrom${sfx}_},`);
+            // A subscriber from the wire, handed to us by our file actor: told from the address it subscribed to.
+            lines.push(`${I}                    {FnTo${sfx}_, FnAt${sfx}_} = case FnSubFrom${sfx}_ of {wire, WT${sfx}_, WA${sfx}_} -> {WT${sfx}_, WA${sfx}_}; _ -> {FnSubFrom${sfx}_, null} end,`);
+            lines.push(`${I}                    FnResp${sfx}_00 = #{<<"id">> => FnSubId${sfx}_, <<"re">> => FnW${sfx}_, <<"to">> => FnTo${sfx}_},`);
+            lines.push(`${I}                    FnResp${sfx}_0 = case FnAt${sfx}_ of null -> FnResp${sfx}_00; _ -> FnResp${sfx}_00#{<<"from">> => FnAt${sfx}_} end,`);
             lines.push(`${I}                    FnResp${sfx}_ = case FnWTy${sfx}_ of null -> FnResp${sfx}_0; _ -> FnResp${sfx}_0#{<<"ty">> => FnWTy${sfx}_} end,`);
             lines.push(`${I}                    io:put_chars([json_encode(bv_reply_from_(FnResp${sfx}_)), $\\n])`);
             lines.push(`${I}            end;`);

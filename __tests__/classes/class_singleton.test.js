@@ -520,13 +520,39 @@ describe('class blocks inherit by delegation — from outside', () => {
       { input: { id: '2', op: '$sub', to: ':Q:count', from: 'c' } },
       { output: { id: '2', re: [3], ty: ['Integer'], to: 'c', from: ':Q:count' } },
       { input: { id: '3', op: [[5], '$set'], ty: [['Integer']], to: ':Q:count', from: 'c' } },
-      // The subscription's update; whether a target names its sender on one isn't
-      // settled (subscription-updates-name-their-sender).
-      { output: expect.objectContaining({ id: '2', re: [5], ty: ['Integer'], to: 'c' }) },
+      // The subscription's update names the address subscribed to, as its first value does.
+      { output: { id: '2', re: [5], ty: ['Integer'], to: 'c', from: ':Q:count' } },
       { input: { id: '4', op: '$get', to: ':P:count', from: 'c' } },
       { output: { id: '4', re: [5], ty: ['Integer'], to: 'c', from: ':P:count' } },
       { input: { id: '5', op: '$get', to: ':Q:count', from: 'c' } },
       { output: { id: '5', re: [5], ty: ['Integer'], to: 'c', from: ':Q:count' } },
+    );
+  });
+
+  it('subscribes to the parent block\'s own cell, and each update names it', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: '$sub', to: ':P:count', from: 'c' } },
+      { output: { id: '1', re: [3], ty: ['Integer'], to: 'c', from: ':P:count' } },
+      { input: { id: '2', op: [[7], '$set'], ty: [['Integer']], to: ':P:count', from: 'c' } },
+      { output: { id: '1', re: [7], ty: ['Integer'], to: 'c', from: ':P:count' } },
+    );
+  });
+});
+
+// A file's own public cell: each message of a subscription to it names the cell.
+describe('a subscription to a file\'s cell', () => {
+  const script = `
+    @a *Integer = 1
+    @bump! = { @a <- @a + 1 }
+  `;
+
+  it('names the cell on its first value and each update', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: '$sub', to: ':a', from: 'c' } },
+      { output: { id: '1', re: [1], ty: ['Integer'], to: 'c', from: ':a' } },
+      { input: { id: '2', op: 'bump!', from: 'c' } },
+      { output: { id: '1', re: [2], ty: ['Integer'], to: 'c', from: ':a' } },
+      { output: expect.objectContaining({ id: '2', to: 'c' }) },
     );
   });
 });
