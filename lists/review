@@ -25,3 +25,4 @@ kanban/finished/a-method-call-on-a-list-compiles-to-a-send.md
 kanban/finished/a-cell-write-is-type-checked-like-a-bind.md
 kanban/finished/js-an-empty-list-equals-null.md
 kanban/finished/full-test-runs-time-out-under-load.md
+kanban/finished/the-board-moves-a-ticket-to-a-column-by-typing-its-name.md
