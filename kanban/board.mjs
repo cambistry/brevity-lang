@@ -118,9 +118,19 @@ function slugOfPath(line) {
 function fileTicket(ticket, status) {
   const file = path.join(folderFor(ticket, status), `${ticket.slug}.md`);
   if (file === ticket.file) return;
+  // One not in this checkout has no file to move: its line names where it goes.
+  if (ticket.missing) { ticket.file = file; return; }
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.renameSync(ticket.file, file);
   ticket.file = file;
+}
+
+// A list line whose ticket this checkout doesn't have (one landed on another
+// workstation's unpushed main, say): kept, in place, as a card that says so, so a write of
+// the lists never drops it.
+const NOT_HERE = 'not found here: no ticket file in this checkout';
+function missingTicket(slug, line, status) {
+  return { slug, title: `${slug}  (${NOT_HERE})`, file: path.resolve(REPO, line), status, created: '', missing: true };
 }
 
 // One list per status. The list holding a ticket decides its column and
@@ -132,8 +142,13 @@ function loadLists(tickets) {
   const files = fs.existsSync(ORDER_DIR) ? fs.readdirSync(ORDER_DIR).filter(f => !f.startsWith('.')).sort() : [];
   const homes = new Map();
   for (const status of files) {
-    const slugs = [...new Set(fs.readFileSync(path.join(ORDER_DIR, status), 'utf8').split('\n')
-      .map(l => l.trim()).filter(Boolean).map(slugOfPath).filter(s => s && tickets.has(s)))];
+    const slugs = [];
+    for (const line of fs.readFileSync(path.join(ORDER_DIR, status), 'utf8').split('\n').map(l => l.trim()).filter(Boolean)) {
+      const s = slugOfPath(line);
+      if (!s || slugs.includes(s)) continue;
+      if (!tickets.has(s)) tickets.set(s, missingTicket(s, line, status));
+      slugs.push(s);
+    }
     lists.set(status, slugs);
     for (const s of slugs) if (!homes.has(s)) homes.set(s, status);
   }
@@ -772,6 +787,7 @@ function copyTitle() {
 function editSelected() {
   const t = selected();
   if (!t) return;
+  if (t.missing) { S.message = `${t.slug}: ${NOT_HERE}`; return; }
   const editor = process.env.VISUAL || process.env.EDITOR || 'vi';
   const FM = /^---\n[\s\S]*?\n---\n?/;
   const body = fs.readFileSync(t.file, 'utf8').replace(FM, '');
