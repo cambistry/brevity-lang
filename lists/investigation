@@ -6,7 +6,6 @@ kanban/tickets/investigate-addressing-a-type-declared-in-an-instance.md
 kanban/tickets/type-field-access-should-use-rather-than-dot-since-it-is.md
 kanban/tickets/q-empty-subclass-u-as-opposed-to-u.md
 kanban/tickets/investigate-dot-chains-on-a-cell-derive-a-live-cell.md
-kanban/tickets/spec-change-from-names-the-calling-scope-won-t-do.md
 kanban/tickets/silent-lambdas-how-an-anonymous-function-declares-silence.md
 kanban/tickets/thought-about-trace-ctor-encoding.md
 kanban/tickets/investigate-nullable-type-suffix.md
