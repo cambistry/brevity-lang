@@ -20,7 +20,16 @@ metadata:
 - The commit and test gates above still apply.
 
 ## Tickets and pasteables
-- Tickets are `kanban/tickets/<slug>.md`; ones in Review, Done or Won't Do are in `kanban/finished/` (format and columns in `kanban/README.md`). A ticket's column lives only in `.kanban/lists/`. When something should be a ticket, file it myself: write the file in `kanban/tickets/` (the board puts it at the top of Inbox) and say so in one line. Never hand over a draft to paste.
+- Tickets are `kanban/tickets/<slug>.md`; ones in Review, Done or Won't Do are in `kanban/finished/` (format and columns in `kanban/README.md`). A ticket's column lives only in `.kanban/lists/`. Never hand over a draft to paste.
+- **Filing a ticket.** When something should be a ticket, I file it myself, in the main checkout, and choose its column:
+  - **Inbox:** a feature or discussion that neither bears on nor blocks the Queued/Active work, or a low-priority bug. Also every follow-up whose design is settled: Hopper and Plan are the user's to sort into, never mine.
+  - **Exterminate:** a medium- or high-priority bug that doesn't directly block ongoing work.
+  - **To Do:** a feature, investigation or bug highly relevant to current work, or possibly blocking.
+  - **Queued:** essential to current work, such as a split of a ticket or a blocking bug. It goes just ahead of the ticket it blocks or was split from. A bug blocking the Active ticket: that ticket moves to Blocked, and the bug starts next.
+  - Outside Queued, the line goes at the top of its column.
+  - **Sync, in order:** write `kanban/tickets/<slug>.md`, commit that one file on `main` (`git commit -m "ticket: <slug>" -- kanban/tickets/<slug>.md`), push `main`, then put its line in `.kanban/lists/<column>` and commit and push `kanban` as for a board move. `main` first, so no workstation sees a line before its file. Standing-authorized for the new ticket's file and its one list line only. The push sends whatever else `main` holds unpushed; that's accepted (trial, from 2026-11-30).
+  - Report it in chat in one line, naming the column: "Filed `<slug>` in Exterminate."
+- **Ticket state is definitive only in the main checkout,** on `main` and in its working tree. A branch or worktree holds a stale copy of `kanban/`: never read ticket status or text from it. Make every ticket change in the main checkout (filing, editing, a `## Blocked` section, a decision), except the ticket's `git mv` to `kanban/finished/`, which goes in the branch's commit ([ticket_worktrees](ticket_worktrees.md)).
 - Status moves with the work: Active when I start, Blocked while it waits and I've moved on to another ticket, Review as soon as I judge it done and the suite is green. Moving to Review means `git mv` of the ticket to `kanban/finished/`, and that move goes in the commit of the ticket's work, so it says "done" when the branch lands on `main`. Then move its list line as below. Done and Won't Do are the user's calls.
 - **Queued** (after To Do) is the user's work queue, in order. Take tickets from its top.
 - **Settle now, defer the narrow part.** When a design question can be settled at once by taking a reasonable default and filing a ticket for the narrower decision behind it, that is a strong option: offer it, and when the user agrees, write the default into the ticket being worked and file the follow-up (e.g. `evaluate-path-derived-file-addresses`). It keeps the queue moving without improvising what's deferred.
