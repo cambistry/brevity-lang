@@ -37,7 +37,7 @@ Expected: a non-list fails where it's met.
 
 A ticket's column lives only on the `kanban` branch (see Board). On `main`, the one status change is a ticket's move to `finished/`, which goes in the commit that finishes or rejects it. A ticket goes to Review in the commit of its work; a rejection from Review moves it back.
 
-Columns: `investigation`, `inbox`, `todo`, `queued` (the work queue, in order), `in-progress`, `review`, `done`, `future`, `wont-do`, `icebox`.
+Columns, in board order (from `kanban/columns`): `inbox`, `plan`, `backlog`, `exterminate`, `todo`, `queued` (the work queue, in order), `active`, `review`, `done`, `future`, `someday`, `wont-do`.
 
 ## Board
 
