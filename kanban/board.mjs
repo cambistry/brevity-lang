@@ -164,6 +164,7 @@ const S = {
   scroll: {},
   left: 0,
   grab: null,
+  moving: null,
   prompt: null,
   filter: '',
   filtering: false,
@@ -399,6 +400,51 @@ function grabOrDrop() {
     moved.status = col;
     placeNear(t.slug, col, at);
   });
+}
+
+// `m`: the selected ticket is picked up, and typing names the column it goes to. Each key
+// moves it to the top of the first column, alphabetically, whose name or slug starts with
+// what's typed (ignoring case). Enter keeps it grabbed there, space drops it, esc puts it back.
+function startMove() {
+  const t = selected();
+  if (!t) return;
+  S.grab = { slug: t.slug, lists: copyLists(S.lists), status: t.status };
+  S.moving = '';
+}
+
+function movePick(typed) {
+  const q = typed.toLowerCase();
+  return boardColumns()
+    .filter(c => c.name.toLowerCase().startsWith(q) || c.slug.toLowerCase().startsWith(q))
+    .sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()))[0];
+}
+
+function onMoveKey(k) {
+  // The ticket went (deleted on disk) while it was being moved.
+  if (!S.grab) { S.moving = null; return onKey(k); }
+  const key = KEYS[k];
+  if (k === '\r' || k === '\n') { S.moving = null; return; }
+  if (key === 'space' && k === ' ') { S.moving = null; return grabOrDrop(); }
+  if (k === '\x1b' || k === '\x03') { S.moving = null; return cancelGrab(); }
+  let typed = S.moving;
+  if (k === '\x7f' || k === '\b') typed = [...typed].slice(0, -1).join('');
+  else if (k.length === 1 && k > ' ') typed += k;
+  else return;
+  const g = S.grab;
+  const t = S.tickets.get(g.slug);
+  if (!typed) {
+    // Nothing typed: back where it was picked up.
+    S.moving = typed;
+    S.lists = copyLists(g.lists);
+    t.status = g.status;
+    return focusSlug(g.slug);
+  }
+  const col = movePick(typed);
+  if (!col) { S.message = `no column starts with "${typed}"`; return; }
+  S.moving = typed;
+  t.status = col.slug;
+  placeShown(g.slug, col.slug, 0);
+  focusSlug(g.slug);
 }
 
 function cancelGrab() {
@@ -655,12 +701,17 @@ function render() {
     const hint = '  enter or / done  esc clear';
     lines.push(`${fit(`Filter: ${S.filter}█`, Math.max(0, W - hint.length))}${ESC}2m${fit(hint, Math.min(W, hint.length))}${ESC}0m`);
   }
+  else if (S.moving !== null) {
+    const hint = '  enter keep  space drop  esc cancel';
+    const to = S.moving ? `  → ${columnName(S.tickets.get(S.grab.slug).status)}` : '';
+    lines.push(`${fit(`Move to: ${S.moving}█${to}${S.message ? `  (${S.message})` : ''}`, Math.max(0, W - hint.length))}${ESC}2m${fit(hint, Math.min(W, hint.length))}${ESC}0m`);
+  }
   else if (S.message) lines.push(fit(S.message, W));
   else lines.push(`${ESC}2m${fit(S.grab
     ? 'arrows carry  space drop  esc cancel'
     : S.filter
       ? `filter "${S.filter}"  / change  esc clear  arrows move  space grab  enter view  e edit  q quit`
-      : `arrows move  space grab  enter view  / filter  f ${S.split ? 'full' : 'split'}  e edit  c copy  n new  r reload  q quit`, W)}${ESC}0m`);
+      : `arrows move  space grab  m move to  enter view  / filter  f ${S.split ? 'full' : 'split'}  e edit  c copy  n new  r reload  q quit`, W)}${ESC}0m`);
 
   out.write(`${ESC}H` + lines.slice(0, H).map(l => `${l}${ESC}K`).join('\r\n') + `${ESC}J`);
 }
@@ -954,7 +1005,7 @@ const KEYS = {
   '\x1b[H': 'home', '\x1b[1~': 'home', '\x1bOH': 'home', 'g': 'home',
   '\x1b[F': 'end', '\x1b[4~': 'end', '\x1bOF': 'end', 'G': 'end',
   ' ': 'space', '\r': 'enter', '\n': 'enter', '\x1b': 'esc', '\x03': 'quit', 'q': 'quit',
-  'n': 'new', 'r': 'reload', 'e': 'edit', 'd': 'delete', 'c': 'copy', 'f': 'split', '/': 'filter',
+  'n': 'new', 'r': 'reload', 'e': 'edit', 'd': 'delete', 'c': 'copy', 'f': 'split', '/': 'filter', 'm': 'move',
 };
 
 function onPromptKey(k) {
@@ -1012,6 +1063,7 @@ function onKey(k) {
   if (S.prompt !== null) return onPromptKey(k);
   if (S.filtering) return onFilterKey(k);
   S.message = '';
+  if (S.moving !== null) return onMoveKey(k);
   if (S.confirm) {
     const { slug } = S.confirm;
     S.confirm = null;
@@ -1027,6 +1079,7 @@ function onKey(k) {
     case 'space': return grabOrDrop();
     case 'esc': if (S.grab) cancelGrab(); else if (S.filter) clearFilter(); return;
     case 'filter': if (!S.grab) S.filtering = true; return;
+    case 'move': if (!S.grab) startMove(); return;
     case 'enter': if (!S.grab && selected()) S.peek = { slug: selected().slug, top: 0 }; return;
     case 'edit': if (!S.grab) editSelected(); return;
     case 'copy': if (!S.grab) copyTitle(); return;

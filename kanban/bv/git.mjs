@@ -20,7 +20,8 @@ export const document = {
 const itemsOf = (l) => {
   if (Array.isArray(l)) return l;
   const out = [];
-  for (let c = l; c != null; c = c.tail) out.push(c.head);
+  // It ends in the empty List, an empty array (a cell's tail may also be null).
+  for (let c = l; c != null && !Array.isArray(c); c = c.tail) out.push(c.head);
   return out;
 };
 
