@@ -19,3 +19,14 @@ size timeouts or workers so a failure means a real fault.
 erlang test up to 120 s, and a router timeout names its event. What's left: rust's "binary
 timed out waiting to read input" and files near 300 s, and whether the four projects' workers
 at once are what saturates the machine.
+
+## Done (2026-11-29)
+
+- Rust: a live actor waits up to 60 s per message (was 10 s), as erlang's router does per
+  event, and a one-shot binary up to 60 s (`__tests__/helpers.js`, was 30 s). A real hang still
+  fails at the test's 120 s timeout. `BREVITY_SPAWN_TIMEOUT_MS` still sets both.
+- A cargo build takes a quarter of the cores (`--jobs`, `__tests__/rust-cache.js`;
+  `BREVITY_CARGO_JOBS` overrides).
+- Measured on a full run: load average peaks 27, mean 22, about as before, so the cargo cap isn't
+  what loads the machine. The run is green (743/743 files, ~11 min); with the longer waits the
+  load is tolerated, and what saturates is left unexamined.

@@ -96,10 +96,12 @@ export default {
       const binaryPath = join(rustDir, 'target', 'debug', 'brevity-actor');
       cacheModule.sweepRustCache();
       const children = new Set();
-      // A live actor has no startup to pay for, so its wait for each message is
-      // short. It starts at the write, so a cargo build never counts against it.
-      // BREVITY_SPAWN_TIMEOUT_MS, set for a slow box, lengthens this one too.
-      const idleTimeoutMs = process.env.BREVITY_SPAWN_TIMEOUT_MS ? spawnTimeoutMs : 10000;
+      // A live actor's wait for each message starts at the write, so a cargo build
+      // never counts against it. It is a minute, as erlang's router waits for an event:
+      // on a loaded machine (a full run) a reply can take far longer than it should,
+      // and a real hang still fails, at the test's own timeout.
+      // BREVITY_SPAWN_TIMEOUT_MS, set for a slow box, sets this one too.
+      const idleTimeoutMs = process.env.BREVITY_SPAWN_TIMEOUT_MS ? spawnTimeoutMs : 60000;
       return {
         extract, compile, rustDir, rustSrc, binaryPath, spawnTimeoutMs, idleTimeoutMs, buildOrCached: cacheModule.buildOrCached, children,
         teardown() { for (const child of children) child.kill('SIGKILL'); },

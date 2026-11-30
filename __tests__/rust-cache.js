@@ -76,6 +76,12 @@
 import { writeFileSync, readFileSync, mkdirSync, copyFileSync, readdirSync, unlinkSync, existsSync, statSync, chmodSync } from 'fs';
 import { createHash } from 'crypto';
 import { execSync } from 'child_process';
+import { availableParallelism } from 'os';
+
+// Every jest worker may build at once, and cargo takes every core by default: on a full
+// run (js, erlang, rust, dom) that saturates the machine and times out live tests. A
+// build gets a share of the cores. BREVITY_CARGO_JOBS overrides it.
+const CARGO_JOBS = Number(process.env.BREVITY_CARGO_JOBS) || Math.max(1, Math.floor(availableParallelism() / 4));
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 
@@ -183,7 +189,7 @@ export function buildOrCached({ rustCode, rustDir, rustSrc, buildBinaryPath }) {
   if (!existsSync(cachedBinary)) {
     // Cache miss — full cargo build
     writeFileSync(join(rustSrc, 'main.rs'), rustCode);
-    execSync('cargo build --quiet', { cwd: rustDir, stdio: 'pipe' });
+    execSync(`cargo build --quiet --jobs ${CARGO_JOBS}`, { cwd: rustDir, stdio: 'pipe' });
     copyFileSync(buildBinaryPath, cachedBinary);
     chmodSync(cachedBinary, 0o755);
 
