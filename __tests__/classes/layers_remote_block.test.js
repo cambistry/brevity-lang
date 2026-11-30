@@ -56,16 +56,16 @@ describe('the child of a parent class with a block, in another file', () => {
     });
     await expectActorBehavior(actor,
       { input: { id: 'x', op: 'get', from: 'c' } },
-      { output: { id: '2', op: [[{ n: 5 }], '$new'], ty: [[{ n: 'Integer' }]], as: ':U:1', to: 'svc:T', from: ':U:1' } },
-      { input: { id: '2', re: ['#<svc:T:1>'], ty: ['svc:T'], to: ':U:1', from: 'svc' } },
-      { output: { id: '3', op: 'get', as: ':U:1', to: 'svc:T:1', from: ':U:1' } },
+      { output: { id: '1', op: [[{ n: 5 }], '$new'], ty: [[{ n: 'Integer' }]], as: ':U:1', to: 'svc:T', from: ':U:1' } },
+      { input: { id: '1', re: ['#<svc:T:1>'], ty: ['svc:T'], to: ':U:1', from: 'svc' } },
+      { output: { id: '2', op: 'get', as: ':U:1', to: 'svc:T:1', from: ':U:1' } },
       { input: { id: '1', op: '~step', as: ':U:1', to: ':U:1', from: 'svc:T:1' } },
       { output: { id: '1', re: [10], ty: ['Integer'], to: 'svc:T:1', from: ':U:1' } },
-      { input: { id: '3', re: [15], ty: ['Integer'], to: ':U:1', from: 'svc:T:1' } },
+      { input: { id: '2', re: [15], ty: ['Integer'], to: ':U:1', from: 'svc:T:1' } },
       { output: { id: 'x', re: [15], ty: ['Integer'], to: 'c' } },
       { input: { id: 'y', op: 'all', from: 'c' } },
-      { output: { id: '4', op: 'all', as: ':U', to: 'svc:T', from: ':U' } },
-      { input: { id: '4', re: [31], ty: ['Integer'], to: ':U', from: 'svc:T' } },
+      { output: { id: '2', op: 'all', as: ':U', to: 'svc:T', from: ':U' } },
+      { input: { id: '2', re: [31], ty: ['Integer'], to: ':U', from: 'svc:T' } },
       { output: { id: 'y', re: [31], ty: ['Integer'], to: 'c' } },
     );
   });

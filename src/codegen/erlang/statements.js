@@ -851,7 +851,12 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
         // its one value, unless it is an Object cell.
         const instanceReply = s.value?.type === 'DotCallExpr' && val.includes('bv_object_pack(Eph_re_')
           && ctx.stateVarTypeEnv?.get(s.name) !== 'Object';
-        lines.push(`${I}put(${erlStateKey(ctx, s.name)}, ${(s.soleValue && s.value.type !== 'AsExpr') || instanceReply ? `bv_object_one(${val})` : val}),`);
+        // In a constructor, a cell set from a call on another actor holds the reply's one
+        // value, unless it's an Object cell: the reply's list, packed, then its one value.
+        const sendReply = ctx.inChildInit && s.value?.type === 'DotCallExpr' && !instanceReply
+          && ctx.stateVarTypeEnv?.get(s.name) !== 'Object';
+        const one = sendReply ? `bv_object_one(bv_object_pack(${val}))` : `bv_object_one(${val})`;
+        lines.push(`${I}put(${erlStateKey(ctx, s.name)}, ${(s.soleValue && s.value.type !== 'AsExpr') || instanceReply || sendReply ? one : val}),`);
       }
     }
 

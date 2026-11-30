@@ -8,8 +8,9 @@
 // (in the class block of a class the instance body declares), is under that
 // instance, so its site is `{ token, inInstance }`: the address of the nearest
 // actor it's declared in that has one, then the path down to it (`Outer:1:~Inner`,
-// `Outer:1:~Mid:~Deep`).
+// `Outer:1:~Mid:~Deep`). The file's own class (`new =`) is at the file: `[]`.
 import { homeOf } from '../outer_reads.js';
+import { FILE_CLASS } from '../singleton_classes.js';
 
 export const classToken = (a) =>
   (a.isPublic ? (a.selector ?? (a.sourceName ?? a.name).replace(/^@/, '')) : '~' + (a.sourceName ?? a.name).replace(/^@/, ''));
@@ -44,6 +45,8 @@ export function classSites(program) {
   const sites = new Map();
   for (const a of actors) {
     if (!a.name || a.singletonOf || a.membersOf) continue;
+    // The file's own class (\`new =\`): an actor of it is \`:N\`, under the file.
+    if (a.name === FILE_CLASS) { sites.set(a.name, { path: [] }); continue; }
     const path = pathOf(a);
     if (path) { sites.set(a.name, { path }); continue; }
     const tokens = underInstance(a);

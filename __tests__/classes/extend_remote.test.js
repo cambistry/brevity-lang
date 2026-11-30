@@ -124,7 +124,7 @@ describe('the child of a parent block in another file', () => {
       { output: { id: 's', re: [1005], ty: ['Integer'], to: 'c', from: ':X' } },
       { input: { id: 'w', op: 'asParent', to: ':V', from: 'c' } },
       { output: { id: '6', op: 'connect', to: 'svc:T', from: ':V:asParent' } },
-      { input: { id: '6', re: [301], ty: ['Integer'], from: 'svc:T' } },
+      { input: { id: '6', re: [301], ty: ['Integer'], to: ':V:asParent', from: 'svc:T' } },
       { output: { id: 'w', re: [301], ty: ['Integer'], to: 'c', from: ':V' } },
     );
   });

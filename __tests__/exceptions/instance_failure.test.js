@@ -571,14 +571,17 @@ describe('a failed as in a constructor block', () => {
         { output: { id: '1', ex: { '$new': 'error' }, to: 'c', from: ':Box' } },
       );
     });
-    it('takes no address', async () => {
+    // Its ID is made as \`new\` is called, so the next takes the one after it.
+    it('leaves its address answering nothing', async () => {
       await expectBehavior(script,
         newGood('1', 'x'),
         { output: { id: '1', ex: { '$new': 'error' }, to: 'c', from: ':Good' } },
         newGood('2', 5),
-        { output: { id: '2', re: ['#<:Good:1>'], 'ty': [':Good'], to: 'c', from: ':Good' } },
-        { input: { id: '3', op: 'get', to: ':Good:1', from: 'c' } },
-        { output: expect.objectContaining({ id: '3', re: [{ n: 5, m: 1, k: 1, t: 1 }], to: 'c', from: ':Good:1' }) },
+        { output: { id: '2', re: ['#<:Good:2>'], 'ty': [':Good'], to: 'c', from: ':Good' } },
+        { input: { id: '3', op: 'get', to: ':Good:2', from: 'c' } },
+        { output: expect.objectContaining({ id: '3', re: [{ n: 5, m: 1, k: 1, t: 1 }], to: 'c', from: ':Good:2' }) },
+        { input: { id: '4', op: 'get', to: ':Good:1', from: 'c' } },
+        { output: expect.objectContaining({ id: '4', ex: expect.anything() }) },
       );
     });
     it('leaves the file answering, with its state', async () => {

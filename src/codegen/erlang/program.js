@@ -1095,7 +1095,10 @@ function genChildInit(ctx, actor) {
 
   const typeEnv = buildTypeEnv(constructorParams, initBody, ctx.typeDecls);
   const sCtx = { restVars: new Set(), refVars: new Set(), ssaEnv: buildSSAEnv(initBody) };
+  const savedInChildInit = ctx.inChildInit;
+  ctx.inChildInit = true;
   lines.push(...genLocals(ctx, initBody, typeEnv, sCtx, I));
+  ctx.inChildInit = savedInChildInit;
 
   // Service coercion aliases — copy ref state to alias.
   // Constructor coercions have no runtime presence (compile-time aliases only).
@@ -1227,11 +1230,13 @@ function genChildActorCode(ctx, actors) {
     // No standalone genFn needed — child_X_self_send routes through child_X_handle_op.
 
     // A top-level singleton's requests are from its scopes under its address
-    // (erlFrom); an instance's address isn't known here.
+    // (erlFrom); an instance's, under the address it's made with (bv_scope_at_).
     const savedScopeAt = ctx.scopeAt;
+    const savedScopeAtRuntime = ctx.scopeAtRuntime;
     {
       const node = (ctx.program?.actors || []).find(a => a.name === name);
       ctx.scopeAt = node?.singletonOf && !node.enclosing ? selfAddress(publicLabel(node) ?? node.singletonOf) : undefined;
+      ctx.scopeAtRuntime = !!node && !node.membersOf && (!node.singletonOf || !!node.enclosing);
     }
 
     // Generate init function
@@ -1245,6 +1250,7 @@ function genChildActorCode(ctx, actors) {
     // Generate public function dispatch
     sections.push(genChildHandleOp(ctx, mergedActor));
     ctx.scopeAt = savedScopeAt;
+    ctx.scopeAtRuntime = savedScopeAtRuntime;
 
     // Generate child-specific self_send if the child has functions to call
     if (mergedActor.functions.some(f => f.type === 'FunctionDecl' && f.name)) {
@@ -1264,11 +1270,13 @@ function genChildActorCode(ctx, actors) {
       const node = (ctx.program?.actors || []).find(a => a.name === mergedActor.name) ?? mergedActor;
       const blockNode = isExtensible(node) ? node : null;
       const baseBlock = blockNode?.membersOf && blockNode.blockParent ? (ctx.program?.actors || []).find(a => a.name === blockNode.blockParent) : null;
-      // An actor of a class that builds a layer, or is built as one, has its address
-      // (and a layer its context) before its constructor runs (bv_birth_ask_).
+      // An actor of a class has its address before its constructor runs (bv_birth_ask_):
+      // published then, for one that builds a layer, and a layer has its context.
       const selector = selectorOf(node);
+      const isInstance = !node.membersOf && !node.singletonOf;
       const initCall = [
-        ...(blockNode && !node.membersOf ? [`bv_birth_ask_(${erlString(quoteToken(selector))}, ${!!node.remoteLayers?.length})`] : []),
+        ...(node.singletonOf && !node.membersOf ? [`bv_scope_under_(${erlString(selfAddress(publicLabel(node) ?? node.singletonOf))})`] : []),
+        ...(isInstance ? [`bv_birth_ask_(${blockNode ? erlString(quoteToken(selector)) : 'none'}, ${!!(blockNode && node.remoteLayers?.length)})`] : []),
         ...(baseBlock ? [`bv_extend_self_(${erlString(wireLabel(baseBlock.singletonOf))})`] : []),
         ...(blockNode?.remoteBase ? ['bv_extend_remote_()'] : []),
         ...(initFn ? [`child_${lowerName}_init(Args_)`] : []),

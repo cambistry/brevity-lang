@@ -2,7 +2,8 @@
 import { nextLambdaNumber } from '../lambda_numbers.js';
 import { paramTag, typeText, classNameOf, hasType, envTypeOf, hasGeneric, declaredReturn, orAny } from '../enc_names.js';
 import { isFn, isList, listElement, isInstance } from '../../type_enc.js';
-import { intrinsicArm, wireLabel } from '../wire_labels.js';
+import { intrinsicArm, wireLabel, selfAddress } from '../wire_labels.js';
+import { publicLabel } from '../../singleton_classes.js';
 
 // The key a handler's match arm answers: its wire op, or for a cell or class arm
 // (`set@val`, `new@Box`) the pair of intrinsic and target, "$set val", as the
@@ -1324,6 +1325,11 @@ ${mergedActor.isPublic || mergedActor.remoteLayers?.length ? `
             if let Some(p) = &_pending { let f = p.get("from").cloned().unwrap_or(Value::Null); self.bv_file_state().insert(format!("__layer_owner_{}", _addr), f); }
         }
         if let Some(p) = _pending { incoming.insert("__layer_ctx".to_string(), p); }` : ''}
+        ${mergedActor.singletonOf ? `// Its scope: its label under the scope of the actor building it.
+        let _scope = format!("{}${selfAddress(publicLabel(mergedActor) ?? mergedActor.singletonOf)}", self.state.get("__scope_at").and_then(|v| v.as_str()).unwrap_or(""));
+        incoming.insert("__scope_at".to_string(), json!(_scope));` : mergedActor.membersOf ? '' : `// Its address as it's made: the scope its construction sends from.
+        let _outers = incoming.get("__outers").cloned().unwrap_or(Value::Null);
+        if let Some(a) = self.bv_born_scope(&format!("${lc}/{}", instance_id), &_outers) { incoming.insert("__scope_at".to_string(), json!(a)); }`}
         self.enter_state(format!("${lc}/{}", instance_id), incoming);` : `let saved_state = std::mem::take(&mut self.state);
         self.state = self.${lc}_instances.remove(&instance_id).unwrap_or_default();`}
         let saved_current = self.current_${lc}_instance.replace(instance_id);
@@ -1335,12 +1341,9 @@ ${mergedActor.isPublic || mergedActor.remoteLayers?.length ? `
         self.current_${lc}_instance = saved_current;
         self.inst_depth -= 1;
         self.flush_pending_subs();
-        // A failed construction leaves no actor and takes no address, and the
-        // caller receives the failure.
-        if outcome.is_err() {
-            if self.${lc}_next_id.get() == instance_id + 1 { self.${lc}_next_id.set(instance_id); }
-            panic!("ex_response");
-        }
+        // A failed construction leaves no actor, and the caller receives the failure.
+        // Its ID was made as it was called, and isn't made again.
+        if outcome.is_err() { panic!("ex_response"); }
     }
 
     // A subscribe's callback in one of its actors (src/codegen/rust/program.js,

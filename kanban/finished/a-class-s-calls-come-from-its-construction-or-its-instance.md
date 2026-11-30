@@ -19,3 +19,12 @@ Want, on js, rust and erlang:
 - A class's call relayed through its file actor goes out under the class's scope, and its reply
   comes back to it by that address: no renumbering (js `_outerFwd`, erlang `bv_outer_call_`).
   Rework `fix-reactive-interpolation-in-a-self-as-element-clause`'s erlang hole relay to match.
+
+## Decisions
+
+Defaults taken, in `notes/instance-address-at-new-2026-11-30.md`: a reply reaches an instance
+from `new`, a request once it's published; a failed construction uses up its ID; each actor
+numbers its own requests, and a reply is matched by `to` and `id`.
+
+The erlang hole relay named above is on the parked branch, not `main`; it's reworked to match
+when that ticket resumes.

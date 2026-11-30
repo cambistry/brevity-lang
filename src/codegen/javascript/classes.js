@@ -357,7 +357,7 @@ function blockExtension(ctx, actor) {
   const ownFns = [...new Set((node.functions || []).map(f => f.name).filter(n => typeof n === 'string').map(wireLabel))];
   const J = JSON.stringify;
   const owners = node.inheritedOwners || {};
-  const fields = `\n  #_extenders = new Map()\n  #_relays = new Map()${base ? (remote ? `\n  #base = { receive: (m) => this.#_wireSend({ ...m, to: ${J(remote.address)} + (m.to ?? '') }) }` : '\n  #base = null') : ''}${!isBlock ? `\n  #_selfAt = null\n  #_layerCtx = null${layers.length ? '\n  #_layers = {}' : ''}` : ''}`;
+  const fields = `\n  #_extenders = new Map()\n  #_relays = new Map()${base ? (remote ? `\n  #base = { receive: Object.assign((m) => this.#_wireSend({ ...m, to: ${J(remote.address)} + (m.to ?? '') }), { wire: true }) }` : '\n  #base = null') : ''}${!isBlock ? `\n  #_selfAt = null\n  #_layerCtx = null${layers.length ? '\n  #_layers = {}' : ''}` : ''}`;
   // The base a name goes to: a block's one; an instance's layer for the parent it's from.
   const baseFor = isBlock ? () => 'this.#base' : (owner) => `this.#_layerBase(${owner})`;
   const hasBase = !!base || layers.length > 0;
@@ -376,7 +376,7 @@ function blockExtension(ctx, actor) {
   // A message on to another actor, its reply relayed back as it comes; each of
   // them, for a subscription (\`keep\`).
   #_relay(message, send, fields, route, replyTo, keep = false) {
-    const id = String(++this.#nextId);
+    const id = this.#_idFor(send);
     // The reply is ours to send: its \`from\` is the actor we passed it to.
     const relay = (reply) => { const { _route, _replyTo, from: _from, ...r } = reply; route({ ...r, id: message.id, to: replyTo }); };
     relay.keep = keep;
@@ -418,7 +418,7 @@ function blockExtension(ctx, actor) {
       // A delegated call from an extender: run as its delegate, for the context it names.
       const rec = this.#_extenders.get(JSON.stringify([message.from, as]));
       if (!rec) return fail('unknown_context');
-      ${hasBase ? `if (isCall && !${J(ownFns)}.includes(name)) { this.#_relay(message, (m) => ${baseFor(`${J(owners)}[name]`)}.receive(m), { to: undefined, from: ${SELF}, as }, route, replyTo); return null; }` : ''}
+      ${hasBase ? `if (isCall && !${J(ownFns)}.includes(name)) { this.#_relay(message, this.#_via(${baseFor(`${J(owners)}[name]`)}), { to: undefined, from: ${SELF}, as }, route, replyTo); return null; }` : ''}
       return { ...message, from: '__inner', _replyTo: replyTo, as: undefined, _ctx: rec };
     }
     if (cellOp && typeof target === 'string') {
@@ -428,14 +428,14 @@ function blockExtension(ctx, actor) {
       // A cell we inherit is our base's one cell: an op on it goes there, from
       // anyone for a public one, and its answer comes from us.
       if (${J(forwards)}.includes(target) && (inside || extender || !/^[~#]/.test(target))) {
-        ${hasBase ? `this.#_relay(message, (m) => ${baseFor('null')}.receive(m), { to: ':' + target, from: ${SELF} }, route, replyTo, opName === '$sub');
+        ${hasBase ? `this.#_relay(message, this.#_via(${baseFor('null')}), { to: ':' + target, from: ${SELF} }, route, replyTo, opName === '$sub');
         return null;` : 'return message;'}
       }
       if (extender && target.startsWith('~')) return { ...message, from: '__inner', _replyTo: replyTo };
     }
     ${hasBase ? `// A name we don't define but inherit: our base runs it, for us.
     if (isCall && !${J(ownFns)}.includes(name) && ${J(inheritedFns)}.includes(name)) {
-      this.#_relay(message, (m) => ${baseFor(`${J(owners)}[name]`)}.receive(m), { to: undefined, from: ${SELF}, as: ${SELF} }, route, replyTo);
+      this.#_relay(message, this.#_via(${baseFor(`${J(owners)}[name]`)}), { to: undefined, from: ${SELF}, as: ${SELF} }, route, replyTo);
       return null;
     }` : ''}
     return message;
@@ -455,7 +455,7 @@ function blockExtension(ctx, actor) {
     const as = message.as ?? message.from;
     // Callbacks for this context go to the extender, as replies to it do: across the
     // wire, as from us, for one in another actor.
-    const send = message._route ? (m) => message._route(m) : (m) => this.#_wireSend({ ...m, to: message.from + (m.to ?? '') });
+    const send = message._route ? (m) => message._route(m) : Object.assign((m) => this.#_wireSend({ ...m, to: message.from + (m.to ?? '') }), { wire: true });
     this.#_extenders.set(JSON.stringify([message.from, as]), { from: message.from, as, table, instance, send });${base ? `
     try { await this.#_extend(as, [...new Set([...${J(table)}, ...table.filter(n => ${J(baseNames)}.includes(n))])]); }
     catch (ex) { route({ id: message.id, ex: { $extend: ex?.$extend ?? 'error' }, to: replyTo }); return; }` : ''}
@@ -466,14 +466,25 @@ function blockExtension(ctx, actor) {
   // here (in the same context), or at our base, for one we inherit or \`super\`.
   async #_ctxSend(ctx, op, direct = false, owner = null) {
     const name = Array.isArray(op) ? op[op.length - 1] : op;
-    if (!direct && ctx && ctx.table.includes(name)) return this.#_await((m) => ctx.send(m), { op, from: ${SELF}, as: ctx.as });
+    if (!direct && ctx && ctx.table.includes(name)) return this.#_await(ctx.send, { op, from: ${SELF}, as: ctx.as });
     if (!direct && !${J(inheritedFns)}.includes(name)) {
-      const id = String(++this.#nextId);
+      const id = '.' + (++this.#localId);
       const p = new Promise((resolve, reject) => this.#pending.set(id, { resolve, reject }));
       await this.#dispatch({ id, op, from: '__self', _ctx: ctx });
       return p;
     }
-    ${hasBase ? `return this.#_await((m) => ${baseFor(`(owner ?? ${J(owners)}[name])`)}.receive(m), { op, from: ${SELF}, as: ctx ? ctx.as : ${SELF} });` : `throw new Error('no base to run ' + name);`}
+    ${hasBase ? `return this.#_await(this.#_via(${baseFor(`(owner ?? ${J(owners)}[name])`)}), { op, from: ${SELF}, as: ctx ? ctx.as : ${SELF} });` : `throw new Error('no base to run ' + name);`}
+  }
+
+  // An id for a message \`send\` delivers: a wire id for one that leaves us (\`send.wire\`),
+  // so the ids we post run 1, 2, 3, …; a local one for one that doesn't.
+  #_idFor(send) {
+    return send.wire ? String(++this.#nextId) : '.' + (++this.#localId);
+  }
+
+  // A send to \`target\`, a wire one if \`target\` is across the wire.
+  #_via(target) {
+    return Object.assign((m) => target.receive(m), { wire: !!target.receive.wire });
   }
 
   // A message to another actor, across the wire, as from us.
@@ -485,7 +496,7 @@ function blockExtension(ctx, actor) {
 
   // A message sent for its reply.
   #_await(send, msg) {
-    const id = String(++this.#nextId);
+    const id = this.#_idFor(send);
     return new Promise((resolve, reject) => {
       this.#pending.set(id, { resolve, reject });
       queueMicrotask(() => send({ ...msg, id, _route: (m) => this.receive(m) }));
@@ -495,7 +506,7 @@ function blockExtension(ctx, actor) {
   // A cell an extender may redeclare: read there when the context says so.
   async #_ctxGet(ctx, name, own) {
     if (ctx && ctx.table.includes(name)) {
-      const v = await this.#_await((m) => ctx.send(m), { op: '$get', to: ':' + name, from: ${SELF}, as: ctx.as });
+      const v = await this.#_await(ctx.send, { op: '$get', to: ':' + name, from: ${SELF}, as: ctx.as });
       return Array.isArray(v) ? v[0] : v;
     }
     return own();
@@ -504,7 +515,7 @@ function blockExtension(ctx, actor) {
   // And written there; otherwise ours (through its own \`$set\`), or our base's.
   async #_ctxSet(ctx, name, value, inherited = false, owner = null, tag = 'Anything') {
     if (ctx && ctx.table.includes(name)) {
-      const msg = { id: String(++this.#nextId), op: [[value], '$set'], to: ':' + name, from: ${SELF}, as: ctx.as, _route: () => {} };
+      const msg = { id: this.#_idFor(ctx.send), op: [[value], '$set'], to: ':' + name, from: ${SELF}, as: ctx.as, _route: () => {} };
       queueMicrotask(() => ctx.send(msg));
       return;
     }
@@ -515,32 +526,33 @@ ${!isBlock && layers.length ? `
   // The layer we built for a parent in another file, as a base.
   #_layerBase(owner) {
     const at = this.#_layers[owner ?? Object.keys(this.#_layers)[0]];
-    return { receive: (m) => this.#_wireSend({ ...m, to: at + (m.to ?? '') }) };
+    return { receive: Object.assign((m) => this.#_wireSend({ ...m, to: at + (m.to ?? '') }), { wire: true }) };
   }
 
   // \`super(args)\` for a parent in another file: \`$new\` there, \`as\` us, makes our layer
   // and runs its constructor; its reply is the layer's address.
   async #_newLayer(address, op, ty) {
-    const re = await this.#_await((m) => this.#_wireSend(m), { op, ty, to: address, from: ${SELF}, as: ${SELF} });
+    const re = await this.#_await(Object.assign((m) => this.#_wireSend(m), { wire: true }), { op, ty, to: address, from: ${SELF}, as: ${SELF} });
     const v = Array.isArray(re) ? re[0] : re;
     return typeof v === 'string' ? _opre_unbracket(v) : v;
   }
 ` : ''}${hasBase ? `
   // A cell we inherit, read at our base.
   async #_baseRead(name, owner = null) {
-    const v = await this.#_await((m) => ${baseFor('owner')}.receive(m), { op: '$get', to: ':' + name, from: ${SELF} });
+    const v = await this.#_await(this.#_via(${baseFor('owner')}), { op: '$get', to: ':' + name, from: ${SELF} });
     return Array.isArray(v) ? v[0] : v;
   }
 
   // A write to a cell we inherit, sent to our base.
   #_baseSet(name, value, owner = null, tag = 'Anything') {
-    queueMicrotask(() => ${baseFor('owner')}.receive({ id: String(++this.#nextId), op: [[value], '$set'], to: ':' + name, from: ${SELF}, ty: [[tag]], _route: () => {} }));
+    const base = ${baseFor('owner')};
+    queueMicrotask(() => base.receive({ id: this.#_idFor(base.receive), op: [[value], '$set'], to: ':' + name, from: ${SELF}, ty: [[tag]], _route: () => {} }));
   }
 ` : ''}${base ? `
   // Register with our base: for ourselves, or (\`as\`) an extender of ours.
   #_extend(as = null, table = ${J(table)}) {
     const arg = { block: table, ...(as === null && ${J(instanceTable)}.length && { instance: ${J(instanceTable)} }) };
-    return this.#_await((m) => this.#base.receive(m), { op: [[arg], '$extend'], from: ${SELF}, ...(as !== null && { as }) });
+    return this.#_await(this.#_via(this.#base), { op: [[arg], '$extend'], from: ${SELF}, ...(as !== null && { as }) });
   }
 ` : ''}
 `;
@@ -613,7 +625,7 @@ function homeExtension(ctx) {
       if (!rec) { route({ id: message.id, ex: { $new: 'unknown_context' }, to: replyTo }); return true; }
       // Its callbacks go to the actor that built it, across the wire.
       const owner = from;
-      this.#_pendingLayer = { from: owner, as: message.as, table: rec.instance || [], send: (m) => { const { _route, ...w } = m; this.#binding.post({ ...w, to: owner + (m.to ?? '') }); } };
+      this.#_pendingLayer = { from: owner, as: message.as, table: rec.instance || [], send: Object.assign((m) => { const { _route, ...w } = m; this.#binding.post({ ...w, to: owner + (m.to ?? '') }); }, { wire: true }) };
     }
     return false;
   }
@@ -1110,9 +1122,9 @@ function genClass(ctx, actor, exportKw, remotes = null) {
   #nextId = 0
   // Ids for calls that never leave us (to an actor we hold, to ourselves): apart from
   // the wire's, so the ids we post run 1, 2, 3, … on every target.
-  #localId = 0${publishesClasses ? `\n  #_instances = new Map()\n  #_layerOwner = new Map()\n  #_instanceSeq = new Map()\n  #_addrOf = new Map()\n  #_tyOf = new Map()\n  #_classes = new Map([${ownClasses.map(a => `[${a.name}, ${JSON.stringify(sites.get(a.name))}]`).join(', ')}])` : ''}
+  #localId = 0${publishesClasses ? `\n  #_instances = new Map()\n  #_layerOwner = new Map()\n  #_instanceSeq = new Map()\n  #_addrOf = new Map()\n  #_tyOf = new Map()\n  #_bornAddr = new Map()\n  #_bornAt = new Map()\n  #_classes = new Map([${ownClasses.map(a => `[${a.name}, ${JSON.stringify(sites.get(a.name))}]`).join(', ')}])` : ''}
   #_remoteRoutes = null
-  #_lift = null${hasDeferred ? '\n  #_pendingCells = new Map()\n  #_joins = []' : ''}${actor.spawnable ? '\n  #_starting = null' : ''}${actor.name && ctx.readsOuter ? '\n  #outer = null\n  #chain = []\n  #_at = null' : ''}${!actor.name && ctx.readsOuter ? '\n  #_outerFwd = new Map()\n  #_selfFwd = new Map()' : ''}${homeExt ? homeExt.fields : ''}${ext ? ext.fields : ''}
+  #_lift = null${hasDeferred ? '\n  #_pendingCells = new Map()\n  #_joins = []' : ''}${actor.spawnable ? '\n  #_starting = null' : ''}${actor.name && ctx.readsOuter ? '\n  #outer = null\n  #chain = []\n  #_at = null' : ''}${!actor.name && ctx.readsOuter ? '\n  #_selfFwd = new Map()' : ''}${homeExt ? homeExt.fields : ''}${ext ? ext.fields : ''}
 ${fieldSection ? fieldSection + '\n' : ''}
   // A reply's \`from\` is the \`to\` its request named: by sender and id, kept for a
   // subscription's updates.
@@ -1146,7 +1158,9 @@ ${actor.name ? `  // The actor this one's class is declared in, for its address 
     ${ext && !ext.isBlock ? `// Published as it's made, its address its own: a layer's callbacks reach it while
     // it's built.
     const _at = binding.created ? binding.created(instance) : undefined;
-    if (typeof _at === 'string') instance.#_selfAt = ':' + _at;` : 'if (binding.created) binding.created(instance);'}
+    if (typeof _at === 'string') instance.#_selfAt = ':' + _at;` : 'if (binding.created) binding.created(instance);'}${actor.name && ctx.readsOuter ? `
+    // Its address is made as it's made: its construction sends from it.
+    if (instance.#_at === null) instance.#_at = binding.outer?._born?.(instance) ?? null;` : ''}
     ${initCallLine}
     return instance;
   }
@@ -1156,7 +1170,8 @@ ${actor.spawnable ? `
   // it waits until it's constructed, and \`_ready\` settles then.
   static spawn(${['binding', ...ctorParamExprs].join(', ')}) {
     const instance = new this(binding);
-    if (binding.created) binding.created(instance);
+    if (binding.created) binding.created(instance);${actor.name && ctx.readsOuter ? `
+    if (instance.#_at === null) instance.#_at = binding.outer?._born?.(instance) ?? null;` : ''}
     const ready = instance.#init(${[...ctorParamNames].join(', ')})
       .catch((err) => { delete err.bvEx; throw err; })
       .finally(() => { instance.#_starting = null; });
@@ -1372,7 +1387,7 @@ ${readsOuter ? `  // A read of a cell of an actor this class is declared in, \`l
   // It's delivered, not run in the sender's turn: the owner answers at its next
   // await, or once the turn it's in ends.
   async #outerRead(name, level) {
-    const id = String(++this.#nextId);
+    const id = '.' + (++this.#localId);
     return new Promise((resolve, reject) => {
       this.#pending.set(id, { resolve: (v) => resolve(Array.isArray(v) ? v[0] : v), reject });
       const owner = this.#chain[level - 1];
@@ -1395,17 +1410,16 @@ ${readsOuter ? `  // A read of a cell of an actor this class is declared in, \`l
     const { _route, _silent, from, _asFrom, _asScope, id: childId, ...call } = message;
     // Its own id, so the reply, to its address, is routed to it as it is.
     if (_asFrom) {
-      // Under an id of ours, as every call a class of ours makes is; its reply, to its
-      // address, comes back to it under its own (even before it's published).
-      const id = String(++this.#nextId);
-      if (!_silent && _route) this.#_selfFwd.set(_asFrom + '|' + id, { route: _route, id: childId });
-      this.#binding.post(${publishesClasses ? 'this.#_wireArgs({ ...call, id, from: _asFrom })' : '{ ...call, id, from: _asFrom }'});
+      // Under its own id; its reply, to its address, comes back to it (even before
+      // it's published).
+      if (!_silent && _route) this.#_selfFwd.set(_asFrom + '|' + childId, { route: _route, id: childId });
+      this.#binding.post(${publishesClasses ? 'this.#_wireArgs({ ...call, id: childId, from: _asFrom })' : '{ ...call, id: childId, from: _asFrom }'});
       return;
     }
-    const id = String(++this.#nextId);
-    if (!_silent) this.#_outerFwd.set(id, { route: _route, id: childId, scope: _asScope });
-    if (_asScope !== undefined) call.from = _asScope;
-    this.#binding.post(${publishesClasses ? 'this.#_wireArgs({ ...call, id })' : '{ ...call, id }'});
+    // From its scope, under its own id: its reply, to that address, reaches it as any
+    // message to it does.
+    if (_asScope === undefined) throw new Error('internal: a class sends from no address');
+    this.#binding.post(${publishesClasses ? 'this.#_wireArgs({ ...call, id: childId, from: _asScope })' : '{ ...call, id: childId, from: _asScope }'});
   }
 
 ` : ''}${readable ? `  // \`$get\` to one of our names: \`{ read, open }\`, open for a public cell.
@@ -1446,6 +1460,8 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
   #_publishInstance(cls, inst) {
     // Published once: as it's made (a class that builds a layer), or when \`new\` replies.
     if (this.#_addrOf.has(inst)) return this.#_addrOf.get(inst);
+    const born = this.#_bornAddr.get(inst);
+    if (born) return this.#_publishAt(born.addr, born.tag, inst);
     const key = cls === null ? null : _opre_join([cls]);
     const n = (this.#_instanceSeq.get(key) || 0) + 1;
     this.#_instanceSeq.set(key, n);
@@ -1522,6 +1538,8 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
   // address of the nearest actor it's declared in that has one (published first),
   // then the path down to it.
   #_publishBuilt(v) {
+    const born = this.#_bornAddr.get(v);
+    if (born) return this.#_publishAt(born.addr, born.tag, v);
     const site = this.#_classes.get(v.constructor);
     let tokens = site.path;
     if (!tokens) {
@@ -1566,6 +1584,37 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
       : slot(v, ty?.[i])));
   }
 
+  // An actor of a class of ours has its address as it's made, \`:C:N\`, the scope its
+  // construction sends from (notes/from-names-the-sending-scope-2026-11-29.md). A reply
+  // to it reaches it from then; a request, once it's published (#_publishAt).
+  _born(v) {
+    const b = this.#_bornAs(v);
+    return b ? ':' + b.addr : null;
+  }
+
+  #_bornAs(v) {
+    if (this.#_addrOf.has(v)) return { addr: this.#_addrOf.get(v), tag: this.#_tyOf.get(v) };
+    if (this.#_bornAddr.has(v)) return this.#_bornAddr.get(v);
+    const site = this.#_classes.get(v.constructor);
+    if (!site) return undefined;
+    let tokens = site.path;
+    if (!tokens) {
+      // Under the nearest actor it's declared in that has an address.
+      let encl = v._enclosing?.();
+      let at;
+      while (encl && !at) { at = this.#_bornAs(encl)?.addr; encl = encl._enclosing?.(); }
+      if (!at) return undefined;
+      tokens = [..._opre_split(at), ...site.tokens];
+    }
+    const key = _opre_join(tokens);
+    const n = (this.#_instanceSeq.get(key) || 0) + 1;
+    this.#_instanceSeq.set(key, n);
+    const b = { addr: _opre_join([...tokens, String(n)]), tag: _opre_join([null, ...tokens]) };
+    this.#_bornAddr.set(v, b);
+    this.#_bornAt.set(b.addr, v);
+    return b;
+  }
+
   // A reply leaving for the wire names an actor we published by its address. An
   // actor of a class of ours built here (not by \`$new\`) is published as it first
   // leaves, under its class: it lives where its class is declared.
@@ -1600,14 +1649,6 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
       const { to: _to, ...reply } = message;
       fwd.route({ ...reply, id: fwd.id });
       return;
-    }
-    // A reply to a call a class of ours made from its scope, addressed to that scope: ours
-    // to pass back, though the scope is under an actor we publish.
-    if (!('op' in message) && typeof message.to === 'string' && this.#_outerFwd.get(message.id)?.scope === message.to) {
-      const fwd = this.#_outerFwd.get(message.id);
-      this.#_outerFwd.delete(message.id);
-      fwd.route({ ...message, id: fwd.id });
-      return;
     }` : ''}${actor.spawnable ? `
     // Still being constructed: a request waits; a reply is what construction waits on.
     if (this.#_starting && ('op' in message || message.test || message.cam)) {
@@ -1629,6 +1670,9 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
         // A layer, to anyone but the actor that built it, isn't there.
         if (_inst && 'op' in message && this.#_layerOwner.has(_at) && message.from !== this.#_layerOwner.get(_at)) break;
         if (_inst) { _inst.receive({ ...message, to: _toks.length > _n ? _opre_join([null, ..._toks.slice(_n)]) : undefined }); return; }
+        // One not yet published takes the replies to its scopes.
+        const _born = 'op' in message ? undefined : this.#_bornAt.get(_at);
+        if (_born) { _born.receive({ ...message, to: _toks.length > _n ? _opre_join([null, ..._toks.slice(_n)]) : undefined }); return; }
       }
     }` : ''}
     if (this.#_testFwd.has(message.id)) {
@@ -1638,11 +1682,12 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
       return;
     }${!actor.name && ctx.readsOuter ? `
     if (message.from === '__child' && (message.op !== '$get' || message._asFrom) && typeof message.to === 'string' && message._route) { this.#_outerCall(message); return; }
-    if (('re' in message || 'ex' in message) && this.#_outerFwd.has(message.id)) {
-      const fwd = this.#_outerFwd.get(message.id);
-      this.#_outerFwd.delete(message.id);
-      fwd.route({ ...message, id: fwd.id });
-      return;
+` : ''}${heldSingletons.length ? `
+    // A reply to a scope of a private singleton of ours (\`:~q:ask\`) is its to take.
+    if (!('op' in message) && typeof message.to === 'string') {
+      const _toks = _bv_local_tokens(message.to);
+      const _held = _toks.length ? this.#_heldAt(_opre_join([null, _toks[0]])) : null;
+      if (_held) { _held.receive({ ...message, to: _toks.length > 1 ? _opre_join([null, ..._toks.slice(1)]) : undefined }); return; }
     }` : ''}
     if ('re' in message) {
       const newResolve = this.#_newPending.get(message.id);

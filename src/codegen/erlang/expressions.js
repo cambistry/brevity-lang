@@ -254,6 +254,8 @@ function genExpr(ctx, expr, typeEnv, sCtx) {
 // A request's `from` entry, for the map being built: the scope it's sent from, or
 // nothing for the actor's own code.
 export function erlFrom(ctx) {
+  // An instance's scope is under the address it was made with.
+  if (ctx.scopeAtRuntime) return `, <<"from">> => bv_from_(${erlString(ctx.sendFrom ?? '')})`;
   const from = ctx.scopeAt === undefined ? ctx.sendFrom : ctx.scopeAt + (ctx.sendFrom ?? '');
   return from === undefined ? '' : `, <<"from">> => ${erlString(from)}`;
 }

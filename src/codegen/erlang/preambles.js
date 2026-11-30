@@ -7,9 +7,9 @@ import { wireLabel, intrinsicArm } from '../wire_labels.js';
 const serveClasses = (loop) => `{bv_outer_get, OFrom_, OKey_, ORef_} -> bv_answer_outer_(OFrom_, OKey_, ORef_), ${loop};
         {bv_outer_sub, SFrom_, SKey_, SId_, SRef_} -> bv_answer_outer_sub_(SFrom_, SKey_, SId_, SRef_), ${loop};
         {bv_outer_op, PFrom_, PClass_, POp_, PPayload_, PRef_} -> bv_answer_outer_op_(PFrom_, PClass_, POp_, PPayload_, PRef_), ${loop};
-        {bv_outer_call, CFrom_, CMsg_, CSilent_, CRef_} -> CFrom_ ! {bv_reply, CRef_, bv_outer_send_(bv_lift_(CFrom_, CMsg_), CSilent_)}, ${loop};
-        {bv_await_line, WPid_, WId_} -> bv_add_line_waiter_(WPid_, WId_), ${loop};
-        {bv_birth, BFrom_, BSel_, BEarly_, BRef_} -> bv_answer_birth_(BFrom_, BSel_, BEarly_, BRef_), ${loop};
+        {bv_outer_post, CFrom_, CMsg_, CSilent_} -> bv_outer_post_(CFrom_, CMsg_, CSilent_), ${loop};
+        {bv_await_line, WPid_, WTo_, WId_} -> bv_add_line_waiter_(WPid_, WTo_, WId_), ${loop};
+        {bv_birth, BFrom_, BSel_, BEarly_, BRef_, BClass_, BChain_} -> bv_answer_birth_(BFrom_, BSel_, BEarly_, BRef_, BClass_, BChain_), ${loop};
         {bv_class_ext_rec, XSel_, XFrom_, XAs_, XInst_} -> bv_class_ext_rec_(XSel_, XFrom_, XAs_, XInst_), ${loop}`;
 
 // A wait on something other than the wire. A line that comes meanwhile goes to the
@@ -754,8 +754,10 @@ bv_call_self_(F) ->
 %% The file actor a class reads cells from (see src/outer_reads.js): a class has it
 %% from whoever spawned it, and the file actor is its own.
 bv_outer_() -> case get(bv_outer_) of undefined -> self(); O_ -> O_ end.
-%% Message ids. A class's messages leave as its file actor's, so the file actor and
-%% its classes share one counter, made on first use and passed down at spawn.
+%% The scope a request is sent from, under the address of the actor it's sent in.
+bv_from_(Scope) -> case get(bv_scope_at_) of undefined -> Scope; A_ -> <<A_/binary, Scope/binary>> end.
+%% Message ids. Each actor numbers its own: a reply is matched by its \`to\` and its
+%% id (notes/from-names-the-sending-scope-2026-11-29.md).
 bv_seq_ref_() -> case get(bv_seq_ref_) of undefined -> R_ = atomics:new(1, []), put(bv_seq_ref_, R_), R_; R_ -> R_ end.
 bv_next_seq_() -> atomics:add_get(bv_seq_ref_(), 1, 1).
 %% The actors a class is declared in, innermost first, each {Class, Pid}. The file
@@ -764,11 +766,18 @@ bv_chain_() -> case get(bv_chain_) of undefined -> []; C_ -> C_ end.
 bv_my_class_() -> case get(bv_self_class_) of undefined -> <<>>; C_ -> C_ end.
 %% What a class constructed here starts with. Its chain is this actor and the ones it's
 %% declared in, from the one of class Enclosing out.
-bv_outer_ctx_(Enclosing) -> {bv_outer_(), bv_seq_ref_(), bv_chain_from_(Enclosing, [{bv_my_class_(), self()} | bv_chain_()])}.
+%% Its second slot is the scope of the actor that builds it, for one built inside an
+%% instance (bv_scope_under_).
+bv_outer_ctx_(Enclosing) -> {bv_outer_(), get(bv_scope_at_), bv_chain_from_(Enclosing, [{bv_my_class_(), self()} | bv_chain_()])}.
 bv_chain_from_(_, [Last_]) -> [Last_];
 bv_chain_from_(E_, [{E_, _} | _] = C_) -> C_;
 bv_chain_from_(E_, [_ | T_]) -> bv_chain_from_(E_, T_).
-bv_adopt_outer_({Pid, Ref, Chain}) -> put(bv_outer_, Pid), put(bv_seq_ref_, Ref), put(bv_chain_, Chain).
+bv_adopt_outer_({Pid, Scope, Chain}) -> put(bv_outer_, Pid), put(bv_chain_, Chain), put(bv_scope_parent_, Scope).
+%% A singleton's scope is its label under the scope of the actor that built it.
+bv_scope_under_(Label) ->
+    P_ = case get(bv_scope_parent_) of B_ when is_binary(B_) -> B_; _ -> <<>> end,
+    put(bv_scope_at_, <<P_/binary, Label/binary>>),
+    ok.
 bv_pending_cells_(Tokens) -> [put({bv_pending_, T_}, []) || T_ <- Tokens], ok.
 %% A class constructed without waiting for it; the end of the block waits.
 bv_join_(Pid) ->
@@ -805,7 +814,7 @@ bv_take_line_(Ref, Data) ->
                             Message_ = bv_text_in_msg_(json_decode(Bin_)),
                             Id_ = maps:get(<<"id">>, Message_, <<>>),
                             IsReply_ = maps:is_key(<<"re">>, Message_) orelse maps:is_key(<<"ex">>, Message_),
-                            case IsReply_ andalso erase({bv_line_waiter, Id_}) of
+                            case IsReply_ andalso erase({bv_line_waiter, maps:get(<<"to">>, Message_, undefined), Id_}) of
                                 Pid_ when is_pid(Pid_) ->
                                     put(bv_line_waiters_, get(bv_line_waiters_) - 1),
                                     Pid_ ! {bv_line, Id_, Message_},
@@ -819,10 +828,21 @@ bv_take_line_(Ref, Data) ->
 bv_lines_end_() ->
     [Pid_ ! {bv_line, Id_, eof} || {{bv_line_waiter, Id_}, Pid_} <- get()],
     ok.
-bv_add_line_waiter_(Pid, Id) ->
-    put({bv_line_waiter, Id}, Pid),
-    put(bv_line_waiters_, case get(bv_line_waiters_) of undefined -> 1; N_ -> N_ + 1 end),
-    bv_want_line_().
+%% A class waits on the reply to a message it sent from To: the reply to To with its
+%% id. One that came already is handed over at once.
+bv_add_line_waiter_(Pid, To, Id) ->
+    case lists:partition(fun({line, M_}) -> bv_reply_to_(M_, To, Id); (_) -> false end, bv_line_q_()) of
+        {[{line, M_} | _], Rest_} -> put(bv_line_q_, Rest_), Pid ! {bv_line, Id, M_};
+        _ ->
+            put({bv_line_waiter, To, Id}, Pid),
+            put(bv_line_waiters_, case get(bv_line_waiters_) of undefined -> 1; N_ -> N_ + 1 end),
+            bv_want_line_()
+    end.
+%% Whether M is the reply to the message sent from To with id Id. A reply that names
+%% no \`to\` is the one with that id.
+bv_reply_to_(M, To, Id) ->
+    bv_is_reply_(M) andalso maps:get(<<"id">>, M, <<>>) =:= Id
+        andalso (case maps:get(<<"to">>, M, undefined) of undefined -> true; T_ -> T_ =:= To end).
 bv_line_waiters_() -> case get(bv_line_waiters_) of undefined -> 0; N_ -> N_ end.
 %% A line that came while the file actor waited on something else: it keeps it for
 %% its own loop, and asks for another if a class is still waiting.
@@ -865,11 +885,12 @@ bv_publish_(Class, Pid) ->
     end.
 %% An actor of ours being built asks for its address (bv_birth_ask_): published at once
 %% for one that builds a layer (Early) or is one (a pending layer context, which it
-%% takes). Else it's published when \`new\` replies.
-bv_answer_birth_(From, Sel, Early, Ref) ->
-    Layer_ = erase(bv_pending_layer_),
+%% takes). Else it has it from now, the scope its construction sends from, and is
+%% published when \`new\` replies or it first leaves; a reply to it reaches it meanwhile.
+bv_answer_birth_(From, Sel, Early, Ref, Class, Chain) ->
+    Layer_ = case Sel of none -> undefined; _ -> erase(bv_pending_layer_) end,
     case Early orelse Layer_ =/= undefined of
-        false -> From ! {bv_reply, Ref, {none, undefined}};
+        false -> From ! {bv_reply, Ref, {bv_born_(Class, Chain, From), undefined}};
         true ->
             N_ = case get({bv_inst_seq, Sel}) of undefined -> 1; C_ -> C_ + 1 end,
             put({bv_inst_seq, Sel}, N_),
@@ -885,12 +906,49 @@ bv_layer_hidden_(Addr, From) ->
     case get({bv_layer_owner, Addr}) of undefined -> false; Owner_ -> Owner_ =/= From end.
 bv_birth_ask_(Sel, Early) ->
     Ref_ = make_ref(),
-    bv_outer_() ! {bv_birth, self(), Sel, Early, Ref_},
+    bv_outer_() ! {bv_birth, self(), Sel, Early, Ref_, bv_my_class_(), bv_chain_()},
     receive {bv_reply, Ref_, {Addr_, Layer_}} ->
-        case Addr_ of none -> ok; _ -> put(bv_self_at_, <<":", Addr_/binary>>) end,
+        case Addr_ of none -> ok; _ -> put(bv_self_at_, <<":", Addr_/binary>>), put(bv_scope_at_, <<":", Addr_/binary>>) end,
         case Layer_ of undefined -> ok; _ -> put(bv_layer_ctx_, Layer_) end
     end.
-bv_publish_new_(Class, Pid) ->
+%% The address an actor of ours has as it's made: where its class is declared, as
+%% bv_wire_built_ publishes it, or none.
+bv_born_(Class, Chain, Pid) ->
+    Tokens_ = case (bv_mod_()):bv_class_site(Class) of
+        {path, T_} -> T_;
+        {in_instance, Path_} ->
+            case bv_chain_addr_(Chain) of
+                none -> none;
+                At_ -> [self | Toks_] = bv_opre_split_(<<":", At_/binary>>), Toks_ ++ Path_
+            end;
+        _ -> none
+    end,
+    case Tokens_ of
+        none -> none;
+        _ ->
+            Key_ = bv_opre_join_(Tokens_),
+            N_ = case get({bv_inst_seq, Key_}) of undefined -> 1; C_ -> C_ + 1 end,
+            put({bv_inst_seq, Key_}, N_),
+            Addr_ = bv_opre_join_(Tokens_ ++ [integer_to_binary(N_)]),
+            put({bv_born_of, Pid}, Addr_),
+            put({bv_born, Addr_}, Pid),
+            Addr_
+    end.
+bv_chain_addr_([{_, E_} | Rest_]) when is_pid(E_) ->
+    case get({bv_addr_of, E_}) of
+        undefined -> case get({bv_born_of, E_}) of undefined -> bv_chain_addr_(Rest_); B_ -> B_ end;
+        A_ -> A_
+    end;
+bv_chain_addr_([_ | Rest_]) -> bv_chain_addr_(Rest_);
+bv_chain_addr_(_) -> none.
+%% Published at the address it was made with, if it has one.
+bv_publish_born_(Pid, Else) ->
+    case get({bv_born_of, Pid}) of
+        undefined -> Else();
+        Addr_ -> bv_publish_at_(Addr_, Pid), <<"#<:", Addr_/binary, ">">>
+    end.
+bv_publish_new_(Class, Pid) -> bv_publish_born_(Pid, fun() -> bv_publish_new_seq_(Class, Pid) end).
+bv_publish_new_seq_(Class, Pid) ->
     N_ = case get({bv_inst_seq, Class}) of undefined -> 1; C_ -> C_ + 1 end,
     put({bv_inst_seq, Class}, N_),
     Addr_ = <<Class/binary, ":", (integer_to_binary(N_))/binary>>,
@@ -903,7 +961,8 @@ bv_new_reply_(Class, Pid) ->
     N_ = lists:last(binary:split(bv_to_addr_(bv_publish_(Class, Pid)), <<":">>, [global])),
     {bv_under_payload_(<<"#<:", N_/binary, ">">>, Class), bv_opre_under_(<<":">>, Class)}.
 %% The same for an actor of our own class (a file with a \`*\` section): N, #<:N>.
-bv_publish_own_(Pid) ->
+bv_publish_own_(Pid) -> bv_publish_born_(Pid, fun() -> bv_publish_own_seq_(Pid) end).
+bv_publish_own_seq_(Pid) ->
     N_ = case get({bv_inst_seq, own}) of undefined -> 1; C_ -> C_ + 1 end,
     put({bv_inst_seq, own}, N_),
     Addr_ = integer_to_binary(N_),
@@ -972,7 +1031,8 @@ bv_wire_own_(V) -> V.
 %% or for a class declared in an instance, the address of the nearest actor in its
 %% chain (the actors it's declared in, innermost first) that has one, published
 %% first, then the path down to it. Its process says which class it is.
-bv_wire_built_(P) ->
+bv_wire_built_(P) -> bv_publish_born_(P, fun() -> bv_wire_built_site_(P) end).
+bv_wire_built_site_(P) ->
     case (bv_mod_()):bv_class_site(bv_ask_(P, bv_self_class_)) of
         {path, Tokens_} -> bv_publish_built_(Tokens_, P);
         {in_instance, Path_} ->
@@ -1747,7 +1807,7 @@ bv_wire_call_(To, Op, Payload, As, Wait, TyOver) ->
     end,
     Msg_ = maps:merge(maps:merge(Base_, Ty_), case As of undefined -> #{}; _ -> #{<<"as">> => As} end),
     case Wait of
-        true -> bv_outer_() ! {bv_await_line, self(), Id_};
+        true -> bv_outer_() ! {bv_await_line, self(), Self_, Id_};
         false -> ok
     end,
     io:put_chars([json_encode(bv_reply_from_(Msg_)), $\n]),
@@ -2036,16 +2096,24 @@ bv_join_all_() ->
     Joins_ = case erase(bv_joins_) of undefined -> []; J_ -> J_ end,
     [bv_spawn_sync_(P_) || P_ <- lists:reverse(Joins_)],
     ok.
-%% A class calling one of its file's dependencies: the dependency is the file
-%% actor's, so the file actor makes the call, under an id of its own, and passes the
-%% reply back. It answers in every wait, as for a read.
+%% A class calling one of its file's dependencies: the file actor posts the call, from
+%% the class's scope and under the class's own id, and hands it the reply, which
+%% names that scope (notes/from-names-the-sending-scope-2026-11-29.md).
 bv_outer_call_(Msg, Silent) ->
     case bv_outer_() of
         Self_ when Self_ =:= self() -> bv_outer_send_(Msg, Silent);
         Outer_ ->
-            Ref_ = make_ref(),
-            Outer_ ! {bv_outer_call, self(), Msg, Silent, Ref_},
-            receive {bv_reply, Ref_, V_} -> V_ end
+            Id_ = integer_to_binary(bv_next_seq_()),
+            Outer_ ! {bv_outer_post, self(), Msg#{<<"id">> => Id_}, Silent},
+            case Silent of true -> null; false -> bv_response_(bv_await_line_from_(Id_)) end
+    end.
+%% The message is out before we ask for the next line, which says we're idle.
+bv_outer_post_(Pid, Msg, Silent) ->
+    Out_ = bv_wire_out_(bv_lift_(Pid, Msg)),
+    io:put_chars([json_encode(Out_), $\n]),
+    case Silent of
+        true -> ok;
+        false -> bv_add_line_waiter_(Pid, maps:get(<<"from">>, Out_, undefined), maps:get(<<"id">>, Out_))
     end.
 %% A class's call goes out as ours, so its relative addresses and tags are
 %% translated as we translate what it replies: under its address, when we
@@ -2063,14 +2131,15 @@ bv_outer_send_(Msg, Silent) ->
 %% The reply to a message this actor sent on the wire: {re, Message}, {ex, Message}
 %% or eof. Anything else that comes meanwhile is handled as it comes.
 bv_await_line_(Id) ->
+    To_ = erase({bv_sent_from_, Id}),
     case bv_outer_() of
         Self_ when Self_ =:= self() ->
-            case lists:partition(fun({line, M_}) -> maps:get(<<"id">>, M_, <<>>) =:= Id andalso bv_is_reply_(M_); (_) -> false end, bv_line_q_()) of
+            case lists:partition(fun({line, M_}) -> bv_reply_to_(M_, To_, Id); (_) -> false end, bv_line_q_()) of
                 {[{line, M_} | _], Rest_} -> put(bv_line_q_, Rest_), bv_reply_kind_(M_);
-                _ -> bv_want_line_(), bv_await_line_loop_(Id)
+                _ -> bv_want_line_(), bv_await_line_loop_(To_, Id)
             end;
         Outer_ ->
-            Outer_ ! {bv_await_line, self(), Id},
+            Outer_ ! {bv_await_line, self(), To_, Id},
             bv_await_line_from_(Id)
     end.
 %% A class waiting on its file actor for a reply still answers the classes declared in it.
@@ -2082,26 +2151,24 @@ bv_await_line_from_(Id) ->
         {bv_outer_sub, SFrom_, SKey_, SId_, SRef_} -> bv_answer_outer_sub_(SFrom_, SKey_, SId_, SRef_), bv_await_line_from_(Id);
         {bv_outer_op, PFrom_, PClass_, POp_, PPayload_, PRef_} -> bv_answer_outer_op_(PFrom_, PClass_, POp_, PPayload_, PRef_), bv_await_line_from_(Id)
     end.
-bv_await_line_loop_(Id) ->
+bv_await_line_loop_(To, Id) ->
     receive
         {io_reply, LRef_, LData_} ->
             case bv_take_line_(LRef_, LData_) of
                 eof -> eof;
-                T_ when T_ =:= taken; T_ =:= handed -> bv_want_line_(), bv_await_line_loop_(Id);
+                T_ when T_ =:= taken; T_ =:= handed -> bv_want_line_(), bv_await_line_loop_(To, Id);
                 {line, M_} ->
-                    MsgId_ = maps:get(<<"id">>, M_, <<>>),
-                    case maps:is_key(<<"re">>, M_) of
-                        true when MsgId_ =:= Id -> {re, M_};
-                        %% Another reply: it isn't this wait's, and no one else waits on it.
-                        true -> bv_want_line_(), bv_await_line_loop_(Id);
+                    case bv_reply_to_(M_, To, Id) of
+                        true -> bv_reply_kind_(M_);
                         false ->
-                            case maps:is_key(<<"ex">>, M_) of
-                                true when MsgId_ =:= Id -> {ex, M_};
-                                _ -> (bv_mod_()):dispatch(M_), bv_want_line_(), bv_await_line_loop_(Id)
+                            case maps:is_key(<<"re">>, M_) of
+                                %% Another reply: it isn't this wait's, and no one else waits on it.
+                                true -> bv_want_line_(), bv_await_line_loop_(To, Id);
+                                false -> (bv_mod_()):dispatch(M_), bv_want_line_(), bv_await_line_loop_(To, Id)
                             end
                     end
             end;
-        ${serveClasses('bv_await_line_loop_(Id)')}
+        ${serveClasses('bv_await_line_loop_(To, Id)')}
     end.
 %% The file actor's next message of its own. Before it asks for one, what it launched
 %% into its classes has finished, unless one of them is waiting on the wire too.
@@ -2193,6 +2260,9 @@ bv_note_reply_from_(M) when is_map(M) ->
         _ -> ok
     end;
 bv_note_reply_from_(_) -> ok.
+bv_reply_from_(#{<<"op">> := _, <<"id">> := Id_} = M) ->
+    put({bv_sent_from_, Id_}, maps:get(<<"from">>, M, undefined)),
+    M;
 bv_reply_from_(M) when is_map(M) ->
     case (not maps:is_key(<<"op">>, M)) andalso (maps:is_key(<<"re">>, M) orelse maps:is_key(<<"ex">>, M)) andalso not maps:is_key(<<"from">>, M) of
         true ->
@@ -2375,8 +2445,9 @@ bv_named_reply_([M_], Ty) when is_map(M_) ->
 bv_named_reply_(Re, _Ty) -> Re.
 
 %% A reply whose re isn't a list is malformed.
-await_response_(Id) ->
-    case bv_await_line_(Id) of
+await_response_(Id) -> bv_response_(bv_await_line_(Id)).
+bv_response_(Line) ->
+    case Line of
         {re, Message} ->
             case maps:get(<<"re">>, Message) of
                 L_ when is_list(L_) -> bv_self_reply_(L_, Message);

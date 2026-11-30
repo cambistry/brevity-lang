@@ -1,4 +1,4 @@
-import { expectBehavior, compileSource, compileActor } from '../helpers.js';
+import { expectBehavior, compileSource } from '../helpers.js';
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // A constructor block calls its own functions as statements: `@reg!(1)` and
@@ -164,30 +164,29 @@ describe('a class calling its file\'s dependency', () => {
     );
   });
 
-  // The call goes out under an id that varies by target, so the reply takes the id
-  // the call went out with. The caller's reply waits for Svc's.
-  it('gets its reply back through its file actor, from a method', async () => {
-    const actor = await (await compileActor(script)).spawn();
-    await actor.sendAsync({ id: '1', op: 'called!', from: 'c' });
-    const call = actor.posts.find(p => p.op === 'ping!');
-    expect(call).toEqual(expect.objectContaining({ to: './svc' }));
-    expect(actor.posts.filter(p => p.to === 'c')).toEqual([]);
-    await actor.sendAsync({ id: call.id, re: ['#<Svc>'], from: './svc' });
-    expect(actor.posts.filter(p => p.to === 'c')).toEqual([{ id: '1', re: [2], 'ty': ['Integer'], to: 'c' }]);
+  // A class's call goes out from its scope, under its own id, and its reply comes back
+  // to that address (notes/from-names-the-sending-scope-2026-11-29.md). The caller's
+  // reply waits for Svc's.
+  it('gets its reply back at its function\'s address', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'called!', from: 'c' } },
+      { output: { id: '1', op: 'ping!', to: './svc', from: ':~P:1:get!' } },
+      { input: { id: '1', re: ['#<Svc>'], to: ':~P:1:get!', from: './svc' } },
+      { output: { id: '1', re: [2], 'ty': ['Integer'], to: 'c' } },
+    );
   });
 
-  // The file actor makes the class's call, so it can't reuse an id the file actor has
-  // already used.
-  it('goes out under an id of the file actor\'s', async () => {
-    const actor = await (await compileActor(script)).spawn();
-    await actor.sendAsync({ id: '1', op: 'both!', from: 'c' });
-    const first = actor.posts.find(p => p.op === 'ping!');
-    await actor.sendAsync({ id: first.id, re: ['#<Svc>'], from: './svc' });
-    const second = actor.posts.filter(p => p.op === 'ping!')[1];
-    expect(second).toEqual(expect.objectContaining({ to: './svc' }));
-    expect(second.id).not.toEqual(first.id);
-    await actor.sendAsync({ id: second.id, re: ['#<Svc>'], from: './svc' });
-    expect(actor.posts.filter(p => p.to === 'c')).toEqual([{ id: '1', re: [2], 'ty': ['Integer'], to: 'c' }]);
+  // Its ids are its own: one the file actor has used is no matter, since its address
+  // tells the two apart.
+  it('goes out under an id of its own, beside the file actor\'s', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'both!', from: 'c' } },
+      { output: { id: '1', op: 'ping!', to: './svc', from: ':both!' } },
+      { input: { id: '1', re: ['#<Svc>'], to: ':both!', from: './svc' } },
+      { output: { id: '1', op: 'ping!', to: './svc', from: ':~P:1:get!' } },
+      { input: { id: '1', re: ['#<Svc>'], to: ':~P:1:get!', from: './svc' } },
+      { output: { id: '1', re: [2], 'ty': ['Integer'], to: 'c' } },
+    );
   });
 });
 
@@ -212,26 +211,20 @@ describe('a class using an actor it got from a dependency', () => {
     }
   `;
 
-  // Each message goes out under an id that varies by target, and the replies take it.
-  // The file actor sends them all, so no two share an id.
-  it('constructs it and calls it, through its file actor', async () => {
-    const actor = await (await compileActor(script)).spawn();
-    await actor.sendAsync({ id: '1', op: 'run!', from: 'c' });
-    const ping = actor.posts.find(p => p.op === 'ping!');
-    await actor.sendAsync({ id: ping.id, re: ['#<Svc>'], from: './svc' });
-    const made = actor.posts.find(p => p.op === '$new');
-    expect(made).toEqual(expect.objectContaining({ op: '$new', to: './svc:Thing' }));
-    await actor.sendAsync({ id: made.id, re: ['#<./svc:Thing:1>'], 'ty': ['./svc:Thing'], from: './svc' });
-    const poke = actor.posts.find(p => p.op === 'poke!');
-    expect(poke).toEqual(expect.objectContaining({ to: './svc:Thing:1' }));
-    expect(new Set([ping.id, made.id, poke.id]).size).toBe(3);
-    await actor.sendAsync({ id: poke.id, re: ['#<./svc:Thing:1>'], from: './svc:Thing:1' });
-    expect(actor.posts.filter(p => p.to === 'c')).toEqual([{ id: '1', re: [2], 'ty': ['Integer'], to: 'c' }]);
+  it('constructs it and calls it, from its function', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'run!', from: 'c' } },
+      { output: { id: '1', op: 'ping!', to: './svc', from: ':~W:1:go!' } },
+      { input: { id: '1', re: ['#<Svc>'], to: ':~W:1:go!', from: './svc' } },
+      { output: { id: '2', op: '$new', to: './svc:Thing', from: ':~W:1:go!' } },
+      { input: { id: '2', re: ['#<./svc:Thing:1>'], 'ty': ['./svc:Thing'], to: ':~W:1:go!', from: './svc' } },
+      { output: { id: '3', op: 'poke!', to: './svc:Thing:1', from: ':~W:1:go!' } },
+      { input: { id: '3', re: ['#<./svc:Thing:1>'], to: ':~W:1:go!', from: './svc:Thing:1' } },
+      { output: { id: '1', re: [2], 'ty': ['Integer'], to: 'c' } },
+    );
   });
 });
 
-// An `if` statement in a constructor block runs its branch while constructing, as a
-// function body's does: in a class, and in the file.
 describe('an if statement in a constructor block', () => {
   const script = `
     @C = *(k Integer) {

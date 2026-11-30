@@ -246,6 +246,11 @@ function genRustProgram(actor, allActors) {
   const classPathArms = sites.filter(([, st]) => st.path).map(([name, st]) => `        ${JSON.stringify(name.toLowerCase())} => Some(${JSON.stringify(joinTokens(st.path))}),`).join('\n');
   const classInInstanceArms = sites.filter(([, st]) => st.inInstance).map(([name, st]) => `        ${JSON.stringify(name.toLowerCase())} => Some(${JSON.stringify(st.token)}),`).join('\n');
   const bvTypeFieldsFn = `
+// An actor's address under its class's path: the file's own class is at the file.
+#[allow(dead_code)]
+fn bv_path_addr(path: &str, id: u32) -> String {
+    if path.is_empty() { id.to_string() } else { format!("{}:{}", path, id) }
+}
 #[allow(dead_code)]
 fn bv_class_path(prefix: &str) -> Option<&'static str> {
     match prefix {
@@ -487,11 +492,17 @@ ${sourceArms}
     // to, and the actor whose state is in self.state ("" is the file actor).
     structFields.push('    outer_states: Vec<(String, std::collections::HashMap<String, Value>)>');
     newArgs.push('outer_states: Vec::new()');
+    // Each actor numbers its own messages: the counter of each set-aside state.
+    structFields.push('    outer_seqs: Vec<i64>');
+    newArgs.push('outer_seqs: Vec::new()');
     structFields.push('    state_owner: String');
     newArgs.push('state_owner: String::new()');
   }
   structFields.push('    send_seq: std::cell::Cell<i64>');
   newArgs.push('send_seq: std::cell::Cell::new(1)');
+  // The scope each awaited request was sent from, by the actor waiting and its id.
+  structFields.push('    sent_from: std::collections::HashMap<String, String>');
+  newArgs.push('sent_from: std::collections::HashMap::new()');
   // A silent or launched call into one of our classes: run once this turn ends.
   structFields.push('    bv_deferred: std::collections::VecDeque<Box<dyn FnOnce(&mut Actor)>>');
   newArgs.push('bv_deferred: std::collections::VecDeque::new()');
@@ -508,8 +519,8 @@ ${sourceArms}
   if (publishesClasses) {
     // Each actor we published, by its pool ref: its address under us; and the
     // actor at each address published as it left.
-    structFields.push('    published_instances: std::collections::HashSet<String>', '    lift_of: std::collections::HashMap<String, String>', '    built_at: std::collections::HashMap<String, String>', '    built_seq: std::collections::HashMap<String, u32>');
-    newArgs.push('published_instances: std::collections::HashSet::new()', 'lift_of: std::collections::HashMap::new()', 'built_at: std::collections::HashMap::new()', 'built_seq: std::collections::HashMap::new()');
+    structFields.push('    published_instances: std::collections::HashSet<String>', '    lift_of: std::collections::HashMap<String, String>', '    built_at: std::collections::HashMap<String, String>', '    built_seq: std::collections::HashMap<String, u32>', '    born_of: std::collections::HashMap<String, String>');
+    newArgs.push('published_instances: std::collections::HashSet::new()', 'lift_of: std::collections::HashMap::new()', 'built_at: std::collections::HashMap::new()', 'built_seq: std::collections::HashMap::new()', 'born_of: std::collections::HashMap::new()');
   }
   if (hasPublicSingletons) {
     // Public singletons: each one's address and pool ref, both ways, and the ones
@@ -1113,10 +1124,13 @@ ${G.ctx.publicSingletons ? `    // A public singleton was just built by the acto
             Value::String(s) => {
                 ${hasPublicSingletons ? 'if let Some(a) = self.addr_of.get(s) { return json!(format!("#<:{}>", a)); }\n                ' : ''}if let Some(a) = self.lift_of.get(s) { return json!(format!("#<:{}>", a)); }
                 let lc = s.split_once('/').map(|(lc, _)| lc).unwrap_or("");
-                // Its class's path; or, declared in an instance, under the nearest actor
-                // it's declared in that has an address, then the path down to it.
-                let addr = if let Some(path) = bv_class_path(lc) {
-                    format!("{}:{}", path, bv_inst_id(v))
+                // The address it was made with; else its class's path; or, declared in an
+                // instance, under the nearest actor it's declared in that has an address,
+                // then the path down to it.
+                let addr = if let Some(a) = self.born_of.get(s) {
+                    a.clone()
+                } else if let Some(path) = bv_class_path(lc) {
+                    bv_path_addr(path, bv_inst_id(v))
                 } else if let Some(token) = bv_class_in_instance(lc) {
                     let mut at = None;
                     for encl in self.bv_outers_of(s) {
@@ -1140,6 +1154,27 @@ ${G.ctx.publicSingletons ? `    // A public singleton was just built by the acto
             Value::Object(m) => Value::Object(m.iter().map(|(k, x)| (k.clone(), self.bv_wire_own(x))).collect()),
             _ => v.clone(),
         }
+    }
+
+    // The address an actor of a class of ours has as it's made, \`:C:N\`: the scope its
+    // construction sends from. A reply to it reaches it from then; it's published, and
+    // reached by requests, as it first leaves (bv_wire_own).
+    #[allow(dead_code)]
+    fn bv_born_scope(&mut self, handle: &str, outers: &Value) -> Option<String> {
+        let lc = handle.split_once('/').map(|(lc, _)| lc).unwrap_or("");
+        let addr = if let Some(path) = bv_class_path(lc) {
+            bv_path_addr(path, bv_inst_id(&json!(handle)))
+        } else if let Some(token) = bv_class_in_instance(lc) {
+            let at = outers.as_array()?.iter().filter_map(|e| e.as_str()).find_map(|e| self.lift_of.get(e).or_else(|| self.born_of.get(e)).cloned())?;
+            let key = format!("{}:{}", at, token);
+            let n = self.built_seq.get(&key).copied().unwrap_or(0) + 1;
+            self.built_seq.insert(key.clone(), n);
+            format!("{}:{}", key, n)
+        } else {
+            return None;
+        };
+        self.born_of.insert(handle.to_string(), addr.clone());
+        Some(format!(":{}", addr))
     }
 
     // The actor a class an instance body declares was declared in: the first of the
@@ -1197,7 +1232,10 @@ ${inInstanceClasses.map(lc => `            ${JSON.stringify(lc)} => self.${lc}_i
 
 ` : ''}${G.ctx.readsOuter ? `    // An instance's state is swapped into self.state while it runs. The state it
     // replaces is set aside with the actor it belongs to.
+    // Its message ids are its own, kept with its state (\`__seq\`).
     fn enter_state(&mut self, owner: String, state: std::collections::HashMap<String, Value>) {
+        let seq = state.get("__seq").and_then(|v| v.as_i64()).unwrap_or(1);
+        self.outer_seqs.push(self.send_seq.replace(seq));
         let prev_owner = std::mem::replace(&mut self.state_owner, owner);
         let prev = std::mem::replace(&mut self.state, state);
         self.outer_states.push((prev_owner, prev));
@@ -1212,7 +1250,10 @@ ${inInstanceClasses.map(lc => `            ${JSON.stringify(lc)} => self.${lc}_i
     fn leave_state(&mut self) -> std::collections::HashMap<String, Value> {
         let (owner, prev) = self.outer_states.pop().unwrap_or_default();
         self.state_owner = owner;
-        std::mem::replace(&mut self.state, prev)
+        let seq = self.send_seq.replace(self.outer_seqs.pop().unwrap_or(1));
+        let mut st = std::mem::replace(&mut self.state, prev);
+        st.insert("__seq".to_string(), json!(seq));
+        st
     }
 
     // The actors a class constructed here is declared in, innermost first: this actor
@@ -1313,7 +1354,9 @@ ${hasBlocks ? `    // A class block that extends another holds it as its base: t
         msg.insert("to".to_string(), json!(to));
         msg.insert("from".to_string(), json!(from));
         if let Some(a) = as_ { msg.insert("as".to_string(), json!(a)); }
-        let _ = self.binding.send(Value::Object(msg));
+        let msg = Value::Object(msg);
+        self.bv_note_sent(&msg);
+        let _ = self.binding.send(msg);
         if !wait { return Value::Null; }
         self.await_response(&id)
     }
@@ -1411,7 +1454,9 @@ ${hasBlocks ? `    // A class block that extends another holds it as its base: t
         msg.insert("to".to_string(), json!(address));
         msg.insert("from".to_string(), json!(me.clone()));
         msg.insert("as".to_string(), json!(me));
-        let _ = self.binding.send(Value::Object(msg));
+        let msg = Value::Object(msg);
+        self.bv_note_sent(&msg);
+        let _ = self.binding.send(msg);
         let re = self.await_response(&id);
         let at = re.as_array().and_then(|a| a.first()).cloned().unwrap_or(re);
         let at = at.as_str().map(|s| s.trim_start_matches("#<").trim_end_matches('>').to_string()).unwrap_or_default();
@@ -1434,7 +1479,7 @@ ${hasBlocks ? `    // A class block that extends another holds it as its base: t
         if !remote.is_empty() {
             let base_names = bv_block_remote_names(&class);
             let up: Vec<Value> = own_table.iter().map(|n| json!(n)).chain(list.iter().filter(|n| base_names.contains(&n.as_str()) && !own_table.contains(&n.as_str())).map(|n| json!(n))).collect();
-            let _ = self.bv_wire_call(remote, "$extend", &json!([{ "block": up }]), self_label, Some(as_), true);
+            let _ = self.bv_as_owner(owner, |s| s.bv_wire_call(remote, "$extend", &json!([{ "block": up }]), self_label, Some(as_), true));
         }
         let base = self.state_of(owner).and_then(|st| st.get("__base")).and_then(|v| v.as_str()).map(String::from);
         if let Some(base) = base {
@@ -1670,6 +1715,27 @@ ${[...(fileClassNeedsSelfPool ? ['            "self" => self.self_instances.get(
     }
 
     #[allow(dead_code)]
+    // Run \`f\` numbering its messages as \`owner\`'s: a block sending for an extender of
+    // ours sends as itself.
+    #[allow(dead_code)]
+    fn bv_as_owner<T>(&mut self, owner: &str, f: impl FnOnce(&mut Self) -> T) -> T {
+        if owner == self.state_owner { return f(self); }
+        // One whose state is set aside keeps its counter beside it; any other, in its state.
+        let pos = self.outer_states.iter().rposition(|(o, _)| o == owner);
+        let theirs = match pos {
+            Some(i) => self.outer_seqs[i],
+            None => self.state_of(owner).and_then(|st| st.get("__seq")).and_then(|v| v.as_i64()).unwrap_or(1),
+        };
+        let mine = self.send_seq.replace(theirs);
+        let r = f(self);
+        let after = self.send_seq.replace(mine);
+        match pos {
+            Some(i) => self.outer_seqs[i] = after,
+            None => { if let Some(st) = self.state_of_mut(owner) { st.insert("__seq".to_string(), json!(after)); } }
+        }
+        r
+    }
+
     fn state_of_mut(&mut self, owner: &str) -> Option<&mut std::collections::HashMap<String, Value>> {
         if owner == self.state_owner { return Some(&mut self.state); }
         if let Some(pos) = self.outer_states.iter().rposition(|(o, _)| o == owner) { return Some(&mut self.outer_states[pos].1); }
@@ -1747,6 +1813,30 @@ ${(allActors || []).filter(a => a.name && G.ctx.actorInfo?.has(a.name)).map(a =>
     // A message we send, as the file actor sends it: lifted, and an actor of ours in
     // its args named by us, with its type, as it leaves.
     #[allow(dead_code)]
+    // Whether a reply is to the actor whose code is waiting: each numbers its own
+    // messages, so its id alone doesn't say. One that names no \`to\` is.
+    #[allow(dead_code)]
+    fn bv_reply_mine(msg: &Value, want: &Option<String>) -> bool {
+        match (msg.get("to").and_then(|v| v.as_str()), want) {
+            (Some(t), Some(f)) => t == f,
+            _ => true,
+        }
+    }
+
+    fn bv_sent_key(&self, id: &str) -> String {${G.ctx.readsOuter ? `
+        format!("{}|{}", self.state_owner, id)` : `
+        id.to_string()`}
+    }
+
+    // A request sent, for its reply's wait: the scope it's from.
+    #[allow(dead_code)]
+    fn bv_note_sent(&mut self, msg: &Value) {
+        if msg.get("op").is_none() { return; }
+        let (Some(id), Some(from)) = (msg.get("id").and_then(|v| v.as_str()), msg.get("from").and_then(|v| v.as_str())) else { return };
+        let key = self.bv_sent_key(id);
+        self.sent_from.insert(key, from.to_string());
+    }
+
     fn bv_send(&mut self, msg: Value) {
         let msg = self.bv_lift(msg);${publishesClasses ? `
         let msg = match msg {
@@ -1772,12 +1862,13 @@ ${(allActors || []).filter(a => a.name && G.ctx.actorInfo?.has(a.name)).map(a =>
             other => other,
         };` : ''}${G.ctx.readsOuter ? `
         let msg = self.bv_scope_from(msg);` : ''}
+        self.bv_note_sent(&msg);
         let _ = self.binding.send(msg);
     }
 ${G.ctx.readsOuter ? `
-    // A request a singleton of ours sends is from its scope under its address
-    // (notes/from-names-the-sending-scope-2026-11-29.md): \`:ask\` from \`:~q\` is
-    // \`:~q:ask\`, and its own code's is \`:~q\`. An instance's address is unknown here.
+    // A request a singleton or an instance of ours sends is from its scope under its
+    // address (notes/from-names-the-sending-scope-2026-11-29.md): \`:ask\` from \`:~q\`
+    // is \`:~q:ask\`, and its own code's is \`:~q\`.
     #[allow(dead_code)]
     fn bv_scope_from(&self, msg: Value) -> Value {
         if self.state_owner.is_empty() { return msg; }
@@ -1796,9 +1887,12 @@ ${G.ctx.readsOuter ? `
         }
     }
 
-    // The address of the actor whose code is running, if it's a singleton of ours.
+    // The address of the actor whose code is running, if it's a singleton or an
+    // instance of ours.
     #[allow(dead_code)]
     fn bv_owner_at(&self) -> Option<String> {
+        // An instance's, or a singleton's, made as it was (\`__scope_at\`).
+        if let Some(a) = self.state.get("__scope_at").and_then(|v| v.as_str()) { return Some(a.to_string()); }
         let owner = self.state_owner.as_str();${hasPublicSingletons ? `
         if let Some(a) = self.addr_of.get(owner) { return Some(format!(":{}", a)); }` : ''}
 ${ownerAtArms}        None
@@ -3109,6 +3203,7 @@ ${heldSingletonArms}            _ => None,
     }
 
     fn await_response(&mut self, target_id: &str) -> Value {
+        let want = self.sent_from.remove(&self.bv_sent_key(target_id));
         loop {
             let mut buf = String::new();
             self.bv_run_deferred();
@@ -3121,8 +3216,9 @@ ${heldSingletonArms}            _ => None,
                     if let Ok(msg) = serde_json::from_str::<Value>(line) {
                         let msg = bv_text_in_msg(msg);
                         let msg_id = msg.get("id").and_then(|v| v.as_str()).unwrap_or("");
+                        let mine = Self::bv_reply_mine(&msg, &want);
                         if let Some(re) = msg.get("re") {
-                            if msg_id == target_id {
+                            if msg_id == target_id && mine {
                                 // A reply whose re isn't a list is malformed.
                                 if !re.is_array() { panic!("ex_response"); }
                                 // A reply whose whole value is one actor: its address is in re,
@@ -3138,7 +3234,7 @@ ${heldSingletonArms}            _ => None,
                                 return bv_named_reply(msg.get("ty").map_or_else(|| re.clone(), |t| bv_unwire_reply(re, t)), msg.get("ty"));
                             }
                         }
-                        if msg.get("ex").is_some() && msg_id == target_id {
+                        if msg.get("ex").is_some() && msg_id == target_id && mine {
                             panic!("ex_response");
                         }
                         self.receive(&msg);
@@ -3152,6 +3248,7 @@ ${heldSingletonArms}            _ => None,
     fn await_new_response(&mut self, target_id: &str) -> Value {
         // Like await_response, but returns the actor address from
         // angle-delimited \`re\` field (falls back to \`from\`).
+        let want = self.sent_from.remove(&self.bv_sent_key(target_id));
         loop {
             let mut buf = String::new();
             self.bv_run_deferred();
@@ -3164,7 +3261,7 @@ ${heldSingletonArms}            _ => None,
                     if let Ok(msg) = serde_json::from_str::<Value>(line) {
                         let msg = bv_text_in_msg(msg);
                         let msg_id = msg.get("id").and_then(|v| v.as_str()).unwrap_or("");
-                        if msg_id == target_id {
+                        if msg_id == target_id && Self::bv_reply_mine(&msg, &want) {
                             // A reply whose re isn't a list is malformed.
                             if msg.get("re").is_some_and(|r| !r.is_array()) { panic!("ex_response"); }
                             return bv_new_reply_addr(&msg);
