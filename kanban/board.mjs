@@ -20,6 +20,9 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const TICKETS = path.join(HERE, 'tickets');
 const FINISHED = path.join(HERE, 'finished');
 const FINISHED_COLUMNS = new Set(['review', 'done', 'wont-do']);
+// A column that keeps a ticket's file in whichever folder it is: Blocked holds tickets parked
+// mid-work (in tickets/) and tickets rejected from Review (still in finished/).
+const EITHER_FOLDER_COLUMNS = new Set(['blocked']);
 const REPO = path.resolve(HERE, '..');
 const WORKTREE = path.join(REPO, '.kanban');
 const ORDER_DIR = path.join(WORKTREE, 'lists');
@@ -59,6 +62,11 @@ function folderOf(status) {
   return FINISHED_COLUMNS.has(status) ? FINISHED : TICKETS;
 }
 
+// The folder a ticket's file belongs in, in its column: where it is, in a column that keeps either.
+function folderFor(ticket, status) {
+  return EITHER_FOLDER_COLUMNS.has(status) && ticket?.file ? path.dirname(ticket.file) : folderOf(status);
+}
+
 function parseTicket(slug, text, dir) {
   const fields = {};
   let body = text;
@@ -95,7 +103,7 @@ function loadTickets() {
 }
 
 function ticketPath(slug, status) {
-  return path.relative(REPO, path.join(folderOf(status), `${slug}.md`));
+  return path.relative(REPO, path.join(folderFor(S.tickets.get(slug), status), `${slug}.md`));
 }
 
 // A list line names a ticket in either folder, so a list written after a
@@ -108,7 +116,7 @@ function slugOfPath(line) {
 
 // Moves the ticket's file to the folder its column keeps.
 function fileTicket(ticket, status) {
-  const file = path.join(folderOf(status), `${ticket.slug}.md`);
+  const file = path.join(folderFor(ticket, status), `${ticket.slug}.md`);
   if (file === ticket.file) return;
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.renameSync(ticket.file, file);
@@ -555,7 +563,7 @@ function renderPeek(W, H) {
   S.peek.top = clamp(S.peek.top, 0, Math.max(0, lines.length - bodyH));
   const out = [
     `${ESC}1m${fit(` ${t.title}`, W)}${ESC}0m`,
-    `${ESC}2m${fit(` ${columnName(t.status)}${path.dirname(t.file) !== folderOf(t.status) ? `  (file in ${path.basename(path.dirname(t.file))}/)` : ''}${t.created ? `  ·  ${t.created}` : ''}  ·  ${t.slug}.md`, W)}${ESC}0m`,
+    `${ESC}2m${fit(` ${columnName(t.status)}${path.dirname(t.file) !== folderFor(t, t.status) ? `  (file in ${path.basename(path.dirname(t.file))}/)` : ''}${t.created ? `  ·  ${t.created}` : ''}  ·  ${t.slug}.md`, W)}${ESC}0m`,
     '─'.repeat(W),
   ];
   for (let y = 0; y < bodyH; y++) out.push(fit(` ${lines[S.peek.top + y] ?? ''}`, W));
@@ -587,13 +595,18 @@ function layout() {
   return { W, H, fits, cw: Math.max(6, Math.floor((W - GAP.length * (n - 1)) / n)), bodyH: Math.max(1, boardH - 2) };
 }
 
-// Split mode's lower pane: a rule, the selected ticket's title, and as much
-// of its body as fits (no scrolling; enter opens the full view).
+// Split mode's lower pane: a rule, the selected ticket's title and file on one
+// line, a blank line, and as much of its body as fits (no scrolling; enter opens
+// the full view).
 function splitPane(W, height) {
   const t = selected();
   const lines = ['─'.repeat(W)];
   if (!t) return lines;
-  lines.push(`${ESC}1m${fit(` ${t.title}`, W)}${ESC}0m`);
+  // The title, then its file after a ·, on one line cut to fit: the title bold, the file dim.
+  const head = [...` ${t.title}`].length;
+  const line = [...fit(` ${t.title} · ${path.relative(REPO, t.file)}`, W)];
+  lines.push(`${ESC}1m${line.slice(0, head).join('')}${ESC}0m${ESC}2m${line.slice(head).join('')}${ESC}0m`);
+  lines.push(fit('', W));
   const body = peekLines(t.slug, W - 2).lines;
   const room = Math.max(0, height - lines.length);
   const shown = body.length > room ? [...body.slice(0, Math.max(0, room - 1)), '…'] : body;
@@ -1112,7 +1125,7 @@ function printBoard(filter) {
 // ---------- main ----------
 
 // Imported (by the tests), the board is its model: keys in, lists out, no screen.
-export { S, reload, onKey, enqueue, onDiskChange, refreshBoard, selected, members };
+export { S, reload, onKey, enqueue, onDiskChange, refreshBoard, selected, members, splitPane };
 
 const MAIN = process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url));
 const args = MAIN ? process.argv.slice(2) : [];
