@@ -1,44 +1,36 @@
 ---
 created: 2026-11-14
 ---
-# Spec change: `from` names the calling scope
+# Spec change: `from` names the sending scope, and a reply flips `from` and `to`
 
-Want: every outgoing call (ordinary ops, silent `!` and launched calls, and the intrinsics $get, $set, $new, $subscribe, $update) carries in `from` the address of the innermost named, addressable scope whose code made it, relative to the sending actor and translated by each parent as `from` is today. Replies (re/ex) are unchanged.
+Spec: `notes/from-names-the-sending-scope-2026-11-29.md` (decided 2026-11-29; supersedes the
+2026-11-14 proposal). Element provenance built on it: `notes/creator-from-calling-scope-2026-11-26.md`.
 
-Spec: notes/from-names-calling-scope-2026-11-14.md
+## The work, in order
 
-Example (main.bv, header `HTML: (:div)`):
+1. `a-reply-s-from-is-the-to-it-answered`: every reply's `from` is the request's `to`.
+2. `an-actor-takes-replies-addressed-to-its-scopes`: a reply to `:fn`, `:fn:@0`, `:#fn`,
+   `:Class:~new` or `:Class:ID:fn` reaches the code waiting on it. Needed before any request
+   carries a scope.
+3. `a-function-s-calls-come-from-the-function`: requests from a function or lambda carry its
+   scope (file actors and singletons).
+4. `a-class-s-calls-come-from-its-construction-or-its-instance`: `:Class:~new` during
+   construction (`:Sub:~new` for a subclass), `:Class:ID:fn` after, nested scopes inside an
+   instance; replaces the file actor's renumbering of a class's relayed calls.
 
-```
-@template = { <div>123</div> }          -> $new to `HTML div`, from `. template`
-@Constructor = *{ d = <div>456</div> }  -> $new to `HTML div`, from `. Constructor`
-```
+## Size (counted 2026-11-29)
 
-Want: HTML receives from `main template` / `main Constructor`.
+- Send sites: js ~80 (`#send`, `#sendNew`, `#sendRef`, `#childSend`, `#out`, `#binding.post`,
+  replies included), rust ~50 (`binding.send`, `bv_send`), erlang ~45 (`io:put_chars(json_encode …`).
+- Tests: ~334 expectations of an outgoing request in 41 files; 156 use `objectContaining`, 35
+  already assert a `from`, so ~140 exact ones change in 3 and 4. Relays that compute `from` in the
+  helpers and `opre/host.mjs` change in 2.
 
-Today: both arrive as `main`.
+## Open (in the note)
 
-Want (scope rules):
+- A layer's callbacks during construction: the instance has no ID yet. Settle before 4.
 
-- Function (@f, ~f, #f; lineal or braced): the function, in wire form (`. template`, `. ~helper`, `. #panel`).
-- Class constructor block: the class (`. Constructor`), whether the class sends directly or the call is relayed through the file actor (src/outer_reads.js). The actor under construction may have no address yet.
-- Nested class: `. Outer Inner`.
-- Closure / lambda (incl. `{{ }}` holes): its enclosing named scope, not `. @N`.
-- File-level code: the actor itself (`.` / `from` omitted), as today.
-- Forwarding doesn't re-scope: in `@a = -> #b()`, calls made by #b carry `. #b`.
-
-Want (reply routing):
-
-- A re/ex addressed to a function scope belongs to the actor holding that function; matched by id as now. The published-actor router must not claim it.
-- A re/ex addressed to a class scope goes to the class, which keeps the pending table for constructions in progress and routes by id (ids unique per class). This replaces the file actor's id renumbering for relayed class calls (JS `_outerFwd`, Erlang `bv_outer_call_`).
-
-Want: `from` is a reply address only. Receivers never send a request to it.
-
-Scope of work
-
-- JS / Rust / Erlang: thread the current scope through codegen to every send site (JS #send/#sendNew/#sendRef/#childSend/#out; ~35 Rust binding.send sites; ~25 Erlang json_encode sites). Consider one message builder per target first.
-- Class relay path: send under the class scope; move id routing from file actor to class.
-- Check the outermost hop prefixes a relative multi-token `from`.
-- Update the ~32 exact-equality outgoing-message expectations (7 test files) and the test relays that compute `from`; add tests for each scope rule and for reply routing to function and class scopes, on all three targets.
-
-Out of scope: the DOM `creator` attribute (separate ticket), and methods called after construction (`. C make` vs `. C 1 make`; open in the note — implement constructor blocks and functions first).
+Related: `subscription-updates-name-their-sender` (queued) is the subscription case of 1, plus
+erlang's missing update; `fix-reactive-interpolation-in-a-self-as-element-clause` (parked) names
+a hole by the instance's address and relays erlang's element through `bv_outer_call_`, which 4
+reworks.
