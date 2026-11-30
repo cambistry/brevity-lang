@@ -1969,7 +1969,9 @@ export function codegen(ast, options = {}) {
          AS_PREAMBLE + '\n\n' +
          EQUALITY_PREAMBLE + '\n\n' +
          wireBlock +
-         (needsListPreamble ? LIST_PREAMBLE + '\n\n' : '') +
+         // A List the code makes or reads, whatever the source says of its types (`Text.split`
+         // in a private function, an `as` that reads a List).
+         (needsListPreamble || /\b_List\b|"l":/.test(classes) ? LIST_PREAMBLE + '\n\n' : '') +
          TEXT_PREAMBLE + '\n\n' +
          MATH_PREAMBLE + '\n\n' +
          STRING_PREAMBLE + '\n\n' +

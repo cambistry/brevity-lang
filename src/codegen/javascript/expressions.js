@@ -1636,8 +1636,12 @@ export function genReBody(ctx, fields, typeEnv, declaredReturnType = undefined, 
     // A send to an actor (`return b.get()`) replies with what it answers.
     if (f.expr && isSendCode(raw)) raw = awaitSendValue(raw, name ?? 'value');
     const t = f.typeEnc ?? (typeEnv && name ? typeEnv.get(name) : undefined) ?? inferType(f.expr, typeEnv);
-    // A call's reply is in its wire form already: the callee sent it so. Its one value goes on.
-    if (f.expr && CALL_LIKE.has(f.expr.type) && t !== 'Decimal') return `BvObject.one(${raw}, ${JSON.stringify(name ?? 'value')})`;
+    // A call's reply is its one value. A call to ourself hands it back read into its type,
+    // so a value of a type is put in its wire form again (a wire form passes through).
+    if (f.expr && CALL_LIKE.has(f.expr.type) && t !== 'Decimal') {
+      const one = `BvObject.one(${raw}, ${JSON.stringify(name ?? 'value')})`;
+      return isType(t) ? `_bv_to_wire(${one})` : one;
+    }
     if (isList(t)) return `_List.toArray(${raw})`;
     if (t === 'Object') return `BvObject.splat(${raw})`;
     if (t === 'Decimal') {
