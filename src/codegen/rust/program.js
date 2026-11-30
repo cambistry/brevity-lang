@@ -1846,12 +1846,30 @@ use std::str::FromStr;
 // What an actor sends goes out, except a reply to a message it sent itself (one to
 // an actor it holds under it, \`#<:x>\`, see bv_held_send): that reply, addressed
 // \`__loop\`, is kept for it.
-struct Binding { tx: mpsc::Sender<Value>, looped: std::cell::RefCell<Vec<Value>> }
+// A reply's \`from\` is the \`to\` its request named (note_reply_from): by sender and id,
+// kept for a subscription's updates.
+struct Binding { tx: mpsc::Sender<Value>, looped: std::cell::RefCell<Vec<Value>>, reply_from: std::cell::RefCell<std::collections::HashMap<(String, String), (String, bool)>> }
 
 impl Binding {
     fn send(&self, msg: Value) -> Result<(), mpsc::SendError<Value>> {
         if msg.get("to").and_then(|t| t.as_str()) == Some("__loop") { self.looped.borrow_mut().push(msg); return Ok(()); }
+        let mut msg = msg;
+        if msg.get("op").is_none() && (msg.get("re").is_some() || msg.get("ex").is_some()) {
+            let key = (msg.get("to").and_then(|v| v.as_str()).unwrap_or("").to_string(), msg.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string());
+            let mut map = self.reply_from.borrow_mut();
+            if let Some((to, keep)) = map.get(&key).cloned() {
+                if !keep || msg.get("ex").is_some() { map.remove(&key); }
+                if let Some(m) = msg.as_object_mut() { m.insert("from".to_string(), json!(to)); }
+            }
+        }
         self.tx.send(msg)
+    }
+    // A request from another actor that names where it went: its reply comes from there.
+    fn note_reply_from(&self, message: &Value) {
+        let op = match message.get("op") { Some(Value::String(s)) => s.clone(), Some(Value::Array(a)) => a.last().and_then(|v| v.as_str()).unwrap_or("").to_string(), _ => return };
+        let (Some(to), Some(from), Some(id)) = (message.get("to").and_then(|v| v.as_str()), message.get("from").and_then(|v| v.as_str()), message.get("id").and_then(|v| v.as_str())) else { return };
+        if to.is_empty() || to == ":" || from.starts_with("__") { return; }
+        self.reply_from.borrow_mut().insert((from.to_string(), id.to_string()), (to.to_string(), op == "$sub"));
     }
 }
 
@@ -2805,6 +2823,7 @@ ${captureMethod}
             }
             return;
         }
+        self.binding.note_reply_from(message);
 ${receiveBody}
     }
 
@@ -3133,7 +3152,7 @@ fn main() {
             out.flush().unwrap();
         }
     });
-    let mut actor = Actor::new(Binding { tx, looped: std::cell::RefCell::new(Vec::new()) });
+    let mut actor = Actor::new(Binding { tx, looped: std::cell::RefCell::new(Vec::new()), reply_from: std::cell::RefCell::new(std::collections::HashMap::new()) });
 ${constructorParams.length > 0 ? `    if let Some(args_str) = std::env::args().nth(1) {
         if let Ok(args) = serde_json::from_str::<Value>(&args_str) {
             if let Some(arr) = args.as_array() {

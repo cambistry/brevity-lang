@@ -48,7 +48,7 @@ describe('child to parent', () => {
   it('re, ty and from of a self-return gain the child', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
-      { output: { id: '1', re: ['#<:Box:1>'], ty: [':Box'], to: 'c' } },
+      { output: { id: '1', re: ['#<:Box:1>'], ty: [':Box'], to: 'c', from: ':Box' } },
       { input: { id: '2', op: 'me', to: ':Box:1', from: 'c' } },
       { output: { id: '2', re: ['#<:Box:1>'], ty: [':Box'], to: 'c', from: ':Box:1' } },
     );
@@ -57,7 +57,7 @@ describe('child to parent', () => {
   it("a relative address the child makes gains the child", async () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
-      { output: { id: '1', re: ['#<:Box:1>'], ty: [':Box'], to: 'c' } },
+      { output: { id: '1', re: ['#<:Box:1>'], ty: [':Box'], to: 'c', from: ':Box' } },
       { input: { id: '2', op: 'refs', to: ':Box:1', from: 'c' } },
       { output: { id: '2', re: [{ near: '#<:Box:1:~x>' }], ty: [{ near: fn }], to: 'c', from: ':Box:1' } },
     );
@@ -70,7 +70,7 @@ describe('child to parent', () => {
     ];
     await expectBehavior(script,
       { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
-      { output: { id: '1', re: ['#<:Box:1>'], ty: [':Box'], to: 'c' } },
+      { output: { id: '1', re: ['#<:Box:1>'], ty: [':Box'], to: 'c', from: ':Box' } },
       ...echo('2', '#<main:x>'),
       ...echo('3', '#<.hidden.file:x>'),
       ...echo('4', '#<@foreign:y>'),
@@ -86,7 +86,7 @@ describe('child to parent', () => {
   it('a Text holding #< goes out escaped, and the hop leaves it', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
-      { output: { id: '1', re: ['#<:Box:1>'], ty: [':Box'], to: 'c' } },
+      { output: { id: '1', re: ['#<:Box:1>'], ty: [':Box'], to: 'c', from: ':Box' } },
       { input: { id: '2', op: 'text', to: ':Box:1', from: 'c' } },
       { output: { id: '2', re: [{ lit: '\\#<:x>' }], ty: [{ lit: 'Text' }], to: 'c', from: ':Box:1' } },
     );
@@ -98,7 +98,7 @@ describe('grandchild to child to parent', () => {
   it('re and from of a self-return gain each hop', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
-      { output: { id: '1', re: ['#<:Box:1>'], ty: [':Box'], to: 'c' } },
+      { output: { id: '1', re: ['#<:Box:1>'], ty: [':Box'], to: 'c', from: ':Box' } },
       { input: { id: '2', op: 'me', to: ':Box:1:tally', from: 'c' } },
       { output: { id: '2', re: ['#<:Box:1:tally>'], ty: ['*'], to: 'c', from: ':Box:1:tally' } },
     );
@@ -107,7 +107,7 @@ describe('grandchild to child to parent', () => {
   it('a relative address the grandchild makes gains each hop', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
-      { output: { id: '1', re: ['#<:Box:1>'], ty: [':Box'], to: 'c' } },
+      { output: { id: '1', re: ['#<:Box:1>'], ty: [':Box'], to: 'c', from: ':Box' } },
       { input: { id: '2', op: 'refs', to: ':Box:1:tally', from: 'c' } },
       { output: { id: '2', re: [{ near: '#<:Box:1:tally:~x>' }], ty: [{ near: fn }], to: 'c', from: ':Box:1:tally' } },
     );
@@ -116,7 +116,7 @@ describe('grandchild to child to parent', () => {
   it('a global address passes through every hop', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
-      { output: { id: '1', re: ['#<:Box:1>'], ty: [':Box'], to: 'c' } },
+      { output: { id: '1', re: ['#<:Box:1>'], ty: [':Box'], to: 'c', from: ':Box' } },
       { input: { id: '2', op: [['#<main:@foreign:~x:#tag:$x>'], 'echo'], ty: [[fn]], to: ':Box:1:tally', from: 'c' } },
       { output: { id: '2', re: ['#<main:@foreign:~x:#tag:$x>'], ty: [fn], to: 'c', from: ':Box:1:tally' } },
     );
@@ -125,7 +125,7 @@ describe('grandchild to child to parent', () => {
   it('a Text holding #< goes out escaped, and no hop rewrites it', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
-      { output: { id: '1', re: ['#<:Box:1>'], ty: [':Box'], to: 'c' } },
+      { output: { id: '1', re: ['#<:Box:1>'], ty: [':Box'], to: 'c', from: ':Box' } },
       { input: { id: '2', op: 'text', to: ':Box:1:tally', from: 'c' } },
       { output: { id: '2', re: [{ lit: '\\#<:x>' }], ty: [{ lit: 'Text' }], to: 'c', from: ':Box:1:tally' } },
     );
@@ -134,7 +134,7 @@ describe('grandchild to child to parent', () => {
   it('a call to a dependency: the global to passes through, a payload address gains each hop', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
-      { output: { id: '1', re: ['#<:Box:1>'], ty: [':Box'], to: 'c' } },
+      { output: { id: '1', re: ['#<:Box:1>'], ty: [':Box'], to: 'c', from: ':Box' } },
       { input: { id: '2', op: 'tell', to: ':Box:1:tally', from: 'c' } },
       { output: expect.objectContaining({ op: [[{ r: '#<:Box:1:tally:~x>' }], 'take'], ty: [[{ r: fn }]], to: './svc' }) },
     );

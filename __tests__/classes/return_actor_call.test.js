@@ -275,7 +275,7 @@ describe('a call on an instance inside a branch', () => {
   it('in a class', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$new', to: ':Outer', from: 'c' } },
-      { output: { id: '1', re: ['#<:Outer:1>'], 'ty': [':Outer'], to: 'c' } },
+      { output: { id: '1', re: ['#<:Outer:1>'], 'ty': [':Outer'], to: 'c', from: ':Outer' } },
       { input: { id: '2', op: [[true], 'viaBranch'], 'ty': [['Boolean']], to: ':Outer:1', from: 'c' } },
       { output: expect.objectContaining({ id: '2', re: [1], to: 'c', from: ':Outer:1' }) },
     );
@@ -299,7 +299,7 @@ describe('an actor a protected function builds and returns', () => {
   it('is messaged by the caller', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: [[], '$new'], to: ':U', from: 'c' } },
-      { output: { id: '1', re: ['#<:U:1>'], ty: [':U'], to: 'c' } },
+      { output: { id: '1', re: ['#<:U:1>'], ty: [':U'], to: 'c', from: ':U' } },
       { input: { id: '2', op: 'make', to: ':U:1', from: 'c' } },
       { output: { id: '2', re: [1], ty: ['Integer'], to: 'c', from: ':U:1' } },
     );

@@ -51,7 +51,7 @@ describe('a self-return, seen from outside', () => {
   it('from an instance: its address, typed with its class', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
-      { output: { id: '1', re: ['#<:Box:1>'], ty: [':Box'], to: 'c' } },
+      { output: { id: '1', re: ['#<:Box:1>'], ty: [':Box'], to: 'c', from: ':Box' } },
       { input: { id: '2', op: 'bump!', to: ':Box:1', from: 'c' } },
       { output: { id: '2', re: ['#<:Box:1>'], ty: [':Box'], to: 'c', from: ':Box:1' } },
     );
@@ -60,7 +60,7 @@ describe('a self-return, seen from outside', () => {
   it('`self` in a slot beside another value', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
-      { output: { id: '1', re: ['#<:Box:1>'], ty: [':Box'], to: 'c' } },
+      { output: { id: '1', re: ['#<:Box:1>'], ty: [':Box'], to: 'c', from: ':Box' } },
       { input: { id: '2', op: 'pair', to: ':Box:1', from: 'c' } },
       { output: { id: '2', re: [{ me: '#<:Box:1>', n: 0 }], ty: [{ me: ':Box', n: 'Integer' }], to: 'c', from: ':Box:1' } },
     );

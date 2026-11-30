@@ -27,7 +27,7 @@ const askAt = (to, op, value, id) => [
 ];
 const build = (to, id = '1') => [
   { input: { id, op: '$new', to, from: 'c' } },
-  { output: { id, re: [`#<${to}:1>`], ty: [to], to: 'c' } },
+  { output: { id, re: [`#<${to}:1>`], ty: [to], to: 'c', from: to } },
 ];
 
 // ── The file actor contains it ──────────────────────────────────────────────
@@ -704,7 +704,7 @@ describe('boundaries — a name reused where it may be', () => {
   it('a class\'s own param wins over the file\'s name', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: [[4], '$new'], ty: [['Integer']], to: ':C', from: 'c' } },
-      { output: { id: '1', re: ['#<:C:1>'], ty: [':C'], to: 'c' } },
+      { output: { id: '1', re: ['#<:C:1>'], ty: [':C'], to: 'c', from: ':C' } },
       { input: { id: '2', op: 'get', to: ':C:1', from: 'c' } },
       { output: { id: '2', re: [4], ty: ['Integer'], to: 'c', from: ':C:1' } },
     );
@@ -759,7 +759,7 @@ describe('a class subscribes to the cells of the actors it\'s declared in', () =
   `;
   const watching = (watch, read, bump, before, after) => [
     { input: { id: '1', op: '$new', to: ':Watcher', from: 'c' } },
-    { output: { id: '1', re: ['#<:Watcher:1>'], ty: [':Watcher'], to: 'c' } },
+    { output: { id: '1', re: ['#<:Watcher:1>'], ty: [':Watcher'], to: 'c', from: ':Watcher' } },
     { input: { id: '2', op: watch, to: ':Watcher:1', from: 'c' } },
     { input: { id: '3', op: read, to: ':Watcher:1', from: 'c' } },
     { output: { id: '3', re: [before], ty: ['Integer'], to: 'c', from: ':Watcher:1' } },
@@ -784,7 +784,7 @@ describe('a class subscribes to the cells of the actors it\'s declared in', () =
   it('depth 1, its enclosing class\'s protected cell', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$new', to: ':Watcher', from: 'c' } },
-      { output: { id: '1', re: ['#<:Watcher:1>'], ty: [':Watcher'], to: 'c' } },
+      { output: { id: '1', re: ['#<:Watcher:1>'], ty: [':Watcher'], to: 'c', from: ':Watcher' } },
       { input: { id: '2', op: 'watchMine.', to: ':Watcher:1', from: 'c' } },
       { input: { id: '3', op: 'mine', to: ':Watcher:1', from: 'c' } },
       { output: { id: '3', re: [0], ty: ['Integer'], to: 'c', from: ':Watcher:1' } },
@@ -800,11 +800,11 @@ describe('a class subscribes to the cells of the actors it\'s declared in', () =
   it('a protected cell refuses a subscribe from outside', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$sub', to: ':~c', from: 'c' } },
-      { output: { id: '1', ex: { $sub: 'unhandled' }, to: 'c' } },
+      { output: { id: '1', ex: { $sub: 'unhandled' }, to: 'c', from: ':~c' } },
       { input: { id: '2', op: 'bumpC!', from: 'c' } },
       { output: { id: '2', re: ['#<:>'], ty: ['*'], to: 'c' } },
       { input: { id: '3', op: '$sub', to: ':p', from: 'c' } },
-      { output: { id: '3', re: [10], ty: ['Integer'], to: 'c' } },
+      { output: { id: '3', re: [10], ty: ['Integer'], to: 'c', from: ':p' } },
     );
   });
 });

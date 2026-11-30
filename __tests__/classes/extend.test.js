@@ -89,11 +89,11 @@ describe('$extend — the record', () => {
   it('a ~ op from an actor that never extended fails; once it extends, it is answered', async () => {
     await expectBehavior(blocks,
       { input: { id: '1', op: '$get', to: ':A:~count', from: 'c' } },
-      { output: { id: '1', ex: { $get: 'unhandled' }, to: 'c', from: ':A' } },
+      { output: { id: '1', ex: { $get: 'unhandled' }, to: 'c', from: ':A:~count' } },
       { input: { id: '2', op: [[{ block: ['~count'] }], '$extend'], to: ':A', from: 'c' } },
       { output: { id: '2', re: [], to: 'c', from: ':A' } },
       { input: { id: '3', op: '$get', to: ':A:~count', from: 'c' } },
-      { output: { id: '3', re: [10], to: 'c', from: ':A' } },
+      { output: { id: '3', re: [10], to: 'c', from: ':A:~count' } },
     );
   });
 
@@ -102,7 +102,7 @@ describe('$extend — the record', () => {
       { input: { id: '1', op: [[{ block: ['~count', '~nope'] }], '$extend'], to: ':A', from: 'c' } },
       { output: { id: '1', ex: { $extend: 'unknown_name' }, to: 'c', from: ':A' } },
       { input: { id: '2', op: '$get', to: ':A:~count', from: 'c' } },
-      { output: { id: '2', ex: { $get: 'unhandled' }, to: 'c', from: ':A' } },
+      { output: { id: '2', ex: { $get: 'unhandled' }, to: 'c', from: ':A:~count' } },
     );
   });
 
@@ -118,7 +118,7 @@ describe('$extend — the record', () => {
   it("the extending block's own cells answer no outsider either", async () => {
     await expectBehavior(blocks,
       { input: { id: '1', op: '$get', to: ':B:~limit', from: 'c' } },
-      { output: { id: '1', ex: { $get: 'unhandled' }, to: 'c', from: ':B' } },
+      { output: { id: '1', ex: { $get: 'unhandled' }, to: 'c', from: ':B:~limit' } },
     );
   });
 });

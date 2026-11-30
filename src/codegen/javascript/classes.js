@@ -1113,13 +1113,30 @@ function genClass(ctx, actor, exportKw, remotes = null) {
   #_remoteRoutes = null
   #_lift = null${hasDeferred ? '\n  #_pendingCells = new Map()\n  #_joins = []' : ''}${actor.spawnable ? '\n  #_starting = null' : ''}${actor.name && ctx.readsOuter ? '\n  #outer = null\n  #chain = []' : ''}${!actor.name && ctx.readsOuter ? '\n  #_outerFwd = new Map()\n  #_selfFwd = new Map()' : ''}${homeExt ? homeExt.fields : ''}${ext ? ext.fields : ''}
 ${fieldSection ? fieldSection + '\n' : ''}
-  constructor(binding) { this.#binding = binding;${actor.name ? ' this.#_encl = binding.chain?.[0] ?? null;' : ''}${actor.name && ctx.readsOuter ? ' this.#outer = binding.outer ?? null; this.#chain = binding.chain ?? (binding.outer ? [binding.outer] : []);' : ''}${ext?.base && !ext.remote ? ' this.#base = binding.base ?? null;' : ''}${ext && !ext.isBlock ? ' this.#_layerCtx = binding.layerCtx ?? null;' : ''} }
+  // A reply's \`from\` is the \`to\` its request named: by sender and id, kept for a
+  // subscription's updates.
+  #_replyFrom = new Map()
+  #_withReplyFrom(b) {
+    return { ...b, post: (m) => {
+      if (m && !('op' in m) && ('re' in m || 'ex' in m) && typeof m.to === 'string' && m.from === undefined) {
+        const k = m.to + '|' + m.id;
+        const r = this.#_replyFrom.get(k);
+        if (r !== undefined) {
+          if (!r.keep || 'ex' in m) this.#_replyFrom.delete(k);
+          m = { ...m, from: r.to };
+        }
+      }
+      b.post(m);
+    } };
+  }
+
+  constructor(binding) { this.#binding = this.#_withReplyFrom(binding);${actor.name ? ' this.#_encl = binding.chain?.[0] ?? null;' : ''}${actor.name && ctx.readsOuter ? ' this.#outer = binding.outer ?? null; this.#chain = binding.chain ?? (binding.outer ? [binding.outer] : []);' : ''}${ext?.base && !ext.remote ? ' this.#base = binding.base ?? null;' : ''}${ext && !ext.isBlock ? ' this.#_layerCtx = binding.layerCtx ?? null;' : ''} }
 
 ${actor.name ? `  // The actor this one's class is declared in, for its address (the file's #_publishBuilt).
   #_encl = null
   _enclosing() { return this.#_encl; }
 
-` : ''}  _adoptBinding(binding) { const old = this.#binding; this.#binding = binding; this.#_lift = binding.lift ?? null; return old; }
+` : ''}  _adoptBinding(binding) { const old = this.#binding; this.#binding = this.#_withReplyFrom(binding); this.#_lift = binding.lift ?? null; return old; }
 
   async #init(${[...ctorParamExprs].join(', ')}) {${finalInitBody}}
 
@@ -1558,6 +1575,12 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
         (message._route || ((msg) => this.#binding.post(msg)))({ id: message.id, ex: { [_op]: 'bad_address' }, to: _opre_unbracket(message.from) });
       }
       return;
+    }
+    // A request from another actor that names where it went: its reply comes from there.
+    if ('op' in message && typeof message.to === 'string' && message.to !== '' && message.to !== ':'
+        && typeof message.from === 'string' && !message.from.startsWith('__')) {
+      const _op = Array.isArray(message.op) ? message.op[message.op.length - 1] : message.op;
+      this.#_replyFrom.set((message._replyTo || message.from) + '|' + message.id, { to: message.to, keep: _op === '$sub' });
     }${!actor.name && ctx.readsOuter ? `
     // A reply to a class of ours that spoke for itself (\`_asFrom\`).
     if (!('op' in message) && typeof message.to === 'string' && this.#_selfFwd.has(message.to + '|' + message.id)) {

@@ -53,10 +53,10 @@ describe('scalar actorization — *Integer state cell', () => {
     await createActor(script, {
       expects: [
         { input: { id: 'sub-1', op: '$sub', to: ':get', from: 'c' } },
-        { output: { id: 'sub-1', 'ty': [{ n: 'Integer' }], re: [{ n: 0 }], to: 'c' } },
+        { output: { id: 'sub-1', 'ty': [{ n: 'Integer' }], re: [{ n: 0 }], to: 'c', from: ':get' } },
         { input: { id: '2', op: [[3], 'inc!'], 'ty': [['Integer']], from: 'c' } },
         // Cell-mutation re-emit fires before the handler's own reply.
-        { output: { id: 'sub-1', 'ty': [{ n: 'Integer' }], re: [{ n: 3 }], to: 'c' } },
+        { output: { id: 'sub-1', 'ty': [{ n: 'Integer' }], re: [{ n: 3 }], to: 'c', from: ':get' } },
         { output: { id: '2', 'ty': [{ n: 'Integer' }], re: [{ n: 3 }], to: 'c' } },
       ],
     });
@@ -99,9 +99,9 @@ describe('scalar actorization — *Text state cell', () => {
     await createActor(script, {
       expects: [
         { input: { id: 'sub-1', op: '$sub', to: ':get', from: 'c' } },
-        { output: { id: 'sub-1', 'ty': [{ label: 'Text' }], re: [{ label: 'ready' }], to: 'c' } },
+        { output: { id: 'sub-1', 'ty': [{ label: 'Text' }], re: [{ label: 'ready' }], to: 'c', from: ':get' } },
         { input: { id: '2', op: [['done'], 'set_label!'], 'ty': [['Text']], from: 'c' } },
-        { output: { id: 'sub-1', 'ty': [{ label: 'Text' }], re: [{ label: 'done' }], to: 'c' } },
+        { output: { id: 'sub-1', 'ty': [{ label: 'Text' }], re: [{ label: 'done' }], to: 'c', from: ':get' } },
         { output: { id: '2', 'ty': [{ label: 'Text' }], re: [{ label: 'done' }], to: 'c' } },
       ],
     });
@@ -133,9 +133,9 @@ describe('scalar actorization — *Boolean state cell', () => {
     await createActor(script, {
       expects: [
         { input: { id: 'sub-1', op: '$sub', to: ':get', from: 'c' } },
-        { output: { id: 'sub-1', 'ty': [{ flag: 'Boolean' }], re: [{ flag: false }], to: 'c' } },
+        { output: { id: 'sub-1', 'ty': [{ flag: 'Boolean' }], re: [{ flag: false }], to: 'c', from: ':get' } },
         { input: { id: '2', op: [[true], 'set_flag!'], 'ty': [['Boolean']], from: 'c' } },
-        { output: { id: 'sub-1', 'ty': [{ flag: 'Boolean' }], re: [{ flag: true }], to: 'c' } },
+        { output: { id: 'sub-1', 'ty': [{ flag: 'Boolean' }], re: [{ flag: true }], to: 'c', from: ':get' } },
         { output: { id: '2', 'ty': [{ flag: 'Boolean' }], re: [{ flag: true }], to: 'c' } },
       ],
     });

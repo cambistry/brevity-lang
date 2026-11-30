@@ -43,36 +43,36 @@ describe('closure-subscribe — multi-ref capture', () => {
   it('initial re reflects composite of both captured refs', async () => {
     await expectBehavior(twoTextRefs,
       { input: { id: '1', op: '$sub', to: ':@0', from: 'c' } },
-      { output: { id: '1', re: ['hello world'], to: 'c' } },
+      { output: { id: '1', re: ['hello world'], to: 'c', from: ':@0' } },
     );
   });
 
   it('mutation of first captured ref replays composite', async () => {
     await expectBehavior(twoTextRefs,
       { input: { id: '1', op: '$sub', to: ':@0', from: 'c' } },
-      { output: { id: '1', re: ['hello world'], to: 'c' } },
+      { output: { id: '1', re: ['hello world'], to: 'c', from: ':@0' } },
       { input: { id: '2', op: [[{ v: 'hi' }], 'setA.'], 'ty': [[{ v: 'Text' }]], from: 'c' } },
-      { output: { id: '1', re: ['hi world'], to: 'c' } },
+      { output: { id: '1', re: ['hi world'], to: 'c', from: ':@0' } },
     );
   });
 
   it('mutation of second captured ref replays composite', async () => {
     await expectBehavior(twoTextRefs,
       { input: { id: '1', op: '$sub', to: ':@0', from: 'c' } },
-      { output: { id: '1', re: ['hello world'], to: 'c' } },
+      { output: { id: '1', re: ['hello world'], to: 'c', from: ':@0' } },
       { input: { id: '2', op: [[{ v: 'earth' }], 'setB.'], 'ty': [[{ v: 'Text' }]], from: 'c' } },
-      { output: { id: '1', re: ['hello earth'], to: 'c' } },
+      { output: { id: '1', re: ['hello earth'], to: 'c', from: ':@0' } },
     );
   });
 
   it('successive mutations of different refs each produce their own replay', async () => {
     await expectBehavior(twoTextRefs,
       { input: { id: '1', op: '$sub', to: ':@0', from: 'c' } },
-      { output: { id: '1', re: ['hello world'], to: 'c' } },
+      { output: { id: '1', re: ['hello world'], to: 'c', from: ':@0' } },
       { input: { id: '2', op: [[{ v: 'hi' }], 'setA.'], 'ty': [[{ v: 'Text' }]], from: 'c' } },
-      { output: { id: '1', re: ['hi world'], to: 'c' } },
+      { output: { id: '1', re: ['hi world'], to: 'c', from: ':@0' } },
       { input: { id: '3', op: [[{ v: 'there' }], 'setB.'], 'ty': [[{ v: 'Text' }]], from: 'c' } },
-      { output: { id: '1', re: ['hi there'], to: 'c' } },
+      { output: { id: '1', re: ['hi there'], to: 'c', from: ':@0' } },
     );
   });
 
@@ -89,11 +89,11 @@ describe('closure-subscribe — multi-ref capture', () => {
   it('Integer composite replays on either dep mutation', async () => {
     await expectBehavior(twoIntegerRefs,
       { input: { id: '1', op: '$sub', to: ':@0', from: 'c' } },
-      { output: { id: '1', re: [5], to: 'c' } },
+      { output: { id: '1', re: [5], to: 'c', from: ':@0' } },
       { input: { id: '2', op: [[{ v: 10 }], 'setA.'], 'ty': [[{ v: 'Integer' }]], from: 'c' } },
-      { output: { id: '1', re: [13], to: 'c' } },
+      { output: { id: '1', re: [13], to: 'c', from: ':@0' } },
       { input: { id: '3', op: [[{ v: 100 }], 'setB.'], 'ty': [[{ v: 'Integer' }]], from: 'c' } },
-      { output: { id: '1', re: [110], to: 'c' } },
+      { output: { id: '1', re: [110], to: 'c', from: ':@0' } },
     );
   });
 });
@@ -129,7 +129,7 @@ describe('closure-subscribe — payload-carried address', () => {
 
     const postsBefore = actor.posts.length;
     await actor.sendAsync({ id: 'S', op: '$sub', to: selector, from: 'c' });
-    expect(actor.posts[postsBefore]).toEqual({ id: 'S', re: ['initial'], to: 'c' });
+    expect(actor.posts[postsBefore]).toEqual({ id: 'S', re: ['initial'], to: 'c', from: ':@0' });
   });
 
   it('subsequent set on captured ref replays to the subscriber', async () => {
@@ -147,7 +147,7 @@ describe('closure-subscribe — payload-carried address', () => {
       'ty': [[{ v: 'Text' }]],
       from: 'c',
     });
-    expect(actor.posts[postsBefore]).toEqual({ id: 'S', re: ['updated'], to: 'c' });
+    expect(actor.posts[postsBefore]).toEqual({ id: 'S', re: ['updated'], to: 'c', from: ':@0' });
   });
 
   // Multiple closures — publisher hands out two distinct addresses, subscriber
@@ -189,7 +189,7 @@ describe('closure-subscribe — payload-carried address', () => {
     });
     const after = actor.posts.slice(postsBefore);
     expect(after).toEqual(expect.arrayContaining([
-      { id: 'SA', re: ['c-new'], to: 'subA' },
+      { id: 'SA', re: ['c-new'], to: 'subA', from: ':@0' },
     ]));
     expect(after.find(p => p.id === 'SB')).toBeUndefined();
   });

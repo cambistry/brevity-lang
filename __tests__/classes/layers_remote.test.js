@@ -250,7 +250,7 @@ describe('the child of a parent class in another file', () => {
       { input: { id: '6', re: ['#<svc:T:1>'], ty: ['svc:T'], to: ':R:1', from: 'svc' } },
       { output: { id: '7', op: 'get', as: ':R:1', to: 'svc:T:1', from: ':R:1' } },
       { input: { id: '1', op: '$get', as: ':R:1', to: ':R:1:~count', from: 'svc:T:1' } },
-      { output: { id: '1', re: [100], to: 'svc:T:1', from: ':R:1' } },
+      { output: { id: '1', re: [100], to: 'svc:T:1', from: ':R:1:~count' } },
       { input: { id: '2', op: '~step', as: ':R:1', to: ':R:1', from: 'svc:T:1' } },
       { output: { id: '8', op: '~step', as: ':R:1', to: 'svc:T:1', from: ':R:1' } },
       { input: { id: '8', re: [1], ty: ['Integer'], to: ':R:1', from: 'svc:T:1' } },
@@ -336,9 +336,9 @@ describe('the parent class, extended from another file', () => {
     const actor = await createActor(parent);
     await expectActorBehavior(actor,
       { input: { id: '1', op: [[{ block: [], instance: ['~step', '~g'] }], '$extend'], to: ':T', from: 'main:U' } },
-      { output: { id: '1', re: [], to: 'main:U' } },
+      { output: { id: '1', re: [], to: 'main:U', from: ':T' } },
       { input: { id: '6', op: [[{ n: 10 }], '$new'], ty: [[{ n: 'Integer' }]], as: 'main:U:1', to: ':T', from: 'main:U:1' } },
-      { output: { id: '6', re: ['#<:T:1>'], ty: [':T'], to: 'main:U:1' } },
+      { output: { id: '6', re: ['#<:T:1>'], ty: [':T'], to: 'main:U:1', from: ':T' } },
       { input: { id: '7', op: 'get', as: 'main:U:1', to: ':T:1', from: 'main:U:1' } },
       { output: { id: '1', op: '~step', as: 'main:U:1', to: 'main:U:1', from: ':T:1' } },
       { input: { id: '1', re: [10], ty: ['Integer'], to: ':T:1', from: 'main:U:1' } },
@@ -351,12 +351,12 @@ describe('the parent class, extended from another file', () => {
       { input: { id: '9', op: 'n', as: 'main:U:1', to: ':T:1', from: 'main:U:1' } },
       { output: { id: '9', re: [10], to: 'main:U:1', from: ':T:1' } },
       { input: { id: '10', op: '$get', to: ':T:1:~count', from: 'main:U:1' } },
-      { output: { id: '10', re: [10], to: 'main:U:1', from: ':T:1' } },
+      { output: { id: '10', re: [10], to: 'main:U:1', from: ':T:1:~count' } },
       { input: { id: '11', op: [[11], '$set'], ty: [['Anything']], to: ':T:1:~count', from: 'main:U:1' } },
       { input: { id: '12', op: 'bump!', as: 'main:U:1', to: ':T:1', from: 'main:U:1' } },
       { output: { id: '12', re: ['#<:T:1>'], ty: [':T'], to: 'main:U:1', from: ':T:1' } },
       { input: { id: '13', op: '$get', to: ':T:1:~count', from: 'main:U:1' } },
-      { output: { id: '13', re: [12], to: 'main:U:1', from: ':T:1' } },
+      { output: { id: '13', re: [12], to: 'main:U:1', from: ':T:1:~count' } },
     );
   });
 
@@ -364,9 +364,9 @@ describe('the parent class, extended from another file', () => {
     const actor = await createActor(parent);
     await expectActorBehavior(actor,
       { input: { id: '3', op: [[{ block: [], instance: ['~count', '~step'] }], '$extend'], to: ':T', from: 'main:R' } },
-      { output: { id: '3', re: [], to: 'main:R' } },
+      { output: { id: '3', re: [], to: 'main:R', from: ':T' } },
       { input: { id: '6', op: [[{ n: 5 }], '$new'], ty: [[{ n: 'Integer' }]], as: 'main:R:1', to: ':T', from: 'main:R:1' } },
-      { output: { id: '6', re: ['#<:T:1>'], ty: [':T'], to: 'main:R:1' } },
+      { output: { id: '6', re: ['#<:T:1>'], ty: [':T'], to: 'main:R:1', from: ':T' } },
       { input: { id: '7', op: 'get', as: 'main:R:1', to: ':T:1', from: 'main:R:1' } },
       { output: { id: '1', op: '$get', as: 'main:R:1', to: 'main:R:1:~count', from: ':T:1' } },
       { input: { id: '1', re: [100], to: ':T:1', from: 'main:R:1' } },
@@ -374,9 +374,9 @@ describe('the parent class, extended from another file', () => {
       { input: { id: '2', re: [6], ty: ['Integer'], to: ':T:1', from: 'main:R:1' } },
       { output: { id: '7', re: [106], ty: ['Integer'], to: 'main:R:1', from: ':T:1' } },
       { input: { id: '8', op: [[{ n: 1 }], '$new'], ty: [[{ n: 'Integer' }]], as: 'main:R:2', to: ':T', from: 'main:R:2' } },
-      { output: { id: '8', re: ['#<:T:2>'], ty: [':T'], to: 'main:R:2' } },
+      { output: { id: '8', re: ['#<:T:2>'], ty: [':T'], to: 'main:R:2', from: ':T' } },
       { input: { id: '9', op: [[3], '$new'], ty: [['Integer']], as: 'main:AB:1', to: ':A', from: 'main:AB:1' } },
-      { output: { id: '9', ex: { $new: 'unknown_context' }, to: 'main:AB:1' } },
+      { output: { id: '9', ex: { $new: 'unknown_context' }, to: 'main:AB:1', from: ':A' } },
     );
   });
 
@@ -384,17 +384,17 @@ describe('the parent class, extended from another file', () => {
     const actor = await createActor(parent);
     await expectActorBehavior(actor,
       { input: { id: '1', op: [[{ block: [], instance: ['~nope'] }], '$extend'], to: ':T', from: 'main:U' } },
-      { output: { id: '1', ex: { $extend: 'unknown_name' }, to: 'main:U' } },
+      { output: { id: '1', ex: { $extend: 'unknown_name' }, to: 'main:U', from: ':T' } },
       { input: { id: '2', op: [[{ block: [], instance: ['~step'] }], '$extend'], to: ':T', from: 'main:U' } },
-      { output: { id: '2', re: [], to: 'main:U' } },
+      { output: { id: '2', re: [], to: 'main:U', from: ':T' } },
       { input: { id: '3', op: [[{ n: 10 }], '$new'], ty: [[{ n: 'Integer' }]], as: 'main:U:1', to: ':T', from: 'main:U:1' } },
-      { output: { id: '3', re: ['#<:T:1>'], ty: [':T'], to: 'main:U:1' } },
+      { output: { id: '3', re: ['#<:T:1>'], ty: [':T'], to: 'main:U:1', from: ':T' } },
       { input: { id: '4', op: 'get', to: ':T:1', from: 'c' } },
-      { output: { id: '4', ex: { get: 'unhandled' }, to: 'c' } },
+      { output: { id: '4', ex: { get: 'unhandled' }, to: 'c', from: ':T:1' } },
       { input: { id: '5', op: 'get', as: 'c', to: ':T:1', from: 'c' } },
-      { output: { id: '5', ex: { get: 'unhandled' }, to: 'c' } },
+      { output: { id: '5', ex: { get: 'unhandled' }, to: 'c', from: ':T:1' } },
       { input: { id: '6', op: '$get', to: ':T:1:~count', from: 'c' } },
-      { output: { id: '6', ex: { $get: 'unhandled' }, to: 'c' } },
+      { output: { id: '6', ex: { $get: 'unhandled' }, to: 'c', from: ':T:1:~count' } },
     );
   });
 });

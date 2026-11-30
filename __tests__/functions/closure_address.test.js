@@ -44,27 +44,27 @@ describe('closure-as-address — primitive', () => {
   it('subscribe to @0 receives initial closure value', async () => {
     await expectBehavior(singleClosure,
       { input: { id: '1', op: '$sub', to: ':@0', from: 'c' } },
-      { output: { id: '1', re: ['initial'], to: 'c' } },
+      { output: { id: '1', re: ['initial'], to: 'c', from: ':@0' } },
     );
   });
 
   it('set of captured ref replays to closure subscriber under same id', async () => {
     await expectBehavior(singleClosure,
       { input: { id: '1', op: '$sub', to: ':@0', from: 'c' } },
-      { output: { id: '1', re: ['initial'], to: 'c' } },
+      { output: { id: '1', re: ['initial'], to: 'c', from: ':@0' } },
       { input: { id: '2', op: [[{ v: 'updated' }], 'bump.'], 'ty': [[{ v: 'Text' }]], from: 'c' } },
-      { output: { id: '1', re: ['updated'], to: 'c' } },
+      { output: { id: '1', re: ['updated'], to: 'c', from: ':@0' } },
     );
   });
 
   it('multiple sets each replay with same subscription id', async () => {
     await expectBehavior(singleClosure,
       { input: { id: '1', op: '$sub', to: ':@0', from: 'c' } },
-      { output: { id: '1', re: ['initial'], to: 'c' } },
+      { output: { id: '1', re: ['initial'], to: 'c', from: ':@0' } },
       { input: { id: '2', op: [[{ v: 'a' }], 'bump.'], 'ty': [[{ v: 'Text' }]], from: 'c' } },
-      { output: { id: '1', re: ['a'], to: 'c' } },
+      { output: { id: '1', re: ['a'], to: 'c', from: ':@0' } },
       { input: { id: '3', op: [[{ v: 'b' }], 'bump.'], 'ty': [[{ v: 'Text' }]], from: 'c' } },
-      { output: { id: '1', re: ['b'], to: 'c' } },
+      { output: { id: '1', re: ['b'], to: 'c', from: ':@0' } },
     );
   });
 
@@ -82,12 +82,12 @@ describe('closure-as-address — primitive', () => {
   it('second closure binding gets @1', async () => {
     await expectBehavior(twoClosures,
       { input: { id: 'A', op: '$sub', to: ':@0', from: 'a' } },
-      { output: { id: 'A', re: ['hi'], to: 'a' } },
+      { output: { id: 'A', re: ['hi'], to: 'a', from: ':@0' } },
       { input: { id: 'B', op: '$sub', to: ':@1', from: 'b' } },
-      { output: { id: 'B', re: ['hi'], to: 'b' } },
+      { output: { id: 'B', re: ['hi'], to: 'b', from: ':@1' } },
       { input: { id: 'C', op: [[{ v: 'bye' }], 'bump.'], 'ty': [[{ v: 'Text' }]], from: 'c' } },
-      { output: { id: 'A', re: ['bye'], to: 'a' } },
-      { output: { id: 'B', re: ['bye'], to: 'b' } },
+      { output: { id: 'A', re: ['bye'], to: 'a', from: ':@0' } },
+      { output: { id: 'B', re: ['bye'], to: 'b', from: ':@1' } },
     );
   });
 
@@ -97,7 +97,7 @@ describe('closure-as-address — primitive', () => {
     await expectBehavior(singleClosure,
       { input: { id: '1', op: [[{ v: 'x' }], 'bump.'], 'ty': [[{ v: 'Text' }]], from: 'c' } },
       { input: { id: '2', op: '$sub', to: ':@0', from: 'c' } },
-      { output: { id: '2', re: ['x'], to: 'c' } },
+      { output: { id: '2', re: ['x'], to: 'c', from: ':@0' } },
     );
   });
 });

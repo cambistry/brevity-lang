@@ -50,7 +50,7 @@ describe('protected labels — runtime', () => {
   it('a protected cell is set by $set to . ~name — not from outside', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: [[7], '$set'], ty: [['Integer']], to: ':~val', from: 'c' } },
-      { output: { id: '1', ex: { $set: 'unhandled' }, to: 'c' } },
+      { output: { id: '1', ex: { $set: 'unhandled' }, to: 'c', from: ':~val' } },
       { input: { id: '2', op: 'read', from: 'c' } },
       { output: { id: '2', re: [0], ty: ['Integer'], to: 'c' } },
     );
@@ -78,14 +78,14 @@ describe('protected labels — runtime', () => {
   it('$set to a token that isn\'t a cell — a name nothing has', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: [[7], '$set'], ty: [['Integer']], to: ':nope', from: 'c' } },
-      { output: { id: '1', ex: { $set: 'unhandled' }, to: 'c' } },
+      { output: { id: '1', ex: { $set: 'unhandled' }, to: 'c', from: ':nope' } },
     );
   });
 
   it('$set to a token that isn\'t a cell — a function', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: [[7], '$set'], ty: [['Integer']], to: ':read2', from: 'c' } },
-      { output: { id: '1', ex: { $set: 'unhandled' }, to: 'c' } },
+      { output: { id: '1', ex: { $set: 'unhandled' }, to: 'c', from: ':read2' } },
       { input: { id: '2', op: 'read2', from: 'c' } },
       { output: { id: '2', re: [0], ty: ['Integer'], to: 'c' } },
     );

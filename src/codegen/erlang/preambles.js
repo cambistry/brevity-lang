@@ -1750,7 +1750,7 @@ bv_wire_call_(To, Op, Payload, As, Wait, TyOver) ->
         true -> bv_outer_() ! {bv_await_line, self(), Id_};
         false -> ok
     end,
-    io:put_chars([json_encode(Msg_), $\n]),
+    io:put_chars([json_encode(bv_reply_from_(Msg_)), $\n]),
     case Wait of true -> bv_block_await_(Id_); false -> null end.
 bv_block_await_(Id) ->
     receive
@@ -1844,7 +1844,7 @@ bv_forward_sub_(T, Id, To) ->
     Ty_ = bv_forward_tys_(T),
     put({pending_subscribe, Key_}, fun(Re_) ->
         Resp_ = #{<<"id">> => Id, <<"re">> => Re_, <<"to">> => To},
-        io:put_chars([json_encode(case Ty_ of null -> Resp_; _ -> Resp_#{<<"ty">> => Ty_} end), $\n])
+        io:put_chars([json_encode(bv_reply_from_(case Ty_ of null -> Resp_; _ -> Resp_#{<<"ty">> => Ty_} end)), $\n])
     end),
     Ref_ = make_ref(),
     get(bv_base_) ! {bv_outer_sub, self(), T, Key_, Ref_},
@@ -1993,7 +1993,7 @@ bv_class_extend_(Sel, Names, Message, Payload, From) ->
 bv_class_handshake_(From, Address, Inst) ->
     Id_ = integer_to_binary(bv_next_seq_()),
     Msg_ = #{<<"id">> => Id_, <<"op">> => [[#{<<"block">> => [], <<"instance">> => Inst}], <<"$extend">>], <<"to">> => Address, <<"from">> => From},
-    io:put_chars([json_encode(Msg_), $\n]),
+    io:put_chars([json_encode(bv_reply_from_(Msg_)), $\n]),
     await_response_(Id_),
     ok.
 %% A record from a class block of ours: one per context, a \`$extend\` again replacing it.
@@ -2058,7 +2058,7 @@ bv_lift_(Pid, Msg) ->
 bv_outer_send_(Msg, Silent) ->
     Seq_ = bv_next_seq_(),
     Id_ = integer_to_binary(Seq_),
-    io:put_chars([json_encode(bv_wire_out_(Msg#{<<"id">> => Id_})), $\n]),
+    io:put_chars([json_encode(bv_reply_from_(bv_wire_out_(Msg#{<<"id">> => Id_}))), $\n]),
     case Silent of true -> null; false -> await_response_(Id_) end.
 %% The reply to a message this actor sent on the wire: {re, Message}, {ex, Message}
 %% or eof. Anything else that comes meanwhile is handled as it comes.
@@ -2181,12 +2181,40 @@ bv_wrap_reply_(Re, Ty) ->
         T_ when is_list(T_) -> T_;
         T_ -> [T_]
     end}.
+%% A request from another actor that names where it went: its reply comes from there
+%% (bv_reply_from_), each update of a subscription's too.
+bv_note_reply_from_(M) when is_map(M) ->
+    Op_ = case maps:get(<<"op">>, M, null) of O_ when is_binary(O_) -> O_; L_ when is_list(L_), L_ =/= [] -> lists:last(L_); _ -> null end,
+    case {Op_, maps:get(<<"to">>, M, null), maps:get(<<"from">>, M, null), maps:get(<<"id">>, M, null)} of
+        {null, _, _, _} -> ok;
+        {_, To_, <<"__", _/binary>>, _} when is_binary(To_) -> ok;
+        {_, To_, From_, Id_} when is_binary(To_), To_ =/= <<>>, To_ =/= <<":">>, is_binary(From_), Id_ =/= null ->
+            put({bv_reply_from, From_, Id_}, {To_, Op_ =:= <<"$sub">>});
+        _ -> ok
+    end;
+bv_note_reply_from_(_) -> ok.
+bv_reply_from_(M) when is_map(M) ->
+    case (not maps:is_key(<<"op">>, M)) andalso (maps:is_key(<<"re">>, M) orelse maps:is_key(<<"ex">>, M)) andalso not maps:is_key(<<"from">>, M) of
+        true ->
+            K_ = {bv_reply_from, maps:get(<<"to">>, M, null), maps:get(<<"id">>, M, null)},
+            case get(K_) of
+                {To_, Keep_} ->
+                    case Keep_ andalso not maps:is_key(<<"ex">>, M) of true -> ok; false -> erase(K_) end,
+                    M#{<<"from">> => To_};
+                _ -> M
+            end;
+        false -> M
+    end;
+bv_reply_from_(M) -> M.
 %% A call from outside: its tags are checked, and its reply keeps its tag. Args (a
-%% non-empty list or map) need their tags, as at the file's own dispatch.
+%% non-empty list or map) need their tags, as at the file's own dispatch. Its reply
+%% comes from where the call went, under the actor.
 bv_forward_(Pid, Addr, Op, Message, Payload, Id, From) ->
-    Base_ = #{<<"id">> => Id, <<"to">> => From, <<"from">> => <<":", Addr/binary>>},
+    erase({bv_reply_from, From, Id}),
+    RFrom_ = case maps:get(<<"to">>, Message, null) of T0_ when is_binary(T0_), T0_ =/= <<>>, T0_ =/= <<":">> -> T0_; _ -> <<":", Addr/binary>> end,
+    Base_ = #{<<"id">> => Id, <<"to">> => From, <<"from">> => RFrom_},
     case (is_map(Payload) orelse is_list(Payload)) andalso Payload =/= #{} andalso Payload =/= [] andalso not maps:is_key(<<"ty">>, Message) andalso bv_wire_op_(Op) =/= <<"$extend">> andalso not maps:is_key(<<"as">>, Message) of
-        true -> io:put_chars([json_encode(Base_#{<<"ex">> => #{bv_ex_key_(Op) => <<"schema_required">>}}), $\n]);
+        true -> io:put_chars([json_encode(bv_reply_from_(Base_#{<<"ex">> => #{bv_ex_key_(Op) => <<"schema_required">>}})), $\n]);
         false ->
             Pid ! {bv_dispatch_wire, self(), Op, Message, Payload, Id},
             R_ = bv_await_wire_(Id),
@@ -2195,7 +2223,7 @@ bv_forward_(Pid, Addr, Op, Message, Payload, Id, From) ->
                 {ok, null, _} -> ok;
                 %% A self-return: we made this actor, so we name it and its class, as for #new.
                 {ok, <<"#<:>"/utf8>>, _} ->
-                    io:put_chars([json_encode(Base_#{<<"re">> => [<<"#<:", Addr/binary, ">">>], <<"ty">> => [bv_addr_class_(Addr)]}), $\n]);
+                    io:put_chars([json_encode(bv_reply_from_(Base_#{<<"re">> => [<<"#<:", Addr/binary, ">">>], <<"ty">> => [bv_addr_class_(Addr)]})), $\n]);
                 %% Its relative addresses, "me" among them, go under it.
                 %% An actor of ours it names is named by us, with its type.
                 {ok, V_, Tag_} ->
@@ -2207,8 +2235,8 @@ bv_forward_(Pid, Addr, Op, Message, Payload, Id, From) ->
                         null -> Base_#{<<"re">> => Re_};
                         T_ -> Base_#{<<"re">> => Re_, <<"ty">> => T_}
                     end,
-                    io:put_chars([json_encode(Resp_), $\n]);
-                {failed, F_} -> io:put_chars([json_encode(Base_#{<<"ex">> => #{bv_ex_key_(Op) => F_}}), $\n])
+                    io:put_chars([json_encode(bv_reply_from_(Resp_)), $\n]);
+                {failed, F_} -> io:put_chars([json_encode(bv_reply_from_(Base_#{<<"ex">> => #{bv_ex_key_(Op) => F_}})), $\n])
             end
     end.
 %% A subscribe carries its whole message (op args, ty) and its id.

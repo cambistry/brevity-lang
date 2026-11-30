@@ -363,7 +363,7 @@ describe('receiver side', () => {
   it('constructs, replies with an address, and routes to the new actor', async () => {
     await expectBehavior(SVC,
       { input: { id: '1', op: [[5, { step: 2 }], '$new'], ty: [['Integer', { step: 'Integer' }]], to: ':Counter', from: 'c' } },
-      { output: { id: '1', re: ['#<:Counter:1>'], 'ty': [':Counter'], to: 'c' } },
+      { output: { id: '1', re: ['#<:Counter:1>'], 'ty': [':Counter'], to: 'c', from: ':Counter' } },
       { input: { id: '2', op: 'get', to: ':Counter:1', from: 'c' } },
       { output: expect.objectContaining({ id: '2', re: [5], to: 'c', from: ':Counter:1' }) },
     );
@@ -388,7 +388,7 @@ describe('receiver side', () => {
     await expectBehavior(SVC,
       { input: { id: '1', op: '$new', to: ':W!', from: 'c' } },
       { output: expect.objectContaining({ op: 'note.', to: './log' }) },
-      { output: { id: '1', re: ['#<:W!:1>'], 'ty': [':W!'], to: 'c' } },
+      { output: { id: '1', re: ['#<:W!:1>'], 'ty': [':W!'], to: 'c', from: ':W!' } },
       { input: { id: '2', op: 'one', to: ':W!:1', from: 'c' } },
       { output: expect.objectContaining({ id: '2', re: [1] }) },
     );
@@ -398,7 +398,7 @@ describe('receiver side', () => {
   it('refuses args without a ty', async () => {
     await expectBehavior(SVC,
       { input: { id: '1', op: [[5, { step: 2 }], '$new'], to: ':Counter', from: 'c' } },
-      { output: { id: '1', ex: { '$new': 'schema_required' }, to: 'c' } },
+      { output: { id: '1', ex: { '$new': 'schema_required' }, to: 'c', from: ':Counter' } },
     );
   });
 

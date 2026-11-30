@@ -27,7 +27,7 @@ describe('replies that carry an address', () => {
   it('`$new` replies with the new actor\'s address, tagged with its maker', async () => {
     await expectActorBehavior(await createActor(script),
       { input: { id: '1', op: [[3], '$new'], ty: [['Integer']], to: ':Box', from: 'c' } },
-      { output: { id: '1', re: ['#<:Box:1>'], ty: [':Box'], to: 'c' } },
+      { output: { id: '1', re: ['#<:Box:1>'], ty: [':Box'], to: 'c', from: ':Box' } },
     );
   });
 
@@ -41,7 +41,7 @@ describe('replies that carry an address', () => {
   it('a built actor\'s self-return is its address, tagged with its maker', async () => {
     await expectActorBehavior(await createActor(script),
       { input: { id: '1', op: [[3], '$new'], ty: [['Integer']], to: ':Box', from: 'c' } },
-      { output: { id: '1', re: ['#<:Box:1>'], ty: [':Box'], to: 'c' } },
+      { output: { id: '1', re: ['#<:Box:1>'], ty: [':Box'], to: 'c', from: ':Box' } },
       { input: { id: '2', op: 'bump!', to: ':Box:1', from: 'c' } },
       { output: { id: '2', re: ['#<:Box:1>'], ty: [':Box'], to: 'c', from: ':Box:1' } },
       { input: { id: '3', op: 'get', to: ':Box:1', from: 'c' } },

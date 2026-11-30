@@ -90,7 +90,7 @@ describe('the parent class with a block, extended from another file', () => {
       { input: { id: '1', op: [[{ block: [], instance: ['~step'] }], '$extend'], to: ':T', from: 'main:U' } },
       { output: { id: '1', re: [], to: 'main:U', from: ':T' } },
       { input: { id: '2', op: [[{ n: 5 }], '$new'], ty: [[{ n: 'Integer' }]], as: 'main:U:1', to: ':T', from: 'main:U:1' } },
-      { output: { id: '2', re: ['#<:T:1>'], ty: [':T'], to: 'main:U:1' } },
+      { output: { id: '2', re: ['#<:T:1>'], ty: [':T'], to: 'main:U:1', from: ':T' } },
       { input: { id: '3', op: 'get', as: 'main:U:1', to: ':T:1', from: 'main:U:1' } },
       { output: { id: '1', op: '~step', as: 'main:U:1', to: 'main:U:1', from: ':T:1' } },
       { input: { id: '1', re: [10], ty: ['Integer'], to: ':T:1', from: 'main:U:1' } },
@@ -104,7 +104,7 @@ describe('the parent class with a block, extended from another file', () => {
     const actor = await createActor(parent);
     await expectActorBehavior(actor,
       { input: { id: '1', op: [[{ n: 5 }], '$new'], ty: [[{ n: 'Integer' }]], as: 'main:U:1', to: ':T', from: 'main:U:1' } },
-      { output: { id: '1', ex: { $new: 'unknown_context' }, to: 'main:U:1' } },
+      { output: { id: '1', ex: { $new: 'unknown_context' }, to: 'main:U:1', from: ':T' } },
       { input: { id: '2', op: [[{ block: [], instance: ['~nope'] }], '$extend'], to: ':T', from: 'main:U' } },
       { output: { id: '2', ex: { $extend: 'unknown_name' }, to: 'main:U', from: ':T' } },
     );

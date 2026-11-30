@@ -598,7 +598,7 @@ describe("overload — a class's protected function, by type — runtime", () =>
   it('each call takes the clause its arg fits', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: [[], '$new'], to: ':T', from: 'c' } },
-      { output: { id: '1', re: ['#<:T:1>'], ty: [':T'], to: 'c' } },
+      { output: { id: '1', re: ['#<:T:1>'], ty: [':T'], to: 'c', from: ':T' } },
       { input: { id: '2', op: 'byInteger', to: ':T:1', from: 'c' } },
       { output: { id: '2', re: [1], ty: ['Integer'], to: 'c', from: ':T:1' } },
       { input: { id: '3', op: 'byText', to: ':T:1', from: 'c' } },

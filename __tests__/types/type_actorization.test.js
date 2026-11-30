@@ -53,10 +53,10 @@ describe('type actorization — *Point state cell', () => {
     await createActor(script, {
       expects: [
         { input: { id: 'sub-1', op: '$sub', to: ':get', from: 'c' } },
-        { output: { id: 'sub-1', 'ty': [{ coords: ':Point' }], re: [{ coords: [0, 0] }], to: 'c' } },
+        { output: { id: 'sub-1', 'ty': [{ coords: ':Point' }], re: [{ coords: [0, 0] }], to: 'c', from: ':get' } },
         { input: { id: '2', op: [[1, 2], 'shift!'], 'ty': [['Integer', 'Integer']], from: 'c' } },
         // Handler-body re-emit fires before the handler's own reply.
-        { output: { id: 'sub-1', 'ty': [{ coords: ':Point' }], re: [{ coords: [1, 2] }], to: 'c' } },
+        { output: { id: 'sub-1', 'ty': [{ coords: ':Point' }], re: [{ coords: [1, 2] }], to: 'c', from: ':get' } },
         { output: { id: '2', 'ty': [{ coords: ':Point' }], re: [{ coords: [1, 2] }], to: 'c' } },
       ],
     });

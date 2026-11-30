@@ -179,9 +179,9 @@ describe('public singletons', () => {
   it('in a class, it is addressed under each actor of the class', async () => {
     await expectBehavior(published,
       { input: { id: '1', op: [[10], '$new'], ty: [['Integer']], to: ':Box', from: 'c' } },
-      { output: { id: '1', re: ['#<:Box:1>'], ty: [':Box'], to: 'c' } },
+      { output: { id: '1', re: ['#<:Box:1>'], ty: [':Box'], to: 'c', from: ':Box' } },
       { input: { id: '2', op: [[20], '$new'], ty: [['Integer']], to: ':Box', from: 'c' } },
-      { output: { id: '2', re: ['#<:Box:2>'], ty: [':Box'], to: 'c' } },
+      { output: { id: '2', re: ['#<:Box:2>'], ty: [':Box'], to: 'c', from: ':Box' } },
       { input: { id: '3', op: 'bump!', to: ':Box:1:tally', from: 'c' } },
       { output: { id: '3', re: ['#<:Box:1:tally>'], ty: ['*'], to: 'c', from: ':Box:1:tally' } },
       { input: { id: '4', op: 'get', to: ':Box:1:tally', from: 'c' } },
