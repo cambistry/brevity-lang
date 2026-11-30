@@ -2067,7 +2067,7 @@ handle_result(_, _Id, _From, _OpName) ->
     const checks = [...allNewVars].map(name => {
       return `case get(pending_new_${name}) of
                                 ReplyId_${name} when ReplyId_${name} =:= Re_msg_id_ ->
-                                    put(${erlStateKey(ctx, name)}, bv_new_reply_addr_(Message)),
+                                    put(${erlStateKey(ctx, name)}, bv_new_held_(bv_new_reply_addr_(Message))),
                                     erase(pending_new_${name});
                                 _ -> ok
                             end`;

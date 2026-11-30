@@ -217,7 +217,7 @@ function genSubscribeCallStmt(ctx, expr, _typeEnv, _sCtx, I, outLines) {
     // (src/validate.js lowerRemotePointerWrites): posted to `<address>:member`.
     const tyField = tyExpr ? `, <<"ty">> => ${tyExpr}` : '';
     const addr = genExpr(ctx, target.object, _typeEnv, _sCtx);
-    outLines.push(`${I}${V('Sub_to_')} = <<(${addr})/binary, ${erlString(joinAddress([null, toSelector]))}/binary>>,`);
+    outLines.push(`${I}${V('Sub_to_')} = <<(bv_to_addr_(${addr}))/binary, ${erlString(joinAddress([null, toSelector]))}/binary>>,`);
     outLines.push(`${I}${V('Sub_msg_')} = #{<<"id">> => ${V('Sub_id_')}, <<"op">> => ${wireOpExpr}, <<"to">> => ${V('Sub_to_')}${tyField}${erlFrom(ctx)}},`);
     outLines.push(`${I}io:put_chars([json_encode(bv_reply_from_(${V('Sub_msg_')})), $\\n]),`);
   } else if (childActorType || _sCtx?.selfSpawnedRefs?.has(objectName)) {
@@ -243,7 +243,7 @@ function genErlDepConstructorAssign(ctx, s, varName, typeEnv, stmtCtx, I, lines)
   const targetName = ctx.constructorCoercions?.get(calleeName) || ctx.depAddress(calleeName);
   ctx.localInstanceVars.add(s.name);
   const toExpr = s.value.viaInstance
-    ? `<<(${genExpr(ctx, { type: 'Identifier', name: s.value.viaInstance }, typeEnv, stmtCtx)})/binary, ":${s.value.viaSelector}"/utf8>>`
+    ? `<<(bv_to_addr_(${genExpr(ctx, { type: 'Identifier', name: s.value.viaInstance }, typeEnv, stmtCtx)}))/binary, ":${s.value.viaSelector}"/utf8>>`
     : erlString(targetName);
   // Emit `new` and synchronously await the reply (returning the instance addr).
   // Use a unique seq slot per call site so the var names don't collide.

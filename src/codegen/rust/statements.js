@@ -1555,7 +1555,7 @@ function genRustDepConstructorAssign(s, typeEnv, I, lines) {
   lines.push(`${I}    send_msg.insert("id".to_string(), json!(new_id.clone()));`);
   lines.push(`${I}    ${rustNewOpInserts(s.value.args, typeEnv)}`);
   const toJson = s.value.viaInstance
-    ? `json!(format!("{}:${s.value.viaSelector}", ${rustSsaResolve(s.value.viaInstance)}.as_str().unwrap_or("")))`
+    ? `json!(format!("{}:${s.value.viaSelector}", bv_addr_to(${rustSsaResolve(s.value.viaInstance)}.as_str().unwrap_or(""))))`
     : `json!(${JSON.stringify(targetName)})`;
   lines.push(`${I}    send_msg.insert("to".to_string(), ${toJson});`);
   lines.push(`${I}    self.bv_send(Value::Object(send_msg));`);
@@ -2657,7 +2657,7 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
           lines.push(`${I}    self.send_seq.set(seq + 1);`);
           lines.push(`${I}    let sub_id = seq.to_string();`);
           lines.push(`${I}    self.sub_slots.insert(format!("{}", sub_id), json!(${slot}));`);
-          lines.push(`${I}    let _at = ${addr}.as_str().unwrap_or("").to_string();`);
+          lines.push(`${I}    let _at = bv_addr_to(${addr}.as_str().unwrap_or(""));`);
           lines.push(`${I}    let mut sub_msg = Map::new();`);
           lines.push(`${I}    sub_msg.insert("id".to_string(), json!(sub_id));`);
           lines.push(`${I}    sub_msg.insert("op".to_string(), ${wireOpExpr});${rustFrom('sub_msg')}`);

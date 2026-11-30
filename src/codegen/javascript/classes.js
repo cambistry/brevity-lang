@@ -1010,7 +1010,7 @@ function genClass(ctx, actor, exportKw, remotes = null) {
         : '');
 
   // Generate remote ref from-check for payload validation bypass
-  const remoteRefChecks = [...ctx.remoteInstanceVars].map(n => `from !== this.#${stateKey(n)}`).join(' && ');
+  const remoteRefChecks = [...ctx.remoteInstanceVars].map(n => `from !== _opre_unbracket(this.#${stateKey(n)} ?? '')`).join(' && ');
 
   // Deduplicate private functions for method generation — overloaded functions
   // go through dispatch, only the first clause needs a method stub
@@ -1273,13 +1273,13 @@ ${actor.spawnable ? `
   async #sendNew(args, to, ty, from) {
     const id = String(++this.#nextId);
     const op = args === undefined ? '$new' : [args, '$new'];
-    // An actor held as a value (\`#<…>\`) answers with one: the address comes back
-    // as a value too. One under us (\`#<:C>\`) is delivered to us.
+    // The actor it makes is held as a value, its address \`#<…>\`, as it goes on the wire.
+    // One under us (\`#<:C>\`) is delivered to us.
     const held = typeof to === 'string' && to.startsWith('#<');
     return new Promise((resolve, reject) => {
       // A reply to \`$new\` with no address as its one value is malformed.
       const done = (addr) => addr === undefined ? reject(new Error('$new: the reply names no actor (re: ["#<…>"])'))
-        : resolve(held && addr !== null ? '#<' + addr + '>' : addr);
+        : resolve(addr !== null ? '#<' + addr + '>' : addr);
       this.#_newPending.set(id, done);
       if (held && /^#<:/.test(to)) { this.receive({ id, op, to: _opre_unbracket(to), from: '__parent', _route: (m) => this.receive(m), ...(ty !== undefined && { ty }) }); return; }
       const _msg = { id, op, to };

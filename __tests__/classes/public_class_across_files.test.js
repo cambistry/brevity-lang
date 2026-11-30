@@ -170,7 +170,7 @@ describe('a new actor used in place', () => {
       { input: { id: 'x', op: 'give', from: 'c' } },
       { output: { id: '1', op: [[5, { step: 2 }], '$new'], ty: [['Integer', { step: 'Integer' }]], to: './svc:Counter', from: ':give' } },
       { input: { id: '1', re: ['#<./svc:Counter:1>'], 'ty': ['./svc:Counter'], from: './svc' } },
-      { output: expect.objectContaining({ id: 'x', re: ['./svc:Counter:1'], to: 'c' }) },
+      { output: { id: 'x', re: ['#<./svc:Counter:1>'], ty: ['./svc:Counter'], to: 'c' } },
     );
   });
 

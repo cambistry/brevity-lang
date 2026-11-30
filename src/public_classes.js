@@ -192,6 +192,21 @@ export function lowerPublicClassCalls(ast, remotesParsed, factoryDecls, dependen
     new Set(ast.dependencies.filter(d => d.type === 'Dependency').map(d => d.name)),
   );
 
+  // A construction of a dependency's class, or of a dependency (\`File(path)\`), is an
+  // actor of that class: a local bound to one has its type, as a cell does.
+  const markConstructions = (n) => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) { n.forEach(markConstructions); return; }
+    const constructs = (name) => synthetic.has(name) || ast.dependencies.some(d => d.type === 'Dependency' && d.name === name && !d.destructures);
+    if (n.type === 'FunctionCallExpr' && constructs(n.callee?.name) && n.resultTypeEnc === undefined) {
+      // A dependency's class is typed by its address there (\`./svc:Counter\`).
+      const t = ast.dependencies.find(d => d.name === n.callee.name && d.wireTarget)?.wireTarget ?? classTypeEnc(ast, n.callee.name);
+      if (t !== undefined) n.resultTypeEnc = t;
+    }
+    for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') markConstructions(v);
+  };
+  markConstructions(ast.actors);
+
   // The parser marks a file-level construction of a dependency as a reference, but
   // it couldn't tell these apart from calls.
   for (const actor of ast.actors) {

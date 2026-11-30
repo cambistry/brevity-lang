@@ -574,6 +574,17 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
         await_new_response_(New_id_${seq})
     end`;
   }
+  // A dependency that makes actors (\`File(path)\`), constructed in place.
+  if (expr.type === 'FunctionCallExpr' && expr.callee?.type === 'Identifier' && ctx.dependencyNames?.has(expr.callee.name)
+      && !ctx.constructorCoercions?.has(expr.callee.name) && !ctx.destructuredMembers?.has(expr.callee.name)) {
+    const seq = ctx.sendCounter++;
+    return `begin
+        New_seq_${seq} = bv_next_seq_(),
+        New_id_${seq} = integer_to_binary(New_seq_${seq}),
+        io:put_chars([json_encode(bv_reply_from_(#{<<"id">> => New_id_${seq}, ${erlNewOpEntries(ctx, expr.args, typeEnv, sCtx)}, <<"to">> => ${erlString(ctx.depAddress(expr.callee.name))}${erlFrom(ctx)}})), $\n]),
+        await_new_response_(New_id_${seq})
+    end`;
+  }
   if (expr.type === 'FunctionCallExpr' && expr.callee?.type === 'Identifier' && ctx.destructuredMembers?.has(expr.callee.name)) {
     const { service, remote } = ctx.destructuredMembers.get(expr.callee.name);
     const to = erlString(service);
@@ -910,7 +921,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
     // launched (`…...`).
     const awaitUnlessSilent = (seq) => (expr.method.endsWith('.') || expr.launched ? 'null' : `await_response_(integer_to_binary(${seq}))`);
     if (isRemote) {
-      const to = `get(${erlStateKey(ctx, dotObjName)})`;
+      const to = `bv_to_addr_(get(${erlStateKey(ctx, dotObjName)}))`;
       const method = erlString(memberOp(expr.method));
       const named = expr.args.filter(a => !a.positional);
       const positional = expr.args.filter(a => a.positional);
@@ -929,7 +940,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
     const named = expr.args.filter(a => !a.positional);
     const positional = expr.args.filter(a => a.positional);
     const to = ctx.localInstanceVars?.has(dotObjName)
-      ? erlVarName(resolveSSAName(dotObjName, sCtx?.stmtIdx ?? 0, sCtx?.ssaEnv))
+      ? `bv_to_addr_(${erlVarName(resolveSSAName(dotObjName, sCtx?.stmtIdx ?? 0, sCtx?.ssaEnv))})`
       : genExpr(ctx, expr.object, typeEnv, sCtx);
     const method = erlString(memberOp(expr.method));
     const v2 = erlSendVars(ctx);
@@ -1049,7 +1060,7 @@ function genErlStaticSend(ctx, expr, typeEnv, sCtx, awaited, argHelpers) {
     : ctx.localInstanceVars?.has(rootName) ? erlVarName(resolveSSAName(rootName, sCtx?.stmtIdx ?? 0, sCtx?.ssaEnv))
     : genExpr(ctx, root, typeEnv, sCtx);
   const to = address.kind === 'static' ? erlString(address.wire)
-    : `iolist_to_binary([${rootVal}, ${erlString(':' + joinAddress(address.path))}])`;
+    : `iolist_to_binary([bv_to_addr_(${rootVal}), ${erlString(':' + joinAddress(address.path))}])`;
   const method = erlString(op);
   if (expr.outerCall) {
     const call = erlOuterCall(ctx, expr, positional, named, method, to, argHelpers);

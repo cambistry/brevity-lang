@@ -866,7 +866,8 @@ ${[...G.ctx.stateVarNames].map(n => {
   const remoteNewChecks = [...allNewVars].map(name => {
     return `if let Some(pending_id) = self.state.get("_pending_new_${name}") {
                 if message.get("id") == Some(pending_id) {
-                    let addr = bv_new_reply_addr(message);
+                    // The actor it made, held as a value: its address, #<…>.
+                    let addr = match bv_new_reply_addr(message) { Value::String(a) => json!(format!("#<{}>", a)), v => v };
                     self.state.insert("${stateKey(name)}".to_string(), addr);
                     self.state.remove("_pending_new_${name}");
                     return;
@@ -3272,7 +3273,8 @@ ${heldSingletonArms}            _ => None,
                         if msg_id == target_id && Self::bv_reply_mine(&msg, &want) {
                             // A reply whose re isn't a list is malformed.
                             if msg.get("re").is_some_and(|r| !r.is_array()) { panic!("ex_response"); }
-                            return bv_new_reply_addr(&msg);
+                            // The actor it made, held as a value: its address, #<…>, as it goes on the wire.
+                            return match bv_new_reply_addr(&msg) { Value::String(a) => json!(format!("#<{}>", a)), v => v };
                         }
                         self.receive(&msg);
                     }

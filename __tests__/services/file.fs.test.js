@@ -159,3 +159,55 @@ describe('a File bound in a function', () => {
     `, { remotes })).toThrow("A destructure of 'f', a File, names its members: ':name = f'");
   });
 });
+
+// A File is an actor: replied, it goes as its address, typed with its class, whether held in
+// a cell, bound in a function, or made in place.
+describe('a File replied', () => {
+  const script = `
+    use File
+    config = File("./config.json")
+    @where = () -> config
+    @local = {
+      f = File("./config.json")
+      return f
+    }
+    @rooted = () -> File("/config.json")
+  `;
+
+  it('from a cell, as its address', async () => {
+    await createActor(script, {
+      compileOptions: { remotes },
+      expects: [
+        ...made,
+        { input: { id: 'a', op: 'where', from: 'c' } },
+        { output: { id: 'a', re: ['#<File:1>'], ty: ['File'], to: 'c' } },
+      ],
+    });
+  });
+
+  it('from a local, as its address', async () => {
+    await createActor(script, {
+      compileOptions: { remotes },
+      expects: [
+        ...made,
+        { input: { id: 'a', op: 'local', from: 'c' } },
+        { output: { id: '2', op: [['./config.json'], '$new'], ty: [['Text']], to: 'File', from: ':local' } },
+        { input: { id: '2', re: ['#<File:1>'], ty: ['File'], from: 'File', to: ':local' } },
+        { output: { id: 'a', re: ['#<File:1>'], ty: ['File'], to: 'c' } },
+      ],
+    });
+  });
+
+  it('made in place, as its address', async () => {
+    await createActor(script, {
+      compileOptions: { remotes },
+      expects: [
+        ...made,
+        { input: { id: 'a', op: 'rooted', from: 'c' } },
+        { output: { id: '2', op: [['/config.json'], '$new'], ty: [['Text']], to: 'File', from: ':rooted' } },
+        { input: { id: '2', re: ['#<File:2>'], ty: ['File'], from: 'File', to: ':rooted' } },
+        { output: { id: 'a', re: ['#<File:2>'], ty: ['File'], to: 'c' } },
+      ],
+    });
+  });
+});

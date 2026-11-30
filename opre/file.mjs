@@ -11,7 +11,8 @@
 //   write!(t, if:)  "ok", or "conflict" when the file's version isn't `if` (null: absent)
 //   $set(t)         an unconditional write of the whole text (`f <- t`)
 //   $as Text        the text
-//   created_at, modified, path   its metadata: ISO-8601 times, the path from the app's root
+//   created_at, modified, path   its metadata: ISO-8601 times, the path from the root of the
+//                                app that asks
 //   $sub on read    the text and version now, then on every change
 //
 // A version is a hash of the content: an mtime is too coarse, and the hash also catches a
@@ -48,9 +49,9 @@ export function createFiles({ post, appRootOf }) {
   const reply = (msg, re) => post({ id: msg.id, re, ty: re.map(tagOf), to: msg.from });
   const fail = (msg, why) => post({ id: msg.id, ex: { [opName(msg)]: why }, to: msg.from });
 
-  function representative(abs, appRoot) {
+  function representative(abs) {
     if (byPath.has(abs)) return byPath.get(abs);
-    const rep = { id: String(byId.size + 1), abs, appRoot, subs: [], last: undefined, watcher: null };
+    const rep = { id: String(byId.size + 1), abs, subs: [], last: undefined, watcher: null };
     byPath.set(abs, rep);
     byId.set(rep.id, rep);
     return rep;
@@ -84,9 +85,10 @@ export function createFiles({ post, appRootOf }) {
     changed(rep);
   };
 
-  const meta = (rep, name) => {
+  // The path is from the root of the app that asks, whichever app named the file first.
+  const meta = (rep, name, appRoot) => {
     if (!existsSync(rep.abs)) return null;
-    if (name === 'path') return '/' + relative(rep.appRoot, rep.abs).split(sep).join('/');
+    if (name === 'path') return '/' + relative(appRoot, rep.abs).split(sep).join('/');
     const st = statSync(rep.abs);
     return (name === 'created_at' ? st.birthtime : st.mtime).toISOString();
   };
@@ -100,7 +102,7 @@ export function createFiles({ post, appRootOf }) {
       if (typeof path !== 'string' || !/^(\.\.?\/|\/)/.test(path)) return fail(msg, 'path');
       const appRoot = appRootOf(fromFile);
       const abs = path.startsWith('/') ? join(appRoot, path.slice(1)) : resolve(dirname(fromFile), path);
-      const rep = representative(abs, appRoot);
+      const rep = representative(abs);
       return post({ id: msg.id, re: [`#<File:${rep.id}>`], ty: ['File'], to: msg.from });
     }
     const rep = byId.get(String(rest[0]));
@@ -125,7 +127,7 @@ export function createFiles({ post, appRootOf }) {
         write(rep, text);
         return reply(msg, ['ok']);
       }
-      case 'created_at': case 'modified': case 'path': return reply(msg, [meta(rep, op)]);
+      case 'created_at': case 'modified': case 'path': return reply(msg, [meta(rep, op, appRootOf(fromFile))]);
       default: return fail(msg, 'unhandled');
     }
   }

@@ -2489,12 +2489,15 @@ bv_new_reply_addr_(Message) ->
         _ -> null
     end.
 
+%% The actor \`$new\` made, held as a value: its address, #<…>, as it goes on the wire.
+bv_new_held_(null) -> null;
+bv_new_held_(A) -> <<"#<", A/binary, ">">>.
 %% A reply whose re isn't a list is malformed.
 await_new_response_(Id) ->
     case bv_await_line_(Id) of
         {re, Message} ->
             case maps:get(<<"re">>, Message, null) of
-                L_ when is_list(L_) -> bv_new_reply_addr_(Message);
+                L_ when is_list(L_) -> bv_new_held_(bv_new_reply_addr_(Message));
                 _ -> error({ex_response, Message})
             end;
         _ -> null

@@ -736,9 +736,15 @@ ${subRegLines.join('\n')}
   if (expr.type === 'FunctionCallExpr' && expr.callee?.type === 'Identifier' && G.ctx.depWireTargets?.some(([n]) => n === expr.callee.name)) {
     G.ctx.needsAwaitNew = true;
     const newTo = expr.viaInstance
-      ? `json!(format!("{}:${expr.viaSelector}", ${rustSsaResolve(expr.viaInstance)}.as_str().unwrap_or("")))`
+      ? `json!(format!("{}:${expr.viaSelector}", bv_addr_to(${rustSsaResolve(expr.viaInstance)}.as_str().unwrap_or(""))))`
       : `json!(${JSON.stringify(G.ctx.constructorCoercions.get(expr.callee.name))})`;
     return `{ let seq = self.send_seq.get(); self.send_seq.set(seq + 1); let new_id = seq.to_string(); let mut send_msg = Map::new(); send_msg.insert("id".to_string(), json!(new_id.clone())); ${rustNewOpInserts(expr.args, typeEnv, eCtx)} send_msg.insert("to".to_string(), ${newTo}); self.bv_send(Value::Object(send_msg)); self.await_new_response(&new_id) }`;
+  }
+  // A dependency that makes actors (\`File(path)\`), constructed in place.
+  if (expr.type === 'FunctionCallExpr' && expr.callee?.type === 'Identifier' && G.ctx.dependencyNames?.has(expr.callee.name)
+      && !G.ctx.constructorCoercions?.has(expr.callee.name) && !G.ctx.destructuredMembers?.has(expr.callee.name)) {
+    G.ctx.needsAwaitNew = true;
+    return `{ let seq = self.send_seq.get(); self.send_seq.set(seq + 1); let new_id = seq.to_string(); let mut send_msg = Map::new(); send_msg.insert("id".to_string(), json!(new_id.clone())); ${rustNewOpInserts(expr.args, typeEnv, eCtx)} send_msg.insert("to".to_string(), json!(${JSON.stringify(G.ctx.depAddress(expr.callee.name))})); self.bv_send(Value::Object(send_msg)); self.await_new_response(&new_id) }`;
   }
   if (expr.type === 'FunctionCallExpr' && expr.callee?.type === 'Identifier' && G.ctx.destructuredMembers?.has(expr.callee.name)) {
     const { service, remote } = G.ctx.destructuredMembers.get(expr.callee.name);

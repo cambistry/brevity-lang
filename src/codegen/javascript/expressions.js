@@ -969,9 +969,13 @@ export function genExpr(ctx, expr) {
       // A class in another file, constructed in place.
       if (ctx.constructorCoercions?.has(name) && ctx.depWireTargets?.some(([n]) => n === name)) {
         const to = expr.viaInstance
-          ? `${genExpr(ctx, { type: 'Identifier', name: expr.viaInstance })} + ${JSON.stringify(':' + expr.viaSelector)}`
+          ? `_opre_unbracket(${genExpr(ctx, { type: 'Identifier', name: expr.viaInstance })}) + ${JSON.stringify(':' + expr.viaSelector)}`
           : JSON.stringify(ctx.constructorCoercions.get(name));
         return `BvObject.pack([await ${genSendNew(ctx, expr.args, to, expr)}])`;
+      }
+      // A dependency that makes actors (\`File(path)\`), constructed in place.
+      if (ctx.dependencyNames?.has(name) && !ctx.constructorCoercions?.has(name) && !ctx.destructuredMembers?.has(name)) {
+        return `BvObject.pack([await ${genSendNew(ctx, expr.args, JSON.stringify(ctx.depAddress(name)), expr)}])`;
       }
       // Destructured member call → route to source service. A lambda argument
       // crosses to another actor, so it travels as a routable self-address.
@@ -1098,7 +1102,7 @@ export function genExpr(ctx, expr) {
       const positional = expr.args.filter(a => a.positional);
       const named = expr.args.filter(a => !a.positional);
       const to = address.kind === 'static' ? JSON.stringify(address.wire)
-        : `(${genExpr(ctx, opreRoot(expr))} + ${JSON.stringify(':' + joinAddress(address.path))})`;
+        : `(_opre_unbracket(${genExpr(ctx, opreRoot(expr))}) + ${JSON.stringify(':' + joinAddress(address.path))})`;
       const method = JSON.stringify(wireOp);
       const send = (op, ty) => {
         if (expr.method.endsWith('.') || expr.launched) return `this.#fire(${op}, ${to}${sendTail(expr, ty)})`;

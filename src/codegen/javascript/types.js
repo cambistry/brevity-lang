@@ -1,6 +1,6 @@
 import { inferType } from '../../type_infer.js';
 import { fieldAcrossReturns } from '../../return_shapes.js';
-import { genericName } from '../../type_enc.js';
+import { genericName, isInstance } from '../../type_enc.js';
 import { envTypeOf } from '../enc_names.js';
 
 // The JavaScript generator reads encoded types (src/type_enc.js): a type env maps a
@@ -71,6 +71,9 @@ export function buildTypeEnv(params, body, stateVarEnv = null, remotes = null, t
     if (s.type === 'TypedAssign' || s.type === 'BareTypeDecl') {
       // An unannotated one is in scope with no type, as its text was.
       env.set(s.name, s.typeNameEnc);
+    } else if (s.type === 'Assign' && s.value?.type === 'FunctionCallExpr' && isInstance(s.value.resultTypeEnc)) {
+      // A local bound to an actor it makes (\`f = File(p)\`) is of that actor's class.
+      env.set(s.name, s.value.resultTypeEnc);
     } else if (s.type === 'DestructureAssign') {
       const src = s.source;
       // Typed-value source: propagate each field's declared type to the

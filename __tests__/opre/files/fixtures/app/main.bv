@@ -50,3 +50,18 @@ columns = File[Lines]("./columns")
   return xs
 }
 @set_columns! = (xs List[Text]) { columns.lines <- xs }
+
+@where = () -> config
+@local = {
+  f = File("./config.json")
+  return f
+}
+@rooted = () -> File("/config.json")
+@created = {
+  :created_at = config
+  return created_at
+}
+@writer_where = {
+  f File = Writer.where()
+  return f
+}

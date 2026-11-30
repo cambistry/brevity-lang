@@ -143,7 +143,7 @@ export function genSubscribeCall(ctx, expr) {
     const addr = ctx.stateVarNames?.has(objectName) ? `this.#${stateKey(objectName)}` : (ctx.ssaScope?.get(objectName) || jsIdent(objectName));
     return `
         {${pendingSetup}
-          this.#binding.post({ id: _sub_id, op: ${opExpr}, to: _opre_join([..._opre_split(${addr}), ${JSON.stringify(toSelector)}])${tyField}${fromField(expr)} });
+          this.#binding.post({ id: _sub_id, op: ${opExpr}, to: _opre_join([..._opre_split(_opre_unbracket(${addr})), ${JSON.stringify(toSelector)}])${tyField}${fromField(expr)} });
         }`;
   }
   // Local or state-held child actor instance: route via child.receive. `to`
@@ -660,7 +660,7 @@ function genDepConstructorAssign(ctx, s, emitBinding) {
   const targetName = ctx.constructorCoercions?.get(calleeName) || ctx.depAddress(calleeName);
   ctx.localInstanceVars.add(s.name);
   const toExpr = s.value.viaInstance
-    ? `${genExpr(ctx, AST.identifier(s.value.viaInstance))} + ${JSON.stringify(':' + s.value.viaSelector)}`
+    ? `_opre_unbracket(${genExpr(ctx, AST.identifier(s.value.viaInstance))}) + ${JSON.stringify(':' + s.value.viaSelector)}`
     : JSON.stringify(targetName);
   return emitBinding(s.name, `await ${genSendNew(ctx, s.value.args, toExpr, s.value)}`);
 }
