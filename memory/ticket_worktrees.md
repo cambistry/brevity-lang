@@ -23,7 +23,7 @@ A real question for the user, which a sensible default can't settle:
 1. Add a `## Blocked` section to the ticket on the branch: the question, the options and my leaning, what's done, what's next. It must be enough to resume from cold, since my memory of the ticket won't survive compaction.
 2. Commit on `t/<slug>` with the message `WIP: <slug>`. Standing-authorized, branch only. Never stash: stashes are shared across worktrees and invisible on the board.
 3. Ask in chat, naming the slug, and send a push notification.
-4. Leave its board line in In Progress, and start the next Queued ticket in a new worktree.
+4. Leave its board line in Active, and start the next Queued ticket in a new worktree.
 
 Never wait at a prompt while working the queue. Ask and move on.
 
