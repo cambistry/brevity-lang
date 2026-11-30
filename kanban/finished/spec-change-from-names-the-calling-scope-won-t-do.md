@@ -10,13 +10,13 @@ Spec: `notes/from-names-the-sending-scope-2026-11-29.md` (decided 2026-11-29; su
 
 1. `a-reply-s-from-is-the-to-it-answered`: every reply's `from` is the request's `to`.
 2. `an-actor-takes-replies-addressed-to-its-scopes`: a reply to `:fn`, `:fn:@0`, `:#fn`,
-   `:Class:~new` or `:Class:ID:fn` reaches the code waiting on it. Needed before any request
+   `:Class:ID` or `:Class:ID:fn` reaches the code waiting on it. Needed before any request
    carries a scope.
 3. `a-function-s-calls-come-from-the-function`: requests from a function or lambda carry its
    scope (file actors and singletons).
-4. `a-class-s-calls-come-from-its-construction-or-its-instance`: `:Class:~new` during
-   construction (`:Sub:~new` for a subclass), `:Class:ID:fn` after, nested scopes inside an
-   instance; replaces the file actor's renumbering of a class's relayed calls.
+4. `a-class-s-calls-come-from-its-construction-or-its-instance`: the ID made when `new` is
+   called, construction from `:Class:ID` (`:Sub:ID` for a subclass), `:Class:ID:fn` after, nested
+   scopes inside an instance; replaces the file actor's renumbering of a class's relayed calls.
 
 ## Size (counted 2026-11-29)
 
@@ -26,9 +26,10 @@ Spec: `notes/from-names-the-sending-scope-2026-11-29.md` (decided 2026-11-29; su
   already assert a `from`, so ~140 exact ones change in 3 and 4. Relays that compute `from` in the
   helpers and `opre/host.mjs` change in 2.
 
-## Open (in the note)
+## Settled
 
-- A layer's callbacks during construction: the instance has no ID yet. Settle before 4.
+- A layer's callbacks during construction (the user, 2026-11-29): an instance's ID is made when
+  `new` is called, and its construction sends from `:Class:ID`, so `as` names it.
 
 Related: `subscription-updates-name-their-sender` (queued) is the subscription case of 1, plus
 erlang's missing update; `fix-reactive-interpolation-in-a-self-as-element-clause` (parked) names

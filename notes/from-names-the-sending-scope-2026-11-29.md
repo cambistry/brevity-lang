@@ -15,20 +15,20 @@ and translated by each parent on the way out, as `from` is today.
 | An actor's own code (file level, a singleton's block) | the actor: `:` (left out, as today), `:Actor` |
 | A function, any visibility | the function: `:template`, `:~helper`, `:#panel` |
 | A lambda or closure, `{{ }}` holes and `over` bodies included | the lambda: `:template:@0` |
-| A class's constructor, or a function it calls, during construction | the class's protected `new`: `:Class:~new` |
-| A subclass's construction, its `super()` and the parent's constructor body included | `:Sub:~new` |
+| A class's constructor, or a function it calls, during construction | the instance: `:Class:ID` |
+| A subclass's construction, its `super()` and the parent's constructor body included | the instance: `:Sub:ID` |
 | An instance's function | the function in the instance: `:Class:ID:fn` |
 | A class block's function, run for a call to an actor that inherits it | the addressed actor's: `:Q:fn`, not `:P:fn` |
 
-Scopes nest inside an instance by the same rules: `:Class:ID:Actor`, `:Class:ID:Sub:~new`,
-`:Class:ID:Sub:ID:fn`.
+Scopes nest inside an instance by the same rules: `:Class:ID:Actor`, `:Class:ID:Sub:ID` (its
+construction), `:Class:ID:Sub:ID:fn`.
 
 - **A lambda has its own address.** Synthesized isn't anonymous: a lambda that makes a call and
   waits on its reply needs the reply delivered to it.
 - **`#` names go on the wire in `from`.** Replying to a private function isn't calling it.
-- **An instance has no ID until its construction completes.** The ID is made by the construction's
-  caller when the constructor finishes, so everything that runs during construction sends as
-  `:Class:~new`.
+- **An instance's ID is made when `new` is called,** before its constructor runs, so its
+  construction sends from the bare instance address, `:Class:ID`. A layer its `super()` builds
+  reaches it there, by `as`, while it's built (`opre-extend-and-as-2026-11-20.md`).
 - **Forwarding doesn't re-scope:** in `@a = -> #b()`, the calls `#b` makes come from `:#b`.
 
 ## Replies
@@ -50,8 +50,7 @@ A reply flips `from` and `to`: its `to` is the request's `from`, and its `from` 
 A subscription's first value and each update are replies on its `id`, so each says the same.
 
 - **A reply to a scope goes to the actor that holds it,** matched by `id` as today: `:template`,
-  `:template:@0`, `:#panel`, `:Class:ID:fn`. A reply to `:Class:~new` goes to the class, which
-  keeps the constructions in progress and matches by `id`.
+  `:template:@0`, `:#panel`, `:Class:ID`, `:Class:ID:fn`.
 - **`from` is a reply address only.** A receiver never sends a request to it: a request to
   `main:template` would call `template`.
 
@@ -62,12 +61,9 @@ A subscription's first value and each update are replies on its `id`, so each sa
 - The receiver learns which code asked: the provenance `creator-from-calling-scope` needs.
 - A reply says where it came from in the sender's own terms, the address it used.
 
-## Open
+## Considered
 
-- **A layer's callbacks during construction.** A subclass built on a parent in another file
-  builds its parent's layer with `super()`: `$new` with `as`, and the layer calls back to the
-  instance that built it, by `as`, for its overrides (`opre-extend-and-as-2026-11-20.md`). That is
-  a request, to an instance with no ID yet. Leaning: `as` names the construction,
-  `:Sub:~new:<id of the $new that started it>`, an address its layer alone may send requests to,
-  which the class routes to that construction. The alternative, giving such an instance its ID at
-  `super`, breaks "no ID until construction completes".
+- **Construction from the class's protected `new`, `:Class:~new`, with no ID until the constructor
+  completes.** Rejected: a subclass built on a parent in another file builds the parent's layer
+  with `super()`, and the layer calls back to the instance by `as` for its overrides. Those are
+  requests, and an instance with no address can't take them.
