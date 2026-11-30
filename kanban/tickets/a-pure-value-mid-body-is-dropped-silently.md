@@ -27,5 +27,11 @@ the same position may be run for its effect.
 - Effect-free values: a literal, a lone name, a `( … )` or `[ … ]`, a lambda.
 - A warning depends on `add-a-compiler-warning-channel-and-the-warnings-waiting-on`.
 
-Decide: error or warning; which expressions count as effect-free; whether a function body's last
-expression (its implicit reply) is ever unused.
+## Decision (2026-11-30)
+
+A warning, not an error. It needs `add-a-compiler-warning-channel-and-the-warnings-waiting-on`
+first (queued just ahead of this).
+
+Still to settle while working it: which expressions count as effect-free (the list above is the
+starting point), and whether a function body's last expression (its implicit reply) is ever
+unused.

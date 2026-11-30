@@ -13,3 +13,9 @@ Done when:
 - Tests cover named and positional returns.
 
 If it stays an error, the suggested r: expr : Type needs checking: my one attempt at an annotated form, with parentheses around the expression, failed on all three targets, and I didn't try the exact form in the message.
+
+## Decision (2026-11-30)
+
+A compile error on every target: an unannotated return expression of unknown type is refused,
+named and positional, by a check in shared validation (not `src/codegen/javascript/types.js`).
+The annotated form the message suggests must work on js, erlang and rust.

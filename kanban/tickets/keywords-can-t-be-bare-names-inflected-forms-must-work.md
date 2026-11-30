@@ -41,3 +41,13 @@ Done when:
 - Every bare position in the table fails with the keyword error.
 - @over works in declarations and in expressions, on every target, as #over already does.
 - Member access and named keys behave as decided.
+
+## Decision (the user, 2026-11-30)
+
+1. **Member access.** After a `.`, a keyword is a member name: `Svc.over()`, `x.over` and
+   `k.over!(1)` reach a published `@over`. The dot rules out the keyword's syntax. Making this
+   the rule for every keyword, tested with all of them, is
+   `a-keyword-after-a-dot-is-a-member-name`.
+2. **Named keys.** A key is a label, and a keyword may fill it: `return over: 1`, a named param
+   `(over: n Integer)` (its local is `n`), and `over: n = f()` to destructure it. `:over` stays a
+   keyword error, since it binds the bare local `over`. Tested.

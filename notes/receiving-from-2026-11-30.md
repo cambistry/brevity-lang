@@ -30,6 +30,13 @@ Box = *(value Integer)(:from) { … }       // a constructor reads its $new's fr
   process. Nothing in the language stops it. Supersedes the "a receiver never sends a request to
   it" half of `from-names-the-sending-scope-2026-11-29.md`'s "`from` is a reply address only";
   the runtime still sends nothing to `from` but replies.
+- **A direct local call** (no message sent) binds the calling scope's address, known
+  statically (the 11-29 table).
+- **A lambda binds its own request's `from`.** A lambda has its own address (11-29), so a
+  `{{ }}` hole read by a host gets the host's, not its enclosing function's. Unlike `super`, which
+  in a lambda is the enclosing function's.
+- **A return type goes after the group:** `(x)(:from) : T { … }`
+  (`return-types-in-the-header-2026-11-25.md`).
 - **Passing an address is the proper form.** A caller that expects to be called back passes
   `self` or a function (`&f`) as an arg, which states the contract in the signature and is
   typed. Calling `from` is allowed without one, at the callee's risk.
@@ -47,13 +54,6 @@ Box = *(value Integer)(:from) { … }       // a constructor reads its $new's fr
 
 ## Open
 
-- **The call without a message.** In a direct local call, `from` is presumably the calling
-  scope, known statically (the 11-29 table).
-- **Lambdas.** A lambda has its own address (11-29), so a `{{ }}` hole read by a host gets that
-  request's `from`, not its enclosing function's. That's unlike `super`, which in a lambda is the
-  enclosing function's.
-- **Ordering with a return type** (`return-types-in-the-header-2026-11-25.md`):
-  `(x)(:from) : T { … }` seems natural.
 - **Address values.** Comparison (equality and maybe prefix, as in "inside this scope"), and
   possibly an `Address` singleton for building and taking apart addresses.
 

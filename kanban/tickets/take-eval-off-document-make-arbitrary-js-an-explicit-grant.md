@@ -16,3 +16,8 @@ Expected:
 **Tests.** __tests__/browser/document_eval.browser.test.js covers document.eval today. Move those tests to the new grant rather than deleting them, and add a test that document.eval is rejected under :document alone.
 
 **Out** **of** **scope.** Designing the fetch service itself.
+
+## Decision (2026-11-30)
+
+Arbitrary JS stays available as its own grant, `JS: (:eval)`. The viewer moves to it until a
+fetch service exists.
