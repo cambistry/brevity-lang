@@ -22,8 +22,6 @@ kanban/tickets/lists-of-functions-as-runtime-values.md
 kanban/tickets/spelled-out-constructor-returns-an-actor-literal.md
 kanban/tickets/a-makers-style-element-styles-the-elements-it-makes.md
 kanban/tickets/warn-on-an-unused-value-in-a-body.md
-kanban/tickets/subscription-updates-name-their-sender.md
-kanban/tickets/fix-reactive-interpolation-in-a-self-as-element-clause.md
 kanban/tickets/return-types-in-the-function-header.md
 kanban/tickets/synonym-of-actor.md
 kanban/tickets/extend-provides-the-full-relevant-service-description-not.md
@@ -57,16 +55,10 @@ kanban/tickets/docs-on-github.md
 kanban/tickets/non-dom-browser-capabilities.md
 kanban/tickets/take-eval-off-document-make-arbitrary-js-an-explicit-grant.md
 kanban/tickets/reference-to-a-foreign-function-svc-fn-not-svc-fn.md
-kanban/tickets/remaining-gaps-in-a-a-a-as-separate-names.md
 kanban/tickets/what-s-the-ty-type-of-a-value-cell.md
-kanban/tickets/keywords-can-t-be-bare-names-inflected-forms-must-work.md
 kanban/tickets/replace-caller-based-type-inference-for-actor-params.md
-kanban/tickets/remove-the-flat-call-paths-for-class-instances.md
-kanban/tickets/constructor-blocks-bind-cells-the-way-handlers-do.md
 kanban/tickets/define-what-a-failed-file-construction-does.md
-kanban/tickets/objects-in-parens-on-a-bind.md
 kanban/tickets/unannotated-call-arithmetic-in-a-return-differs-between.md
-kanban/tickets/typed-params-go-unchecked-on-public-handlers-with-an-empty.md
 kanban/tickets/as-doesn-t-check-class-types-function-types-or-undeclared.md
 kanban/tickets/decide-whether-an-ex-can-be-handled-in-brevity.md
 kanban/tickets/possible-change-reversion-to-delimited-function-notation-x-x.md
