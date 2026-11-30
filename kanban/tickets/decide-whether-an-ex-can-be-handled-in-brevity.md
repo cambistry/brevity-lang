@@ -12,3 +12,6 @@ created: 2026-11-02
 - Should it see the ex value, such as as Integer: got Text?
 
 **Done when:** the decision is in a note in notes/, with an implementation ticket if the answer is yes.
+
+Merged from `broaden-catch-to-cover-error-handling`: one proposal is `notes/hash-exceptions-2026-05-11.md`,
+hash tags as exceptions, generalizing `catch` with a trailing `catch` form.

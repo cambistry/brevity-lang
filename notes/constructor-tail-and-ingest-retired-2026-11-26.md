@@ -46,7 +46,7 @@ only `return expr` / `-> expr` at a constructor tail, and supersedes its rule se
 
   `Sub().size()` replies 6 on js and erlang. A redeclaration below `super` (or with the
   implicit `super` at the top) leaves the parent's initializer reading an unbound name; the
-  rule for that is `investigate-construction-time-reads-of-a-subclass-cell`.
+  rule for that is `a-parent-s-body-reads-a-redeclared-cell-before-its-line`.
 - **Memoization goes with it.** A declaration return was evaluated once at init. A `self as`
   clause evaluates on each `$as` (`session-2026-11-01-as-renders-or-fails.md`), and that is
   accepted.

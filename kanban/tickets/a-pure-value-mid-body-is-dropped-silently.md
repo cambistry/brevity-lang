@@ -18,3 +18,14 @@ k Integer = 1
 Each becomes an `ImplicitReturn` that no target emits. A call or an element mid-body is a statement run for its effect (src/parser.js, the mid-body pass), but a pure value has no effect, so it can only be a mistake (a value meant as the reply, a forgotten bind).
 
 Question: should a pure value mid-body be a compile error ("a value here does nothing: bind it or return it")? Compare the existing rule that a `!` body's tail value is an error (src/writer_body.js).
+
+Merged from `warn-on-an-unused-value-in-a-body`: the same gap, proposed as a warning, since a call in
+the same position may be run for its effect.
+
+- The same holds at the end of a constructor block (`C = *{ … "hello" }`), once
+  `retire-constructor-return-as-findings` lands.
+- Effect-free values: a literal, a lone name, a `( … )` or `[ … ]`, a lambda.
+- A warning depends on `add-a-compiler-warning-channel-and-the-warnings-waiting-on`.
+
+Decide: error or warning; which expressions count as effect-free; whether a function body's last
+expression (its implicit reply) is ever unused.
