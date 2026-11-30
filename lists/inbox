@@ -59,7 +59,6 @@ kanban/tickets/as-doesn-t-check-class-types-function-types-or-undeclared.md
 kanban/tickets/decide-whether-an-ex-can-be-handled-in-brevity.md
 kanban/tickets/possible-change-reversion-to-delimited-function-notation-x-x.md
 kanban/tickets/add-a-compiler-warning-channel-and-the-warnings-waiting-on.md
-kanban/tickets/field-level-editing-of-actorized-types-recursive.md
 kanban/tickets/declared-read-only-public-fields-name-expr.md
 kanban/tickets/support-class-shorthand-a-type.md
 kanban/tickets/how-do-libraries-work-such-as-for-array-map.md
