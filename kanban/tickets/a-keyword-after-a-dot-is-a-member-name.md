@@ -15,6 +15,13 @@ and `.` forms included) and written as any name is. The dot rules out the keywor
 and no keyword has a meaning after a dot, so there is no exception. `class.x` and `self.x`, a
 keyword before a dot, are unchanged.
 
+Check: the keywords that also name an intrinsic (`set`, `update`, `new`, `as`) as a published
+function, `@update` above all (the user, 2026-11-30: "even @update should work on an actor.
+Maybe."). Codegen names some of its own handlers after them (`f.name === 'update'`, the
+`$update` / `$set` arms, `intrinsicArm`), so `@update = …` and `x.update()` may collide with the
+cell's `$update`. Either they work as any name does, or the collision is a design question for
+the user before this lands.
+
 Done when: a test goes through every keyword in `KEYWORDS`, as a member read, call and write on
 an actor that publishes it as `@keyword`, on every target. A keyword added to `KEYWORDS` later
 is covered by the test without editing it.
