@@ -1,4 +1,10 @@
 ---
 created: 2026-12-01
 ---
-# support second-param-list reading of op/re/ty structured payloads
+# support direct reading of op/ty structured payloads
+
+()(:op) {
+  ...
+}
+
+:re is out of scope because a function does not receive re.
