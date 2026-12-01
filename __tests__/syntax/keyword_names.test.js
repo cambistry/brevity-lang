@@ -170,7 +170,7 @@ ${RUN.map(kw => `    @${kw} = (n Integer) -> n + ${at(kw)}`).join('\n')}
   it('each @keyword is called by its name', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'byName', from: 'c' } },
-      { output: { id: '1', re: [byKeyword(at)], to: 'c' } },
+      { output: { id: '1', re: [byKeyword(at)], ty: [byKeyword(() => 'Integer')], to: 'c' } },
     );
   });
 
@@ -184,7 +184,7 @@ ${RUN.map(kw => `    @${kw} = (n Integer) -> n + ${at(kw)}`).join('\n')}
   it('each keyword is a member of an actor that publishes it', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'members', from: 'c' } },
-      { output: { id: '1', re: [byKeyword(kw => 100 + at(kw))], to: 'c' } },
+      { output: { id: '1', re: [byKeyword(kw => 100 + at(kw))], ty: [byKeyword(() => 'Integer')], to: 'c' } },
     );
   });
 

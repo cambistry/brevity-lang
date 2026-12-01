@@ -182,8 +182,12 @@ export function lowerAs(ast) {
         delete f.positional;
         delete f.typeEnc;
         Object.assign(f, { spread: true, name, localObject: true });
-      } else if (f.expr) f.expr = { type: 'Identifier', name };
-      else f.value = { type: 'Identifier', name };
+      } else {
+        // The field reads the local, typed as the call's reply (src/call_types.js).
+        if (f.expr) f.expr = { type: 'Identifier', name };
+        else f.value = { type: 'Identifier', name };
+        if (source.resultTypeEnc !== undefined) f.typeEnc = source.resultTypeEnc;
+      }
     }
   };
 

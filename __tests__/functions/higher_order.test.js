@@ -366,7 +366,7 @@ describe('calling a function value', () => {
   it('called directly', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'direct', from: 'c' } },
-      { output: { id: '1', re: [{ r: 2 }], to: 'c' } },
+      { output: { id: '1', re: [{ r: 2 }], ty: [{ r: 'Integer' }], to: 'c' } },
     );
   });
 
@@ -380,14 +380,14 @@ describe('calling a function value', () => {
   it('held in a Function-typed local', async () => {
     await expectBehavior(script,
       { input: { id: '5', op: 'typedLocal', from: 'c' } },
-      { output: { id: '5', re: [{ r: 2 }], to: 'c' } },
+      { output: { id: '5', re: [{ r: 2 }], ty: [{ r: 'Integer' }], to: 'c' } },
     );
   });
 
   it("the file's function, called directly", async () => {
     await expectBehavior(script,
       { input: { id: '6', op: 'fileFunction', from: 'c' } },
-      { output: { id: '6', re: [{ r: 2 }], to: 'c' } },
+      { output: { id: '6', re: [{ r: 2 }], ty: [{ r: 'Integer' }], to: 'c' } },
     );
   });
 
@@ -408,14 +408,14 @@ describe('calling a function value', () => {
   it('with a block body', async () => {
     await expectBehavior(script,
       { input: { id: '10', op: 'blockBody', from: 'c' } },
-      { output: { id: '10', re: [{ r: 2 }], to: 'c' } },
+      { output: { id: '10', re: [{ r: 2 }], ty: [{ r: 'Integer' }], to: 'c' } },
     );
   });
 
   it('with a body ending in a binding', async () => {
     await expectBehavior(script,
       { input: { id: '12', op: 'bindingBody', from: 'c' } },
-      { output: { id: '12', re: [{ r: 2 }], to: 'c' } },
+      { output: { id: '12', re: [{ r: 2 }], ty: [{ r: 'Integer' }], to: 'c' } },
     );
   });
 
@@ -429,7 +429,7 @@ describe('calling a function value', () => {
   it('capturing a local', async () => {
     await expectBehavior(script,
       { input: { id: '14', op: 'captures', from: 'c' } },
-      { output: { id: '14', re: [{ r: 6 }], to: 'c' } },
+      { output: { id: '14', re: [{ r: 6 }], ty: [{ r: 'Integer' }], to: 'c' } },
     );
   });
 

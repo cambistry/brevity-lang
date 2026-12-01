@@ -122,13 +122,13 @@ describe('returning an actor call — runtime', () => {
   it('returning a call on an instance — takes the sole value beside another field', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'oneOfTwo', from: 'c' } },
-      { output: { id: '1', re: [1, 2], to: 'c' } },
+      { output: { id: '1', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
     );
   });
   it('returning a call on an instance — takes the sole value in a named field', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'namedField', from: 'c' } },
-      { output: { id: '1', re: [{ z: 1 }], to: 'c' } },
+      { output: { id: '1', re: [{ z: 1 }], ty: [{ z: 'Integer' }], to: 'c' } },
     );
   });
   it('returning a call on an instance — as a tail expression', async () => {

@@ -83,11 +83,20 @@ export function markCallResultTypes(ast) {
   };
   const markSends = (actor, fn) => {
     const env = actorsBound(actor, fn);
+    // A send a reply returns (\`return r: b.one()\`) is typed as an operand is: its reply's tag.
+    const replied = new WeakSet();
+    const findReplies = (n) => {
+      if (!n || typeof n !== 'object') return;
+      if (Array.isArray(n)) { n.forEach(findReplies); return; }
+      if (n.type === 'Reply' || n.type === 'Return') for (const f of n.fields || []) for (const v of [f?.expr, f?.value]) if (v?.type === 'DotCallExpr') replied.add(v);
+      for (const v of Object.values(n)) if (v && typeof v === 'object') findReplies(v);
+    };
+    findReplies(fn?.body ?? actor.constructorBody);
     const visit = (n) => {
       if (!n || typeof n !== 'object') return;
       if (Array.isArray(n)) { n.forEach(visit); return; }
       for (const v of Object.values(n)) if (v && typeof v === 'object') visit(v);
-      if (n.type !== 'DotCallExpr' || n.resultTypeEnc !== undefined || !isSendOperand(n)) return;
+      if (n.type !== 'DotCallExpr' || n.resultTypeEnc !== undefined || !(isSendOperand(n) || replied.has(n))) return;
       const o = n.object;
       // An outer name (`class`, a cell of an enclosing actor) carries the actor it names;
       // a construction (`K().n()`), the class it makes.
@@ -114,10 +123,12 @@ export function markCallResultTypes(ast) {
     const visit = (node, operand = false) => {
       if (!node || typeof node !== 'object') return;
       if (Array.isArray(node)) { node.forEach(n => visit(n)); return; }
+      // A field's value: a positional one's \`expr\`, a named one's \`value\`.
       if (node.type === 'Reply' || node.type === 'Return') {
         for (const f of node.fields || []) {
           if (f?.expr) visit(f.expr, true);
-          for (const [k, v] of Object.entries(f || {})) if (k !== 'expr' && v && typeof v === 'object') visit(v);
+          if (f?.value) visit(f.value, true);
+          for (const [k, v] of Object.entries(f || {})) if (k !== 'expr' && k !== 'value' && v && typeof v === 'object') visit(v);
         }
         return;
       }
