@@ -10,7 +10,7 @@ Every ticket I start is worked on its own branch, in a worktree under `.worktree
 **Why:** tickets sometimes need the user while they're away or asleep. A parked branch lets the queue move on without a question blocking the session, and a separate worktree keeps ticket work out of the tree the user's other sessions use.
 
 ## Starting a ticket
-- Claim it first ([workflow](workflow.md)): `node kanban/claim.mjs next` or `claim <slug>`.
+- Claim it first ([workflow](workflow.md)): `node kanban/claim.mjs next` or `claim <slug>`, unless the user moved it to Active on this station's board, which claimed it already.
 - From the main checkout: `git worktree add .worktrees/<slug> -b t/<slug> main`.
 - Link the shared caches into it: `ln -s ../../node_modules .worktrees/<slug>/node_modules` and `ln -s ../../../rust/cache .worktrees/<slug>/rust/cache`. The cache is keyed by a hash of the generated Rust, so sharing it is safe.
 - Clone the cargo workspaces, don't link them: `cp -cR rust/w* .worktrees/<slug>/rust/` (APFS copy-on-write: instant, no disk until written). They hold the compiled dependencies, so the worktree skips a dependency build per worker. A clone shares no mutable state, so even an accidental parallel run can't poison another tree.

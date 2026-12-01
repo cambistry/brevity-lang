@@ -87,13 +87,32 @@ describe('an unfiled ticket', () => {
     expect(board.boardColumns().map(c => c.slug)).toEqual(['active', 'review', 'inbox']);
   });
 
-  it('takes no card carried into it', () => {
+  it('takes no card carried into it: a carried card passes over it', () => {
     ticket('n', 'N');
     board.reload();
     keys(RIGHT, RIGHT, 'n', 'X', '\r');
     keys(' ', RIGHT, ' ');
-    expect(board.members('inbox')).toEqual(['x']);
+    expect(board.members('active')).toEqual(['x', 'a']);
     expect(board.members('(unfiled)')).toEqual(['n']);
+  });
+});
+
+// Left and right wrap: from the last column to the first and back, for the cursor and for a
+// carried card.
+describe('left and right wrap around the board', () => {
+  const LEFT = String.fromCharCode(27) + '[D';
+
+  it('the cursor, from the first column to the last and back', () => {
+    keys(LEFT);
+    expect(board.boardColumns()[board.S.col].slug).toBe('inbox');
+    keys(RIGHT);
+    expect(board.boardColumns()[board.S.col].slug).toBe('active');
+  });
+
+  it('a carried card, from the first column to the last', () => {
+    keys(' ', LEFT, ' ');
+    expect(board.members('inbox')).toEqual(['a']);
+    expect(board.members('active')).toEqual([]);
   });
 
   it('a list written as paths reads as slugs, and is written back as slugs', async () => {

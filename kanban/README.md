@@ -57,7 +57,7 @@ It fetches, brings `main` up to `origin/main` (fast-forward), makes `.kanban` (t
 
 Run `npm run board`.
 
-- Arrows (or `hjkl`) move the cursor; up/down wrap around a column, left/right stop at the ends; `g`/`G` and PgUp/PgDn jump.
+- Arrows (or `hjkl`) move the cursor; up/down wrap around a column, left/right wrap from the last column to the first and back, carrying a card too; `g`/`G` and PgUp/PgDn jump.
 - Columns are 40–50 characters wide, as many as fit (two hold, narrower, down to a 45-wide screen), refitting on resize; moving past the edge scrolls them (`‹`/`›` mark hidden ones). A column's header shows its count; the cursor's column shows the position too, as `Inbox 3 / 16`.
 - Enter shows the ticket, with its column as status; arrows walk to the neighbouring tickets as on the board, PgUp/PgDn scroll, `d` deletes it (after a y/n confirm) and shows the card now in its place, or the column's last; Enter or Esc returns.
 - The board opens in split mode: the board in the top three quarters, the selected ticket's title, date, file name and body (cut to fit) below. `f` toggles between it and the full board. Everything else works as usual.

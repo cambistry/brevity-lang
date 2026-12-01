@@ -376,14 +376,18 @@ function clamp(n, lo, hi) {
 }
 
 // Left/right lands on the card nearest the same screen line in the next
-// column; `skipEmpty` passes over empty columns (the quick-view needs a ticket).
+// column, wrapping from the last column to the first and back; `skipEmpty`
+// passes over empty columns (the quick-view needs a ticket).
 function moveCursor(dc, dr, { skipEmpty = false } = {}) {
   const cols = boardColumns();
   if (dc) {
-    let ni = S.col + dc;
-    while (skipEmpty && ni >= 0 && ni < cols.length && !visible(cols[ni].slug).length) ni += dc;
-    if (ni < 0 || ni >= cols.length) { if (skipEmpty) return; ni = clamp(ni, 0, cols.length - 1); }
-    if (ni === S.col) return;
+    const n = cols.length;
+    let ni = S.col;
+    for (let k = 0; k < n; k++) {
+      ni = (ni + Math.sign(dc) + n) % n;
+      if (!skipEmpty || visible(cols[ni].slug).length) break;
+    }
+    if (ni === S.col || (skipEmpty && !visible(cols[ni].slug).length)) return;
     const L = layout();
     const c = currentColumn();
     const y = c && visible(c.slug).length ? cardY(c.slug, currentRow(), L) : 0;
@@ -401,9 +405,12 @@ function moveGrabbed(dc, dr) {
   const t = S.tickets.get(g.slug);
   const cols = boardColumns();
   if (dc) {
-    const nc = clamp(S.col + dc, 0, cols.length - 1);
-    // A card is filed by putting it in a list; none is put back in no list.
-    if (nc === S.col || cols[nc].slug === UNFILED) return;
+    // Wrapping from the last column to the first and back. A card is filed by putting it in a
+    // list; none is put back in no list, so the unfiled column is passed over.
+    const n = cols.length;
+    let nc = S.col;
+    do nc = (nc + Math.sign(dc) + n) % n; while (cols[nc].slug === UNFILED && nc !== S.col);
+    if (nc === S.col) return;
     const row = currentRow();
     t.status = cols[nc].slug;
     placeShown(g.slug, t.status, row);
