@@ -19,3 +19,25 @@ when an update goes out, follows `investigate-subscribability-as-a-function-prop
 A lead: a `*T` param holds a cell's address, read with `$get` and written with `$set`, so
 `c[k]` may be the entry's address typed as such a reference (`*Text` with a `set @[…]`,
 `&Text` without).
+
+## Decision (2026-12-01)
+
+- **Held and passed by a grant, as a cell is.** `f(*c[k])` grants the entry to a `(x *Text)`
+  param and `f(&c[k])` grants it read-only to `(x &Text)`, as `f(*n)` grants a cell. Inside,
+  reading `x` sends `$get` to the entry's address, `x <- v` sends `$set` and `sub x` sends
+  `$sub`. No new binding form: `c[k]` used in place still reads, writes and subscribes.
+- **`sub` updates after `set @[key]`.** `$sub` to `c:[k]` registers the subscriber, and the
+  first reply is the entry read by `@[key]`. When the actor's `set @[key]` runs for that key,
+  it reads the entry again with `@[key]` and sends it to that key's subscribers. A change by any
+  other path sends nothing until `investigate-subscribability-as-a-function-property` settles
+  which entries are subscribable.
+- `c[k]` works on any actor held as a value (an actor-typed param or cell), sending on the wire;
+  with no class known, the entry's handlers aren't checked at compile time.
+
+## Decision (2026-12-01, later)
+
+- Granting an entry (`f(*c[k])`, `f(&c[k])`) is split to `ref-params-hold-an-address`: a ref
+  param shares a cell in process, where the model has get and set be messages. Until it lands,
+  both grants are compile errors.
+- A function subscribing to an entry of its param (`sub a[k]`) is refused, as subscribing to
+  the param is (and to its members, `sub a.val`).
