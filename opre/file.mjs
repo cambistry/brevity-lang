@@ -9,15 +9,16 @@
 //
 //   read            (text, version): null, null for a missing file
 //   write!(t, if:)  "ok", or "conflict" when the file's version isn't `if` (null: absent)
+//   delete!(if:)    "ok", or "conflict" as for write!; deleting a missing file is "ok"
 //   $set(t)         an unconditional write of the whole text (`f <- t`)
 //   $as Text        the text
 //   created_at, modified, path   its metadata: ISO-8601 times, the path from the root of the
 //                                app that asks
-//   $sub on read    the text and version now, then on every change
+//   $sub on read    the text and version now, then on every change (null, null once deleted)
 //
 // A version is a hash of the content: an mtime is too coarse, and the hash also catches a
 // writer outside the host (an editor, git).
-import { readFileSync, writeFileSync, statSync, existsSync, mkdirSync, watch } from 'fs';
+import { readFileSync, writeFileSync, statSync, existsSync, mkdirSync, unlinkSync, watch } from 'fs';
 import { createHash } from 'crypto';
 import { dirname, basename, join, relative, resolve, sep } from 'path';
 
@@ -29,6 +30,7 @@ export const document = {
     public: {
       read: [{ re: [MAYBE, MAYBE], writes: false }],
       'write!': [{ args: ['Text', { if: { '%opt': MAYBE } }], re: ['Text'], writes: true }],
+      'delete!': [{ args: [{ if: { '%opt': MAYBE } }], re: ['Text'], writes: true }],
       $set: [{ args: ['Text'], writes: true }],
       $as: [{ re: [MAYBE], writes: false }],
       created_at: [{ re: [MAYBE], writes: false }],
@@ -39,6 +41,7 @@ export const document = {
 };
 
 const tagOf = (v) => (v === null ? 'null' : 'Text');
+export { tagOf };
 const versionOf = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
 // The host's File service. `post` sends a message from it; `appRootOf(file)` is the root of
@@ -46,6 +49,7 @@ const versionOf = (bytes) => createHash('sha256').update(bytes).digest('hex');
 export function createFiles({ post, appRootOf }) {
   const byPath = new Map();   // absolute path → representative
   const byId = new Map();     // id → representative
+  const listeners = [];       // told of each path whose content changes (a Dir)
   const reply = (msg, re) => post({ id: msg.id, re, ty: re.map(tagOf), to: msg.from });
   const fail = (msg, why) => post({ id: msg.id, ex: { [opName(msg)]: why }, to: msg.from });
 
@@ -68,6 +72,7 @@ export function createFiles({ post, appRootOf }) {
     const { text, version } = current(rep);
     if (version === rep.last) return;
     rep.last = version;
+    for (const l of listeners) l(rep.abs);
     for (const s of rep.subs) post({ id: s.id, re: [text, version], ty: [tagOf(text), tagOf(version)], to: s.to });
   };
   const watchDisk = (rep) => {
@@ -107,7 +112,12 @@ export function createFiles({ post, appRootOf }) {
     }
     const rep = byId.get(String(rest[0]));
     if (!rep) return fail(msg, 'unhandled');
-    const member = rest[1];
+    return receiveAt(rep, msg, fromFile, rest[1]);
+  }
+
+  // A message to a representative, or to its `member` (`read`, for `$sub`).
+  function receiveAt(rep, msg, fromFile, member) {
+    const op = opName(msg);
     if (member !== undefined) {
       if (member !== 'read' || op !== '$sub') return fail(msg, 'unhandled');
       rep.subs.push({ id: msg.id, to: msg.from });
@@ -127,15 +137,30 @@ export function createFiles({ post, appRootOf }) {
         write(rep, text);
         return reply(msg, ['ok']);
       }
+      case 'delete!': {
+        const named = Array.isArray(msg.op) ? msg.op[0]?.[0] ?? {} : {};
+        if ('if' in named && named.if !== current(rep).version) return reply(msg, ['conflict']);
+        if (existsSync(rep.abs)) unlinkSync(rep.abs);
+        changed(rep);
+        return reply(msg, ['ok']);
+      }
       case 'created_at': case 'modified': case 'path': return reply(msg, [meta(rep, op, appRootOf(fromFile))]);
       default: return fail(msg, 'unhandled');
     }
   }
 
-  return { receive, close: () => { for (const rep of byId.values()) rep.watcher?.close(); } };
+  return {
+    receive,
+    // The representative of an absolute path, and a message to it: a Dir's entries are these.
+    at: representative,
+    receiveAt,
+    current,
+    onChange: (l) => listeners.push(l),
+    close: () => { for (const rep of byId.values()) rep.watcher?.close(); },
+  };
 }
 
 // The op's name: the last element of an op chain (`[args, 'write!']`, `['Text', '$as']`).
-function opName(msg) {
+export function opName(msg) {
   return Array.isArray(msg.op) ? msg.op[msg.op.length - 1] : msg.op;
 }

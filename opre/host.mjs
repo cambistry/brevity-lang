@@ -18,6 +18,7 @@ import { spawnSync } from 'child_process';
 import { extract, compile } from '../index.js';
 import { _opre_split as split, _opre_join as join_ } from '../src/codegen/opre_tokens.js';
 import { document as FILE_DOCUMENT, createFiles } from './file.mjs';
+import { document as DIR_DOCUMENT, createDirs } from './dir.mjs';
 
 const ROOT_NAME = 'main';
 const BUILD_DIR = '.opre-build';
@@ -33,7 +34,7 @@ const isFilePath = (p) => p.startsWith('./') || p.startsWith('../') || p.startsW
 // The services opre provides itself, as a browser provides `HTML`: by a bare name, to a
 // program (`use File`) and to an actor beside it (a message to `File`) alike
 // (notes/file-and-dir-are-host-services-2026-11-29.md).
-const HOST_SERVICES = { File: FILE_DOCUMENT };
+const HOST_SERVICES = { File: FILE_DOCUMENT, Dir: DIR_DOCUMENT };
 
 // The one actor a path names: a file of that name in any language opre loads, or a
 // folder's `main`.
@@ -172,6 +173,12 @@ export async function start(apps, { process: proc = globalThis.process, timers =
     post: (msg) => route('File', msg),
     appRootOf: (file) => actors.get(file)?.app.dir,
   });
+  // Its Dir, whose entries are File's representatives.
+  const dirs = createDirs({
+    post: (msg) => route('Dir', msg),
+    appRootOf: (file) => actors.get(file)?.app.dir,
+    files,
+  });
   // A sender's \`from\` names a scope of its own (\`:g\`, \`:Box:1:get\`) relative to it: on the
   // way out it goes under the sender's file, so a reply to it comes back there.
   const fromOf = (fromFile, msg) => {
@@ -187,9 +194,10 @@ export async function start(apps, { process: proc = globalThis.process, timers =
     if (actors.has(to)) return deliver(to, fromFile, msg, []);
     let head, rest;
     try { [head, ...rest] = split(to); } catch { return outside(msg); }
-    if (head === 'File' && actors.has(fromFile)) {
+    if ((head === 'File' || head === 'Dir') && actors.has(fromFile)) {
       const next = { ...msg, from: fromOf(fromFile, msg) };
-      return queueMicrotask(() => files.receive(next, fromFile, rest));
+      const service = head === 'File' ? files : dirs;
+      return queueMicrotask(() => service.receive(next, fromFile, rest));
     }
     // A reply to a scope of an actor here (\`<file>:waiting\`): that actor, the rest under it.
     if (actors.has(head)) return deliver(head, fromFile, msg, rest);
@@ -228,7 +236,7 @@ export async function start(apps, { process: proc = globalThis.process, timers =
   return {
     roots: roots.map(r => r.file),
     // Stops watching the files any actor here subscribed to.
-    close() { files.close(); },
+    close() { files.close(); dirs.close(); },
     // Each root that answers `start.`, started: what `opre run` does once all are up.
     run() { for (const r of roots) if (r.starts) queueMicrotask(() => actors.get(r.file).actor.receive({ op: 'start.', from: 'opre' })); },
     // A message from outside to an app's root; resolves with its reply, to `from`.

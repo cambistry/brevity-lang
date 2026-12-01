@@ -403,3 +403,4 @@ a-pull-that-fails-while-waiting-for-the-lease-ends-the-landing
 a-closure-captures-only-names-in-expressions-it-knows
 ref-params-hold-an-address
 rust-can-t-read-a-child-actor-s-public-cell
+file-deletes-and-the-host-s-dir-lists-and-watches

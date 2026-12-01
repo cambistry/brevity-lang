@@ -43,6 +43,7 @@ t Text = config                      // its text (null for a missing file)
 text, version = config.read()        // and its version, a hash of the content
 config <- "{}"                       // one unconditional write
 r Text = config.write!("{}", if: v)  // "ok", or "conflict" if the version isn't v
+r Text = config.delete!(if: v)       // the same; deleting a missing file is "ok"
 :path, :modified = config            // its metadata (and :created_at)
 sub config.read, (t Text | null, v Text | null) { … }   // now, and on every change
 ```
@@ -54,6 +55,15 @@ field. Its uses then go through that type on the program's side: `xs List[Text] 
 
 The protocol is in `opre/file.mjs`. Actors beside an app read and write files through it, never
 through Node's `fs`.
+
+`Dir` is opre's too: a collection of files named by a glob of `*` and `**`, one representative
+per glob. Its base is the glob's leading folder with no wildcard, and a key is a matching file's
+path from it, extension and all: `./tickets/**/*.md` keys `a/b/x.md`. It answers `names` (the
+keys, sorted) and `path` (the base, from the app's root, also in `$new`'s reply). Its entry
+`Dir:N:[key]` is the File of that path and answers as one; a key the glob can't match fails.
+`$sub` on `names` hears the listing now and on every change; `$sub` on the Dir hears each entry
+that changes, with its text, or null once it's deleted. The protocol is in `opre/dir.mjs`
+(`notes/dir-names-entries-and-path-2026-12-01.md`).
 
 An app may name each file's target in its own `opre.json` (`{ "targets": { "main.bv": "js" } }`);
 opre builds js so far.
