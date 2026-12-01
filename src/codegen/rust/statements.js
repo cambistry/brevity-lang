@@ -1007,6 +1007,11 @@ export function rustInlineTypedValue(bs, typeEnv, I, lines) {
     G.ctx.needsAwaitNew = true;
     return convertFromValue('BvObject::pack(&_re).one()', bs.typeNameEnc);
   }
+  // A call to a function of this actor (or one it's in) is a send, its reply a Value: read
+  // into the bind's type, as a handler's typed bind does.
+  const ownCall = v?.type === 'FunctionCallExpr' && v.callee?.type === 'Identifier'
+    && (v.outerFnCall || v.inheritedCall || G.ctx.actorFnNames.has(v.callee.name));
+  if (ownCall && rustType(bs.typeNameEnc) !== 'Value') return convertFromValue(genRustExpr(v, typeEnv), bs.typeNameEnc);
   return genRustExpr(v, typeEnv);
 }
 

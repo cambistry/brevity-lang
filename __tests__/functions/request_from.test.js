@@ -19,6 +19,11 @@ describe('a function reads its request\'s from', () => {
       z Text = g()
       return z
     }
+    @inLambdaTyped = {
+      g = { y Text = who(); return y }
+      z Text = g()
+      return z
+    }
     Box = *{
       @tell = { x Text = who2(); return x }
       who2 = ()(:from) { return from }
@@ -61,6 +66,13 @@ describe('a function reads its request\'s from', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'inLambda', from: 'c' } },
       { output: { id: '1', re: [':inLambda:g'], ty: ['Text'], to: 'c' } },
+    );
+  });
+
+  it('a typed bind of a direct local call in a lambda: the lambda', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'inLambdaTyped', from: 'c' } },
+      { output: { id: '1', re: [':inLambdaTyped:g'], ty: ['Text'], to: 'c' } },
     );
   });
 
