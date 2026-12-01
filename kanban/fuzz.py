@@ -42,6 +42,7 @@ lists = os.path.join(root, '.kanban', 'lists')
 for d in (kanban, tickets, lists):
     os.makedirs(d)
 shutil.copy(opt.board, os.path.join(kanban, 'board.mjs'))
+shutil.copy(os.path.join(os.path.dirname(opt.board), 'station.mjs'), os.path.join(kanban, 'station.mjs'))
 with open(os.path.join(kanban, 'columns'), 'w') as f:
     f.write('inbox Inbox\ntodo To Do\nqueued Queued\nreview Review\ndone Done\n')
 for s in SLUGS:

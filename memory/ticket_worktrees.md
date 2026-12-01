@@ -10,6 +10,7 @@ Every ticket I start is worked on its own branch, in a worktree under `.worktree
 **Why:** tickets sometimes need the user while they're away or asleep. A parked branch lets the queue move on without a question blocking the session, and a separate worktree keeps ticket work out of the tree the user's other sessions use.
 
 ## Starting a ticket
+- Claim it first ([workflow](workflow.md)): `node kanban/claim.mjs next` or `claim <slug>`.
 - From the main checkout: `git worktree add .worktrees/<slug> -b t/<slug> main`.
 - Link the shared caches into it: `ln -s ../../node_modules .worktrees/<slug>/node_modules` and `ln -s ../../../rust/cache .worktrees/<slug>/rust/cache`. The cache is keyed by a hash of the generated Rust, so sharing it is safe.
 - Clone the cargo workspaces, don't link them: `cp -cR rust/w* .worktrees/<slug>/rust/` (APFS copy-on-write: instant, no disk until written). They hold the compiled dependencies, so the worktree skips a dependency build per worker. A clone shares no mutable state, so even an accidental parallel run can't poison another tree.
@@ -36,11 +37,9 @@ A ticket the user rejects from Review goes to Blocked / Rejected (the `blocked` 
 
 ## Landing
 1. If the ticket's file has uncommitted edits in `.kanban` (a Blocked section, a decision), commit and push them on `kanban` first.
-2. In the worktree: `git rebase main`, then full green ([testing](testing.md)) on the rebased branch. The branch's final commit appends the slug to `kanban/landed`.
-3. Squash the `WIP:` commits into the ticket's commit, so `main` gets one commit per ticket. Squash onto the commit the branch was rebased on (`git reset --soft $(git merge-base HEAD main)`), never onto `main` by name: if `main` moved after the rebase, a reset to it makes the commit revert whatever landed in between. That once reverted the user's notes, memory and ticket edits on `main`.
-4. Before merging, check the work is in the commit: `git show --stat t/<slug>` lists the code and tests, and `git status --short` in the main checkout shows none of them. A shell `cd` that carried back to the main checkout once left a ticket's edits there, and the landed commit held only the ticket's bookkeeping.
-5. From the main checkout: `git merge --ff-only t/<slug>`. If git refuses because the user's uncommitted edits overlap, leave it ready and say so. Never stash or touch their edits.
-6. `git worktree remove .worktrees/<slug>`, `git branch -d t/<slug>`, then move the board line to Review.
+2. Check the work is on the branch: everything committed in the worktree (a `WIP:` commit is fine), and `git status --short` in the main checkout shows none of it. A shell `cd` that carried back to the main checkout once left a ticket's edits there, and the landed commit held only the ticket's bookkeeping.
+3. Write the commit message to a scratchpad file, then from the main checkout: `node kanban/land.mjs <slug> --message <file> --test "<command>"`. The test command is the full suite (`npm run test`) for compiler and target work, `npm run test:board` for board work ([testing](testing.md)). It rebases, tests, squashes onto the merge base (never onto `main` by name: a reset to a `main` that moved reverts what landed in between), appends the slug to `kanban/landed`, fast-forwards and pushes `main`, retries when another station landed first, removes the worktree and branch, and moves the ticket to Review.
+4. If it stops (tests red, a rebase conflict, the user's uncommitted edits overlap), fix or report; never stash or touch their edits.
 
 ## Limits
 - One test process at a time across all worktrees, the main checkout included.

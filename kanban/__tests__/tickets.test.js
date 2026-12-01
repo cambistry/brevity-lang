@@ -7,6 +7,8 @@ import { fileURLToPath, pathToFileURL } from 'url';
 // Tickets live on the kanban branch, in .kanban/tickets/, open and finished alike, and a
 // ticket's column comes only from the lists, one slug per line: kanban/board.mjs imported from
 // a copy in a scratch tree, driven by its own key handler.
+// A terminal colour or style code, stripped to read a rendered line as text.
+const SGR = new RegExp(`${String.fromCharCode(27)}\\[[\\d;]*m`, 'g');
 const BOARD = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'board.mjs');
 const RIGHT = '\x1b[C';
 
@@ -26,6 +28,7 @@ beforeEach(async () => {
   lists = path.join(root, '.kanban', 'lists');
   for (const dir of [kanban, tickets, lists]) fs.mkdirSync(dir, { recursive: true });
   fs.copyFileSync(BOARD, path.join(kanban, 'board.mjs'));
+  fs.copyFileSync(path.join(path.dirname(BOARD), 'station.mjs'), path.join(kanban, 'station.mjs'));
   write(path.join(kanban, 'columns'), 'active Active\nreview Review\ninbox Inbox\n');
   ticket('a', 'A');
   ticket('r', 'R');
@@ -138,19 +141,19 @@ describe('d on the board', () => {
 describe('the split view names the selected ticket\'s date and file', () => {
   it('after its title, each after a ·', () => {
     keys(RIGHT);
-    const plain = board.splitPane(60, 10).map(l => l.replace(/\x1b\[\d+m/g, '').trimEnd());
+    const plain = board.splitPane(60, 10).map(l => l.replace(SGR, '').trimEnd());
     expect(plain[1]).toBe(' R · 2026-11-30 · r.md');
   });
 
   it('with a blank line before the body', () => {
     keys(RIGHT);
-    const plain = board.splitPane(60, 10).map(l => l.replace(/\x1b\[\d+m/g, '').trimEnd());
+    const plain = board.splitPane(60, 10).map(l => l.replace(SGR, '').trimEnd());
     expect(plain.slice(2, 4)).toEqual(['', ' (no description)']);
   });
 
   it('cut to the width, not wrapped', () => {
     keys(RIGHT);
-    const plain = board.splitPane(12, 10).map(l => l.replace(/\x1b\[\d+m/g, ''));
+    const plain = board.splitPane(12, 10).map(l => l.replace(SGR, ''));
     expect(plain[1]).toBe(' R · 2026-1…');
     expect(plain[2]).not.toContain('r.md');
   });

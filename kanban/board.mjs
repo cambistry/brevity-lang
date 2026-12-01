@@ -16,12 +16,17 @@ import path from 'node:path';
 import os from 'node:os';
 import { execFile, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { stationName, handles, colourOf, parseClaim, ago } from './station.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..');
 const WORKTREE = path.join(REPO, '.kanban');
 const TICKETS = path.join(WORKTREE, 'tickets');
 const ORDER_DIR = path.join(WORKTREE, 'lists');
+// Who works which ticket: claims/<slug> (kanban/station.mjs, kanban/claim.mjs).
+const CLAIMS = path.join(WORKTREE, 'claims');
+// A claim with no activity for this long shows as stale.
+const STALE_MS = (Number(process.env.KANBAN_STALE_HOURS) || 4) * 3600 * 1000;
 // The column of tickets in no list. It has no list file: a ticket leaves it when it's put in a list.
 const UNFILED = '(unfiled)';
 const COLUMNS_FILE = path.join(HERE, 'columns');
@@ -151,6 +156,7 @@ function today() {
 // ---------- board model ----------
 
 const S = {
+  claims: new Map(),
   columns: null,
   tickets: null,
   lists: null,
@@ -173,6 +179,43 @@ const S = {
 
 // Returns the slugs of tickets no list holds (they sit at the top of their column).
 // All or nothing: on a read that fails, the board keeps what it had.
+// The claims on the kanban branch, by slug. A file that isn't a claim is skipped.
+function loadClaims() {
+  const claims = new Map();
+  if (!fs.existsSync(CLAIMS)) return claims;
+  for (const slug of fs.readdirSync(CLAIMS)) {
+    if (slug.startsWith('.')) continue;
+    const c = parseClaim(fs.readFileSync(path.join(CLAIMS, slug), 'utf8'));
+    if (c) claims.set(slug, c);
+  }
+  return claims;
+}
+
+// This station's name, read once.
+let me = null;
+const myStation = () => (me ??= stationName({ cwd: REPO }));
+
+// How a claimed card shows: its station's handle (`·a` for an agent's session), colour,
+// whether it's this station's, and its age once stale. Null for a ticket no one claims.
+function claimTag(slug) {
+  const c = S.claims.get(slug);
+  if (!c) return null;
+  const hs = handles([...S.claims.values()].map(x => x.station));
+  const quiet = Date.now() - Date.parse(c.last || c.since);
+  const stale = Number.isFinite(quiet) && quiet > STALE_MS;
+  const handle = `${hs.get(c.station)}${c.agent ? '·a' : ''}`;
+  return { ...c, handle, colour: colourOf(c.station), own: c.station === myStation(), stale, text: ` ·${handle}${stale ? ` ${ago(quiet)}` : ''}` };
+}
+
+// A claim said in full, for the split pane and the ticket view.
+function claimLine(slug) {
+  const t = claimTag(slug);
+  if (!t) return null;
+  const since = Date.parse(t.since);
+  const last = Date.parse(t.last);
+  return `claimed by ${t.station}${t.agent ? ' (agent)' : ''}${Number.isFinite(since) ? `, ${ago(Date.now() - since)} ago` : ''}${Number.isFinite(last) && t.last !== t.since ? ` (last activity ${ago(Date.now() - last)} ago)` : ''}${t.stale ? ', stale' : ''}`;
+}
+
 function reload() {
   const columns = loadColumns();
   const tickets = loadTickets();
@@ -180,6 +223,7 @@ function reload() {
   S.columns = columns;
   S.tickets = tickets;
   S.lists = lists;
+  S.claims = loadClaims();
   return unlisted;
 }
 
@@ -492,10 +536,24 @@ function newTicket(title) {
 
 // Removes the ticket file and its list entry; the quick-view moves to the
 // card now at the same position, or the column's last, and closes on an empty column.
+// The y/n question a confirm asks.
+function confirmText() {
+  return S.confirm.action === 'release' ? `Release the claim on ${S.confirm.slug}? (y/n)` : `Delete ${S.confirm.slug}.md? (y/n)`;
+}
+
+// Removes a ticket's claim, committed and pushed as any change is.
+function releaseClaim(slug) {
+  fs.rmSync(path.join(CLAIMS, slug), { force: true });
+  S.claims.delete(slug);
+  change(() => { S.claims.delete(slug); });
+  S.message = `released ${slug}`;
+}
+
 function deleteTicket(slug) {
   const t = S.tickets.get(slug);
   if (!t) return;
   fs.rmSync(t.file, { force: true });
+  fs.rmSync(path.join(CLAIMS, slug), { force: true });
   S.tickets.delete(slug);
   for (const [status, list] of S.lists) S.lists.set(status, list.filter(s => s !== slug));
   change(() => {
@@ -552,22 +610,22 @@ function renderPeek(W, H) {
   S.peek.top = clamp(S.peek.top, 0, Math.max(0, lines.length - bodyH));
   const out = [
     `${ESC}1m${fit(` ${t.title}`, W)}${ESC}0m`,
-    `${ESC}2m${fit(` ${columnName(t.status)}${t.created ? `  ·  ${t.created}` : ''}  ·  ${t.slug}.md`, W)}${ESC}0m`,
+    `${ESC}2m${fit(` ${columnName(t.status)}${t.created ? `  ·  ${t.created}` : ''}  ·  ${t.slug}.md${claimLine(t.slug) ? `  ·  ${claimLine(t.slug)}` : ''}`, W)}${ESC}0m`,
     '─'.repeat(W),
   ];
   for (let y = 0; y < bodyH; y++) out.push(fit(` ${lines[S.peek.top + y] ?? ''}`, W));
   const more = lines.length > bodyH ? `${S.peek.top + 1}-${Math.min(lines.length, S.peek.top + bodyH)}/${lines.length}  ` : '';
-  if (S.confirm) out.push(fit(`Delete ${t.slug}.md? (y/n)`, W));
+  if (S.confirm) out.push(fit(confirmText(), W));
   else if (S.message) out.push(fit(S.message, W));
   else out.push(`${ESC}2m${fit(`${more}arrows ticket  pgup/pgdn scroll  e edit  d delete  enter/esc back  fn-click to select`, W)}${ESC}0m`);
   return out;
 }
 
-// A card is the title on up to two lines: "- " then a two-space indent,
-// cut with an ellipsis if it still doesn't fit.
-function cardLines(title, width) {
+// A card is the title on up to two lines: "- " (a claimed card's is a bar, "▌ ") then a
+// two-space indent, cut with an ellipsis if it still doesn't fit.
+function cardLines(title, width, mark = '- ') {
   const rows = wrap(title, width - 2);
-  const lines = [fit(`- ${rows[0]}`, width)];
+  const lines = [fit(`${mark}${rows[0]}`, width)];
   if (rows.length > 1) lines.push(fit(`  ${rows.slice(1).join(' ')}`, width));
   return lines;
 }
@@ -596,6 +654,8 @@ function splitPane(W, height) {
   const head = [...` ${t.title}`].length;
   const line = [...fit(` ${t.title}${t.created ? ` · ${t.created}` : ''} · ${t.slug}.md`, W)];
   lines.push(`${ESC}1m${line.slice(0, head).join('')}${ESC}0m${ESC}2m${line.slice(head).join('')}${ESC}0m`);
+  const claim = claimLine(t.slug);
+  if (claim) lines.push(`${ESC}38;5;${claimTag(t.slug).colour}m${fit(` ${claim}`, W)}${ESC}0m`);
   lines.push(fit('', W));
   const body = peekLines(t.slug, W - 2).lines;
   const room = Math.max(0, height - lines.length);
@@ -604,8 +664,12 @@ function splitPane(W, height) {
   return lines;
 }
 
+// A claimed card has its station's handle after its title.
 function cardsOf(colSlug, cw) {
-  return visible(colSlug).map(slug => cardLines(S.tickets.get(slug).title, cw));
+  return visible(colSlug).map(slug => {
+    const tag = claimTag(slug);
+    return tag ? cardLines(`${S.tickets.get(slug).title}${tag.text}`, cw, '▌ ') : cardLines(S.tickets.get(slug).title, cw);
+  });
 }
 
 function rememberedRow(colSlug) {
@@ -685,7 +749,13 @@ function render() {
     const shown = [];
     for (let k = top; k < m.length && shown.length < bodyH; k++) {
       const style = S.grab && S.grab.slug === m[k] ? `${ESC}30;43m` : ci === S.col && k === row ? `${ESC}7m` : '';
-      for (const l of cards[k]) shown.push(style ? `${style}${l}${ESC}0m` : l);
+      // A claim: the bar in its station's colour; this station's bold, a stale one dim.
+      const tag = claimTag(m[k]);
+      const cs = tag ? `${tag.own ? `${ESC}1m` : ''}${tag.stale ? `${ESC}2m` : ''}` : '';
+      cards[k].forEach((l, j) => {
+        const line = tag && j === 0 ? `${ESC}38;5;${tag.colour}m▌${ESC}0m${style}${cs}${l.slice(1)}` : `${style}${cs}${l}`;
+        shown.push(style || cs || (tag && j === 0) ? `${line}${ESC}0m` : l);
+      });
     }
     return shown;
   });
@@ -709,13 +779,13 @@ function render() {
     const to = S.moving ? `  → ${columnName(S.tickets.get(S.grab.slug).status)}` : '';
     lines.push(`${fit(`Move to: ${S.moving}█${to}${S.message ? `  (${S.message})` : ''}`, Math.max(0, W - hint.length))}${ESC}2m${fit(hint, Math.min(W, hint.length))}${ESC}0m`);
   }
-  else if (S.confirm) lines.push(fit(`Delete ${S.confirm.slug}.md? (y/n)`, W));
+  else if (S.confirm) lines.push(fit(confirmText(), W));
   else if (S.message) lines.push(fit(S.message, W));
   else lines.push(`${ESC}2m${fit(S.grab
     ? 'arrows carry  enter/space drop  esc cancel'
     : S.filter
       ? `filter "${S.filter}"  / change  esc clear  arrows move  space grab  enter view  e edit  d delete  q quit`
-      : `arrows move  space grab  m move to  enter view  / filter  f ${S.split ? 'full' : 'split'}  e edit  d delete  c copy  n new  r reload  q quit`, W)}${ESC}0m`);
+      : `arrows move  space grab  m move to  enter view  / filter  f ${S.split ? 'full' : 'split'}  e edit  d delete  u release  c copy  n new  r reload  q quit`, W)}${ESC}0m`);
 
   out.write(`${ESC}H` + lines.slice(0, H).map(l => `${l}${ESC}K`).join('\r\n') + `${ESC}J`);
 }
@@ -814,7 +884,7 @@ async function origin() {
 
 // The lists and the tickets, committed: `order` when only the lists changed, else `tickets`.
 async function commitLists() {
-  await git('add', '-A', 'lists', 'tickets');
+  await git('add', '-A', 'lists', 'tickets', ...(fs.existsSync(CLAIMS) ? ['claims'] : []));
   try {
     await git('diff', '--cached', '--quiet');
     return false;
@@ -914,7 +984,7 @@ const SETTLE_MS = 50;
 function onDiskChange(fn) {
   let timer = null;
   const soon = () => { clearTimeout(timer); timer = setTimeout(fn, SETTLE_MS); };
-  const watchers = [TICKETS, ORDER_DIR].map(dir => {
+  const watchers = [TICKETS, ORDER_DIR, CLAIMS].map(dir => {
     fs.mkdirSync(dir, { recursive: true });
     return fs.watch(dir, soon);
   });
@@ -1006,7 +1076,7 @@ const KEYS = {
   '\x1b[H': 'home', '\x1b[1~': 'home', '\x1bOH': 'home', 'g': 'home',
   '\x1b[F': 'end', '\x1b[4~': 'end', '\x1bOF': 'end', 'G': 'end',
   ' ': 'space', '\r': 'enter', '\n': 'enter', '\x1b': 'esc', '\x03': 'quit', 'q': 'quit',
-  'n': 'new', 'r': 'reload', 'e': 'edit', 'd': 'delete', 'c': 'copy', 'f': 'split', '/': 'filter', 'm': 'move',
+  'n': 'new', 'r': 'reload', 'e': 'edit', 'd': 'delete', 'u': 'release', 'c': 'copy', 'f': 'split', '/': 'filter', 'm': 'move',
 };
 
 function onPromptKey(k) {
@@ -1066,9 +1136,9 @@ function onKey(k) {
   S.message = '';
   if (S.moving !== null) return onMoveKey(k);
   if (S.confirm) {
-    const { slug } = S.confirm;
+    const { slug, action } = S.confirm;
     S.confirm = null;
-    if (k === 'y' || k === 'Y') deleteTicket(slug);
+    if (k === 'y' || k === 'Y') (action === 'release' ? releaseClaim : deleteTicket)(slug);
     return;
   }
   const key = KEYS[k];
@@ -1085,6 +1155,8 @@ function onKey(k) {
     case 'edit': if (!S.grab) editSelected(); return;
     // After a y/n confirm, as in the ticket view.
     case 'delete': if (!S.grab && selected()) S.confirm = { slug: selected().slug }; return;
+    // Release a claim: after a y/n confirm.
+    case 'release': if (!S.grab && selected() && S.claims.has(selected().slug)) S.confirm = { slug: selected().slug, action: 'release' }; return;
     case 'copy': if (!S.grab) copyTitle(); return;
     case 'split': S.split = !S.split; return;
     case 'new': if (!S.grab) { clearFilter(); S.prompt = ''; } return;
@@ -1102,7 +1174,7 @@ function boardText(filter) {
   for (const c of cols) {
     const m = members(c.slug);
     out += `## ${c.name} (${c.slug === UNFILED ? '' : `${c.slug}, `}${m.length})\n`;
-    for (const s of m) out += `- ${S.tickets.get(s).title}  [${s}]\n`;
+    for (const s of m) out += `- ${S.tickets.get(s).title}  [${s}]${claimTag(s) ? ` ·${claimTag(s).handle}` : ''}\n`;
     out += '\n';
   }
   return out;
@@ -1115,7 +1187,7 @@ function printBoard(filter) {
 // ---------- main ----------
 
 // Imported (by the tests), the board is its model: keys in, lists out, no screen.
-export { S, reload, onKey, enqueue, onDiskChange, refreshBoard, selected, members, splitPane, boardColumns };
+export { S, reload, onKey, enqueue, onDiskChange, refreshBoard, selected, members, splitPane, boardColumns, claimTag };
 
 const MAIN = process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url));
 const args = MAIN ? process.argv.slice(2) : [];

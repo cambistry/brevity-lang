@@ -63,8 +63,35 @@ Run `npm run board`.
 - `/` filters: as you type, the board shows only tickets whose title or slug contains every word typed, in any order, ignoring case, and counts only those. Space separates words (`set view`), and arrows still move. Enter or `/` keeps the filter and returns to the board's keys, where space grabs again; Esc clears it, there or later. The cursor stays on its ticket while it matches, and moves to the nearest column with a match when its own has none. Under a filter a carried card passes one shown card per step and lands beside it among all of the column's cards. `n` clears the filter.
 - Space grabs a card; arrows carry it within or across columns; space or Enter drops it, Esc cancels.
 - `m` moves a card by its column's name: type the start of a column's name or slug (ignoring case) and the card goes to the top of the first such column, alphabetically, as you type; backspace to nothing puts it back. Enter or space drops it there, Esc puts it back where it was.
-- `e` edits the ticket body (front-matter stays out of the editor) in `$VISUAL`/`$EDITOR`, `d` deletes the selected ticket (after a y/n confirm), `n` creates a ticket at the top of the current column, `r` reloads, `q` quits.
+- `e` edits the ticket body (front-matter stays out of the editor) in `$VISUAL`/`$EDITOR`, `d` deletes the selected ticket (after a y/n confirm), `u` releases its claim (after a y/n confirm), `n` creates a ticket at the top of the current column, `r` reloads, `q` quits.
 
 Each change the board makes (a drop, a new, edited or deleted ticket) commits `lists/` and `tickets/` on `kanban` and pushes them. While open, the board fetches every 15 s (`KANBAN_POLL` seconds) and rebases onto other machines' changes. The lists decide the columns, and a drop moves no file: a move shows on other machines as soon as `kanban` syncs. A list line whose ticket file isn't here yet shows as a card that says so, and keeps its place. The board watches `tickets/` and `lists/`. A ticket no list holds is unfiled: it shows in a `(unfiled)` column at the far right, there only while one is, newest first. That column has no list file, and the board never files a ticket itself: a drop into a column does, and no card can be carried back into it. A list line written as a path (`kanban/tickets/<slug>.md`, `kanban/finished/<slug>.md`) reads as its slug and is written back as one.
 
 `npm run board -- --print [status…]` prints the board as text.
+
+## Stations working the queue together
+
+Several workstations (stations) can work the queue at once. Each claims a ticket before working it, and lands with a script that stops two from landing over each other.
+
+**A claim** is `claims/<slug>` on the `kanban` branch: the station's name, when it claimed the ticket, and its last activity. A station's name is `git config kanban.station`, else `BREVITY_STATION`, else its hostname without the domain; an agent session's claim says so.
+
+```
+node kanban/claim.mjs next             claim the top Queued ticket no one claims; prints its slug
+node kanban/claim.mjs claim <slug>     claim a ticket, moving it to the bottom of Active
+node kanban/claim.mjs touch <slug>     record activity on this station's claim
+node kanban/claim.mjs release <slug>   remove this station's claim
+node kanban/claim.mjs review <slug>    move a landed ticket to Review, its claim removed
+node kanban/claim.mjs list             print the claims
+```
+
+Each pulls first and pushes after, and the push decides every race: a station whose push is refused pulls and tries again, and finding another's claim by then, gives the ticket up (`next` goes on to the next one).
+
+**On the board,** a claimed card has a bar in its station's colour and the station's handle after its title (`·pro3`, an agent's `·pro3·a`). A handle is the hostname shortened (domain, an owner's possessive and the product line dropped), only as long as it takes to tell apart the stations with claims on the board. This station's claims are bold. A claim with no activity for `KANBAN_STALE_HOURS` (default 4) is dim and shows its age; only the user releases one (`u`). The split pane and the ticket view say who claimed it and when, and `--print` adds the handle.
+
+**Landing,** from the main checkout:
+
+```
+node kanban/land.mjs <slug> --message <file> [--test "<command>"]
+```
+
+It brings `main` up to `origin/main`, rebases `t/<slug>` onto it, runs the test command in `.worktrees/<slug>` (default `npm run test`), squashes the branch onto the commit it was rebased on with the slug appended to `kanban/landed`, fast-forwards `main` and pushes it. A push refused because another station landed first puts `main` back and tries again; the tests rerun only when what `main` gained touches more than `kanban/landed`, `notes/`, `memory/` and top-level `*.md`. Then it removes the worktree and branch and moves the ticket to Review, its claim removed. It never touches uncommitted edits in the main checkout: if they overlap, it stops.

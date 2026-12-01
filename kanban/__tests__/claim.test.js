@@ -1,0 +1,114 @@
+import { execFileSync, spawnSync } from 'child_process';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+// kanban/claim.mjs: stations claim tickets on the kanban branch, and the push decides every
+// race. Two stations here are two clones of one origin, each its own .kanban, run as two
+// station names.
+const CLAIM = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'claim.mjs');
+
+let root, origin;
+const git = (cwd, ...args) => execFileSync('git', args, { cwd, stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim();
+const station = (name) => path.join(root, name);
+const run = (name, ...args) => spawnSync('node', [CLAIM, ...args], {
+  env: { ...process.env, KANBAN_WORKTREE: station(name), BREVITY_STATION: name, CLAUDECODE: '' },
+  encoding: 'utf8',
+});
+const lines = (name, file) => fs.readFileSync(path.join(station(name), file), 'utf8').trim().split('\n').filter(Boolean);
+const claimer = (name, slug) => {
+  git(station(name), 'pull', '-q', '--rebase', 'origin', 'kanban');
+  const f = path.join(station(name), 'claims', slug);
+  return fs.existsSync(f) ? fs.readFileSync(f, 'utf8').match(/^station: (.*)$/m)[1] : null;
+};
+
+beforeEach(() => {
+  root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'kanban-claim-')));
+  origin = path.join(root, 'origin.git');
+  git(root, 'init', '-q', '--bare', '-b', 'kanban', origin);
+  const seed = path.join(root, 'seed');
+  git(root, 'init', '-q', '-b', 'kanban', seed);
+  fs.mkdirSync(path.join(seed, 'tickets'));
+  fs.mkdirSync(path.join(seed, 'lists'));
+  for (const s of ['x', 'y', 'z']) fs.writeFileSync(path.join(seed, 'tickets', `${s}.md`), `---\ncreated: 2026-12-01\n---\n# ${s}\n`);
+  fs.writeFileSync(path.join(seed, 'lists', 'queued'), 'x\ny\nz\n');
+  fs.writeFileSync(path.join(seed, 'lists', 'active'), '');
+  git(seed, 'add', '-A');
+  git(seed, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'seed');
+  git(seed, 'remote', 'add', 'origin', origin);
+  git(seed, 'push', '-q', 'origin', 'kanban');
+  for (const name of ['alpha', 'beta']) {
+    git(root, 'clone', '-q', '-b', 'kanban', origin, station(name));
+    git(station(name), 'config', 'user.name', name);
+    git(station(name), 'config', 'user.email', `${name}@t`);
+  }
+});
+
+afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+
+describe('claiming', () => {
+  it('a claim moves the ticket to Active and names the station, on origin', () => {
+    expect(run('alpha', 'claim', 'y').status).toBe(0);
+    expect(claimer('beta', 'y')).toBe('alpha');
+    expect(lines('beta', 'lists/active')).toEqual(['y']);
+    expect(lines('beta', 'lists/queued')).toEqual(['x', 'z']);
+  });
+
+  it('a ticket another station claimed is refused, whoever pulled last', () => {
+    run('alpha', 'claim', 'x');
+    const r = run('beta', 'claim', 'x');
+    expect(r.status).toBe(2);
+    expect(r.stderr).toBe('kanban: x is claimed by alpha\n');
+  });
+
+  it('next takes the top Queued ticket no station claims', () => {
+    expect(run('alpha', 'next').stdout).toBe('x\n');
+    expect(run('beta', 'next').stdout).toBe('y\n');
+    expect(claimer('alpha', 'y')).toBe('beta');
+    expect(lines('alpha', 'lists/active')).toEqual(['x', 'y']);
+  });
+
+  // A race: beta's hook has alpha claim right after beta commits, so beta's push is refused.
+  const raceWith = (slug) => {
+    const hook = path.join(station('beta'), '.git', 'hooks', 'post-commit');
+    const fired = path.join(root, 'fired');
+    fs.writeFileSync(hook, `#!/bin/sh\n[ -f '${fired}' ] && exit 0\ntouch '${fired}'\nKANBAN_WORKTREE='${station('alpha')}' BREVITY_STATION=alpha CLAUDECODE= node '${CLAIM}' claim ${slug}\n`);
+    fs.chmodSync(hook, 0o755);
+  };
+
+  it('a claim refused at the push is tried again after a pull', () => {
+    raceWith('x');
+    expect(run('beta', 'claim', 'y').status).toBe(0);
+    expect(claimer('alpha', 'x')).toBe('alpha');
+    expect(claimer('alpha', 'y')).toBe('beta');
+    expect(lines('alpha', 'lists/active')).toEqual(['x', 'y']);
+  });
+
+  it('a race for one ticket goes to the push that lands first', () => {
+    raceWith('y');
+    const r = run('beta', 'claim', 'y');
+    expect(r.status).toBe(2);
+    expect(r.stderr).toBe('kanban: y is claimed by alpha\n');
+    expect(claimer('beta', 'y')).toBe('alpha');
+    expect(git(station('beta'), 'status', '--short')).toBe('');
+  });
+});
+
+describe('a claim\'s life', () => {
+  it('touch records activity; release removes it', () => {
+    run('alpha', 'claim', 'x');
+    const before = fs.readFileSync(path.join(station('alpha'), 'claims', 'x'), 'utf8');
+    expect(run('alpha', 'touch', 'x').status).toBe(0);
+    expect(fs.readFileSync(path.join(station('alpha'), 'claims', 'x'), 'utf8')).not.toBe(before);
+    expect(run('alpha', 'release', 'x').status).toBe(0);
+    expect(claimer('beta', 'x')).toBe(null);
+  });
+
+  it('another station\'s claim is not released', () => {
+    run('alpha', 'claim', 'x');
+    const r = run('beta', 'release', 'x');
+    expect(r.status).toBe(1);
+    expect(r.stderr).toBe('kanban: x is claimed by alpha, not beta\n');
+  });
+});
