@@ -50,3 +50,14 @@ hears every entry's content. A Dir's entries and members are apart, by the brack
   glob can't match fails to write. `sub` watches recursively under `**`. Keys come back sorted.
 - **A missing entry reads as `null`.**
 - **One Dir representative per path.**
+
+## Decisions (2026-12-01, while building)
+
+- **`tickets[k] <- v` is sent as an unconditional `write!`,** not a File's silent `$set`, so the
+  write is answered and a read after it sees it.
+- **An entry isn't held as a value** (`f = tickets[k]` is a compile error): it is read, written,
+  sent `read`, `write!` or `delete!`, or subscribed to. Holding one waits on
+  `a-dir-entry-is-held-as-its-file`.
+- **`tickets, :path = Dir[C](…)` works in a function;** at file level a destructure isn't a
+  form for any value (`a-destructure-at-file-level-binds-cells`). `:path = tickets` works at
+  both.
