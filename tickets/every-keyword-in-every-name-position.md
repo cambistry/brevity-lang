@@ -39,3 +39,8 @@ naming an intrinsic or a codegen handler (`set`, `update`, `new`, `as`), the val
 
 Done when the compile-time cases pass for every keyword, the runtime cases pass on every target,
 and the existing cases in `__tests__/syntax/keyword_names.test.js` are folded in.
+
+Checked (2026-12-01): no collision. The entries are `$set`, `$update`, `$new` on the wire and
+the published functions are `set`, `update`, `new`, so `@set`/`@update` run beside an actor's
+`set`/`update` entries and a cell's `$set`/`$get`, and `@new` beside a class file's `$new`, on
+every target. `@new` was refused by a reservation; it is legal now, per the rules above.
