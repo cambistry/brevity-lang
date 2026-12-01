@@ -32,7 +32,8 @@ const git = (cwd, ...args) => execFileSync('git', args, { cwd, stdio: ['ignore',
 const tryGit = (cwd, ...args) => { try { git(cwd, ...args); return true; } catch { return false; } };
 const say = (m) => process.stderr.write(`land: ${m}\n`);
 
-export async function land(slug, { message, test = 'npm run test', repo = git(process.cwd(), 'rev-parse', '--show-toplevel') } = {}) {
+// `log` takes each line said along the way (stderr by default).
+export async function land(slug, { message, test = 'npm run test', repo = git(process.cwd(), 'rev-parse', '--show-toplevel'), log = say } = {}) {
   const wt = path.join(repo, '.worktrees', slug);
   const branch = `t/${slug}`;
   if (!fs.existsSync(wt)) throw new Error(`no worktree .worktrees/${slug}`);
@@ -57,9 +58,9 @@ export async function land(slug, { message, test = 'npm run test', repo = git(pr
     }
     // 3. test, unless what main gained since the last pass touches nothing a test reads.
     const gained = tested ? git(repo, 'diff', '--name-only', tested, base).split('\n').filter(Boolean) : null;
-    if (gained && touchesOnlyUnread(gained)) say(`main gained only ${gained.join(', ') || 'nothing'}: no rerun`);
+    if (gained && touchesOnlyUnread(gained)) log(`main gained only ${gained.join(', ') || 'nothing'}: no rerun`);
     else {
-      say(`testing: ${test}`);
+      log(`testing: ${test}`);
       const r = spawnSync(test, { cwd: wt, shell: true, stdio: 'inherit' });
       if (r.status !== 0) throw new Error(`tests failed (${test}); nothing landed`);
       tested = base;
@@ -77,10 +78,10 @@ export async function land(slug, { message, test = 'npm run test', repo = git(pr
     if (!origin || tryGit(repo, 'push', '-q', 'origin', 'main')) {
       git(repo, 'worktree', 'remove', '--force', wt);
       git(repo, 'branch', '-q', '-d', branch);
-      say(`landed ${git(repo, 'log', '-1', '--format=%h %s')}`);
+      log(`landed ${git(repo, 'log', '-1', '--format=%h %s')}`);
       return true;
     }
-    say('the push was refused: another station landed first; trying again');
+    log('the push was refused: another station landed first; trying again');
     git(repo, 'reset', '-q', '--keep', base);
   }
   throw new Error(`could not land after ${TRIES} tries`);

@@ -55,7 +55,7 @@ const originFile = (f) => git(repo, 'show', `origin/main:${f}`);
 
 describe('landing', () => {
   it('squashes onto main with the slug in kanban/landed, pushes, and removes the worktree', async () => {
-    await land('s', { message, test: `printf x >> '${ran}'`, repo });
+    await land('s', { message, test: `printf x >> '${ran}'`, repo, log: () => {} });
     git(repo, 'fetch', '-q', 'origin');
     expect(originLog().split('\n').slice(0, 2)).toEqual(['Feature: s', 'src']);
     expect(originFile('kanban/landed')).toBe('old\ns');
@@ -65,21 +65,21 @@ describe('landing', () => {
   });
 
   it('a push refused after another station landed notes is tried again without a rerun', async () => {
-    await land('s', { message, test: testThatLands('notes/n.md'), repo });
+    await land('s', { message, test: testThatLands('notes/n.md'), repo, log: () => {} });
     git(repo, 'fetch', '-q', 'origin');
     expect(originLog().split('\n').slice(0, 3)).toEqual(['Feature: s', 'other', 'src']);
     expect(runs()).toBe(1);
   });
 
   it('a push refused after another station landed code reruns the tests', async () => {
-    await land('s', { message, test: testThatLands('lib/x.js'), repo });
+    await land('s', { message, test: testThatLands('lib/x.js'), repo, log: () => {} });
     git(repo, 'fetch', '-q', 'origin');
     expect(originLog().split('\n').slice(0, 3)).toEqual(['Feature: s', 'other', 'src']);
     expect(runs()).toBe(2);
   });
 
   it('a failing test lands nothing', async () => {
-    await expect(land('s', { message, test: 'false', repo })).rejects.toThrow('tests failed (false); nothing landed');
+    await expect(land('s', { message, test: 'false', repo, log: () => {} })).rejects.toThrow('tests failed (false); nothing landed');
     git(repo, 'fetch', '-q', 'origin');
     expect(originLog().split('\n')[0]).toBe('src');
   });
