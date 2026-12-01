@@ -45,7 +45,7 @@ rust.
 
 Waits on:
 - `a-call-through-an-actor-s-member-fails` landed (`f451e1f3`): rebase and rerun `d.c["m"]`.
-- `a-reply-of-a-call-goes-out-without-ty` (Exterminate): `return b[0]` (a type's entry, `Text |
+- `a-reply-of-a-call-goes-out-without-ty` (Queued): `return b[0]` (a type's entry, `Text |
   null`) replies with no `ty`; bound first (`x Text | null = b[0]`) it's tagged.
 
 Done (WIP on `t/a-subscript-works-inline-wherever-a-value-does`; js: 15 of 17 pass, two blocked):
