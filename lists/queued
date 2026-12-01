@@ -7,5 +7,4 @@ npm-run-test-browser-and-address-any-failures
 paths-to-actors-work-with-or-without-language-extension
 comments-and-test-titles-use-current-opre-addresses
 prefer-use-svc-fn-to-use-fn-svc-in-test-suite-for-single
-dir-of-c-is-a-keyed-collection-of-files
 a-dir-entry-s-views-chain
