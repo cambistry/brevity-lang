@@ -1118,7 +1118,8 @@ ${subRegLines.join('\n')}
     // The address the front end worked out (src/opre.js): a dependency, a member
     // path through it (`Svc.s.get()` is `@get` to `Svc @s`), or a local bound to one.
     // Any other receiver is a value holding an address.
-    const to = rustOpreTo(expr, (root) => genRustExpr(root, typeEnv, eCtx));
+    // A call's reply (\`d.c()\`, a member read on an actor) is its one value: the actor it holds.
+    const to = rustOpreTo(expr, (root) => (root.type === 'DotCallExpr' ? `{ let _r = ${genRustExpr(root, typeEnv, eCtx)}; BvObject::pack(&_r).one() }` : genRustExpr(root, typeEnv, eCtx)));
     const method = JSON.stringify(wireOpOf(expr));
     // A value holding an address may name an actor under us (`#<:x>`): bv_held_send
     // delivers it here, or sends it out (src/codegen/rust/program.js).

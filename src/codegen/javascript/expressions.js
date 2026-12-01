@@ -1294,9 +1294,12 @@ export function genExpr(ctx, expr) {
 
 // The receiver of a chained call: a call to a `!` function, which yields a handle
 // when it returns self.
+// A call on what another call yields: \`a.b!().c()\`, and \`d.c.n()\` on a child \`d\` whose
+// member \`c\` (read by a call, as an actor's members are) holds an actor.
 function isChainReceiver(ctx, obj) {
-  if (obj.type === 'DotCallExpr') return obj.method?.endsWith('!');
-  if (obj.type === 'DotAccessExpr') return obj.property?.endsWith('!');
+  const ofChild = obj.object?.type === 'Identifier' && (ctx.childActorVars.has(obj.object.name) || ctx.wrappedChildParams.has(obj.object.name));
+  if (obj.type === 'DotCallExpr') return obj.method?.endsWith('!') || ofChild;
+  if (obj.type === 'DotAccessExpr') return obj.property?.endsWith('!') || ofChild;
   if (obj.type === 'FunctionCallExpr') return obj.callee?.type === 'Identifier' && obj.callee.name?.endsWith('!');
   return false;
 }

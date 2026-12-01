@@ -945,9 +945,10 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
     // Any other receiver is a value holding an address: send to what it holds.
     const named = expr.args.filter(a => !a.positional);
     const positional = expr.args.filter(a => a.positional);
+    // A call's reply (\`d.c()\`, a member read on an actor) is packed: what it holds is its one value.
     const to = ctx.localInstanceVars?.has(dotObjName)
       ? `bv_to_addr_(${erlVarName(resolveSSAName(dotObjName, sCtx?.stmtIdx ?? 0, sCtx?.ssaEnv))})`
-      : genExpr(ctx, expr.object, typeEnv, sCtx);
+      : expr.object.type === 'DotCallExpr' ? `bv_object_one(${genExpr(ctx, expr.object, typeEnv, sCtx)})` : genExpr(ctx, expr.object, typeEnv, sCtx);
     const method = erlString(memberOp(expr.method));
     const v2 = erlSendVars(ctx);
     // A value may hold an actor under us (`#<:x>`): bv_held_send_ runs it here,

@@ -1159,6 +1159,9 @@ function genRustTypedAssignBody(s, typeEnv, fnDefs, sCtx, I, lines, i, body, mut
       } else if (s.value.type === 'DotAccessExpr' && s.value.object?.type === 'Identifier' && sCtx?.selfSpawnedRefs?.has(s.value.object.name)) {
         // A member read on an instance is a call: bind the sole positional.
         lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${convertFromValue(`{ let _r = ${genRustExpr(s.value, typeEnv, sCtx)}; BvObject::pack(&_r).one() }`, s.typeNameEnc)};`);
+      } else if (s.value?.type === 'DotCallExpr' && s.value.object?.type === 'DotCallExpr') {
+        // A call on what a call replies (\`d.c.n()\`): its reply's one value.
+        lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${convertFromValue(`{ let _r = ${genRustExpr(s.value, typeEnv, sCtx)}; BvObject::pack(&_r).one() }`, s.typeNameEnc)};`);
       } else if (isStateChildCall(s.value)) {
         // Constructor-block child: dispatch through the cell's instance ref
         // and bind the sole positional.
