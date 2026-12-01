@@ -11,3 +11,8 @@ fails as `Unexpected token in expression: LT`.
 
 Decide: whether `<@Box … />` constructs the public class, as `@Box(…)` does, or a public class is
 never a tag (then the error should say so).
+
+## Decision (2026-12-01)
+
+Yes: a tag is a construction written as markup, so it takes the same names. `<@Box … />`
+constructs the public class `@Box`, as `@Box(…)` does, and `<Box … />` the local `Box`.
