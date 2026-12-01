@@ -193,6 +193,14 @@ describe('super — in a constructor — compile errors', () => {
   const AB = 'A = *{}\nB = *{}\n';
   const compile = (source) => () => compileSource(`${source}@go = () -> 1\n`);
 
+  it('a parent that names no class is not in scope', () => {
+    expect(compile('U = Nope ^ *{\n  super()\n}\n')).toThrow("In 'U', 'Nope' is not a class in scope");
+  });
+
+  it('a parent named without its @ is not in scope', () => {
+    expect(compile('@Box = *{ @get = () -> 1 }\nU = Box ^ *{\n  super()\n}\n')).toThrow("'Box' isn't in scope — the public class is '@Box'");
+  });
+
   it("a base name read before the super line", () => {
     expect(compile(`${T}U = T ^ *(n Integer) {\n  x Integer = seen + 1\n  super(n)\n}\n`))
       .toThrow("'seen' in 'U' is the base's, read before 'super': the base is built at that line");

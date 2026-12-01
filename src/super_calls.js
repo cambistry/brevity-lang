@@ -344,6 +344,9 @@ export function lowerSuperCalls(actors, chain) {
     .map(f => ('name' in f.actorDef ? f.actorDef : Object.defineProperty(f.actorDef, 'name', { value: f.name, configurable: true }))));
   for (const U of [...actors, ...clauses]) {
     const parents = (U.supertypes || []).map(st => st.supertype);
+    // A parent that names no class is name resolution's to report (src/names.js), as a
+    // name that isn't in scope is anywhere.
+    if (parents.some(p => !byName.has(p))) continue;
     const calls = [];
     walk(U.initBody, (n, path) => { if (n.type === 'SuperCall') calls.push({ n, path }); });
     walk([U.stateVarDecls], (n) => {
