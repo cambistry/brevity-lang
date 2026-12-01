@@ -810,20 +810,25 @@ function checkQualified(actor, byName, extendsClass, isType) {
     const c = byName.get(name);
     return c && !c.singletonOf && !c.membersOf ? c : null;
   };
-  const fail = (recv, name, call = '') => {
+  // \`written\`: the receiver as the code names it, a class in a block through its
+  // block (\`A::B\`).
+  const fail = (recv, name, call = '', written = null) => {
     const c = classOf(recv);
     const shown = c ? shownName(c) : recv;
+    const at = written ?? shown;
     if (c?.membersClass && extendsClass(actor, c)) {
-      return new Error(`'${shown}::${name}${call}' — '${shownName(actor)}' has a class block of its own, and reaching a parent's protected members from it isn't supported yet`);
+      return new Error(`'${at}::${name}${call}' — '${shownName(actor)}' has a class block of its own, and reaching a parent's protected members from it isn't supported yet`);
     }
-    if (c?.membersClass) return new Error(`'${shown}::${name}${call}' — a protected member of '${shown}' is reached only from its family: its actors and its subclasses' actors`);
-    if (c) return new Error(`'${shown}::${name}${call}' — '${shown}' has no class block, so it has no protected members to reach`);
+    if (c?.membersClass) return new Error(`'${at}::${name}${call}' — a protected member of '${shown}' is reached only from its family: its actors and its subclasses' actors`);
+    if (c) return new Error(`'${at}::${name}${call}' — '${shown}' has no class block, so it has no protected members to reach`);
     return null;
   };
   for (const b of bodies(actor)) walk(b, (n) => {
+    // \`A::B::k\` with \`A::B\` unresolved: the inner one is the error.
+    if (n.type === 'QualifiedMember' && n.object?.type === 'QualifiedMember') return;
     if (n.type === 'QualifiedMember') {
       if (isType([n.object.name], n.name)) throw new Error(`'${n.object.name}::${n.name}' is a type, not a value`);
-      throw fail(n.object.name, n.name) ?? new Error(`'${n.object.name}::${n.name}' is a type, not a value`);
+      throw fail(n.object.name, n.name, '', n.object.qualifiedAs) ?? new Error(`'${n.object.qualifiedAs ?? n.object.name}::${n.name}' is a type, not a value`);
     }
     if (n.type === 'ActorFieldSet' && n.protected) {
       throw fail(n.objectName, n.fieldName, ' <- …') ?? new Error(`'${n.objectName}::${n.fieldName}' — only a class's protected cell is written through '::'`);
@@ -896,10 +901,26 @@ function lowerMemberAccess(actor, from, members, isType, byName) {
   const protectedError = (written, x, call = '') => isPublic(x)
     ? new Error(`'${x}' is public: write '${written ?? shown}.${x}${call}'`)
     : new Error(`No protected member '${x}' in '${shown}'`);
+  // A class declared in the block, by its name.
+  const blockClass = (name) => {
+    const c = byName?.get(name);
+    return c && c.enclosing === members.name && !c.singletonOf ? c : null;
+  };
   for (const b of bodies(actor)) walk(b, (n) => {
     if (n.type === 'ActorFieldSet' && n.objectName === from && n.protected) {
       if (!cells.has(n.fieldName)) throw protectedError(n.objectWritten, n.fieldName);
       replace(n, write(n.fieldName, n.value, n.updateOp));
+    } else if ((n.type === 'DotAccessExpr' || n.type === 'DotCallExpr') && n.object?.type === 'QualifiedMember' && isC(n.object.object) && blockClass(n.object.name)) {
+      // \`A::B.k\` reaches the public members of B's block.
+      const nested = blockClass(n.object.name);
+      const own = nested.membersClass ? memberNames(byName.get(nested.membersClass), byName) : { cells: new Set(), fns: new Set() };
+      const member = n.type === 'DotAccessExpr' ? n.property : n.method;
+      if (!own.cells.has('@' + member) && !own.fns.has('@' + member)) {
+        throw new Error(`No public member '${member}' in '${n.object.object.written ?? shown}::${n.object.name}'`);
+      }
+    } else if (n.type === 'QualifiedMember' && isC(n.object) && blockClass(n.name)) {
+      // A class declared in the block (\`A::B\`): the class, as its family names it.
+      replace(n, { type: 'Identifier', name: n.name, viaClass: members.name, qualifiedAs: `${n.object.written ?? shown}::${n.name}` });
     } else if (n.type === 'QualifiedMember' && isC(n.object)) {
       if (isType([from, members.name, members.membersOf], n.name)) throw new Error(`'${n.object.written ?? shown}::${n.name}' is a type, not a value`);
       if (fns.has(n.name)) throw new Error(`'${n.object.written ?? shown}::${n.name}' is a function: call it, '${n.object.written ?? shown}::${n.name}()'`);

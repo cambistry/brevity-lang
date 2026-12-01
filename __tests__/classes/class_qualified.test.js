@@ -558,3 +558,55 @@ describe('a class member reached by name — the update operator', () => {
     `)).toThrow("'prot <| …': 'prot' holds an Integer, which has no update; 'prot <- …' writes it");
   });
 });
+
+// A class declared in a class block is a protected member of it: `A::B` from A's family.
+// What follows is B's: `.k` reaches B's public members; `::k` is B's protected one,
+// which only B's family reaches, and A isn't it.
+describe('class and :: — a class declared in the block', () => {
+  const script = `
+    A = *(s Integer) {
+      @f = { x Integer = A::B.k; return x }
+    } ^ {
+      B = *(t Integer) {} ^ { @k = 3 }
+    }
+    @go = { a = A(1); x Integer = a.f(); return x }
+  `;
+
+  it('`A::B.k` reads B\'s public member from A\'s family', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'go', from: 'c' } },
+      { output: { id: '1', re: [3], ty: ['Integer'], to: 'c' } },
+    );
+  });
+});
+
+describe('class and :: — a class declared in the block — compile errors', () => {
+  it('`A::B::k` from A\'s family: k is B\'s protected member', () => {
+    expect(() => compileSource(`
+      A = *(s Integer) {
+        @f = { x Integer = A::B::k; return x }
+      } ^ {
+        B = *(t Integer) {} ^ { k = 3 }
+      }
+    `)).toThrow("'A::B::k' — a protected member of 'B' is reached only from its family: its actors and its subclasses' actors");
+  });
+
+  it('`A::B.k` on a protected k: `.` reaches public members', () => {
+    expect(() => compileSource(`
+      A = *(s Integer) {
+        @f = { x Integer = A::B.k; return x }
+      } ^ {
+        B = *(t Integer) {} ^ { k = 3 }
+      }
+    `)).toThrow("No public member 'k' in 'A::B'");
+  });
+
+  it('`A::B::k` from outside A: A::B is A\'s protected member', () => {
+    expect(() => compileSource(`
+      A = *(s Integer) {} ^ {
+        B = *(t Integer) {} ^ { k = 3 }
+      }
+      @go = { x Integer = A::B::k; return x }
+    `)).toThrow("'A::B' — a protected member of 'A' is reached only from its family: its actors and its subclasses' actors");
+  });
+});

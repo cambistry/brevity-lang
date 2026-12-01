@@ -2934,15 +2934,18 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
 
     // A type reached through an actor: `A::X(…)`, `A::B::X(…)`. A type is not
     // a value, so the path must be followed by its construction.
+    let qualified = null;
     if (qualifiedAhead()) {
       const path = [consumeReceiver()];
       while (peek().type === 'DCOLON' && tokens[pos + 1]?.type === 'IDENT') { take(); path.push(take().value); }
       if (peek().type !== 'LPAREN') {
-        if (path.length === 2) return { type: 'QualifiedMember', object: AST.identifier(path[0]), name: path[1] };
-        throw new Error(`'${path.join('::')}' is a type, not a value`);
+        // A member reached through classes, \`A::B::k\`, each a member of the one before
+        // (src/singleton_classes.js checks who may reach it); then any \`.member\`.
+        qualified = path.slice(1).reduce((object, name) => ({ type: 'QualifiedMember', object, name }), AST.identifier(path[0]));
+      } else {
+        const args = parseCallArgs();
+        return { type: 'TypeConstruction', typeName: path[path.length - 1], qualifier: path.slice(0, -1), args };
       }
-      const args = parseCallArgs();
-      return { type: 'TypeConstruction', typeName: path[path.length - 1], qualifier: path.slice(0, -1), args };
     }
     if (peek().type === 'IDENT' && peek().value === 'Object' && tokens[pos + 1]?.type === 'LPAREN') {
       const tok = take();
@@ -2950,7 +2953,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     }
 
     let result;
-    if (peek().type === 'KEYWORD' && peek().value === 'use') {
+    if (qualified) {
+      result = qualified;
+    } else if (peek().type === 'KEYWORD' && peek().value === 'use') {
       result = parseUseExpr();
     } else if (atClass()) {
       take();
