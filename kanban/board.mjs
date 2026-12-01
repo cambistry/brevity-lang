@@ -649,8 +649,8 @@ function renderPeek(W, H) {
   return out;
 }
 
-// A card is the title on up to two lines: "- " (a claimed card's is a bar, "▌ ") then a
-// two-space indent, cut with an ellipsis if it still doesn't fit.
+// A card is the title on up to two lines: "- " (or another bullet) then a two-space indent,
+// cut with an ellipsis if it still doesn't fit.
 function cardLines(title, width, mark = '- ') {
   const rows = wrap(title, width - 2);
   const lines = [fit(`${mark}${rows[0]}`, width)];
@@ -692,11 +692,12 @@ function splitPane(W, height) {
   return lines;
 }
 
-// A claimed card has its claimant's handle after its title.
+// A claimed card has its claimant's handle after its title; one this station claims has `* `
+// for its bullet.
 function cardsOf(colSlug, cw) {
   return visible(colSlug).map(slug => {
     const tag = claimTag(slug);
-    return tag ? cardLines(`${S.tickets.get(slug).title}${tag.text}`, cw) : cardLines(S.tickets.get(slug).title, cw);
+    return tag ? cardLines(`${S.tickets.get(slug).title}${tag.text}`, cw, tag.own ? '* ' : '- ') : cardLines(S.tickets.get(slug).title, cw);
   });
 }
 
@@ -1211,7 +1212,7 @@ function boardText(filter) {
   for (const c of cols) {
     const m = members(c.slug);
     out += `## ${c.name} (${c.slug === UNFILED ? '' : `${c.slug}, `}${m.length})\n`;
-    for (const s of m) out += `- ${S.tickets.get(s).title}  [${s}]${claimTag(s) ? ` [${claimTag(s).handle}]` : ''}\n`;
+    for (const s of m) out += `${claimTag(s)?.own ? '*' : '-'} ${S.tickets.get(s).title}  [${s}]${claimTag(s) ? ` [${claimTag(s).handle}]` : ''}\n`;
     out += '\n';
   }
   return out;

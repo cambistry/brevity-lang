@@ -99,7 +99,7 @@ describe('a claimed card', () => {
 
   it('is printed with its handle', () => {
     const out = execFileSync('node', [path.join(kanban, 'board.mjs'), '--print'], { cwd: root, env: { ...process.env } }).toString();
-    expect(out).toBe('## Active (active, 3)\n- A  [a] [stud]\n- B  [b] [pro3(1)]\n- C  [c] [pro3]\n\n## Queued (queued, 0)\n\n');
+    expect(out).toBe('## Active (active, 3)\n* A  [a] [stud]\n- B  [b] [pro3(1)]\n- C  [c] [pro3]\n\n## Queued (queued, 0)\n\n');
   });
 
   it('is said in full in the split pane', () => {

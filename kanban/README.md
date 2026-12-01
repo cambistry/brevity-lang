@@ -45,12 +45,13 @@ Columns, in board order (from `kanban/columns`): `inbox`, `plan`, `backlog`, `ex
 
 Tickets, columns and the order within them live on the `kanban` branch, checked out as a gitignored worktree at `.kanban/`. It holds `tickets/<slug>.md` and `lists/<status>`, one slug per line. The app (`kanban/board.mjs`) and its `columns` file are on `main`. That branch shares no history with `main`, so ticket churn never appears in `main`'s log.
 
-Setup, once per machine:
+Setup, on a new workstation or one out of step, from the main checkout:
 
 ```
-git fetch origin kanban
-git worktree add .kanban kanban
+npm run board:setup
 ```
+
+It fetches, brings `main` up to `origin/main` (fast-forward), makes `.kanban` (the `kanban` branch's worktree, tracking `origin/kanban`) if it's missing, and brings it up to `origin/kanban`, rebasing this station's own commits. It never discards work: uncommitted changes in the way, a checkout off `main`, or a conflicting rebase stops it with what to do. It ends with this station's name and handle. Run it any time; an open board shows the result once restarted.
 
 (Before the branch is on origin, the first machine creates it with `git worktree add --orphan -b kanban .kanban`.)
 
@@ -86,7 +87,7 @@ node kanban/claim.mjs list             print the claims
 
 Each pulls first and pushes after, and the push decides every race: a station whose push is refused pulls and tries again, and finding another's claim by then, gives the ticket up (`next` goes on to the next one).
 
-**On the board,** a claimed card has its claimant's handle after its title, in its station's colour, in dim brackets (`[pro3]`). A handle is the hostname shortened (domain, an owner's possessive and the product line dropped), only as long as it takes to tell apart the stations with claims on the board; claimants that still read alike (two stations, or one station as the user and as an agent) are numbered, `pro3`, `pro3(1)`. This station's claims are bold. Moving a card into Active on the board claims it for this station (unless another holds it), and moving it out drops its claim, whoever holds it; the claim goes with the lists' commit. A claim with no activity for `KANBAN_STALE_HOURS` (default 4) is dim and shows its age; only the user releases one (`u`). The split pane and the ticket view say who claimed it and when, and `--print` adds the handle.
+**On the board,** a claimed card has its claimant's handle after its title, in its station's colour, in dim brackets (`[pro3]`). A handle is the hostname shortened (domain, an owner's possessive and the product line dropped), only as long as it takes to tell apart the stations with claims on the board; claimants that still read alike (two stations, or one station as the user and as an agent) are numbered, `pro3`, `pro3(1)`. This station's claims are bold, with `* ` for their bullet. Moving a card into Active on the board claims it for this station (unless another holds it), and moving it out drops its claim, whoever holds it; the claim goes with the lists' commit. A claim with no activity for `KANBAN_STALE_HOURS` (default 4) is dim and shows its age; only the user releases one (`u`). The split pane and the ticket view say who claimed it and when, and `--print` adds the handle.
 
 **Landing,** from the main checkout:
 
