@@ -38,8 +38,9 @@ A ticket the user rejects from Review goes to Blocked / Rejected (the `blocked` 
 1. If the ticket's file has uncommitted edits in the main checkout (a Blocked section, a decision), commit that one file on `main` first (`git commit -m "ticket: <slug>" -- kanban/tickets/<slug>.md`). Standing-authorized, that file only; never anything else of the user's. The branch's `git mv` then renames the committed text.
 2. In the worktree: `git rebase main`, then full green ([testing](testing.md)) on the rebased branch. The ticket's `git mv` to `kanban/finished/` is in the branch's final commit.
 3. Squash the `WIP:` commits into the ticket's commit, so `main` gets one commit per ticket.
-4. From the main checkout: `git merge --ff-only t/<slug>`. If git refuses because the user's uncommitted edits overlap, leave it ready and say so. Never stash or touch their edits.
-5. `git worktree remove .worktrees/<slug>`, `git branch -d t/<slug>`, then move the board line to Review.
+4. Before merging, check the work is in the commit: `git show --stat t/<slug>` lists the code and tests, and `git status --short` in the main checkout shows none of them. A shell `cd` that carried back to the main checkout once left a ticket's edits there, and the landed commit held only the ticket's move.
+5. From the main checkout: `git merge --ff-only t/<slug>`. If git refuses because the user's uncommitted edits overlap, leave it ready and say so. Never stash or touch their edits.
+6. `git worktree remove .worktrees/<slug>`, `git branch -d t/<slug>`, then move the board line to Review.
 
 ## Limits
 - One test process at a time across all worktrees, the main checkout included.
