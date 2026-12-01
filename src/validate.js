@@ -1454,11 +1454,10 @@ function validateProgram(ast, options = {}) {
     for (const fn of (actor.functions || [])) {
       if (fn.actorDef || fn.emptyOverload) continue;
       if (!fn.name) continue;
-      if (fn.name.startsWith('@') || fn.name.startsWith('set@') || fn.name.startsWith('set.') || fn.name.startsWith('#')) continue;
+      if (fn.name.startsWith('set@') || fn.name.startsWith('set.')) continue;
       if (actorConstructorSigs.has(fn.name)) continue; // constructor, not a plain fn
-      // Lineal form stashes params inside body (BareTypeDecl etc.), leaving
-      // fn.params empty. Skip: we'd false-positive on the sig check.
-      if ((fn.params || []).length === 0) continue;
+      // A lineal function with a single \`=\` keeps its params in its body (\`BareTypeDecl\`).
+      if (!(fn.params || []).length && (fn.body || []).some(s => s?.type === 'BareTypeDecl')) continue;
       const existing = localFunctionSigs.get(fn.name) || [];
       existing.push({ params: fn.params || [], fn });
       localFunctionSigs.set(fn.name, existing);
@@ -3805,6 +3804,10 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
   const checkLocalFunctionCall = (callExpr) => {
     if (callExpr.callee?.type !== 'Identifier') return;
     const name = callExpr.callee.name;
+    checkOwnCall(callExpr, name);
+  };
+  // A call to one of this actor's functions, by its name or through \`self\`.
+  const checkOwnCall = (callExpr, name) => {
     if (actorConstructorSigs.has(name)) return; // handled by constructor check
     if (dependencyNames?.has(name)) return; // dep factory handled elsewhere
     const clauses = localFunctionSigs.get(name);
@@ -3879,6 +3882,11 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
       }
     }
     if (node.type === 'DotCallExpr') checkMethodCallArgs(node);
+    // \`self.f(…)\` calls this actor's \`f\` (or \`@f\`), as \`f(…)\` does.
+    if (node.type === 'DotCallExpr' && node.object?.type === 'SelfValue') {
+      const own = [node.method, '@' + node.method].find(n => localFunctionSigs.has(n));
+      if (own) checkOwnCall(node, own);
+    }
     // A type's construction takes its fields as a call takes its params.
     if (node.type === 'TypeConstruction' && node.decl) {
       const params = node.decl.fields.map(f => ({ positional: !f.named, name: f.name, typeEnc: f.paramTypeEnc }));

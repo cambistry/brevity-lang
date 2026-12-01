@@ -392,3 +392,4 @@ a-claimed-card-always-shows-its-claimant
 find-op-and-re-that-travel-without-ty
 keyword-run-fixtures-are-built-from-the-keyword-list
 investigate-nullable-type-suffix
+a-call-with-args-to-a-function-with-no-params-compiles
