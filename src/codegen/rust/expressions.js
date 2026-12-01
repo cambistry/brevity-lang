@@ -986,15 +986,9 @@ ${subRegLines.join('\n')}
     // own cell, or one of an actor it's declared in (src/outer_reads.js). The call
     // goes to that actor's per-instance handler.
     if (dotObjName && !eCtx?.selfSpawnedRefs?.has(dotObjName)) {
-      // A local pointer holds an instance's address too (src/validate.js lowerPointerWrites).
-      const pointer = !expr.object.outer && !G.ctx.stateVarNames?.has(dotObjName) ? G.ctx.pointerLocals?.get(dotObjName) : undefined;
-      const t = pointer ?? classOfNullable(expr.object.outer ? expr.object.outerTypeEnc
-        : (G.ctx.stateVarNames?.has(dotObjName) ? G.ctx.stateVarDecls?.find(d => d.name === dotObjName)?.typeNameEnc : undefined));
-      if (G.ctx.actorInfo?.has(t) && (pointer || classNeedsSpawnedInstances(G.ctx.actorInfo.get(t)?.actor))) {
-        const cell = expr.object.outer
-          ? outerRead({ ...expr.object, type: 'RefRead' })
-          : pointer ? `self.refs.get(${JSON.stringify(dotObjName)}).cloned().unwrap_or(Value::Null)`
-          : `self.state.get("${stateKey(dotObjName)}").cloned().unwrap_or(Value::Null)`;
+      const held = heldInstance(expr.object, dotObjName);
+      if (held) {
+        const { t, cell } = held;
         const namedC = expr.args.filter(a => !a.positional);
         const positionalC = expr.args.filter(a => a.positional);
         const wrapArgC = (e) => { const raw = genRustExpr(e, typeEnv, eCtx); const tt = inferLiteralType(e) ?? inferType(e, typeEnv); return toJsonValue(raw, orAny(tt)); };
@@ -1600,6 +1594,13 @@ ${subRegLines.join('\n')}
       const actorName = eCtx.childActorRefs.get(expr.object.name);
       const method = JSON.stringify(memberOp(expr.property));
       return `self.child_${actorName.toLowerCase()}_dispatch(${method}, &json!({}), "", "__parent")`;
+    }
+    // ...or on an instance a cell of ours holds (`c = C()` at file level): its handler,
+    // as a call on it reaches.
+    if ((expr.object?.type === 'Identifier' || expr.object?.type === 'RefRead') && !eCtx?.selfSpawnedRefs?.has(expr.object.name)) {
+      const held = heldInstance(expr.object, expr.object.name);
+      // The reply's one value, as a call's is read.
+      if (held) return `{ let _r = ${classCall(held.t.toLowerCase(), held.cell, JSON.stringify(memberOp(expr.property)), 'json!({})', { method: expr.property })}; BvObject::pack(&_r).one() }`;
     }
     // ...or on a class instance (an instance ref).
     if (expr.object?.type === 'Identifier' && eCtx?.selfSpawnedRefs?.has(expr.object.name) && eCtx.selfSpawnedRefs.get(expr.object.name) !== '__self__') {
@@ -2239,6 +2240,22 @@ export function rustOpreTo(expr, gen) {
 // inside it. A call that waits first lets what's queued run, so a class takes its
 // messages in the order they were sent.
 // `ref` is the value holding the instance's ref.
+// A cell (or a local pointer) holding an instance of one of this file's classes: its
+// class and the Rust expression reading its ref. Its own cell, an outer actor's
+// (src/outer_reads.js), or a local pointer (src/validate.js lowerPointerWrites). Null when
+// the name holds no such instance.
+function heldInstance(object, name) {
+  const pointer = !object.outer && !G.ctx.stateVarNames?.has(name) ? G.ctx.pointerLocals?.get(name) : undefined;
+  const t = pointer ?? classOfNullable(object.outer ? object.outerTypeEnc
+    : (G.ctx.stateVarNames?.has(name) ? G.ctx.stateVarDecls?.find(d => d.name === name)?.typeNameEnc : undefined));
+  if (!G.ctx.actorInfo?.has(t) || !(pointer || classNeedsSpawnedInstances(G.ctx.actorInfo.get(t)?.actor))) return null;
+  const cell = object.outer
+    ? outerRead({ ...object, type: 'RefRead' })
+    : pointer ? `self.refs.get(${JSON.stringify(name)}).cloned().unwrap_or(Value::Null)`
+    : `self.state.get("${stateKey(name)}").cloned().unwrap_or(Value::Null)`;
+  return { t, cell };
+}
+
 function classCall(lc, ref, method, payload, expr) {
   if (expr.method.endsWith('.') || expr.launched) {
     return `{ let _inst = ${ref}.clone(); let _p = ${payload}; self.bv_deferred.push_back(Box::new(move |s: &mut Actor| { let _ = s.${instDispatchAt(lc, '_inst')}${method}, &_p, "", "__parent"); })); Value::Null }`;

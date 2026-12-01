@@ -10,7 +10,7 @@ import { inferLiteralType } from './types.js';
 import { inferType } from '../../type_infer.js';
 import { selfSlotTag } from '../../actor_values.js';
 import { isList as isListEnc, listElement as listElementEnc, isFn, fnReply, isInstance } from '../../type_enc.js';
-import { typeText, leadsWithList, typeTag, paramTag, valueFitType, classNameOf } from '../enc_names.js';
+import { typeText, leadsWithList, typeTag, paramTag, valueFitType, classNameOf, classOfNullable } from '../enc_names.js';
 import { enclosingChain } from '../../outer_reads.js';
 import { parseDecimalLiteral } from '../decimal_utils.js';
 import { isDynamicTy, tyMembers, wireTypes } from '../ty_tags.js';
@@ -1298,6 +1298,20 @@ export function genExpr(ctx, expr) {
       const resolved = ctx.ssaScope?.get(expr.object.name) || expr.object.name;
       const target = ctx.childActorVars.get(expr.object.name) ? `${resolved}.value` : resolved;
       return `this.#childSend(${target}, ${JSON.stringify(memberOp(expr.property))}, ${selfScope(ctx, expr)})`;
+    }
+    // ...and on an instance a cell of ours holds (`c = C()` at file level), as a call on it is.
+    // (The receiver reads as the cell itself: no local of that name shadows it.)
+    if ((expr.object.type === 'RefRead' || expr.object.type === 'Identifier') && !expr.object.outer
+      && ctx.stateVarNames.has(expr.object.name) && genExpr(ctx, expr.object) === `this.#${stateKey(expr.object.name)}`) {
+      // Typed with one of this file's classes, or bound to a construction of one in the actor's block.
+      const decl = (ctx.currentActor?.stateVarDecls || []).find(d => d.name === expr.object.name);
+      const made = (ctx.currentActor?.initBody || []).find(st => st.type === 'StateAssign' && st.name === expr.object.name)?.value;
+      const cls = classOfNullable(decl?.typeNameEnc) ?? (made?.type === 'FunctionCallExpr' && made.callee?.type === 'Identifier' ? made.callee.name : undefined);
+      if (cls && ctx.actorNames.has(cls)) {
+        // The reply's one value, read here, so the read is a value wherever it's written.
+        ctx.usesChildSend = true;
+        return `BvObject.one(BvObject.pack(await this.#childSend(this.#${stateKey(expr.object.name)}, ${JSON.stringify(memberOp(expr.property))}, ${selfScope(ctx, expr)})), ${JSON.stringify(expr.property)})`;
+      }
     }
     const obj = genExpr(ctx, expr.object);
     return `${obj}.${expr.property}`;

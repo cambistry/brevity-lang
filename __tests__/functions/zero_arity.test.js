@@ -12,6 +12,7 @@ describe('zero-arity calls without parens', () => {
     C = *{
       n *Integer = 0
       @a *Integer = 4
+      @names *List[Text] = ["p"]
       @inc! = { n <- n + 1 }
       @add. = (i Integer) { n <- n + i }
       @total = () -> n
@@ -19,6 +20,7 @@ describe('zero-arity calls without parens', () => {
     }
 
     x *Integer = 0
+    fc = C()
 
     get = { return 10 }
 
@@ -65,6 +67,16 @@ describe('zero-arity calls without parens', () => {
       c = C()
       v Integer = c.a
       return v
+    }
+
+    @fileCell = {
+      v Integer = fc.a
+      return v
+    }
+
+    @fileList = {
+      l List[Text] = fc.names
+      return l
     }
 
     @memberBang = {
@@ -157,6 +169,15 @@ describe('zero-arity calls without parens', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'cell', from: 'c' } },
       { output: { id: '1', re: [4], 'ty': ['Integer'], to: 'c' } },
+    );
+  });
+
+  it('a published cell of a child the file holds', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'fileCell', from: 'c' } },
+      { output: { id: '1', ty: ['Integer'], re: [4], to: 'c' } },
+      { input: { id: '2', op: 'fileList', from: 'c' } },
+      { output: { id: '2', ty: ['List[Text]'], re: [['p']], to: 'c' } },
     );
   });
 
