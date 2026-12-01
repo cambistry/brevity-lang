@@ -15,3 +15,4 @@ kanban/finished/unannotated-call-arithmetic-in-a-return-differs-between.md
 kanban/finished/a-lambda-calling-an-imported-function-fails.md
 kanban/finished/used-for-accessing-nested-constants.md
 kanban/finished/add-a-compiler-warning-channel-and-the-warnings-waiting-on.md
+kanban/finished/design-bracket-access.md
