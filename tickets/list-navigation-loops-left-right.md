@@ -1,4 +1,6 @@
 ---
 created: 2026-12-01
 ---
-# list navigation loops left/right
+# board list navigation loops left/right
+
+navigating or moving tickets loops around to the last or the first column, redrawing the display to show
