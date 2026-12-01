@@ -6,8 +6,9 @@ import { fileURLToPath, pathToFileURL } from 'url';
 import { baseHandle, handles, colourOf, parseClaim, formatClaim } from '../station.mjs';
 
 // Who works which ticket: a claim is .kanban/claims/<slug> (kanban/station.mjs). The board
-// shows it on the card: a bar in the station's colour and its handle after the title, this
+// shows it on the card: its claimant's handle after the title, in the station's colour, this
 // station's claims bold and a stale one dim with its age. `u` releases one after a y/n confirm.
+// Moving a card into Active claims it for this station; moving it out drops its claim.
 // A terminal colour or style code, stripped to read a rendered line as text.
 const SGR = new RegExp(`${String.fromCharCode(27)}\\[[\\d;]*m`, 'g');
 const BOARD = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'board.mjs');
@@ -25,9 +26,9 @@ describe('a station\'s handle', () => {
   });
 
   it('is four characters, longer only to tell two stations apart, and numbered when two read alike', () => {
-    expect([...handles(['studio', 'Christophers-MacBook-Pro-3'])]).toEqual([['studio', 'stud'], ['Christophers-MacBook-Pro-3', 'pro3']]);
-    expect([...handles(['studio-left', 'studio-right'])]).toEqual([['studio-left', 'studiol'], ['studio-right', 'studior']]);
-    expect([...handles(['Annes-MacBook-Air', 'Bobs-MacBook-Air'])]).toEqual([['Annes-MacBook-Air', 'air'], ['Bobs-MacBook-Air', 'air2']]);
+    expect(handles(['studio', 'Christophers-MacBook-Pro-3'])).toEqual(new Map([['Christophers-MacBook-Pro-3', 'pro3'], ['studio', 'stud']]));
+    expect(handles(['studio-left', 'studio-right'])).toEqual(new Map([['studio-left', 'studiol'], ['studio-right', 'studior']]));
+    expect(handles(['Bobs-MacBook-Air', 'Annes-MacBook-Air'])).toEqual(new Map([['Annes-MacBook-Air', 'air'], ['Bobs-MacBook-Air', 'air(1)']]));
   });
 
   it('has a colour of its full name, the same each time', () => {
@@ -63,7 +64,7 @@ beforeEach(async () => {
   for (const dir of [kanban, tickets, lists, claims]) fs.mkdirSync(dir, { recursive: true });
   fs.copyFileSync(BOARD, path.join(kanban, 'board.mjs'));
   fs.copyFileSync(path.join(path.dirname(BOARD), 'station.mjs'), path.join(kanban, 'station.mjs'));
-  write(path.join(kanban, 'columns'), 'active Active\n');
+  write(path.join(kanban, 'columns'), 'active Active\nqueued Queued\n');
   ticket('a', 'A');
   ticket('b', 'B');
   ticket('c', 'C');
@@ -87,18 +88,18 @@ afterEach(async () => {
 });
 
 describe('a claimed card', () => {
-  it('names its station by handle, an agent\'s with ·a', () => {
-    expect(board.claimTag('a')).toMatchObject({ handle: 'stud', own: true, stale: false, text: ' ·stud' });
-    expect(board.claimTag('b')).toMatchObject({ handle: 'pro3·a', own: false, stale: false, text: ' ·pro3·a' });
+  it('names its claimant by handle; one station as the user and as an agent reads as two', () => {
+    expect(board.claimTag('a')).toMatchObject({ handle: 'stud', own: true, stale: false, text: ' [stud]' });
+    expect(board.claimTag('b')).toMatchObject({ handle: 'pro3(1)', own: false, stale: false, text: ' [pro3(1)]' });
   });
 
   it('shows a stale claim\'s age', () => {
-    expect(board.claimTag('c')).toMatchObject({ handle: 'pro3', stale: true, text: ' ·pro3 5h' });
+    expect(board.claimTag('c')).toMatchObject({ handle: 'pro3', stale: true, text: ' [pro3] 5h' });
   });
 
   it('is printed with its handle', () => {
     const out = execFileSync('node', [path.join(kanban, 'board.mjs'), '--print'], { cwd: root, env: { ...process.env } }).toString();
-    expect(out).toBe('## Active (active, 3)\n- A  [a] ·stud\n- B  [b] ·pro3·a\n- C  [c] ·pro3\n\n');
+    expect(out).toBe('## Active (active, 3)\n- A  [a] [stud]\n- B  [b] [pro3(1)]\n- C  [c] [pro3]\n\n## Queued (queued, 0)\n\n');
   });
 
   it('is said in full in the split pane', () => {
@@ -129,3 +130,31 @@ describe('u on a claimed card', () => {
     expect(fs.readdirSync(claims).sort()).toEqual(['b', 'c']);
   });
 });
+
+describe('moving a card', () => {
+  const RIGHT = String.fromCharCode(27) + '[C';
+
+  it('into Active claims it for this station', async () => {
+    ticket('q', 'Q');
+    write(path.join(lists, 'queued'), 'q\n');
+    board.reload();
+    keys(RIGHT, 'm', 'a', ' ');
+    await settled();
+    expect(fs.readFileSync(path.join(claims, 'q'), 'utf8')).toMatch(/^station: Kates-Mac-Studio\nsince: /);
+    expect(git('status', '--short')).toBe('');
+  });
+
+  it('out of Active drops its claim, whoever holds it', async () => {
+    keys('\x1b[B', 'm', 'q', ' ');
+    await settled();
+    expect(fs.readdirSync(claims).sort()).toEqual(['a', 'c']);
+    expect(git('status', '--short')).toBe('');
+  });
+
+  it('within Active keeps it', async () => {
+    keys(' ', '\x1b[B', ' ');
+    await settled();
+    expect(fs.readdirSync(claims).sort()).toEqual(['a', 'b', 'c']);
+  });
+});
+

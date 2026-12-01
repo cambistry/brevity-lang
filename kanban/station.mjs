@@ -35,8 +35,8 @@ export function baseHandle(name) {
 }
 
 // Handles for the stations named, each as short as it can be while no two read alike: four
-// characters, longer where two share a prefix, and a number after a handle two stations share
-// whole.
+// characters, longer where two share a prefix, and `(1)`, `(2)` after the later of those that
+// still read alike (see `numbered`).
 export function handles(names) {
   const unique = [...new Set(names)];
   const base = new Map(unique.map(n => [n, baseHandle(n)]));
@@ -47,14 +47,20 @@ export function handles(names) {
     while (len < b.length && unique.some(m => m !== n && base.get(m).slice(0, len) === b.slice(0, len))) len++;
     out.set(n, b.slice(0, len));
   }
-  // Still alike (one handle a prefix of another's whole, or two the same): number them in name order.
-  const groups = new Map();
-  for (const n of [...unique].sort()) {
-    const h = out.get(n);
-    if (!groups.has(h)) groups.set(h, []);
-    groups.get(h).push(n);
+  return numbered([...unique].sort(), (n) => out.get(n));
+}
+
+// `keys` (in order) by the handle each reads as: the first of those that read alike keeps it,
+// and each later one is numbered, `pro3(1)`, `pro3(2)`, as copies of a file are.
+export function numbered(keys, handleOf) {
+  const out = new Map();
+  const seen = new Map();
+  for (const k of keys) {
+    const h = handleOf(k);
+    const n = seen.get(h) ?? 0;
+    seen.set(h, n + 1);
+    out.set(k, n === 0 ? h : `${h}(${n})`);
   }
-  for (const [h, ns] of groups) if (ns.length > 1) ns.forEach((n, i) => out.set(n, i === 0 ? h : `${h}${i + 1}`));
   return out;
 }
 

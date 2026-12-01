@@ -16,7 +16,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { execFile, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { stationName, handles, colourOf, parseClaim, ago } from './station.mjs';
+import { stationName, handles, numbered, colourOf, parseClaim, ago, formatClaim } from './station.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..');
@@ -195,16 +195,24 @@ function loadClaims() {
 let me = null;
 const myStation = () => (me ??= stationName({ cwd: REPO }));
 
-// How a claimed card shows: its station's handle (`·a` for an agent's session), colour,
-// whether it's this station's, and its age once stale. Null for a ticket no one claims.
+// A claimant: a station, as the user or as an agent's session there.
+const claimant = (c) => `${c.station}${c.agent ? '\0agent' : ''}`;
+
+// How a claimed card shows: its claimant's handle, its station's colour, whether it's this
+// station's, and its age once stale. Two claimants whose handles read alike (two stations, or
+// one station as the user and as an agent) are numbered: `pro3`, `pro3(1)`. Null for a ticket
+// no one claims.
 function claimTag(slug) {
   const c = S.claims.get(slug);
   if (!c) return null;
-  const hs = handles([...S.claims.values()].map(x => x.station));
+  const all = [...S.claims.values()];
+  const hs = handles(all.map(x => x.station));
+  const keys = [...new Set(all.map(claimant))].sort();
+  const names = numbered(keys, (k) => hs.get(k.split('\0')[0]));
   const quiet = Date.now() - Date.parse(c.last || c.since);
   const stale = Number.isFinite(quiet) && quiet > STALE_MS;
-  const handle = `${hs.get(c.station)}${c.agent ? '·a' : ''}`;
-  return { ...c, handle, colour: colourOf(c.station), own: c.station === myStation(), stale, text: ` ·${handle}${stale ? ` ${ago(quiet)}` : ''}` };
+  const handle = names.get(claimant(c));
+  return { ...c, handle, colour: colourOf(c.station), own: c.station === myStation(), stale, age: stale ? ago(quiet) : '', text: ` [${handle}]${stale ? ` ${ago(quiet)}` : ''}` };
 }
 
 // A claim said in full, for the split pane and the ticket view.
@@ -435,13 +443,33 @@ function grabOrDrop() {
   const row = list.indexOf(t.slug);
   // Where it lands, by its neighbours: the lists it lands in may have changed by the time it's written.
   const at = { prev: list[row - 1], next: list[row + 1], row };
+  const from = S.grab.status;
   S.grab = null;
+  claimByMove(t.slug, from, col);
   change(() => {
     const moved = S.tickets.get(t.slug);
     if (!moved) return;
     moved.status = col;
     placeNear(t.slug, col, at);
   });
+}
+
+// A move into Active claims the ticket for this station (unless another holds it); a move out
+// of Active drops its claim, whoever holds it. The claim goes with the lists' commit.
+function claimByMove(slug, from, to) {
+  if (from === to || (from !== 'active' && to !== 'active')) return;
+  const file = path.join(CLAIMS, slug);
+  if (to === 'active') {
+    if (S.claims.has(slug)) return;
+    const now = new Date().toISOString();
+    const c = { station: myStation(), agent: false, since: now, last: now };
+    fs.mkdirSync(CLAIMS, { recursive: true });
+    fs.writeFileSync(file, formatClaim(c));
+    S.claims.set(slug, c);
+  } else {
+    fs.rmSync(file, { force: true });
+    S.claims.delete(slug);
+  }
 }
 
 // `m`: the selected ticket is picked up, and typing names the column it goes to. Each key
@@ -664,11 +692,11 @@ function splitPane(W, height) {
   return lines;
 }
 
-// A claimed card has its station's handle after its title.
+// A claimed card has its claimant's handle after its title.
 function cardsOf(colSlug, cw) {
   return visible(colSlug).map(slug => {
     const tag = claimTag(slug);
-    return tag ? cardLines(`${S.tickets.get(slug).title}${tag.text}`, cw, '▌ ') : cardLines(S.tickets.get(slug).title, cw);
+    return tag ? cardLines(`${S.tickets.get(slug).title}${tag.text}`, cw) : cardLines(S.tickets.get(slug).title, cw);
   });
 }
 
@@ -749,12 +777,21 @@ function render() {
     const shown = [];
     for (let k = top; k < m.length && shown.length < bodyH; k++) {
       const style = S.grab && S.grab.slug === m[k] ? `${ESC}30;43m` : ci === S.col && k === row ? `${ESC}7m` : '';
-      // A claim: the bar in its station's colour; this station's bold, a stale one dim.
+      // A claim: the handle in its station's colour, in dim brackets; this station's card bold,
+      // a stale one dim.
       const tag = claimTag(m[k]);
       const cs = tag ? `${tag.own ? `${ESC}1m` : ''}${tag.stale ? `${ESC}2m` : ''}` : '';
+      const last = cards[k].length - 1;
       cards[k].forEach((l, j) => {
-        const line = tag && j === 0 ? `${ESC}38;5;${tag.colour}m▌${ESC}0m${style}${cs}${l.slice(1)}` : `${style}${cs}${l}`;
-        shown.push(style || cs || (tag && j === 0) ? `${line}${ESC}0m` : l);
+        let line = `${style}${cs}${l}`;
+        // The handle where it ends the card (cut off by the width, it shows plain).
+        const at = tag && j === last ? l.lastIndexOf(` [${tag.handle}]`) : -1;
+        if (at >= 0) {
+          const end = at + 3 + tag.handle.length;
+          const dim = `${ESC}0m${style}${ESC}2m`;
+          line = `${style}${cs}${l.slice(0, at + 1)}${dim}[${ESC}0m${style}${cs}${ESC}38;5;${tag.colour}m${tag.handle}${dim}]${ESC}0m${style}${cs}${l.slice(end)}`;
+        }
+        shown.push(style || cs || at >= 0 ? `${line}${ESC}0m` : l);
       });
     }
     return shown;
@@ -1174,7 +1211,7 @@ function boardText(filter) {
   for (const c of cols) {
     const m = members(c.slug);
     out += `## ${c.name} (${c.slug === UNFILED ? '' : `${c.slug}, `}${m.length})\n`;
-    for (const s of m) out += `- ${S.tickets.get(s).title}  [${s}]${claimTag(s) ? ` ·${claimTag(s).handle}` : ''}\n`;
+    for (const s of m) out += `- ${S.tickets.get(s).title}  [${s}]${claimTag(s) ? ` [${claimTag(s).handle}]` : ''}\n`;
     out += '\n';
   }
   return out;
