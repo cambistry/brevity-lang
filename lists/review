@@ -16,3 +16,4 @@ investigate-a-bare-zero-arity-lambda-in-an-untyped-slot
 find-op-and-re-that-travel-without-ty
 a-claimed-card-always-shows-its-claimant
 workstations-claim-tickets-and-work-the-queue-together
+keyword-run-fixtures-are-built-from-the-keyword-list
