@@ -213,7 +213,7 @@ function erlCollectFreeVars(ctx, funcNode) {
     if (expr.type === 'Identifier' || expr.type === 'FnRef' || expr.type === 'RefRead' || expr.type === 'RefArg') { ids.add(expr.name); return; }
     if (expr.type === 'BinaryExpr') { walkExpr(expr.left); walkExpr(expr.right); return; }
     if (expr.type === 'FunctionCallExpr') { if (!expr.outerFnCall) walkExpr(expr.callee); expr.args.forEach(walkExpr); return; }
-    if (expr.type === 'IndexExpr') { walkExpr(expr.object); return; }
+    if (expr.type === 'IndexExpr') { walkExpr(expr.object); walkExpr(expr.expr); return; }
     if (expr.type === 'ObjectConstructor' || expr.type === 'ObjectLiteral') {
       expr.args.forEach(a => { if (a.expr) walkExpr(a.expr); });
       return;
@@ -238,6 +238,18 @@ function erlCollectFreeVars(ctx, funcNode) {
     if (expr.type === 'Function') {
       erlCollectFreeVars(ctx, expr).forEach(v => ids.add(v));
       return;
+    }
+    // A node that carries its own function (\`sub x, (v) { … }\`): what that reads, its params aside.
+    const ownFn = Array.isArray(expr.params) && (Array.isArray(expr.body) || expr.expr);
+    if (ownFn) erlCollectFreeVars(ctx, expr).forEach(v => ids.add(v));
+    // Any other expression: the names its parts read (\`"#{v}"\`, \`-v\`, \`x.a\`). A body's
+    // statements bind names of their own, so a body is a function's, read as one.
+    for (const [k, v] of Object.entries(expr)) {
+      if (k === 'loc' || !v || typeof v !== 'object' || (ownFn && (k === 'params' || k === 'body' || k === 'expr')) || k === 'body') continue;
+      for (const part of Array.isArray(v) ? v : [v]) {
+        if (part?.type) walkExpr(part);
+        else if (part?.expr) walkExpr(part.expr);
+      }
     }
   }
 
