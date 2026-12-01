@@ -113,6 +113,28 @@ describe('an unfiled ticket', () => {
   });
 });
 
+// `d` on the board (full or split) deletes the selected ticket after a y/n confirm, as the
+// ticket view does: its file and its list line, committed.
+describe('d on the board', () => {
+  it('deletes the selected ticket on y', async () => {
+    keys('d');
+    expect(board.S.confirm).toEqual({ slug: 'a' });
+    keys('y');
+    await settled();
+    expect(fs.readdirSync(tickets)).toEqual(['r.md']);
+    expect(fs.readFileSync(path.join(lists, 'active'), 'utf8')).toBe('');
+    expect(git('status', '--short')).toBe('');
+  });
+
+  it('keeps it on anything else', async () => {
+    keys('d', 'n');
+    await settled();
+    expect(board.S.confirm).toBe(null);
+    expect(fs.readdirSync(tickets).sort()).toEqual(['a.md', 'r.md']);
+    expect(linesOf('active')).toEqual(['a']);
+  });
+});
+
 describe('the split view names the selected ticket\'s date and file', () => {
   it('after its title, each after a ·', () => {
     keys(RIGHT);

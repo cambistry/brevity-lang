@@ -709,12 +709,13 @@ function render() {
     const to = S.moving ? `  → ${columnName(S.tickets.get(S.grab.slug).status)}` : '';
     lines.push(`${fit(`Move to: ${S.moving}█${to}${S.message ? `  (${S.message})` : ''}`, Math.max(0, W - hint.length))}${ESC}2m${fit(hint, Math.min(W, hint.length))}${ESC}0m`);
   }
+  else if (S.confirm) lines.push(fit(`Delete ${S.confirm.slug}.md? (y/n)`, W));
   else if (S.message) lines.push(fit(S.message, W));
   else lines.push(`${ESC}2m${fit(S.grab
     ? 'arrows carry  enter/space drop  esc cancel'
     : S.filter
-      ? `filter "${S.filter}"  / change  esc clear  arrows move  space grab  enter view  e edit  q quit`
-      : `arrows move  space grab  m move to  enter view  / filter  f ${S.split ? 'full' : 'split'}  e edit  c copy  n new  r reload  q quit`, W)}${ESC}0m`);
+      ? `filter "${S.filter}"  / change  esc clear  arrows move  space grab  enter view  e edit  d delete  q quit`
+      : `arrows move  space grab  m move to  enter view  / filter  f ${S.split ? 'full' : 'split'}  e edit  d delete  c copy  n new  r reload  q quit`, W)}${ESC}0m`);
 
   out.write(`${ESC}H` + lines.slice(0, H).map(l => `${l}${ESC}K`).join('\r\n') + `${ESC}J`);
 }
@@ -1082,6 +1083,8 @@ function onKey(k) {
     case 'move': if (!S.grab) startMove(); return;
     case 'enter': if (S.grab) return grabOrDrop(); if (selected()) S.peek = { slug: selected().slug, top: 0 }; return;
     case 'edit': if (!S.grab) editSelected(); return;
+    // After a y/n confirm, as in the ticket view.
+    case 'delete': if (!S.grab && selected()) S.confirm = { slug: selected().slug }; return;
     case 'copy': if (!S.grab) copyTitle(); return;
     case 'split': S.split = !S.split; return;
     case 'new': if (!S.grab) { clearFilter(); S.prompt = ''; } return;
