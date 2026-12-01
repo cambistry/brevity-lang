@@ -18,3 +18,4 @@ a-typed-bind-from-a-local-call-in-an-inline-lambda-fails-on-rust
 a-call-through-an-actor-s-member-fails
 a-list-literal-binds-to-a-scalar-typed-local
 a-pull-that-fails-while-waiting-for-the-lease-ends-the-landing
+a-closure-captures-only-names-in-expressions-it-knows
