@@ -15,3 +15,9 @@ Check that it parses, and conflicts with nothing, in every position a type appea
 - the lexer: `?` already ends predicate names (`empty?`), so `Text?` lexes as one name; split it only for a capitalized name in a type position;
 - **the existing optional-field prefix**, `type User (id Text, ? nickname: Text)` (`__tests__/types/type_named_construction.test.js`): optional (may be absent) and nullable (present, may be null) are different, and `? nickname: Text?` must read clearly;
 - the opre type encoding and service documents.
+
+## Decision (2026-11-30)
+
+The optional-field prefix stays as is: optional (may be absent) and nullable (may be null) are
+distinct, and `? nickname: Text?` is legal. `redesign-optional-params` may change optional fields
+later. The rest of the checklist stands as written.

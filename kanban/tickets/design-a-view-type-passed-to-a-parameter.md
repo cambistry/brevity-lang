@@ -22,3 +22,17 @@ field's type an under-destructure.
 Decide: whether a parameter typed `List[Text]` takes a `Lines` through its `as List[Text]` with
 no `as` written, whether a `Text` parameter under-destructures one as a typed bind would, and so
 whether iteration needs any protocol beyond `as`.
+
+## Decided (2026-11-30)
+
+- **A parameter typed with a type's `as` presentation takes it implicitly:** a `List[Text]`
+  param takes a `Lines` through its `as List[Text]`, so `map(ls)`, `over(ls)` and
+  `size(ls)` need no `as`.
+
+## Open
+
+- **A `Text` param and a `Lines` arg** (under-destructure, as `t Text = ls` reads the field):
+  `count = (t Text) -> Text.size(t)`, `count(ls)` gives 3, or is a compile error asking for
+  `count(ls as Text)`?
+- **Overloads:** with `f = (t Text) -> "text"` and `f << (xs List[Text]) -> "list"`, both clauses
+  accept a `Lines`. Which wins?

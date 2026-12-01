@@ -17,6 +17,16 @@ A = (s Integer) *{
 
 The error comes from `src/singleton_classes.js:813`/`:814`, the fallback once the chain isn't a protected member.
 
-To decide: who may read `A::B::k`. B is a protected member of A, and `k` is protected in B's block, so A's family reaches `B` but isn't B's family.
+## Decision (2026-11-30)
 
-Done when, on js, rust and erlang, `A::B::k` and `A::B.k` read under that rule, and a reader outside it gets the same kind of compile error one level gives today.
+Protected follows inheritance (`notes/private-names-lexical-2026-11-16.md`): a protected name
+reaches its class and its subclasses, nothing else.
+
+- `A::B` reads from A's family: `B` is a protected member of A's class block.
+- `A::B::k` doesn't: `k` is protected in B's block, internal to B, and A isn't B's family. It's
+  the same kind of compile error one level gives from outside A, from A's family too.
+- `A::B.k` reads B's public `@k`, from A's family. Today it fails to parse ("Unexpected '.'").
+  On a protected `k` it's a compile error: `.` reaches public members only.
+
+Done when, on js, rust and erlang, `A::B.k` reads a public `@k`, and `A::B::k` and `A::B.k` on a
+protected `k` are compile errors, each with a test.

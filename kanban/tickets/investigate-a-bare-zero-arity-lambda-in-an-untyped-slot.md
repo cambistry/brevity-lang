@@ -1,50 +1,48 @@
 ---
 created: 2026-11-06
 ---
-# Investigate: a bare zero-arity lambda in an untyped slot silently becomes a call
+# Fix: a function-typed slot takes a bare zero-arity function's result
 
-**Today:** since parens became optional on zero-arity calls (notes/zero-arity-calls-2026-11-06.md), a bare name of a function is a call. The function itself is &f. That's settled. The cost is that some code that used to pass a function now passes the function's result, and nothing reports it.
+## Decision (2026-11-30)
 
-Example: __tests__/core_types/structure.test.js, @constructClosure:
+A bare name of a function is a call, everywhere: no exception for lambda locals, and nothing
+to flag in an untyped slot. `f = { x }; Object(fn: f)` stores the call's result, and that's
+what it says. Code that means the function writes `&f`, or states the type, and the type is
+what catches the mistake at compile time.
+
+## Problem
+
+The type doesn't catch it today. Probed 2026-11-30, js; each compiles:
 
 ```brevity
-x Integer = 10
-f = { x }
-s Object = Object(fn: f)     // stores 10, not the function
-:fn = s
-result Integer = fn()        // fails at run time
+@go = {
+  x Integer = 10
+  f = { x }
+  s Object = Object(fn: f as Function)   // the result, labelled a Function
+  return 1
+}
 ```
 
-This compiled cleanly. It failed only at run time, as an ex from the handler. The fix was Object(fn: &f).
+```brevity
+type Holder(fn: () -> (Integer))
+@go = {
+  x Integer = 10
+  f = { x }
+  h Holder = Holder(fn: f)               // an Integer into a function-typed field
+  return 1
+}
+```
 
-**Today (where it's caught):**
+The earlier write-up of this ticket listed both as caught ("A slot typed Function or
+`(…) -> (…)`: use &f"; "`f as Function`: the function itself is '&f'"). They are caught for a
+function that takes args, not for a zero-arity local.
 
-- A slot typed Function or (…) -> (…): "use &f".
-- A function that takes args, used bare: "'f' takes arguments — call it 'f(…)', or use &f".
-- f as Function: "the function itself is '&f'".
+Want: a bare zero-arity function whose result goes where a function type is stated is a compile
+error naming `&f`: a field or param typed `Function` or `(…) -> (…)`, and `f as Function`. The
+result's type is known (here Integer), so this is an ordinary type mismatch with a hint.
 
-**Today (where it isn't):**
+Also: look through the tests for a bare `f` meant as the function, as
+`__tests__/core_types/structure.test.js` was (now `&f`), and fix any to `&f` or a stated type.
 
-A zero-arity lambda local, or a zero-arity file function, used bare where nothing says a function is wanted:
-
-- Object constructor fields: Object(fn: f).
-- Args to untyped params: apply = (n, f) { … }; apply(5, g).
-- Named returns and list elements: return fn: f, [f, g].
-- Assignment: h = f (now binds the result).
-- Possibly type construction with a reference field, emits, and set values.
-
-**Questions to answer**
-
-1. Which of these positions does the compiler have enough information to flag? A bare name that resolves to a function is easy to spot, but the hard part is knowing that the slot wanted a function.
-1. Should a bare zero-arity function in an untyped slot be:
-- (a) a call, silently, as now;
-- (b) a call, with a warning (we have no warning channel; see mutation-suffix follow-ups);
-- (c) an error asking for either f() or &f, so the author states which they mean;
-- (d) an error only for lambda locals, but a call for declared functions (get, @get)? The surprise mostly comes from locals that were plainly built to be passed around.
-1. If it's (c) or (d), how noisy is it? Survey the corpus for bare zero-arity calls in argument and field positions that are meant as calls.
-1. Do later uses help? fn() on something bound from that slot shows a function was expected, so the error could point back to where the result was stored. Is that worth tracking, or too clever?
-1. Do the three targets agree on the run-time failure (ex on JS)? Is the message usable?
-
-**Deliverable**
-
-A short design note in notes/ with a recommendation, the positions it covers, and a corpus count. Then implement it, with tests in __tests__/functions/zero_arity.test.js.
+Done when both probes are compile errors on every target, with tests in
+`__tests__/functions/zero_arity.test.js`.

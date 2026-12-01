@@ -1,7 +1,7 @@
 ---
 created: 2026-11-25
 ---
-# Return types in the function header [REFINE THIS]
+# Return types in the function header
 
 Design: `notes/return-types-in-the-header-2026-11-25.md`. Supersedes the `!` body rules in `notes/mutation-suffix-2026-10-31.md`.
 
@@ -19,3 +19,10 @@ carryTo! = (i Integer) { if (board.at(i) == null) { return }; … }
 - Parse rules for interface, function and structure return types are in the note.
 
 Today: the `!` rules make a tail value an error and require `return self` on mixed paths; tests asserting those change.
+
+## Decisions (2026-11-30)
+
+In the note, "Settled (2026-11-30)": no type on a silent function; lambdas take the form;
+clauses may return different types (the function's is their union); a bare `return` in a typed
+`!` function is an error unless the type is `self`; `: self` on a function that doesn't write is
+allowed and still checked as not writing; `: Text?` after `investigate-nullable-type-suffix`.

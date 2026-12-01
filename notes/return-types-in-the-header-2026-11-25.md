@@ -59,6 +59,20 @@ starts a return type. The parser already looks past the matching `)` for `{` or 
   so a structure return takes a braced body.
 - **`self`** is lowercase, so `: self` can't be mistaken for a type name; it's a keyword there.
 
+## Settled (2026-11-30)
+
+- **A silent function takes no return type.** `log. = (t Text) : Text { … }` is a compile error:
+  a silent function sends no reply.
+- **A lambda takes the same form:** `(x) : Text -> …`, inline as well as bound.
+- **Clauses can return different types.** Each clause of an overload or clause list (`<<`) declares
+  its own; the function's return type is the union of its clauses'.
+- **A bare `return` in a typed `!` function is an error** unless the type is `self`: a bare
+  `return` is `return self`. Write `return v`.
+- **`: self` on a function that doesn't write** is allowed (`me = () : self`, the service doc's
+  `me () -> self`). It's still checked as not writing: no `!`, no write.
+- **`: Text?`** follows `T?` for nullable (ticket `investigate-nullable-type-suffix`), which lands
+  first.
+
 ## Open questions
 
 - **Lineal bodies** (`lineal-definitions-2026-11-25.md`): `) : Text` on its own line before the
