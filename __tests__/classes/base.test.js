@@ -198,20 +198,9 @@ describe('base — errors', () => {
 describe('base — reserved', () => {
   const reserved = (line) => new RegExp(`^'base' is reserved: it names the parent layer, so it can't be declared or set \\(line ${line}\\)$`);
 
-  it('a cell named base', () => {
-    expect(() => compileSource('base *Integer = 1\n@f = () -> 1\n')).toThrow(reserved(1));
-  });
-
-  it('a local named base', () => {
+  // Declaring it is the keyword error (__tests__/syntax/keyword_names.test.js).
+  it('a typed local named base', () => {
     expect(() => compileSource('@f = {\n  base Integer = 1\n  return 1\n}\n')).toThrow(reserved(2));
-  });
-
-  it('an untyped local named base', () => {
-    expect(() => compileSource('@f = {\n  base = 1\n  return 1\n}\n')).toThrow(reserved(2));
-  });
-
-  it('a param named base', () => {
-    expect(() => compileSource('@f = (base Integer) -> 1\n')).toThrow(reserved(1));
   });
 
   it('setting base', () => {

@@ -378,18 +378,12 @@ describe('class members — ordering', () => {
 });
 
 describe('`new` is reserved', () => {
-  it('can\'t be a function', () => {
-    expect(() => compileSource(`
-      @new = () -> 1
-    `)).toThrow(/'new' is reserved/);
-  });
-
   it('can\'t be a cell', () => {
     expect(() => compileSource(`
       C = actor {
         new = 5
       }
-    `)).toThrow(/'new' makes a singleton a class/);
+    `)).toThrow("'new' is a keyword and can't name a cell; use '@new' or '#new' (line 3)");
   });
 
   it('can\'t be a class outside a singleton', () => {

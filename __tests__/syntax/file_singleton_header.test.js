@@ -181,6 +181,8 @@ const classFile = `
   @late = { return seed }
 
   @after = () -> count
+  @new = (n Integer) -> n + 100
+  @viaNew = { return @new(1) }
 `;
 
 describe('file with `new =`', () => {
@@ -207,6 +209,18 @@ describe('file with `new =`', () => {
       { output: { id: '2', re: ['#<:2>'], ty: [':'], to: 'c' } },
       { input: { id: '3', op: 'n', to: ':2', from: 'c' } },
       { output: { id: '3', re: [16], ty: ['Integer'], to: 'c', from: ':2' } },
+    );
+  });
+
+  // `new` names the constructor (`$new` on the wire); `@new` is a function like any.
+  it('`@new` is a function beside `$new`', async () => {
+    await expectBehavior(classFile,
+      { input: { id: '1', op: 'viaNew', from: 'c' } },
+      { output: { id: '1', re: [101], ty: ['Integer'], to: 'c' } },
+      { input: { id: '2', op: [[2], 'new'], ty: [['Integer']], from: 'c' } },
+      { output: { id: '2', re: [102], ty: ['Integer'], to: 'c' } },
+      { input: { id: '3', op: [[5], '$new'], ty: [['Integer']], from: 'c' } },
+      { output: { id: '3', re: ['#<:1>'], ty: [':'], to: 'c' } },
     );
   });
 

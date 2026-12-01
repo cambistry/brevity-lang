@@ -472,25 +472,15 @@ describe('class — where it names a class', () => {
     `)).toThrow(/^'class': 'C' has no class block, and nor do its parents, so there are no class members to reach$/);
   });
 
-  it('is reserved', () => {
+  // Declaring it is the keyword error (__tests__/syntax/keyword_names.test.js); a typed local
+  // and setting it are refused here.
+  it('is reserved as a typed local', () => {
     expect(() => compileSource(`
       @go = {
-        class = 1
-        return class
+        class Integer = 1
+        return 1
       }
     `)).toThrow(/^'class' is reserved: it names the class of the running actor, so it can't be declared or set \(line 3\)$/);
-  });
-
-  it('is reserved as a cell', () => {
-    expect(() => compileSource(`
-      class *Integer = 1
-    `)).toThrow(/^'class' is reserved: it names the class of the running actor, so it can't be declared or set \(line 2\)$/);
-  });
-
-  it('is reserved as a param', () => {
-    expect(() => compileSource(`
-      f = (class Integer) -> 1
-    `)).toThrow(/^'class' is reserved: it names the class of the running actor, so it can't be declared or set \(line 2\)$/);
   });
 });
 

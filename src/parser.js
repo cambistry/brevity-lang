@@ -160,8 +160,9 @@ export function parse(tokensIn, options = {}) {
 // A keyword reserves only its bare name (the inflected \`@over\`, \`#over\` are names), so a
 // declaration that starts with one is an error that says so: a function, a cell or a local
 // (\`over = …\`, \`over *Integer = …\`), or a type (\`::over = …\`). \`new\`,
-// \`update\` and \`set\` declare a class's or a type's own entries there (\`new = *(…) { … }\`).
-const KEYWORD_ENTRIES = new Set(['new', 'update', 'set']);
+// \`update\` and \`set\` declare a class's or a type's own entries as functions (\`new = *(…) { … }\`);
+// as anything else, they are names like the rest.
+export const KEYWORD_ENTRIES = new Set(['new', 'update', 'set']);
 export const keywordNameError = (name, kind, line, use = `use '@${name}' or '#${name}'`) =>
   new Error(`'${name}' is a keyword and can't name ${kind}${use ? `; ${use}` : ''}${line ? ` (line ${line})` : ''}`);
 function checkBareKeywordNames(tokens) {
@@ -189,7 +190,7 @@ function checkBareKeywordNames(tokens) {
     let k = i;
     if (t.type === 'DCOLON' && tokens[i + 1]?.type === 'KEYWORD') k = i + 1;
     const kw = tokens[k];
-    if (kw?.type !== 'KEYWORD' || KEYWORD_ENTRIES.has(kw.value)) continue;
+    if (kw?.type !== 'KEYWORD') continue;
     // What follows the name: \`=\`, or a cell's type and then \`=\` (\`over *Integer =\`). A
     // statement keyword takes a name of its own after it (\`use Svc = …\`, \`type T = …\`).
     let j = k + 1;
@@ -204,6 +205,10 @@ function checkBareKeywordNames(tokens) {
       }
     }
     const fn = tokens[v]?.type === 'LBRACE' || tokens[v]?.type === '->';
+    // An entry is a function, or a class for \`new\` (\`new = *(…) { … }\`), or lineal: its value
+    // starts on the next line.
+    const lineal = tokens[j + 1]?.type === 'NEWLINE' || tokens[j + 1]?.type === 'INDENT';
+    if (k === i && KEYWORD_ENTRIES.has(kw.value) && (fn || lineal || (kw.value === 'new' && tokens[j + 1]?.type === 'STAR'))) continue;
     const kind = k > i ? 'a type' : fn ? 'a function' : (braces.length === 0 || braces[braces.length - 1]) ? 'a cell' : 'a local';
     throw keywordNameError(kw.value, kind, kw.line, kind === 'a type' ? '' : undefined);
   }
@@ -3145,13 +3150,11 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       }
     }
     // Dot-call: expr.method(args), expr.method!(args), or dot-access: expr.property
-    const _isMethodKeyword = () => tokens[pos + 1]?.type === 'KEYWORD' && (TEXT_METHODS.has(tokens[pos + 1]?.value) || BLOB_METHODS.has(tokens[pos + 1]?.value) || GRAPHEME_TEXT_METHODS.has(tokens[pos + 1]?.value) || LIST_METHODS.has(tokens[pos + 1]?.value));
+    // A member may be named by a keyword (\`t.update!(…)\`, \`xs.reduce(…)\`): the lexer makes it a name.
     // `x.#name` / `x.@name` after a call (the lexer catches them after a name).
-    // `t.update!(…)`: a type's `update` entry is a member like any, though `update` is a keyword.
-    const _isUpdateMember = () => tokens[pos + 1]?.type === 'KEYWORD' && tokens[pos + 1].value === 'update';
-    while (peek().type === 'DOT' && (tokens[pos + 1]?.type === 'IDENT' || _isMethodKeyword() || _isUpdateMember())) {
+    while (peek().type === 'DOT' && tokens[pos + 1]?.type === 'IDENT') {
       take(); // DOT
-      let method = (peek().type === 'KEYWORD' && (TEXT_METHODS.has(peek().value) || BLOB_METHODS.has(peek().value) || GRAPHEME_TEXT_METHODS.has(peek().value) || LIST_METHODS.has(peek().value) || MATH_METHODS.has(peek().value) || peek().value === 'update')) ? take().value : expect('IDENT').value;
+      let method = expect('IDENT').value;
       if (peek().type === 'BANG') {
         take(); // !
         method += '!';
@@ -4779,7 +4782,6 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     take(); // AT
     const opTok = take();
     let op;
-    if ((opTok.type === 'KEYWORD' || opTok.type === 'IDENT') && opTok.value === 'new') throw new Error(NEW_RESERVED_MSG);
     if (opTok.type === 'IDENT' || opTok.type === 'KEYWORD') {
       op = opTok.value;
     } else {

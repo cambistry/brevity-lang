@@ -550,9 +550,9 @@ export function tokenize(source) {
                  silentSuffixAt(source, i, value, lineAt(i))) {
         emit({ type: 'IDENT', value: value + '.' });
         i++;
-      } else if (!value.endsWith('?') && source[i] === '!' && source[i + 1] !== '=' && !KEYWORDS.has(value)) {
-        // A `!` glued to the end of a name is part of it: the function writes.
-        // A keyword keeps its own token (`.reduce!` is a built-in method).
+      } else if (!value.endsWith('?') && source[i] === '!' && source[i + 1] !== '=' && (!KEYWORDS.has(value) || tokens[tokens.length - 1]?.type === 'AT')) {
+        // A `!` glued to the end of a name is part of it: the function writes (`@over!`).
+        // A keyword's stays its own token: a member's `!` is the parser's (`.reduce!`).
         emit({ type: 'IDENT', value: value + '!' });
         i++;
       } else if (KEYWORDS.has(value) && (tokens[tokens.length - 1]?.type === 'DOT' || tokens[tokens.length - 1]?.type === 'AT' || (source[i] === ':' && source[i + 1] !== ':'))) {
@@ -560,8 +560,9 @@ export function tokenize(source) {
         // (\`@over\`) or a key (\`over: 1\`) may have it, as \`#over\` may.
         emit({ type: 'IDENT', value });
       } else {
-        // `class` names the running actor's class, so nothing can be declared or set
-        // under it: `class = …`, `class <- …`, `class *Integer = …`, `(class Integer)`.
+        // `class` names the running actor's class, so nothing can be set or declared under it:
+        // `class <- …`, `class Integer = …`, `use class = …`. The declarations every keyword
+        // shares (`class = …`, `class *Integer = …`, `(class Integer)`) are the keyword error.
         // A member may have the name (`@class`, `k.class()`), and so may an attribute
         // (`<Box class="a" />`).
         const asMember = tokens[tokens.length - 1]?.type === 'AT' || /^=["{]/.test(source.slice(i));
@@ -569,11 +570,13 @@ export function tokenize(source) {
         const prevTok = tokens[tokens.length - 1];
         const asType = prevTok && (['IDENT', 'STAR', 'PIPE'].includes(prevTok.type) || (prevTok.type === 'LBRACKET' && !prevTok.spaced && tokens[tokens.length - 2]?.type === 'IDENT')
           || (prevTok.type === 'BANG' && tokens[tokens.length - 2]?.type === 'KEYWORD' && tokens[tokens.length - 2].value === 'as'));
-        if (value === 'class' && !asMember && !asType && /^[ \t]*(=(?![=>])|<-|<\||\*[ \t]*[A-Za-z]|[A-Za-z_]\w*[ \t]*(=(?![=>])|[,)]))/.test(source.slice(i))) {
+        const reservedAt = () => /^[ \t]*(<-|<\||[A-Za-z_]\w*[ \t]*=(?![=>]))/.test(source.slice(i))
+          || (prevTok?.type === 'KEYWORD' && prevTok.value === 'use' && /^[ \t]*=(?![=>])/.test(source.slice(i)));
+        if (value === 'class' && !asMember && !asType && reservedAt()) {
           throw new Error(`'class' is reserved: it names the class of the running actor, so it can't be declared or set (line ${lineAt(i)})`);
         }
-        // `base` names the parent layer, likewise: `base = …`, `(base Integer)`.
-        if (value === 'base' && !asMember && /^[ \t]*(=(?![=>])|<-|<\||\*[ \t]*[A-Za-z]|[A-Za-z_]\w*[ \t]*(=(?![=>])|[,)]))/.test(source.slice(i))) {
+        // `base` names the parent layer, likewise.
+        if (value === 'base' && !asMember && reservedAt()) {
           throw new Error(`'base' is reserved: it names the parent layer, so it can't be declared or set (line ${lineAt(i)})`);
         }
         emit({ type: KEYWORDS.has(value) ? 'KEYWORD' : 'IDENT', value });
