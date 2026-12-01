@@ -6,6 +6,7 @@
 
 import { buildActorMap, resolveSuperclassChain } from './subclass.js';
 import { classNameOf } from './codegen/enc_names.js';
+import { isFn, show } from './type_enc.js';
 
 const DECLS = new Set(['Assign', 'TypedAssign', 'RefDecl', 'StateAssign']);
 
@@ -78,7 +79,7 @@ export function lowerBareCalls(ast) {
         if (required(target.params).length > 0) {
           throw new Error(`'${name}' takes arguments — call it '${name}(…)', or use &${name} for the function itself`);
         }
-        const call = { type: 'FunctionCallExpr', callee: { type: 'Identifier', name }, args: [] };
+        const call = { type: 'FunctionCallExpr', callee: { type: 'Identifier', name }, args: [], bareCall: true };
         if (node?.attestedAsEnc !== undefined) call.attestedAsEnc = node.attestedAsEnc;
         return call;
       };
@@ -93,6 +94,10 @@ export function lowerBareCalls(ast) {
             if (bare && i < node.length - 1 && s.expr.type === 'FunctionCallExpr') node[i] = { type: 'ExprStatement', expr: s.expr };
           }
           return node;
+        }
+        // An arg typed where it's passed (\`Object(fn: f as Function)\`) carries its type.
+        if (node.expr?.type === 'Identifier' && (node.typeEnc === 'Function' || isFn(node.typeEnc)) && resolve(node.expr.name)) {
+          throw new Error(`'${node.expr.name} as ${show(node.typeEnc)}' — the function itself is '&${node.expr.name}'`);
         }
         // A name read at a class block's level (src/singleton_classes.js) is its cell.
         if (node.type === 'Identifier') return node.viaClass || node.outerBase ? node : asCall(node.name, node) ?? node;

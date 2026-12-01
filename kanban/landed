@@ -387,3 +387,4 @@ list-navigation-loops-left-right
 every-keyword-in-every-name-position
 design-a-public-class-as-a-template-tag
 a-call-to-a-local-lambda-takes-its-reply-type
+investigate-a-bare-zero-arity-lambda-in-an-untyped-slot

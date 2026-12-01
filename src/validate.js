@@ -1628,6 +1628,17 @@ function validateProgram(ast, options = {}) {
     rest: [actorMethods, actorMethodSigs, actorRefRequirements, new Map(), actorMethodsFlat, actorConstructorSigs, actorByName, actorMethodSigsFlat, localFunctionSigs, actorNameSet, actorSettersFlat],
   });
 
+  // Each construction knows its type's declaration, so its args are checked where
+  // their types are known, in its body (validateBody).
+  const declByAddress = typesByAddress(ast);
+  const tagConstructions = (n) => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) { n.forEach(tagConstructions); return; }
+    if (n.type === 'TypeConstruction' && declByAddress.has(n.typeNameEnc)) Object.defineProperty(n, 'decl', { value: declByAddress.get(n.typeNameEnc), enumerable: false, configurable: true });
+    for (const v of Object.values(n)) if (v && typeof v === 'object') tagConstructions(v);
+  };
+  tagConstructions(ast.actors);
+
   for (const actor of ast.actors) {
     validateActor(actor, actorInfo, dependencyNames, remotesParsed, factoryDecls, actorMethods, actorMethodSigs, actorRefRequirements, constructorNames, actorByName, destructuredMembers, actorMethodsFlat, actorConstructorSigs, actorMethodSigsFlat, localFunctionSigs, actorNameSet, actorSettersFlat);
   }
@@ -3668,26 +3679,29 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     || (remoteName(argType) !== null && remoteName(argType) === expected);
   // Check arg-to-param type compatibility for a call that already matched
   // `clause`. Throws with a locating message on first mismatch.
+  // A bare name of a function is a call (src/bare_calls.js): where a function is wanted,
+  // the mismatch names the function itself.
+  const fnHint = (argExpr, expected) => (argExpr?.bareCall && (expected === 'Function' || isFn(expected)) ? `; the function itself is '&${argExpr.callee.name}'` : '');
   const checkClauseTypes = (clause, call, label) => {
     const { sigPos, sigNamed } = clauseArity(clause);
     for (let i = 0; i < call.positional.length && i < sigPos.length; i++) {
       const sp = sigPos[i];
       if (sp.typeEnc === undefined) continue;
       const argExpr = call.positional[i]?.expr || call.positional[i];
-      const argType = argTypeOf(argExpr);
+      const argType = argTypeOf(argExpr) ?? soleCallType(argExpr);
       if (argType === undefined) continue;
       if (!acceptsArg(argType, sp.typeEnc)) {
-        throw new Error(`${label} positional arg ${i + 1}: '${shown(argType)}' is not assignable to '${shown(sp.typeEnc)}'`);
+        throw new Error(`${label} positional arg ${i + 1}: '${shown(argType)}' is not assignable to '${shown(sp.typeEnc)}'${fnHint(argExpr, sp.typeEnc)}`);
       }
     }
     for (const sp of sigNamed) {
       const key = sp.key || sp.name;
       const argExpr = call.named.get(key);
       if (!argExpr || sp.typeEnc === undefined) continue;
-      const argType = argTypeOf(argExpr);
+      const argType = argTypeOf(argExpr) ?? soleCallType(argExpr);
       if (argType === undefined) continue;
       if (!acceptsArg(argType, sp.typeEnc)) {
-        throw new Error(`${label} named arg '${key}': '${shown(argType)}' is not assignable to '${shown(sp.typeEnc)}'`);
+        throw new Error(`${label} named arg '${key}': '${shown(argType)}' is not assignable to '${shown(sp.typeEnc)}'${fnHint(argExpr, sp.typeEnc)}`);
       }
     }
   };
@@ -3865,6 +3879,12 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
       }
     }
     if (node.type === 'DotCallExpr') checkMethodCallArgs(node);
+    // A type's construction takes its fields as a call takes its params.
+    if (node.type === 'TypeConstruction' && node.decl) {
+      const params = node.decl.fields.map(f => ({ positional: !f.named, name: f.name, typeEnc: f.paramTypeEnc }));
+      const label = node.typeNameEnc?.startsWith?.(':') ? shown(node.typeNameEnc) : node.typeName;
+      checkClauseTypes({ params }, extractCallArgs(node), `Type construction '${label}(...)'`);
+    }
     // `and`, `or`, `not` take Booleans: an operand of another known type is an error.
     if (node.type === 'IfExpr' && node.boolOp) {
       const operands = node.boolOp === 'and' ? [node.cond, node.then.expr] : node.boolOp === 'or' ? [node.cond, node.else.expr] : [node.cond];
@@ -3886,7 +3906,6 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
       }
     }
   };
-  if (!inferOnly) for (const s of body) walkForCallChecks(s);
 
   // A call to something in this file: its label, the shape of its returns for
   // the named-field checks, and the definitions it can reach (`fns`).
@@ -3998,6 +4017,17 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     return remoteReturnShapes(callSrc, remotesParsed, typeEnv, dependencyNames,
       (sigs) => selectClauses(sigs, callSrc, sig => sig.params));
   };
+  // A call's one reply type, when every path it can take replies one value of one type.
+  const soleCallType = (expr) => {
+    if (expr?.type !== 'FunctionCallExpr' || expr.attestedAsEnc !== undefined) return undefined;
+    const shapes = callReturns(expr)?.shapes;
+    if (!shapes || shapes.opaque || shapes.orSelf || shapes.alternatives.length !== 1) return undefined;
+    const [only] = shapes.alternatives;
+    const t = only.length === 1 && !only[0].name ? only[0].typeEnc : undefined;
+    return t !== undefined && t !== 'Anything' && !isUnion(t) ? t : undefined;
+  };
+  // Calls are checked once what a call replies can be known.
+  if (!inferOnly) for (const s of body) walkForCallChecks(s);
 
   // The type of a value that isn't a call, for `x T = value`. `narrowable` marks
   // one that a name's declared type flows into: a guard earlier in the body may
