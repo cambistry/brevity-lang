@@ -1,0 +1,18 @@
+---
+created: 2026-12-01
+---
+# Fix: a forwarded reply carries the `ty` it came with
+
+Split from `a-reply-of-a-call-goes-out-without-ty`. A function that returns a call's reply whole
+(`return b.one()`, `return b.two()`, `return Svc.t()`) binds it to a local Object and replies
+it as it came (`localObject`), but the call's `ty` doesn't come with it: js `#send` resolves
+with the reply's values only, and the forwarding reply sets no `_ty_re`
+(`src/codegen/javascript/classes.js`, `_fnResult.forwarded`). Erlang and rust likewise.
+
+Seen: `__tests__/classes/return_actor_call.test.js` (12 outputs: `sole`, `several`, `wholeNamed`,
+`withArg`, `chained`, `go`…), `functions/return_shapes.test.js:562`, `classes/init_order.test.js`,
+`keywords/if.test.js:920`, the File service relays (`services/file.fs.test.js:64,79`,
+`services/file_views.fs.test.js:182`).
+
+Want: the forwarded reply carries the `ty` the call's reply had, on js, erlang and rust, and the
+tests assert it.

@@ -20,3 +20,10 @@ Not gaps: a lambda with untyped params (`implicit_return.test.js:177`, `return.t
 call through a value typed only `Function` (`higher_order.test.js:383,397`).
 
 Want: each carries `ty` on js, erlang and rust, and the tests assert it.
+
+## Split (2026-12-01)
+
+A reply that forwards a call's reply whole (`return b.one()`, the File relays) is
+`a-forwarded-reply-carries-the-ty-it-came-with`, Queued: the call's `ty` has to travel with its
+reply through the bind, on every target. This ticket tags a call's value in a field: an own
+function's or a local lambda's in a named field, and a member call's, named or beside others.
