@@ -12,3 +12,4 @@ kanban/finished/the-browser-addresses-a-script-by-its-path-without-extension.md
 kanban/finished/a-mechanism-for-getting-the-from-key-of-an-incoming-message.md
 kanban/finished/take-eval-off-document-make-arbitrary-js-an-explicit-grant.md
 kanban/finished/unannotated-call-arithmetic-in-a-return-differs-between.md
+kanban/finished/a-lambda-calling-an-imported-function-fails.md
