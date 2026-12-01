@@ -3,7 +3,8 @@ import { expectBehavior, compileSource } from '../helpers.js';
 // ═══════════════════════════════════════════════════════════════════════════════
 // XML class invocation
 //
-// <T attr="value" attr2={expr} /> is syntax sugar for T(attr: "value", attr2: expr)
+// <T attr="value" attr2={expr} /> is syntax sugar for T(attr: "value", attr2: expr), and
+// <@T … /> for @T(…): a tag takes the same names a construction does.
 //
 // Rules:
 //   - Self-closing tags only (open/close form is a future feature)
@@ -131,6 +132,10 @@ describe('xml tags — runtime', () => {
       @get = () -> result: value
     }
 
+    @Pane = *(title: Text) {
+      @get = () -> result: title
+    }
+
     Card = *(title: Text, count: Integer) {
       @getTitle = () -> result: title
       @getCount = () -> result: count
@@ -146,6 +151,12 @@ describe('xml tags — runtime', () => {
       =
       b = <Box value={42} />
       :result Integer = b.get()
+      return :result
+
+    @testPublic
+      =
+      p = <@Pane title="shared" />
+      :result Text = p.get()
       return :result
 
     @testMixed
@@ -246,6 +257,13 @@ describe('xml tags — runtime', () => {
     await expectBehavior(script,
       { input: { id: '2', op: 'testExpr', from: 'c' } },
       { output: { id: '2', 'ty': [{ result: 'Integer' }], re: [{ result: 42 }], to: 'c' } },
+    );
+  });
+
+  it('XML tags — runtime — a public class\'s tag', async () => {
+    await expectBehavior(script,
+      { input: { id: '6', op: 'testPublic', from: 'c' } },
+      { output: { id: '6', 'ty': [{ result: 'Text' }], re: [{ result: 'shared' }], to: 'c' } },
     );
   });
 

@@ -10,7 +10,11 @@ XML tags construct via class calls:
 
 ```brevity
 node = <Tag attr="value" />
+pane = <@Pane title="shared" />
 ```
+
+A tag takes the same names a construction does: `<Tag … />` is `Tag(…)`, and `<@Pane … />` constructs
+the public class `@Pane`, as `@Pane(…)` does.
 
 Tested behavior includes:
 

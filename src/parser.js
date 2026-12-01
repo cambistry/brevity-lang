@@ -2531,9 +2531,11 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     return AST.subscribeCall(target, handler.params || [], body, subArgs);
   }
 
+  // `<Name … />` constructs the class `Name`; `<@Name … />` the public class `@Name`, as
+  // `@Name(…)` does.
   function parseXmlConstructor() {
     take(); // <
-    const name = take().value; // IDENT (constructor name)
+    const name = peek().type === 'AT' ? (take(), `@${take().value}`) : take().value;
     const attrs = {};
     // Parse attributes until /> or >
     while (peek().type !== 'EOF') {
@@ -2967,8 +2969,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       return AST.domConstructor(tok.tag, parseDomChildren(tok.children), parseAttrs(tok.attrs));
     }
 
-    // ── XML constructor: <Name attr="val" attr2={expr} /> ──────────────
-    if (peek().type === 'LT' && tokens[pos + 1]?.type === 'IDENT') {
+    // ── XML constructor: <Name attr="val" attr2={expr} />, <@Name … /> ──
+    if (peek().type === 'LT' && (tokens[pos + 1]?.type === 'IDENT' || (tokens[pos + 1]?.type === 'AT' && tokens[pos + 2]?.type === 'IDENT'))) {
       return parseXmlConstructor();
     }
 
