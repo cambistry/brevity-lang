@@ -904,3 +904,28 @@ describe('body-form DI destructure — <:Name> + (...) = Name', () => {
     });
   });
 });
+
+// A function of a service is a request wherever it's called, a cell's initializer included: the
+// cell takes its reply's value.
+describe('a function of a service, called in a cell\'s initializer', () => {
+  const script = `
+    use :double = Math
+    r Integer = double(2)
+    @r = () -> r
+  `;
+  const remotes = [{ path: 'Math', service: { public: { double: [{ args: ['Integer'], re: ['Integer'], writes: false }] } } }];
+
+  it('is a request, and the cell holds its reply', async () => {
+    const actor = await createActor(script, {
+      compileOptions: { remotes },
+      expects: [
+        { output: { id: '1', op: [[2], 'double'], ty: [['Integer']], to: 'Math' } },
+        { input: { id: '1', re: [4], ty: ['Integer'] } },
+      ],
+    });
+    await expectActorBehavior(actor,
+      { input: { id: 'a', op: 'r', from: 'c' } },
+      { output: { id: 'a', re: [4], ty: ['Integer'], to: 'c' } },
+    );
+  });
+});

@@ -1041,6 +1041,7 @@ function validateProgram(ast, options = {}) {
       dependencyNames.add(entry.local);
     }
   }
+  callServiceFunctionsInInitializers(ast, destructuredMembers);
 
   // ── Every name in value position is bound (src/names.js) ───────────────
   resolveNames(ast);
@@ -2840,6 +2841,33 @@ function collectRefCallsInNode(node, refParamNames, requirements, callSites, fnP
 }
 
 // ── Actor-level checks ─────────────────────────────────────────────────────
+
+// A function of a service (\`use :double = Math\`) called in a cell's initializer is a request,
+// as in a function body: \`r Integer = double(2)\` is \`r Integer = Math.double(2)\`, the call every
+// target makes and waits on while the actor starts. Left a bare call there, it read as the
+// service's construction.
+function callServiceFunctionsInInitializers(ast, members) {
+  if (!members.size) return;
+  const toMember = (call) => {
+    const { service, remote } = members.get(call.callee.name);
+    const args = [];
+    for (const a of call.args || []) {
+      if (a?.type === 'NamedArgsBag') for (const [name, expr] of Object.entries(a.fields)) args.push({ name, expr, typeName: null, positional: false });
+      else args.push({ expr: a, typeName: null, positional: true });
+    }
+    return { type: 'DotCallExpr', object: { type: 'Identifier', name: service, loc: call.loc }, method: remote, args, loc: call.loc };
+  };
+  const visit = (n) => {
+    if (!n || typeof n !== 'object' || n.type === 'Function') return n;
+    if (Array.isArray(n)) { n.forEach((x, i) => { n[i] = visit(x); }); return n; }
+    for (const [k, v] of Object.entries(n)) if (v && typeof v === 'object') n[k] = visit(v);
+    return n.type === 'FunctionCallExpr' && n.callee?.type === 'Identifier' && members.has(n.callee.name) ? toMember(n) : n;
+  };
+  for (const actor of ast.actors || []) {
+    visit(actor.initBody);
+    visit(actor.constructorBody);
+  }
+}
 
 function validateActor(actor, actorInfo, dependencyNames, remotesParsed, factoryDecls, actorMethods, actorMethodSigs, actorRefRequirements, constructorNames = new Set(), actorByName = new Map(), destructuredMembers = new Map(), actorMethodsFlat = new Map(), actorConstructorSigs = new Map(), actorMethodSigsFlat = new Map(), localFunctionSigs = new Map(), actorNameSet = new Set(), actorSettersFlat = new Map()) {
   checkNamespaceConflict(actor);
