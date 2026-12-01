@@ -24,3 +24,14 @@ the sender knows the type, on js, erlang and rust; and every test whose expected
   `__tests__/syntax/keyword_names.test.js`, `@byName` replies `(over: @over(0), …)` and `@members`
   `(over: c.over(0), …)`, each a named reply of Integers, and both arrive as `{ re: [{ … }] }`
   with no `ty`. (From `keyword-run-fixtures-are-built-from-the-keyword-list`.)
+
+## Found (2026-12-01)
+
+Of 155 expected replies with values and no `ty`, about 135 have a type the sender knows; the
+rest are lambdas with untyped params, calls through a bare `Function`, and an `Anything` host value.
+Of 67 expected sends with args and no `ty`, 51 are `$extend` records. Filed, in Exterminate:
+`a-reply-of-a-call-goes-out-without-ty`, `a-closure-s-reply-goes-out-without-ty`,
+`a-reply-of-a-typed-value-goes-out-without-ty` (with the `Object` spread question),
+`a-layer-s-cell-traffic-goes-without-ty` (the ticket's `bv_wire_call` / `#_baseSet` / `#_ctxSet`
+cases), `protocol-messages-travel-without-ty` (a decision first), `a-remote-call-s-args-go-without-ty`.
+About 560 `objectContaining` replies without `ty` weren't judged: a partial match doesn't say `ty` is absent.
