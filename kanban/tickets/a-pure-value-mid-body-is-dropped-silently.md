@@ -36,9 +36,14 @@ Still to settle while working it: which expressions count as effect-free (the li
 starting point), and whether a function body's last expression (its implicit reply) is ever
 unused.
 
-## Blocked
+## Settled while working it (2026-12-01)
 
-Waits on `add-a-compiler-warning-channel-and-the-warnings-waiting-on` (itself blocked on the
-user: the channel's shape). Nothing is built yet (no branch). Next: once the channel lands, the
-warning at each pure value before a body's last line, using the effect-free list above, with a
-test per kind and one that a call mid-body gives none.
+- **Effect-free:** a literal, a lone name, and a list, object, text (interpolated or not),
+  operator or type construction made only of effect-free parts. A call or a member read
+  (`c.val` may be a message) isn't: it may be run for its effect. A bare lambda isn't a
+  statement at all. A call that writes nothing, its value discarded, is already an error
+  (src/effects.js).
+- **The last line:** a body's last expression is its reply, so it's used. A silent function's
+  last value isn't, so it warns; so does a pure value anywhere in an actor's own block (a
+  class's constructor block), which replies nothing.
+- Message: "a value here does nothing: bind it, return it, or remove it", at the value's line.
