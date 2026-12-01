@@ -1,1 +1,2 @@
 a-typed-bind-from-a-local-call-in-an-inline-lambda-fails-on-rust
+a-subscript-works-inline-wherever-a-value-does
