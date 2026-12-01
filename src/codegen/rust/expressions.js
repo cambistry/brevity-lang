@@ -1049,7 +1049,8 @@ ${subRegLines.join('\n')}
     };
     const named = expr.args.filter(a => !a.positional);
     const positional = expr.args.filter(a => a.positional);
-    if (isRemoteInst || isLocalInst) {
+    // A call to its entry (`ds[k].read()`) goes to the entry's address, below.
+    if ((isRemoteInst || isLocalInst) && !expr.opre?.address?.entry) {
       const to = isLocalInst
         ? `bv_addr_to(${rustSsaResolve(dotObjName)}.as_str().unwrap_or(""))`
         : `bv_addr_to(self.state.get("${stateKey(dotObjName)}").and_then(|v| v.as_str()).unwrap_or(""))`;

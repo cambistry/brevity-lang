@@ -428,6 +428,8 @@ export function lowerTypeNamespaces(program) {
   };
 
   const dependencyNames = new Set((program.dependencies || []).filter(d => d.type === 'Dependency').map(d => d.name));
+  // The names the host's Dir goes by (`use Dir`).
+  const dirNames = new Set((program.dependencies || []).filter(d => d.type === 'Dependency' && d.path === 'Dir').map(d => d.name));
   const actorNames = new Set(actors.filter(a => a.name).map(a => a.name));
   // An actor's `set @[key]` tells its entry's subscribers the entry read again, after
   // its body: those of each `[…]` handler it has, for the key it ran for.
@@ -445,7 +447,7 @@ export function lowerTypeNamespaces(program) {
     const fileCells = new Map();
     for (const s of actor.initBody || []) {
       if (s.type === 'StateAssign' && typeof s.name === 'string') {
-        const c = fileContent(s.value, { declared, dependencyNames });
+        const c = fileContent(s.value, { declared, dependencyNames, dirNames });
         if (c) fileCells.set(s.name, c);
       }
     }
@@ -453,9 +455,9 @@ export function lowerTypeNamespaces(program) {
     for (const { body, params } of fileBodies) {
       if (!body) continue;
       const shadowed = new Set(params.map(p => p?.name));
-      lowerFileViews(body, new Map([...fileCells].filter(([k]) => !shadowed.has(k))), { declared, dependencyNames, spaces, replacesAll, construction });
+      lowerFileViews(body, new Map([...fileCells].filter(([k]) => !shadowed.has(k))), { declared, dependencyNames, dirNames, spaces, replacesAll, construction });
     }
-    for (const s of actor.initBody || []) if (s.type === 'StateAssign') fileContent(s.value, { declared, dependencyNames, strip: true });
+    for (const s of actor.initBody || []) if (s.type === 'StateAssign') fileContent(s.value, { declared, dependencyNames, dirNames, strip: true });
     const cellTypes = new Map((actor.stateVarDecls || []).filter(d => d.isRef && typeof d.name === 'string').map(d => [d.name, d.typeNameEnc]));
     const bodies = [...(actor.functions || []).map(f => ({ body: f.body, params: f.params || [] })), { body: actor.initBody, params: [] }, { body: actor.constructorBody, params: [] }];
     for (const { body, params } of bodies) {
@@ -797,21 +799,26 @@ export function refuseKeptArgs(program) {
   });
 }
 
-function fileContent(value, { declared, dependencyNames, strip = false }) {
-  if (value?.type !== 'FunctionCallExpr' || value.contentType == null) return null;
+function fileContent(value, { declared, dependencyNames, dirNames = new Set(), strip = false }) {
+  if (value?.type !== 'FunctionCallExpr') return null;
+  // A Dir is a collection of Files (notes/dir-names-entries-and-path-2026-12-01.md): its
+  // entries hold what it's given, Text when it's given nothing.
+  const dir = value.callee?.type === 'Identifier' && dirNames.has(value.callee.name);
+  if (dir && value.contentType == null) return strip ? null : { plain: true, dir };
+  if (value.contentType == null) return null;
   const written = `${value.callee?.name}[${value.contentType}]`;
   if (value.callee?.type !== 'Identifier' || !dependencyNames.has(value.callee.name)) {
     throw new Error(`'${written}(…)': a type of what it holds is given to the construction of a service, as 'File[Lines](…)'`);
   }
   const name = value.contentType;
   if (strip) { delete value.contentType; return null; }
-  if (name === 'Text') return { plain: true };
+  if (name === 'Text') return { plain: true, dir };
   const t = declared.get(`:${name}`);
   const fields = t?.fields || [];
   if (!t || fields.length !== 1 || fields[0].named || fields[0].paramTypeEnc !== 'Text') {
     throw new Error(`'${written}': a File holds Text, so its type is one of one Text field, as 'type Lines(Text)'`);
   }
-  return { name, enc: `:${name}` };
+  return { name, enc: `:${name}`, dir };
 }
 
 const FILE_OPS = new Set(['read', 'write!', 'created_at', 'modified', 'path']);
@@ -822,13 +829,131 @@ function lowerFileViews(body, outer, ctx) {
   const files = new Map(outer);
   // Locals bound to a File[C] are known from their binding on.
   const id = (n) => ({ type: 'Identifier', name: n });
-  const isFile = (e) => (e?.type === 'Identifier' || e?.type === 'RefRead') && files.has(e.name) && !files.get(e.name).plain;
+  const isFile = (e) => (e?.type === 'Identifier' || e?.type === 'RefRead') && files.has(e.name) && !files.get(e.name).plain && !files.get(e.name).dir;
+  // A Dir's entry, `ds[k]`: the Dir's name and the key.
+  const entryOf = (e) => (e?.type === 'IndexExpr' && (e.object?.type === 'Identifier' || e.object?.type === 'RefRead')
+    && files.get(e.object.name)?.dir && (e.expr !== undefined || e.key != null)
+    ? { dir: e.object.name, key: e.expr ?? { type: 'StringLiteral', value: e.key } } : null);
   // The root of a dot chain, and its first member.
   const chainRoot = (e) => { let o = e; let first = null; while (o?.type === 'DotAccessExpr' || o?.type === 'DotCallExpr') { first = o.type === 'DotCallExpr' ? o.method : o.property; o = o.object; } return { root: o, first }; };
   const isContentChain = (e) => {
     if (e?.type !== 'DotAccessExpr' && e?.type !== 'DotCallExpr') return false;
     const { root, first } = chainRoot(e);
     return isFile(root) && !FILE_OPS.has(first);
+  };
+
+  // ── A Dir's entries (notes/dir-names-entries-and-path-2026-12-01.md) ──
+  // Each use of `ds[k]` is a File message to the entry's address, `<ds>:[k]` (src/opre.js,
+  // `entry`), its text read and written as the Dir's type.
+  const FILE_CALLS = new Set(['read', 'write!', 'delete!']);
+  const entryCall = (e, method, args) => ({ type: 'DotCallExpr', object: id(e.dir), method, args, entryKey: e.key, entryOp: method });
+  // The content of a text read from an entry, `t` (`Text | null`): null for a missing entry.
+  const contentOfText = (dir, t) => {
+    const c = files.get(dir);
+    if (c.plain) return id(t);
+    const branch = (expr) => ({ type: 'IfBranch', body: [{ type: 'ImplicitReturn', expr, typeName: null }] });
+    return { type: 'IfExpr', cond: { type: 'BinaryExpr', op: '===', left: id(t), right: { type: 'NullLiteral' } },
+      then: branch({ type: 'NullLiteral' }), else: branch({ type: 'TypeConstruction', typeName: c.name, typeNameEnc: c.enc, args: [id(t)] }) };
+  };
+  const readEntry = (e, pre) => {
+    const k = ++fileSeq;
+    const t = `file${k}_text`;
+    pre.push({ type: 'DestructureAssign', pattern: [{ positional: true, name: t, idx: 0 }, { positional: true, name: `file${k}_version`, idx: 1 }], source: entryCall(e, 'read', []) });
+    return contentOfText(e.dir, t);
+  };
+  // A value of the Dir's type, as the text it's written as.
+  const asText = (dir, value, pre) => {
+    const c = files.get(dir);
+    if (c.plain) return value;
+    const k = ++fileSeq;
+    pre.push({ type: 'TypedAssign', name: `file${k}_value`, typeNameEnc: c.enc, value });
+    pre.push({ type: 'TypedAssign', name: `file${k}_text`, typeNameEnc: 'Text', value: id(`file${k}_value`) });
+    return id(`file${k}_text`);
+  };
+  // Params of a subscription, each change read as the Dir's type.
+  const decodeParam = (dir, param, t, head) => {
+    if (!param?.name) return;
+    const c = files.get(dir);
+    head.push({ type: 'TypedAssign', name: param.name, typeNameEnc: param.typeEnc ?? (c.plain ? { '%or': ['Text', null] } : { '%or': [c.enc, null] }), value: contentOfText(dir, t) });
+  };
+  const isDir = (e) => (e?.type === 'Identifier' || e?.type === 'RefRead') && !!files.get(e.name)?.dir;
+  // The statements a use of a Dir's entry is, or null when `s` uses none.
+  const lowerDirUse = (s) => {
+    const pre = [];
+    if ((s.type === 'TypedAssign' || s.type === 'RefDecl') && entryOf(s.value)) {
+      s.value = readEntry(entryOf(s.value), pre);
+      return [...pre, s];
+    }
+    if (s.type === 'IndexSet' && files.get(s.objectName)?.dir) {
+      const written = `${s.objectName}[…]${s.path.slice(1).map(p => (typeof p === 'object' ? '[…]' : `.${p}`)).join('')} <- …`;
+      if (s.path.length !== 1 || typeof s.path[0] !== 'object') throw new Error(`'${written}': a Dir's entry is written whole, '${s.objectName}[k] <- v'`);
+      const e = { dir: s.objectName, key: s.path[0].key };
+      const text = asText(e.dir, s.value, pre);
+      return [...pre, { type: 'ExprStatement', expr: entryCall(e, 'write!', [{ expr: text, positional: true }]) }];
+    }
+    if (s.type === 'ExprStatement' && s.expr?.type === 'SubscribeCall' && entryOf(s.expr.target)) {
+      // `sub ds[k], (d C) { … }`: the entry's `read`, each change read as C.
+      const sub = s.expr;
+      const e = entryOf(sub.target);
+      const k = ++fileSeq;
+      const t = `file${k}_text`;
+      const [param] = sub.params || [];
+      sub.target = { type: 'DotAccessExpr', object: id(e.dir), property: 'read', entryKey: e.key, heldRemote: 'Dir' };
+      sub.params = [{ name: t, typeEnc: { '%or': ['Text', null] }, positional: true }, { name: `file${k}_version`, typeEnc: { '%or': ['Text', null] }, positional: true }];
+      const head = [];
+      decodeParam(e.dir, param, t, head);
+      sub.body = [...head, ...(sub.body || [])];
+      return [s];
+    }
+    if (s.type === 'ExprStatement' && s.expr?.type === 'SubscribeCall' && isDir(s.expr.target)) {
+      // `sub ds, (k Text, d C) { … }`: each entry that changes, read as C.
+      const sub = s.expr;
+      const k = ++fileSeq;
+      const t = `file${k}_text`;
+      const [keyParam, param] = sub.params || [];
+      sub.target = { type: 'DotAccessExpr', object: id(sub.target.name), property: '', whole: true, heldRemote: 'Dir' };
+      sub.params = [{ name: keyParam?.name ?? `file${k}_key`, typeEnc: keyParam?.typeEnc ?? 'Text', positional: true }, { name: t, typeEnc: { '%or': ['Text', null] }, positional: true }];
+      const head = [];
+      decodeParam(sub.target.object.name, param, t, head);
+      sub.body = [...head, ...(sub.body || [])];
+      return [s];
+    }
+    if (s.type === 'ExprStatement' && s.expr?.type === 'SubscribeCall' && s.expr.target?.type === 'DotAccessExpr' && isDir(s.expr.target.object)) {
+      // `sub ds.names, (ns List[Text]) { … }`: a member of the Dir, at the address it holds.
+      s.expr.target.heldRemote = 'Dir';
+      return [s];
+    }
+    // A File call on an entry, anywhere in the statement: sent to the entry. A member read
+    // on the Dir (`ds.names`) is a call to it, as a member of any actor is.
+    let used = false;
+    const visit = (n) => {
+      if (!n || typeof n !== 'object') return;
+      if (Array.isArray(n)) { n.forEach(visit); return; }
+      if (n.type === 'Function') return;
+      for (const k of Object.keys(n)) if (k !== 'loc' && k !== 'target' && n[k] && typeof n[k] === 'object') visit(n[k]);
+      if (n.type === 'SubscribeCall') return;
+      if (n.type === 'DotAccessExpr' && isDir(n.object) && typeof n.property === 'string' && !n.property.endsWith('!')) {
+        replace(n, { type: 'DotCallExpr', object: n.object, method: n.property, args: [] });
+        used = true;
+        return;
+      }
+      if (n.type === 'DotCallExpr' && entryOf(n.object) && FILE_CALLS.has(n.method)) {
+        const e = entryOf(n.object);
+        const args = n.args || [];
+        if (n.method === 'write!') {
+          const first = args.findIndex(a => a.positional);
+          if (first >= 0) args[first] = { ...args[first], expr: asText(e.dir, args[first].expr, pre) };
+        }
+        replace(n, entryCall(e, n.method, args));
+        used = true;
+      }
+    };
+    visit(s);
+    // What's left of an entry is no form: an entry is read, written and sent to, not held.
+    walk([s], (n) => {
+      if (entryOf(n)) throw new Error(`'${n.object.name}[…]': a Dir's entry is read as its type ('d ${files.get(n.object.name).name ?? 'Text'} = ${n.object.name}[k]'), written ('${n.object.name}[k] <- d'), subscribed to, or sent 'read', 'write!' or 'delete!'`);
+    });
+    return used ? [...pre, s] : null;
   };
 
   // `__t, __v = f.read()` and `__c *C = C(__t)`: a cell of the File's content.
@@ -885,6 +1010,14 @@ function lowerFileViews(body, outer, ctx) {
     for (const k of ['body', 'then', 'else']) if (s[k] && typeof s[k] === 'object') walkNested(s[k], files, ctx);
     if (s.expr) walkNested(s.expr, files, ctx);
     // `ls, :created_at = File[Lines](…)`: the File bound first, then destructured.
+    // `ds, :path = Dir[C](…)`: the construction's reply, the Dir and its path.
+    if (s.type === 'DestructureAssign' && fileContent(s.source, ctx)?.dir) {
+      const c = fileContent(s.source, ctx);
+      fileContent(s.source, { ...ctx, strip: true });
+      const item = (s.pattern || []).find(it => it.positional && !it.discard);
+      if (item) files.set(item.name, c);
+      continue;
+    }
     if (s.type === 'DestructureAssign' && s.source?.contentType != null) {
       const c = fileContent(s.source, ctx);
       const name = `file${++fileSeq}_file`;
@@ -898,6 +1031,12 @@ function lowerFileViews(body, outer, ctx) {
       const c = fileContent(s.value, ctx);
       if (c) { files.set(s.name, c); fileContent(s.value, { ...ctx, strip: true }); continue; }
       files.delete(s.name);
+    }
+    const dirOut = lowerDirUse(s);
+    if (dirOut) {
+      body.splice(i, 1, ...dirOut);
+      i += dirOut.length - 1;
+      continue;
     }
     const pre = [], post = [];
     const cells = new Map();

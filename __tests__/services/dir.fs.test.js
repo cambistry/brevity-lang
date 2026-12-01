@@ -1,0 +1,215 @@
+import { compileSource, createActor } from '../helpers.js';
+import { document as DIR } from '../../opre/dir.mjs';
+
+// `Dir` is a service of the host beside `File` (notes/dir-names-entries-and-path-2026-12-01.md):
+// `Dir[C](glob)` asks the host for the collection of files the glob names. Its entry
+// `ds[k]` is the File at `Dir:N:[k]`, read and written as C; `names` and `path` are the
+// Dir's own. The host is played here by the test, with Dir's own document; opre's is
+// tested in __tests__/opre/files. Each target only sends the messages.
+
+const script = `
+  use Dir
+  type Doc(Text) {
+    body = (d Doc) -> {
+      t Text = d
+      t
+    }
+  }
+  ds = Dir[Doc]("./tickets/*.md")
+  last *Text = ""
+  @names = {
+    ns List[Text] = ds.names
+    return ns
+  }
+  @path = {
+    :path = ds
+    return path
+  }
+  @body = (k Text) {
+    d Doc | null = ds[k]
+    b Text = Doc.body(d ?? Doc("none"))
+    return b
+  }
+  @put! = (k Text, b Text) { ds[k] <- Doc(b) }
+  @create! = (k Text, b Text) {
+    r Text = ds[k].write!(Doc(b), if: null)
+    return r
+  }
+  @drop! = (k Text) {
+    r Text = ds[k].delete!()
+    return r
+  }
+  @watch. = (k Text) { sub ds[k], (d Doc | null) { last <- Doc.body(d ?? Doc("gone")) } }
+  @watch_all. = { sub ds, (k Text, d Doc | null) { last <- k } }
+  @watch_names. = { sub ds.names, (ns List[Text]) { last <- List.join(ns, ",") } }
+  @last = {
+    t Text = last
+    return t
+  }
+`;
+const remotes = [{ path: 'Dir', service: DIR }];
+const made = [
+  { output: { id: '1', op: [['./tickets/*.md'], '$new'], ty: [['Text']], to: 'Dir' } },
+  { input: { id: '1', re: ['#<Dir:1>', { path: '/tickets' }], ty: ['Dir', { path: 'Text' }], from: 'Dir' } },
+];
+
+describe('a Dir, through the host', () => {
+  it('names its entries, and says its path', async () => {
+    await createActor(script, {
+      compileOptions: { remotes },
+      expects: [
+        ...made,
+        { input: { id: 'a', op: 'names', from: 'c' } },
+        { output: { id: '2', op: 'names', to: 'Dir:1', from: ':names' } },
+        { input: { id: '2', re: [['a.md', 'b.md']], ty: ['List[Text]'] } },
+        { output: { id: 'a', re: [['a.md', 'b.md']], ty: ['List[Text]'], to: 'c' } },
+        { input: { id: 'b', op: 'path', from: 'c' } },
+        { output: { id: '3', op: 'path', to: 'Dir:1', from: ':path' } },
+        { input: { id: '3', re: ['/tickets'], ty: ['Text'] } },
+        { output: { id: 'b', re: ['/tickets'], ty: ['Text'], to: 'c' } },
+      ],
+    });
+  });
+
+  it('reads an entry as its type, and a missing one as null', async () => {
+    await createActor(script, {
+      compileOptions: { remotes },
+      expects: [
+        ...made,
+        { input: { id: 'a', op: [['a.md'], 'body'], ty: [['Text']], from: 'c' } },
+        { output: { id: '2', op: 'read', to: 'Dir:1:[a.md]', from: ':body' } },
+        { input: { id: '2', re: ['# A', 'v1'], ty: ['Text', 'Text'] } },
+        { output: { id: 'a', re: ['# A'], ty: ['Text'], to: 'c' } },
+        { input: { id: 'b', op: [['zz.md'], 'body'], ty: [['Text']], from: 'c' } },
+        { output: { id: '3', op: 'read', to: 'Dir:1:[zz.md]', from: ':body' } },
+        { input: { id: '3', re: [null, null], ty: ['null', 'null'] } },
+        { output: { id: 'b', re: ['none'], ty: ['Text'], to: 'c' } },
+      ],
+    });
+  });
+
+  it('an entry\'s key holding a colon is quoted with its brackets', async () => {
+    await createActor(script, {
+      compileOptions: { remotes },
+      expects: [
+        ...made,
+        { input: { id: 'a', op: [['a:b.md'], 'body'], ty: [['Text']], from: 'c' } },
+        { output: { id: '2', op: 'read', to: "Dir:1:'[a:b.md]'", from: ':body' } },
+        { input: { id: '2', re: [null, null], ty: ['null', 'null'] } },
+        { output: { id: 'a', re: ['none'], ty: ['Text'], to: 'c' } },
+      ],
+    });
+  });
+
+  it('<- writes an entry whole, creating or replacing it', async () => {
+    await createActor(script, {
+      compileOptions: { remotes },
+      expects: [
+        ...made,
+        { input: { id: 'a', op: [['c.md', '# C'], 'put!'], ty: [['Text', 'Text']], from: 'c' } },
+        { output: { id: '2', op: [['# C'], 'write!'], ty: [['Text']], to: 'Dir:1:[c.md]', from: ':put!' } },
+        { input: { id: '2', re: ['ok'], ty: ['Text'] } },
+        { output: { id: 'a', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      ],
+    });
+  });
+
+  it('write! with if: null creates an entry only if it is absent', async () => {
+    await createActor(script, {
+      compileOptions: { remotes },
+      expects: [
+        ...made,
+        { input: { id: 'a', op: [['a.md', '# A'], 'create!'], ty: [['Text', 'Text']], from: 'c' } },
+        { output: { id: '2', op: [['# A', { if: null }], 'write!'], ty: [['Text', { if: 'null' }]], to: 'Dir:1:[a.md]', from: ':create!' } },
+        { input: { id: '2', re: ['conflict'], ty: ['Text'] } },
+        { output: { id: 'a', re: ['conflict'], ty: ['Text'], to: 'c' } },
+      ],
+    });
+  });
+
+  it('delete! deletes an entry', async () => {
+    await createActor(script, {
+      compileOptions: { remotes },
+      expects: [
+        ...made,
+        { input: { id: 'a', op: [['a.md'], 'drop!'], ty: [['Text']], from: 'c' } },
+        { output: { id: '2', op: 'delete!', to: 'Dir:1:[a.md]', from: ':drop!' } },
+        { input: { id: '2', re: ['ok'], ty: ['Text'] } },
+        { output: { id: 'a', re: ['ok'], ty: ['Text'], to: 'c' } },
+      ],
+    });
+  });
+
+  it('a sub on an entry hears it as its type, and null once deleted', async () => {
+    await createActor(script, {
+      compileOptions: { remotes },
+      expects: [
+        ...made,
+        { input: { id: 'a', op: [['a.md'], 'watch.'], ty: [['Text']], from: 'c' } },
+        { output: { id: '2', op: '$sub', to: 'Dir:1:[a.md]:read', from: ':watch.' } },
+        { input: { id: '2', re: ['# A', 'v1'], ty: ['Text', 'Text'] } },
+        { input: { id: 'b', op: 'last', from: 'c' } },
+        { output: { id: 'b', re: ['# A'], ty: ['Text'], to: 'c' } },
+        { input: { id: '2', re: [null, null], ty: ['null', 'null'] } },
+        { input: { id: 'c', op: 'last', from: 'c' } },
+        { output: { id: 'c', re: ['gone'], ty: ['Text'], to: 'c' } },
+      ],
+    });
+  });
+
+  it('a sub on the Dir hears each entry that changes', async () => {
+    await createActor(script, {
+      compileOptions: { remotes },
+      expects: [
+        ...made,
+        { input: { id: 'a', op: 'watch_all.', from: 'c' } },
+        { output: { id: '2', op: '$sub', to: 'Dir:1', from: ':watch_all.' } },
+        { input: { id: '2', re: ['b.md', '# B'], ty: ['Text', 'Text'] } },
+        { input: { id: 'b', op: 'last', from: 'c' } },
+        { output: { id: 'b', re: ['b.md'], ty: ['Text'], to: 'c' } },
+      ],
+    });
+  });
+
+  it('a sub on names hears the listing', async () => {
+    await createActor(script, {
+      compileOptions: { remotes },
+      expects: [
+        ...made,
+        { input: { id: 'a', op: 'watch_names.', from: 'c' } },
+        { output: { id: '2', op: '$sub', to: 'Dir:1:names', from: ':watch_names.' } },
+        { input: { id: '2', re: [['a.md', 'b.md']], ty: ['List[Text]'] } },
+        { input: { id: 'b', op: 'last', from: 'c' } },
+        { output: { id: 'b', re: ['a.md,b.md'], ty: ['Text'], to: 'c' } },
+      ],
+    });
+  });
+});
+
+describe('a Dir — compile errors', () => {
+  it('an entry is read, written, subscribed to or sent a File call, not held', () => {
+    expect(() => compileSource(`
+      use Dir
+      ds = Dir("./t/*.md")
+      @go = (k Text) {
+        f = ds[k]
+        return f
+      }
+    `, { remotes })).toThrow("'ds[…]': a Dir's entry is read as its type");
+  });
+
+  it('an entry is written whole', () => {
+    expect(() => compileSource(`
+      use Dir
+      type Doc(Text) {
+        body = (d Doc) -> {
+          t Text = d
+          t
+        }
+        set body = (d Doc, b Text) -> Doc(b)
+      }
+      ds = Dir[Doc]("./t/*.md")
+      @go! = (k Text) { ds[k].body <- "x" }
+    `, { remotes })).toThrow("a Dir's entry is written whole");
+  });
+});

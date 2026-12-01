@@ -1794,7 +1794,7 @@ function genRustRemoteDotCallAwait(expr, typeEnv, I, lines) {
       lines.push(`${I}    send_msg.insert("id".to_string(), json!(send_id.clone()));`);
       lines.push(`${I}    send_msg.insert("op".to_string(), ${opJson});${rustFrom('send_msg')}`);
       lines.push(`${I}    send_msg.insert("to".to_string(), json!(${to}));`);
-      if (!isRemoteInst && (positional.length > 0 || named.length > 0)) {
+      if ((!isRemoteInst || expr.opre?.address?.entry) && (positional.length > 0 || named.length > 0)) {
         // A union or `Anything` arg is tagged from its value, read again only when it is a name.
         const argType = a => a.typeEnc ?? a.typeNameEnc ?? (a.expr ? (inferLiteralType(a.expr) ?? inferType(a.expr, typeEnv)) : typeEnv.get(a.name));
         const argTag = a => rustSlotTag(argType(a), (a.expr ? a.expr.type === 'Identifier' : true)
@@ -2623,7 +2623,11 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
           lines.push(`${I}    let mut sub_msg = Map::new();`);
           lines.push(`${I}    sub_msg.insert("id".to_string(), json!(sub_id));`);
           lines.push(`${I}    sub_msg.insert("op".to_string(), ${wireOpExpr});${rustFrom('sub_msg')}`);
-          lines.push(`${I}    sub_msg.insert("to".to_string(), json!(format!("{}{}", _at, ${JSON.stringify(joinAddress([null, toSelector]))})));`);
+          // A Dir's entry (src/type_namespaces.js): its key's token before the member. A
+          // subscription to the actor itself names no member.
+          const entry = target.entryKey ? `format!(":{}", bv_opre_quote(&format!("[{}]", ${genRustExpr(target.entryKey, typeEnv)})))` : 'String::new()';
+          const member = !target.whole ? JSON.stringify(joinAddress([null, toSelector])) : '""';
+          lines.push(`${I}    sub_msg.insert("to".to_string(), json!(format!("{}{}{}", _at, ${entry}, ${member})));`);
           if (tyExpr) lines.push(`${I}    sub_msg.insert("ty".to_string(), ${tyExpr});`);
           lines.push(`${I}    self.bv_send(Value::Object(sub_msg));`);
           lines.push(`${I}}`);

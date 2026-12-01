@@ -64,9 +64,9 @@ describe('opre Dir', () => {
 
   it('names are the files the glob matches, from its base, sorted', async () => {
     expect(await ask(['Dir', '1'], { id: '1', op: 'names' }))
-      .toEqual({ id: '1', re: [['a.md', 'b.md']], ty: [[['Text'], { '%t': 'List' }]], to: 'c' });
+      .toEqual({ id: '1', re: [['a.md', 'b.md']], ty: ['List[Text]'], to: 'c' });
     expect(await ask(['Dir', '2'], { id: '2', op: 'names' }))
-      .toEqual({ id: '2', re: [['a.md', 'b.md', 'old/c.md']], ty: [[['Text'], { '%t': 'List' }]], to: 'c' });
+      .toEqual({ id: '2', re: [['a.md', 'b.md', 'old/c.md']], ty: ['List[Text]'], to: 'c' });
   });
 
   it('an entry is the File of its path', async () => {
@@ -99,13 +99,13 @@ describe('opre Dir', () => {
 
   it('a watcher of names hears them now, and again on a create or delete', async () => {
     expect(await ask(['Dir', '1', 'names'], { id: 'n', op: '$sub' }))
-      .toEqual({ id: 'n', re: [['a.md', 'b.md']], ty: [[['Text'], { '%t': 'List' }]], to: 'c' });
+      .toEqual({ id: 'n', re: [['a.md', 'b.md']], ty: ['List[Text]'], to: 'c' });
     writeFileSync(join(tickets, 'e.md'), '# E\n');
     await until(() => heard('n').length === 2);
-    expect(heard('n')[1]).toEqual({ id: 'n', re: [['a.md', 'b.md', 'e.md']], ty: [[['Text'], { '%t': 'List' }]], to: 'c' });
+    expect(heard('n')[1]).toEqual({ id: 'n', re: [['a.md', 'b.md', 'e.md']], ty: ['List[Text]'], to: 'c' });
     unlinkSync(join(tickets, 'e.md'));
     await until(() => heard('n').length === 3);
-    expect(heard('n')[2]).toEqual({ id: 'n', re: [['a.md', 'b.md']], ty: [[['Text'], { '%t': 'List' }]], to: 'c' });
+    expect(heard('n')[2]).toEqual({ id: 'n', re: [['a.md', 'b.md']], ty: ['List[Text]'], to: 'c' });
   });
 
   it('a watcher of the Dir hears each entry that changes, and null once it\'s deleted', async () => {

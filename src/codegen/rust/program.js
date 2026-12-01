@@ -2076,13 +2076,14 @@ fn bv_wrap_reply(re: Value, ty: Option<Value>) -> (Value, Option<Value>) {
     (json!([re]), ty)
 }
 
-// The address a reply names, unbracketed: its one value, re: ["#<…>"]. One with no
-// address in it names its sender. A re that isn't a list is malformed (null).
+// The address a reply names, unbracketed: its one positional value, re: ["#<…>"], beside
+// any named ones (a Dir's path). One with no address in it names its sender. A re that
+// isn't a list is malformed (null).
 #[allow(dead_code)]
 fn bv_new_reply_addr(msg: &Value) -> Value {
     let from = || msg.get("from").cloned().unwrap_or(Value::Null);
     match msg.get("re") {
-        Some(Value::Array(a)) if a.len() == 1 => match a[0].as_str() {
+        Some(Value::Array(a)) if a.len() == 1 || (a.len() == 2 && a[1].is_object()) => match a[0].as_str() {
             Some(s) if s.starts_with("#<") && s.ends_with('>') => Value::String(s[2..s.len() - 1].to_string()),
             _ => from(),
         },

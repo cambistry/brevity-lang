@@ -21,6 +21,8 @@ import { dirname, join, relative, resolve, sep } from 'path';
 import { opName } from './file.mjs';
 
 const TEXTS = [['Text'], { '%t': 'List' }];
+// The listing's tag on the wire.
+const TEXTS_TAG = 'List[Text]';
 
 export const document = {
   public: { $new: [{ args: ['Text'], re: [':', { path: 'Text' }], writes: false }] },
@@ -93,7 +95,7 @@ export function createDirs({ post, appRootOf, files }) {
     // A change naming a folder (made, or removed with what's in it) can touch any key.
     const keys = only !== undefined && fits(dir, only) ? [only] : [...new Set([...dir.versions.keys(), ...names])];
     dir.names = names;
-    if (!sameNames) for (const s of dir.nameSubs) reply({ id: s.id, from: s.to }, [names], [TEXTS]);
+    if (!sameNames) for (const s of dir.nameSubs) reply({ id: s.id, from: s.to }, [names], [TEXTS_TAG]);
     for (const key of keys) {
       if (!fits(dir, key)) continue;
       const { text, version } = files.current(entry(dir, key));
@@ -141,11 +143,11 @@ export function createDirs({ post, appRootOf, files }) {
     if (member === 'names' && sub === undefined && op === '$sub') {
       watchDisk(dir);
       dir.nameSubs.push({ id: msg.id, to: msg.from });
-      return reply(msg, [dir.names], [TEXTS]);
+      return reply(msg, [dir.names], [TEXTS_TAG]);
     }
     if (member !== undefined) return fail(msg, 'unhandled');
     switch (op) {
-      case 'names': return reply(msg, [list(dir)], [TEXTS]);
+      case 'names': return reply(msg, [list(dir)], [TEXTS_TAG]);
       case 'path': return reply(msg, [pathOf(dir, appRootOf(fromFile))], ['Text']);
       // Each change to an entry, as it comes: nothing now.
       case '$sub': watchDisk(dir); dir.subs.push({ id: msg.id, to: msg.from }); return undefined;

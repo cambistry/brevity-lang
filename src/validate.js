@@ -4435,8 +4435,10 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
         // Through a sub-service, or a local bound to one.
         validateLoweredCall(dotCall, typeEnv, actorByName);
       }
-      // Actor call: view.open() where view is typed as a dependency name
-      if (objName && !dependencyNames.has(objName)) {
+      // Actor call: view.open() where view is typed as a dependency name. A call to its
+      // entry (`ds[k].read()`, src/type_namespaces.js) goes to another actor, which its
+      // document doesn't describe.
+      if (objName && !dependencyNames.has(objName) && !dotCall.entryKey) {
         const objType = depOfEnc(typeEnv.get(objName), dependencyNames);
         if (objType && remotesParsed[objType]) {
           // Validate against the actor interface

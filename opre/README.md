@@ -65,6 +65,22 @@ keys, sorted) and `path` (the base, from the app's root, also in `$new`'s reply)
 that changes, with its text, or null once it's deleted. The protocol is in `opre/dir.mjs`
 (`notes/dir-names-entries-and-path-2026-12-01.md`).
 
+```brevity
+use Dir
+tickets = Dir[Doc]("./tickets/*.md")         // a Dir of Docs: a type of one Text field
+ns List[Text] = tickets.names                // the keys
+:path = tickets                              // the base
+d Doc | null = tickets[k]                    // an entry, read as a Doc (null when missing)
+tickets[k] <- d                              // written whole: created or replaced
+r Text = tickets[k].write!(d, if: null)      // created only if absent, else "conflict"
+r Text = tickets[k].delete!()
+sub tickets[k], (d Doc | null) { … }         // one entry, now and on every change
+sub tickets, (k Text, d Doc | null) { … }    // each entry that changes
+sub tickets.names, (ns List[Text]) { … }     // the listing
+```
+
+An entry is read, written, sent a File call or subscribed to; it isn't held as a value.
+
 An app may name each file's target in its own `opre.json` (`{ "targets": { "main.bv": "js" } }`);
 opre builds js so far.
 

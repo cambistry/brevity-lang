@@ -57,13 +57,17 @@ export function genSubscribeCall(ctx, expr) {
   const toSelector = isSelfTarget || isOuterTarget ? addressToken(target.name) :
     isCellHandleTarget ? null : target.property;
   const fnCode = genFunctionBodyCode(ctx, expr.params, expr.body, null, '.');
+  // A List from the wire arrives as an array: bound as a List, as a reply's is.
+  const listParams = (expr.params || []).filter(p => p?.positional !== false).map((p, i) => (leadsWithList(p?.typeEnc)
+    ? `\n              _s.positional[${i}] = _bvWireList(_s.positional[${i}], ${JSON.stringify(typeText(p.typeEnc, ctx.depAliases))}, ${!isListEnc(p.typeEnc)});`
+    : '')).join('');
   const pendingSetup = `
           const _sub_id = String(++this.#nextId);
           this.#pending.set(_sub_id, {
             persistent: true,
             handler: async (_re) => {
               // A reply's named values are its last element (\`re: [{ … }]\`).
-              const _s = BvObject.pack(_re);
+              const _s = BvObject.pack(_re);${listParams}
               await (${fnCode})(_s);
             }
           });`;
@@ -142,9 +146,12 @@ export function genSubscribeCall(ctx, expr) {
   // (src/validate.js lowerRemotePointerWrites): posted to `<address>:member`.
   if (target.heldRemote) {
     const addr = ctx.stateVarNames?.has(objectName) ? `this.#${stateKey(objectName)}` : (ctx.ssaScope?.get(objectName) || jsIdent(objectName));
+    // A Dir's entry (src/type_namespaces.js): its key's token before the member. A
+    // subscription to the actor itself names no member.
+    const tokens = [...(target.entryKey ? [`'[' + ${genExpr(ctx, target.entryKey)} + ']'`] : []), ...(!target.whole ? [JSON.stringify(toSelector)] : [])];
     return `
         {${pendingSetup}
-          this.#binding.post({ id: _sub_id, op: ${opExpr}, to: _opre_join([..._opre_split(_opre_unbracket(${addr})), ${JSON.stringify(toSelector)}])${tyField}${fromField(expr)} });
+          this.#binding.post({ id: _sub_id, op: ${opExpr}, to: _opre_join([..._opre_split(_opre_unbracket(${addr})), ${tokens.join(', ')}])${tyField}${fromField(expr)} });
         }`;
   }
   // Local or state-held child actor instance: route via child.receive. `to`

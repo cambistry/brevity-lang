@@ -143,7 +143,9 @@ export function _bv_unwire_packed(s, types, _bv_types) {
 export function _bv_new_reply_addr(message) {
   const re = message.re;
   if (!Array.isArray(re)) return undefined;
-  const a = re.length === 1 ? re[0] : null;
+  // Its one positional value, beside any named ones (a Dir's path: re: ['#<Dir:1>', { path }]).
+  const named = re.length === 2 && re[1] !== null && typeof re[1] === 'object' && !Array.isArray(re[1]);
+  const a = re.length === 1 || named ? re[0] : null;
   if (typeof a === 'string' && a.startsWith('#<') && a.endsWith('>')) return a.slice(2, -1);
   return message.from ?? null;
 }

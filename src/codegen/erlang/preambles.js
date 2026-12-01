@@ -2573,11 +2573,13 @@ bv_response_(Line) ->
         eof -> null
     end.
 
-%% The address a reply names, unbracketed: its one value, re: [<<"#<…>">>]. One with
-%% no address names its sender. A re that isn't a list is malformed (null).
+%% The address a reply names, unbracketed: its one positional value, re: [<<"#<…>">>],
+%% beside any named ones (a Dir's path). One with no address names its sender. A re that
+%% isn't a list is malformed (null).
 bv_new_reply_addr_(Message) ->
     case maps:get(<<"re">>, Message, null) of
         [<<"#<", _/binary>> = A_] -> bv_to_addr_(A_);
+        [<<"#<", _/binary>> = A_, N_] when is_map(N_) -> bv_to_addr_(A_);
         L_ when is_list(L_) -> maps:get(<<"from">>, Message, null);
         _ -> null
     end.
