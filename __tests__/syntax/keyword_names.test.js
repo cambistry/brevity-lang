@@ -113,23 +113,19 @@ u *Integer = 0
 
 // Run on every target: one ordinary keyword (`over`), those naming an intrinsic or a codegen
 // handler (`set`, `update`, `new`, `as`), the value keywords (`true`, `false`, `null`, `self`)
-// and the scope keywords (`class`, `base`, `super`).
+// and the scope keywords (`class`, `base`, `super`). Every part of the fixture that names them
+// is built from this one list, so a keyword added to it is run everywhere (an exception, for
+// this test, to writing each step out: the point is that the source follows the list). Each
+// keyword's `@kw` adds its place in the list, 1 on, to its arg; `C`'s adds 101 on.
+const RUN = ['over', 'set', 'update', 'new', 'as', 'true', 'false', 'null', 'self', 'class', 'base', 'super'];
+const at = (kw) => RUN.indexOf(kw) + 1;
+const byKeyword = (value) => Object.fromEntries(RUN.map(kw => [kw, value(kw)]));
+
 describe('a keyword\'s inflected names, keys and members, run', () => {
   const script = `
     use Svc = "svc" as { over () -> (Integer) }
     C = *{
-      @over = (n Integer) -> n + 101
-      @set = (n Integer) -> n + 102
-      @update = (n Integer) -> n + 103
-      @new = (n Integer) -> n + 104
-      @as = (n Integer) -> n + 105
-      @true = (n Integer) -> n + 106
-      @false = (n Integer) -> n + 107
-      @null = (n Integer) -> n + 108
-      @self = (n Integer) -> n + 109
-      @class = (n Integer) -> n + 110
-      @base = (n Integer) -> n + 111
-      @super = (n Integer) -> n + 112
+${RUN.map(kw => `      @${kw} = (n Integer) -> n + ${100 + at(kw)}`).join('\n')}
     }
     Entries = *{
       v *Integer = 0
@@ -139,27 +135,16 @@ describe('a keyword\'s inflected names, keys and members, run', () => {
       @update = (n Integer) -> n + 3
       @v = () -> v
     }
-    @over = (n Integer) -> n + 1
-    @set = (n Integer) -> n + 2
-    @update = (n Integer) -> n + 3
-    @new = (n Integer) -> n + 4
-    @as = (n Integer) -> n + 5
-    @true = (n Integer) -> n + 6
-    @false = (n Integer) -> n + 7
-    @null = (n Integer) -> n + 8
-    @self = (n Integer) -> n + 9
-    @class = (n Integer) -> n + 10
-    @base = (n Integer) -> n + 11
-    @super = (n Integer) -> n + 12
+${RUN.map(kw => `    @${kw} = (n Integer) -> n + ${at(kw)}`).join('\n')}
     #if = (n Integer) -> n * 2
     @count *Integer = 3
     g = () -> (over: 5)
     @byName = {
-      return (over: @over(0), set: @set(0), update: @update(0), new: @new(0), as: @as(0), true: @true(0), false: @false(0), null: @null(0), self: @self(0), class: @class(0), base: @base(0), super: @super(0))
+      return (${RUN.map(kw => `${kw}: @${kw}(0)`).join(', ')})
     }
     @members = {
       c = C()
-      return (over: c.over(0), set: c.set(0), update: c.update(0), new: c.new(0), as: c.as(0), true: c.true(0), false: c.false(0), null: c.null(0), self: c.self(0), class: c.class(0), base: c.base(0), super: c.super(0))
+      return (${RUN.map(kw => `${kw}: c.${kw}(0)`).join(', ')})
     }
     @entries = {
       e = *Entries()
@@ -185,43 +170,21 @@ describe('a keyword\'s inflected names, keys and members, run', () => {
   it('each @keyword is called by its name', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'byName', from: 'c' } },
-      { output: { id: '1', re: [{ over: 1, set: 2, update: 3, new: 4, as: 5, true: 6, false: 7, null: 8, self: 9, class: 10, base: 11, super: 12 }], to: 'c' } },
+      { output: { id: '1', re: [byKeyword(at)], to: 'c' } },
     );
   });
 
   it('each @keyword answers on the wire under its keyword', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: [[0], 'over'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '1', re: [1], ty: ['Integer'], to: 'c' } },
-      { input: { id: '2', op: [[0], 'set'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '2', re: [2], ty: ['Integer'], to: 'c' } },
-      { input: { id: '3', op: [[0], 'update'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '3', re: [3], ty: ['Integer'], to: 'c' } },
-      { input: { id: '4', op: [[0], 'new'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '4', re: [4], ty: ['Integer'], to: 'c' } },
-      { input: { id: '5', op: [[0], 'as'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '5', re: [5], ty: ['Integer'], to: 'c' } },
-      { input: { id: '6', op: [[0], 'true'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '6', re: [6], ty: ['Integer'], to: 'c' } },
-      { input: { id: '7', op: [[0], 'false'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '7', re: [7], ty: ['Integer'], to: 'c' } },
-      { input: { id: '8', op: [[0], 'null'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '8', re: [8], ty: ['Integer'], to: 'c' } },
-      { input: { id: '9', op: [[0], 'self'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '9', re: [9], ty: ['Integer'], to: 'c' } },
-      { input: { id: '10', op: [[0], 'class'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '10', re: [10], ty: ['Integer'], to: 'c' } },
-      { input: { id: '11', op: [[0], 'base'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '11', re: [11], ty: ['Integer'], to: 'c' } },
-      { input: { id: '12', op: [[0], 'super'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '12', re: [12], ty: ['Integer'], to: 'c' } },
-    );
+    await expectBehavior(script, ...RUN.flatMap(kw => [
+      { input: { id: `${at(kw)}`, op: [[0], kw], ty: [['Integer']], from: 'c' } },
+      { output: { id: `${at(kw)}`, re: [at(kw)], ty: ['Integer'], to: 'c' } },
+    ]));
   });
 
   it('each keyword is a member of an actor that publishes it', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'members', from: 'c' } },
-      { output: { id: '1', re: [{ over: 101, set: 102, update: 103, new: 104, as: 105, true: 106, false: 107, null: 108, self: 109, class: 110, base: 111, super: 112 }], to: 'c' } },
+      { output: { id: '1', re: [byKeyword(kw => 100 + at(kw))], to: 'c' } },
     );
   });
 
