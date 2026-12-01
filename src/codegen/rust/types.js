@@ -217,6 +217,7 @@ fn bv_value_fits(v: Option<&Value>, t: &str) -> bool {
         "Boolean" => v.is_boolean(),
         "Float" | "Decimal" => v.is_number(),
         "null" => v.is_null(),
+        "List" => v.is_array() || v.is_null(),
         other => match bv_source_key(other) {
             None => true,
             Some(want) => v.get("__type").and_then(|t| t.as_str()).is_some_and(|t| t == want || bv_type_name(t) == Some(want)),

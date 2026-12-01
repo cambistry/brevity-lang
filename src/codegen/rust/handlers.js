@@ -1,6 +1,6 @@
 // handlers.js — Handler and child actor generation for Rust codegen
 import { nextLambdaNumber } from '../lambda_numbers.js';
-import { paramTag, typeText, classNameOf, hasType, envTypeOf, hasGeneric, declaredReturn, orAny } from '../enc_names.js';
+import { paramTag, typeText, classNameOf, hasType, envTypeOf, valueFitType, declaredReturn, orAny } from '../enc_names.js';
 import { isFn, isList, listElement, isInstance } from '../../type_enc.js';
 import { intrinsicArm, wireLabel, selfAddress } from '../wire_labels.js';
 import { publicLabel } from '../../singleton_classes.js';
@@ -732,8 +732,7 @@ function childTagGuard({ params }, overloaded = false) {
 // call's args as a \`&BvObject\`.
 function valueFit(params, subject) {
   if (params.some(p => p.rest)) return null;
-  // A param's type as `bv_values_fit` reads it; a generic one, anything.
-  const typeOf = p => (p.typeEnc !== undefined && !hasGeneric(p.typeEnc) ? typeText(p.typeEnc, G.ctx.depAliases) : 'Anything');
+  const typeOf = p => valueFitType(p, G.ctx.depAliases);
   const pos = params.filter(p => p.positional).map(typeOf);
   const named = params.filter(p => !p.positional).map(p => [p.key || p.name, typeOf(p)]);
   if (![...pos, ...named.map(n => n[1])].some(t => t !== 'Anything')) return null;

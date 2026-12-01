@@ -563,6 +563,8 @@ const _bvValueFits = (v, t) => {
       case 'Integer': case 'Text': case 'Boolean': return k === m.trim();
       case 'Float': case 'Decimal': return k === 'Integer' || k === 'Float' || k === 'Decimal';
       case 'null': return k === 'null';
+      // The empty list is null.
+      case 'List': return k === 'List' || k === 'null';
       default: {
         const want = Object.hasOwn(_bv_type_keys, m.trim()) ? _bv_type_keys[m.trim()] : null;
         if (!want) return true;

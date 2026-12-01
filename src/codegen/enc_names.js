@@ -101,6 +101,11 @@ export function paramTag(ctx, p) {
 // Whether an encoded type has a generic in it (`List[Integer]`, a shape).
 export const hasGeneric = (t) => Array.isArray(t) || (t !== null && typeof t === 'object' && Object.values(t).some(hasGeneric));
 
+// A param's type as a target's value-fit check reads it, for an overload clause's guard
+// on an untagged call: a list by its kind, its elements unjudged; a generic one, anything.
+export const valueFitType = (p, aliases) => (p.typeEnc === undefined ? 'Anything' : isList(p.typeEnc) ? 'List'
+  : !hasGeneric(p.typeEnc) ? typeText(p.typeEnc, aliases) : 'Anything');
+
 // Whether a param is declared with a type (one with no encoding, a constructor
 // profile or an interface, included).
 export const hasType = (p) => p.typeEnc !== undefined || !!p.typeUnencoded;

@@ -9,7 +9,7 @@ import { inferLiteralType, checkReplyFieldTypes } from './types.js';
 import { inferType } from '../../type_infer.js';
 import { selfSlotTag } from '../../actor_values.js';
 import { isList as isListEnc, listElement as listElementEnc, isFn, fnReply, isInstance } from '../../type_enc.js';
-import { typeText, leadsWithList, typeTag, paramTag, hasGeneric, classNameOf } from '../enc_names.js';
+import { typeText, leadsWithList, typeTag, paramTag, valueFitType, classNameOf } from '../enc_names.js';
 import { enclosingChain } from '../../outer_reads.js';
 import { parseDecimalLiteral } from '../decimal_utils.js';
 import { isDynamicTy, tyMembers, wireTypes } from '../ty_tags.js';
@@ -1681,8 +1681,7 @@ export function genReBody(ctx, fields, typeEnv, declaredReturnType = undefined, 
 // tags: null when no param has a scalar type a value could contradict.
 export function genValueCondition(ctx, params) {
   if (params.find(p => p.rest)) return null;
-  // A param's type as `_bvValuesFit` reads it; a generic one, anything.
-  const typeOf = p => (p.typeEnc !== undefined && !hasGeneric(p.typeEnc) ? typeText(p.typeEnc, ctx.depAliases) : 'Anything');
+  const typeOf = p => valueFitType(p, ctx.depAliases);
   const pos = params.filter(p => p.positional).map(typeOf);
   const named = params.filter(p => !p.positional).map(p => [p.key || p.name, typeOf(p)]);
   if (![...pos, ...named.map(n => n[1])].some(t => t !== 'Anything')) return null;

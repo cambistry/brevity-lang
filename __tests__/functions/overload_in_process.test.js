@@ -24,6 +24,8 @@ describe('an in-process call to an overload', () => {
     pick << (n Text) { return 1 }
     @pk = (n Integer) { return "a" }
     @pk << (n Text) { return 1 }
+    many = (xs List[Text]) { return 2 }
+    many << (t Text) { return 1 }
 
     @byType = {
       t = T(1)
@@ -40,6 +42,11 @@ describe('an in-process call to an overload', () => {
     @own = (v Text) {
       x Integer = pick(v)
       y Integer = @pk(v)
+      return x, y
+    }
+    @byList = {
+      x Integer = many(["a", "b"])
+      y Integer = many("a")
       return x, y
     }
   `;
@@ -62,6 +69,13 @@ describe('an in-process call to an overload', () => {
     await expectBehavior(script,
       { input: { id: '1', op: [['z'], 'own'], ty: [['Text']], from: 'c' } },
       { output: { id: '1', re: [1, 1], ty: ['Integer', 'Integer'], to: 'c' } },
+    );
+  });
+
+  it('a list param takes a list, and leaves anything else to the other clauses', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'byList', from: 'c' } },
+      { output: { id: '1', re: [2, 1], ty: ['Integer', 'Integer'], to: 'c' } },
     );
   });
 });

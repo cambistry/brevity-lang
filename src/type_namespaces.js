@@ -95,7 +95,13 @@ export function hoistTypeNamespaces(program) {
         continue;
       }
       if (fieldNames.has(f.name)) throw new Error(`'${f.name}' in ${where}: '${shown}' has a field '${f.name}', and a function of the type can't share its name`);
-      entries.set(f.name, { fn: f, name: `${tag}__${f.name}` });
+      // A `<<` clause is one more clause of the entry: it is hoisted with it, under its name.
+      if (f.overloadMode && f.overloadMode !== 'create') {
+        if (!entries.has(f.name)) throw new Error(`'${f.name}' << used before '${f.name}' is defined with '=', in ${where}`);
+        entries.get(f.name).clauses.push(f);
+        continue;
+      }
+      entries.set(f.name, { fn: f, clauses: [f], name: `${tag}__${f.name}` });
     }
     // `set name = (v, …) -> T`: the put of the entry `name`, or of the named field `name`.
     for (const [name, p] of puts) {
@@ -140,8 +146,7 @@ export function hoistTypeNamespaces(program) {
       else if (space.entries.has(n.callee.name)) n.callee.name = space.entries.get(n.callee.name).name;
     };
     for (const p of space.puts.values()) walk(p.fn.body, sibling);
-    for (const [entry, e] of space.entries) {
-      const f = e.fn;
+    for (const [entry, e] of space.entries) for (const f of e.clauses) {
       walk(f.body, sibling);
       f.name = e.name;
       Object.defineProperty(f, 'namespaceOf', { value: { type: space.shown, entry }, configurable: true, enumerable: false });

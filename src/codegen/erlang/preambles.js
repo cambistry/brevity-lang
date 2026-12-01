@@ -1183,6 +1183,7 @@ bv_value_fits_one(V, <<"Boolean">>) -> is_boolean(V);
 bv_value_fits_one(V, M) when M =:= <<"Float">>; M =:= <<"Decimal">> ->
     not is_binary(V) andalso not is_boolean(V) andalso V =/= null;
 bv_value_fits_one(V, <<"null">>) -> V =:= null;
+bv_value_fits_one(V, <<"List">>) -> is_list(V) orelse V =:= null;
 bv_value_fits_one(V, M) ->
     case (bv_mod_()):bv_source_key(M) of
         undefined -> true;

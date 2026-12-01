@@ -11,7 +11,7 @@ import { buildTypeTable, registryEntries } from '../type_table.js';
 import * as AST from '../../ast.js';
 import { wireLabel, selfAddress } from '../wire_labels.js';
 import { publicLabel, replyTy } from '../../singleton_classes.js';
-import { paramTag, typeTag, typeText, classNameOf, hasGeneric, hasType, dependencyAliases, envTypeOf, orAny } from '../enc_names.js';
+import { paramTag, typeTag, typeText, classNameOf, valueFitType, hasType, dependencyAliases, envTypeOf, orAny } from '../enc_names.js';
 import { _opre_quote as quoteToken } from '../opre_tokens.js';
 import { isOwnCallStatement } from '../../ast.js';
 import { resolveSuperclassChain, withInheritedState } from '../../subclass.js';
@@ -634,8 +634,7 @@ function isSilentGuard(s, silent) {
 // or null when no param has a type a value could contradict.
 function erlValueFit(ctx, params) {
   if (params.some(p => p.rest)) return null;
-  // A param's type as `bv_values_fit` reads it; a generic one, anything.
-  const typeOf = p => (p.typeEnc !== undefined && !hasGeneric(p.typeEnc) ? typeText(p.typeEnc, ctx.depAliases) : 'Anything');
+  const typeOf = p => valueFitType(p, ctx.depAliases);
   const pos = params.filter(p => p.positional).map(typeOf);
   const named = params.filter(p => !p.positional).map(p => [p.key || p.name, typeOf(p)]);
   if (![...pos, ...named.map(n => n[1])].some(t => t !== 'Anything')) return null;

@@ -91,6 +91,49 @@ describe('a type namespace', () => {
 // A type presents itself as other types: `as T = (v) -> …` takes the type's value,
 // which its body destructures. A typed bind of another type reads through the
 // matching one.
+describe('an entry of a type\'s block takes more clauses with <<', () => {
+  const script = `
+    type Item(count: Integer) {
+      from = (xs List[Text]) -> Item(count: List.size(xs))
+      from << (t Text) -> Item(count: Text.size(t))
+    }
+    i *Item = Item(count: 0)
+    @list = { x Item = Item.from(["a", "b"]); return x.count }
+    @text = { x Item = Item.from("abcd"); return x.count }
+    @pipe = { x Item = "hello" |> Item.from; return x.count }
+    @destructured = { :from = Item; x Item = from(["q"]); return x.count }
+    @reset! = { i <- Item.from("xyz") }
+    @count = { return i.count }
+  `;
+
+  it('each call reaches the clause for what it is given', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'list', from: 'c' } },
+      { output: { id: '1', re: [2], ty: ['Integer'], to: 'c' } },
+      { input: { id: '2', op: 'text', from: 'c' } },
+      { output: { id: '2', re: [4], ty: ['Integer'], to: 'c' } },
+    );
+  });
+
+  it('through |> and destructured out of the type', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'pipe', from: 'c' } },
+      { output: { id: '1', re: [5], ty: ['Integer'], to: 'c' } },
+      { input: { id: '2', op: 'destructured', from: 'c' } },
+      { output: { id: '2', re: [1], ty: ['Integer'], to: 'c' } },
+    );
+  });
+
+  it('a cell overwritten through the added clause', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'reset!', from: 'c' } },
+      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { input: { id: '2', op: 'count', from: 'c' } },
+      { output: { id: '2', re: [3], ty: ['Integer'], to: 'c' } },
+    );
+  });
+});
+
 describe('a type presents itself', () => {
   const script = `
     type Lines(Text) {
@@ -212,6 +255,16 @@ describe('a type presents itself — compile errors', () => {
 });
 
 describe('a type namespace — compile errors', () => {
+  it('<< on an entry before its =', () => {
+    expect(() => compileSource(`
+      type Item(count: Integer) {
+        from << (t Text) -> Item(count: Text.size(t))
+        from = (xs List[Text]) -> Item(count: List.size(xs))
+      }
+      @go = () -> 1
+    `)).toThrow("'from' << used before 'from' is defined with '=', in the block of 'type Item'");
+  });
+
   it('holds functions only: no cell', () => {
     expect(() => compileSource(`
       type Item(count: Integer) {
