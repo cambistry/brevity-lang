@@ -1339,6 +1339,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       return;
     }
     for (let i = 0; i < positional.length; i++) {
+      // An entry's grant is checked against its param where it's lowered (src/entry_grants.js).
+      if (positional[i].type === 'EntryGrant') continue;
       if (slots.has(i) && positional[i].type !== 'RefArg') {
         throw new Error(`Parameter ${i} is ref — grant write capability using *`);
       }
@@ -3029,12 +3031,17 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       // Per notes/capability-sigils-2026-05-06.md.
       take(); // *
       const name = take().value;
-      // `*c[k]`: an entry, granted once a ref param holds an address.
-      if (peek().type === 'LBRACKET' && !peek().spaced) throw new Error(`'*${name}[…]': granting an entry to a ref param isn't supported`);
-      if (!isRef(name)) {
+      // \`*c[k]\`: an actor's entry, granted (src/entry_grants.js).
+      if (peek().type === 'LBRACKET' && !peek().spaced) {
+        consume(); // [
+        const key = parseExpr();
+        expect('RBRACKET');
+        result = { type: 'EntryGrant', object: name, key, write: true };
+      } else if (!isRef(name)) {
         throw new Error(`Cannot grant write capability — '${name}' is not a ref cell`);
+      } else {
+        result = AST.refArg(name);
       }
-      result = AST.refArg(name);
     } else {
       const tok = take();
       if (tok.type === 'LPAREN') {
@@ -3104,11 +3111,17 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       } else if (tok.type === 'KEYWORD' && tok.value === 'catch') {
         result = parseCatchExpr();
       } else if (tok.type === 'AMPERSAND_IDENT') {
-        if (peek().type === 'LBRACKET' && !peek().spaced) throw new Error(`'&${tok.value}[…]': granting an entry to a ref param isn't supported`);
-        if (isRef(tok.value)) {
+        // \`&c[k]\`: an actor's entry, granted for reads (src/entry_grants.js).
+        if (peek().type === 'LBRACKET' && !peek().spaced) {
+          consume(); // [
+          const key = parseExpr();
+          expect('RBRACKET');
+          result = { type: 'EntryGrant', object: tok.value, key, write: false };
+        } else if (isRef(tok.value)) {
           throw new Error(`Cannot pass ref cell '${tok.value}' with '&${tok.value}' — use '*${tok.value}' to grant write capability`);
+        } else {
+          result = AST.fnRef(tok.value );
         }
-        result = AST.fnRef(tok.value );
       } else if (tok.type === 'DOLLAR_IDENT') {
         result = AST.stateVar(tok.value );
       } else if (tok.type === 'HASH_IDENT') {

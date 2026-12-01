@@ -76,6 +76,15 @@ describe('an actor\'s entries from the actor that made it', () => {
       l List[Text] = c.written()
       return l
     }
+    @grantWrite! = (k Text, v Text) {
+      put! = (x *Text) { x <- "#{x}+#{v}" }
+      put!(*c[k])
+    }
+    @grantRead = (k Text) {
+      get = (x &Text) -> "<#{x}>"
+      r Text = get(&c[k])
+      return r
+    }
   `;
 
   it('a read', async () => {
@@ -91,6 +100,23 @@ describe('an actor\'s entries from the actor that made it', () => {
       { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
       { input: { id: '2', op: 'written', from: 'c' } },
       { output: { id: '2', re: [['k=v']], ty: ['List[Text]'], to: 'c' } },
+    );
+  });
+
+  // A granted entry: each read of the param sends \`$get\` to it, and a write \`$set\`.
+  it('granted to a \`*\` param, read and written', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [['g', 'w'], 'grantWrite!'], ty: [['Text', 'Text']], from: 'c' } },
+      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { input: { id: '2', op: 'written', from: 'c' } },
+      { output: { id: '2', re: [['g=g!+w']], ty: ['List[Text]'], to: 'c' } },
+    );
+  });
+
+  it('granted to a \`&\` param, read', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [['r'], 'grantRead'], ty: [['Text']], from: 'c' } },
+      { output: { id: '1', re: ['<r!>'], ty: ['Text'], to: 'c' } },
     );
   });
 });
@@ -141,7 +167,21 @@ describe('an actor\'s entries — compile errors', () => {
     `)).toThrow("'sub bag[…]': only an actor's entry is subscribed to");
   });
 
-  it('an entry is not granted to a ref param', () => {
+  it('an entry granted for writes goes to a \`*\` param', () => {
+    expect(() => compileSource(`
+      C = *{
+        @[key Text] = { return "x" }
+      }
+      c = C()
+      @go = {
+        get = (x &Text) -> x
+        r Text = get(*c["k"])
+        return r
+      }
+    `)).toThrow("'*c[…]' grants writes, and 'get''s 'x' isn't a '*' param");
+  });
+
+  it('an entry granted for reads goes to a \`&\` param', () => {
     expect(() => compileSource(`
       C = *{
         @[key Text] = { return "x" }
@@ -150,23 +190,9 @@ describe('an actor\'s entries — compile errors', () => {
       c = C()
       @go! = {
         put! = (x *Text) { x <- "y" }
-        put!(*c["k"])
+        put!(&c["k"])
       }
-    `)).toThrow("'*c[…]': granting an entry to a ref param isn't supported");
-  });
-
-  it('an entry is not granted read-only to a ref param', () => {
-    expect(() => compileSource(`
-      C = *{
-        @[key Text] = { return "x" }
-      }
-      c = C()
-      @go = {
-        get = (x &Text) -> x
-        r Text = get(&c["k"])
-        return r
-      }
-    `)).toThrow("'&c[…]': granting an entry to a ref param isn't supported");
+    `)).toThrow("'&c[…]' grants reads, and 'put!''s 'x' isn't a '&' param");
   });
 
   it('an actor with no set [key]', () => {

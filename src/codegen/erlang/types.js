@@ -282,6 +282,11 @@ function erlCollectFreeVars(ctx, funcNode) {
       } else if (s.type === 'RefDecl') {
         if (s.value) walkExpr(s.value);
         localDefs.add(s.name);
+      } else {
+        // Any other statement (a call for its effect, a loop): what its parts read, and its
+        // body's statements as a body.
+        walkExpr(s);
+        if (Array.isArray(s.body)) walkBody(s.body);
       }
     }
   }
