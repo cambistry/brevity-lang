@@ -7,3 +7,4 @@ make-kanban-speculative-board-bv-compile-and-run
 design-a-view-type-passed-to-a-parameter
 files-as-addressed-values-dir-and-file
 comments-and-test-titles-use-current-opre-addresses
+prefer-use-svc-fn-to-use-fn-svc-in-test-suite-for-single
