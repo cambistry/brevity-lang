@@ -64,7 +64,7 @@ use :style, :p = HTML
 
   it('the CSS text lands unchanged, its rule applies, and a print sheet does not', async () => {
     const page = await loadPage(html, { sources: { '/builder.bv': builderSource } });
-    const actor = await page.connectActor('builder.bv');
+    const actor = await page.connectActor('/builder');
     await actor.sendAsync({ id: '1', op: 'build.' });
     const seen = await page.evaluate(() => {
       const [screen, print] = document.querySelectorAll('style');
@@ -88,7 +88,7 @@ use :style, :p = HTML
 
   it('media() reads the attribute back', async () => {
     const page = await loadPage(html, { sources: { '/builder.bv': builderSource } });
-    const actor = await page.connectActor('builder.bv');
+    const actor = await page.connectActor('/builder');
     await actor.sendAsync({ id: '1', op: 'build.' });
     const sheet = await page.connectActor('HTML:style:2');
     await sheet.sendAsync({ id: '2', op: 'media' });
@@ -134,7 +134,7 @@ use :div, :style, :p = HTML
 
   it('each sheet stays in its element and styles only that subtree; :scope is the parent', async () => {
     const page = await loadPage(html, { sources: { '/builder.bv': builderSource } });
-    const actor = await page.connectActor('builder.bv');
+    const actor = await page.connectActor('/builder');
     await actor.sendAsync({ id: '1', op: 'build.' });
     expect(await look(page)).toEqual({
       styleParents: ['a', 'b'],
@@ -150,7 +150,7 @@ use :div, :style, :p = HTML
   // scope root wins (scope proximity), so it keeps #a's colour.
   it('the scope follows the element when it moves', async () => {
     const page = await loadPage(html, { sources: { '/builder.bv': builderSource } });
-    const actor = await page.connectActor('builder.bv');
+    const actor = await page.connectActor('/builder');
     await actor.sendAsync({ id: '1', op: 'build.' });
     await page.evaluate(() => {
       document.querySelector('#b').append(document.querySelector('#a'));
@@ -216,7 +216,7 @@ body.append!(<div id="u">unscoped</div>)
 
   it('a set from inside the actor rewrites its hole and restyles the parent', async () => {
     const page = await loadPage(html, { sources: { '/sheet.bv': sheetSource } });
-    const actor = await page.connectActor('sheet.bv');
+    const actor = await page.connectActor('/sheet');
     await actor.sendAsync({ id: '1', op: [['rgb(1, 2, 3)'], 'paint!'], ty: [['Text']] });
     expect(await look(page)).toEqual({
       text: '@scope { :scope { color: rgb(1, 2, 3); font-size: 20px; } }',
@@ -228,8 +228,8 @@ body.append!(<div id="u">unscoped</div>)
 
   it('an outside #set on each cell updates its own hole', async () => {
     const page = await loadPage(html, { sources: { '/sheet.bv': sheetSource } });
-    await page.send({ id: '1', op: [['rgb(4, 5, 6)'], '$set'], to: 'sheet.bv:color', from: 'test', ty: [['Text']] });
-    await page.send({ id: '2', op: [['30px'], '$set'], to: 'sheet.bv:size', from: 'test', ty: [['Text']] });
+    await page.send({ id: '1', op: [['rgb(4, 5, 6)'], '$set'], to: '/sheet:color', from: 'test', ty: [['Text']] });
+    await page.send({ id: '2', op: [['30px'], '$set'], to: '/sheet:size', from: 'test', ty: [['Text']] });
     expect(await look(page)).toEqual({
       text: '@scope { :scope { color: rgb(4, 5, 6); font-size: 30px; } }',
       color: 'rgb(4, 5, 6)',
@@ -276,7 +276,7 @@ body.append!(<div id="scope-ranked"><style>@scope { :scope { color: rgb(1, 2, 3)
 
   it('a {{ }} hole in a bare declaration updates on an outside #set', async () => {
     const page = await loadPage(html, { sources: { '/bare.bv': bareSource } });
-    await page.send({ id: '1', op: [['rgb(4, 5, 6)'], '$set'], to: 'bare.bv:color', from: 'test', ty: [['Text']] });
+    await page.send({ id: '1', op: [['rgb(4, 5, 6)'], '$set'], to: '/bare:color', from: 'test', ty: [['Text']] });
     expect(await colors(page)).toEqual(['rgb(4, 5, 6)', 'rgb(9, 9, 9)', 'rgb(1, 2, 3)']);
   });
 });

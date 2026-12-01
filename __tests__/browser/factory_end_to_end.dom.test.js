@@ -8,9 +8,9 @@ import { loadTestPage as loadPage } from '../../src/codegen/browser/harness.js';
 //   Phase 1: `{ content }` compiles to a closure at @0 on Factory.
 //   Phase 2: `<div>{{ content }}</div>` emits `new` with `<<@0>>` child.
 //   Phase 3: runtime parent translation prepends Factory's address:
-//            `<<@0>>` → `<<factory.bv @0>>` on the wire to HTML.
-//   Phase 4: HTML walks children, decomposes `<<factory.bv @0>>` →
-//            `<<factory.bv>> @0`, posts subscribe to factory.bv. The
+//            `<<@0>>` → `<</factory @0>>` on the wire to HTML.
+//   Phase 4: HTML walks children, decomposes `<</factory @0>>` →
+//            `<</factory>> @0`, posts subscribe to /factory. The
 //            factory's @0 closure replies with current value; HTML
 //            updates text node.
 //   Plus: set@content mutation on Factory replays the @0 closure,
@@ -51,11 +51,11 @@ describe('factory end-to-end', () => {
 
   it('Factory.create returns element address whose text reflects @content', async () => {
     const page = await loadPage(html, { sources: { '/factory.bv': factorySource } });
-    const factory = await page.connectActor('factory.bv');
+    const factory = await page.connectActor('/factory');
 
     // Invoke Factory's @create. Factory emits a `new` to HTML with
-    // children=[<<@0>>]; runtime prepends factory.bv → <<factory.bv @0>>;
-    // HTML creates the element, subscribes to <<factory.bv>> @0, receives
+    // children=[<<@0>>]; runtime prepends /factory → <</factory @0>>;
+    // HTML creates the element, subscribes to <</factory>> @0, receives
     // the initial value ("initial") and updates the text node before the
     // Factory's reply (the element address) reaches the caller.
     await expectBehavior(factory,
@@ -73,7 +73,7 @@ describe('factory end-to-end', () => {
 
   it('set@content on Factory propagates to the HTML element text', async () => {
     const page = await loadPage(html, { sources: { '/factory.bv': factorySource } });
-    const factory = await page.connectActor('factory.bv');
+    const factory = await page.connectActor('/factory');
 
     // Build the element.
     await factory.sendAsync({ id: '1', op: 'create', from: 'caller' });
@@ -96,7 +96,7 @@ describe('factory end-to-end', () => {
 
   it('multiple set@content replays each update the element text', async () => {
     const page = await loadPage(html, { sources: { '/factory.bv': factorySource } });
-    const factory = await page.connectActor('factory.bv');
+    const factory = await page.connectActor('/factory');
 
     await factory.sendAsync({ id: '1', op: 'create', from: 'caller' });
 

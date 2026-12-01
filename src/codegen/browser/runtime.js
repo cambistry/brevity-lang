@@ -1333,7 +1333,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
   // outer alias to strip.
   function destAliasOf(to) {
     if (typeof to !== 'string' || to === '' || isRelative(to)) return null;
-    // The head token as it is written: a quoted source (`'a:b.bv':x`) holds a `:`.
+    // The head token as it is written: a quoted source (`'a:b':x`) holds a `:`.
     let head;
     try { [head] = split(to); } catch { return null; }
     return head == null ? null : quote(head);
@@ -1409,8 +1409,8 @@ export async function start(document, { extract, compile, compileOptions = {}, f
     }
     // A multi-token address: deliver to its longest registered prefix, with
     // the rest relative to it as the new `to` (`HTML:div:1:field` reaches
-    // `HTML:div:1` as `:field`; `factory.bv:color` reaches `factory.bv` as
-    // `:color`). Tokens, so a quoted source (`'a:b.bv':x`) splits right.
+    // `HTML:div:1` as `:field`; `/factory:color` reaches `/factory` as
+    // `:color`). Tokens, so a quoted source (`'a:b':x`) splits right.
     if (typeof to === 'string' && to !== '' && !isRelative(to)) {
       let toks;
       try { toks = split(to); } catch { return; }
@@ -1538,12 +1538,13 @@ export async function start(document, { extract, compile, compileOptions = {}, f
     // nowhere to land, and the await on (e.g.) document.body() never resolves.
     //
     // Address scheme (one token each, quoted if it holds a colon):
-    //   - external src=path → path with leading `/` stripped (e.g. `app.bv`)
+    //   - external src=path → the path as a `use` writes it: from the page's root,
+    //     without its extension (`src="/app.bv"` is `/app`)
     //   - inline with id    → `script#id` (CSS-selector-shaped, single token)
     //   - anonymous inline  → `script#__bv_anon_N`
     let addr;
     if (src) {
-      addr = quote(src.replace(/^\/+/, ''));
+      addr = quote(new URL(src, document.baseURI || 'http://localhost/').pathname.replace(/\.[^/.]*$/, ''));
     } else if (id) {
       addr = quote(`script#${id}`);
     } else {

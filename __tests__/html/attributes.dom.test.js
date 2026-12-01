@@ -282,7 +282,7 @@ describe('integration: reactive attr in real DOM', () => {
 
   it('@bump updates class attribute in real DOM', async () => {
     const page = await loadPage(html, { sources: { '/factory.bv': factorySource } });
-    const factory = await page.connectActor('factory.bv');
+    const factory = await page.connectActor('/factory');
 
     await factory.sendAsync({
       id: 'b1',

@@ -643,7 +643,7 @@ use :div, :p = HTML
 
   it('one element and one Text land in the div, and the div lands in body', async () => {
     const page = await loadPage(html, { sources: { '/builder.bv': builderSource } });
-    const actor = await page.connectActor('builder.bv');
+    const actor = await page.connectActor('/builder');
     await actor.sendAsync({ id: '1', op: 'build.' });
     const bodyHtml = await page.evaluate(() => document.body.innerHTML);
     expect(bodyHtml).toBe('<div><p>one</p>two</div>');
@@ -2464,7 +2464,7 @@ describe('HTML element runtime — actor side', () => {
 
   it('actor sends CAM new to HTML div and returns element address', async () => {
     const page = await loadPage(html, { sources: { '/tester.bv': testerSource } });
-    const actor = await page.connectActor('tester.bv');
+    const actor = await page.connectActor('/tester');
 
     await expectBehavior(actor,
       { input: { id: '1', op: 'createDiv' } },
@@ -2474,7 +2474,7 @@ describe('HTML element runtime — actor side', () => {
 
   it('actor-constructed element is addressable and has correct content', async () => {
     const page = await loadPage(html, { sources: { '/tester.bv': testerSource } });
-    const actor = await page.connectActor('tester.bv');
+    const actor = await page.connectActor('/tester');
 
     await expectBehavior(actor,
       { input: { id: '1', op: 'createDiv' } },
@@ -3257,7 +3257,7 @@ use :div, :p, :span = HTML
 
   it('in a handler', async () => {
     const page = await loadPage(html, { sources: { '/builder.bv': builderSource } });
-    const actor = await page.connectActor('builder.bv');
+    const actor = await page.connectActor('/builder');
     await made(page);
     await actor.sendAsync({ id: '1', op: 'build.' });
     expect(await made(page)).toEqual(['p', 'div']);
@@ -3265,7 +3265,7 @@ use :div, :p, :span = HTML
 
   it('in a function a handler declares', async () => {
     const page = await loadPage(html, { sources: { '/builder.bv': builderSource } });
-    const actor = await page.connectActor('builder.bv');
+    const actor = await page.connectActor('/builder');
     await made(page);
     await actor.sendAsync({ id: '1', op: 'nested.' });
     expect(await made(page)).toEqual(['span', 'div']);
@@ -3302,7 +3302,7 @@ TextDiv = *(initial Text) {
 
   it('in its projection and in its function\'s element, shows the cell and follows it', async () => {
     const page = await loadPage(html, { sources: { '/builder.bv': builderSource } });
-    const actor = await page.connectActor('builder.bv');
+    const actor = await page.connectActor('/builder');
     await actor.sendAsync({ id: '1', op: 'build.' });
     // The update reaches the div after the reply: wait for it, up to a second.
     await page.evaluate(async () => {
@@ -3340,7 +3340,7 @@ TextDiv = *(initial Text) {
 
   it('by an annotation, by as, and by as in an arg', async () => {
     const page = await loadPage(html, { sources: { '/builder.bv': builderSource } });
-    const actor = await page.connectActor('builder.bv');
+    const actor = await page.connectActor('/builder');
     await actor.sendAsync({ id: '1', op: 'build.' });
     expect(await page.evaluate(() => [...document.body.querySelectorAll('div')].map(d => d.textContent))).toEqual(['made', 'made', 'made']);
   });

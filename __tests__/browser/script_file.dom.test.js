@@ -20,10 +20,10 @@ describe('browser external script — src attribute', () => {
     const replies = [];
     await page.register('t', msg => replies.push(msg));
 
-    await page.send({ id: '1', test: { get: '~x' }, from: 't', to: 'app.bv' });
+    await page.send({ id: '1', test: { get: '~x' }, from: 't', to: '/app' });
 
     expect(replies).toEqual([
-      { id: '1', 'ty': ['Integer'], re: [42], from: 'app.bv', to: 't' },
+      { id: '1', 'ty': ['Integer'], re: [42], from: '/app', to: 't' },
     ]);
   });
 });
@@ -51,10 +51,10 @@ describe('browser external script — explicit document DI', () => {
     const replies = [];
     await page.register('t', msg => replies.push(msg));
 
-    await page.send({ id: '1', test: { get: '~ti' }, from: 't', to: 'app.bv' });
+    await page.send({ id: '1', test: { get: '~ti' }, from: 't', to: '/app' });
 
     expect(replies).toEqual([
-      { id: '1', 'ty': ['Text'], re: ['Page Title'], from: 'app.bv', to: 't' },
+      { id: '1', 'ty': ['Text'], re: ['Page Title'], from: '/app', to: 't' },
     ]);
   });
 });
@@ -81,5 +81,42 @@ body.append!(<p>From file</p>)
     });
     const bodyHTML = await page.evaluate(() => document.body.innerHTML);
     expect(bodyHTML).toBe('<p>From file</p>');
+  });
+});
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// External script src — its address is its path as a `use` writes it
+// ═══════════════════════════════════════════════════════════════════════════════
+
+describe('browser external script — addressed by its path, without its extension', () => {
+  const html = `<html><head>
+    <script type="module" src="/src/codegen/browser/brevity.js"></script>
+    <script type="text/brevity" src="/lib.bv"></script>
+    <script type="text/brevity" src="/app.bv"></script>
+    </head><body></body></html>`;
+
+  it('a `use` of "/lib" reaches the script loaded from /lib.bv', async () => {
+    const page = await loadPage(html, {
+      sources: {
+        '/lib.bv': `
+@seven = () -> 7
+`,
+        '/app.bv': `
+use Lib = "/lib" as {
+  seven () -> (Integer)
+}
+@ask = { x Integer = Lib.seven(); return x }
+`,
+      },
+    });
+    const replies = [];
+    await page.register('t', msg => replies.push(msg));
+
+    await page.send({ id: '1', op: 'ask', from: 't', to: '/app' });
+    await page.evaluate(() => new Promise(r => setTimeout(r, 50)));
+
+    expect(replies).toEqual([
+      { id: '1', 'ty': ['Integer'], re: [7], from: '/app', to: 't' },
+    ]);
   });
 });

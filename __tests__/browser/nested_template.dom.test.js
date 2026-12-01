@@ -17,10 +17,10 @@ import { loadTestPage as loadPage } from '../../src/codegen/browser/harness.js';
 //   }
 //
 // On Template(), HTML.div receives
-//   inner_html: "<h1>Title</h1><p>#<factory.bv:@0></p>"
+//   inner_html: "<h1>Title</h1><p>#</factory:@0></p>"
 // HTML.div handles:
 //   - <h1>Title</h1> inline (no #<…>).
-//   - <p>#<factory.bv:@0></p> → new to HTML @p with inner_html "#<factory.bv:@0>".
+//   - <p>#</factory:@0></p> → new to HTML @p with inner_html "#</factory:@0>".
 // HTML.p subscribes, receives initial value, sets text.
 // ═══════════════════════════════════════════════════════════════════════════════
 
@@ -50,7 +50,7 @@ describe('nested template — recursive HTML.X dispatch', () => {
 
   it('Template() returns a div address; div contains static <h1>Title</h1> and reactive <p>', async () => {
     const page = await loadPage(html, { sources: { '/factory.bv': factorySource } });
-    const factory = await page.connectActor('factory.bv');
+    const factory = await page.connectActor('/factory');
 
     await expectBehavior(factory,
       { input: { id: '1', op: 'create', from: 'caller' } },
@@ -68,7 +68,7 @@ describe('nested template — recursive HTML.X dispatch', () => {
 
   it('mutating @content updates the nested <p>, not the <h1>', async () => {
     const page = await loadPage(html, { sources: { '/factory.bv': factorySource } });
-    const factory = await page.connectActor('factory.bv');
+    const factory = await page.connectActor('/factory');
 
     await factory.sendAsync({ id: '1', op: 'create', from: 'caller' });
 
@@ -90,7 +90,7 @@ describe('nested template — recursive HTML.X dispatch', () => {
 
   it('HTML.p is a cousin actor under the HTML subsystem, reachable at HTML p 1', async () => {
     const page = await loadPage(html, { sources: { '/factory.bv': factorySource } });
-    const factory = await page.connectActor('factory.bv');
+    const factory = await page.connectActor('/factory');
 
     await factory.sendAsync({ id: '1', op: 'create', from: 'caller' });
 
