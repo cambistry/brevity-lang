@@ -28,3 +28,16 @@ time (longer than a full suite run).
 - **The lease's time** is how long a whole suite takes to run cold, plus a couple of minutes:
   measure a cold `npm run test` when building this, set the default from it, and let an
   environment variable change it.
+
+## Blocked
+
+Waits on `a-board-reload-wait-times-out-under-load`: its flaky reload wait failed the landing's
+`npm run test:board` (alone it passes about half the time).
+
+Done (WIP on `t/stations-land-one-at-a-time-under-a-landing-lease`, board tests green apart from
+that flake): `takeLease` / `releaseLease` / `leaseOf` in `kanban/claim.mjs` (git helpers per board
+worktree, `on(wt)`); `land.mjs` takes the lease on `<repo>/.kanban` before the loop and releases it
+in a `finally`; three tests in `kanban/__tests__/land.test.js`; `kanban/README.md`. The default,
+7 minutes: a cold full suite took 4m23s (empty rust cache).
+
+Next: when the blocker lands, `git rebase main` and land with `--test "npm run test:board"`.
