@@ -459,6 +459,12 @@ ${sourceArms}
   // Always include state — lambda captures may use it at runtime
   structFields.push('    state: std::collections::HashMap<String, Value>');
   newArgs.push('state: std::collections::HashMap::new()');
+  // The scope a direct local call is made from: the callee's \`(:from)\` reads it
+  // (notes/receiving-from-2026-11-30.md).
+  structFields.push('    call_scope: String');
+  newArgs.push('call_scope: ":".to_string()');
+  structFields.push('    req_from: String');
+  newArgs.push('req_from: ":".to_string()');
   if (needsRefs || isStateful) {
     structFields.push('    refs: std::collections::HashMap<String, Value>');
     newArgs.push('refs: std::collections::HashMap::new()');
@@ -992,6 +998,9 @@ ${bodyLines}
 
   // Handle op — shared match logic for dispatch and self_send
   const handleOpMethod = `    fn handle_op(&mut self, op_name: &str, message: &Value, payload: &Value, from: &str, id: &str) -> (Option<Value>, Option<Value>, bool) {
+        // The request's from, as a function's \`(:from)\` reads it: as it arrived, or for
+        // a call within us (\`__self\`, \`__parent\`) the calling scope.
+        self.req_from = if from.starts_with("__") { self.call_scope.clone() } else { from.to_string() };
         // \`$get\` to one of our names (bv_get_key): a public cell answers anyone,
         // through its own reader; any other name only from inside or a class
         // declared in us.
@@ -1919,6 +1928,20 @@ ${ownerAtArms}        None
         }` : `
         msg`}
     }
+
+    // The address of a scope of ours, as a request from it is sent: under an
+    // instance's address in one; the actor itself for its own code (\`""\`).
+    #[allow(dead_code)]
+    fn bv_scope_of(&self, scope: &str) -> String {
+        let at = self.state.get("__scope_at").and_then(|v| v.as_str()).unwrap_or("");
+        if scope.is_empty() { if at.is_empty() { ":".to_string() } else { at.to_string() } } else { format!("{}{}", at, scope) }
+    }
+
+    // A local call from \`scope\`, which the callee's \`(:from)\` reads.
+    #[allow(dead_code)]
+    fn self_send_at(&mut self, scope: String, op_name: &str, payload: &Value) -> Value { self.call_scope = scope; self.self_send(op_name, payload) }
+    #[allow(dead_code)]
+    fn call_fn_at(&mut self, scope: String, fn_val: &Value, payload: &Value) -> Value { self.call_scope = scope; self.call_fn(fn_val, payload) }
 
     fn call_fn(&mut self, fn_val: &Value, payload: &Value) -> Value {
         let fn_name = fn_val.as_str().unwrap_or("");

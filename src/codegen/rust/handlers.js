@@ -965,7 +965,10 @@ ${m[2]}
   arms.push('            _ => { if bv_from_wire_caller(from) { self.wire_unhandled = true; } }');
 
   return `
-    fn child_${name}_dispatch(&mut self, op: &str, payload: &Value, id: &str, from: &str) -> Value {${actor.membersOf || actor.isPublic || actor.remoteLayers?.length ? `${actor.membersOf ? `
+    fn child_${name}_dispatch(&mut self, op: &str, payload: &Value, id: &str, from: &str) -> Value {
+        // The request's from, as a function's \`(:from)\` reads it: as it arrived, or for
+        // a call within us (\`__self\`, \`__parent\`) the calling scope.
+        self.req_from = if from.starts_with("__") { self.call_scope.clone() } else { from.to_string() };${actor.membersOf || actor.isPublic || actor.remoteLayers?.length ? `${actor.membersOf ? `
         // A class block (notes/opre-extend-and-as-2026-11-20.md): \`$extend\` records an
         // extender, which may then reach our protected cells; a cell we inherit is
         // answered at our base.

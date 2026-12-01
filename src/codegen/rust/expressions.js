@@ -240,7 +240,26 @@ const SENDS_CONVERTING = new Set();
 function genRustExpr(expr, typeEnv, eCtx) {
   const saved = G.ctx.sendFrom;
   if (hasSendScope(expr)) G.ctx.sendFrom = sendFromOf(expr);
-  try { return genRustExprBody(expr, typeEnv, eCtx); } finally { G.ctx.sendFrom = saved; }
+  try { return scopedCall(expr, genRustExprBody(expr, typeEnv, eCtx)); } finally { G.ctx.sendFrom = saved; }
+}
+
+// A direct local call, or one to an instance of ours, names its calling scope first:
+// the callee's \`(:from)\` reads it (notes/receiving-from-2026-11-30.md).
+const CALL_SCOPED = new Set(['FunctionCallExpr', 'DotCallExpr', 'DotExpr']);
+function scopedCall(expr, code) {
+  if (!CALL_SCOPED.has(expr?.type)) return code;
+  const scope = rustCallScope();
+  return code.replace(/self\.self_send\(/g, `self.self_send_at(${scope}, `).replace(/self\.call_fn\(/g, `self.call_fn_at(${scope}, `);
+}
+// Before a class's construction, the \`from\` its \`*(x)(:from)\` reads: the calling
+// scope, or a \`$new\`'s from as it arrived (already the request's).
+export function constructionFrom(cls, call) {
+  if (!cls?.requestFields || call?.passesRequestFrom) return '';
+  return `self.req_from = ${rustCallScope()}; `;
+}
+// The scope the current code calls from.
+export function rustCallScope() {
+  return `self.bv_scope_of(${JSON.stringify(G.ctx.sendFrom ?? '')})`;
 }
 
 // A request's `from`, inserted into the message being built: the scope it's sent
@@ -303,6 +322,9 @@ function genRustExprBody(expr, typeEnv, eCtx) {
     if (args.length === 0) return JSON.stringify(fmtChunks.join(''));
     return `format!(${JSON.stringify(fmtChunks.join(''))}, ${args.join(', ')})`;
   }
+  // A request's from, bound by a function's second group (\`(x)(:from)\`): as it
+  // arrived, or for a call within us (\`__self\`, \`__parent\`) the calling scope.
+  if (expr.type === 'RequestFrom') return 'self.req_from.clone()';
   if (expr.type === 'DomConstructor') {
     // An XML element lowers to a `#new` CAM message: a structured Object payload
     // `{children: [...], ...attrs}` sent to the tag's host service address. Pure
@@ -696,7 +718,7 @@ function genRustExprBody(expr, typeEnv, eCtx) {
     // Its construction waits on our later cells: it runs after the last of their
     // lines (src/init_order.js, withDeferredRuns). Its address is made here.
     ? `self.state.insert(${JSON.stringify(`__deferred_${expr.deferredConstruct.site}`)}.to_string(), Value::Array(vec![json!(_id), _init_args]));`
-    : `self.child_${lc}_init_at(_id, &_init_args);`}${singletonLabel ? `
+    : `${constructionFrom(childActor, expr)}self.child_${lc}_init_at(_id, &_init_args);`}${singletonLabel ? `
         self.bv_singleton_made(${JSON.stringify(quoteToken(addressToken(singletonLabel)))}, bv_inst_ref(${JSON.stringify(lc)}, _id).as_str().unwrap_or("").to_string());` : ''}
 ${subRegLines.join('\n')}
         bv_inst_ref(${JSON.stringify(lc)}, _id)

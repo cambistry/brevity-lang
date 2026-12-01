@@ -30,7 +30,7 @@ import { isLiteralDefault, orderParamsForDefaults } from '../../param_defaults.j
 import { parseDecimalLiteral } from '../decimal_utils.js';
 import {
   erlNewOpEntries,
-  erlOuterCtx,
+  erlSpawnCtx,
   erlSendVars,
   erlSetTarget,
   erlActorSet,
@@ -528,7 +528,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
           } else {
             initArgsExpr = `[${s.value.args.map(a => genExpr(ctx, a, typeEnv, stmtCtx)).join(', ')}]`;
           }
-          lines.push(`${I}${varName} = bv_spawn_sync_(spawn(?MODULE, start_internal_${actorName.toLowerCase()}, [${initArgsExpr}, ${erlOuterCtx(ctx, actorName)}])),`);
+          lines.push(`${I}${varName} = bv_spawn_sync_(spawn(?MODULE, start_internal_${actorName.toLowerCase()}, [${initArgsExpr}, ${erlSpawnCtx(ctx, actorName, s.value)}])),`);
           sCtx.selfSpawnedRefs?.add(s.name);
           // If any named arg corresponds to a host state cell AND the
           // class declared a SubscribeCall on that constructor param,

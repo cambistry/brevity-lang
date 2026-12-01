@@ -1490,6 +1490,11 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         depth--;
         if (depth === 0) {
           let j = i + 1;
+          // A second group binds fields of the request: `(x)(:from) { … }`.
+          if (tokens[j]?.type === 'LPAREN') {
+            const close = closeOfParams(j);
+            if (close !== -1 && (tokens[close + 1]?.type === 'LBRACE' || tokens[close + 1]?.type === '->')) j = close + 1;
+          }
           if (allowNewlines) while (tokens[j]?.type === 'NEWLINE') j++;
           const next = tokens[j];
           if (!next) return false;
@@ -1505,6 +1510,53 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       } else if (t === 'EOF') return false;
     }
     return false;
+  }
+
+  // The index of the RPAREN matching the LPAREN at `p`, or -1.
+  function closeOfParams(p) {
+    let depth = 0;
+    for (let i = p; i < tokens.length; i++) {
+      const t = tokens[i].type;
+      if (t === 'LPAREN') depth++;
+      else if (t === 'RPAREN' && --depth === 0) return i;
+      else if (t === 'EOF') return -1;
+    }
+    return -1;
+  }
+
+  // A paren group before a function's body (`{` or `->`): its request's fields. One
+  // followed by anything else is the body's first statement (`(:a, :b) = args`).
+  function requestGroupAhead() {
+    if (peek().type !== 'LPAREN') return false;
+    const close = closeOfParams(pos);
+    const next = close === -1 ? null : tokens[close + 1]?.type;
+    return next === 'LBRACE' || next === '->';
+  }
+
+  // The group after a function's params that binds fields of its request
+  // (notes/receiving-from-2026-11-30.md): `(:from)` or `(from: f)`. Only `from`.
+  function parseRequestFields(params) {
+    expect('LPAREN');
+    const fields = [];
+    const only = "binds fields of the function's request, and the one it reads is 'from': write '(:from)' or '(from: name)'";
+    while (peek().type !== 'RPAREN') {
+      if (fields.length) {
+        if (peek().type !== 'COMMA') throw new Error(`The group after a function's params ${only}`);
+        consume();
+      }
+      let key, name;
+      if (peek().type === 'SIGIL') { key = name = take().value; }
+      else if (peek().type === 'IDENT' && tokens[pos + 1]?.type === 'COLON' && tokens[pos + 2]?.type === 'IDENT') {
+        key = take().value; take(); name = take().value;
+      } else throw new Error(`The group after a function's params ${only}`);
+      if (key !== 'from') throw new Error(`'${key}' in the group after a function's params: it ${only}`);
+      if (fields.some(f => f.key === key)) throw new Error(`'from' is bound twice in the group after a function's params`);
+      if (params.some(p => p.name === name)) throw new Error(`'${name}' is a param and the request's '${key}': name one of them differently`);
+      fields.push({ key, name });
+    }
+    if (!fields.length) throw new Error(`The group after a function's params ${only}`);
+    expect('RPAREN');
+    return fields;
   }
 
   function parseFunctionParamsParen() {
@@ -1526,6 +1578,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       params.push(p);
     }
     expect('RPAREN');
+    // Its request's fields, carried on the list to the function they're params of
+    // (moved onto the function node by moveRequestFields).
+    if (requestGroupAhead()) Object.defineProperty(params, 'requestFields', { value: parseRequestFields(params), configurable: true, enumerable: false });
     return params;
   }
 
@@ -5331,6 +5386,11 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       else if (t === 'RPAREN' && --depth === 0) { j++; break; }
       else if (t === 'EOF') return false;
     }
+    // A second group binds fields of its \`$new\`: \`*(x)(:from) { … }\`.
+    if (tokens[j]?.type === 'LPAREN') {
+      const close = closeOfParams(j);
+      if (close !== -1 && (tokens[close + 1]?.type === 'LBRACE' || tokens[close + 1]?.type === '->')) j = close + 1;
+    }
     if (tokens[j]?.type === '->') j++;
     return tokens[j]?.type === 'LBRACE';
   }
@@ -5340,6 +5400,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     expect('STAR');
     expect('LPAREN');
     const params = parseConstructorParenParams();
+    // Its \`$new\`'s fields (notes/receiving-from-2026-11-30.md), carried on the list to
+    // the class (AST.actor).
+    if (requestGroupAhead()) Object.defineProperty(params, 'requestFields', { value: parseRequestFields(params), configurable: true, enumerable: false });
     if (peek().type === '->') take(); // the optional arrow after params
     const nested = parseConstructorBody(op, false);
     return { params, supertypes: [], nested };

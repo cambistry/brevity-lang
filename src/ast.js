@@ -25,8 +25,12 @@ export const typeConstruction = (typeName, args) =>
 export const presenceCheck = (expr) =>
   ({ type: 'PresenceCheck', expr });
 
+// The request fields a function's or a class's second group binds (`(x)(:from)`), carried on its
+// params list by the parser (notes/receiving-from-2026-11-30.md).
+const requestFieldsOf = (params) => (params?.requestFields ? { requestFields: params.requestFields } : {});
+
 export const actor = (name, { params = [], functions = [], stateVarDecls = [], initBody = [], initParams = [], constructorBody = [], asClauses = [], supertypes = [], overloadMode = 'create' } = {}) =>
-  ({ type: 'Actor', name, params, functions, stateVarDecls, initBody, initParams, constructorBody, asClauses, supertypes, ...(overloadMode !== 'create' && { overloadMode }) });
+  ({ type: 'Actor', name, params, functions, stateVarDecls, initBody, initParams, constructorBody, asClauses, supertypes, ...(overloadMode !== 'create' && { overloadMode }), ...requestFieldsOf(params) });
 
 
 export const dependency = (name, { interface: iface = null, constructorParams = null, constructorArrow = null, path = null, destructures = null } = {}) =>
@@ -44,7 +48,7 @@ export const fileParam = (name, { type = null, positional = false, defaultValue 
 // ── Declarations ─────────────────────────────────────────────────────────────
 
 export const functionDecl = (name, params, body, { overloadMode = 'create', actorDef = null, emptyOverload = false } = {}) =>
-  ({ type: 'FunctionDecl', name, params, body, ...(overloadMode !== 'create' && { overloadMode }), ...(actorDef && { actorDef }), ...(emptyOverload && { emptyOverload }) });
+  ({ type: 'FunctionDecl', name, params, body, ...(overloadMode !== 'create' && { overloadMode }), ...(actorDef && { actorDef }), ...(emptyOverload && { emptyOverload }), ...requestFieldsOf(params) });
 
 // A subscription: each delivery binds `params` and runs `body`, or, with a
 // `handlerRef` (a function reference, `&f`), calls that function with it.
@@ -221,7 +225,7 @@ export const functionType = (inputs, outputs, silent = false) =>
   ({ type: 'FunctionType', inputs, outputs, ...(silent ? { silent: true } : {}) });
 
 export const functionNode = (params, body, { returnType = null, expr = null } = {}) =>
-  ({ type: 'Function', params, body, returnType, ...(expr && { expr }) });
+  ({ type: 'Function', params, body, returnType, ...(expr && { expr }), ...requestFieldsOf(params) });
 
 export const typedValue = (expr, typeName) =>
   ({ type: 'TypedValue', expr, typeName });

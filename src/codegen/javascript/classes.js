@@ -239,9 +239,9 @@ function genPublicFn(ctx, { name, params, body: rawBody, actorDef }, stateVarEnv
     const arg = params.length > 0 ? '_s' : 'BvObject.pack(payload)';
     // A silent function sends no reply, early exit or not.
     if (rawBody.some(s => s.type === 'SilentTerminator')) {
-      return { condition, block: `${destructure}\n        await this.#${jsName}Fn(${arg}${ctx.inBlock ? ', _ctx' : ''});\n        _handled = true;` };
+      return { condition, block: `${destructure}\n        await this.#${jsName}Fn(${arg}${ctx.inBlock ? ', _ctx' : ', null'}, _reqFrom);\n        _handled = true;` };
     }
-    return { condition, block: `${destructure}\n        const _fnResult = await this.#${jsName}Fn(${arg}${ctx.inBlock ? ', _ctx' : ''});\n        re = BvObject.splat(_fnResult);${delegatedTyLine(ctx, rawBody, tyLine, typeEnv)}\n        _handled = true;` };
+    return { condition, block: `${destructure}\n        const _fnResult = await this.#${jsName}Fn(${arg}${ctx.inBlock ? ', _ctx' : ', null'}, _reqFrom);\n        re = BvObject.splat(_fnResult);${delegatedTyLine(ctx, rawBody, tyLine, typeEnv)}\n        _handled = true;` };
   }
   return { condition, block: `${destructure}${locals}${reLine}${tyLine}${notifyBlock}\n        _handled = true;` };
 }
@@ -301,7 +301,7 @@ function genFnMethod(ctx, { name, params, body: rawBody }, stateVarEnv = null) {
   ctx.currentTypeEnv = savedTypeEnv;
   const jsName = methodNameFor(name);
   // In an actor that runs in a context, the call's goes along (blockExtension).
-  return `  async #${jsName}Fn(_s${ctx.inBlock ? ', _ctx = null' : ''}) {${destructure}${locals}
+  return `  async #${jsName}Fn(_s, _ctx = null, _reqFrom = null) {${destructure}${locals}
     let re;${reLine}
     return ${reply?.fields?.[0]?.selfReturn ? genPackedReturn(ctx, reply.fields, typeEnv) : reply?.fields?.some(f => f.localObject) ? 'Object.assign(BvObject.pack(re), { forwarded: true })' : 'BvObject.pack(re)'};
   }`;
@@ -381,7 +381,7 @@ function blockExtension(ctx, actor) {
     const relay = (reply) => { const { _route, _replyTo, from: _from, ...r } = reply; route({ ...r, id: message.id, to: replyTo }); };
     relay.keep = keep;
     this.#_relays.set(id, relay);
-    const { _route, _replyTo, _ctx, ...rest } = message;
+    const { _route, _replyTo, _ctx, _scope, ...rest } = message;
     queueMicrotask(() => send({ ...rest, ...fields, id, _route: (m) => this.receive(m) }));
   }
 
@@ -489,7 +489,7 @@ function blockExtension(ctx, actor) {
 
   // A message to another actor, across the wire, as from us.
   #_wireSend(m) {
-    const { _route, ...msg } = m;
+    const { _route, _scope, ...msg } = m;
     if (this.#outer) { this.#outer.receive({ ...msg, from: '__child', _asFrom: ${SELF}, _route: _route || (() => {}) }); return; }
     this.#binding.post({ ...msg, from: ${SELF} });
   }
@@ -646,6 +646,8 @@ function genClass(ctx, actor, exportKw, remotes = null) {
   }
   // Reset lambda state for this class
   ctx.inClass = !!actor.name;
+  // An instance knows its address (#_at), which its scopes are under.
+  ctx.instanceAt = !!actor.name && !!ctx.readsOuter;
   ctx.currentActor = actor;
   ctx.lambdaCounter = 0;
   ctx.lambdaHandlers = [];
@@ -1098,6 +1100,8 @@ function genClass(ctx, actor, exportKw, remotes = null) {
   if (ext?.base) allInitLines.unshift('    await this.#_extend();');
   // A layer runs in the context of the instance that built it, its constructor too.
   if (ext) allInitLines.unshift(ext.isBlock ? '    const _ctx = null;' : '    const _ctx = this.#_layerCtx;');
+  // Its construction's \`from\`, as its \`(:from)\` reads it (notes/receiving-from-2026-11-30.md).
+  if (mergedActor.requestFields) allInitLines.unshift('    const _reqFrom = this.#_reqFrom;');
   const finalInitBody = allInitLines.length > 0
     ? `\n${allInitLines.join('\n')}\n  `
     : ' ';
@@ -1138,7 +1142,7 @@ function genClass(ctx, actor, exportKw, remotes = null) {
   // the wire's, so the ids we post run 1, 2, 3, … on every target.
   #localId = 0${publishesClasses ? `\n  #_instances = new Map()\n  #_layerOwner = new Map()\n  #_instanceSeq = new Map()\n  #_addrOf = new Map()\n  #_tyOf = new Map()\n  #_bornAddr = new Map()\n  #_bornAt = new Map()\n  #_classes = new Map([${ownClasses.map(a => `[${a.name}, ${JSON.stringify(sites.get(a.name))}]`).join(', ')}])` : ''}
   #_remoteRoutes = null
-  #_lift = null${hasDeferred ? '\n  #_pendingCells = new Map()\n  #_joins = []' : ''}${actor.spawnable ? '\n  #_starting = null' : ''}${actor.name && ctx.readsOuter ? '\n  #outer = null\n  #chain = []\n  #_at = null' : ''}${!actor.name && ctx.readsOuter ? '\n  #_selfFwd = new Map()' : ''}${homeExt ? homeExt.fields : ''}${ext ? ext.fields : ''}
+  #_lift = null${mergedActor.requestFields ? '\n  #_reqFrom = \':\'' : ''}${hasDeferred ? '\n  #_pendingCells = new Map()\n  #_joins = []' : ''}${actor.spawnable ? '\n  #_starting = null' : ''}${actor.name && ctx.readsOuter ? '\n  #outer = null\n  #chain = []\n  #_at = null' : ''}${!actor.name && ctx.readsOuter ? '\n  #_selfFwd = new Map()' : ''}${homeExt ? homeExt.fields : ''}${ext ? ext.fields : ''}
 ${fieldSection ? fieldSection + '\n' : ''}
   // A reply's \`from\` is the \`to\` its request named: by sender and id, kept for a
   // subscription's updates.
@@ -1157,7 +1161,7 @@ ${fieldSection ? fieldSection + '\n' : ''}
     } };
   }
 
-  constructor(binding) { this.#binding = this.#_withReplyFrom(binding);${actor.name ? ' this.#_encl = binding.chain?.[0] ?? null;' : ''}${actor.name && ctx.readsOuter ? ' this.#outer = binding.outer ?? null; this.#chain = binding.chain ?? (binding.outer ? [binding.outer] : []); this.#_at = binding.at ?? null;' : ''}${ext?.base && !ext.remote ? ' this.#base = binding.base ?? null;' : ''}${ext && !ext.isBlock ? ' this.#_layerCtx = binding.layerCtx ?? null;' : ''} }
+  constructor(binding) { this.#binding = this.#_withReplyFrom(binding);${mergedActor.requestFields ? ' this.#_reqFrom = binding.reqFrom ?? \':\';' : ''}${actor.name ? ' this.#_encl = binding.chain?.[0] ?? null;' : ''}${actor.name && ctx.readsOuter ? ' this.#outer = binding.outer ?? null; this.#chain = binding.chain ?? (binding.outer ? [binding.outer] : []); this.#_at = binding.at ?? null;' : ''}${ext?.base && !ext.remote ? ' this.#base = binding.base ?? null;' : ''}${ext && !ext.isBlock ? ' this.#_layerCtx = binding.layerCtx ?? null;' : ''} }
 
 ${actor.name ? `  // The actor this one's class is declared in, for its address (the file's #_publishBuilt).
   #_encl = null
@@ -1294,7 +1298,8 @@ ${actor.spawnable ? `
     });
   }${(!mergedActor.name && ctx.actorNames.size > 0) || ctx.wrappedChildParams.size > 0 || ctx.usesChildSend ? `
 
-  async #childSend(child, op) {
+  // \`scope\`: the calling scope, which the child's \`(:from)\` reads.
+  async #childSend(child, op, scope) {
     // A self-return from a remote yields an address, not a handle: \`to\` is
     // the address itself (#out drops the brackets that mark it as a value).
     if (typeof child === 'string') return this.#send(op, child);
@@ -1310,15 +1315,15 @@ ${actor.spawnable ? `
         return v;
       };
       this.#pending.set(id, { resolve: (v) => resolve(mine(v)), reject });
-      child.receive({ id, op, from: '__parent', _route: (msg) => this.receive(msg) });
+      child.receive({ id, op, from: '__parent', _route: (msg) => this.receive(msg), ...(scope !== undefined && { _scope: scope }) });
     });
   }
 
   // A launched call, or one to a silent function: nothing waits for a reply, so
   // any that comes is dropped.
-  #childFire(child, op) {
+  #childFire(child, op, scope) {
     if (typeof child === 'string') { this.#fire(op, child.startsWith('#<') && child.endsWith('>') ? child.slice(2, -1) : child); return; }
-    child.receive({ id: '.' + (++this.#localId), op, from: '__parent', _route: () => {} });
+    child.receive({ id: '.' + (++this.#localId), op, from: '__parent', _route: () => {}, ...(scope !== undefined && { _scope: scope }) });
   }
 
   // A call on the result of a call. The receiver is whatever the first call
@@ -1421,7 +1426,7 @@ ${readsOuter ? `  // A read of a cell of an actor this class is declared in, \`l
   // A class block speaks for itself across the wire (\`$extend\`, a delegated call, a
   // callback): its address, under ours, is the message's \`from\` (\`_asFrom\`).
   #_outerCall(message) {
-    const { _route, _silent, from, _asFrom, _asScope, id: childId, ...call } = message;
+    const { _route, _silent, from, _asFrom, _asScope, _scope, id: childId, ...call } = message;
     // Its own id, so the reply, to its address, is routed to it as it is.
     if (_asFrom) {
       // Under its own id; its reply, to its address, comes back to it (even before
@@ -1452,7 +1457,7 @@ ${readsOuter ? `  // A read of a cell of an actor this class is declared in, \`l
     return child;
   }
 
-` : ''}${ext ? ext.methods : ''}  async #selfSend(op) {
+` : ''}${ext ? ext.methods : ''}  async #selfSend(op, scope) {
     // A function value is its address, \`#<:g:@0>\`: sent to here, it's the arm that answers it.
     const _sel = (v) => (typeof v === 'string' && v.startsWith('#<:') && v.endsWith('>') ? (${armsJs}[v.slice(2, -1)] ?? v.slice(3, -1)) : v);
     op = Array.isArray(op) ? [...op.slice(0, -1), _sel(op[op.length - 1])] : _sel(op);
@@ -1460,11 +1465,12 @@ ${readsOuter ? `  // A read of a cell of an actor this class is declared in, \`l
     // A call to ourself never leaves us: a local id (#localId).
     const id = '.' + (++this.#localId);${[...silentFnNames].some(n => !intrinsicArm(n)) ? `
     if (${JSON.stringify([...silentFnNames].filter(n => !intrinsicArm(n)).map(wireLabel))}.includes(_opName)) {
-      this.#dispatch({ id, op, from: '__self' });
+      this.#dispatch({ id, op, from: '__self', ...(scope !== undefined && { _scope: scope }) });
       return;
     }` : ''}
     const p = new Promise((resolve, reject) => this.#pending.set(id, { resolve, reject }));
-    await this.#dispatch({ id, op, from: '__self' });
+    // The calling scope, which a callee's \`(:from)\` reads.
+    await this.#dispatch({ id, op, from: '__self', ...(scope !== undefined && { _scope: scope }) });
     return p;
   }
 
@@ -1763,6 +1769,9 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
     // The context a delegated call runs in: an extender's record, or none.
     const _ctx = ${ext.isBlock ? 'message._ctx ?? null' : "'_ctx' in message ? message._ctx : this.#_layerCtx"};` : ''}
     const from = message.from;
+    // The request's \`from\` as a function's \`(:from)\` reads it: as it arrived, or for
+    // a direct local call the calling scope.
+    const _reqFrom = message._scope ?? from;
     const _replyTo = message._replyTo || from;
     let opName = typeof message.op === 'string' ? message.op : message.op[message.op.length - 1];${armsJs !== '{}' ? `
     // A lambda's address (\`:g:@0\`) names the arm that answers it: a request to it

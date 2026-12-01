@@ -275,7 +275,7 @@ export function addConstructHandlers(ast) {
   const fileClass = classes.get(FILE_CLASS);
   if (fileClass && !file.functions?.some(f => f.name === 'new')) {
     const params = (fileClass.initParams || []).map(p => ({ ...p, accessor: undefined }));
-    (file.functions ||= []).push(AST.functionDecl('new', params, [AST.assign('_inst', AST.functionCallExpr(AST.identifier(FILE_CLASS), constructArgs(params)))]));
+    (file.functions ||= []).push(AST.functionDecl('new', params, [AST.assign('_inst', constructionFromRequest(AST.functionCallExpr(AST.identifier(FILE_CLASS), constructArgs(params))))]));
   }
   for (const cls of classes.values()) {
     if (!cls.isPublic) continue;
@@ -286,9 +286,15 @@ export function addConstructHandlers(ast) {
     const own = cls.initParams || [];
     const params = [...inheritedParams.filter(p => !own.some(o => o.name === p.name)), ...own]
       .map(p => ({ ...p, accessor: undefined }));
-    const fn = AST.functionDecl(name, params, [AST.assign('_inst', AST.functionCallExpr(AST.identifier(cls.name), constructArgs(params)))]);
+    const fn = AST.functionDecl(name, params, [AST.assign('_inst', constructionFromRequest(AST.functionCallExpr(AST.identifier(cls.name), constructArgs(params))))]);
     (file.functions ||= []).push(fn);
   }
+}
+
+// The construction a \`$new\` makes: the class's \`(:from)\` reads the request's \`from\`.
+function constructionFromRequest(call) {
+  Object.defineProperty(call, 'passesRequestFrom', { value: true, configurable: true, enumerable: false });
+  return call;
 }
 
 // The args that pass a handler's params on to a constructor, by position and name.

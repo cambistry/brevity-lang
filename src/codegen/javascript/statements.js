@@ -1,5 +1,5 @@
 import { lambdaValue } from '../send_scopes.js';
-import { sendTail, fromField } from './send_from.js';
+import { sendTail, fromField, selfScope } from './send_from.js';
 import { nextLambdaNumber } from '../lambda_numbers.js';
 import * as AST from '../../ast.js';
 import { inferLiteralType, buildTypeEnv } from './types.js';
@@ -938,7 +938,7 @@ export function genLocals(ctx, body, outerEnv) {
       const op = call.args.length === 0
         ? `"${wireLabel(call.callee.name)}"`
         : `[[${call.args.map(genArg).join(', ')}], "${wireLabel(call.callee.name)}"]`;
-      return `\n        this.#selfSend(${op});`;
+      return `\n        this.#selfSend(${op}, ${selfScope(ctx, s)});`;
     }
     if (s.type === 'WhileStatement') {
       return genWhileStatement(ctx, s, '        ', outerEnv, counters);

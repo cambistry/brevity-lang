@@ -805,6 +805,8 @@ bv_outer_ctx_(Enclosing) -> {bv_outer_(), get(bv_scope_at_), bv_chain_from_(Encl
 bv_chain_from_(_, [Last_]) -> [Last_];
 bv_chain_from_(E_, [{E_, _} | _] = C_) -> C_;
 bv_chain_from_(E_, [_ | T_]) -> bv_chain_from_(E_, T_).
+%% A class that reads its construction's from (\`*(x)(:from)\`) is handed it with its outer.
+bv_adopt_outer_({bv_req_from, From, Outer}) -> put(bv_req_from_, From), bv_adopt_outer_(Outer);
 bv_adopt_outer_({Pid, Scope, Chain}) -> put(bv_outer_, Pid), put(bv_chain_, Chain), put(bv_scope_parent_, Scope).
 %% A singleton's scope is its label under the scope of the actor that built it.
 bv_scope_under_(Label) ->
@@ -1635,11 +1637,24 @@ bv_from_wire(Tag, Payload, Fields) when is_binary(Tag), is_list(Payload) ->
 bv_from_wire(_Tag, Payload, _Fields) -> Payload.
 bv_inst_call_(Pid, Op, Payload) when is_pid(Pid) ->
     Id_ = integer_to_binary(erlang:unique_integer([positive])),
-    Pid ! {bv_dispatch, self(), Op, Payload, Id_},
+    Pid ! {bv_dispatch, self(), Op, Payload, Id_, bv_call_scope_()},
     R_ = bv_await_(Id_),
     bv_drain_notify_(),
     R_;
 bv_inst_call_(_, _, _) -> null.
+%% A request's from, as a function's (:from) reads it (notes/receiving-from-2026-11-30.md):
+%% as it arrived, or for a direct local call the calling scope, which the call sets
+%% (bv_call_scope_) and self_send hands on (bv_req_from_).
+bv_req_from_() -> case get(bv_req_from_) of undefined -> <<":">>; F_ -> F_ end.
+bv_call_scope_() -> case get(bv_call_scope_) of undefined -> <<":">>; S_ -> S_ end.
+%% A direct local call: the callee's from is the caller's scope, which is the caller's
+%% again once it returns.
+bv_call_as_(Fun) ->
+    S_ = bv_call_scope_(),
+    put(bv_req_from_, S_),
+    try Fun() after put(bv_call_scope_, S_) end.
+%% The scope of an actor's own code: the actor, under its address in an instance.
+bv_scope_here_() -> case get(bv_scope_at_) of undefined -> <<":">>; A_ -> A_ end.
 %% The reply to a call on an instance. A call that receives a failure fails in turn.
 bv_await_(Id) ->
     receive {bv_reply, Id, Re_} -> Re_; {bv_error, Id, _} -> error(bv_call_failed);

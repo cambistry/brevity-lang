@@ -490,7 +490,52 @@ export function lowerSubscriptionRefs(ast) {
 }
 
 // All of them, in order.
+// A function whose second group binds its request's `from` (`(x)(:from)`) starts by
+// binding it: `from Text = RequestFrom`. What that reads is each target's: the
+// request's `from` as it arrived, or for a direct local call the calling scope's
+// address (notes/receiving-from-2026-11-30.md).
+function bindRequestFields(ast) {
+  const seen = new WeakSet();
+  const walk = (n) => {
+    if (!n || typeof n !== 'object' || seen.has(n)) return;
+    seen.add(n);
+    if (Array.isArray(n)) { n.forEach(walk); return; }
+    for (const v of Object.values(n)) if (v && typeof v === 'object') walk(v);
+    if (n.requestFields && n.type === 'Actor') { readRequestFields(n); return; }
+    if (!n.requestFields || (n.type !== 'FunctionDecl' && n.type !== 'Function')) return;
+    const binds = n.requestFields.map(f => ({ type: 'TypedAssign', name: f.name, value: { type: 'RequestFrom' }, typeNameEnc: 'Text' }));
+    if (Array.isArray(n.body)) n.body.unshift(...binds);
+    else if (n.expr) { n.body = [...binds, { type: 'ImplicitReturn', expr: n.expr, typeName: null }]; delete n.expr; }
+    else n.body = binds;
+  };
+  walk(ast.actors);
+}
+
+// A class's construction reads its \`$new\`'s fields where its code names them: its
+// constructor block holds cells, so they aren't bound there. A function in it is its
+// own request's.
+function readRequestFields(actor) {
+  const names = new Map(actor.requestFields.map(f => [f.name, f.key]));
+  const seen = new WeakSet();
+  const walk = (n) => {
+    if (!n || typeof n !== 'object' || seen.has(n)) return;
+    seen.add(n);
+    if (Array.isArray(n)) { for (let i = 0; i < n.length; i++) n[i] = replace(n[i]); n.forEach(walk); return; }
+    if (n.type === 'Function' || n.type === 'FunctionDecl' || n.type === 'Actor') return;
+    for (const [k, v] of Object.entries(n)) {
+      if (!v || typeof v !== 'object') continue;
+      n[k] = replace(v);
+      walk(n[k]);
+    }
+  };
+  const replace = (v) => (v?.type === 'Identifier' && names.has(v.name) ? { type: 'RequestFrom', loc: v.loc } : v);
+  walk(actor.constructorBody);
+  walk(actor.initBody);
+  walk(actor.stateVarDecls);
+}
+
 export function runExtractPasses(ast) {
+  bindRequestFields(ast);
   lowerSubscriptionRefs(ast);
   injectFileParamsIntoFileActor(ast);
   liftReactiveElements(ast);

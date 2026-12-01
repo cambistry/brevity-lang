@@ -1266,7 +1266,7 @@ function genChildActorCode(ctx, actors) {
     if (mergedActor.functions.some(f => f.type === 'FunctionDecl' && f.name)) {
       const prefix = `child_${name.toLowerCase()}`;
       // A function value is its address, #<:@N>: sent to here, it's the @N arm.
-      sections.push(`${prefix}_self_send(<<"#<:", Sel/binary>>, Payload) when byte_size(Sel) > 0 ->\n    S_ = binary:part(Sel, 0, byte_size(Sel) - 1),\n    ${prefix}_self_send(case bv_lambda_arm_(${erlString(lambdaClassKey(name))}, <<":", S_/binary>>) of nomatch -> S_; A_ -> A_ end, Payload);\n${prefix}_self_send(OpName, Payload) ->\n    {ok, Re, _Ty} = bv_call_self_(fun() -> ${prefix}_handle_op(OpName, #{}, Payload, <<"0">>, <<"__self">>) end),\n    bv_object_pack(Re).`);
+      sections.push(`${prefix}_self_send(<<"#<:", Sel/binary>>, Payload) when byte_size(Sel) > 0 ->\n    S_ = binary:part(Sel, 0, byte_size(Sel) - 1),\n    ${prefix}_self_send(case bv_lambda_arm_(${erlString(lambdaClassKey(name))}, <<":", S_/binary>>) of nomatch -> S_; A_ -> A_ end, Payload);\n${prefix}_self_send(OpName, Payload) ->\n    {ok, Re, _Ty} = bv_call_as_(fun() -> bv_call_self_(fun() -> ${prefix}_handle_op(OpName, #{}, Payload, <<"0">>, <<"__self">>) end) end),\n    bv_object_pack(Re).`);
     }
 
     // Generate per-class start_internal_<class>/1 + bv_loop_<class>/0 so
@@ -1293,8 +1293,8 @@ function genChildActorCode(ctx, actors) {
       ].join(', ') || 'ok';
       // A message from the wire: from the loop, and from a class block's wait on the
       // wire (bv_block_await_), which keeps answering.
-      sections.push(`bv_wire_in_${lowerName}(From_, Op_, Msg_, Payload_, Id_) ->\n            put(bv_caller_, From_),\n            ${blockNode ? `case bv_guard_(fun() -> bv_block_wire_(Op_, Msg_, Payload_) end) of\n                {reply, BRe_} -> From_ ! {bv_wire_reply, Id_, BRe_, null};\n                {reply, BRe_, BTy_} -> From_ ! {bv_wire_reply, Id_, BRe_, BTy_};\n                {fail, BFail_} -> From_ ! {bv_error, Id_, BFail_};\n                {bv_failed, BFail_} -> From_ ! {bv_error, Id_, BFail_};\n                Admit_ ->\n            WFrom_ = case Admit_ of inside -> <<"__parent">>; _ -> <<"__bv_wire">> end,\n            ` : 'WFrom_ = <<"__bv_wire">>,\n            '}case bv_guard_(fun() -> child_${lowerName}_handle_op(Op_, Msg_, Payload_, Id_, WFrom_) end) of\n                {ok, WRe_, WTy_} -> From_ ! {bv_wire_reply, Id_, WRe_, WTy_};\n                {error, _} -> From_ ! {bv_error, Id_, <<"unhandled">>};\n                {bv_failed, Fail_} -> From_ ! {bv_error, Id_, Fail_};\n                _ -> From_ ! {bv_error, Id_, <<"error">>}\n            end${blockNode ? '\n            end' : ''}.`);
-      sections.push(`start_internal_${lowerName}(Args_, Outer_) ->\n    put(bv_mod, ?MODULE),\n    put(bv_self_class_, ${erlString(lowerName)}),\n    put(bv_wire_in_, fun bv_wire_in_${lowerName}/5),\n    bv_adopt_outer_(Outer_),\n    case bv_guard_(fun() -> ${initCall} end) of\n        {bv_failed, _} -> bv_init_failed_();\n        _ -> bv_loop_${lowerName}()\n    end.\n\nbv_loop_${lowerName}() ->\n    receive\n        {bv_dispatch, From_, Op_, Payload_, Id_} ->\n            put(bv_caller_, From_),\n            Result_ = bv_guard_(fun() -> child_${lowerName}_handle_op(Op_, #{<<"op">> => Op_}, Payload_, Id_, <<"__bv_internal">>) end),\n            case Result_ of\n                {ok, <<"#<:>"/utf8>>, _} -> From_ ! {bv_reply, Id_, self()}; {ok, Re_, Ty_} -> From_ ! {bv_reply, Id_, bv_swap_self_(bv_unwire_reply(Re_, Ty_), self())};\n                {bv_failed, Fail_} -> From_ ! {bv_error, Id_, Fail_};\n                _ -> From_ ! {bv_error, Id_, <<"error">>}\n            end,\n            bv_loop_${lowerName}();\n        {bv_dispatch_wire, From_, Op_, Msg_, Payload_, Id_} ->\n            bv_wire_in_${lowerName}(From_, Op_, Msg_, Payload_, Id_),\n            bv_loop_${lowerName}();${blockNode ? `\n        {bv_extend, From_, EFrom_, EAs_, ETable_, ERef_} ->\n            bv_answer_extend_(From_, EFrom_, EAs_, ETable_, ERef_),\n            bv_loop_${lowerName}();\n        {bv_deleg, From_, DOp_, DPayload_, DFrom_, DAs_, DRef_} ->\n            bv_answer_deleg_(From_, DOp_, DPayload_, DFrom_, DAs_, DRef_),\n            bv_loop_${lowerName}();` : ''}\n        {bv_get, From_, Key_, Ref_} ->\n            From_ ! {bv_reply, Ref_, get(Key_)},\n            bv_loop_${lowerName}();\n        {bv_outer_get, From_, Key_, Ref_} ->\n            bv_answer_outer_(From_, Key_, Ref_),\n            bv_loop_${lowerName}();\n        {bv_outer_sub, From_, Key_, SubId_, Ref_} ->\n            bv_answer_outer_sub_(From_, Key_, SubId_, Ref_),\n            bv_loop_${lowerName}();\n        {bv_notify, SubId_, Re_} ->\n            case get({pending_subscribe, SubId_}) of F_ when is_function(F_) -> F_(Re_); _ -> ok end,\n            bv_loop_${lowerName}();\n        {bv_outer_op, From_, OClass_, OOp_, OPayload_, ORef_} ->\n            bv_answer_outer_op_(From_, OClass_, OOp_, OPayload_, ORef_),\n            bv_loop_${lowerName}();\n        {bv_init_sync, From_} ->\n            From_ ! {bv_ready, self()},\n            bv_loop_${lowerName}();\n        {bv_dispatch_msg, From_, Op_, Msg_, Payload_, Id_} ->\n            put(bv_caller_, From_),\n            case bv_guard_(fun() -> child_${lowerName}_handle_op(Op_, Msg_, Payload_, Id_, <<"__bv_internal">>) end) of\n                {ok, MRe_, _} -> From_ ! {bv_reply, Id_, MRe_};\n                {bv_failed, Fail_} -> From_ ! {bv_error, Id_, Fail_};\n                _ -> From_ ! {bv_error, Id_, <<"error">>}\n            end,\n            bv_loop_${lowerName}();\n        bv_stop -> ok\n    end.`);
+      sections.push(`bv_wire_in_${lowerName}(From_, Op_, Msg_, Payload_, Id_) ->\n            put(bv_caller_, From_),\n            put(bv_req_from_, maps:get(<<"from">>, Msg_, <<":">>)),\n            ${blockNode ? `case bv_guard_(fun() -> bv_block_wire_(Op_, Msg_, Payload_) end) of\n                {reply, BRe_} -> From_ ! {bv_wire_reply, Id_, BRe_, null};\n                {reply, BRe_, BTy_} -> From_ ! {bv_wire_reply, Id_, BRe_, BTy_};\n                {fail, BFail_} -> From_ ! {bv_error, Id_, BFail_};\n                {bv_failed, BFail_} -> From_ ! {bv_error, Id_, BFail_};\n                Admit_ ->\n            WFrom_ = case Admit_ of inside -> <<"__parent">>; _ -> <<"__bv_wire">> end,\n            ` : 'WFrom_ = <<"__bv_wire">>,\n            '}case bv_guard_(fun() -> child_${lowerName}_handle_op(Op_, Msg_, Payload_, Id_, WFrom_) end) of\n                {ok, WRe_, WTy_} -> From_ ! {bv_wire_reply, Id_, WRe_, WTy_};\n                {error, _} -> From_ ! {bv_error, Id_, <<"unhandled">>};\n                {bv_failed, Fail_} -> From_ ! {bv_error, Id_, Fail_};\n                _ -> From_ ! {bv_error, Id_, <<"error">>}\n            end${blockNode ? '\n            end' : ''}.`);
+      sections.push(`start_internal_${lowerName}(Args_, Outer_) ->\n    put(bv_mod, ?MODULE),\n    put(bv_self_class_, ${erlString(lowerName)}),\n    put(bv_wire_in_, fun bv_wire_in_${lowerName}/5),\n    bv_adopt_outer_(Outer_),\n    case bv_guard_(fun() -> ${initCall} end) of\n        {bv_failed, _} -> bv_init_failed_();\n        _ -> bv_loop_${lowerName}()\n    end.\n\nbv_loop_${lowerName}() ->\n    receive\n        {bv_dispatch, From_, Op_, Payload_, Id_, Scope_} ->\n            put(bv_req_from_, Scope_),\n            bv_run_dispatch_${lowerName}(From_, Op_, Payload_, Id_),\n            bv_loop_${lowerName}();\n        {bv_dispatch, From_, Op_, Payload_, Id_} ->\n            bv_run_dispatch_${lowerName}(From_, Op_, Payload_, Id_),\n            bv_loop_${lowerName}();\n        {bv_dispatch_wire, From_, Op_, Msg_, Payload_, Id_} ->\n            bv_wire_in_${lowerName}(From_, Op_, Msg_, Payload_, Id_),\n            bv_loop_${lowerName}();${blockNode ? `\n        {bv_extend, From_, EFrom_, EAs_, ETable_, ERef_} ->\n            bv_answer_extend_(From_, EFrom_, EAs_, ETable_, ERef_),\n            bv_loop_${lowerName}();\n        {bv_deleg, From_, DOp_, DPayload_, DFrom_, DAs_, DRef_} ->\n            bv_answer_deleg_(From_, DOp_, DPayload_, DFrom_, DAs_, DRef_),\n            bv_loop_${lowerName}();` : ''}\n        {bv_get, From_, Key_, Ref_} ->\n            From_ ! {bv_reply, Ref_, get(Key_)},\n            bv_loop_${lowerName}();\n        {bv_outer_get, From_, Key_, Ref_} ->\n            bv_answer_outer_(From_, Key_, Ref_),\n            bv_loop_${lowerName}();\n        {bv_outer_sub, From_, Key_, SubId_, Ref_} ->\n            bv_answer_outer_sub_(From_, Key_, SubId_, Ref_),\n            bv_loop_${lowerName}();\n        {bv_notify, SubId_, Re_} ->\n            case get({pending_subscribe, SubId_}) of F_ when is_function(F_) -> F_(Re_); _ -> ok end,\n            bv_loop_${lowerName}();\n        {bv_outer_op, From_, OClass_, OOp_, OPayload_, ORef_} ->\n            bv_answer_outer_op_(From_, OClass_, OOp_, OPayload_, ORef_),\n            bv_loop_${lowerName}();\n        {bv_init_sync, From_} ->\n            From_ ! {bv_ready, self()},\n            bv_loop_${lowerName}();\n        {bv_dispatch_msg, From_, Op_, Msg_, Payload_, Id_} ->\n            put(bv_caller_, From_),\n            case bv_guard_(fun() -> child_${lowerName}_handle_op(Op_, Msg_, Payload_, Id_, <<"__bv_internal">>) end) of\n                {ok, MRe_, _} -> From_ ! {bv_reply, Id_, MRe_};\n                {bv_failed, Fail_} -> From_ ! {bv_error, Id_, Fail_};\n                _ -> From_ ! {bv_error, Id_, <<"error">>}\n            end,\n            bv_loop_${lowerName}();\n        bv_stop -> ok\n    end.\n\n%% A call from the actor that holds this instance.\nbv_run_dispatch_${lowerName}(From_, Op_, Payload_, Id_) ->\n            put(bv_caller_, From_),\n            Result_ = bv_guard_(fun() -> child_${lowerName}_handle_op(Op_, #{<<"op">> => Op_}, Payload_, Id_, <<"__bv_internal">>) end),\n            case Result_ of\n                {ok, <<"#<:>"/utf8>>, _} -> From_ ! {bv_reply, Id_, self()}; {ok, Re_, Ty_} -> From_ ! {bv_reply, Id_, bv_swap_self_(bv_unwire_reply(Re_, Ty_), self())};\n                {bv_failed, Fail_} -> From_ ! {bv_error, Id_, Fail_};\n                _ -> From_ ! {bv_error, Id_, <<"error">>}\n            end.`);
     }
 
     // Restore actorFnNames
@@ -1985,6 +1985,7 @@ bv_inbound_(Message) ->
 bv_dispatch_(Message) ->
     Id = maps:get(<<"id">>, Message, <<>>),
     From = maps:get(<<"from">>, Message, <<>>),
+    put(bv_req_from_, From),
     OpVal = maps:get(<<"op">>, Message, null),
     {OpName0, Payload} = case OpVal of
         S when is_binary(S) -> {S, #{}};
@@ -2090,18 +2091,26 @@ ${startInitSection}    bv_loop().
 
 bv_loop() ->
     receive
+        %% With the calling scope, which a (:from) reads.
+        {bv_dispatch, From_, Op_, Payload_, Id_, Scope_} ->
+            put(bv_req_from_, Scope_),
+            bv_run_dispatch_(From_, Op_, Payload_, Id_),
+            bv_loop();
         {bv_dispatch, From_, Op_, Payload_, Id_} ->
-            put(bv_caller_, From_),
-            Result_ = bv_guard_(fun() -> handle_op(Op_, #{<<"op">> => Op_}, Payload_, Id_, <<"__bv_internal">>) end),
-            case Result_ of
-                %% A self-return: to the parent, this instance's address is its pid.
-                {ok, <<"#<:>"/utf8>>, _} -> From_ ! {bv_reply, Id_, self()};
-                {ok, Re_, Ty_} -> From_ ! {bv_reply, Id_, bv_swap_self_(bv_unwire_reply(Re_, Ty_), self())};
-                {bv_failed, Fail_} -> From_ ! {bv_error, Id_, Fail_};
-                _ -> From_ ! {bv_error, Id_, <<"error">>}
-            end,
+            bv_run_dispatch_(From_, Op_, Payload_, Id_),
             bv_loop();
         bv_stop -> ok
+    end.
+
+bv_run_dispatch_(From_, Op_, Payload_, Id_) ->
+    put(bv_caller_, From_),
+    Result_ = bv_guard_(fun() -> handle_op(Op_, #{<<"op">> => Op_}, Payload_, Id_, <<"__bv_internal">>) end),
+    case Result_ of
+        %% A self-return: to the parent, this instance's address is its pid.
+        {ok, <<"#<:>"/utf8>>, _} -> From_ ! {bv_reply, Id_, self()};
+        {ok, Re_, Ty_} -> From_ ! {bv_reply, Id_, bv_swap_self_(bv_unwire_reply(Re_, Ty_), self())};
+        {bv_failed, Fail_} -> From_ ! {bv_error, Id_, Fail_};
+        _ -> From_ ! {bv_error, Id_, <<"error">>}
     end.
 
 %% The file actor's idle wait. It serves its classes while it waits (bv_next_line_).
@@ -2175,7 +2184,7 @@ self_send(<<"#<:", Sel/binary>>, Payload) when byte_size(Sel) > 0 ->
     S_ = binary:part(Sel, 0, byte_size(Sel) - 1),
     self_send(case bv_lambda_arm_(<<>>, <<":", S_/binary>>) of nomatch -> S_; A_ -> A_ end, Payload);
 self_send(OpName, Payload) ->
-    {ok, Re, _Ty} = bv_call_self_(fun() -> handle_op(OpName, #{}, Payload, <<"0">>, <<"__self">>) end),
+    {ok, Re, _Ty} = bv_call_as_(fun() -> bv_call_self_(fun() -> handle_op(OpName, #{}, Payload, <<"0">>, <<"__self">>) end) end),
     bv_object_pack(Re).
 ` : '';
 

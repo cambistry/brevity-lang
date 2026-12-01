@@ -1,6 +1,6 @@
 import { lambdaValue } from '../send_scopes.js';
 import { publicLabel } from '../../singleton_classes.js';
-import { sendTail } from './send_from.js';
+import { sendTail, selfScope } from './send_from.js';
 import { nextLambdaNumber } from '../lambda_numbers.js';
 import { isSendOperand } from '../send_operands.js';
 import { exitsOuterLabel } from '../label_exits.js';
@@ -51,8 +51,10 @@ export function blockHeads(actorNodes, node) {
   return heads;
 }
 
-export function childBinding(ctx, cls) {
-  if (!ctx.readsOuter) return '{post: (msg) => this.receive(msg)}';
+// \`call\`: the construction, whose calling scope its class's \`(:from)\` reads.
+export function childBinding(ctx, cls, call = null) {
+  const reqFrom = call ? `, reqFrom: ${call.passesRequestFrom ? '_reqFrom' : selfScope(ctx, call)}` : '';
+  if (!ctx.readsOuter) return `{post: (msg) => this.receive(msg)${reqFrom}}`;
   const outer = ctx.inClass ? 'this.#outer' : 'this';
   const here = ctx.currentActor?.name ?? null;
   const node = cls && ctx.actorNodes?.get(cls);
@@ -81,7 +83,7 @@ export function childBinding(ctx, cls) {
   // from (notes/from-names-the-sending-scope-2026-11-29.md).
   const atField = node?.singletonOf
     ? `, at: ${ctx.inClass ? `(this.#_at ?? '') + ` : ''}${JSON.stringify(selfAddress(publicLabel(node) ?? node.singletonOf))}` : '';
-  return `{post: (msg) => this.receive(msg), outer: ${outer}, chain: ${chain}${baseField}${birth}${atField}}`;
+  return `{post: (msg) => this.receive(msg), outer: ${outer}, chain: ${chain}${baseField}${birth}${atField}${reqFrom}}`;
 }
 
 export function stateKey(name) {
@@ -440,6 +442,9 @@ export function genExpr(ctx, expr) {
     return '(' + pieces.join(' + ') + ')';
   }
   if (expr.type === 'HtmlLiteral')   return JSON.stringify(expr.value);
+  // A request's `from`, bound by a function's second group (`(x)(:from)`): as it
+  // arrived, or the calling scope's for a direct local call (#dispatch, _reqFrom).
+  if (expr.type === 'RequestFrom') return '_reqFrom';
   if (expr.type === 'DomConstructor') {
     // Structured-children wire shape: `new` op carries `{children: [...]}`
     // — an ordered array matching XML Infoset's [children] property. Text
@@ -836,8 +841,8 @@ export function genExpr(ctx, expr) {
     const op = expr.args.length === 0
       ? JSON.stringify(wireLabel(name))
       : `[[${expr.args.map(genArg).join(', ')}], ${JSON.stringify(wireLabel(name))}]`;
-    if (name.endsWith('.') || expr.launched) return `this.#childFire(this.#_up(${expr.outerLevel}), ${op})`;
-    return `BvObject.pack(await this.#childSend(this.#_up(${expr.outerLevel}), ${op}))`;
+    if (name.endsWith('.') || expr.launched) return `this.#childFire(this.#_up(${expr.outerLevel}), ${op}, ${selfScope(ctx, expr)})`;
+    return `BvObject.pack(await this.#childSend(this.#_up(${expr.outerLevel}), ${op}, ${selfScope(ctx, expr)}))`;
   }
   if (expr.type === 'FunctionCallExpr') {
     if (expr.callee?.type === 'Identifier') {
@@ -854,14 +859,14 @@ export function genExpr(ctx, expr) {
       // so a subclass that calls Self() builds a subclass instance.
       if (name === 'class') {
         ctx.usesChildSend = true;
-        const binding = childBinding(ctx, ctx.currentActor?.name);
+        const binding = childBinding(ctx, ctx.currentActor?.name, expr);
         const genArg = arg => CALL_LIKE.has(arg.type) ? `BvObject.one(${genExpr(ctx, arg)}, '_')` : genExpr(ctx, arg);
         const vals = expr.args.length > 0 ? expr.args.map(genArg).join(', ') : '';
         return vals ? `await this.constructor.create(${binding}, ${vals})` : `await this.constructor.create(${binding})`;
       }
       // Actor construction — constructor args passed directly
       if (ctx.actorNames.has(name)) {
-        const binding = childBinding(ctx, name);
+        const binding = childBinding(ctx, name, expr);
         const genArg = arg => CALL_LIKE.has(arg.type) ? `BvObject.one(${genExpr(ctx, arg)}, '_')` : genExpr(ctx, arg);
         // Overloaded constructor: dispatch based on arity + types
         if (ctx.constructorOverloads?.has(name)) {
@@ -965,7 +970,7 @@ export function genExpr(ctx, expr) {
         // In a class block, a call resolves through the call's context: at an extender
         // that overrides it, here, or at the base for one it inherits (blockExtension).
         if (ctx.inBlock) return `BvObject.pack(await this.#_ctxSend(_ctx, ${op}, ${expr.inheritedCall === 'direct'}, ${JSON.stringify(expr.inheritedFrom ?? null)}))`;
-        return `BvObject.pack(await this.#selfSend(${op}))`;
+        return `BvObject.pack(await this.#selfSend(${op}, ${selfScope(ctx, expr)}))`;
       }
       // A class in another file, constructed in place.
       if (ctx.constructorCoercions?.has(name) && ctx.depWireTargets?.some(([n]) => n === name)) {
@@ -1031,7 +1036,7 @@ export function genExpr(ctx, expr) {
       const op = expr.args.length === 0
         ? calleeExpr
         : `[[${expr.args.map(genArgSS).join(', ')}], ${calleeExpr}]`;
-      return `(typeof ${calleeExpr} === 'string' ? BvObject.pack(await this.#selfSend(${op})) : await (${calleeExpr})(${closurePayload}))`;
+      return `(typeof ${calleeExpr} === 'string' ? BvObject.pack(await this.#selfSend(${op}, ${selfScope(ctx, expr)})) : await (${calleeExpr})(${closurePayload}))`;
     }
     const hasRefArg = expr.args.some(a => a.type === 'RefArg') ||
       expr.args.some(a => a.type === 'NamedArgsBag' && Object.values(a.fields).some(v => v.type === 'RefArg'));
@@ -1175,8 +1180,8 @@ export function genExpr(ctx, expr) {
         op = `[[{${fields}}], ${JSON.stringify(wireMethod)}]`;
       }
       // A silent function sends no reply, so a call to one can't wait for it.
-      if (expr.method.endsWith('.') || expr.launched) return `this.#childFire(${target}, ${op})`;
-      return `this.#childSend(${target}, ${op})`;
+      if (expr.method.endsWith('.') || expr.launched) return `this.#childFire(${target}, ${op}, ${selfScope(ctx, expr)})`;
+      return `this.#childSend(${target}, ${op}, ${selfScope(ctx, expr)})`;
     }
     const objName = expr.object.type === 'Identifier' ? expr.object.name : (expr.object.type === 'RefRead' ? expr.object.name : null);
     const isRemoteInstance = objName && ctx.remoteInstanceVars.has(objName);
@@ -1236,8 +1241,8 @@ export function genExpr(ctx, expr) {
           op = `[[${posVals}], ${JSON.stringify(wireMethod)}]`;
         }
       }
-      if (expr.method.endsWith('.') || expr.launched) return `this.#childFire(${resolved}, ${op})`;
-      return `this.#childSend(${resolved}, ${op})`;
+      if (expr.method.endsWith('.') || expr.launched) return `this.#childFire(${resolved}, ${op}, ${selfScope(ctx, expr)})`;
+      return `this.#childSend(${resolved}, ${op}, ${selfScope(ctx, expr)})`;
     }
   }
   if (expr.type === 'SelfValue') return '"#<:>"';
@@ -1271,7 +1276,7 @@ export function genExpr(ctx, expr) {
     if (expr.object.type === 'Identifier' && ctx.childActorVars?.has(expr.object.name)) {
       const resolved = ctx.ssaScope?.get(expr.object.name) || expr.object.name;
       const target = ctx.childActorVars.get(expr.object.name) ? `${resolved}.value` : resolved;
-      return `this.#childSend(${target}, ${JSON.stringify(memberOp(expr.property))})`;
+      return `this.#childSend(${target}, ${JSON.stringify(memberOp(expr.property))}, ${selfScope(ctx, expr)})`;
     }
     const obj = genExpr(ctx, expr.object);
     return `${obj}.${expr.property}`;

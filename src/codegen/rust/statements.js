@@ -25,7 +25,7 @@ import {
   genRustCondition, isRustGuardIf, buildRustGuardChainExpr, inRustBranchScope, genRustBranchBind,
   refFieldInvocationRust, refAddrExpr,
   rustNewOpInserts,
-  isOpreAddressed, rustOpreTo, wireOpOf, rustFrom, isWrappedChildCall } from './expressions.js';
+  isOpreAddressed, rustOpreTo, wireOpOf, rustFrom, isWrappedChildCall, rustCallScope, constructionFrom } from './expressions.js';
 
 function genRustDefaultExpr(param, typeEnv) {
   let expr = genRustExpr(param.defaultValue, typeEnv);
@@ -221,7 +221,7 @@ function handleTypedAssign_ActorInstantiation(s, typeEnv, sCtx, I, lines) {
     lines.push(`${I}    self.${lc}_instances.insert(_id, std::collections::HashMap::new());`);
     // Args first: one may construct a class too, which needs `self` itself.
     lines.push(`${I}    let _init_args = ${initArgsExpr};`);
-    lines.push(`${I}    self.child_${lc}_init_at(_id, &_init_args);`);
+    lines.push(`${I}    ${constructionFrom(childActor, s.value)}self.child_${lc}_init_at(_id, &_init_args);`);
     if (subRegLines.length > 0) lines.push(...subRegLines);
     lines.push(`${I}    bv_inst_ref(${JSON.stringify(lc)}, _id)`);
     lines.push(`${I}};`);
@@ -1982,6 +1982,8 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
   for (let i = 0; i < body.length; i++) {
     const s = body[i];
     if (hasSendScope(s)) G.ctx.sendFrom = sendFromOf(s);
+    // A local call in it reads its scope (src/codegen/rust/expressions.js, scopedCall).
+    if (makesCall(s)) lines.push(`${I}self.call_scope = ${rustCallScope()};`);
 
     // Emit capture points for fnDefs defined at this index
     if (capturePoints.has(i)) {
@@ -3432,3 +3434,12 @@ export function blockBindRun(body, i) {
 }
 
 export { genRustLiftedLambda, genRustTypedAssign, genRustDestructureAssign, genRustAssignFnCall, genRustAssignRemoteDotCall, genRustLocals, genRustWhileStatement, genRustListDestructure, genRustIfStatementBody, genRustIfStatement, genRustReBody, genRustTyBody };
+
+// Whether a statement makes a call: a local call in it reads its calling scope.
+function makesCall(n) {
+  if (!n || typeof n !== 'object') return false;
+  if (Array.isArray(n)) return n.some(makesCall);
+  if (n.type === 'Function') return false;
+  if (n.type === 'FunctionCallExpr' || n.type === 'DotCallExpr' || n.type === 'LaunchStatement') return true;
+  return Object.values(n).some(v => v && typeof v === 'object' && makesCall(v));
+}

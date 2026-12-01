@@ -255,7 +255,23 @@ function erlActorSet(ctx, s, sCtx, typeEnv, val) {
 function genExpr(ctx, expr, typeEnv, sCtx) {
   const saved = ctx.sendFrom;
   if (hasSendScope(expr)) ctx.sendFrom = sendFromOf(expr);
-  try { return genExprBody(ctx, expr, typeEnv, sCtx); } finally { ctx.sendFrom = saved; }
+  try { return scopedCall(ctx, expr, genExprBody(ctx, expr, typeEnv, sCtx)); } finally { ctx.sendFrom = saved; }
+}
+
+// A direct local call, or one to an instance of ours, names its calling scope first:
+// the callee's \`(:from)\` reads it (notes/receiving-from-2026-11-30.md).
+const LOCAL_CALL = /\b(?:\w+_)?self_send\(|\bbv_inst_call_\(|! \{bv_dispatch, self\(\)/;
+function scopedCall(ctx, expr, code) {
+  if (!CALL_SCOPED.has(expr?.type) || !LOCAL_CALL.test(code)) return code;
+  return `begin put(bv_call_scope_, ${erlCallScope(ctx)}), ${code} end`;
+}
+const CALL_SCOPED = new Set(['FunctionCallExpr', 'DotCallExpr', 'DotExpr', 'LaunchStatement']);
+// The scope the current code calls from, as a binary.
+export function erlCallScope(ctx) {
+  const from = ctx.sendFrom;
+  if (ctx.scopeAtRuntime) return from === undefined ? 'bv_scope_here_()' : `bv_from_(${erlString(from)})`;
+  const at = ctx.scopeAt === undefined ? from : ctx.scopeAt + (from ?? '');
+  return erlString(at ?? ':');
 }
 
 // A request's `from` entry, for the map being built: the scope it's sent from, or
@@ -378,6 +394,8 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
   if (expr.type === 'BoolLiteral') return expr.value ? 'true' : 'false';
   if (expr.type === 'NullLiteral') return 'null';
 
+  // A request's from, bound by a function's second group (\`(x)(:from)\`).
+  if (expr.type === 'RequestFrom') return 'bv_req_from_()';
   // A cell a class's construction waits on has its value (src/init_order.js).
   if (expr.type === 'CellReady') return `bv_cell_ready_(${erlString(wireLabel(expr.name))})`;
   // A cell a class block inherits is read at its base (src/singleton_classes.js).
@@ -665,8 +683,8 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
           // the end of the block joins it (src/init_order.js).
           const sync = expr.deferredConstruct ? 'bv_join_' : 'bv_spawn_sync_';
           const iifeBody = subRegLines.length > 0
-            ? `NewPid_ = ${sync}(spawn(?MODULE, start_internal_${lc}, [${initArgsExpr}, ${erlOuterCtx(ctx, cName)}])), ${subRegLines.join(', ')}, NewPid_`
-            : `NewPid_ = ${sync}(spawn(?MODULE, start_internal_${lc}, [${initArgsExpr}, ${erlOuterCtx(ctx, cName)}])), NewPid_`;
+            ? `NewPid_ = ${sync}(spawn(?MODULE, start_internal_${lc}, [${initArgsExpr}, ${erlSpawnCtx(ctx, cName, expr)}])), ${subRegLines.join(', ')}, NewPid_`
+            : `NewPid_ = ${sync}(spawn(?MODULE, start_internal_${lc}, [${initArgsExpr}, ${erlSpawnCtx(ctx, cName, expr)}])), NewPid_`;
           return `(fun() -> ${iifeBody} end)()`;
         }
       }
@@ -1237,6 +1255,15 @@ function genChildDotCallAwait(ctx, expr, typeEnv, sCtx) {
 //
 // A class block that extends its parent's (src/singleton_classes.js) reads the parent
 // block first, and its parent, each in the home's cell; so does a class whose block it is.
+// The outer context a construction passes, with its \`from\` when the class reads it
+// (\`*(x)(:from)\`): the calling scope, or a \`$new\`'s from as it arrived.
+export function erlSpawnCtx(ctx, cls, call) {
+  const node = ctx.actorInfo?.get(cls)?.actor ?? ctx.program?.actors?.find(a => a.name === cls);
+  if (!node?.requestFields) return erlOuterCtx(ctx, cls);
+  const from = call?.passesRequestFrom ? 'bv_req_from_()' : erlCallScope(ctx);
+  return `{bv_req_from, ${from}, ${erlOuterCtx(ctx, cls)}}`;
+}
+
 export function erlOuterCtx(ctx, cls) {
   const actorOf = (name) => ctx.actorInfo?.get(name)?.actor ?? ctx.program?.actors?.find(a => a.name === name);
   const node = actorOf(cls);
@@ -1294,7 +1321,7 @@ function genErlRefCellSelfDispatch(ctx, expr, typeEnv, sCtx) {
   const reVar = `Eph_re_${n}_`;
   return `begin
         ${idVar} = integer_to_binary(erlang:unique_integer([positive])),
-        ${pidExpr} ! {bv_dispatch, self(), ${method}, ${payload}, ${idVar}},
+        ${pidExpr} ! {bv_dispatch, self(), ${method}, ${payload}, ${idVar}, bv_call_scope_()},
         ${reVar} = bv_await_(${idVar}),
         bv_drain_notify_(),
         bv_object_pack(${reVar})
@@ -1330,7 +1357,7 @@ function genErlSelfSpawnedDispatch(ctx, expr, typeEnv, sCtx) {
   const reVar = `Eph_re_${n}_`;
   return `begin
         ${idVar} = integer_to_binary(erlang:unique_integer([positive])),
-        ${pidExpr} ! {bv_dispatch, self(), ${method}, ${payload}, ${idVar}},
+        ${pidExpr} ! {bv_dispatch, self(), ${method}, ${payload}, ${idVar}, bv_call_scope_()},
         ${reVar} = bv_await_(${idVar}),
         bv_drain_notify_(),
         bv_object_pack(${reVar})
@@ -1362,6 +1389,11 @@ function genExprScalar(ctx, expr, typeEnv, sCtx) {
 
 // Lambda var call → self_send with the label stored in the variable
 function genErlLambdaVarCall(ctx, expr, typeEnv, sCtx) {
+  const saved = ctx.sendFrom;
+  if (hasSendScope(expr)) ctx.sendFrom = sendFromOf(expr);
+  try { return scopedCall(ctx, expr, genErlLambdaVarCallBody(ctx, expr, typeEnv, sCtx)); } finally { ctx.sendFrom = saved; }
+}
+function genErlLambdaVarCallBody(ctx, expr, typeEnv, sCtx) {
   const callee = genExpr(ctx, expr.callee, typeEnv, sCtx);
   const selfSendFn = ctx.selfSendPrefix ? `${ctx.selfSendPrefix}_self_send` : 'self_send';
   if (expr.args.length === 0) {
@@ -1392,12 +1424,17 @@ function genErlRuntimeFunctionCall(ctx, expr, typeEnv, sCtx) {
 }
 
 function genActorFnCallExpr(ctx, expr, typeEnv, sCtx) {
+  const saved = ctx.sendFrom;
+  if (hasSendScope(expr)) ctx.sendFrom = sendFromOf(expr);
+  try { return scopedCall(ctx, expr, genActorFnCallExprBody(ctx, expr, typeEnv, sCtx)); } finally { ctx.sendFrom = saved; }
+}
+function genActorFnCallExprBody(ctx, expr, typeEnv, sCtx) {
   const name = expr.callee.name;
   // A function of an actor this class is declared in goes to that actor
   // (src/outer_reads.js); a silent one doesn't wait.
   if (expr.outerFnCall) {
     const silent = name.endsWith('.') || !!expr.launched;
-    const inner = genActorFnCallExpr(ctx, { ...expr, outerFnCall: false }, typeEnv, sCtx);
+    const inner = genActorFnCallExprBody(ctx, { ...expr, outerFnCall: false }, typeEnv, sCtx);
     const args = inner.slice(inner.indexOf('(') + 1, -1);
     return `outer_self_send(${expr.outerLevel}, ${args}, ${silent})`;
   }
