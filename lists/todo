@@ -2,6 +2,7 @@ npm-run-test-browser-and-address-any-failures
 paths-to-actors-work-with-or-without-language-extension
 review-a-missing-key-reads-null
 board-bv-s-file-parts-should-use-file-and-dir-views
+an-element-s-address-reply-is-typed-and-a-hole-read-while-waiting-is-tested
 make-kanban-speculative-board-bv-compile-and-run
 design-a-view-type-passed-to-a-parameter
 files-as-addressed-values-dir-and-file
