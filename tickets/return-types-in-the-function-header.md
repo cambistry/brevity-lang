@@ -46,3 +46,11 @@ allowed and still checked as not writing; `: Text?` after `investigate-nullable-
 Next: the tail-value error's message; codegen for typed `!` functions on js, erlang, rust; checking
 every return point against the type; the silent-function error; migrate the test sources; tests;
 notes and docs.
+
+## Decisions (2026-12-01, the user, later)
+
+- A named return's type takes the colon: `: (ack: Text)`.
+- A header type is for a reply that can't be inferred: an untyped `!` function keeps returning a
+  value with `return v` (its type inferred), a value and self included; tests use the header only
+  where the reply can't be inferred. The "returns a value, so its header says its type" error is
+  dropped, and with it the migration of the test suite.
