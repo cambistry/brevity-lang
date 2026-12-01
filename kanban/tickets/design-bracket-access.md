@@ -1,21 +1,44 @@
 ---
 created: 2026-11-29
 ---
-# Design: bracket access
+# Brackets: `[key]` on a type, `@[key]` on an actor
 
-From planning the queue (2026-11-29). The user: don't improvise core syntax. Waiting on this:
-`dir-of-c-is-a-keyed-collection-of-files` and `board-bv-s-file-parts-should-use-file-and-dir-views`
-(`tickets[slug]`). Related: `a-subscript-refuses-what-it-cannot-use` (today a subscript takes only
-a literal number or text, and drops anything else).
+Design: `notes/bracket-access-2026-11-30.md` (settled 2026-11-30). A Dir's `[]` is
+`dir-of-c-is-a-keyed-collection-of-files`'s; the rest stands on its own.
 
-To settle:
-- **What a subscript holds:** a literal only, a name, or any expression.
-- **What `x[k]` is on each kind of value:** a List, a Map (no Map type in tests yet), a Dir. On a
-  Dir, proposed: a part, as a field is (`notes/type-view-chains-2026-11-29.md`), a typed address
-  for the entry's File with no message sent.
-- **Keys:** Integer on a List; Text on a Dir, read through its glob (`slug.md` as `slug`).
-- **A missing key:** proposed `null`, so `lists[k] ?? []` works.
-- **Writes:** `x[k] <- v` and `x[k]!(…)` by the chain rules: does an element need a `set`, or
-  is an element write built into List, Map and Dir?
-- **Through a view:** `ls.lines[1] <- "x"`, deferred in `notes/type-views-get-and-put-2026-11-28.md`.
-- **Subscriptions:** `sub x[k]`, and how a Dir's listing is subscribed (`sub tickets.keys`).
+```brevity
+type Collection(List[Text]) {
+  [i Integer] = (c) -> Text? { … }
+  set [i Integer] = (c, v Text) -> Collection { … }
+}
+
+C = *{
+  @[key Text] = { … }
+  set @[key Text] = (v Text) { … }
+}
+```
+
+Want:
+
+- **A type's `[key]` and `set [key]`:** `c[k]` reads through `[key]`; on a cell, `c[k] <- v` is
+  get, `set [key]`, write; chains through an entry by the view-chain rules. Several key types as
+  a clause list (`<<`). A missing key reads `null`.
+- **An actor's `@[key]`, `[key]`, `#[key]` and `set @[key]`:** `c[k]` builds the address
+  `c:[k]` and sends nothing; a read sends `$get` there, `<-` `$set`, `sub` `$sub`, answered by
+  those handlers. Sigils as for any handler.
+- **List's `[]`:** an Integer index from 0; out of range reads `null`.
+- **Errors:** `c[k]` on a type or actor with no `[]`; `c[k] <- v` with no `set [key]`; a type's
+  `as List[…]` isn't read through by `[]`.
+
+js, erlang and rust, with tests for each form and each error.
+
+Later: List and Map element writes, `[]` through a view, several keys (`m[r, c]`), and when an
+actor's entry is subscribable.
+
+
+## Decision (2026-12-01)
+
+The note's entries use two forms that don't exist yet: `T?` (`investigate-nullable-type-suffix`)
+and a return type in the header. Neither is waited on: a missing key's result is typed
+`T | null`, and an entry is written without a header return type
+(`[i Integer] = (c) -> …`, `set [i Integer] = (c, v Text) { … }`).
