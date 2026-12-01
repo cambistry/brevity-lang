@@ -3024,6 +3024,8 @@ ${initMethod}
 ${handleOpMethod}
 
     fn dispatch(&mut self, message: &Value) {
+        let _entry_msg = bv_entry_msg(message);
+        let message: &Value = _entry_msg.as_ref().unwrap_or(message);
         let id = message.get("id").and_then(|v| v.as_str()).unwrap_or("");
         let from = message.get("from").and_then(|v| v.as_str()).unwrap_or("");
         let op_val = message.get("op").unwrap();
@@ -3039,7 +3041,7 @@ ${handleOpMethod}
         // An intrinsic (\`$set\`, \`$new\`, \`$sub\`, …) names its cell, class or
         // function as the last token of \`to\` (\`:val\`, \`:Box\`), relative to us.
         // Its arm is keyed by the pair, op then target: "$set val".
-        let wire_op = op_name.clone();
+        let wire_op = message.get("_entry").and_then(|v| v.as_str()).map(String::from).unwrap_or_else(|| op_name.clone());
         let op_name = bv_op_key(&op_name, message.get("to").and_then(|v| v.as_str()));
         // A request to a lambda's address (\`:g:@0\`) runs the arm that answers it.
         let op_name = match message.get("to").and_then(|v| v.as_str()).map(bv_local_tokens) {

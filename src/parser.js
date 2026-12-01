@@ -2708,8 +2708,28 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   // `class.field <- v`, `C.field <- v`, `C::field <- v`: the receiver's name
   // and the field. After `::` the field is a protected one.
   const atPublicName = () => peek().type === 'AT' && tokens[pos + 1]?.type === 'IDENT';
+  // `c[k] <- v`, `c[k].a <- v`: a chain through a cell's value with an entry in it,
+  // written by its type's `set […]` (src/type_namespaces.js).
+  const indexSetAhead = () => {
+    if (peek().type !== 'IDENT' || tokens[pos + 1]?.type !== 'LBRACKET' || tokens[pos + 1].spaced) return false;
+    let k = pos + 1;
+    while (true) {
+      if (tokens[k]?.type === 'LBRACKET' && !tokens[k].spaced) {
+        let depth = 0;
+        for (; k < tokens.length; k++) {
+          const t = tokens[k].type;
+          if (t === 'LBRACKET') depth++;
+          else if (t === 'RBRACKET' && --depth === 0) break;
+          else if (t === 'NEWLINE' || t === 'BLOCK_SEP' || t === 'EOF') return false;
+        }
+        k++;
+      } else if (tokens[k]?.type === 'DOT' && tokens[k + 1]?.type === 'IDENT') k += 2;
+      else return tokens[k]?.type === 'SET';
+    }
+  };
   const fieldSetAhead = () => {
     if (atBase()) return baseSetAhead();
+    if (indexSetAhead()) return true;
     const at = receiverEnd();
     if (!(at >= 0 && (tokens[at]?.type === 'DOT' || tokens[at]?.type === 'DCOLON') && tokens[at + 1]?.type === 'IDENT')) return false;
     // `x.a.b <- v`: a chain of dotted names on a cell.
@@ -2719,6 +2739,18 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   };
   function parseFieldSet() {
     if (atBase()) return parseBaseSet();
+    if (indexSetAhead()) {
+      const objectName = take().value;
+      const path = [];
+      while (peek().type !== 'SET') {
+        if (peek().type === 'DOT') { take(); path.push(take().value); continue; }
+        take(); // [
+        path.push({ key: parseExpr() });
+        expect('RBRACKET');
+      }
+      takeOp(); // <-
+      return { type: 'IndexSet', objectName, path, value: parseExpr() };
+    }
     const objName = consumeReceiver();
     const isProtected = take().type === 'DCOLON';
     const fieldName = take().value;
@@ -3092,18 +3124,21 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       result = AST.functionCallExpr(result, args);
       if (contentType !== null) { result.contentType = contentType; contentType = null; }
     }
-    // Subscript: expr[0] or expr["key"], the `[` glued to expr.
+    // Subscript: `expr[k]`, the `[` glued to expr. A literal number or text reads an
+    // Object's part; any other key is an expression, read by the receiver's `[]`
+    // (src/type_namespaces.js; notes/bracket-access-2026-11-30.md).
     while (peek().type === 'LBRACKET' && !peek().spaced) {
       consume(); // [
-      const keyTok = take();
-      if (keyTok.type !== 'NUMBER' && keyTok.type !== 'STRING') {
-        throw new Error(`Expected a number or text in '[…]', got ${shownToken(keyTok)}`);
-      }
-      expect('RBRACKET');
-      if (keyTok.type === 'NUMBER') {
-        result = AST.indexExpr(result, { index: keyTok.value });
+      const literal = (peek().type === 'NUMBER' || peek().type === 'STRING') && tokens[pos + 1]?.type === 'RBRACKET';
+      if (literal) {
+        const keyTok = take();
+        expect('RBRACKET');
+        result = keyTok.type === 'NUMBER' ? AST.indexExpr(result, { index: keyTok.value }) : AST.indexExpr(result, { key: keyTok.value });
       } else {
-        result = AST.indexExpr(result, { key: keyTok.value });
+        if (peek().type === 'RBRACKET') throw new Error(`Expected a key in '[…]'`);
+        const key = parseExpr();
+        expect('RBRACKET');
+        result = { ...AST.indexExpr(result), expr: key };
       }
     }
     // Dot-call: expr.method(args), expr.method!(args), or dot-access: expr.property
@@ -5470,6 +5505,54 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     // In a type's block, `set name = …`: the entry read after `set` is the put of `name`.
     let putAt = null;
     let putFrom = -1;
+    // In a type's block, `[k K] = (c) -> …`: the entry `[]`, its key params after the
+    // value's (notes/bracket-access-2026-11-30.md).
+    // In an actor's body, `@[k Text] = { … }` (and `[k Text]`, `#[k Text]`,
+    // `set @[k Text] = (v V) { … }`): the handler of its entries, `c:[k]`, under the
+    // compiler's name `@at__` (`at__`, `#at__`, `@set_at__`), its key params first.
+    let keyAt = null;
+    let keyParams = null;
+    let keyName = null;
+    const markKey = () => {
+      if (keyAt === null || functions.length === keyAt) return;
+      const f = functions[keyAt];
+      if (functions.length !== keyAt + 1 || f?.name !== keyName) {
+        throw new Error(keyName === '[]' ? `'[…]' in a type's block is a function: '[k Key] = (v) -> …'` : `'[…]' in an actor is a handler: '@[k Text] = { … }'`);
+      }
+      const ps = f.params || [];
+      if (keyName === '[]') {
+        if (ps.length < 1) throw new Error(`'[${keyParams.map(q => q.name).join(', ')}]' in a type's block takes the type's value in its parens: '[…] = (v) -> …'`);
+        f.params = [ps[0], ...keyParams, ...ps.slice(1)];
+      } else f.params = [...keyParams, ...ps];
+      keyAt = null;
+    };
+    // Where an actor's entry handler starts: { at: the '[', sigil, put }, else null. A
+    // bare `[k K] = …` is one when a function follows (else a list destructure).
+    const actorKeyAhead = () => {
+      if (inTypeBlock || actorBodyDepth < 1) return null;
+      const t0 = peek().type;
+      if (t0 === 'KEYWORD' && peek().value === 'set' && tokens[pos + 1]?.type === 'AT' && tokens[pos + 2]?.type === 'LBRACKET') return { at: pos + 2, sigil: '@', put: true };
+      if ((t0 === 'AT' || t0 === 'HASH') && tokens[pos + 1]?.type === 'LBRACKET') return { at: pos + 1, sigil: t0 === 'AT' ? '@' : '#', put: false };
+      if (t0 !== 'LBRACKET') return null;
+      let k = pos;
+      let depth = 0;
+      for (; k < tokens.length; k++) {
+        if (tokens[k].type === 'LBRACKET') depth++;
+        else if (tokens[k].type === 'RBRACKET' && --depth === 0) break;
+        else if (tokens[k].type === 'NEWLINE' || tokens[k].type === 'EOF') return null;
+      }
+      if (tokens[k + 1]?.type !== 'EQUALS') return null;
+      const v = tokens[k + 2];
+      if (v?.type === 'LBRACE') return { at: pos, sigil: '', put: false };
+      if (v?.type !== 'LPAREN') return null;
+      let j = k + 2;
+      depth = 0;
+      for (; j < tokens.length; j++) {
+        if (tokens[j].type === 'LPAREN') depth++;
+        else if (tokens[j].type === 'RPAREN' && --depth === 0) break;
+      }
+      return tokens[j + 1]?.type === '->' || tokens[j + 1]?.type === 'LBRACE' ? { at: pos, sigil: '', put: false } : null;
+    };
     const markPut = () => {
       if (putAt === null || functions.length === putAt && pos === putFrom) return;
       const f = functions[putAt];
@@ -5480,6 +5563,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     while (peek().type !== 'EOF') {
       expectStatementEnd(last, () => isEnd() || peek().type === 'DOT' || (peek().type === 'KEYWORD' && peek().value === 'end'));
       last = pos;
+      markKey();
       markPut();
       declCtx = null;
       if (fileNewStop !== null) { stopAtBlankLine = fileNewStop; fileNewStop = null; }
@@ -5495,6 +5579,55 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       // the update operator (`<|`) on a cell of the type calls (src/type_namespaces.js).
       if (inTypeBlock && peek().type === 'KEYWORD' && peek().value === 'update' && tokens[pos + 1]?.type === 'EQUALS') {
         tokens[pos] = { ...tokens[pos], type: 'IDENT' };
+      }
+      // `[k K] = …` / `set [k K] = …`: the brackets read as the entry's name, `[]`.
+      const keyFrom = inTypeBlock && peek().type === 'LBRACKET' ? pos
+        : inTypeBlock && peek().type === 'KEYWORD' && peek().value === 'set' && tokens[pos + 1]?.type === 'LBRACKET' ? pos + 1 : -1;
+      const actorKey = keyFrom < 0 ? actorKeyAhead() : null;
+      if (actorKey) {
+        while (pos <= actorKey.at) take(); // `set`, the sigil, `[`
+        const ks = [];
+        while (peek().type !== 'RBRACKET') {
+          if (ks.length) expect('COMMA');
+          const q = parseOneParam();
+          if (!q) throw new Error(`Expected a key param in '[…]', got ${shownToken(peek())}`);
+          ks.push(q);
+        }
+        if (ks.length !== 1) throw new Error(`'[…]' in an actor takes one key`);
+        if (ks[0].type !== 'Text') throw new Error(`'[${ks[0].name} ${ks[0].type ?? '…'}]': an actor's entry is named by its token, so its key is Text`);
+        const name = actorKey.put ? 'set_at__!' : 'at__';
+        // The handler's name, its sigil kept, read in place of the brackets: `@at__`,
+        // `at__`, `#at__`.
+        const close = take(); // ]
+        const tok = (type, value) => ({ type, value, line: close.line });
+        spliceTokens(pos, actorKey.sigil === '#' ? [tok('HASH_IDENT', name)]
+          : actorKey.sigil === '@' ? [tok('AT', '@'), tok('IDENT', name)] : [tok('IDENT', name)]);
+        keyAt = functions.length;
+        keyParams = ks;
+        keyName = `${actorKey.sigil}${name}`;
+        last = -1;
+        continue;
+      }
+      if (keyFrom >= 0) {
+        const isPut = keyFrom > pos;
+        if (isPut) take(); // 'set'
+        take(); // [
+        const ks = [];
+        while (peek().type !== 'RBRACKET') {
+          if (ks.length) expect('COMMA');
+          const q = parseOneParam();
+          if (!q) throw new Error(`Expected a key param in '[…]', got ${shownToken(peek())}`);
+          ks.push(q);
+        }
+        if (ks.length !== 1) throw new Error(`'[…]' in a type's block takes one key`);
+        tokens[pos] = { ...tokens[pos], type: 'IDENT', value: '[]' };
+        if (tokens[pos + 1]?.type !== 'EQUALS' && !(tokens[pos + 1]?.type === 'LT' && tokens[pos + 2]?.type === 'LT')) throw new Error(`Expected '=' after '[${ks[0].name}]', got ${shownToken(tokens[pos + 1])}`);
+        keyAt = functions.length;
+        keyParams = ks;
+        keyName = '[]';
+        if (isPut) { putAt = functions.length; putFrom = pos; }
+        last = -1;
+        continue;
       }
       if (inTypeBlock && peek().type === 'KEYWORD' && peek().value === 'set' && tokens[pos + 1]?.type === 'IDENT' && tokens[pos + 2]?.type === 'EQUALS') {
         take(); // 'set'

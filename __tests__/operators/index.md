@@ -94,3 +94,45 @@ Person = * {
 - Use `<|` for actor `update`.
 - Keep actor `set`/`update` handlers silent unless the tests for the case show a
   replying form.
+
+## Brackets
+
+`x[k]` reads an entry by its key, which is any expression
+([brackets.test.js](brackets.test.js), [actor_entries.test.js](actor_entries.test.js);
+notes/bracket-access-2026-11-30.md).
+
+A List's entry is its element at an Integer index from 0. Out of range, it reads `null`:
+
+```brevity
+xs *List[Integer] = [10, 20, 30]
+@at = (i Integer) { x Integer | null = xs[i]; return x }
+```
+
+A type declares its `[key]` in its block. The key goes in the brackets, and the type's value in
+the parens. `set [key]` puts an entry, and `c[k] <- v` on a cell writes through it. A chain through
+an entry follows the view-chain rules (`c[k].label`, `c[k].status <- s`). A second key type is
+one more clause, with `<<`:
+
+```brevity
+type Bag(List[Text]) {
+  [i Integer] = (b Bag) -> {
+    xs List[Text] = b
+    x Text | null = xs[i]
+    x
+  }
+  [name Text] << (b Bag) -> "#{name}?"
+  set [i Integer] = (b Bag, v Text) -> {
+    xs List[Text] = b
+    Bag(List.concat(List.take(xs, i), [v], List.from(xs, i + 1)))
+  }
+}
+```
+
+A type with no `[key]` has no subscript (its `as List[…]` isn't read through), and one with no
+`set [key]` is read-only.
+
+An actor answers at its entries' addresses, `c:[k]`. `@[key Text] = { … }` answers `$get` and
+`set @[key Text] = (v V) { … }` answers `$set`. `[key Text]` is protected and `#[key Text]`
+private, like any handler. The token is the key in brackets, so the key is Text, and a key holding
+a colon is quoted (`:'[a:b]'`). From the actor that made it, `c[k]` reads an entry and
+`c[k] <- v` writes one. Subscribing to an entry isn't supported.

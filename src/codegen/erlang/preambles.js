@@ -107,6 +107,27 @@ bv_op_key_(<<"$", _/binary>> = Op, To) ->
     end;
 %% A request to a lambda's address (:g:@0) runs the arm that answers it.
 bv_op_key_(Op, To) -> bv_lambda_op_(<<>>, bv_local_addr_(To), Op).
+%% An entry's address (:[k], :~[k], :#[k]): \`$get\` runs the actor's [...] handler and
+%% \`$set\` its set [...], the key (the token's text) first. Anything else is as it came.
+bv_entry_op_({Op, <<"~[", R/binary>>}, M, P) -> bv_entry_op_(Op, <<"~">>, <<"[", R/binary>>, M, P);
+bv_entry_op_({Op, <<"#[", R/binary>>}, M, P) -> bv_entry_op_(Op, <<"#">>, <<"[", R/binary>>, M, P);
+bv_entry_op_({Op, <<"[", _/binary>> = T}, M, P) -> bv_entry_op_(Op, <<>>, T, M, P);
+bv_entry_op_(OpName, M, P) -> {OpName, M, P}.
+bv_entry_op_(Op, Sigil, T, M, P) when (Op =:= <<"$get">> orelse Op =:= <<"$set">>), byte_size(T) >= 2 ->
+    case binary:last(T) of
+        $] ->
+            Key = binary:part(T, 1, byte_size(T) - 2),
+            Name = case Op of <<"$get">> -> <<"at__">>; _ -> <<"set_at__!">> end,
+            Args = case P of L when is_list(L) -> L; _ -> [] end,
+            Tys = case maps:get(<<"ty">>, M, null) of [T0 | _] when is_list(T0) -> T0; _ -> [] end,
+            {<<Sigil/binary, Name/binary>>, M#{<<"ty">> => [[<<"Text">> | Tys]]}, [Key | Args]};
+        _ -> {{Op, <<Sigil/binary, T/binary>>}, M, P}
+    end;
+bv_entry_op_(Op, Sigil, T, M, P) -> {{Op, <<Sigil/binary, T/binary>>}, M, P}.
+%% An entry's handler that isn't there, or isn't open to the sender: the intrinsic's.
+bv_entry_ex_({error, E}, {Op, _}) when is_binary(E) ->
+    case binary:match(E, <<"at__">>) of nomatch -> {error, E}; _ -> {error, Op} end;
+bv_entry_ex_(R, _) -> R.
 bv_lambda_op_(Class, At, Op) -> case (bv_mod_()):bv_lambda_arm_(Class, At) of nomatch -> Op; A_ -> A_ end.
 %% A to's tokens inside us, as a relative address: :g:@0.
 bv_local_addr_(To) when is_binary(To) ->

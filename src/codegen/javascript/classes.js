@@ -1116,6 +1116,9 @@ function genClass(ctx, actor, exportKw, remotes = null) {
 
   // A class reads its file actor's cells by asking it (src/outer_reads.js).
   const readsOuter = !!actor.name && ctx.readsOuter;
+  // Handlers of entries, `@[k Text] = …` (src/parser.js): answered at `:[k]`.
+  const entryOps = mergedActor.functions.filter(f => /^[@#]?(set_)?at__!?$/.test(f.name)).map(f => wireLabel(f.name));
+  const hasEntries = entryOps.length > 0;
   // The names this actor answers `$get` for, by wire name. A public cell answers
   // anyone, through its own reader; every other name (a protected or private cell,
   // a constant, a param) answers only from inside, and from a class declared in us
@@ -1764,7 +1767,27 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
     this.#dispatch(message);
   }
 
-  async #dispatch(message) {
+  async #dispatch(message) {${hasEntries ? `
+    // An entry's address (\`:[k]\`, \`:~[k]\`): \`$get\` runs the actor's \`[…]\` handler and
+    // \`$set\` its \`set […]\`, the key, the token's text, first.
+    {
+      const _op = typeof message.op === 'string' ? message.op : message.op?.[message.op.length - 1];
+      const _e = _op === '$get' || _op === '$set' ? /^([~#]?)\\[([\\s\\S]*)\\]$/.exec(_bv_local_tokens(message.to).pop() ?? '') : null;
+      if (_e) {
+        // Not one we have, or protected or private and asked from outside: not there.
+        const _entry = _e[1] + (_op === '$get' ? 'at__' : 'set_at__!');
+        const _inside = message.from === '__self' || message.from === '__test' || message.from === '__parent' || message.from === '__child' || message.from === '__inner';
+        if (!${JSON.stringify(entryOps)}.includes(_entry) || (_e[1] !== '' && !_inside)) {
+          const _replyTo = message._replyTo || message.from;
+          (message._route || ((msg) => this.#binding.post(msg)))({ id: message.id, ex: { [_op]: 'unhandled' }, to: _replyTo });
+          return;
+        }
+        const _args = _op === '$set' && Array.isArray(message.op) && Array.isArray(message.op[0]) ? message.op[0] : [];
+        const _tys = Array.isArray(message.ty?.[0]) ? message.ty[0] : _args.length ? null : [];
+        const { to: _to, ...rest } = message;
+        message = { ...rest, op: [[_e[2], ..._args], _entry], ...(_tys ? { ty: [['Text', ..._tys]] } : {}) };
+      }
+    }` : ''}
     const { id } = message;${ext ? `
     // The context a delegated call runs in: an extender's record, or none.
     const _ctx = ${ext.isBlock ? 'message._ctx ?? null' : "'_ctx' in message ? message._ctx : this.#_layerCtx"};` : ''}

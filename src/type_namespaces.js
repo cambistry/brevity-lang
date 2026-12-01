@@ -11,7 +11,9 @@
 // type, `i.label` is `Item.label(i)`, and `i.bump!` is `i <- Item.bump(i)` when the
 // entry takes the type first and returns it. On a plain value neither is a form.
 import { returnShapes, withTailReply } from './return_shapes.js';
-import { isFn } from './type_enc.js';
+import { isFn, isList } from './type_enc.js';
+import { inferType } from './type_infer.js';
+import { typeShown } from './type_shown.js';
 
 // A lambda's body as a function declaration's: its top-level `return` is the reply.
 const asDeclBody = (body) => body.map(st => (st?.type === 'Return' ? { ...st, type: 'Reply' } : st));
@@ -83,6 +85,8 @@ export function hoistTypeNamespaces(program) {
     const entries = new Map();
     const puts = new Map();
     const tag = (shown.replace(/::/g, '_'));
+    // The hoisted name of an entry: `[]`'s is `at__`, which no name written in Brevity is.
+    const hoisted = (name) => (name === '[]' ? 'at__' : name);
     for (const f of ns.functions || []) {
       if (typeof f.name !== 'string' || f.actorDef) throw new Error(`${where[0].toUpperCase()}${where.slice(1)} holds functions only`);
       if (f.name.startsWith('@')) throw new Error(`'${f.name}' in ${where}: a type's functions are reached through the type, so they take no '@': write '${f.name.slice(1)} = …'`);
@@ -91,7 +95,7 @@ export function hoistTypeNamespaces(program) {
       if (f.name.endsWith('.')) throw new Error(`'${f.name}' in ${where}: a type's functions give a value, so none is silent`);
       if (f.put) {
         if (puts.has(f.name)) throw new Error(`'set ${f.name}' in ${where}: '${f.name}' has one set`);
-        puts.set(f.name, { fn: f, name: `${tag}__set_${f.name}` });
+        puts.set(f.name, { fn: f, name: `${tag}__set_${hoisted(f.name)}` });
         continue;
       }
       if (fieldNames.has(f.name)) throw new Error(`'${f.name}' in ${where}: '${shown}' has a field '${f.name}', and a function of the type can't share its name`);
@@ -101,19 +105,26 @@ export function hoistTypeNamespaces(program) {
         entries.get(f.name).clauses.push(f);
         continue;
       }
-      entries.set(f.name, { fn: f, clauses: [f], name: `${tag}__${f.name}` });
+      if (f.name.endsWith('__')) throw new Error(`'${f.name}' in ${where}: a name ending '__' is the compiler's`);
+      entries.set(f.name, { fn: f, clauses: [f], name: `${tag}__${hoisted(f.name)}` });
     }
     // `set name = (v, …) -> T`: the put of the entry `name`, or of the named field `name`.
     for (const [name, p] of puts) {
       const get = entries.get(name);
       const field = (t.fields || []).find(f => f.named && f.name === name);
+      if (name === '[]' && !get) throw new Error(`'set [${p.fn.params?.[1]?.name ?? '…'}]' in ${where}: '${shown}' has no '[…]' for it to put`);
       if (!get && !field) throw new Error(`'set ${name}' in ${where}: '${shown}' has no entry or named field '${name}' for it to put`);
-      if (get && (get.fn.params || []).length !== 1) throw new Error(`'set ${name}' in ${where}: its get, '${name}', takes one param, the type's value`);
+      // `[]`'s get takes the value and the key; its put, the value, the key and what is set.
+      const keys = name === '[]' ? 1 : 0;
+      if (get && get.clauses.some(c => (c.params || []).length !== 1 + keys)) {
+        throw new Error(keys ? `'set []' in ${where}: its get, '[…]', takes the type's value and its key` : `'set ${name}' in ${where}: its get, '${name}', takes one param, the type's value`);
+      }
       const ps = p.fn.params || [];
       // An untyped param of a declared function reads as Anything.
       const untyped = ps[0]?.type == null || ps[0].type === 'Anything';
-      if (ps.length < 2 || ps[0].rest || ps[0].positional === false || (!untyped && ps[0].type !== shown)) {
-        throw new Error(`'set ${name}' in ${where} takes the type's value, then what is set: '(v, …) -> ${shown}'`);
+      if (ps.length < 2 + keys || ps[0].rest || ps[0].positional === false || (!untyped && ps[0].type !== shown)) {
+        throw new Error(keys ? `'set [${ps[1]?.name ?? '…'}]' in ${where} takes the type's value, then what is set: 'set [k K] = (v, x X) -> ${shown}'`
+          : `'set ${name}' in ${where} takes the type's value, then what is set: '(v, …) -> ${shown}'`);
       }
       // Its first param is the current value.
       if (untyped) ps[0].type = shown;
@@ -209,7 +220,7 @@ export function lowerTypeNamespaces(program) {
 
   // What follows `<-` fits the put: its params after the current value, as a call's args.
   const checkFits = (put, given, written, name, shown, label = `set ${name}`) => {
-    const rest = put.fn.params.slice(1);
+    const rest = put.fn.params.slice(name === '[]' ? 2 : 1);
     const posParams = rest.filter(q => q.positional !== false);
     const namedParams = rest.filter(q => q.positional === false);
     const posGiven = given.filter(a => a.positional !== false).length;
@@ -337,17 +348,32 @@ export function lowerTypeNamespaces(program) {
     let enc = cellEnc;
     let above = root;
     const links = [];
-    path.forEach((name, i) => {
+    path.forEach((step, i) => {
       // `<|` updates the last part itself, then puts it back: every link is put back.
       const last = mode !== 'update' && i === path.length - 1;
+      // An entry, `[k]`: the type's `[…]` and `set […]`, given the key.
+      const keyed = typeof step === 'object';
+      const name = keyed ? '[]' : step;
       const t = declared.get(enc);
-      if (!t) throw new Error(`'${written}': '${above}' has no parts to write: it isn't a value of a declared type`);
+      if (!t) throw new Error(`'${written}': '${above}' has no ${keyed ? '[…] to write' : 'parts to write'}: it isn't a value of a declared type`);
       const shown = shownOf(t);
       const space = spaceOfEnc(enc);
       const entry = space?.entries.get(name);
       const put = space?.puts.get(name);
-      const field = (t.fields || []).find(f => f.named && f.name === name);
+      const field = keyed ? undefined : (t.fields || []).find(f => f.named && f.name === name);
+      if (keyed && !entry) throw new Error(`'${written}': '${shown}' has no '[…]'`);
+      if (keyed && !put) throw new Error(`'${written}': '${shown}' has no 'set […]', so its entries are read-only`);
       if (!entry && !field) throw new Error(`'${written}': '${shown}' has no view or named field '${name}'`);
+      // The key is read once: a name for it, when it is more than a name or a literal.
+      let key = null;
+      if (keyed) {
+        key = step.key;
+        if (!['Identifier', 'RefRead', 'IntLiteral', 'StringLiteral'].includes(key.type)) {
+          const k = `chain${seq}_key${i}`;
+          stmts.push({ type: 'TypedAssign', name: k, typeNameEnc: step.keyEnc ?? entry.fn.params[1]?.typeEnc, value: key });
+          key = { type: 'Identifier', name: k };
+        }
+      }
       let how;
       if (put) how = 'put';
       else if (last && mode === 'set') {
@@ -364,16 +390,17 @@ export function lowerTypeNamespaces(program) {
         }
         how = 'replace';
       }
-      if (how === 'put' && !last && put.fn.params.length !== 2) throw new Error(`'${written}': 'set ${name}' of '${shown}' takes more than the part, so it ends a chain`);
-      links.push({ name, t, enc, put, entry, how, value: current });
+      if (how === 'put' && !last && put.fn.params.length !== 2 + (keyed ? 1 : 0)) throw new Error(`'${written}': 'set ${name}' of '${shown}' takes more than the part, so it ends a chain`);
+      const keyArgs = keyed ? [key] : [];
+      links.push({ name, t, enc, put, entry, how, value: current, keyArgs });
       if (last) return;
       const partEnc = entry ? givesType(entry) : field.paramTypeEnc;
-      if (partEnc === undefined) throw new Error(`'${written}': '${shown}.${name}' gives no one type, so its parts can't be written`);
+      if (partEnc === undefined) throw new Error(`'${written}': '${shown}${keyed ? '[…]' : `.${name}`}' gives no one type, so its parts can't be written`);
       const part = `chain${seq}_${i}`;
-      stmts.push({ type: 'TypedAssign', name: part, typeNameEnc: partEnc, value: entry ? call(entry, [current]) : { type: 'DotAccessExpr', object: current, property: name } });
+      stmts.push({ type: 'TypedAssign', name: part, typeNameEnc: partEnc, value: entry ? call(entry, [current, ...keyArgs]) : { type: 'DotAccessExpr', object: current, property: name } });
       current = { type: 'Identifier', name: part };
       enc = partEnc;
-      above = `${above}.${name}`;
+      above = keyed ? `${above}[…]` : `${above}.${name}`;
     });
     // `<|`: the last part, updated.
     let next = null;
@@ -384,12 +411,12 @@ export function lowerTypeNamespaces(program) {
     }
     // From the last part up: each new value of the one above it.
     for (let i = links.length - 1; i >= 0; i--) {
-      const { name, t, enc: e, put, entry, how, value } = links[i];
+      const { name, t, enc: e, put, entry, how, value, keyArgs } = links[i];
       const last = mode !== 'update' && i === links.length - 1;
       const args = last ? given : [{ expr: next, positional: true }];
       if (last && how === 'put') checkFits(put, args, written, name, shownOf(t));
       if (last && how === 'replace' && (args.length !== 1 || args[0].positional === false)) throw new Error(`'${written}' writes one value`);
-      const whole = how === 'put' ? call(put, [value, ...callArgs(args)])
+      const whole = how === 'put' ? call(put, [value, ...keyArgs, ...callArgs(args)])
         : how === 'entry' ? call(entry, [value, ...callArgs(args)])
         : { type: 'TypeConstruction', typeName: shownOf(t), typeNameEnc: e, args: [{ type: 'NamedArgsBag', fields: Object.fromEntries((t.fields || []).map(f => [f.name, f.name === name ? args[0].expr : { type: 'DotAccessExpr', object: value, property: f.name }])) }] };
       if (i === 0) { stmts.push({ type: 'SetStatement', name: root, value: whole }); break; }
@@ -401,6 +428,7 @@ export function lowerTypeNamespaces(program) {
   };
 
   const dependencyNames = new Set((program.dependencies || []).filter(d => d.type === 'Dependency').map(d => d.name));
+  const actorNames = new Set(actors.filter(a => a.name).map(a => a.name));
   for (const actor of actors) {
     // `f = File[C](…)`: the File is read and written as a cell of C (lowerFileViews).
     const fileCells = new Map();
@@ -451,6 +479,58 @@ export function lowerTypeNamespaces(program) {
       walk(body, (n) => { for (const k of ['body', 'then', 'else']) if (Array.isArray(n[k])) aliasLists(n[k], null); });
       aliasLists(body, body === actor.initBody || body === actor.constructorBody ? actor : null);
 
+      // `x[k]`: the receiver's `[]`. A List's is its element at an Integer index from 0,
+      // `null` out of range; a declared type's is its `[k K] = …`
+      // (notes/bracket-access-2026-11-30.md). A literal key on anything else reads an
+      // Object's part.
+      // The names that hold an actor this body or its actor made (\`c = C()\`): their
+      // entries are \`c[k]\`, read and written by the actor's \`@[k Text]\` and \`set @[…]\`.
+      const actorVars = new Map();
+      const isActorCtor = (e) => e?.type === 'FunctionCallExpr' && e.callee?.type === 'Identifier' && actorNames.has(e.callee.name);
+      walk([actor.initBody, body], (m) => {
+        if (['StateAssign', 'Assign', 'TypedAssign', 'RefDecl'].includes(m.type) && typeof m.name === 'string' && isActorCtor(m.value)) actorVars.set(m.name, m.value.callee.name);
+      });
+      // The actor's handler for its entries, `@at__` or `@set_at__!`, checked.
+      const entryHandler = (name, handler, written, shown) => {
+        const cls = actors.find(a => a.name === actorVars.get(name));
+        if (cls && !(cls.functions || []).some(f => f.name === `@${handler}`)) throw new Error(`'${written}': '${cls.name}' has no '${shown}'`);
+        return handler;
+      };
+      const entryKey = (key, written) => {
+        const k = inferType(key, values);
+        if (k !== undefined && k !== 'Text' && k !== 'Anything') throw new Error(`'${written}': an actor's entry is named by its token, so its key is Text, and this is ${typeShown(k)}`);
+        return key;
+      };
+      const encOf = (recv) => ((recv?.type === 'Identifier' || recv?.type === 'RefRead')
+        ? (recv.type === 'RefRead' ? cells.get(recv.name) ?? values.get(recv.name) : values.get(recv.name) ?? cells.get(recv.name))
+        : inferType(recv, values));
+      walk(body, (n, parent) => {
+        if (n.type !== 'IndexExpr' || (n.expr === undefined && n.index === null && n.key === null)) return;
+        if (parent?.type === 'SubscribeCall' && parent.target === n) throw new Error(`'sub ${shownSubscript(n)}': subscribing to an entry isn't supported`);
+        const recv = n.object;
+        const key = n.expr ?? (n.index !== null ? { type: 'IntLiteral', value: n.index } : { type: 'StringLiteral', value: n.key });
+        if (recv?.type === 'Identifier' && actorVars.has(recv.name) && !values.has(recv.name)) {
+          replace(n, { type: 'DotCallExpr', object: recv, method: entryHandler(recv.name, 'at__', shownSubscript(n), '@[…]'), args: [{ expr: entryKey(key, shownSubscript(n)), positional: true }] });
+          return;
+        }
+        const enc = encOf(recv);
+        if (isList(enc)) {
+          if (n.expr === undefined && n.index === null) throw new Error(`'${shownSubscript(n)}': a List's '[]' takes an Integer index`);
+          replace(n, { type: 'ListMethodExpr', method: 'at', args: [recv, key] });
+          return;
+        }
+        const t = enc !== undefined ? declared.get(enc) : undefined;
+        if (t) {
+          const entry = spaceOfEnc(enc)?.entries.get('[]');
+          if (!entry) throw new Error(`'${shownSubscript(n)}': '${shownOf(t)}' has no '[…]'`);
+          replace(n, call(entry, [recv, key]));
+          // What a chain reads through it: `c[k].a`.
+          Object.defineProperty(n, 'entryGives', { value: givesType(entry), configurable: true, enumerable: false });
+          return;
+        }
+        if (n.expr !== undefined) throw new Error(`'${shownSubscript(n)}': ${enc === undefined ? 'its receiver' : typeShown(enc)} has no '[]'`);
+      });
+
       // `x.lines` on a cell or value of a type with an entry `lines`: that entry.
       walk(body, (n) => {
         if (!METHOD_EXPRS.has(n.type) || !(n.args?.[0]?.type === 'RefRead' || n.args?.[0]?.type === 'Identifier')) return;
@@ -465,6 +545,7 @@ export function lowerTypeNamespaces(program) {
       // view on the way lowered to its get. Undefined off a cell of a declared type.
       const partOf = (e) => {
         if (e?.type === 'RefRead' && cells.has(e.name)) return declared.has(cells.get(e.name)) ? cells.get(e.name) : undefined;
+        if (e?.type === 'FunctionCallExpr' && e.entryGives !== undefined) return declared.has(e.entryGives) ? e.entryGives : undefined;
         if (e?.type !== 'DotAccessExpr' || typeof e.property !== 'string' || e.property.endsWith('!')) return undefined;
         const enc = partOf(e.object);
         const t = enc !== undefined ? declared.get(enc) : undefined;
@@ -478,6 +559,23 @@ export function lowerTypeNamespaces(program) {
         return field?.paramTypeEnc;
       };
       walk(body, (n, parent) => {
+        // `c[k] <- v`, `c[k].a <- v`: a chain through the cell's value, an entry in it.
+        if (n.type === 'IndexSet' && actorVars.has(n.objectName) && !cells.has(n.objectName) && !values.has(n.objectName)) {
+          const written = `${n.objectName}[…] <- …`;
+          if (n.path.length !== 1 || typeof n.path[0] !== 'object') throw new Error(`'${n.objectName}${n.path.map(p => (typeof p === 'object' ? '[…]' : `.${p}`)).join('')} <- …': an actor's entry is written whole, '${n.objectName}[k] <- v'`);
+          replace(n, { type: 'ExprStatement', expr: { type: 'DotCallExpr', object: { type: 'Identifier', name: n.objectName }, method: entryHandler(n.objectName, 'set_at__!', written, 'set @[…]'), args: [{ expr: entryKey(n.path[0].key, written), positional: true }, { expr: n.value, positional: true }] } });
+          return;
+        }
+        if (n.type === 'IndexSet') {
+          const enc = cells.get(n.objectName) ?? values.get(n.objectName);
+          const written = `${n.objectName}${n.path.map(p => (typeof p === 'object' ? '[…]' : `.${p}`)).join('')} <- …`;
+          if (!cells.has(n.objectName)) throw new Error(`'${written}': '${n.objectName}' is ${values.has(n.objectName) ? 'a value, not a cell' : 'no cell'}, and '<-' writes a cell`);
+          if (!declared.has(enc)) throw new Error(`'${written}': ${typeShown(enc)} has no 'set […]'`);
+          if (!Array.isArray(parent)) throw new Error(`'${written}' is a statement`);
+          const path = n.path.map(p => (typeof p === 'object' ? { ...p, keyEnc: inferType(p.key, values) } : p));
+          chains.push({ list: parent, node: n, stmts: chainWrite({ root: n.objectName, cellEnc: enc, path, given: [{ expr: n.value, positional: true }], mode: 'set', written }) });
+          return;
+        }
         // `x.a.b <- v` on a cell of a type: its statements, spliced in after the walk.
         // `t <| args` on a cell of a type: the cell takes its value updated.
         if ((n.type === 'SetStatement' || n.type === 'ActorSetStatement') && n.updateOp === '<|' && typeof n.name === 'string'
@@ -548,7 +646,7 @@ export function lowerTypeNamespaces(program) {
           }
         }
         // `x.a.b`: a read through each part, on a cell.
-        if ((n.type === 'DotAccessExpr' || n.type === 'DotCallExpr') && n.object?.type === 'DotAccessExpr') {
+        if ((n.type === 'DotAccessExpr' || n.type === 'DotCallExpr') && (n.object?.type === 'DotAccessExpr' || n.object?.entryGives !== undefined)) {
           const member = n.type === 'DotCallExpr' ? n.method : n.property;
           if (typeof member === 'string' && !member.endsWith('!')) {
             const enc = partOf(n.object);
@@ -848,4 +946,10 @@ function walkNested(n, files, ctx) {
     lowerFileViews(n.body, inner, ctx);
   }
   for (const k of ['then', 'else']) if (n[k]) walkNested(n[k], files, ctx);
+}
+
+// A subscript as written, for an error: \`xs[…]\`.
+function shownSubscript(n) {
+  const o = n.object;
+  return `${o?.type === 'Identifier' || o?.type === 'RefRead' ? o.name : '…'}[…]`;
 }

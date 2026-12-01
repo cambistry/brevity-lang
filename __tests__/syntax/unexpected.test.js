@@ -13,14 +13,24 @@ describe('unexpected input', () => {
     expect(() => compileSource('@f = () -> 1\n@g = () -> 2 ` 3\n')).toThrow("Unexpected character '`' (line 2)");
   });
 
-  it('a subscript holds a number or a text, and nothing else is taken', () => {
+  it('a subscript holds a key', () => {
     expect(() => compileSource(`
       @go = {
-        t = "ab"
-        x = t[slug]
+        xs List[Integer] = [1]
+        x Integer = xs[]
         return x
       }
-    `)).toThrow("Expected a number or text in '[…]', got IDENT 'slug'");
+    `)).toThrow("Expected a key in '[…]'");
+  });
+
+  it('a subscript holds one expression, and nothing after it is taken', () => {
+    expect(() => compileSource(`
+      @go = {
+        xs List[Integer] = [1]
+        x Integer = xs[0 1]
+        return x
+      }
+    `)).toThrow("Expected RBRACKET, got NUMBER '1'");
   });
 
   it('a carriage return is whitespace', () => {

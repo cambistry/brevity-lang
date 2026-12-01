@@ -3550,7 +3550,8 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     const methodName = call.method.startsWith('@') ? call.method : '@' + call.method;
     const methods = actorMethodsFlat.get(typeName);
     if (methods.has(methodName)) return;
-    const available = [...methods].map(m => m.replace(/^@/, '')).sort();
+    // Its entries' handlers (`@[k Text]`) are no methods by name.
+    const available = [...methods].map(m => m.replace(/^@/, '')).filter(m => !/^(set_)?at__!?$/.test(m)).sort();
     throw new Error(
       `'${typeName}' has no method '${call.method}' (available: ${available.length ? available.join(', ') : '(none)'})`,
     );

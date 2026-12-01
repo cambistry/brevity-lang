@@ -120,6 +120,11 @@ export function inferType(expr, env) {
     return binaryResultType(expr.op, lt, rt);
   }
 
+  // `xs[k]` on a List, before it is lowered to `at`: its element.
+  if (expr.type === 'IndexExpr' && expr.expr !== undefined) {
+    const recv = inferType(expr.object, env);
+    if (isList(recv)) return listElement(recv);
+  }
   const registry = METHOD_REGISTRY[expr.type];
   const meta = registry?.get(expr.method);
   if (meta) {

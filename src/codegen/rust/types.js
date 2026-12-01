@@ -456,7 +456,35 @@ fn bv_op_key(op: &str, to: Option<&str>) -> String {
 
 // The wire op of an arm key: "$set val" is "$set".
 #[allow(dead_code)]
-fn bv_wire_op(key: &str) -> &str { key.split(' ').next().unwrap_or(key) }`;
+fn bv_wire_op(key: &str) -> &str { key.split(' ').next().unwrap_or(key) }
+
+// A request to an entry's address (\`:[k]\`, \`:~[k]\`, \`:#[k]\`): \`$get\` runs the
+// actor's [...] handler and \`$set\` its set [...], the key (the token's text) first,
+// typed Text. \`_entry\` keeps the intrinsic, for an ex. None for any other request.
+#[allow(dead_code)]
+fn bv_entry_msg(m: &Value) -> Option<Value> {
+    let op = m.get("op")?;
+    let (name, args) = match op {
+        Value::String(s) => (s.as_str(), Vec::new()),
+        Value::Array(a) => (a.last()?.as_str()?, if a.len() > 1 { a[0].as_array().cloned().unwrap_or_default() } else { Vec::new() }),
+        _ => return None,
+    };
+    if name != "$get" && name != "$set" { return None; }
+    let last = bv_local_tokens(m.get("to")?.as_str()?).last().cloned()?;
+    let (sigil, t) = if let Some(r) = last.strip_prefix('~') { ("~", r) } else if let Some(r) = last.strip_prefix('#') { ("#", r) } else { ("", last.as_str()) };
+    let key = t.strip_prefix('[')?.strip_suffix(']')?;
+    let entry = format!("{}{}", sigil, if name == "$get" { "at__" } else { "set_at__!" });
+    let mut out = m.as_object()?.clone();
+    let mut all = vec![json!(key)];
+    all.extend(args);
+    out.insert("op".to_string(), json!([Value::Array(all), entry]));
+    let tys = match m.get("ty") { Some(Value::Array(t)) => t.first().and_then(|x| x.as_array()).cloned().unwrap_or_default(), _ => Vec::new() };
+    let mut ty = vec![json!("Text")];
+    ty.extend(tys);
+    out.insert("ty".to_string(), json!([Value::Array(ty)]));
+    out.insert("_entry".to_string(), json!(name));
+    Some(Value::Object(out))
+}`;
 
 // The tag for a value whose slot is declared as a union or `Anything`: the member
 // the value is, else the value's own kind (a list: each element's). `m` is

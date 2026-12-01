@@ -885,17 +885,14 @@ ${subRegLines.join('\n')}
   }
   if (expr.type === 'ListLiteral') {
     if (expr.elements.length === 0) return 'json!([])';
-    const hasInt = expr.elements.some(e => {
-      const t = inferLiteralType(e.expr ?? e) ?? (e.expr ? inferLiteralType(e.expr) : null);
-      return t === 'Integer';
-    });
+    // Each element is a Value. Not `json!([…])`: it reads an element's leading `{` (a
+    // construction's block) as an object literal.
     const elems = expr.elements.map(e => {
       const raw = genRustExpr(e.expr || e, typeEnv, eCtx);
       const t = inferLiteralType(e.expr ?? e) ?? inferType(e.expr ?? e, typeEnv);
       return toJsonValue(raw, t);
     });
-    if (hasInt) return `Value::Array(vec![${elems.join(', ')}])`;
-    return `json!([${elems.join(', ')}])`;
+    return `Value::Array(vec![${elems.join(', ')}])`;
   }
   if (expr.type === 'DotCallExpr') {
     // Reference-field invocation at expression/statement position: fire-and-
