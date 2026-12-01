@@ -276,7 +276,8 @@ function erlCollectFreeVars(ctx, funcNode) {
 
   if (funcNode.expr) walkExpr(funcNode.expr);
   if (funcNode.body) walkBody(funcNode.body);
-  return [...ids].filter(v => !paramNames.has(v) && !localDefs.has(v) && !ctx.actorFnNames.has(v) && !ctx.stateVarNames.has(v));
+  // An imported function (\`use :ping = S\`) is reached as from the function around it.
+  return [...ids].filter(v => !paramNames.has(v) && !localDefs.has(v) && !ctx.actorFnNames.has(v) && !ctx.stateVarNames.has(v) && !ctx.destructuredMembers?.has(v));
 }
 
 // Check if a lambda references outer refs — these can't be lifted to dispatch handlers

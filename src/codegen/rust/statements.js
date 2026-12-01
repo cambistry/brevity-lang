@@ -377,7 +377,7 @@ function handleTypedAssign_ActorFnCall(s, typeEnv, fnDefs, I, lines, fns) {
         }
       }
       if (bs.type === 'TypedAssign') {
-        blockLines.push(`${I}    let ${rustIdent(bs.name)}: ${rustType(bs.typeNameEnc)} = ${genRustExpr(bs.value, fnTypeEnv)};`);
+        blockLines.push(`${I}    let ${rustIdent(bs.name)}: ${rustType(bs.typeNameEnc)} = ${rustInlineTypedValue(bs, fnTypeEnv, `${I}    `, blockLines)};`);
       } else if (bs.type === 'Assign') {
         blockLines.push(`${I}    let ${rustIdent(bs.name)} = ${genRustExpr(bs.value, fnTypeEnv)};`);
       }
@@ -710,7 +710,7 @@ function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines) {
             // A call on another actor waits for its reply, whose one value takes the bind's type.
             blockLines.push(`${I}    let ${bs.name}: ${rustType(bs.typeNameEnc)} = ${convertFromValue(`BvObject::pack(&(${genRustExpr(bsVal, typeEnv)})).one()`, bs.typeNameEnc)};`);
           } else {
-            blockLines.push(`${I}    let ${bs.name}: ${rustType(bs.typeNameEnc)} = ${genRustExpr(bsVal, typeEnv)};`);
+            blockLines.push(`${I}    let ${bs.name}: ${rustType(bs.typeNameEnc)} = ${rustInlineTypedValue({ ...bs, value: bsVal }, typeEnv, `${I}    `, blockLines)};`);
           }
         } else if (bs.type === 'Assign') {
           const bsVal = substituteCaptures(bs.value, tracked.captures);
@@ -995,6 +995,21 @@ function genRustMemberCallAwait(call, typeEnv, I, lines) {
   lines.push(`${I}};`);
 }
 
+// A typed bind's value in an inlined body. A call to an imported function
+// (\`use :ping = S\`) is a request, which waits for its reply.
+export function rustInlineTypedValue(bs, typeEnv, I, lines) {
+  const v = bs.value;
+  if (v?.type === 'FunctionCallExpr' && v.callee?.type === 'Identifier' && G.ctx.destructuredMembers?.has(v.callee.name)) {
+    // Sent from the scope it's written in: the lambda's, though its body is inlined.
+    const saved = G.ctx.sendFrom;
+    if (hasSendScope(v)) G.ctx.sendFrom = sendFromOf(v);
+    try { genRustMemberCallAwait(v, typeEnv, I, lines); } finally { G.ctx.sendFrom = saved; }
+    G.ctx.needsAwaitNew = true;
+    return convertFromValue('BvObject::pack(&_re).one()', bs.typeNameEnc);
+  }
+  return genRustExpr(v, typeEnv);
+}
+
 function genRustTypedAssign(...args) {
   G.strictConvert = true;
   try { return genRustTypedAssignBody(...args); } finally { G.strictConvert = false; }
@@ -1264,7 +1279,7 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
               if (bs.typeNameEnc === 'Object' && bs.value.type === 'FunctionCallExpr') {
                 blockLines.push(`${I}    let ${bs.name} = ${genRustFnCallExpr(bs.value, typeEnv)};`);
               } else {
-                blockLines.push(`${I}    let ${bs.name}: ${rustType(bs.typeNameEnc)} = ${genRustExpr(bs.value, typeEnv)};`);
+                blockLines.push(`${I}    let ${bs.name}: ${rustType(bs.typeNameEnc)} = ${rustInlineTypedValue(bs, typeEnv, `${I}    `, blockLines)};`);
               }
             } else if (bs.type === 'Assign') {
               const knownType = inferLiteralType(bs.value);
@@ -1598,7 +1613,7 @@ function genRustAssignFnCall(s, typeEnv, sCtx, I, lines, fnDefs, body, mutableVa
             if ((bs.type === 'Assign' || bs.type === 'TypedAssign') && bs.value.type === 'Function') {
               fnLocalFunctions.set(bs.name, { node: bs.value, defIdx: i });
             } else if (bs.type === 'TypedAssign') {
-              let val = genRustExpr(bs.value, typeEnv);
+              let val = rustInlineTypedValue(bs, typeEnv, I, lines);
               if ((bs.typeNameEnc === 'Text' || bs.typeNameEnc === 'Blob') && bs.value.type === 'StringLiteral') val += '.to_string()';
               lines.push(`${I}let ${rustIdent(bs.name)}: ${rustType(bs.typeNameEnc)} = ${val};`);
             } else if (bs.type === 'Assign') {
@@ -1669,7 +1684,7 @@ function genRustAssignFnCall(s, typeEnv, sCtx, I, lines, fnDefs, body, mutableVa
             if ((bs.type === 'Assign' || bs.type === 'TypedAssign') && bs.value.type === 'Function') {
               localFnDefs.set(bs.name, { node: bs.value, defIdx: i });
             } else if (bs.type === 'TypedAssign') {
-              let val = genRustExpr(bs.value, typeEnv);
+              let val = rustInlineTypedValue(bs, typeEnv, I, lines);
               if ((bs.typeNameEnc === 'Text' || bs.typeNameEnc === 'Blob') && bs.value.type === 'StringLiteral') val += '.to_string()';
               lines.push(`${I}let ${rustIdent(bs.name)}: ${rustType(bs.typeNameEnc)} = ${val};`);
             } else if (bs.type === 'Assign') {
@@ -1925,7 +1940,8 @@ function genRustLiftedLambda(s, fnNode, typeEnv, I, lines) {
   if (fnNode.expr) walkForIdents(fnNode.expr);
   // Deduplicate and filter out actor function names (those are self-sends, not captures)
   // An actor's own cells and constants are read where they are, not captured.
-  const uniqueFreeVars = [...new Set(freeVars)].filter(v => !G.ctx.actorFnNames.has(v) && !G.ctx.stateVarNames.has(v));
+  // An imported function (\`use :ping = S\`) is reached as from the function around it.
+  const uniqueFreeVars = [...new Set(freeVars)].filter(v => !G.ctx.actorFnNames.has(v) && !G.ctx.stateVarNames.has(v) && !G.ctx.destructuredMembers?.has(v));
   // Store captures in actor state — resolve through OUTER scope
   // before descending into the lambda body.
   for (const v of uniqueFreeVars) {

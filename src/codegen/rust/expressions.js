@@ -1819,7 +1819,9 @@ function genRustBranchBind(s, typeEnv, indent) {
   const constructsClass = s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && G.ctx.actorInfo?.has(s.value.callee.name);
   const fromChild = s.type === 'TypedAssign' && s.typeNameEnc !== undefined && s.value?.type === 'Identifier'
     && (enclosingNow?.childActorRefs?.has(s.value.name) || enclosingNow?.selfSpawnedRefs?.has(s.value.name));
-  if (s.value?.type === 'DotCallExpr' || s.value?.type === 'DotAccessExpr' || callsLocalFunction || constructsDep || constructsClass || fromChild) {
+  // A call to an imported function (\`use :ping = S\`) is a request, which waits too.
+  const callsImported = s.value?.type === 'FunctionCallExpr' && G.ctx.destructuredMembers?.has(s.value.callee?.name);
+  if (s.value?.type === 'DotCallExpr' || s.value?.type === 'DotAccessExpr' || callsLocalFunction || constructsDep || constructsClass || fromChild || callsImported) {
     // A call waits for its reply, as it does outside a branch.
     const enclosing = G.ctx.enclosingLocals || { childActorRefs: new Map() };
     const code = genRustLocals([s], typeEnv, analyzeFunctions([s], new Set(), typeEnv), findMutableVars([s]), indent, undefined, null, enclosing);
