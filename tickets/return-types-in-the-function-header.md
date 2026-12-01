@@ -27,35 +27,22 @@ clauses may return different types (the function's is their union); a bare `retu
 `!` function is an error unless the type is `self`; `: self` on a function that doesn't write is
 allowed and still checked as not writing; `: Text?` after `investigate-nullable-type-suffix`.
 
-## Blocked
+## Decisions (2026-12-01, the user)
 
-Waits on the user (asked 2026-12-01):
-1. **Lineal bodies** (open in the note): where `: Type` goes in a lineal function. Leaning: not in
-   this ticket; file `return-types-on-lineal-bodies` for it.
-2. **A tail value in an untyped `!` function** (`bump! = { n <- 1; n }`): an error pointing at
-   `: Type`, or discarded silently? Leaning: an error (silent discard is silent acceptance).
+- **Lineal bodies** take no return type in this ticket: `return-types-on-lineal-bodies` decides
+  the spelling.
+- **A tail value in an untyped `!` function** is an error pointing at the type: "'bump!' returns
+  self, so a final value is discarded: declare its type, '(…) : T', to return it".
 
-Done (WIP on `t/return-types-in-the-function-header`):
+## Done so far (WIP on `t/return-types-in-the-function-header`)
+
 - Parser: `parseHeaderReturn` / `withHeaderReturn` (`src/parser.js`) read `(params) : Type` and
-  `: self` after the params of `@f`, `f`, `#f` and lambdas (`parseFunctionLiteral` wraps
-  `parseFunctionLiteralNode`, the header on a `lambdaHeaders` stack). The node gets
-  `declaredReturn` (encoded to `declaredReturnEnc`: `TYPE_KEYS` in `src/parser_types.js`) or
-  `returnsSelf`. `isParenFunctionStart` takes `) :` as a function. `tokens_accounted.test.js`
-  anchors on the edited line.
-- Rules: `settleDeclaredWriter` (`src/writer_body.js`), called by the parser's writer pass: a typed
-  `!` function skips the writer rules, and a bare `return` in it is an error; an untyped or
-  `: self` one keeps them, and `return v` in it is an error ("returns a value, so its header says
-  its type").
+  `: self` for `@f`, `f`, `#f` and lambdas (`lambdaHeaders`); `declaredReturn` → `declaredReturnEnc`
+  (`TYPE_KEYS`, `src/parser_types.js`), or `returnsSelf`. `isParenFunctionStart` takes `) :`.
+- Rules: `settleDeclaredWriter` (`src/writer_body.js`): a typed `!` function skips the writer rules
+  and refuses a bare `return`; an untyped one refuses `return v`.
+- State: js had 543 failures, test scripts with untyped `!` functions returning a value (~60).
 
-State: js has 543 failures, almost all test scripts with an untyped `!` function that returns a
-value (about 60 functions: `bump!`, `@ret!`, `fn!`, `@go!`, `@inc!`, …). Each needs its header
-type (a named reply needs a structure type and a braced body).
-
-Next:
-- Codegen for a typed `!` function on js, erlang, rust: its body isn't settled, so it replies its
-  tail / `return v` like a non-`!` function while still writing.
-- Check every return point against the declared type (return shapes, `src/return_shapes.js`),
-  tail included; the interface's `re` from the declared type.
-- Errors: a type on a silent function; `: self` on a non-writing function settles as a writer
-  body and is still checked as not writing.
-- Migrate the test sources; tests for each rule; notes and docs.
+Next: the tail-value error's message; codegen for typed `!` functions on js, erlang, rust; checking
+every return point against the type; the silent-function error; migrate the test sources; tests;
+notes and docs.

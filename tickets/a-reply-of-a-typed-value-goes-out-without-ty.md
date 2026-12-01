@@ -15,3 +15,8 @@ Decide: a spread of a local annotated `Object` (9 outputs: `structure_literal.te
 its values had at the source: is the reply untyped by right, or does `Object` keep its fields' tags?
 
 Want: the plain cases carry `ty` on every target; the `Object` question answered first.
+
+## Decision (2026-12-01, the user)
+
+A spread of an `Object`-annotated local is tagged by value: an Object keeps each field's tag from
+where it was made, and `Object` only hides them from the compiler.

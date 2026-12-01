@@ -44,14 +44,9 @@ rust.
 ## Blocked
 
 Waits on:
-- `a-call-through-an-actor-s-member-fails` (Queued): `d.c["m"]` lowers to `d.c.at__("m")`, a call
-  through a member, which fails on every target as `d.c.n()` does.
+- `a-call-through-an-actor-s-member-fails` landed (`f451e1f3`): rebase and rerun `d.c["m"]`.
 - `a-reply-of-a-call-goes-out-without-ty` (Exterminate): `return b[0]` (a type's entry, `Text |
   null`) replies with no `ty`; bound first (`x Text | null = b[0]`) it's tagged.
-- The user (asked 2026-12-01): no spelling reads an actor's own protected `[key]` or private
-  `#[key]` from inside (`self::["k"]`, `#["k"]` don't parse; `["k"]` is a list literal). Leaning:
-  test the rest here, file `reading-an-actor-s-own-protected-and-private-entries` for the spelling
-  (one option: inside, `self["k"]` reaches the most private, `self#["k"]` the private).
 
 Done (WIP on `t/a-subscript-works-inline-wherever-a-value-does`; js: 15 of 17 pass, two blocked):
 - `d.c["k"]` parses (`subscripts()` in `src/parser.js`, after every member).
@@ -64,3 +59,8 @@ Done (WIP on `t/a-subscript-works-inline-wherever-a-value-does`; js: 15 of 17 pa
 
 Next: when the blockers land, `git rebase main`, run the two on js, then erlang and rust (not yet
 run), full suite. Also filed from here: `a-list-literal-binds-to-a-scalar-typed-local`.
+
+## Decision (2026-12-01, the user)
+
+Reading an actor's own protected `[key]` and private `#[key]` from inside is
+`reading-an-actor-s-own-protected-and-private-entries`; this ticket tests the rest.

@@ -17,3 +17,11 @@ Runtime protocol messages carry args or values with no `ty`:
 
 Decide: are protocol records and `as` messages exempt from the rule, or tagged like any message
 (their shapes are fixed, so a tag is knowable)? Then fix the rest per the answer.
+
+## Decision (2026-12-01, the user)
+
+Protocol records are exempt: `$extend`'s record, the hydrate and capture acks, and a delegated
+(`as`) message stay untyped, as data. Write the exemption into
+`notes/untyped-messages-are-suspect-2026-11-27.md`. Everything else here is under the rule and
+gets `ty`: the host file service's replies, a template element's `$new` args, `$get` of an
+unknown label.
