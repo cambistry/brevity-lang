@@ -146,6 +146,27 @@ describe('the landing lease', () => {
     expect(originLog()).toBe('Feature: s\nsrc\nstart');
   });
 
+  // The board app can fetch at the moment the station pulls: a pull that fails once is tried
+  // again at the next look.
+  it('is waited for through a pull that fails', async () => {
+    commit(otherBoard, 'landing', lease('there', '2099-01-01T00:00:00.000Z'), 'landing: x');
+    git(otherBoard, 'push', '-q', 'origin', 'kanban');
+    const board = path.join(repo, '.kanban');
+    const lock = path.join(git(board, 'rev-parse', '--absolute-git-dir'), 'index.lock');
+    fs.writeFileSync(lock, '');
+    const said = [];
+    const landing = land('s', { message, test: 'true', repo, log: (m) => said.push(m) });
+    for (let t = 0; t < 200 && !said.includes('the board\'s pull failed; trying again'); t++) await new Promise(r => setTimeout(r, 25));
+    expect(said).toContain('the board\'s pull failed; trying again');
+    fs.rmSync(lock);
+    git(otherBoard, 'rm', '-q', 'landing');
+    git(otherBoard, 'commit', '-qm', 'landing: done x');
+    git(otherBoard, 'push', '-q', 'origin', 'kanban');
+    await landing;
+    git(repo, 'fetch', '-q', 'origin');
+    expect(originLog()).toBe('Feature: s\nsrc\nstart');
+  }, 20000);
+
   it('is taken when it has lapsed', async () => {
     commit(otherBoard, 'landing', lease('there', '2026-01-01T00:00:00.000Z'), 'landing: x');
     git(otherBoard, 'push', '-q', 'origin', 'kanban');

@@ -184,8 +184,19 @@ export async function takeLease(slug, { board = WORKTREE, log = () => {} } = {})
   if (!fs.existsSync(board)) return;
   const { pull, commitAndPush } = on(board);
   let waitingOn = null;
+  // A pull can fail for a moment (the board app fetching at the same time): it's tried again at
+  // the next look, and only one that keeps failing ends the landing.
+  let failed = 0;
   for (let refused = 0; refused < TRIES;) {
-    pull();
+    try {
+      pull();
+      failed = 0;
+    } catch (e) {
+      if (++failed >= TRIES) throw new Error(`${e.message} (${failed} times, waiting for the landing lease)`);
+      log(`the board's pull failed; trying again`);
+      await sleep(pollMs());
+      continue;
+    }
     const held = leaseOf(board);
     if (held && held.station !== stationName({ cwd: board }) && !lapsed(held)) {
       const who = `${held.station}, landing ${held.ticket}`;
