@@ -289,7 +289,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     return node;
   };
   const AST = { ...ASTNodes };
-  for (const k of ['identifier', 'refRead', 'fnRef', 'refArg', 'setStatement', 'actorSetStatement', 'actorFieldSet', 'reply', 'returnNode', 'functionCallExpr']) {
+  for (const k of ['identifier', 'refRead', 'fnRef', 'refArg', 'setStatement', 'actorSetStatement', 'actorFieldSet', 'reply', 'returnNode', 'functionCallExpr', 'implicitReturn', 'exprStatement']) {
     AST[k] = located(ASTNodes[k]);
   }
   // `*a <- v`: the statement built for a name read from a `cellWrite` token writes the cell.
@@ -7417,12 +7417,14 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       for (const s of body) earlyExits(s);
       const last = body[body.length - 1];
       if (last?.type === 'SilentTerminator') return;
+      // The statement keeps the line it was written on.
+      const restate = (expr) => ({ ...ASTNodes.exprStatement(expr), ...(last.loc && { loc: last.loc }) });
       if (last?.type === 'ImplicitReturn') {
-        body[body.length - 1] = AST.exprStatement(last.expr);
+        body[body.length - 1] = restate(last.expr);
       } else if (last?.type === 'Reply' || last?.type === 'Return') {
         const f = last.fields || [];
         if (f.length === 1 && f[0].positional && f[0].expr && !f[0].type) {
-          body[body.length - 1] = AST.exprStatement(f[0].expr);
+          body[body.length - 1] = restate(f[0].expr);
         } else if (f.length > 0) {
           throw new Error(`'${fn.name}' is silent — it can't reply with a value`);
         } else {

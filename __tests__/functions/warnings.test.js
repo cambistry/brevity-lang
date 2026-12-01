@@ -57,4 +57,68 @@ describe('compiler warnings', () => {
     `, { warnings });
     expect(warnings).toEqual([]);
   });
+
+  // A value standing as a statement where nothing takes it does nothing. Effect-free
+  // ones warn: a literal, a name, and lists, texts and operators made of them.
+  it('a pure value before a body\'s last line', () => {
+    const warnings = [];
+    compileSource(`
+      k Integer = 1
+      @g = {
+        1 + 2
+        "x#{k}"
+        k
+        [1, k]
+        4
+      }
+    `, { warnings });
+    const message = 'a value here does nothing: bind it, return it, or remove it';
+    expect(warnings).toEqual([
+      { message, line: 4 },
+      { message, line: 5 },
+      { message, line: 6 },
+      { message, line: 7 },
+    ]);
+  });
+
+  it('a pure value at the end of a silent function, whose last line is no reply', () => {
+    const warnings = [];
+    compileSource(`
+      k Integer = 1
+      @s. = {
+        k
+      }
+    `, { warnings });
+    expect(warnings).toEqual([
+      { message: 'a value here does nothing: bind it, return it, or remove it', line: 4 },
+    ]);
+  });
+
+  it('a pure value in a class\'s block', () => {
+    const warnings = [];
+    compileSource(`
+      C = *{
+        n *Integer = 0
+        "hello"
+      }
+      c = C()
+      @g = 1
+    `, { warnings });
+    expect(warnings).toEqual([
+      { message: 'a value here does nothing: bind it, return it, or remove it', line: 4 },
+    ]);
+  });
+
+  it('none for a call mid-body, run for its effect, or for the reply', () => {
+    const warnings = [];
+    compileSource(`
+      c *Integer = 0
+      @bump! = { c <- c + 1 }
+      @g! = {
+        @bump!()
+        return c
+      }
+    `, { warnings });
+    expect(warnings).toEqual([]);
+  });
 });
