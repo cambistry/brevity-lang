@@ -1,0 +1,42 @@
+---
+created: 2026-12-01
+---
+# A subscript should work inline wherever a value does, on every receiver
+
+Follow-up to `design-bracket-access` (`fd066943`, entry subscriptions `6f2b7393`), from review.
+`__tests__/operators/brackets.test.js` and `actor_entries.test.js` cover the wire well, but the
+inline operator only in its simplest shape: every read is bound first (`x T = c[k]`), every
+receiver is a cell or a file-level actor, plus `c[k] <- v` and one chain (`board[i].label`).
+`dir-of-c-is-a-keyed-collection-of-files` and `board.bv` use `tickets[slug]` in the shapes below.
+
+## Bug
+
+`d.c["k"]`, a subscript after a member, is a parse error: "Expected a line break or ';' after a
+statement, got LBRACKET". Probed 2026-12-01, js:
+
+```brevity
+C = *{ @[key Text] = { return "x" } }
+D = *{ @c = C() }
+d = D()
+@f = { x Text = d.c["k"]; return x }
+```
+
+## Untested
+
+Each compiles on js (probed 2026-12-01); none is run. A runtime test of each, on js, erlang and
+rust:
+
+- **Receivers:** a List value, not a cell (`ys List[Integer] = [1, 2]; ys[0]`); a list literal
+  (`[1, 2][0]`); a call's result (`mk()[1]`); a custom type held as a value, not a cell
+  (`b Bag = Bag(["x"]); b[0]`); an actor in a local (`d = C(); d["k"]`); an actor param
+  (`h = (d C) { d["k"] }`); an actor from another file (`use`); the actor's own entries
+  (`self["k"]`), protected `[key]` and private `#[key]` read from inside.
+- **Positions:** nested (`xs[xs[1]]`); `bag[5] ?? "d"` (why a missing key reads `null`); an
+  operand (`(bag[0] ?? "") + "z"`); returned directly (`() -> bag[0]`); in interpolation
+  (`"#{bag[0]}"`); an argument (`g(bag[1])`); a condition (`if (bag[0] == "a")`); and an actor's
+  entry in the same positions (`"#{c["k"]}"`, `c["k"] ?? "d"`).
+
+Follow `memory/testing.md`: fold the cases into a few scripts, one per describe.
+
+Done when `d.c["k"]` parses and reads the entry, and every case above passes on js, erlang and
+rust.

@@ -1,3 +1,4 @@
 a-service-function-called-in-a-cell-s-initializer-is-sent-as-new
 a-typed-bind-from-a-local-call-in-an-inline-lambda-fails-on-rust
+a-subscript-works-inline-wherever-a-value-does
 dir-of-c-is-a-keyed-collection-of-files
