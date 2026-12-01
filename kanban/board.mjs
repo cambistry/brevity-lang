@@ -2,7 +2,9 @@
 // Terminal kanban board. Tickets and their order live on the kanban branch, checked
 // out as a worktree at .kanban/: each ticket is tickets/<slug>.md, open or finished
 // alike, and lists/<status> holds a column's tickets in order, one slug per line. A
-// ticket's column comes only from the lists; a drop moves no file.
+// ticket's column comes only from the lists; a drop moves no file. A ticket in no list is
+// unfiled: it shows in a column of its own at the far right, there only while one is, and the
+// board never files it itself.
 // Each change (a drop, a new, edited or deleted ticket) is applied to the lists as
 // they are after rebasing onto origin and re-reading lists/, then committed and
 // pushed; so a move made elsewhere since the last read survives.
@@ -20,6 +22,8 @@ const REPO = path.resolve(HERE, '..');
 const WORKTREE = path.join(REPO, '.kanban');
 const TICKETS = path.join(WORKTREE, 'tickets');
 const ORDER_DIR = path.join(WORKTREE, 'lists');
+// The column of tickets in no list. It has no list file: a ticket leaves it when it's put in a list.
+const UNFILED = '(unfiled)';
 const COLUMNS_FILE = path.join(HERE, 'columns');
 const BRANCH = 'kanban';
 const POLL_MS = (Number(process.env.KANBAN_POLL) || 15) * 1000;
@@ -105,8 +109,8 @@ function missingTicket(slug, status) {
 
 // One list per status. The list holding a ticket decides its column and
 // position. A ticket in several lists stays in the first. Tickets in no list
-// go to the top of inbox, newest first. Sets each ticket's `status` to its
-// column, and returns the lists with the unlisted slugs.
+// are unfiled, newest first. Sets each ticket's `status` to its column, and
+// returns the lists with the unlisted slugs.
 function loadLists(tickets) {
   const lists = new Map();
   const files = fs.existsSync(ORDER_DIR) ? fs.readdirSync(ORDER_DIR).filter(f => !f.startsWith('.')).sort() : [];
@@ -125,11 +129,9 @@ function loadLists(tickets) {
   for (const [status, list] of lists) lists.set(status, list.filter(s => homes.get(s) === status));
   for (const [s, status] of homes) tickets.get(s).status = status;
   const unlisted = [...tickets.values()].filter(t => !homes.has(t.slug))
-    .sort((a, b) => a.created.localeCompare(b.created) || b.slug.localeCompare(a.slug));
-  for (const t of unlisted) {
-    if (!lists.has(t.status)) lists.set(t.status, []);
-    lists.get(t.status).unshift(t.slug);
-  }
+    .sort((a, b) => b.created.localeCompare(a.created) || a.slug.localeCompare(b.slug));
+  for (const t of unlisted) t.status = UNFILED;
+  if (unlisted.length) lists.set(UNFILED, unlisted.map(t => t.slug));
   return { lists, unlisted: unlisted.map(t => t.slug) };
 }
 
@@ -211,6 +213,8 @@ function keepView(fn) {
     else S.grab = null;
   }
   if (sel) focusSlug(sel.slug);
+  // The unfiled column goes when its last ticket does.
+  S.col = clamp(S.col, 0, Math.max(0, boardColumns().length - 1));
   return result;
 }
 
@@ -220,13 +224,13 @@ function knownSlugs() {
 
 function unknownColumns() {
   const known = knownSlugs();
-  const extra = [...new Set([...S.tickets.values()].map(t => t.status))].filter(s => !known.has(s)).sort();
+  const extra = [...new Set([...S.tickets.values()].map(t => t.status))].filter(s => !known.has(s) && s !== UNFILED).sort();
   return extra.map(slug => ({ slug, name: `?${slug}` }));
 }
 
-// Configured columns, then any status no column names.
+// Configured columns, then any status no column names, then the unfiled tickets, if any.
 function boardColumns() {
-  return [...S.columns, ...unknownColumns()];
+  return [...S.columns, ...unknownColumns(), ...(members(UNFILED).length ? [{ slug: UNFILED, name: UNFILED }] : [])];
 }
 
 function members(colSlug) {
@@ -290,6 +294,7 @@ function writeOrder() {
   fs.mkdirSync(ORDER_DIR, { recursive: true });
   const writes = [];
   for (const [status, list] of S.lists) {
+    if (status === UNFILED) continue;
     const file = path.join(ORDER_DIR, status);
     const exists = fs.existsSync(file);
     if (!list.length && !exists) continue;
@@ -345,7 +350,8 @@ function moveGrabbed(dc, dr) {
   const cols = boardColumns();
   if (dc) {
     const nc = clamp(S.col + dc, 0, cols.length - 1);
-    if (nc === S.col) return;
+    // A card is filed by putting it in a list; none is put back in no list.
+    if (nc === S.col || cols[nc].slug === UNFILED) return;
     const row = currentRow();
     t.status = cols[nc].slug;
     placeShown(g.slug, t.status, row);
@@ -407,7 +413,7 @@ function startMove() {
 function movePick(typed) {
   const q = typed.toLowerCase();
   return boardColumns()
-    .filter(c => c.name.toLowerCase().startsWith(q) || c.slug.toLowerCase().startsWith(q))
+    .filter(c => c.slug !== UNFILED && (c.name.toLowerCase().startsWith(q) || c.slug.toLowerCase().startsWith(q)))
     .sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()))[0];
 }
 
@@ -872,13 +878,6 @@ function change(apply) {
   });
 }
 
-// Tickets no list holds go on record at the top of their column.
-function adopt(unlisted) {
-  if (!unlisted.length) return;
-  change(() => {}); // reload lists them at the top of their column
-  S.message = unlisted.length === 1 ? `found ${unlisted[0]}.md` : `found ${unlisted.length} tickets`;
-}
-
 const RELOAD_FAILED = 'board: not reloaded: ';
 // Reloads, or leaves the board as it was and says why. Returns the unlisted
 // slugs, or null when the read failed.
@@ -903,7 +902,6 @@ function refreshBoard() {
       S.peek = next ? { slug: next.slug, top: 0 } : null;
     }
     if (S.confirm && !S.tickets.has(S.confirm.slug)) S.confirm = null;
-    adopt(unlisted);
   }
   draw();
 }
@@ -1100,7 +1098,7 @@ function boardText(filter) {
   let out = '';
   for (const c of cols) {
     const m = members(c.slug);
-    out += `## ${c.name} (${c.slug}, ${m.length})\n`;
+    out += `## ${c.name} (${c.slug === UNFILED ? '' : `${c.slug}, `}${m.length})\n`;
     for (const s of m) out += `- ${S.tickets.get(s).title}  [${s}]\n`;
     out += '\n';
   }
@@ -1114,7 +1112,7 @@ function printBoard(filter) {
 // ---------- main ----------
 
 // Imported (by the tests), the board is its model: keys in, lists out, no screen.
-export { S, reload, onKey, enqueue, onDiskChange, refreshBoard, selected, members, splitPane };
+export { S, reload, onKey, enqueue, onDiskChange, refreshBoard, selected, members, splitPane, boardColumns };
 
 const MAIN = process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url));
 const args = MAIN ? process.argv.slice(2) : [];
@@ -1126,8 +1124,7 @@ if (!MAIN) {
 } else if (args[0] === '--watch') {
   watchBoard(args.slice(1));
 } else {
-  const startUnlisted = tryRebuild();
-  if (!startUnlisted) { console.error(S.message); process.exit(1); }
+  if (!tryRebuild()) { console.error(S.message); process.exit(1); }
   if (!fs.existsSync(path.join(WORKTREE, '.git'))) {
     console.error('board: no .kanban worktree. Set up with:\n  git fetch origin kanban\n  git worktree add .kanban kanban');
     process.exit(1);
@@ -1139,7 +1136,6 @@ if (!MAIN) {
   exitRestoring();
   if (!APPLE) out.write(`${ESC}22;0t`); // push the current title
   enterScreen();
-  adopt(startUnlisted);
   onDiskChange(refreshBoard);
   process.stdin.setEncoding('utf8');
   process.stdin.on('data', data => {

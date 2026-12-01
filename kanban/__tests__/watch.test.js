@@ -88,9 +88,9 @@ describe('the board shows changes on disk as they happen', () => {
     await shows('## Inbox (inbox, 0)\n\n## To Do (todo, 2)\n- B  [b]\n- A  [a]\n\n');
   });
 
-  it('a new ticket file, in no list, at the top of Inbox', async () => {
+  it('a new ticket file, in no list, unfiled', async () => {
     ticket('c', 'C');
-    await shows('## Inbox (inbox, 2)\n- C  [c]\n- A  [a]\n\n## To Do (todo, 1)\n- B  [b]\n\n');
+    await shows('## Inbox (inbox, 1)\n- A  [a]\n\n## To Do (todo, 1)\n- B  [b]\n\n## (unfiled) (1)\n- C  [c]\n\n');
   });
 
   it('a ticket retitled', async () => {

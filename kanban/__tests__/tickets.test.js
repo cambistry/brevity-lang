@@ -54,10 +54,43 @@ describe('a ticket\'s column is its list', () => {
     expect(linesOf('review')).toEqual(['a', 'r']);
   });
 
-  it('a ticket in no list is at the top of Inbox', () => {
+});
+
+// A ticket in no list is unfiled: it shows in a column of its own at the far right, there only
+// while one is. The board never files it itself; a drop into a list does, and nothing is put
+// back.
+describe('an unfiled ticket', () => {
+  it('is in the unfiled column, at the far right, and in no list file', async () => {
     ticket('n', 'N');
     board.reload();
-    expect(board.members('inbox')).toEqual(['n']);
+    expect(board.members('(unfiled)')).toEqual(['n']);
+    expect(board.boardColumns().map(c => c.slug)).toEqual(['active', 'review', 'inbox', '(unfiled)']);
+    keys('m', 'r', ' ');
+    await settled();
+    expect(fs.readdirSync(lists).sort()).toEqual(['active', 'review']);
+    expect(board.members('inbox')).toEqual([]);
+  });
+
+  it('with none, there is no unfiled column', () => {
+    expect(board.boardColumns().map(c => c.slug)).toEqual(['active', 'review', 'inbox']);
+  });
+
+  it('is filed by a drop into a column, and the column goes', async () => {
+    ticket('n', 'N');
+    board.reload();
+    keys(RIGHT, RIGHT, RIGHT, 'm', 'i', ' ');
+    await settled();
+    expect(linesOf('inbox')).toEqual(['n']);
+    expect(board.boardColumns().map(c => c.slug)).toEqual(['active', 'review', 'inbox']);
+  });
+
+  it('takes no card carried into it', () => {
+    ticket('n', 'N');
+    board.reload();
+    keys(RIGHT, RIGHT, 'n', 'X', '\r');
+    keys(' ', RIGHT, ' ');
+    expect(board.members('inbox')).toEqual(['x']);
+    expect(board.members('(unfiled)')).toEqual(['n']);
   });
 
   it('a list written as paths reads as slugs, and is written back as slugs', async () => {
