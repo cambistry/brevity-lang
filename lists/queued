@@ -1,3 +1,4 @@
+kanban/tickets/every-keyword-in-every-name-position.md
 kanban/tickets/ref-params-hold-an-address.md
 kanban/tickets/investigate-a-bare-zero-arity-lambda-in-an-untyped-slot.md
 kanban/tickets/find-op-and-re-that-travel-without-ty.md
@@ -7,4 +8,3 @@ kanban/tickets/a-call-with-args-to-a-function-with-no-params-compiles.md
 kanban/tickets/a-service-function-called-in-a-cell-s-initializer-is-sent-as-new.md
 kanban/tickets/a-typed-bind-from-a-local-call-in-an-inline-lambda-fails-on-rust.md
 kanban/tickets/dir-of-c-is-a-keyed-collection-of-files.md
-kanban/tickets/every-keyword-in-every-name-position.md
