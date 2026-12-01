@@ -1,3 +1,4 @@
+add-a-compiler-warning-channel-and-the-warnings-waiting-on
 used-for-accessing-nested-constants
 a-lambda-calling-an-imported-function-fails
 a-call-to-a-local-lambda-takes-its-reply-type
