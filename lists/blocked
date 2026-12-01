@@ -1,2 +1,3 @@
 a-subscript-works-inline-wherever-a-value-does
+keywords-can-t-be-bare-names-inflected-forms-must-work
 keyword-run-fixtures-are-built-from-the-keyword-list
