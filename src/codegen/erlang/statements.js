@@ -702,6 +702,15 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
       genDestructureAssign(ctx, s, typeEnv, stmtCtx, ssaEnv, I, lines, i);
     }
 
+    // An entry's subscribers for this key: its `[…]` handler run again for each.
+    if (s.type === 'EntryReplay') {
+      const dispatchFn = ctx.childStatePrefix ? `child_${ctx.childStatePrefix}_handle_op` : 'handle_op';
+      if (ctx._fnReplayCounter === undefined) ctx._fnReplayCounter = 0;
+      ctx._fnReplayCounter += 1;
+      const key = genExpr(ctx, s.key, typeEnv, stmtCtx);
+      for (const g of s.gets) pushFnReplay(ctx, g, dispatchFn, ctx._fnReplayCounter, I, lines, key);
+    }
+
     if (s.type === 'ExprStatement') {
       if (s.expr?.type === 'SubscribeCall') {
         genSubscribeCallStmt(ctx, s.expr, typeEnv, stmtCtx, I, lines);
@@ -763,42 +772,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
           if (ctx._fnReplayCounter === undefined) ctx._fnReplayCounter = 0;
           ctx._fnReplayCounter += 1;
           const nth = ctx._fnReplayCounter;
-          for (const fnFullName of derivedFns) {
-            const sfx = fnFullName.replace(/[^a-zA-Z0-9]/g, '') + nth;
-            const fnKey = `{cell_subs, ${erlOp(fnFullName)}}`;
-            const selectorBin = erlOp(fnFullName);
-            lines.push(`${I}FnSubs${sfx}_ = case get(${fnKey}) of undefined -> []; FL${sfx}_ -> FL${sfx}_ end,`);
-            // Skip inproc-tagged subs so they aren't accidentally treated
-            // as remote subscribers (which would emit JSON to stdout) —
-            // their notifications are handled separately above.
-            lines.push(`${I}lists:foreach(fun`);
-            lines.push(`${I}    ({inproc, _, _, _}) -> ok;`);
-            lines.push(`${I}    ({FnSubId${sfx}_, FnSubFrom${sfx}_, FnSubArgs${sfx}_, FnSubTy${sfx}_}) ->`);
-            lines.push(`${I}    FnOp${sfx}_ = case FnSubArgs${sfx}_ of null -> ${selectorBin}; _ -> [FnSubArgs${sfx}_, ${selectorBin}] end,`);
-            lines.push(`${I}    FnMsg${sfx}_ = case FnSubTy${sfx}_ of null -> #{<<"id">> => FnSubId${sfx}_, <<"op">> => FnOp${sfx}_}; _ -> #{<<"id">> => FnSubId${sfx}_, <<"op">> => FnOp${sfx}_, <<"ty">> => FnSubTy${sfx}_} end,`);
-            lines.push(`${I}    case ${dispatchFn}(${selectorBin}, FnMsg${sfx}_, FnSubArgs${sfx}_, FnSubId${sfx}_, <<"__parent">>) of`);
-            lines.push(`${I}        {ok, FnRe${sfx}_, FnTy${sfx}_} ->`);
-            lines.push(`${I}            case FnSubFrom${sfx}_ of`);
-            lines.push(`${I}                <<"__parent">> ->`);
-            lines.push(`${I}                    case get({pending_subscribe, FnSubId${sfx}_}) of`);
-            lines.push(`${I}                        FnFun${sfx}_ when is_function(FnFun${sfx}_) -> FnFun${sfx}_(FnRe${sfx}_);`);
-            lines.push(`${I}                        _ -> ok`);
-            lines.push(`${I}                    end;`);
-            lines.push(`${I}                FnSubPid${sfx}_ when is_pid(FnSubPid${sfx}_) ->`);
-            lines.push(`${I}                    FnSubPid${sfx}_ ! {bv_notify, FnSubId${sfx}_, FnRe${sfx}_};`);
-            lines.push(`${I}                _ ->`);
-            lines.push(`${I}                    {FnW${sfx}_, FnWTy${sfx}_} = bv_wrap_reply_(FnRe${sfx}_, case FnTy${sfx}_ of undefined -> null; _ -> FnTy${sfx}_ end),`);
-            // A subscriber from the wire, handed to us by our file actor: told from the address it subscribed to.
-            lines.push(`${I}                    {FnTo${sfx}_, FnAt${sfx}_} = case FnSubFrom${sfx}_ of {wire, WT${sfx}_, WA${sfx}_} -> {WT${sfx}_, WA${sfx}_}; _ -> {FnSubFrom${sfx}_, null} end,`);
-            lines.push(`${I}                    FnResp${sfx}_00 = #{<<"id">> => FnSubId${sfx}_, <<"re">> => FnW${sfx}_, <<"to">> => FnTo${sfx}_},`);
-            lines.push(`${I}                    FnResp${sfx}_0 = case FnAt${sfx}_ of null -> FnResp${sfx}_00; _ -> FnResp${sfx}_00#{<<"from">> => FnAt${sfx}_} end,`);
-            lines.push(`${I}                    FnResp${sfx}_ = case FnWTy${sfx}_ of null -> FnResp${sfx}_0; _ -> FnResp${sfx}_0#{<<"ty">> => FnWTy${sfx}_} end,`);
-            lines.push(`${I}                    io:put_chars([json_encode(bv_reply_from_(FnResp${sfx}_)), $\\n])`);
-            lines.push(`${I}            end;`);
-            lines.push(`${I}        _ -> ok`);
-            lines.push(`${I}    end`);
-            lines.push(`${I}end, FnSubs${sfx}_),`);
-          }
+          for (const fnFullName of derivedFns) pushFnReplay(ctx, fnFullName, dispatchFn, nth, I, lines);
         }
       }
     }
@@ -1635,3 +1609,45 @@ export {
   genErlDefaultValue,
   genErlExprDefault,
 };
+
+// Each subscriber of the function \`fnFullName\` is sent its value again: the function run
+// with the args it subscribed with. With \`keyGuard\` (an Erlang expression), only those whose
+// first arg is it: an entry's subscribers for one key (EntryReplay).
+function pushFnReplay(ctx, fnFullName, dispatchFn, nth, I, lines, keyGuard = null) {
+  // Its sigil kept apart: `@a`, `a` and `#a` are different functions.
+  const sfx = fnFullName.replace(/^@/, 'P').replace(/^#/, 'H').replace(/[^a-zA-Z0-9]/g, '') + nth;
+  const fnKey = `{cell_subs, ${erlOp(fnFullName)}}`;
+  const selectorBin = erlOp(fnFullName);
+  lines.push(`${I}FnSubs${sfx}_ = case get(${fnKey}) of undefined -> []; FL${sfx}_ -> FL${sfx}_ end,`);
+  // Skip inproc-tagged subs so they aren't accidentally treated
+  // as remote subscribers (which would emit JSON to stdout) —
+  // their notifications are handled separately above.
+  lines.push(`${I}lists:foreach(fun`);
+  lines.push(`${I}    ({inproc, _, _, _}) -> ok;`);
+  lines.push(`${I}    ({FnSubId${sfx}_, FnSubFrom${sfx}_, ${keyGuard ? `[FnKey${sfx}_ | _] = ` : ''}FnSubArgs${sfx}_, FnSubTy${sfx}_})${keyGuard ? ` when FnKey${sfx}_ =:= ${keyGuard}` : ''} ->`);
+  lines.push(`${I}    FnOp${sfx}_ = case FnSubArgs${sfx}_ of null -> ${selectorBin}; _ -> [FnSubArgs${sfx}_, ${selectorBin}] end,`);
+  lines.push(`${I}    FnMsg${sfx}_ = case FnSubTy${sfx}_ of null -> #{<<"id">> => FnSubId${sfx}_, <<"op">> => FnOp${sfx}_}; _ -> #{<<"id">> => FnSubId${sfx}_, <<"op">> => FnOp${sfx}_, <<"ty">> => FnSubTy${sfx}_} end,`);
+  lines.push(`${I}    case ${dispatchFn}(${selectorBin}, FnMsg${sfx}_, FnSubArgs${sfx}_, FnSubId${sfx}_, <<"__parent">>) of`);
+  lines.push(`${I}        {ok, FnRe${sfx}_, FnTy${sfx}_} ->`);
+  lines.push(`${I}            case FnSubFrom${sfx}_ of`);
+  lines.push(`${I}                <<"__parent">> ->`);
+  lines.push(`${I}                    case get({pending_subscribe, FnSubId${sfx}_}) of`);
+  lines.push(`${I}                        FnFun${sfx}_ when is_function(FnFun${sfx}_) -> FnFun${sfx}_(FnRe${sfx}_);`);
+  lines.push(`${I}                        _ -> ok`);
+  lines.push(`${I}                    end;`);
+  lines.push(`${I}                FnSubPid${sfx}_ when is_pid(FnSubPid${sfx}_) ->`);
+  lines.push(`${I}                    FnSubPid${sfx}_ ! {bv_notify, FnSubId${sfx}_, FnRe${sfx}_};`);
+  lines.push(`${I}                _ ->`);
+  lines.push(`${I}                    {FnW${sfx}_, FnWTy${sfx}_} = bv_wrap_reply_(FnRe${sfx}_, case FnTy${sfx}_ of undefined -> null; _ -> FnTy${sfx}_ end),`);
+  // A subscriber from the wire, handed to us by our file actor: told from the address it subscribed to.
+  lines.push(`${I}                    {FnTo${sfx}_, FnAt${sfx}_} = case FnSubFrom${sfx}_ of {wire, WT${sfx}_, WA${sfx}_} -> {WT${sfx}_, WA${sfx}_}; _ -> {FnSubFrom${sfx}_, null} end,`);
+  lines.push(`${I}                    FnResp${sfx}_00 = #{<<"id">> => FnSubId${sfx}_, <<"re">> => FnW${sfx}_, <<"to">> => FnTo${sfx}_},`);
+  lines.push(`${I}                    FnResp${sfx}_0 = case FnAt${sfx}_ of null -> FnResp${sfx}_00; _ -> FnResp${sfx}_00#{<<"from">> => FnAt${sfx}_} end,`);
+  lines.push(`${I}                    FnResp${sfx}_ = case FnWTy${sfx}_ of null -> FnResp${sfx}_0; _ -> FnResp${sfx}_0#{<<"ty">> => FnWTy${sfx}_} end,`);
+  lines.push(`${I}                    io:put_chars([json_encode(bv_reply_from_(FnResp${sfx}_)), $\\n])`);
+  lines.push(`${I}            end;`);
+  lines.push(`${I}        _ -> ok`);
+  lines.push(`${I}    end${keyGuard ? ';' : ''}`);
+  if (keyGuard) lines.push(`${I}    (_) -> ok`);
+  lines.push(`${I}end, FnSubs${sfx}_),`);
+}

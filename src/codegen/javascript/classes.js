@@ -792,6 +792,8 @@ function genClass(ctx, actor, exportKw, remotes = null) {
     const isPublic = fn.name.startsWith('@') && !fn.name.startsWith('@@') && !fn.name.startsWith('set@');
     const isPrivate = fn.name.startsWith('#');
     if (!isPublic && !isPrivate) continue;
+    // An entry's subscribers are told only after its `set @[…]` runs (EntryReplay).
+    if (/^[@#]?at__$/.test(fn.name)) continue;
     if (silentFnNames.has(fn.name)) continue;
     for (const refName of capturedRefs(fn)) {
       if (!refCapturedBy.has(refName)) refCapturedBy.set(refName, new Set());
@@ -1772,10 +1774,10 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
     // \`$set\` its \`set […]\`, the key, the token's text, first.
     {
       const _op = typeof message.op === 'string' ? message.op : message.op?.[message.op.length - 1];
-      const _e = _op === '$get' || _op === '$set' ? /^([~#]?)\\[([\\s\\S]*)\\]$/.exec(_bv_local_tokens(message.to).pop() ?? '') : null;
+      const _e = _op === '$get' || _op === '$set' || _op === '$sub' ? /^([~#]?)\\[([\\s\\S]*)\\]$/.exec(_bv_local_tokens(message.to).pop() ?? '') : null;
       if (_e) {
         // Not one we have, or protected or private and asked from outside: not there.
-        const _entry = _e[1] + (_op === '$get' ? 'at__' : 'set_at__!');
+        const _entry = _e[1] + (_op === '$set' ? 'set_at__!' : 'at__');
         const _inside = message.from === '__self' || message.from === '__test' || message.from === '__parent' || message.from === '__child' || message.from === '__inner';
         if (!${JSON.stringify(entryOps)}.includes(_entry) || (_e[1] !== '' && !_inside)) {
           const _replyTo = message._replyTo || message.from;
@@ -1785,7 +1787,10 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
         const _args = _op === '$set' && Array.isArray(message.op) && Array.isArray(message.op[0]) ? message.op[0] : [];
         const _tys = Array.isArray(message.ty?.[0]) ? message.ty[0] : _args.length ? null : [];
         const { to: _to, ...rest } = message;
-        message = { ...rest, op: [[_e[2], ..._args], _entry], ...(_tys ? { ty: [['Text', ..._tys]] } : {}) };
+        // \`$sub\` subscribes to the \`[…]\` handler for this key, and \`set […]\` tells it (EntryReplay).
+        message = _op === '$sub'
+          ? { ...message, op: [[_e[2]], '$sub'], ty: [['Text']], to: ':' + _entry }
+          : { ...rest, op: [[_e[2], ..._args], _entry], ...(_tys ? { ty: [['Text', ..._tys]] } : {}) };
       }
     }` : ''}
     const { id } = message;${ext ? `

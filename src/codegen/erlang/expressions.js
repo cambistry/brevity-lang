@@ -1052,7 +1052,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
 // A path through an actor of a dependency's class (`b.tally.get()`) goes to its
 // runtime address with the member tokens after it.
 export function isOpreAddressed(expr) {
-  return expr?.opre?.address.kind === 'static' || !!expr?.opre?.address.path?.length;
+  return expr?.opre?.address.kind === 'static' || !!expr?.opre?.address.path?.length || !!expr?.opre?.address.entry;
 }
 
 function genErlStaticSend(ctx, expr, typeEnv, sCtx, awaited, argHelpers) {
@@ -1065,8 +1065,11 @@ function genErlStaticSend(ctx, expr, typeEnv, sCtx, awaited, argHelpers) {
   const rootVal = !rootName ? null
     : ctx.localInstanceVars?.has(rootName) ? erlVarName(resolveSSAName(rootName, sCtx?.stmtIdx ?? 0, sCtx?.ssaEnv))
     : genExpr(ctx, root, typeEnv, sCtx);
-  const to = address.kind === 'static' ? erlString(address.wire)
-    : `iolist_to_binary([bv_to_addr_(${rootVal}), ${erlString(':' + joinAddress(address.path))}])`;
+  const base = address.kind === 'static' ? erlString(address.wire)
+    : address.path.length ? `iolist_to_binary([bv_to_addr_(${rootVal}), ${erlString(':' + joinAddress(address.path))}])`
+    : `bv_to_addr_(${rootVal})`;
+  // An actor's entry: the key's token after the address, \`…:[k]\`.
+  const to = address.entry ? `iolist_to_binary([${base}, <<":">>, bv_entry_token_(${genExpr(ctx, address.entry, typeEnv, sCtx)})])` : base;
   const method = erlString(op);
   if (expr.outerCall) {
     const call = erlOuterCall(ctx, expr, positional, named, method, to, argHelpers);

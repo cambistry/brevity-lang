@@ -135,4 +135,12 @@ An actor answers at its entries' addresses, `c:[k]`. `@[key Text] = { … }` ans
 `set @[key Text] = (v V) { … }` answers `$set`. `[key Text]` is protected and `#[key Text]`
 private, like any handler. The token is the key in brackets, so the key is Text, and a key holding
 a colon is quoted (`:'[a:b]'`). From the actor that made it, `c[k]` reads an entry and
-`c[k] <- v` writes one. Subscribing to an entry isn't supported.
+`c[k] <- v` writes one. On an actor reached by its address (a value typed `Actor` or as an
+actor's class), `a[k]` sends `$get` to `…:[k]` and `a[k] <- v` sends `$set` there
+([entry_address.test.js](../cam/entry_address.test.js)).
+
+`$sub` at an entry's address, or `sub c[k], fn` from the actor that made `c`, takes the
+entry now, and again each time the actor's `set @[key]` runs for that key. A change by any
+other path sends nothing ([actor_entry_subscriptions.test.js](actor_entry_subscriptions.test.js)).
+A function can't subscribe to an entry of its param, as it can't to the param. Granting an
+entry to a ref param (`f(*c[k])`) isn't supported.

@@ -1241,6 +1241,8 @@ function genRustChildMethods(allActors) {
       const isPub = fn.name.startsWith('@') && !fn.name.startsWith('@@') && !fn.name.startsWith('set@');
       const isPriv = fn.name.startsWith('#');
       if (!isPub && !isPriv) continue;
+      // An entry's subscribers are told only after its `set @[…]` runs (EntryReplay).
+      if (/^[@#]?at__$/.test(fn.name)) continue;
       if (_childSilent.has(fn.name)) continue;
       for (const refName of capturedRefs(fn)) {
         if (!_childRefCapturedBy.has(refName)) _childRefCapturedBy.set(refName, new Set());

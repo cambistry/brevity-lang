@@ -113,6 +113,15 @@ bv_entry_op_({Op, <<"~[", R/binary>>}, M, P) -> bv_entry_op_(Op, <<"~">>, <<"[",
 bv_entry_op_({Op, <<"#[", R/binary>>}, M, P) -> bv_entry_op_(Op, <<"#">>, <<"[", R/binary>>, M, P);
 bv_entry_op_({Op, <<"[", _/binary>> = T}, M, P) -> bv_entry_op_(Op, <<>>, T, M, P);
 bv_entry_op_(OpName, M, P) -> {OpName, M, P}.
+bv_entry_op_(<<"$sub">>, Sigil, T, M, P) when byte_size(T) >= 2 ->
+    %% \`$sub\`: a subscription to the [...] handler for this key; set [...] tells it.
+    case binary:last(T) of
+        $] ->
+            Key = binary:part(T, 1, byte_size(T) - 2),
+            Name = <<Sigil/binary, "at__">>,
+            {{<<"$sub">>, Name}, M#{<<"op">> => [[Key], <<"$sub">>], <<"ty">> => [[<<"Text">>]]}, [Key]};
+        _ -> {{<<"$sub">>, <<Sigil/binary, T/binary>>}, M, P}
+    end;
 bv_entry_op_(Op, Sigil, T, M, P) when (Op =:= <<"$get">> orelse Op =:= <<"$set">>), byte_size(T) >= 2 ->
     case binary:last(T) of
         $] ->
@@ -124,6 +133,13 @@ bv_entry_op_(Op, Sigil, T, M, P) when (Op =:= <<"$get">> orelse Op =:= <<"$set">
         _ -> {{Op, <<Sigil/binary, T/binary>>}, M, P}
     end;
 bv_entry_op_(Op, Sigil, T, M, P) -> {{Op, <<Sigil/binary, T/binary>>}, M, P}.
+%% An entry's token, the key in brackets, quoted when it holds a colon or starts with '.
+bv_entry_token_(Key) ->
+    T = <<"[", (bv_str(Key))/binary, "]">>,
+    case binary:match(T, <<":">>) of
+        nomatch -> T;
+        _ -> <<"'", (binary:replace(T, <<"'">>, <<"''">>, [global]))/binary, "'">>
+    end.
 %% An entry's handler that isn't there, or isn't open to the sender: the intrinsic's.
 bv_entry_ex_({error, E}, {Op, _}) when is_binary(E) ->
     case binary:match(E, <<"at__">>) of nomatch -> {error, E}; _ -> {error, Op} end;

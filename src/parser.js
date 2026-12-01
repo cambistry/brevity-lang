@@ -3008,6 +3008,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       // Per notes/capability-sigils-2026-05-06.md.
       take(); // *
       const name = take().value;
+      // `*c[k]`: an entry, granted once a ref param holds an address.
+      if (peek().type === 'LBRACKET' && !peek().spaced) throw new Error(`'*${name}[…]': granting an entry to a ref param isn't supported`);
       if (!isRef(name)) {
         throw new Error(`Cannot grant write capability — '${name}' is not a ref cell`);
       }
@@ -3081,6 +3083,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       } else if (tok.type === 'KEYWORD' && tok.value === 'catch') {
         result = parseCatchExpr();
       } else if (tok.type === 'AMPERSAND_IDENT') {
+        if (peek().type === 'LBRACKET' && !peek().spaced) throw new Error(`'&${tok.value}[…]': granting an entry to a ref param isn't supported`);
         if (isRef(tok.value)) {
           throw new Error(`Cannot pass ref cell '${tok.value}' with '&${tok.value}' — use '*${tok.value}' to grant write capability`);
         }

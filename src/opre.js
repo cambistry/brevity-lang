@@ -174,6 +174,15 @@ function lowerScope(body, { remotesParsed, isDep, classRoot = () => null, foldab
     const { root, members } = memberPath(call.object);
     const base = staticRoot(root);
     const op = call.method;
+    // An actor's entry (\`c[k]\`, src/type_namespaces.js): the receiver's address with the
+    // key's token after it, sent \`$get\` or \`$set\`.
+    if (call.entryKey) {
+      const name = (call.object?.type === 'Identifier' || call.object?.type === 'RefRead') ? call.object.name : null;
+      const address = base ? { kind: 'static', wire: joinAddress(base.tokens), tokens: base.tokens, dep: base.dep, entry: call.entryKey }
+        : { kind: 'value', ...(name ? { name } : {}), path: [], entry: call.entryKey };
+      call.opre = { address, op: call.entryOp, label: base?.label ?? name };
+      return;
+    }
     if (base) {
       const tokens = [...base.tokens, ...members];
       let doc = null;

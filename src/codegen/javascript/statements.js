@@ -865,7 +865,7 @@ export function genLocals(ctx, body, outerEnv) {
     if (s.type === 'TypedAssign' && ctx.actorNames.has(classNameOf(s.typeNameEnc)))
       ctx.childActorVars.set(s.name, false);
   }
-  const stmts = body.filter(s => s.type === 'Assign' || s.type === 'DestructureAssign' || s.type === 'TypedAssign' || s.type === 'ListDestructure' || s.type === 'StateAssign' || s.type === 'WhileStatement' || s.type === 'RefDecl' || s.type === 'SetStatement' || s.type === 'ActorSetStatement' || s.type === 'ActorFieldSet' || s.type === 'ExprStatement' || s.type === 'LaunchStatement' || (s.type === 'ImplicitReturn' && s.expr?.type === 'IfExpr' && hasBlockBodies(s.expr)) || (s.type === 'ImplicitReturn' && (s.expr?.type === 'CatchExpr' || s.expr?.type === 'LabelInvoke')) || (s.type === 'ImplicitReturn' && s.expr?.type === 'IfExpr' && ifContainsLabelExit(s.expr)));
+  const stmts = body.filter(s => s.type === 'Assign' || s.type === 'DestructureAssign' || s.type === 'TypedAssign' || s.type === 'ListDestructure' || s.type === 'StateAssign' || s.type === 'WhileStatement' || s.type === 'RefDecl' || s.type === 'SetStatement' || s.type === 'ActorSetStatement' || s.type === 'ActorFieldSet' || s.type === 'ExprStatement' || s.type === 'EntryReplay' || s.type === 'LaunchStatement' || (s.type === 'ImplicitReturn' && s.expr?.type === 'IfExpr' && hasBlockBodies(s.expr)) || (s.type === 'ImplicitReturn' && (s.expr?.type === 'CatchExpr' || s.expr?.type === 'LabelInvoke')) || (s.type === 'ImplicitReturn' && s.expr?.type === 'IfExpr' && ifContainsLabelExit(s.expr)));
   const result = stmts.map(s => {
     // Value-carrying catch on RHS of (Typed)Assign — emit hoisted local first.
     if ((s.type === 'Assign' || s.type === 'TypedAssign') && s.value?.type === 'CatchExpr' && !s.value.isVoid) {
@@ -912,6 +912,14 @@ export function genLocals(ctx, body, outerEnv) {
         throw new Error(`Cannot set '${s.name}' — only 'ref' variables and actor references support '<-'`);
       }
       return `\n        ${resolved}.value = ${genSetValue(ctx, s)};`;
+    }
+    if (s.type === 'EntryReplay') {
+      // An entry's subscribers for this key: its `[…]` handler run again for each.
+      const key = genExpr(ctx, s.key);
+      return s.gets.map(g => `
+        { const _fnSubs = this.#_cellSubs?.get(${JSON.stringify(wireLabel(g))}); if (_fnSubs) for (const _sub of _fnSubs) if (Array.isArray(_sub.args) && _sub.args[0] === ${key}) {
+          this.#dispatch({ id: _sub.id, op: [_sub.args, ${JSON.stringify(wireLabel(g))}], ty: [['Text']], from: '__parent', _replyTo: _sub.from, _route: _sub.route || ((m) => this.#binding.post(m)) });
+        } }`).join('');
     }
     if (s.type === 'ActorFieldSet') return genActorFieldSet(ctx, s);
     if (s.type === 'ActorSetStatement') return genActorSet(ctx, s);

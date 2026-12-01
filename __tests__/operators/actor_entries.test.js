@@ -128,17 +128,45 @@ describe('an actor\'s entries — compile errors', () => {
     `)).toThrow("'c[…]': 'C' has no '@[…]'");
   });
 
-  it('an entry is not subscribed to', () => {
+  it('a type\'s entry is not subscribed to', () => {
+    expect(() => compileSource(`
+      type Bag(List[Text]) {
+        [i Integer] = (b Bag) -> "x"
+      }
+      bag *Bag = Bag(["a"])
+      seen *Text = ""
+      @go! = {
+        sub bag[0], (v Text) { seen <- v }
+      }
+    `)).toThrow("'sub bag[…]': only an actor's entry is subscribed to");
+  });
+
+  it('an entry is not granted to a ref param', () => {
+    expect(() => compileSource(`
+      C = *{
+        @[key Text] = { return "x" }
+        set @[key Text] = (v Text) { return }
+      }
+      c = C()
+      @go! = {
+        put! = (x *Text) { x <- "y" }
+        put!(*c["k"])
+      }
+    `)).toThrow("'*c[…]': granting an entry to a ref param isn't supported");
+  });
+
+  it('an entry is not granted read-only to a ref param', () => {
     expect(() => compileSource(`
       C = *{
         @[key Text] = { return "x" }
       }
       c = C()
-      seen *Text = ""
-      @go! = {
-        sub c["k"], (v Text) { seen <- v }
+      @go = {
+        get = (x &Text) -> x
+        r Text = get(&c["k"])
+        return r
       }
-    `)).toThrow("'sub c[…]': subscribing to an entry isn't supported");
+    `)).toThrow("'&c[…]': granting an entry to a ref param isn't supported");
   });
 
   it('an actor with no set [key]', () => {

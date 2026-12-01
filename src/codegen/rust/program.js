@@ -314,6 +314,8 @@ ${sourceArms}
     const isPub = fn.name.startsWith('@') && !fn.name.startsWith('@@') && !fn.name.startsWith('set@');
     const isPriv = fn.name.startsWith('#');
     if (!isPub && !isPriv) continue;
+    // An entry's subscribers are told only after its `set @[…]` runs (EntryReplay).
+    if (/^[@#]?at__$/.test(fn.name)) continue;
     if (_silentFns.has(fn.name)) continue;
     for (const refName of capturedRefs(fn)) {
       if (!refCapturedBy.has(refName)) refCapturedBy.set(refName, new Set());
@@ -3252,6 +3254,8 @@ ${(allActors || []).some(a => a.name && G.ctx.actorInfo?.has(a.name)) ? `       
         msg.insert("to".to_string(), json!(to));
         if let Some(t) = ty { msg.insert("ty".to_string(), t); }
         if !to.starts_with(':') {
+            // Sent from the scope that sends it, as every other send names it.
+            msg.insert("from".to_string(), json!(self.call_scope.clone()));
             self.bv_send(Value::Object(msg));
             return self.await_response(&id);
         }

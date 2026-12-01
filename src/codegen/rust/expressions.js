@@ -2222,13 +2222,15 @@ export { genRustDefaulted, positionalIndexes, genRustExpr, genRustIfBranch, genR
 // (`b.tally.get()` is `<b> tally`). `gen` renders the receiver it starts from.
 export function rustOpreTo(expr, gen) {
   const address = expr.opre?.address;
-  if (address?.kind === 'static') return `${JSON.stringify(address.wire)}.to_string()`;
+  // An actor's entry: the key's token after the address, \`…:[k]\`.
+  const entry = (to) => (address?.entry ? `format!("{}:{}", ${to}, bv_opre_quote(&format!("[{}]", ${gen(address.entry)})))` : to);
+  if (address?.kind === 'static') return entry(`${JSON.stringify(address.wire)}.to_string()`);
   let root = expr.object;
   for (let i = 0; i < (address?.path?.length || 0); i++) root = root.object;
   // A value holding an address (a self-return's reply, say) may carry the
   // brackets that mark it as one; `to` is the address itself.
   const held = `bv_addr_to(bv_val((${gen(root)}).clone()).as_str().unwrap_or(""))`;
-  return address?.path?.length ? `format!("{}:{}", ${held}, ${JSON.stringify(joinAddress(address.path))})` : held;
+  return entry(address?.path?.length ? `format!("{}:{}", ${held}, ${JSON.stringify(joinAddress(address.path))})` : held);
 }
 
 // A call into one of this file's classes, by instance. A silent or launched call
@@ -2247,4 +2249,4 @@ function classCall(lc, ref, method, payload, expr) {
 // the member called.
 export const wireOpOf = (expr) => expr.opre?.op ?? memberOp(expr.method);
 
-export const isOpreAddressed = (expr) => expr?.opre?.address.kind === 'static' || !!expr?.opre?.address.path?.length;
+export const isOpreAddressed = (expr) => expr?.opre?.address.kind === 'static' || !!expr?.opre?.address.path?.length || !!expr?.opre?.address.entry;

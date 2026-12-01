@@ -973,6 +973,8 @@ function genChildHandleOp(ctx, actor) {
     const isPub = fn.name.startsWith('@') && !fn.name.startsWith('@@') && !fn.name.startsWith('set@');
     const isPriv = fn.name.startsWith('#');
     if (!isPub && !isPriv) continue;
+    // An entry's subscribers are told only after its `set @[…]` runs (EntryReplay).
+    if (/^[@#]?at__$/.test(fn.name)) continue;
     if (silentFnNames.has(fn.name)) continue;
     for (const refName of capturedRefs(fn)) {
       if (!refCapturedBy.has(refName)) refCapturedBy.set(refName, new Set());
@@ -1506,6 +1508,8 @@ function genProgram(ctx, actor, allActors, options = {}) {
     const isPub = fn.name.startsWith('@') && !fn.name.startsWith('@@') && !fn.name.startsWith('set@');
     const isPriv = fn.name.startsWith('#');
     if (!isPub && !isPriv) continue;
+    // An entry's subscribers are told only after its `set @[…]` runs (EntryReplay).
+    if (/^[@#]?at__$/.test(fn.name)) continue;
     if (silentFnNames.has(fn.name)) continue;
     for (const refName of capturedRefs(fn)) {
       if (!refCapturedBy.has(refName)) refCapturedBy.set(refName, new Set());

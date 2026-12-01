@@ -162,6 +162,20 @@ describe('readonly param — a function can\'t subscribe to its param', () => {
       }
     `)).toThrow(/'n' is a param of 'watch', and a function can't subscribe to its param/);
   });
+
+  it('a member of an actor it takes', () => {
+    expect(() => compileSource(`
+      last *Integer = 0
+      @watch. = (a Actor) { sub a.val, (v Integer) { last <- v } }
+    `)).toThrow(/'a' is a param of '@watch.', and a function can't subscribe to its param/);
+  });
+
+  it('an entry of an actor it takes', () => {
+    expect(() => compileSource(`
+      last *Text = ""
+      @watch. = (a Actor, k Text) { sub a[k], (v Text) { last <- v } }
+    `)).toThrow(/'a' is a param of '@watch.', and a function can't subscribe to its param/);
+  });
 });
 
 // ── Writes are rejected ──────────────────────────────────────────────────────

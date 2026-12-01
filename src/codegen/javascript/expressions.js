@@ -1104,12 +1104,15 @@ export function genExpr(ctx, expr) {
     // file actor makes it (`#out`).
     // A path through an actor of a dependency's class (`b.tally.get()`) goes to its
     // runtime address with the member tokens after it.
-    if (expr.opre?.address.kind === 'static' || expr.opre?.address.path?.length) {
+    if (expr.opre?.address.kind === 'static' || expr.opre?.address.path?.length || expr.opre?.address.entry) {
       const { address, op: wireOp } = expr.opre;
       const positional = expr.args.filter(a => a.positional);
       const named = expr.args.filter(a => !a.positional);
-      const to = address.kind === 'static' ? JSON.stringify(address.wire)
-        : `(_opre_unbracket(${genExpr(ctx, opreRoot(expr))}) + ${JSON.stringify(':' + joinAddress(address.path))})`;
+      const base = address.kind === 'static' ? JSON.stringify(address.wire)
+        : address.path.length ? `(_opre_unbracket(${genExpr(ctx, opreRoot(expr))}) + ${JSON.stringify(':' + joinAddress(address.path))})`
+        : `_opre_unbracket(${genExpr(ctx, opreRoot(expr))})`;
+      // An actor's entry: the key's token after the address, \`…:[k]\`.
+      const to = address.entry ? `(${base} + ':' + _opre_quote('[' + ${genExpr(ctx, address.entry)} + ']'))` : base;
       const method = JSON.stringify(wireOp);
       const send = (op, ty) => {
         if (expr.method.endsWith('.') || expr.launched) return `this.#fire(${op}, ${to}${sendTail(expr, ty)})`;

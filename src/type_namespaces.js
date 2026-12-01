@@ -429,6 +429,17 @@ export function lowerTypeNamespaces(program) {
 
   const dependencyNames = new Set((program.dependencies || []).filter(d => d.type === 'Dependency').map(d => d.name));
   const actorNames = new Set(actors.filter(a => a.name).map(a => a.name));
+  // An actor's `set @[key]` tells its entry's subscribers the entry read again, after
+  // its body: those of each `[…]` handler it has, for the key it ran for.
+  for (const actor of actors) {
+    const gets = (actor.functions || []).filter(f => /^[@#]?at__$/.test(f.name)).map(f => f.name);
+    for (const f of actor.functions || []) {
+      if (f.name !== '@set_at__!' || !gets.length || !Array.isArray(f.body)) continue;
+      // Before the body's reply, the `!`'s self.
+      const at = ['Reply', 'Return'].includes(f.body[f.body.length - 1]?.type) ? f.body.length - 1 : f.body.length;
+      f.body.splice(at, 0, { type: 'EntryReplay', key: { type: 'Identifier', name: f.params[0].name }, gets });
+    }
+  }
   for (const actor of actors) {
     // `f = File[C](…)`: the File is read and written as a cell of C (lowerFileViews).
     const fileCells = new Map();
@@ -496,6 +507,11 @@ export function lowerTypeNamespaces(program) {
         if (cls && !(cls.functions || []).some(f => f.name === `@${handler}`)) throw new Error(`'${written}': '${cls.name}' has no '${shown}'`);
         return handler;
       };
+      // A name holding an actor this one didn't make: a dependency, or a value or cell
+      // typed as an actor's class.
+      const heldActor = (name) => !actorVars.has(name) && (
+        (dependencyNames.has(name) && !values.has(name) && !cells.has(name))
+        || [values.get(name), cells.get(name)].some(e => typeof e === 'string' && (e === 'Actor' || (e.startsWith(':') && actorNames.has(e.slice(1))))));
       const entryKey = (key, written) => {
         const k = inferType(key, values);
         if (k !== undefined && k !== 'Text' && k !== 'Anything') throw new Error(`'${written}': an actor's entry is named by its token, so its key is Text, and this is ${typeShown(k)}`);
@@ -506,13 +522,34 @@ export function lowerTypeNamespaces(program) {
         : inferType(recv, values));
       walk(body, (n, parent) => {
         if (n.type !== 'IndexExpr' || (n.expr === undefined && n.index === null && n.key === null)) return;
-        if (parent?.type === 'SubscribeCall' && parent.target === n) throw new Error(`'sub ${shownSubscript(n)}': subscribing to an entry isn't supported`);
         const recv = n.object;
         const key = n.expr ?? (n.index !== null ? { type: 'IntLiteral', value: n.index } : { type: 'StringLiteral', value: n.key });
+        // An actor reached by its address, a dependency or a value typed as an actor: its
+        // entry's address is its own with the key's token after it, \`…:[k]\`, and a read
+        // sends \`$get\` there (src/opre.js, \`entry\`).
+        if (recv?.type === 'Identifier' && heldActor(recv.name) && !(parent?.type === 'SubscribeCall' && parent.target === n)) {
+          replace(n, { type: 'DotCallExpr', object: recv, method: 'at__', args: [], entryKey: entryKey(key, shownSubscript(n)), entryOp: '$get' });
+          return;
+        }
         if (recv?.type === 'Identifier' && actorVars.has(recv.name) && !values.has(recv.name)) {
+          // `sub c[k], fn`: a subscription to the actor's `[…]` handler, with the key.
+          if (parent?.type === 'SubscribeCall' && parent.target === n) {
+            parent.args = [{ expr: entryKey(key, `sub ${shownSubscript(n)}`), typeName: null, positional: true }];
+            replace(n, { type: 'DotAccessExpr', object: recv, property: entryHandler(recv.name, 'at__', `sub ${shownSubscript(n)}`, '@[…]') });
+            return;
+          }
           replace(n, { type: 'DotCallExpr', object: recv, method: entryHandler(recv.name, 'at__', shownSubscript(n), '@[…]'), args: [{ expr: entryKey(key, shownSubscript(n)), positional: true }] });
           return;
         }
+        // `sub a[k]` on an actor held as a value: a subscription to its `[…]` handler,
+        // which validation judges as it judges `sub a.val` (a param's is refused).
+        if (recv?.type === 'Identifier' && heldActor(recv.name) && parent?.type === 'SubscribeCall' && parent.target === n) {
+          parent.args = [{ expr: entryKey(key, `sub ${shownSubscript(n)}`), typeName: null, positional: true }];
+          replace(n, { type: 'DotAccessExpr', object: recv, property: 'at__' });
+          return;
+        }
+        // A type's entry is a value's part, not an address: there is nothing to subscribe to.
+        if (parent?.type === 'SubscribeCall' && parent.target === n) throw new Error(`'sub ${shownSubscript(n)}': only an actor's entry is subscribed to`);
         const enc = encOf(recv);
         if (isList(enc)) {
           if (n.expr === undefined && n.index === null) throw new Error(`'${shownSubscript(n)}': a List's '[]' takes an Integer index`);
@@ -560,6 +597,12 @@ export function lowerTypeNamespaces(program) {
       };
       walk(body, (n, parent) => {
         // `c[k] <- v`, `c[k].a <- v`: a chain through the cell's value, an entry in it.
+        if (n.type === 'IndexSet' && heldActor(n.objectName)) {
+          const written = `${n.objectName}[…] <- …`;
+          if (n.path.length !== 1 || typeof n.path[0] !== 'object') throw new Error(`'${n.objectName}${n.path.map(p => (typeof p === 'object' ? '[…]' : `.${p}`)).join('')} <- …': an actor's entry is written whole, '${n.objectName}[k] <- v'`);
+          replace(n, { type: 'ExprStatement', expr: { type: 'DotCallExpr', object: { type: 'Identifier', name: n.objectName }, method: 'set_at__!', args: [{ expr: n.value, positional: true }], entryKey: entryKey(n.path[0].key, written), entryOp: '$set' } });
+          return;
+        }
         if (n.type === 'IndexSet' && actorVars.has(n.objectName) && !cells.has(n.objectName) && !values.has(n.objectName)) {
           const written = `${n.objectName}[…] <- …`;
           if (n.path.length !== 1 || typeof n.path[0] !== 'object') throw new Error(`'${n.objectName}${n.path.map(p => (typeof p === 'object' ? '[…]' : `.${p}`)).join('')} <- …': an actor's entry is written whole, '${n.objectName}[k] <- v'`);

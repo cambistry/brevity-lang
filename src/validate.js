@@ -35,9 +35,16 @@ import { lowerBareCalls, lowerBareMemberCalls } from './bare_calls.js';
 import { lowerRemoteCalls, resolveLoweredCall, receiverDoc, receiverLabel, remoteMember } from './opre.js';
 
 
+// The name a subscription's target starts from: \`a\` in \`sub a\`, \`sub a.val\`, \`sub a[k]\`.
+function subscribeRoot(t) {
+  while (t?.type === 'DotAccessExpr' || t?.type === 'IndexExpr') t = t.object;
+  return (t?.type === 'RefRead' || t?.type === 'Identifier' || t?.type === 'RefArg') ? t.name : null;
+}
+
 // Only a class subscribes to its param: it does so once, when it's made, and
 // the subscription lives as long as it does. A function's call ends, so
-// nothing would own the subscription; until that's designed, it's refused.
+// nothing would own the subscription; until that's designed, it's refused,
+// for the param itself and for its members and entries alike.
 function checkParamSubscribes(ast) {
   const visit = (node, fn, name) => {
     if (Array.isArray(node)) { node.forEach(n => visit(n, fn)); return; }
@@ -50,9 +57,9 @@ function checkParamSubscribes(ast) {
       visit(node.value, fn, node.name);
       return;
     }
-    if (node.type === 'SubscribeCall' && fn && node.target?.type === 'Identifier' && fn.params.has(node.target.name)) {
+    if (node.type === 'SubscribeCall' && fn && fn.params.has(subscribeRoot(node.target))) {
       const where = fn.name ? `'${fn.name}'` : 'a function';
-      throw new Error(`'${node.target.name}' is a param of ${where}, and a function can't subscribe to its param — take it as a class param and subscribe in the class`);
+      throw new Error(`'${subscribeRoot(node.target)}' is a param of ${where}, and a function can't subscribe to its param — take it as a class param and subscribe in the class`);
     }
     for (const [k, v] of Object.entries(node)) {
       if (k === 'loc') continue;
@@ -166,8 +173,7 @@ function checkOwnCellSubscriptions(ast) {
       const walk = (n) => {
         if (!n || typeof n !== 'object') return;
         if (Array.isArray(n)) { n.forEach(walk); return; }
-        const t = n.type === 'SubscribeCall' ? n.target : null;
-        const name = (t?.type === 'RefRead' || t?.type === 'Identifier' || t?.type === 'RefArg') ? t.name : null;
+        const name = n.type === 'SubscribeCall' ? subscribeRoot(n.target) : null;
         if (name && own.has(name)) {
           const where = fn.name.startsWith('__') ? 'this function' : `'${fn.name}'`;
           throw new Error(`Cannot subscribe to '${name}', a cell ${where} declares: each write to it happens while ${where} runs, so act on the value where it's written`);
