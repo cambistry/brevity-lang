@@ -1124,7 +1124,7 @@ describe('subclasses — ^ forms — compilation', () => {
   });
 
   // Skipped until name resolution: undeclared names in an expression aren't caught yet.
-  it.skip('a chain of names whose head is not a class, or a value, is an error', () => {
+  it('a chain of names whose head is not a class, or a value, is an error', () => {
     expect(() => compileSource(`
       D = Nope ^ Other
       @test = () -> 1

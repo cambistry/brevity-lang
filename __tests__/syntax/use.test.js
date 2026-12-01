@@ -62,17 +62,16 @@ describe('use', () => {
     );
   });
 
-  // Each instance's call comes from that instance, not from the file.
-  // TODO: every target relays an instance's outgoing call through the file actor,
-  // which makes it as its own, so `from` is the file's. Unskip once instances call
-  // out from their own address.
-  it.skip('instances built by `new =` call it, each from its own address', async () => {
+  // Each instance's call comes from that instance, not from the file: its \`from\` is the
+  // scope it's sent from, its own function's (notes/from-names-the-sending-scope-2026-11-29.md),
+  // and each numbers its own sends.
+  it('instances built by `new =` call it, each from its own address', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'make', from: 'c' } },
-      { output: { id: '1', op: 'n', to: 'Svc', from: ':1' } },
-      { input: { id: '1', re: [10], ty: ['Integer'], from: 'Svc', to: ':1' } },
-      { output: { id: '2', op: 'n', to: 'Svc', from: ':2' } },
-      { input: { id: '2', re: [20], ty: ['Integer'], from: 'Svc', to: ':2' } },
+      { output: { id: '1', op: 'n', to: './svc', from: ':1:ask' } },
+      { input: { id: '1', re: [10], ty: ['Integer'], from: './svc', to: ':1:ask' } },
+      { output: { id: '1', op: 'n', to: './svc', from: ':2:ask' } },
+      { input: { id: '1', re: [20], ty: ['Integer'], from: './svc', to: ':2:ask' } },
       { output: { id: '1', re: [33], ty: ['Integer'], to: 'c' } },
     );
   });
