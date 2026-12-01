@@ -102,6 +102,26 @@ describe('a claimed card', () => {
     expect(out).toBe('## Active (active, 3)\n* A  [a] [stud]\n- B  [b] [pro3(1)]\n- C  [c] [pro3]\n\n## Queued (queued, 0)\n\n');
   });
 
+  // A long title is cut to make room: the handle always ends the card, in its colour.
+  it('keeps its handle whole however long its title', () => {
+    ticket('d', 'A title long enough to wrap past the two lines a card shows at this width, and on');
+    write(path.join(lists, 'active'), 'a\nb\nc\nd\n');
+    claim('d', 'Annes-MacBook-Air');
+    board.reload();
+    const [first, last] = board.cardsOf('active', 30)[3];
+    expect(first).toBe('- A title long enough to wrap ');
+    expect(last).toBe('  past the two lines a… [air] ');
+    const written = [];
+    const write0 = process.stdout.write;
+    process.stdout.write = (s) => { written.push(String(s)); return true; };
+    try { board.render(); } finally { process.stdout.write = write0; }
+    expect(written.join('')).toContain(`38;5;${colourOf('Annes-MacBook-Air')}mair`);
+  });
+
+  it('with a short title, has its handle after it', () => {
+    expect(board.cardsOf('active', 30)[0]).toEqual(['* A [stud]                    ']);
+  });
+
   it('is said in full in the split pane', () => {
     keys('\x1b[B');
     const plain = board.splitPane(80, 10).map(l => l.replace(SGR, '').trimEnd());

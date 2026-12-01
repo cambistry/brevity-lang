@@ -657,12 +657,21 @@ function renderPeek(W, H) {
 }
 
 // A card is the title on up to two lines: "- " (or another bullet) then a two-space indent,
-// cut with an ellipsis if it still doesn't fit.
-function cardLines(title, width, mark = '- ') {
-  const rows = wrap(title, width - 2);
+// cut with an ellipsis if it still doesn't fit. A tail (a claim's tag) ends the last line
+// whole: the title is cut to make room for it, and on a column too narrow for both, the
+// tail wins.
+function cardLines(title, width, mark = '- ', tail = '') {
+  const rows = wrap(`${title}${tail}`, width - 2);
   const lines = [fit(`${mark}${rows[0]}`, width)];
   if (rows.length > 1) lines.push(fit(`  ${rows.slice(1).join(' ')}`, width));
-  return lines;
+  if (!tail || lines.at(-1).trimEnd().endsWith(tail)) return lines;
+  // The title's own rows, the last cut to leave room for the tail after it.
+  const own = wrap(title, width - 2);
+  const room = width - 2 - [...tail].length;
+  const rest = [...own.slice(1).join(' ')];
+  const cut = rest.length > room ? `${rest.slice(0, room - 1).join('').trimEnd()}…` : rest.join('');
+  const last = own.length > 1 && room > 0 ? `${cut}${tail}` : tail.trimStart();
+  return [fit(`${mark}${own[0]}`, width), fit(`  ${last}`, width)];
 }
 
 // Board geometry for the current terminal size. In split mode the board
@@ -704,7 +713,7 @@ function splitPane(W, height) {
 function cardsOf(colSlug, cw) {
   return visible(colSlug).map(slug => {
     const tag = claimTag(slug);
-    return tag ? cardLines(`${S.tickets.get(slug).title}${tag.text}`, cw, tag.own ? '* ' : '- ') : cardLines(S.tickets.get(slug).title, cw);
+    return tag ? cardLines(S.tickets.get(slug).title, cw, tag.own ? '* ' : '- ', tag.text) : cardLines(S.tickets.get(slug).title, cw);
   });
 }
 
@@ -792,7 +801,7 @@ function render() {
       const last = cards[k].length - 1;
       cards[k].forEach((l, j) => {
         let line = `${style}${cs}${l}`;
-        // The handle where it ends the card (cut off by the width, it shows plain).
+        // The handle, where it ends the card.
         const at = tag && j === last ? l.lastIndexOf(` [${tag.handle}]`) : -1;
         if (at >= 0) {
           const end = at + 3 + tag.handle.length;
@@ -1232,7 +1241,7 @@ function printBoard(filter) {
 // ---------- main ----------
 
 // Imported (by the tests), the board is its model: keys in, lists out, no screen.
-export { S, reload, onKey, enqueue, onDiskChange, refreshBoard, selected, members, splitPane, boardColumns, claimTag };
+export { S, reload, onKey, enqueue, onDiskChange, refreshBoard, selected, members, splitPane, boardColumns, claimTag, cardsOf, render };
 
 const MAIN = process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url));
 const args = MAIN ? process.argv.slice(2) : [];
