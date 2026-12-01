@@ -15,3 +15,4 @@ a-board-reload-wait-times-out-under-load
 stations-land-one-at-a-time-under-a-landing-lease
 a-service-function-called-in-a-cell-s-initializer-is-sent-as-new
 a-typed-bind-from-a-local-call-in-an-inline-lambda-fails-on-rust
+a-call-through-an-actor-s-member-fails
