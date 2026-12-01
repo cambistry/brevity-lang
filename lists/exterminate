@@ -1,10 +1,4 @@
-a-pull-that-fails-while-waiting-for-the-lease-ends-the-landing
 fix-a-drop-test-fails-intermittently-in-a-full-board-run
 as-before-null-coalesce-and-in-parens
-a-reply-of-a-call-goes-out-without-ty
-a-closure-s-reply-goes-out-without-ty
 a-reply-of-a-typed-value-goes-out-without-ty
-a-layer-s-cell-traffic-goes-without-ty
 protocol-messages-travel-without-ty
-a-remote-call-s-args-go-without-ty
-rust-can-t-read-a-child-actor-s-public-cell

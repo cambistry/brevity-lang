@@ -1,10 +1,5 @@
-npm-run-test-browser-and-address-any-failures
-paths-to-actors-work-with-or-without-language-extension
-an-element-s-address-reply-is-typed-and-a-hole-read-while-waiting-is-tested
 review-a-missing-key-reads-null
 board-bv-s-file-parts-should-use-file-and-dir-views
 make-kanban-speculative-board-bv-compile-and-run
 design-a-view-type-passed-to-a-parameter
 files-as-addressed-values-dir-and-file
-comments-and-test-titles-use-current-opre-addresses
-prefer-use-svc-fn-to-use-fn-svc-in-test-suite-for-single
