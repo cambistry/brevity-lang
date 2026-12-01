@@ -1,5 +1,3 @@
-kanban/tickets/a-service-function-called-in-a-cell-s-initializer-is-sent-as-new.md
-kanban/tickets/a-call-with-args-to-a-function-with-no-params-compiles.md
 kanban/tickets/a-typed-bind-from-a-local-call-in-an-inline-lambda-fails-on-rust.md
 kanban/tickets/design-a-public-class-as-a-template-tag.md
 kanban/tickets/design-a-remote-caller-s-actor-for-a-param-typed-as-a-class.md
