@@ -14,3 +14,4 @@ keywords-can-t-be-bare-names-inflected-forms-must-work
 design-a-public-class-as-a-template-tag
 a-call-to-a-local-lambda-takes-its-reply-type
 investigate-a-bare-zero-arity-lambda-in-an-untyped-slot
+find-op-and-re-that-travel-without-ty
