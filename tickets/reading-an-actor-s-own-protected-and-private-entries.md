@@ -34,8 +34,9 @@ WIP (not on this workstation). Whichever lands second takes the other's work.
 
 - `self["k"]` reads the actor's own `@[key]`; `self["k"] <- v` writes through its `set @[key]`;
   each as a call within the actor, as `self.f()` is.
-- `[key T] = …` and `#[key T] = …` in an actor (and their `set` forms) are compile errors naming
-  `@[key]`: an actor's entry is public; internal data is a cell or a named function. The wire
+- `[key T] = …` and `#[key T] = …` in an actor (and their `set` forms) are compile errors that
+  say to use the public form, e.g. "'#[key]': an actor's entry is public: declare it '@[key]'"
+  ("'set @[key]'" for a `set`). The wire
   tests for `:~[k]` and `:#[k]` become those compile-error tests; the test header and
   `__tests__/operators/index.md` (lines 135–136) say entries are public.
 - A type's `[key]` keeps its bare form (a type's block holds only entries).
