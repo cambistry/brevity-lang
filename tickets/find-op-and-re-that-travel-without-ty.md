@@ -17,3 +17,10 @@ Known examples:
 Find: every generated send or reply that can carry values with no `ty`, or with `Anything` where
 the sender knows the type, on js, erlang and rust; and every test whose expected output has
 `op` args or `re` values without `ty`. Give each a ticket, or fix it here when small.
+
+## Seen (2026-12-01)
+
+- A named reply whose values are calls goes out with no `ty`: in
+  `__tests__/syntax/keyword_names.test.js`, `@byName` replies `(over: @over(0), …)` and `@members`
+  `(over: c.over(0), …)`, each a named reply of Integers, and both arrive as `{ re: [{ … }] }`
+  with no `ty`. (From `keyword-run-fixtures-are-built-from-the-keyword-list`.)
