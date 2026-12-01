@@ -33,11 +33,15 @@ function hold() {
 }
 const settled = () => board.enqueue(() => {});
 
-// Resolves once the board has reloaded after a change on disk.
-async function reloadedWhen(seen) {
-  for (let t = 0; t < 100; t++) {
-    if (seen()) return;
+// Makes a change on disk and resolves once the board has reloaded it. A watch can miss a change
+// made in its first moments (FSEvents starts late on macOS, the later when other suites load the
+// machine), and the board's watch starts just before each test: the change is made again every
+// 250 ms until the board sees it, for up to 4 s.
+async function reloadedAfter(change, seen) {
+  for (let t = 0; t < 400; t++) {
+    if (t % 25 === 0) change();
     await new Promise(r => setTimeout(r, 10));
+    if (seen()) return;
   }
   throw new Error('the board did not reload');
 }
@@ -80,8 +84,7 @@ describe('a dropped card stays where it was dropped', () => {
     await hold();
     keys(' ', RIGHT, ' ');
     expect(shown()).toEqual({ inbox: ['b'], todo: ['a', 'c'] });
-    ticket('b', 'B, retitled');
-    await reloadedWhen(() => board.S.tickets.get('b').title === 'B, retitled');
+    await reloadedAfter(() => ticket('b', 'B, retitled'), () => board.S.tickets.get('b').title === 'B, retitled');
     expect(shown()).toEqual({ inbox: ['b'], todo: ['a', 'c'] });
     open();
     await settled();
@@ -141,9 +144,7 @@ describe('a carried card stays where it is carried', () => {
 
   it('when the lists change on disk', async () => {
     keys(' ', RIGHT);
-    list('todo', 'c');
-    ticket('b', 'B, retitled');
-    await reloadedWhen(() => board.S.tickets.get('b').title === 'B, retitled');
+    await reloadedAfter(() => { list('todo', 'c'); ticket('b', 'B, retitled'); }, () => board.S.tickets.get('b').title === 'B, retitled');
     expect(shown()).toEqual({ inbox: ['b'], todo: ['a', 'c'] });
     keys(' ');
     await settled();
