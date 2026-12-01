@@ -20,3 +20,11 @@ wait their turn rather than race, so no station tests twice for a landing. A lea
 
 Decide: what a waiting station does meanwhile (wait, or work on and come back), and the lease's
 time (longer than a full suite run).
+
+## Decisions (2026-12-01)
+
+- **A waiting station waits** for the lease, then lands. Parking the landing to work on something
+  else meanwhile is `a-station-waiting-to-land-parks-its-work-and-takes-another`.
+- **The lease's time** is how long a whole suite takes to run cold, plus a couple of minutes:
+  measure a cold `npm run test` when building this, set the default from it, and let an
+  environment variable change it.
