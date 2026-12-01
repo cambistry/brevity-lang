@@ -309,8 +309,8 @@ function genRustExprBody(expr, typeEnv, eCtx) {
     // CAM — no DOM. Text/`#{}` runs merge into one string child; a reactive hole
     // `{{expr}}` (closure_ref) and a nested element each break a run. A closure_ref
     // travels as its relative self-address `#<:@N>` (a lambda ref the host can
-    // invoke back through CAM). Fire-and-forget like every rust send: each #new
-    // posts and yields Null (nested children post their own #new).
+    // invoke back through CAM). Each #new waits for its reply, whose one value is the
+    // element's address; a nested child's is sent, and answered, first.
     const strCoerce = (e) => `(&(${genRustExpr(e, typeEnv, eCtx)})).bv_str()`;
     // A closure of ours, \`#<:@N>\`. A class instance's is under its address, which the
     // send's lift (bv_lift) puts it under: the instance is published as it's first
@@ -364,9 +364,10 @@ function genRustExprBody(expr, typeEnv, eCtx) {
         send_msg.insert("op".to_string(), Value::Array(vec![Value::Array(vec![Value::Object(_payload)]), json!("$new")]));${rustFrom('send_msg')}
         send_msg.insert("to".to_string(), json!(${JSON.stringify(rustDomHostAddr(dc.tag))}));
         self.bv_send(Value::Object(send_msg));
-        Value::Null
+        self.await_new_response(&seq.to_string())
     }`;
     }
+    G.ctx.needsAwaitNew = true;
     return domSend(expr);
   }
   if (expr.type === 'IntLiteral') return intLiteral(expr.value);

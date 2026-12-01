@@ -318,9 +318,9 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
     // address. Pure CAM — no DOM. Adjacent text/`#{}` pieces merge into one
     // binary child; a reactive hole `{expr}` (closure_ref) and a nested element
     // each break a run. A closure_ref travels as its local-form self-address
-    // `#<@N>` (a lambda ref the host can invoke back through CAM). Fire-and-forget
-    // like every erlang send: each #new posts and yields `null` (nested children
-    // post their own #new).
+    // `#<@N>` (a lambda ref the host can invoke back through CAM). Each #new waits
+    // for its reply, whose one value is the element's address; a nested child's
+    // is sent, and answered, first.
     const strCoerce = (e) => `(bv_str(${genExpr(ctx, e, typeEnv, sCtx)}))/binary`;
     const attrPairs = (attrs) => (attrs || []).map(a => {
       const v = a.value;
@@ -355,30 +355,14 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
     function holeRef(name) {
       return ctx.inClass ? `{bv_hole, ${erlString(name)}}` : erlString('#<' + selfAddress(name) + '>');
     }
-    function hasHole(dc) {
-      return (dc.children || []).some(c => c.type === 'closure_ref' || (c.type === 'DomConstructor' && hasHole(c)))
-        || (dc.attrs || []).some(a => a.value?.type === 'closure_ref');
-    }
     function domSend(dc) {
       const entries = childEntries(dc.children);
       const payloadPairs = [`<<"children">> => [${entries.join(', ')}]`, ...attrPairs(dc.attrs)];
-      const v = erlSendVars(ctx);
       const to = erlString(erlDomHostAddr(ctx, dc.tag));
-      // A class's element with a hole of its own goes out through the file actor,
-      // which names the hole by the class's address (bv_lift_).
-      if (ctx.inClass && hasHole(dc)) {
-        return `begin
-        bv_outer_call_(#{<<"op">> => [[#{${payloadPairs.join(', ')}}], ${erlString('$new')}], <<"to">> => ${to}${erlFrom(ctx)}}, true),
-        null
-    end`;
-      }
-      return `begin
-        ${v.seq} = bv_next_seq_(),
-        ${v.id} = integer_to_binary(${v.seq}),
-        ${v.msg} = #{<<"id">> => ${v.id}, <<"op">> => [[#{${payloadPairs.join(', ')}}], ${erlString('$new')}], <<"to">> => ${to}${erlFrom(ctx)}},
-        io:put_chars([json_encode(bv_reply_from_(bv_wire_out_(${v.msg}))), $\\n]),
-        null
-    end`;
+      // The element's value is its address, its \`$new\`'s reply. A class's goes out
+      // through the file actor, which names a hole of its own by the class's address
+      // (bv_lift_).
+      return `bv_object_one(bv_object_pack(bv_outer_call_(#{<<"op">> => [[#{${payloadPairs.join(', ')}}], ${erlString('$new')}], <<"to">> => ${to}${erlFrom(ctx)}}, false)))`;
     }
     return domSend(expr);
   }

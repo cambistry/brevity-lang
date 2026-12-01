@@ -2,7 +2,8 @@ import { createActor } from '../helpers.js';
 
 // A reactive hole in an element a class instance makes is the instance's closure, named
 // by the instance's address: the host reads it there, and the instance answers. The
-// element's \`$new\` is sent from the scope that makes it.
+// element's \`$new\` is sent from the scope that makes it, and the element's value is
+// the address its reply names.
 
 const HOST = {
   public: {
@@ -22,6 +23,11 @@ describe('a reactive hole in an element a class instance\'s function makes', () 
       b = Box("ready")
       el = b.make()
     }
+    @made = {
+      b = Box("ready")
+      el = b.make()
+      return el
+    }
   `;
 
   it('names the instance, which answers the host', async () => {
@@ -32,6 +38,18 @@ describe('a reactive hole in an element a class instance\'s function makes', () 
         { output: { id: '1', op: [[{ children: ['#<:~Box:1:@0>'] }], '$new'], to: 'Scene:node', from: ':~Box:1:make' } },
         { input: { id: 's', op: '@0', to: ':~Box:1', from: 'Scene' } },
         { output: { id: 's', re: ['ready'], to: 'Scene', from: ':~Box:1' } },
+      ],
+    });
+  });
+
+  it('the element\'s value is the address its $new\'s reply names', async () => {
+    await createActor(script, {
+      compileOptions: { remotes },
+      expects: [
+        { input: { id: 'a', op: 'made', from: 'c' } },
+        { output: { id: '1', op: [[{ children: ['#<:~Box:1:@0>'] }], '$new'], to: 'Scene:node', from: ':~Box:1:make' } },
+        { input: { id: '1', re: ['#<Scene:node:1>'], to: ':~Box:1:make', from: 'Scene:node' } },
+        { output: { id: 'a', re: ['#<Scene:node:1>'], to: 'c' } },
       ],
     });
   });
@@ -50,14 +68,15 @@ describe('a reactive hole in a class instance\'s element projection', () => {
     }
   `;
 
-  // The host's read of the hole is in an-element-s-value-is-its-address-on-every-target:
-  // \`b as node\` needs the element's value.
-  it('names the instance', async () => {
+  it('names the instance, which answers the host', async () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
         { input: { id: 'a', op: 'build.', from: 'c' } },
         { output: { id: '1', op: [[{ children: ['[', '#<:~Box:1:@0>', ']'] }], '$new'], to: 'Scene:node', from: ':~Box:1' } },
+        { input: { id: '1', re: ['#<Scene:node:1>'], to: ':~Box:1', from: 'Scene:node' } },
+        { input: { id: 's', op: '@0', to: ':~Box:1', from: 'Scene' } },
+        { output: { id: 's', re: ['ready'], to: 'Scene', from: ':~Box:1' } },
       ],
     });
   });

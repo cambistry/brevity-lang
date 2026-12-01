@@ -859,6 +859,11 @@ bv_line_aside_(Ref, Data) ->
         {line, #{<<"op">> := _, <<"as">> := _} = M_} ->
             put(bv_answering_, bv_answering_() + 1),
             try (bv_mod_()):dispatch(M_) after put(bv_answering_, bv_answering_() - 1) end;
+        %% So is a request to an instance of ours (\`:~Box:1\`): it may be what this wait
+        %% is waiting on, as when a host reads a reactive hole of the element it is making.
+        {line, #{<<"op">> := _, <<"to">> := <<":~", _/binary>>} = M_} ->
+            put(bv_answering_, bv_answering_() + 1),
+            try (bv_mod_()):dispatch(M_) after put(bv_answering_, bv_answering_() - 1) end;
         L_ -> put(bv_line_q_, bv_line_q_() ++ [L_])
     end,
     case bv_line_waiters_() > 0 andalso not (Took_ =:= handed andalso bv_answering_() > 0) of true -> bv_want_line_(); false -> ok end.
@@ -2164,11 +2169,13 @@ bv_await_line_(Id) ->
             Outer_ ! {bv_await_line, self(), To_, Id},
             bv_await_line_from_(Id)
     end.
-%% A class waiting on its file actor for a reply still answers the classes declared in it.
+%% A class waiting on its file actor for a reply still answers the classes declared in it,
+%% and a request on the wire (a host reading a reactive hole of its element, say).
 bv_await_line_from_(Id) ->
     receive
         {bv_line, Id, eof} -> eof;
         {bv_line, Id, M_} -> bv_reply_kind_(M_);
+        {bv_dispatch_wire, WFrom_, WOp_, WMsg_, WPayload_, WId_} -> (get(bv_wire_in_))(WFrom_, WOp_, WMsg_, WPayload_, WId_), bv_await_line_from_(Id);
         %% While it waits, the file actor may ask it (which class it is, to publish it).
         {bv_get, GFrom_, GKey_, GRef_} -> GFrom_ ! {bv_reply, GRef_, get(GKey_)}, bv_await_line_from_(Id);
         {bv_outer_get, OFrom_, OKey_, ORef_} -> bv_answer_outer_(OFrom_, OKey_, ORef_), bv_await_line_from_(Id);
