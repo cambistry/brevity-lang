@@ -10,7 +10,6 @@ import { fileURLToPath, pathToFileURL } from 'url';
 const BOARD = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'board.mjs');
 const RIGHT = '\x1b[C';
 const LEFT = '\x1b[D';
-const DOWN = '\x1b[B';
 
 let root, kanban, lists, board, stop, open;
 
@@ -114,11 +113,12 @@ describe('m moves the selected card to the column typed', () => {
     expect(board.S.grab).toBe(null);
   });
 
-  it('enter keeps it grabbed there, and arrows carry it', () => {
+  it('enter drops it there', async () => {
     keys('m', 't', ENTER);
-    expect(board.S.grab).toEqual(expect.objectContaining({ slug: 'a' }));
-    keys(DOWN);
-    expect(shown()).toEqual({ inbox: ['b'], todo: ['c', 'a'], review: [], ready: [] });
+    expect(board.S.grab).toBe(null);
+    await settled();
+    expect(onDisk('todo')).toEqual(['a', 'c']);
+    expect(onDisk('inbox')).toEqual(['b']);
   });
 
   it('space drops it there', async () => {

@@ -427,7 +427,7 @@ function grabOrDrop() {
 
 // `m`: the selected ticket is picked up, and typing names the column it goes to. Each key
 // moves it to the top of the first column, alphabetically, whose name or slug starts with
-// what's typed (ignoring case). Enter keeps it grabbed there, space drops it, esc puts it back.
+// what's typed (ignoring case). Enter or space drops it, esc puts it back.
 function startMove() {
   const t = selected();
   if (!t) return;
@@ -446,8 +446,7 @@ function onMoveKey(k) {
   // The ticket went (deleted on disk) while it was being moved.
   if (!S.grab) { S.moving = null; return onKey(k); }
   const key = KEYS[k];
-  if (k === '\r' || k === '\n') { S.moving = null; return; }
-  if (key === 'space' && k === ' ') { S.moving = null; return grabOrDrop(); }
+  if (k === '\r' || k === '\n' || (key === 'space' && k === ' ')) { S.moving = null; return grabOrDrop(); }
   if (k === '\x1b' || k === '\x03') { S.moving = null; return cancelGrab(); }
   let typed = S.moving;
   if (k === '\x7f' || k === '\b') typed = [...typed].slice(0, -1).join('');
@@ -730,13 +729,13 @@ function render() {
     lines.push(`${fit(`Filter: ${S.filter}█`, Math.max(0, W - hint.length))}${ESC}2m${fit(hint, Math.min(W, hint.length))}${ESC}0m`);
   }
   else if (S.moving !== null) {
-    const hint = '  enter keep  space drop  esc cancel';
+    const hint = '  enter/space drop  esc cancel';
     const to = S.moving ? `  → ${columnName(S.tickets.get(S.grab.slug).status)}` : '';
     lines.push(`${fit(`Move to: ${S.moving}█${to}${S.message ? `  (${S.message})` : ''}`, Math.max(0, W - hint.length))}${ESC}2m${fit(hint, Math.min(W, hint.length))}${ESC}0m`);
   }
   else if (S.message) lines.push(fit(S.message, W));
   else lines.push(`${ESC}2m${fit(S.grab
-    ? 'arrows carry  space drop  esc cancel'
+    ? 'arrows carry  enter/space drop  esc cancel'
     : S.filter
       ? `filter "${S.filter}"  / change  esc clear  arrows move  space grab  enter view  e edit  q quit`
       : `arrows move  space grab  m move to  enter view  / filter  f ${S.split ? 'full' : 'split'}  e edit  c copy  n new  r reload  q quit`, W)}${ESC}0m`);
@@ -1109,7 +1108,7 @@ function onKey(k) {
     case 'esc': if (S.grab) cancelGrab(); else if (S.filter) clearFilter(); return;
     case 'filter': if (!S.grab) S.filtering = true; return;
     case 'move': if (!S.grab) startMove(); return;
-    case 'enter': if (!S.grab && selected()) S.peek = { slug: selected().slug, top: 0 }; return;
+    case 'enter': if (S.grab) return grabOrDrop(); if (selected()) S.peek = { slug: selected().slug, top: 0 }; return;
     case 'edit': if (!S.grab) editSelected(); return;
     case 'copy': if (!S.grab) copyTitle(); return;
     case 'split': S.split = !S.split; return;

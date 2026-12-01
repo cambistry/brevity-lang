@@ -13,6 +13,7 @@ const BOARD = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'boa
 const RIGHT = '\x1b[C';
 const LEFT = '\x1b[D';
 const DOWN = '\x1b[B';
+const ENTER = '\r';
 
 let root, kanban, lists, board, stop, open;
 
@@ -169,5 +170,16 @@ describe('a drop never shows a reader the ticket in no list', () => {
       spy.mockRestore();
     }
     expect(homes).toEqual([['inbox', 'todo'], ['todo']]);
+  });
+});
+
+describe('enter drops a grabbed card', () => {
+  it('where it is, as space does, and opens no ticket', async () => {
+    keys(' ', RIGHT, ENTER);
+    expect(board.S.grab).toBe(null);
+    expect(board.S.peek).toBeFalsy();
+    await settled();
+    expect(onDisk('todo')).toEqual(['a', 'c']);
+    expect(onDisk('inbox')).toEqual(['b']);
   });
 });
