@@ -1,0 +1,15 @@
+---
+created: 2026-12-01
+---
+# Fix: a destructure short of values is a named runtime error
+
+Found in `npm-run-test-browser-and-address-any-failures`, unskipping
+`__tests__/core_types/structure.test.js`'s deferred cases (their inputs now carry `ty`, so they
+reach the destructure). On js, erlang and rust:
+
+- `a, b, c = args` with two values fails with a bare `ex: { test: 'error' }`.
+- `:a, :b, :c = args` with no `c` isn't caught: it binds and replies `result: 1`. Silent
+  acceptance.
+
+Want: both are a runtime error that says so (the tests expect `'destructure error'`; settle the
+wording), on every target, and the two tests unskipped.
