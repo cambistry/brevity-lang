@@ -14,13 +14,13 @@ const SLUGS = [...Array(12).keys()].map(i => `t${i}`);
 
 const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'board-replay-')));
 const kanban = path.join(root, 'kanban');
+const tickets = path.join(root, '.kanban', 'tickets');
 const lists = path.join(root, '.kanban', 'lists');
-for (const d of ['tickets', 'finished']) fs.mkdirSync(path.join(kanban, d), { recursive: true });
-fs.mkdirSync(lists, { recursive: true });
+for (const d of [kanban, tickets, lists]) fs.mkdirSync(d, { recursive: true });
 fs.copyFileSync(BOARD, path.join(kanban, 'board.mjs'));
 fs.writeFileSync(path.join(kanban, 'columns'), 'inbox Inbox\ntodo To Do\nqueued Queued\nreview Review\ndone Done\n');
-for (const s of SLUGS) fs.writeFileSync(path.join(kanban, 'tickets', `${s}.md`), `---\ncreated: 2026-11-29\n---\n# T ${s}\n`);
-const list = (c, slugs) => fs.writeFileSync(path.join(lists, c), slugs.map(s => `kanban/tickets/${s}.md\n`).join(''));
+for (const s of SLUGS) fs.writeFileSync(path.join(tickets, `${s}.md`), `---\ncreated: 2026-11-29\n---\n# T ${s}\n`);
+const list = (c, slugs) => fs.writeFileSync(path.join(lists, c), slugs.map(s => `${s}\n`).join(''));
 list('inbox', SLUGS.slice(0, 6));
 list('todo', SLUGS.slice(6));
 for (const c of COLS.slice(2)) list(c, []);
@@ -44,7 +44,7 @@ for (const k of keys) {
 const replayed = {};
 for (const c of COLS) {
   const p = path.join(lists, c);
-  if (fs.existsSync(p)) replayed[c] = fs.readFileSync(p, 'utf8').split('\n').filter(Boolean).map(l => path.basename(l, '.md'));
+  if (fs.existsSync(p)) replayed[c] = fs.readFileSync(p, 'utf8').split('\n').filter(Boolean);
 }
 fs.rmSync(root, { recursive: true, force: true });
 const shape = o => JSON.stringify(COLS.map(c => o[c] || []));

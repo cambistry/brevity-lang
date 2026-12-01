@@ -12,8 +12,8 @@ filters, reload. Never touches the real board.
   --writer RATE   a second writer that, after each key with this chance, moves a
                   ticket in the list files (another session editing .kanban/lists)
 
-Checks after quitting: a clean exit, every ticket in exactly one list (and its
-file in the folder that list keeps), and no error on screen. With no --writer it
+Checks after quitting: a clean exit, every ticket in exactly one list (as its
+slug, its file still in tickets/), and no error on screen. With no --writer it
 also replays the same keys into kanban/board.mjs's model with no delays
 (kanban/fuzz-replay.mjs) and checks both end with the same lists: a difference
 means a card skipped somewhere. --board runs another board live (an older
@@ -23,7 +23,6 @@ import argparse, fcntl, json, os, pty, random, select, shutil, struct, subproces
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 COLS = ['inbox', 'todo', 'queued', 'review', 'done']
-FINISHED = ('review', 'done')
 SLUGS = [f't{i}' for i in range(12)]
 KEYS = ['\x1b[A', '\x1b[B', '\x1b[C', '\x1b[D', ' ', ' ', ' ', '\x1b', '\x1b[5~', '\x1b[6~', 'g', 'G', 'r', 'f']
 
@@ -38,15 +37,15 @@ rnd = random.Random(opt.seed)
 
 root = os.path.realpath(tempfile.mkdtemp(prefix='board-fuzz-'))
 kanban = os.path.join(root, 'kanban')
+tickets = os.path.join(root, '.kanban', 'tickets')
 lists = os.path.join(root, '.kanban', 'lists')
-for d in ('tickets', 'finished'):
-    os.makedirs(os.path.join(kanban, d))
-os.makedirs(lists)
+for d in (kanban, tickets, lists):
+    os.makedirs(d)
 shutil.copy(opt.board, os.path.join(kanban, 'board.mjs'))
 with open(os.path.join(kanban, 'columns'), 'w') as f:
     f.write('inbox Inbox\ntodo To Do\nqueued Queued\nreview Review\ndone Done\n')
 for s in SLUGS:
-    with open(os.path.join(kanban, 'tickets', f'{s}.md'), 'w') as f:
+    with open(os.path.join(tickets, f'{s}.md'), 'w') as f:
         f.write(f'---\ncreated: 2026-11-29\n---\n# T {s}\n')
 
 
@@ -62,12 +61,11 @@ def read_lists():
 
 def write_lists(assign):
     for c in COLS:
-        folder = 'finished' if c in FINISHED else 'tickets'
         with open(os.path.join(lists, c), 'w') as f:
-            f.write(''.join(f'kanban/{folder}/{s}.md\n' for s in assign.get(c, [])))
+            f.write(''.join(f'{s}\n' for s in assign.get(c, [])))
 
 
-slug = lambda line: os.path.basename(line)[:-3]
+slug = lambda line: line
 write_lists({'inbox': SLUGS[:6], 'todo': SLUGS[6:]})
 
 
@@ -166,11 +164,10 @@ for s in SLUGS:
         problems.append(f'{s} in {h}')
         continue
     c, l = h[0]
-    folder = 'finished' if c in FINISHED else 'tickets'
-    if l != f'kanban/{folder}/{s}.md':
+    if l != s:
         problems.append(f'{s} listed as {l} in {c}')
-    if not os.path.exists(os.path.join(kanban, folder, f'{s}.md')):
-        problems.append(f'{s}.md not in {folder}/')
+    if not os.path.exists(os.path.join(tickets, f'{s}.md')):
+        problems.append(f'{s}.md not in tickets/')
 text = screen.decode('utf8', 'replace')
 for m in ('Error', 'not reloaded', 'sync:', 'TypeError'):
     if m in text:

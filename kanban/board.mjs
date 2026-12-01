@@ -1,12 +1,11 @@
 #!/usr/bin/env node
-// Terminal kanban board over kanban/tickets.
-// Status and order live in lists/<status> on the kanban branch, checked out
-// as a worktree at .kanban/, one repo-relative ticket path per line.
-// Open tickets are in kanban/tickets/; review, done and won't-do ones in
-// kanban/finished/; a drop moves the file to its column's folder.
-// Each change to the order (a drop, a new or deleted ticket) is applied to the
-// lists as they are after rebasing onto origin and re-reading lists/, then
-// committed and pushed; so a move made elsewhere since the last read survives.
+// Terminal kanban board. Tickets and their order live on the kanban branch, checked
+// out as a worktree at .kanban/: each ticket is tickets/<slug>.md, open or finished
+// alike, and lists/<status> holds a column's tickets in order, one slug per line. A
+// ticket's column comes only from the lists; a drop moves no file.
+// Each change (a drop, a new, edited or deleted ticket) is applied to the lists as
+// they are after rebasing onto origin and re-reading lists/, then committed and
+// pushed; so a move made elsewhere since the last read survives.
 // While open, the board redraws as soon as a ticket file, a list or the columns
 // file changes on disk, and polls origin to rebase onto other stations' moves.
 // `--watch` prints the board on each such change instead (no git, no writes).
@@ -17,14 +16,9 @@ import { execFile, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const TICKETS = path.join(HERE, 'tickets');
-const FINISHED = path.join(HERE, 'finished');
-const FINISHED_COLUMNS = new Set(['review', 'done', 'wont-do']);
-// A column that keeps a ticket's file in whichever folder it is: Blocked holds tickets parked
-// mid-work (in tickets/) and tickets rejected from Review (still in finished/).
-const EITHER_FOLDER_COLUMNS = new Set(['blocked']);
 const REPO = path.resolve(HERE, '..');
 const WORKTREE = path.join(REPO, '.kanban');
+const TICKETS = path.join(WORKTREE, 'tickets');
 const ORDER_DIR = path.join(WORKTREE, 'lists');
 const COLUMNS_FILE = path.join(HERE, 'columns');
 const BRANCH = 'kanban';
@@ -58,16 +52,7 @@ function loadColumns() {
   return columns;
 }
 
-function folderOf(status) {
-  return FINISHED_COLUMNS.has(status) ? FINISHED : TICKETS;
-}
-
-// The folder a ticket's file belongs in, in its column: where it is, in a column that keeps either.
-function folderFor(ticket, status) {
-  return EITHER_FOLDER_COLUMNS.has(status) && ticket?.file ? path.dirname(ticket.file) : folderOf(status);
-}
-
-function parseTicket(slug, text, dir) {
+function parseTicket(slug, text) {
   const fields = {};
   let body = text;
   const fm = text.match(/^---\n([\s\S]*?)\n---\n?/);
@@ -81,61 +66,46 @@ function parseTicket(slug, text, dir) {
   const heading = body.match(/^#\s+(.+)$/m);
   return {
     slug,
-    file: path.join(dir, `${slug}.md`),
+    file: path.join(TICKETS, `${slug}.md`),
     title: heading ? heading[1].trim() : slug,
-    status: dir === FINISHED ? 'done' : 'inbox',
+    status: 'inbox',
     created: fields.created || '',
   };
 }
 
 function loadTickets() {
   const tickets = new Map();
-  for (const dir of [TICKETS, FINISHED]) {
-    if (!fs.existsSync(dir)) continue;
-    for (const name of fs.readdirSync(dir)) {
-      if (!name.endsWith('.md')) continue;
-      const slug = name.slice(0, -3);
-      if (tickets.has(slug)) throw new Error(`board: ${slug}.md is in both tickets/ and finished/`);
-      tickets.set(slug, parseTicket(slug, fs.readFileSync(path.join(dir, name), 'utf8'), dir));
-    }
+  if (!fs.existsSync(TICKETS)) return tickets;
+  for (const name of fs.readdirSync(TICKETS)) {
+    if (!name.endsWith('.md')) continue;
+    const slug = name.slice(0, -3);
+    tickets.set(slug, parseTicket(slug, fs.readFileSync(path.join(TICKETS, name), 'utf8')));
   }
   return tickets;
 }
 
-function ticketPath(slug, status) {
-  return path.relative(REPO, path.join(folderFor(S.tickets.get(slug), status), `${slug}.md`));
-}
-
-// A list line names a ticket in either folder, so a list written after a
-// move still finds a file the local checkout has yet to move.
-function slugOfPath(line) {
-  const abs = path.resolve(REPO, line);
-  const dir = path.dirname(abs);
-  return (dir === TICKETS || dir === FINISHED) && abs.endsWith('.md') ? path.basename(abs, '.md') : null;
-}
-
-// Moves the ticket's file to the folder its column keeps.
-function fileTicket(ticket, status) {
-  const file = path.join(folderFor(ticket, status), `${ticket.slug}.md`);
-  if (file === ticket.file) return;
-  // One not in this checkout has no file to move: its line names where it goes.
-  if (ticket.missing) { ticket.file = file; return; }
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.renameSync(ticket.file, file);
-  ticket.file = file;
+// A list line is a ticket's slug. A line written as a path on main
+// (`kanban/tickets/<slug>.md`, `kanban/finished/<slug>.md`) still reads as its slug, and is
+// written back as one.
+const SLUG = /^[a-z0-9][a-z0-9-]*$/;
+const PATH_LINE = /^kanban\/(?:tickets|finished)\/([a-z0-9][a-z0-9-]*)\.md$/;
+function slugOfLine(line) {
+  if (SLUG.test(line)) return line;
+  const m = PATH_LINE.exec(line);
+  return m ? m[1] : null;
 }
 
 // A list line whose ticket this checkout doesn't have (one landed on another
 // workstation's unpushed main, say): kept, in place, as a card that says so, so a write of
 // the lists never drops it.
 const NOT_HERE = 'not found here: no ticket file in this checkout';
-function missingTicket(slug, line, status) {
-  return { slug, title: `${slug}  (${NOT_HERE})`, file: path.resolve(REPO, line), status, created: '', missing: true };
+function missingTicket(slug, status) {
+  return { slug, title: `${slug}  (${NOT_HERE})`, file: path.join(TICKETS, `${slug}.md`), status, created: '', missing: true };
 }
 
 // One list per status. The list holding a ticket decides its column and
 // position. A ticket in several lists stays in the first. Tickets in no list
-// go to the top of done if in finished/, else of inbox, newest first. Sets each ticket's `status` to its
+// go to the top of inbox, newest first. Sets each ticket's `status` to its
 // column, and returns the lists with the unlisted slugs.
 function loadLists(tickets) {
   const lists = new Map();
@@ -144,9 +114,9 @@ function loadLists(tickets) {
   for (const status of files) {
     const slugs = [];
     for (const line of fs.readFileSync(path.join(ORDER_DIR, status), 'utf8').split('\n').map(l => l.trim()).filter(Boolean)) {
-      const s = slugOfPath(line);
+      const s = slugOfLine(line);
       if (!s || slugs.includes(s)) continue;
-      if (!tickets.has(s)) tickets.set(s, missingTicket(s, line, status));
+      if (!tickets.has(s)) tickets.set(s, missingTicket(s, status));
       slugs.push(s);
     }
     lists.set(status, slugs);
@@ -323,7 +293,7 @@ function writeOrder() {
     const file = path.join(ORDER_DIR, status);
     const exists = fs.existsSync(file);
     if (!list.length && !exists) continue;
-    const text = list.map(s => `${ticketPath(s, status)}\n`).join('');
+    const text = list.map(s => `${s}\n`).join('');
     const before = exists ? fs.readFileSync(file, 'utf8') : '';
     if (text === before) continue;
     const had = new Set(before.split('\n'));
@@ -415,7 +385,6 @@ function grabOrDrop() {
   const row = list.indexOf(t.slug);
   // Where it lands, by its neighbours: the lists it lands in may have changed by the time it's written.
   const at = { prev: list[row - 1], next: list[row + 1], row };
-  fileTicket(t, col);
   S.grab = null;
   change(() => {
     const moved = S.tickets.get(t.slug);
@@ -497,13 +466,13 @@ function newTicket(title) {
   const status = c && knownSlugs().has(c.slug) ? c.slug : 'inbox';
   const base = slugify(title);
   let slug = base;
-  const taken = s => S.tickets.has(s) || [TICKETS, FINISHED].some(d => fs.existsSync(path.join(d, `${s}.md`)));
+  const taken = s => S.tickets.has(s) || fs.existsSync(path.join(TICKETS, `${s}.md`));
   for (let n = 2; taken(slug); n++) slug = `${base}-${n}`;
-  fs.mkdirSync(folderOf(status), { recursive: true });
+  fs.mkdirSync(TICKETS, { recursive: true });
   const text = `---\ncreated: ${today()}\n---\n# ${title}\n`;
-  fs.writeFileSync(path.join(folderOf(status), `${slug}.md`), text);
-  // Only the new ticket: a full loadTickets() would reset every ticket's status to its folder's default.
-  S.tickets.set(slug, { ...parseTicket(slug, text, folderOf(status)), status });
+  fs.writeFileSync(path.join(TICKETS, `${slug}.md`), text);
+  // Only the new ticket: a full loadTickets() would reset every ticket's status to inbox.
+  S.tickets.set(slug, { ...parseTicket(slug, text), status });
   place(slug, status, 0);
   focusSlug(slug);
   S.message = `created ${slug}.md`;
@@ -577,7 +546,7 @@ function renderPeek(W, H) {
   S.peek.top = clamp(S.peek.top, 0, Math.max(0, lines.length - bodyH));
   const out = [
     `${ESC}1m${fit(` ${t.title}`, W)}${ESC}0m`,
-    `${ESC}2m${fit(` ${columnName(t.status)}${path.dirname(t.file) !== folderFor(t, t.status) ? `  (file in ${path.basename(path.dirname(t.file))}/)` : ''}${t.created ? `  ·  ${t.created}` : ''}  ·  ${t.slug}.md`, W)}${ESC}0m`,
+    `${ESC}2m${fit(` ${columnName(t.status)}${t.created ? `  ·  ${t.created}` : ''}  ·  ${t.slug}.md`, W)}${ESC}0m`,
     '─'.repeat(W),
   ];
   for (let y = 0; y < bodyH; y++) out.push(fit(` ${lines[S.peek.top + y] ?? ''}`, W));
@@ -808,6 +777,8 @@ function editSelected() {
   enterScreen();
   S.editing = false;
   keepView(tryRebuild);
+  // The edit is committed and pushed, as a drop is.
+  if (edited !== body) change(() => {});
 }
 
 // ---------- sync ----------
@@ -834,13 +805,15 @@ async function origin() {
   return hasOrigin;
 }
 
+// The lists and the tickets, committed: `order` when only the lists changed, else `tickets`.
 async function commitLists() {
-  await git('add', '-A', 'lists');
+  await git('add', '-A', 'lists', 'tickets');
   try {
     await git('diff', '--cached', '--quiet');
     return false;
   } catch {
-    await git('commit', '-q', '-m', 'order');
+    const ticketsChanged = (await git('diff', '--cached', '--name-only', '--', 'tickets')) !== '';
+    await git('commit', '-q', '-m', ticketsChanged ? 'tickets' : 'order');
     return true;
   }
 }
@@ -942,7 +915,7 @@ const SETTLE_MS = 50;
 function onDiskChange(fn) {
   let timer = null;
   const soon = () => { clearTimeout(timer); timer = setTimeout(fn, SETTLE_MS); };
-  const watchers = [TICKETS, FINISHED, ORDER_DIR].map(dir => {
+  const watchers = [TICKETS, ORDER_DIR].map(dir => {
     fs.mkdirSync(dir, { recursive: true });
     return fs.watch(dir, soon);
   });

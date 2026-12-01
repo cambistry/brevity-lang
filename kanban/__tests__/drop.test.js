@@ -19,8 +19,8 @@ let root, kanban, lists, board, stop, open;
 
 const write = (file, text) => fs.writeFileSync(file, text);
 const ticket = (slug, title) =>
-  write(path.join(kanban, 'tickets', `${slug}.md`), `---\ncreated: 2026-11-29\n---\n# ${title}\n`);
-const list = (status, ...slugs) => write(path.join(lists, status), slugs.map(s => `kanban/tickets/${s}.md\n`).join(''));
+  write(path.join(root, '.kanban', 'tickets', `${slug}.md`), `---\ncreated: 2026-11-29\n---\n# ${title}\n`);
+const list = (status, ...slugs) => write(path.join(lists, status), slugs.map(s => `${s}\n`).join(''));
 const onDisk = (status) => fs.readFileSync(path.join(lists, status), 'utf8').trim().split('\n')
   .map(l => path.basename(l, '.md'));
 const shown = () => ({ inbox: board.members('inbox'), todo: board.members('todo') });
@@ -46,7 +46,8 @@ beforeEach(async () => {
   root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'board-drop-')));
   kanban = path.join(root, 'kanban');
   lists = path.join(root, '.kanban', 'lists');
-  for (const dir of ['tickets', 'finished']) fs.mkdirSync(path.join(kanban, dir), { recursive: true });
+  fs.mkdirSync(path.join(root, '.kanban', 'tickets'), { recursive: true });
+  fs.mkdirSync(kanban, { recursive: true });
   fs.mkdirSync(lists, { recursive: true });
   fs.copyFileSync(BOARD, path.join(kanban, 'board.mjs'));
   write(path.join(kanban, 'columns'), 'inbox Inbox\ntodo To Do\n');

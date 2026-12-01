@@ -66,7 +66,7 @@ lists   = Dir[Lines]("../../.kanban/lists/*")
 
 `tickets Dir[TicketFile] = "../tickets/*.md"`, the annotation constructing from its initializer,
 would be sugar for the binding above. It is a ticket of its own:
-`kanban/tickets/an-annotation-constructs-its-type-from-the-initializer.md`.
+`an-annotation-constructs-its-type-from-the-initializer`.
 
 ### A view type wraps what is stored
 

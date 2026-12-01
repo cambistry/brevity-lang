@@ -14,7 +14,7 @@ types' functions are (`Text.before`, `List.take`):
 type Ticket (slug Text, title Text, status Text, created Text) {
   label = (t Ticket) -> "#{t.title}  (#{t.slug})"
   newer = (a Ticket, b Ticket) -> a.created > b.created
-  path = (slug Text) -> "kanban/tickets/#{slug}.md"
+  path = (slug Text) -> ".kanban/tickets/#{slug}.md"
 }
 
 Ticket.label(t)

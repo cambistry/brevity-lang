@@ -5,8 +5,8 @@ Speculative notation: written in the language as intended, not as the
 compiler takes it today. The host services are imagined; nothing
 implements them yet.
 
-Persistence is board.mjs's: tickets are kanban/tickets/<slug>.md on main,
-and order is .kanban/lists/<status> on the kanban branch, one path per line.
+Persistence is board.mjs's: on the kanban branch, checked out at .kanban/,
+tickets are tickets/<slug>.md and order is lists/<status>, one slug per line.
 ===========================================================================
 
 -- The repo checkout, given at load. --
@@ -27,7 +27,7 @@ then `status` and `created`); `Lines` is one text per line.
 ---------------------------------------------------------------------------
 type TicketFile = FrontMatter[status Text?, created Text?]
 
-ticketFiles *Map[Text, TicketFile] = Dir("../tickets/*.md")
+ticketFiles *Map[Text, TicketFile] = Dir("../../.kanban/tickets/*.md")
 listFiles *Map[Text, Lines] = Dir("../../.kanban/lists/*")
 
 :before, :after, :trim, :replace_first = Text
@@ -49,7 +49,6 @@ DOWN = 1
 PAGE = 10
 CURSOR = "7"
 CARRIED = "30;43"
-LISTED_PREFIX = "kanban/tickets/"
 
 BOARD_KEYS = "arrows move  space grab  enter view  e edit  n new  r reload  q quit"
 CARRY_KEYS = "arrows carry  space drop  esc cancel"
@@ -156,11 +155,11 @@ Column = *(
 
   @read! = {
     paths = listFiles[slug] ?? []
-    listed <- List.unique(map(paths) (path) { path |> after(LISTED_PREFIX) |> before(".md") })
+    listed <- List.unique(paths)
   }
 
-  -- Its list file's lines: one repo-relative path per card. --
-  @paths = () -> map(cards) (card) { "#{LISTED_PREFIX}#{card}.md" }
+  -- Its list file's lines: one slug per card. --
+  @paths = () -> cards
 
   @fill! = (slugs List[Text]) {
     cards <- slugs

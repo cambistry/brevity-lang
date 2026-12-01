@@ -4,8 +4,8 @@ Brevity written as it is meant to be, not as the compiler takes it today. Nothin
 or runs; the host services it uses are imagined.
 
 - `board.bv`: the kanban board (`../board.mjs`) rewritten as Brevity actors, to see the language
-  at the size of a real program. Same persistence: tickets in `../tickets/`, order in
-  `.kanban/lists/` on the `kanban` branch.
+  at the size of a real program. Same persistence: tickets in `.kanban/tickets/` and order in
+  `.kanban/lists/`, on the `kanban` branch.
 
 The notation follows design notes from 2026-11-25, some decided and some only concepts:
 

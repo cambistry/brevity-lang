@@ -1,6 +1,6 @@
 # Kanban
 
-Tickets are `<slug>.md` files tracked on `main` with the work: open ones in `kanban/tickets/`; ones in Review, Done or Won't Do in `kanban/finished/`.
+Tickets are `<slug>.md` files on the `kanban` branch, in `.kanban/tickets/`, open and finished alike (see Board). `main` records only which tickets' work landed: `kanban/landed`.
 
 ```
 ---
@@ -35,13 +35,15 @@ Problem: both compile, with no form behind them:
 Expected: a non-list fails where it's met.
 ```
 
-A ticket's column lives only on the `kanban` branch (see Board). On `main`, the one status change is a ticket's move to `finished/`, which goes in the commit that finishes or rejects it. A ticket goes to Review in the commit of its work. A ticket rejected from Review goes to Blocked / Rejected, and its file stays in `finished/`.
+A ticket's column comes only from the lists on the `kanban` branch (see Board). Filing, editing and moving a ticket are commits there; none touches `main`.
+
+`kanban/landed` on `main` holds one slug per line: the tickets whose work has landed. A ticket's slug goes at the bottom in the commit its work lands in, so `git log -S <slug> -- kanban/landed` finds that commit. Review and Done tickets have a line; Won't Do ones don't (no work lands). A ticket rejected from Review keeps its line, since its work did land, and the fix's landing commit doesn't add it again. Two branches that each append a line would conflict when the second rebases, so `.gitattributes` merges the file as a union.
 
 Columns, in board order (from `kanban/columns`): `inbox`, `plan`, `backlog`, `exterminate`, `todo`, `queued` (the work queue, in order), `active`, `blocked` (Blocked / Rejected), `review`, `done`, `future`, `someday`, `wont-do`.
 
 ## Board
 
-Columns and the order within them live on the `kanban` branch, checked out as a gitignored worktree at `.kanban/`. It holds only `lists/<status>`, one repo-relative ticket path per line. The app (`kanban/board.mjs`) and its `columns` file are on `main`. That branch shares no history with `main`, so reordering never appears in `main`'s log.
+Tickets, columns and the order within them live on the `kanban` branch, checked out as a gitignored worktree at `.kanban/`. It holds `tickets/<slug>.md` and `lists/<status>`, one slug per line. The app (`kanban/board.mjs`) and its `columns` file are on `main`. That branch shares no history with `main`, so ticket churn never appears in `main`'s log.
 
 Setup, once per machine:
 
@@ -63,6 +65,6 @@ Run `npm run board`.
 - `m` moves a card by its column's name: type the start of a column's name or slug (ignoring case) and the card goes to the top of the first such column, alphabetically, as you type; backspace to nothing puts it back. Enter or space drops it there, Esc puts it back where it was.
 - `e` edits the ticket body (front-matter stays out of the editor) in `$VISUAL`/`$EDITOR`, `n` creates a ticket at the top of the current column, `r` reloads, `q` quits.
 
-Each drop commits `lists/` on `kanban` and pushes it. While open, the board fetches every 15 s (`KANBAN_POLL` seconds) and rebases onto other machines' moves. The lists decide the columns: a move shows on other machines as soon as `kanban` syncs. A drop into Review, Done or Won't Do moves the file to `kanban/finished/`, and a drop out of them moves it back, except into Blocked / Rejected, which keeps the file where it is; the move stays uncommitted on `main` until it's committed. A list line finds its ticket in either folder, so a move from another machine shows before `main` catches up; the quick-view flags a ticket whose file is in the other folder. The board watches both folders: a ticket added on disk (or present at startup) that no list holds goes to the top of Done if it's in `finished/`, else of Inbox, and is recorded there in `lists/`.
+Each change the board makes (a drop, a new, edited or deleted ticket) commits `lists/` and `tickets/` on `kanban` and pushes them. While open, the board fetches every 15 s (`KANBAN_POLL` seconds) and rebases onto other machines' changes. The lists decide the columns, and a drop moves no file: a move shows on other machines as soon as `kanban` syncs. A list line whose ticket file isn't here yet shows as a card that says so, and keeps its place. The board watches `tickets/` and `lists/`: a ticket added on disk (or present at startup) that no list holds goes to the top of Inbox, and is recorded there in `lists/`. A list line written as a path (`kanban/tickets/<slug>.md`, `kanban/finished/<slug>.md`) reads as its slug and is written back as one.
 
 `npm run board -- --print [status…]` prints the board as text.
