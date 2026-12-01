@@ -47,24 +47,7 @@ Also: look through the tests for a bare `f` meant as the function, as
 Done when both probes are compile errors on every target, with tests in
 `__tests__/functions/zero_arity.test.js`.
 
-## Blocked
-
-Waits on `a-call-to-a-local-lambda-takes-its-reply-type` (next in Queued): probe 2 needs `f()`'s type,
-and a call to a local lambda has none today.
-
-Done (WIP on `t/investigate-a-bare-zero-arity-lambda-in-an-untyped-slot`, js green):
-- `f as Function` / `f as () -> (…)` as a typed arg (`Object(fn: f as Function)`, the arg's
-  `typeEnc`) is the `'f as Function' — the function itself is '&f'` error, in `src/bare_calls.js`.
-- A type's construction checks every field's arg type, as a call checks its params
-  (`src/validate.js`: constructions are tagged with their decl before `validateActor`, and
-  `walkForCallChecks` runs `checkClauseTypes` on them). `Holder(fn: 3)` and `Holder(n: "x")` are
-  errors now; they compiled before.
-
-Next, after the blocker lands (`git rebase main`):
-- A lowered bare call (`src/bare_calls.js` `asCall`) in an arg slot gets its result type in
-  `argTypeOf` (validateBody): today `resultTypeEnc` is set only on operands, by
-  `markCallResultTypes` (`src/call_types.js`), which runs after `validateActor`. Top-level
-  `f = () -> 10; Holder(fn: f)` also compiles today for this reason.
-- Add the `&f` hint to the mismatch when the arg is a lowered bare call.
-- Tests in `__tests__/functions/zero_arity.test.js`: both probes, `Holder(fn: 3)`, a field type
-  mismatch, and the typed-arg `as`. Sweep tests for a bare `f` meant as the function.
+Also checked: a type's construction checked no field's type at all (`Holder(n: "x")` compiled).
+It checks each as a call checks its params, which catches the bare name's reply in a
+function-typed field. A Function-typed param's bare `f` was caught already by the parser
+("use &f to pass by reference").
