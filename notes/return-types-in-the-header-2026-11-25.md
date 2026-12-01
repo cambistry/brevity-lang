@@ -1,6 +1,6 @@
 # Return types in the function header — 2026-11-25
 
-Proposal, not implemented. Came out of `kanban/speculative/board.bv`, where an explicit `self` at
+Implemented 2026-12-01 (ticket `return-types-in-the-function-header`), lineal bodies aside. Came out of `kanban/speculative/board.bv`, where an explicit `self` at
 the end of every `!` function read as noise. Would supersede the rules for a `!` function body in
 `mutation-suffix-2026-10-31.md` (rules 1–6: no implicit tail return, falling off returns `self`,
 mixed paths), and revive, checked, the slot `return-type-inference-2026-05-06.md` dropped and kept
@@ -54,9 +54,10 @@ starts a return type. The parser already looks past the matching `)` for `{` or 
   first brace group as the type. Legal, but better with a named type.
 - **A function type** is read greedily: `(a) : (Integer) -> Integer { … }`. With an arrow body,
   parens are required: `: ((Integer) -> Integer) -> expr`.
-- **A structure return** with an arrow body looks like a function type
-  (`: (out Text, ok Boolean) -> expr`); a parenthesized type followed by `->` is a function type,
-  so a structure return takes a braced body.
+- **A structure return** names its fields with a colon, as a reply does: `: (ack: Text)`,
+  `: (out: Text, ok: Boolean)`. With an arrow body it looks like a function type
+  (`: (out: Text, ok: Boolean) -> expr`); a parenthesized type followed by `->` is a function
+  type, so a structure return takes a braced body.
 - **`self`** is lowercase, so `: self` can't be mistaken for a type name; it's a keyword there.
 
 ## Settled (2026-11-30)
@@ -72,6 +73,15 @@ starts a return type. The parser already looks past the matching `)` for `{` or 
   `me () -> self`). It's still checked as not writing: no `!`, no write.
 - **`: Text?`** follows `T?` for nullable (ticket `investigate-nullable-type-suffix`), which lands
   first.
+
+## Settled (2026-12-01)
+
+- **The header type is for a reply that can't be inferred.** A `!` function returning a value
+  (`return acc`) needs none: its reply's type is inferred, as before, including a value on some
+  paths and self on others (`Integer | self`, as the interface writes it). The header says it
+  where inference can't. Lineal bodies take no header type yet (`return-types-on-lineal-bodies`).
+- **A tail value in an untyped `!` function is an error** pointing at the header type: it would be
+  discarded, as the function returns self.
 
 ## Open questions
 

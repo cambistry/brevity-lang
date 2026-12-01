@@ -15,7 +15,7 @@ export const isSelfReturn = (s) => s.fields?.[0]?.selfReturn === true;
 // one, by the slot it fills.
 const who = (fn) => (fn.name ? `'${fn.name}'` : 'This function');
 const tailValueError = (fn) => new Error(fn.name
-  ? `'${fn.name}' is a '!' function, which has no tail return — a final value is discarded. Did you mean 'return'?`
+  ? `'${fn.name}' returns self, so a final value is discarded: declare its type, '(…) : T', to return it`
   : `This function writes, in a '=>' slot, so it has no tail return — a final value is discarded. Did you mean 'return'?`);
 
 // Whether a statement list always returns ('returns') or can reach its end
@@ -106,4 +106,17 @@ export function settleWriterBody(fn) {
   if (returnsValue) throw new Error(`${who(fn)} returns a value on one path and falls off the end on another — write 'return self' to make that deliberate`);
   body.push(AST.reply(selfReturnFields()));
   return 'self';
+}
+
+// A `!` function that returns what its header says (notes/return-types-in-the-header-2026-11-25.md):
+// with a type, its last value is its return, as any function's, and every path gives one; with
+// none, or \`: self\`, it returns itself unless it says \`return v\`, its type inferred.
+export function settleDeclaredWriter(fn) {
+  if (fn.declaredReturn === undefined && fn.declaredReturnEnc === undefined) {
+    settleWriterBody(fn);
+    return;
+  }
+  eachReturn(fn.body || [], (r) => {
+    if (!r.fields?.length) throw new Error(`${who(fn)} declares its return type, so a bare 'return' (self) can't end it: write 'return' with the value`);
+  });
 }

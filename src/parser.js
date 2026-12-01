@@ -1,5 +1,5 @@
 import { withInstanceTypes } from './type_enc.js';
-import { settleWriterBody } from './writer_body.js';
+import { settleDeclaredWriter } from './writer_body.js';
 import * as ASTNodes from './ast.js';
 import { declaredTypeNames } from './names.js';
 import { isLiteralDefault } from './param_defaults.js';
@@ -1522,7 +1522,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           if (allowNewlines) while (tokens[j]?.type === 'NEWLINE') j++;
           const next = tokens[j];
           if (!next) return false;
-          if (next.type === '->' || next.type === 'LBRACE') return true;
+          // A header's return type: after a param list's \`)\`, a \`:\` has no other meaning.
+          if (next.type === '->' || next.type === 'LBRACE' || next.type === 'COLON') return true;
           // Silent terminator: `.` with no following IDENT/KEYWORD (i.e. not
           // a method-call dot — those are followed by an identifier).
           if (next.type === 'DOT') {
@@ -2156,13 +2157,24 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     try { return parseFunctionLiteral(); } finally { declCtx = outerDecl; }
   }
 
+  // A lambda's header return type (\`(x Integer) : Text -> …\`), read after its params and put
+  // on the function it parses into.
+  const lambdaHeaders = [];
   function parseFunctionLiteral() {
+    const depth = lambdaHeaders.length;
+    try {
+      const node = parseFunctionLiteralNode();
+      return lambdaHeaders.length > depth ? withHeaderReturn(node, lambdaHeaders[depth]) : node;
+    } finally { lambdaHeaders.length = depth; }
+  }
+  function parseFunctionLiteralNode() {
     localScopes.push(new Set());
     refVarScopes.push(new Map());
     readonlyParamScopes.push(new Set());
     let params;
     if (peek().type === 'LPAREN') {
       params = parseFunctionParamsParen();
+      lambdaHeaders.push(parseHeaderReturn());
     } else if (bareParamsAhead()) {
       // Bare params: `x -> expr`, `a, b -> expr` (no types)
       params = takeBareParams();
@@ -5097,6 +5109,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       throw new Error(`Unexpected token after '@${op}'. Use '@${op} = (params) -> body' (delimited) or '@${op}\\n  =\\n  params\\n  =\\n  body' (lineal)`);
     }
 
+    const header = params.length || tokens[pos - 1]?.type === 'RPAREN' ? parseHeaderReturn() : null;
     skipNewlines();
     skipArrowBeforeBrace();
     // Delimited braced body: @op = (params) [->] { body }
@@ -5105,11 +5118,11 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       const body = parseBody('RBRACE');
       skipNewlines();
       expect('RBRACE');
-      return AST.functionDecl('@' + op, params, body, { overloadMode });
+      return withHeaderReturn(AST.functionDecl('@' + op, params, body, { overloadMode }), header);
     }
 
     const body = parseBody();
-    return AST.functionDecl('@' + op, params, body, { overloadMode });
+    return withHeaderReturn(AST.functionDecl('@' + op, params, body, { overloadMode }), header);
   }
 
   // parseInitBlock removed — init/$var syntax deprecated
@@ -5396,8 +5409,26 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     return nested;
   }
 
-  // Optional arrow before a delimited body: `(params) -> { body }` is the
-  // same as `(params) { body }`.
+  // A header's return type, after the params and before \`{\` or \`->\`: \`(t Text) : Text { … }\`,
+  // \`() : self\` for the receiver (notes/return-types-in-the-header-2026-11-25.md). After a
+  // param list's \`)\` a \`:\` has no other meaning.
+  function parseHeaderReturn() {
+    if (peek().type !== 'COLON') return null;
+    take(); // :
+    if (peek().type === 'KEYWORD' && peek().value === 'self') { take(); return { self: true }; }
+    return { type: parseType() };
+  }
+  // The declared return on a function node: \`declaredReturn\` (encoded with the file's types)
+  // or \`returnsSelf\`.
+  function withHeaderReturn(node, header) {
+    if (!header) return node;
+    if (header.self) node.returnsSelf = true;
+    else node.declaredReturn = header.type;
+    return node;
+  }
+
+  // Optional arrow before a delimited body: \`(params) -> { body }\` is the
+  // same as \`(params) { body }\`.
   function skipArrowBeforeBrace() {
     if (peek().type === '->' && tokens[pos + 1]?.type === 'LBRACE') take();
   }
@@ -6003,6 +6034,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           if (p.name) declareLocal(p.name);
           if (p.readonly) addReadonlyParam(p.name);
         }
+        const header = hashBareBody ? null : parseHeaderReturn();
         skipNewlines();
         skipArrowBeforeBrace();
         let body;
@@ -6019,7 +6051,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         readonlyParamScopes.pop();
         refVarScopes.pop();
         localScopes.pop();
-        functions.push(AST.functionDecl(op, params, body));
+        functions.push(withHeaderReturn(AST.functionDecl(op, params, body), header));
 
       } else if (peek().type === 'IDENT' && tokens[pos + 1]?.type === 'DOT' && tokens[pos + 2]?.type === 'IDENT' &&
                  (tokens[pos + 3]?.type === 'BANG' || tokens[pos + 3]?.type === 'LPAREN' || tokens[pos + 3]?.type === 'ELLIPSIS' ||
@@ -6222,6 +6254,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
             if (p.name) declareLocal(p.name);
             if (p.readonly) addReadonlyParam(p.name);
           }
+          const header = bareFormBody ? null : parseHeaderReturn();
           skipNewlines();
           skipArrowBeforeBrace();
           let body;
@@ -6238,7 +6271,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           readonlyParamScopes.pop();
           refVarScopes.pop();
           localScopes.pop();
-          functions.push(AST.functionDecl(op, params, body, { overloadMode: _identOverloadMode }));
+          functions.push(withHeaderReturn(AST.functionDecl(op, params, body, { overloadMode: _identOverloadMode }), header));
 
         // A name with no `=` declares nothing: it is a value, the block's own.
         } else if (!linealEqualsAhead()) {
@@ -7504,7 +7537,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       rename(program.actors);
     }
     const classNames = new Set(program.actors.map(a => a.name).filter(Boolean));
-    const settle = (fn) => { settleWriterBody(fn); };
+    const settle = (fn) => { settleDeclaredWriter(fn); };
     const visit = (node) => {
       if (!node || typeof node !== 'object') return;
       if (Array.isArray(node)) { node.forEach(visit); return; }
@@ -7522,7 +7555,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       }
       // A `!` function declared in a body follows the same rules.
       if ((node.type === 'Assign' || node.type === 'TypedAssign') && node.name?.endsWith('!') && node.value?.type === 'Function') {
-        settle({ name: node.name, body: node.value.body ?? (node.value.body = []) });
+        settle({ name: node.name, body: node.value.body ?? (node.value.body = []), declaredReturn: node.value.declaredReturn, declaredReturnEnc: node.value.declaredReturnEnc });
       }
       for (const v of Object.values(node)) if (v && typeof v === 'object') visit(v);
     };

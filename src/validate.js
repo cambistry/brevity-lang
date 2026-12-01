@@ -24,7 +24,7 @@ import { resolveNames } from './names.js';
 import { resolveTypeNames } from './type_names.js';
 import { markCallResultTypes, markFieldTypes } from './call_types.js';
 import { checkInitOrder } from './init_order.js';
-import { returnShapes, docReturnShapes, fieldAcrossReturns, mergeShapes, mergeTypesEnc, withTailReply, lambdaLocals, bodied } from './return_shapes.js';
+import { returnShapes, returnPaths, docReturnShapes, fieldAcrossReturns, mergeShapes, mergeTypesEnc, withTailReply, lambdaLocals, bodied } from './return_shapes.js';
 import { parseDecimalLiteral, isTerminatingDivision } from './codegen/decimal_utils.js';
 import { MATH_METHODS } from './math_methods.js';
 import { BUILTIN_TYPE_NAMES, launchStatement } from './ast.js';
@@ -1712,6 +1712,7 @@ function validateProgram(ast, options = {}) {
   markOuterReads(ast);
   markFieldTypes(ast);
   markCallResultTypes(ast);
+  checkDeclaredReturns(ast);
   checkFunctionTypeClauses(ast, actorByName);
   // A typed read of a type's value: the value, a presentation, or its first field.
   lowerTypeValueReads(ast, typesByAddress(ast), (actor, fn, body) => {
@@ -2019,6 +2020,36 @@ function serviceTypesIn(ast, remotesParsed, alias) {
 
 // Slice 3 of types-implementation-plan-2026-04-27: validate `Name(args)` call
 // sites against the declared type: positional and named args against its fields.
+// A header's return type (\`(…) : T\`) holds at every return point, the tail included: a value of
+// a known type that isn't a T is an error, as \`x T = v\` is (notes/return-types-in-the-header-2026-11-25.md).
+function checkDeclaredReturns(ast) {
+  const actorByName = new Map((ast.actors || []).filter(a => a.name).map(a => [a.name, a]));
+  for (const actor of ast.actors || []) {
+    const cells = new Map((actor.stateVarDecls || []).filter(d => d.name && d.typeNameEnc !== undefined).map(d => [d.name, d.typeNameEnc]));
+    const check = (fn) => {
+      const declared = fn.declaredReturnEnc;
+      for (const { node, env } of returnPaths(fn, cells)) {
+        const fields = node.fields ?? [];
+        if (fields.length !== 1 || !fields[0].positional) continue;
+        const f = fields[0];
+        const value = f.expr ?? (f.name ? { type: 'Identifier', name: f.name } : null);
+        const t = value?.resultTypeEnc ?? inferType(value, env);
+        if (t !== undefined && canJudgeEnc(t, actorByName) && canJudgeEnc(declared, actorByName) && assignableEnc(t, declared, actorByName) === false) {
+          throw new Error(`${fn.name ? `'${fn.name}'` : 'This function'} declares '${shown(declared)}', and a path returns ${shown(t)}${node.loc?.line ? ` (line ${node.loc.line})` : ''}`);
+        }
+      }
+    };
+    const visit = (n) => {
+      if (!n || typeof n !== 'object') return;
+      if (Array.isArray(n)) { n.forEach(visit); return; }
+      // An arrow's value is its body's one reply (\`(x Integer) : T -> x + 1\`).
+      if ((n.type === 'FunctionDecl' || n.type === 'Function') && n.declaredReturnEnc !== undefined) check(Array.isArray(n.body) ? n : withTailReply(bodied(n)));
+      for (const v of Object.values(n)) if (v && typeof v === 'object') visit(v);
+    };
+    visit(actor.functions);
+  }
+}
+
 function checkTypeConstructions(ast, remotesParsed = {}) {
   const declByAddress = typesByAddress(ast);
   if (declByAddress.size === 0) return;

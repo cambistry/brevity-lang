@@ -1,5 +1,6 @@
 import { lowerTypeNamespaces, refuseKeptArgs } from './type_namespaces.js';
 import { lowerEntryGrants } from './entry_grants.js';
+import { applyDeclaredReturns } from './declared_returns.js';
 // The passes `extract` runs on a parsed file, before validation. Shared by the
 // Node entry point (index.js) and the in-page compiler (src/codegen/browser/brevity.js),
 // so this module must not import anything that needs Node.
@@ -538,6 +539,8 @@ function readRequestFields(actor) {
 export function runExtractPasses(ast) {
   // An actor's entry granted to a local function: a copy of it on the entry.
   lowerEntryGrants(ast);
+  // A header's return type, on each return point (src/declared_returns.js).
+  applyDeclaredReturns(ast);
   bindRequestFields(ast);
   lowerSubscriptionRefs(ast);
   injectFileParamsIntoFileActor(ast);

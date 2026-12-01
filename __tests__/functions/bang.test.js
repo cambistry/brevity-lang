@@ -14,19 +14,21 @@ const opIn = (node, name) => node?.public?.[name]
 
 // ── Compilation and validation ───────────────────────────────────────────────
 
+// A `!` function with no type in its header returns self: a final value would be discarded.
 describe('! function — tail errors', () => {
   const body = (b) => `acc *Integer = 0\n@m! = (i Integer) { ${b} }\n`;
+  const discarded = "'@m!' returns self, so a final value is discarded: declare its type, '(…) : T', to return it";
 
-  it('a tail name is an error suggesting return', () => {
-    expect(() => compileSource(body('acc <- i\n i'))).toThrow(/Did you mean 'return'/);
+  it('a tail name is an error pointing at the type', () => {
+    expect(() => compileSource(body('acc <- i\n i'))).toThrow(discarded);
   });
 
   it('a tail operator expression is an error', () => {
-    expect(() => compileSource(body('acc <- i\n i + 1'))).toThrow(/Did you mean 'return'/);
+    expect(() => compileSource(body('acc <- i\n i + 1'))).toThrow(discarded);
   });
 
   it('a tail literal is an error', () => {
-    expect(() => compileSource(body('acc <- i\n 1'))).toThrow(/Did you mean 'return'/);
+    expect(() => compileSource(body('acc <- i\n 1'))).toThrow(discarded);
   });
 
   it('a bare tail `self` is an error naming the fix', () => {
@@ -34,11 +36,11 @@ describe('! function — tail errors', () => {
   });
 
   it('a value in an arrow body is a tail value', () => {
-    expect(() => compileSource('@m! = () -> 1\n')).toThrow(/Did you mean 'return'/);
+    expect(() => compileSource('@m! = () -> 1\n')).toThrow(discarded);
   });
 
   it('a tail value in an else branch is an error', () => {
-    expect(() => compileSource(body('if i == 0 { acc <- 1 } else { 0 }'))).toThrow(/Did you mean 'return'/);
+    expect(() => compileSource(body('if i == 0 { acc <- 1 } else { 0 }'))).toThrow(discarded);
   });
 
   it('a value on one path and a fall-through on another is an error', () => {
@@ -1339,7 +1341,7 @@ describe('effect enforcement', () => {
     const inBody = (lines) => `n *Integer = 0\n@go! = {\n  n <- 0\n  ${lines}\n}\n`;
 
     it('a tail value is an error', () => {
-      expect(() => compileSource(inBody('f! = {\n    n <- 1\n    n\n  }\n  f!()'))).toThrow(/'f!' is a '!' function, which has no tail return/);
+      expect(() => compileSource(inBody('f! = {\n    n <- 1\n    n\n  }\n  f!()'))).toThrow("'f!' returns self, so a final value is discarded: declare its type, '(…) : T', to return it");
     });
 
     it('a bare tail `self` is an error', () => {
