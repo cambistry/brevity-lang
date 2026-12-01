@@ -8,3 +8,4 @@ kanban/finished/a-parent-s-body-reads-a-redeclared-cell-before-its-line.md
 kanban/finished/an-entry-of-a-type-s-block-is-overloaded-with-append.md
 kanban/finished/an-element-s-value-is-its-address-on-every-target.md
 kanban/finished/a-lambda-is-callable-at-its-qualified-address.md
+kanban/finished/the-browser-addresses-a-script-by-its-path-without-extension.md
