@@ -30,3 +30,20 @@ take any ordering question to the user first.
   fire-and-forget write (`(c[k] <- v)...`) is `design-a-fire-and-forget-write-to-an-entry`.
 - **`sub x` on a ref param** stays refused (a function can't subscribe to its param): dropped
   from the Want.
+
+## Blocked
+
+Waits on `a-closure-captures-only-names-in-expressions-it-knows` (Queued): the granted copy of a
+local function is an addressed closure arm, and a name it reads in interpolation (`"#{x}+#{v}"`,
+`v` the handler's param) isn't captured on js.
+
+Done (WIP on `t/ref-params-hold-an-address`): `src/entry_grants.js` lowers `put!(*c[k])` and
+`get(&c[k])` first in `runExtractPasses`: a copy of the local function whose param is the key, a
+read of it `c[key]` and `x <- v` `c[key] <- v`; the param kinds are checked (`*` for writes, `&`
+for reads). The parser makes `EntryGrant` nodes (`*name[…]`, `&name[…]`), `checkRefArgs` lets
+them through, `EntryGrant` is a node kind (`src/parser_types.js`). Tests in
+`__tests__/operators/actor_entries.test.js`: two runtime cases (the read passes on js, the write
+waits on the blocker) and two compile errors in place of the "isn't supported" ones.
+
+Next: rebase after the blocker lands; run actor_entries on js, erlang, rust; full suite; a note on
+granted entries (`notes/`).
