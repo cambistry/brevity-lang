@@ -4,3 +4,4 @@ kanban/tickets/investigate-a-bare-zero-arity-lambda-in-an-untyped-slot.md
 kanban/tickets/find-op-and-re-that-travel-without-ty.md
 kanban/tickets/investigate-nullable-type-suffix.md
 kanban/tickets/return-types-in-the-function-header.md
+kanban/tickets/a-call-with-args-to-a-function-with-no-params-compiles.md
