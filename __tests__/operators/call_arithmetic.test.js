@@ -200,18 +200,13 @@ describe('arithmetic — operands are checked by type', () => {
 });
 
 // A public function's reply goes on the wire with its type: arithmetic whose type the
-// compiler can't tell (a call through a function value) says it with `as`, named or
-// positional, on every target.
+// compiler can't tell says it with `as`, named or positional, on every target. A value
+// typed only `Function` says nothing about what it replies.
 describe('a reply\'s arithmetic of an unknown type, annotated', () => {
   const script = `
-    @named = {
-      g = (x Integer) -> x + 1
-      return r: g(1) + 10 as Integer
-    }
-    @positional = {
-      g = (x Integer) -> x + 1
-      return g(1) + 10 as Integer
-    }
+    g *Function = (x Integer) -> x + 1
+    @named = { return r: g(1) + 10 as Integer }
+    @positional = { return g(1) + 10 as Integer }
   `;
 
   it('a named field', async () => {
@@ -232,19 +227,15 @@ describe('a reply\'s arithmetic of an unknown type, annotated', () => {
 describe('a reply\'s arithmetic of an unknown type — compile errors', () => {
   it('a named field says its type', () => {
     expect(() => compileSource(`
-      @go = {
-        g = (x Integer) -> x + 1
-        return r: g(1) + 10
-      }
+      g *Function = (x Integer) -> x + 1
+      @go = { return r: g(1) + 10 }
     `)).toThrow("Reply/return field 'r: ...' requires a type annotation — use 'r: expr as Type'");
   });
 
   it('a positional one says its type', () => {
     expect(() => compileSource(`
-      @go = {
-        g = (x Integer) -> x + 1
-        return g(1) + 10
-      }
+      g *Function = (x Integer) -> x + 1
+      @go = { return g(1) + 10 }
     `)).toThrow("Reply/return expression requires a type annotation — use 'expr as Type'");
   });
 });
