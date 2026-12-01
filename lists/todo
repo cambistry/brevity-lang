@@ -1,3 +1,4 @@
+a-dir-keyed-by-a-type-over-its-filenames
 review-a-missing-key-reads-null
 board-bv-s-file-parts-should-use-file-and-dir-views
 make-kanban-speculative-board-bv-compile-and-run
