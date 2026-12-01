@@ -1,4 +1,4 @@
-station: Christophers-MacBook-Pro-3
-ticket: a-typed-bind-from-a-local-call-in-an-inline-lambda-fails-on-rust
-since: 2026-12-01T20:25:28.227Z
-until: 2026-12-01T20:32:28.227Z
+station: Chriss-Mac-mini
+ticket: a-service-function-called-in-a-cell-s-initializer-is-sent-as-new
+since: 2026-12-01T20:32:39.221Z
+until: 2026-12-01T20:39:39.221Z
