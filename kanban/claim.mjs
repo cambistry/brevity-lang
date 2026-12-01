@@ -25,18 +25,37 @@ const CLAIMS = path.join(WORKTREE, 'claims');
 const LISTS = path.join(WORKTREE, 'lists');
 const BRANCH = 'kanban';
 const TRIES = 5;
+// A cold full suite (\`npm run test\`, an empty rust cache) took 4m23s on 2026-12-01; and a margin.
+const LEASE_MINUTES = 7;
 
-const git = (...args) => execFileSync('git', ['-C', WORKTREE, ...args], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } }).toString().trim();
-const tryGit = (...args) => { try { git(...args); return true; } catch { return false; } };
-const hasOrigin = () => git('remote').split('\n').includes('origin');
-
-function pull() {
-  if (!hasOrigin()) return;
-  if (!tryGit('pull', '-q', '--rebase', 'origin', BRANCH)) {
-    tryGit('rebase', '--abort');
-    throw new Error('kanban: pull failed; resolve in .kanban');
-  }
+// The git a board's worktree takes: this repository's \`.kanban\`, or another's (\`land()\` is
+// given its repository).
+function on(wt) {
+  const git = (...args) => execFileSync('git', ['-C', wt, ...args], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } }).toString().trim();
+  const tryGit = (...args) => { try { git(...args); return true; } catch { return false; } };
+  const hasOrigin = () => git('remote').split('\n').includes('origin');
+  const pull = () => {
+    if (!hasOrigin()) return;
+    if (!tryGit('pull', '-q', '--rebase', 'origin', BRANCH)) {
+      tryGit('rebase', '--abort');
+      throw new Error('kanban: pull failed; resolve in .kanban');
+    }
+  };
+  // Commits \`paths\` with \`message\` and pushes. A push refused is undone (the commit dropped,
+  // its files back as committed) and false is returned, to try again after a pull.
+  const commitAndPush = (message, paths) => {
+    git('add', '-A', '--', ...paths);
+    if (tryGit('diff', '--cached', '--quiet')) return true;
+    git('commit', '-q', '-m', message);
+    if (!hasOrigin() || tryGit('push', '-q', 'origin', BRANCH)) return true;
+    git('reset', '-q', '--keep', 'HEAD~1');
+    git('checkout', '-q', 'HEAD', '--', ...paths.filter(p => tryGit('cat-file', '-e', `HEAD:${p}`)));
+    for (const p of paths) if (!tryGit('cat-file', '-e', `HEAD:${p}`)) fs.rmSync(path.join(wt, p), { recursive: true, force: true });
+    return false;
+  };
+  return { git, tryGit, hasOrigin, pull, commitAndPush };
 }
+const { git, pull, commitAndPush } = on(WORKTREE);
 
 const me = () => stationName({ cwd: REPO });
 const claimOf = (slug) => {
@@ -48,19 +67,6 @@ const readList = (status) => {
   return fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').map(l => l.trim()).filter(Boolean) : [];
 };
 const writeList = (status, slugs) => fs.writeFileSync(path.join(LISTS, status), slugs.map(s => `${s}\n`).join(''));
-
-// Commits `paths` with `message` and pushes. A push refused is undone (the commit dropped,
-// its files back as committed) and false is returned, to try again after a pull.
-function commitAndPush(message, paths) {
-  git('add', '-A', '--', ...paths);
-  if (tryGit('diff', '--cached', '--quiet')) return true;
-  git('commit', '-q', '-m', message);
-  if (!hasOrigin() || tryGit('push', '-q', 'origin', BRANCH)) return true;
-  git('reset', '-q', '--keep', 'HEAD~1');
-  git('checkout', '-q', 'HEAD', '--', ...paths.filter(p => tryGit('cat-file', '-e', `HEAD:${p}`)));
-  for (const p of paths) if (!tryGit('cat-file', '-e', `HEAD:${p}`)) fs.rmSync(path.join(WORKTREE, p), { recursive: true, force: true });
-  return false;
-}
 
 // Claims `slug` for this station: { ok: true }, or { ok: false, by } when another holds it.
 export function claim(slug) {
@@ -136,6 +142,63 @@ export function review(slug) {
     if (commitAndPush(`review: ${slug}`, ['lists/review', ...touched, ...(held ? [`claims/${slug}`] : [])])) return;
   }
   throw new Error(`kanban: could not push ${slug} to Review after ${TRIES} tries`);
+}
+
+// The landing lease (.kanban/landing): the one station landing on main, the ticket, and when
+// the lease lapses. kanban/land.mjs takes it before it rebases and tests and releases it after,
+// so stations land one at a time and none runs the suite twice for one landing. A station that
+// finds it held waits; one past its time (a station gone quiet) lapses, and anyone may take it.
+// Its time is a cold full suite's (\`npm run test\`, an empty rust cache) and a margin:
+// KANBAN_LEASE_MINUTES changes it, KANBAN_LEASE_POLL (seconds) how often a waiting station looks.
+const LEASE = 'landing';
+const leaseMs = () => (Number(process.env.KANBAN_LEASE_MINUTES) || LEASE_MINUTES) * 60000;
+const pollMs = () => (Number(process.env.KANBAN_LEASE_POLL) || 15) * 1000;
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+export function leaseOf(board = WORKTREE) {
+  const file = path.join(board, LEASE);
+  if (!fs.existsSync(file)) return null;
+  const l = Object.fromEntries(fs.readFileSync(file, 'utf8').split('\n').map(line => line.match(/^(\w+):\s*(.*)$/)).filter(Boolean).map(m => [m[1], m[2].trim()]));
+  return l.station ? l : null;
+}
+const lapsed = (l) => !(Date.parse(l.until) > Date.now());
+
+// Takes the lease to land \`slug\` on \`board\`'s repository, waiting while another station holds
+// it; \`log\` hears who it waits on. No board (no .kanban), no lease: a lone repository lands as it is.
+export async function takeLease(slug, { board = WORKTREE, log = () => {} } = {}) {
+  if (!fs.existsSync(board)) return;
+  const { pull, commitAndPush } = on(board);
+  let waitingOn = null;
+  for (let refused = 0; refused < TRIES;) {
+    pull();
+    const held = leaseOf(board);
+    if (held && held.station !== stationName({ cwd: board }) && !lapsed(held)) {
+      const who = `${held.station}, landing ${held.ticket}`;
+      if (who !== waitingOn) log(`waiting for the landing lease: ${who}, until ${held.until}`);
+      waitingOn = who;
+      await sleep(pollMs());
+      continue;
+    }
+    const now = Date.now();
+    fs.writeFileSync(path.join(board, LEASE), `station: ${stationName({ cwd: board })}\nticket: ${slug}\nsince: ${new Date(now).toISOString()}\nuntil: ${new Date(now + leaseMs()).toISOString()}\n`);
+    if (commitAndPush(`landing: ${slug}`, [LEASE])) return;
+    refused++;
+  }
+  throw new Error(`kanban: could not push the landing lease after ${TRIES} tries`);
+}
+
+// Gives the lease back, if this station holds it.
+export function releaseLease(slug, { board = WORKTREE } = {}) {
+  if (!fs.existsSync(board)) return;
+  const { pull, commitAndPush } = on(board);
+  for (let i = 0; i < TRIES; i++) {
+    pull();
+    const held = leaseOf(board);
+    if (!held || held.station !== stationName({ cwd: board })) return;
+    fs.rmSync(path.join(board, LEASE));
+    if (commitAndPush(`landing: done ${slug}`, [LEASE])) return;
+  }
+  throw new Error(`kanban: could not push the landing lease's release after ${TRIES} tries`);
 }
 
 const MAIN = process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url));

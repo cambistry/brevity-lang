@@ -92,3 +92,67 @@ describe('what needs no rerun', () => {
     expect(touchesOnlyUnread(['__tests__/x/index.md'])).toBe(false);
   });
 });
+
+// One station lands at a time: land.mjs takes the landing lease (.kanban/landing, on the kanban
+// branch) before it rebases and tests, and gives it back after. A station that finds another's
+// lease waits for it; a lease past its time has lapsed and is taken.
+describe('the landing lease', () => {
+  let otherBoard;
+  const lease = (station, until) => `station: ${station}\nticket: x\nsince: 2026-12-01T00:00:00.000Z\nuntil: ${until}\n`;
+  const originLease = () => { try { return git(repo, 'show', 'origin/kanban:landing'); } catch { return null; } };
+
+  beforeEach(() => {
+    process.env.BREVITY_STATION = 'here';
+    process.env.KANBAN_LEASE_POLL = '0.05';
+    // The board: a kanban branch on origin, checked out at each station's .kanban.
+    git(other, 'checkout', '-q', '--orphan', 'kanban');
+    git(other, 'rm', '-rfq', '.');
+    commit(other, 'lists/review', '', 'board');
+    git(other, 'push', '-q', 'origin', 'kanban');
+    git(other, 'checkout', '-q', 'main');
+    git(repo, 'fetch', '-q', 'origin');
+    git(repo, 'worktree', 'add', '-q', path.join(repo, '.kanban'), 'kanban');
+    otherBoard = path.join(other, '.kanban');
+    git(other, 'worktree', 'add', '-q', otherBoard, 'kanban');
+  });
+
+  afterEach(() => {
+    delete process.env.BREVITY_STATION;
+    delete process.env.KANBAN_LEASE_POLL;
+  });
+
+  it('is held while the station lands, and given back after', async () => {
+    const held = path.join(root, 'held');
+    await land('s', { message, test: `git -C '${origin}' show kanban:landing > '${held}'`, repo, log: () => {} });
+    expect(fs.readFileSync(held, 'utf8')).toMatch(/^station: here\nticket: s\n/);
+    git(repo, 'fetch', '-q', 'origin');
+    expect(originLease()).toBe(null);
+    expect(originLog()).toBe('Feature: s\nsrc\nstart');
+  });
+
+  it('is waited for while another station holds it', async () => {
+    commit(otherBoard, 'landing', lease('there', '2099-01-01T00:00:00.000Z'), 'landing: x');
+    git(otherBoard, 'push', '-q', 'origin', 'kanban');
+    const said = [];
+    const landing = land('s', { message, test: 'true', repo, log: (m) => said.push(m) });
+    await new Promise(r => setTimeout(r, 300));
+    expect(said).toEqual(['waiting for the landing lease: there, landing x, until 2099-01-01T00:00:00.000Z']);
+    expect(originLog()).toBe('src\nstart');
+    git(otherBoard, 'rm', '-q', 'landing');
+    git(otherBoard, 'commit', '-qm', 'landing: done x');
+    git(otherBoard, 'push', '-q', 'origin', 'kanban');
+    await landing;
+    git(repo, 'fetch', '-q', 'origin');
+    expect(originLog()).toBe('Feature: s\nsrc\nstart');
+  });
+
+  it('is taken when it has lapsed', async () => {
+    commit(otherBoard, 'landing', lease('there', '2026-01-01T00:00:00.000Z'), 'landing: x');
+    git(otherBoard, 'push', '-q', 'origin', 'kanban');
+    const said = [];
+    await land('s', { message, test: 'true', repo, log: (m) => said.push(m) });
+    expect(said.some(m => m.startsWith('waiting'))).toBe(false);
+    git(repo, 'fetch', '-q', 'origin');
+    expect(originLog()).toBe('Feature: s\nsrc\nstart');
+  });
+});
