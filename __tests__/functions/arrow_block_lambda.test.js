@@ -123,7 +123,7 @@ describe('arrow + block lambda — compiles end to end', () => {
       @go
         =
         add = (n) -> { r: Integer = n + 1; return out: r }
-        v: Integer = add(2)
+        out: v Integer = add(2)
         return result: v
     `)).not.toThrow();
   });

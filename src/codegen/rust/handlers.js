@@ -261,7 +261,9 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
               const tmpVar = `_pvfn_${precomputeIdx++}`;
               const val = genRustExpr(implRet.expr, typeEnv);
               const t = implRet.expr.type === 'StringLiteral' ? 'Text' : null;
-              lines.push(`                let ${tmpVar} = ${t === 'Text' ? val + '.to_string()' : val};`);
+              // A name it reads is cloned: the body is generated in place at every call.
+              const own = t === 'Text' ? val + '.to_string()' : implRet.expr.type === 'Identifier' ? `${val}.clone()` : val;
+              lines.push(`                let ${tmpVar} = ${own};`);
               markPrecomputed(expr, tmpVar);
             } else if (fnReply) {
               // Private function with explicit reply — dispatch through self_send

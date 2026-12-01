@@ -24,7 +24,7 @@ import { resolveNames } from './names.js';
 import { resolveTypeNames } from './type_names.js';
 import { markCallResultTypes, markFieldTypes } from './call_types.js';
 import { checkInitOrder } from './init_order.js';
-import { returnShapes, docReturnShapes, fieldAcrossReturns, mergeShapes, mergeTypesEnc } from './return_shapes.js';
+import { returnShapes, docReturnShapes, fieldAcrossReturns, mergeShapes, mergeTypesEnc, withTailReply, lambdaLocals, bodied } from './return_shapes.js';
 import { parseDecimalLiteral, isTerminatingDivision } from './codegen/decimal_utils.js';
 import { MATH_METHODS } from './math_methods.js';
 import { BUILTIN_TYPE_NAMES, launchStatement } from './ast.js';
@@ -3983,7 +3983,11 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
 
   // What a call gives back, across every clause it could select: `{ label, shapes }`,
   // or null when that can't be known.
+  const lambdas = lambdaLocals(body);
   const callReturns = (callSrc, resolved = resolveCall(callSrc)) => {
+    // A lambda local replies what its body does, with this body's names in scope.
+    const lambda = callSrc?.type === 'FunctionCallExpr' && callSrc.callee?.type === 'Identifier' ? lambdas.get(callSrc.callee.name) : null;
+    if (lambda) return { label: callSrc.callee.name, shapes: returnShapes(withTailReply(bodied(lambda)), typeEnv) };
     const fns = resolved?.fns;
     if (fns?.length) {
       if (new Set(fns.map(fn => functionOwners.get(fn))).size !== 1) return null;

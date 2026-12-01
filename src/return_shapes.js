@@ -96,6 +96,23 @@ function addAlternative(alternatives, slots) {
 }
 
 // `{ alternatives: [[{ name, typeEnc }]], orSelf }`. A `name` is null for a positional slot.
+// A function's lambda locals (\`g = (x Integer) -> x + 1\`), by name. A name bound more
+// than once isn't one.
+export function lambdaLocals(body) {
+  const bound = new Map();
+  const scan = (n) => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) { n.forEach(scan); return; }
+    if ((n.type === 'Assign' || n.type === 'TypedAssign') && typeof n.name === 'string') bound.set(n.name, bound.has(n.name) ? null : n.value);
+    for (const v of Object.values(n)) if (v && typeof v === 'object') scan(v);
+  };
+  scan(body);
+  return new Map([...bound].filter(([, v]) => v?.type === 'Function'));
+}
+
+// A lambda written \`(x Integer) -> x + 1\` keeps its value as \`expr\`: as one with a body.
+export const bodied = (fn) => (fn.body ? fn : { ...fn, body: [{ type: 'ImplicitReturn', expr: fn.expr }] });
+
 // A braced body's tail value is its reply: the function as one that replies it, for its
 // shapes. A writer's (`!`) or a silent function's (`.`) tail is a statement.
 export function withTailReply(fn) {

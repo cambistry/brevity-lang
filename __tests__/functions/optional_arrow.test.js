@@ -87,7 +87,7 @@ describe('optional arrow — compiles and runs', () => {
 
   it('lambda arrow-brace body still works', () => {
     expect(() => compileSource(`
-      @test = { f = (x) -> { x + 1 }; :result Integer = f(1); return :result }
+      @test = { f = (x) -> { x + 1 }; result Integer = f(1); return result: result }
     `)).not.toThrow();
   });
 });

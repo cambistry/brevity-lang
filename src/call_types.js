@@ -1,4 +1,4 @@
-import { returnShapes, withTailReply } from './return_shapes.js';
+import { returnShapes, withTailReply, scopeTypesEnc, lambdaLocals, bodied } from './return_shapes.js';
 import { buildTypeTable } from './codegen/type_table.js';
 import { isUnion, isInstance, ownNames } from './type_enc.js';
 import { markSendOperands, isSendOperand } from './codegen/send_operands.js';
@@ -12,6 +12,36 @@ import { markSendOperands, isSendOperand } from './codegen/send_operands.js';
 
 const BUILT_IN_METHODS = new Set(['TextMethodExpr', 'ListMethodExpr', 'BlobMethodExpr', 'GraphemeTextMethodExpr', 'MathMethodExpr']);
 
+const cellTypes = (actor) => new Map((actor.stateVarDecls || []).filter(d => d.name && d.typeNameEnc !== undefined).map(d => [d.name, d.typeNameEnc]));
+
+// A function's reply type, when it has one return of one value with a known type.
+function soleReplyType(fn, scope) {
+  if (fn.params?.some(p => p.rest)) return undefined;
+  const { alternatives, orSelf, opaque } = returnShapes(withTailReply(bodied(fn)), scope);
+  const [only] = alternatives;
+  if (orSelf || opaque || alternatives.length !== 1 || only.length !== 1 || only[0].name) return undefined;
+  const t = only[0].typeEnc;
+  return t !== undefined && t !== 'Anything' && !isUnion(t) ? t : undefined;
+}
+
+// A function's lambda locals, each typed by its body, with the function's cells, params
+// and locals in scope.
+function lambdaReplyTypes(actor, fn) {
+  const lambdas = lambdaLocals(fn?.body);
+  const params = new Set((fn?.params || []).map(p => p?.name));
+  const scope = scopeTypesEnc(fn?.params, fn?.body, cellTypes(actor));
+  const types = new Map();
+  return (name) => {
+    const lambda = lambdas.get(name);
+    if (!lambda || params.has(name)) return null;
+    if (!types.has(name)) {
+      types.set(name, undefined); // a recursive call doesn't type itself
+      types.set(name, soleReplyType(lambda, scope));
+    }
+    return { type: types.get(name) };
+  };
+}
+
 export function markCallResultTypes(ast) {
   const byName = new Map(ast.actors.map(a => [a.name ?? null, a]));
   const resultOf = new Map();
@@ -20,15 +50,8 @@ export function markCallResultTypes(ast) {
     if (resultOf.has(key)) return resultOf.get(key);
     resultOf.set(key, undefined); // a recursive call doesn't type itself
     const fns = (actor.functions || []).filter(f => f.name === name);
-    let type;
-    if (fns.length === 1 && !fns[0].params?.some(p => p.rest)) {
-      // Its actor's cells are in scope: \`@get = () -> n\` replies \`n\`'s type.
-      const cells = new Map((actor.stateVarDecls || []).filter(d => d.name && d.typeNameEnc !== undefined).map(d => [d.name, d.typeNameEnc]));
-      const { alternatives, orSelf, opaque } = returnShapes(withTailReply(fns[0]), cells);
-      const [only] = alternatives;
-      if (!orSelf && !opaque && alternatives.length === 1 && only.length === 1 && !only[0].name
-        && only[0].typeEnc !== undefined && only[0].typeEnc !== 'Anything' && !isUnion(only[0].typeEnc)) type = only[0].typeEnc;
-    }
+    // Its actor's cells are in scope: \`@get = () -> n\` replies \`n\`'s type.
+    const type = fns.length === 1 ? soleReplyType(fns[0], cellTypes(actor)) : undefined;
     resultOf.set(key, type);
     return type;
   };
@@ -108,6 +131,12 @@ export function markCallResultTypes(ast) {
         for (const a of node.args || []) visit(a, true);
       } else for (const v of Object.values(node)) if (v && typeof v === 'object') visit(v, arith);
       if (!operand || node.type !== 'FunctionCallExpr' || node.callee?.type !== 'Identifier' || node.resultTypeEnc !== undefined) return;
+      // A lambda local is the function's own name, before the actor's.
+      const lambda = lambdaOf?.(node.callee.name);
+      if (lambda) {
+        if (lambda.type !== undefined) node.resultTypeEnc = lambda.type;
+        return;
+      }
       let owner = node.inheritedFrom ? byName.get(node.inheritedFrom) : node.outerFnCall ? byName.get(node.outerClass ?? null) : actor;
       // A function the class inherits (a parent layer's, `f__base_…`) is its parent's.
       for (const seen = new Set(); owner && !seen.has(owner) && !(owner.functions || []).some(f => f.name === node.callee.name);) {
@@ -119,7 +148,12 @@ export function markCallResultTypes(ast) {
       if (t === undefined) return;
       node.resultTypeEnc = t;
     };
-    for (const fn of actor.functions || []) visit(fn.body);
+    let lambdaOf = null;
+    for (const fn of actor.functions || []) {
+      lambdaOf = lambdaReplyTypes(actor, fn);
+      visit(fn.body);
+    }
+    lambdaOf = null;
     visit(actor.initBody);
     visit(actor.constructorBody);
     visit(actor.initParams);

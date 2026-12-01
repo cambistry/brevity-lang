@@ -1,7 +1,8 @@
 import { expectBehavior, compileSource } from '../helpers.js';
 
 // Arithmetic on call results computes in the type it's assigned to: a reply has no
-// type of its own until then. `x Integer = f() + g()`.
+// type of its own until then. `x Integer = f() + g()`. A call to a lambda local replies
+// what its body does, so a reply of its arithmetic needs no annotation.
 
 describe('arithmetic on untyped call results', () => {
   const script = `
@@ -36,6 +37,17 @@ describe('arithmetic on untyped call results', () => {
       c = C()
       return c.viaClass()
     }
+
+    @lambda = {
+      inc = (x Integer) -> x + 1
+      return r: inc(1) + 10
+    }
+
+    @closure = {
+      x Integer = 10
+      ten = { x }
+      return ten() * 2 + ten
+    }
   `;
 
   it('own functions', async () => {
@@ -56,6 +68,20 @@ describe('arithmetic on untyped call results', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'viaClass', from: 'c' } },
       { output: expect.objectContaining({ id: '1', re: [7], to: 'c' }) },
+    );
+  });
+
+  it('a lambda local, in a named field', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'lambda', from: 'c' } },
+      { output: { id: '1', re: [{ r: 12 }], ty: [{ r: 'Integer' }], to: 'c' } },
+    );
+  });
+
+  it('a lambda local over the function\'s locals, called and bare', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'closure', from: 'c' } },
+      { output: { id: '1', re: [30], ty: ['Integer'], to: 'c' } },
     );
   });
 });
@@ -201,7 +227,7 @@ describe('arithmetic — operands are checked by type', () => {
 
 // A public function's reply goes on the wire with its type: arithmetic whose type the
 // compiler can't tell says it with `as`, named or positional, on every target. A value
-// typed only `Function` says nothing about what it replies.
+// typed only `Function` (a cell, a param) says nothing about what it replies.
 describe('a reply\'s arithmetic of an unknown type, annotated', () => {
   const script = `
     g *Function = (x Integer) -> x + 1
@@ -230,6 +256,16 @@ describe('a reply\'s arithmetic of an unknown type — compile errors', () => {
       g *Function = (x Integer) -> x + 1
       @go = { return r: g(1) + 10 }
     `)).toThrow("Reply/return field 'r: ...' requires a type annotation — use 'r: expr as Type'");
+  });
+
+  it('a lambda local\'s reply is bound as its type', () => {
+    expect(() => compileSource(`
+      @go = {
+        g = (x Integer) -> x + 1
+        t Text = g(1)
+        return 1
+      }
+    `)).toThrow("Cannot bind 't Text' to 'g()' — it can return Integer. Annotate 't Integer', or coerce: 't Text = g() as Text'");
   });
 
   it('a positional one says its type', () => {

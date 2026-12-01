@@ -759,8 +759,11 @@ const isFieldRead = (expr) => {
   return !!m && (/^\w+$/.test(m[1]) || isFieldRead(m[1]) || /^self\.(state|refs)\.get\("[^"]*"\)\.cloned\(\)\.unwrap_or\(Value::Null\)$/.test(m[1]));
 };
 
+// A call through a function value: its reply's Value (src/codegen/rust/expressions.js, callFnCode).
+const isFnValueCall = (expr) => /^\{ (?:.* )?let _cfr = .*\.one_or_null\(\) \}$/.test(expr);
+
 function toJsonValue(expr, brevityType) {
-  if (isFieldRead(expr)) return expr;
+  if (isFieldRead(expr) || isFnValueCall(expr)) return expr;
   // Element-returning list helpers always produce a Value (Value::Null on
   // out-of-range, Value::* otherwise). Inference reports the element's type
   // (Integer/Decimal/Text/...), but the runtime call already yields Value —
