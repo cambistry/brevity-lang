@@ -109,6 +109,35 @@ describe('construction order across layers — compile errors', () => {
     `)).toThrow("'marker' in 'U' is read before its declaration (by the body of a parent of 'U', run first, through 'probe')");
   });
 
+  it("a parent's body reads its own cell, which the subclass redeclares below super", () => {
+    expect(() => compileSource(`
+      @Base = *{
+        label Text = "base"
+        size Integer = Text.size(label)
+        @size = () -> size
+      }
+      @Sub = @Base ^ *{
+        super()
+        label = "hello!"
+      }
+      @go = () -> 1
+    `)).toThrow("'label' in 'Sub' is read before its declaration (by the body of 'Base', run at 'super') — declare 'label' above that line");
+  });
+
+  it('the same with no super, where the parent runs first', () => {
+    expect(() => compileSource(`
+      @Base = *{
+        label Text = "base"
+        size Integer = Text.size(label)
+        @size = () -> size
+      }
+      @Sub = @Base ^ *{
+        label = "hello!"
+      }
+      @go = () -> 1
+    `)).toThrow("'label' in 'Sub' is read before its declaration (by the body of a parent of 'Sub', run first)");
+  });
+
   it('a class block whose initializer calls an inherited function that reaches a later cell', () => {
     expect(() => compileSource(`
       @P = *{} ^ {

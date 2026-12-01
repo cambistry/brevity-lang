@@ -285,8 +285,11 @@ function checkMergedOrder(actors) {
     const own = new Set((U.functions || []).map(f => f.name));
     const functions = [...resolveSuperclassChain(byName, U).inheritedFunctions.filter(f => !own.has(f.name)), ...(U.functions || [])];
     const reader = makeReader({ ...U, functions }, { nestedClass: () => null, constructionReads: () => ({ own: new Map(), writes: new Map(), outer: [] }) });
+    // Where each cell is declared. One the subclass redeclares is its own, at its own line,
+    // though a parent declares it too: the parent's body reaches the subclass's cell.
     const declaredAt = new Map();
-    lines.forEach((s, i) => { for (const n of declaredNames(s)) if (!declaredAt.has(n)) declaredAt.set(n, i); });
+    lines.forEach((s, i) => { if (!from.has(s)) for (const n of declaredNames(s)) if (!declaredAt.has(n)) declaredAt.set(n, i); });
+    lines.forEach((s, i) => { if (from.has(s)) for (const n of declaredNames(s)) if (!declaredAt.has(n)) declaredAt.set(n, i); });
     lines.forEach((s, i) => {
       if (!from.has(s)) return;
       const early = (name) => { const at = declaredAt.get(name); return at !== undefined && at >= i; };
