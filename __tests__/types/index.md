@@ -138,7 +138,12 @@ Use unions:
 ```brevity
 value Integer | Text = 1
 maybe Text | null = null
+also Text? = null          // the same type: `T?` is `T | null`
 ```
+
+`?` binds to the type, tighter than `*` (`*Text?` is a cell of a nullable Text), and after a type
+argument only when it follows the bracket (`List[Text]?`). `List[Text?]` is a list of nullable
+Texts. An optional field may be nullable too: `? nick: Text?` may be absent, or present and null.
 
 ## Tested Areas
 

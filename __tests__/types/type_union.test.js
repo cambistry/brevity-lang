@@ -1,4 +1,5 @@
 import { expectBehavior, compileSource } from '../helpers.js';
+import { extract } from '../../index.js';
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // Compile checks — Type | null valid syntax
@@ -57,6 +58,10 @@ describe('Type | null — runtime behaviour', () => {
         =
         x Float | null = null
         return result: x
+
+      last *Text? = null
+      @keep! = (t Text?) { last <- t }
+      @last = () -> last
   `;
 
   it('Text | null var holding a Text value replies correctly', async () => {
@@ -71,6 +76,60 @@ describe('Type | null — runtime behaviour', () => {
       { input: { id: '2', op: 'floatNull', from: 'c' } },
       { output: { id: '2', 'ty': [{ result: 'null' }], re: [{ result: null }], to: 'c' } },
     );
+  });
+
+  it('a Text? cell and param take a Text and null', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'last', from: 'c' } },
+      { output: { id: '1', ty: ['null'], re: [null], to: 'c' } },
+      { input: { id: 'k1', op: [['hi'], 'keep!'], ty: [['Text']], from: 'c' } },
+      { output: { id: 'k1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { input: { id: '2', op: 'last', from: 'c' } },
+      { output: { id: '2', ty: ['Text'], re: ['hi'], to: 'c' } },
+      { input: { id: 'k2', op: [[null], 'keep!'], ty: [['null']], from: 'c' } },
+      { output: { id: 'k2', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { input: { id: '3', op: 'last', from: 'c' } },
+      { output: { id: '3', ty: ['null'], re: [null], to: 'c' } },
+    );
+  });
+});
+
+// \`T?\` is \`T | null\`, wherever a type is written; \`?\` binds to the type, tighter than \`*\`.
+describe('T? — the same type as T | null', () => {
+  const typeOf = (src) => extract(src).ast.actors[0].stateVarDecls[0].typeNameEnc;
+  it('in a cell, a list, a union and a type argument', () => {
+    expect(typeOf('c *Text? = null\n')).toEqual(typeOf('c *Text | null = null\n'));
+    expect(typeOf('c *List[Text]? = null\n')).toEqual(typeOf('c *List[Text] | null = null\n'));
+    expect(typeOf('c *List[Text?] = []\n')).toEqual(typeOf('c *List[Text | null] = []\n'));
+    expect(typeOf('c *Text? | Integer = 1\n')).toEqual(typeOf('c *Text | null | Integer = 1\n'));
+  });
+
+  it('in a positional and a named param, as the interface says', () => {
+    const { interface: iface } = compileSource('@f = (t Text?, n: Integer?) -> 1\n');
+    expect(iface.service.public.f[0].args).toEqual([{ '%or': ['Text', null] }, { n: { '%or': ['Integer', null] } }]);
+  });
+
+  it('in a local and an optional field', () => {
+    expect(() => compileSource(`
+      type U(id: Text, ? nick: Text?)
+      @f = {
+        x Text? = null
+        return 1
+      }
+    `)).not.toThrow();
+  });
+
+  it('a `?` after a type argument is the type\'s only when it follows the bracket', () => {
+    expect(() => compileSource('c *List[Text] ? = null\n')).toThrow();
+  });
+
+  it('`as T??` reads as a nullable type and a stray `?`', () => {
+    expect(() => compileSource(`
+      @f = (y Text) {
+        x Text? = null as Text?? y
+        return 1
+      }
+    `)).toThrow("Expected a line break or ';' after a statement, got QUESTION (line 3)");
   });
 });
 

@@ -391,3 +391,4 @@ investigate-a-bare-zero-arity-lambda-in-an-untyped-slot
 a-claimed-card-always-shows-its-claimant
 find-op-and-re-that-travel-without-ty
 keyword-run-fixtures-are-built-from-the-keyword-list
+investigate-nullable-type-suffix

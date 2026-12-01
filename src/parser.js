@@ -875,13 +875,25 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     const tok = take();
     if (tok.type !== 'IDENT')
       throw new Error(`Expected type name, got ${shownToken(tok)}`);
-    const typeName = tok.value;
-    if (atTypeArg(pos)) {
+    // \`T?\` is \`T | null\`. The lexer reads a name's \`?\` as part of it (\`empty?\`); a type's
+    // name is capitalized, and after a type argument the \`?\` stands alone: \`List[Text]?\`.
+    const orNull = (node) => TT.union(node, TT.null());
+    const nullable = (name) => /^[A-Z].*\?$/.test(name);
+    let typeName = tok.value;
+    let q = false;
+    if (nullable(typeName)) { typeName = typeName.slice(0, -1); q = true; }
+    if (!q && atTypeArg(pos)) {
       take(); // [
       typeNamesRead?.push(typeName);
       const arg = parseTypeNode();
       expect('RBRACKET');
-      return TT.of(typeName, arg);
+      const of = TT.of(typeName, arg);
+      if (peek().type === 'QUESTION' && !peek().spaced) { take(); return orNull(of); }
+      return of;
+    }
+    if (q) {
+      typeNamesRead?.push(typeName);
+      return orNull(typeName === 'List' ? TT.of('List', TT.name(['Anything'])) : TT.name([typeName]));
     }
     if (typeName === 'List') return TT.of('List', TT.name(['Anything'])); // bare `List` is `List[Anything]`
     if (peek().type === 'DOT' && tokens[pos+1]?.type === 'IDENT') {
@@ -893,8 +905,10 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       take(); // ::
       path.push(take().value);
     }
+    const last = path[path.length - 1];
+    if (path.length > 1 && nullable(last)) path[path.length - 1] = last.slice(0, -1);
     typeNamesRead?.push(path.join('::'));
-    return TT.name(path);
+    return path.length > 1 && nullable(last) ? orNull(TT.name(path)) : TT.name(path);
   }
 
   // Consume an `&Type` token at the current position and continue parsing
@@ -4260,7 +4274,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     return { key, name, type: parseType(), positional: false };
   }
   function isLoneNameAfterColon() {
-    if (peek().type !== 'IDENT') return false;
+    // \`Text?\` is a type (\`Text | null\`), never a local.
+    if (peek().type !== 'IDENT' || /^[A-Z].*\?$/.test(peek().value)) return false;
     const next = tokens[pos + 1]?.type;
     return next === 'COMMA' || next === 'RPAREN' || next === 'NEWLINE' || next === 'BLOCK_SEP' ||
       next === 'EOF' || next === 'EQUALS' || next === 'GT' || next === 'DIVIDER' || next === undefined;

@@ -620,7 +620,7 @@ export function tokenize(source) {
       i += 2;
       continue;
     }
-    if (source[i] === '?') { emit({ type: 'QUESTION' }); i++; continue; }
+    if (source[i] === '?') { emit({ type: 'QUESTION', ...(/[ \t]/.test(source[i - 1] ?? '') && { spaced: true }) }); i++; continue; }
     if (source[i] === ';') { emit({ type: 'NEWLINE' }); i++; continue; }
     if (source[i] === ',') { emit({ type: 'COMMA' }); i++; continue; }
     if (source[i] === '(') { emit({ type: 'LPAREN' }); i++; continue; }
