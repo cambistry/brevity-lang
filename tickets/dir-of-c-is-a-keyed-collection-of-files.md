@@ -58,3 +58,18 @@ Not in scope: a custom type's `[key]` / `set [key]` and an actor's `@[key]`, whi
   two Dirs on one path, in any compilations, reach the same one, and a `sub` from any sees every change.
 - **The listing is subscribed as `sub tickets.keys`;** an entry's changes by subscribing to the
   entry. (Revisit with the bracket design.)
+
+## Blocked (2026-12-01)
+
+Waits on the user, who wants to look at this ticket before work starts. Nothing is built (no
+branch).
+
+Question: split it in three, each landing on its own? My leaning, yes:
+1. The host's Dir service in opre (`opre/dir.mjs` beside `opre/file.mjs`): globs to keys, `keys`,
+   `add!` (no overwrite, `exists`), `remove!`, entries at `Dir:N:[k]` that are the File
+   representatives, one Dir per path, `sub` on keys; tested as an opre actor.
+2. The compiler: `Dir[C](glob)` binds a typed address; `tickets[k]` reads and `tickets[k] <- v`
+   writes an entry as a `File[C]`, through `C`'s encode and decode.
+3. Chains through an entry's views (`tickets[slug].front_matter.status!("review")`), by the
+   view-chain rules.
+Or one ticket, on one branch.
