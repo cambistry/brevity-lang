@@ -10,6 +10,7 @@ import { serviceShape, settleOverrideTables } from './src/service_shape.js';
 import { serviceDocument, fileScope, documentClassTypes } from './src/service_doc.js';
 import { withInstanceTypes } from './src/type_enc.js';
 import { nodeTypeShown, dependencyAliases } from './src/type_shown.js';
+import { collectWarnings } from './src/warnings.js';
 
 await loadTargets();
 
@@ -108,7 +109,7 @@ export function compile(ast, options = {}) {
   if (!ast.instanceTypes) Object.defineProperty(ast, 'instanceTypes', { value: new Set(), configurable: true, enumerable: false });
   const remotes = Array.isArray(options.remotes) ? options.remotes.map(r => [r?.path, r?.service]) : Object.entries(options.remotes || {});
   for (const [path, service] of remotes) if (service && typeof service === 'object') documentClassTypes(service, path, ast.instanceTypes);
-  return withInstanceTypes(ast.instanceTypes, () => {
+  return collectWarnings(options.warnings, () => withInstanceTypes(ast.instanceTypes, () => {
     settleOverrideTables(ast);
     renamePublicClasses(ast);
     validateWithSourceNames(validate, ast, options);
@@ -119,5 +120,5 @@ export function compile(ast, options = {}) {
       throw new Error(`Unknown BREVITY_TARGET: '${name}'. Valid targets: ${getTargetNames().join(', ')}`);
     }
     return target.codegen(ast, options);
-  });
+  }));
 }

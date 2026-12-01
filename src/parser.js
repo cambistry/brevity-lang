@@ -547,9 +547,12 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     throw new Error(`Expected a line break or ',' between params, got ${shownToken(peek())}`);
   };
   const LIST_OPENERS = new Set(['COMMA', 'LPAREN', 'LBRACE', 'LBRACKET', 'EQUALS']);
+  // A comma follows an item: not a list's opening, and not a line break, which
+  // already separates the entries around it.
   const expectItemBeforeComma = (open, what) => {
-    let k = pos - 1;
-    while (k >= 0 && (tokens[k].type === 'NEWLINE' || tokens[k].type === 'BLOCK_SEP')) k--;
+    const before = tokens[pos - 1]?.type;
+    if (before === 'NEWLINE' || before === 'BLOCK_SEP') throw new Error(`Unexpected ',' in ${what}: a line break already separates its entries`);
+    const k = pos - 1;
     if (k < (open ?? 0) || LIST_OPENERS.has(tokens[k]?.type)) throw new Error(`Unexpected ',' in ${what}`);
   };
   // A list's entries (header entries, a type's fields) are separated by a line

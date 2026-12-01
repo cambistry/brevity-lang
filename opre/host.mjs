@@ -128,13 +128,16 @@ export async function build(app) {
     deps.push({ path: d.path, file: dep });
   }
   const { ast, interface: iface } = extract(source, { remotes });
-  const code = compile(ast, { target: 'js', remotes, fileName: `/${basename(file, '.bv')}` });
+  const warnings = [];
+  const code = compile(ast, { target: 'js', remotes, fileName: `/${basename(file, '.bv')}`, warnings });
   const out = buildPathOf(app, file);
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, code);
+  // What compiled but is likely a mistake. A warning never fails the build.
+  for (const w of warnings) process.stderr.write(`warning: ${w.message} (${relative(app.dir, file)}${w.line === undefined ? '' : `:${w.line}`})\n`);
   // A root that answers `start.` is started by the host once it is built.
   const starts = Object.prototype.hasOwnProperty.call(iface?.service?.public || {}, 'start.');
-  return { file, out, deps, starts };
+  return { file, out, deps, starts, warnings };
 }
 
 // The timers the actors see (the real ones, or stand-ins a test ticks by hand).

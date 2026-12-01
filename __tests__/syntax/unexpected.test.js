@@ -88,6 +88,13 @@ describe('unseparated input', () => {
     expect(() => compileSource('@f = (a Integer, , b Integer) -> a\n')).toThrow("Unexpected ',' in the list");
   });
 
+  it('a comma after a line break, which already separates entries', () => {
+    expect(() => compileSource(`
+      @f = (a Integer
+        , b Integer) -> a
+    `)).toThrow("Unexpected ',' in the list: a line break already separates its entries");
+  });
+
   it('lineal params on one line with no comma', () => {
     expect(() => compileSource('@add\n  =\n  a Integer        b Integer\n  =\n  return a + b\n')).toThrow("Expected a line break or ';' after a statement, got IDENT 'b'");
   });

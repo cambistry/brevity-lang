@@ -24,6 +24,17 @@ const output = compile(ast, { target: 'js' });
 
 `compile()` takes that AST and emits source for `js`, `rust`, or `erlang`.
 
+Warnings, for what compiles but is likely a mistake, go to a list the caller passes. Each
+is `{ message, line }`, and none stops the compile:
+
+```js
+const warnings = [];
+const output = compile(ast, { target: 'js', warnings });
+```
+
+`opre build` prints them to stderr as `warning: <message> (<file>:<line>)`, and the
+browser compiler logs them to the console.
+
 ## File actor params
 
 A file is a singleton: its host builds it once, at load. It declares its DI

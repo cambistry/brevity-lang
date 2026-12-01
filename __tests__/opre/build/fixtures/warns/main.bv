@@ -1,0 +1,8 @@
+Node = *{
+  kids *Integer = 0
+  @add_child! = (c Node) {
+    kids <- kids + 1
+    return c
+  }
+}
+@ping = () -> 1

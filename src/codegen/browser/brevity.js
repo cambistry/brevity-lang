@@ -24,6 +24,7 @@ import { withInstanceTypes } from '../../type_enc.js';
 import { documentClassTypes } from '../../service_doc.js';
 import { settleOverrideTables } from '../../service_shape.js';
 import { reserveClosureSelectors } from '../lambda_numbers.js';
+import { collectWarnings } from '../../warnings.js';
 
 const tick = () => new Promise(r => setTimeout(r, 0));
 
@@ -51,7 +52,16 @@ export function extract(source, { remotes = null } = {}) {
   return { ast };
 }
 
+// The compiler's warnings go to the caller's list (\`options.warnings\`), or to the
+// console when it passes none.
 export function compile(ast, options = {}) {
+  const warnings = options.warnings ?? [];
+  const code = collectWarnings(warnings, () => compileWith(ast, options));
+  if (!options.warnings) for (const w of warnings) console.warn(`warning: ${w.message}${w.line === undefined ? '' : ` (line ${w.line})`}`);
+  return code;
+}
+
+function compileWith(ast, options) {
   if (!ast.instanceTypes) Object.defineProperty(ast, 'instanceTypes', { value: new Set(), configurable: true, enumerable: false });
   const remotes = Array.isArray(options.remotes) ? options.remotes.map(r => [r?.path, r?.service]) : Object.entries(options.remotes || {});
   for (const [path, service] of remotes) if (service && typeof service === 'object') documentClassTypes(service, path, ast.instanceTypes);

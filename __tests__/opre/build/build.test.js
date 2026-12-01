@@ -1,3 +1,4 @@
+import { jest } from '@jest/globals';
 import { existsSync, rmSync } from 'fs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
@@ -13,6 +14,22 @@ describe('opre build', () => {
     const { out } = await build(appOf('app', { root }));
     expect(out).toBe(join(root, 'app', '.opre-build', 'main.bv.build', 'build.mjs'));
     expect(existsSync(out)).toBe(true);
+  });
+});
+
+describe('opre build — warnings', () => {
+  it('builds, and writes each warning to stderr with its file and line', async () => {
+    rmSync(join(root, 'warns', '.opre-build'), { recursive: true, force: true });
+    const written = [];
+    const spy = jest.spyOn(process.stderr, 'write').mockImplementation((text) => { written.push(String(text)); return true; });
+    try {
+      const { out, warnings } = await build(appOf('warns', { root }));
+      expect(existsSync(out)).toBe(true);
+      expect(warnings).toEqual([expect.objectContaining({ line: 5 })]);
+    } finally { spy.mockRestore(); }
+    expect(written).toEqual([
+      "warning: '@add_child!' returns a Node that isn't its receiver, so a chain on it acts on the one it returns: return self, or give it a name that says it returns another (as 'new_child!' would) (main.bv:5)\n",
+    ]);
   });
 });
 

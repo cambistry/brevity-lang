@@ -11,8 +11,18 @@ import { _opre_quote as quote } from './codegen/opre_tokens.js';
 import { resolveSuperclassChain } from './subclass.js';
 import { buildTypeTable } from './codegen/type_table.js';
 import { settleWriterBody, eachReturn } from './writer_body.js';
+import { warn } from './warnings.js';
 
 const isSuffixed = (name) => name.endsWith('!') || name.endsWith('.');
+
+// The first source line in a body, for a warning about its function.
+function firstLine(node) {
+  if (!node || typeof node !== 'object') return undefined;
+  if (Array.isArray(node)) { for (const n of node) { const l = firstLine(n); if (l !== undefined) return l; } return undefined; }
+  if (node.loc?.line !== undefined) return node.loc.line;
+  for (const [k, v] of Object.entries(node)) if (k !== 'loc' && v && typeof v === 'object') { const l = firstLine(v); if (l !== undefined) return l; }
+  return undefined;
+}
 
 function functionsOf(actor) {
   return (actor.functions || []).filter(f =>
@@ -545,6 +555,27 @@ export function checkEffects(ast, remotesParsed = {}) {
       // A `~>` call might write, which is reason enough for the name.
       if (!why && !might && fn.name.endsWith('!') && !inherits.has(fn.name)) {
         throw new Error(`'${fn.name}' never writes, so it shouldn't be named with '!'`);
+      }
+      // ...but a warning: its name rests on nothing it does itself.
+      if (!why && might && isSuffixed(fn.name) && !inherits.has(fn.name)) {
+        warn(`'${fn.name}' writes nothing itself: its '${fn.name.slice(-1)}' rests only on a call through '~>', which might not write`, firstLine(fn.body));
+      }
+      // A `!` that returns its receiver's class but not the receiver: a chain on it
+      // (\`n.add_child!(a).add_child!(b)\`) acts on what it returns.
+      if (fn.name.endsWith('!') && actor.name) {
+        const own = (t) => typeof t === 'string' && t.replace(/^@/, '').replace(/__pub$/, '') === actor.name.replace(/^@/, '').replace(/__pub$/, '');
+        eachReturn(fn.body, (r) => {
+          const fields = r.fields || [];
+          if (fields.length !== 1 || !fields[0].positional || fields[0].selfReturn) return;
+          const f = fields[0];
+          const e = f.expr ?? (f.name ? { type: 'Identifier', name: f.name } : null);
+          if (e?.type === 'SelfValue' || (e?.type === 'Identifier' && e.name === 'self')) return;
+          const cls = (e?.type === 'Identifier' || e?.type === 'RefRead') ? scope.instances.get(e.name)
+            : e?.type === 'FunctionCallExpr' ? e.callee?.name : null;
+          if (!own(cls)) return;
+          const shown = actor.name.replace(/^@/, '').replace(/__pub$/, '');
+          warn(`'${fn.name}' returns a ${shown} that isn't its receiver, so a chain on it acts on the one it returns: return self, or give it a name that says it returns another (as 'new_child!' would)`, r.loc?.line);
+        });
       }
     }
 
