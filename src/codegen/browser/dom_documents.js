@@ -70,6 +70,15 @@ const ELEMENT_ARGS = {
   aria: { '%opt': ':Aria' },
 };
 
+// Arbitrary JavaScript, its own grant: a file that can run anything says so in its
+// header (`use :eval = JS`). `eval` runs its text at global scope and replies the
+// result as Text.
+export const jsDocument = {
+  public: {
+    eval: [{ args: ['Text'], re: ['Text'], writes: false }],
+  },
+};
+
 export const documentDocument = {
   ':document': {
     public: { $new: [{ re: [':document'], writes: false }] },
@@ -78,7 +87,6 @@ export const documentDocument = {
         title: [{ re: ['Text'], writes: false }],
         first: [{ args: [{ selector: 'Text' }], re: ['Element'], writes: false }],
         body: [{ re: ['body'], writes: false }],
-        eval: [{ args: ['Text'], re: ['Text'], writes: false }],
         node_name: [{ re: ['Text'], writes: false }],
         node_type: [{ re: ['Integer'], writes: false }],
         node_value: [{ re: [{ '%or': ['Text', null] }], writes: false }],
@@ -227,7 +235,6 @@ export const domDocument = expandInheritance({
         title: [{ re: ['Text'], writes: false }],
         first: [{ args: [{ selector: 'Text' }], re: [':Element'], writes: false }],
         body: [{ re: [':body'], writes: false }],
-        eval: [{ args: ['Text'], re: ['Text'], writes: false }],
         query_selector: [
           { args: ['Text'], re: [{ '%or': [':Element', null] }], writes: false },
           { args: [{ selector: 'Text' }], re: [{ '%or': [':Element', null] }], writes: false },

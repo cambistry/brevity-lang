@@ -8,7 +8,7 @@
  * start() — compiles, instantiates, and wires up live actors
  */
 
-import { domDocument, documentDocument } from './dom_documents.js';
+import { domDocument, documentDocument, jsDocument } from './dom_documents.js';
 import { _opre_split as split, _opre_join as join, _opre_quote as quote, _opre_is_relative as isRelative, _opre_resolve as resolve, _opre_map_bracketed as mapBracketed, _opre_unbracket as unbracket, _opre_bad_address as badAddress } from '../opre_tokens.js';
 
 const documentDI = 'use document\n';
@@ -62,7 +62,7 @@ export async function boot(document, { extract, compile, compileOptions = {}, im
 }
 
 // The host's service documents.
-export { domDocument, documentDocument };
+export { domDocument, documentDocument, jsDocument };
 
 // Accessor type maps — mirror of the HTML document's ops (dom_documents.js). Each
 // accessor name maps to its declared return-type family, used by the
@@ -238,6 +238,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
       ...(compileOptions.remotes || []),
       { path: 'document', service: documentDocument },
       { path: 'HTML', service: domDocument },
+      { path: 'JS', service: jsDocument },
     ],
   };
   const classes = await boot(document, { extract, compile, compileOptions: browserOptions, implicitDI: true, fetch });
@@ -1430,6 +1431,26 @@ export async function start(document, { extract, compile, compileOptions = {}, f
   //   - inherited from Node: parent_node, child_nodes, contains, etc.
   //   - declared on Document: query_selector(_all), get_elements_by_*
   // Errors (invalid selectors most commonly) become an `ex`-shaped reply.
+  // Arbitrary JavaScript, granted by \`use :eval = JS\`: its text runs at global scope
+  // (an indirect eval, with no access to the runtime's locals), and its result is
+  // replied as Text.
+  addresses.set('JS', msg => {
+    const { id, op, from } = msg;
+    const opName = typeof op === 'string' ? op : (Array.isArray(op) ? op[op.length - 1] : null);
+    if (opName !== 'eval') {
+      if (typeof opName === 'string') Promise.resolve().then(() => route({ id, ex: { [opName]: 'unhandled' }, from: 'JS', to: from }));
+      return;
+    }
+    try {
+      const js = extractSingle(argsOf(op), 'js');
+      const result = (0, eval)(typeof js === 'string' ? js : '');
+      const text = result == null ? '' : String(result);
+      Promise.resolve().then(() => route({ id, re: [text], 'ty': ['Text'], from: 'JS', to: from }));
+    } catch {
+      Promise.resolve().then(() => route({ id, ex: { eval: 'error' }, from: 'JS', to: from }));
+    }
+  });
+
   addresses.set('document', msg => {
     const { id, op, from } = msg;
     const opName = typeof op === 'string' ? op : (Array.isArray(op) ? op[op.length - 1] : null);
@@ -1459,15 +1480,6 @@ export async function start(document, { extract, compile, compileOptions = {}, f
       if (opName === 'normalize!') {
         document.normalize();
         Promise.resolve().then(() => route({ id, re: ['#<document>'], 'ty': ['*'], from: 'document', to: from }));
-        return;
-      }
-      if (opName === 'eval') {
-        const payload = argsOf(op);
-        const js = extractSingle(payload, 'js');
-        // Indirect eval — runs at global scope, no access to runtime locals.
-        const result = (0, eval)(typeof js === 'string' ? js : '');
-        const text = result == null ? '' : String(result);
-        Promise.resolve().then(() => route({ id, re: [text], 'ty': ['Text'], from: 'document', to: from }));
         return;
       }
       if (typeof opName !== 'string' || !isPublicOp(opName)) return;
