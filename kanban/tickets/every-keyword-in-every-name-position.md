@@ -12,12 +12,13 @@ Rules (decided, the user): a keyword reserves only its bare name; its inflected 
 `#kw`) are ordinary names, so is a key (`kw:`), and so is a member after a dot. No exceptions:
 `@true`, `@null`, `@self`, `@new` and `@class` aren't pretty, but they're legal.
 
-Want: tests driven by `KEYWORDS` (exported by `src/lexer.js`), so a keyword added later is
-covered without editing them. For every keyword:
+Want: compile-time tests driven by `KEYWORDS` (exported by `src/lexer.js`), so a keyword added
+later is covered without editing them. For every keyword, each form below compiles (or, bare,
+fails with its error):
 
 - **Bare, an error naming it** (compile-only): as a function, a cell, a typed cell, a local, a
   param, a type, and a `:name` destructure, with the messages `keyword_names.test.js` has today.
-- **`@kw`:** declared, called as `@kw(…)`, and answering on the wire as `kw`.
+- **`@kw`:** declared and called as `@kw(…)`.
 - **`#kw`:** declared and called as `#kw(…)`.
 - **Keys:** `kw:` in a reply, and a named param `(kw: n T)`.
 - **Members** (from `a-keyword-after-a-dot-is-a-member-name`): after a `.`, a member read, call
@@ -30,9 +31,11 @@ its own handlers after them (`f.name === 'update'`, the `$update` / `$set` arms,
 `@update` beside a cell's `$get` works on every target; beside the cell's own `$update` is still
 to check. A real collision is a design question for the user before this lands.
 
-Testing: the runtime cases go in one actor generated from `KEYWORDS` (one Rust build), with an
-`it` per keyword. An exception, approved for this case, to the rule against sources assembled
-from pieces: the point is that the source follows the live list.
+Runtime (the user, 2026-12-01): compiling is proof enough for the full list. Runtime tests, on
+js, erlang and rust, cover one ordinary keyword (`over`, as today) and the risky ones: those
+naming an intrinsic or a codegen handler (`set`, `update`, `new`, `as`), the value keywords
+(`true`, `false`, `null`, `self`), and the scope keywords (`class`, `base`, `super`), each as
+`@kw` called by name and over the wire, and as a member.
 
-Done when every keyword passes every case above on js, erlang and rust, and the existing
-one-keyword cases in `__tests__/syntax/keyword_names.test.js` are folded in.
+Done when the compile-time cases pass for every keyword, the runtime cases pass on every target,
+and the existing cases in `__tests__/syntax/keyword_names.test.js` are folded in.
