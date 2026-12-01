@@ -3512,6 +3512,12 @@ function inferExpressionTypeEnc(expr, env, localActorTypes, actorNameSet) {
   if (expr.type === 'FunctionCallExpr' && expr.callee?.type === 'Identifier' && actorNameSet?.has(expr.callee.name)) return classEnc(expr.callee.name);
   if (expr.type === 'TypedValue') return expr.typeNameEnc;
   if (expr.type === 'AsClause') return expr.targetTypeEnc;
+  // A list literal whose elements all have one known type: a List of it. Empty or mixed, unknown.
+  if (expr.type === 'ListLiteral') {
+    const ts = (expr.elements || []).map(e => inferType(e?.expr ?? e, env));
+    const [t] = ts;
+    return ts.length && t !== undefined && t !== null && t !== 'Anything' && ts.every(x => x === t) ? listOf(t) : undefined;
+  }
   return undefined;
 }
 
@@ -3777,8 +3783,9 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     if (node.type === 'Function') return; // function literal: validated by recursive validateBody
     if (node.type === 'TypedAssign') {
       checkInstanceFits(node.name, node.typeNameEnc, node.value, 'bind', '');
-      // Scalars are judged where a bind is (checkAnnotationValue); a declared type or a List here.
-      if (!comparable(node.typeNameEnc)) checkValueFits(node.name, node.typeNameEnc, node.value, 'bind', '');
+      // Scalars are judged where a bind is (checkAnnotationValue); a declared type or a List
+      // here, and a List bound where a scalar is declared.
+      if (!comparable(node.typeNameEnc) || isList(argTypeOf(node.value))) checkValueFits(node.name, node.typeNameEnc, node.value, 'bind', '');
     }
     if (node.type === 'RefDecl' && node.typeNameEnc !== undefined) {
       cellTypes.set(node.name, node.typeNameEnc);
@@ -4781,6 +4788,8 @@ function assignableEnc(from, to, actorByName) {
     return encMembers(to).some(tm => assignableEnc(from, tm, actorByName));
   }
   if (isUnion(from)) return false; // a union can't narrow to a single type without a guard
+  // A List takes a List whose elements fit; a bare `List` (a document's) takes any List.
+  if (isList(from) && (to === 'List' || isList(to))) return to === 'List' || assignableEnc(listElement(from), listElement(to), actorByName) === true;
   const start = classOfEnc(from, actorByName);
   if (!start) return false;
   const visited = new Set();
