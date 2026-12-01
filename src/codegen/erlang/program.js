@@ -1,4 +1,4 @@
-import { markSendScopes } from '../send_scopes.js';
+import { markSendScopes, lambdaValue, lambdaArmRows, lambdaClassKey } from '../send_scopes.js';
 import { inspectableFunctions, fnSignatureForm, fnAddress, fnKey } from '../fn_signature.js';
 import { isInstance } from '../../type_enc.js';
 import { markSendOperands } from '../send_operands.js';
@@ -1266,7 +1266,7 @@ function genChildActorCode(ctx, actors) {
     if (mergedActor.functions.some(f => f.type === 'FunctionDecl' && f.name)) {
       const prefix = `child_${name.toLowerCase()}`;
       // A function value is its address, #<:@N>: sent to here, it's the @N arm.
-      sections.push(`${prefix}_self_send(<<"#<:", Sel/binary>>, Payload) when byte_size(Sel) > 0 ->\n    ${prefix}_self_send(binary:part(Sel, 0, byte_size(Sel) - 1), Payload);\n${prefix}_self_send(OpName, Payload) ->\n    {ok, Re, _Ty} = bv_call_self_(fun() -> ${prefix}_handle_op(OpName, #{}, Payload, <<"0">>, <<"__self">>) end),\n    bv_object_pack(Re).`);
+      sections.push(`${prefix}_self_send(<<"#<:", Sel/binary>>, Payload) when byte_size(Sel) > 0 ->\n    S_ = binary:part(Sel, 0, byte_size(Sel) - 1),\n    ${prefix}_self_send(case bv_lambda_arm_(${erlString(lambdaClassKey(name))}, <<":", S_/binary>>) of nomatch -> S_; A_ -> A_ end, Payload);\n${prefix}_self_send(OpName, Payload) ->\n    {ok, Re, _Ty} = bv_call_self_(fun() -> ${prefix}_handle_op(OpName, #{}, Payload, <<"0">>, <<"__self">>) end),\n    bv_object_pack(Re).`);
     }
 
     // Generate per-class start_internal_<class>/1 + bv_loop_<class>/0 so
@@ -1336,8 +1336,8 @@ function lambdaSelector(ctx, lh) {
 }
 
 function lambdaSelfRef(ctx, lName) {
-  const selector = ctx.lambdaHandlers.find(h => h.name === lName && h.selector)?.selector;
-  return selector ? erlString(`#<${selfAddress(selector)}>`) : erlOp(lName);
+  const lh = ctx.lambdaHandlers.find(h => h.name === lName && h.selector);
+  return lh ? erlString(lambdaValue(lh.selector, lh.fn)) : erlOp(lName);
 }
 
 function genLambdaHandlerInner(ctx, lName, lVarName, fnNode, captures) {
@@ -2170,9 +2170,10 @@ read_loop() ->
   // self_send helper — routes through dispatch, returns Object
   const needsSelfSend = privateFns.length > 0 || ctx.lambdaHandlers.length > 0 || ctx.publicFnNames.size > 0;
   const selfSendFn = needsSelfSend ? `
-%% A function value is its address, #<:@N>: sent to here, it's the @N arm.
+%% A function value is its address, #<:g:@0>: sent to here, it's the arm that answers it.
 self_send(<<"#<:", Sel/binary>>, Payload) when byte_size(Sel) > 0 ->
-    self_send(binary:part(Sel, 0, byte_size(Sel) - 1), Payload);
+    S_ = binary:part(Sel, 0, byte_size(Sel) - 1),
+    self_send(case bv_lambda_arm_(<<>>, <<":", S_/binary>>) of nomatch -> S_; A_ -> A_ end, Payload);
 self_send(OpName, Payload) ->
     {ok, Re, _Ty} = bv_call_self_(fun() -> handle_op(OpName, #{}, Payload, <<"0">>, <<"__self">>) end),
     bv_object_pack(Re).
@@ -2319,9 +2320,20 @@ bv_unwire_payload(Message, Payload) ->
       exportList.push(`start_internal_${n.toLowerCase()}/2`);
     }
   }
+  // Each lambda's address (`:g:@0`), under the class whose instance holds it (`box`;
+  // the file actor's, `<<>>`), with the arm that answers it.
+  const armRows = lambdaArmRows([
+    ...ctx.lambdaHandlers.map(lh => [lambdaSelector(ctx, lh), lh.fn]),
+    ...allActors.flatMap(a => (a.functions || []).filter(f => /^@\d+$/.test(f.name ?? '')).map(f => [f.name, f])),
+  ]).map(([cls, at, arm]) => `bv_lambda_arm_(${erlString(cls)}, ${erlString(at)}) -> ${erlString(arm)};`);
+  const lambdaArmFn = `%% A request to a lambda's address, or a call through its value, runs the arm that answers it.
+${armRows.join('\n')}
+bv_lambda_arm_(_, _) -> nomatch.
+`;
   return `-module(${moduleName}).
 -export([${exportList.join(', ')}]).
 ${RUNTIME_IMPORT}
+${lambdaArmFn}
 ${bvTypeFieldsBlock}
 ${fnSection}${childActorSection}${helperSection}
 ${genReadTable(allActors)}

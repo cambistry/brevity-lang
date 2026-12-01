@@ -104,16 +104,16 @@ describe('lambda ref invocation — service method callback param (CAM round-tri
     const watch = actor.posts.find(p => Array.isArray(p.op) && p.op[p.op.length - 1] === 'watch.');
     expect(watch).toBeTruthy();
     expect(watch.to).toBe('Widget');
-    // The callback arg is a relative self-address (#<:@N>): a reference the
-    // host promotes to #<selfAddr:@N> so the remote can route back to us.
-    expect(watch.op[0][0].on).toMatch(/^#<:@\d+>$/);
+    // The callback arg is the lambda's relative self-address, under `go.`: a
+    // reference the host promotes to #<selfAddr:go.:@0> so the remote can route back.
+    expect(watch.op[0][0].on).toBe('#<:go.:@0>');
   });
 
   it('runs the lambda when the remote invokes the reference through CAM', async () => {
     const actor = await (await compileActor(fixture, { compileOptions: { remotes } })).spawn();
     await actor.sendAsync({ id: '1', op: 'go.', from: 'caller' });
     const watch = actor.posts.find(p => Array.isArray(p.op) && p.op[p.op.length - 1] === 'watch.');
-    const name = watch.op[0][0].on.slice('#<:'.length, -1); // '#<:@0>' → '@0'
+    expect(watch.op[0][0].on).toBe('#<:go.:@0>');
 
     const before = actor.posts.length;
     // The host promoted our reference to a fully-qualified address; the remote
@@ -122,9 +122,9 @@ describe('lambda ref invocation — service method callback param (CAM round-tri
     // to us. The value arrives as a wire Signal.
     await actor.sendAsync({
       id: '2',
-      op: [[sigWire], name],
+      op: [[sigWire], '@0'],
       'ty': [[sigTag]],
-      to: `:${name}`,
+      to: ':go.:@0',
       from: 'Widget',
     });
     const fired = actor.posts.slice(before);

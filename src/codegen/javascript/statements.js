@@ -1,3 +1,4 @@
+import { lambdaValue } from '../send_scopes.js';
 import { sendTail, fromField } from './send_from.js';
 import { nextLambdaNumber } from '../lambda_numbers.js';
 import * as AST from '../../ast.js';
@@ -1098,7 +1099,7 @@ function genLiftedLambdaBind(ctx, s, emitBinding) {
     captureCode += `\n        this.#${fieldName} = ${src};`;
   }
   if (!existing) ctx.lambdaHandlers.push({ name: lambdaName, selector, varName: s.name, fn: s.value, captures: freeVars.map(v => ({ name: v, lambdaName })) });
-  return captureCode + emitBinding(s.name, JSON.stringify(`#<${selfAddress(selector)}>`));
+  return captureCode + emitBinding(s.name, JSON.stringify(lambdaValue(selector, s.value)));
 }
 
 // ── catch / label-invoke ──────────────────────────────────────────────────────

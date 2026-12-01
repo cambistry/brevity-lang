@@ -1,9 +1,9 @@
-import { sendFromOf, hasSendScope } from '../send_scopes.js';
+import { sendFromOf, hasSendScope, lambdaValue, lambdaClassKey } from '../send_scopes.js';
 import { nextLambdaNumber } from '../lambda_numbers.js';
 import { isSendOperand } from '../send_operands.js';
 // expressions.js — Expression generation for Rust codegen
 import { isDependencyValue } from '../dep_address.js';
-import { addressToken, memberOp, selfAddress, wireLabel, actorAddress } from '../wire_labels.js';
+import { addressToken, memberOp, wireLabel, actorAddress } from '../wire_labels.js';
 import { _opre_join as joinAddress, _opre_quote as quoteToken } from '../opre_tokens.js';
 import { inferType, bindLocalType } from '../../type_infer.js';
 import { publicLabel } from '../../singleton_classes.js';
@@ -67,8 +67,8 @@ function operandSrcType(node, inferredType) {
 function callFnCode(ref, payload) {
   const cls = G.ctx.childSelfSendPrefix;
   return cls
-    // A function value is its address, #<:@N>: the class's `@N` arm.
-    ? `self.child_${cls}_dispatch(&{ let _f = (${ref}).as_str().unwrap_or(""); _f.strip_prefix("#<:").and_then(|x| x.strip_suffix('>')).unwrap_or(_f).to_string() }, ${payload}, "", "__parent")`
+    // A function value is its address, #<:g:@0>: the class's arm that answers it.
+    ? `self.child_${cls}_dispatch(&{ let _f = (${ref}).as_str().unwrap_or(""); match _f.strip_prefix("#<").and_then(|x| x.strip_suffix('>')) { Some(at) => bv_lambda_arm(${JSON.stringify(lambdaClassKey(cls))}, at).map(str::to_string).unwrap_or_else(|| at.strip_prefix(':').unwrap_or(at).to_string()), None => _f.to_string() } }, ${payload}, "", "__parent")`
     : `self.call_fn(&${ref}, ${payload})`;
 }
 
@@ -142,7 +142,7 @@ function rustLambdaWireRef(fnNode) {
   const lambdaName = `_lambda_${n}`;
   const selector = `@${n}`;
   G.ctx.lambdaHandlers.push({ name: lambdaName, selector, fn: fnNode });
-  return `Value::String(${JSON.stringify('#<' + selfAddress(selector) + '>')}.to_string())`;
+  return `Value::String(${JSON.stringify(lambdaValue(selector, fnNode))}.to_string())`;
 }
 
 // The CAM address an XML `<tag>` constructs against: the element-factory selector
@@ -316,15 +316,15 @@ function genRustExprBody(expr, typeEnv, eCtx) {
     // send's lift (bv_lift) puts it under: the instance is published as it's first
     // needed.
     const lc = G.ctx.childStatePrefix;
-    const holeRef = (name) => lc
-      ? `{ let _at = self.bv_wire_own(&bv_inst_ref(${JSON.stringify(lc)}, self.current_${lc}_instance.unwrap_or(0))); assert!(_at.as_str().is_some_and(|a| a.starts_with("#<:")), "a reactive hole of an actor with no address"); json!(${JSON.stringify('#<' + selfAddress(name) + '>')}) }`
-      : `json!(${JSON.stringify('#<' + selfAddress(name) + '>')})`;
+    const holeRef = (c) => lc
+      ? `{ let _at = self.bv_wire_own(&bv_inst_ref(${JSON.stringify(lc)}, self.current_${lc}_instance.unwrap_or(0))); assert!(_at.as_str().is_some_and(|a| a.starts_with("#<:")), "a reactive hole of an actor with no address"); json!(${JSON.stringify(lambdaValue(c.name, c))}) }`
+      : `json!(${JSON.stringify(lambdaValue(c.name, c))})`;
     const attrInserts = (attrs) => (attrs || []).map(a => {
       const v = a.value;
       let valExpr;
       if (v.type === 'text') valExpr = `json!(${JSON.stringify(v.value)})`;
       else if (v.type === 'strinterp') valExpr = `json!(${strCoerce(v.expr)})`;
-      else if (v.type === 'closure_ref') valExpr = holeRef(v.name);
+      else if (v.type === 'closure_ref') valExpr = holeRef(v);
       else throw new Error('Unexpected DomConstructor attr value type: ' + v.type);
       return `_payload.insert(${JSON.stringify(a.name)}.to_string(), ${valExpr});`;
     }).join(' ');
@@ -342,7 +342,7 @@ function genRustExprBody(expr, typeEnv, eCtx) {
         if (c.type === 'text') { (run ??= { fmt: [], args: [] }).fmt.push(c.value.replace(/\{/g, '{{').replace(/\}/g, '}}')); continue; }
         if (c.type === 'strinterp') { (run ??= { fmt: [], args: [] }).fmt.push('{}'); run.args.push(strCoerce(c.expr)); continue; }
         flush();
-        if (c.type === 'closure_ref') { entries.push(holeRef(c.name)); continue; }
+        if (c.type === 'closure_ref') { entries.push(holeRef(c)); continue; }
         if (c.type === 'DomConstructor') { entries.push(domSend(c)); continue; }
         throw new Error('Unexpected DomConstructor child: ' + (c && c.type));
       }
@@ -895,7 +895,7 @@ ${subRegLines.join('\n')}
         return `{
         let _addr = ${refAddrExpr(expr.object, ref.field, typeEnv, eCtx)};
         if _addr == "#<:>" || _addr.starts_with("#<:") {
-            let _ = self.self_send(&bv_sel(&_addr), &json!([${posVals}]));
+            let _ = self.self_send(&_addr, &json!([${posVals}]));
             Value::Null
         } else {
             let seq = self.send_seq.get(); self.send_seq.set(seq + 1);

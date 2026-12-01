@@ -1,9 +1,10 @@
+import { lambdaValue } from '../send_scopes.js';
 import { nextLambdaNumber } from '../lambda_numbers.js';
 import { exitsOuterLabel } from '../label_exits.js';
 // ── Type inference, SSA, and lambda closure analysis for Erlang codegen ──────
 
 import { erlStateKey, erlString, erlJson } from './preambles.js';
-import { wireLabel, selfAddress } from '../wire_labels.js';
+import { wireLabel } from '../wire_labels.js';
 import { inferType } from '../../type_infer.js';
 import { isInstance } from '../../type_enc.js';
 import { isDynamicTy, tyMembers, wireTypes } from '../ty_tags.js';
@@ -356,7 +357,7 @@ function erlGenLambdaArgLabel(ctx, funcNode, typeEnv, sCtx, { wire = false } = {
     ctx.lambdaCaptureKeys.push(`_cap_${lambdaName}_${v}`);
   }
   ctx.lambdaHandlers.push({ name: lambdaName, selector, fn: funcNode, captures });
-  const labelValue = wire ? `#<${selfAddress(selector)}>` : wireLabel(lambdaName);
+  const labelValue = wire ? lambdaValue(selector, funcNode) : wireLabel(lambdaName);
   // If there are captures, emit put() calls as side effects before returning the label
   if (freeVars.length > 0) {
     const stores = freeVars.map(v => {

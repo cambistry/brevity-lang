@@ -99,16 +99,49 @@ bv_to_addr_(A) -> A.
 %% The key an op dispatches on. An intrinsic ($set, $new, $sub, …) names
 %% its cell, class or function as the last token of to, relative to us:
 %% {<<"$set">>, <<"val">>}. One with no target, and any other op, is its name.
+%% Its target is a lambda's arm when to is the lambda's address (:g:@0).
 bv_op_key_(<<"$", _/binary>> = Op, To) ->
-    case extract_to_selector_(To) of nomatch -> Op; T_ -> {Op, T_} end;
-bv_op_key_(Op, _) -> Op.
+    case bv_lambda_op_(<<>>, bv_local_addr_(To), nomatch) of
+        nomatch -> case extract_to_selector_(To) of nomatch -> Op; T_ -> {Op, T_} end;
+        A_ -> {Op, A_}
+    end;
+%% A request to a lambda's address (:g:@0) runs the arm that answers it.
+bv_op_key_(Op, To) -> bv_lambda_op_(<<>>, bv_local_addr_(To), Op).
+bv_lambda_op_(Class, At, Op) -> case (bv_mod_()):bv_lambda_arm_(Class, At) of nomatch -> Op; A_ -> A_ end.
+%% A to's tokens inside us, as a relative address: :g:@0.
+bv_local_addr_(To) when is_binary(To) ->
+    case catch bv_opre_split_(To) of
+        [self | T_] -> bv_rel_addr_(T_);
+        T_ when is_list(T_) -> bv_rel_addr_(T_);
+        _ -> <<>>
+    end;
+bv_local_addr_(_) -> <<>>.
+bv_rel_addr_(Toks) -> iolist_to_binary([[<<":">>, T] || T <- Toks, is_binary(T)]).
 %% The same, for a to that reached an actor we published at Addr: the target
 %% is what follows Addr.
 bv_op_key_under_(<<"$", _/binary>> = Op, To, Addr) ->
     Toks_ = case catch bv_opre_split_(To) of [self | T_] -> T_; T_ when is_list(T_) -> T_; _ -> [] end,
-    N_ = length(bv_opre_split_(Addr)),
-    case lists:nthtail(min(N_, length(Toks_)), Toks_) of [] -> Op; Rest_ -> {Op, lists:last(Rest_)} end;
-bv_op_key_under_(Op, _, _) -> Op.
+    ATs_ = bv_opre_split_(Addr),
+    N_ = length(ATs_),
+    case lists:nthtail(min(N_, length(Toks_)), Toks_) of
+        [] -> Op;
+        Rest_ ->
+            Class_ = case N_ >= 2 of true -> bv_class_key_(lists:nth(N_ - 1, ATs_)); false -> <<>> end,
+            case bv_lambda_op_(Class_, bv_rel_addr_(Rest_), nomatch) of nomatch -> {Op, lists:last(Rest_)}; A_ -> {Op, A_} end
+    end;
+%% A lambda of the instance at Addr: its class's arm for what follows Addr.
+bv_op_key_under_(Op, To, Addr) ->
+    Toks_ = case catch bv_opre_split_(To) of [self | T_] -> T_; T_ when is_list(T_) -> T_; _ -> [] end,
+    ATs_ = bv_opre_split_(Addr),
+    N_ = length(ATs_),
+    case N_ >= 2 andalso length(Toks_) > N_ of
+        true -> bv_lambda_op_(bv_class_key_(lists:nth(N_ - 1, ATs_)), bv_rel_addr_(lists:nthtail(N_, Toks_)), Op);
+        false -> Op
+    end.
+%% The class an instance token names: ~Box, #Box or Box, as its module knows it, box.
+bv_class_key_(<<C, R/binary>>) when C =:= $~; C =:= $#; C =:= $@ -> bv_class_key_(R);
+bv_class_key_(T) when is_binary(T) -> string:lowercase(T);
+bv_class_key_(_) -> <<>>.
 %% The op an ex names: an intrinsic by itself, without its target.
 bv_ex_key_({Op, _}) -> Op;
 bv_ex_key_(Op) -> Op.
@@ -2622,6 +2655,6 @@ ${RUNTIME}`;
 const RUNTIME_IMPORT = `-import(brevity_rt, [${RUNTIME_FUNCTIONS.join(', ')}]).`;
 
 // What brevity_rt calls back in an actor's module: each generated module exports these.
-const RUNTIME_CALLBACKS = ['bv_type_name/1', 'bv_forward_ty_/2', 'bv_class_site/1', 'bv_source_key/1', 'bv_read_/2', 'bv_run_as_/3', 'bv_unwire_reply/2', 'dispatch/1', 'bv_block_info_/1', 'bv_block_base_class_/1', 'bv_block_remote_/1', 'bv_wire_in_/6', 'bv_block_instance_/1', 'bv_inherited_ty_/2', 'bv_fn_ty_/2', 'bv_inherited_owner_/2'];
+const RUNTIME_CALLBACKS = ['bv_lambda_arm_/2', 'bv_type_name/1', 'bv_forward_ty_/2', 'bv_class_site/1', 'bv_source_key/1', 'bv_read_/2', 'bv_run_as_/3', 'bv_unwire_reply/2', 'dispatch/1', 'bv_block_info_/1', 'bv_block_base_class_/1', 'bv_block_remote_/1', 'bv_wire_in_/6', 'bv_block_instance_/1', 'bv_inherited_ty_/2', 'bv_fn_ty_/2', 'bv_inherited_owner_/2'];
 
 export { RUNTIME_CALLBACKS, RUNTIME_MODULE, RUNTIME_IMPORT, RESERVED_ERL_VARS, erlVarName, erlString, erlJson, erlStateKey, erlOpExpr, erlOp, erlExKey };

@@ -35,7 +35,7 @@ async function expectEmission(script, ...steps) {
 // ── Q1: Wire shape ──────────────────────────────────────────────────────────
 //
 // onclick={ expr } on a DOM element synthesizes a closure @N and emits
-// onclick: '#<main:@N>' flat in the construction payload — same position as
+// onclick: '#<main:create:@N>' flat in the construction payload — same position as
 // regular attrs, distinguished by key name (on* prefix).
 
 describe('Q1: onclick wire encoding', () => {
@@ -48,7 +48,7 @@ describe('Q1: onclick wire encoding', () => {
     await expectEmission(script,
       { input: { id: '1', op: 'create', from: 'c' } },
       { output: expect.objectContaining({
-        op: [[{ children: [], onclick: '#<main:@0>' }], '$new'],
+        op: [[{ children: [], onclick: '#<main:create:@0>' }], '$new'],
         to: 'HTML:div',
       }) },
     );
@@ -63,7 +63,7 @@ describe('Q1: onclick wire encoding', () => {
     await expectEmission(script,
       { input: { id: '1', op: 'create', from: 'c' } },
       { output: expect.objectContaining({
-        op: [[{ children: ['click me'], onclick: '#<main:@0>' }], '$new'],
+        op: [[{ children: ['click me'], onclick: '#<main:create:@0>' }], '$new'],
         to: 'HTML:div',
       }) },
     );
@@ -78,7 +78,7 @@ describe('Q1: onclick wire encoding', () => {
     await expectEmission(script,
       { input: { id: '1', op: 'create', from: 'c' } },
       { output: expect.objectContaining({
-        op: [[{ children: ['#<main:@0>'], onclick: '#<main:@1>' }], '$new'],
+        op: [[{ children: ['#<main:create:@0>'], onclick: '#<main:create:@1>' }], '$new'],
         to: 'HTML:div',
       }) },
     );
@@ -107,7 +107,7 @@ describe('Q1: onclick wire encoding', () => {
     await expectEmission(script,
       { input: { id: '1', op: 'create', from: 'c' } },
       { output: expect.objectContaining({
-        op: [[{ children: [], class: 'counter', onclick: '#<main:@0>' }], '$new'],
+        op: [[{ children: [], class: 'counter', onclick: '#<main:create:@0>' }], '$new'],
         to: 'HTML:div',
       }) },
     );

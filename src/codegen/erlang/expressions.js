@@ -1,3 +1,4 @@
+import { lambdaValue } from '../send_scopes.js';
 import { sendFromOf, hasSendScope } from '../send_scopes.js';
 import { isSendOperand } from '../send_operands.js';
 // ── Expression codegen for Erlang ────────────────────────────────────────────
@@ -5,7 +6,7 @@ import { isSendOperand } from '../send_operands.js';
 import { isDependencyValue } from '../dep_address.js';
 import { erlVarName, erlString, erlJson, erlStateKey, erlOpExpr, erlOp } from './preambles.js';
 import { isDynamicTy } from '../ty_tags.js';
-import { selfAddress, addressToken, memberOp, wireLabel, actorAddress } from '../wire_labels.js';
+import { addressToken, memberOp, wireLabel, actorAddress } from '../wire_labels.js';
 import { publicLabel } from '../../singleton_classes.js';
 import { isFn, fnReply, members } from '../../type_enc.js';
 import { typeText, classNameOf, leadsWithList } from '../enc_names.js';
@@ -161,7 +162,9 @@ function genRefFieldSend(ctx, expr, typeEnv, sCtx, ref, awaitReply) {
   // on us, so invoking it loops back to our own dispatch instead of posting
   // outward. A wire address (#<path sel>) is posted as before.
   const selfSendFn = ctx.selfSendPrefix ? `${ctx.selfSendPrefix}_self_send` : 'self_send';
-  const selfSend = `${selfSendFn}(bv_sel_(${v.addr}), [${argVals}])`;
+  // self_send takes the address itself: a lambda's (#<:g:@0>) names its arm by the
+  // whole of it.
+  const selfSend = `${selfSendFn}(${v.addr}, [${argVals}])`;
   const selfTail = awaitReply ? selfSend : `begin ${selfSend}, null end`;
   const postBranch = `${v.seq} = bv_next_seq_(),
                 ${v.id} = integer_to_binary(${v.seq}),
@@ -327,7 +330,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
       let val;
       if (v.type === 'text') val = erlString(v.value);
       else if (v.type === 'strinterp') val = `bv_str(${genExpr(ctx, v.expr, typeEnv, sCtx)})`;
-      else if (v.type === 'closure_ref') val = holeRef(v.name);
+      else if (v.type === 'closure_ref') val = holeRef(v);
       else throw new Error('Unexpected DomConstructor attr value type: ' + v.type);
       return `${erlString(a.name)} => ${val}`;
     });
@@ -343,7 +346,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
         if (c.type === 'text') { (run ??= { pieces: [], texts: [], hasInterp: false }); run.texts.push(c.value); run.pieces.push(`(${erlString(c.value)})/binary`); continue; }
         if (c.type === 'strinterp') { (run ??= { pieces: [], texts: [], hasInterp: false }); run.hasInterp = true; run.pieces.push(strCoerce(c.expr)); continue; }
         flush();
-        if (c.type === 'closure_ref') { entries.push(holeRef(c.name)); continue; }
+        if (c.type === 'closure_ref') { entries.push(holeRef(c)); continue; }
         if (c.type === 'DomConstructor') { entries.push(domSend(c)); continue; }
         throw new Error('Unexpected DomConstructor child: ' + (c && c.type));
       }
@@ -352,8 +355,9 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
     }
     // A closure of ours: `#<:@N>` from the file actor; from a class, a hole its file
     // actor names by the class's address as the element leaves.
-    function holeRef(name) {
-      return ctx.inClass ? `{bv_hole, ${erlString(name)}}` : erlString('#<' + selfAddress(name) + '>');
+    function holeRef(c) {
+      const at = lambdaValue(c.name, c);
+      return ctx.inClass ? `{bv_hole, ${erlString(at.slice(3, -1))}}` : erlString(at);
     }
     function domSend(dc) {
       const entries = childEntries(dc.children);

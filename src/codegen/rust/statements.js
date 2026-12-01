@@ -1,10 +1,10 @@
-import { sendFromOf, hasSendScope } from '../send_scopes.js';
+import { sendFromOf, hasSendScope, lambdaValue } from '../send_scopes.js';
 // statements.js — Statement generation for Rust codegen
 import { nextLambdaNumber } from '../lambda_numbers.js';
 import { selfSlotTag } from '../../actor_values.js';
 import { isFn, isUnion } from '../../type_enc.js';
 import { typeText, classNameOf, hasType, envTypeOf, orAny, classOfNullable } from '../enc_names.js';
-import { addressToken, memberOp, wireLabel, selfAddress } from '../wire_labels.js';
+import { addressToken, memberOp, wireLabel } from '../wire_labels.js';
 import { _opre_join as joinAddress } from '../opre_tokens.js';
 import { returnsOnlySelf } from '../../chains.js';
 import { argForParam } from '../../call_args.js';
@@ -1937,7 +1937,7 @@ function genRustLiftedLambda(s, fnNode, typeEnv, I, lines) {
   // A captured function value is a handler's name, not a number.
   if (!existing) G.ctx.lambdaHandlers.push({ name: lambdaName, selector, fn: fnNode, captures: uniqueFreeVars.map(v => ({ name: v, lambdaName, isFn: G.ctx.lambdaVarNames.has(v) })) });
   G.ctx.lambdaVarNames.add(s.name);
-  lines.push(`${I}let ${mintRustSsa(s.name)} = Value::String(${JSON.stringify(`#<${selfAddress(selector)}>`)}.to_string());`);
+  lines.push(`${I}let ${mintRustSsa(s.name)} = Value::String(${JSON.stringify(lambdaValue(selector, fnNode))}.to_string());`);
 }
 
 // A cell of the class whose code this is, named bare (`c`, `@c`, `#c`), in a class.
@@ -2208,7 +2208,7 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
         const lambdaName = `_lambda_${n}`;
         G.ctx.lambdaHandlers.push({ name: lambdaName, selector: `@${n}`, fn: s.value });
         const kk = G.ctx.stateVarNames.has(s.name) ? stateKey(s.name) : s.name;
-        lines.push(`${I}${rsStore(s.name)}.insert("${kk}".to_string(), json!(${JSON.stringify(`#<${selfAddress(`@${n}`)}>`)}));`);
+        lines.push(`${I}${rsStore(s.name)}.insert("${kk}".to_string(), json!(${JSON.stringify(lambdaValue(`@${n}`, s.value))}));`);
       } else {
         // If the RHS is a list literal containing spawn-needing actor
         // constructions, hoist each spawn into a `let` binding before the

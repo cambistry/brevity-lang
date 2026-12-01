@@ -1,4 +1,4 @@
-import { markSendScopes } from '../send_scopes.js';
+import { markSendScopes, lambdaValue, lambdaArmRows } from '../send_scopes.js';
 import { inspectableFunctions, fnSignatureForm, fnAddress, fnKey } from '../fn_signature.js';
 import { markSendOperands } from '../send_operands.js';
 import { hasInterface } from '../../actor_interface.js';
@@ -625,7 +625,7 @@ ${sourceArms}
         // Check if this was pre-registered as a lambda
         const preInit = _preInitLambdas.find(p => p.stateVar === s.name);
         if (preInit) {
-          stateInitLines.push(`    actor.state.insert("${stateKey(s.name)}".to_string(), json!(${JSON.stringify(`#<${selfAddress(preInit.selector)}>`)}));`);
+          stateInitLines.push(`    actor.state.insert("${stateKey(s.name)}".to_string(), json!(${JSON.stringify(lambdaValue(preInit.selector, preInit.fn))}));`);
         } else if (s.value?.type === 'ObjectConstructor' || s.value?.type === 'ObjectLiteral') {
           // Store Object as wire-format JSON (Object type is not serializable)
           const positional = s.value.args.filter(a => a.positional);
@@ -1926,8 +1926,11 @@ ${ownerAtArms}        None
     }
 
     fn self_send(&mut self, op_name: &str, payload: &Value) -> Value {
-        // A function value is its address, #<:@N>: sent to here, it's the @N arm.
-        let op_name = op_name.strip_prefix("#<:").and_then(|s| s.strip_suffix('>')).unwrap_or(op_name);
+        // A function value is its address, #<:g:@0>: sent to here, it's the arm that answers it.
+        let op_name = match op_name.strip_prefix("#<").and_then(|s| s.strip_suffix('>')) {
+            Some(at) => ${G.ctx.readsOuter ? 'bv_lambda_arm(&bv_class_key(self.state_owner.split_once(\'/\').map(|(c, _)| c).filter(|c| *c != "self").unwrap_or("")), at).or_else(|| bv_lambda_arm("", at))' : 'bv_lambda_arm("", at)'}.unwrap_or_else(|| at.strip_prefix(':').unwrap_or(at)),
+            None => op_name,
+        };
         let empty_msg = json!({});
         let (re, _ty, _handled) = self.handle_op(op_name, &empty_msg, payload, "__self", "");
         re.unwrap_or(Value::Null)
@@ -1971,6 +1974,27 @@ ${ownerAtArms}        None
             }
         }`;
 
+  // Each lambda's address (`:g:@0`), under the class whose instance holds it ("box";
+  // the file actor's, ""), with the arm that answers it.
+  const armRows = lambdaArmRows([
+    ...G.ctx.lambdaHandlers.map(lh => [lh.selector ?? G.ctx.lambdaHandlers.find(h => h.name === lh.name && h.selector)?.selector, lh.fn]),
+    ...(allActors || []).flatMap(a => (a.functions || []).filter(f => /^@\d+$/.test(f.name ?? '')).map(f => [f.name, f])),
+  ]);
+  const lambdaArmFn = `// A request to a lambda's address, or a call through its value, runs the arm that answers it.
+// A class as the table keys it: bare, in lower case (~Box, Box__pub: box).
+#[allow(dead_code)]
+fn bv_class_key(name: &str) -> String {
+    let n = name.trim_start_matches(['~', '#', '@']);
+    n.strip_suffix("__pub").unwrap_or(n).to_lowercase()
+}
+#[allow(dead_code)]
+fn bv_lambda_arm(class: &str, at: &str) -> Option<&'static str> {
+    match (class, at) {
+${armRows.map(([c, at, arm]) => `        (${JSON.stringify(c)}, ${JSON.stringify(at)}) => Some(${JSON.stringify(arm)}),`).join('\n')}
+        _ => None,
+    }
+}
+`;
   return `use serde_json::{json, Value, Map, Number};
 use std::io::{self, BufRead, Write};
 use std::sync::mpsc;
@@ -2994,6 +3018,16 @@ ${handleOpMethod}
         // Its arm is keyed by the pair, op then target: "$set val".
         let wire_op = op_name.clone();
         let op_name = bv_op_key(&op_name, message.get("to").and_then(|v| v.as_str()));
+        // A request to a lambda's address (\`:g:@0\`) runs the arm that answers it.
+        let op_name = match message.get("to").and_then(|v| v.as_str()).map(bv_local_tokens) {
+            Some(t) if !t.is_empty() => match bv_lambda_arm("", &format!(":{}", t.join(":"))) {
+                // An intrinsic (\`$sub\`) to it targets the arm.
+                Some(arm) if wire_op.starts_with('$') => format!("{} {}", wire_op, arm),
+                Some(arm) => arm.to_string(),
+                None => op_name,
+            },
+            _ => op_name,
+        };
         // An arg list is always a list: an object in \`op\` is not one.
         if matches!(raw_payload, Some(Value::Object(_))) {
             let mut ex = Map::new();
@@ -3024,6 +3058,23 @@ ${publishesClasses ? `        // An actor made by \`#new\` has its own address (
             let whole = segs.join(":");
             (1..=segs.len()).rev().map(|j| segs[..j].join(":")).find(|a| self.published_instances.contains(a)${hasPublicSingletons ? ' || (self.singleton_at.contains_key(a) && !(wire_op == "$new" && *a == whole))' : ''})
         });
+        // A lambda of the instance there (\`:~Box:1:make:@0\`): its class's arm for
+        // what follows the instance's address.
+        let op_name = match (&_inst_addr, message.get("to").and_then(|v| v.as_str())) {
+            (Some(addr), Some(to)) => {
+                let toks = bv_local_tokens(to);
+                let at = bv_local_tokens(addr);
+                if at.len() >= 2 && toks.len() > at.len() {
+                    let class = bv_class_key(&at[at.len() - 2]);
+                    match bv_lambda_arm(&class, &format!(":{}", toks[at.len()..].join(":"))) {
+                        Some(arm) if wire_op.starts_with('$') => format!("{} {}", wire_op, arm),
+                        Some(arm) => arm.to_string(),
+                        None => op_name,
+                    }
+                } else { op_name }
+            }
+            _ => op_name,
+        };
 ` : ''}        if has_payload && message.get("ty").is_none() && wire_op != "$extend" && message.get("as").is_none() {
             let mut ex = Map::new();
             ex.insert(wire_op.clone(), json!("schema_required"));
@@ -3285,6 +3336,7 @@ ${heldSingletonArms}            _ => None,
     }` : ''}
 }
 
+${lambdaArmFn}
 fn main() {
     let (tx, rx) = mpsc::channel::<Value>();
     let handle = std::thread::spawn(move || {

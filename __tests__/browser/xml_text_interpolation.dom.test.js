@@ -12,7 +12,7 @@ import { domDocument as HTML_MANIFEST } from '../../src/codegen/browser/runtime.
 //
 // Contrast with `{{expr}}` (the prior form): that lifts `expr` into a
 // synthesized `@N` closure on the enclosing actor and sends the closure
-// address `#<main:@N>` on the wire; the HTML runtime subscribes and lives
+// address `#<main:create:@N>` on the wire; the HTML runtime subscribes and lives
 // re-renders. Reactivity comes from the closure; `#{}` is a snapshot splice.
 //
 // Escapes in XML text are narrow:
@@ -108,7 +108,7 @@ describe('XML text interpolation `#{expr}`', () => {
   // ── Non-reactive: `#{ }` does NOT synthesize a closure address ──────────
 
   describe('non-reactive — no closure is synthesized', () => {
-    it('`#{x}` emits no `#<main:@N>` address for its expression', async () => {
+    it('`#{x}` emits no `#<main:create:@N>` address for its expression', async () => {
       const script = `
         use :div = HTML
         content *Text = "hello"
@@ -132,7 +132,7 @@ describe('XML text interpolation `#{expr}`', () => {
       await expectEmission(script,
         { input: { id: '1', op: 'create', from: 'c' } },
         { output: expect.objectContaining({
-          op: [[{ children: ['#<main:@0>', ' / static'] }], '$new'],
+          op: [[{ children: ['#<main:create:@0>', ' / static'] }], '$new'],
           to: 'HTML:div',
         }) },
       );
@@ -186,7 +186,7 @@ describe('XML text interpolation `#{expr}`', () => {
       await expectEmission(script,
         { input: { id: '1', op: 'create', from: 'c' } },
         { output: expect.objectContaining({
-          op: [[{ children: ['A p B ', '#<main:@0>', ' C q D'] }], '$new'],
+          op: [[{ children: ['A p B ', '#<main:create:@0>', ' C q D'] }], '$new'],
         }) },
       );
     });
@@ -353,7 +353,7 @@ describe('non-reactive { expr } collapses to inline text', () => {
     await expectEmission(script,
       { input: { id: '1', op: 'create', from: 'c' } },
       { output: expect.objectContaining({
-        op: [[{ children: ['#<main:@0>'] }], '$new'],
+        op: [[{ children: ['#<main:create:@0>'] }], '$new'],
         to: 'HTML:div',
       }) },
     );
@@ -369,7 +369,7 @@ describe('non-reactive { expr } collapses to inline text', () => {
     await expectEmission(script,
       { input: { id: '1', op: 'create', from: 'c' } },
       { output: expect.objectContaining({
-        op: [[{ children: ['#<main:@0>', ' / c'] }], '$new'],
+        op: [[{ children: ['#<main:create:@0>', ' / c'] }], '$new'],
         to: 'HTML:div',
       }) },
     );

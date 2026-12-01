@@ -14,7 +14,7 @@ async function expectEmission(script, ...steps) {
       // posts flow through the harness untouched (raw sender frame). With
       // it, the harness acts as the parent — fills in missing `from`,
       // prepends selfAddr to local-form `from`, and rewrites payload
-      // `#<:@N>` addresses to `#<main:@N>` space-inside-angles form.
+      // `#<:create:@N>` addresses to `#<main:create:@N>`.
       selfAddr: 'main',
     },
   });
@@ -37,14 +37,15 @@ async function expectEmission(script, ...steps) {
 // `[children]` property. Entries are:
 //
 //   - bare text strings — literal text runs
-//   - `#<actor:@N>` address strings — closure subscribers (from `{{ expr }}`
-//     interpolations; synthesizeTemplateClosures allocates @N per actor)
+//   - `#<actor:fn:@N>` address strings — closure subscribers (from `{{ expr }}`
+//     interpolations), each a lambda of the function it's written in, numbered
+//     in source order there
 //   - `#<HTML:tag:N>` address strings — already-live nested element actors
 //     (pre-dispatched by the codegen's await chain before the parent)
 //
-// Addresses in local form (`#<:@N>` as the sender emits) get the sender's
+// Addresses in local form (`#<:create:@0>` as the sender emits) get the sender's
 // address prepended by the parent routing layer (harness) on outbound —
-// `#<main:@0>` space-inside-angles form. Global form (word-char start
+// `#<main:create:@0>`. Global form (word-char start
 // inside the angles) is left alone. The discriminator is the leading char:
 // non-word = local, word = global.
 //
@@ -75,7 +76,7 @@ describe('template emission — structured children wire shape', () => {
 
   // ── Core: single dynamic interpolation → single closure address entry ───
   describe('single dynamic interpolation', () => {
-    it('<div>{{ content }}</div> emits children: ["#<main:@0>"]', async () => {
+    it('<div>{{ content }}</div> emits children: ["#<main:create:@0>"]', async () => {
       const script = `
         use :div = HTML
         content *Text = "initial"
@@ -84,7 +85,7 @@ describe('template emission — structured children wire shape', () => {
       await expectEmission(script,
         { input: { id: '1', op: 'create', from: 'c' } },
         { output: expect.objectContaining({
-          op: [[{ children: ['#<main:@0>'] }], '$new'],
+          op: [[{ children: ['#<main:create:@0>'] }], '$new'],
           to: 'HTML:div',
         }) },
       );
@@ -102,7 +103,7 @@ describe('template emission — structured children wire shape', () => {
       await expectEmission(script,
         { input: { id: '1', op: 'create', from: 'c' } },
         { output: expect.objectContaining({
-          op: [[{ children: ['pre ', '#<main:@0>', ' post'] }], '$new'],
+          op: [[{ children: ['pre ', '#<main:create:@0>', ' post'] }], '$new'],
           to: 'HTML:div',
         }) },
       );
@@ -121,7 +122,7 @@ describe('template emission — structured children wire shape', () => {
       await expectEmission(script,
         { input: { id: '1', op: 'create', from: 'c' } },
         { output: expect.objectContaining({
-          op: [[{ children: ['#<main:@0>', '#<main:@1>'] }], '$new'],
+          op: [[{ children: ['#<main:create:@0>', '#<main:create:@1>'] }], '$new'],
           to: 'HTML:div',
         }) },
       );
@@ -137,7 +138,7 @@ describe('template emission — structured children wire shape', () => {
       await expectEmission(script,
         { input: { id: '1', op: 'create', from: 'c' } },
         { output: expect.objectContaining({
-          op: [[{ children: ['#<main:@0>', ' middle ', '#<main:@1>'] }], '$new'],
+          op: [[{ children: ['#<main:create:@0>', ' middle ', '#<main:create:@1>'] }], '$new'],
           to: 'HTML:div',
         }) },
       );
@@ -186,7 +187,7 @@ describe('template emission — structured children wire shape', () => {
       await expectEmission(script,
         { input: { id: '1', op: 'create', from: 'c' } },
         { output: expect.objectContaining({
-          op: [[{ children: ['#<main:@0>'] }], '$new'],
+          op: [[{ children: ['#<main:create:@0>'] }], '$new'],
           to: 'HTML:div',
           from: 'main:create',
         }) },
@@ -203,11 +204,11 @@ describe('template emission — structured children wire shape', () => {
 
   // ── Integration with Phase 1: the emitted closure is subscribable ───────
   //
-  // Once the `new` op is emitted with `#<:@0>` in children, @0 itself is a
-  // real subscribable handler on the enclosing actor (Phase 1 primitive). A
-  // caller who has learned the address can subscribe to it directly.
+  // Once the `new` op is emitted with `#<:create:@0>` in children, the hole is a
+  // real subscribable handler on the enclosing actor, at that address. A caller
+  // who has learned the address can subscribe to it directly.
   describe('emitted closure address is independently subscribable', () => {
-    it('subscribe to @0 after @create returns the current captured value', async () => {
+    it('subscribe to the hole after @create returns the current captured value', async () => {
       const script = `
         use :div = HTML
         content *Text = "hello"
@@ -216,10 +217,10 @@ describe('template emission — structured children wire shape', () => {
       await expectEmission(script,
         { input: { id: '1', op: 'create', from: 'c' } },
         { output: expect.objectContaining({
-          op: [[{ children: ['#<main:@0>'] }], '$new'],
+          op: [[{ children: ['#<main:create:@0>'] }], '$new'],
           to: 'HTML:div',
         }) },
-        { input: { id: '2', op: '$sub', to: ':@0', from: 'c' } },
+        { input: { id: '2', op: '$sub', to: ':create:@0', from: 'c' } },
         { output: expect.objectContaining({ id: '2', re: ['hello'], to: 'c' }) },
       );
     });

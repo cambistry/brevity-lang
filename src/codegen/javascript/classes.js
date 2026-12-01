@@ -1,5 +1,5 @@
 import { inspectableFunctions, fnSignatureForm, fnAddress, fnKey } from '../fn_signature.js';
-import { markSendScopes } from '../send_scopes.js';
+import { markSendScopes, lambdaValue, lambdaArms } from '../send_scopes.js';
 import { markSendOperands } from '../send_operands.js';
 import { dependencyAddressing } from '../dep_address.js';
 import { buildTypeTable, registryEntries } from '../type_table.js';
@@ -897,7 +897,7 @@ function genClass(ctx, actor, exportKw, remotes = null) {
     // Declare self-reference so recursive lambdas can call themselves
     if (lVarName) {
       const jsVarName = jsIdent(lVarName);
-      block += `\n        const ${jsVarName} = ${JSON.stringify(selector ? `#<${selfAddress(selector)}>` : wireLabel(lName))};`;
+      block += `\n        const ${jsVarName} = ${JSON.stringify(selector ? lambdaValue(selector, fnNode) : wireLabel(lName))};`;
     }
     // Load captures from private fields
     if (captures && captures.length > 0) {
@@ -987,6 +987,11 @@ function genClass(ctx, actor, exportKw, remotes = null) {
   });
 
   const allParts = [...publicFnParts, ...lambdaParts, ...accessorParts, ...asClauseParts];
+  // Each lambda's address (\`:g:@0\`) with the arm that answers it.
+  const armsJs = JSON.stringify(lambdaArms([
+    ...ctx.lambdaHandlers.map(h => [h.selector ?? ctx.lambdaHandlers.find(x => x.name === h.name && x.selector)?.selector, h.fn]),
+    ...(mergedActor.functions || []).filter(f => /^@\d+$/.test(f.name ?? '')).map(f => [f.name, f]),
+  ]));
   const ifChain = allParts.length > 0
     ? allParts.map(({ condition, block }, i) => {
         const kw = i === 0 ? '    if' : '    } else if';
@@ -1231,7 +1236,7 @@ ${actor.spawnable ? `
     // names a handler on us, so invoking it loops back to our own dispatch
     // instead of posting outward to a peer that isn't there.
     if (typeof to === 'string' && /^#<:/.test(to)) {
-      this.#dispatch({ id, op, from: '__self' });
+      this.#dispatch({ id, op, to: to.slice(2, -1), from: '__self' });
       return;
     }
     const _msg = { id, op, to };
@@ -1448,8 +1453,8 @@ ${readsOuter ? `  // A read of a cell of an actor this class is declared in, \`l
   }
 
 ` : ''}${ext ? ext.methods : ''}  async #selfSend(op) {
-    // A function value is its address, \`#<:@N>\`: sent to here, it's the \`@N\` arm.
-    const _sel = (v) => (typeof v === 'string' && v.startsWith('#<:') && v.endsWith('>') ? v.slice(3, -1) : v);
+    // A function value is its address, \`#<:g:@0>\`: sent to here, it's the arm that answers it.
+    const _sel = (v) => (typeof v === 'string' && v.startsWith('#<:') && v.endsWith('>') ? (${armsJs}[v.slice(2, -1)] ?? v.slice(3, -1)) : v);
     op = Array.isArray(op) ? [...op.slice(0, -1), _sel(op[op.length - 1])] : _sel(op);
     const _opName = Array.isArray(op) ? op[op.length - 1] : op;
     // A call to ourself never leaves us: a local id (#localId).
@@ -1759,10 +1764,15 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
     const _ctx = ${ext.isBlock ? 'message._ctx ?? null' : "'_ctx' in message ? message._ctx : this.#_layerCtx"};` : ''}
     const from = message.from;
     const _replyTo = message._replyTo || from;
-    let opName = typeof message.op === 'string' ? message.op : message.op[message.op.length - 1];
+    let opName = typeof message.op === 'string' ? message.op : message.op[message.op.length - 1];${armsJs !== '{}' ? `
+    // A lambda's address (\`:g:@0\`) names the arm that answers it: a request to it
+    // runs the arm, and an intrinsic (\`$sub\`) targets it.
+    const _lambdaArm = typeof message.to === 'string' ? ${armsJs}[_opre_join([null, ..._bv_local_tokens(message.to)])] : undefined;
+    if (_lambdaArm !== undefined && !(typeof opName === 'string' && opName.startsWith('$'))) opName = _lambdaArm;` : `
+    const _lambdaArm = undefined;`}
     // An intrinsic (\`$set\`, \`$new\`, \`$sub\`, …) names its cell, class or
     // function as the last token of \`to\` (\`:val\`, \`:Box\`), relative to us.
-    const _target = typeof opName === 'string' && opName.startsWith('$') ? (_bv_local_tokens(message.to).pop() ?? null) : null;${homeExt ? `
+    const _target = typeof opName === 'string' && opName.startsWith('$') ? (_lambdaArm ?? _bv_local_tokens(message.to).pop() ?? null) : null;${homeExt ? `
     // A class of ours extended from another file, or a layer built for one there.
     if (this.#_classHandshake(message, opName, _target, from, _replyTo)) return;` : ''}
     if (opName === '$sub' && _target !== null${propNames.length ? ` && !${JSON.stringify(propNames.map(n => wireLabel("@" + n)))}.includes(_target)` : ''}) {

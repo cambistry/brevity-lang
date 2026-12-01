@@ -23,6 +23,7 @@ import { runExtractPasses } from '../../extract_passes.js';
 import { withInstanceTypes } from '../../type_enc.js';
 import { documentClassTypes } from '../../service_doc.js';
 import { settleOverrideTables } from '../../service_shape.js';
+import { reserveClosureSelectors } from '../lambda_numbers.js';
 
 const tick = () => new Promise(r => setTimeout(r, 0));
 
@@ -58,6 +59,8 @@ export function compile(ast, options = {}) {
     settleOverrideTables(ast);
     renamePublicClasses(ast);
     validateWithSourceNames(validate, ast, options);
+    // As index.js: a lambda's arm skips the `@N` a lifted closure already names.
+    reserveClosureSelectors(ast);
     return jsCodegen(ast, options);
   });
 }

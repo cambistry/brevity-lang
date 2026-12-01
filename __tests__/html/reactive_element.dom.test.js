@@ -35,7 +35,7 @@ async function expectEmission(script, ...steps) {
 //
 // @name *Type = value inside element attrs is lifted to the parent actor.
 // Reactive attrs (functions reading a lifted ref) become closure_ref entries
-// in the DomConstructor payload, addressed as '#<main:@N>'.
+// in the DomConstructor payload, addressed as '#<main:create:@N>', a lambda of `create`'s.
 
 describe('Q1: reactive element wire encoding', () => {
   it('reactive attr sends closure ref', async () => {
@@ -46,7 +46,7 @@ describe('Q1: reactive element wire encoding', () => {
     await expectEmission(script,
       { input: { id: '1', op: 'create', from: 'c' } },
       { output: expect.objectContaining({
-        op: [[{ children: ['click me'], style: '#<main:@0>' }], '$new'],
+        op: [[{ children: ['click me'], style: '#<main:create:@0>' }], '$new'],
         to: 'HTML:div',
       }) },
     );
@@ -60,7 +60,7 @@ describe('Q1: reactive element wire encoding', () => {
     await expectEmission(script,
       { input: { id: '1', op: 'create', from: 'c' } },
       { output: expect.objectContaining({
-        op: [[{ children: ['click me'], class: 'btn', style: '#<main:@0>' }], '$new'],
+        op: [[{ children: ['click me'], class: 'btn', style: '#<main:create:@0>' }], '$new'],
         to: 'HTML:div',
       }) },
     );
@@ -88,7 +88,7 @@ describe('Q1: reactive element wire encoding', () => {
     await expectEmission(script,
       { input: { id: '1', op: 'create', from: 'c' } },
       { output: expect.objectContaining({
-        op: [[{ children: [], style: '#<main:@0>' }], '$new'],
+        op: [[{ children: [], style: '#<main:create:@0>' }], '$new'],
         to: 'HTML:div',
       }) },
     );

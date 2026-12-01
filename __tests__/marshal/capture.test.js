@@ -113,7 +113,8 @@ describe('capture — function reference state', () => {
     await actor.sendAsync({ id: '2', op: 'useDouble.', from: 'c' });
     await actor.sendAsync({ id: '3', cam: 'capture', from: 'p' });
     const after = actor.posts.find(o => o.id === '3').re[0]['~transform'];
-    expect(after).toMatch(/^#<:@\d+>$/);
+    // The lambda `useDouble.` writes to the cell, at its address there.
+    expect(after).toBe('#<:useDouble.:transform>');
     expect(after).not.toBe(before);
   });
 
@@ -134,7 +135,7 @@ describe('capture — function reference state', () => {
     await actor.sendAsync({ id: '3', op: 'useNegate.', from: 'c' });
     await actor.sendAsync({ id: '4', cam: 'capture', from: 'p' });
     const negateLabel = actor.posts.find(o => o.id === '4').re[0]['~transform'];
-    expect(negateLabel).toMatch(/^#<:@\d+>$/);
+    expect(negateLabel).toBe('#<:useNegate.:transform>');
     expect(negateLabel).not.toBe(doubleLabel);
   });
 

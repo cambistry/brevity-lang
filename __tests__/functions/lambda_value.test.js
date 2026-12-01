@@ -1,9 +1,10 @@
 import { expectBehavior } from '../helpers.js';
 
-// A lambda as a value is its address, relative to its actor (`#<:@N>`), tagged with
-// its signature; one in a `*Function` cell is tagged `Function`. A call through the
-// value reaches the lambda. Its `@N` is numbered by each target, so the replies
-// match its form.
+// A lambda as a value is its address, relative to its actor, tagged with its
+// signature; one in a `*Function` cell is tagged `Function`. Its address is under the
+// scope it's written in: `:lam:g` for a local named function of `lam`'s, `:@0` for a
+// lambda at the actor's level. A call through the value reaches the lambda, and so
+// does a request to its address (notes/from-names-the-sending-scope-2026-11-29.md).
 
 describe('a lambda as a value', () => {
   const script = `
@@ -17,14 +18,21 @@ describe('a lambda as a value', () => {
   it('a lambda in a *Function cell is its address, tagged Function', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'cell', from: 't' } },
-      { output: { id: '1', re: [expect.stringMatching(/^#<:@\d+>$/)], ty: ['Function'], to: 't' } },
+      { output: { id: '1', re: ['#<:@0>'], ty: ['Function'], to: 't' } },
     );
   });
 
   it('a local lambda replied is its address, tagged with its signature', async () => {
     await expectBehavior(script,
       { input: { id: '2', op: 'lam', from: 't' } },
-      { output: { id: '2', re: [expect.stringMatching(/^#<:@\d+>$/)], ty: [['%f', { args: ['Integer'], re: ['Integer'], writes: false }]], to: 't' } },
+      { output: { id: '2', re: ['#<:lam:g>'], ty: [['%f', { args: ['Integer'], re: ['Integer'], writes: false }]], to: 't' } },
+    );
+  });
+
+  it('a request to a lambda\'s address reaches it', async () => {
+    await expectBehavior(script,
+      { input: { id: '5', op: [[4], 'g'], ty: [['Integer']], to: ':lam:g', from: 't' } },
+      { output: { id: '5', re: [5], to: 't', from: ':lam:g' } },
     );
   });
 

@@ -92,20 +92,21 @@ describe('service-agnostic templating — reactive hole is a lambda ref invoked 
     await actor.sendAsync({ id: '1', op: 'build.', from: 'caller' });
     const post = actor.posts.find(p => Array.isArray(p.op) && p.op[1] === '$new');
     expect(post.to).toBe('Scene:node');
-    expect(post.op[0][0].label).toMatch(/^#<:@\d+>$/);
+    // The hole is a lambda of `build.`'s, at its address.
+    expect(post.op[0][0].label).toBe('#<:build.:@0>');
   });
 
   it('runs the reactive lambda when the host invokes the reference through CAM', async () => {
     const actor = await (await compileActor(src, { compileOptions: { remotes } })).spawn();
     await actor.sendAsync({ id: '1', op: 'build.', from: 'caller' });
     const post = actor.posts.find(p => Array.isArray(p.op) && p.op[1] === '$new');
-    const name = post.op[0][0].label.slice('#<:'.length, -1); // '#<:@0>' → '@0'
+    expect(post.op[0][0].label).toBe('#<:build.:@0>');
 
     const before = actor.posts.length;
-    // Host promoted our #<:@N> to a full address and now invokes the callback
+    // Host promoted our #<:build.:@0> to a full address and now invokes the callback
     // through CAM (no args — a reactive read), delivered to us relative to us.
     // The actor replies with the value.
-    await actor.sendAsync({ id: '9', op: name, to: `:${name}`, from: 'Scene' });
+    await actor.sendAsync({ id: '9', op: '@0', to: ':build.:@0', from: 'Scene' });
     const fired = actor.posts.slice(before);
     expect(fired).toContainEqual(
       expect.objectContaining({ re: ['ready'], to: 'Scene' }),
