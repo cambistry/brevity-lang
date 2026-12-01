@@ -27,11 +27,26 @@ const BRANCH = 'kanban';
 const TRIES = 5;
 // A cold full suite (\`npm run test\`, an empty rust cache) took 4m23s on 2026-12-01; and a margin.
 const LEASE_MINUTES = 7;
+// What another writer holding the worktree for a moment looks like, and the waits before
+// each try again.
+const TRANSIENT = /index\.lock|cannot lock ref|Cannot rebase onto multiple branches|unable to update local ref/i;
+const RETRY_WAITS_MS = [250, 500, 1000, 2000];
 
 // The git a board's worktree takes: this repository's \`.kanban\`, or another's (\`land()\` is
 // given its repository).
 function on(wt) {
-  const git = (...args) => execFileSync('git', ['-C', wt, ...args], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } }).toString().trim();
+  // A git step that meets another writer for a moment (git's index lock, a ref being
+  // updated, a board fetching at the same time) is tried again, a little later each time.
+  const git = (...args) => {
+    for (let i = 0; ; i++) {
+      try {
+        return execFileSync('git', ['-C', wt, ...args], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } }).toString().trim();
+      } catch (e) {
+        if (i >= RETRY_WAITS_MS.length || !TRANSIENT.test(`${e.stderr ?? ''}${e.message}`)) throw e;
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, RETRY_WAITS_MS[i]);
+      }
+    }
+  };
   const tryGit = (...args) => { try { git(...args); return true; } catch { return false; } };
   const hasOrigin = () => git('remote').split('\n').includes('origin');
   const pull = () => {

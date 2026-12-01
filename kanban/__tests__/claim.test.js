@@ -95,6 +95,21 @@ describe('claiming', () => {
   });
 });
 
+describe('a git step that meets another writer for a moment', () => {
+  it('is tried again: git\'s index lock held briefly doesn\'t stop a claim', async () => {
+    const lock = path.join(station('beta'), '.git', 'index.lock');
+    fs.writeFileSync(lock, '');
+    const { spawn } = await import('child_process');
+    const child = spawn('node', [CLAIM, 'claim', 'x'], {
+      env: { ...process.env, KANBAN_WORKTREE: station('beta'), BREVITY_STATION: 'beta', CLAUDECODE: '' },
+    });
+    setTimeout(() => fs.rmSync(lock, { force: true }), 300);
+    const code = await new Promise(resolve => child.on('exit', resolve));
+    expect(code).toBe(0);
+    expect(claimer('alpha', 'x')).toBe('beta');
+  });
+});
+
 describe('a claim\'s life', () => {
   it('touch records activity; release removes it', () => {
     run('alpha', 'claim', 'x');

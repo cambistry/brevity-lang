@@ -111,10 +111,16 @@ if (MAIN) {
   }
   try {
     await land(slug, { message: path.resolve(message), ...(opt('--test') ? { test: opt('--test') } : {}) });
-    review(slug);
-    say(`${slug} is in Review`);
   } catch (e) {
     say(e.message);
     process.exit(1);
+  }
+  // Landed: a move to Review that fails leaves the landing as it is, and says how to finish.
+  try {
+    review(slug);
+    say(`${slug} is in Review`);
+  } catch (e) {
+    say(`landed, but the move to Review failed (${e.message}): run node kanban/claim.mjs review ${slug}`);
+    process.exit(3);
   }
 }
