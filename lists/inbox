@@ -4,7 +4,6 @@ kanban/tickets/review-a-missing-key-reads-null.md
 kanban/tickets/a-call-to-a-local-lambda-takes-its-reply-type.md
 kanban/tickets/design-a-public-class-as-a-template-tag.md
 kanban/tickets/design-a-remote-caller-s-actor-for-a-param-typed-as-a-class.md
-kanban/tickets/a-keyword-after-a-dot-is-a-member-name.md
 kanban/tickets/an-easy-way-to-see-the-link-between-commits-and-review.md
 kanban/tickets/check-for-file-names-that-use-structure-rather-than-object.md
 kanban/tickets/as-in-a-construction-arg-tests-should-tell-rendering-apart.md
