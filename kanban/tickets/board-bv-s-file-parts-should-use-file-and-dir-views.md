@@ -21,10 +21,10 @@ by `notes/type-views-get-and-put-2026-11-28.md`:
 - Editor: `body = tickets[slug].body`, then `tickets[slug].body <- edited`.
 - No `::` and no `<!`.
 
-## Waiting on the bracket design (2026-11-29)
+## Brackets (2026-11-30)
 
-Every entry here is reached with `tickets[slug]`, bracket access, which isn't designed yet. This
-ticket waits with `dir-of-c-is-a-keyed-collection-of-files`; skip it in the queue until then (`design-bracket-access`).
+Designed (`notes/bracket-access-2026-11-30.md`). Every entry here is reached with `tickets[slug]`,
+which lands with `dir-of-c-is-a-keyed-collection-of-files`: this ticket waits for that one.
 
 ## Decisions (2026-11-29)
 

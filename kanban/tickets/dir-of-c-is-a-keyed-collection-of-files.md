@@ -28,11 +28,18 @@ Want:
 
 js, erlang, rust.
 
-## Waiting on the bracket design (2026-11-29)
+## Brackets (2026-11-30)
 
-`tickets[slug]` is bracket access, which isn't designed yet (`a-subscript-refuses-what-it-cannot-use`:
-today a subscript takes only a literal). Don't improvise it: this ticket waits until the user
-settles how a key reaches an entry. Skip it in the queue until then (`design-bracket-access`).
+Settled in `notes/bracket-access-2026-11-30.md`. In this ticket's scope:
+
+- **A subscript holds any expression,** so `tickets[slug]` parses (today only a literal number
+  or text does).
+- **A Dir entry is an address:** `tickets[k]` builds `Dir:N:[k]`, the entry's `File[C]` typed
+  address, and sends nothing; a read, `<-` and `sub` send to it. A key holding a colon is
+  quoted with its brackets: `Dir:N:'[a:b]'`.
+
+Not in scope: a custom type's `[key]` / `set [key]` and an actor's `@[key]`, which are
+`design-bracket-access`, after this.
 
 ## Decisions (2026-11-29)
 

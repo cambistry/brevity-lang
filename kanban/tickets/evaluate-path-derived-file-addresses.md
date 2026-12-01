@@ -6,7 +6,7 @@ created: 2026-11-29
 From planning `file-of-c-binds-a-typed-address` (2026-11-29). Decided for now (a): making a File
 sends one `$new` with its path, and the host replies with the representative's address
 (`#<File:N>`; `file-should-be-a-host-actor`). `File[C]` adds the static type `C` to that address,
-and a Dir's entry is a sub-address of the Dir's own (`Dir:N:"slug"`), built with no message.
+and a Dir's entry is a sub-address of the Dir's own (`Dir:N:[slug]`, `notes/bracket-access-2026-11-30.md`), built with no message.
 
 `notes/file-views-and-codecs-2026-11-27.md` says a `File[C](…)` binding sends no message. That
 was written before File became a host service.

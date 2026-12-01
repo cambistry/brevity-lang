@@ -35,3 +35,10 @@ first (queued just ahead of this).
 Still to settle while working it: which expressions count as effect-free (the list above is the
 starting point), and whether a function body's last expression (its implicit reply) is ever
 unused.
+
+## Blocked
+
+Waits on `add-a-compiler-warning-channel-and-the-warnings-waiting-on` (itself blocked on the
+user: the channel's shape). Nothing is built yet (no branch). Next: once the channel lands, the
+warning at each pure value before a body's last line, using the effect-free list above, with a
+test per kind and one that a call mid-body gives none.
