@@ -7,3 +7,4 @@ kanban/finished/used-for-accessing-nested-constants.md
 kanban/finished/add-a-compiler-warning-channel-and-the-warnings-waiting-on.md
 kanban/finished/design-bracket-access.md
 kanban/finished/an-actor-s-entry-as-an-address-value.md
+kanban/finished/a-pure-value-mid-body-is-dropped-silently.md
