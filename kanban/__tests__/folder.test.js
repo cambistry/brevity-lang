@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'url';
 
 // Where a ticket's file is: kanban/board.mjs imported from a copy in a scratch tree, driven
 // by its own key handler. Review keeps finished/, Active keeps tickets/, and Blocked keeps
-// the file wherever it is. The split view names the file.
+// the file wherever it is. The split view names the ticket's date and file.
 const BOARD = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'board.mjs');
 const RIGHT = '\x1b[C';
 
@@ -66,11 +66,11 @@ describe('Blocked keeps a ticket\'s file where it is', () => {
   });
 });
 
-describe('the split view names the selected ticket\'s file', () => {
-  it('after its title and a ·, from the repo root', () => {
+describe('the split view names the selected ticket\'s date and file', () => {
+  it('after its title, each after a ·', () => {
     keys(RIGHT);
     const plain = board.splitPane(60, 10).map(l => l.replace(/\x1b\[\d+m/g, '').trimEnd());
-    expect(plain[1]).toBe(' R · kanban/finished/r.md');
+    expect(plain[1]).toBe(' R · 2026-11-30 · r.md');
   });
 
   it('with a blank line before the body', () => {
@@ -82,7 +82,7 @@ describe('the split view names the selected ticket\'s file', () => {
   it('cut to the width, not wrapped', () => {
     keys(RIGHT);
     const plain = board.splitPane(12, 10).map(l => l.replace(/\x1b\[\d+m/g, ''));
-    expect(plain[1]).toBe(' R · kanban…');
-    expect(plain[2]).not.toContain('finished');
+    expect(plain[1]).toBe(' R · 2026-1…');
+    expect(plain[2]).not.toContain('r.md');
   });
 });

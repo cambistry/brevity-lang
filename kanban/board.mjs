@@ -609,16 +609,17 @@ function layout() {
   return { W, H, fits, cw: Math.max(6, Math.floor((W - GAP.length * (n - 1)) / n)), bodyH: Math.max(1, boardH - 2) };
 }
 
-// Split mode's lower pane: a rule, the selected ticket's title and file on one
-// line, a blank line, and as much of its body as fits (no scrolling; enter opens
+// Split mode's lower pane: a rule, the selected ticket's title, date and file
+// name on one line, a blank line, and as much of its body as fits (no scrolling; enter opens
 // the full view).
 function splitPane(W, height) {
   const t = selected();
   const lines = ['─'.repeat(W)];
   if (!t) return lines;
-  // The title, then its file after a ·, on one line cut to fit: the title bold, the file dim.
+  // The title, then its date and file name after ·s, on one line cut to fit: the title bold,
+  // the rest dim.
   const head = [...` ${t.title}`].length;
-  const line = [...fit(` ${t.title} · ${path.relative(REPO, t.file)}`, W)];
+  const line = [...fit(` ${t.title}${t.created ? ` · ${t.created}` : ''} · ${t.slug}.md`, W)];
   lines.push(`${ESC}1m${line.slice(0, head).join('')}${ESC}0m${ESC}2m${line.slice(head).join('')}${ESC}0m`);
   lines.push(fit('', W));
   const body = peekLines(t.slug, W - 2).lines;
