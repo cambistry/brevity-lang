@@ -225,9 +225,8 @@ export function hasBlockBodies(ifExpr) {
   return e.body != null;
 }
 
-// `declaredReturnType` is the function's `.` or `()` if it has one; `declaredReturnTypeEnc`
-// its declared return type, encoded.
-export function genFunctionBodyCode(ctx, params, body, outerEnv = null, declaredReturnType = null, declaredReturnTypeEnc = undefined) {
+// `declaredReturnType` is the function's `.` or `()` if it has one.
+export function genFunctionBodyCode(ctx, params, body, outerEnv = null, declaredReturnType = null) {
   const { env: typeEnv } = buildTypeEnv(params, body, null, null, ctx.typeDecls);
   const savedTypeEnv = ctx.currentTypeEnv;
   ctx.currentTypeEnv = typeEnv;
@@ -310,7 +309,7 @@ export function genFunctionBodyCode(ctx, params, body, outerEnv = null, declared
       } else if (s.value.type === 'Function') {
         if (lambdaUsesOuterRefs(ctx, s.value)) {
           if (s.value.body) {
-            const fnCode = genFunctionBodyCode(ctx, s.value.params, s.value.body, outerEnv, s.value.returnType, s.value.returnTypeEnc);
+            const fnCode = genFunctionBodyCode(ctx, s.value.params, s.value.body, outerEnv, s.value.returnType);
             code += emitBinding(s.name, wrapWithCapture(ctx, fnCode, s.value, s.name));
           } else {
             const destr2 = genDestructure(ctx, s.value.params, '  ');
@@ -376,7 +375,7 @@ export function genFunctionBodyCode(ctx, params, body, outerEnv = null, declared
     } else if (s.type === 'Return') {
       _lastTypedName = null;
       _lastSetName = null;
-      code += `\n  return ${genPackedReturn(ctx, s.fields, typeEnv, declaredReturnTypeEnc)};`;
+      code += `\n  return ${genPackedReturn(ctx, s.fields, typeEnv)};`;
     } else if (s.type === 'ImplicitReturn') {
       _lastTypedName = null;
       _lastSetName = null;
@@ -1070,7 +1069,7 @@ export function genLocals(ctx, body, outerEnv) {
 // A function that sets outer refs stays a closure, since it can't be lifted.
 function genClosureBind(ctx, s, emitBinding, outerEnv) {
   if (s.value.body) {
-    const fnCode = genFunctionBodyCode(ctx, s.value.params, s.value.body, outerEnv, s.value.returnType, s.value.returnTypeEnc);
+    const fnCode = genFunctionBodyCode(ctx, s.value.params, s.value.body, outerEnv, s.value.returnType);
     return emitBinding(s.name, wrapWithCapture(ctx, fnCode, s.value, s.name));
   }
   const destr = genDestructure(ctx, s.value.params, '  ');

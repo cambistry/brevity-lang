@@ -6,7 +6,7 @@ import { isSendOperand } from '../send_operands.js';
 import { exitsOuterLabel } from '../label_exits.js';
 import { isDependencyValue } from '../dep_address.js';
 import { isLiteralDefault, orderParamsForDefaults } from '../../param_defaults.js';
-import { inferLiteralType, checkReplyFieldTypes } from './types.js';
+import { inferLiteralType } from './types.js';
 import { inferType } from '../../type_infer.js';
 import { selfSlotTag } from '../../actor_values.js';
 import { isList as isListEnc, listElement as listElementEnc, isFn, fnReply, isInstance } from '../../type_enc.js';
@@ -1068,7 +1068,7 @@ export function genExpr(ctx, expr) {
         // A label exit inside it crosses this function (genLabelExit).
         ctx.fnDepth = (ctx.fnDepth || 0) + 1;
         try {
-          return wrapWithCapture(ctx, ctx.genFunctionBodyCode(ctx, expr.params, expr.body, null, expr.returnType, expr.returnTypeEnc), expr);
+          return wrapWithCapture(ctx, ctx.genFunctionBodyCode(ctx, expr.params, expr.body, null, expr.returnType), expr);
         } finally { ctx.fnDepth--; }
       }
       if (expr.returnType === '.') {
@@ -1632,18 +1632,17 @@ export function jsSlotTag(ctx, t, read) {
 
 // What a function body returns: a packed Object, marked when it's a self-return
 // so the handler can tag the reply on that path.
-export function genPackedReturn(ctx, fields, typeEnv, declaredReturnType = undefined) {
+export function genPackedReturn(ctx, fields, typeEnv) {
   if (fields[0]?.selfReturn) return '{ positional: [], named: {}, positional_types: null, named_types: null, selfReturn: true }';
-  const packed = `BvObject.pack(${genReBody(ctx, fields, typeEnv, declaredReturnType)})`;
+  const packed = `BvObject.pack(${genReBody(ctx, fields, typeEnv)})`;
   return fields.some(f => f.localObject) ? `Object.assign(${packed}, { forwarded: true })` : packed;
 }
 
-export function genReBody(ctx, fields, typeEnv, declaredReturnType = undefined, { skipTypeCheck = false } = {}) {
+export function genReBody(ctx, fields, typeEnv) {
   // Empty fields → Void return on the wire (`re: []`).
   if (fields.length === 0) return '[]';
   // Self-return: the bare local self address. The parent promotes it.
   if (fields[0].selfReturn) return '"#<:>"';
-  if (!skipTypeCheck) checkReplyFieldTypes(ctx, fields, declaredReturnType);
   const spread = fields.find(f => f.spread);
   if (spread) return `BvObject.splat(${ssaResolve(ctx, spread.name)})`;
   const pos = fields.filter(f => f.positional);

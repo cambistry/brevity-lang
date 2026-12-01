@@ -8,7 +8,7 @@ import { readParamsDocument } from './parser_types.js';
 import { fnAddressOf, fnSignatureForm } from './codegen/fn_signature.js';
 import { isFn, fnReply, fnSignature, isList, listElement, listOf, show, members as encMembers, isUnion, isInstance, ownPath, ownNames, addressesIn } from './type_enc.js';
 import { _opre_split as splitAddress, _opre_quote as quoteToken } from './codegen/opre_tokens.js';
-import { inferType, typesCompatible as typesCompatibleEnc, binaryResultType as binaryResultTypeEnc, ANY_LIST } from './type_infer.js';
+import { inferType, bindLocalType, typesCompatible as typesCompatibleEnc, binaryResultType as binaryResultTypeEnc, ANY_LIST } from './type_infer.js';
 import { lowerAs } from './as_check.js';
 import { lowerTypeValueReads } from './type_value_reads.js';
 import { buildTypeTable } from './codegen/type_table.js';
@@ -1703,6 +1703,7 @@ function validateProgram(ast, options = {}) {
   });
   // ── A constructor block reads a cell only below its declaration ──────
   checkInitOrder(ast);
+  checkReplyAnnotations(ast);
   // Last, so every check above reads `as` as written.
   lowerAs(ast);
   lowerBranchOrder(ast);
@@ -3298,6 +3299,91 @@ function checkSilentFunctionUsage(actor, constructorNames = new Set()) {
           if (found) throw new Error(`Silent function '${found}' cannot be used as a return value — it has no return value`);
         }
       }
+    }
+  }
+}
+
+// A public function's reply goes on the wire with its type: a reply or return field
+// that's arithmetic (\`r: g(1) + 10\`) of a type the compiler can't tell is refused
+// unless it says it, \`r: g(1) + 10 as Integer\`. Every target takes the same rule. A
+// private function's or a lambda's reply stays in process, and the runtime picks the
+// arithmetic (__tests__/operators/call_arithmetic.test.js).
+function checkReplyAnnotations(ast) {
+  const declaredShape = (t) => {
+    if (!Array.isArray(t)) return null;
+    const tag = t[t.length - 1];
+    if (!tag || typeof tag !== 'object' || tag['%t'] !== 'Object') return null;
+    return { positional: t.slice(0, -1), named: new Set(Object.keys(tag).filter(k => !k.startsWith('%'))) };
+  };
+  // A read of a cell of an actor this one is in carries its type (src/outer_reads.js).
+  const withOuterReads = (expr, env) => {
+    let out = env;
+    const visit = (n) => {
+      if (!n || typeof n !== 'object') return;
+      if (Array.isArray(n)) { n.forEach(visit); return; }
+      if ((n.type === 'Identifier' || n.type === 'RefRead') && n.outer && n.outerTypeEnc !== undefined && !env.has(n.name)) {
+        if (out === env) out = new Map(env);
+        out.set(n.name, n.outerTypeEnc);
+      }
+      for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') visit(v);
+    };
+    visit(expr);
+    return out;
+  };
+  const checkFields = (fields, env, shape) => {
+    let pos = 0;
+    for (const f of fields || []) {
+      const expr = f.positional ? f.expr : f.value;
+      const typed = f.typeEnc !== undefined;
+      const inShape = f.positional ? shape?.positional[pos] !== undefined : shape?.named.has(f.key);
+      if (f.positional) pos += 1;
+      if (typed || inShape || expr?.type !== 'BinaryExpr' || inferType(expr, withOuterReads(expr, env)) !== undefined) continue;
+      throw new Error(f.positional
+        ? `Reply/return expression requires a type annotation — use 'expr as Type'`
+        : `Reply/return field '${f.key}: ...' requires a type annotation — use '${f.key}: expr as Type'`);
+    }
+  };
+  // A body's statements in order, its locals typed as they're bound; a block or a
+  // lambda reads the names around it.
+  const walk = (node, env, shape) => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) {
+      const scope = new Map(env);
+      for (const s of node) {
+        walk(s, scope, shape);
+        if (s && (s.type === 'TypedAssign' || s.type === 'Assign') && typeof s.name === 'string') bindLocalType(scope, s);
+        else if (s?.type === 'RefDecl' && s.typeNameEnc !== undefined) scope.set(s.name, s.typeNameEnc);
+        else if (s?.type === 'DestructureAssign' || s?.type === 'ListDestructure') {
+          // From an inline Object (\`a, b = 1, 2\`), each takes its arg's type.
+          const args = s.source?.type === 'ObjectConstructor' || s.source?.type === 'ObjectLiteral' ? s.source.args || [] : [];
+          const argOf = (item) => item.positional ? args.filter(a => a.positional)[item.idx] : args.find(a => !a.positional && (a.key ?? a.name) === (item.key ?? item.name));
+          for (const item of s.pattern || s.items || []) {
+            if (!item?.name) continue;
+            const arg = argOf(item);
+            const t = item.typeEnc ?? (arg ? inferType(arg.expr ?? arg.value, scope) : undefined);
+            if (t !== undefined) scope.set(item.name, t); else scope.delete(item.name);
+          }
+        }
+      }
+      return;
+    }
+    // A lambda's reply is its caller's, in process.
+    if (node.type === 'Function') return;
+    if (node.type === 'Reply' || node.type === 'Return') checkFields(node.fields, env, shape);
+    for (const [k, v] of Object.entries(node)) if (k !== 'type' && v && typeof v === 'object') walk(v, env, shape);
+  };
+  const byName = new Map((ast.actors || []).filter(a => a.name).map(a => [a.name, a]));
+  for (const actor of ast.actors || []) {
+    const cells = new Map();
+    // A subclass's cells include its parents'.
+    const { inheritedParams, inheritedState } = resolveSuperclassChain(byName, actor);
+    for (const p of [...inheritedParams, ...(actor.initParams || [])]) if (p?.name && p.typeEnc !== undefined) cells.set(p.name, p.typeEnc);
+    for (const d of [...inheritedState, ...(actor.stateVarDecls || [])]) if (d?.name && d.typeNameEnc !== undefined) cells.set(d.name, d.typeNameEnc);
+    for (const fn of actor.functions || []) {
+      if (!Array.isArray(fn.body) || typeof fn.name !== 'string' || !fn.name.startsWith('@')) continue;
+      const env = new Map(cells);
+      for (const p of fn.params || []) if (p?.name && !p.rest) { if (p.typeEnc !== undefined) env.set(p.name, p.typeEnc); else env.delete(p.name); }
+      walk(fn.body, env, declaredShape(fn.returnTypeEnc));
     }
   }
 }

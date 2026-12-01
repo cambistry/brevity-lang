@@ -138,7 +138,7 @@ function genPublicFn(ctx, { name, params, body: rawBody, actorDef }, stateVarEnv
     const cls = name === 'new' ? 'null' : JSON.stringify(name.slice('new@'.length));
     reLine = `\n        ({ re, ty: _ty_re } = this.#_newReply(${cls}, ${genExpr(ctx, AST.identifier('_inst'))}));`;
   } else if (reply) {
-    reLine = `\n        re = ${genReBody(ctx, reply.fields, typeEnv, null, { skipTypeCheck: isPrivate })};`;
+    reLine = `\n        re = ${genReBody(ctx, reply.fields, typeEnv)};`;
   } else if (implicitReturn) {
     if (implicitReturn.expr?.type === 'IfExpr' && hasBlockBodies(implicitReturn.expr)) {
       // genLocals ran the branches into a local; a branch that returns has replied.
@@ -285,7 +285,7 @@ function genFnMethod(ctx, { name, params, body: rawBody }, stateVarEnv = null) {
   const tailIf = ctx.tailIfVar;
   let reLine;
   if (reply) {
-    reLine = `\n        re = ${genReBody(ctx, reply.fields, typeEnv, null, { skipTypeCheck: true })};`;
+    reLine = `\n        re = ${genReBody(ctx, reply.fields, typeEnv)};`;
   } else if (implicitReturn) {
     if (implicitReturn.expr?.type === 'IfExpr' && hasBlockBodies(implicitReturn.expr)) {
       // genLocals ran the branches into a local; a branch that returns has replied.
@@ -911,7 +911,7 @@ function genClass(ctx, actor, exportKw, remotes = null) {
     // A silent local function (`h. = () { … }`) gives no reply, as `-> .` doesn't.
     const silentLambda = fnNode.returnType === '.' || !!lVarName?.endsWith('.');
     if (fnNode.body) {
-      const fnCode = genFunctionBodyCode(ctx, params, fnNode.body, null, fnNode.returnType, fnNode.returnTypeEnc);
+      const fnCode = genFunctionBodyCode(ctx, params, fnNode.body, null, fnNode.returnType);
       if (silentLambda) {
         // Silent lambda — no reply
         block += `\n        await (${fnCode})(_s);`;

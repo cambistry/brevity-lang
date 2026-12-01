@@ -198,3 +198,53 @@ describe('arithmetic — operands are checked by type', () => {
     `)).not.toThrow();
   });
 });
+
+// A public function's reply goes on the wire with its type: arithmetic whose type the
+// compiler can't tell (a call through a function value) says it with `as`, named or
+// positional, on every target.
+describe('a reply\'s arithmetic of an unknown type, annotated', () => {
+  const script = `
+    @named = {
+      g = (x Integer) -> x + 1
+      return r: g(1) + 10 as Integer
+    }
+    @positional = {
+      g = (x Integer) -> x + 1
+      return g(1) + 10 as Integer
+    }
+  `;
+
+  it('a named field', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'named', from: 'c' } },
+      { output: { id: '1', re: [{ r: 12 }], ty: [{ r: 'Integer' }], to: 'c' } },
+    );
+  });
+
+  it('a positional one', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'positional', from: 'c' } },
+      { output: { id: '1', re: [12], ty: ['Integer'], to: 'c' } },
+    );
+  });
+});
+
+describe('a reply\'s arithmetic of an unknown type — compile errors', () => {
+  it('a named field says its type', () => {
+    expect(() => compileSource(`
+      @go = {
+        g = (x Integer) -> x + 1
+        return r: g(1) + 10
+      }
+    `)).toThrow("Reply/return field 'r: ...' requires a type annotation — use 'r: expr as Type'");
+  });
+
+  it('a positional one says its type', () => {
+    expect(() => compileSource(`
+      @go = {
+        g = (x Integer) -> x + 1
+        return g(1) + 10
+      }
+    `)).toThrow("Reply/return expression requires a type annotation — use 'expr as Type'");
+  });
+});

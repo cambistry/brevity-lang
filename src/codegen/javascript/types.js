@@ -1,6 +1,5 @@
-import { inferType } from '../../type_infer.js';
 import { fieldAcrossReturns } from '../../return_shapes.js';
-import { genericName, isInstance } from '../../type_enc.js';
+import { isInstance } from '../../type_enc.js';
 import { envTypeOf } from '../enc_names.js';
 
 // The JavaScript generator reads encoded types (src/type_enc.js): a type env maps a
@@ -21,41 +20,6 @@ export function inferLiteralType(expr) {
   }
 }
 
-export const NEEDS_TYPE = new Set(['BinaryExpr']);
-
-// A declared reply shape `(Integer, n: Text)`, an encoded `Object`: its positional
-// slots and named ones. Null for any other type.
-function replyShape(t) {
-  if (genericName(t) !== 'Object') return null;
-  const tag = t[t.length - 1];
-  return {
-    positional: t.slice(0, -1),
-    named: new Map(Object.entries(tag).filter(([k]) => !k.startsWith('%'))),
-  };
-}
-
-// `declaredReturnType` is encoded.
-export function checkReplyFieldTypes(ctx, fields, declaredReturnType = undefined) {
-  const structured = replyShape(declaredReturnType);
-  const typeEnv = ctx?.currentTypeEnv;
-  let posIdx = 0;
-  for (const f of fields) {
-    if (f.positional && f.expr && NEEDS_TYPE.has(f.expr.type) && f.typeEnc === undefined) {
-      const hasInferred = structured && structured.positional[posIdx] !== undefined;
-      posIdx += 1;
-      if (hasInferred) continue;
-      if (inferType(f.expr, typeEnv) !== undefined) continue;
-      throw new Error(`Reply/return expression requires a type annotation — use 'expr as Type'`);
-    }
-    if (f.key !== undefined && f.value && NEEDS_TYPE.has(f.value.type) && f.typeEnc === undefined) {
-      const hasInferred = structured && structured.named.has(f.key);
-      if (hasInferred) continue;
-      if (inferType(f.value, typeEnv) !== undefined) continue;
-      throw new Error(`Reply/return field '${f.key}: ...' requires a type annotation — use '${f.key}: expr as Type'`);
-    }
-    if (f.positional) posIdx += 1;
-  }
-}
 
 // A scope's names and their encoded types. `remotes`, the documents of this file's
 // dependencies by alias, as the compiler reads them; `typeDecls`, by address.
