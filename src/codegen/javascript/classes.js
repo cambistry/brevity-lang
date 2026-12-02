@@ -955,11 +955,10 @@ function genClass(ctx, actor, exportKw, remotes = null) {
         // Void lambda — reply with empty `re: []` after running the body
         block += `\n        await (${fnCode})(_s);\n        re = [];`;
       } else {
-        // fnCode is `async (_s) => {...}` — we invoke it inline to get the result. A `!`
-        // lambda that falls off its end returns self, as a `!` function does.
-        block += lVarName?.endsWith('!')
-          ? `\n        { const _r = await (${fnCode})(_s); re = _r === undefined ? "#<:>" : BvObject.splat(_r); }`
-          : `\n        re = BvObject.splat(await (${fnCode})(_s));`;
+        // fnCode is `async (_s) => {...}` — we invoke it inline to get the result. A lambda
+        // that falls off its end (a `!` one, or one given to `over` that only writes) returns
+        // self, as a `!` function does.
+        block += `\n        { const _r = await (${fnCode})(_s); re = _r === undefined ? "#<:>" : BvObject.splat(_r); }`;
       }
     } else if (fnNode.expr) {
       if (silentLambda) {

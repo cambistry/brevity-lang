@@ -1093,9 +1093,10 @@ function lowerFileViews(body, outer, ctx) {
     const s = body[i];
     if (!s || typeof s !== 'object') continue;
     normalize(s);
-    // Nested bodies: a branch's, a lambda's.
+    // Nested bodies: a branch's, a lambda's, wherever the statement holds one (a lambda bound,
+    // or given to a call).
     for (const k of ['body', 'then', 'else']) if (s[k] && typeof s[k] === 'object') walkNested(s[k], files, ctx);
-    if (s.expr) walkNested(s.expr, files, ctx);
+    for (const [k, v] of Object.entries(s)) if (!['body', 'then', 'else', 'loc'].includes(k)) walkBodies(v, files, ctx);
     // `ls, :created_at = File[Lines](…)`: the File bound first, then destructured.
     // `ds, :path = Dir[C](…)`: the construction's reply, the Dir and its path.
     if (s.type === 'DestructureAssign' && fileContent(s.source, ctx)?.dir) {
@@ -1215,6 +1216,15 @@ function walkNested(n, files, ctx) {
     lowerFileViews(n.body, inner, ctx);
   }
   for (const k of ['then', 'else']) if (n[k]) walkNested(n[k], files, ctx);
+}
+
+// Each body held in an expression (a lambda's, a subscription's, an \`if\`'s branch), lowered as
+// its own statements.
+function walkBodies(n, files, ctx) {
+  if (!n || typeof n !== 'object') return;
+  if (Array.isArray(n)) { n.forEach(x => walkBodies(x, files, ctx)); return; }
+  if (Array.isArray(n.body)) { walkNested(n, files, ctx); return; }
+  for (const [k, v] of Object.entries(n)) if (k !== 'loc') walkBodies(v, files, ctx);
 }
 
 // A subscript as written, for an error: \`xs[…]\`.

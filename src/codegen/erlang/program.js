@@ -1458,7 +1458,8 @@ function genLambdaHandlerInner(ctx, lName, lVarName, fnNode, captures) {
         const retExprF = genReplyBody(ctx, returnNode.fields, typeEnv, replyCtx);
         makeFinalRet = () => `{ok, ${retExprF}, null}`;
       } else {
-        makeFinalRet = () => '{ok, null, null}';
+        // Falling off its end, a lambda replies self, as a `!` function does.
+        makeFinalRet = () => '{ok, [<<"#<:>"/utf8>>], null}';
       }
       lines.push(`${I}${buildErlCaseChain(ctx, erlGuards, typeEnv, sCtx, I, makeRet, makeFinalRet, body[body.length - 1])}`);
     } else if (reply) {
@@ -1494,10 +1495,11 @@ function genLambdaHandlerInner(ctx, lName, lVarName, fnNode, captures) {
           const readExpr = genExpr(ctx, AST.refRead(last.name), typeEnv, { ...sCtx, stmtIdx: body.length });
           lines.push(`${I}{ok, [${readExpr}], null}`);
         } else {
-          lines.push(`${I}{ok, null, null}`);
+          // Falling off its end, a lambda replies self, as a `!` function does.
+          lines.push(`${I}{ok, [<<"#<:>"/utf8>>], null}`);
         }
       } else {
-        lines.push(`${I}{ok, null, null}`);
+        lines.push(`${I}{ok, [<<"#<:>"/utf8>>], null}`);
       }
     }
     if (lambdaHasEarlyWhile) {

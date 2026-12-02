@@ -2758,7 +2758,13 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
             }
             return copy;
           }
+          const callerFrom = G.ctx.sendFrom;
           for (const bs of fnBodyStmts) {
+            // A send in it goes from the local function's scope (`:g:h`). A tail value made a
+            // statement here is a node the scope pass didn't reach: its value is.
+            const scoped = hasSendScope(bs) ? bs : bs.expr;
+            if (hasSendScope(scoped)) G.ctx.sendFrom = sendFromOf(scoped);
+            if (makesCall(bs)) blockLines.push(`${I}self.call_scope = ${rustCallScope()};`);
             if (bs.type === 'ActorSetStatement') {
               blockLines.push(`${I}${genRustActorSet({ ...bs, args: bs.args.map(a => ({ ...a, expr: rewriteRefReads(a.expr) })) }, typeEnv, sCtx)}`);
             } else if (bs.type === 'SetStatement') {
@@ -2779,9 +2785,14 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
             } else if (bs.type === 'ExprStatement') {
               // A discarded call's reply isn't taken apart (`.one()` would panic on none).
               blockLines.push(`${I}${genRustExpr(bs.expr, typeEnv).replace(/\.one\(\)$/, '')};`);
+            } else {
+              // Any other statement (a bind, a reply's values bound by position): as in a body.
+              blockLines.push(genRustLocals([bs], typeEnv, { ...functionAnalysis, skipSet: new Set(), capturePoints: new Map() }, mutableVars, I, fns, null, sCtx));
             }
           }
+          G.ctx.sendFrom = callerFrom;
           if (blockLines.length > 0) lines.push(blockLines.join('\n'));
+          if (fnBodyStmts.some(makesCall)) lines.push(`${I}self.call_scope = ${rustCallScope()};`);
         } else {
           lines.push(`${I}${genRustExpr(s.expr, typeEnv).replace(/\.one\(\)$/, '')};`);
         }
@@ -2814,33 +2825,47 @@ function genRustWhileStatement(node, typeEnv, I, makeRetExpr = null) {
 
 function genRustWhileBody(body, typeEnv, I, makeRetExpr, retKeyword) {
   const lines = [];
-  for (const s of body) {
-    {
-      const catchCode = tryGenRustCatchOrLabelStmt(s, typeEnv, `${I}    `);
-      if (catchCode !== null) { lines.push(catchCode); continue; }
-    }
-    if (s.type === 'StateAssign') {
-      const val = genRustExpr(s.value, typeEnv);
-      const t = typeEnv.get('$' + s.name) || inferLiteralType(s.value);
-      lines.push(`${I}    self.state.insert("${stateKey(s.name)}".to_string(), ${forceJsonWrap(toJsonValue(val, t))});`);
-    } else if (s.type === 'SetStatement') {
-      const val = genRustExpr(s.value, typeEnv);
-      const t = typeEnv.get(s.name) || inferLiteralType(s.value);
-      const sk2 = G.ctx.stateVarNames.has(s.name) ? stateKey(s.name) : s.name;
-      lines.push(`${I}    ${storeInsert(rsStore(s.name), sk2, forceJsonWrap(toJsonValue(val, t)))}`);
-    } else if (s.type === 'TypedAssign' || s.type === 'Assign') {
-      lines.push(genRustBranchBind(s, typeEnv, `${I}    `));
-    } else if (s.type === 'Return' && makeRetExpr) {
-      lines.push(`${I}    ${retKeyword} ${makeRetExpr(s.fields, typeEnv)};`);
-    } else if (s.type === 'ImplicitReturn' && s.expr?.type === 'IfExpr' && isRustGuardIf(s.expr) && makeRetExpr) {
-      lines.push(buildWhileGuardBlock(s.expr, typeEnv, `${I}    `, makeRetExpr, retKeyword));
-    } else if (s.type === 'WhileStatement') {
-      lines.push(genRustWhileStatement(s, typeEnv, `${I}    `, makeRetExpr));
-    } else if (s.type === 'ExprStatement') {
-      lines.push(`${I}    ${genRustExpr(s.expr, typeEnv)};`);
-    }
-  }
+  const savedSendFrom = G.ctx.sendFrom;
+  try {
+    for (const s of body) genRustWhileStatementLine(s, typeEnv, I, makeRetExpr, retKeyword, lines);
+  } finally { G.ctx.sendFrom = savedSendFrom; }
   return lines;
+}
+
+// One statement of a loop's body. A send in it goes from the scope it's in (an inlined
+// `over` lambda's, `:g:@0`), as in a function's body.
+function genRustWhileStatementLine(s, typeEnv, I, makeRetExpr, retKeyword, lines) {
+  if (hasSendScope(s)) G.ctx.sendFrom = sendFromOf(s);
+  if (makesCall(s)) lines.push(`${I}    self.call_scope = ${rustCallScope()};`);
+  {
+    const catchCode = tryGenRustCatchOrLabelStmt(s, typeEnv, `${I}    `);
+    if (catchCode !== null) { lines.push(catchCode); return; }
+  }
+  if (s.type === 'StateAssign') {
+    const val = genRustExpr(s.value, typeEnv);
+    const t = typeEnv.get('$' + s.name) || inferLiteralType(s.value);
+    lines.push(`${I}    self.state.insert("${stateKey(s.name)}".to_string(), ${forceJsonWrap(toJsonValue(val, t))});`);
+  } else if (s.type === 'SetStatement') {
+    const val = genRustExpr(s.value, typeEnv);
+    const t = typeEnv.get(s.name) || inferLiteralType(s.value);
+    const sk2 = G.ctx.stateVarNames.has(s.name) ? stateKey(s.name) : s.name;
+    lines.push(`${I}    ${storeInsert(rsStore(s.name), sk2, forceJsonWrap(toJsonValue(val, t)))}`);
+  } else if (s.type === 'TypedAssign' || s.type === 'Assign') {
+    lines.push(genRustBranchBind(s, typeEnv, `${I}    `));
+  } else if (s.type === 'Return' && makeRetExpr) {
+    lines.push(`${I}    ${retKeyword} ${makeRetExpr(s.fields, typeEnv)};`);
+  } else if (s.type === 'ImplicitReturn' && s.expr?.type === 'IfExpr' && isRustGuardIf(s.expr) && makeRetExpr) {
+    lines.push(buildWhileGuardBlock(s.expr, typeEnv, `${I}    `, makeRetExpr, retKeyword));
+  } else if (s.type === 'WhileStatement') {
+    lines.push(genRustWhileStatement(s, typeEnv, `${I}    `, makeRetExpr));
+  } else if (s.type === 'ExprStatement') {
+    lines.push(`${I}    ${genRustExpr(s.expr, typeEnv)};`);
+  } else if (s.type === 'DestructureAssign') {
+    // A reply's values bound by position (a Dir entry's `read`, src/type_namespaces.js).
+    genRustDestructureAssign(s, typeEnv, {}, `${I}    `, lines, 0, new Map());
+  } else {
+    throw new Error(`rust: a '${s.type}' statement in a loop's body has no code`);
+  }
 }
 
 // Detects: any WhileStatement in `body` whose loop body contains a Return
