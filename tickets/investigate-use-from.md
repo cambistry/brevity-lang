@@ -16,9 +16,10 @@ Proposed:
     use d Div from HTML::div
     use Board::Column
 
-Meanwhile (decided): a file that uses a dependency whole reaches a part through it,
-`use Board::Column` after `use Board = "./board"`, or writes `Board::Column` where it's used, not a
-second `use` of the same path. `kanban/bv/__main__.bv` does so.
+Meanwhile (decided): a file that uses a dependency whole writes `Board::Column` where it's
+used, not a second `use` of the same path. `kanban/bv/__main__.bv` does so. Reaching through the
+whole (`use Board::Column` after `use Board = "./board"`) compiles but binds the host name `Board`
+and hangs the board: `fix-use-through-a-dependency-binds-the-host-name`.
 
 Find:
 - Whether `from` reads better across the `use` forms in tests, `kanban/bv`, `docs/` and the
