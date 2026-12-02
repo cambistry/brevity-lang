@@ -1,1 +1,2 @@
 fix-opre-file-sends-text-unescaped
+text-should-normalize-so-slugs-keep-accented-letters
