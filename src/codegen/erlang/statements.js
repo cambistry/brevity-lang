@@ -704,7 +704,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
     }
 
     if (s.type === 'DestructureAssign') {
-      genDestructureAssign(ctx, s, typeEnv, stmtCtx, ssaEnv, I, lines, i);
+      genDestructureAssign(ctx, s, typeEnv, stmtCtx, ssaEnv, I, lines, stmtIdx);
     }
 
     // An entry's subscribers for this key: its `[…]` handler run again for each.

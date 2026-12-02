@@ -32,7 +32,7 @@ import {
   rustCellNotifyLines, genRustFnCallExpr,
 } from './expressions.js';
 import {
-  genRustLocals, genRustReBody, genRustTyBody, genRustBlockBind, blockBindRun,
+  genRustLocals, genRustReBody, genRustTyBody, genRustBlockBind, blockBindRun, genRustWhileStatementLine,
 } from './statements.js';
 import { capturedRefs } from '../ref_captures.js';
 
@@ -516,6 +516,9 @@ function genRustLambdaArms(start, privateFns) {
               out.push(`${branchIndent}${makeReturnFromFields(bs.fields, env)}`);
             } else if (bs.type === 'TypedAssign' || bs.type === 'Assign') {
               out.push(genRustBranchBind(bs, env, branchIndent));
+            } else {
+              // Any other statement (a write, a send, a reply taken apart): as in a body.
+              genRustWhileStatementLine(bs, env, branchIndent.slice(4), null, 'return', out);
             }
           }
           return out.join('\n');

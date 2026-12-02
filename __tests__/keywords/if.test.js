@@ -655,6 +655,16 @@ describe('if — runtime', () => {
       s Integer = List.size(p)
       return s
     }
+    type Label(Text)
+    lastLabel *Text = ""
+    @labelIf! = (b Text) -> {
+      if b != "" {
+        v Label = Label(b)
+        t Text = v
+        lastLabel <- t
+      }
+    }
+    @lastLabel = () -> lastLabel
     @typedFromElseIf = (k Integer) -> {
       p List[Text] = if k < 0 { ["x"] } else if k > 0 { pane(k) } else { [] }
       s Integer = List.size(p)
@@ -1274,6 +1284,15 @@ describe('if — runtime', () => {
     await expectBehavior(script,
       { input: { id: '1', op: [[3], 'typedFromElseIf'], ty: [['Integer']], from: 'c' } },
       { output: { id: '1', re: [4], ty: ['Integer'], to: 'c' } },
+    );
+  });
+
+  it('a typed value bound and read as its text in an if block', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [['hi'], 'labelIf!'], ty: [['Text']], from: 'c' } },
+      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { input: { id: '2', op: 'lastLabel', from: 'c' } },
+      { output: { id: '2', re: ['hi'], ty: ['Text'], to: 'c' } },
     );
   });
 });

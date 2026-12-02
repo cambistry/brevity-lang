@@ -51,6 +51,13 @@ const script = `
       ds[n] <- Doc("#{Doc.body(d ?? Doc("none"))}!")
     }
   }
+  unlist! = (k Text, card Text) -> {
+    d Doc | null = ds[k]
+    held List[Text] = Text.lines(Doc.body(d ?? Doc("")))
+    left List[Text] = List.filter(held) (c) -> { c != card }
+    if List.contains(held, card) { ds[k] <- Doc(List.join(left, "\\n")) }
+  }
+  @unlist! = (k Text, card Text) -> { unlist!(k, card) }
   @clear! = (k Text) -> {
     drop! = (n Text) -> { ds[n].delete!() }
     drop!(k)
@@ -153,6 +160,22 @@ describe('a Dir, through the host', () => {
         { output: { id: '2', op: [['# A', { if: null }], 'write!'], ty: [['Text', { if: 'null' }]], to: 'Dir:1:[a.md]', from: ':create!' } },
         { input: { id: '2', re: ['conflict'], ty: ['Text'] } },
         { output: { id: 'a', re: ['conflict'], ty: ['Text'], to: 'c' } },
+      ],
+    });
+  });
+
+  it('a private function reads and writes an entry beside a lambda that captures its param', async () => {
+    await createActor(script, {
+      compileOptions: { remotes },
+      expects: [
+        { output: { id: '1', op: [['./tickets/*.md'], '$new'], ty: [['Text']], to: 'Dir' } },
+        { input: { id: '1', re: ['#<Dir:1>', { path: '/tickets' }], ty: ['Dir', { path: 'Text' }], from: 'Dir' } },
+        { input: { id: 'a', op: [['a.md', 'x'], 'unlist!'], ty: [['Text', 'Text']], from: 'c' } },
+        { output: { id: '2', op: 'read', to: 'Dir:1:[a.md]', from: ':~unlist!' } },
+        { input: { id: '2', re: ['x\ny', 'v1'], ty: ['Text', 'Text'] } },
+        { output: { id: '3', op: [['y'], 'write!'], ty: [['Text']], to: 'Dir:1:[a.md]', from: ':~unlist!:@3' } },
+        { input: { id: '3', re: ['ok'], ty: ['Text'] } },
+        { output: { id: 'a', re: ['#<:>'], ty: ['*'], to: 'c' } },
       ],
     });
   });

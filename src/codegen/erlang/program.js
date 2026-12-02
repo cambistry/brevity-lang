@@ -145,9 +145,10 @@ function buildErlCaseChain(ctx, guards, typeEnv, sCtx, I, makeRet, makeFinalRet,
       !(isTail && s === last && s.type === 'ImplicitReturn'));
     const stmtIdx = outer.stmtIdx + 1;
     const ssaEnv = branchSSAEnv(ctx, effects, outer.stmtIdx, outer.ssaEnv);
-    const code = effects.length ? genLocals(ctx, effects, outer.typeEnv, { ...outer, stmtIdx, ssaEnv, inBranch: true }, indent).map(l => `${l.trim()}\n${indent}`).join('') : '';
+    // The branch's binds are typed as its statements read them (a typed value taken apart).
     const branchEnv = new Map(outer.typeEnv);
     for (const s of effects) if (s.type === 'TypedAssign' || s.type === 'Assign') bindLocalType(branchEnv, s);
+    const code = effects.length ? genLocals(ctx, effects, branchEnv, { ...outer, stmtIdx, ssaEnv, inBranch: true }, indent).map(l => `${l.trim()}\n${indent}`).join('') : '';
     const scope = { ...outer, stmtIdx: stmtIdx + effects.length, ssaEnv, typeEnv: branchEnv };
     return code + (genBranchBody(branchBody, indent, scope, isTail) ?? otherwise());
   }

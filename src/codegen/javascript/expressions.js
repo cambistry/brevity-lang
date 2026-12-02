@@ -344,16 +344,21 @@ export function lambdaUsesOuterRefs(ctx, funcNode) {
 // The internal `_lambda_N` name is kept distinct from the `@N` wire selector
 // so capture-field identifiers (`_cap__lambda_N_v`) stay valid JS.
 export function genLambdaArgLabel(ctx, funcNode, { wire = false } = {}) {
-  const n = nextLambdaNumber(ctx);
-  const lambdaName = `_lambda_${n}`;
-  const selector = wire ? `@${n}` : null;
+  // A body generated more than once (a function's arm and its direct call) meets its lambda
+  // again: it keeps the name, and the arm, it was given the first time.
+  const existing = ctx.lambdaHandlers.find(h => h.fn === funcNode);
+  const n = existing ? null : nextLambdaNumber(ctx);
+  const lambdaName = existing?.name ?? `_lambda_${n}`;
+  const selector = existing ? existing.selector : wire ? `@${n}` : null;
   const freeVars = collectFreeVars(ctx, funcNode).filter(v => !ctx.actorFnNames.has(v));
   const captures = freeVars.map(v => ({ name: v, lambdaName }));
-  for (const v of freeVars) {
-    const fieldName = `_cap_${lambdaName}_${jsIdent(v)}`;
-    ctx.lambdaCaptureFields.push(fieldName);
+  if (!existing) {
+    for (const v of freeVars) {
+      const fieldName = `_cap_${lambdaName}_${jsIdent(v)}`;
+      ctx.lambdaCaptureFields.push(fieldName);
+    }
+    ctx.lambdaHandlers.push({ name: lambdaName, selector, fn: funcNode, captures });
   }
-  ctx.lambdaHandlers.push({ name: lambdaName, selector, fn: funcNode, captures });
   // The value the label expression evaluates to: the wire self-address for a
   // routed lambda, else the bare local dispatch key.
   const labelValue = wire ? lambdaValue(selector, funcNode) : wireLabel(lambdaName);

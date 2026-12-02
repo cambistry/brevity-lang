@@ -2835,6 +2835,10 @@ function genRustWhileBody(body, typeEnv, I, makeRetExpr, retKeyword) {
 // One statement of a loop's body. A send in it goes from the scope it's in (an inlined
 // `over` lambda's, `:g:@0`), as in a function's body.
 function genRustWhileStatementLine(s, typeEnv, I, makeRetExpr, retKeyword, lines) {
+  const outerFrom = G.ctx.sendFrom;
+  try { genRustStatementLine(s, typeEnv, I, makeRetExpr, retKeyword, lines); } finally { G.ctx.sendFrom = outerFrom; }
+}
+function genRustStatementLine(s, typeEnv, I, makeRetExpr, retKeyword, lines) {
   if (hasSendScope(s)) G.ctx.sendFrom = sendFromOf(s);
   if (makesCall(s)) lines.push(`${I}    self.call_scope = ${rustCallScope()};`);
   {
@@ -2904,6 +2908,9 @@ function buildWhileGuardBlock(ifExpr, typeEnv, indent, makeRetExpr, retKeyword) 
         out.push(`${branchIndent}${retKeyword} ${makeRetExpr(s.fields, env)};`);
       } else if (s.type === 'TypedAssign' || s.type === 'Assign') {
         out.push(genRustBranchBind(s, env, branchIndent));
+      } else {
+        // Any other statement (a write, a send, a reply taken apart): as in a body.
+        genRustWhileStatementLine(s, env, branchIndent.slice(4), makeRetExpr, retKeyword, out);
       }
     }
     return out.join('\n');
@@ -3412,7 +3419,7 @@ export function blockBindRun(body, i) {
   return body.slice(i, end + 1);
 }
 
-export { genRustLiftedLambda, genRustTypedAssign, genRustDestructureAssign, genRustAssignFnCall, genRustAssignRemoteDotCall, genRustLocals, genRustWhileStatement, genRustListDestructure, genRustIfStatementBody, genRustIfStatement, genRustReBody, genRustTyBody };
+export { genRustWhileStatementLine, genRustLiftedLambda, genRustTypedAssign, genRustDestructureAssign, genRustAssignFnCall, genRustAssignRemoteDotCall, genRustLocals, genRustWhileStatement, genRustListDestructure, genRustIfStatementBody, genRustIfStatement, genRustReBody, genRustTyBody };
 
 // Whether a statement makes a call: a local call in it reads its calling scope.
 function makesCall(n) {

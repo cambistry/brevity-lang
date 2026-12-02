@@ -21,7 +21,7 @@ import {
 import { isDynamicTy } from '../ty_tags.js';
 import { intLiteral, intFromValue, intToValue, intFromI64, intArithOp, intPow, intToUsize, valueArray } from './int_repr.js';
 import { decLiteral, decFromValue, decArithOp, decPow } from './dec_repr.js';
-import { genRustLiftedLambda, genRustLocals, genRustValueCatchExpr, genRustCatchBodyStmt } from './statements.js';
+import { genRustLiftedLambda, genRustLocals, genRustValueCatchExpr, genRustCatchBodyStmt, genRustWhileStatementLine } from './statements.js';
 import { exitsOuterLabel } from '../label_exits.js';
 import { RUST_BLOB_METHODS, RUST_TEXT_METHODS, RUST_GRAPHEME_METHODS, RUST_LIST_METHODS, dispatchMethod } from './method_tables.js';
 
@@ -1943,6 +1943,9 @@ function buildRustGuardBlock(ifExpr, typeEnv, indent, makeRetExpr) {
         lines.push(`${branchIndent}return ${makeRetExpr(s.fields, env)};`);
       } else if (s.type === 'TypedAssign' || s.type === 'Assign') {
         lines.push(genRustBranchBind(s, env, branchIndent));
+      } else {
+        // Any other statement (a write, a send, a reply taken apart): as in a body.
+        genRustWhileStatementLine(s, env, branchIndent.slice(4), makeRetExpr, 'return', lines);
       }
     }
     return lines.join('\n');
