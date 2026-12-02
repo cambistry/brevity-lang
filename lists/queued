@@ -1,4 +1,5 @@
 paths-to-actors-work-with-or-without-language-extension
+object-has-tells-a-missing-key-from-a-null-one
 a-closure-s-reply-goes-out-without-ty
 a-remote-call-s-args-go-without-ty
 a-layer-s-cell-traffic-goes-without-ty
@@ -12,5 +13,4 @@ erlang-emits-a-coalesce-in-an-if-branch-raw
 fix-a-drop-test-fails-intermittently-in-a-full-board-run
 as-before-null-coalesce-and-in-parens
 a-reply-of-a-typed-value-goes-out-without-ty
-object-has-tells-a-missing-key-from-a-null-one
 object-namespace-calls-compile-to-the-host-s-object
