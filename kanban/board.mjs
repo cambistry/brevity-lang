@@ -195,13 +195,12 @@ function loadClaims() {
 let me = null;
 const myStation = () => (me ??= stationName({ cwd: REPO }));
 
-// A claimant: a station, as the user or as an agent's session there.
-const claimant = (c) => `${c.station}${c.agent ? '\0agent' : ''}`;
+// A claimant: a station, whether its claim came from its board or an agent's session there.
+const claimant = (c) => c.station;
 
 // How a claimed card shows: its claimant's handle, its station's colour, whether it's this
-// station's, and its age once stale. Two claimants whose handles read alike (two stations, or
-// one station as the user and as an agent) are numbered: `pro3`, `pro3(1)`. Null for a ticket
-// no one claims.
+// station's, and its age once stale. Two stations whose handles read alike are numbered:
+// `pro3`, `pro3(1)`. Null for a ticket no one claims.
 function claimTag(slug) {
   const c = S.claims.get(slug);
   if (!c) return null;

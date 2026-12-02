@@ -88,9 +88,9 @@ afterEach(async () => {
 });
 
 describe('a claimed card', () => {
-  it('names its claimant by handle; one station as the user and as an agent reads as two', () => {
+  it('names its claimant by handle; one station, from its board or an agent there, reads as one', () => {
     expect(board.claimTag('a')).toMatchObject({ handle: 'stud', own: true, stale: false, text: ' [stud]' });
-    expect(board.claimTag('b')).toMatchObject({ handle: 'pro3(1)', own: false, stale: false, text: ' [pro3(1)]' });
+    expect(board.claimTag('b')).toMatchObject({ handle: 'pro3', own: false, stale: false, text: ' [pro3]' });
   });
 
   it('shows a stale claim\'s age', () => {
@@ -99,7 +99,7 @@ describe('a claimed card', () => {
 
   it('is printed with its handle', () => {
     const out = execFileSync('node', [path.join(kanban, 'board.mjs'), '--print'], { cwd: root, env: { ...process.env } }).toString();
-    expect(out).toBe('## Active (active, 3)\n* A  [a] [stud]\n- B  [b] [pro3(1)]\n- C  [c] [pro3]\n\n## Queued (queued, 0)\n\n');
+    expect(out).toBe('## Active (active, 3)\n* A  [a] [stud]\n- B  [b] [pro3]\n- C  [c] [pro3]\n\n## Queued (queued, 0)\n\n');
   });
 
   // A long title is cut to make room: the handle always ends the card, in its colour.
