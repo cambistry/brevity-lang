@@ -1,4 +1,3 @@
-fix-opre-file-sends-text-unescaped
 text-should-normalize-so-slugs-keep-accented-letters
 bv-lists-cards-of-a-status-with-no-list-fails
 develop-plan-to-track-and-follow-up-on-board-bv-bugs-and
