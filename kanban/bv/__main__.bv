@@ -2,6 +2,7 @@
 \ each in its file beside this one, and each sets itself up when this one first reaches it.
 use Board = "./board"
 use Carry = "./carry"
+use Peek = "./peek"
 use Tickets = "./tickets"
 use Terminal = "./terminal"
 use Process = "./process"
@@ -9,9 +10,10 @@ use Process = "./process"
 width *Integer = 80
 height *Integer = 24
 board *List[Board::Column] = []
-\ Each ticket's slug, and its title at the same place.
+\ Each ticket's slug, and its title and date at the same place.
 slugs *List[Text] = []
 titles *List[Text] = []
+createds *List[Text] = []
 \ The cursor's column, and the first column shown.
 col *Integer = 0
 left *Integer = 0
@@ -27,6 +29,11 @@ picking *Boolean = false
 picked *Text = ""
 \ What the last key couldn't do, shown until the next.
 message *Text = ""
+\ The ticket peeked at, by its slug ("" for none), and its first line shown.
+peeking *Text = ""
+peekTop *Integer = 0
+\ The selected ticket shown below the board, in its last quarter.
+split *Boolean = true
 
 clamp = (n Integer, lo Integer, hi Integer) -> Math.max(lo, Math.min(hi, n))
 
@@ -63,6 +70,10 @@ titleOf = (slug Text) -> {
   i Integer = List.index_of(slugs, slug)
   if i < 0 { "#{slug}  (not found here: no ticket file in this checkout)" } else { List.at(titles, i) }
 }
+createdOf = (slug Text) -> {
+  i Integer = List.index_of(slugs, slug)
+  if i < 0 { "" } else { List.at(createds, i) }
+}
 
 sum = (xs List[Integer]) -> {
   total *Integer = 0
@@ -87,7 +98,12 @@ cardWidth = () -> {
   n Integer = shown()
   Math.max(6, (width - 3 * (n - 1)) / n)
 }
-bodyHeight = () -> Math.max(1, height - 4)
+\ The board's own height, the split pane under it, and its columns' bodies under the header and rule.
+boardHeight = () -> if split { (height * 3 + 3) / 4 } else { height - 2 }
+bodyHeight = () -> {
+  b Integer = boardHeight()
+  Math.max(1, b - 2)
+}
 
 \ A column's cards, by its place.
 cardsAt = (i Integer) -> {
@@ -171,8 +187,33 @@ beside = (a List[Text], b List[Text]) -> {
   out
 }
 
-\ The screen: a header and a rule, the columns' bodies, the selected ticket, the keys.
+\ The selected ticket below the board: a rule, its title, date and file name on one line, a blank
+\ line, and as much of its body as fits, the last line cut to `…` when the rest doesn't.
+splitPane = (slug Text, body List[Text], room Integer) -> {
+  rule List[Text] = [Text.repeat("─", width)]
+  head Integer = Text.size(" #{titleOf(slug)}")
+  when Text = if createdOf(slug) == "" { "" } else { " · #{createdOf(slug)}" }
+  line Text = fit(" #{titleOf(slug)}#{when} · #{slug}.md", width)
+  top List[Text] = List.concat(rule, ["\u{1b}[1m#{Text.take(line, head)}\u{1b}[0m\u{1b}[2m#{Text.from(line, head)}\u{1b}[0m", fit("", width)])
+  space Integer = Math.max(0, room - List.size(top))
+  shown List[Text] = if List.size(body) > space { List.append(List.take(body, Math.max(0, space - 1)), "…") } else { body }
+  rows *List[Text] = top
+  i *Integer = 0
+  repeat while i < space and i < List.size(shown) {
+    rows <- List.append(rows, fit(" #{List.at(shown, i)}", width))
+    i <- i + 1
+  }
+  if slug == "" { rule } else { rows }
+}
+
+\ The screen: the peek, or the board.
 paint! = {
+  if peeking == "" { paintBoard!() } else { paintPeek!() }
+}
+
+\ The board: a header and a rule, the columns' bodies, the selected ticket (below, in split mode),
+\ the keys.
+paintBoard! = {
   total Integer = List.size(board)
   n Integer = shown()
   cw Integer = cardWidth()
@@ -208,8 +249,17 @@ paint! = {
     i <- i + 1
   }
   under Text = if chosen == "" { "" } else { "#{titleOf(chosen)}  (#{chosen})" }
-  foot List[Text] = ["\u{1b}[2m#{fit(under, width)}\u{1b}[0m", keysLine()]
-  screen List[Text] = List.concat(List.concat([header, rule], body), foot)
+  above List[Text] = List.concat([header, rule], body)
+  room Integer = height - List.size(above) - 1
+  below List[Text] = Peek.lines(chosen, width - 2)
+  paneLines List[Text] = splitPane(chosen, below, room)
+  underLine List[Text] = ["\u{1b}[2m#{fit(under, width)}\u{1b}[0m"]
+  pane List[Text] = if split { paneLines } else { underLine }
+  filled *List[Text] = pane
+  repeat while split and List.size(filled) < room {
+    filled <- List.append(filled, "")
+  }
+  screen List[Text] = List.concat(List.concat(above, filled), [keysLine()])
   Terminal.paint(lines: screen)...
 }
 
@@ -226,8 +276,43 @@ keysLine = () -> {
   } else if grabbed != "" {
     dim(fit("arrows carry  enter/space drop  esc cancel", width))
   } else {
-    dim(fit("arrows move  space grab  m move to  q quit", width))
+    dim(fit("arrows move  space grab  m move to  enter view  f #{if split { "full" } else { "split" }}  q quit", width))
   }
+}
+
+\ The column holding a card: its name.
+columnOf = (slug Text) -> {
+  found *Text = ""
+  i *Integer = 0
+  repeat while i < List.size(board) and found == "" {
+    cards List[Text] = cardsAt(i)
+    name Text = nameAt(i)
+    found <- if List.contains(cards, slug) { name } else { found }
+    i <- i + 1
+  }
+  found
+}
+
+\ The peek: the ticket's title, its column, date and file name, a rule, then its body from the
+\ first line shown, and the keys, with which lines show when not all fit.
+paintPeek! = {
+  lines List[Text] = Peek.lines(peeking, width - 2)
+  count Integer = List.size(lines)
+  space Integer = Math.max(1, height - 4)
+  peekTop <- clamp(peekTop, 0, Math.max(0, count - space))
+  when Text = if createdOf(peeking) == "" { "" } else { "  ·  #{createdOf(peeking)}" }
+  shown *List[Text] = []
+  y *Integer = 0
+  repeat while y < space {
+    at Integer = peekTop + y
+    shown <- List.append(shown, fit(if at < count { " #{List.at(lines, at)}" } else { "" }, width))
+    y <- y + 1
+  }
+  more Text = if count > space { "#{peekTop + 1}-#{Math.min(count, peekTop + space)}/#{count}  " } else { "" }
+  top List[Text] = ["\u{1b}[1m#{fit(" #{titleOf(peeking)}", width)}\u{1b}[0m", "\u{1b}[2m#{fit(" #{columnOf(peeking)}#{when}  ·  #{peeking}.md", width)}\u{1b}[0m", Text.repeat("─", width)]
+  foot Text = "\u{1b}[2m#{fit("#{more}arrows ticket  pgup/pgdn scroll  enter/esc back", width)}\u{1b}[0m"
+  screen List[Text] = List.append(List.concat(top, shown), foot)
+  Terminal.paint(lines: screen)...
 }
 
 \ Up and down step through a column, wrapping at its ends; a page stops at them.
@@ -406,12 +491,78 @@ carryKey! = (k Text) {
   else if k == "end" or k == "G" { carryAlong!(1000000000) }
 }
 
+\ The card under the cursor, by its slug: "" for none.
+selected = () -> {
+  cards List[Text] = if List.size(board) > 0 { cardsAt(col) } else { [] }
+  here Text = if List.size(board) > 0 { slugAt(col) } else { "" }
+  row Integer = rowOf(here, List.size(cards))
+  if List.size(cards) > 0 { List.at(cards, row) } else { "" }
+}
+
+\ The cursor a column that way, past the columns with no cards, back where it was when all have none.
+acrossCards! = (by Integer) {
+  start Integer = col
+  across!(by)
+  n *Integer = 1
+  here *List[Text] = cardsAt(col)
+  repeat while List.size(here) == 0 and n < List.size(board) {
+    across!(by)
+    n <- n + 1
+    cs List[Text] = cardsAt(col)
+    here <- cs
+  }
+  if List.size(here) == 0 { col <- start }
+}
+
+\ The peek follows the cursor to another card, from its top.
+follow! = {
+  s Text = selected()
+  if s != "" and s != peeking {
+    peeking <- s
+    peekTop <- 0
+  }
+}
+
+\ The peek: the arrows walk to the next card, past empty columns, the peek following; the page keys,
+\ home and end scroll it; enter or esc closes it; `q` leaves.
+peekKey! = (k Text) {
+  page Integer = Math.max(1, height - 5)
+  if k == "enter" or k == "esc" { peeking <- "" }
+  else if k == "q" or k == "ctrl-c" { leave!() }
+  else if k == "up" or k == "k" {
+    along!(0 - 1)
+    follow!()
+  }
+  else if k == "down" or k == "j" {
+    along!(1)
+    follow!()
+  }
+  else if k == "left" or k == "h" {
+    acrossCards!(0 - 1)
+    follow!()
+  }
+  else if k == "right" or k == "l" {
+    acrossCards!(1)
+    follow!()
+  }
+  else if k == "pgup" { peekTop <- Math.max(0, peekTop - page) }
+  else if k == "pgdn" { peekTop <- peekTop + page }
+  else if k == "home" or k == "g" { peekTop <- 0 }
+  else if k == "end" or k == "G" { peekTop <- 1000000000 }
+}
+
 \ The arrows and `h j k l`, the page keys, home and end and `g` `G` move the cursor; space grabs;
 \ `m` moves a card by a column's key; `q` leaves.
 browseKey! = (k Text) {
   page Integer = Math.max(1, bodyHeight() - 1)
   if k == "q" or k == "ctrl-c" { leave!() }
   if k == "space" { grab!() }
+  if k == "enter" {
+    s Text = selected()
+    peeking <- s
+    peekTop <- 0
+  }
+  if k == "f" { split <- not split }
   if k == "m" {
     grab!()
     picking <- grabbed != ""
@@ -429,7 +580,7 @@ browseKey! = (k Text) {
 
 key! = (k Text) {
   message <- ""
-  if picking { pickKey!(k) } else if grabbed != "" { carryKey!(k) } else { browseKey!(k) }
+  if peeking != "" { peekKey!(k) } else if picking { pickKey!(k) } else if grabbed != "" { carryKey!(k) } else { browseKey!(k) }
   paint!()
 }
 
@@ -444,6 +595,10 @@ refresh! = {
   }
   titles <- List.map(ts) (t Tickets::Ticket) {
     s Text = t.title
+    s
+  }
+  createds <- List.map(ts) (t Tickets::Ticket) {
+    s Text = t.created
     s
   }
 }
