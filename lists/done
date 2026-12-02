@@ -1,3 +1,4 @@
+a-closure-captures-only-names-in-expressions-it-knows
 a-pull-that-fails-while-waiting-for-the-lease-ends-the-landing
 a-list-literal-binds-to-a-scalar-typed-local
 a-call-through-an-actor-s-member-fails
