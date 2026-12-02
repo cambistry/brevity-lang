@@ -519,12 +519,12 @@ function blockExtension(ctx, actor) {
   // And written there; otherwise ours (through its own \`$set\`), or our base's.
   async #_ctxSet(ctx, name, value, inherited = false, owner = null, tag = 'Anything') {
     if (ctx && ctx.table.includes(name)) {
-      const msg = { id: this.#_idFor(ctx.send), op: [[value], '$set'], to: ':' + name, from: ${SELF}, as: ctx.as, _route: () => {} };
+      const msg = { id: this.#_idFor(ctx.send), op: [[value], '$set'], to: ':' + name, from: ${SELF}, as: ctx.as, ty: [[tag]], _route: () => {} };
       queueMicrotask(() => ctx.send(msg));
       return;
     }
     ${hasBase ? `if (inherited) { this.#_baseSet(name, value, owner, tag); return; }` : ''}
-    await this.#dispatch({ id: '.' + (++this.#localId), op: [[value], '$set'], to: ':' + name, from: '__self', _route: () => {} });
+    await this.#dispatch({ id: '.' + (++this.#localId), op: [[value], '$set'], to: ':' + name, from: '__self', ty: [[tag]], _route: () => {} });
   }
 ${!isBlock && layers.length ? `
   // The layer we built for a parent in another file, as a base.
@@ -983,7 +983,8 @@ function genClass(ctx, actor, exportKw, remotes = null) {
       const internalName = p.name;
       return {
         condition: `opName === ${JSON.stringify(wireLabel('@' + accessorName))}`,
-        block: `\n        re = [this.#${stateKey(internalName)}];\n        _handled = true;`,
+        // Typed as the param is.
+        block: `\n        re = [this.#${stateKey(internalName)}];\n        _ty_re = [${jsSlotTag(ctx, orAny(envTypeOf(p)), `this.#${stateKey(internalName)}`)}];\n        _handled = true;`,
       };
     })
     .filter(Boolean);
@@ -1140,8 +1141,11 @@ function genClass(ctx, actor, exportKw, remotes = null) {
   const ownNames = !actor.name ? [...fileOuterNames({ actors: [actor] }).keys()]
     : [...allFieldNames];
   const isPublicCell = (n) => n.startsWith('@') && mergedActor.functions.some(f => f.name === n && f.cellGetter);
+  // Its tag, for a cell or a param: an inside read replies typed as the cell's own reader does.
+  const typeOfName = new Map([...stateVarDecls.map(v => [v.name, v.typeNameEnc]), ...constructorParams.map(p => [p.name, orAny(envTypeOf(p))])]);
+  const tagOf = (n) => (typeOfName.get(n) === undefined ? 'null' : jsSlotTag(ctx, typeOfName.get(n), `this.#${stateKey(n)}`));
   const readable = ownNames.filter(n => typeof n === 'string')
-    .map(n => `${JSON.stringify(wireLabel(n))}: { read: () => this.#${stateKey(n)}, open: ${isPublicCell(n)} }`).join(', ');
+    .map(n => `${JSON.stringify(wireLabel(n))}: { read: () => this.#${stateKey(n)}, tag: () => ${tagOf(n)}, open: ${isPublicCell(n)} }`).join(', ');
   // Published params: props, which `$sub` doesn't apply to.
   const propNames = [...new Set([...(actor.initParams || []), ...(mergedActor.initParams || [])].filter(p => p.accessor).map(p => p.accessor.replace(/^@/, '')))];
 
@@ -1457,7 +1461,8 @@ ${readsOuter ? `  // A read of a cell of an actor this class is declared in, \`l
     this.#binding.post(${publishesClasses ? 'this.#_wireArgs({ ...call, id: childId, from: _asScope })' : '{ ...call, id: childId, from: _asScope }'});
   }
 
-` : ''}${readable ? `  // \`$get\` to one of our names: \`{ read, open }\`, open for a public cell.
+` : ''}${readable ? `  // \`$get\` to one of our names: \`{ read, tag, open }\`, open for a public cell; \`tag\` null
+  // for a name of no declared type.
   #_readableNames() { return { ${readable} }; }
 
 ` : ''}${hasDeferred ? `  // A cell a child's construction waits on has its value: answer the reads held for it.
@@ -1840,7 +1845,7 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
       // A protected or private cell has no op of its own: from inside, its value.
       const _own = this.#_readableNames()[_target];
       if (_own && !_own.open && (from === '__self' || from === '__parent' || from === '__child' || from === '__inner')) {
-        (message._route || ((msg) => this.#binding.post({ ...msg, to: _replyTo })))({ id, re: [_own.read()] });
+        (message._route || ((msg) => this.#binding.post({ ...msg, to: _replyTo })))({ id, re: [_own.read()], ...(_own.tag() === null ? {} : { ty: [_own.tag()] }) });
         return;
       }` : ''}
     }${readable ? `
@@ -1854,7 +1859,7 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
         // A public cell answers through its own reader, typed; an inside read is
         // a value in this process.
         if (_cell.open) opName = _target;
-        else { (message._route || ((msg) => this.#binding.post({ ...msg, to: _replyTo })))({ id, re: [_cell.read()] }); return; }
+        else { (message._route || ((msg) => this.#binding.post({ ...msg, to: _replyTo })))({ id, re: [_cell.read()], ...(_cell.tag() === null ? {} : { ty: [_cell.tag()] }) }); return; }
       }
     }` : ''}
     const _rawPayload = Array.isArray(message.op) && message.op.length > 1 ? message.op[0] : null;

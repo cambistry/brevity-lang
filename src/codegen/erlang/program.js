@@ -1,3 +1,4 @@
+import { isDynamicTy } from '../ty_tags.js';
 import { replyFieldsOf } from '../../call_types.js';
 import { markSendScopes, lambdaValue, lambdaArmRows, lambdaClassKey } from '../send_scopes.js';
 import { inspectableFunctions, fnSignatureForm, fnAddress, fnKey } from '../fn_signature.js';
@@ -30,6 +31,7 @@ import {
   resolveSSAName,
   erlTypeTag,
   erlTypeWireWrap,
+  erlSlotTag,
 } from './types.js';
 import {
   genExpr,
@@ -409,10 +411,13 @@ function genFn(ctx, fn) {
 // notes/at-sigil-internal-and-quoted-names-2026-11-12.md.
 function readEntries(actor) {
   const cls = actor.name ? actor.name.toLowerCase() : null;
+  // Its type, for a cell or a param: an inside read replies typed as the cell's own reader does.
+  const types = new Map([...(actor.stateVarDecls || []).map(d => [d.name, d.typeNameEnc]), ...(actor.initParams || []).map(p => [p.name, orAny(envTypeOf(p))])]);
   return readableNames(actor).map(({ name, param, open }) => ({
     token: wireLabel(name),
     key: !cls || param ? erlStateKey({}, name) : erlStateKey({ childStatePrefix: cls }, name),
     open,
+    type: types.get(name),
   }));
 }
 
@@ -421,13 +426,13 @@ const propTokens = (actor) => propNames(actor).map(n => wireLabel('@' + n));
 // `$get` to one of an actor's names. A public cell answers anyone, through its
 // own reader; any other name answers only from inside, or from a class declared
 // in this actor (its outer reads, bv_outer_get_). A prop's `$sub` is unhandled.
-function genGetClauses(fnName, actor) {
+function genGetClauses(ctx, fnName, actor) {
   const inside = ['__self', '__test', '__parent', '__bv_internal', '__child'].map(f => `From =:= <<"${f}">>`).join('; ');
   const clauses = propTokens(actor).map(t => `${fnName}({<<"$sub">>, ${erlString(t)}}, _Message, _Payload, _Id, _From) ->\n    {error, <<"$sub">>}`);
   for (const e of readEntries(actor)) {
     clauses.push(e.open
       ? `${fnName}({<<"$get">>, ${erlString(e.token)}}, Message, Payload, Id, From) ->\n    ${fnName}(${erlString(e.token)}, Message, Payload, Id, From)`
-      : `${fnName}({<<"$get">>, ${erlString(e.token)}}, _Message, _Payload, _Id, From) when ${inside} ->\n    {ok, [get(${e.key})], null}`);
+      : `${fnName}({<<"$get">>, ${erlString(e.token)}}, _Message, _Payload, _Id, From) when ${inside} ->\n    V_ = get(${e.key}),\n    {ok, [V_], ${e.type === undefined ? 'null' : `[${erlSlotTag(ctx, e.type, 'V_')}]`}}`);
   }
   return clauses;
 }
@@ -485,6 +490,9 @@ function genBlockInfo(actors, ctx = {}) {
     return [...byName].filter(([, fs]) => fs.length === 1).map(([n, [f]]) => [n, replyTy(f)]).filter(([, t]) => t)
       .map(([n, t]) => `bv_fn_ty_(${erlString(a.name.toLowerCase())}, ${erlString(wireLabel(n))}) -> ${erlTy(t)}`);
   });
+  // And what its props reply: their type.
+  ownTys.push(...extensible.flatMap(a => (a.initParams || []).filter(p => p.accessor && !isDynamicTy(orAny(envTypeOf(p))))
+    .map(p => `bv_fn_ty_(${erlString(a.name.toLowerCase())}, ${erlString(wireLabel('@' + p.accessor))}) -> [${erlJson(typeTag(ctx, orAny(envTypeOf(p))))}]`)));
   ownTys.push('bv_fn_ty_(C_, O_) -> bv_inherited_ty_(C_, O_)');
   // The parent an inherited function of a class with two layers is from.
   const owners = actors.filter(a => a.name && a.inheritedOwners).flatMap(a => Object.entries(a.inheritedOwners).map(([n, o]) => `bv_inherited_owner_(${erlString(a.name.toLowerCase())}, ${erlString(n)}) -> ${erlString(o)}`));
@@ -499,7 +507,22 @@ function genBlockInfo(actors, ctx = {}) {
   const fwdTys = extensible.flatMap(a => (a.forwardCells || []).filter(c => c.typeNameEnc !== undefined)
     .map(c => `bv_forward_ty_(${erlString(a.name.toLowerCase())}, ${erlString(wireLabel(c.name))}) -> ${erlJson(typeTag(ctx, c.typeNameEnc))}`));
   fwdTys.push('bv_forward_ty_(_, _) -> null');
-  return `${info.join(';\n')}.\n\n${bases.join(';\n')}.\n\n${remotes.join(';\n')}.\n\n${instances.join(';\n')}.\n\n${tys.join(';\n')}.\n\n${ownTys.join(';\n')}.\n\n${owners.join(';\n')}.\n\n${wireIns.join(';\n')}.\n\n${fwdTys.join(';\n')}.`;
+  // A cell's type, for its \`$get\` run in a context (\`as\`): the cell is the class's own or
+  // that of a block extending it, which redeclares it. One tag, or none for a union (tagged
+  // from its value) or a name the blocks type differently.
+  const below = (a) => [a, ...extensible.filter(b => b.blockParent === a.name).flatMap(below)];
+  const cellTys = extensible.flatMap(a => {
+    const tags = new Map();
+    for (const d of below(a).flatMap(b => b.stateVarDecls || [])) {
+      if (typeof d.name !== 'string' || d.typeNameEnc === undefined) continue;
+      const tag = isDynamicTy(d.typeNameEnc) ? null : erlJson(typeTag(ctx, d.typeNameEnc));
+      const token = wireLabel(d.name);
+      tags.set(token, tags.has(token) && tags.get(token) !== tag ? null : tag);
+    }
+    return [...tags].filter(([, tag]) => tag !== null).map(([token, tag]) => `bv_cell_ty_(${erlString(a.name.toLowerCase())}, ${erlString(token)}) -> [${tag}]`);
+  });
+  cellTys.push('bv_cell_ty_(_, _) -> null');
+  return `${info.join(';\n')}.\n\n${bases.join(';\n')}.\n\n${remotes.join(';\n')}.\n\n${instances.join(';\n')}.\n\n${tys.join(';\n')}.\n\n${ownTys.join(';\n')}.\n\n${owners.join(';\n')}.\n\n${wireIns.join(';\n')}.\n\n${fwdTys.join(';\n')}.\n\n${cellTys.join(';\n')}.`;
 }
 
 function genReadTable(actors) {
@@ -518,13 +541,13 @@ function genReadTable(actors) {
 // the op so its own arm gives the first value. Args come from the incoming op-array payload (null for no-arg
 // subscribe). Route (the JS _route callback) has no Erlang analogue — the
 // in-process path uses {pending_subscribe, Id} as before.
-function genSubscribePrologue(fnName, actor = null) {
+function genSubscribePrologue(ctx, fnName, actor = null) {
   // A protected or private cell has no op of its own: from inside, its value.
   const own = actor ? readEntries(actor).filter(e => !e.open) : [];
   const inside = ['__self', '__test', '__parent', '__bv_internal', '__child'].map(f => `From =:= <<"${f}">>`).join(' orelse ');
   const answer = own.length
     ? `case Target_ of
-        ${own.map(e => `${erlString(e.token)} when ${inside} -> {ok, [get(${e.key})], null};`).join('\n        ')}
+        ${own.map(e => `${erlString(e.token)} when ${inside} -> {ok, [get(${e.key})], ${e.type === undefined ? 'null' : `[${erlSlotTag(ctx, e.type, `get(${e.key})`)}]`}};`).join('\n        ')}
         _ -> ${fnName}(Target_, Message, Payload, Id, From)
     end`
     : `${fnName}(Target_, Message, Payload, Id, From)`;
@@ -566,7 +589,7 @@ function genDispatch(ctx, publicFns, actor = null) {
     grouped.get(h.name).push(h);
   }
 
-  const clauses = [...(actor ? genGetClauses('handle_op', actor).filter(c => c.includes('$sub')) : []), ...genSubscribePrologue('handle_op', actor), ...(actor ? genGetClauses('handle_op', actor).filter(c => !c.includes('$sub')) : [])];
+  const clauses = [...(actor ? genGetClauses(ctx, 'handle_op', actor).filter(c => c.includes('$sub')) : []), ...genSubscribePrologue(ctx, 'handle_op', actor), ...(actor ? genGetClauses(ctx, 'handle_op', actor).filter(c => !c.includes('$sub')) : [])];
   for (const [op, variants] of grouped) {
     // Outside, only `@name` is exposed.
     if (isPrivateOp(op)) clauses.push(`handle_op(${erlOp(op)}, _Message, _Payload, _Id, From) when From =/= <<"__self">>, From =/= <<"__test">>, From =/= <<"__parent">>, From =/= <<"__bv_internal">> ->\n    {error, ${erlExKey(op)}}`);
@@ -953,8 +976,8 @@ function genCamInit(ctx, actor) {
 function genChildHandleOp(ctx, actor) {
   const name = actor.name.toLowerCase();
   const prefix = `child_${name}`;
-  const getClauses = genGetClauses(`${prefix}_handle_op`, actor);
-  const clauses = [...getClauses.filter(c => c.includes('$sub')), ...genSubscribePrologue(`${prefix}_handle_op`, actor), ...getClauses.filter(c => !c.includes('$sub'))];
+  const getClauses = genGetClauses(ctx, `${prefix}_handle_op`, actor);
+  const clauses = [...getClauses.filter(c => c.includes('$sub')), ...genSubscribePrologue(ctx, `${prefix}_handle_op`, actor), ...getClauses.filter(c => !c.includes('$sub'))];
 
   const _isPublicFn = f => f.name && (f.name.startsWith('@') || f.name === 'set' || f.name === 'update');
   const childPublicFns = actor.functions.filter(f => _isPublicFn(f));
@@ -1063,7 +1086,7 @@ function genChildHandleOp(ctx, actor) {
     if (!p.accessor) continue;
     const accessorName = p.accessor;
     const stateKey = erlStateKey(ctx, p.name);
-    clauses.push(`${prefix}_handle_op(${erlOp('@' + accessorName)}, _Message, _Payload, _Id, _From) ->\n    {ok, [get(${stateKey})], null}`);
+    clauses.push(`${prefix}_handle_op(${erlOp('@' + accessorName)}, _Message, _Payload, _Id, _From) ->\n    V_ = get(${stateKey}),\n    {ok, [V_], [${erlSlotTag(ctx, orAny(envTypeOf(p)), 'V_')}]}`);
   }
 
   // As-clause dispatch arms for a child actor's type coercion
@@ -1642,7 +1665,7 @@ function genProgram(ctx, actor, allActors, options = {}) {
     const accessorName = p.accessor;
     const stateKey = erlStateKey(ctx, p.name);
     allClauses.splice(allClauses.length - 1, 0,
-      `handle_op(${erlOp('@' + accessorName)}, _Message, _Payload, _Id, _From) ->\n    {ok, [get(${stateKey})], null}`,
+      `handle_op(${erlOp('@' + accessorName)}, _Message, _Payload, _Id, _From) ->\n    V_ = get(${stateKey}),\n    {ok, [V_], [${erlSlotTag(ctx, orAny(envTypeOf(p)), 'V_')}]}`,
     );
   }
 

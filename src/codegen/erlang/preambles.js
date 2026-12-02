@@ -1812,7 +1812,8 @@ bv_answer_own_(From, Token, Ref) ->
 %% reach the block's protected cells. bv_block_info_ is {Names, Table, Self, Forwards}.
 bv_forwards_(Token) ->
     {_, _, _, Fwd_, _, _, _} = (bv_mod_()):bv_block_info_(bv_my_class_()),
-    get(bv_base_) =/= undefined andalso lists:member(Token, Fwd_).
+    %% Our base here, or in another file.
+    (get(bv_base_) =/= undefined orelse bv_remote_(undefined) =/= <<>>) andalso lists:member(Token, Fwd_).
 bv_is_extender_(From) when is_binary(From) ->
     case get(bv_layer_ctx_) of {From, _, _, _} -> true; _ -> bv_is_recorded_(From) end;
 bv_is_extender_(_) -> false.
@@ -1975,7 +1976,7 @@ bv_block_wire_(Op, Msg, Payload) ->
     WFrom_ = maps:get(<<"from">>, Msg, null),
     case maps:is_key(<<"as">>, Msg) andalso bv_wire_op_(Op) =/= <<"$extend">> of
         %% Tagged as the function it ran replies.
-        true -> {reply, bv_admit_call_(Op, Payload, WFrom_, maps:get(<<"as">>, Msg)), case Op of {_, _} -> null; _ -> (bv_mod_()):bv_fn_ty_(bv_my_class_(), Op) end};
+        true -> {reply, bv_admit_call_(Op, Payload, WFrom_, maps:get(<<"as">>, Msg)), case Op of {<<"$get">>, T_} -> (bv_mod_()):bv_cell_ty_(bv_my_class_(), T_); {_, _} -> null; _ -> (bv_mod_()):bv_fn_ty_(bv_my_class_(), Op) end};
         false -> bv_block_wire_op_(Op, Msg, Payload, WFrom_)
     end.
 bv_block_wire_op_(Op, Msg, Payload, WFrom_) ->
@@ -1988,7 +1989,7 @@ bv_block_wire_op_(Op, Msg, Payload, WFrom_) ->
         {<<"$sub">>, T_} ->
             case bv_forwards_(T_) andalso (bv_is_extender_(WFrom_) orelse bv_public_token_(T_)) of true -> bv_forward_sub_(T_, maps:get(<<"id">>, Msg, null), WFrom_, maps:get(<<"to">>, Msg, null)); false -> pass end;
         {<<"$set">>, T_} ->
-            case bv_forwards_(T_) andalso (bv_is_extender_(WFrom_) orelse bv_public_token_(T_)) of true -> bv_base_set_(T_, Payload), {reply, null}; false -> bv_admit_(T_, WFrom_) end;
+            case bv_forwards_(T_) andalso (bv_is_extender_(WFrom_) orelse bv_public_token_(T_)) of true -> bv_base_set_(T_, Payload, undefined, case (bv_mod_()):bv_forward_ty_(bv_my_class_(), T_) of null -> undefined; FTy_ -> FTy_ end), {reply, null}; false -> bv_admit_(T_, WFrom_) end;
         _ -> pass
     end.
 %% A cell we inherit's type, for our answer for it.
@@ -2060,11 +2061,13 @@ bv_to_base_(Op, Payload, Self, As) ->
         RA_ -> bv_wire_call_(RA_, Op, Payload, As, true)
     end.
 %% A callback to an extender in another actor goes across the wire, to its address.
-bv_callback_({From_, As_, _, undefined}, Op, Payload) ->
-    bv_wire_call_(From_, Op, Payload, As_, case Op of {<<"$set">>, _} -> false; _ -> true end);
-bv_callback_({_, As_, _, Pid_}, Op, Payload) when is_pid(Pid_) ->
+bv_callback_(Ctx, Op, Payload) -> bv_callback_(Ctx, Op, Payload, undefined).
+%% Ty: its args' tags, for a call that leaves this actor.
+bv_callback_({From_, As_, _, undefined}, Op, Payload, Ty) ->
+    bv_wire_call_(From_, Op, Payload, As_, case Op of {<<"$set">>, _} -> false; _ -> true end, Ty);
+bv_callback_({_, As_, _, Pid_}, Op, Payload, _) when is_pid(Pid_) ->
     bv_deliver_(Pid_, Op, Payload, bv_self_(), As_);
-bv_callback_(_, _, _) -> error({bv_as, <<"a callback to an extender in another actor isn't supported yet">>}).
+bv_callback_(_, _, _, _) -> error({bv_as, <<"a callback to an extender in another actor isn't supported yet">>}).
 bv_ctx_get_(Name, Own) ->
     case bv_ctx_has_(Name) of
         true -> case bv_callback_(bv_cur_ctx_(), {<<"$get">>, Name}, []) of [V_ | _] -> V_; V_ -> V_ end;
@@ -2075,7 +2078,7 @@ bv_ctx_set_(Name, V, Inherited, Owner) -> bv_ctx_set_(Name, V, Inherited, Owner,
 %% Owner: the parent the cell is from, for a class with two layers.
 bv_ctx_set_(Name, V, Inherited, Owner, Tag) ->
     case bv_ctx_has_(Name) of
-        true -> bv_callback_(bv_cur_ctx_(), {<<"$set">>, Name}, [V]), ok;
+        true -> bv_callback_(bv_cur_ctx_(), {<<"$set">>, Name}, [V], [[case Tag of undefined -> <<"Anything">>; _ -> Tag end]]), ok;
         false when Inherited -> bv_base_set_(Name, [V], Owner, Tag);
         false -> bv_run_own_({<<"$set">>, Name}, [V]), ok
     end.
@@ -2714,6 +2717,6 @@ ${RUNTIME}`;
 const RUNTIME_IMPORT = `-import(brevity_rt, [${RUNTIME_FUNCTIONS.join(', ')}]).`;
 
 // What brevity_rt calls back in an actor's module: each generated module exports these.
-const RUNTIME_CALLBACKS = ['bv_lambda_arm_/2', 'bv_type_name/1', 'bv_forward_ty_/2', 'bv_class_site/1', 'bv_source_key/1', 'bv_read_/2', 'bv_run_as_/3', 'bv_unwire_reply/2', 'dispatch/1', 'bv_block_info_/1', 'bv_block_base_class_/1', 'bv_block_remote_/1', 'bv_wire_in_/6', 'bv_block_instance_/1', 'bv_inherited_ty_/2', 'bv_fn_ty_/2', 'bv_inherited_owner_/2'];
+const RUNTIME_CALLBACKS = ['bv_lambda_arm_/2', 'bv_type_name/1', 'bv_forward_ty_/2', 'bv_class_site/1', 'bv_source_key/1', 'bv_read_/2', 'bv_run_as_/3', 'bv_unwire_reply/2', 'dispatch/1', 'bv_block_info_/1', 'bv_block_base_class_/1', 'bv_block_remote_/1', 'bv_wire_in_/6', 'bv_block_instance_/1', 'bv_inherited_ty_/2', 'bv_fn_ty_/2', 'bv_inherited_owner_/2', 'bv_cell_ty_/2'];
 
 export { RUNTIME_CALLBACKS, RUNTIME_MODULE, RUNTIME_IMPORT, RESERVED_ERL_VARS, erlVarName, erlString, erlJson, erlStateKey, erlOpExpr, erlOp, erlExKey };

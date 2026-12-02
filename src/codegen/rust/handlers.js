@@ -20,7 +20,7 @@ import { orderParamsForDefaults } from '../../param_defaults.js';
 import {
   G, markPrecomputed, withPrecomputeScope, buildTypeEnv, inferLiteralType, rustIdent, rustSsaResolve, rustType, convertFromValue,
   toJsonValue, forceJsonWrap, stateKey, analyzeFunctions,
-  findMutableVars, classNeedsSpawnedInstances,
+  findMutableVars, classNeedsSpawnedInstances, rustSlotTag,
 } from './types.js';
 import { intFromValue } from './int_repr.js';
 import { isOwnCallStatement as isOwnCall } from '../../ast.js';
@@ -652,7 +652,9 @@ function genRustDispatch(publicFns, privateFns, preInitLambdas = [], constructor
     if (!p.accessor) continue;
     const accessorName = p.accessor;
     const sk = stateKey(p.name);
-    arms.push(`            ${JSON.stringify(wireLabel("@" + accessorName))} => {\n                re = Some(Value::Array(vec![self.state.get("${sk}").cloned().unwrap_or(Value::Null)]));\n                handled = true;\n            }`);
+    // Typed as the param is.
+    const tag = rustSlotTag(orAny(envTypeOf(p)), `self.state.get("${sk}").cloned().unwrap_or(Value::Null)`);
+    arms.push(`            ${JSON.stringify(wireLabel("@" + accessorName))} => {\n                re = Some(Value::Array(vec![self.state.get("${sk}").cloned().unwrap_or(Value::Null)]));\n                ty_re = Some(json!([${tag}]));\n                handled = true;\n            }`);
   }
 
   // As-clause dispatch arms for type coercion
@@ -949,7 +951,9 @@ function genRustChildDispatch(actor) {
     if (!p.accessor) continue;
     const accessorName = p.accessor;
     const sk = stateKey(p.name);
-    arms.push(`            ${JSON.stringify(wireLabel("@" + accessorName))} => {\n                re = Some(Value::Array(vec![self.state.get("${sk}").cloned().unwrap_or(Value::Null)]));\n            }`);
+    // Typed as the param is.
+    const tag = rustSlotTag(orAny(envTypeOf(p)), `self.state.get("${sk}").cloned().unwrap_or(Value::Null)`);
+    arms.push(`            ${JSON.stringify(wireLabel("@" + accessorName))} => {\n                re = Some(Value::Array(vec![self.state.get("${sk}").cloned().unwrap_or(Value::Null)]));\n                if bv_from_wire_caller(from) { self.wire_tag = Some(json!([${tag}])); }\n            }`);
   }
   // As-clause dispatch arms for a child actor's type coercion
   const asEnv = asClauseEnv(actor.stateVarDecls, childConstructorParams);
@@ -1037,7 +1041,7 @@ ${m[2]}
             // A cell we inherit is our base's one cell: from anyone for a public one.
             let reaches = |t: &str| inside || !(t.starts_with('~') || t.starts_with('#'));
             if let Some(t) = op.strip_prefix("$get ") { if reaches(t) && forwards.contains(&t) { if bv_from_wire_caller(from) { if let Some(ty) = bv_forward_ty(${JSON.stringify(name)}, t) { self.wire_tag = Some(ty); } } return json!([self.bv_base_read(t)]); } }
-            if let Some(t) = op.strip_prefix("$set ") { if reaches(t) && forwards.contains(&t) { let v = payload.as_array().and_then(|a| a.first()).cloned().unwrap_or(Value::Null); self.bv_base_set(t, v); return Value::Null; } }
+            if let Some(t) = op.strip_prefix("$set ") { if reaches(t) && forwards.contains(&t) { let v = payload.as_array().and_then(|a| a.first()).cloned().unwrap_or(Value::Null); let tag = bv_forward_ty(${JSON.stringify(name)}, t).and_then(|ty| ty.get(0).cloned()); self.bv_base_set_of(t, v, None, tag); return Value::Null; } }
             if let Some(t) = op.strip_prefix("$sub ") { if reaches(t) && forwards.contains(&t) { if bv_from_wire_caller(from) { if let Some(ty) = bv_forward_ty(${JSON.stringify(name)}, t) { self.wire_tag = Some(ty); } } return self.bv_base_sub(t, payload, id, from); } }
         }` : ''}
         // \`$get\` to one of our names (bv_get_key): a public cell answers anyone,
@@ -1046,7 +1050,7 @@ ${m[2]}
         if let Some(target) = op.strip_prefix("$get ") {
             if let Some((key, open)) = bv_get_key("${name}", target) {
                 if open { let t = target.to_string(); return self.child_${name}_dispatch(&t, payload, id, from); }
-                if !bv_from_wire_caller(from) { return json!([self.state.get(key).cloned().unwrap_or(Value::Null)]); }
+                if !bv_from_wire_caller(from) { let v = self.state.get(key).cloned().unwrap_or(Value::Null); if let Some(ty) = bv_get_ty("${name}", target, &v) { self.wire_tag = Some(ty); } return json!([v]); }
             }
         }
         // \`$sub\` to a target: stash the sub in _cell_subs_<target>

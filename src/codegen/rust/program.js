@@ -1,3 +1,4 @@
+import { isDynamicTy } from '../ty_tags.js';
 import { markSendScopes, lambdaValue, lambdaArmRows } from '../send_scopes.js';
 import { inspectableFunctions, fnSignatureForm, fnAddress, fnKey } from '../fn_signature.js';
 import { markSendOperands } from '../send_operands.js';
@@ -7,17 +8,28 @@ import { hasInterface } from '../../actor_interface.js';
 // `$get` arms and outer reads both read through it (src/outer_reads.js).
 function genGetKeyFn(actors) {
   const arms = [];
+  const tyArms = [];
   for (const a of actors) {
     const cls = a.name ? a.name.toLowerCase() : '';
+    const types = new Map([...(a.stateVarDecls || []).map(d => [d.name, d.typeNameEnc]), ...(a.initParams || []).map(p => [p.name, orAny(envTypeOf(p))])]);
     for (const { name, param, open } of readableNames(a)) {
       const key = !cls || param ? stateKey(name) : `${cls}_${stateKey(name)}`;
       arms.push(`        (${JSON.stringify(cls)}, ${JSON.stringify(wireLabel(name))}) => Some((${JSON.stringify(key)}, ${open})),`);
+      if (types.get(name) !== undefined) tyArms.push(`        (${JSON.stringify(cls)}, ${JSON.stringify(wireLabel(name))}) => Some(json!([${rustSlotTag(types.get(name), 'v.clone()')}])),`);
     }
   }
   return `#[allow(dead_code)]
 fn bv_get_key(class: &str, token: &str) -> Option<(&'static str, bool)> {
     match (class, token) {
 ${arms.join('\n')}
+        _ => None,
+    }
+}
+// The tag of a name's value \`v\`, by its declared type, as an inside \`$get\` replies it.
+#[allow(dead_code, unused_variables)]
+fn bv_get_ty(class: &str, token: &str, v: &Value) -> Option<Value> {
+    match (class, token) {
+${tyArms.join('\n')}
         _ => None,
     }
 }
@@ -57,6 +69,25 @@ function genBlockInfoFn(actors) {
     return [...byName].filter(([, fs]) => fs.length === 1).map(([n, [f]]) => [n, replyTy(f)]).filter(([, t]) => t)
       .map(([n, t]) => `        (${JSON.stringify(a.name.toLowerCase())}, ${JSON.stringify(wireLabel(n))}) => Some(json!(${JSON.stringify(t)})),`);
   });
+  // And what its props reply, and its cells' \`$get\`: the cell is the class's own or that of a
+  // block extending it, which redeclares it. One tag, or none for a union (tagged from its
+  // value) or a name the blocks type differently.
+  const extensibleActors = actors.filter(a => a.name && (a.membersOf || a.isPublic || a.remoteLayers?.length));
+  const below = (a) => [a, ...extensibleActors.filter(b => b.blockParent === a.name).flatMap(below)];
+  for (const a of extensibleActors) {
+    const cls = JSON.stringify(a.name.toLowerCase());
+    for (const p of (a.initParams || []).filter(p => p.accessor && !isDynamicTy(orAny(envTypeOf(p))))) {
+      ownTyArms.push(`        (${cls}, ${JSON.stringify(wireLabel('@' + p.accessor))}) => Some(json!([${JSON.stringify(typeTag(G.ctx, orAny(envTypeOf(p))))}])),`);
+    }
+    const tags = new Map();
+    for (const d of below(a).flatMap(b => b.stateVarDecls || [])) {
+      if (typeof d.name !== 'string' || d.typeNameEnc === undefined) continue;
+      const tag = isDynamicTy(d.typeNameEnc) ? null : JSON.stringify(typeTag(G.ctx, d.typeNameEnc));
+      const op = `$get ${wireLabel(d.name)}`;
+      tags.set(op, tags.has(op) && tags.get(op) !== tag ? null : tag);
+    }
+    for (const [op, tag] of tags) if (tag !== null) ownTyArms.push(`        (${cls}, ${JSON.stringify(op)}) => Some(json!([${tag}])),`);
+  }
   // A class with a block of its own records its extenders there.
   const classExtArms = actors.filter(a => a.isPublic && !a.membersOf && !a.singletonOf && !a.membersClass).map(a => `        ${JSON.stringify(quoteToken(a.selector ?? ''))} => Some(${strs(a.instanceNames || [])}),`);
   // One with a block records its extenders there: the block's cell in the file.
@@ -177,6 +208,7 @@ import {
   needsDotCallAwait,
   rustIdent, convertFromValue, stateKey, classNeedsSpawnedInstances, classRefersToSelf,
   rustTypeTag,
+  rustSlotTag,
   instDispatchAt,
 } from './types.js';
 import {
@@ -1009,7 +1041,7 @@ ${bodyLines}
         if let Some(target) = op_name.strip_prefix("$get ") {
             if let Some((key, open)) = bv_get_key("", target) {
                 if open { let t = target.to_string(); return self.handle_op(&t, message, payload, from, id); }
-                if !bv_from_wire_caller(from) { return (Some(json!([self.state.get(key).cloned().unwrap_or(Value::Null)])), None, true); }
+                if !bv_from_wire_caller(from) { let v = self.state.get(key).cloned().unwrap_or(Value::Null); let ty = bv_get_ty("", target, &v); return (Some(json!([v])), ty, true); }
             }
         }
         // \`$sub\` to a target: stash the sub in cell_subs, keyed by the
@@ -1031,7 +1063,7 @@ ${bodyLines}
                 .push((id.to_string(), from.to_string(), sub_args, sub_ty));
             // A protected or private cell has no op of its own: from inside, its value.
             if let Some((key, false)) = bv_get_key("", target) {
-                if !bv_from_wire_caller(from) { return (Some(json!([self.state.get(key).cloned().unwrap_or(Value::Null)])), None, true); }
+                if !bv_from_wire_caller(from) { let v = self.state.get(key).cloned().unwrap_or(Value::Null); let ty = bv_get_ty("", target, &v); return (Some(json!([v])), ty, true); }
             }
             let rewritten = target.to_string();
             return self.handle_op(&rewritten, message, payload, from, id);
@@ -1366,10 +1398,15 @@ ${hasBlocks ? `    // A class block that extends another holds it as its base: t
         msg.insert("id".to_string(), json!(id.clone()));
         msg.insert("op".to_string(), if !has_args { json!(wire_op) } else if payload.is_array() { json!([payload, wire_op]) } else { json!([[payload], wire_op]) });
         // \`$extend\`'s table is data, untyped, as the note writes it.
-        // A message with \`as\` is the delegation's, untyped, as \`$extend\`'s table is.
-        if has_args && wire_op != "$extend" && as_.is_none() {
+        // A message with \`as\` is the delegation's, untyped, as \`$extend\`'s table is, unless
+        // its tags are given (a cell's \`$set\` to an extender).
+        if has_args && wire_op != "$extend" {
             let arity = payload.as_array().map(|a| a.len()).unwrap_or(1);
-            msg.insert("ty".to_string(), ty.unwrap_or_else(|| json!([vec![json!("Anything"); arity]])));
+            match ty {
+                Some(t) => { msg.insert("ty".to_string(), t); }
+                None if as_.is_none() => { msg.insert("ty".to_string(), json!([vec![json!("Anything"); arity]])); }
+                None => {}
+            }
         }
         msg.insert("to".to_string(), json!(to));
         msg.insert("from".to_string(), json!(from));
@@ -1570,14 +1607,18 @@ ${hasBlocks ? `    // A class block that extends another holds it as its base: t
     }
 
     #[allow(dead_code)]
-    fn bv_callback(&mut self, ctx: &Value, op: &str, payload: &Value) -> Value {
+    fn bv_callback(&mut self, ctx: &Value, op: &str, payload: &Value) -> Value { self.bv_callback_ty(ctx, op, payload, None) }
+
+    // \`ty\`: its args' tags, for a call that leaves this actor.
+    #[allow(dead_code)]
+    fn bv_callback_ty(&mut self, ctx: &Value, op: &str, payload: &Value, ty: Option<Value>) -> Value {
         let owner = ctx.get("owner").and_then(|v| v.as_str()).unwrap_or("").to_string();
         let me = self.bv_self();
         let as_ = ctx.get("as").and_then(|v| v.as_str()).unwrap_or("").to_string();
         // An extender in another actor: across the wire, to its address.
         if owner.is_empty() {
             let to = ctx.get("from").and_then(|v| v.as_str()).unwrap_or("").to_string();
-            return self.bv_wire_call(&to, op, payload, &me, Some(&as_), !op.starts_with("$set "));
+            return self.bv_wire_call_ty(&to, op, payload, &me, Some(&as_), !op.starts_with("$set "), ty);
         }
         self.bv_deliver(&owner, op, payload, &me, &as_)
     }
@@ -1601,7 +1642,7 @@ ${hasBlocks ? `    // A class block that extends another holds it as its base: t
     #[allow(dead_code)]
     fn bv_ctx_set_of(&mut self, name: &str, value: Value, inherited: bool, owner: Option<&str>, tag: Option<Value>) {
         let op = format!("$set {}", name);
-        if self.bv_ctx_has(name) { let ctx = self.bv_ctx(); let _ = self.bv_callback(&ctx, &op, &Value::Array(vec![value])); return; }
+        if self.bv_ctx_has(name) { let ctx = self.bv_ctx(); let ty = json!([[tag.clone().unwrap_or(json!("Anything"))]]); let _ = self.bv_callback_ty(&ctx, &op, &Value::Array(vec![value]), Some(ty)); return; }
         if inherited { self.bv_base_set_of(name, value, owner, tag); return; }
         let me = self.state_owner.clone();
         let _ = self.run_as(&me, &op, &Value::Array(vec![value]));

@@ -250,7 +250,7 @@ describe('the child of a parent class in another file', () => {
       { input: { id: '1', re: ['#<svc:T:1>'], ty: ['svc:T'], to: ':R:1', from: 'svc' } },
       { output: { id: '2', op: 'get', as: ':R:1', to: 'svc:T:1', from: ':R:1' } },
       { input: { id: '1', op: '$get', as: ':R:1', to: ':R:1:~count', from: 'svc:T:1' } },
-      { output: { id: '1', re: [100], to: 'svc:T:1', from: ':R:1:~count' } },
+      { output: { id: '1', re: [100], ty: ['Integer'], to: 'svc:T:1', from: ':R:1:~count' } },
       { input: { id: '2', op: '~step', as: ':R:1', to: ':R:1', from: 'svc:T:1' } },
       { output: { id: '3', op: '~step', as: ':R:1', to: 'svc:T:1', from: ':R:1' } },
       { input: { id: '3', re: [1], ty: ['Integer'], to: ':R:1', from: 'svc:T:1' } },
@@ -349,14 +349,14 @@ describe('the parent class, extended from another file', () => {
       { input: { id: '2', re: [7], ty: ['Integer'], to: ':T:1', from: 'main:U:1' } },
       { output: { id: '8', re: [7], ty: ['Integer'], to: 'main:U:1', from: ':T:1' } },
       { input: { id: '9', op: 'n', as: 'main:U:1', to: ':T:1', from: 'main:U:1' } },
-      { output: { id: '9', re: [10], to: 'main:U:1', from: ':T:1' } },
+      { output: { id: '9', re: [10], ty: ['Integer'], to: 'main:U:1', from: ':T:1' } },
       { input: { id: '10', op: '$get', to: ':T:1:~count', from: 'main:U:1' } },
-      { output: { id: '10', re: [10], to: 'main:U:1', from: ':T:1:~count' } },
+      { output: { id: '10', re: [10], ty: ['Integer'], to: 'main:U:1', from: ':T:1:~count' } },
       { input: { id: '11', op: [[11], '$set'], ty: [['Anything']], to: ':T:1:~count', from: 'main:U:1' } },
       { input: { id: '12', op: 'bump!', as: 'main:U:1', to: ':T:1', from: 'main:U:1' } },
       { output: { id: '12', re: ['#<:T:1>'], ty: [':T'], to: 'main:U:1', from: ':T:1' } },
       { input: { id: '13', op: '$get', to: ':T:1:~count', from: 'main:U:1' } },
-      { output: { id: '13', re: [12], to: 'main:U:1', from: ':T:1:~count' } },
+      { output: { id: '13', re: [12], ty: ['Integer'], to: 'main:U:1', from: ':T:1:~count' } },
     );
   });
 

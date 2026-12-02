@@ -59,6 +59,28 @@ describe('the child of a parent block in another file', () => {
     });
   });
 
+  it("relays an extender's write to a cell it inherits to its base, typed as the cell", async () => {
+    const actor = await createActor(child, {
+      compileOptions: { remotes: [{ path: 'svc', service: DOC }] },
+      expects: [
+        { output: { id: '1', op: [[{ block: ['~h'] }], '$extend'], to: 'svc:T', from: ':V' } },
+        { input: { id: '1', re: [], to: ':V', from: 'svc:T' } },
+        { output: { id: '2', op: [[{ block: ['~h', '~timeout'] }], '$extend'], as: ':W', to: 'svc:T', from: ':V' } },
+        { input: { id: '2', re: [], to: ':V', from: 'svc:T' } },
+        { output: { id: '3', op: [[{ block: ['~h', '~timeout', 'read'] }], '$extend'], as: ':X', to: 'svc:T', from: ':V' } },
+        { input: { id: '3', re: [], to: ':V', from: 'svc:T' } },
+      ],
+    });
+    await expectActorBehavior(actor,
+      { input: { id: 'e', op: [[{ block: [] }], '$extend'], to: ':V', from: 'ext' } },
+      { output: { id: '4', op: [[{ block: ['~h'] }], '$extend'], as: 'ext', to: 'svc:T', from: ':V' } },
+      { input: { id: '4', re: [], to: ':V', from: 'svc:T' } },
+      { output: { id: 'e', re: [], to: 'ext', from: ':V' } },
+      { input: { id: 's', op: [[7], '$set'], ty: [['Integer']], to: ':V:~timeout', from: 'ext' } },
+      { output: { id: '5', op: [[7], '$set'], ty: [['Integer']], to: 'svc:T:~timeout', from: ':V' } },
+    );
+  });
+
   it('delegates a name it inherits, and answers the callbacks for its overrides', async () => {
     const actor = await createActor(child, {
       compileOptions: { remotes: [{ path: 'svc', service: DOC }] },
@@ -82,7 +104,7 @@ describe('the child of a parent block in another file', () => {
       { input: { id: 'y', op: 'connect', to: ':W', from: 'c' } },
       { output: { id: '5', op: 'connect', as: ':W', to: 'svc:T', from: ':V' } },
       { input: { id: '2', op: '$get', as: ':W', to: ':V:~timeout', from: 'svc:T' } },
-      { output: { id: '2', re: [5], to: 'svc:T', from: ':V:~timeout' } },
+      { output: { id: '2', re: [5], ty: ['Integer'], to: 'svc:T', from: ':V:~timeout' } },
       { input: { id: '3', op: '~h', as: ':W', to: ':V', from: 'svc:T' } },
       { output: { id: '3', re: [2], ty: ['Integer'], to: 'svc:T', from: ':V' } },
       { input: { id: '5', re: [52], ty: ['Integer'], to: ':V', from: 'svc:T' } },
@@ -91,7 +113,7 @@ describe('the child of a parent block in another file', () => {
       { input: { id: 'z', op: 'connect', to: ':X', from: 'c' } },
       { output: { id: '6', op: 'connect', as: ':X', to: 'svc:T', from: ':V' } },
       { input: { id: '4', op: '$get', as: ':X', to: ':V:~timeout', from: 'svc:T' } },
-      { output: { id: '4', re: [5], to: 'svc:T', from: ':V:~timeout' } },
+      { output: { id: '4', re: [5], ty: ['Integer'], to: 'svc:T', from: ':V:~timeout' } },
       { input: { id: '5', op: '~h', as: ':X', to: ':V', from: 'svc:T' } },
       { output: { id: '5', re: [3], ty: ['Integer'], to: 'svc:T', from: ':V' } },
       { input: { id: '6', re: [53], ty: ['Integer'], to: ':V', from: 'svc:T' } },
@@ -119,7 +141,7 @@ describe('the child of a parent block in another file', () => {
       { input: { id: 's', op: 'read', to: ':X', from: 'c' } },
       { output: { id: '5', op: 'read', as: ':X', to: 'svc:T', from: ':V' } },
       { input: { id: '1', op: '$get', as: ':X', to: ':V:~timeout', from: 'svc:T' } },
-      { output: { id: '1', re: [5], to: 'svc:T', from: ':V:~timeout' } },
+      { output: { id: '1', re: [5], ty: ['Integer'], to: 'svc:T', from: ':V:~timeout' } },
       { input: { id: '5', re: [5], ty: ['Integer'], to: ':V', from: 'svc:T' } },
       { output: { id: 's', re: [1005], ty: ['Integer'], to: 'c', from: ':X' } },
       { input: { id: 'w', op: 'asParent', to: ':V', from: 'c' } },
@@ -178,7 +200,7 @@ describe('the parent block, extended from another file', () => {
       { input: { id: 'b1', op: 'bump!', as: 'main:W', to: ':T', from: 'main:V' } },
       { output: { id: '3', op: '$get', as: 'main:W', to: 'main:V:~timeout', from: ':T' } },
       { input: { id: '3', re: [5], to: ':T', from: 'main:V' } },
-      { output: { id: '4', op: [[6], '$set'], as: 'main:W', to: 'main:V:~timeout', from: ':T' } },
+      { output: { id: '4', op: [[6], '$set'], ty: [['Integer']], as: 'main:W', to: 'main:V:~timeout', from: ':T' } },
       { output: { id: 'b1', re: ['#<:T>'], ty: ['*'], to: 'main:V', from: ':T' } },
       { input: { id: 'r1', op: 'read', to: ':T', from: 'c' } },
       { output: { id: 'r1', re: [30], ty: ['Integer'], to: 'c', from: ':T' } },

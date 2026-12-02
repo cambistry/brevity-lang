@@ -93,7 +93,7 @@ describe('$extend — the record', () => {
       { input: { id: '2', op: [[{ block: ['~count'] }], '$extend'], to: ':A', from: 'c' } },
       { output: { id: '2', re: [], to: 'c', from: ':A' } },
       { input: { id: '3', op: '$get', to: ':A:~count', from: 'c' } },
-      { output: { id: '3', re: [10], to: 'c', from: ':A:~count' } },
+      { output: { id: '3', re: [10], ty: ['Integer'], to: 'c', from: ':A:~count' } },
     );
   });
 

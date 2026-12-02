@@ -116,7 +116,7 @@ describe('a prop', () => {
     await expectBehavior(script,
       ...made,
       { input: { id: '1', op: 'start', to: ':Box:1', from: 'c' } },
-      { output: { id: '1', re: [7], from: ':Box:1', to: 'c' } },
+      { output: { id: '1', re: [7], ty: ['Integer'], from: ':Box:1', to: 'c' } },
     );
   });
 
@@ -146,7 +146,7 @@ describe('a protected cell', () => {
   it('answers $get from inside', async () => {
     await expectBehavior(script,
       { input: { id: '1', test: { op: '$get', to: ':~val' }, from: 't' } },
-      { output: { id: '1', re: [3], to: 't' } },
+      { output: { id: '1', re: [3], ty: ['Integer'], to: 't' } },
     );
   });
 

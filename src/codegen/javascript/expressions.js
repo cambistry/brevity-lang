@@ -835,11 +835,11 @@ export function genExpr(ctx, expr) {
   if (expr.type === 'OuterSet' && (expr.outerBase || expr.outerSelf)) {
     if (expr.updateOp === '<|') throw new Error(`'${expr.name} <|' on a cell a class block inherits isn't supported yet: write '${expr.name} <- …'`);
     const w = JSON.stringify(wireLabel(expr.name));
-    if (expr.outerSelf) return `await this.#_ctxSet(_ctx, ${w}, ${genExpr(ctx, expr.value)})`;
-    const owner = JSON.stringify(expr.outerClass ?? null);
-    // Tagged with the cell's type, which the base's arm checks.
+    // Tagged with the cell's type, which the arm it reaches checks.
     const t = expr.outerTypeEnc;
     const tag = JSON.stringify(t !== undefined && !isDynamicTy(t) ? typeTag(ctx, t) : 'Anything');
+    if (expr.outerSelf) return `await this.#_ctxSet(_ctx, ${w}, ${genExpr(ctx, expr.value)}, false, null, ${tag})`;
+    const owner = JSON.stringify(expr.outerClass ?? null);
     return expr.ctxCell && ctx.inBlock ? `await this.#_ctxSet(_ctx, ${w}, ${genExpr(ctx, expr.value)}, true, ${owner}, ${tag})` : `this.#_baseSet(${w}, ${genExpr(ctx, expr.value)}, ${owner}, ${tag})`;
   }
   if (expr.type === 'OuterSet') {
