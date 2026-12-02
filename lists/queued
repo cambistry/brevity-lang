@@ -1,4 +1,3 @@
-an-extensionless-use-path-resolving-to-one-actor-is-tested
 prefer-use-svc-fn-to-use-fn-svc-in-test-suite-for-single
 a-ref-param-holds-a-granted-address-across-functions
 a-destructure-short-of-values-is-a-runtime-error
