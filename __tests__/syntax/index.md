@@ -23,6 +23,17 @@ ignored source
 
 Four-dash fences are also accepted.
 
+A louder block, for a section heading or a warning, uses fences of four or more `=`:
+
+```brevity
+====
+A section.
+====
+```
+
+Each kind closes only on its own fence, so a dashed block can sit inside an `=` block.
+A block that never closes runs to the end of the file.
+
 Comments inside lineal parameter sections are transparent; they do not become
 the `=` separator between params and body.
 
@@ -84,6 +95,7 @@ through.
 ## LLM Rules
 
 - Use `//` for ordinary prose comments in generated examples.
-- Use `---` block comments only when hiding a larger region.
+- Use `---` block comments only when hiding a larger region; `====` blocks for a section's
+  heading or a warning.
 - Use trailing blocks for callback-style function arguments.
 - Prefer lineal trailing blocks when the block body is more than one expression.

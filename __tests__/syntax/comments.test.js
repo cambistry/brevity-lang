@@ -117,6 +117,71 @@ describe('-- dash comments', () => {
   });
 });
 
+// ── A louder block comment: a line of four or more `=` ──────────────────────
+
+describe('==== block comments', () => {
+  it('==== opens and closes a block comment — @bogus is suppressed', () => {
+    const fns = parseFns(`
+      ====
+      @bogus = () -> bogus: "stuff"
+      ====
+      @hello = () -> answer: "world"
+    `);
+    expect(fns.map(f => f.name)).toEqual(['@hello']);
+  });
+
+  it('a longer fence of = works the same', () => {
+    const fns = parseFns(`
+      ==========
+      @bogus = () -> bogus: "stuff"
+      ======
+      @hello = () -> answer: "world"
+    `);
+    expect(fns.map(f => f.name)).toEqual(['@hello']);
+  });
+
+  it('a --- line inside it is comment text, and so is a dashed block', () => {
+    const fns = parseFns(`
+      ====
+      A section.
+      ---
+      @bogus = () -> bogus: "stuff"
+      ---
+      @also = () -> bogus: "stuff"
+      ====
+      @hello = () -> answer: "world"
+    `);
+    expect(fns.map(f => f.name)).toEqual(['@hello']);
+  });
+
+  it('a ==== line inside a dashed block is comment text', () => {
+    const fns = parseFns(`
+      ---
+      ====
+      @bogus = () -> bogus: "stuff"
+      ---
+      @hello = () -> answer: "world"
+    `);
+    expect(fns.map(f => f.name)).toEqual(['@hello']);
+  });
+
+  it('one that never closes runs to the end of the file, as a dashed one does', () => {
+    const fns = parseFns(`
+      @hello = () -> answer: "world"
+      ====
+      @bogus = () -> bogus: "stuff"
+    `);
+    expect(fns.map(f => f.name)).toEqual(['@hello']);
+  });
+
+  it('three = are no fence', () => {
+    expect(() => parseFns(`
+      ===
+      @hello = () -> answer: "world"
+    `)).toThrow();
+  });
+});
+
 // ── Comment as lineal form header/body separator ─────────────────────────────
 
 describe('comment as lineal form header/body separator', () => {

@@ -194,6 +194,7 @@ function accepted(m, outcome, src) {
     if (m.kind === 'delete' && m.type === 'IDENT' && n === 'EQUALS') return 'a param\'s type may be inferred from its default';
     if (m.kind === 'delete' && m.type === 'IDENT' && m.text === 'Object' && n === 'LPAREN') return '`Object(…)` is the structure `(…)`';
     if (m.type === 'STAR' || m.stray === '*') return 'a header param\'s `*` grants writes; nothing here writes it';
+    if (m.kind === 'swap' && m.type === 'LPAREN' && m.next === 'KEYWORD:not') return '`(not x)` and `not(x)` negate the same operand';
     return null;
   }
   // A different program that compiles.

@@ -179,7 +179,19 @@ export function tokenize(source) {
   };
   const emit = (tok) => { tok.line = lineAt(tokStart); tok.start = tokStart; tokens.push(tok); };
   let atLineStart = true;
+  // In a block comment: the character its fence is made of, `-` or `=`, and how many make
+  // one. Only a fence of its own kind closes it, so one kind can hold the other.
   let inBlockComment = false;
+  let fence = null;
+  const FENCES = { '-': 3, '=': 4 };
+  // A line of nothing but `ch` repeated at least `min` times, from `at`: where it ends, or -1.
+  const fenceLine = (at, ch, min) => {
+    let j = at;
+    while (j < source.length && source[j] === ch) j++;
+    let k = j;
+    while (k < source.length && (source[k] === ' ' || source[k] === '\t')) k++;
+    return (j - at) >= min && (k >= source.length || source[k] === '\n') ? k : -1;
+  };
 
   while (i < source.length) {
     tokStart = i;
@@ -187,18 +199,14 @@ export function tokenize(source) {
     if (inBlockComment) {
       if (source[i] === '\n') { atLineStart = true; i++; continue; }
       if (source[i] === ' ' || source[i] === '\t') { i++; continue; }
-      if (atLineStart && source[i] === '-') {
-        let j = i;
-        while (j < source.length && source[j] === '-') j++;
-        let k = j;
-        while (k < source.length && (source[k] === ' ' || source[k] === '\t')) k++;
-        if ((j - i) > 2 && (k >= source.length || source[k] === '\n')) {
-          inBlockComment = false;
-          i = k;
-          if (i < source.length && source[i] === '\n') i++;
-          atLineStart = true;
-          continue;
-        }
+      const end = atLineStart && source[i] === fence ? fenceLine(i, fence, FENCES[fence]) : -1;
+      if (end >= 0) {
+        inBlockComment = false;
+        fence = null;
+        i = end;
+        if (i < source.length && source[i] === '\n') i++;
+        atLineStart = true;
+        continue;
       }
       atLineStart = false;
       i++;
@@ -248,6 +256,16 @@ export function tokenize(source) {
     // ── Whitespace (does not clear atLineStart) ──────────────────────────────
     if (source[i] === ' ' || source[i] === '\t') { i++; continue; }
 
+    // ── A louder block comment: a line of four or more `=` opens it ──────────
+    if (atLineStart && source[i] === '=' && fenceLine(i, '=', FENCES['=']) >= 0) {
+      inBlockComment = true;
+      fence = '=';
+      i = fenceLine(i, '=', FENCES['=']);
+      if (i < source.length && source[i] === '\n') i++;
+      atLineStart = true;
+      continue;
+    }
+
     // ── Dash comment — must be first non-whitespace on the line ─────────────
     if (atLineStart && source[i] === '-' && i + 1 < source.length && source[i + 1] === '-') {
       let j = i;
@@ -258,6 +276,7 @@ export function tokenize(source) {
       const atEOL = k >= source.length || source[k] === '\n';
       if (dashCount > 2 && atEOL) {
         inBlockComment = true;
+        fence = '-';
         i = k;
         if (i < source.length && source[i] === '\n') i++;
         atLineStart = true;
