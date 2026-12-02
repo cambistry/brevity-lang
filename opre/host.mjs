@@ -4,7 +4,8 @@
 //
 // An app is a folder; its root actor is `main`. A `use` path names an actor, not its
 // file: `./x` and `../x` from the file that uses it, `/x` from the app's root. An actor
-// is a `.bv` file, built here, or a `.mjs` module beside it that is an opre actor itself:
+// is a `.bv` file, built here (one it uses too, each run as its own actor), or a `.mjs`
+// module beside it that is an opre actor itself:
 //
 //   export default { document, create(binding) }   // create returns { receive(msg) }
 //
@@ -113,14 +114,24 @@ export function buildPathOf(app, file) {
 }
 
 // Builds the app's root to js, with each actor it uses resolved: a `.mjs` actor's
-// document is the dependency's type. Returns the root's build and the actors it uses.
+// document is the dependency's type; a `.bv` actor is built as the root is, and its interface
+// is. Returns the root's build and every actor it uses, near or far, each once, an actor
+// before the ones that use it.
 export async function build(app) {
-  const file = app.main;
+  const deps = [];
+  const root = await buildFile(app, app.main, new Map(), deps, []);
+  return { ...root, deps };
+}
+
+// One `.bv` file built to js: its build, after each `.bv` it uses (`built`, by file), each
+// actor it uses added to `deps`. `using`: the files whose builds wait on this one.
+async function buildFile(app, file, built, deps, using) {
+  if (built.has(file)) return built.get(file);
+  if (using.includes(file)) throw new Error(`'${relative(app.dir, file)}' uses itself: ${[...using, file].map(f => relative(app.dir, f)).join(' uses ')}`);
   targetOf(app, file);
   const source = readFileSync(file, 'utf8');
   const uses = extract(source).ast.dependencies || [];
   const remotes = [];
-  const deps = [];
   for (const d of uses) {
     if (d.path && Object.hasOwn(HOST_SERVICES, d.path)) {
       if (!d.interface) remotes.push({ path: d.path, service: HOST_SERVICES[d.path] });
@@ -128,14 +139,16 @@ export async function build(app) {
     }
     if (!d.path || !isFilePath(d.path)) continue;
     const dep = resolveActor(d.path, { from: dirname(file), appRoot: app.dir });
-    if (extname(dep) !== '.mjs') throw new Error(`'${d.path}' is ${relative(app.dir, dep)}: opre runs a .bv root beside .mjs actors so far`);
-    const actor = await loadModule(dep);
-    if (!d.interface) remotes.push({ path: d.path, service: actor.document });
-    deps.push({ path: d.path, file: dep });
+    let service;
+    if (extname(dep) === '.mjs') service = (await loadModule(dep)).document;
+    else service = (await buildFile(app, dep, built, deps, [...using, file])).service;
+    if (!d.interface) remotes.push({ path: d.path, service });
+    if (!deps.some(x => x.file === dep)) deps.push({ path: d.path, file: dep, ...(extname(dep) === '.bv' ? { out: built.get(dep).out } : {}) });
   }
   const { ast, interface: iface } = extract(source, { remotes });
   const warnings = [];
-  const code = compile(ast, { target: 'js', remotes, fileName: `/${basename(file, '.bv')}`, warnings });
+  const fileName = '/' + relative(app.dir, file).split(sep).join('/').replace(/\.bv$/, '');
+  const code = compile(ast, { target: 'js', remotes, fileName, warnings });
   const out = buildPathOf(app, file);
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, code);
@@ -143,7 +156,9 @@ export async function build(app) {
   for (const w of warnings) process.stderr.write(`warning: ${w.message} (${relative(app.dir, file)}${w.line === undefined ? '' : `:${w.line}`})\n`);
   // A root that answers `start.` is started by the host once it is built.
   const starts = Object.prototype.hasOwnProperty.call(iface?.service?.public || {}, 'start.');
-  return { file, out, deps, starts, warnings };
+  const result = { file, out, starts, warnings, service: iface?.service };
+  built.set(file, result);
+  return result;
 }
 
 // The timers the actors see (the real ones, or stand-ins a test ticks by hand).
@@ -229,7 +244,8 @@ export async function start(apps, { process: proc = globalThis.process, timers =
     const built = await build(app);
     for (const dep of built.deps) {
       if (actors.has(dep.file)) continue;
-      const Actor = await loadModule(dep.file);
+      // A `.bv` actor runs its build; an `.mjs` one is an opre actor itself.
+      const Actor = dep.out ? (await import(`${pathToFileURL(dep.out).href}?v=${Date.now()}${Math.random()}`)).default : await loadModule(dep.file);
       actors.set(dep.file, { app, dir: dirname(dep.file), actor: null });
       actors.get(dep.file).actor = await Actor.create(bindingOf(dep.file));
     }

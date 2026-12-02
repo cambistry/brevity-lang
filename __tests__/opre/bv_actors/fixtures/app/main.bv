@@ -1,0 +1,11 @@
+use Shelf = "./parts/shelf"
+use Tally = "./parts/tally"
+
+@put! = (item Text) {
+  n Integer = Shelf.put!(item)
+  return n
+}
+@count = {
+  n Integer = Tally.total()
+  return n
+}

@@ -16,7 +16,11 @@ starts the root, sending it `start.` if it answers that.
 A `use` path names an actor: `./x` and `../x` from the file that uses it, `/x` from the app's
 root. Without an extension it's the one file of that name in a language opre loads, or a
 folder's `main`, and two of them is an error; with one (`./x.mjs`) it's that file exactly, so
-implementations in several languages can sit side by side. It is a `.bv` file or a `.mjs` module that is an opre actor:
+implementations in several languages can sit side by side.
+
+A `.bv` actor is built as the root is, and its interface types the `use`; it runs beside the root
+as an actor of its own, one per file however many use it, and its own `use`s are read from where
+it is. A `.mjs` module is an opre actor itself:
 
 ```js
 export const document = { public: { env: [{ args: [{ name: 'Text', fallback: 'Text' }], re: ['Text'], writes: false }] } };
