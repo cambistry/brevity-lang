@@ -111,3 +111,9 @@ No function or constructor header syntax or *{} or {} at the beginning of a file
     body
   end#get
   ```
+- **Closers name the binding as written:** `end@get` (or `end#@get`) for `@get`, `end#helper` for
+  `#helper`, `end#parse` for `parse`; a silent name's dot is left off. A spaced form
+  (`end @get`, `end(get)`) is for `lineal-closer-with-a-space`.
+- **`**` goes too.** A lineal actor body opens with `-->`, as any lineal body: `actor -->` for an
+  inline singleton (`@Lineal = actor -->` … `end@Lineal`), and `^ -->` for a class's singleton
+  layer (`C = *(…) -> { … } ^ -->` … `end#C`).
