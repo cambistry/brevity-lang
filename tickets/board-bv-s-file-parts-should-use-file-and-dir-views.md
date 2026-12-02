@@ -91,27 +91,9 @@ actors. Less efficient, but the board dogfoods the language, and cross-actor mes
   `lists[status].lines`, `lists[status].lines <- cards`.
 
 
-## Blocked (2026-12-01)
+## Decisions (2026-12-01, while building)
 
-Waits on `a-list-of-a-type-goes-on-the-wire-in-its-wire-form` (Queued, just ahead): the tickets
-actor's `@all` replies a `List[Ticket]`, whose elements go out with `__type`.
-
-**Done (WIP on `t/board-bv-s-file-parts-should-use-file-and-dir-views`):**
-- `kanban/bv/main.bv` (root: `use Tickets = "./tickets"`, `@start.` launches `Tickets.watch()...`).
-- `kanban/bv/tickets.bv`: `TicketMeta(status: Text | null, created: Text | null)` (nullable, not
-  `? status`: an absent key reads null, and an optional field can't hold null); `TicketFile` with
-  `front_matter` / `set front_matter`, `body` / `set body`, and helpers `field`, `head`;
-  `tickets = Dir[TicketFile]("../../.kanban/tickets/*.md")`; `fileOf` / `slugOf`; `ticketFrom`;
-  `@all`, `@find`, `@load!`, `@restatus!`, `@create!`, `@body`, `@set_body!`, `@watch.` (names only
-  so far); `@probe_*` handlers to remove.
-- `src/type_namespaces.js`: a Dir entry key computed by a call is bound first (`bindKey`), and a
-  statement whose only change is that bind keeps it.
-- `kanban/bv/__tests__/tickets.test.js`: the opre host over a temp tree; a load case; a probe case
-  to remove.
-- Calls given as construction args, or as a lambda's tail, are bound typed first: the bug is
-  `a-call-given-as-a-construction-s-argument-gives-its-value` (Exterminate).
-
-**Next:** rebase on the fix; finish the tickets actor's cases (find, restatus, create, conflict,
-body read and write, the watches: names and each ticket); the lists actor (`Dir[Lines]`) and
-`columns` (`File[Lines]`); remove the probes; the structure note in `notes/`; test:board and full
-suite; land.
+- `TicketMeta(status: Text | null, created: Text | null)`, not `? status`: an absent
+  front-matter key reads `null`, and an optional field can't hold `null`.
+- A call given as a construction's arg, or as a lambda's tail, is bound to a typed local first
+  (`a-call-given-as-a-construction-s-argument-gives-its-value`, Exterminate).
