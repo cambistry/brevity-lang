@@ -34,7 +34,7 @@ const classes = `
     OneTwoLine = *() -->
       as Integer
         =
-        return 1
+        () -> 1
       @ping = () -> pong: "ok" as Text
     end#OneTwoLine
 

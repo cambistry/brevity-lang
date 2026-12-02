@@ -70,6 +70,28 @@ describe('fenced text — runtime', () => {
       return :n
     }
 
+    @equalsAlone = {
+      n Integer
+      =
+      40 + 2
+      return :n
+    }
+
+    @equalsAloneFenced = {
+      k Integer = 2
+      str
+      =
+      =========
+      interpolated #{k}
+      =========
+      raw
+      =
+          ------
+          RAW #{k}
+          ------
+      return :str, :raw
+    }
+
     @comment = {
       t Text = "kept"
       ---
@@ -155,6 +177,20 @@ describe('fenced text — runtime', () => {
     );
   });
 
+  it('`=` alone on its line joins the line before it, and takes its value from the next', async () => {
+    await expectBehavior(script,
+      { input: { id: '12', op: 'equalsAlone', from: 'c' } },
+      { output: { id: '12', 'ty': [{ n: 'Integer' }], re: [{ n: 42 }], to: 'c' } },
+    );
+  });
+
+  it('`=` alone on its line owes a value, so a fence that starts the next is text', async () => {
+    await expectBehavior(script,
+      { input: { id: '13', op: 'equalsAloneFenced', from: 'c' } },
+      { output: { id: '13', 'ty': [{ str: 'Text', raw: 'Text' }], re: [{ str: 'interpolated 2', raw: 'RAW #{k}' }], to: 'c' } },
+    );
+  });
+
   it('a fence that starts any other line is a comment', async () => {
     await expectBehavior(script,
       { input: { id: '7', op: 'comment', from: 'c' } },
@@ -178,6 +214,18 @@ describe('fenced text — runtime', () => {
 });
 
 describe('fenced text — compile errors', () => {
+  it('a blank line between a name and `=` alone on its line', () => {
+    expect(() => compileSource(`
+      @go = {
+        x
+
+        =
+        5
+        return x
+      }
+    `)).toThrow();
+  });
+
   it('text on the opening fence\'s line', () => {
     expect(() => compileSource(`
       @f = {

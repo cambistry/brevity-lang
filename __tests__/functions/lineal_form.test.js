@@ -381,13 +381,13 @@ describe('lineal function — compile errors', () => {
     `)).toThrow(/'return' cannot be the right-hand side of '='/);
   });
 
-  it("lineal params without leading '=' is a parse error", () => {
+  it('a name, then params on the next lines, then `=` alone, is no function', () => {
     expect(() => compileSource(`
       double
         n Integer
         =
         return result: (n * 2)
-    `)).toThrow(/Unexpected token at top level: EQUALS/);
+    `)).toThrow();
   });
 });
 

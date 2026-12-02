@@ -507,8 +507,12 @@ export function tokenize(source) {
       continue;
     }
 
-    // Equals
+    // Equals. One alone on its line joins the line before it (\`x\` / \`=\` is \`x =\`), and so owes
+    // a value on the next, as \`x =\` at a line's end does.
     if (source[i] === '=') {
+      let e = i + 1;
+      while (source[e] === ' ' || source[e] === '\t' || source[e] === '\r') e++;
+      if (tokens[tokens.length - 1]?.type === 'NEWLINE' && (e >= source.length || source[e] === '\n')) tokens.pop();
       emit({ type: 'EQUALS' });
       i++;
       continue;

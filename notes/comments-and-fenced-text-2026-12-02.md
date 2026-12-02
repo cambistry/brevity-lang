@@ -29,8 +29,8 @@ A louder block comment.
   starts a line opens a block comment. A `-` comment closes on a `-` fence of exactly its
   opener's length; an `=` comment on any `=` fence. The same rule as fenced text, below.
 - These are the only comments. `//` and `--` are not comment forms, and there is no `/* */`.
-- There is no stitch. A line holding only `\` is not a blank line, so it does not end a lineal
-  body: it stands in wherever a stitch held one open.
+- There is no stitch. A line holding only `\` is not a blank line; it stands in wherever a stitch
+  held one open.
 
 A multi-line comment cannot start mid-line. Every line is wholly code or wholly comment, apart
 from `\` tails and `\\ … \\`.
@@ -71,16 +71,26 @@ Both kinds:
 
 - A fence that does not start its line is text: `doc = ---`, `f(---`.
 - A fence that starts a line is text when the line before ends in an operator that owes a value
-  (the lines the parser already continues: `a +` then `b`), or in an `=` that isn't alone on its
-  line. Everywhere else it is a comment.
+  (the lines the parser already continues: `a +` then `b`), or in an `=`. Everywhere else it is
+  a comment.
 
 ### `=` owes a value
 
 `x =` at the end of a line owes a value on the next line, as a line ending in an operator does:
-`also =` then a fence is text. `x` then `=` alone on the next line opens the lineal form, so a
-fence after it is a comment. This settles a conflict: `x =` then a line break used to open a
-lineal body. The lineal syntax is to change; once it has, `x` then `=` on its own line owes a value
-too (ticket `x-then-newline-equals-should-expect-a-value`).
+`also =` then a fence is text. An `=` alone on its line joins the line before it, so `x` then
+`=` is `x =`, and owes a value on the next line too:
+
+```brevity
+str
+=
+=========
+interpolated #{text}
+=========
+```
+
+A blank line between the name and the `=` breaks the join, and the `=` is a parse error.
+(`x =` then a line break, and `x` / `=`, once opened lineal bodies; a lineal body opens with
+`-->`, notes/lineal-bodies-2026-12-02.md.)
 - Inside brackets a line break separates items and owes nothing, so a fence that starts a line
   there is a comment. A text argument opens on the bracket's line.
 

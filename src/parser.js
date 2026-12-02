@@ -5037,17 +5037,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       negated = true;
     }
     const targetType = parseType();
-    let lineal = false;
-    if (peek().type === 'EQUALS') {
-      take(); // '='
-    } else if (peek().type === 'NEWLINE') {
-      skipNewlines();
-      if (peek().type !== 'EQUALS') throw new Error(`Expected '=' after 'as ${negated ? '!' : ''}${targetType}'`);
-      take(); // '='
-      lineal = true;
-    } else {
-      throw new Error(`Expected '=' after 'as ${negated ? '!' : ''}${targetType}'`);
-    }
+    if (peek().type !== 'EQUALS') throw new Error(`Expected '=' after 'as ${negated ? '!' : ''}${targetType}'`);
+    take(); // '='
     skipNewlines();
     // In a type's block, a function of the type's value: `as T = (text) -> …`.
     if (inTypeBlock) {
@@ -5055,16 +5046,10 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       if (fn?.type !== 'Function') throw new Error(`'as ${targetType}' in a type's block is a function of the type's value: write 'as ${targetType} = (v) -> …'`);
       return AST.asClause(targetType, negated, fn);
     }
-    // The clause is a function of no params: `as T = () -> expr`, or, lineal,
-    // a body that returns the value (`=` on its own line, then `return expr`).
-    if (lineal) {
-      if (!isReturnKw()) throw new Error(`Expected 'return' in a lineal 'as' clause body`);
-      take(); // return
-    } else {
-      expect('LPAREN');
-      expect('RPAREN');
-      expect('->');
-    }
+    // The clause is a function of no params: `as T = () -> expr`.
+    expect('LPAREN');
+    expect('RPAREN');
+    expect('->');
     const expr = parseExpr();
     return AST.asClause(targetType, negated, expr);
   }
