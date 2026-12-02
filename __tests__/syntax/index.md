@@ -17,7 +17,8 @@ fn = (a) { a * zed \\ inline \\ }
 `\` followed by anything else is a compile error.
 
 A fence is a line of nothing but `-` or nothing but `=`, three or more. One that starts a
-line opens a block comment:
+line opens a block comment, unless the line before owes a value: then, as anywhere a value
+is expected, it is fenced text ([Core Types](../core_types/index.md)).
 
 ```brevity
 ---

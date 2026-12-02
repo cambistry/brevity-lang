@@ -44,6 +44,9 @@ Lineal public handler:
   return :sum
 ```
 
+The lineal form opens with `=` alone on the line after the name. An `=` at the end of the
+name's line owes a value on the next line instead: `n Integer =` then `40 + 2`.
+
 ## Tested Behavior
 
 - Public handlers form the actor's message surface.

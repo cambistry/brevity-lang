@@ -1447,6 +1447,15 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     return args;
   }
 
+  // A namespace function's args (\`Text.size(t)\`): positional, one or more, laid out as any
+  // call's.
+  function parseNamespaceArgs(name) {
+    const args = parseCallArgs();
+    if (args.at(-1)?.type === 'NamedArgsBag') throw new Error(`'${name}' takes no named args`);
+    if (!args.length) throw new Error(`'${name}' takes at least one arg`);
+    return args;
+  }
+
   function parseSendArgs() {
     expect('LPAREN');
     const _prevBare = bareFuncAllowed;
@@ -3242,10 +3251,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         throw new Error(`Cannot call mutating method '.${cleanMethod}!' on read-only parameter '${result.name}'`);
       }
       if (result.type === 'Identifier' && result.name === 'Text' && !isBang && TEXT_METHODS.has(cleanMethod) && peek().type === 'LPAREN') {
-        expect('LPAREN');
-        const args = [parseExpr()];
-        while (peek().type === 'COMMA') { consume(); args.push(parseExpr()); }
-        expect('RPAREN');
+        const args = parseNamespaceArgs(`${result.name}.${cleanMethod}`);
         const [minArgs, maxArgs] = TEXT_METHODS.get(cleanMethod).arity;
         if (args.length < minArgs || args.length > maxArgs) {
           throw new Error(`'${cleanMethod}' takes ${minArgs === maxArgs ? minArgs : `${minArgs} to ${maxArgs}`} arguments, got ${args.length}`);
@@ -3255,18 +3261,12 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       } else if (result.type === 'Identifier' && result.name === 'Object' && !isBang && OBJECT_METHODS.has(cleanMethod) && peek().type === 'LPAREN') {
         // `Object.has(o, k)`: Object's functions (src/text_methods.js OBJECT_METHODS). Another
         // name is refused as any namespace's is (src/names.js).
-        expect('LPAREN');
-        const args = [parseExpr()];
-        while (peek().type === 'COMMA') { consume(); args.push(parseExpr()); }
-        expect('RPAREN');
+        const args = parseNamespaceArgs(`${result.name}.${cleanMethod}`);
         const [minArgs, maxArgs] = OBJECT_METHODS.get(cleanMethod).arity;
         if (args.length < minArgs || args.length > maxArgs) throw new Error(`'Object.${cleanMethod}' takes ${minArgs === maxArgs ? minArgs : `${minArgs} to ${maxArgs}`} arguments, got ${args.length}`);
         result = AST.objectMethodExpr(cleanMethod, args);
       } else if (result.type === 'Identifier' && result.name === 'Blob' && !isBang && BLOB_METHODS.has(cleanMethod) && peek().type === 'LPAREN') {
-        expect('LPAREN');
-        const args = [parseExpr()];
-        while (peek().type === 'COMMA') { consume(); args.push(parseExpr()); }
-        expect('RPAREN');
+        const args = parseNamespaceArgs(`${result.name}.${cleanMethod}`);
         result = AST.blobMethodExpr(cleanMethod, args);
       } else if (result.type === 'Identifier' && result.name === 'List' && !isBang && cleanMethod === 'sort' && peek().type === 'LPAREN') {
         // `List.sort(xs)`, natural order; with a function, by it: a key (one param)
@@ -3284,10 +3284,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       } else if (result.type === 'Identifier' && result.name === 'List' && !isBang && LIST_FUNCTIONS.has(cleanMethod) && peek().type === 'LPAREN') {
         result = parseListFunction(cleanMethod);
       } else if (result.type === 'Identifier' && result.name === 'List' && !isBang && LIST_METHODS.has(cleanMethod) && peek().type === 'LPAREN') {
-        expect('LPAREN');
-        const args = [parseExpr()];
-        while (peek().type === 'COMMA') { consume(); args.push(parseExpr()); }
-        expect('RPAREN');
+        const args = parseNamespaceArgs(`${result.name}.${cleanMethod}`);
         result = AST.listMethodExpr(cleanMethod, args);
       } else if (result.type === 'RefRead' && refType(result.name)?.startsWith('List') && LIST_METHODS.has(cleanMethod)) {
         assertBangValidRef('List', cleanMethod, isBang, LIST_METHODS);
@@ -3340,10 +3337,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           // 0-arity constant: Math.pi, Math.e
           result = AST.mathMethodExpr(cleanMethod, []);
         } else {
-          expect('LPAREN');
-          const args = [parseExpr()];
-          while (peek().type === 'COMMA') { consume(); args.push(parseExpr()); }
-          expect('RPAREN');
+          const args = parseNamespaceArgs(`${result.name}.${cleanMethod}`);
           result = AST.mathMethodExpr(cleanMethod, args);
         }
       } else if (result.type === 'RefRead' && MATH_METHODS.has(cleanMethod)) {

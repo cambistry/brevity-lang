@@ -152,6 +152,115 @@ function parseDomChildren(source, startIdx, parentTag) {
   return null;
 }
 
+// The body of a double-quoted string, or of `=` fenced text: escapes and `#{expr}`. From `i` to
+// the closing `"` (`quoted`) or to `end`. Returns the parts, whether any interpolates, and where
+// it stopped.
+function scanInterpolated(source, i, end, quoted) {
+  const parts = [];
+  let textBuf = '';
+  let hasInterp = false;
+  const flushText = () => {
+    if (textBuf !== '') { parts.push({ kind: 'text', value: textBuf }); textBuf = ''; }
+  };
+  while (i < end && !(quoted && source[i] === '"')) {
+    // In fenced text, `\` before a line break joins the lines.
+    if (!quoted && source[i] === '\\' && source[i + 1] === '\n') { i += 2; continue; }
+    if (source[i] === '\\') {
+      i++;
+      if (i >= end) throw new Error(quoted ? 'Unterminated string literal' : 'A `\\` ends the fenced text');
+      const esc = source[i];
+      if (esc === 'n') { textBuf += '\n'; i++; }
+      else if (esc === 't') { textBuf += '\t'; i++; }
+      else if (esc === 'r') { textBuf += '\r'; i++; }
+      else if (esc === '"') { textBuf += '"'; i++; }
+      else if (esc === "'") { textBuf += "'"; i++; }
+      else if (esc === '\\') { textBuf += '\\'; i++; }
+      else if (esc === '#') {
+        // \# is valid only when immediately followed by { — it escapes
+        // the interpolation marker. \# anywhere else is an error.
+        if (source[i + 1] !== '{') {
+          throw new Error('Invalid escape "\\#" in string literal: must be followed by "{" (use "\\#{" to suppress interpolation)');
+        }
+        textBuf += '#';
+        i++;
+        // Leave '{' to be consumed as a literal text char on the next pass.
+      }
+      else if (esc === 'u') {
+        if (source[i + 1] !== '{') {
+          throw new Error('Invalid escape "\\u": must be followed by "{XXXX}" hex code point');
+        }
+        let j = i + 2;
+        let hex = '';
+        while (j < source.length && /[0-9a-fA-F]/.test(source[j])) { hex += source[j]; j++; }
+        if (hex.length === 0) throw new Error('Invalid escape "\\u{}": empty hex code point');
+        if (source[j] !== '}') throw new Error('Invalid escape "\\u{…}": expected closing "}"');
+        const code = parseInt(hex, 16);
+        if (code > 0x10FFFF) throw new Error(`Invalid escape "\\u{${hex}}": code point out of range`);
+        textBuf += String.fromCodePoint(code);
+        i = j + 1;
+      }
+      else if (esc === 'x') {
+        const h1 = source[i + 1];
+        const h2 = source[i + 2];
+        if (!h1 || !h2 || !/[0-9a-fA-F]/.test(h1) || !/[0-9a-fA-F]/.test(h2)) {
+          throw new Error('Invalid escape "\\x": expected two hex digits');
+        }
+        textBuf += String.fromCharCode(parseInt(h1 + h2, 16));
+        i += 3;
+      }
+      else {
+        throw new Error(`Invalid escape sequence "\\${esc}" in string literal`);
+      }
+    } else if (source[i] === '#' && source[i + 1] === '{') {
+      hasInterp = true;
+      flushText();
+      i += 2; // consume #{
+      const exprStart = i;
+      let depth = 1;
+      while (i < source.length && depth > 0) {
+        const ch = source[i];
+        if (ch === '"') {
+          // Skip a nested double-quoted string (respects \" escapes)
+          i++;
+          while (i < source.length && source[i] !== '"') {
+            if (source[i] === '\\' && i + 1 < source.length) i += 2;
+            else i++;
+          }
+          if (i < source.length) i++;
+        } else if (ch === "'") {
+          // Skip a nested single-quoted string (raw, '' = literal ')
+          i++;
+          while (i < source.length) {
+            if (source[i] === "'" && source[i + 1] === "'") { i += 2; continue; }
+            if (source[i] === "'") { i++; break; }
+            i++;
+          }
+        } else if (ch === '{') {
+          depth++; i++;
+        } else if (ch === '}') {
+          depth--;
+          if (depth === 0) break;
+          i++;
+        } else {
+          i++;
+        }
+      }
+      if (depth !== 0) throw new Error('Unterminated interpolation #{…} in string literal');
+      const exprSource = source.slice(exprStart, i);
+      i++; // consume closing }
+      parts.push({ kind: 'expr', source: exprSource });
+    } else {
+      textBuf += source[i++];
+    }
+  }
+  flushText();
+  return { parts, hasInterp, i };
+}
+
+const interpolatedToken = ({ parts, hasInterp }) => hasInterp
+  ? { type: 'INTERP_STRING', parts }
+  : { type: 'STRING', value: parts.length === 0 ? '' : parts[0].value };
+
 // A `.` glued to the end of a name marks a silent function (`sfn.`). Counts the
 // run of dots at `i`, just past a name: one dot not starting a member name is
 // the suffix; three are an ellipsis (`sfn...`, which absorbs the suffix); two or
@@ -179,21 +288,72 @@ export function tokenize(source) {
   };
   const emit = (tok) => { tok.line = lineAt(tokStart); tok.start = tokStart; tokens.push(tok); };
   let atLineStart = true;
-  // A fence is a line of nothing but `-` or nothing but `=`, three or more. One that starts a
-  // line opens a block comment. A `-` comment closes on a `-` fence of exactly its opener's
-  // length; an `=` comment on any `=` fence.
+  // A fence is a line of nothing but `-` or nothing but `=`, three or more. A fence where a
+  // value is expected opens text; one that starts a line anywhere else opens a block comment.
+  // Either closes on a fence of its kind: a `-` one of exactly its opener's length, an `=` one
+  // of any length.
   let fence = null; // in a block comment: { ch, length, line }
-  // The fence at `at`: its length and where its line ends, or null.
-  const fenceAt = (at) => {
+  // The run of three or more `-` or `=` at `at`: its character, length, where the run ends,
+  // and where its line ends if nothing else is on it (else -1). Null if there is none.
+  const fenceRun = (at) => {
     const ch = source[at];
     if (ch !== '-' && ch !== '=') return null;
     let j = at;
     while (j < source.length && source[j] === ch) j++;
+    if (j - at < 3) return null;
     let k = j;
     while (k < source.length && (source[k] === ' ' || source[k] === '\t' || source[k] === '\r')) k++;
-    return j - at >= 3 && (k >= source.length || source[k] === '\n') ? { ch, length: j - at, end: k } : null;
+    return { ch, length: j - at, runEnd: j, end: k >= source.length || source[k] === '\n' ? k : -1 };
   };
-
+  const fenceAt = (at) => { const f = fenceRun(at); return f && f.end >= 0 ? f : null; };
+  const closes = (f, open) => f && f.ch === open.ch && (f.ch === '=' || f.length === open.length);
+  // A line that ends in one of these continues on the next (the parser's \`takeOp\`), so a
+  // fence that starts the next line is the value it owes.
+  const OWING = new Set(['SET', 'UPDATE', 'POWER', 'STAR', 'SLASH', 'PERCENT', 'PLUS', 'MINUS', 'PIPE_FWD',
+    'EQ', 'NEQ', 'GT', 'LT', 'GTE', 'LTE', 'NULL_COALESCE']);
+  // An `=` that ends a line it doesn't stand alone on (`x =`) owes a value on the next line;
+  // the lexer drops the line break after it. One alone on its line opens a lineal form.
+  const equalsOwes = (k) => tokens[k]?.type === 'EQUALS' && k > 0 && !['NEWLINE', 'BLOCK_SEP', 'EQUALS'].includes(tokens[k - 1].type);
+  const owesValue = () => {
+    if (equalsOwes(tokens.length - 1)) return true;
+    let k = tokens.length - 1;
+    while (k >= 0 && tokens[k].type === 'NEWLINE') k--;
+    const t = tokens[k];
+    if (!t || k === tokens.length - 1) return false;
+    if (t.type === 'KEYWORD') return t.value === 'and' || t.value === 'or';
+    return OWING.has(t.type) && !t.alone && !t.aloneBeforeBrace;
+  };
+  // Fenced text, from its opening run: the text starts on the next line, and the closing fence
+  // is alone on its line. Its indentation is the baseline, taken from every line. A `-` fence is
+  // raw; an `=` fence has the double-quoted string's escapes and \`#{}\`. The final line break
+  // is not part of the text. Returns the token and where the closing fence's line ends.
+  const fencedText = (open) => {
+    const openLine = lineAt(tokStart);
+    if (open.end < 0) throw new Error(`Text on a fence's own line: fenced text starts on the line after its fence (line ${openLine})`);
+    const lines = [];
+    let at = open.end + 1;
+    for (;;) {
+      if (open.end >= source.length || at > source.length) throw new Error(`Unclosed fenced text: the '${open.ch.repeat(open.length)}' fence on line ${openLine} has no closing fence`);
+      let eol = source.indexOf('\n', at);
+      if (eol < 0) eol = source.length;
+      let ind = at;
+      while (ind < eol && (source[ind] === ' ' || source[ind] === '\t')) ind++;
+      const f = fenceAt(ind);
+      if (closes(f, open)) {
+        const base = source.slice(at, ind);
+        const text = lines.map(({ line, from }) => {
+          if (line.startsWith(base)) return line.slice(base.length);
+          if (/^[ \t\r]*$/.test(line)) return '';
+          throw new Error(`Fenced text is indented less than its closing fence (line ${lineAt(from)})`);
+        }).join('\n');
+        if (open.ch === '-') return { tok: { type: 'STRING', value: text }, end: f.end };
+        if (/\\$/.test(text)) throw new Error(`Fenced text can't end in '\\' (line ${lineAt(ind)})`);
+        return { tok: interpolatedToken(scanInterpolated(text, 0, text.length, false)), end: f.end };
+      }
+      lines.push({ line: source.slice(at, eol).replace(/\r$/, ''), from: at });
+      at = eol + 1;
+    }
+  };
   while (i < source.length) {
     tokStart = i;
     // ── Block comment: skip lines until a closing fence starts one ───────────
@@ -201,7 +361,7 @@ export function tokenize(source) {
       if (source[i] === '\n') { atLineStart = true; i++; continue; }
       if (source[i] === ' ' || source[i] === '\t') { i++; continue; }
       const f = atLineStart ? fenceAt(i) : null;
-      if (f && f.ch === fence.ch && (f.ch === '=' || f.length === fence.length)) {
+      if (closes(f, fence)) {
         fence = null;
         i = f.end;
         if (i < source.length && source[i] === '\n') i++;
@@ -229,7 +389,7 @@ export function tokenize(source) {
           break;
         }
       } else {
-        emit({ type: 'NEWLINE' });
+        if (!equalsOwes(tokens.length - 1)) emit({ type: 'NEWLINE' });
         i++;
       }
       atLineStart = true;
@@ -239,15 +399,22 @@ export function tokenize(source) {
     // ── Whitespace (does not clear atLineStart) ──────────────────────────────
     if (source[i] === ' ' || source[i] === '\t') { i++; continue; }
 
-    // ── A fence that starts a line opens a block comment ─────────────────────
-    if (atLineStart) {
-      const f = fenceAt(i);
-      if (f) {
-        fence = { ch: f.ch, length: f.length, line: lineAt(i) };
-        i = f.end;
-        if (i < source.length && source[i] === '\n') i++;
+    // ── A fence: text where a value is expected, else a block comment ────────
+    // One that doesn't start its line, or starts the line after one that owes a value, is text.
+    const run = fenceRun(i);
+    if (run) {
+      if (!atLineStart || owesValue()) {
+        const { tok, end } = fencedText(run);
+        emit(tok);
+        i = end;
+        atLineStart = false;
         continue;
       }
+      if (run.end < 0) throw new Error(`Text on a fence's own line: a block comment starts on the line after its fence (line ${lineAt(i)})`);
+      fence = { ch: run.ch, length: run.length, line: lineAt(i) };
+      i = run.end;
+      if (i < source.length && source[i] === '\n') i++;
+      continue;
     }
 
     // ── `\ ` comments to the end of the line; `\\ … \\` is an inline comment ──
@@ -275,110 +442,11 @@ export function tokenize(source) {
     // backslash escapes (\#{, \\, \", \', \n, \t, \r, \u{…}, \xXX).
     // Bare backslash before an unrecognised character is a compile error.
     if (source[i] === '"') {
-      i++; // opening "
-      const parts = [];
-      let textBuf = '';
-      let hasInterp = false;
-      const flushText = () => {
-        if (textBuf !== '') { parts.push({ kind: 'text', value: textBuf }); textBuf = ''; }
-      };
-      while (i < source.length && source[i] !== '"') {
-        if (source[i] === '\\') {
-          i++;
-          if (i >= source.length) throw new Error('Unterminated string literal');
-          const esc = source[i];
-          if (esc === 'n') { textBuf += '\n'; i++; }
-          else if (esc === 't') { textBuf += '\t'; i++; }
-          else if (esc === 'r') { textBuf += '\r'; i++; }
-          else if (esc === '"') { textBuf += '"'; i++; }
-          else if (esc === "'") { textBuf += "'"; i++; }
-          else if (esc === '\\') { textBuf += '\\'; i++; }
-          else if (esc === '#') {
-            // \# is valid only when immediately followed by { — it escapes
-            // the interpolation marker. \# anywhere else is an error.
-            if (source[i + 1] !== '{') {
-              throw new Error('Invalid escape "\\#" in string literal: must be followed by "{" (use "\\#{" to suppress interpolation)');
-            }
-            textBuf += '#';
-            i++;
-            // Leave '{' to be consumed as a literal text char on the next pass.
-          }
-          else if (esc === 'u') {
-            if (source[i + 1] !== '{') {
-              throw new Error('Invalid escape "\\u": must be followed by "{XXXX}" hex code point');
-            }
-            let j = i + 2;
-            let hex = '';
-            while (j < source.length && /[0-9a-fA-F]/.test(source[j])) { hex += source[j]; j++; }
-            if (hex.length === 0) throw new Error('Invalid escape "\\u{}": empty hex code point');
-            if (source[j] !== '}') throw new Error('Invalid escape "\\u{…}": expected closing "}"');
-            const code = parseInt(hex, 16);
-            if (code > 0x10FFFF) throw new Error(`Invalid escape "\\u{${hex}}": code point out of range`);
-            textBuf += String.fromCodePoint(code);
-            i = j + 1;
-          }
-          else if (esc === 'x') {
-            const h1 = source[i + 1];
-            const h2 = source[i + 2];
-            if (!h1 || !h2 || !/[0-9a-fA-F]/.test(h1) || !/[0-9a-fA-F]/.test(h2)) {
-              throw new Error('Invalid escape "\\x": expected two hex digits');
-            }
-            textBuf += String.fromCharCode(parseInt(h1 + h2, 16));
-            i += 3;
-          }
-          else {
-            throw new Error(`Invalid escape sequence "\\${esc}" in string literal`);
-          }
-        } else if (source[i] === '#' && source[i + 1] === '{') {
-          hasInterp = true;
-          flushText();
-          i += 2; // consume #{
-          const exprStart = i;
-          let depth = 1;
-          while (i < source.length && depth > 0) {
-            const ch = source[i];
-            if (ch === '"') {
-              // Skip a nested double-quoted string (respects \" escapes)
-              i++;
-              while (i < source.length && source[i] !== '"') {
-                if (source[i] === '\\' && i + 1 < source.length) i += 2;
-                else i++;
-              }
-              if (i < source.length) i++;
-            } else if (ch === "'") {
-              // Skip a nested single-quoted string (raw, '' = literal ')
-              i++;
-              while (i < source.length) {
-                if (source[i] === "'" && source[i + 1] === "'") { i += 2; continue; }
-                if (source[i] === "'") { i++; break; }
-                i++;
-              }
-            } else if (ch === '{') {
-              depth++; i++;
-            } else if (ch === '}') {
-              depth--;
-              if (depth === 0) break;
-              i++;
-            } else {
-              i++;
-            }
-          }
-          if (depth !== 0) throw new Error('Unterminated interpolation #{…} in string literal');
-          const exprSource = source.slice(exprStart, i);
-          i++; // consume closing }
-          parts.push({ kind: 'expr', source: exprSource });
-        } else {
-          textBuf += source[i++];
-        }
-      }
+      const scanned = scanInterpolated(source, i + 1, source.length, true);
+      i = scanned.i;
       if (i >= source.length) throw new Error('Unterminated string literal');
       i++; // closing "
-      flushText();
-      if (hasInterp) {
-        emit({ type: 'INTERP_STRING', parts });
-      } else {
-        emit({ type: 'STRING', value: parts.length === 0 ? '' : parts[0].value });
-      }
+      emit(interpolatedToken(scanned));
       continue;
     }
 

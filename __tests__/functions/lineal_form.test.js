@@ -375,6 +375,13 @@ describe('lineal function — compile errors', () => {
     `)).not.toThrow();
   });
 
+  it("'=' at the end of a name's line owes a value: it doesn't open the lineal form", () => {
+    expect(() => compileSource(`
+      @go =
+        return answer: "x"
+    `)).toThrow(/'return' cannot be the right-hand side of '='/);
+  });
+
   it("lineal params without leading '=' is a parse error", () => {
     expect(() => compileSource(`
       double

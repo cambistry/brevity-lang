@@ -19,7 +19,8 @@ describe('\\ line comments', () => {
 
   it('a comment after a function header is ignored', () => {
     const fns = functions(String.raw`
-      @hello = \ opens the function
+      @hello
+        = \ opens the function
         return answer: "world"
     `);
     expect(fns.map(f => f.name)).toEqual(['@hello']);

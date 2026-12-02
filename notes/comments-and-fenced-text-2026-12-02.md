@@ -71,7 +71,16 @@ Both kinds:
 
 - A fence that does not start its line is text: `doc = ---`, `f(---`.
 - A fence that starts a line is text when the line before ends in an operator that owes a value
-  (the lines the parser already continues: `a +` then `b`). Everywhere else it is a comment.
+  (the lines the parser already continues: `a +` then `b`), or in an `=` that isn't alone on its
+  line. Everywhere else it is a comment.
+
+### `=` owes a value
+
+`x =` at the end of a line owes a value on the next line, as a line ending in an operator does:
+`also =` then a fence is text. `x` then `=` alone on the next line opens the lineal form, so a
+fence after it is a comment. This settles a conflict: `x =` then a line break used to open a
+lineal body. The lineal syntax is to change; once it has, `x` then `=` on its own line owes a value
+too (ticket `x-then-newline-equals-should-expect-a-value`).
 - Inside brackets a line break separates items and owes nothing, so a fence that starts a line
   there is a comment. A text argument opens on the bracket's line.
 
