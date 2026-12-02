@@ -29,3 +29,9 @@ All targets: the create is a host request, like a message, so js, erlang and rus
 Done when: tests show a file with only a body runs when `use!`d (statement and expression) and not
 when `use`d, a second `use!` does nothing, an inner-scope `use!` creates on its first run; the
 language docs show it; the full suite is green.
+
+## Decision (the user, 2026-12-02)
+
+- Both forms: `use! X = "…"` and `use!("…")` as an expression. The note's "statement only" goes.
+- On the wire, `use!` is a one-way `{ op: '$use', to: <address> }`: no id, no reply. The host
+  creates the actor if it doesn't exist, and delivers nothing; the actor never sees it.
