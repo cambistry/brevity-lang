@@ -2,7 +2,7 @@ import { jest } from '@jest/globals';
 import { existsSync, rmSync } from 'fs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
-import { appOf, build } from '../../../opre/host.mjs';
+import { appOf, build, resolveActor } from '../../../opre/host.mjs';
 
 // `opre build <app>`: an app is a folder; its root actor, `main.bv`, builds to a hidden
 // folder beside it, one folder per source file.
@@ -44,5 +44,22 @@ describe('opre build — errors', () => {
 
   it('a use path names one actor', async () => {
     await expect(build(appOf('two-actors', { root }))).rejects.toThrow("'./twin' names 2 actors: twin.bv, twin.mjs");
+  });
+
+  it('a use path with an extension names a file that is there', () => {
+    expect(() => resolveActor('./gone.mjs', { from: join(root, 'exact'), appRoot: join(root, 'exact') }))
+      .toThrow("'./gone.mjs' names no actor: no gone.mjs");
+  });
+});
+
+// With its extension, a path names that file exactly, so actors of one name in several
+// languages sit side by side.
+describe('opre build — a use path with its extension', () => {
+  it('names that file, beside another language\'s', async () => {
+    rmSync(join(root, 'exact', '.opre-build'), { recursive: true, force: true });
+    const { deps } = await build(appOf('exact', { root }));
+    expect(deps).toEqual([{ path: './twin.mjs', file: join(root, 'exact', 'twin.mjs') }]);
+    expect(resolveActor('./twin.bv', { from: join(root, 'exact'), appRoot: join(root, 'exact') })).toBe(join(root, 'exact', 'twin.bv'));
+    expect(resolveActor('/twin.mjs', { from: join(root, 'exact'), appRoot: join(root, 'exact') })).toBe(join(root, 'exact', 'twin.mjs'));
   });
 });

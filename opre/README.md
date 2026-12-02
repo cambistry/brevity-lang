@@ -13,8 +13,10 @@ starts the root, sending it `start.` if it answers that.
 
 ## Actors beside the app
 
-A `use` path names an actor, not its file: `./x` and `../x` from the file that uses it, `/x`
-from the app's root. It is a `.bv` file or a `.mjs` module that is an opre actor:
+A `use` path names an actor: `./x` and `../x` from the file that uses it, `/x` from the app's
+root. Without an extension it's the one file of that name in a language opre loads, or a
+folder's `main`, and two of them is an error; with one (`./x.mjs`) it's that file exactly, so
+implementations in several languages can sit side by side. It is a `.bv` file or a `.mjs` module that is an opre actor:
 
 ```js
 export const document = { public: { env: [{ args: [{ name: 'Text', fallback: 'Text' }], re: ['Text'], writes: false }] } };

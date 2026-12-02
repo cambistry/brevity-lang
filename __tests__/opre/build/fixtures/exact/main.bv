@@ -1,0 +1,3 @@
+use Twin = "./twin.mjs"
+
+@ping = () -> "pong"

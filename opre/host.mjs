@@ -36,12 +36,17 @@ const isFilePath = (p) => p.startsWith('./') || p.startsWith('../') || p.startsW
 // (notes/file-and-dir-are-host-services-2026-11-29.md).
 const HOST_SERVICES = { File: FILE_DOCUMENT, Dir: DIR_DOCUMENT };
 
-// The one actor a path names: a file of that name in any language opre loads, or a
-// folder's `main`.
+// The one actor a path names. With a language opre loads as its extension (`./factory.bv`),
+// that file exactly, beside any other language's of the same name. Without one (`./factory`),
+// the file of that name in a language opre loads, or a folder's `main`; two is an error.
 export function resolveActor(path, { from, appRoot }) {
   const base = path.startsWith('/') ? join(appRoot, path.slice(1)) : resolve(from, path);
   const dir = dirname(base);
   const name = basename(base);
+  if (LOADERS.has(extname(name))) {
+    if (!isFile(base)) throw new Error(`'${path}' names no actor: no ${name}`);
+    return base;
+  }
   const found = [];
   if (isDir(dir)) {
     for (const f of readdirSync(dir)) {
