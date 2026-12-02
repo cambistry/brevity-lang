@@ -11,6 +11,9 @@ Design: `notes/a-file-actor-exists-from-its-first-message-2026-12-02.md`.
   included). A `use` names it and does nothing.
 - Loading the root is running the program. There is no start message.
 - The board's view is its root.
+- A file actor need not answer anything: its body may be all it is. The reachability rule
+  (`src/validate.js:1745`, decided 2026-11-26 in `eliminate-need-for-the-noop-hack`) applied only
+  to the file's actor, so it goes.
 
 ## Today
 
@@ -40,9 +43,11 @@ included (a root with `sub Clock.every(seconds: 60, immediate: true), …` at to
 - `view.bv` becomes `kanban/bv/main.bv`.
 - `@watch.`, `load!`, the view's `@start.` and the root's `start.` are gone, and opre names no
   start message.
-- A root needs no public or protected name. Default, unless the user decides otherwise: opre
-  tells `compile` the file is an app's root, and the reachability rule exempts it
-  (`src/validate.js:1745`); any other file keeps the rule.
+- The reachability rule is deleted. `__tests__/syntax/reachable.test.js`'s two error cases
+  become cases that compile, and a file of only private names or only `use` lines builds and runs
+  its body on js, erlang and rust. Both Rust (`src/codegen/rust/program.js:3515`) and Erlang
+  (`src/codegen/erlang/program.js:2481`) decide whether to build an actor by the same check: an
+  empty program there was the bug the rule came with.
 
 Find: every `@start.` and `@watch.` (`__tests__/opre/files/fixtures/app/main.bv`,
 `__tests__/opre/run/fixtures/app/main.bv`, `kanban/bv/__tests__/fixtures/terminal/main.bv`,
@@ -51,4 +56,4 @@ and the board tests that send them or rely on every actor existing at launch.
 
 Done when: an actor no message reaches is never created (a test), no actor and no host code uses
 a start message, the board runs with `node opre/opre.mjs run kanban/bv`, and the opre and board
-tests are green.
+tests are green, and so is the full suite (`npm run test`), for the compiler change.
