@@ -317,7 +317,7 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
         }
       }
       lines.push(`                re = Some(${genRustReBody(reply.fields, typeEnv, refNames)});`);
-      const ty = genRustTyBody(reply.fields, typeEnv, refNames);
+      const ty = genRustTyBody(reply.fields, typeEnv, refNames, 're.as_ref().unwrap()');
       if (ty) {
         lines.push(`                ty_re = Some(${ty});`);
       }

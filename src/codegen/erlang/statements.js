@@ -1529,7 +1529,9 @@ function genReplyNamedMap(ctx, named, typeEnv, sCtx) {
   return `#{${entries.join(', ')}}`;
 }
 
-function genTyBody(ctx, fields, typeEnv, sCtx) {
+// \`reply\`: the reply's value as code, when it's bound before the tag (\`Re\`), to tag a union
+// slot whose value is an expression.
+function genTyBody(ctx, fields, typeEnv, sCtx, reply = null) {
   // A self-return carries no tag: the parent that made this actor adds its class.
   if (fields[0]?.selfReturn) return null;
   const spread = fields.find(f => f.spread);
@@ -1548,22 +1550,24 @@ function genTyBody(ctx, fields, typeEnv, sCtx) {
   const readValue = (name) => ctx.stateVarNames.has(name) ? `get(${erlStateKey(ctx, name)})`
     : sCtx?.refVars?.has(name) ? `get(ref_${name})`
       : erlVarName(ssaResolve(name));
-  // A slot declared as a union or `Anything` is tagged from its value at runtime, so
-  // it needs a name to read; an expression with no name leaves the reply untagged.
-  const slotTag = (t, varName) => {
+  // A slot declared as a union or \`Anything\` is tagged from its value at runtime: read by
+  // its name, or, for an expression, from the reply when it's given.
+  const mixed = pos.length > 0 && named.length > 0;
+  const slotTag = (t, varName, inReply) => {
     if (!isDynamicTy(t)) return erlJson(erlTypeTag(ctx, t));
-    return varName ? erlTyOf(ctx, t, readValue(varName)) : null;
+    if (!varName) return reply && inReply ? erlTyOf(ctx, t, inReply) : null;
+    return erlTyOf(ctx, t, readValue(varName));
   };
 
   const posTypes = [];
-  for (const f of pos) {
+  for (const [i, f] of pos.entries()) {
     // A `self` slot is tagged with a bare `:`, "my class"; the parent fills it in.
     if (f.expr?.type === 'SelfValue') { posTypes.push(erlString(selfSlotTag(ctx.childStatePrefix ? { name: ctx.childStatePrefix } : null))); continue; }
     // A function value's tag, worked out by the front end (src/validate.js lowerFnRefReplies).
     if (f.wireTag !== undefined) { posTypes.push(erlJson(f.wireTag)); continue; }
     const t = f.typeEnc ?? (f.name ? typeEnv.get(f.name) : undefined) ?? inferType(f.expr || f.value, typeEnv);
     if (t === undefined) return null;
-    const tag = slotTag(t, f.name || (f.expr?.type === 'Identifier' ? f.expr.name : null));
+    const tag = slotTag(t, f.name || (f.expr?.type === 'Identifier' ? f.expr.name : null), reply && `lists:nth(${i + 1}, ${reply})`);
     if (tag === null) return null;
     posTypes.push(tag);
   }
@@ -1583,12 +1587,12 @@ function genTyBody(ctx, fields, typeEnv, sCtx) {
       t = f.typeEnc ?? (varName ? typeEnv.get(varName) : undefined) ?? inferType(f.value, typeEnv);
     }
     if (!key || t === undefined) return null;
-    const tag = slotTag(t, varName);
+    const tag = slotTag(t, varName, reply && (mixed ? `maps:get(${erlString(key)}, lists:last(${reply}))` : `maps:get(${erlString(key)}, ${reply})`));
     if (tag === null) return null;
     namedTypes.push(`${erlString(key)} => ${tag}`);
   }
 
-  if (pos.length > 0 && named.length > 0) {
+  if (mixed) {
     return `[${posTypes.join(', ')}, #{${namedTypes.join(', ')}}]`;
   } else if (pos.length > 0) {
     return `[${posTypes.join(', ')}]`;

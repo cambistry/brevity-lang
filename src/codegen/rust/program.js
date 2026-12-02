@@ -2129,6 +2129,10 @@ impl IntoValue for f64 {
 impl IntoValue for &str {
     fn into_value(self) -> Value { json!(self) }
 }
+// A text literal taken by reference (\`bv_val(&"a")\`, an operand compared with a Value).
+impl IntoValue for &&str {
+    fn into_value(self) -> Value { Value::String((*self).to_string()) }
+}
 impl IntoValue for String {
     fn into_value(self) -> Value { json!(self) }
 }

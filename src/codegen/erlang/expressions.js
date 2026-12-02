@@ -429,9 +429,10 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
   if (expr.type === 'BinaryExpr') {
     // Slice 11: `??` falls back from null to the right-hand side. Erlang
     // represents JSON null as the atom `null`; bind once to avoid double-eval.
+    // Each side is a value, a call's reply its one value, as for any operator.
     if (expr.op === '??') {
-      const lc = genExpr(ctx, expr.left, typeEnv, sCtx);
-      const rc = genExpr(ctx, expr.right, typeEnv, sCtx);
+      const lc = genExprScalar(ctx, expr.left, typeEnv, sCtx);
+      const rc = genExprScalar(ctx, expr.right, typeEnv, sCtx);
       return `(case ${lc} of null -> ${rc}; _Nc -> _Nc end)`;
     }
     let left = genExprScalar(ctx, expr.left, typeEnv, sCtx);

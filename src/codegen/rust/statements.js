@@ -932,7 +932,10 @@ function handleTypedAssign_Generic(s, typeEnv, fnDefs, I, lines) {
     val = convertFromValue(val, s.typeNameEnc);
   } else if ((s.value.type === 'StateVar' || s.value.type === 'RefRead' || s.value.type === 'DotAccessExpr') && rustType(s.typeNameEnc) !== 'Value') {
     val = convertFromValue(val, s.typeNameEnc);
-  } else if (s.value.type === 'ListMethodExpr' && /^bv_list_(first|last)\(/.test(val) && rustType(s.typeNameEnc) !== 'Value') {
+  } else if (s.value.type === 'BinaryExpr' && s.value.op === '??' && /^\(\{ let _l = /.test(val) && rustType(s.typeNameEnc) !== 'Value') {
+    // \`a ?? b\`: its value or its default, a Value either way.
+    val = convertFromValue(val, s.typeNameEnc);
+  } else if (s.value.type === 'ListMethodExpr' && /^bv_list_(first|last|at)\(/.test(val) && rustType(s.typeNameEnc) !== 'Value') {
     // A list's element (`List.first`, and `List.find`, which is `first` of a filter) is a Value.
     val = convertFromValue(val, s.typeNameEnc);
   } else if (/^self\.(state|refs)\.get\(/.test(val) && rustType(s.typeNameEnc) !== 'Value') {
@@ -3318,7 +3321,9 @@ function genRustReBody(fields, typeEnv, refNames) {
   }
 }
 
-function genRustTyBody(fields, typeEnv, refNames) {
+// \`reply\`: the reply's value as code, when it's set before the tag (\`re\`), to tag a union slot
+// whose value is an expression.
+function genRustTyBody(fields, typeEnv, refNames, reply = null) {
   // A self-return carries no tag: the parent that made this actor adds its class.
   if (fields[0]?.selfReturn) return null;
   const spread = fields.find(f => f.spread);
@@ -3331,22 +3336,24 @@ function genRustTyBody(fields, typeEnv, refNames) {
     ? `self.state.get("${stateKey(name)}").cloned().unwrap_or(Value::Null)`
     : refNames.has(name) ? `self.refs.get("${name}").cloned().unwrap_or(Value::Null)`
       : `bv_val(${rustSsaResolve(name)}.clone())`;
-  // A slot declared as a union or `Anything` is tagged from its value at runtime, so
-  // it needs a name to read; an expression with no name leaves the reply untagged.
-  const slotTag = (t, varName) => {
+  // A slot declared as a union or \`Anything\` is tagged from its value at runtime: read by
+  // its name, or, for an expression, from the reply when it's given.
+  const mixed = pos.length > 0 && named.length > 0;
+  const slotTag = (t, varName, inReply) => {
     if (!isDynamicTy(t)) return JSON.stringify(rustTypeTag(t));
-    return varName ? rustTyOf(t, readValue(varName)) : null;
+    if (!varName) return reply && inReply ? rustTyOf(t, inReply) : null;
+    return rustTyOf(t, readValue(varName));
   };
 
   const posTypes = [];
-  for (const f of pos) {
+  for (const [i, f] of pos.entries()) {
     // A `self` slot is tagged with a bare `@`, "my class"; the parent fills it in.
     if (f.expr?.type === 'SelfValue') { posTypes.push(JSON.stringify(selfSlotTag(G.ctx.childStatePrefix ? { name: G.ctx.childStatePrefix } : null))); continue; }
     // A function value's tag, worked out by the front end (src/validate.js lowerFnRefReplies).
     if (f.wireTag !== undefined) { posTypes.push(JSON.stringify(f.wireTag)); continue; }
     const t = f.typeEnc ?? (f.name ? typeEnv.get(f.name) : undefined) ?? inferType(f.expr, typeEnv);
     if (t === undefined) return null;
-    const tag = slotTag(t, f.name || (f.expr?.type === 'Identifier' ? f.expr.name : null));
+    const tag = slotTag(t, f.name || (f.expr?.type === 'Identifier' ? f.expr.name : null), reply && `${reply}[${i}].clone()`);
     if (tag === null) return null;
     posTypes.push(tag);
   }
@@ -3366,12 +3373,12 @@ function genRustTyBody(fields, typeEnv, refNames) {
       varName = (f.value?.type === 'Identifier' || f.value?.type === 'RefRead') ? f.value.name : null;
     }
     if (!key || t === undefined) return null;
-    const tag = slotTag(t, varName);
+    const tag = slotTag(t, varName, reply && (mixed ? `${reply}[${pos.length}][${JSON.stringify(key)}].clone()` : `${reply}[${JSON.stringify(key)}].clone()`));
     if (tag === null) return null;
     namedTypes.push(`"${key}": ${tag}`);
   }
 
-  if (pos.length > 0 && named.length > 0) return `json!([${posTypes.join(', ')}, {${namedTypes.join(', ')}}])`;
+  if (mixed) return `json!([${posTypes.join(', ')}, {${namedTypes.join(', ')}}])`;
   if (pos.length > 0) return `json!([${posTypes.join(', ')}])`;
   if (named.length > 0) return `json!({${namedTypes.join(', ')}})`;
   return null;

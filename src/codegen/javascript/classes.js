@@ -164,7 +164,7 @@ function genPublicFn(ctx, { name, params, body: rawBody, actorDef }, stateVarEnv
       // arg list \`[{k: t}]\` replies as \`{k: t}\`.
       if (!reply.fields.some(f => f.localObject)) tyLine = `\n        _ty_re = _ty != null ? ((t) => (Array.isArray(t) && t.length === 1 && t[0] !== null && typeof t[0] === 'object' && !Array.isArray(t[0]) ? t[0] : t))(_ty[0]) : undefined;`;
     } else {
-      const tyBody = genTyBody(ctx, reply.fields, typeEnv);
+      const tyBody = genTyBody(ctx, reply.fields, typeEnv, 're');
       if (tyBody !== null) {
         tyLine = `\n        _ty_re = ${tyBody};`;
       }

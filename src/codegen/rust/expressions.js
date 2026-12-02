@@ -448,11 +448,12 @@ function genRustExprBody(expr, typeEnv, eCtx) {
       const lType = exprTypeOf(expr.left);
       const rType = exprTypeOf(expr.right);
       if (lType === 'Text' || rType === 'Text' || lType === 'Blob' || rType === 'Blob' || lType === 'GraphemeText' || rType === 'GraphemeText') {
-        // Ensure Value operands (state reads) are extracted as strings, not formatted with quotes
+        // Ensure Value operands (state reads, \`a ?? b\`) are extracted as strings, not formatted
+        // with quotes
         const isValueExpr = (e) => (e.type === 'Identifier' && G.ctx.stateVarNames.has(e.name))
-          || e.type === 'StateVar' || e.type === 'RefRead';
-        const l = isValueExpr(expr.left) ? `${left}.as_str().unwrap_or("")` : left;
-        const r = isValueExpr(expr.right) ? `${right}.as_str().unwrap_or("")` : right;
+          || e.type === 'StateVar' || e.type === 'RefRead' || (e.type === 'BinaryExpr' && e.op === '??');
+        const l = isValueExpr(expr.left) ? `(${left}).as_str().unwrap_or("").to_string()` : left;
+        const r = isValueExpr(expr.right) ? `(${right}).as_str().unwrap_or("").to_string()` : right;
         return `format!("{}{}", ${l}, ${r})`;
       }
       // List + List → concat (synonym of List.concat). Both operands are Value::Array.

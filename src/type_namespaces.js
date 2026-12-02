@@ -10,8 +10,9 @@
 // It is reached through the type: `Item.bump(i)`, `:bump = Item`. On a cell of the
 // type, `i.label` is `Item.label(i)`, and `i.bump!` is `i <- Item.bump(i)` when the
 // entry takes the type first and returns it. On a plain value neither is a form.
+import { ownCallType } from './call_types.js';
 import { returnShapes, withTailReply } from './return_shapes.js';
-import { isFn, isList } from './type_enc.js';
+import { isFn, isList, ownNames } from './type_enc.js';
 import { inferType } from './type_infer.js';
 import { typeShown } from './type_shown.js';
 
@@ -511,26 +512,56 @@ export function lowerTypeNamespaces(program) {
       };
       // A name holding an actor this one didn't make: a dependency, or a value or cell
       // typed as an actor's class.
-      const heldActor = (name) => !actorVars.has(name) && (
+      // One typed with a class of this file is called as one made here is (\`classTyped\`).
+      const classOf = (name) => [values.get(name), cells.get(name)].map(e => (typeof e === 'string' && e.startsWith(':') && ownNames(e)?.length === 1 && actorNames.has(ownNames(e)[0]) ? ownNames(e)[0] : null)).find(Boolean) ?? null;
+      const classTyped = (name) => !actorVars.has(name) && classOf(name) !== null;
+      // The class of the actor a published cell of \`name\`'s class holds, by its declared type.
+      const memberClass = (name, member) => {
+        const owner = actors.find(a => a.name === (actorVars.get(name) ?? classOf(name)));
+        const decl = (owner?.stateVarDecls || []).find(d => d.name === `@${member}`);
+        const names = typeof decl?.typeNameEnc === 'string' && decl.typeNameEnc.startsWith(':') ? ownNames(decl.typeNameEnc) : null;
+        return names?.length === 1 ? actors.find(a => a.name === names[0]) ?? null : null;
+      };
+      const heldActor = (name) => !actorVars.has(name) && !classTyped(name) && (
         (dependencyNames.has(name) && !values.has(name) && !cells.has(name))
-        || [values.get(name), cells.get(name)].some(e => typeof e === 'string' && (e === 'Actor' || (e.startsWith(':') && actorNames.has(e.slice(1))))));
+        || [values.get(name), cells.get(name)].some(e => e === 'Actor'));
       const entryKey = (key, written) => {
         const k = inferType(key, values);
         if (k !== undefined && k !== 'Text' && k !== 'Anything') throw new Error(`'${written}': an actor's entry is named by its token, so its key is Text, and this is ${typeShown(k)}`);
         return key;
       };
+      // A call to one of the actor's own functions gives what it replies (\`mk()[1]\`).
       const encOf = (recv) => ((recv?.type === 'Identifier' || recv?.type === 'RefRead')
         ? (recv.type === 'RefRead' ? cells.get(recv.name) ?? values.get(recv.name) : values.get(recv.name) ?? cells.get(recv.name))
-        : inferType(recv, values));
+        : inferType(recv, values) ?? (recv?.type === 'FunctionCallExpr' && recv.callee?.type === 'Identifier' ? ownCallType(actor, recv.callee.name) : undefined));
       walk(body, (n, parent) => {
         if (n.type !== 'IndexExpr' || (n.expr === undefined && n.index === null && n.key === null)) return;
         const recv = n.object;
         const key = n.expr ?? (n.index !== null ? { type: 'IntLiteral', value: n.index } : { type: 'StringLiteral', value: n.key });
+        // \`self[k]\`: the actor's own entry, read by its \`@[…]\`.
+        if (recv?.type === 'SelfValue' && !(parent?.type === 'SubscribeCall' && parent.target === n)) {
+          if (!(actor.functions || []).some(f => f.name === '@at__')) throw new Error(`'${shownSubscript(n)}': this actor has no '@[…]'`);
+          replace(n, { type: 'FunctionCallExpr', callee: { type: 'Identifier', name: '@at__' }, args: [entryKey(key, shownSubscript(n))] });
+          return;
+        }
         // An actor reached by its address, a dependency or a value typed as an actor: its
         // entry's address is its own with the key's token after it, \`…:[k]\`, and a read
         // sends \`$get\` there (src/opre.js, \`entry\`).
         if (recv?.type === 'Identifier' && heldActor(recv.name) && !(parent?.type === 'SubscribeCall' && parent.target === n)) {
           replace(n, { type: 'DotCallExpr', object: recv, method: 'at__', args: [], entryKey: entryKey(key, shownSubscript(n)), entryOp: '$get' });
+          return;
+        }
+        // A member that holds an actor (\`d.c[k]\`, \`D\`'s \`@c\` a \`C\`): that actor's \`@[…]\`.
+        const memberCls = recv?.type === 'DotAccessExpr' && recv.object?.type === 'Identifier' ? memberClass(recv.object.name, recv.property) : null;
+        if (memberCls && !(parent?.type === 'SubscribeCall' && parent.target === n)) {
+          if (!(memberCls.functions || []).some(f => f.name === '@at__')) throw new Error(`'${shownSubscript(n)}': '${memberCls.name}' has no '@[…]'`);
+          replace(n, { type: 'DotCallExpr', object: recv, method: 'at__', args: [{ expr: entryKey(key, shownSubscript(n)), positional: true }] });
+          return;
+        }
+        if (recv?.type === 'Identifier' && classTyped(recv.name) && !(parent?.type === 'SubscribeCall' && parent.target === n)) {
+          const cls = actors.find(a => a.name === classOf(recv.name));
+          if (!(cls?.functions || []).some(f => f.name === '@at__')) throw new Error(`'${shownSubscript(n)}': '${classOf(recv.name)}' has no '@[…]'`);
+          replace(n, { type: 'DotCallExpr', object: recv, method: 'at__', args: [{ expr: entryKey(key, shownSubscript(n)), positional: true }] });
           return;
         }
         if (recv?.type === 'Identifier' && actorVars.has(recv.name) && !values.has(recv.name)) {
@@ -563,8 +594,9 @@ export function lowerTypeNamespaces(program) {
           const entry = spaceOfEnc(enc)?.entries.get('[]');
           if (!entry) throw new Error(`'${shownSubscript(n)}': '${shownOf(t)}' has no '[…]'`);
           replace(n, call(entry, [recv, key]));
-          // What a chain reads through it: `c[k].a`.
+          // What a chain reads through it: `c[k].a`; and what the call gives, as a reply.
           Object.defineProperty(n, 'entryGives', { value: givesType(entry), configurable: true, enumerable: false });
+          if (givesType(entry) !== undefined) n.resultTypeEnc = givesType(entry);
           return;
         }
         if (n.expr !== undefined) throw new Error(`'${shownSubscript(n)}': ${enc === undefined ? 'its receiver' : typeShown(enc)} has no '[]'`);

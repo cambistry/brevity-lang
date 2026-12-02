@@ -14,6 +14,12 @@ const BUILT_IN_METHODS = new Set(['TextMethodExpr', 'ListMethodExpr', 'BlobMetho
 
 const cellTypes = (actor) => new Map((actor.stateVarDecls || []).filter(d => d.name && d.typeNameEnc !== undefined).map(d => [d.name, d.typeNameEnc]));
 
+// The reply type of a call to the actor's own function \`name\`, when it has one.
+export function ownCallType(actor, name) {
+  const fns = (actor.functions || []).filter(f => f.name === name);
+  return fns.length === 1 ? soleReplyType(fns[0], cellTypes(actor)) : undefined;
+}
+
 // A function's reply type, when it has one return of one value with a known type.
 function soleReplyType(fn, scope) {
   if (fn.params?.some(p => p.rest)) return undefined;

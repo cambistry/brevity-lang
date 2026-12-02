@@ -792,7 +792,8 @@ function genPublicFnInner(ctx, fn, { skipTypeCheck = false, hasOverloads = false
       tyExpr = null;
     } else {
       replyExpr = genReplyBody(ctx, reply.fields, typeEnv, replyCtx);
-      tyExpr = genTyBody(ctx, reply.fields, typeEnv, replyCtx);
+      // Bound to \`Re\` before its tag (replyBlock below).
+      tyExpr = genTyBody(ctx, reply.fields, typeEnv, replyCtx, 'Re');
     }
   }
 
@@ -1421,7 +1422,7 @@ function genLambdaHandlerInner(ctx, lName, lVarName, fnNode, captures) {
     } else if (reply) {
       const replyCtx = { ...sCtx, stmtIdx: body.length };
       const replyExpr = genReplyBody(ctx, reply.fields, typeEnv, replyCtx);
-      const tyExpr = genTyBody(ctx, reply.fields, typeEnv, replyCtx);
+      const tyExpr = genTyBody(ctx, reply.fields, typeEnv, replyCtx, 'Re');
       lines.push(`${I}Re = ${replyExpr},`);
       lines.push(`${I}{ok, Re, ${tyExpr || 'null'}}`);
     } else if (returnNode) {

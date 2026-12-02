@@ -3175,21 +3175,25 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     }
     // Subscript: `expr[k]`, the `[` glued to expr. A literal number or text reads an
     // Object's part; any other key is an expression, read by the receiver's `[]`
-    // (src/type_namespaces.js; notes/bracket-access-2026-11-30.md).
-    while (peek().type === 'LBRACKET' && !peek().spaced) {
-      consume(); // [
-      const literal = (peek().type === 'NUMBER' || peek().type === 'STRING') && tokens[pos + 1]?.type === 'RBRACKET';
-      if (literal) {
-        const keyTok = take();
-        expect('RBRACKET');
-        result = keyTok.type === 'NUMBER' ? AST.indexExpr(result, { index: keyTok.value }) : AST.indexExpr(result, { key: keyTok.value });
-      } else {
-        if (peek().type === 'RBRACKET') throw new Error(`Expected a key in '[…]'`);
-        const key = parseExpr();
-        expect('RBRACKET');
-        result = { ...AST.indexExpr(result), expr: key };
+    // (src/type_namespaces.js; notes/bracket-access-2026-11-30.md). It follows a name, a
+    // call, a member or another subscript: `board[i].label`, `d.c["k"]`.
+    const subscripts = () => {
+      while (peek().type === 'LBRACKET' && !peek().spaced) {
+        consume(); // [
+        const literal = (peek().type === 'NUMBER' || peek().type === 'STRING') && tokens[pos + 1]?.type === 'RBRACKET';
+        if (literal) {
+          const keyTok = take();
+          expect('RBRACKET');
+          result = keyTok.type === 'NUMBER' ? AST.indexExpr(result, { index: keyTok.value }) : AST.indexExpr(result, { key: keyTok.value });
+        } else {
+          if (peek().type === 'RBRACKET') throw new Error(`Expected a key in '[…]'`);
+          const key = parseExpr();
+          expect('RBRACKET');
+          result = { ...AST.indexExpr(result), expr: key };
+        }
       }
-    }
+    };
+    subscripts();
     // Dot-call: expr.method(args), expr.method!(args), or dot-access: expr.property
     // A member may be named by a keyword (\`t.update!(…)\`, \`xs.reduce(…)\`): the lexer makes it a name.
     // `x.#name` / `x.@name` after a call (the lexer catches them after a name).
@@ -3322,6 +3326,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       } else {
         result = AST.dotAccessExpr(result, method);
       }
+      subscripts();
     }
     // `call...` — fire-and-forget. A call site never writes a silent name's dot:
     // the ellipsis stands for it. `sfn...` and `sfn(a)...` call `sfn.`,

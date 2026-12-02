@@ -3893,6 +3893,8 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     if (accepting.length === 1) checkClauseTypes(accepting[0], call, `'${name}()'`);
   };
   const checkMethodCallArgs = (call) => {
+    // An entry's read or write sends to its address, the key in it (\`entryKey\`): no args.
+    if (call.entryKey !== undefined) return;
     const obj = call.object;
     if (obj?.type !== 'Identifier' && obj?.type !== 'RefRead') return;
     const objName = obj.name;

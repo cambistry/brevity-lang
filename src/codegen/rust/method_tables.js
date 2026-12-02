@@ -244,7 +244,8 @@ export const RUST_LIST_METHODS = {
   'empty?':        ({ s }) => `bv_list_empty(&${s})`,
   'first':         ({ s }) => `bv_list_first(&${s})`,
   'last':          ({ s }) => `bv_list_last(&${s})`,
-  'at':            ({ s, genArg, intToUsize }) => `bv_list_at(&${s}, ${intToUsize(genArg(1))})`,
+  // The index may be a Value (another element, \`xs[xs[1]]\`): read as an Integer either way.
+  'at':            ({ s, genArg, intToUsize }) => `bv_list_at(&${s}, ${intToUsize(`bv_to_bigint(&bv_val(${genArg(1)}))`)})`,
   'slice':         ({ s, expr, genArg, intToUsize }) => {
     const start = intToUsize(genArg(1));
     if (expr.args[2]) {

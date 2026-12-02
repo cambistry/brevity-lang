@@ -1601,22 +1601,25 @@ export function genSendNew(ctx, args, to, node) {
   return `this.#sendNew(${payload ?? 'undefined'}, ${to}${sendTail(node, ty)})`;
 }
 
-export function genTyBody(ctx, fields, typeEnv) {
+// \`reply\`: the reply's value as code, when it's set before the tag (\`re\`), to tag a union slot
+// whose value is an expression.
+export function genTyBody(ctx, fields, typeEnv, reply = null) {
   // A self-return carries no tag: the parent that made this actor adds its class.
   if (fields[0]?.selfReturn) return null;
   const pos = fields.filter(f => f.positional);
   const named = fields.filter(f => !f.positional);
   const isFunctionType = t => t === 'Function' || isFn(t);
-  // A slot declared as a union or `Anything` is tagged from its value at runtime, so
-  // it needs a name to read; an expression with no name leaves the reply untagged.
-  const slotTag = (t, varName) => {
+  // A slot declared as a union or `Anything` is tagged from its value at runtime: read by
+  // its name, or, for an expression, from the reply when it's given.
+  const mixed = pos.length > 0 && named.length > 0;
+  const slotTag = (t, varName, inReply) => {
     if (!isDynamicTy(t)) return JSON.stringify(typeTag(ctx, t));
-    if (!varName) return null;
+    if (!varName) return reply && inReply ? jsTyOf(ctx, t, inReply) : null;
     const read = ctx.stateVarNames.has(varName) ? `this.#${stateKey(varName)}` : ssaResolve(ctx, varName);
     return jsTyOf(ctx, t, read);
   };
   const posTypes = [];
-  for (const f of pos) {
+  for (const [i, f] of pos.entries()) {
     // A `self` slot is tagged with a bare `:`, "my class"; the parent fills it in.
     if (f.expr?.type === 'SelfValue') { posTypes.push(JSON.stringify(selfSlotTag(ctx.currentActor))); continue; }
     // A function value's tag, worked out by the front end (src/validate.js lowerFnRefReplies).
@@ -1625,7 +1628,7 @@ export function genTyBody(ctx, fields, typeEnv) {
     if (t === undefined) return null;
     // A function is tagged with its signature (typeTag), or `Function` when it has none.
     if (isFunctionType(t)) { posTypes.push(JSON.stringify(t === 'Function' ? 'Function' : typeTag(ctx, t))); continue; }
-    const tag = slotTag(t, f.name || (f.expr?.type === 'Identifier' ? f.expr.name : null));
+    const tag = slotTag(t, f.name || (f.expr?.type === 'Identifier' ? f.expr.name : null), reply && `${reply}[${i}]`);
     if (tag === null) return null;
     posTypes.push(tag);
   }
@@ -1643,11 +1646,11 @@ export function genTyBody(ctx, fields, typeEnv) {
     }
     if (t === undefined) return null;
     if (isFunctionType(t)) { namedTypes.push(`${JSON.stringify(key)}: ${JSON.stringify(t === 'Function' ? 'Function' : typeTag(ctx, t))}`); continue; }
-    const tag = slotTag(t, varName);
+    const tag = slotTag(t, varName, reply && (mixed ? `${reply}[${reply}.length - 1][${JSON.stringify(key)}]` : `${reply}[${JSON.stringify(key)}]`));
     if (tag === null) return null;
     namedTypes.push(`${JSON.stringify(key)}: ${tag}`);
   }
-  if (pos.length > 0 && named.length > 0) {
+  if (mixed) {
     return `[${posTypes.join(', ')}, { ${namedTypes.join(', ')} }]`;
   } else if (pos.length > 0) {
     return `[${posTypes.join(', ')}]`;
