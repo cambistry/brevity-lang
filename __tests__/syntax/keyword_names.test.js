@@ -111,13 +111,12 @@ u *Integer = 0
   });
 });
 
-// Run on every target: one ordinary keyword (`over`), those naming an intrinsic or a codegen
-// handler (`set`, `update`, `new`, `as`), the value keywords (`true`, `false`, `null`, `self`)
-// and the scope keywords (`class`, `base`, `super`). Every part of the fixture that names them
-// is built from this one list, so a keyword added to it is run everywhere (an exception, for
-// this test, to writing each step out: the point is that the source follows the list). Each
-// keyword's `@kw` adds its place in the list, 1 on, to its arg; `C`'s adds 101 on.
-const RUN = ['over', 'set', 'update', 'new', 'as', 'true', 'false', 'null', 'self', 'class', 'base', 'super'];
+// Run on every target, for every keyword in the lexer's list (src/lexer.js KEYWORDS), so one
+// added there is run here too. Every part of the fixture that names them is built from the
+// list (an exception, for this test, to writing each step out: the point is that the source
+// follows the list). Each keyword's `@kw` adds its place in the list, 1 on, to its arg; `C`'s
+// adds 101 on.
+const RUN = keywords;
 const at = (kw) => RUN.indexOf(kw) + 1;
 const byKeyword = (value) => Object.fromEntries(RUN.map(kw => [kw, value(kw)]));
 
@@ -203,7 +202,7 @@ ${RUN.map(kw => `    @${kw} = (n Integer) -> n + ${at(kw)}`).join('\n')}
       { input: { id: '1', op: '$get', to: ':count', from: 'c' } },
       { output: { id: '1', re: [7], ty: ['Integer'], to: 'c', from: ':count' } },
       { input: { id: '2', op: [[1], 'update'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '2', re: [4], ty: ['Integer'], to: 'c' } },
+      { output: { id: '2', re: [1 + at('update')], ty: ['Integer'], to: 'c' } },
     );
   });
 
