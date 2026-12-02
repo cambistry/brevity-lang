@@ -3093,6 +3093,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         const _prevBare = bareFuncAllowed;
         bareFuncAllowed = true;
         const inner = parseExpr();
+        // \`(x as T)\`: the \`as\` is the grouped value's.
+        if (isTypeAttestation()) inner.attestedAs = consumeTypeAttestation();
         bareFuncAllowed = _prevBare;
         expect('RPAREN');
         if (peek().type === 'QUESTION') {
@@ -3657,7 +3659,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     return boolIf('not', operand, AST.boolLiteral(false), AST.boolLiteral(true));
   }
 
-  function parseValueExpr() {
+  // \`asHere\`: an \`as\` after the operand is its own (the right of a \`??\`).
+  function parseValueExpr(asHere = false) {
     let left = parseAddExpr();
     // >> prepend operator. Right-associative; checked before CMP_OPS so the
     // GT GT pair isn't mis-parsed as comparison `>` followed by an unexpected
@@ -3671,11 +3674,20 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       const tok = takeOp();
       left = AST.binaryExpr(CMP_OPS.get(tok.type), left, parseAddExpr());
     }
+    // \`as\` binds tighter than \`??\`, looser than arithmetic and comparison: \`a + b as T ?? d\` is
+    // \`((a + b) as T) ?? d\`, coerce then default. With no \`??\` after it, a whole value's \`as\`
+    // is its statement's (a bind, a return), left for it to read.
+    if (isTypeAttestation()) {
+      const at = pos;
+      const t = consumeTypeAttestation();
+      if (asHere || peek().type === 'NULL_COALESCE') left.attestedAs = t;
+      else pos = at;
+    }
     // Slice 11 of types-implementation-plan-2026-04-27: `??` fallback.
     // Right-associative — `a ?? b ?? c` is `a ?? (b ?? c)`.
     if (peek().type === 'NULL_COALESCE') {
       takeOp();
-      left = AST.binaryExpr('??', left, parseValueExpr());
+      left = AST.binaryExpr('??', left, parseValueExpr(true));
     }
     return left;
   }

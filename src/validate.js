@@ -524,6 +524,14 @@ function hoistArgAs(ast) {
             }
           }
         }
+        // An operand with its own \`as\` (\`(x as T) ?? y\`, \`x as T ?? y\`), bound first as an arg is.
+        if (n.type === 'BinaryExpr' || n.type === 'UnaryExpr') {
+          for (const k of ['left', 'right', 'operand']) {
+            if (n[k]?.attestedAsEnc === undefined) continue;
+            const { attestedAsEnc: t, attestedAs: _, ...value } = n[k];
+            n[k] = bind(pre, value, t);
+          }
+        }
         // A type's construction takes its args as a call does: `T(n: k as Integer)`.
         if (n.type === 'FunctionCallExpr' || n.type === 'TypeConstruction') {
           const args = n.args || [];

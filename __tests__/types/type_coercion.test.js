@@ -1,4 +1,5 @@
 import { createActor, expectActorBehavior, expectBehavior, compileSource } from '../helpers.js';
+import { extract } from '../../index.js';
 
 describe('type coercion — runtime', () => {
   const script = `
@@ -763,6 +764,63 @@ describe('type coercion — compile errors when the document lacks the as type',
 // ── `as` renders or fails ───────────────────────────────────────────────────
 // A failed `as` ends the enclosing call with an `ex` naming both types, and no
 // later code sees the value.
+
+// `as` binds tighter than `??` and looser than arithmetic and comparison: `a as T? ?? d`
+// coerces, then defaults; `(a as T)` is a value anywhere; `d ?? a as T` coerces `a`.
+describe('as — then ??', () => {
+  const script = `
+    @bare = (a Anything, d Text) {
+      x Text = a as Text? ?? d
+      return x
+    }
+    @grouped = (a Anything, d Text) {
+      x Text = (a as Text?) ?? d
+      return x
+    }
+    @right = (t Text?, a Anything) {
+      x Text = t ?? a as Text
+      return x
+    }
+  `;
+
+  it('a value as a nullable type, then its default', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[null, 'd'], 'bare'], ty: [['null', 'Text']], from: 'c' } },
+      { output: { id: '1', re: ['d'], ty: ['Text'], to: 'c' } },
+      { input: { id: '2', op: [['a', 'd'], 'bare'], ty: [['Text', 'Text']], from: 'c' } },
+      { output: { id: '2', re: ['a'], ty: ['Text'], to: 'c' } },
+      { input: { id: '3', op: [[7, 'd'], 'bare'], ty: [['Integer', 'Text']], from: 'c' } },
+      { output: { id: '3', ex: { bare: 'as Text | null: got Integer' }, to: 'c' } },
+    );
+  });
+
+  it('in parens', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[null, 'd'], 'grouped'], ty: [['null', 'Text']], from: 'c' } },
+      { output: { id: '1', re: ['d'], ty: ['Text'], to: 'c' } },
+      { input: { id: '2', op: [['a', 'd'], 'grouped'], ty: [['Text', 'Text']], from: 'c' } },
+      { output: { id: '2', re: ['a'], ty: ['Text'], to: 'c' } },
+    );
+  });
+
+  it('on the right of ??, the default\'s', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[null, 'b'], 'right'], ty: [['null', 'Text']], from: 'c' } },
+      { output: { id: '1', re: ['b'], ty: ['Text'], to: 'c' } },
+    );
+  });
+
+  it('groups as written: the operand before ?? is the one coerced', () => {
+    const { ast } = extract(`
+      @f = (a Anything, b Integer, d Integer) {
+        x Integer = a + b as Integer? ?? d
+        return x
+      }
+    `);
+    const fn = ast.actors[0].functions.find(f => f.name === '@f');
+    expect(fn.body[0].value).toMatchObject({ type: 'BinaryExpr', op: '??', left: { type: 'BinaryExpr', op: '+', attestedAsEnc: { '%or': ['Integer', null] } } });
+  });
+});
 
 describe('as — provably wrong is a compile error', () => {
   it.each([

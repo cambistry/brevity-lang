@@ -433,3 +433,4 @@ a-destructure-short-of-values-is-a-runtime-error
 a-union-with-a-tuple-after-a-bar-doesn-t-parse
 erlang-emits-a-coalesce-in-an-if-branch-raw
 fix-a-drop-test-fails-intermittently-in-a-full-board-run
+as-before-null-coalesce-and-in-parens
