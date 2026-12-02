@@ -43,6 +43,30 @@ columns = File[Lines]("../columns")
   lists[status] <- ls
 }
 
+-- A status's list without a card, written only if it held it. --
+drop! = (status Text, card Text) {
+  l Lines | null = lists[status]
+  held List[Text] = Lines.lines(l ?? Lines(""))
+  left List[Text] = List.concat(List.before(held, card), List.after(held, card))
+  if List.contains(held, card) { lists[status] <- Lines.from(left) }
+}
+
+-- A card out of every list that holds it, and into a status's list at a row of it. --
+@place! = (card Text, status Text, at Integer) {
+  ns List[Text] = lists.names
+  others List[Text] = List.filter(ns) (n) { n != status }
+  i *Integer = 0
+  repeat while i < List.size(others) {
+    drop!(List.at(others, i), card)
+    i <- i + 1
+  }
+  t Lines | null = lists[status]
+  there List[Text] = Lines.lines(t ?? Lines(""))
+  rest List[Text] = List.filter(there) (c) { c != card }
+  placed List[Text] = List.concat(List.concat(List.take(rest, at), [card]), List.from(rest, at))
+  lists[status] <- Lines.from(placed)
+}
+
 -- The columns file's lines, its comments (`#` to the line's end) dropped. --
 @columns = {
   all List[Text] = columns.lines

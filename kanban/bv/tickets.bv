@@ -65,6 +65,18 @@ all *List[Ticket] = []
   return t
 }
 
+-- Every ticket's slug, newest first; those of one day by slug. --
+@newest = {
+  held List[Ticket] = all
+  bySlug List[Ticket] = List.sort(held) (t Ticket) { t.slug }
+  ordered List[Ticket] = List.sort(bySlug) (a Ticket, b Ticket) { a.created > b.created }
+  slugs List[Text] = List.map(ordered) (t) { t.slug }
+  return slugs
+}
+
+-- How many times its tickets have been read: what a view of them subscribes to. --
+@changes *Integer = 0
+
 -- Reads every ticket again. --
 reload! = (ns List[Text]) {
   all <- List.map(ns) (n) {
@@ -72,6 +84,7 @@ reload! = (ns List[Text]) {
     t Ticket = ticketFrom(slug)
     t
   }
+  @changes <- @changes + 1
 }
 @load! = {
   ns List[Text] = tickets.names

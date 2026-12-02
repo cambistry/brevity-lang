@@ -14,7 +14,7 @@ mkdirSync(app, { recursive: true });
 mkdirSync(tickets, { recursive: true });
 mkdirSync(join(root, '.kanban', 'lists'), { recursive: true });
 writeFileSync(join(root, 'kanban', 'columns'), '');
-for (const f of ['main.bv', 'tickets.bv', 'lists.bv']) cpSync(join(bv, f), join(app, f));
+for (const f of ['main.bv', 'tickets.bv', 'lists.bv', 'board.bv']) cpSync(join(bv, f), join(app, f));
 writeFileSync(join(tickets, 'alpha.md'), '---\ncreated: 2026-11-30\n---\n# Alpha\n\nThe first.\n');
 writeFileSync(join(tickets, 'beta.md'), '# Beta\n');
 
@@ -43,6 +43,11 @@ describe('the board\'s tickets', () => {
       ty: ['List[Ticket]'],
       to: 'c',
     });
+  });
+
+  it('lists every slug newest first, those of one day by slug', async () => {
+    expect(await host.send(main, { id: '1', op: 'newest', to: './tickets', from: 'c' }))
+      .toEqual({ id: '1', re: [['alpha', 'beta']], ty: ['List[Text]'], to: 'c' });
   });
 
   it('reads a ticket\'s body, without its front matter', async () => {

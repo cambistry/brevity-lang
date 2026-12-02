@@ -13,7 +13,7 @@ const lists = join(root, '.kanban', 'lists');
 mkdirSync(app, { recursive: true });
 mkdirSync(lists, { recursive: true });
 mkdirSync(join(root, '.kanban', 'tickets'), { recursive: true });
-for (const f of ['main.bv', 'tickets.bv', 'lists.bv']) cpSync(join(bv, f), join(app, f));
+for (const f of ['main.bv', 'tickets.bv', 'lists.bv', 'board.bv']) cpSync(join(bv, f), join(app, f));
 writeFileSync(join(root, 'kanban', 'columns'), '# status-slug  Column name\ninbox   Inbox\n\ntodo    To Do   # next\n');
 writeFileSync(join(lists, 'inbox'), 'alpha\n\nbeta\n');
 writeFileSync(join(lists, 'todo'), '');
@@ -54,6 +54,21 @@ describe('the board\'s lists', () => {
     expect(await host.send(main, { id: '3', op: [['inbox', []], 'set_cards!'], ty: [['Text', 'List[Text]']], to: './lists', from: 'c' }))
       .toEqual({ id: '3', re: ['#<:>'], ty: ['*'], to: 'c' });
     expect(readFileSync(join(lists, 'inbox'), 'utf8')).toBe('');
+  });
+
+  it('place takes a card out of every list that holds it, and puts it in a status\'s list at a row', async () => {
+    writeFileSync(join(lists, 'inbox'), 'alpha\nbeta\n');
+    writeFileSync(join(lists, 'todo'), 'gamma\nalpha\ndelta\n');
+    expect(await host.send(main, { id: '1', op: [['alpha', 'review', 0], 'place!'], ty: [['Text', 'Text', 'Integer']], to: './lists', from: 'c' }))
+      .toEqual({ id: '1', re: ['#<:>'], ty: ['*'], to: 'c' });
+    expect(readFileSync(join(lists, 'inbox'), 'utf8')).toBe('beta\n');
+    expect(readFileSync(join(lists, 'todo'), 'utf8')).toBe('gamma\ndelta\n');
+    expect(readFileSync(join(lists, 'review'), 'utf8')).toBe('alpha\n');
+    // Within its own list, to a row of it; a row past the end is the end.
+    expect(await host.send(main, { id: '2', op: [['gamma', 'todo', 9], 'place!'], ty: [['Text', 'Text', 'Integer']], to: './lists', from: 'c' }))
+      .toEqual({ id: '2', re: ['#<:>'], ty: ['*'], to: 'c' });
+    expect(readFileSync(join(lists, 'todo'), 'utf8')).toBe('delta\ngamma\n');
+    writeFileSync(join(lists, 'inbox'), '');
   });
 
   it('reads the columns file\'s lines, its comments and blanks dropped', async () => {
