@@ -220,8 +220,26 @@ export function lowerAs(ast) {
     else if (s.type === 'Assign') env.set(s.name, inferType(s.value, env));
   };
 
+  // A typed bind's value that is an \`if\`: each branch's tail value takes the bind's check, so a
+  // call there (a reply in its wire form) is read into the type as a bind of it is.
+  const typedBranches = (ifExpr, t, env) => {
+    for (const branch of [ifExpr.then, ifExpr.else]) {
+      if (branch?.type === 'IfExpr') { typedBranches(branch, t, env); continue; }
+      const body = branch?.body;
+      const last = body?.[body.length - 1];
+      if (last?.type !== 'ImplicitReturn' || !last.expr) continue;
+      if (last.expr.type === 'IfExpr') { typedBranches(last.expr, t, env); continue; }
+      const desc = descFor(t, last.expr, env);
+      if (desc === null) continue;
+      const pre = [];
+      last.expr = checked(last.expr, t, desc, pre);
+      body.splice(body.length - 1, 0, ...pre);
+    }
+  };
+
   const lowerTypedBind = (s, env, out) => {
     const t = s.typeNameEnc;
+    if (s.value?.type === 'IfExpr' && t !== undefined) typedBranches(s.value, t, env);
     const claimed = s.value?.attestedAsEnc !== undefined;
     const remote = isRemoteCall(s.value) || isActorSource(s.value);
     if (s.value && t === 'Object' && claimed && SCALARS.has(inferType(s.value, env))) {

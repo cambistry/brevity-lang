@@ -641,6 +641,25 @@ describe('if — runtime', () => {
     @read12 = {
       return n
     }
+    pane = (k Integer) -> {
+      rows *List[Text] = ["a"]
+      i *Integer = 0
+      repeat while i < k {
+        rows <- List.append(rows, "b")
+        i <- i + 1
+      }
+      if k == 0 { ["-"] } else { rows }
+    }
+    @typedFromIf = (split Boolean) -> {
+      p List[Text] = if split { pane(1) } else { pane(0) }
+      s Integer = List.size(p)
+      return s
+    }
+    @typedFromElseIf = (k Integer) -> {
+      p List[Text] = if k < 0 { ["x"] } else if k > 0 { pane(k) } else { [] }
+      s Integer = List.size(p)
+      return s
+    }
   `;
 
   // ═══════════════════════════════════════════════════════════════════════════════
@@ -1239,6 +1258,22 @@ describe('if — runtime', () => {
       { output: expect.objectContaining({ id: '1', re: [1], to: 'c' }) },
       { input: { id: '2', op: 'read12', from: 'c' } },
       { output: expect.objectContaining({ id: '2', re: [1], to: 'c' }) },
+    );
+  });
+
+  it('a typed bind of an if whose branch is a call reads the reply into its type', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[true], 'typedFromIf'], ty: [['Boolean']], from: 'c' } },
+      { output: { id: '1', re: [2], ty: ['Integer'], to: 'c' } },
+      { input: { id: '2', op: [[false], 'typedFromIf'], ty: [['Boolean']], from: 'c' } },
+      { output: { id: '2', re: [1], ty: ['Integer'], to: 'c' } },
+    );
+  });
+
+  it('and so does one whose call is in an else if', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[3], 'typedFromElseIf'], ty: [['Integer']], from: 'c' } },
+      { output: { id: '1', re: [4], ty: ['Integer'], to: 'c' } },
     );
   });
 });
