@@ -494,3 +494,44 @@ describe('use — errors', () => {
     `)).toThrow(`A '*' file header is a factory's params and takes no DI ('"./svc"') — declare DI with 'use' in the constructor body`);
   });
 });
+
+// One path under two names (`use Svc = "./svc"`, `use :Counter = "./svc"`): each reads the path's
+// one document.
+describe('use — one path under two names', () => {
+  const svc = {
+    public: { f: [{ args: [], re: ['Integer'], writes: false }] },
+    ':Counter': {
+      public: { $new: [{ args: [], re: [':Counter'], writes: false }] },
+      instance: { public: { get: [{ re: ['Integer'], writes: false }] } },
+    },
+  };
+  const script = `
+    use Svc = "./svc"
+    use :Counter = "./svc"
+    @viaService = {
+      x Integer = Svc.f()
+      return x
+    }
+    @viaClass = {
+      c = Counter()
+      y Integer = c.get()
+      return y
+    }
+  `;
+
+  it('both names call the one service', async () => {
+    const actor = await createActor(script, { compileOptions: { remotes: [{ path: './svc', service: svc }] } });
+    await expectActorBehavior(actor,
+      { input: { id: 'a', op: 'viaService', from: 'c' } },
+      { output: { id: '1', op: 'f', to: './svc', from: ':viaService' } },
+      { input: { id: '1', re: [3], ty: ['Integer'], from: './svc' } },
+      { output: { id: 'a', re: [3], ty: ['Integer'], to: 'c' } },
+      { input: { id: 'b', op: 'viaClass', from: 'c' } },
+      { output: { id: '2', op: '$new', to: './svc:Counter', from: ':viaClass' } },
+      { input: { id: '2', re: ['#<./svc:Counter:1>'], ty: ['./svc:Counter'], from: './svc' } },
+      { output: { id: '3', op: 'get', to: './svc:Counter:1', from: ':viaClass' } },
+      { input: { id: '3', re: [4], ty: ['Integer'], from: './svc:Counter:1' } },
+      { output: { id: 'b', re: [4], ty: ['Integer'], to: 'c' } },
+    );
+  });
+});

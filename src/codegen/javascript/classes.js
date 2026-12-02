@@ -1940,13 +1940,13 @@ export function codegen(ast, options = {}) {
   const resolvedRemotes = {};
   if (options.remotes) {
     if (Array.isArray(options.remotes)) {
-      const pathToAlias = new Map();
+      // A path used under several names gives each the one document.
+      const pathToAliases = new Map();
       for (const d of (ast.dependencies || [])) {
-        if (d.path) pathToAlias.set(d.path, d.name);
+        if (d.path) (pathToAliases.get(d.path) ?? pathToAliases.set(d.path, []).get(d.path)).push(d.name);
       }
       for (const { path, service } of options.remotes) {
-        const alias = pathToAlias.get(path);
-        if (alias) resolvedRemotes[alias] = readRemote(service, { path }).doc;
+        for (const alias of pathToAliases.get(path) || []) resolvedRemotes[alias] = readRemote(service, { path }).doc;
       }
     } else {
       for (const [name, service] of Object.entries(options.remotes)) resolvedRemotes[name] = readRemote(service, { path: (ast.dependencies || []).find(d => d.name === name)?.path ?? null }).doc;

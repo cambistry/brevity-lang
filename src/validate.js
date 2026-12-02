@@ -684,10 +684,11 @@ function validateProgram(ast, options = {}) {
     }
   }
   if (options.remotes) {
-    // Build path → alias map from declarations for resolving path-keyed remotes
-    const pathToAlias = new Map();
+    // Build path → aliases map from declarations for resolving path-keyed remotes: a path
+    // used under several names gives each the one document.
+    const pathToAliases = new Map();
     for (const d of (ast.dependencies || [])) {
-      if (d.path) pathToAlias.set(d.path, d.name);
+      if (d.path) (pathToAliases.get(d.path) ?? pathToAliases.set(d.path, []).get(d.path)).push(d.name);
     }
     // An inline definition preempts the remote's document: the compiler takes
     // the file's own statement of what it needs; a mismatch with the real
@@ -705,8 +706,7 @@ function validateProgram(ast, options = {}) {
     if (Array.isArray(options.remotes)) {
       // New format: [{ path, params?, service }, ...]
       for (const { path, service, params } of options.remotes) {
-        const alias = pathToAlias.get(path);
-        if (alias) ingestRemote(alias, service, params);
+        for (const alias of pathToAliases.get(path) || []) ingestRemote(alias, service, params);
       }
     } else {
       for (const [name, iface] of Object.entries(options.remotes)) {
