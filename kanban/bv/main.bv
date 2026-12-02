@@ -2,9 +2,13 @@
 use Tickets = "./tickets"
 use Lists = "./lists"
 use Board = "./board"
+use View = "./view"
 
+-- The board read, kept current, and shown. --
 @start. = {
   Tickets.watch()...
   Lists.watch()...
   Board.watch()...
+  Board.load!()
+  View.start()...
 }

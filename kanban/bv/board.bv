@@ -8,6 +8,9 @@ columns *List[Column] = []
 
 @columns = () -> columns
 
+-- How many times it has arranged its columns: what a view of them subscribes to. --
+@changes *Integer = 0
+
 -- Columns from the columns file (a status, then the column's name), then one for any status
 -- with a list it doesn't name, then one for the tickets no list holds, newest first, if any.
 -- A card is in the first column whose list holds it.
@@ -37,6 +40,7 @@ arrange! = {
   newest List[Text] = Tickets.newest()
   unfiled List[Text] = List.filter(newest) (t) { not List.contains(filed, t) }
   columns <- if unfiled == [] { placed } else { List.append(placed, Column(slug: "(unfiled)", name: "(unfiled)", cards: unfiled)) }
+  @changes <- @changes + 1
 }
 @load! = {
   Tickets.load!()

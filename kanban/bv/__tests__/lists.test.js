@@ -1,3 +1,4 @@
+import { EventEmitter } from 'events';
 import { cpSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { dirname, join } from 'path';
@@ -13,12 +14,16 @@ const lists = join(root, '.kanban', 'lists');
 mkdirSync(app, { recursive: true });
 mkdirSync(lists, { recursive: true });
 mkdirSync(join(root, '.kanban', 'tickets'), { recursive: true });
-for (const f of ['main.bv', 'tickets.bv', 'lists.bv', 'board.bv']) cpSync(join(bv, f), join(app, f));
+for (const f of ['main.bv', 'tickets.bv', 'lists.bv', 'board.bv', 'view.bv', 'terminal.mjs', 'process.mjs']) cpSync(join(bv, f), join(app, f));
 writeFileSync(join(root, 'kanban', 'columns'), '# status-slug  Column name\ninbox   Inbox\n\ntodo    To Do   # next\n');
 writeFileSync(join(lists, 'inbox'), 'alpha\n\nbeta\n');
 writeFileSync(join(lists, 'todo'), '');
 
-const host = await start([appOf('kanban/bv', { root })]);
+// The board's view takes a terminal when it starts: a stand-in here, never the test's own.
+const stdin = Object.assign(new EventEmitter(), { setRawMode() {}, resume() {}, pause() {}, setEncoding() {} });
+const stdout = Object.assign(new EventEmitter(), { columns: 80, rows: 24, write: () => true });
+const proc = { env: {}, stdin, stdout, on() {}, exit() {} };
+const host = await start([appOf('kanban/bv', { root })], { process: proc });
 const [main] = host.roots;
 const until = async (check) => {
   for (let i = 0; i < 100; i++) { if (await check()) return; await new Promise((r) => setTimeout(r, 20)); }
