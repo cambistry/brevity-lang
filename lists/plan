@@ -39,7 +39,6 @@ extend-provides-the-full-relevant-service-description-not
 type-of-type
 explore-atomic-read-modify-write-on-another-actor-s-cell
 decide-whether-an-ex-can-be-handled-in-brevity
-opre-call-context-decide-the-mechanism-behind-call-scoped
 nested-reactivity
 investigate-frames-that-outlive-their-call
 investigate-subscribability-as-a-function-property
