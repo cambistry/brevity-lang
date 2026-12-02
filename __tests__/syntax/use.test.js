@@ -535,3 +535,37 @@ describe('use — one path under two names', () => {
     );
   });
 });
+
+// A source may start from a dependency a `use` above binds: after `use Board = "./board"`,
+// `use Board::Column` reaches `Column` in `./board`, as `use :Column = "./board"` does.
+// See notes/use-from-2026-12-02.md.
+describe('use — a source through a dependency bound above', () => {
+  const board = { public: { first: [{ re: [':Column'], writes: false }] }, types: { ':Column': [{ slug: 'Text' }] } };
+  const script = `
+    use Board = "./board"
+    use Board::Column
+    @slug = {
+      c Column = Board.first()
+      return c.slug
+    }
+  `;
+
+  it('its part is the dependency\'s: a value it replies is one', async () => {
+    const actor = await createActor(script, { compileOptions: { remotes: [{ path: './board', service: board }] } });
+    await expectActorBehavior(actor,
+      { input: { id: 'a', op: 'slug', from: 'c' } },
+      { output: { id: '1', op: 'first', to: './board', from: ':slug' } },
+      { input: { id: '1', re: [{ slug: 'inbox' }], ty: ['./board:Column'], from: './board' } },
+      { output: { id: 'a', re: ['inbox'], ty: ['Text'], to: 'c' } },
+    );
+  });
+
+  it('a binding below is no binding above', () => {
+    expect(() => compileSource(`
+      use Board::Column
+      use Board = "./board"
+      @n = () -> 1
+    `, { remotes: [{ path: './board', service: board }] }))
+      .toThrow(`'use Board::Column' reaches 'Board' before 'use Board = "./board"' binds it — bind it above`);
+  });
+});

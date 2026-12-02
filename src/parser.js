@@ -6829,7 +6829,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   // differ only in what they emit for it.
   function classifyUse(target, segs, shape, shown) {
     if (segs.length > 2) throw new Error(`'${shown}': a source of more than two segments isn't supported yet`);
-    const [head, member] = segs;
+    const [head, member] = [throughBinding(segs[0], shown), segs[1]];
     if (target.kind === 'destructure') {
       if (member !== undefined) throw new Error(`'${shown}': a destructure from '${showSource(segs)}' isn't supported yet — destructure '${showSeg(head)}': 'use :${isBvName(member) ? member : nameFor(member)}, … = ${showSeg(head)}'`);
       if (shape?.valueType) throw new Error(`'${shown}': a destructure's source is an actor, claimed with '{ … }' or '*(…) -> { … }'`);
@@ -6848,6 +6848,23 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       return { kind: 'value', name: target.name, key: head, valueType };
     }
     return { kind: 'actor', name: target.name, head, shape };
+  }
+
+  // A source may start from a dependency a \`use\` above binds: after \`use Board = "./board"\`,
+  // \`use Board::Column\` reaches \`Column\` in \`./board\` (notes/use-from-2026-12-02.md). A head
+  // no binding above names is the host's; one a binding below names is an error, never the host's.
+  const hostHeads = new Map(); // head → the statement that read it as the host's
+  function throughBinding(head, shown) {
+    const bound = dependencies.find(d => d.type === 'Dependency' && !d.hidden && d.name === head && d.path !== head);
+    if (bound) return bound.path;
+    if (isBvName(head) && !hostHeads.has(head)) hostHeads.set(head, shown);
+    return head;
+  }
+  function checkHostHeads() {
+    for (const [head, shown] of hostHeads) {
+      const bound = dependencies.find(d => d.type === 'Dependency' && !d.hidden && d.name === head && d.path !== head);
+      if (bound) throw new Error(`'${shown}' reaches '${head}' before 'use ${head} = ${showSeg(bound.path)}' binds it — bind it above`);
+    }
   }
 
   // A file-level binding: the manifest entry itself, named by the binding.
@@ -7444,6 +7461,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   });
 
   actors.push(...hoistedClasses);
+  checkHostHeads();
   resolveUseExprs();
   resolveUseValues();
   // A parent class from another file, known by its published doc.
