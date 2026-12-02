@@ -54,8 +54,10 @@ const fits = (dir, key) => typeof key === 'string' && key.split('/').every(s => 
 export function createDirs({ post, appRootOf, files }) {
   const byGlob = new Map();   // absolute base + pattern → representative
   const byId = new Map();     // id → representative
-  const reply = (msg, re, ty) => post({ id: msg.id, re, ty, to: msg.from });
-  const fail = (msg, why) => post({ id: msg.id, ex: { [opName(msg)]: why }, to: msg.from });
+  // A reply says where it's from: the address it answers; a push, the one subscribed to.
+  const reply = (msg, re, ty) => post({ id: msg.id, re, ty, to: msg.from, from: msg.to });
+  const fail = (msg, why) => post({ id: msg.id, ex: { [opName(msg)]: why }, to: msg.from, from: msg.to });
+  const push = (s, re, ty) => post({ id: s.id, re, ty, to: s.to, from: s.at });
 
   function representative(base, rest) {
     const key = `${base}\u0000${rest.join('/')}`;
@@ -95,13 +97,13 @@ export function createDirs({ post, appRootOf, files }) {
     // A change naming a folder (made, or removed with what's in it) can touch any key.
     const keys = only !== undefined && fits(dir, only) ? [only] : [...new Set([...dir.versions.keys(), ...names])];
     dir.names = names;
-    if (!sameNames) for (const s of dir.nameSubs) reply({ id: s.id, from: s.to }, [names], [TEXTS_TAG]);
+    if (!sameNames) for (const s of dir.nameSubs) push(s, [names], [TEXTS_TAG]);
     for (const key of keys) {
       if (!fits(dir, key)) continue;
       const { text, version } = files.current(entry(dir, key));
       if (dir.versions.get(key) === version || (version === null && !dir.versions.has(key))) continue;
       if (version === null) dir.versions.delete(key); else dir.versions.set(key, version);
-      for (const s of dir.subs) reply({ id: s.id, from: s.to }, [key, text], ['Text', text === null ? 'null' : 'Text']);
+      for (const s of dir.subs) push(s, [key, text], ['Text', text === null ? 'null' : 'Text']);
     }
   };
   const watchDisk = (dir) => {
@@ -142,7 +144,7 @@ export function createDirs({ post, appRootOf, files }) {
     }
     if (member === 'names' && sub === undefined && op === '$sub') {
       watchDisk(dir);
-      dir.nameSubs.push({ id: msg.id, to: msg.from });
+      dir.nameSubs.push({ id: msg.id, to: msg.from, at: msg.to });
       return reply(msg, [dir.names], [TEXTS_TAG]);
     }
     if (member !== undefined) return fail(msg, 'unhandled');
@@ -150,7 +152,7 @@ export function createDirs({ post, appRootOf, files }) {
       case 'names': return reply(msg, [list(dir)], [TEXTS_TAG]);
       case 'path': return reply(msg, [pathOf(dir, appRootOf(fromFile))], ['Text']);
       // Each change to an entry, as it comes: nothing now.
-      case '$sub': watchDisk(dir); dir.subs.push({ id: msg.id, to: msg.from }); return undefined;
+      case '$sub': watchDisk(dir); dir.subs.push({ id: msg.id, to: msg.from, at: msg.to }); return undefined;
       default: return fail(msg, 'unhandled');
     }
   }

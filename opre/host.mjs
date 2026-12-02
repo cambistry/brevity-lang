@@ -239,10 +239,14 @@ export async function start(apps, { process: proc = globalThis.process, timers =
     close() { files.close(); dirs.close(); },
     // Each root that answers `start.`, started: what `opre run` does once all are up.
     run() { for (const r of roots) if (r.starts) queueMicrotask(() => actors.get(r.file).actor.receive({ op: 'start.', from: 'opre' })); },
-    // A message from outside to an app's root; resolves with its reply, to `from`.
+    // A message from outside, sent within an app: to its root, or to an address of the host
+    // its \`to\` names (\`Dir:1\`, \`File:2:read\`), read from the root as the root's own messages
+    // are. Resolves with its first reply, to \`from\`; later ones (a subscription's) go to
+    // \`external\`.
     send(rootFile, msg) {
       const reply = new Promise((resolve) => awaited.set(`${msg.from}\u0000${msg.id}`, resolve));
-      queueMicrotask(() => actors.get(rootFile).actor.receive(msg));
+      const toRoot = typeof msg.to !== 'string' || msg.to.startsWith(':');
+      queueMicrotask(() => (toRoot ? actors.get(rootFile).actor.receive(msg) : route(rootFile, msg)));
       return reply;
     },
   };

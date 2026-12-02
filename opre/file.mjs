@@ -50,8 +50,9 @@ export function createFiles({ post, appRootOf }) {
   const byPath = new Map();   // absolute path → representative
   const byId = new Map();     // id → representative
   const listeners = [];       // told of each path whose content changes (a Dir)
-  const reply = (msg, re) => post({ id: msg.id, re, ty: re.map(tagOf), to: msg.from });
-  const fail = (msg, why) => post({ id: msg.id, ex: { [opName(msg)]: why }, to: msg.from });
+  // A reply says where it's from: the address it answers (notes/from-names-the-sending-scope-2026-11-29.md).
+  const reply = (msg, re) => post({ id: msg.id, re, ty: re.map(tagOf), to: msg.from, from: msg.to });
+  const fail = (msg, why) => post({ id: msg.id, ex: { [opName(msg)]: why }, to: msg.from, from: msg.to });
 
   function representative(abs) {
     if (byPath.has(abs)) return byPath.get(abs);
@@ -73,7 +74,7 @@ export function createFiles({ post, appRootOf }) {
     if (version === rep.last) return;
     rep.last = version;
     for (const l of listeners) l(rep.abs);
-    for (const s of rep.subs) post({ id: s.id, re: [text, version], ty: [tagOf(text), tagOf(version)], to: s.to });
+    for (const s of rep.subs) post({ id: s.id, re: [text, version], ty: [tagOf(text), tagOf(version)], to: s.to, from: s.at });
   };
   const watchDisk = (rep) => {
     if (rep.watcher) return;
@@ -108,7 +109,7 @@ export function createFiles({ post, appRootOf }) {
       const appRoot = appRootOf(fromFile);
       const abs = path.startsWith('/') ? join(appRoot, path.slice(1)) : resolve(dirname(fromFile), path);
       const rep = representative(abs);
-      return post({ id: msg.id, re: [`#<File:${rep.id}>`], ty: ['File'], to: msg.from });
+      return post({ id: msg.id, re: [`#<File:${rep.id}>`], ty: ['File'], to: msg.from, from: msg.to });
     }
     const rep = byId.get(String(rest[0]));
     if (!rep) return fail(msg, 'unhandled');
@@ -120,7 +121,7 @@ export function createFiles({ post, appRootOf }) {
     const op = opName(msg);
     if (member !== undefined) {
       if (member !== 'read' || op !== '$sub') return fail(msg, 'unhandled');
-      rep.subs.push({ id: msg.id, to: msg.from });
+      rep.subs.push({ id: msg.id, to: msg.from, at: msg.to });
       watchDisk(rep);
       const { text, version } = current(rep);
       rep.last = version;
