@@ -1,5 +1,5 @@
 import { EventEmitter } from 'events';
-import { cpSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'fs';
+import { cpSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
@@ -7,7 +7,7 @@ import { appOf, start } from '../../../opre/host.mjs';
 
 // The board's view, its root (kanban/bv/__main__.bv), run by opre over a .kanban of
 // its own, on a stand-in terminal: what it paints, as the screen's lines. A reversed run (the
-// cursor) shows as «…», to its full width; bold and dim are dropped.
+// cursor) shows as «…», and a carried card as […], to their full width; bold and dim are dropped.
 const bv = join(dirname(fileURLToPath(import.meta.url)), '..');
 const root = mkdtempSync(join(tmpdir(), 'board-view-'));
 const app = join(root, 'kanban', 'bv');
@@ -16,7 +16,7 @@ const tickets = join(root, '.kanban', 'tickets');
 mkdirSync(app, { recursive: true });
 mkdirSync(lists, { recursive: true });
 mkdirSync(tickets, { recursive: true });
-for (const f of ['__main__.bv', 'tickets.bv', 'lists.bv', 'board.bv', 'terminal.mjs', 'process.mjs']) cpSync(join(bv, f), join(app, f));
+for (const f of ['__main__.bv', 'tickets.bv', 'lists.bv', 'board.bv', 'carry.bv', 'terminal.mjs', 'process.mjs']) cpSync(join(bv, f), join(app, f));
 writeFileSync(join(root, 'kanban', 'columns'), 'inbox   Inbox\ntodo    To Do\ndone    Done\n');
 writeFileSync(join(lists, 'inbox'), 'alpha\nbeta\ngamma\n');
 writeFileSync(join(lists, 'todo'), 'delta\n');
@@ -37,7 +37,7 @@ const screen = async () => {
   await new Promise((r) => setTimeout(r, 30));
   const last = written.filter((w) => w.startsWith('\x1b[H')).pop() ?? '';
   written.length = 0;
-  const lines = last.replace(/\x1b\[(?:1;)?7m([^\x1b]*)\x1b\[0m/g, '«$1»').replace(/\x1b\[[0-9;]*[A-Za-z]/g, '')
+  const lines = last.replace(/\x1b\[(?:1;)?7m([^\x1b]*)\x1b\[0m/g, '«$1»').replace(/\x1b\[30;43m([^\x1b]*)\x1b\[0m/g, '[$1]').replace(/\x1b\[[0-9;]*[A-Za-z]/g, '')
     .split('\r\n').map((l) => l.trimEnd());
   return lines;
 };
@@ -59,7 +59,7 @@ describe('the board\'s view', () => {
       '- gamma  (not found here: no ticket file in',
       '  this checkout)',
       'Alpha is a ticket with quite a long title that needs wrapping onto a second line and more…',
-      'arrows move  q quit',
+      'arrows move  space grab  m move to  q quit',
     ]);
   });
 
@@ -73,7 +73,7 @@ describe('the board\'s view', () => {
       '- gamma  (not found here: no ticket file in',
       '  this checkout)',
       'Beta  (beta)',
-      'arrows move  q quit',
+      'arrows move  space grab  m move to  q quit',
     ]);
     expect((await key('j'))[0]).toBe('« Inbox 3 / 3                               »    To Do 1                                  ›');
     expect((await key('j'))[0]).toBe('« Inbox 1 / 3                               »    To Do 1                                  ›');
@@ -151,6 +151,86 @@ describe('the board\'s view', () => {
       '«  that needs wrapping onto a second line a…»   - omega  (not found here: no ticket file in',
       '- Beta                                          this checkout)',
     ]);
+  });
+
+  it('space grabs the card under the cursor, the arrows carry it, and esc puts it back', async () => {
+    expect(await key(' ')).toEqual([
+      '« Inbox 1 / 3                               »    To Do 2                                  ›',
+      '───────────────────────────────────────────   ───────────────────────────────────────────',
+      '[- Alpha is a ticket with quite a long title]   - Delta',
+      '[  that needs wrapping onto a second line a…]   - omega  (not found here: no ticket file in',
+      '- Beta                                          this checkout)',
+      '- gamma  (not found here: no ticket file in',
+      '  this checkout)',
+      'Alpha is a ticket with quite a long title that needs wrapping onto a second line and more…',
+      'arrows carry  enter/space drop  esc cancel',
+    ]);
+    expect((await key('\x1b[B')).slice(0, 5)).toEqual([
+      '« Inbox 2 / 3                               »    To Do 2                                  ›',
+      '───────────────────────────────────────────   ───────────────────────────────────────────',
+      '- Beta                                        - Delta',
+      '[- Alpha is a ticket with quite a long title]   - omega  (not found here: no ticket file in',
+      '[  that needs wrapping onto a second line a…]     this checkout)',
+    ]);
+    expect((await key('\x1b[C')).slice(0, 7)).toEqual([
+      ' Inbox 2                                      « To Do 2 / 3                              ›»',
+      '───────────────────────────────────────────   ───────────────────────────────────────────',
+      '- Beta                                        - Delta',
+      '- gamma  (not found here: no ticket file in   [- Alpha is a ticket with quite a long title]',
+      '  this checkout)                              [  that needs wrapping onto a second line a…]',
+      '                                              - omega  (not found here: no ticket file in',
+      '                                                this checkout)',
+    ]);
+    expect(await key('\x1b')).toEqual([
+      '« Inbox 1 / 3                               »    To Do 2                                  ›',
+      '───────────────────────────────────────────   ───────────────────────────────────────────',
+      '«- Alpha is a ticket with quite a long title»   - Delta',
+      '«  that needs wrapping onto a second line a…»   - omega  (not found here: no ticket file in',
+      '- Beta                                          this checkout)',
+      '- gamma  (not found here: no ticket file in',
+      '  this checkout)',
+      'Alpha is a ticket with quite a long title that needs wrapping onto a second line and more…',
+      'arrows move  space grab  m move to  q quit',
+    ]);
+  });
+
+  it('enter drops it: its column\'s list holds it where it is, and no other list does', async () => {
+    await key(' ');
+    await key('\x1b[C');
+    expect((await key('\r')).slice(0, 4)).toEqual([
+      ' Inbox 2                                      « To Do 1 / 3                              ›»',
+      '───────────────────────────────────────────   ───────────────────────────────────────────',
+      '- Beta                                        «- Alpha is a ticket with quite a long title»',
+      '- gamma  (not found here: no ticket file in   «  that needs wrapping onto a second line a…»',
+    ]);
+    expect([readFileSync(join(lists, 'inbox'), 'utf8'), readFileSync(join(lists, 'todo'), 'utf8')]).toEqual(['beta\ngamma\n', 'alpha\ndelta\nomega\n']);
+  });
+
+  it('m moves it by a column\'s key, to the column\'s top; backspace puts it back, and space drops it', async () => {
+    expect((await key('m'))[8]).toBe('Move to: █                                                    enter/space drop  esc cancel');
+    expect(await key('d')).toEqual([
+      '‹To Do 2                                      « Done 1 / 1                                »',
+      '───────────────────────────────────────────   ───────────────────────────────────────────',
+      '- Delta                                       [- Alpha is a ticket with quite a long title]',
+      '- omega  (not found here: no ticket file in   [  that needs wrapping onto a second line a…]',
+      '  this checkout)',
+      '',
+      '',
+      'Alpha is a ticket with quite a long title that needs wrapping onto a second line and more…',
+      'Move to: d█  → Done                                           enter/space drop  esc cancel',
+    ]);
+    expect((await key('x'))[8]).toBe('Move to: d█  → Done  (no column\'s key is "x")                 enter/space drop  esc cancel');
+    expect((await key('\x7f')).slice(0, 3)).toEqual([
+      '«‹To Do 1 / 3                               »    Done 0',
+      '───────────────────────────────────────────   ───────────────────────────────────────────',
+      '[- Alpha is a ticket with quite a long title]',
+    ]);
+    expect((await key('i'))[8]).toBe('Move to: i█  → Inbox                                          enter/space drop  esc cancel');
+    expect((await key(' ')).slice(2, 4)).toEqual([
+      '«- Alpha is a ticket with quite a long title»   - Delta',
+      '«  that needs wrapping onto a second line a…»   - omega  (not found here: no ticket file in',
+    ]);
+    expect([readFileSync(join(lists, 'inbox'), 'utf8'), readFileSync(join(lists, 'todo'), 'utf8')]).toEqual(['alpha\nbeta\ngamma\n', 'delta\nomega\n']);
   });
 
   it('q leaves: the terminal given back, the process ended', async () => {

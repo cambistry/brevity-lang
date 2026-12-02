@@ -15,7 +15,7 @@ mkdirSync(app, { recursive: true });
 mkdirSync(tickets, { recursive: true });
 mkdirSync(join(root, '.kanban', 'lists'), { recursive: true });
 writeFileSync(join(root, 'kanban', 'columns'), '');
-for (const f of ['__main__.bv', 'tickets.bv', 'lists.bv', 'board.bv', 'terminal.mjs', 'process.mjs']) cpSync(join(bv, f), join(app, f));
+for (const f of ['__main__.bv', 'tickets.bv', 'lists.bv', 'board.bv', 'carry.bv', 'terminal.mjs', 'process.mjs']) cpSync(join(bv, f), join(app, f));
 writeFileSync(join(tickets, 'alpha.md'), '---\ncreated: 2026-11-30\n---\n# Alpha\n\nThe first.\n');
 writeFileSync(join(tickets, 'beta.md'), '# Beta\n');
 

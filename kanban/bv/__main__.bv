@@ -1,6 +1,7 @@
 \ The board on the terminal: a window of columns, and a cursor. Its parts are actors of their own,
 \ each in its file beside this one, and each sets itself up when this one first reaches it.
 use Board = "./board"
+use Carry = "./carry"
 use Tickets = "./tickets"
 use Terminal = "./terminal"
 use Process = "./process"
@@ -18,6 +19,14 @@ left *Integer = 0
 seen *List[Text] = []
 rowsOf *List[Integer] = []
 topsOf *List[Integer] = []
+\ The card carried, by its slug ("" for none), and the columns as they were when it was grabbed.
+grabbed *Text = ""
+before *List[Board::Column] = []
+\ `m`: a column is being picked by its key, and the key last typed ("" before the first).
+picking *Boolean = false
+picked *Text = ""
+\ What the last key couldn't do, shown until the next.
+message *Text = ""
 
 clamp = (n Integer, lo Integer, hi Integer) -> Math.max(lo, Math.min(hi, n))
 
@@ -91,6 +100,11 @@ slugAt = (i Integer) -> {
   s Text = c.slug
   s
 }
+nameAt = (i Integer) -> {
+  c Board::Column = List.at(board, i)
+  s Text = c.name
+  s
+}
 heightsOf = (cards List[Text], cw Integer) -> List.map(cards) (s Text) { List.size(cardLines(titleOf(s), cw)) }
 
 \ A column's remembered row, within its cards; and its first card shown.
@@ -129,13 +143,14 @@ scrollTop = (heights List[Integer], row Integer, saved Integer, space Integer) -
   top
 }
 
-\ A column's body: its cards from the first shown, the cursor's reversed, to the height.
+\ A column's body: its cards from the first shown, the cursor's reversed and the carried one
+\ marked, to the height.
 bodyOf = (cards List[Text], cw Integer, space Integer, top Integer, cursor Integer) -> {
   out *List[Text] = []
   k *Integer = top
   repeat while k < List.size(cards) and List.size(out) < space {
     ls List[Text] = cardLines(titleOf(List.at(cards, k)), cw)
-    styled List[Text] = if k == cursor { List.map(ls) (l Text) { "\u{1b}[7m#{l}\u{1b}[0m" } } else { ls }
+    styled List[Text] = if List.at(cards, k) == grabbed { List.map(ls) (l Text) { "\u{1b}[30;43m#{l}\u{1b}[0m" } } else if k == cursor { List.map(ls) (l Text) { "\u{1b}[7m#{l}\u{1b}[0m" } } else { ls }
     out <- List.concat(out, styled)
     k <- k + 1
   }
@@ -193,9 +208,26 @@ paint! = {
     i <- i + 1
   }
   under Text = if chosen == "" { "" } else { "#{titleOf(chosen)}  (#{chosen})" }
-  foot List[Text] = ["\u{1b}[2m#{fit(under, width)}\u{1b}[0m", "\u{1b}[2m#{fit("arrows move  q quit", width)}\u{1b}[0m"]
+  foot List[Text] = ["\u{1b}[2m#{fit(under, width)}\u{1b}[0m", keysLine()]
   screen List[Text] = List.concat(List.concat([header, rule], body), foot)
   Terminal.paint(lines: screen)...
+}
+
+\ The last line: what's being typed, what went wrong, or the keys there are.
+keysLine = () -> {
+  dim = (t Text) -> "\u{1b}[2m#{t}\u{1b}[0m"
+  if picking {
+    hint Text = "  enter/space drop  esc cancel"
+    to Text = if picked == "" or List.size(board) == 0 { "" } else { "  → #{nameAt(col)}" }
+    why Text = if message == "" { "" } else { "  (#{message})" }
+    "#{fit("Move to: #{picked}█#{to}#{why}", Math.max(0, width - Text.size(hint)))}#{dim(fit(hint, Math.min(width, Text.size(hint))))}"
+  } else if message != "" {
+    fit(message, width)
+  } else if grabbed != "" {
+    dim(fit("arrows carry  enter/space drop  esc cancel", width))
+  } else {
+    dim(fit("arrows move  space grab  m move to  q quit", width))
+  }
 }
 
 \ Up and down step through a column, wrapping at its ends; a page stops at them.
@@ -254,10 +286,137 @@ leave! = {
   Process.exit(code: 0)...
 }
 
-\ A key: the arrows and `h j k l`, the page keys, home and end and `g` `G`; `q` leaves.
-key! = (k Text) {
+\ The cursor onto a card, in whichever column holds it.
+focus! = (slug Text) {
+  i *Integer = 0
+  repeat while i < List.size(board) {
+    at Integer = List.index_of(cardsAt(i), slug)
+    if at >= 0 {
+      col <- i
+      remember!(slugAt(i), at, topOf(slugAt(i)))
+    }
+    i <- i + 1
+  }
+}
+
+\ Space grabs the card under the cursor, as the columns stand.
+grab! = {
+  if List.size(board) > 0 {
+    cards List[Text] = cardsAt(col)
+    if List.size(cards) > 0 {
+      row Integer = rowOf(slugAt(col), List.size(cards))
+      grabbed <- List.at(cards, row)
+      before <- board
+    }
+  }
+}
+
+\ The board's lists hold a card in a column, at a row of it.
+place! = (card Text, to Text, at Integer) {
+  Board.place!(card, to, at)
+}
+
+\ The carried card where it is: its column's list holds it at that row. The unfiled column has
+\ no list, so a card dropped back there is left as it was.
+drop! = {
+  card Text = grabbed
+  to Text = slugAt(col)
+  at Integer = List.index_of(cardsAt(col), card)
+  grabbed <- ""
+  picking <- false
+  if to != "(unfiled)" { place!(card, to, at) }
+  refresh!()
+  focus!(card)
+}
+
+\ Esc: everything back as it was at the grab.
+cancel! = {
+  card Text = grabbed
+  board <- before
+  grabbed <- ""
+  picking <- false
+  refresh!()
+  focus!(card)
+}
+
+\ The carried card a column that way, wrapping, and passing over the unfiled column (a card is
+\ filed by a list, and none is put back in no list): it goes to the cursor's row there.
+carryAcross! = (by Integer) {
+  total Integer = List.size(board)
+  next *Integer = (col + by + total) % total
+  repeat while slugAt(next) == "(unfiled)" and next != col {
+    next <- (next + by + total) % total
+  }
+  if next != col {
+    row Integer = List.index_of(cardsAt(col), grabbed)
+    cs List[Board::Column] = Carry.placed(board, grabbed, next, row)
+    board <- cs
+    col <- next
+    remember!(slugAt(next), List.index_of(cardsAt(next), grabbed), topOf(slugAt(next)))
+  }
+}
+
+\ The carried card up or down its column: a step wraps, a page stops at the ends.
+carryAlong! = (by Integer) {
+  cards List[Text] = cardsAt(col)
+  row Integer = List.index_of(cards, grabbed)
+  to Integer = stepRow(row, by, List.size(cards))
+  if to != row {
+    cs List[Board::Column] = Carry.placed(board, grabbed, col, to)
+    board <- cs
+  }
+  remember!(slugAt(col), to, topOf(slugAt(col)))
+}
+
+\ `m`: a key names a column (Carry.named) and the card goes to its top; the same key again goes
+\ on to the next column with it. Backspace puts it back where it was.
+pickKey! = (k Text) {
+  if k == "enter" or k == "space" { drop!() }
+  else if k == "esc" or k == "ctrl-c" { cancel!() }
+  else if k == "backspace" {
+    picked <- ""
+    board <- before
+    focus!(grabbed)
+  }
+  else if Text.size(k) == 1 {
+    to Integer = Carry.named(board, k, picked, col)
+    if to < 0 { message <- "no column's key is \"#{k}\"" } else {
+      picked <- k
+      cs List[Board::Column] = Carry.placed(board, grabbed, to, 0)
+      board <- cs
+      col <- to
+      remember!(slugAt(to), 0, 0)
+    }
+  }
+}
+
+\ A carried card: the arrows and page keys, home and end carry it; space or enter drops it; esc
+\ puts it back.
+carryKey! = (k Text) {
+  page Integer = Math.max(1, bodyHeight() - 1)
+  if k == "space" or k == "enter" { drop!() }
+  else if k == "esc" or k == "ctrl-c" { cancel!() }
+  else if k == "left" or k == "h" { carryAcross!(0 - 1) }
+  else if k == "right" or k == "l" { carryAcross!(1) }
+  else if k == "up" or k == "k" { carryAlong!(0 - 1) }
+  else if k == "down" or k == "j" { carryAlong!(1) }
+  else if k == "pgup" { carryAlong!(0 - page) }
+  else if k == "pgdn" { carryAlong!(page) }
+  else if k == "home" or k == "g" { carryAlong!(0 - 1000000000) }
+  else if k == "end" or k == "G" { carryAlong!(1000000000) }
+}
+
+\ The arrows and `h j k l`, the page keys, home and end and `g` `G` move the cursor; space grabs;
+\ `m` moves a card by a column's key; `q` leaves.
+browseKey! = (k Text) {
   page Integer = Math.max(1, bodyHeight() - 1)
   if k == "q" or k == "ctrl-c" { leave!() }
+  if k == "space" { grab!() }
+  if k == "m" {
+    grab!()
+    picking <- grabbed != ""
+    picked <- ""
+  }
   if k == "left" or k == "h" { across!(0 - 1) }
   if k == "right" or k == "l" { across!(1) }
   if k == "up" or k == "k" { along!(0 - 1) }
@@ -266,6 +425,11 @@ key! = (k Text) {
   if k == "pgdn" { along!(page) }
   if k == "home" or k == "g" { along!(0 - 1000000000) }
   if k == "end" or k == "G" { along!(1000000000) }
+}
+
+key! = (k Text) {
+  message <- ""
+  if picking { pickKey!(k) } else if grabbed != "" { carryKey!(k) } else { browseKey!(k) }
   paint!()
 }
 
@@ -293,7 +457,10 @@ sub Terminal.size, (columns: Integer, rows: Integer) {
   paint!()
 }
 sub Terminal.key, (k Text) { key!(k) }
+\ A carried card keeps the columns as they stood when it was grabbed: a change waits for the drop.
 sub Board.changes, (n Integer) {
-  refresh!()
-  paint!()
+  if grabbed == "" {
+    refresh!()
+    paint!()
+  }
 }
