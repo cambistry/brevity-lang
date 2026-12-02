@@ -24,5 +24,7 @@ patch to that `catch`.
    before its fix (the rule in memory/testing.md); and the board's smoke check — `--print`
    diffed against board.mjs's over the real .kanban — runs in `npm run test:board`.
 
-Questions: is (1)'s log the app's (`.scratch/`) or the host's (`~/.cache/brevity/`)? Is (3)
-wanted, or is filing by hand enough? Should Tensile read the fault log?
+## Decision (2026-12-02, the user)
+
+(1) yes, logged in the app's `.scratch/faults.log`; (2) yes; (3) yes, a fault filed as a ticket
+in Exterminate. Not wanted now: Tensile reading the log, and the `--print` diff in test:board.
