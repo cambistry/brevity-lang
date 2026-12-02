@@ -1,0 +1,108 @@
+-- The board's tickets: .kanban/tickets/<slug>.md, each front matter then a body. --
+use Dir
+
+type TicketMeta(status: Text | null, created: Text | null)
+
+-- A ticket's file: a front matter (between `---` lines) and a body after it. --
+type TicketFile(Text) {
+  front_matter = (d TicketFile) -> {
+    t Text = d
+    head Text = if Text.starts_with(t, "---\n") { Text.before(Text.after(t, "---\n"), "\n---\n") } else { "" }
+    status Text | null = TicketFile.field(head, "status")
+    created Text | null = TicketFile.field(head, "created")
+    TicketMeta(status: status, created: created)
+  }
+  set front_matter = (d TicketFile, m TicketMeta) -> {
+    b Text = TicketFile.body(d)
+    TicketFile("#{TicketFile.head(m)}#{b}")
+  }
+  body = (d TicketFile) -> {
+    t Text = d
+    if Text.starts_with(t, "---\n") { Text.after(Text.after(t, "---\n"), "\n---\n") } else { t }
+  }
+  set body = (d TicketFile, b Text) -> {
+    TicketFile("#{TicketFile.head(TicketFile.front_matter(d))}#{b}")
+  }
+  -- A front matter's value for a key, or null. --
+  field = (head Text, key Text) -> {
+    line Text = Text.after("\n#{head}", "\n#{key}: ")
+    if line == "" { null } else { Text.trim(Text.before(line, "\n")) }
+  }
+  -- A front matter as written, with its fences, or nothing when it holds nothing. --
+  head = (m TicketMeta) -> {
+    s Text = if m.status == null { "" } else { "status: #{m.status}\n" }
+    c Text = if m.created == null { "" } else { "created: #{m.created}\n" }
+    if s == "" and c == "" { "" } else { "---\n#{c}#{s}---\n" }
+  }
+}
+
+type Ticket(slug: Text, title: Text, created: Text)
+
+tickets = Dir[TicketFile]("../../.kanban/tickets/*.md")
+
+-- A slug's file, and a file's slug. --
+fileOf = (slug Text) -> "#{slug}.md"
+slugOf = (name Text) -> Text.before(name, ".md")
+
+-- A ticket read from its file: its body's heading is its title. --
+ticketFrom = (slug Text) -> {
+  d TicketFile | null = tickets[fileOf(slug)]
+  doc TicketFile = d ?? TicketFile("")
+  b Text = TicketFile.body(doc)
+  m TicketMeta = TicketFile.front_matter(doc)
+  heading Text = Text.trim(Text.before(Text.after(b, "# "), "\n"))
+  title Text = if heading == "" { slug } else { heading }
+  created Text = m.created ?? ""
+  Ticket(slug: slug, title: title, created: created)
+}
+
+-- Every ticket, as its file says. --
+all *List[Ticket] = []
+
+@all = () -> all
+@find = (slug Text) {
+  t Ticket | null = List.find(all) (x) { x.slug == slug }
+  return t
+}
+
+-- Reads every ticket again. --
+reload! = (ns List[Text]) {
+  all <- List.map(ns) (n) {
+    slug Text = slugOf(n)
+    t Ticket = ticketFrom(slug)
+    t
+  }
+}
+@load! = {
+  ns List[Text] = tickets.names
+  reload!(ns)
+}
+
+-- Its front matter's status, the rest of the file as it was. --
+@restatus! = (slug Text, status Text) {
+  tickets[fileOf(slug)].front_matter.status!(status)
+}
+
+-- A new ticket's file, written only if none has its slug: "ok", or "conflict". --
+@create! = (slug Text, title Text, status Text, created Text) {
+  doc TicketFile = TicketFile.front_matter(TicketFile("# #{title}\n"), TicketMeta(status: status, created: created))
+  r Text = tickets[fileOf(slug)].write!(doc, if: null)
+  return r
+}
+
+@body = (slug Text) {
+  b Text = tickets[fileOf(slug)].body
+  return b
+}
+@set_body! = (slug Text, b Text) {
+  tickets[fileOf(slug)].body <- b
+}
+
+-- Kept current: the listing, and each ticket as it changes, on disk or through here. --
+@watch. = {
+  sub tickets.names, (ns List[Text]) { reload!(ns) }
+  sub tickets, (name Text, d TicketFile | null) {
+    ns List[Text] = tickets.names
+    reload!(ns)
+  }
+}

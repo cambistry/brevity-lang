@@ -921,6 +921,22 @@ function lowerFileViews(body, outer, ctx) {
   // The statements a use of a Dir's entry is, or null when `s` uses none.
   const lowerDirUse = (s) => {
     const pre = [];
+    // A key computed by a call (`tickets[fileOf(slug)]`) is bound first, as the Text it is:
+    // the address takes its value, not the call's reply.
+    const bindKey = (key) => {
+      if (!key || ['Identifier', 'RefRead', 'StringLiteral'].includes(key.type)) return key;
+      const name = `file${++fileSeq}_key`;
+      pre.push({ type: 'TypedAssign', name, typeNameEnc: 'Text', value: key });
+      return id(name);
+    };
+    const bindKeys = (n) => {
+      if (!n || typeof n !== 'object' || n.type === 'Function') return;
+      if (Array.isArray(n)) { n.forEach(bindKeys); return; }
+      if (entryOf(n) && n.expr !== undefined) n.expr = bindKey(n.expr);
+      if (n.type === 'IndexSet' && files.get(n.objectName)?.dir && typeof n.path?.[0] === 'object') n.path[0] = { ...n.path[0], key: bindKey(n.path[0].key) };
+      for (const k of Object.keys(n)) if (k !== 'loc' && n[k] && typeof n[k] === 'object') bindKeys(n[k]);
+    };
+    bindKeys(s);
     if ((s.type === 'TypedAssign' || s.type === 'RefDecl') && entryOf(s.value)) {
       s.value = readEntry(entryOf(s.value), pre);
       return [...pre, s];
@@ -1018,7 +1034,7 @@ function lowerFileViews(body, outer, ctx) {
     walk([s], (n) => {
       if (entryOf(n)) throw new Error(`'${n.object.name}[…]': a Dir's entry is read as its type ('d ${files.get(n.object.name).name ?? 'Text'} = ${n.object.name}[k]'), written ('${n.object.name}[k] <- d'), subscribed to, or sent 'read', 'write!' or 'delete!'`);
     });
-    return used ? [...pre, s] : null;
+    return used || pre.length ? [...pre, s] : null;
   };
 
   // `__t, __v = f.read()` and `__c *C = C(__t)`: a cell of the File's content.

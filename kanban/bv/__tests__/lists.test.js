@@ -1,0 +1,75 @@
+import { cpSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'fs';
+import { tmpdir } from 'os';
+import { dirname, join } from 'path';
+import { fileURLToPath } from 'url';
+import { appOf, start } from '../../../opre/host.mjs';
+
+// The board's lists actor (kanban/bv/lists.bv), run by opre beside the board's root, over a
+// .kanban and a columns file of its own: each message to it whole, and its reply whole.
+const bv = join(dirname(fileURLToPath(import.meta.url)), '..');
+const root = mkdtempSync(join(tmpdir(), 'board-lists-'));
+const app = join(root, 'kanban', 'bv');
+const lists = join(root, '.kanban', 'lists');
+mkdirSync(app, { recursive: true });
+mkdirSync(lists, { recursive: true });
+mkdirSync(join(root, '.kanban', 'tickets'), { recursive: true });
+for (const f of ['main.bv', 'tickets.bv', 'lists.bv']) cpSync(join(bv, f), join(app, f));
+writeFileSync(join(root, 'kanban', 'columns'), '# status-slug  Column name\ninbox   Inbox\n\ntodo    To Do   # next\n');
+writeFileSync(join(lists, 'inbox'), 'alpha\n\nbeta\n');
+writeFileSync(join(lists, 'todo'), '');
+
+const host = await start([appOf('kanban/bv', { root })]);
+const [main] = host.roots;
+const until = async (check) => {
+  for (let i = 0; i < 100; i++) { if (await check()) return; await new Promise((r) => setTimeout(r, 20)); }
+};
+
+afterAll(() => {
+  host.close();
+  rmSync(root, { recursive: true, force: true });
+});
+
+describe('the board\'s lists', () => {
+  it('names the statuses that have a list', async () => {
+    expect(await host.send(main, { id: '1', op: 'statuses', to: './lists', from: 'c' }))
+      .toEqual({ id: '1', re: [['inbox', 'todo']], ty: ['List[Text]'], to: 'c' });
+  });
+
+  it('reads a status\'s cards in order, its blank lines dropped; none for a status with no list', async () => {
+    expect(await host.send(main, { id: '1', op: [['inbox'], 'cards'], ty: [['Text']], to: './lists', from: 'c' }))
+      .toEqual({ id: '1', re: [['alpha', 'beta']], ty: ['List[Text]'], to: 'c' });
+    expect(await host.send(main, { id: '2', op: [['todo'], 'cards'], ty: [['Text']], to: './lists', from: 'c' }))
+      .toEqual({ id: '2', re: [[]], ty: ['List[Text]'], to: 'c' });
+    expect(await host.send(main, { id: '3', op: [['review'], 'cards'], ty: [['Text']], to: './lists', from: 'c' }))
+      .toEqual({ id: '3', re: [[]], ty: ['List[Text]'], to: 'c' });
+  });
+
+  it('writes a status\'s list whole, one slug per line, making a list that wasn\'t there', async () => {
+    expect(await host.send(main, { id: '1', op: [['todo', ['beta', 'gamma']], 'set_cards!'], ty: [['Text', 'List[Text]']], to: './lists', from: 'c' }))
+      .toEqual({ id: '1', re: ['#<:>'], ty: ['*'], to: 'c' });
+    expect(readFileSync(join(lists, 'todo'), 'utf8')).toBe('beta\ngamma\n');
+    expect(await host.send(main, { id: '2', op: [['review', ['alpha']], 'set_cards!'], ty: [['Text', 'List[Text]']], to: './lists', from: 'c' }))
+      .toEqual({ id: '2', re: ['#<:>'], ty: ['*'], to: 'c' });
+    expect(readFileSync(join(lists, 'review'), 'utf8')).toBe('alpha\n');
+    expect(await host.send(main, { id: '3', op: [['inbox', []], 'set_cards!'], ty: [['Text', 'List[Text]']], to: './lists', from: 'c' }))
+      .toEqual({ id: '3', re: ['#<:>'], ty: ['*'], to: 'c' });
+    expect(readFileSync(join(lists, 'inbox'), 'utf8')).toBe('');
+  });
+
+  it('reads the columns file\'s lines, its comments and blanks dropped', async () => {
+    expect(await host.send(main, { id: '1', op: 'columns', to: './lists', from: 'c' }))
+      .toEqual({ id: '1', re: [['inbox   Inbox', 'todo    To Do']], ty: ['List[Text]'], to: 'c' });
+  });
+
+  it('watching, it counts each change to a list, on disk or through it', async () => {
+    host.run();
+    const changes = async () => (await host.send(main, { id: 'n', op: '$get', to: './lists:changes', from: 'c' })).re[0];
+    await new Promise((r) => setTimeout(r, 100));
+    const before = await changes();
+    writeFileSync(join(lists, 'inbox'), 'delta\n');
+    await until(async () => (await changes()) > before);
+    expect(await changes()).toBe(before + 1n);
+    expect(await host.send(main, { id: '1', op: [['inbox'], 'cards'], ty: [['Text']], to: './lists', from: 'c' }))
+      .toEqual({ id: '1', re: [['delta']], ty: ['List[Text]'], to: 'c' });
+  });
+});

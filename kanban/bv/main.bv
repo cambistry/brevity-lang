@@ -1,0 +1,8 @@
+-- The board. Its parts are actors of their own, each in its file beside this one. --
+use Tickets = "./tickets"
+use Lists = "./lists"
+
+@start. = {
+  Tickets.watch()...
+  Lists.watch()...
+}

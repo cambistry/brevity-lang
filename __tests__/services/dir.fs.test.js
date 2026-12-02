@@ -30,6 +30,12 @@ const script = `
     b Text = Doc.body(d ?? Doc("none"))
     return b
   }
+  fileOf = (slug Text) -> "#{slug}.md"
+  @bySlug = (slug Text) {
+    d Doc | null = ds[fileOf(slug)]
+    b Text = Doc.body(d ?? Doc("none"))
+    return b
+  }
   @put! = (k Text, b Text) { ds[k] <- Doc(b) }
   @create! = (k Text, b Text) {
     r Text = ds[k].write!(Doc(b), if: null)
@@ -97,6 +103,19 @@ describe('a Dir, through the host', () => {
         { output: { id: '2', op: 'read', to: "Dir:1:'[a:b.md]'", from: ':body' } },
         { input: { id: '2', re: [null, null], ty: ['null', 'null'] } },
         { output: { id: 'a', re: ['none'], ty: ['Text'], to: 'c' } },
+      ],
+    });
+  });
+
+  it('a key a call computes is its value', async () => {
+    await createActor(script, {
+      compileOptions: { remotes },
+      expects: [
+        ...made,
+        { input: { id: 'a', op: [['a'], 'bySlug'], ty: [['Text']], from: 'c' } },
+        { output: { id: '2', op: 'read', to: 'Dir:1:[a.md]', from: ':bySlug' } },
+        { input: { id: '2', re: ['# A', 'v1'], ty: ['Text', 'Text'] } },
+        { output: { id: 'a', re: ['# A'], ty: ['Text'], to: 'c' } },
       ],
     });
   });
