@@ -1,4 +1,3 @@
-a-capturing-lambda-beside-a-dir-entry-in-a-function-has-no-arm
 fix-js-a-private-call-as-list-at-s-index-is-not-unwrapped
 fix-js-a-cell-set-from-a-remote-call-holds-its-promise
 fix-a-silent-send-ending-a-statement-if-s-branch-is-a-used-value
