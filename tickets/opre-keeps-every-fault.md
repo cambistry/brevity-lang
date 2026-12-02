@@ -12,3 +12,9 @@ written by the app could fault and lose the entry. The board's log is `.scratch/
 
 Done when: a test app whose handler throws leaves an entry in its log with the stack; a crash
 does too; the caller's `ex` is unchanged.
+
+## Decision (2026-12-02, the user)
+
+The host writes the log: the app names it when it starts, `opre run --faults <path>` (the board:
+`.scratch/faults.log`), and opre appends each fault (the actor, the op, the message, the stack),
+and a process crash before it exits.
