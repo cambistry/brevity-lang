@@ -1,4 +1,3 @@
-object-has-tells-a-missing-key-from-a-null-one
 a-forwarded-reply-of-a-union-is-tagged-by-its-value
 an-untyped-bind-of-a-call-takes-its-known-type
 design-self-inside-a-tuple-type
