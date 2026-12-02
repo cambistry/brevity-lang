@@ -61,7 +61,7 @@ describe('dependency addresses', () => {
   it('a destructured member goes to its source', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'member', from: 'c' } },
-      { output: { id: '1', op: [[{ n: 1 }], 'inc'], to: './math', from: ':member' } },
+      { output: { id: '1', op: [[{ n: 1 }], 'inc'], ty: [[{ n: 'Integer' }]], to: './math', from: ':member' } },
       { input: { id: '1', re: [{ result: 2 }], ty: [{ result: 'Integer' }], from: './math' } },
       { output: { id: '1', re: [{ result: 2 }], ty: [{ result: 'Integer' }], to: 'c' } },
     );

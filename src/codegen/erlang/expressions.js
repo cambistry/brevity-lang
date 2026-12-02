@@ -66,15 +66,25 @@ function erlArgHelpers(ctx, typeEnv, sCtx) {
   return { argVal, argTag };
 }
 
-// A #new's op and ty entries, as for any other op: a type value goes in wire form
-// with its tag. No args, no ty, and the op is bare `$new`.
-export function erlNewOpEntries(ctx, args, typeEnv, sCtx) {
+// A call's op and ty entries: a type value goes in wire form with its tag. No args,
+// no ty, and the op is the bare method.
+function erlOpEntries(positional, named, method, argHelpers) {
+  if (positional.length === 0 && named.length === 0) return `<<"op">> => ${method}`;
+  const { opExpr, tyExpr } = erlArgSlots(positional, named, method, argHelpers);
+  return `<<"op">> => ${opExpr}, <<"ty">> => ${tyExpr}`;
+}
+
+// The same, for a call written as a function's (\`f(1, k: 2)\`: its named args in a bag).
+export function erlCallOpEntries(ctx, args, method, typeEnv, sCtx) {
   const positional = args.filter(a => a.type !== 'NamedArgsBag').map(a => ({ expr: a }));
   const bag = args.find(a => a.type === 'NamedArgsBag');
   const named = bag ? Object.entries(bag.fields).map(([name, expr]) => ({ name, expr })) : [];
-  if (positional.length === 0 && named.length === 0) return '<<"op">> => <<"$new">>';
-  const { opExpr, tyExpr } = erlArgSlots(positional, named, '<<"$new">>', erlArgHelpers(ctx, typeEnv, sCtx));
-  return `<<"op">> => ${opExpr}, <<"ty">> => ${tyExpr}`;
+  return erlOpEntries(positional, named, method, erlArgHelpers(ctx, typeEnv, sCtx));
+}
+
+// A #new's op and ty entries, as for any other op.
+export function erlNewOpEntries(ctx, args, typeEnv, sCtx) {
+  return erlCallOpEntries(ctx, args, '<<"$new">>', typeEnv, sCtx);
 }
 
 function erlArgSlots(positional, named, method, { argVal, argTag }) {
@@ -152,7 +162,8 @@ function genRefFieldSend(ctx, expr, typeEnv, sCtx, ref, awaitReply) {
   const argVals = positional.map(a => a.expr ? genExpr(ctx, a.expr, typeEnv, sCtx) : erlVarName(a.name)).join(', ');
   const addr = refAddrExprErl(ctx, expr.object, ref.field, typeEnv, sCtx);
   const v = erlSendVars(ctx);
-  const opExpr = positional.length === 0 ? `bv_sel_(${v.addr})` : `[[${argVals}], bv_sel_(${v.addr})]`;
+  const { opExpr, tyExpr } = positional.length === 0 ? { opExpr: `bv_sel_(${v.addr})`, tyExpr: null }
+    : erlArgSlots(positional, [], `bv_sel_(${v.addr})`, erlArgHelpers(ctx, typeEnv, sCtx));
   const tail = awaitReply
     ? `bv_object_pack(await_response_(${v.id}))`
     : `null`;
@@ -168,7 +179,7 @@ function genRefFieldSend(ctx, expr, typeEnv, sCtx, ref, awaitReply) {
   const selfTail = awaitReply ? selfSend : `begin ${selfSend}, null end`;
   const postBranch = `${v.seq} = bv_next_seq_(),
                 ${v.id} = integer_to_binary(${v.seq}),
-                ${v.msg} = #{<<"id">> => ${v.id}, <<"op">> => ${opExpr}, <<"to">> => bv_to_addr_(${v.addr})${erlFrom(ctx)}},
+                ${v.msg} = #{<<"id">> => ${v.id}, <<"op">> => ${opExpr}, <<"to">> => bv_to_addr_(${v.addr})${erlFrom(ctx)}${tyExpr ? `, <<"ty">> => ${tyExpr}` : ''}},
                 io:put_chars([json_encode(bv_reply_from_(bv_wire_out_(${v.msg}))), $\\n]),
                 ${tail}`;
   return `begin
@@ -596,15 +607,11 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
     const { service, remote } = ctx.destructuredMembers.get(expr.callee.name);
     const to = erlString(service);
     const method = erlString(memberOp(remote));
-    const callArgs = expr.args.filter(a => a.type !== 'NamedArgsBag');
-    const namedBag = expr.args.find(a => a.type === 'NamedArgsBag');
-    const fields = namedBag ? Object.entries(namedBag.fields).map(([k, v]) => `${erlString(k)} => ${genExpr(ctx, v, typeEnv, sCtx)}`).join(', ') : '';
-    const opExpr = erlOpExpr(callArgs.map(a => genExpr(ctx, a, typeEnv, sCtx)), fields, method);
     const v = erlSendVars(ctx);
     return `begin
         ${v.seq} = bv_next_seq_(),
         ${v.id} = integer_to_binary(${v.seq}),
-        ${v.msg} = #{<<"id">> => ${v.id}, <<"op">> => ${opExpr}, <<"to">> => ${to}${erlFrom(ctx)}},
+        ${v.msg} = #{<<"id">> => ${v.id}, ${erlCallOpEntries(ctx, expr.args, method, typeEnv, sCtx)}, <<"to">> => ${to}${erlFrom(ctx)}},
         io:put_chars([json_encode(bv_reply_from_(bv_wire_out_(${v.msg}))), $\n]),
         ok
     end`;
@@ -936,13 +943,10 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
       const method = erlString(memberOp(expr.method));
       const named = expr.args.filter(a => !a.positional);
       const positional = expr.args.filter(a => a.positional);
-      const genArgVal = a => a.expr ? genExpr(ctx, a.expr, typeEnv, sCtx) : erlVarName(a.name);
-      const fields = named.map(a => `${erlString(a.name)} => ${genArgVal(a)}`).join(', ');
-      const opExpr = erlOpExpr(positional.map(genArgVal), fields, method);
       const v = erlSendVars(ctx);
       return `begin
         ${v.seq} = bv_next_seq_(),
-        ${v.msg} = #{<<"id">> => integer_to_binary(${v.seq}), <<"op">> => ${opExpr}, <<"to">> => ${to}${erlFrom(ctx)}},
+        ${v.msg} = #{<<"id">> => integer_to_binary(${v.seq}), ${erlOpEntries(positional, named, method, erlArgHelpers(ctx, typeEnv, sCtx))}, <<"to">> => ${to}${erlFrom(ctx)}},
         io:put_chars([json_encode(bv_reply_from_(bv_wire_out_(${v.msg}))), $\n]),
         ${awaitUnlessSilent(v.seq)}
     end`;
@@ -1164,14 +1168,11 @@ function genDotCallAwait(ctx, expr, typeEnv, sCtx) {
     const method = erlString(memberOp(expr.method));
     const named = expr.args.filter(a => !a.positional);
     const positional = expr.args.filter(a => a.positional);
-    const genArgVal = a => a.expr ? genExpr(ctx, a.expr, typeEnv, sCtx) : erlVarName(a.name);
-    const fields = named.map(a => `${erlString(a.name)} => ${genArgVal(a)}`).join(', ');
-    const opExpr = erlOpExpr(positional.map(genArgVal), fields, method);
     const v = erlSendVars(ctx);
     return `begin
         ${v.seq} = bv_next_seq_(),
         ${v.id} = integer_to_binary(${v.seq}),
-        ${v.msg} = #{<<"id">> => ${v.id}, <<"op">> => ${opExpr}, <<"to">> => ${to}${erlFrom(ctx)}},
+        ${v.msg} = #{<<"id">> => ${v.id}, ${erlOpEntries(positional, named, method, erlArgHelpers(ctx, typeEnv, sCtx))}, <<"to">> => ${to}${erlFrom(ctx)}},
         io:put_chars([json_encode(bv_reply_from_(bv_wire_out_(${v.msg}))), $\n]),
         bv_object_pack(await_response_(${v.id}))
     end`;

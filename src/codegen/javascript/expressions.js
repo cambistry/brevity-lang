@@ -1014,18 +1014,10 @@ export function genExpr(ctx, expr) {
         const { service, remote } = ctx.destructuredMembers.get(name);
         const to = JSON.stringify(service);
         const method = JSON.stringify(memberOp(remote));
-        if (expr.args.length === 0) {
-          return `this.#send(${method}, ${to}${sendTail(expr)})`;
-        }
-        const wireArg = (v) => (v?.type === 'Function' ? genLambdaArgLabel(ctx, v, { wire: true }) : genExpr(ctx, v));
-        const argExprs = expr.args.filter(a => a.type !== 'NamedArgsBag');
-        const namedBag = expr.args.find(a => a.type === 'NamedArgsBag');
-        if (namedBag) {
-          const fields = Object.entries(namedBag.fields).map(([k, v]) => `${k}: ${wireArg(v)}`).join(', ');
-          return `this.#send([[{${fields}}], ${method}], ${to}${sendTail(expr)})`;
-        }
-        const vals = argExprs.map(a => wireArg(a)).join(', ');
-        return `this.#send([[${vals}], ${method}], ${to}${sendTail(expr)})`;
+        // Its args and their ty, as a \`$new\`'s are built.
+        const { payload, ty } = genNewArgs(ctx, expr.args);
+        if (payload === null) return `this.#send(${method}, ${to}${sendTail(expr)})`;
+        return `this.#send([${payload}, ${method}], ${to}${sendTail(expr, ty)})`;
       }
     }
     const genArg = arg => {
@@ -1114,12 +1106,10 @@ export function genExpr(ctx, expr) {
       const ref = refFieldInvocation(ctx, expr.object, expr.method);
       if (ref && ref.discipline !== 'value') {
         const addr = `${genExpr(ctx, expr.object)}[${JSON.stringify(ref.field)}]`;
-        const positional = expr.args.filter(a => a.positional);
-        const argVals = positional.map(a => genExpr(ctx, a.expr)).join(', ');
-        const op = positional.length ? `[[${argVals}], _bv_sel(${addr})]` : `_bv_sel(${addr})`;
+        const { op, ty } = genCallOp(ctx, expr.args.filter(a => a.positional), [], `_bv_sel(${addr})`);
         return ref.discipline === 'silent'
-          ? `this.#fire(${op}, ${addr}${sendTail(expr)})`
-          : `this.#send(${op}, ${addr}${sendTail(expr)})`;
+          ? `this.#fire(${op}, ${addr}${sendTail(expr, ty)})`
+          : `this.#send(${op}, ${addr}${sendTail(expr, ty)})`;
       }
     }
     // A message to an address the front end worked out (src/opre.js): a dependency,
@@ -1171,16 +1161,9 @@ export function genExpr(ctx, expr) {
     const classMember = expr.object.type === 'Identifier' && !ctx.stateVarNames.has(dotObjName) && !ctx.ssaScope?.get(dotObjName)
       ? ctx.destructuredClasses?.get(dotObjName) : null;
     if (classMember) {
-      const genArgVal = a => a.expr ? genExpr(ctx, a.expr) : (ctx.stateVarNames.has(a.name) ? `this.#${stateKey(a.name)}` : a.name);
-      const positional = expr.args.filter(a => a.positional);
-      const named = expr.args.filter(a => !a.positional);
-      const wireMethod = JSON.stringify(memberOp(expr.method));
-      const posVals = positional.map(genArgVal).join(', ');
-      const namedFields = named.map(a => `${a.name}: ${genArgVal(a)}`).join(', ');
-      const op = positional.length && named.length ? `[[${posVals}, {${namedFields}}], ${wireMethod}]`
-        : named.length ? `[[{${namedFields}}], ${wireMethod}]` : positional.length ? `[[${posVals}], ${wireMethod}]` : wireMethod;
+      const { op, ty } = genCallOp(ctx, expr.args.filter(a => a.positional), expr.args.filter(a => !a.positional), JSON.stringify(memberOp(expr.method)));
       const to = JSON.stringify(joinAddress([..._opre_split_tokens(classMember.service), classMember.remote]));
-      return expr.method.endsWith('.') || expr.launched ? `this.#fire(${op}, ${to}${sendTail(expr)})` : `this.#send(${op}, ${to}${sendTail(expr)})`;
+      return expr.method.endsWith('.') || expr.launched ? `this.#fire(${op}, ${to}${sendTail(expr, ty)})` : `this.#send(${op}, ${to}${sendTail(expr, ty)})`;
     }
     const isRemote = dotObjName && ctx.remoteInstanceVars.has(dotObjName);
     const isChild = !isRemote && (expr.object.type === 'RefRead' ||
@@ -1222,27 +1205,9 @@ export function genExpr(ctx, expr) {
       // Local instance vars resolve through SSA scope (the assignment may
       // have renamed `t` to `t__1`, etc.); state-var instances use this.#name.
       const to = isLocalInstance ? (ctx.ssaScope?.get(objName) || objName) : `this.#${stateKey(objName)}`;
-      const method = memberOp(expr.method);
-      let op;
-      if (positional.length === 0 && named.length === 0) {
-        op = JSON.stringify(method);
-      } else {
-        // A lambda argument crosses to another actor — lower it to a routable
-        // self-address (#<@N>) so the callee can invoke it back through CAM.
-        const genArgVal = a => a.expr
-          ? (a.expr.type === 'Function' ? genLambdaArgLabel(ctx, a.expr, { wire: true }) : genExpr(ctx, a.expr))
-          : (ctx.stateVarNames.has(a.name) ? `this.#${stateKey(a.name)}` : a.name);
-        const posVals = positional.map(genArgVal).join(', ');
-        const namedFields = named.map(a => `${a.name}: ${genArgVal(a)}`).join(', ');
-        if (positional.length > 0 && named.length > 0) {
-          op = `[[${posVals}, {${namedFields}}], ${JSON.stringify(method)}]`;
-        } else if (named.length > 0) {
-          op = `[[{${namedFields}}], ${JSON.stringify(method)}]`;
-        } else {
-          op = `[[${posVals}], ${JSON.stringify(method)}]`;
-        }
-      }
-      return expr.method.endsWith('.') || expr.launched ? `this.#fire(${op}, ${to}${sendTail(expr)})` : `this.#send(${op}, ${to}${sendTail(expr)})`;
+      // A lambda argument crosses to another actor as a routable self-address (argWireVal).
+      const { op, ty } = genCallOp(ctx, positional, named, JSON.stringify(memberOp(expr.method)));
+      return expr.method.endsWith('.') || expr.launched ? `this.#fire(${op}, ${to}${sendTail(expr, ty)})` : `this.#send(${op}, ${to}${sendTail(expr, ty)})`;
     }
     // Any other receiver is a value holding an actor or its address (a local, a
     // lambda param from `over(peers) |p|`, a cell): send to whatever it holds.
@@ -1586,6 +1551,16 @@ export function genArgSlots(ctx, positional, named) {
     posTy: positional.map(a => argTag(ctx, a)).join(', '),
     namedTy: named.map(a => `${a.name}: ${argTag(ctx, a)}`).join(', '),
   };
+}
+
+// A call's op as the wire carries it, \`[[args…], method]\` (bare \`method\` with no args), and
+// the ty of its args (null with none). \`method\` is code.
+export function genCallOp(ctx, positional, named, method) {
+  if (positional.length === 0 && named.length === 0) return { op: method, ty: undefined };
+  const { posVals, namedFields, posTy, namedTy } = genArgSlots(ctx, positional, named);
+  if (positional.length > 0 && named.length > 0) return { op: `[[${posVals}, {${namedFields}}], ${method}]`, ty: `[[${posTy}, {${namedTy}}]]` };
+  if (named.length > 0) return { op: `[[{${namedFields}}], ${method}]`, ty: `[[{${namedTy}}]]` };
+  return { op: `[[${posVals}], ${method}]`, ty: `[[${posTy}]]` };
 }
 
 // A #new's args as the wire carries them, and the ty that tells the receiver how to

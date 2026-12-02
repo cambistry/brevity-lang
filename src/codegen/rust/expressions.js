@@ -102,21 +102,30 @@ function coerceOperand(code, isValue, srcType, target) {
 // read them, as for any other op: a type value goes in wire form with its tag. No
 // args, no ty.
 export function rustNewArgs(args, typeEnv, eCtx) {
-  const positional = args.filter(a => a.type !== 'NamedArgsBag');
+  const positional = args.filter(a => a.type !== 'NamedArgsBag').map(e => ({ expr: e }));
   const bag = args.find(a => a.type === 'NamedArgsBag');
-  const named = bag ? Object.entries(bag.fields) : [];
+  const named = bag ? Object.entries(bag.fields).map(([name, e]) => ({ name, expr: e })) : [];
+  return rustArgSlots(positional, named, typeEnv, eCtx);
+}
+
+// A call's args as the wire carries them, and their ty: \`[[t…]]\`, \`[[{k: t}]]\` or
+// \`[[t…, {k: t}]]\`. Each arg is a slot, \`{ expr }\` or a bare \`{ name }\` (a named arg
+// passed by its own name), its type declared on it or inferred. A type value goes in wire
+// form, and a lambda as a routable self-address. No args: null for both.
+export function rustArgSlots(positional, named, typeEnv, eCtx) {
   if (positional.length === 0 && named.length === 0) return { payload: null, ty: null };
-  const typeOf = (e) => inferLiteralType(e) ?? inferType(e, typeEnv);
-  const raw = (e) => genRustExpr(e, typeEnv, eCtx);
-  const val = (e) => {
-    if (e.type === 'Function') return rustLambdaWireRef(e);
-    const t = typeOf(e);
-    const jv = forceJsonWrap(toJsonValue(raw(e), orAny(t)));
+  const typeOf = (a) => a.typeEnc ?? a.typeNameEnc ?? (a.expr ? inferLiteralType(a.expr) ?? inferType(a.expr, typeEnv) : typeEnv.get(a.name));
+  const raw = (a) => genRustExpr(a.expr ?? { type: 'Identifier', name: a.name }, typeEnv, eCtx);
+  const val = (a) => {
+    if (a.expr?.type === 'Function') return rustLambdaWireRef(a.expr);
+    const t = typeOf(a);
+    const jv = forceJsonWrap(toJsonValue(raw(a), orAny(t)));
     return rustTypeWireWrap(`(${jv})`, t) || jv;
   };
-  const tag = (e) => rustSlotTag(typeOf(e), e.type === 'Identifier' ? `bv_val((${raw(e)}).clone())` : null);
-  const namedInserts = named.map(([k, e]) => `_nm.insert(${JSON.stringify(k)}.to_string(), ${val(e)});`).join(' ');
-  const namedTy = named.map(([k, e]) => `${JSON.stringify(k)}: ${tag(e)}`).join(', ');
+  // A union or \`Anything\` arg is tagged from its value, read again only when it is a name.
+  const tag = (a) => rustSlotTag(typeOf(a), !a.expr || a.expr.type === 'Identifier' ? `bv_val((${raw(a)}).clone())` : null);
+  const namedInserts = named.map(a => `_nm.insert(${JSON.stringify(a.name)}.to_string(), ${val(a)});`).join(' ');
+  const namedTy = named.map(a => `${JSON.stringify(a.name)}: ${tag(a)}`).join(', ');
   const posVals = positional.map(val).join(', ');
   const posTy = positional.map(tag).join(', ');
   if (positional.length > 0 && named.length > 0) {
@@ -127,6 +136,13 @@ export function rustNewArgs(args, typeEnv, eCtx) {
   }
   if (named.length > 0) return { payload: `{ let mut _nm = Map::new(); ${namedInserts} Value::Array(vec![Value::Object(_nm)]) }`, ty: `json!([[{${namedTy}}]])` };
   return { payload: `Value::Array(vec![${posVals}])`, ty: `json!([[${posTy}]])` };
+}
+
+// A call's op, \`[args, method]\` (bare \`method\` with no args), and the statement that puts
+// its args' ty on \`send_msg\` (none with no args). \`method\` is code for a Value.
+export function rustCallOp({ payload, ty }, method) {
+  if (payload === null) return { opExpr: method, ty: null, tyInsert: '' };
+  return { opExpr: `Value::Array(vec![${payload}, ${method}])`, ty, tyInsert: `\n        send_msg.insert("ty".to_string(), ${ty});` };
 }
 
 // The statements that put a #new's op and ty on a message map named `msg`.
@@ -779,30 +795,14 @@ ${subRegLines.join('\n')}
     const { service, remote } = G.ctx.destructuredMembers.get(expr.callee.name);
     const to = JSON.stringify(service);
     const method = JSON.stringify(memberOp(remote));
-    const callArgs = expr.args.filter(a => a.type !== 'NamedArgsBag');
-    const namedBag = expr.args.find(a => a.type === 'NamedArgsBag');
-    let opExpr;
-    if (callArgs.length === 0 && !namedBag) {
-      opExpr = `json!(${method})`;
-    } else if (namedBag) {
-      const namedInserts = Object.entries(namedBag.fields).map(([k, v]) => {
-        const raw = genRustExpr(v, typeEnv, eCtx);
-        const t = inferLiteralType(v) ?? inferType(v, typeEnv);
-        const jv = toJsonValue(raw, orAny(t));
-        return `_nm.insert("${k}".to_string(), ${rustTypeWireWrap(`(${jv})`, t) || jv});`;
-      }).join(' ');
-      opExpr = `{ let mut _nm = Map::new(); ${namedInserts} Value::Array(vec![Value::Array(vec![Value::Object(_nm)]), json!(${method})]) }`;
-    } else {
-      const vals = callArgs.map(a => { const v = genRustExpr(a, typeEnv, eCtx); const t = inferLiteralType(a) ?? inferType(a, typeEnv); const jv = toJsonValue(v, orAny(t)); return rustTypeWireWrap(`(${jv})`, t) || jv; });
-      opExpr = `Value::Array(vec![Value::Array(vec![${vals.join(', ')}]), json!(${method})])`;
-    }
+    const { opExpr, tyInsert } = rustCallOp(rustNewArgs(expr.args, typeEnv, eCtx), `json!(${method})`);
     return `{
         let seq = self.send_seq.get();
         self.send_seq.set(seq + 1);
         let mut send_msg = Map::new();
         send_msg.insert("id".to_string(), json!(seq.to_string()));
         send_msg.insert("op".to_string(), ${opExpr});${rustFrom('send_msg')}
-        send_msg.insert("to".to_string(), json!(${to}));
+        send_msg.insert("to".to_string(), json!(${to}));${tyInsert}
         self.bv_send(Value::Object(send_msg));
         Value::Null
     }`;
@@ -904,9 +904,10 @@ ${subRegLines.join('\n')}
       const ref = refFieldInvocationRust(expr.object, expr.method, typeEnv);
       if (ref && ref.discipline !== 'value') {
         const positional = expr.args.filter(a => a.positional);
+        // Its args go out in wire form with their ty; looped back to us, as they are.
         const wrapArg = (e) => toJsonValue(genRustExpr(e, typeEnv, eCtx), orAny(inferLiteralType(e) ?? inferType(e, typeEnv)));
         const posVals = positional.map(a => wrapArg(a.expr)).join(', ');
-        const opExpr = positional.length === 0 ? `json!(bv_sel(&_addr))` : `json!([[${posVals}], bv_sel(&_addr)])`;
+        const { opExpr, tyInsert } = rustCallOp(rustArgSlots(positional, [], typeEnv, eCtx), 'json!(bv_sel(&_addr))');
         // A locally-constructed lambda held in the field is a relative
         // self-address (#<. @N>): until the carrying value leaves this actor
         // (where perspective translation promotes it to #<selfAddr @N>), it
@@ -922,7 +923,7 @@ ${subRegLines.join('\n')}
             let mut send_msg = Map::new();
             send_msg.insert("id".to_string(), json!(seq.to_string()));
             send_msg.insert("op".to_string(), ${opExpr});${rustFrom('send_msg')}
-            send_msg.insert("to".to_string(), json!(_addr));
+            send_msg.insert("to".to_string(), json!(_addr));${tyInsert}
             self.bv_send(Value::Object(send_msg));
             Value::Null
         }
@@ -1056,30 +1057,14 @@ ${subRegLines.join('\n')}
         ? `bv_addr_to(${rustSsaResolve(dotObjName)}.as_str().unwrap_or(""))`
         : `bv_addr_to(self.state.get("${stateKey(dotObjName)}").and_then(|v| v.as_str()).unwrap_or(""))`;
       const method = JSON.stringify(wireOpOf(expr));
-      let opExpr;
-      if (positional.length === 0 && named.length === 0) {
-        opExpr = `json!(${method})`;
-      } else {
-        const genArgVal = a => { const v = a.expr ? genRustExpr(a.expr, typeEnv, eCtx) : genRustExpr({ type: 'Identifier', name: a.name }, typeEnv, eCtx); const t = a.typeEnc ?? (a.expr ? inferLiteralType(a.expr) ?? inferType(a.expr, typeEnv) : typeEnv.get(a.name)); return toJsonValue(v, orAny(t)); };
-        const posVals = positional.map(genArgVal);
-        if (named.length === 0) {
-          opExpr = `json!([[${posVals.join(', ')}], ${method}])`;
-        } else {
-          // Named-only is `[{k: v}]`; mixed is `[p…, {k: v}]`.
-          const namedInserts = named.map(a => `_nm.insert("${a.name}".to_string(), ${genArgVal(a)});`).join(' ');
-          const payload = posVals.length
-            ? `{ let mut _p: Vec<Value> = vec![${posVals.join(', ')}]; _p.push(Value::Object(_nm)); Value::Array(_p) }`
-            : 'Value::Array(vec![Value::Object(_nm)])';
-          opExpr = `{ let mut _nm = Map::new(); ${namedInserts} Value::Array(vec![${payload}, json!(${method})]) }`;
-        }
-      }
+      const { opExpr, tyInsert } = rustCallOp(rustArgSlots(positional, named, typeEnv, eCtx), `json!(${method})`);
       return `{
         let seq = self.send_seq.get();
         self.send_seq.set(seq + 1);
         let mut send_msg = Map::new();
         send_msg.insert("id".to_string(), json!(seq.to_string()));
         send_msg.insert("op".to_string(), ${opExpr});${rustFrom('send_msg')}
-        send_msg.insert("to".to_string(), json!(${to}));
+        send_msg.insert("to".to_string(), json!(${to}));${tyInsert}
         self.bv_send(Value::Object(send_msg));
         ${awaitUnlessSilent('seq.to_string()')}
     }`;

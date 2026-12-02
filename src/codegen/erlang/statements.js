@@ -30,6 +30,7 @@ import { isLiteralDefault, orderParamsForDefaults } from '../../param_defaults.j
 import { parseDecimalLiteral } from '../decimal_utils.js';
 import {
   erlNewOpEntries,
+  erlCallOpEntries,
   erlSpawnCtx,
   erlSendVars,
   erlSetTarget,
@@ -1202,14 +1203,10 @@ function genErlMemberCallAwait(ctx, call, typeEnv, sCtx, I, lines) {
   const { service, remote } = ctx.destructuredMembers.get(call.callee.name);
   const to = erlString(service);
   const method = erlString(memberOp(remote));
-  const callArgs = call.args.filter(a => a.type !== 'NamedArgsBag');
-  const namedBag = call.args.find(a => a.type === 'NamedArgsBag');
-  const fields = namedBag ? Object.entries(namedBag.fields).map(([k, v]) => `${erlString(k)} => ${genExpr(ctx, v, typeEnv, sCtx)}`).join(', ') : '';
-  const opExpr = erlOpExpr(callArgs.map(a => genExpr(ctx, a, typeEnv, sCtx)), fields, method);
   const v = erlSendVars(ctx);
   lines.push(`${I}${v.seq} = bv_next_seq_(),`);
   lines.push(`${I}${v.id} = integer_to_binary(${v.seq}),`);
-  lines.push(`${I}${v.msg} = #{<<"id">> => ${v.id}, <<"op">> => ${opExpr}, <<"to">> => ${to}${erlFrom(ctx)}},`);
+  lines.push(`${I}${v.msg} = #{<<"id">> => ${v.id}, ${erlCallOpEntries(ctx, call.args, method, typeEnv, sCtx)}, <<"to">> => ${to}${erlFrom(ctx)}},`);
   lines.push(`${I}io:put_chars([json_encode(bv_reply_from_(${v.msg})), $\n]),`);
   const reVar = v.seq.replace('Send_seq_', 'Dre_');
   lines.push(`${I}${reVar} = await_response_(${v.id}),`);

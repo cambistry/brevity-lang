@@ -99,7 +99,7 @@ describe('a File, through the host', () => {
       expects: [
         ...made,
         { input: { id: 'a', op: [['v1'], 'put_if!'], ty: [['Text']], from: 'c' } },
-        { output: { id: '2', op: [['{}', { if: 'v1' }], 'write!'], to: 'File:1', from: ':put_if!' } },
+        { output: { id: '2', op: [['{}', { if: 'v1' }], 'write!'], ty: [['Text', { if: 'Text' }]], to: 'File:1', from: ':put_if!' } },
         { input: { id: '2', re: ['conflict'], ty: ['Text'] } },
         { output: { id: 'a', re: ['conflict'], ty: ['Text'], to: 'c' } },
       ],

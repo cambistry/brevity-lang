@@ -25,6 +25,9 @@ import {
   genRustCondition, isRustGuardIf, buildRustGuardChainExpr, inRustBranchScope, genRustBranchBind,
   refFieldInvocationRust, refAddrExpr,
   rustNewOpInserts,
+  rustNewArgs,
+  rustArgSlots,
+  rustCallOp,
   isOpreAddressed, rustOpreTo, wireOpOf, rustFrom, isWrappedChildCall, rustCallScope, constructionFrom } from './expressions.js';
 
 function genRustDefaultExpr(param, typeEnv) {
@@ -897,10 +900,7 @@ function handleTypedAssign_DotCallExpr(s, typeEnv, I, lines) {
 function handleTypedAssign_RefFieldCall(s, typeEnv, I, lines) {
   const expr = s.value;
   const ref = refFieldInvocationRust(expr.object, expr.method, typeEnv);
-  const positional = expr.args.filter(a => a.positional);
-  const wrapArg = (e) => toJsonValue(genRustExpr(e, typeEnv), orAny((inferLiteralType(e) ?? inferType(e, typeEnv))));
-  const posVals = positional.map(a => wrapArg(a.expr)).join(', ');
-  const opExpr = positional.length === 0 ? `json!(bv_sel(&_addr))` : `json!([[${posVals}], bv_sel(&_addr)])`;
+  const { opExpr, ty } = rustCallOp(rustArgSlots(expr.args.filter(a => a.positional), [], typeEnv), 'json!(bv_sel(&_addr))');
   lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = {`);
   lines.push(`${I}    let _addr = ${refAddrExpr(expr.object, ref.field, typeEnv)};`);
   lines.push(`${I}    let seq = self.send_seq.get(); self.send_seq.set(seq + 1);`);
@@ -909,6 +909,7 @@ function handleTypedAssign_RefFieldCall(s, typeEnv, I, lines) {
   lines.push(`${I}    send_msg.insert("id".to_string(), json!(send_id.clone()));`);
   lines.push(`${I}    send_msg.insert("op".to_string(), ${opExpr});${rustFrom('send_msg')}`);
   lines.push(`${I}    send_msg.insert("to".to_string(), json!(_addr));`);
+  if (ty) lines.push(`${I}    send_msg.insert("ty".to_string(), ${ty});`);
   lines.push(`${I}    self.bv_send(Value::Object(send_msg));`);
   lines.push(`${I}    let _re = self.await_response(&send_id);`);
   lines.push(`${I}    ${convertFromValue(`BvObject::pack(&_re).one()`, s.typeNameEnc)}`);
@@ -959,32 +960,7 @@ function genRustMemberCallAwait(call, typeEnv, I, lines) {
   const { service, remote } = G.ctx.destructuredMembers.get(call.callee.name);
   const to = JSON.stringify(service);
   const method = JSON.stringify(memberOp(remote));
-  const callArgs = call.args.filter(a => a.type !== 'NamedArgsBag');
-  const namedBag = call.args.find(a => a.type === 'NamedArgsBag');
-  let opExpr;
-  if (callArgs.length === 0 && !namedBag) {
-    opExpr = `json!(${method})`;
-  } else if (namedBag) {
-    // Values route through toJsonValue so that BigInt (and other types
-    // without a direct serde::Serialize impl) are converted to
-    // serde_json::Value via the runtime helpers instead of being
-    // embedded raw inside a `json!` literal.
-    const namedInserts = Object.entries(namedBag.fields).map(([k, v]) => {
-      const raw = genRustExpr(v, typeEnv);
-      const t = (inferLiteralType(v) ?? inferType(v, typeEnv));
-      const jv = toJsonValue(raw, orAny(t));
-      return `_nm.insert("${k}".to_string(), ${rustTypeWireWrap(`(${jv})`, t) || jv});`;
-    }).join(' ');
-    opExpr = `{ let mut _nm = Map::new(); ${namedInserts} Value::Array(vec![Value::Array(vec![Value::Object(_nm)]), json!(${method})]) }`;
-  } else {
-    const vals = callArgs.map(a => {
-      const raw = genRustExpr(a, typeEnv);
-      const t = (inferLiteralType(a) ?? inferType(a, typeEnv));
-      const jv = toJsonValue(raw, orAny(t));
-      return rustTypeWireWrap(`(${jv})`, t) || jv;
-    });
-    opExpr = `Value::Array(vec![Value::Array(vec![${vals.join(', ')}]), json!(${method})])`;
-  }
+  const { opExpr, ty } = rustCallOp(rustNewArgs(call.args, typeEnv), `json!(${method})`);
   lines.push(`${I}let _re = {`);
   lines.push(`${I}    let seq = self.send_seq.get();`);
   lines.push(`${I}    self.send_seq.set(seq + 1);`);
@@ -993,6 +969,7 @@ function genRustMemberCallAwait(call, typeEnv, I, lines) {
   lines.push(`${I}    send_msg.insert("id".to_string(), json!(send_id.clone()));`);
   lines.push(`${I}    send_msg.insert("op".to_string(), ${opExpr});${rustFrom('send_msg')}`);
   lines.push(`${I}    send_msg.insert("to".to_string(), json!(${to}));`);
+  if (ty) lines.push(`${I}    send_msg.insert("ty".to_string(), ${ty});`);
   lines.push(`${I}    self.bv_send(Value::Object(send_msg));`);
   lines.push(`${I}    self.await_response(&send_id)`);
   lines.push(`${I}};`);
@@ -1375,10 +1352,7 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
         // Reference-field callback bound to a typed local: send to the address
         // the field holds (selector via bv_sel), await the reply, destructure.
         if (_refCb && _refCb.discipline === 'callback') {
-          const positional = expr.args.filter(a => a.positional);
-          const wrapArg = (e) => toJsonValue(genRustExpr(e, typeEnv), orAny((inferLiteralType(e) ?? inferType(e, typeEnv))));
-          const posVals = positional.map(a => wrapArg(a.expr)).join(', ');
-          const opJson = positional.length === 0 ? `json!(bv_sel(&${'_addr'}))` : `json!([[${posVals}], bv_sel(&_addr)])`;
+          const { opExpr: opJson, ty } = rustCallOp(rustArgSlots(expr.args.filter(a => a.positional), [], typeEnv), 'json!(bv_sel(&_addr))');
           const tempName = `_dc${G.ctx.fnTempCounter++}`;
           lines.push(`${I}let ${tempName}_id = {`);
           lines.push(`${I}    let _addr = ${refAddrExpr(expr.object, _refCb.field, typeEnv)};`);
@@ -1389,6 +1363,7 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
           lines.push(`${I}    send_msg.insert("id".to_string(), json!(send_id.clone()));`);
           lines.push(`${I}    send_msg.insert("op".to_string(), ${opJson});${rustFrom('send_msg')}`);
           lines.push(`${I}    send_msg.insert("to".to_string(), json!(_addr));`);
+          if (ty) lines.push(`${I}    send_msg.insert("ty".to_string(), ${ty});`);
           lines.push(`${I}    self.bv_send(Value::Object(send_msg));`);
           lines.push(`${I}    send_id`);
           lines.push(`${I}};`);
@@ -1798,7 +1773,7 @@ function genRustRemoteDotCallAwait(expr, typeEnv, I, lines) {
       lines.push(`${I}    send_msg.insert("id".to_string(), json!(send_id.clone()));`);
       lines.push(`${I}    send_msg.insert("op".to_string(), ${opJson});${rustFrom('send_msg')}`);
       lines.push(`${I}    send_msg.insert("to".to_string(), json!(${to}));`);
-      if ((!isRemoteInst || expr.opre?.address?.entry) && (positional.length > 0 || named.length > 0)) {
+      if (positional.length > 0 || named.length > 0) {
         // A union or `Anything` arg is tagged from its value, read again only when it is a name.
         const argType = a => a.typeEnc ?? a.typeNameEnc ?? (a.expr ? (inferLiteralType(a.expr) ?? inferType(a.expr, typeEnv)) : typeEnv.get(a.name));
         const argTag = a => rustSlotTag(argType(a), (a.expr ? a.expr.type === 'Identifier' : true)

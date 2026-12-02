@@ -1037,7 +1037,7 @@ function lowerFileViews(body, outer, ctx) {
     const k = ++fileSeq;
     const t2 = `file${k}_new`, r = `file${k}_written`;
     post.push({ type: 'TypedAssign', name: t2, typeNameEnc: 'Text', value: { type: 'RefRead', name: c } });
-    post.push({ type: 'TypedAssign', name: r, typeNameEnc: 'Text', value: callOn(f, 'write!', [{ expr: id(t2), positional: true }, { name: 'if', expr: id(v), positional: false }]) });
+    post.push({ type: 'TypedAssign', name: r, typeNameEnc: 'Text', value: callOn(f, 'write!', [{ expr: id(t2), positional: true }, { name: 'if', expr: id(v), positional: false, typeNameEnc: MAYBE_TEXT }]) });
     post.push({ type: 'ExprStatement', expr: { type: 'IfExpr', cond: { type: 'BinaryExpr', op: '===', left: id(r), right: { type: 'StringLiteral', value: 'conflict' } }, then: { type: 'IfBranch', body: [{ type: 'ExprStatement', expr: { type: 'Fail', reason: 'conflict' } }] }, else: null } });
   };
   // Each use of a File's content in `node`, its root swapped for the cell; the reads go in `pre`.

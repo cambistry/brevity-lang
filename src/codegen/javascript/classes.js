@@ -1256,7 +1256,7 @@ ${actor.spawnable ? `
     // names a handler on us, so invoking it loops back to our own dispatch
     // instead of posting outward to a peer that isn't there.
     if (typeof to === 'string' && /^#<:/.test(to)) {
-      this.#dispatch({ id, op, to: to.slice(2, -1), from: '__self' });
+      this.#dispatch({ id, op, to: to.slice(2, -1), from: '__self', ...(ty !== undefined ? { ty } : {}) });
       return;
     }
     const _msg = { id, op, to };

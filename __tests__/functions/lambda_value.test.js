@@ -69,7 +69,7 @@ describe('a lambda calling an imported function', () => {
       compileOptions: { remotes },
       expects: [
         { input: { id: 'a', op: 'g', from: 'c' } },
-        { output: { id: '1', op: [[1], 'ping'], to: 'S', from: ':g:f' } },
+        { output: { id: '1', op: [[1], 'ping'], ty: [['Integer']], to: 'S', from: ':g:f' } },
         { input: { id: '1', re: [5], ty: ['Integer'], to: ':g:f', from: 'S' } },
         { output: { id: 'a', re: [5], ty: ['Integer'], to: 'c' } },
       ],
