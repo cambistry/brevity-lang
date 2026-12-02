@@ -1358,7 +1358,14 @@ ${subRegLines.join('\n')}
     const raw = genRustExpr(a0, typeEnv, eCtx);
     const isVal = a0.type === 'RefRead' || a0.type === 'StateVar' || /\.unwrap_or\(Value::Null\)$/.test(raw); // a cell read is a Value
     const s = isVal ? `${raw}.as_str().unwrap_or("")` : raw;
-    return dispatchMethod(RUST_TEXT_METHODS, 'Text', expr, s, (i) => genRustExpr(expr.args[i], typeEnv, eCtx), intFromI64, intToUsize);
+    // An arg read from a cell is a Value: taken to its scalar type, as the method reads it.
+    const genArg = (i) => {
+      const a = expr.args[i];
+      const code = genRustExpr(a, typeEnv, eCtx);
+      const t = (a?.type === 'RefRead' || a?.type === 'StateVar') ? inferType(a, typeEnv) : undefined;
+      return ['Integer', 'Float', 'Text', 'Boolean'].includes(t) ? convertFromValue(code, t) : code;
+    };
+    return dispatchMethod(RUST_TEXT_METHODS, 'Text', expr, s, genArg, intFromI64, intToUsize);
   }
   if (expr.type === 'GraphemeTextMethodExpr') {
     const a0 = expr.args[0];
@@ -1761,6 +1768,8 @@ function genRustCondition(expr, typeEnv, eCtx) {
   if (expr.type === 'NullLiteral') return 'false';
   // A number or text is never false or null: truthy, once evaluated.
   if (['Integer', 'Float', 'Decimal', 'Text'].includes(inferType(expr, typeEnv))) return `{ let _ = ${raw}; true }`;
+  // A call's reply, a Value: truthy unless false or null, evaluated once.
+  if (expr.type === 'FunctionCallExpr') return `{ let _c = bv_val(${raw}); _c != Value::Null && _c != json!(false) }`;
   return raw;
 }
 

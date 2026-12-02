@@ -22,7 +22,7 @@ import { outerNamesFor, readableNames, propNames } from '../../outer_reads.js';
 import { withCellReady } from '../../init_order.js';
 import { isLiteralDefault, orderParamsForDefaults } from '../../param_defaults.js';
 import { RUNTIME_CALLBACKS, RUNTIME_IMPORT, erlVarName, erlString, erlJson, erlStateKey, erlOp, erlExKey } from './preambles.js';
-import { erlCellNotifyLines, erlNewOpEntries } from './expressions.js';
+import { erlCellNotifyLines, erlNewOpEntries, erlCondValue } from './expressions.js';
 import { bindLocalType } from '../../type_infer.js';
 import {
   buildTypeEnv,
@@ -158,7 +158,7 @@ function buildErlCaseChain(ctx, guards, typeEnv, sCtx, I, makeRet, makeFinalRet,
     const ii = indent + '    ';
     const { expr: ifExpr } = guardsList[idx];
     const isTail = inTail || (tail !== null && guardsList[idx] === tail);
-    const condExpr = genExpr(ctx, ifExpr.cond, scope.typeEnv, scope);
+    const condExpr = erlCondValue(ifExpr.cond, genExpr(ctx, ifExpr.cond, scope.typeEnv, scope));
 
     const thenBody = ifExpr.then?.body || [];
     const elseBranch = ifExpr.else;

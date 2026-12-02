@@ -23,6 +23,12 @@ describe('List.map, filter, find, sum', () => {
       v List[Integer] = filter(xs, &big)
       return v
     }
+    @viaCall = () -> {
+      xs List[Integer] = [1, 2, 3, 4]
+      v List[Integer] = filter(xs) (x) -> { big(x) }
+      f Integer | null = find(xs) (x) -> { big(x) }
+      return v: v, f: f
+    }
     @found = (k Integer) -> {
       xs List[Integer] = [3, 8, 12]
       v Integer | null = find(xs) (x) -> { x > k }
@@ -48,6 +54,13 @@ describe('List.map, filter, find, sum', () => {
       { output: { id: '2', re: [[2, 4]], ty: ['List[Integer]'], to: 'c' } },
       { input: { id: '3', op: 'byRef', from: 'c' } },
       { output: { id: '3', re: [[3, 4]], ty: ['List[Integer]'], to: 'c' } },
+    );
+  });
+
+  it('a block whose value is a call: the call\'s value', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'viaCall', from: 'c' } },
+      { output: { id: '1', re: [{ v: [3, 4], f: 3 }], ty: [{ v: 'List[Integer]', f: 'Integer' }], to: 'c' } },
     );
   });
 

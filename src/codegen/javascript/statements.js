@@ -558,9 +558,12 @@ function genIfBlockStatements(ctx, body, tmpVar, _outerEnv) {
   return code;
 }
 
+// A condition holds unless it is false or null. Its code is evaluated once, so a call in it runs once.
+const truthyCode = (code) => `((_c) => _c !== false && _c !== null)(${code})`;
+
 export function genIfChain(ctx, ifExpr, tmpVar, outerEnv) {
-  const condCode = genExpr(ctx, ifExpr.cond);
-  const truthy = `(${condCode}) !== false && (${condCode}) !== null`;
+  // A condition is a value: a call's reply is taken to its one value.
+  const truthy = truthyCode(genTailValue(ctx, ifExpr.cond));
 
   const genBranch = (branch) => {
     if (!branch) return `\n        ${tmpVar} = null;`;
@@ -586,13 +589,13 @@ export function genIfChain(ctx, ifExpr, tmpVar, outerEnv) {
 }
 
 export function genWhileStatement(ctx, node, indent, outerEnv, counters = { ifIdx: 0 }) {
-  const condCode = genExpr(ctx, node.cond);
+  const condCode = genTailValue(ctx, node.cond);
   const inner = indent + '  ';
   let code;
   if (node.negated) {
-    code = `\n${indent}while ((${condCode}) === false || (${condCode}) === null) {`;
+    code = `\n${indent}while (!${truthyCode(condCode)}) {`;
   } else {
-    code = `\n${indent}while ((${condCode}) !== false && (${condCode}) !== null) {`;
+    code = `\n${indent}while (${truthyCode(condCode)}) {`;
   }
   code += inBlockScope(ctx, () => genWhileBody(ctx, node.body, inner, outerEnv, counters));
   code += `\n${indent}}`;
@@ -1301,8 +1304,7 @@ function genCatchBodyStmt(ctx, s, indent, outerEnv, counters, opts = {}) {
 }
 
 function genIfStmtWithLabelExit(ctx, ifExpr, indent, outerEnv, counters) {
-  const cond = genExpr(ctx, ifExpr.cond);
-  const truthy = `(${cond}) !== false && (${cond}) !== null`;
+  const truthy = truthyCode(genTailValue(ctx, ifExpr.cond));
   let code = `\n${indent}if (${truthy}) {`;
   code += genBranchAsStmts(ctx, ifExpr.then, indent + '  ', outerEnv, counters);
   code += `\n${indent}}`;

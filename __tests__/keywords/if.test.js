@@ -655,6 +655,26 @@ describe('if — runtime', () => {
       s Integer = List.size(p)
       return s
     }
+    matches = (s Text) -> s != "b"
+    ticks *Integer = 0
+    tick! = {
+      ticks <- ticks + 1
+      return true
+    }
+    @condCall = (s Text) -> {
+      r Text = if matches(s) { "yes" } else { "no" }
+      q Boolean = matches(s) and true
+      return r: r, q: q
+    }
+    @condOnce! = {
+      if tick!() { ticks <- ticks + 10 }
+      return ticks
+    }
+    @whileCall = () -> {
+      w *Integer = 0
+      repeat while matches(Text.repeat("a", w)) and w < 3 { w <- w + 1 }
+      return w
+    }
     type Label(Text)
     lastLabel *Text = ""
     @labelIf! = (b Text) -> {
@@ -1284,6 +1304,24 @@ describe('if — runtime', () => {
     await expectBehavior(script,
       { input: { id: '1', op: [[3], 'typedFromElseIf'], ty: [['Integer']], from: 'c' } },
       { output: { id: '1', re: [4], ty: ['Integer'], to: 'c' } },
+    );
+  });
+
+  it('a call as a condition is its value', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [['b'], 'condCall'], ty: [['Text']], from: 'c' } },
+      { output: { id: '1', re: [{ r: 'no', q: false }], ty: [{ r: 'Text', q: 'Boolean' }], to: 'c' } },
+      { input: { id: '2', op: [['a'], 'condCall'], ty: [['Text']], from: 'c' } },
+      { output: { id: '2', re: [{ r: 'yes', q: true }], ty: [{ r: 'Text', q: 'Boolean' }], to: 'c' } },
+      { input: { id: '3', op: 'whileCall', from: 'c' } },
+      { output: { id: '3', re: [3], ty: ['Integer'], to: 'c' } },
+    );
+  });
+
+  it('a call as a condition runs once', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'condOnce!', from: 'c' } },
+      { output: { id: '1', re: [11], ty: ['Integer'], to: 'c' } },
     );
   });
 

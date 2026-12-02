@@ -1370,6 +1370,11 @@ function genObjectConstructor(ctx, expr, typeEnv, sCtx) {
 
 // Generate an expression that evaluates to a scalar (not Object)
 // Wraps self_send calls with bv_object_one
+// A condition's value: a call's reply is its one value, as an operand's is.
+function erlCondValue(cond, code) {
+  return cond?.type === 'FunctionCallExpr' && code.includes('self_send(') ? `bv_object_one(${code})` : code;
+}
+
 function genExprScalar(ctx, expr, typeEnv, sCtx) {
   const raw = genExpr(ctx, expr, typeEnv, sCtx);
   if (raw.includes('self_send(')) return `bv_object_one(${raw})`;
@@ -1541,7 +1546,7 @@ function genFunctionLiteral(ctx, expr, typeEnv, sCtx, selfName, outerRenames) {
       return `{bv_decimal, ${coeff}, ${scale}}`;
     }
     if (e.type === 'IfExpr') {
-      const cond = genInnerExpr(e.cond);
+      const cond = erlCondValue(e.cond, genInnerExpr(e.cond));
       const thenCode = genInnerIfBranch(e.then);
       let elseCode;
       if (!e.else) elseCode = 'null';
@@ -1931,7 +1936,7 @@ function erlBinaryOp(ctx, expr, left, right, typeEnv) {
 }
 
 function genIfExpr(ctx, expr, typeEnv, sCtx) {
-  const cond = genExpr(ctx, expr.cond, typeEnv, sCtx);
+  const cond = erlCondValue(expr.cond, genExpr(ctx, expr.cond, typeEnv, sCtx));
   const thenCode = genIfBranch(ctx, expr.then, typeEnv, sCtx);
   let elseCode;
   if (!expr.else) {
@@ -2126,7 +2131,7 @@ function genFnReturnExpr(fields, genInner, innerVarName) {
 function genFnWhileStatement(ctx, node, genInner, prefix) {
   const loopId = ctx.fnWhileCounter++;
   const loopName = `${prefix}Loop_${loopId}`;
-  const cond = genInner(node.cond);
+  const cond = erlCondValue(node.cond, genInner(node.cond));
   const trueCase = node.negated ? 'false' : 'true';
   const falseCase = node.negated ? 'true' : 'false';
 
@@ -2152,6 +2157,7 @@ export {
   genChildDotCallAwait,
   genObjectConstructor,
   genExprScalar,
+  erlCondValue,
   genErlLambdaVarCall,
   genErlRuntimeFunctionCall,
   genFunctionCallExpr,

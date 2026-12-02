@@ -45,6 +45,7 @@ import {
   genFunctionLiteral,
   refFieldInvocationErl,
   genExprScalar,
+  erlCondValue,
   isOpreAddressed,
   erlFrom,
 } from './expressions.js';
@@ -860,7 +861,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
 // produces `null` so the loop continues to the next iteration when no branch
 // fired.
 function buildErlWhileGuardCase(ctx, ifExpr, typeEnv, sCtx, makeThrow) {
-  const cond = genExpr(ctx, ifExpr.cond, typeEnv, sCtx);
+  const cond = erlCondValue(ifExpr.cond, genExpr(ctx, ifExpr.cond, typeEnv, sCtx));
 
   function genBranchExpr(branchBody) {
     if (!Array.isArray(branchBody) || branchBody.length === 0) return 'null';
@@ -1024,7 +1025,7 @@ function genErlCatchBodyExpr(ctx, s, typeEnv, sCtx, indent, opts = {}) {
 }
 
 function genErlIfWithLabelExit(ctx, ifExpr, typeEnv, sCtx, indent) {
-  const cond = genExpr(ctx, ifExpr.cond, typeEnv, sCtx);
+  const cond = erlCondValue(ifExpr.cond, genExpr(ctx, ifExpr.cond, typeEnv, sCtx));
   const I = indent;
   const II = I + '    ';
   const thenExpr = genErlBranchExpr(ctx, ifExpr.then, typeEnv, sCtx, II);
@@ -1081,7 +1082,7 @@ function genWhileStatement(ctx, node, typeEnv, sCtx, indent) {
   const loopId = ctx.whileCounter++;
   const loopName = `Loop_${loopId}`;
 
-  const cond = genExpr(ctx, node.cond, typeEnv, sCtx);
+  const cond = erlCondValue(node.cond, genExpr(ctx, node.cond, typeEnv, sCtx));
   const trueCase = node.negated ? 'false' : 'true';
   const falseCase = node.negated ? 'true' : 'false';
 
