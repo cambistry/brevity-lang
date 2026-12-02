@@ -2229,6 +2229,30 @@ self_send(OpName, Payload) ->
     const keys = [`state_b_${a.singletonOf}`, ...(a.enclosing ? [`state_${a.enclosing.toLowerCase()}_b_${a.singletonOf}`] : [])];
     return `bv_held_at_(${erlString(selfAddress(a.singletonOf))}) -> bv_first_pid_([${keys.map(k => `get(${k})`).join(', ')}]);\n`;
   }).join('');
+  // A message to a granted address under us (src/entry_grants.js), run here: at an entry
+  // (\`:~C:1:[k]\`), its handler with the key, \`at__\` or \`set_at__!\`; at a cell (\`:~hits\`), the
+  // cell's op. Its owner is us (\`:\`) or an actor we hold.
+  const grantLocalFn = ctx.usesGrantLocal ? `
+bv_grant_local_(Addr, Op, Args) ->
+    Pos_ = lists:last([P_ || {P_, _} <- binary:matches(Addr, <<":">>)]),
+    Owner_ = binary:part(Addr, 0, Pos_),
+    Last_ = binary:part(Addr, Pos_ + 1, byte_size(Addr) - Pos_ - 1),
+    {Name_, Args_} = case Last_ of
+        <<"[", _/binary>> -> {case Op of <<"$get">> -> <<"at__">>; _ -> <<"set_at__!">> end, [binary:part(Last_, 1, byte_size(Last_) - 2) | Args]};
+        _ -> {{Op, Last_}, Args}
+    end,
+    case Owner_ of
+        <<>> ->
+            {ok, Re_, _} = bv_call_self_(fun() -> handle_op(Name_, #{}, Args_, <<"0">>, <<"__self">>) end),
+            Re_;
+        _ ->
+            case bv_held_at_(Owner_) of
+                Pid_ when is_pid(Pid_) -> bv_inst_call_(Pid_, Name_, Args_);
+                none -> case bv_route_at_(Name_, Owner_) of {_, Pid_} -> bv_inst_call_(Pid_, Name_, Args_); none -> error(bv_call_failed) end
+            end
+    end.
+` : '';
+  if (ctx.usesGrantLocal) ctx.usesHeldSend = true;
   const heldSendFn = ctx.usesHeldSend ? `
 bv_held_send_(To, Op, Ty) ->
     case bv_held_reply_(To, Op, Ty) of
@@ -2386,7 +2410,7 @@ ${genRunAs(allActors)}
 
 ${handleOpClauses.join(';\n')}.
 
-${selfSendFn}${heldSendFn}
+${selfSendFn}${heldSendFn}${grantLocalFn}
 ${captureFn}
 
 ${hydrateFn}

@@ -61,7 +61,8 @@ function erlArgHelpers(ctx, typeEnv, sCtx) {
     return erlTypeWireWrap(ctx, raw, argType(a)) || raw;
   };
   // A union or `Anything` arg is tagged from its value, read again only when it is a name.
-  const argTag = a => erlSlotTag(ctx, argType(a), (a.expr ? a.expr.type === 'Identifier' : true)
+  // A granted address (src/entry_grants.js) is tagged with its ref type, \`*Text\`.
+  const argTag = a => a.expr?.grantOf ? erlString(`${a.expr.grantOf.sigil}${typeText(a.expr.grantOf.of, ctx.depAliases)}`) : erlSlotTag(ctx, argType(a), (a.expr ? a.expr.type === 'Identifier' : true)
     ? (a.expr ? genExpr(ctx, a.expr, typeEnv, sCtx) : erlVarName(a.name)) : null);
   return { argVal, argTag };
 }
@@ -1048,6 +1049,11 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
   }
 
   if (expr.type === 'SelfValue') return '<<"#<:>"/utf8>>';
+  // A granted address (src/entry_grants.js): an actor's entry, \`c:[k]\`, or a cell of ours,
+  // relative to us as \`self\` is (\`#<:~count>\`).
+  // A child of ours (a pid) is named by us (bv_wire_own_); any other actor value is its address.
+  if (expr.type === 'EntryAddress') return `iolist_to_binary([<<"#<">>, bv_to_addr_(bv_wire_own_(${genExpr(ctx, { type: 'Identifier', name: expr.object }, typeEnv, sCtx)})), <<":">>, bv_entry_token_(${genExpr(ctx, expr.key, typeEnv, sCtx)}), <<">">>])`;
+  if (expr.type === 'CellAddress') return erlString(`#<:${wireLabel(expr.name)}>`);
   if (expr.type === 'ActorValue') return erlString(actorAddress(ctx.fileName, expr));
   // One of the actor's own functions as a value (src/validate.js lowerFnRefReplies).
   if (expr.type === 'FnAddress') return erlString(expr.address);
@@ -1062,7 +1068,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
 // A path through an actor of a dependency's class (`b.tally.get()`) goes to its
 // runtime address with the member tokens after it.
 export function isOpreAddressed(expr) {
-  return expr?.opre?.address.kind === 'static' || !!expr?.opre?.address.path?.length || !!expr?.opre?.address.entry;
+  return expr?.opre?.address.kind === 'static' || !!expr?.opre?.address.path?.length || !!expr?.opre?.address.entry || !!expr?.opre?.address.held;
 }
 
 function genErlStaticSend(ctx, expr, typeEnv, sCtx, awaited, argHelpers) {
@@ -1087,25 +1093,43 @@ function genErlStaticSend(ctx, expr, typeEnv, sCtx, awaited, argHelpers) {
   }
   const silent = expr.method.endsWith('.') || expr.launched;
   const v = erlSendVars(ctx);
-  const wait = awaited ? `bv_object_pack(await_response_(${v.id}))` : silent ? 'null' : `await_response_(${v.id})`;
+  // A read through a granted address is the entry's one value.
+  const wait = address.held && op === '$get' ? `bv_object_one(bv_object_pack(await_response_(${v.id})))`
+    : awaited ? `bv_object_pack(await_response_(${v.id}))` : silent ? 'null' : `await_response_(${v.id})`;
   if (positional.length === 0 && named.length === 0) {
-    return `begin
+    const sent = `begin
         ${v.seq} = bv_next_seq_(),
         ${v.id} = integer_to_binary(${v.seq}),
         ${v.msg} = #{<<"id">> => ${v.id}, <<"op">> => ${method}, <<"to">> => ${to}${erlFrom(ctx)}},
         io:put_chars([json_encode(bv_reply_from_(bv_wire_out_(${v.msg}))), $\n]),
         ${wait}
     end`;
+    if (!address.held) return sent;
+    // A read through a granted address: run here when the address is under us; else sent.
+    ctx.usesGrantLocal = true;
+    return `case ${to} of
+        <<":", _/binary>> = ${v.seq}_at -> bv_object_one(bv_object_pack(bv_grant_local_(${v.seq}_at, ${method}, [])));
+        _ -> ${sent}
+    end`;
   }
   const { opExpr, tyExpr } = erlArgSlots(positional, named, method, argHelpers);
-  return `begin
-        ${v.seq} = bv_next_seq_(),
-        ${v.id} = integer_to_binary(${v.seq}),
+  // Its args first, as on every target: one may itself be a send, which takes its id first.
+  const sent = (w) => `begin
         ${v.op} = ${opExpr},
         ${v.ty} = ${tyExpr},
+        ${v.seq} = bv_next_seq_(),
+        ${v.id} = integer_to_binary(${v.seq}),
         ${v.msg} = #{<<"id">> => ${v.id}, <<"op">> => ${v.op}, <<"to">> => ${to}${erlFrom(ctx)}, <<"ty">> => ${v.ty}},
         io:put_chars([json_encode(bv_reply_from_(bv_wire_out_(${v.msg}))), $\n]),
-        ${wait}
+        ${w}
+    end`;
+  if (!address.held) return sent(wait);
+  // A write through a granted address: run here when the address is under us; else sent,
+  // waiting for its ack at an entry (its \`set […]\` replies), not at a cell (its \`$set\` has none).
+  ctx.usesGrantLocal = true;
+  return `case ${to} of
+        <<":", _/binary>> = ${v.seq}_at -> bv_grant_local_(${v.seq}_at, ${method}, [${positional.map(argHelpers.argVal).join(', ')}]);
+        ${v.seq}_to -> case binary:last(${v.seq}_to) of $] -> ${sent(wait)}; _ -> ${sent('null')} end
     end`;
 }
 

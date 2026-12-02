@@ -19,8 +19,27 @@ handled at once; T3 deferred to Opre).
 - **`sub x` on a ref param** stays refused, as subscribing to any param is: the subscription
   would outlive the call.
 
+## A ref param holds the address
+
+- **Any function takes a grant:** a local one, the actor's own, a file-level one, or one in
+  another file. A `*T` / `&T` param holds the granted address (`c:[k]`); `g(*x)` passes it on,
+  `g(&x)` too from a `*` param, and it survives recursion.
+- **On the wire,** the address is tagged with the param's ref type, `*Text` / `&Text`, and a
+  service document's signature says `(*Text)` or `x: *Text`. The receiver matches the tag as for
+  any typed arg, so a `*Text` doesn't reach a `&Text` param. How a document states ref params more
+  broadly is `design-ref-params-in-service-documents`.
+- **What the caller grants of its own:** an actor cell goes as its address (`#<:~count>`), as an
+  entry does; a cell passed bare to a `&` param is granted too, read live. A local ref
+  (`n *Integer = 0`) has no address: granted to a local function it is shared in place; to any
+  other function it is an error (`a-local-ref-granted-beyond-its-body-gets-an-address`).
+- **A write waits for its ack at an entry,** whose `set […]` replies, and is posted at a cell,
+  whose `$set` has none. Which one the address names is read off its last token (`[k]`).
+- **An address under the actor** (`#<:~C:1:[k]>`, `#<:~count>`) is delivered there, as its own
+  traffic; any other is sent.
+
 ## How it's built
 
-The function is called as a copy whose param is the entry's key: a read of it is `c[key]` and a
-write `c[key] <- v`, the reads and writes `c[k]` already has on every target
-(`src/entry_grants.js`).
+`src/entry_grants.js`: a function with a ref param of a value type takes addresses (every actor-
+level one, and a local one granted an entry). In it, a read of the param is a `$get` to the
+address it holds and `x <- v` a `$set` (`heldAt`, addressed by `src/opre.js` at the value as it
+is); at its calls, a grant is the address it grants (`EntryAddress`, `CellAddress`).

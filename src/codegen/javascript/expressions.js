@@ -1118,7 +1118,7 @@ export function genExpr(ctx, expr) {
     // file actor makes it (`#out`).
     // A path through an actor of a dependency's class (`b.tally.get()`) goes to its
     // runtime address with the member tokens after it.
-    if (expr.opre?.address.kind === 'static' || expr.opre?.address.path?.length || expr.opre?.address.entry) {
+    if (expr.opre?.address.kind === 'static' || expr.opre?.address.path?.length || expr.opre?.address.entry || expr.opre?.address.held) {
       const { address, op: wireOp } = expr.opre;
       const positional = expr.args.filter(a => a.positional);
       const named = expr.args.filter(a => !a.positional);
@@ -1126,10 +1126,16 @@ export function genExpr(ctx, expr) {
         : address.path.length ? `(_opre_unbracket(${genExpr(ctx, opreRoot(expr))}) + ${JSON.stringify(':' + joinAddress(address.path))})`
         : `_opre_unbracket(${genExpr(ctx, opreRoot(expr))})`;
       // An actor's entry: the key's token after the address, \`…:[k]\`.
-      const to = address.entry ? `(${base} + ':' + _opre_quote('[' + ${genExpr(ctx, address.entry)} + ']'))` : base;
+      // A granted address, as the param holds it: bracketed, so one under us is delivered
+      // here (#send) and any other posted.
+      const to = address.held ? genExpr(ctx, opreRoot(expr))
+        : address.entry ? `(${base} + ':' + _opre_quote('[' + ${genExpr(ctx, address.entry)} + ']'))` : base;
       const method = JSON.stringify(wireOp);
       const send = (op, ty) => {
         if (expr.method.endsWith('.') || expr.launched) return `this.#fire(${op}, ${to}${sendTail(expr, ty)})`;
+        // A write through a granted address waits for its ack at an entry (\`…:[k]\`, its
+        // \`set […]\` replies); a cell's \`$set\` has no reply, so it's posted.
+        if (address.held && wireOp === '$set') return `(/^[~#]?\\[/.test(_bv_local_tokens(_opre_unbracket(${to})).pop() ?? '') ? this.#send(${op}, ${to}${sendTail(expr, ty)}) : this.#fire(${op}, ${to}${sendTail(expr, ty)}))`;
         return `this.#send(${op}, ${to}${sendTail(expr, ty)})`;
       };
       if (positional.length === 0 && named.length === 0) return send(method);
@@ -1239,6 +1245,18 @@ export function genExpr(ctx, expr) {
     }
   }
   if (expr.type === 'SelfValue') return '"#<:>"';
+  // A granted address (src/entry_grants.js): an actor's entry, \`c:[k]\`, or a cell of ours,
+  // relative to us as \`self\` is (\`#<:~count>\`).
+  if (expr.type === 'EntryAddress') {
+    // An instance of one of our classes is named by us (#_wireOwn); any other actor value is
+    // its address already.
+    const v = genExpr(ctx, { type: 'Identifier', name: expr.object });
+    const t = ctx.currentTypeEnv?.get(expr.object) ?? (ctx.currentActor?.stateVarDecls || []).find(d => d.name === expr.object)?.typeNameEnc
+      ?? (ctx.currentActor?.initBody || []).find(s => s?.type === 'StateAssign' && s.name === expr.object)?.value?.callee?.name;
+    const ours = typeof t === 'string' && (ctx.program?.actors || []).some(a => a.name && a.name === t.replace(/^:~?/, ''));
+    return `('#<' + _opre_unbracket(${ours ? `this.#_wireOwn(${v})` : v}) + ':' + _opre_quote('[' + ${genExpr(ctx, expr.key)} + ']') + '>')`;
+  }
+  if (expr.type === 'CellAddress') return JSON.stringify(`#<:${wireLabel(expr.name)}>`);
   if (expr.type === 'ActorValue') return JSON.stringify(actorAddress(ctx.fileName, expr));
   // One of the actor's own functions as a value (src/validate.js lowerFnRefReplies).
   if (expr.type === 'FnAddress') return JSON.stringify(expr.address);
@@ -1535,6 +1553,8 @@ export function argWireVal(ctx, a) {
 // A call argument's tag. One declared as a union or `Anything` is tagged from its
 // value, read again only when it is a plain name (an expression isn't run twice).
 function argTag(ctx, a) {
+  // A granted address (src/entry_grants.js) is tagged with its ref type, \`*Text\`.
+  if (a.expr?.grantOf) return JSON.stringify(`${a.expr.grantOf.sigil}${typeText(a.expr.grantOf.of, ctx.depAliases)}`);
   const read = a.expr
     ? (a.expr.type === 'Identifier' ? genExpr(ctx, a.expr) : null)
     : (ctx.stateVarNames?.has(a.name) ? `this.#${stateKey(a.name)}` : a.name);

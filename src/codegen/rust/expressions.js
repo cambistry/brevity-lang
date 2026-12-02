@@ -123,7 +123,8 @@ export function rustArgSlots(positional, named, typeEnv, eCtx) {
     return rustTypeWireWrap(`(${jv})`, t) || jv;
   };
   // A union or \`Anything\` arg is tagged from its value, read again only when it is a name.
-  const tag = (a) => rustSlotTag(typeOf(a), !a.expr || a.expr.type === 'Identifier' ? `bv_val((${raw(a)}).clone())` : null);
+  // A granted address (src/entry_grants.js) is tagged with its ref type, \`*Text\`.
+  const tag = (a) => a.expr?.grantOf ? JSON.stringify(`${a.expr.grantOf.sigil}${typeText(a.expr.grantOf.of, G.ctx.depAliases)}`) : rustSlotTag(typeOf(a), !a.expr || a.expr.type === 'Identifier' ? `bv_val((${raw(a)}).clone())` : null);
   const namedInserts = named.map(a => `_nm.insert(${JSON.stringify(a.name)}.to_string(), ${val(a)});`).join(' ');
   const namedTy = named.map(a => `${JSON.stringify(a.name)}: ${tag(a)}`).join(', ');
   const posVals = positional.map(val).join(', ');
@@ -1052,7 +1053,7 @@ ${subRegLines.join('\n')}
     const named = expr.args.filter(a => !a.positional);
     const positional = expr.args.filter(a => a.positional);
     // A call to its entry (`ds[k].read()`) goes to the entry's address, below.
-    if ((isRemoteInst || isLocalInst) && !expr.opre?.address?.entry) {
+    if ((isRemoteInst || isLocalInst) && !expr.opre?.address?.entry && !expr.opre?.address?.held) {
       const to = isLocalInst
         ? `bv_addr_to(${rustSsaResolve(dotObjName)}.as_str().unwrap_or(""))`
         : `bv_addr_to(self.state.get("${stateKey(dotObjName)}").and_then(|v| v.as_str()).unwrap_or(""))`;
@@ -1107,6 +1108,8 @@ ${subRegLines.join('\n')}
     const held = expr.opre?.address?.kind !== 'static' && !(expr.method.endsWith('.') || expr.launched);
     if (held) G.ctx.needsAwaitNew = true;
     // Its receiver is worked out before the send borrows \`self\` (a construction does too).
+    // A read through a granted address is the entry's one value.
+    if (held && expr.opre?.address?.held && positional.length === 0 && named.length === 0) return `{ let _to = ${to}; let _r = self.bv_held_send(_to, json!(${method}), None); BvObject::pack(&_r).one() }`;
     if (held && positional.length === 0 && named.length === 0) return `{ let _to = ${to}; self.bv_held_send(_to, json!(${method}), None) }`;
     if (positional.length === 0 && named.length === 0) {
       return `{
@@ -1134,7 +1137,8 @@ ${subRegLines.join('\n')}
       return rustTypeWireWrap(`(${jv})`, t) || jv;
     };
     // A union or `Anything` arg is tagged from its value, read again only when it is a name.
-    const argTag = a => rustSlotTag(argType(a), (a.expr ? a.expr.type === 'Identifier' : true)
+    // A granted address (src/entry_grants.js) is tagged with its ref type, \`*Text\`.
+    const argTag = a => a.expr?.grantOf ? JSON.stringify(`${a.expr.grantOf.sigil}${typeText(a.expr.grantOf.of, G.ctx.depAliases)}`) : rustSlotTag(argType(a), (a.expr ? a.expr.type === 'Identifier' : true)
       ? `bv_val((${genArgValRaw(a)}).clone())` : null);
     let opExpr, tyExpr;
     if (positional.length > 0 && named.length > 0) {
@@ -1155,7 +1159,8 @@ ${subRegLines.join('\n')}
       const posTy = positional.map(argTag).join(', ');
       tyExpr = `json!([[${posTy}]])`;
     }
-    if (held) return `{ let _to = ${to}; self.bv_held_send(_to, ${opExpr}, Some(${tyExpr})) }`;
+    // Its op and tags first: an arg may itself be a send (a granted address read in it).
+    if (held) return `{ let _to = ${to}; let _op = ${opExpr}; let _ty = ${tyExpr}; self.bv_held_send(_to, _op, Some(_ty)) }`;
     return `{
         let seq = self.send_seq.get();
         self.send_seq.set(seq + 1);
@@ -1632,6 +1637,17 @@ ${subRegLines.join('\n')}
     throw new Error(`Unsupported Rust DotAccessExpr on ${expr.object?.type}`);
   }
   if (expr.type === 'SelfValue') return 'json!("#<:>")';
+  // A granted address (src/entry_grants.js): an actor's entry, \`c:[k]\`, or a cell of ours,
+  // relative to us as \`self\` is (\`#<:~count>\`). An instance of one of our classes is named by
+  // us (bv_wire_own); any other actor value is its address already.
+  if (expr.type === 'EntryAddress') {
+    const v = genRustExpr({ type: 'Identifier', name: expr.object }, typeEnv, eCtx);
+    const t = typeEnv?.get(expr.object) ?? (G.ctx.currentActor?.stateVarDecls || []).find(d => d.name === expr.object)?.typeNameEnc;
+    const ours = typeof t === 'string' && (G.ctx.program?.actors || []).some(a => a.name && a.name === t.replace(/^:~?/, ''));
+    const at = ours ? `self.bv_wire_own(&bv_val(${v}.clone()))` : `bv_val(${v}.clone())`;
+    return `json!(format!("#<{}:{}>", bv_addr_to(${at}.as_str().unwrap_or("")), bv_opre_quote(&format!("[{}]", ${genRustExpr(expr.key, typeEnv, eCtx)}))))`;
+  }
+  if (expr.type === 'CellAddress') return `json!(${JSON.stringify(`#<:${wireLabel(expr.name)}>`)})`;
   if (expr.type === 'ActorValue') return `json!(${JSON.stringify(actorAddress(G.ctx.fileName, expr))})`;
   // One of the actor's own functions as a value (src/validate.js lowerFnRefReplies).
   if (expr.type === 'FnAddress') return `json!(${JSON.stringify(expr.address)})`;
@@ -2258,4 +2274,4 @@ function classCall(lc, ref, method, payload, expr) {
 // the member called.
 export const wireOpOf = (expr) => expr.opre?.op ?? memberOp(expr.method);
 
-export const isOpreAddressed = (expr) => expr?.opre?.address.kind === 'static' || !!expr?.opre?.address.path?.length || !!expr?.opre?.address.entry;
+export const isOpreAddressed = (expr) => expr?.opre?.address.kind === 'static' || !!expr?.opre?.address.path?.length || !!expr?.opre?.address.entry || !!expr?.opre?.address.held;

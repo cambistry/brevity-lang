@@ -25,13 +25,16 @@ export function parseFieldList(str) {
     if (trimmed.startsWith('? ')) { optional = true; trimmed = trimmed.slice(2).trim(); }
     // `name: Type` is named; a `::` qualifier (`Geom::Point`) is not a label.
     const named = trimmed.match(/^([A-Za-z_]\w*)\s*:(?!:)/);
+    // A ref param (\`*Text\`, \`&Text\`) takes a granted address (src/entry_grants.js).
+    const ref = (type) => (/^[*&][A-Z]/.test(type) ? { type: type.slice(1), grant: type[0] } : { type });
     if (!named) {
-      checkType(trimmed, `In '(${str.trim()})'`);
-      fields.push({ name: null, type: trimmed, positional: true, ...(optional && { optional: true }) });
+      const r = ref(trimmed);
+      checkType(r.type, `In '(${str.trim()})'`);
+      fields.push({ name: null, type: r.type, positional: true, ...(r.grant && { grant: r.grant }), ...(optional && { optional: true }) });
     } else {
-      const type = trimmed.slice(named[0].length).trim();
-      if (type) checkType(type, `In '(${str.trim()})'`);
-      fields.push({ name: named[1], type, positional: false, ...(optional && { optional: true }) });
+      const r = ref(trimmed.slice(named[0].length).trim());
+      if (r.type) checkType(r.type, `In '(${str.trim()})'`);
+      fields.push({ name: named[1], type: r.type, positional: false, ...(r.grant && { grant: r.grant }), ...(optional && { optional: true }) });
     }
   }
   return fields;

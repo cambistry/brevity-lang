@@ -2265,8 +2265,9 @@ fn bv_sel(addr: &str) -> String {
 
 // Whether a call came from outside the process, so it has tags to check.
 #[allow(dead_code)]
+// A message we sent to an address under us (\`__loop\`, bv_held_send) is our own traffic.
 fn bv_from_wire_caller(from: &str) -> bool {
-    !matches!(from, "__parent" | "__self" | "__test")
+    !matches!(from, "__parent" | "__self" | "__test" | "__loop")
 }
 
 fn bv_as_kind(v: &Value) -> String {
@@ -3317,6 +3318,12 @@ ${heldSingletonArms}            _ => None,
             return self.child_dispatch(&child, &op_name, &payload, "", "__parent");
         }
 ` : ''}        msg.insert("from".to_string(), json!("__loop"));
+        // A cell's \`$set\` has no reply (a granted cell's, src/entry_grants.js): delivered, not waited on.
+        let last = to.rsplit(':').next().unwrap_or("");
+        if op.as_array().and_then(|a| a.last()).and_then(|v| v.as_str()) == Some("$set") && !last.starts_with('[') && !last.starts_with("~[") && !last.starts_with("#[") {
+            self.receive(&Value::Object(msg));
+            return Value::Null;
+        }
         self.receive(&Value::Object(msg));
         let reply = {
             let mut looped = self.binding.looped.borrow_mut();

@@ -309,6 +309,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     };
   }
   const functionNames = new Set();
+  // The local functions whose params are known as their calls are parsed (checkRefArgs).
+  const paramsKnown = new Set();
   const localScopes = [new Set()];
   const refVarScopes = [new Map()];
   const readonlyParamScopes = [new Set()];
@@ -1270,6 +1272,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     readonlyParamScopes.push(new Set());
     for (const p of params) {
       if (p.name) declareLocal(p.name);
+      if (p.ref) addRef(p.name);
       if (p.readonly) addReadonlyParam(p.name);
     }
     const body = parseBody();
@@ -1322,10 +1325,13 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     }
   }
 
+  // A grant to a function whose params aren't known here (the actor's own, one declared later)
+  // is checked where grants are lowered (src/entry_grants.js).
   function checkRefArgs(args, calleeName) {
     const slots = refParamSlots.get(calleeName);
     const positional = args.filter(a => a.type !== 'NamedArgsBag');
     const namedBag = args.find(a => a.type === 'NamedArgsBag');
+    if (!slots && !paramsKnown.has(calleeName)) return;
     if (!slots) {
       // No ref params — disallow RefArg
       for (const arg of positional) {
@@ -2008,6 +2014,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
               if (p.ref) rSlots.add(p.positional ? i : (p.key ?? p.name));
             });
             if (rSlots.size > 0) refParamSlots.set(name, rSlots);
+            paramsKnown.add(name);
           }
           if (value.type === 'TypedValue') {
             body.push(AST.typedAssign(name, value.typeName, value.expr));
@@ -4674,6 +4681,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
               if (p.ref) rSlots.add(p.positional ? i : (p.key ?? p.name));
             });
             if (rSlots.size > 0) refParamSlots.set(name, rSlots);
+            paramsKnown.add(name);
           }
           if (value.type === 'TypedValue') {
             body.push(AST.typedAssign(name, value.typeName, value.expr));
@@ -6047,6 +6055,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         readonlyParamScopes.push(new Set());
         for (const p of params) {
           if (p.name) declareLocal(p.name);
+          if (p.ref) addRef(p.name);
           if (p.readonly) addReadonlyParam(p.name);
         }
         const header = hashBareBody ? null : parseHeaderReturn();
@@ -6267,6 +6276,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           readonlyParamScopes.push(new Set());
           for (const p of params) {
             if (p.name) declareLocal(p.name);
+            if (p.ref) addRef(p.name);
             if (p.readonly) addReadonlyParam(p.name);
           }
           const header = bareFormBody ? null : parseHeaderReturn();
@@ -6307,6 +6317,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           readonlyParamScopes.push(new Set());
           for (const p of params) {
             if (p.name) declareLocal(p.name);
+            if (p.ref) addRef(p.name);
             if (p.readonly) addReadonlyParam(p.name);
           }
           const body = parseBody();

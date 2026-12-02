@@ -1776,7 +1776,8 @@ function genRustRemoteDotCallAwait(expr, typeEnv, I, lines) {
       if (positional.length > 0 || named.length > 0) {
         // A union or `Anything` arg is tagged from its value, read again only when it is a name.
         const argType = a => a.typeEnc ?? a.typeNameEnc ?? (a.expr ? (inferLiteralType(a.expr) ?? inferType(a.expr, typeEnv)) : typeEnv.get(a.name));
-        const argTag = a => rustSlotTag(argType(a), (a.expr ? a.expr.type === 'Identifier' : true)
+        // A granted address (src/entry_grants.js) is tagged with its ref type, \`*Text\`.
+        const argTag = a => a.expr?.grantOf ? JSON.stringify(`${a.expr.grantOf.sigil}${typeText(a.expr.grantOf.of, G.ctx.depAliases)}`) : rustSlotTag(argType(a), (a.expr ? a.expr.type === 'Identifier' : true)
           ? `bv_val(${rustSsaResolve(a.expr?.name ?? a.name)}.clone())` : null);
         let tyJson;
         if (positional.length > 0 && named.length > 0) {

@@ -121,6 +121,169 @@ describe('an actor\'s entries from the actor that made it', () => {
   });
 });
 
+// A ref param holds the granted address, so any function takes a grant: the actor's own, a
+// file-level one, one a grant is passed on to, one that recurses. A cell of the actor's own
+// goes by its address too. notes/granted-entries-2026-12-01.md.
+describe('an actor\'s entry granted to a function', () => {
+  const script = `
+    C = *{
+      @log *List[Text] = []
+      @[key Text] = { return "#{key}!" }
+      set @[key Text] = (v Text) { @log <- List.append(@log, "#{key}=#{v}") }
+      @written = {
+        l List[Text] = @log
+        return l
+      }
+    }
+    c = C()
+    hits *Integer = 0
+    @put! = (x *Text, v Text) { x <- "#{x}+#{v}" }
+    look = (x &Text) -> "<#{x}>"
+    dots! = (x *Text, n Integer) {
+      if (n > 0) {
+        x <- "."
+        dots!(*x, n - 1)
+      }
+    }
+    bump! = (x *Integer) { x <- x + 1 }
+    @toMethod! = (k Text) { @put!(*c[k], "m") }
+    @toFile = (k Text) {
+      r Text = look(&c[k])
+      return r
+    }
+    @passedOn! = (k Text) {
+      relay! = (x *Text) { @put!(*x, "p") }
+      relay!(*c[k])
+    }
+    @recursive! = (k Text) { dots!(*c[k], 2) }
+    @ownCell! = {
+      bump!(*hits)
+      bump!(*hits)
+      h Integer = hits
+      return h
+    }
+    @written = {
+      l List[Text] = c.written()
+      return l
+    }
+  `;
+
+  it('to the actor\'s own function', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [['m'], 'toMethod!'], ty: [['Text']], from: 'c' } },
+      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { input: { id: '2', op: 'written', from: 'c' } },
+      { output: { id: '2', re: [['m=m!+m']], ty: ['List[Text]'], to: 'c' } },
+    );
+  });
+
+  it('to a file-level function, read', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [['f'], 'toFile'], ty: [['Text']], from: 'c' } },
+      { output: { id: '1', re: ['<f!>'], ty: ['Text'], to: 'c' } },
+    );
+  });
+
+  it('passed on', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [['p'], 'passedOn!'], ty: [['Text']], from: 'c' } },
+      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { input: { id: '2', op: 'written', from: 'c' } },
+      { output: { id: '2', re: [['p=p!+p']], ty: ['List[Text]'], to: 'c' } },
+    );
+  });
+
+  it('to a function that recurses', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [['r'], 'recursive!'], ty: [['Text']], from: 'c' } },
+      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { input: { id: '2', op: 'written', from: 'c' } },
+      { output: { id: '2', re: [['r=.', 'r=.']], ty: ['List[Text]'], to: 'c' } },
+    );
+  });
+
+  it('a cell of the actor\'s own, by its address', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'ownCell!', from: 'c' } },
+      { output: { id: '1', re: [2], ty: ['Integer'], to: 'c' } },
+    );
+  });
+});
+
+// From another file, a grant arrives as the entry's address, tagged with the param's ref type;
+// the function reads and writes there. The other side is played by the test.
+describe('an actor\'s entry granted from another file', () => {
+  const script = `
+    @put! = (x *Text, v Text) { x <- "#{x}+#{v}" }
+    @look = (x &Text) -> "<#{x}>"
+  `;
+
+  it('read and written at its address', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [['#<svc:C:1:[k]>', 'v'], 'put!'], ty: [['*Text', 'Text']], from: 'svc' } },
+      { output: { id: '1', op: '$get', to: 'svc:C:1:[k]', from: ':put!' } },
+      { input: { id: '1', re: ['k!'], ty: ['Text'], from: 'svc:C:1:[k]' } },
+      { output: { id: '2', op: [['k!+v'], '$set'], ty: [['Text']], to: 'svc:C:1:[k]', from: ':put!' } },
+      { input: { id: '2', re: [], from: 'svc:C:1:[k]' } },
+      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'svc' } },
+    );
+  });
+
+  it('read', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [['#<svc:C:1:[k]>'], 'look'], ty: [['&Text']], from: 'svc' } },
+      { output: { id: '1', op: '$get', to: 'svc:C:1:[k]', from: ':look' } },
+      { input: { id: '1', re: ['k!'], ty: ['Text'], from: 'svc:C:1:[k]' } },
+      { output: { id: '1', re: ['<k!>'], ty: ['Text'], to: 'svc' } },
+    );
+  });
+
+  it('a grant of another type is not this function\'s', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [['#<svc:C:1:[k]>'], 'look'], ty: [['*Text']], from: 'svc' } },
+      { output: { id: '1', ex: { look: 'unhandled' }, to: 'svc' } },
+    );
+  });
+});
+
+// To a function of another file: the entry's address goes with the call, tagged with the ref
+// type the function's document gives it, and the other file reads and writes there.
+describe('an actor\'s entry granted to another file', () => {
+  const script = `
+    use Svc = "./svc" as { put! (*Text, Text) => () }
+    C = *{
+      @log *List[Text] = []
+      @[key Text] = { return "#{key}!" }
+      set @[key Text] = (v Text) { @log <- List.append(@log, "#{key}=#{v}") }
+      @written = {
+        l List[Text] = @log
+        return l
+      }
+    }
+    c = C()
+    @go! = (k Text) { Svc.put!(*c[k], "v") }
+    @written = {
+      l List[Text] = c.written()
+      return l
+    }
+  `;
+
+  it('goes as its address, read and written there', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [['g'], 'go!'], ty: [['Text']], from: 'c' } },
+      { output: { id: '1', op: [['#<:~C:1:[g]>', 'v'], 'put!'], ty: [['*Text', 'Text']], to: './svc', from: ':go!' } },
+      { input: { id: 's1', op: '$get', to: ':~C:1:[g]', from: './svc' } },
+      { output: { id: 's1', re: ['g!'], ty: ['Text'], to: './svc', from: ':~C:1:[g]' } },
+      { input: { id: 's2', op: [['g!+v'], '$set'], ty: [['Text']], to: ':~C:1:[g]', from: './svc' } },
+      { output: { id: 's2', re: ['#<:~C:1>'], ty: [':~C'], to: './svc', from: ':~C:1:[g]' } },
+      { input: { id: '1', re: [], from: './svc' } },
+      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { input: { id: '2', op: 'written', from: 'c' } },
+      { output: { id: '2', re: [['g=g!+v']], ty: ['List[Text]'], to: 'c' } },
+    );
+  });
+});
+
 describe('an actor\'s entries — compile errors', () => {
   it('an actor\'s entry key is Text', () => {
     expect(() => compileSource(`

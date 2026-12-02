@@ -86,6 +86,8 @@ const SCALARS = new Set(['Integer', 'Float', 'Decimal', 'Text', 'Boolean', 'Obje
 // with its maker's address (`:C`); `Actor`, a constructor profile and an interface
 // take any actor (`*`). Anything else is matched as it's written.
 export function paramTag(ctx, p) {
+  // A ref param holding a granted address (src/entry_grants.js): its ref type, \`*Text\`.
+  if (p.grant) return `${p.grant.sigil}${typeText(p.grant.of, ctx.depAliases)}`;
   const t = p.typeEnc;
   // A param with no type at all (a named one, `a: b`) expects an untagged arg.
   if (t === undefined) return p.typeKind === 'ctor' ? '*' : p.typeTree ? renderType(p.typeTree) : null;

@@ -176,10 +176,12 @@ function lowerScope(body, { remotesParsed, isDep, classRoot = () => null, foldab
     const op = call.method;
     // An actor's entry (\`c[k]\`, src/type_namespaces.js): the receiver's address with the
     // key's token after it, sent \`$get\` or \`$set\`.
-    if (call.entryKey) {
+    // A ref param's granted address (\`heldAt\`, src/entry_grants.js): the address it holds, as it is.
+    if (call.entryKey || call.heldAt) {
       const name = (call.object?.type === 'Identifier' || call.object?.type === 'RefRead') ? call.object.name : null;
-      const address = base ? { kind: 'static', wire: joinAddress(base.tokens), tokens: base.tokens, dep: base.dep, entry: call.entryKey }
-        : { kind: 'value', ...(name ? { name } : {}), path: [], entry: call.entryKey };
+      const at = call.heldAt ? { held: true } : { entry: call.entryKey };
+      const address = base && !call.heldAt ? { kind: 'static', wire: joinAddress(base.tokens), tokens: base.tokens, dep: base.dep, ...at }
+        : { kind: 'value', ...(name ? { name } : {}), path: [], ...at };
       call.opre = { address, op: call.entryOp, label: base?.label ?? name };
       return;
     }

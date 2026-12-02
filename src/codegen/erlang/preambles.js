@@ -2410,7 +2410,9 @@ bv_forward_(Pid, Addr, Op, Message, Payload, Id, From) ->
     case (is_map(Payload) orelse is_list(Payload)) andalso Payload =/= #{} andalso Payload =/= [] andalso not maps:is_key(<<"ty">>, Message) andalso bv_wire_op_(Op) =/= <<"$extend">> andalso not maps:is_key(<<"as">>, Message) of
         true -> io:put_chars([json_encode(bv_reply_from_(Base_#{<<"ex">> => #{bv_ex_key_(Op) => <<"schema_required">>}})), $\n]);
         false ->
-            Pid ! {bv_dispatch_wire, self(), Op, Message, Payload, Id},
+            %% At the instance's entry (\`C:1:[k]\`): its [...] handler, the key first, as for ours.
+            {EOp_, EMsg_, EPay_} = bv_entry_op_(Op, Message, Payload),
+            Pid ! {bv_dispatch_wire, self(), EOp_, EMsg_, EPay_, Id},
             R_ = bv_await_wire_(Id),
             bv_drain_notify_(),
             case R_ of
