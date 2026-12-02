@@ -12,3 +12,22 @@ line after that `=` is text.
 
 Done when: the lineal form opens however the lineal rework settles, `x`/`=` takes a value on
 the next line, tests cover both, and the full suite is green.
+
+This enables 
+
+str 
+=
+=========
+interpolated #{text}
+=========
+
+and
+
+str
+=
+    ------
+    RAW
+    ------
+
+etc.
+
