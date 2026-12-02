@@ -6,6 +6,7 @@ Builds a Brevity app and runs it beside the actors it uses.
 npm run opre -- build kanban/bv     # or `opre build kanban/bv`, after `npm link`
 npm run opre -- run kanban/bv
 npm run opre -- run kanban/bv/board
+npm run opre -- run kanban/bv --print inbox   # what follows the actor is the app's: Process.args
 ```
 
 An app is the actor a path names, read from the repo's root (`opre.json` here), as a `use` path

@@ -36,13 +36,34 @@ type TicketFile(Text) {
   }
 }
 
-type Ticket(slug: Text, title: Text, created: Text)
+\ A ticket: `rejected` when a `## Rejected` section of its body has no `Answered by` line
+\ (notes/rejection-comments-2026-12-02.md).
+type Ticket(slug: Text, title: Text, created: Text, rejected: Boolean)
 
 tickets = Dir[TicketFile]("../../.kanban/tickets/*.md")
 
 \ A slug's file, and a file's slug.
 fileOf = (slug Text) -> "#{slug}.md"
 slugOf = (name Text) -> Text.before(name, ".md")
+
+\ Whether a body has a rejection no fix has answered: a `## Rejected` section, to the next `## `
+\ heading or the end, with no line `Answered by …` (kanban/rejections.mjs).
+openRejection = (body Text) -> {
+  lines List[Text] = Text.lines(body)
+  inside *Boolean = false
+  answered *Boolean = false
+  found *Boolean = false
+  i *Integer = 0
+  repeat while i < List.size(lines) {
+    l Text = List.at(lines, i)
+    heading Boolean = Text.starts_with(l, "## ")
+    found <- found or (heading and inside and not answered)
+    inside <- if heading { l == "## Rejected" or Text.starts_with(l, "## Rejected ") } else { inside }
+    answered <- if heading { false } else { answered or (inside and Text.starts_with(l, "Answered by ")) }
+    i <- i + 1
+  }
+  found or (inside and not answered)
+}
 
 \ A ticket read from its file: its body's heading is its title.
 ticketFrom = (slug Text) -> {
@@ -53,7 +74,8 @@ ticketFrom = (slug Text) -> {
   heading Text = Text.trim(Text.before(Text.after(b, "# "), "\n"))
   title Text = if heading == "" { slug } else { heading }
   created Text = m.created ?? ""
-  Ticket(slug: slug, title: title, created: created)
+  rejected Boolean = openRejection(b)
+  Ticket(slug: slug, title: title, created: created, rejected: rejected)
 }
 
 \ Every ticket, as its file says.
@@ -76,6 +98,13 @@ all *List[Ticket] = []
 
 \ How many times its tickets have been read: what a view of them subscribes to.
 @changes *Integer = 0
+
+\ Every ticket read from its file now, as a one-off read wants them (the board's print).
+@read! = {
+  ns List[Text] = tickets.names
+  reload!(ns)
+  return all
+}
 
 \ Reads every ticket again.
 reload! = (ns List[Text]) {

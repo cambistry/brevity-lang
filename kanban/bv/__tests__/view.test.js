@@ -17,7 +17,7 @@ mkdirSync(app, { recursive: true });
 mkdirSync(lists, { recursive: true });
 mkdirSync(tickets, { recursive: true });
 cpSync(join(bv, '..', 'station.mjs'), join(root, 'kanban', 'station.mjs'));
-for (const f of ['__main__.bv', 'tickets.bv', 'lists.bv', 'board.bv', 'carry.bv', 'peek.bv', 'claims.bv', 'station.mjs', 'terminal.mjs', 'process.mjs']) cpSync(join(bv, f), join(app, f));
+for (const f of ['__main__.bv', 'tickets.bv', 'lists.bv', 'board.bv', 'carry.bv', 'peek.bv', 'claims.bv', 'station.mjs', 'print.bv', 'terminal.mjs', 'process.mjs']) cpSync(join(bv, f), join(app, f));
 writeFileSync(join(root, 'kanban', 'columns'), 'inbox   Inbox\ntodo    To Do\ndone    Done\n');
 writeFileSync(join(lists, 'inbox'), 'alpha\nbeta\ngamma\n');
 writeFileSync(join(lists, 'todo'), 'delta\n');

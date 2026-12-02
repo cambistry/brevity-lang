@@ -25,6 +25,11 @@ describe('opre command', () => {
       .toEqual({ status: 0, stdout: '__tests__/opre/run/fixtures/app/.opre-build/__main__.bv.build/build.mjs\n', stderr: '' });
   });
 
+  it('run takes what follows the actor as the app\'s arguments; build takes none', () => {
+    expect(opre('run', '__tests__/opre/run/fixtures/app/other', '--print', 'inbox').status).toBe(9);
+    expect(opre('build', '__tests__/opre/run/fixtures/app', 'extra').status).toBe(2);
+  });
+
   it('a folder\'s actor is named by the folder', () => {
     const r = opre('run', '__tests__/opre/run/fixtures/app/__main__.bv');
     expect({ status: r.status, stdout: r.stdout, stderr: r.stderr }).toEqual({
@@ -36,6 +41,6 @@ describe('opre command', () => {
 
   it('takes a command and an actor', () => {
     const r = opre();
-    expect({ status: r.status, stdout: r.stdout, stderr: r.stderr }).toEqual({ status: 2, stdout: '', stderr: 'usage: opre build <actor> | opre run <actor>\n' });
+    expect({ status: r.status, stdout: r.stdout, stderr: r.stderr }).toEqual({ status: 2, stdout: '', stderr: 'usage: opre build <actor> | opre run <actor> [args…]\n' });
   });
 });

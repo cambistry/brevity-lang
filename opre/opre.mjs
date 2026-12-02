@@ -2,7 +2,8 @@
 // opre: build or run a Brevity app (opre/host.mjs).
 //
 //   opre build <actor>    builds the actor, the app's root, to its folder's .opre-build
-//   opre run <actor>      builds it, then loads it, which runs the app
+//   opre run <actor> [args…]   builds it, then loads it, which runs the app; the app reads
+//                              the args through its Process
 //
 // <actor> is a path as a `use` names one (a file, or a folder for its `__main__`), read from
 // the root that opre/opre.json names (the repo's root).
@@ -15,10 +16,10 @@ const here = dirname(fileURLToPath(import.meta.url));
 const config = JSON.parse(readFileSync(join(here, 'opre.json'), 'utf8'));
 const root = resolve(here, config.root ?? '.');
 
-const USAGE = 'usage: opre build <actor> | opre run <actor>';
+const USAGE = 'usage: opre build <actor> | opre run <actor> [args…]';
 
 async function main([command, path, ...extra]) {
-  if (!['build', 'run'].includes(command) || !path || extra.length) {
+  if (!['build', 'run'].includes(command) || !path || (command === 'build' && extra.length)) {
     console.error(USAGE);
     return 2;
   }
@@ -29,7 +30,7 @@ async function main([command, path, ...extra]) {
     return 0;
   }
   // Loading the root runs the app. A message from it to no actor here has nowhere to go.
-  await start([app], { external: (msg) => console.error(`opre: no actor answers ${JSON.stringify(msg.to)}`) });
+  await start([app], { args: extra, external: (msg) => console.error(`opre: no actor answers ${JSON.stringify(msg.to)}`) });
   return null;
 }
 

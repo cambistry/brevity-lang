@@ -19,3 +19,13 @@ use Process = "../../../process"
   c Integer = Process.run!(:command, :input)
   return c
 }
+
+@args = {
+  xs List[Text] = Process.args()
+  return xs
+}
+
+@say! = (text: Text) {
+  Process.write(:text)...
+  return done: true
+}

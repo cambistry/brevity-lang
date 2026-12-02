@@ -6,6 +6,7 @@ use Peek = "./peek"
 use Tickets = "./tickets"
 use Claims = "./claims"
 use Station = "./station"
+use Print = "./print"
 use Terminal = "./terminal"
 use Process = "./process"
 
@@ -918,27 +919,41 @@ refresh! = {
 }
 
 \ Takes the screen and keeps it painted: on a key, on a resize, on each change of the model.
-Terminal.enter(title: "Kanban")...
-thisStation Text = Station.name()
-me <- thisStation
-staleHours Text = Process.env(name: "KANBAN_STALE_HOURS", fallback: "4")
-staleMinutes <- Math.to_integer(staleHours) * 60
-refreshClaims!()
-refresh!()
-sub Terminal.size, (columns: Integer, rows: Integer) {
-  width <- columns
-  height <- rows
-  paint!()
-}
-sub Terminal.key, (k Text) { key!(k) }
-\ A carried card keeps the columns as they stood when it was grabbed: a change waits for the drop.
-sub Board.changes, (n Integer) {
-  if grabbed == "" {
-    refresh!()
+start! = {
+  Terminal.enter(title: "Kanban")...
+  thisStation Text = Station.name()
+  me <- thisStation
+  staleHours Text = Process.env(name: "KANBAN_STALE_HOURS", fallback: "4")
+  staleMinutes <- Math.to_integer(staleHours) * 60
+  refreshClaims!()
+  refresh!()
+  sub Terminal.size, (columns: Integer, rows: Integer) {
+    width <- columns
+    height <- rows
     paint!()
   }
+  sub Terminal.key, (k Text) { key!(k) }
+  \ A carried card keeps the columns as they stood when it was grabbed: a change waits for the drop.
+  sub Board.changes, (n Integer) {
+    if grabbed == "" {
+      refresh!()
+      paint!()
+    }
+  }
+  sub Claims.changes, (n Integer) {
+    refreshClaims!()
+    if grabbed == "" { paint!() }
+  }
 }
-sub Claims.changes, (n Integer) {
-  refreshClaims!()
-  if grabbed == "" { paint!() }
+
+\ `--print [status…]`: the board as text on stdout, all of it or the statuses named, and the end.
+print! = (only List[Text]) {
+  t Text = Print.text!(only)
+  Process.write(text: t)...
+  Process.exit(code: 0)...
 }
+
+args List[Text] = Process.args()
+printing Boolean = List.size(args) > 0 and List.first(args) == "--print"
+statuses List[Text] = if printing { List.from(args, 1) } else { [] }
+if printing { print!(statuses) } else { start!() }

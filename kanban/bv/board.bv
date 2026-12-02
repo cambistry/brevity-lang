@@ -43,6 +43,12 @@ arrange! = {
   @changes <- @changes + 1
 }
 
+\ The columns arranged now, as a one-off read wants them (the board's print).
+@arranged! = {
+  arrange!()
+  return columns
+}
+
 \ A card out of every column.
 @remove! = (card Text) {
   Lists.remove!(card)

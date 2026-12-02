@@ -187,8 +187,8 @@ const REAL_TIMERS = {
 // A message goes to the actor its `to` names, read from where its sender is; one to no actor
 // here goes to `external`. `process`, `timers` and `spawn` (Node's spawnSync) are what the
 // actors see as the process, its timers and its way to run a command (the real ones, or
-// stand-ins in tests).
-export async function start(apps, { process: proc = globalThis.process, timers = REAL_TIMERS, spawn = spawnSync, external = () => {} } = {}) {
+// stand-ins in tests); `args`, the app's command-line arguments.
+export async function start(apps, { process: proc = globalThis.process, timers = REAL_TIMERS, spawn = spawnSync, args = [], external = () => {} } = {}) {
   // Every actor the apps use, by file: how to make it. Built at launch, made on demand.
   const known = new Map();    // file → { app, dir, load: () => Promise<Actor> }
   // The actors that exist, by file. `ready` settles once its body has run.
@@ -277,7 +277,7 @@ export async function start(apps, { process: proc = globalThis.process, timers =
   };
   // `created` hands us the actor before its construction runs, so a reply to what it
   // asks while it's built (a File it makes at file level) reaches it.
-  const bindingOf = (file) => ({ post: (msg) => route(file, msg), process: proc, timers, spawn, created: (actor) => { actors.get(file).actor = actor; } });
+  const bindingOf = (file) => ({ post: (msg) => route(file, msg), process: proc, timers, spawn, args, created: (actor) => { actors.get(file).actor = actor; } });
   // A `.bv` actor runs its build (a fresh import, one per host); an `.mjs` one is an opre actor itself.
   const loader = (file, out) => (out ? async () => (await import(`${pathToFileURL(out).href}?v=${Date.now()}${Math.random()}`)).default : () => loadModule(file));
 

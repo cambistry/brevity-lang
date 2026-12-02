@@ -54,6 +54,13 @@ reload! = (ns List[Text]) {
   @changes <- @changes + 1
 }
 
+\ Every claim read from its file now, as a one-off read wants them (the board's print).
+@read! = {
+  ns List[Text] = claims.names
+  reload!(ns)
+  return all
+}
+
 \ A ticket claimed for this station, if no one claims it: "ok", or "conflict" when one does.
 @claim! = (slug Text) {
   me Text = Station.name()

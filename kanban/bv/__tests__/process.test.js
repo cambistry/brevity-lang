@@ -7,11 +7,12 @@ import { appOf, start } from '../../../opre/host.mjs';
 const root = join(dirname(fileURLToPath(import.meta.url)), 'fixtures');
 const exits = [];
 const handlers = {};
-const proc = { env: { HOME: '/home/ada' }, on: (signal, fn) => { handlers[signal] = fn; }, exit: (code) => { exits.push(code); } };
+const said = [];
+const proc = { env: { HOME: '/home/ada' }, stdout: { write: (t) => { said.push(t); return true; } }, on: (signal, fn) => { handlers[signal] = fn; }, exit: (code) => { exits.push(code); } };
 // Commands run here go to a stand-in: it records each, and exits 0 but for `false`.
 const ran = [];
 const spawn = (command, opts) => { ran.push({ command, input: opts.input }); return { status: command === 'false' ? 1 : 0 }; };
-const host = await start([appOf('app', { root })], { process: proc, spawn });
+const host = await start([appOf('app', { root })], { process: proc, spawn, args: ['--print', 'inbox'] });
 const [app] = host.roots;
 
 describe('process', () => {
@@ -36,6 +37,17 @@ describe('process', () => {
     expect(await host.send(app, { id: '6', op: [[{ command: 'false', input: '' }], 'run!'], ty: [[{ command: 'Text', input: 'Text' }]], from: 'c' }))
       .toEqual({ id: '6', re: [1n], ty: ['Integer'], to: 'c' });
     expect(ran).toEqual([{ command: 'pbcopy', input: 'A title' }, { command: 'false', input: '' }]);
+  });
+
+  it('args are the app\'s command-line arguments', async () => {
+    expect(await host.send(app, { id: '7', op: 'args', from: 'c' }))
+      .toEqual({ id: '7', re: [['--print', 'inbox']], ty: ['List[Text]'], to: 'c' });
+  });
+
+  it('write writes to stdout', async () => {
+    expect(await host.send(app, { id: '8', op: [[{ text: 'one\ntwo' }], 'say!'], ty: [[{ text: 'Text' }]], from: 'c' }))
+      .toEqual({ id: '8', re: [{ done: true }], ty: [{ done: 'Boolean' }], to: 'c' });
+    expect(said).toEqual(['one\ntwo']);
   });
 
   it('exit ends the process with its code', async () => {

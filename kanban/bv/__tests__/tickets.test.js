@@ -16,7 +16,7 @@ mkdirSync(tickets, { recursive: true });
 mkdirSync(join(root, '.kanban', 'lists'), { recursive: true });
 writeFileSync(join(root, 'kanban', 'columns'), '');
 cpSync(join(bv, '..', 'station.mjs'), join(root, 'kanban', 'station.mjs'));
-for (const f of ['__main__.bv', 'tickets.bv', 'lists.bv', 'board.bv', 'carry.bv', 'peek.bv', 'claims.bv', 'station.mjs', 'terminal.mjs', 'process.mjs']) cpSync(join(bv, f), join(app, f));
+for (const f of ['__main__.bv', 'tickets.bv', 'lists.bv', 'board.bv', 'carry.bv', 'peek.bv', 'claims.bv', 'station.mjs', 'print.bv', 'terminal.mjs', 'process.mjs']) cpSync(join(bv, f), join(app, f));
 writeFileSync(join(tickets, 'alpha.md'), '---\ncreated: 2026-11-30\n---\n# Alpha\n\nThe first.\n');
 writeFileSync(join(tickets, 'beta.md'), '# Beta\n');
 
@@ -42,8 +42,8 @@ describe('the board\'s tickets', () => {
     expect(await host.send(main, { id: '2', op: 'all', to: './tickets', from: 'c' })).toEqual({
       id: '2',
       re: [[
-        [{ slug: 'alpha', title: 'Alpha', created: '2026-11-30' }],
-        [{ slug: 'beta', title: 'Beta', created: '' }],
+        [{ slug: 'alpha', title: 'Alpha', created: '2026-11-30', rejected: false }],
+        [{ slug: 'beta', title: 'Beta', created: '', rejected: false }],
       ]],
       ty: ['List[Ticket]'],
       to: 'c',
@@ -98,7 +98,7 @@ describe('the board\'s tickets', () => {
 
   it('finds a ticket by its slug', async () => {
     expect(await host.send(main, { id: '1', op: [['delta'], 'find'], ty: [['Text']], to: './tickets', from: 'c' }))
-      .toEqual({ id: '1', re: [[{ slug: 'delta', title: 'Delta', created: '' }]], ty: [':Ticket'], to: 'c' });
+      .toEqual({ id: '1', re: [[{ slug: 'delta', title: 'Delta', created: '', rejected: false }]], ty: [':Ticket'], to: 'c' });
   });
 
   it('delete removes a ticket\'s file', async () => {

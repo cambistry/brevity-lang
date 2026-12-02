@@ -1,0 +1,63 @@
+\ The board as text, as `npm run board -- --print` writes it: each column, its name, its status
+\ and how many cards it has, then a line for each card, its title and slug, its claimant's
+\ handle, and `!rejected` while a rejection of it is open; a blank line after each. All of the
+\ columns, or those whose statuses are named. This station's cards have `*` for a bullet.
+use Board = "./board"
+use Tickets = "./tickets"
+use Claims = "./claims"
+use Station = "./station"
+
+@text! = (only List[Text]) {
+  ts List[Tickets::Ticket] = Tickets.read!()
+  cols List[Board::Column] = Board.arranged!()
+  cs List[Claims::Claim] = Claims.read!()
+  claimed List[Text] = List.map(cs) (c Claims::Claim) {
+    s Text = c.slug
+    s
+  }
+  stations List[Text] = List.map(cs) (c Claims::Claim) {
+    s Text = c.station
+    s
+  }
+  hs List[Text] = Station.handles(stations)
+  me Text = Station.name()
+  slugs List[Text] = List.map(ts) (t Tickets::Ticket) {
+    s Text = t.slug
+    s
+  }
+  titles List[Text] = List.map(ts) (t Tickets::Ticket) {
+    s Text = t.title
+    s
+  }
+  open List[Boolean] = List.map(ts) (t Tickets::Ticket) {
+    r Boolean = t.rejected
+    r
+  }
+  out *Text = ""
+  i *Integer = 0
+  k *Integer = 0
+  repeat while i < List.size(cols) {
+    col Board::Column = List.at(cols, i)
+    slug Text = col.slug
+    name Text = col.name
+    cards List[Text] = col.cards
+    shown Boolean = List.size(only) == 0 or List.contains(only, slug)
+    status Text = if slug == "(unfiled)" { "" } else { "#{slug}, " }
+    out <- if shown { "#{out}## #{name} (#{status}#{List.size(cards)})\n" } else { out }
+    k <- 0
+    repeat while shown and k < List.size(cards) {
+      card Text = List.at(cards, k)
+      at Integer = List.index_of(slugs, card)
+      title Text = if at < 0 { "#{card}  (not found here: no ticket file in this checkout)" } else { List.at(titles, at) }
+      rejected Text = if at >= 0 and List.at(open, at) { " !rejected" } else { "" }
+      ci Integer = List.index_of(claimed, card)
+      handle Text = if ci < 0 { "" } else { " [#{List.at(hs, ci)}]" }
+      bullet Text = if ci >= 0 and List.at(stations, ci) == me { "*" } else { "-" }
+      out <- "#{out}#{bullet} #{title}  [#{card}]#{handle}#{rejected}\n"
+      k <- k + 1
+    }
+    out <- if shown { "#{out}\n" } else { out }
+    i <- i + 1
+  }
+  return out
+}
