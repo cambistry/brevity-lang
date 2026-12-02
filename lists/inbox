@@ -1,3 +1,5 @@
+a-forwarded-reply-of-a-union-is-tagged-by-its-value
+an-untyped-bind-of-a-call-takes-its-known-type
 design-self-inside-a-tuple-type
 a-destructure-at-file-level-binds-cells
 a-dir-entry-is-held-as-its-file

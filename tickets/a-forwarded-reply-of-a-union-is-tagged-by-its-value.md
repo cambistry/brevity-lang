@@ -1,0 +1,29 @@
+---
+created: 2026-12-01
+---
+# A forwarded reply of a union is tagged by its value
+
+From `a-forwarded-reply-carries-the-ty-it-came-with`. A reply that forwards a call's reply
+whole is tagged statically with the called function's one known shape
+(`src/call_types.js` markForwardedReplies). When the function returns different types on
+different paths, there's no one shape, and the forward goes out untagged:
+
+```brevity
+C = *{
+  @m = (b Boolean) {
+    if b { return "x" }
+    return 9
+  }
+}
+@inClass = (b Boolean) {
+  c = C()
+  return c.m(b)          // re: ['x'] or [9], no ty
+}
+```
+
+`__tests__/functions/return_shapes.test.js` ("in a class", twice) records it.
+
+Want: the forwarded reply says the tag the reply came with, on js, erlang and rust. That needs
+the tags carried with the reply through the bind at runtime: js can keep them on the Object
+(`positional_types`, `named_types`); erlang's Object is `{Pos, Named}` and its in-process
+replies carry values only (`{bv_reply, Id, Re}`), and rust's `await_response` likewise.
