@@ -52,3 +52,35 @@ describe('a typed value\'s List fields on the wire', () => {
     );
   });
 });
+
+// A List a type's function gives is a List, whatever it holds: an empty one is not taken for a
+// value of the type.
+describe('a List given by a type\'s function', () => {
+  const script = `
+    type Lines(Text) {
+      lines = (ls Lines) -> {
+        t Text = ls
+        List.filter(Text.lines(t)) (l) { l != "" }
+      }
+    }
+    @cards = (s Text) {
+      ls Lines = Lines(s)
+      xs List[Text] = Lines.lines(ls)
+      return xs
+    }
+  `;
+
+  it('with items', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [['a\n\nb'], 'cards'], ty: [['Text']], from: 'c' } },
+      { output: { id: '1', re: [['a', 'b']], ty: ['List[Text]'], to: 'c' } },
+    );
+  });
+
+  it('empty', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[''], 'cards'], ty: [['Text']], from: 'c' } },
+      { output: { id: '1', re: [[]], ty: ['List[Text]'], to: 'c' } },
+    );
+  });
+});

@@ -26,6 +26,10 @@ describe('namespace methods — what a builtin answers', () => {
     expect(() => compileSource('@go = () -> Math.pi\n')).not.toThrow();
   });
 
+  it('a member read without a call is one that takes no argument', () => {
+    expect(() => compileSource('@go = (l List) {\n  x Anything = List.first + (l)\n  return x\n}\n')).toThrow("'List.first' takes arguments: 'List.first(…)'");
+  });
+
   it('a bang is part of the name', () => {
     expect(() => compileSource('@go! = {\n  t *Text = "hi"\n  x Text = Text.upper!(t)\n  return x\n}\n')).toThrow("'Text' has no method 'upper!'");
   });

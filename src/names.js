@@ -249,11 +249,17 @@ export function resolveNames(program) {
           throw new Error(`'${node.object.name}' has no method '${node.method}'`);
         }
         break;
-      // ...and a member read without a call (`Math.pi`) names one of them too.
+      // ...and a member read without a call (`Math.pi`) names one of them too, one that takes
+      // no argument.
       case 'DotAccessExpr':
         if (node.object?.type === 'Identifier' && scope.kind(node.object.name) === 'namespace'
             && !NAMESPACE_METHODS[node.object.name].has(node.property)) {
           throw new Error(`'${node.object.name}' has no method '${node.property}'`);
+        }
+        // Only one that takes no argument is a value by its name alone.
+        if (node.object?.type === 'Identifier' && scope.kind(node.object.name) === 'namespace'
+            && NAMESPACE_METHODS[node.object.name].get(node.property).arity[0] > 0) {
+          throw new Error(`'${node.object.name}.${node.property}' takes arguments: '${node.object.name}.${node.property}(…)'`);
         }
         break;
       case 'RefRead': case 'FnRef': case 'RefArg':
