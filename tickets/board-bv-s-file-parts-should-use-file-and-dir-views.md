@@ -35,6 +35,27 @@ which lands with `dir-of-c-is-a-keyed-collection-of-files`: this ticket waits fo
   (`what-an-app-s-scratch-dir-implies`).
 - Actors beside the app are reached by path (`use Clock = "./clock"`), not `host/…`.
 
+## Scope (2026-12-01, the user)
+
+The first slice of the real board, its file layer, runnable with no terminal UI:
+`kanban/bv/board.bv` and the actors it uses.
+
+- The types `TicketMeta`, `TicketFile` (front matter and body, real view bodies that parse and
+  write it) and `Lines`; the bindings `tickets`, `lists`, `columns`; the slug ↔ file functions.
+- A tickets actor: load all, find, restatus, create (`if: null`, `conflict` on an existing slug),
+  read and write a body; current through `sub tickets.names` and `sub tickets`.
+- A lists actor: each status's cards, read and written; current through `sub lists`.
+- Tested through the opre host against a fixture `.kanban`, with whole messages, as
+  `__tests__/opre/files` is.
+
+Then, in To Do: `the-board-model-places-cards-in-columns`, `the-board-s-terminal-views-and-keys`,
+`the-board-s-editor-edits-a-ticket-through-a-scratch-file`,
+`the-board-polls-github-on-its-clock`.
+
+Structure (2026-12-01, the user): a substantial class goes in a file of its own under
+`kanban/bv/`, reached with `use`, so it runs as its own actor and the board's parts talk across
+actors. Less efficient, but the board dogfoods the language, and cross-actor messaging is its heart.
+
 ## Decisions (2026-12-01, the user)
 
 - **A new board, not the speculative one.** `kanban/speculative/board.bv` stays as it is, for
