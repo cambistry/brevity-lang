@@ -249,6 +249,13 @@ export function resolveNames(program) {
           throw new Error(`'${node.object.name}' has no method '${node.method}'`);
         }
         break;
+      // ...and a member read without a call (`Math.pi`) names one of them too.
+      case 'DotAccessExpr':
+        if (node.object?.type === 'Identifier' && scope.kind(node.object.name) === 'namespace'
+            && !NAMESPACE_METHODS[node.object.name].has(node.property)) {
+          throw new Error(`'${node.object.name}' has no method '${node.property}'`);
+        }
+        break;
       case 'RefRead': case 'FnRef': case 'RefArg':
         if (!node.outerBase) check(node.name, scope, node);
         return;
