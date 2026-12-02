@@ -18,3 +18,15 @@ Decide:
   one; the station picking the ticket up reads it before the fix.
 - What happens to it when the fix lands and the ticket moves back to Review: kept as history,
   or marked answered.
+
+## Decision (2026-12-02, the user)
+
+All four as recommended; the design is `notes/rejection-comments-2026-12-02.md`.
+- In the ticket: a dated `## Rejected <date>` section per rejection.
+- Written by a one-line prompt when a card moves Review → Blocked; Esc skips. A longer one, or
+  a note on any ticket, is `e`.
+- Read as part of the body; `--print` marks an unanswered rejection.
+- When the fix lands: kept, marked answered (`Answered by <commit> (<slug>).`).
+
+Default taken here (not asked): a follow-up fix names its ticket with `land.mjs --answers <slug>`;
+a reopened ticket answers its own section. Built by `rejection-comments-on-the-board`.
