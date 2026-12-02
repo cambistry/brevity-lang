@@ -41,12 +41,22 @@ export function warnUnusedValues(ast) {
   // One statement list: each pure value nothing takes, once (an actor's own block can be
   // held in two lists).
   const seen = new Set();
+  // An `if`'s branches: each one's last line is the `if`'s value, used only where the `if` is.
+  const branches = (ifExpr, used) => {
+    seen.add(ifExpr);
+    if (ifExpr.then?.body) list(ifExpr.then.body, { silent: !used });
+    if (ifExpr.else?.type === 'IfExpr') branches(ifExpr.else, used);
+    else if (ifExpr.else?.body) list(ifExpr.else.body, { silent: !used });
+  };
   const list = (stmts, { silent }) => {
     stmts.forEach((st, i) => {
       // A body's last line is its value, as an `ImplicitReturn` or, a call there, as an
       // `ExprStatement` (src/return_shapes.js withTailReply), unless the body replies nothing.
       const tail = i === stmts.length - 1 && !silent;
-      const unused = (st?.type === 'ImplicitReturn' || st?.type === 'ExprStatement') && !tail;
+      const statement = st?.type === 'ImplicitReturn' || st?.type === 'ExprStatement';
+      // An `if` standing as a statement: its branches' values are used only as the reply.
+      if (statement && st.expr?.type === 'IfExpr' && !seen.has(st.expr)) { branches(st.expr, tail); return; }
+      const unused = statement && !tail;
       if (!unused || seen.has(st) || !effectFree(st.expr)) return;
       seen.add(st);
       warn(MESSAGE, lineOf(st.expr) ?? st.loc?.line);
@@ -58,6 +68,9 @@ export function warnUnusedValues(ast) {
     if ((node.type === 'FunctionDecl' || node.type === 'Function') && Array.isArray(node.body)) {
       silent = typeof node.name === 'string' && node.name.endsWith('.');
       list(node.body, { silent });
+    } else if (node.type === 'IfExpr' && !seen.has(node)) {
+      // An `if` taken as a value (bound, returned, given): its branches' values are used.
+      branches(node, true);
     } else {
       for (const k of ['then', 'else']) if (Array.isArray(node[k])) list(node[k], { silent: false });
     }

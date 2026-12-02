@@ -139,6 +139,47 @@ describe('compiler warnings', () => {
     ]);
   });
 
+  it('an `if` standing as a statement: each branch\'s last value, nested `if`s too', () => {
+    const warnings = [];
+    compileSource(`
+      type T(a: Integer)
+      @g = (k Integer) {
+        if k == 1 { 5 } else { T(a: 2) }
+        if k == 2 {
+          if k == 3 { 6 } else { 7 }
+        } else if k == 4 { 8 }
+        return 2
+      }
+    `, { warnings });
+    const message = 'a value here does nothing: bind it, return it, or remove it';
+    expect(warnings).toEqual([
+      { message, line: 4 },
+      { message, line: 4 },
+      { message, line: 6 },
+      { message, line: 6 },
+      { message, line: 7 },
+    ]);
+  });
+
+  it('none for the values of an `if` that is the reply, bound or returned', () => {
+    const warnings = [];
+    compileSource(`
+      @tail = (k Integer) {
+        if k == 1 { 5 } else { 6 }
+      }
+      @bound = (k Integer) {
+        x Integer = if k == 1 { 5 } else { 6 }
+        return x
+      }
+      @returned = (k Integer) {
+        return if k == 1 {
+          if k == 2 { 5 } else { 6 }
+        } else { 7 }
+      }
+    `, { warnings });
+    expect(warnings).toEqual([]);
+  });
+
   it('none for a call mid-body, run for its effect, or for the reply', () => {
     const warnings = [];
     compileSource(`
