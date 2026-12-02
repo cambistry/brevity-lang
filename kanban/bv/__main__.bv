@@ -34,6 +34,9 @@ peeking *Text = ""
 peekTop *Integer = 0
 \ The selected ticket shown below the board, in its last quarter.
 split *Boolean = true
+\ The filter: the words a card shown matches, and whether they're being typed.
+filter *Text = ""
+filtering *Boolean = false
 
 clamp = (n Integer, lo Integer, hi Integer) -> Math.max(lo, Math.min(hi, n))
 
@@ -105,11 +108,30 @@ bodyHeight = () -> {
   Math.max(1, b - 2)
 }
 
-\ A column's cards, by its place.
-cardsAt = (i Integer) -> {
+\ A card matches the filter when its slug or title holds every word of it, in any case.
+matches = (slug Text) -> {
+  words List[Text] = List.filter(Text.split(Text.lower(filter), " ")) (w) { w != "" }
+  text Text = Text.lower("#{slug} #{titleOf(slug)}")
+  List.size(List.filter(words) (w) { not Text.contains(text, w) }) == 0
+}
+
+\ A column's cards, by its place: all of them, and those the board shows.
+allAt = (i Integer) -> {
   c Board::Column = List.at(board, i)
   cs List[Text] = c.cards
   cs
+}
+cardsAt = (i Integer) -> {
+  all List[Text] = allAt(i)
+  shown *List[Text] = []
+  k *Integer = 0
+  repeat while k < List.size(all) {
+    s Text = List.at(all, k)
+    hit Boolean = matches(s)
+    shown <- if hit { List.append(shown, s) } else { shown }
+    k <- k + 1
+  }
+  shown
 }
 slugAt = (i Integer) -> {
   c Board::Column = List.at(board, i)
@@ -231,7 +253,7 @@ paintBoard! = {
     c Board::Column = List.at(board, at)
     slug Text = c.slug
     name Text = c.name
-    cards List[Text] = c.cards
+    cards List[Text] = cardsAt(at)
     count Integer = List.size(cards)
     row Integer = rowOf(slug, count)
     top Integer = scrollTop(heightsOf(cards, cw), row, topOf(slug), space)
@@ -266,7 +288,10 @@ paintBoard! = {
 \ The last line: what's being typed, what went wrong, or the keys there are.
 keysLine = () -> {
   dim = (t Text) -> "\u{1b}[2m#{t}\u{1b}[0m"
-  if picking {
+  if filtering {
+    hint Text = "  enter or / done  esc clear"
+    "#{fit("Filter: #{filter}█", Math.max(0, width - Text.size(hint)))}#{dim(fit(hint, Math.min(width, Text.size(hint))))}"
+  } else if picking {
     hint Text = "  enter/space drop  esc cancel"
     to Text = if picked == "" or List.size(board) == 0 { "" } else { "  → #{nameAt(col)}" }
     why Text = if message == "" { "" } else { "  (#{message})" }
@@ -275,8 +300,10 @@ keysLine = () -> {
     fit(message, width)
   } else if grabbed != "" {
     dim(fit("arrows carry  enter/space drop  esc cancel", width))
+  } else if filter != "" {
+    dim(fit("filter \"#{filter}\"  / change  esc clear  arrows move  space grab  enter view  q quit", width))
   } else {
-    dim(fit("arrows move  space grab  m move to  enter view  f #{if split { "full" } else { "split" }}  q quit", width))
+    dim(fit("arrows move  space grab  m move to  enter view  / filter  f #{if split { "full" } else { "split" }}  q quit", width))
   }
 }
 
@@ -406,7 +433,8 @@ place! = (card Text, to Text, at Integer) {
 drop! = {
   card Text = grabbed
   to Text = slugAt(col)
-  at Integer = List.index_of(cardsAt(col), card)
+  all List[Text] = allAt(col)
+  at Integer = List.index_of(all, card)
   grabbed <- ""
   picking <- false
   if to != "(unfiled)" { place!(card, to, at) }
@@ -434,7 +462,8 @@ carryAcross! = (by Integer) {
   }
   if next != col {
     row Integer = List.index_of(cardsAt(col), grabbed)
-    cs List[Board::Column] = Carry.placed(board, grabbed, next, row)
+    among List[Text] = cardsAt(next)
+    cs List[Board::Column] = Carry.placed(board, grabbed, next, row, among)
     board <- cs
     col <- next
     remember!(slugAt(next), List.index_of(cardsAt(next), grabbed), topOf(slugAt(next)))
@@ -447,7 +476,7 @@ carryAlong! = (by Integer) {
   row Integer = List.index_of(cards, grabbed)
   to Integer = stepRow(row, by, List.size(cards))
   if to != row {
-    cs List[Board::Column] = Carry.placed(board, grabbed, col, to)
+    cs List[Board::Column] = Carry.placed(board, grabbed, col, to, cards)
     board <- cs
   }
   remember!(slugAt(col), to, topOf(slugAt(col)))
@@ -467,7 +496,8 @@ pickKey! = (k Text) {
     to Integer = Carry.named(board, k, picked, col)
     if to < 0 { message <- "no column's key is \"#{k}\"" } else {
       picked <- k
-      cs List[Board::Column] = Carry.placed(board, grabbed, to, 0)
+      among List[Text] = cardsAt(to)
+      cs List[Board::Column] = Carry.placed(board, grabbed, to, 0, among)
       board <- cs
       col <- to
       remember!(slugAt(to), 0, 0)
@@ -493,8 +523,12 @@ carryKey! = (k Text) {
 
 \ The card under the cursor, by its slug: "" for none.
 selected = () -> {
-  cards List[Text] = if List.size(board) > 0 { cardsAt(col) } else { [] }
-  here Text = if List.size(board) > 0 { slugAt(col) } else { "" }
+  total Integer = List.size(board)
+  if total == 0 { "" } else { selectedIn(col) }
+}
+selectedIn = (i Integer) -> {
+  cards List[Text] = cardsAt(i)
+  here Text = slugAt(i)
   row Integer = rowOf(here, List.size(cards))
   if List.size(cards) > 0 { List.at(cards, row) } else { "" }
 }
@@ -521,6 +555,63 @@ follow! = {
     peeking <- s
     peekTop <- 0
   }
+}
+
+\ The cursor to the nearest column that shows a card, the nearer on the left first.
+nearestShown! = {
+  total Integer = List.size(board)
+  d *Integer = 0
+  found *Boolean = false
+  repeat while d < total and not found {
+    l Integer = col - d
+    r Integer = col + d
+    lcards List[Text] = cardsAt(Math.max(0, l))
+    rcards List[Text] = cardsAt(Math.min(total - 1, r))
+    if l >= 0 and List.size(lcards) > 0 {
+      col <- l
+      found <- true
+    } else if r < total and List.size(rcards) > 0 {
+      col <- r
+      found <- true
+    }
+    d <- d + 1
+  }
+}
+
+\ After the filter changes: the cursor stays on its card while it matches, else goes to the
+\ nearest column with a match.
+refocus! = (was Text) {
+  hit Boolean = matches(was)
+  if was != "" and hit { focus!(was) } else {
+    s Text = selected()
+    if s == "" { nearestShown!() }
+  }
+}
+
+\ Typing the filter: each key narrows the board as it goes, and the arrows still move; space
+\ separates words. Enter or `/` keeps the filter, esc clears it.
+filterKey! = (k Text) {
+  was Text = selected()
+  if k == "up" { along!(0 - 1) }
+  else if k == "down" { along!(1) }
+  else if k == "left" { across!(0 - 1) }
+  else if k == "right" { across!(1) }
+  else if k == "enter" or k == "/" { filtering <- false }
+  else if k == "esc" or k == "ctrl-c" {
+    filtering <- false
+    filter <- ""
+  }
+  else if k == "backspace" { filter <- Text.take(filter, Math.max(0, Text.size(filter) - 1)) }
+  else if k == "space" { filter <- "#{filter} " }
+  else if Text.size(k) == 1 { filter <- "#{filter}#{k}" }
+  refocus!(was)
+}
+
+\ Esc with a filter kept: the whole board again, the cursor on its card.
+clearFilter! = {
+  was Text = selected()
+  filter <- ""
+  if was != "" { focus!(was) }
 }
 
 \ The peek: the arrows walk to the next card, past empty columns, the peek following; the page keys,
@@ -563,6 +654,8 @@ browseKey! = (k Text) {
     peekTop <- 0
   }
   if k == "f" { split <- not split }
+  if k == "/" { filtering <- true }
+  if k == "esc" { clearFilter!() }
   if k == "m" {
     grab!()
     picking <- grabbed != ""
@@ -580,7 +673,7 @@ browseKey! = (k Text) {
 
 key! = (k Text) {
   message <- ""
-  if peeking != "" { peekKey!(k) } else if picking { pickKey!(k) } else if grabbed != "" { carryKey!(k) } else { browseKey!(k) }
+  if peeking != "" { peekKey!(k) } else if filtering { filterKey!(k) } else if picking { pickKey!(k) } else if grabbed != "" { carryKey!(k) } else { browseKey!(k) }
   paint!()
 }
 

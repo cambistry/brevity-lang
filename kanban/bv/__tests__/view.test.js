@@ -73,7 +73,7 @@ describe('the board\'s view', () => {
       '- gamma  (not found here: no ticket file in',
       '  this checkout)',
       'Alpha is a ticket with quite a long title that needs wrapping onto a second line and more…',
-      'arrows move  space grab  m move to  enter view  f split  q quit',
+      'arrows move  space grab  m move to  enter view  / filter  f split  q quit',
     ]);
   });
 
@@ -87,7 +87,7 @@ describe('the board\'s view', () => {
       '- gamma  (not found here: no ticket file in',
       '  this checkout)',
       'Beta  (beta)',
-      'arrows move  space grab  m move to  enter view  f split  q quit',
+      'arrows move  space grab  m move to  enter view  / filter  f split  q quit',
     ]);
     expect((await key('j'))[0]).toBe('« Inbox 3 / 3                               »    To Do 1                                  ›');
     expect((await key('j'))[0]).toBe('« Inbox 1 / 3                               »    To Do 1                                  ›');
@@ -204,7 +204,7 @@ describe('the board\'s view', () => {
       '- gamma  (not found here: no ticket file in',
       '  this checkout)',
       'Alpha is a ticket with quite a long title that needs wrapping onto a second line and more…',
-      'arrows move  space grab  m move to  enter view  f split  q quit',
+      'arrows move  space grab  m move to  enter view  / filter  f split  q quit',
     ]);
   });
 
@@ -286,12 +286,72 @@ describe('the board\'s view', () => {
   });
 
   it('esc closes it, on the card it reached; f turns the split pane on and off', async () => {
-    expect((await key('\x1b')).slice(7)).toEqual(['Delta  (delta)', 'arrows move  space grab  m move to  enter view  f split  q quit']);
+    expect((await key('\x1b')).slice(7)).toEqual(['Delta  (delta)', 'arrows move  space grab  m move to  enter view  / filter  f split  q quit']);
     expect((await key('f')).slice(7)).toEqual([
       '──────────────────────────────────────────────────────────────────────────────────────────',
       ' Delta · delta.md',
     ]);
-    expect((await key('f')).slice(7)).toEqual(['Delta  (delta)', 'arrows move  space grab  m move to  enter view  f split  q quit']);
+    expect((await key('f')).slice(7)).toEqual(['Delta  (delta)', 'arrows move  space grab  m move to  enter view  / filter  f split  q quit']);
+  });
+
+  it('/ starts a filter: typing narrows every column as it goes, the cursor staying on its card while that matches', async () => {
+    expect((await key('/'))[8]).toBe('Filter: █                                                       enter or / done  esc clear');
+    expect((await key('d')).slice(0, 5)).toEqual([
+      ' Inbox 2                                      « To Do 1 / 2                              ›»',
+      '───────────────────────────────────────────   ───────────────────────────────────────────',
+      '- Alpha is a ticket with quite a long title   «- Delta                                    »',
+      '  that needs wrapping onto a second line a…   - omega  (not found here: no ticket file in',
+      '- gamma  (not found here: no ticket file in     this checkout)',
+    ]);
+    expect((await key('e')).slice(0, 3)).toEqual([
+      ' Inbox 0                                      « To Do 1 / 1                              ›»',
+      '───────────────────────────────────────────   ───────────────────────────────────────────',
+      '                                              «- Delta                                    »',
+    ]);
+    expect((await key('\x7f'))[8]).toBe('Filter: d█                                                      enter or / done  esc clear');
+    expect((await key('\x7f'))[0]).toBe(' Inbox 3                                      « To Do 1 / 2                              ›»');
+  });
+
+  it('a card that stops matching gives the cursor to a match nearby; space separates words, and space and m are typed', async () => {
+    expect((await key('g')).slice(2, 4)).toEqual([
+      '- Alpha is a ticket with quite a long title   «- omega  (not found here: no ticket file in»',
+      '  that needs wrapping onto a second line a…   «  this checkout)                           »',
+    ]);
+    expect((await key('a'))[0]).toBe(' Inbox 1                                      « To Do 1 / 1                              ›»');
+    await key(' ');
+    expect((await key('m'))[8]).toBe('Filter: ga m█                                                   enter or / done  esc clear');
+  });
+
+  it('enter keeps the filter; esc then clears it, the cursor on its card', async () => {
+    expect((await key('\r'))[8]).toBe('filter "ga m"  / change  esc clear  arrows move  space grab  enter view  q quit');
+    expect((await key('\x1b')).slice(0, 5)).toEqual([
+      ' Inbox 3                                      « To Do 2 / 2                              ›»',
+      '───────────────────────────────────────────   ───────────────────────────────────────────',
+      '- Alpha is a ticket with quite a long title   - Delta',
+      '  that needs wrapping onto a second line a…   «- omega  (not found here: no ticket file in»',
+      '- Beta                                        «  this checkout)                           »',
+    ]);
+  });
+
+  it('under a filter, a carried card lands beside the shown card it passes, among all of a column\'s cards', async () => {
+    await key('\x1b[A');
+    for (const k of ['/', 't', 'a', '\r']) await key(k);
+    await key(' ');
+    expect((await key('\x1b[D')).slice(0, 4)).toEqual([
+      '« Inbox 1 / 2                               »    To Do 0                                  ›',
+      '───────────────────────────────────────────   ───────────────────────────────────────────',
+      '[- Delta                                    ]',
+      '- Beta',
+    ]);
+    await key('\r');
+    await new Promise((r) => setTimeout(r, 100));
+    expect(readFileSync(join(lists, 'inbox'), 'utf8')).toBe('alpha\ndelta\nbeta\ngamma\n');
+    expect((await key('\x1b')).slice(2, 6)).toEqual([
+      '- Alpha is a ticket with quite a long title   - omega  (not found here: no ticket file in',
+      '  that needs wrapping onto a second line a…     this checkout)',
+      '«- Delta                                    »',
+      '- Beta',
+    ]);
   });
 
   it('q leaves: the terminal given back, the process ended', async () => {

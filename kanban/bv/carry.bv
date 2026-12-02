@@ -1,16 +1,18 @@
 \ A carried card: where it goes among the columns as it's carried, and which column a key names.
 use Board = "./board"
 
-\ The columns, with a card out of every one and in the column at `to`, at a row of it: before the
-\ card there, or after the last.
-@placed = (cols List[Board::Column], card Text, to Integer, at Integer) {
+\ The columns, with a card out of every one and in the column at `to`, at a row among the cards
+\ that column shows (`among`, all of them or those a filter leaves): before the card shown there,
+\ or after the last one shown, among all of the column's cards.
+@placed = (cols List[Board::Column], card Text, to Integer, row Integer, among List[Text]) {
   out *List[Board::Column] = []
   i *Integer = 0
   repeat while i < List.size(cols) {
     c Board::Column = List.at(cols, i)
     rest List[Text] = List.filter(c.cards) (s) { s != card }
-    row Integer = Math.max(0, Math.min(at, List.size(rest)))
-    cards List[Text] = if i == to { List.concat(List.append(List.take(rest, row), card), List.from(rest, row)) } else { rest }
+    shownHere List[Text] = List.filter(among) (s) { s != card }
+    at Integer = if row < List.size(shownHere) { List.index_of(rest, List.at(shownHere, row)) } else if List.size(shownHere) > 0 { List.index_of(rest, List.last(shownHere)) + 1 } else { 0 }
+    cards List[Text] = if i == to { List.concat(List.append(List.take(rest, at), card), List.from(rest, at)) } else { rest }
     out <- List.append(out, Board::Column(slug: c.slug, name: c.name, cards: cards))
     i <- i + 1
   }
