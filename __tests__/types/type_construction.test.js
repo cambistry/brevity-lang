@@ -1,5 +1,5 @@
 import { extract } from '../../index.js';
-import { compileSource } from '../helpers.js';
+import { compileSource, expectBehavior } from '../helpers.js';
 
 // Parser support for `type Name(fields)` declarations. A positional field is
 // a bare type, keyed by its index among the positional fields; a named field
@@ -207,5 +207,41 @@ describe('type construction — Name(args)', () => {
     expect(output).toMatch(/__type:\s*":Point"/);
     expect(output).toMatch(/"0":\s*7n/);
     expect(output).toMatch(/"y":\s*8n/);
+  });
+});
+
+// A field given a call takes the call's value, as an operand does: a function of the file's,
+// or of a type's namespace, by name or in position.
+describe('type construction — a call as a field\'s value', () => {
+  const script = `
+    type Meta(status: Text | null, created: Text | null)
+    type Pair(Text, Integer)
+    type Doc(Text) {
+      field = (k Text) -> "#{k}!"
+    }
+    pick = (k Text) -> k
+    num = () -> 3
+    @named = {
+      m Meta = Meta(status: pick("s"), created: Doc.field("c"))
+      return m
+    }
+    @positional = {
+      p Pair = Pair(pick("a"), num())
+      return p
+    }
+  `;
+
+  it('by name', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'named', from: 'c' } },
+      { output: { id: '1', re: [[{ status: 's', created: 'c!' }]], ty: [':Meta'], to: 'c' } },
+    );
+  });
+
+  it('in position', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'positional', from: 'c' } },
+      { output: { id: '1', re: [['a', 3]], ty: [':Pair'], to: 'c' } },
+    );
   });
 });

@@ -469,9 +469,10 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
     // A lambda stored in a type field is a callback reference that travels with
     // the value: lower it to a routable self-address (#<@N>), not a bare local
     // label, so a holder on another actor can invoke it back through CAM.
+    // A call's field value is its reply's one value, as a call's arg is.
     const fieldValue = (e) => (e?.type === 'Function'
       ? erlGenLambdaArgLabel(ctx, e, typeEnv, sCtx, { wire: true })
-      : genExpr(ctx, e, typeEnv, sCtx));
+      : genExprScalar(ctx, e, typeEnv, sCtx));
     fields.filter(f => !f.named).slice(0, positional.length).forEach((f, i) => {
       fieldPairs.push(`${erlString(f.name)} => ${fieldValue(positional[i])}`);
     });

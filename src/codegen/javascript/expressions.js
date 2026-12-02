@@ -813,9 +813,10 @@ export function genExpr(ctx, expr) {
     // A lambda stored in a type field is a callback reference that travels with
     // the value: lower it to a routable self-address (#<@N>), not a bare local
     // label, so a holder on another actor can invoke it back through CAM.
+    // A call's field value is its reply's one value, as an operand's is.
     const fieldValue = (v) => (v?.type === 'Function'
       ? genLambdaArgLabel(ctx, v, { wire: true })
-      : genExpr(ctx, v));
+      : CALL_LIKE.has(v?.type) ? `BvObject.one(${genExpr(ctx, v)}, '_')` : genExpr(ctx, v));
     fields.filter(f => !f.named).slice(0, positional.length).forEach((f, i) => {
       pairs.push(`${JSON.stringify(f.name)}: ${fieldValue(positional[i])}`);
     });
