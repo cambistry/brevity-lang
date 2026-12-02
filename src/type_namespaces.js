@@ -646,7 +646,8 @@ export function lowerTypeNamespaces(program) {
           const path = n.path ?? [n.fieldName];
           const enc = cells.get(n.objectName) ?? values.get(n.objectName);
           const op = n.updateOp === '<|' ? '<|' : '<-';
-          const written = `${n.objectName}.${path.join('.')} ${op} …`;
+          // A Dir's entry, read into a cell here (lowerFileViews), is shown as written.
+          const written = `${n.shownAs ?? n.objectName}.${path.join('.')} ${op} …`;
           if (n.updateOp && n.updateOp !== '<|') throw new Error(`'${written}': a chain through a value's parts is written with '<-' or '<|'`);
           if (!declared.has(enc)) throw new Error(`'${written}': a chain of names writes through the parts of a cell's value, and '${n.objectName}' is no cell of a declared type`);
           if (!cells.has(n.objectName)) throw new Error(`'${written}': '${n.objectName}' is a value, not a cell, and '${op}' writes a cell`);
@@ -722,7 +723,7 @@ export function lowerTypeNamespaces(program) {
           const enc = cells.get(n.objectName) ?? values.get(n.objectName);
           const t = declared.get(enc);
           const shown = t.bareName ?? t.name;
-          const written = `${n.objectName}.${n.fieldName} <- …`;
+          const written = `${n.shownAs ?? n.objectName}.${n.fieldName} <- …`;
           if (!cells.has(n.objectName)) throw new Error(`'${written}': '${n.objectName}' is a value, not a cell, and '<-' writes a cell`);
           const space = spaceOfEnc(enc);
           const put = space?.puts.get(n.fieldName);
@@ -821,6 +822,9 @@ function fileContent(value, { declared, dependencyNames, dirNames = new Set(), s
   return { name, enc: `:${name}`, dir };
 }
 
+// A File's text or version: null for a missing file.
+const MAYBE_TEXT = { '%or': ['Text', null] };
+
 const FILE_OPS = new Set(['read', 'write!', 'created_at', 'modified', 'path']);
 
 let fileSeq = 0;
@@ -836,11 +840,16 @@ function lowerFileViews(body, outer, ctx) {
     ? { dir: e.object.name, key: e.expr ?? { type: 'StringLiteral', value: e.key } } : null);
   // The root of a dot chain, and its first member.
   const chainRoot = (e) => { let o = e; let first = null; while (o?.type === 'DotAccessExpr' || o?.type === 'DotCallExpr') { first = o.type === 'DotCallExpr' ? o.method : o.property; o = o.object; } return { root: o, first }; };
+  // A Dir's entry of a type (not Text), whose views a chain reads through.
+  const isTypedEntry = (e) => !!entryOf(e) && !files.get(e.object.name).plain;
   const isContentChain = (e) => {
     if (e?.type !== 'DotAccessExpr' && e?.type !== 'DotCallExpr') return false;
     const { root, first } = chainRoot(e);
-    return isFile(root) && !FILE_OPS.has(first);
+    return (isFile(root) && !FILE_OPS.has(first)) || (isTypedEntry(root) && !FILE_OPS.has(first) && first !== 'delete!');
   };
+  // What a File's content is read from and written to: a File's name, or a Dir's entry.
+  const contentOf = (f) => files.get(typeof f === 'string' ? f : f.dir);
+  const callOn = (f, method, args) => (typeof f === 'string' ? { type: 'DotCallExpr', object: id(f), method, args } : entryCall(f, method, args));
 
   // ── A Dir's entries (notes/dir-names-entries-and-path-2026-12-01.md) ──
   // Each use of `ds[k]` is a File message to the entry's address, `<ds>:[k]` (src/opre.js,
@@ -858,7 +867,7 @@ function lowerFileViews(body, outer, ctx) {
   const readEntry = (e, pre) => {
     const k = ++fileSeq;
     const t = `file${k}_text`;
-    pre.push({ type: 'DestructureAssign', pattern: [{ positional: true, name: t, idx: 0 }, { positional: true, name: `file${k}_version`, idx: 1 }], source: entryCall(e, 'read', []) });
+    pre.push({ type: 'DestructureAssign', pattern: [{ positional: true, name: t, idx: 0, typeEnc: MAYBE_TEXT }, { positional: true, name: `file${k}_version`, idx: 1, typeEnc: MAYBE_TEXT }], source: entryCall(e, 'read', []) });
     return contentOfText(e.dir, t);
   };
   // A value of the Dir's type, as the text it's written as.
@@ -884,9 +893,30 @@ function lowerFileViews(body, outer, ctx) {
       s.value = readEntry(entryOf(s.value), pre);
       return [...pre, s];
     }
+    if (s.type === 'IndexSet' && files.get(s.objectName)?.dir && s.path.length > 1 && typeof s.path[0] === 'object'
+      && s.path.slice(1).every(p => typeof p === 'string') && !files.get(s.objectName).plain) {
+      // `ds[k].a.b <- v`: the entry read into a cell of its type, the chain written there
+      // (notes/type-view-chains-2026-11-29.md), and the text put back on the version read.
+      const e = { dir: s.objectName, key: s.path[0].key };
+      const cell = readInto(e, pre);
+      const [fieldName, ...more] = s.path.slice(1);
+      const post = [];
+      writeBack(e, cell, post);
+      const shownAs = `${s.objectName}[…]`;
+      return [...pre, { type: 'ActorFieldSet', objectName: cell.c, fieldName, value: s.value, shownAs, ...(more.length ? { path: s.path.slice(1) } : {}), ...(s.loc && { loc: s.loc }) }, ...post];
+    }
+    if (s.type === 'ExprStatement' && (s.expr?.type === 'DotCallExpr' || s.expr?.type === 'DotAccessExpr') && isContentChain(s.expr)
+      && (s.expr.method ?? s.expr.property)?.endsWith('!') && isTypedEntry(chainRoot(s.expr).root)) {
+      // `ds[k].a.b!(v)`: as on a File, the chain on a cell of the entry, then written back.
+      const cells = new Map();
+      swapReads(s.expr, pre, cells, true);
+      const post = [];
+      for (const [f, cell] of cells) writeBack(f, cell, post);
+      return [...pre, s, ...post];
+    }
     if (s.type === 'IndexSet' && files.get(s.objectName)?.dir) {
       const written = `${s.objectName}[…]${s.path.slice(1).map(p => (typeof p === 'object' ? '[…]' : `.${p}`)).join('')} <- …`;
-      if (s.path.length !== 1 || typeof s.path[0] !== 'object') throw new Error(`'${written}': a Dir's entry is written whole, '${s.objectName}[k] <- v'`);
+      if (s.path.length !== 1 || typeof s.path[0] !== 'object') throw new Error(`'${written}': a Dir's entry is written whole, '${s.objectName}[k] <- v', or through its views, '${s.objectName}[k].a <- v'`);
       const e = { dir: s.objectName, key: s.path[0].key };
       const text = asText(e.dir, s.value, pre);
       return [...pre, { type: 'ExprStatement', expr: entryCall(e, 'write!', [{ expr: text, positional: true }]) }];
@@ -923,9 +953,12 @@ function lowerFileViews(body, outer, ctx) {
       s.expr.target.heldRemote = 'Dir';
       return [s];
     }
+    // Reads through an entry's views, anywhere in the statement: the entry read into a cell.
+    const viewCells = new Map();
+    swapReads(s, pre, viewCells, true);
+    let used = viewCells.size > 0;
     // A File call on an entry, anywhere in the statement: sent to the entry. A member read
     // on the Dir (`ds.names`) is a call to it, as a member of any actor is.
-    let used = false;
     const visit = (n) => {
       if (!n || typeof n !== 'object') return;
       if (Array.isArray(n)) { n.forEach(visit); return; }
@@ -960,8 +993,10 @@ function lowerFileViews(body, outer, ctx) {
   const readInto = (f, pre) => {
     const k = ++fileSeq;
     const t = `file${k}_text`, v = `file${k}_version`, c = `file${k}_cell`;
-    const { name, enc } = files.get(f);
-    pre.push({ type: 'DestructureAssign', pattern: [{ positional: true, name: t, idx: 0 }, { positional: true, name: v, idx: 1 }], source: { type: 'DotCallExpr', object: id(f), method: 'read', args: [] } });
+    const { name, enc } = contentOf(f);
+    // An entry's reply is typed by no document: its text and version are File's `read`'s.
+    const typed = typeof f === 'string' ? {} : { typeEnc: MAYBE_TEXT };
+    pre.push({ type: 'DestructureAssign', pattern: [{ positional: true, name: t, idx: 0, ...typed }, { positional: true, name: v, idx: 1, ...typed }], source: callOn(f, 'read', []) });
     pre.push({ type: 'RefDecl', name: c, typeNameEnc: enc, value: { type: 'TypeConstruction', typeName: name, typeNameEnc: enc, args: [id(t)] } });
     return { t, v, c };
   };
@@ -970,19 +1005,23 @@ function lowerFileViews(body, outer, ctx) {
     const k = ++fileSeq;
     const t2 = `file${k}_new`, r = `file${k}_written`;
     post.push({ type: 'TypedAssign', name: t2, typeNameEnc: 'Text', value: { type: 'RefRead', name: c } });
-    post.push({ type: 'TypedAssign', name: r, typeNameEnc: 'Text', value: { type: 'DotCallExpr', object: id(f), method: 'write!', args: [{ expr: id(t2), positional: true }, { name: 'if', expr: id(v), positional: false }] } });
+    post.push({ type: 'TypedAssign', name: r, typeNameEnc: 'Text', value: callOn(f, 'write!', [{ expr: id(t2), positional: true }, { name: 'if', expr: id(v), positional: false }]) });
     post.push({ type: 'ExprStatement', expr: { type: 'IfExpr', cond: { type: 'BinaryExpr', op: '===', left: id(r), right: { type: 'StringLiteral', value: 'conflict' } }, then: { type: 'IfBranch', body: [{ type: 'ExprStatement', expr: { type: 'Fail', reason: 'conflict' } }] }, else: null } });
   };
   // Each use of a File's content in `node`, its root swapped for the cell; the reads go in `pre`.
-  const swapReads = (node, pre, cellsByFile) => {
+  // `entriesOnly`: only chains through a Dir's entry, leaving a File's to its own handling.
+  const swapReads = (node, pre, cellsByFile, entriesOnly = false) => {
     const cellOf = (f) => { if (!cellsByFile.has(f)) cellsByFile.set(f, readInto(f, pre)); return cellsByFile.get(f); };
     const visit = (n, holder, key) => {
       if (!n || typeof n !== 'object') return;
       if (Array.isArray(n)) { n.forEach((x, i) => visit(x, n, i)); return; }
       if (n.type === 'Function') return;
-      if (isContentChain(n)) {
+      if (isContentChain(n) && (!entriesOnly || isTypedEntry(chainRoot(n).root))) {
         let o = n; while (o.object && (o.object.type === 'DotAccessExpr' || o.object.type === 'DotCallExpr')) o = o.object;
-        o.object = { type: 'RefRead', name: cellOf(o.object.name).c };
+        // An entry's chain reads the entry once per statement, whatever its key's spelling.
+        const e = entryOf(o.object);
+        const f = e ? [...cellsByFile.keys()].find(x => typeof x !== 'string' && x.root === o.object) ?? Object.assign(e, { root: o.object }) : o.object.name;
+        o.object = { type: 'RefRead', name: cellOf(f).c };
         for (const k of Object.keys(n)) if (k !== 'object' && n[k] && typeof n[k] === 'object') visit(n[k], n, k);
         return;
       }

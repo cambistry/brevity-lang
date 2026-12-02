@@ -1754,7 +1754,8 @@ function genRustRemoteDotCallAwait(expr, typeEnv, I, lines) {
           : rustOpreTo(expr, (root) => genRustExpr(root, typeEnv));
       const method = JSON.stringify(wireOpOf(expr));
       const positional = expr.args.filter(a => a.positional);
-      const genArgValW = a => { const v = a.expr ? genRustExpr(a.expr, typeEnv) : genRustExpr({ type: 'Identifier', name: a.name }, typeEnv); const t = a.typeEnc ?? (a.expr ? (inferLiteralType(a.expr) ?? inferType(a.expr, typeEnv)) : typeEnv.get(a.name)); const jv = toJsonValue(v, orAny(t)); return rustTypeWireWrap(`(${jv})`, t) || jv; };
+      // A name is cloned: a union's tag reads it again after the op is built.
+      const genArgValW = a => { const v0 = a.expr ? genRustExpr(a.expr, typeEnv) : genRustExpr({ type: 'Identifier', name: a.name }, typeEnv); const v = (!a.expr || a.expr.type === 'Identifier') && /^[A-Za-z_][A-Za-z0-9_]*$/.test(v0) ? `${v0}.clone()` : v0; const t = a.typeEnc ?? (a.expr ? (inferLiteralType(a.expr) ?? inferType(a.expr, typeEnv)) : typeEnv.get(a.name)); const jv = toJsonValue(v, orAny(t)); return rustTypeWireWrap(`(${jv})`, t) || jv; };
       let opJson;
       if (positional.length === 0 && named.length === 0) {
         opJson = `json!(${method})`;

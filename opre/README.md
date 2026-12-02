@@ -77,6 +77,8 @@ r Text = tickets[k].delete!()
 sub tickets[k], (d Doc | null) { … }         // one entry, now and on every change
 sub tickets, (k Text, d Doc | null) { … }    // each entry that changes
 sub tickets.names, (ns List[Text]) { … }     // the listing
+s Text = tickets[k].meta.status              // through Doc's views, as on a File of Doc
+tickets[k].meta.status!("review")            // a write on the version read, else conflict
 ```
 
 An entry is read, written, sent a File call or subscribed to; it isn't held as a value.

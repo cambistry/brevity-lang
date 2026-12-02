@@ -197,19 +197,4 @@ describe('a Dir — compile errors', () => {
       }
     `, { remotes })).toThrow("'ds[…]': a Dir's entry is read as its type");
   });
-
-  it('an entry is written whole', () => {
-    expect(() => compileSource(`
-      use Dir
-      type Doc(Text) {
-        body = (d Doc) -> {
-          t Text = d
-          t
-        }
-        set body = (d Doc, b Text) -> Doc(b)
-      }
-      ds = Dir[Doc]("./t/*.md")
-      @go! = (k Text) { ds[k].body <- "x" }
-    `, { remotes })).toThrow("a Dir's entry is written whole");
-  });
 });
