@@ -1,5 +1,6 @@
 return-types-in-the-function-header
 rust-can-t-read-a-child-actor-s-public-cell
+npm-run-test-browser-and-address-any-failures
 ref-params-hold-an-address
 a-closure-captures-only-names-in-expressions-it-knows
 a-pull-that-fails-while-waiting-for-the-lease-ends-the-landing
