@@ -1,2 +1,3 @@
 an-extensionless-use-path-resolving-to-one-actor-is-tested
 three-equals-signs-is-a-syntax-error
+prefer-use-svc-fn-to-use-fn-svc-in-test-suite-for-single
