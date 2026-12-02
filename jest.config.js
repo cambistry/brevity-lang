@@ -99,4 +99,5 @@ for (const [displayName, dirs] of [['opre', ['__tests__/opre']], ['board', ['kan
 // --experimental-vm-modules aren't released), ~40 MB → ~440 MB over 30 files.
 // A full run gives each worker ~90 files, which swaps an 8 GB machine. A worker
 // over this limit after a file is replaced by a fresh one.
-export default { projects, workerIdleMemoryLimit: '512MB' };
+// One test run per machine, whichever command starts it (__tests__/test_lock.js).
+export default { projects, workerIdleMemoryLimit: '512MB', globalSetup: '<rootDir>/jest.global_setup.js', globalTeardown: '<rootDir>/jest.global_teardown.js' };

@@ -73,7 +73,7 @@
 //   const binaryPath = buildOrCached({ rustCode, rustDir, binaryPath });
 //   // → returns path to a ready-to-run binary (cached or freshly built)
 
-import { writeFileSync, readFileSync, mkdirSync, copyFileSync, readdirSync, unlinkSync, existsSync, statSync, chmodSync } from 'fs';
+import { writeFileSync, readFileSync, mkdirSync, copyFileSync, readdirSync, unlinkSync, existsSync, statSync, chmodSync, renameSync } from 'fs';
 import { createHash } from 'crypto';
 import { execSync } from 'child_process';
 import { availableParallelism } from 'os';
@@ -190,8 +190,12 @@ export function buildOrCached({ rustCode, rustDir, rustSrc, buildBinaryPath }) {
     // Cache miss — full cargo build
     writeFileSync(join(rustSrc, 'main.rs'), rustCode);
     execSync(`cargo build --quiet --jobs ${CARGO_JOBS}`, { cwd: rustDir, stdio: 'pipe' });
-    copyFileSync(buildBinaryPath, cachedBinary);
-    chmodSync(cachedBinary, 0o755);
+    // Whole or not at all: another worker building the same code reads the entry as soon as
+    // it exists, so it's written under another name and renamed into place.
+    const partial = `${cachedBinary}.${process.pid}.${process.env.JEST_WORKER_ID ?? 0}.partial`;
+    copyFileSync(buildBinaryPath, partial);
+    chmodSync(partial, 0o755);
+    renameSync(partial, cachedBinary);
 
     const testFile = getCallerTestFile();
     writeFileSync(cachedMeta, JSON.stringify({ testFile, createdAt: Date.now() }));
