@@ -46,3 +46,11 @@ passed on, and a recursive one each read and write the entry on js, erlang and r
 
 Keep `&` for live reads (`get(&c[k])`), as `notes/granted-entries-2026-12-01.md` decides; no
 zero-arity closure. Both halves are built here.
+- A ref param crosses the wire as the granted address, tagged with its ref type: `ty: [["*Text"]]`
+  / `[["&Text"]]`, and a doc's signature says `x *Text`. The receiver checks the tag as for any
+  typed arg. The larger question, ref params in service documents, is
+  `design-ref-params-in-service-documents`.
+- What the caller grants of its own: an actor cell goes as its address (`:~count`), by the same
+  path as an entry. A local ref (`n *Integer = 0`) still goes to a local lambda, in place; to any
+  other function it's a compile error. Giving a local an address is
+  `a-local-ref-granted-beyond-its-body-gets-an-address`.
