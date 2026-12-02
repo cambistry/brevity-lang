@@ -1,4 +1,3 @@
-prefer-use-svc-fn-to-use-fn-svc-in-test-suite-for-single
 a-ref-param-holds-a-granted-address-across-functions
 a-destructure-short-of-values-is-a-runtime-error
 a-union-with-a-tuple-after-a-bar-doesn-t-parse
