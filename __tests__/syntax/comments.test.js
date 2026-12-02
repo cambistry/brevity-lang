@@ -125,6 +125,16 @@ describe('- fenced block comments', () => {
     expect(fns.map(f => f.name)).toEqual(['@hello']);
   });
 
+  it('is raw: what would be an error in code is ignored', () => {
+    const fns = functions(String.raw`
+      ---
+      \q #{ unclosed " and '
+      ---
+      @hello = () -> answer: "world"
+    `);
+    expect(fns.map(f => f.name)).toEqual(['@hello']);
+  });
+
   it('closes only on a fence of exactly its length', () => {
     const fns = functions(`
       -----
@@ -205,6 +215,18 @@ describe('= fenced block comments', () => {
       ==========
       @bogus = () -> bogus: "stuff"
       ===
+      @hello = () -> answer: "world"
+    `);
+    expect(fns.map(f => f.name)).toEqual(['@hello']);
+  });
+
+  it('is raw: what would be an error in = fenced text is ignored', () => {
+    const fns = functions(String.raw`
+      ====
+      #{bad_reference} \ not an error
+      Likewise, any use of \q that is an error in an
+      interpolated string \u{zz} is ignored, and so is #{ unclosed
+      ====
       @hello = () -> answer: "world"
     `);
     expect(fns.map(f => f.name)).toEqual(['@hello']);

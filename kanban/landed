@@ -450,3 +450,4 @@ the-board-model-places-cards-in-columns
 the-board-s-terminal-views-and-keys
 comments-should-be-backslash-and-fences-only
 a-fence-where-a-value-is-expected-should-be-text
+a-block-should-behave-raw-unless-consumed-as-a-value

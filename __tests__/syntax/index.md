@@ -32,7 +32,8 @@ A section, or a warning.
 
 A `-` comment closes on a `-` fence of exactly its opener's length, so it can hold a shorter
 or longer `-` fence; an `=` comment closes on any `=` fence. Each kind can hold the other.
-A block comment that never closes is a compile error.
+A block comment is raw: its lines are not read, so `#{…}` and `\x` in one are never errors. One
+that never closes is a compile error.
 
 A line holding only `\` is not blank, so it does not end a lineal body. Comments inside
 lineal parameter sections are transparent; they do not become the `=` separator between
