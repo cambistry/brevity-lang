@@ -13,3 +13,7 @@ null. Bound first (`row Integer = rowOf(…)`, then `List.at(cards, row)`), it's
 
 Done when: a private function's reply as a namespace call's arg is its value, on every target
 (a test), and the full suite is green. Check what else nests a private call's reply unwrapped.
+
+Also (`the-board-filters-its-cards`): `List.filter(all) (s Text) { matches(s) }`, a lambda whose
+value is a private call's reply, failed with no message once a filter was set; a loop binding
+`hit Boolean = matches(s)` is right.
