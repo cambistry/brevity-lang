@@ -1,3 +1,4 @@
+a-capturing-lambda-beside-a-dir-entry-in-a-function-has-no-arm
 fix-js-a-private-call-as-list-at-s-index-is-not-unwrapped
 fix-js-a-cell-set-from-a-remote-call-holds-its-promise
 fix-a-silent-send-ending-a-statement-if-s-branch-is-a-used-value
@@ -6,7 +7,6 @@ fix-js-a-file-body-s-local-goes-out-untyped
 js-gives-null-for-an-if-nested-in-an-else-bound-as-a-value
 a-sub-handler-s-param-named-as-a-cell-reads-the-cell
 a-typed-field-of-a-typed-value-goes-on-the-wire-in-its-wire-form
-a-capturing-lambda-beside-a-dir-entry-in-a-function-has-no-arm
 a-lambda-s-value-given-by-a-call-of-a-typed-value-is-the-value
 a-field-of-a-typed-lambda-param-is-typed-where-it-s-read
 a-loop-is-written-in-an-if-s-block
