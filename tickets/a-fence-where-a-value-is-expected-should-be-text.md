@@ -43,3 +43,13 @@ All targets: the literal is an ordinary Text value, so the work is in the lexer 
 
 Done when: tests cover both kinds, de-indenting, the closing rules, text against comment at a
 line start, and each compile error; the language docs show the form; the full suite is green.
+
+## Decision (2026-12-02)
+
+`=` and the lineal form conflict: `x =` then a line break opened a lineal body, so the `also =`
+example was a body, not a value. For now:
+- `x =` at the end of a line expects a value on the next line, as a line ending in an operator
+  does. A fence that starts that next line is text.
+- `x` then `=` on its own line opens the lineal form.
+
+Lineal parsing and the tests move to that here. Follow-up: `x-then-newline-equals-should-expect-a-value`.
