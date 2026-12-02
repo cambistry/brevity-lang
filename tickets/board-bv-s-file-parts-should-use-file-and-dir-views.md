@@ -35,11 +35,36 @@ which lands with `dir-of-c-is-a-keyed-collection-of-files`: this ticket waits fo
   (`what-an-app-s-scratch-dir-implies`).
 - Actors beside the app are reached by path (`use Clock = "./clock"`), not `host/…`.
 
-## Blocked (2026-12-01)
+## Decisions (2026-12-01, the user)
 
-Waits on the user: the ticket is marked "THIS NEEDS REWRITING BASED ON LANGUAGE CHANGES", and
-its Want list predates later notes (e.g. `notes/bracket-access-2026-11-30.md`, the host-service
-notes of 11-29). Question: rewrite the Want list yourself, or have me draft it from the newest
-notes for you to correct? Leaning: I draft it, you correct it, then I implement.
-Done: nothing on the branch. Both blockers (`design-bracket-access`,
-`dir-of-c-is-a-keyed-collection-of-files`) have landed.
+- **A new board, not the speculative one.** `kanban/speculative/board.bv` stays as it is, for
+  reference. The real `board.bv` is built under `kanban/bv/`, beside its actors (clock, git,
+  process, terminal).
+- **Slugs by two functions.** `Dir[C]` keys are filenames (`abc.md`): the board maps them with
+  two small functions, a slug's file (`"#{slug}.md"`) and a file's slug.
+  `a-dir-keyed-by-a-type-over-its-filenames` may replace them later.
+- **Watched, not polled.** Tickets and lists are watched and update at once:
+  `sub tickets.names`, `sub tickets, (f, d)`, `sub lists, (status, l)`. The 15-second clock
+  polls GitHub (fetch), not the files. `r` stays.
+- **Scratch:** `scratch = Dir("./.scratch/*")`, one file per ticket, named by its slug
+  (`what-an-app-s-scratch-dir-implies`, `notes/app-scratch-files-2026-12-01.md`).
+- **The file forms** (today's design, `notes/dir-names-entries-and-path-2026-12-01.md`,
+  `notes/type-view-chains-2026-11-29.md`):
+  ```brevity
+  use Dir, File
+  type TicketMeta(? status: Text, ? created: Text)
+  type TicketFile(Text) {
+    front_matter = (d TicketFile) -> TicketMeta
+    set front_matter = (d TicketFile, m TicketMeta) -> TicketFile
+    body = (d TicketFile) -> Text
+    set body = (d TicketFile, b Text) -> TicketFile
+  }
+  tickets = Dir[TicketFile]("../../.kanban/tickets/*.md")
+  lists = Dir[Lines]("../../.kanban/lists/*")
+  columns = File[Lines]("../columns")
+  ```
+  Read `tickets[f].body`, `tickets[f].front_matter`; restatus
+  `tickets[f].front_matter.status!(s)`; create
+  `tickets[f].write!(TicketFile.front_matter(TicketFile("# #{title}\n"), TicketMeta(:status, :created)), if: null)`
+  (`"conflict"` if it exists); edit `tickets[f].body <- edited`; lists by `lists.names`,
+  `lists[status].lines`, `lists[status].lines <- cards`.
