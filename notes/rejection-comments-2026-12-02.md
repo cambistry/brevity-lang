@@ -1,6 +1,6 @@
 # A rejected ticket says why — 2026-12-02
 
-Rejecting a ticket from Review moves its line to Blocked / Rejected. The reason goes with it, in
+Rejecting a ticket from Review moves its line to reJected (the `rejected` list). The reason goes with it, in
 the ticket, where the station that picks the ticket up reads it before the fix.
 
 ## Where it lives
@@ -19,7 +19,7 @@ would be one more file to read for no gain.
 
 ## How it's written
 
-When a card moves from Review to Blocked, the board asks on the status line, `Rejected because:`,
+When a card moves from Review to reJected, the board asks on the status line, `Rejected because:`,
 as `n` asks for a title. Enter appends the section; Esc skips it, and the move stands either
 way. A longer reason, or a note on any ticket at any time, is written with `e`, which edits the
 body: there is no separate comment command.

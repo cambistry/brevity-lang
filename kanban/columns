@@ -7,8 +7,9 @@ exterminate    Exterminate
 todo           To Do
 queued         Queued
 active         Active
-blocked        Blocked/Rejected
+blocked        Blocked
 review         Review
+rejected       reJected
 done           Done
 someday        Someday
 wont-do        Won't Do

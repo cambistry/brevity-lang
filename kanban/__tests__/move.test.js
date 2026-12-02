@@ -5,7 +5,7 @@ import os from 'os';
 import path from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 
-// Moving a card by typing its column's name (`m`): kanban/board.mjs imported from a copy
+// Moving a card to a column by its key (`m`), and jumping to one (`j`): kanban/board.mjs imported from a copy
 // in a scratch tree, driven by its own key handler.
 const BOARD = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'board.mjs');
 const RIGHT = '\x1b[C';
@@ -49,7 +49,7 @@ beforeEach(async () => {
   fs.copyFileSync(BOARD, path.join(kanban, 'board.mjs'));
   fs.copyFileSync(path.join(path.dirname(BOARD), 'station.mjs'), path.join(kanban, 'station.mjs'));
   fs.copyFileSync(path.join(path.dirname(BOARD), 'rejections.mjs'), path.join(kanban, 'rejections.mjs'));
-  write(path.join(kanban, 'columns'), 'inbox Inbox\ntodo To Do\nreview Review\nready Ready\n');
+  write(path.join(kanban, 'columns'), 'inbox Inbox\ntodo To Do\nreview Review\nrejected reJected\nready Ready\n');
   ticket('a', 'A');
   ticket('b', 'B');
   ticket('c', 'C');
@@ -77,42 +77,48 @@ const BACKSPACE = '\x7f';
 const ESCAPE = '\x1b';
 const ENTER = '\r';
 
-describe('m moves the selected card to the column typed', () => {
-  it('to the top of the column, selected, as each key is typed', () => {
+describe('m moves the selected card to the column its key names', () => {
+  it('to the top of the column, selected', () => {
     keys('m', 't');
     expect(shown()).toEqual({ inbox: ['b'], todo: ['a', 'c'], review: [], ready: [] });
     expect(cursor()).toBe('a');
   });
 
-  it('the first column, alphabetically, whose name starts with what is typed', () => {
+  it("a column's key is the first capital letter of its name, typed in either case", () => {
+    keys('m', 'j');
+    expect(board.members('rejected')).toEqual(['a']);
+    keys('T');
+    expect(shown()).toEqual({ inbox: ['b'], todo: ['a', 'c'], review: [], ready: [] });
+  });
+
+  it('the same key again goes to the next column with it, left to right, and round', () => {
     keys('m', 'r');
+    expect(shown()).toEqual({ inbox: ['b'], todo: ['c'], review: ['a'], ready: [] });
+    keys('r');
     expect(shown()).toEqual({ inbox: ['b'], todo: ['c'], review: [], ready: ['a'] });
-    keys('e', 'v');
+    keys('r');
     expect(shown()).toEqual({ inbox: ['b'], todo: ['c'], review: ['a'], ready: [] });
   });
 
-  it('ignoring case, by name or by slug', () => {
-    keys('m', 'T', 'o', ' ', 'D');
-    expect(shown()).toEqual({ inbox: ['b'], todo: ['a', 'c'], review: [], ready: [] });
-    keys(ESCAPE, 'm', 't', 'o', 'd');
-    expect(shown()).toEqual({ inbox: ['b'], todo: ['a', 'c'], review: [], ready: [] });
+  it('another key goes to the first column with it', () => {
+    keys('m', 'r', 'r', 't', 'r');
+    expect(shown()).toEqual({ inbox: ['b'], todo: ['c'], review: ['a'], ready: [] });
   });
 
-  it('a key no column starts with leaves it where it is', () => {
+  it('a key no column has leaves it where it is', () => {
     keys('m', 't', 'x');
     expect(shown()).toEqual({ inbox: ['b'], todo: ['a', 'c'], review: [], ready: [] });
-    keys('o');
-    expect(shown()).toEqual({ inbox: ['b'], todo: ['a', 'c'], review: [], ready: [] });
+    expect(board.S.message).toBe('no column\'s key is "x"');
   });
 
-  it('backspace to nothing puts it back where it was', () => {
+  it('backspace puts it back where it was', () => {
     keys('m', 't', BACKSPACE);
     expect(shown()).toEqual({ inbox: ['a', 'b'], todo: ['c'], review: [], ready: [] });
     expect(cursor()).toBe('a');
   });
 
   it('esc puts it back where it was', () => {
-    keys('m', 'r', 'e', 'v', ESCAPE);
+    keys('m', 'r', 'r', ESCAPE);
     expect(shown()).toEqual({ inbox: ['a', 'b'], todo: ['c'], review: [], ready: [] });
     expect(board.S.grab).toBe(null);
   });
@@ -134,21 +140,28 @@ describe('m moves the selected card to the column typed', () => {
   });
 });
 
-describe('j jumps to the first card of the column typed', () => {
-  it('as each key is typed, moving no card', () => {
+describe('j jumps to the first card of the column its key names', () => {
+  it('moving no card', () => {
     keys(DOWN, 'j', 't');
-    expect(cursor()).toBe('c');
-    keys('o', ' ', 'd');
     expect(cursor()).toBe('c');
     expect(shown()).toEqual({ inbox: ['a', 'b'], todo: ['c'], review: [], ready: [] });
   });
 
-  it('the first column, alphabetically, whose name or slug starts with it, ignoring case', () => {
+  it('by the first capital letter of its name, typed in either case', () => {
     keys('j', 'I');
     expect(cursor()).toBe('a');
     expect(board.S.col).toBe(0);
-    keys(ESCAPE, 'j', 'r');
+    keys(ESCAPE, 'j', 'j');
+    expect(board.boardColumns()[board.S.col].slug).toBe('rejected');
+  });
+
+  it('the same key again goes to the next column with it, left to right, and round', () => {
+    keys('j', 'r');
+    expect(board.boardColumns()[board.S.col].slug).toBe('review');
+    keys('r');
     expect(board.boardColumns()[board.S.col].slug).toBe('ready');
+    keys('r');
+    expect(board.boardColumns()[board.S.col].slug).toBe('review');
   });
 
   it('to the top of the column, wherever its cursor was', () => {
@@ -158,10 +171,10 @@ describe('j jumps to the first card of the column typed', () => {
     expect(cursor()).toBe('a');
   });
 
-  it('a key no column starts with leaves the cursor where it is', () => {
+  it('a key no column has leaves the cursor where it is', () => {
     keys('j', 't', 'x');
     expect(cursor()).toBe('c');
-    expect(board.S.message).toBe('no column starts with "tx"');
+    expect(board.S.message).toBe('no column\'s key is "x"');
   });
 
   it('enter or space stays there', () => {
@@ -174,7 +187,7 @@ describe('j jumps to the first card of the column typed', () => {
     expect(board.S.grab).toBe(null);
   });
 
-  it('esc, or backspace to nothing, goes back to where it was', () => {
+  it('esc, or backspace, goes back to where it was', () => {
     keys(DOWN, 'j', 't', ESCAPE);
     expect(board.S.jumping).toBe(null);
     expect(cursor()).toBe('b');
@@ -184,7 +197,7 @@ describe('j jumps to the first card of the column typed', () => {
     expect(cursor()).toBe('b');
   });
 
-  it('a carried card goes with it, dropped by enter in the column typed', async () => {
+  it('a carried card goes with it, dropped by enter in the column named', async () => {
     keys(' ', 'j', 't');
     expect(shown()).toEqual({ inbox: ['b'], todo: ['a', 'c'], review: [], ready: [] });
     keys(ENTER);
@@ -194,7 +207,7 @@ describe('j jumps to the first card of the column typed', () => {
   });
 
   it('and esc cancels the carry', () => {
-    keys(' ', RIGHT, 'j', 'r', 'e', ESCAPE);
+    keys(' ', RIGHT, 'j', 'r', 'r', ESCAPE);
     expect(board.S.grab).toBe(null);
     expect(shown()).toEqual({ inbox: ['a', 'b'], todo: ['c'], review: [], ready: [] });
   });

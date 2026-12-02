@@ -465,7 +465,7 @@ function grabOrDrop() {
     placeNear(t.slug, col, at);
   });
   // A ticket rejected from Review says why, if it's told (notes/rejection-comments-2026-12-02.md).
-  if (from === 'review' && col === 'blocked') S.rejecting = { slug: t.slug, text: '' };
+  if (from === 'review' && col === 'rejected') S.rejecting = { slug: t.slug, text: '' };
 }
 
 // Enter appends the reason to the ticket, as a dated `## Rejected` section, committed and pushed
@@ -503,9 +503,8 @@ function claimByMove(slug, from, to) {
   }
 }
 
-// `m`: the selected ticket is picked up, and typing names the column it goes to. Each key
-// moves it to the top of the first column, alphabetically, whose name or slug starts with
-// what's typed (ignoring case). Enter or space drops it, esc puts it back.
+// `m`: the selected ticket is picked up, and a key names the column it goes to: it moves to
+// the top of that column. Enter or space drops it, esc puts it back.
 function startMove() {
   const t = selected();
   if (!t) return;
@@ -513,11 +512,21 @@ function startMove() {
   S.moving = '';
 }
 
-function movePick(typed) {
-  const q = typed.toLowerCase();
-  return boardColumns()
-    .filter(c => c.slug !== UNFILED && (c.name.toLowerCase().startsWith(q) || c.slug.toLowerCase().startsWith(q)))
-    .sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()))[0];
+// A column's key: the first capital letter of its name (`J` in `reJected`), else its first
+// letter. A key is typed in either case.
+function columnKey(c) {
+  const chars = [...c.name];
+  return (chars.find(ch => /\p{Lu}/u.test(ch)) ?? chars.find(ch => /\p{L}/u.test(ch)) ?? '').toLowerCase();
+}
+
+// The column a key names: the first, left to right, with that key. The same key again (`last`)
+// goes on from `at` to the next one, and from the last back to the first.
+function columnFor(k, last, at) {
+  const q = k.toLowerCase();
+  const cols = boardColumns().filter(c => c.slug !== UNFILED && columnKey(c) === q);
+  if (!cols.length) return null;
+  if (last.toLowerCase() !== q) return cols[0];
+  return cols[(cols.findIndex(c => c.slug === at) + 1) % cols.length];
 }
 
 function onMoveKey(k) {
@@ -526,29 +535,26 @@ function onMoveKey(k) {
   const key = KEYS[k];
   if (k === '\r' || k === '\n' || (key === 'space' && k === ' ')) { S.moving = null; return grabOrDrop(); }
   if (k === '\x1b' || k === '\x03') { S.moving = null; return cancelGrab(); }
-  let typed = S.moving;
-  if (k === '\x7f' || k === '\b') typed = [...typed].slice(0, -1).join('');
-  else if (k.length === 1 && k > ' ') typed += k;
-  else return;
   const g = S.grab;
   const t = S.tickets.get(g.slug);
-  if (!typed) {
-    // Nothing typed: back where it was picked up.
-    S.moving = typed;
+  if (k === '\x7f' || k === '\b') {
+    // Back where it was picked up.
+    S.moving = '';
     S.lists = copyLists(g.lists);
     t.status = g.status;
     return focusSlug(g.slug);
   }
-  const col = movePick(typed);
-  if (!col) { S.message = `no column starts with "${typed}"`; return; }
-  S.moving = typed;
+  if (k.length !== 1 || k <= ' ') return;
+  const col = columnFor(k, S.moving, t.status);
+  if (!col) { S.message = `no column's key is "${k}"`; return; }
+  S.moving = k;
   t.status = col.slug;
   placeShown(g.slug, col.slug, 0);
   focusSlug(g.slug);
 }
 
-// `j`: typing names a column, as for `m`, and the cursor goes to its first card as each key
-// is typed. Enter or space stays there; esc, or backspace to nothing, goes back.
+// `j`: a key names a column, as for `m`, and the cursor goes to its first card. Enter or space
+// stays there; esc or backspace goes back.
 function startJump() {
   S.jumping = { typed: '', col: S.col, rows: { ...S.rows } };
 }
@@ -562,14 +568,11 @@ function onJumpKey(k) {
   const j = S.jumping;
   if (k === '\r' || k === '\n' || k === ' ') { S.jumping = null; return; }
   if (k === '\x1b' || k === '\x03') { jumpBack(); S.jumping = null; return; }
-  let typed = j.typed;
-  if (k === '\x7f' || k === '\b') typed = [...typed].slice(0, -1).join('');
-  else if (k.length === 1 && k > ' ') typed += k;
-  else return;
-  if (!typed) { j.typed = typed; return jumpBack(); }
-  const col = movePick(typed);
-  if (!col) { S.message = `no column starts with "${typed}"`; return; }
-  j.typed = typed;
+  if (k === '\x7f' || k === '\b') { j.typed = ''; return jumpBack(); }
+  if (k.length !== 1 || k <= ' ') return;
+  const col = columnFor(k, j.typed, currentColumn().slug);
+  if (!col) { S.message = `no column's key is "${k}"`; return; }
+  j.typed = k;
   S.col = boardColumns().findIndex(c => c.slug === col.slug);
   S.rows[col.slug] = 0;
 }
