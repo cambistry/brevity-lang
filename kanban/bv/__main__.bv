@@ -1,15 +1,13 @@
 \ The board on the terminal: a window of columns, and a cursor. Its parts are actors of their own,
 \ each in its file beside this one, and each sets itself up when this one first reaches it.
 use Board = "./board"
-use :Column = "./board"
 use Tickets = "./tickets"
-use :Ticket = "./tickets"
 use Terminal = "./terminal"
 use Process = "./process"
 
 width *Integer = 80
 height *Integer = 24
-board *List[Column] = []
+board *List[Board::Column] = []
 \ Each ticket's slug, and its title at the same place.
 slugs *List[Text] = []
 titles *List[Text] = []
@@ -84,12 +82,12 @@ bodyHeight = () -> Math.max(1, height - 4)
 
 \ A column's cards, by its place.
 cardsAt = (i Integer) -> {
-  c Column = List.at(board, i)
+  c Board::Column = List.at(board, i)
   cs List[Text] = c.cards
   cs
 }
 slugAt = (i Integer) -> {
-  c Column = List.at(board, i)
+  c Board::Column = List.at(board, i)
   s Text = c.slug
   s
 }
@@ -174,7 +172,7 @@ paint! = {
   i *Integer = 0
   repeat while i < n and left + i < total {
     at Integer = left + i
-    c Column = List.at(board, at)
+    c Board::Column = List.at(board, at)
     slug Text = c.slug
     name Text = c.name
     cards List[Text] = c.cards
@@ -273,14 +271,14 @@ key! = (k Text) {
 
 \ The model's columns and the tickets' titles, read again.
 refresh! = {
-  cs List[Column] = Board.columns()
-  ts List[Ticket] = Tickets.all()
+  cs List[Board::Column] = Board.columns()
+  ts List[Tickets::Ticket] = Tickets.all()
   board <- cs
-  slugs <- List.map(ts) (t Ticket) {
+  slugs <- List.map(ts) (t Tickets::Ticket) {
     s Text = t.slug
     s
   }
-  titles <- List.map(ts) (t Ticket) {
+  titles <- List.map(ts) (t Tickets::Ticket) {
     s Text = t.title
     s
   }
