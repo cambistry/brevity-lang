@@ -15,6 +15,9 @@ describe('slot lambdas — run with the types their slot gives', () => {
     @calls = { r List[Integer] = over(ts) (t) { t.a() }; return r }
     @sum = { r Integer = reduce(0, xs) (acc, x) { acc + x }; return r }
     @found = { r Integer = List.find(xs, (x) -> x > 4); return r }
+    type P(a: Text)
+    ps *List[P] = [P(a: "x")]
+    @findP = (k Text) -> List.find(ps) (p) { p.a == k }
     @watch. = { sub @n, (v) { seen <- seen + v } }
     @bump! = { @n <- 7; x Integer = seen; return x }
     @piped = (k Integer) {
@@ -25,6 +28,16 @@ describe('slot lambdas — run with the types their slot gives', () => {
       return r
     }
   `;
+
+  // The element a find gives, replied as it is: a P, in its wire form, or null.
+  it('find over a List of a type replies the element, typed', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [['x'], 'findP'], ty: [['Text']], from: 'c' } },
+      { output: { id: '1', re: [[{ a: 'x' }]], ty: [':P'], to: 'c' } },
+      { input: { id: '2', op: [['z'], 'findP'], ty: [['Text']], from: 'c' } },
+      { output: { id: '2', re: [null], ty: ['null'], to: 'c' } },
+    );
+  });
 
   it("over: a class's method through each untyped element", async () => {
     await expectBehavior(script, { input: { id: '1', op: 'calls', from: 'c' } }, { output: { id: '1', ty: ['List[Integer]'], re: [[1, 2, 3]], to: 'c' } });

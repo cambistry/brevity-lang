@@ -522,6 +522,12 @@ fn bv_ty_of(v: &Value, m: &[(&str, &str)]) -> Value {
     let hit = pick(k.as_str())
         .or_else(|| if k == "Integer" { pick("Float").or_else(|| pick("Decimal")) } else { None })
         .or_else(|| if k == "null" { pick("List") } else { None })
+        // A type's value already in its wire form is a list: when the union's one member besides
+        // null is a type, that's what the value is (\`T | null\`, as \`List.find\` gives).
+        .or_else(|| {
+            let types: Vec<&(&str, &str)> = m.iter().filter(|e| e.0 != "null").collect();
+            if k == "List" && types.len() == 1 && types[0].0.starts_with(':') { Some(types[0]) } else { None }
+        })
         .or_else(|| pick("*"));
     if let Some(e) = hit { return json!(e.1); }
     match v {

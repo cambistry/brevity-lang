@@ -1491,8 +1491,9 @@ function genReplyFieldVal(ctx, f, typeEnv, sCtx) {
   }
   if (f.expr) {
     const raw = genExpr(ctx, f.expr, typeEnv, sCtx);
-    // Wrap self_send calls in bv_object_one to unwrap Object to scalar
-    if (raw.includes('self_send(')) return `bv_object_one(${raw})`;
+    // Wrap self_send calls in bv_object_one to unwrap Object to scalar; a type's value then goes
+    // in its wire form, as any other's.
+    if (raw.includes('self_send(')) return wireWrap(`bv_object_one(${raw})`);
     return wireWrap(raw);
   }
   return 'null';

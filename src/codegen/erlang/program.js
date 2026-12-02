@@ -410,7 +410,9 @@ function genFn(ctx, fn) {
 function erlTailReply(ctx, expr, typeEnv, val) {
   const t = inferType(expr, typeEnv);
   const v = `Tail_${ctx.sendCounter++}`;
-  return `begin ${v} = ${val}, {ok, [${v}], [${erlSlotTag(ctx, t === undefined || t === null ? 'Anything' : t, v)}]} end`;
+  // A type's value goes in its wire form, tagged from the value as it was.
+  const wire = (t === undefined || t === null ? null : erlTypeWireWrap(ctx, v, t)) || v;
+  return `begin ${v} = ${val}, {ok, [${wire}], [${erlSlotTag(ctx, t === undefined || t === null ? 'Anything' : t, v)}]} end`;
 }
 
 // The names an actor answers `$get` for, by wire token, with the state key each

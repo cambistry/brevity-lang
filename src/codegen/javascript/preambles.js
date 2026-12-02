@@ -583,9 +583,13 @@ const _bvValuesFit = (s, pos, named) =>
 const _bvTyOf = (v, m) => {
   const k = _bvAsKind(v);
   const pick = (kind) => m.find(e => e[0] === kind);
+  // A type's value already in its wire form is a list: when the union's one member besides
+  // null is a type, that's what the value is (\`T | null\`, as \`List.find\` gives).
+  const types = m.filter(e => e[0] !== 'null');
   const hit = pick(k)
     || (k === 'Integer' && (pick('Float') || pick('Decimal')))
     || (k === 'null' && pick('List'))
+    || (k === 'List' && types.length === 1 && types[0][0].startsWith(':') && types[0])
     || pick('*');
   if (hit) return hit[1];
   if (k === 'List') {
