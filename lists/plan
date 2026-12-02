@@ -20,7 +20,6 @@ design-positional-focus-stability-under-sub
 design-generic-one-field-types
 an-annotation-constructs-its-type-from-the-initializer
 design-using-a-type-as-a-reactive-focus-for-an-xml-view
-what-an-app-s-scratch-dir-implies
 nested-destructuring-in-params
 redesign-optional-params
 a-function-takes-its-params-from-part-of-an-input-object
