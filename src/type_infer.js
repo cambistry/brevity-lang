@@ -77,6 +77,8 @@ export function inferType(expr, env) {
     case 'NullLiteral': return null;
     case 'TypeConstruction': return expr.typeNameEnc;
     case 'AsExpr': return expr.typeNameEnc;
+    // An element: what its host's factory returns (src/validate.js markElementTypes).
+    case 'DomConstructor': return expr.resultTypeEnc;
     case 'PresenceCheck': return 'Boolean';
     case 'ActorValue': return 'Actor';
     case 'SelfValue': return 'Actor';

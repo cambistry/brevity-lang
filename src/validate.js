@@ -1726,6 +1726,7 @@ function validateProgram(ast, options = {}) {
   checkReplyAnnotations(ast);
   // Last, so every check above reads `as` as written.
   lowerAs(ast);
+  markElementTypes(ast, remotesParsed);
   lowerBranchOrder(ast);
   // After the returns are where they'll be generated (lowerAs, lowerBranchOrder).
   markForwardedReplies(ast, remotesParsed);
@@ -5397,4 +5398,34 @@ function checkCaseOnlyClassNames(ast) {
     seen.set(key, a.name);
     seen.set(key + '\u0000shown', shown);
   }
+}
+
+// An element (`<node>…</node>`) is the value its host's factory returns, typed as the host's
+// document gives that function's return: what a reply of it carries. A tag reaches its host by
+// a destructure (`use :node = "Scene"`), or a spread of the host's names.
+function markElementTypes(ast, remotesParsed) {
+  const returnOf = (dep, fn) => {
+    const sigs = remotesParsed[dep]?.[fn];
+    const rs = sigs?.length === 1 ? sigs[0].returns : null;
+    return rs?.length === 1 && rs[0].positional !== false && rs[0].typeEnc !== undefined ? rs[0].typeEnc : undefined;
+  };
+  const byTag = new Map();
+  let spread = null;
+  for (const d of ast.dependencies || []) {
+    for (const e of d.destructures || []) {
+      if (e.spread) { spread ??= d.name; continue; }
+      if (e.remote && !byTag.has(e.remote)) byTag.set(e.remote, d.name);
+    }
+  }
+  const walk = (n) => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) { n.forEach(walk); return; }
+    if (n.type === 'DomConstructor' && n.resultTypeEnc === undefined) {
+      const dep = byTag.get(n.tag) ?? spread;
+      const t = dep ? returnOf(dep, n.tag) : undefined;
+      if (t !== undefined) n.resultTypeEnc = t;
+    }
+    for (const v of Object.values(n)) if (v && typeof v === 'object') walk(v);
+  };
+  walk(ast.actors);
 }
