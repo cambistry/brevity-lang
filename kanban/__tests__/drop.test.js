@@ -15,7 +15,7 @@ const LEFT = '\x1b[D';
 const DOWN = '\x1b[B';
 const ENTER = '\r';
 
-let root, kanban, lists, board, stop, open;
+let root, kanban, lists, board, open;
 
 const write = (file, text) => fs.writeFileSync(file, text);
 const ticket = (slug, title) =>
@@ -33,17 +33,13 @@ function hold() {
 }
 const settled = () => board.enqueue(() => {});
 
-// Makes a change on disk and resolves once the board has reloaded it. A watch can miss a change
-// made in its first moments (FSEvents starts late on macOS, the later when other suites load the
-// machine), and the board's watch starts just before each test: the change is made again every
-// 250 ms until the board sees it, for up to 4 s.
-async function reloadedAfter(change, seen) {
-  for (let t = 0; t < 400; t++) {
-    if (t % 25 === 0) change();
-    await new Promise(r => setTimeout(r, 10));
-    if (seen()) return;
-  }
-  throw new Error('the board did not reload');
+// Makes a change on disk and reloads the board from it, as its watch does on a change
+// (refreshBoard). The watch itself is watch.test.js's: here it isn't started, so a reload
+// comes when a case makes one, not when the system's file events arrive, late on a loaded
+// machine, or after the case has moved on.
+function reloadedAfter(change) {
+  change();
+  board.refreshBoard();
 }
 
 beforeEach(async () => {
@@ -68,13 +64,11 @@ beforeEach(async () => {
 
   board = await import(pathToFileURL(path.join(kanban, 'board.mjs')).href);
   board.reload();
-  stop = board.onDiskChange(board.refreshBoard);
 });
 
 afterEach(async () => {
   if (open) open();
   open = null;
-  stop();
   await settled();
   fs.rmSync(root, { recursive: true, force: true });
 });
@@ -84,7 +78,8 @@ describe('a dropped card stays where it was dropped', () => {
     await hold();
     keys(' ', RIGHT, ' ');
     expect(shown()).toEqual({ inbox: ['b'], todo: ['a', 'c'] });
-    await reloadedAfter(() => ticket('b', 'B, retitled'), () => board.S.tickets.get('b').title === 'B, retitled');
+    reloadedAfter(() => ticket('b', 'B, retitled'));
+    expect(board.S.tickets.get('b').title).toBe('B, retitled');
     expect(shown()).toEqual({ inbox: ['b'], todo: ['a', 'c'] });
     open();
     await settled();
@@ -144,7 +139,8 @@ describe('a carried card stays where it is carried', () => {
 
   it('when the lists change on disk', async () => {
     keys(' ', RIGHT);
-    await reloadedAfter(() => { list('todo', 'c'); ticket('b', 'B, retitled'); }, () => board.S.tickets.get('b').title === 'B, retitled');
+    reloadedAfter(() => { list('todo', 'c'); ticket('b', 'B, retitled'); });
+    expect(board.S.tickets.get('b').title).toBe('B, retitled');
     expect(shown()).toEqual({ inbox: ['b'], todo: ['a', 'c'] });
     keys(' ');
     await settled();
