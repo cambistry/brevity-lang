@@ -20,3 +20,7 @@ Add `resolveActor` cases to `build.test.js`, beside the existing ones, with smal
 
 Done when the three cases pass (`--selectProjects=js --testPathPattern=opre/build`), then the
 full suite.
+
+## Rejected 2026-12-02
+
+testing
