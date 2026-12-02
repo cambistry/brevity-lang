@@ -452,3 +452,4 @@ comments-should-be-backslash-and-fences-only
 a-fence-where-a-value-is-expected-should-be-text
 a-block-should-behave-raw-unless-consumed-as-a-value
 fix-the-last-value-of-an-arrow-block-is-warned-as-unused
+add-j-jump-command-to-board-list-view

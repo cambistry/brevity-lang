@@ -10,6 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'url';
 const BOARD = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'board.mjs');
 const RIGHT = '\x1b[C';
 const LEFT = '\x1b[D';
+const DOWN = '\x1b[B';
 
 let root, kanban, lists, board, stop, open;
 
@@ -129,5 +130,131 @@ describe('m moves the selected card to the column typed', () => {
     await settled();
     expect(onDisk('todo')).toEqual(['a', 'c']);
     expect(onDisk('inbox')).toEqual(['b']);
+  });
+});
+
+describe('j jumps to the first card of the column typed', () => {
+  it('as each key is typed, moving no card', () => {
+    keys(DOWN, 'j', 't');
+    expect(cursor()).toBe('c');
+    keys('o', ' ', 'd');
+    expect(cursor()).toBe('c');
+    expect(shown()).toEqual({ inbox: ['a', 'b'], todo: ['c'], review: [], ready: [] });
+  });
+
+  it('the first column, alphabetically, whose name or slug starts with it, ignoring case', () => {
+    keys('j', 'I');
+    expect(cursor()).toBe('a');
+    expect(board.S.col).toBe(0);
+    keys(ESCAPE, 'j', 'r');
+    expect(board.boardColumns()[board.S.col].slug).toBe('ready');
+  });
+
+  it('to the top of the column, wherever its cursor was', () => {
+    keys(DOWN);
+    expect(cursor()).toBe('b');
+    keys('j', 'i');
+    expect(cursor()).toBe('a');
+  });
+
+  it('a key no column starts with leaves the cursor where it is', () => {
+    keys('j', 't', 'x');
+    expect(cursor()).toBe('c');
+    expect(board.S.message).toBe('no column starts with "tx"');
+  });
+
+  it('enter or space stays there', () => {
+    keys('j', 't', ENTER);
+    expect(board.S.jumping).toBe(null);
+    expect(cursor()).toBe('c');
+    keys('j', 'i', ' ');
+    expect(board.S.jumping).toBe(null);
+    expect(cursor()).toBe('a');
+    expect(board.S.grab).toBe(null);
+  });
+
+  it('esc, or backspace to nothing, goes back to where it was', () => {
+    keys(DOWN, 'j', 't', ESCAPE);
+    expect(board.S.jumping).toBe(null);
+    expect(cursor()).toBe('b');
+    keys('j', 't', BACKSPACE);
+    expect(cursor()).toBe('b');
+    keys(ENTER);
+    expect(cursor()).toBe('b');
+  });
+
+  it('a carried card goes with it, dropped by enter in the column typed', async () => {
+    keys(' ', 'j', 't');
+    expect(shown()).toEqual({ inbox: ['b'], todo: ['a', 'c'], review: [], ready: [] });
+    keys(ENTER);
+    expect(board.S.grab).toBe(null);
+    await settled();
+    expect(onDisk('todo')).toEqual(['a', 'c']);
+  });
+
+  it('and esc cancels the carry', () => {
+    keys(' ', RIGHT, 'j', 'r', 'e', ESCAPE);
+    expect(board.S.grab).toBe(null);
+    expect(shown()).toEqual({ inbox: ['a', 'b'], todo: ['c'], review: [], ready: [] });
+  });
+});
+
+describe('j and k move no cursor', () => {
+  it('k does nothing, and j starts a jump', () => {
+    keys(DOWN, 'k');
+    expect(cursor()).toBe('b');
+    keys('j');
+    expect(cursor()).toBe('b');
+    expect(board.S.jumping).not.toBe(null);
+  });
+});
+
+describe('[ and ] go to the top and bottom of a column', () => {
+  it('as Home and End do, and g and G are no keys', () => {
+    keys(']');
+    expect(cursor()).toBe('b');
+    keys('[');
+    expect(cursor()).toBe('a');
+    keys('G');
+    expect(cursor()).toBe('a');
+    keys(DOWN, 'g');
+    expect(cursor()).toBe('b');
+  });
+
+  it('carrying a card to them', () => {
+    keys(' ', ']');
+    expect(shown()).toEqual({ inbox: ['b', 'a'], todo: ['c'], review: [], ready: [] });
+    keys('[');
+    expect(shown()).toEqual({ inbox: ['a', 'b'], todo: ['c'], review: [], ready: [] });
+  });
+});
+
+describe('{ and } go to the leftmost and rightmost columns', () => {
+  it('moving the cursor', () => {
+    keys('}');
+    expect(board.boardColumns()[board.S.col].slug).toBe('ready');
+    keys('{');
+    expect(cursor()).toBe('a');
+  });
+
+  it('carrying a card', () => {
+    keys(' ', '}');
+    expect(shown()).toEqual({ inbox: ['b'], todo: ['c'], review: [], ready: ['a'] });
+    keys('{');
+    expect(shown()).toEqual({ inbox: ['a', 'b'], todo: ['c'], review: [], ready: [] });
+    keys('}', ' ');
+    expect(board.S.grab).toBe(null);
+    expect(cursor()).toBe('a');
+    expect(shown()).toEqual({ inbox: ['b'], todo: ['c'], review: [], ready: ['a'] });
+  });
+
+  it('a card is carried to the rightmost column it can be filed in, left of the unfiled', () => {
+    ticket('d', 'D');
+    board.reload();
+    expect(board.boardColumns().at(-1).slug).toBe('(unfiled)');
+    keys('}');
+    expect(cursor()).toBe('d');
+    keys('{', ' ', '}');
+    expect(shown()).toEqual({ inbox: ['b'], todo: ['c'], review: [], ready: ['a'] });
   });
 });

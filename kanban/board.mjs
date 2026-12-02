@@ -166,6 +166,7 @@ const S = {
   left: 0,
   grab: null,
   moving: null,
+  jumping: null,
   prompt: null,
   filter: '',
   filtering: false,
@@ -376,13 +377,14 @@ function clamp(n, lo, hi) {
 
 // Left/right lands on the card nearest the same screen line in the next
 // column, wrapping from the last column to the first and back; `skipEmpty`
-// passes over empty columns (the quick-view needs a ticket).
-function moveCursor(dc, dr, { skipEmpty = false } = {}) {
+// passes over empty columns (the quick-view needs a ticket). `to` names the column
+// to go to in place of the next one.
+function moveCursor(dc, dr, { skipEmpty = false, to } = {}) {
   const cols = boardColumns();
-  if (dc) {
+  if (dc || to !== undefined) {
     const n = cols.length;
-    let ni = S.col;
-    for (let k = 0; k < n; k++) {
+    let ni = to ?? S.col;
+    for (let k = 0; to === undefined && k < n; k++) {
       ni = (ni + Math.sign(dc) + n) % n;
       if (!skipEmpty || visible(cols[ni].slug).length) break;
     }
@@ -399,16 +401,16 @@ function moveCursor(dc, dr, { skipEmpty = false } = {}) {
 
 // Under a filter a card is carried among the cards shown: up/down passes one
 // shown card, and the card lands beside it among all of the column's cards.
-function moveGrabbed(dc, dr) {
+function moveGrabbed(dc, dr, to) {
   const g = S.grab;
   const t = S.tickets.get(g.slug);
   const cols = boardColumns();
-  if (dc) {
+  if (dc || to !== undefined) {
     // Wrapping from the last column to the first and back. A card is filed by putting it in a
     // list; none is put back in no list, so the unfiled column is passed over.
     const n = cols.length;
-    let nc = S.col;
-    do nc = (nc + Math.sign(dc) + n) % n; while (cols[nc].slug === UNFILED && nc !== S.col);
+    let nc = to ?? S.col;
+    if (to === undefined) do nc = (nc + Math.sign(dc) + n) % n; while (cols[nc].slug === UNFILED && nc !== S.col);
     if (nc === S.col) return;
     const row = currentRow();
     t.status = cols[nc].slug;
@@ -520,6 +522,33 @@ function onMoveKey(k) {
   t.status = col.slug;
   placeShown(g.slug, col.slug, 0);
   focusSlug(g.slug);
+}
+
+// `j`: typing names a column, as for `m`, and the cursor goes to its first card as each key
+// is typed. Enter or space stays there; esc, or backspace to nothing, goes back.
+function startJump() {
+  S.jumping = { typed: '', col: S.col, rows: { ...S.rows } };
+}
+
+function jumpBack() {
+  S.col = S.jumping.col;
+  S.rows = { ...S.jumping.rows };
+}
+
+function onJumpKey(k) {
+  const j = S.jumping;
+  if (k === '\r' || k === '\n' || k === ' ') { S.jumping = null; return; }
+  if (k === '\x1b' || k === '\x03') { jumpBack(); S.jumping = null; return; }
+  let typed = j.typed;
+  if (k === '\x7f' || k === '\b') typed = [...typed].slice(0, -1).join('');
+  else if (k.length === 1 && k > ' ') typed += k;
+  else return;
+  if (!typed) { j.typed = typed; return jumpBack(); }
+  const col = movePick(typed);
+  if (!col) { S.message = `no column starts with "${typed}"`; return; }
+  j.typed = typed;
+  S.col = boardColumns().findIndex(c => c.slug === col.slug);
+  S.rows[col.slug] = 0;
 }
 
 function cancelGrab() {
@@ -827,6 +856,11 @@ function render() {
     const hint = '  enter or / done  esc clear';
     lines.push(`${fit(`Filter: ${S.filter}█`, Math.max(0, W - hint.length))}${ESC}2m${fit(hint, Math.min(W, hint.length))}${ESC}0m`);
   }
+  else if (S.jumping) {
+    const hint = '  enter/space stay  esc back';
+    const to = S.jumping.typed ? `  → ${currentColumn().name}` : '';
+    lines.push(`${fit(`Jump to: ${S.jumping.typed}█${to}${S.message ? `  (${S.message})` : ''}`, Math.max(0, W - hint.length))}${ESC}2m${fit(hint, Math.min(W, hint.length))}${ESC}0m`);
+  }
   else if (S.moving !== null) {
     const hint = '  enter/space drop  esc cancel';
     const to = S.moving ? `  → ${columnName(S.tickets.get(S.grab.slug).status)}` : '';
@@ -838,7 +872,7 @@ function render() {
     ? 'arrows carry  enter/space drop  esc cancel'
     : S.filter
       ? `filter "${S.filter}"  / change  esc clear  arrows move  space grab  enter view  e edit  d delete  q quit`
-      : `arrows move  space grab  m move to  enter view  / filter  f ${S.split ? 'full' : 'split'}  e edit  d delete  u release  c copy  n new  r reload  q quit`, W)}${ESC}0m`);
+      : `arrows move  space grab  m move to  j jump to  enter view  / filter  f ${S.split ? 'full' : 'split'}  e edit  d delete  u release  c copy  n new  r reload  q quit`, W)}${ESC}0m`);
 
   out.write(`${ESC}H` + lines.slice(0, H).map(l => `${l}${ESC}K`).join('\r\n') + `${ESC}J`);
 }
@@ -1121,15 +1155,15 @@ function tokens(data) {
 }
 
 const KEYS = {
-  '\x1b[A': 'up', '\x1bOA': 'up', 'k': 'up',
-  '\x1b[B': 'down', '\x1bOB': 'down', 'j': 'down',
-  '\x1b[C': 'right', '\x1bOC': 'right', 'l': 'right',
-  '\x1b[D': 'left', '\x1bOD': 'left', 'h': 'left',
+  '\x1b[A': 'up', '\x1bOA': 'up',
+  '\x1b[B': 'down', '\x1bOB': 'down',
+  '\x1b[C': 'right', '\x1bOC': 'right',
+  '\x1b[D': 'left', '\x1bOD': 'left',
   '\x1b[5~': 'pgup', '\x1b[6~': 'pgdn',
-  '\x1b[H': 'home', '\x1b[1~': 'home', '\x1bOH': 'home', 'g': 'home',
-  '\x1b[F': 'end', '\x1b[4~': 'end', '\x1bOF': 'end', 'G': 'end',
+  '\x1b[H': 'home', '\x1b[1~': 'home', '\x1bOH': 'home', '[': 'home',
+  '\x1b[F': 'end', '\x1b[4~': 'end', '\x1bOF': 'end', ']': 'end', '{': 'first', '}': 'last',
   ' ': 'space', '\r': 'enter', '\n': 'enter', '\x1b': 'esc', '\x03': 'quit', 'q': 'quit',
-  'n': 'new', 'r': 'reload', 'e': 'edit', 'd': 'delete', 'u': 'release', 'c': 'copy', 'f': 'split', '/': 'filter', 'm': 'move',
+  'n': 'new', 'r': 'reload', 'e': 'edit', 'd': 'delete', 'u': 'release', 'c': 'copy', 'f': 'split', '/': 'filter', 'm': 'move', 'j': 'jump',
 };
 
 function onPromptKey(k) {
@@ -1188,6 +1222,7 @@ function onKey(k) {
   if (S.filtering) return onFilterKey(k);
   S.message = '';
   if (S.moving !== null) return onMoveKey(k);
+  if (S.jumping) return onJumpKey(k);
   if (S.confirm) {
     const { slug, action } = S.confirm;
     S.confirm = null;
@@ -1199,11 +1234,21 @@ function onKey(k) {
   const page = Math.max(1, layout().bodyH - 1);
   const step = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0], pgup: [0, -page], pgdn: [0, page], home: [0, -1e9], end: [0, 1e9] }[key];
   if (step) return S.grab ? moveGrabbed(...step) : moveCursor(...step);
+  // `{`/`}`: the leftmost and rightmost columns; a carried card, the rightmost it can be filed in.
+  if (key === 'first' || key === 'last') {
+    const cols = boardColumns();
+    const filed = S.grab ? cols.filter(c => c.slug !== UNFILED) : cols;
+    const to = key === 'first' ? 0 : filed.length - 1;
+    if (to === S.col || to < 0) return;
+    return S.grab ? moveGrabbed(0, 0, to) : moveCursor(0, 0, { to });
+  }
   switch (key) {
     case 'space': return grabOrDrop();
     case 'esc': if (S.grab) cancelGrab(); else if (S.filter) clearFilter(); return;
     case 'filter': if (!S.grab) S.filtering = true; return;
     case 'move': if (!S.grab) startMove(); return;
+    // A carried card goes with it, as `m` takes it: the drop is in the column typed.
+    case 'jump': if (S.grab) S.moving = ''; else startJump(); return;
     case 'enter': if (S.grab) return grabOrDrop(); if (selected()) S.peek = { slug: selected().slug, top: 0 }; return;
     case 'edit': if (!S.grab) editSelected(); return;
     // After a y/n confirm, as in the ticket view.
