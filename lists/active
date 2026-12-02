@@ -1,4 +1,5 @@
 comments-and-test-titles-use-current-opre-addresses
 prefer-use-svc-fn-to-use-fn-svc-in-test-suite-for-single
 a-union-with-a-tuple-after-a-bar-doesn-t-parse
+board-bv-s-file-parts-should-use-file-and-dir-views
 files-as-addressed-values-dir-and-file
