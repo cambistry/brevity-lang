@@ -2,8 +2,9 @@
 // actors it uses, routing messages among them (notes/board-host-2026-11-27.md; ticket
 // a-thin-node-host-for-compiled-programs).
 //
-// An app is a folder; its root actor is `main`. A `use` path names an actor, not its
-// file: `./x` and `../x` from the file that uses it, `/x` from the app's root. An actor
+// An app is the actor a path names, its root, and the folder it's in. A folder's own actor is
+// its `__main__`, named by the folder. A `use` path names an actor, not its file: `./x` and
+// `../x` from the file that uses it, `/x` from the app's folder. An actor
 // is a `.bv` file, built here (one it uses too, each run as its own actor), or a `.mjs`
 // module beside it that is an opre actor itself:
 //
@@ -21,7 +22,8 @@ import { _opre_split as split, _opre_join as join_ } from '../src/codegen/opre_t
 import { document as FILE_DOCUMENT, createFiles } from './file.mjs';
 import { document as DIR_DOCUMENT, createDirs } from './dir.mjs';
 
-const ROOT_NAME = 'main';
+// A folder's own actor: the entry when the folder is run or used, named by the folder.
+const ROOT_NAME = '__main__';
 const BUILD_DIR = '.opre-build';
 const LOADERS = new Set(['.bv', '.mjs']);
 
@@ -39,11 +41,16 @@ const HOST_SERVICES = { File: FILE_DOCUMENT, Dir: DIR_DOCUMENT };
 
 // The one actor a path names. With a language opre loads as its extension (`./factory.bv`),
 // that file exactly, beside any other language's of the same name. Without one (`./factory`),
-// the file of that name in a language opre loads, or a folder's `main`; two is an error.
+// the file of that name in a language opre loads, or a folder's \`__main__\`; two is an error.
+// A folder's actor is named by the folder, never by its \`__main__\`.
 export function resolveActor(path, { from, appRoot }) {
   const base = path.startsWith('/') ? join(appRoot, path.slice(1)) : resolve(from, path);
   const dir = dirname(base);
   const name = basename(base);
+  if (basename(name, extname(name)) === ROOT_NAME) {
+    const folder = path.slice(0, path.length - name.length).replace(/\/$/, '') || '.';
+    throw new Error(`'${path}' names a folder's actor by its file: name the folder, '${folder}'`);
+  }
   if (LOADERS.has(extname(name))) {
     if (!isFile(base)) throw new Error(`'${path}' names no actor: no ${name}`);
     return base;
@@ -69,19 +76,25 @@ function resolveFolderRoot(folder) {
   return roots.length ? join(folder, roots[0]) : null;
 }
 
-// The app a CLI path names: a folder, with a root actor. A file is not an app.
+// The app a CLI path names: the actor at that path, as a \`use\` path names one (a file, or a
+// folder's \`__main__\`), read from \`root\`. The actor's folder is the app's: where its \`/\` paths
+// start, and where its opre.json and its build are.
 export function appOf(path, { root }) {
-  const dir = resolve(root, path);
-  const shown = relative(root, dir) || '.';
-  if (!isDir(dir)) {
-    const folder = dirname(dir);
-    const hint = basename(dir, extname(dir)) === ROOT_NAME ? `: name its folder, '${relative(root, folder) || '.'}'` : '';
-    throw new Error(`'${path}' is not an app: an app is a folder${hint}`);
-  }
-  const main = resolveFolderRoot(dir);
-  if (!main) throw new Error(`'${shown}' has no root actor: a ${ROOT_NAME}.bv`);
-  if (extname(main) !== '.bv') throw new Error(`'${shown}': its root actor is ${basename(main)}, and opre builds a ${ROOT_NAME}.bv`);
+  const at = resolve(root, path);
+  if (isDir(at) && !resolveFolderRoot(at)) throw new Error(`'${relative(root, at) || '.'}' has no actor: a ${ROOT_NAME}.bv`);
+  const main = resolveActor(path, { from: root, appRoot: root });
+  if (extname(main) !== '.bv') throw new Error(`'${path}' is ${basename(main)}, and opre runs a .bv`);
+  const dir = dirname(main);
   return { dir, main, config: readConfig(dir) };
+}
+
+// A file's address in its app: its path from the app's folder, without its extension. A
+// folder's \`__main__\` has the folder's.
+function addressOf(app, file) {
+  const parts = relative(app.dir, file).split(sep).filter(Boolean);
+  parts[parts.length - 1] = basename(parts[parts.length - 1], extname(parts[parts.length - 1]));
+  if (parts[parts.length - 1] === ROOT_NAME) parts.pop();
+  return '/' + parts.join('/');
 }
 
 // An app's own config, beside its root: each file's target, js by default.
@@ -147,7 +160,7 @@ async function buildFile(app, file, built, deps, using) {
   }
   const { ast, interface: iface } = extract(source, { remotes });
   const warnings = [];
-  const fileName = '/' + relative(app.dir, file).split(sep).join('/').replace(/\.bv$/, '');
+  const fileName = addressOf(app, file);
   const code = compile(ast, { target: 'js', remotes, fileName, warnings });
   const out = buildPathOf(app, file);
   mkdirSync(dirname(out), { recursive: true });

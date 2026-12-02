@@ -1,0 +1,8 @@
+\ A folder's actor: its address is the folder's, and so is its classes' (`<folder>:Gadget`).
+Gadget = *{ @kind = () -> class }
+g = Gadget()
+
+@kind = {
+  k Actor = g.kind()
+  return k
+}

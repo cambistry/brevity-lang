@@ -5,7 +5,7 @@ import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { appOf, start } from '../../../opre/host.mjs';
 
-// The board's view, its root (kanban/bv/main.bv), run by opre over a .kanban of
+// The board's view, its root (kanban/bv/__main__.bv), run by opre over a .kanban of
 // its own, on a stand-in terminal: what it paints, as the screen's lines. A reversed run (the
 // cursor) shows as «…», to its full width; bold and dim are dropped.
 const bv = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -16,7 +16,7 @@ const tickets = join(root, '.kanban', 'tickets');
 mkdirSync(app, { recursive: true });
 mkdirSync(lists, { recursive: true });
 mkdirSync(tickets, { recursive: true });
-for (const f of ['main.bv', 'tickets.bv', 'lists.bv', 'board.bv', 'terminal.mjs', 'process.mjs']) cpSync(join(bv, f), join(app, f));
+for (const f of ['__main__.bv', 'tickets.bv', 'lists.bv', 'board.bv', 'terminal.mjs', 'process.mjs']) cpSync(join(bv, f), join(app, f));
 writeFileSync(join(root, 'kanban', 'columns'), 'inbox   Inbox\ntodo    To Do\ndone    Done\n');
 writeFileSync(join(lists, 'inbox'), 'alpha\nbeta\ngamma\n');
 writeFileSync(join(lists, 'todo'), 'delta\n');

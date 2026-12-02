@@ -32,8 +32,13 @@ describe('opre — a .bv actor a .bv uses', () => {
       .toEqual({ id: '6', re: ['pong', 102n], ty: ['Text', 'Integer'], to: 'c' });
   });
 
+  it('a folder\'s actor, its __main__, has the folder\'s address', async () => {
+    expect(await host.send(app, { id: '9', op: 'kind', to: './parts/kit', from: 'c' }))
+      .toEqual({ id: '9', re: ['#</parts/kit:~Gadget>'], ty: ['*'], to: 'c' });
+  });
+
   it('is built before the actors that use it', async () => {
     const { deps } = await build(appOf('app', { root }));
-    expect(deps.map(d => d.path)).toEqual(['./tally', './parts/shelf', './parts/idle']);
+    expect(deps.map(d => d.path)).toEqual(['./tally', './parts/shelf', './parts/idle', './parts/kit']);
   });
 });

@@ -17,7 +17,7 @@ const version = (text) => createHash('sha256').update(text).digest('hex');
 const TEXTS = 'List[Text]';
 
 mkdirSync(join(tickets, 'old'), { recursive: true });
-writeFileSync(join(appDir, 'main.bv'), '@f = () -> 1\n');
+writeFileSync(join(appDir, '__main__.bv'), '@f = () -> 1\n');
 writeFileSync(join(tickets, 'b.md'), '# B\n');
 writeFileSync(join(tickets, 'a.md'), '# A\n');
 writeFileSync(join(tickets, 'notes.txt'), 'not a ticket');

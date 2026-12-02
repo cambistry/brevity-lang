@@ -4,16 +4,24 @@ import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { appOf, build, resolveActor } from '../../../opre/host.mjs';
 
-// `opre build <app>`: an app is a folder; its root actor, `main.bv`, builds to a hidden
-// folder beside it, one folder per source file.
+// `opre build <actor>`: an app is the actor a path names, a file or a folder's `__main__.bv`,
+// and its folder; its root builds to a hidden folder there, one folder per source file.
 const root = join(dirname(fileURLToPath(import.meta.url)), 'fixtures');
 
 describe('opre build', () => {
-  it('builds the root to .opre-build/main.bv.build/build.mjs', async () => {
+  it('builds the root to .opre-build/__main__.bv.build/build.mjs', async () => {
     rmSync(join(root, 'app', '.opre-build'), { recursive: true, force: true });
     const { out } = await build(appOf('app', { root }));
-    expect(out).toBe(join(root, 'app', '.opre-build', 'main.bv.build', 'build.mjs'));
+    expect(out).toBe(join(root, 'app', '.opre-build', '__main__.bv.build', 'build.mjs'));
     expect(existsSync(out)).toBe(true);
+  });
+
+  it('builds any actor by its path, in its folder', async () => {
+    const app = appOf('lone/solo', { root });
+    expect({ dir: app.dir, main: app.main }).toEqual({ dir: join(root, 'lone'), main: join(root, 'lone', 'solo.bv') });
+    rmSync(join(root, 'lone', '.opre-build'), { recursive: true, force: true });
+    const { out } = await build(app);
+    expect(out).toBe(join(root, 'lone', '.opre-build', 'solo.bv.build', 'build.mjs'));
   });
 });
 
@@ -28,18 +36,18 @@ describe('opre build — warnings', () => {
       expect(warnings).toEqual([expect.objectContaining({ line: 5 })]);
     } finally { spy.mockRestore(); }
     expect(written).toEqual([
-      "warning: '@add_child!' returns a Node that isn't its receiver, so a chain on it acts on the one it returns: return self, or give it a name that says it returns another (as 'new_child!' would) (main.bv:5)\n",
+      "warning: '@add_child!' returns a Node that isn't its receiver, so a chain on it acts on the one it returns: return self, or give it a name that says it returns another (as 'new_child!' would) (__main__.bv:5)\n",
     ]);
   });
 });
 
 describe('opre build — errors', () => {
-  it('an app is named by its folder, not its root file', () => {
-    expect(() => appOf('app/main.bv', { root })).toThrow("'app/main.bv' is not an app: an app is a folder: name its folder, 'app'");
+  it('a folder\'s actor is named by the folder, not its __main__', () => {
+    expect(() => appOf('app/__main__.bv', { root })).toThrow("'app/__main__.bv' names a folder's actor by its file: name the folder, 'app'");
   });
 
-  it('an app has a root actor', () => {
-    expect(() => appOf('no-root', { root })).toThrow("'no-root' has no root actor: a main.bv");
+  it('a folder run as an app has an actor of its own', () => {
+    expect(() => appOf('no-root', { root })).toThrow("'no-root' has no actor: a __main__.bv");
   });
 
   it('a use path names one actor', async () => {
@@ -53,19 +61,24 @@ describe('opre build — errors', () => {
 
   it('a use path without one names a file or a folder that is there', () => {
     expect(() => resolveActor('./x', { from: join(root, 'lone'), appRoot: join(root, 'lone') }))
-      .toThrow("'./x' names no actor: no x.bv or x.mjs, and no folder x with a main");
+      .toThrow("'./x' names no actor: no x.bv or x.mjs, and no folder x with a __main__");
   });
 });
 
 // Without its extension, a path names the one actor of that name: a file in a language
-// opre loads, or a folder's main.
+// opre loads, or a folder's `__main__`.
 describe('opre build — a use path without its extension', () => {
   it('names the one file of that name', () => {
     expect(resolveActor('./solo', { from: join(root, 'lone'), appRoot: join(root, 'lone') })).toBe(join(root, 'lone', 'solo.bv'));
   });
 
-  it("names a folder's main", () => {
-    expect(resolveActor('/kit', { from: join(root, 'lone'), appRoot: join(root, 'lone') })).toBe(join(root, 'lone', 'kit', 'main.bv'));
+  it("names a folder's __main__", () => {
+    expect(resolveActor('/kit', { from: join(root, 'lone'), appRoot: join(root, 'lone') })).toBe(join(root, 'lone', 'kit', '__main__.bv'));
+  });
+
+  it("never names the __main__ itself: the folder is its name", () => {
+    expect(() => resolveActor('./kit/__main__', { from: join(root, 'lone'), appRoot: join(root, 'lone') }))
+      .toThrow("'./kit/__main__' names a folder's actor by its file: name the folder, './kit'");
   });
 });
 

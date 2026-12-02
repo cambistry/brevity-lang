@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // opre: build or run a Brevity app (opre/host.mjs).
 //
-//   opre build <app>    builds the app's root to its .opre-build folder
-//   opre run <app>      builds it, then loads its root, which runs it
+//   opre build <actor>    builds the actor, the app's root, to its folder's .opre-build
+//   opre run <actor>      builds it, then loads it, which runs the app
 //
-// <app> is a folder, read from the root that opre/opre.json names (the repo's root).
+// <actor> is a path as a `use` names one (a file, or a folder for its `__main__`), read from
+// the root that opre/opre.json names (the repo's root).
 import { readFileSync } from 'fs';
 import { dirname, join, resolve, relative } from 'path';
 import { fileURLToPath } from 'url';
@@ -14,7 +15,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const config = JSON.parse(readFileSync(join(here, 'opre.json'), 'utf8'));
 const root = resolve(here, config.root ?? '.');
 
-const USAGE = 'usage: opre build <app> | opre run <app>';
+const USAGE = 'usage: opre build <actor> | opre run <actor>';
 
 async function main([command, path, ...extra]) {
   if (!['build', 'run'].includes(command) || !path || extra.length) {

@@ -5,19 +5,24 @@ Builds a Brevity app and runs it beside the actors it uses.
 ```sh
 npm run opre -- build kanban/bv     # or `opre build kanban/bv`, after `npm link`
 npm run opre -- run kanban/bv
+npm run opre -- run kanban/bv/board
 ```
 
-An app is named by its folder, read from the repo's root (`opre.json` here). Its root actor
-is `main.bv`. `build` writes `<app>/.opre-build/main.bv.build/build.mjs`; `run` builds, then
-loads the root: its body runs, and that is the program. Every file is built at launch, so a
-compile error stops it there.
+An app is the actor a path names, read from the repo's root (`opre.json` here), as a `use` path
+names one: a `.bv` file, or a folder, for its `__main__.bv`. The actor's folder is the app's: its
+`/` paths start there, and its `opre.json` and build are there. `build` writes
+`<folder>/.opre-build/__main__.bv.build/build.mjs` (for `kanban/bv`); `run` builds, then loads the
+root: its body runs, and that is the program. Every file is built at launch, so a compile error
+stops it there.
 
 ## Actors beside the app
 
 A `use` path names an actor: `./x` and `../x` from the file that uses it, `/x` from the app's
 root. Without an extension it's the one file of that name in a language opre loads, or a
-folder's `main`, and two of them is an error; with one (`./x.mjs`) it's that file exactly, so
-implementations in several languages can sit side by side.
+folder's `__main__`, and two of them is an error; with one (`./x.mjs`) it's that file exactly, so
+implementations in several languages can sit side by side. A folder's actor is named by the
+folder, and its address is the folder's (`/parts`, never `/parts/__main__`): a path naming
+`__main__` is an error.
 
 A `.bv` actor is built as the root is, and its interface types the `use`; it runs beside the root
 as an actor of its own, one per file however many use it, and its own `use`s are read from where
@@ -91,7 +96,7 @@ tickets[k].meta.status!("review")            \ a write on the version read, else
 
 An entry is read, written, sent a File call or subscribed to; it isn't held as a value.
 
-An app may name each file's target in its own `opre.json` (`{ "targets": { "main.bv": "js" } }`);
+An app may name each file's target in its own `opre.json` (`{ "targets": { "__main__.bv": "js" } }`);
 opre builds js so far.
 
 ## Tests
