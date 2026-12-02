@@ -16,18 +16,19 @@ actors. Less efficient, but the board dogfoods the language, and cross-actor mes
 
 ## Blocked (2026-12-01)
 
-Waits on two things.
+Waits on one thing.
 
 1. **`js-sends-a-list-field-of-a-typed-value-as-its-cons-cells`** (Exterminate). `@columns`
    replies `List[Column]`, and js sends a Column's `cards` as cons cells. The three tests in
    `kanban/bv/__tests__/board.test.js` state the right wire form and are red for that alone;
    the rest of `npm run test:board` is green. When it lands: `git rebase main`, rerun, land.
-2. **A question for the user: does a ticket's front-matter `status` play a part?** The ticket
-   text says a card is in its list's column "or its status's" and a move writes its status. The
-   running board (`kanban/board.mjs`) and `memory/workflow.md` say a column lives only in
-   `.kanban/lists/`: an unlisted ticket is unfiled. **A (my leaning):** lists only; a ticket in no
-   list goes in an Unfiled column, newest first; a move writes list lines, never the ticket.
-   **B:** as the ticket text says.
+
+## Decision (2026-12-01, the user)
+
+**Lists only.** A card's column is the first list that names it. A ticket no list names goes in
+an Unfiled column, newest first. A move writes list lines and never the ticket file: a ticket's
+front-matter `status` plays no part in placement. This replaces the text above ("or its
+status's", "its status written").
 
 Done, on `t/the-board-model-places-cards-in-columns` (WIP commit): `kanban/bv/board.bv` (its own
 actor, `use Board = "./board"` in `main.bv`): `Column(slug, name, cards)`, `@columns`, `@load!`
@@ -36,10 +37,8 @@ column whose list holds it), `@place!(card, to, at)`, `@watch.` (arranges again 
 `Lists.changes`). `lists.bv` gains `@place!(card, status, at)`: out of every list that holds it,
 into the status's at a row. Tests for both.
 
-Next, once answered: place the tickets no list holds (A: an Unfiled column from `Tickets.all`,
-newest first, and the watch on tickets too; B: `Ticket` gains `status`, by-status placement,
-`Tickets.restatus!` in `@place!`). Then the design note (`notes/`), and land with
-`npm run test:board`.
+Next: the Unfiled column from `Tickets.all` (the tickets no list names, newest first), the watch
+on tickets too, then the design note (`notes/`), and land with `npm run test:board`.
 
 Written around three compiler faults, each filed; restore the plain form as each lands:
 `a-lambda-s-value-given-by-a-call-of-a-typed-value-is-the-value` (constructions inline in
