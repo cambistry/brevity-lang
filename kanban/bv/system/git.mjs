@@ -1,7 +1,7 @@
 // Git, as an opre actor (opre/host.mjs): commands run one at a time, in the order they
 // arrive, so two never overlap on one repository.
 //
-//   use Git = "./git"
+//   use Git = "/system/git"
 //   :code, :out, :err = Git.run!(dir: "../..", args: ["status", "--porcelain"])
 //
 // It replies the command's exit code and its output, raw. A relative `dir` is read from the

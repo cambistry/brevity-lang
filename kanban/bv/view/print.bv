@@ -2,10 +2,10 @@
 \ and how many cards it has, then a line for each card, its title and slug, its claimant's
 \ handle, and `!rejected` while a rejection of it is open; a blank line after each. All of the
 \ columns, or those whose statuses are named. This station's cards have `*` for a bullet.
-use Board = "./board"
-use Tickets = "./tickets"
-use Claims = "./claims"
-use Station = "./station"
+use Board = "/model/board"
+use Tickets = "/model/tickets"
+use Claims = "/model/claims"
+use Station = "/system/station"
 
 @text! = (only List[Text]) -> {
   ts List[Tickets::Ticket] = Tickets.read!()

@@ -2,7 +2,7 @@
 // handles and colours of kanban/station.mjs, and the time, through the binding's timers so a
 // test sets it.
 //
-//   use Station = "./station"
+//   use Station = "/system/station"
 //   me Text = Station.name()                  // this station's full name
 //   hs List[Text] = Station.handles(names)    // each station's handle, as the board shows it
 //   c Integer = Station.colour(name)          // its ANSI 256-colour index
@@ -11,7 +11,7 @@
 //   q Integer = Station.quiet(t)              // the same, in minutes; -1 for a time it can't read
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { stationName, handles, numbered, colourOf, ago } from '../station.mjs';
+import { stationName, handles, numbered, colourOf, ago } from '../../station.mjs';
 
 const TEXTS = [['Text'], { '%t': 'List' }];
 

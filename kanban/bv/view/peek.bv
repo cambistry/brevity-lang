@@ -1,6 +1,6 @@
 \ A ticket's body as the board shows it, in the peek and below the board: its front matter and
 \ heading dropped, its blank lines at either end too, each line wrapped to a width.
-use Tickets = "./tickets"
+use Tickets = "/model/tickets"
 
 \ A line as rows no wider than a width, broken at spaces where it can be.
 wrap = (line Text, w Integer) -> {

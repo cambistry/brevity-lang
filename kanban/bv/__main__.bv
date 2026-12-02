@@ -1,14 +1,15 @@
-\ The board on the terminal: a window of columns, and a cursor. Its parts are actors of their own,
-\ each in its file beside this one, and each sets itself up when this one first reaches it.
-use Board = "./board"
-use Carry = "./carry"
-use Peek = "./peek"
-use Tickets = "./tickets"
-use Claims = "./claims"
-use Station = "./station"
-use Print = "./print"
-use Terminal = "./terminal"
-use Process = "./process"
+\ The board on the terminal: a window of columns, and a cursor. Its parts are actors of their own:
+\ the data in model/, the view's parts in view/, the host's in system/. Each sets itself up when
+\ this one first reaches it.
+use Board = "/model/board"
+use Carry = "/view/carry"
+use Peek = "/view/peek"
+use Tickets = "/model/tickets"
+use Claims = "/model/claims"
+use Station = "/system/station"
+use Print = "/view/print"
+use Terminal = "/system/terminal"
+use Process = "/system/process"
 
 width *Integer = 80
 height *Integer = 24

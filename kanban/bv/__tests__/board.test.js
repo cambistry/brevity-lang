@@ -5,7 +5,7 @@ import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { appOf, start } from '../../../opre/host.mjs';
 
-// The board's model (kanban/bv/board.bv), run by opre beside the board's root, over a .kanban
+// The board's model (kanban/bv/model/board.bv), run by opre beside the board's root, over a .kanban
 // and a columns file of its own: each message to it whole, and its reply whole.
 const bv = join(dirname(fileURLToPath(import.meta.url)), '..');
 const root = mkdtempSync(join(tmpdir(), 'board-model-'));
@@ -16,7 +16,7 @@ mkdirSync(app, { recursive: true });
 mkdirSync(lists, { recursive: true });
 mkdirSync(tickets, { recursive: true });
 cpSync(join(bv, '..', 'station.mjs'), join(root, 'kanban', 'station.mjs'));
-for (const f of ['__main__.bv', 'tickets.bv', 'lists.bv', 'board.bv', 'carry.bv', 'peek.bv', 'claims.bv', 'station.mjs', 'print.bv', 'terminal.mjs', 'process.mjs']) cpSync(join(bv, f), join(app, f));
+cpSync(bv, app, { recursive: true, filter: (src) => !/__tests__|\.opre-build/.test(src) });
 writeFileSync(join(root, 'kanban', 'columns'), '# status-slug  Column name\ninbox   Inbox\ntodo    To Do   # next\ndone\n');
 writeFileSync(join(lists, 'inbox'), 'alpha\nbeta\n');
 writeFileSync(join(lists, 'todo'), 'gamma\nalpha\n');
@@ -35,7 +35,7 @@ const [main] = host.roots;
 const until = async (check) => {
   for (let i = 0; i < 100; i++) { if (await check()) return; await new Promise((r) => setTimeout(r, 20)); }
 };
-const columns = (id) => host.send(main, { id, op: 'columns', to: './board', from: 'c' });
+const columns = (id) => host.send(main, { id, op: 'columns', to: './model/board', from: 'c' });
 
 afterAll(() => {
   host.close();
@@ -45,7 +45,7 @@ afterAll(() => {
 describe('the board\'s model', () => {
   it('arranges its columns as it comes up: from the columns file, then one per list it doesn\'t name, then the tickets no list holds, newest first; a card is in the first column that lists it', async () => {
     await until(async () => { const cs = (await columns('n')).re[0]; return cs.length === 5 && cs[4][0].cards.length === 3; });
-    expect(await host.send(main, { id: '2', op: 'columns', to: './board', from: 'c' })).toEqual({
+    expect(await host.send(main, { id: '2', op: 'columns', to: './model/board', from: 'c' })).toEqual({
       id: '2',
       re: [[
         [{ slug: 'inbox', name: 'Inbox', cards: ['alpha', 'beta'] }],
@@ -60,7 +60,7 @@ describe('the board\'s model', () => {
   });
 
   it('place moves a card to a column, at a row of it: out of the list that held it, into that column\'s', async () => {
-    expect(await host.send(main, { id: '1', op: [['beta', 'todo', 1], 'place!'], ty: [['Text', 'Text', 'Integer']], to: './board', from: 'c' }))
+    expect(await host.send(main, { id: '1', op: [['beta', 'todo', 1], 'place!'], ty: [['Text', 'Text', 'Integer']], to: './model/board', from: 'c' }))
       .toEqual({ id: '1', re: ['#<:>'], ty: ['*'], to: 'c' });
     expect(readFileSync(join(lists, 'inbox'), 'utf8')).toBe('alpha\n');
     expect(readFileSync(join(lists, 'todo'), 'utf8')).toBe('gamma\nbeta\nalpha\n');

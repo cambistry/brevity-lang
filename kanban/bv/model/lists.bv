@@ -17,8 +17,8 @@ type Lines(Text) {
   }
 }
 
-lists = Dir[Lines]("../../.kanban/lists/*")
-columns = File[Lines]("../columns")
+lists = Dir[Lines]("../../../.kanban/lists/*")
+columns = File[Lines]("../../columns")
 
 \ How many changes its watch has heard: what a view of the lists subscribes to.
 @changes *Integer = 0

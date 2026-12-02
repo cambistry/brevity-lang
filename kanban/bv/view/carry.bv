@@ -1,5 +1,5 @@
 \ A carried card: where it goes among the columns as it's carried, and which column a key names.
-use Board = "./board"
+use Board = "/model/board"
 
 \ The columns, with a card out of every one and in the column at `to`, at a row among the cards
 \ that column shows (`among`, all of them or those a filter leaves): before the card shown there,

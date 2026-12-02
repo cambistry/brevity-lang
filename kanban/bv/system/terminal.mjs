@@ -1,6 +1,6 @@
 // The terminal an app draws on, as an opre actor (opre/host.mjs).
 //
-//   use Terminal = "./terminal"
+//   use Terminal = "/system/terminal"
 //   Terminal.enter(title: "Kanban")...           // the alternate screen, raw mode, the title
 //   sub Terminal.key, (key Text) { … }           // "up", "enter", "esc", "space", … or the character
 //   sub Terminal.size, (columns: Integer, rows: Integer) { … }   // now, and on every resize

@@ -1,4 +1,4 @@
-use Terminal = "../../../terminal"
+use Terminal = "../../../system/terminal"
 
 last *Text = ""
 width *Integer = 0

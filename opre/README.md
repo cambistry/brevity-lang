@@ -40,7 +40,7 @@ export default { document, create(binding) { return { receive(msg) { binding.pos
 `binding.timers` its timers (`setInterval`, `clearInterval`, `setTimeout`, `clearTimeout`,
 `now`), and `binding.spawn` runs a command (Node's `spawnSync`): stand-ins in tests, so they
 tick and run by hand. An actor answers a subscription by replying
-on its id, once per change (`kanban/bv/clock.mjs`, `kanban/bv/terminal.mjs`). A List arrives
+on its id, once per change (`kanban/bv/system/clock.mjs`, `kanban/bv/system/terminal.mjs`). A List arrives
 as its cells (`head`, `tail`), not an array. Messages pass
 as objects: an Integer is a BigInt. Apps in one host share an actor they both use.
 

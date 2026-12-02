@@ -1,4 +1,4 @@
-use Process = "../../../process"
+use Process = "../../../system/process"
 
 @env = (name: Text) -> {
   v Text = Process.env(:name, fallback: "none")

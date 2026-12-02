@@ -3,7 +3,7 @@ import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { appOf, start } from '../../../opre/host.mjs';
 
-// kanban/bv/terminal.mjs: the screen, keys, size, a command handed the terminal, and the
+// kanban/bv/system/terminal.mjs: the screen, keys, size, a command handed the terminal, and the
 // terminal restored whatever happens. Its process, streams and spawn are stand-ins here.
 const root = join(dirname(fileURLToPath(import.meta.url)), 'fixtures');
 const written = [];

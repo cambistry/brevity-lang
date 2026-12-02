@@ -7,13 +7,13 @@
 \   since: 2026-12-01T12:00:00.000Z
 \   last: 2026-12-01T12:30:00.000Z
 use Dir
-use Station = "./station"
+use Station = "/system/station"
 
 type Claim(slug: Text, station: Text, agent: Boolean, since: Text, last: Text)
 
 type ClaimFile(Text)
 
-claims = Dir[ClaimFile]("../../.kanban/claims/*")
+claims = Dir[ClaimFile]("../../../.kanban/claims/*")
 
 all *List[Claim] = []
 

@@ -4,7 +4,7 @@ import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { appOf, start } from '../../../opre/host.mjs';
 
-// The board's print (kanban/bv/print.bv), `opre run kanban/bv --print [status…]`: the board as
+// The board's print (kanban/bv/view/print.bv), `opre run kanban/bv --print [status…]`: the board as
 // text on stdout, then the end. Over a .kanban of its own, this station named by BREVITY_STATION.
 const bv = join(dirname(fileURLToPath(import.meta.url)), '..');
 const root = mkdtempSync(join(tmpdir(), 'board-print-'));
@@ -14,7 +14,7 @@ const tickets = join(root, '.kanban', 'tickets');
 const claims = join(root, '.kanban', 'claims');
 for (const d of [app, lists, tickets, claims]) mkdirSync(d, { recursive: true });
 cpSync(join(bv, '..', 'station.mjs'), join(root, 'kanban', 'station.mjs'));
-for (const f of ['__main__.bv', 'tickets.bv', 'lists.bv', 'board.bv', 'carry.bv', 'peek.bv', 'claims.bv', 'station.mjs', 'print.bv', 'terminal.mjs', 'process.mjs']) cpSync(join(bv, f), join(app, f));
+cpSync(bv, app, { recursive: true, filter: (src) => !/__tests__|\.opre-build/.test(src) });
 writeFileSync(join(root, 'kanban', 'columns'), 'inbox   Inbox\nactive  Active\nreview  Review\n');
 writeFileSync(join(lists, 'inbox'), 'alpha\ngone\n');
 writeFileSync(join(lists, 'active'), 'beta\n');

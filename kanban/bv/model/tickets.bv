@@ -40,7 +40,7 @@ type TicketFile(Text) {
 \ (notes/rejection-comments-2026-12-02.md).
 type Ticket(slug: Text, title: Text, created: Text, rejected: Boolean)
 
-tickets = Dir[TicketFile]("../../.kanban/tickets/*.md")
+tickets = Dir[TicketFile]("../../../.kanban/tickets/*.md")
 
 \ A slug's file, and a file's slug.
 fileOf = (slug Text) -> "#{slug}.md"

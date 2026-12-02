@@ -2,7 +2,7 @@ import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { appOf, start } from '../../../opre/host.mjs';
 
-// kanban/bv/clock.mjs: ticks, answered as a subscription. Its timers are stand-ins here,
+// kanban/bv/system/clock.mjs: ticks, answered as a subscription. Its timers are stand-ins here,
 // ticked by hand, and its time is fixed.
 const root = join(dirname(fileURLToPath(import.meta.url)), 'fixtures');
 const intervals = [];

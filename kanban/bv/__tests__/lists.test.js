@@ -5,7 +5,7 @@ import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { appOf, start } from '../../../opre/host.mjs';
 
-// The board's lists actor (kanban/bv/lists.bv), run by opre beside the board's root, over a
+// The board's lists actor (kanban/bv/model/lists.bv), run by opre beside the board's root, over a
 // .kanban and a columns file of its own: each message to it whole, and its reply whole.
 const bv = join(dirname(fileURLToPath(import.meta.url)), '..');
 const root = mkdtempSync(join(tmpdir(), 'board-lists-'));
@@ -15,7 +15,7 @@ mkdirSync(app, { recursive: true });
 mkdirSync(lists, { recursive: true });
 mkdirSync(join(root, '.kanban', 'tickets'), { recursive: true });
 cpSync(join(bv, '..', 'station.mjs'), join(root, 'kanban', 'station.mjs'));
-for (const f of ['__main__.bv', 'tickets.bv', 'lists.bv', 'board.bv', 'carry.bv', 'peek.bv', 'claims.bv', 'station.mjs', 'print.bv', 'terminal.mjs', 'process.mjs']) cpSync(join(bv, f), join(app, f));
+cpSync(bv, app, { recursive: true, filter: (src) => !/__tests__|\.opre-build/.test(src) });
 writeFileSync(join(root, 'kanban', 'columns'), '# status-slug  Column name\ninbox   Inbox\n\ntodo    To Do   # next\n');
 writeFileSync(join(lists, 'inbox'), 'alpha\n\nbeta\n');
 writeFileSync(join(lists, 'todo'), '');
@@ -37,27 +37,27 @@ afterAll(() => {
 
 describe('the board\'s lists', () => {
   it('names the statuses that have a list', async () => {
-    expect(await host.send(main, { id: '1', op: 'statuses', to: './lists', from: 'c' }))
+    expect(await host.send(main, { id: '1', op: 'statuses', to: './model/lists', from: 'c' }))
       .toEqual({ id: '1', re: [['inbox', 'todo']], ty: ['List[Text]'], to: 'c' });
   });
 
   it('reads a status\'s cards in order, its blank lines dropped; none for a status with no list', async () => {
-    expect(await host.send(main, { id: '1', op: [['inbox'], 'cards'], ty: [['Text']], to: './lists', from: 'c' }))
+    expect(await host.send(main, { id: '1', op: [['inbox'], 'cards'], ty: [['Text']], to: './model/lists', from: 'c' }))
       .toEqual({ id: '1', re: [['alpha', 'beta']], ty: ['List[Text]'], to: 'c' });
-    expect(await host.send(main, { id: '2', op: [['todo'], 'cards'], ty: [['Text']], to: './lists', from: 'c' }))
+    expect(await host.send(main, { id: '2', op: [['todo'], 'cards'], ty: [['Text']], to: './model/lists', from: 'c' }))
       .toEqual({ id: '2', re: [[]], ty: ['List[Text]'], to: 'c' });
-    expect(await host.send(main, { id: '3', op: [['review'], 'cards'], ty: [['Text']], to: './lists', from: 'c' }))
+    expect(await host.send(main, { id: '3', op: [['review'], 'cards'], ty: [['Text']], to: './model/lists', from: 'c' }))
       .toEqual({ id: '3', re: [[]], ty: ['List[Text]'], to: 'c' });
   });
 
   it('writes a status\'s list whole, one slug per line, making a list that wasn\'t there', async () => {
-    expect(await host.send(main, { id: '1', op: [['todo', ['beta', 'gamma']], 'set_cards!'], ty: [['Text', 'List[Text]']], to: './lists', from: 'c' }))
+    expect(await host.send(main, { id: '1', op: [['todo', ['beta', 'gamma']], 'set_cards!'], ty: [['Text', 'List[Text]']], to: './model/lists', from: 'c' }))
       .toEqual({ id: '1', re: ['#<:>'], ty: ['*'], to: 'c' });
     expect(readFileSync(join(lists, 'todo'), 'utf8')).toBe('beta\ngamma\n');
-    expect(await host.send(main, { id: '2', op: [['review', ['alpha']], 'set_cards!'], ty: [['Text', 'List[Text]']], to: './lists', from: 'c' }))
+    expect(await host.send(main, { id: '2', op: [['review', ['alpha']], 'set_cards!'], ty: [['Text', 'List[Text]']], to: './model/lists', from: 'c' }))
       .toEqual({ id: '2', re: ['#<:>'], ty: ['*'], to: 'c' });
     expect(readFileSync(join(lists, 'review'), 'utf8')).toBe('alpha\n');
-    expect(await host.send(main, { id: '3', op: [['inbox', []], 'set_cards!'], ty: [['Text', 'List[Text]']], to: './lists', from: 'c' }))
+    expect(await host.send(main, { id: '3', op: [['inbox', []], 'set_cards!'], ty: [['Text', 'List[Text]']], to: './model/lists', from: 'c' }))
       .toEqual({ id: '3', re: ['#<:>'], ty: ['*'], to: 'c' });
     expect(readFileSync(join(lists, 'inbox'), 'utf8')).toBe('');
   });
@@ -65,13 +65,13 @@ describe('the board\'s lists', () => {
   it('place takes a card out of every list that holds it, and puts it in a status\'s list at a row', async () => {
     writeFileSync(join(lists, 'inbox'), 'alpha\nbeta\n');
     writeFileSync(join(lists, 'todo'), 'gamma\nalpha\ndelta\n');
-    expect(await host.send(main, { id: '1', op: [['alpha', 'review', 0], 'place!'], ty: [['Text', 'Text', 'Integer']], to: './lists', from: 'c' }))
+    expect(await host.send(main, { id: '1', op: [['alpha', 'review', 0], 'place!'], ty: [['Text', 'Text', 'Integer']], to: './model/lists', from: 'c' }))
       .toEqual({ id: '1', re: ['#<:>'], ty: ['*'], to: 'c' });
     expect(readFileSync(join(lists, 'inbox'), 'utf8')).toBe('beta\n');
     expect(readFileSync(join(lists, 'todo'), 'utf8')).toBe('gamma\ndelta\n');
     expect(readFileSync(join(lists, 'review'), 'utf8')).toBe('alpha\n');
     // Within its own list, to a row of it; a row past the end is the end.
-    expect(await host.send(main, { id: '2', op: [['gamma', 'todo', 9], 'place!'], ty: [['Text', 'Text', 'Integer']], to: './lists', from: 'c' }))
+    expect(await host.send(main, { id: '2', op: [['gamma', 'todo', 9], 'place!'], ty: [['Text', 'Text', 'Integer']], to: './model/lists', from: 'c' }))
       .toEqual({ id: '2', re: ['#<:>'], ty: ['*'], to: 'c' });
     expect(readFileSync(join(lists, 'todo'), 'utf8')).toBe('delta\ngamma\n');
     writeFileSync(join(lists, 'inbox'), '');
@@ -80,7 +80,7 @@ describe('the board\'s lists', () => {
   it('remove takes a card out of every list that holds it', async () => {
     writeFileSync(join(lists, 'inbox'), 'alpha\nbeta\n');
     writeFileSync(join(lists, 'todo'), 'beta\ngamma\n');
-    expect(await host.send(main, { id: '1', op: [['beta'], 'remove!'], ty: [['Text']], to: './lists', from: 'c' }))
+    expect(await host.send(main, { id: '1', op: [['beta'], 'remove!'], ty: [['Text']], to: './model/lists', from: 'c' }))
       .toEqual({ id: '1', re: ['#<:>'], ty: ['*'], to: 'c' });
     expect([readFileSync(join(lists, 'inbox'), 'utf8'), readFileSync(join(lists, 'todo'), 'utf8')]).toEqual(['alpha\n', 'gamma\n']);
     writeFileSync(join(lists, 'inbox'), '');
@@ -88,18 +88,18 @@ describe('the board\'s lists', () => {
   });
 
   it('reads the columns file\'s lines, its comments and blanks dropped', async () => {
-    expect(await host.send(main, { id: '1', op: 'columns', to: './lists', from: 'c' }))
+    expect(await host.send(main, { id: '1', op: 'columns', to: './model/lists', from: 'c' }))
       .toEqual({ id: '1', re: [['inbox   Inbox', 'todo    To Do']], ty: ['List[Text]'], to: 'c' });
   });
 
   it('it counts each change to a list, on disk or through it', async () => {
-    const changes = async () => (await host.send(main, { id: 'n', op: '$get', to: './lists:changes', from: 'c' })).re[0];
+    const changes = async () => (await host.send(main, { id: 'n', op: '$get', to: './model/lists:changes', from: 'c' })).re[0];
     await new Promise((r) => setTimeout(r, 100));
     const before = await changes();
     writeFileSync(join(lists, 'inbox'), 'delta\n');
     await until(async () => (await changes()) > before);
     expect(await changes()).toBe(before + 1n);
-    expect(await host.send(main, { id: '1', op: [['inbox'], 'cards'], ty: [['Text']], to: './lists', from: 'c' }))
+    expect(await host.send(main, { id: '1', op: [['inbox'], 'cards'], ty: [['Text']], to: './model/lists', from: 'c' }))
       .toEqual({ id: '1', re: [['delta']], ty: ['List[Text]'], to: 'c' });
   });
 });

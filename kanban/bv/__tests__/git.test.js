@@ -5,7 +5,7 @@ import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { appOf, start } from '../../../opre/host.mjs';
 
-// kanban/bv/git.mjs: git commands, one at a time in the order they arrive, against a
+// kanban/bv/system/git.mjs: git commands, one at a time in the order they arrive, against a
 // temporary repository.
 const root = join(dirname(fileURLToPath(import.meta.url)), 'fixtures');
 const repo = mkdtempSync(join(tmpdir(), 'kanban-git-'));

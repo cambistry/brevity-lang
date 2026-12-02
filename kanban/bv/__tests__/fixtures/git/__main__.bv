@@ -1,4 +1,4 @@
-use Git = "../../../git"
+use Git = "../../../system/git"
 
 @run! = (dir: Text, args: List[Text]) -> {
   :code, :out, :err = Git.run!(:dir, :args)

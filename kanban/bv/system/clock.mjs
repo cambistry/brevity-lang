@@ -1,6 +1,6 @@
 // A clock, as an opre actor (opre/host.mjs): ticks, answered as a subscription.
 //
-//   use Clock = "./clock"
+//   use Clock = "/system/clock"
 //   sub Clock.every(seconds: 15), (now Text) { … }                    // after 15 s, and every 15 s
 //   sub Clock.every(seconds: 15, immediate: true), (now Text) { … }   // and at once
 //

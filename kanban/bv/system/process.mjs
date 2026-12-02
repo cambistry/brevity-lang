@@ -2,7 +2,7 @@
 // date, and its exit. It handles signals itself: SIGTERM and SIGHUP end the process, with
 // the conventional codes, and none reaches the program.
 //
-//   use Process = "./process"
+//   use Process = "/system/process"
 //   home = Process.env(name: "HOME", fallback: "")
 //   Process.exit(code: 0)...
 //   code = Process.run!(command: "pbcopy", input: title)   // its exit code; -1 if it can't run

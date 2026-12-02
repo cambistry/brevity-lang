@@ -5,7 +5,7 @@ import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { appOf, start } from '../../../opre/host.mjs';
 
-// The board's claims (kanban/bv/claims.bv, kanban/bv/station.mjs), as its view shows them, run by
+// The board's claims (kanban/bv/model/claims.bv, kanban/bv/system/station.mjs), as its view shows them, run by
 // opre over a .kanban of its own on a stand-in terminal, this station named by BREVITY_STATION and
 // the time fixed. A reversed run (the cursor) shows as «…», a carried card as […]; the rest of the
 // styling is dropped.
@@ -17,7 +17,7 @@ const tickets = join(root, '.kanban', 'tickets');
 const claims = join(root, '.kanban', 'claims');
 for (const d of [app, lists, tickets, claims]) mkdirSync(d, { recursive: true });
 cpSync(join(bv, '..', 'station.mjs'), join(root, 'kanban', 'station.mjs'));
-for (const f of ['__main__.bv', 'tickets.bv', 'lists.bv', 'board.bv', 'carry.bv', 'peek.bv', 'claims.bv', 'station.mjs', 'print.bv', 'terminal.mjs', 'process.mjs']) cpSync(join(bv, f), join(app, f));
+cpSync(bv, app, { recursive: true, filter: (src) => !/__tests__|\.opre-build/.test(src) });
 writeFileSync(join(root, 'kanban', 'columns'), 'inbox   Inbox\nactive  Active\ndone    Done\n');
 writeFileSync(join(lists, 'inbox'), 'alpha\nbeta\n');
 writeFileSync(join(tickets, 'alpha.md'), '# Alpha\n');
