@@ -13,6 +13,9 @@ Want: a Text function for Unicode normalization (`Text.normalize(t, "NFKD")`, or
 
 ## Decision (2026-12-02, the user)
 
-`Text.fold(t)`: NFKD, then combining marks dropped, on every target. Rust uses the
-`unicode-normalization` crate; js `String.prototype.normalize`; erlang
-`unicode:characters_to_nfkd_binary`. The bv board's slugify folds before it lowers.
+No library function. The bv board spells a slug's letters in ASCII itself, in
+`kanban/bv/model/tickets.bv`: a table of Latin-1 and Latin Extended-A lower-case letters (so `ø`
+and `ß` too, which NFKD leaves), and accents typed apart (U+0300 to U+036F) dropped. Real
+normalization, and how it meets Text and GraphemeText, is
+`normalization-and-the-text-types`. (A `Text.fold` was built first and dropped: the name means
+reduce elsewhere, and no standard library has it.)
