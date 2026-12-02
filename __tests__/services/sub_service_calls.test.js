@@ -64,6 +64,13 @@ const script = `
     v Integer = Svc.top()
     return v
   }
+
+  held *Integer = 0
+  @kept! = {
+    held <- Svc.s.get()
+    v Integer = held + 1
+    return v
+  }
 `;
 
 describe('a call through a sub-service', () => {
@@ -83,6 +90,16 @@ describe('a call through a sub-service', () => {
       { input: { id: 'x', op: 'nested', from: 'c' } },
       { output: { id: '1', op: 'ping', to: './svc:s:inner', from: ':nested' } },
       { input: { id: '1', re: [8], ty: ['Integer'], from: './svc:s:inner' } },
+      { output: { id: 'x', re: [8], ty: ['Integer'], to: 'c' } },
+    );
+  });
+
+  it('sets a cell to its reply\'s value', async () => {
+    const actor = await createActor(script, { compileOptions: { remotes } });
+    await expectActorBehavior(actor,
+      { input: { id: 'x', op: 'kept!', from: 'c' } },
+      { output: { id: '1', op: 'get', to: './svc:s', from: ':kept!' } },
+      { input: { id: '1', re: [7], ty: ['Integer'], from: './svc:s' } },
       { output: { id: 'x', re: [8], ty: ['Integer'], to: 'c' } },
     );
   });

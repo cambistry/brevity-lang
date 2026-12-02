@@ -114,6 +114,15 @@ describe("set operation", () => {
       s Text = tag.name
       return result: x, name: s
     end@fromCall!
+
+    Holder = *(k Integer) -> { @get = () -> k }
+    held *Integer = 0
+    @fromInstance! = () -->
+      h = Holder(5)
+      held <- h.get()
+      z Integer = held + 1
+      return result: z
+    end@fromInstance!
   `;
 
   it("single positional set — actor receives via set handler", async () => {
@@ -218,6 +227,14 @@ describe("set operation", () => {
           to: "c",
         },
       },
+    );
+  });
+
+  it("a cell set from a call on an instance holds the reply's value", async () => {
+    await expectBehavior(
+      script,
+      { input: { id: "8", op: "fromInstance!", from: "c" } },
+      { output: { id: "8", "ty": [{ result: "Integer" }], re: [{ result: 6 }], to: "c" } },
     );
   });
 });

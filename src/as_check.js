@@ -277,7 +277,21 @@ export function lowerAs(ast) {
     }
   };
 
+  // The cells of the actor being lowered, by name: what a set of one reads its value into.
+  let actorCells = new Map();
+  // A call that waits for another actor's reply: only a bind takes it (\`n <- Svc.f()\`).
+  const awaitsReply = (v) => v?.type === 'DotCallExpr' || (v?.type === 'DotAccessExpr' && onActor(v)) || isMemberCall(v);
+
   const lowerStatement = (s, env, out) => {
+    // \`cell <- Svc.f()\`: the call bound first, as a typed bind of the cell's type is, then set.
+    if (s.type === 'SetStatement' && !s.updateOp && awaitsReply(s.value)) {
+      visit(s.value, env);
+      const t = env.get(s.name) ?? actorCells.get(s.name);
+      const name = raw(s.name);
+      lowerStatement(t === undefined || t === 'Object' ? { type: 'Assign', name, value: s.value } : typedAssign(name, t, s.value), env, out);
+      out.push({ ...s, value: { type: 'Identifier', name } });
+      return;
+    }
     if (s.type === 'TypedAssign' || s.type === 'RefDecl') {
       visit(s.value, env);
       lowerTypedBind(s, env, out);
@@ -349,6 +363,15 @@ export function lowerAs(ast) {
 
   function visit(node, env) {
     if (!node || typeof node !== 'object') return;
+    // An actor: its cells' types, for a set of one.
+    if (Array.isArray(node.stateVarDecls) && Array.isArray(node.functions)) {
+      const saved = actorCells;
+      actorCells = new Map(node.stateVarDecls.filter(d => d?.name).map(d => [d.name, d.typeNameEnc]));
+      try {
+        for (const [k, v] of Object.entries(node)) if (k !== 'type' && v && typeof v === 'object') visit(v, BLOCKS.has(k) ? new Map(env) : env);
+      } finally { actorCells = saved; }
+      return;
+    }
     if (Array.isArray(node)) {
       if (node.some(n => n && typeof n === 'object' && STATEMENTS.has(n.type))) lowerList(node, env);
       else node.forEach(n => visit(n, env));
