@@ -1,3 +1,8 @@
+an-object-s-names-are-sorted-and-unique
+an-object-is-unpacked-by-its-shape-or-ty
+object-put-and-get-take-a-computed-key
+known-object-shapes-compile-to-slots
+rust-s-open-object-is-a-sorted-pair-vector
 opre-should-reuse-an-unchanged-build
 compiling-against-the-html-manifest-reads-it-anew-each-time
 opre-call-context-decide-the-mechanism-behind-call-scoped
