@@ -45,3 +45,9 @@ settles it.
 Done when: the renames are done, `opre run` takes a file or a folder, a test runs an actor by its
 path and one runs a folder's `__main__`, the board runs with `node opre/opre.mjs run kanban/bv`,
 and `npm run test:board` and the opre tests are green.
+
+## Decision (default taken, 2026-12-02)
+
+- When `opre run` names a file, the app's folder is the folder the file is in: its `/` paths
+  start there, and its `opre.json` and `.opre-build` are there. A folder's app is the folder.
+- `an-app-s-root-should-run-as-an-actor` landed first: the board's view is `kanban/bv/__main__.bv`.
