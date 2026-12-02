@@ -41,26 +41,15 @@ Follow `memory/testing.md`: fold the cases into a few scripts, one per describe.
 Done when `d.c["k"]` parses and reads the entry, and every case above passes on js, erlang and
 rust.
 
-## Blocked
-
-Waits on:
-- `a-call-through-an-actor-s-member-fails` landed (`f451e1f3`): rebase and rerun `d.c["m"]`.
-- `a-reply-of-a-call-goes-out-without-ty` (Queued): `return b[0]` (a type's entry, `Text |
-  null`) replies with no `ty`; bound first (`x Text | null = b[0]`) it's tagged.
-
-Done (WIP on `t/a-subscript-works-inline-wherever-a-value-does`; js: 15 of 17 pass, two blocked):
-- `d.c["k"]` parses (`subscripts()` in `src/parser.js`, after every member).
-- `src/type_namespaces.js`: `self[k]` calls the actor's `@at__`; a call's result is typed by
-  `ownCallType` (`src/call_types.js`) so `mk()[1]` reads a List; a param or cell typed with a class
-  of this file (`:~C` included, `ownNames`) calls its `@at__` as one made here does (`classTyped`);
-  a member holding an actor reads its `@at__` (`memberClass`). `checkMethodCallArgs` skips entry
-  reads (`entryKey`).
-- `__tests__/operators/subscripts_inline.test.js`: two describes, receivers and positions.
-
-Next: when the blockers land, `git rebase main`, run the two on js, then erlang and rust (not yet
-run), full suite. Also filed from here: `a-list-literal-binds-to-a-scalar-typed-local`.
-
 ## Decision (2026-12-01, the user)
 
 Reading an actor's own protected `[key]` and private `#[key]` from inside is
 `reading-an-actor-s-own-protected-and-private-entries`; this ticket tests the rest.
+
+## Done (2026-12-01)
+
+Every case passes on js, erlang and rust once its blockers landed. Also needed on the way: a
+union reply slot whose value is an expression is tagged from the reply (all targets; the tagger
+reads \`re\` / \`Re\` only where the reply is set before the tag); erlang's \`??\` reads a call's one
+value; rust converts a list element and a \`??\` into a typed bind, reads an element as an index,
+reads \`??\` into text, and takes \`&&str\` as a Value.
