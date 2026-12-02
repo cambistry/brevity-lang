@@ -10,3 +10,7 @@ alias (`pathToAlias`).
 
 Want: either both aliases read the one document, or a second alias for a path is a clear compile
 error that says so. Decide which, then a test on every target.
+
+## Decision (2026-12-01, the user)
+
+Every alias of a path reads the path's one document: `Svc.f()` and `Counter()` both check against it.
