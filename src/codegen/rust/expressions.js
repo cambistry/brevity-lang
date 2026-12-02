@@ -1760,7 +1760,18 @@ function ifYieldsValue(expr) {
   return false;
 }
 
+// The value each branch of an `if` (and of its `else if`s) ends with.
+function rustIfTails(expr) {
+  const tail = (branch) => branch?.expr ?? [...(branch?.body || [])].reverse().find(s => s.type === 'ImplicitReturn')?.expr;
+  const out = [tail(expr.then)];
+  if (expr.else?.type === 'IfExpr') out.push(...rustIfTails(expr.else));
+  else out.push(expr.else ? tail(expr.else) : { type: 'NullLiteral' });
+  return out;
+}
+
 function genRustIfExpr(expr, typeEnv, eCtx, indent, targetType) {
+  // A branch whose value is `null` beside one that's a value: both are one Rust type, a Value.
+  if (targetType === undefined && rustIfTails(expr).some(t => t?.type === 'NullLiteral')) targetType = 'Value';
   const I = indent || '    ';
   const cond = genRustCondition(expr.cond, typeEnv, eCtx);
   const thenCode = genRustIfBranch(expr.then, typeEnv, eCtx, I + '    ', targetType);

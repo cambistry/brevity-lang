@@ -1863,3 +1863,28 @@ describe('if — a branch body is checked', () => {
     `)).not.toThrow();
   });
 });
+
+// An `if` whose branches are `null` and a value is a value of their union.
+describe('if — a branch of null beside a value', () => {
+  const script = `
+    orNull = (k Text) -> if k == "" { null } else { k }
+    @go = (k Text) {
+      r Text | null = orNull(k)
+      return r
+    }
+  `;
+
+  it('gives the value', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [['x'], 'go'], ty: [['Text']], from: 'c' } },
+      { output: { id: '1', re: ['x'], ty: ['Text'], to: 'c' } },
+    );
+  });
+
+  it('gives null', async () => {
+    await expectBehavior(script,
+      { input: { id: '2', op: [[''], 'go'], ty: [['Text']], from: 'c' } },
+      { output: { id: '2', re: [null], ty: ['null'], to: 'c' } },
+    );
+  });
+});
