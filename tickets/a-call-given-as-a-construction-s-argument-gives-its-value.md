@@ -1,0 +1,30 @@
+---
+created: 2026-12-01
+---
+# Fix: a call given as a construction's argument gives its value
+
+Found building the real board (`board-bv-s-file-parts-should-use-file-and-dir-views`). A call
+given as a type construction's named argument isn't taken as its one value, on any target:
+
+```brevity
+type M(status: Text | null, created: Text | null)
+pick = (k Text) -> k
+@c = {
+  m M = M(status: pick("s"), created: "x")
+  return m
+}
+```
+
+- js: `status` holds the call's reply Object (`{ positional: ['s'], … }`), and a typed bind of
+  it fails (`as M: got :M`);
+- erlang: `status` is `null`;
+- rust: the program doesn't build.
+
+The same with a type's function (`F.f("s")`). Bound first (`s Text = pick("s")`), it works.
+Related: an entry key computed by a call (`tickets[fileOf(slug)]`) took the reply Object into
+the address; the Dir lowering binds such a key first (`src/type_namespaces.js`, `bindKey`), but
+the general path is the same, a local call as an operand isn't unwrapped
+(`src/codegen/send_operands.js` marks only sends).
+
+Want: a call's value wherever a value is taken, construction args first, on every target, with a
+test on all three.
