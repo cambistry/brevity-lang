@@ -34,3 +34,12 @@ which lands with `dir-of-c-is-a-keyed-collection-of-files`: this ticket waits fo
 - The Editor's scratch file lives in the app's tree, `scratch = Dir("./.scratch/*")`
   (`what-an-app-s-scratch-dir-implies`).
 - Actors beside the app are reached by path (`use Clock = "./clock"`), not `host/…`.
+
+## Blocked (2026-12-01)
+
+Waits on the user: the ticket is marked "THIS NEEDS REWRITING BASED ON LANGUAGE CHANGES", and
+its Want list predates later notes (e.g. `notes/bracket-access-2026-11-30.md`, the host-service
+notes of 11-29). Question: rewrite the Want list yourself, or have me draft it from the newest
+notes for you to correct? Leaning: I draft it, you correct it, then I implement.
+Done: nothing on the branch. Both blockers (`design-bracket-access`,
+`dir-of-c-is-a-keyed-collection-of-files`) have landed.
