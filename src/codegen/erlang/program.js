@@ -205,7 +205,8 @@ function makeErlFnRet(ctx, fields, typeEnv, replyCtx) {
 // makeRet callback for dispatch context: returns {ok, Re, null} where Re is
 // either a positional list `[v1, v2]` or a named map `#{k => v}`.
 function makeErlDispatchRet(ctx, fields, typeEnv, replyCtx) {
-  if (fields.some(f => f.spread)) return `{ok, ${genReplyBody(ctx, fields, typeEnv, replyCtx)}, null}`;
+  // A call's reply forwarded whole is tagged as the call's (genTyBody); another spread isn't.
+  if (fields.some(f => f.spread)) return `{ok, ${genReplyBody(ctx, fields, typeEnv, replyCtx)}, ${genTyBody(ctx, fields, typeEnv, replyCtx) ?? 'null'}}`;
   if (fields[0]?.selfReturn) return `{ok, ${genReplyBody(ctx, fields, typeEnv, replyCtx)}, null}`;
   const pos = fields.filter(f => f.positional);
   const named = fields.filter(f => !f.positional && (f.key !== undefined || 'sigil' in f));
@@ -789,7 +790,7 @@ function genPublicFnInner(ctx, fn, { skipTypeCheck = false, hasOverloads = false
       } else {
         replyExpr = `structure_splat(${sn})`;
       }
-      tyExpr = null;
+      tyExpr = genTyBody(ctx, reply.fields, typeEnv, replyCtx);
     } else {
       replyExpr = genReplyBody(ctx, reply.fields, typeEnv, replyCtx);
       // Bound to \`Re\` before its tag (replyBlock below).

@@ -224,6 +224,9 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
       const spreadField = reply.fields.find(f => f.spread);
       const spreadName = rustSsaResolve(spreadField.name);
       lines.push(`                re = Some(bv_val(&${spreadName}));`);
+      // A call's reply forwarded whole: tagged as the call's (src/call_types.js).
+      const forwardTy = spreadField.localObject ? genRustTyBody(reply.fields, typeEnv, refNames) : null;
+      if (forwardTy) lines.push(`                ty_re = Some(${forwardTy});`);
       // Passthrough ty from incoming message
       if (!spreadField.localObject) {
         lines.push(`                if let Some(ty) = message.get("ty") {`);

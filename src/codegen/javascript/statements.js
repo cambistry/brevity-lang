@@ -382,7 +382,7 @@ export function genFunctionBodyCode(ctx, params, body, outerEnv = null, declared
     } else if (s.type === 'Return') {
       _lastTypedName = null;
       _lastSetName = null;
-      code += `\n  return ${genPackedReturn(ctx, s.fields, typeEnv)};`;
+      code += `\n  return ${genPackedReturn(ctx, s.fields, typeEnv, s.forwardFields)};`;
     } else if (s.type === 'ImplicitReturn') {
       _lastTypedName = null;
       _lastSetName = null;
@@ -477,8 +477,8 @@ function genBlockBind(ctx, s, outerEnv) {
 }
 
 // A return in a branch reads the branch's names, so it carries its own tag.
-function genBranchReturn(ctx, fields) {
-  const packed = genPackedReturn(ctx, fields, ctx.currentTypeEnv);
+function genBranchReturn(ctx, fields, forwardFields) {
+  const packed = genPackedReturn(ctx, fields, ctx.currentTypeEnv, forwardFields);
   if (fields[0]?.selfReturn || fields.some(f => f.localObject)) return packed;
   const tag = genTyBody(ctx, fields, ctx.currentTypeEnv) ?? 'null';
   return `Object.assign(${packed}, { pathTag: ${tag} })`;
@@ -537,7 +537,7 @@ function genIfBlockStatements(ctx, body, tmpVar, _outerEnv) {
       code += `\n        ${tmpVar} = ${genTailValue(ctx, s.expr)};`;
     } else if (s.type === 'Return') {
       lastTypedName = null;
-      code += `\n        return ${genBranchReturn(ctx, s.fields)};`;
+      code += `\n        return ${genBranchReturn(ctx, s.fields, s.forwardFields)};`;
     } else if (s.type === 'SilentTerminator') {
       // Early exit from a silent function: no reply.
       lastTypedName = null;
@@ -617,7 +617,7 @@ function genWhileBody(ctx, body, inner, outerEnv, counters) {
     } else if (s.type === 'WhileStatement') {
       code += genWhileStatement(ctx, s, inner, outerEnv, counters);
     } else if (s.type === 'Return') {
-      code += `\n${inner}return ${genBranchReturn(ctx, s.fields)};`;
+      code += `\n${inner}return ${genBranchReturn(ctx, s.fields, s.forwardFields)};`;
     } else if (s.type === 'ImplicitReturn' && s.expr?.type === 'IfExpr' && hasBlockBodies(s.expr)) {
       const tmpVar = `_if${counters.ifIdx++}`;
       const chainCode = genIfChain(ctx, s.expr, tmpVar, outerEnv).replace(/\n {8}/g, `\n${inner}`);
@@ -1281,7 +1281,7 @@ function genCatchBodyStmt(ctx, s, indent, outerEnv, counters, opts = {}) {
   }
   if (s.type === 'SetStatement') return genSetStatement(ctx, s, indent);
   if (s.type === 'Return') {
-    return `\n${indent}return ${genPackedReturn(ctx, s.fields, ctx.currentTypeEnv)};`;
+    return `\n${indent}return ${genPackedReturn(ctx, s.fields, ctx.currentTypeEnv, s.forwardFields)};`;
   }
   if (s.type === 'ExprStatement') {
     const code = genExpr(ctx, s.expr);

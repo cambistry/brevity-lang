@@ -1535,6 +1535,8 @@ function genTyBody(ctx, fields, typeEnv, sCtx, reply = null) {
   // A self-return carries no tag: the parent that made this actor adds its class.
   if (fields[0]?.selfReturn) return null;
   const spread = fields.find(f => f.spread);
+  // A call's reply forwarded whole: tagged as the call's (src/call_types.js markForwardedReplies).
+  if (spread?.forwardFields) return genTyBody(ctx, spread.forwardFields, typeEnv, sCtx);
   if (spread) return null; // handled separately
 
   const pos = fields.filter(f => f.positional);

@@ -191,7 +191,7 @@ describe('zero-arity calls without parens', () => {
   it('a chain', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'chain', from: 'c' } },
-      { output: { id: '1', re: [2], to: 'c' } },
+      { output: { id: '1', re: [2], ty: ['Integer'], to: 'c' } },
     );
   });
 

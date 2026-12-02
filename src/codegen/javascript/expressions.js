@@ -1673,10 +1673,12 @@ export function jsSlotTag(ctx, t, read) {
 
 // What a function body returns: a packed Object, marked when it's a self-return
 // so the handler can tag the reply on that path.
-export function genPackedReturn(ctx, fields, typeEnv) {
+export function genPackedReturn(ctx, fields, typeEnv, forwardFields) {
   if (fields[0]?.selfReturn) return '{ positional: [], named: {}, positional_types: null, named_types: null, selfReturn: true }';
   const packed = `BvObject.pack(${genReBody(ctx, fields, typeEnv)})`;
-  return fields.some(f => f.localObject) ? `Object.assign(${packed}, { forwarded: true })` : packed;
+  // A call's reply forwarded whole: tagged as the call's, when that's known.
+  const tag = forwardFields ? genTyBody(ctx, forwardFields, typeEnv) : null;
+  return fields.some(f => f.localObject) ? `Object.assign(${packed}, { forwarded: true${tag !== null ? `, pathTag: ${tag}` : ''} })` : packed;
 }
 
 export function genReBody(ctx, fields, typeEnv) {

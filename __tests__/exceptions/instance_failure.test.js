@@ -251,7 +251,7 @@ describe('a failed as on a class instance', () => {
   it('a returned call that succeeds replies with its value', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'returnedGood', from: 'c' } },
-      { output: { id: '1', re: [1], to: 'c' } },
+      { output: { id: '1', re: [1], ty: ['Integer'], to: 'c' } },
     );
   });
 });

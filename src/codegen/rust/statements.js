@@ -3327,6 +3327,8 @@ function genRustTyBody(fields, typeEnv, refNames, reply = null) {
   // A self-return carries no tag: the parent that made this actor adds its class.
   if (fields[0]?.selfReturn) return null;
   const spread = fields.find(f => f.spread);
+  // A call's reply forwarded whole: tagged as the call's (src/call_types.js markForwardedReplies).
+  if (spread?.forwardFields) return genRustTyBody(spread.forwardFields, typeEnv, refNames);
   if (spread) return null; // ty handled separately for spread
 
   const pos = fields.filter(f => f.positional);

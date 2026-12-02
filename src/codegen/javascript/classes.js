@@ -163,6 +163,8 @@ function genPublicFn(ctx, { name, params, body: rawBody, actorDef }, stateVarEnv
       // The args' ty, reshaped as BvObject.splat reshapes the args: a named-only
       // arg list \`[{k: t}]\` replies as \`{k: t}\`.
       if (!reply.fields.some(f => f.localObject)) tyLine = `\n        _ty_re = _ty != null ? ((t) => (Array.isArray(t) && t.length === 1 && t[0] !== null && typeof t[0] === 'object' && !Array.isArray(t[0]) ? t[0] : t))(_ty[0]) : undefined;`;
+      // A call's reply forwarded whole: tagged as the call's (src/call_types.js markForwardedReplies).
+      else if (reply.forwardFields) tyLine = `\n        _ty_re = ${genTyBody(ctx, reply.forwardFields, typeEnv)};`;
     } else {
       const tyBody = genTyBody(ctx, reply.fields, typeEnv, 're');
       if (tyBody !== null) {
@@ -262,7 +264,8 @@ function delegatedTyLine(ctx, rawBody, tyLine, typeEnv) {
   if (!returns.some(r => r.fields?.[0]?.selfReturn || forwards(r))) return `${tyLine}\n        if (_fnResult.pathTag !== undefined) _ty_re = _fnResult.pathTag ?? undefined;`;
   const valued = returns.find(r => r.fields?.length && !r.fields[0].selfReturn && !forwards(r));
   const other = valued ? genTyBody(ctx, valued.fields, typeEnv) : null;
-  return `\n        _ty_re = _fnResult.selfReturn ? undefined : _fnResult.forwarded ? undefined : _fnResult.pathTag !== undefined ? _fnResult.pathTag ?? undefined : ${other ?? 'undefined'};`;
+  // A forwarded reply's tag is its path's when it has one (genPackedReturn).
+  return `\n        _ty_re = _fnResult.selfReturn ? undefined : _fnResult.forwarded ? _fnResult.pathTag ?? undefined : _fnResult.pathTag !== undefined ? _fnResult.pathTag ?? undefined : ${other ?? 'undefined'};`;
 }
 
 function genFnMethod(ctx, { name, params, body: rawBody }, stateVarEnv = null) {
@@ -303,7 +306,7 @@ function genFnMethod(ctx, { name, params, body: rawBody }, stateVarEnv = null) {
   // In an actor that runs in a context, the call's goes along (blockExtension).
   return `  async #${jsName}Fn(_s, _ctx = null, _reqFrom = null) {${destructure}${locals}
     let re;${reLine}
-    return ${reply?.fields?.[0]?.selfReturn ? genPackedReturn(ctx, reply.fields, typeEnv) : reply?.fields?.some(f => f.localObject) ? 'Object.assign(BvObject.pack(re), { forwarded: true })' : 'BvObject.pack(re)'};
+    return ${reply?.fields?.[0]?.selfReturn ? genPackedReturn(ctx, reply.fields, typeEnv) : reply?.fields?.some(f => f.localObject) ? `Object.assign(BvObject.pack(re), { forwarded: true${reply.forwardFields ? `, pathTag: ${genTyBody(ctx, reply.forwardFields, typeEnv)}` : ''} })` : 'BvObject.pack(re)'};
   }`;
 }
 

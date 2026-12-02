@@ -22,7 +22,7 @@ import { lowerOwnCellWrites } from './published_cells.js';
 import { markOuterReads } from './outer_reads.js';
 import { resolveNames } from './names.js';
 import { resolveTypeNames } from './type_names.js';
-import { markCallResultTypes, markFieldTypes } from './call_types.js';
+import { markCallResultTypes, markFieldTypes, markForwardedReplies } from './call_types.js';
 import { checkInitOrder } from './init_order.js';
 import { returnShapes, returnPaths, docReturnShapes, fieldAcrossReturns, mergeShapes, mergeTypesEnc, withTailReply, lambdaLocals, bodied } from './return_shapes.js';
 import { parseDecimalLiteral, isTerminatingDivision } from './codegen/decimal_utils.js';
@@ -1727,6 +1727,8 @@ function validateProgram(ast, options = {}) {
   // Last, so every check above reads `as` as written.
   lowerAs(ast);
   lowerBranchOrder(ast);
+  // After the returns are where they'll be generated (lowerAs, lowerBranchOrder).
+  markForwardedReplies(ast, remotesParsed);
   // The file's actor answers something (src/actor_interface.js); one with only
   // private names reaches no one. After the other checks, so theirs come first.
   const fileActor = (ast.actors || []).find(a => !a.name);

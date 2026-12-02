@@ -1,4 +1,4 @@
-import { returnShapes, withTailReply, scopeTypesEnc, lambdaLocals, bodied } from './return_shapes.js';
+import { returnShapes, withTailReply, scopeTypesEnc, lambdaLocals, bodied, docReturnShapes } from './return_shapes.js';
 import { buildTypeTable } from './codegen/type_table.js';
 import { isUnion, isInstance, ownNames } from './type_enc.js';
 import { markSendOperands, isSendOperand } from './codegen/send_operands.js';
@@ -226,6 +226,130 @@ export function markFieldTypes(ast) {
         if (t !== undefined) n.fieldTypeEnc = t;
       };
       visit(body);
+    }
+  }
+}
+
+// A reply that forwards a call's reply whole (`return b.one()`, bound by src/as_check.js to
+// a local Object): the types it forwards, as the sender knows them
+// (notes/untyped-messages-are-suspect-2026-11-27.md): the shape of the function called, on
+// a class of this file or in a service's document, when it has one return of known types.
+// Kept on the reply as `forwardFields`, typed fields each target tags as it tags its own.
+export function markForwardedReplies(ast, remotesParsed = {}) {
+  const byName = new Map(ast.actors.map(a => [a.name ?? null, a]));
+  const dependencyNames = new Set((ast.dependencies || []).filter(d => d.type === 'Dependency').map(d => d.name));
+  const classOfType = (t) => {
+    if (!isInstance(t)) return null;
+    const names = ownNames(t);
+    return names?.length === 1 ? byName.get(names[0]) ?? null : null;
+  };
+  const classOfConstruction = (v) => (v?.type === 'FunctionCallExpr' && v.callee?.type === 'Identifier' && byName.get(v.callee.name)?.name ? byName.get(v.callee.name) : null);
+  // A class's cells, and the values its block binds with a type (`seen Integer = …`).
+  const classScope = (cls) => {
+    const scope = cellTypes(cls);
+    for (const st of cls.initBody || []) if (st?.type === 'TypedAssign' && typeof st.name === 'string' && st.typeNameEnc !== undefined && !scope.has(st.name)) scope.set(st.name, st.typeNameEnc);
+    return scope;
+  };
+  const known = (t) => t !== undefined && t !== 'Anything' && !isUnion(t);
+  const fieldsOf = (shape) => {
+    if (!shape || shape.orSelf || shape.opaque || shape.alternatives.length !== 1) return null;
+    const [only] = shape.alternatives;
+    if (!only.every(x => known(x.typeEnc))) return null;
+    return only.map(x => (x.name ? { key: x.name, typeEnc: x.typeEnc } : { positional: true, typeEnc: x.typeEnc }));
+  };
+  const replies = (body) => {
+    const out = [];
+    const walk = (n) => {
+      if (!n || typeof n !== 'object' || n.type === 'Function') return;
+      if (Array.isArray(n)) { n.forEach(walk); return; }
+      if (n.type === 'Reply' || n.type === 'Return') out.push(n);
+      for (const v of Object.values(n)) if (v && typeof v === 'object') walk(v);
+    };
+    walk(body);
+    return out;
+  };
+  const isForward = (r) => r.fields?.length === 1 && r.fields[0].localObject;
+
+  // What a function of a class replies. One whose every reply forwards a call's whole replies
+  // what that call does.
+  const shapes = new Map();
+  const fnShape = (cls, method) => {
+    const fns = (cls.functions || []).filter(f => f.name === '@' + method || f.name === method);
+    if (fns.length !== 1 || fns[0].params?.some(p => p.rest)) return null;
+    const fn = fns[0];
+    if (shapes.has(fn)) return shapes.get(fn);
+    shapes.set(fn, null); // a recursive call doesn't type itself
+    const rs = Array.isArray(fn.body) ? replies(fn.body) : [];
+    let shape;
+    if (rs.length && rs.every(isForward)) {
+      const each = rs.map(r => forwardFields(cls, fn).get(r));
+      const [first] = each;
+      shape = first && each.every(f => f && JSON.stringify(f) === JSON.stringify(first))
+        ? { alternatives: [first.map(f => ({ name: f.key ?? null, typeEnc: f.typeEnc }))], orSelf: false, opaque: false } : null;
+    } else {
+      shape = returnShapes(withTailReply(bodied(fn)), classScope(cls));
+    }
+    shapes.set(fn, shape);
+    return shape;
+  };
+  // The class an expression's value is an actor of: a name bound to one, a construction, or a
+  // call that returns its receiver (`b.inc!()`).
+  const classOf = (env, o) => {
+    if (o?.type === 'Identifier' || o?.type === 'RefRead') return env.get(o.name) ?? (o.outerTypeEnc ? classOfType(o.outerTypeEnc) : null);
+    if (o?.type === 'FunctionCallExpr') return classOfConstruction(o);
+    if (o?.type === 'DotCallExpr') {
+      const cls = classOf(env, o.object);
+      const shape = cls ? fnShape(cls, o.method) : null;
+      return shape?.orSelf && !shape.alternatives.length ? cls : null;
+    }
+    return null;
+  };
+  const callShape = (env, v) => {
+    if (v?.type === 'AsExpr') v = v.expr;
+    if (v?.type !== 'DotCallExpr') return null;
+    const o = v.object;
+    if (o?.type === 'Identifier' && dependencyNames.has(o.name) && !env.has(o.name)) {
+      const sigs = remotesParsed[o.name]?.[v.method];
+      return sigs?.length === 1 ? docReturnShapes(sigs[0]) : null;
+    }
+    const cls = classOf(env, o);
+    return cls ? fnShape(cls, v.method) : null;
+  };
+  // Each forwarding reply of a function, with its fields (null when not known).
+  const analysed = new Map();
+  const forwardFields = (actor, fn) => {
+    if (analysed.has(fn)) return analysed.get(fn);
+    const out = new Map();
+    analysed.set(fn, out);
+    if (!Array.isArray(fn.body)) return out;
+    // The names bound to an actor of a class of this file, and the locals forwarded.
+    const env = new Map();
+    for (const c of actor.stateVarDecls || []) { const k = classOfType(c.typeNameEnc); if (k) env.set(c.name, k); }
+    for (const p of fn.params || []) { const k = classOfType(p.typeEnc); if (k) env.set(p.name, k); }
+    const objects = new Map();
+    const scan = (n) => {
+      if (!n || typeof n !== 'object' || n.type === 'Function') return;
+      if (Array.isArray(n)) { n.forEach(scan); return; }
+      if ((n.type === 'Assign' || n.type === 'TypedAssign' || n.type === 'StateAssign') && typeof n.name === 'string') {
+        const k = classOfType(n.typeNameEnc) ?? classOfConstruction(n.value);
+        if (k) env.set(n.name, k);
+        if (n.type === 'TypedAssign' && n.typeNameEnc === 'Object') objects.set(n.name, n.value);
+      }
+      for (const v of Object.values(n)) if (v && typeof v === 'object') scan(v);
+    };
+    for (const st of actor.initBody || []) scan(st);
+    scan(fn.body);
+    for (const r of replies(fn.body)) {
+      if (isForward(r) && objects.has(r.fields[0].name)) out.set(r, fieldsOf(callShape(env, objects.get(r.fields[0].name))));
+    }
+    return out;
+  };
+  for (const actor of ast.actors) {
+    for (const fn of [...(actor.functions || []), { body: actor.constructorBody }]) {
+      for (const [r, fields] of forwardFields(actor, fn)) {
+        // On the reply, and on its one field, where a target that tags fields alone finds it.
+        if (fields) for (const at of [r, r.fields[0]]) Object.defineProperty(at, 'forwardFields', { value: fields, configurable: true, enumerable: false });
+      }
     }
   }
 }
