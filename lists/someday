@@ -4,5 +4,6 @@ multiple-inheritance-diamond-case
 could-the-extract-compile-cycle-itself-be-run-over-cam-at
 non-dom-browser-capabilities
 predicates
+inference
 clone
 recursive-capture-process
