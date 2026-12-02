@@ -28,3 +28,9 @@ the general path is the same, a local call as an operand isn't unwrapped
 
 Want: a call's value wherever a value is taken, construction args first, on every target, with a
 test on all three.
+
+## Found while fixing (2026-12-01)
+
+rust took a local call's value as a field already; its build failure here came from the repro's
+`F.f`, an `if` of `null` and a Text, which is `rust-can-t-build-an-if-of-null-and-a-value`
+(Exterminate). js passed the call's reply Object and erlang lost it to `null`: both fixed.
