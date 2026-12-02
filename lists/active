@@ -1,1 +1,2 @@
 a-block-should-behave-raw-unless-consumed-as-a-value
+fix-the-last-value-of-an-arrow-block-is-warned-as-unused
