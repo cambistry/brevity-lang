@@ -6,6 +6,8 @@
 //   sub Terminal.size, (columns: Integer, rows: Integer) { … }   // now, and on every resize
 //   Terminal.paint(lines: ["…", …])...           // the screen, from the top
 //   code Integer = Terminal.hand!(command: "vi file")   // the terminal to a command, and back
+//   code Integer = Terminal.hand!(command: "vi file", dir: "..")   // run in a folder, read from
+//                                                                  // the asking file's, as Git's is
 //   Terminal.leave...
 //
 // It restores the terminal whenever the process exits, whatever the program's state: on an
@@ -14,6 +16,8 @@
 // streams are the binding's process's, and commands run through the binding's spawn, so tests
 // drive it with stand-ins.
 
+import { dirname, resolve } from 'path';
+
 export const document = {
   public: {
     'enter.': [{ args: [{ title: 'Text' }], writes: true }],
@@ -21,11 +25,12 @@ export const document = {
     'paint.': [{ args: [{ lines: [['Text'], { '%t': 'List' }] }], writes: true }],
     key: [{ re: ['Text'], writes: false }],
     size: [{ re: [{ columns: 'Integer', rows: 'Integer' }], writes: false }],
-    'hand!': [{ args: [{ command: 'Text' }], re: ['Integer'], writes: true }],
+    'hand!': [{ args: [{ command: 'Text', dir: { '%opt': 'Text' } }], re: ['Integer'], writes: true }],
   },
 };
 
 const ESC = '\x1b[';
+
 
 // A Text on the wire is escaped, `\` as `\\` and `#<` as `\#<` (notes/opre-text-and-addresses-2026-11-27.md):
 // what this actor is sent is read plain, and what it replies goes out escaped. A List arrives as its
@@ -133,11 +138,13 @@ function create(binding) {
       const rows = stdout.rows || 24;
       stdout.write(`${ESC}H` + itemsOf(lines).slice(0, rows).map(l => `${l}${ESC}K`).join('\r\n') + `${ESC}J`);
     },
-    'hand!': (msg, [{ command }]) => {
+    'hand!': (msg, [{ command, dir }]) => {
       const ours = title !== null;
       if (ours) giveScreen();
       stdin.pause();
-      const r = binding.spawn(command, { stdio: 'inherit', shell: true });
+      const opts = { stdio: 'inherit', shell: true };
+      if (dir !== undefined) opts.cwd = resolve(typeof msg.from === 'string' && msg.from.startsWith('/') ? dirname(msg.from) : process.cwd(), dir);
+      const r = binding.spawn(command, opts);
       if (ours) takeScreen();
       reply(msg, [BigInt(r.status ?? 1)], ['Integer']);
     },

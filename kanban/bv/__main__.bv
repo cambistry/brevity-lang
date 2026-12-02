@@ -10,6 +10,7 @@ use Tickets = "/model/tickets"
 use Claims = "/model/claims"
 use Station = "/system/station"
 use Print = "/view/print"
+use Editor = "/view/editor"
 use Sync = "/model/sync"
 use Clock = "/system/clock"
 use Terminal = "/system/terminal"
@@ -430,7 +431,7 @@ keysLine = () -> {
   } else if filter != "" {
     dim(fit("filter \"#{filter}\"  / change  esc clear  arrows move  space grab  enter view  d delete  q quit", width))
   } else {
-    dim(fit("arrows move  space grab  m move to  enter view  / filter  f #{if split { "full" } else { "split" }}  d delete  u release  c copy  n new  r reload  q quit", width))
+    dim(fit("arrows move  space grab  m move to  enter view  / filter  f #{if split { "full" } else { "split" }}  d delete  u release  c copy  e edit  n new  r reload  q quit", width))
   }
 }
 
@@ -890,6 +891,22 @@ delete! = (slug Text) -> {
 }
 
 ----
+`e`: the selected ticket's body in the editor, then the board again. A save is synced.
+----
+edit! = {
+  s Text = selected()
+  if s != "" {
+    r Text = Editor.edit!(s)
+    refresh!()
+    message <- if r == "saved" { "saved #{s}.md" }
+      else if r == "unchanged" { "#{s}.md unchanged" }
+      else if r == "conflict" { "#{s}.md changed while it was edited: not saved (the edit is in .scratch/#{s}.md)" }
+      else { "#{s}.md is missing" }
+    if r == "saved" { sync!() }
+  }
+}
+
+----
 `c`: the selected ticket's title to the clipboard.
 ----
 copy! = {
@@ -960,6 +977,7 @@ browseKey! = (k Text) -> {
     confirming <- s
   }
   if k == "c" { copy!() }
+  if k == "e" { edit!() }
   if k == "u" {
     s Text = selected()
     if s != "" and List.contains(claimSlugs, s) {

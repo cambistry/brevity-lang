@@ -197,6 +197,31 @@ A ticket's file, deleted: "ok", or "conflict" when it changed since it was read 
   return r
 }
 
+----
+A ticket's body to edit, and its file's version (null when there's no file): what
+`save_body!` saves over. A read gives the file's text, not its type.
+----
+@for_edit = (slug Text) -> {
+  text, version = tickets[fileOf(slug)].read()
+  raw Text = text ?? ""
+  d TicketFile = TicketFile(raw)
+  b Text = TicketFile.body(d)
+  return b, version
+}
+
+----
+A ticket's body, its front matter kept, written only over the version it was read at: "ok", or
+"conflict" when the file changed since.
+----
+@save_body! = (slug Text, b Text, version Text) -> {
+  text, now = tickets[fileOf(slug)].read()
+  raw Text = text ?? ""
+  d TicketFile = TicketFile(raw)
+  doc TicketFile = TicketFile.body(d, b)
+  r Text = tickets[fileOf(slug)].write!(doc, if: version)
+  return r
+}
+
 @body = (slug Text) -> {
   b Text = tickets[fileOf(slug)].body
   return b

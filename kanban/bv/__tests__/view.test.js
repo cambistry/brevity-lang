@@ -29,10 +29,16 @@ const written = [];
 const stdin = Object.assign(new EventEmitter(), { setRawMode() {}, resume() {}, pause() {}, setEncoding() {} });
 const stdout = Object.assign(new EventEmitter(), { columns: 90, rows: 9, write: (s) => { written.push(s); return true; } });
 const exits = [];
-// The commands it runs, recorded: a stand-in that exits 0.
+// The commands it runs, recorded: a stand-in that exits 0. One run in a folder is an editor's,
+// and `editing(file)` stands in for the person, given the file it was handed.
 const ran = [];
+let editing = () => {};
 const proc = { env: { TERM_PROGRAM: 'iTerm.app' }, stdin, stdout, on() {}, exit: (code) => { exits.push(code); } };
-const host = await start([appOf('kanban/bv', { root })], { process: proc, spawn: (command, opts) => { ran.push({ command, input: opts.input }); return { status: 0 }; } });
+const host = await start([appOf('kanban/bv', { root })], { process: proc, spawn: (command, opts) => {
+  if (opts.cwd === undefined) ran.push({ command, input: opts.input });
+  else { ran.push({ command, cwd: opts.cwd }); editing(join(opts.cwd, command.match(/"(.*)"/)[1])); }
+  return { status: 0 };
+} });
 
 // The screen after the next paint, its trailing spaces dropped.
 const screen = async () => {
@@ -395,6 +401,35 @@ describe('the board\'s view', () => {
     await key('a');
     expect((await key('\x1b'))[8]).toBe('arrows move  space grab  m move to  enter view  / filter  f split  d delete  u release  c…');
     expect(readdirSync(tickets).sort()).toEqual(['alpha.md', 'beta.md', 'delta.md']);
+  });
+
+  it('e edits the ticket under the cursor through its scratch file, saving its body under its front matter', async () => {
+    writeFileSync(join(tickets, 'alpha.md'), '---\ncreated: 2026-11-30\n---\n# Alpha is a ticket with quite a long title that needs wrapping onto a second line and more\n');
+    await screen();
+    ran.length = 0;
+    const handed = [];
+    editing = (file) => { handed.push(readFileSync(file, 'utf8')); writeFileSync(file, `${handed[0]}\nA \\ and a #<tag>.\n`); };
+    expect((await key('e'))[8]).toBe('saved alpha.md');
+    expect(ran).toEqual([{ command: 'vi ".scratch/alpha.md"', cwd: app }]);
+    expect(handed).toEqual(['# Alpha is a ticket with quite a long title that needs wrapping onto a second line and more\n']);
+    expect(readFileSync(join(tickets, 'alpha.md'), 'utf8')).toBe('---\ncreated: 2026-11-30\n---\n# Alpha is a ticket with quite a long title that needs wrapping onto a second line and more\n\nA \\ and a #<tag>.\n');
+    expect(readdirSync(join(app, '.scratch'))).toEqual([]);
+  });
+
+  it('an edit that changes nothing saves nothing', async () => {
+    editing = () => {};
+    expect((await key('e'))[8]).toBe('alpha.md unchanged');
+    expect(readdirSync(join(app, '.scratch'))).toEqual([]);
+  });
+
+  it('an edit of a ticket that changed meanwhile is not saved, and its scratch file is kept', async () => {
+    editing = (file) => {
+      writeFileSync(file, '# Alpha, edited here\n');
+      writeFileSync(join(tickets, 'alpha.md'), '# Alpha, edited elsewhere\n');
+    };
+    expect((await key('e'))[8]).toBe('alpha.md changed while it was edited: not saved (the edit is in .scratch/alpha.md)');
+    expect(readFileSync(join(tickets, 'alpha.md'), 'utf8')).toBe('# Alpha, edited elsewhere\n');
+    expect(readFileSync(join(app, '.scratch', 'alpha.md'), 'utf8')).toBe('# Alpha, edited here\n');
   });
 
   it('q leaves: the terminal given back, the process ended', async () => {
