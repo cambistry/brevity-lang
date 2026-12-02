@@ -90,9 +90,3 @@ actors. Less efficient, but the board dogfoods the language, and cross-actor mes
   (`"conflict"` if it exists); edit `tickets[f].body <- edited`; lists by `lists.names`,
   `lists[status].lines`, `lists[status].lines <- cards`.
 
-## Blocked (2026-12-01)
-
-Waits on `opre-runs-a-bv-actor-a-bv-uses` (Queued, just ahead): opre runs only `.mjs` actors
-beside a `.bv` root, and the board's tickets and lists actors are `.bv` files of their own.
-Nothing built yet (no branch). Next: when it lands, build `kanban/bv/`'s file layer as scoped
-above.
