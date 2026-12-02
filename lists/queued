@@ -1,7 +1,7 @@
 a-ref-param-holds-a-granted-address-across-functions
 a-destructure-short-of-values-is-a-runtime-error
-board-bv-s-file-parts-should-use-file-and-dir-views
 erlang-emits-a-coalesce-in-an-if-branch-raw
+board-bv-s-file-parts-should-use-file-and-dir-views
 fix-a-drop-test-fails-intermittently-in-a-full-board-run
 as-before-null-coalesce-and-in-parens
 a-reply-of-a-typed-value-goes-out-without-ty
