@@ -116,4 +116,5 @@ No function or constructor header syntax or *{} or {} at the beginning of a file
   (`end @get`, `end(get)`) is for `lineal-closer-with-a-space`.
 - **`**` goes too.** A lineal actor body opens with `-->`, as any lineal body: `actor -->` for an
   inline singleton (`@Lineal = actor -->` … `end@Lineal`), and `^ -->` for a class's singleton
-  layer (`C = *(…) -> { … } ^ -->` … `end#C`).
+  layer (`C = *(…) -> { … } ^ -->` … `end#C`). `actor` and `^` are synonyms there; the prefix
+  `= ^ -->` comes with `synonym-of-actor` (`= ^ { }`), not built yet.
