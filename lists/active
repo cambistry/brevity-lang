@@ -1,2 +1,3 @@
 bv-lists-cards-of-a-status-with-no-list-fails
 text-should-normalize-so-slugs-keep-accented-letters
+fix-js-a-cell-set-from-a-remote-call-holds-its-promise
