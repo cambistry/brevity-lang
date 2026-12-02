@@ -4383,6 +4383,16 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     const callSrc = s.type === 'DestructureAssign' ? s.source
       : (s.type === 'TypedAssign' && s.typeNameEnc !== 'Object' ? s.value : null);
     if (s.type === 'DestructureAssign') checkNamedFields(s.pattern, s.source);
+    // A value of a built-in scalar or a List has no fields: a named item names one it hasn't.
+    if (s.type === 'DestructureAssign') {
+      const held = inferType(s.source, typeEnv);
+      const item = s.pattern.find(it => !it.discard && (it.named || it.key !== undefined));
+      if (item && (isList(held) || ['Integer', 'Text', 'Decimal', 'Float', 'Boolean', 'Blob'].includes(held))) {
+        const shownHeld = show(held);
+        const key = item.key ?? item.name;
+        throw new Error(`'${key}': ${/^[AEIOU]/.test(shownHeld) ? 'an' : 'a'} ${shownHeld} has no field '${key}' to destructure`);
+      }
+    }
     const callShape = callSrc ? resolveCall(callSrc) : null;
     if (callShape) {
       if (s.type === 'DestructureAssign') checkNamedReturns(s.pattern, callShape.label, callShape.shape);

@@ -15,6 +15,29 @@ describe('too many positional names — compile errors', () => {
   });
 });
 
+// A scalar or a List has no fields, so a named item of its destructure names one it hasn't.
+describe('named items of a value with no fields — compile errors', () => {
+  it('a scalar', () => {
+    expect(() => compileSource(`
+      @go = {
+        x Integer = 1 + 2
+        :value Integer = x + 1
+        return :value
+      }
+    `)).toThrow("'value': an Integer has no field 'value' to destructure");
+  });
+
+  it('a List', () => {
+    expect(() => compileSource(`
+      @go = {
+        xs List[Integer] = [1]
+        :n Integer = xs
+        return :n
+      }
+    `)).toThrow("'n': a List[Integer] has no field 'n' to destructure");
+  });
+});
+
 describe('positional names — runtime', () => {
   const script = `
     two = () { return 1, 2, extra: 3 }
