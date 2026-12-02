@@ -15,13 +15,9 @@ Structure (2026-12-01, the user): a substantial class goes in a file of its own 
 `kanban/bv/`, reached with `use`, so it runs as its own actor and the board's parts talk across
 actors. Less efficient, but the board dogfoods the language, and cross-actor messaging is its heart.
 
-## Blocked
+## Plan
 
-Waits on `fix-opre-file-sends-text-unescaped`: the Editor reads a ticket's body through File and
-writes it back, and File halves a program's backslashes on the way in (and likely doubles them on
-the way out), so an edit would corrupt any ticket holding `\`. Nothing built yet.
-
-Plan, once it lands: `view/editor.bv`, an actor of its own: `edit!(slug)` reads the body and its
+`view/editor.bv`, an actor of its own: `edit!(slug)` reads the body and its
 version from Tickets (`Tickets.for_edit`), writes it to `.scratch/<slug>.md` (a Dir in the app's
 tree, `../.scratch/*` from view/), hands the terminal to `$VISUAL`/`$EDITOR`/vi
 (`Terminal.hand!`, which gains a `dir` its command runs in, read from the asking file as Git's
