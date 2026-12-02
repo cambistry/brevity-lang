@@ -606,7 +606,7 @@ function genRustExprBody(expr, typeEnv, eCtx) {
     const inserts = [];
     inserts.push(`m.insert("__type".to_string(), Value::String(${JSON.stringify(decl?.key ?? typeText(expr.typeNameEnc, G.ctx.depAliases))}.to_string()));`);
     // A lambda stored in a type field is a callback reference that travels with
-    // the value: lower it to a routable self-address (#<. @N>).
+    // the value: lower it to a routable self-address (#<:@N>).
     const fieldValue = (e) => {
       if (e?.type === 'Function') return rustLambdaWireRef(e);
       const raw = genRustExpr(e, typeEnv, eCtx);
@@ -909,7 +909,7 @@ ${subRegLines.join('\n')}
         const posVals = positional.map(a => wrapArg(a.expr)).join(', ');
         const { opExpr, tyInsert } = rustCallOp(rustArgSlots(positional, [], typeEnv, eCtx), 'json!(bv_sel(&_addr))');
         // A locally-constructed lambda held in the field is a relative
-        // self-address (#<. @N>): until the carrying value leaves this actor
+        // self-address (#<:@N>): until the carrying value leaves this actor
         // (where perspective translation promotes it to #<selfAddr @N>), it
         // names a handler on us, so invoking it loops back to our own dispatch
         // instead of posting outward.
@@ -1127,7 +1127,7 @@ ${subRegLines.join('\n')}
     // bare tag. See notes/type-authority-address-tags-2026-10-26 (arg slots).
     const genArgValWrapped = a => {
       // A lambda argument to a cross-actor call travels as a routable
-      // self-address (#<. @N>) so the callee can invoke it back through CAM.
+      // self-address (#<:@N>) so the callee can invoke it back through CAM.
       if (a.expr?.type === 'Function') return rustLambdaWireRef(a.expr);
       const t = argType(a);
       const jv = toJsonValue(genArgValRaw(a), orAny(t));

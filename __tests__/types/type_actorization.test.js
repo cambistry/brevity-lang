@@ -49,7 +49,7 @@ describe('type actorization — *Point state cell', () => {
     });
   });
 
-  it('subscribe@get re-emits when coords changes', async () => {
+  it('$sub on get hears it again when coords changes', async () => {
     await createActor(script, {
       expects: [
         { input: { id: 'sub-1', op: '$sub', to: ':get', from: 'c' } },

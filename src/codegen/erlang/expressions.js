@@ -168,7 +168,7 @@ function genRefFieldSend(ctx, expr, typeEnv, sCtx, ref, awaitReply) {
     ? `bv_object_pack(await_response_(${v.id}))`
     : `null`;
   // A locally-constructed lambda held in the field is a relative self-address
-  // (#<. @N>): until the carrying value leaves this actor (where perspective
+  // (#<:@N>): until the carrying value leaves this actor (where perspective
   // translation promotes it to #<selfAddr @N>), it names a handler
   // on us, so invoking it loops back to our own dispatch instead of posting
   // outward. A wire address (#<path sel>) is posted as before.

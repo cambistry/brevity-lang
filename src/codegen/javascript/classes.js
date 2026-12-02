@@ -1255,7 +1255,7 @@ ${actor.spawnable ? `
     // to consume, and unlike #send the caller never suspends on one.
     const id = String(++this.#nextId);
     // A reference field may hold a locally-constructed lambda, encoded as a
-    // relative self-address (#<. @N>). Until the carrying value leaves this
+    // relative self-address (#<:@N>). Until the carrying value leaves this
     // actor (where perspective translation promotes it to #<selfAddr @N>), it
     // names a handler on us, so invoking it loops back to our own dispatch
     // instead of posting outward to a peer that isn't there.

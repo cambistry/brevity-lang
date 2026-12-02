@@ -1,22 +1,15 @@
 import { loadTestPage as loadPage } from '../../src/codegen/browser/harness.js';
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// End-to-end factory integration — Layer A Phase 5.
+// End to end: an element a script makes, its text a reactive hole.
 //
-// Composes all prior phases:
-//
-//   Phase 1: `{ content }` compiles to a closure at @0 on Factory.
-//   Phase 2: `<div>{{ content }}</div>` emits `new` with `<<@0>>` child.
-//   Phase 3: runtime parent translation prepends Factory's address:
-//            `<<@0>>` → `<</factory @0>>` on the wire to HTML.
-//   Phase 4: HTML walks children, decomposes `<</factory @0>>` →
-//            `<</factory>> @0`, posts subscribe to /factory. The
-//            factory's @0 closure replies with current value; HTML
-//            updates text node.
-//   Plus: set@content mutation on Factory replays the @0 closure,
-//         which pushes a new `re` to HTML, which updates the text node.
-//
-// No new code; this verifies the assembled reactive loop.
+//   `{{ content }}` is a closure of the factory's, at `:@0`, so `<div>{{ content }}</div>`
+//   sends `$new` to HTML with `children: ['#<:@0>']`. Leaving the factory, an address in
+//   a message is read from the factory's own: `#</factory:@0>`.
+//   HTML makes the element and sends `$sub` to `/factory:@0`; the closure replies with
+//   its value, and HTML sets the text node.
+//   A write to `content` runs the closure again, and its new `re` goes to the same
+//   subscription: HTML updates the text node.
 // ═══════════════════════════════════════════════════════════════════════════════
 
 async function expectBehavior(actor, ...steps) {
@@ -31,12 +24,8 @@ async function expectBehavior(actor, ...steps) {
 }
 
 describe('factory end-to-end', () => {
-  // Bare `content` (no @ sigil) so `{ content }` parses as RefRead rather
-  // than Identifier. The factory note uses @content; getting public set@content
-  // working end-to-end here would need Identifier-in-expression-context to
-  // resolve to RefRead when the name is a state-ref decl — follow-up work.
-  // For this test we expose a @bump handler as the public mutation surface,
-  // matching the Phase 1 closure-primitive test pattern.
+  // A protected cell, `content`, written through a public `@bump.`, as the closure tests
+  // (functions/closure_address.test.js) write theirs.
   const factorySource = `
     use HTML::div
     content *Text = "initial"
@@ -53,11 +42,10 @@ describe('factory end-to-end', () => {
     const page = await loadPage(html, { sources: { '/factory.bv': factorySource } });
     const factory = await page.connectActor('/factory');
 
-    // Invoke Factory's @create. Factory emits a `new` to HTML with
-    // children=[<<@0>>]; runtime prepends /factory → <</factory @0>>;
-    // HTML creates the element, subscribes to <</factory>> @0, receives
-    // the initial value ("initial") and updates the text node before the
-    // Factory's reply (the element address) reaches the caller.
+    // The factory's @create sends `$new` to HTML with children ['#<:@0>'], which
+    // leaves as ['#</factory:@0>']; HTML makes the element, sends `$sub` to
+    // `/factory:@0`, receives the value ("initial") and sets the text node before
+    // the factory's reply (the element's address) reaches the caller.
     await expectBehavior(factory,
       { input: { id: '1', op: 'create', from: 'caller' } },
       { output: expect.objectContaining({ id: '1', re: ['#<HTML:div:1>'] }) },
@@ -71,7 +59,7 @@ describe('factory end-to-end', () => {
     );
   });
 
-  it('set@content on Factory propagates to the HTML element text', async () => {
+  it('a write to content in the factory reaches the element\'s text', async () => {
     const page = await loadPage(html, { sources: { '/factory.bv': factorySource } });
     const factory = await page.connectActor('/factory');
 
@@ -94,7 +82,7 @@ describe('factory end-to-end', () => {
     );
   });
 
-  it('multiple set@content replays each update the element text', async () => {
+  it('each write to content updates the element\'s text', async () => {
     const page = await loadPage(html, { sources: { '/factory.bv': factorySource } });
     const factory = await page.connectActor('/factory');
 

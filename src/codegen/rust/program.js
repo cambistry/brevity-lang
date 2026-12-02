@@ -2249,7 +2249,7 @@ fn bv_inst_id(v: &Value) -> u32 { bv_inst_id_opt(v).unwrap_or(0) }
 
 // Reference-field invocation: the op to send to the address a reference field
 // holds. An address "#<alias member>" names its member by its last token, and
-// the token is the op ("#<x p>" is "p", "#<. @0>" is "@0"); a bare address
+// the token is the op ("#<x:p>" is "p", "#<:@0>" is "@0"); a bare address
 // passes through unchanged.
 fn bv_sel(addr: &str) -> String {
     if addr.starts_with("#<") && addr.ends_with('>') {

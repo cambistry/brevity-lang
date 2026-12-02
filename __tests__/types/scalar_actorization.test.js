@@ -49,7 +49,7 @@ describe('scalar actorization — *Integer state cell', () => {
     });
   });
 
-  it('subscribe@get re-emits when n changes', async () => {
+  it('$sub on get hears it again when n changes', async () => {
     await createActor(script, {
       expects: [
         { input: { id: 'sub-1', op: '$sub', to: ':get', from: 'c' } },
@@ -95,7 +95,7 @@ describe('scalar actorization — *Text state cell', () => {
     });
   });
 
-  it('subscribe@get re-emits when label changes', async () => {
+  it('$sub on get hears it again when label changes', async () => {
     await createActor(script, {
       expects: [
         { input: { id: 'sub-1', op: '$sub', to: ':get', from: 'c' } },
@@ -129,7 +129,7 @@ describe('scalar actorization — *Boolean state cell', () => {
     });
   });
 
-  it('subscribe@get re-emits when flag flips', async () => {
+  it('$sub on get hears it again when flag flips', async () => {
     await createActor(script, {
       expects: [
         { input: { id: 'sub-1', op: '$sub', to: ':get', from: 'c' } },

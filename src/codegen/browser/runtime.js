@@ -722,7 +722,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
       try {
         // Bare `set` directed at the node itself (no field selector in `to`)
         // writes through to nodeValue. Wire form: `{op: [[v], '$set'], to:
-        // '#<<addr>>'}` — route() unwraps the hash-angle and delivers with
+        // '<addr>'}`: route() delivers it here with
         // `to: undefined`. Distinct from the element field-set form, which
         // carries `to: ':<field>'`. Text and Comment have nodeValue as
         // their natural settable surface; Element/Document don't accept
