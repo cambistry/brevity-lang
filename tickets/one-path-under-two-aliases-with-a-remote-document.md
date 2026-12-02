@@ -1,0 +1,12 @@
+---
+created: 2026-12-01
+---
+# Fix: one path under two aliases loses its document for the second
+
+Found in `consolidate-runtime-test-fixtures-phase-2-hand-merge`. A file that uses one path under two
+names, `use Svc = "./svc"` and `use :Counter = "./svc"`, with the path's document given through
+`options.remotes`, gets "has no type" for the second: `src/validate.js` maps each path to a single
+alias (`pathToAlias`).
+
+Want: either both aliases read the one document, or a second alias for a path is a clear compile
+error that says so. Decide which, then a test on every target.
