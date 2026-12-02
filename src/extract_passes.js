@@ -1,3 +1,4 @@
+import { withTailReply } from './return_shapes.js';
 import { lowerTypeNamespaces, refuseKeptArgs } from './type_namespaces.js';
 import { lowerEntryGrants } from './entry_grants.js';
 import { applyDeclaredReturns } from './declared_returns.js';
@@ -87,7 +88,7 @@ export function synthesizeTemplateClosures(ast) {
                 type: 'FunctionDecl',
                 name,
                 params: [],
-                body: [{ type: 'ImplicitReturn', expr: c.expr, typeName: null }],
+                body: [{ type: 'Reply', fields: [{ expr: c.expr, type: null, positional: true }], tailValue: true }], // its value is its reply, tagged as a function's
               });
               node.children[i] = { type: 'closure_ref', name };
             } else if (c.expr.type === 'Identifier' && pureThunks.has(c.expr.name)) {
@@ -102,7 +103,7 @@ export function synthesizeTemplateClosures(ast) {
                 type: 'FunctionDecl',
                 name,
                 params: [],
-                body: [{ type: 'ImplicitReturn', expr: c.expr, typeName: null }],
+                body: [{ type: 'Reply', fields: [{ expr: c.expr, type: null, positional: true }], tailValue: true }], // its value is its reply, tagged as a function's
               });
               node.children[i] = { type: 'closure_ref', name };
             }
@@ -129,7 +130,7 @@ export function synthesizeTemplateClosures(ast) {
                   type: 'FunctionDecl',
                   name,
                   params: [],
-                  body: [{ type: 'ImplicitReturn', expr: a.value.expr, typeName: null }],
+                  body: [{ type: 'Reply', fields: [{ expr: a.value.expr, type: null, positional: true }], tailValue: true }], // its value is its reply, tagged as a function's
                 });
                 node.attrs[i] = { name: a.name, value: { type: 'closure_ref', name } };
               } else if (a.value.expr.type === 'Identifier' && textVars.has(a.value.expr.name)) {
@@ -140,7 +141,7 @@ export function synthesizeTemplateClosures(ast) {
                   type: 'FunctionDecl',
                   name,
                   params: [],
-                  body: [{ type: 'ImplicitReturn', expr: a.value.expr, typeName: null }],
+                  body: [{ type: 'Reply', fields: [{ expr: a.value.expr, type: null, positional: true }], tailValue: true }], // its value is its reply, tagged as a function's
                 });
                 node.attrs[i] = { name: a.name, value: { type: 'closure_ref', name } };
               }
@@ -317,6 +318,8 @@ export function assignClosureAddresses(ast) {
       fn.sourceName = fn.name;
       fn.name = '@' + counter;
       counter++;
+      // Its tail value is its reply, tagged as a public function's is.
+      Object.assign(fn, withTailReply(fn));
     }
   }
   renameClosureCalls(ast);

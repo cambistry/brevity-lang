@@ -353,3 +353,17 @@ export function markForwardedReplies(ast, remotesParsed = {}) {
     }
   }
 }
+
+// The fields a function replies, typed, when it has one return of known types: a lambda's
+// reply is tagged with them as a function's is (notes/untyped-messages-are-suspect-2026-11-27.md).
+// `cells`: the types of its actor's cells, in scope in its body. Null when not known.
+export function replyFieldsOf(fn, cells = new Map()) {
+  if (!fn || fn.params?.some(p => p.rest)) return null;
+  const scope = new Map(cells);
+  for (const p of fn.params || []) if (p?.name && p.typeEnc !== undefined) scope.set(p.name, p.typeEnc);
+  const { alternatives, orSelf, opaque } = returnShapes(withTailReply(bodied(fn)), scope);
+  if (orSelf || opaque || alternatives.length !== 1) return null;
+  const [only] = alternatives;
+  if (!only.length || !only.every(x => x.typeEnc !== undefined && x.typeEnc !== 'Anything' && !isUnion(x.typeEnc))) return null;
+  return only.map(x => (x.name ? { key: x.name, typeEnc: x.typeEnc } : { positional: true, typeEnc: x.typeEnc }));
+}

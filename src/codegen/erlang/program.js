@@ -1,3 +1,4 @@
+import { replyFieldsOf } from '../../call_types.js';
 import { markSendScopes, lambdaValue, lambdaArmRows, lambdaClassKey } from '../send_scopes.js';
 import { inspectableFunctions, fnSignatureForm, fnAddress, fnKey } from '../fn_signature.js';
 import { isInstance } from '../../type_enc.js';
@@ -1348,6 +1349,9 @@ function genLambdaHandlerInner(ctx, lName, lVarName, fnNode, captures) {
   const params = fnNode.params || [];
   const I = '    ';
   const lines = [];
+  // Its reply tagged as a function's is, when its type is known (src/call_types.js).
+  const replyFields = replyFieldsOf(fnNode, new Map(ctx.stateVarTypeEnv || []));
+  const replyTag = (replyFields && !lVarName?.endsWith('!') && genTyBody(ctx, replyFields, new Map(), {})) || 'null';
 
   // Destructure params from Object
   if (params.length > 0) {
@@ -1435,7 +1439,7 @@ function genLambdaHandlerInner(ctx, lName, lVarName, fnNode, captures) {
     } else if (implicitReturn) {
       const retCtx = { ...sCtx, stmtIdx: body.length };
       const retExpr = genExpr(ctx, implicitReturn.expr, typeEnv, retCtx);
-      lines.push(`${I}{ok, [${oneOfCall(implicitReturn.expr, retExpr)}], null}`);
+      lines.push(`${I}{ok, [${oneOfCall(implicitReturn.expr, retExpr)}], ${replyTag}}`);
     } else if (fnNode.returnType === '.') {
       lines.push(`${I}{ok, null, null}`);
     } else {
@@ -1470,7 +1474,7 @@ function genLambdaHandlerInner(ctx, lName, lVarName, fnNode, captures) {
       lines.push(`${I}${retExpr},`);
       lines.push(`${I}{ok, null, null}`);
     } else {
-      lines.push(`${I}{ok, [${oneOfCall(fnNode.expr, retExpr)}], null}`);
+      lines.push(`${I}{ok, [${oneOfCall(fnNode.expr, retExpr)}], ${replyTag}}`);
     }
   } else {
     lines.push(`${I}{ok, null, null}`);

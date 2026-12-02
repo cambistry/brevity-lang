@@ -1,3 +1,4 @@
+import { replyFieldsOf } from '../../call_types.js';
 // handlers.js — Handler and child actor generation for Rust codegen
 import { nextLambdaNumber } from '../lambda_numbers.js';
 import { paramTag, typeText, classNameOf, hasType, envTypeOf, valueFitType, declaredReturn, orAny } from '../enc_names.js';
@@ -36,6 +37,15 @@ import {
 import { capturedRefs } from '../ref_captures.js';
 
 // The names a class reads from the actors it's declared in, with their types.
+
+// A lambda's reply tagged as a function's is, when its type is known (src/call_types.js).
+function lambdaReplyTag(fnNode) {
+  const cells = new Map((G.ctx.stateVarDecls || []).filter(d => d.typeNameEnc !== undefined).map(d => [d.name, d.typeNameEnc]));
+  const fields = replyFieldsOf(fnNode, cells);
+  const ty = fields ? genRustTyBody(fields, new Map(), new Set()) : null;
+  return ty ? [`                ty_re = Some(${ty});`] : [];
+}
+
 function outerTypesOf(actor) {
   return G.ctx.outerProgram && actor?.name ? outerNamesFor(G.ctx.outerProgram, actor) : (G.ctx.outerTypes || new Map());
 }
@@ -543,6 +553,7 @@ function genRustLambdaArms(start, privateFns) {
           const raw = genRustExpr(implRet.expr, capTypeEnv);
           const val = retType !== undefined ? toJsonValue(raw, retType) : `bv_val(${raw})`;
           lambdaLines.push(`                re = Some(Value::Array(vec![${forceJsonWrap(val)}]));`);
+          lambdaLines.push(...lambdaReplyTag(fnNode));
         } else if (fnNode.returnType === '()') {
           // Void lambda — body ran for side effects, reply with empty `re: []`.
           lambdaLines.push('                re = Some(Value::Array(vec![]));');
@@ -555,6 +566,7 @@ function genRustLambdaArms(start, privateFns) {
       const raw = genRustExpr(fnNode.expr, capTypeEnv);
       const val = retType !== undefined ? toJsonValue(raw, retType) : `bv_val(${raw})`;
       lambdaLines.push(`                re = Some(Value::Array(vec![${forceJsonWrap(val)}]));`);
+      lambdaLines.push(...lambdaReplyTag(fnNode));
     } else if (fnNode.returnType === '()') {
       // Void lambda with no body and no expr — emit empty reply.
       lambdaLines.push('                re = Some(Value::Array(vec![]));');

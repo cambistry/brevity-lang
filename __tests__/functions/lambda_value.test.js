@@ -32,7 +32,7 @@ describe('a lambda as a value', () => {
   it('a request to a lambda\'s address reaches it', async () => {
     await expectBehavior(script,
       { input: { id: '5', op: [[4], 'g'], ty: [['Integer']], to: ':lam:g', from: 't' } },
-      { output: { id: '5', re: [5], to: 't', from: ':lam:g' } },
+      { output: { id: '5', re: [5], ty: ['Integer'], to: 't', from: ':lam:g' } },
     );
   });
 

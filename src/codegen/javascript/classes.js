@@ -1,3 +1,4 @@
+import { replyFieldsOf } from '../../call_types.js';
 import { inspectableFunctions, fnSignatureForm, fnAddress, fnKey } from '../fn_signature.js';
 import { markSendScopes, lambdaValue, lambdaArms } from '../send_scopes.js';
 import { markSendOperands } from '../send_operands.js';
@@ -943,6 +944,13 @@ function genClass(ctx, actor, exportKw, remotes = null) {
           ? `\n        re = BvObject.splat(${code});`
           : `\n        re = [${code}];`;
       }
+    }
+    // Its reply tagged as a function's is, when its type is known (src/call_types.js).
+    if (!silentLambda && fnNode.returnType !== '()' && !lVarName?.endsWith('!')) {
+      const cells = new Map((ctx.currentActor?.stateVarDecls || []).filter(d => d.typeNameEnc !== undefined).map(d => [d.name, d.typeNameEnc]));
+      const fields = replyFieldsOf(fnNode, cells);
+      const tag = fields ? genTyBody(ctx, fields, new Map()) : null;
+      if (tag !== null) block += `\n        _ty_re = ${tag};`;
     }
     block += '\n        _handled = true;';
     // The opName a dispatched message carries for this lambda: a wire lambda is

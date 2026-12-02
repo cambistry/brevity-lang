@@ -43,7 +43,7 @@ describe('a reactive hole in an element a class instance\'s function makes', () 
         { input: { id: 'a', op: 'build.', from: 'c' } },
         { output: { id: '1', op: [[{ children: ['#<:~Box:1:make:@0>'] }], '$new'], to: 'Scene:node', from: ':~Box:1:make' } },
         { input: { id: 's', op: '@0', to: ':~Box:1:make:@0', from: 'Scene' } },
-        { output: { id: 's', re: ['ready'], to: 'Scene', from: ':~Box:1:make:@0' } },
+        { output: { id: 's', re: ['ready'], ty: ['Text'], to: 'Scene', from: ':~Box:1:make:@0' } },
       ],
     });
   });
@@ -57,9 +57,9 @@ describe('a reactive hole in an element a class instance\'s function makes', () 
         { input: { id: '1', re: ['#<Scene:node:1>'], to: ':~Box:1:make', from: 'Scene:node' } },
         { output: { id: '2', op: [[{ children: ['#<:~Box:1:shout:@0>'] }], '$new'], to: 'Scene:node', from: ':~Box:1:shout' } },
         { input: { id: 's', op: '@0', to: ':~Box:1:shout:@0', from: 'Scene' } },
-        { output: { id: 's', re: ['ready!'], to: 'Scene', from: ':~Box:1:shout:@0' } },
+        { output: { id: 's', re: ['ready!'], ty: ['Text'], to: 'Scene', from: ':~Box:1:shout:@0' } },
         { input: { id: 't', op: '@0', to: ':~Box:1:make:@0', from: 'Scene' } },
-        { output: { id: 't', re: ['ready'], to: 'Scene', from: ':~Box:1:make:@0' } },
+        { output: { id: 't', re: ['ready'], ty: ['Text'], to: 'Scene', from: ':~Box:1:make:@0' } },
       ],
     });
   });
@@ -98,7 +98,7 @@ describe('a reactive hole in a class instance\'s element projection', () => {
         { output: { id: '1', op: [[{ children: ['[', '#<:~Box:1:@0>', ']'] }], '$new'], to: 'Scene:node', from: ':~Box:1' } },
         { input: { id: '1', re: ['#<Scene:node:1>'], to: ':~Box:1', from: 'Scene:node' } },
         { input: { id: 's', op: '@0', to: ':~Box:1:@0', from: 'Scene' } },
-        { output: { id: 's', re: ['ready'], to: 'Scene', from: ':~Box:1:@0' } },
+        { output: { id: 's', re: ['ready'], ty: ['Text'], to: 'Scene', from: ':~Box:1:@0' } },
       ],
     });
   });
