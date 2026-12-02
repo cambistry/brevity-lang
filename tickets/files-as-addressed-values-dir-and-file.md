@@ -71,3 +71,17 @@ Won't Do: `a-write-needing-the-current-value-is-a-versioned-write` (merged into
 `design-merge-operator-beside-bang-names` (`update`).
 
 Done when the series is done.
+
+## Blocked (2026-12-01)
+
+An umbrella: no work of its own is left. It waits on the series' open tickets:
+- `board-bv-s-file-parts-should-use-file-and-dir-views` (Queued; `design-bracket-access` and
+  `dir-of-c-is-a-keyed-collection-of-files` have landed, so it can start);
+- `design-a-view-type-passed-to-a-parameter` (To Do);
+- `the-browser-refuses-file-and-dir` (Hopper);
+- `design-a-read-only-file-view`, `design-positional-focus-stability-under-sub`,
+  `design-a-dir-as-a-view-type`, `design-key-focuses-beyond-globs` (Plan; taken up when they block
+  something).
+
+Done (all landed): everything else in the series above. Next: when the board ticket lands, the
+umbrella is done unless the user keeps it open for the design tickets; that's the user's call.
