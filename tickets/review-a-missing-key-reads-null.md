@@ -51,3 +51,12 @@ do we want to offer someone who declares a generic with a nullable type, `Object
 and then has a bit of trouble distinguishing null entries from missing entries? I might be
 their problem. :) 
 
+## Decision (2026-12-01, the user)
+
+A missing key reads `null`, the built-ins' default; no new syntax. Typed generics
+(`List[Text]`, `Object[Integer]`) hold no `null`, so there `null` means missing and `c[k] ?? d`
+is exact. A custom `[]` decides by its type (`T` can't give `null`, `T?` can). For the rare
+`Object[T | null]` that must tell a stored `null` from an absent key, a named function:
+`object-has-tells-a-missing-key-from-a-null-one`. A List needs none (`i < List.size(xs)`).
+`(expr)?` keeps its meaning, `!` keeps "writes", and no `!!`.
+
