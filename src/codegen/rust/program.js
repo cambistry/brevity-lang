@@ -2376,6 +2376,30 @@ fn bv_sole(o: &BvObject, name: &str) -> Value {
     panic!("{}", format!("bv_as:({}) = …: one name takes a value of one positional value and nothing else", name));
 }
 
+// A destructure's slot: past the positionals' end, or a field it doesn't hold, fails naming it.
+#[allow(dead_code)]
+fn bv_pos_at(o: &BvObject, i: usize, name: &str, n: usize) -> Value {
+    match o.positional.get(i) {
+        Some(v) => v.clone(),
+        None => panic!("{}", format!("bv_as:'{}': the destructure got {} values for {}", bv_bound_name(name), o.positional.len(), n)),
+    }
+}
+// A bind through \`as\` binds a temporary first (asraw<n>_<name>, src/as_check.js): named as written.
+#[allow(dead_code)]
+fn bv_bound_name(name: &str) -> &str {
+    match name.strip_prefix("asraw") {
+        Some(rest) => match rest.split_once('_') { Some((n, written)) if !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()) => written, _ => name },
+        None => name,
+    }
+}
+#[allow(dead_code)]
+fn bv_named_at(o: &BvObject, key: &str, name: &str) -> Value {
+    match o.named.get(key) {
+        Some(v) => v.clone(),
+        None => panic!("{}", format!("bv_as:'{}': no field {} to destructure", name, key)),
+    }
+}
+
 // An actor with no clause for the type replies with nothing.
 fn bv_as_reply(v: Value) -> Value {
     if v.is_null() { panic!("no as clause"); }

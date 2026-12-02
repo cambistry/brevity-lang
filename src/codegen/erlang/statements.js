@@ -1217,7 +1217,9 @@ function genErlMemberCallAwait(ctx, call, typeEnv, sCtx, I, lines) {
 // nothing else (src/validate.js marks it sole).
 function erlPosRead(pos, named, idx, s) {
   if (s.sole) return `bv_sole(${pos}, ${named}, ${erlString(s.pattern[0].name)})`;
-  return `lists:nth(${idx + 1}, ${pos})`;
+  // Past its end, it fails naming the slot.
+  const item = s.pattern.find(it => it.positional && it.idx === idx);
+  return `bv_pos_at_(${pos}, ${idx + 1}, ${erlString(item?.name ?? String(idx))}, ${s.pattern.filter(it => it.positional).length})`;
 }
 
 function genDestructureAssign(ctx, s, typeEnv, sCtx, ssaEnv, I, lines, stmtIdx) {
@@ -1281,9 +1283,9 @@ function genDestructureAssign(ctx, s, typeEnv, sCtx, ssaEnv, I, lines, stmtIdx) 
       const varName = erlVarName(ssaName);
 
       if (item.named) {
-        lines.push(`${I}${varName} = maps:get(${erlString(item.name)}, ${tempName}_named, null),`);
+        lines.push(`${I}${varName} = bv_named_at_(${tempName}_named, ${erlString(item.name)}, ${erlString(item.name)}),`);
       } else if (item.key !== undefined) {
-        lines.push(`${I}${varName} = maps:get(${erlString(item.key)}, ${tempName}_named, null),`);
+        lines.push(`${I}${varName} = bv_named_at_(${tempName}_named, ${erlString(item.key)}, ${erlString(item.name)}),`);
       } else if (item.positional) {
         lines.push(`${I}${varName} = ${erlPosRead(`${tempName}_pos`, `${tempName}_named`, item.idx, s)},`);
       }
@@ -1310,9 +1312,9 @@ function genDestructureAssign(ctx, s, typeEnv, sCtx, ssaEnv, I, lines, stmtIdx) 
           const ssaName = getSSANameForAssignment(item.name, stmtIdx, ssaEnv);
           const varName = erlVarName(ssaName);
           if (item.named) {
-            lines.push(`${I}${varName} = maps:get(${erlString(item.name)}, ${prefix}_named, null),`);
+            lines.push(`${I}${varName} = bv_named_at_(${prefix}_named, ${erlString(item.name)}, ${erlString(item.name)}),`);
           } else if (item.key !== undefined) {
-            lines.push(`${I}${varName} = maps:get(${erlString(item.key)}, ${prefix}_named, null),`);
+            lines.push(`${I}${varName} = bv_named_at_(${prefix}_named, ${erlString(item.key)}, ${erlString(item.name)}),`);
           } else if (item.positional) {
             lines.push(`${I}${varName} = ${erlPosRead(`${prefix}_pos`, `${prefix}_named`, item.idx, s)},`);
           }
@@ -1333,9 +1335,9 @@ function genDestructureAssign(ctx, s, typeEnv, sCtx, ssaEnv, I, lines, stmtIdx) 
           const ssaName = getSSANameForAssignment(item.name, stmtIdx, ssaEnv);
           const varName = erlVarName(ssaName);
           if (item.named) {
-            lines.push(`${I}${varName} = maps:get(${erlString(item.name)}, ${prefix}_d_named, null),`);
+            lines.push(`${I}${varName} = bv_named_at_(${prefix}_d_named, ${erlString(item.name)}, ${erlString(item.name)}),`);
           } else if (item.key !== undefined) {
-            lines.push(`${I}${varName} = maps:get(${erlString(item.key)}, ${prefix}_d_named, null),`);
+            lines.push(`${I}${varName} = bv_named_at_(${prefix}_d_named, ${erlString(item.key)}, ${erlString(item.name)}),`);
           } else if (item.positional) {
             lines.push(`${I}${varName} = ${erlPosRead(`${prefix}_d_pos`, `${prefix}_d_named`, item.idx, s)},`);
           }

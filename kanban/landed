@@ -429,3 +429,4 @@ an-element-s-address-reply-is-typed-and-a-hole-read-while-waiting-is-tested
 opre-runs-a-bv-actor-a-bv-uses
 a-ref-param-holds-a-granted-address-across-functions
 a-list-of-a-type-goes-on-the-wire-in-its-wire-form
+a-destructure-short-of-values-is-a-runtime-error

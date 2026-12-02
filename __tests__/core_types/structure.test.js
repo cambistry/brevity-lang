@@ -245,10 +245,9 @@ describe('Object destructuring — compile errors', () => {
   });
 });
 
-// Deferred to a-destructure-short-of-values-is-a-runtime-error: too few positionals fail with a
-// bare `error`, and a missing named key isn't caught (the destructure binds and replies).
-describe('Object destructuring — runtime errors (deferred)', () => {
-  it.skip('a, b, c = args — too many positionals is a runtime error', async () => {
+// A destructure short of values fails, naming the slot it can't fill.
+describe('Object destructuring — runtime errors', () => {
+  it('a, b, c = args — too few positionals is a runtime error', async () => {
     const script = `
       @test
         =
@@ -259,11 +258,11 @@ describe('Object destructuring — runtime errors (deferred)', () => {
     `;
     await expectBehavior(script,
       { input: { id: '1', op: [[1, 2], 'test'], ty: [['Integer', 'Integer']], from: 'caller' } },
-      { output: { id: '1', ex: { 'test': 'destructure error' }, to: 'caller' } },
+      { output: { id: '1', ex: { 'test': "'c': the destructure got 2 values for 3" }, to: 'caller' } },
     );
   });
 
-  it.skip(':a, :b, :c = args — missing named key is a runtime error', async () => {
+  it(':a, :b, :c = args — missing named key is a runtime error', async () => {
     const script = `
       @test
         =
@@ -274,7 +273,7 @@ describe('Object destructuring — runtime errors (deferred)', () => {
     `;
     await expectBehavior(script,
       { input: { id: '1', op: [[{ a: 1, b: 2 }], 'test'], ty: [[{ a: 'Integer', b: 'Integer' }]], from: 'caller' } },
-      { output: { id: '1', ex: { 'test': 'destructure error' }, to: 'caller' } },
+      { output: { id: '1', ex: { 'test': "'c': no field c to destructure" }, to: 'caller' } },
     );
   });
 });

@@ -689,9 +689,24 @@ function _bvSole(v, name) {
   return v.positional[0];
 }
 // A destructure's positional slot: the value has one there, or the destructure fails.
-function _bvPositional(v, i) {
-  if (!v || !Array.isArray(v.positional) || v.positional.length <= i) throw new Error('destructure: no positional value ' + i);
+// It names the slot it can't fill.
+function _bvPositional(v, i, name, n) {
+  if (!v || !Array.isArray(v.positional) || v.positional.length <= i) {
+    // A bind through \`as\` binds a temporary first (asraw<n>_<name>, src/as_check.js): named as written.
+    const e = new Error("'" + String(name).replace(/^asraw[0-9]+_/, '') + "': the destructure got " + (Array.isArray(v?.positional) ? v.positional.length : 0) + ' values for ' + n);
+    e.bvEx = e.message;
+    throw e;
+  }
   return v.positional[i];
+}
+// A destructure's named slot: the value has the field, or the destructure fails.
+function _bvNamed(v, key, name) {
+  if (!v || !v.named || !(key in v.named)) {
+    const e = new Error("'" + String(name).replace(/^asraw[0-9]+_/, '') + "': no field " + key + ' to destructure');
+    e.bvEx = e.message;
+    throw e;
+  }
+  return v.named[key];
 }
 // A List arriving on the wire, as JSON: an array becomes a list; null isn't one
 // (the wire tells null from [], which a list here, ending in null, can't).

@@ -1358,16 +1358,18 @@ export function genDestructureAssign(ctx, { pattern, source, sole }, overrideSrc
   // Named/key reads take the named field only. A sole positional does not
   // bind into a named pattern item (validate.js rejects `:x = f()` when f's
   // returns are known and carry no `x`).
-  const named = (key) => `${src}.named[${JSON.stringify(key)}]`;
+  // A field it doesn't hold, or a positional past its end, fails naming the slot.
+  const named = (key, name) => `_bvNamed(${src}, ${JSON.stringify(key)}, ${JSON.stringify(name)})`;
+  const count = pattern.filter(it => it.positional).length;
   return pattern.map(item => {
     if (item.discard) return '';
     const ssaName = mintSsaName(ctx, item.name);
     if (item.named)
-      return `\n${indent}const ${ssaName} = ${wrapList(named(item.name), item.typeEnc)};`;
+      return `\n${indent}const ${ssaName} = ${wrapList(named(item.name, item.name), item.typeEnc)};`;
     if (item.key !== undefined)
-      return `\n${indent}const ${ssaName} = ${wrapList(named(item.key), item.typeEnc)};`;
+      return `\n${indent}const ${ssaName} = ${wrapList(named(item.key, item.name), item.typeEnc)};`;
     if (item.positional)
-      return `\n${indent}const ${ssaName} = ${wrapList(sole ? `_bvSole(${src}, ${JSON.stringify(item.name)})` : `_bvPositional(${src}, ${item.idx})`, item.typeEnc)};`;
+      return `\n${indent}const ${ssaName} = ${wrapList(sole ? `_bvSole(${src}, ${JSON.stringify(item.name)})` : `_bvPositional(${src}, ${item.idx}, ${JSON.stringify(item.name)}, ${count})`, item.typeEnc)};`;
     return '';
   }).join('');
 }
