@@ -282,18 +282,7 @@ describe('@params — compile errors', () => {
     expect(() => compileSource('@go(n: Integer) -> :n\n')).toThrow(/Unexpected token after '@go'/);
   });
 
-  it('// comment inside lineal params is ignored', () => {
-    expect(() => compileSource(String.raw`
-      @go
-        =
-        n: Integer
-        \ end params
-        =
-        return :n
-    `)).not.toThrow();
-  });
-
-  it('-- stitch inside lineal params is ignored', () => {
+  it('a comment inside lineal params is ignored', () => {
     expect(() => compileSource(String.raw`
       @go
         =

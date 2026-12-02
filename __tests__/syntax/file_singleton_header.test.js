@@ -206,7 +206,7 @@ describe('file actor — actor { } only at the head of a file', () => {
 
 // A singleton file that declares `new` is a class, as any singleton is. Its `new =`
 // closes over the file's members. Its lineal body is an ordinary one: it ends at the
-// first blank line, unless a `--` holds it open.
+// first blank line, unless a line holding only `\` holds it open.
 // See notes/use-di-2026-11-17.md and notes/class-singleton-forms-2026-11-13.md.
 const classFile = String.raw`
   count *Integer = 10
@@ -307,7 +307,7 @@ describe('file with `new =`', () => {
     );
   });
 
-  it('a `--` holds its body open', async () => {
+  it('a line holding only `\\` holds its body open', async () => {
     await expectBehavior(classFile,
       { input: { id: '1', op: 'viaLate', from: 'c' } },
       { output: { id: '1', re: [1], ty: ['Integer'], to: 'c' } },
