@@ -41,3 +41,8 @@ reads. Raise it before building the `&` half if that's still open.
 
 Done when a grant to a method, a file-level function and a function in another file, a grant
 passed on, and a recursive one each read and write the entry on js, erlang and rust.
+
+## Decision (2026-12-01, the user)
+
+Keep `&` for live reads (`get(&c[k])`), as `notes/granted-entries-2026-12-01.md` decides; no
+zero-arity closure. Both halves are built here.
