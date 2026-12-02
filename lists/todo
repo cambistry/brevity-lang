@@ -4,3 +4,4 @@ design-a-view-type-passed-to-a-parameter
 a-dir-keyed-by-a-type-over-its-filenames
 protocol-messages-travel-without-ty
 optimisation-flatten-single-construction-classes-on-rust
+reading-an-actor-s-own-protected-and-private-entries
