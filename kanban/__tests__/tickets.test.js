@@ -29,6 +29,7 @@ beforeEach(async () => {
   for (const dir of [kanban, tickets, lists]) fs.mkdirSync(dir, { recursive: true });
   fs.copyFileSync(BOARD, path.join(kanban, 'board.mjs'));
   fs.copyFileSync(path.join(path.dirname(BOARD), 'station.mjs'), path.join(kanban, 'station.mjs'));
+  fs.copyFileSync(path.join(path.dirname(BOARD), 'rejections.mjs'), path.join(kanban, 'rejections.mjs'));
   write(path.join(kanban, 'columns'), 'active Active\nreview Review\ninbox Inbox\n');
   ticket('a', 'A');
   ticket('r', 'R');

@@ -29,7 +29,7 @@ A ticket is blocked when I move on to another ticket while it waits: on a design
 Never wait at a prompt while working the queue. Ask and move on.
 
 ## Rejected
-A ticket the user rejects from Review goes to Blocked / Rejected (the `blocked` list). Its work landed, so it keeps its `kanban/landed` line, and the fix's landing commit doesn't add it again. Its fix is a follow-up ticket, or reopening it; when the fix lands, the rejected ticket's line moves back to Review with the fix's. Take it up as an unblocked ticket: after the active one, before any new Queued ticket.
+A ticket the user rejects from Review goes to Blocked / Rejected (the `blocked` list), and its open `## Rejected` section (no `Answered by` line) says why; `--print` marks it `!rejected`. Read that before the fix. Its work landed, so it keeps its `kanban/landed` line, and the fix's landing commit doesn't add it again. Its fix is the ticket reopened, landed under its own slug, or a follow-up ticket landed with `--answers <rejected-slug>`; either way `land.mjs` answers the section and moves the rejected ticket back to Review. Take it up as an unblocked ticket: after the active one, before any new Queued ticket.
 
 ## Unblocked
 - When the user answers, write the answer into the ticket in `.kanban`, in place of `## Blocked`, as a decision. When the tickets it waited on have landed, drop the section and `git rebase main`.

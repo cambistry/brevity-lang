@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Lands a ticket's branch on main, from the main checkout:
 //
-//   node kanban/land.mjs <slug> --message <file> [--test "<command>"]
+//   node kanban/land.mjs <slug> --message <file> [--test "<command>"] [--answers <slug>…]
 //
 // The ticket's work is on t/<slug>, in .worktrees/<slug>. Each try:
 //   1. main catches up with origin/main (fast-forward only; it stops over the user's
@@ -17,6 +17,8 @@
 // It all happens under the landing lease (kanban/claim.mjs), taken first and released last, so
 // stations land one at a time: a station that finds another landing waits its turn. Then the
 // worktree and branch go, and the ticket moves to Review, its claim removed (kanban/claim.mjs).
+// Its open rejection is answered by the landed commit, and so is that of each rejected ticket
+// it `--answers`, those moved back to Review with it (notes/rejection-comments-2026-12-02.md).
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -105,8 +107,12 @@ if (MAIN) {
   const slug = args[0];
   const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
   const message = opt('--message');
+  // `--answers` takes the words up to the next flag.
+  const at = args.indexOf('--answers');
+  const end = args.findIndex((a, j) => j > at && a.startsWith('--'));
+  const answers = at < 0 ? [] : args.slice(at + 1, end < 0 ? undefined : end);
   if (!slug || slug.startsWith('-') || !message) {
-    console.error('usage: land.mjs <slug> --message <file> [--test "<command>"]');
+    console.error('usage: land.mjs <slug> --message <file> [--test "<command>"] [--answers <slug>…]');
     process.exit(64);
   }
   try {
@@ -116,11 +122,14 @@ if (MAIN) {
     process.exit(1);
   }
   // Landed: a move to Review that fails leaves the landing as it is, and says how to finish.
+  const repo = git(process.cwd(), 'rev-parse', '--show-toplevel');
+  const commit = git(repo, 'rev-parse', '--short', 'main');
   try {
-    review(slug);
-    say(`${slug} is in Review`);
+    review(slug, { commit, answers });
+    say(`${[slug, ...answers].join(', ')} ${answers.length ? 'are' : 'is'} in Review`);
   } catch (e) {
-    say(`landed, but the move to Review failed (${e.message}): run node kanban/claim.mjs review ${slug}`);
+    const again = `node kanban/claim.mjs review ${slug} --commit ${commit}${answers.length ? ` --answers ${answers.join(' ')}` : ''}`;
+    say(`landed, but the move to Review failed (${e.message}): run ${again}`);
     process.exit(3);
   }
 }

@@ -17,6 +17,7 @@ import os from 'node:os';
 import { execFile, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { stationName, handles, numbered, colourOf, parseClaim, ago, formatClaim } from './station.mjs';
+import { openRejection, addRejection } from './rejections.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..');
@@ -79,6 +80,8 @@ function parseTicket(slug, text) {
     title: heading ? heading[1].trim() : slug,
     status: 'inbox',
     created: fields.created || '',
+    // A rejection no fix has answered (notes/rejection-comments-2026-12-02.md).
+    rejected: openRejection(body),
   };
 }
 
@@ -167,6 +170,7 @@ const S = {
   grab: null,
   moving: null,
   jumping: null,
+  rejecting: null,
   prompt: null,
   filter: '',
   filtering: false,
@@ -460,6 +464,25 @@ function grabOrDrop() {
     moved.status = col;
     placeNear(t.slug, col, at);
   });
+  // A ticket rejected from Review says why, if it's told (notes/rejection-comments-2026-12-02.md).
+  if (from === 'review' && col === 'blocked') S.rejecting = { slug: t.slug, text: '' };
+}
+
+// Enter appends the reason to the ticket, as a dated `## Rejected` section, committed and pushed
+// as an edit is; Esc, or nothing typed, leaves the ticket as it was. The move stands either way.
+function onRejectKey(k) {
+  const r = S.rejecting;
+  if (k === '\r' || k === '\n') {
+    S.rejecting = null;
+    const t = S.tickets.get(r.slug);
+    if (!r.text.trim() || !t || t.missing) return;
+    fs.writeFileSync(t.file, addRejection(fs.readFileSync(t.file, 'utf8'), today(), r.text));
+    keepView(tryRebuild);
+    change(() => {});
+    S.message = `rejected ${r.slug}: reason added`;
+  } else if (k === '\x1b' || k === '\x03') S.rejecting = null;
+  else if (k === '\x7f' || k === '\b') r.text = [...r.text].slice(0, -1).join('');
+  else if (k.length === 1 && k >= ' ') r.text += k;
 }
 
 // A move into Active claims the ticket for this station (unless another holds it); a move out
@@ -852,6 +875,10 @@ function render() {
     lines.push(`${ESC}2m${fit(t ? `${t.title}  (${t.slug})` : '', W)}${ESC}0m`);
   }
   if (S.prompt !== null) lines.push(fit(`New ticket title: ${S.prompt}`, W));
+  else if (S.rejecting) {
+    const hint = '  enter add  esc skip';
+    lines.push(`${fit(`Rejected because: ${S.rejecting.text}█`, Math.max(0, W - hint.length))}${ESC}2m${fit(hint, Math.min(W, hint.length))}${ESC}0m`);
+  }
   else if (S.filtering) {
     const hint = '  enter or / done  esc clear';
     lines.push(`${fit(`Filter: ${S.filter}█`, Math.max(0, W - hint.length))}${ESC}2m${fit(hint, Math.min(W, hint.length))}${ESC}0m`);
@@ -1100,7 +1127,7 @@ function watchBoard(filter) {
 }
 
 function poll() {
-  if (S.grab || S.editing || S.prompt !== null) return;
+  if (S.grab || S.editing || S.prompt !== null || S.rejecting) return;
   enqueue(async () => {
     const moved = await integrate();
     absorb(moved);
@@ -1219,6 +1246,7 @@ function onPeekKey(key, page) {
 
 function onKey(k) {
   if (S.prompt !== null) return onPromptKey(k);
+  if (S.rejecting) return onRejectKey(k);
   if (S.filtering) return onFilterKey(k);
   S.message = '';
   if (S.moving !== null) return onMoveKey(k);
@@ -1272,7 +1300,7 @@ function boardText(filter) {
   for (const c of cols) {
     const m = members(c.slug);
     out += `## ${c.name} (${c.slug === UNFILED ? '' : `${c.slug}, `}${m.length})\n`;
-    for (const s of m) out += `${claimTag(s)?.own ? '*' : '-'} ${S.tickets.get(s).title}  [${s}]${claimTag(s) ? ` [${claimTag(s).handle}]` : ''}\n`;
+    for (const s of m) out += `${claimTag(s)?.own ? '*' : '-'} ${S.tickets.get(s).title}  [${s}]${claimTag(s) ? ` [${claimTag(s).handle}]` : ''}${S.tickets.get(s).rejected ? ' !rejected' : ''}\n`;
     out += '\n';
   }
   return out;
@@ -1285,7 +1313,7 @@ function printBoard(filter) {
 // ---------- main ----------
 
 // Imported (by the tests), the board is its model: keys in, lists out, no screen.
-export { S, reload, onKey, enqueue, onDiskChange, refreshBoard, selected, members, splitPane, boardColumns, claimTag, cardsOf, render };
+export { S, reload, onKey, enqueue, onDiskChange, refreshBoard, selected, members, splitPane, boardColumns, claimTag, cardsOf, render, boardText };
 
 const MAIN = process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url));
 const args = MAIN ? process.argv.slice(2) : [];

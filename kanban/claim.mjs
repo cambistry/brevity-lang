@@ -6,7 +6,10 @@
 //   node kanban/claim.mjs claim <slug>     claim a ticket, moving it to the bottom of Active
 //   node kanban/claim.mjs touch <slug>     record activity on this station's claim
 //   node kanban/claim.mjs release <slug>   remove this station's claim
-//   node kanban/claim.mjs review <slug>    move a landed ticket to Review, its claim removed
+//   node kanban/claim.mjs review <slug> [--commit <c>] [--answers <slug>…]
+//                                          move a landed ticket to Review, its claim removed;
+//                                          its open rejection, and each ticket it answers',
+//                                          answered by <c>, and those moved to Review too
 //   node kanban/claim.mjs list             print the claims
 //
 // Each pulls first and pushes after. A push refused because another station pushed first is
@@ -17,12 +20,14 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { stationName, isAgent, parseClaim, formatClaim } from './station.mjs';
+import { answerRejections } from './rejections.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..');
 const WORKTREE = process.env.KANBAN_WORKTREE || path.join(REPO, '.kanban');
 const CLAIMS = path.join(WORKTREE, 'claims');
 const LISTS = path.join(WORKTREE, 'lists');
+const TICKETS = path.join(WORKTREE, 'tickets');
 const BRANCH = 'kanban';
 const TRIES = 5;
 // A cold full suite (\`npm run test\`, an empty rust cache) took 4m23s on 2026-12-01; and a margin.
@@ -142,19 +147,32 @@ export function release(slug) {
 }
 
 // A landed ticket: to the bottom of Review, out of whichever list held it, its claim removed.
-export function review(slug) {
+// A landed ticket goes to Review. With the landing's `commit`, its open rejection is answered,
+// and so is each rejected ticket it `answers` (notes/rejection-comments-2026-12-02.md), those
+// moved back to Review with it.
+export function review(slug, { commit = null, answers = [] } = {}) {
+  const slugs = [slug, ...answers];
   for (let i = 0; i < TRIES; i++) {
     pull();
-    const touched = [];
+    const touched = new Set();
     for (const status of fs.readdirSync(LISTS).filter(f => !f.startsWith('.'))) {
       const list = readList(status);
-      if (list.includes(slug) && status !== 'review') { writeList(status, list.filter(s => s !== slug)); touched.push(`lists/${status}`); }
+      if (status !== 'review' && list.some(s => slugs.includes(s))) { writeList(status, list.filter(s => !slugs.includes(s))); touched.add(`lists/${status}`); }
     }
     const list = readList('review');
-    if (!list.includes(slug)) writeList('review', [...list, slug]);
+    writeList('review', [...list, ...slugs.filter(s => !list.includes(s))]);
+    if (commit) {
+      for (const s of slugs) {
+        const file = path.join(TICKETS, `${s}.md`);
+        if (!fs.existsSync(file)) continue;
+        const text = fs.readFileSync(file, 'utf8');
+        const answered = answerRejections(text, `${commit} (${slug})`);
+        if (answered !== text) { fs.writeFileSync(file, answered); touched.add(`tickets/${s}.md`); }
+      }
+    }
     const held = fs.existsSync(path.join(CLAIMS, slug));
     if (held) fs.rmSync(path.join(CLAIMS, slug));
-    if (commitAndPush(`review: ${slug}`, ['lists/review', ...touched, ...(held ? [`claims/${slug}`] : [])])) return;
+    if (commitAndPush(`review: ${slugs.join(' ')}`, ['lists/review', ...touched, ...(held ? [`claims/${slug}`] : [])])) return;
   }
   throw new Error(`kanban: could not push ${slug} to Review after ${TRIES} tries`);
 }
@@ -229,7 +247,16 @@ export function releaseLease(slug, { board = WORKTREE } = {}) {
 
 const MAIN = process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url));
 if (MAIN) {
-  const [cmd, slug] = process.argv.slice(2);
+  const [cmd, slug, ...rest] = process.argv.slice(2);
+  // A flag's values, after the slug: the words up to the next flag.
+  const flag = (name) => {
+    const i = rest.indexOf(name);
+    if (i < 0) return [];
+    const end = rest.findIndex((a, j) => j > i && a.startsWith('--'));
+    return rest.slice(i + 1, end < 0 ? undefined : end);
+  };
+  const commitArg = flag('--commit')[0] ?? null;
+  const answersArg = flag('--answers');
   try {
     if (cmd === 'next') {
       const s = next();
@@ -240,7 +267,7 @@ if (MAIN) {
       if (!r.ok) { console.error(`kanban: ${slug} is claimed by ${r.by}`); process.exit(2); }
     } else if (cmd === 'touch' && slug) touch(slug);
     else if (cmd === 'release' && slug) release(slug);
-    else if (cmd === 'review' && slug) review(slug);
+    else if (cmd === 'review' && slug) review(slug, { commit: commitArg, answers: answersArg });
     else if (cmd === 'list') {
       pull();
       for (const s of fs.existsSync(CLAIMS) ? fs.readdirSync(CLAIMS).filter(f => !f.startsWith('.')).sort() : []) {
@@ -248,7 +275,7 @@ if (MAIN) {
         if (c) console.log(`${s}  ${c.station}${c.agent ? ' (agent)' : ''}  since ${c.since}  last ${c.last}`);
       }
     } else {
-      console.error('usage: claim.mjs next | claim <slug> | touch <slug> | release <slug> | review <slug> | list');
+      console.error('usage: claim.mjs next | claim <slug> | touch <slug> | release <slug> | review <slug> [--commit <c>] [--answers <slug>…] | list');
       process.exit(64);
     }
   } catch (e) {

@@ -69,7 +69,9 @@ Run `npm run board`.
 
 Each change the board makes (a drop, a new, edited or deleted ticket) commits `lists/` and `tickets/` on `kanban` and pushes them. While open, the board fetches every 15 s (`KANBAN_POLL` seconds) and rebases onto other machines' changes. The lists decide the columns, and a drop moves no file: a move shows on other machines as soon as `kanban` syncs. A list line whose ticket file isn't here yet shows as a card that says so, and keeps its place. The board watches `tickets/` and `lists/`. A ticket no list holds is unfiled: it shows in a `(unfiled)` column at the far right, there only while one is, newest first. That column has no list file, and the board never files a ticket itself: a drop into a column does, and no card can be carried back into it. A list line written as a path (`kanban/tickets/<slug>.md`, `kanban/finished/<slug>.md`) reads as its slug and is written back as one.
 
-`npm run board -- --print [status…]` prints the board as text.
+- A card moved from Review to Blocked asks `Rejected because:` on the status line. Enter appends the reason to the ticket as a dated `## Rejected` section, committed and pushed with it; Esc skips it. The move stands either way. A longer reason, or a note on any ticket, is written with `e`.
+
+`npm run board -- --print [status…]` prints the board as text; a ticket with a rejection no fix has answered ends `!rejected`.
 
 ## Stations working the queue together
 
@@ -82,7 +84,8 @@ node kanban/claim.mjs next             claim the top Queued ticket no one claims
 node kanban/claim.mjs claim <slug>     claim a ticket, moving it to the bottom of Active
 node kanban/claim.mjs touch <slug>     record activity on this station's claim
 node kanban/claim.mjs release <slug>   remove this station's claim
-node kanban/claim.mjs review <slug>    move a landed ticket to Review, its claim removed
+node kanban/claim.mjs review <slug> [--commit <c>] [--answers <slug>…]
+                                       move a landed ticket to Review, its claim removed
 node kanban/claim.mjs list             print the claims
 ```
 
@@ -93,9 +96,9 @@ Each pulls first and pushes after, and the push decides every race: a station wh
 **Landing,** from the main checkout:
 
 ```
-node kanban/land.mjs <slug> --message <file> [--test "<command>"]
+node kanban/land.mjs <slug> --message <file> [--test "<command>"] [--answers <slug>…]
 ```
 
-It brings `main` up to `origin/main`, rebases `t/<slug>` onto it, runs the test command in `.worktrees/<slug>` (default `npm run test`), squashes the branch onto the commit it was rebased on with the slug appended to `kanban/landed`, fast-forwards `main` and pushes it. A push refused because another station landed first puts `main` back and tries again; the tests rerun only when what `main` gained touches more than `kanban/landed`, `notes/`, `memory/` and top-level `*.md`. Then it removes the worktree and branch and moves the ticket to Review, its claim removed. It never touches uncommitted edits in the main checkout: if they overlap, it stops.
+It brings `main` up to `origin/main`, rebases `t/<slug>` onto it, runs the test command in `.worktrees/<slug>` (default `npm run test`), squashes the branch onto the commit it was rebased on with the slug appended to `kanban/landed`, fast-forwards `main` and pushes it. A push refused because another station landed first puts `main` back and tries again; the tests rerun only when what `main` gained touches more than `kanban/landed`, `notes/`, `memory/` and top-level `*.md`. Then it removes the worktree and branch and moves the ticket to Review, its claim removed. A rejection the ticket holds is answered: `Answered by <commit> (<slug>).` closes its open `## Rejected` section. A fix filed as its own ticket names the rejected one with `--answers <slug>`, which answers that ticket's rejection too and moves it back to Review with the fix. It never touches uncommitted edits in the main checkout: if they overlap, it stops.
 
 **One station lands at a time.** Before it rebases, it takes the landing lease: `landing` on the `kanban` branch, the station, the ticket, and when the lease lapses. It holds the lease through the push and gives it back after, landed or not, so no station runs the suite twice for one landing. A station that finds another's lease waits its turn (`waiting for the landing lease: …`), looking again every `KANBAN_LEASE_POLL` seconds (default 15); a pull that fails meanwhile (the board app fetching at the same moment) is tried again at the next look, and only five in a row stop the landing. A lease past its time, from a station gone quiet, has lapsed and is taken. Its time is `KANBAN_LEASE_MINUTES` (default 7: a cold full suite, and a margin).

@@ -127,3 +127,46 @@ describe('a claim\'s life', () => {
     expect(r.stderr).toBe('kanban: x is claimed by alpha, not beta\n');
   });
 });
+
+// A landed ticket's open rejection is answered by its commit; so is that of each rejected
+// ticket the landing answers, which goes back to Review with it
+// (notes/rejection-comments-2026-12-02.md). Each case rejects a ticket on origin first, as the
+// board does: its line in Blocked, its reason in the ticket.
+describe('review answers rejections', () => {
+  const rejected = '---\ncreated: 2026-12-01\n---\n# y\n\n## Rejected 2026-12-02\n\nwrong column\n';
+  beforeEach(() => {
+    const a = station('alpha');
+    fs.writeFileSync(path.join(a, 'tickets', 'y.md'), rejected);
+    fs.writeFileSync(path.join(a, 'lists', 'queued'), 'x\nz\n');
+    fs.writeFileSync(path.join(a, 'lists', 'blocked'), 'y\n');
+    git(a, 'add', '-A');
+    git(a, 'commit', '-qm', 'reject y');
+    git(a, 'push', '-q', 'origin', 'kanban');
+  });
+  const ticketOn = (name, slug) => {
+    git(station(name), 'pull', '-q', '--rebase', 'origin', 'kanban');
+    return fs.readFileSync(path.join(station(name), 'tickets', `${slug}.md`), 'utf8');
+  };
+
+  it('a ticket reopened and landed again answers its own', () => {
+    expect(run('beta', 'review', 'y', '--commit', 'abc1234').status).toBe(0);
+    expect(ticketOn('alpha', 'y')).toBe(`${rejected}\nAnswered by abc1234 (y).\n`);
+    expect(lines('alpha', 'lists/review')).toEqual(['y']);
+    expect(lines('alpha', 'lists/blocked')).toEqual([]);
+  });
+
+  it('a fix --answers the ticket it fixes, which goes back to Review with it', () => {
+    expect(run('beta', 'review', 'x', '--commit', 'abc1234', '--answers', 'y').status).toBe(0);
+    expect(ticketOn('alpha', 'y')).toBe(`${rejected}\nAnswered by abc1234 (x).\n`);
+    expect(ticketOn('alpha', 'x')).toBe('---\ncreated: 2026-12-01\n---\n# x\n');
+    expect(lines('alpha', 'lists/review')).toEqual(['x', 'y']);
+    expect(lines('alpha', 'lists/blocked')).toEqual([]);
+    expect(lines('alpha', 'lists/queued')).toEqual(['z']);
+  });
+
+  it('an answered rejection is answered once', () => {
+    run('beta', 'review', 'y', '--commit', 'abc1234');
+    run('beta', 'review', 'y', '--commit', 'def5678');
+    expect(ticketOn('alpha', 'y')).toBe(`${rejected}\nAnswered by abc1234 (y).\n`);
+  });
+});
