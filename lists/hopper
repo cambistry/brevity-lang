@@ -18,5 +18,4 @@ spelled-out-constructor-returns-an-actor-literal
 opre-op-chains-args1-op1-args2-op2
 opre-subops-object-elements-in-op
 preamble-tree-shaking
-optimisation-flatten-single-construction-classes-on-rust
 an-actor-s-entry-key-of-another-type
