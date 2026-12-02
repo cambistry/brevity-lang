@@ -76,6 +76,16 @@ describe('the board\'s lists', () => {
     writeFileSync(join(lists, 'inbox'), '');
   });
 
+  it('remove takes a card out of every list that holds it', async () => {
+    writeFileSync(join(lists, 'inbox'), 'alpha\nbeta\n');
+    writeFileSync(join(lists, 'todo'), 'beta\ngamma\n');
+    expect(await host.send(main, { id: '1', op: [['beta'], 'remove!'], ty: [['Text']], to: './lists', from: 'c' }))
+      .toEqual({ id: '1', re: ['#<:>'], ty: ['*'], to: 'c' });
+    expect([readFileSync(join(lists, 'inbox'), 'utf8'), readFileSync(join(lists, 'todo'), 'utf8')]).toEqual(['alpha\n', 'gamma\n']);
+    writeFileSync(join(lists, 'inbox'), '');
+    writeFileSync(join(lists, 'todo'), 'delta\ngamma\n');
+  });
+
   it('reads the columns file\'s lines, its comments and blanks dropped', async () => {
     expect(await host.send(main, { id: '1', op: 'columns', to: './lists', from: 'c' }))
       .toEqual({ id: '1', re: [['inbox   Inbox', 'todo    To Do']], ty: ['List[Text]'], to: 'c' });

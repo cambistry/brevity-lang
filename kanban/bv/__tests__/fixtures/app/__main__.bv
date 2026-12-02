@@ -14,3 +14,8 @@ use Process = "../../../process"
   Process.exit(:code)...
   return done: true
 }
+
+@run! = (command: Text, input: Text) {
+  c Integer = Process.run!(:command, :input)
+  return c
+}

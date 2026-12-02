@@ -99,4 +99,10 @@ describe('the board\'s tickets', () => {
     expect(await host.send(main, { id: '1', op: [['delta'], 'find'], ty: [['Text']], to: './tickets', from: 'c' }))
       .toEqual({ id: '1', re: [[{ slug: 'delta', title: 'Delta', created: '' }]], ty: [':Ticket'], to: 'c' });
   });
+
+  it('delete removes a ticket\'s file', async () => {
+    expect(await host.send(main, { id: '1', op: [['delta'], 'delete!'], ty: [['Text']], to: './tickets', from: 'c' }))
+      .toEqual({ id: '1', re: ['ok'], ty: ['Text'], to: 'c' });
+    expect(existsSync(join(tickets, 'delta.md'))).toBe(false);
+  });
 });

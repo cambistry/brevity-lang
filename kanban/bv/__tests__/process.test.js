@@ -8,7 +8,10 @@ const root = join(dirname(fileURLToPath(import.meta.url)), 'fixtures');
 const exits = [];
 const handlers = {};
 const proc = { env: { HOME: '/home/ada' }, on: (signal, fn) => { handlers[signal] = fn; }, exit: (code) => { exits.push(code); } };
-const host = await start([appOf('app', { root })], { process: proc });
+// Commands run here go to a stand-in: it records each, and exits 0 but for `false`.
+const ran = [];
+const spawn = (command, opts) => { ran.push({ command, input: opts.input }); return { status: command === 'false' ? 1 : 0 }; };
+const host = await start([appOf('app', { root })], { process: proc, spawn });
 const [app] = host.roots;
 
 describe('process', () => {
@@ -25,6 +28,14 @@ describe('process', () => {
   it('today is the local date', async () => {
     expect(await host.send(app, { id: '3', op: 'today', from: 'c' }))
       .toEqual({ id: '3', re: [expect.stringMatching(/^\d{4}-\d\d-\d\d$/)], ty: ['Text'], to: 'c' });
+  });
+
+  it('run runs a command with its input on stdin, and replies its exit code', async () => {
+    expect(await host.send(app, { id: '5', op: [[{ command: 'pbcopy', input: 'A title' }], 'run!'], ty: [[{ command: 'Text', input: 'Text' }]], from: 'c' }))
+      .toEqual({ id: '5', re: [0n], ty: ['Integer'], to: 'c' });
+    expect(await host.send(app, { id: '6', op: [[{ command: 'false', input: '' }], 'run!'], ty: [[{ command: 'Text', input: 'Text' }]], from: 'c' }))
+      .toEqual({ id: '6', re: [1n], ty: ['Integer'], to: 'c' });
+    expect(ran).toEqual([{ command: 'pbcopy', input: 'A title' }, { command: 'false', input: '' }]);
   });
 
   it('exit ends the process with its code', async () => {

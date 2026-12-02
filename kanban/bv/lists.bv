@@ -51,6 +51,16 @@ drop! = (status Text, card Text) {
   if List.contains(held, card) { lists[status] <- Lines.from(left) }
 }
 
+\ A card out of every list that holds it.
+@remove! = (card Text) {
+  ns List[Text] = lists.names
+  i *Integer = 0
+  repeat while i < List.size(ns) {
+    drop!(List.at(ns, i), card)
+    i <- i + 1
+  }
+}
+
 \ A card out of every list that holds it, and into a status's list at a row of it.
 @place! = (card Text, status Text, at Integer) {
   ns List[Text] = lists.names

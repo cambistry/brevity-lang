@@ -5,12 +5,14 @@
 //   use Process = "./process"
 //   home = Process.env(name: "HOME", fallback: "")
 //   Process.exit(code: 0)...
+//   code = Process.run!(command: "pbcopy", input: title)   // its exit code; -1 if it can't run
 
 export const document = {
   public: {
     env: [{ args: [{ name: 'Text', fallback: 'Text' }], re: ['Text'], writes: false }],
     today: [{ re: ['Text'], writes: false }],
     'exit.': [{ args: [{ code: 'Integer' }], writes: true }],
+    'run!': [{ args: [{ command: 'Text', input: 'Text' }], re: ['Integer'], writes: true }],
   },
 };
 
@@ -31,6 +33,11 @@ function create(binding) {
     },
     today: (msg) => reply(msg, [today()], ['Text']),
     'exit.': (_msg, [{ code }]) => proc.exit(Number(code)),
+    // A command run through the shell, the input on its stdin.
+    'run!': (msg, [{ command, input }]) => {
+      const r = binding.spawn(command, { input, shell: true, encoding: 'utf8' });
+      reply(msg, [BigInt(r.status ?? -1)], ['Integer']);
+    },
   };
   return {
     receive(msg) {

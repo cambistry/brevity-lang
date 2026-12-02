@@ -43,6 +43,12 @@ arrange! = {
   @changes <- @changes + 1
 }
 
+\ A card out of every column.
+@remove! = (card Text) {
+  Lists.remove!(card)
+  arrange!()
+}
+
 \ Moves a card to a column, at a row of it.
 @place! = (card Text, to Text, at Integer) {
   Lists.place!(card, to, at)

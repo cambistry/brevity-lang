@@ -99,6 +99,49 @@ reload! = (ns List[Text]) {
   return r
 }
 
+\ A slug from a title: lower case, each run of anything but a letter or digit a dash, none at
+\ either end, cut to 60 at a word; "untitled" for none.
+slugify = (title Text) -> {
+  s *Text = Text.replace(Text.lower(title), /[^a-z0-9]+/, "-")
+  repeat while Text.starts_with(s, "-") {
+    s <- Text.from(s, 1)
+  }
+  repeat while Text.ends_with(s, "-") {
+    s <- Text.take(s, Text.size(s) - 1)
+  }
+  if Text.size(s) > 60 {
+    cut Text = Text.take(s, 60)
+    back Integer = Text.index_of(Text.reverse(cut), "-")
+    s <- if back < 0 { cut } else { Text.take(cut, 59 - back) }
+  }
+  if s == "" { "untitled" } else { s }
+}
+
+\ A new ticket from its title, its slug the title's, or that with `-2`, `-3`, … when it's taken:
+\ the slug it has.
+@make! = (title Text, status Text, created Text) {
+  from Text = slugify(title)
+  slug *Text = from
+  n *Integer = 2
+  r *Text = "conflict"
+  repeat while r == "conflict" {
+    tried Text = @create!(slug, title, status, created)
+    r <- tried
+    if r == "conflict" {
+      slug <- "#{from}-#{n}"
+      n <- n + 1
+    }
+  }
+  return slug
+}
+
+\ A ticket's file, deleted: "ok", or "conflict" when it changed since it was read here.
+@delete! = (slug Text) {
+  text, version = tickets[fileOf(slug)].read()
+  r Text = tickets[fileOf(slug)].delete!(if: version)
+  return r
+}
+
 @body = (slug Text) {
   b Text = tickets[fileOf(slug)].body
   return b

@@ -1,5 +1,5 @@
 import { EventEmitter } from 'events';
-import { cpSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'fs';
+import { cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, writeFileSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
@@ -28,8 +28,10 @@ const written = [];
 const stdin = Object.assign(new EventEmitter(), { setRawMode() {}, resume() {}, pause() {}, setEncoding() {} });
 const stdout = Object.assign(new EventEmitter(), { columns: 90, rows: 9, write: (s) => { written.push(s); return true; } });
 const exits = [];
+// The commands it runs, recorded: a stand-in that exits 0.
+const ran = [];
 const proc = { env: { TERM_PROGRAM: 'iTerm.app' }, stdin, stdout, on() {}, exit: (code) => { exits.push(code); } };
-const host = await start([appOf('kanban/bv', { root })], { process: proc, spawn: () => ({ status: 0 }) });
+const host = await start([appOf('kanban/bv', { root })], { process: proc, spawn: (command, opts) => { ran.push({ command, input: opts.input }); return { status: 0 }; } });
 
 // The screen after the next paint, its trailing spaces dropped.
 const screen = async () => {
@@ -73,7 +75,7 @@ describe('the board\'s view', () => {
       '- gamma  (not found here: no ticket file in',
       '  this checkout)',
       'Alpha is a ticket with quite a long title that needs wrapping onto a second line and more…',
-      'arrows move  space grab  m move to  enter view  / filter  f split  q quit',
+      'arrows move  space grab  m move to  enter view  / filter  f split  d delete  c copy  n ne…',
     ]);
   });
 
@@ -87,7 +89,7 @@ describe('the board\'s view', () => {
       '- gamma  (not found here: no ticket file in',
       '  this checkout)',
       'Beta  (beta)',
-      'arrows move  space grab  m move to  enter view  / filter  f split  q quit',
+      'arrows move  space grab  m move to  enter view  / filter  f split  d delete  c copy  n ne…',
     ]);
     expect((await key('j'))[0]).toBe('« Inbox 3 / 3                               »    To Do 1                                  ›');
     expect((await key('j'))[0]).toBe('« Inbox 1 / 3                               »    To Do 1                                  ›');
@@ -204,7 +206,7 @@ describe('the board\'s view', () => {
       '- gamma  (not found here: no ticket file in',
       '  this checkout)',
       'Alpha is a ticket with quite a long title that needs wrapping onto a second line and more…',
-      'arrows move  space grab  m move to  enter view  / filter  f split  q quit',
+      'arrows move  space grab  m move to  enter view  / filter  f split  d delete  c copy  n ne…',
     ]);
   });
 
@@ -286,12 +288,12 @@ describe('the board\'s view', () => {
   });
 
   it('esc closes it, on the card it reached; f turns the split pane on and off', async () => {
-    expect((await key('\x1b')).slice(7)).toEqual(['Delta  (delta)', 'arrows move  space grab  m move to  enter view  / filter  f split  q quit']);
+    expect((await key('\x1b')).slice(7)).toEqual(['Delta  (delta)', 'arrows move  space grab  m move to  enter view  / filter  f split  d delete  c copy  n ne…']);
     expect((await key('f')).slice(7)).toEqual([
       '──────────────────────────────────────────────────────────────────────────────────────────',
       ' Delta · delta.md',
     ]);
-    expect((await key('f')).slice(7)).toEqual(['Delta  (delta)', 'arrows move  space grab  m move to  enter view  / filter  f split  q quit']);
+    expect((await key('f')).slice(7)).toEqual(['Delta  (delta)', 'arrows move  space grab  m move to  enter view  / filter  f split  d delete  c copy  n ne…']);
   });
 
   it('/ starts a filter: typing narrows every column as it goes, the cursor staying on its card while that matches', async () => {
@@ -323,7 +325,7 @@ describe('the board\'s view', () => {
   });
 
   it('enter keeps the filter; esc then clears it, the cursor on its card', async () => {
-    expect((await key('\r'))[8]).toBe('filter "ga m"  / change  esc clear  arrows move  space grab  enter view  q quit');
+    expect((await key('\r'))[8]).toBe('filter "ga m"  / change  esc clear  arrows move  space grab  enter view  d delete  q quit');
     expect((await key('\x1b')).slice(0, 5)).toEqual([
       ' Inbox 3                                      « To Do 2 / 2                              ›»',
       '───────────────────────────────────────────   ───────────────────────────────────────────',
@@ -352,6 +354,46 @@ describe('the board\'s view', () => {
       '«- Delta                                    »',
       '- Beta',
     ]);
+  });
+
+  it('n makes a ticket from a title, at the top of the cursor\'s column, its slug the title\'s, numbered when that\'s taken', async () => {
+    expect((await key('n'))[8]).toBe('New ticket title:');
+    for (const c of 'Delta!') await key(c);
+    expect((await key(' '))[8]).toBe('New ticket title: Delta!');
+    const lines = await key('\r');
+    expect(lines.slice(0, 3)).toEqual([
+      '« Inbox 1 / 5                               »    To Do 1                                  ›',
+      '───────────────────────────────────────────   ───────────────────────────────────────────',
+      '«- Delta!                                   »   - omega  (not found here: no ticket file in',
+    ]);
+    expect(lines.slice(7)).toEqual(['Delta!  (delta-2)', 'created delta-2.md']);
+    const d = new Date();
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    expect(readFileSync(join(tickets, 'delta-2.md'), 'utf8')).toBe(`---\ncreated: ${today}\nstatus: inbox\n---\n# Delta!\n`);
+    expect(readFileSync(join(lists, 'inbox'), 'utf8')).toBe('delta-2\nalpha\ndelta\nbeta\ngamma\n');
+  });
+
+  it('d deletes the ticket under the cursor after a y, its file and its card; any other key keeps it', async () => {
+    expect((await key('d'))[8]).toBe('Delete delta-2.md? (y/n)');
+    expect((await key('x'))[8]).toBe('arrows move  space grab  m move to  enter view  / filter  f split  d delete  c copy  n ne…');
+    expect(existsSync(join(tickets, 'delta-2.md'))).toBe(true);
+    await key('d');
+    expect((await key('y')).slice(7)).toEqual([
+      'Alpha is a ticket with quite a long title that needs wrapping onto a second line and more…',
+      'deleted delta-2.md',
+    ]);
+    expect(existsSync(join(tickets, 'delta-2.md'))).toBe(false);
+    expect(readFileSync(join(lists, 'inbox'), 'utf8')).toBe('alpha\ndelta\nbeta\ngamma\n');
+  });
+
+  it('c copies the title under the cursor; r reads the board again; esc leaves a new title untyped', async () => {
+    expect((await key('c'))[8]).toBe('title copied');
+    expect(ran).toEqual([{ command: 'pbcopy', input: 'Alpha is a ticket with quite a long title that needs wrapping onto a second line and more' }]);
+    expect((await key('r'))[8]).toBe('board read again');
+    await key('n');
+    await key('a');
+    expect((await key('\x1b'))[8]).toBe('arrows move  space grab  m move to  enter view  / filter  f split  d delete  c copy  n ne…');
+    expect(readdirSync(tickets).sort()).toEqual(['alpha.md', 'beta.md', 'delta.md']);
   });
 
   it('q leaves: the terminal given back, the process ended', async () => {

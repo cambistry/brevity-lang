@@ -34,6 +34,11 @@ peeking *Text = ""
 peekTop *Integer = 0
 \ The selected ticket shown below the board, in its last quarter.
 split *Boolean = true
+\ `n`: a new ticket's title, as it's typed (prompting), and `d`: the ticket whose deletion is asked
+\ ("" for none).
+prompting *Boolean = false
+prompt *Text = ""
+confirming *Text = ""
 \ The filter: the words a card shown matches, and whether they're being typed.
 filter *Text = ""
 filtering *Boolean = false
@@ -288,7 +293,11 @@ paintBoard! = {
 \ The last line: what's being typed, what went wrong, or the keys there are.
 keysLine = () -> {
   dim = (t Text) -> "\u{1b}[2m#{t}\u{1b}[0m"
-  if filtering {
+  if prompting {
+    fit("New ticket title: #{prompt}", width)
+  } else if confirming != "" {
+    fit("Delete #{confirming}.md? (y/n)", width)
+  } else if filtering {
     hint Text = "  enter or / done  esc clear"
     "#{fit("Filter: #{filter}█", Math.max(0, width - Text.size(hint)))}#{dim(fit(hint, Math.min(width, Text.size(hint))))}"
   } else if picking {
@@ -301,9 +310,9 @@ keysLine = () -> {
   } else if grabbed != "" {
     dim(fit("arrows carry  enter/space drop  esc cancel", width))
   } else if filter != "" {
-    dim(fit("filter \"#{filter}\"  / change  esc clear  arrows move  space grab  enter view  q quit", width))
+    dim(fit("filter \"#{filter}\"  / change  esc clear  arrows move  space grab  enter view  d delete  q quit", width))
   } else {
-    dim(fit("arrows move  space grab  m move to  enter view  / filter  f #{if split { "full" } else { "split" }}  q quit", width))
+    dim(fit("arrows move  space grab  m move to  enter view  / filter  f #{if split { "full" } else { "split" }}  d delete  c copy  n new  r reload  q quit", width))
   }
 }
 
@@ -614,6 +623,58 @@ clearFilter! = {
   if was != "" { focus!(was) }
 }
 
+\ A new ticket from its title: in the cursor's column, at its top, or in Inbox when that column is
+\ no status the columns file names (the board names such a column `?status`).
+make! = (title Text) {
+  here Text = if List.size(board) > 0 { slugAt(col) } else { "inbox" }
+  named Text = if List.size(board) > 0 { nameAt(col) } else { "" }
+  status Text = if here == "(unfiled)" or Text.starts_with(named, "?") { "inbox" } else { here }
+  created Text = Process.today()
+  slug Text = Tickets.make!(title, status, created)
+  Board.place!(slug, status, 0)
+  refresh!()
+  focus!(slug)
+  message <- "created #{slug}.md"
+}
+
+\ Typing a new ticket's title: enter makes it, esc doesn't.
+promptKey! = (k Text) {
+  if k == "enter" {
+    prompting <- false
+    title Text = Text.trim(prompt)
+    if title != "" { make!(title) }
+  }
+  else if k == "esc" or k == "ctrl-c" { prompting <- false }
+  else if k == "backspace" { prompt <- Text.take(prompt, Math.max(0, Text.size(prompt) - 1)) }
+  else if k == "space" { prompt <- "#{prompt} " }
+  else if Text.size(k) == 1 { prompt <- "#{prompt}#{k}" }
+}
+
+\ After `d`: `y` deletes the ticket, its file and its cards; any other key doesn't.
+confirmKey! = (k Text) {
+  slug Text = confirming
+  confirming <- ""
+  if k == "y" or k == "Y" { delete!(slug) }
+}
+
+\ A ticket gone: its file, and its cards from every list.
+delete! = (slug Text) {
+  Tickets.delete!(slug)
+  Board.remove!(slug)
+  refresh!()
+  message <- "deleted #{slug}.md"
+}
+
+\ `c`: the selected ticket's title to the clipboard.
+copy! = {
+  s Text = selected()
+  if s != "" {
+    title Text = titleOf(s)
+    code Integer = Process.run!(command: "pbcopy", input: title)
+    message <- if code == 0 { "title copied" } else { "copy: pbcopy exited #{code}" }
+  }
+}
+
 \ The peek: the arrows walk to the next card, past empty columns, the peek following; the page keys,
 \ home and end scroll it; enter or esc closes it; `q` leaves.
 peekKey! = (k Text) {
@@ -655,6 +716,20 @@ browseKey! = (k Text) {
   }
   if k == "f" { split <- not split }
   if k == "/" { filtering <- true }
+  if k == "n" {
+    clearFilter!()
+    prompting <- true
+    prompt <- ""
+  }
+  if k == "d" {
+    s Text = selected()
+    confirming <- s
+  }
+  if k == "c" { copy!() }
+  if k == "r" {
+    refresh!()
+    message <- "board read again"
+  }
   if k == "esc" { clearFilter!() }
   if k == "m" {
     grab!()
@@ -673,7 +748,7 @@ browseKey! = (k Text) {
 
 key! = (k Text) {
   message <- ""
-  if peeking != "" { peekKey!(k) } else if filtering { filterKey!(k) } else if picking { pickKey!(k) } else if grabbed != "" { carryKey!(k) } else { browseKey!(k) }
+  if prompting { promptKey!(k) } else if confirming != "" { confirmKey!(k) } else if peeking != "" { peekKey!(k) } else if filtering { filterKey!(k) } else if picking { pickKey!(k) } else if grabbed != "" { carryKey!(k) } else { browseKey!(k) }
   paint!()
 }
 
