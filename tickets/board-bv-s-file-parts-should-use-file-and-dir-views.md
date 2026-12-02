@@ -3,6 +3,8 @@ created: 2026-11-27
 ---
 # board.bv's file parts should use `File[C]` and `Dir[C]`
 
+THIS NEEDS REWRITING BASED ON LANGUAGE CHANGES.
+
 `kanban/speculative/board.bv` keeps current with each decision
 (`make-kanban-speculative-board-bv-compile-and-run`). Its file parts still use the 11-25 design:
 `*Map[…] = Dir(…)`, `FrontMatter[…]`, `:file`.
