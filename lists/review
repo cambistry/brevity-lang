@@ -20,3 +20,4 @@ a-call-given-as-a-construction-s-argument-gives-its-value
 rust-can-t-build-an-if-of-null-and-a-value
 consolidate-runtime-test-fixtures-phase-2-hand-merge
 list-find-of-a-list-of-a-type-replies-mistagged
+a-named-destructure-of-a-scalar-compiles
