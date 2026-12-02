@@ -1086,12 +1086,14 @@ function needsJsonWrap(expr) {
 }
 
 function convertBranchExpr(raw, expr, targetType) {
+  // A branch that names a local takes a copy: the local is still read after the \`if\`.
+  if (expr.type === 'Identifier' && /^[A-Za-z_][A-Za-z0-9_]*$/.test(raw) && targetType !== 'Value') return `${raw}.clone()`;
   if (targetType === 'Value' && expr.type === 'IntLiteral') return intToValue(raw);
   if (targetType === 'Value' && needsJsonWrap(expr)) return `json!(${raw})`;
   if (targetType === 'Value') return raw.startsWith('Value::') || raw.startsWith('json!(') || raw.startsWith('bv_val(') ? raw : `bv_val(${raw})`;
   if (targetType === 'String' && expr.type === 'StringLiteral') return `${raw}.to_string()`;
-  // StateVar/RefRead return Value — convert to target type
-  if ((expr.type === 'StateVar' || expr.type === 'RefRead' || (expr.type === 'FunctionCallExpr' && expr.callee?.type === 'Identifier' && G.ctx.actorFnNames.has(expr.callee.name))) && targetType && targetType !== 'Value') {
+  // StateVar/RefRead return Value, as \`a ?? b\` does — convert to target type
+  if ((expr.type === 'StateVar' || expr.type === 'RefRead' || (expr.type === 'BinaryExpr' && expr.op === '??') || (expr.type === 'FunctionCallExpr' && expr.callee?.type === 'Identifier' && G.ctx.actorFnNames.has(expr.callee.name))) && targetType && targetType !== 'Value') {
     const brevityType = (targetType === 'i64' || targetType === INT_TYPE) ? 'Integer' : targetType === 'f64' ? 'Float' : targetType === 'String' ? 'Text' : targetType === 'bool' ? 'Boolean' : null;
     if (brevityType) return convertFromValue(raw, brevityType);
   }

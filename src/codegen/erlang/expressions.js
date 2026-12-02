@@ -439,58 +439,8 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
   }
 
   if (expr.type === 'BinaryExpr') {
-    // Slice 11: `??` falls back from null to the right-hand side. Erlang
-    // represents JSON null as the atom `null`; bind once to avoid double-eval.
     // Each side is a value, a call's reply its one value, as for any operator.
-    if (expr.op === '??') {
-      const lc = genExprScalar(ctx, expr.left, typeEnv, sCtx);
-      const rc = genExprScalar(ctx, expr.right, typeEnv, sCtx);
-      return `(case ${lc} of null -> ${rc}; _Nc -> _Nc end)`;
-    }
-    let left = genExprScalar(ctx, expr.left, typeEnv, sCtx);
-    let right = genExprScalar(ctx, expr.right, typeEnv, sCtx);
-    // Check if this is string concatenation
-    const leftType = exprType(expr.left, typeEnv, ctx);
-    const rightType = exprType(expr.right, typeEnv, ctx);
-    if (expr.op === '+' && (leftType === 'Text' || rightType === 'Text' || leftType === 'Blob' || rightType === 'Blob' || leftType === 'GraphemeText' || rightType === 'GraphemeText')) {
-      // Wrap complex expressions (containing function calls or maps) in parens for Erlang binary syntax
-      const wrapBin = v => (v.includes('(') || v.includes('#')) ? `(${v})` : v;
-      return `<<${wrapBin(left)}/binary, ${wrapBin(right)}/binary>>`;
-    }
-    // List + List → concat (synonym of List.concat). Erlang lists chain via ++.
-    if (expr.op === '+' && leadsWithList(leftType) && leadsWithList(rightType)) {
-      return `(${left} ++ ${right})`;
-    }
-    const isFloatOp = leftType === 'Float' || rightType === 'Float'
-      || expr.left.type === 'FloatLiteral' || expr.right.type === 'FloatLiteral';
-    const isDecOp = leftType === 'Decimal' || rightType === 'Decimal'
-      || expr.left.type === 'DecimalLiteral' || expr.right.type === 'DecimalLiteral';
-    // Float promotion wins: use native Erlang float operators
-    // All operands coerced to float — JSON round-trip may turn 3.0 into integer 3
-    if (isFloatOp) {
-      const coerce = (e, t, code) => {
-        if (e.type === 'FloatLiteral') return code; // already a literal float
-        if (t === 'Decimal' || e.type === 'DecimalLiteral') return `bv_dec_to_float(${code})`;
-        return `bv_to_float(${code})`; // handles both Integer and Float-typed vars that arrived as int from JSON
-      };
-      const lf = coerce(expr.left, leftType, left);
-      const rf = coerce(expr.right, rightType, right);
-      if (expr.op === '**') return `math:pow(${lf}, ${rf})`;
-      if (expr.op === '%') return `bv_float_rem(${lf}, ${rf})`;
-      if (expr.op === '===') return `(${lf} =:= ${rf})`;
-      if (expr.op === '!==') return `(${lf} =/= ${rf})`;
-      if (expr.op === '<=') return `(${lf} =< ${rf})`;
-      return `(${lf} ${expr.op} ${rf})`;
-    }
-    if (isDecOp) return `bv_dec_op(${left}, '${expr.op}', ${right})`;
-    if (leftType === 'Anything' || rightType === 'Anything') return `bv_num_op(${left}, '${expr.op}', ${right})`;
-    if (expr.op === '/') return `bv_div(${left}, ${right})`;
-    if (expr.op === '%') return `(${left} rem ${right})`;
-    if (expr.op === '**') return `bv_pow(${left}, ${right})`;
-    if (expr.op === '===') return `(${left} =:= ${right})`;
-    if (expr.op === '!==') return `(${left} =/= ${right})`;
-    if (expr.op === '<=') return `(${left} =< ${right})`;
-    return `(${left} ${expr.op} ${right})`;
+    return erlBinaryOp(ctx, expr, genExprScalar(ctx, expr.left, typeEnv, sCtx), genExprScalar(ctx, expr.right, typeEnv, sCtx), typeEnv);
   }
 
   if (expr.type === 'IndexExpr') {
@@ -1560,20 +1510,7 @@ function genFunctionLiteral(ctx, expr, typeEnv, sCtx, selfName, outerRenames) {
     if (e.type === 'IntLiteral') return String(e.value);
     if (e.type === 'FloatLiteral') return e.value.toString().includes('.') ? String(e.value) : e.value + '.0';
     if (e.type === 'BoolLiteral') return e.value ? 'true' : 'false';
-    if (e.type === 'BinaryExpr') {
-      const left = genInnerExpr(e.left);
-      const right = genInnerExpr(e.right);
-      const lType = inferType(e.left, typeEnv);
-      const rType = inferType(e.right, typeEnv);
-      const decOp = lType === 'Decimal' || rType === 'Decimal'
-        || e.left.type === 'DecimalLiteral' || e.right.type === 'DecimalLiteral';
-      if (decOp) return `bv_dec_op(${left}, '${e.op}', ${right})`;
-      if (e.op === '/') return `bv_div(${left}, ${right})`;
-      if (e.op === '===') return `(${left} =:= ${right})`;
-      if (e.op === '!==') return `(${left} =/= ${right})`;
-      if (e.op === '<=') return `(${left} =< ${right})`;
-      return `(${left} ${e.op} ${right})`;
-    }
+    if (e.type === 'BinaryExpr') return erlBinaryOp(ctx, e, genInnerExpr(e.left), genInnerExpr(e.right), typeEnv);
     // A class's construction: built as anywhere else, its args generated here.
     if (e.type === 'FunctionCallExpr' && e.callee?.type === 'Identifier' && ctx.actorInfo?.has(e.callee.name) && !innerRenames.has(e.callee.name)) {
       const code = (a) => ({ type: 'ErlCode', code: genInnerExpr(a) });
@@ -1937,6 +1874,56 @@ function genSortByExpr(ctx, expr, typeEnv, sCtx) {
   return `lists:sort(fun(A0_, B0_) -> not is_truthy((fun(A_, B_) -> ${call} end)(B0_, A0_)) end, ${list})`;
 }
 
+// A binary operator on its operands, `left` and `right` already code: in a function's body
+// (genExpr) and in a fun's (genInnerExpr), whose names are renamed.
+function erlBinaryOp(ctx, expr, left, right, typeEnv) {
+  // `??` falls back from null to the right-hand side. Erlang represents JSON null as the
+  // atom `null`; bound once to avoid evaluating it twice.
+  if (expr.op === '??') return `(case ${left} of null -> ${right}; _Nc -> _Nc end)`;
+  // Check if this is string concatenation
+  const leftType = exprType(expr.left, typeEnv, ctx);
+  const rightType = exprType(expr.right, typeEnv, ctx);
+  if (expr.op === '+' && (leftType === 'Text' || rightType === 'Text' || leftType === 'Blob' || rightType === 'Blob' || leftType === 'GraphemeText' || rightType === 'GraphemeText')) {
+    // Wrap complex expressions (containing function calls or maps) in parens for Erlang binary syntax
+    const wrapBin = v => (v.includes('(') || v.includes('#')) ? `(${v})` : v;
+    return `<<${wrapBin(left)}/binary, ${wrapBin(right)}/binary>>`;
+  }
+  // List + List → concat (synonym of List.concat). Erlang lists chain via ++.
+  if (expr.op === '+' && leadsWithList(leftType) && leadsWithList(rightType)) {
+    return `(${left} ++ ${right})`;
+  }
+  const isFloatOp = leftType === 'Float' || rightType === 'Float'
+    || expr.left.type === 'FloatLiteral' || expr.right.type === 'FloatLiteral';
+  const isDecOp = leftType === 'Decimal' || rightType === 'Decimal'
+    || expr.left.type === 'DecimalLiteral' || expr.right.type === 'DecimalLiteral';
+  // Float promotion wins: use native Erlang float operators
+  // All operands coerced to float — JSON round-trip may turn 3.0 into integer 3
+  if (isFloatOp) {
+    const coerce = (e, t, code) => {
+      if (e.type === 'FloatLiteral') return code; // already a literal float
+      if (t === 'Decimal' || e.type === 'DecimalLiteral') return `bv_dec_to_float(${code})`;
+      return `bv_to_float(${code})`; // handles both Integer and Float-typed vars that arrived as int from JSON
+    };
+    const lf = coerce(expr.left, leftType, left);
+    const rf = coerce(expr.right, rightType, right);
+    if (expr.op === '**') return `math:pow(${lf}, ${rf})`;
+    if (expr.op === '%') return `bv_float_rem(${lf}, ${rf})`;
+    if (expr.op === '===') return `(${lf} =:= ${rf})`;
+    if (expr.op === '!==') return `(${lf} =/= ${rf})`;
+    if (expr.op === '<=') return `(${lf} =< ${rf})`;
+    return `(${lf} ${expr.op} ${rf})`;
+  }
+  if (isDecOp) return `bv_dec_op(${left}, '${expr.op}', ${right})`;
+  if (leftType === 'Anything' || rightType === 'Anything') return `bv_num_op(${left}, '${expr.op}', ${right})`;
+  if (expr.op === '/') return `bv_div(${left}, ${right})`;
+  if (expr.op === '%') return `(${left} rem ${right})`;
+  if (expr.op === '**') return `bv_pow(${left}, ${right})`;
+  if (expr.op === '===') return `(${left} =:= ${right})`;
+  if (expr.op === '!==') return `(${left} =/= ${right})`;
+  if (expr.op === '<=') return `(${left} =< ${right})`;
+  return `(${left} ${expr.op} ${right})`;
+}
+
 function genIfExpr(ctx, expr, typeEnv, sCtx) {
   const cond = genExpr(ctx, expr.cond, typeEnv, sCtx);
   const thenCode = genIfBranch(ctx, expr.then, typeEnv, sCtx);
@@ -1992,20 +1979,7 @@ function genIfBlockBody(ctx, body, typeEnv, sCtx) {
     if (e.type === 'FloatLiteral') return e.value.toString().includes('.') ? String(e.value) : e.value + '.0';
     if (e.type === 'BoolLiteral') return e.value ? 'true' : 'false';
     if (e.type === 'NullLiteral') return 'null';
-    if (e.type === 'BinaryExpr') {
-      const left = genInner(e.left);
-      const right = genInner(e.right);
-      const lType = inferType(e.left, typeEnv);
-      const rType = inferType(e.right, typeEnv);
-      const decOp = lType === 'Decimal' || rType === 'Decimal'
-        || e.left.type === 'DecimalLiteral' || e.right.type === 'DecimalLiteral';
-      if (decOp) return `bv_dec_op(${left}, '${e.op}', ${right})`;
-      if (e.op === '/') return `bv_div(${left}, ${right})`;
-      if (e.op === '===') return `(${left} =:= ${right})`;
-      if (e.op === '!==') return `(${left} =/= ${right})`;
-      if (e.op === '<=') return `(${left} =< ${right})`;
-      return `(${left} ${e.op} ${right})`;
-    }
+    if (e.type === 'BinaryExpr') return erlBinaryOp(ctx, e, genInner(e.left), genInner(e.right), typeEnv);
     if (e.type === 'FunctionCallExpr' && e.callee?.type === 'Identifier' && ctx.actorFnNames.has(e.callee.name)) {
       const args = e.args.map(a => genInner(a)).join(', ');
       return `self_send(${erlOp(e.callee.name)}, [${args}])`;

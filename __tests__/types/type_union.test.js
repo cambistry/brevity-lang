@@ -62,6 +62,13 @@ describe('Type | null — runtime behaviour', () => {
       last *Text? = null
       @keep! = (t Text?) { last <- t }
       @last = () -> last
+
+      @branch = (d Text | null, n Integer) {
+        b Text = if d == null { "n" } else { d ?? "x" }
+        c Text = if n > 0 { b + "!" } else { b }
+        m Integer = if n > 0 { n % 3 } else { 0 }
+        return (b, c, m)
+      }
   `;
 
   it('Text | null var holding a Text value replies correctly', async () => {
@@ -90,6 +97,16 @@ describe('Type | null — runtime behaviour', () => {
       { output: { id: 'k2', re: ['#<:>'], ty: ['*'], to: 'c' } },
       { input: { id: '3', op: 'last', from: 'c' } },
       { output: { id: '3', ty: ['null'], re: [null], to: 'c' } },
+    );
+  });
+
+  // An operator in an \`if\` used as a value: \`??\`, a Text \`+\` and \`%\` as anywhere else.
+  it('?? in a branch of an if used as a value', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [['d', 4], 'branch'], ty: [['Text', 'Integer']], from: 'c' } },
+      { output: { id: '1', re: ['d', 'd!', 1], ty: ['Text', 'Text', 'Integer'], to: 'c' } },
+      { input: { id: '2', op: [[null, 0], 'branch'], ty: [['null', 'Integer']], from: 'c' } },
+      { output: { id: '2', re: ['n', 'n', 0], ty: ['Text', 'Text', 'Integer'], to: 'c' } },
     );
   });
 });
