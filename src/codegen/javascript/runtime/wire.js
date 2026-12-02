@@ -17,14 +17,23 @@ export function _bv_to_wire(v, _bv_types) {
   if (typeof tag !== 'string') return v;
   const decl = _bv_types && _bv_types[tag];
   if (!decl) return v;
+  // A field's value in its own wire form: a List as an array, a typed value as its list.
+  const field = (x) => {
+    if (x == null || typeof x !== 'object') return x;
+    if (typeof x.__type === 'string') return _bv_to_wire(x, _bv_types);
+    if (Array.isArray(x) || !('head' in x && 'tail' in x && Object.keys(x).length === 2)) return x;
+    const items = [];
+    for (let l = x; l != null && !Array.isArray(l); l = l.tail) items.push(field(l.head));
+    return items;
+  };
   const named = {};
   for (const f of decl.fields.slice(decl.pos)) {
-    if (v[f] !== undefined) named[f] = v[f];
+    if (v[f] !== undefined) named[f] = field(v[f]);
   }
   const out = [];
   for (const f of decl.fields.slice(0, decl.pos)) {
     if (v[f] === undefined) break;
-    out.push(v[f]);
+    out.push(field(v[f]));
   }
   if (Object.keys(named).length > 0) out.push(named);
   return out;

@@ -1,0 +1,54 @@
+import { expectBehavior } from '../helpers.js';
+
+// A typed value's List field goes on the wire as an array, and comes in as one.
+describe('a typed value\'s List fields on the wire', () => {
+  const script = `
+    type Column(slug: Text, cards: List[Text])
+    type Pair(Text, List[Integer])
+    @named = {
+      xs List[Text] = List.filter(["a", "", "b"]) (x) { x != "" }
+      c Column = Column(slug: "s", cards: xs)
+      return c
+    }
+    @positional = {
+      p Pair = Pair("p", [1, 2])
+      return p
+    }
+    @listed = {
+      cs List[Column] = [Column(slug: "s", cards: ["a"]), Column(slug: "t", cards: [])]
+      return cs
+    }
+    @count = (c Column) {
+      n Integer = List.size(c.cards)
+      return n
+    }
+  `;
+
+  it('a List field of named fields', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'named', from: 'c' } },
+      { output: { id: '1', re: [[{ slug: 's', cards: ['a', 'b'] }]], ty: [':Column'], to: 'c' } },
+    );
+  });
+
+  it('a List field in position', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'positional', from: 'c' } },
+      { output: { id: '1', re: [['p', [1, 2]]], ty: [':Pair'], to: 'c' } },
+    );
+  });
+
+  it('in a List of the type', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'listed', from: 'c' } },
+      { output: { id: '1', re: [[[{ slug: 's', cards: ['a'] }], [{ slug: 't', cards: [] }]]], ty: ['List[Column]'], to: 'c' } },
+    );
+  });
+
+  it('a List field read from an arg', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[[{ slug: 's', cards: ['a', 'b', 'c'] }]], 'count'], ty: [[':Column']], from: 'c' } },
+      { output: { id: '1', re: [3], ty: ['Integer'], to: 'c' } },
+    );
+  });
+});
