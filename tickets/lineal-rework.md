@@ -100,3 +100,14 @@ No function or constructor header syntax or *{} or {} at the beginning of a file
 - **The file's own body** (no header, or a bare `*{}` / `{}` at the start) is unchanged.
 - **kanban/bv:** this ticket adds the arrows there mechanically, nothing else; the other
   station's board.bv work rebases onto it.
+- **The lineal function goes too** (`@get` / `=` / [params / `=`] / body to a blank line; in 118
+  test files). Each is rewritten as params in parens, one per line without commas, then `-->`,
+  the body, and `end#get`:
+  ```
+  @get = (
+    param
+    param
+  ) -->
+    body
+  end#get
+  ```
