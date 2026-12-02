@@ -50,6 +50,23 @@ describe('opre build — errors', () => {
     expect(() => resolveActor('./gone.mjs', { from: join(root, 'exact'), appRoot: join(root, 'exact') }))
       .toThrow("'./gone.mjs' names no actor: no gone.mjs");
   });
+
+  it('a use path without one names a file or a folder that is there', () => {
+    expect(() => resolveActor('./x', { from: join(root, 'lone'), appRoot: join(root, 'lone') }))
+      .toThrow("'./x' names no actor: no x.bv or x.mjs, and no folder x with a main");
+  });
+});
+
+// Without its extension, a path names the one actor of that name: a file in a language
+// opre loads, or a folder's main.
+describe('opre build — a use path without its extension', () => {
+  it('names the one file of that name', () => {
+    expect(resolveActor('./solo', { from: join(root, 'lone'), appRoot: join(root, 'lone') })).toBe(join(root, 'lone', 'solo.bv'));
+  });
+
+  it("names a folder's main", () => {
+    expect(resolveActor('/kit', { from: join(root, 'lone'), appRoot: join(root, 'lone') })).toBe(join(root, 'lone', 'kit', 'main.bv'));
+  });
 });
 
 // With its extension, a path names that file exactly, so actors of one name in several
