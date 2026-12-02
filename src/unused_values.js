@@ -43,7 +43,10 @@ export function warnUnusedValues(ast) {
   const seen = new Set();
   const list = (stmts, { silent }) => {
     stmts.forEach((st, i) => {
-      const unused = (st?.type === 'ImplicitReturn' && (i < stmts.length - 1 || silent)) || st?.type === 'ExprStatement';
+      // A body's last line is its value, as an `ImplicitReturn` or, a call there, as an
+      // `ExprStatement` (src/return_shapes.js withTailReply), unless the body replies nothing.
+      const tail = i === stmts.length - 1 && !silent;
+      const unused = (st?.type === 'ImplicitReturn' || st?.type === 'ExprStatement') && !tail;
       if (!unused || seen.has(st) || !effectFree(st.expr)) return;
       seen.add(st);
       warn(MESSAGE, lineOf(st.expr) ?? st.loc?.line);

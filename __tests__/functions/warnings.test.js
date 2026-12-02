@@ -109,6 +109,36 @@ describe('compiler warnings', () => {
     ]);
   });
 
+  it('none for a body\'s last value, a type\'s construction included', () => {
+    const warnings = [];
+    compileSource(`
+      type T(a: Integer)
+      make = (x Integer) -> {
+        y Integer = x + 1
+        T(a: y)
+      }
+      @g = {
+        t T = make(1)
+        T(a: t.a)
+      }
+    `, { warnings });
+    expect(warnings).toEqual([]);
+  });
+
+  it('a type\'s construction before a body\'s last line', () => {
+    const warnings = [];
+    compileSource(`
+      type T(a: Integer)
+      @g = {
+        T(a: 1)
+        2
+      }
+    `, { warnings });
+    expect(warnings).toEqual([
+      { message: 'a value here does nothing: bind it, return it, or remove it', line: 4 },
+    ]);
+  });
+
   it('none for a call mid-body, run for its effect, or for the reply', () => {
     const warnings = [];
     compileSource(`
