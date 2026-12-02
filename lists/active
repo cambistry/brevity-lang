@@ -1,2 +1,3 @@
 fix-opre-file-sends-text-unescaped
 text-should-normalize-so-slugs-keep-accented-letters
+fix-js-a-typed-binding-from-an-if-skips-its-conversion
