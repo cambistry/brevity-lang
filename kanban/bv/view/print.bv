@@ -1,7 +1,9 @@
-\ The board as text, as `npm run board -- --print` writes it: each column, its name, its status
-\ and how many cards it has, then a line for each card, its title and slug, its claimant's
-\ handle, and `!rejected` while a rejection of it is open; a blank line after each. All of the
-\ columns, or those whose statuses are named. This station's cards have `*` for a bullet.
+====
+The board as text, as `npm run board -- --print` writes it: each column, its name, its status
+and how many cards it has, then a line for each card, its title and slug, its claimant's
+handle, and `!rejected` while a rejection of it is open; a blank line after each. All of the
+columns, or those whose statuses are named. This station's cards have `*` for a bullet.
+====
 use Board = "/model/board"
 use Tickets = "/model/tickets"
 use Claims = "/model/claims"

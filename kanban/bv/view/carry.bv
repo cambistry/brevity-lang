@@ -1,9 +1,13 @@
-\ A carried card: where it goes among the columns as it's carried, and which column a key names.
+====
+A carried card: where it goes among the columns as it's carried, and which column a key names.
+====
 use Board = "/model/board"
 
-\ The columns, with a card out of every one and in the column at `to`, at a row among the cards
-\ that column shows (`among`, all of them or those a filter leaves): before the card shown there,
-\ or after the last one shown, among all of the column's cards.
+----
+The columns, with a card out of every one and in the column at `to`, at a row among the cards
+that column shows (`among`, all of them or those a filter leaves): before the card shown there,
+or after the last one shown, among all of the column's cards.
+----
 @placed = (cols List[Board::Column], card Text, to Integer, row Integer, among List[Text]) -> {
   out *List[Board::Column] = []
   i *Integer = 0
@@ -19,8 +23,10 @@ use Board = "/model/board"
   return out
 }
 
-\ A column's key: the first capital letter of its name (`J` in `reJected`), else its first letter,
-\ in lower case. A key is typed in either case.
+----
+A column's key: the first capital letter of its name (`J` in `reJected`), else its first letter,
+in lower case. A key is typed in either case.
+----
 keyOf = (name Text) -> {
   found *Text = ""
   first *Text = ""
@@ -35,9 +41,11 @@ keyOf = (name Text) -> {
   Text.lower(if found == "" { first } else { found })
 }
 
-\ The column a key names, by its place: the first, left to right, with that key, never the unfiled
-\ one. The same key again (`last`) goes on from the column at `at` to the next with it, and from the
-\ last back to the first. -1 when none has it.
+----
+The column a key names, by its place: the first, left to right, with that key, never the unfiled
+one. The same key again (`last`) goes on from the column at `at` to the next with it, and from the
+last back to the first. -1 when none has it.
+----
 @named = (cols List[Board::Column], k Text, last Text, at Integer) -> {
   q Text = Text.lower(k)
   places *List[Integer] = []
