@@ -1,0 +1,12 @@
+\ Each actor beside this one adds to the tally once, as its body runs.
+use! Loud = "./loud"
+use Quiet = "./quiet"
+use Tally = "./tally"
+
+@count = {
+  n Integer = Tally.total()
+  return n
+}
+@again! = { use! L = "./loud" }
+@inner! = { use! I = "./inner" }
+@expr! = { use!("./expr") }

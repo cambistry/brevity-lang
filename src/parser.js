@@ -2955,7 +2955,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     // `use("source")` is an expression: the dependency the host supplies. Any other
     // `use` reached here is a statement in an inner scope (the file's own are read
     // as declarations, parseActorBodyIn), or a source with no parens.
-    if (peek().type === 'KEYWORD' && peek().value === 'use' && (tokens[pos + 1]?.type !== 'LPAREN' || isUseStatementAt(pos))) {
+    if (peek().type === 'KEYWORD' && peek().value === 'use' && (tokens[afterUse(pos)]?.type !== 'LPAREN' || isUseStatementAt(pos))) {
       const prev = tokens[pos - 1];
       const atStatement = !prev || ['NEWLINE', 'BLOCK_SEP', 'LBRACE'].includes(prev.type);
       const src = tokens[pos + 1];
@@ -5760,7 +5760,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       if (peek().type === 'KEYWORD' && peek().value === 'use' && isUseStatementAt(pos)) {
         // In a class body or a nested actor, it binds that scope (src/validate.js).
         if (actorBodyDepth > 1) constructorBody.push(...parseInnerUse());
-        else parseUse();
+        else constructorBody.push(...parseUse());
         continue;
       }
       // `new = *(params) { … }` in a singleton makes it a class; `new` is reserved
@@ -6508,8 +6508,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   };
 
   // A file-level `use`: each binding is a manifest entry, bound file-wide.
+  // Returns the statements a \`use!\` runs where it stands.
   function parseUse() {
-    parseUseStatement((target, segs, shape, shown) => addUse(lowerUse(target, segs, shape, shown)));
+    return useBangStatements(parseUseStatement((target, segs, shape, shown) => addUse(lowerUse(target, segs, shape, shown))));
   }
 
   // A `use` in an inner scope: its entries join the manifest as `use("…")`'s do,
@@ -6517,20 +6518,29 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   // (src/validate.js). Returns the binding statements.
   function parseInnerUse() {
     const out = [];
-    parseUseStatement((target, segs, shape, shown) => out.push(lowerInnerUse(target, segs, shape, shown)));
-    return out;
+    const sources = parseUseStatement((target, segs, shape, shown) => out.push(lowerInnerUse(target, segs, shape, shown)));
+    return [...out, ...useBangStatements(sources)];
   }
 
   // Parse one `use` statement, handing each binding to `emit`.
-  function parseUseStatement(emit) {
+  // Returns, for a \`use!\`, the sources of the actors it names.
+  function parseUseStatement(bind) {
     const useTok = pos;
+    const bang = useBangAt(pos);
     take(); // use
-    if (USE_END.includes(peek().type)) throw new Error(`'use' takes a binding or names: 'use HTML', 'use Svc = "./svc"'`);
+    if (bang) take(); // !
+    const sources = [];
+    const emit = (target, segs, shape, shown) => {
+      if (bang && !sources.includes(segs[0])) sources.push(segs[0]);
+      bind(target, segs, shape, shown);
+    };
+    const kw = bang ? 'use!' : 'use';
+    if (USE_END.includes(peek().type)) throw new Error(`'${kw}' takes a binding or names: '${kw} HTML', '${kw} Svc = "./svc"'`);
     const { eq, end } = scanUse(pos);
-    const shown = () => `use ${showTokens(useTok + 1, end)}`;
+    const shown = () => `${kw} ${showTokens(useTok + (bang ? 2 : 1), end)}`;
     if (eq === null) {
       parseUseShorthands(end, emit);
-      return;
+      return sources;
     }
     const target = parseUseTarget(eq, shown);
     expect('EQUALS');
@@ -6542,6 +6552,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     }
     if (pos < end) throw new Error(`Unexpected ${peek().type} '${peek().value ?? tokText(peek())}' after the source in '${shown()}'`);
     emit(target, segs, shape, shown);
+    return sources;
   }
 
   // `use HTML, HTML::div, "/service"::Widget` — each binds its last segment.
@@ -6573,12 +6584,26 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   // An inner `use` of a load-time value (`use n Integer = limit`), resolved like
   // a `use("…")` once the file's entries are known (resolveUseValues).
   const useValues = [];
-  // `use (` at `k` opens a statement when its parens hold a destructure followed
+  // \`use!\` is \`use\` that also brings the actor into existence: a \`!\` glued to \`use\`
+  // (notes/a-file-actor-exists-from-its-first-message-2026-12-02.md).
+  function useBangAt(k) { return tokens[k + 1]?.type === 'BANG' && tokens[k + 1].start === tokens[k].start + 3; }
+  // The token after \`use\` or \`use!\` at \`k\`.
+  function afterUse(k) { return useBangAt(k) ? k + 2 : k + 1; }
+  // The statements a \`use!\` runs where it stands: one \`$use\` per actor it names, each a
+  // \`use("…")\` of its source, resolved to its entry as one is.
+  function useBangStatements(sources) {
+    return sources.map(source => {
+      const dep = { type: 'UseExpr', source };
+      useExprs.push(dep);
+      return AST.exprStatement({ type: 'UseBang', dep });
+    });
+  }
+  // \`use (\` at \`k\` opens a statement when its parens hold a destructure followed
   // by `=` (`use (:div) = HTML`), and an expression otherwise.
   function isUseStatementAt(k) {
-    if (tokens[k + 1]?.type !== 'LPAREN') return true;
+    if (tokens[afterUse(k)]?.type !== 'LPAREN') return true;
     let depth = 0;
-    let j = k + 1;
+    let j = afterUse(k);
     for (; j < tokens.length; j++) {
       const t = tokens[j].type;
       if (t === 'LPAREN') depth++;
@@ -6588,7 +6613,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     return tokens[j + 1]?.type === 'EQUALS' || tokens[j + 1]?.type === 'COMMA';
   }
   function parseUseExpr() {
+    const bang = useBangAt(pos);
     take(); // use
+    if (bang) take(); // !
     consume(); // (
     const t = peek();
     const oneSource = `'use(…)' takes one source, a string: 'use("HTML")'`;
@@ -6623,7 +6650,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     }
     const node = { type: 'UseExpr', source, ...(shape && { shape }) };
     useExprs.push(node);
-    return node;
+    // \`use!("…")\` brings the actor into existence where it's evaluated, and is its value.
+    return bang ? { type: 'UseBang', dep: node } : node;
   }
   // A claim's fields on an entry: an interface, a constructor profile.
   const claimOf = (s) => ({

@@ -66,6 +66,11 @@ Registry.add(use!("./plugin"))
   actor; later runs do nothing.
 - Otherwise it is `use`: the same sources, binding, hoisted manifest entry and `as`
   (`use-as-binding-2026-11-18.md`).
+- On the wire it is a one-way `{ op: '$use', to: <address> }`: no id, no reply. The host creates
+  the actor if it doesn't exist, and delivers the message to no one; the actor never sees it. A
+  host service, which always exists, ignores it.
+- A function holding one writes: bringing an actor into existence runs its body. It is named
+  `!` or `.`, as for any write.
 
 ### Why
 

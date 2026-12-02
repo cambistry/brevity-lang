@@ -296,6 +296,11 @@ export function erlFrom(ctx) {
 }
 
 function genExprBody(ctx, expr, typeEnv, sCtx) {
+  // \`use!\`: a one-way \`$use\` brings the actor into existence, and the expression is the
+  // dependency (notes/a-file-actor-exists-from-its-first-message-2026-12-02.md).
+  if (expr?.type === 'UseBang') {
+    return `begin io:put_chars([json_encode(#{<<"op">> => <<"$use">>, <<"to">> => ${erlString(ctx.depAddress(expr.dep.name))}}), $\\n]), ${genExpr(ctx, expr.dep, typeEnv, sCtx)} end`;
+  }
   // Code already generated in an inner scope (a lambda's args to a construction).
   if (expr?.type === 'ErlCode') return expr.code;
   // A send as an operand is its reply's one value (src/codegen/send_operands.js).

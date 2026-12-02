@@ -1,0 +1,3 @@
+use Tally = "./tally"
+
+n Integer = Tally.add!(10)

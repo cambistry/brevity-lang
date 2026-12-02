@@ -451,6 +451,9 @@ export function genExpr(ctx, expr) {
   if (expr.type === 'CatchExpr' && expr.isVoid) {
     throw new Error(`void catch ${expr.label} carries no value — it cannot be used in expression position. Bind label values via #label(expr) (coming in Phase 2).`);
   }
+  // \`use!\`: a one-way \`$use\` brings the actor into existence, and the expression is the
+  // dependency (notes/a-file-actor-exists-from-its-first-message-2026-12-02.md).
+  if (expr.type === 'UseBang') return `(this.#out({ op: '$use', to: ${JSON.stringify(ctx.depAddress(expr.dep.name))} }, true), ${genExpr(ctx, expr.dep)})`;
   if (expr.type === 'StringLiteral')  return JSON.stringify(expr.value);
   if (expr.type === 'InterpolatedString') {
     const pieces = expr.parts.map(p => {

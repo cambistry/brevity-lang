@@ -155,6 +155,10 @@ export function checkEffects(ast, remotesParsed = {}) {
       if (!node || typeof node !== 'object') return;
       if (Array.isArray(node)) { node.forEach(n => walk(n, scope)); return; }
       switch (node.type) {
+        // \`use!\` brings an actor into existence: its body runs. That's an effect.
+        case 'UseBang':
+          scope.write(`use!`);
+          return;
         case 'SubscribeCall':
           walk(node.target, scope);
           return;

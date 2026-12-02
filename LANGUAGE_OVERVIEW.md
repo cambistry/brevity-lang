@@ -18,7 +18,8 @@ For source generation patterns, use
 - `@name` defines a public message handler.
 - `#name` defines a private function.
 - `use` declares the file singleton's DI (dependencies and load-time params);
-  `use("source")` is the same in value position, scoped where it's bound.
+  `use("source")` is the same in value position, scoped where it's bound. `use!`
+  also brings the actor into existence.
 - `Name = *(...) { ... }` declares an actor with a `new`, which builds actors.
 - `type Name(...)` declares a type (constructs values).
 - `*Type` marks a mutable cell or actor-shaped binding.
@@ -328,6 +329,19 @@ In value position, `use("source")` is the same dependency, bound by an ordinary
 
 It is still hoisted into the file's manifest, one entry per source, so the
 manifest lists every dependency the file has.
+
+An actor another file names comes into existence with the first message sent to
+it, and a `use` alone sends none. `use!` is `use` that also brings the actor into
+existence where it's evaluated, for a file loaded for what its body does. Both
+forms take it:
+
+```brevity
+use! Audit = "./audit"
+@register! = { Registry.add(use!("./plugin")) }
+```
+
+It doesn't wait for the actor's body, and on an actor that exists it does
+nothing. A function holding one writes, so it's named `!` or `.`.
 
 ## Ref Cells
 

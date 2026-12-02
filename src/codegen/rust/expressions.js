@@ -287,6 +287,11 @@ export function rustFrom(msg) {
 }
 
 function genRustExprBody(expr, typeEnv, eCtx) {
+  // \`use!\`: a one-way \`$use\` brings the actor into existence, and the expression is the
+  // dependency (notes/a-file-actor-exists-from-its-first-message-2026-12-02.md).
+  if (expr?.type === 'UseBang') {
+    return `{ let _ = self.binding.send(json!({ "op": "$use", "to": ${JSON.stringify(G.ctx.depAddress(expr.dep.name))} })); ${genRustExpr(expr.dep, typeEnv, eCtx)} }`;
+  }
   // A send as an operand gives its reply's value, as the type its function replies
   // (src/codegen/send_operands.js, src/call_types.js).
   if (expr && isSendOperand(expr) && !SENDS_CONVERTING.has(expr) && expr.resultTypeEnc !== undefined && rustType(expr.resultTypeEnc) !== 'Value') {

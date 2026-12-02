@@ -218,6 +218,8 @@ export async function start(apps, { process: proc = globalThis.process, timers =
     let head, rest;
     try { [head, ...rest] = split(to); } catch { return outside(msg); }
     if ((head === 'File' || head === 'Dir') && actors.has(fromFile)) {
+      // A host service always exists: \`use!\` of one does nothing.
+      if (msg.op === '$use') return;
       const next = { ...msg, from: fromOf(fromFile, msg) };
       const service = head === 'File' ? files : dirs;
       return queueMicrotask(() => service.receive(next, fromFile, rest));
@@ -247,6 +249,8 @@ export async function start(apps, { process: proc = globalThis.process, timers =
     return actors.get(file).ready;
   };
   const deliver = (file, fromFile, msg, rest) => {
+    // \`use!\`'s \`$use\` brings the actor into existence, if it isn't, and is delivered to no one.
+    if (msg.op === '$use') return queueMicrotask(() => { exist(file); });
     const next = { ...msg, from: fromOf(fromFile, msg) };
     // What's left of the address is relative to the actor it reaches: `:every`.
     if (rest.length) next.to = join_([null, ...rest]); else delete next.to;
