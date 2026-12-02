@@ -76,6 +76,4 @@ drop! = (status Text, card Text) {
 }
 
 \ Kept current: each list as it changes, on disk or through here.
-@watch. = {
-  sub lists, (status Text, l Lines | null) { @changes <- @changes + 1 }
-}
+sub lists, (status Text, l Lines | null) { @changes <- @changes + 1 }

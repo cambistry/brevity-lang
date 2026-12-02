@@ -15,7 +15,7 @@ mkdirSync(app, { recursive: true });
 mkdirSync(tickets, { recursive: true });
 mkdirSync(join(root, '.kanban', 'lists'), { recursive: true });
 writeFileSync(join(root, 'kanban', 'columns'), '');
-for (const f of ['main.bv', 'tickets.bv', 'lists.bv', 'board.bv', 'view.bv', 'terminal.mjs', 'process.mjs']) cpSync(join(bv, f), join(app, f));
+for (const f of ['main.bv', 'tickets.bv', 'lists.bv', 'board.bv', 'terminal.mjs', 'process.mjs']) cpSync(join(bv, f), join(app, f));
 writeFileSync(join(tickets, 'alpha.md'), '---\ncreated: 2026-11-30\n---\n# Alpha\n\nThe first.\n');
 writeFileSync(join(tickets, 'beta.md'), '# Beta\n');
 
@@ -36,9 +36,8 @@ afterAll(() => {
 });
 
 describe('the board\'s tickets', () => {
-  it('loads every ticket from its file: its title is its heading', async () => {
-    expect(await host.send(main, { id: '1', op: 'load!', to: './tickets', from: 'c' }))
-      .toEqual({ id: '1', re: ['#<:>'], ty: ['*'], to: 'c' });
+  it('reads every ticket from its file as it comes up: its title is its heading', async () => {
+    await until(async () => (await host.send(main, { id: 'n', op: 'all', to: './tickets', from: 'c' })).re[0].length === 2);
     expect(await host.send(main, { id: '2', op: 'all', to: './tickets', from: 'c' })).toEqual({
       id: '2',
       re: [[
@@ -85,8 +84,7 @@ describe('the board\'s tickets', () => {
     expect(readFileSync(join(tickets, 'gamma.md'), 'utf8')).toBe('---\ncreated: 2026-12-01\nstatus: inbox\n---\n# Gamma\n');
   });
 
-  it('watching, it is current with the files: one added on disk, one retitled', async () => {
-    host.run();
+  it('it is current with the files: one added on disk, one retitled', async () => {
     const titles = async () => (await host.send(main, { id: 't', op: 'all', to: './tickets', from: 'c' })).re[0].map(([t]) => t.title);
     await until(async () => (await titles()).length === 3);
     writeFileSync(join(tickets, 'delta.md'), '# Delta\n');

@@ -9,7 +9,8 @@ npm run opre -- run kanban/bv
 
 An app is named by its folder, read from the repo's root (`opre.json` here). Its root actor
 is `main.bv`. `build` writes `<app>/.opre-build/main.bv.build/build.mjs`; `run` builds, then
-starts the root, sending it `start.` if it answers that.
+loads the root: its body runs, and that is the program. Every file is built at launch, so a
+compile error stops it there.
 
 ## Actors beside the app
 
@@ -20,7 +21,8 @@ implementations in several languages can sit side by side.
 
 A `.bv` actor is built as the root is, and its interface types the `use`; it runs beside the root
 as an actor of its own, one per file however many use it, and its own `use`s are read from where
-it is. A `.mjs` module is an opre actor itself:
+it is. It comes into existence with the first message sent to it: its body runs, then that
+message is handled, and messages that arrive meanwhile wait. A `use` alone makes nothing. A `.mjs` module is an opre actor itself:
 
 ```js
 export const document = { public: { env: [{ args: [{ name: 'Text', fallback: 'Text' }], re: ['Text'], writes: false }] } };

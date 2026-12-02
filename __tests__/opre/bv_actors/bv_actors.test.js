@@ -4,7 +4,8 @@ import { appOf, build, start } from '../../../opre/host.mjs';
 
 // An actor a `.bv` uses may be a `.bv` itself: built as the root is, its interface the user's
 // document for it, and run beside the root as its own actor, one per file however many use it.
-// Here the root uses a shelf and a tally, and the shelf uses the same tally.
+// Here the root uses a shelf and a tally, and the shelf uses the same tally. Each is made by the
+// first message to it: the root uses an idle one too, made only when it's messaged.
 const root = join(dirname(fileURLToPath(import.meta.url)), 'fixtures');
 const host = await start([appOf('app', { root })]);
 const [app] = host.roots;
@@ -22,8 +23,17 @@ describe('opre — a .bv actor a .bv uses', () => {
       .toEqual({ id: '3', re: [2n], ty: ['Integer'], to: 'c' });
   });
 
+  it('one a `use` names is made only when a message reaches it: its body runs, then the message', async () => {
+    expect(await host.send(app, { id: '4', op: 'count', from: 'c' }))
+      .toEqual({ id: '4', re: [2n], ty: ['Integer'], to: 'c' });
+    expect(await host.send(app, { id: '5', op: 'wake', from: 'c' }))
+      .toEqual({ id: '5', re: ['pong', 102n], ty: ['Text', 'Integer'], to: 'c' });
+    expect(await host.send(app, { id: '6', op: 'wake', from: 'c' }))
+      .toEqual({ id: '6', re: ['pong', 102n], ty: ['Text', 'Integer'], to: 'c' });
+  });
+
   it('is built before the actors that use it', async () => {
     const { deps } = await build(appOf('app', { root }));
-    expect(deps.map(d => d.path)).toEqual(['./tally', './parts/shelf']);
+    expect(deps.map(d => d.path)).toEqual(['./tally', './parts/shelf', './parts/idle']);
   });
 });

@@ -2,7 +2,7 @@
 // opre: build or run a Brevity app (opre/host.mjs).
 //
 //   opre build <app>    builds the app's root to its .opre-build folder
-//   opre run <app>      builds it, then runs it beside the actors it uses
+//   opre run <app>      builds it, then loads its root, which runs it
 //
 // <app> is a folder, read from the root that opre/opre.json names (the repo's root).
 import { readFileSync } from 'fs';
@@ -27,9 +27,8 @@ async function main([command, path, ...extra]) {
     console.log(relative(root, out));
     return 0;
   }
-  // A message from the app to no actor here has nowhere to go.
-  const host = await start([app], { external: (msg) => console.error(`opre: no actor answers ${JSON.stringify(msg.to)}`) });
-  host.run();
+  // Loading the root runs the app. A message from it to no actor here has nowhere to go.
+  await start([app], { external: (msg) => console.error(`opre: no actor answers ${JSON.stringify(msg.to)}`) });
   return null;
 }
 

@@ -602,29 +602,28 @@ height *Integer = 24
 
 @repaint. = { Terminal.paint(lines: view.paint(width, height))... }
 
-@start. = {
-  use Clock = "host/clock"
-  board.load!
-  Terminal.enter(title: "Kanban")...
+\ Its body takes the terminal and keeps the board current.
+use Clock = "host/clock"
+board.load!
+Terminal.enter(title: "Kanban")...
 
-  sub Terminal.size, (columns: Integer, rows: Integer) {
-    width <- columns
-    height <- rows
-    main.resize!(columns, rows)
+sub Terminal.size, (columns: Integer, rows: Integer) {
+  width <- columns
+  height <- rows
+  main.resize!(columns, rows)
+  @repaint...
+}
+
+sub Terminal.key, (key) {
+  if (key == "q") { @quit... }
+  else {
+    view <- view.press!(key)
     @repaint...
   }
+}
 
-  sub Terminal.key, (key) {
-    if (key == "q") { @quit... }
-    else {
-      view <- view.press!(key)
-      @repaint...
-    }
-  }
-
-  sub Clock.every(seconds: 15), (_) {
-    if (sync.integrate!) { board.load!; @repaint... }
-  }
+sub Clock.every(seconds: 15), (_) {
+  if (sync.integrate!) { board.load!; @repaint... }
 }
 
 @quit. = {

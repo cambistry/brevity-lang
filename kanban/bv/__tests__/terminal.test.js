@@ -26,7 +26,6 @@ const [app] = host.roots;
 const settle = () => new Promise((r) => setImmediate(r));
 let n = 0;
 const ask = (op) => host.send(app, { id: String(++n), op, from: 'c' });
-host.run();
 await settle();
 const take = () => written.splice(0).join('');
 

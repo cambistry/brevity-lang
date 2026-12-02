@@ -86,10 +86,6 @@ reload! = (ns List[Text]) {
   }
   @changes <- @changes + 1
 }
-@load! = {
-  ns List[Text] = tickets.names
-  reload!(ns)
-}
 
 \ Its front matter's status, the rest of the file as it was.
 @restatus! = (slug Text, status Text) {
@@ -112,10 +108,8 @@ reload! = (ns List[Text]) {
 }
 
 \ Kept current: the listing, and each ticket as it changes, on disk or through here.
-@watch. = {
-  sub tickets.names, (ns List[Text]) { reload!(ns) }
-  sub tickets, (name Text, d TicketFile | null) {
-    ns List[Text] = tickets.names
-    reload!(ns)
-  }
+sub tickets.names, (ns List[Text]) { reload!(ns) }
+sub tickets, (name Text, d TicketFile | null) {
+  ns List[Text] = tickets.names
+  reload!(ns)
 }

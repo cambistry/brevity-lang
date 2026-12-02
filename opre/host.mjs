@@ -154,9 +154,7 @@ async function buildFile(app, file, built, deps, using) {
   writeFileSync(out, code);
   // What compiled but is likely a mistake. A warning never fails the build.
   for (const w of warnings) process.stderr.write(`warning: ${w.message} (${relative(app.dir, file)}${w.line === undefined ? '' : `:${w.line}`})\n`);
-  // A root that answers `start.` is started by the host once it is built.
-  const starts = Object.prototype.hasOwnProperty.call(iface?.service?.public || {}, 'start.');
-  const result = { file, out, starts, warnings, service: iface?.service };
+  const result = { file, out, warnings, service: iface?.service };
   built.set(file, result);
   return result;
 }
@@ -171,12 +169,17 @@ const REAL_TIMERS = {
 };
 
 // Runs apps in one host: each app's root, and one instance of each actor any of them
-// uses, shared. A message goes to the actor its `to` names, read from where its sender
-// is; one to no actor here goes to `external`. `process`, `timers` and `spawn` (Node's
-// spawnSync) are what the actors see as the process, its timers and its way to run a
-// command (the real ones, or stand-ins in tests).
+// uses, shared. The host loads each root, and its body runs; any other actor comes into
+// existence with the first message sent to it (notes/a-file-actor-exists-from-its-first-message-2026-12-02.md).
+// A message goes to the actor its `to` names, read from where its sender is; one to no actor
+// here goes to `external`. `process`, `timers` and `spawn` (Node's spawnSync) are what the
+// actors see as the process, its timers and its way to run a command (the real ones, or
+// stand-ins in tests).
 export async function start(apps, { process: proc = globalThis.process, timers = REAL_TIMERS, spawn = spawnSync, external = () => {} } = {}) {
-  const actors = new Map();   // file → { actor, app, dir }
+  // Every actor the apps use, by file: how to make it. Built at launch, made on demand.
+  const known = new Map();    // file → { app, dir, load: () => Promise<Actor> }
+  // The actors that exist, by file. `ready` settles once its body has run.
+  const actors = new Map();   // file → { actor, app, dir, ready, done }
   // Replies awaited by `send`, by the address they answer and the id.
   const awaited = new Map();
   const outside = (msg) => {
@@ -211,7 +214,7 @@ export async function start(apps, { process: proc = globalThis.process, timers =
     const to = msg.to;
     if (typeof to !== 'string' || to === '') return outside(msg);
     // A reply names its sender's file as it was given: `from`.
-    if (actors.has(to)) return deliver(to, fromFile, msg, []);
+    if (known.has(to)) return deliver(to, fromFile, msg, []);
     let head, rest;
     try { [head, ...rest] = split(to); } catch { return outside(msg); }
     if ((head === 'File' || head === 'Dir') && actors.has(fromFile)) {
@@ -220,46 +223,61 @@ export async function start(apps, { process: proc = globalThis.process, timers =
       return queueMicrotask(() => service.receive(next, fromFile, rest));
     }
     // A reply to a scope of an actor here (\`<file>:waiting\`): that actor, the rest under it.
-    if (actors.has(head)) return deliver(head, fromFile, msg, rest);
+    if (known.has(head)) return deliver(head, fromFile, msg, rest);
     if (typeof head !== 'string' || !isFilePath(head)) return outside(msg);
     const sender = actors.get(fromFile);
     let file;
     try { file = resolveActor(head, { from: sender.dir, appRoot: sender.app.dir }); } catch { return outside(msg); }
-    if (!actors.has(file)) return outside(msg);
+    if (!known.has(file)) return outside(msg);
     return deliver(file, fromFile, msg, rest);
+  };
+  // The actor of a file, made if it doesn't exist yet: its body runs, then `ready` settles.
+  const exist = (file) => {
+    if (!actors.has(file)) {
+      const { app, dir, load } = known.get(file);
+      const entry = { app, dir, actor: null, done: false };
+      actors.set(file, entry);
+      entry.ready = (async () => {
+        const Actor = await load();
+        const actor = await Actor.create(bindingOf(file));
+        entry.actor ??= actor;
+        entry.done = true;
+      })();
+    }
+    return actors.get(file).ready;
   };
   const deliver = (file, fromFile, msg, rest) => {
     const next = { ...msg, from: fromOf(fromFile, msg) };
     // What's left of the address is relative to the actor it reaches: `:every`.
     if (rest.length) next.to = join_([null, ...rest]); else delete next.to;
-    // Every delivery waits a turn, as a message does.
-    queueMicrotask(() => actors.get(file).actor.receive(next));
+    // Every delivery waits a turn, as a message does. A message waits for its actor's body to
+    // run; a reply to what the body asked reaches it while it runs.
+    queueMicrotask(() => {
+      const entry = actors.get(file);
+      if (entry?.done || (entry?.actor && next.op === undefined)) return entry.actor.receive(next);
+      exist(file).then(() => actors.get(file).actor.receive(next));
+    });
   };
   // `created` hands us the actor before its construction runs, so a reply to what it
   // asks while it's built (a File it makes at file level) reaches it.
   const bindingOf = (file) => ({ post: (msg) => route(file, msg), process: proc, timers, spawn, created: (actor) => { actors.get(file).actor = actor; } });
+  // A `.bv` actor runs its build (a fresh import, one per host); an `.mjs` one is an opre actor itself.
+  const loader = (file, out) => (out ? async () => (await import(`${pathToFileURL(out).href}?v=${Date.now()}${Math.random()}`)).default : () => loadModule(file));
 
   const roots = [];
   for (const app of apps) {
     const built = await build(app);
     for (const dep of built.deps) {
-      if (actors.has(dep.file)) continue;
-      // A `.bv` actor runs its build; an `.mjs` one is an opre actor itself.
-      const Actor = dep.out ? (await import(`${pathToFileURL(dep.out).href}?v=${Date.now()}${Math.random()}`)).default : await loadModule(dep.file);
-      actors.set(dep.file, { app, dir: dirname(dep.file), actor: null });
-      actors.get(dep.file).actor = await Actor.create(bindingOf(dep.file));
+      if (!known.has(dep.file)) known.set(dep.file, { app, dir: dirname(dep.file), load: loader(dep.file, dep.out) });
     }
-    const Root = (await import(`${pathToFileURL(built.out).href}?v=${Date.now()}${Math.random()}`)).default;
-    actors.set(app.main, { app, dir: dirname(app.main), actor: null });
-    actors.get(app.main).actor = await Root.create(bindingOf(app.main));
-    roots.push({ file: app.main, starts: built.starts });
+    known.set(app.main, { app, dir: dirname(app.main), load: loader(app.main, built.out) });
+    await exist(app.main);
+    roots.push(app.main);
   }
   return {
-    roots: roots.map(r => r.file),
+    roots,
     // Stops watching the files any actor here subscribed to.
     close() { files.close(); dirs.close(); },
-    // Each root that answers `start.`, started: what `opre run` does once all are up.
-    run() { for (const r of roots) if (r.starts) queueMicrotask(() => actors.get(r.file).actor.receive({ op: 'start.', from: 'opre' })); },
     // A message from outside, sent within an app: to its root, or to an address of the host
     // its \`to\` names (\`Dir:1\`, \`File:2:read\`), read from the root as the root's own messages
     // are. Resolves with its first reply, to \`from\`; later ones (a subscription's) go to

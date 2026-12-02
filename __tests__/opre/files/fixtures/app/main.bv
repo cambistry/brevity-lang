@@ -5,7 +5,7 @@ config = File("./config.json")
 missing = File("/missing.json")
 last *Text = ""
 
-@start. = { sub config.read, (t Text | null, v Text | null) { last <- t ?? "" } }
+sub config.read, (t Text | null, v Text | null) { last <- t ?? "" }
 @last = {
   t Text = last
   return t

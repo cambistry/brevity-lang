@@ -1,20 +1,20 @@
-import { compileSource } from '../helpers.js';
+import { compileSource, createActor } from '../helpers.js';
 
-// An actor answers something: a public or protected name, a published param, a
-// `new`, a type. One with only private names reaches no one, and is a compile error.
-// A protected-only actor answering at runtime: cam_test/get.test.js.
-describe('an actor anyone can reach', () => {
-  it('only private names is an error', () => {
+// A file actor need answer nothing: its body may be all it is, run for its effects
+// (notes/a-file-actor-exists-from-its-first-message-2026-12-02.md). A protected-only actor
+// answering at runtime: cam_test/get.test.js.
+describe('a file actor that answers nothing', () => {
+  it('only private names', () => {
     expect(() => compileSource(`
       #f = () -> 1
       #g = () -> 2
-    `)).toThrow('This actor has nothing anyone can reach: give it a public or protected name');
+    `)).not.toThrow();
   });
 
-  it('only dependencies is an error', () => {
+  it('only dependencies', () => {
     expect(() => compileSource(`
       use DB = "/db" as { get (key: Text) -> (value: Text) }
-    `)).toThrow('This actor has nothing anyone can reach');
+    `)).not.toThrow();
   });
 
   it('a protected function', () => {
@@ -39,5 +39,17 @@ describe('an actor anyone can reach', () => {
     expect(() => compileSource(`
       *(t Text) { @get = () -> t }
     `)).not.toThrow();
+  });
+});
+
+describe('a file actor that answers nothing — runtime', () => {
+  it('runs its body when it is made', async () => {
+    await createActor(`
+      use Log = "/log" as { note. (Text) => . }
+      #shout = (t Text) -> "#{t}!"
+      Log.note("up!")...
+    `, { expects: [
+      { output: { id: '1', op: [['up!'], 'note.'], 'ty': [['Text']], to: '/log' } },
+    ] });
   });
 });

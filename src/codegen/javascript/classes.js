@@ -851,8 +851,25 @@ function genClass(ctx, actor, exportKw, remotes = null) {
     if (!m) throw new Error(`internal: deferred construction didn't compile to a create call: ${code}`);
     return `this.#_join(${m[1]}.spawn(${code.slice(m[0].length)})`;
   };
+  // A cell made by a remote construction (\`lists = Dir[Lines](…)\`) has its address when the
+  // reply comes. The block goes on meanwhile; a later line that reads the cell waits for it.
+  const awaitingNew = new Map(); // cell → the local its reply settles
+  const namesIn = (node, into = new Set()) => {
+    if (!node || typeof node !== 'object') return into;
+    if (Array.isArray(node)) { for (const n of node) namesIn(n, into); return into; }
+    if (typeof node.name === 'string') into.add(node.name);
+    for (const v of Object.values(node)) if (v && typeof v === 'object') namesIn(v, into);
+    return into;
+  };
   function genOneInitLine(s) {
-    const line = genOneInitLineCore(s);
+    const waits = [];
+    if (awaitingNew.size) {
+      const read = namesIn(s.type === 'ExprStatement' ? s.expr : s.value);
+      for (const [cell, local] of awaitingNew) {
+        if (read.has(cell)) { waits.push(`    await ${local};`); awaitingNew.delete(cell); }
+      }
+    }
+    const line = (waits.length ? waits.join('\n') + '\n' : '') + genOneInitLineCore(s);
     const names = s.type === 'ExprStatement' ? [] : [s.name].filter(Boolean);
     const ready = names.filter(n => pendingCells.includes(n)).map(n => `\n    this.#_cellReady(${JSON.stringify(wireLabel(n))});`).join('');
     return line + ready;
@@ -863,7 +880,9 @@ function genClass(ctx, actor, exportKw, remotes = null) {
       const calleeName = s.value.callee.name;
       const targetName = ctx.constructorCoercions.get(calleeName) || ctx.depAddress(calleeName);
       ctx.remoteInstanceVars.add(s.name);
-      return `    ${genSendNew(ctx, s.value.args, JSON.stringify(targetName), s.value)}.then(addr => { this.#${stateKey(s.name)} = addr; });`;
+      const local = `_new_${awaitingNew.size}_${stateKey(s.name).replace(/\W/g, '_')}`;
+      awaitingNew.set(s.name, local);
+      return `    const ${local} = ${genSendNew(ctx, s.value.args, JSON.stringify(targetName), s.value)}.then(addr => { this.#${stateKey(s.name)} = addr; });`;
     }
     if (s.type === 'ExprStatement') {
       if (s.expr?.type === 'SubscribeCall') {

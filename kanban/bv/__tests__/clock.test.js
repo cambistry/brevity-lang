@@ -17,7 +17,6 @@ const timers = {
 const host = await start([appOf('clock', { root })], { timers });
 const [app] = host.roots;
 const settle = () => new Promise((r) => setImmediate(r));
-host.run();
 await settle();
 const counts = (id) => host.send(app, { id, op: 'counts', from: 'c' });
 

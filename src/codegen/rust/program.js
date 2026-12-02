@@ -2,7 +2,6 @@ import { isDynamicTy } from '../ty_tags.js';
 import { markSendScopes, lambdaValue, lambdaArmRows } from '../send_scopes.js';
 import { inspectableFunctions, fnSignatureForm, fnAddress, fnKey } from '../fn_signature.js';
 import { markSendOperands } from '../send_operands.js';
-import { hasInterface } from '../../actor_interface.js';
 // The state key of each name an actor answers `$get` for, by class ("" is the
 // file) and wire token, and whether it's a public cell (open to anyone). The
 // `$get` arms and outer reads both read through it (src/outer_reads.js).
@@ -612,7 +611,8 @@ ${sourceArms}
       stateInitLines.push(`    let _ = actor.bv_wire_call(${JSON.stringify(L.address)}, "$extend", &json!([{ "block": [], "instance": ${JSON.stringify(a.instanceTables?.[L.name] || [])} }]), ${JSON.stringify(':' + quoteToken(a.selector ?? ''))}, None, true);`);
     }
   }
-  if (mainActorStateful) {
+  // The file's body runs at construction, cells or none: a file may be all body.
+  if (mainActorStateful || (actor.initBody || []).length) {
     const initTypeEnv = new Map();
     for (const d of (actor.stateVarDecls || [])) {
       initTypeEnv.set(d.name, d.typeNameEnc);
@@ -637,8 +637,9 @@ ${sourceArms}
         stateInitLines.push(`    let _ = ${genRustFnCallExpr(s.expr, initTypeEnv).replace(/\bself\./g, 'actor.')};`);
         continue;
       }
-      if (s.type === 'SetStatement' || (s.type === 'ExprStatement' && (s.expr?.type === 'DotCallExpr' || s.expr?.type === 'OuterSet' || s.expr?.type === 'RemoteNew' || s.expr?.type === 'IfExpr'))) {
-        // A write or a call in the constructor block, generated as in a function body.
+      if (s.type !== 'StateAssign') {
+        // Any other statement in the constructor block (a write, a call, a send, an \`if\`),
+        // generated as in a function body.
         const lines = genRustLocals([s], initTypeEnv, { fnDefs: new Map(), skipSet: new Set(), capturePoints: new Map() }, new Set(), '        ', new Map());
         stateInitLines.push(`    {\n${lines.replace(/\bself\./g, 'actor.')}\n    }`);
         continue;
@@ -3511,8 +3512,9 @@ function codegenRust(ast, options = {}) {
   // as a bare value. Stash it for handlers/expressions to read.
   G.ctx.fileName = options.fileName;
   const _isPublic = f => f.name && (f.name.startsWith('@') || f.name === 'set' || f.name === 'update' || f.name.startsWith('set@') || f.name.startsWith('subscribe@') || f.name.startsWith('new@') || f.name === 'new');
-  // A class with no functions of its own still has to be constructible.
-  const active = ast.actors.filter(a => a.asClauses?.length > 0 || !!a.name || a.functions.some(_isPublic) || hasInterface(a, ast));
+  // Every actor is built: a class with no functions of its own still has to be
+  // constructible, and a file actor may be all body, answering nothing.
+  const active = ast.actors;
   if (active.length === 0) return '';
   G.ctx.actorInfo = new Map();
   // A public singleton is published under the actor that builds it, which needs

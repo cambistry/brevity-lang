@@ -3,8 +3,8 @@ import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 
 // The `opre` command: `opre build <app>` and `opre run <app>`, an app read from the repo's
-// root (opre/opre.json). `run` starts a root that answers `start.`; this fixture's start
-// ends the process through an actor beside it.
+// root (opre/opre.json). `run` loads the root, and its body runs: this fixture's ends the
+// process through an actor beside it.
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const opre = (...args) => spawnSync(process.execPath, [join(repo, 'opre', 'opre.mjs'), ...args], { cwd: repo, encoding: 'utf8' });
 

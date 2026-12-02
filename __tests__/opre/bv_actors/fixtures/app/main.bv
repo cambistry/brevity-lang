@@ -1,5 +1,6 @@
 use Shelf = "./parts/shelf"
 use Tally = "./parts/tally"
+use Idle = "./parts/idle"
 
 @put! = (item Text) {
   n Integer = Shelf.put!(item)
@@ -8,4 +9,9 @@ use Tally = "./parts/tally"
 @count = {
   n Integer = Tally.total()
   return n
+}
+@wake = {
+  p Text = Idle.ping()
+  n Integer = Tally.total()
+  return p, n
 }

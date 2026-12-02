@@ -42,10 +42,6 @@ arrange! = {
   columns <- if unfiled == [] { placed } else { List.append(placed, Column(slug: "(unfiled)", name: "(unfiled)", cards: unfiled)) }
   @changes <- @changes + 1
 }
-@load! = {
-  Tickets.load!()
-  arrange!()
-}
 
 \ Moves a card to a column, at a row of it.
 @place! = (card Text, to Text, at Integer) {
@@ -53,8 +49,7 @@ arrange! = {
   arrange!()
 }
 
-\ Kept current: arranged again as a list or a ticket changes, on disk or through here.
-@watch. = {
-  sub Lists.changes, (n Integer) { arrange!() }
-  sub Tickets.changes, (n Integer) { arrange!() }
-}
+\ Kept current: arranged as each list and ticket is read, and again as one changes, on disk or
+\ through here.
+sub Lists.changes, (n Integer) { arrange!() }
+sub Tickets.changes, (n Integer) { arrange!() }

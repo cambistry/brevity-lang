@@ -20,7 +20,6 @@ const until = async (check) => {
 
 const host = await start([appOf('app', { root }), appOf('two', { root })]);
 const [app, two] = host.roots;
-host.run();
 // What the app's watcher last saw, `last`, once it's `text`.
 const lastIs = (text) => until(async () => (await host.send(app, { id: 'w', op: 'last', from: 'c' })).re[0] === text);
 

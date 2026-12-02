@@ -14,7 +14,7 @@ const lists = join(root, '.kanban', 'lists');
 mkdirSync(app, { recursive: true });
 mkdirSync(lists, { recursive: true });
 mkdirSync(join(root, '.kanban', 'tickets'), { recursive: true });
-for (const f of ['main.bv', 'tickets.bv', 'lists.bv', 'board.bv', 'view.bv', 'terminal.mjs', 'process.mjs']) cpSync(join(bv, f), join(app, f));
+for (const f of ['main.bv', 'tickets.bv', 'lists.bv', 'board.bv', 'terminal.mjs', 'process.mjs']) cpSync(join(bv, f), join(app, f));
 writeFileSync(join(root, 'kanban', 'columns'), '# status-slug  Column name\ninbox   Inbox\n\ntodo    To Do   # next\n');
 writeFileSync(join(lists, 'inbox'), 'alpha\n\nbeta\n');
 writeFileSync(join(lists, 'todo'), '');
@@ -81,8 +81,7 @@ describe('the board\'s lists', () => {
       .toEqual({ id: '1', re: [['inbox   Inbox', 'todo    To Do']], ty: ['List[Text]'], to: 'c' });
   });
 
-  it('watching, it counts each change to a list, on disk or through it', async () => {
-    host.run();
+  it('it counts each change to a list, on disk or through it', async () => {
     const changes = async () => (await host.send(main, { id: 'n', op: '$get', to: './lists:changes', from: 'c' })).re[0];
     await new Promise((r) => setTimeout(r, 100));
     const before = await changes();

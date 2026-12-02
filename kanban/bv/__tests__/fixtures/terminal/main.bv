@@ -4,12 +4,10 @@ last *Text = ""
 width *Integer = 0
 height *Integer = 0
 
-@start. = {
-  sub Terminal.key, (key Text) { last <- key }
-  sub Terminal.size, (columns: Integer, rows: Integer) {
-    width <- columns
-    height <- rows
-  }
+sub Terminal.key, (key Text) { last <- key }
+sub Terminal.size, (columns: Integer, rows: Integer) {
+  width <- columns
+  height <- rows
 }
 @enter! = {
   Terminal.enter(title: "Kanban")...

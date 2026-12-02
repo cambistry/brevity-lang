@@ -5,7 +5,6 @@ import { markSendScopes, lambdaValue, lambdaArmRows, lambdaClassKey } from '../s
 import { inspectableFunctions, fnSignatureForm, fnAddress, fnKey } from '../fn_signature.js';
 import { isInstance } from '../../type_enc.js';
 import { markSendOperands } from '../send_operands.js';
-import { hasInterface } from '../../actor_interface.js';
 // ── Program-level codegen for Erlang ─────────────────────────────────────────
 
 import { dependencyAddressing } from '../dep_address.js';
@@ -1739,12 +1738,12 @@ function genProgram(ctx, actor, allActors, options = {}) {
       continue;
     }
     if (isOwnCallStatement(s, ownFnNames)) { blockLines.push(`    _ = ${genExpr(ctx, s.expr, ownCallEnv, {})}`); continue; }
-    if (s.type === 'SetStatement' || (s.type === 'ExprStatement' && s.expr?.type === 'IfExpr')) {
+    // Any other statement runs as a handler's body would: a set, an \`if\`, a send.
+    if (s.type !== 'StateAssign') {
       const sCtx = { restVars: new Set(), refVars: new Set(), ssaEnv: buildSSAEnv([s]) };
       blockLines.push(genLocals(ctx, [s], ownCallEnv, sCtx, '    ').join('\n').replace(/,\s*$/, ''));
       continue;
     }
-    if (s.type !== 'StateAssign') continue;
     const v = declOf.get(s.name);
     if (!v) continue;
     if (v.isRef && ctx.remoteInstanceVars.has(v.name)) {
@@ -2476,10 +2475,9 @@ export function codegenErlang(ast, options = {}) {
   markSendOperands(ast);
   markSendScopes(ast);
   lowerChains(ast);
-  // A file with only public classes still answers their `#new`.
-  // A class with no functions of its own still has to be constructible.
-  const isActive = a => a.asClauses?.length > 0 || !!a.name || a.functions.some(f => f.name && (f.name.startsWith('@') || f.name.startsWith('new@') || f.name === 'set' || f.name === 'update')) || hasInterface(a, ast);
-  const active = ast.actors.filter(isActive);
+  // Every actor is built: a class with no functions of its own still has to be
+  // constructible, and a file actor may be all body, answering nothing.
+  const active = ast.actors;
   if (active.length === 0) return '';
 
   const ctx = createErlContext();

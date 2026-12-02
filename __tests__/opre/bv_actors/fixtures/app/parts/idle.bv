@@ -1,0 +1,6 @@
+\ Made only when a message reaches it: its body adds to the tally, once.
+use Tally = "./tally"
+
+n Integer = Tally.add!(100)
+
+@ping = () -> "pong"

@@ -15,7 +15,7 @@ const tickets = join(root, '.kanban', 'tickets');
 mkdirSync(app, { recursive: true });
 mkdirSync(lists, { recursive: true });
 mkdirSync(tickets, { recursive: true });
-for (const f of ['main.bv', 'tickets.bv', 'lists.bv', 'board.bv', 'view.bv', 'terminal.mjs', 'process.mjs']) cpSync(join(bv, f), join(app, f));
+for (const f of ['main.bv', 'tickets.bv', 'lists.bv', 'board.bv', 'terminal.mjs', 'process.mjs']) cpSync(join(bv, f), join(app, f));
 writeFileSync(join(root, 'kanban', 'columns'), '# status-slug  Column name\ninbox   Inbox\ntodo    To Do   # next\ndone\n');
 writeFileSync(join(lists, 'inbox'), 'alpha\nbeta\n');
 writeFileSync(join(lists, 'todo'), 'gamma\nalpha\n');
@@ -42,9 +42,8 @@ afterAll(() => {
 });
 
 describe('the board\'s model', () => {
-  it('loads its columns from the columns file, then one per list it doesn\'t name, then the tickets no list holds, newest first; a card is in the first column that lists it', async () => {
-    expect(await host.send(main, { id: '1', op: 'load!', to: './board', from: 'c' }))
-      .toEqual({ id: '1', re: ['#<:>'], ty: ['*'], to: 'c' });
+  it('arranges its columns as it comes up: from the columns file, then one per list it doesn\'t name, then the tickets no list holds, newest first; a card is in the first column that lists it', async () => {
+    await until(async () => { const cs = (await columns('n')).re[0]; return cs.length === 5 && cs[4][0].cards.length === 3; });
     expect(await host.send(main, { id: '2', op: 'columns', to: './board', from: 'c' })).toEqual({
       id: '2',
       re: [[
@@ -78,9 +77,7 @@ describe('the board\'s model', () => {
     });
   });
 
-  it('watching, it arranges again as a list changes on disk', async () => {
-    host.run();
-    await new Promise((r) => setTimeout(r, 100));
+  it('it arranges again as a list changes on disk', async () => {
     writeFileSync(join(lists, 'done'), 'delta\n');
     writeFileSync(join(lists, 'odd'), '');
     const done = async () => (await columns('n')).re[0][2][0].cards;
@@ -99,7 +96,7 @@ describe('the board\'s model', () => {
     });
   });
 
-  it('watching, it arranges again as a ticket comes or goes; with none unfiled, that column goes', async () => {
+  it('it arranges again as a ticket comes or goes; with none unfiled, that column goes', async () => {
     const last = async () => { const cs = (await columns('n')).re[0]; return cs[cs.length - 1][0]; };
     writeFileSync(join(tickets, 'newest.md'), '---\ncreated: 2026-12-02\n---\n# Newest\n');
     await until(async () => (await last()).cards.length === 4);

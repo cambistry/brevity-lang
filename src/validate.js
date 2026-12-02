@@ -1,4 +1,3 @@
-import { hasInterface } from './actor_interface.js';
 // Shared semantic validation pass — runs between parse() and codegen.
 // Every target (JS, Erlang, Rust) gets the same checks.
 
@@ -1739,12 +1738,6 @@ function validateProgram(ast, options = {}) {
   lowerBranchOrder(ast);
   // After the returns are where they'll be generated (lowerAs, lowerBranchOrder).
   markForwardedReplies(ast, remotesParsed);
-  // The file's actor answers something (src/actor_interface.js); one with only
-  // private names reaches no one. After the other checks, so theirs come first.
-  const fileActor = (ast.actors || []).find(a => !a.name);
-  if (fileActor && !hasInterface(fileActor, ast)) {
-    throw new Error('This actor has nothing anyone can reach: give it a public or protected name');
-  }
 }
 
 // A `...` call never writes the silent dot, so the parser supplies it
