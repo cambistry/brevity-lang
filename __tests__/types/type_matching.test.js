@@ -80,16 +80,16 @@ describe('type matching — positional params', () => {
 });
 
 describe('type matching — runtime', () => {
-  const script = `
-    // type matching — mixed params + ...args
+  const script = String.raw`
+    \ type matching — mixed params + ...args
     @mash = (a Integer, b Integer, label: Text) -> result: a + b
     @import = (...args) ->(...args)
 
-    // type matching — overloading
+    \ type matching — overloading
     @greet = (name: Integer) -> msg: "number"
     @greet << (name: Text) -> msg: "text"
 
-    // type matching — key-mapped params
+    \ type matching — key-mapped params
     @lettersTwo = (a: alpha Text, b: beta Integer) -> result: alpha
     @mashKeyed = (x Integer, a: alpha Text) -> result: x
     @lettersSigil = (a: alpha Text, c: Integer) -> result: alpha

@@ -96,8 +96,8 @@ Integer value.
 **On a constructor call**, producing an actor instead of a value:
 
 ```brevity
-p = Point(1, 2)        // value
-a = *Point(1, 2)       // actor with Point-shape
+p = Point(1, 2)        \ value
+a = *Point(1, 2)       \ actor with Point-shape
 ```
 
 **On a parameter position**, declaring write capability for a passed cell:

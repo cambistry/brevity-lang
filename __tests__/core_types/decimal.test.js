@@ -43,29 +43,29 @@ const bigNum = '12345678901234567890.' + '1234567890'.repeat(10);
 const delta = '0.' + '0'.repeat(90) + '1234567890';
 const sum10 = Array(10).fill(delta).join(' + ');
 
-const script = `
-    // arithmetic
+const script = String.raw`
+    \ arithmetic
     @add = (a Decimal, b Decimal) -> result: a + b
     @sub = (a Decimal, b Decimal) -> result: a - b
     @mul = (a Decimal, b Decimal) -> result: a * b
     @div = (a Decimal, b Decimal) -> result: a / b
     @rem = (a Decimal, b Decimal) -> result: a % b
 
-    // mixed Integer / Decimal
+    \ mixed Integer / Decimal
     @addMixed = (a Integer, b Decimal) -> result: a + b
     @subMixed = (a Decimal, b Integer) -> result: a - b
     @mulMixed = (a Integer, b Decimal) -> result: a * b
     @divMixed = (a Decimal, b Integer) -> result: a / b
 
-    // exponentiation
+    \ exponentiation
     @exp = (radix Decimal, power Integer) -> result: radix ^ power
 
-    // precision at scale
+    \ precision at scale
     @calc = (a Decimal, b Decimal, c Decimal) -> result: (a + b) * c
     @sum10 = (v Decimal) -> result: v + v + v + v + v + v + v + v + v + v
     @roundTrip = (a Decimal, b Decimal) -> result: a * b / b
 
-    // 500-digit literals
+    \ 500-digit literals
     @addSelf      = () -> equal: ${PI_500} + ${PI_500} == ${PI_500} * 2
     @subInverse   = () -> equal: (${PI_500} + ${E_500}) - ${E_500} == ${PI_500}
     @subToZero    = () -> equal: ${PI_500} - ${PI_500} == 0.0
@@ -82,12 +82,12 @@ const script = `
     @remBy2Sum    = () -> equal: (${PI_500} + ${PI_500} + ${PI_500}) % ${PI_500} == 0.0
     @remPreserved = () -> equal: (${PI_500} + 10.0) % ${PI_500} == 10.0 % ${PI_500}
 
-    // digit rollover
+    \ digit rollover
     @roll = () -> equal: ${tiny} + ${big} == 1.0
     @zero = () -> equal: ${bigNum} - ${bigNum} == 0.0
     @sum = () -> equal: (${sum10}) == ${delta} * 10
 
-    // conversions
+    \ conversions
     @toInteger = (x Decimal) -> result: Decimal.to_integer(x)
     @toFloat = (x Decimal) -> result: Decimal.to_float(x)
     @toSelf = (x Decimal) -> result: Decimal.to_decimal(x)

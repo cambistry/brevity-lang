@@ -53,14 +53,14 @@ const sigTag = 'Widget:Signal';
 // Signal's silent `dismiss` reference, which must reach the carried address.
 
 describe('lambda ref invocation — service-hosted type callback field', () => {
-  const fixture = `
+  const fixture = String.raw`
     use :Panel = "Widget"
-    // Generic lambda: param type inferred as Widget::Signal from the field.
+    \ Generic lambda: param type inferred as Widget::Signal from the field.
     @generic. = (sig: Widget::Signal) {
       p = Panel(onpress.: (s) { s.dismiss... }, label: "a")
       p.onpress(sig)...
     }
-    // Typed lambda: param explicitly qualified, matching the slot.
+    \ Typed lambda: param explicitly qualified, matching the slot.
     @typed. = (sig: Widget::Signal) {
       p = Panel(onpress.: (s Widget::Signal) { s.dismiss... }, label: "b")
       p.onpress(sig)...

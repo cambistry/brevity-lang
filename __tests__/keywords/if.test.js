@@ -1,8 +1,8 @@
 import { expectBehavior, compileSource } from '../helpers.js';
 
 describe('if — runtime', () => {
-  const script = `
-    // Boolean literals
+  const script = String.raw`
+    \ Boolean literals
       @boolTrue = { result Integer = if (true) 1 else 0; return :result }
       @boolFalse = { result Integer = if (false) 1 else 0; return :result }
       @nullFalsy
@@ -15,7 +15,7 @@ describe('if — runtime', () => {
         result Integer = if (0) 1 else 99
         return :result
 
-    // Comparison operators
+    \ Comparison operators
       @eqTrue
         =
         x Integer = 5
@@ -52,7 +52,7 @@ describe('if — runtime', () => {
         result Integer = if (x <= 5) 1 else 0
         return :result
 
-    // if/else expression
+    \ if/else expression
       @singleLine
         =
         cond Boolean = true
@@ -95,7 +95,7 @@ describe('if — runtime', () => {
         }
         return :result
 
-    // if without else + function call
+    \ if without else + function call
       @noElseFalse
         =
         result Integer | null = if (false) 42
@@ -106,7 +106,7 @@ describe('if — runtime', () => {
         result Integer | null = if (true) 42
         return :result
 
-      // A braced body's tail is its value: an \`if\` there too.
+      \ A braced body's tail is its value: an 'if' there too.
       @tailIf = (n Integer) {
         if n == 0 { "zero" } else { "more" }
       }
@@ -143,7 +143,7 @@ describe('if — runtime', () => {
         sq Integer = num * num
         return (result: sq)
 
-    // a new name inside a branch
+    \ a new name inside a branch
     @Box = *{
       @one = { return 1 }
       @rebound = (c Boolean) {
@@ -297,7 +297,7 @@ describe('if — runtime', () => {
       return :r
     }
 
-    // a new name inside a branch of a lambda
+    \ a new name inside a branch of a lambda
     @inLambda = (c Boolean) {
       f = (d Boolean) {
         r = 5
@@ -346,7 +346,7 @@ describe('if — runtime', () => {
       return f(c)
     }
 
-    // a new name in a loop
+    \ a new name in a loop
     @inLoop = (c Boolean) {
       r = 5
       repeat while c {
@@ -381,7 +381,7 @@ describe('if — runtime', () => {
       return 5
     }
 
-    // a bind after a branch
+    \ a bind after a branch
     n *Integer = 0
 
     bump! = {
@@ -441,7 +441,7 @@ describe('if — runtime', () => {
       return n
     }
 
-    // a literal return in a branch
+    \ a literal return in a branch
     @mixed = (c Boolean) {
       if c {
         return "x"
@@ -449,7 +449,7 @@ describe('if — runtime', () => {
       return 9
     }
 
-    // a new name of another type inside a branch
+    \ a new name of another type inside a branch
     @otherType = (c Boolean) {
       r = 5
       if c {
@@ -471,7 +471,7 @@ describe('if — runtime', () => {
       return r
     }
 
-    // a function param named like an outer name
+    \ a function param named like an outer name
     @positional = {
       r = 5
       f = (r Integer) { return r + 1 }
@@ -551,7 +551,7 @@ describe('if — runtime', () => {
       return got
     }
 
-    // a function bound in a branch
+    \ a function bound in a branch
     @inBranch = (c Boolean) {
       r = 5
       if c {

@@ -34,8 +34,8 @@ describe('private functions — compilation', () => {
 });
 
 describe('private functions — runtime', () => {
-  const script = `
-    // private functions — file-level actor — runtime
+  const script = String.raw`
+    \ private functions — file-level actor — runtime
     #secret = () -> result: 42
     #greeting = () -> result: "hello"
 
@@ -54,7 +54,7 @@ describe('private functions — runtime', () => {
       return result: (result + 8)
     }
 
-    // private functions — named class — runtime
+    \ private functions — named class — runtime
     T = * {
       #x = { 10 }
       #y = { 20 }
@@ -67,7 +67,7 @@ describe('private functions — runtime', () => {
       :result Integer = t.sum()
       return :result
 
-    // private functions — inside function — runtime
+    \ private functions — inside function — runtime
     @testLocal = {
       #value = { "ten" }
       return result: (#value() + "") as Text

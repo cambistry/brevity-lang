@@ -5,8 +5,8 @@ import { expectBehavior, compileSource } from '../helpers.js';
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe('List construction + destructure', () => {
-  const script = `
-      --- construction ---
+  const script = String.raw`
+      \ construction
 
       @emptyList
         =
@@ -30,7 +30,7 @@ describe('List construction + destructure', () => {
         [h Text, ..._] = words
         return first: h
 
-      --- positional destructure ---
+      \ positional destructure
 
       @posTwo
         =
@@ -44,7 +44,7 @@ describe('List construction + destructure', () => {
         [a Integer, b Integer, c Integer] = nums
         return sum: a + b + c
 
-      --- head+tail destructure ---
+      \ head+tail destructure
 
       @headTail
         =

@@ -11,7 +11,7 @@ import { expectBehavior } from '../helpers.js';
 // type values from primitives (Integer/Boolean/Text). The receiving end
 // uses the tag to reconstruct the tagged object from the wire payload.
 
-const script = `
+const script = String.raw`
   use Sink = "Sink" as {
     takePoint (p: Point) -> ()
     takeGame (g: Game) -> ()
@@ -26,14 +26,14 @@ const script = `
   type Opts(? Boolean, ? Integer, ? k: Integer)
   type T(a: Text)
 
-  // Outbound payload + ty
+  \ Outbound payload + ty
   @coords = () -> result: Point(1, 2)
   @mixed = () -> result: Mixed(3, "hi", true)
   @gameNamed = () -> result: Game(turn: 3)
   @gameBoth = () -> result: Game(true, turn: 5)
   @ranked = () -> result: Ranked(1, turn: 5)
 
-  // Inbound payload reconstruction
+  \ Inbound payload reconstruction
   @get_x = (p: Point) {
     x, ... = p
     return result: x
@@ -45,7 +45,7 @@ const script = `
     return s: started ?? false, t: g.turn ?? 0
   }
 
-  // Outbound argument payload + ty
+  \ Outbound argument payload + ty
   @fwdPoint
     =
     p: Point
@@ -65,7 +65,7 @@ const script = `
     Sink.takeMixed(n: 7, :p)
     return ()
 
-  // No padding for absent positionals
+  \ No padding for absent positionals
   @namedOnly = () -> result: Opts(k: 1)
   @oneOfTwo = () -> result: Opts(true, k: 1)
   @none = () -> result: Opts()
@@ -74,7 +74,7 @@ const script = `
     return f: (flag)?, n: (n)?, k: o.k ?? 0
   }
 
-  // A List of a type
+  \ A List of a type
   xs *List[T] = [T(a: "x")]
   @all = () -> xs
   @local = {

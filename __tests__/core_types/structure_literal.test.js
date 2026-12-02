@@ -5,8 +5,8 @@ import { expectBehavior, compileSource } from '../helpers.js';
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe('RHS object literal', () => {
-  const script = `
-    --- positional ---
+  const script = String.raw`
+    \ positional
 
     @posTwo
       =
@@ -30,7 +30,7 @@ describe('RHS object literal', () => {
       s = a, b
       return ...s
 
-    --- named ---
+    \ named
 
     @namedSigil
       =
@@ -44,7 +44,7 @@ describe('RHS object literal', () => {
       s = x: 5, y: 10
       return ...s
 
-    --- mixed ---
+    \ mixed
 
     @mixedSigil
       =
@@ -60,7 +60,7 @@ describe('RHS object literal', () => {
       s = 1, 2, x: "val"
       return ...s
 
-    --- destructure roundtrip ---
+    \ destructure roundtrip
 
     @roundtrip
       =

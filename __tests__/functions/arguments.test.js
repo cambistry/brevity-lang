@@ -1,8 +1,8 @@
 import { expectBehavior, compileSource } from '../helpers.js';
 
 describe('arguments — runtime', () => {
-  const script = `
-    // arguments
+  const script = String.raw`
+    \ arguments
     @multInline
       =
       a Integer
@@ -37,8 +37,8 @@ describe('arguments — runtime', () => {
         result
         comment: message
 
-    // optional arguments — positional
-    --- typed positional with default ---
+    \ optional arguments — positional
+    \ typed positional with default
 
     @posTyped
       =
@@ -48,7 +48,7 @@ describe('arguments — runtime', () => {
       result Integer = a + b
       return (result)
 
-    --- inferred positional (no type annotation) ---
+    \ inferred positional (no type annotation)
 
     @posInferred
       =
@@ -58,22 +58,22 @@ describe('arguments — runtime', () => {
       result Integer = a + b
       return (result)
 
-    --- delimited form ---
+    \ delimited form
 
     @posDelimited = (a Integer, b Integer = 5) {
       result Integer = a + b
       return (result)
     }
 
-    --- type-inferred delimited ---
+    \ type-inferred delimited
 
     @posInferredDelimited = (a Integer, b=50) {
       result Integer = a + b
       return (result)
     }
 
-    // optional arguments — named
-    --- typed named with default ---
+    \ optional arguments — named
+    \ typed named with default
 
     @namedTyped
       =
@@ -82,7 +82,7 @@ describe('arguments — runtime', () => {
       =
       return result: a + " " + b
 
-    --- named, no type, = value ---
+    \ named, no type, = value
 
     @namedInferred
       =
@@ -91,7 +91,7 @@ describe('arguments — runtime', () => {
       =
       return result: a + " " + b
 
-    // optional arguments — mixed
+    \ optional arguments — mixed
     @mixedOpt
       =
       a Integer
@@ -100,7 +100,7 @@ describe('arguments — runtime', () => {
       result Integer = a + b
       return (result)
 
-    // optional arguments — lineal function
+    \ optional arguments — lineal function
     combine
       =
       a Integer

@@ -8,7 +8,7 @@ import { expectBehavior } from '../helpers.js';
 // All three numeric types are comparable: <, >, <=, >=, ==.
 // ═══════════════════════════════════════════════════════════════════════════════
 
-const script = `
+const script = String.raw`
     @add = (a Float, b Float) -> result: a + b
     @sub = (a Float, b Float) -> result: a - b
     @mul = (a Float, b Float) -> result: a * b
@@ -16,10 +16,10 @@ const script = `
     @rem = (a Float, b Float) -> result: a % b
     @exp = (a Float, b Float) -> result: a ^ b
 
-    // rassoc
+    \ rassoc
     @rassoc = (a Float, b Float, c Float) -> result: a ^ b ^ c
 
-    // mixedFI
+    \ mixedFI
     @addFI = (a Float, b Integer) -> result: a + b
     @subIF = (a Integer, b Float) -> result: a - b
     @mulFI = (a Float, b Integer) -> result: a * b
@@ -28,7 +28,7 @@ const script = `
     @expFI = (a Float, b Integer) -> result: a ^ b
     @expIF = (a Integer, b Float) -> result: a ^ b
 
-    // mixedFD
+    \ mixedFD
     @addFD = (a Float, b Decimal) -> result: a + b
     @subDF = (a Decimal, b Float) -> result: a - b
     @mulFD = (a Float, b Decimal) -> result: a * b
@@ -36,13 +36,13 @@ const script = `
     @remFD = (a Float, b Decimal) -> result: a % b
     @expFD = (a Float, b Decimal) -> result: a ^ b
 
-    // perOp
+    \ perOp
     @chain = (a Integer, b Float, c Integer) -> result: (a + b) * c
 
-    // perOp2
+    \ perOp2
     @chain2 = (a Decimal, b Float, c Decimal) -> result: (a + b) * c
 
-    // precedence
+    \ precedence
     @mulBeforeAdd = (a Float, b Float, c Float) -> result: a + b * c
     @parenAdd = (a Float, b Float, c Float) -> result: (a + b) * c
     @expBeforeMul = (a Float, b Float, c Float) -> result: a * b ^ c
@@ -50,33 +50,33 @@ const script = `
     @leftAssocDiv = (a Float, b Float, c Float) -> result: a / b / c
     @rightAssocExp = (a Float, b Float, c Float) -> result: a ^ b ^ c
 
-    // cmp
+    \ cmp
     @lt  = (a Float, b Float) -> result: a < b
     @gt  = (a Float, b Float) -> result: a > b
     @lte = (a Float, b Float) -> result: a <= b
     @gte = (a Float, b Float) -> result: a >= b
     @eq  = (a Float, b Float) -> result: a == b
 
-    // cmpFI
+    \ cmpFI
     @ltFI  = (a Float, b Integer) -> result: a < b
     @gtIF  = (a Integer, b Float) -> result: a > b
     @lteFI = (a Float, b Integer) -> result: a <= b
     @gteIF = (a Integer, b Float) -> result: a >= b
     @eqFI  = (a Float, b Integer) -> result: a == b
 
-    // cmpFD
+    \ cmpFD
     @ltFD  = (a Float, b Decimal) -> result: a < b
     @gtDF  = (a Decimal, b Float) -> result: a > b
     @lteFD = (a Float, b Decimal) -> result: a <= b
     @gteDF = (a Decimal, b Float) -> result: a >= b
     @eqFD  = (a Float, b Decimal) -> result: a == b
 
-    // conv
+    \ conv
     @toInteger = (x Float) -> result: Float.to_integer(x)
     @toDecimal = (x Float) -> result: Float.to_decimal(x)
     @toSelf = (x Float) -> result: Float.to_float(x)
 
-    // ref
+    \ ref
     @refToInteger = { x *Float = 3.7e0; return result: x.to_integer }
     @refToDecimal = { x *Float = 2.5e0; return result: x.to_decimal }
 `;

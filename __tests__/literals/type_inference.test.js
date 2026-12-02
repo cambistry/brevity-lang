@@ -1,8 +1,8 @@
 import { expectBehavior } from '../helpers.js';
 
 describe('literal type inference — runtime', () => {
-  const script = `
-    // literal type inference — variable assignment
+  const script = String.raw`
+    \ literal type inference — variable assignment
       @text = { x = "hello"; return :x }
       @integer = { x = 42; return :x }
       @decimal = { x = 3.14; return :x }
@@ -11,14 +11,14 @@ describe('literal type inference — runtime', () => {
       @boolFalse = { x = false; return :x }
       @nullLit = { x = null; return :x }
 
-    // literal type inference — reply fields
+    \ literal type inference — reply fields
       @intPos    = () -> 99
       @strNamed  = () -> msg: "hi"
       @boolNamed = () -> ok: true
       @decNamed  = () -> pi: 3.14
       @nullNamed = () -> value: null
 
-    // literal type inference — function arguments
+    \ literal type inference — function arguments
       @intArg
         =
         fn = (a) ->  a + 1
@@ -37,7 +37,7 @@ describe('literal type inference — runtime', () => {
         result Boolean = fn(true)
         return :result
 
-    // literal type inference — object fields
+    \ literal type inference — object fields
       @intField
         =
         s Object = Object(count: 7)
@@ -50,7 +50,7 @@ describe('literal type inference — runtime', () => {
         label: Text = s
         return :label
 
-    // literal type inference — explicit annotation coexists
+    \ literal type inference — explicit annotation coexists
       @explicitInt = { x Integer = 5; return :x }
       @explicitStr = { x Text = "hi"; return :x }
   `;

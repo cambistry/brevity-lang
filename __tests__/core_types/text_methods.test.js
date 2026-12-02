@@ -1,44 +1,44 @@
 import { expectBehavior, compileSource } from '../helpers.js';
 
 describe('Text methods', () => {
-  const script = `
-      // Text.upper / Text.lower
+  const script = String.raw`
+      \ Text.upper / Text.lower
       @upper = () -> result: Text.upper("hello")
       @lower = () -> result: Text.lower("HELLO")
       @upperRef = { t *Text = "hello"; return result: t.upper }
       @lowerRef = { t *Text = "HELLO"; return result: t.lower }
       @upperConst = { t Text = "world"; return result: Text.upper(t) }
 
-      // Text.trim / trim_start / trim_end
+      \ Text.trim / trim_start / trim_end
       @trim = () -> result: Text.trim("  hi  ")
       @trimStart = () -> result: Text.trim_start("  hi  ")
       @trimEnd = () -> result: Text.trim_end("  hi  ")
       @trimRef = { t *Text = "  ok  "; return result: t.trim }
 
-      // Text.first / Text.last
+      \ Text.first / Text.last
       @first = () -> result: Text.first("hello")
       @last = () -> result: Text.last("hello")
       @firstEmpty = () -> result: Text.first("")
-      @firstEmoji = () -> result: Text.first("\u{1F600}abc")
+      @firstEmoji = () -> result: Text.first("😀abc")
       @lastRef = { t *Text = "world"; return result: t.last }
 
-      // Text.repeat
+      \ Text.repeat
       @repeat = () -> result: Text.repeat("ab", 3)
       @repeatRef = { t *Text = "x"; return result: t.repeat(4) }
       @repeatZero = () -> result: Text.repeat("abc", 0)
 
-      // Text.empty?
+      \ Text.empty?
       @emptyTrue = () -> result: Text.empty?("")
       @emptyFalse = () -> result: Text.empty?("x")
       @emptyRef = { t *Text = ""; return result: t.empty? }
 
-      // Text.slice
+      \ Text.slice
       @sliceFrom = () -> result: Text.slice("hello", 1)
       @sliceRange = () -> result: Text.slice("hello", 1, 3)
       @sliceRef = { t *Text = "abcde"; return result: t.slice(0, 2) }
-      @sliceEmoji = () -> result: Text.slice("a\u{1F600}b", 1, 2)
+      @sliceEmoji = () -> result: Text.slice("a😀b", 1, 2)
 
-      // Text.contains / starts_with / ends_with
+      \ Text.contains / starts_with / ends_with
       @containsYes = () -> result: Text.contains("hello world", "world")
       @containsNo = () -> result: Text.contains("hello", "xyz")
       @startsWith = () -> result: Text.starts_with("hello", "hel")
@@ -47,35 +47,35 @@ describe('Text methods', () => {
       @endsNo = () -> result: Text.ends_with("hello", "hel")
       @containsRef = { t *Text = "foobar"; return result: t.contains("bar") }
 
-      // Text.index_of
+      \ Text.index_of
       @found = () -> result: Text.index_of("hello world", "world")
       @notFound = () -> result: Text.index_of("hello", "xyz")
       @indexRef = { t *Text = "abcde"; return result: t.index_of("cd") }
 
-      // Text.before / Text.after
+      \ Text.before / Text.after
       @before = () -> result: Text.before("hello-world", "-")
       @after = () -> result: Text.after("hello-world", "-")
       @beforeMiss = () -> result: Text.before("hello", "x")
       @afterMiss = () -> result: Text.after("hello", "x")
       @beforeRef = { t *Text = "foo:bar"; return result: t.before(":") }
 
-      // Text.replace / Text.replace_first
+      \ Text.replace / Text.replace_first
       @replaceAll = () -> result: Text.replace("aabaa", "a", "x")
       @replaceFirst = () -> result: Text.replace_first("aabaa", "a", "x")
       @replaceRef = { t *Text = "hello world"; return result: t.replace("o", "0") }
 
-      // Regex arguments
-      @containsRe = () -> result: Text.contains("hello 123 world", /\\d+/)
-      @containsReNo = () -> result: Text.contains("hello world", /\\d+/)
-      @indexRe = () -> result: Text.index_of("abc 42 def", /\\d+/)
-      @replaceRe = () -> result: Text.replace("a1b2c3", /\\d/, "x")
-      @replaceFirstRe = () -> result: Text.replace_first("a1b2c3", /\\d/, "x")
-      @startsRe = () -> result: Text.starts_with("123abc", /\\d+/)
-      @endsRe = () -> result: Text.ends_with("abc123", /\\d+/)
-      @beforeRe = () -> result: Text.before("hello 42 world", /\\d+/)
-      @afterRe = () -> result: Text.after("hello 42 world", /\\d+/)
+      \ Regex arguments
+      @containsRe = () -> result: Text.contains("hello 123 world", /\d+/)
+      @containsReNo = () -> result: Text.contains("hello world", /\d+/)
+      @indexRe = () -> result: Text.index_of("abc 42 def", /\d+/)
+      @replaceRe = () -> result: Text.replace("a1b2c3", /\d/, "x")
+      @replaceFirstRe = () -> result: Text.replace_first("a1b2c3", /\d/, "x")
+      @startsRe = () -> result: Text.starts_with("123abc", /\d+/)
+      @endsRe = () -> result: Text.ends_with("abc123", /\d+/)
+      @beforeRe = () -> result: Text.before("hello 42 world", /\d+/)
+      @afterRe = () -> result: Text.after("hello 42 world", /\d+/)
 
-      // Bang methods — mutation
+      \ Bang methods — mutation
       @bangUpper
         =
         t *Text = "hello"
@@ -106,14 +106,14 @@ describe('Text methods', () => {
         t.replace!("a", "x")
         return result: t
 
-      // Text.reverse
+      \ Text.reverse
       @rev = () -> result: Text.reverse("hello")
       @revRef = { t *Text = "abcde"; return result: t.reverse }
-      @revEmoji = () -> result: Text.reverse("a\u{1F600}b")
+      @revEmoji = () -> result: Text.reverse("a😀b")
       @revEmpty = () -> result: Text.reverse("")
       @revBare = { t Text = "xyz"; return result: Text.reverse(t) }
 
-      // Bang methods — additional
+      \ Bang methods — additional
       @bangReverse
         =
         t *Text = "hello"
@@ -150,23 +150,23 @@ describe('Text methods', () => {
         t.replace_first!("a", "x")
         return result: t
 
-      // Text.concat
+      \ Text.concat
       @concatFunc = () -> result: Text.concat("hello", " world")
       @concatRef = { t *Text = "hello"; return result: t.concat(" world") }
 
-      // Text.append!
+      \ Text.append!
       @appendBang
         =
         t *Text = "hello"
         t.append!(" world")
         return result: t
 
-      // Text.at
+      \ Text.at
       @atFunc = () -> result: Text.at("hello", 1)
       @atRef = { t *Text = "hello"; return result: t.at(0) }
-      @atEmoji = () -> result: Text.at("a\u{1F600}b", 1)
+      @atEmoji = () -> result: Text.at("a😀b", 1)
 
-      // Text bang forms — same-type-returning mutators
+      \ Text bang forms — same-type-returning mutators
       @upperBang   = { t *Text = "hi";        t.upper!; return result: t }
       @lowerBang   = { t *Text = "HI";        t.lower!; return result: t }
       @trimBang    = { t *Text = "  hi  ";    t.trim!; return result: t }

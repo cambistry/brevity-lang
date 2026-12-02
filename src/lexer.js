@@ -179,54 +179,37 @@ export function tokenize(source) {
   };
   const emit = (tok) => { tok.line = lineAt(tokStart); tok.start = tokStart; tokens.push(tok); };
   let atLineStart = true;
-  // In a block comment: the character its fence is made of, `-` or `=`, and how many make
-  // one. Only a fence of its own kind closes it, so one kind can hold the other.
-  let inBlockComment = false;
-  let fence = null;
-  const FENCES = { '-': 3, '=': 4 };
-  // A line of nothing but `ch` repeated at least `min` times, from `at`: where it ends, or -1.
-  const fenceLine = (at, ch, min) => {
+  // A fence is a line of nothing but `-` or nothing but `=`, three or more. One that starts a
+  // line opens a block comment. A `-` comment closes on a `-` fence of exactly its opener's
+  // length; an `=` comment on any `=` fence.
+  let fence = null; // in a block comment: { ch, length, line }
+  // The fence at `at`: its length and where its line ends, or null.
+  const fenceAt = (at) => {
+    const ch = source[at];
+    if (ch !== '-' && ch !== '=') return null;
     let j = at;
     while (j < source.length && source[j] === ch) j++;
     let k = j;
-    while (k < source.length && (source[k] === ' ' || source[k] === '\t')) k++;
-    return (j - at) >= min && (k >= source.length || source[k] === '\n') ? k : -1;
+    while (k < source.length && (source[k] === ' ' || source[k] === '\t' || source[k] === '\r')) k++;
+    return j - at >= 3 && (k >= source.length || source[k] === '\n') ? { ch, length: j - at, end: k } : null;
   };
 
   while (i < source.length) {
     tokStart = i;
-    // ── Block comment mode: skip everything, watch for closing toggle ────────
-    if (inBlockComment) {
+    // ── Block comment: skip lines until a closing fence starts one ───────────
+    if (fence) {
       if (source[i] === '\n') { atLineStart = true; i++; continue; }
       if (source[i] === ' ' || source[i] === '\t') { i++; continue; }
-      const end = atLineStart && source[i] === fence ? fenceLine(i, fence, FENCES[fence]) : -1;
-      if (end >= 0) {
-        inBlockComment = false;
+      const f = atLineStart ? fenceAt(i) : null;
+      if (f && f.ch === fence.ch && (f.ch === '=' || f.length === fence.length)) {
         fence = null;
-        i = end;
+        i = f.end;
         if (i < source.length && source[i] === '\n') i++;
         atLineStart = true;
         continue;
       }
       atLineStart = false;
-      i++;
-      continue;
-    }
-
-    // ── // line comment — bare (empty) // emits DIVIDER; // with content skips ─
-    if (source[i] === '/' && i + 1 < source.length && source[i + 1] === '/') {
-      let j = i + 2;
-      while (j < source.length && (source[j] === ' ' || source[j] === '\t')) j++;
-      if (j >= source.length || source[j] === '\n') {
-        // bare // — block divider / stitch
-        emit({ type: 'DIVIDER' });
-        i = j;
-        if (i < source.length && source[i] === '\n') i++;
-        atLineStart = true;
-      } else {
-        // // with content — line comment, skip to end of line
-        while (i < source.length && source[i] !== '\n') i++;
-      }
+      while (i < source.length && source[i] !== '\n') i++;
       continue;
     }
 
@@ -256,39 +239,33 @@ export function tokenize(source) {
     // ── Whitespace (does not clear atLineStart) ──────────────────────────────
     if (source[i] === ' ' || source[i] === '\t') { i++; continue; }
 
-    // ── A louder block comment: a line of four or more `=` opens it ──────────
-    if (atLineStart && source[i] === '=' && fenceLine(i, '=', FENCES['=']) >= 0) {
-      inBlockComment = true;
-      fence = '=';
-      i = fenceLine(i, '=', FENCES['=']);
-      if (i < source.length && source[i] === '\n') i++;
-      atLineStart = true;
-      continue;
+    // ── A fence that starts a line opens a block comment ─────────────────────
+    if (atLineStart) {
+      const f = fenceAt(i);
+      if (f) {
+        fence = { ch: f.ch, length: f.length, line: lineAt(i) };
+        i = f.end;
+        if (i < source.length && source[i] === '\n') i++;
+        continue;
+      }
     }
 
-    // ── Dash comment — must be first non-whitespace on the line ─────────────
-    if (atLineStart && source[i] === '-' && i + 1 < source.length && source[i + 1] === '-') {
-      let j = i;
-      while (j < source.length && source[j] === '-') j++;
-      const dashCount = j - i;
-      let k = j;
-      while (k < source.length && (source[k] === ' ' || source[k] === '\t')) k++;
-      const atEOL = k >= source.length || source[k] === '\n';
-      if (dashCount > 2 && atEOL) {
-        inBlockComment = true;
-        fence = '-';
-        i = k;
-        if (i < source.length && source[i] === '\n') i++;
-        atLineStart = true;
-      } else if (dashCount >= 2 && atEOL) {
-        // bare -- — block divider / stitch (leave '\n' for NEWLINE token)
-        emit({ type: 'DIVIDER' });
-        i = k;
-      } else {
-        // dash comment with content: skip to end of line (leave '\n' for NEWLINE token)
-        while (i < source.length && source[i] !== '\n') i++;
+    // ── `\ ` comments to the end of the line; `\\ … \\` is an inline comment ──
+    // A line holding a comment is not blank. Every other `\x` is reserved.
+    if (source[i] === '\\') {
+      const next = source[i + 1];
+      if (next === '\\') {
+        const close = source.indexOf('\\\\', i + 2);
+        const eol = source.indexOf('\n', i + 2);
+        if (close < 0 || (eol >= 0 && close > eol)) throw new Error(`Unclosed '\\\\' comment: it closes on its own line (line ${lineAt(i)})`);
+        i = close + 2;
+        continue;
       }
-      continue;
+      if (next === undefined || next === ' ' || next === '\t' || next === '\n' || next === '\r') {
+        while (i < source.length && source[i] !== '\n') i++;
+        continue;
+      }
+      throw new Error(`Unexpected '\\${next}' (line ${lineAt(i)})`);
     }
 
     // ── Everything below is a real token: clear line-start flag ─────────────
@@ -681,6 +658,7 @@ export function tokenize(source) {
     throw new Error(`Unexpected character '${source[i]}' (line ${lineAt(i)})`);
   }
 
+  if (fence) throw new Error(`Unclosed block comment: the '${fence.ch.repeat(fence.length)}' fence on line ${fence.line} has no closing fence`);
   tokStart = source.length;
   emit({ type: 'EOF' });
   return tokens;

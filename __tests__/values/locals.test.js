@@ -28,8 +28,8 @@ describe('top-scope locals — compilation', () => {
 });
 
 describe('locals — runtime', () => {
-  const script = `
-    // locals — declaration and binding
+  const script = String.raw`
+    \ locals — declaration and binding
       @typedInt = { x Integer = 42; return :x }
       @typedText = { msg Text = "hello"; return :msg }
 
@@ -47,7 +47,7 @@ describe('locals — runtime', () => {
         c Integer = a + b
         return :c
 
-    // locals — child scope read access
+    \ locals — child scope read access
       @lambdaRead
         =
         x Integer = 10
@@ -68,7 +68,7 @@ describe('locals — runtime', () => {
         result Integer = if (true) x else 0
         return :result
 
-    // locals — nested lambda
+    \ locals — nested lambda
       @nestedRead
         =
         x Integer = 7
@@ -79,7 +79,7 @@ describe('locals — runtime', () => {
         result Integer = outer(3)
         return :result
 
-    // locals — header arg access
+    \ locals — header arg access
       @echoNamed
         =
         n: Integer
@@ -108,7 +108,7 @@ describe('locals — runtime', () => {
         =
         return sum: a + b
 
-    // locals — nested lambda with header arg
+    \ locals — nested lambda with header arg
       @argNested
         =
         seed: Integer

@@ -1,14 +1,14 @@
 use document
 use :div, :section, :details, :summary, :pre, :iframe = HTML
-// HOLE: no fetch. This runs arbitrary JS (the JS grant) to read an example's
-// source file through a synchronous XHR.
+\ HOLE: no fetch. This runs arbitrary JS (the JS grant) to read an example's
+\ source file through a synchronous XHR.
 use :eval = JS
 #source = (path Text) -> eval("(() => { const r = new XMLHttpRequest(); r.open('GET', '" + path + "', false); r.send(); return r.responseText })()")
 
-// HOLE: a template closure can't see a function's locals, so a
-// `#panel = (path Text) -> <details>…{{ path }}…</details>` helper renders
-// empty. One panel per file, by hand.
-// HOLE: no list → children; no query string, so the example is fixed.
+\ HOLE: a template closure can't see a function's locals, so a
+\ `#panel = (path Text) -> <details>…{{ path }}…</details>` helper renders
+\ empty. One panel per file, by hand.
+\ HOLE: no list → children; no query string, so the example is fixed.
 viewer = <div class="viewer">
   <section class="sources">
     <details open={ true }>

@@ -1,34 +1,34 @@
 import { expectBehavior, compileSource } from '../helpers.js';
 
 describe('public params — runtime', () => {
-  const script = `
-    // @params — delimited (pipe)
-    --- named sigil ---
+  const script = String.raw`
+    \ @params — delimited (pipe)
+    \ named sigil
 
     @singleNamed = (n: Integer) -> :n
 
     @twoNamed = (n: Integer, m: Integer) -> sum: (n + m)
 
-    --- positional ---
+    \ positional
 
     @singlePos = (n Integer) -> n
     @twoPos = (a Integer, b Integer) -> sum: (a + b)
 
-    --- key-mapped ---
+    \ key-mapped
 
     @keyMapped = (a: x Integer) -> x
-    --- mixed positional + named ---
+    \ mixed positional + named
 
     @mixedPosNamed = (a Integer, b: Integer) -> sum: (a + b)
 
-    // @params — lineal form
-    --- no params ---
+    \ @params — lineal form
+    \ no params
 
     @noParams
       =
       return answer: "world"
 
-    --- single param ---
+    \ single param
 
     @singleParam
       =
@@ -36,7 +36,7 @@ describe('public params — runtime', () => {
       =
       return :n
 
-    --- two params ---
+    \ two params
 
     @twoParams
       =
@@ -45,14 +45,14 @@ describe('public params — runtime', () => {
       =
       return sum: (a + b)
 
-    --- key-mapped ---
+    \ key-mapped
 
     @keyMappedOpen
       =
       a: x Integer
       =
       return x
-    --- mixed positional + named ---
+    \ mixed positional + named
 
     @mixedOpen
       =
@@ -61,7 +61,7 @@ describe('public params — runtime', () => {
       =
       return sum: (n + m)
 
-    --- multiple functions don't bleed ---
+    \ multiple functions don't bleed
 
     @foo
       =
@@ -75,14 +75,14 @@ describe('public params — runtime', () => {
       =
       return :y
 
-    // @params — optional args — delimited (pipe)
+    \ @params — optional args — delimited (pipe)
     @posOpt = (a Integer, b Integer = 0) -> sum: (a + b)
 
     @namedOpt = (a: Integer, b: Integer = 99) -> sum: (a + b)
 
     @mixedOpt = (a Integer, b: Integer = 50) -> sum: (a + b)
 
-    // @params — optional args — lineal form
+    \ @params — optional args — lineal form
     @posOptOpen
       =
       a Integer
@@ -283,22 +283,22 @@ describe('@params — compile errors', () => {
   });
 
   it('// comment inside lineal params is ignored', () => {
-    expect(() => compileSource(`
+    expect(() => compileSource(String.raw`
       @go
         =
         n: Integer
-        // end params
+        \ end params
         =
         return :n
     `)).not.toThrow();
   });
 
   it('-- stitch inside lineal params is ignored', () => {
-    expect(() => compileSource(`
+    expect(() => compileSource(String.raw`
       @go
         =
         n: Integer
-        -- end params
+        \ end params
         =
         return :n
     `)).not.toThrow();

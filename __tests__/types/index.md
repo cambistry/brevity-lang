@@ -38,8 +38,8 @@ type Item(count: Integer) {
 x = Item.label(Item(count: 1))
 :label = Item
 i *Item = Item(count: 0)
-i.bump!          // i <- Item.bump(i): an entry that takes the type and gives it back
-y = i.label      // Item.label(i), on a cell only
+i.bump!          \ i <- Item.bump(i): an entry that takes the type and gives it back
+y = i.label      \ Item.label(i), on a cell only
 ```
 
 A type presents itself as other types. An `as` takes the type's value, which it reads
@@ -58,8 +58,8 @@ type Point(Integer, Integer) {
     "#{x}, #{y}"
   }
 }
-xs List[Text] = Lines("a\nb")   // through the List presentation
-t Text = Point(3, 4)             // "3, 4"
+xs List[Text] = Lines("a\nb")   \ through the List presentation
+t Text = Point(3, 4)             \ "3, 4"
 ```
 
 A typed read of a type's value, `x T = v` or `v as T`, is the whole value when it is a T, else
@@ -68,10 +68,10 @@ copies; only Object unwraps (`type_value_reads.test.js`):
 
 ```brevity
 p = Point(3, 4)
-q = p                            // a Point
-x Integer = p                    // 3, the first positional field
-k = p as Integer                 // the same
-text Text = Lines("a")           // "a"
+q = p                            \ a Point
+x Integer = p                    \ 3, the first positional field
+k = p as Integer                 \ the same
+text Text = Lines("a")           \ "a"
 ```
 
 A view is an entry and its put, `set name`. A put takes the value, then what is set, and gives a
@@ -85,10 +85,10 @@ type Doc(Text) {
   }
   set body = (doc, body Text) -> Doc(body)
 }
-doc2 = Doc.body(Doc("a"), "b")   // a new value, nothing written
+doc2 = Doc.body(Doc("a"), "b")   \ a new value, nothing written
 d *Doc = Doc("a")
-d.body <- "b"                    // d <- Doc.body(d, "b")
-d.body!("b")                     // the same, by the automatic !
+d.body <- "b"                    \ d <- Doc.body(d, "b")
+d.body!("b")                     \ the same, by the automatic !
 ```
 
 What follows `<-` is the put's params after the current value, written as a call's args:
@@ -98,7 +98,7 @@ type Span(from: Integer, to: Integer) {
   set to = (s Span, by: Integer, times: Integer) -> Span(from: s.from, to: s.to + by * times)
 }
 sp *Span = Span(from: 1, to: 2)
-sp.to <- by: 2, times: 3         // sp <- Span.to(sp, by: 2, times: 3)
+sp.to <- by: 2, times: 3         \ sp <- Span.to(sp, by: 2, times: 3)
 ```
 
 A named field may have a `set`, as `to` does; without one, `x.field <- v` is a compile error.
@@ -118,9 +118,9 @@ type Doc(Text) {
   set meta = (d Doc, m Meta) -> Doc(…)
 }
 d *Doc = Doc("…")
-s Text = d.meta.status           // Meta's status of Doc.meta(d)
-d.meta.status <- "done"          // Meta's set status, then Doc's set meta, then d is written
-d.meta.created!("mon")           // created replaced in a new Meta, then Doc's set meta
+s Text = d.meta.status           \ Meta's status of Doc.meta(d)
+d.meta.status <- "done"          \ Meta's set status, then Doc's set meta, then d is written
+d.meta.created!("mon")           \ created replaced in a new Meta, then Doc's set meta
 ```
 
 `t <| args` updates a cell through its type's `update`: the declared one, or the free one
@@ -138,7 +138,7 @@ Use unions:
 ```brevity
 value Integer | Text = 1
 maybe Text | null = null
-also Text? = null          // the same type: `T?` is `T | null`
+also Text? = null          \ the same type: `T?` is `T | null`
 ```
 
 `?` binds to the type, tighter than `*` (`*Text?` is a cell of a nullable Text), and after a type

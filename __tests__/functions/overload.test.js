@@ -113,13 +113,13 @@ describe('overload — private functions — compilation', () => {
 });
 
 describe('overload — runtime', () => {
-  const script = `
-    // overload — << append — runtime
+  const script = String.raw`
+    \ overload — << append — runtime
     @calc = (a Integer) -> result: a
     @calc << (a Integer, b Integer) -> result: (a + b)
     @calc << (a Integer, b Integer, c Integer) -> result: (a + b + c)
 
-    // overload — lineal form — runtime
+    \ overload — lineal form — runtime
     add
       =
       a Integer
@@ -144,7 +144,7 @@ describe('overload — runtime', () => {
       result: r Integer = add(3, 7)
       return :r
 
-    // overload — lambda — runtime
+    \ overload — lambda — runtime
     @testLambdaAppend
       =
       fn = (a) { a * 2 }
@@ -153,7 +153,7 @@ describe('overload — runtime', () => {
       r2 Integer = fn(3, 4)
       return result: (r1 + r2)
 
-    // overload — mixed forms — runtime
+    \ overload — mixed forms — runtime
     @echo = (msg: Text) -> result: msg
     @echo << (msg: Integer) -> result: "number"
 
@@ -167,16 +167,16 @@ describe('overload — runtime', () => {
       :result Text = @echo(msg: 42)
       return :result
 
-    // Function() — empty overload — runtime
+    \ Function() — empty overload — runtime
     @calc5 = Function()
     @calc5 << (a Integer) -> result: a
     @calc5 << (a Integer, b Integer) -> result: (a + b)
     @calc5 << (a Integer, b Integer, c Integer) -> result: (a + b + c)
 
-    // Function() — empty overload called with no clauses
+    \ Function() — empty overload called with no clauses
     @noop = Function()
 
-    // Function() — lambda empty overload — runtime
+    \ Function() — lambda empty overload — runtime
     @testAllAppend
       =
       fn = Function()
@@ -186,7 +186,7 @@ describe('overload — runtime', () => {
       r2 Integer = fn(3, 4)
       return result: (r1 + r2)
 
-    // overload — arity dispatch
+    \ overload — arity dispatch
     @calc8
       =
       a Integer
@@ -210,7 +210,7 @@ describe('overload — runtime', () => {
       result Integer = a + b + c
       return (result: result)
 
-    // overload — optional positional args fill gaps
+    \ overload — optional positional args fill gaps
     @add
       =
       a Integer
@@ -228,7 +228,7 @@ describe('overload — runtime', () => {
       result Integer = a + b + c
       return (result: result)
 
-    // overload — optional named args
+    \ overload — optional named args
     @greet
       =
       name: Text
@@ -244,7 +244,7 @@ describe('overload — runtime', () => {
       =
       return result: (greeting + " " + name + punctuation)
 
-    // overload — lambda with optional args
+    \ overload — lambda with optional args
     @testBothProvided
       =
       fn = (a Integer, b Integer = 10) { a + b }
@@ -269,7 +269,7 @@ describe('overload — runtime', () => {
       result Integer = fn(a: 1)
       return :result
 
-    // overload — private lineal functions with defaults
+    \ overload — private lineal functions with defaults
     combine
       =
       a Integer
@@ -288,7 +288,7 @@ describe('overload — runtime', () => {
       result: r Integer = combine(5)
       return :r
 
-    // overload — method called on a class actor
+    \ overload — method called on a class actor
     T = *(x Integer) {
       @put = (n Integer) -> v: n
       @put << (s Text) -> v: 0
@@ -306,7 +306,7 @@ describe('overload — runtime', () => {
       return :v
     }
 
-    // overload — handler a file calls on itself
+    \ overload — handler a file calls on itself
     @put = (n Integer) -> v: n
     @put << (s Text) -> v: 0
 

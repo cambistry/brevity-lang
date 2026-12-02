@@ -6,7 +6,7 @@ import { expectBehavior, compileActor } from '../helpers.js';
 // Remainder sign follows the dividend.
 // ═══════════════════════════════════════════════════════════════════════════════
 
-const script = `
+const script = String.raw`
     @add = (a Integer, b Integer) -> result: a + b
     @sub = (a Integer, b Integer) -> result: a - b
     @mul = (a Integer, b Integer) -> result: a * b
@@ -14,7 +14,7 @@ const script = `
     @rem = (a Integer, b Integer) -> result: a % b
     @exp = (a Integer, b Integer) -> result: a ^ b
 
-    // identity
+    \ identity
     @identity
       =
       a Integer
@@ -25,7 +25,7 @@ const script = `
       reconstructed Integer = quotient * b + remainder
       return matches: reconstructed == a
 
-    // precedence
+    \ precedence
     @mulBeforeAdd = (a Integer, b Integer, c Integer) -> result: a + b * c
     @mulBeforeSub = (a Integer, b Integer, c Integer) -> result: a - b * c
     @divBeforeAdd = (a Integer, b Integer, c Integer) -> result: a + b / c
@@ -43,7 +43,7 @@ const script = `
     @rightAssocExp = (a Integer, b Integer, c Integer) -> result: a ^ b ^ c
     @mixedChain = (a Integer, b Integer, c Integer, d Integer) -> result: a + b * c - d
 
-    // identity
+    \ identity
     @bigDivIdentity
       =
       a Integer
@@ -54,15 +54,15 @@ const script = `
       reconstructed Integer = quotient * b + remainder
       return matches: reconstructed == a
 
-    // compound
+    \ compound
     @compute = (a Integer, b Integer) -> result: (a + b) * 3 - a
 
-    // conv
+    \ conv
     @toFloat = (x Integer) -> result: Integer.to_float(x)
     @toDecimal = (x Integer) -> result: Integer.to_decimal(x)
     @toSelf = (x Integer) -> result: Integer.to_integer(x)
 
-    // ref
+    \ ref
     @refToFloat = { x *Integer = 42; return result: x.to_float }
     @refToDecimal = { x *Integer = 10; return result: x.to_decimal }
 `;

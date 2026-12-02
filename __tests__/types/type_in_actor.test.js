@@ -7,7 +7,7 @@ import { extract } from '../../index.js';
 // See notes/type-keyword-and-actor-scoped-types-2026-11-13.md.
 
 // One script for the two in-file describes.
-const inFile = `
+const inFile = String.raw`
     type X(Integer)
     W = *{
       type X(Integer)
@@ -39,7 +39,7 @@ const inFile = `
       return result: n
     }
 
-    // Types of one name in different actors.
+    \ Types of one name in different actors.
     V = *{
       type X(Integer, Integer)
     }
@@ -186,7 +186,7 @@ const remotes = [
     types: { ':Point': ['Integer', 'Integer', 'Integer'] },
   } },
 ];
-const services = `
+const services = String.raw`
     use Svc = "./svc"
     use Geo = "./geo"
     @point = () -> result: Svc::Point(1, 2)
@@ -198,7 +198,7 @@ const services = `
       return result: n
     }
 
-    // Types of one name in two services.
+    \ Types of one name in two services.
     @svc = () -> result: Svc::Point(1, 2)
     @geo = () -> result: Geo::Point(1, 2, 3)
     @fromSvc = {

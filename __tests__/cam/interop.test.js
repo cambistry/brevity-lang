@@ -1,7 +1,7 @@
 import { expectBehavior } from '../helpers.js';
 
 // Each actor of each exchange is a handler of one script; the other side is the test.
-const script = `
+const script = String.raw`
   use Remote = "Remote" as {
     get (url: Text) -> (response: Text)
   }
@@ -23,7 +23,7 @@ const script = `
 
   last *Text = ""
 
-  // ── 1. Two-actor request-reply ──
+  \ ── 1. Two-actor request-reply ──
   @get
     =
     url: Text
@@ -37,7 +37,7 @@ const script = `
     :response Text = Remote.get(:url)
     return :response
 
-  // ── 2. Cross-call to silent public function ──
+  \ ── 2. Cross-call to silent public function ──
   @send_notify!
     =
     msg: Text
@@ -55,7 +55,7 @@ const script = `
     =
     return last: last
 
-  // ── 3. Three-actor chain ──
+  \ ── 3. Three-actor chain ──
   @compute
     =
     n: Integer
@@ -76,7 +76,7 @@ const script = `
     :result Integer = Middle.process(:n)
     return answer: result
 
-  // ── 4. Callback ──
+  \ ── 4. Callback ──
   @work
     =
     :secret Text = Boss.get_secret()

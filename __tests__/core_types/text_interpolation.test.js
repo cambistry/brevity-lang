@@ -1,8 +1,8 @@
 import { expectBehavior, compileSource } from '../helpers.js';
 
 describe('text interpolation — runtime', () => {
-  const script = `
-    // Text interpolation — Text values
+  const script = String.raw`
+    \ Text interpolation — Text values
       @literalInside
         =
         return result: "hello #{"world"}"
@@ -48,7 +48,7 @@ describe('text interpolation — runtime', () => {
         name Text = "solo"
         return result: "#{name}"
 
-    // Text interpolation — GraphemeText values
+    \ Text interpolation — GraphemeText values
       @gtSimple
         =
         g *GraphemeText = "hello"
@@ -61,10 +61,10 @@ describe('text interpolation — runtime', () => {
 
       @gtEmoji
         =
-        g *GraphemeText = "a\u{1F600}b"
+        g *GraphemeText = "a😀b"
         return result: "#{g}" as Text
 
-    // Text interpolation — Integer values
+    \ Text interpolation — Integer values
       @intLit
         =
         return result: "count=#{42}"
@@ -85,7 +85,7 @@ describe('text interpolation — runtime', () => {
 
       @intParam = (n Integer) -> result: "#{n}"
 
-    // Text interpolation — Decimal values
+    \ Text interpolation — Decimal values
       @decConst
         =
         d Decimal = 1.5
@@ -103,11 +103,11 @@ describe('text interpolation — runtime', () => {
 
       @decParam = (d Decimal) -> result: "#{d}"
 
-    // Text interpolation — Float values (e-notation)
+    \ Text interpolation — Float values (e-notation)
       @fltParam = (f Float) -> result: "#{f}"
       @fltWithText = (f Float) -> result: "v=#{f}"
 
-    // Text interpolation — Boolean values
+    \ Text interpolation — Boolean values
       @tLit = () -> result: "#{true}"
       @fLit = () -> result: "#{false}"
       @tConst
@@ -124,7 +124,7 @@ describe('text interpolation — runtime', () => {
         b Integer = 4
         return result: "eq=#{a == b}"
 
-    // Text interpolation — expressions
+    \ Text interpolation — expressions
       @arith
         =
         a Integer = 3
@@ -148,57 +148,57 @@ describe('text interpolation — runtime', () => {
         ready Boolean = true
         return result: "#{name}: #{count} (ready=#{ready})"
 
-    // Text — escape sequences in double-quoted strings
+    \ Text — escape sequences in double-quoted strings
       @escHash
         =
         name Text = "world"
-        return result: "\\#{name} vs #{name}"
+        return result: "\#{name} vs #{name}"
 
       @escBackslash
         =
-        return result: "back\\\\slash"
+        return result: "back\\slash"
 
       @escQuote
         =
-        return result: "say \\"hi\\""
+        return result: "say \"hi\""
 
       @escApostropheCourtesy
         =
-        return result: "it\\'s fine"
+        return result: "it\'s fine"
 
       @escNewline
         =
-        return result: "line1\\nline2"
+        return result: "line1\nline2"
 
       @escTab
         =
-        return result: "a\\tb"
+        return result: "a\tb"
 
       @escCR
         =
-        return result: "a\\rb"
+        return result: "a\rb"
 
       @escUnicode
         =
-        return result: "smile \\u{1F600}!"
+        return result: "smile \u{1F600}!"
 
       @escHex
         =
-        return result: "byte=\\x41"
+        return result: "byte=\x41"
 
       @escMixed
         =
         name Text = "X"
-        return result: "\\#{ignored}-#{name}-\\"q\\""
+        return result: "\#{ignored}-#{name}-\"q\""
 
-    // Text — single-quoted strings are raw
+    \ Text — single-quoted strings are raw
       @rawHash
         =
         return result: 'hello #{name}'
 
       @rawBackslash
         =
-        return result: 'a\\nb'
+        return result: 'a\nb'
 
       @rawDoubleQuote
         =

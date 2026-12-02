@@ -208,7 +208,7 @@ describe('file actor — actor { } only at the head of a file', () => {
 // closes over the file's members. Its lineal body is an ordinary one: it ends at the
 // first blank line, unless a `--` holds it open.
 // See notes/use-di-2026-11-17.md and notes/class-singleton-forms-2026-11-13.md.
-const classFile = `
+const classFile = String.raw`
   count *Integer = 10
   @total = () -> count
 
@@ -230,7 +230,7 @@ const classFile = `
   *
   n Integer = count + seed
   @n = { return n }
-  --
+  \
   @late = { return seed }
 
   @after = () -> count
@@ -244,7 +244,7 @@ describe('file with `new =`', () => {
   });
 
   it('is a class with a `use` too', () => {
-    expect(extract(`
+    expect(extract(String.raw`
       use document
 
       count *Integer = 10
@@ -268,7 +268,7 @@ describe('file with `new =`', () => {
       *
       n Integer = count + seed
       @n = { return n }
-      --
+      \
       @late = { return seed }
 
       @after = () -> count

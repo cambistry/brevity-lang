@@ -5,8 +5,8 @@ import { expectBehavior, compileSource } from '../helpers.js';
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe('function params — all forms', () => {
-  const script = `
-    --- named via trailing colon ---
+  const script = String.raw`
+    \ named via trailing colon
 
     @namedSigil
       =
@@ -20,7 +20,7 @@ describe('function params — all forms', () => {
       result Integer = fn(n: 5)
       return :result
 
-    --- key-mapped ---
+    \ key-mapped
 
     @keyMapped
       =
@@ -40,7 +40,7 @@ describe('function params — all forms', () => {
       result Integer = fn(label: 9)
       return :result
 
-    --- mixed positional + named ---
+    \ mixed positional + named
 
     @mixedPosNamed
       =
@@ -54,7 +54,7 @@ describe('function params — all forms', () => {
       result Integer = fn(a: 10, b: 20)
       return :result
 
-    --- positional ---
+    \ positional
 
     @twoPosUntyped
       =
@@ -68,7 +68,7 @@ describe('function params — all forms', () => {
       result Integer = fn(3, 4)
       return :result
 
-    --- no params ---
+    \ no params
 
     @noParam
       =
@@ -195,8 +195,8 @@ describe('function params — `:name` rejected, trailing colon accepted', () => 
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe('function params — optional defaults', () => {
-  const script = `
-    --- positional default ---
+  const script = String.raw`
+    \ positional default
 
     @posDefault
       =
@@ -210,7 +210,7 @@ describe('function params — optional defaults', () => {
       result Integer = fn(3, 5)
       return :result
 
-    --- inferred default ---
+    \ inferred default
 
     @inferredDefault
       =
@@ -218,7 +218,7 @@ describe('function params — optional defaults', () => {
       result Integer = fn(7)
       return :result
 
-    --- named default ---
+    \ named default
 
     @namedDefault
       =
@@ -232,7 +232,7 @@ describe('function params — optional defaults', () => {
       result Integer = fn(a: 3, b: 7)
       return :result
 
-    --- mixed positional + named default ---
+    \ mixed positional + named default
 
     @mixedDefault
       =
@@ -240,7 +240,7 @@ describe('function params — optional defaults', () => {
       result Integer = fn(5)
       return :result
 
-    --- string default ---
+    \ string default
 
     @stringDefault
       =

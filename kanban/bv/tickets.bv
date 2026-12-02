@@ -1,9 +1,9 @@
--- The board's tickets: .kanban/tickets/<slug>.md, each front matter then a body. --
+\ The board's tickets: .kanban/tickets/<slug>.md, each front matter then a body.
 use Dir
 
 type TicketMeta(status: Text | null, created: Text | null)
 
--- A ticket's file: a front matter (between `---` lines) and a body after it. --
+\ A ticket's file: a front matter (between `---` lines) and a body after it.
 type TicketFile(Text) {
   front_matter = (d TicketFile) -> {
     t Text = d
@@ -23,12 +23,12 @@ type TicketFile(Text) {
   set body = (d TicketFile, b Text) -> {
     TicketFile("#{TicketFile.head(TicketFile.front_matter(d))}#{b}")
   }
-  -- A front matter's value for a key, or null. --
+  \ A front matter's value for a key, or null.
   field = (head Text, key Text) -> {
     line Text = Text.after("\n#{head}", "\n#{key}: ")
     if line == "" { null } else { Text.trim(Text.before(line, "\n")) }
   }
-  -- A front matter as written, with its fences, or nothing when it holds nothing. --
+  \ A front matter as written, with its fences, or nothing when it holds nothing.
   head = (m TicketMeta) -> {
     s Text = if m.status == null { "" } else { "status: #{m.status}\n" }
     c Text = if m.created == null { "" } else { "created: #{m.created}\n" }
@@ -40,11 +40,11 @@ type Ticket(slug: Text, title: Text, created: Text)
 
 tickets = Dir[TicketFile]("../../.kanban/tickets/*.md")
 
--- A slug's file, and a file's slug. --
+\ A slug's file, and a file's slug.
 fileOf = (slug Text) -> "#{slug}.md"
 slugOf = (name Text) -> Text.before(name, ".md")
 
--- A ticket read from its file: its body's heading is its title. --
+\ A ticket read from its file: its body's heading is its title.
 ticketFrom = (slug Text) -> {
   d TicketFile | null = tickets[fileOf(slug)]
   doc TicketFile = d ?? TicketFile("")
@@ -56,7 +56,7 @@ ticketFrom = (slug Text) -> {
   Ticket(slug: slug, title: title, created: created)
 }
 
--- Every ticket, as its file says. --
+\ Every ticket, as its file says.
 all *List[Ticket] = []
 
 @all = () -> all
@@ -65,7 +65,7 @@ all *List[Ticket] = []
   return t
 }
 
--- Every ticket's slug, newest first; those of one day by slug. --
+\ Every ticket's slug, newest first; those of one day by slug.
 @newest = {
   held List[Ticket] = all
   bySlug List[Ticket] = List.sort(held) (t Ticket) { t.slug }
@@ -74,10 +74,10 @@ all *List[Ticket] = []
   return slugs
 }
 
--- How many times its tickets have been read: what a view of them subscribes to. --
+\ How many times its tickets have been read: what a view of them subscribes to.
 @changes *Integer = 0
 
--- Reads every ticket again. --
+\ Reads every ticket again.
 reload! = (ns List[Text]) {
   all <- List.map(ns) (n) {
     slug Text = slugOf(n)
@@ -91,12 +91,12 @@ reload! = (ns List[Text]) {
   reload!(ns)
 }
 
--- Its front matter's status, the rest of the file as it was. --
+\ Its front matter's status, the rest of the file as it was.
 @restatus! = (slug Text, status Text) {
   tickets[fileOf(slug)].front_matter.status!(status)
 }
 
--- A new ticket's file, written only if none has its slug: "ok", or "conflict". --
+\ A new ticket's file, written only if none has its slug: "ok", or "conflict".
 @create! = (slug Text, title Text, status Text, created Text) {
   doc TicketFile = TicketFile.front_matter(TicketFile("# #{title}\n"), TicketMeta(status: status, created: created))
   r Text = tickets[fileOf(slug)].write!(doc, if: null)
@@ -111,7 +111,7 @@ reload! = (ns List[Text]) {
   tickets[fileOf(slug)].body <- b
 }
 
--- Kept current: the listing, and each ticket as it changes, on disk or through here. --
+\ Kept current: the listing, and each ticket as it changes, on disk or through here.
 @watch. = {
   sub tickets.names, (ns List[Text]) { reload!(ns) }
   sub tickets, (name Text, d TicketFile | null) {

@@ -78,6 +78,6 @@ Bang forms are tested for reverse, slice, replace, trim, and append.
 Blob size is byte count. Text size is scalar count.
 
 ```brevity
-Blob.size("\u{1F600}")  // 4
-Text.size("\u{1F600}")  // 1
+Blob.size("\u{1F600}")  \ 4
+Text.size("\u{1F600}")  \ 1
 ```

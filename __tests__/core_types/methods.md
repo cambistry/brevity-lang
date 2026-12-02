@@ -59,9 +59,9 @@ both read `null` (`o["b"]`); `has` tells them apart. See `object_has.test.js`.
 
 ```brevity
 o Object = (1, a: 1, b: null)
-Object.has(o, "b")   // true: present, holding null
-Object.has(o, "c")   // false
-Object.has(o, 0)     // true
+Object.has(o, "b")   \ true: present, holding null
+Object.has(o, "c")   \ false
+Object.has(o, 0)     \ true
 ```
 
 ## Family Resemblance

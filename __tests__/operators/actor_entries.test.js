@@ -54,7 +54,7 @@ describe('an actor\'s entries on the wire', () => {
 });
 
 // One script for the describes whose actor makes a `C` and reaches its entries.
-const made = `
+const made = String.raw`
     use Svc = "./svc" as { put! (*Text, Text) => () }
     C = *{
       @log *List[Text] = []
@@ -73,7 +73,7 @@ const made = `
       return l
     }
 
-    // From the actor that made it.
+    \ From the actor that made it.
     @read = (k Text) {
       v Text = c[k]
       return v
@@ -89,7 +89,7 @@ const made = `
       return r
     }
 
-    // Granted to a function.
+    \ Granted to a function.
     @put! = (x *Text, v Text) { x <- "#{x}+#{v}" }
     look = (x &Text) -> "<#{x}>"
     dots! = (x *Text, n Integer) {
@@ -116,7 +116,7 @@ const made = `
       return h
     }
 
-    // Granted to another file.
+    \ Granted to another file.
     @go! = (k Text) { Svc.put!(*c[k], "v") }
 `;
 

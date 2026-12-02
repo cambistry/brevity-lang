@@ -1,54 +1,54 @@
 import { expectBehavior, compileSource } from '../helpers.js';
 
 describe('void return — runtime', () => {
-  const script = `
-    // void return — public functions, empty body {}
-    --- delimited inline ---
+  const script = String.raw`
+    \ void return — public functions, empty body {}
+    \ delimited inline
 
     @inlineEmpty = () { }
 
-    --- lineal header, delimited body ---
+    \ lineal header, delimited body
 
     @linealHeaderEmpty
       =
       { }
 
-    // void return — public functions, () as tail value
-    --- delimited body, implicit () tail ---
+    \ void return — public functions, () as tail value
+    \ delimited body, implicit () tail
 
     @delimImplicit = () { () }
 
-    --- delimited body, explicit -> () with space ---
+    \ delimited body, explicit -> () with space
 
     @delimExplicit = () { return () }
 
-    --- delimited body, explicit ->() no space ---
+    \ delimited body, explicit ->() no space
 
     @delimTight = () { return () }
 
-    --- single-line inline -> () ---
+    \ single-line inline -> ()
 
     @inlineArrow = () -> ()
 
-    --- lineal body, implicit () tail ---
+    \ lineal body, implicit () tail
 
     @linealImplicit
       =
       ()
 
-    --- lineal body, explicit -> () ---
+    \ lineal body, explicit -> ()
 
     @linealExplicit
       =
       return ()
 
-    --- lineal body, ->() tight ---
+    \ lineal body, ->() tight
 
     @linealTight
       =
       return ()
 
-    // void return — private functions, empty body {}
+    \ void return — private functions, empty body {}
     @callEmptyLambda
       =
       fn = () { }

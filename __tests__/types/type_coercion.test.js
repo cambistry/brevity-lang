@@ -2,7 +2,7 @@ import { createActor, expectActorBehavior, expectBehavior, compileSource } from 
 import { extract } from '../../index.js';
 
 describe('type coercion — runtime', () => {
-  const script = `
+  const script = String.raw`
     use Counter = "/services/counter" as {
       get () -> (count: Integer)
     } | Integer
@@ -20,7 +20,7 @@ describe('type coercion — runtime', () => {
       any () -> (Anything)
     }
 
-    // type coercion — declared in the header
+    \ type coercion — declared in the header
 
     @counterInt
       =
@@ -47,7 +47,7 @@ describe('type coercion — runtime', () => {
       t Text = Service()
       return t as Text
 
-    // as — values in this file
+    \ as — values in this file
     Answer = * {
       as Integer = () -> 42
     }
@@ -171,7 +171,7 @@ describe('type coercion — runtime', () => {
       return r: a
     }
 
-    // as — remote replies
+    \ as — remote replies
     type Point(x: Integer, y: Integer)
 
     @overDoc = {

@@ -102,9 +102,10 @@ Both kinds:
 
 ## Open questions
 
-- **What the divider ended.** The DIVIDER token also separates statements and ends open-style
-  params (`session-2026-03-04.md`). A `\`-only line does neither. Whether any source relies on
-  that, and what it writes without the divider, is to be found when the token is removed.
+- **What the divider ended.** Settled: no source used it to separate statements or end
+  open-style params. Its one other use was ending a lineal reply (`return` then `:a` on its own
+  lines) so that the next function could follow directly. A lineal reply ends at a blank line
+  or the end of the file.
 - **A non-string line continuation.** Not needed today: a trailing operator and brackets
   continue a line. A reserved `\x` pair is there if one is. Ticket
   `investigate-a-line-continuation-glyph`.

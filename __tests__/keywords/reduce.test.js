@@ -1,7 +1,7 @@
 import { expectBehavior, compileSource } from '../helpers.js';
 
 describe('reduce', () => {
-  const script = `
+  const script = String.raw`
     add
       =
       acc Integer
@@ -57,7 +57,7 @@ describe('reduce', () => {
       result Integer | null = reduce nums, &add
       return :result
 
-    --- lineal trailing block ---
+    \ lineal trailing block
 
     @spaciousWithInit
       =

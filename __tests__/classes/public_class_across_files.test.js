@@ -94,13 +94,13 @@ const remotes = [{ path: './svc', service: DOC }];
 
 // The callers: each test sends one of their handlers. CALLER names the service `Svc`;
 // HEADER_CALLER binds its class `Counter` in the header.
-const CALLER = `
+const CALLER = String.raw`
   use Svc = "./svc"
 
   read = (w) { return w.get() }
   readTyped = (w Counter) { return w.get() }
 
-  // Caller side
+  \ Caller side
   @viaSvc = {
     w = Svc.Counter(5, step: 2)
     v Integer = w.get()
@@ -112,12 +112,12 @@ const CALLER = `
     return 1
   }
 
-  // A new actor used in place
+  \ A new actor used in place
   @chain = { return Svc.Counter(5, step: 2).get() }
   @give = { return Svc.Counter(5, step: 2) }
   @pass = { return read(Svc.Counter(5, step: 2)) }
 
-  // ... through an instance
+  \ ... through an instance
   @instanceChain = {
     s = Svc()
     return s.Counter(5, step: 2).get()
@@ -132,7 +132,7 @@ const CALLER = `
   }
   @own = { return Svc().plain() }
 
-  // End to end
+  \ End to end
   @construct! = {
     w = Svc.Counter(5, step: 2)
     w.inc!()
@@ -161,7 +161,7 @@ const CALLER = `
     return 0
   }
 
-  // Svc.Reader() and s.Reader() read different actors
+  \ Svc.Reader() and s.Reader() read different actors
   @readShared! = {
     Svc.bump!()
     return Svc.Reader().get()
@@ -172,7 +172,7 @@ const CALLER = `
     return s.Reader().get()
   }
 
-  // Type values cross to and from a class in another file
+  \ Type values cross to and from a class in another file
   @got = {
     w = Svc.V()
     p Svc::Point = w.get()

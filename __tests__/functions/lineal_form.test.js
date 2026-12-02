@@ -1,8 +1,8 @@
 import { expectBehavior, compileSource } from '../helpers.js';
 
 describe('lineal function — runtime', () => {
-  const script = `
-    // lineal function — param styles
+  const script = String.raw`
+    \ lineal function — param styles
     @noArgSingle
       =
       result: x Integer = getFortyTwo()
@@ -79,7 +79,7 @@ describe('lineal function — runtime', () => {
       =
       return result: t
 
-    // lineal function — body and return forms
+    \ lineal function — body and return forms
     @multiStmt
       =
       result: x Integer = compute(5)
@@ -135,7 +135,7 @@ describe('lineal function — runtime', () => {
         label: "done"
       )
 
-    // lineal function — composition
+    \ lineal function — composition
     @multiFn
       =
       result: a Integer = double(5)
@@ -173,7 +173,7 @@ describe('lineal function — runtime', () => {
       =
       return result: (n * n)
 
-    // lineal function — optional params
+    \ lineal function — optional params
     @testTypedBoth
       =
       result: r Integer = addTyped(3, 7)

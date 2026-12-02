@@ -4,7 +4,7 @@ import { compileActor, compileSource, createActor, expectActorBehavior, expectBe
 // of a file's cell is a message to that actor, and sees the cell as it is then.
 // See notes/session-2026-11-03-class-reads-file-cells.md.
 
-const script = `
+const script = String.raw`
   total *Integer = 4
   @title *Text = "box"
   k = 5
@@ -40,7 +40,7 @@ const script = `
     return x
   }
 
-  // A file cell holding a class actor
+  \ A file cell holding a class actor
   Counter = *{
     c *Integer = 5
     @get = { return c }
@@ -76,7 +76,7 @@ const script = `
   }
   @bareReturn = { return counter.get }
 
-  // Reads racing the owner's write
+  \ Reads racing the owner's write
   level *Integer = 1
 
   Looker = *{

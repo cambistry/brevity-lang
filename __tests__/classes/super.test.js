@@ -9,7 +9,7 @@ import { compileSource, expectBehavior } from '../helpers.js';
 //   super()       none: the parent's defaults
 //   super[A](…)   one of several parents (`super[@A]` for a public one)
 
-const constructors = `
+const constructors = String.raw`
   @T = *(n Integer = 7) {
     seen Integer = n
     @seen = { return seen }
@@ -49,7 +49,7 @@ const constructors = `
     super[@B](n * 10)
   }
 
-  // On the branches of an if
+  \ On the branches of an if
   @IT = *(n Integer) {
     seen *Integer = n
     @n = () -> n
@@ -581,7 +581,7 @@ describe('super — in a constructor — compile errors', () => {
 
 // `super` in a function: the base's same function. `super(args)` in `h` is
 // `base::h(args)`, in `@h` it's `base.h(args)`.
-const functions = `
+const functions = String.raw`
   @T = *{
     h = (n Integer) -> n + 1
     @useH = (n Integer) { x Integer = h(n); return x }
@@ -612,7 +612,7 @@ const functions = `
     h = (n Integer) -> super + 3
   }
 
-  // A constructor that never calls super
+  \ A constructor that never calls super
   @NT = *(n Integer) {
     k Integer = 10 / n
     @total *Integer = 0
@@ -630,7 +630,7 @@ const functions = `
   take = (t @NT) { x Integer = t.get(); return x }
   @viaParent = { u = @NU(4); x Integer = take(u); return x }
 
-  // << on an inherited name
+  \ << on an inherited name
   @LT = *{
     @o = (x Integer) -> x + 1
     h = (n Integer) -> n * 10
@@ -1078,7 +1078,7 @@ describe('super — never called: no base — compile errors', () => {
 
 // `super` in a class block: the parent block's same function, run for the extending
 // block, late-bound. A class block that extends another always has a base.
-const blocks = `
+const blocks = String.raw`
   A = *{} ^ {
     count *Integer = 10
     shared *Integer = 5
@@ -1101,7 +1101,7 @@ const blocks = `
   @parentCount = { x Integer = B.parentCount(); return x }
   @twoLevels = { x Integer = C.f(); return x }
 
-  // class::base
+  \ class::base
   @G = *{
     @kind = () -> 1
   } ^ {
@@ -1125,7 +1125,7 @@ const blocks = `
     @make = () -> 0
   }
 
-  // class::base — a write
+  \ class::base — a write
   @WG = *{} ^ {
     count *Integer = 3
   }
@@ -1138,7 +1138,7 @@ const blocks = `
     }
   } ^ { }
 
-  // class::base — a cell the class block redeclares
+  \ class::base — a cell the class block redeclares
   RG = *{} ^ {
     count *Integer = 3
     @pub *Integer = 30

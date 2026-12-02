@@ -405,13 +405,13 @@ const localScope = new Set([...paramNames, ...bodyLocals]);
 When a lambda body is inlined at a call site, nested function definitions inside that body are tracked and inlined at their own call sites. This handles grandparent-scope capture without real Rust closures:
 
 ```
-// Source:
+\ Source:
 x Integer = 7
 outer = (a) {
-    inner = { x + a }        // captures x (grandparent) and a (parent)
+    inner = { x + a }        \ captures x (grandparent) and a (parent)
     r Integer = inner()
 }
-result Integer = outer(3)  // → 10
+result Integer = outer(3)  \ → 10
 ```
 
 The inlining code tracks `innerFnDefs` within each inlined body. When `outer(3)` is inlined, the body statement `inner = { x + a }` is recognized as a nested function definition and skipped. When `r = inner()` is encountered, `inner` is found in `innerFnDefs` and its body `x + a` is inlined — with both `x` and `a` in scope from the enclosing inlined context.

@@ -7,15 +7,15 @@ import { expectBehavior, compileSource } from '../helpers.js';
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe('class — trailing () in constructor block is ignored', () => {
-  const script = `
-    --- delimited constructor block, trailing () ---
+  const script = String.raw`
+    \ delimited constructor block, trailing ()
 
     Box = *(value Integer) {
       @get = () -> result: value
       ()
     }
 
-    --- lineal constructor block, trailing () before . ---
+    \ lineal constructor block, trailing () before .
 
     LinealBox =
       *

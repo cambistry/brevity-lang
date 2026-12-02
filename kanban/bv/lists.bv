@@ -1,7 +1,7 @@
--- The board's order: .kanban/lists/<status>, one slug per line; and its columns file. --
+\ The board's order: .kanban/lists/<status>, one slug per line; and its columns file.
 use Dir, File
 
--- A file of lines: its blank lines dropped, each line trimmed. --
+\ A file of lines: its blank lines dropped, each line trimmed.
 type Lines(Text) {
   lines = (ls Lines) -> {
     t Text = ls
@@ -10,7 +10,7 @@ type Lines(Text) {
   }
   set lines = (ls Lines, xs List[Text]) -> Lines(Lines.text(xs))
   from = (xs List[Text]) -> Lines(Lines.text(xs))
-  -- Lines as a file's text: each ends its line. --
+  \ Lines as a file's text: each ends its line.
   text = (xs List[Text]) -> {
     joined Text = List.join(xs, "\n")
     if joined == "" { "" } else { "#{joined}\n" }
@@ -20,16 +20,16 @@ type Lines(Text) {
 lists = Dir[Lines]("../../.kanban/lists/*")
 columns = File[Lines]("../columns")
 
--- How many changes its watch has heard: what a view of the lists subscribes to. --
+\ How many changes its watch has heard: what a view of the lists subscribes to.
 @changes *Integer = 0
 
--- The statuses that have a list. --
+\ The statuses that have a list.
 @statuses = {
   ns List[Text] = lists.names
   return ns
 }
 
--- A status's cards, in order; none for a status with no list. --
+\ A status's cards, in order; none for a status with no list.
 @cards = (status Text) {
   l Lines | null = lists[status]
   ls Lines = l ?? Lines("")
@@ -37,13 +37,13 @@ columns = File[Lines]("../columns")
   return xs
 }
 
--- A status's list, written whole. --
+\ A status's list, written whole.
 @set_cards! = (status Text, cards List[Text]) {
   ls Lines = Lines.from(cards)
   lists[status] <- ls
 }
 
--- A status's list without a card, written only if it held it. --
+\ A status's list without a card, written only if it held it.
 drop! = (status Text, card Text) {
   l Lines | null = lists[status]
   held List[Text] = Lines.lines(l ?? Lines(""))
@@ -51,7 +51,7 @@ drop! = (status Text, card Text) {
   if List.contains(held, card) { lists[status] <- Lines.from(left) }
 }
 
--- A card out of every list that holds it, and into a status's list at a row of it. --
+\ A card out of every list that holds it, and into a status's list at a row of it.
 @place! = (card Text, status Text, at Integer) {
   ns List[Text] = lists.names
   others List[Text] = List.filter(ns) (n) { n != status }
@@ -67,7 +67,7 @@ drop! = (status Text, card Text) {
   lists[status] <- Lines.from(placed)
 }
 
--- The columns file's lines, its comments (`#` to the line's end) dropped. --
+\ The columns file's lines, its comments (`#` to the line's end) dropped.
 @columns = {
   all List[Text] = columns.lines
   bare List[Text] = List.map(all) (l) { Text.trim(Text.before(l, "#")) }
@@ -75,7 +75,7 @@ drop! = (status Text, card Text) {
   return specs
 }
 
--- Kept current: each list as it changes, on disk or through here. --
+\ Kept current: each list as it changes, on disk or through here.
 @watch. = {
   sub lists, (status Text, l Lines | null) { @changes <- @changes + 1 }
 }

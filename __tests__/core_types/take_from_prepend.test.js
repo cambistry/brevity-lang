@@ -13,8 +13,8 @@ import { expectBehavior } from '../helpers.js';
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe('take / from / prepend — runtime', () => {
-  const script = `
-    // Text.take / Text.from
+  const script = String.raw`
+    \ Text.take / Text.from
       @takeFunc = () -> result: Text.take("hello", 3)
       @fromFunc = () -> result: Text.from("hello", 2)
       @takeRef = { t *Text = "hello"; return result: t.take(3) }
@@ -23,10 +23,10 @@ describe('take / from / prepend — runtime', () => {
       @fromOver = () -> result: Text.from("hi", 99)
       @takeZero = () -> result: Text.take("hello", 0)
       @fromZero = () -> result: Text.from("hello", 0)
-      @takeEmoji = () -> result: Text.take("a\u{1F600}b", 2)
-      @fromEmoji = () -> result: Text.from("a\u{1F600}b", 1)
+      @takeEmoji = () -> result: Text.take("a😀b", 2)
+      @fromEmoji = () -> result: Text.from("a😀b", 1)
 
-    // Text.take! / Text.from! / Text.prepend! (mutating bang forms)
+    \ Text.take! / Text.from! / Text.prepend! (mutating bang forms)
       @takeBang
         =
         t *Text = "hello"
@@ -45,12 +45,12 @@ describe('take / from / prepend — runtime', () => {
         t.prepend!("hello ")
         return result: t
 
-    // Text.prepend
+    \ Text.prepend
       @prependFunc = () -> result: Text.prepend("world", "hello ")
       @prependRef = { t *Text = "world"; return result: t.prepend("hello ") }
       @prependEmpty = () -> result: Text.prepend("x", "")
 
-    // Blob.take / Blob.from / Blob.prepend
+    \ Blob.take / Blob.from / Blob.prepend
       @takeFunc4 = () -> result: Blob.take("hello", 3)
       @fromFunc4 = () -> result: Blob.from("hello", 2)
       @prependFunc4 = () -> result: Blob.prepend("world", "hello ")
@@ -60,7 +60,7 @@ describe('take / from / prepend — runtime', () => {
       @takeOver4 = () -> result: Blob.take("hi", 99)
       @fromOver4 = () -> result: Blob.from("hi", 99)
 
-    // GraphemeText.take / GraphemeText.from / GraphemeText.prepend
+    \ GraphemeText.take / GraphemeText.from / GraphemeText.prepend
       @takeRef5 = { g *GraphemeText = "hello"; return result: g.take(3) }
       @fromRef5 = { g *GraphemeText = "hello"; return result: g.from(2) }
       @prependRef5 = { g *GraphemeText = "world"; return result: g.prepend("hello ") }

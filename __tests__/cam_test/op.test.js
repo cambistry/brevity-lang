@@ -1,8 +1,8 @@
 import { expectBehavior } from '../helpers.js';
 
 describe('test.op — runtime', () => {
-  const script = `
-    // test.op — public function
+  const script = String.raw`
+    \ test.op — public function
     x *Integer = 0
 
     @inc!
@@ -12,7 +12,7 @@ describe('test.op — runtime', () => {
 
     @get = () -> :x
 
-    // test.op — private function
+    \ test.op — private function
     double
       =
       n Integer
@@ -26,7 +26,7 @@ describe('test.op — runtime', () => {
       result Integer = double(n)
       return :result
 
-    // test.op — with args (shares x)
+    \ test.op — with args (shares x)
     @add!
       =
       n: Integer
@@ -34,7 +34,7 @@ describe('test.op — runtime', () => {
       x <- x + n
       return :x
 
-    // test.op — bypasses schema validation
+    \ test.op — bypasses schema validation
     @echo = (msg: Text) -> :msg
   `;
 

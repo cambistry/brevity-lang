@@ -79,8 +79,8 @@ A `*Type` cell holds mutable state. Write it with `<-`.
 ```brevity
 content *Text = "initial"
 
-@set_content! = (v: Text) { content <- v }   // writes, returns self
-@bump. = (v: Text) { content <- v }          // writes, silent
+@set_content! = (v: Text) { content <- v }   \ writes, returns self
+@bump. = (v: Text) { content <- v }          \ writes, silent
 ```
 
 Prefer public mutation handlers instead of hidden writes.

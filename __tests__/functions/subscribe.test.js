@@ -1,10 +1,10 @@
 import { expectBehavior, createActor, compileSource } from '../helpers.js';
 
 describe('subscribe — runtime', () => {
-  const script = `
+  const script = String.raw`
     use Pub = "Pub" as { pub () -> (Integer), pub_w_params (p: Integer) -> (Integer) }
 
-    // subscribe — in-file fns
+    \ subscribe — in-file fns
     body *Integer = 0
 
     @pub = { body * 2 }
@@ -27,7 +27,7 @@ describe('subscribe — runtime', () => {
       =
       return :lastPub as Integer, :lastPriv as Integer, :lastParam as Integer
 
-    // two subscriptions to the same parameterized fn, with different args
+    \ two subscriptions to the same parameterized fn, with different args
     lastA *Integer = 0
     lastB *Integer = 0
 
@@ -38,14 +38,14 @@ describe('subscribe — runtime', () => {
 
     @readBoth = () -> :lastA as Integer, :lastB as Integer
 
-    // a fn's own ref isn't a capture: another fn's ref of the same name doesn't replay it
+    \ a fn's own ref isn't a capture: another fn's ref of the same name doesn't replay it
     @ownRef = { held *Integer = 7; held }
     @writeOwn = { held *Integer = 1; held <- 2; held }
     replays *Integer = 0
     @doOwnSub. = { sub @ownRef, (v) { replays <- replays + 1 } }
     @readReplays = () -> :replays as Integer
 
-    // subscribe — in-script fns (local child actor)
+    \ subscribe — in-script fns (local child actor)
     C = * {
       @body *Integer = 0
       @pub = { @body * 2 }
@@ -60,7 +60,7 @@ describe('subscribe — runtime', () => {
     @bumpC.      = (n: Integer) { c.body <- n }
     @readLast   = () -> :last as Integer
 
-    // subscribe — remote fn (stubbed publisher)
+    \ subscribe — remote fn (stubbed publisher)
 
     @doPubSub3.   = { sub Pub.pub, (v) { last <- v } }
     @doParamSub3. = { sub Pub.pub_w_params(p: 100), (v) { last <- v } }

@@ -65,7 +65,7 @@ count <- count + 1
 count *Integer = 0
 
 @bump! = {
-  inc! = (target *Integer) { target <- target + 1 }   // writes the caller's cell
+  inc! = (target *Integer) { target <- target + 1 }   \ writes the caller's cell
   inc!(*count)
   return value: count
 }
@@ -90,34 +90,34 @@ tagged `*` on the wire; one a `new` built is tagged with its maker (`:Box`).
 
 ```brevity
 @pass = {
-  k = Box                        // bound statically: k(1) is Box(1)
-  j Actor = echo(k)              // `Actor`: any actor
-  b = j(2)                       // `$new` to the actor j holds
+  k = Box                        \ bound statically: k(1) is Box(1)
+  j Actor = echo(k)              \ `Actor`: any actor
+  b = j(2)                       \ `$new` to the actor j holds
   return j
 }
 echo = (k Actor) -> k
-make = (k *(seed Integer) -> { get () -> (value: Integer) }) -> k(1)  // its constructor profile
+make = (k *(seed Integer) -> { get () -> (value: Integer) }) -> k(1)  \ its constructor profile
 ```
 
 ## Composition (`^`)
 
 ```brevity
-Tagged = Box ^ *(value Integer, tag: Text) {         // parent, then its own params
-  super(value)                                       // Box's constructor runs here
+Tagged = Box ^ *(value Integer, tag: Text) {         \ parent, then its own params
+  super(value)                                       \ Box's constructor runs here
   @tag = () -> tag: tag
 }
-Same = Box ^ *(value Integer) { super }              // the args as received; super() passes none
-Both = A ^ B ^ *(n Integer) { super[A](); super[B]() }  // several parents; later wins
-Plain = Box^                                         // a new actor with a `new`, no changes
-Mixed = A ^ B                                        // two parents, no changes
-Extra = Box ^ *{ @more = () -> 1 }                      // body, no params
-Over = Box ^ *{ h = () -> base::h() + 1 }               // the parent layer's protected h
-Again = Box ^ *{ h = (n Integer) -> super * 10 }     // in h, super is base::h(n); in @h, base.h(…)
-Blocked = Box ^ { @f = { x Integer = super + 1; return x } }  // a block extends the parent's block: super is its f
-Up = Box ^ *{ @g = () -> class::base::h() }              // the running class's parent's class-block h
-Pick = A ^ B ^ *{ @get = () -> base[A].get() }          // parent A's public @get
-Counted = *(n Integer) {} ^ { @total *Integer = 0 }  // a constructor, then its singleton (class members)
-Headed = actor { @total *Integer = 0 } ^ *{}         // a singleton head; `actor` only begins a definition
+Same = Box ^ *(value Integer) { super }              \ the args as received; super() passes none
+Both = A ^ B ^ *(n Integer) { super[A](); super[B]() }  \ several parents; later wins
+Plain = Box^                                         \ a new actor with a `new`, no changes
+Mixed = A ^ B                                        \ two parents, no changes
+Extra = Box ^ *{ @more = () -> 1 }                      \ body, no params
+Over = Box ^ *{ h = () -> base::h() + 1 }               \ the parent layer's protected h
+Again = Box ^ *{ h = (n Integer) -> super * 10 }     \ in h, super is base::h(n); in @h, base.h(…)
+Blocked = Box ^ { @f = { x Integer = super + 1; return x } }  \ a block extends the parent's block: super is its f
+Up = Box ^ *{ @g = () -> class::base::h() }              \ the running class's parent's class-block h
+Pick = A ^ B ^ *{ @get = () -> base[A].get() }          \ parent A's public @get
+Counted = *(n Integer) {} ^ { @total *Integer = 0 }  \ a constructor, then its singleton (class members)
+Headed = actor { @total *Integer = 0 } ^ *{}         \ a singleton head; `actor` only begins a definition
 ```
 
 `base` is valid only before `::`, `.` or `[`, so a cell, local, param or `use` binding
@@ -147,7 +147,7 @@ use DB = "/services/db" as {
 
 ```brevity
 @lookup = (key: Text) {
-  use DB = "/services/db" as { get (key: Text) -> (value: Text) }   // binds all of @lookup
+  use DB = "/services/db" as { get (key: Text) -> (value: Text) }   \ binds all of @lookup
   :value Text = DB.get(:key)
   return :value
 }
@@ -160,8 +160,8 @@ the scopes inside it, shadows an outer binding, and is unknown elsewhere.
 
 ```brevity
 @render = {
-  :div, p: para = use("HTML")            // scoped to @render
-  n Integer = use("./svc").n()          // used directly
+  :div, p: para = use("HTML")            \ scoped to @render
+  n Integer = use("./svc").n()          \ used directly
   svc = use("./svc") as { n () -> (Integer) }
   return div()
 }
@@ -205,18 +205,18 @@ exposed: it's `@a` on the wire, and `.a` in the Brevity that calls it.
 ```brevity
 @Box = *{ @who = () -> "public" }
 Box = *{ @who = () -> "private" }
-@Sub = @Box ^ *{}               // superclasses and types use the same name
+@Sub = @Box ^ *{}               \ superclasses and types use the same name
 
 @go = {
-  a = @Box()                     // the public actor's new
-  b = Box()                      // the private one's
+  a = @Box()                     \ the public actor's new
+  b = Box()                      \ the private one's
   c @Box = @Box()
   return 1
 }
 
 @status = () -> "public"
 status = () -> "private"
-@check = { return @status() }    // @status; `status()` would be the private one
+@check = { return @status() }    \ @status; `status()` would be the private one
 ```
 
 Two declared actors can't have names that differ only by case (`Box` and `box`). A keyword
@@ -233,11 +233,11 @@ use Svc = "./svc"
 use :Item, :Widget! = "./other"
 
 @go! = {
-  c = Svc.Counter(5)             // the shared Svc actor makes it
+  c = Svc.Counter(5)             \ the shared Svc actor makes it
   s = Svc()
-  d = s.Counter(5)               // this Svc makes it
+  d = s.Counter(5)               \ this Svc makes it
   i = Item()
-  w Widget = Widget!()           // counts as a write
+  w Widget = Widget!()           \ counts as a write
   return 1
 }
 ```
@@ -245,30 +245,30 @@ use :Item, :Widget! = "./other"
 ## Type
 
 ```brevity
-type Point(Integer, Integer)       // positional fields: bare types
-type Pair(x: Integer, y: Integer)  // named fields
+type Point(Integer, Integer)       \ positional fields: bare types
+type Pair(x: Integer, y: Integer)  \ named fields
 
 @first = {
-  (a, b) = Point(1, 2)            // positional fields by destructuring
+  (a, b) = Point(1, 2)            \ positional fields by destructuring
   return result: a
 }
-@x = () -> result: Pair(x: 1, y: 2).x  // named fields by name
+@x = () -> result: Pair(x: 1, y: 2).x  \ named fields by name
 
 W = *{
-  type X(Integer)              // W's type: bare inside W
+  type X(Integer)              \ W's type: bare inside W
   @make = () -> X(1)
 }
 
 @y = {
   w = W()
-  a = W::X(2)                     // reached through the actor W
-  b = w::X(3)                     // or an actor of it
+  a = W::X(2)                     \ reached through the actor W
+  b = w::X(3)                     \ or an actor of it
   p W::X = w.make()
   (n) = p
   return result: n
 }
 
-@z = () -> result: Svc::Point(1, 2)  // a service's type, without importing it
+@z = () -> result: Svc::Point(1, 2)  \ a service's type, without importing it
 ```
 
 ## Core Methods
@@ -280,7 +280,7 @@ name *Text = " ada "
   u Text = Text.upper("hello")
   n Integer = List.size([1, 2, 3])
   h Text = Blob.to_hex("hello")
-  name.trim!()                    // a built-in `!` method writes the cell
+  name.trim!()                    \ a built-in `!` method writes the cell
 }
 ```
 
@@ -296,33 +296,33 @@ name *Text = " ada "
 A doc shows every path. Paths with the same slots merge, and others alternate, with `self` last.
 
 ```
-f (Boolean) -> (Integer | Text)            // if b { return 1 }; return "x"
-f (Boolean) -> (a: Integer) | (Integer)    // if b { return a: 1 }; return 2
+f (Boolean) -> (Integer | Text)            \ if b { return 1 }; return "x"
+f (Boolean) -> (a: Integer) | (Integer)    \ if b { return a: 1 }; return 2
 f! (Boolean) => (Integer) | self
-g (Boolean) -> (Anything)                  // a path whose type can't be inferred
+g (Boolean) -> (Anything)                  \ a path whose type can't be inferred
 ```
 
 An annotation on a call has to hold for every path, and a destructured key has to be in every shape.
 
 ```brevity
 x Integer | Text = f(true)
-y Integer = f(true) as Integer             // fails the call if it's not an Integer
-z Integer = Svc.t()                        // a remote reply is checked, with or without `as`
-w Integer = pick(1)                        // an overload: every clause the args could select
-v Integer = f() + 1                        // a call in an expression, by its positional returns
-u Integer = y                              // a name: an error only if no member of its type fits
+y Integer = f(true) as Integer             \ fails the call if it's not an Integer
+z Integer = Svc.t()                        \ a remote reply is checked, with or without `as`
+w Integer = pick(1)                        \ an overload: every clause the args could select
+v Integer = f() + 1                        \ a call in an expression, by its positional returns
+u Integer = y                              \ a name: an error only if no member of its type fits
 ```
 
 `as T` renders a value as T or fails the enclosing call with an `ex`, which can't be caught. It never
 parses or stringifies.
 
 ```brevity
-1 as Float                                 // converts; so does 1 as Decimal
-t as Blob                                  // Text and Blob convert both ways
-x as Integer                               // a whole Float or Decimal passes, 1.5 fails
-"x" as Integer                             // compile error: no such rendering
-c as Integer                               // an actor is asked, through its `as Integer`
-f() as Object                              // the whole reply
+1 as Float                                 \ converts; so does 1 as Decimal
+t as Blob                                  \ Text and Blob convert both ways
+x as Integer                               \ a whole Float or Decimal passes, 1.5 fails
+"x" as Integer                             \ compile error: no such rendering
+c as Integer                               \ an actor is asked, through its `as Integer`
+f() as Object                              \ the whole reply
 ```
 
 ## Effects: `!`, `.` and No Mark
@@ -334,16 +334,16 @@ that.
 ```brevity
 n *Integer = 0
 
-@total = () -> n                            // no mark: read-only, tail return
-@inc! = (i Integer) { n <- n + i }       // `!` writes; falling off the end returns self
-@take! = {                               // `return v` returns v
+@total = () -> n                            \ no mark: read-only, tail return
+@inc! = (i Integer) { n <- n + i }       \ `!` writes; falling off the end returns self
+@take! = {                               \ `return v` returns v
   v Integer = n
   n <- 0
   return v
 }
-@put! = (i Integer) { return n <- i }    // `<-` as a value: the cell's new value
-@reset. = { n <- 0 }                     // `.` is silent: no reply
-@clear! = { @reset... }               // `...` launches it without waiting
+@put! = (i Integer) { return n <- i }    \ `<-` as a value: the cell's new value
+@reset. = { n <- 0 }                     \ `.` is silent: no reply
+@clear! = { @reset... }               \ `...` launches it without waiting
 ```
 
 - **A `!` body has no tail return.** A final value (`n`, `n + 1`, a bare `self`) is an
@@ -370,17 +370,17 @@ never reads an effect from a name in a doc.
 
 ```brevity
 use Store = "Store" as {
-  get (key: Text) -> (value: Text)                    // reads
-  peek (key: Text) ~> (value: Text)                   // claims to read, unchecked
-  me () -> self                                       // identity
-  put! (key: Text, value: Text) => (count: Integer)   // writes, returns a value
-  add! (value: Text) => self                          // writes, returns self
-  take! (Boolean) => (Text) | self                    // either; can't be chained on
-  log. (Text) => .                                    // writes, silent
+  get (key: Text) -> (value: Text)                    \ reads
+  peek (key: Text) ~> (value: Text)                   \ claims to read, unchecked
+  me () -> self                                       \ identity
+  put! (key: Text, value: Text) => (count: Integer)   \ writes, returns a value
+  add! (value: Text) => self                          \ writes, returns self
+  take! (Boolean) => (Text) | self                    \ either; can't be chained on
+  log. (Text) => .                                    \ writes, silent
 }
 
 @glance = (key: Text) {
-  :value Text = Store.peek(:key)         // its own doc says `~>` too
+  :value Text = Store.peek(:key)         \ its own doc says `~>` too
   return :value
 }
 
@@ -407,12 +407,12 @@ use Store = "Store" as {
 ```brevity
 n *Integer = 0
 
-run! = (f (Integer) => ()) { f(1) }       // `=>` slot takes a function that writes
+run! = (f (Integer) => ()) { f(1) }       \ `=>` slot takes a function that writes
 @inc! = (i Integer) { n <- n + i }
 
 @go! = {
-  run!(&inc!)                            // by reference: `&name!`, never a bare name
-  run!((i Integer) { n <- n + i })       // inline, in a `=>` slot: falls off the end
+  run!(&inc!)                            \ by reference: `&name!`, never a bare name
+  run!((i Integer) { n <- n + i })       \ inline, in a `=>` slot: falls off the end
 }
 ```
 
@@ -424,7 +424,7 @@ state.
 
 ```brevity
 use Log = "logger.js" as {
-  untracked write. (Text) => .         // stated by the importer
+  untracked write. (Text) => .         \ stated by the importer
 }
 
 Cache = *{
@@ -432,13 +432,13 @@ Cache = *{
   @hit! = { hits <- hits + 1 }
 }
 
-untracked calls *Integer = 0             // a cell
-untracked @note. = (m Text) {            // a function
+untracked calls *Integer = 0             \ a cell
+untracked @note. = (m Text) {            \ a function
   calls <- calls + 1
 }
-untracked cache = Cache()                // a nested actor
+untracked cache = Cache()                \ a nested actor
 
-@get = (key: Text) {                     // still read-only
+@get = (key: Text) {                     \ still read-only
   calls <- calls + 1
   @note(key)...
   cache.hit!()
@@ -467,10 +467,10 @@ Counter = *{
   @total = () -> n
 }
 
-@go = {                                  // writes only an actor it made: read-only
+@go = {                                  \ writes only an actor it made: read-only
   c = Counter()
   t Integer = c.inc!(1).inc!(2).total()
-  v Integer = c.take!()                  // returns a value: bind it, don't chain on it
+  v Integer = c.take!()                  \ returns a value: bind it, don't chain on it
   return t + v
 }
 ```
@@ -481,8 +481,8 @@ n *Integer = 0
 @total = () -> n
 
 @go! = {
-  @inc!(1).inc!(2)                       // on this actor: the whole statement
-  v Integer = @inc!(1).total()           // or the whole value
+  @inc!(1).inc!(2)                       \ on this actor: the whole statement
+  v Integer = @inc!(1).total()           \ or the whole value
   return v
 }
 ```

@@ -1,8 +1,8 @@
 import { expectBehavior } from '../helpers.js';
 
 describe('size — runtime', () => {
-  const script = `
-    // size — literals
+  const script = String.raw`
+    \ size — literals
       @ascii
         =
         return result: Text.size("hello")
@@ -19,7 +19,7 @@ describe('size — runtime', () => {
         =
         return result: Text.size("a b c")
 
-    // size — constants and refs
+    \ size — constants and refs
       @fromConst
         =
         greeting Text = "hello"
@@ -36,7 +36,7 @@ describe('size — runtime', () => {
         a <- "goodbye"
         return result: Text.size(a)
 
-    // size — Text.size() form
+    \ size — Text.size() form
       @dotLiteral
         =
         return result: Text.size("world")
@@ -51,59 +51,59 @@ describe('size — runtime', () => {
         a *Text = "ok"
         return result: Text.size(a)
 
-    // size — BMP scalars
+    \ size — BMP scalars
       @cjk
         =
-        return result: Text.size("\u{4F60}\u{597D}")
+        return result: Text.size("你好")
 
       @precomposedAccent
         =
-        return result: Text.size("\u{00E9}")
+        return result: Text.size("é")
 
       @currencySymbol
         =
-        return result: Text.size("\u{20AC}")
+        return result: Text.size("€")
 
-    // size — supplementary plane (astral) scalars
+    \ size — supplementary plane (astral) scalars
       @singleEmoji
         =
-        return result: Text.size("\u{1F600}")
+        return result: Text.size("😀")
 
       @musicalSymbol
         =
-        return result: Text.size("\u{1D11E}")
+        return result: Text.size("𝄞")
 
       @mixedAsciiEmoji
         =
-        return result: Text.size("hi\u{1F600}")
+        return result: Text.size("hi😀")
 
-    // size — combining sequences (scalar != grapheme)
+    \ size — combining sequences (scalar != grapheme)
       @combiningAcute
         =
-        return result: Text.size("e\u{0301}")
+        return result: Text.size("é")
 
       @doubleCombining
         =
-        return result: Text.size("a\u{0308}\u{0301}")
+        return result: Text.size("ä́")
 
       @hangulJamo
         =
-        return result: Text.size("\u{1100}\u{1161}\u{11A8}")
+        return result: Text.size("각")
 
-    // size — multi-scalar emoji sequences
+    \ size — multi-scalar emoji sequences
       @flag
         =
-        return result: Text.size("\u{1F1FA}\u{1F1F8}")
+        return result: Text.size("🇺🇸")
 
       @familyEmoji
         =
-        return result: Text.size("\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}\u{200D}\u{1F466}")
+        return result: Text.size("👨‍👩‍👧‍👦")
 
       @skinTone
         =
-        return result: Text.size("\u{1F44B}\u{1F3FD}")
+        return result: Text.size("👋🏽")
 
-    // size — concatenation result
+    \ size — concatenation result
       @concatSize
         =
         a Text = "hello"

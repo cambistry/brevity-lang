@@ -1,9 +1,9 @@
 import { expectBehavior, compileSource } from '../helpers.js';
 
 describe('silent functions — runtime', () => {
-  const script = `
-    // silent public functions + type matching
-    --- silent public functions: inline and lineal forms ---
+  const script = String.raw`
+    \ silent public functions + type matching
+    \ silent public functions: inline and lineal forms
 
     @notify. = (msg: Text) {}
 
@@ -12,16 +12,16 @@ describe('silent functions — runtime', () => {
       info: Text
       =
 
-    --- silence is per name: the silent and replying ops are distinct ---
+    \ silence is per name: the silent and replying ops are distinct
 
     @overloaded. = (msg: Integer) {}
     @overloaded = (msg: Text) -> ack: "noted"
 
-    --- replying function alongside silent ones ---
+    \ replying function alongside silent ones
 
     @add = (a: Integer, b: Integer) -> sum: (a + b)
 
-    --- launch a silent private function ---
+    \ launch a silent private function
 
     @launchTest!
       =
@@ -40,13 +40,13 @@ describe('silent functions — runtime', () => {
       =
       return 10
 
-    // stateful silent functions + lambdas
+    \ stateful silent functions + lambdas
     last *Text = ""
     lastInt *Integer = 0
     a *Integer = 0
     b *Integer = 0
 
-    --- store: dot on same line as state mutation ---
+    \ store: dot on same line as state mutation
 
     @store.
       =
@@ -58,7 +58,7 @@ describe('silent functions — runtime', () => {
       =
       return last: last
 
-    --- a protected silent function that writes, launched by its name ---
+    \ a protected silent function that writes, launched by its name
 
     bumps *Integer = 0
     bump. = { bumps <- bumps + 1 }
@@ -68,7 +68,7 @@ describe('silent functions — runtime', () => {
     }
     @bumps = () -> bumps
 
-    --- lambdas: four syntactic forms ---
+    \ lambdas: four syntactic forms
 
     @lambdaInline!
       =
@@ -97,7 +97,7 @@ describe('silent functions — runtime', () => {
       apply!(77)
       return a: a
 
-    // silent function — empty lineal body
+    \ silent function — empty lineal body
     @spaciousEmpty!
       =
       fireEmpty...

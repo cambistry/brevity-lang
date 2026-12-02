@@ -166,7 +166,7 @@ export const KEYWORD_ENTRIES = new Set(['new', 'update', 'set']);
 export const keywordNameError = (name, kind, line, use = `use '@${name}' or '#${name}'`) =>
   new Error(`'${name}' is a keyword and can't name ${kind}${use ? `; ${use}` : ''}${line ? ` (line ${line})` : ''}`);
 function checkBareKeywordNames(tokens) {
-  const STARTS = new Set(['NEWLINE', 'BLOCK_SEP', 'LBRACE', 'DIVIDER']);
+  const STARTS = new Set(['NEWLINE', 'BLOCK_SEP', 'LBRACE']);
   // Each open brace: whether it opens an actor's body (cells) or a function's (locals).
   const braces = [];
   for (let i = 0; i < tokens.length; i++) {
@@ -255,7 +255,7 @@ function parseProgram(tokensIn, options) {
 
 // Tokens that are grammar by definition: line structure, brackets, separators
 // (`;` lexes as NEWLINE). Consuming one is using it.
-const STRUCTURAL_TOKENS = new Set(['NEWLINE', 'BLOCK_SEP', 'DIVIDER', 'LPAREN', 'RPAREN', 'LBRACE', 'RBRACE', 'LBRACKET', 'RBRACKET', 'COMMA']);
+const STRUCTURAL_TOKENS = new Set(['NEWLINE', 'BLOCK_SEP', 'LPAREN', 'RPAREN', 'LBRACE', 'RBRACE', 'LBRACKET', 'RBRACKET', 'COMMA']);
 
 // A token as an error shows it: its type, and its text when it has one.
 // The last token an error showed: the error is about it, so it gives the line.
@@ -509,7 +509,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   // Statements are separated by a line break (`;` is one). `last` is where the
   // previous statement began (-1 before the first); `ends` says whether the
   // current token closes the body.
-  const STATEMENT_SEPARATORS = new Set(['NEWLINE', 'BLOCK_SEP', 'EOF', 'DIVIDER']);
+  const STATEMENT_SEPARATORS = new Set(['NEWLINE', 'BLOCK_SEP', 'EOF']);
   // In an XML attribute block (`<div @color *Text = "black" style={…}>`) the
   // separator is a space, not a line break.
   let inAttrBlock = false;
@@ -599,7 +599,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   };
   const atBareReturnEnd = () => {
     const t = peek().type;
-    return t === 'NEWLINE' || t === 'RBRACE' || t === 'BLOCK_SEP' || t === 'EOF' || t === 'DIVIDER';
+    return t === 'NEWLINE' || t === 'RBRACE' || t === 'BLOCK_SEP' || t === 'EOF';
   };
   // After `return` in a silent declaration: a bare `return` is a silent early
   // exit (returns true — caller pushes the terminator); a value is an error.
@@ -685,7 +685,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   };
 
   // Token types that end a definition, as after `D = C^`.
-  const isDefinitionEnd = (i) => ['NEWLINE', 'BLOCK_SEP', 'EOF', 'RBRACE', 'DIVIDER'].includes(tokens[i]?.type);
+  const isDefinitionEnd = (i) => ['NEWLINE', 'BLOCK_SEP', 'EOF', 'RBRACE'].includes(tokens[i]?.type);
 
   // Index just past the `{ … }` group that opens at `i`, or -1.
   const braceGroupEnd = (i) => {
@@ -1652,7 +1652,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   function isDefaultEnd() {
     const t = peek().type;
     return t === 'COMMA' || t === 'RPAREN' || t === 'NEWLINE' || t === 'BLOCK_SEP' || t === 'EOF' ||
-      t === 'DIVIDER' || t === 'EQUALS' || t === 'GT' || t === 'PIPE';
+      t === 'EQUALS' || t === 'GT' || t === 'PIPE';
   }
   // An untyped param takes its default's type; only a literal gives one.
   function typeOfDefault(p, dv) {
@@ -3735,7 +3735,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     return fields;
   }
 
-  const REPLY_LIST_ENDS = new Set(['NEWLINE', 'BLOCK_SEP', 'EOF', 'RBRACE', 'RPAREN', 'RBRACKET', 'DIVIDER', 'SEMICOLON']);
+  const REPLY_LIST_ENDS = new Set(['NEWLINE', 'BLOCK_SEP', 'EOF', 'RBRACE', 'RPAREN', 'RBRACKET', 'SEMICOLON']);
   function parseReplyFieldList(sameLine) {
     const fields = [];
     const hasParen = peek().type === 'LPAREN';
@@ -3789,13 +3789,12 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     if (hasParen && fields.length === 1 && isTypeAttestation()) {
       fields[0].type = consumeTypeAttestation();
     }
-    // Lineal reply must be terminated by blank line, empty --, //, or EOF
+    // A lineal reply ends at a blank line or the end of the file.
     if (!sameLine && !hasParen) {
       const t = peek().type;
-      if (t !== 'BLOCK_SEP' && t !== 'DIVIDER' && t !== 'EOF') {
-        throw new Error(`Lineal -> must be terminated by blank line, empty -- or //, or EOF; got ${t} '${peek().value || ''}'`);
+      if (t !== 'BLOCK_SEP' && t !== 'EOF') {
+        throw new Error(`Lineal -> must be terminated by a blank line or the end of the file; got ${t} '${peek().value || ''}'`);
       }
-      if (t === 'DIVIDER') consume();
     }
     return fields;
   }
@@ -4039,7 +4038,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   // A bind's value in parens is an Object when it's the whole value (its \`)\` ends the
   // bind) and it holds one: a top-level comma, or a \`key:\` or \`:name\` first. Anything
   // else in parens groups; \`(a: 1) { … }\` and \`(a: 1) -> …\` are functions.
-  const PAREN_OBJECT_ENDS = new Set(['NEWLINE', 'BLOCK_SEP', 'EOF', 'DIVIDER', 'RBRACE', 'SEMICOLON']);
+  const PAREN_OBJECT_ENDS = new Set(['NEWLINE', 'BLOCK_SEP', 'EOF', 'RBRACE', 'SEMICOLON']);
   function atParenObject() {
     if (peek().type !== 'LPAREN') return false;
     const first = tokens[pos + 1];
@@ -4156,7 +4155,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
 
   function isRHSObjectLiteralTerminator() {
     const t = peek().type;
-    return t === 'NEWLINE' || t === 'BLOCK_SEP' || t === 'EOF' || t === 'DIVIDER' || t === 'RBRACE' || t === 'RPAREN';
+    return t === 'NEWLINE' || t === 'BLOCK_SEP' || t === 'EOF' || t === 'RBRACE' || t === 'RPAREN';
   }
 
   function parseRHSObjectLiteral(firstElem) {
@@ -4359,7 +4358,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     if (peek().type !== 'IDENT' || /^[A-Z].*\?$/.test(peek().value)) return false;
     const next = tokens[pos + 1]?.type;
     return next === 'COMMA' || next === 'RPAREN' || next === 'NEWLINE' || next === 'BLOCK_SEP' ||
-      next === 'EOF' || next === 'EQUALS' || next === 'GT' || next === 'DIVIDER' || next === undefined;
+      next === 'EOF' || next === 'EQUALS' || next === 'GT' || next === undefined;
   }
 
   function isParamStart() {
@@ -4394,7 +4393,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     if (peek().type === 'KEYWORD') throw keywordNameError(peek().value, 'a param', peek().line, `take it under another name, '${peek().value}: other'`);
     const isOneParamDelim = () => {
       const t = peek().type;
-      return t === 'COMMA' || t === 'PIPE' || t === 'RPAREN' || t === 'GT' || t === 'EOF' || t === 'NEWLINE' || t === 'BLOCK_SEP' || t === 'DIVIDER' || t === 'EQUALS';
+      return t === 'COMMA' || t === 'PIPE' || t === 'RPAREN' || t === 'GT' || t === 'EOF' || t === 'NEWLINE' || t === 'BLOCK_SEP' || t === 'EQUALS';
     };
     const peekIsParamType = () => {
       if (peek().type === 'LPAREN') return true; // function type: (Type) -> (Type)
@@ -4825,8 +4824,6 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         // into a SetStatement that concats the prepended values onto the target.
         const expr = parseExpr();
         pushExprOrBang(body, expr);
-      } else if (peek().type === 'DIVIDER') {
-        consume(); // stitch separator — visual separator, no semantic weight
       } else {
         // In braced body, treat unrecognized tokens as implicit returns
         if (stopToken) {
@@ -6369,8 +6366,6 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           localScopes.pop();
           functions.push(AST.functionDecl(op, params, body, { overloadMode: _identOverloadMode }));
         }
-      } else if (peek().type === 'DIVIDER') {
-        consume(); // stitch separator between top-level declarations
       } else if (peek().type === 'LPAREN' && tokens[pos + 1]?.type === 'RPAREN') {
         // Bare `()` in constructor block is a literal of no value — ignored.
         take(); take();
@@ -7409,7 +7404,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     }
 
     if (peek().type === 'AT' || peek().type === 'IDENT' || peek().type === 'HASH_IDENT' ||
-               peek().type === 'DIVIDER' || coreDestructureAhead() ||
+               coreDestructureAhead() ||
                peek().type === 'STRING' || peek().type === 'INTERP_STRING' || peek().type === 'NUMBER' ||
                peek().type === 'LPAREN' || peek().type === 'LBRACKET' || asClauseAhead() ||
                (peek().type === 'KEYWORD' && (peek().value === 'untracked' || peek().value === 'self' || peek().value === 'true' || peek().value === 'false' || peek().value === 'new' || peek().value === 'use'))) {

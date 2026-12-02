@@ -1,10 +1,10 @@
 import { expectBehavior } from '../helpers.js';
 
 describe('returning an actor call — runtime', () => {
-  const script = `
+  const script = String.raw`
     use Svc = "svc" as { t () -> (Integer) }
 
-    // returning a call on an instance
+    \ returning a call on an instance
     @Box = *{
       n *Integer = 5
       @one = { return 1 }
@@ -69,7 +69,7 @@ describe('returning an actor call — runtime', () => {
       return b.one() as Integer
     }
 
-    // returning a call on a remote
+    \ returning a call on a remote
     @go = {
       return Svc.t()
     }
@@ -167,7 +167,7 @@ describe('returning an actor call — runtime', () => {
 });
 
 // One script for the branch describe and the protected-function describe.
-const branchScript = `
+const branchScript = String.raw`
     @Box = *{
       @one = { return 1 }
     }
@@ -214,7 +214,7 @@ const branchScript = `
       }
     }
 
-    // A call that fails.
+    \ A call that fails.
     @Mixed = *{
       mixed = (b Boolean) {
         if b { return 1 }
@@ -229,7 +229,7 @@ const branchScript = `
       return 9
     }
 
-    // An actor a protected function builds and returns.
+    \ An actor a protected function builds and returns.
     @G = *{ @kind = () -> 1 }
     @U = *{
       mk = () -> @G()

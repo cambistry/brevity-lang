@@ -6,7 +6,7 @@ import { expectBehavior, compileSource } from '../helpers.js';
 
 // ── Shared script: consolidate all behaviors to reduce compilation count ─────
 
-const script = `
+const script = String.raw`
     @ceilF = (x Float) -> result: Math.ceil(x)
     @ceilD = (x Decimal) -> result: Math.ceil(x)
     @floorF = (x Float) -> result: Math.floor(x)
@@ -88,17 +88,17 @@ const script = `
     @atanhD = (x Decimal) -> result: Math.atanh(x)
     @divD = (a Decimal, b Decimal, p Integer) -> result: Math.divide(a, b, p)
 
-    // constants
+    \ constants
     @getPi = () -> result: Math.pi
     @getE  = () -> result: Math.e
     @usePi = (x Float) -> result: Math.sin(Math.pi / x)
 
-    // dot-method syntax on ref cells
+    \ dot-method syntax on ref cells
     @dotSin = { x *Float = 0.0e0; return result: x.sin }
     @dotSqrt = { x *Float = 4.0e0; return result: x.sqrt }
     @dotRound = { x *Float = 2.7e0; return result: x.round }
 
-    // literals in source
+    \ literals in source
     @litSqrt = () -> result: Math.sqrt(4.0e0)
     @litLog  = () -> result: Math.log(1.0e0)
 `;

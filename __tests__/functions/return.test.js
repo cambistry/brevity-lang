@@ -6,8 +6,8 @@ import { expectBehavior } from '../helpers.js';
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe('function return — all forms', () => {
-  const script = `
-    --- implicit (curly body — last expression is value) ---
+  const script = String.raw`
+    \ implicit (curly body — last expression is value)
 
     @implicitSimple
       =
@@ -24,7 +24,7 @@ describe('function return — all forms', () => {
       result Integer = fn(4)
       return :result
 
-    --- explicit positional — ->(x as Integer) ---
+    \ explicit positional — ->(x as Integer)
 
     @explicitPos
       =
@@ -43,7 +43,7 @@ describe('function return — all forms', () => {
       x, y = fn(3, 4)
       return :x, :y
 
-    --- explicit named — ->(:x), ->(result: expr) ---
+    \ explicit named — ->(:x), ->(result: expr)
 
     @explicitNamed
       =
@@ -70,7 +70,7 @@ describe('function return — all forms', () => {
       :a, :b = fn(10, 20)
       return :a, :b
 
-    --- early exit (dead code after return) ---
+    \ early exit (dead code after return)
 
     @earlyExit
       =
@@ -81,7 +81,7 @@ describe('function return — all forms', () => {
       result Integer = fn(5)
       return :result
 
-    --- no-paren explicit (same-line shorthand) ---
+    \ no-paren explicit (same-line shorthand)
 
     @noParenBare
       =
@@ -123,7 +123,7 @@ describe('function return — all forms', () => {
       result Integer = fn(13)
       return :result
 
-    --- string and boolean literal returns ---
+    \ string and boolean literal returns
 
     @stringReturn
       =
@@ -137,7 +137,7 @@ describe('function return — all forms', () => {
       result Boolean = fn(0)
       return :result
 
-    --- arity error ---
+    \ arity error
 
     @arityError
       =

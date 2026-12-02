@@ -1,4 +1,4 @@
--- The board on the terminal: a window of columns, and a cursor. --
+\ The board on the terminal: a window of columns, and a cursor.
 use Board = "./board"
 use :Column = "./board"
 use Tickets = "./tickets"
@@ -9,26 +9,26 @@ use Process = "./process"
 width *Integer = 80
 height *Integer = 24
 board *List[Column] = []
--- Each ticket's slug, and its title at the same place. --
+\ Each ticket's slug, and its title at the same place.
 slugs *List[Text] = []
 titles *List[Text] = []
--- The cursor's column, and the first column shown. --
+\ The cursor's column, and the first column shown.
 col *Integer = 0
 left *Integer = 0
--- Per column, by its slug at the same place: the cursor's row, and the first card shown. --
+\ Per column, by its slug at the same place: the cursor's row, and the first card shown.
 seen *List[Text] = []
 rowsOf *List[Integer] = []
 topsOf *List[Integer] = []
 
 clamp = (n Integer, lo Integer, hi Integer) -> Math.max(lo, Math.min(hi, n))
 
--- A text at a width: cut with an ellipsis, or padded. --
+\ A text at a width: cut with an ellipsis, or padded.
 fit = (text Text, w Integer) -> {
   n Integer = Text.size(text)
   if n <= w { "#{text}#{Text.repeat(" ", w - n)}" } else if w > 0 { "#{Text.take(text, w - 1)}…" } else { "" }
 }
 
--- A line as rows no wider than a width, broken at spaces where it can be. --
+\ A line as rows no wider than a width, broken at spaces where it can be.
 wrap = (line Text, w Integer) -> {
   out *List[Text] = []
   rest *Text = line
@@ -43,14 +43,14 @@ wrap = (line Text, w Integer) -> {
   List.append(out, rest)
 }
 
--- A card: its title on one line, or two, the second holding the rest. --
+\ A card: its title on one line, or two, the second holding the rest.
 cardLines = (title Text, w Integer) -> {
   parts List[Text] = wrap(title, w - 2)
   first Text = fit("- #{List.first(parts)}", w)
   if List.size(parts) > 1 { [first, fit("  #{List.join(List.from(parts, 1), " ")}", w)] } else { [first] }
 }
 
--- A ticket's title; a slug with no ticket says so. --
+\ A ticket's title; a slug with no ticket says so.
 titleOf = (slug Text) -> {
   i Integer = List.index_of(slugs, slug)
   if i < 0 { "#{slug}  (not found here: no ticket file in this checkout)" } else { List.at(titles, i) }
@@ -66,8 +66,8 @@ sum = (xs List[Integer]) -> {
   total
 }
 
--- Fewest columns that keep each at 50 or under, never under 40; two hold, narrower, down to
--- a 45-wide screen.
+\ Fewest columns that keep each at 50 or under, never under 40; two hold, narrower, down to
+\ a 45-wide screen.
 fits = (w Integer, total Integer) -> {
   fitMin Integer = (w + 3) / 43
   fitMax Integer = (w + 3 + 52) / 53
@@ -81,7 +81,7 @@ cardWidth = () -> {
 }
 bodyHeight = () -> Math.max(1, height - 4)
 
--- A column's cards, by its place. --
+\ A column's cards, by its place.
 cardsAt = (i Integer) -> {
   c Column = List.at(board, i)
   cs List[Text] = c.cards
@@ -94,7 +94,7 @@ slugAt = (i Integer) -> {
 }
 heightsOf = (cards List[Text], cw Integer) -> List.map(cards) (s Text) { List.size(cardLines(titleOf(s), cw)) }
 
--- A column's remembered row, within its cards; and its first card shown. --
+\ A column's remembered row, within its cards; and its first card shown.
 rowOf = (slug Text, count Integer) -> {
   i Integer = List.index_of(seen, slug)
   r Integer = if i < 0 { 0 } else { List.at(rowsOf, i) }
@@ -116,8 +116,8 @@ remember! = (slug Text, row Integer, top Integer) {
   }
 }
 
--- The first card shown: it keeps the row whole on screen, and fills the column from the
--- bottom when the rest would fit.
+\ The first card shown: it keeps the row whole on screen, and fills the column from the
+\ bottom when the rest would fit.
 scrollTop = (heights List[Integer], row Integer, saved Integer, space Integer) -> {
   count Integer = List.size(heights)
   top *Integer = Math.min(clamp(saved, 0, Math.max(0, count - 1)), row)
@@ -130,7 +130,7 @@ scrollTop = (heights List[Integer], row Integer, saved Integer, space Integer) -
   top
 }
 
--- A column's body: its cards from the first shown, the cursor's reversed, to the height. --
+\ A column's body: its cards from the first shown, the cursor's reversed, to the height.
 bodyOf = (cards List[Text], cw Integer, space Integer, top Integer, cursor Integer) -> {
   out *List[Text] = []
   k *Integer = top
@@ -146,7 +146,7 @@ bodyOf = (cards List[Text], cw Integer, space Integer, top Integer, cursor Integ
   List.take(out, space)
 }
 
--- Two runs of screen lines side by side. --
+\ Two runs of screen lines side by side.
 beside = (a List[Text], b List[Text]) -> {
   out *List[Text] = []
   i *Integer = 0
@@ -157,7 +157,7 @@ beside = (a List[Text], b List[Text]) -> {
   out
 }
 
--- The screen: a header and a rule, the columns' bodies, the selected ticket, the keys. --
+\ The screen: a header and a rule, the columns' bodies, the selected ticket, the keys.
 paint! = {
   total Integer = List.size(board)
   n Integer = shown()
@@ -199,12 +199,12 @@ paint! = {
   Terminal.paint(lines: screen)...
 }
 
--- Up and down step through a column, wrapping at its ends; a page stops at them. --
+\ Up and down step through a column, wrapping at its ends; a page stops at them.
 stepRow = (row Integer, by Integer, count Integer) -> {
   if count <= 0 { 0 } else if by == 1 or by == 0 - 1 { (row + by + count) % count } else { clamp(row + by, 0, count - 1) }
 }
 
--- The card covering a screen line of a column, or the nearest above it. --
+\ The card covering a screen line of a column, or the nearest above it.
 rowAtLine = (heights List[Integer], top Integer, y Integer) -> {
   count Integer = List.size(heights)
   k *Integer = top
@@ -216,8 +216,8 @@ rowAtLine = (heights List[Integer], top Integer, y Integer) -> {
   if count == 0 { 0 } else { k }
 }
 
--- The cursor to the next column that way, wrapping from the last to the first and back: onto
--- the card nearest the same screen line.
+\ The cursor to the next column that way, wrapping from the last to the first and back: onto
+\ the card nearest the same screen line.
 across! = (by Integer) {
   total Integer = List.size(board)
   if total > 1 {
@@ -255,7 +255,7 @@ leave! = {
   Process.exit(code: 0)...
 }
 
--- A key: the arrows and `h j k l`, the page keys, home and end and `g` `G`; `q` leaves. --
+\ A key: the arrows and `h j k l`, the page keys, home and end and `g` `G`; `q` leaves.
 key! = (k Text) {
   page Integer = Math.max(1, bodyHeight() - 1)
   if k == "q" or k == "ctrl-c" { leave!() }
@@ -270,7 +270,7 @@ key! = (k Text) {
   paint!()
 }
 
--- The model's columns and the tickets' titles, read again. --
+\ The model's columns and the tickets' titles, read again.
 refresh! = {
   cs List[Column] = Board.columns()
   ts List[Ticket] = Tickets.all()
@@ -285,7 +285,7 @@ refresh! = {
   }
 }
 
--- Takes the screen and keeps it painted: on a key, on a resize, on each change of the model. --
+\ Takes the screen and keeps it painted: on a key, on a resize, on each change of the model.
 @start. = {
   Terminal.enter(title: "Kanban")...
   refresh!()

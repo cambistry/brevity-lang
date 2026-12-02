@@ -28,8 +28,8 @@ Writing and silent functions:
 
 ```brevity
 n *Integer = 0
-@inc! = (i Integer) { n <- n + i }   // writes; returns self
-@reset. = { n <- 0 }                 // silent; no reply
+@inc! = (i Integer) { n <- n + i }   \ writes; returns self
+@reset. = { n <- 0 }                 \ silent; no reply
 ```
 
 Lineal public handler:

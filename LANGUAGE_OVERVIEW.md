@@ -147,7 +147,7 @@ return. Falling off the end returns `self`, and `return v` returns `v`:
 ```brevity
 C = *{
   acc *Integer = 0
-  @inc! = (i Integer) { acc <- acc + i }     // returns self
+  @inc! = (i Integer) { acc <- acc + i }     \ returns self
   @take! = {
     v Integer = acc
     acc <- 0
@@ -172,12 +172,12 @@ A signature's arrow states its effect, in service docs and function types. A nam
 is never interpreted:
 
 ```
-total () -> (Integer)        // read-only
-me () -> self                // identity
-guess () ~> (Integer)        // purported read-only, not guaranteed
-pop () => (Item)             // writes, returns a value
-sort (by) => self            // writes, returns self
-log (Text) => .              // writes, silent
+total () -> (Integer)        \ read-only
+me () -> self                \ identity
+guess () ~> (Integer)        \ purported read-only, not guaranteed
+pop () => (Item)             \ writes, returns a value
+sort (by) => self            \ writes, returns self
+log (Text) => .              \ writes, silent
 ```
 
 The compiler checks this. A function that writes must be named `!` or `.`, so a missing
@@ -191,7 +191,7 @@ metrics and caches. It applies to cells, functions and nested actors:
 untracked hits *Integer = 0
 
 @get_value = {
-  hits <- hits + 1     // still read-only
+  hits <- hits + 1     \ still read-only
   return value
 }
 ```
@@ -224,10 +224,10 @@ it passes. A base name read above the line is an error.
 
 ```brevity
 Tagged = Box ^ *(tag Text, value Integer) {
-  super(value * 2)      // Box's constructor runs here
+  super(value * 2)      \ Box's constructor runs here
   @tag = () -> tag
 }
-Same = Box ^ *(value Integer) { super }   // the args as received
+Same = Box ^ *(value Integer) { super }   \ the args as received
 ```
 
 Bare `super` passes the constructor's args as received, `super()` none, and
@@ -251,8 +251,8 @@ child, a cell of a parent built below it.
 T = *{ got Integer = probe(); probe = () -> 0 }
 U = T ^ *(k Integer) {
   super()
-  marker Integer = k     // error: T's body calls probe at the super line
-  probe = () -> marker      // fix: declare marker above super
+  marker Integer = k     \ error: T's body calls probe at the super line
+  probe = () -> marker      \ fix: declare marker above super
 }
 ```
 
@@ -263,8 +263,8 @@ overrides. In a lambda inside `h`, `super` is `h`'s.
 
 ```brevity
 Over = Box ^ *{
-  h = (n Integer) -> super * 10        // Box's h with n
-  @get = () -> super() + 1                // Box's @get, with no args
+  h = (n Integer) -> super * 10        \ Box's h with n
+  @get = () -> super() + 1                \ Box's @get, with no args
 }
 ```
 
@@ -292,7 +292,7 @@ separate actor of the parent class. With several parents, write the parent's nam
 
 ```brevity
 A = *{} ^ { count *Integer = 10; @f = () -> count }
-B = A ^ { count *Integer = 20; @f = { x Integer = super + 1; return x } }   // B.f() is 21
+B = A ^ { count *Integer = 20; @f = { x Integer = super + 1; return x } }   \ B.f() is 21
 ```
 
 The file actor is a singleton, built once at load. It needs no header: it

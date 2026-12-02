@@ -115,20 +115,20 @@ describe('reference fields — captured in the type declaration', () => {
 // ─────────────────────────────────────────────────────────────────────────────
 
 describe('reference fields — runtime invocation', () => {
-  const fixture = `
+  const fixture = String.raw`
     type Sink(push.: () => ., flush.: () => .)
     type Call(Integer, fn: (value: Integer) -> (out: Integer))
 
-    // Silent reference, bang-invoked: fire-and-forget, no reply awaited;
-    // handler is itself silent.
+    \ Silent reference, bang-invoked: fire-and-forget, no reply awaited;
+    \ handler is itself silent.
     @one. = (s: Sink) { s.push... }
 
-    // Two silent references, bang-invoked in order.
+    \ Two silent references, bang-invoked in order.
     @both. = (s: Sink) { s.push...; s.flush... }
 
-    // Reply-awaiting callback with an argument and a typed result. The handler
-    // binds the callback's result (a typed local) and passes it through to its
-    // own reply — so the result must flow back and typecheck.
+    \ Reply-awaiting callback with an argument and a typed result. The handler
+    \ binds the callback's result (a typed local) and passes it through to its
+    \ own reply — so the result must flow back and typecheck.
     @callback = (c: Call) {
       arg, ... = c
       out: Integer = c.fn(arg)

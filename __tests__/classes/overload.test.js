@@ -102,8 +102,8 @@ describe('constructor overload — lineal form — compilation', () => {
 });
 
 describe('class overload — runtime', () => {
-  const script = `
-    // constructor overload — << append — runtime
+  const script = String.raw`
+    \ constructor overload — << append — runtime
     Wrapper = *(value Integer) {
       @get = () -> result: value
       @kind = () -> result: "integer"
@@ -125,7 +125,7 @@ describe('class overload — runtime', () => {
       :result = w.kind()
       return :result as Text
 
-    // constructor overload — arity dispatch — runtime
+    \ constructor overload — arity dispatch — runtime
     Point = *(x Integer) {
       @coords = () -> result: x
     }
@@ -154,7 +154,7 @@ describe('class overload — runtime', () => {
       :result = p.coords()
       return :result as Integer
 
-    // constructor overload — lineal form — runtime
+    \ constructor overload — lineal form — runtime
     Container =
     *
       value Integer
@@ -182,7 +182,7 @@ describe('class overload — runtime', () => {
       :result = c.label()
       return :result as Text
 
-    // constructor overload — subclasses — runtime
+    \ constructor overload — subclasses — runtime
     Base = *(a Integer) {
       @get = () -> result: a
     }
@@ -208,20 +208,20 @@ describe('class overload — runtime', () => {
       :result = s.sum()
       return :result as Integer
 
-    // constructor optional args — delimited form
-    --- typed positional default ---
+    \ constructor optional args — delimited form
+    \ typed positional default
 
     Pair = *(a Integer, b Integer = 0) {
       @sum = () -> total: (a + b)
     }
 
-    --- inferred positional default ---
+    \ inferred positional default
 
     Offset = *(a Integer, b=10) {
       @sum = () -> total: (a + b)
     }
 
-    --- named default ---
+    \ named default
 
     Labeled = *(label: Text = "unnamed") {
       @get = () -> label: label
@@ -263,7 +263,7 @@ describe('class overload — runtime', () => {
       :label = l.get()
       return :label as Text
 
-    // constructor optional args — mixed
+    \ constructor optional args — mixed
     Config = *(a Text, b=15, c: Text, d: = 20) {
       @info = () -> result: (b + d)
       @label = () -> result: (a + " " + c)
@@ -287,7 +287,7 @@ describe('class overload — runtime', () => {
       :result = cfg.label()
       return :result as Text
 
-    // constructor optional args — lineal form
+    \ constructor optional args — lineal form
     Item =
     *
       query Text
@@ -315,7 +315,7 @@ describe('class overload — runtime', () => {
       :result = i.getQuery()
       return :result as Text
 
-    // Function() — empty overload — runtime
+    \ Function() — empty overload — runtime
     Shape = Function()
     Shape << *(side Integer) {
       @area = () -> result: (side * side)

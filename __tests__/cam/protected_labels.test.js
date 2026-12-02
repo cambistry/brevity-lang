@@ -1,8 +1,8 @@
 import { expectBehavior } from '../helpers.js';
 
 describe('protected labels — runtime', () => {
-  const script = `
-    // a protected cell is set by $set to . ~name
+  const script = String.raw`
+    \ a protected cell is set by $set to . ~name
     val *Integer = 0
     label *Text = ""
     @pub *Integer = 0
@@ -10,11 +10,11 @@ describe('protected labels — runtime', () => {
     @read = () -> val
     @readLabel = () -> label
 
-    // $set to a token that isn't a cell
+    \ $set to a token that isn't a cell
 
     @read2 = () -> @pub
 
-    // a protected function value is its ~label
+    \ a protected function value is its ~label
     double = (n Integer) -> n * 2
 
     @twice = (n: Integer) -> {

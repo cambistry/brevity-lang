@@ -1,8 +1,8 @@
 import { expectBehavior } from '../helpers.js';
 
 describe('conditional return in while — runtime', () => {
-  const script = `
-    // conditional return inside repeat while — public handler
+  const script = String.raw`
+    \ conditional return inside repeat while — public handler
     @blockGuard
       =
       x *Integer = 0
@@ -40,7 +40,7 @@ describe('conditional return in while — runtime', () => {
       }
       return "unreachable"
 
-    // conditional return inside repeat until — public handler
+    \ conditional return inside repeat until — public handler
     @blockGuard2
       =
       x *Integer = 0
@@ -68,7 +68,7 @@ describe('conditional return in while — runtime', () => {
       }
       return "fallthrough"
 
-    // conditional return inside repeat while — lambda
+    \ conditional return inside repeat while — lambda
     @check
       =
       fn = (limit Integer) {
@@ -97,7 +97,7 @@ describe('conditional return in while — runtime', () => {
       miss Text = fn(2)
       return :hit, :miss
 
-    // conditional return inside repeat while — lineal
+    \ conditional return inside repeat while — lineal
     @hitTest
       =
       result Text = scan(10)

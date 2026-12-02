@@ -3,7 +3,7 @@ import { compileSource, expectBehavior } from '../helpers.js';
 // An actor writes its own published cell as `@a <- v`, as it reads it. A bare `a` names
 // a different, private cell.
 
-const script = `
+const script = String.raw`
   @a *Integer = 3
   @twice = { @a * 2 }
   @bump! = { @a <- @a + 1 }
@@ -14,7 +14,7 @@ const script = `
   @items *List[Integer] = []
   @add! = (n Integer) { @items <- @items.append(n) }
 
-  // A private cell beside a published one of the same name
+  \ A private cell beside a published one of the same name
   b *Integer = 1
   @b *Integer = 2
   @write! = {

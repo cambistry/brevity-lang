@@ -19,7 +19,7 @@ import { compileSource, expectBehavior } from '../helpers.js';
 
 // ── The file actor contains it ──────────────────────────────────────────────
 
-const fileScript = `
+const fileScript = String.raw`
   @pc *Integer = 1
   c *Integer = 2
   k = 4
@@ -38,7 +38,7 @@ const fileScript = `
   @readPc = { return @pc }
   @readLast = { return last }
 
-  // A function-local function, plain and private.
+  \ A function-local function, plain and private.
   @localRead = {
     h = () -> @pc + c + k
     x Integer = h()
@@ -62,7 +62,7 @@ const fileScript = `
     h! = () { w!() }
     h!()
   }
-  // A function inside a function inside a function.
+  \ A function inside a function inside a function.
   @nestedRead = {
     h = () {
       i = () -> @pc + c + k
@@ -79,7 +79,7 @@ const fileScript = `
     x Integer = h()
     return x
   }
-  // A lambda passed to \`over\` and \`reduce\`.
+  \ A lambda passed to 'over' and 'reduce'.
   @overRead = {
     xs List[Integer] = over([0]) (z Integer) { z + @pc + c + k }
     x Integer = reduce(0, xs) (a Integer, b Integer) { a + b }
@@ -94,7 +94,7 @@ const fileScript = `
     x Integer = reduce(0, xs) (a Integer, b Integer) { a + b }
     return x
   }
-  // A branch and a loop.
+  \ A branch and a loop.
   @branchRead = {
     if c > 0 {
       x Integer = @pc + c + k
@@ -128,14 +128,14 @@ const fileScript = `
   @branchWriter! = {
     if c > 0 { #w!() }
   }
-  // Subscribing, from the actor's own handler and from a local function.
+  \ Subscribing, from the actor's own handler and from a local function.
   @subscribe. = { sub c, (v Integer) { last <- v + k } }
   @subscribeLocal. = {
     h. = () { sub @pc, (v Integer) { last <- v + f() } }
     h.()
   }
 
-  // A class, at depth 1 and 2.
+  \ A class, at depth 1 and 2.
   @C1 = *{
     @read = () -> @pc + c + k
     @call = { x Integer = @pf() + f() + #f(); return x }
@@ -158,7 +158,7 @@ const fileScript = `
     @call = { d = D(); x Integer = d.call(); return x }
     @args = { d = D(); x Integer = d.args(); return x }
   }
-  // A constructor block, and a param's default.
+  \ A constructor block, and a param's default.
   @K = *{
     s Integer = @pc + c + k
     t Integer = @pf() + f() + #f()
@@ -168,7 +168,7 @@ const fileScript = `
   @P = *(v Integer = @pg(0) + g(0) + #g(0)) {
     @v = () -> v
   }
-  // A class block's nested \`new\`: its constructor block, methods and closures.
+  \ A class block's nested 'new': its constructor block, methods and closures.
   @B = actor {
     new = *() {
       s Integer = @pc + c + k
@@ -444,7 +444,7 @@ describe('the file actor contains it — a class block\'s nested `new`', () => {
 
 // Also the script of a class block and of a class subscribing to its file's cells.
 
-const classScript = `
+const classScript = String.raw`
   @C = *{
     @pc *Integer = 1
     c *Integer = 2
@@ -509,7 +509,7 @@ const classScript = `
     @subscribe. = { sub c, (v Integer) { last <- v + k } }
     @subscribePublic. = { sub @pc, (v Integer) { last <- v + f() } }
 
-    // A class inside it, at depth 1 and 2; a constructor block; a param default.
+    \ A class inside it, at depth 1 and 2; a constructor block; a param default.
     D = *{
       @read = () -> @pc + c + k
       @call = { x Integer = @pf() + f() + #f(); return x }
@@ -844,7 +844,7 @@ describe('a class block contains it — its nested `new`', () => {
 
 // ── A function body contains it ─────────────────────────────────────────────
 
-const bodyScript = `
+const bodyScript = String.raw`
   @localRead = {
     c *Integer = 2
     k = 4
@@ -924,7 +924,7 @@ const bodyScript = `
     return c
   }
 
-  // Names reused where they may be (boundaries)
+  \ Names reused where they may be (boundaries)
   n Integer = 1
   m *Integer = 10
 

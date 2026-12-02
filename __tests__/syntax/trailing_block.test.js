@@ -1,8 +1,8 @@
 import { expectBehavior } from '../helpers.js';
 
 describe('trailing block', () => {
-  const script = `
-    --- helpers ---
+  const script = String.raw`
+    \ helpers
 
     double
       =
@@ -33,7 +33,7 @@ describe('trailing block', () => {
       =
       return f(g(2))
 
-    --- public functions ---
+    \ public functions
 
     @singleBlock
       =
@@ -63,7 +63,7 @@ describe('trailing block', () => {
         (x Integer) { x * 3 }
       return :result
 
-    --- lineal trailing blocks ---
+    \ lineal trailing blocks
 
     @spaciousSingle
       =

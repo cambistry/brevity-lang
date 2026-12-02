@@ -1,10 +1,10 @@
--- The board. Its parts are actors of their own, each in its file beside this one. --
+\ The board. Its parts are actors of their own, each in its file beside this one.
 use Tickets = "./tickets"
 use Lists = "./lists"
 use Board = "./board"
 use View = "./view"
 
--- The board read, kept current, and shown. --
+\ The board read, kept current, and shown.
 @start. = {
   Tickets.watch()...
   Lists.watch()...

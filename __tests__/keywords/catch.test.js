@@ -1,8 +1,8 @@
 import { expectBehavior, compileSource } from '../helpers.js';
 
 describe('catch — runtime', () => {
-  const script = `
-    // catch — Phase 1: bare void exit
+  const script = String.raw`
+    \ catch — Phase 1: bare void exit
     @simpleExit
       =
       x *Integer = 0
@@ -59,7 +59,7 @@ describe('catch — runtime', () => {
       }
       return :x, :y
 
-    // catch — Phase 2: value-carrying exit
+    \ catch — Phase 2: value-carrying exit
     @found
       =
       result Integer = catch #f {
@@ -95,7 +95,7 @@ describe('catch — runtime', () => {
         0
       }
 
-    // catch — Phase 3: nested catch and multi-level exit
+    \ catch — Phase 3: nested catch and multi-level exit
     @innerExits
       =
       x *Integer = 0
@@ -146,7 +146,7 @@ describe('catch — runtime', () => {
       }
       return :x
 
-    // catch — Phase 4: block-label syntax
+    \ catch — Phase 4: block-label syntax
     @blockRepeat
       =
       x *Integer = 0

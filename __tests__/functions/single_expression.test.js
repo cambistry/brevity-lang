@@ -1,8 +1,8 @@
 import { expectBehavior } from '../helpers.js';
 
 describe('single-expression functions — runtime', () => {
-  const script = `
-    // single-expression — fn = (params) -> return_vals
+  const script = String.raw`
+    \ single-expression — fn = (params) -> return_vals
     @sum
       =
       add = (a, b) -> (a + b) as Integer
@@ -15,7 +15,7 @@ describe('single-expression functions — runtime', () => {
       result Text = echo("Ada")
       return :result
 
-    // single-expression — fn = (params) ->  side_effect .
+    \ single-expression — fn = (params) ->  side_effect .
     count *Integer = 0
 
     @test!
@@ -25,7 +25,7 @@ describe('single-expression functions — runtime', () => {
       fn!(3)
       return :count
 
-    // single-expression — fn = () -> return_vals (no params)
+    \ single-expression — fn = () -> return_vals (no params)
     @answer
       =
       fn = () -> 42 as Integer
@@ -38,7 +38,7 @@ describe('single-expression functions — runtime', () => {
       result Text = fn()
       return :result
 
-    // single-expression — public function forms
+    \ single-expression — public function forms
     @greet4 = () -> "Hello from Brevity!"
     @answer4 = () -> 42
     @echo = (n: Integer) -> :n

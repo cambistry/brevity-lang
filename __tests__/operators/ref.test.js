@@ -21,15 +21,15 @@ describe('ref — compiles', () => {
 });
 
 describe('ref — runtime', () => {
-  const script = `
-    // ref — declaration and put basics
+  const script = String.raw`
+    \ ref — declaration and put basics
       @declInt = { a *Integer = 0; return result: a }
       @declText = { a *Text = "hello"; return result: a }
       @putSimple = { a *Integer = 0; a <- 1; return result: a }
       @putMultiple = { a *Integer = 0; a <- 1; a <- 2; a <- 3; return result: a }
       @putExpr = { a *Integer = 10; a <- a + 5; return result: a }
 
-    // ref — inner scope reads and puts
+    \ ref — inner scope reads and puts
       @readIf
         =
         a *Integer = 42
@@ -67,7 +67,7 @@ describe('ref — runtime', () => {
         }
         return :counter
 
-    // ref — closure put and return value
+    \ ref — closure put and return value
       @closurePut
         =
         a *Integer = 0
@@ -123,7 +123,7 @@ describe('ref — runtime', () => {
         dec!()
         return result: a
 
-    // ref — pass by reference
+    \ ref — pass by reference
       @passRef!
         =
         a *Integer = 0
@@ -161,12 +161,12 @@ describe('ref — runtime', () => {
         fn!(named: *a)
         return result: a
 
-    // ref — public (@name *Type)
+    \ ref — public (@name *Type)
       @val *Integer = 0
       @name *Text = "hi"
       @flag *Boolean = false
 
-    // ref — public via in-script class
+    \ ref — public via in-script class
       C = * { @val *Integer = 0 }
 
       @readInitial
@@ -182,7 +182,7 @@ describe('ref — runtime', () => {
         v = c.val
         return result: v as Integer
 
-    // ref — public refs initialized from class param
+    \ ref — public refs initialized from class param
       C7 = *(x: Integer) { @x *Integer = x }
 
       @fromParam
@@ -198,13 +198,13 @@ describe('ref — runtime', () => {
         v = c.x
         return result: v as Integer
 
-    // ref — bare and @ namespaces are independent
+    \ ref — bare and @ namespaces are independent
     val8 *Integer = 11
     @val8 *Integer = 22
     @both = () -> p: val8, q: @val8
     @bumpBare. = { val8 <- val8 + 100 }
 
-    // ref — bare idents starting with __ are usable
+    \ ref — bare idents starting with __ are usable
     __foo *Integer = 42
     __bar *Text = "hi"
     @get = () -> :__foo as Integer, :__bar as Text

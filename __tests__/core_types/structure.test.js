@@ -1,8 +1,8 @@
 import { expectBehavior, compileSource } from '../helpers.js';
 
 describe('structure — runtime', () => {
-  const script = `
-    // ...args rest binding
+  const script = String.raw`
+    \ ...args rest binding
     @pass = (...args) ->(...args)
     @passTyped = (...args Object) ->(...args as Object)
     @passSpacious
@@ -12,7 +12,7 @@ describe('structure — runtime', () => {
       return
         ...args as Object
 
-    // Object destructuring
+    \ Object destructuring
     @namedTwo    = (...args) :a, :b = args;    return result: a
     @namedOne    = (...args) :a = args;         return result: a
     @namedParen  = (...args) (:a, :b) = args;   return result: a
@@ -26,12 +26,12 @@ describe('structure — runtime', () => {
     @keyMap      = (...args) a: x = args;       return result: x
     @keyMapParen = (...args) (a: x) = args;     return result: x
 
-    // Object accessors
+    \ Object accessors
     @accessFirst  = (...args) x = args[0];   return result: x
     @accessSecond = (...args) x = args[1];   return result: x
     @accessNamed  = (...args) x = args["a"]; return result: x
 
-    // Object type call
+    \ Object type call
     @constructSingle
       =
       ...args
@@ -76,7 +76,7 @@ describe('structure — runtime', () => {
       s Object = Object(1, 2, x: "extra")
       return (...s)
 
-    // Object return — ty coercion
+    \ Object return — ty coercion
     @rawStructureOneArity
       =
       s Object = Object(100)

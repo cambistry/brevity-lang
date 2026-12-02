@@ -207,8 +207,8 @@ describe('subclasses — base and wrapped parents — compilation', () => {
 });
 
 describe('subclasses — runtime', () => {
-  const script = `
-    // subclasses — args passed to the parent through super — runtime
+  const script = String.raw`
+    \ subclasses — args passed to the parent through super — runtime
     T = *(@a Integer) {}
     PosU = T ^ *(a Integer, @b Integer) {
       super(a)
@@ -245,7 +245,7 @@ describe('subclasses — runtime', () => {
       b Integer = u.b()
       return result: b
 
-    // subclasses — mixed positional/named args — runtime
+    \ subclasses — mixed positional/named args — runtime
     PosT = *(a Integer) {}
     MixedA = PosT ^ *(a Integer, b: Text) {
       super(a)
@@ -303,7 +303,7 @@ describe('subclasses — runtime', () => {
       :result = m.text()
       return :result as Text
 
-    // subclasses — inherit/extend public functions — runtime
+    \ subclasses — inherit/extend public functions — runtime
     T3 = * { @a = () -> result: "a" }
     U = T3 ^ *{ @b = () -> result: "b" }
 
@@ -319,7 +319,7 @@ describe('subclasses — runtime', () => {
       :result = u.b()
       return :result as Text
 
-    // subclasses — override public functions — runtime
+    \ subclasses — override public functions — runtime
     T4 = * { @a = () -> result: 1 }
     U4 = T4 ^ *{ @a = () -> result: 2 }
 
@@ -335,7 +335,7 @@ describe('subclasses — runtime', () => {
       :result = u.a()
       return :result as Integer
 
-    // subclasses — invoke inherited functions — runtime
+    \ subclasses — invoke inherited functions — runtime
     T5 = * { a = { 1 }; b = { 2 } }
     U5 = T5 ^ *{
       @c = () -> result: (a() + b()) as Integer
@@ -347,7 +347,7 @@ describe('subclasses — runtime', () => {
       :result = u.c()
       return :result as Integer
 
-    // subclasses — inherit protected functions — runtime
+    \ subclasses — inherit protected functions — runtime
     T6 = * { x = { "x" }; @a = () -> result: (x() + "") as Text }
     U6 = T6 ^ *{ @b = () -> result: (x() + "") as Text }
 
@@ -363,7 +363,7 @@ describe('subclasses — runtime', () => {
       :result = u.b()
       return :result as Text
 
-    // subclasses — override protected functions — runtime
+    \ subclasses — override protected functions — runtime
     T7 = * { x = { 1 }; @a = () -> result: (x() + 0) as Integer }
     U7 = T7 ^ *{ x = { 2 } }
 
@@ -379,7 +379,7 @@ describe('subclasses — runtime', () => {
       :result = u.a()
       return :result as Integer
 
-    // subclasses — the parent layer through base. — runtime
+    \ subclasses — the parent layer through base. — runtime
     T8 = * { @a = () -> result: 1 }
     U8 = T8 ^ *{
       @a = () -> result: 2
@@ -401,7 +401,7 @@ describe('subclasses — runtime', () => {
       :result = u.b()
       return :result as Integer
 
-    // subclasses — the parent layer named with base[T] — runtime
+    \ subclasses — the parent layer named with base[T] — runtime
     T9 = * { @a = () -> result: 1 }
     U9 = T9 ^ *{
       @a = () -> result: 2
@@ -423,7 +423,7 @@ describe('subclasses — runtime', () => {
       :result = u.b()
       return :result as Integer
 
-    // subclasses — multi-level inheritance — runtime
+    \ subclasses — multi-level inheritance — runtime
     T10 = * { @a = () -> result: 1 }
     U10 = T10 ^ *{
       @b = () -> result: 2
@@ -450,7 +450,7 @@ describe('subclasses — runtime', () => {
       :result = v.c()
       return :result as Integer
 
-    // subclasses — multi-level override — runtime
+    \ subclasses — multi-level override — runtime
     T11 = * { @a = () -> result: 1 }
     U11 = T11 ^ *{ @a = () -> result: 2 }
     V11 = U11 ^ *{ @a = () -> result: 3 }
@@ -473,7 +473,7 @@ describe('subclasses — runtime', () => {
       :result = v.a()
       return :result as Integer
 
-    // subclasses — multi-level protected override — runtime
+    \ subclasses — multi-level protected override — runtime
     T12 = * { x = { 10 }; @a = () -> result: (x() + 0) as Integer }
     U12 = T12 ^ *{ x = { 20 } }
     V12 = U12 ^ *{ x = { 30 } }
@@ -496,7 +496,7 @@ describe('subclasses — runtime', () => {
       :result = v.a()
       return :result as Integer
 
-    // subclasses — args forwarded through two levels — runtime
+    \ subclasses — args forwarded through two levels — runtime
     T13 = *(@a: Integer) {}
     U13 = T13 ^ *(a: Integer, b: Integer) { super(a: a) }
     V13 = U13 ^ *(a: Integer, b: Integer, @c: Integer) {
@@ -522,7 +522,7 @@ describe('subclasses — runtime', () => {
       c Integer = v.c()
       return result: c
 
-    // subclasses — multi-level parent layers — runtime
+    \ subclasses — multi-level parent layers — runtime
     T14 = * { @a = () -> result: 1 }
     U14 = T14 ^ *{
       @a = () -> result: 2
@@ -557,7 +557,7 @@ describe('subclasses — runtime', () => {
       :result = v.fromT()
       return :result as Integer
 
-    // subclasses — optional args — runtime
+    \ subclasses — optional args — runtime
     T15 = *(a Integer = 0) {}
     U15 = T15 ^ *(a Integer = 0, b Integer = 10) {
       super(a)
@@ -582,7 +582,7 @@ describe('subclasses — runtime', () => {
       :result = u.sum()
       return :result as Integer
 
-    // subclasses — ^ bare forms and two parents — runtime
+    \ subclasses — ^ bare forms and two parents — runtime
     A = *{
       @get = () -> result: 1
       @onlyA = () -> result: 10

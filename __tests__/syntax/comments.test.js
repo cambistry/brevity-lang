@@ -1,141 +1,216 @@
 import { tokenize } from '../../src/lexer.js';
 import { parse } from '../../src/parser.js';
 
-// ── // line comments ────────────────────────────────────────────────────────
+// Comments: `\` to the end of the line, `\\ … \\` inline, and fenced blocks. A Brevity source
+// with a comment is a `String.raw` template, so JS keeps its backslashes.
 
-describe('// line comments', () => {
-  it('full-line // before function is ignored', () => {
-    const fns = parse(tokenize(`
-      // this is a comment
+const functions = (source) => parse(tokenize(source)).actors[0].functions;
+
+// ── `\` line comments ───────────────────────────────────────────────────────
+
+describe('\\ line comments', () => {
+  it('a full-line comment before a function is ignored', () => {
+    const fns = functions(String.raw`
+      \ this is a comment
       @hello = () -> answer: "world"
-    `)).actors[0].functions;
-    expect(fns).toHaveLength(1);
-    expect(fns[0].name).toBe('@hello');
+    `);
+    expect(fns.map(f => f.name)).toEqual(['@hello']);
   });
 
-  it('// inline after function signature is ignored', () => {
-    const fns = parse(tokenize(`
-      @hello = // opens the function
+  it('a comment after a function header is ignored', () => {
+    const fns = functions(String.raw`
+      @hello = \ opens the function
         return answer: "world"
-    `)).actors[0].functions;
-    expect(fns).toHaveLength(1);
-    expect(fns[0].name).toBe('@hello');
+    `);
+    expect(fns.map(f => f.name)).toEqual(['@hello']);
     expect(fns[0].body.find(s => s.type === 'Reply')).toBeDefined();
   });
 
-  it('// inline after a body statement is ignored', () => {
-    const fns = parse(tokenize(`
+  it('a comment after a body statement is ignored', () => {
+    const fns = functions(String.raw`
       @inc
         =
         x: Integer
         =
-        bigger = x + 1 // increment
+        bigger = x + 1 \ increment
         return :bigger
-    `)).actors[0].functions;
+    `);
     expect(fns[0].params).toHaveLength(1);
-    expect(fns[0].body).toHaveLength(2); // Assign + Reply
+    expect(fns[0].body).toHaveLength(2);
+  });
+
+  it('a `\\` at the end of a line is an empty comment', () => {
+    const fns = functions(String.raw`
+      @hello = () -> answer: "world" \
+      @bye = () -> answer: "moon"\
+    `);
+    expect(fns.map(f => f.name)).toEqual(['@hello', '@bye']);
+  });
+
+  it('a line holding only `\\` is not blank: the lineal body goes on past it', () => {
+    const fns = functions(String.raw`
+      @add
+        =
+        a: Integer
+        b: Integer
+        =
+        c = a + b
+      \
+        d = c + 1
+        return :d
+    `);
+    expect(fns).toHaveLength(1);
+    expect(fns[0].body).toHaveLength(3);
+  });
+
+  it('a comment between params is transparent', () => {
+    const fns = functions(String.raw`
+      @add
+        =
+        a: Integer
+        \ :b is the second arg
+        b: Integer
+        =
+        c = a + b
+        return :c
+    `);
+    expect(fns[0].params.map(p => p.name)).toEqual(['a', 'b']);
+  });
+
+  it('`\\` followed by anything but a space, a second `\\` or the end of the line is an error', () => {
+    expect(() => tokenize(String.raw`x = 1 \n`)).toThrow(/Unexpected '\\n'/);
   });
 });
 
-// ── -- dash comments and --- block comments ─────────────────────────────────
+// ── `\\ … \\` inline comments ──────────────────────────────────────────────
 
-describe('-- dash comments', () => {
-  it('-- alone on a line is ignored', () => {
-    const fns = parse(tokenize(`
-      @hello
-        =
-      --
-        return answer: "world"
-    `)).actors[0].functions;
-    expect(fns).toHaveLength(1);
-    expect(fns[0].name).toBe('@hello');
+describe('\\\\ inline comments', () => {
+  it('is ignored, and code after it on the line counts', () => {
+    const fns = functions(String.raw`
+      @add = (a Integer, b Integer) { c = a \\ the first \\ + b; return :c }
+    `);
+    expect(fns[0].body).toHaveLength(2);
   });
 
-  it('-- text is a single-line comment', () => {
-    const fns = parse(tokenize(`
-      @hello
-        =
-        -- this comment is ignored
-        return answer: "world"
-    `)).actors[0].functions;
-    expect(fns).toHaveLength(1);
-    expect(fns[0].body.find(s => s.type === 'Reply')).toBeDefined();
+  it('may hold a single `\\`', () => {
+    const fns = functions(String.raw`
+      @hello = () -> answer: "world" \\ a \ b \\
+    `);
+    expect(fns.map(f => f.name)).toEqual(['@hello']);
   });
 
-  it('-- label -- (labeled stitch) is a single-line comment', () => {
-    const fns = parse(tokenize(`
-      @hello
-        =
-        -- labeled separator --
-        return answer: "world"
-    `)).actors[0].functions;
-    expect(fns).toHaveLength(1);
+  it('unclosed is an error', () => {
+    expect(() => tokenize(String.raw`x = 1 \\ never closed`)).toThrow(/Unclosed '\\\\' comment/);
   });
 
-  it('--- opens and closes a block comment — @bogus is suppressed', () => {
-    const fns = parse(tokenize(`
+  it('closes on its own line', () => {
+    expect(() => tokenize(String.raw`
+      x = 1 \\ opens here
+      closes here \\
+    `)).toThrow(/Unclosed '\\\\' comment/);
+  });
+});
+
+// ── Fenced block comments ───────────────────────────────────────────────────
+
+describe('- fenced block comments', () => {
+  it('a --- line opens and closes one', () => {
+    const fns = functions(`
       ---
       @bogus = () -> bogus: "stuff"
       ---
       @hello = () -> answer: "world"
-    `)).actors[0].functions;
-    expect(fns).toHaveLength(1);
-    expect(fns[0].name).toBe('@hello');
-    expect(fns.find(f => f.name === '@bogus')).toBeUndefined();
+    `);
+    expect(fns.map(f => f.name)).toEqual(['@hello']);
   });
 
-  it('---- (four dashes) also opens and closes a block comment', () => {
-    const fns = parse(tokenize(`
-      ----
+  it('closes only on a fence of exactly its length', () => {
+    const fns = functions(`
+      -----
+      ---
       @bogus = () -> bogus: "stuff"
-      ----
+      -------
+      @also = () -> bogus: "stuff"
+      -----
       @hello = () -> answer: "world"
-    `)).actors[0].functions;
-    expect(fns).toHaveLength(1);
-    expect(fns[0].name).toBe('@hello');
+    `);
+    expect(fns.map(f => f.name)).toEqual(['@hello']);
   });
 
-  it('block comment suppresses all content inside a function body', () => {
-    const fns = parse(tokenize(`
+  it('suppresses statements inside a function body', () => {
+    const fns = functions(`
       @hello
         =
         ---
         return bogus: "this should not appear"
         ---
         return answer: "world"
-    `)).actors[0].functions;
-    expect(fns).toHaveLength(1);
+    `);
     const replies = fns[0].body.filter(s => s.type === 'Reply');
     expect(replies).toHaveLength(1);
     expect(replies[0].fields[0].key).toBe('answer');
   });
+
+  it('between params is transparent', () => {
+    const fns = functions(`
+      @add
+        =
+        a: Integer
+        ---
+        :b is the second arg
+        ---
+        b: Integer
+        =
+        c = a + b
+        return :c
+    `);
+    expect(fns[0].params).toHaveLength(2);
+  });
+
+  it('an = fence inside it is comment text', () => {
+    const fns = functions(`
+      ---
+      ====
+      @bogus = () -> bogus: "stuff"
+      ---
+      @hello = () -> answer: "world"
+    `);
+    expect(fns.map(f => f.name)).toEqual(['@hello']);
+  });
+
+  it('unclosed at the end of the file is an error', () => {
+    expect(() => tokenize(`
+      @hello = () -> answer: "world"
+      ----
+      @bogus = () -> bogus: "stuff"
+      ---
+    `)).toThrow(/Unclosed block comment/);
+  });
 });
 
-// ── A louder block comment: a line of four or more `=` ──────────────────────
-
-describe('==== block comments', () => {
-  it('==== opens and closes a block comment — @bogus is suppressed', () => {
-    const fns = parse(tokenize(`
-      ====
+describe('= fenced block comments', () => {
+  it('a === line opens and closes one', () => {
+    const fns = functions(`
+      ===
       @bogus = () -> bogus: "stuff"
-      ====
+      ===
       @hello = () -> answer: "world"
-    `)).actors[0].functions;
+    `);
     expect(fns.map(f => f.name)).toEqual(['@hello']);
   });
 
-  it('a longer fence of = works the same', () => {
-    const fns = parse(tokenize(`
+  it('closes on an = fence of any length', () => {
+    const fns = functions(`
       ==========
       @bogus = () -> bogus: "stuff"
-      ======
+      ===
       @hello = () -> answer: "world"
-    `)).actors[0].functions;
+    `);
     expect(fns.map(f => f.name)).toEqual(['@hello']);
   });
 
-  it('a --- line inside it is comment text, and so is a dashed block', () => {
-    const fns = parse(tokenize(`
+  it('a - fenced block inside it is comment text', () => {
+    const fns = functions(`
       ====
       A section.
       ---
@@ -144,109 +219,57 @@ describe('==== block comments', () => {
       @also = () -> bogus: "stuff"
       ====
       @hello = () -> answer: "world"
-    `)).actors[0].functions;
+    `);
     expect(fns.map(f => f.name)).toEqual(['@hello']);
   });
 
-  it('a ==== line inside a dashed block is comment text', () => {
-    const fns = parse(tokenize(`
-      ---
-      ====
-      @bogus = () -> bogus: "stuff"
-      ---
-      @hello = () -> answer: "world"
-    `)).actors[0].functions;
-    expect(fns.map(f => f.name)).toEqual(['@hello']);
-  });
-
-  it('one that never closes runs to the end of the file, as a dashed one does', () => {
-    const fns = parse(tokenize(`
+  it('unclosed at the end of the file is an error', () => {
+    expect(() => tokenize(`
       @hello = () -> answer: "world"
       ====
       @bogus = () -> bogus: "stuff"
-    `)).actors[0].functions;
-    expect(fns.map(f => f.name)).toEqual(['@hello']);
-  });
-
-  it('three = are no fence', () => {
-    expect(() => parse(tokenize(`
-      ===
-      @hello = () -> answer: "world"
-    `)).actors[0].functions).toThrow();
+    `)).toThrow(/Unclosed block comment/);
   });
 });
 
-// ── Comment as lineal form header/body separator ─────────────────────────────
+// ── Not comments ────────────────────────────────────────────────────────────
 
-describe('comment as lineal form header/body separator', () => {
-  it('= separates multi-arg open header from body', () => {
-    const fns = parse(tokenize(`
-      @add
-        =
-        a: Integer
-        b: Integer
-        =
-        c = a + b
-        return :c
-    `)).actors[0].functions;
-    expect(fns[0].params).toHaveLength(2);
-    expect(fns[0].params[0].name).toBe('a');
-    expect(fns[0].params[1].name).toBe('b');
+describe('other comment spellings', () => {
+  it('// is an error', () => {
+    expect(() => functions(`
+      // a comment
+      @hello = () -> answer: "world"
+    `)).toThrow();
   });
 
-  it('= separates no-arg open header from body', () => {
-    const fns = parse(tokenize(`
+  it('// after code is an error', () => {
+    expect(() => functions(`
+      @hello = () -> answer: "world" // a comment
+    `)).toThrow();
+  });
+
+  it('-- is an error', () => {
+    expect(() => functions(`
+      -- a comment
+      @hello = () -> answer: "world"
+    `)).toThrow();
+  });
+
+  it('a bare -- line is an error', () => {
+    expect(() => functions(`
       @hello
         =
+      --
         return answer: "world"
-    `)).actors[0].functions;
-    expect(fns[0].params).toHaveLength(0);
-    expect(fns[0].body.find(s => s.type === 'Reply')).toBeDefined();
+    `)).toThrow();
   });
 
-  it('non-empty // comment between params is transparent — both params parsed', () => {
-    const fns = parse(tokenize(`
-      @add
+  it('a bare // line is an error', () => {
+    expect(() => functions(`
+      @hello
         =
-        a: Integer
-        // :b is the second arg (this comment must not act as a separator)
-        b: Integer
-        =
-        c = a + b
-        return :c
-    `)).actors[0].functions;
-    expect(fns[0].params).toHaveLength(2);
-    expect(fns[0].params[0].name).toBe('a');
-    expect(fns[0].params[1].name).toBe('b');
-  });
-
-  it('non-empty -- comment between params is transparent — both params parsed', () => {
-    const fns = parse(tokenize(`
-      @add
-        =
-        a: Integer
-        -- :b is the second arg (this comment must not act as a separator)
-        b: Integer
-        =
-        c = a + b
-        return :c
-    `)).actors[0].functions;
-    expect(fns[0].params).toHaveLength(2);
-  });
-
-  it('block comment between params is transparent — both params parsed', () => {
-    const fns = parse(tokenize(`
-      @add
-        =
-        a: Integer
-        ---
-        :b is the second arg (this comment must not act as a separator)
-        ---
-        b: Integer
-        =
-        c = a + b
-        return :c
-    `)).actors[0].functions;
-    expect(fns[0].params).toHaveLength(2);
+      //
+        return answer: "world"
+    `)).toThrow();
   });
 });

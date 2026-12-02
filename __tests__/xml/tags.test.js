@@ -122,8 +122,8 @@ describe('XML tags — compilation', () => {
 });
 
 describe('xml tags — runtime', () => {
-  const script = `
-    // XML tags — runtime
+  const script = String.raw`
+    \ XML tags — runtime
     Greeting = *(msg: Text) {
       @get = () -> result: msg
     }
@@ -178,7 +178,7 @@ describe('xml tags — runtime', () => {
       :result Integer = b.get()
       return :result
 
-    // XML tags — no attributes
+    \ XML tags — no attributes
     Empty = * {
       @ping = () -> result: 1
     }
@@ -189,7 +189,7 @@ describe('xml tags — runtime', () => {
       :result Integer = e.ping()
       return :result
 
-    // XML tags — equivalence with function syntax
+    \ XML tags — equivalence with function syntax
     Config = *(host: Text, port: Integer) {
       @getHost = () -> result: host
       @getPort = () -> result: port
@@ -219,7 +219,7 @@ describe('xml tags — runtime', () => {
       :result Integer = c.getPort()
       return :result
 
-    // XML tags — optional params
+    \ XML tags — optional params
     Widget = *(label: Text = "default", size: Integer = 10) {
       @getLabel = () -> result: label
       @getSize = () -> result: size

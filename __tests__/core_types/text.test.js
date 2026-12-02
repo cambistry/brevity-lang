@@ -1,8 +1,8 @@
 import { expectBehavior } from '../helpers.js';
 
 describe('Text — runtime', () => {
-  const script = `
-    // Text concatenation — literals
+  const script = String.raw`
+    \ Text concatenation — literals
       @concatTwo
         =
         return result: "hello" + " world"
@@ -19,7 +19,7 @@ describe('Text — runtime', () => {
         =
         return result: "" + ""
 
-    // Text concatenation — constants
+    \ Text concatenation — constants
       @concatConsts
         =
         greeting Text = "hello"
@@ -36,7 +36,7 @@ describe('Text — runtime', () => {
         suffix Text = "bar"
         return result: "foo" + suffix
 
-    // Text concatenation — refs
+    \ Text concatenation — refs
       @concatRef
         =
         a *Text = "hello"
@@ -60,7 +60,7 @@ describe('Text — runtime', () => {
         sep Text = " "
         return result: a + sep + "world" as Text
 
-    // Text .size — ref dot access
+    \ Text .size — ref dot access
       @basic
         =
         t *Text = "hello"
@@ -85,7 +85,7 @@ describe('Text — runtime', () => {
 
       @astral
         =
-        t *Text = "\u{1F600}ok"
+        t *Text = "😀ok"
         return result: t.size
 
       @assign

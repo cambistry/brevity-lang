@@ -5,37 +5,37 @@ syntax smoke tests.
 
 ## Comments
 
-Line comments:
+`\` followed by a space or the end of the line comments out the rest of the line.
+`\\ … \\` is an inline comment, closed on the line it opens on:
 
 ```brevity
-// comment
--- comment
--- labeled separator --
+\ a line comment
+PARAMS = a, b   \ to the end of the line
+fn = (a) { a * zed \\ inline \\ }
 ```
 
-Block comments use dash fences:
+`\` followed by anything else is a compile error.
+
+A fence is a line of nothing but `-` or nothing but `=`, three or more. One that starts a
+line opens a block comment:
 
 ```brevity
 ---
 ignored source
 ---
+
+===
+A section, or a warning.
+==========
 ```
 
-Four-dash fences are also accepted.
+A `-` comment closes on a `-` fence of exactly its opener's length, so it can hold a shorter
+or longer `-` fence; an `=` comment closes on any `=` fence. Each kind can hold the other.
+A block comment that never closes is a compile error.
 
-A louder block, for a section heading or a warning, uses fences of four or more `=`:
-
-```brevity
-====
-A section.
-====
-```
-
-Each kind closes only on its own fence, so a dashed block can sit inside an `=` block.
-A block that never closes runs to the end of the file.
-
-Comments inside lineal parameter sections are transparent; they do not become
-the `=` separator between params and body.
+A line holding only `\` is not blank, so it does not end a lineal body. Comments inside
+lineal parameter sections are transparent; they do not become the `=` separator between
+params and body.
 
 ## Trailing Blocks
 
@@ -94,8 +94,8 @@ through.
 
 ## LLM Rules
 
-- Use `//` for ordinary prose comments in generated examples.
-- Use `---` block comments only when hiding a larger region; `====` blocks for a section's
+- Use `\` for ordinary prose comments in generated examples.
+- Use `---` block comments only when hiding a larger region; `===` blocks for a section's
   heading or a warning.
 - Use trailing blocks for callback-style function arguments.
 - Prefer lineal trailing blocks when the block body is more than one expression.

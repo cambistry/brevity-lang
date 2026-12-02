@@ -4,12 +4,12 @@ import { expectBehavior, compileSource } from '../helpers.js';
 // A public class is named `@Pub` in its own file, and is part of the file's doc.
 
 // The runtime cases but those of "Box and @Box are different classes", whose doc is checked whole.
-const script = `
+const script = String.raw`
   use Svc = "./svc" as {
     note. () => .
   }
 
-  // A public class in its own file
+  \ A public class in its own file
   @Five = *{
     @one = { return 5 }
   }
@@ -77,7 +77,7 @@ const script = `
     @get = { return 7 }
   }
 
-  // A class named with \`!\` writes while constructing: here it tells \`Svc\`.
+  \ A class named with '!' writes while constructing: here it tells 'Svc'.
   @Pub! = *{
     n *Integer = 0
     Svc.note...
@@ -98,7 +98,7 @@ const script = `
     return t
   }
 
-  // Passing an actor to a function
+  \ Passing an actor to a function
   @takes = (b @Box) {
     t Text = b.who()
     return t
@@ -159,7 +159,7 @@ const script = `
     return n
   }
 
-  // W and @W! are different classes
+  \ W and @W! are different classes
   @W! = *{
     Svc.note...
     @who = { return "public" }

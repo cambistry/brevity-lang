@@ -5,8 +5,8 @@ import { expectBehavior, compileSource } from '../helpers.js';
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe('public function return — same-line + delimited', () => {
-  const script = `
-    --- same-line no-paren ---
+  const script = String.raw`
+    \ same-line no-paren
 
     @typedPos
       =
@@ -34,7 +34,7 @@ describe('public function return — same-line + delimited', () => {
       =
       return result: (a + b)
 
-    --- delimited paren form ---
+    \ delimited paren form
 
     @denseComputed = (a: Integer, b: Integer)
       return (c: (a + b))
@@ -45,7 +45,7 @@ describe('public function return — same-line + delimited', () => {
     @denseNamedParen = (a: Integer, b: Integer)
       return (:a, :b)
 
-    --- literal returns ---
+    \ literal returns
 
     @stringLiteral = () -> "Hello from Brevity!"
 
@@ -139,8 +139,8 @@ describe('public function return — same-line + delimited', () => {
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe('public function return — lineal form', () => {
-  const script = `
-    --- single named field on next line ---
+  const script = String.raw`
+    \ single named field on next line
 
     @spaciousSingle
       =
@@ -149,7 +149,7 @@ describe('public function return — lineal form', () => {
       return
       :a
 
-    --- two named fields, blank-line terminated ---
+    \ two named fields, blank-line terminated
 
     @spaciousTwo
       =
@@ -160,7 +160,7 @@ describe('public function return — lineal form', () => {
       :a
       :b
 
-    --- lineal with typed key-value via private function ---
+    \ lineal with typed key-value via private function
 
     @spaciousKeyValue
       =
@@ -172,17 +172,7 @@ describe('public function return — lineal form', () => {
       return
         result: 99
 
-    --- terminated by -- comment ---
-
-    @spaciousDashTerm
-      =
-      a: Integer
-      =
-      return
-      :a
-      --
-
-    --- ->() empty parens — next function follows immediately ---
+    \ ->() empty parens — next function follows immediately
 
     @emptyParens
       =
@@ -191,19 +181,7 @@ describe('public function return — lineal form', () => {
       =
       return answer: "pong"
 
-    --- -- terminator allows next function to follow ---
-
-    @spaciousDashNext
-      =
-      result: x = val()
-      return
-      :x
-      --
-    val
-      =
-      return result: 5
-
-    --- whitespace-only blank line terminates ---
+    \ whitespace-only blank line terminates
 
     @greet
       =
@@ -236,24 +214,10 @@ describe('public function return — lineal form', () => {
     );
   });
 
-  it('lineal -> terminated by -- comment', async () => {
-    await expectBehavior(script,
-      { input: { id: '4', op: [[{ a: 21 }], 'spaciousDashTerm'], 'ty': [[{ a: 'Integer' }]], from: 'c' } },
-      { output: { id: '4', 'ty': [{ a: 'Integer' }], re: [{ a: 21 }], to: 'c' } },
-    );
-  });
-
   it('->() empty parens — next function follows immediately', async () => {
     await expectBehavior(script,
       { input: { id: '5', op: 'afterEmpty', from: 'c' } },
       { output: { id: '5', 'ty': [{ answer: 'Text' }], re: [{ answer: 'pong' }], to: 'c' } },
-    );
-  });
-
-  it('-- terminator allows next function to follow', async () => {
-    await expectBehavior(script,
-      { input: { id: '6', op: 'spaciousDashNext', from: 'c' } },
-      { output: { id: '6', re: [{ x: 5 }], to: 'c' } },
     );
   });
 

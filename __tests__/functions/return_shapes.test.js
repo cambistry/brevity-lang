@@ -608,7 +608,7 @@ describe('a dependency instance held in a handler\'s local', () => {
 });
 
 // The runtime cases, one handler each, but a remote's, which takes its doc as an option.
-const script = `
+const script = String.raw`
   use Svc = "./svc" as {
     count () => (Integer)
   }
@@ -622,7 +622,7 @@ const script = `
     return x
   }
 
-  // A reply's tag
+  \ A reply's tag
   @positional = (b Boolean) {
     if b { return "x" }
     return 9
@@ -684,7 +684,7 @@ const script = `
     }
   }
 
-  // An unannotated bind of a call
+  \ An unannotated bind of a call
   @seed = { return 9 }
   e = @seed()
 
@@ -715,7 +715,7 @@ const script = `
     return n
   }
 
-  // An unannotated bind of a computed value
+  \ An unannotated bind of a computed value
   @sizes = () {
     a = Text.size("ab")
     b = List.size([1, 2, 3])
@@ -735,7 +735,7 @@ const script = `
     return t
   }
 
-  // A value in a tail branch
+  \ A value in a tail branch
   @mixed = (b Boolean) {
     if (b) { "x" } else { 9 }
   }
@@ -761,7 +761,7 @@ const script = `
     return c.m(b)
   }
 
-  // A tail value after a guard
+  \ A tail value after a guard
   nine = () -> 9
   @one = (b Boolean) {
     if (b) return "x"
@@ -787,7 +787,7 @@ const script = `
     return c.m(b)
   }
 
-  // An unannotated bind of a call on an actor
+  \ An unannotated bind of a call on an actor
   ActorB = *{
     @get = () -> 1
     @named = () -> v: 1

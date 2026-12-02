@@ -5,8 +5,8 @@ import { expectBehavior, compileSource } from '../helpers.js';
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe('over — all forms', () => {
-  const script = `
-    --- helpers ---
+  const script = String.raw`
+    \ helpers
 
     double
       =
@@ -27,7 +27,7 @@ describe('over — all forms', () => {
       sq Integer = num * num
       return (result: sq as Integer)
 
-    --- inline trailing block ---
+    \ inline trailing block
 
     @mapAddOne
       =
@@ -62,7 +62,7 @@ describe('over — all forms', () => {
       }
       return :result
 
-    --- function reference forms ---
+    \ function reference forms
 
     @refParen
       =
@@ -90,7 +90,7 @@ describe('over — all forms', () => {
       result List[Integer] = over nums, &negate
       return :result
 
-    --- lineal trailing block ---
+    \ lineal trailing block
 
     @spaciousParen
       =

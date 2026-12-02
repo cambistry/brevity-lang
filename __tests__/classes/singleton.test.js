@@ -8,7 +8,7 @@ import { parseInterface } from '../../src/parser_interface.js';
 // the actors it's declared in, as a nested class does.
 // See notes/classes-as-singletons-2026-11-09.md.
 
-const script = `
+const script = String.raw`
   offset *Integer = 100
 
   counter = actor {
@@ -17,7 +17,7 @@ const script = `
     @get = { return n + offset }
   }
 
-  // One statement, to the end of its line.
+  \ One statement, to the end of its line.
   seven = actor -> @get = () -> 7
   @pubSeven = actor -> @get = () -> 7
 

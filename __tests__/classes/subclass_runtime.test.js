@@ -9,8 +9,8 @@ import { expectBehavior } from '../helpers.js';
 // Synthetic domain-neutral types.
 // ═══════════════════════════════════════════════════════════════════════════════
 
-const script = `
-  // Inherited method on subclass value
+const script = String.raw`
+  \ Inherited method on subclass value
   T = *(x Integer) {
     @a = () -> result: x as Integer
   }
@@ -31,7 +31,7 @@ const script = `
     :result Integer = u.b()
     return :result as Integer
 
-  // Override fires on the subclass actor
+  \ Override fires on the subclass actor
   Over = * {
     @a = () -> result: 1
   }
@@ -51,7 +51,7 @@ const script = `
     :result Integer = u.a()
     return :result as Integer
 
-  // Inherited state
+  \ Inherited state
   Counter = *{
     a *Integer = 0
     @add! = (i Integer) { a <- a + i }
@@ -180,7 +180,7 @@ const script = `
     return v
   }
 
-  // A subclass's actor where its parent is expected
+  \ A subclass's actor where its parent is expected
   @PT = *{
     @get = { return 1 }
   }

@@ -5,8 +5,8 @@ import { expectBehavior, compileSource } from "../helpers.js";
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe("function — all forms", () => {
-  const script = `
-    --- curly-brace body (parens required) ---
+  const script = String.raw`
+    \ curly-brace body (parens required)
 
     @curlyOne
       =
@@ -26,7 +26,7 @@ describe("function — all forms", () => {
       result Integer = fn(6, 7)
       return :result
 
-    --- single-expr body, bare param (no parens) ---
+    \ single-expr body, bare param (no parens)
 
     @bareExpr
       =
@@ -34,7 +34,7 @@ describe("function — all forms", () => {
       result Integer = fn(10)
       return :result
 
-    --- single-expr body, parens form ---
+    \ single-expr body, parens form
 
     @parenSingleExpr
       =
@@ -42,7 +42,7 @@ describe("function — all forms", () => {
       result Integer = fn(10)
       return :result
 
-    --- single-expr body, typed param requires parens ---
+    \ single-expr body, typed param requires parens
 
     @exprTyped
       =
@@ -50,7 +50,7 @@ describe("function — all forms", () => {
       result Integer = fn(7)
       return :result
 
-    --- single-expr body, multiple params ---
+    \ single-expr body, multiple params
 
     @exprTwo
       =
@@ -58,7 +58,7 @@ describe("function — all forms", () => {
       result Integer = fn(10, 3)
       return :result
 
-    --- return type annotation ---
+    \ return type annotation
 
     @returnAnnotation
       =
@@ -66,7 +66,7 @@ describe("function — all forms", () => {
       result Float = fn(3.0e0, 2.0e0)
       return :result
 
-    --- closures ---
+    \ closures
 
     @closureRead
       =
@@ -84,7 +84,7 @@ describe("function — all forms", () => {
       result Integer = fn()
       return :x, :result
 
-    --- called multiple times ---
+    \ called multiple times
 
     @calledTwice
       =

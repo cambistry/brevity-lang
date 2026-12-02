@@ -5,8 +5,8 @@ import { expectBehavior, compileSource } from '../helpers.js';
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe('higher-order functions', () => {
-  const script = `
-    --- helpers ---
+  const script = String.raw`
+    \ helpers
 
     double
       =
@@ -27,7 +27,7 @@ describe('higher-order functions', () => {
       fn = { n }
       return &fn
 
-    --- public functions ---
+    \ public functions
 
     @literalPos
       =

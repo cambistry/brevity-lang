@@ -122,8 +122,8 @@ describe('<- as an expression — validation', () => {
 });
 
 describe('! functions — runtime', () => {
-  const script = `
-    // <- as a value
+  const script = String.raw`
+    \ <- as a value
     a *Integer = 0
     b *Integer = 0
     @p *Integer = 0
@@ -149,7 +149,7 @@ describe('! functions — runtime', () => {
       return (x, a)
     }
 
-    // an anonymous function in a '=> (Integer)' slot
+    \ an anonymous function in a '=> (Integer)' slot
     run! = (f () => (Integer)) { return f() }
     @go! = {
       n Integer = run!(() -> {
@@ -160,7 +160,7 @@ describe('! functions — runtime', () => {
       return (n, a)
     }
 
-    // an untracked published cell, logged from a read-only function
+    \ an untracked published cell, logged from a read-only function
     untracked @log *Text = ""
     untracked @write. = (m Text) { @log <- @log + m }
     @get = {
@@ -169,7 +169,7 @@ describe('! functions — runtime', () => {
     }
     @read = { return @log }
 
-    // ! function — return paths
+    \ ! function — return paths
     type Flag(untracked: Boolean)
 
     acc *Integer = 0
@@ -378,7 +378,7 @@ describe('! functions — runtime', () => {
 
     @shadowsLate = { return first(2) as Integer }
 
-    // a writing type field
+    \ a writing type field
     type Act(Integer, run!: (value: Integer) => (out: Integer))
 
     @go5! = (a: Act) {
@@ -2493,7 +2493,7 @@ describe('untracked', () => {
 });
 // A class named with `!` writes while constructing: here it tells `Svc`. Also the
 // script of the public-class describe.
-const chained = `
+const chained = String.raw`
     use Svc = "./svc" as {
       note. () => .
     }
@@ -2631,7 +2631,7 @@ const chained = `
       return x, y
     }
 
-    // A public class named with !
+    \ A public class named with !
     @Pub! = *{
       Svc.note...
       @one = { return 5 }
