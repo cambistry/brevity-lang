@@ -2753,6 +2753,17 @@ function checkTextArgsAndOperands(ast) {
       if (want) check(args[i], want, env, `'${label}' arg ${i + 1}`);
     }
   };
+  // `Object.has(o, k)`: an Object, and a key that names a field (Text) or a positional's index
+  // (Integer), kept on the call (\`keyKind\`) for the targets.
+  const checkObjectMethod = (node, env) => {
+    const [o, k] = node.args;
+    const label = `'Object.${node.method}'`;
+    const ot = inferType(o, env);
+    if (ot !== undefined && ot !== null && ot !== 'Object' && ot !== 'Anything' && (scalar(ot) || isList(ot))) throw new Error(`${label} takes an Object, got ${a(show(ot))}`);
+    const kt = inferType(k, env);
+    if (kt !== 'Text' && kt !== 'Integer') throw new Error(`${label} takes a key: a Text name or an Integer index, got ${kt === undefined || kt === null ? 'a value of no known type' : a(show(kt))}`);
+    node.keyKind = kt;
+  };
   const checkOperands = (node, env) => {
     if (!ARITHMETIC.has(node.op)) return;
     const l = inferType(node.left, env);
@@ -2782,6 +2793,7 @@ function checkTextArgsAndOperands(ast) {
         return;
       }
       if (node.type === 'TextMethodExpr' || node.type === 'BlobMethodExpr') checkMethod(node, env);
+      if (node.type === 'ObjectMethodExpr') checkObjectMethod(node, env);
       if (node.type === 'SizeExpr' && node.of) check(node.arg, node.of, env, `'${node.of}.size'`);
       if (node.type === 'BinaryExpr') checkOperands(node, env);
       for (const k of Object.keys(node)) if (k !== 'type' && k !== 'loc') walk(node[k], env);
@@ -4174,7 +4186,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
   };
   // An unannotated bind of a value whose type is known (arithmetic, a comparison,
   // interpolated text, a core function, an `if` whose branches agree) takes it.
-  const COMPUTED = new Set(['BinaryExpr', 'InterpolatedString', 'TextMethodExpr', 'ListMethodExpr', 'BlobMethodExpr', 'GraphemeTextMethodExpr', 'SizeExpr', 'MathMethodExpr', 'IfExpr']);
+  const COMPUTED = new Set(['BinaryExpr', 'InterpolatedString', 'TextMethodExpr', 'ListMethodExpr', 'BlobMethodExpr', 'GraphemeTextMethodExpr', 'SizeExpr', 'MathMethodExpr', 'ObjectMethodExpr', 'IfExpr']);
   const boundType = (e) => {
     if (!e) return undefined;
     if (e.type === 'IfExpr') {

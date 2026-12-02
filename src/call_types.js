@@ -10,7 +10,7 @@ import { markSendOperands, isSendOperand } from './codegen/send_operands.js';
 // (src/type_infer.js), so `x Integer = f() + #f()`
 // is Integer arithmetic on every target.
 
-const BUILT_IN_METHODS = new Set(['TextMethodExpr', 'ListMethodExpr', 'BlobMethodExpr', 'GraphemeTextMethodExpr', 'MathMethodExpr']);
+const BUILT_IN_METHODS = new Set(['TextMethodExpr', 'ListMethodExpr', 'BlobMethodExpr', 'GraphemeTextMethodExpr', 'MathMethodExpr', 'ObjectMethodExpr']);
 
 const cellTypes = (actor) => new Map((actor.stateVarDecls || []).filter(d => d.name && d.typeNameEnc !== undefined).map(d => [d.name, d.typeNameEnc]));
 

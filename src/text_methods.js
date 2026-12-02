@@ -35,6 +35,12 @@ export const TEXT_METHODS = new Map([
 
 // Blob methods — all non-Unicode Text operations at byte level.
 // Methods that return 'Text' for Text return 'Blob' for Blob.
+// `Object`'s functions: `Object.has(o, k)`, whether `o` has a field named `k` (Text) or a
+// positional at index `k` (Integer), whatever it holds, `null` included.
+export const OBJECT_METHODS = new Map([
+  ['has', { arity: [2, 2], returns: 'Boolean' }],
+]);
+
 export const BLOB_METHODS = new Map([
   ['size',          { arity: [1, 1], returns: 'Integer' }],
   ['empty?',        { arity: [1, 1], returns: 'Boolean' }],

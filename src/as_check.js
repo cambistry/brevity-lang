@@ -16,7 +16,7 @@ const RENDERS = {
   Text: new Set(['Text', 'Blob']), Blob: new Set(['Text', 'Blob']),
   Boolean: new Set(['Boolean']), null: new Set(['null']),
 };
-const BUILT_IN_METHODS = new Set(['TextMethodExpr', 'ListMethodExpr', 'BlobMethodExpr', 'GraphemeTextMethodExpr', 'MathMethodExpr']);
+const BUILT_IN_METHODS = new Set(['TextMethodExpr', 'ListMethodExpr', 'BlobMethodExpr', 'GraphemeTextMethodExpr', 'MathMethodExpr', 'ObjectMethodExpr']);
 const CALLS = new Set(['FunctionCallExpr', 'DotCallExpr', 'DotAccessExpr', 'IfExpr', 'CatchExpr']);
 
 // What the runtime checks against: a scalar's name, { u } for a union, { l } for

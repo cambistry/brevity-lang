@@ -805,6 +805,10 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
       default: throw new Error(`Unknown Math method: ${m}`);
     }
   }
+  // `Object.has(o, k)` (brevity_rt bv_object_has_).
+  if (expr.type === 'ObjectMethodExpr') {
+    return `bv_object_has_(${genExpr(ctx, expr.args[0], typeEnv, sCtx)}, ${genExpr(ctx, expr.args[1], typeEnv, sCtx)})`;
+  }
   if (expr.type === 'BlobMethodExpr') {
     const s = genExpr(ctx, expr.args[0], typeEnv, sCtx);
     return dispatchMethod(ERL_BLOB_METHODS, 'Blob', expr, s, (i) => genExpr(ctx, expr.args[i], typeEnv, sCtx));

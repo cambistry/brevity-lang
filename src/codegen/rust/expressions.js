@@ -1336,6 +1336,10 @@ ${subRegLines.join('\n')}
     G.strictConvert = strict;
     return out;
   }
+  // `Object.has(o, k)` (bv_object_has, src/codegen/rust/types.js).
+  if (expr.type === 'ObjectMethodExpr') {
+    return `bv_object_has(&(${genRustExpr(expr.args[0], typeEnv, eCtx)}), &bv_val(${genRustExpr(expr.args[1], typeEnv, eCtx)}))`;
+  }
   if (expr.type === 'BlobMethodExpr') {
     const a0 = expr.args[0];
     const raw = genRustExpr(a0, typeEnv, eCtx);

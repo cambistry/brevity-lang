@@ -3,7 +3,7 @@
 //
 // An unknown type is `undefined`. `null` is the type of `null`, as in an encoding.
 
-import { TEXT_METHODS, BLOB_METHODS, GRAPHEME_TEXT_METHODS } from './text_methods.js';
+import { TEXT_METHODS, BLOB_METHODS, GRAPHEME_TEXT_METHODS, OBJECT_METHODS } from './text_methods.js';
 import { LIST_METHODS } from './list_methods.js';
 import { MATH_METHODS } from './math_methods.js';
 import { listOf, isList, listElement } from './type_enc.js';
@@ -14,6 +14,7 @@ export const ANY_LIST = listOf('Anything');
 const METHOD_REGISTRY = {
   TextMethodExpr: TEXT_METHODS,
   BlobMethodExpr: BLOB_METHODS,
+  ObjectMethodExpr: OBJECT_METHODS,
   GraphemeTextMethodExpr: GRAPHEME_TEXT_METHODS,
   ListMethodExpr: LIST_METHODS,
 };

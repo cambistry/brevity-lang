@@ -798,6 +798,11 @@ bv_dot_(K, M) when is_map(M) -> maps:get(K, M, null);
 bv_dot_(K, {Pos_, Named_}) when is_list(Pos_), is_map(Named_) -> maps:get(K, Named_, null);
 bv_dot_(_, _) -> null.
 
+%% \`Object.has(O, K)\`: a field named K (Text), or a positional at index K (Integer), whatever
+%% it holds, null included.
+bv_object_has_(O, K) when is_binary(K) -> {_, N} = bv_object_pack(O), maps:is_key(K, N);
+bv_object_has_(O, K) when is_integer(K) -> {P, _} = bv_object_pack(O), K >= 0 andalso K < length(P).
+
 bv_object_one({[V], _}) -> V;
 bv_object_one({Pos, _}) when is_list(Pos) -> error({arity, length(Pos)});
 bv_object_one(V) -> V.

@@ -119,6 +119,23 @@ struct BvObject {
     named: Map<String, Value>,
 }
 
+// An Object held as one, or as the Value it came as.
+#[allow(dead_code)]
+trait BvObjectLike { fn bv_object(&self) -> BvObject; }
+impl BvObjectLike for BvObject { fn bv_object(&self) -> BvObject { self.clone() } }
+impl BvObjectLike for Value { fn bv_object(&self) -> BvObject { BvObject::pack(self) } }
+
+// \`Object.has(o, k)\`: a field named k (Text), or a positional at index k (Integer), whatever
+// it holds, null included.
+#[allow(dead_code)]
+fn bv_object_has<O: BvObjectLike>(o: &O, k: &Value) -> bool {
+    let o = o.bv_object();
+    match k {
+        Value::String(s) => o.named.contains_key(s),
+        _ => k.as_i64().map(|i| i >= 0 && (i as usize) < o.positional.len()).unwrap_or(false),
+    }
+}
+
 #[allow(dead_code)]
 impl BvObject {
     fn empty() -> Self {

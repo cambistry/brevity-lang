@@ -24,7 +24,7 @@ const isActorKw = (t) => t?.type === 'IDENT' && t.value === 'actor';
 const USE_INNER_MSG = "'use' is a statement on a line of its own — in an expression, write 'use(\"…\")'";
 const WHOLE_FILE_ACTOR_MSG = "a whole-file 'actor { … }' must open the file — an inline singleton is named: 'name = actor { … }'";
 const NEW_RESERVED_MSG = "'new' is reserved: in a singleton, 'new = *(params) { … }' makes it a class";
-import { TEXT_METHODS, BLOB_METHODS, GRAPHEME_TEXT_METHODS } from './text_methods.js';
+import { TEXT_METHODS, BLOB_METHODS, GRAPHEME_TEXT_METHODS, OBJECT_METHODS } from './text_methods.js';
 import { LIST_METHODS } from './list_methods.js';
 // List's functions that take a function, or none: built from `over` and `reduce`.
 const LIST_FUNCTIONS = new Set(['map', 'filter', 'find', 'sum']);
@@ -3221,6 +3221,16 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         }
         // `Text.size(x)` keeps the subject type it was written for, which validation checks.
         result = cleanMethod === 'size' ? Object.assign(AST.sizeExpr(args[0]), { of: 'Text' }) : AST.textMethodExpr(cleanMethod, args);
+      } else if (result.type === 'Identifier' && result.name === 'Object' && !isBang && OBJECT_METHODS.has(cleanMethod) && peek().type === 'LPAREN') {
+        // `Object.has(o, k)`: Object's functions (src/text_methods.js OBJECT_METHODS). Another
+        // name is refused as any namespace's is (src/names.js).
+        expect('LPAREN');
+        const args = [parseExpr()];
+        while (peek().type === 'COMMA') { consume(); args.push(parseExpr()); }
+        expect('RPAREN');
+        const [minArgs, maxArgs] = OBJECT_METHODS.get(cleanMethod).arity;
+        if (args.length < minArgs || args.length > maxArgs) throw new Error(`'Object.${cleanMethod}' takes ${minArgs === maxArgs ? minArgs : `${minArgs} to ${maxArgs}`} arguments, got ${args.length}`);
+        result = AST.objectMethodExpr(cleanMethod, args);
       } else if (result.type === 'Identifier' && result.name === 'Blob' && !isBang && BLOB_METHODS.has(cleanMethod) && peek().type === 'LPAREN') {
         expect('LPAREN');
         const args = [parseExpr()];

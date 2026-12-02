@@ -5,7 +5,7 @@
 const SEND_OPERANDS = new WeakSet();
 
 const isSendNode = (n) => n?.type === 'DotCallExpr' || n?.type === 'DotAccessExpr';
-const ARG_CARRIERS = new Set(['FunctionCallExpr', 'DotCallExpr', 'ListMethodExpr', 'TextMethodExpr', 'MathMethodExpr', 'BlobMethodExpr', 'GraphemeTextMethodExpr']);
+const ARG_CARRIERS = new Set(['FunctionCallExpr', 'DotCallExpr', 'ListMethodExpr', 'TextMethodExpr', 'MathMethodExpr', 'BlobMethodExpr', 'GraphemeTextMethodExpr', 'ObjectMethodExpr']);
 
 export function markSendOperands(ast) {
   const mark = (n) => { if (isSendNode(n)) SEND_OPERANDS.add(n); };

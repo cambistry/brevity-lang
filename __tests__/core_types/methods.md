@@ -51,6 +51,19 @@ result Text = upper(t)
   value.
 - `slice`, `take`, and `from` clamp out-of-range indexes.
 
+## Object
+
+`Object.has(o, k)` returns `Boolean`: whether `o` has a field named `k` (Text), or a
+positional at index `k` (Integer), whatever it holds. A missing key and one holding `null`
+both read `null` (`o["b"]`); `has` tells them apart. See `object_has.test.js`.
+
+```brevity
+o Object = (1, a: 1, b: null)
+Object.has(o, "b")   // true: present, holding null
+Object.has(o, "c")   // false
+Object.has(o, 0)     // true
+```
+
 ## Family Resemblance
 
 `Text`, `Blob`, and `List` intentionally share method names where the operation
