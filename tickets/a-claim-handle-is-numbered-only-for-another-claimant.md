@@ -20,3 +20,7 @@ already says which kind of claim it is.
 
 Test (`npm run test:board`): two claims from one station, one as the user and one as an agent,
 both show the plain handle; two stations whose handles read alike are still numbered.
+
+## Decision (2026-12-01, the user)
+
+One claimant per machine: claims are keyed by station alone, so the board's claim and any agent session's on one machine show the plain handle; only stations whose handles read alike are numbered.
