@@ -1,3 +1,4 @@
+comments-should-be-backslash-and-fences-only
 the-board-grabs-drops-and-moves-a-card
 the-board-peeks-at-a-ticket
 the-board-filters-its-cards
@@ -6,5 +7,4 @@ the-board-shows-and-releases-claims
 the-board-prints-itself
 the-board-polls-github-on-its-clock
 the-board-s-editor-edits-a-ticket-through-a-scratch-file
-comments-should-be-backslash-and-fences-only
 a-fence-where-a-value-is-expected-should-be-text
