@@ -22,6 +22,18 @@ export const document = {
 
 const SIGNALS = { SIGTERM: 143, SIGHUP: 129 };
 
+// A Text on the wire is escaped, `\` as `\\` and `#<` as `\#<` (notes/opre-text-and-addresses-2026-11-27.md):
+// what this actor is sent is read plain, and what it replies goes out escaped. A List arrives as its
+// cells (head, tail), which are walked as any object is.
+const walk = (f) => function go(v) {
+  if (typeof v === 'string') return f(v);
+  if (Array.isArray(v)) return v.map(go);
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, go(x)]));
+  return v;
+};
+const plain = walk((t) => t.replace(/\\(\\|#<)/g, '$1'));
+const wire = walk((t) => t.replace(/\\/g, '\\\\').replace(/#</g, '\\#<'));
+
 // The local date, `YYYY-MM-DD`.
 const today = (d = new Date()) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -29,7 +41,7 @@ const today = (d = new Date()) =>
 function create(binding) {
   const proc = binding.process;
   for (const [signal, code] of Object.entries(SIGNALS)) proc.on(signal, () => proc.exit(code));
-  const reply = (msg, re, ty) => binding.post({ id: msg.id, re, ty, to: msg.from });
+  const reply = (msg, re, ty) => binding.post({ id: msg.id, re: wire(re), ty, to: msg.from });
   const ops = {
     env: (msg, [{ name, fallback }]) => {
       const v = proc.env[name];
@@ -47,7 +59,8 @@ function create(binding) {
   };
   return {
     receive(msg) {
-      const [args, op] = Array.isArray(msg.op) ? msg.op : [[], msg.op];
+      const [raw, op] = Array.isArray(msg.op) ? msg.op : [[], msg.op];
+      const args = plain(raw);
       const handler = ops[op];
       if (!handler) {
         if (msg.id !== undefined) binding.post({ id: msg.id, ex: { [op]: 'unhandled' }, to: msg.from });

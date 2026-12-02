@@ -18,7 +18,7 @@
 // entry creates the folders its key names.
 import { readdirSync, statSync, existsSync, mkdirSync, watch } from 'fs';
 import { dirname, join, relative, resolve, sep } from 'path';
-import { opName } from './file.mjs';
+import { opName, wireText } from './file.mjs';
 
 const TEXTS = [['Text'], { '%t': 'List' }];
 // The listing's tag on the wire.
@@ -97,13 +97,13 @@ export function createDirs({ post, appRootOf, files }) {
     // A change naming a folder (made, or removed with what's in it) can touch any key.
     const keys = only !== undefined && fits(dir, only) ? [only] : [...new Set([...dir.versions.keys(), ...names])];
     dir.names = names;
-    if (!sameNames) for (const s of dir.nameSubs) push(s, [names], [TEXTS_TAG]);
+    if (!sameNames) for (const s of dir.nameSubs) push(s, [names.map(wireText)], [TEXTS_TAG]);
     for (const key of keys) {
       if (!fits(dir, key)) continue;
       const { text, version } = files.current(entry(dir, key));
       if (dir.versions.get(key) === version || (version === null && !dir.versions.has(key))) continue;
       if (version === null) dir.versions.delete(key); else dir.versions.set(key, version);
-      for (const s of dir.subs) push(s, [key, text], ['Text', text === null ? 'null' : 'Text']);
+      for (const s of dir.subs) push(s, [wireText(key), wireText(text)], ['Text', text === null ? 'null' : 'Text']);
     }
   };
   const watchDisk = (dir) => {
@@ -145,12 +145,12 @@ export function createDirs({ post, appRootOf, files }) {
     if (member === 'names' && sub === undefined && op === '$sub') {
       watchDisk(dir);
       dir.nameSubs.push({ id: msg.id, to: msg.from, at: msg.to });
-      return reply(msg, [dir.names], [TEXTS_TAG]);
+      return reply(msg, [dir.names.map(wireText)], [TEXTS_TAG]);
     }
     if (member !== undefined) return fail(msg, 'unhandled');
     switch (op) {
-      case 'names': return reply(msg, [list(dir)], [TEXTS_TAG]);
-      case 'path': return reply(msg, [pathOf(dir, appRootOf(fromFile))], ['Text']);
+      case 'names': return reply(msg, [list(dir).map(wireText)], [TEXTS_TAG]);
+      case 'path': return reply(msg, [wireText(pathOf(dir, appRootOf(fromFile)))], ['Text']);
       // Each change to an entry, as it comes: nothing now.
       case '$sub': watchDisk(dir); dir.subs.push({ id: msg.id, to: msg.from, at: msg.to }); return undefined;
       default: return fail(msg, 'unhandled');

@@ -21,6 +21,7 @@
 import { readFileSync, writeFileSync, statSync, existsSync, mkdirSync, unlinkSync, watch } from 'fs';
 import { createHash } from 'crypto';
 import { dirname, basename, join, relative, resolve, sep } from 'path';
+import { _bv_text_esc, _bv_text_unesc } from '../src/codegen/javascript/runtime/wire.js';
 
 const MAYBE = { '%or': ['Text', null] };
 
@@ -42,6 +43,10 @@ export const document = {
 
 const tagOf = (v) => (v === null ? 'null' : 'Text');
 export { tagOf };
+// A Text on the wire is escaped, `\` as `\\` and `#<` as `\#<` (notes/opre-text-and-addresses-2026-11-27.md):
+// what File sends, it escapes; what it's sent, it unescapes. A file holds plain text.
+export const wireText = (t) => (typeof t === 'string' ? _bv_text_esc(t) : t);
+export const diskText = (t) => (typeof t === 'string' ? _bv_text_unesc(t) : t);
 const versionOf = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
 // The host's File service. `post` sends a message from it; `appRootOf(file)` is the root of
@@ -74,7 +79,7 @@ export function createFiles({ post, appRootOf }) {
     if (version === rep.last) return;
     rep.last = version;
     for (const l of listeners) l(rep.abs);
-    for (const s of rep.subs) post({ id: s.id, re: [text, version], ty: [tagOf(text), tagOf(version)], to: s.to, from: s.at });
+    for (const s of rep.subs) post({ id: s.id, re: [wireText(text), version], ty: [tagOf(text), tagOf(version)], to: s.to, from: s.at });
   };
   const watchDisk = (rep) => {
     if (rep.watcher) return;
@@ -125,17 +130,17 @@ export function createFiles({ post, appRootOf }) {
       watchDisk(rep);
       const { text, version } = current(rep);
       rep.last = version;
-      return reply(msg, [text, version]);
+      return reply(msg, [wireText(text), version]);
     }
     switch (op) {
-      case 'read': { const { text, version } = current(rep); return reply(msg, [text, version]); }
-      case '$as': return reply(msg, [current(rep).text]);
+      case 'read': { const { text, version } = current(rep); return reply(msg, [wireText(text), version]); }
+      case '$as': return reply(msg, [wireText(current(rep).text)]);
       // A cell's `$set` is silent: nothing is replied.
-      case '$set': { const [[text]] = msg.op; write(rep, text); return undefined; }
+      case '$set': { const [[text]] = msg.op; write(rep, diskText(text)); return undefined; }
       case 'write!': {
         const [[text, named = {}]] = msg.op;
         if ('if' in named && named.if !== current(rep).version) return reply(msg, ['conflict']);
-        write(rep, text);
+        write(rep, diskText(text));
         return reply(msg, ['ok']);
       }
       case 'delete!': {
@@ -145,7 +150,7 @@ export function createFiles({ post, appRootOf }) {
         changed(rep);
         return reply(msg, ['ok']);
       }
-      case 'created_at': case 'modified': case 'path': return reply(msg, [meta(rep, op, appRootOf(fromFile))]);
+      case 'created_at': case 'modified': case 'path': return reply(msg, [wireText(meta(rep, op, appRootOf(fromFile)))]);
       default: return fail(msg, 'unhandled');
     }
   }

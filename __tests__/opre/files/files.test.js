@@ -52,6 +52,18 @@ describe('opre File', () => {
     expect(await host.send(app, { id: '1', op: 'text', from: 'c' })).toEqual({ id: '1', re: ['{"a":1}'], ty: ['Text'], to: 'c' });
   });
 
+  it('text reaches a program as it is on disk, \\, \\\\ and #< included, and goes back as it came', async () => {
+    const text = 'one \\ two \\\\ three #<four>';
+    // On the wire a Text is escaped: \\ as \\\\, #< as \\#< (notes/opre-text-and-addresses-2026-11-27.md).
+    const wire = 'one \\\\ two \\\\\\\\ three \\#<four>';
+    writeFileSync(configPath, text);
+    expect(await host.send(app, { id: '1', op: 'text', from: 'c' })).toEqual({ id: '1', re: [wire], ty: ['Text'], to: 'c' });
+    writeFileSync(configPath, '');
+    await host.send(app, { id: '2', op: [[wire], 'put!'], ty: [['Text']], from: 'c' });
+    await until(() => readFileSync(configPath, 'utf8') !== '');
+    expect(readFileSync(configPath, 'utf8')).toBe(text);
+  });
+
   it('a missing file reads as null', async () => {
     expect(await host.send(app, { id: '1', op: 'missing', from: 'c' })).toEqual({ id: '1', re: [null, null], to: 'c' });
   });

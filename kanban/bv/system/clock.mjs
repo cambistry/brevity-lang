@@ -8,6 +8,16 @@
 // the interval, as JS's setInterval's does, unless `immediate` asks for one at once. Its
 // timers come through the binding, so a test ticks it by hand.
 
+// A Text on the wire is escaped, `\` as `\\` and `#<` as `\#<` (notes/opre-text-and-addresses-2026-11-27.md):
+// what this actor replies goes out escaped.
+const walk = (f) => function go(v) {
+  if (typeof v === 'string') return f(v);
+  if (Array.isArray(v)) return v.map(go);
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, go(x)]));
+  return v;
+};
+const wire = walk((t) => t.replace(/\\/g, '\\\\').replace(/#</g, '\\#<'));
+
 export const document = {
   public: {
     every: [{ args: [{ seconds: 'Integer', immediate: { '%opt': 'Boolean' } }], re: ['Text'], writes: false }],
@@ -16,7 +26,7 @@ export const document = {
 
 function create(binding) {
   const { timers } = binding;
-  const tick = (sub) => binding.post({ id: sub.id, re: [new Date(timers.now()).toISOString()], ty: ['Text'], to: sub.to });
+  const tick = (sub) => binding.post({ id: sub.id, re: wire([new Date(timers.now()).toISOString()]), ty: ['Text'], to: sub.to });
   return {
     receive(msg) {
       const [args, op] = Array.isArray(msg.op) ? msg.op : [[], msg.op];

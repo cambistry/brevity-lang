@@ -26,6 +26,18 @@ export const document = {
 };
 
 const ESC = '\x1b[';
+
+// A Text on the wire is escaped, `\` as `\\` and `#<` as `\#<` (notes/opre-text-and-addresses-2026-11-27.md):
+// what this actor is sent is read plain, and what it replies goes out escaped. A List arrives as its
+// cells (head, tail), which are walked as any object is.
+const walk = (f) => function go(v) {
+  if (typeof v === 'string') return f(v);
+  if (Array.isArray(v)) return v.map(go);
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, go(x)]));
+  return v;
+};
+const plain = walk((t) => t.replace(/\\(\\|#<)/g, '$1'));
+const wire = walk((t) => t.replace(/\\/g, '\\\\').replace(/#</g, '\\#<'));
 const SIGNALS = { SIGHUP: 1, SIGTERM: 15 };
 
 // A key's name: the terminal's own keys by name, any other the character.
@@ -99,7 +111,7 @@ function create(binding) {
   proc.on('exit', restore);
   for (const [signal, n] of Object.entries(SIGNALS)) proc.on(signal, () => { restore(); proc.exit(128 + n); });
 
-  const reply = (msg, re, ty) => binding.post({ id: msg.id, re, ty, to: msg.from });
+  const reply = (msg, re, ty) => binding.post({ id: msg.id, re: wire(re), ty, to: msg.from });
   const size = () => [{ columns: BigInt(stdout.columns || 80), rows: BigInt(stdout.rows || 24) }];
   const SIZE_TY = [{ columns: 'Integer', rows: 'Integer' }];
   stdin.setEncoding?.('utf8');
@@ -133,7 +145,8 @@ function create(binding) {
 
   return {
     receive(msg) {
-      const [args, op] = Array.isArray(msg.op) ? msg.op : [[], msg.op];
+      const [raw, op] = Array.isArray(msg.op) ? msg.op : [[], msg.op];
+      const args = plain(raw);
       // A subscription: `$sub` to a member, `:key` or `:size`.
       if (op === '$sub' && msg.to === ':key') { keyWatchers.push(msg); return; }
       if (op === '$sub' && msg.to === ':size') { sizeWatchers.push(msg); reply(msg, size(), SIZE_TY); return; }

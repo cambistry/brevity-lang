@@ -10,6 +10,18 @@
 import { execFile } from 'child_process';
 import { dirname, resolve } from 'path';
 
+// A Text on the wire is escaped, `\` as `\\` and `#<` as `\#<` (notes/opre-text-and-addresses-2026-11-27.md):
+// what this actor is sent is read plain, and what it replies goes out escaped. A List arrives as its
+// cells (head, tail), which are walked as any object is.
+const walk = (f) => function go(v) {
+  if (typeof v === 'string') return f(v);
+  if (Array.isArray(v)) return v.map(go);
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, go(x)]));
+  return v;
+};
+const plain = walk((t) => t.replace(/\\(\\|#<)/g, '$1'));
+const wire = walk((t) => t.replace(/\\/g, '\\\\').replace(/#</g, '\\#<'));
+
 export const document = {
   public: {
     'run!': [{ args: [{ dir: 'Text', args: [['Text'], { '%t': 'List' }] }], re: [{ code: 'Integer', out: 'Text', err: 'Text' }], writes: true }],
@@ -37,7 +49,8 @@ function create(binding) {
   let queue = Promise.resolve();
   return {
     receive(msg) {
-      const [args, op] = Array.isArray(msg.op) ? msg.op : [[], msg.op];
+      const [raw, op] = Array.isArray(msg.op) ? msg.op : [[], msg.op];
+      const args = plain(raw);
       if (op !== 'run!' || msg.to !== undefined) {
         if (msg.id !== undefined) binding.post({ id: msg.id, ex: { [op]: 'unhandled' }, to: msg.from });
         return;
@@ -46,7 +59,7 @@ function create(binding) {
       const at = resolve(typeof msg.from === 'string' && msg.from.startsWith('/') ? dirname(msg.from) : process.cwd(), dir);
       queue = queue.then(async () => {
         const r = await run(at, itemsOf(list));
-        binding.post({ id: msg.id, re: [{ code: BigInt(r.code), out: r.out, err: r.err }], ty: [{ code: 'Integer', out: 'Text', err: 'Text' }], to: msg.from });
+        binding.post({ id: msg.id, re: wire([{ code: BigInt(r.code), out: r.out, err: r.err }]), ty: [{ code: 'Integer', out: 'Text', err: 'Text' }], to: msg.from });
       });
     },
   };

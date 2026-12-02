@@ -50,6 +50,13 @@ describe('process', () => {
     expect(said).toEqual(['one\ntwo']);
   });
 
+  it('what it\'s sent is read plain: a backslash, escaped on the wire, is written as itself', async () => {
+    said.length = 0;
+    expect(await host.send(app, { id: '9', op: [[{ text: 'a \\\\ b' }], 'say!'], ty: [[{ text: 'Text' }]], from: 'c' }))
+      .toEqual({ id: '9', re: [{ done: true }], ty: [{ done: 'Boolean' }], to: 'c' });
+    expect(said).toEqual(['a \\ b']);
+  });
+
   it('exit ends the process with its code', async () => {
     expect(await host.send(app, { id: '4', op: [[{ code: 3n }], 'quit!'], ty: [[{ code: 'Integer' }]], from: 'c' }))
       .toEqual({ id: '4', re: [{ done: true }], ty: [{ done: 'Boolean' }], to: 'c' });

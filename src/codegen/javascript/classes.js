@@ -1283,6 +1283,8 @@ ${actor.spawnable ? `
     // silent reference-field invocations (v.endpoint!) -- there is no reply
     // to consume, and unlike #send the caller never suspends on one.
     const id = String(++this.#nextId);
+    // A Text arg goes on the wire escaped (_bv_text_map), as #send's does.
+    if (ty !== undefined && Array.isArray(op) && op.length > 1) op = [_bv_text_map(op[0], ty[0], _bv_text_esc), ...op.slice(1)];
     // A reference field may hold a locally-constructed lambda, encoded as a
     // relative self-address (#<:@N>). Until the carrying value leaves this
     // actor (where perspective translation promotes it to #<selfAddr @N>), it

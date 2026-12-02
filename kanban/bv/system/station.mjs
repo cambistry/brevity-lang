@@ -15,6 +15,18 @@ import { stationName, handles, numbered, colourOf, ago } from '../../station.mjs
 
 const TEXTS = [['Text'], { '%t': 'List' }];
 
+// A Text on the wire is escaped, `\` as `\\` and `#<` as `\#<` (notes/opre-text-and-addresses-2026-11-27.md):
+// what this actor is sent is read plain, and what it replies goes out escaped. A List arrives as its
+// cells (head, tail), which are walked as any object is.
+const walk = (f) => function go(v) {
+  if (typeof v === 'string') return f(v);
+  if (Array.isArray(v)) return v.map(go);
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, go(x)]));
+  return v;
+};
+const plain = walk((t) => t.replace(/\\(\\|#<)/g, '$1'));
+const wire = walk((t) => t.replace(/\\/g, '\\\\').replace(/#</g, '\\#<'));
+
 export const document = {
   public: {
     name: [{ re: ['Text'], writes: false }],
@@ -61,14 +73,15 @@ function create(binding) {
   };
   return {
     receive(msg) {
-      const [args, op] = Array.isArray(msg.op) ? msg.op : [[], msg.op];
+      const [raw, op] = Array.isArray(msg.op) ? msg.op : [[], msg.op];
+      const args = plain(raw);
       const handler = ops[op];
       if (!handler) {
         if (msg.id !== undefined) binding.post({ id: msg.id, ex: { [op]: 'unhandled' }, to: msg.from });
         return;
       }
       const [value, ty] = handler(args);
-      binding.post({ id: msg.id, re: [value], ty: [ty], to: msg.from });
+      binding.post({ id: msg.id, re: wire([value]), ty: [ty], to: msg.from });
     },
   };
 }
