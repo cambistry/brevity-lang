@@ -1,7 +1,7 @@
 ---
 created: 2026-12-01
 ---
-# Design: an untyped bind of a call takes the call's known type?
+# An untyped bind of a call takes the call's known type
 
 From `a-forwarded-reply-carries-the-ty-it-came-with`. A value bound untyped from a call, then
 replied, goes out untagged, though the call's type is known:
@@ -31,3 +31,17 @@ type is the sender's knowledge). Also `services/file.fs.test.js:64,79`,
 Decide: does an untyped bind of a call whose reply type is known (a class of the file, a
 document) take that type, as a typed bind would? If so, the rule's test changes and these
 replies carry `ty` on every target.
+
+## Decision (2026-12-01, the user)
+
+**A.** An untyped bind of a call whose reply type is known (a class of the file, through its
+function's shape; a service's document) takes that type, with the runtime check a typed bind
+has: `s = b.one()` is `s Integer = b.one()`, and a reply that doesn't fit fails at the bind. The
+same for each item of a destructure (`text, version = config.read()` takes File's
+`Text | null`, `Text | null`). A call whose type isn't known stays untyped.
+
+Then: `keywords/if.test.js:917` ("claims no type for an untyped bind from an instance call")
+states the new rule and its reply carries `ty`; the File relays (`services/file.fs.test.js:64,79`,
+`services/file_views.fs.test.js:182`) and `xml/class_reactive_hole.test.js`'s `@made` reply with
+theirs; `src/call_types.js`'s comment ("an unannotated bind of it takes none") changes with it.
+js, erlang, rust.
