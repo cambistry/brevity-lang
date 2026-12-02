@@ -46,37 +46,37 @@ describe('overload — compilation', () => {
 describe('overload — lineal form — compilation', () => {
   it('lineal = followed by lineal << compiles', () => {
     expect(() => compileSource(`
-      add
-        =
+      add = (
         a Integer
-        =
+      ) -->
         return result: a
+      end#add
 
-      add <<
-        =
+      add << (
         a Integer
         b Integer
-        =
+      ) -->
         result Integer = a + b
         return result: result
+      end#add
     `)).not.toThrow();
   });
 
   it('lineal duplicate = on same name is a redefinition error', () => {
     expect(() => compileSource(`
-      add
-        =
+      add = (
         a Integer
-        =
+      ) -->
         return result: a
+      end#add
 
-      add
-        =
+      add = (
         a Integer
         b Integer
-        =
+      ) -->
         result Integer = a + b
         return result: result
+      end#add
     `)).toThrow();
   });
 });
@@ -97,16 +97,16 @@ describe('overload — sugared form — compilation', () => {
 describe('overload — private functions — compilation', () => {
   it('private delimited overload compiles', () => {
     expect(() => compileSource(`
-      fn = (a) { a }
-      fn << (a, b) { a + b }
+      fn = (a) -> { a }
+      fn << (a, b) -> { a + b }
       @test = { result Integer = fn(1, 2); return :result }
     `)).not.toThrow();
   });
 
   it('private duplicate = is a redefinition error', () => {
     expect(() => compileSource(`
-      fn = (a) { a }
-      fn = (a, b) { a + b }
+      fn = (a) -> { a }
+      fn = (a, b) -> { a + b }
       @test = { result Integer = fn(1); return :result }
     `)).toThrow();
   });
@@ -120,52 +120,52 @@ describe('overload — runtime', () => {
     @calc << (a Integer, b Integer, c Integer) -> result: (a + b + c)
 
     \ overload — lineal form — runtime
-    add
-      =
+    add = (
       a Integer
-      =
+    ) -->
       return result: a
+    end#add
 
-    add <<
-      =
+    add << (
       a Integer
       b Integer
-      =
+    ) -->
       result Integer = a + b
       return result: result
+    end#add
 
-    @testOne
-      =
+    @testOne = () -->
       result: r Integer = add(5)
       return :r
+    end@testOne
 
-    @testTwo
-      =
+    @testTwo = () -->
       result: r Integer = add(3, 7)
       return :r
+    end@testTwo
 
     \ overload — lambda — runtime
-    @testLambdaAppend
-      =
-      fn = (a) { a * 2 }
-      fn << (a, b) { a + b }
+    @testLambdaAppend = () -->
+      fn = (a) -> { a * 2 }
+      fn << (a, b) -> { a + b }
       r1 Integer = fn(5)
       r2 Integer = fn(3, 4)
       return result: (r1 + r2)
+    end@testLambdaAppend
 
     \ overload — mixed forms — runtime
     @echo = (msg: Text) -> result: msg
     @echo << (msg: Integer) -> result: "number"
 
-    @testText
-      =
+    @testText = () -->
       :result Text = @echo(msg: "hi")
       return :result
+    end@testText
 
-    @testNumber
-      =
+    @testNumber = () -->
       :result Text = @echo(msg: 42)
       return :result
+    end@testNumber
 
     \ Function() — empty overload — runtime
     @calc5 = Function()
@@ -177,119 +177,119 @@ describe('overload — runtime', () => {
     @noop = Function()
 
     \ Function() — lambda empty overload — runtime
-    @testAllAppend
-      =
+    @testAllAppend = () -->
       fn = Function()
-      fn << (a) { a * 2 }
-      fn << (a, b) { a + b }
+      fn << (a) -> { a * 2 }
+      fn << (a, b) -> { a + b }
       r1 Integer = fn(5)
       r2 Integer = fn(3, 4)
       return result: (r1 + r2)
+    end@testAllAppend
 
     \ overload — arity dispatch
-    @calc8
-      =
+    @calc8 = (
       a Integer
-      =
+    ) -->
       return (result: a)
+    end@calc8
 
-    @calc8 <<
-      =
+    @calc8 << (
       a Integer
       b Integer
-      =
+    ) -->
       result Integer = a + b
       return (result: result)
+    end@calc8
 
-    @calc8 <<
-      =
+    @calc8 << (
       a Integer
       b Integer
       c Integer
-      =
+    ) -->
       result Integer = a + b + c
       return (result: result)
+    end@calc8
 
     \ overload — optional positional args fill gaps
-    @add
-      =
+    @add = (
       a Integer
       b Integer = 0
-      =
+    ) -->
       result Integer = a + b
       return (result: result)
+    end@add
 
-    @add <<
-      =
+    @add << (
       a Integer
       b Integer
       c Integer
-      =
+    ) -->
       result Integer = a + b + c
       return (result: result)
+    end@add
 
     \ overload — optional named args
-    @greet
-      =
+    @greet = (
       name: Text
       greeting: Text = "hello"
-      =
+    ) -->
       return result: (greeting + " " + name)
+    end@greet
 
-    @greet <<
-      =
+    @greet << (
       name: Text
       greeting: Text
       punctuation: Text
-      =
+    ) -->
       return result: (greeting + " " + name + punctuation)
+    end@greet
 
     \ overload — lambda with optional args
-    @testBothProvided
-      =
-      fn = (a Integer, b Integer = 10) { a + b }
+    @testBothProvided = () -->
+      fn = (a Integer, b Integer = 10) -> { a + b }
       result Integer = fn(3, 5)
       return :result
+    end@testBothProvided
 
-    @testDefaultUsed
-      =
-      fn = (a Integer, b Integer = 10) { a + b }
+    @testDefaultUsed = () -->
+      fn = (a Integer, b Integer = 10) -> { a + b }
       result Integer = fn(3)
       return :result
+    end@testDefaultUsed
 
-    @testNamedDefault
-      =
-      fn = (a: Integer, b: Integer = 99) { a + b }
+    @testNamedDefault = () -->
+      fn = (a: Integer, b: Integer = 99) -> { a + b }
       result Integer = fn(a: 1, b: 2)
       return :result
+    end@testNamedDefault
 
-    @testNamedDefaultOmitted
-      =
-      fn = (a: Integer, b: Integer = 99) { a + b }
+    @testNamedDefaultOmitted = () -->
+      fn = (a: Integer, b: Integer = 99) -> { a + b }
       result Integer = fn(a: 1)
       return :result
+    end@testNamedDefaultOmitted
 
     \ overload — private lineal functions with defaults
-    combine
-      =
+    combine = (
       a Integer
       b=1000
-      =
+    ) -->
       result Integer = a + b
       return result: result
+    end#combine
 
-    @testWithBoth
-      =
+    @testWithBoth = () -->
       result: r Integer = combine(5, 2)
       return :r
+    end@testWithBoth
 
-    @testWithDefault
-      =
+    @testWithDefault = () -->
       result: r Integer = combine(5)
       return :r
+    end@testWithDefault
 
     \ overload — method called on a class actor
-    T = *(x Integer) {
+    T = *(x Integer) -> {
       @put = (n Integer) -> v: n
       @put << (s Text) -> v: 0
     }

@@ -6,13 +6,13 @@ import { compileSource } from '../helpers.js';
 describe('== and != — compile errors', () => {
   it('=== is not an operator', () => {
     expect(() => compileSource(`
-      @f = (a Integer) { return a === 1 }
+      @f = (a Integer) -> { return a === 1 }
     `)).toThrow();
   });
 
   it('!== is not an operator', () => {
     expect(() => compileSource(`
-      @f = (a Integer) { return a !== 1 }
+      @f = (a Integer) -> { return a !== 1 }
     `)).toThrow();
   });
 });

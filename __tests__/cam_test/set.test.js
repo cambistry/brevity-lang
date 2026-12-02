@@ -4,11 +4,11 @@ import { expectBehavior } from '../helpers.js';
 const script = `
     count *Integer = 0
 
-    set
-      =
+    set = (
       n Integer
-      =
+    ) -->
       count <- n
+    end#set
 
     @get = () -> :count
 
@@ -17,44 +17,40 @@ const script = `
       return :count
     }
 
-    Box =
-      *
+    Box = *(
         seed Integer
-      *
+    ) -->
       value *Integer = seed
 
-      set
-        =
+      set = (
         n Integer
-        =
+      ) -->
         value <- n
+      end#set
 
       @get = () -> value: value
-      .
     end#Box
 
-    @setAndGet
-      =
+    @setAndGet = () -->
       box = *Box(0)
       box <- 42
       :value Integer = box.get()
       return :value
+    end@setAndGet
 
     b = *Box(0)
     c = *Box(42)
 
-    Inner =
-      *
+    Inner = *() -->
       val *Integer = 0
       set = (n Integer) ->  val <- n
       @get = () -> val: val
-      .
+    end#Inner
 
-    Outer =
-      *
+    Outer = *() -->
       inner = *Inner()
       @get = () -> ok: "ok"
-      .
+    end#Outer
 
     o = *Outer()
 `;
@@ -83,13 +79,13 @@ describe('test.set — mixed positional + named args', () => {
       p *Integer = 0
       label *Text = ""
 
-      set
-        =
+      set = (
         val Integer
         label: l Text
-        =
+      ) -->
         p <- val
         label <- l
+      end#set
 
       @getP = () -> :p
       @getLabel = () -> :label

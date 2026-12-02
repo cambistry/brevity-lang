@@ -62,7 +62,7 @@ describe('unexpected input', () => {
   });
 
   it('a trailing `.` in a named function body', () => {
-    expect(() => compileSource('@go = (n Integer) {\n  x = n\n  .\n}\n')).toThrow("Unexpected '.'");
+    expect(() => compileSource('@go = (n Integer) -> {\n  x = n\n  .\n}\n')).toThrow("Unexpected '.'");
   });
 
   it('a lone `&`', () => {
@@ -75,7 +75,7 @@ describe('unseparated input', () => {
 
   it('call args with no comma', () => {
     expect(() => compileSource(`
-      U = *(a Integer, b Integer) {}
+      U = *(a Integer, b Integer) -> {}
       @f = {
         u U = U(1 2)
         return 1
@@ -85,7 +85,7 @@ describe('unseparated input', () => {
 
   it('a doubled comma in call args', () => {
     expect(() => compileSource(`
-      U = *(a Integer, b Integer) {}
+      U = *(a Integer, b Integer) -> {}
       @f = {
         u U = U(1, , 2)
         return 1
@@ -116,12 +116,23 @@ describe('unseparated input', () => {
     `)).toThrow("Unexpected ',' in the list: a line break already separates its entries");
   });
 
-  it('lineal params on one line with no comma', () => {
-    expect(() => compileSource('@add\n  =\n  a Integer        b Integer\n  =\n  return a + b\n')).toThrow("Expected a line break or ';' after a statement, got IDENT 'b'");
+  it('params on one line with no comma', () => {
+    expect(() => compileSource(`
+      @add = (
+        a Integer        b Integer
+      ) -->
+        return a + b
+      end@add
+    `)).toThrow("Expected ',' between params, got IDENT 'b'");
   });
 
   it('object elements with no comma', () => {
-    expect(() => compileSource('@g\n  =\n  s = x: 5, y: 10 10\n  return s\n')).toThrow("Expected ',' between elements, got NUMBER '10'");
+    expect(() => compileSource(`
+      @g = () -->
+        s = x: 5, y: 10 10
+        return s
+      end@g
+    `)).toThrow("Expected ',' between elements, got NUMBER '10'");
   });
 
   it('a reply opened with `(` and not closed', () => {
@@ -141,11 +152,21 @@ describe('unseparated input', () => {
   });
 
   it('header entries on one line with no comma', () => {
-    expect(() => compileSource('*\n  t Text      limit: Integer\n*\n')).toThrow("got IDENT 'limit'");
+    expect(() => compileSource(`
+      *(
+        t Text      limit: Integer
+      ) -->
+    `)).toThrow("got IDENT 'limit'");
   });
 
   it('a leading comma in a header', () => {
-    expect(() => compileSource('*\n  , t Text\n  limit: Integer\n*\n@first = () -> t\n')).toThrow();
+    expect(() => compileSource(`
+      *(
+        , t Text
+        limit: Integer
+      ) -->
+      @first = () -> t
+    `)).toThrow();
   });
 
   it('a leading or doubled comma in a document', () => {
@@ -154,7 +175,7 @@ describe('unseparated input', () => {
   });
 
   it('a stray token after a signature in an interface', () => {
-    expect(() => compileSource('B = *(inner { @get (key: Text) -> + (result: Text) }) {}\n@f = () -> 1\n')).toThrow("Unexpected PLUS '+' after '@get' in an interface");
+    expect(() => compileSource('B = *(inner { @get (key: Text) -> + (result: Text) }) -> {}\n@f = () -> 1\n')).toThrow("Unexpected PLUS '+' after '@get' in an interface");
   });
 
   it('`->` with nothing after it at the end of a constructor block', () => {
@@ -177,12 +198,16 @@ describe('a name with no `=`', () => {
     expect(() => compileSource('count42\n')).toThrow("'count42' is not defined (line 1)");
   });
 
-  it('a lineal body that opens with `@` is a function body', () => {
-    expect(() => compileSource('Box\n  =\n  @label = () -> "x"\n')).toThrow('Unexpected token in function body: AT');
+  it('a name, then `=` alone on the next line, is no declaration', () => {
+    expect(() => compileSource(`
+      Box
+        =
+        @label = () -> "x"
+    `)).toThrow();
   });
 
   it('`name = *Type` takes the type\'s args', () => {
-    expect(() => compileSource('Box = *(v Integer) { @v = () -> v }\nb = *Box Box(42)\n@go = () -> 1\n')).toThrow("Expected LPAREN, got IDENT 'Box'");
+    expect(() => compileSource('Box = *(v Integer) -> { @v = () -> v }\nb = *Box Box(42)\n@go = () -> 1\n')).toThrow("Expected LPAREN, got IDENT 'Box'");
   });
 
   it('a subscript glued to its value', () => {

@@ -5,20 +5,20 @@ import { extract } from '../../index.js';
 describe('service interface — input signatures', () => {
   it('no args', () => {
     const { interface: iface } = extract(`
-      @ping
-        =
+      @ping = () -->
         return 1
+      end@ping
     `);
     expect(iface.service).toEqual({ public: { ping: [{ re: ['Integer'], writes: false }] } });
   });
 
   it('single named arg', () => {
     const { interface: iface } = extract(`
-      @greet
-        =
+      @greet = (
         name: Text
-        =
+      ) -->
         return greeting: "hi"
+      end@greet
     `);
     expect(iface.service).toEqual({
       public: { greet: [{ args: [{ name: 'Text' }], re: [{ greeting: 'Text' }], writes: false }] },
@@ -27,23 +27,23 @@ describe('service interface — input signatures', () => {
 
   it('single positional arg', () => {
     const { interface: iface } = extract(`
-      @double
-        =
+      @double = (
         n Integer
-        =
+      ) -->
         return n + n
+      end@double
     `);
     expect(iface.service).toEqual({ public: { double: [{ args: ['Integer'], re: ['Integer'], writes: false }] } });
   });
 
   it('mixed positional and named args', () => {
     const { interface: iface } = extract(`
-      @compute
-        =
+      @compute = (
         a Integer
         label: Text
-        =
+      ) -->
         return 0, result: "ok"
+      end@compute
     `);
     expect(iface.service).toEqual({
       public: {
@@ -64,45 +64,45 @@ describe('service interface — input signatures', () => {
 describe('service interface — -> signatures', () => {
   it('positional reply', () => {
     const { interface: iface } = extract(`
-      @square
-        =
+      @square = (
         n Integer
-        =
+      ) -->
         return n * n
+      end@square
     `);
     expect(iface.service).toEqual({ public: { square: [{ args: ['Integer'], re: ['Integer'], writes: false }] } });
   });
 
   it('named reply', () => {
     const { interface: iface } = extract(`
-      @lookup
-        =
+      @lookup = (
         key: Text
-        =
+      ) -->
         return value: "found"
+      end@lookup
     `);
     expect(iface.service).toEqual({ public: { lookup: [{ args: [{ key: 'Text' }], re: [{ value: 'Text' }], writes: false }] } });
   });
 
   it('sigil reply', () => {
     const { interface: iface } = extract(`
-      @echo
-        =
+      @echo = (
         msg: Text
-        =
+      ) -->
         return :msg
+      end@echo
     `);
     expect(iface.service).toEqual({ public: { echo: [{ args: [{ msg: 'Text' }], re: [{ msg: 'Text' }], writes: false }] } });
   });
 
   it('mixed positional and named reply', () => {
     const { interface: iface } = extract(`
-      @divide
-        =
+      @divide = (
         a Integer
         b Integer
-        =
+      ) -->
         return a / b, remainder: 0
+      end@divide
     `);
     expect(iface.service).toEqual({
       public: {
@@ -122,7 +122,7 @@ describe('service interface — -> signatures', () => {
 
 describe('service interface — silent public functions', () => {
   it('silent public function with named arg shows -> .', () => {
-    const { interface: iface } = extract('@notify. = (msg: Text) {}\n');
+    const { interface: iface } = extract('@notify. = (msg: Text) -> {}\n');
     expect(iface.service).toEqual({ public: { 'notify.': [{ args: [{ msg: 'Text' }], writes: true }] } });
   });
 
@@ -132,7 +132,7 @@ describe('service interface — silent public functions', () => {
   });
 
   it('silent public function with positional arg shows -> .', () => {
-    const { interface: iface } = extract('@fire. = (n Integer) {}\n');
+    const { interface: iface } = extract('@fire. = (n Integer) -> {}\n');
     expect(iface.service).toEqual({ public: { 'fire.': [{ args: ['Integer'], writes: true }] } });
   });
 });
@@ -142,10 +142,10 @@ describe('service interface — silent public functions', () => {
 describe('service interface — multiple public functions', () => {
   it('replying and silent public functions appear in order', () => {
     const source = `
-      @ping
-        =
+      @ping = () -->
         return 1
-      @log. = (msg: Text) {}
+      end@ping
+      @log. = (msg: Text) -> {}
     `;
     expect(extract(source).interface.service).toEqual(
       {
@@ -159,15 +159,15 @@ describe('service interface — multiple public functions', () => {
 
   it('three public functions with distinct signatures', () => {
     const source = `
-      @get
-        =
+      @get = (
         key: Text
-        =
+      ) -->
         return value: "v"
-      @set. = (key: Text, value: Text) {}
-      @count
-        =
+      end@get
+      @set. = (key: Text, value: Text) -> {}
+      @count = () -->
         return 0
+      end@count
     `;
     expect(extract(source).interface.service).toEqual(
       {
@@ -182,7 +182,7 @@ describe('service interface — multiple public functions', () => {
 
   it('overloaded public function — both variants listed', () => {
     const source = `
-      @notify. = (msg: Integer) {}
+      @notify. = (msg: Integer) -> {}
       @notify = (msg: Text) -> ack: "noted"
     `;
     expect(extract(source).interface.service).toEqual(
@@ -201,27 +201,27 @@ describe('service interface — multiple public functions', () => {
 describe('service interface — private function excluded', () => {
   it('function does not appear in iface', () => {
     const source = `
-      @echo
-        =
+      @echo = (
         msg: Text
-        =
+      ) -->
         return :msg
-      helper
-        =
+      end@echo
+      helper = (
         n Integer
-        =
+      ) -->
         return (result: n)
+      end#helper
     `;
     expect(extract(source).interface.service).toEqual({ public: { echo: [{ args: [{ msg: 'Text' }], re: [{ msg: 'Text' }], writes: false }] } });
   });
 
   it('function-only file produces empty service interface', () => {
     const source = `
-      helper
-        =
+      helper = (
         n Integer
-        =
+      ) -->
         return (result: n)
+      end#helper
     `;
     expect(extract(source).interface.service).toEqual({});
   });
@@ -232,12 +232,12 @@ describe('service interface — private function excluded', () => {
 describe('service interface — optional args', () => {
   it('positional optional shows ? Type', () => {
     const { interface: iface } = extract(`
-      @add
-        =
+      @add = (
         a Integer
         b Integer = 0
-        =
+      ) -->
         return (a + b)
+      end@add
     `);
     expect(iface.service).toEqual({
       public: { add: [{ args: ['Integer', { '%opt': 'Integer' }], re: ['Integer'], writes: false }] },
@@ -246,12 +246,12 @@ describe('service interface — optional args', () => {
 
   it('named optional shows ? name: Type', () => {
     const { interface: iface } = extract(`
-      @greet
-        =
+      @greet = (
         name: Text
         greeting: Text = "hello"
-        =
+      ) -->
         return result: (name + greeting)
+      end@greet
     `);
     expect(iface.service).toEqual({
       public: {
@@ -268,24 +268,24 @@ describe('service interface — optional args', () => {
 
   it('all-optional positional params', () => {
     const { interface: iface } = extract(`
-      @ping
-        =
+      @ping = (
         retries Integer = 3
-        =
+      ) -->
         return retries
+      end@ping
     `);
     expect(iface.service).toEqual({ public: { ping: [{ args: [{ '%opt': 'Integer' }], re: ['Integer'], writes: false }] } });
   });
 
   it('mixed required and optional', () => {
     const { interface: iface } = extract(`
-      @search
-        =
+      @search = (
         query: Text
         limit: Integer = 10
         offset: Integer = 0
-        =
+      ) -->
         return result: "ok"
+      end@search
     `);
     expect(iface.service).toEqual({
       public: {
@@ -302,12 +302,12 @@ describe('service interface — optional args', () => {
 
   it('inferred type from default shows in iface', () => {
     const { interface: iface } = extract(`
-      @compute
-        =
+      @compute = (
         a Integer
         b=100
-        =
+      ) -->
         return (a + b)
+      end@compute
     `);
     expect(iface.service).toEqual({
       public: { compute: [{ args: ['Integer', { '%opt': 'Integer' }], re: ['Integer'], writes: false }] },
@@ -325,7 +325,7 @@ describe('service interface — optional args', () => {
 
   it('silent function with optional arg', () => {
     const { interface: iface } = extract(`
-      @notify. = (msg: Text, urgent: Boolean = false) {}
+      @notify. = (msg: Text, urgent: Boolean = false) -> {}
     `);
     expect(iface.service).toEqual({
       public: { 'notify.': [{ args: [{ msg: 'Text', urgent: { '%opt': 'Boolean' } }], writes: true }] },
@@ -467,9 +467,9 @@ describe('service interface — imported type address resolution', () => {
     const { interface: iface } = extract(`
       use Pair = "/services/pair"
 
-      @get
-        =
+      @get = () -->
         return Pair(key: "a", value: "b") as Pair
+      end@get
     `);
     expect(iface.service).toEqual({ public: { get: [{ re: ['/services/pair'], writes: false }] } });
   });
@@ -478,7 +478,7 @@ describe('service interface — imported type address resolution', () => {
     const { interface: iface } = extract(`
       use Pair = "/services/pair"
 
-      @accept. = (p Pair) {}
+      @accept. = (p Pair) -> {}
     `);
     expect(iface.service).toEqual({ public: { 'accept.': [{ args: ['/services/pair'], writes: true }] } });
   });
@@ -487,7 +487,7 @@ describe('service interface — imported type address resolution', () => {
     const { interface: iface } = extract(`
       use Pair = "/services/pair"
 
-      @accept. = (item: Pair) {}
+      @accept. = (item: Pair) -> {}
     `);
     expect(iface.service).toEqual({ public: { 'accept.': [{ args: [{ item: '/services/pair' }], writes: true }] } });
   });
@@ -496,12 +496,12 @@ describe('service interface — imported type address resolution', () => {
     const { interface: iface } = extract(`
       use Pair = "/services/pair"
 
-      @process
-        =
+      @process = (
         label: Text
         p Pair
-        =
+      ) -->
         return count: 1
+      end@process
     `);
     expect(iface.service).toEqual({
       public: {
@@ -520,9 +520,9 @@ describe('service interface — imported type address resolution', () => {
     const { interface: iface } = extract(`
       use Item = "/models/item"
 
-      @list
-        =
+      @list = () -->
         return items as List[Item]
+      end@list
     `);
     expect(iface.service).toEqual({ public: { list: [{ re: [[['/models/item'], { '%t': 'List' }]], writes: false }] } });
   });
@@ -531,11 +531,11 @@ describe('service interface — imported type address resolution', () => {
     const { interface: iface } = extract(`
       use Item = "/models/item"
 
-      @find
-        =
+      @find = (
         key: Text
-        =
+      ) -->
         return result as Item | null
+      end@find
     `);
     expect(iface.service).toEqual({
       public: {
@@ -549,11 +549,11 @@ describe('service interface — imported type address resolution', () => {
       use User = "/models/user"
       use Session = "/models/session"
 
-      @login
-        =
+      @login = (
         u User
-        =
+      ) -->
         return s as Session
+      end@login
     `);
     expect(iface.service).toEqual({ public: { login: [{ args: ['/models/user'], re: ['/models/session'], writes: false }] } });
   });
@@ -562,11 +562,11 @@ describe('service interface — imported type address resolution', () => {
     const { interface: iface } = extract(`
       use DB = "/services/db" as { lookup (key: Text) -> (value: Text) }
 
-      @query
-        =
+      @query = (
         db: DB
-        =
+      ) -->
         return result: "ok"
+      end@query
     `);
     expect(iface.service).toEqual({
       public: { query: [{ args: [{ db: '/services/db' }], re: [{ result: 'Text' }], writes: false }] },
@@ -577,7 +577,7 @@ describe('service interface — imported type address resolution', () => {
     const { interface: iface } = extract(`
       use Geo = "./geometry"
 
-      @assign. = (p Geo::Point) {}
+      @assign. = (p Geo::Point) -> {}
     `);
     expect(iface.service).toEqual({ public: { 'assign.': [{ args: ['./geometry:Point'], writes: true }] } });
   });
@@ -586,9 +586,9 @@ describe('service interface — imported type address resolution', () => {
     const { interface: iface } = extract(`
       use Geo = "./geometry"
 
-      @make
-        =
+      @make = () -->
         return Geo::Point(1, 2) as Geo::Point
+      end@make
     `);
     expect(iface.service).toEqual({ public: { make: [{ re: ['./geometry:Point'], writes: false }] } });
   });
@@ -597,7 +597,7 @@ describe('service interface — imported type address resolution', () => {
     const { interface: iface } = extract(`
       use Geo = "./geometry"
 
-      @move. = (point: Geo::Point, dx: Integer) {}
+      @move. = (point: Geo::Point, dx: Integer) -> {}
     `);
     expect(iface.service).toEqual({
       public: { 'move.': [{ args: [{ point: './geometry:Point', dx: 'Integer' }], writes: true }] },
@@ -620,9 +620,9 @@ describe('service interface — as declarations', () => {
   it('single as type appended after service interface body', () => {
     const { interface: iface } = extract(`
       as Integer = () -> 100
-      @get
-        =
+      @get = () -->
         return 1
+      end@get
     `);
     expect(iface.service).toEqual({
       public: { get: [{ re: ['Integer'], writes: false }], $as: [{ re: ['Integer'], writes: false }] },
@@ -633,9 +633,9 @@ describe('service interface — as declarations', () => {
     const { interface: iface } = extract(`
       as Text = () -> "one hundred"
       as Integer = () -> 100
-      @get
-        =
+      @get = () -->
         return num: 100
+      end@get
     `);
     expect(iface.service).toEqual({
       public: {
@@ -679,9 +679,9 @@ describe('service interface — as declarations', () => {
       use Token = "/models/token"
 
       as Token = () -> Token()
-      @get
-        =
+      @get = () -->
         return 1
+      end@get
     `);
     expect(iface.service).toEqual({
       public: {
@@ -697,11 +697,11 @@ describe('service interface — as declarations', () => {
 describe('service interface — general unions', () => {
   it('union in positional param', () => {
     const { interface: iface } = extract(`
-      @echo
-        =
+      @echo = (
         x Integer | Text
-        =
+      ) -->
         return result: x
+      end@echo
     `);
     expect(iface.service).toEqual({
       public: {
@@ -718,11 +718,11 @@ describe('service interface — general unions', () => {
 
   it('union in named param', () => {
     const { interface: iface } = extract(`
-      @echo
-        =
+      @echo = (
         x: Integer | Text
-        =
+      ) -->
         return result: x
+      end@echo
     `);
     expect(iface.service).toEqual({
       public: {
@@ -739,11 +739,11 @@ describe('service interface — general unions', () => {
 
   it('three-member union in named param', () => {
     const { interface: iface } = extract(`
-      @echo
-        =
+      @echo = (
         x: Integer | Text | Boolean
-        =
+      ) -->
         return :x
+      end@echo
     `);
     expect(iface.service).toEqual({
       public: {
@@ -760,11 +760,11 @@ describe('service interface — general unions', () => {
 
   it('union in reply via as-clause', () => {
     const { interface: iface } = extract(`
-      @pick
-        =
+      @pick = (
         flag Boolean
-        =
+      ) -->
         return result as Integer | Text
+      end@pick
     `);
     expect(iface.service).toEqual({
       public: { pick: [{ args: ['Boolean'], re: [{ '%or': ['Integer', 'Text'] }], writes: false }] },
@@ -773,11 +773,11 @@ describe('service interface — general unions', () => {
 
   it('union including null in positional param', () => {
     const { interface: iface } = extract(`
-      @maybe
-        =
+      @maybe = (
         x Integer | Text | null
-        =
+      ) -->
         return result as Integer | Text | null
+      end@maybe
     `);
     expect(iface.service).toEqual({
       public: {
@@ -797,7 +797,7 @@ describe('service interface — general unions', () => {
 
 describe('service interface — void-returning public functions', () => {
   it('inline empty body { } shows -> ()', () => {
-    const { interface: iface } = extract('@noop = () { }\n');
+    const { interface: iface } = extract('@noop = () -> { }\n');
     expect(iface.service).toEqual({ public: { noop: [{ re: [], writes: false }] } });
   });
 
@@ -812,44 +812,44 @@ describe('service interface — void-returning public functions', () => {
   });
 
   it('delimited body, implicit () tail shows -> ()', () => {
-    const { interface: iface } = extract('@noop = () { () }\n');
+    const { interface: iface } = extract('@noop = () -> { () }\n');
     expect(iface.service).toEqual({ public: { noop: [{ re: [], writes: false }] } });
   });
 
   it('delimited body, explicit -> () shows -> ()', () => {
-    const { interface: iface } = extract('@noop = () { return () }\n');
+    const { interface: iface } = extract('@noop = () -> { return () }\n');
     expect(iface.service).toEqual({ public: { noop: [{ re: [], writes: false }] } });
   });
 
   it('lineal body, implicit () tail shows -> ()', () => {
     const { interface: iface } = extract(`
-      @noop
-        =
+      @noop = () -->
         ()
+      end@noop
     `);
     expect(iface.service).toEqual({ public: { noop: [{ re: [], writes: false }] } });
   });
 
   it('lineal body, explicit -> () shows -> ()', () => {
     const { interface: iface } = extract(`
-      @noop
-        =
+      @noop = () -->
         return ()
+      end@noop
     `);
     expect(iface.service).toEqual({ public: { noop: [{ re: [], writes: false }] } });
   });
 
   it('lineal header, empty {} body shows -> ()', () => {
     const { interface: iface } = extract(`
-      @noop
-        =
+      @noop = () -->
         { }
+      end@noop
     `);
     expect(iface.service).toEqual({ public: { noop: [{ re: [], writes: false }] } });
   });
 
   it('void function with named arg shows (name: Type) -> ()', () => {
-    const { interface: iface } = extract('@log = (msg: Text) { }\n');
+    const { interface: iface } = extract('@log = (msg: Text) -> { }\n');
     expect(iface.service).toEqual({ public: { log: [{ args: [{ msg: 'Text' }], re: [], writes: false }] } });
   });
 
@@ -861,7 +861,7 @@ describe('service interface — void-returning public functions', () => {
   it('void distinguished from silent — both forms in same iface', () => {
     const source = `
       @noop = () -> ()
-      @hush. = () {}
+      @hush. = () -> {}
     `;
     expect(extract(source).interface.service).toEqual(
       { public: { noop: [{ re: [], writes: false }], 'hush.': [{ writes: true }] } },
@@ -889,7 +889,7 @@ describe('service interface — void-returning public functions', () => {
     const source = `
       @get = () -> 1
       @clear = () -> ()
-      @notify. = (msg: Text) {}
+      @notify. = (msg: Text) -> {}
     `;
     expect(extract(source).interface.service).toEqual(
       {

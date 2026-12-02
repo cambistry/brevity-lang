@@ -7,29 +7,29 @@ use Tickets = "./tickets"
 use Claims = "./claims"
 use Station = "./station"
 
-@text! = (only List[Text]) {
+@text! = (only List[Text]) -> {
   ts List[Tickets::Ticket] = Tickets.read!()
   cols List[Board::Column] = Board.arranged!()
   cs List[Claims::Claim] = Claims.read!()
-  claimed List[Text] = List.map(cs) (c Claims::Claim) {
+  claimed List[Text] = List.map(cs) (c Claims::Claim) -> {
     s Text = c.slug
     s
   }
-  stations List[Text] = List.map(cs) (c Claims::Claim) {
+  stations List[Text] = List.map(cs) (c Claims::Claim) -> {
     s Text = c.station
     s
   }
   hs List[Text] = Station.handles(stations)
   me Text = Station.name()
-  slugs List[Text] = List.map(ts) (t Tickets::Ticket) {
+  slugs List[Text] = List.map(ts) (t Tickets::Ticket) -> {
     s Text = t.slug
     s
   }
-  titles List[Text] = List.map(ts) (t Tickets::Ticket) {
+  titles List[Text] = List.map(ts) (t Tickets::Ticket) -> {
     s Text = t.title
     s
   }
-  open List[Boolean] = List.map(ts) (t Tickets::Ticket) {
+  open List[Boolean] = List.map(ts) (t Tickets::Ticket) -> {
     r Boolean = t.rejected
     r
   }

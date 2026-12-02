@@ -21,7 +21,7 @@ describe('lambda param inference — C1 local type callback field', () => {
       type Panel(onpress.: (s: Signal) => ., label: Text)
       type Tap((s: Signal) => ., label: Text)
 
-            @make = () -> p: Panel(onpress.: (s) { use: Integer = s.code . }, label: "x")
+            @make = () -> p: Panel(onpress.: (s) -> { use: Integer = s.code . }, label: "x")
     `)).not.toThrow();
   });
 
@@ -31,7 +31,7 @@ describe('lambda param inference — C1 local type callback field', () => {
       type Panel(onpress.: (s: Signal) => ., label: Text)
       type Tap((s: Signal) => ., label: Text)
 
-            @make = () -> p: Tap((s) { use: Integer = s.code . }, label: "x")
+            @make = () -> p: Tap((s) -> { use: Integer = s.code . }, label: "x")
     `)).not.toThrow();
   });
 
@@ -41,7 +41,7 @@ describe('lambda param inference — C1 local type callback field', () => {
       type Panel(onpress.: (s: Signal) => ., label: Text)
       type Tap((s: Signal) => ., label: Text)
 
-            @make = () -> p: Panel(onpress.: (s) { bad: Integer = s.bogus . }, label: "x")
+            @make = () -> p: Panel(onpress.: (s) -> { bad: Integer = s.bogus . }, label: "x")
     `)).toThrow(/has no field 'bogus'/);
   });
 
@@ -68,7 +68,7 @@ describe('lambda param inference — C1 local type callback field', () => {
       type Panel(onpress.: (s: Signal) => ., label: Text)
       type Tap((s: Signal) => ., label: Text)
 
-            @make = () -> p: Panel(onpress.: (evt) { use: Integer = evt.code . }, label: "x")
+            @make = () -> p: Panel(onpress.: (evt) -> { use: Integer = evt.code . }, label: "x")
     `)).not.toThrow();
   });
 
@@ -78,7 +78,7 @@ describe('lambda param inference — C1 local type callback field', () => {
       type Panel(onpress.: (s: Signal) => ., label: Text)
       type Tap((s: Signal) => ., label: Text)
 
-            @make = () -> p: Panel(onpress.: (s: Signal) { use: Integer = s.code . }, label: "x")
+            @make = () -> p: Panel(onpress.: (s: Signal) -> { use: Integer = s.code . }, label: "x")
     `)).not.toThrow();
   });
 
@@ -93,7 +93,7 @@ describe('lambda param inference — C1 local type callback field', () => {
       type Panel(onpress.: (s: Signal) => ., label: Text)
       type Tap((s: Signal) => ., label: Text)
 
-            @make = () -> p: Panel(onpress.: (s: Integer) { use: Integer = s . }, label: "x")
+            @make = () -> p: Panel(onpress.: (s: Integer) -> { use: Integer = s . }, label: "x")
     `)).not.toThrow();
   });
 
@@ -103,7 +103,7 @@ describe('lambda param inference — C1 local type callback field', () => {
       type Panel(onpress.: (s: Signal) => ., label: Text)
       type Tap((s: Signal) => ., label: Text)
 
-            @make = () -> p: Panel(onpress.: (s) { s.code! . }, label: "x")
+            @make = () -> p: Panel(onpress.: (s) -> { s.code! . }, label: "x")
     `)).toThrow(/not a (reference|function|callable)|cannot be invoked/i);
   });
 });
@@ -129,21 +129,21 @@ describe('lambda param inference — C2 service-hosted type callback field', () 
   it('infers the param as the service type and resolves a silent ref field', () => {
     expect(() => compileSource(`
       use :Panel = "Widget"
-      @make = () -> p: Panel(onpress.: (s) { s.dismiss... }, label: "x")
+      @make = () -> p: Panel(onpress.: (s) -> { s.dismiss... }, label: "x")
     `, { remotes })).not.toThrow();
   });
 
   it('resolves a value field on the implicitly-imported type', () => {
     expect(() => compileSource(`
       use :Panel = "Widget"
-      @make = () -> p: Panel(onpress.: (s) { use: Integer = s.code . }, label: "x")
+      @make = () -> p: Panel(onpress.: (s) -> { use: Integer = s.code . }, label: "x")
     `, { remotes })).not.toThrow();
   });
 
   it('rejects a field the service type does not declare (scoped decl is consulted)', () => {
     expect(() => compileSource(`
       use :Panel = "Widget"
-      @make = () -> p: Panel(onpress.: (s) { s.bogus! }, label: "x")
+      @make = () -> p: Panel(onpress.: (s) -> { s.bogus! }, label: "x")
     `, { remotes })).toThrow(/has no field 'bogus'/);
   });
 
@@ -152,8 +152,8 @@ describe('lambda param inference — C2 service-hosted type callback field', () 
     // explicitly without an import — the implicit import is inference-only.
     expect(() => compileSource(`
       use :Panel = "Widget"
-      @a = () -> p: Panel(onpress.: (s) { s.dismiss... }, label: "x")
-      @b = () -> q: Panel(onpress.: (s: Signal) { s.dismiss... }, label: "y")
+      @a = () -> p: Panel(onpress.: (s) -> { s.dismiss... }, label: "x")
+      @b = () -> q: Panel(onpress.: (s: Signal) -> { s.dismiss... }, label: "y")
     `, { remotes })).toThrow(/not declared or imported/);
   });
 });
@@ -162,21 +162,21 @@ describe('lambda param inference — C2 explicit annotation requires explicit im
   it('rejects an explicit bare type name that is not imported', () => {
     expect(() => compileSource(`
       use :Panel = "Widget"
-      @make = () -> p: Panel(onpress.: (s: Signal) { s.dismiss... }, label: "x")
+      @make = () -> p: Panel(onpress.: (s: Signal) -> { s.dismiss... }, label: "x")
     `, { remotes })).toThrow(/not declared or imported/);
   });
 
   it('accepts the qualified Alias::Name annotation', () => {
     expect(() => compileSource(`
       use :Panel = "Widget"
-      @make = () -> p: Panel(onpress.: (s: Widget::Signal) { s.dismiss... }, label: "x")
+      @make = () -> p: Panel(onpress.: (s: Widget::Signal) -> { s.dismiss... }, label: "x")
     `, { remotes })).not.toThrow();
   });
 
   it('accepts a bare annotation when the type IS explicitly imported', () => {
     expect(() => compileSource(`
       use :Panel, :Signal = "Widget"
-      @make = () -> p: Panel(onpress.: (s: Signal) { s.dismiss... }, label: "x")
+      @make = () -> p: Panel(onpress.: (s: Signal) -> { s.dismiss... }, label: "x")
     `, { remotes })).not.toThrow();
   });
 });
@@ -204,42 +204,42 @@ describe('lambda param inference — C3 service method callback param', () => {
   it('infers the param and resolves a silent ref field (direct dep call)', () => {
     expect(() => compileSource(`
       use Widget
-      @go. = { Widget.watch(on: (s) { s.dismiss... })... }
+      @go. = { Widget.watch(on: (s) -> { s.dismiss... })... }
     `, { remotes: remotesM })).not.toThrow();
   });
 
   it('resolves a value field on the implicitly-imported type', () => {
     expect(() => compileSource(`
       use Widget
-      @go. = { Widget.watch(on: (s) { use: Integer = s.code . })... }
+      @go. = { Widget.watch(on: (s) -> { use: Integer = s.code . })... }
     `, { remotes: remotesM })).not.toThrow();
   });
 
   it('rejects a field the service type does not declare', () => {
     expect(() => compileSource(`
       use Widget
-      @go. = { Widget.watch(on: (s) { s.bogus! })... }
+      @go. = { Widget.watch(on: (s) -> { s.bogus! })... }
     `, { remotes: remotesM })).toThrow(/has no field 'bogus'/);
   });
 
   it('infers through an instance-typed receiver (w: Widget)', () => {
     expect(() => compileSource(`
       use Widget
-      @go. = (w: Widget) { w.watch(on: (s) { s.bogus! })... }
+      @go. = (w: Widget) -> { w.watch(on: (s) -> { s.bogus! })... }
     `, { remotes: remotesM })).toThrow(/has no field 'bogus'/);
   });
 
   it('rejects an explicit bare type name that is not imported', () => {
     expect(() => compileSource(`
       use Widget
-      @go. = { Widget.watch(on: (s: Signal) { s.dismiss... })... }
+      @go. = { Widget.watch(on: (s: Signal) -> { s.dismiss... })... }
     `, { remotes: remotesM })).toThrow(/not declared or imported/);
   });
 
   it('accepts the qualified Alias::Name annotation', () => {
     expect(() => compileSource(`
       use Widget
-      @go. = { Widget.watch(on: (s: Widget::Signal) { s.dismiss... })... }
+      @go. = { Widget.watch(on: (s: Widget::Signal) -> { s.dismiss... })... }
     `, { remotes: remotesM })).not.toThrow();
   });
 });

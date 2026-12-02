@@ -5,62 +5,61 @@ describe('if — runtime', () => {
     \ Boolean literals
       @boolTrue = { result Integer = if (true) 1 else 0; return :result }
       @boolFalse = { result Integer = if (false) 1 else 0; return :result }
-      @nullFalsy
-        =
+      @nullFalsy = () -->
         cond Integer | null = null
         result Integer = if (cond) 1 else 0
         return :result
-      @zeroTruthy
-        =
+      end@nullFalsy
+      @zeroTruthy = () -->
         result Integer = if (0) 1 else 99
         return :result
+      end@zeroTruthy
 
     \ Comparison operators
-      @eqTrue
-        =
+      @eqTrue = () -->
         x Integer = 5
         result Integer = if (x == 5) 1 else 0
         return :result
+      end@eqTrue
 
-      @neqTrue
-        =
+      @neqTrue = () -->
         x Integer = 5
         result Integer = if (x != 3) 1 else 0
         return :result
+      end@neqTrue
 
-      @gtTrue
-        =
+      @gtTrue = () -->
         x Integer = 10
         result Integer = if (x > 5) 1 else 0
         return :result
+      end@gtTrue
 
-      @ltTrue
-        =
+      @ltTrue = () -->
         x Integer = 3
         result Integer = if (x < 5) 1 else 0
         return :result
+      end@ltTrue
 
-      @gteTrue
-        =
+      @gteTrue = () -->
         x Integer = 5
         result Integer = if (x >= 5) 1 else 0
         return :result
+      end@gteTrue
 
-      @lteTrue
-        =
+      @lteTrue = () -->
         x Integer = 5
         result Integer = if (x <= 5) 1 else 0
         return :result
+      end@lteTrue
 
     \ if/else expression
-      @singleLine
-        =
+      @singleLine = () -->
         cond Boolean = true
         x Integer = if (cond) 10 else 20
         return result: x
+      end@singleLine
 
-      @blockForm
-        =
+      @blockForm = () -->
         x Integer = 1
         result Text = if x == 1 {
           "abc"
@@ -68,15 +67,15 @@ describe('if — runtime', () => {
           "def"
         }
         return :result
+      end@blockForm
 
-      @elseIf
-        =
+      @elseIf = () -->
         x Integer = 2
         result Integer = if (x == 1) 10 else if (x == 2) 20 else 30
         return :result
+      end@elseIf
 
-      @newName
-        =
+      @newName = () -->
         x Integer = 10
         result Integer = if true {
           y Integer = 99
@@ -84,9 +83,9 @@ describe('if — runtime', () => {
           0
         }
         return :x, :result
+      end@newName
 
-      @readOuter
-        =
+      @readOuter = () -->
         x Integer = 7
         result Integer = if true {
           x
@@ -94,39 +93,39 @@ describe('if — runtime', () => {
           0
         }
         return :result
+      end@readOuter
 
     \ if without else + function call
-      @noElseFalse
-        =
+      @noElseFalse = () -->
         result Integer | null = if (false) 42
         return :result
+      end@noElseFalse
 
-      @noElseTrue
-        =
+      @noElseTrue = () -->
         result Integer | null = if (true) 42
         return :result
+      end@noElseTrue
 
       \ A braced body's tail is its value: an 'if' there too.
-      @tailIf = (n Integer) {
+      @tailIf = (n Integer) -> {
         if n == 0 { "zero" } else { "more" }
       }
 
-      @tailIfCall = (n Integer) {
+      @tailIfCall = (n Integer) -> {
         if n == 0 { 0 } else { twice(n) }
       }
 
       twice = (n Integer) -> n * 2
 
       @tailIfLambda = {
-        size = (n Integer) {
+        size = (n Integer) -> {
           if n > 1 { "big" } else { "small" }
         }
         s Text = size(5)
         return s
       }
 
-      @fnCallInIf
-        =
+      @fnCallInIf = () -->
         x Integer = 5
         result Integer = if x > 3 {
           result: sq Integer = square(x)
@@ -135,18 +134,19 @@ describe('if — runtime', () => {
           0
         }
         return :result
+      end@fnCallInIf
 
-      square
-        =
+      square = (
         num Integer
-        =
+      ) -->
         sq Integer = num * num
         return (result: sq)
+      end#square
 
     \ a new name inside a branch
     @Box = *{
       @one = { return 1 }
-      @rebound = (c Boolean) {
+      @rebound = (c Boolean) -> {
         r = 5
         if c {
           s Integer = 2
@@ -156,7 +156,7 @@ describe('if — runtime', () => {
       }
     }
 
-    @plain = (c Boolean) {
+    @plain = (c Boolean) -> {
       r = 5
       if c {
         s Integer = 2
@@ -164,7 +164,7 @@ describe('if — runtime', () => {
       }
       return r
     }
-    @instance = (c Boolean) {
+    @instance = (c Boolean) -> {
       b = @Box()
       r = 5
       if c {
@@ -173,7 +173,7 @@ describe('if — runtime', () => {
       }
       return r
     }
-    @fromItself = (c Boolean) {
+    @fromItself = (c Boolean) -> {
       r = 5
       if c {
         s Integer = r + 1
@@ -181,7 +181,7 @@ describe('if — runtime', () => {
       }
       return r
     }
-    @twice = (c Boolean) {
+    @twice = (c Boolean) -> {
       r = 5
       if c {
         s Integer = 2
@@ -190,7 +190,7 @@ describe('if — runtime', () => {
       }
       return r
     }
-    @inExpression = (c Boolean) {
+    @inExpression = (c Boolean) -> {
       r = 5
       if c {
         s Integer = 2
@@ -198,7 +198,7 @@ describe('if — runtime', () => {
       }
       return r + 10
     }
-    @elseBranch = (c Boolean) {
+    @elseBranch = (c Boolean) -> {
       r = 5
       if c {
         return r
@@ -207,7 +207,7 @@ describe('if — runtime', () => {
         return s
       }
     }
-    @elseIf5 = (c Boolean) {
+    @elseIf5 = (c Boolean) -> {
       r = 5
       if c {
         return r
@@ -217,7 +217,7 @@ describe('if — runtime', () => {
       }
       return r
     }
-    @nested = (c Boolean) {
+    @nested = (c Boolean) -> {
       r = 5
       if c {
         s Integer = 2
@@ -229,7 +229,7 @@ describe('if — runtime', () => {
       }
       return r
     }
-    @nestedOuter = (c Boolean) {
+    @nestedOuter = (c Boolean) -> {
       r = 5
       if c {
         s Integer = 2
@@ -240,21 +240,21 @@ describe('if — runtime', () => {
       }
       return r
     }
-    @fallsThrough = (c Boolean) {
+    @fallsThrough = (c Boolean) -> {
       r = 5
       if c {
         s Integer = 2
       }
       return r
     }
-    @onInstance = (c Boolean) {
+    @onInstance = (c Boolean) -> {
       b = @Box()
       return b.rebound(c)
     }
-    @viaFunction = (c Boolean) {
+    @viaFunction = (c Boolean) -> {
       return rebound(c)
     }
-    rebound = (c Boolean) {
+    rebound = (c Boolean) -> {
       r = 5
       if c {
         s Integer = 2
@@ -262,10 +262,10 @@ describe('if — runtime', () => {
       }
       return r
     }
-    @viaFunctionCall = (c Boolean) {
+    @viaFunctionCall = (c Boolean) -> {
       return reboundCall(c)
     }
-    reboundCall = (c Boolean) {
+    reboundCall = (c Boolean) -> {
       b = @Box()
       r = 5
       if c {
@@ -274,7 +274,7 @@ describe('if — runtime', () => {
       }
       return r
     }
-    @instanceTag = (c Boolean) {
+    @instanceTag = (c Boolean) -> {
       b = @Box()
       r = 5
       if c {
@@ -288,7 +288,7 @@ describe('if — runtime', () => {
       r = r + 1
       return r
     }
-    @byName = (c Boolean) {
+    @byName = (c Boolean) -> {
       r = 5
       if c {
         s Integer = 2
@@ -298,8 +298,8 @@ describe('if — runtime', () => {
     }
 
     \ a new name inside a branch of a lambda
-    @inLambda = (c Boolean) {
-      f = (d Boolean) {
+    @inLambda = (c Boolean) -> {
+      f = (d Boolean) -> {
         r = 5
         if d {
           s Integer = 2
@@ -309,8 +309,8 @@ describe('if — runtime', () => {
       }
       return f(c)
     }
-    @inLambdaBound = (c Boolean) {
-      f = (d Boolean) {
+    @inLambdaBound = (c Boolean) -> {
+      f = (d Boolean) -> {
         r = 5
         if d {
           s Integer = 2
@@ -321,12 +321,12 @@ describe('if — runtime', () => {
       x Integer = f(c)
       return x
     }
-    @lambdaInFunction = (c Boolean) {
+    @lambdaInFunction = (c Boolean) -> {
       x = viaLambda(c)
       return x
     }
-    viaLambda = (c Boolean) {
-      f = (d Boolean) {
+    viaLambda = (c Boolean) -> {
+      f = (d Boolean) -> {
         r = 5
         if d {
           s Integer = 2
@@ -336,8 +336,8 @@ describe('if — runtime', () => {
       }
       return f(c)
     }
-    @lambdaGuardNoRebind = (c Boolean) {
-      f = (d Boolean) {
+    @lambdaGuardNoRebind = (c Boolean) -> {
+      f = (d Boolean) -> {
         if d {
           return 2
         }
@@ -347,7 +347,7 @@ describe('if — runtime', () => {
     }
 
     \ a new name in a loop
-    @inLoop = (c Boolean) {
+    @inLoop = (c Boolean) -> {
       r = 5
       repeat while c {
         if c {
@@ -357,7 +357,7 @@ describe('if — runtime', () => {
       }
       return r
     }
-    @inLoopBody = (c Boolean) {
+    @inLoopBody = (c Boolean) -> {
       r Integer = 5
       repeat while c {
         s Integer = 2
@@ -365,7 +365,7 @@ describe('if — runtime', () => {
       }
       return r
     }
-    @fromOuterInLoopBody = (c Boolean) {
+    @fromOuterInLoopBody = (c Boolean) -> {
       r Integer = 5
       repeat while c {
         s Integer = r + 1
@@ -373,7 +373,7 @@ describe('if — runtime', () => {
       }
       return r
     }
-    @freshInLoopBody = (c Boolean) {
+    @freshInLoopBody = (c Boolean) -> {
       repeat while c {
         s = 2
         return s
@@ -389,19 +389,19 @@ describe('if — runtime', () => {
       return n
     }
 
-    @rebound = (c Boolean) {
+    @rebound = (c Boolean) -> {
       r = 5
       if c { return r }
       r = 6
       return r
     }
-    @reboundInExpression = (c Boolean) {
+    @reboundInExpression = (c Boolean) -> {
       r = 5
       if c { return r + 10 }
       r = 6
       return r + 10
     }
-    @twoBranches = (a Boolean, b Boolean) {
+    @twoBranches = (a Boolean, b Boolean) -> {
       r = 1
       if a { return r }
       r = 2
@@ -409,24 +409,24 @@ describe('if — runtime', () => {
       r = 3
       return r
     }
-    @effect! = (c Boolean) {
+    @effect! = (c Boolean) -> {
       if c { return 0 }
       x = bump!()
       return x
     }
-    @effectAfterBind! = (c Boolean) {
+    @effectAfterBind! = (c Boolean) -> {
       r = 5
       if c { return r }
       x = bump!()
       return r, x
     }
-    @statement! = (c Boolean) {
+    @statement! = (c Boolean) -> {
       r = 5
       if c { return r }
       bump!()
       return r, n
     }
-    @written! = (c Boolean) {
+    @written! = (c Boolean) -> {
       r = 5
       if c { return r }
       n <- 9
@@ -442,7 +442,7 @@ describe('if — runtime', () => {
     }
 
     \ a literal return in a branch
-    @mixed = (c Boolean) {
+    @mixed = (c Boolean) -> {
       if c {
         return "x"
       }
@@ -450,7 +450,7 @@ describe('if — runtime', () => {
     }
 
     \ a new name of another type inside a branch
-    @otherType = (c Boolean) {
+    @otherType = (c Boolean) -> {
       r = 5
       if c {
         s Text = "x"
@@ -458,11 +458,11 @@ describe('if — runtime', () => {
       }
       return r
     }
-    @otherTypeInFunction = (c Boolean) {
+    @otherTypeInFunction = (c Boolean) -> {
       x = otherType(c)
       return x
     }
-    otherType = (c Boolean) {
+    otherType = (c Boolean) -> {
       r = 5
       if c {
         s Text = "x"
@@ -474,13 +474,13 @@ describe('if — runtime', () => {
     \ a function param named like an outer name
     @positional = {
       r = 5
-      f = (r Integer) { return r + 1 }
+      f = (r Integer) -> { return r + 1 }
       x Integer = f(10)
       return r, x
     }
     @untyped = {
       r = 5
-      f = (r) { r + 1 }
+      f = (r) -> { r + 1 }
       x Integer = f(10)
       return r, x
     }
@@ -492,25 +492,25 @@ describe('if — runtime', () => {
     }
     @named = {
       r = 5
-      f = (r:) { r + 1 }
+      f = (r:) -> { r + 1 }
       x Integer = f(r: 10)
       return r, x
     }
     @namedTyped = {
       r = 5
-      f = (r: Integer) { return r + 1 }
+      f = (r: Integer) -> { return r + 1 }
       x Integer = f(r: 10)
       return r, x
     }
     @keyMapped = {
       r = 5
-      f = (label: r) { r + 1 }
+      f = (label: r) -> { r + 1 }
       x Integer = f(label: 10)
       return r, x
     }
     @rebound11 = {
       r = 5
-      f = (r Integer) {
+      f = (r Integer) -> {
         r = r + 1
         return r
       }
@@ -518,7 +518,7 @@ describe('if — runtime', () => {
       return r, x
     }
     @boundAfter = {
-      f = (r Integer) { return r + 1 }
+      f = (r Integer) -> { return r + 1 }
       x Integer = f(10)
       r = 5
       return r, x
@@ -528,17 +528,17 @@ describe('if — runtime', () => {
       return k, x
     }
     k = 5
-    addOne = (k Integer) { return k + 1 }
-    @handlerParam = (k Integer) {
+    addOne = (k Integer) -> { return k + 1 }
+    @handlerParam = (k Integer) -> {
       return k
     }
-    @handlerNamed = (k: Integer) {
+    @handlerNamed = (k: Integer) -> {
       return k
     }
-    @handlerParamByName = (k Integer) {
+    @handlerParamByName = (k Integer) -> {
       return :k
     }
-    @handlerParamInBranch = (k Integer) {
+    @handlerParamInBranch = (k Integer) -> {
       if k > 0 {
         return k
       }
@@ -546,73 +546,73 @@ describe('if — runtime', () => {
     }
     held *Integer = 0
     type Holder(Integer)
-    @refShadowed = (held: Holder) {
+    @refShadowed = (held: Holder) -> {
       (got) = held
       return got
     }
 
     \ a function bound in a branch
-    @inBranch = (c Boolean) {
+    @inBranch = (c Boolean) -> {
       r = 5
       if c {
-        f = (r Integer) { return r + 1 }
+        f = (r Integer) -> { return r + 1 }
         x Integer = f(10)
         return r, x
       }
       return r
     }
-    @returned = (c Boolean) {
+    @returned = (c Boolean) -> {
       if c {
-        f = (a Integer) { return a + 1 }
+        f = (a Integer) -> { return a + 1 }
         return f(10)
       }
       return 0
     }
-    @untyped12 = (c Boolean) {
+    @untyped12 = (c Boolean) -> {
       if c {
-        f = (a) { a + 1 }
+        f = (a) -> { a + 1 }
         x = f(10)
         return x
       }
       return 0
     }
-    @arrow12 = (c Boolean) {
+    @arrow12 = (c Boolean) -> {
       if c {
         f = (a) -> a + 1
         return f(10)
       }
       return 0
     }
-    @captures = (c Boolean) {
+    @captures = (c Boolean) -> {
       r = 5
       if c {
         s = 2
-        f = (a) { a + r + s }
+        f = (a) -> { a + r + s }
         x Integer = f(10)
         return x
       }
       return r
     }
-    @inElse = (c Boolean) {
+    @inElse = (c Boolean) -> {
       if c {
         return 0
       } else {
-        f = (a Integer) { return a + 1 }
+        f = (a Integer) -> { return a + 1 }
         return f(10)
       }
     }
-    @siblings = (c Boolean) {
+    @siblings = (c Boolean) -> {
       if c {
-        f = (a Integer) { return a + 1 }
+        f = (a Integer) -> { return a + 1 }
         return f(10)
       } else {
-        f = (a Integer) { return a + 2 }
+        f = (a Integer) -> { return a + 2 }
         return f(10)
       }
     }
-    @calledInNested = (c Boolean) {
+    @calledInNested = (c Boolean) -> {
       if c {
-        f = (a Integer) { return a + 1 }
+        f = (a Integer) -> { return a + 1 }
         if c {
           return f(10)
         }
@@ -620,14 +620,14 @@ describe('if — runtime', () => {
       }
       return 1
     }
-    @inLoop12 = (c Boolean) {
+    @inLoop12 = (c Boolean) -> {
       repeat while c {
-        f = (a Integer) { return a + 1 }
+        f = (a Integer) -> { return a + 1 }
         return f(10)
       }
       return 0
     }
-    @writes! = (c Boolean) {
+    @writes! = (c Boolean) -> {
       if c {
         bumpHere! = {
           n <- n + 1
@@ -1250,8 +1250,7 @@ describe('if — runtime', () => {
 describe('if — compile errors', () => {
   it('plain assignment to outer-scope variable inside block → compile error', () => {
     expect(() => compileSource(`
-      @test
-        =
+      @test = () -->
         x Integer = 0
         result Integer = if true {
           x = 1
@@ -1259,13 +1258,14 @@ describe('if — compile errors', () => {
           x
         }
         return :result
+      end@test
     `)).toThrow(/re-bind.*'x'|'x'.*re-bind|cannot re-bind/i);
   });
 
   const rebindError = /cannot re-bind 'r'/i;
   it('untyped bind on an outer name in a statement if → compile error', () => {
     expect(() => compileSource(`
-      @test = (c Boolean) {
+      @test = (c Boolean) -> {
         r = 5
         if c {
           r = 2
@@ -1277,7 +1277,7 @@ describe('if — compile errors', () => {
   });
   it('in an else branch → compile error', () => {
     expect(() => compileSource(`
-      @test = (c Boolean) {
+      @test = (c Boolean) -> {
         r = 5
         if c { return r } else { r = 2 }
         return r
@@ -1286,7 +1286,7 @@ describe('if — compile errors', () => {
   });
   it('in an else-if branch → compile error', () => {
     expect(() => compileSource(`
-      @test = (c Boolean) {
+      @test = (c Boolean) -> {
         r = 5
         if c { return r } else if true { r = 2 }
         return r
@@ -1296,7 +1296,7 @@ describe('if — compile errors', () => {
   it('on a value from a call → compile error', () => {
     expect(() => compileSource(`
       f = { return 1 }
-      @test = (c Boolean) {
+      @test = (c Boolean) -> {
         r = f()
         if c { r = 2 }
         return r
@@ -1305,7 +1305,7 @@ describe('if — compile errors', () => {
   });
   it('on a param → compile error', () => {
     expect(() => compileSource(`
-      @test = (r Integer) {
+      @test = (r Integer) -> {
         if true { r = 2 }
         return r
       }
@@ -1313,7 +1313,7 @@ describe('if — compile errors', () => {
   });
   it('on a name from an enclosing branch → compile error', () => {
     expect(() => compileSource(`
-      @test = (c Boolean) {
+      @test = (c Boolean) -> {
         if c {
           r = 1
           if c { r = 2 }
@@ -1324,7 +1324,7 @@ describe('if — compile errors', () => {
   });
   it('in a branch inside a loop → compile error', () => {
     expect(() => compileSource(`
-      @test = (c Boolean) {
+      @test = (c Boolean) -> {
         r = 5
         repeat while c {
           if c { r = 2 }
@@ -1347,7 +1347,7 @@ describe('if — compile errors', () => {
   it('by destructuring → compile error', () => {
     expect(() => compileSource(`
       f = { return 1, 2 }
-      @test = (c Boolean) {
+      @test = (c Boolean) -> {
         r = 5
         if c {
           (r, s) = f()
@@ -1358,9 +1358,9 @@ describe('if — compile errors', () => {
   });
   it('in a branch of a function → compile error', () => {
     expect(() => compileSource(`
-      @test = (c Boolean) {
+      @test = (c Boolean) -> {
         r = 5
-        f = (d Boolean) {
+        f = (d Boolean) -> {
           if d { r = 2 }
           return 0
         }
@@ -1370,7 +1370,7 @@ describe('if — compile errors', () => {
   });
   it('a typed bind on an outer name → compile error', () => {
     expect(() => compileSource(`
-      @test = (c Boolean) {
+      @test = (c Boolean) -> {
         r = 5
         if c {
           r Integer = 2
@@ -1383,7 +1383,7 @@ describe('if — compile errors', () => {
   it('a typed destructure on an outer name → compile error', () => {
     expect(() => compileSource(`
       f = { return 1, 2 }
-      @test = (c Boolean) {
+      @test = (c Boolean) -> {
         r = 5
         if c {
           (r Integer, s Integer) = f()
@@ -1394,7 +1394,7 @@ describe('if — compile errors', () => {
   });
   it('a cell declared in a block on an outer name → compile error', () => {
     expect(() => compileSource(`
-      @test = (c Boolean) {
+      @test = (c Boolean) -> {
         r = 5
         if c {
           r *Integer = 2
@@ -1405,7 +1405,7 @@ describe('if — compile errors', () => {
   });
   it('a typed bind in a loop body → compile error', () => {
     expect(() => compileSource(`
-      @test = (c Boolean) {
+      @test = (c Boolean) -> {
         r Integer = 5
         repeat while c {
           r Integer = 2
@@ -1417,7 +1417,7 @@ describe('if — compile errors', () => {
   });
   it('a name bound after the block → compile error', () => {
     expect(() => compileSource(`
-      @test = (c Boolean) {
+      @test = (c Boolean) -> {
         if c {
           r = 2
           return r
@@ -1429,7 +1429,7 @@ describe('if — compile errors', () => {
   });
   it('a name bound after the block with a type → compile error', () => {
     expect(() => compileSource(`
-      @test = (c Boolean) {
+      @test = (c Boolean) -> {
         if c { r Integer = 2 }
         r Integer = 5
         return r
@@ -1451,7 +1451,7 @@ describe('if — compile errors', () => {
   it('a local of a function on a name bound after it → compile error', () => {
     expect(() => compileSource(`
       @test = {
-        f = (a) {
+        f = (a) -> {
           r = a + 1
           return :r
         }
@@ -1469,7 +1469,7 @@ describe('if — compile errors', () => {
           return r
         })
       }
-      run = (f) { return f() }
+      run = (f) -> { return f() }
     `)).toThrow(rebindError);
   });
   it('a local of a handler on a name from the file → compile error', () => {
@@ -1483,8 +1483,8 @@ describe('if — compile errors', () => {
   });
   it('a block in a function binding that function\'s param → compile error', () => {
     expect(() => compileSource(`
-      @test = (c Boolean) {
-        f = (r Integer) {
+      @test = (c Boolean) -> {
+        f = (r Integer) -> {
           if c { r = 2 }
           return r
         }
@@ -1495,7 +1495,7 @@ describe('if — compile errors', () => {
   it('setting a param named like a cell → compile error', () => {
     expect(() => compileSource(`
       r *Integer = 1
-      @test = (r Integer) {
+      @test = (r Integer) -> {
         r <- 2
         return r
       }
@@ -1503,7 +1503,7 @@ describe('if — compile errors', () => {
   });
   it('allows a name of its own, and rebinding it', () => {
     expect(() => compileSource(`
-      @test = (c Boolean) {
+      @test = (c Boolean) -> {
         r = 5
         if c {
           s Integer = 3
@@ -1516,7 +1516,7 @@ describe('if — compile errors', () => {
   });
   it('allows the same name in separate branches', () => {
     expect(() => compileSource(`
-      @test = (c Boolean) {
+      @test = (c Boolean) -> {
         if c {
           r = 2
           return r
@@ -1530,7 +1530,7 @@ describe('if — compile errors', () => {
   it('allows a key that matches a name bound after the function', () => {
     expect(() => compileSource(`
       @test = {
-        f = (a) {
+        f = (a) -> {
           y = a + 1
           return x: y
         }
@@ -1542,19 +1542,19 @@ describe('if — compile errors', () => {
 
   it('if without else assigned to non-nullable type → compile error', () => {
     expect(() => compileSource(`
-      @test
-        =
+      @test = () -->
         result Integer = if (true) 42 as Integer
         return :result
+      end@test
     `)).toThrow(/if without else can return null/i);
   });
 
   it('mismatched branch types → compile error', () => {
     expect(() => compileSource(`
-      @test
-        =
+      @test = () -->
         result Integer = if (true) 1 as Integer else "text" as Text
         return :result
+      end@test
     `)).toThrow(/branch type mismatch/i);
   });
 });
@@ -1566,7 +1566,7 @@ describe('if — where the condition ends', () => {
 
   it('a value on the same line doesn\'t end it', () => {
     expect(() => compileSource(`
-      @f = (row Integer, last Integer) {
+      @f = (row Integer, last Integer) -> {
         x Integer = if row == last 0 else row + 1
         return x
       }
@@ -1575,7 +1575,7 @@ describe('if — where the condition ends', () => {
 
   it('`return` doesn\'t end it', () => {
     expect(() => compileSource(`
-      @f = (a Integer) {
+      @f = (a Integer) -> {
         if a > 10 return "big"
         return "small"
       }
@@ -1585,7 +1585,7 @@ describe('if — where the condition ends', () => {
   it('a write on the same line doesn\'t end it, even after one name', () => {
     expect(() => compileSource(`
       n *Integer = 0
-      @f! = (b Boolean) {
+      @f! = (b Boolean) -> {
         if b n <- 1
         return n
       }
@@ -1605,7 +1605,7 @@ describe('if — where the condition ends', () => {
 
   it('a group that opens it ends it', () => {
     expect(() => compileSource(`
-      @f = (a Integer, b Integer, c Integer) {
+      @f = (a Integer, b Integer, c Integer) -> {
         x Integer = if (a + b) * 2 > c 1 else 0
         return x
       }
@@ -1615,25 +1615,25 @@ describe('if — where the condition ends', () => {
 
 describe('if — parens around the condition', () => {
   const script = `
-    @inline = (a Integer, b Integer) {
+    @inline = (a Integer, b Integer) -> {
       x Integer = if (a + b) 1 else 0
       y Integer = if (a > b) (a - b) else (b - a)
       return (x, y)
     }
-    @block = (a Integer, b Integer) {
+    @block = (a Integer, b Integer) -> {
       x Integer = if (a + b) * 2 > 10 { 1 } else { 0 }
       y Integer = if a > b { 1 } else { 0 }
       return (x, y)
     }
     n *Integer = 0
-    @nextLine! = (a Integer) {
+    @nextLine! = (a Integer) -> {
       if a > 10
         n <- 1
       if (a > 20)
         n <- 2
       return n
     }
-    @early = (a Integer) {
+    @early = (a Integer) -> {
       if (a > 10) return "big"
       if (a > 0) return "positive"
       else return "non-positive"
@@ -1680,7 +1680,7 @@ describe('if — parens around the condition', () => {
 describe('if — `-> v` is not a return', () => {
   it('in a handler body', () => {
     expect(() => compileSource(`
-      @f = (a Integer) {
+      @f = (a Integer) -> {
         if (a > 10) -> "big"
         return "small"
       }
@@ -1689,7 +1689,7 @@ describe('if — `-> v` is not a return', () => {
 
   it('after else', () => {
     expect(() => compileSource(`
-      @f = (a Integer) {
+      @f = (a Integer) -> {
         if (a > 10) return "big" else -> "small"
         return "x"
       }
@@ -1698,18 +1698,18 @@ describe('if — `-> v` is not a return', () => {
 
   it('in a lineal body', () => {
     expect(() => compileSource(`
-      @f
-        =
+      @f = (
         a Integer
-        =
+      ) -->
         if (a > 10) -> "big"
         return "small"
+      end@f
     `)).toThrow();
   });
 
   it('in a while body', () => {
     expect(() => compileSource(`
-      @f = (a Integer) {
+      @f = (a Integer) -> {
         n *Integer = 0
         repeat while n < 3 {
           n <- n + 1
@@ -1722,7 +1722,7 @@ describe('if — `-> v` is not a return', () => {
 
   it('in a constructor block', () => {
     expect(() => compileSource(`
-      C = *(a Integer) {
+      C = *(a Integer) -> {
         if (a > 10) -> "big"
         @get = () -> a
       }
@@ -1732,7 +1732,7 @@ describe('if — `-> v` is not a return', () => {
 
   it('in an if used as a value', () => {
     expect(() => compileSource(`
-      @f = (a Integer) {
+      @f = (a Integer) -> {
         x Text = if (a > 10) -> "big" else "small"
         return x
       }
@@ -1742,7 +1742,7 @@ describe('if — `-> v` is not a return', () => {
   it('before a write', () => {
     expect(() => compileSource(`
       n *Integer = 0
-      @f! = (a Integer) {
+      @f! = (a Integer) -> {
         if (a > 10) -> n <- 1
         return n
       }
@@ -1751,9 +1751,9 @@ describe('if — `-> v` is not a return', () => {
 
   it('in a clause body', () => {
     expect(() => compileSource(`
-      @f = (a Integer) {
+      @f = (a Integer) -> {
         r Text = a |> [
-          (x Integer) {
+          (x Integer) -> {
             if (x > 10) -> "big"
             "small"
           }
@@ -1769,7 +1769,7 @@ describe('if — `-> v` is not a return', () => {
 describe('if — a return in an if used as a value', () => {
   it('is an error', () => {
     expect(() => compileSource(`
-      @f = (a Integer) {
+      @f = (a Integer) -> {
         x Text = if (a > 10) return "big" else "small"
         return x
       }
@@ -1779,7 +1779,7 @@ describe('if — a return in an if used as a value', () => {
   it('is an error beside a write', () => {
     expect(() => compileSource(`
       n *Integer = 0
-      @g! = (a Integer) {
+      @g! = (a Integer) -> {
         x Integer = if (a > 10) return 7 else (n <- 2)
         return x
       }
@@ -1788,7 +1788,7 @@ describe('if — a return in an if used as a value', () => {
 
   it('is an error nested in a braced branch', () => {
     expect(() => compileSource(`
-      @f = (a Integer, b Boolean) {
+      @f = (a Integer, b Boolean) -> {
         x Integer = if (a > 10) {
           if (b) return 1
           2
@@ -1800,9 +1800,9 @@ describe('if — a return in an if used as a value', () => {
 
   it('a statement if, an else-if chain and a nested function may return', () => {
     expect(() => compileSource(`
-      @f = (a Integer) {
+      @f = (a Integer) -> {
         if (a > 10) return "big" else if (a > 5) return "mid"
-        g = (k Integer) {
+        g = (k Integer) -> {
           y Integer = if (k > 0) k else 0
           return y
         }
@@ -1816,7 +1816,7 @@ describe('if — a return in an if used as a value', () => {
 describe('if — a branch body is checked', () => {
   it('a bind in a branch of an if used as a value', () => {
     expect(() => compileSource(`
-      @f = (n Integer) {
+      @f = (n Integer) -> {
         r Integer = if (n > 0) {
           t Text = n
           1
@@ -1828,7 +1828,7 @@ describe('if — a branch body is checked', () => {
 
   it('a bind in the else branch', () => {
     expect(() => compileSource(`
-      @f = (n Integer) {
+      @f = (n Integer) -> {
         r Integer = if (n > 0) { 1 } else {
           t Text = n
           2
@@ -1840,7 +1840,7 @@ describe('if — a branch body is checked', () => {
 
   it('a bind in a branch of an if used as a statement, nested', () => {
     expect(() => compileSource(`
-      @f = (n Integer) {
+      @f = (n Integer) -> {
         if (n > 0) {
           if (n > 1) {
             t Text = n
@@ -1853,7 +1853,7 @@ describe('if — a branch body is checked', () => {
 
   it('a well-typed branch compiles', () => {
     expect(() => compileSource(`
-      @f = (n Integer) {
+      @f = (n Integer) -> {
         r Integer = if (n > 0) {
           t Integer = n
           t + 1
@@ -1868,7 +1868,7 @@ describe('if — a branch body is checked', () => {
 describe('if — a branch of null beside a value', () => {
   const script = `
     orNull = (k Text) -> if k == "" { null } else { k }
-    @go = (k Text) {
+    @go = (k Text) -> {
       r Text | null = orNull(k)
       return r
     }

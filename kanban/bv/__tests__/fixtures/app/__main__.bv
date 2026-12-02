@@ -1,6 +1,6 @@
 use Process = "../../../process"
 
-@env = (name: Text) {
+@env = (name: Text) -> {
   v Text = Process.env(:name, fallback: "none")
   return v
 }
@@ -10,12 +10,12 @@ use Process = "../../../process"
   return t
 }
 
-@quit! = (code: Integer) {
+@quit! = (code: Integer) -> {
   Process.exit(:code)...
   return done: true
 }
 
-@run! = (command: Text, input: Text) {
+@run! = (command: Text, input: Text) -> {
   c Integer = Process.run!(:command, :input)
   return c
 }
@@ -25,7 +25,7 @@ use Process = "../../../process"
   return xs
 }
 
-@say! = (text: Text) {
+@say! = (text: Text) -> {
   Process.write(:text)...
   return done: true
 }

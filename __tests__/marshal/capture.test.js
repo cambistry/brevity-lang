@@ -83,20 +83,20 @@ const script = `
     a *Integer = 1
     @a *Integer = 2
 
-    @useDouble.
-      =
+    @useDouble. = () -->
       transform <- (x Integer) ->  x * 2 as Integer
+    end@useDouble
 
-    @useNegate.
-      =
+    @useNegate. = () -->
       transform <- (x Integer) ->  0 - x as Integer
+    end@useNegate
 
-    @apply
-      =
+    @apply = (
       n: Integer
-      =
+    ) -->
       result Integer = transform(n)
       return :result
+    end@apply
 `;
 
 describe('capture — function reference state', () => {

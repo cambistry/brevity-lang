@@ -10,7 +10,7 @@ describe('returning an actor call — runtime', () => {
       @one = { return 1 }
       @two = { return 1, 2 }
       @named = { return a: 1 }
-      @plus = (i Integer) { return i + 1 }
+      @plus = (i Integer) -> { return i + 1 }
       @get = { return n }
       @inc! = { n <- n + 1 }
     }
@@ -34,7 +34,7 @@ describe('returning an actor call — runtime', () => {
       b = @Box()
       return b.plus(4)
     }
-    @withParam = (t Text) {
+    @withParam = (t Text) -> {
       b = @Box()
       return b.one()
     }
@@ -172,12 +172,12 @@ const branchScript = String.raw`
       @one = { return 1 }
     }
 
-    @returned = (c Boolean) {
+    @returned = (c Boolean) -> {
       b = @Box()
       if c { return b.one() }
       return 9
     }
-    @bound = (c Boolean) {
+    @bound = (c Boolean) -> {
       b = @Box()
       if c {
         r = b.one()
@@ -185,19 +185,19 @@ const branchScript = String.raw`
       }
       return 9
     }
-    @other = (c Boolean) {
+    @other = (c Boolean) -> {
       b = @Box()
       if c { return 9 }
       return b.one()
     }
-    @nested = (c Boolean) {
+    @nested = (c Boolean) -> {
       b = @Box()
       if c {
         if c { return b.one() }
       }
       return 9
     }
-    @rebound = (c Boolean) {
+    @rebound = (c Boolean) -> {
       b = @Box()
       r = 5
       if c {
@@ -207,7 +207,7 @@ const branchScript = String.raw`
       return r
     }
     @Outer = *{
-      @viaBranch = (c Boolean) {
+      @viaBranch = (c Boolean) -> {
         b = @Box()
         if c { return b.one() }
         return 9
@@ -216,14 +216,14 @@ const branchScript = String.raw`
 
     \ A call that fails.
     @Mixed = *{
-      mixed = (b Boolean) {
+      mixed = (b Boolean) -> {
         if b { return 1 }
         return "x"
       }
       @bad = { return mixed(false) as Integer }
     }
 
-    @go = (c Boolean) {
+    @go = (c Boolean) -> {
       b = @Mixed()
       if c { return b.bad() }
       return 9

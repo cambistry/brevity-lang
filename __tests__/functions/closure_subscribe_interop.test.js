@@ -45,17 +45,17 @@ const script = `
 
   received *Text = ""
 
-  @setA. = (v: Text) { a <- v }
-  @setB. = (v: Text) { b <- v }
-  @setIA. = (v: Integer) { ia <- v }
-  @setIB. = (v: Integer) { ib <- v }
+  @setA. = (v: Text) -> { a <- v }
+  @setB. = (v: Text) -> { b <- v }
+  @setIA. = (v: Integer) -> { ia <- v }
+  @setIB. = (v: Integer) -> { ib <- v }
 
   @getAddr = () -> ref: &g
   @getMetaAddr = () -> ref: &fm
-  @bump. = (v: Text) { content <- v }
-  @bumpMeta. = (v: Text) { meta <- v }
+  @bump. = (v: Text) -> { content <- v }
+  @bumpMeta. = (v: Text) -> { meta <- v }
 
-  @routedRe. = (v: Text) { received <- v }
+  @routedRe. = (v: Text) -> { received <- v }
   @readReceived = () -> :received as Text
 `;
 

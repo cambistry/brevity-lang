@@ -5,34 +5,34 @@ describe('test.op — runtime', () => {
     \ test.op — public function
     x *Integer = 0
 
-    @inc!
-      =
+    @inc! = () -->
       x <- x + 1
       return :x
+    end@inc!
 
     @get = () -> :x
 
     \ test.op — private function
-    double
-      =
+    double = (
       n Integer
-      =
+    ) -->
       return n * 2
+    end#double
 
-    @call
-      =
+    @call = (
       n: Integer
-      =
+    ) -->
       result Integer = double(n)
       return :result
+    end@call
 
     \ test.op — with args (shares x)
-    @add!
-      =
+    @add! = (
       n: Integer
-      =
+    ) -->
       x <- x + n
       return :x
+    end@add!
 
     \ test.op — bypasses schema validation
     @echo = (msg: Text) -> :msg

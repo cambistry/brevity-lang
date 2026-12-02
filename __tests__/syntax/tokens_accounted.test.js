@@ -51,7 +51,7 @@ describe('every token is used', () => {
     const parse = await parserWith(
       "      expect('RBRACE');\n      return withHeaderReturn(AST.functionDecl('@' + op, params, body, { overloadMode }), header);",
       "      expect('RBRACE');\n      if (peek().type === 'COLON') { consume(); parseType(); }\n      return withHeaderReturn(AST.functionDecl('@' + op, params, body, { overloadMode }), header);");
-    expect(() => parse(tokenize('@f = (a Integer) { return a } : Integer\n'))).toThrow(/Parser bug: COLON \(token \d+, line 1\) was read and dropped in '@f'/);
+    expect(() => parse(tokenize('@f = (a Integer) -> { return a } : Integer\n'))).toThrow(/Parser bug: COLON \(token \d+, line 1\) was read and dropped in '@f'/);
   });
 
   it('a `} as Type` parsed and dropped is a dropped result', () => {
@@ -63,17 +63,14 @@ describe('every token is used', () => {
 });
 
 const box = (label) => `
-  Box =
-    *
+  Box = *(
       seed Integer
-    *
+  ) -->
     value *Integer = seed
 
-    @get
-      =
+    @get = () -->
       return value: value
-
-    .
+    end@get
   end#${label}
 
   @go = () -> 1
@@ -81,15 +78,15 @@ const box = (label) => `
 
 describe('input the parser dropped is an error', () => {
   it('`} : Type` after a public function body', () => {
-    expect(() => compileSource('@f = (a Integer) { return a } : Integer\n')).toThrow("Expected a line break or ';' after a statement, got COLON");
+    expect(() => compileSource('@f = (a Integer) -> { return a } : Integer\n')).toThrow("Expected a line break or ';' after a statement, got COLON");
   });
 
   it('`} as Type` after a public function body', () => {
-    expect(() => compileSource('@f = (a Integer) { return a } as Integer\n')).toThrow("Expected a line break or ';' after a statement, got KEYWORD 'as'");
+    expect(() => compileSource('@f = (a Integer) -> { return a } as Integer\n')).toThrow("Expected a line break or ';' after a statement, got KEYWORD 'as'");
   });
 
   it('`as Type` on an `if` condition', () => {
-    expect(() => compileSource('@f = (b Boolean) {\n  x = if b as Boolean { 1 } else { 2 }\n  return x\n}\n')).toThrow("An 'if' condition ends at a ')' closing a group that opens it, at a '{', or at the end of the line: 'if (cond) value'");
+    expect(() => compileSource('@f = (b Boolean) -> {\n  x = if b as Boolean { 1 } else { 2 }\n  return x\n}\n')).toThrow("An 'if' condition ends at a ')' closing a group that opens it, at a '{', or at the end of the line: 'if (cond) value'");
   });
 
   it('a stray token in `Object(…)`', () => {
@@ -97,7 +94,7 @@ describe('input the parser dropped is an error', () => {
   });
 
   it('`end#Name` that names another class', () => {
-    expect(() => compileSource(box('Bxo'))).toThrow("end#Bxo does not match 'Box'");
+    expect(() => compileSource(box('Bxo'))).toThrow("'end#Bxo' doesn't close 'Box': write 'end#Box'");
   });
 
   it('`end#Name` that names its class', () => {

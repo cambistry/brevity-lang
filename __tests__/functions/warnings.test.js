@@ -25,7 +25,7 @@ describe('compiler warnings', () => {
     compileSource(`
       Node = *{
         kids *Integer = 0
-        @add_child! = (c Node) {
+        @add_child! = (c Node) -> {
           kids <- kids + 1
           return c
         }
@@ -143,7 +143,7 @@ describe('compiler warnings', () => {
     const warnings = [];
     compileSource(`
       type T(a: Integer)
-      @g = (k Integer) {
+      @g = (k Integer) -> {
         if k == 1 { 5 } else { T(a: 2) }
         if k == 2 {
           if k == 3 { 6 } else { 7 }
@@ -164,14 +164,14 @@ describe('compiler warnings', () => {
   it('none for the values of an `if` that is the reply, bound or returned', () => {
     const warnings = [];
     compileSource(`
-      @tail = (k Integer) {
+      @tail = (k Integer) -> {
         if k == 1 { 5 } else { 6 }
       }
-      @bound = (k Integer) {
+      @bound = (k Integer) -> {
         x Integer = if k == 1 { 5 } else { 6 }
         return x
       }
-      @returned = (k Integer) {
+      @returned = (k Integer) -> {
         return if k == 1 {
           if k == 2 { 5 } else { 6 }
         } else { 7 }

@@ -2,24 +2,24 @@ import { expectBehavior } from '../helpers.js';
 
 describe('recursion', () => {
   const script = `
-    @drain
-      =
+    @drain = () -->
       result Integer = drainFn(10)
       return :result
+    end@drain
 
-    drainFn
-      =
+    drainFn = (
       a Integer
-      =
+    ) -->
       b Integer = if (a > 0) drainFn(a - 1) else 0
       return b
-    @factorial
-      =
-      fact = (n) {
+    end#drainFn
+    @factorial = () -->
+      fact = (n) -> {
         r Integer = if (n > 1) n * fact(n - 1) as Integer else 1
       }
       result Integer = fact(5)
       return :result
+    end@factorial
   `;
 
   it('recursive drain counts down to 0', async () => {

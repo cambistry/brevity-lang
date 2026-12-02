@@ -8,109 +8,116 @@ describe('over — all forms', () => {
   const script = String.raw`
     \ helpers
 
-    double
-      =
+    double = (
       n Integer
-      =
+    ) -->
       return (n * 2) as Integer
+    end#double
 
-    increment
-      =
+    increment = (
       n Integer
-      =
+    ) -->
       return (n + 1) as Integer
+    end#increment
 
-    square
-      =
+    square = (
       num Integer
-      =
+    ) -->
       sq Integer = num * num
       return (result: sq as Integer)
+    end#square
 
     \ inline trailing block
 
-    @mapAddOne
-      =
+    @mapAddOne = () -->
       nums List[Integer] = [1, 2, 3]
-      result List[Integer] = over(nums) (item Integer) { item + 1 }
+      result List[Integer] = over(nums) (item Integer) -> { item + 1 }
       return :result
+    end@mapAddOne
 
-    @identityText
-      =
+    @identityText = () -->
       words List[Text] = ["hello", "world"]
-      result List[Text] = over(words) (w Text) { w }
+      result List[Text] = over(words) (w Text) -> { w }
       return :result
+    end@identityText
 
-    @untypedBody
-      =
+    @untypedBody = () -->
       nums List[Integer] = [10, 20]
-      result List = over(nums) (item) { item }
+      result List = over(nums) (item) -> { item }
       return :result
+    end@untypedBody
 
-    @emptyList
-      =
+    @emptyList = () -->
       nums List[Integer] = []
-      result List[Integer] = over(nums) (item Integer) { item + 1 }
+      result List[Integer] = over(nums) (item Integer) -> { item + 1 }
       return :result
+    end@emptyList
 
-    @fnCallInBody
-      =
+    @fnCallInBody = () -->
       nums List[Integer] = [3, 4]
-      result List[Integer] = over(nums) (item Integer) {
+      result List[Integer] = over(nums) (item Integer) -> {
         result: sq Integer = square(item)
         sq
       }
       return :result
+    end@fnCallInBody
 
     \ function reference forms
 
-    @refParen
-      =
+    @refParen = () -->
       nums List[Integer] = [1, 2, 3]
       result List[Integer] = over(nums, &double)
       return :result
+    end@refParen
 
-    @refNoParen
-      =
+    @refNoParen = () -->
       nums List[Integer] = [10, 20, 30]
       result List[Integer] = over nums, &increment
       return :result
+    end@refNoParen
 
-    @localRefParen
-      =
+    @localRefParen = () -->
       triple = (n Integer) ->  n * 3 as Integer
       nums List[Integer] = [1, 2, 3]
       result List[Integer] = over(nums, &triple)
       return :result
+    end@localRefParen
 
-    @localRefNoParen
-      =
+    @localRefNoParen = () -->
       negate = (n Integer) ->  0 - n as Integer
       nums List[Integer] = [5, 10, 15]
       result List[Integer] = over nums, &negate
       return :result
+    end@localRefNoParen
 
-    \ lineal trailing block
+    \ a trailing block on the next line, in a lineal body
 
-    @spaciousParen
-      =
+    @spaciousParen = () -->
       nums List[Integer] = [1, 2, 3]
       result List[Integer] = over(nums)
-        =
-        item Integer
-        =
-        return item + 1 as Integer
+        (item Integer) -> {
+          return item + 1 as Integer
+        }
       return :result
+    end@spaciousParen
 
-    @spaciousNoParen
-      =
+    @spaciousNoParen = () -->
       nums List[Integer] = [10, 20, 30]
       result List[Integer] = over nums
-        =
-        item Integer
-        =
-        return item * 2 as Integer
+        (item Integer) -> {
+          return item * 2 as Integer
+        }
       return :result
+    end@spaciousNoParen
+
+    @statementsFirst = () -->
+      nums List[Integer] = [1, 2, 3]
+      result List[Integer] = over(nums) (item Integer) -> {
+        doubled Integer = item * 2
+        return doubled + 1
+      }
+      return :result
+    end@statementsFirst
   `;
 
   it('maps integers: adds 1 to each element', async () => {
@@ -176,17 +183,24 @@ describe('over — all forms', () => {
     );
   });
 
-  it('over(nums) lineal trailing block — with parens', async () => {
+  it('over(nums), a trailing block on the next line — with parens', async () => {
     await expectBehavior(script,
       { input: { id: '10', op: 'spaciousParen', from: 'c' } },
       { output: { id: '10', 'ty': [{ result: 'List[Integer]' }], re: [{ result: [2, 3, 4] }], to: 'c' } },
     );
   });
 
-  it('over nums lineal trailing block — without parens', async () => {
+  it('over nums, a trailing block on the next line — without parens', async () => {
     await expectBehavior(script,
       { input: { id: '11', op: 'spaciousNoParen', from: 'c' } },
       { output: { id: '11', 'ty': [{ result: 'List[Integer]' }], re: [{ result: [20, 40, 60] }], to: 'c' } },
+    );
+  });
+
+  it('a function with statements before its `return`', async () => {
+    await expectBehavior(script,
+      { input: { id: '12', op: 'statementsFirst', from: 'c' } },
+      { output: { id: '12', 'ty': [{ result: 'List[Integer]' }], re: [{ result: [3, 5, 7] }], to: 'c' } },
     );
   });
 });
@@ -198,20 +212,20 @@ describe('over — all forms', () => {
 describe('over — compile errors', () => {
   it('bare function name without & throws', () => {
     expect(() => compileSource(`
-      @test
-        =
+      @test = () -->
         triple = (n Integer) ->  n * 3
         nums List[Integer] = [1, 2, 3]
         result List[Integer] = over(nums, triple)
         return :result
+      end@test
     `)).toThrow(/use &triple/);
   });
 
   // `over`, `reduce` and `List.sort(xs) fn` go through a List.
   it('over a value known not to be a List', () => {
     expect(() => compileSource(`
-      @f = (n Integer) {
-        r List[Integer] = over(n) (i Integer) { i }
+      @f = (n Integer) -> {
+        r List[Integer] = over(n) (i Integer) -> { i }
         return r
       }
     `)).toThrow("'over' goes through a List, got Integer");
@@ -219,8 +233,8 @@ describe('over — compile errors', () => {
 
   it('reduce of a value known not to be a List', () => {
     expect(() => compileSource(`
-      @g = (n Integer) {
-        r List[Integer] = reduce([], n) (acc List[Integer], i Integer) { List.append(acc, i) }
+      @g = (n Integer) -> {
+        r List[Integer] = reduce([], n) (acc List[Integer], i Integer) -> { List.append(acc, i) }
         return r
       }
     `)).toThrow("'reduce' goes through a List, got Integer");
@@ -228,8 +242,8 @@ describe('over — compile errors', () => {
 
   it('List.sort of a value known not to be a List', () => {
     expect(() => compileSource(`
-      @h = (t Text) {
-        r List[Text] = List.sort(t) (a Text) { a }
+      @h = (t Text) -> {
+        r List[Text] = List.sort(t) (a Text) -> { a }
         return r
       }
     `)).toThrow("'List.sort' goes through a List, got Text");
@@ -237,8 +251,8 @@ describe('over — compile errors', () => {
 
   it('a List that may be null is a List', () => {
     expect(() => compileSource(`
-      @ok = (xs List[Integer] | null) {
-        r List[Integer] | null = over(xs) (i Integer) { i }
+      @ok = (xs List[Integer] | null) -> {
+        r List[Integer] | null = over(xs) (i Integer) -> { i }
         return r
       }
     `)).not.toThrow();
@@ -249,11 +263,11 @@ describe('over — standalone', () => {
   const script = `
     total *Integer = 0
 
-    @sumAll!
-      =
+    @sumAll! = () -->
       nums List[Integer] = [1, 2, 3]
-      over(nums) (item Integer) { total <- total + item }
+      over(nums) (item Integer) -> { total <- total + item }
       return :total
+    end@sumAll!
   `;
 
   it('standalone over (side-effect only) mutates actor state', async () => {

@@ -4,11 +4,11 @@ later *Integer = 0
 now *Integer = 0
 last *Text = ""
 
-sub Clock.every(seconds: 15), (t Text) {
+sub Clock.every(seconds: 15), (t Text) -> {
   later <- later + 1
   last <- t
 }
-sub Clock.every(seconds: 60, immediate: true), (t Text) { now <- now + 1 }
+sub Clock.every(seconds: 60, immediate: true), (t Text) -> { now <- now + 1 }
 @counts = {
   a Integer = later
   b Integer = now

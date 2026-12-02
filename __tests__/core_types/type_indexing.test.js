@@ -25,17 +25,17 @@ describe('type indexing — runtime', () => {
       @textReverse = () -> result: Text.reverse("aéb")
 
     \ Casting — Blob ↔ Text
-      @blobToText
-        =
+      @blobToText = () -->
         b Blob = "hello"
         t Text = b as Text
         return result: Text.size(t)
+      end@blobToText
 
-      @textToBlob
-        =
+      @textToBlob = () -->
         t Text = "hello"
         b Blob = t as Blob
         return result: Blob.size(b)
+      end@textToBlob
 
     \ Regex edge cases
       @reContainsDigits = () -> result: Text.contains("abc 123 def", /\d+/)

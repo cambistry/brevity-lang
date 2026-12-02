@@ -6,17 +6,17 @@ import { compileSource, expectBehavior } from '../helpers.js';
 describe('Object.has', () => {
   const script = `
     g = () -> (7, n: null)
-    @named = (k Text) {
+    @named = (k Text) -> {
       o Object = (1, a: 1, b: null)
       h Boolean = Object.has(o, k)
       return h
     }
-    @at = (i Integer) {
+    @at = (i Integer) -> {
       o Object = (1, 2, a: 1)
       h Boolean = Object.has(o, i)
       return h
     }
-    @replied = (k Text) {
+    @replied = (k Text) -> {
       o Object = g()
       h Boolean = Object.has(o, k)
       return h
@@ -77,7 +77,7 @@ describe('Object.has — compile errors', () => {
   });
 
   it('it asks an Object', () => {
-    expect(() => compileSource('@f = (t Text) {\n  b Boolean = Object.has(t, "a")\n  return b\n}\n'))
+    expect(() => compileSource('@f = (t Text) -> {\n  b Boolean = Object.has(t, "a")\n  return b\n}\n'))
       .toThrow("'Object.has' takes an Object, got a Text");
   });
 });

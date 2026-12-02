@@ -96,11 +96,11 @@ describe('GraphemeText via DI — a constructor document', () => {
 describe('GraphemeText concat/append!/at', () => {
   const script = `
       @concatRef = { g *GraphemeText = "hello"; return result: g.concat(" world") }
-      @appendBang
-        =
+      @appendBang = () -->
         g *GraphemeText = "hello"
         g.append!(" world")
         return result: g
+      end@appendBang
       @atRef = { g *GraphemeText = "a\u{1F600}b"; return result: g.at(1) }
   `;
 

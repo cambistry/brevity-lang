@@ -10,32 +10,31 @@ describe('class — trailing () in constructor block is ignored', () => {
   const script = String.raw`
     \ delimited constructor block, trailing ()
 
-    Box = *(value Integer) {
+    Box = *(value Integer) -> {
       @get = () -> result: value
       ()
     }
 
     \ lineal constructor block, trailing () before .
 
-    LinealBox =
-      *
+    LinealBox = *(
         value Integer
-      *
+    ) -->
       @get = () -> result: value
       ()
-      .
+    end#LinealBox
 
-    @testBox
-      =
+    @testBox = () -->
       b = Box(7)
       :result Integer = b.get()
       return :result
+    end@testBox
 
-    @testLinealBox
-      =
+    @testLinealBox = () -->
       b = LinealBox(7)
       :result Integer = b.get()
       return :result
+    end@testLinealBox
   `;
 
   it('delimited body — trailing () is a no-op, actor still works', async () => {
@@ -57,33 +56,32 @@ describe('class — empty constructor block', () => {
   it('delimited empty block `{}` compiles and yields a usable (empty) actor', () => {
     expect(() => compileSource(`
       Empty = * {}
-      @test
-        =
+      @test = () -->
         e = Empty()
         return ack: "ok"
+      end@test
     `)).not.toThrow();
   });
 
   it('delimited constructor block of just () compiles (`{ () }` ≡ `{}`)', () => {
     expect(() => compileSource(`
       Empty = * { () }
-      @test
-        =
+      @test = () -->
         e = Empty()
         return ack: "ok"
+      end@test
     `)).not.toThrow();
   });
 
   it('lineal constructor block of just () compiles', () => {
     expect(() => compileSource(`
-      Empty =
-        *
+      Empty = *() -->
         ()
-        .
-      @test
-        =
+      end#Empty
+      @test = () -->
         e = Empty()
         return ack: "ok"
+      end@test
     `)).not.toThrow();
   });
 });

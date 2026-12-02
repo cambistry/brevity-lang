@@ -62,7 +62,7 @@ TEXT HELPERS
 fit = (
     text Text
     width Integer
-  ) {
+  ) -> {
   n = Text.size(text)
   if (n > width) { return "#{Text.slice(text, 0, width - 1)}…" }
   "#{text}#{Text.repeat(" ", width - n)}"
@@ -72,7 +72,7 @@ styled = (style Text, text Text) -> "#{CSI}#{style}m#{text}#{CSI}0m"
 bold = (text Text) -> styled("1", text)
 dim = (text Text) -> styled("2", text)
 
-clamp = (n Integer, lo Integer, hi Integer) {
+clamp = (n Integer, lo Integer, hi Integer) -> {
   if (n < lo) { return lo }
   if (n > hi) { return hi }
   n
@@ -103,17 +103,17 @@ end#ticketFrom
 Tickets = *()
   all *List[Ticket] = []
 
-  @load! = { all <- map(ticketFiles.keys) (slug) { ticketFrom(slug) } }
+  @load! = { all <- map(ticketFiles.keys) (slug) -> { ticketFrom(slug) } }
 
-  @find = (slug Text) -> find(all) (t) { t.slug == slug }
+  @find = (slug Text) -> find(all) (t) -> { t.slug == slug }
 
   \ Writes one front-matter field; the body is untouched.
-  @restatus. = (t Ticket, status Text) { ticketFiles[t.slug].status <- status }
+  @restatus. = (t Ticket, status Text) -> { ticketFiles[t.slug].status <- status }
 
   @create! = (
       title Text
       status Text
-    ) : Text {
+    ) : Text -> {
     slug = slugOf(title)
     created = Process.today
     ticketFiles[slug] <- ("# #{title}\n", :status, :created)
@@ -161,33 +161,33 @@ Column = *(
   \ Its list file's lines: one slug per card.
   @paths = () -> cards
 
-  @fill! = (slugs List[Text]) {
+  @fill! = (slugs List[Text]) -> {
     cards <- slugs
     row <- clamp(row, 0, last)
   }
 
-  @remove! = (card Text) { cards <- filter(cards) (c) { c != card } }
+  @remove! = (card Text) -> { cards <- filter(cards) (c) -> { c != card } }
 
-  @insert! = (card Text, at Integer) {
+  @insert! = (card Text, at Integer) -> {
     i = clamp(at, 0, List.size(cards))
     cards <- take(cards, i) + [card] + from(cards, i)
     row <- i
   }
 
   \ One step up or down wraps around the column; a page stops at the ends.
-  @step! = (by Integer) {
+  @step! = (by Integer) -> {
     if (cards == []) { return }
     if (by == DOWN) { row <- if (row == last) 0 else row + 1 }
     else if (by == UP) { row <- if (row == 0) last else row - 1 }
     else { row <- clamp(row + by, 0, last) }
   }
 
-  @point! = (at Integer) { row <- clamp(at, 0, last) }
+  @point! = (at Integer) -> { row <- clamp(at, 0, last) }
   @save! = { saved <- cards }
   @restore! = { cards <- saved }
 
   \ Scrolls until the cursor's card fits whole in `space` lines.
-  @scroll! = (heights List[Integer], space Integer) {
+  @scroll! = (heights List[Integer], space Integer) -> {
     if (row < top) { top <- row }
     repeat while top < row {
       if (sum(List.slice(heights, top, row + 1)) <= space) { return }
@@ -205,18 +205,18 @@ Board = *(tickets Tickets)
 
   @columns = () -> columns
   @at = (i Integer) -> List.at(columns, i)
-  @column = (slug Text) -> find(columns) (c) { c.slug == slug }
+  @column = (slug Text) -> find(columns) (c) -> { c.slug == slug }
 
   \ Columns from the columns file, then one for any status it doesn't name.
   @load! = {
     columnsFile Lines = File("../columns")
     tickets.load!
-    specs = filter(map(columnsFile) (line) { line |> before("#") |> trim }) (spec) { spec != "" }
-    columns <- map(specs) (spec) {
+    specs = filter(map(columnsFile) (line) -> { line |> before("#") |> trim }) (spec) -> { spec != "" }
+    columns <- map(specs) (spec) -> {
       slug = before(spec, " ")
       Column(slug, either(spec |> after(" ") |> trim, slug))
     }
-    over(tickets.all) (t) {
+    over(tickets.all) (t) -> {
       if (@column(t.status) == null) { columns.append!(Column(t.status, "?#{t.status}")) }
     }
     arrange!
@@ -228,34 +228,34 @@ Board = *(tickets Tickets)
   front-matter says, else in the first.
   ---------------------------------------------------------------------------
   arrange! = {
-    over(columns) (c) { c.read! }
-    over(columns) (c) {
+    over(columns) (c) -> { c.read! }
+    over(columns) (c) -> {
       :slug, :listed = c
-      mine = filter(tickets.all) (t) { home(t) == slug }
-      slugs = map(mine) (t) { t.slug }
+      mine = filter(tickets.all) (t) -> { home(t) == slug }
+      slugs = map(mine) (t) -> { t.slug }
       \ Newest first: `a` sorts before `b` when it was created later.
-      unlisted = List.sort(filter(mine) (t) { not contains(listed, t.slug) }) (a, b) { a.created > b.created }
-      ordered = filter(listed) (card) { contains(slugs, card) }
-      c.fill!(map(unlisted) (t) { t.slug } + ordered)
+      unlisted = List.sort(filter(mine) (t) -> { not contains(listed, t.slug) }) (a, b) -> { a.created > b.created }
+      ordered = filter(listed) (card) -> { contains(slugs, card) }
+      c.fill!(map(unlisted) (t) -> { t.slug } + ordered)
     }
   }
 
-  home = (t Ticket) {
-    holders = map(filter(columns) (c) { c.lists(t.slug) }) (c) { c.slug }
+  home = (t Ticket) -> {
+    holders = map(filter(columns) (c) -> { c.lists(t.slug) }) (c) -> { c.slug }
     if (holders == [] or contains(holders, t.status)) { return t.status }
     List.first(holders)
   }
 
   \ Moves a card to column `to`, row `at`.
-  @place! = (card Text, to Column, at Integer) {
-    over(columns) (c) { if (c.holds(card)) { c.remove!(card) } }
+  @place! = (card Text, to Column, at Integer) -> {
+    over(columns) (c) -> { if (c.holds(card)) { c.remove!(card) } }
     to.insert!(card, at)
   }
 
-  @save! = { over(columns) (c) { c.save! } }
-  @restore! = { over(columns) (c) { c.restore! } }
+  @save! = { over(columns) (c) -> { c.save! } }
+  @restore! = { over(columns) (c) -> { c.restore! } }
 
-  @write. = { over(columns) (c) { listFiles[c.slug] <- c.paths } }
+  @write. = { over(columns) (c) -> { listFiles[c.slug] <- c.paths } }
 end#Board
 
 ====
@@ -278,7 +278,7 @@ Sync = *(dir Text)
   }
 
   \ Fetches and rebases; true when other machines' moves came in.
-  @integrate! = () : Boolean {
+  @integrate! = () : Boolean -> {
     out: was = Git.run!(:dir, args: ["rev-parse", "HEAD"])
     Git.run!(:dir, args: ["fetch", "-q", "origin", "kanban"])
     code: rebased = Git.run!(:dir, args: ["rebase", "-q", "--autostash", "origin/kanban"])
@@ -300,7 +300,7 @@ VIEWS
 View = *(board Board)
   @message *Text = ""
 
-  @press! = (key Text) : View { @message <- ""; self }
+  @press! = (key Text) : View -> { @message <- ""; self }
 
   @paint = (columns Integer, rows Integer) -> [] as List[Text]
 end#View
@@ -331,7 +331,7 @@ BoardView = View ^ *(
     tickets.find(card)
   }
 
-  @press! = (key Text) : View {
+  @press! = (key Text) : View -> {
     super
     if (carrying != null) { return carry!(key) }
 
@@ -350,7 +350,7 @@ BoardView = View ^ *(
   and right to the card nearest the same screen line in the next column.
   ---------------------------------------------------------------------------
 
-  @walk! = (key Text) {
+  @walk! = (key Text) -> {
     c = @current
     key |> [
       "up" -> c.step!(UP)
@@ -364,7 +364,7 @@ BoardView = View ^ *(
     settle!
   }
 
-  @resize! = (columns Integer, rows Integer) {
+  @resize! = (columns Integer, rows Integer) -> {
     count <- fitting(columns, List.size(board.columns))
     width <- (columns - Text.size(GAP) * (count - 1)) / count
     space <- rows - 4
@@ -377,10 +377,10 @@ BoardView = View ^ *(
     else if (col >= left + count) { left <- col - count + 1 }
     left <- clamp(left, 0, List.size(board.columns) - count)
     c = @current
-    c.scroll!(map(c.cards) (card) { List.size(cardShape(card)) }, space)
+    c.scroll!(map(c.cards) (card) -> { List.size(cardShape(card)) }, space)
   }
 
-  across! = (by Integer) {
+  across! = (by Integer) -> {
     next = clamp(col + by, 0, List.size(board.columns) - 1)
     if (next == col) { return }
     here = @current
@@ -403,7 +403,7 @@ BoardView = View ^ *(
     carrying <- t.slug
   }
 
-  carry! = (key Text) {
+  carry! = (key Text) -> {
     c = @current
     key |> [
       "esc" -> { board.restore!; carrying <- null }
@@ -417,7 +417,7 @@ BoardView = View ^ *(
     settle!
   }
 
-  carryTo! = (i Integer) {
+  carryTo! = (i Integer) -> {
     to = board.at(i)
     if (to == null) { return }
     board.place!(carrying, to, @current.row)
@@ -441,16 +441,16 @@ BoardView = View ^ *(
     board.load!
   }
 
-  @paint = (columns Integer, rows Integer) {
+  @paint = (columns Integer, rows Integer) -> {
     shown = List.slice(board.columns, left, left + count)
     joined = (cells List[Text]) -> join(cells, GAP)
-    head = joined(map(shown) (c) { bold(fit(" #{c.name} #{c.size}", width)) })
-    rule = joined(map(shown) (c) { Text.repeat("─", width) })
-    stacks = map(shown) (c) { cardLines(c) }
+    head = joined(map(shown) (c) -> { bold(fit(" #{c.name} #{c.size}", width)) })
+    rule = joined(map(shown) (c) -> { Text.repeat("─", width) })
+    stacks = map(shown) (c) -> { cardLines(c) }
     grid *List[Text] = []
     repeat while List.size(grid) < space {
       y = List.size(grid)
-      grid.append!(joined(map(stacks) (lines) { List.at(lines, y) ?? Text.repeat(" ", width) }))
+      grid.append!(joined(map(stacks) (lines) -> { List.at(lines, y) ?? Text.repeat(" ", width) }))
     }
     t = @selected
     status = if (t == null) "" else "#{t.title}  (#{t.slug})"
@@ -462,7 +462,7 @@ BoardView = View ^ *(
   }
 
   \ A card is its title on up to two lines: "- ", then a two-space indent.
-  cardShape = (card Text) {
+  cardShape = (card Text) -> {
     wrapped = wrap(text: tickets.find(card).title, width: width - 2)
     first = "- #{List.first(wrapped)}"
     if (List.size(wrapped) == 1) { return [first] }
@@ -470,16 +470,16 @@ BoardView = View ^ *(
   }
 
   \ A column's cards from its scroll position, highlighted, cut to the screen.
-  cardLines = (c Column) {
-    lines = concat(map(from(c.cards, c.top)) (card) {
+  cardLines = (c Column) -> {
+    lines = concat(map(from(c.cards, c.top)) (card) -> {
       style = if (card == carrying) CARRIED else if (card == c.selected) CURSOR else ""
-      map(cardShape(card)) (l) { if (style == "") fit(l, width) else styled(style, fit(l, width)) }
+      map(cardShape(card)) (l) -> { if (style == "") fit(l, width) else styled(style, fit(l, width)) }
     })
     take(lines, space)
   }
 
   \ Columns 40-50 wide, as many as fit; two hold down to a 45-wide screen.
-  fitting = (columns Integer, total Integer) {
+  fitting = (columns Integer, total Integer) -> {
     g = Text.size(GAP)
     atMin = (columns + g) / (MIN_COL + g)
     atMax = (columns + g + MAX_COL + g - 1) / (MAX_COL + g)
@@ -499,7 +499,7 @@ PeekView = View ^ *(
   super(board)
   scroll *Integer = 0
 
-  @press! = (key Text) : View {
+  @press! = (key Text) : View -> {
     super
     key |> [
       "enter" | "esc" -> back
@@ -511,26 +511,26 @@ PeekView = View ^ *(
   }
 
   \ Walks the board, then shows the ticket the cursor lands on.
-  follow = (key Text) {
+  follow = (key Text) -> {
     back.walk!(key)
     t = back.selected
     if (t == null) { return back }
     PeekView(board, tickets, back, t.slug)
   }
 
-  @paint = (columns Integer, rows Integer) {
+  @paint = (columns Integer, rows Integer) -> {
     :title, :status, :created = tickets.find(slug)
     c = board.column(status)
     body = ticketFiles[slug]
     text = body |> replace_first(/#\s+.+\n?/, "") |> trim
-    lines = concat(map(split(text)) (l) { wrap(text: l, width: columns - 2) })
+    lines = concat(map(split(text)) (l) -> { wrap(text: l, width: columns - 2) })
     shown = lines |> from(scroll) |> take(rows - 4)
     lag = if (c.slug == status) "" else "  (front-matter says #{status})"
     [
       bold(fit(" #{title}", columns))
       dim(fit(" #{c.name}#{lag}  ·  #{created}  ·  #{slug}.md", columns))
       Text.repeat("─", columns)
-    ] + map(shown) (l) { fit(" #{l}", columns) } + [dim(fit(PEEK_KEYS, columns))]
+    ] + map(shown) (l) -> { fit(" #{l}", columns) } + [dim(fit(PEEK_KEYS, columns))]
   }
 end#PeekView
 
@@ -543,7 +543,7 @@ PromptView = View ^ *(
   super(board)
   typed *Text = ""
 
-  @press! = (key Text) : View {
+  @press! = (key Text) : View -> {
     super
     key |> [
       "esc" -> back
@@ -607,14 +607,14 @@ use Clock = "host/clock"
 board.load!
 Terminal.enter(title: "Kanban")...
 
-sub Terminal.size, (columns: Integer, rows: Integer) {
+sub Terminal.size, (columns: Integer, rows: Integer) -> {
   width <- columns
   height <- rows
   main.resize!(columns, rows)
   @repaint...
 }
 
-sub Terminal.key, (key) {
+sub Terminal.key, (key) -> {
   if (key == "q") { @quit... }
   else {
     view <- view.press!(key)
@@ -622,7 +622,7 @@ sub Terminal.key, (key) {
   }
 }
 
-sub Clock.every(seconds: 15), (_) {
+sub Clock.every(seconds: 15), (_) -> {
   if (sync.integrate!) { board.load!; @repaint... }
 }
 

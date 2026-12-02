@@ -2,63 +2,135 @@ import { compileSource, expectBehavior } from '../helpers.js';
 import { extract } from '../../index.js';
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// Optional `->` before a delimited body. In any delimited function or class
-// definition, `(params) -> { body }` is the same as `(params) { body }` (and
-// `() -> { body }` the same as `{ body }`); for classes, `*(params) -> { body }`
-// is the same as `*(params) { body }`. An arrow follows params: a function of none
-// writes `()` (notes/clause-lists-2026-11-25.md, "Arrow params").
+// A body after params follows its arrow: `(params) -> { body }`, `*(params) -> { body }`,
+// or lineal, `(params) -->`. `(params) { body }` is no form. A function of no params
+// writes `{ body }` or `() -> { body }`, one AST; a class of none `*{ body }` or
+// `*() -> { body }`.
 // ═══════════════════════════════════════════════════════════════════════════════
 
-describe('optional arrow — same AST as the arrowless form', () => {
-  it('private function with params', () => {
-    expect(JSON.stringify(extract('f = (a Integer) -> { a + 1 }\n').ast)).toBe(JSON.stringify(extract('f = (a Integer) { a + 1 }\n').ast));
-  });
-
-  it('private function without params', () => {
+describe('no params: the braced body and the arrow give one AST', () => {
+  it('private function', () => {
     expect(JSON.stringify(extract('f = () -> { 5 }\n').ast)).toBe(JSON.stringify(extract('f = { 5 }\n').ast));
   });
 
-  it('explicitly private (#) function', () => {
-    expect(JSON.stringify(extract('#f = (a Integer) -> { a * 2 }\n').ast)).toBe(JSON.stringify(extract('#f = (a Integer) { a * 2 }\n').ast));
-  });
-
-  it('public handler with params', () => {
-    expect(JSON.stringify(extract('@g = (a: Integer) -> { return a + 1 }\n').ast)).toBe(JSON.stringify(extract('@g = (a: Integer) { return a + 1 }\n').ast));
-  });
-
-  it('public handler without params', () => {
+  it('public handler', () => {
     expect(JSON.stringify(extract('@g = () -> { return 1 }\n').ast)).toBe(JSON.stringify(extract('@g = { return 1 }\n').ast));
   });
 
-  it('set handler', () => {
-    expect(JSON.stringify(extract('v *Integer = 0\nset = (n Integer) -> { v <- n }\n').ast))
-      .toBe(JSON.stringify(extract('v *Integer = 0\nset = (n Integer) { v <- n }\n').ast));
-  });
-
-  it('class with params', () => {
-    expect(JSON.stringify(extract('C = *(a Integer) -> { @get = () -> a }\n').ast)).toBe(JSON.stringify(extract('C = *(a Integer) { @get = () -> a }\n').ast));
-  });
-
-  it('class without params', () => {
+  it('class', () => {
     expect(JSON.stringify(extract('C = *() -> { @get = () -> 1 }\n').ast)).toBe(JSON.stringify(extract('C = *{ @get = () -> 1 }\n').ast));
-  });
-
-  it('public class', () => {
-    expect(JSON.stringify(extract('@C = *(a Integer) -> { @get = () -> a }\n').ast)).toBe(JSON.stringify(extract('@C = *(a Integer) { @get = () -> a }\n').ast));
   });
 });
 
-describe('optional arrow — compiles and runs', () => {
+describe('a body after params takes its arrow — compile errors', () => {
+  const missing = "Expected '->' or '-->' after the params, got '{'";
+
+  it('a private function', () => {
+    expect(() => compileSource(`
+      f = (a Integer) { a + 1 }
+      @g = () -> f(1)
+    `)).toThrow(missing);
+  });
+
+  it('a `#` function', () => {
+    expect(() => compileSource(`
+      #f = (a Integer) { a * 2 }
+      @g = () -> #f(1)
+    `)).toThrow(missing);
+  });
+
+  it('a public handler', () => {
+    expect(() => compileSource(`
+      @g = (a: Integer) { return a + 1 }
+    `)).toThrow(missing);
+  });
+
+  it('a public handler with no params, `()`', () => {
+    expect(() => compileSource(`
+      @g = () { return 1 }
+    `)).toThrow(missing);
+  });
+
+  it('a return type before the body', () => {
+    expect(() => compileSource(`
+      @g = (a Integer) : Integer { a }
+    `)).toThrow(missing);
+  });
+
+  it('a set handler', () => {
+    expect(() => compileSource(`
+      v *Integer = 0
+      set = (n Integer) { v <- n }
+    `)).toThrow(missing);
+  });
+
+  it('an update handler', () => {
+    expect(() => compileSource(`
+      C = *{
+        v *Integer = 0
+        update = (n Integer) { v <- n }
+      }
+      @g = () -> 1
+    `)).toThrow(missing);
+  });
+
+  it('a class', () => {
+    expect(() => compileSource(`
+      C = *(a Integer) { @get = () -> a }
+    `)).toThrow(missing);
+  });
+
+  it('a public class', () => {
+    expect(() => compileSource(`
+      @C = *(a Integer) { @get = () -> a }
+    `)).toThrow(missing);
+  });
+
+  it('the file\'s header', () => {
+    expect(() => compileSource(`
+      *( value Integer ) {
+        @get = () -> value
+      }
+    `)).toThrow(missing);
+  });
+
+  it('a local function', () => {
+    expect(() => compileSource(`
+      @g = {
+        h = (n Integer) { n + 1 }
+        r Integer = h(1)
+        return r
+      }
+    `)).toThrow(missing);
+  });
+
+  it('a trailing block', () => {
+    expect(() => compileSource(`
+      xs *List[Integer] = [1]
+      @g = { r List[Integer] = over(xs) (x) { x + 1 }; return r }
+    `)).toThrow(missing);
+  });
+
+  it('a subscription\'s callback', () => {
+    expect(() => compileSource(`
+      n *Integer = 0
+      m *Integer = 0
+      @g. = { sub n, (v Integer) { m <- v } }
+    `)).toThrow(missing);
+  });
+});
+
+describe('the arrow before a braced body — compiles and runs', () => {
   const script = `
     Box = *(value Integer) -> {
       @get = () -> result: value
     }
 
-    @local
-      =
+    @local = () -->
       fn = (a) -> { a + 1 }
       result Integer = fn(5)
       return :result
+    end@local
 
     @add = (a: Integer, b: Integer) -> { return sum: a + b }
 
@@ -126,16 +198,16 @@ describe('an arrow follows params', () => {
 
   it('a lambda argument', () => {
     expect(() => compileSource(`
-      f = (g Function) { g }
+      f = (g Function) -> { g }
       @h = () -> f(-> 1)
     `)).toThrow();
   });
 
   it('a lineal body', () => {
     expect(() => compileSource(`
-      @get
-        =
+      @get = () -->
         -> 1
+      end@get
     `)).toThrow();
   });
 
@@ -167,11 +239,11 @@ describe('an arrow follows params', () => {
 describe('several bare params', () => {
   const script = `
     add = a, b -> a + b
-    @sum = (x Integer, y Integer) {
+    @sum = (x Integer, y Integer) -> {
       v Integer = add(x, y)
       return v
     }
-    @product = (x Integer, y Integer) {
+    @product = (x Integer, y Integer) -> {
       times = a, b -> a * b
       v Integer = times(x, y)
       return v
@@ -189,14 +261,14 @@ describe('several bare params', () => {
 
   it('a line of its own in a multi-line list is one function', () => {
     expect(JSON.stringify(extract(`
-      @g = () {
+      @g = () -> {
         fs = [
           a, b -> a + b
         ]
         return 1
       }
     `).ast.actors[0].functions[0].body[0].value, (k, v) => (k === 'loc' ? undefined : v))).toBe(JSON.stringify(extract(`
-      @g = () {
+      @g = () -> {
         fs = [(a, b) -> a + b]
         return 1
       }
@@ -211,7 +283,7 @@ describe('several bare params', () => {
 
   it('in call args, the comma is the call\'s', () => {
     expect(() => compileSource(`
-      ap = (f Function) { f }
+      ap = (f Function) -> { f }
       @g = () -> ap(a, b -> a + b)
     `)).toThrow();
   });

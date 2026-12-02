@@ -3,116 +3,116 @@ import { expectBehavior } from '../helpers.js';
 describe('size — runtime', () => {
   const script = String.raw`
     \ size — literals
-      @ascii
-        =
+      @ascii = () -->
         return result: Text.size("hello")
+      end@ascii
 
-      @empty
-        =
+      @empty = () -->
         return result: Text.size("")
+      end@empty
 
-      @singleChar
-        =
+      @singleChar = () -->
         return result: Text.size("x")
+      end@singleChar
 
-      @spaces
-        =
+      @spaces = () -->
         return result: Text.size("a b c")
+      end@spaces
 
     \ size — constants and refs
-      @fromConst
-        =
+      @fromConst = () -->
         greeting Text = "hello"
         return result: Text.size(greeting)
+      end@fromConst
 
-      @fromRef
-        =
+      @fromRef = () -->
         a *Text = "hello"
         return result: Text.size(a)
+      end@fromRef
 
-      @afterMutate
-        =
+      @afterMutate = () -->
         a *Text = "hi"
         a <- "goodbye"
         return result: Text.size(a)
+      end@afterMutate
 
     \ size — Text.size() form
-      @dotLiteral
-        =
+      @dotLiteral = () -->
         return result: Text.size("world")
+      end@dotLiteral
 
-      @dotConst
-        =
+      @dotConst = () -->
         name Text = "brevity"
         return result: Text.size(name)
+      end@dotConst
 
-      @dotRef
-        =
+      @dotRef = () -->
         a *Text = "ok"
         return result: Text.size(a)
+      end@dotRef
 
     \ size — BMP scalars
-      @cjk
-        =
+      @cjk = () -->
         return result: Text.size("你好")
+      end@cjk
 
-      @precomposedAccent
-        =
+      @precomposedAccent = () -->
         return result: Text.size("é")
+      end@precomposedAccent
 
-      @currencySymbol
-        =
+      @currencySymbol = () -->
         return result: Text.size("€")
+      end@currencySymbol
 
     \ size — supplementary plane (astral) scalars
-      @singleEmoji
-        =
+      @singleEmoji = () -->
         return result: Text.size("😀")
+      end@singleEmoji
 
-      @musicalSymbol
-        =
+      @musicalSymbol = () -->
         return result: Text.size("𝄞")
+      end@musicalSymbol
 
-      @mixedAsciiEmoji
-        =
+      @mixedAsciiEmoji = () -->
         return result: Text.size("hi😀")
+      end@mixedAsciiEmoji
 
     \ size — combining sequences (scalar != grapheme)
-      @combiningAcute
-        =
+      @combiningAcute = () -->
         return result: Text.size("é")
+      end@combiningAcute
 
-      @doubleCombining
-        =
+      @doubleCombining = () -->
         return result: Text.size("ä́")
+      end@doubleCombining
 
-      @hangulJamo
-        =
+      @hangulJamo = () -->
         return result: Text.size("각")
+      end@hangulJamo
 
     \ size — multi-scalar emoji sequences
-      @flag
-        =
+      @flag = () -->
         return result: Text.size("🇺🇸")
+      end@flag
 
-      @familyEmoji
-        =
+      @familyEmoji = () -->
         return result: Text.size("👨‍👩‍👧‍👦")
+      end@familyEmoji
 
-      @skinTone
-        =
+      @skinTone = () -->
         return result: Text.size("👋🏽")
+      end@skinTone
 
     \ size — concatenation result
-      @concatSize
-        =
+      @concatSize = () -->
         a Text = "hello"
         b Text = " world"
         return result: Text.size(a + b)
+      end@concatSize
 
-      @concatLiteralSize
-        =
+      @concatLiteralSize = () -->
         return result: Text.size("ab" + "cd")
+      end@concatLiteralSize
   `;
 
   // ═══════════════════════════════════════════════════════════════════════════════

@@ -15,20 +15,20 @@ import { expectBehavior, compileSource } from '../helpers.js';
 
 describe('param capabilities — *Integer write-cap on lambda', () => {
   const script = `
-    @bumpOnce!
-      =
+    @bumpOnce! = () -->
       n *Integer = 0
-      bump! = (x *Integer) { x <- x + 1 }
+      bump! = (x *Integer) -> { x <- x + 1 }
       bump!(*n)
       return result: n
+    end@bumpOnce!
 
-    @bumpTwice!
-      =
+    @bumpTwice! = () -->
       n *Integer = 0
-      bump! = (x *Integer) { x <- x + 1 }
+      bump! = (x *Integer) -> { x <- x + 1 }
       bump!(*n)
       bump!(*n)
       return result: n
+    end@bumpTwice!
   `;
 
   it('*Integer param mutates caller cell when granted *n', async () => {
@@ -52,12 +52,12 @@ describe('param capabilities — *Point write-cap on lambda', () => {
   const script = `
     type Point(Integer, Integer)
 
-    @replace!
-      =
+    @replace! = () -->
       coords = *Point(0, 0)
-      reset! = (p *Point) { p <- Point(7, 8) }
+      reset! = (p *Point) -> { p <- Point(7, 8) }
       reset!(*coords)
       return :coords
+    end@replace!
   `;
 
   it('whole-cell replace via *Point grant propagates to caller', async () => {
@@ -75,14 +75,14 @@ describe('param capabilities — *List write-cap on lambda', () => {
   // pattern for collection refs through *List params, paralleling scalar
   // and type behavior.
   const script = `
-    @whole_replace!
-      =
+    @whole_replace! = () -->
       ns *List[Integer] = [1, 2, 3]
-      reset! = (xs *List[Integer]) {
+      reset! = (xs *List[Integer]) -> {
         xs <- [9, 8, 7]
       }
       reset!(*ns)
       return :ns
+    end@whole_replace!
   `;
 
   it('whole-cell replace via *List grant propagates to caller', async () => {
@@ -98,45 +98,45 @@ describe('param capabilities — *List write-cap on lambda', () => {
 describe('param capabilities — compile errors', () => {
   it('passing *Integer ref without grant marker → compile error', () => {
     expect(() => compileSource(`
-      @test
-        =
+      @test = () -->
         n *Integer = 0
-        bump! = (x *Integer) { x <- x + 1 }
+        bump! = (x *Integer) -> { x <- x + 1 }
         bump!(n)
         return result: n
+      end@test
     `)).toThrow();
   });
 
   it('granting * on a non-ref local → compile error', () => {
     expect(() => compileSource(`
-      @test
-        =
+      @test = () -->
         n Integer = 0
-        bump! = (x *Integer) { x <- x + 1 }
+        bump! = (x *Integer) -> { x <- x + 1 }
         bump!(*n)
         return result: n
+      end@test
     `)).toThrow(/not a ref cell/);
   });
 
   it('granting * to a by-val parameter → compile error', () => {
     expect(() => compileSource(`
-      @test
-        =
+      @test = () -->
         n *Integer = 0
-        reader = (x Integer) { x + 1 }
+        reader = (x Integer) -> { x + 1 }
         reader(*n)
         return result: n
+      end@test
     `)).toThrow();
   });
 
   it('legacy &n cell-handoff against *Type param → compile error', () => {
     expect(() => compileSource(`
-      @test
-        =
+      @test = () -->
         n *Integer = 0
-        bump! = (x *Integer) { x <- x + 1 }
+        bump! = (x *Integer) -> { x <- x + 1 }
         bump!(&n)
         return result: n
+      end@test
     `)).toThrow(/use '\*n'/);
   });
 });

@@ -20,7 +20,7 @@ For source generation patterns, use
 - `use` declares the file singleton's DI (dependencies and load-time params);
   `use("source")` is the same in value position, scoped where it's bound. `use!`
   also brings the actor into existence.
-- `Name = *(...) { ... }` declares an actor with a `new`, which builds actors.
+- `Name = *(...) -> { ... }` declares an actor with a `new`, which builds actors.
 - `type Name(...)` declares a type (constructs values).
 - `*Type` marks a mutable cell or actor-shaped binding.
 - `*Name(...)` asks the named actor's `new` for an actor.
@@ -43,7 +43,7 @@ built (`Box` itself, a singleton, the file) is tagged `*`. See
 
 The prefix `*` sigil promotes a value to an actor. `Point(1, 2)` is a value;
 `*Point(1, 2)` is an actor. `Integer` is a value type; `*Integer` is an actor
-cell. The same sigil marks a constructor block (`*(params) { ... }`) as
+cell. The same sigil marks a constructor block (`*(params) -> { ... }`) as
 actor-producing rather than value-producing.
 
 For the full vocabulary and runtime axis, see
@@ -78,25 +78,23 @@ list:
 ```brevity
 pair = (a Integer, b Integer) ->(a, b)
 
-summary
-  =
-  n Integer
-  =
+summary = (n Integer) -->
   doubled Integer = n * 2
   return (
     n,
     :doubled,
     label: "done"
   )
+end#summary
 ```
 
 Call sites can destructure the returned list directly:
 
 ```brevity
-@pipe
-  =
+@pipe = () -->
   v Integer, :doubled Integer, label: lbl Text = summary(5)
   return :v, :doubled, :lbl
+end@pipe
 ```
 
 This is one of Brevity's data-piping tools. A call can pass through a
@@ -107,16 +105,23 @@ the same message-shaped idea.
 ## Surface Forms and Effects
 
 Brevity has dense delimited forms and spacious lineal forms. They are surface
-choices for the same underlying callable model.
+choices for the same underlying callable model. A body after params follows its
+arrow: `->` for one expression or a braced body, `-->` for a lineal body, which
+runs to its closer (`end` and the binding's name, as written) or the end of the
+file.
 
 ```brevity
 @double = (n Integer) -> result: n * 2
 
-@doubleLineal
-  =
-  n Integer
-  =
+@doubleBraced = (n Integer) -> {
   return result: n * 2
+}
+
+@doubleLineal = (
+  n Integer
+) -->
+  return result: n * 2
+end@doubleLineal
 ```
 
 Replying functions yield a value with `return`, or implicitly from a one-liner
@@ -130,7 +135,7 @@ use Log = "/services/log" as {
   write. (message: Text) => .
 }
 
-@notify. = (message: Text) {
+@notify. = (message: Text) -> {
   Log.write(:message)...
 }
 ```
@@ -148,7 +153,7 @@ return. Falling off the end returns `self`, and `return v` returns `v`:
 ```brevity
 C = *{
   acc *Integer = 0
-  @inc! = (i Integer) { acc <- acc + i }     \ returns self
+  @inc! = (i Integer) -> { acc <- acc + i }     \ returns self
   @take! = {
     v Integer = acc
     acc <- 0
@@ -199,11 +204,11 @@ untracked hits *Integer = 0
 
 ## Actors with a `new`, and Dependency Context
 
-`Box = *(params) { … }` declares the actor `Box`, whose `new` builds actors. The
+`Box = *(params) -> { … }` declares the actor `Box`, whose `new` builds actors. The
 constructor block is marked with `*`:
 
 ```brevity
-Box = *(value Integer) {
+Box = *(value Integer) -> {
   @get = () -> value
 }
 ```
@@ -224,11 +229,11 @@ its base with `super`: the parent's constructor runs at that line, with the args
 it passes. A base name read above the line is an error.
 
 ```brevity
-Tagged = Box ^ *(tag Text, value Integer) {
+Tagged = Box ^ *(tag Text, value Integer) -> {
   super(value * 2)      \ Box's constructor runs here
   @tag = () -> tag
 }
-Same = Box ^ *(value Integer) { super }   \ the args as received
+Same = Box ^ *(value Integer) -> { super }   \ the args as received
 ```
 
 Bare `super` passes the constructor's args as received, `super()` none, and
@@ -250,7 +255,7 @@ child, a cell of a parent built below it.
 
 ```brevity
 T = *{ got Integer = probe(); probe = () -> 0 }
-U = T ^ *(k Integer) {
+U = T ^ *(k Integer) -> {
   super()
   marker Integer = k     \ error: T's body calls probe at the super line
   probe = () -> marker      \ fix: declare marker above super
@@ -272,7 +277,7 @@ Over = Box ^ *{
 With several parents, write `super[A](…)`. `super` can't be declared or set, and
 `super.x` / `super::x` aren't forms: those are `base.x` / `base::x`.
 
-A class's members block (`C = *(…) { … } ^ { members }`) is its class block. A
+A class's members block (`C = *(…) -> { … } ^ { members }`) is its class block. A
 subclass with a block of its own extends its parent's block by delegation: the two
 are separate actors, and the parent's functions aren't copied. As it's built, the
 block registers with the parent block (`$extend`, with the parent's names it
@@ -305,12 +310,10 @@ use Remote = "Remote" as {
   get (url: Text) -> (response: Text)
 }
 
-@fetch
-  =
-  url: Text
-  =
+@fetch = (url: Text) -->
   :response Text = Remote.get(:url)
   return :response
+end@fetch
 ```
 
 The call to `Remote.get(:url)` is source-level syntax for a typed CAM message
@@ -320,7 +323,7 @@ In value position, `use("source")` is the same dependency, bound by an ordinary
 `=` and scoped where it's written, so it works in inner scopes too:
 
 ```brevity
-@fetch = (url: Text) {
+@fetch = (url: Text) -> {
   remote = use("Remote") as { get (url: Text) -> (response: Text) }
   :response Text = remote.get(:url)
   return :response
@@ -366,7 +369,7 @@ capability on the receiving side):
 count *Integer = 0
 
 @bump! = {
-  inc! = (target *Integer) { target <- target + 1 }
+  inc! = (target *Integer) -> { target <- target + 1 }
   inc!(*count)
   return value: count
 }

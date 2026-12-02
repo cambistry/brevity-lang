@@ -34,30 +34,30 @@ describe('element-position arg checks (contains / index_of / before / after)', (
 
   it('before with mismatched type — rejected', () => {
     expect(() => compile(extract(`
-      @bad
-        =
+      @bad = () -->
         ns List[Integer] = [1, 2, 3]
         n Text = "hi"
         return result: List.before(ns, n)
+      end@bad
     `).ast)).toThrow(/before.*not compatible with element type Integer/);
   });
 
   it('after with mismatched type — rejected', () => {
     expect(() => compile(extract(`
-      @bad
-        =
+      @bad = () -->
         ns List[Text] = ["a", "b"]
         x Integer = 1
         return result: List.after(ns, x)
+      end@bad
     `).ast)).toThrow(/after.*not compatible with element type Text/);
   });
 
   it('List[Anything] accepts any element type', () => {
     expect(() => compile(extract(`
-      @ok
-        =
+      @ok = () -->
         mixed List = [1, "two", true]
         return result: List.contains(mixed, "two")
+      end@ok
     `).ast)).not.toThrow();
   });
 });
@@ -97,21 +97,21 @@ describe('list-position arg checks (starts_with / ends_with / concat)', () => {
 
   it('starts_with mismatched element type — rejected', () => {
     expect(() => compile(extract(`
-      @bad
-        =
+      @bad = () -->
         ns List[Integer] = [1, 2, 3]
         prefix List[Text] = ["a", "b"]
         return result: List.starts_with(ns, prefix)
+      end@bad
     `).ast)).toThrow(/starts_with.*element type Text is not compatible with Integer/);
   });
 
   it('concat mismatched — rejected', () => {
     expect(() => compile(extract(`
-      @bad
-        =
+      @bad = () -->
         a List[Integer] = [1, 2]
         b List[Text] = ["x", "y"]
         return result: List.concat(a, b)
+      end@bad
     `).ast)).toThrow(/concat.*element type Text is not compatible with Integer/);
   });
 
@@ -157,51 +157,51 @@ describe('Integer-position arg checks (at / take / from / repeat / slice)', () =
 
   it('at with Text — rejected', () => {
     expect(() => compile(extract(`
-      @bad
-        =
+      @bad = () -->
         ns List[Integer] = [1, 2, 3]
         idx Text = "1"
         return result: List.at(ns, idx)
+      end@bad
     `).ast)).toThrow(/at requires an Integer index, got Text/);
   });
 
   it('take with Text — rejected', () => {
     expect(() => compile(extract(`
-      @bad
-        =
+      @bad = () -->
         ns List[Integer] = [1, 2, 3]
         n Text = "1"
         return result: List.take(ns, n)
+      end@bad
     `).ast)).toThrow(/take requires an Integer index, got Text/);
   });
 
   it('repeat with Text — rejected', () => {
     expect(() => compile(extract(`
-      @bad
-        =
+      @bad = () -->
         ns List[Integer] = [1, 2]
         n Text = "3"
         return result: List.repeat(ns, n)
+      end@bad
     `).ast)).toThrow(/repeat requires an Integer index, got Text/);
   });
 
   it('slice with non-Integer start — rejected', () => {
     expect(() => compile(extract(`
-      @bad
-        =
+      @bad = () -->
         ns List[Integer] = [1, 2, 3, 4, 5]
         start Text = "1"
         return result: List.slice(ns, start)
+      end@bad
     `).ast)).toThrow(/slice requires an Integer start, got Text/);
   });
 
   it('slice with non-Integer end — rejected', () => {
     expect(() => compile(extract(`
-      @bad
-        =
+      @bad = () -->
         ns List[Integer] = [1, 2, 3, 4, 5]
         stopAt Text = "4"
         return result: List.slice(ns, 1, stopAt)
+      end@bad
     `).ast)).toThrow(/slice requires an Integer end, got Text/);
   });
 });
@@ -221,20 +221,20 @@ describe('join — restricted to List[Text]', () => {
 
   it('List[Anything] — accepted (wildcard)', () => {
     expect(() => compile(extract(`
-      @ok
-        =
+      @ok = () -->
         mixed List = ["a", 1]
         return result: List.join(mixed, "-")
+      end@ok
     `).ast)).not.toThrow();
   });
 
   it('non-Text separator — rejected', () => {
     expect(() => compile(extract(`
-      @bad
-        =
+      @bad = () -->
         words List[Text] = ["a", "b"]
         sep Integer = 5
         return result: List.join(words, sep)
+      end@bad
     `).ast)).toThrow(/join separator must be Text, got Integer/);
   });
 });
@@ -254,10 +254,10 @@ describe('flatten — restricted to List[List]', () => {
 
   it('List[Anything] — accepted', () => {
     expect(() => compile(extract(`
-      @ok
-        =
+      @ok = () -->
         mixed List = [[1], "x"]
         return result: List.flatten(mixed)
+      end@ok
     `).ast)).not.toThrow();
   });
 });
@@ -271,19 +271,19 @@ describe('error positions across statement contexts', () => {
 
   it('catches misuse inside Assign', () => {
     expect(() => compile(extract(`
-      @bad
-        =
+      @bad = () -->
         x Boolean = List.contains([1,2,3], "x")
         return :x
+      end@bad
     `).ast)).toThrow(/contains/);
   });
 
   it('catches misuse inside ref method receiver', () => {
     expect(() => compile(extract(`
-      @bad
-        =
+      @bad = () -->
         ns *List[Integer] = [1,2,3]
         return result: ns.contains("x")
+      end@bad
     `).ast)).toThrow(/contains/);
   });
 });

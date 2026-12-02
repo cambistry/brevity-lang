@@ -24,22 +24,27 @@ A second group after the params binds fields of the request. Only `from`, a Text
 it arrived, or the calling scope's for a direct local call. The caller doesn't pass it.
 
 ```brevity
-@make = (kind Text)(:from) { return kind + " for " + from }
+@make = (kind Text)(:from) -> { return kind + " for " + from }
 @who = ()(from: f) -> f
-Box = *(value Integer)(:from) { maker Text = from }
+Box = *(value Integer)(:from) -> { maker Text = from }
 ```
 
 ## Lineal Handler
 
 ```brevity
-@add
-  =
+@add = (
   a: Integer
   b: Integer
-  =
+) -->
   sum Integer = a + b
   return :sum
+end@add
 ```
+
+A lineal body runs from `-->`, which ends its line, to its closer on a line of its own: `end`
+and the binding's name as written (`end@add`; `end#helper` for `#helper` or `helper`), or the
+end of the file. A class's opens the same way: `Box = *(seed Integer) -->` … `end#Box`, and a
+singleton's with `actor -->` or `^ -->`.
 
 ## Private Helpers
 
@@ -65,7 +70,7 @@ count <- count + 1
 count *Integer = 0
 
 @bump! = {
-  inc! = (target *Integer) { target <- target + 1 }   \ writes the caller's cell
+  inc! = (target *Integer) -> { target <- target + 1 }   \ writes the caller's cell
   inc!(*count)
   return value: count
 }
@@ -76,7 +81,7 @@ count *Integer = 0
 `Box` is an actor whose `new` builds actors; the ones it builds are of class `Box`.
 
 ```brevity
-Box = *(seed Integer) {
+Box = *(seed Integer) -> {
   value *Integer = seed
 
   @get = () -> value: value
@@ -102,12 +107,12 @@ make = (k *(seed Integer) -> { get () -> (value: Integer) }) -> k(1)  \ its cons
 ## Composition (`^`)
 
 ```brevity
-Tagged = Box ^ *(value Integer, tag: Text) {         \ parent, then its own params
+Tagged = Box ^ *(value Integer, tag: Text) -> {         \ parent, then its own params
   super(value)                                       \ Box's constructor runs here
   @tag = () -> tag: tag
 }
-Same = Box ^ *(value Integer) { super }              \ the args as received; super() passes none
-Both = A ^ B ^ *(n Integer) { super[A](); super[B]() }  \ several parents; later wins
+Same = Box ^ *(value Integer) -> { super }              \ the args as received; super() passes none
+Both = A ^ B ^ *(n Integer) -> { super[A](); super[B]() }  \ several parents; later wins
 Plain = Box^                                         \ a new actor with a `new`, no changes
 Mixed = A ^ B                                        \ two parents, no changes
 Extra = Box ^ *{ @more = () -> 1 }                      \ body, no params
@@ -116,7 +121,7 @@ Again = Box ^ *{ h = (n Integer) -> super * 10 }     \ in h, super is base::h(n)
 Blocked = Box ^ { @f = { x Integer = super + 1; return x } }  \ a block extends the parent's block: super is its f
 Up = Box ^ *{ @g = () -> class::base::h() }              \ the running class's parent's class-block h
 Pick = A ^ B ^ *{ @get = () -> base[A].get() }          \ parent A's public @get
-Counted = *(n Integer) {} ^ { @total *Integer = 0 }  \ a constructor, then its singleton (class members)
+Counted = *(n Integer) -> {} ^ { @total *Integer = 0 }  \ a constructor, then its singleton (class members)
 Headed = actor { @total *Integer = 0 } ^ *{}         \ a singleton head; `actor` only begins a definition
 ```
 
@@ -137,7 +142,7 @@ use DB = "/services/db" as {
   lookup (key: Text) -> (value: Text)
 }
 
-@query = (key: Text) {
+@query = (key: Text) -> {
   :value Text = DB.lookup(:key)
   return :value
 }
@@ -146,7 +151,7 @@ use DB = "/services/db" as {
 ## `use` in an inner scope
 
 ```brevity
-@lookup = (key: Text) {
+@lookup = (key: Text) -> {
   use DB = "/services/db" as { get (key: Text) -> (value: Text) }   \ binds all of @lookup
   :value Text = DB.get(:key)
   return :value
@@ -179,7 +184,7 @@ use Log = "/services/log" as {
   write. (message: Text) => .
 }
 
-@record. = (message: Text) {
+@record. = (message: Text) -> {
   Log.write(:message)...
 }
 ```
@@ -288,7 +293,7 @@ name *Text = " ada "
 
 ```brevity
 @a = { return result: 42 }
-@b = (value: Integer) { return :value }
+@b = (value: Integer) -> { return :value }
 ```
 
 ## Return Paths
@@ -335,13 +340,13 @@ that.
 n *Integer = 0
 
 @total = () -> n                            \ no mark: read-only, tail return
-@inc! = (i Integer) { n <- n + i }       \ `!` writes; falling off the end returns self
+@inc! = (i Integer) -> { n <- n + i }       \ `!` writes; falling off the end returns self
 @take! = {                               \ `return v` returns v
   v Integer = n
   n <- 0
   return v
 }
-@put! = (i Integer) { return n <- i }    \ `<-` as a value: the cell's new value
+@put! = (i Integer) -> { return n <- i }    \ `<-` as a value: the cell's new value
 @reset. = { n <- 0 }                     \ `.` is silent: no reply
 @clear! = { @reset... }               \ `...` launches it without waiting
 ```
@@ -379,12 +384,12 @@ use Store = "Store" as {
   log. (Text) => .                                    \ writes, silent
 }
 
-@glance = (key: Text) {
+@glance = (key: Text) -> {
   :value Text = Store.peek(:key)         \ its own doc says `~>` too
   return :value
 }
 
-@save! = (key: Text, value: Text) {
+@save! = (key: Text, value: Text) -> {
   Store.add!(value).add!(key)
   :count Integer = Store.put!(:key, :value)
   Store.log("saved")...
@@ -407,12 +412,12 @@ use Store = "Store" as {
 ```brevity
 n *Integer = 0
 
-run! = (f (Integer) => ()) { f(1) }       \ `=>` slot takes a function that writes
-@inc! = (i Integer) { n <- n + i }
+run! = (f (Integer) => ()) -> { f(1) }       \ `=>` slot takes a function that writes
+@inc! = (i Integer) -> { n <- n + i }
 
 @go! = {
   run!(&inc!)                            \ by reference: `&name!`, never a bare name
-  run!((i Integer) { n <- n + i })       \ inline, in a `=>` slot: falls off the end
+  run!((i Integer) -> { n <- n + i })       \ inline, in a `=>` slot: falls off the end
 }
 ```
 
@@ -433,12 +438,12 @@ Cache = *{
 }
 
 untracked calls *Integer = 0             \ a cell
-untracked @note. = (m Text) {            \ a function
+untracked @note. = (m Text) -> {            \ a function
   calls <- calls + 1
 }
 untracked cache = Cache()                \ a nested actor
 
-@get = (key: Text) {                     \ still read-only
+@get = (key: Text) -> {                     \ still read-only
   calls <- calls + 1
   @note(key)...
   cache.hit!()
@@ -458,7 +463,7 @@ the same actor. Bind first when a link returns a value.
 ```brevity
 Counter = *{
   n *Integer = 0
-  @inc! = (i Integer) { n <- n + i }
+  @inc! = (i Integer) -> { n <- n + i }
   @take! = {
     v Integer = n
     n <- 0
@@ -477,7 +482,7 @@ Counter = *{
 
 ```brevity
 n *Integer = 0
-@inc! = (i Integer) { n <- n + i }
+@inc! = (i Integer) -> { n <- n + i }
 @total = () -> n
 
 @go! = {

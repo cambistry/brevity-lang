@@ -2,17 +2,16 @@ import { expectBehavior, compileSource } from '../helpers.js';
 
 describe('assignment', () => {
   let script = `
-    @typedAssign
-      =
+    @typedAssign = () -->
       result Integer = if true {
         x Integer = 42
       } else {
         0
       }
       return :result
+    end@typedAssign
 
-    @untypedAssign
-      =
+    @untypedAssign = () -->
       result Integer = if true {
         x Integer
         x = 42 as Integer
@@ -20,12 +19,13 @@ describe('assignment', () => {
         0
       }
       return :result
+    end@untypedAssign
 
-    @plainLocal
-      =
+    @plainLocal = () -->
       x = 40
       result Integer = x + 2
       return :result
+    end@plainLocal
     `;
 
   it('plain local var used in expression before reply', async () => {

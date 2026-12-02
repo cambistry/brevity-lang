@@ -15,15 +15,15 @@ const script = String.raw`
     @exp = (a Integer, b Integer) -> result: a ^ b
 
     \ identity
-    @identity
-      =
+    @identity = (
       a Integer
       b Integer
-      =
+    ) -->
       quotient Integer = a / b
       remainder Integer = a % b
       reconstructed Integer = quotient * b + remainder
       return matches: reconstructed == a
+    end@identity
 
     \ precedence
     @mulBeforeAdd = (a Integer, b Integer, c Integer) -> result: a + b * c
@@ -44,15 +44,15 @@ const script = String.raw`
     @mixedChain = (a Integer, b Integer, c Integer, d Integer) -> result: a + b * c - d
 
     \ identity
-    @bigDivIdentity
-      =
+    @bigDivIdentity = (
       a Integer
       b Integer
-      =
+    ) -->
       quotient Integer = a / b
       remainder Integer = a % b
       reconstructed Integer = quotient * b + remainder
       return matches: reconstructed == a
+    end@bigDivIdentity
 
     \ compound
     @compute = (a Integer, b Integer) -> result: (a + b) * 3 - a

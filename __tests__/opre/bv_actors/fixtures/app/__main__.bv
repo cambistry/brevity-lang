@@ -3,7 +3,7 @@ use Tally = "./parts/tally"
 use Idle = "./parts/idle"
 use Kit = "./parts/kit"
 
-@put! = (item Text) {
+@put! = (item Text) -> {
   n Integer = Shelf.put!(item)
   return n
 }

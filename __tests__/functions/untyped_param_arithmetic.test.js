@@ -6,9 +6,9 @@ import { expectBehavior } from '../helpers.js';
 
 describe('untyped param arithmetic in a file-level function', () => {
   const script = `
-    double = (n) { n * 2 }
-    big = (n) { n > 10 }
-    cube = (n) { n ^ 3 }
+    double = (n) -> { n * 2 }
+    big = (n) -> { n > 10 }
+    cube = (n) -> { n ^ 3 }
 
     @test = {
       result Integer = double(21)
@@ -65,15 +65,15 @@ describe('untyped param arithmetic in a file-level function', () => {
 // 0, and a Float isn't truncated.
 describe('arithmetic on Anything operands', () => {
   const script = `
-    @add = (a Anything, b Anything) {
+    @add = (a Anything, b Anything) -> {
       r Integer = (a + b) as Integer
       return r
     }
-    @addF = (a Anything, b Anything) {
+    @addF = (a Anything, b Anything) -> {
       r Float = (a + b) as Float
       return r
     }
-    @join = (a Anything, b Anything) {
+    @join = (a Anything, b Anything) -> {
       r Text = (a + b) as Text
       return r
     }

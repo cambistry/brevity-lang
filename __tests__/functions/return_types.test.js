@@ -6,19 +6,19 @@ import { expectBehavior, compileSource } from '../helpers.js';
 describe('a return type in the header', () => {
   const script = `
     n *Integer = 0
-    @bump! = (k Integer) : Integer { n <- n + k; n }
-    @capped! = (k Integer) : Integer {
+    @bump! = (k Integer) : Integer -> { n <- n + k; n }
+    @capped! = (k Integer) : Integer -> {
       if (k > 5) { return 0 }
       n <- k
       n
     }
-    @ack = (m Text) : (ack: Text) { return ack: "#{m}!" }
+    @ack = (m Text) : (ack: Text) -> { return ack: "#{m}!" }
     @viaLambda = {
       g = (x Integer) : Integer -> x + 1
       r Integer = g(1)
       return r
     }
-    @me! = () : self { n <- 7 }
+    @me! = () : self -> { n <- 7 }
   `;
 
   it('a `!` function replies its tail, typed', async () => {
@@ -62,13 +62,13 @@ describe('a return type in the header', () => {
 describe('a return type in the header — compile errors', () => {
   it('a tail of another type', () => {
     expect(() => compileSource(`
-      @f = (k Integer) : Text { k }
+      @f = (k Integer) : Text -> { k }
     `)).toThrow("'@f' declares 'Text', and a path returns Integer (line 2)");
   });
 
   it('a return of another type', () => {
     expect(() => compileSource(`
-      @f = (k Integer) : Integer {
+      @f = (k Integer) : Integer -> {
         if (k > 1) { return "x" }
         k
       }
@@ -87,7 +87,7 @@ describe('a return type in the header — compile errors', () => {
   it('a silent function takes none', () => {
     expect(() => compileSource(`
       t *Integer = 0
-      log. = (k Integer) : Integer { t <- k }
+      log. = (k Integer) : Integer -> { t <- k }
       @f = () -> 1
     `)).toThrow("'log.' is silent: it sends no reply, so it takes no return type");
   });
@@ -95,7 +95,7 @@ describe('a return type in the header — compile errors', () => {
   it('a bare return in a typed `!` function', () => {
     expect(() => compileSource(`
       n *Integer = 0
-      @f! = (k Integer) : Integer {
+      @f! = (k Integer) : Integer -> {
         if (k > 1) { return }
         n <- k
         n

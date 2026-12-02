@@ -8,73 +8,73 @@ describe('function params — all forms', () => {
   const script = String.raw`
     \ named via trailing colon
 
-    @namedSigil
-      =
-      fn = (name:) { name }
+    @namedSigil = () -->
+      fn = (name:) -> { name }
       result Integer = fn(name: 42)
       return :result
+    end@namedSigil
 
-    @namedTyped
-      =
-      fn = (n: Integer) { n * 2 }
+    @namedTyped = () -->
+      fn = (n: Integer) -> { n * 2 }
       result Integer = fn(n: 5)
       return :result
+    end@namedTyped
 
     \ key-mapped
 
-    @keyMapped
-      =
-      fn = (label: x) { x + 1 }
+    @keyMapped = () -->
+      fn = (label: x) -> { x + 1 }
       result Integer = fn(label: 9)
       return :result
+    end@keyMapped
 
-    @keyMappedTwo
-      =
-      fn = (first: a, last: b) { a + b }
+    @keyMappedTwo = () -->
+      fn = (first: a, last: b) -> { a + b }
       result Integer = fn(first: 3, last: 4)
       return :result
+    end@keyMappedTwo
 
-    @keyMappedTyped
-      =
-      fn = (label: x Integer) { x + 1 }
+    @keyMappedTyped = () -->
+      fn = (label: x Integer) -> { x + 1 }
       result Integer = fn(label: 9)
       return :result
+    end@keyMappedTyped
 
     \ mixed positional + named
 
-    @mixedPosNamed
-      =
-      fn = (a, b:) { a + b }
+    @mixedPosNamed = () -->
+      fn = (a, b:) -> { a + b }
       result Integer = fn(3, b: 4)
       return :result
+    end@mixedPosNamed
 
-    @twoNamed
-      =
-      fn = (a:, b:) { a + b }
+    @twoNamed = () -->
+      fn = (a:, b:) -> { a + b }
       result Integer = fn(a: 10, b: 20)
       return :result
+    end@twoNamed
 
     \ positional
 
-    @twoPosUntyped
-      =
-      fn = (a, b) { a + b }
+    @twoPosUntyped = () -->
+      fn = (a, b) -> { a + b }
       result Integer = fn(3, 4)
       return :result
+    end@twoPosUntyped
 
-    @twoPosTyped
-      =
-      fn = (a Integer, b Integer) { a + b }
+    @twoPosTyped = () -->
+      fn = (a Integer, b Integer) -> { a + b }
       result Integer = fn(3, 4)
       return :result
+    end@twoPosTyped
 
     \ no params
 
-    @noParam
-      =
+    @noParam = () -->
       fn = { 42 }
       result Integer = fn()
       return :result
+    end@noParam
   `;
 
   it('(:name) ->  binds named field', async () => {
@@ -174,11 +174,11 @@ describe('function params — `:name` rejected, trailing colon accepted', () => 
   });
 
   it('a constructor param', () => {
-    expect(() => compileSource('C = *(:a Integer) { @x = () -> a }\n@go = () -> 1\n')).toThrow("Expected RPAREN, got SIGIL 'a'");
+    expect(() => compileSource('C = *(:a Integer) -> { @x = () -> a }\n@go = () -> 1\n')).toThrow("Expected RPAREN, got SIGIL 'a'");
   });
 
   it('a constructor ref param', () => {
-    expect(() => compileSource('C = *(:a *Integer) { @x = () -> a }\n@go = () -> 1\n')).toThrow("Expected RPAREN, got SIGIL 'a'");
+    expect(() => compileSource('C = *(:a *Integer) -> { @x = () -> a }\n@go = () -> 1\n')).toThrow("Expected RPAREN, got SIGIL 'a'");
   });
 
   it('(:a, :b) ->  prefix sigil fails', () => {
@@ -198,55 +198,55 @@ describe('function params — optional defaults', () => {
   const script = String.raw`
     \ positional default
 
-    @posDefault
-      =
-      fn = (a, b Integer = 10) { a + b }
+    @posDefault = () -->
+      fn = (a, b Integer = 10) -> { a + b }
       result Integer = fn(3)
       return :result
+    end@posDefault
 
-    @posDefaultProvided
-      =
-      fn = (a, b Integer = 10) { a + b }
+    @posDefaultProvided = () -->
+      fn = (a, b Integer = 10) -> { a + b }
       result Integer = fn(3, 5)
       return :result
+    end@posDefaultProvided
 
     \ inferred default
 
-    @inferredDefault
-      =
-      fn = (a, b=100) { a + b }
+    @inferredDefault = () -->
+      fn = (a, b=100) -> { a + b }
       result Integer = fn(7)
       return :result
+    end@inferredDefault
 
     \ named default
 
-    @namedDefault
-      =
-      fn = (a: Integer, b: Integer = 50) { a + b }
+    @namedDefault = () -->
+      fn = (a: Integer, b: Integer = 50) -> { a + b }
       result Integer = fn(a: 3)
       return :result
+    end@namedDefault
 
-    @namedDefaultProvided
-      =
-      fn = (a: Integer, b: Integer = 50) { a + b }
+    @namedDefaultProvided = () -->
+      fn = (a: Integer, b: Integer = 50) -> { a + b }
       result Integer = fn(a: 3, b: 7)
       return :result
+    end@namedDefaultProvided
 
     \ mixed positional + named default
 
-    @mixedDefault
-      =
-      fn = (a, b: Integer = 20) { a + b }
+    @mixedDefault = () -->
+      fn = (a, b: Integer = 20) -> { a + b }
       result Integer = fn(5)
       return :result
+    end@mixedDefault
 
     \ string default
 
-    @stringDefault
-      =
-      fn = (a: Text, b: Text = "world") { a + " " + b }
+    @stringDefault = () -->
+      fn = (a: Text, b: Text = "world") -> { a + " " + b }
       result Text = fn(a: "hello")
       return :result
+    end@stringDefault
   `;
 
   it('positional default — omitted', async () => {
@@ -303,26 +303,26 @@ describe('function params — optional defaults', () => {
 // (notes/param-default-expressions-2026-11-10.md).
 describe('function params — expression defaults', () => {
   const script = `
-    double = (n Integer) { n * 2 }
+    double = (n Integer) -> { n * 2 }
 
-    @sum = (a Integer, b Integer = 1 + 2) { a + b }
-    @fromEarlier = (a Integer, b Integer = a * 2) { a + b }
-    @fromLater = (a Integer = b + 1, b: Integer = 10) { a + b }
-    @fromFile = (a Integer, b Integer = double(a)) { a + b }
-    @negative = (b: Integer = -1) { b }
-    @literals = (a Integer = 5, b: Integer = 10) { a + b }
+    @sum = (a Integer, b Integer = 1 + 2) -> { a + b }
+    @fromEarlier = (a Integer, b Integer = a * 2) -> { a + b }
+    @fromLater = (a Integer = b + 1, b: Integer = 10) -> { a + b }
+    @fromFile = (a Integer, b Integer = double(a)) -> { a + b }
+    @negative = (b: Integer = -1) -> { b }
+    @literals = (a Integer = 5, b: Integer = 10) -> { a + b }
 
-    @local
-      =
-      fn = (a Integer, b Integer = a + 100) { a + b }
+    @local = () -->
+      fn = (a Integer, b Integer = a + 100) -> { a + b }
       result Integer = fn(3)
       return :result
+    end@local
 
-    @localLater
-      =
-      fn = (a Integer = b + 1, b: Integer = 10) { a + b }
+    @localLater = () -->
+      fn = (a Integer = b + 1, b: Integer = 10) -> { a + b }
       result Integer = fn(b: 4)
       return :result
+    end@localLater
   `;
 
   it('an omitted arg takes the expression', async () => {
@@ -383,10 +383,10 @@ describe('function params — expression defaults', () => {
   ));
 
   it('an untyped param with an expression default is an error', () => {
-    expect(() => compileSource('@f = (a Integer, b = a + 1) { a + b }')).toThrow(/Param 'b': a default that isn't a literal needs a type/);
+    expect(() => compileSource('@f = (a Integer, b = a + 1) -> { a + b }')).toThrow(/Param 'b': a default that isn't a literal needs a type/);
   });
 
   it('defaults that name each other are an error', () => {
-    expect(() => compileSource('@f = (a Integer = b, b Integer = a) { a + b }')).toThrow(/Param defaults form a cycle: a → b → a/);
+    expect(() => compileSource('@f = (a Integer = b, b Integer = a) -> { a + b }')).toThrow(/Param defaults form a cycle: a → b → a/);
   });
 });

@@ -9,141 +9,141 @@ describe('function return — all forms', () => {
   const script = String.raw`
     \ implicit (curly body — last expression is value)
 
-    @implicitSimple
-      =
-      fn = (a) { a + 1 }
+    @implicitSimple = () -->
+      fn = (a) -> { a + 1 }
       result Integer = fn(5)
       return :result
+    end@implicitSimple
 
-    @implicitAssign
-      =
-      fn = (a) {
+    @implicitAssign = () -->
+      fn = (a) -> {
         x = a * 2
         x + 1
       }
       result Integer = fn(4)
       return :result
+    end@implicitAssign
 
     \ explicit positional — ->(x as Integer)
 
-    @explicitPos
-      =
-      fn = (a) {
+    @explicitPos = () -->
+      fn = (a) -> {
         x = a + 1
         return (x as Integer)
       }
       result Integer = fn(5)
       return :result
+    end@explicitPos
 
-    @explicitMultiPos
-      =
-      fn = (a, b) {
+    @explicitMultiPos = () -->
+      fn = (a, b) -> {
         return (a as Integer, b as Integer)
       }
       x, y = fn(3, 4)
       return :x, :y
+    end@explicitMultiPos
 
     \ explicit named — ->(:x), ->(result: expr)
 
-    @explicitNamed
-      =
-      fn = (a) {
+    @explicitNamed = () -->
+      fn = (a) -> {
         x = a + 1
         return (:x)
       }
       x: n = fn(5)
       return x: n
+    end@explicitNamed
 
-    @explicitNamedExpr
-      =
-      fn = (a) {
+    @explicitNamedExpr = () -->
+      fn = (a) -> {
         return (result: (a + 1) as Integer)
       }
       :result Integer = fn(5)
       return :result
+    end@explicitNamedExpr
 
-    @multiNamedParen
-      =
-      fn = (a, b) {
+    @multiNamedParen = () -->
+      fn = (a, b) -> {
         return (:a, :b)
       }
       :a, :b = fn(10, 20)
       return :a, :b
+    end@multiNamedParen
 
     \ early exit (dead code after return)
 
-    @earlyExit
-      =
-      fn = (a) {
+    @earlyExit = () -->
+      fn = (a) -> {
         return (a as Integer)
         a + 999
       }
       result Integer = fn(5)
       return :result
+    end@earlyExit
 
     \ no-paren explicit (same-line shorthand)
 
-    @noParenBare
-      =
-      fn = (a) {
+    @noParenBare = () -->
+      fn = (a) -> {
         return a
       }
       result Integer = fn(42)
       return :result
+    end@noParenBare
 
-    @noParenTwo
-      =
-      fn = (a, b) {
+    @noParenTwo = () -->
+      fn = (a, b) -> {
         return a, b
       }
       x, y = fn(3, 4)
       return :x, :y
+    end@noParenTwo
 
-    @noParenSigil
-      =
-      fn = (a) {
+    @noParenSigil = () -->
+      fn = (a) -> {
         return :a
       }
       :a = fn(99)
       return :a
+    end@noParenSigil
 
-    @noParenKeyVal
-      =
-      fn = (a) {
+    @noParenKeyVal = () -->
+      fn = (a) -> {
         return result: a
       }
       :result Integer = fn(7)
       return :result
+    end@noParenKeyVal
 
-    @noParenTyped
-      =
-      fn = (a) {
+    @noParenTyped = () -->
+      fn = (a) -> {
         return a as Integer
       }
       result Integer = fn(13)
       return :result
+    end@noParenTyped
 
     \ string and boolean literal returns
 
-    @stringReturn
-      =
-      fn = (a) { return "hello" as Text }
+    @stringReturn = () -->
+      fn = (a) -> { return "hello" as Text }
       result Text = fn(0)
       return :result
+    end@stringReturn
 
-    @boolReturn
-      =
-      fn = (a) { return true as Boolean }
+    @boolReturn = () -->
+      fn = (a) -> { return true as Boolean }
       result Boolean = fn(0)
       return :result
+    end@boolReturn
 
     \ arity error
 
-    @arityError
-      =
-      fn = (x) { return (x as Integer, x as Integer) }
+    @arityError = () -->
+      fn = (x) -> { return (x as Integer, x as Integer) }
       a Integer = fn(5)
       return result: a
+    end@arityError
   `;
 
   it('{ expr } — implicit return of final expression', async () => {
@@ -267,8 +267,8 @@ describe('function return — all forms', () => {
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe('a bare `->` is not a statement', () => {
-  it('`fn = () { -> val }` is a parse error (braced body)', () => {
-    expect(() => extract(`@go = {\n  fn = () { -> val: 1 }\n  return r: 1\n}\n`)).toThrow();
+  it('`fn = () -> { -> val }` is a parse error (braced body)', () => {
+    expect(() => extract(`@go = {\n  fn = () -> { -> val: 1 }\n  return r: 1\n}\n`)).toThrow();
   });
 
   it('a braced handler body with a bare `->` is a parse error', () => {
@@ -277,8 +277,21 @@ describe('a bare `->` is not a statement', () => {
   });
 
   it('a bare `->` after another statement in a lineal body is a parse error', () => {
-    expect(() => extract(`@go\n  =\n  =\n  y Integer = 1\n  -> result: y\n`)).toThrow();
-    expect(() => extract(`@go\n  =\n  =\n  y Integer = 1\n  return result: y\n`)).not.toThrow();
+    expect(() => extract(`
+      @go = () -->
+        y Integer = 1
+        -> result: y
+      end@go
+    `)).toThrow();
+  });
+
+  it('`return` after another statement in a lineal body', () => {
+    expect(() => extract(`
+      @go = () -->
+        y Integer = 1
+        return result: y
+      end@go
+    `)).not.toThrow();
   });
 
   it('`->` still opens a lambda / one-liner body (unchanged)', () => {

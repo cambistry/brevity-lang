@@ -15,12 +15,12 @@ describe('a, @a and #a are different names — compile time', () => {
   });
 
   it('a tag names the class it spells', () => {
-    expect(() => compileSource('@Box = *(value: Integer) {\n  @get = () -> value\n}\n@f = {\n  b = <Box value={42} />\n  return 1\n}\n'))
+    expect(() => compileSource('@Box = *(value: Integer) -> {\n  @get = () -> value\n}\n@f = {\n  b = <Box value={42} />\n  return 1\n}\n'))
       .toThrow("'Box' isn't in scope — the public class is '@Box' (line 5)");
   });
 
   it('a tag with @ names the public class, as @Box(…) does', () => {
-    expect(() => compileSource('Box = *(value: Integer) {\n  @get = () -> value\n}\n@f = {\n  b = <@Box value={42} />\n  return 1\n}\n'))
+    expect(() => compileSource('Box = *(value: Integer) -> {\n  @get = () -> value\n}\n@f = {\n  b = <@Box value={42} />\n  return 1\n}\n'))
       .toThrow("'@Box' is not defined (line 5)");
   });
 

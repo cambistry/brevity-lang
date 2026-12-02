@@ -37,7 +37,7 @@ describe('extract — params rendering', () => {
     const { interface: iface } = extract(`
       use DB = "/db" as { lookup (key: Text) -> (value: Text) }
 
-      @go = (key: Text) {
+      @go = (key: Text) -> {
         :value Text = DB.lookup(:key)
         return :value
       }
@@ -72,9 +72,9 @@ describe('extract — params rendering', () => {
 
   it('named scalar param renders as "name": Type', () => {
     const { interface: iface } = extract(`
-      *
+      *(
         value: Integer
-      *
+      ) -->
       @get = () -> value
     `);
     expect(iface.params).toBe('(\n  "value": Integer\n)');
@@ -82,10 +82,10 @@ describe('extract — params rendering', () => {
 
   it('multiple named scalar params render in order', () => {
     const { interface: iface } = extract(`
-      *
+      *(
         name: Text
         count: Integer
-      *
+      ) -->
       @greet = () -> greeting: name as Text
     `);
     expect(iface.params).toBe('(\n  "name": Text\n  "count": Integer\n)');
@@ -93,20 +93,20 @@ describe('extract — params rendering', () => {
 
   it('positional scalar param renders as bare Type (binding name dropped)', () => {
     const { interface: iface } = extract(`
-      *
+      *(
         t Text
         n Integer
-      *
+      ) -->
     `);
     expect(iface.params).toBe('(\n  Text\n  Integer\n)');
   });
 
   it('mixed positional and named scalar params preserve order', () => {
     const { interface: iface } = extract(`
-      *
+      *(
         t Text
         limit: Integer
-      *
+      ) -->
     `);
     expect(iface.params).toBe('(\n  Text\n  "limit": Integer\n)');
   });
@@ -138,9 +138,9 @@ describe('extract — params rendering', () => {
 
   it('a renamed named param surfaces its key, not its local', () => {
     const { interface: iface } = extract(`
-      *
+      *(
         limit: n Integer
-      *
+      ) -->
       @get = () -> n
     `);
     expect(iface.params).toBe('(\n  "limit": Integer\n)');
@@ -169,7 +169,7 @@ describe('extract — basic (continued)', () => {
 
   it('class appears in interface', () => {
     const { interface: iface } = extract(`
-      @Box = *(value: Integer) {
+      @Box = *(value: Integer) -> {
         @get = () -> value
       }
     `);
@@ -183,12 +183,12 @@ describe('extract — no validation', () => {
   it('succeeds without remote interfaces (compile would need them)', () => {
     expect(() => extract(`
       use Remote
-      @fetch
-        =
+      @fetch = (
         url: Text
-        =
+      ) -->
         :response = Remote.get(:url)
         return :response as Text
+      end@fetch
     `)).not.toThrow();
   });
 });
@@ -198,22 +198,22 @@ describe('extract — no validation', () => {
 describe('extract + compile — round-trip', () => {
   it('extract interface from A, feed into compile of B', () => {
     const { interface: ifaceA } = extract(`
-      @get
-        =
+      @get = (
         url: Text
-        =
+      ) -->
         return response: "hello"
+      end@get
     `);
 
     const { ast } = extract(`
       use Remote
 
-      @fetch
-        =
+      @fetch = (
         url: Text
-        =
+      ) -->
         :response = Remote.get(:url)
         return :response as Text
+      end@fetch
     `);
 
     expect(() => compile(ast, { remotes: [{ path: 'Remote', service: ifaceA.service }] })).not.toThrow();
@@ -238,12 +238,12 @@ describe('extract + compile — round-trip', () => {
 describe('extract + compile — optional args round-trip', () => {
   it('consumer can call with fewer args when interface shows ?', () => {
     const { interface: ifaceA } = extract(`
-      @greet
-        =
+      @greet = (
         name: Text
         greeting: Text = "hello"
-        =
+      ) -->
         return result: (name + " " + greeting)
+      end@greet
     `);
 
     // `greeting` is optional
@@ -252,10 +252,10 @@ describe('extract + compile — optional args round-trip', () => {
     const { ast } = extract(`
       use Greeter
 
-      @go
-        =
+      @go = () -->
         :result = Greeter.greet(name: "world")
         return :result as Text
+      end@go
     `);
 
     // Should compile without error — greeting is optional in the interface
@@ -264,21 +264,21 @@ describe('extract + compile — optional args round-trip', () => {
 
   it('consumer can call with all args when interface shows ?', () => {
     const { interface: ifaceA } = extract(`
-      @add
-        =
+      @add = (
         a Integer
         b Integer = 0
-        =
+      ) -->
         return (a + b)
+      end@add
     `);
 
     const { ast } = extract(`
       use Math
 
-      @go
-        =
+      @go = () -->
         result Integer = Math.add(1, 2)
         return :result
+      end@go
     `);
 
     expect(() => compile(ast, { remotes: [{ path: 'Math', service: ifaceA.service }] })).not.toThrow();
@@ -286,7 +286,7 @@ describe('extract + compile — optional args round-trip', () => {
 
   it('class with optional param in interface', () => {
     const { interface: ifaceA } = extract(`
-      @Counter = *(start Integer = 0) {
+      @Counter = *(start Integer = 0) -> {
         @get = () -> value: start
       }
     `);
@@ -299,10 +299,10 @@ describe('extract + compile — optional args round-trip', () => {
 
 describe('params document — read back as constructor params', () => {
   const remote = extract(`
-    *
+    *(
       t Text
       limit: Integer
-    *
+    ) -->
   `).interface;
   const remotes = [{ path: './svc', params: remote.params, service: remote.service }];
 

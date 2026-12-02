@@ -2,12 +2,12 @@ import { expectBehavior } from '../helpers.js';
 
 describe('restructure', () => {
   const script = `
-    @echo2
-      =
+    @echo2 = (
       x: Integer
-      =
+    ) -->
       a Integer = x
       return (:a)
+    end@echo2
   `;
 
   it('local var assignment and restructure — a = x, ->(:a)', async () => {

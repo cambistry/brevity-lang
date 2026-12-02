@@ -2,23 +2,23 @@ import { expectBehavior } from '../helpers.js';
 
 describe('Runtime errors', () => {
   const script = `
-    @arityMismatch
-      =
+    @arityMismatch = () -->
       nums List[Integer] = [1, 2, 3]
       [a Integer, b Integer] = nums
       return result: 0
+    end@arityMismatch
 
-    @emptyHead
-      =
+    @emptyHead = () -->
       nums List[Integer] = []
       [h Integer] = nums
       return result: h
+    end@emptyHead
 
-    @tooShort
-      =
+    @tooShort = () -->
       nums List[Integer] = [1]
       [a Integer, b Integer] = nums
       return result: 0
+    end@tooShort
   `;
 
   it('list arity mismatch — [a, b] = [1, 2, 3] without discard', async () => {

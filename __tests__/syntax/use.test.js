@@ -35,10 +35,9 @@ const script = `
     return x + y
   }
 
-  new =
-  *
+  new = *(
     seed Integer
-  *
+  ) -->
   @ask = {
     n Integer = Svc.n()
     return n + seed
@@ -378,7 +377,7 @@ describe('use — in inner scopes, the entry is the file\'s', () => {
 
   it('in a class body', () => {
     expect(extract(`
-      C = *(n Integer) {
+      C = *(n Integer) -> {
         use document
         @get = () -> n
       }
@@ -396,7 +395,7 @@ describe('use — in inner scopes, the entry is the file\'s', () => {
 
   it('in a conditional', () => {
     expect(extract(`
-      @get = (n Integer) {
+      @get = (n Integer) -> {
         if n > 0 {
           use document
         }
@@ -407,10 +406,9 @@ describe('use — in inner scopes, the entry is the file\'s', () => {
 
   it('in a `new =` constructor body', () => {
     expect(extract(`
-      new =
-      *
+      new = *(
         seed Integer
-      *
+      ) -->
       use document
       @n = () -> seed
     `).ast.dependencies.map(d => d.path)).toEqual(['document']);
@@ -486,10 +484,10 @@ describe('use — errors', () => {
 
   it('a dependency entry in a factory\'s params', () => {
     expect(() => compileSource(`
-      *
+      *(
         n Integer
         "./svc": Svc
-      *
+      ) -->
       @get = () -> n
     `)).toThrow(`A '*' file header is a factory's params and takes no DI ('"./svc"') — declare DI with 'use' in the constructor body`);
   });

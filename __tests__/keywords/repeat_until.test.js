@@ -2,37 +2,37 @@ import { expectBehavior, compileSource } from '../helpers.js';
 
 describe('repeat until', () => {
   const script = `
-    @blockBody
-      =
+    @blockBody = () -->
       x *Integer = 5
       repeat until x <= 0 {
         x <- x - 1
       }
       return :x
+    end@blockBody
 
-    @singleLine
-      =
+    @singleLine = () -->
       x *Integer = 3
       repeat until x <= 0 x <- x - 1
       return :x
+    end@singleLine
 
-    @parenCondition
-      =
+    @parenCondition = () -->
       x *Integer = 4
       repeat until (x <= 0) {
         x <- x - 1
       }
       return :x
+    end@parenCondition
 
-    @accumulator
-      =
+    @accumulator = (
       limit Integer
-      =
+    ) -->
       x *Integer = 0
       repeat until x >= limit {
         x <- x + 1
       }
       return :x
+    end@accumulator
   `;
 
   it('block body — repeat until x <= 0', async () => {
@@ -60,20 +60,19 @@ describe('repeat until — tail repeat in a `!` function → self', () => {
   const script = `
     x *Integer = 0
 
-    @publicTailBlock!
-      =
+    @publicTailBlock! = () -->
       x <- 3
       repeat until x <= 0 {
         x <- x - 1
       }
+    end@publicTailBlock!
 
-    @publicTailSingleLine!
-      =
+    @publicTailSingleLine! = () -->
       x <- 3
       repeat until x <= 0 x <- x - 1
+    end@publicTailSingleLine!
 
-    @callPrivateTailLambda!
-      =
+    @callPrivateTailLambda! = () -->
       x <- 3
       fn! = {
         repeat until x <= 0 {
@@ -82,6 +81,7 @@ describe('repeat until — tail repeat in a `!` function → self', () => {
       }
       fn!()
       return ack: "ok"
+    end@callPrivateTailLambda!
   `;
 
   it('public handler, tail repeat block — returns self', async () => {
@@ -104,27 +104,26 @@ describe('repeat until — tail repeat in a `!` function → self', () => {
 describe('repeat until — compile errors (repeat is non-assignable)', () => {
   it('cannot bind a `repeat until` to a name', () => {
     expect(() => compileSource(`
-      @test
-        =
+      @test = () -->
         x *Integer = 5
         y = repeat until x <= 0 { x <- x - 1 }
         return :y
+      end@test
     `)).toThrow(/repeat|unexpected.*expression/i);
   });
 
   it('cannot use a `repeat until` as a reply field value', () => {
     expect(() => compileSource(`
-      @test
-        =
+      @test = () -->
         x *Integer = 5
         return result: (repeat until x <= 0 { x <- x - 1 })
+      end@test
     `)).toThrow(/repeat|unexpected.*expression/i);
   });
 
   it('cannot bind the result of a tail-repeat-until lambda (void)', () => {
     expect(() => compileSource(`
-      @test
-        =
+      @test = () -->
         x *Integer = 5
         fn! = {
           repeat until x <= 0 {
@@ -133,6 +132,7 @@ describe('repeat until — compile errors (repeat is non-assignable)', () => {
         }
         result = fn!()
         return :result
+      end@test
     `)).toThrow(/cannot.*bind|unassignable|\(\)/i);
   });
 });

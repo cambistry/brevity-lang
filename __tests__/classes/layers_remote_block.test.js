@@ -37,7 +37,7 @@ const DOC = {
 
 const child = `
   use :T = "svc"
-  @U = T ^ *(k Integer) {
+  @U = T ^ *(k Integer) -> {
     super(n: k)
     step = () -> 10
   }
@@ -72,7 +72,7 @@ describe('the child of a parent class with a block, in another file', () => {
 });
 
 const parent = `
-  @T = *(@n: Integer) {
+  @T = *(@n: Integer) -> {
     count *Integer = n
     step = () -> 1
     @get = { x Integer = count + step(); return x }

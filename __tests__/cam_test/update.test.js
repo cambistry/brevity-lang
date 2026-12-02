@@ -32,13 +32,13 @@ describe('test.update — mixed positional + named args', () => {
       p *Integer = 0
       label *Text = ""
 
-      update
-        =
+      update = (
         val Integer
         label: l Text
-        =
+      ) -->
         p <- val
         label <- l
+      end#update
 
       @getP = () -> :p
       @getLabel = () -> :label
@@ -68,20 +68,18 @@ const countScript = `
 
     @get = () -> :count
 
-    Person =
-      *
+    Person = *() -->
       name *Text = "anonymous"
       update = (name: n Text) ->  name <- n
       @get = () -> name: name
-      .
     end#Person
 
-    @updateAndGet
-      =
+    @updateAndGet = () -->
       p = *Person()
       p <| name: "Alice"
       :name Text = p.get()
       return :name
+    end@updateAndGet
 `;
 
 describe('test.update — then mutate with public function', () => {

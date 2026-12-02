@@ -24,56 +24,56 @@ describe('public params — runtime', () => {
     \ @params — lineal form
     \ no params
 
-    @noParams
-      =
+    @noParams = () -->
       return answer: "world"
+    end@noParams
 
     \ single param
 
-    @singleParam
-      =
+    @singleParam = (
       n: Integer
-      =
+    ) -->
       return :n
+    end@singleParam
 
     \ two params
 
-    @twoParams
-      =
+    @twoParams = (
       a: Integer
       b: Integer
-      =
+    ) -->
       return sum: (a + b)
+    end@twoParams
 
     \ key-mapped
 
-    @keyMappedOpen
-      =
+    @keyMappedOpen = (
       a: x Integer
-      =
+    ) -->
       return x
+    end@keyMappedOpen
     \ mixed positional + named
 
-    @mixedOpen
-      =
+    @mixedOpen = (
       n Integer
       m: Integer
-      =
+    ) -->
       return sum: (n + m)
+    end@mixedOpen
 
     \ multiple functions don't bleed
 
-    @foo
-      =
+    @foo = (
       x: Integer
-      =
+    ) -->
       return :x
+    end@foo
 
-    @bar
-      =
+    @bar = (
       y: Integer
-      =
+    ) -->
       return :y
+    end@bar
 
     \ @params — optional args — delimited (pipe)
     @posOpt = (a Integer, b Integer = 0) -> sum: (a + b)
@@ -83,19 +83,19 @@ describe('public params — runtime', () => {
     @mixedOpt = (a Integer, b: Integer = 50) -> sum: (a + b)
 
     \ @params — optional args — lineal form
-    @posOptOpen
-      =
+    @posOptOpen = (
       a Integer
       b Integer = 0
-      =
+    ) -->
       return sum: (a + b)
+    end@posOptOpen
 
-    @namedOptOpen
-      =
+    @namedOptOpen = (
       a: Integer
       b: Integer = 99
-      =
+    ) -->
       return sum: (a + b)
+    end@namedOptOpen
   `;
 
   // ═══════════════════════════════════════════════════════════════════════════════
@@ -145,7 +145,7 @@ describe('public params — runtime', () => {
   });
 
   // ═══════════════════════════════════════════════════════════════════════════════
-  // Lineal param form — @name\n=\nparam\nparam\n=\nbody
+  // Params one per line — @name = (\n param\n param\n) -->\n body\n end@name
   // ═══════════════════════════════════════════════════════════════════════════════
 
   it('@params — lineal form — no params — = opens body directly', async () => {
@@ -284,12 +284,12 @@ describe('@params — compile errors', () => {
 
   it('a comment inside lineal params is ignored', () => {
     expect(() => compileSource(String.raw`
-      @go
-        =
+      @go = (
         n: Integer
         \ end params
-        =
+      ) -->
         return :n
+      end@go
     `)).not.toThrow();
   });
 });

@@ -6,20 +6,20 @@ import { expectBehavior } from '../helpers.js';
 
 describe('reply forms', () => {
   const script = `
-    @inlineParen
-      =
+    @inlineParen = () -->
       return (answer: "world")
+    end@inlineParen
 
-    @openBody
-      =
+    @openBody = () -->
       return
         answer: "world"
+    end@openBody
 
-    @multilineParen
-      =
+    @multilineParen = () -->
       return (
         answer: "world"
       )
+    end@multilineParen
   `;
 
   it('->(answer: "world" as Text) — inline parens', async () => {
@@ -50,30 +50,30 @@ describe('reply forms', () => {
 
 describe('multi-param forms', () => {
   const script = `
-    @inlineComma
-      =
+    @inlineComma = (
       a: Integer
       b: Integer
-      =
+    ) -->
       c Integer = a + b
       return (:c)
+    end@inlineComma
 
-    @sameLine
-      =
+    @sameLine = (
       a: Integer
       b: Integer
-      =
+    ) -->
       c Integer = a + b
       return :c
+    end@sameLine
 
-    @openForm
-      =
+    @openForm = (
       a: Integer
       b: Integer
-      =
+    ) -->
       c Integer = a + b
       return
         :c
+    end@openForm
   `;
 
   it('explicit inline with commas', async () => {

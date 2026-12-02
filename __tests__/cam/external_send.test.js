@@ -7,18 +7,18 @@ describe('external send', () => {
       get. (url: Text) => .
     }
 
-    @call_remote_fire.
-      =
+    @call_remote_fire. = (
       url: Text
-      =
+    ) -->
       Remote.get(:url)...
+    end@call_remote_fire
 
-    @call_remote_receive
-      =
+    @call_remote_receive = (
       url: Text
-      =
+    ) -->
       :response Text = Remote.get(:url)
       return :response
+    end@call_remote_receive
   `;
 
   it('fires outgoing message for DotCallExpr', async () => {

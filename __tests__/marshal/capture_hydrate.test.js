@@ -14,31 +14,31 @@ const source = `
 
     @inc! = { count <- count + 1; return :count }
 
-    @setLabel!
-      =
+    @setLabel! = (
       val: Text
-      =
+    ) -->
       label <- val
       return :val
+    end@setLabel!
 
-    @setScore!
-      =
+    @setScore! = (
       val: Integer
-      =
+    ) -->
       score <- val
       active <- true
       return :val
+    end@setScore!
 
-    @useDouble.
-      =
+    @useDouble. = () -->
       transform <- (x Integer) ->  x * 2 as Integer
+    end@useDouble
 
-    @apply
-      =
+    @apply = (
       n: Integer
-      =
+    ) -->
       result Integer = transform(n)
       return :result
+    end@apply
 `;
 
 describe('capture/hydrate round-trip — integer counter', () => {

@@ -7,12 +7,12 @@ const script = String.raw`
   @a *Integer = 3
   @twice = { @a * 2 }
   @bump! = { @a <- @a + 1 }
-  @set_if! = (b Boolean) {
+  @set_if! = (b Boolean) -> {
     if b { @a <- 9 }
   }
 
   @items *List[Integer] = []
-  @add! = (n Integer) { @items <- @items.append(n) }
+  @add! = (n Integer) -> { @items <- @items.append(n) }
 
   \ A private cell beside a published one of the same name
   b *Integer = 1
@@ -54,7 +54,7 @@ const script = String.raw`
   seen *Integer = 0
   c = C()
 
-  @watch. = { sub c.a, (v) { seen <- v } }
+  @watch. = { sub c.a, (v) -> { seen <- v } }
   @go! = {
     c.bump!()
     return seen
@@ -173,7 +173,7 @@ describe('checks', () => {
   it('a local or param of that name is fine', () => {
     expect(() => compileSource(`
       @a *Integer = 3
-      @f = (a Integer) { return a }
+      @f = (a Integer) -> { return a }
     `)).not.toThrow();
     expect(() => compileSource(`
       @a *Integer = 3
@@ -183,7 +183,7 @@ describe('checks', () => {
       }
     `)).not.toThrow();
     expect(() => compileSource(`
-      C = *(a: Integer) {
+      C = *(a: Integer) -> {
         @a *Integer = a
         @b = { return a }
       }
@@ -212,7 +212,7 @@ describe('checks', () => {
     `)).toThrow(/'@bump' writes/);
     expect(() => compileSource(`
       untracked @log *Text = ""
-      @note = (m Text) {
+      @note = (m Text) -> {
         @log <- @log + m
         return 1
       }

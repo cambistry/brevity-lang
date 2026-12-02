@@ -37,7 +37,7 @@ describe('a file actor that answers nothing', () => {
 
   it('a class', () => {
     expect(() => compileSource(`
-      *(t Text) { @get = () -> t }
+      *(t Text) -> { @get = () -> t }
     `)).not.toThrow();
   });
 });

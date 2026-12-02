@@ -23,7 +23,7 @@ const script = `
     return n
   }
   @local = {
-    f = (k Integer) {
+    f = (k Integer) -> {
       n Integer = Svc.one()
       return n + k
     }
@@ -32,13 +32,13 @@ const script = `
   }
   @over = {
     nums List[Integer] = [1]
-    xs List[Integer] = over(nums) (item Integer) {
+    xs List[Integer] = over(nums) (item Integer) -> {
       n Integer = Svc.one()
       n + item
     }
     return xs
   }
-  @branch = (c Boolean) {
+  @branch = (c Boolean) -> {
     a Integer = Svc.one()
     if c {
       b Integer = Svc.one()
@@ -56,7 +56,7 @@ const script = `
     n Integer = q.ask()
     return n
   }
-  @watch. = { sub Svc.val, (v) { } }
+  @watch. = { sub Svc.val, (v) -> { } }
   @put. = { Svc.val <- 3 }
 `;
 

@@ -10,16 +10,16 @@ describe('and, or, not', () => {
       return true
     }
 
-    @both = (a Boolean, b Boolean) { return a and b }
-    @either = (a Boolean, b Boolean) { return a or b }
-    @neg = (a Boolean) { return not a }
-    @mixed = (a Boolean, b Boolean, c Boolean) { return a or b and c }
-    @notEquals = (k Integer) { return not k == 1 }
-    @inRange = (k Integer) {
+    @both = (a Boolean, b Boolean) -> { return a and b }
+    @either = (a Boolean, b Boolean) -> { return a or b }
+    @neg = (a Boolean) -> { return not a }
+    @mixed = (a Boolean, b Boolean, c Boolean) -> { return a or b and c }
+    @notEquals = (k Integer) -> { return not k == 1 }
+    @inRange = (k Integer) -> {
       if k > 0 and k < 10 { return true }
       return false
     }
-    @short! = (a Boolean) {
+    @short! = (a Boolean) -> {
       x Boolean = a and bump!()
       y Boolean = not a or bump!()
       return n
@@ -91,19 +91,19 @@ describe('and, or, not', () => {
 describe('and, or, not — compile errors', () => {
   it('an operand that isn\'t a Boolean', () => {
     expect(() => compileSource(`
-      @f = (k Integer) { return k and true }
+      @f = (k Integer) -> { return k and true }
     `)).toThrow("'and' takes Booleans: this operand is 'Integer'");
   });
 
   it('not on a Text', () => {
     expect(() => compileSource(`
-      @f = (t Text) { return not t }
+      @f = (t Text) -> { return not t }
     `)).toThrow("'not' takes Booleans: this operand is 'Text'");
   });
 
   it('a keyword is not a name', () => {
     expect(() => compileSource(`
-      @f = () {
+      @f = () -> {
         or Integer = 1
         return or
       }

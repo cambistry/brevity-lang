@@ -7,8 +7,8 @@ import { expectBehavior, compileSource } from '../helpers.js';
 
 describe('a function reads its request\'s from', () => {
   const script = `
-    who = ()(:from) { return from }
-    @ask = (kind Text)(:from) { return kind + " from " + from }
+    who = ()(:from) -> { return from }
+    @ask = (kind Text)(:from) -> { return kind + " from " + from }
     @named = ()(from: f) -> f
     @local = {
       x Text = who()
@@ -26,8 +26,8 @@ describe('a function reads its request\'s from', () => {
     }
     Box = *{
       @tell = { x Text = who2(); return x }
-      who2 = ()(:from) { return from }
-      @asked = ()(:from) { return from }
+      who2 = ()(:from) -> { return from }
+      @asked = ()(:from) -> { return from }
     }
     @askInstance = {
       b = Box()
@@ -93,7 +93,7 @@ describe('a function reads its request\'s from', () => {
 
 describe('a constructor reads its $new\'s from', () => {
   const script = `
-    @Box = *(value Integer)(:from) {
+    @Box = *(value Integer)(:from) -> {
       maker Text = from
       @maker = { return maker }
     }
@@ -123,18 +123,18 @@ describe('a constructor reads its $new\'s from', () => {
 
 describe('a function reads its request\'s from — compile errors', () => {
   it('a field other than from', () => {
-    expect(() => compileSource('@f = (k Text)(:to) { return k }\n')).toThrow("'to' in the group after a function's params: it binds fields of the function's request, and the one it reads is 'from': write '(:from)' or '(from: name)'");
+    expect(() => compileSource('@f = (k Text)(:to) -> { return k }\n')).toThrow("'to' in the group after a function's params: it binds fields of the function's request, and the one it reads is 'from': write '(:from)' or '(from: name)'");
   });
 
   it('a bare name', () => {
-    expect(() => compileSource('@f = (k Text)(msg) { return k }\n')).toThrow("The group after a function's params binds fields of the function's request, and the one it reads is 'from': write '(:from)' or '(from: name)'");
+    expect(() => compileSource('@f = (k Text)(msg) -> { return k }\n')).toThrow("The group after a function's params binds fields of the function's request, and the one it reads is 'from': write '(:from)' or '(from: name)'");
   });
 
   it('a param and the request field under one name', () => {
-    expect(() => compileSource('@f = (from Text)(:from) { return from }\n')).toThrow("'from' is a param and the request's 'from': name one of them differently");
+    expect(() => compileSource('@f = (from Text)(:from) -> { return from }\n')).toThrow("'from' is a param and the request's 'from': name one of them differently");
   });
 
   it('it is not an arg: a call passes the params only', () => {
-    expect(() => compileSource('who = (a Text)(:from) { return from }\n@g = { x Text = who("a", "c"); return x }\n')).toThrow("'who()' call doesn't match any function signature: <Text>. Got 2 positional.");
+    expect(() => compileSource('who = (a Text)(:from) -> { return from }\n@g = { x Text = who("a", "c"); return x }\n')).toThrow("'who()' call doesn't match any function signature: <Text>. Got 2 positional.");
   });
 });

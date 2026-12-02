@@ -24,7 +24,7 @@ describe('class interface — basic', () => {
 
   it('single named param', () => {
     const { interface: iface } = extract(`
-      @Document = *(content: Text) {
+      @Document = *(content: Text) -> {
         @body = () -> content as Text
       }
     `);
@@ -40,7 +40,7 @@ describe('class interface — basic', () => {
 
   it('single positional param', () => {
     const { interface: iface } = extract(`
-      @Wrapper = *(n Integer) {
+      @Wrapper = *(n Integer) -> {
         @get = () -> value: n as Integer
       }
     `);
@@ -56,7 +56,7 @@ describe('class interface — basic', () => {
 
   it('multiple params', () => {
     const { interface: iface } = extract(`
-      @Pair = *(a Integer, b Integer) {
+      @Pair = *(a Integer, b Integer) -> {
         @sum = () -> total: (a + b) as Integer
       }
     `);
@@ -76,7 +76,7 @@ describe('class interface — basic', () => {
 describe('class interface — actor methods', () => {
   it('method with args', () => {
     const { interface: iface } = extract(`
-      @Search = *(corpus: Text) {
+      @Search = *(corpus: Text) -> {
         @find = (query: Text) -> result: "found"
       }
     `);
@@ -95,7 +95,7 @@ describe('class interface — actor methods', () => {
   it('silent method', () => {
     const { interface: iface } = extract(`
       @Logger = * {
-        @log. = (msg: Text) {}
+        @log. = (msg: Text) -> {}
       }
     `);
     expect(iface.service).toEqual(
@@ -110,7 +110,7 @@ describe('class interface — actor methods', () => {
 
   it('multiple methods in order', () => {
     const { interface: iface } = extract(`
-      @Document = *(content: Text) {
+      @Document = *(content: Text) -> {
         @title = () -> "untitled"
         @body = () -> content as Text
         @index_of = (match: Text) -> pos: 0 as Integer
@@ -134,7 +134,7 @@ describe('class interface — actor methods', () => {
 
   it('no-arg method returning inferred type from class param', () => {
     const { interface: iface } = extract(`
-      @Box = *(value: Integer) {
+      @Box = *(value: Integer) -> {
         @get = () -> value as Integer
       }
     `);
@@ -154,7 +154,7 @@ describe('class interface — actor methods', () => {
 describe('class interface — private methods excluded', () => {
   it('private method does not appear in actor interface', () => {
     const { interface: iface } = extract(`
-      @Document = *(content: Text) {
+      @Document = *(content: Text) -> {
         #helper = (t Text) -> r: t as Text
         @title = () -> #helper(content) as Text
       }
@@ -175,12 +175,12 @@ describe('class interface — private methods excluded', () => {
 describe('class interface — mixed with public functions', () => {
   it('class and public function in same file', () => {
     const { interface: iface } = extract(`
-      @Document = *(content: Text) {
+      @Document = *(content: Text) -> {
         @title = () -> "untitled"
         @body = () -> content as Text
         @index_of = (match: Text) -> pos: 0 as Integer
       }
-      @publish. = (doc: @Document) {}
+      @publish. = (doc: @Document) -> {}
     `);
     expect(iface.service).toEqual(
       {
@@ -202,7 +202,7 @@ describe('class interface — mixed with public functions', () => {
   it('public function before class', () => {
     const { interface: iface } = extract(`
       @ping = () -> 1
-      @Counter = *(start Integer) {
+      @Counter = *(start Integer) -> {
         @get = () -> value: start as Integer
       }
     `);
@@ -219,10 +219,10 @@ describe('class interface — mixed with public functions', () => {
 
   it('multiple classes', () => {
     const { interface: iface } = extract(`
-      @Point = *(x Integer, y Integer) {
+      @Point = *(x Integer, y Integer) -> {
         @sum = () -> total: (x + y) as Integer
       }
-      @Label = *(text: Text) {
+      @Label = *(text: Text) -> {
         @get = () -> text as Text
       }
     `);
@@ -245,7 +245,7 @@ describe('class interface — mixed with public functions', () => {
 
 describe('class interface — private classes excluded', () => {
   const { interface: iface } = extract(`
-    Helper = *(n Integer) {
+    Helper = *(n Integer) -> {
       @get = () -> value: n as Integer
       @use = () -> value: "shadowed"
       @count *Integer = 0
@@ -253,11 +253,11 @@ describe('class interface — private classes excluded', () => {
     @Shown = *{
       @show = () -> value: 1 as Integer
     }
-    @use
-      =
+    @use = () -->
       h = Helper(5)
       :value Integer = h.get()
       return :value as Integer
+    end@use
   `);
 
   it('leaves out a private class and its members, keeping public entries', () => {
@@ -278,7 +278,7 @@ describe('class interface — private classes excluded', () => {
 describe('class interface — optional params', () => {
   it('positional optional shows ? Type', () => {
     const { interface: iface } = extract(`
-      @Counter = *(start Integer = 0) {
+      @Counter = *(start Integer = 0) -> {
         @get = () -> value: start as Integer
       }
     `);
@@ -294,7 +294,7 @@ describe('class interface — optional params', () => {
 
   it('named optional shows ? name: Type', () => {
     const { interface: iface } = extract(`
-      @Config = *(label: Text = "default") {
+      @Config = *(label: Text = "default") -> {
         @get = () -> label as Text
       }
     `);
@@ -310,7 +310,7 @@ describe('class interface — optional params', () => {
 
   it('mixed required and optional params', () => {
     const { interface: iface } = extract(`
-      @Pair = *(a Integer, b Integer = 0) {
+      @Pair = *(a Integer, b Integer = 0) -> {
         @sum = () -> total: (a + b) as Integer
       }
     `);
@@ -326,7 +326,7 @@ describe('class interface — optional params', () => {
 
   it('inferred type from default shows in interface', () => {
     const { interface: iface } = extract(`
-      @Box = *(value=42) {
+      @Box = *(value=42) -> {
         @get = () -> value as Integer
       }
     `);
@@ -368,7 +368,7 @@ describe('class interface — optional params', () => {
 
   it('all-optional class params', () => {
     const { interface: iface } = extract(`
-      @Defaults = *(x=10, y=20) {
+      @Defaults = *(x=10, y=20) -> {
         @sum = () -> total: (x + y) as Integer
       }
     `);
@@ -398,7 +398,7 @@ describe('class interface — imported type address resolution', () => {
     const { interface: iface } = extract(`
       use Item = "/models/item"
 
-      @Wrapper = *(item: Item) {
+      @Wrapper = *(item: Item) -> {
         @get = () -> item as Item
       }
     `);
@@ -435,7 +435,7 @@ describe('class interface — imported type address resolution', () => {
       use Item = "/models/item"
 
       @Processor = * {
-        @handle. = (item: Item) {}
+        @handle. = (item: Item) -> {}
       }
     `);
     expect(iface.service).toEqual(
@@ -601,7 +601,7 @@ describe('class interface — a class named with `!`', () => {
       W! = *{
         @get = { return 1 }
       }
-      @go = (w W) { return 1 }
+      @go = (w W) -> { return 1 }
     `).interface.service).toEqual({ public: { go: [{ args: ['W'], re: ['Integer'], writes: false }] } });
   });
 
@@ -716,7 +716,7 @@ describe('class interface — return paths', () => {
     const expected = { public: { 'go!': [{ args: ['Boolean'], re: { '%or': [['Integer'], [':*']] }, writes: true }] } };
     expect(extract(`
       n *Integer = 0
-      @go! = (b Boolean) {
+      @go! = (b Boolean) -> {
         n <- 1
         if b { return 1 }
         return self
@@ -724,7 +724,7 @@ describe('class interface — return paths', () => {
     `).interface.service).toEqual(expected);
     expect(extract(`
       n *Integer = 0
-      @go! = (b Boolean) {
+      @go! = (b Boolean) -> {
         n <- 1
         if b { return self }
         return 1
@@ -735,7 +735,7 @@ describe('class interface — return paths', () => {
   it('reads back with both outcomes', () => {
     const [sig] = documentShape(extract(`
       n *Integer = 0
-      @go! = (b Boolean) {
+      @go! = (b Boolean) -> {
         n <- 1
         if b { return 1 }
         return self
@@ -750,7 +750,7 @@ describe('class interface — return paths', () => {
     const doc = extract(`
       @C = *{
         n *Integer = 0
-        @go! = (b Boolean) {
+        @go! = (b Boolean) -> {
           n <- 1
           if b { return 1 }
           return self
@@ -788,7 +788,7 @@ describe('class interface — return paths', () => {
   it('a value returned only from branches is shown', () => {
     const doc = extract(`
       n *Integer = 0
-      @go! = (b Boolean) {
+      @go! = (b Boolean) -> {
         n <- 1
         if b { return 1 } else { return 2 }
       }
@@ -800,7 +800,7 @@ describe('class interface — return paths', () => {
   it('a local in a branch gives the value its type', () => {
     expect(extract(`
       n *Integer = 0
-      @go! = (b Boolean) {
+      @go! = (b Boolean) -> {
         n <- 1
         if b {
           x = 1
@@ -818,7 +818,7 @@ describe('class interface — return paths', () => {
   it('self on every path is self, in branches too', () => {
     const doc = extract(`
       n *Integer = 0
-      @go! = (b Boolean) {
+      @go! = (b Boolean) -> {
         if b { n <- 1 } else { n <- 2 }
       }
     `).interface.service;
@@ -840,7 +840,7 @@ describe('class interface — return paths', () => {
 
   it('a read-only function can mix them as well', () => {
     expect(extract(`
-      @go = (b Boolean) {
+      @go = (b Boolean) -> {
         if b { return 1 }
         return self
       }
@@ -854,7 +854,7 @@ describe('class interface — return paths', () => {
   it('a silent function stays silent with an early exit', () => {
     expect(extract(`
       n *Integer = 0
-      @fire. = (b Boolean) {
+      @fire. = (b Boolean) -> {
         if b { return }
         n <- 1
       }
@@ -871,7 +871,7 @@ describe('class interface — return paths', () => {
 
   it('a function type can state both', () => {
     expect(extract(`
-      @go = (f () => (Integer) | self) { return 1 }
+      @go = (f () => (Integer) | self) -> { return 1 }
     `).interface.service).toEqual({
       public: {
         go: [
@@ -889,7 +889,7 @@ describe('class interface — return paths', () => {
 describe('class interface — a read-only tail `if`', () => {
   it('shows the value its branches end in', () => {
     const doc = extract(`
-      @f = (b Boolean) {
+      @f = (b Boolean) -> {
         if b { 1 } else { 2 }
       }
     `).interface.service;
@@ -899,7 +899,7 @@ describe('class interface — a read-only tail `if`', () => {
 
   it('through `else if`, with a local in a branch', () => {
     expect(extract(`
-      @f = (b Boolean) {
+      @f = (b Boolean) -> {
         if b {
           x = 1
           x
@@ -910,7 +910,7 @@ describe('class interface — a read-only tail `if`', () => {
 
   it('an `if` that isn\'t the tail returns nothing', () => {
     expect(extract(`
-      @f = (b Boolean) {
+      @f = (b Boolean) -> {
         if b { 1 } else { 2 }
         return "x"
       }
@@ -929,7 +929,7 @@ describe('class interface — chaining on a mixed return', () => {
   it('is an error locally', () => {
     expect(() => compileSource(`C = *{
       n *Integer = 0
-      @go! = (b Boolean) {
+      @go! = (b Boolean) -> {
         n <- 1
         if b { return 1 }
         return self

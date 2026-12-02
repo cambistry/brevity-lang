@@ -6,12 +6,10 @@ import { extract } from '../../index.js';
 //
 // A file-class header is the same as any class header without the `Name =`
 // prefix:
-//   *( deps ) { body }  |  *( deps ) -> { body }       — delimited header
-//   *\n entries\n *\n body                            — lineal header
-//   *\n body                                         — lineal, no entries
-// In the lineal forms each `*` is alone on its line (the closing `*` may be
-// followed by `{`); entries are one per line and use the same grammar as the
-// delimited header. The lineal body is the rest of the file.
+//   *( deps ) -> { body }                              — braced body
+//   *( deps ) -->                                      — lineal: the body is the rest of the file
+//   *{ body }                                          — no params
+// Entries may be one per line, inside the parens.
 //
 // The headerless file-class has no header, so it has no opener token; the
 // body begins directly. A leading `=`, `{`, or `->` at file start is a parse
@@ -19,9 +17,9 @@ import { extract } from '../../index.js';
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe('file-class header — delimited', () => {
-  it("*( deps ) { body } (delimited body)", () => {
+  it("*( deps ) -> { body } (delimited body)", () => {
     expect(() => compileSource(`
-      *( value: Integer ) {
+      *( value: Integer ) -> {
         @get = () -> value
       }
     `)).not.toThrow();
@@ -35,9 +33,9 @@ describe('file-class header — delimited', () => {
     `)).not.toThrow();
   });
 
-  it("*( deps ) { body }", () => {
+  it("*( deps ) -> { body }", () => {
     expect(() => compileSource(`
-      *( value: Integer ) { @get = () -> value }
+      *( value: Integer ) -> { @get = () -> value }
     `)).not.toThrow();
   });
 
@@ -46,7 +44,7 @@ describe('file-class header — delimited', () => {
       *(
         name: Text
         count: Integer
-      ) {
+      ) -> {
         @get = () -> name
       }
     `)).not.toThrow();
@@ -54,9 +52,9 @@ describe('file-class header — delimited', () => {
 });
 
 describe('file-class header — delimited, rejected forms', () => {
-  it('*( deps ) {body} followed by extra content after `}` is a parse error', () => {
+  it('*( deps ) -> {body} followed by extra content after `}` is a parse error', () => {
     expect(() => compileSource(`
-      *( value: Integer ) {
+      *( value: Integer ) -> {
         @get = () -> value
       }
       @stray = () -> 1
@@ -103,83 +101,50 @@ describe('file-class header — no-paren delimited forms', () => {
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// Lineal file-class headers
+// Lineal file-class headers: `-->`, the rest of the file the body
 // ═══════════════════════════════════════════════════════════════════════════════
 
-describe('file-class header — lineal forms', () => {
-  it('*\\n params\\n *\\n body (lineal header + lineal body)', () => {
+describe('file-class header — lineal', () => {
+  it('*( params ) --> runs to the end of the file', () => {
     expect(() => compileSource(`
-      *
-        value Integer
-      *
-        @get = () -> value
-    `)).not.toThrow();
-  });
-
-  it('*\\n params\\n * { body } (lineal header + delimited body)', () => {
-    expect(() => compileSource(`
-      *
-        value Integer
-      * {
-        @get = () -> value
-      }
-    `)).not.toThrow();
-  });
-
-  it('*\\n params\\n *\\n { body } (delimited body on the next line)', () => {
-    expect(() => compileSource(`
-      *
-        value Integer
-      *
-      {
-        @get = () -> value
-      }
-    `)).not.toThrow();
-  });
-
-  it('*\\n params\\n *\\n body (lineal header)', () => {
-    expect(() => compileSource(`
-      *
-        value Integer
-      *
+      *( value Integer ) -->
       @get = () -> value
+
+      @twice = () -> value * 2
     `)).not.toThrow();
   });
 
-  it('multiple params, one per line', () => {
+  it('params one per line', () => {
     expect(() => compileSource(`
-      *
+      *(
         name: Text
         count: Integer
-      *
+      ) -->
         @label = () -> line: name
     `)).not.toThrow();
   });
 
-  it('*\\n body (no entries)', () => {
+  it('*() --> (no params)', () => {
     expect(() => compileSource(`
-      *
+      *() -->
       @hello = () -> greeting: "hi"
     `)).not.toThrow();
   });
 
-  it('*\\n { body } (no entries, delimited body)', () => {
+  it('*() --> with nothing after it', () => {
     expect(() => compileSource(`
-      *
-      {
-        @hello = () -> greeting: "hi"
-      }
+      *() -->
     `)).not.toThrow();
   });
 
   it('dependency entries are refused: a factory takes no DI', () => {
     expect(() => compileSource(`
-      *
+      *(
         "/services/counter": Counter {
           get () -> (count: Integer)
         }
         base: Integer
-      *
+      ) -->
 
       @go = { :count Integer = Counter.get(); return :count }
     `)).toThrow(/A '\*' file header is a factory's params and takes no DI \('"\/services\/counter"'\)/);
@@ -187,50 +152,43 @@ describe('file-class header — lineal forms', () => {
 });
 
 describe('file-class header — lineal params land as file params', () => {
-  // The lineal and delimited headers must produce the same AST: scalar params
-  // are FileParam entries in `dependencies` (rendered in the params document),
+  // The lineal and braced headers must produce the same AST: scalar params
+  // are FileParam entries in \`dependencies\` (rendered in the params document),
   // not params on the file actor.
-  it('lineal and delimited headers yield identical dependencies', () => {
+  it('lineal and braced headers yield identical dependencies', () => {
     const lineal = extract(`
-      *
+      *(
         name: Text
         n Integer
-      *
+      ) -->
 
       @get = () -> name
     `);
-    const delimited = extract(`
-      *( name: Text, n Integer ) {
+    const braced = extract(`
+      *( name: Text, n Integer ) -> {
         @get = () -> name
       }
     `);
-    expect(lineal.ast.dependencies).toEqual(delimited.ast.dependencies);
-    expect(lineal.interface.params).toBe(delimited.interface.params);
+    expect(lineal.ast.dependencies).toEqual(braced.ast.dependencies);
+    expect(lineal.interface.params).toBe(braced.interface.params);
   });
 });
 
-describe('file-class header — lineal forms, rejected variants', () => {
-  it('*\\n decl (no closing `*`) parses as a no-entries header + body', () => {
-    // Without a closing `*`, the lines after the opening `*` are the body.
-    const { ast } = extract(`
-      *
-        value Integer
-    `);
-    expect(ast.dependencies).toEqual([]);
-  });
-
-  it('*\\n params\\n = (`=` closer) is a parse error', () => {
+describe('file-class header — rejected forms', () => {
+  it('a lone `*`, params, a lone `*` is no header', () => {
     expect(() => compileSource(`
       *
         value Integer
-      =
-        @get = () -> value
+      *
+      @get = () -> value
     `)).toThrow();
   });
 
-  it('* alone (empty body) compiles', () => {
+  it('*( params ) { body } takes an arrow', () => {
     expect(() => compileSource(`
-      *
-    `)).not.toThrow();
+      *( value Integer ) {
+        @get = () -> value
+      }
+    `)).toThrow("Expected '->' or '-->' after the params, got '{'");
   });
 });

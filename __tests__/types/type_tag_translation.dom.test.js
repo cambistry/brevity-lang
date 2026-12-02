@@ -20,12 +20,12 @@ async function forwardingActor(selfAddr) {
       take (p: Point) -> ()
     }
     type Point(Integer, Integer)
-    @fwd
-      =
+    @fwd = (
       p: Point
-      =
+    ) -->
       Sink.take(:p)
       return ()
+    end@fwd
   `, { compileOptions: { selfAddr } });
   return compiled.spawn();
 }

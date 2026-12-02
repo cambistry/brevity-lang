@@ -7,8 +7,8 @@ import { compileSource, expectBehavior } from '../helpers.js';
 describe('a List\'s []', () => {
   const script = `
     xs *List[Integer] = [10, 20, 30]
-    @at = (i Integer) { x Integer | null = xs[i]; return x }
-    @next = (i Integer) { x Integer | null = xs[i + 1]; return x }
+    @at = (i Integer) -> { x Integer | null = xs[i]; return x }
+    @next = (i Integer) -> { x Integer | null = xs[i + 1]; return x }
   `;
 
   it('an index from 0', async () => {
@@ -50,15 +50,15 @@ describe('a type\'s []', () => {
       }
     }
     bag *Bag = Bag(["a", "b"])
-    @get = (i Integer) {
+    @get = (i Integer) -> {
       x Text | null = bag[i]
       return x
     }
-    @named = (k Text) {
+    @named = (k Text) -> {
       x Text | null = bag[k]
       return x
     }
-    @put! = (i Integer, v Text) { bag[i] <- v }
+    @put! = (i Integer, v Text) -> { bag[i] <- v }
   `;
 
   it('an entry by its key', async () => {
@@ -113,11 +113,11 @@ describe('a chain through an entry', () => {
       }
     }
     board *Board = Board([Meta(status: "a", n: 1), Meta(status: "b", n: 2)])
-    @label = (i Integer) {
+    @label = (i Integer) -> {
       s Text = board[i].label
       return s
     }
-    @mark! = (i Integer, s Text) { board[i + 0].status <- s }
+    @mark! = (i Integer, s Text) -> { board[i + 0].status <- s }
   `;
 
   it('a read through the entry', async () => {

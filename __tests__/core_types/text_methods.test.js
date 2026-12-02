@@ -76,35 +76,35 @@ describe('Text methods', () => {
       @afterRe = () -> result: Text.after("hello 42 world", /\d+/)
 
       \ Bang methods — mutation
-      @bangUpper
-        =
+      @bangUpper = () -->
         t *Text = "hello"
         t.upper!
         return result: t
+      end@bangUpper
 
-      @bangLower
-        =
+      @bangLower = () -->
         t *Text = "HELLO"
         t.lower!
         return result: t
+      end@bangLower
 
-      @bangTrim
-        =
+      @bangTrim = () -->
         t *Text = "  hi  "
         t.trim!
         return result: t
+      end@bangTrim
 
-      @bangSlice
-        =
+      @bangSlice = () -->
         t *Text = "hello world"
         t.slice!(0, 5)
         return result: t
+      end@bangSlice
 
-      @bangReplace
-        =
+      @bangReplace = () -->
         t *Text = "aabaa"
         t.replace!("a", "x")
         return result: t
+      end@bangReplace
 
       \ Text.reverse
       @rev = () -> result: Text.reverse("hello")
@@ -114,52 +114,52 @@ describe('Text methods', () => {
       @revBare = { t Text = "xyz"; return result: Text.reverse(t) }
 
       \ Bang methods — additional
-      @bangReverse
-        =
+      @bangReverse = () -->
         t *Text = "hello"
         t.reverse!
         return result: t
+      end@bangReverse
 
-      @bangTrimStart
-        =
+      @bangTrimStart = () -->
         t *Text = "  hi  "
         t.trim_start!
         return result: t
+      end@bangTrimStart
 
-      @bangTrimEnd
-        =
+      @bangTrimEnd = () -->
         t *Text = "  hi  "
         t.trim_end!
         return result: t
+      end@bangTrimEnd
 
-      @bangBefore
-        =
+      @bangBefore = () -->
         t *Text = "hello-world"
         t.before!("-")
         return result: t
+      end@bangBefore
 
-      @bangAfter
-        =
+      @bangAfter = () -->
         t *Text = "hello-world"
         t.after!("-")
         return result: t
+      end@bangAfter
 
-      @bangReplaceFirst
-        =
+      @bangReplaceFirst = () -->
         t *Text = "aabaa"
         t.replace_first!("a", "x")
         return result: t
+      end@bangReplaceFirst
 
       \ Text.concat
       @concatFunc = () -> result: Text.concat("hello", " world")
       @concatRef = { t *Text = "hello"; return result: t.concat(" world") }
 
       \ Text.append!
-      @appendBang
-        =
+      @appendBang = () -->
         t *Text = "hello"
         t.append!(" world")
         return result: t
+      end@appendBang
 
       \ Text.at
       @atFunc = () -> result: Text.at("hello", 1)
@@ -521,32 +521,32 @@ describe('Text methods — split and lines', () => {
 describe('Text methods — args are checked by type', () => {
   it("a subject that isn't Text", () => {
     expect(() => compileSource(`
-      @f = (n Integer) { t Text = Text.slice(n, 0, 1); return t }
+      @f = (n Integer) -> { t Text = Text.slice(n, 0, 1); return t }
     `)).toThrow("'Text.slice' takes a Text, got an Integer");
   });
 
   it("Text.size of a value that isn't Text", () => {
     expect(() => compileSource(`
-      @f = (n Integer) { k Integer = Text.size(n); return k }
+      @f = (n Integer) -> { k Integer = Text.size(n); return k }
     `)).toThrow("'Text.size' takes a Text, got an Integer");
   });
 
   it("an index that isn't an Integer", () => {
     expect(() => compileSource(`
-      @f = (t Text) { u Text = Text.slice(t, "a", 1); return u }
+      @f = (t Text) -> { u Text = Text.slice(t, "a", 1); return u }
     `)).toThrow("'Text.slice' arg 2 takes an Integer, got a Text");
   });
 
   it("a Text arg that isn't Text", () => {
     expect(() => compileSource(`
-      @f = (t Text, n Integer) { b Boolean = Text.contains(t, n); return b }
+      @f = (t Text, n Integer) -> { b Boolean = Text.contains(t, n); return b }
     `)).toThrow("'Text.contains' arg 2 takes a Text, got an Integer");
   });
 
   it('a lambda param typed by its slot is checked', () => {
     expect(() => compileSource(`
       xs *List[Integer] = [1]
-      @f = { r List = over(xs) (x) { Text.slice(x, 0, 1) }; return r }
+      @f = { r List = over(xs) (x) -> { Text.slice(x, 0, 1) }; return r }
     `)).toThrow("'Text.slice' takes a Text, got an Integer");
   });
 

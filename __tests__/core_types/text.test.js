@@ -3,96 +3,96 @@ import { expectBehavior } from '../helpers.js';
 describe('Text — runtime', () => {
   const script = String.raw`
     \ Text concatenation — literals
-      @concatTwo
-        =
+      @concatTwo = () -->
         return result: "hello" + " world"
+      end@concatTwo
 
-      @concatThree
-        =
+      @concatThree = () -->
         return result: "a" + "b" + "c"
+      end@concatThree
 
-      @concatEmpty
-        =
+      @concatEmpty = () -->
         return result: "" + "hello"
+      end@concatEmpty
 
-      @concatBothEmpty
-        =
+      @concatBothEmpty = () -->
         return result: "" + ""
+      end@concatBothEmpty
 
     \ Text concatenation — constants
-      @concatConsts
-        =
+      @concatConsts = () -->
         greeting Text = "hello"
         name Text = "world"
         return result: greeting + " " + name
+      end@concatConsts
 
-      @concatConstLiteral
-        =
+      @concatConstLiteral = () -->
         prefix Text = "foo"
         return result: prefix + "bar"
+      end@concatConstLiteral
 
-      @concatLiteralConst
-        =
+      @concatLiteralConst = () -->
         suffix Text = "bar"
         return result: "foo" + suffix
+      end@concatLiteralConst
 
     \ Text concatenation — refs
-      @concatRef
-        =
+      @concatRef = () -->
         a *Text = "hello"
         return result: a + " world" as Text
+      end@concatRef
 
-      @concatTwoRefs
-        =
+      @concatTwoRefs = () -->
         a *Text = "foo"
         b *Text = "bar"
         return result: a + b as Text
+      end@concatTwoRefs
 
-      @concatAfterMutate
-        =
+      @concatAfterMutate = () -->
         a *Text = "old"
         a <- "new"
         return result: a + "!" as Text
+      end@concatAfterMutate
 
-      @concatRefConst
-        =
+      @concatRefConst = () -->
         a *Text = "hello"
         sep Text = " "
         return result: a + sep + "world" as Text
+      end@concatRefConst
 
     \ Text .size — ref dot access
-      @basic
-        =
+      @basic = () -->
         t *Text = "hello"
         return result: t.size
+      end@basic
 
-      @empty
-        =
+      @empty = () -->
         t *Text = ""
         return result: t.size
+      end@empty
 
-      @afterMutate
-        =
+      @afterMutate = () -->
         t *Text = "hi"
         t <- "goodbye"
         return result: t.size
+      end@afterMutate
 
-      @inExpr
-        =
+      @inExpr = () -->
         t *Text = "abc"
         total Integer = t.size + 10
         return result: total
+      end@inExpr
 
-      @astral
-        =
+      @astral = () -->
         t *Text = "😀ok"
         return result: t.size
+      end@astral
 
-      @assign
-        =
+      @assign = () -->
         t *Text = "hello"
         sz Integer = t.size
         return result: sz
+      end@assign
   `;
 
   // ═══════════════════════════════════════════════════════════════════════════════

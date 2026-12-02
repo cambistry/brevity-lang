@@ -2,40 +2,40 @@ import { expectBehavior } from '../helpers.js';
 
 describe('underscore discard — positional destructure', () => {
   const script = `
-    @discardFirst
-      =
+    @discardFirst = (
       ...args
-      =
+    ) -->
       _, b = args
       return result: b as Integer
+    end@discardFirst
 
-    @discardMiddle
-      =
+    @discardMiddle = (
       ...args
-      =
+    ) -->
       a, _, b = args
       return sum: (a + b) as Integer
+    end@discardMiddle
 
-    @discardAll
-      =
+    @discardAll = (
       ...args
-      =
+    ) -->
       _, _ = args
       return result: 0
+    end@discardAll
 
-    @parenDiscard
-      =
+    @parenDiscard = (
       ...args
-      =
+    ) -->
       (a, _, b) = args
       return sum: (a + b) as Integer
+    end@parenDiscard
 
-    @twoConsecutive
-      =
+    @twoConsecutive = (
       ...args
-      =
+    ) -->
       a, _, _, d = args
       return sum: (a + d) as Integer
+    end@twoConsecutive
   `;
 
   it('_, b = args — discard first, bind second', async () => {

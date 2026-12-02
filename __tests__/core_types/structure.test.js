@@ -5,12 +5,12 @@ describe('structure — runtime', () => {
     \ ...args rest binding
     @pass = (...args) ->(...args)
     @passTyped = (...args Object) ->(...args as Object)
-    @passSpacious
-      =
+    @passSpacious = (
       ...args Object
-      =
+    ) -->
       return
         ...args as Object
+    end@passSpacious
 
     \ Object destructuring
     @namedTwo    = (...args) :a, :b = args;    return result: a
@@ -32,60 +32,60 @@ describe('structure — runtime', () => {
     @accessNamed  = (...args) x = args["a"]; return result: x
 
     \ Object type call
-    @constructSingle
-      =
+    @constructSingle = (
       ...args
-      =
+    ) -->
       a Integer = Object(42)
       return result: a
+    end@constructSingle
 
-    @constructClosure
-      =
+    @constructClosure = (
       ...args
-      =
+    ) -->
       x Integer = 10
       f = { x }
       s Object = Object(fn: &f)
       :fn = s
       result Integer = fn()
       return result
+    end@constructClosure
 
-    @constructLive
-      =
+    @constructLive = () -->
       x Integer = 10
       :fn = Object(fn: { x })
       x = 20
       result Integer = fn()
       return result
+    end@constructLive
 
-    @constructTyped
-      =
+    @constructTyped = (
       ...args
-      =
+    ) -->
       a, b = args
       s Object = Object(a, b)
       return (...s)
+    end@constructTyped
 
-    @constructNamed
-      =
+    @constructNamed = () -->
       s Object = Object(a: "alpha", b: "beta")
       return (...s)
+    end@constructNamed
 
-    @constructMixed
-      =
+    @constructMixed = () -->
       s Object = Object(1, 2, x: "extra")
       return (...s)
+    end@constructMixed
 
     \ Object return — ty coercion
-    @rawStructureOneArity
-      =
+    @rawStructureOneArity = () -->
       s Object = Object(100)
       return s
+    end@rawStructureOneArity
 
-    @rawStructureTwoArity
-      =
+    @rawStructureTwoArity = () -->
       s Object = Object(100, 200)
       return s
+    end@rawStructureTwoArity
   `;
 
   // ═══════════════════════════════════════════════════════════════════════════════
@@ -237,7 +237,7 @@ describe('structure — runtime', () => {
 describe('Object destructuring — compile errors', () => {
   it('a comma in a destructure is followed by a name', () => {
     expect(() => compileSource(`
-      @go = (...args) {
+      @go = (...args) -> {
         (a,) = args
         return result: a
       }
@@ -249,12 +249,12 @@ describe('Object destructuring — compile errors', () => {
 describe('Object destructuring — runtime errors', () => {
   it('a, b, c = args — too few positionals is a runtime error', async () => {
     const script = `
-      @test
-        =
+      @test = (
         ...args
-        =
+      ) -->
         a, b, c = args
         return result: a
+      end@test
     `;
     await expectBehavior(script,
       { input: { id: '1', op: [[1, 2], 'test'], ty: [['Integer', 'Integer']], from: 'caller' } },
@@ -264,12 +264,12 @@ describe('Object destructuring — runtime errors', () => {
 
   it(':a, :b, :c = args — missing named key is a runtime error', async () => {
     const script = `
-      @test
-        =
+      @test = (
         ...args
-        =
+      ) -->
         :a, :b, :c = args
         return result: a
+      end@test
     `;
     await expectBehavior(script,
       { input: { id: '1', op: [[{ a: 1, b: 2 }], 'test'], ty: [[{ a: 'Integer', b: 'Integer' }]], from: 'caller' } },

@@ -4,8 +4,8 @@ last *Text = ""
 width *Integer = 0
 height *Integer = 0
 
-sub Terminal.key, (key Text) { last <- key }
-sub Terminal.size, (columns: Integer, rows: Integer) {
+sub Terminal.key, (key Text) -> { last <- key }
+sub Terminal.size, (columns: Integer, rows: Integer) -> {
   width <- columns
   height <- rows
 }

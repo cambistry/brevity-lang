@@ -11,8 +11,8 @@ describe('a lambda as a value', () => {
     transform *Function = (x Integer) -> x * 3
     @cell = () -> transform
     @lam = { g = (k Integer) -> k + 1; return &g }
-    @apply = (n Integer) { r Integer = transform(n); return r }
-    @local = (n Integer) { g = (k Integer) -> k + 1; r Integer = g(n); return r }
+    @apply = (n Integer) -> { r Integer = transform(n); return r }
+    @local = (n Integer) -> { g = (k Integer) -> k + 1; r Integer = g(n); return r }
   `;
 
   it('a lambda in a *Function cell is its address, tagged Function', async () => {
@@ -58,7 +58,7 @@ describe('a lambda calling an imported function', () => {
   const script = `
     use S::ping
     @g = {
-      f = (n Integer) { r Integer = ping(n); return r }
+      f = (n Integer) -> { r Integer = ping(n); return r }
       x Integer = f(1)
       return x
     }

@@ -12,51 +12,51 @@ const script = `
   inc = (a Integer) -> a + 1
   pair = (a Integer, b Integer) -> a * 10 + b
   n *Integer = 0
-  note! = (a Integer) {
+  note! = (a Integer) -> {
     n <- a
     return a
   }
-  Box = *(k Integer) {
+  Box = *(k Integer) -> {
     @scaled = (by Integer) -> k * by
   }
 
-  @call = (v Integer) {
+  @call = (v Integer) -> {
     x Integer = v |> pair(2)
     return x
   }
-  @bare = (v Integer) {
+  @bare = (v Integer) -> {
     x Integer = v |> inc
     return x
   }
-  @chain = (v Integer) {
+  @chain = (v Integer) -> {
     x Integer = v |> inc |> pair(3)
     return x
   }
-  @lowest = (v Integer) {
+  @lowest = (v Integer) -> {
     x Integer = v + 1 |> inc
     return x
   }
-  @member = (v Integer) {
+  @member = (v Integer) -> {
     b = Box(4)
     x Integer = v |> b.scaled()
     return x
   }
-  @writes! = (v Integer) {
+  @writes! = (v Integer) -> {
     x Integer = v |> note!()
     return n
   }
-  @lines = (v Integer) {
+  @lines = (v Integer) -> {
     x Integer = v
       |> inc
       |> pair(5)
     return x
   }
-  @text = (t Text) {
+  @text = (t Text) -> {
     s Text = t |> Text.after("-") |> Text.trim()
     return s
   }
 
-  @go = (v Integer) {
+  @go = (v Integer) -> {
     x Integer = v |> Svc.lookup(2)
     return x
   }
@@ -114,7 +114,7 @@ describe('|> — a remote call', () => {
       `,
       child: `
         use Svc = "svc"
-        @go = (v Integer) {
+        @go = (v Integer) -> {
           x Integer = v |> Svc.lookup(2)
           return x
         }

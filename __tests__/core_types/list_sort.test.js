@@ -8,29 +8,29 @@ describe('List.sort by a function', () => {
     :sort = List
     larger = (a Integer, b Integer) -> a > b
 
-    @natural = () {
+    @natural = () -> {
       xs List[Integer] = [3, 1, 2]
       v List[Integer] = sort(xs)
       return v
     }
-    @byKey = () {
+    @byKey = () -> {
       xs List[Text] = ["bb", "a", "cc", "d"]
-      v List[Text] = sort(xs) (t Text) { Text.size(t) }
+      v List[Text] = sort(xs) (t Text) -> { Text.size(t) }
       return v
     }
-    @descending = () {
+    @descending = () -> {
       xs List[Integer] = [3, 1, 4, 1, 5]
-      v List[Integer] = sort(xs) (a Integer, b Integer) { a > b }
+      v List[Integer] = sort(xs) (a Integer, b Integer) -> { a > b }
       return v
     }
-    @byRef = () {
+    @byRef = () -> {
       xs List[Integer] = [2, 9, 4]
       v List[Integer] = List.sort(xs, &larger)
       return v
     }
-    @stable = () {
+    @stable = () -> {
       xs List[Text] = ["b2", "a1", "b1", "a2"]
-      v List[Text] = sort(xs) (s Text, t Text) { Text.take(s, 1) < Text.take(t, 1) }
+      v List[Text] = sort(xs) (s Text, t Text) -> { Text.take(s, 1) < Text.take(t, 1) }
       return v
     }
   `;
@@ -64,9 +64,9 @@ describe('List.sort by a function', () => {
 describe('List.sort by a function — compile errors', () => {
   it('a function of three params', () => {
     expect(() => compileSource(`
-      @g = () {
+      @g = () -> {
         xs List[Integer] = [1]
-        v List[Integer] = List.sort(xs) (a Integer, b Integer, c Integer) { a > b }
+        v List[Integer] = List.sort(xs) (a Integer, b Integer, c Integer) -> { a > b }
         return v
       }
     `)).toThrow("'sort''s function takes one value (a key) or two (whether the first sorts before the second)");

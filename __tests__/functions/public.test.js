@@ -2,21 +2,21 @@ import { expectBehavior, compileSource } from '../helpers.js';
 
 describe('public function', () => {
   const script = `
-    @helloOpen
-      =
+    @helloOpen = () -->
       return answer: "world"
+    end@helloOpen
 
     @helloInline = () -> answer: "world"
 
     @echo = (text: Text) ->(:text)
 
-    @add
-      =
+    @add = (
       a: Integer
       b: Integer
-      =
+    ) -->
       x Integer = a + b
       return :x
+    end@add
   `;
 
   it('@hello — lineal form', async () => {
@@ -187,6 +187,6 @@ describe('f, @f and #f are different functions', () => {
   });
 
   it('a param or local named f is its own name', () => {
-    expect(() => compileSource('@f = { return 1 }\n@g = (f (Integer) -> (Integer)) { return f(1) }\n')).not.toThrow();
+    expect(() => compileSource('@f = { return 1 }\n@g = (f (Integer) -> (Integer)) -> { return f(1) }\n')).not.toThrow();
   });
 });

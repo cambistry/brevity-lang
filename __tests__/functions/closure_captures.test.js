@@ -5,18 +5,18 @@ import { expectBehavior } from '../helpers.js';
 describe('a local function\'s captures', () => {
   const script = `
     n *Text = "a"
-    @interpolated = (v Text) {
+    @interpolated = (v Text) -> {
       g = (x Text) -> "#{x}#{v}#{n}"
       r Text = g("x")
       return r
     }
-    @indexKey = (i Integer) {
+    @indexKey = (i Integer) -> {
       xs List[Integer] = [10, 20, 30]
       g = () -> xs[i]
       r Integer | null = g()
       return r
     }
-    @negated = (k Integer) {
+    @negated = (k Integer) -> {
       g = () -> -k
       r Integer = g()
       return r

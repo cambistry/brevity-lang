@@ -9,17 +9,17 @@ import { expectBehavior } from '../helpers.js';
 
 describe('>> single-value prepend', () => {
   const script = `
-      @one
-        =
+      @one = () -->
         ns *List[Integer] = [2, 3]
         1 >> ns
         return result: ns
+      end@one
 
-      @ontoEmpty
-        =
+      @ontoEmpty = () -->
         ns *List[Integer] = []
         42 >> ns
         return result: ns
+      end@ontoEmpty
   `;
   it('prepends to a non-empty list', async () => {
     await expectBehavior(script,
@@ -37,17 +37,17 @@ describe('>> single-value prepend', () => {
 
 describe('>> chained prepends', () => {
   const script = `
-      @two
-        =
+      @two = () -->
         ns *List[Integer] = [3, 4]
         1 >> 2 >> ns
         return result: ns
+      end@two
 
-      @three
-        =
+      @three = () -->
         ns *List[Integer] = [4]
         1 >> 2 >> 3 >> ns
         return result: ns
+      end@three
   `;
   it('two-value chain — final order matches source order', async () => {
     await expectBehavior(script,

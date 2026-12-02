@@ -40,7 +40,7 @@ addressless. Passing `p` to another function passes its content.
 An **actor with a `new`** builds actors:
 
 ```brevity
-Counter = *(start Integer) {
+Counter = *(start Integer) -> {
   count *Integer = start
 
   @inc! = {
@@ -68,7 +68,7 @@ constructor profile, `*(start Integer) -> { … }`.
 The two declaration forms are distinguished by their prefix:
 
 - `type Name(...)` is a type declaration. No `*`.
-- `Name = *(params) { ... }` declares an actor with a `new`. The `*` on the body
+- `Name = *(params) -> { ... }` declares an actor with a `new`. The `*` on the body
   marks the form as actor-producing.
 
 ## The `*` Prefix Sigil
@@ -79,7 +79,7 @@ actor-side one. It appears in several positions, all consistent:
 **On a constructor block**, marking the form as actor-producing:
 
 ```brevity
-Counter = *(start Integer) {
+Counter = *(start Integer) -> {
   ...
 }
 ```
@@ -103,7 +103,7 @@ a = *Point(1, 2)       \ actor with Point-shape
 **On a parameter position**, declaring write capability for a passed cell:
 
 ```brevity
-inc! = (target *Integer) { target <- target + 1 }
+inc! = (target *Integer) -> { target <- target + 1 }
 ```
 
 The receiving function expects an actor cell, not a plain Integer value.

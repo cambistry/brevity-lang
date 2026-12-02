@@ -101,7 +101,7 @@ const values = `
     c = *C()
 
     f = (k Integer) -> k * 2
-    bump! = (by Integer) { n <- n + by }
+    bump! = (by Integer) -> { n <- n + by }
     @ref = () -> &f
     @readC = { return c }
     @readL = { return l }

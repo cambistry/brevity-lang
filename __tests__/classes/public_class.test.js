@@ -13,7 +13,7 @@ const script = String.raw`
   @Five = *{
     @one = { return 5 }
   }
-  @PubArg = *(n Integer) {
+  @PubArg = *(n Integer) -> {
     @get = { return n }
   }
   @Base = *{
@@ -48,7 +48,7 @@ const script = String.raw`
     @who = { return "public" }
     @get = { return n }
     @bump! = { n <- n + 1 }
-    @maybe! = (c Boolean) {
+    @maybe! = (c Boolean) -> {
       if c { return self }
       n <- 10
       return self
@@ -99,24 +99,24 @@ const script = String.raw`
   }
 
   \ Passing an actor to a function
-  @takes = (b @Box) {
+  @takes = (b @Box) -> {
     t Text = b.who()
     return t
   }
-  takesPrivately = (b @Box) {
+  takesPrivately = (b @Box) -> {
     t Text = b.who()
     return t
   }
-  takesTheOther = (b Box) {
+  takesTheOther = (b Box) -> {
     t Text = b.who()
     return t
   }
-  bumps! = (b @Box) {
+  bumps! = (b @Box) -> {
     b.bump!()
   }
 
-  returnsItsCall = (b @Box) { return b.who() }
-  untyped = (b) { return b.who() }
+  returnsItsCall = (b @Box) -> { return b.who() }
+  untyped = (b) -> { return b.who() }
 
   @returnsTyped = { return returnsItsCall(@Box()) }
   @returnsUntyped = { return untyped(@Box()) }
@@ -142,7 +142,7 @@ const script = String.raw`
     r Text = @takes(b)
     return r
   }
-  takesNamed = (b: @Box) {
+  takesNamed = (b: @Box) -> {
     t Text = b.who()
     return t
   }
@@ -269,7 +269,7 @@ describe('public class in its own file', () => {
     `)).toThrow(/'Pub' isn't in scope — the public class is '@Pub'/);
     expect(() => compileSource(`
       @Pub = *{}
-      @go = (p Pub) { return 1 }
+      @go = (p Pub) -> { return 1 }
     `)).toThrow(/'Pub' isn't in scope — the public class is '@Pub'/);
   });
 
@@ -295,7 +295,7 @@ describe('Box and @Box are different classes', () => {
       @who = { return "private" }
     }
 
-    @Arg = *(n Integer) {
+    @Arg = *(n Integer) -> {
       @get = { return n }
     }
 
@@ -404,7 +404,7 @@ describe('Box and @Box are different classes', () => {
       @Box = *{
         @who = { return "x" }
       }
-      @go = (b @Box) {
+      @go = (b @Box) -> {
         t Text = b.nope()
         return t
       }

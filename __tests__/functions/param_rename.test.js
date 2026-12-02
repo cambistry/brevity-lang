@@ -12,9 +12,9 @@ import { compileSource, expectBehavior, createActor, expectActorBehavior } from 
 describe('named param — rename', () => {
   const script = `
     type Point(Integer, Integer)
-    typed = (key: k Integer) { k + 1 }
-    generic = (key: k) { k * 2 }
-    lone = (p: Point) {
+    typed = (key: k Integer) -> { k + 1 }
+    generic = (key: k) -> { k * 2 }
+    lone = (p: Point) -> {
       (x, y) = p
       x + y
     }
@@ -25,10 +25,10 @@ describe('named param — rename', () => {
 
   // A published param and a file param, renamed, in one header.
   const header = `
-    *
+    *(
       @label: l Text
       limit: n Integer
-    *
+    ) -->
     @get = () -> n
   `;
 
@@ -55,7 +55,7 @@ describe('named param — rename', () => {
 
   it('a lone name with a default is a local; the default gives its type', () => {
     expect(() => compileSource(`
-      f = (n: k = 5) { k + 1 }
+      f = (n: k = 5) -> { k + 1 }
       @test = { r Integer = f(); return result: r }
     `)).not.toThrow();
   });
@@ -83,7 +83,7 @@ describe('named param — rename', () => {
 
   it('a keyed ref param renames', () => {
     expect(() => compileSource(`
-      Wrapper = *(child: inner *) { @x = () -> 1 }
+      Wrapper = *(child: inner *) -> { @x = () -> 1 }
       @test = () -> 1
     `)).not.toThrow();
   });
@@ -92,7 +92,7 @@ describe('named param — rename', () => {
 describe('named param — a misspelt type', () => {
   it('reads as a rename; using the key says so', () => {
     expect(() => compileSource(`
-      f = (limit: Intger) { limit + 1 }
+      f = (limit: Intger) -> { limit + 1 }
       @test = () -> 1
     `)).toThrow(/'Intger' is not declared or imported, so 'limit: Intger' names the param's local 'Intger' and leaves 'limit' unbound/);
   });
@@ -101,7 +101,7 @@ describe('named param — a misspelt type', () => {
 describe('type names are reserved', () => {
   it('a param may not share the name of a built-in', () => {
     expect(() => compileSource(`
-      f = (Integer Integer) { 1 }
+      f = (Integer Integer) -> { 1 }
       @test = () -> 1
     `)).toThrow(/has the name of a type in scope/);
   });
@@ -109,7 +109,7 @@ describe('type names are reserved', () => {
   it('a param may not share the name of a :: type', () => {
     expect(() => compileSource(`
       type Point(Integer)
-      f = (Point Integer) { 1 }
+      f = (Point Integer) -> { 1 }
       @test = () -> 1
     `)).toThrow(/has the name of a type in scope/);
   });
@@ -117,7 +117,7 @@ describe('type names are reserved', () => {
   it('a param may not share the name of a class', () => {
     expect(() => compileSource(`
       Box = *{ @x = () -> 1 }
-      f = (Box Integer) { 1 }
+      f = (Box Integer) -> { 1 }
       @test = () -> 1
     `)).toThrow(/has the name of a type in scope/);
   });
@@ -125,7 +125,7 @@ describe('type names are reserved', () => {
   it('a param may not share the name of a named param', () => {
     expect(() => compileSource(`
       type Point(Integer)
-      f = (Point: Integer) { 1 }
+      f = (Point: Integer) -> { 1 }
       @test = () -> 1
     `)).toThrow(/has the name of a type in scope/);
   });
@@ -133,7 +133,7 @@ describe('type names are reserved', () => {
   it('a param may not share the name of a rename local', () => {
     expect(() => compileSource(`
       type Point(Integer)
-      f = (p: Point Integer) { 1 }
+      f = (p: Point Integer) -> { 1 }
       @test = () -> 1
     `)).toThrow(/has the name of a type in scope/);
   });
@@ -141,7 +141,7 @@ describe('type names are reserved', () => {
   it('a header binding is a type in scope', () => {
     expect(() => compileSource(`
       use Thing = "./thing"
-      f = (Thing Integer) { 1 }
+      f = (Thing Integer) -> { 1 }
       @test = () -> 1
     `)).toThrow(/Param 'Thing' has the name of a type in scope/);
   });
@@ -149,12 +149,12 @@ describe('type names are reserved', () => {
 
 describe('single name in parens', () => {
   it('alone, it is the type: `key: (k)` is a named param typed `(k)`', () => {
-    expect(() => compileSource('f = (key: (k)) { key }\n@test = () -> 1\n')).toThrow("'k' is not a type");
+    expect(() => compileSource('f = (key: (k)) -> { key }\n@test = () -> 1\n')).toThrow("'k' is not a type");
   });
 
   it('a function-typed param keeps its parens', () => {
     expect(() => compileSource(`
-      f = (cb: (Integer) -> (Integer)) { cb(1) }
+      f = (cb: (Integer) -> (Integer)) -> { cb(1) }
       @test = () -> 1
     `)).not.toThrow();
   });

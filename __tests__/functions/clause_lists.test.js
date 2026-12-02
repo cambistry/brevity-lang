@@ -16,7 +16,7 @@ describe('clause lists', () => {
       (n Integer) -> if (n > 0) "plus" else "minus"
     ]
 
-    @key = (k Text, t Integer) {
+    @key = (k Text, t Integer) -> {
       v Integer = k |> [
         "enter" | "esc" -> 1
         "r" -> {
@@ -28,21 +28,21 @@ describe('clause lists', () => {
       ]
       return v
     }
-    @pair = (a Integer, b Integer) {
+    @pair = (a Integer, b Integer) -> {
       v Integer = pair(a, b)
       return v
     }
-    @sign = (k Integer) {
+    @sign = (k Integer) -> {
       v Text = sign(k)
       return v
     }
-    @strict = (k Text) {
+    @strict = (k Text) -> {
       v Integer = k |> [
         "a" -> 1
       ]
       return v
     }
-    @bump! = (k Text) {
+    @bump! = (k Text) -> {
       v Integer = k |> [
         "up" -> {
           n <- n + 1
@@ -158,15 +158,15 @@ describe('the empty clause list', () => {
     shape << (n Integer) -> "n"
     other (Integer) -> (Text) = Function()
     other << (n Integer) -> "o"
-    @shape = (k Integer) {
+    @shape = (k Integer) -> {
       v Text = shape(k)
       return v
     }
-    @other = (k Integer) {
+    @other = (k Integer) -> {
       v Text = other(k)
       return v
     }
-    @local = (k Integer) {
+    @local = (k Integer) -> {
       f (Integer) -> (Text) = []
       f << (n Integer) -> "l"
       v Text = f(k)
@@ -187,7 +187,7 @@ describe('the empty clause list', () => {
 
   it('an untyped [] is a List, which is not called', () => {
     expect(() => compileSource(`
-      @g = (k Integer) {
+      @g = (k Integer) -> {
         xs = []
         v Integer = xs(k)
         return v
@@ -200,7 +200,7 @@ describe('the empty clause list', () => {
 describe('clause lists — a clause body is checked', () => {
   it('a bind of a bound head', () => {
     expect(() => compileSource(`
-      @g = (key Integer) {
+      @g = (key Integer) -> {
         r Integer = key |> [
           0 -> 1
           x -> {
@@ -236,7 +236,7 @@ describe('a function type is kept by its clauses — compile errors', () => {
 
   it('a clause appended in a body', () => {
     expect(() => compileSource(`
-      @go = (k Integer) {
+      @go = (k Integer) -> {
         f (Integer) -> (Text) = []
         f << (n Text) -> "l"
         return 1
@@ -246,7 +246,7 @@ describe('a function type is kept by its clauses — compile errors', () => {
 
   it('a function bound to the type', () => {
     expect(() => compileSource(`
-      @go = (k Integer) {
+      @go = (k Integer) -> {
         f (Integer) -> (Text) = (n Integer) -> 1
         return 1
       }

@@ -18,7 +18,7 @@ describe('scalar actorization — *Integer state cell', () => {
 
     @get = () -> n: n
 
-    @inc! = (delta Integer) {
+    @inc! = (delta Integer) -> {
       n <- n + delta
       return n: n
     }
@@ -80,7 +80,7 @@ describe('scalar actorization — *Text state cell', () => {
 
     @get = () -> label: label
 
-    @set_label! = (s Text) {
+    @set_label! = (s Text) -> {
       label <- s
       return label: label
     }
@@ -114,7 +114,7 @@ describe('scalar actorization — *Boolean state cell', () => {
 
     @get = () -> flag: flag
 
-    @set_flag! = (b Boolean) {
+    @set_flag! = (b Boolean) -> {
       flag <- b
       return flag: flag
     }

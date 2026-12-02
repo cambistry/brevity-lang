@@ -19,12 +19,12 @@ import { expectBehavior, compileSource, compileActor } from '../helpers.js';
 describe('readonly param — &Type permits reads', () => {
   it('&List[Integer] — value flows through readonly param', async () => {
     await expectBehavior(`
-      @run
-        =
+      @run = () -->
         ns *List[Integer] = [10, 20, 30]
-        echo = (xs &List[Integer]) { xs }
+        echo = (xs &List[Integer]) -> { xs }
         result List[Integer] = echo(ns)
         return :result
+      end@run
     `,
       { input: { id: '1', op: 'run', from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'List[Integer]' }], re: [{ result: [10, 20, 30] }], to: 'c' } },
@@ -44,16 +44,16 @@ describe('readonly param — &Type is live', () => {
     }
     @n *Integer = 0
 
-    Watcher = *(n &Integer) {
-      sub n, (v Integer) { Svc.note(v)... }
+    Watcher = *(n &Integer) -> {
+      sub n, (v Integer) -> { Svc.note(v)... }
     }
-    NamedWatcher = *(n: &Integer) {
-      sub n, (v Integer) { Svc.note(v)... }
+    NamedWatcher = *(n: &Integer) -> {
+      sub n, (v Integer) -> { Svc.note(v)... }
     }
-    StarWatcher = *(n *Integer) {
-      sub n, (v Integer) { Svc.note(v)... }
+    StarWatcher = *(n *Integer) -> {
+      sub n, (v Integer) -> { Svc.note(v)... }
     }
-    Reader = *(n &Integer) {
+    Reader = *(n &Integer) -> {
       @get = {
         r Integer = n
         return r
@@ -128,8 +128,8 @@ describe('readonly param — a function can\'t subscribe to its param', () => {
   it('a private function', () => {
     expect(() => compileSource(`
       @n *Integer = 0
-      watch = (n &Integer) {
-        sub n, (v Integer) { v }
+      watch = (n &Integer) -> {
+        sub n, (v Integer) -> { v }
         return 1
       }
       @go = {
@@ -142,8 +142,8 @@ describe('readonly param — a function can\'t subscribe to its param', () => {
   it('a public function', () => {
     expect(() => compileSource(`
       @n *Integer = 0
-      @watch = (n &Integer) {
-        sub n, (v Integer) { v }
+      @watch = (n &Integer) -> {
+        sub n, (v Integer) -> { v }
         return 1
       }
     `)).toThrow(/'n' is a param of '@watch', and a function can't subscribe to its param/);
@@ -153,8 +153,8 @@ describe('readonly param — a function can\'t subscribe to its param', () => {
     expect(() => compileSource(`
       @n *Integer = 0
       @go = {
-        watch = (n &Integer) {
-          sub n, (v Integer) { v }
+        watch = (n &Integer) -> {
+          sub n, (v Integer) -> { v }
           return 1
         }
         k Integer = watch(@n)
@@ -166,14 +166,14 @@ describe('readonly param — a function can\'t subscribe to its param', () => {
   it('a member of an actor it takes', () => {
     expect(() => compileSource(`
       last *Integer = 0
-      @watch. = (a Actor) { sub a.val, (v Integer) { last <- v } }
+      @watch. = (a Actor) -> { sub a.val, (v Integer) -> { last <- v } }
     `)).toThrow(/'a' is a param of '@watch.', and a function can't subscribe to its param/);
   });
 
   it('an entry of an actor it takes', () => {
     expect(() => compileSource(`
       last *Text = ""
-      @watch. = (a Actor, k Text) { sub a[k], (v Text) { last <- v } }
+      @watch. = (a Actor, k Text) -> { sub a[k], (v Text) -> { last <- v } }
     `)).toThrow(/'a' is a param of '@watch.', and a function can't subscribe to its param/);
   });
 });
@@ -183,46 +183,46 @@ describe('readonly param — a function can\'t subscribe to its param', () => {
 describe('readonly param — &Type rejects mutation', () => {
   it('`<-` against an &Integer param → compile error', () => {
     expect(() => compileSource(`
-      @run
-        =
+      @run = () -->
         n *Integer = 0
-        bump = (x &Integer) { x <- x + 1 }
+        bump = (x &Integer) -> { x <- x + 1 }
         bump(n)
         return result: n
+      end@run
     `)).toThrow(/read-only/);
   });
 
   it('`<-` against an &Point param → compile error', () => {
     expect(() => compileSource(`
       type Point(Integer, Integer)
-      @run
-        =
+      @run = () -->
         coords = *Point(0, 0)
-        replace = (p &Point) { p <- Point(7, 8) }
+        replace = (p &Point) -> { p <- Point(7, 8) }
         replace(coords)
         return :coords
+      end@run
     `)).toThrow(/read-only/);
   });
 
   it('.append! on an &List param → compile error', () => {
     expect(() => compileSource(`
-      @run
-        =
+      @run = () -->
         ns *List[Integer] = [1, 2]
-        addOne = (xs &List[Integer]) { xs.append!(99) }
+        addOne = (xs &List[Integer]) -> { xs.append!(99) }
         addOne(ns)
         return :ns
+      end@run
     `)).toThrow(/read-only parameter/);
   });
 
   it('.reverse! on an &List param → compile error', () => {
     expect(() => compileSource(`
-      @run
-        =
+      @run = () -->
         ns *List[Integer] = [1, 2, 3]
-        rev = (xs &List[Integer]) { xs.reverse! }
+        rev = (xs &List[Integer]) -> { xs.reverse! }
         rev(ns)
         return :ns
+      end@run
     `)).toThrow(/read-only parameter/);
   });
 });

@@ -28,9 +28,9 @@ describe("file scalar params — compilation", () => {
   it("single named scalar param compiles", () => {
     expect(() =>
       compileSource(`
-      *
+      *(
         value: Integer
-      *
+      ) -->
 
       @get = () -> value
     `),
@@ -40,10 +40,10 @@ describe("file scalar params — compilation", () => {
   it("multiple named scalar params compile", () => {
     expect(() =>
       compileSource(`
-      *
+      *(
         name: Text
         count: Integer
-      *
+      ) -->
 
       @label = () -> line: name
     `),
@@ -53,9 +53,9 @@ describe("file scalar params — compilation", () => {
   it("single positional scalar param compiles", () => {
     expect(() =>
       compileSource(`
-      *
+      *(
         t Text
-      *
+      ) -->
 
       @echo = () -> t
     `),
@@ -65,10 +65,10 @@ describe("file scalar params — compilation", () => {
   it("mixed positional and named scalar params compile", () => {
     expect(() =>
       compileSource(`
-      *
+      *(
         t Text
         limit: Integer
-      *
+      ) -->
 
       @first = () -> t
     `),
@@ -81,7 +81,7 @@ describe("file scalar params — compilation", () => {
       use DB = "/db" as { lookup (key: Text) -> (value: Text) }
       use prefix Text = prefix
 
-      @get = (key: Text) {
+      @get = (key: Text) -> {
         :value Text = DB.lookup(:key)
         return line: prefix + value
       }
@@ -115,11 +115,11 @@ describe("file scalar params — compilation", () => {
 
 describe("file scalar params — runtime (named)", () => {
   const source = `
-      *
+      *(
         value: Integer
         name: Text
         count: Integer
-      *
+      ) -->
 
       @get = () -> :value
       @get_name = () -> label: name
@@ -173,10 +173,10 @@ describe("file scalar params — runtime (named)", () => {
 
 describe("file scalar params — runtime (positional)", () => {
   const source = `
-      *
+      *(
         t Text
         n Integer
-      *
+      ) -->
 
       @echo = () -> got: t
       @first = () -> got: t

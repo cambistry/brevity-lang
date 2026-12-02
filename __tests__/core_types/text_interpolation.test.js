@@ -3,103 +3,103 @@ import { expectBehavior, compileSource } from '../helpers.js';
 describe('text interpolation — runtime', () => {
   const script = String.raw`
     \ Text interpolation — Text values
-      @literalInside
-        =
+      @literalInside = () -->
         return result: "hello #{"world"}"
+      end@literalInside
 
-      @fromConst
-        =
+      @fromConst = () -->
         name Text = "World"
         return result: "Hello, #{name}!"
+      end@fromConst
 
-      @fromRef
-        =
+      @fromRef = () -->
         name *Text = "World"
         return result: "Hello, #{name}!" as Text
+      end@fromRef
 
-      @multipleRefs
-        =
+      @multipleRefs = () -->
         a *Text = "foo"
         b *Text = "bar"
         return result: "#{a}-#{b}" as Text
+      end@multipleRefs
 
-      @surrounding
-        =
+      @surrounding = () -->
         name Text = "X"
         return result: "pre #{name} post"
+      end@surrounding
 
-      @emptyValue
-        =
+      @emptyValue = () -->
         name Text = ""
         return result: "[#{name}]"
+      end@emptyValue
 
-      @leading
-        =
+      @leading = () -->
         name Text = "X"
         return result: "#{name} trails"
+      end@leading
 
-      @trailing
-        =
+      @trailing = () -->
         name Text = "X"
         return result: "leads #{name}"
+      end@trailing
 
-      @onlyInterpolation
-        =
+      @onlyInterpolation = () -->
         name Text = "solo"
         return result: "#{name}"
+      end@onlyInterpolation
 
     \ Text interpolation — GraphemeText values
-      @gtSimple
-        =
+      @gtSimple = () -->
         g *GraphemeText = "hello"
         return result: "#{g}" as Text
+      end@gtSimple
 
-      @gtSurrounding
-        =
+      @gtSurrounding = () -->
         g *GraphemeText = "world"
         return result: "hello #{g}!" as Text
+      end@gtSurrounding
 
-      @gtEmoji
-        =
+      @gtEmoji = () -->
         g *GraphemeText = "a😀b"
         return result: "#{g}" as Text
+      end@gtEmoji
 
     \ Text interpolation — Integer values
-      @intLit
-        =
+      @intLit = () -->
         return result: "count=#{42}"
+      end@intLit
 
-      @intConst
-        =
+      @intConst = () -->
         n Integer = 7
         return result: "n=#{n}"
+      end@intConst
 
-      @intZero
-        =
+      @intZero = () -->
         return result: "#{0}"
+      end@intZero
 
-      @intLarge
-        =
+      @intLarge = () -->
         n Integer = 123456789
         return result: "#{n}"
+      end@intLarge
 
       @intParam = (n Integer) -> result: "#{n}"
 
     \ Text interpolation — Decimal values
-      @decConst
-        =
+      @decConst = () -->
         d Decimal = 1.5
         return result: "#{d}"
+      end@decConst
 
-      @decWithText
-        =
+      @decWithText = () -->
         d Decimal = 3.14
         return result: "pi=#{d}"
+      end@decWithText
 
-      @decHighPrecision
-        =
+      @decHighPrecision = () -->
         d Decimal = 0.123456
         return result: "#{d}"
+      end@decHighPrecision
 
       @decParam = (d Decimal) -> result: "#{d}"
 
@@ -110,115 +110,115 @@ describe('text interpolation — runtime', () => {
     \ Text interpolation — Boolean values
       @tLit = () -> result: "#{true}"
       @fLit = () -> result: "#{false}"
-      @tConst
-        =
+      @tConst = () -->
         b Boolean = true
         return result: "flag=#{b}"
-      @fConst
-        =
+      end@tConst
+      @fConst = () -->
         b Boolean = false
         return result: "flag=#{b}"
-      @fromCompare
-        =
+      end@fConst
+      @fromCompare = () -->
         a Integer = 3
         b Integer = 4
         return result: "eq=#{a == b}"
+      end@fromCompare
 
     \ Text interpolation — expressions
-      @arith
-        =
+      @arith = () -->
         a Integer = 3
         b Integer = 4
         return result: "#{a + b}"
+      end@arith
 
-      @concat
-        =
+      @concat = () -->
         name Text = "world"
         return result: "#{name + "!"}"
+      end@concat
 
-      @mixedMulti
-        =
+      @mixedMulti = () -->
         n Integer = 7
         return result: "item #{n} of #{n * 2}"
+      end@mixedMulti
 
-      @mixedTypes
-        =
+      @mixedTypes = () -->
         name Text = "box"
         count Integer = 3
         ready Boolean = true
         return result: "#{name}: #{count} (ready=#{ready})"
+      end@mixedTypes
 
     \ Text — escape sequences in double-quoted strings
-      @escHash
-        =
+      @escHash = () -->
         name Text = "world"
         return result: "\#{name} vs #{name}"
+      end@escHash
 
-      @escBackslash
-        =
+      @escBackslash = () -->
         return result: "back\\slash"
+      end@escBackslash
 
-      @escQuote
-        =
+      @escQuote = () -->
         return result: "say \"hi\""
+      end@escQuote
 
-      @escApostropheCourtesy
-        =
+      @escApostropheCourtesy = () -->
         return result: "it\'s fine"
+      end@escApostropheCourtesy
 
-      @escNewline
-        =
+      @escNewline = () -->
         return result: "line1\nline2"
+      end@escNewline
 
-      @escTab
-        =
+      @escTab = () -->
         return result: "a\tb"
+      end@escTab
 
-      @escCR
-        =
+      @escCR = () -->
         return result: "a\rb"
+      end@escCR
 
-      @escUnicode
-        =
+      @escUnicode = () -->
         return result: "smile \u{1F600}!"
+      end@escUnicode
 
-      @escHex
-        =
+      @escHex = () -->
         return result: "byte=\x41"
+      end@escHex
 
-      @escMixed
-        =
+      @escMixed = () -->
         name Text = "X"
         return result: "\#{ignored}-#{name}-\"q\""
+      end@escMixed
 
     \ Text — single-quoted strings are raw
-      @rawHash
-        =
+      @rawHash = () -->
         return result: 'hello #{name}'
+      end@rawHash
 
-      @rawBackslash
-        =
+      @rawBackslash = () -->
         return result: 'a\nb'
+      end@rawBackslash
 
-      @rawDoubleQuote
-        =
+      @rawDoubleQuote = () -->
         return result: 'say "hi"'
+      end@rawDoubleQuote
 
-      @doubledQuote
-        =
+      @doubledQuote = () -->
         return result: 'How''s that?'
+      end@doubledQuote
 
-      @emptySingle
-        =
+      @emptySingle = () -->
         return result: ''
+      end@emptySingle
 
-      @tripleAtEdges
-        =
+      @tripleAtEdges = () -->
         return result: '''wrapped'''
+      end@tripleAtEdges
 
-      @rawBraces
-        =
+      @rawBraces = () -->
         return result: '{not a closure}'
+      end@rawBraces
   `;
 
   // ═══════════════════════════════════════════════════════════════════════════════

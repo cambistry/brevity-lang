@@ -25,39 +25,39 @@ const script = `
     :path = ds
     return path
   }
-  @body = (k Text) {
+  @body = (k Text) -> {
     d Doc | null = ds[k]
     b Text = Doc.body(d ?? Doc("none"))
     return b
   }
   fileOf = (slug Text) -> "#{slug}.md"
-  @bySlug = (slug Text) {
+  @bySlug = (slug Text) -> {
     d Doc | null = ds[fileOf(slug)]
     b Text = Doc.body(d ?? Doc("none"))
     return b
   }
-  @put! = (k Text, b Text) { ds[k] <- Doc(b) }
-  @create! = (k Text, b Text) {
+  @put! = (k Text, b Text) -> { ds[k] <- Doc(b) }
+  @create! = (k Text, b Text) -> {
     r Text = ds[k].write!(Doc(b), if: null)
     return r
   }
-  @drop! = (k Text) {
+  @drop! = (k Text) -> {
     r Text = ds[k].delete!()
     return r
   }
-  @bang! = (ks List[Text]) {
-    over(ks) (n Text) {
+  @bang! = (ks List[Text]) -> {
+    over(ks) (n Text) -> {
       d Doc | null = ds[n]
       ds[n] <- Doc("#{Doc.body(d ?? Doc("none"))}!")
     }
   }
-  @clear! = (k Text) {
-    drop! = (n Text) { ds[n].delete!() }
+  @clear! = (k Text) -> {
+    drop! = (n Text) -> { ds[n].delete!() }
     drop!(k)
   }
-  @watch. = (k Text) { sub ds[k], (d Doc | null) { last <- Doc.body(d ?? Doc("gone")) } }
-  @watch_all. = { sub ds, (k Text, d Doc | null) { last <- k } }
-  @watch_names. = { sub ds.names, (ns List[Text]) { last <- List.join(ns, ",") } }
+  @watch. = (k Text) -> { sub ds[k], (d Doc | null) -> { last <- Doc.body(d ?? Doc("gone")) } }
+  @watch_all. = { sub ds, (k Text, d Doc | null) -> { last <- k } }
+  @watch_names. = { sub ds.names, (ns List[Text]) -> { last <- List.join(ns, ",") } }
   @last = {
     t Text = last
     return t
@@ -249,7 +249,7 @@ describe('a Dir — compile errors', () => {
     expect(() => compileSource(`
       use Dir
       ds = Dir("./t/*.md")
-      @go = (k Text) {
+      @go = (k Text) -> {
         f = ds[k]
         return f
       }

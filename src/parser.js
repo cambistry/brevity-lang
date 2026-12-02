@@ -23,7 +23,7 @@ const isActorKw = (t) => t?.type === 'IDENT' && t.value === 'actor';
 // DI is declared with `use` (notes/use-di-2026-11-17.md).
 const USE_INNER_MSG = "'use' is a statement on a line of its own — in an expression, write 'use(\"…\")'";
 const WHOLE_FILE_ACTOR_MSG = "a whole-file 'actor { … }' must open the file — an inline singleton is named: 'name = actor { … }'";
-const NEW_RESERVED_MSG = "'new' is reserved: in a singleton, 'new = *(params) { … }' makes it a class";
+const NEW_RESERVED_MSG = "'new' is reserved: in a singleton, 'new = *(params) -> { … }' makes it a class";
 import { TEXT_METHODS, BLOB_METHODS, GRAPHEME_TEXT_METHODS, OBJECT_METHODS } from './text_methods.js';
 import { LIST_METHODS } from './list_methods.js';
 // List's functions that take a function, or none: built from `over` and `reduce`.
@@ -160,7 +160,7 @@ export function parse(tokensIn, options = {}) {
 // A keyword reserves only its bare name (the inflected \`@over\`, \`#over\` are names), so a
 // declaration that starts with one is an error that says so: a function, a cell or a local
 // (\`over = …\`, \`over *Integer = …\`), or a type (\`::over = …\`). \`new\`,
-// \`update\` and \`set\` declare a class's or a type's own entries as functions (\`new = *(…) { … }\`);
+// \`update\` and \`set\` declare a class's or a type's own entries as functions (\`new = *(…) -> { … }\`);
 // as anything else, they are names like the rest.
 export const KEYWORD_ENTRIES = new Set(['new', 'update', 'set']);
 export const keywordNameError = (name, kind, line, use = `use '@${name}' or '#${name}'`) =>
@@ -172,8 +172,9 @@ function checkBareKeywordNames(tokens) {
   for (let i = 0; i < tokens.length; i++) {
     const t = tokens[i];
     if (t.type === 'LBRACE') {
-      // A class's params come between its \`*\` and its body: \`*(n Integer) {\`.
+      // A class's params come between its \`*\` and its body: \`*(n Integer) -> {\`.
       let b = i - 1;
+      if (tokens[b]?.type === '->' || tokens[b]?.type === '-->') b--;
       if (tokens[b]?.type === 'RPAREN') {
         for (let depth = 0; b >= 0; b--) {
           if (tokens[b].type === 'RPAREN') depth++;
@@ -204,8 +205,8 @@ function checkBareKeywordNames(tokens) {
         else if (tokens[v].type === 'RPAREN' && --depth === 0) { v++; break; }
       }
     }
-    const fn = tokens[v]?.type === 'LBRACE' || tokens[v]?.type === '->';
-    // An entry is a function, or a class for \`new\` (\`new = *(…) { … }\`), or lineal: its value
+    const fn = tokens[v]?.type === 'LBRACE' || tokens[v]?.type === '->' || tokens[v]?.type === '-->';
+    // An entry is a function, or a class for \`new\` (\`new = *(…) -> { … }\`), or lineal: its value
     // starts on the next line.
     const lineal = tokens[j + 1]?.type === 'NEWLINE' || tokens[j + 1]?.type === 'INDENT';
     if (k === i && KEYWORD_ENTRIES.has(kw.value) && (fn || lineal || (kw.value === 'new' && tokens[j + 1]?.type === 'STAR'))) continue;
@@ -248,7 +249,7 @@ function parseProgram(tokensIn, options) {
   }
   // After a class, `^` takes a layer.
   const bad = seen.find(c => c.notLayer && classes.has(bare(c.head)));
-  if (bad) throw new Error(`In '${bad.name.replace(/^@/, '')}', '${bare(bad.head)}' is a class, so each '^' after it takes a layer: a parent class, a constructor ('*{ … }', '*(params) { … }') or a singleton ('{ … }')`);
+  if (bad) throw new Error(`In '${bad.name.replace(/^@/, '')}', '${bare(bad.head)}' is a class, so each '^' after it takes a layer: a parent class, a constructor ('*{ … }', '*(params) -> { … }', '*(params) -->') or a singleton ('{ … }', '-->')`);
   if (!seen.some(c => !c.notLayer)) return first;
   return parseOnce(tokensIn, { ...options, nameChains: { compose } });
 }
@@ -338,9 +339,6 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   // `if x -> body` doesn't get eaten as a bare-form function literal.
   // Re-enabled inside fresh sub-expression contexts (parens, call args, etc.).
   let bareFuncAllowed = true;
-  // Inside a lineal singleton (`C = **` then members), a blank line ends the whole
-  // singleton, so the lineal bodies inside it stop there too, without eating it.
-  let stopAtBlankLine = false;
   // Inside a one-line actor (`actor -> statement`): the actor-body depth whose
   // body ends at the end of its first statement's line, or 0.
   let stopAtLineEnd = 0;
@@ -548,11 +546,6 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     if (pos === open || peek().type === 'COMMA' || LIST_SEPARATORS.has(tokens[pos - 1]?.type)) return;
     throw new Error(`Expected ',' between ${what}, got ${shownToken(peek())}`);
   };
-  // A lineal header's params are one per line, or separated by commas.
-  const expectParamSeparator = () => {
-    if (['NEWLINE', 'BLOCK_SEP', 'COMMA', 'EQUALS', 'LPAREN'].includes(tokens[pos - 1]?.type)) return;
-    throw new Error(`Expected a line break or ',' between params, got ${shownToken(peek())}`);
-  };
   const LIST_OPENERS = new Set(['COMMA', 'LPAREN', 'LBRACE', 'LBRACKET', 'EQUALS']);
   // A comma follows an item: not a list's opening, and not a line break, which
   // already separates the entries around it.
@@ -702,15 +695,28 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   // A layer of a `^` chain at token `i` (notes/caret-composition-2026-11-19.md), and
   // the index past it, or null:
   //   parent       `T`, `@T`
-  //   constructor  `*{ … }`, `*(params) { … }`, `*(params) -> { … }`
+  //   constructor  `*{ … }`, `*(params) -> { … }`, `*(params) -->`
   //   singleton    `{ … }`
   //   head         `actor { … }`, a singleton as the first layer only
+  // The last token of the lineal body whose \`-->\` is at \`i\`: its closer's, counting the
+  // bodies opened inside it, or the one before the end of the file.
+  const linealEnd = (i) => {
+    let open = 1;
+    for (let j = i + 1; j < tokens.length; j++) {
+      if (tokens[j].type === 'EOF') return j - 1;
+      if (tokens[j].type === '-->') open++;
+      const c = closerAt(j);
+      if (c && --open === 0) return j + c.length - 1;
+    }
+    return tokens.length - 1;
+  };
   const layerAt = (i) => {
     if (isActorKw(tokens[i]) && tokens[i + 1]?.type === 'LBRACE') { const end = braceGroupEnd(i + 1); return end < 0 ? null : { kind: 'head', end }; }
     const seg = parentSegmentAt(i);
     if (seg) return { kind: 'parent', end: i + seg.len };
     const t = tokens[i]?.type;
     if (t === 'LBRACE') { const end = braceGroupEnd(i); return end < 0 ? null : { kind: 'singleton', end }; }
+    if (t === '-->') return { kind: 'singleton', end: linealEnd(i) };
     if ((t === 'STAR' && tokens[i + 1]?.type === 'LBRACE') || isDelimitedClassStart(i)) {
       // `*{ … }`, or `*( … ) [->] { … }`: the body's `{` follows the params.
       let j = i + 1;
@@ -719,6 +725,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           if (tokens[j].type === 'LPAREN') depth++;
           else if (tokens[j].type === 'RPAREN' && --depth === 0) { j++; break; }
         }
+        if (tokens[j]?.type === 'NEWLINE' && tokens[j + 1]?.type === '-->') j++;
+        if (tokens[j]?.type === '-->') return { kind: 'constructor', end: linealEnd(j) };
         if (tokens[j]?.type === '->') j++;
       }
       const end = braceGroupEnd(j);
@@ -776,8 +784,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   // most one singleton, the class's members block.
   //   A ^ B                       parents only — a new class, no changes
   //   C^                          one parent
-  //   C ^ *(params) { body }      parents, then a constructor
-  //   *(params) { body } ^ { … }  a constructor, then its singleton
+  //   C ^ *(params) -> { body }      parents, then a constructor
+  //   *(params) -> { body } ^ { … }  a constructor, then its singleton
   //   actor { … } ^ *{ body }     a singleton head, then a constructor
   function parseComposition(op) {
     const at = pos;
@@ -797,7 +805,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         if (nested) throw new Error(`In '${op}', a class has one constructor layer`);
         if (peek().type === 'STAR' && tokens[pos + 1]?.type === 'LBRACE') {
           take(); // *
-          nested = parseConstructorBody(op, false);
+          nested = parseConstructorBody(op);
         } else {
           let parenSupertypes;
           ({ params, supertypes: parenSupertypes, nested } = parseDelimitedClass(op));
@@ -988,6 +996,11 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   }
 
   function parseParenType() {
+    const headerReturn = inHeaderReturn;
+    inHeaderReturn = false;
+    try { return parseParenTypeIn(headerReturn); } finally { inHeaderReturn = headerReturn; }
+  }
+  function parseParenTypeIn(headerReturn) {
     // A constructor profile, `*(params) -> { iface }`: the type of an actor with a
     // `new` (notes/actors-not-classes-2026-11-18.md).
     if (ctorProfileAhead(pos)) {
@@ -1013,7 +1026,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       i++;
     }
     const after = tokens[i + 1];
-    if (after?.type === '->') {
+    // In a header's return type the arrow opens the body: a function type there is in parens,
+    // \`(x) : ((Integer) -> Integer) -> …\`.
+    if (after?.type === '->' && !headerReturn) {
       return TT.fn(parseFunctionType());
     }
     return parseObjectType();
@@ -1240,17 +1255,13 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     while (true) {
       const lookPos = allowNewlines ? peekPastNewlines() : pos;
       if (tokens[lookPos]?.type === 'LPAREN' && isParenFunctionStart(lookPos)) {
-        // Parens trailing block: (params) -> body  or  (params) { body }
+        // Parens trailing block: (params) -> body
         if (allowNewlines) { while (peek().type === 'NEWLINE') consume(); }
         blocks.push(parseFunction());
       } else if (tokens[lookPos]?.type === 'IDENT' && tokens[lookPos + 1]?.type === '->') {
         // Bare-param trailing block: name -> body
         if (allowNewlines) { while (peek().type === 'NEWLINE') consume(); }
         blocks.push(parseFunction());
-      } else if (tokens[lookPos]?.type === 'EQUALS') {
-        // Lineal trailing block: = params = body
-        if (allowNewlines) { while (peek().type === 'NEWLINE') consume(); }
-        blocks.push(parseLinealTrailingBlock());
       } else {
         break;
       }
@@ -1262,76 +1273,6 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     } else {
       args.push(...blocks);
     }
-  }
-
-  // Parse a lineal trailing block: = params = body
-  // Used after over/reduce when the function is in lineal form
-  function parseLinealTrailingBlock() {
-    take(); // first =
-    skipNewlines();
-
-    // Parse params between the two = delimiters
-    const params = [];
-    let afterNewline = true;
-    while (peek().type !== 'EOF') {
-      if (peek().type === 'NEWLINE') { consume(); afterNewline = true; continue; }
-      if (peek().type === 'COMMA') { expectItemBeforeComma(undefined, 'the list'); consume(); continue; }
-      if (peek().type === 'EQUALS' && afterNewline) {
-        take(); // second = delimiter
-        break;
-      }
-      if (isParamStart()) {
-        expectParamSeparator();
-        const p = parseOneParam();
-        if (p) { params.push(p); afterNewline = false; continue; }
-      }
-      break;
-    }
-
-    // Parse the body
-    localScopes.push(new Set());
-    refVarScopes.push(new Map());
-    readonlyParamScopes.push(new Set());
-    for (const p of params) {
-      if (p.name) declareLocal(p.name);
-      if (p.ref) addRef(p.name);
-      if (p.readonly) addReadonlyParam(p.name);
-    }
-    const body = parseBody();
-    readonlyParamScopes.pop();
-    readonlyParamScopes.pop();
-    refVarScopes.pop();
-    localScopes.pop();
-
-    // Convert Reply nodes to ImplicitReturn (this is a lambda context, not a handler)
-    // Single positional → ImplicitReturn of the expression
-    // Multiple fields or named → Return with fields (object return)
-    let returnType = null;
-    for (let i = 0; i < body.length; i++) {
-      if (body[i].type === 'Reply') {
-        const fields = body[i].fields;
-        if (fields.length === 1 && fields[0].positional) {
-          // Single positional: -> expr : Type  →  ImplicitReturn
-          const f = fields[0];
-          returnType = f.type || null;
-          body[i] = AST.implicitReturn(f.expr || AST.identifier(f.name ), returnType );
-        } else {
-          // Multi-field or named: keep as Return
-          body[i] = AST.returnNode(fields);
-          const f = fields[0];
-          if (f && f.positional && f.type) returnType = f.type;
-        }
-      }
-    }
-
-    // Tail `repeat while/until …` → Void return (re: []). Mirrors the
-    // braced-body normalizer in parseFunction. A loop yields no value.
-    if (returnType === null && body.length > 0 &&
-        body[body.length - 1].type === 'WhileStatement') {
-      returnType = '()';
-    }
-
-    return AST.functionNode(params, body, { returnType });
   }
 
   function checkFunctionArgs(args, calleeName) {
@@ -1551,16 +1492,16 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         depth--;
         if (depth === 0) {
           let j = i + 1;
-          // A second group binds fields of the request: `(x)(:from) { … }`.
+          // A second group binds fields of the request: `(x)(:from) -> { … }`.
           if (tokens[j]?.type === 'LPAREN') {
             const close = closeOfParams(j);
-            if (close !== -1 && (tokens[close + 1]?.type === 'LBRACE' || tokens[close + 1]?.type === '->')) j = close + 1;
+            if (close !== -1 && ['LBRACE', '->', '-->'].includes(tokens[close + 1]?.type)) j = close + 1;
           }
           if (allowNewlines) while (tokens[j]?.type === 'NEWLINE') j++;
           const next = tokens[j];
           if (!next) return false;
           // A header's return type: after a param list's \`)\`, a \`:\` has no other meaning.
-          if (next.type === '->' || next.type === 'LBRACE' || next.type === 'COLON') return true;
+          if (next.type === '->' || next.type === '-->' || next.type === 'LBRACE' || next.type === 'COLON') return true;
           // Silent terminator: `.` with no following IDENT/KEYWORD (i.e. not
           // a method-call dot — those are followed by an identifier).
           if (next.type === 'DOT') {
@@ -1592,7 +1533,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     if (peek().type !== 'LPAREN') return false;
     const close = closeOfParams(pos);
     const next = close === -1 ? null : tokens[close + 1]?.type;
-    return next === 'LBRACE' || next === '->';
+    return next === 'LBRACE' || next === '->' || next === '-->';
   }
 
   // The group after a function's params that binds fields of its request
@@ -1797,7 +1738,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         const name = take().value;
         take(); // EQUALS
         declareLocal(name);
-        const value = parseRHSValue();
+        const value = parseRHSValue(name);
         body.push(value.type === 'TypedValue'
           ? AST.typedAssign(name, value.typeName, value.expr)
           : AST.assign(name, value));
@@ -1869,7 +1810,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       const name = take().value;
       take(); // EQUALS
       declareLocal(name);
-      const value = parseRHSValue();
+      const value = parseRHSValue(name);
       body.push(value.type === 'TypedValue'
         ? AST.typedAssign(name, value.typeName, value.expr)
         : AST.assign(name, value));
@@ -1882,14 +1823,16 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     return AST.whileStatement(cond, body, negated);
   }
 
-  function parseFunctionBody(stopToken = 'RBRACE', { implicitReplyFields = false } = {}) {
+  // \`lineal\`: a \`-->\` body, which runs past blank lines to its closer or the end of the file.
+  function parseFunctionBody(stopToken = 'RBRACE', { implicitReplyFields = false, lineal = false } = {}) {
     const body = [];
     let last = -1;
-    while (peek().type !== stopToken && peek().type !== 'EOF') {
-      expectStatementEnd(last, () => peek().type === 'DOT');
+    const atStop = () => (lineal ? atLinealEnd() : peek().type === stopToken || peek().type === 'EOF');
+    while (!atStop()) {
+      expectStatementEnd(last, () => peek().type === 'DOT' || (lineal && atLinealEnd()));
       last = pos;
-      skipNewlines();
-      if (peek().type === stopToken || peek().type === 'EOF') break;
+      if (lineal) skipBlanks(); else skipNewlines();
+      if (atStop()) break;
       // `use` in a block binds over the whole of it (src/validate.js).
       if (peek().type === 'KEYWORD' && peek().value === 'use' && isUseStatementAt(pos)) {
         body.push(...parseInnerUse());
@@ -1991,7 +1934,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         // Ambiguous: could be destructure OR implicit return — try reply fields, check for stop
         const savedPos2 = pos;
         const fields = parseReplyFields(true);
-        if (fields.length > 0 && (peek().type === stopToken || peek().type === 'EOF')) {
+        if (fields.length > 0 && atStop()) {
           body.push(AST.reply(fields));
         } else {
           pos = savedPos2;
@@ -2032,7 +1975,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           // `v = *T(…)` is `v *T = T(…)`: the cell has its type.
           body.push(AST.refDecl(name, typeName, value));
         } else {
-          const value = parseRHSValue();
+          const value = parseRHSValue(name);
           if (value.type === 'Function') {
             functionNames.add(name);
             const slots = new Set();
@@ -2056,7 +1999,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       } else if (peek().type === 'HASH_IDENT' && tokens[pos + 1]?.type === 'EQUALS') {
         const name = '#' + take().value;
         take(); // EQUALS
-        const value = parseRHSValue();
+        const value = parseRHSValue(name);
         if (value.type === 'Function') {
           functionNames.add(name);
         }
@@ -2081,7 +2024,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         try { fields = parseReplyFields(true); } catch { pos = savedPos; }
         const next = peek().type;
         const isMultiOrNamed = fields.length > 1 || (fields.length === 1 && !fields[0].positional);
-        if (isMultiOrNamed && (next === stopToken || next === 'EOF' || next === 'NEWLINE' || next === 'SEMICOLON')) {
+        if (isMultiOrNamed && (atStop() || next === 'NEWLINE' || next === 'SEMICOLON' || (lineal && next === 'BLOCK_SEP'))) {
           // Multi-value or named implicit return — new forms only parseReplyFields handles
           body.push(AST.reply(fields));
         } else {
@@ -2109,7 +2052,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   function bareParamsAhead(i = pos) {
     for (let j = i; ; j += 2) {
       if (tokens[j]?.type !== 'IDENT') return false;
-      if (tokens[j + 1]?.type === '->') return true;
+      if (tokens[j + 1]?.type === '->' || tokens[j + 1]?.type === '-->') return true;
       if (tokens[j + 1]?.type !== 'COMMA') return false;
     }
   }
@@ -2206,11 +2149,13 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     } finally { lambdaHeaders.length = depth; }
   }
   function parseFunctionLiteralNode() {
+    const bound = boundHere();
     localScopes.push(new Set());
     refVarScopes.push(new Map());
     readonlyParamScopes.push(new Set());
     let params;
-    if (peek().type === 'LPAREN') {
+    const parenParams = peek().type === 'LPAREN';
+    if (parenParams) {
       params = parseFunctionParamsParen();
       lambdaHeaders.push(parseHeaderReturn());
     } else if (bareParamsAhead()) {
@@ -2233,21 +2178,21 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         }
       }
     }
-    // Braced body `{ ... }` — shared by the no-arrow form `(params) { ... }` and
-    // the arrow form `(params) -> { ... }` / `e -> { ... }` / `-> { ... }`.
-    // Assumes the current token is `LBRACE`. Owns its own returnType and pops
-    // the three parse scopes this function pushed.
-    const finishBracedBody = () => {
-      consume(); // {
+    // A body: braced, \`(params) -> { ... }\` / \`e -> { ... }\` / a no-param \`{ ... }\`, the current
+    // token its \`{\`; or lineal, its \`-->\`. Owns its own returnType and pops the three parse
+    // scopes this function pushed.
+    // A lineal body (\`-->\`, to its closer) reads as a braced one.
+    const finishBracedBody = (lineal = false) => {
+      if (lineal) openLineal(bound); else consume(); // --> or {
       let returnType = null;
-      const body = parseFunctionBody('RBRACE', { implicitReplyFields: true });
+      const body = parseFunctionBody('RBRACE', { implicitReplyFields: true, lineal });
       const isSilent = body.length > 0 && body[body.length - 1].type === 'SilentTerminator';
       if (isSilent) {
         body.pop();
         returnType = '.';
       }
-      skipNewlines();
-      expect('RBRACE');
+      if (lineal) closeLineal(bound);
+      else { skipNewlines(); expect('RBRACE'); }
       // Convert Reply nodes in braced body — same as lineal lambda conversion
       for (let i = 0; i < body.length; i++) {
         if (body[i].type === 'Reply') {
@@ -2314,8 +2259,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         localScopes.pop();
         return AST.functionNode(params, [], { returnType });
       }
-      // Arrow + block body: `(params) -> { ... }` / `e -> { ... }` / `-> { ... }`.
-      // Semantically identical to the no-arrow `(params) { ... }` form below.
+      // Arrow + block body: \`(params) -> { ... }\` / \`e -> { ... }\`.
       if (peek().type === 'LBRACE') {
         return finishBracedBody();
       }
@@ -2363,13 +2307,12 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       localScopes.pop();
       return AST.functionNode(params, null, { returnType, expr });
     }
-    // Braced body: (params) { ... } or { ... } (no-arg)
-    if (peek().type === 'LBRACE') {
+    if (peek().type === '-->') return finishBracedBody(true);
+    // A no-param body opens at its \`{\`; after params, a body follows \`->\`.
+    if (peek().type === 'LBRACE' && !parenParams) {
       return finishBracedBody();
     }
-    // Reaching here means params parsed but no body marker (`->` consumed
-    // above, or `{` handled by Path 1). The grammar requires one.
-    throw new Error(`Expected '->' or '{' after function params, got ${shownToken(peek())}`);
+    throw new Error(`Expected '->' or '-->' after the params, got ${shownBody(peek())}`);
   }
 
   function parseIfBranch() {
@@ -2999,7 +2942,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       }
       return AST.labelInvoke(labelName);
     }
-    // Function literal: (params) -> expr or (params) { body }. Gated by
+    // Function literal: (params) -> expr, (params) -> { body } or (params) -->. Gated by
     // bareFuncAllowed so `if (a) -> branch` still parses `(a)` as the cond.
     if (bareFuncAllowed && peek().type === 'LPAREN' && isParenFunctionStart()) {
       return parseFunction();
@@ -3783,10 +3726,12 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     if (hasParen && fields.length === 1 && isTypeAttestation()) {
       fields[0].type = consumeTypeAttestation();
     }
-    // A lineal reply ends at a blank line or the end of the file.
+    // A lineal reply ends at a blank line or the end of the file, or, in a \`-->\` body, its closer.
     if (!sameLine && !hasParen) {
       const t = peek().type;
-      if (t !== 'BLOCK_SEP' && t !== 'EOF') {
+      let k = pos;
+      while (tokens[k]?.type === 'NEWLINE') k++;
+      if (t !== 'BLOCK_SEP' && t !== 'EOF' && !(linealOpen.length && closerAt(k))) {
         throw new Error(`Lineal -> must be terminated by a blank line or the end of the file; got ${t} '${peek().value || ''}'`);
       }
     }
@@ -4031,7 +3976,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
 
   // A bind's value in parens is an Object when it's the whole value (its \`)\` ends the
   // bind) and it holds one: a top-level comma, or a \`key:\` or \`:name\` first. Anything
-  // else in parens groups; \`(a: 1) { … }\` and \`(a: 1) -> …\` are functions.
+  // else in parens groups; \`(a: 1) -> …\` is a function.
   const PAREN_OBJECT_ENDS = new Set(['NEWLINE', 'BLOCK_SEP', 'EOF', 'RBRACE', 'SEMICOLON']);
   function atParenObject() {
     if (peek().type !== 'LPAREN') return false;
@@ -4062,8 +4007,10 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     return value;
   }
 
-  function parseRHSValue() {
-    // Parses the RHS of a plain assign (name = ...). Returns the value node.
+  function parseRHSValue(name = null) {
+    // Parses the RHS of a plain assign (name = ...). Returns the value node. \`name\` is the
+    // binding's, which a lineal function's closer names.
+    if (name) bindingAt = { name, pos };
     // Detects object literals: sigil-start, or expr followed by COMMA, or key-value pattern.
     if (atParenObject()) return parseParenObject();
     if (peek().type === 'SIGIL') {
@@ -4195,7 +4142,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     let value;
     // An Object, bare or in parens: as an untyped bind's.
     if (typeName === 'Object' && (peek().type === 'SIGIL' || atParenObject() || (peek().type === 'IDENT' && tokens[pos + 1]?.type === 'COLON'))) {
-      value = parseRHSValue();
+      value = parseRHSValue(name);
     } else {
       value = parseExpr();
       // Treat any user type (non-builtin) the same as
@@ -4355,15 +4302,6 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       next === 'EOF' || next === 'EQUALS' || next === 'GT' || next === undefined;
   }
 
-  function isParamStart() {
-    const t = peek().type;
-    if (t === 'ELLIPSIS') return true;
-    if (t === 'IDENT') return true;
-    // @name — published param (class / file header)
-    if (t === 'AT' && tokens[pos + 1]?.type === 'IDENT') return true;
-    return false;
-  }
-
   // One param. Every param says whether it is positional: a rest param is.
   function parseOneParam() {
     lastTypeNode = null;
@@ -4490,41 +4428,16 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     return null;
   }
 
-  // A lineal declaration's params: `name`, a line break, `=`, then the params
-  // and a closing `=` (`= =` for none), or no params: the body follows the `=`.
-  // The caller has checked the opener.
-  function parseLinealParams() {
-    consume(); // the line break
-    take(); // =
-    const savedPos = pos;
-    skipNewlines();
-    if (peek().type === 'EQUALS') { take(); skipNewlines(); return []; }
-    if (!isParamStart()) return [];
-    const params = [];
-    try {
-      for (;;) {
-        if (peek().type === 'EQUALS') { take(); return params; }
-        if (peek().type === 'NEWLINE') { consume(); continue; }
-        if (peek().type === 'COMMA') { expectItemBeforeComma(undefined, 'the list'); consume(); continue; }
-        const p = isParamStart() ? parseOneParam() : null;
-        if (!p) break;
-        params.push(p);
-      }
-    } catch { /* not a param list */ }
-    // Not a param list: the body follows the `=`.
-    pos = savedPos;
-    skipNewlines();
-    return [];
-  }
-
-  function parseBody(stopToken = null) {
+  // \`lineal\`: a \`-->\` body, read as a braced one, to its closer or the end of the file.
+  function parseBody(stopToken = null, { lineal = false } = {}) {
+    const braced = !!stopToken || lineal;
     localScopes.push(new Set());
     refVarScopes.push(new Map());
     readonlyParamScopes.push(new Set());
     skipNewlines();
     // A silent declaration's lineal body may be empty: a blank line right
     // after its `=` ends it (the old lone `.` used to fill this slot).
-    if (!stopToken && declCtx?.silent && (peek().type === 'BLOCK_SEP' || peek().type === 'EOF')) {
+    if (!braced && declCtx?.silent && (peek().type === 'BLOCK_SEP' || peek().type === 'EOF')) {
       readonlyParamScopes.pop();
       refVarScopes.pop();
       localScopes.pop();
@@ -4532,13 +4445,13 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     }
     if (peek().type === 'BLOCK_SEP') consume();
 
-    const isStop = () => peek().type === 'BLOCK_SEP' || peek().type === 'EOF' || (stopToken && peek().type === stopToken);
+    const isStop = () => (lineal ? atLinealEnd() : peek().type === 'BLOCK_SEP' || peek().type === 'EOF' || (stopToken && peek().type === stopToken));
     const body = [];
     let last = -1;
     while (!isStop()) {
       expectStatementEnd(last, () => peek().type === 'DOT' || (peek().type === 'KEYWORD' && peek().value === 'end'));
       last = pos;
-      skipNewlines();
+      if (lineal) skipBlanks(); else skipNewlines();
       if (isStop()) break;
 
       // `use` in a body binds over the whole of it (src/validate.js).
@@ -4579,7 +4492,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       // A function's arrow right after its params (`@get = () -> x`, `x -> x + 1`)
       // opens a one-line body: the single tail is the implicit return. With no
       // params before it, `->` opens nothing.
-      if (peek().type === '->' && !stopToken && body.length === 0 && ['RPAREN', 'IDENT'].includes(tokens[pos - 1]?.type)) {
+      if (peek().type === '->' && !braced && body.length === 0 && ['RPAREN', 'IDENT'].includes(tokens[pos - 1]?.type)) {
         take();
         if (peek().type === 'DOT') {
           if (declCtx) throw trailingDotError();
@@ -4671,7 +4584,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         // Lambda overload append: fn << |params| { body }
         const name = take().value;
         consumeOverloadOp(); // <<
-        const value = parseRHSValue();
+        const value = parseRHSValue(name);
         if (value.type !== 'Function') throw new Error(`Expected function after '${name} <<', got ${value.type}`);
         body.push(AST.assign(name, Object.assign(value, { overloadMode: 'append' })));
       } else if (peek().type === 'IDENT' && tokens[pos + 1]?.type === 'EQUALS') {
@@ -4695,7 +4608,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           // `v = *T(…)` is `v *T = T(…)`: the cell has its type.
           body.push(AST.refDecl(name, typeName, value));
         } else {
-          const value = parseRHSValue();
+          const value = parseRHSValue(name);
           if (value.type === 'Function') {
             functionNames.add(name);
             const slots = new Set();
@@ -4719,7 +4632,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       } else if (peek().type === 'HASH_IDENT' && tokens[pos + 1]?.type === 'EQUALS') {
         const name = '#' + take().value;
         take(); // EQUALS
-        const value = parseRHSValue();
+        const value = parseRHSValue(name);
         if (value.type === 'Function') {
           functionNames.add(name);
         }
@@ -4820,7 +4733,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         pushExprOrBang(body, expr);
       } else {
         // In braced body, treat unrecognized tokens as implicit returns
-        if (stopToken) {
+        if (braced) {
           // Use parseReplyFields for sigils, paren-wrapped, and multi-field returns
           const t = peek().type;
           if (t === 'SIGIL' || t === 'ELLIPSIS' ||
@@ -4883,10 +4796,10 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     // The private-singleton desugar (a hidden class, constructed once into the
     // cell) plus the published cell's getter. The actor is addressed by its
     // label: `@name` in its enclosing actor (`main @name`), not `@C/N`.
-    if (tokens[pos]?.type === 'EQUALS' && (isSingletonStart(pos + 1) || isLinealSingletonStart(pos + 1)) && !scanChain(pos + 1)) {
+    if (tokens[pos]?.type === 'EQUALS' && isSingletonStart(pos + 1) && !scanChain(pos + 1)) {
       take(); // =
       const cls = `${op}_singleton`;
-      const nested = parseSingletonMembers(cls);
+      const nested = parseSingletonMembers(cls, '@' + op);
       const classNode = AST.actor(cls, { params: [], functions: nested.functions, stateVarDecls: nested.stateVarDecls, initBody: nested.initBody, initParams: [], constructorBody: nested.constructorBody, asClauses: nested.asClauses, supertypes: [], overloadMode: 'create' });
       classNode.singletonOf = '@' + op;
       declareLocal('@' + op);
@@ -4996,21 +4909,6 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     if (peekIsAppend()) {
       consumeOverloadOp();
       overloadMode = 'append';
-    } else {
-      // Plain `@op *...` (no `=` and no `<<`) is allowed only for the no-params
-      // shorthand `@op *= body` / `@op * { body }`. With-params lineal `@op *\n params \n = \n body`
-      // requires the leading `=`.
-      let li = pos;
-      while (li < tokens.length && tokens[li].type === 'NEWLINE') li++;
-      if (tokens[li]?.type === 'STAR') {
-        let after = li + 1;
-        while (after < tokens.length && (tokens[after].type === 'NEWLINE' || tokens[after].type === 'BLOCK_SEP')) after++;
-        const afterTok = tokens[after]?.type;
-        const sawNewlineAfterStar = after > li + 1;
-        if (sawNewlineAfterStar && afterTok !== 'EQUALS' && afterTok !== 'LBRACE' && afterTok !== 'LPAREN') {
-          throw new Error(`Lineal constructor '@${op}' with params requires '=' before '*' — write '@${op} = *' or '@${op}\\n  =\\n  *'`);
-        }
-      }
     }
 
     // ── Same-line operator: = (create), or already consumed <</>>/nothing ──
@@ -5024,42 +4922,21 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       }
       // ── Reject non-function values: @x = "hello", @x = 42, etc. ───
       // Public handlers always expect a function body. Valid openers:
-      // LPAREN (params), STAR (constructor), `->`/`{`/`.` (no-arg bodies),
-      // NEWLINE/BLOCK_SEP (lineal-form continuation).
+      // LPAREN (params), STAR (constructor), `->`/`{`/`.` (no-arg bodies).
       const _t = peek().type;
       if (isReturnKw()) {
         // `@op = return expr` — `return` is not a value and no function body
         // has been opened here, so it cannot be the RHS of `=`.
         throw new Error(`'return' cannot be the right-hand side of '=' — no function body has been opened. Use '@${op} = () -> expr' or '@${op} = { return expr }'.`);
       }
-      if (_t !== 'STAR' && _t !== 'LBRACE' && _t !== 'DOT' && _t !== 'NEWLINE' && _t !== 'BLOCK_SEP' && _t !== 'LPAREN' && !scanChain()) {
+      if (_t !== 'STAR' && _t !== 'LBRACE' && _t !== 'DOT' && _t !== 'LPAREN' && !scanChain()) {
         throw new Error(`'@${op}' is public — only functions can be public. Use '{', '() ->' or '(params) ->' to define a function body, or remove the '@' for a private value.`);
-      }
-      // Allow `= \n *...` — body-opener `=` may sit on its own line
-      // before the constructor `*`.
-      if (peek().type === 'NEWLINE' || peek().type === 'BLOCK_SEP') {
-        let _li = pos;
-        while (_li < tokens.length && (tokens[_li].type === 'NEWLINE' || tokens[_li].type === 'BLOCK_SEP')) _li++;
-        if (tokens[_li]?.type === 'STAR') {
-          while (pos < _li) take();
-        }
-      }
-    } else if (overloadMode === 'create' && peek().type === 'NEWLINE') {
-      // Lineal form: @op\n =\n body  or @op\n <<\n =\n body
-      consume(); // eat NEWLINE
-      // Check for << on the next line (lineal overload-append form)
-      if (peekIsAppend()) {
-        consumeOverloadOp();
-        overloadMode = 'append';
-        skipNewlines();
-      } else if (peek().type === 'STAR') {
-        throw new Error(`Constructor '@${op}' requires '=' before '*' — write '@${op} =', then '*' alone on the next line`);
       }
     } else if (overloadMode !== 'create') {
       // After consuming <<, allow optional newline before the definition
       // (already consumed the operator)
     } else {
-      throw new Error(`Unexpected token after '@${op}'. Use '@${op} = (params) -> body' (delimited) or '@${op}\\n  =\\n  params\\n  =\\n  body' (lineal)`);
+      throw new Error(`Unexpected token after '@${op}'. Use '@${op} = (params) -> { body }' or '@${op} = (params) -->'`);
     }
 
     // ── Parse definition body (shared for all overload modes) ──────────
@@ -5078,7 +4955,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         return AST.functionDecl('@' + op, cParams, [], { overloadMode, actorDef: actorNode });
       }
       const classNode = AST.actor('@' + op, { ...actorNode, overloadMode });
-      // Its singleton layer: `@C = *(params) { … } ^ { members }`.
+      // Its singleton layer: `@C = *(params) -> { … } ^ { members }`.
       if (members) {
         classNode.membersClass = members.actor.name;
         if (constructorBody) constructorBody.push(AST.typedAssign(members.cell, null, AST.functionCallExpr(AST.identifier(members.actor.name), [])));
@@ -5097,7 +4974,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         }
       }
     } else if (peek().type === 'STAR') {
-      // Public constructor: @Name = * { body } | @Name =\n*\n params\n*\n body
+      // Public constructor: @Name = *{ body }
       take(); // *
       const { params: cParams, supertypes, nested } = parseConstructorAfterStar('@' + op);
       const actorNode = { params: cParams, functions: nested.functions, stateVarDecls: nested.stateVarDecls, initBody: nested.initBody, initParams: cParams, constructorBody: nested.constructorBody, asClauses: nested.asClauses, supertypes };
@@ -5105,62 +4982,20 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         return AST.functionDecl('@' + op, cParams, [], { overloadMode, actorDef: actorNode });
       }
       return AST.actor('@' + op, { ...actorNode, overloadMode });
-    } else if (peek().type === 'EQUALS' || peek().type === 'NEWLINE' || peek().type === 'BLOCK_SEP') {
-      // Lineal form: = params = body (or just = body for no params)
-      if (peek().type === 'NEWLINE' || peek().type === 'BLOCK_SEP') {
-        // Skip to = on next line
-        while (peek().type === 'NEWLINE' || peek().type === 'BLOCK_SEP') consume();
-      }
-      if (peek().type === 'EQUALS') {
-        take(); // first =
-        skipNewlines();
-        if (peek().type === 'EQUALS') {
-          // = = → explicit empty params
-          take();
-          params = [];
-        } else {
-          // Try parsing params between two = delimiters, with backtracking.
-          const savedPos = pos;
-          params = [];
-          let foundDelimiter = false;
-          let afterNewline = true;
-          try {
-            while (peek().type !== 'EOF') {
-              if (peek().type === 'NEWLINE') { consume(); afterNewline = true; continue; }
-              if (peek().type === 'COMMA') { expectItemBeforeComma(undefined, 'the list'); consume(); continue; }
-              if (peek().type === 'EQUALS' && afterNewline) {
-                take(); // second = delimiter
-                foundDelimiter = true;
-                break;
-              }
-              if (isParamStart()) {
-                expectParamSeparator();
-                const p = parseOneParam();
-                if (p) { params.push(p); afterNewline = false; continue; }
-              }
-              break;
-            }
-          } catch {
-            foundDelimiter = false;
-          }
-          if (!foundDelimiter) {
-            pos = savedPos;
-            params = [];
-          }
-        }
-      } else {
-        params = [];
-      }
     } else if (peek().type === 'LBRACE' || peek().type === 'DOT') {
       params = []; // no params — body follows directly
     } else {
-      throw new Error(`Unexpected token after '@${op}'. Use '@${op} = (params) -> body' (delimited) or '@${op}\\n  =\\n  params\\n  =\\n  body' (lineal)`);
+      throw new Error(`Unexpected token after '@${op} ='. Use '@${op} = (params) -> { body }' or '@${op} = (params) -->'`);
     }
 
-    const header = params.length || tokens[pos - 1]?.type === 'RPAREN' ? parseHeaderReturn() : null;
+    const parenHeader = tokens[pos - 1]?.type === 'RPAREN';
+    const header = params.length || parenHeader ? parseHeaderReturn() : null;
     skipNewlines();
-    skipArrowBeforeBrace();
-    // Delimited braced body: @op = (params) [->] { body }
+    arrowBeforeBrace(parenHeader || !!header);
+    if (peek().type === '-->') {
+      return withHeaderReturn(AST.functionDecl('@' + op, params, linealMemberBody('@' + op), { overloadMode }), header);
+    }
+    // Delimited braced body: @op = (params) -> { body }
     if (peek().type === 'LBRACE') {
       consume(); // {
       const body = parseBody('RBRACE');
@@ -5339,7 +5174,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     return constraint;
   }
 
-  // ── Constructor `*(params) {...}` form helpers ─────────────────────────────
+  // ── Constructor `*(params) -> {...}` form helpers ─────────────────────────────
   // Parse a constructor's `(params)`; caller has consumed `(`. Consumes through `)`.
   // A constructor's params are a function's, and a param may also be an
   // actor reference given its interface: `name { @method: … }`.
@@ -5369,90 +5204,13 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     return cParams;
   }
 
-  // A star that closes a lineal constructor header: alone on its line, or
-  // first on its line and followed only by `{` (delimited body).
-  const isClosingStar = (t) => t?.type === 'STAR' && (t.alone || t.aloneBeforeBrace);
-
-  // Try to parse the param run of a lineal header (`*\n params\n *`). Caller
-  // has consumed the opening `*`. Returns the params with the closing `*`
-  // consumed, or null (position restored) when the lines after the opening `*`
-  // are not a param run closed by a lone `*` — i.e. the no-params form, where
-  // the body follows the opening `*` directly.
-  function tryParseLinealConstructorParams() {
-    const saved = pos;
-    const cParams = [];
-    try {
-      while (peek().type !== 'EOF') {
-        if (peek().type === 'NEWLINE' || peek().type === 'BLOCK_SEP') { consume(); continue; }
-        if (isClosingStar(peek())) {
-          take();
-          return cParams;
-        }
-        if (peek().type === 'IDENT' && !isParamStart()) {
-          const n1 = tokens[pos + 1]?.type;
-          if (n1 === 'NEWLINE' || n1 === 'BLOCK_SEP') {
-            cParams.push({ name: take().value, type: 'Anything', positional: true });
-            continue;
-          }
-        }
-        if (isParamStart()) {
-          const p = parseOneParam();
-          if (p) {
-            cParams.push(p);
-            if (peek().type !== 'NEWLINE' && peek().type !== 'BLOCK_SEP') break; // one param per line
-            continue;
-          }
-        }
-        break;
-      }
-    } catch {
-      // not a param run — fall through to restore
-    }
-    pos = saved;
-    return null;
-  }
-
-  // Parse the body that follows constructor params. `linealHeader` is true when
-  // the header was lineal (`*\n [params\n *]`): the body is then delimited
-  // (`{`) or lineal (terminated by `.`/`end`). After a delimited header the
-  // body is opened by `{`, or starts at `->`/`return` and reads as any body. An empty
-  // body is legal (e.g. `{}`).
-  // A lineal class body ends with `.`, or `end` with an optional `#Name` that
-  // names the class it closes: `end#Box`.
-  function endLinealClass(op) {
-    if (peek().type === 'DOT') take();
-    skipBlanks();
-    if (peek().type !== 'KEYWORD' || peek().value !== 'end') return;
+  // The body after a constructor's \`->\` or a no-param \`*\`: \`{ … }\`. An empty one is legal.
+  function parseConstructorBody(op) {
+    if (peek().type !== 'LBRACE') throw new Error(`Expected '{' for the body of '${op}', got ${shownToken(peek())}`);
     take();
-    if (peek().type !== 'HASH_IDENT') return;
-    const closing = take().value;
-    if (closing !== op?.replace(/^@/, '')) throw new Error(`end#${closing} does not match '${op}'`);
-  }
-
-  function parseConstructorBody(op, linealHeader) {
-    let nested;
-    if (peek().type === 'LBRACE') {
-      take();
-      const savedStop = stopAtBlankLine;
-      stopAtBlankLine = false;
-      nested = parseActorBody(() => peek().type === 'RBRACE');
-      stopAtBlankLine = savedStop;
-      skipNewlines();
-      expect('RBRACE');
-    } else if (linealHeader || isReturnKw()) {
-      // Lineal body, or one starting at `return` (read by parseActorBody).
-      nested = parseActorBody(() =>
-        (peek().type === 'DOT') ||
-        (peek().type === 'KEYWORD' && peek().value === 'end'),
-      );
-      // In a lineal singleton, the blank line that ends this body ends the singleton.
-      if (!(stopAtBlankLine && peek().type === 'BLOCK_SEP')) {
-        skipBlanks();
-        endLinealClass(op);
-      }
-    } else {
-      throw new Error(`class '${op}' requires a body — use '{ ... }', a lineal header, or '-> expr'`);
-    }
+    const nested = parseActorBody(() => peek().type === 'RBRACE');
+    skipNewlines();
+    expect('RBRACE');
     hoistNested(nested, op);
     return nested;
   }
@@ -5460,11 +5218,15 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   // A header's return type, after the params and before \`{\` or \`->\`: \`(t Text) : Text { … }\`,
   // \`() : self\` for the receiver (notes/return-types-in-the-header-2026-11-25.md). After a
   // param list's \`)\` a \`:\` has no other meaning.
+  let inHeaderReturn = false;
   function parseHeaderReturn() {
     if (peek().type !== 'COLON') return null;
     take(); // :
     if (peek().type === 'KEYWORD' && peek().value === 'self') { take(); return { self: true }; }
-    return { type: parseType() };
+    const outer = inHeaderReturn;
+    inHeaderReturn = true;
+    // Only the type's own top level: a paren group inside it parses as anywhere.
+    try { return { type: parseType() }; } finally { inHeaderReturn = outer; }
   }
   // The declared return on a function node: \`declaredReturn\` (encoded with the file's types)
   // or \`returnsSelf\`.
@@ -5475,43 +5237,107 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     return node;
   }
 
-  // Optional arrow before a delimited body: \`(params) -> { body }\` is the
-  // same as \`(params) { body }\`.
-  function skipArrowBeforeBrace() {
-    if (peek().type === '->' && tokens[pos + 1]?.type === 'LBRACE') take();
+  // The arrow before a braced body: after a param group, a body follows \`->\` (\`(x) -> { … }\`);
+  // with no params it opens at its \`{\`.
+  // ── Lineal bodies ───────────────────────────────────────────────────────
+  // \`-->\` opens a body that runs to its closer, \`end\` and the binding's name, or to the end
+  // of the file, which closes every one still open. A closer names the binding as written:
+  // \`end#parse\` for \`parse\`, \`end#helper\` for \`#helper\`, \`end@get\` or \`end#@get\` for \`@get\`.
+  // Inner bodies close first.
+  let bindingAt = null; // { name, pos }: the binding whose value starts at token \`pos\`
+  const linealOpen = [];
+  // The name a value starting here is bound to, or null.
+  function boundHere() { return bindingAt && bindingAt.pos === pos ? bindingAt.name : null; }
+  // The label of a closer at token \`i\` (\`end#x\`, \`end@x\`, \`end#@x\`), and its length; null if none.
+  function closerAt(i = pos) {
+    if (tokens[i]?.type !== 'KEYWORD' || tokens[i].value !== 'end') return null;
+    const a = tokens[i + 1], b = tokens[i + 2], c = tokens[i + 3];
+    if (a?.type === 'HASH_IDENT') return { label: a.value, length: 2 };
+    if (a?.type === 'AT' && (b?.type === 'IDENT' || b?.type === 'KEYWORD')) return { label: '@' + b.value, length: 3 };
+    if (a?.type === 'HASH' && b?.type === 'AT' && (c?.type === 'IDENT' || c?.type === 'KEYWORD')) return { label: '@' + c.value, length: 4 };
+    return null;
+  }
+  // A closer starts its line (\`;\` is a line break).
+  const atLinealEnd = () => peek().type === 'EOF' || (!!closerAt() && (pos === 0 || ['NEWLINE', 'BLOCK_SEP', 'SEMICOLON'].includes(tokens[pos - 1]?.type)));
+  // A silent name's closer leaves its dot off: \`end#log\` closes \`log.\`.
+  const closes = (label, name) => {
+    const n = name.replace(/\.$/, ''), l = label.replace(/\.$/, '');
+    return l === n || (n.startsWith('#') && l === n.slice(1));
+  };
+  // Opens a lineal body for \`name\`: \`-->\` taken, \`name\` on the stack until closeLineal.
+  function openLineal(name) {
+    if (!name) throw new Error(`A lineal body ('-->') is closed by its binding's name, so it needs one: 'f = (x) -->', then 'end#f'`);
+    if (peek().type !== '-->') throw new Error(`Expected '-->', got ${shownToken(peek())}`);
+    take(); // -->
+    linealBodyOnNextLine();
+    linealOpen.push(name);
+  }
+  // A lineal body starts on the line after its \`-->\`.
+  function linealBodyOnNextLine() {
+    if (!['NEWLINE', 'BLOCK_SEP', 'EOF'].includes(peek().type)) throw new Error(`A lineal body starts on the line after its '-->', got ${shownToken(peek())}`);
+  }
+  function closeLineal(name) {
+    linealOpen.pop();
+    skipBlanks();
+    if (peek().type === 'EOF') return;
+    const c = closerAt();
+    if (!c || !atLinealEnd()) throw new Error(`Expected '${closerText(name)}' on a line of its own to close '${name}', got ${shownToken(peek())}`);
+    if (!closes(c.label, name)) {
+      if (linealOpen.some(n => closes(c.label, n))) throw new Error(`'${closerText(c.label)}' closes '${c.label}' while '${name}' is open: close '${name}' first, with '${closerText(name)}'`);
+      throw new Error(`'${closerText(c.label)}' doesn't close '${name}': write '${closerText(name)}'`);
+    }
+    for (let k = 0; k < c.length; k++) take();
+  }
+  // A closer as written for a name: \`end@get\`, \`end#helper\`, \`end#parse\`.
+  const closerText = (name) => (name.startsWith('@') ? `end${name}` : `end#${name.replace(/^#/, '')}`);
+
+  // A class's lineal body: \`-->\`, its members, and its closer.
+  // \`name\` is the binding its closer names; \`cls\` the class its members go to (a singleton's
+  // hidden one), \`name\` by default.
+  function linealClassBody(name, cls = name) {
+    openLineal(name);
+    const nested = parseActorBody(() => atLinealEnd());
+    closeLineal(name);
+    hoistNested(nested, cls);
+    return nested;
+  }
+
+  // A member's lineal body: \`-->\`, its statements, and its closer.
+  function linealMemberBody(name) {
+    openLineal(name);
+    const body = parseBody(null, { lineal: true });
+    closeLineal(name);
+    return body;
+  }
+
+  // A token where a body's arrow belongs, as an error shows it: a brace as written.
+  const shownBody = (t) => (t?.type === 'LBRACE' ? "'{'" : shownToken(t));
+  function arrowBeforeBrace(params) {
+    if (peek().type === '->' && tokens[pos + 1]?.type === 'LBRACE') { take(); return; }
+    if (params && peek().type === 'LBRACE') throw new Error(`Expected '->' or '-->' after the params, got '{'`);
   }
 
   // `actor { … }` or `actor -> statement` at token index `i`: an actor literal
   // (define and instantiate). `actor` is a keyword only there.
-  function isSingletonStart(i = pos) { return isActorKw(tokens[i]) && (tokens[i + 1]?.type === 'LBRACE' || tokens[i + 1]?.type === '->'); }
+  function isSingletonStart(i = pos) { return isActorKw(tokens[i]) && ['LBRACE', '->', '-->'].includes(tokens[i + 1]?.type); }
 
-  // `**` then a line break: a lineal inline singleton, whose members run to the
-  // first blank line.
-  function isLinealSingletonStart(i = pos) { return tokens[i]?.type === 'STARSTAR' && tokens[i + 1]?.type === 'NEWLINE'; }
 
-  // The members of an inline singleton: `actor { … }`, `actor -> statement` (one
-  // statement, to the end of its line), or lineal after `**`, to the first blank
-  // line. `cls` is its hidden class.
-  function parseSingletonMembers(cls) {
-    if (isActorKw(peek())) {
-      take(); // actor
-      if (peek().type === 'LBRACE') return parseConstructorBody(cls, false);
-      take(); // ->
-      if (['NEWLINE', 'BLOCK_SEP', 'EOF', 'RBRACE'].includes(peek().type)) {
-        throw new Error(`'actor ->' takes a statement on the same line — or write 'actor { … }'`);
-      }
-      const savedLineEnd = stopAtLineEnd;
-      stopAtLineEnd = actorBodyDepth + 1;
-      const nested = parseActorBody(() => false);
-      stopAtLineEnd = savedLineEnd;
-      hoistNested(nested, cls);
-      return nested;
+  // The members of an inline singleton: \`actor { … }\`, \`actor -> statement\` (one statement, to
+  // the end of its line), or lineal, \`actor -->\` (\`^ -->\` as a class's layer), to the closer of
+  // \`name\`, its binding. \`cls\` is its hidden class.
+  function parseSingletonMembers(cls, name) {
+    if (peek().type === '-->') return linealClassBody(name, cls);
+    take(); // actor
+    if (peek().type === 'LBRACE') return parseConstructorBody(cls);
+    if (peek().type === '-->') return linealClassBody(name, cls);
+    take(); // ->
+    if (['NEWLINE', 'BLOCK_SEP', 'EOF', 'RBRACE'].includes(peek().type)) {
+      throw new Error(`'actor ->' takes a statement on the same line — or write 'actor { … }'`);
     }
-    take(); // **
-    const savedStop = stopAtBlankLine;
-    stopAtBlankLine = true;
+    const savedLineEnd = stopAtLineEnd;
+    stopAtLineEnd = actorBodyDepth + 1;
     const nested = parseActorBody(() => false);
-    stopAtBlankLine = savedStop;
+    stopAtLineEnd = savedLineEnd;
     hoistNested(nested, cls);
     return nested;
   }
@@ -5524,7 +5350,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     // the hidden names.
     const base = className.replace(/^[@#]/, '').replace(/[!.]$/, '');
     const cls = `${base}_singleton`;
-    const nested = peek().type === 'LBRACE' ? parseConstructorBody(cls, false) : parseSingletonMembers(cls);
+    const nested = peek().type === 'LBRACE' ? parseConstructorBody(cls) : parseSingletonMembers(cls, className);
     const actor = AST.actor(cls, { params: [], functions: nested.functions, stateVarDecls: nested.stateVarDecls, initBody: nested.initBody, initParams: [], constructorBody: nested.constructorBody, asClauses: nested.asClauses, supertypes: [], overloadMode: 'create' });
     actor.singletonOf = `${base}__class`;
     actor.membersOf = className;
@@ -5543,11 +5369,12 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       else if (t === 'RPAREN' && --depth === 0) { j++; break; }
       else if (t === 'EOF') return false;
     }
-    // A second group binds fields of its \`$new\`: \`*(x)(:from) { … }\`.
+    // A second group binds fields of its \`$new\`: \`*(x)(:from) -> { … }\`.
     if (tokens[j]?.type === 'LPAREN') {
       const close = closeOfParams(j);
-      if (close !== -1 && (tokens[close + 1]?.type === 'LBRACE' || tokens[close + 1]?.type === '->')) j = close + 1;
+      if (close !== -1 && ['LBRACE', '->', '-->'].includes(tokens[close + 1]?.type)) j = close + 1;
     }
+    if (tokens[j]?.type === '-->' || (tokens[j]?.type === 'NEWLINE' && tokens[j + 1]?.type === '-->')) return true;
     if (tokens[j]?.type === '->') j++;
     return tokens[j]?.type === 'LBRACE';
   }
@@ -5560,31 +5387,20 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     // Its \`$new\`'s fields (notes/receiving-from-2026-11-30.md), carried on the list to
     // the class (AST.actor).
     if (requestGroupAhead()) Object.defineProperty(params, 'requestFields', { value: parseRequestFields(params), configurable: true, enumerable: false });
-    if (peek().type === '->') take(); // the optional arrow after params
-    const nested = parseConstructorBody(op, false);
+    // The body follows the arrow: \`*(n Integer) -> { … }\`, or, lineal, \`-->\` (which may
+    // start the next line) and the members to the class's closer.
+    if (peek().type === 'NEWLINE' && tokens[pos + 1]?.type === '-->') skipNewlines();
+    if (peek().type === '-->') return { params, supertypes: [], nested: linealClassBody(op) };
+    if (peek().type !== '->') throw new Error(`Expected '->' or '-->' after the params, got ${shownBody(peek())}`);
+    take();
+    const nested = parseConstructorBody(op);
     return { params, supertypes: [], nested };
   }
 
-  // Dispatch after a `*` that opens a constructor. Caller has consumed `*`.
-  // (`*(params) { body }` goes through parseDelimitedClass instead.)
-  //   * { body }                                  — no params, delimited body
-  //   *\n params\n *\n body                       — lineal header
-  //   *\n body                                     — lineal, no params
-  // In the lineal forms each `*` must be the only token on its line (the
-  // closing `*` may be followed by `{`).
+  // After a `*` that opens a constructor with no params (the caller has consumed it):
+  // \`*{ body }\`. (\`*(params) -> …\` goes through parseDelimitedClass.)
   function parseConstructorAfterStar(op) {
-    const star = tokens[pos - 1];
-    if (star?.alone) {
-      const params = tryParseLinealConstructorParams() ?? [];
-      skipNewlines();
-      const nested = parseConstructorBody(op, true);
-      return { params, supertypes: [], nested };
-    }
-    skipNewlines();
-    if (peek().type !== 'LBRACE') {
-      throw new Error(`In '${op}', a lineal constructor header's '*' must be alone on its line — write '${op} =', then '*' on its own line, params one per line, and a closing '*' on its own line`);
-    }
-    const nested = parseConstructorBody(op, false);
+    const nested = parseConstructorBody(op);
     return { params: [], supertypes: [], nested };
   }
 
@@ -5599,8 +5415,6 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     const ownTypes = [];
     const asClauses = [];
     const constructorBody = [];
-    // `name` then, after a line break, `=`: a lineal declaration's opener.
-    const linealEqualsAhead = () => tokens[pos]?.type === 'NEWLINE' && tokens[pos + 1]?.type === 'EQUALS';
     // A value in a constructor block is an expression statement: the block has no
     // tail value.
     const pushValueStatement = () => {
@@ -5613,8 +5427,6 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     const endsAtLine = stopAtLineEnd === actorBodyDepth;
     // The file's own body, when the file is a singleton: `new =` here makes it a class.
     const isFileTop = actorBodyDepth === 1 && fileKind !== 'factory';
-    // While the file's `new =` is read: what `stopAtBlankLine` was before it.
-    let fileNewStop = null;
     let last = -1;
     // In a type's block, `set name = …`: the entry read after `set` is the put of `name`.
     let putAt = null;
@@ -5622,7 +5434,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     // In a type's block, `[k K] = (c) -> …`: the entry `[]`, its key params after the
     // value's (notes/bracket-access-2026-11-30.md).
     // In an actor's body, `@[k Text] = { … }` (and `[k Text]`, `#[k Text]`,
-    // `set @[k Text] = (v V) { … }`): the handler of its entries, `c:[k]`, under the
+    // `set @[k Text] = (v V) -> { … }`): the handler of its entries, `c:[k]`, under the
     // compiler's name `@at__` (`at__`, `#at__`, `@set_at__`), its key params first.
     let keyAt = null;
     let keyParams = null;
@@ -5665,7 +5477,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         if (tokens[j].type === 'LPAREN') depth++;
         else if (tokens[j].type === 'RPAREN' && --depth === 0) break;
       }
-      return tokens[j + 1]?.type === '->' || tokens[j + 1]?.type === 'LBRACE' ? { at: pos, sigil: '', put: false } : null;
+      return ['->', '-->', 'LBRACE'].includes(tokens[j + 1]?.type) ? { at: pos, sigil: '', put: false } : null;
     };
     const markPut = () => {
       if (putAt === null || functions.length === putAt && pos === putFrom) return;
@@ -5680,8 +5492,6 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       markKey();
       markPut();
       declCtx = null;
-      if (fileNewStop !== null) { stopAtBlankLine = fileNewStop; fileNewStop = null; }
-      if (stopAtBlankLine && peek().type === 'BLOCK_SEP') break;
       if (endsAtLine && pos > lineBodyStart) {
         // The one statement is read. Leave its line break to the enclosing body.
         if (tokens[pos - 1]?.type === 'NEWLINE' || tokens[pos - 1]?.type === 'BLOCK_SEP') pos--;
@@ -5763,19 +5573,13 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         else constructorBody.push(...parseUse());
         continue;
       }
-      // `new = *(params) { … }` in a singleton makes it a class; `new` is reserved
+      // `new = *(params) -> { … }` in a singleton makes it a class; `new` is reserved
       // for that (src/singleton_classes.js).
       if (peek().type === 'KEYWORD' && peek().value === 'new') {
         let k = pos + 1;
         while (tokens[k]?.type === 'NEWLINE') k++;
         if (tokens[k]?.type !== 'EQUALS') throw new Error(NEW_RESERVED_MSG);
         tokens[pos] = { ...tokens[pos], type: 'IDENT' };
-        // In the file, it makes the file a class. Its lineal body ends at the first
-        // blank line, as a lineal singleton's members do.
-        if (isFileTop) {
-          fileNewStop = stopAtBlankLine;
-          stopAtBlankLine = true;
-        }
       }
       // `untracked` marks the declaration that follows: its writes don't count.
       if (peek().type === 'KEYWORD' && peek().value === 'untracked') {
@@ -5844,7 +5648,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         // `v = *T(…)` is `v *T = T(…)`: the cell has its type.
         constructorBody.push(AST.refDecl(name, typeName, parseCellConstruction(typeName)));
       } else if (!inTypeBlock && peek().type === 'KEYWORD' && peek().value === 'set') {
-        // set = (val) { ... } — syntactic sugar for the <- handler
+        // set = (val) -> { ... } — syntactic sugar for the <- handler
         take(); // 'set'
         declCtx = { name: 'set', builtin: true };
         let params;
@@ -5855,40 +5659,16 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           } else {
             params = [];
           }
-        } else if (peek().type === 'NEWLINE') {
-          consume(); // NEWLINE
-          if (peek().type === 'EQUALS') {
-            take(); // first =
-            skipNewlines();
-            if (peek().type === 'EQUALS') {
-              take(); // = = → explicit empty params
-              params = [];
-            } else {
-              const savedPos = pos;
-              params = [];
-              let foundDelimiter = false;
-              let afterNewline = true;
-              try {
-                while (peek().type !== 'EOF') {
-                  if (peek().type === 'NEWLINE') { consume(); afterNewline = true; continue; }
-                  if (peek().type === 'COMMA') { expectItemBeforeComma(undefined, 'the list'); consume(); continue; }
-                  if (peek().type === 'EQUALS' && afterNewline) { take(); foundDelimiter = true; break; }
-                  if (isParamStart()) { expectParamSeparator(); const p = parseOneParam(); if (p) { params.push(p); afterNewline = false; continue; } }
-                  break;
-                }
-              } catch { foundDelimiter = false; }
-              if (!foundDelimiter) { pos = savedPos; params = []; }
-            }
-          } else {
-            params = [];
-          }
         } else {
-          throw new Error(`Unexpected token after 'set'. Use 'set = (params) body' (delimited) or 'set\\n  =\\n  params\\n  =\\n  body' (lineal)`);
+          throw new Error(`Unexpected token after 'set'. Use 'set = (params) -> { body }' or 'set = (params) -->'`);
         }
+        const setParenHeader = tokens[pos - 1]?.type === 'RPAREN';
         skipNewlines();
-        skipArrowBeforeBrace();
+        arrowBeforeBrace(setParenHeader);
         let body;
-        if (peek().type === 'LBRACE') {
+        if (peek().type === '-->') {
+          body = linealMemberBody('set');
+        } else if (peek().type === 'LBRACE') {
           take();
           body = parseBody('RBRACE');
           skipNewlines();
@@ -5905,7 +5685,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         }
         functions.push(AST.functionDecl('set', params, body));
       } else if (peek().type === 'KEYWORD' && peek().value === 'update') {
-        // update = (val) { ... } — syntactic sugar for the <| handler
+        // update = (val) -> { ... } — syntactic sugar for the <| handler
         take(); // 'update'
         declCtx = { name: 'update', builtin: true };
         let params;
@@ -5916,35 +5696,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           } else {
             params = [];
           }
-        } else if (peek().type === 'NEWLINE') {
-          consume(); // NEWLINE
-          if (peek().type === 'EQUALS') {
-            take(); // first =
-            skipNewlines();
-            if (peek().type === 'EQUALS') {
-              take(); // = = → explicit empty params
-              params = [];
-            } else {
-              const savedPos = pos;
-              params = [];
-              let foundDelimiter = false;
-              let afterNewline = true;
-              try {
-                while (peek().type !== 'EOF') {
-                  if (peek().type === 'NEWLINE') { consume(); afterNewline = true; continue; }
-                  if (peek().type === 'COMMA') { expectItemBeforeComma(undefined, 'the list'); consume(); continue; }
-                  if (peek().type === 'EQUALS' && afterNewline) { take(); foundDelimiter = true; break; }
-                  if (isParamStart()) { expectParamSeparator(); const p = parseOneParam(); if (p) { params.push(p); afterNewline = false; continue; } }
-                  break;
-                }
-              } catch { foundDelimiter = false; }
-              if (!foundDelimiter) { pos = savedPos; params = []; }
-            }
-          } else {
-            params = [];
-          }
         } else {
-          throw new Error(`Unexpected token after 'update'. Use 'update = (params) body' (delimited) or 'update\\n  =\\n  params\\n  =\\n  body' (lineal)`);
+          throw new Error(`Unexpected token after 'update'. Use 'update = (params) -> { body }' or 'update = (params) -->'`);
         }
         // New form `update = (params) -> stmt` — consume the arrow when it
         // precedes a non-reply statement, so parseBody sees the statement.
@@ -5953,7 +5706,10 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           take(); // ->
           endArrowStatementAtLine();
         }
-        const body = parseBody();
+        let body;
+        if (peek().type === '-->') body = linealMemberBody('update');
+        else if (tokens[pos - 1]?.type === 'RPAREN' && peek().type === 'LBRACE') throw new Error(`Expected '->' or '-->' after the params, got '{'`);
+        else body = parseBody();
         functions.push(AST.functionDecl('update', params, body));
       } else if (fieldSetAhead()) {
         // A write to an actor's field in the constructor block: `c.n <- 1`, `C.count <- 1`.
@@ -6011,21 +5767,13 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         const op = '#' + take().value;
         declCtx = declFor(op);
 
-        // ── Private function — supports same-line, delimited, and lineal
-        // forms (parallels @public functions; constructor form excluded).
+        // ── Private function (parallels @public functions; constructor form excluded).
         if (peek().type === 'EQUALS') {
           take(); // =
           // Reject `<...>` — private fns aren't constructors.
           if (peek().type === 'LT') {
             throw new Error(`'${op}' is private — private functions cannot be constructors. Remove the '<...>'.`);
           }
-        } else if (peek().type === 'NEWLINE' || peek().type === 'BLOCK_SEP') {
-          // Lineal form: '#op\n =\n body'. Skip newlines and require '='.
-          while (peek().type === 'NEWLINE' || peek().type === 'BLOCK_SEP') consume();
-          if (peek().type !== 'EQUALS') {
-            throw new Error(`Expected '=' after private function '${op}'`);
-          }
-          // Don't consume — fall through to the lineal-body branch below.
         } else {
           throw new Error(`Expected '=' after private function '${op}'`);
         }
@@ -6042,36 +5790,6 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           if (peek().type === 'DOT') throw trailingDotError();
           else if (isTypeAttestation()) exprType = consumeTypeAttestation();
           hashBareBody = [AST.implicitReturn(expr, exprType)];
-        } else if (peek().type === 'EQUALS' || peek().type === 'NEWLINE' || peek().type === 'BLOCK_SEP') {
-          // Lineal form: '= params = body' or just '= body' (parameterless)
-          if (peek().type === 'NEWLINE' || peek().type === 'BLOCK_SEP') {
-            while (peek().type === 'NEWLINE' || peek().type === 'BLOCK_SEP') consume();
-          }
-          if (peek().type === 'EQUALS') {
-            take(); // first =
-            skipNewlines();
-            if (peek().type === 'EQUALS') {
-              take(); // = = → explicit empty params
-              params = [];
-            } else {
-              const savedPos = pos;
-              params = [];
-              let foundDelimiter = false;
-              let afterNewline = true;
-              try {
-                while (peek().type !== 'EOF') {
-                  if (peek().type === 'NEWLINE') { consume(); afterNewline = true; continue; }
-                  if (peek().type === 'COMMA') { expectItemBeforeComma(undefined, 'the list'); consume(); continue; }
-                  if (peek().type === 'EQUALS' && afterNewline) { take(); foundDelimiter = true; break; }
-                  if (isParamStart()) { expectParamSeparator(); const p = parseOneParam(); if (p) { params.push(p); afterNewline = false; continue; } }
-                  break;
-                }
-              } catch { foundDelimiter = false; }
-              if (!foundDelimiter) { pos = savedPos; params = []; }
-            }
-          } else {
-            params = [];
-          }
         } else {
           params = [];
         }
@@ -6083,12 +5801,15 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           if (p.ref) addRef(p.name);
           if (p.readonly) addReadonlyParam(p.name);
         }
+        const parenHeader = tokens[pos - 1]?.type === 'RPAREN';
         const header = hashBareBody ? null : parseHeaderReturn();
         skipNewlines();
-        skipArrowBeforeBrace();
+        arrowBeforeBrace(parenHeader || !!header);
         let body;
         if (hashBareBody) {
           body = hashBareBody;
+        } else if (peek().type === '-->') {
+          body = linealMemberBody(op);
         } else if (peek().type === 'LBRACE') {
           consume(); // {
           body = parseBody('RBRACE');
@@ -6110,7 +5831,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         const expr = parseExpr();
         pushExprOrBang(constructorBody, expr);
       } else if (peek().type === 'KEYWORD' && peek().value === 'sub') {
-        // Class-body subscription: `sub n, (v) { body }` runs at construction
+        // Class-body subscription: `sub n, (v) -> { body }` runs at construction
         // time; as an ExprStatement it is routed to initBody.
         const expr = parseExpr();
         constructorBody.push(AST.exprStatement(expr));
@@ -6130,59 +5851,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           _identOverloadMode = 'append';
         }
 
-        // ── Lineal/non-`=` constructor opener: Name (...newlines/=...)? * ──
-        // Catches forms where `*` appears after `Name` separated by newlines,
-        // an optional `=`, or both. The same-line `Name = *...` case is handled
-        // by the delimited path below. A constructor always needs the leading
-        // `=` (or an overload operator) — `Name *...` and `Name\n*` are errors.
-        {
-          let li = pos;
-          let hasNewlineBeforeOpener = false;
-          while (li < tokens.length && (tokens[li].type === 'NEWLINE' || tokens[li].type === 'BLOCK_SEP')) {
-            li++;
-            hasNewlineBeforeOpener = true;
-          }
-          let hasOpenEquals = false;
-          if (tokens[li]?.type === 'EQUALS') {
-            hasOpenEquals = true;
-            li++;
-            while (li < tokens.length && (tokens[li].type === 'NEWLINE' || tokens[li].type === 'BLOCK_SEP')) li++;
-          }
-          // Enter when we see `*` reachable from `Name` via the optional `=` and
-          // newlines, AND either (a) there was a newline along the way, or
-          // (b) we're entering the no-`=` shorthand `Name *...` directly.
-          const canEnter = tokens[li]?.type === 'STAR' && !isDelimitedClassStart(li) && (hasNewlineBeforeOpener || (!hasOpenEquals && li === pos));
-          if (canEnter) {
-            if (_identOverloadMode === 'create' && !hasOpenEquals) {
-              throw new Error(`Constructor '${op}' requires '=' before '*' — write '${op} =', then '*' alone on the next line`);
-            }
-            while (pos < li) take(); // skip newlines and optional `=`
-            take(); // *
-            const { params, supertypes, nested } = parseConstructorAfterStar(op);
-            const actorNode = { params, functions: nested.functions, stateVarDecls: nested.stateVarDecls, initBody: nested.initBody, initParams: params, constructorBody: nested.constructorBody, asClauses: nested.asClauses, supertypes };
-            if (_identOverloadMode !== 'create') {
-              functions.push(AST.functionDecl(op, params, [], { overloadMode: _identOverloadMode, actorDef: actorNode }));
-            } else {
-              nestedActors.push(AST.actor(op, { ...actorNode, overloadMode: _identOverloadMode }));
-            }
-            continue;
-          }
-        }
-
-        // ── Delimited form: name = ... or name << (..) / name << *(..) ──
-        // For overload operators, only enter delimited path if next token is NOT newline
-        // (newline means lineal form, handled in the else branch below)
-        if (peek().type === 'EQUALS' || (_identOverloadMode !== 'create' && peek().type !== 'NEWLINE' && peek().type !== 'BLOCK_SEP')) {
-          if (peek().type === 'EQUALS') take(); // eat the = (already consumed << or >> for overloads)
-          // Allow `= \n *...` / `= \n *(params) {` — the constructor may
-          // start on the line after the `=`.
-          if (peek().type === 'NEWLINE' || peek().type === 'BLOCK_SEP') {
-            let _li = pos;
-            while (_li < tokens.length && (tokens[_li].type === 'NEWLINE' || tokens[_li].type === 'BLOCK_SEP')) _li++;
-            if (tokens[_li]?.type === 'STAR' || isDelimitedClassStart(_li)) {
-              while (pos < _li) take();
-            }
-          }
+        // ── Definition: name = ... or name << (..) / name << *(..) ──
+        if (peek().type === 'EQUALS' || _identOverloadMode !== 'create') {
+          if (peek().type === 'EQUALS') take(); // eat the = (already consumed << for overloads)
           // ── Function() — empty overload initializer ──────────────────
           if (peek().type === 'IDENT' && peek().value === 'Function' && tokens[pos + 1]?.type === 'LPAREN' && tokens[pos + 2]?.type === 'RPAREN') {
             take(); take(); take(); // Function ( )
@@ -6196,18 +5867,17 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           // through the actors it's declared in.
           const _chain = scanChain();
           const _composes = chainComposes(_chain, op);
-          if ((isSingletonStart() || isLinealSingletonStart()) && !_composes) {
+          if (isSingletonStart() && !_composes) {
             if (_identOverloadMode !== 'create') throw new Error(`Singleton '${op}' can't be an overload clause — write '${op} = actor { … }'`);
             const cls = `${op.replace(/^[@#]/, '')}_singleton`;
-            const nested = parseSingletonMembers(cls);
+            const nested = parseSingletonMembers(cls, op);
             nestedActors.push(AST.actor(cls, { params: [], functions: nested.functions, stateVarDecls: nested.stateVarDecls, initBody: nested.initBody, initParams: [], constructorBody: nested.constructorBody, asClauses: nested.asClauses, supertypes: [], overloadMode: 'create' }));
             nestedActors[nestedActors.length - 1].singletonOf = op;
             constructorBody.push(AST.typedAssign(op, null, AST.functionCallExpr(AST.identifier(cls), [])));
             continue;
           }
-          // Constructor: name = (params) [->] *{ body } | name = [->] *{ body }
-          //              name =\n*\n params\n*\n body (lineal)
-          // Composed:    name = T ^ *(params) { ... } | name = A ^ B ^ *(params) { ... }
+          // Constructor: name = *(params) -> { body } | name = *(params) --> … | name = *{ body }
+          // Composed:    name = T ^ *(params) -> { ... } | name = A ^ B ^ *(params) -> { ... }
           //              name = A ^ B | name = C^ | name = C ^ *{ ... } | ... ^ { members }
           const _isDelimitedClass = !_composes && isDelimitedClassStart();
           // \`name = *T(…)\` is a cell's construction, not a class (a class's \`*\` is followed by its
@@ -6237,7 +5907,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
             } else {
               nestedActors.push(AST.actor(op, { ...actorNode2, overloadMode: _identOverloadMode }));
               if (_chain?.namesOnly) Object.defineProperty(nestedActors[nestedActors.length - 1], 'nameChainAt', { value: _at });
-              // Its singleton layer: `C = *(params) { … } ^ { members }`.
+              // Its singleton layer: `C = *(params) -> { … } ^ { members }`.
               if (members) {
                 nestedActors.push(members.actor);
                 nestedActors[nestedActors.length - 2].membersClass = members.actor.name;
@@ -6250,7 +5920,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           const _valueTok = peek().type;
           const _isParensFnStart = _valueTok === 'LPAREN' && isParenFunctionStart(undefined, true);
           const _isBareFnStart = _valueTok === 'IDENT' && bareParamsAhead();
-          const _isFnStart = _valueTok === 'LBRACE' || _valueTok === 'NEWLINE' || _valueTok === 'BLOCK_SEP' || _isParensFnStart || _isBareFnStart;
+          const _isFnStart = _valueTok === 'LBRACE' || _isParensFnStart || _isBareFnStart;
           if (!_isFnStart) {
             const value = parseExpr();
             // A clause list bound to a name is that function (src/clause_lists.js).
@@ -6313,12 +5983,15 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
             if (p.ref) addRef(p.name);
             if (p.readonly) addReadonlyParam(p.name);
           }
+          const parenHeader = tokens[pos - 1]?.type === 'RPAREN';
           const header = bareFormBody ? null : parseHeaderReturn();
           skipNewlines();
-          skipArrowBeforeBrace();
+          arrowBeforeBrace(parenHeader || !!header);
           let body;
           if (bareFormBody) {
             body = bareFormBody;
+          } else if (peek().type === '-->') {
+            body = linealMemberBody(op);
           } else if (peek().type === 'LBRACE') {
             consume(); // {
             body = parseBody('RBRACE');
@@ -6333,32 +6006,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           functions.push(withHeaderReturn(AST.functionDecl(op, params, body, { overloadMode: _identOverloadMode }), header));
 
         // A name with no `=` declares nothing: it is a value, the block's own.
-        } else if (!linealEqualsAhead()) {
-          if (_identOverloadMode !== 'create') throw new Error(`Expected '=' after '${op} <<'`);
+        } else {
           pos--;
           pushValueStatement();
-
-        // ── Lineal form: name [<<]\n=\n params\n=\n body ───────────────────
-        } else {
-          const params = parseLinealParams();
-          const slots = new Set();
-          params.forEach((p, i) => {
-            if (isFunctionType(p.type)) slots.add(p.positional ? i : (p.key ?? p.name));
-          });
-          if (slots.size > 0) functionParamSlots.set(op, slots);
-          localScopes.push(new Set());
-          refVarScopes.push(new Map());
-          readonlyParamScopes.push(new Set());
-          for (const p of params) {
-            if (p.name) declareLocal(p.name);
-            if (p.ref) addRef(p.name);
-            if (p.readonly) addReadonlyParam(p.name);
-          }
-          const body = parseBody();
-          readonlyParamScopes.pop();
-          refVarScopes.pop();
-          localScopes.pop();
-          functions.push(AST.functionDecl(op, params, body, { overloadMode: _identOverloadMode }));
         }
       } else if (peek().type === 'LPAREN' && tokens[pos + 1]?.type === 'RPAREN') {
         // Bare `()` in constructor block is a literal of no value — ignored.
@@ -6373,7 +6023,6 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         throw new Error(`Unexpected token at top level: ${shownToken(peek())}`);
       }
     }
-    if (fileNewStop !== null) stopAtBlankLine = fileNewStop;
     markPut();
     // The file's `new`: the file is the singleton, so its class is a class of the
     // file (src/singleton_classes.js).
@@ -7011,13 +6660,10 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       // A block of functions: the type's namespace (src/type_namespaces.js).
       if (peek().type === 'LBRACE') {
         take();
-        const savedStop = stopAtBlankLine;
-        stopAtBlankLine = false;
         inTypeBlock++;
         let namespace;
         try { namespace = parseActorBody(() => peek().type === 'RBRACE'); } finally { inTypeBlock--; }
-        stopAtBlankLine = savedStop;
-        skipNewlines();
+            skipNewlines();
         expect('RBRACE');
         const decl = AST.typeDecl(name, fields);
         Object.defineProperty(decl, 'namespace', { value: namespace, configurable: true, writable: true, enumerable: false });
@@ -7043,7 +6689,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   }
 
   // ── File-level header entries ──────────────────────────────────────────
-  // Shared by the delimited `*( ... ) {` header and the lineal `*\n ... \n*`
+  // Shared by the file header's braced and lineal forms, \`*( ... ) -> { … }\` and \`*( ... ) -->\`
   // header. Parses entries until `isEnd()`, pushing service/constructor
   // dependencies and scalar file-params onto `dependencies`.
   const tokText = (tok) => {
@@ -7274,10 +6920,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     }
   }
 
-  // Body after a file-level header. A lineal header (`*\n entries\n *`) may be
-  // followed by a lineal body — the rest of the file, parsed by subsequent
-  // iterations — or a delimited `{ ... }` body. Either header form takes a body
-  // starting at `return`/`->`. Returns true when the body was consumed here.
+  // Body after a file-level header: braced, \`{ ... }\`, or (\`linealHeader\`, after \`-->\`) the rest
+  // of the file, parsed by subsequent iterations. A braced header's body may start at
+  // \`return\`/\`->\`. Returns true when the body was consumed here.
   function parseFileHeaderBody(linealHeader) {
     const fileOpenerTok = peek().type;
     if (fileOpenerTok === 'LBRACE') {
@@ -7319,7 +6964,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       return;
     }
     if (linealHeader) return; // lineal body: parsed by subsequent iterations
-    throw new Error(`file-level class header requires a body — use '*( ... ) { ... }' or a lineal header`);
+    throw new Error(`file-level class header requires a body — use '*( ... ) -> { ... }' or '*( ... ) -->'`);
   }
 
   // A type read from a document's text has no source line to name.
@@ -7363,13 +7008,13 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     }
 
     // ── File-level constructor header — delimited ─────────────────────────
-    //   *( "/path": Alias ) { body }                  — service ref, fetched externally
-    //   *( "/path": Alias { iface } ) { body }        — service ref, inline interface
-    //   *( "/path": Alias *(p: Type) -> { iface } ) { body } — inline manifest
-    //   *( name: Type ) -> { body }                     — optional arrow
+    //   *( "/path": Alias ) -> { body }                  — service ref, fetched externally
+    //   *( "/path": Alias { iface } ) -> { body }        — service ref, inline interface
+    //   *( "/path": Alias *(p: Type) -> { iface } ) -> { body } — inline manifest
+    //   *( name: Type ) -> { body }
     if (isDelimitedClassStart()) {
       if (headerSeen) {
-        throw new Error(`Multiple constructor headers are not allowed — combine all dependencies into a single *( ... ) { ... } header`);
+        throw new Error(`Multiple constructor headers are not allowed — combine all dependencies into a single *( ... ) -> { ... } header`);
       }
       headerSeen = true;
       fileKind = 'factory';
@@ -7378,39 +7023,12 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       skipNewlines();
       parseFileHeaderEntries(() => peek().type === 'RPAREN');
       expect('RPAREN');
-      if (peek().type === '->') take();
+      // \`-->\`: the rest of the file is the body.
+      if (peek().type === 'NEWLINE' && tokens[pos + 1]?.type === '-->') skipNewlines();
+      if (peek().type === '-->') { take(); linealBodyOnNextLine(); skipBlanks(); parseFileHeaderBody(true); continue; }
+      if (peek().type !== '->') throw new Error(`Expected '->' or '-->' after the params, got ${shownBody(peek())}`);
+      take();
       parseFileHeaderBody(false);
-      continue;
-    }
-
-    // ── File-level class header — lineal form ──────────────────────────────
-    //   *\n entries\n *\n body        — entries one per line (same entry
-    //   *\n entries\n * { body }        grammar as `*( ... ) {`); body is the
-    //   *\n body                        rest of the file, `{ ... }`, or the
-    //   *\n { body }                    a body at `return`/`->`. Each `*` alone on its line
-    //                                   (closing `*` may be followed by `{`).
-    if (peek().type === 'STAR' && peek().alone) {
-      if (headerSeen) {
-        throw new Error(`Multiple constructor headers are not allowed — combine all dependencies into a single header`);
-      }
-      headerSeen = true;
-      fileKind = 'factory';
-      take(); // *
-      const savedPos = pos;
-      const savedDeps = dependencies.length;
-      let closed = false;
-      try {
-        parseFileHeaderEntries(() => isClosingStar(peek()));
-        if (isClosingStar(peek())) { take(); closed = true; }
-      } catch {
-        // not an entry run — no-params form
-      }
-      if (!closed) {
-        pos = savedPos;
-        dependencies.length = savedDeps;
-      }
-      skipBlanks();
-      parseFileHeaderBody(true);
       continue;
     }
 

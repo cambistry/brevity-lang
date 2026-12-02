@@ -1,6 +1,6 @@
 total *Integer = 0
 
-@add! = (k Integer) {
+@add! = (k Integer) -> {
   total <- total + k
   return total
 }

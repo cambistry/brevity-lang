@@ -4,97 +4,93 @@ describe('trailing block', () => {
   const script = String.raw`
     \ helpers
 
-    double
-      =
+    double = (
       n Integer
       f (Integer) -> (Integer)
-      =
+    ) -->
       return f(n)
+    end#double
 
-    test
-      =
+    test = (
       x Integer
       label: Text
       c (Integer) -> (Integer)
-      =
+    ) -->
       return c(x)
+    end#test
 
-    both
-      =
+    both = (
       f (Integer) -> (Integer)
       g (Integer) -> (Integer)
-      =
+    ) -->
       return f(g(1))
+    end#both
 
-    both2
-      =
+    both2 = (
       f (Integer) -> (Integer)
       g (Integer) -> (Integer)
-      =
+    ) -->
       return f(g(2))
+    end#both2
 
     \ public functions
 
-    @singleBlock
-      =
-      result Integer = double(5) (x Integer) { x * 2 }
+    @singleBlock = () -->
+      result Integer = double(5) (x Integer) -> { x * 2 }
       return :result
+    end@singleBlock
 
-    @argsAndBlock
-      =
-      result Integer = test(3, label: "hi") (n Integer) { n + 1 }
+    @argsAndBlock = () -->
+      result Integer = test(3, label: "hi") (n Integer) -> { n + 1 }
       return :result
+    end@argsAndBlock
 
-    @inlineLocal
-      =
-      apply = (n Integer, f (Integer) -> (Integer)) { r Integer = f(n) }
-      result Integer = apply(7) (x Integer) { x * 3 }
+    @inlineLocal = () -->
+      apply = (n Integer, f (Integer) -> (Integer)) -> { r Integer = f(n) }
+      result Integer = apply(7) (x Integer) -> { x * 3 }
       return :result
+    end@inlineLocal
 
-    @twoInline
-      =
-      result Integer = both() (x Integer) { x + 1 } (x Integer) { x * 10 }
+    @twoInline = () -->
+      result Integer = both() (x Integer) -> { x + 1 } (x Integer) -> { x * 10 }
       return :result
+    end@twoInline
 
-    @twoMultiLine
-      =
+    @twoMultiLine = () -->
       result Integer = both2()
-        (x Integer) { x + 5 }
-        (x Integer) { x * 3 }
+        (x Integer) -> { x + 5 }
+        (x Integer) -> { x * 3 }
       return :result
+    end@twoMultiLine
 
-    \ lineal trailing blocks
+    \ trailing blocks on the next line, in a lineal body
 
-    @spaciousSingle
-      =
+    @spaciousSingle = () -->
       result Integer = double(5)
-        =
-        x Integer
-        =
-        return x * 2
+        (x Integer) -> {
+          return x * 2
+        }
       return :result
+    end@spaciousSingle
 
-    @spaciousArgs
-      =
+    @spaciousArgs = () -->
       result Integer = test(3, label: "hi")
-        =
-        n Integer
-        =
-        return n + 1
+        (n Integer) -> {
+          return n + 1
+        }
       return :result
+    end@spaciousArgs
 
-    @spaciousTwo
-      =
+    @spaciousTwo = () -->
       result Integer = both2()
-        =
-        x Integer
-        =
-        return x + 5
-        =
-        x Integer
-        =
-        return x * 3
+        (x Integer) -> {
+          return x + 5
+        }
+        (x Integer) -> {
+          return x * 3
+        }
       return :result
+    end@spaciousTwo
   `;
 
   it('single trailing block appended as positional function arg', async () => {
@@ -132,21 +128,21 @@ describe('trailing block', () => {
     );
   });
 
-  it('lineal trailing block — single', async () => {
+  it('a trailing block on the next line, in a lineal body — single', async () => {
     await expectBehavior(script,
       { input: { id: '6', op: 'spaciousSingle', from: 'c' } },
       { output: { id: '6', 'ty': [{ result: 'Integer' }], re: [{ result: 10 }], to: 'c' } },
     );
   });
 
-  it('lineal trailing block — with regular args', async () => {
+  it('a trailing block on the next line, in a lineal body — with regular args', async () => {
     await expectBehavior(script,
       { input: { id: '7', op: 'spaciousArgs', from: 'c' } },
       { output: { id: '7', 'ty': [{ result: 'Integer' }], re: [{ result: 4 }], to: 'c' } },
     );
   });
 
-  it('lineal trailing block — two blocks', async () => {
+  it('a trailing block on the next line, in a lineal body — two blocks', async () => {
     await expectBehavior(script,
       { input: { id: '8', op: 'spaciousTwo', from: 'c' } },
       { output: { id: '8', 'ty': [{ result: 'Integer' }], re: [{ result: 11 }], to: 'c' } },

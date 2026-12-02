@@ -46,7 +46,13 @@ describe('file actor — forms', () => {
 
   it('a named param in `use` is the same entry as in a `*` header', () => {
     expect(extract('use name Text = name\nuse n Integer = size\n@get = () -> name\n').ast.dependencies)
-      .toEqual(extract('*\n  name: Text\n  size: n Integer\n*\n@get = () -> name\n').ast.dependencies);
+      .toEqual(extract(`
+      *(
+        name: Text
+        size: n Integer
+      ) -->
+      @get = () -> name
+    `).ast.dependencies);
   });
 });
 
@@ -60,7 +66,12 @@ describe('file singleton header — kind', () => {
   });
 
   it('a `*` header makes a factory', () => {
-    expect(extract('*\n  n Integer\n*\n@get = () -> n\n').ast.fileKind).toBe('factory');
+    expect(extract(`
+      *(
+        n Integer
+      ) -->
+      @get = () -> n
+    `).ast.fileKind).toBe('factory');
   });
 });
 
@@ -71,76 +82,82 @@ describe('factory header — no DI', () => {
 
   it('refuses a service in a lineal header', () => {
     expect(() => extract(`
-      *
+      *(
         "./svc": Svc { get () -> (Integer) }
-      *
+      ) -->
       @get = () -> 1
     `)).toThrow(refused);
   });
 
   it('refuses a bare path in a lineal header', () => {
     expect(() => extract(`
-      *
+      *(
         "./svc": Svc
-      *
+      ) -->
       @get = () -> 1
     `)).toThrow(refused);
   });
 
   it('refuses a declared constructor in a lineal header', () => {
     expect(() => extract(`
-      *
+      *(
         "./svc": Svc *(a: Integer) -> { get () -> (Integer) }
-      *
+      ) -->
       @get = () -> 1
     `)).toThrow(refused);
   });
 
   it('refuses a destructure in a lineal header', () => {
     expect(() => extract(`
-      *
+      *(
         HTML: (:div)
-      *
+      ) -->
       @get = () -> 1
     `)).toThrow(refused);
   });
 
   it('refuses a path shorthand in a lineal header', () => {
     expect(() => extract(`
-      *
+      *(
         :document
-      *
+      ) -->
       @get = () -> 1
     `)).toThrow(refused);
   });
 
   it('refuses an untyped key in a lineal header', () => {
     expect(() => extract(`
-      *
+      *(
         HTML: Html
-      *
+      ) -->
       @get = () -> 1
     `)).toThrow(refused);
   });
 
   it('refuses DI in a delimited header', () => {
-    expect(() => extract('*( "./svc": Svc, n Integer ) {\n  @get = () -> n\n}\n')).toThrow(refused);
+    expect(() => extract('*( "./svc": Svc, n Integer ) -> {\n  @get = () -> n\n}\n')).toThrow(refused);
   });
 
   it('names the entry and points to `use`', () => {
-    expect(() => extract('*\n  n Integer\n  "./svc": Svc\n*\n@get = () -> n\n'))
+    expect(() => extract(`
+      *(
+        n Integer
+        "./svc": Svc
+      ) -->
+      @get = () -> n
+    `))
       .toThrow(`A '*' file header is a factory's params and takes no DI ('"./svc"') — declare DI with 'use' in the constructor body`);
   });
 
   it('accepts params of every kind', () => {
     expect(() => compileSource(`
-      *
+      *(
         n Integer
         name: Text
         port: p Integer
         @label: Text
         limit: Integer = 5
-      *
+      ) -->
       @get = () -> name
     `)).not.toThrow();
   });
@@ -205,8 +222,8 @@ describe('file actor — actor { } only at the head of a file', () => {
 });
 
 // A singleton file that declares `new` is a class, as any singleton is. Its `new =`
-// closes over the file's members. Its lineal body is an ordinary one: it ends at the
-// first blank line, unless a line holding only `\` holds it open.
+// closes over the file's members. Its lineal body is an ordinary one: it runs, blank lines
+// and all, to its closer, \`end#new\`.
 // See notes/use-di-2026-11-17.md and notes/class-singleton-forms-2026-11-13.md.
 const classFile = String.raw`
   count *Integer = 10
@@ -224,14 +241,14 @@ const classFile = String.raw`
     return x
   }
 
-  new =
-  *
+  new = *(
     seed Integer
-  *
-  n Integer = count + seed
-  @n = { return n }
-  \
-  @late = { return seed }
+  ) -->
+    n Integer = count + seed
+    @n = { return n }
+
+    @late = { return seed }
+  end#new
 
   @after = () -> count
   @new = (n Integer) -> n + 100
@@ -262,10 +279,9 @@ describe('file with `new =`', () => {
         return x
       }
 
-      new =
-      *
+      new = *(
         seed Integer
-      *
+      ) -->
       n Integer = count + seed
       @n = { return n }
       \
@@ -314,7 +330,7 @@ describe('file with `new =`', () => {
     );
   });
 
-  it('a blank line ends its body', async () => {
+  it('its closer ends its body', async () => {
     const file = extract(classFile).ast.actors.find(a => !a.name);
     expect(file.functions.map(f => f.name)).toEqual(expect.arrayContaining(['@total', '@make', '@viaLate', '@after']));
     expect(file.functions.map(f => f.name)).not.toContain('@late');
@@ -324,10 +340,10 @@ describe('file with `new =`', () => {
     );
   });
 
-  it('delimited: `new = *(params) { … }`', async () => {
+  it('delimited: `new = *(params) -> { … }`', async () => {
     await expectBehavior(`
       count *Integer = 10
-      new = *(seed Integer) {
+      new = *(seed Integer) -> {
         @n = () -> count + seed
 
         @seed = () -> seed
@@ -344,7 +360,7 @@ describe('file with `new =`', () => {
   });
 
   it('a file declares `new` once', () => {
-    expect(() => extract('new = *(a Integer) {\n  @a = () -> a\n}\nnew = *(b Integer) {\n  @b = () -> b\n}\n'))
+    expect(() => extract('new = *(a Integer) -> {\n  @a = () -> a\n}\nnew = *(b Integer) -> {\n  @b = () -> b\n}\n'))
       .toThrow("A file declares 'new' once");
   });
 });
@@ -352,9 +368,9 @@ describe('file with `new =`', () => {
 describe('factory files are unchanged', () => {
   it('lineal `*` header is a factory', () => {
     const src = `
-      *
+      *(
         n Integer
-      *
+      ) -->
       @get = () -> n
     `;
     expect(extract(src).ast.fileKind).toBe('factory');
@@ -371,9 +387,9 @@ describe('factory files are unchanged', () => {
     expect(() => compileSource(src)).not.toThrow();
   });
 
-  it('`*( params ) { … }` is a factory', () => {
+  it('`*( params ) -> { … }` is a factory', () => {
     const src = `
-      *( n Integer ) {
+      *( n Integer ) -> {
         @get = () -> n
       }
     `;
@@ -395,13 +411,12 @@ describe('factory files are unchanged', () => {
 describe('file with `new =` — errors', () => {
   it('accepts params of every kind', () => {
     expect(() => compileSource(`
-      new =
-      *
+      new = *(
         n Integer
         name: Text
         port: p Integer
         limit: Integer = 5
-      *
+      ) -->
       @get = () -> name
     `)).not.toThrow();
   });

@@ -213,7 +213,7 @@ describe('fenced text — compile errors', () => {
 
   it('=== is a fence, never an operator', () => {
     expect(() => compileSource(`
-      @f = (a Integer) {
+      @f = (a Integer) -> {
         b Boolean = a === 1
         return :b
       }

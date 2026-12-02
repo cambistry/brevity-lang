@@ -10,28 +10,28 @@ describe('a core type\'s functions, destructured', () => {
     size: textSize = Text
 
     field = (front Text, key Text) -> front |> after("#{key}:") |> before(";") |> trim
-    @field = (front Text) {
+    @field = (front Text) -> {
       v Text = field(front, "b")
       return v
     }
-    @list = () {
+    @list = () -> {
       xs List[Integer] = [1, 2, 3, 4]
       v List[Integer] = take(from(xs, 1), 2)
       return v
     }
-    @renamed = (t Text) {
+    @renamed = (t Text) -> {
       v Integer = textSize(t)
       return v
     }
-    @inBody = (t Text) {
+    @inBody = (t Text) -> {
       :upper = Text
       v Text = upper(t)
       return v
     }
-    C = *(t Text) {
+    C = *(t Text) -> {
       @trimmed = () -> trim(t)
     }
-    @inClass = (t Text) {
+    @inClass = (t Text) -> {
       c = C(t)
       v Text = c.trimmed()
       return v
@@ -86,7 +86,7 @@ describe('a core type\'s functions — compile errors', () => {
 
   it('not destructured, a core function is called by its type', () => {
     expect(() => compileSource(`
-      @g = (t Text) {
+      @g = (t Text) -> {
         v Text = upper(t)
         return v
       }

@@ -7,11 +7,11 @@ import { expectBehavior, compileSource } from '../helpers.js';
 
 describe('a pointer — repointed, called, set and granted', () => {
   const script = `
-    T = *(x Integer) { @a = () -> x }
-    U = T ^ *(x Integer, y Integer) { super(x) }
-    S = *(x Integer) {
+    T = *(x Integer) -> { @a = () -> x }
+    U = T ^ *(x Integer, y Integer) -> { super(x) }
+    S = *(x Integer) -> {
       v *Integer = x
-      set = (n Integer) { v <- n }
+      set = (n Integer) -> { v <- n }
       @a = () -> v
     }
     held = *T(1)
@@ -23,9 +23,9 @@ describe('a pointer — repointed, called, set and granted', () => {
     @localSet = { c = *S(4); c <- 9; x Integer = c.a(); return x }
     @state! = { *held <- U(8, 9); x Integer = held.a(); return x }
     @stateSet! = { box <- 11; x Integer = box.a(); return x }
-    @inIf! = (n Integer) { c = *S(1); if (n > 0) { c <- 12; *held <- T(13) }; x Integer = c.a(); y Integer = held.a(); return x * 100 + y }
+    @inIf! = (n Integer) -> { c = *S(1); if (n > 0) { c <- 12; *held <- T(13) }; x Integer = c.a(); y Integer = held.a(); return x * 100 + y }
     @pass = { c = *T(3); x Integer = read(c); return x }
-    @grant! = { c = *T(3); repoint! = (p *T) { *p <- T(5) }; repoint!(*c); x Integer = c.a(); return x }
+    @grant! = { c = *T(3); repoint! = (p *T) -> { *p <- T(5) }; repoint!(*c); x Integer = c.a(); return x }
   `;
 
   // After a function, \`name = *T(…)\` is still a cell's construction, not a class.
@@ -67,7 +67,7 @@ describe('a pointer — subscribed to', () => {
     C = *{
       @peer *class | null = null
       seen *Integer = 0
-      @watch. = { sub *@peer, (p) { seen <- seen + 1 } }
+      @watch. = { sub *@peer, (p) -> { seen <- seen + 1 } }
       @seen = () -> seen
     }
     @run = {
@@ -90,7 +90,7 @@ describe('a pointer — what it refuses', () => {
 
   it("a bare write sends the actor's set, so a class without one refuses it", () => {
     expect(() => compileSource(`
-      T = *(x Integer) { @a = () -> x }
+      T = *(x Integer) -> { @a = () -> x }
       C = *{
         @peer *class | null = null
         n *Integer = 0
@@ -104,7 +104,7 @@ describe('a pointer — what it refuses', () => {
 
   it('a bare write to a name bound to an actor without a set is refused', () => {
     expect(() => compileSource(`
-      T = *(x Integer) { @a = () -> x }
+      T = *(x Integer) -> { @a = () -> x }
       C = *{
         @peer *class | null = null
         n *Integer = 0
@@ -118,7 +118,7 @@ describe('a pointer — what it refuses', () => {
 
   it('a name bound to an actor is not a cell, so it is not repointed', () => {
     expect(() => compileSource(`
-      T = *(x Integer) { @a = () -> x }
+      T = *(x Integer) -> { @a = () -> x }
       C = *{
         @peer *class | null = null
         n *Integer = 0
@@ -132,7 +132,7 @@ describe('a pointer — what it refuses', () => {
 
   it('a value cell is written without the star', () => {
     expect(() => compileSource(`
-      T = *(x Integer) { @a = () -> x }
+      T = *(x Integer) -> { @a = () -> x }
       C = *{
         @peer *class | null = null
         n *Integer = 0
@@ -146,7 +146,7 @@ describe('a pointer — what it refuses', () => {
 
   it('a repointing takes one value', () => {
     expect(() => compileSource(`
-      T = *(x Integer) { @a = () -> x }
+      T = *(x Integer) -> { @a = () -> x }
       C = *{
         @peer *class | null = null
         n *Integer = 0
@@ -160,7 +160,7 @@ describe('a pointer — what it refuses', () => {
 
   it('a subscription to a pointer names the cell', () => {
     expect(() => compileSource(`
-      T = *(x Integer) { @a = () -> x }
+      T = *(x Integer) -> { @a = () -> x }
       C = *{
         @peer *class | null = null
         n *Integer = 0
@@ -171,14 +171,14 @@ describe('a pointer — what it refuses', () => {
             D = *{
               @peer *class | null = null
               seen *Integer = 0
-              @watch. = { sub @peer, (p) { seen <- 1 } }
+              @watch. = { sub @peer, (p) -> { seen <- 1 } }
             }
     `)).toThrow("'@peer' is the D it points to, and an actor isn't a cell: subscribe to the pointer as 'sub *@peer, …'");
   });
 
   it('a subscription to a value cell has no star', () => {
     expect(() => compileSource(`
-      T = *(x Integer) { @a = () -> x }
+      T = *(x Integer) -> { @a = () -> x }
       C = *{
         @peer *class | null = null
         n *Integer = 0
@@ -189,14 +189,14 @@ describe('a pointer — what it refuses', () => {
             D = *{
               @n *Integer = 0
               seen *Integer = 0
-              @watch. = { sub *@n, (v) { seen <- 1 } }
+              @watch. = { sub *@n, (v) -> { seen <- 1 } }
             }
     `)).toThrow("'@n' holds a value, not an actor, so it's subscribed to as 'sub @n, …'");
   });
 
   it('a call through a pointer that may be null is guarded', () => {
     expect(() => compileSource(`
-      T = *(x Integer) { @a = () -> x }
+      T = *(x Integer) -> { @a = () -> x }
       C = *{
         @peer *class | null = null
         n *Integer = 0
@@ -214,7 +214,7 @@ describe('a pointer — what it refuses', () => {
 
   it('a guarded call through a pointer that may be null compiles', () => {
     expect(() => compileSource(`
-      T = *(x Integer) { @a = () -> x }
+      T = *(x Integer) -> { @a = () -> x }
       C = *{
         @peer *class | null = null
         n *Integer = 0

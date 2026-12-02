@@ -10,50 +10,50 @@ const statefulScript = `
   x *Integer = 0
   y *Integer = 0
 
-  @drain!
-    =
+  @drain! = () -->
     x <- 10
     repeat while x > 0 {
       x <- x - 1
       y <- y + 1
     }
     return x, y
+  end@drain!
 
-  @parenStateful!
-    =
+  @parenStateful! = () -->
     x <- 3
     repeat while (x > 0) {
       x <- x - 1
     }
     return x
+  end@parenStateful!
 
-  @parenSingleLine!
-    =
+  @parenSingleLine! = () -->
     x <- 3
     repeat while (x > 0) x <- x - 1
     return x
+  end@parenSingleLine!
 
-  @bareSingleLine!
-    =
+  @bareSingleLine! = () -->
     x <- 5
     repeat while x > 0 x <- x - 1
     return x
+  end@bareSingleLine!
 
-  @lexicalBlock!
-    =
+  @lexicalBlock! = (
     step Integer
-    =
+  ) -->
     repeat while x < 9 {
       x <- x + step
     }
     return x
+  end@lexicalBlock!
 
-  @lexicalSingleLine!
-    =
+  @lexicalSingleLine! = (
     limit Integer
-    =
+  ) -->
     repeat while x < limit x <- x + 1
     return x
+  end@lexicalSingleLine!
 `;
 
 describe('repeat while — state mutation loop', () => {
@@ -99,27 +99,26 @@ describe('repeat while — tail repeat in a `!` function → self', () => {
   const script = `
     x *Integer = 0
 
-    @publicTailBlock!
-      =
+    @publicTailBlock! = () -->
       x <- 3
       repeat while x > 0 {
         x <- x - 1
       }
+    end@publicTailBlock!
 
-    @publicTailSingleLine!
-      =
+    @publicTailSingleLine! = () -->
       x <- 3
       repeat while x > 0 x <- x - 1
+    end@publicTailSingleLine!
 
-    @publicTailParen!
-      =
+    @publicTailParen! = () -->
       x <- 3
       repeat while (x > 0) {
         x <- x - 1
       }
+    end@publicTailParen!
 
-    @callPrivateTailLambda!
-      =
+    @callPrivateTailLambda! = () -->
       x <- 3
       fn! = {
         repeat while x > 0 {
@@ -128,6 +127,7 @@ describe('repeat while — tail repeat in a `!` function → self', () => {
       }
       fn!()
       return ack: "ok"
+    end@callPrivateTailLambda!
   `;
 
   it('public handler, tail repeat block — returns self', async () => {
@@ -156,60 +156,59 @@ describe('repeat while — tail repeat in a `!` function → self', () => {
 describe('repeat while — compile errors (repeat is non-assignable)', () => {
   it('plain assignment to outer-scope variable in block body → compile error', () => {
     expect(() => compileSource(`
-      @test
-        =
+      @test = () -->
         x Integer = 0
         repeat while true {
           x = 1
         }
         return :x
+      end@test
     `)).toThrow(/re-bind.*'x'|'x'.*re-bind|cannot re-bind/i);
   });
 
   it('plain assignment to outer-scope variable in single-line body → compile error', () => {
     expect(() => compileSource(`
-      @test
-        =
+      @test = () -->
         x Integer = 0
         repeat while true x = 1
         return :x
+      end@test
     `)).toThrow(/re-bind.*'x'|'x'.*re-bind|cannot re-bind/i);
   });
 
   it('cannot bind a `repeat` to a name (RHS of `=`)', () => {
     expect(() => compileSource(`
-      @test
-        =
+      @test = () -->
         x *Integer = 5
         y = repeat while x > 0 { x <- x - 1 }
         return :y
+      end@test
     `)).toThrow(/repeat|unexpected.*expression/i);
   });
 
   it('cannot wrap a `repeat` in parens as an expression value', () => {
     expect(() => compileSource(`
-      @test
-        =
+      @test = () -->
         x *Integer = 5
         return result: (repeat while x > 0 { x <- x - 1 })
+      end@test
     `)).toThrow(/repeat|unexpected.*expression/i);
   });
 
   it('cannot use a `repeat` as a function argument', () => {
     expect(() => compileSource(`
       noop = (a) -> a
-      @test
-        =
+      @test = () -->
         x *Integer = 5
         result = noop(repeat while x > 0 { x <- x - 1 })
         return :result
+      end@test
     `)).toThrow(/repeat|unexpected.*expression/i);
   });
 
   it('cannot bind the result of a tail-repeat lambda (void)', () => {
     expect(() => compileSource(`
-      @test
-        =
+      @test = () -->
         x *Integer = 5
         fn! = {
           repeat while x > 0 {
@@ -218,6 +217,7 @@ describe('repeat while — compile errors (repeat is non-assignable)', () => {
         }
         result = fn!()
         return :result
+      end@test
     `)).toThrow(/cannot.*bind|unassignable|\(\)/i);
   });
 });
@@ -226,7 +226,7 @@ describe('repeat while — compile errors (repeat is non-assignable)', () => {
 describe('repeat while — the body is checked', () => {
   it('a bind in the body', () => {
     expect(() => compileSource(`
-      @f = (n Integer) {
+      @f = (n Integer) -> {
         k *Integer = 0
         repeat while (k < 3) {
           t Text = n

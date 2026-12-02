@@ -41,10 +41,10 @@ const script = `
 
   @readCount = { n Integer = count; return a1: n }
 
-  @call = (c: Call) { arg, ... = c; out Integer = c.fn(arg); return a1: out }
+  @call = (c: Call) -> { arg, ... = c; out Integer = c.fn(arg); return a1: out }
 
-  @run = { cs List = [C(), C()]; xs List = over(cs) (c) { c.seven() }; return a1: xs }
-  @runNamed = { cs List = [Named()]; xs List = over(cs) (c) { c.seven() }; return a1: xs }
+  @run = { cs List = [C(), C()]; xs List = over(cs) (c) -> { c.seven() }; return a1: xs }
+  @runNamed = { cs List = [Named()]; xs List = over(cs) (c) -> { c.seven() }; return a1: xs }
 `;
 const compileOptions = { remotes: [{ path: './counter', service: { public: { count: [{ re: ['Integer'], writes: false }] } } }] };
 

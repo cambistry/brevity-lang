@@ -3,71 +3,71 @@ import { expectBehavior, compileSource } from '../helpers.js';
 describe('arguments — runtime', () => {
   const script = String.raw`
     \ arguments
-    @multInline
-      =
+    @multInline = (
       a Integer
       b Integer
-      =
+    ) -->
       x Integer = a * b
       return (x)
+    end@multInline
 
-    @multOpen
-      =
+    @multOpen = (
       a Integer
       b Integer
-      =
+    ) -->
       x Integer = a * b
       return
         x
+    end@multOpen
 
-    @keyMapped
-      =
+    @keyMapped = (
       outer: inner Text
-      =
+    ) -->
       return (result: inner)
+    end@keyMapped
 
-    @mixed
-      =
+    @mixed = (
       a Integer
       b Integer
       message: Text
-      =
+    ) -->
       result Integer = a + b
       return
         result
         comment: message
+    end@mixed
 
     \ optional arguments — positional
     \ typed positional with default
 
-    @posTyped
-      =
+    @posTyped = (
       a Integer
       b Integer = 0
-      =
+    ) -->
       result Integer = a + b
       return (result)
+    end@posTyped
 
     \ inferred positional (no type annotation)
 
-    @posInferred
-      =
+    @posInferred = (
       a Integer
       b=100
-      =
+    ) -->
       result Integer = a + b
       return (result)
+    end@posInferred
 
     \ delimited form
 
-    @posDelimited = (a Integer, b Integer = 5) {
+    @posDelimited = (a Integer, b Integer = 5) -> {
       result Integer = a + b
       return (result)
     }
 
     \ type-inferred delimited
 
-    @posInferredDelimited = (a Integer, b=50) {
+    @posInferredDelimited = (a Integer, b=50) -> {
       result Integer = a + b
       return (result)
     }
@@ -75,49 +75,49 @@ describe('arguments — runtime', () => {
     \ optional arguments — named
     \ typed named with default
 
-    @namedTyped
-      =
+    @namedTyped = (
       a: Text
       b: Text = "world"
-      =
+    ) -->
       return result: a + " " + b
+    end@namedTyped
 
     \ named, no type, = value
 
-    @namedInferred
-      =
+    @namedInferred = (
       a: Text
       b: = "default"
-      =
+    ) -->
       return result: a + " " + b
+    end@namedInferred
 
     \ optional arguments — mixed
-    @mixedOpt
-      =
+    @mixedOpt = (
       a Integer
       b: Integer = 99
-      =
+    ) -->
       result Integer = a + b
       return (result)
+    end@mixedOpt
 
     \ optional arguments — lineal function
-    combine
-      =
+    combine = (
       a Integer
       b=1000
-      =
+    ) -->
       result Integer = a + b
       return result: result
+    end#combine
 
-    @testLinealBoth
-      =
+    @testLinealBoth = () -->
       result: r Integer = combine(5, 2)
       return :r
+    end@testLinealBoth
 
-    @testLinealDefault
-      =
+    @testLinealDefault = () -->
       result: r Integer = combine(5)
       return :r
+    end@testLinealDefault
   `;
 
   it('arguments — positional args — explicit inline', async () => {
@@ -277,82 +277,82 @@ describe('arguments — runtime', () => {
 describe('optional arguments — compilation', () => {
   it('positional optional must come after required positionals', () => {
     expect(() => compileSource(`
-      @bad
-        =
+      @bad = (
         a Integer = 0
         b Integer
-        =
+      ) -->
         return (a)
+      end@bad
     `)).toThrow();
   });
 
   it('typed positional with default compiles', () => {
     expect(() => compileSource(`
-      @ok
-        =
+      @ok = (
         a Integer
         b Integer = 5
-        =
+      ) -->
         result Integer = a + b
         return (result)
+      end@ok
     `)).not.toThrow();
   });
 
   it('inferred type from default compiles', () => {
     expect(() => compileSource(`
-      @ok
-        =
+      @ok = (
         a Integer
         b=5
-        =
+      ) -->
         result Integer = a + b
         return (result)
+      end@ok
     `)).not.toThrow();
   });
 
   it('named with default compiles', () => {
     expect(() => compileSource(`
-      @ok
-        =
+      @ok = (
         a: Text
         b: Text = "x"
-        =
+      ) -->
         return result: a
+      end@ok
     `)).not.toThrow();
   });
 
   it('named shorthand default compiles', () => {
     expect(() => compileSource(`
-      @ok
-        =
+      @ok = (
         a: Text
         b: = "x"
-        =
+      ) -->
         return result: a
+      end@ok
     `)).not.toThrow();
   });
 });
 
 describe('a call that leaves out every arg', () => {
   const script = `
-    @one = (i Integer = 1) { return i }
-    @two = (i Integer = 1, t Text = "x") { return t }
-    @withNamed = (i Integer = 1, n: Text = "x") { return n }
-    @onlyNamed = (i: Integer = 1) { return i }
-    @positionalRequired = (a Integer, i Integer = 1) { return i }
-    @namedRequired = (i Integer = 1, n: Text) { return i }
-    @listRequired = (l List, i Integer = 1) { return i }
-    @required = (a Integer) { return a }
+    @one = (i Integer = 1) -> { return i }
+    @two = (i Integer = 1, t Text = "x") -> { return t }
+    @withNamed = (i Integer = 1, n: Text = "x") -> { return n }
+    @onlyNamed = (i: Integer = 1) -> { return i }
+    @positionalRequired = (a Integer, i Integer = 1) -> { return i }
+    @namedRequired = (i Integer = 1, n: Text) -> { return i }
+    @listRequired = (l List, i Integer = 1) -> { return i }
+    @required = (a Integer) -> { return a }
 
     @Box = *{
-      @one = (i Integer = 1) { return i }
-      @two = (i Integer = 1, t Text = "x") { return t }
-      @withNamed = (i Integer = 1, n: Text = "x") { return n }
-      @onlyNamed = (i: Integer = 1) { return i }
-      @positionalRequired = (a Integer, i Integer = 1) { return i }
-      @namedRequired = (i Integer = 1, n: Text) { return i }
-      @listRequired = (l List, i Integer = 1) { return i }
-      @required = (a Integer) { return a }
+      @one = (i Integer = 1) -> { return i }
+      @two = (i Integer = 1, t Text = "x") -> { return t }
+      @withNamed = (i Integer = 1, n: Text = "x") -> { return n }
+      @onlyNamed = (i: Integer = 1) -> { return i }
+      @positionalRequired = (a Integer, i Integer = 1) -> { return i }
+      @namedRequired = (i Integer = 1, n: Text) -> { return i }
+      @listRequired = (l List, i Integer = 1) -> { return i }
+      @required = (a Integer) -> { return a }
     }
   `;
 
@@ -439,28 +439,28 @@ describe('a call that leaves out every arg', () => {
 describe('a call with args its function doesn\'t take', () => {
   it('to a function with no params', () => {
     expect(() => compileSource(`
-      who = () { return "x" }
+      who = () -> { return "x" }
       @g = { x Text = who("c"); return x }
     `)).toThrow("'who()' call doesn't match any function signature: <>. Got 1 positional.");
   });
 
   it('through self', () => {
     expect(() => compileSource(`
-      who = () { return "x" }
+      who = () -> { return "x" }
       @g = { x Text = self.who("c"); return x }
     `)).toThrow("'who()' call doesn't match any function signature: <>. Got 1 positional.");
   });
 
   it('to a public function', () => {
     expect(() => compileSource(`
-      @who = (a Text) { return a }
+      @who = (a Text) -> { return a }
       @g = { x Text = @who("c", "d"); return x }
     `)).toThrow("'@who()' call doesn't match any function signature: <Text>. Got 2 positional.");
   });
 
   it('to a private function', () => {
     expect(() => compileSource(`
-      #who = (a Text) { return a }
+      #who = (a Text) -> { return a }
       @g = { x Text = #who("c", "d"); return x }
     `)).toThrow("'#who()' call doesn't match any function signature: <Text>. Got 2 positional.");
   });

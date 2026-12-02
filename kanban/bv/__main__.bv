@@ -126,7 +126,7 @@ claimStyled = (slug Text, ls List[Text]) -> {
     at Integer = Text.index_of(l, " [#{handle}]")
     after Integer = at + 3 + Text.size(handle)
     tagged Text = if at < 0 { "#{cs}#{l}\u{1b}[0m" } else { "#{cs}#{Text.take(l, at + 1)}\u{1b}[0m\u{1b}[2m[\u{1b}[0m#{cs}\u{1b}[38;5;#{colour}m#{handle}\u{1b}[0m\u{1b}[2m]\u{1b}[0m#{cs}#{Text.from(l, after)}\u{1b}[0m" }
-    List.append(List.map(List.take(ls, List.size(ls) - 1)) (x Text) { if cs == "" { x } else { "#{cs}#{x}\u{1b}[0m" } }, tagged)
+    List.append(List.map(List.take(ls, List.size(ls) - 1)) (x Text) -> { if cs == "" { x } else { "#{cs}#{x}\u{1b}[0m" } }, tagged)
   }
 }
 
@@ -172,9 +172,9 @@ bodyHeight = () -> {
 
 \ A card matches the filter when its slug or title holds every word of it, in any case.
 matches = (slug Text) -> {
-  words List[Text] = List.filter(Text.split(Text.lower(filter), " ")) (w) { w != "" }
+  words List[Text] = List.filter(Text.split(Text.lower(filter), " ")) (w) -> { w != "" }
   text Text = Text.lower("#{slug} #{titleOf(slug)}")
-  List.size(List.filter(words) (w) { not Text.contains(text, w) }) == 0
+  List.size(List.filter(words) (w) -> { not Text.contains(text, w) }) == 0
 }
 
 \ A column's cards, by its place: all of them, and those the board shows.
@@ -205,7 +205,7 @@ nameAt = (i Integer) -> {
   s Text = c.name
   s
 }
-heightsOf = (cards List[Text], cw Integer) -> List.map(cards) (s Text) { List.size(cardOf(s, cw)) }
+heightsOf = (cards List[Text], cw Integer) -> List.map(cards) (s Text) -> { List.size(cardOf(s, cw)) }
 
 \ A column's remembered row, within its cards; and its first card shown.
 rowOf = (slug Text, count Integer) -> {
@@ -217,7 +217,7 @@ topOf = (slug Text) -> {
   i Integer = List.index_of(seen, slug)
   if i < 0 { 0 } else { List.at(topsOf, i) }
 }
-remember! = (slug Text, row Integer, top Integer) {
+remember! = (slug Text, row Integer, top Integer) -> {
   i Integer = List.index_of(seen, slug)
   if i < 0 {
     seen <- List.append(seen, slug)
@@ -252,7 +252,7 @@ bodyOf = (cards List[Text], cw Integer, space Integer, top Integer, cursor Integ
     slug Text = List.at(cards, k)
     ls List[Text] = cardOf(slug, cw)
     plain List[Text] = claimStyled(slug, ls)
-    styled List[Text] = if slug == grabbed { List.map(ls) (l Text) { "\u{1b}[30;43m#{l}\u{1b}[0m" } } else if k == cursor { List.map(ls) (l Text) { "\u{1b}[7m#{l}\u{1b}[0m" } } else { plain }
+    styled List[Text] = if slug == grabbed { List.map(ls) (l Text) -> { "\u{1b}[30;43m#{l}\u{1b}[0m" } } else if k == cursor { List.map(ls) (l Text) -> { "\u{1b}[7m#{l}\u{1b}[0m" } } else { plain }
     out <- List.concat(out, styled)
     k <- k + 1
   }
@@ -435,7 +435,7 @@ rowAtLine = (heights List[Integer], top Integer, y Integer) -> {
 
 \ The cursor to the next column that way, wrapping from the last to the first and back: onto
 \ the card nearest the same screen line.
-across! = (by Integer) {
+across! = (by Integer) -> {
   total Integer = List.size(board)
   if total > 1 {
     cw Integer = cardWidth()
@@ -458,7 +458,7 @@ across! = (by Integer) {
   }
 }
 
-along! = (by Integer) {
+along! = (by Integer) -> {
   if List.size(board) > 0 {
     cards List[Text] = cardsAt(col)
     slug Text = slugAt(col)
@@ -473,7 +473,7 @@ leave! = {
 }
 
 \ The cursor onto a card, in whichever column holds it.
-focus! = (slug Text) {
+focus! = (slug Text) -> {
   i *Integer = 0
   repeat while i < List.size(board) {
     at Integer = List.index_of(cardsAt(i), slug)
@@ -499,7 +499,7 @@ grab! = {
 }
 
 \ The board's lists hold a card in a column, at a row of it.
-place! = (card Text, to Text, at Integer) {
+place! = (card Text, to Text, at Integer) -> {
   Board.place!(card, to, at)
 }
 
@@ -520,16 +520,16 @@ drop! = {
 
 \ A move into Active claims the card for this station, unless another holds it; a move out of
 \ Active releases its claim, whoever holds it.
-claimByMove! = (card Text, from Text, to Text) {
+claimByMove! = (card Text, from Text, to Text) -> {
   held Boolean = List.contains(claimSlugs, card)
   if from != to and to == "active" and not held { claim!(card) }
   else if from != to and from == "active" { unclaim!(card) }
 }
-claim! = (card Text) {
+claim! = (card Text) -> {
   Claims.claim!(card)
   refreshClaims!()
 }
-unclaim! = (card Text) {
+unclaim! = (card Text) -> {
   Claims.release!(card)
   refreshClaims!()
 }
@@ -546,7 +546,7 @@ cancel! = {
 
 \ The carried card a column that way, wrapping, and passing over the unfiled column (a card is
 \ filed by a list, and none is put back in no list): it goes to the cursor's row there.
-carryAcross! = (by Integer) {
+carryAcross! = (by Integer) -> {
   total Integer = List.size(board)
   next *Integer = (col + by + total) % total
   repeat while slugAt(next) == "(unfiled)" and next != col {
@@ -563,7 +563,7 @@ carryAcross! = (by Integer) {
 }
 
 \ The carried card up or down its column: a step wraps, a page stops at the ends.
-carryAlong! = (by Integer) {
+carryAlong! = (by Integer) -> {
   cards List[Text] = cardsAt(col)
   row Integer = List.index_of(cards, grabbed)
   to Integer = stepRow(row, by, List.size(cards))
@@ -576,7 +576,7 @@ carryAlong! = (by Integer) {
 
 \ `m`: a key names a column (Carry.named) and the card goes to its top; the same key again goes
 \ on to the next column with it. Backspace puts it back where it was.
-pickKey! = (k Text) {
+pickKey! = (k Text) -> {
   if k == "enter" or k == "space" { drop!() }
   else if k == "esc" or k == "ctrl-c" { cancel!() }
   else if k == "backspace" {
@@ -599,7 +599,7 @@ pickKey! = (k Text) {
 
 \ A carried card: the arrows and page keys, home and end carry it; space or enter drops it; esc
 \ puts it back.
-carryKey! = (k Text) {
+carryKey! = (k Text) -> {
   page Integer = Math.max(1, bodyHeight() - 1)
   if k == "space" or k == "enter" { drop!() }
   else if k == "esc" or k == "ctrl-c" { cancel!() }
@@ -626,7 +626,7 @@ selectedIn = (i Integer) -> {
 }
 
 \ The cursor a column that way, past the columns with no cards, back where it was when all have none.
-acrossCards! = (by Integer) {
+acrossCards! = (by Integer) -> {
   start Integer = col
   across!(by)
   n *Integer = 1
@@ -672,7 +672,7 @@ nearestShown! = {
 
 \ After the filter changes: the cursor stays on its card while it matches, else goes to the
 \ nearest column with a match.
-refocus! = (was Text) {
+refocus! = (was Text) -> {
   hit Boolean = matches(was)
   if was != "" and hit { focus!(was) } else {
     s Text = selected()
@@ -682,7 +682,7 @@ refocus! = (was Text) {
 
 \ Typing the filter: each key narrows the board as it goes, and the arrows still move; space
 \ separates words. Enter or `/` keeps the filter, esc clears it.
-filterKey! = (k Text) {
+filterKey! = (k Text) -> {
   was Text = selected()
   if k == "up" { along!(0 - 1) }
   else if k == "down" { along!(1) }
@@ -708,7 +708,7 @@ clearFilter! = {
 
 \ A new ticket from its title: in the cursor's column, at its top, or in Inbox when that column is
 \ no status the columns file names (the board names such a column `?status`).
-make! = (title Text) {
+make! = (title Text) -> {
   here Text = if List.size(board) > 0 { slugAt(col) } else { "inbox" }
   named Text = if List.size(board) > 0 { nameAt(col) } else { "" }
   status Text = if here == "(unfiled)" or Text.starts_with(named, "?") { "inbox" } else { here }
@@ -721,7 +721,7 @@ make! = (title Text) {
 }
 
 \ Typing a new ticket's title: enter makes it, esc doesn't.
-promptKey! = (k Text) {
+promptKey! = (k Text) -> {
   if k == "enter" {
     prompting <- false
     title Text = Text.trim(prompt)
@@ -734,7 +734,7 @@ promptKey! = (k Text) {
 }
 
 \ After `d`: `y` deletes the ticket, its file and its cards; any other key doesn't.
-confirmKey! = (k Text) {
+confirmKey! = (k Text) -> {
   slug Text = confirming
   release Boolean = releasing
   confirming <- ""
@@ -744,13 +744,13 @@ confirmKey! = (k Text) {
 }
 
 \ `u`: a ticket's claim released, whoever holds it.
-release! = (slug Text) {
+release! = (slug Text) -> {
   unclaim!(slug)
   message <- "released #{slug}"
 }
 
 \ A ticket gone: its file, and its cards from every list.
-delete! = (slug Text) {
+delete! = (slug Text) -> {
   Tickets.delete!(slug)
   Board.remove!(slug)
   unclaim!(slug)
@@ -770,7 +770,7 @@ copy! = {
 
 \ The peek: the arrows walk to the next card, past empty columns, the peek following; the page keys,
 \ home and end scroll it; enter or esc closes it; `q` leaves.
-peekKey! = (k Text) {
+peekKey! = (k Text) -> {
   page Integer = Math.max(1, height - 5)
   if k == "enter" or k == "esc" { peeking <- "" }
   else if k == "q" or k == "ctrl-c" { leave!() }
@@ -798,7 +798,7 @@ peekKey! = (k Text) {
 
 \ The arrows and `h j k l`, the page keys, home and end and `g` `G` move the cursor; space grabs;
 \ `m` moves a card by a column's key; `q` leaves.
-browseKey! = (k Text) {
+browseKey! = (k Text) -> {
   page Integer = Math.max(1, bodyHeight() - 1)
   if k == "q" or k == "ctrl-c" { leave!() }
   if k == "space" { grab!() }
@@ -846,7 +846,7 @@ browseKey! = (k Text) {
   if k == "end" or k == "G" { along!(1000000000) }
 }
 
-key! = (k Text) {
+key! = (k Text) -> {
   message <- ""
   if prompting { promptKey!(k) } else if confirming != "" { confirmKey!(k) } else if peeking != "" { peekKey!(k) } else if filtering { filterKey!(k) } else if picking { pickKey!(k) } else if grabbed != "" { carryKey!(k) } else { browseKey!(k) }
   paint!()
@@ -855,7 +855,7 @@ key! = (k Text) {
 \ The claims, read again.
 refreshClaims! = {
   cs List[Claims::Claim] = Claims.all()
-  stations List[Text] = List.map(cs) (c Claims::Claim) {
+  stations List[Text] = List.map(cs) (c Claims::Claim) -> {
     s Text = c.station
     s
   }
@@ -904,15 +904,15 @@ refresh! = {
   cs List[Board::Column] = Board.columns()
   ts List[Tickets::Ticket] = Tickets.all()
   board <- cs
-  slugs <- List.map(ts) (t Tickets::Ticket) {
+  slugs <- List.map(ts) (t Tickets::Ticket) -> {
     s Text = t.slug
     s
   }
-  titles <- List.map(ts) (t Tickets::Ticket) {
+  titles <- List.map(ts) (t Tickets::Ticket) -> {
     s Text = t.title
     s
   }
-  createds <- List.map(ts) (t Tickets::Ticket) {
+  createds <- List.map(ts) (t Tickets::Ticket) -> {
     s Text = t.created
     s
   }
@@ -927,27 +927,27 @@ start! = {
   staleMinutes <- Math.to_integer(staleHours) * 60
   refreshClaims!()
   refresh!()
-  sub Terminal.size, (columns: Integer, rows: Integer) {
+  sub Terminal.size, (columns: Integer, rows: Integer) -> {
     width <- columns
     height <- rows
     paint!()
   }
-  sub Terminal.key, (k Text) { key!(k) }
+  sub Terminal.key, (k Text) -> { key!(k) }
   \ A carried card keeps the columns as they stood when it was grabbed: a change waits for the drop.
-  sub Board.changes, (n Integer) {
+  sub Board.changes, (n Integer) -> {
     if grabbed == "" {
       refresh!()
       paint!()
     }
   }
-  sub Claims.changes, (n Integer) {
+  sub Claims.changes, (n Integer) -> {
     refreshClaims!()
     if grabbed == "" { paint!() }
   }
 }
 
 \ `--print [status…]`: the board as text on stdout, all of it or the statuses named, and the end.
-print! = (only List[Text]) {
+print! = (only List[Text]) -> {
   t Text = Print.text!(only)
   Process.write(text: t)...
   Process.exit(code: 0)...

@@ -82,17 +82,17 @@ ticketFrom = (slug Text) -> {
 all *List[Ticket] = []
 
 @all = () -> all
-@find = (slug Text) {
-  t Ticket | null = List.find(all) (x) { x.slug == slug }
+@find = (slug Text) -> {
+  t Ticket | null = List.find(all) (x) -> { x.slug == slug }
   return t
 }
 
 \ Every ticket's slug, newest first; those of one day by slug.
 @newest = {
   held List[Ticket] = all
-  bySlug List[Ticket] = List.sort(held) (t Ticket) { t.slug }
-  ordered List[Ticket] = List.sort(bySlug) (a Ticket, b Ticket) { a.created > b.created }
-  slugs List[Text] = List.map(ordered) (t) { t.slug }
+  bySlug List[Ticket] = List.sort(held) (t Ticket) -> { t.slug }
+  ordered List[Ticket] = List.sort(bySlug) (a Ticket, b Ticket) -> { a.created > b.created }
+  slugs List[Text] = List.map(ordered) (t) -> { t.slug }
   return slugs
 }
 
@@ -107,8 +107,8 @@ all *List[Ticket] = []
 }
 
 \ Reads every ticket again.
-reload! = (ns List[Text]) {
-  all <- List.map(ns) (n) {
+reload! = (ns List[Text]) -> {
+  all <- List.map(ns) (n) -> {
     slug Text = slugOf(n)
     t Ticket = ticketFrom(slug)
     t
@@ -117,12 +117,12 @@ reload! = (ns List[Text]) {
 }
 
 \ Its front matter's status, the rest of the file as it was.
-@restatus! = (slug Text, status Text) {
+@restatus! = (slug Text, status Text) -> {
   tickets[fileOf(slug)].front_matter.status!(status)
 }
 
 \ A new ticket's file, written only if none has its slug: "ok", or "conflict".
-@create! = (slug Text, title Text, status Text, created Text) {
+@create! = (slug Text, title Text, status Text, created Text) -> {
   doc TicketFile = TicketFile.front_matter(TicketFile("# #{title}\n"), TicketMeta(status: status, created: created))
   r Text = tickets[fileOf(slug)].write!(doc, if: null)
   return r
@@ -148,7 +148,7 @@ slugify = (title Text) -> {
 
 \ A new ticket from its title, its slug the title's, or that with `-2`, `-3`, … when it's taken:
 \ the slug it has.
-@make! = (title Text, status Text, created Text) {
+@make! = (title Text, status Text, created Text) -> {
   from Text = slugify(title)
   slug *Text = from
   n *Integer = 2
@@ -165,23 +165,23 @@ slugify = (title Text) -> {
 }
 
 \ A ticket's file, deleted: "ok", or "conflict" when it changed since it was read here.
-@delete! = (slug Text) {
+@delete! = (slug Text) -> {
   text, version = tickets[fileOf(slug)].read()
   r Text = tickets[fileOf(slug)].delete!(if: version)
   return r
 }
 
-@body = (slug Text) {
+@body = (slug Text) -> {
   b Text = tickets[fileOf(slug)].body
   return b
 }
-@set_body! = (slug Text, b Text) {
+@set_body! = (slug Text, b Text) -> {
   tickets[fileOf(slug)].body <- b
 }
 
 \ Kept current: the listing, and each ticket as it changes, on disk or through here.
-sub tickets.names, (ns List[Text]) { reload!(ns) }
-sub tickets, (name Text, d TicketFile | null) {
+sub tickets.names, (ns List[Text]) -> { reload!(ns) }
+sub tickets, (name Text, d TicketFile | null) -> {
   ns List[Text] = tickets.names
   reload!(ns)
 }

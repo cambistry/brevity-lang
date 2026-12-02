@@ -312,7 +312,7 @@ export function tokenize(source) {
   const OWING = new Set(['SET', 'UPDATE', 'POWER', 'STAR', 'SLASH', 'PERCENT', 'PLUS', 'MINUS', 'PIPE_FWD',
     'EQ', 'NEQ', 'GT', 'LT', 'GTE', 'LTE', 'NULL_COALESCE']);
   // An `=` that ends a line it doesn't stand alone on (`x =`) owes a value on the next line;
-  // the lexer drops the line break after it. One alone on its line opens a lineal form.
+  // the lexer drops the line break after it.
   const equalsOwes = (k) => tokens[k]?.type === 'EQUALS' && k > 0 && !['NEWLINE', 'BLOCK_SEP', 'EQUALS'].includes(tokens[k - 1].type);
   const owesValue = () => {
     if (equalsOwes(tokens.length - 1)) return true;
@@ -321,7 +321,7 @@ export function tokenize(source) {
     const t = tokens[k];
     if (!t || k === tokens.length - 1) return false;
     if (t.type === 'KEYWORD') return t.value === 'and' || t.value === 'or';
-    return OWING.has(t.type) && !t.alone && !t.aloneBeforeBrace;
+    return OWING.has(t.type);
   };
   // Fenced text, from its opening run: the text starts on the next line, and the closing fence
   // is alone on its line. Its indentation is the baseline, taken from every line. A `-` fence is
@@ -494,6 +494,12 @@ export function tokenize(source) {
     }
     if (source[i] === '<') { emit({ type: 'LT' }); i++; continue; }
 
+    // A lineal body's arrow: the body runs to \`end#name\` or the end of the file.
+    if (source[i] === '-' && source[i + 1] === '-' && source[i + 2] === '>') {
+      emit({ type: '-->', value: '-->' });
+      i += 3;
+      continue;
+    }
     // Arrow for function types
     if (source[i] === '-' && i + 1 < source.length && source[i + 1] === '>') {
       emit({ type: '->', value: '->' });
@@ -525,25 +531,11 @@ export function tokenize(source) {
     // Arithmetic operators
     if (source[i] === '+') { emit({ type: 'PLUS',  value: '+' }); i++; continue; }
     if (source[i] === '-') { emit({ type: 'MINUS', value: '-' }); i++; continue; }
-    // `^` is the exponent. `**` is reserved for lineal singletons (the braced form
-    // is `actor { }`); the parser rejects it as an operator.
+    // \`^\` is the exponent. \`**\` is no operator: the parser meets it as a token of its own.
     if (source[i] === '^') { emit({ type: 'POWER', value: '^' }); i++; continue; }
     if (source[i] === '*') {
-      // Lineal headers require `*` (a constructor) or `**` (a lineal singleton)
-      // to be the only token on its line. `alone`: nothing but whitespace on
-      // either side. `aloneBeforeBrace`: first on its line and followed only by
-      // `{` (closing star of a lineal header opening a delimited body).
-      const width = source[i + 1] === '*' ? 2 : 1;
-      const tok = width === 2 ? { type: 'STARSTAR', value: '**' } : { type: 'STAR', value: '*' };
-      let b = i - 1;
-      while (b >= 0 && (source[b] === ' ' || source[b] === '\t')) b--;
-      if (b < 0 || source[b] === '\n') {
-        let f = i + width;
-        while (f < source.length && (source[f] === ' ' || source[f] === '\t')) f++;
-        if (f >= source.length || source[f] === '\n') tok.alone = true;
-        else if (source[f] === '{') tok.aloneBeforeBrace = true;
-      }
-      emit(tok); i += width; continue;
+      if (source[i + 1] === '*') { emit({ type: 'STARSTAR', value: '**' }); i += 2; continue; }
+      emit({ type: 'STAR', value: '*' }); i++; continue;
     }
     if (source[i] === '%') { emit({ type: 'PERCENT', value: '%' }); i++; continue; }
 

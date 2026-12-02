@@ -23,7 +23,7 @@ const source = `
   @note. = { t.ping(k: 2)... }
   @both. = { t.mix(7, k: 8)... }
   @sum = { :value Integer = t.add(7, k: 8); return :value }
-  @echo = (k: Integer) { return (k: k) }
+  @echo = (k: Integer) -> { return (k: k) }
   @self = { :k Integer = @echo(k: 3); return :k }
 `;
 

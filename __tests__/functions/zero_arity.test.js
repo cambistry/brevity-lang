@@ -14,7 +14,7 @@ describe('zero-arity calls without parens', () => {
       @a *Integer = 4
       @names *List[Text] = ["p"]
       @inc! = { n <- n + 1 }
-      @add. = (i Integer) { n <- n + i }
+      @add. = (i Integer) -> { n <- n + i }
       @total = () -> n
       @seven = () -> 7
     }
@@ -282,7 +282,7 @@ describe('zero-arity calls — errors', () => {
   });
 
   it('a silent member called with its dot', () => {
-    expect(() => compileSource('C = *{\n  @add. = (i Integer) { x Integer = i }\n}\n@go = { c = C(); c.add.(2)...; return 1 }\n'))
+    expect(() => compileSource('C = *{\n  @add. = (i Integer) -> { x Integer = i }\n}\n@go = { c = C(); c.add.(2)...; return 1 }\n'))
       .toThrow(/never writes the silent dot — write 'add\(…\)\.\.\.'/);
   });
 });

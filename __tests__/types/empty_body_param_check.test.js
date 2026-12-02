@@ -5,8 +5,8 @@ import { expectBehavior } from '../helpers.js';
 
 describe('a typed param of a public handler with an empty body', () => {
   const script = `
-    @f = (x Text) { }
-    @g = (n Integer, s Text) { }
+    @f = (x Text) -> { }
+    @g = (n Integer, s Text) -> { }
   `;
 
   it('takes a value of its type, replying as an empty body does', async () => {

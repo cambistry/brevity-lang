@@ -22,7 +22,7 @@ const script = `
     count *Integer = 10
     @total *Integer = 0
 
-    new = *(seed Integer) {
+    new = *(seed Integer) -> {
       n Integer = count + seed
       @n = { return n }
       @count = { return count }
@@ -30,16 +30,17 @@ const script = `
     }
   }
 
-  @Lineal = **
+  @Lineal = actor -->
     count *Integer = 20
-    new =
-      *
+    new = *(
         seed Integer
-      *
+    ) -->
       n Integer = count + seed
       @n = { return n }
+    end#new
+  end@Lineal
 
-  @Trailing = *(seed Integer) {
+  @Trailing = *(seed Integer) -> {
     n Integer = @Trailing.count
     @n = { return n + seed }
     @bump! = { @Trailing.bump!() }
@@ -51,7 +52,7 @@ const script = `
 
   @Headed = actor {
     @count *Integer = 7
-  } ^ *(seed Integer) {
+  } ^ *(seed Integer) -> {
     n Integer = @Headed.count
     @n = { return n + seed }
   }
@@ -86,7 +87,7 @@ const script = `
     return x
   }
 
-  Counter = *(step Integer) { @tick! = { Counter.add!(step) } } ^ { @total *Integer = 0; @add! = (n Integer) { @total <- @total + n } }
+  Counter = *(step Integer) -> { @tick! = { Counter.add!(step) } } ^ { @total *Integer = 0; @add! = (n Integer) -> { @total <- @total + n } }
 
   @counted! = {
     a = Counter(2)
@@ -98,15 +99,15 @@ const script = `
     return x
   }
 
-  @Shelf = *(seed Integer) {
-    Slot = *(k Integer) {
+  @Shelf = *(seed Integer) -> {
+    Slot = *(k Integer) -> {
       v Integer = Slot.base
       @v = { return v + k }
     } ^ {
       @base = { return seed * 10 }
     }
 
-    @slot = (k Integer) {
+    @slot = (k Integer) -> {
       s = Slot(k)
       x Integer = s.v()
       return x
@@ -186,7 +187,7 @@ describe('trailing class members', () => {
 
   it('a protected cell isn\'t reached through the class', () => {
     expect(() => compileSource(`
-      C = *(seed Integer) { n Integer = C.hidden } ^ { hidden *Integer = 40 }
+      C = *(seed Integer) -> { n Integer = C.hidden } ^ { hidden *Integer = 40 }
     `)).toThrow(/^No public member 'hidden' in 'C'$/);
   });
 });
@@ -310,15 +311,17 @@ describe('a public class\'s members on the wire', () => {
 });
 
 describe('class members — lineal scope', () => {
-  it('a blank line ends the class: members after it are the file\'s', () => {
+  it('its closer ends the class: members after it are the file\'s', () => {
     const { ast } = extract(`
-      C = **
+      C = actor -->
         count *Integer = 0
-        new =
-          *
+
+        new = *(
             seed Integer
-          *
+        ) -->
           n Integer = count + seed
+        end#new
+      end#C
 
       @after = () -> 1
     `);
@@ -327,10 +330,48 @@ describe('class members — lineal scope', () => {
   });
 });
 
+describe('class members — lineal singleton forms', () => {
+  it('a class\'s singleton layer, lineal: `^ -->`', () => {
+    expect(() => compileSource(`
+      C = *(seed Integer) -> {
+        @n = () -> seed + C.count
+      } ^ -->
+        @count *Integer = 3
+      end#C
+      @go = () -> 1
+    `)).not.toThrow();
+  });
+
+  it('a parent, then a lineal singleton layer: `B = A ^ -->`', () => {
+    const { ast } = extract(`
+      A = *(n Integer) -> {
+        @get = () -> n
+      }
+      B = A ^ -->
+        @count *Integer = 3
+
+        @bump! = { @count <- @count + 1 }
+      end#B
+      @go = () -> 1
+    `);
+    expect(ast.actors.find(a => a.name === 'B').supertypes.map(t => t.supertype)).toEqual(['A']);
+    expect(ast.actors.find(a => a.name === 'B_singleton').functions.map(f => f.name)).toEqual(expect.arrayContaining(['@count', '@bump!']));
+  });
+
+  it('`**` is no singleton', () => {
+    expect(() => compileSource(`
+      C = **
+        count *Integer = 0
+
+      @go = () -> 1
+    `)).toThrow();
+  });
+});
+
 describe('class members — scope errors', () => {
   it('a trailing constructor can\'t name a member bare', () => {
     expect(() => compileSource(`
-      C = *(seed Integer) { n Integer = count } ^ { count *Integer = 3 }
+      C = *(seed Integer) -> { n Integer = count } ^ { count *Integer = 3 }
       @go = () -> 1
     `)).toThrow(/^'count' is a member of the class 'C', and a trailing constructor doesn't close over its class block$/);
   });
@@ -342,7 +383,7 @@ describe('class members — ordering', () => {
       C = actor {
         origin = new(0)
         count *Integer = 0
-        new = *(seed Integer) { n Integer = count + seed }
+        new = *(seed Integer) -> { n Integer = count + seed }
       }
     `)).toThrow(/'C' is built in its class block \(by 'origin'\) above 'count', which its constructor reads/);
   });
@@ -352,14 +393,14 @@ describe('class members — ordering', () => {
       C = actor {
         count *Integer = 0
         origin = new(0)
-        new = *(seed Integer) { n Integer = count + seed }
+        new = *(seed Integer) -> { n Integer = count + seed }
       }
     `)).not.toThrow();
   });
 
   it('trailing: built in the class block when its constructor reaches the class is an error', () => {
     expect(() => compileSource(`
-      C = *(seed Integer) { n Integer = C.count } ^ {
+      C = *(seed Integer) -> { n Integer = C.count } ^ {
         @count *Integer = 0
         origin = C(1)
       }
@@ -371,7 +412,7 @@ describe('class members — ordering', () => {
       c = C(1)
       C = actor {
         count *Integer = 0
-        new = *(seed Integer) { n Integer = count + seed }
+        new = *(seed Integer) -> { n Integer = count + seed }
       }
     `)).toThrow(/'C' is built \(by 'c'\) above its class block/);
   });
@@ -389,7 +430,7 @@ describe('`new` is reserved', () => {
   it('can\'t be a class outside a singleton', () => {
     expect(() => compileSource(`
       A = *{
-        new = *(seed Integer) { }
+        new = *(seed Integer) -> { }
       }
     `)).toThrow(/'new' makes a singleton a class/);
   });
@@ -415,7 +456,7 @@ describe('class members in the service document', () => {
     expect(extract(`
       @C = actor {
         @count *Integer = 0
-        new = *(seed Integer) {
+        new = *(seed Integer) -> {
           @n = () -> 1
         }
       }

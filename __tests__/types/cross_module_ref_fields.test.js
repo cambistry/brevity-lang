@@ -32,9 +32,9 @@ const remotes = [{ path: 'Widget', service: WIDGET }];
 // Silent handlers fire a reference; a replying one reads a value field.
 const script = `
   use Widget
-  @press. = (c: Widget::Control) { c.press... }
-  @release. = (c: Widget::Control) { c.release... }
-  @reset. = (c: Widget::Control) { c.reset... }
+  @press. = (c: Widget::Control) -> { c.press... }
+  @release. = (c: Widget::Control) -> { c.release... }
+  @reset. = (c: Widget::Control) -> { c.reset... }
   @label = (c: Widget::Control) -> label: (c.label ?? "none")
 `;
 
@@ -51,7 +51,7 @@ describe('cross-module type with reference fields', () => {
   it('resolves a cross-module type as a handler param', () => {
     expect(() => compileSource(`
       use Widget
-      @handle. = (c: Widget::Control) { c.press... }
+      @handle. = (c: Widget::Control) -> { c.press... }
     `, { remotes })).not.toThrow();
   });
 

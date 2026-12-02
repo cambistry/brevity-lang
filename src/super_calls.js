@@ -339,7 +339,7 @@ export function lowerSuperCalls(actors, chain) {
   const where = (a) => a.membersOf ? `the class block of '${a.membersOf}'` : a.singletonOf ? 'a singleton'
     : a.name ? `'${a.name}'` : 'this file';
 
-  // A constructor overload clause (`Sub << Base ^ *(…) { … }`) is a class of its own.
+  // A constructor overload clause (`Sub << Base ^ *(…) -> { … }`) is a class of its own.
   const clauses = actors.flatMap(a => (a.functions || []).filter(f => f.actorDef && f.name)
     .map(f => ('name' in f.actorDef ? f.actorDef : Object.defineProperty(f.actorDef, 'name', { value: f.name, configurable: true }))));
   for (const U of [...actors, ...clauses]) {

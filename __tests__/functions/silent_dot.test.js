@@ -9,28 +9,25 @@ import { expectBehavior, compileSource } from '../helpers.js';
 
 describe('silent name — definition', () => {
   it('`return value` in a silent function is an error', () => {
-    expect(() => compileSource('@go. = (n Integer) { return n }\n'))
+    expect(() => compileSource('@go. = (n Integer) -> { return n }\n'))
       .toThrow(/'@go\.' is silent — 'return' takes no value/);
   });
 
   it('a lambda keeps its trailing `.`', () => {
-    expect(() => compileSource('@go = (n Integer) { f = { x Integer = n . }; return n }\n'))
+    expect(() => compileSource('@go = (n Integer) -> { f = { x Integer = n . }; return n }\n'))
       .not.toThrow();
   });
 
   it('a lineal class still closes with a lone `.`', () => {
     expect(() => compileSource(`
-      Box =
-        *
+      Box = *(
           seed Integer
-        *
+      ) -->
         value *Integer = seed
 
-        @get
-          =
+        @get = () -->
           return value: value
-
-        .
+        end@get
       end#Box
 
       @go = () -> 1
@@ -44,7 +41,7 @@ describe('silent name — invocation', () => {
 
     fire. = { x <- 1 }
 
-    bump. = (n Integer) {
+    bump. = (n Integer) -> {
       if n > 100 {
         return
       }
@@ -53,24 +50,24 @@ describe('silent name — invocation', () => {
 
     get = { return 10 }
 
-    @elided!
-      =
+    @elided! = () -->
       fire...
       repeat while (x == 0) __tick__()
       return x
+    end@elided!
 
-    @withArgs!
-      =
+    @withArgs! = () -->
       bump(7)...
       repeat while (x == 0) __tick__()
       return x
+    end@withArgs!
 
-    @early!
-      =
+    @early! = () -->
       bump(500)...
       bump(3)...
       repeat while (x == 0) __tick__()
       return x
+    end@early!
   `;
 
   it('`fire...` runs the silent `fire.` without waiting', async () => {
@@ -124,7 +121,7 @@ describe('silent name — invocation', () => {
   });
 
   it('a call never writes the silent dot: `bump.(7)...` names `bump(7)...`', () => {
-    expect(() => compileSource('bump. = (n Integer) { x Integer = n }\n@go = { bump.(7)...; return 1 }\n'))
+    expect(() => compileSource('bump. = (n Integer) -> { x Integer = n }\n@go = { bump.(7)...; return 1 }\n'))
       .toThrow(/never writes the silent dot — write 'bump\(…\)\.\.\.'/);
   });
 
@@ -139,7 +136,7 @@ describe('silent name — on the wire', () => {
   const script = `
     x *Integer = 0
 
-    @put. = (n Integer) { x <- n }
+    @put. = (n Integer) -> { x <- n }
 
     @get = () -> x
   `;

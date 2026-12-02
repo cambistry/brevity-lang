@@ -121,15 +121,15 @@ describe('reference fields — runtime invocation', () => {
 
     \ Silent reference, bang-invoked: fire-and-forget, no reply awaited;
     \ handler is itself silent.
-    @one. = (s: Sink) { s.push... }
+    @one. = (s: Sink) -> { s.push... }
 
     \ Two silent references, bang-invoked in order.
-    @both. = (s: Sink) { s.push...; s.flush... }
+    @both. = (s: Sink) -> { s.push...; s.flush... }
 
     \ Reply-awaiting callback with an argument and a typed result. The handler
     \ binds the callback's result (a typed local) and passes it through to its
     \ own reply — so the result must flow back and typecheck.
-    @callback = (c: Call) {
+    @callback = (c: Call) -> {
       arg, ... = c
       out: Integer = c.fn(arg)
       return result: out
@@ -187,7 +187,7 @@ describe('reference fields — validation', () => {
   it('rejects binding the result of a silent reference call (no value)', () => {
     expect(() => compileSource(`
       type Sink(push.: () => .)
-      @go = (s: Sink) {
+      @go = (s: Sink) -> {
         x = s.push...
         return result: 1
       }
@@ -197,14 +197,14 @@ describe('reference fields — validation', () => {
   it('rejects invoking a plain value field as if it were a reference', () => {
     expect(() => compileSource(`
       type Point(x: Integer, y: Integer)
-      @go. = (p: Point) { p.x! }
+      @go. = (p: Point) -> { p.x! }
     `)).toThrow(/not a (function|reference|callable)|cannot call/i);
   });
 
   it('rejects invoking a field the type does not declare', () => {
     expect(() => compileSource(`
       type Sink(push.: () => .)
-      @go. = (s: Sink) { s.bogus! }
+      @go. = (s: Sink) -> { s.bogus! }
     `)).toThrow(/has no field 'bogus'/);
   });
 });
@@ -219,7 +219,7 @@ describe('reference fields — silent-call ordering check', () => {
   it('accepts a silent call before any awaited send', () => {
     expect(() => compileSource(`
       type Mixed(push.: () => ., check: (msg: Text) -> (ok: Boolean))
-      @go = (m: Mixed) {
+      @go = (m: Mixed) -> {
         m.push...
         ok: Boolean = m.check("done")
         return result: 1
@@ -230,7 +230,7 @@ describe('reference fields — silent-call ordering check', () => {
   it('accepts two silent calls before an awaited send', () => {
     expect(() => compileSource(`
       type Mixed(push.: () => ., flush.: () => ., check: (msg: Text) -> (ok: Boolean))
-      @go = (m: Mixed) {
+      @go = (m: Mixed) -> {
         m.push...
         m.flush...
         ok: Boolean = m.check("done")
@@ -242,7 +242,7 @@ describe('reference fields — silent-call ordering check', () => {
   it('rejects a silent call after an awaited send', () => {
     expect(() => compileSource(`
       type Mixed(push.: () => ., check: (msg: Text) -> (ok: Boolean))
-      @go = (m: Mixed) {
+      @go = (m: Mixed) -> {
         ok: Boolean = m.check("first")
         m.push...
         return result: 1
@@ -253,7 +253,7 @@ describe('reference fields — silent-call ordering check', () => {
   it('rejects a silent call after an awaited send inside an earlier branch', () => {
     expect(() => compileSource(`
       type Mixed(push.: () => ., check: (msg: Text) -> (ok: Boolean))
-      @go = (m: Mixed, flag: Boolean) {
+      @go = (m: Mixed, flag: Boolean) -> {
         if flag { ok: Boolean = m.check("maybe") }
         m.push...
         return result: 1

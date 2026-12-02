@@ -5,8 +5,8 @@ import { expectBehavior } from '../helpers.js';
 
 describe('a list arg from the wire', () => {
   const script = `
-    @sum = (xs List[Integer]) {
-      r Integer = reduce(0, xs) (acc Integer, x Integer) { acc + x }
+    @sum = (xs List[Integer]) -> {
+      r Integer = reduce(0, xs) (acc Integer, x Integer) -> { acc + x }
       return r
     }
     @size = (xs List[Text]) -> List.size(xs)

@@ -20,7 +20,7 @@ import { expectBehavior, compileSource } from '../helpers.js';
 describe('XML tags — compilation', () => {
   it('basic self-closing tag compiles', () => {
     expect(() => compileSource(`
-      Greeting = *(msg: Text) {
+      Greeting = *(msg: Text) -> {
         @get = () -> result: msg
       }
       @test = {
@@ -33,7 +33,7 @@ describe('XML tags — compilation', () => {
 
   it('expression attribute compiles', () => {
     expect(() => compileSource(`
-      Box = *(value: Integer) {
+      Box = *(value: Integer) -> {
         @get = () -> result: value
       }
       @test = {
@@ -46,7 +46,7 @@ describe('XML tags — compilation', () => {
 
   it('mixed string and expression attributes compile', () => {
     expect(() => compileSource(`
-      Card = *(title: Text, count: Integer) {
+      Card = *(title: Text, count: Integer) -> {
         @get = () -> result: title
       }
       @test = {
@@ -59,7 +59,7 @@ describe('XML tags — compilation', () => {
 
   it('single-quoted string attribute compiles', () => {
     expect(() => compileSource(`
-      Label = *(text: Text) {
+      Label = *(text: Text) -> {
         @get = () -> result: text
       }
       @test = {
@@ -72,7 +72,7 @@ describe('XML tags — compilation', () => {
 
   it('class with positional params is a compiler error', () => {
     expect(() => compileSource(`
-      Point = *(x Integer, y Integer) {
+      Point = *(x Integer, y Integer) -> {
         @get = () -> result: x
       }
       @test = {
@@ -85,7 +85,7 @@ describe('XML tags — compilation', () => {
 
   it('non-class name is a compiler error', () => {
     expect(() => compileSource(`
-      fn = (a: Integer) { a }
+      fn = (a: Integer) -> { a }
       @test = {
         result Integer = <fn a={5} />
         return :result
@@ -108,7 +108,7 @@ describe('XML tags — compilation', () => {
 
   it('complex expression in attribute compiles', () => {
     expect(() => compileSource(`
-      Box = *(value: Integer) {
+      Box = *(value: Integer) -> {
         @get = () -> result: value
       }
       @test = {
@@ -124,124 +124,124 @@ describe('XML tags — compilation', () => {
 describe('xml tags — runtime', () => {
   const script = String.raw`
     \ XML tags — runtime
-    Greeting = *(msg: Text) {
+    Greeting = *(msg: Text) -> {
       @get = () -> result: msg
     }
 
-    Box = *(value: Integer) {
+    Box = *(value: Integer) -> {
       @get = () -> result: value
     }
 
-    @Pane = *(title: Text) {
+    @Pane = *(title: Text) -> {
       @get = () -> result: title
     }
 
-    Card = *(title: Text, count: Integer) {
+    Card = *(title: Text, count: Integer) -> {
       @getTitle = () -> result: title
       @getCount = () -> result: count
     }
 
-    @testString
-      =
+    @testString = () -->
       g = <Greeting msg="hello" />
       :result Text = g.get()
       return :result
+    end@testString
 
-    @testExpr
-      =
+    @testExpr = () -->
       b = <Box value={42} />
       :result Integer = b.get()
       return :result
+    end@testExpr
 
-    @testPublic
-      =
+    @testPublic = () -->
       p = <@Pane title="shared" />
       :result Text = p.get()
       return :result
+    end@testPublic
 
-    @testMixed
-      =
+    @testMixed = () -->
       c = <Card title="world" count={7} />
       :result Text = c.getTitle()
       return :result
+    end@testMixed
 
-    @testMixedCount
-      =
+    @testMixedCount = () -->
       c = <Card title="world" count={7} />
       :result Integer = c.getCount()
       return :result
+    end@testMixedCount
 
-    @testComputedExpr
-      =
+    @testComputedExpr = () -->
       x Integer = 10
       b = <Box value={x * 3} />
       :result Integer = b.get()
       return :result
+    end@testComputedExpr
 
     \ XML tags — no attributes
     Empty = * {
       @ping = () -> result: 1
     }
 
-    @test
-      =
+    @test = () -->
       e = <Empty />
       :result Integer = e.ping()
       return :result
+    end@test
 
     \ XML tags — equivalence with function syntax
-    Config = *(host: Text, port: Integer) {
+    Config = *(host: Text, port: Integer) -> {
       @getHost = () -> result: host
       @getPort = () -> result: port
     }
 
-    @testXml
-      =
+    @testXml = () -->
       c = <Config host="localhost" port={8080} />
       :result Text = c.getHost()
       return :result
+    end@testXml
 
-    @testFn
-      =
+    @testFn = () -->
       c = Config(host: "localhost", port: 8080)
       :result Text = c.getHost()
       return :result
+    end@testFn
 
-    @testXmlPort
-      =
+    @testXmlPort = () -->
       c = <Config host="localhost" port={8080} />
       :result Integer = c.getPort()
       return :result
+    end@testXmlPort
 
-    @testFnPort
-      =
+    @testFnPort = () -->
       c = Config(host: "localhost", port: 8080)
       :result Integer = c.getPort()
       return :result
+    end@testFnPort
 
     \ XML tags — optional params
-    Widget = *(label: Text = "default", size: Integer = 10) {
+    Widget = *(label: Text = "default", size: Integer = 10) -> {
       @getLabel = () -> result: label
       @getSize = () -> result: size
     }
 
-    @testAllProvided
-      =
+    @testAllProvided = () -->
       w = <Widget label="custom" size={20} />
       :result Text = w.getLabel()
       return :result
+    end@testAllProvided
 
-    @testDefaults
-      =
+    @testDefaults = () -->
       w = <Widget />
       :result Text = w.getLabel()
       return :result
+    end@testDefaults
 
-    @testPartial
-      =
+    @testPartial = () -->
       w = <Widget label="partial" />
       :result Integer = w.getSize()
       return :result
+    end@testPartial
   `;
 
   // ── Runtime: basic usage ────────────────────────────────────────────────────

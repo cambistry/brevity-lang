@@ -185,7 +185,7 @@ use :div, :style = HTML
 @color *Text = "rgb(0, 0, 0)"
 @size *Text = "20px"
 
-@paint! = (c Text) { @color <- c }
+@paint! = (c Text) -> { @color <- c }
 
 el = <div id="t"><style>@scope { :scope { color: {{ @color }}; font-size: {{ @size }}; } }</style>scoped</div>
 body = document.body()

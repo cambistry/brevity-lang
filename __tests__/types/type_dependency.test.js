@@ -6,24 +6,24 @@ import { createActor, expectBehavior } from '../helpers.js';
 describe('type dependency — interface extraction', () => {
   it('interface is extractable from parse alone, independent of caller', () => {
     const { interface: iface } = extract(`
-      @get
-        =
+      @get = (
         url: Text
-        =
+      ) -->
         return response: "hello" as Text
+      end@get
     `);
     expect(iface.service).toEqual({ public: { get: [{ args: [{ url: 'Text' }], re: [{ response: 'Text' }], writes: false }] } });
   });
 
   it('interface captures multiple ops with full signatures', () => {
     const { interface: iface } = extract(`
-      @read
-        =
+      @read = (
         key: Text
-        =
+      ) -->
         return value: "v" as Text
+      end@read
 
-      @write. = (key: Text, value: Text) {}
+      @write. = (key: Text, value: Text) -> {}
     `);
     expect(iface.service).toEqual(
       {
@@ -36,7 +36,7 @@ describe('type dependency — interface extraction', () => {
   });
 
   it('interface for silent public function shows -> .', () => {
-    const { interface: iface } = extract('@notify. = (msg: Text) {}\n');
+    const { interface: iface } = extract('@notify. = (msg: Text) -> {}\n');
     expect(iface.service).toEqual({ public: { 'notify.': [{ args: [{ msg: 'Text' }], writes: true }] } });
   });
 });
@@ -46,17 +46,17 @@ describe('type dependency — interface extraction', () => {
 describe('type dependency — grounded -> types', () => {
   // The two remotes, as one actor.
   const remotes = `
-    @get
-      =
+    @get = (
       url: Text
-      =
+    ) -->
       return response: "hello" as Text
+    end@get
 
-    @double
-      =
+    @double = (
       n: Integer
-      =
+    ) -->
       return result: n * 2
+    end@double
   `;
 
   // Their caller, with explicit types for each.
@@ -68,19 +68,19 @@ describe('type dependency — grounded -> types', () => {
       double (n: Integer) -> (result: Integer)
     }
 
-    @fetch
-      =
+    @fetch = (
       url: Text
-      =
+    ) -->
       :response Text = Remote.get(:url)
       return :response
+    end@fetch
 
-    @compute
-      =
+    @compute = (
       n: Integer
-      =
+    ) -->
       :result Integer = Math.double(:n)
       return answer: result + 1
+    end@compute
   `;
 
   it('remote replies to get', async () => {
@@ -121,44 +121,44 @@ describe('type dependency — grounded -> types', () => {
 describe('type dependency — ungrounded -> types', () => {
   it('reject -> whose type depends entirely @remote inference', () => {
     const remoteIface = extract(`
-      @get
-        =
+      @get = (
         url: Text
-        =
+      ) -->
         return response: "hello" as Text
+      end@get
     `).interface.service;
 
     const { ast } = extract(`
       use Remote
 
-      @fetch
-        =
+      @fetch = (
         url: Text
-        =
+      ) -->
         :response = Remote.get(:url)
         return :response
+      end@fetch
     `);
     expect(() => compile(ast, { remotes: [{ path: 'Remote', service: remoteIface }] })).toThrow(/reply type.*cannot be inferred/i);
   });
 
   it('reject -> with sigil whose type is only known from remote', () => {
     const remoteIface = extract(`
-      @get
-        =
+      @get = (
         url: Text
-        =
+      ) -->
         return data: "hello" as Text
+      end@get
     `).interface.service;
 
     const { ast } = extract(`
       use Remote
 
-      @fetch
-        =
+      @fetch = (
         url: Text
-        =
+      ) -->
         :data = Remote.get(:url)
         return :data
+      end@fetch
     `);
     expect(() => compile(ast, { remotes: [{ path: 'Remote', service: remoteIface }] })).toThrow(/reply type.*cannot be inferred/i);
   });
@@ -168,23 +168,23 @@ describe('type dependency — ungrounded -> types', () => {
 
 describe('type dependency — remote interface inference', () => {
   const remoteIface = extract(`
-    @get
-      =
+    @get = (
       url: Text
-      =
+    ) -->
       return response: "hello" as Text
+    end@get
   `).interface.service;
 
   it('caller compiles and runs with remote interface inference', async () => {
     const actor = await createActor(`
       use Remote
 
-      @fetch
-        =
+      @fetch = (
         url: Text
-        =
+      ) -->
         :response = Remote.get(:url)
         return :response as Text
+      end@fetch
     `, { compileOptions: { remotes: [{ path: 'Remote', service: remoteIface }] } });
     await actor.sendAsync({ id: '1', op: [[{ url: 'http://example.com' }], 'fetch'], from: 'Tester', 'ty': [[{ url: 'Text' }]] });
     await actor.sendAsync({ id: '1', re: [{ response: 'hello' }] });
@@ -198,28 +198,28 @@ describe('type dependency — remote interface inference', () => {
         compute (n: Integer) -> (result: Integer)
       }
 
-      @ask
-        =
+      @ask = (
         n: Integer
-        =
+      ) -->
         :result Integer = B.compute(:n)
         return answer: result
+      end@ask
 
-      @get_start
-        =
+      @get_start = () -->
         return start: 10 as Integer
+      end@get_start
     `;
     const sourceB = `
       use A = "A" as {
         get_start () -> (start: Integer)
       }
 
-      @compute
-        =
+      @compute = (
         n: Integer
-        =
+      ) -->
         :start Integer = A.get_start()
         return result: n + start
+      end@compute
     `;
 
     const ifaceA = extract(sourceA).interface.service;

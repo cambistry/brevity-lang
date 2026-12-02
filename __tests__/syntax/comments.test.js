@@ -19,9 +19,9 @@ describe('\\ line comments', () => {
 
   it('a comment after a function header is ignored', () => {
     const fns = functions(String.raw`
-      @hello
-        = \ opens the function
+      @hello = () --> \ opens the function
         return answer: "world"
+      end@hello
     `);
     expect(fns.map(f => f.name)).toEqual(['@hello']);
     expect(fns[0].body.find(s => s.type === 'Reply')).toBeDefined();
@@ -29,12 +29,12 @@ describe('\\ line comments', () => {
 
   it('a comment after a body statement is ignored', () => {
     const fns = functions(String.raw`
-      @inc
-        =
+      @inc = (
         x: Integer
-        =
+      ) -->
         bigger = x + 1 \ increment
         return :bigger
+      end@inc
     `);
     expect(fns[0].params).toHaveLength(1);
     expect(fns[0].body).toHaveLength(2);
@@ -48,17 +48,18 @@ describe('\\ line comments', () => {
     expect(fns.map(f => f.name)).toEqual(['@hello', '@bye']);
   });
 
-  it('a line holding only `\\` is not blank: the lineal body goes on past it', () => {
+  it('a lineal body goes on past a blank line, and past a line holding only `\\`', () => {
     const fns = functions(String.raw`
-      @add
-        =
+      @add = (
         a: Integer
         b: Integer
-        =
+      ) -->
         c = a + b
-      \
+
         d = c + 1
+        \
         return :d
+      end@add
     `);
     expect(fns).toHaveLength(1);
     expect(fns[0].body).toHaveLength(3);
@@ -66,14 +67,14 @@ describe('\\ line comments', () => {
 
   it('a comment between params is transparent', () => {
     const fns = functions(String.raw`
-      @add
-        =
+      @add = (
         a: Integer
         \ :b is the second arg
         b: Integer
-        =
+      ) -->
         c = a + b
         return :c
+      end@add
     `);
     expect(fns[0].params.map(p => p.name)).toEqual(['a', 'b']);
   });
@@ -88,7 +89,7 @@ describe('\\ line comments', () => {
 describe('\\\\ inline comments', () => {
   it('is ignored, and code after it on the line counts', () => {
     const fns = functions(String.raw`
-      @add = (a Integer, b Integer) { c = a \\ the first \\ + b; return :c }
+      @add = (a Integer, b Integer) -> { c = a \\ the first \\ + b; return :c }
     `);
     expect(fns[0].body).toHaveLength(2);
   });
@@ -150,12 +151,12 @@ describe('- fenced block comments', () => {
 
   it('suppresses statements inside a function body', () => {
     const fns = functions(`
-      @hello
-        =
+      @hello = () -->
         ---
         return bogus: "this should not appear"
         ---
         return answer: "world"
+      end@hello
     `);
     const replies = fns[0].body.filter(s => s.type === 'Reply');
     expect(replies).toHaveLength(1);
@@ -164,16 +165,16 @@ describe('- fenced block comments', () => {
 
   it('between params is transparent', () => {
     const fns = functions(`
-      @add
-        =
+      @add = (
         a: Integer
         ---
         :b is the second arg
         ---
         b: Integer
-        =
+      ) -->
         c = a + b
         return :c
+      end@add
     `);
     expect(fns[0].params).toHaveLength(2);
   });

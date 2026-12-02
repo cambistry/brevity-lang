@@ -36,10 +36,10 @@ describe('destructure params — single function', () => {
     expect(() => compileSource(`
       use :Point = "./geometry"
 
-      @go
-        =
+      @go = () -->
         p = Point(1, 2)
         return :p
+      end@go
     `, { remotes: [{ path: './geometry', service: manifest }] })).not.toThrow();
   });
 
@@ -47,10 +47,10 @@ describe('destructure params — single function', () => {
     expect(() => compileSource(`
       use :Point = "./geometry"
 
-      @go
-        =
+      @go = () -->
         p = Point(1, 2)
         return :p
+      end@go
     `, { remotes: [{ path: './geometry', service: manifest }] })).not.toThrow();
   });
 });
@@ -74,10 +74,10 @@ describe('destructure params — single cell', () => {
     expect(() => compileSource(`
       use :count = "./counter"
 
-      @go
-        =
+      @go = () -->
         n Integer = count
         return :n
+      end@go
     `, { remotes: [{ path: './counter', service: manifest }] })).not.toThrow();
   });
 });
@@ -104,11 +104,11 @@ describe('destructure params — multiple members', () => {
     expect(() => compileSource(`
       use :Element, :div, :p = "./dom"
 
-      @render
-        =
+      @render = () -->
         d = div()
         para = p()
         return :d
+      end@render
     `, { remotes: [{ path: './dom', service: domDocument }] })).not.toThrow();
   });
 
@@ -116,10 +116,10 @@ describe('destructure params — multiple members', () => {
     expect(() => compileSource(`
       use :greet, :VERSION, :count = "./service"
 
-      @go
-        =
+      @go = () -->
         msg Text = greet("world")
         return :msg
+      end@go
     `, { remotes: [{ path: './service', service: mixedManifest }] })).not.toThrow();
   });
 });
@@ -144,10 +144,10 @@ describe('destructure params — aliasing', () => {
     expect(() => compileSource(`
       use create: fn = "./service"
 
-      @go
-        =
+      @go = () -->
         result = fn()
         return :result
+      end@go
     `, { remotes: [{ path: './service', service: manifest }] })).not.toThrow();
   });
 
@@ -163,10 +163,10 @@ describe('destructure params — aliasing', () => {
     expect(() => compileSource(`
       use Func: fn, CONFIG: cfg Text = "./service"
 
-      @go
-        =
+      @go = () -->
         result = fn()
         return :result
+      end@go
     `, { remotes: [{ path: './service', service: manifest }] })).not.toThrow();
   });
 
@@ -174,10 +174,10 @@ describe('destructure params — aliasing', () => {
     expect(() => compileSource(`
       use :Point, Scale: scale Integer = "./service"
 
-      @go
-        =
+      @go = () -->
         p = Point(1, 2)
         return :p
+      end@go
     `, { remotes: [{ path: './service', service: manifest }] })).not.toThrow();
   });
 });
@@ -212,10 +212,10 @@ describe('destructure params — requires interface', () => {
     expect(() => compileSource(`
       use :Point = "./geometry"
 
-      @go
-        =
+      @go = () -->
         p = Point(1, 2)
         return :p
+      end@go
     `)).toThrow(/has no type/);
   });
 
@@ -245,12 +245,12 @@ describe('destructure params — inline interface', () => {
         greet (name: Text) -> (greeting: Text)
       }
 
-      @go
-        =
+      @go = (
         name: Text
-        =
+      ) -->
         :greeting Text = greet(name: name)
         return :greeting
+      end@go
     `)).not.toThrow();
   });
 });
@@ -301,21 +301,21 @@ const greeterManifest = {
 const greeter = `
   use :greet, :ping. = "./greeter"
 
-  @go
-    =
+  @go = (
     name: Text
-    =
+  ) -->
     :greeting Text = greet(name: name)
     return :greeting
+  end@go
 
   @silent. = { ping... }
 
-  @hello
-    =
+  @hello = (
     name: Text
-    =
+  ) -->
     :greeting Text = greet(name: name)
     return :greeting
+  end@hello
 `;
 
 describe('destructure params — outgoing messages', () => {
@@ -409,22 +409,22 @@ describe('destructure params — uniform addressable ops', () => {
     const compiled = await compileActor(`
       use :greet, :VERSION, :count = "./service"
 
-      @useFunction
-        =
+      @useFunction = (
         name: Text
-        =
+      ) -->
         :greeting Text = greet(name: name)
         return :greeting
+      end@useFunction
 
-      @useConstant
-        =
+      @useConstant = () -->
         v Text = VERSION
         return value: v
+      end@useConstant
 
-      @useCell
-        =
+      @useCell = () -->
         n Integer = count
         return value: n
+      end@useCell
     `, { compileOptions: { remotes: [{ path: './service', service: manifest }] } });
 
     const actor = await compiled.spawn();

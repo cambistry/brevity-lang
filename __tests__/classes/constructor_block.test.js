@@ -14,7 +14,7 @@ const script = `
   d *Integer = 0
   f *Integer = 0
   early!()
-  @reg! = (i Integer) { a <- i }
+  @reg! = (i Integer) -> { a <- i }
   #mark! = { b <- 5 }
   bump! = { d <- 7 }
   @seed = { return 9 }
@@ -26,7 +26,7 @@ const script = `
 
   Adder = *{
     n *Integer = 0
-    @add! = (i Integer) { n <- n + i }
+    @add! = (i Integer) -> { n <- n + i }
     @add!(2)
     @add!(4)
     @get = { return n }
@@ -61,7 +61,7 @@ const script = `
     return v
   }
 
-  @C = *(k Integer) {
+  @C = *(k Integer) -> {
     n *Integer = 0
     if k > 0 {
       n <- k * 2
@@ -158,14 +158,14 @@ describe('a self-call in a constructor block — validation', () => {
   it('parses in a file body and in a class body', () => {
     expect(() => compileSource(`
       a *Integer = 0
-      @reg! = (i Integer) { a <- i }
+      @reg! = (i Integer) -> { a <- i }
       @reg!(1)
       @go = { return a }
     `)).not.toThrow();
     expect(() => compileSource(`
       C = *{
         a *Integer = 0
-        @reg! = (i Integer) { a <- i }
+        @reg! = (i Integer) -> { a <- i }
         @reg!(1)
       }
       @go = { return 1 }

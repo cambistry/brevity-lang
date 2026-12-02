@@ -115,7 +115,7 @@ export function lowerBareCalls(ast) {
         for (const [k, v] of Object.entries(node)) {
           if (!v || typeof v !== 'object') continue;
           // A callee is already called. A subscription names the function it
-          // subscribes to: `#count.subscribe (v) { … }`.
+          // subscribes to: `#count.subscribe (v) -> { … }`.
           if (k === 'callee' && v.type === 'Identifier') continue;
           if (k === 'target' && node.type === 'SubscribeCall' && v.type === 'Identifier') continue;
           node[k] = visit(v);

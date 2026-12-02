@@ -18,7 +18,7 @@ describe('a typed reply from a class in the same file', () => {
         n <- n + 1
         return Item(name: "b")
       }
-      @maybe = (c Boolean) {
+      @maybe = (c Boolean) -> {
         if c { return Item(name: "early") }
         return Item(name: "late")
       }

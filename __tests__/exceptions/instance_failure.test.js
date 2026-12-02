@@ -5,7 +5,7 @@ describe('a failed as on a class instance', () => {
     @Box = *{
       n *Integer = 5
 
-      mixed = (b Boolean) {
+      mixed = (b Boolean) -> {
         if b { return 1 }
         return "x"
       }
@@ -18,12 +18,12 @@ describe('a failed as on a class instance', () => {
       }
       @good = { return 1 }
       @get = { return n }
-      @typed = (i Integer) { return i }
-      @typedNamed = (i: Integer) { return i }
-      @typedSecond = (i Integer, t Text) { return t }
-      @overloaded = (i Integer) { return i }
-      @overloaded << (t Text) { return t }
-      @anything = (a Anything) { return a }
+      @typed = (i Integer) -> { return i }
+      @typedNamed = (i: Integer) -> { return i }
+      @typedSecond = (i Integer, t Text) -> { return t }
+      @overloaded = (i Integer) -> { return i }
+      @overloaded << (t Text) -> { return t }
+      @anything = (a Anything) -> { return a }
       @viaFunction = {
         x = inner()
         return r: 9
@@ -35,7 +35,7 @@ describe('a failed as on a class instance', () => {
     }
 
     @SubBox = @Box ^ *{
-      @own = (i Integer) { return i }
+      @own = (i Integer) -> { return i }
     }
 
     @Outer = *{
@@ -285,7 +285,7 @@ describe('a failed as on a class instance', () => {
 
 describe('a failed as in the file', () => {
   const script = `
-    mixed = (b Boolean) {
+    mixed = (b Boolean) -> {
       if b { return 1 }
       return "x"
     }
@@ -293,7 +293,7 @@ describe('a failed as in the file', () => {
       return mixed(false) as Integer
     }
 
-    @anything = (a Anything) { return a }
+    @anything = (a Anything) -> { return a }
     @bad = {
       return mixed(false) as Integer
     }
@@ -329,8 +329,8 @@ describe('a failed as in the file', () => {
 
 describe('a failed as in a constructor block', () => {
   const script = `
-    @Box = *(v Anything) {
-      mixed = (b Boolean) {
+    @Box = *(v Anything) -> {
+      mixed = (b Boolean) -> {
         if b { return 1 }
         return "x"
       }
@@ -339,7 +339,7 @@ describe('a failed as in a constructor block', () => {
       @get = { return n }
     }
 
-    @Good = *(v Anything) {
+    @Good = *(v Anything) -> {
       one = { return 1 }
       n Integer = v as Integer
       m = one() as Integer
@@ -349,14 +349,14 @@ describe('a failed as in a constructor block', () => {
       @get = { return n: n, m: m, k: k, t: t }
     }
 
-    @Untyped = *(v Anything) {
+    @Untyped = *(v Anything) -> {
       n = v as Integer
 
       @get = { return n }
     }
 
-    @Inner = *(v Anything) {
-      mixed = (b Boolean) {
+    @Inner = *(v Anything) -> {
+      mixed = (b Boolean) -> {
         if b { return 1 }
         return "x"
       }
@@ -377,7 +377,7 @@ describe('a failed as in a constructor block', () => {
     }
 
     @NoParams = *{
-      mixed = (b Boolean) {
+      mixed = (b Boolean) -> {
         if b { return 1 }
         return "x"
       }

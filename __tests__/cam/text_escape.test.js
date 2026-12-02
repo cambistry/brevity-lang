@@ -7,7 +7,7 @@ import { expectBehavior } from '../helpers.js';
 
 describe('Text on the wire', () => {
   const script = `
-    @size = (t Text) { k Integer = Text.size(t); return k }
+    @size = (t Text) -> { k Integer = Text.size(t); return k }
     @echo = (t Text) -> t
     @say = () -> "see #<:x>"
   `;

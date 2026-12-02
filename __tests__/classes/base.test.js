@@ -36,7 +36,7 @@ const layers = `
     }
     @bumpParent! = { base::total <- base::total + 100 }
     add = (n Integer) -> n * 2
-    @viaAdd = (n Integer) {
+    @viaAdd = (n Integer) -> {
       x Integer = base::add(n)
       y Integer = add(n)
       return x + y
@@ -57,7 +57,7 @@ const layers = `
 
   A = *{ h = () -> 1 }
   B = *{ h = () -> 2 }
-  @C = A ^ B ^ *(k Integer) {
+  @C = A ^ B ^ *(k Integer) -> {
     super[A]()
     super[B]()
     h = () -> 0

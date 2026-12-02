@@ -22,7 +22,7 @@ import { createActor, expectActorBehavior, compileSource } from '../helpers.js';
 describe('class as a value — compilation', () => {
   it('@class = { class } compiles in a file-as-class body', () => {
     expect(() => compileSource(`
-      *
+      *() -->
       @class = { class }
       @ping = () -> ok: "pong" as Text
     `, { fileName: './c' })).not.toThrow();
@@ -30,7 +30,7 @@ describe('class as a value — compilation', () => {
 
   it('@class = { class } compiles in a named class body', () => {
     expect(() => compileSource(`
-      C = *() {
+      C = *() -> {
         @class = { class }
       }
       @ping = () -> ok: "pong" as Text
@@ -40,7 +40,7 @@ describe('class as a value — compilation', () => {
   it('handler name is not reserved — any name returning class compiles', () => {
     // Confirms the mechanism is class-as-value, not a privileged @class hook.
     expect(() => compileSource(`
-      *
+      *() -->
       @kind = { class }
       @species = { class }
     `, { fileName: './c' })).not.toThrow();
@@ -51,7 +51,7 @@ describe('class as a value — compilation', () => {
     // there's nowhere for `class` to resolve to — fail loudly rather than
     // emit an unresolvable address.
     expect(() => compileSource(`
-      *
+      *() -->
       @class = { class }
     `)).toThrow();
   });
@@ -67,7 +67,7 @@ describe('class as a value — compilation', () => {
 describe('class as a value — wire shape', () => {
   it('@class reply carries the file\'s address, tagged `*`', async () => {
     const actor = await createActor(`
-      *
+      *() -->
       @class = { return class }
     `, { fileName: './c' });
     await expectActorBehavior(actor,
@@ -80,7 +80,7 @@ describe('class as a value — wire shape', () => {
 describe('`Self` is an ordinary name', () => {
   it('a function named `Self` in a factory file is that function, not `class`', async () => {
     const actor = await createActor(`
-      *
+      *() -->
       Self = (n Integer) -> n * 2
       @a = { return Self(3) }
     `, { fileName: './c' });

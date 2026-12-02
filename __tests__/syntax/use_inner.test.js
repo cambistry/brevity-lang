@@ -20,7 +20,7 @@ const script = `
     return x
   }
 
-  @branch = (c Boolean) {
+  @branch = (c Boolean) -> {
     if c {
       use B = "./b" as { n () -> (Integer) }
       x Integer = B.n()
@@ -60,7 +60,7 @@ const script = `
     return a
   }
 
-  C = *(k Integer) {
+  C = *(k Integer) -> {
     use M = "./m" as { n () -> (Integer) }
     @get = {
       x Integer = M.n()
@@ -158,7 +158,7 @@ describe('use in inner scopes — calls reach the dependency', () => {
 describe('use in inner scopes — the manifest', () => {
   it('a `use` in a branch that never runs is still an entry', () => {
     expect(extract(`
-      @a = (c Boolean) {
+      @a = (c Boolean) -> {
         if false {
           use Never = "./never"
         }
@@ -235,7 +235,7 @@ describe('use in inner scopes — visibility', () => {
 
   it('a nested scope sees an outer scope\'s `use`', () => {
     expect(() => compileSource(`
-      @a = (c Boolean) {
+      @a = (c Boolean) -> {
         use Svc = "./svc" as { n () -> (Integer) }
         if c {
           x Integer = Svc.n()
@@ -248,7 +248,7 @@ describe('use in inner scopes — visibility', () => {
 
   it('a `use` in one branch is unknown in the other', () => {
     expect(() => compileSource(`
-      @a = (c Boolean) {
+      @a = (c Boolean) -> {
         if c {
           use B = "./b" as { n () -> (Integer) }
           x Integer = B.n()
@@ -263,7 +263,7 @@ describe('use in inner scopes — visibility', () => {
 
   it('…and after the conditional', () => {
     expect(() => compileSource(`
-      @a = (c Boolean) {
+      @a = (c Boolean) -> {
         if c {
           use B = "./b" as { n () -> (Integer) }
           x Integer = B.n()
@@ -288,7 +288,7 @@ describe('use in inner scopes — errors', () => {
 
   it('a param of the same name', () => {
     expect(() => compileSource(`
-      @a = (svc Integer) {
+      @a = (svc Integer) -> {
         use svc = "./svc" as { n () -> (Integer) }
         return 1
       }

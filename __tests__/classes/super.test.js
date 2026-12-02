@@ -10,31 +10,31 @@ import { compileSource, expectBehavior } from '../helpers.js';
 //   super[A](…)   one of several parents (`super[@A]` for a public one)
 
 const constructors = String.raw`
-  @T = *(n Integer = 7) {
+  @T = *(n Integer = 7) -> {
     seen Integer = n
     @seen = { return seen }
   }
-  @Same = @T ^ *(n Integer) { super(n) }
-  @Doubled = @T ^ *(label Text, n Integer) {
+  @Same = @T ^ *(n Integer) -> { super(n) }
+  @Doubled = @T ^ *(label Text, n Integer) -> {
     super(n * 2)
     @label = { return label }
     @own = { return n }
   }
-  @Bare = @T ^ *(n Integer) { super }
-  @Defaulted = @T ^ *(n Integer) { super() }
+  @Bare = @T ^ *(n Integer) -> { super }
+  @Defaulted = @T ^ *(n Integer) -> { super() }
 
-  @N = *(a: Integer, b: Integer = 100) {
+  @N = *(a: Integer, b: Integer = 100) -> {
     @sum = { return a + b }
   }
-  @NamedBare = @N ^ *(a: Integer, b: Integer) { super }
-  @NamedSome = @N ^ *(a: Integer) { super(a: a + 1) }
+  @NamedBare = @N ^ *(a: Integer, b: Integer) -> { super }
+  @NamedSome = @N ^ *(a: Integer) -> { super(a: a + 1) }
 
   @O = *{
     got Integer = probe()
     probe = () -> 0
     @got = { return got }
   }
-  @Ordered = @O ^ *(k Integer) {
+  @Ordered = @O ^ *(k Integer) -> {
     marker Integer = k
     super()
     after Integer = got + 1
@@ -42,19 +42,19 @@ const constructors = String.raw`
     @after = { return after }
   }
 
-  @A = *(x Integer) { @x = { return x } }
-  @B = *(y Integer) { @y = { return y } }
-  @AB = @A ^ @B ^ *(n Integer) {
+  @A = *(x Integer) -> { @x = { return x } }
+  @B = *(y Integer) -> { @y = { return y } }
+  @AB = @A ^ @B ^ *(n Integer) -> {
     super[@A](n)
     super[@B](n * 10)
   }
 
   \ On the branches of an if
-  @IT = *(n Integer) {
+  @IT = *(n Integer) -> {
     seen *Integer = n
     @n = () -> n
   }
-  @IU = @IT ^ *(k Integer) {
+  @IU = @IT ^ *(k Integer) -> {
     x Integer = if k > 0 {
       super(k * 10)
       seen + 1
@@ -64,7 +64,7 @@ const constructors = String.raw`
     }
     @x = () -> x
   }
-  @IV = @IT ^ *(k Integer) {
+  @IV = @IT ^ *(k Integer) -> {
     y *Integer = 0
     if k > 0 {
       super(k)
@@ -209,12 +209,12 @@ describe('super — in a constructor — compile errors', () => {
 
   it("a base name read before the super line", () => {
     expect(() => compileSource(`
-      T = *(n Integer = 7) {
+      T = *(n Integer = 7) -> {
         seen Integer = n
         h = () -> n
         @seen = { return seen }
       }
-      U = T ^ *(n Integer) {
+      U = T ^ *(n Integer) -> {
         x Integer = seen + 1
         super(n)
       }
@@ -225,12 +225,12 @@ describe('super — in a constructor — compile errors', () => {
 
   it("a base function called before the super line, or in its args", () => {
     expect(() => compileSource(`
-      T = *(n Integer = 7) {
+      T = *(n Integer = 7) -> {
         seen Integer = n
         h = () -> n
         @seen = { return seen }
       }
-      U = T ^ *(n Integer) {
+      U = T ^ *(n Integer) -> {
         x Integer = h()
         super(n)
       }
@@ -238,12 +238,12 @@ describe('super — in a constructor — compile errors', () => {
     `))
       .toThrow("'h' in 'U' is the base's, read before 'super'");
     expect(() => compileSource(`
-      T = *(n Integer = 7) {
+      T = *(n Integer = 7) -> {
         seen Integer = n
         h = () -> n
         @seen = { return seen }
       }
-      U = T ^ *(n Integer) {
+      U = T ^ *(n Integer) -> {
         super(seen)
       }
       @go = () -> 1
@@ -253,12 +253,12 @@ describe('super — in a constructor — compile errors', () => {
 
   it('called on one branch of an if', () => {
     expect(() => compileSource(`
-      T = *(n Integer = 7) {
+      T = *(n Integer = 7) -> {
         seen Integer = n
         h = () -> n
         @seen = { return seen }
       }
-      U = T ^ *(n Integer) {
+      U = T ^ *(n Integer) -> {
         x Integer = if n > 0 {
           super(n)
           1
@@ -270,12 +270,12 @@ describe('super — in a constructor — compile errors', () => {
     `))
       .toThrow("'super(…)' in 'U' is called on one branch of an 'if': an 'if' whose branch calls 'super' needs an 'else' that calls it too");
     expect(() => compileSource(`
-      T = *(n Integer = 7) {
+      T = *(n Integer = 7) -> {
         seen Integer = n
         h = () -> n
         @seen = { return seen }
       }
-      U = T ^ *(n Integer) {
+      U = T ^ *(n Integer) -> {
         x Integer | null = if n > 0 {
           super(n)
           1
@@ -288,12 +288,12 @@ describe('super — in a constructor — compile errors', () => {
 
   it('on a branch, more than once or not as a statement of it', () => {
     expect(() => compileSource(`
-      T = *(n Integer = 7) {
+      T = *(n Integer = 7) -> {
         seen Integer = n
         h = () -> n
         @seen = { return seen }
       }
-      U = T ^ *(n Integer) {
+      U = T ^ *(n Integer) -> {
         x Integer = if n > 0 {
           super(n)
           super(n)
@@ -307,12 +307,12 @@ describe('super — in a constructor — compile errors', () => {
     `))
       .toThrow("'super(…)' in 'U': in an 'if', each branch calls 'super' once, as a statement of the branch");
     expect(() => compileSource(`
-      T = *(n Integer = 7) {
+      T = *(n Integer = 7) -> {
         seen Integer = n
         h = () -> n
         @seen = { return seen }
       }
-      U = T ^ *(n Integer) {
+      U = T ^ *(n Integer) -> {
         x Integer = if n > 0 {
           y Integer = if n > 1 {
             super(n)
@@ -334,12 +334,12 @@ describe('super — in a constructor — compile errors', () => {
 
   it('a base name read on a branch above its super, or in the if\'s condition', () => {
     expect(() => compileSource(`
-      T = *(n Integer = 7) {
+      T = *(n Integer = 7) -> {
         seen Integer = n
         h = () -> n
         @seen = { return seen }
       }
-      U = T ^ *(n Integer) {
+      U = T ^ *(n Integer) -> {
         x Integer = if n > 0 {
           y Integer = seen
           super(n)
@@ -353,12 +353,12 @@ describe('super — in a constructor — compile errors', () => {
     `))
       .toThrow("'seen' in 'U' is the base's, read before 'super'");
     expect(() => compileSource(`
-      T = *(n Integer = 7) {
+      T = *(n Integer = 7) -> {
         seen Integer = n
         h = () -> n
         @seen = { return seen }
       }
-      U = T ^ *(n Integer) {
+      U = T ^ *(n Integer) -> {
         if seen > 0 {
           super(n)
         } else {
@@ -372,14 +372,14 @@ describe('super — in a constructor — compile errors', () => {
 
   it('in a loop', () => {
     expect(() => compileSource(`
-      T = *(n Integer = 7) {
+      T = *(n Integer = 7) -> {
         seen Integer = n
         h = () -> n
         @seen = { return seen }
       }
-      U = T ^ *(n Integer) {
+      U = T ^ *(n Integer) -> {
         xs List[Integer] = [1, 2]
-        ys List[Integer] = over(xs) (x Integer) {
+        ys List[Integer] = over(xs) (x Integer) -> {
           super(x)
           x
         }
@@ -391,12 +391,12 @@ describe('super — in a constructor — compile errors', () => {
 
   it('twice', () => {
     expect(() => compileSource(`
-      T = *(n Integer = 7) {
+      T = *(n Integer = 7) -> {
         seen Integer = n
         h = () -> n
         @seen = { return seen }
       }
-      U = T ^ *(n Integer) {
+      U = T ^ *(n Integer) -> {
         super(n)
         super(n)
       }
@@ -407,12 +407,12 @@ describe('super — in a constructor — compile errors', () => {
 
   it("never, in a constructor of its own that doesn't define the parent's interface", () => {
     expect(() => compileSource(`
-      T = *(n Integer = 7) {
+      T = *(n Integer = 7) -> {
         seen Integer = n
         h = () -> n
         @seen = { return seen }
       }
-      U = T ^ *(n Integer) {
+      U = T ^ *(n Integer) -> {
         @x = () -> 1
       }
       @go = () -> 1
@@ -424,7 +424,7 @@ describe('super — in a constructor — compile errors', () => {
     expect(() => compileSource(`
       A = *{}
       B = *{}
-      C = A ^ B ^ *(n Integer) {
+      C = A ^ B ^ *(n Integer) -> {
         super
       }
       @go = () -> 1
@@ -433,7 +433,7 @@ describe('super — in a constructor — compile errors', () => {
     expect(() => compileSource(`
       A = *{}
       B = *{}
-      C = A ^ B ^ *(n Integer) {
+      C = A ^ B ^ *(n Integer) -> {
         super()
       }
       @go = () -> 1
@@ -445,7 +445,7 @@ describe('super — in a constructor — compile errors', () => {
     expect(() => compileSource(`
       A = *{}
       B = *{}
-      C = A ^ B ^ *(n Integer) {
+      C = A ^ B ^ *(n Integer) -> {
         super[A]()
       }
       @go = () -> 1
@@ -454,13 +454,13 @@ describe('super — in a constructor — compile errors', () => {
 
   it('super[X] for a class that is not a parent', () => {
     expect(() => compileSource(`
-      T = *(n Integer = 7) {
+      T = *(n Integer = 7) -> {
         seen Integer = n
         h = () -> n
         @seen = { return seen }
       }
       V = *{}
-      U = T ^ *(n Integer) {
+      U = T ^ *(n Integer) -> {
         super[V](n)
       }
       @go = () -> 1
@@ -470,7 +470,7 @@ describe('super — in a constructor — compile errors', () => {
 
   it('in a class with no parent', () => {
     expect(() => compileSource(`
-      V = *(n Integer) {
+      V = *(n Integer) -> {
         super(n)
       }
       @go = () -> 1
@@ -480,44 +480,44 @@ describe('super — in a constructor — compile errors', () => {
 
   it("args that don't fit the parent's params", () => {
     expect(() => compileSource(`
-      T = *(n Integer = 7) {
+      T = *(n Integer = 7) -> {
         seen Integer = n
         h = () -> n
         @seen = { return seen }
       }
-      U = T ^ *(n Integer) {
+      U = T ^ *(n Integer) -> {
         super(n, n)
       }
       @go = () -> 1
     `))
       .toThrow("'super(…)' in 'U': 'T' takes 1 positional arg, got 2");
     expect(() => compileSource(`
-      T = *(n Integer = 7) {
+      T = *(n Integer = 7) -> {
         seen Integer = n
         h = () -> n
         @seen = { return seen }
       }
-      U = T ^ *(n Integer) {
+      U = T ^ *(n Integer) -> {
         super(m: n)
       }
       @go = () -> 1
     `))
       .toThrow("'super(…)' in 'U': 'T' has no param 'm'");
     expect(() => compileSource(`
-      S = *(a Integer) {}
-      U = S ^ *(n Integer) {
+      S = *(a Integer) -> {}
+      U = S ^ *(n Integer) -> {
         super()
       }
       @go = () -> 1
     `))
       .toThrow("'super(…)' in 'U': 'S' takes 'a', which isn't passed");
     expect(() => compileSource(`
-      T = *(n Integer = 7) {
+      T = *(n Integer = 7) -> {
         seen Integer = n
         h = () -> n
         @seen = { return seen }
       }
-      U = T ^ *(label Text, n Integer) {
+      U = T ^ *(label Text, n Integer) -> {
         super
       }
       @go = () -> 1
@@ -527,12 +527,12 @@ describe('super — in a constructor — compile errors', () => {
 
   it("an arg of the wrong type for the parent's param", () => {
     expect(() => compileSource(`
-      T = *(n Integer = 7) {
+      T = *(n Integer = 7) -> {
         seen Integer = n
         h = () -> n
         @seen = { return seen }
       }
-      U = T ^ *(n Text) {
+      U = T ^ *(n Text) -> {
         super(n)
       }
       @go = () -> 1
@@ -542,35 +542,35 @@ describe('super — in a constructor — compile errors', () => {
 
   it('super stays reserved', () => {
     expect(() => compileSource(`
-      T = *(n Integer = 7) {
+      T = *(n Integer = 7) -> {
         seen Integer = n
         h = () -> n
         @seen = { return seen }
       }
-      U = T ^ *(n Integer) {
+      U = T ^ *(n Integer) -> {
         super = 1
       }
       @go = () -> 1
     `)).toThrow("'super' is a keyword and can't name a cell");
     expect(() => compileSource(`
-      T = *(n Integer = 7) {
+      T = *(n Integer = 7) -> {
         seen Integer = n
         h = () -> n
         @seen = { return seen }
       }
-      U = T ^ *(n Integer) {
+      U = T ^ *(n Integer) -> {
         super(n)
         @x = () -> super.seen()
       }
       @go = () -> 1
     `)).toThrow('Unexpected token in expression: DOT');
     expect(() => compileSource(`
-      T = *(n Integer = 7) {
+      T = *(n Integer = 7) -> {
         seen Integer = n
         h = () -> n
         @seen = { return seen }
       }
-      U = T ^ *(n Integer) {
+      U = T ^ *(n Integer) -> {
         super(n)
         @x = () -> super::h()
       }
@@ -584,9 +584,9 @@ describe('super — in a constructor — compile errors', () => {
 const functions = String.raw`
   @T = *{
     h = (n Integer) -> n + 1
-    @useH = (n Integer) { x Integer = h(n); return x }
+    @useH = (n Integer) -> { x Integer = h(n); return x }
     @a = (x Integer) -> x * 2
-    @c = (x Integer) { y Integer = h(x); return y }
+    @c = (x Integer) -> { y Integer = h(x); return y }
     @d = (x Integer = 3) -> x
     @e = (x Integer = 3) -> x
     @nm = (k: Integer) -> k
@@ -596,13 +596,13 @@ const functions = String.raw`
   }
   @U = @T ^ *{
     h = (n Integer) -> super * 10
-    @a = (x Integer) { y Integer = super(x + 1); return y }
-    @c = (x Integer) { y Integer = super(x) + 1000; return y }
-    @d = (x Integer = 3) { y Integer = super() + 100; return y }
-    @e = (x Integer = 3) { y Integer = super + 100; return y }
-    @nm = (k: Integer) { y Integer = super + 1; return y }
-    @o = (x Integer) { y Integer = super("t") + 10; return y }
-    @lam = (x Integer) {
+    @a = (x Integer) -> { y Integer = super(x + 1); return y }
+    @c = (x Integer) -> { y Integer = super(x) + 1000; return y }
+    @d = (x Integer = 3) -> { y Integer = super() + 100; return y }
+    @e = (x Integer = 3) -> { y Integer = super + 100; return y }
+    @nm = (k: Integer) -> { y Integer = super + 1; return y }
+    @o = (x Integer) -> { y Integer = super("t") + 10; return y }
+    @lam = (x Integer) -> {
       f = () -> super
       y Integer = f()
       return y
@@ -613,7 +613,7 @@ const functions = String.raw`
   }
 
   \ A constructor that never calls super
-  @NT = *(n Integer) {
+  @NT = *(n Integer) -> {
     k Integer = 10 / n
     @total *Integer = 0
     @get = { return k }
@@ -621,25 +621,25 @@ const functions = String.raw`
   } ^ {
     prot *Integer = 2
   }
-  @NU = @NT ^ *(m Integer) {
+  @NU = @NT ^ *(m Integer) -> {
     @total *Integer = m
     @get = { return m }
-    @add = (x Integer) { y Integer = x + m; return y }
+    @add = (x Integer) -> { y Integer = x + m; return y }
     @fromBlock = { x Integer = @NT::prot + m; return x }
   }
-  take = (t @NT) { x Integer = t.get(); return x }
+  take = (t @NT) -> { x Integer = t.get(); return x }
   @viaParent = { u = @NU(4); x Integer = take(u); return x }
 
   \ << on an inherited name
   @LT = *{
     @o = (x Integer) -> x + 1
     h = (n Integer) -> n * 10
-    @useH = (n Integer) { x Integer = h(n); return x }
-    @useHt = (t Text) { x Integer = h(t); return x }
+    @useH = (n Integer) -> { x Integer = h(n); return x }
+    @useHt = (t Text) -> { x Integer = h(t); return x }
   }
   @LU = @LT ^ *{
     @o << (t Text) -> 2
-    @o << (b Boolean) { y Integer = super(5) + 100; return y }
+    @o << (b Boolean) -> { y Integer = super(5) + 100; return y }
     h << (t Text) -> 7
   }
 `;
@@ -808,7 +808,7 @@ describe('super — in a function — compile errors', () => {
         @a = (x Integer) -> x * 2
       }
       U = T ^ *{
-        h = (n Integer) {
+        h = (n Integer) -> {
           g = (n Integer) -> super
           return g(1)
         }
@@ -854,14 +854,14 @@ describe('super — never called: no base', () => {
 describe('super — never called: no base — compile errors', () => {
   it('the whole public interface, defined, compiles', () => {
     expect(() => compileSource(`
-      T = *(n Integer) {
+      T = *(n Integer) -> {
         count *Integer = n
         @total *Integer = 0
         h = () -> n + 1
         @get = { return count }
         @add = (x Integer) -> x + 1
       }
-      U = T ^ *(m Integer) {
+      U = T ^ *(m Integer) -> {
         @total *Integer = 5
         @get = { return 1 }
         @add = (x Integer) -> x + 2
@@ -872,14 +872,14 @@ describe('super — never called: no base — compile errors', () => {
 
   it('a public function missing, or with another arity', () => {
     expect(() => compileSource(`
-      T = *(n Integer) {
+      T = *(n Integer) -> {
         count *Integer = n
         @total *Integer = 0
         h = () -> n + 1
         @get = { return count }
         @add = (x Integer) -> x + 1
       }
-      U = T ^ *(m Integer) {
+      U = T ^ *(m Integer) -> {
         @total *Integer = 5
         @get = { return 1 }
       }
@@ -887,14 +887,14 @@ describe('super — never called: no base — compile errors', () => {
     `))
       .toThrow("'U' never calls 'super(…)', so it has no base for 'T', and must define the whole public interface of 'T'; missing: '@add' (1 arg)");
     expect(() => compileSource(`
-      T = *(n Integer) {
+      T = *(n Integer) -> {
         count *Integer = n
         @total *Integer = 0
         h = () -> n + 1
         @get = { return count }
         @add = (x Integer) -> x + 1
       }
-      U = T ^ *(m Integer) {
+      U = T ^ *(m Integer) -> {
         @total *Integer = 5
         @get = { return 1 }
         @add = () -> 2
@@ -906,14 +906,14 @@ describe('super — never called: no base — compile errors', () => {
 
   it('a public cell missing', () => {
     expect(() => compileSource(`
-      T = *(n Integer) {
+      T = *(n Integer) -> {
         count *Integer = n
         @total *Integer = 0
         h = () -> n + 1
         @get = { return count }
         @add = (x Integer) -> x + 1
       }
-      U = T ^ *(m Integer) {
+      U = T ^ *(m Integer) -> {
         @get = { return 1 }
         @add = (x Integer) -> x + 2
       }
@@ -926,7 +926,7 @@ describe('super — never called: no base — compile errors', () => {
     expect(() => compileSource(`
       A = *{ @a = () -> 1 }
       B = *{ @b = () -> 2 }
-      C = A ^ B ^ *(n Integer) {
+      C = A ^ B ^ *(n Integer) -> {
         super[A]()
       }
       @go = () -> 1
@@ -935,7 +935,7 @@ describe('super — never called: no base — compile errors', () => {
     expect(() => compileSource(`
       A = *{ @a = () -> 1 }
       B = *{ @b = () -> 2 }
-      C = A ^ B ^ *(n Integer) {
+      C = A ^ B ^ *(n Integer) -> {
         super[A]()
         @b = () -> 3
       }
@@ -945,14 +945,14 @@ describe('super — never called: no base — compile errors', () => {
 
   it("a protected name of the parent's that the subclass doesn't define", () => {
     expect(() => compileSource(`
-      T = *(n Integer) {
+      T = *(n Integer) -> {
         count *Integer = n
         @total *Integer = 0
         h = () -> n + 1
         @get = { return count }
         @add = (x Integer) -> x + 1
       }
-      U = T ^ *(m Integer) {
+      U = T ^ *(m Integer) -> {
         @total *Integer = 5
         @get = { return 1 }
         @add = (x Integer) -> x + 2
@@ -962,14 +962,14 @@ describe('super — never called: no base — compile errors', () => {
     `))
       .toThrow("'h' isn't in scope — it's 'T''s, and 'U' has no base for 'T' (it never calls 'super'): define it in 'U'");
     expect(() => compileSource(`
-      T = *(n Integer) {
+      T = *(n Integer) -> {
         count *Integer = n
         @total *Integer = 0
         h = () -> n + 1
         @get = { return count }
         @add = (x Integer) -> x + 1
       }
-      U = T ^ *(m Integer) {
+      U = T ^ *(m Integer) -> {
         @total *Integer = 5
         @get = { return 1 }
         @add = (x Integer) -> x + 2
@@ -979,14 +979,14 @@ describe('super — never called: no base — compile errors', () => {
     `))
       .toThrow("'count' isn't in scope — it's 'T''s");
     expect(() => compileSource(`
-      T = *(n Integer) {
+      T = *(n Integer) -> {
         count *Integer = n
         @total *Integer = 0
         h = () -> n + 1
         @get = { return count }
         @add = (x Integer) -> x + 1
       }
-      U = T ^ *(m Integer) {
+      U = T ^ *(m Integer) -> {
         @total *Integer = 5
         @get = { return 1 }
         @add = (x Integer) -> x + 2
@@ -999,30 +999,30 @@ describe('super — never called: no base — compile errors', () => {
 
   it('super, base:: and base. in its functions', () => {
     expect(() => compileSource(`
-      T = *(n Integer) {
+      T = *(n Integer) -> {
         count *Integer = n
         @total *Integer = 0
         h = () -> n + 1
         @get = { return count }
         @add = (x Integer) -> x + 1
       }
-      U = T ^ *(m Integer) {
+      U = T ^ *(m Integer) -> {
         @total *Integer = 5
         @get = { return 1 }
-        @add = (x Integer) { y Integer = super(x); return y }
+        @add = (x Integer) -> { y Integer = super(x); return y }
       }
       @go = () -> 1
     `))
       .toThrow("'super(…)' in '@add' of 'U': 'U' has no base for 'T' (it never calls 'super(…)')");
     expect(() => compileSource(`
-      T = *(n Integer) {
+      T = *(n Integer) -> {
         count *Integer = n
         @total *Integer = 0
         h = () -> n + 1
         @get = { return count }
         @add = (x Integer) -> x + 1
       }
-      U = T ^ *(m Integer) {
+      U = T ^ *(m Integer) -> {
         @total *Integer = 5
         @get = { return 1 }
         @add = (x Integer) -> x + 2
@@ -1032,14 +1032,14 @@ describe('super — never called: no base — compile errors', () => {
     `))
       .toThrow("'base::h' in 'U': 'U' has no base for 'T'");
     expect(() => compileSource(`
-      T = *(n Integer) {
+      T = *(n Integer) -> {
         count *Integer = n
         @total *Integer = 0
         h = () -> n + 1
         @get = { return count }
         @add = (x Integer) -> x + 1
       }
-      U = T ^ *(m Integer) {
+      U = T ^ *(m Integer) -> {
         @total *Integer = 5
         @get = { return 1 }
         @add = (x Integer) -> x + 2
@@ -1052,14 +1052,14 @@ describe('super — never called: no base — compile errors', () => {
 
   it('super on some paths but not all is still an error', () => {
     expect(() => compileSource(`
-      T = *(n Integer) {
+      T = *(n Integer) -> {
         count *Integer = n
         @total *Integer = 0
         h = () -> n + 1
         @get = { return count }
         @add = (x Integer) -> x + 1
       }
-      U = T ^ *(m Integer) {
+      U = T ^ *(m Integer) -> {
         @total *Integer = 5
         @get = { return 1 }
         @add = (x Integer) -> x + 2
@@ -1084,13 +1084,13 @@ const blocks = String.raw`
     shared *Integer = 5
     @f = { return 1 }
     h = (n Integer) -> n + count
-    @useH = (n Integer) { x Integer = h(n); return x }
+    @useH = (n Integer) -> { x Integer = h(n); return x }
     @readShared = { return shared }
   }
   B = A ^ {
     count *Integer = 20
     @f = { x Integer = super + 1; return x }
-    h = (n Integer) { x Integer = super * 10; return x }
+    h = (n Integer) -> { x Integer = super * 10; return x }
     @parentCount = { x Integer = base::count; return x }
   }
   C = B ^ {
@@ -1118,7 +1118,7 @@ const blocks = String.raw`
     @f = () -> 20
   }
   @U = @T ^ *{}
-  @N = @T ^ *(m Integer) {
+  @N = @T ^ *(m Integer) -> {
     @kind = () -> 3
     @who = { x Integer = class::base::h() + m; return x }
     @whoPub = () -> 0

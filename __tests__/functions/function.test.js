@@ -8,101 +8,101 @@ describe("function — all forms", () => {
   const script = String.raw`
     \ curly-brace body (parens required)
 
-    @curlyOne
-      =
-      fn = (a) { a + 1 }
+    @curlyOne = () -->
+      fn = (a) -> { a + 1 }
       result Integer = fn(5)
       return :result
+    end@curlyOne
 
-    @curlyTwo
-      =
-      fn = (a, b) { a + b }
+    @curlyTwo = () -->
+      fn = (a, b) -> { a + b }
       result Integer = fn(3, 4)
       return :result
+    end@curlyTwo
 
-    @curlyMult
-      =
-      fn = (a, b) { a * b }
+    @curlyMult = () -->
+      fn = (a, b) -> { a * b }
       result Integer = fn(6, 7)
       return :result
+    end@curlyMult
 
     \ single-expr body, bare param (no parens)
 
-    @bareExpr
-      =
+    @bareExpr = () -->
       fn = a -> a + 1
       result Integer = fn(10)
       return :result
+    end@bareExpr
 
     \ single-expr body, parens form
 
-    @parenSingleExpr
-      =
+    @parenSingleExpr = () -->
       fn = (a) -> a + 1
       result Integer = fn(10)
       return :result
+    end@parenSingleExpr
 
     \ single-expr body, typed param requires parens
 
-    @exprTyped
-      =
+    @exprTyped = () -->
       fn = (a Integer) -> a * 2
       result Integer = fn(7)
       return :result
+    end@exprTyped
 
     \ single-expr body, multiple params
 
-    @exprTwo
-      =
+    @exprTwo = () -->
       fn = (a, b) -> a - b
       result Integer = fn(10, 3)
       return :result
+    end@exprTwo
 
     \ return type annotation
 
-    @returnAnnotation
-      =
-      fn = (a, b) { a / b }
+    @returnAnnotation = () -->
+      fn = (a, b) -> { a / b }
       result Float = fn(3.0e0, 2.0e0)
       return :result
+    end@returnAnnotation
 
     \ closures
 
-    @closureRead
-      =
+    @closureRead = () -->
       x Integer = 7
       fn = a -> a + x
       result Integer = fn(3)
       return :result
+    end@closureRead
 
-    @closureOwnName
-      =
+    @closureOwnName = () -->
       x Integer = 10
       fn = {
         y Integer = 99
       }
       result Integer = fn()
       return :x, :result
+    end@closureOwnName
 
     \ called multiple times
 
-    @calledTwice
-      =
-      fn = (a) { a * a }
+    @calledTwice = () -->
+      fn = (a) -> { a * a }
       x Integer = fn(3)
       y Integer = fn(5)
       return :x, :y
+    end@calledTwice
 
-    @twoFunctions
-      =
+    @twoFunctions = () -->
       double = a -> a * 2
       triple = a -> a * 3
       x Integer = double(4)
       y Integer = triple(4)
       return :x, :y
+    end@twoFunctions
   `;
 
-  it("(a) { a + 1 } — single positional, curly body", async () => {
+  it("(a) -> { a + 1 } — single positional, curly body", async () => {
     await expectBehavior(
       script,
       { input: { id: "1", op: "curlyOne", from: "c" } },
@@ -117,7 +117,7 @@ describe("function — all forms", () => {
     );
   });
 
-  it("(a, b) { a + b } — two positionals, curly body", async () => {
+  it("(a, b) -> { a + b } — two positionals, curly body", async () => {
     await expectBehavior(
       script,
       { input: { id: "2", op: "curlyTwo", from: "c" } },
@@ -132,7 +132,7 @@ describe("function — all forms", () => {
     );
   });
 
-  it("(a, b) { a * b } — multiplication", async () => {
+  it("(a, b) -> { a * b } — multiplication", async () => {
     await expectBehavior(
       script,
       { input: { id: "3", op: "curlyMult", from: "c" } },
@@ -207,7 +207,7 @@ describe("function — all forms", () => {
     );
   });
 
-  it("(a, b) { a / b } — return type annotation", async () => {
+  it("(a, b) -> { a / b } — return type annotation", async () => {
     await expectBehavior(
       script,
       { input: { id: "7", op: "returnAnnotation", from: "c" } },
@@ -291,13 +291,13 @@ describe("function — compile errors", () => {
   it("plain assignment to outer-scope variable inside function → compile error", () => {
     expect(() =>
       compileSource(`
-      @go
-        =
+      @go = () -->
         x Integer = 0
         fn = {
           x = 1
         }
         return :x
+      end@go
     `),
     ).toThrow(/re-bind.*'x'|'x'.*re-bind|cannot re-bind/i);
   });

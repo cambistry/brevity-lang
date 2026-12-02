@@ -12,7 +12,7 @@ describe('an actor\'s entry, subscribed to on the wire', () => {
       n Integer = List.size(@log)
       return "#{key}:#{n}"
     }
-    set @[key Text] = (v Text) { @log <- List.append(@log, "#{key}=#{v}") }
+    set @[key Text] = (v Text) -> { @log <- List.append(@log, "#{key}=#{v}") }
     @clear! = { @log <- [] }
   `;
 
@@ -57,12 +57,12 @@ describe('an actor\'s entry, subscribed to by the actor that made it', () => {
         n Integer = List.size(@log)
         return "#{key}:#{n}"
       }
-      set @[key Text] = (v Text) { @log <- List.append(@log, "#{key}=#{v}") }
+      set @[key Text] = (v Text) -> { @log <- List.append(@log, "#{key}=#{v}") }
     }
     c = C()
     last *Text = ""
-    @watch. = (k Text) { sub c[k], (v Text) { last <- v } }
-    @put! = (k Text, v Text) { c[k] <- v }
+    @watch. = (k Text) -> { sub c[k], (v Text) -> { last <- v } }
+    @put! = (k Text, v Text) -> { c[k] <- v }
     @last = () -> :last as Text
   `;
 

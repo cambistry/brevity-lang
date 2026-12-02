@@ -5,8 +5,8 @@ import { expectBehavior } from '../helpers.js';
 // subclass_consumption.test.js.
 
 const script = `
-  T = *(x Integer) { @a = () -> x }
-  U = T ^ *(x Integer, y Integer) { super(x) }
+  T = *(x Integer) -> { @a = () -> x }
+  U = T ^ *(x Integer, y Integer) -> { super(x) }
   @local = { t T = U(2, 3); x Integer = t.a(); return x }
 `;
 

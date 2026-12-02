@@ -8,31 +8,31 @@ describe('public function return — same-line + delimited', () => {
   const script = String.raw`
     \ same-line no-paren
 
-    @typedPos
-      =
+    @typedPos = (
       n: Integer
-      =
+    ) -->
       return n
-    @twoBarePos
-      =
+    end@typedPos
+    @twoBarePos = (
       x: Integer
       y: Integer
-      =
+    ) -->
       return x, y
+    end@twoBarePos
 
-    @sigilReturn
-      =
+    @sigilReturn = (
       a: Integer
       b: Integer
-      =
+    ) -->
       return :a, :b
+    end@sigilReturn
 
-    @keyValueReturn
-      =
+    @keyValueReturn = (
       a: Integer
       b: Integer
-      =
+    ) -->
       return result: (a + b)
+    end@keyValueReturn
 
     \ delimited paren form
 
@@ -142,55 +142,55 @@ describe('public function return — lineal form', () => {
   const script = String.raw`
     \ single named field on next line
 
-    @spaciousSingle
-      =
+    @spaciousSingle = (
       a: Integer
-      =
+    ) -->
       return
       :a
+    end@spaciousSingle
 
     \ two named fields, blank-line terminated
 
-    @spaciousTwo
-      =
+    @spaciousTwo = (
       a: Integer
       b: Integer
-      =
+    ) -->
       return
       :a
       :b
+    end@spaciousTwo
 
     \ lineal with typed key-value via private function
 
-    @spaciousKeyValue
-      =
+    @spaciousKeyValue = () -->
       result: x = part()
       return :x
+    end@spaciousKeyValue
 
-    part
-      =
+    part = () -->
       return
         result: 99
+    end#part
 
     \ ->() empty parens — next function follows immediately
 
-    @emptyParens
-      =
+    @emptyParens = () -->
       return ()
-    @afterEmpty
-      =
+    end@emptyParens
+    @afterEmpty = () -->
       return answer: "pong"
+    end@afterEmpty
 
     \ whitespace-only blank line terminates
 
-    @greet
-      =
+    @greet = () -->
       return
       msg: "hello"
+    end@greet
     ${'  '}
-    @ping
-      =
+    @ping = () -->
       return status: "ok"
+    end@ping
   `;
 
   it('-> \\n :a — single named field on next line', async () => {
@@ -243,26 +243,27 @@ describe('public function return — lineal form', () => {
 describe('public function return — compile errors', () => {
   it('same-line field then continuation on next line → ambiguous', () => {
     expect(() => compileSource(`
-      @go
-        =
+      @go = (
         a: Integer
         b: Integer
-        =
+      ) -->
         return :a
         :b
+      end@go
     `)).toThrow();
   });
 
-  it('lineal -> not terminated before next declaration', () => {
+  it('a lineal reply with a statement after it in its body', () => {
     expect(() => compileSource(`
-      @go
-        =
+      @go = () -->
         result: x = val()
         return
         :x
-      val
-        =
+        y Integer = 1
+      end@go
+      val = () -->
         return result: 5
+      end#val
     `)).toThrow();
   });
 });

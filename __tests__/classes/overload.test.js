@@ -16,7 +16,7 @@ import { expectBehavior, compileSource } from '../helpers.js';
 describe('constructor overload — compilation', () => {
   it('single clause with = compiles', () => {
     expect(() => compileSource(`
-      Pair = *(a Integer, b Integer) {
+      Pair = *(a Integer, b Integer) -> {
         @sum = () -> total: (a + b)
       }
       @test = { p = Pair(1, 2); :total = p.sum(); return :total as Integer }
@@ -25,10 +25,10 @@ describe('constructor overload — compilation', () => {
 
   it('<< appends constructor clause — compiles', () => {
     expect(() => compileSource(`
-      Box = *(value Integer) {
+      Box = *(value Integer) -> {
         @get = () -> result: value
       }
-      Box << *(label Text) {
+      Box << *(label Text) -> {
         @get = () -> result: 0
       }
       @test = { b = Box(42); :result = b.get(); return :result as Integer }
@@ -37,10 +37,10 @@ describe('constructor overload — compilation', () => {
 
   it('duplicate = on same constructor name is a redefinition error', () => {
     expect(() => compileSource(`
-      Box = *(value Integer) {
+      Box = *(value Integer) -> {
         @get = () -> result: value
       }
-      Box = *(label Text) {
+      Box = *(label Text) -> {
         @get = () -> result: 0
       }
       @test = () -> 1
@@ -49,7 +49,7 @@ describe('constructor overload — compilation', () => {
 
   it('<< without prior = is an error', () => {
     expect(() => compileSource(`
-      Box << *(value Integer) {
+      Box << *(value Integer) -> {
         @get = () -> result: value
       }
       @test = () -> 1
@@ -60,21 +60,19 @@ describe('constructor overload — compilation', () => {
 // ── Compilation: lineal constructor overload ─────────────────────────────────
 
 describe('constructor overload — lineal form — compilation', () => {
-  it('lineal = followed by lineal << compiles', () => {
+  it('a lineal class, then a lineal << clause, compiles', () => {
     expect(() => compileSource(`
-      Box =
-      *
+      Box = *(
         value Integer
-      *
+      ) -->
         @get = () -> result: value
-      .
+      end#Box
 
-      Box <<
-      *
+      Box << *(
         label Text
-      *
+      ) -->
         @get = () -> result: 0
-      .
+      end#Box
 
       @test = { b = Box(42); :result = b.get(); return :result as Integer }
     `)).not.toThrow();
@@ -82,19 +80,17 @@ describe('constructor overload — lineal form — compilation', () => {
 
   it('lineal duplicate = on same constructor is a redefinition error', () => {
     expect(() => compileSource(`
-      Box =
-      *
+      Box = *(
         value Integer
-      *
+      ) -->
         @get = () -> result: value
-      .
+      end#Box
 
-      Box =
-      *
+      Box = *(
         label Text
-      *
+      ) -->
         @get = () -> result: 0
-      .
+      end#Box
 
       @test = () -> 1
     `)).toThrow();
@@ -104,251 +100,248 @@ describe('constructor overload — lineal form — compilation', () => {
 describe('class overload — runtime', () => {
   const script = String.raw`
     \ constructor overload — << append — runtime
-    Wrapper = *(value Integer) {
+    Wrapper = *(value Integer) -> {
       @get = () -> result: value
       @kind = () -> result: "integer"
     }
-    Wrapper << *(label Text) {
+    Wrapper << *(label Text) -> {
       @get = () -> result: 0
       @kind = () -> result: "text"
     }
 
-    @testInteger
-      =
+    @testInteger = () -->
       w = Wrapper(42)
       :result = w.get()
       return :result as Integer
+    end@testInteger
 
-    @testText
-      =
+    @testText = () -->
       w = Wrapper("hello")
       :result = w.kind()
       return :result as Text
+    end@testText
 
     \ constructor overload — arity dispatch — runtime
-    Point = *(x Integer) {
+    Point = *(x Integer) -> {
       @coords = () -> result: x
     }
-    Point << *(x Integer, y Integer) {
+    Point << *(x Integer, y Integer) -> {
       @coords = () -> result: (x + y)
     }
-    Point << *(x Integer, y Integer, z Integer) {
+    Point << *(x Integer, y Integer, z Integer) -> {
       @coords = () -> result: (x + y + z)
     }
 
-    @test1d
-      =
+    @test1d = () -->
       p = Point(5)
       :result = p.coords()
       return :result as Integer
+    end@test1d
 
-    @test2d
-      =
+    @test2d = () -->
       p = Point(3, 4)
       :result = p.coords()
       return :result as Integer
+    end@test2d
 
-    @test3d
-      =
+    @test3d = () -->
       p = Point(1, 2, 3)
       :result = p.coords()
       return :result as Integer
+    end@test3d
 
     \ constructor overload — lineal form — runtime
-    Container =
-    *
+    Container = *(
       value Integer
-    *
+    ) -->
       @get = () -> result: value
-    .
+    end#Container
 
-    Container <<
-    *
+    Container << *(
       label Text
-    *
+    ) -->
       @get = () -> result: 0
       @label = () -> result: label
-    .
+    end#Container
 
-    @testInt
-      =
+    @testInt = () -->
       c = Container(99)
       :result = c.get()
       return :result as Integer
+    end@testInt
 
-    @testLabel
-      =
+    @testLabel = () -->
       c = Container("hello")
       :result = c.label()
       return :result as Text
+    end@testLabel
 
     \ constructor overload — subclasses — runtime
-    Base = *(a Integer) {
+    Base = *(a Integer) -> {
       @get = () -> result: a
     }
 
-    Sub = Base ^ *(a Integer, b Integer) {
+    Sub = Base ^ *(a Integer, b Integer) -> {
       super(a)
       @sum = () -> result: (a + b)
     }
-    Sub << Base ^ *(a Integer, b Text) {
+    Sub << Base ^ *(a Integer, b Text) -> {
       super(a)
       @sum = () -> result: a
     }
 
-    @testIntSub
-      =
+    @testIntSub = () -->
       s = Sub(3, 7)
       :result = s.sum()
       return :result as Integer
+    end@testIntSub
 
-    @testTextSub
-      =
+    @testTextSub = () -->
       s = Sub(3, "hello")
       :result = s.sum()
       return :result as Integer
+    end@testTextSub
 
     \ constructor optional args — delimited form
     \ typed positional default
 
-    Pair = *(a Integer, b Integer = 0) {
+    Pair = *(a Integer, b Integer = 0) -> {
       @sum = () -> total: (a + b)
     }
 
     \ inferred positional default
 
-    Offset = *(a Integer, b=10) {
+    Offset = *(a Integer, b=10) -> {
       @sum = () -> total: (a + b)
     }
 
     \ named default
 
-    Labeled = *(label: Text = "unnamed") {
+    Labeled = *(label: Text = "unnamed") -> {
       @get = () -> label: label
     }
 
-    @testPairBoth
-      =
+    @testPairBoth = () -->
       p = Pair(3, 4)
       :total = p.sum()
       return :total as Integer
+    end@testPairBoth
 
-    @testPairDefault
-      =
+    @testPairDefault = () -->
       p = Pair(3)
       :total = p.sum()
       return :total as Integer
+    end@testPairDefault
 
-    @testOffsetBoth
-      =
+    @testOffsetBoth = () -->
       p = Offset(5, 20)
       :total = p.sum()
       return :total as Integer
+    end@testOffsetBoth
 
-    @testOffsetDefault
-      =
+    @testOffsetDefault = () -->
       p = Offset(5)
       :total = p.sum()
       return :total as Integer
+    end@testOffsetDefault
 
-    @testLabeledProvided
-      =
+    @testLabeledProvided = () -->
       l = Labeled(label: "hello")
       :label = l.get()
       return :label as Text
+    end@testLabeledProvided
 
-    @testLabeledDefault
-      =
+    @testLabeledDefault = () -->
       l = Labeled()
       :label = l.get()
       return :label as Text
+    end@testLabeledDefault
 
     \ constructor optional args — mixed
-    Config = *(a Text, b=15, c: Text, d: = 20) {
+    Config = *(a Text, b=15, c: Text, d: = 20) -> {
       @info = () -> result: (b + d)
       @label = () -> result: (a + " " + c)
     }
 
-    @testAllProvided
-      =
+    @testAllProvided = () -->
       cfg = Config("x", 5, c: "y", d: 10)
       :result = cfg.info()
       return :result as Integer
+    end@testAllProvided
 
-    @testDefaultsUsed
-      =
+    @testDefaultsUsed = () -->
       cfg = Config("x", c: "y")
       :result = cfg.info()
       return :result as Integer
+    end@testDefaultsUsed
 
-    @testLabels
-      =
+    @testLabels = () -->
       cfg = Config("hello", c: "world")
       :result = cfg.label()
       return :result as Text
+    end@testLabels
 
     \ constructor optional args — lineal form
-    Item =
-    *
+    Item = *(
       query Text
       xyz: "pdq"
-    *
+    ) -->
       @getQuery = () -> result: query
       @getXyz = () -> result: xyz
-    .
+    end#Item
 
-    @testLinealProvided
-      =
+    @testLinealProvided = () -->
       i = Item("search", xyz: "custom")
       :result = i.getXyz()
       return :result as Text
+    end@testLinealProvided
 
-    @testLinealDefault
-      =
+    @testLinealDefault = () -->
       i = Item("search")
       :result = i.getXyz()
       return :result as Text
+    end@testLinealDefault
 
-    @testLinealQuery
-      =
+    @testLinealQuery = () -->
       i = Item("hello")
       :result = i.getQuery()
       return :result as Text
+    end@testLinealQuery
 
     \ Function() — empty overload — runtime
     Shape = Function()
-    Shape << *(side Integer) {
+    Shape << *(side Integer) -> {
       @area = () -> result: (side * side)
       @kind = () -> result: "square"
     }
-    Shape << *(width Integer, height Integer) {
+    Shape << *(width Integer, height Integer) -> {
       @area = () -> result: (width * height)
       @kind = () -> result: "rect"
     }
 
-    @testSquare
-      =
+    @testSquare = () -->
       s = Shape(5)
       :result = s.area()
       return :result as Integer
+    end@testSquare
 
-    @testRect
-      =
+    @testRect = () -->
       s = Shape(3, 4)
       :result = s.area()
       return :result as Integer
+    end@testRect
 
-    @testSquareKind
-      =
+    @testSquareKind = () -->
       s = Shape(5)
       :result = s.kind()
       return :result as Text
+    end@testSquareKind
 
-    @testRectKind
-      =
+    @testRectKind = () -->
       s = Shape(3, 4)
       :result = s.kind()
       return :result as Text
+    end@testRectKind
   `;
 
   // ── Runtime: << appends constructor clause ───────────────────────────────────
@@ -550,7 +543,7 @@ describe('class overload — runtime', () => {
 describe('constructor optional args — compilation', () => {
   it('positional default after required compiles', () => {
     expect(() => compileSource(`
-      C = *(a Integer, b Integer = 0) {
+      C = *(a Integer, b Integer = 0) -> {
         @get = () -> result: a
       }
       @test = { c = C(1); :result = c.get(); return :result as Integer }
@@ -559,7 +552,7 @@ describe('constructor optional args — compilation', () => {
 
   it('inferred type from default compiles', () => {
     expect(() => compileSource(`
-      C = *(a Integer, b=0) {
+      C = *(a Integer, b=0) -> {
         @get = () -> result: a
       }
       @test = { c = C(1); :result = c.get(); return :result as Integer }
@@ -568,7 +561,7 @@ describe('constructor optional args — compilation', () => {
 
   it('named default compiles', () => {
     expect(() => compileSource(`
-      C = *(label: Text = "hi") {
+      C = *(label: Text = "hi") -> {
         @get = () -> result: label
       }
       @test = { c = C(); :result = c.get(); return :result as Text }
@@ -577,7 +570,7 @@ describe('constructor optional args — compilation', () => {
 
   it('named shorthand literal default compiles', () => {
     expect(() => compileSource(`
-      C = *(label: "hi") {
+      C = *(label: "hi") -> {
         @get = () -> result: label
       }
       @test = { c = C(); :result = c.get(); return :result as Text }
@@ -586,7 +579,7 @@ describe('constructor optional args — compilation', () => {
 
   it('named := default compiles', () => {
     expect(() => compileSource(`
-      C = *(label: = "hi") {
+      C = *(label: = "hi") -> {
         @get = () -> result: label
       }
       @test = { c = C(); :result = c.get(); return :result as Text }
@@ -605,7 +598,7 @@ describe('Function() — empty overload — compilation', () => {
   it('Function() compiles', () => {
     expect(() => compileSource(`
       Box = Function()
-      Box << *(value Integer) {
+      Box << *(value Integer) -> {
         @get = () -> result: value
       }
       @test = { b = Box(42); :result = b.get(); return :result as Integer }
@@ -615,10 +608,10 @@ describe('Function() — empty overload — compilation', () => {
   it('Function() with multiple << clauses compiles', () => {
     expect(() => compileSource(`
       Box = Function()
-      Box << *(value Integer) {
+      Box << *(value Integer) -> {
         @get = () -> result: value
       }
-      Box << *(label Text) {
+      Box << *(label Text) -> {
         @get = () -> result: 0
       }
       @test = { b = Box(42); :result = b.get(); return :result as Integer }

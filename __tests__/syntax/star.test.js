@@ -4,33 +4,30 @@ import { compileSource } from '../helpers.js';
 // Class `*` constructor syntax.
 //
 // Forms covered:
-//   Delimited (the `*` leads, before the params; optional `->`):
-//     Cls = *(params) { body }   |  Cls = *(params) -> { body }
-//     Cls = *() { body }         |  Cls = *() -> { body }  |  Cls = *{ body }
-//   Lineal (each `*` alone on its line; LFs are syntax):
-//     Cls =                  Cls =
-//     *                      *
-//     params, one per line   body
-//     *                      .
-//     body
-//     .
-//   The closing `*` may be followed by `{ body }` (same line or next).
-//   `Cls\n=` may replace `Cls =`; `Cls <<` opens a lineal overload.
+//   Braced (the `*` leads, before the params; the body follows `->`):
+//     Cls = *(params) -> { body }  |  Cls = *() -> { body }  |  Cls = *{ body }
+//   Lineal (the members run to the closer, `end#Cls`, or the end of the file):
+//     Cls = *(params) -->        Cls = *(
+//       body                       params, one per line
+//     end#Cls                    ) -->
+//                                  body
+//                                end#Cls
+//   `Cls <<` opens an overload clause in either form.
 //   Subclass forms:
-//     Sub = Base ^ *(params) { body }
+//     Sub = Base ^ *(params) -> { body }
 //     Sub = Base ^ *{ body }
-//   Public `@`:
-//     @Cls = *(params) { body }
+//   Public `@` (its closer, `end@Cls`):
+//     @Cls = *(params) -> { body }
 //   Service coercion:
 //     Coerced = Thing as *(p: Type) -> { iface }
 //   File-level header:
-//     *( "/path": Alias ) { body }  |  *\n "/path": Alias\n *\n body
+//     *( "/path": Alias ) -> { body }  |  *( "/path": Alias ) -->
 // ═══════════════════════════════════════════════════════════════════════════════
 
-describe('class *(params) {...} — delimited with-params', () => {
+describe('class *(params) -> {...} — delimited with-params', () => {
   it('single param', () => {
     expect(() => compileSource(`
-      Counter = *(start Integer) {
+      Counter = *(start Integer) -> {
         count *Integer = start
         @get = () -> value: count
       }
@@ -44,7 +41,7 @@ describe('class *(params) {...} — delimited with-params', () => {
 
   it('multiple params', () => {
     expect(() => compileSource(`
-      Pair = *(a Integer, b Integer) {
+      Pair = *(a Integer, b Integer) -> {
         @sum = () -> total: (a + b)
       }
       @test = {
@@ -66,7 +63,7 @@ describe('class *(params) {...} — delimited with-params', () => {
 
   it('space between `*` and `{`', () => {
     expect(() => compileSource(`
-      Counter = *(start Integer) {
+      Counter = *(start Integer) -> {
         @get = () -> value: start
       }
       @test = () -> 1
@@ -110,65 +107,98 @@ describe('class * — no-params brace', () => {
   });
 });
 
-describe('class — lineal header, no params', () => {
-  it('Cls =\\n*\\nbody .', () => {
+describe('class — lineal, `-->`', () => {
+  it('Cls = *() --> … end#Cls', () => {
+    expect(() => compileSource(`
+      Greeter = *() -->
+        @hello = () -> greeting: "hi"
+      end#Greeter
+      @test = () -> 1
+    `)).not.toThrow();
+  });
+
+  it('Cls = *(params) --> … end#Cls, params one per line', () => {
+    expect(() => compileSource(`
+      Pair = *(
+        a Integer
+        b Integer
+      ) -->
+        @total = () -> sum: a + b
+      end#Pair
+      @test = () -> 1
+    `)).not.toThrow();
+  });
+
+  it('a body opening with a param-shaped cell declaration', () => {
+    expect(() => compileSource(`
+      Counter = *() -->
+        count *Integer = 0
+        @get = () -> value: count
+      end#Counter
+      @test = () -> 1
+    `)).not.toThrow();
+  });
+
+  it('a nested lineal class closes before its outer one', () => {
+    expect(() => compileSource(`
+      Outer = *() -->
+        Inner = *() -->
+          @hi = () -> greeting: "hi"
+        end#Inner
+        @get = () -> ok: "ok"
+      end#Outer
+      @test = () -> 1
+    `)).not.toThrow();
+  });
+
+  it('Cls << *(params) --> (overload)', () => {
+    expect(() => compileSource(`
+      Box = *(value Integer) -> { @get = () -> value }
+      Box << *(
+        label Text
+      ) -->
+        @get = () -> 0
+      end#Box
+      @test = () -> 1
+    `)).not.toThrow();
+  });
+
+  it('@Cls = *(params) --> … end@Cls', () => {
+    expect(() => compileSource(`
+      @Counter = *(
+        start Integer
+      ) -->
+        @get = () -> value: start
+      end@Counter
+      @test = () -> 1
+    `)).not.toThrow();
+  });
+});
+
+describe('class — forms that are no header', () => {
+  it('a lone `*`, a body, and a `.`', () => {
     expect(() => compileSource(`
       Greeter =
         *
         @hello = () -> greeting: "hi"
         .
       @test = () -> 1
-    `)).not.toThrow();
+    `)).toThrow();
   });
 
-  it('Cls\\n=\\n*\\nbody .', () => {
-    expect(() => compileSource(`
-      Greeter
-      =
-      *
-        @hello = () -> greeting: "hi"
-        .
-      @test = () -> 1
-    `)).not.toThrow();
-  });
-
-  it('Cls =\\n*\\n{ body } (delimited body)', () => {
-    expect(() => compileSource(`
-      Greeter =
-        *
-        {
-          @hello = () -> greeting: "hi"
-        }
-      @test = () -> 1
-    `)).not.toThrow();
-  });
-
-  it('no-params body opening with a param-shaped ref decl', () => {
+  it('a lone `*`, params, a lone `*`, a body', () => {
     expect(() => compileSource(`
       Counter =
         *
-        count *Integer = 0
-        @get = () -> value: count
-        .
-      @test = () -> 1
-    `)).not.toThrow();
-  });
-
-  it('no-params body containing a nested lineal class', () => {
-    expect(() => compileSource(`
-      Outer =
+          start Integer
         *
-        Inner =
-          *
-          @hi = () -> greeting: "hi"
-          .
-        @get = () -> ok: "ok"
+        @get = () -> value: start
         .
       @test = () -> 1
-    `)).not.toThrow();
+    `)).toThrow();
   });
 
-  it('rejects * = body . (star not alone on its line)', () => {
+  it('* = body .', () => {
     expect(() => compileSource(`
       Greeter = * =
         @hello = () -> greeting: "hi"
@@ -177,7 +207,7 @@ describe('class — lineal header, no params', () => {
     `)).toThrow();
   });
 
-  it('rejects Cls * = body . (no leading `=`)', () => {
+  it('Cls * = body .', () => {
     expect(() => compileSource(`
       Greeter * =
         @hello = () -> greeting: "hi"
@@ -186,7 +216,7 @@ describe('class — lineal header, no params', () => {
     `)).toThrow();
   });
 
-  it('rejects compressed Cls=*=', () => {
+  it('Cls=*=', () => {
     expect(() => compileSource(`
       Greeter=*=
         @hello = () -> greeting: "hi"
@@ -195,7 +225,7 @@ describe('class — lineal header, no params', () => {
     `)).toThrow();
   });
 
-  it('rejects compressed Cls*=', () => {
+  it('Cls*=', () => {
     expect(() => compileSource(`
       Greeter*=
         @hello = () -> greeting: "hi"
@@ -203,159 +233,12 @@ describe('class — lineal header, no params', () => {
       @test = () -> 1
     `)).toThrow();
   });
-
-  it('rejects Cls\\n*\\nbody (no leading `=`)', () => {
-    expect(() => compileSource(`
-      Greeter
-      *
-        @hello = () -> greeting: "hi"
-        .
-      @test = () -> 1
-    `)).toThrow(/requires '=' before '\*'/);
-  });
 });
 
-describe('class — lineal header with params', () => {
-  it('Cls =\\n*\\nparams\\n*\\nbody .', () => {
+describe('class *() -> {...} — empty params via parens', () => {
+  it('*() -> { body }', () => {
     expect(() => compileSource(`
-      Counter =
-        *
-        start Integer
-        *
-        count *Integer = start
-        @get = () -> value: count
-        .
-      @test = () -> 1
-    `)).not.toThrow();
-  });
-
-  it('multiple params, one per line', () => {
-    expect(() => compileSource(`
-      Pair =
-        *
-        a Integer
-        b Integer
-        *
-        @sum = () -> total: (a + b)
-        .
-      @test = () -> 1
-    `)).not.toThrow();
-  });
-
-  it('Cls\\n=\\n*\\nparams\\n*\\nbody (header `=` on its own line)', () => {
-    expect(() => compileSource(`
-      Counter
-      =
-      *
-        start Integer
-      *
-        count *Integer = start
-        @get = () -> value: count
-        .
-      @test = () -> 1
-    `)).not.toThrow();
-  });
-
-  it('closing star followed by `{` on the same line', () => {
-    expect(() => compileSource(`
-      Counter =
-        *
-        start Integer
-        * {
-          @get = () -> value: start
-        }
-      @test = () -> 1
-    `)).not.toThrow();
-  });
-
-  it('closing star, then `{` on the next line', () => {
-    expect(() => compileSource(`
-      Counter =
-        *
-        start Integer
-        *
-        {
-          @get = () -> value: start
-        }
-      @test = () -> 1
-    `)).not.toThrow();
-  });
-
-  it('whitespace around the stars is permitted', () => {
-    expect(() => compileSource('Counter =\n   *   \n  start Integer\n\t*\t\n  @get = () -> value: start\n  .\n@test = () -> 1\n')).not.toThrow();
-  });
-
-  it('rejects `Cls = *` with the star on the `=` line', () => {
-    expect(() => compileSource(`
-      Counter = *
-        start Integer
-        *
-        @get = () -> value: start
-        .
-      @test = () -> 1
-    `)).toThrow(/must be alone on its line/);
-  });
-
-  it('rejects a param sharing the opening star\'s line', () => {
-    expect(() => compileSource(`
-      Counter =
-        * start Integer
-        *
-        @get = () -> value: start
-        .
-      @test = () -> 1
-    `)).toThrow();
-  });
-
-  it('rejects lineal params without a leading `=`', () => {
-    expect(() => compileSource(`
-      Counter
-      *
-        start Integer
-      *
-        @get = () -> value: start
-        .
-      @test = () -> 1
-    `)).toThrow(/requires '=' before '\*'/);
-  });
-});
-
-describe('class — lineal overload', () => {
-  it('Cls <<\\n*\\nparams\\n*\\nbody', () => {
-    expect(() => compileSource(`
-      Box = *(value Integer) {
-        @get = () -> result: value
-      }
-      Box <<
-        *
-        label Text
-        *
-        @get = () -> result: 0
-        .
-      @test = () -> 1
-    `)).not.toThrow();
-  });
-});
-
-describe('public class — lineal header', () => {
-  it('@Cls =\\n*\\nparams\\n*\\nbody', () => {
-    expect(() => compileSource(`
-      @Counter =
-        *
-        start Integer
-        *
-        count *Integer = start
-        @get = () -> value: count
-        .
-      @test = () -> 1
-    `)).not.toThrow();
-  });
-});
-
-describe('class *() {...} — empty params via parens', () => {
-  it('*() { body }', () => {
-    expect(() => compileSource(`
-      Greeter = *() {
+      Greeter = *() -> {
         @hello = () -> greeting: "hi"
       }
       @test = () -> 1
@@ -372,14 +255,14 @@ describe('class *() {...} — empty params via parens', () => {
   });
 });
 
-describe('class *(...) {...} — subclass forms', () => {
+describe('class *(...) -> {...} — subclass forms', () => {
 
-  it('Sub = Base ^ *(params) { body }', () => {
+  it('Sub = Base ^ *(params) -> { body }', () => {
     expect(() => compileSource(`
-      Base = *(value Integer) {
+      Base = *(value Integer) -> {
         @get = () -> result: value
       }
-      Sub = Base ^ *(value Integer, label Text) {
+      Sub = Base ^ *(value Integer, label Text) -> {
         super(value)
         @label = () -> :label
       }
@@ -387,12 +270,12 @@ describe('class *(...) {...} — subclass forms', () => {
     `)).not.toThrow();
   });
 
-  it('Sub = Base ^ *(params) { body } reaches the parent layer with base', () => {
+  it('Sub = Base ^ *(params) -> { body } reaches the parent layer with base', () => {
     expect(() => compileSource(`
-      Base = *(x Integer) {
+      Base = *(x Integer) -> {
         @x = () -> v: x
       }
-      Wrap = Base ^ *(x Integer, y Integer) {
+      Wrap = Base ^ *(x Integer, y Integer) -> {
         super(x)
         @y = () -> v: y
         @both = {
@@ -405,10 +288,10 @@ describe('class *(...) {...} — subclass forms', () => {
   });
 });
 
-describe('public class @Cls = *(...) {...}', () => {
-  it('@Cls = *(params) { body }', () => {
+describe('public class @Cls = *(...) -> {...}', () => {
+  it('@Cls = *(params) -> { body }', () => {
     expect(() => compileSource(`
-      @Counter = *(start Integer) {
+      @Counter = *(start Integer) -> {
         count *Integer = start
         @get = () -> value: count
       }
@@ -440,9 +323,9 @@ describe('service coercion — `as *(...)`', () => {
 describe('file-level header — lineal', () => {
   it('single named scalar param', () => {
     expect(() => compileSource(`
-      *
+      *(
         value: Integer
-      *
+      ) -->
 
       @get = () -> :value
     `)).not.toThrow();
@@ -450,10 +333,10 @@ describe('file-level header — lineal', () => {
 
   it('multiple named scalar params, one per line', () => {
     expect(() => compileSource(`
-      *
+      *(
         name: Text
         count: Integer
-      *
+      ) -->
 
       @label = () -> line: name
     `)).not.toThrow();
@@ -469,9 +352,9 @@ describe('file-level header — lineal', () => {
     `)).not.toThrow();
   });
 
-  it('delimited: *( deps ) { body }', () => {
+  it('delimited: *( deps ) -> { body }', () => {
     expect(() => compileSource(`
-      *( value: Integer ) {
+      *( value: Integer ) -> {
         @get = () -> :value
       }
     `)).not.toThrow();
@@ -500,9 +383,9 @@ describe('hard error — old `<...>` syntax', () => {
     // Build with concatenation so the conversion script can't rewrite the
     // literal old-syntax fixture.
     expect(() => compileSource(`
-      *
+      *(
         "./thing": Thing #
-      *
+      ) -->
 
       Coerced = Thing as <:a Integer> -> { get: () -> (value: Integer) }
       @test = () -> 1
@@ -527,14 +410,14 @@ describe('the star after the params', () => {
 
   it('an overload clause', () => {
     expect(() => compileSource(`
-      C = *(n Integer) { @n = () -> n }
+      C = *(n Integer) -> { @n = () -> n }
       C << (t Text) *{ @n = () -> 0 }
     `)).toThrow();
   });
 
   it('a layer', () => {
     expect(() => compileSource(`
-      T = *(n Integer) { @n = () -> n }
+      T = *(n Integer) -> { @n = () -> n }
       D = T ^ (n Integer) *{ super(n) }
     `)).toThrow();
   });

@@ -21,7 +21,7 @@ describe('! function — tail errors', () => {
   it('a tail name is an error pointing at the type', () => {
     expect(() => compileSource(`
       acc *Integer = 0
-      @m! = (i Integer) { acc <- i
+      @m! = (i Integer) -> { acc <- i
        i }
     `)).toThrow(discarded);
   });
@@ -29,7 +29,7 @@ describe('! function — tail errors', () => {
   it('a tail operator expression is an error', () => {
     expect(() => compileSource(`
       acc *Integer = 0
-      @m! = (i Integer) { acc <- i
+      @m! = (i Integer) -> { acc <- i
        i + 1 }
     `)).toThrow(discarded);
   });
@@ -37,7 +37,7 @@ describe('! function — tail errors', () => {
   it('a tail literal is an error', () => {
     expect(() => compileSource(`
       acc *Integer = 0
-      @m! = (i Integer) { acc <- i
+      @m! = (i Integer) -> { acc <- i
        1 }
     `)).toThrow(discarded);
   });
@@ -45,7 +45,7 @@ describe('! function — tail errors', () => {
   it('a bare tail `self` is an error naming the fix', () => {
     expect(() => compileSource(`
       acc *Integer = 0
-      @m! = (i Integer) { acc <- i
+      @m! = (i Integer) -> { acc <- i
        self }
     `)).toThrow(/write 'return self'/);
   });
@@ -59,14 +59,14 @@ describe('! function — tail errors', () => {
   it('a tail value in an else branch is an error', () => {
     expect(() => compileSource(`
       acc *Integer = 0
-      @m! = (i Integer) { if i == 0 { acc <- 1 } else { 0 } }
+      @m! = (i Integer) -> { if i == 0 { acc <- 1 } else { 0 } }
     `)).toThrow(discarded);
   });
 
   it('a value on one path and a fall-through on another is an error', () => {
     expect(() => compileSource(`
       acc *Integer = 0
-      @m! = (i Integer) { if i == 0 { return i }
+      @m! = (i Integer) -> { if i == 0 { return i }
        acc <- i }
     `)).toThrow(/write 'return self'/);
   });
@@ -116,7 +116,7 @@ describe('<- as an expression — validation', () => {
 
   it('a non-cell target is an error', () => {
     expect(() => compileSource(`
-      @go = (a Integer) { return a <- 2 }
+      @go = (a Integer) -> { return a <- 2 }
     `)).toThrow(/only '\*Type' variables/);
   });
 });
@@ -144,13 +144,13 @@ describe('! functions — runtime', () => {
       c *Integer = 0
       return c <- 7
     }
-    @branch! = (c Boolean) {
+    @branch! = (c Boolean) -> {
       x Integer = if (c) a <- 8 else 0
       return (x, a)
     }
 
     \ an anonymous function in a '=> (Integer)' slot
-    run! = (f () => (Integer)) { return f() }
+    run! = (f () => (Integer)) -> { return f() }
     @go! = {
       n Integer = run!(() -> {
         a <- 5
@@ -162,7 +162,7 @@ describe('! functions — runtime', () => {
 
     \ an untracked published cell, logged from a read-only function
     untracked @log *Text = ""
-    untracked @write. = (m Text) { @log <- @log + m }
+    untracked @write. = (m Text) -> { @log <- @log + m }
     @get = {
       @write("x")...
       return 1
@@ -176,16 +176,16 @@ describe('! functions — runtime', () => {
     held *Integer = 5
     log *Integer = 0
 
-    bump! = (i Integer) { acc <- acc + i }
+    bump! = (i Integer) -> { acc <- acc + i }
 
-    next! = (v Integer) {
+    next! = (v Integer) -> {
       log <- log * 10 + v
       return v
     }
 
-    @inc! = (i Integer) { acc <- acc + i }
+    @inc! = (i Integer) -> { acc <- acc + i }
 
-    @explicit! = (i Integer) {
+    @explicit! = (i Integer) -> {
       acc <- acc + i
       return self
     }
@@ -196,12 +196,12 @@ describe('! functions — runtime', () => {
       return v
     }
 
-    @guarded! = (i Integer) {
+    @guarded! = (i Integer) -> {
       if i == 0 { return }
       acc <- acc + i
     }
 
-    @every! = (c Boolean) {
+    @every! = (c Boolean) -> {
       if c {
         acc <- 1
         return self
@@ -209,20 +209,20 @@ describe('! functions — runtime', () => {
       return self
     }
 
-    @either! = (c Boolean) {
+    @either! = (c Boolean) -> {
       acc <- 1
       if c { return acc }
       return self
     }
 
-    @tailIf! = (c Boolean) {
+    @tailIf! = (c Boolean) -> {
       if c {
         acc <- 1
         bump!(2)
       }
     }
 
-    @branches! = (c Integer) {
+    @branches! = (c Integer) -> {
       if c == 1 {
         acc <- 10
       } else if c == 2 {
@@ -234,11 +234,11 @@ describe('! functions — runtime', () => {
 
     @arrow! = (i Integer) -> acc <- acc + i
 
-    @lineal!
-      =
+    @lineal! = () -->
       acc <- acc + 1
+    end@lineal!
 
-    @valueBranch! = (c Boolean) {
+    @valueBranch! = (c Boolean) -> {
       if c {
         acc <- 1
         return acc
@@ -260,16 +260,16 @@ describe('! functions — runtime', () => {
     @same = { return 1 }
     @same! = { acc <- 2 }
 
-    @notEqual = (n Integer) {
+    @notEqual = (n Integer) -> {
       r Boolean = n!=1
       return r
     }
 
     @keyReply = { return untracked: 1 }
 
-    @keyParam = (untracked: u Integer) { return u }
+    @keyParam = (untracked: u Integer) -> { return u }
 
-    keyed = (untracked: u Integer) { return u }
+    keyed = (untracked: u Integer) -> { return u }
 
     @keyArg = {
       v Integer = keyed(untracked: 2)
@@ -297,7 +297,7 @@ describe('! functions — runtime', () => {
       return a
     }
 
-    runEach! = (f (Integer) => ()) { f(2) }
+    runEach! = (f (Integer) => ()) -> { f(2) }
 
     @passes! = {
       runEach!(&bump!)
@@ -334,7 +334,7 @@ describe('! functions — runtime', () => {
 
     @selfCallReturned = { return @total() as Integer }
 
-    #hit! = (i Integer) { acc <- acc + i }
+    #hit! = (i Integer) -> { acc <- acc + i }
 
     @hashCall! = {
       #hit!(2)
@@ -374,14 +374,14 @@ describe('! functions — runtime', () => {
 
     @shadowsEarly = { return first(1) as Integer }
 
-    first = (i Integer) { return i + 10 }
+    first = (i Integer) -> { return i + 10 }
 
     @shadowsLate = { return first(2) as Integer }
 
     \ a writing type field
     type Act(Integer, run!: (value: Integer) => (out: Integer))
 
-    @go5! = (a: Act) {
+    @go5! = (a: Act) -> {
       (arg) = a
       out: Integer = a.run!(arg)
       return result: out
@@ -742,8 +742,8 @@ describe('chains — validation', () => {
     it('accepts a private head', () => {
       expect(() => compileSource(`
         a *Integer = 0
-        bump! = (i Integer) { a <- a + i }
-        @add! = (i Integer) { a <- a + i }
+        bump! = (i Integer) -> { a <- a + i }
+        @add! = (i Integer) -> { a <- a + i }
         @pop! = {
           a <- 0
           return a
@@ -759,8 +759,8 @@ describe('chains — validation', () => {
     it('accepts a public head', () => {
       expect(() => compileSource(`
         a *Integer = 0
-        bump! = (i Integer) { a <- a + i }
-        @add! = (i Integer) { a <- a + i }
+        bump! = (i Integer) -> { a <- a + i }
+        @add! = (i Integer) -> { a <- a + i }
         @pop! = {
           a <- 0
           return a
@@ -776,8 +776,8 @@ describe('chains — validation', () => {
     it('accepts a value at the end', () => {
       expect(() => compileSource(`
         a *Integer = 0
-        bump! = (i Integer) { a <- a + i }
-        @add! = (i Integer) { a <- a + i }
+        bump! = (i Integer) -> { a <- a + i }
+        @add! = (i Integer) -> { a <- a + i }
         @pop! = {
           a <- 0
           return a
@@ -794,8 +794,8 @@ describe('chains — validation', () => {
     it('accepts a member read at the end', () => {
       expect(() => compileSource(`
         a *Integer = 0
-        bump! = (i Integer) { a <- a + i }
-        @add! = (i Integer) { a <- a + i }
+        bump! = (i Integer) -> { a <- a + i }
+        @add! = (i Integer) -> { a <- a + i }
         @pop! = {
           a <- 0
           return a
@@ -812,8 +812,8 @@ describe('chains — validation', () => {
     it('accepts a returned chain', () => {
       expect(() => compileSource(`
         a *Integer = 0
-        bump! = (i Integer) { a <- a + i }
-        @add! = (i Integer) { a <- a + i }
+        bump! = (i Integer) -> { a <- a + i }
+        @add! = (i Integer) -> { a <- a + i }
         @pop! = {
           a <- 0
           return a
@@ -829,8 +829,8 @@ describe('chains — validation', () => {
     it('a head that returns a value can\'t be chained on', () => {
       expect(() => compileSource(`
         a *Integer = 0
-        bump! = (i Integer) { a <- a + i }
-        @add! = (i Integer) { a <- a + i }
+        bump! = (i Integer) -> { a <- a + i }
+        @add! = (i Integer) -> { a <- a + i }
         @pop! = {
           a <- 0
           return a
@@ -847,8 +847,8 @@ describe('chains — validation', () => {
     it('a member must be public', () => {
       expect(() => compileSource(`
         a *Integer = 0
-        bump! = (i Integer) { a <- a + i }
-        @add! = (i Integer) { a <- a + i }
+        bump! = (i Integer) -> { a <- a + i }
+        @add! = (i Integer) -> { a <- a + i }
         @pop! = {
           a <- 0
           return a
@@ -864,8 +864,8 @@ describe('chains — validation', () => {
     it('a member must exist', () => {
       expect(() => compileSource(`
         a *Integer = 0
-        bump! = (i Integer) { a <- a + i }
-        @add! = (i Integer) { a <- a + i }
+        bump! = (i Integer) -> { a <- a + i }
+        @add! = (i Integer) -> { a <- a + i }
         @pop! = {
           a <- 0
           return a
@@ -881,8 +881,8 @@ describe('chains — validation', () => {
     it('must be a whole value, not an operand', () => {
       expect(() => compileSource(`
         a *Integer = 0
-        bump! = (i Integer) { a <- a + i }
-        @add! = (i Integer) { a <- a + i }
+        bump! = (i Integer) -> { a <- a + i }
+        @add! = (i Integer) -> { a <- a + i }
         @pop! = {
           a <- 0
           return a
@@ -899,8 +899,8 @@ describe('chains — validation', () => {
     it('must be a whole value, not a condition', () => {
       expect(() => compileSource(`
         a *Integer = 0
-        bump! = (i Integer) { a <- a + i }
-        @add! = (i Integer) { a <- a + i }
+        bump! = (i Integer) -> { a <- a + i }
+        @add! = (i Integer) -> { a <- a + i }
         @pop! = {
           a <- 0
           return a
@@ -916,8 +916,8 @@ describe('chains — validation', () => {
     it('must be a whole value, not a loop condition', () => {
       expect(() => compileSource(`
         a *Integer = 0
-        bump! = (i Integer) { a <- a + i }
-        @add! = (i Integer) { a <- a + i }
+        bump! = (i Integer) -> { a <- a + i }
+        @add! = (i Integer) -> { a <- a + i }
         @pop! = {
           a <- 0
           return a
@@ -933,8 +933,8 @@ describe('chains — validation', () => {
     it('a local function can\'t start one', () => {
       expect(() => compileSource(`
         a *Integer = 0
-        bump! = (i Integer) { a <- a + i }
-        @add! = (i Integer) { a <- a + i }
+        bump! = (i Integer) -> { a <- a + i }
+        @add! = (i Integer) -> { a <- a + i }
         @pop! = {
           a <- 0
           return a
@@ -960,8 +960,8 @@ describe('chains — validation', () => {
     it('a discarded read at the end is reported', () => {
       expect(() => compileSource(`
         a *Integer = 0
-        bump! = (i Integer) { a <- a + i }
-        @add! = (i Integer) { a <- a + i }
+        bump! = (i Integer) -> { a <- a + i }
+        @add! = (i Integer) -> { a <- a + i }
         @pop! = {
           a <- 0
           return a
@@ -1018,7 +1018,7 @@ describe('a `!` function by name', () => {
     expect(() => compileSource(`
       x *Integer = 0
       bump! = { x <- 1 }
-      run! = (f () => ()) { f() }
+      run! = (f () => ()) -> { f() }
       @go! = {
         run!(&bump!)
         return x
@@ -1030,7 +1030,7 @@ describe('a `!` function by name', () => {
     expect(() => compileSource(`
       x *Integer = 0
       bump! = { x <- 1 }
-      run! = (f () => ()) { f() }
+      run! = (f () => ()) -> { f() }
       @go! = {
         run!(bump!)
         return x
@@ -1042,7 +1042,7 @@ describe('a `!` function by name', () => {
     expect(() => compileSource(`
       x *Integer = 0
       bump! = { x <- 1 }
-      run = (f () -> ()) { return f() }
+      run = (f () -> ()) -> { return f() }
       @go = { return run(bump!) }
     `)).toThrow(/use &bump! to pass by reference/);
   });
@@ -1051,7 +1051,7 @@ describe('a `!` function by name', () => {
     expect(() => compileSource(`
       x *Integer = 0
       bump! = { x <- 1 }
-      take = (f () -> ()) { f() }
+      take = (f () -> ()) -> { f() }
       @go = {
         take(bump!)
         return 1
@@ -1072,7 +1072,7 @@ describe('a `!` function by name', () => {
   it('taking a reference to a writer counts as a write', () => {
     expect(() => compileSource(`
       x *Integer = 0
-      next! = (i Integer) {
+      next! = (i Integer) -> {
         x <- i
         return i
       }
@@ -1101,7 +1101,7 @@ describe('a `!` function by name', () => {
       expect(() => compileSource(`
         x *Integer = 0
         bump! = { x <- 1 }
-        take = (f () -> ()) { f() }
+        take = (f () -> ()) -> { f() }
         @go = {
           take(&bump!)
           return 1
@@ -1113,7 +1113,7 @@ describe('a `!` function by name', () => {
       expect(() => compileSource(`
         x *Integer = 0
         fire. = { x <- 1 }
-        run = (f () -> ()) { f() }
+        run = (f () -> ()) -> { f() }
         @go = {
           run(&fire.)
           return 1
@@ -1123,8 +1123,8 @@ describe('a `!` function by name', () => {
 
     it('rejects a `=>` param passed on', () => {
       expect(() => compileSource(`
-        run = (f () -> ()) { f() }
-        @go! = (g () => ()) {
+        run = (f () -> ()) -> { f() }
+        @go! = (g () => ()) -> {
           run(&g)
           g()
         }
@@ -1136,7 +1136,7 @@ describe('a `!` function by name', () => {
         x *Integer = 0
         bump! = { x <- 1 }
         C = *{
-          @run = (f () -> ()) { return 1 }
+          @run = (f () -> ()) -> { return 1 }
         }
         @go! = {
           c = C()
@@ -1150,7 +1150,7 @@ describe('a `!` function by name', () => {
       expect(() => compileSource(`
         x *Integer = 0
         bump! = { x <- 1 }
-        run = (f: () -> ()) { f() }
+        run = (f: () -> ()) -> { f() }
         @go = {
           run(f: &bump!)
           return 1
@@ -1162,7 +1162,7 @@ describe('a `!` function by name', () => {
       expect(() => compileSource(`
         x *Integer = 0
         bump! = { x <- 1 }
-        run = (f () -> ()) { return f() }
+        run = (f () -> ()) -> { return f() }
         @go = { return run(&bump!) }
       `)).toThrow(rejected);
     });
@@ -1183,7 +1183,7 @@ describe('a `!` function by name', () => {
     it('accepts a read-only function', () => {
       expect(() => compileSource(`
         get = { return 1 }
-        run = (f () -> ()) { return f() }
+        run = (f () -> ()) -> { return f() }
         @go = { return run(&get) }
       `)).not.toThrow();
     });
@@ -1192,7 +1192,7 @@ describe('a `!` function by name', () => {
       expect(() => compileSource(`
         untracked n *Integer = 0
         untracked note! = { n <- 1 }
-        run = (f () -> ()) { return f() }
+        run = (f () -> ()) -> { return f() }
         @go = { return run(&note!) }
       `)).not.toThrow();
     });
@@ -1200,7 +1200,7 @@ describe('a `!` function by name', () => {
 
   it('a `!` function declared in a body can\'t be passed by reference yet', () => {
     expect(() => compileSource(`
-      run! = (f () => ()) { f() }
+      run! = (f () => ()) -> { f() }
       @go! = {
         m *Integer = 0
         f! = { m <- 1 }
@@ -1215,14 +1215,14 @@ describe('a function named like a builtin', () => {
   it('shadows it, before and after its declaration', () => {
     expect(() => compileSource(`
       @a = { return first(1) }
-      first = (i Integer) { return i + 1 }
+      first = (i Integer) -> { return i + 1 }
       @b = { return first(2) }
     `)).not.toThrow();
   });
 
   it('leaves the method form alone', () => {
     expect(() => compileSource(`
-      first = (i Integer) { return i + 1 }
+      first = (i Integer) -> { return i + 1 }
       @a = { return Text.first("abc") }
     `)).not.toThrow();
   });
@@ -1342,13 +1342,13 @@ describe('effect arrows in signatures', () => {
       }
     `)).toThrow();
     expect(() => compileSource(`
-      @go = (untracked Integer) { return 1 }
+      @go = (untracked Integer) -> { return 1 }
     `)).toThrow();
   });
 
   it('a local bound by a bare named param `untracked:` can\'t be read', () => {
     expect(() => compileSource(`
-      @go = (untracked: Integer) { return untracked }
+      @go = (untracked: Integer) -> { return untracked }
     `)).toThrow();
   });
 
@@ -1391,7 +1391,7 @@ describe('effect arrows in signatures', () => {
   it('a generated doc states each function\'s effect', () => {
     const { interface: doc } = compileSource(`
       a *Integer = 0
-      @inc! = (i Integer) { a <- a + i }
+      @inc! = (i Integer) -> { a <- a + i }
       @take! = {
         v Integer = a
         a <- 0
@@ -1470,7 +1470,7 @@ describe('effect enforcement', () => {
 
   it('a param cell does', () => {
     expect(() => compileSource(`
-      @go = (x *Integer) { x <- 1
+      @go = (x *Integer) -> { x <- 1
        return 1 }
     `)).toThrow(/'@go' writes/);
   });
@@ -1497,7 +1497,7 @@ describe('effect enforcement', () => {
     expect(() => compileSource(`
       a *Integer = 0
       @go! = {
-        f = (i Integer) { a <- i }
+        f = (i Integer) -> { a <- i }
         f(1)
       }
     `)).toThrow(/'f' writes/);
@@ -1544,7 +1544,7 @@ describe('effect enforcement', () => {
         }
         U = C ^ *{}
 
-        @go = (c C) {
+        @go = (c C) -> {
           c.g()
           return 1
         }
@@ -1559,7 +1559,7 @@ describe('effect enforcement', () => {
         }
         U = C ^ *{}
 
-        @go = (c *C) {
+        @go = (c *C) -> {
           c.g()
           return 1
         }
@@ -1574,7 +1574,7 @@ describe('effect enforcement', () => {
         }
         U = C ^ *{}
 
-        D = *(c C) {
+        D = *(c C) -> {
           @go = {
             c.g()
             return 1
@@ -1591,7 +1591,7 @@ describe('effect enforcement', () => {
         }
         U = C ^ *{}
 
-        @go = (u U) {
+        @go = (u U) -> {
           u.g()
           return 1
         }
@@ -1606,7 +1606,7 @@ describe('effect enforcement', () => {
         }
         U = C ^ *{}
 
-        @go = (c C) {
+        @go = (c C) -> {
           c.quiet()
           return 1
         }
@@ -1663,7 +1663,7 @@ describe('effect enforcement', () => {
         a *Integer = 0
         @inc! = { a <- 1 }
       }
-      keep = (c C) { return 1 }
+      keep = (c C) -> { return 1 }
       @make = {
         c = C()
         n Integer = keep(c)
@@ -1789,7 +1789,7 @@ describe('effect enforcement', () => {
           :n Integer = d.viaField()
           return :n
         }
-        @viaParam = (c @C) {
+        @viaParam = (c @C) -> {
           :n Integer = c.g()
           return :n
         }
@@ -1852,14 +1852,14 @@ describe('effect enforcement', () => {
         use Svc = "./svc" as *() -> { guess () ~> (n: Integer) }
         s = Svc()
 
-                p = (i Integer) {
+                p = (i Integer) -> {
                   if i == 0 {
                     :n Integer = s.guess()
                     return n
                   }
                   return q(i)
                 }
-                q = (i Integer) { return p(i - 1) }
+                q = (i Integer) -> { return p(i - 1) }
                 @go = {
                   v Integer = q(1)
                   return v
@@ -1889,9 +1889,9 @@ describe('effect enforcement', () => {
   it('a `->` param rejects a writing function', () => {
     expect(() => compileSource(`
            a *Integer = 0
-           run = (f (Integer) -> (Integer)) { return f(1) }
+           run = (f (Integer) -> (Integer)) -> { return f(1) }
            @go! = {
-             n Integer = run((i Integer) { a <- i
+             n Integer = run((i Integer) -> { a <- i
       return i })
              return n
            }
@@ -1903,13 +1903,13 @@ describe('effect enforcement', () => {
       expect(() => compileSource(`
         type R(f: () -> (), g!: () => ())
         a *Integer = 0
-        C = *(f: () -> ()) {
-          @take = (f () -> ()) { return 1 }
-          @give! = (f () => ()) { f() }
+        C = *(f: () -> ()) -> {
+          @take = (f () -> ()) -> { return 1 }
+          @give! = (f () => ()) -> { f() }
         }
         D = C ^ *{}
 
-        @go! = (c C) {
+        @go! = (c C) -> {
           a <- 0
           r = R(f: () -> { a <- 1 }, g!: () -> { a <- 2 })
         }
@@ -1920,13 +1920,13 @@ describe('effect enforcement', () => {
       expect(() => compileSource(`
         type R(f: () -> (), g!: () => ())
         a *Integer = 0
-        C = *(f: () -> ()) {
-          @take = (f () -> ()) { return 1 }
-          @give! = (f () => ()) { f() }
+        C = *(f: () -> ()) -> {
+          @take = (f () -> ()) -> { return 1 }
+          @give! = (f () => ()) -> { f() }
         }
         D = C ^ *{}
 
-        @go! = (c C) {
+        @go! = (c C) -> {
           a <- 0
           n Integer = c.take(() -> { a <- 1 })
         }
@@ -1937,13 +1937,13 @@ describe('effect enforcement', () => {
       expect(() => compileSource(`
         type R(f: () -> (), g!: () => ())
         a *Integer = 0
-        C = *(f: () -> ()) {
-          @take = (f () -> ()) { return 1 }
-          @give! = (f () => ()) { f() }
+        C = *(f: () -> ()) -> {
+          @take = (f () -> ()) -> { return 1 }
+          @give! = (f () => ()) -> { f() }
         }
         D = C ^ *{}
 
-        @go! = (c C) {
+        @go! = (c C) -> {
           a <- 0
           x = C(f: () -> { a <- 1 })
         }
@@ -1954,13 +1954,13 @@ describe('effect enforcement', () => {
       expect(() => compileSource(`
         type R(f: () -> (), g!: () => ())
         a *Integer = 0
-        C = *(f: () -> ()) {
-          @take = (f () -> ()) { return 1 }
-          @give! = (f () => ()) { f() }
+        C = *(f: () -> ()) -> {
+          @take = (f () -> ()) -> { return 1 }
+          @give! = (f () => ()) -> { f() }
         }
         D = C ^ *{}
 
-        @go! = (c C) {
+        @go! = (c C) -> {
           a <- 0
           x = D(f: () -> { a <- 1 })
         }
@@ -1999,13 +1999,13 @@ describe('effect enforcement', () => {
       expect(() => compileSource(`
         type R(f: () -> (), g!: () => ())
         a *Integer = 0
-        C = *(f: () -> ()) {
-          @take = (f () -> ()) { return 1 }
-          @give! = (f () => ()) { f() }
+        C = *(f: () -> ()) -> {
+          @take = (f () -> ()) -> { return 1 }
+          @give! = (f () => ()) -> { f() }
         }
         D = C ^ *{}
 
-        @go! = (c C) {
+        @go! = (c C) -> {
           a <- 0
           r = R(f: () -> { b Integer = 1 }, g!: () -> { a <- 1 })
         }
@@ -2013,13 +2013,13 @@ describe('effect enforcement', () => {
       expect(() => compileSource(`
         type R(f: () -> (), g!: () => ())
         a *Integer = 0
-        C = *(f: () -> ()) {
-          @take = (f () -> ()) { return 1 }
-          @give! = (f () => ()) { f() }
+        C = *(f: () -> ()) -> {
+          @take = (f () -> ()) -> { return 1 }
+          @give! = (f () => ()) -> { f() }
         }
         D = C ^ *{}
 
-        @go! = (c C) {
+        @go! = (c C) -> {
           a <- 0
           c.give!(() -> { a <- 1 })
         }
@@ -2041,13 +2041,13 @@ describe('effect enforcement', () => {
       expect(() => compileSource(`
         type R(f: () -> (), g!: () => ())
         a *Integer = 0
-        C = *(f: () -> ()) {
-          @take = (f () -> ()) { return 1 }
-          @give! = (f () => ()) { f() }
+        C = *(f: () -> ()) -> {
+          @take = (f () -> ()) -> { return 1 }
+          @give! = (f () => ()) -> { f() }
         }
         D = C ^ *{}
 
-        @go! = (c C) {
+        @go! = (c C) -> {
           a <- 0
           n Integer = c.take(() -> { b Integer = 1 })
         }
@@ -2057,7 +2057,7 @@ describe('effect enforcement', () => {
     it('reads the slot\'s own arrow, not one inside its params', () => {
       expect(() => compileSource(`
         a *Integer = 0
-        run! = (f (g: () -> ()) => ()) { a <- 1 }
+        run! = (f (g: () -> ()) => ()) -> { a <- 1 }
         @go! = { run!((g) -> { a <- 1 }) }
       `)).not.toThrow();
     });
@@ -2097,7 +2097,7 @@ describe('effect enforcement', () => {
         n *Integer = 0
         @go! = {
           n <- 0
-          f! = (b Boolean) {
+          f! = (b Boolean) -> {
             n <- 1
             if b { return 1 }
           }
@@ -2122,7 +2122,7 @@ describe('effect enforcement', () => {
         n *Integer = 0
         @go! = {
           n <- 0
-          f! = (g () => ()) { g() }
+          f! = (g () => ()) -> { g() }
         }
       `)).not.toThrow();
       expect(() => compileSource(`
@@ -2182,15 +2182,15 @@ describe('effect enforcement', () => {
   it('a `=>` param accepts one, and calling it counts as a write', () => {
     expect(() => compileSource(`
            a *Integer = 0
-           run! = (f (Integer) => (Integer)) { return f(1) }
+           run! = (f (Integer) => (Integer)) -> { return f(1) }
            @go! = {
-             n Integer = run!((i Integer) { a <- i
+             n Integer = run!((i Integer) -> { a <- i
       return i })
              return n
            }
     `)).not.toThrow();
     expect(() => compileSource(`
-      run = (f (Integer) => (Integer)) { return f(1) }
+      run = (f (Integer) => (Integer)) -> { return f(1) }
       @go = { return 1 }
     `)).toThrow(/'run' writes/);
   });
@@ -2324,7 +2324,7 @@ describe('an anonymous function in a `=>` slot — validation', () => {
   it('has no tail return', () => {
     expect(() => compileSource(`
       a *Integer = 0
-      run! = (f () => (Integer)) { a <- 0 }
+      run! = (f () => (Integer)) -> { a <- 0 }
       @go! = {
         run!(() -> {
           a <- 1
@@ -2337,7 +2337,7 @@ describe('an anonymous function in a `=>` slot — validation', () => {
   it('gives a value with `return`', () => {
     expect(() => compileSource(`
       a *Integer = 0
-      run! = (f () => (Integer)) { a <- 0 }
+      run! = (f () => (Integer)) -> { a <- 0 }
       @go! = {
         run!(() -> {
           a <- 1
@@ -2350,7 +2350,7 @@ describe('an anonymous function in a `=>` slot — validation', () => {
   it('falling off the end returns self, which a value slot refuses', () => {
     expect(() => compileSource(`
       a *Integer = 0
-      run! = (f () => (Integer)) { a <- 0 }
+      run! = (f () => (Integer)) -> { a <- 0 }
       @go! = {
         run!(() -> { a <- 1 })
       }
@@ -2360,14 +2360,14 @@ describe('an anonymous function in a `=>` slot — validation', () => {
   it('a `=> self` slot takes falling off the end, and a tail write', () => {
     expect(() => compileSource(`
       a *Integer = 0
-      run! = (f () => self) { a <- 0 }
+      run! = (f () => self) -> { a <- 0 }
       @go! = {
         run!(() -> { a <- 1 })
       }
     `)).not.toThrow();
     expect(() => compileSource(`
       a *Integer = 0
-      run! = (f () => self) { a <- 0 }
+      run! = (f () => self) -> { a <- 0 }
       @go! = {
         run!((i) -> a <- 1)
       }
@@ -2377,7 +2377,7 @@ describe('an anonymous function in a `=>` slot — validation', () => {
   it('a `=> self` slot refuses a value', () => {
     expect(() => compileSource(`
       a *Integer = 0
-      run! = (f () => self) { a <- 0 }
+      run! = (f () => self) -> { a <- 0 }
       @go! = {
         run!(() -> {
           a <- 1
@@ -2390,7 +2390,7 @@ describe('an anonymous function in a `=>` slot — validation', () => {
   it('a `=> .` slot refuses a value', () => {
     expect(() => compileSource(`
       a *Integer = 0
-      run! = (f () => .) { a <- 0 }
+      run! = (f () => .) -> { a <- 0 }
       @go! = {
         run!(() -> {
           a <- 1
@@ -2402,7 +2402,7 @@ describe('an anonymous function in a `=>` slot — validation', () => {
 
   it('a `->` slot keeps its tail return', () => {
     expect(() => compileSource(`
-      run = (f () -> (Integer)) { return f() }
+      run = (f () -> (Integer)) -> { return f() }
       @go = {
         n Integer = run(() -> { return 2 })
         return n
@@ -2430,7 +2430,7 @@ describe('untracked', () => {
     `)).not.toThrow();
     expect(() => compileSource(`
       untracked @log *Text = ""
-      untracked @write. = (m Text) { @log <- @log + m }
+      untracked @write. = (m Text) -> { @log <- @log + m }
       @get = {
         @write("x")...
         return 1
@@ -2441,7 +2441,7 @@ describe('untracked', () => {
   it('a call to an untracked function doesn\'t count', () => {
     expect(() => compileSource(`
       untracked log *Integer = 0
-      untracked write. = (m Integer) { log <- m }
+      untracked write. = (m Integer) -> { log <- m }
       @go = { write(1)...
        return 1 }
     `)).not.toThrow();
@@ -2479,7 +2479,7 @@ describe('untracked', () => {
     const { interface: doc } = compileSource(`
       untracked @log *Text = ""
       untracked hidden *Text = ""
-      untracked @write. = (m Text) { hidden <- m }
+      untracked @write. = (m Text) -> { hidden <- m }
     `);
     expect(doc.service[':log'].public.$set).toEqual([{ args: ['Text'], writes: 'untracked' }]);
     expect(opIn(doc.service, 'write.')).toEqual([{ args: ['Text'], writes: 'untracked' }]);
@@ -2502,8 +2502,8 @@ const chained = String.raw`
 
     C = *{
       acc *Integer = 0
-      @inc! = (i Integer) { acc <- acc + i }
-      @branch! = (c Boolean) {
+      @inc! = (i Integer) -> { acc <- acc + i }
+      @branch! = (c Boolean) -> {
         if c {
           acc <- 1
           return self
@@ -2515,18 +2515,18 @@ const chained = String.raw`
         return Item(name: "x")
       }
       @total = { return acc }
-      @twice! = (i Integer) {
+      @twice! = (i Integer) -> {
         @inc!(i)
         @inc!(i)
       }
-      @chainTwice! = (i Integer) { @inc!(i).inc!(i) }
-      @chainTotal! = (i Integer) { return @inc!(i).total() }
+      @chainTwice! = (i Integer) -> { @inc!(i).inc!(i) }
+      @chainTotal! = (i Integer) -> { return @inc!(i).total() }
     }
 
     W! = *{
       a *Integer = 0
       Svc.note...
-      @add! = (i Integer) { a <- a + i }
+      @add! = (i Integer) -> { a <- a + i }
       @get = { return a }
     }
 
@@ -2808,18 +2808,18 @@ describe('a type field\'s name matches its arrow — validation', () => {
   it('a writing field is called by its whole name', () => {
     expect(() => compileSource(`
       type T(run!: () => (Integer))
-      @go! = (t T) { return t.run() }
+      @go! = (t T) -> { return t.run() }
     `)).toThrow(/Field 'run!' on 'T' writes — call it '.run!\(…\)'/);
   });
 
   it('calling a writing field is a write', () => {
     expect(() => compileSource(`
       type T(run!: () => (Integer))
-      @go = (t T) { return t.run!() }
+      @go = (t T) -> { return t.run!() }
     `)).toThrow(/'@go' writes \(t\.run!\(…\)\)/);
     expect(() => compileSource(`
       type T(run!: () => (Integer))
-      @go! = (t T) { return t.run!() }
+      @go! = (t T) -> { return t.run!() }
     `)).not.toThrow();
   });
 });

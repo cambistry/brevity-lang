@@ -31,22 +31,22 @@ const subscriber = `
   pings *Integer = 0
   viaRef *Integer = 0
 
-  keep. = (v Integer) { viaRef <- v }
+  keep. = (v Integer) -> { viaRef <- v }
 
-  @doSubscribe. = { sub c.val, (v) { last <- v } }
-  @setVal. = (n: Integer) { c.val <- n }
+  @doSubscribe. = { sub c.val, (v) -> { last <- v } }
+  @setVal. = (n: Integer) -> { c.val <- n }
   @readLast = () -> :last as Integer
 
-  @delimited. = { sub(c.val, (v) { a <- v }) }
-  @trailing. = { sub(c.val) (v) { b <- v } }
-  @headerless. = { sub c.val, () { pings <- pings + 1 } }
+  @delimited. = { sub(c.val, (v) -> { a <- v }) }
+  @trailing. = { sub(c.val) (v) -> { b <- v } }
+  @headerless. = { sub c.val, () -> { pings <- pings + 1 } }
   @byReference. = { sub c.val, &keep. }
   @read = () -> a: a, b: b, pings: pings, viaRef: viaRef
 
-  @subRemote. = { sub Remote.val, (v) { last <- v } }
+  @subRemote. = { sub Remote.val, (v) -> { last <- v } }
 
-  @subPub. = { sub pub.val, (v) { last <- v } }
-  @setPub. = (n: Integer) { pub.val <- n }
+  @subPub. = { sub pub.val, (v) -> { last <- v } }
+  @setPub. = (n: Integer) -> { pub.val <- n }
 `;
 
 describe('subscribe — initial value', () => {
@@ -207,7 +207,7 @@ describe('sub — compile errors', () => {
       C = * { @val *Integer = 0 }
       c = C()
       last *Integer = 0
-      @go. = { c.val.subscribe(p: 1) (v) { last <- v } }
+      @go. = { c.val.subscribe(p: 1) (v) -> { last <- v } }
     `)).toThrow();
   });
 
@@ -216,7 +216,7 @@ describe('sub — compile errors', () => {
       C = * { @val *Integer = 0 }
       c = C()
       last *Integer = 0
-      @go. = { subscribe(c.val) (v) { last <- v } }
+      @go. = { subscribe(c.val) (v) -> { last <- v } }
     `)).toThrow();
   });
 

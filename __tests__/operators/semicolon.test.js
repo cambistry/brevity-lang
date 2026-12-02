@@ -7,39 +7,43 @@ const script = `
   b *Integer = 0
   p *Integer = 1; q *Integer = 2
 
-  @twoStmt!
-    =
+  @twoStmt! = () -->
     x <- 42; return x
+  end@twoStmt!
 
-  @threeStmt!
-    =
+  @threeStmt! = () -->
     a <- 1; b <- 2; return a: a, b: b
+  end@threeStmt!
 
-  @bracedFnBody!
-    =
-    apply! = (v) { a <- v; b <- v + 1; . }
+  @bracedFnBody! = () -->
+    apply! = (v) -> { a <- v; b <- v + 1; . }
     apply!(10)
     return a: a, b: b
+  end@bracedFnBody!
 
-  @launchWhile!
-    =
+  @launchWhile! = () -->
     bump...; repeat while (a == 0) __tick__()
     return a
-  bump.
-    =
+  end@launchWhile!
+  bump. = () -->
     a <- 1;
+  end#bump
 
-  @refDecl
-    =
+  @refDecl = () -->
     return p: p, q: q
+  end@refDecl
 
-  @mixedNewlines!
-    =
+  @mixedNewlines! = () -->
     a <- 5
     b <- 10; return a: a, b: b
+  end@mixedNewlines!
 `;
 
-const inlineParamScript = `@add; =; n: Integer; m: Integer\n =\n  return sum: n + m\n`;
+const inlineParamScript = `
+  @add = (n: Integer; m: Integer) -->
+    return sum: n + m
+  end@add
+`;
 
 describe('semicolon — statement separator', () => {
   it('two statements on one line', async () => {
@@ -73,8 +77,8 @@ describe('semicolon — function body', () => {
   });
 });
 
-describe('semicolon — lineal param declaration', () => {
-  it('public function params separated by semicolons', async () => {
+describe('semicolon — params', () => {
+  it('a function\'s params separated by semicolons', async () => {
     await expectBehavior(inlineParamScript,
       { input: { id: '1', op: [[{ n: 3, m: 4 }], 'add'], 'ty': [[{ n: 'Integer', m: 'Integer' }]], from: 'c' } },
       { output: { id: '1', 'ty': [{ sum: 'Integer' }], re: [{ sum: 7 }], to: 'c' } },

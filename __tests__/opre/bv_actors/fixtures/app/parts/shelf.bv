@@ -2,7 +2,7 @@ use Tally = "./tally"
 
 items *List[Text] = []
 
-@put! = (item Text) {
+@put! = (item Text) -> {
   items.append!(item)
   n Integer = Tally.add!(1)
   return n

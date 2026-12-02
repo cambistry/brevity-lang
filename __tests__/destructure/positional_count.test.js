@@ -6,7 +6,7 @@ import { compileSource, expectBehavior } from '../helpers.js';
 describe('too many positional names — compile errors', () => {
   it('more names than the callee returns', () => {
     expect(() => compileSource(`
-      two = () { return 1, 2, extra: 3 }
+      two = () -> { return 1, 2, extra: 3 }
       @go = {
         a, b, c = two()
         return result: c
@@ -40,12 +40,12 @@ describe('named items of a value with no fields — compile errors', () => {
 
 describe('positional names — runtime', () => {
   const script = `
-    two = () { return 1, 2, extra: 3 }
-    exact = (g Function) {
+    two = () -> { return 1, 2, extra: 3 }
+    exact = (g Function) -> {
       a, b = g()
       return b
     }
-    beyond = (g Function) {
+    beyond = (g Function) -> {
       a, b, c = g()
       return c
     }

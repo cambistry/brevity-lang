@@ -3,8 +3,7 @@ import { expectBehavior, compileSource } from '../helpers.js';
 describe('catch — runtime', () => {
   const script = String.raw`
     \ catch — Phase 1: bare void exit
-    @simpleExit
-      =
+    @simpleExit = () -->
       x *Integer = 0
       catch #done {
         x <- 1
@@ -12,9 +11,9 @@ describe('catch — runtime', () => {
         x <- 99
       }
       return :x
+    end@simpleExit
 
-    @whileExit
-      =
+    @whileExit = () -->
       x *Integer = 0
       catch #done {
         repeat while x < 100 {
@@ -23,9 +22,9 @@ describe('catch — runtime', () => {
         }
       }
       return :x
+    end@whileExit
 
-    @parenForm
-      =
+    @parenForm = () -->
       x *Integer = 0
       catch #done {
         x <- 7
@@ -33,9 +32,9 @@ describe('catch — runtime', () => {
         x <- 999
       }
       return :x
+    end@parenForm
 
-    @bareInvocation
-      =
+    @bareInvocation = () -->
       x *Integer = 0
       catch #done {
         x <- 1
@@ -43,9 +42,9 @@ describe('catch — runtime', () => {
         x <- 999
       }
       return :x
+    end@bareInvocation
 
-    @nestedExit
-      =
+    @nestedExit = () -->
       x *Integer = 0
       y *Integer = 0
       catch #outer {
@@ -58,26 +57,26 @@ describe('catch — runtime', () => {
         }
       }
       return :x, :y
+    end@nestedExit
 
     \ catch — Phase 2: value-carrying exit
-    @found
-      =
+    @found = () -->
       result Integer = catch #f {
         if (true) #f(42)
         99
       }
       return :result
+    end@found
 
-    @fallThrough
-      =
+    @fallThrough = () -->
       result Integer = catch #f {
         if (false) #f(1)
         7
       }
       return :result
+    end@fallThrough
 
-    @inWhile
-      =
+    @inWhile = () -->
       x *Integer = 0
       result Integer = catch #f {
         repeat while x < 100 {
@@ -87,17 +86,17 @@ describe('catch — runtime', () => {
         0
       }
       return :result
+    end@inWhile
 
-    @directReturn
-      =
+    @directReturn = () -->
       catch #f {
         if (true) #f(123)
         0
       }
+    end@directReturn
 
     \ catch — Phase 3: nested catch and multi-level exit
-    @innerExits
-      =
+    @innerExits = () -->
       x *Integer = 0
       catch #outer {
         catch #inner {
@@ -108,9 +107,9 @@ describe('catch — runtime', () => {
         x <- x + 10
       }
       return :x
+    end@innerExits
 
-    @outerSkipsInner
-      =
+    @outerSkipsInner = () -->
       x *Integer = 0
       catch #outer {
         catch #inner {
@@ -121,9 +120,9 @@ describe('catch — runtime', () => {
         x <- 999
       }
       return :x
+    end@outerSkipsInner
 
-    @valueThroughNesting
-      =
+    @valueThroughNesting = () -->
       result Integer = catch #outer {
         catch #inner {
           if (true) #outer(7)
@@ -132,9 +131,9 @@ describe('catch — runtime', () => {
         99
       }
       return :result
+    end@valueThroughNesting
 
-    @outerCatchesNoMatchInner
-      =
+    @outerCatchesNoMatchInner = () -->
       x *Integer = 0
       catch #outer {
         catch #i1 {
@@ -145,19 +144,19 @@ describe('catch — runtime', () => {
         }
       }
       return :x
+    end@outerCatchesNoMatchInner
 
     \ catch — Phase 4: block-label syntax
-    @blockRepeat
-      =
+    @blockRepeat = () -->
       x *Integer = 0
       #loop repeat while x < 100 {
         x <- x + 1
         if (x == 4) #loop
       }
       return :x
+    end@blockRepeat
 
-    @blockBrace
-      =
+    @blockBrace = () -->
       x *Integer = 0
       #region {
         x <- 5
@@ -165,9 +164,9 @@ describe('catch — runtime', () => {
         x <- 999
       }
       return :x
+    end@blockBrace
 
-    @endLabelOk
-      =
+    @endLabelOk = () -->
       x *Integer = 0
       #loop repeat while x < 10 {
         x <- x + 1
@@ -175,17 +174,17 @@ describe('catch — runtime', () => {
       }
       end#loop
       return :x
+    end@endLabelOk
 
-    @blockValueCarrying
-      =
+    @blockValueCarrying = () -->
       result Integer = #region {
         if (true) #region(42)
         99
       }
       return :result
+    end@blockValueCarrying
 
-    @nestedBlockLabels
-      =
+    @nestedBlockLabels = () -->
       x *Integer = 0
       y *Integer = 0
       #outer repeat while x < 10 {
@@ -197,6 +196,7 @@ describe('catch — runtime', () => {
         }
       }
       return :x, :y
+    end@nestedBlockLabels
   `;
 
   // ═══════════════════════════════════════════════════════════════════════════════
@@ -341,11 +341,11 @@ describe('catch — runtime', () => {
 // across that boundary to its `catch`.
 describe('catch — exiting through over and reduce', () => {
   const script = `
-    @overBare = () {
+    @overBare = () -> {
       n *Integer = 0
       xs List[Integer] = [1, 2, 3, 4, 5]
       catch #done {
-        seen List[Integer] = over(xs) (x Integer) {
+        seen List[Integer] = over(xs) (x Integer) -> {
           n <- n + 1
           if (x == 3) #done
           x
@@ -353,10 +353,10 @@ describe('catch — exiting through over and reduce', () => {
       }
       return n
     }
-    @overValue = (limit Integer) {
+    @overValue = (limit Integer) -> {
       xs List[Integer] = [1, 2, 3, 4]
       r Integer = catch #found {
-        seen List[Integer] = over(xs) (x Integer) {
+        seen List[Integer] = over(xs) (x Integer) -> {
           if (x > limit) #found(x * 10)
           x
         }
@@ -364,22 +364,22 @@ describe('catch — exiting through over and reduce', () => {
       }
       return r
     }
-    @reduceValue = (limit Integer) {
+    @reduceValue = (limit Integer) -> {
       xs List[Integer] = [1, 2, 3, 4]
       r Integer = catch #big {
-        reduce(0, xs) (acc Integer, x Integer) {
+        reduce(0, xs) (acc Integer, x Integer) -> {
           if (acc + x > limit) #big(acc)
           acc + x
         }
       }
       return r
     }
-    @nested = () {
+    @nested = () -> {
       xss List[List[Integer]] = [[1, 2], [3, 4, 5]]
       r Integer = catch #found {
-        seen List[List[Integer]] = over(xss) (xs List[Integer]) {
-          over(xs) (x Integer) {
-            if (x == 4) #found(reduce(0, xs) (acc Integer, y Integer) { acc + y })
+        seen List[List[Integer]] = over(xss) (xs List[Integer]) -> {
+          over(xs) (x Integer) -> {
+            if (x == 4) #found(reduce(0, xs) (acc Integer, y Integer) -> { acc + y })
             x
           }
         }
@@ -425,40 +425,40 @@ describe('catch — exiting through over and reduce', () => {
 describe('catch — compile errors', () => {
   it('rejects shadowing an active label', () => {
     const src = `
-      @t.
-        =
+      @t. = () -->
         catch #a {
           catch #a { }
         }
         return
+      end@t
     `;
     expect(() => compileSource(src)).toThrow(/shadows outer/);
   });
 
   it('rejects mixing void and value invocations of the same label', () => {
     const src = `
-      @t.
-        =
+      @t. = () -->
         catch #m {
           if (true) #m
           if (false) #m(1)
           0
         }
         return
+      end@t
     `;
     expect(() => compileSource(src)).toThrow(/Inconsistent #m/);
   });
 
   it('rejects mismatched end#label', () => {
     const src = `
-      @t
-        =
+      @t = () -->
         x *Integer = 0
         #a repeat while x < 5 {
           x <- x + 1
         }
         end#b
         return :x
+      end@t
     `;
     expect(() => compileSource(src)).toThrow(/end#b does not match opening #a/);
   });

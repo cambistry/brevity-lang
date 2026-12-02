@@ -8,34 +8,34 @@ describe('List.map, filter, find, sum', () => {
     :filter, :find, :map, :sum = List
     big = (n Integer) -> n > 2
 
-    @mapped = () {
+    @mapped = () -> {
       xs List[Integer] = [1, 2, 3]
-      v List[Integer] = List.map(xs) (x) { x * 10 }
+      v List[Integer] = List.map(xs) (x) -> { x * 10 }
       return v
     }
-    @filtered = () {
+    @filtered = () -> {
       xs List[Integer] = [1, 2, 3, 4]
-      v List[Integer] = filter(xs) (x) { x % 2 == 0 }
+      v List[Integer] = filter(xs) (x) -> { x % 2 == 0 }
       return v
     }
-    @byRef = () {
+    @byRef = () -> {
       xs List[Integer] = [1, 2, 3, 4]
       v List[Integer] = filter(xs, &big)
       return v
     }
-    @found = (k Integer) {
+    @found = (k Integer) -> {
       xs List[Integer] = [3, 8, 12]
-      v Integer | null = find(xs) (x) { x > k }
+      v Integer | null = find(xs) (x) -> { x > k }
       return v
     }
-    @summed = () {
+    @summed = () -> {
       xs List[Integer] = [1, 2, 3, 4]
       v Integer = sum(xs)
       return v
     }
-    @ofCell = () {
+    @ofCell = () -> {
       cells *List[Integer] = [5, 6]
-      v Integer = sum(map(cells) (x) { x + 1 })
+      v Integer = sum(map(cells) (x) -> { x + 1 })
       return v
     }
   `;
@@ -73,9 +73,9 @@ describe('List.map, filter, find, sum', () => {
 describe('List.map, filter, find, sum — compile errors', () => {
   it('a map whose value is unused', () => {
     expect(() => compileSource(`
-      @g = () {
+      @g = () -> {
         xs List[Integer] = [1, 2]
-        List.map(xs) (x) { x + 1 }
+        List.map(xs) (x) -> { x + 1 }
         return 1
       }
     `)).toThrow("A 'map' whose value is unused: 'over' is the form for effects");
@@ -83,7 +83,7 @@ describe('List.map, filter, find, sum — compile errors', () => {
 
   it('sum takes no function', () => {
     expect(() => compileSource(`
-      @g = () {
+      @g = () -> {
         xs List[Integer] = [1, 2]
         v Integer = List.sum(xs, &xs)
         return v

@@ -4,125 +4,116 @@ describe("set operation", () => {
   const script = `
     type Tag(name: Text, n: Integer)
 
-    Box =
-      *
+    Box = *(
         seed Integer
-      *
+    ) -->
       value *Integer = seed
 
-      set
-        =
+      set = (
         n Integer
-        =
+      ) -->
         value <- n
+      end#set
 
-      @get
-        =
+      @get = () -->
         return value: value
-
-      .
+      end@get
     end#Box
 
-    Store =
-      *
+    Store = *(
         seed Integer
-      *
+    ) -->
       p *Integer = seed
       label *Text = ""
 
-      set
-        =
+      set = (
         val Integer
         label: l Text
-        =
+      ) -->
         p <- val
         label <- l
+      end#set
 
-      @pos
-        =
+      @pos = () -->
         return value: p
+      end@pos
 
-      @named
-        =
+      @named = () -->
         return value: label
-
-      .
+      end@named
     end#Store
 
-    Counter =
-      *
+    Counter = *(
         seed Integer
-      *
+    ) -->
       count *Integer = seed
 
-      set
-        =
+      set = (
         n Integer
-        =
+      ) -->
         count <- n
+      end#set
 
 
-      @get
-        =
+      @get = () -->
         return count: count
-
-      .
+      end@get
     end#Counter
 
-    @singlePos!
-      =
+    @singlePos! = () -->
       b = Box(0)
       b <- 42
       :value Integer = b.get()
       return :value
+    end@singlePos!
 
-    @posNamed!
-      =
+    @posNamed! = () -->
       s = Store(0)
       s <- 11, label: "eleven"
       :value Integer = s.pos()
       return :value
+    end@posNamed!
 
-    @statePersists!
-      =
+    @statePersists! = () -->
       c = Counter(0)
       c <- 99
       :count Integer = c.get()
       return :count
+    end@statePersists!
 
-    @scalarRef
-      =
+    @scalarRef = () -->
       x *Integer = 0
       x <- 5
       return result: x
+    end@scalarRef
 
-    @refFromIf
-      =
+    @refFromIf = () -->
       b = *Box(0)
       if true
         b <- 77
       :value Integer = b.get()
       return :value
+    end@refFromIf
 
-    @refFromLambda
-      =
+    @refFromLambda = () -->
       b = *Box(0)
       fn! = { b <- 55 }
       fn!()
       :value Integer = b.get()
       return :value
+    end@refFromLambda
 
     three = () -> 3
     named = (s Text) -> Tag(name: s, n: 2)
     tag *Tag = Tag(name: "a", n: 1)
 
-    @fromCall!
-      =
+    @fromCall! = () -->
       x *Integer = 0
       x <- three()
       tag <- named("b")
       s Text = tag.name
       return result: x, name: s
+    end@fromCall!
   `;
 
   it("single positional set — actor receives via set handler", async () => {
@@ -284,33 +275,30 @@ describe("set operation — compile errors", () => {
   it("non-ref actor — set from if block is compile error", () => {
     expect(() =>
       compileSource(`
-      Box =
-        *
+      Box = *(
           seed Integer
-        *
+      ) -->
         value *Integer = seed
 
-        set
-          =
+        set = (
           n Integer
-          =
+        ) -->
           value <- n
+        end#set
 
 
-        @get
-          =
+        @get = () -->
           return value: value
-
-        .
+        end@get
       end#Box
 
-      @test!
-        =
+      @test! = () -->
         b = Box(0)
         if true
           b <- 42
         :value Integer = b.get()
         return :value
+      end@test!
     `),
     ).toThrow(/only '\*Type' variables support '<-'/);
   });
@@ -318,33 +306,30 @@ describe("set operation — compile errors", () => {
   it("non-ref actor — set from lambda is compile error", () => {
     expect(() =>
       compileSource(`
-      Box =
-        *
+      Box = *(
           seed Integer
-        *
+      ) -->
         value *Integer = seed
 
-        set
-          =
+        set = (
           n Integer
-          =
+        ) -->
           value <- n
+        end#set
 
 
-        @get
-          =
+        @get = () -->
           return value: value
-
-        .
+        end@get
       end#Box
 
-      @test!
-        =
+      @test! = () -->
         b = Box(0)
         fn! = { b <- 55 }
         fn!()
         :value Integer = b.get()
         return :value
+      end@test!
     `),
     ).toThrow(/only '\*Type' variables support '<-'/);
   });
@@ -352,11 +337,11 @@ describe("set operation — compile errors", () => {
   it("non-ref scalar — set is compile error", () => {
     expect(() =>
       compileSource(`
-      @test!
-        =
+      @test! = () -->
         x Integer = 0
         x <- 5
         return result: x
+      end@test!
     `),
     ).toThrow();
   });
@@ -407,12 +392,12 @@ describe("set — public refs (set@name, silent)", () => {
     const inner = `
       C = * { @val *Integer = 0 }
 
-      @writeRead
-        =
+      @writeRead = () -->
         c = C()
         c.val <- 77
         v = c.val
         return result: v as Integer
+      end@writeRead
     `;
     await expectBehavior(
       inner,

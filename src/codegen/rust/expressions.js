@@ -214,6 +214,17 @@ export function rustCellNotifyLines(cell, cellType, childPrefix = null, label = 
   return lines;
 }
 
+// A lambda's value: its expression, or its body's last line, an implicit return or a
+// \`return\` of one value; and the statements before it.
+function lambdaTail(fn) {
+  if (fn.expr) return { tail: fn.expr, rest: [] };
+  const body = fn.body || [];
+  const last = body[body.length - 1];
+  const one = last?.type === 'Return' && last.fields?.length === 1 && last.fields[0].positional ? last.fields[0].expr : undefined;
+  const tail = last?.type === 'ImplicitReturn' ? last.expr : one;
+  return tail === undefined ? { tail: undefined, rest: body } : { tail, rest: body.slice(0, -1) };
+}
+
 // `over` or `reduce` of a function that exits a `catch` around it: a loop, not an
 // iterator closure, so its `break 'label` reaches the catch's labeled block. The
 // list is cloned first, so the body may write the actor's state.
@@ -234,11 +245,11 @@ function genRustLabelExitLoop(expr, typeEnv, eCtx) {
   const head = expr.type === 'OverExpr'
     ? bind(first, '_el', elemOf)
     : `${bind(first, '_a', initType === elemOf ? elemOf : undefined)} ${bind(second, '_el', elemOf)}`;
+  const { tail, rest } = lambdaTail(fn);
+  const hasTail = tail !== undefined && tail.type !== 'LabelInvoke' && tail.type !== 'IfExpr';
   const body = fn.body ?? [{ type: 'ImplicitReturn', expr: fn.expr }];
-  const last = body[body.length - 1];
-  const hasTail = last?.type === 'ImplicitReturn' && last.expr?.type !== 'LabelInvoke' && last.expr?.type !== 'IfExpr';
-  const stmts = (hasTail ? body.slice(0, -1) : body).map(st => genRustCatchBodyStmt(st, typeEnv, '')).join(' ');
-  const value = hasTail ? forceJsonWrap(toJsonValue(genRustExpr(last.expr, typeEnv, eCtx), declaredReturn(fn))) : 'Value::Null';
+  const stmts = (hasTail ? rest : body).map(st => genRustCatchBodyStmt(st, typeEnv, '')).join(' ');
+  const value = hasTail ? forceJsonWrap(toJsonValue(genRustExpr(tail, typeEnv, eCtx), declaredReturn(fn))) : 'Value::Null';
   if (expr.type === 'OverExpr') {
     return `{ let _cv = (${coll}).clone(); match _cv.as_array().cloned() { Some(_arr) => { let mut _out: Vec<Value> = Vec::new(); for _el in _arr { ${head} ${stmts} _out.push(${value}); } Value::Array(_out) } None => Value::Null } }`;
   }
@@ -1466,9 +1477,7 @@ ${subRegLines.join('\n')}
     // An untyped param takes the list's element type, where the list's is known.
     const elemType = (() => { const t = inferType(expr.collection, typeEnv); return isList(t) ? listElement(t) : undefined; })();
     const paramType = (param && envTypeOf(param)) ?? (elemType !== 'Anything' ? elemType : undefined);
-    const implRet = fn.body ? fn.body.find(s => s.type === 'ImplicitReturn') : null;
-    const bodyStmts = fn.body ? fn.body.filter(s => s.type !== 'ImplicitReturn' && s.type !== 'Return') : [];
-    const bodyExpr = implRet ? implRet.expr : fn.expr;
+    const { tail: bodyExpr, rest: bodyStmts } = fn.type === 'Function' ? lambdaTail(fn) : { tail: undefined, rest: [] };
     if (bodyExpr) {
       const retType = declaredReturn(fn);
       // Build body statements for multi-statement fn bodies
@@ -1545,8 +1554,9 @@ ${subRegLines.join('\n')}
     const initType = expr.initial ? inferType(expr.initial, typeEnv) : elemOf;
     const accType = (accParam && envTypeOf(accParam)) ?? (initType === elemOf ? elemOf : undefined);
     const itemType = (itemParam && envTypeOf(itemParam)) ?? elemOf;
-    const implRet = fn.body ? fn.body.find(s => s.type === 'ImplicitReturn') : null;
-    const bodyExpr = implRet ? implRet.expr : fn.expr;
+    const { tail: bodyExpr, rest } = fn.type === 'Function' ? lambdaTail(fn) : { tail: undefined, rest: [] };
+    // Statements before its value: a loop, which runs them.
+    if (bodyExpr !== undefined && rest.length) return genRustLabelExitLoop({ ...expr, fn }, typeEnv, eCtx);
     if (bodyExpr) {
       const innerExpr = genRustExpr(bodyExpr, typeEnv, eCtx);
       const retType = declaredReturn(fn);
@@ -1564,7 +1574,7 @@ ${subRegLines.join('\n')}
         return `{ let _cv = ${coll}; if let Some(_arr) = _cv.as_array() { if _arr.is_empty() { Value::Null } else { _arr[1..].iter().fold(_arr[0].clone(), |_a: Value, _el| { let ${accName}: ${accRustType} = ${accAccess}; let ${itemName}: ${itemRustType} = ${itemAccess}; ${wrapped} }) } } else { Value::Null } }`;
       }
     }
-    return 'Value::Null';
+    throw new Error("rust: a reduce's function has no value to fold");
   }
   if (expr.type === 'DotAccessExpr' && expr.opreAddress) {
     // A sub-service (`Svc.s`) is its address (src/opre.js).

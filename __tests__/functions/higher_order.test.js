@@ -8,79 +8,79 @@ describe('higher-order functions', () => {
   const script = String.raw`
     \ helpers
 
-    double
-      =
+    double = (
       n Integer
-      =
+    ) -->
       return (n * 2)
+    end#double
 
-    triple
-      =
+    triple = (
       n Integer
-      =
+    ) -->
       return (n * 3)
+    end#triple
 
-    constant
-      =
+    constant = (
       n Integer
-      =
+    ) -->
       fn = { n }
       return &fn
+    end#constant
 
     \ public functions
 
-    @literalPos
-      =
-      apply = (n, f) { r Integer = f(n) }
+    @literalPos = () -->
+      apply = (n, f) -> { r Integer = f(n) }
       result Integer = apply(5, (x Integer) ->  x * 2)
       return :result
+    end@literalPos
 
-    @literalNamed
-      =
-      compute = (n: Integer, transform:) { r Integer = transform(n) }
+    @literalNamed = () -->
+      compute = (n: Integer, transform:) -> { r Integer = transform(n) }
       result Integer = compute(n: 3, transform: (x Integer) ->  x + 7)
       return :result
+    end@literalNamed
 
-    @fnRef
-      =
-      apply = (n, f) { r Integer = f(n) }
+    @fnRef = () -->
+      apply = (n, f) -> { r Integer = f(n) }
       result Integer = apply(5, &double)
       return :result
+    end@fnRef
 
-    @fnTypedLocal
-      =
+    @fnTypedLocal = () -->
       fn Function = (x Integer) ->  x + 1
       r Integer = fn(9)
       return :r
+    end@fnTypedLocal
 
-    @fnVarRef
-      =
+    @fnVarRef = () -->
       dbl = (x Integer) ->  x * 2
-      apply = (n, f) { r Integer = f(n) }
+      apply = (n, f) -> { r Integer = f(n) }
       result Integer = apply(5, &dbl)
       return :result
+    end@fnVarRef
 
-    @forwardRef
-      =
-      apply = (n, f) { r Integer = f(n) }
+    @forwardRef = () -->
+      apply = (n, f) -> { r Integer = f(n) }
       result Integer = apply(5, &triple)
       return :result
+    end@forwardRef
 
-    @returnFn
-      =
+    @returnFn = () -->
       getConst = constant(42)
       result Integer = getConst()
       return :result
+    end@returnFn
 
-    @returnFnLambda
-      =
-      factory = (n Integer) {
+    @returnFnLambda = () -->
+      factory = (n Integer) -> {
         inner = { n as Integer }
         &inner
       }
       getConst = factory(42)
       result Integer = getConst()
       return :result
+    end@returnFnLambda
   `;
 
   it('function literal as positional arg', async () => {
@@ -147,29 +147,29 @@ describe('higher-order functions', () => {
 describe('higher-order functions — & enforcement', () => {
   it('bare function name in typed function slot throws', () => {
     expect(() => compileSource(`
-      @go
-        =
-        apply = (n Integer, f (Integer) -> (Integer)) { r Integer = f(n) }
+      @go = () -->
+        apply = (n Integer, f (Integer) -> (Integer)) -> { r Integer = f(n) }
         double = (x Integer) ->  x * 2
         result Integer = apply(5, double)
         return :result
+      end@go
     `)).toThrow(/use &double/);
   });
 
   it('bare function name in Function-typed slot throws', () => {
     expect(() => compileSource(`
-      transform
-        =
+      transform = (
         n Integer
         f Function
-        =
+      ) -->
         return f(n) as Integer
+      end#transform
 
-      @go
-        =
+      @go = () -->
         double = (x Integer) ->  x * 2
         result Integer = transform(5, double)
         return :result
+      end@go
     `)).toThrow(/use &double/);
   });
 
@@ -216,7 +216,7 @@ describe('calling a function value', () => {
 
     calls *Integer = 0
 
-    bump! = (x Integer) {
+    bump! = (x Integer) -> {
       calls <- calls + 1
       return x
     }
@@ -247,18 +247,18 @@ describe('calling a function value', () => {
     }
 
     @param = {
-      h = (k Function) { return r: k(1) }
+      h = (k Function) -> { return r: k(1) }
       :r = h(&top)
       return :r
     }
 
     @blockBody = {
-      f = (x Integer) { x + 1 }
+      f = (x Integer) -> { x + 1 }
       return r: f(1)
     }
 
     @bindingBody = {
-      f = (x Integer) { y = x + 1 }
+      f = (x Integer) -> { y = x + 1 }
       return r: f(1)
     }
 
@@ -351,13 +351,13 @@ describe('calling a function value', () => {
     }
 
     @twoValues = {
-      f = (x Integer) { return x, x }
+      f = (x Integer) -> { return x, x }
       g = &f
       return r: g(1)
     }
 
     @namedValue = {
-      f = (x Integer) { return v: x }
+      f = (x Integer) -> { return v: x }
       g = &f
       return r: g(1)
     }

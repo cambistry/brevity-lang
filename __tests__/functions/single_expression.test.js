@@ -3,40 +3,40 @@ import { expectBehavior } from '../helpers.js';
 describe('single-expression functions — runtime', () => {
   const script = String.raw`
     \ single-expression — fn = (params) -> return_vals
-    @sum
-      =
+    @sum = () -->
       add = (a, b) -> (a + b) as Integer
       result Integer = add(2, 3)
       return :result
+    end@sum
 
-    @greet
-      =
+    @greet = () -->
       echo = (name) -> name as Text
       result Text = echo("Ada")
       return :result
+    end@greet
 
     \ single-expression — fn = (params) ->  side_effect .
     count *Integer = 0
 
-    @test!
-      =
+    @test! = () -->
       fn! = (n) ->  count <- count + n .
       fn!(5)
       fn!(3)
       return :count
+    end@test!
 
     \ single-expression — fn = () -> return_vals (no params)
-    @answer
-      =
+    @answer = () -->
       fn = () -> 42 as Integer
       result Integer = fn()
       return :result
+    end@answer
 
-    @hello
-      =
+    @hello = () -->
       fn = () -> "hello" as Text
       result Text = fn()
       return :result
+    end@hello
 
     \ single-expression — public function forms
     @greet4 = () -> "Hello from Brevity!"

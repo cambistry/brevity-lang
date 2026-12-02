@@ -19,36 +19,36 @@ describe('literal type inference — runtime', () => {
       @nullNamed = () -> value: null
 
     \ literal type inference — function arguments
-      @intArg
-        =
+      @intArg = () -->
         fn = (a) ->  a + 1
         result Integer = fn(10)
         return :result
+      end@intArg
 
-      @strArg
-        =
+      @strArg = () -->
         fn = (s) ->  s
         result Text = fn("world")
         return :result
+      end@strArg
 
-      @boolArg
-        =
+      @boolArg = () -->
         fn = (b) ->  b
         result Boolean = fn(true)
         return :result
+      end@boolArg
 
     \ literal type inference — object fields
-      @intField
-        =
+      @intField = () -->
         s Object = Object(count: 7)
         count: Integer = s
         return :count
+      end@intField
 
-      @strField
-        =
+      @strField = () -->
         s Object = Object(label: "hello")
         label: Text = s
         return :label
+      end@strField
 
     \ literal type inference — explicit annotation coexists
       @explicitInt = { x Integer = 5; return :x }

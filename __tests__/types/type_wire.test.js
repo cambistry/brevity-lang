@@ -34,42 +34,42 @@ const script = String.raw`
   @ranked = () -> result: Ranked(1, turn: 5)
 
   \ Inbound payload reconstruction
-  @get_x = (p: Point) {
+  @get_x = (p: Point) -> {
     x, ... = p
     return result: x
   }
   @get_turn = (g: Game) -> result: (g.turn ?? 0)
   @get_turn_or_99 = (g: Game) -> result: (g.turn ?? 99)
-  @readGame = (g: Game) {
+  @readGame = (g: Game) -> {
     started, ... = g
     return s: started ?? false, t: g.turn ?? 0
   }
 
   \ Outbound argument payload + ty
-  @fwdPoint
-    =
+  @fwdPoint = (
     p: Point
-    =
+  ) -->
     Sink.takePoint(:p)
     return ()
-  @fwdGame
-    =
+  end@fwdPoint
+  @fwdGame = (
     g: Game
-    =
+  ) -->
     Sink.takeGame(:g)
     return ()
-  @fwdMixed
-    =
+  end@fwdGame
+  @fwdMixed = (
     p: Point
-    =
+  ) -->
     Sink.takeMixed(n: 7, :p)
     return ()
+  end@fwdMixed
 
   \ No padding for absent positionals
   @namedOnly = () -> result: Opts(k: 1)
   @oneOfTwo = () -> result: Opts(true, k: 1)
   @none = () -> result: Opts()
-  @readOpts = (o: Opts) {
+  @readOpts = (o: Opts) -> {
     (flag, n) = o
     return f: (flag)?, n: (n)?, k: o.k ?? 0
   }

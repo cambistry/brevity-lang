@@ -5,7 +5,7 @@ config = File("./config.json")
 missing = File("/missing.json")
 last *Text = ""
 
-sub config.read, (t Text | null, v Text | null) { last <- t ?? "" }
+sub config.read, (t Text | null, v Text | null) -> { last <- t ?? "" }
 @last = {
   t Text = last
   return t
@@ -22,8 +22,8 @@ sub config.read, (t Text | null, v Text | null) { last <- t ?? "" }
   text, version = missing.read()
   return text, version
 }
-@put! = (t Text) { config <- t }
-@put_if! = (t Text, v Text) {
+@put! = (t Text) -> { config <- t }
+@put_if! = (t Text, v Text) -> {
   r Text = config.write!(t, if: v)
   return r
 }
@@ -31,7 +31,7 @@ sub config.read, (t Text | null, v Text | null) { last <- t ?? "" }
   :path, :modified = config
   return path, modified
 }
-@through_writer! = (t Text) {
+@through_writer! = (t Text) -> {
   r Text = Writer.write!(text: t)
   return r
 }
@@ -49,7 +49,7 @@ columns = File[Lines]("./columns")
   xs List[Text] = columns.lines
   return xs
 }
-@set_columns! = (xs List[Text]) { columns.lines <- xs }
+@set_columns! = (xs List[Text]) -> { columns.lines <- xs }
 
 @where = () -> config
 @local = {

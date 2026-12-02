@@ -3,35 +3,34 @@ import { expectBehavior } from '../helpers.js';
 describe('conditional return in while — runtime', () => {
   const script = String.raw`
     \ conditional return inside repeat while — public handler
-    @blockGuard
-      =
+    @blockGuard = () -->
       x *Integer = 0
       repeat while x < 100 {
         x <- x + 1
         if (x > 5) { return "early" }
       }
       return "fallthrough"
+    end@blockGuard
 
-    @noTrigger
-      =
+    @noTrigger = () -->
       x *Integer = 0
       repeat while x < 3 {
         x <- x + 1
         if (x > 100) { return "never" }
       }
       return "after-loop"
+    end@noTrigger
 
-    @singleLineGuard
-      =
+    @singleLineGuard = () -->
       x *Integer = 0
       repeat while x < 100 {
         x <- x + 1
         if (x > 4) return "early-sl"
       }
       return "fallthrough"
+    end@singleLineGuard
 
-    @ifElseInWhile
-      =
+    @ifElseInWhile = () -->
       x *Integer = 0
       repeat while x < 100 {
         x <- x + 1
@@ -39,39 +38,39 @@ describe('conditional return in while — runtime', () => {
         else { return "impossible" }
       }
       return "unreachable"
+    end@ifElseInWhile
 
     \ conditional return inside repeat until — public handler
-    @blockGuard2
-      =
+    @blockGuard2 = () -->
       x *Integer = 0
       repeat until x >= 100 {
         x <- x + 1
         if (x > 7) { return "early" }
       }
       return "fallthrough"
+    end@blockGuard2
 
-    @noTrigger2
-      =
+    @noTrigger2 = () -->
       x *Integer = 0
       repeat until x >= 3 {
         x <- x + 1
         if (x > 100) { return "never" }
       }
       return "after-loop"
+    end@noTrigger2
 
-    @singleLine
-      =
+    @singleLine = () -->
       x *Integer = 0
       repeat until x >= 100 {
         x <- x + 1
         if (x > 6) return "sl-early"
       }
       return "fallthrough"
+    end@singleLine
 
     \ conditional return inside repeat while — lambda
-    @check
-      =
-      fn = (limit Integer) {
+    @check = () -->
+      fn = (limit Integer) -> {
         x *Integer = 0
         repeat while x < limit {
           x <- x + 1
@@ -82,10 +81,10 @@ describe('conditional return in while — runtime', () => {
       hit Text = fn(10)
       miss Text = fn(2)
       return :hit, :miss
+    end@check
 
-    @checkSingleLine
-      =
-      fn = (limit Integer) {
+    @checkSingleLine = () -->
+      fn = (limit Integer) -> {
         x *Integer = 0
         repeat while x < limit {
           x <- x + 1
@@ -96,49 +95,50 @@ describe('conditional return in while — runtime', () => {
       hit Text = fn(10)
       miss Text = fn(2)
       return :hit, :miss
+    end@checkSingleLine
 
     \ conditional return inside repeat while — lineal
-    @hitTest
-      =
+    @hitTest = () -->
       result Text = scan(10)
       return :result
+    end@hitTest
 
-    @missTest
-      =
+    @missTest = () -->
       result Text = scan(2)
       return :result
+    end@missTest
 
-    @untilHit
-      =
+    @untilHit = () -->
       result Text = scanUntil(10)
       return :result
+    end@untilHit
 
-    @untilMiss
-      =
+    @untilMiss = () -->
       result Text = scanUntil(2)
       return :result
+    end@untilMiss
 
-    scan
-      =
+    scan = (
       limit Integer
-      =
+    ) -->
       x *Integer = 0
       repeat while x < limit {
         x <- x + 1
         if (x > 3) { return "found" }
       }
       return "none"
+    end#scan
 
-    scanUntil
-      =
+    scanUntil = (
       limit Integer
-      =
+    ) -->
       x *Integer = 0
       repeat until x >= limit {
         x <- x + 1
         if (x > 4) { return "found" }
       }
       return "none"
+    end#scanUntil
   `;
 
   // ═══════════════════════════════════════════════════════════════════════════════

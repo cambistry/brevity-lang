@@ -22,30 +22,30 @@ describe('type coercion — runtime', () => {
 
     \ type coercion — declared in the header
 
-    @counterInt
-      =
+    @counterInt = () -->
       n Integer = Counter
       return n as Integer
+    end@counterInt
 
-    @storeInt
-      =
+    @storeInt = () -->
       n Integer = Store
       return n as Integer
+    end@storeInt
 
-    @storeText
-      =
+    @storeText = () -->
       t Text = Store
       return t as Text
+    end@storeText
 
-    @serviceInt
-      =
+    @serviceInt = () -->
       n Integer = Service()
       return n as Integer
+    end@serviceInt
 
-    @serviceText
-      =
+    @serviceText = () -->
       t Text = Service()
       return t as Text
+    end@serviceText
 
     \ as — values in this file
     Answer = * {
@@ -56,11 +56,11 @@ describe('type coercion — runtime', () => {
       @ping = () -> pong: "ok"
     }
 
-    Liar = *(v Anything) {
+    Liar = *(v Anything) -> {
       as Integer = () -> v
     }
 
-    mixed = (b Boolean) {
+    mixed = (b Boolean) -> {
       if b { return 1 }
       return "x"
     }
@@ -86,22 +86,22 @@ describe('type coercion — runtime', () => {
       return r: x + 1
     }
 
-    @paramBound = (v Integer | Text) {
+    @paramBound = (v Integer | Text) -> {
       x Integer = v as Integer
       return r: x + 1
     }
-    @paramReturned = (v Integer | Text) {
+    @paramReturned = (v Integer | Text) -> {
       return v as Integer
     }
-    @paramUnion = (v Integer | Text | Boolean) {
+    @paramUnion = (v Integer | Text | Boolean) -> {
       x Integer | Text = v as Integer | Text
       return r: "ok"
     }
-    @paramTyped = (v Integer) {
+    @paramTyped = (v Integer) -> {
       return r: v + 1
     }
 
-    @callBound = (b Boolean) {
+    @callBound = (b Boolean) -> {
       x Integer = mixed(b) as Integer
       return r: x + 1
     }
@@ -578,30 +578,30 @@ describe('type coercion — documents supplied through options.remotes', () => {
     use Store = "/services/store"
     use Service = "./service"
 
-    @counterInt
-      =
+    @counterInt = () -->
       n Integer = Counter
       return n as Integer
+    end@counterInt
 
-    @storeInt
-      =
+    @storeInt = () -->
       n Integer = Store
       return n as Integer
+    end@storeInt
 
-    @storeText
-      =
+    @storeText = () -->
       t Text = Store
       return t as Text
+    end@storeText
 
-    @serviceInt
-      =
+    @serviceInt = () -->
       n Integer = Service()
       return n as Integer
+    end@serviceInt
 
-    @serviceText
-      =
+    @serviceText = () -->
       t Text = Service()
       return t as Text
+    end@serviceText
   `;
   const remotes = [
     { path: '/services/counter', service: {
@@ -676,10 +676,10 @@ describe('type coercion — class ref constructed at the top level', () => {
 
       s = Service()
 
-      @asInt
-        =
+      @asInt = () -->
         n Integer = s
         return n as Integer
+      end@asInt
     `, { expects: [{ output: expect.objectContaining({ op: '$new', to: './service' }) }] });
     await expectActorBehavior(actor,
       { input: { id: '1', re: ['#<Service/1>'], 'ty': ['./service'], from: './service' } },
@@ -696,10 +696,10 @@ describe('type coercion — class ref constructed at the top level', () => {
 
       s = Service()
 
-      @asInt
-        =
+      @asInt = () -->
         n Integer = s
         return n as Integer
+      end@asInt
     `, {
       compileOptions: { remotes: [{ path: './service', params: '()', service: { public: { 'ping.': [{ writes: true }], $as: [{ re: ['Integer'], writes: false }] } } }] },
       expects: [{ output: expect.objectContaining({ op: '$new', to: './service' }) }],
@@ -720,10 +720,10 @@ describe('type coercion — compile errors when the document lacks the as type',
       use Counter = "/services/counter" as {
         get () -> (count: Integer)
       }
-      @readInt
-        =
+      @readInt = () -->
         n Integer = Counter
         return n as Integer
+      end@readInt
     `)).toThrow();
   });
 
@@ -732,30 +732,30 @@ describe('type coercion — compile errors when the document lacks the as type',
       use Service = "./service" as *() -> {
         ping. () => .
       }
-      @asInt
-        =
+      @asInt = () -->
         n Integer = Service()
         return n as Integer
+      end@asInt
     `)).toThrow();
   });
 
   it('service ref, through options.remotes', () => {
     expect(() => compileSource(`
       use Counter = "/services/counter"
-      @readInt
-        =
+      @readInt = () -->
         n Integer = Counter
         return n as Integer
+      end@readInt
     `, { remotes: [{ path: '/services/counter', service: { public: { get: [{ re: [{ count: 'Integer' }], writes: false }] } } }] })).toThrow();
   });
 
   it('class ref, through options.remotes', () => {
     expect(() => compileSource(`
       use Service = "./service"
-      @asInt
-        =
+      @asInt = () -->
         n Integer = Service()
         return n as Integer
+      end@asInt
     `, { remotes: [{ path: './service', params: '()', service: { public: { 'ping.': [{ writes: true }] } } }] })).toThrow();
   });
 });
@@ -768,15 +768,15 @@ describe('type coercion — compile errors when the document lacks the as type',
 // coerces, then defaults; `(a as T)` is a value anywhere; `d ?? a as T` coerces `a`.
 describe('as — then ??', () => {
   const script = `
-    @bare = (a Anything, d Text) {
+    @bare = (a Anything, d Text) -> {
       x Text = a as Text? ?? d
       return x
     }
-    @grouped = (a Anything, d Text) {
+    @grouped = (a Anything, d Text) -> {
       x Text = (a as Text?) ?? d
       return x
     }
-    @right = (t Text?, a Anything) {
+    @right = (t Text?, a Anything) -> {
       x Text = t ?? a as Text
       return x
     }
@@ -811,7 +811,7 @@ describe('as — then ??', () => {
 
   it('groups as written: the operand before ?? is the one coerced', () => {
     const { ast } = extract(`
-      @f = (a Anything, b Integer, d Integer) {
+      @f = (a Anything, b Integer, d Integer) -> {
         x Integer = a + b as Integer? ?? d
         return x
       }

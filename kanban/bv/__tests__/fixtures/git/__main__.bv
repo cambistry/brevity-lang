@@ -1,6 +1,6 @@
 use Git = "../../../git"
 
-@run! = (dir: Text, args: List[Text]) {
+@run! = (dir: Text, args: List[Text]) -> {
   :code, :out, :err = Git.run!(:dir, :args)
   return code, out, err
 }

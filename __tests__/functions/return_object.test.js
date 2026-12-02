@@ -7,21 +7,21 @@ import { expectBehavior } from '../helpers.js';
 
 describe('returning an Object spreads its fields', () => {
   const script = `
-    g = (n Integer) { return x: n }
-    f = (n Integer) { r Object = g(n); return r }
-    fi = (n Integer) { r Object = g(n); r }
+    g = (n Integer) -> { return x: n }
+    f = (n Integer) -> { r Object = g(n); return r }
+    fi = (n Integer) -> { r Object = g(n); r }
 
     @testReturn = { :x Integer = f(1); return result: x }
 
     @testImplicit = { :x Integer = fi(2); return result: x }
 
     @testLambda = {
-      fl = () { r Object = g(3); r }
+      fl = () -> { r Object = g(3); r }
       :x Integer = fl()
       return result: x
     }
 
-    fp = (r Object) { r }
+    fp = (r Object) -> { r }
     @testParam = {
       t Object = fp(Object(4, 5))
       return t

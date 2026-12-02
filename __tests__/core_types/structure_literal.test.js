@@ -8,67 +8,67 @@ describe('RHS object literal', () => {
   const script = String.raw`
     \ positional
 
-    @posTwo
-      =
+    @posTwo = () -->
       a Integer = 10
       b Integer = 20
       s = a, b
       return ...s
+    end@posTwo
 
-    @posThree
-      =
+    @posThree = () -->
       a Integer = 1
       b Integer = 2
       c Integer = 3
       s = a, b, c
       return ...s
+    end@posThree
 
-    @posTyped
-      =
+    @posTyped = () -->
       a Integer = 7
       b Integer = 8
       s = a, b
       return ...s
+    end@posTyped
 
     \ named
 
-    @namedSigil
-      =
+    @namedSigil = () -->
       a Integer = 11
       b Integer = 22
       s = :a, :b
       return ...s
+    end@namedSigil
 
-    @namedKeyValue
-      =
+    @namedKeyValue = () -->
       s = x: 5, y: 10
       return ...s
+    end@namedKeyValue
 
     \ mixed
 
-    @mixedSigil
-      =
+    @mixedSigil = () -->
       a Integer = 1
       b Integer = 2
       c Integer = 30
       d Integer = 40
       s = a, b, :c, :d
       return ...s
+    end@mixedSigil
 
-    @mixedLiteral
-      =
+    @mixedLiteral = () -->
       s = 1, 2, x: "val"
       return ...s
+    end@mixedLiteral
 
     \ destructure roundtrip
 
-    @roundtrip
-      =
+    @roundtrip = () -->
       x Integer = 5
       y Integer = 6
       s = x, y
       a, b = s
       return sum: (a + b) as Integer
+    end@roundtrip
   `;
 
   it('s = a, b — 2-positional object', async () => {
@@ -272,20 +272,20 @@ describe('an Object in parens on a bind', () => {
 
 describe('Object coercion + named-field destructure', () => {
   const script = `
-    @coerceInt
-      =
+    @coerceInt = () -->
       s Object = 42 as Integer
       return ...s
+    end@coerceInt
 
-    @coerceText
-      =
+    @coerceText = () -->
       s Object = "hello" as Text
       return ...s
+    end@coerceText
 
-    @namedFieldOk
-      =
+    @namedFieldOk = () -->
       :a, :b = Object(a: 1, b: 2)
       return sum: (a + b) as Integer
+    end@namedFieldOk
   `;
 
   it('s Object = 42 as Integer wraps in 1-arity object', async () => {
@@ -317,46 +317,46 @@ describe('Object coercion + named-field destructure', () => {
 describe('Object — compile-time checks', () => {
   it('a = Object(x, y) — 2-arity assign to plain var throws', () => {
     expect(() => compileSource(`
-      @test
-        =
+      @test = () -->
         a = Object(1, 2)
         return result: a
+      end@test
     `)).toThrow(/Cannot assign 2-arity Object/);
   });
 
   it('a = Object(x, y, z) — 3-arity assign to plain var throws', () => {
     expect(() => compileSource(`
-      @test
-        =
+      @test = () -->
         a = Object(1, 2, 3)
         return result: a
+      end@test
     `)).toThrow(/Cannot assign 3-arity Object/);
   });
 
   it('a Type = Object(x as Type) — single positional is OK', () => {
     expect(() => compileSource(`
-      @test
-        =
+      @test = () -->
         a Integer = Object(42)
         return result: a
+      end@test
     `)).not.toThrow();
   });
 
   it('(:a, :b) = Object(a: 1) — missing field b throws', () => {
     expect(() => compileSource(`
-      @test
-        =
+      @test = () -->
         :a, :b = Object(a: 1)
         return result: a
+      end@test
     `)).toThrow(/Field 'b' not found in Object literal/);
   });
 
   it('(:a) = Object(a: 1, b: 2) — under-destructuring is OK', () => {
     expect(() => compileSource(`
-      @test
-        =
+      @test = () -->
         :a = Object(a: 1, b: 2)
         return result: a
+      end@test
     `)).not.toThrow();
   });
 });

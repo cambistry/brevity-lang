@@ -2,19 +2,19 @@ import { expectBehavior } from '../helpers.js';
 
 describe('null literal', () => {
   const script = `
-      @nullVar
-        =
+      @nullVar = () -->
         x Integer | null = null
         return result: x
+      end@nullVar
 
-      @nonNullVar
-        =
+      @nonNullVar = () -->
         x Integer | null = 42
         return result: x
+      end@nonNullVar
 
-      @nullDirect
-        =
+      @nullDirect = () -->
         return result: null
+      end@nullDirect
   `;
 
   it('null assigned to Integer | null var → result is null', async () => {

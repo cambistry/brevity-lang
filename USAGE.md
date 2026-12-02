@@ -45,7 +45,7 @@ included; the host binds them all at load:
 use DB = "/services/db" as { lookup (key: Text) -> (value: Text) }
 use Cache = "/services/cache" as { get (key: Text) -> (value: Text) }
 
-@fetch = (key: Text) {
+@fetch = (key: Text) -> {
   :value Text = DB.lookup(:key)
   return :value
 }
@@ -85,7 +85,7 @@ scopes (functions, constructor blocks, nested actors), where the statement
 doesn't:
 
 ```
-@fetch = (key: Text) {
+@fetch = (key: Text) -> {
   db = use("/services/db") as { lookup (key: Text) -> (value: Text) }
   :value Text = db.lookup(:key)
   return :value
@@ -106,7 +106,7 @@ or assigning the same name again in that scope is an error. One source used in
 several scopes is one entry and one address.
 
 ```
-@fetch = (key: Text) {
+@fetch = (key: Text) -> {
   use DB = "/services/db" as { lookup (key: Text) -> (value: Text) }
   :value Text = DB.lookup(:key)
   return :value

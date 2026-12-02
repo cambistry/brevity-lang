@@ -69,7 +69,7 @@ describe('service document — entry forms', () => {
   });
 
   it('constructor: the -> before *{ is optional on input', () => {
-    const p = parseInterface('{ Box *(Integer) { get () -> (Integer) } }');
+    const p = parseInterface('{ Box *(Integer) -> { get () -> (Integer) } }');
     expect(p.__types.Box.functions.map(f => f.name)).toEqual(['get']);
   });
 
@@ -206,7 +206,7 @@ describe('service document — invalid forms are rejected', () => {
 describe('service document — emitted form', () => {
   it('constructor with no members emits -> *{}', () => {
     const { interface: iface } = extract(`
-      @Empty = *(x: Integer) {}
+      @Empty = *(x: Integer) -> {}
     `);
     expect(iface.service).toEqual({
       ':Empty': {
@@ -218,7 +218,7 @@ describe('service document — emitted form', () => {
 
   it('overloads emit one line each', () => {
     const { interface: iface } = extract(`
-      @notify. = (msg: Integer) {}
+      @notify. = (msg: Integer) -> {}
       @notify = (msg: Text) -> ack: "ok"
     `);
     expect(iface.service).toEqual({
@@ -233,7 +233,7 @@ describe('service document — emitted form', () => {
     const { interface: iface } = extract(`
       type Point(Integer, Integer)
       @val *Integer = 0
-      @Counter = *(start: Integer) {
+      @Counter = *(start: Integer) -> {
         @get = () -> value: start as Integer
       }
       @add = (a: Integer, b: Integer) -> sum: (a + b) as Integer
@@ -268,7 +268,7 @@ describe('service document — emitted form', () => {
 
   it('a class\'s public cells emit as cells, and its published params as props', () => {
     const { interface: iface } = extract(`
-      @Box = *(@start Integer) {
+      @Box = *(@start Integer) -> {
         @slot *Integer = 0
         @names *List[Text] = []
         @get = () -> value: start as Integer
@@ -313,7 +313,7 @@ describe('props and cells — validation', () => {
   it('a prop cannot be subscribed to', () => {
     expect(() => compile(extract(`
       use Remote = "./remote" as { count Integer }
-      @go. = { sub Remote.count, (v) { . } }
+      @go. = { sub Remote.count, (v) -> { . } }
     `).ast))
       .toThrow(/'Remote.count' is a prop, not an address, so it can't be subscribed to \(a live read-only member is a cell: 'count &Integer'\)/);
   });
@@ -329,7 +329,7 @@ describe('props and cells — validation', () => {
   it('a & cell can be read and subscribed to', () => {
     expect(() => compile(extract(`
       use Remote = "./remote" as { count &Integer }
-      @go. = { sub Remote.count, (v) { . } }
+      @go. = { sub Remote.count, (v) -> { . } }
     `).ast)).not.toThrow();
     expect(() => compile(extract(`
       use Remote = "./remote" as { count &Integer }
@@ -352,7 +352,7 @@ describe('props and cells — validation', () => {
     `).ast)).not.toThrow();
     expect(() => compile(extract(`
       use Remote = "./remote" as { count *Integer }
-      @go. = { sub Remote.count, (v) { . } }
+      @go. = { sub Remote.count, (v) -> { . } }
     `).ast)).not.toThrow();
     expect(() => compile(extract(`
       use Remote = "./remote" as { count *Integer }
@@ -367,7 +367,7 @@ describe('props and cells — validation', () => {
     `).ast)).not.toThrow();
     expect(() => compile(extract(`
       use Remote = "./remote" as { set label (Text) }
-      @go. = { sub Remote.label, (v) { . } }
+      @go. = { sub Remote.label, (v) -> { . } }
     `).ast))
       .toThrow(/'Remote.label' is a write-only cell, so it can't be subscribed to/);
   });
@@ -487,9 +487,9 @@ Coerced = Thing as *(a: Integer) -> { get () -> (value: Integer) }
 describe('file-level params — function-typed', () => {
   it('named: cb: (s: Integer) => .', () => {
     const { ast } = extract(`
-      *
+      *(
         cb: (s: Integer) => .
-      *
+      ) -->
       @go. = { cb(s: 1) }
     `);
     expect(ast.dependencies).toEqual([
@@ -499,9 +499,9 @@ describe('file-level params — function-typed', () => {
 
   it('positional: cb (s: Integer) => .', () => {
     const { ast } = extract(`
-      *
+      *(
         cb (s: Integer) => .
-      *
+      ) -->
       @go. = { cb(s: 1) }
     `);
     expect(ast.dependencies).toEqual([

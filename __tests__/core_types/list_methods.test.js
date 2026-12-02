@@ -73,23 +73,23 @@ describe('List methods', () => {
       \ List.concat — variadic
       @three = () -> result: List.concat([1,2], [3,4], [5,6])
       @four  = () -> result: List.concat([1], [2], [3], [4])
-      @withEmpty
-        =
+      @withEmpty = () -->
         empty List[Integer] = []
         return result: List.concat([1,2], empty, [3,4])
-      @bang3
-        =
+      end@withEmpty
+      @bang3 = () -->
         ns *List[Integer] = [1,2]
         ns.concat!([3,4], [5,6])
         return result: ns
+      end@bang3
 
       \ + operator on Lists
       @plus = () -> result: [1,2] + [3,4]
-      @plusRef
-        =
+      @plusRef = () -->
         a List[Integer] = [1, 2]
         b List[Integer] = [3, 4]
         return result: a + b
+      end@plusRef
       @plusChain = () -> result: [1] + [2] + [3]
 
       \ List.flatten / List.unique / List.sort
@@ -105,17 +105,17 @@ describe('List methods', () => {
       @joinSingle = () -> result: List.join(["only"], "-")
 
       \ List equality semantics — _bv_eq
-      @containsDecimal
-        =
+      @containsDecimal = () -->
         x Decimal = 1.00
         nums List[Decimal] = [1.0, 2.0]
         return result: List.contains(nums, x)
+      end@containsDecimal
 
-      @nestedListContains
-        =
+      @nestedListContains = () -->
         target List[Integer] = [1, 2]
         nested List[List[Integer]] = [[1,2], [3,4]]
         return result: List.contains(nested, target)
+      end@nestedListContains
   `;
 
   // ═══════════════════════════════════════════════════════════════════════════════

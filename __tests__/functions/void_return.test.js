@@ -5,26 +5,25 @@ describe('void return — runtime', () => {
     \ void return — public functions, empty body {}
     \ delimited inline
 
-    @inlineEmpty = () { }
+    @inlineEmpty = () -> { }
 
-    \ lineal header, delimited body
+    \ lineal, empty body
 
-    @linealHeaderEmpty
-      =
-      { }
+    @linealHeaderEmpty = () -->
+    end@linealHeaderEmpty
 
     \ void return — public functions, () as tail value
     \ delimited body, implicit () tail
 
-    @delimImplicit = () { () }
+    @delimImplicit = () -> { () }
 
     \ delimited body, explicit -> () with space
 
-    @delimExplicit = () { return () }
+    @delimExplicit = () -> { return () }
 
     \ delimited body, explicit ->() no space
 
-    @delimTight = () { return () }
+    @delimTight = () -> { return () }
 
     \ single-line inline -> ()
 
@@ -32,28 +31,28 @@ describe('void return — runtime', () => {
 
     \ lineal body, implicit () tail
 
-    @linealImplicit
-      =
+    @linealImplicit = () -->
       ()
+    end@linealImplicit
 
     \ lineal body, explicit -> ()
 
-    @linealExplicit
-      =
+    @linealExplicit = () -->
       return ()
+    end@linealExplicit
 
     \ lineal body, ->() tight
 
-    @linealTight
-      =
+    @linealTight = () -->
       return ()
+    end@linealTight
 
     \ void return — private functions, empty body {}
-    @callEmptyLambda
-      =
-      fn = () { }
+    @callEmptyLambda = () -->
+      fn = () -> { }
       fn()
       return ack: "ok"
+    end@callEmptyLambda
   `;
 
   // ═══════════════════════════════════════════════════════════════════════════════
@@ -71,7 +70,7 @@ describe('void return — runtime', () => {
     );
   });
 
-  it('void return — public functions, empty body {} — lineal header, empty {} body replies re: []', async () => {
+  it('void return — public functions, empty body — an empty lineal body replies re: []', async () => {
     await expectBehavior(script,
       { input: { id: '2', op: 'linealHeaderEmpty', from: 'c' } },
       { output: expect.objectContaining({ id: '2', re: [], to: 'c' }) },
@@ -144,54 +143,54 @@ describe('void return — runtime', () => {
 describe('void return — private functions, () as tail value', () => {
   // Inline (lambda) forms — lambdas declared inside the handler body.
   const lambdaScript = `
-    @callDelimImplicit
-      =
-      fn = () { () }
+    @callDelimImplicit = () -->
+      fn = () -> { () }
       fn()
       return ack: "ok"
+    end@callDelimImplicit
 
-    @callDelimExplicit
-      =
-      fn = () { return () }
+    @callDelimExplicit = () -->
+      fn = () -> { return () }
       fn()
       return ack: "ok"
+    end@callDelimExplicit
 
-    @callInlineArrow
-      =
+    @callInlineArrow = () -->
       fn = () -> ()
       fn()
       return ack: "ok"
+    end@callInlineArrow
   `;
 
   // Lineal-form private functions are declared at top level (not nested inside
   // a handler — that would promote them to top level and conflict).
   const linealScript = `
-    voidImplicit
-      =
+    voidImplicit = () -->
       ()
+    end#voidImplicit
 
-    voidExplicit
-      =
+    voidExplicit = () -->
       return ()
+    end#voidExplicit
 
-    voidTight
-      =
+    voidTight = () -->
       return ()
+    end#voidTight
 
-    @callLinealImplicit
-      =
+    @callLinealImplicit = () -->
       voidImplicit()
       return ack: "ok"
+    end@callLinealImplicit
 
-    @callLinealExplicit
-      =
+    @callLinealExplicit = () -->
       voidExplicit()
       return ack: "ok"
+    end@callLinealExplicit
 
-    @callLinealTight
-      =
+    @callLinealTight = () -->
       voidTight()
       return ack: "ok"
+    end@callLinealTight
   `;
 
   it('lambda { () } — implicit tail', async () => {
@@ -244,51 +243,51 @@ describe('void return — private functions, () as tail value', () => {
 describe('void return — compile errors', () => {
   it('cannot bind result of empty-body lambda to a typed name', () => {
     expect(() => compileSource(`
-      @test
-        =
-        fn = () { }
+      @test = () -->
+        fn = () -> { }
         x Integer = fn()
         return :x
+      end@test
     `)).toThrow(/cannot.*bind|unassignable|\(\)/i);
   });
 
   it('cannot bind result of -> () lambda', () => {
     expect(() => compileSource(`
-      @test
-        =
+      @test = () -->
         fn = () -> ()
         x = fn()
         return :x
+      end@test
     `)).toThrow(/cannot.*bind|unassignable|\(\)/i);
   });
 
   it('cannot use () as an argument to another function', () => {
     expect(() => compileSource(`
-      @test
-        =
+      @test = () -->
         fn = () -> ()
         double = (n) -> n * 2
         result Integer = double(fn())
         return :result
+      end@test
     `)).toThrow(/cannot.*use|unassignable|\(\)/i);
   });
 
   it('cannot use () in an arithmetic expression', () => {
     expect(() => compileSource(`
-      @test
-        =
+      @test = () -->
         fn = () -> ()
         x Integer = 1 + fn()
         return :x
+      end@test
     `)).toThrow(/cannot.*use|unassignable|\(\)/i);
   });
 
   it('cannot use () as a reply field value', () => {
     expect(() => compileSource(`
-      @test
-        =
+      @test = () -->
         fn = () -> ()
         return result: fn()
+      end@test
     `)).toThrow(/cannot.*use|unassignable|\(\)/i);
   });
 });
@@ -303,37 +302,37 @@ describe('void return — compile errors', () => {
 describe('void return — `()` literal is non-assignable', () => {
   it('cannot bind `()` literal to a name', () => {
     expect(() => compileSource(`
-      @test
-        =
+      @test = () -->
         x = ()
         return :x
+      end@test
     `)).toThrow(/unexpected.*expression|unassignable|\(\)/i);
   });
 
   it('cannot use `()` literal as a function argument', () => {
     expect(() => compileSource(`
       noop = (a) -> a
-      @test
-        =
+      @test = () -->
         result = noop(())
         return :result
+      end@test
     `)).toThrow(/unexpected.*expression|unassignable|\(\)/i);
   });
 
   it('cannot use `()` literal in an arithmetic expression', () => {
     expect(() => compileSource(`
-      @test
-        =
+      @test = () -->
         x Integer = 1 + ()
         return :x
+      end@test
     `)).toThrow(/unexpected.*expression|unassignable|\(\)/i);
   });
 
   it('cannot use `()` literal as a reply field value', () => {
     expect(() => compileSource(`
-      @test
-        =
+      @test = () -->
         return result: ()
+      end@test
     `)).toThrow(/unexpected.*expression|unassignable|\(\)/i);
   });
 });

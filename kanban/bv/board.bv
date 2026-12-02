@@ -17,28 +17,28 @@ columns *List[Column] = []
 arrange! = {
   specs List[Text] = Lists.columns()
   statuses List[Text] = Lists.statuses()
-  known List[Column] = List.map(specs) (spec) {
+  known List[Column] = List.map(specs) (spec) -> {
     slug Text = Text.before(spec, " ")
     rest Text = Text.trim(Text.after(spec, " "))
     name Text = if rest == "" { slug } else { rest }
     Column(slug: slug, name: name, cards: [])
   }
-  slugs List[Text] = List.map(known) (c) { c.slug }
-  extra List[Text] = List.sort(List.filter(statuses) (s) { not List.contains(slugs, s) })
-  others List[Column] = List.map(extra) (s) { Column(slug: s, name: "?#{s}", cards: []) }
+  slugs List[Text] = List.map(known) (c) -> { c.slug }
+  extra List[Text] = List.sort(List.filter(statuses) (s) -> { not List.contains(slugs, s) })
+  others List[Column] = List.map(extra) (s) -> { Column(slug: s, name: "?#{s}", cards: []) }
   all List[Column] = List.concat(known, others)
   seen *List[Text] = []
-  placed List[Column] = List.map(all) (c Column) {
+  placed List[Column] = List.map(all) (c Column) -> {
     slug Text = c.slug
     name Text = c.name
     listed List[Text] = Lists.cards(slug)
-    mine List[Text] = List.filter(List.unique(listed)) (card) { not List.contains(seen, card) }
+    mine List[Text] = List.filter(List.unique(listed)) (card) -> { not List.contains(seen, card) }
     seen <- List.concat(seen, mine)
     Column(slug: slug, name: name, cards: mine)
   }
   filed List[Text] = seen
   newest List[Text] = Tickets.newest()
-  unfiled List[Text] = List.filter(newest) (t) { not List.contains(filed, t) }
+  unfiled List[Text] = List.filter(newest) (t) -> { not List.contains(filed, t) }
   columns <- if unfiled == [] { placed } else { List.append(placed, Column(slug: "(unfiled)", name: "(unfiled)", cards: unfiled)) }
   @changes <- @changes + 1
 }
@@ -50,18 +50,18 @@ arrange! = {
 }
 
 \ A card out of every column.
-@remove! = (card Text) {
+@remove! = (card Text) -> {
   Lists.remove!(card)
   arrange!()
 }
 
 \ Moves a card to a column, at a row of it.
-@place! = (card Text, to Text, at Integer) {
+@place! = (card Text, to Text, at Integer) -> {
   Lists.place!(card, to, at)
   arrange!()
 }
 
 \ Kept current: arranged as each list and ticket is read, and again as one changes, on disk or
 \ through here.
-sub Lists.changes, (n Integer) { arrange!() }
-sub Tickets.changes, (n Integer) { arrange!() }
+sub Lists.changes, (n Integer) -> { arrange!() }
+sub Tickets.changes, (n Integer) -> { arrange!() }

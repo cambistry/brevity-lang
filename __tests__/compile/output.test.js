@@ -21,12 +21,12 @@ describe('extract', () => {
 
   it('returns an interface document with function signatures', () => {
     const source = `
-      @do_this
-        =
+      @do_this = (
         a Text
         b: Integer
-        =
+      ) -->
         return (output: value as Boolean)
+      end@do_this
     `;
 
     const { interface: iface } = extract(source);

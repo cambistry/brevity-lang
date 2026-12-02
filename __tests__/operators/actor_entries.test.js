@@ -10,7 +10,7 @@ describe('an actor\'s entries on the wire', () => {
   const script = `
     @log *List[Text] = []
     @[key Text] = { return "#{key}!" }
-    set @[key Text] = (v Text) { @log <- List.append(@log, "#{key}=#{v}") }
+    set @[key Text] = (v Text) -> { @log <- List.append(@log, "#{key}=#{v}") }
     [key Text] = { return "p#{key}" }
     #[key Text] = { return "q#{key}" }
   `;
@@ -59,7 +59,7 @@ const made = String.raw`
     C = *{
       @log *List[Text] = []
       @[key Text] = { return "#{key}!" }
-      set @[key Text] = (v Text) { @log <- List.append(@log, "#{key}=#{v}") }
+      set @[key Text] = (v Text) -> { @log <- List.append(@log, "#{key}=#{v}") }
       @written = {
         l List[Text] = @log
         return l
@@ -74,41 +74,41 @@ const made = String.raw`
     }
 
     \ From the actor that made it.
-    @read = (k Text) {
+    @read = (k Text) -> {
       v Text = c[k]
       return v
     }
-    @write! = (k Text, v Text) { c[k] <- v }
-    @grantWrite! = (k Text, v Text) {
-      put! = (x *Text) { x <- "#{x}+#{v}" }
+    @write! = (k Text, v Text) -> { c[k] <- v }
+    @grantWrite! = (k Text, v Text) -> {
+      put! = (x *Text) -> { x <- "#{x}+#{v}" }
       put!(*c[k])
     }
-    @grantRead = (k Text) {
+    @grantRead = (k Text) -> {
       get = (x &Text) -> "<#{x}>"
       r Text = get(&c[k])
       return r
     }
 
     \ Granted to a function.
-    @put! = (x *Text, v Text) { x <- "#{x}+#{v}" }
+    @put! = (x *Text, v Text) -> { x <- "#{x}+#{v}" }
     look = (x &Text) -> "<#{x}>"
-    dots! = (x *Text, n Integer) {
+    dots! = (x *Text, n Integer) -> {
       if (n > 0) {
         x <- "."
         dots!(*x, n - 1)
       }
     }
-    bump! = (x *Integer) { x <- x + 1 }
-    @toMethod! = (k Text) { @put!(*c[k], "m") }
-    @toFile = (k Text) {
+    bump! = (x *Integer) -> { x <- x + 1 }
+    @toMethod! = (k Text) -> { @put!(*c[k], "m") }
+    @toFile = (k Text) -> {
       r Text = look(&c[k])
       return r
     }
-    @passedOn! = (k Text) {
-      relay! = (x *Text) { @put!(*x, "p") }
+    @passedOn! = (k Text) -> {
+      relay! = (x *Text) -> { @put!(*x, "p") }
       relay!(*c[k])
     }
-    @recursive! = (k Text) { dots!(*c[k], 2) }
+    @recursive! = (k Text) -> { dots!(*c[k], 2) }
     @ownCell! = {
       bump!(*hits)
       bump!(*hits)
@@ -117,7 +117,7 @@ const made = String.raw`
     }
 
     \ Granted to another file.
-    @go! = (k Text) { Svc.put!(*c[k], "v") }
+    @go! = (k Text) -> { Svc.put!(*c[k], "v") }
 `;
 
 // \`c[k]\` on an actor this one made reads the entry through its \`@[key]\`, and
@@ -211,7 +211,7 @@ describe('an actor\'s entry granted to a function', () => {
 // the function reads and writes there. The other side is played by the test.
 describe('an actor\'s entry granted from another file', () => {
   const script = `
-    @put! = (x *Text, v Text) { x <- "#{x}+#{v}" }
+    @put! = (x *Text, v Text) -> { x <- "#{x}+#{v}" }
     @look = (x &Text) -> "<#{x}>"
   `;
 
@@ -305,7 +305,7 @@ describe('an actor\'s entries — compile errors', () => {
       bag *Bag = Bag(["a"])
       seen *Text = ""
       @go! = {
-        sub bag[0], (v Text) { seen <- v }
+        sub bag[0], (v Text) -> { seen <- v }
       }
     `)).toThrow("'sub bag[…]': only an actor's entry is subscribed to");
   });
@@ -328,11 +328,11 @@ describe('an actor\'s entries — compile errors', () => {
     expect(() => compileSource(`
       C = *{
         @[key Text] = { return "x" }
-        set @[key Text] = (v Text) { return }
+        set @[key Text] = (v Text) -> { return }
       }
       c = C()
       @go! = {
-        put! = (x *Text) { x <- "y" }
+        put! = (x *Text) -> { x <- "y" }
         put!(&c["k"])
       }
     `)).toThrow("'&c[…]' grants reads, and 'put!''s 'x' isn't a '&' param");

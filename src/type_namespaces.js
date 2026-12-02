@@ -970,7 +970,7 @@ function lowerFileViews(body, outer, ctx) {
       return [...pre, { type: 'ExprStatement', expr: entryCall(e, 'write!', [{ expr: text, positional: true }]) }];
     }
     if (s.type === 'ExprStatement' && s.expr?.type === 'SubscribeCall' && entryOf(s.expr.target)) {
-      // `sub ds[k], (d C) { … }`: the entry's `read`, each change read as C.
+      // `sub ds[k], (d C) -> { … }`: the entry's `read`, each change read as C.
       const sub = s.expr;
       const e = entryOf(sub.target);
       const k = ++fileSeq;
@@ -984,7 +984,7 @@ function lowerFileViews(body, outer, ctx) {
       return [s];
     }
     if (s.type === 'ExprStatement' && s.expr?.type === 'SubscribeCall' && isDir(s.expr.target)) {
-      // `sub ds, (k Text, d C) { … }`: each entry that changes, read as C.
+      // `sub ds, (k Text, d C) -> { … }`: each entry that changes, read as C.
       const sub = s.expr;
       const k = ++fileSeq;
       const t = `file${k}_text`;
@@ -997,7 +997,7 @@ function lowerFileViews(body, outer, ctx) {
       return [s];
     }
     if (s.type === 'ExprStatement' && s.expr?.type === 'SubscribeCall' && s.expr.target?.type === 'DotAccessExpr' && isDir(s.expr.target.object)) {
-      // `sub ds.names, (ns List[Text]) { … }`: a member of the Dir, at the address it holds.
+      // `sub ds.names, (ns List[Text]) -> { … }`: a member of the Dir, at the address it holds.
       s.expr.target.heldRemote = 'Dir';
       return [s];
     }
@@ -1181,7 +1181,7 @@ function lowerFileViews(body, outer, ctx) {
         if (!s.pattern.length) replace = [];
       }
     } else if (s.type === 'ExprStatement' && s.expr?.type === 'SubscribeCall' && isFile(s.expr.target)) {
-      // `sub f, (x T) { … }`: each change, read as the content.
+      // `sub f, (x T) -> { … }`: each change, read as the content.
       const sub = s.expr;
       const f = sub.target.name;
       const k = ++fileSeq;

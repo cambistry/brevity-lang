@@ -18,11 +18,11 @@ const script = `
   a *Text = ""
   b *Text = ""
   @watch. = {
-    sub Pane.size, (columns: Integer, rows: Integer) {
+    sub Pane.size, (columns: Integer, rows: Integer) -> {
       w <- columns
       h <- rows
     }
-    sub Pane.pair, (x Text, y Text) {
+    sub Pane.pair, (x Text, y Text) -> {
       a <- x
       b <- y
     }

@@ -10,7 +10,7 @@ describe('an in-process call to an overload', () => {
   const script = `
     type Point(Integer, Integer)
     type Box(Integer)
-    T = *(n Integer) {
+    T = *(n Integer) -> {
       @put = (p Point) -> 1
       @put << (b Box) -> 2
     }
@@ -20,12 +20,12 @@ describe('an in-process call to an overload', () => {
       @who = (a A) -> 1
       @who << (b B) -> 2
     }
-    pick = (n Integer) { return "a" }
-    pick << (n Text) { return 1 }
-    @pk = (n Integer) { return "a" }
-    @pk << (n Text) { return 1 }
-    many = (xs List[Text]) { return 2 }
-    many << (t Text) { return 1 }
+    pick = (n Integer) -> { return "a" }
+    pick << (n Text) -> { return 1 }
+    @pk = (n Integer) -> { return "a" }
+    @pk << (n Text) -> { return 1 }
+    many = (xs List[Text]) -> { return 2 }
+    many << (t Text) -> { return 1 }
 
     @byType = {
       t = T(1)
@@ -39,7 +39,7 @@ describe('an in-process call to an overload', () => {
       b Integer = u.who(B())
       return a, b
     }
-    @own = (v Text) {
+    @own = (v Text) -> {
       x Integer = pick(v)
       y Integer = @pk(v)
       return x, y
@@ -82,9 +82,9 @@ describe('an in-process call to an overload', () => {
 
 describe('an in-process call to an overload of a class() actor', () => {
   const script = `
-    *
+    *(
       n Integer
-    *
+    ) -->
     type Point(Integer, Integer)
     type Box(Integer)
     @put = (p Point) -> 1

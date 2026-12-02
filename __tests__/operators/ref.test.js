@@ -30,35 +30,34 @@ describe('ref — runtime', () => {
       @putExpr = { a *Integer = 10; a <- a + 5; return result: a }
 
     \ ref — inner scope reads and puts
-      @readIf
-        =
+      @readIf = () -->
         a *Integer = 42
         result Integer = if (true) a else 0
         return :result
+      end@readIf
 
-      @readFn
-        =
+      @readFn = () -->
         a *Integer = 7
         fn = { a }
         result Integer = fn()
         return :result
+      end@readFn
 
-      @putIf
-        =
+      @putIf = () -->
         a *Integer = 0
         if true
           a <- 1
         return result: a
+      end@putIf
 
-      @putFn
-        =
+      @putFn = () -->
         a *Integer = 0
         fn! = { a <- 99 }
         fn!()
         return result: a
+      end@putFn
 
-      @putWhile
-        =
+      @putWhile = () -->
         counter *Integer = 0
         i *Integer = 3
         repeat while i > 0 {
@@ -66,10 +65,10 @@ describe('ref — runtime', () => {
           i <- i - 1
         }
         return :counter
+      end@putWhile
 
     \ ref — closure put and return value
-      @closurePut
-        =
+      @closurePut = () -->
         a *Integer = 0
         fn! = {
           a <- a + 1
@@ -77,43 +76,43 @@ describe('ref — runtime', () => {
         }
         result Integer = fn!()
         return :result
+      end@closurePut
 
-      @closureReturnsCell
-        =
+      @closureReturnsCell = () -->
         a *Integer = 3
         fn = {
           return a
         }
         result Integer = fn()
         return :result
+      end@closureReturnsCell
 
-      @closureReturnsNamedCell
-        =
+      @closureReturnsNamedCell = () -->
         a *Integer = 4
         fn = {
           return value: a
         }
         :value Integer = fn()
         return :value
+      end@closureReturnsNamedCell
 
-      @closureTwice
-        =
+      @closureTwice = () -->
         a *Integer = 0
         fn! = { a <- a + 1 }
         fn!()
         fn!()
         return result: a
+      end@closureTwice
 
-      @closureAfterPut
-        =
+      @closureAfterPut = () -->
         a *Integer = 0
         a <- 10
         fn = { a + 5 }
         result Integer = fn()
         return :result
+      end@closureAfterPut
 
-      @closureShared
-        =
+      @closureShared = () -->
         a *Integer = 0
         inc! = { a <- a + 1 }
         dec! = { a <- a - 1 }
@@ -122,44 +121,45 @@ describe('ref — runtime', () => {
         inc!()
         dec!()
         return result: a
+      end@closureShared
 
     \ ref — pass by reference
-      @passRef!
-        =
+      @passRef! = () -->
         a *Integer = 0
-        fn! = (x *Integer) { x <- 1 }
+        fn! = (x *Integer) -> { x <- 1 }
         fn!(*a)
         return result: a
+      end@passRef!
 
-      @passRefExpr!
-        =
+      @passRefExpr! = () -->
         a *Integer = 5
-        add_ten! = (x *Integer) { x <- x + 10 }
+        add_ten! = (x *Integer) -> { x <- x + 10 }
         add_ten!(*a)
         return result: a
+      end@passRefExpr!
 
-      @passRefMulti!
-        =
+      @passRefMulti! = () -->
         a *Integer = 0
-        bump! = (x *Integer) { x <- x + 1 }
+        bump! = (x *Integer) -> { x <- x + 1 }
         bump!(*a)
         bump!(*a)
         bump!(*a)
         return result: a
+      end@passRefMulti!
 
-      @passRefExtra!
-        =
+      @passRefExtra! = () -->
         a *Integer = 0
-        add! = (x *Integer, n Integer) { x <- x + n }
+        add! = (x *Integer, n Integer) -> { x <- x + n }
         add!(*a, 7)
         return result: a
+      end@passRefExtra!
 
-      @passRefNamed!
-        =
+      @passRefNamed! = () -->
         a *Integer = 0
-        fn! = (named: *Integer) { named <- 1 }
+        fn! = (named: *Integer) -> { named <- 1 }
         fn!(named: *a)
         return result: a
+      end@passRefNamed!
 
     \ ref — public (@name *Type)
       @val *Integer = 0
@@ -169,34 +169,34 @@ describe('ref — runtime', () => {
     \ ref — public via in-script class
       C = * { @val *Integer = 0 }
 
-      @readInitial
-        =
+      @readInitial = () -->
         c = C()
         v = c.val
         return result: v as Integer
+      end@readInitial
 
-      @writeThenRead
-        =
+      @writeThenRead = () -->
         c = C()
         c.val <- 42
         v = c.val
         return result: v as Integer
+      end@writeThenRead
 
     \ ref — public refs initialized from class param
-      C7 = *(x: Integer) { @x *Integer = x }
+      C7 = *(x: Integer) -> { @x *Integer = x }
 
-      @fromParam
-        =
+      @fromParam = () -->
         c = C7(x: 100)
         v = c.x
         return result: v as Integer
+      end@fromParam
 
-      @overrideParam
-        =
+      @overrideParam = () -->
         c = C7(x: 100)
         c.x <- 101
         v = c.x
         return result: v as Integer
+      end@overrideParam
 
     \ ref — bare and @ namespaces are independent
     val8 *Integer = 11
@@ -208,7 +208,7 @@ describe('ref — runtime', () => {
     __foo *Integer = 42
     __bar *Text = "hi"
     @get = () -> :__foo as Integer, :__bar as Text
-    @setFoo. = (n: Integer) { __foo <- n }
+    @setFoo. = (n: Integer) -> { __foo <- n }
   `;
 
   // ═══════════════════════════════════════════════════════════════════════════════
@@ -459,64 +459,64 @@ describe('ref — runtime', () => {
 describe('ref — compile errors', () => {
   it('rebinding with = → compile error', () => {
     expect(() => compileSource(`
-      @test!
-        =
+      @test! = () -->
         a *Integer = 0
         a = 1
         return result: a
+      end@test!
     `)).toThrow();
   });
 
   it('typed reassignment of ref → compile error', () => {
     expect(() => compileSource(`
-      @test!
-        =
+      @test! = () -->
         a *Integer = 0
         a Integer = 1
         return result: a
+      end@test!
     `)).toThrow();
   });
 
   it('put to non-ref → compile error', () => {
     expect(() => compileSource(`
-      @test!
-        =
+      @test! = () -->
         a Integer = 0
         a <- 1
         return result: a
+      end@test!
     `)).toThrow();
   });
 
   it('passing non-ref with * → compile error', () => {
     expect(() => compileSource(`
-      @test!
-        =
+      @test! = () -->
         a Integer = 0
-        fn! = (x *Integer) { x <- 1 }
+        fn! = (x *Integer) -> { x <- 1 }
         fn!(*a)
         return result: a
+      end@test!
     `)).toThrow();
   });
 
   it('passing ref without * → compile error', () => {
     expect(() => compileSource(`
-      @test!
-        =
+      @test! = () -->
         a *Integer = 0
-        fn! = (x *Integer) { x <- 1 }
+        fn! = (x *Integer) -> { x <- 1 }
         fn!(a)
         return result: a
+      end@test!
     `)).toThrow();
   });
 
   it('legacy &a for cell write-grant → compile error directs to *a', () => {
     expect(() => compileSource(`
-      @test!
-        =
+      @test! = () -->
         a *Integer = 0
-        fn! = (x *Integer) { x <- 1 }
+        fn! = (x *Integer) -> { x <- 1 }
         fn!(&a)
         return result: a
+      end@test!
     `)).toThrow(/use '\*a'/);
   });
 

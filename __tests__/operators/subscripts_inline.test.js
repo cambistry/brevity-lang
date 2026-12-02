@@ -18,7 +18,7 @@ describe('a subscript on each kind of receiver', () => {
     }
     D = *{ @c = C() }
     mk = () -> [5, 6]
-    h = (d C) { x Text = d["h"]; return x }
+    h = (d C) -> { x Text = d["h"]; return x }
     @[key Text] = { return "s#{key}" }
     @listValue = { ys List[Integer] = [1, 2]; x Integer = ys[0]; return x }
     @listLiteral = { x Integer = [1, 2][1]; return x }

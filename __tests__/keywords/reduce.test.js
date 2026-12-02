@@ -2,95 +2,98 @@ import { expectBehavior, compileSource } from '../helpers.js';
 
 describe('reduce', () => {
   const script = String.raw`
-    add
-      =
+    add = (
       acc Integer
       item Integer
-      =
+    ) -->
       return acc + item as Integer
+    end#add
 
-    @sumWithInit
-      =
+    @sumWithInit = () -->
       nums List[Integer] = [1, 2, 3, 4]
       result Integer = reduce(0, nums, &add)
       return :result
+    end@sumWithInit
 
-    @productBlock
-      =
+    @productBlock = () -->
       nums List[Integer] = [2, 3, 4]
-      result Integer = reduce(1, nums) (acc Integer, item Integer) { acc * item }
+      result Integer = reduce(1, nums) (acc Integer, item Integer) -> { acc * item }
       return :result
+    end@productBlock
 
-    @sumNoInit
-      =
+    @sumNoInit = () -->
       nums List[Integer] = [10, 20, 30]
       result Integer | null = reduce(nums, &add)
       return :result
+    end@sumNoInit
 
-    @sumBlockNoInit
-      =
+    @sumBlockNoInit = () -->
       nums List[Integer] = [10, 20, 30]
-      result Integer | null = reduce(nums) (acc Integer, item Integer) { acc + item }
+      result Integer | null = reduce(nums) (acc Integer, item Integer) -> { acc + item }
       return :result
+    end@sumBlockNoInit
 
-    @singleElement
-      =
+    @singleElement = () -->
       nums List[Integer] = [42]
-      result Integer | null = reduce(nums) (acc Integer, item Integer) { acc + item }
+      result Integer | null = reduce(nums) (acc Integer, item Integer) -> { acc + item }
       return :result
+    end@singleElement
 
-    @emptyList
-      =
+    @emptyList = () -->
       nums List[Integer] = []
-      result Integer | null = reduce(nums) (acc Integer, item Integer) { acc + item }
+      result Integer | null = reduce(nums) (acc Integer, item Integer) -> { acc + item }
       return :result
+    end@emptyList
 
-    @noParenInit
-      =
+    @noParenInit = () -->
       nums List[Integer] = [5, 5, 5]
       result Integer = reduce 0, nums, &add
       return :result
+    end@noParenInit
 
-    @noParenNoInit
-      =
+    @noParenNoInit = () -->
       nums List[Integer] = [7, 8]
       result Integer | null = reduce nums, &add
       return :result
+    end@noParenNoInit
 
-    \ lineal trailing block
+    \ a trailing block on the next line, in a lineal body
 
-    @spaciousWithInit
-      =
+    @spaciousWithInit = () -->
       nums List[Integer] = [2, 3, 4]
       result Integer = reduce(1, nums)
-        =
-        acc Integer
-        item Integer
-        =
-        return acc * item as Integer
+        (acc Integer, item Integer) -> {
+          return acc * item as Integer
+        }
       return :result
+    end@spaciousWithInit
 
-    @spaciousNoInit
-      =
+    @spaciousNoInit = () -->
       nums List[Integer] = [10, 20, 30]
       result Integer | null = reduce(nums)
-        =
-        acc Integer
-        item Integer
-        =
-        return acc + item as Integer
+        (acc Integer, item Integer) -> {
+          return acc + item as Integer
+        }
       return :result
+    end@spaciousNoInit
 
-    @spaciousNoParenInit
-      =
+    @spaciousNoParenInit = () -->
       nums List[Integer] = [1, 2, 3, 4]
       result Integer = reduce 0, nums
-        =
-        acc Integer
-        item Integer
-        =
-        return acc + item as Integer
+        (acc Integer, item Integer) -> {
+          return acc + item as Integer
+        }
       return :result
+    end@spaciousNoParenInit
+
+    @statementsFirst = () -->
+      nums List[Integer] = [1, 2, 3]
+      result Integer = reduce(0, nums) (acc Integer, item Integer) -> {
+        doubled Integer = item * 2
+        return acc + doubled
+      }
+      return :result
+    end@statementsFirst
   `;
 
   it('reduce(0, nums, &add) sums with initial', async () => {
@@ -149,24 +152,31 @@ describe('reduce', () => {
     );
   });
 
-  it('reduce(1, nums) lineal — product with initial', async () => {
+  it('reduce(1, nums), a trailing block on the next line — product with initial', async () => {
     await expectBehavior(script,
       { input: { id: '9', op: 'spaciousWithInit', from: 'c' } },
       { output: { id: '9', 'ty': [{ result: 'Integer' }], re: [{ result: 24 }], to: 'c' } },
     );
   });
 
-  it('reduce(nums) lineal — sum without initial', async () => {
+  it('reduce(nums), a trailing block on the next line — sum without initial', async () => {
     await expectBehavior(script,
       { input: { id: '10', op: 'spaciousNoInit', from: 'c' } },
       { output: { id: '10', 'ty': [{ result: 'Integer' }], re: [{ result: 60 }], to: 'c' } },
     );
   });
 
-  it('reduce 0, nums lineal — no parens with initial', async () => {
+  it('reduce 0, nums, a trailing block on the next line — no parens with initial', async () => {
     await expectBehavior(script,
       { input: { id: '11', op: 'spaciousNoParenInit', from: 'c' } },
       { output: { id: '11', 'ty': [{ result: 'Integer' }], re: [{ result: 10 }], to: 'c' } },
+    );
+  });
+
+  it('a function with statements before its `return`', async () => {
+    await expectBehavior(script,
+      { input: { id: '12', op: 'statementsFirst', from: 'c' } },
+      { output: { id: '12', 'ty': [{ result: 'Integer' }], re: [{ result: 12 }], to: 'c' } },
     );
   });
 });
@@ -174,12 +184,12 @@ describe('reduce', () => {
 describe('reduce — compile errors', () => {
   it('bare function name without & throws', () => {
     expect(() => compileSource(`
-      @test
-        =
+      @test = () -->
         sum = (acc Integer, item Integer) -> acc + item
         nums List[Integer] = [1, 2, 3]
         result Integer = reduce(0, nums, sum)
         return :result
+      end@test
     `)).toThrow(/use &sum/);
   });
 });

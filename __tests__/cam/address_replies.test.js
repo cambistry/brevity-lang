@@ -14,7 +14,7 @@ import { createActor, expectActorBehavior } from '../helpers.js';
 
 describe('replies that carry an address', () => {
   const script = `
-    @Box = *(n Integer) {
+    @Box = *(n Integer) -> {
       count *Integer = n
       @bump! = { count <- count + 1 }
       @get = { return count }

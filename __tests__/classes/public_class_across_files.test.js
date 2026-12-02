@@ -17,7 +17,7 @@ const SVC = `
 
   total *Integer = 4
 
-  @Counter = *(start Integer, step: Integer) {
+  @Counter = *(start Integer, step: Integer) -> {
     n *Integer = start
     @get = { return n }
     @inc! = { n <- n + step }
@@ -33,7 +33,7 @@ const SVC = `
     @pair = { return (p: Point(1, y: 2), n: 1) }
   }
 
-  @Holder = *(p Point) {
+  @Holder = *(p Point) -> {
     @y = { return p.y }
   }
 
@@ -97,8 +97,8 @@ const remotes = [{ path: './svc', service: DOC }];
 const CALLER = String.raw`
   use Svc = "./svc"
 
-  read = (w) { return w.get() }
-  readTyped = (w Counter) { return w.get() }
+  read = (w) -> { return w.get() }
+  readTyped = (w Counter) -> { return w.get() }
 
   \ Caller side
   @viaSvc = {
@@ -474,7 +474,7 @@ describe('a new actor used in place', () => {
   it('a param typed as a different class refuses it', () => {
     expect(() => compileSource(`
       use Svc = "./svc"
-      read = (w W) { return w.one() }
+      read = (w W) -> { return w.one() }
       @go = { return read(Svc.Counter(1, step: 1)) }
     `, { remotes })).toThrow(/not assignable to 'W'/);
   });

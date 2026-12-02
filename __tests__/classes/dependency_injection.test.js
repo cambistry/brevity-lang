@@ -59,12 +59,12 @@ describe('explicit form — compilation', () => {
       db = DB(host: "localhost")
       cache = Cache(size: 100)
 
-      @go
-        =
+      @go = (
         key: Text
-        =
+      ) -->
         :value Text = cache.get(:key)
         return :value
+      end@go
     `)).not.toThrow();
   });
 });
@@ -98,14 +98,14 @@ const STARTING = `
   @go = { :value Integer = t.get(); return :value }
   @notify. = { t.ping... }
 
-  @ping_a
-    =
+  @ping_a = () -->
     :ok Text = a.ping()
     return :ok
-  @ping_b
-    =
+  end@ping_a
+  @ping_b = () -->
     :ok Text = b.ping()
     return :ok
+  end@ping_b
 
   @r = () -> r
 `;
@@ -125,35 +125,35 @@ const HANDLERS = `
 
   Coerced = Raw as *(a: Integer) -> { get () -> (value: Integer) }
 
-  @compute
-    =
+  @compute = (
     n: Integer
-    =
+  ) -->
     m = Calc(base: 0)
     :result Integer = m.double(:n)
     return answer: result + 1
+  end@compute
 
   @spawn. = {
     t = Thing(a: 5)
   }
 
-  @spawnAndGet
-    =
+  @spawnAndGet = () -->
     t = Thing(a: 5)
     :value Integer = t.get()
     return :value
+  end@spawnAndGet
 
-  @unclaimed
-    =
+  @unclaimed = () -->
     u = Unclaimed(a: 5)
     :value Integer = u.get()
     return :value
+  end@unclaimed
 
-  @coerced
-    =
+  @coerced = () -->
     thing = Coerced(a: 5)
     :value Integer = thing.get()
     return :value
+  end@coerced
 
   @spread = {
     :result Integer = double(n: 5)
@@ -446,7 +446,7 @@ describe('constructor block — calls are checked as in a handler body', () => {
 
   it('a method a local class lacks → compile error', () => {
     expect(() => compileSource(`
-      T = *(x Integer) { @a = () -> v: x as Integer }
+      T = *(x Integer) -> { @a = () -> v: x as Integer }
       t = T(1)
       y = t.zz()
     `)).toThrow(/'T' has no method 'zz'/);

@@ -33,92 +33,92 @@ describe('locals — runtime', () => {
       @typedInt = { x Integer = 42; return :x }
       @typedText = { msg Text = "hello"; return :msg }
 
-      @rebind
-        =
+      @rebind = () -->
         x Integer = 1
         x = 2
         x = 3
         return :x
+      end@rebind
 
-      @exprBind
-        =
+      @exprBind = () -->
         a Integer = 3
         b Integer = 4
         c Integer = a + b
         return :c
+      end@exprBind
 
     \ locals — child scope read access
-      @lambdaRead
-        =
+      @lambdaRead = () -->
         x Integer = 10
         fn = { x }
         result Integer = fn()
         return :result
+      end@lambdaRead
 
-      @lambdaReadParam
-        =
+      @lambdaReadParam = () -->
         offset Integer = 100
         fn = (n) ->  offset + n
         result Integer = fn(5)
         return :result
+      end@lambdaReadParam
 
-      @ifRead
-        =
+      @ifRead = () -->
         x Integer = 42
         result Integer = if (true) x else 0
         return :result
+      end@ifRead
 
     \ locals — nested lambda
-      @nestedRead
-        =
+      @nestedRead = () -->
         x Integer = 7
-        outer = (a) {
+        outer = (a) -> {
           inner = { x + a }
           r Integer = inner()
         }
         result Integer = outer(3)
         return :result
+      end@nestedRead
 
     \ locals — header arg access
-      @echoNamed
-        =
+      @echoNamed = (
         n: Integer
-        =
+      ) -->
         return :n
+      end@echoNamed
 
-      @doubleArg
-        =
+      @doubleArg = (
         n: Integer
-        =
+      ) -->
         result Integer = n * 2
         return :result
+      end@doubleArg
 
-      @argInLambda
-        =
+      @argInLambda = (
         offset: Integer
-        =
+      ) -->
         fn = (x) ->  offset + x
         result Integer = fn(10)
         return :result
+      end@argInLambda
 
-      @multiArg
-        =
+      @multiArg = (
         a: Integer
         b: Integer
-        =
+      ) -->
         return sum: a + b
+      end@multiArg
 
     \ locals — nested lambda with header arg
-      @argNested
-        =
+      @argNested = (
         seed: Integer
-        =
+      ) -->
         fn = {
           inner = (x) ->  seed + x
           r Integer = inner(1)
         }
         result Integer = fn()
         return :result
+      end@argNested
   `;
 
   it('locals — declaration and binding — typed integer declaration', async () => {

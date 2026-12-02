@@ -55,16 +55,16 @@ const fileScript = String.raw`
     return x
   }
   @localWrite! = {
-    h! = () { c <- c + 1 }
+    h! = () -> { c <- c + 1 }
     h!()
   }
   @localWriter! = {
-    h! = () { w!() }
+    h! = () -> { w!() }
     h!()
   }
   \ A function inside a function inside a function.
   @nestedRead = {
-    h = () {
+    h = () -> {
       i = () -> @pc + c + k
       return i()
     }
@@ -72,7 +72,7 @@ const fileScript = String.raw`
     return x
   }
   @nestedCall = {
-    h = () {
+    h = () -> {
       #i = () -> @pf() + f() + #f()
       return #i()
     }
@@ -81,17 +81,17 @@ const fileScript = String.raw`
   }
   \ A lambda passed to 'over' and 'reduce'.
   @overRead = {
-    xs List[Integer] = over([0]) (z Integer) { z + @pc + c + k }
-    x Integer = reduce(0, xs) (a Integer, b Integer) { a + b }
+    xs List[Integer] = over([0]) (z Integer) -> { z + @pc + c + k }
+    x Integer = reduce(0, xs) (a Integer, b Integer) -> { a + b }
     return x
   }
   @reduceCall = {
-    x Integer = reduce(0, [0]) (a Integer, b Integer) { a + b + @pf() + f() + #f() }
+    x Integer = reduce(0, [0]) (a Integer, b Integer) -> { a + b + @pf() + f() + #f() }
     return x
   }
   @overArgs = {
-    xs List[Integer] = over([0]) (z Integer) { @pg(z) + g(z) + #g(z) }
-    x Integer = reduce(0, xs) (a Integer, b Integer) { a + b }
+    xs List[Integer] = over([0]) (z Integer) -> { @pg(z) + g(z) + #g(z) }
+    x Integer = reduce(0, xs) (a Integer, b Integer) -> { a + b }
     return x
   }
   \ A branch and a loop.
@@ -129,9 +129,9 @@ const fileScript = String.raw`
     if c > 0 { #w!() }
   }
   \ Subscribing, from the actor's own handler and from a local function.
-  @subscribe. = { sub c, (v Integer) { last <- v + k } }
+  @subscribe. = { sub c, (v Integer) -> { last <- v + k } }
   @subscribeLocal. = {
-    h. = () { sub @pc, (v Integer) { last <- v + f() } }
+    h. = () -> { sub @pc, (v Integer) -> { last <- v + f() } }
     h.()
   }
 
@@ -165,12 +165,12 @@ const fileScript = String.raw`
     @s = () -> s
     @t = () -> t
   }
-  @P = *(v Integer = @pg(0) + g(0) + #g(0)) {
+  @P = *(v Integer = @pg(0) + g(0) + #g(0)) -> {
     @v = () -> v
   }
   \ A class block's nested 'new': its constructor block, methods and closures.
   @B = actor {
-    new = *() {
+    new = *() -> {
       s Integer = @pc + c + k
       @s = () -> s
       @call = { x Integer = @pf() + f() + #f(); return x }
@@ -472,7 +472,7 @@ const classScript = String.raw`
       return x
     }
     @nestedArgs = {
-      h = () {
+      h = () -> {
         i = () -> @pg(0) + g(0) + #g(0)
         return i()
       }
@@ -480,16 +480,16 @@ const classScript = String.raw`
       return x
     }
     @localWriter! = {
-      h! = () { w!() }
+      h! = () -> { w!() }
       h!()
     }
     @overRead = {
-      xs List[Integer] = over([0]) (z Integer) { z + @pc + c + k }
-      x Integer = reduce(0, xs) (a Integer, b Integer) { a + b }
+      xs List[Integer] = over([0]) (z Integer) -> { z + @pc + c + k }
+      x Integer = reduce(0, xs) (a Integer, b Integer) -> { a + b }
       return x
     }
     @reduceCall = {
-      x Integer = reduce(0, [0]) (a Integer, b Integer) { a + b + @pf() + f() + #f() }
+      x Integer = reduce(0, [0]) (a Integer, b Integer) -> { a + b + @pf() + f() + #f() }
       return x
     }
     @branchArgs = {
@@ -506,8 +506,8 @@ const classScript = String.raw`
         i <- i + 1
       }
     }
-    @subscribe. = { sub c, (v Integer) { last <- v + k } }
-    @subscribePublic. = { sub @pc, (v Integer) { last <- v + f() } }
+    @subscribe. = { sub c, (v Integer) -> { last <- v + k } }
+    @subscribePublic. = { sub @pc, (v Integer) -> { last <- v + f() } }
 
     \ A class inside it, at depth 1 and 2; a constructor block; a param default.
     D = *{
@@ -523,7 +523,7 @@ const classScript = String.raw`
       s Integer = @pc + c + k
       @s = () -> s
     }
-    P = *(v Integer = @pg(0) + g(0) + #g(0)) {
+    P = *(v Integer = @pg(0) + g(0) + #g(0)) -> {
       @value = () -> v
     }
     @viaRead = { d = D(); x Integer = d.read(); return x }
@@ -548,7 +548,7 @@ const classScript = String.raw`
 
     @readC = { return c }
 
-    new = *() {
+    new = *() -> {
       s Integer = @pc + c + k
       @s = () -> s
       @read = () -> @pc + c + k
@@ -559,8 +559,8 @@ const classScript = String.raw`
         return x
       }
       @overRead = {
-        xs List[Integer] = over([0]) (z Integer) { z + @pc + c + k }
-        x Integer = reduce(0, xs) (a Integer, b Integer) { a + b }
+        xs List[Integer] = over([0]) (z Integer) -> { z + @pc + c + k }
+        x Integer = reduce(0, xs) (a Integer, b Integer) -> { a + b }
         return x
       }
       @branchCall = {
@@ -585,15 +585,15 @@ const classScript = String.raw`
     Inner = *{
       deep *Integer = 0
       mine *Integer = 0
-      @watch. = { sub c, (v Integer) { deep <- v } }
-      @watchMine. = { sub seenC, (v Integer) { mine <- v } }
+      @watch. = { sub c, (v Integer) -> { deep <- v } }
+      @watchMine. = { sub seenC, (v Integer) -> { mine <- v } }
       @deep = { return deep }
       @mine = { return mine }
     }
     inner = Inner()
 
-    @watchC. = { sub c, (v Integer) { seenC <- v } }
-    @watchP. = { sub @p, (v Integer) { seenP <- v } }
+    @watchC. = { sub c, (v Integer) -> { seenC <- v } }
+    @watchP. = { sub @p, (v Integer) -> { seenP <- v } }
     @watchDeep. = { inner.watch()... }
     @watchMine. = { inner.watchMine()... }
     @mine = {
@@ -879,7 +879,7 @@ const bodyScript = String.raw`
   @nestedArgs = {
     g = (n Integer) -> n + 128
     #g = (n Integer) -> n + 256
-    h = () {
+    h = () -> {
       i = () -> g(0) + #g(0)
       return i()
     }
@@ -889,14 +889,14 @@ const bodyScript = String.raw`
   @overRead = {
     c *Integer = 2
     k = 4
-    xs List[Integer] = over([0]) (z Integer) { z + c + k }
-    x Integer = reduce(0, xs) (a Integer, b Integer) { a + b }
+    xs List[Integer] = over([0]) (z Integer) -> { z + c + k }
+    x Integer = reduce(0, xs) (a Integer, b Integer) -> { a + b }
     return x
   }
   @reduceCall = {
     f = () -> 16
     #f = () -> 32
-    x Integer = reduce(0, [0]) (a Integer, b Integer) { a + b + f() + #f() }
+    x Integer = reduce(0, [0]) (a Integer, b Integer) -> { a + b + f() + #f() }
     return x
   }
   @branchRead = {
@@ -919,7 +919,7 @@ const bodyScript = String.raw`
   }
   @localWrite = {
     c *Integer = 2
-    h! = () { c <- c + 1 }
+    h! = () -> { c <- c + 1 }
     h!()
     return c
   }
@@ -928,7 +928,7 @@ const bodyScript = String.raw`
   n Integer = 1
   m *Integer = 10
 
-  @C = *(n Integer) {
+  @C = *(n Integer) -> {
     @get = { return n }
   }
 
@@ -1019,7 +1019,7 @@ describe('a function body contains it', () => {
 describe('boundaries', () => {
   it('a trailing constructor doesn\'t close over its class block', () => {
     expect(() => compileSource(`
-      C = *(seed Integer) {
+      C = *(seed Integer) -> {
         @get = { return count }
       } ^ {
         count *Integer = 0
@@ -1031,9 +1031,9 @@ describe('boundaries', () => {
     expect(() => compileSource(`
       C = actor {
         count *Integer = 0
-        new = *(seed Integer) { @x = () -> 1 }
+        new = *(seed Integer) -> { @x = () -> 1 }
       }
-      D = C ^ *(n Integer) {
+      D = C ^ *(n Integer) -> {
         super(n)
         @get = { return count }
       }

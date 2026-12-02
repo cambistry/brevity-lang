@@ -2,117 +2,101 @@ import { expectBehavior, compileSource } from '../helpers.js';
 
 // One script for the class describes: this one and the two-step one.
 const classes = `
-    One =
-      *
+    One = *() -->
       as Integer = () -> 1
       as Text = () -> "one"
       as Boolean = () -> true
       @ping = () -> pong: "ok" as Text
-      .
     end#One
 
-    Multi =
-      *
+    Multi = *() -->
       as Integer = () -> 42
       as Text = () -> "forty-two"
       as Boolean = () -> false
       @ping = () -> pong: "ok" as Text
-      .
     end#Multi
 
-    Greeter =
-      *
+    Greeter = *() -->
       as Integer = () -> 99
       @hello = () -> answer: "world" as Text
-      .
     end#Greeter
 
-    Wrapper =
-      *
+    Wrapper = *() -->
       as !Wrapper = () -> 0
       @ping = () -> pong: "ok" as Text
-      .
     end#Wrapper
 
-    WrapperText =
-      *
+    WrapperText = *() -->
       as !WrapperText = () -> "default"
       @ping = () -> pong: "ok" as Text
-      .
     end#WrapperText
 
-    OneTwoLine =
-      *
+    OneTwoLine = *() -->
       as Integer
         =
         return 1
       @ping = () -> pong: "ok" as Text
-      .
     end#OneTwoLine
 
-    Dual =
-      *
+    Dual = *() -->
       as Integer = () -> 7
       @greet = () -> msg: "hi" as Text
-      .
     end#Dual
 
-    Ruled =
-      *
+    Ruled = *() -->
       @next = (n Integer) -> n + 1
       as Text = () -> "ruled"
-      .
     end#Ruled
 
-    @asInt
-      =
+    @asInt = () -->
       w Integer = One()
       return w as Integer
-    @asText
-      =
+    end@asInt
+    @asText = () -->
       t Text = One()
       return t as Text
-    @asBool
-      =
+    end@asText
+    @asBool = () -->
       b Boolean = One()
       return b as Boolean
-    @multiCast
-      =
+    end@asBool
+    @multiCast = () -->
       n Integer = Multi()
       t Text = Multi()
       b Boolean = Multi()
       return n: n as Integer, t: t as Text, b: b as Boolean
+    end@multiCast
 
-    @untypedRef
-      =
+    @untypedRef = () -->
       g = *Greeter()
       :answer = g.hello()
       return :answer as Text
+    end@untypedRef
 
-    @negatedInt
-      =
+    @negatedInt = () -->
       n Integer = Wrapper()
       return n as Integer
-    @negatedText
-      =
+    end@negatedInt
+    @negatedText = () -->
       t Text = WrapperText()
       return t as Text
-    @twoLineForm
-      =
+    end@negatedText
+    @twoLineForm = () -->
       w Integer = OneTwoLine()
       return w as Integer
-    @dualCoexist
-      =
+    end@twoLineForm
+    @dualCoexist = () -->
       n Integer = Dual()
       d = *Dual()
       :msg = d.greet()
       return n: n as Integer, msg: msg as Text
-    @ruled
-      =
+    end@dualCoexist
+    @ruled = () -->
       r = *Ruled()
       k Integer = r.next(2)
       t Text = Ruled()
       return k: k, t: t
+    end@ruled
 
     C = * {
       as Integer = () -> 42
@@ -120,17 +104,17 @@ const classes = `
       @ping = () -> pong: "ok" as Text
     }
 
-    @refInt
-      =
+    @refInt = () -->
       c = C()
       n Integer = c
       return n as Integer
+    end@refInt
 
-    @refText
-      =
+    @refText = () -->
       c = C()
       t Text = c
       return t as Text
+    end@refText
 `;
 
 describe('as clauses', () => {
@@ -281,26 +265,24 @@ describe('as — CAM message (two-step: ref then typed assign)', () => {
 describe('as — compile errors', () => {
   it('no matching as clause → compile-time error', () => {
     expect(() => compileSource(`
-      One =
-        *
+      One = *() -->
         as Integer = () -> 1
         as Text = () -> "one"
         @ping = () -> pong: "ok" as Text
-        .
+      end#One
 
-      @test
-        =
+      @test = () -->
         d Decimal = One()
         return d as Decimal
+      end@test
     `)).toThrow(/No matching 'as' clause in actor 'One' for type 'Decimal'/);
   });
 
   it("a clause takes no 'self'", () => {
     expect(() => compileSource(`
-      One =
-        *
+      One = *() -->
         self as Integer = () -> 1
-        .
+      end#One
       @go = () -> 1
     `)).toThrow();
   });

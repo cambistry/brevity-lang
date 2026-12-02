@@ -5,14 +5,14 @@ import { expectBehavior } from '../helpers.js';
 describe('unary minus', () => {
   const script = `
     @literal = () -> -1
-    @negate = (k Integer) { return -k }
-    @group = (a Integer, b Integer) { return -(a + b) }
-    @operand = (a Integer, b Integer) { return a * -b }
+    @negate = (k Integer) -> { return -k }
+    @group = (a Integer, b Integer) -> { return -(a + b) }
+    @operand = (a Integer, b Integer) -> { return a * -b }
     @power = () -> -2 ^ 2
-    @float = (f Float) { return -f }
-    @default = (k Integer = -1 + 3) { return k }
+    @float = (f Float) -> { return -f }
+    @default = (k Integer = -1 + 3) -> { return k }
     @list = () -> [-1, 2]
-    @subtract = (a Integer) { return a -1 }
+    @subtract = (a Integer) -> { return a -1 }
   `;
 
   it('a literal, a name, a group', async () => {

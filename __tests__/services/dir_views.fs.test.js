@@ -29,13 +29,13 @@ const script = `
     }
   }
   tickets = Dir[Ticket]("./tickets/*.md")
-  @status = (k Text) {
+  @status = (k Text) -> {
     s Text = tickets[k].meta.status
     return s
   }
-  @review! = (k Text) { tickets[k].meta.status!("review") }
-  @edit! = (k Text, b Text) { tickets[k].body <- b }
-  @file! = (k Text) { tickets[k].meta <- Meta(status: "done") }
+  @review! = (k Text) -> { tickets[k].meta.status!("review") }
+  @edit! = (k Text, b Text) -> { tickets[k].body <- b }
+  @file! = (k Text) -> { tickets[k].meta <- Meta(status: "done") }
 `;
 const remotes = [{ path: 'Dir', service: DIR }];
 describe('a chain through a Dir entry\'s views', () => {
@@ -112,7 +112,7 @@ describe('a chain through a Dir entry\'s views — compile errors', () => {
         set meta = (d Ticket, m Meta) -> d
       }
       tickets = Dir[Ticket]("./tickets/*.md")
-      @go! = (k Text) { tickets[k].meta.status <- "review" }
+      @go! = (k Text) -> { tickets[k].meta.status <- "review" }
     `, { remotes })).toThrow("'tickets[…].meta.status <- …': 'status' is a field of 'Meta', and has no set");
   });
 
@@ -120,7 +120,7 @@ describe('a chain through a Dir entry\'s views — compile errors', () => {
     expect(() => compileSource(`
       use Dir
       tickets = Dir("./tickets/*.md")
-      @go! = (k Text) { tickets[k].body <- "x" }
+      @go! = (k Text) -> { tickets[k].body <- "x" }
     `, { remotes })).toThrow("a Dir's entry is written whole");
   });
 });

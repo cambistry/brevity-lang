@@ -2,7 +2,7 @@ use File
 
 config = File("../app/config.json")
 
-@put! = (t Text) { config <- t }
+@put! = (t Text) -> { config <- t }
 @where = () -> config
 @path = {
   :path = config

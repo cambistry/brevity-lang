@@ -6,22 +6,22 @@ import { expectBehavior, compileSource } from '../helpers.js';
 
 describe('type declarations + typed RHS', () => {
   const script = `
-      @declThenUse
-        =
+      @declThenUse = () -->
         x Integer
         x = 1 as Integer
         return result: x
+      end@declThenUse
 
       @typedInt = { x = 1 as Integer; return result: x }
       @typedText = { x = "hello" as Text; return result: x }
 
-      @typedExpr
-        =
+      @typedExpr = (
         a: Integer
         b: Integer
-        =
+      ) -->
         x = (a + b) as Integer
         return result: x
+      end@typedExpr
 
       @bothSides = { x Integer = 2 as Integer; return result: x }
       @hoisting = {

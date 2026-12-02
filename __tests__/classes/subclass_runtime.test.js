@@ -11,25 +11,25 @@ import { expectBehavior } from '../helpers.js';
 
 const script = String.raw`
   \ Inherited method on subclass value
-  T = *(x Integer) {
+  T = *(x Integer) -> {
     @a = () -> result: x as Integer
   }
-  U = T ^ *(x Integer, y Integer) {
+  U = T ^ *(x Integer, y Integer) -> {
     super(x)
     @b = () -> result: y as Integer
   }
 
-  @callInherited
-    =
+  @callInherited = () -->
     u = U(11, 13)
     :result Integer = u.a()
     return :result as Integer
+  end@callInherited
 
-  @callOwn
-    =
+  @callOwn = () -->
     u = U(11, 13)
     :result Integer = u.b()
     return :result as Integer
+  end@callOwn
 
   \ Override fires on the subclass actor
   Over = * {
@@ -39,22 +39,22 @@ const script = String.raw`
     @a = () -> result: 2
   }
 
-  @superCall
-    =
+  @superCall = () -->
     t = Over()
     :result Integer = t.a()
     return :result as Integer
+  end@superCall
 
-  @subCall
-    =
+  @subCall = () -->
     u = OverSub()
     :result Integer = u.a()
     return :result as Integer
+  end@subCall
 
   \ Inherited state
   Counter = *{
     a *Integer = 0
-    @add! = (i Integer) { a <- a + i }
+    @add! = (i Integer) -> { a <- a + i }
     @get = { return a }
   }
 
@@ -168,7 +168,7 @@ const script = String.raw`
     return x * 10 + y
   }
 
-  Seeded = *(n Integer) {
+  Seeded = *(n Integer) -> {
     a *Integer = n
     @get = { return a }
   }
@@ -187,7 +187,7 @@ const script = String.raw`
   @PU = @PT ^ *{
     @get = { return 4 }
   }
-  take = (t @PT) { x Integer = t.get(); return x }
+  take = (t @PT) -> { x Integer = t.get(); return x }
   @viaParent = { u = @PU(); x Integer = take(u); return x }
 `;
 

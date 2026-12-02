@@ -125,7 +125,7 @@ return p;
 JS now matches the Rust pattern: lambda assignments become string labels dispatched through `#selfSend`, with captures stored in private class fields.
 
 ```javascript
-// factory = (n Integer) { inner = { n as Integer }; &inner }
+// factory = (n Integer) -> { inner = { n as Integer }; &inner }
 // becomes:
 
 // At definition site:
@@ -332,7 +332,7 @@ fn call_fn(&mut self, fn_val: &Value, payload: &Value) -> Value {
 }
 ```
 
-At the call site, `double(5) (x) { x * 2 }` generates:
+At the call site, `double(5) (x) -> { x * 2 }` generates:
 
 ```rust
 // The lambda becomes a dispatch handler:
@@ -372,7 +372,7 @@ Brevity variable names like `fn` are valid identifiers but are reserved keywords
 Lambdas that escape their defining scope (returned as values via `->`) are registered as dispatch handlers with state-stored captures. Only escaping lambdas use this path — locally-called lambdas are inlined at call sites by the function pipeline.
 
 ```rust
-// factory = (n Integer) { inner = { n as Integer }; &inner }
+// factory = (n Integer) -> { inner = { n as Integer }; &inner }
 // becomes handler "_lambda_0" with capture of `n` stored in self.state
 
 // At definition site:
@@ -407,7 +407,7 @@ When a lambda body is inlined at a call site, nested function definitions inside
 ```
 \ Source:
 x Integer = 7
-outer = (a) {
+outer = (a) -> {
     inner = { x + a }        \ captures x (grandparent) and a (parent)
     r Integer = inner()
 }

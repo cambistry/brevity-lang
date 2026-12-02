@@ -27,23 +27,23 @@ describe('take / from / prepend — runtime', () => {
       @fromEmoji = () -> result: Text.from("a😀b", 1)
 
     \ Text.take! / Text.from! / Text.prepend! (mutating bang forms)
-      @takeBang
-        =
+      @takeBang = () -->
         t *Text = "hello"
         t.take!(3)
         return result: t
+      end@takeBang
 
-      @fromBang
-        =
+      @fromBang = () -->
         t *Text = "hello"
         t.from!(2)
         return result: t
+      end@fromBang
 
-      @prependBang
-        =
+      @prependBang = () -->
         t *Text = "world"
         t.prepend!("hello ")
         return result: t
+      end@prependBang
 
     \ Text.prepend
       @prependFunc = () -> result: Text.prepend("world", "hello ")

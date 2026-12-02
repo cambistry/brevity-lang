@@ -6,21 +6,21 @@ import { expectBehavior } from '../helpers.js';
 
 describe('Blob — declaration and return', () => {
   const script = `
-      @constBlob
-        =
+      @constBlob = () -->
         b Blob = "hello"
         return result: b
+      end@constBlob
 
-      @refBlob
-        =
+      @refBlob = () -->
         b *Blob = "hello"
         return result: b
+      end@refBlob
 
-      @refMutate
-        =
+      @refMutate = () -->
         b *Blob = "hello"
         b <- "world"
         return result: b
+      end@refMutate
   `;
 
   it('Blob constant declaration', async () => {
@@ -47,17 +47,17 @@ describe('Blob — declaration and return', () => {
 
 describe('Blob — casting', () => {
   const script = `
-      @textToBlob
-        =
+      @textToBlob = () -->
         t Text = "hello"
         b Blob = t as Blob
         return result: Blob.size(b)
+      end@textToBlob
 
-      @blobToText
-        =
+      @blobToText = () -->
         b Blob = "hello"
         t Text = b as Text
         return result: Text.upper(t)
+      end@blobToText
   `;
 
   it('Text as Blob — byte-level size', async () => {
@@ -77,26 +77,26 @@ describe('Blob — casting', () => {
 
 describe('Blob — size (byte count)', () => {
   const script = `
-      @ascii
-        =
+      @ascii = () -->
         return result: Blob.size("hello")
+      end@ascii
 
-      @multibyte
-        =
+      @multibyte = () -->
         return result: Blob.size("\u{00E9}")
+      end@multibyte
 
-      @emoji
-        =
+      @emoji = () -->
         return result: Blob.size("\u{1F600}")
+      end@emoji
 
-      @empty
-        =
+      @empty = () -->
         return result: Blob.size("")
+      end@empty
 
-      @refSize
-        =
+      @refSize = () -->
         b *Blob = "hello"
         return result: b.size
+      end@refSize
   `;
 
   it('ascii — 1 byte per char', async () => {

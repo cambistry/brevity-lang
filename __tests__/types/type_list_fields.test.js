@@ -6,7 +6,7 @@ describe('a typed value\'s List fields on the wire', () => {
     type Column(slug: Text, cards: List[Text])
     type Pair(Text, List[Integer])
     @named = {
-      xs List[Text] = List.filter(["a", "", "b"]) (x) { x != "" }
+      xs List[Text] = List.filter(["a", "", "b"]) (x) -> { x != "" }
       c Column = Column(slug: "s", cards: xs)
       return c
     }
@@ -18,7 +18,7 @@ describe('a typed value\'s List fields on the wire', () => {
       cs List[Column] = [Column(slug: "s", cards: ["a"]), Column(slug: "t", cards: [])]
       return cs
     }
-    @count = (c Column) {
+    @count = (c Column) -> {
       n Integer = List.size(c.cards)
       return n
     }
@@ -60,10 +60,10 @@ describe('a List given by a type\'s function', () => {
     type Lines(Text) {
       lines = (ls Lines) -> {
         t Text = ls
-        List.filter(Text.lines(t)) (l) { l != "" }
+        List.filter(Text.lines(t)) (l) -> { l != "" }
       }
     }
-    @cards = (s Text) {
+    @cards = (s Text) -> {
       ls Lines = Lines(s)
       xs List[Text] = Lines.lines(ls)
       return xs

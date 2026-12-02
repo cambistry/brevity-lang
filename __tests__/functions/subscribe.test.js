@@ -9,31 +9,31 @@ describe('subscribe — runtime', () => {
 
     @pub = { body * 2 }
     #priv = { body + 1 }
-    #parameterized = (p: Integer) { body + p }
+    #parameterized = (p: Integer) -> { body + p }
 
     lastPub *Integer = 0
     lastPriv *Integer = 0
     lastParam *Integer = 0
 
     @doSubs. = {
-      sub @pub, (v) { lastPub <- v } ;
-      sub #priv, (v) { lastPriv <- v } ;
-      sub #parameterized(p: 100), (v) { lastParam <- v }
+      sub @pub, (v) -> { lastPub <- v } ;
+      sub #priv, (v) -> { lastPriv <- v } ;
+      sub #parameterized(p: 100), (v) -> { lastParam <- v }
     }
 
-    @bump. = (n: Integer) { body <- n }
+    @bump. = (n: Integer) -> { body <- n }
 
-    @readAll
-      =
+    @readAll = () -->
       return :lastPub as Integer, :lastPriv as Integer, :lastParam as Integer
+    end@readAll
 
     \ two subscriptions to the same parameterized fn, with different args
     lastA *Integer = 0
     lastB *Integer = 0
 
     @doTwoSubs. = {
-      sub #parameterized(p: 10), (v) { lastA <- v } ;
-      sub #parameterized(p: 20), (v) { lastB <- v }
+      sub #parameterized(p: 10), (v) -> { lastA <- v } ;
+      sub #parameterized(p: 20), (v) -> { lastB <- v }
     }
 
     @readBoth = () -> :lastA as Integer, :lastB as Integer
@@ -42,28 +42,28 @@ describe('subscribe — runtime', () => {
     @ownRef = { held *Integer = 7; held }
     @writeOwn = { held *Integer = 1; held <- 2; held }
     replays *Integer = 0
-    @doOwnSub. = { sub @ownRef, (v) { replays <- replays + 1 } }
+    @doOwnSub. = { sub @ownRef, (v) -> { replays <- replays + 1 } }
     @readReplays = () -> :replays as Integer
 
     \ subscribe — in-script fns (local child actor)
     C = * {
       @body *Integer = 0
       @pub = { @body * 2 }
-      @pub_w_params = (p: Integer) { @body + p }
+      @pub_w_params = (p: Integer) -> { @body + p }
     }
 
     c = C()
     last *Integer = 0
 
-    @doPubSub.   = { sub c.pub, (v) { last <- v } }
-    @doParamSub. = { sub c.pub_w_params(p: 100), (v) { last <- v } }
-    @bumpC.      = (n: Integer) { c.body <- n }
+    @doPubSub.   = { sub c.pub, (v) -> { last <- v } }
+    @doParamSub. = { sub c.pub_w_params(p: 100), (v) -> { last <- v } }
+    @bumpC.      = (n: Integer) -> { c.body <- n }
     @readLast   = () -> :last as Integer
 
     \ subscribe — remote fn (stubbed publisher)
 
-    @doPubSub3.   = { sub Pub.pub, (v) { last <- v } }
-    @doParamSub3. = { sub Pub.pub_w_params(p: 100), (v) { last <- v } }
+    @doPubSub3.   = { sub Pub.pub, (v) -> { last <- v } }
+    @doParamSub3. = { sub Pub.pub_w_params(p: 100), (v) -> { last <- v } }
 
   `;
 
@@ -290,7 +290,7 @@ describe('subscribe — interop fn (two actors, manually shepherded)', () => {
   const publisher = `
     @body *Integer = 0
     @pub = { @body * 2 }
-    @pub_w_params = (p: Integer) { @body + p }
+    @pub_w_params = (p: Integer) -> { @body + p }
   `;
 
   const subscriber = `
@@ -298,9 +298,9 @@ describe('subscribe — interop fn (two actors, manually shepherded)', () => {
 
     last *Integer = 0
 
-    @doPubSub.   = { sub Pub.pub, (v) { last <- v } }
-    @doParamSub. = { sub Pub.pub_w_params(p: 100), (v) { last <- v } }
-    @setRemote.  = (n: Integer) { Pub.body <- n }
+    @doPubSub.   = { sub Pub.pub, (v) -> { last <- v } }
+    @doParamSub. = { sub Pub.pub_w_params(p: 100), (v) -> { last <- v } }
+    @setRemote.  = (n: Integer) -> { Pub.body <- n }
     @readLast   = () -> :last as Integer
   `;
 
@@ -363,7 +363,7 @@ describe('subscribe — a cell the function declares', () => {
       @f = {
         n *Integer = 0
         seen *Integer = 0
-        sub n, (v Integer) { seen <- v }
+        sub n, (v Integer) -> { seen <- v }
         n <- 5
         return seen
       }
@@ -372,10 +372,10 @@ describe('subscribe — a cell the function declares', () => {
 
   it('so is one to a pointer it declares', () => {
     expect(() => compileSource(`
-      T = *(x Integer) { @a = () -> x }
+      T = *(x Integer) -> { @a = () -> x }
       @f = {
         c = *T(1)
-        sub *c, (p T) { x = 1 }
+        sub *c, (p T) -> { x = 1 }
         return 1
       }
     `)).toThrow("Cannot subscribe to 'c', a cell '@f' declares: each write to it happens while '@f' runs, so act on the value where it's written");
@@ -385,7 +385,7 @@ describe('subscribe — a cell the function declares', () => {
     expect(() => compileSource(`
       @f = {
         n *Integer = 0
-        w = { sub n, (v Integer) { x = v } }
+        w = { sub n, (v Integer) -> { x = v } }
         return 1
       }
     `)).toThrow("Cannot subscribe to 'n', a cell '@f' declares: each write to it happens while '@f' runs, so act on the value where it's written");

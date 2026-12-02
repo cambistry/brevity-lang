@@ -23,11 +23,11 @@ const script = `
     return modified, path
   }
   @put! = { config <- "{}" }
-  @put_if! = (v Text) {
+  @put_if! = (v Text) -> {
     r Text = config.write!("{}", if: v)
     return r
   }
-  @watch. = { sub config.read, (t Text | null, v Text | null) { last <- t ?? "" } }
+  @watch. = { sub config.read, (t Text | null, v Text | null) -> { last <- t ?? "" } }
   @last = {
     t Text = last
     return t

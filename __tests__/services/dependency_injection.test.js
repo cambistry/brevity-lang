@@ -25,7 +25,7 @@ describe('file-level DI — basic compilation', () => {
     expect(() => compileSource(`
       use DB = "/services/db" as { lookup (key: Text) -> (value: Text) }
 
-      @query = (key: Text) {
+      @query = (key: Text) -> {
         :value Text = DB.lookup(:key)
         return :value
       }
@@ -36,7 +36,7 @@ describe('file-level DI — basic compilation', () => {
     expect(() => compileSource(`
       use DB = "/services/db" as { lookup (key: Text) -> (value: Text) }
 
-      @query = (key: Text) {
+      @query = (key: Text) -> {
         :value Text = DB.lookup(:key)
         return :value
       }
@@ -48,12 +48,12 @@ describe('file-level DI — basic compilation', () => {
       use DB = "/services/db" as { put. (key: Text, value: Text) => . }
       use Cache = "/services/cache" as { get (key: Text) -> (value: Text) }
 
-      @fetch = (key: Text) {
+      @fetch = (key: Text) -> {
         :value Text = Cache.get(:key)
         return :value
       }
 
-      @store. = (key: Text, value: Text) {
+      @store. = (key: Text, value: Text) -> {
         DB.put(:key, :value)...
       }
     `)).not.toThrow();
@@ -89,12 +89,12 @@ describe('file-level DI — outgoing CAM messages', () => {
 
     @ping. = { Remote.ping... }
 
-    @greet
-      =
+    @greet = (
       name: Text
-      =
+    ) -->
       :greeting Text = Remote.greet(:name)
       return :greeting
+    end@greet
   `;
 
   let compiled;
@@ -128,19 +128,19 @@ describe('file-level DI — full roundtrip', () => {
       double (n: Integer) -> (result: Integer)
     }
 
-    @fetch
-      =
+    @fetch = (
       key: Text
-      =
+    ) -->
       :value Text = DB.lookup(:key)
       return :value
+    end@fetch
 
-    @compute
-      =
+    @compute = (
       n: Integer
-      =
+    ) -->
       :result Integer = Math.double(:n)
       return answer: result + 1
+    end@compute
   `;
 
   let compiled;
@@ -186,7 +186,7 @@ describe('file-level DI — service coercion with as', () => {
 
       db = Store as { @get (key: Text) -> (value: Text) }
 
-      @fetch = (key: Text) {
+      @fetch = (key: Text) -> {
         :value Text = db.get(:key)
         return :value
       }
@@ -199,7 +199,7 @@ describe('file-level DI — service coercion with as', () => {
 
       narrow = Svc as { @specialized (x: Integer) , -> (result: Integer) }
 
-      @go = (x: Integer) {
+      @go = (x: Integer) -> {
         :result Integer = narrow.specialized(:x)
         return :result
       }
@@ -212,7 +212,7 @@ describe('file-level DI — service coercion with as', () => {
 
       narrow = Svc as { @specialized (x: Integer) -> (result: Integer) }
 
-      @go = (x: Integer) {
+      @go = (x: Integer) -> {
         :result Integer = narrow.specialized(:x)
         return :result
       }
@@ -267,12 +267,12 @@ describe('file-level DI — inline constraint checks', () => {
         save. (key: Text, value: Text) => .
       }
 
-      @read = (key: Text) {
+      @read = (key: Text) -> {
         :value Text = Store.lookup(:key)
         return :value
       }
 
-      @write. = (key: Text, value: Text) {
+      @write. = (key: Text, value: Text) -> {
         Store.save(:key, :value)...
       }
     `)).not.toThrow();

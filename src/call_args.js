@@ -12,7 +12,7 @@ export function argForParam(initParams, args, paramName) {
   return positionalArgs[at] ?? null;
 }
 
-// The params a class subscribes to (`p.subscribe (v) { … }` in its constructor
+// The params a class subscribes to (`p.subscribe (v) -> { … }` in its constructor
 // block). A caller passes each a live link to its cell rather than a value.
 export function subscribedParams(actor) {
   const params = new Set((actor?.initParams || []).map(p => p.name));

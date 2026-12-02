@@ -2,39 +2,36 @@ import { expectBehavior } from '../helpers.js';
 
 describe('actors', () => {
   const script = `
-    @refActor
-      =
+    @refActor = () -->
       user = User()
       :answer = user.hello()
       return :answer as Text
+    end@refActor
 
-    @inlineActor
-      =
+    @inlineActor = () -->
       :answer = User().hello()
       return :answer as Text
+    end@inlineActor
 
-    @multiActor
-      =
+    @multiActor = () -->
       greeter = Greeter()
       echo = Echo()
       :answer = greeter.hello()
       text = echo.echo(answer)
       return text as Text
+    end@multiActor
 
-    User =
-      *
+    User = *() -->
       @hello = () -> answer: "world" as Text
-      .
+    end#User
 
-    Greeter =
-      *
+    Greeter = *() -->
       @hello = () -> answer: "world" as Text
-      .
+    end#Greeter
 
-    Echo =
-      *
+    Echo = *() -->
       @echo = (text Text) ->(text as Text)
-      .
+    end#Echo
   `;
 
   it('actor declaration — constructed with ref', async () => {
@@ -65,24 +62,23 @@ describe('actors', () => {
 
 describe('actors — optional constructor args', () => {
   const script = `
-    @testWithArg
-      =
+    @testWithArg = () -->
       g = Greeter("hey")
       :answer = g.hello()
       return :answer as Text
+    end@testWithArg
 
-    @testDefault
-      =
+    @testDefault = () -->
       g = Greeter()
       :answer = g.hello()
       return :answer as Text
+    end@testDefault
 
-    Greeter =
-      *
+    Greeter = *(
         greeting Text = "world"
-      *
+    ) -->
       @hello = () -> answer: greeting as Text
-      .
+    end#Greeter
   `;
 
   it('actor with provided constructor arg', async () => {

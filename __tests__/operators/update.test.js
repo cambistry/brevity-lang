@@ -2,54 +2,50 @@ import { expectBehavior } from '../helpers.js';
 
 describe('update operator (<|)', () => {
   const script = `
-    Person =
-      *
+    Person = *() -->
       name *Text = "anonymous"
 
       update = (name: n Text) ->  name <- n
 
-      @get
-        =
+      @get = () -->
         return name: name
+      end@get
+    end#Person
 
-      .
-
-    Store =
-      *
+    Store = *() -->
       p *Integer = 0
       label *Text = ""
 
-      update
-        =
+      update = (
         val Integer
         label: l Text
-        =
+      ) -->
         p <- val
         label <- l
+      end#update
 
-      @pos
-        =
+      @pos = () -->
         return value: p
+      end@pos
 
-      @named
-        =
+      @named = () -->
         return value: label
+      end@named
+    end#Store
 
-      .
-
-    @singleNamed
-      =
+    @singleNamed = () -->
       a = *Person()
       a <| name: "Somebody"
       :name Text = a.get()
       return :name
+    end@singleNamed
 
-    @multiArg
-      =
+    @multiArg = () -->
       s = *Store()
       s <| 42, label: "forty-two"
       :value Integer = s.pos()
       return :value
+    end@multiArg
   `;
 
   it('update with named param — actor receives via update handler', async () => {

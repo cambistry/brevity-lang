@@ -183,7 +183,7 @@ export function collectFreeVars(ctx, funcNode) {
       collectFreeVars(ctx, expr).forEach(v => ids.add(v));
       return;
     }
-    // A node that carries its own function (\`sub x, (v) { … }\`): what that reads, its params aside.
+    // A node that carries its own function (\`sub x, (v) -> { … }\`): what that reads, its params aside.
     const ownFn = Array.isArray(expr.params) && (Array.isArray(expr.body) || expr.expr);
     if (ownFn) collectFreeVars(ctx, expr).forEach(v => ids.add(v));
     // Any other expression: the names its parts read (\`"#{v}"\`, \`-v\`, \`x.a\`). A body's

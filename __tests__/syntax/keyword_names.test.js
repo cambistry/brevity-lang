@@ -11,7 +11,7 @@ const keywords = [...KEYWORDS];
 
 describe('a keyword as a bare name', () => {
   it.each(keywords.filter(k => !KEYWORD_ENTRIES.has(k)))("'%s' can't name a function", (k) => {
-    expect(() => compileSource(`${k} = (n Integer) { return n }\n@f = () -> 1\n`))
+    expect(() => compileSource(`${k} = (n Integer) -> { return n }\n@f = () -> 1\n`))
       .toThrow(`'${k}' is a keyword and can't name a function; use '@${k}' or '#${k}' (line 1)`);
   });
 
@@ -50,7 +50,7 @@ describe('a keyword\'s inflected names, keys and members', () => {
   it.each(keywords)("'@%s' and '@%s!' are declared and called by name", (k) => {
     expect(() => compileSource(`t *Integer = 0
 @${k} = (n Integer) -> n + 1
-@${k}! = (n Integer) { t <- n }
+@${k}! = (n Integer) -> { t <- n }
 @f = { return @${k}(1) }
 @g! = { @${k}!(2) }
 `)).not.toThrow();
@@ -59,7 +59,7 @@ describe('a keyword\'s inflected names, keys and members', () => {
   it.each(keywords)("'#%s' and '#%s!' are declared and called by name", (k) => {
     expect(() => compileSource(`t *Integer = 0
 #${k} = (n Integer) -> n * 2
-#${k}! = (n Integer) { t <- n }
+#${k}! = (n Integer) -> { t <- n }
 @f = { return #${k}(4) }
 @g! = { #${k}!(2) }
 `)).not.toThrow();
@@ -82,8 +82,8 @@ describe('a keyword\'s inflected names, keys and members', () => {
 }
 W = *{
   t *Integer = 0
-  @${k}! = (n Integer) { t <- n }
-  @${k}. = (n Integer) { t <- n }
+  @${k}! = (n Integer) -> { t <- n }
+  @${k}. = (n Integer) -> { t <- n }
 }
 P = *{
   @${k} *Integer = 3
@@ -128,7 +128,7 @@ ${RUN.map(kw => `      @${kw} = (n Integer) -> n + ${100 + at(kw)}`).join('\n')}
     }
     Entries = *{
       v *Integer = 0
-      set = (n Integer) { v <- n }
+      set = (n Integer) -> { v <- n }
       update = (n Integer) -> v <- n * 10
       @set = (n Integer) -> n + 2
       @update = (n Integer) -> n + 3

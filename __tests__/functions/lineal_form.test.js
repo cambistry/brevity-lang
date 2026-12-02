@@ -3,227 +3,226 @@ import { expectBehavior, compileSource } from '../helpers.js';
 describe('lineal function — runtime', () => {
   const script = String.raw`
     \ lineal function — param styles
-    @noArgSingle
-      =
+    @noArgSingle = () -->
       result: x Integer = getFortyTwo()
       return :x
+    end@noArgSingle
 
-    @noArgDouble
-      =
+    @noArgDouble = () -->
       result: x Integer = getFortyTwoExplicit()
       return :x
+    end@noArgDouble
 
-    @singlePos
-      =
+    @singlePos = () -->
       result: x Integer = double(5)
       return :x
+    end@singlePos
 
-    @multiPos
-      =
+    @multiPos = () -->
       result: s Integer = add(3, 4)
       return :s
+    end@multiPos
 
-    @named
-      =
+    @named = () -->
       result: msg Text = greet(name: "world")
       return :msg
+    end@named
 
-    @mixed
-      =
+    @mixed = () -->
       result: x Integer = mix(10, label: "hi")
       return :x
+    end@mixed
 
-    @keyed
-      =
+    @keyed = () -->
       result: x Text = extract(tag: "hello")
       return :x
+    end@keyed
 
-    getFortyTwo
-      =
+    getFortyTwo = () -->
       return result: 42
+    end#getFortyTwo
 
-    getFortyTwoExplicit
-      =
-      =
+    getFortyTwoExplicit = () -->
       return result: 42
+    end#getFortyTwoExplicit
 
-    double
-      =
+    double = (
       n Integer
-      =
+    ) -->
       return result: (n * 2)
+    end#double
 
-    add
-      =
+    add = (
       a Integer
       b Integer
-      =
+    ) -->
       return result: (a + b)
+    end#add
 
-    greet
-      =
+    greet = (
       name: Text
-      =
+    ) -->
       return result: name
+    end#greet
 
-    mix
-      =
+    mix = (
       n Integer
       label: Text
-      =
+    ) -->
       return result: n
+    end#mix
 
-    extract
-      =
+    extract = (
       tag: t Text
-      =
+    ) -->
       return result: t
+    end#extract
 
     \ lineal function — body and return forms
-    @multiStmt
-      =
+    @multiStmt = () -->
       result: x Integer = compute(5)
       return :x
+    end@multiStmt
 
-    @spaciousReturn
-      =
+    @spaciousReturn = () -->
       x: a Integer, y: b Text = info(5)
       return :a, :b
+    end@spaciousReturn
 
-    @denseInline
-      =
+    @denseInline = () -->
       p Integer, q Integer, sum: Integer, product: prod Integer = denseReturnInline(3, 4)
       return :p, :q, :sum, :prod
+    end@denseInline
 
-    @denseMulti
-      =
+    @denseMulti = () -->
       v Integer, doubled: Integer, label: lbl Text = denseReturnMulti(5)
       return :v, :doubled, :lbl
+    end@denseMulti
 
-    compute
-      =
+    compute = (
       n Integer
-      =
+    ) -->
       doubled Integer = n * 2
       return result: doubled
+    end#compute
 
-    info
-      =
+    info = (
       n Integer
-      =
+    ) -->
       doubled Integer = n * 2
       return
         x: doubled
         y: "hello"
+    end#info
 
-    denseReturnInline
-      =
+    denseReturnInline = (
       a Integer
       b Integer
-      =
+    ) -->
       sum Integer = a + b
       return (a, b, :sum, product: (a * b))
+    end#denseReturnInline
 
-    denseReturnMulti
-      =
+    denseReturnMulti = (
       n Integer
-      =
+    ) -->
       doubled Integer = n * 2
       return (
         n,
         :doubled,
         label: "done"
       )
+    end#denseReturnMulti
 
     \ lineal function — composition
-    @multiFn
-      =
+    @multiFn = () -->
       result: a Integer = double(5)
       result: b Integer = triple(5)
       return sum: (a + b)
+    end@multiFn
 
-    @crossCall
-      =
+    @crossCall = () -->
       result: x Integer = quad(5)
       return :x
+    end@crossCall
 
-    @denseSpacious
-      =
-      fn = (a) { a + 1 }
+    @denseSpacious = () -->
+      fn = (a) -> { a + 1 }
       result: squared Integer = square(5)
       extra Integer = fn(squared)
       return :extra
+    end@denseSpacious
 
-    triple
-      =
+    triple = (
       n Integer
-      =
+    ) -->
       return result: (n * 3)
+    end#triple
 
-    quad
-      =
+    quad = (
       n Integer
-      =
+    ) -->
       result: d Integer = double(n)
       return result: d * 2
+    end#quad
 
-    square
-      =
+    square = (
       n Integer
-      =
+    ) -->
       return result: (n * n)
+    end#square
 
     \ lineal function — optional params
-    @testTypedBoth
-      =
+    @testTypedBoth = () -->
       result: r Integer = addTyped(3, 7)
       return :r
+    end@testTypedBoth
 
-    @testTypedDefault
-      =
+    @testTypedDefault = () -->
       result: r Integer = addTyped(3)
       return :r
+    end@testTypedDefault
 
-    @testInferredBoth
-      =
+    @testInferredBoth = () -->
       result: r Integer = addInferred(3, 7)
       return :r
+    end@testInferredBoth
 
-    @testInferredDefault
-      =
+    @testInferredDefault = () -->
       result: r Integer = addInferred(3)
       return :r
+    end@testInferredDefault
 
-    @testNamedBoth
-      =
+    @testNamedBoth = () -->
       result: r Integer = addNamed(a: 3, b: 7)
       return :r
+    end@testNamedBoth
 
-    @testNamedDefault
-      =
+    @testNamedDefault = () -->
       result: r Integer = addNamed(a: 3)
       return :r
+    end@testNamedDefault
 
-    addTyped
-      =
+    addTyped = (
       a Integer
       b Integer = 0
-      =
+    ) -->
       return result: (a + b)
+    end#addTyped
 
-    addInferred
-      =
+    addInferred = (
       a Integer
       b=1000
-      =
+    ) -->
       return result: (a + b)
+    end#addInferred
 
-    addNamed
-      =
+    addNamed = (
       a: Integer
       b: Integer = 50
-      =
+    ) -->
       return result: (a + b)
+    end#addNamed
   `;
 
   // ═══════════════════════════════════════════════════════════════════════════════
@@ -336,26 +335,26 @@ describe('lineal function — runtime', () => {
 describe('lineal function — compile errors', () => {
   it('assigning result of silent function is a compile error', () => {
     expect(() => compileSource(`
-      @test
-        =
+      @test = () -->
         result Integer = fire.()
         return result
-      fire.
-        =
+      end@test
+      fire. = () -->
+      end#fire
     `)).toThrow(/'fire\.' is silent/);
   });
 
   it('public and private function with same base name can coexist', () => {
     expect(() => compileSource(`
-      @square
-        =
+      @square = () -->
         return result: 0
+      end@square
 
-      square
-        =
+      square = (
         num Integer
-        =
+      ) -->
         return (result: num)
+      end#square
     `)).not.toThrow();
   });
 
@@ -363,15 +362,15 @@ describe('lineal function — compile errors', () => {
     // With whitespace type syntax, `n Integer` is a valid single-param declaration
     // so a single = delimiter suffices when the param has a type
     expect(() => compileSource(`
-      @go
-        =
+      @go = () -->
         result: x Integer = double(5)
         return :x
+      end@go
 
-      double
-        =
+      double = () -->
         n Integer
         return result: (n * 2)
+      end#double
     `)).not.toThrow();
   });
 
@@ -397,50 +396,50 @@ describe('lineal function — compile errors', () => {
 // ═══════════════════════════════════════════════════════════════════════════════
 
 const edgeCaseScript = `
-  @goSilent!
-    =
+  @goSilent! = () -->
     fire...
     return answer: "ok"
+  end@goSilent!
 
-  fire.
-    =
+  fire. = () -->
+  end#fire
 
-  @fooStruct
-    =
+  @fooStruct = () -->
     s Object = square(10)
     result: x Integer = s
     return :x
+  end@fooStruct
 
-  @fooDblCall
-    =
+  @fooDblCall = () -->
     result: a Integer = square(3)
     result: b Integer = square(4)
     return sum: (a + b)
+  end@fooDblCall
 
-  square
-    =
+  square = (
     num Integer
-    =
+  ) -->
     sq Integer = num * num
     return (result: sq)
+  end#square
 
-  @testUnwrap
-    =
+  @testUnwrap = () -->
     a Integer = getOne()
     return result: a
+  end@testUnwrap
 
-  getOne
-    =
+  getOne = () -->
     return 42
+  end#getOne
 
-  @testTooMany
-    =
+  @testTooMany = () -->
     a Integer = getTwo()
     return result: a
+  end@testTooMany
 
-  getTwo
-    =
+  getTwo = () -->
     return (1, 2)
+  end#getTwo
 `;
 
 describe('lineal function — silent (. stop)', () => {
@@ -475,6 +474,107 @@ describe('lineal function — edge cases', () => {
     await expectBehavior(edgeCaseScript,
       { input: { id: '1', op: 'testTooMany', from: 'caller' } },
       { output: { id: '1', ex: { 'testTooMany': 'error' }, to: 'caller' } },
+    );
+  });
+});
+
+// A lineal function (notes/lineal-bodies-2026-12-02.md): params in parens, on one line or one
+// per line, `-->`, the body, and a closer naming the binding as written.
+describe('lineal function — forms and closers', () => {
+  it('a public function closes with end@name or end#@name', () => {
+    expect(() => compileSource(`
+      @one = (n Integer) -->
+        n + 1
+      end@one
+      @two = (n Integer) -->
+        n + 2
+      end#@two
+    `)).not.toThrow();
+  });
+
+  it('a private function closes with end#name', () => {
+    expect(() => compileSource(`
+      #helper = (n Integer) -->
+        n * 2
+      end#helper
+      @go = () -> #helper(2)
+    `)).not.toThrow();
+  });
+
+  it('a protected function and a local one', () => {
+    expect(() => compileSource(`
+      twice = (n Integer) -->
+        n * 2
+      end#twice
+      @go = (k Integer) -> {
+        thrice = (n Integer) -->
+          n * 3
+        end#thrice
+        r Integer = twice(k) + thrice(k)
+        return r
+      }
+    `)).not.toThrow();
+  });
+
+  it('a return type before the arrow', () => {
+    expect(() => compileSource(`
+      @f = (k Integer) : Integer -->
+        k
+      end@f
+    `)).not.toThrow();
+  });
+
+  it('a silent function\'s closer leaves its dot off', () => {
+    expect(() => compileSource(`
+      n *Integer = 0
+      @log. = (k Integer) -->
+        n <- k
+      end@log
+    `)).not.toThrow();
+  });
+
+  it('set and update', () => {
+    expect(() => compileSource(`
+      C = *{
+        v *Integer = 0
+        set = (x Integer) -->
+          v <- x
+        end#set
+        update = (x Integer) -->
+          v <- v + x
+        end#update
+      }
+      @go = () -> 1
+    `)).not.toThrow();
+  });
+
+  it('the end of the file closes every body still open', () => {
+    expect(() => compileSource(`
+      @first = () -> 1
+      Box = *(seed Integer) -->
+        @get = () -->
+          seed
+    `)).not.toThrow();
+  });
+});
+
+describe('lineal function — a closer and a blank line at runtime', () => {
+  const script = `
+    @sum = (
+      a Integer
+      b Integer
+    ) -->
+      s Integer = a + b
+
+      t Integer = s * 2
+      t
+    end@sum
+  `;
+
+  it('replies its tail, past the blank line', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[2, 3], 'sum'], ty: [['Integer', 'Integer']], from: 'c' } },
+      { output: { id: '1', re: [10], ty: ['Integer'], to: 'c' } },
     );
   });
 });

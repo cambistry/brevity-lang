@@ -16,8 +16,8 @@ import { expectBehavior, compileSource } from '../helpers.js';
 describe('subclasses — positional args through super — compilation', () => {
   it('subclass passes a positional arg to its parent and adds its own', () => {
     expect(() => compileSource(`
-      T = *(a Integer) {}
-      U = T ^ *(a Integer, b Integer) { super(a) }
+      T = *(a Integer) -> {}
+      U = T ^ *(a Integer, b Integer) -> { super(a) }
       @test = () -> 1
     `)).not.toThrow();
   });
@@ -28,8 +28,8 @@ describe('subclasses — positional args through super — compilation', () => {
 describe('subclasses — named args through super — compilation', () => {
   it('subclass passes a named arg to its parent and adds its own', () => {
     expect(() => compileSource(`
-      T = *(a: Integer) {}
-      U = T ^ *(a: Integer, b: Integer) { super(a: a) }
+      T = *(a: Integer) -> {}
+      U = T ^ *(a: Integer, b: Integer) -> { super(a: a) }
       @test = () -> 1
     `)).not.toThrow();
   });
@@ -40,24 +40,24 @@ describe('subclasses — named args through super — compilation', () => {
 describe('subclasses — mixed positional/named args through super — compilation', () => {
   it('positional parent param, named subclass param', () => {
     expect(() => compileSource(`
-      T = *(a Integer) {}
-      U = T ^ *(a Integer, b: Integer) { super(a) }
+      T = *(a Integer) -> {}
+      U = T ^ *(a Integer, b: Integer) -> { super(a) }
       @test = () -> 1
     `)).not.toThrow();
   });
 
   it('named parent param, positional subclass param', () => {
     expect(() => compileSource(`
-      T = *(a: Integer) {}
-      U = T ^ *(b Integer, a: Integer) { super(a: a) }
+      T = *(a: Integer) -> {}
+      U = T ^ *(b Integer, a: Integer) -> { super(a: a) }
       @test = () -> 1
     `)).not.toThrow();
   });
 
   it('multiple mixed args across levels', () => {
     expect(() => compileSource(`
-      T = *(a Integer, b: Text) {}
-      U = T ^ *(a Integer, d Integer, b: Text, c: Integer) { super(a, b: b) }
+      T = *(a Integer, b: Text) -> {}
+      U = T ^ *(a Integer, d Integer, b: Text, c: Integer) -> { super(a, b: b) }
       @test = () -> 1
     `)).not.toThrow();
   });
@@ -68,16 +68,16 @@ describe('subclasses — mixed positional/named args through super — compilati
 describe('subclasses — super arg types — compilation', () => {
   it('an arg of the wrong type for the parent\'s param is a compiler error', () => {
     expect(() => compileSource(`
-      T = *(a: Decimal) {}
-      U = T ^ *(a: Text) { super(a: a) }
+      T = *(a: Decimal) -> {}
+      U = T ^ *(a: Text) -> { super(a: a) }
       @test = () -> 1
     `)).toThrow();
   });
 
   it('a param of its own, under another local name, passed on', () => {
     expect(() => compileSource(`
-      T = *(a: Decimal) {}
-      V = T ^ *(a: b Decimal) {
+      T = *(a: Decimal) -> {}
+      V = T ^ *(a: b Decimal) -> {
         super(a: b)
         @c = () -> result: b
       }
@@ -91,7 +91,7 @@ describe('subclasses — super arg types — compilation', () => {
 describe('subclasses — accessor type override rejected — compilation', () => {
   it('overriding a published param with a different type is a compiler error', () => {
     expect(() => compileSource(`
-      T = *(@b: Integer) {}
+      T = *(@b: Integer) -> {}
       U = T ^ *{ @b = { "b" } }
       @test = () -> 1
     `)).toThrow(/cannot change type of inherited accessor '@b'/);
@@ -99,7 +99,7 @@ describe('subclasses — accessor type override rejected — compilation', () =>
 
   it('adding a handler named like an unpublished param is legal', () => {
     expect(() => compileSource(`
-      T = *(a: Integer) {}
+      T = *(a: Integer) -> {}
       V = T ^ *{ @a = { "a" } }
       @test = () -> 1
     `)).not.toThrow();
@@ -111,16 +111,16 @@ describe('subclasses — accessor type override rejected — compilation', () =>
 describe('subclasses — whitespace tolerance — compilation', () => {
   it('T ^ *(…) with spaces around ^', () => {
     expect(() => compileSource(`
-      T = *(a Integer) {}
-      U = T ^ *(b Integer) { super(b) }
+      T = *(a Integer) -> {}
+      U = T ^ *(b Integer) -> { super(b) }
       @test = () -> 1
     `)).not.toThrow();
   });
 
   it('a constructor body spanning lines after T ^', () => {
     expect(() => compileSource(`
-      T = *(a Integer) {}
-      U = T ^ *(b Integer) {
+      T = *(a Integer) -> {}
+      U = T ^ *(b Integer) -> {
         super(b)
       }
       @test = () -> 1
@@ -151,9 +151,9 @@ describe('subclasses — whitespace tolerance — compilation', () => {
 
   it('<\\nT |\\nparams\\n> lineal with params after superclass', () => {
     expect(() => compileSource(`
-      T = *(a Integer) {}
+      T = *(a Integer) -> {}
       U = T ^ *(a Integer, b Integer
-        c: Text) {
+        c: Text) -> {
         super(a)
         @sum = () -> result: (a + b)
       }
@@ -209,131 +209,131 @@ describe('subclasses — base and wrapped parents — compilation', () => {
 describe('subclasses — runtime', () => {
   const script = String.raw`
     \ subclasses — args passed to the parent through super — runtime
-    T = *(@a Integer) {}
-    PosU = T ^ *(a Integer, @b Integer) {
+    T = *(@a Integer) -> {}
+    PosU = T ^ *(a Integer, @b Integer) -> {
       super(a)
       @sum = () -> result: (a + b)
     }
 
-    NT = *(a: Integer) {}
-    NamedU = NT ^ *(a: Integer, b: Integer) {
+    NT = *(a: Integer) -> {}
+    NamedU = NT ^ *(a: Integer, b: Integer) -> {
       super(a: a)
       @sum = () -> result: (a + b)
     }
 
-    @testPos
-      =
+    @testPos = () -->
       u = PosU(3, 7)
       :result = u.sum()
       return :result as Integer
+    end@testPos
 
-    @testNamed
-      =
+    @testNamed = () -->
       u = NamedU(a: 3, b: 7)
       :result = u.sum()
       return :result as Integer
+    end@testNamed
 
-    @testPosAccessorA
-      =
+    @testPosAccessorA = () -->
       u = PosU(3, 7)
       a Integer = u.a()
       return result: a
+    end@testPosAccessorA
 
-    @testPosAccessorB
-      =
+    @testPosAccessorB = () -->
       u = PosU(3, 7)
       b Integer = u.b()
       return result: b
+    end@testPosAccessorB
 
     \ subclasses — mixed positional/named args — runtime
-    PosT = *(a Integer) {}
-    MixedA = PosT ^ *(a Integer, b: Text) {
+    PosT = *(a Integer) -> {}
+    MixedA = PosT ^ *(a Integer, b: Text) -> {
       super(a)
       @getA = () -> result: a
       @getB = () -> result: b
     }
 
-    NamedT = *(a: Text) {}
-    MixedB = NamedT ^ *(b Integer, a: Text) {
+    NamedT = *(a: Text) -> {}
+    MixedB = NamedT ^ *(b Integer, a: Text) -> {
       super(a: a)
       @getA = () -> result: a
       @getB = () -> result: b
     }
 
-    MultiT = *(a Integer, b: Text) {}
-    MultiU = MultiT ^ *(a Integer, d Integer, b: Text, c: Integer) {
+    MultiT = *(a Integer, b: Text) -> {}
+    MultiU = MultiT ^ *(a Integer, d Integer, b: Text, c: Integer) -> {
       super(a, b: b)
       @sum = () -> result: (a + c + d)
       @text = () -> result: b
     }
 
-    @testMixedA_a
-      =
+    @testMixedA_a = () -->
       m = MixedA(5, b: "hi")
       :result = m.getA()
       return :result as Integer
+    end@testMixedA_a
 
-    @testMixedA_b
-      =
+    @testMixedA_b = () -->
       m = MixedA(5, b: "hi")
       :result = m.getB()
       return :result as Text
+    end@testMixedA_b
 
-    @testMixedB_a
-      =
+    @testMixedB_a = () -->
       m = MixedB(9, a: "hey")
       :result = m.getA()
       return :result as Text
+    end@testMixedB_a
 
-    @testMixedB_b
-      =
+    @testMixedB_b = () -->
       m = MixedB(9, a: "hey")
       :result = m.getB()
       return :result as Integer
+    end@testMixedB_b
 
-    @testMultiSum
-      =
+    @testMultiSum = () -->
       m = MultiU(1, 3, b: "x", c: 2)
       :result = m.sum()
       return :result as Integer
+    end@testMultiSum
 
-    @testMultiText
-      =
+    @testMultiText = () -->
       m = MultiU(1, 3, b: "x", c: 2)
       :result = m.text()
       return :result as Text
+    end@testMultiText
 
     \ subclasses — inherit/extend public functions — runtime
     T3 = * { @a = () -> result: "a" }
     U = T3 ^ *{ @b = () -> result: "b" }
 
-    @testInheritedA
-      =
+    @testInheritedA = () -->
       u = U()
       :result = u.a()
       return :result as Text
+    end@testInheritedA
 
-    @testOwnB
-      =
+    @testOwnB = () -->
       u = U()
       :result = u.b()
       return :result as Text
+    end@testOwnB
 
     \ subclasses — override public functions — runtime
     T4 = * { @a = () -> result: 1 }
     U4 = T4 ^ *{ @a = () -> result: 2 }
 
-    @testSuper
-      =
+    @testSuper = () -->
       t = T4()
       :result = t.a()
       return :result as Integer
+    end@testSuper
 
-    @testOverride
-      =
+    @testOverride = () -->
       u = U4()
       :result = u.a()
       return :result as Integer
+    end@testOverride
 
     \ subclasses — invoke inherited functions — runtime
     T5 = * { a = { 1 }; b = { 2 } }
@@ -341,43 +341,43 @@ describe('subclasses — runtime', () => {
       @c = () -> result: (a() + b()) as Integer
     }
 
-    @testInvokeInherited
-      =
+    @testInvokeInherited = () -->
       u = U5()
       :result = u.c()
       return :result as Integer
+    end@testInvokeInherited
 
     \ subclasses — inherit protected functions — runtime
     T6 = * { x = { "x" }; @a = () -> result: (x() + "") as Text }
     U6 = T6 ^ *{ @b = () -> result: (x() + "") as Text }
 
-    @testSuperProtected
-      =
+    @testSuperProtected = () -->
       t = T6()
       :result = t.a()
       return :result as Text
+    end@testSuperProtected
 
-    @testInheritedProtected
-      =
+    @testInheritedProtected = () -->
       u = U6()
       :result = u.b()
       return :result as Text
+    end@testInheritedProtected
 
     \ subclasses — override protected functions — runtime
     T7 = * { x = { 1 }; @a = () -> result: (x() + 0) as Integer }
     U7 = T7 ^ *{ x = { 2 } }
 
-    @testSuperProtected7
-      =
+    @testSuperProtected7 = () -->
       t = T7()
       :result = t.a()
       return :result as Integer
+    end@testSuperProtected7
 
-    @testOverriddenProtected
-      =
+    @testOverriddenProtected = () -->
       u = U7()
       :result = u.a()
       return :result as Integer
+    end@testOverriddenProtected
 
     \ subclasses — the parent layer through base. — runtime
     T8 = * { @a = () -> result: 1 }
@@ -389,17 +389,17 @@ describe('subclasses — runtime', () => {
       }
     }
 
-    @testOverride8
-      =
+    @testOverride8 = () -->
       u = U8()
       :result = u.a()
       return :result as Integer
+    end@testOverride8
 
-    @testSuperAccess
-      =
+    @testSuperAccess = () -->
       u = U8()
       :result = u.b()
       return :result as Integer
+    end@testSuperAccess
 
     \ subclasses — the parent layer named with base[T] — runtime
     T9 = * { @a = () -> result: 1 }
@@ -411,17 +411,17 @@ describe('subclasses — runtime', () => {
       }
     }
 
-    @testOverride9
-      =
+    @testOverride9 = () -->
       u = U9()
       :result = u.a()
       return :result as Integer
+    end@testOverride9
 
-    @testSuperAccess9
-      =
+    @testSuperAccess9 = () -->
       u = U9()
       :result = u.b()
       return :result as Integer
+    end@testSuperAccess9
 
     \ subclasses — multi-level inheritance — runtime
     T10 = * { @a = () -> result: 1 }
@@ -432,95 +432,95 @@ describe('subclasses — runtime', () => {
       @c = () -> result: 3
     }
 
-    @testInheritedFromT
-      =
+    @testInheritedFromT = () -->
       v = V()
       :result = v.a()
       return :result as Integer
+    end@testInheritedFromT
 
-    @testInheritedFromU
-      =
+    @testInheritedFromU = () -->
       v = V()
       :result = v.b()
       return :result as Integer
+    end@testInheritedFromU
 
-    @testOwnV
-      =
+    @testOwnV = () -->
       v = V()
       :result = v.c()
       return :result as Integer
+    end@testOwnV
 
     \ subclasses — multi-level override — runtime
     T11 = * { @a = () -> result: 1 }
     U11 = T11 ^ *{ @a = () -> result: 2 }
     V11 = U11 ^ *{ @a = () -> result: 3 }
 
-    @testT
-      =
+    @testT = () -->
       t = T11()
       :result = t.a()
       return :result as Integer
+    end@testT
 
-    @testU
-      =
+    @testU = () -->
       u = U11()
       :result = u.a()
       return :result as Integer
+    end@testU
 
-    @testV
-      =
+    @testV = () -->
       v = V11()
       :result = v.a()
       return :result as Integer
+    end@testV
 
     \ subclasses — multi-level protected override — runtime
     T12 = * { x = { 10 }; @a = () -> result: (x() + 0) as Integer }
     U12 = T12 ^ *{ x = { 20 } }
     V12 = U12 ^ *{ x = { 30 } }
 
-    @testT12
-      =
+    @testT12 = () -->
       t = T12()
       :result = t.a()
       return :result as Integer
+    end@testT12
 
-    @testU12
-      =
+    @testU12 = () -->
       u = U12()
       :result = u.a()
       return :result as Integer
+    end@testU12
 
-    @testV12
-      =
+    @testV12 = () -->
       v = V12()
       :result = v.a()
       return :result as Integer
+    end@testV12
 
     \ subclasses — args forwarded through two levels — runtime
-    T13 = *(@a: Integer) {}
-    U13 = T13 ^ *(a: Integer, b: Integer) { super(a: a) }
-    V13 = U13 ^ *(a: Integer, b: Integer, @c: Integer) {
+    T13 = *(@a: Integer) -> {}
+    U13 = T13 ^ *(a: Integer, b: Integer) -> { super(a: a) }
+    V13 = U13 ^ *(a: Integer, b: Integer, @c: Integer) -> {
       super(a: a, b: b)
       @sum = () -> result: (a + b + c)
     }
 
-    @testSum
-      =
+    @testSum = () -->
       v = V13(a: 1, b: 2, c: 3)
       :result = v.sum()
       return :result as Integer
+    end@testSum
 
-    @testAccessorA
-      =
+    @testAccessorA = () -->
       v = V13(a: 1, b: 2, c: 3)
       a Integer = v.a()
       return result: a
+    end@testAccessorA
 
-    @testAccessorC
-      =
+    @testAccessorC = () -->
       v = V13(a: 1, b: 2, c: 3)
       c Integer = v.c()
       return result: c
+    end@testAccessorC
 
     \ subclasses — multi-level parent layers — runtime
     T14 = * { @a = () -> result: 1 }
@@ -539,48 +539,48 @@ describe('subclasses — runtime', () => {
       }
     }
 
-    @testV14
-      =
+    @testV14 = () -->
       v = V14()
       :result = v.a()
       return :result as Integer
+    end@testV14
 
-    @testVFromU
-      =
+    @testVFromU = () -->
       v = V14()
       :result = v.fromU()
       return :result as Integer
+    end@testVFromU
 
-    @testVFromT
-      =
+    @testVFromT = () -->
       v = V14()
       :result = v.fromT()
       return :result as Integer
+    end@testVFromT
 
     \ subclasses — optional args — runtime
-    T15 = *(a Integer = 0) {}
-    U15 = T15 ^ *(a Integer = 0, b Integer = 10) {
+    T15 = *(a Integer = 0) -> {}
+    U15 = T15 ^ *(a Integer = 0, b Integer = 10) -> {
       super(a)
       @sum = () -> result: (a + b)
     }
 
-    @testBothProvided
-      =
+    @testBothProvided = () -->
       u = U15(5, 20)
       :result = u.sum()
       return :result as Integer
+    end@testBothProvided
 
-    @testSubDefault
-      =
+    @testSubDefault = () -->
       u = U15(5)
       :result = u.sum()
       return :result as Integer
+    end@testSubDefault
 
-    @testAllDefaults
-      =
+    @testAllDefaults = () -->
       u = U15()
       :result = u.sum()
       return :result as Integer
+    end@testAllDefaults
 
     \ subclasses — ^ bare forms and two parents — runtime
     A = *{
@@ -594,7 +594,7 @@ describe('subclasses — runtime', () => {
     Same = A^
     Both = A ^ B
     Added = A ^ *{ @extra = () -> result: 3 }
-    Sized = A ^ B ^ *(n Integer) {
+    Sized = A ^ B ^ *(n Integer) -> {
       super[A]()
       super[B]()
       @size = () -> result: n
@@ -606,55 +606,55 @@ describe('subclasses — runtime', () => {
     two Integer = 2
     squared = side ^ two
 
-    @testAgain
-      =
+    @testAgain = () -->
       a = Again()
       :result = a.get()
       return :result as Integer
+    end@testAgain
 
-    @testAhead
-      =
+    @testAhead = () -->
       a = Ahead()
       :result = a.five()
       return :result as Integer
+    end@testAhead
 
     @testSquared = () -> result: squared
 
-    @testSame
-      =
+    @testSame = () -->
       s = Same()
       :result = s.get()
       return :result as Integer
+    end@testSame
 
-    @testBothLaterWins
-      =
+    @testBothLaterWins = () -->
       b = Both()
       :result = b.get()
       return :result as Integer
+    end@testBothLaterWins
 
-    @testBothFirstParent
-      =
+    @testBothFirstParent = () -->
       b = Both()
       :result = b.onlyA()
       return :result as Integer
+    end@testBothFirstParent
 
-    @testBothSecondParent
-      =
+    @testBothSecondParent = () -->
       b = Both()
       :result = b.onlyB()
       return :result as Integer
+    end@testBothSecondParent
 
-    @testAdded
-      =
+    @testAdded = () -->
       a = Added()
       :result = a.extra()
       return :result as Integer
+    end@testAdded
 
-    @testSized
-      =
+    @testSized = () -->
       s = Sized(7)
       :result = s.size()
       return :result as Integer
+    end@testSized
   `;
 
   // ═════════════════════════════════════════════════════════════════════════════
@@ -1049,8 +1049,8 @@ describe('subclasses — runtime', () => {
 describe('subclasses — optional args — compilation', () => {
   it('superclass with optional arg, left to its default by super()', () => {
     expect(() => compileSource(`
-      T = *(a Integer = 0) {}
-      U = T ^ *(b Integer) {
+      T = *(a Integer = 0) -> {}
+      U = T ^ *(b Integer) -> {
         super()
         @sum = () -> result: (b + 1)
       }
@@ -1060,8 +1060,8 @@ describe('subclasses — optional args — compilation', () => {
 
   it('subclass adds optional arg to inherited required', () => {
     expect(() => compileSource(`
-      T = *(a Integer) {}
-      U = T ^ *(a Integer, b Integer = 10) {
+      T = *(a Integer) -> {}
+      U = T ^ *(a Integer, b Integer = 10) -> {
         super(a)
         @sum = () -> result: (a + b)
       }
@@ -1071,8 +1071,8 @@ describe('subclasses — optional args — compilation', () => {
 
   it('both levels have optional args', () => {
     expect(() => compileSource(`
-      T = *(a: Integer = 1) {}
-      U = T ^ *(a: Integer = 1, b: Integer = 2) {
+      T = *(a: Integer = 1) -> {}
+      U = T ^ *(a: Integer = 1, b: Integer = 2) -> {
         super(a: a)
         @sum = () -> result: (a + b)
       }
@@ -1103,7 +1103,7 @@ describe('subclasses — ^ forms — compilation', () => {
       A = *{}
       D = A ^ "x"
       @test = () -> 1
-    `)).toThrow("In 'D', 'A' is a class, so each '^' after it takes a layer: a parent class, a constructor ('*{ … }', '*(params) { … }') or a singleton ('{ … }')");
+    `)).toThrow("In 'D', 'A' is a class, so each '^' after it takes a layer: a parent class, a constructor ('*{ … }', '*(params) -> { … }', '*(params) -->') or a singleton ('{ … }', '-->')");
   });
 
   it('after a class, each ^ takes a layer', () => {
@@ -1112,7 +1112,7 @@ describe('subclasses — ^ forms — compilation', () => {
       B = *{}
       D = A ^ B ^ 2
       @test = () -> 1
-    `)).toThrow("In 'D', 'A' is a class, so each '^' after it takes a layer: a parent class, a constructor ('*{ … }', '*(params) { … }') or a singleton ('{ … }')");
+    `)).toThrow("In 'D', 'A' is a class, so each '^' after it takes a layer: a parent class, a constructor ('*{ … }', '*(params) -> { … }', '*(params) -->') or a singleton ('{ … }', '-->')");
   });
 
   it('++ is not an operator', () => {

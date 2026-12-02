@@ -49,7 +49,7 @@ const script = `
     xs List[Text] = ls
     return xs, modified
   }
-  @watch. = { sub columns, (xs List[Text]) { last <- List.join(xs, ",") } }
+  @watch. = { sub columns, (xs List[Text]) -> { last <- List.join(xs, ",") } }
   @last = {
     t Text = last
     return t

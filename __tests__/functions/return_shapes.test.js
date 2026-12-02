@@ -8,25 +8,25 @@ import { documentShape } from '../../src/service_doc.js';
 describe('generated docs', () => {
   it('merges paths with the same slots', () => {
     expect(extract(`
-      @f = (b Boolean) {
+      @f = (b Boolean) -> {
         if b { return 1 }
         return "x"
       }
     `).interface.service.public.f).toEqual([{ args: ['Boolean'], re: [{ '%or': ['Integer', 'Text'] }], writes: false }]);
     expect(extract(`
-      @f = (b Boolean) {
+      @f = (b Boolean) -> {
         if b { return 1 }
         return 2
       }
     `).interface.service.public.f).toEqual([{ args: ['Boolean'], re: ['Integer'], writes: false }]);
     expect(extract(`
-      @f = (b Boolean) {
+      @f = (b Boolean) -> {
         if b { return n: 1 }
         return n: "x"
       }
     `).interface.service.public.f).toEqual([{ args: ['Boolean'], re: [{ n: { '%or': ['Integer', 'Text'] } }], writes: false }]);
     expect(extract(`
-      @f = (b Boolean) {
+      @f = (b Boolean) -> {
         if b { return 1, n: 2 }
         return "x", n: "y"
       }
@@ -35,7 +35,7 @@ describe('generated docs', () => {
 
   it('merges a union it finds, without repeating a member', () => {
     expect(extract(`
-      @f = (b Boolean, x Integer | Text) {
+      @f = (b Boolean, x Integer | Text) -> {
         if b { return x }
         return 1
       }
@@ -44,13 +44,13 @@ describe('generated docs', () => {
 
   it('alternates paths with different slots', () => {
     expect(extract(`
-      @f = (b Boolean) {
+      @f = (b Boolean) -> {
         if b { return a: 1, c: 2 }
         return 3, n: "x"
       }
     `).interface.service.public.f).toEqual([{ args: ['Boolean'], re: { '%or': [[{ a: 'Integer', c: 'Integer' }], ['Integer', { n: 'Text' }]] }, writes: false }]);
     expect(extract(`
-      @f = (b Boolean) {
+      @f = (b Boolean) -> {
         if b { return 1, 2 }
         return 3
       }
@@ -60,7 +60,7 @@ describe('generated docs', () => {
   it('keeps self last', () => {
     expect(extract(`
       @a *Integer = 0
-      @f! = (b Boolean, c Boolean) {
+      @f! = (b Boolean, c Boolean) -> {
         @a <- 1
         if b { return 1 }
         if c { return "x" }
@@ -70,7 +70,7 @@ describe('generated docs', () => {
       .toEqual([{ args: ['Boolean', 'Boolean'], re: { '%or': [[{ '%or': ['Integer', 'Text'] }], [':*']] }, writes: true }]);
     expect(extract(`
       @a *Integer = 0
-      @f! = (b Boolean, c Boolean) {
+      @f! = (b Boolean, c Boolean) -> {
         @a <- 1
         if b { return self }
         if c { return p: 1 }
@@ -82,12 +82,12 @@ describe('generated docs', () => {
 
   it('a path it can\'t infer widens to Anything, positionally', () => {
     const source = `
-      @g = (b Boolean) {
+      @g = (b Boolean) -> {
         x = other(b)
         if b { return x }
         return 3
       }
-      other = (b) { return b }
+      other = (b) -> { return b }
     `;
     expect(extract(source).interface.service.public.g).toEqual([{ args: ['Boolean'], re: ['Anything'], writes: false }]);
   });
@@ -110,7 +110,7 @@ describe('reading a doc', () => {
 
   it('a function type can state them too', () => {
     expect(() => compileSource(`
-      run = (f: () -> (Integer) | (Text)) {
+      run = (f: () -> (Integer) | (Text)) -> {
         return 1
       }
       @go = { return 1 }
@@ -119,7 +119,7 @@ describe('reading a doc', () => {
 
   it('round-trips a generated doc', () => {
     const service = extract(`
-      @f = (b Boolean) {
+      @f = (b Boolean) -> {
         if b { return a: 1 }
         return 2
       }
@@ -132,7 +132,7 @@ describe('reading a doc', () => {
 describe('a caller\'s annotation', () => {
   it('has to cover every path', () => {
     expect(() => compileSource(`
-      @f = (b Boolean) {
+      @f = (b Boolean) -> {
         if b { return 1 }
         return "x"
       }
@@ -142,7 +142,7 @@ describe('a caller\'s annotation', () => {
       }
     `)).toThrow(/Cannot bind 'x Integer' to '@f\(\)' — it can return Integer \| Text.*'x Integer \| Text'.*as Integer/);
     expect(() => compileSource(`
-      @f = (b Boolean) {
+      @f = (b Boolean) -> {
         if b { return 1 }
         return "x"
       }
@@ -152,7 +152,7 @@ describe('a caller\'s annotation', () => {
       }
     `)).not.toThrow();
     expect(() => compileSource(`
-      @f = (b Boolean) {
+      @f = (b Boolean) -> {
         if b { return 1 }
         return "x"
       }
@@ -165,7 +165,7 @@ describe('a caller\'s annotation', () => {
 
   it('accepts a coercion', () => {
     expect(() => compileSource(`
-      @f = (b Boolean) {
+      @f = (b Boolean) -> {
         if b { return 1 }
         return "x"
       }
@@ -175,7 +175,7 @@ describe('a caller\'s annotation', () => {
       }
     `)).not.toThrow();
     expect(() => compileSource(`
-      @f = (b Boolean) {
+      @f = (b Boolean) -> {
         if b { return 1 }
         return "x"
       }
@@ -206,7 +206,7 @@ describe('a caller\'s annotation', () => {
   it('checks a class\'s method', () => {
     expect(() => compileSource(`
       C = *{
-        @f = (b Boolean) {
+        @f = (b Boolean) -> {
           if b { return 1 }
           return "x"
         }
@@ -219,7 +219,7 @@ describe('a caller\'s annotation', () => {
     `)).toThrow(/'c\.f\(\)' — it can return Integer \| Text/);
     expect(() => compileSource(`
       C = *{
-        @f = (b Boolean) {
+        @f = (b Boolean) -> {
           if b { return 1 }
           return "x"
         }
@@ -272,7 +272,7 @@ describe('a caller\'s annotation', () => {
 
   it('a destructured key has to be in every shape', () => {
     expect(() => compileSource(`
-      @f = (b Boolean) {
+      @f = (b Boolean) -> {
         if b { return a: 1 }
         return a: 2, c: "x"
       }
@@ -282,7 +282,7 @@ describe('a caller\'s annotation', () => {
       }
     `)).toThrow(/'c' from '@f\(\)' — only some of its paths return it/);
     expect(() => compileSource(`
-      @f = (b Boolean) {
+      @f = (b Boolean) -> {
         if b { return a: 1 }
         return a: 2, c: "x"
       }
@@ -292,7 +292,7 @@ describe('a caller\'s annotation', () => {
       }
     `)).not.toThrow();
     expect(() => compileSource(`
-      @f = (b Boolean) {
+      @f = (b Boolean) -> {
         if b { return a: 1 }
         return a: 2, c: "x"
       }
@@ -305,7 +305,7 @@ describe('a caller\'s annotation', () => {
 
   it('nothing binds to a path that returns only names', () => {
     expect(() => compileSource(`
-      @f = (b Boolean) {
+      @f = (b Boolean) -> {
         if b { return a: 1 }
         return 2
       }
@@ -319,7 +319,7 @@ describe('a caller\'s annotation', () => {
   it('nothing binds to a path that returns self', () => {
     expect(() => compileSource(`
       @a *Integer = 0
-      @f! = (b Boolean) {
+      @f! = (b Boolean) -> {
         @a <- 1
         if b { return 1 }
         return self
@@ -333,7 +333,7 @@ describe('a caller\'s annotation', () => {
 
   it('checks a function with params', () => {
     expect(() => compileSource(`
-      h = (b Boolean) { return "a" }
+      h = (b Boolean) -> { return "a" }
       @g = {
         x Integer = h(true)
         return x
@@ -345,7 +345,7 @@ describe('a caller\'s annotation', () => {
 describe('a caller\'s annotation on a value that isn\'t a call', () => {
   it('checks a name', () => {
     expect(() => compileSource(`
-      @g = (y Text) {
+      @g = (y Text) -> {
         x Integer = y
         return x
       }
@@ -365,7 +365,7 @@ describe('a caller\'s annotation on a value that isn\'t a call', () => {
       }
     `)).toThrow(/'x Integer' to 'm', which is Text/);
     expect(() => compileSource(`
-      @g = (y Integer) {
+      @g = (y Integer) -> {
         x Integer | Text = y
         return x
       }
@@ -400,20 +400,20 @@ describe('a caller\'s annotation on a value that isn\'t a call', () => {
 
   it('a union name may have been narrowed, so one member that fits is enough', () => {
     expect(() => compileSource(`
-      @g = (y Integer | null) {
+      @g = (y Integer | null) -> {
         if y == null { return 0 }
         x Integer = y
         return x
       }
     `)).not.toThrow();
     expect(() => compileSource(`
-      @g = (y Integer | null) {
+      @g = (y Integer | null) -> {
         x Integer = y ?? 0
         return x
       }
     `)).not.toThrow();
     expect(() => compileSource(`
-      @g = (y Text | null) {
+      @g = (y Text | null) -> {
         x Integer = y
         return x
       }
@@ -422,7 +422,7 @@ describe('a caller\'s annotation on a value that isn\'t a call', () => {
 
   it('leaves an actor to its `as` at run time', () => {
     expect(() => compileSource(`
-      T = *(x Integer) { @a = () -> v: x as Integer }
+      T = *(x Integer) -> { @a = () -> v: x as Integer }
       @g = {
         t = T(1)
         n Integer = t
@@ -469,17 +469,17 @@ describe('a caller\'s annotation on a value that isn\'t a call', () => {
 describe('a caller\'s annotation on an overload', () => {
   it('holds for the clause the args select', () => {
     expect(() => compileSource(`
-      pick = (n Integer) { return "a" }
-      pick << (n Text) { return 1 }
+      pick = (n Integer) -> { return "a" }
+      pick << (n Text) -> { return 1 }
       @g = {
         x Integer = pick(1)
         return x
       }
     `)).toThrow(/'x Integer' to 'pick\(\)' — it can return Text/);
     expect(() => compileSource(`
-      pick = (n Integer) { return "a" }
-      pick << (n Text) { return 1 }
-      @g = (v Text) {
+      pick = (n Integer) -> { return "a" }
+      pick << (n Text) -> { return 1 }
+      @g = (v Text) -> {
         x Integer = pick(v)
         return x
       }
@@ -488,17 +488,17 @@ describe('a caller\'s annotation on an overload', () => {
 
   it('holds for every clause when the args can\'t decide', () => {
     expect(() => compileSource(`
-      pick = (n Integer) { return "a" }
-      pick << (n Text) { return 1 }
-      @g = (v Integer | Text) {
+      pick = (n Integer) -> { return "a" }
+      pick << (n Text) -> { return 1 }
+      @g = (v Integer | Text) -> {
         x Integer = pick(v)
         return x
       }
     `)).toThrow(/it can return Text \| Integer/);
     expect(() => compileSource(`
-      pick = (n Integer) { return "a" }
-      pick << (n Text) { return 1 }
-      @g = (v Integer | Text) {
+      pick = (n Integer) -> { return "a" }
+      pick << (n Text) -> { return 1 }
+      @g = (v Integer | Text) -> {
         x Integer | Text = pick(v)
         return x
       }
@@ -507,8 +507,8 @@ describe('a caller\'s annotation on an overload', () => {
 
   it('an earlier clause that takes anything wins', () => {
     expect(() => compileSource(`
-      pick = (n) { return "a" }
-      pick << (n Text) { return 1 }
+      pick = (n) -> { return "a" }
+      pick << (n Text) -> { return 1 }
       @g = {
         x Integer = pick("q")
         return x
@@ -518,16 +518,16 @@ describe('a caller\'s annotation on an overload', () => {
 
   it('selects by arity', () => {
     expect(() => compileSource(`
-      pick = (n Integer) { return "a" }
-      pick << (a Integer, b Integer) { return 1 }
+      pick = (n Integer) -> { return "a" }
+      pick << (a Integer, b Integer) -> { return 1 }
       @g = {
         x Integer = pick(1, 2)
         return x
       }
     `)).not.toThrow();
     expect(() => compileSource(`
-      pick = (n Integer) { return "a" }
-      pick << (a Integer, b Integer) { return 1 }
+      pick = (n Integer) -> { return "a" }
+      pick << (a Integer, b Integer) -> { return 1 }
       @g = {
         x Text = pick(1, 2)
         return x
@@ -537,8 +537,8 @@ describe('a caller\'s annotation on an overload', () => {
 
   it('checks a public handler', () => {
     expect(() => compileSource(`
-      @pick = (n Integer) { return "a" }
-      @pick << (n Text) { return 1 }
+      @pick = (n Integer) -> { return "a" }
+      @pick << (n Text) -> { return 1 }
       @g = {
         x Integer = @pick(1)
         return x
@@ -613,34 +613,34 @@ const script = String.raw`
     count () => (Integer)
   }
 
-  @f = (b Boolean) {
+  @f = (b Boolean) -> {
     if b { return 1 }
     return "x"
   }
-  @union = (b Boolean) {
+  @union = (b Boolean) -> {
     x Integer | Text = @f(b)
     return x
   }
 
   \ A reply's tag
-  @positional = (b Boolean) {
+  @positional = (b Boolean) -> {
     if b { return "x" }
     return 9
   }
-  @named = (b Boolean) {
+  @named = (b Boolean) -> {
     if b { return n: "x" }
     return n: 9
   }
-  @elseBranch = (b Boolean) {
+  @elseBranch = (b Boolean) -> {
     if b { return "x" } else { return 9 }
   }
-  @nested = (b Boolean) {
+  @nested = (b Boolean) -> {
     if b {
       if b { return "x" }
     }
     return 9
   }
-  @inLoop = (b Boolean) {
+  @inLoop = (b Boolean) -> {
     n *Integer = 0
     repeat while n < 1 {
       if b { return "x" }
@@ -648,29 +648,29 @@ const script = String.raw`
     }
     return 9
   }
-  @fromParam = (b Boolean, t Text, i Integer) {
+  @fromParam = (b Boolean, t Text, i Integer) -> {
     if b { return t }
     return i
   }
   @Box = *{
-    @positional = (b Boolean) {
+    @positional = (b Boolean) -> {
       if b { return "x" }
       return 9
     }
-    @named = (b Boolean) {
+    @named = (b Boolean) -> {
       if b { return n: "x" }
       return n: 9
     }
-    @elseBranch = (b Boolean) {
+    @elseBranch = (b Boolean) -> {
       if b { return "x" } else { return 9 }
     }
-    @nested = (b Boolean) {
+    @nested = (b Boolean) -> {
       if b {
         if b { return "x" }
       }
       return 9
     }
-    @inLoop = (b Boolean) {
+    @inLoop = (b Boolean) -> {
       n *Integer = 0
       repeat while n < 1 {
         if b { return "x" }
@@ -678,7 +678,7 @@ const script = String.raw`
       }
       return 9
     }
-    @fromParam = (b Boolean, t Text, i Integer) {
+    @fromParam = (b Boolean, t Text, i Integer) -> {
       if b { return t }
       return i
     }
@@ -692,7 +692,7 @@ const script = String.raw`
     k = @four()
     @four = { return 4 }
     @get = { return k }
-    @double = (i Integer) { return i * 2 }
+    @double = (i Integer) -> { return i * 2 }
   }
 
   @later = {
@@ -716,73 +716,73 @@ const script = String.raw`
   }
 
   \ An unannotated bind of a computed value
-  @sizes = () {
+  @sizes = () -> {
     a = Text.size("ab")
     b = List.size([1, 2, 3])
     return a, b
   }
-  @arith = (k Integer) {
+  @arith = (k Integer) -> {
     n = k * 2 + 1
     big = k > 2
     return n, big
   }
-  @choice = (ok Boolean) {
+  @choice = (ok Boolean) -> {
     n = if (ok) 1 else 2
     return n
   }
-  @text = (k Integer) {
+  @text = (k Integer) -> {
     t = "k=#{k}"
     return t
   }
 
   \ A value in a tail branch
-  @mixed = (b Boolean) {
+  @mixed = (b Boolean) -> {
     if (b) { "x" } else { 9 }
   }
-  @same = (b Boolean) {
+  @same = (b Boolean) -> {
     if (b) { 1 } else { 2 }
   }
-  @chain = (n Integer) {
+  @chain = (n Integer) -> {
     if (n > 10) { "big" } else if (n > 5) { 7 } else { "small" }
   }
-  @tailNested = (a Boolean, b Boolean) {
+  @tailNested = (a Boolean, b Boolean) -> {
     if (a) { if (b) { 1 } else { 2 } } else { "no" }
   }
-  @withReturn = (n Integer) {
+  @withReturn = (n Integer) -> {
     if (n > 10) { return "early" } else { n * 2 }
   }
   TailC = *{
-    @m = (b Boolean) {
+    @m = (b Boolean) -> {
       if (b) { "x" } else { 9 }
     }
   }
-  @tailInClass = (b Boolean) {
+  @tailInClass = (b Boolean) -> {
     c = TailC()
     return c.m(b)
   }
 
   \ A tail value after a guard
   nine = () -> 9
-  @one = (b Boolean) {
+  @one = (b Boolean) -> {
     if (b) return "x"
     9
   }
-  @two = (n Integer) {
+  @two = (n Integer) -> {
     if (n > 10) return "big"
     if (n > 5) return "mid"
     n * 2
   }
-  @call = (b Boolean) {
+  @call = (b Boolean) -> {
     if (b) return "x"
     nine()
   }
   GuardC = *{
-    @m = (b Boolean) {
+    @m = (b Boolean) -> {
       if (b) return "x"
       9
     }
   }
-  @guardInClass = (b Boolean) {
+  @guardInClass = (b Boolean) -> {
     c = GuardC()
     return c.m(b)
   }

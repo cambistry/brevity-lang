@@ -5,8 +5,8 @@ use Dir, File
 type Lines(Text) {
   lines = (ls Lines) -> {
     t Text = ls
-    trimmed List[Text] = List.map(Text.lines(t)) (l) { Text.trim(l) }
-    List.filter(trimmed) (l) { l != "" }
+    trimmed List[Text] = List.map(Text.lines(t)) (l) -> { Text.trim(l) }
+    List.filter(trimmed) (l) -> { l != "" }
   }
   set lines = (ls Lines, xs List[Text]) -> Lines(Lines.text(xs))
   from = (xs List[Text]) -> Lines(Lines.text(xs))
@@ -30,7 +30,7 @@ columns = File[Lines]("../columns")
 }
 
 \ A status's cards, in order; none for a status with no list.
-@cards = (status Text) {
+@cards = (status Text) -> {
   l Lines | null = lists[status]
   ls Lines = l ?? Lines("")
   xs List[Text] = Lines.lines(ls)
@@ -38,13 +38,13 @@ columns = File[Lines]("../columns")
 }
 
 \ A status's list, written whole.
-@set_cards! = (status Text, cards List[Text]) {
+@set_cards! = (status Text, cards List[Text]) -> {
   ls Lines = Lines.from(cards)
   lists[status] <- ls
 }
 
 \ A status's list without a card, written only if it held it.
-drop! = (status Text, card Text) {
+drop! = (status Text, card Text) -> {
   l Lines | null = lists[status]
   held List[Text] = Lines.lines(l ?? Lines(""))
   left List[Text] = List.concat(List.before(held, card), List.after(held, card))
@@ -52,7 +52,7 @@ drop! = (status Text, card Text) {
 }
 
 \ A card out of every list that holds it.
-@remove! = (card Text) {
+@remove! = (card Text) -> {
   ns List[Text] = lists.names
   i *Integer = 0
   repeat while i < List.size(ns) {
@@ -62,9 +62,9 @@ drop! = (status Text, card Text) {
 }
 
 \ A card out of every list that holds it, and into a status's list at a row of it.
-@place! = (card Text, status Text, at Integer) {
+@place! = (card Text, status Text, at Integer) -> {
   ns List[Text] = lists.names
-  others List[Text] = List.filter(ns) (n) { n != status }
+  others List[Text] = List.filter(ns) (n) -> { n != status }
   i *Integer = 0
   repeat while i < List.size(others) {
     drop!(List.at(others, i), card)
@@ -72,7 +72,7 @@ drop! = (status Text, card Text) {
   }
   t Lines | null = lists[status]
   there List[Text] = Lines.lines(t ?? Lines(""))
-  rest List[Text] = List.filter(there) (c) { c != card }
+  rest List[Text] = List.filter(there) (c) -> { c != card }
   placed List[Text] = List.concat(List.concat(List.take(rest, at), [card]), List.from(rest, at))
   lists[status] <- Lines.from(placed)
 }
@@ -80,10 +80,10 @@ drop! = (status Text, card Text) {
 \ The columns file's lines, its comments (`#` to the line's end) dropped.
 @columns = {
   all List[Text] = columns.lines
-  bare List[Text] = List.map(all) (l) { Text.trim(Text.before(l, "#")) }
-  specs List[Text] = List.filter(bare) (l) { l != "" }
+  bare List[Text] = List.map(all) (l) -> { Text.trim(Text.before(l, "#")) }
+  specs List[Text] = List.filter(bare) (l) -> { l != "" }
   return specs
 }
 
 \ Kept current: each list as it changes, on disk or through here.
-sub lists, (status Text, l Lines | null) { @changes <- @changes + 1 }
+sub lists, (status Text, l Lines | null) -> { @changes <- @changes + 1 }

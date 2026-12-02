@@ -34,7 +34,7 @@ const inFile = String.raw`
       (n) = p
       return result: n
     }
-    @read = (p: W::X) {
+    @read = (p: W::X) -> {
       (n) = p
       return result: n
     }
@@ -53,11 +53,11 @@ const inFile = String.raw`
       return result: a == b
     }
     @differ = () -> result: X(1) == W::X(1)
-    @readW = (p: W::X) {
+    @readW = (p: W::X) -> {
       (n) = p
       return result: n
     }
-    @readV = (p: V::X) {
+    @readV = (p: V::X) -> {
       (n, m) = p
       return result: m
     }
@@ -347,7 +347,7 @@ describe('reaching a type: errors', () => {
         type X(Integer)
         @get = () -> 1
       }
-      f = (a) {
+      f = (a) -> {
         return a::X(1)
       }
       @go = () -> f(1)

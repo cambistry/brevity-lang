@@ -17,7 +17,7 @@ const script = String.raw`
     @sum = { return total + k }
     @seed = { return seed }
     @named = { return :total }
-    @param = (total Integer) { return total }
+    @param = (total Integer) -> { return total }
     @check = {
       if total > 10 { return "big" }
       return "small"
@@ -225,12 +225,12 @@ describe('a class reaches its file actor while the file actor is idle', () => {
       @call. = { Svc.note(total)... }
     }
 
-    Reader = *(P: *Integer) {
-      sub P, (v Integer) { log = Svc.Log(v + total) }
+    Reader = *(P: *Integer) -> {
+      sub P, (v Integer) -> { log = Svc.Log(v + total) }
     }
 
-    Caller = *(P: *Integer) {
-      sub P, (v Integer) { Svc.note(v + total)... }
+    Caller = *(P: *Integer) -> {
+      sub P, (v Integer) -> { Svc.note(v + total)... }
     }
 
     @read = {
@@ -322,9 +322,9 @@ describe('a class calls its own function before its file\'s', () => {
 // constructs reads its cells, not the first file actor's.
 describe('a class constructed by a class() actor reads that actor', () => {
   const fileClass = `
-    *
+    *(
       n Integer
-    *
+    ) -->
     total *Integer = n
 
     W = *{

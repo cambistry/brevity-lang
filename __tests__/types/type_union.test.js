@@ -49,21 +49,21 @@ describe('Type | null — a plural is not a type', () => {
 
 describe('Type | null — runtime behaviour', () => {
   const script = `
-      @textNonNull
-        =
+      @textNonNull = () -->
         msg Text | null = "hello"
         return result: msg
+      end@textNonNull
 
-      @floatNull
-        =
+      @floatNull = () -->
         x Float | null = null
         return result: x
+      end@floatNull
 
       last *Text? = null
-      @keep! = (t Text?) { last <- t }
+      @keep! = (t Text?) -> { last <- t }
       @last = () -> last
 
-      @branch = (d Text | null, n Integer) {
+      @branch = (d Text | null, n Integer) -> {
         b Text = if d == null { "n" } else { d ?? "x" }
         c Text = if n > 0 { b + "!" } else { b }
         m Integer = if n > 0 { n % 3 } else { 0 }
@@ -141,7 +141,7 @@ describe('T? — the same type as T | null', () => {
 
   it('`as T??` reads as a nullable type and a stray `?`', () => {
     expect(() => compileSource(`
-      @f = (y Text) {
+      @f = (y Text) -> {
         x Text? = null as Text?? y
         return 1
       }
@@ -170,12 +170,24 @@ describe('General unions — valid syntax', () => {
     expect(() => compileSource(`@test = { xs List[Integer] | Text = "hi"; return result: 0 }\n`)).not.toThrow();
   });
 
-  it('Integer | Text in lineal param block', () => {
-    expect(() => compileSource(`@id\n  =\n  x Integer | Text\n  =\n  return result: x\n`)).not.toThrow();
+  it('Integer | Text in a param, one per line', () => {
+    expect(() => compileSource(`
+      @id = (
+        x Integer | Text
+      ) -->
+        return result: x
+      end@id
+    `)).not.toThrow();
   });
 
   it('Integer | Text in return as-clause', () => {
-    expect(() => compileSource(`@pick\n  =\n  flag Boolean\n  =\n  return 1 as Integer | Text\n`)).not.toThrow();
+    expect(() => compileSource(`
+      @pick = (
+        flag Boolean
+      ) -->
+        return 1 as Integer | Text
+      end@pick
+    `)).not.toThrow();
   });
 
   it('a plural in a multi-member union', () => {
@@ -204,13 +216,13 @@ describe('General unions — a member after the bar is any type', () => {
 
   it('a tuple, in a header\'s return type, either side of the bar', () => {
     expect(() => compileSource(`
-      @f = (n Integer) : Integer | (Integer, Integer) {
+      @f = (n Integer) : Integer | (Integer, Integer) -> {
         if (n > 0) { return 1 }
         return (1, 2)
       }
     `)).not.toThrow();
     expect(() => compileSource(`
-      @f = (n Integer) : (Integer, Integer) | Integer {
+      @f = (n Integer) : (Integer, Integer) | Integer -> {
         if (n > 0) { return 1 }
         return (1, 2)
       }
@@ -222,33 +234,30 @@ describe('General unions — call-site assignability', () => {
   it('Integer literal is assignable to Integer | Text', () => {
     expect(() => compileSource(`
       take = (x Integer | Text) -> result: x as Integer | Text
-      @test
-        =
-        =
+      @test = () -->
         :result = take(42)
         return :result
+      end@test
     `)).not.toThrow();
   });
 
   it('Text literal is assignable to Integer | Text', () => {
     expect(() => compileSource(`
       take = (x Integer | Text) -> result: x as Integer | Text
-      @test
-        =
-        =
+      @test = () -->
         :result = take("hi")
         return :result
+      end@test
     `)).not.toThrow();
   });
 
   it('Boolean literal is rejected by Integer | Text', () => {
     expect(() => compileSource(`
       take = (x Integer | Text) -> result: x as Integer | Text
-      @test
-        =
-        =
+      @test = () -->
         :result = take(true)
         return :result
+      end@test
     `))
       .toThrow(/'Boolean' is not assignable to 'Integer \| Text'/);
   });
@@ -256,21 +265,21 @@ describe('General unions — call-site assignability', () => {
 
 describe('General unions — runtime behaviour', () => {
   const script = `
-      @intSlot
-        =
+      @intSlot = () -->
         x Integer | Text = 42
         return result: x
+      end@intSlot
 
-      @textSlot
-        =
+      @textSlot = () -->
         x Integer | Text = "hi"
         return result: x
+      end@textSlot
 
-      @echo
-        =
+      @echo = (
         x Integer | Text
-        =
+      ) -->
         return result: x
+      end@echo
   `;
 
   it('Integer | Text slot holding an Integer replies correctly', async () => {
@@ -306,20 +315,20 @@ describe('Unions — ty is the type of the value sent', () => {
   const script = `
       type Point(Integer, Integer)
 
-      @point
-        =
+      @point = () -->
         p Point | null = Point(1, 2)
         return result: p
+      end@point
 
-      @none
-        =
+      @none = () -->
         p Point | null = null
         return result: p
+      end@none
 
-      @items
-        =
+      @items = () -->
         xs List[Integer] | null = [1, 2]
         return result: xs
+      end@items
   `;
 
   it('a Point in a Point | null slot is tagged Point', async () => {

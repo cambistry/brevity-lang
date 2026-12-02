@@ -944,7 +944,7 @@ function genClass(ctx, actor, exportKw, remotes = null) {
       }
     }
     // Generate body using genFunctionBodyCode-style to support all assignment forms
-    // A silent local function (`h. = () { … }`) gives no reply, as `-> .` doesn't.
+    // A silent local function (`h. = () -> { … }`) gives no reply, as `-> .` doesn't.
     const silentLambda = fnNode.returnType === '.' || !!lVarName?.endsWith('.');
     if (fnNode.body) {
       const fnCode = genFunctionBodyCode(ctx, params, fnNode.body, null, fnNode.returnType);
@@ -1973,7 +1973,7 @@ export function codegen(ast, options = {}) {
   const _remotes = Object.keys(inlineRemotes).length > 0 || Object.keys(resolvedRemotes).length > 0
     ? { ...resolvedRemotes, ...inlineRemotes } // an inline definition wins
     : null;
-  // A subclass with an empty body (`Box = *(Base++) {}`) is still a class: its
+  // A subclass with an empty body (`Box = *(Base++) -> {}`) is still a class: its
   // surface is all inherited.
   const active = ast.actors.filter(a => a.functions.length > 0 || a.singletonOf || a.asClauses?.length > 0 || (a.constructorBody && a.constructorBody.length > 0) || (a.stateVarDecls && a.stateVarDecls.length > 0) || (a.initParams && a.initParams.length > 0) || (a.supertypes && a.supertypes.length > 0));
   ctx.emittedActors = new Set(active);

@@ -18,7 +18,7 @@ describe('a reply addressed to a scope of the file actor', () => {
     }
     @l = {
       nums List[Integer] = [1]
-      xs List[Integer] = over(nums) (item Integer) {
+      xs List[Integer] = over(nums) (item Integer) -> {
         n Integer = Svc.one()
         n + item
       }

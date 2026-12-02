@@ -11,7 +11,7 @@ prefer the test-backed notes in [`__tests__/`](../__tests__/README.md).
 - Plain local functions are implementation helpers.
 - `#name` is an explicitly private function.
 - `use` declares the file singleton's DI (dependencies and load-time params).
-- `Name = *(...) { ... }` declares an actor with a `new` (which builds actors). An actor is a
+- `Name = *(...) -> { ... }` declares an actor with a `new` (which builds actors). An actor is a
   value: `k = Name` holds its address, typed `Actor`; there is no `Class` type.
 - `type Name(...)` declares a type (constructs values).
 - `*Type` marks a mutable cell or actor-shaped binding.
@@ -28,13 +28,13 @@ For the runtime distinction between values and actors, see
 
 @echo = (text: Text) -> :text
 
-@add
-  =
+@add = (
   a: Integer
   b: Integer
-  =
+) -->
   sum Integer = a + b
   return :sum
+end@add
 ```
 
 Use named params and named replies when possible. Keep multi-step handlers
@@ -61,7 +61,7 @@ A function that writes is named `!` (see Effects below).
 count *Integer = 0
 
 @bump! = {
-  inc! = (target *Integer) { target <- target + 1 }
+  inc! = (target *Integer) -> { target <- target + 1 }
   inc!(*count)
   return value: count
 }
@@ -81,7 +81,7 @@ A name says whether its function writes, and the compiler checks it:
 n *Integer = 0
 
 @total = () -> n
-@inc! = (i Integer) { n <- n + i }
+@inc! = (i Integer) -> { n <- n + i }
 @take! = {
   v Integer = n
   n <- 0
@@ -115,12 +115,12 @@ use Store = "/services/store" as {
   put. (key: Text, value: Text) => .
 }
 
-@fetch = (key: Text) {
+@fetch = (key: Text) -> {
   :value Text = Store.get(:key)
   return :value
 }
 
-@save. = (key: Text, value: Text) {
+@save. = (key: Text, value: Text) -> {
   Store.put(:key, :value)...
 }
 ```
@@ -211,7 +211,7 @@ For browser examples, start with the tested browser and HTML/XML notes:
 - Name a function that writes with `!` (`save!`), and a silent one with a glued `.` (`save.`), typed `=> .` and called with `...`. A trailing `.` in a body is an error.
 - In a `!` function, end with the write, or `return` the value; never a bare tail value.
 - Reach a parent's definition with `base::h()` (protected) or `base.a()` (public), not `super.a()`. Don't name a cell, local, param or `use` binding `base`.
-- A subclass with params of its own builds its base with `super(…)` in the constructor block, once, passing what the parent needs: `U = T ^ *(label Text, n Integer) { super(n) … }`. Bare `super` passes the args as received; `super()` none; `super[A](…)` per parent when there are several. Don't read a parent's cell above the `super` line. Leave `super` out only to re-implement the parent's whole public interface without its state.
+- A subclass with params of its own builds its base with `super(…)` in the constructor block, once, passing what the parent needs: `U = T ^ *(label Text, n Integer) -> { super(n) … }`. Bare `super` passes the args as received; `super()` none; `super[A](…)` per parent when there are several. Don't read a parent's cell above the `super` line. Leave `super` out only to re-implement the parent's whole public interface without its state.
 - In an override, `super` calls the parent's same function: bare `super` with the args as received, `super(…)` with others, `super()` with none. With several parents, `super[A](…)`. In a class block that extends its parent's, `super` is the parent block's same function.
 - `class::base` is the running class's parent: `class::base::h()`, `class::base.f()`, `class::base(…)`. With several parents, name the parent instead.
 - Use explicit local variables when reply typing matters.

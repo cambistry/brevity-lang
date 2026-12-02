@@ -6,12 +6,12 @@ import { expectBehavior } from '../helpers.js';
 // notes/bracket-access-2026-11-30.md, "On an actor".
 
 const script = `
-  @read = (a Actor, k Text) {
+  @read = (a Actor, k Text) -> {
     x Text = a[k]
     return x
   }
 
-  @write! = (a Actor, k Text, v Text) { a[k] <- v }
+  @write! = (a Actor, k Text, v Text) -> { a[k] <- v }
 `;
 
 describe('an entry of an actor reached by its address', () => {

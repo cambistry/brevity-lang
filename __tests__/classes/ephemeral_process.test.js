@@ -2,83 +2,75 @@ import { expectBehavior } from '../helpers.js';
 
 describe('ephemeral process actors', () => {
   const script = `
-    @noArg
-      =
+    @noArg = () -->
       :greeting Text = Greeter().hello()
       return :greeting
+    end@noArg
 
-    @methodArg
-      =
+    @methodArg = () -->
       :result Integer = MathActor().double(5)
       return :result
+    end@methodArg
 
-    @initArg
-      =
+    @initArg = () -->
       :value Integer = Counter(42).get()
       return :value
+    end@initArg
 
-    @multiInit
-      =
+    @multiInit = () -->
       :sum Integer = Pair(3, 7).total()
       return :sum
+    end@multiInit
 
-    @initAndMethod
-      =
+    @initAndMethod = () -->
       :result Integer = Accumulator(10).add(5)
       return :result
+    end@initAndMethod
 
-    Greeter =
-      *
-      @hello
-        =
+    Greeter = *() -->
+      @hello = () -->
         return greeting: "hi" as Text
-      .
+      end@hello
+    end#Greeter
 
-    MathActor =
-      *
-      @double
-        =
+    MathActor = *() -->
+      @double = (
         n Integer
-        =
+      ) -->
         return result: (n * 2) as Integer
-      .
+      end@double
+    end#MathActor
 
-    Counter =
-      *
+    Counter = *(
         seed Integer
-      *
+    ) -->
       value *Integer = seed
 
-      @get
-        =
+      @get = () -->
         return value: value as Integer
+      end@get
+    end#Counter
 
-      .
-
-    Pair =
-      *
+    Pair = *(
         a Integer
         b Integer
-      *
-      @total
-        =
+    ) -->
+      @total = () -->
         return sum: (a + b) as Integer
+      end@total
+    end#Pair
 
-      .
-
-    Accumulator =
-      *
+    Accumulator = *(
         start Integer
-      *
+    ) -->
       value *Integer = start
 
-      @add
-        =
+      @add = (
         n Integer
-        =
+      ) -->
         return result: value + n as Integer
-
-      .
+      end@add
+    end#Accumulator
   `;
 
   it('no-arg ephemeral — inline construct and call', async () => {
@@ -108,43 +100,39 @@ describe('ephemeral process actors', () => {
 
 describe('ephemeral process — optional class args', () => {
   const script = `
-    @withArg
-      =
+    @withArg = () -->
       :value Integer = Counter(42).get()
       return :value
+    end@withArg
 
-    @withDefault
-      =
+    @withDefault = () -->
       :value Integer = Counter().get()
       return :value
+    end@withDefault
 
-    @partialArgs
-      =
+    @partialArgs = () -->
       :sum Integer = Pair(3).total()
       return :sum
+    end@partialArgs
 
-    Counter =
-      *
+    Counter = *(
         seed Integer = 0
-      *
+    ) -->
       value *Integer = seed
 
-      @get
-        =
+      @get = () -->
         return value: value as Integer
+      end@get
+    end#Counter
 
-      .
-
-    Pair =
-      *
+    Pair = *(
         a Integer
         b Integer = 10
-      *
-      @total
-        =
+    ) -->
+      @total = () -->
         return sum: (a + b) as Integer
-
-      .
+      end@total
+    end#Pair
   `;
 
   it('ephemeral with provided class arg', async () => {

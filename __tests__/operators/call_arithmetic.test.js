@@ -94,7 +94,7 @@ describe('arithmetic on untyped call results', () => {
 const untypedScript = `
     g *Function = (x Integer) -> x + 1
     same = (x) -> x
-    big = (n Integer) {
+    big = (n Integer) -> {
       if n > 0 { return big(n - 1) }
       return 9223372036854775807
     }
@@ -196,32 +196,32 @@ describe('a send as an operand', () => {
 describe('arithmetic — operands are checked by type', () => {
   it('a Boolean operand', () => {
     expect(() => compileSource(`
-      @f = (n Integer) { m Integer = n + true; return m }
+      @f = (n Integer) -> { m Integer = n + true; return m }
     `)).toThrow("'+' adds numbers, or joins two Texts or two Lists, got an Integer and a Boolean");
   });
 
   it('a Text and a number', () => {
     expect(() => compileSource(`
-      @f = (a Text, n Integer) { c Text = a + n; return c }
+      @f = (a Text, n Integer) -> { c Text = a + n; return c }
     `)).toThrow("'+' adds numbers, or joins two Texts or two Lists, got a Text and an Integer");
   });
 
   it("'-' on Text", () => {
     expect(() => compileSource(`
-      @f = (a Text, b Text) { c Text = a - b; return c }
+      @f = (a Text, b Text) -> { c Text = a - b; return c }
     `)).toThrow("'-' takes numbers, got a Text");
   });
 
   it('an element in reduce typed by its slot', () => {
     expect(() => compileSource(`
       xs *List[Integer] = [1]
-      @f = { r Integer = reduce(0, xs) (acc, x) { acc + Text.size(x) }; return r }
+      @f = { r Integer = reduce(0, xs) (acc, x) -> { acc + Text.size(x) }; return r }
     `)).toThrow("'Text.size' takes a Text, got an Integer");
   });
 
   it('numbers, two Texts and two Lists compile', () => {
     expect(() => compileSource(`
-      @f = (n Integer, d Decimal, a Text, b Text) {
+      @f = (n Integer, d Decimal, a Text, b Text) -> {
         x Decimal = n + d
         t Text = a + b
         l List[Integer] = [1] + [2]

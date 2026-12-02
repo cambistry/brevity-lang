@@ -1183,7 +1183,7 @@ function validateProgram(ast, options = {}) {
       const mode = actor.overloadMode || 'create';
       if (mode === 'create') {
         if (ctorCreated.has(actor.name)) {
-          throw new Error(`Duplicate definition of '${actor.name}' — use '<< *(params) { body }' to add an overload clause`);
+          throw new Error(`Duplicate definition of '${actor.name}' — use '<< *(params) -> { body }' to add an overload clause`);
         }
         ctorCreated.add(actor.name);
       } else {
@@ -1361,7 +1361,7 @@ function validateProgram(ast, options = {}) {
     for (const n of actor.forwardFns || []) if (n.startsWith('@')) flat.add(n);
     actorMethodsFlat.set(actor.name, flat);
   }
-  // Fold in methods and accessors from overload clauses (`Name << *(..) {}` / `Name >> *(..) {}`).
+  // Fold in methods and accessors from overload clauses (`Name << *(..) -> {}` / `Name >> *(..) -> {}`).
   // Each clause lives as a FunctionDecl with an actorDef attached; its methods are
   // reachable at runtime via dispatch, so union them into the base type's method set.
   for (const actor of ast.actors) {
@@ -1379,7 +1379,7 @@ function validateProgram(ast, options = {}) {
   // ── Constructor clause signatures per actor ──────────────────────────
   // Each actor has one "base" clause (its declared initParams merged with
   // inherited params via the superclass chain) plus zero or more overload
-  // clauses (`Name << *(..) {}` / `Name >> *(..) {}`). A call matches the type if it
+  // clauses (`Name << *(..) -> {}` / `Name >> *(..) -> {}`). A call matches the type if it
   // fits AT LEAST ONE clause's required-params and positional arity.
   const mergeInheritedParams = (actor) => {
     const own = actor.initParams || [];
@@ -1393,9 +1393,9 @@ function validateProgram(ast, options = {}) {
     actorConstructorSigs.set(actor.name, [{ params: mergeInheritedParams(actor) }]);
   }
   // Overload clauses (Name << *(..)) — append to the base entry. If no named
-  // actor exists (Function() pattern: `Name = Function(); Name << *(..) {}`),
+  // actor exists (Function() pattern: `Name = Function(); Name << *(..) -> {}`),
   // start the entry fresh so the name still resolves as a constructor.
-  // An overload clause may itself inherit: `Sub << Base ^ *(...) {}`, so its params
+  // An overload clause may itself inherit: `Sub << Base ^ *(...) -> {}`, so its params
   // also need merging with its own superclass chain.
   for (const actor of ast.actors) {
     for (const fn of (actor.functions || [])) {
@@ -2943,7 +2943,7 @@ function validateActor(actor, actorInfo, dependencyNames, remotesParsed, factory
       } else {
         throw new Error(
           `Cannot construct '${depName}' — its dependency declaration has no constructor signature. ` +
-          `Use '*( "path": ${depName} # ) { ... }' with a manifest in options.remotes, ` +
+          `Use '*( "path": ${depName} # ) -> { ... }' with a manifest in options.remotes, ` +
           `or '*( "path": ${depName} *(param: Type) -> { ... } ) { ... }' inline.`,
         );
       }
@@ -3282,7 +3282,7 @@ function checkVoidFunctionUsage(actor, constructorNames = new Set()) {
     if (isVoidReply || isEmpty) voidNames.add(fn.name);
   }
 
-  // Collect void-returning lambdas (`x = () { }`, `x = () -> ()`, etc.)
+  // Collect void-returning lambdas (`x = () -> { }`, `x = () -> ()`, etc.)
   for (const fn of actor.functions) {
     for (const s of fn.body) {
       if ((s.type === 'Assign' || s.type === 'TypedAssign') &&
@@ -4020,7 +4020,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
       const clauses = localFunctionSigs.get(name);
       if (clauses) return { label: name, shape: knownReturnShape(clauses.map(c => c.fn)), fns };
       if (fns?.length === 1) return { label: name, shape: null, fns };
-      // Overloads without params of their own, `f = { … }` then `f << (a) { … }`.
+      // Overloads without params of their own, `f = { … }` then `f << (a) -> { … }`.
       if (fns?.length) return { label: name, shape: null, fns };
     } else if (callSrc.type === 'DotCallExpr' && (callSrc.object?.type === 'Identifier' || callSrc.object?.type === 'RefRead')
         && !dependencyNames?.has(callSrc.object.name)) {

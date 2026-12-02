@@ -18,7 +18,7 @@ const script = `
   @val *Integer = 3
   @ratio *Float = 0.5
   @double = { return @val * 2 }
-  @Box = *(@start Integer) {}
+  @Box = *(@start Integer) -> {}
   secret *Integer = 3
   @read = () -> secret
 `;
@@ -159,9 +159,9 @@ describe('a caller reads, subscribes to and sets what the document declares', ()
     @readProp = { n Integer = Remote.count(); return n }
     @readSeen = { n Integer = Remote.seen(); return n }
     @readSlot = { n Integer = Remote.slot(); return n }
-    @watchSeen. = { sub Remote.seen, (v) { last <- v } }
-    @watchSlot. = { sub Remote.slot, (v) { last <- v } }
-    @watchSum. = { sub Remote.sum(a: 2), (v) { last <- v } }
+    @watchSeen. = { sub Remote.seen, (v) -> { last <- v } }
+    @watchSlot. = { sub Remote.slot, (v) -> { last <- v } }
+    @watchSum. = { sub Remote.sum(a: 2), (v) -> { last <- v } }
     @setSlot. = { Remote.slot <- 5 }
   `;
 

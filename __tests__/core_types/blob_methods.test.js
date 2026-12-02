@@ -52,46 +52,46 @@ describe('Blob methods', () => {
       @replaceRef = { b *Blob = "hello"; return result: b.replace("l", "r") }
 
       \ Blob vs Text — byte vs scalar size
-      @blobSizeAccented
-        =
+      @blobSizeAccented = () -->
         return result: Blob.size("é")
+      end@blobSizeAccented
 
-      @textSizeAccented
-        =
+      @textSizeAccented = () -->
         return result: Text.size("é")
+      end@textSizeAccented
 
-      @blobSizeEmoji
-        =
+      @blobSizeEmoji = () -->
         return result: Blob.size("😀")
+      end@blobSizeEmoji
 
-      @textSizeEmoji
-        =
+      @textSizeEmoji = () -->
         return result: Text.size("😀")
+      end@textSizeEmoji
 
       \ Blob bang methods
-      @bangReverse
-        =
+      @bangReverse = () -->
         b *Blob = "hello"
         b.reverse!
         return result: b
+      end@bangReverse
 
-      @bangSlice
-        =
+      @bangSlice = () -->
         b *Blob = "hello world"
         b.slice!(0, 5)
         return result: b
+      end@bangSlice
 
-      @bangReplace
-        =
+      @bangReplace = () -->
         b *Blob = "aabaa"
         b.replace!("a", "x")
         return result: b
+      end@bangReplace
 
-      @bangTrim
-        =
+      @bangTrim = () -->
         b *Blob = "  hi  "
         b.trim!
         return result: b
+      end@bangTrim
 
       \ Blob regex — pattern matching
       @containsRe = () -> result: Blob.contains("hello 123 world", /\d+/)
@@ -110,11 +110,11 @@ describe('Blob methods', () => {
       @concatRef = { b *Blob = "hello"; return result: b.concat(" world") }
 
       \ Blob.append!
-      @appendBang
-        =
+      @appendBang = () -->
         b *Blob = "hello"
         b.append!(" world")
         return result: b
+      end@appendBang
 
       \ Blob.at
       @atFunc = () -> result: Blob.at("hello", 0)

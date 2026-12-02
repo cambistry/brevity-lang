@@ -17,7 +17,7 @@ describe('type actorization — *Point state cell', () => {
 
     @get = () -> coords: coords
 
-    @shift! = (x Integer, y Integer) {
+    @shift! = (x Integer, y Integer) -> {
       (cx, cy) = coords
       coords <- Point(cx + x, cy + y)
       return coords: coords

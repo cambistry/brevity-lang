@@ -2,12 +2,12 @@ use Greeter = "./greeter"
 use Rooted = "/greeter"
 use Counter = "../counter"
 
-@greet = (name: Text) {
+@greet = (name: Text) -> {
   g Text = Greeter.greet(:name)
   return g
 }
 
-@rooted = (name: Text) {
+@rooted = (name: Text) -> {
   g Text = Rooted.greet(:name)
   return g
 }
@@ -19,7 +19,7 @@ use Counter = "../counter"
 
 use Relay = "./relay"
 
-@relayed = (name: Text) {
+@relayed = (name: Text) -> {
   g Text = Relay.relay(:name)
   return g
 }

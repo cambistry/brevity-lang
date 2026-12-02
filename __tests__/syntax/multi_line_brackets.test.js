@@ -30,7 +30,7 @@ describe('line breaks in brackets', () => {
       1,
       2,
     ]
-    @reply = (k Integer) {
+    @reply = (k Integer) -> {
       return (
         a: k
         b: k + 1
@@ -41,7 +41,7 @@ describe('line breaks in brackets', () => {
       else 2
       3
     ]
-    @statement = (k Integer) {
+    @statement = (k Integer) -> {
       x Integer = k *
         2 +
         1
