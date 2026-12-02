@@ -232,3 +232,45 @@ describe('type wire — no padding for absent positionals', () => {
     );
   });
 });
+
+// A List of a type goes out as a list, each element in the wire form one value of the type
+// has: `[T(a: "x")]` → `[[{ a: 'x' }]]`, tagged `List[T]`.
+describe('type wire — a List of a type', () => {
+  const script = `
+    use Sink = "Sink" as {
+      take (ts: List[T]) -> ()
+    }
+    type T(a: Text)
+    xs *List[T] = [T(a: "x")]
+    @all = () -> xs
+    @local = {
+      ys List[T] = [T(a: "z"), T(a: "w")]
+      return ys
+    }
+    @send = {
+      Sink.take(ts: xs)
+      return ()
+    }
+  `;
+
+  it('replied from a cell', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'all', from: 'c' } },
+      { output: { id: '1', re: [[[{ a: 'x' }]]], ty: ['List[T]'], to: 'c' } },
+    );
+  });
+
+  it('replied from a local', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'local', from: 'c' } },
+      { output: { id: '1', re: [[[{ a: 'z' }], [{ a: 'w' }]]], ty: ['List[T]'], to: 'c' } },
+    );
+  });
+
+  it('sent as an arg', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'send', from: 'c' } },
+      { output: { id: '1', op: [[{ ts: [[{ a: 'x' }]] }], 'take'], ty: [[{ ts: 'List[T]' }]], to: 'Sink', from: ':send' } },
+    );
+  });
+});

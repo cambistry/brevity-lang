@@ -6,7 +6,7 @@ import { exitsOuterLabel } from '../label_exits.js';
 import { erlStateKey, erlString, erlJson } from './preambles.js';
 import { wireLabel } from '../wire_labels.js';
 import { inferType } from '../../type_infer.js';
-import { isInstance } from '../../type_enc.js';
+import { isInstance, isList, listElement } from '../../type_enc.js';
 import { isDynamicTy, tyMembers, wireTypes } from '../ty_tags.js';
 import { typeTag, typeText, envTypeOf } from '../enc_names.js';
 
@@ -33,7 +33,14 @@ function erlSlotTag(ctx, t, valueExpr) {
 
 // Wrap a value expression with `bv_to_wire` when its type is a type decl;
 // null otherwise so the caller keeps the plain value.
+let erlWireSeq = 0;
 function erlTypeWireWrap(ctx, valueExpr, t) {
+  // A List of a type: each element in its wire form.
+  if (isList(t)) {
+    const v = `WireE${++erlWireSeq}_`;
+    const inner = erlTypeWireWrap(ctx, v, listElement(t));
+    return inner ? `[${inner} || ${v} <- ${valueExpr}]` : null;
+  }
   const types = wireTypes(t, ctx.typeDecls);
   if (types.length === 0) return null;
   const wire = (v, name) => {

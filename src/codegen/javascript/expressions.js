@@ -1416,7 +1416,7 @@ export function genValue(ctx, expr, name = '_') {
 // A value of type `t` as a reply carries it: a List as an array, a Decimal as a
 // number, a typed value in its wire shape, an Object as its arg list.
 export function wireValue(ctx, expr, t) {
-  if (leadsWithList(t)) return `_List.toArray(${expr})`;
+  if (leadsWithList(t)) return wireList(ctx, expr, t);
   if (t === 'Decimal') return `(${expr} instanceof BvDecimal ? ${expr}.toNumber() : ${expr})`;
   // Slice 12: typed reply slot — strip the runtime tag and reshape to wire
   // form (positional list when all fields are required, named map when any
@@ -1547,6 +1547,7 @@ export function argWireVal(ctx, a) {
   if (a.expr?.type === 'Function') return genLambdaArgLabel(ctx, a.expr, { wire: true });
   const base = a.expr ? genExpr(ctx, a.expr) : (ctx.stateVarNames?.has(a.name) ? `this.#${stateKey(a.name)}` : a.name);
   const t = argTypeOf(ctx, a);
+  if (isListEnc(t) && wireTypes(listElementEnc(t), ctx.typeDecls).length > 0) return wireList(ctx, base, t);
   return wireTypes(t, ctx.typeDecls).length > 0 ? `_bv_to_wire(${base})` : base;
 }
 
@@ -1707,7 +1708,7 @@ export function genReBody(ctx, fields, typeEnv) {
       const one = `BvObject.one(${raw}, ${JSON.stringify(name ?? 'value')})`;
       return isType(t) ? `_bv_to_wire(${one})` : one;
     }
-    if (isList(t)) return `_List.toArray(${raw})`;
+    if (isList(t)) return wireList(ctx, raw, t);
     if (t === 'Object') return `BvObject.splat(${raw})`;
     if (t === 'Decimal') {
       const base = f.expr && CALL_LIKE.has(f.expr.type) ? `BvObject.one(${raw}, ${JSON.stringify(name ?? 'value')})` : raw;
@@ -1774,4 +1775,13 @@ function opreRoot(call) {
   let node = call.object;
   for (let i = 0; i < (call.opre?.address.path?.length || 0); i++) node = node.object;
   return node;
+}
+
+// A List as a reply carries it: an array, each element of a type in its wire form, as one
+// value of that type is.
+function wireList(ctx, expr, t) {
+  const e = isListEnc(t) ? listElementEnc(t) : undefined;
+  return e !== undefined && wireTypes(e, ctx.typeDecls).length > 0
+    ? `_List.toArray(${expr}).map((_e) => _bv_to_wire(_e))`
+    : `_List.toArray(${expr})`;
 }

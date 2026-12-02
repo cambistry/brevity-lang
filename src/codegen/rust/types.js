@@ -4,7 +4,7 @@ import { DEC_TYPE, decFromValue, decToValue, isDecValue } from './dec_repr.js';
 import { inferType } from '../../type_infer.js';
 import { isDynamicTy, tyMembers, wireTypes } from '../ty_tags.js';
 import { wireLabel } from '../wire_labels.js';
-import { isFn, members } from '../../type_enc.js';
+import { isFn, members, isList, listElement } from '../../type_enc.js';
 import { typeTag, typeText, envTypeOf, classNameOf } from '../enc_names.js';
 
 // The Rust generator reads encoded types (src/type_enc.js): a type env maps a name
@@ -601,6 +601,11 @@ export function rustSlotTag(t, valueExpr) {
 // Wrap a Value expression with `bv_to_wire` when its type is a type decl;
 // null otherwise so the caller keeps the plain value.
 export function rustTypeWireWrap(valueExpr, t) {
+  // A List of a type: each element in its wire form.
+  if (isList(t)) {
+    const inner = rustTypeWireWrap('_we', listElement(t));
+    return inner ? `{ let _wl: Value = ${valueExpr}; Value::Array(_wl.as_array().map(|a| a.iter().map(|_wr| { let _we: Value = _wr.clone(); ${inner} }).collect()).unwrap_or_default()) }` : null;
+  }
   const types = wireTypes(t, G.ctx.typeDecls);
   if (types.length === 0) return null;
   const wire = (v, name) => {
