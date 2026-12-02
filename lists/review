@@ -33,3 +33,4 @@ fix-the-last-value-of-an-arrow-block-is-warned-as-unused
 add-j-jump-command-to-board-list-view
 an-app-s-root-should-run-as-an-actor
 a-dir-s-entry-is-used-in-a-lambda
+fix-a-statement-if-s-branch-values-are-not-warned
