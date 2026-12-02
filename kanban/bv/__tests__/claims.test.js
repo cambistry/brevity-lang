@@ -1,0 +1,98 @@
+import { EventEmitter } from 'events';
+import { cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'fs';
+import { tmpdir } from 'os';
+import { dirname, join } from 'path';
+import { fileURLToPath } from 'url';
+import { appOf, start } from '../../../opre/host.mjs';
+
+// The board's claims (kanban/bv/claims.bv, kanban/bv/station.mjs), as its view shows them, run by
+// opre over a .kanban of its own on a stand-in terminal, this station named by BREVITY_STATION and
+// the time fixed. A reversed run (the cursor) shows as «…», a carried card as […]; the rest of the
+// styling is dropped.
+const bv = join(dirname(fileURLToPath(import.meta.url)), '..');
+const root = mkdtempSync(join(tmpdir(), 'board-claims-'));
+const app = join(root, 'kanban', 'bv');
+const lists = join(root, '.kanban', 'lists');
+const tickets = join(root, '.kanban', 'tickets');
+const claims = join(root, '.kanban', 'claims');
+for (const d of [app, lists, tickets, claims]) mkdirSync(d, { recursive: true });
+cpSync(join(bv, '..', 'station.mjs'), join(root, 'kanban', 'station.mjs'));
+for (const f of ['__main__.bv', 'tickets.bv', 'lists.bv', 'board.bv', 'carry.bv', 'peek.bv', 'claims.bv', 'station.mjs', 'terminal.mjs', 'process.mjs']) cpSync(join(bv, f), join(app, f));
+writeFileSync(join(root, 'kanban', 'columns'), 'inbox   Inbox\nactive  Active\ndone    Done\n');
+writeFileSync(join(lists, 'inbox'), 'alpha\nbeta\n');
+writeFileSync(join(tickets, 'alpha.md'), '# Alpha\n');
+writeFileSync(join(tickets, 'beta.md'), '# Beta\n');
+// Another station's claim, quiet 36 hours: stale.
+writeFileSync(join(claims, 'beta'), 'station: Chriss-Mac-mini\nsince: 2026-12-01T00:00:00.000Z\nlast: 2026-12-01T00:00:00.000Z\n');
+
+const NOW = Date.UTC(2026, 11, 2, 12, 0, 0);
+const timers = { setInterval, clearInterval, setTimeout, clearTimeout, now: () => NOW };
+const written = [];
+const stdin = Object.assign(new EventEmitter(), { setRawMode() {}, resume() {}, pause() {}, setEncoding() {} });
+const stdout = Object.assign(new EventEmitter(), { columns: 90, rows: 12, write: (s) => { written.push(s); return true; } });
+const proc = { env: { BREVITY_STATION: 'Christophers-MacBook-Pro-3' }, stdin, stdout, on() {}, exit() {} };
+const host = await start([appOf('kanban/bv', { root })], { process: proc, timers, spawn: () => ({ status: 0 }) });
+
+// The screen after the next paint, its trailing spaces dropped.
+const screen = async () => {
+  for (let i = 0; i < 200 && !written.some((w) => w.startsWith('\x1b[H')); i++) await new Promise((r) => setTimeout(r, 10));
+  await new Promise((r) => setTimeout(r, 30));
+  const last = written.filter((w) => w.startsWith('\x1b[H')).pop() ?? '';
+  written.length = 0;
+  return last.replace(/\x1b\[(?:1;)?7m([^\x1b]*)\x1b\[0m/g, '«$1»').replace(/\x1b\[30;43m([^\x1b]*)\x1b\[0m/g, '[$1]').replace(/\x1b\[[0-9;]*[A-Za-z]/g, '')
+    .split('\r\n').map((l) => l.trimEnd());
+};
+const key = async (k) => { stdin.emit('data', k); return screen(); };
+
+afterAll(() => {
+  host.close();
+  rmSync(root, { recursive: true, force: true });
+});
+
+describe('the board\'s claims', () => {
+  it('a claimed card shows its claimant\'s handle, and its age once stale; the split pane says the claim in full', async () => {
+    expect((await screen()).slice(2, 4)).toEqual(['«- Alpha                                    »', '- Beta [mini] 36h']);
+    expect((await key('\x1b[B')).slice(9)).toEqual([
+      '──────────────────────────────────────────────────────────────────────────────────────────',
+      ' Beta · beta.md',
+      ' claimed by Chriss-Mac-mini, 36h ago, stale',
+    ]);
+  });
+
+  it('the peek says it too', async () => {
+    expect((await key('\r'))[1]).toBe(' Inbox  ·  beta.md  ·  claimed by Chriss-Mac-mini, 36h ago, stale');
+    await key('\x1b');
+  });
+
+  it('moving a card into Active claims it for this station: its bullet *, its handle', async () => {
+    await key('f');
+    await key('\x1b[A');
+    await key(' ');
+    await key('\x1b[C');
+    expect((await key('\r')).slice(0, 3)).toEqual([
+      ' Inbox 1                                      « Active 1 / 1                             ›»',
+      '───────────────────────────────────────────   ───────────────────────────────────────────',
+      '- Beta [mini] 36h                             «* Alpha [pro3]                             »',
+    ]);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(readFileSync(join(claims, 'alpha'), 'utf8')).toBe('station: Christophers-MacBook-Pro-3\nsince: 2026-12-02T12:00:00.000Z\nlast: 2026-12-02T12:00:00.000Z\n');
+  });
+
+  it('moving it out of Active releases its claim', async () => {
+    await key(' ');
+    await key('\x1b[D');
+    expect((await key('\r')).slice(2, 4)).toEqual(['«- Alpha                                    »', '- Beta [mini] 36h']);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(existsSync(join(claims, 'alpha'))).toBe(false);
+  });
+
+  it('u releases the claim under the cursor after a y, whoever holds it; anything else keeps it', async () => {
+    await key('\x1b[B');
+    expect((await key('u'))[11]).toBe('Release the claim on beta? (y/n)');
+    expect((await key('x'))[3]).toBe('«- Beta [mini] 36h                          »');
+    await key('u');
+    expect((await key('y')).slice(3)).toEqual(['«- Beta                                     »', '', '', '', '', '', '', 'Beta  (beta)', 'released beta']);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(existsSync(join(claims, 'beta'))).toBe(false);
+  });
+});

@@ -1,0 +1,76 @@
+// This station and the others a board shows, as an opre actor (opre/host.mjs): the names,
+// handles and colours of kanban/station.mjs, and the time, through the binding's timers so a
+// test sets it.
+//
+//   use Station = "./station"
+//   me Text = Station.name()                  // this station's full name
+//   hs List[Text] = Station.handles(names)    // each station's handle, as the board shows it
+//   c Integer = Station.colour(name)          // its ANSI 256-colour index
+//   t Text = Station.now()                    // ISO-8601
+//   a Text = Station.ago(t)                   // how long since an ISO-8601 time: 40m, 5h, 3d
+//   q Integer = Station.quiet(t)              // the same, in minutes; -1 for a time it can't read
+import { dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { stationName, handles, numbered, colourOf, ago } from '../station.mjs';
+
+const TEXTS = [['Text'], { '%t': 'List' }];
+
+export const document = {
+  public: {
+    name: [{ re: ['Text'], writes: false }],
+    handles: [{ args: [TEXTS], re: [TEXTS], writes: false }],
+    colour: [{ args: ['Text'], re: ['Integer'], writes: false }],
+    now: [{ re: ['Text'], writes: false }],
+    ago: [{ args: ['Text'], re: ['Text'], writes: false }],
+    quiet: [{ args: ['Text'], re: ['Integer'], writes: false }],
+  },
+};
+
+// A List as it arrives: messages pass as objects, so a Brevity List is its cells (head, tail),
+// ending in the empty List (an empty array), not an array. As terminal.mjs reads one.
+const itemsOf = (l) => {
+  if (Array.isArray(l)) return l;
+  const out = [];
+  for (let c = l; c != null && !Array.isArray(c); c = c.tail) out.push(c.head);
+  return out;
+};
+
+// Read from this file's folder: in a checkout, its `git config kanban.station`.
+const here = dirname(fileURLToPath(import.meta.url));
+
+function create(binding) {
+  const { timers, process: proc } = binding;
+  const since = (iso) => timers.now() - Date.parse(iso);
+  const ops = {
+    name: () => [stationName({ cwd: here, env: proc.env }), 'Text'],
+    // A handle for each station named, in order, as the board's `claimTag` gives them: four
+    // characters, longer to tell two apart, numbered when two still read alike.
+    handles: ([list]) => {
+      const names = itemsOf(list);
+      const hs = handles(names);
+      const tags = numbered([...new Set(names)].sort(), (n) => hs.get(n));
+      return [names.map(n => tags.get(n)), TEXTS];
+    },
+    colour: ([name]) => [BigInt(colourOf(name)), 'Integer'],
+    now: () => [new Date(timers.now()).toISOString(), 'Text'],
+    ago: ([iso]) => [ago(since(iso)), 'Text'],
+    quiet: ([iso]) => {
+      const ms = since(iso);
+      return [BigInt(Number.isFinite(ms) ? Math.max(0, Math.round(ms / 60000)) : -1), 'Integer'];
+    },
+  };
+  return {
+    receive(msg) {
+      const [args, op] = Array.isArray(msg.op) ? msg.op : [[], msg.op];
+      const handler = ops[op];
+      if (!handler) {
+        if (msg.id !== undefined) binding.post({ id: msg.id, ex: { [op]: 'unhandled' }, to: msg.from });
+        return;
+      }
+      const [value, ty] = handler(args);
+      binding.post({ id: msg.id, re: [value], ty: [ty], to: msg.from });
+    },
+  };
+}
+
+export default { document, create };

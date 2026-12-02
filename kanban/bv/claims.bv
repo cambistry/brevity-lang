@@ -1,0 +1,77 @@
+\ The board's claims: .kanban/claims/<slug>, each saying which station works the ticket
+\ (kanban/station.mjs): its station, whether an agent's session there made it, since when, and its
+\ last activity.
+\
+\   station: Christophers-MacBook-Pro-3
+\   agent: yes
+\   since: 2026-12-01T12:00:00.000Z
+\   last: 2026-12-01T12:30:00.000Z
+use Dir
+use Station = "./station"
+
+type Claim(slug: Text, station: Text, agent: Boolean, since: Text, last: Text)
+
+type ClaimFile(Text)
+
+claims = Dir[ClaimFile]("../../.kanban/claims/*")
+
+all *List[Claim] = []
+
+@all = () -> all
+
+\ How many times its claims have been read: what a view of them subscribes to.
+@changes *Integer = 0
+
+\ A claim's value for a key; "" for none.
+fieldOf = (text Text, key Text) -> {
+  line Text = Text.after("\n#{text}", "\n#{key}: ")
+  Text.trim(Text.before("#{line}\n", "\n"))
+}
+
+\ A claim as its file says; one naming no station is no claim, and has none.
+claimOf = (slug Text) -> {
+  f ClaimFile | null = claims[slug]
+  c ClaimFile = f ?? ClaimFile("")
+  text Text = c
+  station Text = fieldOf(text, "station")
+  agent Text = fieldOf(text, "agent")
+  since Text = fieldOf(text, "since")
+  last Text = fieldOf(text, "last")
+  Claim(slug: slug, station: station, agent: agent == "yes", since: since, last: if last == "" { since } else { last })
+}
+
+\ The claims as their files say.
+reload! = (ns List[Text]) {
+  out *List[Claim] = []
+  i *Integer = 0
+  repeat while i < List.size(ns) {
+    slug Text = List.at(ns, i)
+    c Claim = claimOf(slug)
+    out <- if c.station == "" or Text.starts_with(slug, ".") { out } else { List.append(out, c) }
+    i <- i + 1
+  }
+  all <- out
+  @changes <- @changes + 1
+}
+
+\ A ticket claimed for this station, if no one claims it: "ok", or "conflict" when one does.
+@claim! = (slug Text) {
+  me Text = Station.name()
+  now Text = Station.now()
+  r Text = claims[slug].write!(ClaimFile("station: #{me}\nsince: #{now}\nlast: #{now}\n"), if: null)
+  return r
+}
+
+\ A ticket's claim, whoever holds it, released: "ok", or "conflict" when it changed since it was read.
+@release! = (slug Text) {
+  text, version = claims[slug].read()
+  r Text = claims[slug].delete!(if: version)
+  return r
+}
+
+\ Kept current: the listing, and each claim as it changes, on disk or through here.
+sub claims.names, (ns List[Text]) { reload!(ns) }
+sub claims, (name Text, c ClaimFile | null) {
+  ns List[Text] = claims.names
+  reload!(ns)
+}

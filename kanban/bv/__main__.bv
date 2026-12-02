@@ -4,6 +4,8 @@ use Board = "./board"
 use Carry = "./carry"
 use Peek = "./peek"
 use Tickets = "./tickets"
+use Claims = "./claims"
+use Station = "./station"
 use Terminal = "./terminal"
 use Process = "./process"
 
@@ -39,6 +41,22 @@ split *Boolean = true
 prompting *Boolean = false
 prompt *Text = ""
 confirming *Text = ""
+\ `u`: the confirm is a claim's release, not a deletion.
+releasing *Boolean = false
+\ The claims, by the slug claimed: the station, its handle and colour, the tag a card shows
+\ (` [handle]`, and its age once stale), whether this station holds it, whether it's stale, and
+\ the claim said in full. A claim is stale after KANBAN_STALE_HOURS (4) quiet.
+claimSlugs *List[Text] = []
+claimHandles *List[Text] = []
+claimColours *List[Integer] = []
+claimTags *List[Text] = []
+claimOwn *List[Boolean] = []
+claimStale *List[Boolean] = []
+claimLines *List[Text] = []
+me *Text = ""
+staleMinutes *Integer = 240
+\ The column a carried card was grabbed from.
+grabFrom *Text = ""
 \ The filter: the words a card shown matches, and whether they're being typed.
 filter *Text = ""
 filtering *Boolean = false
@@ -66,11 +84,49 @@ wrap = (line Text, w Integer) -> {
   List.append(out, rest)
 }
 
-\ A card: its title on one line, or two, the second holding the rest.
-cardLines = (title Text, w Integer) -> {
-  parts List[Text] = wrap(title, w - 2)
-  first Text = fit("- #{List.first(parts)}", w)
-  if List.size(parts) > 1 { [first, fit("  #{List.join(List.from(parts, 1), " ")}", w)] } else { [first] }
+\ A card: its title on one line, or two, the second holding the rest. A claimed card's tag ends
+\ its last line whole: the title is cut to make room for it, and on a column too narrow for both,
+\ the tag wins.
+cardLines = (title Text, w Integer, mark Text, tail Text) -> {
+  rows List[Text] = wrap("#{title}#{tail}", w - 2)
+  first Text = fit("#{mark}#{List.first(rows)}", w)
+  lines List[Text] = if List.size(rows) > 1 { [first, fit("  #{List.join(List.from(rows, 1), " ")}", w)] } else { [first] }
+  whole Boolean = tail == "" or Text.ends_with(Text.trim_end(List.last(lines)), tail)
+  own List[Text] = wrap(title, w - 2)
+  room Integer = w - 2 - Text.size(tail)
+  rest Text = List.join(List.from(own, 1), " ")
+  cut Text = if Text.size(rest) > room { "#{Text.trim_end(Text.take(rest, Math.max(0, room - 1)))}…" } else { rest }
+  last Text = if List.size(own) > 1 and room > 0 { "#{cut}#{tail}" } else { Text.trim_start(tail) }
+  if whole { lines } else { [fit("#{mark}#{List.first(own)}", w), fit("  #{last}", w)] }
+}
+
+\ A card by its slug: a claimed one with its tag, and this station's with `* ` for a bullet.
+cardOf = (slug Text, w Integer) -> {
+  i Integer = List.index_of(claimSlugs, slug)
+  tail Text = if i < 0 { "" } else { List.at(claimTags, i) }
+  own Boolean = i >= 0 and List.at(claimOwn, i)
+  mark Text = if own { "* " } else { "- " }
+  title Text = titleOf(slug)
+  ls List[Text] = cardLines(title, w, mark, tail)
+  ls
+}
+
+\ A claimed card's lines as they show: this station's bold, a stale one dim, the handle in its
+\ station's colour between dim brackets.
+claimStyled = (slug Text, ls List[Text]) -> {
+  i Integer = List.index_of(claimSlugs, slug)
+  if i < 0 { ls } else {
+    bold Text = if List.at(claimOwn, i) { "\u{1b}[1m" } else { "" }
+    dim Text = if List.at(claimStale, i) { "\u{1b}[2m" } else { "" }
+    cs Text = "#{bold}#{dim}"
+    handle Text = List.at(claimHandles, i)
+    colour Integer = List.at(claimColours, i)
+    l Text = List.last(ls)
+    at Integer = Text.index_of(l, " [#{handle}]")
+    after Integer = at + 3 + Text.size(handle)
+    tagged Text = if at < 0 { "#{cs}#{l}\u{1b}[0m" } else { "#{cs}#{Text.take(l, at + 1)}\u{1b}[0m\u{1b}[2m[\u{1b}[0m#{cs}\u{1b}[38;5;#{colour}m#{handle}\u{1b}[0m\u{1b}[2m]\u{1b}[0m#{cs}#{Text.from(l, after)}\u{1b}[0m" }
+    List.append(List.map(List.take(ls, List.size(ls) - 1)) (x Text) { if cs == "" { x } else { "#{cs}#{x}\u{1b}[0m" } }, tagged)
+  }
 }
 
 \ A ticket's title; a slug with no ticket says so.
@@ -148,7 +204,7 @@ nameAt = (i Integer) -> {
   s Text = c.name
   s
 }
-heightsOf = (cards List[Text], cw Integer) -> List.map(cards) (s Text) { List.size(cardLines(titleOf(s), cw)) }
+heightsOf = (cards List[Text], cw Integer) -> List.map(cards) (s Text) { List.size(cardOf(s, cw)) }
 
 \ A column's remembered row, within its cards; and its first card shown.
 rowOf = (slug Text, count Integer) -> {
@@ -192,8 +248,10 @@ bodyOf = (cards List[Text], cw Integer, space Integer, top Integer, cursor Integ
   out *List[Text] = []
   k *Integer = top
   repeat while k < List.size(cards) and List.size(out) < space {
-    ls List[Text] = cardLines(titleOf(List.at(cards, k)), cw)
-    styled List[Text] = if List.at(cards, k) == grabbed { List.map(ls) (l Text) { "\u{1b}[30;43m#{l}\u{1b}[0m" } } else if k == cursor { List.map(ls) (l Text) { "\u{1b}[7m#{l}\u{1b}[0m" } } else { ls }
+    slug Text = List.at(cards, k)
+    ls List[Text] = cardOf(slug, cw)
+    plain List[Text] = claimStyled(slug, ls)
+    styled List[Text] = if slug == grabbed { List.map(ls) (l Text) { "\u{1b}[30;43m#{l}\u{1b}[0m" } } else if k == cursor { List.map(ls) (l Text) { "\u{1b}[7m#{l}\u{1b}[0m" } } else { plain }
     out <- List.concat(out, styled)
     k <- k + 1
   }
@@ -221,7 +279,9 @@ splitPane = (slug Text, body List[Text], room Integer) -> {
   head Integer = Text.size(" #{titleOf(slug)}")
   when Text = if createdOf(slug) == "" { "" } else { " · #{createdOf(slug)}" }
   line Text = fit(" #{titleOf(slug)}#{when} · #{slug}.md", width)
-  top List[Text] = List.concat(rule, ["\u{1b}[1m#{Text.take(line, head)}\u{1b}[0m\u{1b}[2m#{Text.from(line, head)}\u{1b}[0m", fit("", width)])
+  i Integer = List.index_of(claimSlugs, slug)
+  claimed List[Text] = if i < 0 { [] } else { ["\u{1b}[38;5;#{List.at(claimColours, i)}m#{fit(" #{List.at(claimLines, i)}", width)}\u{1b}[0m"] }
+  top List[Text] = List.concat(List.concat(rule, ["\u{1b}[1m#{Text.take(line, head)}\u{1b}[0m\u{1b}[2m#{Text.from(line, head)}\u{1b}[0m"]), List.append(claimed, fit("", width)))
   space Integer = Math.max(0, room - List.size(top))
   shown List[Text] = if List.size(body) > space { List.append(List.take(body, Math.max(0, space - 1)), "…") } else { body }
   rows *List[Text] = top
@@ -295,6 +355,8 @@ keysLine = () -> {
   dim = (t Text) -> "\u{1b}[2m#{t}\u{1b}[0m"
   if prompting {
     fit("New ticket title: #{prompt}", width)
+  } else if confirming != "" and releasing {
+    fit("Release the claim on #{confirming}? (y/n)", width)
   } else if confirming != "" {
     fit("Delete #{confirming}.md? (y/n)", width)
   } else if filtering {
@@ -312,7 +374,7 @@ keysLine = () -> {
   } else if filter != "" {
     dim(fit("filter \"#{filter}\"  / change  esc clear  arrows move  space grab  enter view  d delete  q quit", width))
   } else {
-    dim(fit("arrows move  space grab  m move to  enter view  / filter  f #{if split { "full" } else { "split" }}  d delete  c copy  n new  r reload  q quit", width))
+    dim(fit("arrows move  space grab  m move to  enter view  / filter  f #{if split { "full" } else { "split" }}  d delete  u release  c copy  n new  r reload  q quit", width))
   }
 }
 
@@ -345,7 +407,9 @@ paintPeek! = {
     y <- y + 1
   }
   more Text = if count > space { "#{peekTop + 1}-#{Math.min(count, peekTop + space)}/#{count}  " } else { "" }
-  top List[Text] = ["\u{1b}[1m#{fit(" #{titleOf(peeking)}", width)}\u{1b}[0m", "\u{1b}[2m#{fit(" #{columnOf(peeking)}#{when}  ·  #{peeking}.md", width)}\u{1b}[0m", Text.repeat("─", width)]
+  ci Integer = List.index_of(claimSlugs, peeking)
+  claim Text = if ci < 0 { "" } else { "  ·  #{List.at(claimLines, ci)}" }
+  top List[Text] = ["\u{1b}[1m#{fit(" #{titleOf(peeking)}", width)}\u{1b}[0m", "\u{1b}[2m#{fit(" #{columnOf(peeking)}#{when}  ·  #{peeking}.md#{claim}", width)}\u{1b}[0m", Text.repeat("─", width)]
   foot Text = "\u{1b}[2m#{fit("#{more}arrows ticket  pgup/pgdn scroll  enter/esc back", width)}\u{1b}[0m"
   screen List[Text] = List.append(List.concat(top, shown), foot)
   Terminal.paint(lines: screen)...
@@ -427,6 +491,7 @@ grab! = {
     if List.size(cards) > 0 {
       row Integer = rowOf(slugAt(col), List.size(cards))
       grabbed <- List.at(cards, row)
+      grabFrom <- slugAt(col)
       before <- board
     }
   }
@@ -447,8 +512,25 @@ drop! = {
   grabbed <- ""
   picking <- false
   if to != "(unfiled)" { place!(card, to, at) }
+  claimByMove!(card, grabFrom, to)
   refresh!()
   focus!(card)
+}
+
+\ A move into Active claims the card for this station, unless another holds it; a move out of
+\ Active releases its claim, whoever holds it.
+claimByMove! = (card Text, from Text, to Text) {
+  held Boolean = List.contains(claimSlugs, card)
+  if from != to and to == "active" and not held { claim!(card) }
+  else if from != to and from == "active" { unclaim!(card) }
+}
+claim! = (card Text) {
+  Claims.claim!(card)
+  refreshClaims!()
+}
+unclaim! = (card Text) {
+  Claims.release!(card)
+  refreshClaims!()
 }
 
 \ Esc: everything back as it was at the grab.
@@ -653,14 +735,24 @@ promptKey! = (k Text) {
 \ After `d`: `y` deletes the ticket, its file and its cards; any other key doesn't.
 confirmKey! = (k Text) {
   slug Text = confirming
+  release Boolean = releasing
   confirming <- ""
-  if k == "y" or k == "Y" { delete!(slug) }
+  releasing <- false
+  if (k == "y" or k == "Y") and release { release!(slug) }
+  else if k == "y" or k == "Y" { delete!(slug) }
+}
+
+\ `u`: a ticket's claim released, whoever holds it.
+release! = (slug Text) {
+  unclaim!(slug)
+  message <- "released #{slug}"
 }
 
 \ A ticket gone: its file, and its cards from every list.
 delete! = (slug Text) {
   Tickets.delete!(slug)
   Board.remove!(slug)
+  unclaim!(slug)
   refresh!()
   message <- "deleted #{slug}.md"
 }
@@ -726,6 +818,13 @@ browseKey! = (k Text) {
     confirming <- s
   }
   if k == "c" { copy!() }
+  if k == "u" {
+    s Text = selected()
+    if s != "" and List.contains(claimSlugs, s) {
+      confirming <- s
+      releasing <- true
+    }
+  }
   if k == "r" {
     refresh!()
     message <- "board read again"
@@ -752,6 +851,53 @@ key! = (k Text) {
   paint!()
 }
 
+\ The claims, read again.
+refreshClaims! = {
+  cs List[Claims::Claim] = Claims.all()
+  stations List[Text] = List.map(cs) (c Claims::Claim) {
+    s Text = c.station
+    s
+  }
+  hs List[Text] = Station.handles(stations)
+  slugs2 *List[Text] = []
+  colours *List[Integer] = []
+  tags *List[Text] = []
+  own *List[Boolean] = []
+  stale *List[Boolean] = []
+  lines *List[Text] = []
+  i *Integer = 0
+  repeat while i < List.size(cs) {
+    c Claims::Claim = List.at(cs, i)
+    station Text = c.station
+    since Text = c.since
+    last Text = c.last
+    quiet Integer = Station.quiet(last)
+    age Text = Station.ago(last)
+    held Text = Station.ago(since)
+    colour Integer = Station.colour(station)
+    old Boolean = quiet > staleMinutes
+    handle Text = List.at(hs, i)
+    agent Text = if c.agent { " (agent)" } else { "" }
+    lastly Text = if last != since { " (last activity #{age} ago)" } else { "" }
+    flag Text = if old { ", stale" } else { "" }
+    aged Text = if old { " #{age}" } else { "" }
+    slugs2 <- List.append(slugs2, c.slug)
+    colours <- List.append(colours, colour)
+    tags <- List.append(tags, " [#{handle}]#{aged}")
+    own <- List.append(own, station == me)
+    stale <- List.append(stale, old)
+    lines <- List.append(lines, "claimed by #{station}#{agent}, #{held} ago#{lastly}#{flag}")
+    i <- i + 1
+  }
+  claimSlugs <- slugs2
+  claimHandles <- hs
+  claimColours <- colours
+  claimTags <- tags
+  claimOwn <- own
+  claimStale <- stale
+  claimLines <- lines
+}
+
 \ The model's columns and the tickets' titles, read again.
 refresh! = {
   cs List[Board::Column] = Board.columns()
@@ -773,6 +919,11 @@ refresh! = {
 
 \ Takes the screen and keeps it painted: on a key, on a resize, on each change of the model.
 Terminal.enter(title: "Kanban")...
+thisStation Text = Station.name()
+me <- thisStation
+staleHours Text = Process.env(name: "KANBAN_STALE_HOURS", fallback: "4")
+staleMinutes <- Math.to_integer(staleHours) * 60
+refreshClaims!()
 refresh!()
 sub Terminal.size, (columns: Integer, rows: Integer) {
   width <- columns
@@ -786,4 +937,8 @@ sub Board.changes, (n Integer) {
     refresh!()
     paint!()
   }
+}
+sub Claims.changes, (n Integer) {
+  refreshClaims!()
+  if grabbed == "" { paint!() }
 }
