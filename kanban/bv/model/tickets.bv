@@ -149,11 +149,40 @@ A new ticket's file, written only if none has its slug: "ok", or "conflict".
 }
 
 ----
-A slug from a title: lower case, each run of anything but a letter or digit a dash, none at
-either end, cut to 60 at a word; "untitled" for none.
+Each lower-case letter of Latin-1 and Latin Extended-A with an accent or of its own, and its
+ASCII spelling at the same place in `plain`: what a slug spells a title's letters with, as a
+search engine's ASCII folding does. A table, not Unicode normalization: it spells `ø` and `ß`,
+which normalization leaves.
+----
+accented = "ßàáâãäåæçèéêëìíîïðñòóôõöøùúûüýþÿāăąćĉċčďđēĕėęěĝğġģĥħĩīĭįıĳĵķĸĺļľŀłńņňŉŋōŏőœŕŗřśŝşšţťŧũūŭůűųŵŷźżžſ"
+plain List[Text] = Text.split("ss a a a a a a ae c e e e e i i i i d n o o o o o o u u u u y th y a a a c c c c d d e e e e e g g g g h h i i i i i ij j k k l l l l l n n n n n o o o oe r r r s s s s t t t u u u u u u w y z z z s", " ")
+
+----
+Text in ASCII where `accented` spells it, its accents typed apart (U+0300 to U+036F, after a
+letter) dropped; any other character as it is.
+----
+ascii = (t Text) -> {
+  out *Text = ""
+  i *Integer = 0
+  repeat while i < Text.size(t) {
+    c Text = Text.at(t, i)
+    at Integer = Text.index_of(accented, c)
+    mark Boolean = c >= "\u{300}" and c <= "\u{36F}"
+    spelled Text = if at >= 0 { List.at(plain, at) ?? c } else { c }
+    out <- if mark { out } else { "#{out}#{spelled}" }
+    i <- i + 1
+  }
+  out
+}
+
+----
+A slug from a title: lower case, each letter in ASCII (`ascii`: "Café" is `cafe`), each run of
+anything but a letter or digit a dash, none at either end, cut to 60 at a word; "untitled" for
+none.
 ----
 slugify = (title Text) -> {
-  s *Text = Text.replace(Text.lower(title), /[^a-z0-9]+/, "-")
+  folded Text = ascii(Text.lower(title))
+  s *Text = Text.replace(folded, /[^a-z0-9]+/, "-")
   repeat while Text.starts_with(s, "-") {
     s <- Text.from(s, 1)
   }

@@ -106,4 +106,12 @@ describe('the board\'s tickets', () => {
       .toEqual({ id: '1', re: ['ok'], ty: ['Text'], to: 'c' });
     expect(existsSync(join(tickets, 'delta.md'))).toBe(false);
   });
+
+  it('make takes its slug from the title, its letters in ASCII: accented, of their own, or with an accent typed apart', async () => {
+    expect(await host.send(main, { id: '1', op: [['Café menu, naïvely', 'inbox', '2026-12-02'], 'make!'], ty: [['Text', 'Text', 'Text']], to: './model/tickets', from: 'c' }))
+      .toEqual({ id: '1', re: ['cafe-menu-naively'], ty: ['Text'], to: 'c' });
+    expect(readFileSync(join(tickets, 'cafe-menu-naively.md'), 'utf8')).toBe('---\ncreated: 2026-12-02\nstatus: inbox\n---\n# Café menu, naïvely\n');
+    expect(await host.send(main, { id: '2', op: [['Øresund Straße, cafe\u0301', 'inbox', '2026-12-02'], 'make!'], ty: [['Text', 'Text', 'Text']], to: './model/tickets', from: 'c' }))
+      .toEqual({ id: '2', re: ['oresund-strasse-cafe'], ty: ['Text'], to: 'c' });
+  });
 });
