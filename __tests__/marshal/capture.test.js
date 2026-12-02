@@ -76,11 +76,12 @@ describe('capture — state after mutation', () => {
   });
 });
 
-// ── Fixture 3: function reference state ─────────────────────────────────────
+// ── Fixture 3: function reference state, and keys as wire labels ────────────
 
-describe('capture — function reference state', () => {
-  const script = `
+const script = `
     transform *Function = (x Integer) ->  x as Integer
+    a *Integer = 1
+    @a *Integer = 2
 
     @useDouble.
       =
@@ -96,8 +97,9 @@ describe('capture — function reference state', () => {
       =
       result Integer = transform(n)
       return :result
-  `;
+`;
 
+describe('capture — function reference state', () => {
   it('initial capture has identity function label', async () => {
     const actor = await createActor(script);
     await actor.sendAsync({ id: '1', cam: 'capture', from: 'p' });
@@ -152,11 +154,6 @@ describe('capture — function reference state', () => {
 // Each cell is keyed by its wire label: a protected cell takes a leading `.`,
 // a public one keeps its `@` (notes/protected-names-dot-prefix-2026-11-11.md).
 describe('capture — keys are wire labels', () => {
-  const script = `
-    a *Integer = 1
-    @a *Integer = 2
-  `;
-
   it('a and @a are different cells', async () => {
     await expectBehavior(script,
       { input: { id: '1', cam: 'capture', from: 'p' } },

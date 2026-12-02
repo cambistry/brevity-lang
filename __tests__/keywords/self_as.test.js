@@ -1,7 +1,7 @@
 import { expectBehavior, compileSource } from '../helpers.js';
 
-describe('as clauses', () => {
-  const script = `
+// One script for the class describes: this one and the two-step one.
+const classes = `
     One =
       *
       as Integer = () -> 1
@@ -113,7 +113,28 @@ describe('as clauses', () => {
       k Integer = r.next(2)
       t Text = Ruled()
       return k: k, t: t
-  `;
+
+    C = * {
+      as Integer = () -> 42
+      as Text = () -> "forty-two"
+      @ping = () -> pong: "ok" as Text
+    }
+
+    @refInt
+      =
+      c = C()
+      n Integer = c
+      return n as Integer
+
+    @refText
+      =
+      c = C()
+      t Text = c
+      return t as Text
+`;
+
+describe('as clauses', () => {
+  const script = classes;
 
   it('as Integer — literal cast', async () => {
     await expectBehavior(script, { input: { id: '1', op: 'asInt', from: 'c' } }, { output: { id: '1', 'ty': ['Integer'], re: [1], to: 'c' } });
@@ -167,11 +188,16 @@ describe('as clauses', () => {
 
 // ── CAM message protocol: [Type, "as"] op ───────────────────────────────────
 
-describe('as — CAM message (file-level actor)', () => {
-  const script = `
+// One script for both file-level describes with typed clauses.
+const fileLevel = `
     as Integer = () -> 42
+    as Text = () -> "forty-two"
+    as Boolean = () -> false
     @ping = () -> pong: "ok" as Text
-  `;
+`;
+
+describe('as — CAM message (file-level actor)', () => {
+  const script = fileLevel;
 
   it('as Integer — file-level actor responds to [Integer, as] op', async () => {
     await expectBehavior(script,
@@ -189,12 +215,7 @@ describe('as — CAM message (file-level actor)', () => {
 });
 
 describe('as — CAM message (file-level, multiple clauses)', () => {
-  const script = `
-    as Integer = () -> 42
-    as Text = () -> "forty-two"
-    as Boolean = () -> false
-    @ping = () -> pong: "ok" as Text
-  `;
+  const script = fileLevel;
 
   it('as Integer', async () => {
     await expectBehavior(script,
@@ -240,36 +261,18 @@ describe('as — CAM message (file-level, negated catch-all)', () => {
 });
 
 describe('as — CAM message (two-step: ref then typed assign)', () => {
-  const script = `
-    C = * {
-      as Integer = () -> 42
-      as Text = () -> "forty-two"
-      @ping = () -> pong: "ok" as Text
-    }
-
-    @asInt
-      =
-      c = C()
-      n Integer = c
-      return n as Integer
-
-    @asText
-      =
-      c = C()
-      t Text = c
-      return t as Text
-  `;
+  const script = classes;
 
   it('typed assign from ref sends [Integer, as] message', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'asInt', from: 'c' } },
+      { input: { id: '1', op: 'refInt', from: 'c' } },
       { output: { id: '1', 'ty': ['Integer'], re: [42], to: 'c' } },
     );
   });
 
   it('typed assign from ref sends [Text, as] message', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: 'asText', from: 'c' } },
+      { input: { id: '2', op: 'refText', from: 'c' } },
       { output: { id: '2', 'ty': ['Text'], re: ['forty-two'], to: 'c' } },
     );
   });

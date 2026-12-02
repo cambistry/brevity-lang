@@ -559,8 +559,8 @@ ${sourceArms}
   if (publishesClasses) {
     // Each actor we published, by its pool ref: its address under us; and the
     // actor at each address published as it left.
-    structFields.push('    published_instances: std::collections::HashSet<String>', '    lift_of: std::collections::HashMap<String, String>', '    built_at: std::collections::HashMap<String, String>', '    built_seq: std::collections::HashMap<String, u32>', '    born_of: std::collections::HashMap<String, String>');
-    newArgs.push('published_instances: std::collections::HashSet::new()', 'lift_of: std::collections::HashMap::new()', 'built_at: std::collections::HashMap::new()', 'built_seq: std::collections::HashMap::new()', 'born_of: std::collections::HashMap::new()');
+    structFields.push('    bv_published: std::collections::HashSet<String>', '    lift_of: std::collections::HashMap<String, String>', '    built_at: std::collections::HashMap<String, String>', '    built_seq: std::collections::HashMap<String, u32>', '    born_of: std::collections::HashMap<String, String>');
+    newArgs.push('bv_published: std::collections::HashSet::new()', 'lift_of: std::collections::HashMap::new()', 'built_at: std::collections::HashMap::new()', 'built_seq: std::collections::HashMap::new()', 'born_of: std::collections::HashMap::new()');
   }
   if (hasPublicSingletons) {
     // Public singletons: each one's address and pool ref, both ways, and the ones
@@ -1197,7 +1197,7 @@ ${G.ctx.publicSingletons ? `    // A public singleton was just built by the acto
                 } else {
                     return v.clone();
                 };
-                self.published_instances.insert(addr.clone());
+                self.bv_published.insert(addr.clone());
                 self.lift_of.insert(s.clone(), addr.clone());
                 self.built_at.insert(addr.clone(), s.clone());
                 json!(format!("#<:{}>", addr))
@@ -3154,7 +3154,7 @@ ${publishesClasses ? `        // An actor made by \`#new\` has its own address (
             // \`$new\` to a class's own label (\`:C\`) builds one here, though its
             // members are published there.
             let whole = segs.join(":");
-            (1..=segs.len()).rev().map(|j| segs[..j].join(":")).find(|a| self.published_instances.contains(a)${hasPublicSingletons ? ' || (self.singleton_at.contains_key(a) && !(wire_op == "$new" && *a == whole))' : ''})
+            (1..=segs.len()).rev().map(|j| segs[..j].join(":")).find(|a| self.bv_published.contains(a)${hasPublicSingletons ? ' || (self.singleton_at.contains_key(a) && !(wire_op == "$new" && *a == whole))' : ''})
         });
         // A lambda of the instance there (\`:~Box:1:make:@0\`): its class's arm for
         // what follows the instance's address.

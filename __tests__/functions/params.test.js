@@ -324,19 +324,55 @@ describe('function params — expression defaults', () => {
       result Integer = fn(b: 4)
       return :result
   `;
-  const reads = (input, value) => expectBehavior(script,
-    { input: { id: '1', ...input, from: 'c' } },
-    { output: { id: '1', re: [value], ty: ['Integer'], to: 'c' } },
-  );
 
-  it('an omitted arg takes the expression', () => reads({ op: [[1], 'sum'], 'ty': [['Integer']] }, 4));
-  it('a given arg wins', () => reads({ op: [[1, 5], 'sum'], 'ty': [['Integer', 'Integer']] }, 6));
-  it('a default reads an earlier param', () => reads({ op: [[3], 'fromEarlier'], 'ty': [['Integer']] }, 9));
-  it('a default reads a later param', () => reads({ op: 'fromLater' }, 21));
-  it('a default reads a later param given by name', () => reads({ op: [[{ b: 4 }], 'fromLater'], 'ty': [[{ b: 'Integer' }]] }, 9));
-  it('a default calls a file-level function', () => reads({ op: [[3], 'fromFile'], 'ty': [['Integer']] }, 9));
-  it('a negative literal default', () => reads({ op: 'negative' }, -1));
-  it('an omitted positional with a named arg given', () => reads({ op: [[{ b: 4 }], 'literals'], 'ty': [[{ b: 'Integer' }]] }, 9));
+  it('an omitted arg takes the expression', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[1], 'sum'], 'ty': [['Integer']], from: 'c' } },
+      { output: { id: '1', re: [4], ty: ['Integer'], to: 'c' } },
+    );
+  });
+  it('a given arg wins', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[1, 5], 'sum'], 'ty': [['Integer', 'Integer']], from: 'c' } },
+      { output: { id: '1', re: [6], ty: ['Integer'], to: 'c' } },
+    );
+  });
+  it('a default reads an earlier param', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[3], 'fromEarlier'], 'ty': [['Integer']], from: 'c' } },
+      { output: { id: '1', re: [9], ty: ['Integer'], to: 'c' } },
+    );
+  });
+  it('a default reads a later param', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'fromLater', from: 'c' } },
+      { output: { id: '1', re: [21], ty: ['Integer'], to: 'c' } },
+    );
+  });
+  it('a default reads a later param given by name', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[{ b: 4 }], 'fromLater'], 'ty': [[{ b: 'Integer' }]], from: 'c' } },
+      { output: { id: '1', re: [9], ty: ['Integer'], to: 'c' } },
+    );
+  });
+  it('a default calls a file-level function', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[3], 'fromFile'], 'ty': [['Integer']], from: 'c' } },
+      { output: { id: '1', re: [9], ty: ['Integer'], to: 'c' } },
+    );
+  });
+  it('a negative literal default', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'negative', from: 'c' } },
+      { output: { id: '1', re: [-1], ty: ['Integer'], to: 'c' } },
+    );
+  });
+  it('an omitted positional with a named arg given', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[{ b: 4 }], 'literals'], 'ty': [[{ b: 'Integer' }]], from: 'c' } },
+      { output: { id: '1', re: [9], ty: ['Integer'], to: 'c' } },
+    );
+  });
   it('a private function takes one too', () => expectBehavior(script,
     { input: { id: '1', op: 'local', from: 'c' } },
     { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 106 }], to: 'c' } },

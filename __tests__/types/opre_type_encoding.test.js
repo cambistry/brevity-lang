@@ -15,110 +15,108 @@ const scope = typeScope({
   serviceClasses: (path, rest) => path === './svc' && rest.join(':') === 'C',
   bindings: { B: { address: './other:B', isClass: true } },
 });
-const enc = (text) => encodeTypeText(text, scope);
-const params = (text) => encodeParams(parseTypeTree(text).params, scope);
 
 describe('a type is an address', () => {
   it('a name the file does not declare is the parent\'s', () => {
-    expect(enc('Integer')).toEqual('Integer');
-    expect(enc('Anything')).toEqual('Anything');
-    expect(enc('Actor')).toEqual('Actor');
+    expect(encodeTypeText('Integer', scope)).toEqual('Integer');
+    expect(encodeTypeText('Anything', scope)).toEqual('Anything');
+    expect(encodeTypeText('Actor', scope)).toEqual('Actor');
   });
 
   it('the file\'s own type has a leading colon', () => {
-    expect(enc('Point')).toEqual(':Point');
-    expect(enc('W::X')).toEqual(':W:X');
+    expect(encodeTypeText('Point', scope)).toEqual(':Point');
+    expect(encodeTypeText('W::X', scope)).toEqual(':W:X');
   });
 
   it('a class in a type position is an instance of it', () => {
-    expect(enc('T')).toEqual(':T');
-    expect(enc('@Pub')).toEqual(':Pub');
+    expect(encodeTypeText('T', scope)).toEqual(':T');
+    expect(encodeTypeText('@Pub', scope)).toEqual(':Pub');
   });
 
   it('a type reached through another service', () => {
-    expect(enc('Svc')).toEqual('./svc');
-    expect(enc('Svc::Point')).toEqual('./svc:Point');
-    expect(enc('Svc::C')).toEqual('./svc:C');
-    expect(enc('B')).toEqual('./other:B');
+    expect(encodeTypeText('Svc', scope)).toEqual('./svc');
+    expect(encodeTypeText('Svc::Point', scope)).toEqual('./svc:Point');
+    expect(encodeTypeText('Svc::C', scope)).toEqual('./svc:C');
+    expect(encodeTypeText('B', scope)).toEqual('./other:B');
   });
 });
 
 describe('a generic is its parameters, then a %t entry', () => {
   it('a List holds any number of its element', () => {
-    expect(enc('List[Integer]')).toEqual([['Integer'], { '%t': 'List' }]);
-    expect(enc('List[Text]')).toEqual([['Text'], { '%t': 'List' }]);
-    expect(enc('List')).toEqual([['Anything'], { '%t': 'List' }]);
-    expect(enc('List[List[Integer]]')).toEqual([[[['Integer'], { '%t': 'List' }]], { '%t': 'List' }]);
-    expect(enc('List[Integer | null]')).toEqual([[{ '%or': ['Integer', null] }], { '%t': 'List' }]);
-    expect(enc('List[Integer] | null')).toEqual({ '%or': [[['Integer'], { '%t': 'List' }], null] });
+    expect(encodeTypeText('List[Integer]', scope)).toEqual([['Integer'], { '%t': 'List' }]);
+    expect(encodeTypeText('List[Text]', scope)).toEqual([['Text'], { '%t': 'List' }]);
+    expect(encodeTypeText('List', scope)).toEqual([['Anything'], { '%t': 'List' }]);
+    expect(encodeTypeText('List[List[Integer]]', scope)).toEqual([[[['Integer'], { '%t': 'List' }]], { '%t': 'List' }]);
+    expect(encodeTypeText('List[Integer | null]', scope)).toEqual([[{ '%or': ['Integer', null] }], { '%t': 'List' }]);
+    expect(encodeTypeText('List[Integer] | null', scope)).toEqual({ '%or': [[['Integer'], { '%t': 'List' }], null] });
   });
 
   it('a container of one', () => {
-    expect(enc('Signed[Point]')).toEqual([':Point', { '%t': 'Signed' }]);
-    expect(enc('Signed[Integer]')).toEqual(['Integer', { '%t': 'Signed' }]);
-    expect(enc('Signed[List[Integer]]')).toEqual([[['Integer'], { '%t': 'List' }], { '%t': 'Signed' }]);
+    expect(encodeTypeText('Signed[Point]', scope)).toEqual([':Point', { '%t': 'Signed' }]);
+    expect(encodeTypeText('Signed[Integer]', scope)).toEqual(['Integer', { '%t': 'Signed' }]);
+    expect(encodeTypeText('Signed[List[Integer]]', scope)).toEqual([[['Integer'], { '%t': 'List' }], { '%t': 'Signed' }]);
   });
 
   it('a shape is an Object, its named parameters in the %t entry', () => {
-    expect(enc('(Text, n: Integer)')).toEqual(['Text', { n: 'Integer', '%t': 'Object' }]);
-    expect(enc('(Text)')).toEqual(['Text', { '%t': 'Object' }]);
-    expect(enc('(p: Point)')).toEqual([{ p: ':Point', '%t': 'Object' }]);
+    expect(encodeTypeText('(Text, n: Integer)', scope)).toEqual(['Text', { n: 'Integer', '%t': 'Object' }]);
+    expect(encodeTypeText('(Text)', scope)).toEqual(['Text', { '%t': 'Object' }]);
+    expect(encodeTypeText('(p: Point)', scope)).toEqual([{ p: ':Point', '%t': 'Object' }]);
   });
 });
 
 describe('unions', () => {
   it('a union lists its members; null is JSON null', () => {
-    expect(enc('Integer | Text')).toEqual({ '%or': ['Integer', 'Text'] });
-    expect(enc('Point | null')).toEqual({ '%or': [':Point', null] });
-    expect(enc('Integer | Text | null')).toEqual({ '%or': ['Integer', 'Text', null] });
+    expect(encodeTypeText('Integer | Text', scope)).toEqual({ '%or': ['Integer', 'Text'] });
+    expect(encodeTypeText('Point | null', scope)).toEqual({ '%or': [':Point', null] });
+    expect(encodeTypeText('Integer | Text | null', scope)).toEqual({ '%or': ['Integer', 'Text', null] });
   });
 });
 
 describe('a function type is its signature', () => {
   it('the arrow says whether it writes', () => {
-    expect(enc('(Integer) -> (Text)')).toEqual({ '%fn': [{ args: ['Integer'], re: ['Text'], writes: false }] });
-    expect(enc('(Integer) => (Text)')).toEqual({ '%fn': [{ args: ['Integer'], re: ['Text'], writes: true }] });
-    expect(enc('(Integer) ~> (Text)')).toEqual({ '%fn': [{ args: ['Integer'], re: ['Text'] }] });
+    expect(encodeTypeText('(Integer) -> (Text)', scope)).toEqual({ '%fn': [{ args: ['Integer'], re: ['Text'], writes: false }] });
+    expect(encodeTypeText('(Integer) => (Text)', scope)).toEqual({ '%fn': [{ args: ['Integer'], re: ['Text'], writes: true }] });
+    expect(encodeTypeText('(Integer) ~> (Text)', scope)).toEqual({ '%fn': [{ args: ['Integer'], re: ['Text'] }] });
   });
 
   it('args and re are entry lists', () => {
-    expect(enc('(Integer, k: Text) -> (n: Integer, Text)')).toEqual({ '%fn': [{ args: ['Integer', { k: 'Text' }], re: ['Text', { n: 'Integer' }], writes: false }] });
+    expect(encodeTypeText('(Integer, k: Text) -> (n: Integer, Text)', scope)).toEqual({ '%fn': [{ args: ['Integer', { k: 'Text' }], re: ['Text', { n: 'Integer' }], writes: false }] });
   });
 
   it('no args, and a reply carrying nothing', () => {
-    expect(enc('() -> ()')).toEqual({ '%fn': [{ re: [], writes: false }] });
+    expect(encodeTypeText('() -> ()', scope)).toEqual({ '%fn': [{ re: [], writes: false }] });
   });
 
   it('a silent function never replies', () => {
-    expect(enc('(Text) => .')).toEqual({ '%fn': [{ args: ['Text'], writes: true }] });
+    expect(encodeTypeText('(Text) => .', scope)).toEqual({ '%fn': [{ args: ['Text'], writes: true }] });
   });
 
   it('a reply that is the receiver', () => {
-    expect(enc('() => self')).toEqual({ '%fn': [{ re: [':*'], writes: true }] });
+    expect(encodeTypeText('() => self', scope)).toEqual({ '%fn': [{ re: [':*'], writes: true }] });
   });
 
   it('a reply that depends on the path', () => {
-    expect(enc('(Integer) -> (Integer) | (Text)')).toEqual({ '%fn': [{ args: ['Integer'], re: { '%or': [['Integer'], ['Text']] }, writes: false }] });
-    expect(enc('() => (Integer) | self')).toEqual({ '%fn': [{ re: { '%or': [['Integer'], [':*']] }, writes: true }] });
+    expect(encodeTypeText('(Integer) -> (Integer) | (Text)', scope)).toEqual({ '%fn': [{ args: ['Integer'], re: { '%or': [['Integer'], ['Text']] }, writes: false }] });
+    expect(encodeTypeText('() => (Integer) | self', scope)).toEqual({ '%fn': [{ re: { '%or': [['Integer'], [':*']] }, writes: true }] });
   });
 
   it('a function of a function', () => {
-    expect(enc('(on: (s: Point) => .) => .')).toEqual({ '%fn': [{ args: [{ on: { '%fn': [{ args: [{ s: ':Point' }], writes: true }] } }], writes: true }] });
+    expect(encodeTypeText('(on: (s: Point) => .) => .', scope)).toEqual({ '%fn': [{ args: [{ on: { '%fn': [{ args: [{ s: ':Point' }], writes: true }] } }], writes: true }] });
   });
 });
 
 describe('cells, interfaces and constructor profiles', () => {
   it('a cell encodes as its type', () => {
-    expect(enc('*Integer')).toEqual('Integer');
-    expect(enc('&Point')).toEqual(':Point');
+    expect(encodeTypeText('*Integer', scope)).toEqual('Integer');
+    expect(encodeTypeText('&Point', scope)).toEqual(':Point');
   });
 
   it('an interface is no type that encodes', () => {
-    expect(() => enc('{ get () -> (Integer) }')).toThrow("An interface can't be a type here: '{ get () -> (Integer) }'");
+    expect(() => encodeTypeText('{ get () -> (Integer) }', scope)).toThrow("An interface can't be a type here: '{ get () -> (Integer) }'");
   });
 
   it('nor is a constructor profile', () => {
-    expect(() => enc('*(start: Integer) -> { get () -> (Integer) }')).toThrow("A constructor profile can't be a type here: '*(start: Integer) -> { get () -> (Integer) }'");
+    expect(() => encodeTypeText('*(start: Integer) -> { get () -> (Integer) }', scope)).toThrow("A constructor profile can't be a type here: '*(start: Integer) -> { get () -> (Integer) }'");
   });
 });
 
@@ -138,17 +136,17 @@ describe('entry lists', () => {
   });
 
   it('params: positional by position, named by key, defaults optional', () => {
-    expect(params('*(a Integer, b: Text, c: Boolean = true) -> {}')).toEqual(['Integer', { b: 'Text', c: { '%opt': 'Boolean' } }]);
+    expect(encodeParams(parseTypeTree('*(a Integer, b: Text, c: Boolean = true) -> {}').params, scope)).toEqual(['Integer', { b: 'Text', c: { '%opt': 'Boolean' } }]);
   });
 
   it('function-typed params', () => {
-    expect(params('*(f (Integer) -> (Text), on: (Point) => .) -> {}')).toEqual([
+    expect(encodeParams(parseTypeTree('*(f (Integer) -> (Text), on: (Point) => .) -> {}').params, scope)).toEqual([
       { '%fn': [{ args: ['Integer'], re: ['Text'], writes: false }] },
       { on: { '%fn': [{ args: [':Point'], writes: true }] } },
     ]);
   });
 
   it('actor-typed params: a class, a service\'s class, a cell, a read-only cell', () => {
-    expect(params('*(t T, c: Svc::C, n *Integer, r: &Text) -> {}')).toEqual([':T', 'Integer', { c: './svc:C', r: 'Text' }]);
+    expect(encodeParams(parseTypeTree('*(t T, c: Svc::C, n *Integer, r: &Text) -> {}').params, scope)).toEqual([':T', 'Integer', { c: './svc:C', r: 'Text' }]);
   });
 });

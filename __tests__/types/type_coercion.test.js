@@ -715,25 +715,15 @@ describe('type coercion — class ref constructed at the top level', () => {
 });
 
 describe('type coercion — compile errors when the document lacks the as type', () => {
-  const counter = `
-    @readInt
-      =
-      n Integer = Counter
-      return n as Integer
-  `;
-  const service = `
-    @asInt
-      =
-      n Integer = Service()
-      return n as Integer
-  `;
-
   it('service ref, declared in the header', () => {
     expect(() => compileSource(`
       use Counter = "/services/counter" as {
         get () -> (count: Integer)
       }
-      ${counter}
+      @readInt
+        =
+        n Integer = Counter
+        return n as Integer
     `)).toThrow();
   });
 
@@ -742,21 +732,30 @@ describe('type coercion — compile errors when the document lacks the as type',
       use Service = "./service" as *() -> {
         ping. () => .
       }
-      ${service}
+      @asInt
+        =
+        n Integer = Service()
+        return n as Integer
     `)).toThrow();
   });
 
   it('service ref, through options.remotes', () => {
     expect(() => compileSource(`
       use Counter = "/services/counter"
-      ${counter}
+      @readInt
+        =
+        n Integer = Counter
+        return n as Integer
     `, { remotes: [{ path: '/services/counter', service: { public: { get: [{ re: [{ count: 'Integer' }], writes: false }] } } }] })).toThrow();
   });
 
   it('class ref, through options.remotes', () => {
     expect(() => compileSource(`
       use Service = "./service"
-      ${service}
+      @asInt
+        =
+        n Integer = Service()
+        return n as Integer
     `, { remotes: [{ path: './service', params: '()', service: { public: { 'ping.': [{ writes: true }] } } }] })).toThrow();
   });
 });
@@ -823,17 +822,78 @@ describe('as — then ??', () => {
 });
 
 describe('as — provably wrong is a compile error', () => {
-  it.each([
-    ['"x" as Integer', 'return "x" as Integer', 'Text as Integer'],
-    ['"42" as Integer', 'return "42" as Integer', 'Text as Integer'],
-    ['42 as Text', 'return 42 as Text', 'Integer as Text'],
-    ['1.5 as Integer', 'return 1.5 as Integer', 'Decimal as Integer'],
-    ['null as Integer', 'x = null as Integer\nreturn r: x', 'null as Integer'],
-    ['true as Text', 'return true as Text', 'Boolean as Text'],
-    ['bound first', 'x = "x" as Integer\nreturn x', 'Text as Integer'],
-    ['"x" as a Type', 'return "x" as Point', 'Text as Point'],
-  ])('%s', (_, body, message) => {
-    expect(() => compileSource(`type Point(x: Integer, y: Integer)\n@go = {\n${body}\n}\n`)).toThrow(`Cannot render ${message}`);
+  it('"x" as Integer', () => {
+    expect(() => compileSource(`
+      type Point(x: Integer, y: Integer)
+      @go = {
+      return "x" as Integer
+      }
+    `)).toThrow('Cannot render Text as Integer');
+  });
+
+  it('"42" as Integer', () => {
+    expect(() => compileSource(`
+      type Point(x: Integer, y: Integer)
+      @go = {
+      return "42" as Integer
+      }
+    `)).toThrow('Cannot render Text as Integer');
+  });
+
+  it('42 as Text', () => {
+    expect(() => compileSource(`
+      type Point(x: Integer, y: Integer)
+      @go = {
+      return 42 as Text
+      }
+    `)).toThrow('Cannot render Integer as Text');
+  });
+
+  it('1.5 as Integer', () => {
+    expect(() => compileSource(`
+      type Point(x: Integer, y: Integer)
+      @go = {
+      return 1.5 as Integer
+      }
+    `)).toThrow('Cannot render Decimal as Integer');
+  });
+
+  it('null as Integer', () => {
+    expect(() => compileSource(`
+      type Point(x: Integer, y: Integer)
+      @go = {
+      x = null as Integer
+      return r: x
+      }
+    `)).toThrow('Cannot render null as Integer');
+  });
+
+  it('true as Text', () => {
+    expect(() => compileSource(`
+      type Point(x: Integer, y: Integer)
+      @go = {
+      return true as Text
+      }
+    `)).toThrow('Cannot render Boolean as Text');
+  });
+
+  it('bound first', () => {
+    expect(() => compileSource(`
+      type Point(x: Integer, y: Integer)
+      @go = {
+      x = "x" as Integer
+      return x
+      }
+    `)).toThrow('Cannot render Text as Integer');
+  });
+
+  it('"x" as a Type', () => {
+    expect(() => compileSource(`
+      type Point(x: Integer, y: Integer)
+      @go = {
+      return "x" as Point
+      }
+    `)).toThrow('Cannot render Text as Point');
   });
 
   it('a Type as a scalar it neither presents itself as nor holds first', () => {
@@ -846,13 +906,36 @@ describe('as — provably wrong is a compile error', () => {
     `)).toThrow("'p as Text' reads a Point as a Text, and 'Point' presents itself as nothing and holds no positional field");
   });
 
-  it.each([
-    ['a path as a constructor profile', 'Thing = "./thing" as *(a: Integer) -> { get () -> (Integer) }', 'Text'],
-    ['a number as an interface', 'Thing = 5 as { get () -> (Integer) }', 'Integer'],
-    ['a list as an interface', 'Thing = [1] as { get () -> (Integer) }', 'List[Integer]'],
-    ['a Type as an interface', 'Thing = Point(x: 1, y: 2) as { get () -> (Integer) }', 'Point'],
-  ])('%s', (_, decl, type) => {
-    expect(() => compileSource(`type Point(x: Integer, y: Integer)\n${decl}\n@go = () -> 1\n`)).toThrow(`Cannot render ${type} as an actor — no such rendering, so this 'as' can only fail`);
+  it('a path as a constructor profile', () => {
+    expect(() => compileSource(`
+      type Point(x: Integer, y: Integer)
+      Thing = "./thing" as *(a: Integer) -> { get () -> (Integer) }
+      @go = () -> 1
+    `)).toThrow("Cannot render Text as an actor — no such rendering, so this 'as' can only fail");
+  });
+
+  it('a number as an interface', () => {
+    expect(() => compileSource(`
+      type Point(x: Integer, y: Integer)
+      Thing = 5 as { get () -> (Integer) }
+      @go = () -> 1
+    `)).toThrow("Cannot render Integer as an actor — no such rendering, so this 'as' can only fail");
+  });
+
+  it('a list as an interface', () => {
+    expect(() => compileSource(`
+      type Point(x: Integer, y: Integer)
+      Thing = [1] as { get () -> (Integer) }
+      @go = () -> 1
+    `)).toThrow("Cannot render List[Integer] as an actor — no such rendering, so this 'as' can only fail");
+  });
+
+  it('a Type as an interface', () => {
+    expect(() => compileSource(`
+      type Point(x: Integer, y: Integer)
+      Thing = Point(x: 1, y: 2) as { get () -> (Integer) }
+      @go = () -> 1
+    `)).toThrow("Cannot render Point as an actor — no such rendering, so this 'as' can only fail");
   });
 });
 // A List from another actor is checked as it arrives, where null and [] differ:

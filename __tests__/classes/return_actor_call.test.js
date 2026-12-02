@@ -166,23 +166,8 @@ describe('returning an actor call — runtime', () => {
   });
 });
 
-describe('a call on an instance inside a branch', () => {
-  const failing = `
-    @Box = *{
-      mixed = (b Boolean) {
-        if b { return 1 }
-        return "x"
-      }
-      @bad = { return mixed(false) as Integer }
-    }
-
-    @go = (c Boolean) {
-      b = @Box()
-      if c { return b.bad() }
-      return 9
-    }
-  `;
-  const script = `
+// One script for the branch describe and the protected-function describe.
+const branchScript = `
     @Box = *{
       @one = { return 1 }
     }
@@ -228,7 +213,32 @@ describe('a call on an instance inside a branch', () => {
         return 9
       }
     }
-  `;
+
+    // A call that fails.
+    @Mixed = *{
+      mixed = (b Boolean) {
+        if b { return 1 }
+        return "x"
+      }
+      @bad = { return mixed(false) as Integer }
+    }
+
+    @go = (c Boolean) {
+      b = @Mixed()
+      if c { return b.bad() }
+      return 9
+    }
+
+    // An actor a protected function builds and returns.
+    @G = *{ @kind = () -> 1 }
+    @U = *{
+      mk = () -> @G()
+      @make = { p = mk(); x Integer = p.kind(); return x }
+    }
+`;
+
+describe('a call on an instance inside a branch', () => {
+  const script = branchScript;
 
   it('returned', async () => {
     await expectBehavior(script,
@@ -281,20 +291,14 @@ describe('a call on an instance inside a branch', () => {
     );
   });
   it('a failure in the call', async () => {
-    await expectBehavior(failing,
+    await expectBehavior(branchScript,
       { input: { id: '1', op: [[true], 'go'], 'ty': [['Boolean']], from: 'c' } },
       { output: { id: '1', ex: { 'go': 'error' }, to: 'c' } },
     );
   });
 });
 describe('an actor a protected function builds and returns', () => {
-  const script = `
-    @G = *{ @kind = () -> 1 }
-    @U = *{
-      mk = () -> @G()
-      @make = { p = mk(); x Integer = p.kind(); return x }
-    }
-  `;
+  const script = branchScript;
 
   it('is messaged by the caller', async () => {
     await expectBehavior(script,

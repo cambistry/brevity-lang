@@ -68,20 +68,60 @@ describe('file singleton header — kind', () => {
 // filling in a singleton at load, so a factory takes none.
 describe('factory header — no DI', () => {
   const refused = /A '\*' file header is a factory's params and takes no DI/;
-  const entries = {
-    'a service': '"./svc": Svc { get () -> (Integer) }',
-    'a bare path': '"./svc": Svc',
-    'a declared constructor': '"./svc": Svc *(a: Integer) -> { get () -> (Integer) }',
-    'a destructure': 'HTML: (:div)',
-    'a path shorthand': ':document',
-    'an untyped key': 'HTML: Html',
-  };
 
-  for (const [label, entry] of Object.entries(entries)) {
-    it(`refuses ${label} in a lineal header`, () => {
-      expect(() => extract(`*\n  ${entry}\n*\n@get = () -> 1\n`)).toThrow(refused);
-    });
-  }
+  it('refuses a service in a lineal header', () => {
+    expect(() => extract(`
+      *
+        "./svc": Svc { get () -> (Integer) }
+      *
+      @get = () -> 1
+    `)).toThrow(refused);
+  });
+
+  it('refuses a bare path in a lineal header', () => {
+    expect(() => extract(`
+      *
+        "./svc": Svc
+      *
+      @get = () -> 1
+    `)).toThrow(refused);
+  });
+
+  it('refuses a declared constructor in a lineal header', () => {
+    expect(() => extract(`
+      *
+        "./svc": Svc *(a: Integer) -> { get () -> (Integer) }
+      *
+      @get = () -> 1
+    `)).toThrow(refused);
+  });
+
+  it('refuses a destructure in a lineal header', () => {
+    expect(() => extract(`
+      *
+        HTML: (:div)
+      *
+      @get = () -> 1
+    `)).toThrow(refused);
+  });
+
+  it('refuses a path shorthand in a lineal header', () => {
+    expect(() => extract(`
+      *
+        :document
+      *
+      @get = () -> 1
+    `)).toThrow(refused);
+  });
+
+  it('refuses an untyped key in a lineal header', () => {
+    expect(() => extract(`
+      *
+        HTML: Html
+      *
+      @get = () -> 1
+    `)).toThrow(refused);
+  });
 
   it('refuses DI in a delimited header', () => {
     expect(() => extract('*( "./svc": Svc, n Integer ) {\n  @get = () -> n\n}\n')).toThrow(refused);
@@ -106,17 +146,30 @@ describe('factory header — no DI', () => {
   });
 
   it('the same DI is fine in a `use`', () => {
-    const bindings = [
-      'Svc = "./svc" as { get () -> (Integer) }',
-      'Svc = "./svc"',
-      'Svc = "./svc" as *(a: Integer) -> { get () -> (Integer) }',
-      ':div = HTML',
-      'document',
-      'Html = HTML',
-    ];
-    for (const entry of bindings) {
-      expect(() => extract(`use ${entry}\n@get = () -> 1\n`)).not.toThrow();
-    }
+    expect(() => extract(`
+      use Svc = "./svc" as { get () -> (Integer) }
+      @get = () -> 1
+    `)).not.toThrow();
+    expect(() => extract(`
+      use Svc = "./svc"
+      @get = () -> 1
+    `)).not.toThrow();
+    expect(() => extract(`
+      use Svc = "./svc" as *(a: Integer) -> { get () -> (Integer) }
+      @get = () -> 1
+    `)).not.toThrow();
+    expect(() => extract(`
+      use :div = HTML
+      @get = () -> 1
+    `)).not.toThrow();
+    expect(() => extract(`
+      use document
+      @get = () -> 1
+    `)).not.toThrow();
+    expect(() => extract(`
+      use Html = HTML
+      @get = () -> 1
+    `)).not.toThrow();
   });
 });
 
@@ -191,7 +244,37 @@ describe('file with `new =`', () => {
   });
 
   it('is a class with a `use` too', () => {
-    expect(extract(`use document\n${classFile}`).ast.fileKind).toBe('class');
+    expect(extract(`
+      use document
+
+      count *Integer = 10
+      @total = () -> count
+
+      @make = {
+        c = new(5)
+        x Integer = c.n()
+        return x
+      }
+
+      @viaLate = {
+        c = new(1)
+        x Integer = c.late()
+        return x
+      }
+
+      new =
+      *
+        seed Integer
+      *
+      n Integer = count + seed
+      @n = { return n }
+      --
+      @late = { return seed }
+
+      @after = () -> count
+      @new = (n Integer) -> n + 100
+      @viaNew = { return @new(1) }
+    `).ast.fileKind).toBe('class');
   });
 
   it('its actor closes over the file\'s members', async () => {
@@ -267,18 +350,46 @@ describe('file with `new =`', () => {
 });
 
 describe('factory files are unchanged', () => {
-  const forms = {
-    'lineal `*` header': '*\n  n Integer\n*\n@get = () -> n\n',
-    '`*{ … }`': '*{\n  @get = () -> 1\n}\n',
-    '`*( params ) { … }`': '*( n Integer ) {\n  @get = () -> n\n}\n',
-    '`*( params ) -> { … }`': '*( n Integer ) -> {\n  @get = () -> n\n}\n',
-  };
-  for (const [label, src] of Object.entries(forms)) {
-    it(`${label} is a factory`, () => {
-      expect(extract(src).ast.fileKind).toBe('factory');
-      expect(() => compileSource(src)).not.toThrow();
-    });
-  }
+  it('lineal `*` header is a factory', () => {
+    const src = `
+      *
+        n Integer
+      *
+      @get = () -> n
+    `;
+    expect(extract(src).ast.fileKind).toBe('factory');
+    expect(() => compileSource(src)).not.toThrow();
+  });
+
+  it('`*{ … }` is a factory', () => {
+    const src = `
+      *{
+        @get = () -> 1
+      }
+    `;
+    expect(extract(src).ast.fileKind).toBe('factory');
+    expect(() => compileSource(src)).not.toThrow();
+  });
+
+  it('`*( params ) { … }` is a factory', () => {
+    const src = `
+      *( n Integer ) {
+        @get = () -> n
+      }
+    `;
+    expect(extract(src).ast.fileKind).toBe('factory');
+    expect(() => compileSource(src)).not.toThrow();
+  });
+
+  it('`*( params ) -> { … }` is a factory', () => {
+    const src = `
+      *( n Integer ) -> {
+        @get = () -> n
+      }
+    `;
+    expect(extract(src).ast.fileKind).toBe('factory');
+    expect(() => compileSource(src)).not.toThrow();
+  });
 });
 
 describe('file with `new =` — errors', () => {

@@ -7,6 +7,36 @@ import { compileSource, expectBehavior } from '../helpers.js';
 // (a file-level function, or a method defined on an in-file class).
 // ═══════════════════════════════════════════════════════════════════════════════
 
+// The runtime cases, one handler each.
+const script = `
+  f = (n Integer) { return value: n }
+  double = (n Integer) { n * 2 }
+
+  Seven = *{ @seven = { 7 } }
+  News = *{
+    news *List = ["x"]
+    @news = { news }
+  }
+  Val = *{
+    n *Integer = 7
+    @get = () -> value: n
+  }
+  Base = *{
+    @get = () -> value: 7
+    @seven = { 7 }
+  }
+  Box = Base ^ *{}
+
+  @keyForm = { value: v Integer = f(7); return a1: v }
+  @test = { result Integer = double(21); return :result }
+  @seven = { a = Seven(); v Integer = a.seven(); return a1: v }
+  @news = { a = News(); a1 List = a.news(); return a1: a1 }
+  @newsTyped = { a News = News(); a1 List = a.news(); return a1: a1 }
+  @valTyped = { a Val = Val(); :value Integer = a.get(); return a1: value }
+  @inheritedNamed = { b = Box(); :value Integer = b.get(); return a1: value }
+  @inheritedSeven = { b = Box(); n Integer = b.seven(); return a1: n }
+`;
+
 describe('named destructure — rejected when the callee returns no such name', () => {
   it('file-level function with a positional result', () => {
     expect(() => compileSource(`
@@ -94,11 +124,8 @@ describe('named destructure — accepted', () => {
   });
 
   it('key form extracts a named field into another local', async () => {
-    await expectBehavior(`
-      f = (n Integer) { return value: n }
-      @run = { value: v Integer = f(7); return a1: v }
-    `,
-      { input: { id: '1', op: 'run', from: 'c' } },
+    await expectBehavior(script,
+      { input: { id: '1', op: 'keyForm', from: 'c' } },
       { output: expect.objectContaining({ id: '1', re: [{ a1: 7 }] }) },
     );
   });
@@ -121,10 +148,7 @@ describe('named destructure — accepted', () => {
 
 describe('positional result — bind by position', () => {
   it('runs', async () => {
-    await expectBehavior(`
-      double = (n Integer) { n * 2 }
-      @test = { result Integer = double(21); return :result }
-    `,
+    await expectBehavior(script,
       { input: { id: '1', op: 'test', from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 42 }], to: 'c' } },
     );
@@ -132,46 +156,32 @@ describe('positional result — bind by position', () => {
 });
 
 describe('positional result of a class method — bind by position', () => {
-  const run = (src, value) => expectBehavior(src,
-    { input: { id: '1', op: 'run', from: 'c' } },
-    { output: expect.objectContaining({ id: '1', re: [{ a1: value }] }) },
-  );
-
   it('Integer literal reply', async () => {
-    await run(`
-      C = *{ @seven = { 7 } }
-      @run = { a = C(); v Integer = a.seven(); return a1: v }
-    `, 7);
+    await expectBehavior(script,
+      { input: { id: '1', op: 'seven', from: 'c' } },
+      { output: expect.objectContaining({ id: '1', re: [{ a1: 7 }] }) },
+    );
   });
 
   it('List cell reply', async () => {
-    await run(`
-      C = *{
-        news *List = ["x"]
-        @news = { news }
-      }
-      @run = { a = C(); a1 List = a.news(); return a1: a1 }
-    `, ['x']);
+    await expectBehavior(script,
+      { input: { id: '1', op: 'news', from: 'c' } },
+      { output: expect.objectContaining({ id: '1', re: [{ a1: ['x'] }] }) },
+    );
   });
 
   it('typed construction', async () => {
-    await run(`
-      C = *{
-        news *List = ["x"]
-        @news = { news }
-      }
-      @run = { a C = C(); a1 List = a.news(); return a1: a1 }
-    `, ['x']);
+    await expectBehavior(script,
+      { input: { id: '1', op: 'newsTyped', from: 'c' } },
+      { output: expect.objectContaining({ id: '1', re: [{ a1: ['x'] }] }) },
+    );
   });
 
   it('typed construction, named return', async () => {
-    await run(`
-      C = *{
-        n *Integer = 7
-        @get = () -> value: n
-      }
-      @run = { a C = C(); :value Integer = a.get(); return a1: value }
-    `, 7);
+    await expectBehavior(script,
+      { input: { id: '1', op: 'valTyped', from: 'c' } },
+      { output: expect.objectContaining({ id: '1', re: [{ a1: 7 }] }) },
+    );
   });
 
 });
@@ -213,14 +223,18 @@ describe('return shape — inherited methods', () => {
   });
 
   it('with two parents, the later one wins', () => {
-    const src = (bind) => `
+    expect(() => compileSource(`
       A = *{ @get = () -> value: 1 }
       B = *{ @get = { 2 } }
       C = A ^ B ^ *{}
-      @run = { c = C(); ${bind}; return a1: n }
-    `;
-    expect(() => compileSource(src('n Integer = c.get()'))).not.toThrow();
-    expect(() => compileSource(src(':n Integer = c.get()'))).toThrow(/Cannot destructure 'n'/);
+      @run = { c = C(); n Integer = c.get(); return a1: n }
+    `)).not.toThrow();
+    expect(() => compileSource(`
+      A = *{ @get = () -> value: 1 }
+      B = *{ @get = { 2 } }
+      C = A ^ B ^ *{}
+      @run = { c = C(); :n Integer = c.get(); return a1: n }
+    `)).toThrow(/Cannot destructure 'n'/);
   });
 
   it("uses the declaring class's state types", () => {
@@ -237,23 +251,15 @@ describe('return shape — inherited methods', () => {
   });
 
   it('an inherited named result destructures and runs', async () => {
-    await expectBehavior(`
-      Base = *{ @get = () -> value: 7 }
-      Box = Base ^ *{}
-      @run = { b = Box(); :value Integer = b.get(); return a1: value }
-    `,
-      { input: { id: '1', op: 'run', from: 'c' } },
+    await expectBehavior(script,
+      { input: { id: '1', op: 'inheritedNamed', from: 'c' } },
       { output: expect.objectContaining({ id: '1', re: [{ a1: 7 }] }) },
     );
   });
 
   it('an inherited positional result binds and runs (empty-bodied subclass)', async () => {
-    await expectBehavior(`
-      Base = *{ @seven = { 7 } }
-      Box = Base ^ *{}
-      @run = { b = Box(); n Integer = b.seven(); return a1: n }
-    `,
-      { input: { id: '1', op: 'run', from: 'c' } },
+    await expectBehavior(script,
+      { input: { id: '1', op: 'inheritedSeven', from: 'c' } },
       { output: expect.objectContaining({ id: '1', re: [{ a1: 7 }] }) },
     );
   });
@@ -280,22 +286,27 @@ describe('return shape — inherited methods', () => {
         },
       },
     };
-    const withBox = (body) => compileSource(`use Shapes::Box\n${body}\n`, {
-      remotes: [{ path: 'Shapes', service: shapes }],
-    });
-
     it('inherited named-only result: positional bind rejected', () => {
-      expect(() => withBox('@run = { b = Box(); n Integer = b.get(); return a1: n }'))
+      expect(() => compileSource(`
+        use Shapes::Box
+        @run = { b = Box(); n Integer = b.get(); return a1: n }
+      `, { remotes: [{ path: 'Shapes', service: shapes }] }))
         .toThrow(/returns only named fields \(value\)/);
     });
 
     it('inherited named result: wrong name rejected', () => {
-      expect(() => withBox('@run = { b = Box(); :wrong Integer = b.get(); return a1: wrong }'))
+      expect(() => compileSource(`
+        use Shapes::Box
+        @run = { b = Box(); :wrong Integer = b.get(); return a1: wrong }
+      `, { remotes: [{ path: 'Shapes', service: shapes }] }))
         .toThrow(/Cannot destructure 'wrong'/);
     });
 
     it('inherited positional result: positional bind accepted', () => {
-      expect(() => withBox('@run = { b = Box(); n Integer = b.size(); return a1: n }')).not.toThrow();
+      expect(() => compileSource(`
+        use Shapes::Box
+        @run = { b = Box(); n Integer = b.size(); return a1: n }
+      `, { remotes: [{ path: 'Shapes', service: shapes }] })).not.toThrow();
     });
   });
 });

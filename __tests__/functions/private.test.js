@@ -129,17 +129,9 @@ describe('private functions — runtime', () => {
   });
 });
 
-// ── Forward references ────────────────────────────────────────────────────────
+// ── Forward references and lineal forms: one script ─────────────────────────
 
-describe('private functions — forward references', () => {
-  it('handler before private function definition compiles', () => {
-    expect(() => compileSource(`
-      @test = () -> result: #helper()
-      #helper = { 42 }
-    `)).not.toThrow();
-  });
-
-  const script = `
+const laterScript = `
     @testForward = {
       result: Integer = #helper()
       return :result
@@ -158,17 +150,47 @@ describe('private functions — forward references', () => {
     }
 
     #step2 = () -> result: 6
-  `;
+
+    #answer
+      =
+      return result: 42
+
+    @testAnswer
+      =
+      :result Integer = #answer()
+      return :result
+
+    #double
+      =
+      n Integer
+      =
+      return result: (n * 2)
+
+    @testDouble
+      =
+      :result Integer = #double(7)
+      return :result
+`;
+
+// ── Forward references ────────────────────────────────────────────────────────
+
+describe('private functions — forward references', () => {
+  it('handler before private function definition compiles', () => {
+    expect(() => compileSource(`
+      @test = () -> result: #helper()
+      #helper = { 42 }
+    `)).not.toThrow();
+  });
 
   it('public handler calls #fn defined after it', async () => {
-    await expectBehavior(script,
+    await expectBehavior(laterScript,
       { input: { id: '1', op: 'testForward', from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 42 }], to: 'c' } },
     );
   });
 
   it('#fn calls another #fn defined after it', async () => {
-    await expectBehavior(script,
+    await expectBehavior(laterScript,
       { input: { id: '2', op: 'testChained', from: 'c' } },
       { output: { id: '2', 'ty': [{ result: 'Integer' }], re: [{ result: 7 }], to: 'c' } },
     );
@@ -178,35 +200,15 @@ describe('private functions — forward references', () => {
 
 describe('private functions — lineal forms', () => {
   it('#fn\\n=\\nbody. (parameterless lineal)', async () => {
-    await expectBehavior(`
-      #answer
-        =
-        return result: 42
-
-      @test
-        =
-        :result Integer = #answer()
-        return :result
-    `,
-      { input: { id: '1', op: 'test', from: 'c' } },
+    await expectBehavior(laterScript,
+      { input: { id: '1', op: 'testAnswer', from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 42 }], to: 'c' } },
     );
   });
 
   it('#fn\\n=\\nparams\\n=\\nbody. (lineal with params)', async () => {
-    await expectBehavior(`
-      #double
-        =
-        n Integer
-        =
-        return result: (n * 2)
-
-      @test
-        =
-        :result Integer = #double(7)
-        return :result
-    `,
-      { input: { id: '1', op: 'test', from: 'c' } },
+    await expectBehavior(laterScript,
+      { input: { id: '1', op: 'testDouble', from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 14 }], to: 'c' } },
     );
   });

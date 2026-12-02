@@ -364,17 +364,43 @@ describe('constructor delimited form — expression defaults', () => {
       :total Integer = s.sum()
       return :total
   `;
-  const total = (op, value) => expectBehavior(script,
-    { input: { id: '1', op, from: 'c' } },
-    { output: { id: '1', 'ty': [{ total: 'Integer' }], re: [{ total: value }], to: 'c' } },
-  );
 
-  it('an omitted arg takes the expression', () => total('omitted', 4));
-  it('a given arg wins', () => total('given', 6));
-  it('a default reads a later param', () => total('later', 21));
-  it('a default reads a later param given by name', () => total('laterByName', 9));
-  it('a default reads a file-level cell', () => total('fromFile', 13));
-  it('a subclass param takes one after ^', () => total('sub', 3));
+  it('an omitted arg takes the expression', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'omitted', from: 'c' } },
+      { output: { id: '1', 'ty': [{ total: 'Integer' }], re: [{ total: 4 }], to: 'c' } },
+    );
+  });
+  it('a given arg wins', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'given', from: 'c' } },
+      { output: { id: '1', 'ty': [{ total: 'Integer' }], re: [{ total: 6 }], to: 'c' } },
+    );
+  });
+  it('a default reads a later param', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'later', from: 'c' } },
+      { output: { id: '1', 'ty': [{ total: 'Integer' }], re: [{ total: 21 }], to: 'c' } },
+    );
+  });
+  it('a default reads a later param given by name', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'laterByName', from: 'c' } },
+      { output: { id: '1', 'ty': [{ total: 'Integer' }], re: [{ total: 9 }], to: 'c' } },
+    );
+  });
+  it('a default reads a file-level cell', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'fromFile', from: 'c' } },
+      { output: { id: '1', 'ty': [{ total: 'Integer' }], re: [{ total: 13 }], to: 'c' } },
+    );
+  });
+  it('a subclass param takes one after ^', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'sub', from: 'c' } },
+      { output: { id: '1', 'ty': [{ total: 'Integer' }], re: [{ total: 3 }], to: 'c' } },
+    );
+  });
 
   it('renders as optional', () => {
     expect(extract(`

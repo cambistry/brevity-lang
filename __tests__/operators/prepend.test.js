@@ -7,9 +7,6 @@ import { expectBehavior } from '../helpers.js';
 // Statement-level only: validate.js rejects `>>` used as a sub-expression.
 // ═══════════════════════════════════════════════════════════════════════════════
 
-const out = (id, type, value) => ({ output: { id, 'ty': [{ result: type }], re: [{ result: value }], to: 'c' } });
-const inp = (id, op) => ({ input: { id, op, from: 'c' } });
-
 describe('>> single-value prepend', () => {
   const script = `
       @one
@@ -25,10 +22,16 @@ describe('>> single-value prepend', () => {
         return result: ns
   `;
   it('prepends to a non-empty list', async () => {
-    await expectBehavior(script, inp('1', 'one'), out('1', 'List[Integer]', [1, 2, 3]));
+    await expectBehavior(script,
+      { input: { id: '1', op: 'one', from: 'c' } },
+      { output: { id: '1', ty: [{ result: 'List[Integer]' }], re: [{ result: [1, 2, 3] }], to: 'c' } },
+    );
   });
   it('prepends to an empty list', async () => {
-    await expectBehavior(script, inp('2', 'ontoEmpty'), out('2', 'List[Integer]', [42]));
+    await expectBehavior(script,
+      { input: { id: '2', op: 'ontoEmpty', from: 'c' } },
+      { output: { id: '2', ty: [{ result: 'List[Integer]' }], re: [{ result: [42] }], to: 'c' } },
+    );
   });
 });
 
@@ -47,9 +50,15 @@ describe('>> chained prepends', () => {
         return result: ns
   `;
   it('two-value chain — final order matches source order', async () => {
-    await expectBehavior(script, inp('1', 'two'), out('1', 'List[Integer]', [1, 2, 3, 4]));
+    await expectBehavior(script,
+      { input: { id: '1', op: 'two', from: 'c' } },
+      { output: { id: '1', ty: [{ result: 'List[Integer]' }], re: [{ result: [1, 2, 3, 4] }], to: 'c' } },
+    );
   });
   it('three-value chain', async () => {
-    await expectBehavior(script, inp('2', 'three'), out('2', 'List[Integer]', [1, 2, 3, 4]));
+    await expectBehavior(script,
+      { input: { id: '2', op: 'three', from: 'c' } },
+      { output: { id: '2', ty: [{ result: 'List[Integer]' }], re: [{ result: [1, 2, 3, 4] }], to: 'c' } },
+    );
   });
 });

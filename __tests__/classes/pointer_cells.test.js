@@ -17,6 +17,8 @@ describe('a pointer — repointed, called, set and granted', () => {
     held = *T(1)
     box = *S(2)
     read = (t T) -> t.a()
+    late = *T(7)
+    @late = { x Integer = late.a(); return x }
     @local = { c = *T(4); *c <- U(6, 7); x Integer = c.a(); return x }
     @localSet = { c = *S(4); c <- 9; x Integer = c.a(); return x }
     @state! = { *held <- U(8, 9); x Integer = held.a(); return x }
@@ -25,6 +27,11 @@ describe('a pointer — repointed, called, set and granted', () => {
     @pass = { c = *T(3); x Integer = read(c); return x }
     @grant! = { c = *T(3); repoint! = (p *T) { *p <- T(5) }; repoint!(*c); x Integer = c.a(); return x }
   `;
+
+  // After a function, \`name = *T(…)\` is still a cell's construction, not a class.
+  it('a pointer declared after a function', async () => {
+    await expectBehavior(script, { input: { id: '1', op: 'late', from: 'c' } }, { output: { id: '1', ty: ['Integer'], re: [7], to: 'c' } });
+  });
 
   it('repointing a local takes a subclass instance, and a call reaches it', async () => {
     await expectBehavior(script, { input: { id: '1', op: 'local', from: 'c' } }, { output: { id: '1', ty: ['Integer'], re: [6], to: 'c' } });
@@ -80,79 +87,142 @@ describe('a pointer — subscribed to', () => {
 });
 
 describe('a pointer — what it refuses', () => {
-  const classes = `
-    T = *(x Integer) { @a = () -> x }
-    C = *{
-      @peer *class | null = null
-      n *Integer = 0
-      @g! = { n <- 1 }
-      @f = () -> 1
-    }
-  `;
 
   it("a bare write sends the actor's set, so a class without one refuses it", () => {
-    expect(() => compileSource(`${classes}
-      @f = { c = *T(1); c <- T(2); return 1 }
+    expect(() => compileSource(`
+      T = *(x Integer) { @a = () -> x }
+      C = *{
+        @peer *class | null = null
+        n *Integer = 0
+        @g! = { n <- 1 }
+        @f = () -> 1
+      }
+
+            @f = { c = *T(1); c <- T(2); return 1 }
     `)).toThrow("'c' points to a T, which has no 'set': repoint it with '*c <- …'");
   });
 
   it('a bare write to a name bound to an actor without a set is refused', () => {
-    expect(() => compileSource(`${classes}
-      @f = { t = T(1); t <- 2; return 1 }
+    expect(() => compileSource(`
+      T = *(x Integer) { @a = () -> x }
+      C = *{
+        @peer *class | null = null
+        n *Integer = 0
+        @g! = { n <- 1 }
+        @f = () -> 1
+      }
+
+            @f = { t = T(1); t <- 2; return 1 }
     `)).toThrow("'t' names a T, which has no 'set', so 't <- …' has nothing to send to");
   });
 
   it('a name bound to an actor is not a cell, so it is not repointed', () => {
-    expect(() => compileSource(`${classes}
-      @f = { t = T(1); *t <- T(2); return 1 }
+    expect(() => compileSource(`
+      T = *(x Integer) { @a = () -> x }
+      C = *{
+        @peer *class | null = null
+        n *Integer = 0
+        @g! = { n <- 1 }
+        @f = () -> 1
+      }
+
+            @f = { t = T(1); *t <- T(2); return 1 }
     `)).toThrow("'t' names a T, not a cell, so it can't be repointed: '*t <- …' needs 't *T'");
   });
 
   it('a value cell is written without the star', () => {
-    expect(() => compileSource(`${classes}
-      @f = { n *Integer = 1; *n <- 2; return n }
+    expect(() => compileSource(`
+      T = *(x Integer) { @a = () -> x }
+      C = *{
+        @peer *class | null = null
+        n *Integer = 0
+        @g! = { n <- 1 }
+        @f = () -> 1
+      }
+
+            @f = { n *Integer = 1; *n <- 2; return n }
     `)).toThrow("'n' holds a value, not an actor, so it's written 'n <- …', not '*n <- …'");
   });
 
   it('a repointing takes one value', () => {
-    expect(() => compileSource(`${classes}
-      @f = { c = *T(1); *c <- 1, 2; return 1 }
+    expect(() => compileSource(`
+      T = *(x Integer) { @a = () -> x }
+      C = *{
+        @peer *class | null = null
+        n *Integer = 0
+        @g! = { n <- 1 }
+        @f = () -> 1
+      }
+
+            @f = { c = *T(1); *c <- 1, 2; return 1 }
     `)).toThrow("'*c <- …' repoints a cell, so it takes one value");
   });
 
   it('a subscription to a pointer names the cell', () => {
-    expect(() => compileSource(`${classes}
-      D = *{
+    expect(() => compileSource(`
+      T = *(x Integer) { @a = () -> x }
+      C = *{
         @peer *class | null = null
-        seen *Integer = 0
-        @watch. = { sub @peer, (p) { seen <- 1 } }
+        n *Integer = 0
+        @g! = { n <- 1 }
+        @f = () -> 1
       }
+
+            D = *{
+              @peer *class | null = null
+              seen *Integer = 0
+              @watch. = { sub @peer, (p) { seen <- 1 } }
+            }
     `)).toThrow("'@peer' is the D it points to, and an actor isn't a cell: subscribe to the pointer as 'sub *@peer, …'");
   });
 
   it('a subscription to a value cell has no star', () => {
-    expect(() => compileSource(`${classes}
-      D = *{
-        @n *Integer = 0
-        seen *Integer = 0
-        @watch. = { sub *@n, (v) { seen <- 1 } }
+    expect(() => compileSource(`
+      T = *(x Integer) { @a = () -> x }
+      C = *{
+        @peer *class | null = null
+        n *Integer = 0
+        @g! = { n <- 1 }
+        @f = () -> 1
       }
+
+            D = *{
+              @n *Integer = 0
+              seen *Integer = 0
+              @watch. = { sub *@n, (v) { seen <- 1 } }
+            }
     `)).toThrow("'@n' holds a value, not an actor, so it's subscribed to as 'sub @n, …'");
   });
 
   it('a call through a pointer that may be null is guarded', () => {
-    expect(() => compileSource(`${classes}
-      D = *{
+    expect(() => compileSource(`
+      T = *(x Integer) { @a = () -> x }
+      C = *{
         @peer *class | null = null
-        @go! = { @peer.g!() }
-        @g! = { x = 1 }
+        n *Integer = 0
+        @g! = { n <- 1 }
+        @f = () -> 1
       }
+
+            D = *{
+              @peer *class | null = null
+              @go! = { @peer.g!() }
+              @g! = { x = 1 }
+            }
     `)).toThrow("'@peer' may be null, so a call through it is guarded: 'if (@peer) { … }'");
   });
 
   it('a guarded call through a pointer that may be null compiles', () => {
-    expect(() => compileSource(`${classes}
-      @f! = { c *C | null = null; if (c) { c.g!() }; return 1 }
+    expect(() => compileSource(`
+      T = *(x Integer) { @a = () -> x }
+      C = *{
+        @peer *class | null = null
+        n *Integer = 0
+        @g! = { n <- 1 }
+        @f = () -> 1
+      }
+
+            @f! = { c *C | null = null; if (c) { c.g!() }; return 1 }
     `)).not.toThrow();
   });
 });

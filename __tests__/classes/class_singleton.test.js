@@ -447,7 +447,10 @@ describe('class members in the service document', () => {
 // (notes/class-scope-and-inheritance-2026-11-16.md): the parent block's functions layer
 // under its own, late-bound; a cell it doesn't redeclare is the parent block's one cell;
 // one it redeclares is its own, and the parent's code running for it uses that.
+// Also the script of the two describes after it: from outside, and a file's own cell.
 const delegated = `
+  @a *Integer = 1
+
   A = *{} ^ {
     count *Integer = 10
     shared *Integer = 5
@@ -467,6 +470,13 @@ const delegated = `
   @parentStill = { x Integer = A.f(); return x }
   @pub = { x Integer = B.pub; return x }
   @shared! = { B.bump!(); x Integer = A.readShared(); return x }
+
+  @P = *{ @a = () -> 1 } ^ {
+    @count *Integer = 3
+  }
+  @Q = @P ^ *{ @b = () -> 2 } ^ { }
+
+  @bump! = { @a <- @a + 1 }
 `;
 
 describe('class blocks inherit by delegation', () => {
@@ -500,15 +510,8 @@ describe('class blocks inherit by delegation', () => {
 // outside: `$get`, `$set` and `$sub` go to the parent block's one cell, and the
 // answer comes from the extending class.
 describe('class blocks inherit by delegation — from outside', () => {
-  const script = `
-    @P = *{ @a = () -> 1 } ^ {
-      @count *Integer = 3
-    }
-    @Q = @P ^ *{ @b = () -> 2 } ^ { }
-  `;
-
   it('reads, writes and subscribes to the parent block\'s cell through the child', async () => {
-    await expectBehavior(script,
+    await expectBehavior(delegated,
       { input: { id: '1', op: '$get', to: ':Q:count', from: 'c' } },
       { output: { id: '1', re: [3], ty: ['Integer'], to: 'c', from: ':Q:count' } },
       { input: { id: '2', op: '$sub', to: ':Q:count', from: 'c' } },
@@ -524,7 +527,7 @@ describe('class blocks inherit by delegation — from outside', () => {
   });
 
   it('subscribes to the parent block\'s own cell, and each update names it', async () => {
-    await expectBehavior(script,
+    await expectBehavior(delegated,
       { input: { id: '1', op: '$sub', to: ':P:count', from: 'c' } },
       { output: { id: '1', re: [3], ty: ['Integer'], to: 'c', from: ':P:count' } },
       { input: { id: '2', op: [[7], '$set'], ty: [['Integer']], to: ':P:count', from: 'c' } },
@@ -535,13 +538,8 @@ describe('class blocks inherit by delegation — from outside', () => {
 
 // A file's own public cell: each message of a subscription to it names the cell.
 describe('a subscription to a file\'s cell', () => {
-  const script = `
-    @a *Integer = 1
-    @bump! = { @a <- @a + 1 }
-  `;
-
   it('names the cell on its first value and each update', async () => {
-    await expectBehavior(script,
+    await expectBehavior(delegated,
       { input: { id: '1', op: '$sub', to: ':a', from: 'c' } },
       { output: { id: '1', re: [1], ty: ['Integer'], to: 'c', from: ':a' } },
       { input: { id: '2', op: 'bump!', from: 'c' } },

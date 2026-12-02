@@ -1,5 +1,4 @@
-import { expectBehavior } from '../helpers.js';
-import { compileSource } from '../helpers.js';
+import { expectBehavior, compileSource } from '../helpers.js';
 
 // Local field access. When the object is a statically known typed object (a
 // TypeConstruction or a typed identifier), `.field` must reference one of the
@@ -8,53 +7,55 @@ import { compileSource } from '../helpers.js';
 // object is local — no CAM round-trip.
 
 describe('type field access — value.field', () => {
+  const script = `
+    type Point(x: Integer, y: Integer)
+    type Mixed(Text, count: Integer, ok: Boolean)
+
+    make = () -> Point(x: 7, y: 8)
+    built = (k Integer) -> {
+      n Integer = k * 2
+      Point(x: n, y: k)
+    }
+
+    @get_x = () -> result: Point(x: 7, y: 8).x as Integer
+
+    @get_y = {
+      p = Point(x: 7, y: 8)
+      return result: p.y as Integer
+    }
+
+    @sum = () -> result: Mixed("hi", count: 3, ok: true).count as Integer
+
+    @go = {
+      a Integer = make().y
+      b Integer = built(3).x
+      return a, b
+    }
+  `;
+
   it('reads a field directly from a TypeConstruction', async () => {
-    await expectBehavior(`
-      type Point(x: Integer, y: Integer)
-      @get_x = () -> result: Point(x: 7, y: 8).x as Integer
-    `,
+    await expectBehavior(script,
       { input: { id: '1', op: 'get_x', from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 7 }], to: 'c' } },
     );
   });
 
   it('reads a field from a typed local', async () => {
-    await expectBehavior(`
-      type Point(x: Integer, y: Integer)
-      @get_y = {
-        p = Point(x: 7, y: 8)
-        return result: p.y as Integer
-      }
-    `,
+    await expectBehavior(script,
       { input: { id: '2', op: 'get_y', from: 'c' } },
       { output: { id: '2', 'ty': [{ result: 'Integer' }], re: [{ result: 8 }], to: 'c' } },
     );
   });
 
   it('reads a named field after a positional one', async () => {
-    await expectBehavior(`
-      type Mixed(Text, count: Integer, ok: Boolean)
-      @sum = () -> result: Mixed("hi", count: 3, ok: true).count as Integer
-    `,
+    await expectBehavior(script,
       { input: { id: '3', op: 'sum', from: 'c' } },
       { output: { id: '3', 'ty': [{ result: 'Integer' }], re: [{ result: 3 }], to: 'c' } },
     );
   });
 
   it('reads a field from a call\'s result, by the type its function gives', async () => {
-    await expectBehavior(`
-      type Point(x: Integer, y: Integer)
-      make = () -> Point(x: 7, y: 8)
-      built = (k Integer) -> {
-        n Integer = k * 2
-        Point(x: n, y: k)
-      }
-      @go = {
-        a Integer = make().y
-        b Integer = built(3).x
-        return a, b
-      }
-    `,
+    await expectBehavior(script,
       { input: { id: '4', op: 'go', from: 'c' } },
       { output: { id: '4', ty: ['Integer', 'Integer'], re: [8, 6], to: 'c' } },
     );

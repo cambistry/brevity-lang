@@ -55,22 +55,38 @@ describe('test.update — mixed positional + named args', () => {
   });
 });
 
+// One script for the last two describes: a top-level update beside a child's own.
+const countScript = `
+    count *Integer = 0
+
+    update = (n Integer) ->  count <- n
+
+    @inc! = {
+      count <- count + 1
+      return :count
+    }
+
+    @get = () -> :count
+
+    Person =
+      *
+      name *Text = "anonymous"
+      update = (name: n Text) ->  name <- n
+      @get = () -> name: name
+      .
+    end#Person
+
+    @updateAndGet
+      =
+      p = *Person()
+      p <| name: "Alice"
+      :name Text = p.get()
+      return :name
+`;
+
 describe('test.update — then mutate with public function', () => {
-  const script = `
-      count *Integer = 0
-
-      update = (n Integer) ->  count <- n
-
-      @inc! = {
-        count <- count + 1
-        return :count
-      }
-
-      @get = () -> :count
-  `;
-
   it('update state then increment', async () => {
-    await expectBehavior(script,
+    await expectBehavior(countScript,
         { input: { test: { update: 10 }, from: 't' } },
         { input: { id: '1', test: { op: 'inc!' }, from: 't' } },
         { input: { id: '2', test: { get: '~count' }, from: 't' } },
@@ -82,25 +98,8 @@ describe('test.update — then mutate with public function', () => {
 
 // Cross-target: child actor update handler (works on all targets)
 describe('test.update — child actor via normal dispatch', () => {
-  const script = `
-      Person =
-        *
-        name *Text = "anonymous"
-        update = (name: n Text) ->  name <- n
-        @get = () -> name: name
-        .
-      end#Person
-
-      @updateAndGet
-        =
-        p = *Person()
-        p <| name: "Alice"
-        :name Text = p.get()
-        return :name
-  `;
-
   it('update handler works through child dispatch', async () => {
-    await expectBehavior(script,
+    await expectBehavior(countScript,
       { input: { id: '1', op: 'updateAndGet', from: 'c' } },
       { output: { id: '1', 'ty': [{ name: 'Text' }], re: [{ name: 'Alice' }], to: 'c' } },
     );

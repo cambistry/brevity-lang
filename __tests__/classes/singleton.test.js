@@ -61,11 +61,6 @@ const script = `
   }
 `;
 
-const made = (id, seed) => [
-  { input: { id, op: [[seed], '$new'], ty: [['Integer']], to: ':Box', from: 'c' } },
-  { output: expect.objectContaining({ id, re: [expect.stringMatching(/^#<:Box:\d+>$/)] }) },
-];
-
 describe('inline singletons', () => {
   it('is built once, so its state outlives each call', async () => {
     await expectBehavior(script,
@@ -87,8 +82,10 @@ describe('inline singletons', () => {
 
   it('in a class, each actor gets its own, which reads the class\'s params', async () => {
     await expectBehavior(script,
-      ...made('1', 10),
-      ...made('2', 20),
+      { input: { id: '1', op: [[10], '$new'], ty: [['Integer']], to: ':Box', from: 'c' } },
+      { output: expect.objectContaining({ id: '1', re: [expect.stringMatching(/^#<:Box:\d+>$/)] }) },
+      { input: { id: '2', op: [[20], '$new'], ty: [['Integer']], to: ':Box', from: 'c' } },
+      { output: expect.objectContaining({ id: '2', re: [expect.stringMatching(/^#<:Box:\d+>$/)] }) },
       { input: { id: '3', op: 'bump!', to: ':Box:1', from: 'c' } },
       { output: expect.objectContaining({ id: '3', to: 'c' }) },
       { input: { id: '4', op: 'get', to: ':Box:1', from: 'c' } },

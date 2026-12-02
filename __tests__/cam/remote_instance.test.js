@@ -16,14 +16,22 @@ import { createActor, expectActorBehavior, compileSource } from '../helpers.js';
 // reply that supplies the actor address and then exercises the actor.
 // ═══════════════════════════════════════════════════════════════════════════════
 
+// Also the script of the two describes on calls to a dependency, which don't touch
+// `view`: its `$new` takes id 1, so their first call goes out as id 2.
 const singleViewSource = `
   use WebView = "WebView" as *(path: Text) -> {
     open. () => .
     getTitle () -> (title: Text)
     close. () => .
   }
+  use Svc = "./svc" as {
+    log (Text) => .
+    note. (Text) => .
+    ping! () => self
+  }
 
   view = *WebView(path: "/my_view")
+  bumps *Integer = 0
 
   @status = () -> ok: "ready"
   @open. = { view.open... }
@@ -33,6 +41,30 @@ const singleViewSource = `
     title: Text = view.getTitle()
     view.close...
     return :title
+
+  @bump! = { bumps <- bumps + 1 }
+  @wait! = {
+    Svc.ping!()
+    return bumps
+  }
+
+  @go! = {
+    Svc.log("x")...
+    Svc.note("z")...
+    Svc.ping!()...
+    return 1
+  }
+  W = *{
+    @go! = {
+      Svc.log("y")...
+      return 2
+    }
+  }
+  @inClass! = {
+    w = W()
+    n Integer = w.go!()
+    return n
+  }
 `;
 
 describe('remote actor — method calls after init', () => {
@@ -73,59 +105,22 @@ describe('remote actor — sequential calls to actor', () => {
 // A call used as a statement waits for its reply. While it waits, the actor answers
 // other messages, so a bump that arrives first is seen by the waiting handler.
 describe('a call used as a statement waits for its reply', () => {
-  const script = `
-    use Svc = "./svc" as {
-      ping! () => self
-    }
-    n *Integer = 0
-    @bump! = { n <- n + 1 }
-    @go! = {
-      Svc.ping!()
-      return n
-    }
-  `;
-
   it('and returns only once the reply comes', async () => {
-    const actor = await createActor(script);
+    const actor = await createActor(singleViewSource);
     await expectActorBehavior(actor,
-      { input: { id: '1', op: 'go!', from: 'c' } },
-      { output: expect.objectContaining({ id: '1', op: 'ping!', to: './svc' }) },
-      { input: { id: '2', op: 'bump!', from: 'c' } },
-      { output: expect.objectContaining({ id: '2', to: 'c' }) },
-      { input: { id: '1', re: ['#<Svc>'], from: './svc' } },
+      { input: { id: '1', op: 'wait!', from: 'c' } },
+      { output: expect.objectContaining({ id: '2', op: 'ping!', to: './svc' }) },
+      { input: { id: '3', op: 'bump!', from: 'c' } },
+      { output: expect.objectContaining({ id: '3', to: 'c' }) },
+      { input: { id: '2', re: ['#<Svc>'], from: './svc' } },
       { output: { id: '1', re: [1], 'ty': ['Integer'], to: 'c' } },
     );
   });
 });
 
 describe('a call that doesn\'t wait for a reply', () => {
-  const script = `
-    use Svc = "./svc" as {
-      log (Text) => .
-      note. (Text) => .
-      ping! () => self
-    }
-    @go! = {
-      Svc.log("x")...
-      Svc.note("z")...
-      Svc.ping!()...
-      return 1
-    }
-    W = *{
-      @go! = {
-        Svc.log("y")...
-        return 2
-      }
-    }
-    @inClass! = {
-      w = W()
-      n Integer = w.go!()
-      return n
-    }
-  `;
-
   it('a doc\'s silent function, and a launched one, don\'t wait', async () => {
-    const actor = await createActor(script);
+    const actor = await createActor(singleViewSource);
     await expectActorBehavior(actor,
       { input: { id: '1', op: 'go!', from: 'c' } },
       { output: expect.objectContaining({ op: [['x'], 'log'], to: './svc' }) },
@@ -136,13 +131,30 @@ describe('a call that doesn\'t wait for a reply', () => {
   });
 
   it('a doc\'s silent function needs its `...`, as one named with a dot does', () => {
-    const src = (call) => `use Svc = "./svc" as {\n  log (Text) => .\n  note. (Text) => .\n}\n@go! = {\n  ${call}\n  return 1\n}\n`;
-    expect(() => compileSource(src('Svc.log("x")'))).toThrow(/'Svc\.log' is silent — call it 'Svc\.log\(…\)\.\.\.'/);
-    expect(() => compileSource(src('Svc.note.("x")'))).toThrow(/'Svc\.note\.' is silent/);
+    expect(() => compileSource(`
+      use Svc = "./svc" as {
+        log (Text) => .
+        note. (Text) => .
+      }
+      @go! = {
+        Svc.log("x")
+        return 1
+      }
+    `)).toThrow(/'Svc\.log' is silent — call it 'Svc\.log\(…\)\.\.\.'/);
+    expect(() => compileSource(`
+      use Svc = "./svc" as {
+        log (Text) => .
+        note. (Text) => .
+      }
+      @go! = {
+        Svc.note.("x")
+        return 1
+      }
+    `)).toThrow(/'Svc\.note\.' is silent/);
   });
 
   it('nor from a class', async () => {
-    const actor = await createActor(script);
+    const actor = await createActor(singleViewSource);
     await expectActorBehavior(actor,
       { input: { id: '1', op: 'inClass!', from: 'c' } },
       { output: expect.objectContaining({ op: [['y'], 'log'], to: './svc' }) },

@@ -2306,8 +2306,9 @@ bv_await_line_loop_(To, Id) ->
                         true -> bv_reply_kind_(M_);
                         false ->
                             case maps:is_key(<<"re">>, M_) of
-                                %% Another reply: it isn't this wait's, and no one else waits on it.
-                                true -> bv_want_line_(), bv_await_line_loop_(To, Id);
+                                %% Another reply isn't this wait's: it's queued for the idle loop, which may
+                                %% be waiting on it (the reply to a construction made as the file starts).
+                                true -> put(bv_line_q_, bv_line_q_() ++ [{line, M_}]), bv_want_line_(), bv_await_line_loop_(To, Id);
                                 false -> (bv_mod_()):dispatch(M_), bv_want_line_(), bv_await_line_loop_(To, Id)
                             end
                     end

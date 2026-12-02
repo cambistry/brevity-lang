@@ -1,5 +1,6 @@
 import vm from 'vm';
-import { readdirSync, existsSync } from 'fs';
+import { readdirSync, existsSync, appendFileSync } from 'fs';
+import { createHash } from 'crypto';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { extract, compile } from '../index.js';
@@ -207,6 +208,7 @@ export async function expectLocalAndRemote({ local, parent, child, path = 'svc' 
 // is referenced; absent that, the address is never read.
 
 export async function createActor(source, opts = {}) {
+  _auditFixture(source, opts);
   const { expects, ...rest } = _liftFileName(opts);
   const actor = await _runner.createActor(_ctx, source, rest);
   if (expects) await _expectActorBehaviorFromIndex(actor, 0, ...expects);
@@ -221,11 +223,23 @@ function _liftFileName(opts) {
   return { ...rest, compileOptions: { ...(compileOptions || {}), fileName } };
 }
 
+// ── Fixture audit ───────────────────────────────────────────────────────────
+// Each distinct runtime source a file compiles is one Rust build. With BV_FIXTURE_AUDIT set to
+// a file, each compile appends its test file and a hash of its source and options, for
+// scripts/fixture_audit.mjs to count (npm run test:fixtures).
+function _auditFixture(source, opts) {
+  const out = process.env.BV_FIXTURE_AUDIT;
+  if (!out) return;
+  const hash = createHash('sha1').update(JSON.stringify([source.trim(), opts?.compileOptions ?? null, opts?.fileName ?? null])).digest('hex').slice(0, 12);
+  appendFileSync(out, `${expect.getState().testPath}\t${hash}\n`);
+}
+
 // ── compileActor: compile once, spawn many ──────────────────────────────────
 
 const _compiledCache = new Map();
 
 export async function compileActor(source, opts = {}) {
+  _auditFixture(source, opts);
   const key = source.trim();
   if (Object.keys(opts).length === 0 && _compiledCache.has(key)) return _compiledCache.get(key);
   const result = await _runner.compileActor(_ctx, source, opts);

@@ -10,36 +10,45 @@ import { compileSource, expectBehavior, createActor, expectActorBehavior } from 
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe('named param — rename', () => {
+  const script = `
+    type Point(Integer, Integer)
+    typed = (key: k Integer) { k + 1 }
+    generic = (key: k) { k * 2 }
+    lone = (p: Point) {
+      (x, y) = p
+      x + y
+    }
+    @typed = { r Integer = typed(key: 41); return result: r }
+    @generic = { r Integer = generic(key: 21); return result: r }
+    @lone = { r Integer = lone(p: Point(1, 2)); return result: r }
+  `;
+
+  // A published param and a file param, renamed, in one header.
+  const header = `
+    *
+      @label: l Text
+      limit: n Integer
+    *
+    @get = () -> n
+  `;
+
   it('typed rename runs', async () => {
-    await expectBehavior(`
-      f = (key: k Integer) { k + 1 }
-      @test = { r Integer = f(key: 41); return result: r }
-    `,
-      { input: { id: '1', op: 'test', from: 'c' } },
+    await expectBehavior(script,
+      { input: { id: '1', op: 'typed', from: 'c' } },
       { output: expect.objectContaining({ id: '1', re: [{ result: 42 }] }) },
     );
   });
 
   it('untyped rename in a generic runs (lone name, no such type)', async () => {
-    await expectBehavior(`
-      f = (key: k) { k * 2 }
-      @test = { r Integer = f(key: 21); return result: r }
-    `,
-      { input: { id: '1', op: 'test', from: 'c' } },
+    await expectBehavior(script,
+      { input: { id: '1', op: 'generic', from: 'c' } },
       { output: expect.objectContaining({ id: '1', re: [{ result: 42 }] }) },
     );
   });
 
   it('a lone name that is a type in scope is the type', async () => {
-    await expectBehavior(`
-      type Point(Integer, Integer)
-      f = (p: Point) {
-        (x, y) = p
-        x + y
-      }
-      @test = { r Integer = f(p: Point(1, 2)); return result: r }
-    `,
-      { input: { id: '1', op: 'test', from: 'c' } },
+    await expectBehavior(script,
+      { input: { id: '1', op: 'lone', from: 'c' } },
       { output: expect.objectContaining({ id: '1', re: [{ result: 3 }] }) },
     );
   });
@@ -57,12 +66,7 @@ describe('named param — rename', () => {
   });
 
   it('a published class param renames', async () => {
-    const actor = await createActor(`
-      *
-        @label: l Text
-      *
-      @get = () -> l
-    `, { constructorArgs: { label: 'hi' } });
+    const actor = await createActor(header, { constructorArgs: { label: 'hi', limit: 7 } });
     await expectActorBehavior(actor,
       { input: { id: '1', op: 'label', from: 'c' } },
       { output: expect.objectContaining({ id: '1', re: ['hi'], to: 'c' }) },
@@ -70,12 +74,7 @@ describe('named param — rename', () => {
   });
 
   it('a file param renames', async () => {
-    const actor = await createActor(`
-      *
-        limit: n Integer
-      *
-      @get = () -> n
-    `, { constructorArgs: { limit: 7 } });
+    const actor = await createActor(header, { constructorArgs: { label: 'hi', limit: 7 } });
     await expectActorBehavior(actor,
       { input: { id: '1', op: 'get', from: 'c' } },
       { output: expect.objectContaining({ id: '1', re: [7], to: 'c' }) },
@@ -100,14 +99,43 @@ describe('named param — a misspelt type', () => {
 });
 
 describe('type names are reserved', () => {
-  it.each([
-    ['a built-in', 'f = (Integer Integer) { 1 }'],
-    ['a :: type', 'type Point(Integer)\nf = (Point Integer) { 1 }'],
-    ['a class', 'Box = *{ @x = () -> 1 }\nf = (Box Integer) { 1 }'],
-    ['a named param', 'type Point(Integer)\nf = (Point: Integer) { 1 }'],
-    ['a rename local', 'type Point(Integer)\nf = (p: Point Integer) { 1 }'],
-  ])('a param may not share the name of %s', (_label, src) => {
-    expect(() => compileSource(`${src}\n@test = () -> 1\n`)).toThrow(/has the name of a type in scope/);
+  it('a param may not share the name of a built-in', () => {
+    expect(() => compileSource(`
+      f = (Integer Integer) { 1 }
+      @test = () -> 1
+    `)).toThrow(/has the name of a type in scope/);
+  });
+
+  it('a param may not share the name of a :: type', () => {
+    expect(() => compileSource(`
+      type Point(Integer)
+      f = (Point Integer) { 1 }
+      @test = () -> 1
+    `)).toThrow(/has the name of a type in scope/);
+  });
+
+  it('a param may not share the name of a class', () => {
+    expect(() => compileSource(`
+      Box = *{ @x = () -> 1 }
+      f = (Box Integer) { 1 }
+      @test = () -> 1
+    `)).toThrow(/has the name of a type in scope/);
+  });
+
+  it('a param may not share the name of a named param', () => {
+    expect(() => compileSource(`
+      type Point(Integer)
+      f = (Point: Integer) { 1 }
+      @test = () -> 1
+    `)).toThrow(/has the name of a type in scope/);
+  });
+
+  it('a param may not share the name of a rename local', () => {
+    expect(() => compileSource(`
+      type Point(Integer)
+      f = (p: Point Integer) { 1 }
+      @test = () -> 1
+    `)).toThrow(/has the name of a type in scope/);
   });
 
   it('a header binding is a type in scope', () => {

@@ -499,8 +499,14 @@ describe('hard error — old `<...>` syntax', () => {
   it('rejects old service coercion as *(p: Type)', () => {
     // Build with concatenation so the conversion script can't rewrite the
     // literal old-syntax fixture.
-    const oldAsClause = 'as ' + '<' + ':a Integer' + '>';
-    expect(() => compileSource(`*\n  "./thing": Thing #\n*\n\nCoerced = Thing ${oldAsClause} -> { get: () -> (value: Integer) }\n@test = () -> 1\n`)).toThrow();
+    expect(() => compileSource(`
+      *
+        "./thing": Thing #
+      *
+
+      Coerced = Thing as <:a Integer> -> { get: () -> (value: Integer) }
+      @test = () -> 1
+    `)).toThrow();
   });
 });
 

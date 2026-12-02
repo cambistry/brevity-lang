@@ -65,42 +65,38 @@ describe('type optionality — construction', () => {
 });
 
 describe('type optionality — operators', () => {
+  const script = `
+    type Game(? Boolean, ? turn: Integer)
+    @valuePresent = () -> result: (Game(true, turn: 5).turn ?? 0)
+    @valueOmitted = () -> result: (Game(true).turn ?? 99)
+    @isPresent = () -> result: (Game(true, turn: 5).turn)?
+    @isAbsent = () -> result: (Game(true).turn)?
+  `;
+
   it('?? returns the value when present', async () => {
-    await expectBehavior(`
-      type Game(? Boolean, ? turn: Integer)
-      @go = () -> result: (Game(true, turn: 5).turn ?? 0)
-    `,
-      { input: { id: '1', op: 'go', from: 'c' } },
+    await expectBehavior(script,
+      { input: { id: '1', op: 'valuePresent', from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 5 }], to: 'c' } },
     );
   });
 
   it('?? falls back when the field was omitted', async () => {
-    await expectBehavior(`
-      type Game(? Boolean, ? turn: Integer)
-      @go = () -> result: (Game(true).turn ?? 99)
-    `,
-      { input: { id: '1', op: 'go', from: 'c' } },
+    await expectBehavior(script,
+      { input: { id: '1', op: 'valueOmitted', from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 99 }], to: 'c' } },
     );
   });
 
   it('(expr)? is true when present', async () => {
-    await expectBehavior(`
-      type Game(? Boolean, ? turn: Integer)
-      @go = () -> result: (Game(true, turn: 5).turn)?
-    `,
-      { input: { id: '1', op: 'go', from: 'c' } },
+    await expectBehavior(script,
+      { input: { id: '1', op: 'isPresent', from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Boolean' }], re: [{ result: true }], to: 'c' } },
     );
   });
 
   it('(expr)? is false when absent', async () => {
-    await expectBehavior(`
-      type Game(? Boolean, ? turn: Integer)
-      @go = () -> result: (Game(true).turn)?
-    `,
-      { input: { id: '1', op: 'go', from: 'c' } },
+    await expectBehavior(script,
+      { input: { id: '1', op: 'isAbsent', from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Boolean' }], re: [{ result: false }], to: 'c' } },
     );
   });

@@ -71,3 +71,4 @@ erl_crash.dump
 
 # An app's scratch files (notes/app-scratch-files-2026-12-01.md)
 .scratch/
+.fixture-audit.log

@@ -17,42 +17,203 @@ import { extract, compile } from '../../index.js';
 // method-name suffix, structurally distinct from a type sigil.
 // ═══════════════════════════════════════════════════════════════════════════════
 
-const compileSrc = (src) => {
-  const { ast } = extract(src);
-  return compile(ast);
-};
-
 describe('bang form on receiver ref: same-type-return rule (Text)', () => {
-  it.each([
-    'size', 'empty?', 'index_of', 'contains', 'starts_with', 'ends_with', 'split', 'lines',
-  ])('Text has no method `%s!`', (method) => {
-    const args = method === 'index_of' || method === 'contains' || method === 'starts_with' || method === 'ends_with'
-      ? '("x")' : method === 'split' ? '(",")' : '';
+  it('Text has no method `size!`', () => {
     const src = `
       @bad
         =
         t *Text = "hello"
-        t.${method}!${args}
+        t.size!
         return result: t
     `;
-    expect(() => compileSrc(src)).toThrow(
-      new RegExp(`Text has no method .${method.replace('?', '\\?')}!.`),
-    );
+    expect(() => compile(extract(src).ast)).toThrow(/Text has no method .size!./);
   });
 
-  it.each([
-    'upper', 'lower', 'trim', 'trim_start', 'trim_end',
-    'reverse', 'append', 'concat', 'before', 'after',
-  ])('Text.%s! compiles (returns Text)', (method) => {
-    const args = method === 'before' || method === 'after' || method === 'append' || method === 'concat' ? '("x")' : '';
+  it('Text has no method `empty?!`', () => {
+    const src = `
+      @bad
+        =
+        t *Text = "hello"
+        t.empty?!
+        return result: t
+    `;
+    expect(() => compile(extract(src).ast)).toThrow(/Text has no method .empty\?!./);
+  });
+
+  it('Text has no method `index_of!`', () => {
+    const src = `
+      @bad
+        =
+        t *Text = "hello"
+        t.index_of!("x")
+        return result: t
+    `;
+    expect(() => compile(extract(src).ast)).toThrow(/Text has no method .index_of!./);
+  });
+
+  it('Text has no method `contains!`', () => {
+    const src = `
+      @bad
+        =
+        t *Text = "hello"
+        t.contains!("x")
+        return result: t
+    `;
+    expect(() => compile(extract(src).ast)).toThrow(/Text has no method .contains!./);
+  });
+
+  it('Text has no method `starts_with!`', () => {
+    const src = `
+      @bad
+        =
+        t *Text = "hello"
+        t.starts_with!("x")
+        return result: t
+    `;
+    expect(() => compile(extract(src).ast)).toThrow(/Text has no method .starts_with!./);
+  });
+
+  it('Text has no method `ends_with!`', () => {
+    const src = `
+      @bad
+        =
+        t *Text = "hello"
+        t.ends_with!("x")
+        return result: t
+    `;
+    expect(() => compile(extract(src).ast)).toThrow(/Text has no method .ends_with!./);
+  });
+
+  it('Text has no method `split!`', () => {
+    const src = `
+      @bad
+        =
+        t *Text = "hello"
+        t.split!(",")
+        return result: t
+    `;
+    expect(() => compile(extract(src).ast)).toThrow(/Text has no method .split!./);
+  });
+
+  it('Text has no method `lines!`', () => {
+    const src = `
+      @bad
+        =
+        t *Text = "hello"
+        t.lines!
+        return result: t
+    `;
+    expect(() => compile(extract(src).ast)).toThrow(/Text has no method .lines!./);
+  });
+
+  it('Text.upper! compiles (returns Text)', () => {
     const src = `
       @ok
         =
         t *Text = "hello"
-        t.${method}!${args}
+        t.upper!
         return result: t
     `;
-    expect(() => compileSrc(src)).not.toThrow();
+    expect(() => compile(extract(src).ast)).not.toThrow();
+  });
+
+  it('Text.lower! compiles (returns Text)', () => {
+    const src = `
+      @ok
+        =
+        t *Text = "hello"
+        t.lower!
+        return result: t
+    `;
+    expect(() => compile(extract(src).ast)).not.toThrow();
+  });
+
+  it('Text.trim! compiles (returns Text)', () => {
+    const src = `
+      @ok
+        =
+        t *Text = "hello"
+        t.trim!
+        return result: t
+    `;
+    expect(() => compile(extract(src).ast)).not.toThrow();
+  });
+
+  it('Text.trim_start! compiles (returns Text)', () => {
+    const src = `
+      @ok
+        =
+        t *Text = "hello"
+        t.trim_start!
+        return result: t
+    `;
+    expect(() => compile(extract(src).ast)).not.toThrow();
+  });
+
+  it('Text.trim_end! compiles (returns Text)', () => {
+    const src = `
+      @ok
+        =
+        t *Text = "hello"
+        t.trim_end!
+        return result: t
+    `;
+    expect(() => compile(extract(src).ast)).not.toThrow();
+  });
+
+  it('Text.reverse! compiles (returns Text)', () => {
+    const src = `
+      @ok
+        =
+        t *Text = "hello"
+        t.reverse!
+        return result: t
+    `;
+    expect(() => compile(extract(src).ast)).not.toThrow();
+  });
+
+  it('Text.append! compiles (returns Text)', () => {
+    const src = `
+      @ok
+        =
+        t *Text = "hello"
+        t.append!("x")
+        return result: t
+    `;
+    expect(() => compile(extract(src).ast)).not.toThrow();
+  });
+
+  it('Text.concat! compiles (returns Text)', () => {
+    const src = `
+      @ok
+        =
+        t *Text = "hello"
+        t.concat!("x")
+        return result: t
+    `;
+    expect(() => compile(extract(src).ast)).not.toThrow();
+  });
+
+  it('Text.before! compiles (returns Text)', () => {
+    const src = `
+      @ok
+        =
+        t *Text = "hello"
+        t.before!("x")
+        return result: t
+    `;
+    expect(() => compile(extract(src).ast)).not.toThrow();
+  });
+
+  it('Text.after! compiles (returns Text)', () => {
+    const src = `
+      @ok
+        =
+        t *Text = "hello"
+        t.after!("x")
+        return result: t
+    `;
+    expect(() => compile(extract(src).ast)).not.toThrow();
   });
 });
 
@@ -65,7 +226,7 @@ describe('bang form on receiver ref: same-type-return rule (Blob)', () => {
         b.size!
         return result: b
     `;
-    expect(() => compileSrc(src)).toThrow(/Blob has no method .size!./);
+    expect(() => compile(extract(src).ast)).toThrow(/Blob has no method .size!./);
   });
 
   it('Blob has no method `contains!`', () => {
@@ -76,7 +237,7 @@ describe('bang form on receiver ref: same-type-return rule (Blob)', () => {
         b.contains!("x")
         return result: b
     `;
-    expect(() => compileSrc(src)).toThrow(/Blob has no method .contains!./);
+    expect(() => compile(extract(src).ast)).toThrow(/Blob has no method .contains!./);
   });
 
   it('Blob.reverse! compiles', () => {
@@ -87,7 +248,7 @@ describe('bang form on receiver ref: same-type-return rule (Blob)', () => {
         b.reverse!
         return result: b
     `;
-    expect(() => compileSrc(src)).not.toThrow();
+    expect(() => compile(extract(src).ast)).not.toThrow();
   });
 });
 
@@ -100,7 +261,7 @@ describe('bang form on receiver ref: same-type-return rule (GraphemeText)', () =
         g.size!
         return result: g
     `;
-    expect(() => compileSrc(src)).toThrow(/GraphemeText has no method .size!./);
+    expect(() => compile(extract(src).ast)).toThrow(/GraphemeText has no method .size!./);
   });
 
   it('GraphemeText has no method `index_of!`', () => {
@@ -111,7 +272,7 @@ describe('bang form on receiver ref: same-type-return rule (GraphemeText)', () =
         g.index_of!("l")
         return result: g
     `;
-    expect(() => compileSrc(src)).toThrow(/GraphemeText has no method .index_of!./);
+    expect(() => compile(extract(src).ast)).toThrow(/GraphemeText has no method .index_of!./);
   });
 
   it('GraphemeText.reverse! compiles', () => {
@@ -122,7 +283,7 @@ describe('bang form on receiver ref: same-type-return rule (GraphemeText)', () =
         g.reverse!
         return result: g
     `;
-    expect(() => compileSrc(src)).not.toThrow();
+    expect(() => compile(extract(src).ast)).not.toThrow();
   });
 });
 
@@ -137,7 +298,7 @@ describe('bang form on functional call: a different method', () => {
         x Text = Text.upper!(t)
         return :x
     `;
-    expect(() => compileSrc(src)).toThrow("'Text' has no method 'upper!'");
+    expect(() => compile(extract(src).ast)).toThrow("'Text' has no method 'upper!'");
   });
 
   it('Blob.reverse!(b) is not Blob.reverse', () => {
@@ -148,6 +309,6 @@ describe('bang form on functional call: a different method', () => {
         x Blob = Blob.reverse!(b)
         return :x
     `;
-    expect(() => compileSrc(src)).toThrow("'Blob' has no method 'reverse!'");
+    expect(() => compile(extract(src).ast)).toThrow("'Blob' has no method 'reverse!'");
   });
 });

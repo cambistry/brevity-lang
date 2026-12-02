@@ -291,25 +291,37 @@ describe('destructure params — extraction', () => {
 
 // ─── Outgoing CAM messages ───────────────────────────────────────────────────
 
+// One script for the outgoing-message and roundtrip describes.
+const greeterManifest = {
+  public: {
+    greet: [{ args: [{ name: 'Text' }], re: [{ greeting: 'Text' }], writes: false }],
+    'ping.': [{ writes: true }],
+  },
+};
+const greeter = `
+  use :greet, :ping. = "./greeter"
+
+  @go
+    =
+    name: Text
+    =
+    :greeting Text = greet(name: name)
+    return :greeting
+
+  @silent. = { ping... }
+
+  @hello
+    =
+    name: Text
+    =
+    :greeting Text = greet(name: name)
+    return :greeting
+`;
+
 describe('destructure params — outgoing messages', () => {
-  const manifest = {
-    public: {
-      greet: [{ args: [{ name: 'Text' }], re: [{ greeting: 'Text' }], writes: false }],
-      'ping.': [{ writes: true }],
-    },
-  };
 
   it('destructured function call sends message to source service', async () => {
-    const compiled = await compileActor(`
-      use :greet = "./greeter"
-
-      @go
-        =
-        name: Text
-        =
-        :greeting Text = greet(name: name)
-        return :greeting
-    `, { compileOptions: { remotes: [{ path: './greeter', service: manifest }] } });
+    const compiled = await compileActor(greeter, { compileOptions: { remotes: [{ path: './greeter', service: greeterManifest }] } });
 
     const actor = await compiled.spawn();
     await actor.sendAsync({ id: '1', op: [[{ name: 'Alice' }], 'go'], from: 'caller', 'ty': [[{ name: 'Text' }]] });
@@ -322,14 +334,10 @@ describe('destructure params — outgoing messages', () => {
   });
 
   it('destructured silent call sends message to source service', async () => {
-    const compiled = await compileActor(`
-      use :ping. = "./greeter"
-
-      @go. = { ping... }
-    `, { compileOptions: { remotes: [{ path: './greeter', service: manifest }] } });
+    const compiled = await compileActor(greeter, { compileOptions: { remotes: [{ path: './greeter', service: greeterManifest }] } });
 
     const actor = await compiled.spawn();
-    await actor.sendAsync({ id: '1', op: 'go.', from: 'caller' });
+    await actor.sendAsync({ id: '1', op: 'silent.', from: 'caller' });
 
     const outgoing = actor.posts.find(p => p.op === 'ping.');
     expect(outgoing).toBeDefined();
@@ -339,19 +347,8 @@ describe('destructure params — outgoing messages', () => {
 // ─── Full roundtrip ──────────────────────────────────────────────────────────
 
 describe('destructure params — full roundtrip', () => {
-  const manifest = { public: { greet: [{ args: [{ name: 'Text' }], re: [{ greeting: 'Text' }], writes: false }] } };
-
   it('destructured function: call out, mock response, return to caller', async () => {
-    const compiled = await compileActor(`
-      use :greet = "./greeter"
-
-      @hello
-        =
-        name: Text
-        =
-        :greeting Text = greet(name: name)
-        return :greeting
-    `, { compileOptions: { remotes: [{ path: './greeter', service: manifest }] } });
+    const compiled = await compileActor(greeter, { compileOptions: { remotes: [{ path: './greeter', service: greeterManifest }] } });
 
     const actor = await compiled.spawn();
     await actor.sendAsync({ id: '42', op: [[{ name: 'Alice' }], 'hello'], from: 'caller', 'ty': [[{ name: 'Text' }]] });

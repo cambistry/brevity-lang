@@ -304,18 +304,20 @@ describe('params document — read back as constructor params', () => {
       limit: Integer
     *
   `).interface;
-  const consumer = (call) => extract(`
-    use Svc = "./svc"
-    @make = () -> ${call}
-  `).ast;
   const remotes = [{ path: './svc', params: remote.params, service: remote.service }];
 
   it('accepts a call matching the positional and named params', () => {
-    expect(() => compile(consumer('Svc("a", limit: 3)'), { remotes })).not.toThrow();
+    expect(() => compile(extract(`
+      use Svc = "./svc"
+      @make = () -> Svc("a", limit: 3)
+    `).ast, { remotes })).not.toThrow();
   });
 
   it('rejects a missing named param', () => {
-    expect(() => compile(consumer('Svc("a")'), { remotes })).toThrow(/missing: limit/);
+    expect(() => compile(extract(`
+      use Svc = "./svc"
+      @make = () -> Svc("a")
+    `).ast, { remotes })).toThrow(/missing: limit/);
   });
 
   it('reads past multi-line dependency entries', () => {
@@ -329,8 +331,14 @@ describe('params document — read back as constructor params', () => {
       '  "./lib": *(a: Integer, b: Text) -> {\n    ping. () => .\n  }\n  "limit": Integer\n)',
     );
     const typedRemotes = [{ path: './svc', params: typed.params, service: typed.service }];
-    expect(() => compile(consumer('Svc(limit: 3)'), { remotes: typedRemotes })).not.toThrow();
-    expect(() => compile(consumer('Svc()'), { remotes: typedRemotes })).toThrow(/missing: limit/);
+    expect(() => compile(extract(`
+      use Svc = "./svc"
+      @make = () -> Svc(limit: 3)
+    `).ast, { remotes: typedRemotes })).not.toThrow();
+    expect(() => compile(extract(`
+      use Svc = "./svc"
+      @make = () -> Svc()
+    `).ast, { remotes: typedRemotes })).toThrow(/missing: limit/);
   });
 
 });

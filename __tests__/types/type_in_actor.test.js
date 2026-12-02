@@ -6,8 +6,9 @@ import { extract } from '../../index.js';
 // class. Its tag names the class path after the authority: `. W X`.
 // See notes/type-keyword-and-actor-scoped-types-2026-11-13.md.
 
-describe('a type declared in a class', () => {
-  const script = `
+// One script for the two in-file describes.
+const inFile = `
+    type X(Integer)
     W = *{
       type X(Integer)
       @make = () -> X(1)
@@ -37,7 +38,33 @@ describe('a type declared in a class', () => {
       (n) = p
       return result: n
     }
-  `;
+
+    // Types of one name in different actors.
+    V = *{
+      type X(Integer, Integer)
+    }
+    @file = () -> result: X(1)
+    @w = () -> result: W::X(2)
+    @v = () -> result: V::X(3, 4)
+    @same = {
+      w = W()
+      a W::X = w.make()
+      b W::X = W::X(1)
+      return result: a == b
+    }
+    @differ = () -> result: X(1) == W::X(1)
+    @readW = (p: W::X) {
+      (n) = p
+      return result: n
+    }
+    @readV = (p: V::X) {
+      (n, m) = p
+      return result: m
+    }
+`;
+
+describe('a type declared in a class', () => {
+  const script = inFile;
 
   it('is constructed through its class, and tagged with the class', async () => {
     await expectBehavior(script,
@@ -109,34 +136,7 @@ describe('a type declared in a class', () => {
 
 // Each type is known by its address, so two of one bare name are two types.
 describe('types of one name in different actors', () => {
-  const script = `
-    type X(Integer)
-    W = *{
-      type X(Integer)
-      @make = () -> X(1)
-    }
-    V = *{
-      type X(Integer, Integer)
-    }
-    @file = () -> result: X(1)
-    @w = () -> result: W::X(2)
-    @v = () -> result: V::X(3, 4)
-    @same = {
-      w = W()
-      a W::X = w.make()
-      b W::X = W::X(1)
-      return result: a == b
-    }
-    @differ = () -> result: X(1) == W::X(1)
-    @readW = (p: W::X) {
-      (n) = p
-      return result: n
-    }
-    @readV = (p: V::X) {
-      (n, m) = p
-      return result: m
-    }
-  `;
+  const script = inFile;
 
   it('each is tagged with its own address', async () => {
     await expectBehavior(script,
@@ -170,18 +170,25 @@ describe('types of one name in different actors', () => {
   });
 });
 
-describe('a type of another file, reached through the service', () => {
-  const DOC = {
+// One script for the two describes of other files' types.
+const remotes = [
+  { path: './svc', service: {
+    public: { origin: [{ re: [':Point'], writes: false }] },
     types: { ':Point': ['Integer', 'Integer'] },
     ':W': {
       public: { $new: [{ re: [':W'], writes: false }] },
       types: { ':X': ['Integer'] },
       instance: { public: { get: [{ re: [':W:X'], writes: false }] } },
     },
-  };
-  const remotes = [{ path: './svc', service: DOC }];
-  const script = `
+  } },
+  { path: './geo', service: {
+    public: { origin: [{ re: [':Point'], writes: false }] },
+    types: { ':Point': ['Integer', 'Integer', 'Integer'] },
+  } },
+];
+const services = `
     use Svc = "./svc"
+    use Geo = "./geo"
     @point = () -> result: Svc::Point(1, 2)
     @classType = () -> result: Svc::W::X(4)
     @got = {
@@ -190,7 +197,24 @@ describe('a type of another file, reached through the service', () => {
       (n) = p
       return result: n
     }
-  `;
+
+    // Types of one name in two services.
+    @svc = () -> result: Svc::Point(1, 2)
+    @geo = () -> result: Geo::Point(1, 2, 3)
+    @fromSvc = {
+      p Svc::Point = Svc.origin()
+      (x, y) = p
+      return result: y
+    }
+    @fromGeo = {
+      p Geo::Point = Geo.origin()
+      (lat, lon, alt) = p
+      return result: alt
+    }
+`;
+
+describe('a type of another file, reached through the service', () => {
+  const script = services;
   const compileOptions = { remotes };
 
   it('is constructed without importing it', async () => {
@@ -224,32 +248,7 @@ describe('a type of another file, reached through the service', () => {
 
 // Two services' types of one name are two types: each is known by its address.
 describe('types of one name in two services', () => {
-  const remotes = [
-    { path: './svc', service: {
-      public: { origin: [{ re: [':Point'], writes: false }] },
-      types: { ':Point': ['Integer', 'Integer'] },
-    } },
-    { path: './geo', service: {
-      public: { origin: [{ re: [':Point'], writes: false }] },
-      types: { ':Point': ['Integer', 'Integer', 'Integer'] },
-    } },
-  ];
-  const script = `
-    use Svc = "./svc"
-    use Geo = "./geo"
-    @svc = () -> result: Svc::Point(1, 2)
-    @geo = () -> result: Geo::Point(1, 2, 3)
-    @fromSvc = {
-      p Svc::Point = Svc.origin()
-      (x, y) = p
-      return result: y
-    }
-    @fromGeo = {
-      p Geo::Point = Geo.origin()
-      (lat, lon, alt) = p
-      return result: alt
-    }
-  `;
+  const script = services;
   const compileOptions = { remotes };
 
   it('each is tagged with its own authority', async () => {
@@ -291,34 +290,78 @@ describe('types of one name in two services', () => {
 });
 
 describe('reaching a type: errors', () => {
-  const W = 'W = *{\n  type X(Integer)\n  @get = () -> 1\n}\n';
 
   it('a type and a class of the same name in one actor', () => {
     expect(() => compileSource('type Box(Integer)\n@Box = *{}\n@go = () -> 1\n')).toThrow(/^'Box' is declared as both a type and a class$/);
   });
 
   it('a class\'s type, bare outside the class', () => {
-    expect(() => compileSource(`${W}@go = () -> X(1)\n`)).toThrow(/^'X' is a type of 'W' — reach it as 'W::X'$/);
+    expect(() => compileSource(`
+      W = *{
+        type X(Integer)
+        @get = () -> 1
+      }
+      @go = () -> X(1)
+    `)).toThrow(/^'X' is a type of 'W' — reach it as 'W::X'$/);
   });
 
   it('a type reached with a dot', () => {
-    expect(() => compileSource(`${W}@go = {\n  w = W()\n  return w.X(1)\n}\n`)).toThrow(/^'X' is a type, not a message — 'w::X'$/);
+    expect(() => compileSource(`
+      W = *{
+        type X(Integer)
+        @get = () -> 1
+      }
+      @go = {
+        w = W()
+        return w.X(1)
+      }
+    `)).toThrow(/^'X' is a type, not a message — 'w::X'$/);
   });
 
   it('a type annotation with a dot', () => {
-    expect(() => compileSource(`${W}@go = (p W.X) -> 1\n`)).toThrow(/^Unexpected '\.' in type 'W\.X' \(line 5\)$/);
+    expect(() => compileSource(`
+      W = *{
+        type X(Integer)
+        @get = () -> 1
+      }
+      @go = (p W.X) -> 1
+    `)).toThrow(/^Unexpected '\.' in type 'W\.X' \(line 6\)$/);
   });
 
   it('a type as a value', () => {
-    expect(() => compileSource(`${W}@go = {\n  t = W::X\n  return 1\n}\n`)).toThrow(/^'W::X' is a type, not a value$/);
+    expect(() => compileSource(`
+      W = *{
+        type X(Integer)
+        @get = () -> 1
+      }
+      @go = {
+        t = W::X
+        return 1
+      }
+    `)).toThrow(/^'W::X' is a type, not a value$/);
   });
 
   it('an actor whose class is not known', () => {
-    expect(() => compileSource(`${W}f = (a) {\n  return a::X(1)\n}\n@go = () -> f(1)\n`)).toThrow(/^Can't tell the class of 'a' in 'a::X'$/);
+    expect(() => compileSource(`
+      W = *{
+        type X(Integer)
+        @get = () -> 1
+      }
+      f = (a) {
+        return a::X(1)
+      }
+      @go = () -> f(1)
+    `)).toThrow(/^Can't tell the class of 'a' in 'a::X'$/);
   });
 
   it('a class without that type', () => {
-    expect(() => compileSource(`${W}@go = () -> W::Nope(1)\n`)).toThrow(/^'W' has no type 'Nope'$/);
+    expect(() => compileSource(`
+      W = *{
+        type X(Integer)
+        @get = () -> 1
+      }
+      @go = () -> W::Nope(1)
+    `)).toThrow(/^'W' has no type 'Nope'$/);
   });
 
   it('two types of one name in one class', () => {

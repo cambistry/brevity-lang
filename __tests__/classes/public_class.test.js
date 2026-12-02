@@ -3,94 +3,290 @@ import { expectBehavior, compileSource } from '../helpers.js';
 
 // A public class is named `@Pub` in its own file, and is part of the file's doc.
 
+// The runtime cases but those of "Box and @Box are different classes", whose doc is checked whole.
+const script = `
+  use Svc = "./svc" as {
+    note. () => .
+  }
+
+  // A public class in its own file
+  @Five = *{
+    @one = { return 5 }
+  }
+  @PubArg = *(n Integer) {
+    @get = { return n }
+  }
+  @Base = *{
+    @one = { return 1 }
+  }
+  @Sub = @Base ^ *{
+    @two = { return 2 }
+  }
+
+  @goOne = {
+    p = @Five()
+    n Integer = p.one()
+    return n
+  }
+  @goArg = {
+    p = @PubArg(7)
+    v Integer = p.get()
+    return v
+  }
+  @goSub = {
+    s = @Sub()
+    a Integer = s.one()
+    b Integer = s.two()
+    return a + b
+  }
+
+  @Box = *{
+    n *Integer = 0
+    secret = { return "secret" }
+    #hidden = { return "hidden" }
+
+    @who = { return "public" }
+    @get = { return n }
+    @bump! = { n <- n + 1 }
+    @maybe! = (c Boolean) {
+      if c { return self }
+      n <- 10
+      return self
+    }
+    @pair! = {
+      n <- n + 1
+      return (self, n)
+    }
+    @named! = {
+      n <- n + 1
+      return (me: self, n: n)
+    }
+    @viaSecret = {
+      t Text = secret()
+      return t
+    }
+    @viaHidden = {
+      t Text = #hidden()
+      return t
+    }
+  }
+
+  Box = *{
+    @who = { return "private" }
+    @pair = { return (self, 5) }
+    @get = { return 7 }
+  }
+
+  // A class named with \`!\` writes while constructing: here it tells \`Svc\`.
+  @Pub! = *{
+    n *Integer = 0
+    Svc.note...
+
+    @go! = { n <- 1 }
+  }
+
+  @localPair = {
+    b = Box()
+    (a, k) = b.pair()
+    v Integer = a.get()
+    return (v, k)
+  }
+
+  @localWho = {
+    b = @Box()
+    t Text = b.who()
+    return t
+  }
+
+  // Passing an actor to a function
+  @takes = (b @Box) {
+    t Text = b.who()
+    return t
+  }
+  takesPrivately = (b @Box) {
+    t Text = b.who()
+    return t
+  }
+  takesTheOther = (b Box) {
+    t Text = b.who()
+    return t
+  }
+  bumps! = (b @Box) {
+    b.bump!()
+  }
+
+  returnsItsCall = (b @Box) { return b.who() }
+  untyped = (b) { return b.who() }
+
+  @returnsTyped = { return returnsItsCall(@Box()) }
+  @returnsUntyped = { return untyped(@Box()) }
+  @returnsUntypedBound = {
+    b = @Box()
+    return untyped(b)
+  }
+
+  @toPublic = {
+    r Text = @takes(@Box())
+    return r
+  }
+  @toPrivate = {
+    r Text = takesPrivately(@Box())
+    return r
+  }
+  @toPrivateClass = {
+    r Text = takesTheOther(Box())
+    return r
+  }
+  @bound = {
+    b = @Box()
+    r Text = @takes(b)
+    return r
+  }
+  takesNamed = (b: @Box) {
+    t Text = b.who()
+    return t
+  }
+  @named = {
+    b = @Box()
+    r Text = takesNamed(b: b)
+    s Text = b.who()
+    return r + s
+  }
+  @sameActor! = {
+    b = @Box()
+    bumps!(b)
+    n Integer = b.get()
+    return n
+  }
+
+  // W and @W! are different classes
+  @W! = *{
+    Svc.note...
+    @who = { return "public" }
+  }
+
+  W = *{
+    @who = { return "private" }
+  }
+
+  @public! = {
+    w @W = @W!()
+    t Text = w.who()
+    return t
+  }
+  @private = {
+    w = W()
+    t Text = w.who()
+    return t
+  }
+`;
+
 describe('public class in its own file', () => {
   it('is constructed by its name', async () => {
-    await expectBehavior(`
-      @Pub = *{
-        @one = { return 5 }
-      }
-
-      @go = {
-        p = @Pub()
-        n Integer = p.one()
-        return n
-      }
-    `,
-      { input: { id: '1', op: 'go', from: 'c' } },
+    await expectBehavior(script,
+      { input: { id: '1', op: 'goOne', from: 'c' } },
       { output: { id: '1', re: [5], 'ty': ['Integer'], to: 'c' } },
     );
   });
 
   it('takes constructor args', async () => {
-    await expectBehavior(`
-      @Pub = *(n Integer) {
-        @get = { return n }
-      }
-
-      @go = {
-        p = @Pub(7)
-        v Integer = p.get()
-        return v
-      }
-    `,
-      { input: { id: '1', op: 'go', from: 'c' } },
+    await expectBehavior(script,
+      { input: { id: '1', op: 'goArg', from: 'c' } },
       { output: { id: '1', re: [7], 'ty': ['Integer'], to: 'c' } },
     );
   });
 
   it('can be a superclass', async () => {
-    await expectBehavior(`
-      @Base = *{
-        @one = { return 1 }
-      }
-
-      @Sub = @Base ^ *{
-        @two = { return 2 }
-      }
-
-      @go = {
-        s = @Sub()
-        a Integer = s.one()
-        b Integer = s.two()
-        return a + b
-      }
-    `,
-      { input: { id: '1', op: 'go', from: 'c' } },
+    await expectBehavior(script,
+      { input: { id: '1', op: 'goSub', from: 'c' } },
       { output: { id: '1', re: [3], 'ty': ['Integer'], to: 'c' } },
     );
   });
 
   it('is checked like any class', () => {
-    expect(() => compileSource('@Pub = *{\n  @one = { return 5 }\n}\n@go = {\n  p = @Pub()\n  n Integer = p.nope()\n  return n\n}\n')).toThrow(/has no method 'nope'/);
+    expect(() => compileSource(`
+      @Pub = *{
+        @one = { return 5 }
+      }
+      @go = {
+        p = @Pub()
+        n Integer = p.nope()
+        return n
+      }
+    `)).toThrow(/has no method 'nope'/);
   });
 
   it('can\'t be declared twice', () => {
-    expect(() => compileSource('@Pub = *{}\n@Pub = *{}\n@go = { return 1 }\n')).toThrow(/'@Pub' is declared more than once/);
+    expect(() => compileSource(`
+      @Pub = *{}
+      @Pub = *{}
+      @go = { return 1 }
+    `)).toThrow(/'@Pub' is declared more than once/);
   });
 
   it('can\'t share a name with a function', () => {
-    expect(() => compileSource('@Pub = *{}\n@Pub = { return 1 }\n@go = { return 1 }\n')).toThrow(/'@Pub' is declared as both a class and a function/);
+    expect(() => compileSource(`
+      @Pub = *{}
+      @Pub = { return 1 }
+      @go = { return 1 }
+    `)).toThrow(/'@Pub' is declared as both a class and a function/);
   });
 
   it('a bare name doesn\'t reach it', () => {
-    expect(() => compileSource('@Pub = *{}\n@go = {\n  p = Pub()\n  return 1\n}\n')).toThrow(/'Pub' isn't in scope — the public class is '@Pub'/);
-    expect(() => compileSource('@Pub = *{}\np = Pub()\n@go = { return 1 }\n')).toThrow(/'Pub' isn't in scope — the public class is '@Pub'/);
-    expect(() => compileSource('@Pub! = *{}\n@go! = {\n  p = Pub!()\n  return 1\n}\n')).toThrow(/'Pub!' isn't in scope — the public class is '@Pub!'/);
+    expect(() => compileSource(`
+      @Pub = *{}
+      @go = {
+        p = Pub()
+        return 1
+      }
+    `)).toThrow(/'Pub' isn't in scope — the public class is '@Pub'/);
+    expect(() => compileSource(`
+      @Pub = *{}
+      p = Pub()
+      @go = { return 1 }
+    `)).toThrow(/'Pub' isn't in scope — the public class is '@Pub'/);
+    expect(() => compileSource(`
+      @Pub! = *{}
+      @go! = {
+        p = Pub!()
+        return 1
+      }
+    `)).toThrow(/'Pub!' isn't in scope — the public class is '@Pub!'/);
   });
 
   it('a bare name doesn\'t reach it as a superclass or a type', () => {
-    expect(() => compileSource('@Pub = *{}\n@Sub = Pub ^ *{}\n@go = { return 1 }\n')).toThrow(/'Pub' isn't in scope — the public class is '@Pub'/);
-    expect(() => compileSource('@Pub = *{}\n@go = {\n  p Pub = @Pub()\n  return 1\n}\n')).toThrow(/'Pub' isn't in scope — the public class is '@Pub'/);
-    expect(() => compileSource('@Pub = *{}\n@go = (p Pub) { return 1 }\n')).toThrow(/'Pub' isn't in scope — the public class is '@Pub'/);
+    expect(() => compileSource(`
+      @Pub = *{}
+      @Sub = Pub ^ *{}
+      @go = { return 1 }
+    `)).toThrow(/'Pub' isn't in scope — the public class is '@Pub'/);
+    expect(() => compileSource(`
+      @Pub = *{}
+      @go = {
+        p Pub = @Pub()
+        return 1
+      }
+    `)).toThrow(/'Pub' isn't in scope — the public class is '@Pub'/);
+    expect(() => compileSource(`
+      @Pub = *{}
+      @go = (p Pub) { return 1 }
+    `)).toThrow(/'Pub' isn't in scope — the public class is '@Pub'/);
   });
 
   it('errors name it as it\'s written', () => {
-    expect(() => compileSource('@Pub = *{}\n@go = {\n  p = @Pub()\n  n Integer = p.nope()\n  return n\n}\n')).toThrow(/'@Pub' has no method 'nope'/);
+    expect(() => compileSource(`
+      @Pub = *{}
+      @go = {
+        p = @Pub()
+        n Integer = p.nope()
+        return n
+      }
+    `)).toThrow(/'@Pub' has no method 'nope'/);
   });
 });
 
 describe('Box and @Box are different classes', () => {
-  const script = `
+  const boxes = `
     @Box = *{
       @who = { return "public" }
     }
@@ -178,27 +374,81 @@ describe('Box and @Box are different classes', () => {
     }
   `;
 
-  const reads = (op, value, type = 'Text') => expectBehavior(script,
-    { input: { id: '1', op, from: 'c' } },
-    { output: { id: '1', re: [value], 'ty': [type], to: 'c' } },
-  );
 
-  it('@Box() constructs the public class', () => reads('public', 'public'));
-  it('Box() constructs the private class', () => reads('private', 'private'));
-  it('@Box() can be used in place', () => reads('inPlace', 'public'));
-  it('@Box is a type', () => reads('annotated', 'public'));
-  it('@Box is a param\'s type', () => {
-    expect(() => compileSource('@Box = *{\n  @who = { return "x" }\n}\n@go = (b @Box) {\n  t Text = b.nope()\n  return t\n}\n')).toThrow(/'@Box' has no method 'nope'/);
+  it('@Box() constructs the public class', async () => {
+    await expectBehavior(boxes,
+      { input: { id: '1', op: 'public', from: 'c' } },
+      { output: { id: '1', re: ['public'], 'ty': ['Text'], to: 'c' } },
+    );
   });
-  it('@Arg() takes args', () => reads('withArg', 7, 'Integer'));
-  it('a file-level @Box() is held in a cell', () => reads('viaHeld', 'public'));
-  it('@Box is a superclass', () => reads('pubSubWho', 'public'));
-  it('Box is a separate superclass', () => reads('privSubWho', 'private'));
-  it("@Box's layer is reached through base", () => reads('wrapped', 'public'));
-  it('a class\'s own @Box comes before the file\'s', () => reads('ownFunctionFirst', 'own function'));
+  it('Box() constructs the private class', async () => {
+    await expectBehavior(boxes,
+      { input: { id: '1', op: 'private', from: 'c' } },
+      { output: { id: '1', re: ['private'], 'ty': ['Text'], to: 'c' } },
+    );
+  });
+  it('@Box() can be used in place', async () => {
+    await expectBehavior(boxes,
+      { input: { id: '1', op: 'inPlace', from: 'c' } },
+      { output: { id: '1', re: ['public'], 'ty': ['Text'], to: 'c' } },
+    );
+  });
+  it('@Box is a type', async () => {
+    await expectBehavior(boxes,
+      { input: { id: '1', op: 'annotated', from: 'c' } },
+      { output: { id: '1', re: ['public'], 'ty': ['Text'], to: 'c' } },
+    );
+  });
+  it('@Box is a param\'s type', () => {
+    expect(() => compileSource(`
+      @Box = *{
+        @who = { return "x" }
+      }
+      @go = (b @Box) {
+        t Text = b.nope()
+        return t
+      }
+    `)).toThrow(/'@Box' has no method 'nope'/);
+  });
+  it('@Arg() takes args', async () => {
+    await expectBehavior(boxes,
+      { input: { id: '1', op: 'withArg', from: 'c' } },
+      { output: { id: '1', re: [7], 'ty': ['Integer'], to: 'c' } },
+    );
+  });
+  it('a file-level @Box() is held in a cell', async () => {
+    await expectBehavior(boxes,
+      { input: { id: '1', op: 'viaHeld', from: 'c' } },
+      { output: { id: '1', re: ['public'], 'ty': ['Text'], to: 'c' } },
+    );
+  });
+  it('@Box is a superclass', async () => {
+    await expectBehavior(boxes,
+      { input: { id: '1', op: 'pubSubWho', from: 'c' } },
+      { output: { id: '1', re: ['public'], 'ty': ['Text'], to: 'c' } },
+    );
+  });
+  it('Box is a separate superclass', async () => {
+    await expectBehavior(boxes,
+      { input: { id: '1', op: 'privSubWho', from: 'c' } },
+      { output: { id: '1', re: ['private'], 'ty': ['Text'], to: 'c' } },
+    );
+  });
+  it("@Box's layer is reached through base", async () => {
+    await expectBehavior(boxes,
+      { input: { id: '1', op: 'wrapped', from: 'c' } },
+      { output: { id: '1', re: ['public'], 'ty': ['Text'], to: 'c' } },
+    );
+  });
+  it('a class\'s own @Box comes before the file\'s', async () => {
+    await expectBehavior(boxes,
+      { input: { id: '1', op: 'ownFunctionFirst', from: 'c' } },
+      { output: { id: '1', re: ['own function'], 'ty': ['Text'], to: 'c' } },
+    );
+  });
 
   it('the doc names only the public class, without its @', () => {
-    const { interface: doc } = compileSource(script);
+    const { interface: doc } = compileSource(boxes);
     expect(doc.service[':Box']).toEqual({
       public: { $new: [{ re: [':Box'], writes: false }] },
       instance: { public: { who: [{ re: ['Text'], writes: false }] } },
@@ -211,32 +461,6 @@ describe('Box and @Box are different classes', () => {
 // A self-return from an actor made by `#new` replies as `#new` did: the actor's
 // address in `re`, its class in `ty`. The file actor made it, so it adds the class.
 describe('a self-return from an actor made by #new', () => {
-  // A class named with `!` writes while constructing: here it tells `Svc`.
-  const script = `
-    use Svc = "./svc" as {
-      note. () => .
-    }
-
-    @Box = *{
-      n *Integer = 0
-
-      @bump! = { n <- n + 1 }
-      @maybe! = (c Boolean) {
-        if c { return self }
-        n <- 10
-        return self
-      }
-      @get = { return n }
-    }
-
-    @Pub! = *{
-      n *Integer = 0
-      Svc.note...
-
-      @go! = { n <- 1 }
-    }
-  `;
-
   it('names the actor and its class', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
@@ -273,33 +497,6 @@ describe('a self-return from an actor made by #new', () => {
 // `self` as one slot of several: `#<:>` in `re`, a bare `@` in `ty`. The parent that
 // made the actor fills in both, as for a whole-value self-return.
 describe('self as one of several return values', () => {
-  const script = `
-    @Box = *{
-      n *Integer = 0
-
-      @pair! = {
-        n <- n + 1
-        return (self, n)
-      }
-      @named! = {
-        n <- n + 1
-        return (me: self, n: n)
-      }
-    }
-
-    Box = *{
-      @pair = { return (self, 5) }
-      @get = { return 7 }
-    }
-
-    @local = {
-      b = Box()
-      (a, k) = b.pair()
-      v Integer = a.get()
-      return (v, k)
-    }
-  `;
-
   it('positional: the parent names the actor and its class', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
@@ -320,40 +517,13 @@ describe('self as one of several return values', () => {
 
   it('in process: the caller gets the actor it called', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'local', from: 'c' } },
+      { input: { id: '1', op: 'localPair', from: 'c' } },
       { output: expect.objectContaining({ id: '1', re: [7, 5], to: 'c' }) },
     );
   });
 });
 
 describe('#new beside @Box()', () => {
-  const script = `
-    @Box = *{
-      secret = { return "secret" }
-      #hidden = { return "hidden" }
-
-      @who = { return "public" }
-      @viaSecret = {
-        t Text = secret()
-        return t
-      }
-      @viaHidden = {
-        t Text = #hidden()
-        return t
-      }
-    }
-
-    Box = *{
-      @who = { return "private" }
-    }
-
-    @local = {
-      b = @Box()
-      t Text = b.who()
-      return t
-    }
-  `;
-
   it('#new reaches the public class', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
@@ -387,7 +557,7 @@ describe('#new beside @Box()', () => {
 
   it('@Box() gives its actor no registered address', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'local', from: 'c' } },
+      { input: { id: '1', op: 'localWho', from: 'c' } },
       { output: { id: '1', re: ['public'], 'ty': ['Text'], to: 'c' } },
       { input: { id: '2', op: 'who', to: ':Box:1', from: 'c' } },
       { output: expect.objectContaining({ id: '2', ex: expect.anything() }) },
@@ -396,137 +566,69 @@ describe('#new beside @Box()', () => {
 });
 
 describe('passing an actor to a function', () => {
-  const script = `
-    @Box = *{
-      n *Integer = 0
-
-      @who = { return "public" }
-      @get = { return n }
-      @bump! = { n <- n + 1 }
-    }
-
-    Box = *{
-      @who = { return "private" }
-    }
-
-    @takes = (b @Box) {
-      t Text = b.who()
-      return t
-    }
-    takesPrivately = (b @Box) {
-      t Text = b.who()
-      return t
-    }
-    takesTheOther = (b Box) {
-      t Text = b.who()
-      return t
-    }
-    bumps! = (b @Box) {
-      b.bump!()
-    }
-
-    returnsItsCall = (b @Box) { return b.who() }
-    untyped = (b) { return b.who() }
-
-    @returnsTyped = { return returnsItsCall(@Box()) }
-    @returnsUntyped = { return untyped(@Box()) }
-    @returnsUntypedBound = {
-      b = @Box()
-      return untyped(b)
-    }
-
-    @toPublic = {
-      r Text = @takes(@Box())
-      return r
-    }
-    @toPrivate = {
-      r Text = takesPrivately(@Box())
-      return r
-    }
-    @toPrivateClass = {
-      r Text = takesTheOther(Box())
-      return r
-    }
-    @bound = {
-      b = @Box()
-      r Text = @takes(b)
-      return r
-    }
-    takesNamed = (b: @Box) {
-      t Text = b.who()
-      return t
-    }
-    @named = {
-      b = @Box()
-      r Text = takesNamed(b: b)
-      s Text = b.who()
-      return r + s
-    }
-    @sameActor! = {
-      b = @Box()
-      bumps!(b)
-      n Integer = b.get()
-      return n
-    }
-  `;
-
   it('the doc names the param\'s type without its @', () => {
     expect(extract(script).interface.service.public.takes).toEqual([{ args: [':Box'], re: ['Text'], writes: false }]);
   });
 
-  const reads = (op, value, type = 'Text') => expectBehavior(script,
-    { input: { id: '1', op, from: 'c' } },
-    { output: { id: '1', re: [value], 'ty': [type], to: 'c' } },
-  );
 
-  it('a public function can call it', () => reads('toPublic', 'public'));
-  it('a private function can call it', () => reads('toPrivate', 'public'));
-  it('a private class\'s actor passes too', () => reads('toPrivateClass', 'private'));
-  it('one held in a local passes too', () => reads('bound', 'public'));
-  it('a named arg passes it, and the caller keeps it', () => reads('named', 'publicpublic'));
-  it('the function reaches the same actor', () => reads('sameActor!', 1, 'Integer'));
+  it('a public function can call it', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'toPublic', from: 'c' } },
+      { output: { id: '1', re: ['public'], 'ty': ['Text'], to: 'c' } },
+    );
+  });
+  it('a private function can call it', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'toPrivate', from: 'c' } },
+      { output: { id: '1', re: ['public'], 'ty': ['Text'], to: 'c' } },
+    );
+  });
+  it('a private class\'s actor passes too', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'toPrivateClass', from: 'c' } },
+      { output: { id: '1', re: ['private'], 'ty': ['Text'], to: 'c' } },
+    );
+  });
+  it('one held in a local passes too', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'bound', from: 'c' } },
+      { output: { id: '1', re: ['public'], 'ty': ['Text'], to: 'c' } },
+    );
+  });
+  it('a named arg passes it, and the caller keeps it', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'named', from: 'c' } },
+      { output: { id: '1', re: ['publicpublic'], 'ty': ['Text'], to: 'c' } },
+    );
+  });
+  it('the function reaches the same actor', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'sameActor!', from: 'c' } },
+      { output: { id: '1', re: [1], 'ty': ['Integer'], to: 'c' } },
+    );
+  });
   // Nothing annotates these returns, so there's no type to tag the reply with.
-  it('a function can return its call on it', () => expectBehavior(script,
-    { input: { id: '1', op: 'returnsTyped', from: 'c' } },
-    { output: expect.objectContaining({ id: '1', re: ['public'], to: 'c' }) },
-  ));
-  it('an untyped param takes it', () => expectBehavior(script,
-    { input: { id: '1', op: 'returnsUntyped', from: 'c' } },
-    { output: expect.objectContaining({ id: '1', re: ['public'], to: 'c' }) },
-  ));
-  it('an untyped param takes one held in a local', () => expectBehavior(script,
-    { input: { id: '1', op: 'returnsUntypedBound', from: 'c' } },
-    { output: expect.objectContaining({ id: '1', re: ['public'], to: 'c' }) },
-  ));
+  it('a function can return its call on it', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'returnsTyped', from: 'c' } },
+      { output: expect.objectContaining({ id: '1', re: ['public'], to: 'c' }) },
+    );
+  });
+  it('an untyped param takes it', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'returnsUntyped', from: 'c' } },
+      { output: expect.objectContaining({ id: '1', re: ['public'], to: 'c' }) },
+    );
+  });
+  it('an untyped param takes one held in a local', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'returnsUntypedBound', from: 'c' } },
+      { output: expect.objectContaining({ id: '1', re: ['public'], to: 'c' }) },
+    );
+  });
 });
 
 describe('W and @W! are different classes', () => {
-  const script = `
-    use Svc = "./svc" as {
-      note. () => .
-    }
-
-    @W! = *{
-      Svc.note...
-      @who = { return "public" }
-    }
-
-    W = *{
-      @who = { return "private" }
-    }
-
-    @public! = {
-      w @W = @W!()
-      t Text = w.who()
-      return t
-    }
-    @private = {
-      w = W()
-      t Text = w.who()
-      return t
-    }
-  `;
-
   it('@W!() constructs the public class', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'public!', from: 'c' } },

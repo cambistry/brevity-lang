@@ -27,15 +27,6 @@ import { domDocument as HTML_MANIFEST } from '../../src/codegen/browser/runtime.
 // and checks AST shape; it does not run the emitted code.
 // ═══════════════════════════════════════════════════════════════════════════════
 
-function parse(source) {
-  return extract(source).ast;
-}
-
-function compileWithHTML(source) {
-  const { ast } = extract(source);
-  return compile(ast, { remotes: [{ path: 'HTML', service: HTML_MANIFEST }] });
-}
-
 function findDomConstructor(node) {
   if (!node || typeof node !== 'object') return null;
   if (Array.isArray(node)) {
@@ -71,10 +62,10 @@ describe('XML text interpolation — lex + parse + AST shape', () => {
 
   describe('AST produces a `strinterp` child for `#{expr}`', () => {
     it('bare `#{name}` yields a strinterp child with the expression', () => {
-      const ast = parse(`
+      const ast = extract(`
         name *Text = "x"
         e = <div>#{ name }</div>
-      `);
+      `).ast;
       const dom = findDomConstructor(ast);
       expect(dom).not.toBeNull();
       expect(dom.tag).toBe('div');
@@ -84,20 +75,20 @@ describe('XML text interpolation — lex + parse + AST shape', () => {
     });
 
     it('`{{expr}}` remains a separate child — not collapsed (reactive → closure_ref)', () => {
-      const ast = parse(`
+      const ast = extract(`
         name *Text = "x"
         e = <div>{{ name }}</div>
-      `);
+      `).ast;
       const dom = findDomConstructor(ast);
       expect(dom.children[0].type).toBe('closure_ref');
     });
 
     it('mixed static + #{} + {{}} yields a heterogeneous children array', () => {
-      const ast = parse(`
+      const ast = extract(`
         a *Text = "a"
         b *Text = "b"
         e = <div>pre #{ a } mid {{ b }} end</div>
-      `);
+      `).ast;
       const dom = findDomConstructor(ast);
       expect(dom.children.map(c => c.type)).toEqual([
         'text', 'strinterp', 'text', 'closure_ref', 'text',
@@ -108,20 +99,20 @@ describe('XML text interpolation — lex + parse + AST shape', () => {
     });
 
     it('two adjacent `#{}` produce two consecutive strinterp children', () => {
-      const ast = parse(`
+      const ast = extract(`
         a *Text = "x"
         b *Text = "y"
         e = <div>#{ a }#{ b }</div>
-      `);
+      `).ast;
       const dom = findDomConstructor(ast);
       expect(dom.children.map(c => c.type)).toEqual(['strinterp', 'strinterp']);
     });
 
     it('`#{}` inside a nested element attaches to that element\'s children', () => {
-      const ast = parse(`
+      const ast = extract(`
         n *Text = "Chris"
         e = <div><p>hi #{ n }</p></div>
-      `);
+      `).ast;
       const outer = findDomConstructor(ast);
       expect(outer.tag).toBe('div');
       const inner = outer.children.find(c => c.type === 'DomConstructor');
@@ -134,43 +125,43 @@ describe('XML text interpolation — lex + parse + AST shape', () => {
 
   describe('escapes produce the expected literal character in text children', () => {
     it('`\\\\` decodes to a single backslash', () => {
-      const ast = parse(`
+      const ast = extract(`
         e = <div>a \\\\ b</div>
-      `);
+      `).ast;
       const dom = findDomConstructor(ast);
       expect(dom.children).toHaveLength(1);
       expect(dom.children[0]).toEqual({ type: 'text', value: 'a \\ b' });
     });
 
     it('`\\{` decodes to a literal `{` (not a closure)', () => {
-      const ast = parse(`
+      const ast = extract(`
         e = <div>\\{ not a closure }</div>
-      `);
+      `).ast;
       const dom = findDomConstructor(ast);
       expect(dom.children).toEqual([{ type: 'text', value: '{ not a closure }' }]);
     });
 
     it('`\\#{` decodes to a literal `#{` (not an interpolation)', () => {
-      const ast = parse(`
+      const ast = extract(`
         e = <div>\\#{ not interp }</div>
-      `);
+      `).ast;
       const dom = findDomConstructor(ast);
       expect(dom.children).toEqual([{ type: 'text', value: '#{ not interp }' }]);
     });
 
     it('bare `#` without a following `{` stays literal (no escape needed)', () => {
-      const ast = parse(`
+      const ast = extract(`
         e = <div>price: #5</div>
-      `);
+      `).ast;
       const dom = findDomConstructor(ast);
       expect(dom.children).toEqual([{ type: 'text', value: 'price: #5' }]);
     });
 
     it('escapes coexist with live `#{}` on the same run', () => {
-      const ast = parse(`
+      const ast = extract(`
         x *Text = "ok"
         e = <div>\\\\ \\{ \\#{ #{ x }</div>
-      `);
+      `).ast;
       const dom = findDomConstructor(ast);
       expect(dom.children[0]).toEqual({ type: 'text', value: '\\ { #{ ' });
       expect(dom.children[1].type).toBe('strinterp');
@@ -181,34 +172,34 @@ describe('XML text interpolation — lex + parse + AST shape', () => {
 
   describe('a lone brace is literal; `{{ }}` is the reactive hole', () => {
     it('CSS braces in <style> are text', () => {
-      const ast = parse(`
+      const ast = extract(`
         e = <style>h2 { margin: 0; }</style>
-      `);
+      `).ast;
       const dom = findDomConstructor(ast);
       expect(dom.children).toEqual([{ type: 'text', value: 'h2 { margin: 0; }' }]);
     });
 
     it('a lone `{ x }` is text, not a closure', () => {
-      const ast = parse(`
+      const ast = extract(`
         x *Text = "a"
         e = <div>{ x }</div>
-      `);
+      `).ast;
       const dom = findDomConstructor(ast);
       expect(dom.children).toEqual([{ type: 'text', value: '{ x }' }]);
     });
 
     it('`{{ }}` closes at the first `}}` outside the expression\'s own braces', () => {
-      const ast = parse(`
+      const ast = extract(`
         e = <div>{{ "a { b }" }}</div>
-      `);
+      `).ast;
       const dom = findDomConstructor(ast);
       expect(dom.children.map(c => c.type)).toEqual(['closure_ref']);
     });
 
     it('`\\{{` writes a literal `{{`', () => {
-      const ast = parse(`
+      const ast = extract(`
         e = <div>\\{{ not a closure }}</div>
-      `);
+      `).ast;
       const dom = findDomConstructor(ast);
       expect(dom.children).toEqual([{ type: 'text', value: '{{ not a closure }}' }]);
     });
@@ -223,56 +214,78 @@ describe('XML text interpolation — lex + parse + AST shape', () => {
   // ── Invalid escapes are a compile error ─────────────────────────────────
 
   describe('invalid escapes are rejected at lex time', () => {
-    const mustFail = (body) => {
+    it('`\\n` is rejected', () => {
       expect(() => extract(`
-        e = <div>${body}</div>
+        e = <div>a\\nb</div>
       `)).toThrow(/Invalid escape/);
-    };
-
-    it('`\\n` is rejected', () => mustFail('a\\nb'));
-    it('`\\t` is rejected', () => mustFail('a\\tb'));
-    it('`\\"` is rejected', () => mustFail('a\\"b'));
-    it('`\\\'` is rejected', () => mustFail("a\\'b"));
-    it('`\\r` is rejected', () => mustFail('a\\rb'));
-    it('`\\#` without `{` is rejected', () => mustFail('a\\#b'));
+    });
+    it('`\\t` is rejected', () => {
+      expect(() => extract(`
+        e = <div>a\\tb</div>
+      `)).toThrow(/Invalid escape/);
+    });
+    it('`\\"` is rejected', () => {
+      expect(() => extract(`
+        e = <div>a\\"b</div>
+      `)).toThrow(/Invalid escape/);
+    });
+    it('`\\\'` is rejected', () => {
+      expect(() => extract(`
+        e = <div>a\\'b</div>
+      `)).toThrow(/Invalid escape/);
+    });
+    it('`\\r` is rejected', () => {
+      expect(() => extract(`
+        e = <div>a\\rb</div>
+      `)).toThrow(/Invalid escape/);
+    });
+    it('`\\#` without `{` is rejected', () => {
+      expect(() => extract(`
+        e = <div>a\\#b</div>
+      `)).toThrow(/Invalid escape/);
+    });
     it('`\\u{...}` is rejected (not a recognised escape in XML text)', () => {
       expect(() => extract(`e = <div>a\\u{1F600}b</div>`)).toThrow(/Invalid escape/);
     });
-    it('trailing lone `\\` is rejected', () => mustFail('a\\'));
+    it('trailing lone `\\` is rejected', () => {
+      expect(() => extract(`
+        e = <div>a\\</div>
+      `)).toThrow(/Invalid escape/);
+    });
   });
 
   // ── End-to-end compile: valid shapes compile with HTML manifest ──────────
 
   describe('compile with HTML manifest — valid interpolations succeed', () => {
     it('bare `#{expr}` compiles', () => {
-      expect(() => compileWithHTML(`
+      expect(() => compile(extract(`
         use HTML::div
         name *Text = "x"
         @create = () -> <div>#{ name }</div>
-      `)).not.toThrow();
+      `).ast, { remotes: [{ path: 'HTML', service: HTML_MANIFEST }] })).not.toThrow();
     });
 
     it('mixed static text, `#{}` and `{{}}` compiles', () => {
-      expect(() => compileWithHTML(`
+      expect(() => compile(extract(`
         use HTML::div
         a *Text = "a"
         b *Text = "b"
         @create = () -> <div>pre #{ a } mid {{ b }} end</div>
-      `)).not.toThrow();
+      `).ast, { remotes: [{ path: 'HTML', service: HTML_MANIFEST }] })).not.toThrow();
     });
 
     it('valid escapes compile', () => {
-      expect(() => compileWithHTML(`
+      expect(() => compile(extract(`
         use HTML::div
         @create = () -> <div>\\\\ \\{ \\#{ literal</div>
-      `)).not.toThrow();
+      `).ast, { remotes: [{ path: 'HTML', service: HTML_MANIFEST }] })).not.toThrow();
     });
 
     it('invalid escape throws before reaching codegen', () => {
-      expect(() => compileWithHTML(`
+      expect(() => compile(extract(`
         use HTML::div
         @create = () -> <div>oops \\q here</div>
-      `)).toThrow(/Invalid escape/);
+      `).ast, { remotes: [{ path: 'HTML', service: HTML_MANIFEST }] })).toThrow(/Invalid escape/);
     });
   });
 });
@@ -290,10 +303,6 @@ describe('XML text interpolation — lex + parse + AST shape', () => {
 // by the DomConstructor itself (inline pre-dispatch rather than text splice).
 // ═══════════════════════════════════════════════════════════════════════════════
 
-function extractAst(source) {
-  return extract(source).ast;
-}
-
 describe('non-reactive { expr } collapse — post-extract AST', () => {
   // synthesizeTemplateClosures runs during extract() and walks actor.functions,
   // constructorBody, and initBody — so both handler-body templates and
@@ -302,20 +311,20 @@ describe('non-reactive { expr } collapse — post-extract AST', () => {
 
   describe('non-reactive binding becomes strinterp', () => {
     it('`{ name }` where name is a non-reactive Text binding becomes strinterp', () => {
-      const ast = extractAst(`
+      const ast = extract(`
         name Text = "Chris"
         @create = () -> <div>{{ name }}</div>
-      `);
+      `).ast;
       const dom = findDomConstructor(ast);
       expect(dom.children).toHaveLength(1);
       expect(dom.children[0].type).toBe('strinterp');
     });
 
     it('`{ count }` where count is a non-reactive Integer stays closure_ref — not Text, type conflict for validation', () => {
-      const ast = extractAst(`
+      const ast = extract(`
         count Integer = 42
         @create = () -> <div>{{ count }}</div>
-      `);
+      `).ast;
       const dom = findDomConstructor(ast);
       // Integer is not a valid HTML text child. The synthesis preserves closure_ref
       // rather than silently stringifying; the validation pass will flag the type.
@@ -323,10 +332,10 @@ describe('non-reactive { expr } collapse — post-extract AST', () => {
     });
 
     it('`{ name }` where name is a reactive Text ref stays as closure_ref', () => {
-      const ast = extractAst(`
+      const ast = extract(`
         name *Text = "Chris"
         @create = () -> <div>{{ name }}</div>
-      `);
+      `).ast;
       const dom = findDomConstructor(ast);
       expect(dom.children[0].type).toBe('closure_ref');
     });
@@ -334,10 +343,10 @@ describe('non-reactive { expr } collapse — post-extract AST', () => {
 
   describe('pure thunk referencing a DomConstructor is inlined', () => {
     it('`{ para }` where para = () -> <p>…</p> inlines the DomConstructor', () => {
-      const ast = extractAst(`
+      const ast = extract(`
         para = () -> <p>Inner</p>
         @create = () -> <div>{{ para }}</div>
-      `);
+      `).ast;
       // Find the <div> specifically — findDomConstructor may find <p> first
       // since para's own function body is traversed before @create's body.
       const div = findDomConstructorByTag(ast, 'div');
@@ -350,11 +359,11 @@ describe('non-reactive { expr } collapse — post-extract AST', () => {
 
   describe('mixed reactive and non-reactive slots', () => {
     it('reactive slot stays closure_ref; non-reactive sibling becomes strinterp', () => {
-      const ast = extractAst(`
+      const ast = extract(`
         reactive *Text = "r"
         constant Text = "c"
         @create = () -> <div>{{ reactive }}{{ constant }}</div>
-      `);
+      `).ast;
       const dom = findDomConstructor(ast);
       expect(dom.children[0].type).toBe('closure_ref');
       expect(dom.children[1].type).toBe('strinterp');

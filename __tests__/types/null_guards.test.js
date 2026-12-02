@@ -30,59 +30,65 @@ describe('null guards — at run time', () => {
 });
 
 describe('null guards — what they allow', () => {
-  const T = 'T = *(x Integer) { @a = () -> x }';
 
   it('a call through a param that may be null, unguarded, is an error', () => {
-    expect(() => compileSource(`${T}
-      @f = (t T | null) { x Integer = t.a(); return x }
+    expect(() => compileSource(`
+      T = *(x Integer) { @a = () -> x }
+            @f = (t T | null) { x Integer = t.a(); return x }
     `)).toThrow("'t' may be null, so a call through it is guarded: 'if (t) { … }'");
   });
 
   it('so is one through a local', () => {
-    expect(() => compileSource(`${T}
-      @f = { t T | null = T(1); x Integer = t.a(); return x }
+    expect(() => compileSource(`
+      T = *(x Integer) { @a = () -> x }
+            @f = { t T | null = T(1); x Integer = t.a(); return x }
     `)).toThrow("'t' may be null, so a call through it is guarded: 'if (t) { … }'");
   });
 
   it('inside if (t)', () => {
-    expect(() => compileSource(`${T}
-      @f = (t T | null) { if (t) { x Integer = t.a(); return x }; return 0 }
+    expect(() => compileSource(`
+      T = *(x Integer) { @a = () -> x }
+            @f = (t T | null) { if (t) { x Integer = t.a(); return x }; return 0 }
     `)).not.toThrow();
   });
 
   it('after an early exit', () => {
-    expect(() => compileSource(`${T}
-      @f = (t T | null) {
-        if (not t) { return 0 }
-        x Integer = t.a()
-        return x
-      }
+    expect(() => compileSource(`
+      T = *(x Integer) { @a = () -> x }
+            @f = (t T | null) {
+              if (not t) { return 0 }
+              x Integer = t.a()
+              return x
+            }
     `)).not.toThrow();
   });
 
   it('an if that does not exit narrows nothing after it', () => {
-    expect(() => compileSource(`${T}
-      @f = (t T | null) {
-        if (not t) { y = 1 }
-        x Integer = t.a()
-        return x
-      }
+    expect(() => compileSource(`
+      T = *(x Integer) { @a = () -> x }
+            @f = (t T | null) {
+              if (not t) { y = 1 }
+              x Integer = t.a()
+              return x
+            }
     `)).toThrow("'t' may be null, so a call through it is guarded: 'if (t) { … }'");
   });
 
   it('inside if (t != null), and in the else of if (t == null)', () => {
-    expect(() => compileSource(`${T}
-      @f = (t T | null) {
-        if (t != null) { x Integer = t.a(); return x }
-        r Integer = if (t == null) { 0 } else { t.a() }
-        return r
-      }
+    expect(() => compileSource(`
+      T = *(x Integer) { @a = () -> x }
+            @f = (t T | null) {
+              if (t != null) { x Integer = t.a(); return x }
+              r Integer = if (t == null) { 0 } else { t.a() }
+              return r
+            }
     `)).not.toThrow();
   });
 
   it('t ?? d is never null', () => {
-    expect(() => compileSource(`${T}
-      @f = (t T | null) { x Integer = (t ?? T(0)).a(); return x }
+    expect(() => compileSource(`
+      T = *(x Integer) { @a = () -> x }
+            @f = (t T | null) { x Integer = (t ?? T(0)).a(); return x }
     `)).not.toThrow();
   });
 

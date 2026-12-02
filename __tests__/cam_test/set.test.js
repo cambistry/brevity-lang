@@ -1,8 +1,27 @@
 import { expectBehavior } from '../helpers.js';
 
-describe('test.set — single positional via set handler', () => {
-  const script = `
-      value *Integer = 0
+// One file's `set` takes one Integer; the positional + named `set` is its own file below.
+const script = `
+    count *Integer = 0
+
+    set
+      =
+      n Integer
+      =
+      count <- n
+
+    @get = () -> :count
+
+    @inc! = {
+      count <- count + 1
+      return :count
+    }
+
+    Box =
+      *
+        seed Integer
+      *
+      value *Integer = seed
 
       set
         =
@@ -10,13 +29,41 @@ describe('test.set — single positional via set handler', () => {
         =
         value <- n
 
-      @get = () -> :value
-  `;
+      @get = () -> value: value
+      .
+    end#Box
 
+    @setAndGet
+      =
+      box = *Box(0)
+      box <- 42
+      :value Integer = box.get()
+      return :value
+
+    b = *Box(0)
+    c = *Box(42)
+
+    Inner =
+      *
+      val *Integer = 0
+      set = (n Integer) ->  val <- n
+      @get = () -> val: val
+      .
+
+    Outer =
+      *
+      inner = *Inner()
+      @get = () -> ok: "ok"
+      .
+
+    o = *Outer()
+`;
+
+describe('test.set — single positional via set handler', () => {
   it('sets value through `set` dispatch', async () => {
     await expectBehavior(script,
       { input: { test: { set: 42 }, from: 't' } },
-      { input: { id: '1', test: { get: '~value' }, from: 't' } },
+      { input: { id: '1', test: { get: '~count' }, from: 't' } },
       { output: { id: '1', 'ty': ['Integer'], re: [42], to: 't' } },
     );
   });
@@ -25,7 +72,7 @@ describe('test.set — single positional via set handler', () => {
     await expectBehavior(script,
       { input: { test: { set: 10 }, from: 't' } },
       { input: { test: { set: 20 }, from: 't' } },
-      { input: { id: '1', test: { get: '~value' }, from: 't' } },
+      { input: { id: '1', test: { get: '~count' }, from: 't' } },
       { output: { id: '1', 'ty': ['Integer'], re: [20], to: 't' } },
     );
   });
@@ -60,23 +107,6 @@ describe('test.set — mixed positional + named args', () => {
 });
 
 describe('test.set — then mutate with public function', () => {
-  const script = `
-      count *Integer = 0
-
-      set
-        =
-        n Integer
-        =
-        count <- n
-
-      @inc! = {
-        count <- count + 1
-        return :count
-      }
-
-      @get = () -> :count
-  `;
-
   it('set state then increment', async () => {
     await expectBehavior(script,
       { input: { test: { set: 10 }, from: 't' } },
@@ -90,31 +120,6 @@ describe('test.set — then mutate with public function', () => {
 
 // Cross-target: child actor set handler (works on all targets)
 describe('test.set — child actor via normal dispatch', () => {
-  const script = `
-      Box =
-        *
-          seed Integer
-        *
-        value *Integer = seed
-
-        set
-          =
-          n Integer
-          =
-          value <- n
-
-        @get = () -> value: value
-        .
-      end#Box
-
-      @setAndGet
-        =
-        b = *Box(0)
-        b <- 42
-        :value Integer = b.get()
-        return :value
-  `;
-
   it('set handler works through child dispatch', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'setAndGet', from: 'c' } },
@@ -124,26 +129,6 @@ describe('test.set — child actor via normal dispatch', () => {
 });
 
 describe('test.set — target child actor', () => {
-  const script = `
-      Box =
-        *
-          seed Integer
-        *
-        value *Integer = seed
-
-        set
-          =
-          n Integer
-          =
-          value <- n
-
-        @get = () -> value: value
-        .
-      end#Box
-
-      b = *Box(0)
-  `;
-
   it('sets child state via target then reads via target', async () => {
     await expectBehavior(script,
       { input: { test: { set: 99, target: '~b' }, from: 't' } },
@@ -154,23 +139,6 @@ describe('test.set — target child actor', () => {
 });
 
 describe('test.set — nested target', () => {
-  const script = `
-      Inner =
-        *
-        val *Integer = 0
-        set = (n Integer) ->  val <- n
-        @get = () -> val: val
-        .
-
-      Outer =
-        *
-        inner = *Inner()
-        @get = () -> ok: "ok"
-        .
-
-      o = *Outer()
-  `;
-
   it('sets grandchild state via dotted target', async () => {
     await expectBehavior(script,
       { input: { test: { set: 77, target: '~o ~inner' }, from: 't' } },
@@ -181,21 +149,9 @@ describe('test.set — nested target', () => {
 });
 
 describe('test.get — target child actor', () => {
-  const script = `
-      Box =
-        *
-          seed Integer
-        *
-        value *Integer = seed
-        @get = () -> value: value
-        .
-
-      b = *Box(42)
-  `;
-
   it('reads child state via target', async () => {
     await expectBehavior(script,
-      { input: { id: '1', test: { get: '~value', target: '~b' }, from: 't' } },
+      { input: { id: '1', test: { get: '~value', target: '~c' }, from: 't' } },
       { output: { id: '1', 'ty': ['Integer'], re: [42], to: 't' } },
     );
   });

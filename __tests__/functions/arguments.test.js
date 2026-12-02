@@ -334,7 +334,17 @@ describe('optional arguments — compilation', () => {
 });
 
 describe('a call that leaves out every arg', () => {
-  const bodies = `
+  const script = `
+    @one = (i Integer = 1) { return i }
+    @two = (i Integer = 1, t Text = "x") { return t }
+    @withNamed = (i Integer = 1, n: Text = "x") { return n }
+    @onlyNamed = (i: Integer = 1) { return i }
+    @positionalRequired = (a Integer, i Integer = 1) { return i }
+    @namedRequired = (i Integer = 1, n: Text) { return i }
+    @listRequired = (l List, i Integer = 1) { return i }
+    @required = (a Integer) { return a }
+
+    @Box = *{
       @one = (i Integer = 1) { return i }
       @two = (i Integer = 1, t Text = "x") { return t }
       @withNamed = (i Integer = 1, n: Text = "x") { return n }
@@ -343,16 +353,8 @@ describe('a call that leaves out every arg', () => {
       @namedRequired = (i Integer = 1, n: Text) { return i }
       @listRequired = (l List, i Integer = 1) { return i }
       @required = (a Integer) { return a }
+    }
   `;
-  const script = `${bodies}
-    @Box = *{${bodies}}
-  `;
-  const newBox = [
-    { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
-    { output: { id: '1', re: ['#<:Box:1>'], 'ty': [':Box'], to: 'c', from: ':Box' } },
-  ];
-  const atBox = { to: ':Box:1', from: 'c' };
-  const fromBox = { to: 'c', from: ':Box:1' };
 
   describe.each([
     ['one', [1], ['Integer']],
@@ -367,9 +369,11 @@ describe('a call that leaves out every arg', () => {
       );
     });
     it('uses its defaults in an instance', async () => {
-      await expectBehavior(script, ...newBox,
-        { input: { id: '2', op, ...atBox } },
-        { output: { id: '2', re, 'ty': tag, ...fromBox } },
+      await expectBehavior(script,
+        { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
+        { output: { id: '1', re: ['#<:Box:1>'], 'ty': [':Box'], to: 'c', from: ':Box' } },
+        { input: { id: '2', op, to: ':Box:1', from: 'c' } },
+        { output: { id: '2', re, 'ty': tag, to: 'c', from: ':Box:1' } },
       );
     });
   });
@@ -387,34 +391,42 @@ describe('a call that leaves out every arg', () => {
       );
     });
     it('answers unhandled in an instance', async () => {
-      await expectBehavior(script, ...newBox,
-        { input: { id: '2', op, ...atBox } },
-        { output: { id: '2', ex: { [op]: 'unhandled' }, ...fromBox } },
+      await expectBehavior(script,
+        { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
+        { output: { id: '1', re: ['#<:Box:1>'], 'ty': [':Box'], to: 'c', from: ':Box' } },
+        { input: { id: '2', op, to: ':Box:1', from: 'c' } },
+        { output: { id: '2', ex: { [op]: 'unhandled' }, to: 'c', from: ':Box:1' } },
       );
     });
   });
 
   describe('an optional param given an arg', () => {
     it('still answers unhandled for a wrong tag', async () => {
-      await expectBehavior(script, ...newBox,
-        { input: { id: '2', op: [['x'], 'one'], 'ty': [['Text']], ...atBox } },
-        { output: { id: '2', ex: { 'one': 'unhandled' }, ...fromBox } },
+      await expectBehavior(script,
+        { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
+        { output: { id: '1', re: ['#<:Box:1>'], 'ty': [':Box'], to: 'c', from: ':Box' } },
+        { input: { id: '2', op: [['x'], 'one'], 'ty': [['Text']], to: ':Box:1', from: 'c' } },
+        { output: { id: '2', ex: { 'one': 'unhandled' }, to: 'c', from: ':Box:1' } },
         { input: { id: '3', op: [['x'], 'one'], 'ty': [['Text']], from: 'c' } },
         { output: { id: '3', ex: { 'one': 'unhandled' }, to: 'c' } },
       );
     });
     it('still asks for a schema with no tags', async () => {
-      await expectBehavior(script, ...newBox,
-        { input: { id: '2', op: [[5], 'one'], ...atBox } },
-        { output: { id: '2', ex: { 'one': 'schema_required' }, ...fromBox } },
+      await expectBehavior(script,
+        { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
+        { output: { id: '1', re: ['#<:Box:1>'], 'ty': [':Box'], to: 'c', from: ':Box' } },
+        { input: { id: '2', op: [[5], 'one'], to: ':Box:1', from: 'c' } },
+        { output: { id: '2', ex: { 'one': 'schema_required' }, to: 'c', from: ':Box:1' } },
         { input: { id: '3', op: [[5], 'one'], from: 'c' } },
         { output: { id: '3', ex: { 'one': 'schema_required' }, to: 'c' } },
       );
     });
     it('still takes a right tag', async () => {
-      await expectBehavior(script, ...newBox,
-        { input: { id: '2', op: [[5], 'one'], 'ty': [['Integer']], ...atBox } },
-        { output: { id: '2', re: [5], 'ty': ['Integer'], ...fromBox } },
+      await expectBehavior(script,
+        { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
+        { output: { id: '1', re: ['#<:Box:1>'], 'ty': [':Box'], to: 'c', from: ':Box' } },
+        { input: { id: '2', op: [[5], 'one'], 'ty': [['Integer']], to: ':Box:1', from: 'c' } },
+        { output: { id: '2', re: [5], 'ty': ['Integer'], to: 'c', from: ':Box:1' } },
         { input: { id: '3', op: [[5], 'one'], 'ty': [['Integer']], from: 'c' } },
         { output: { id: '3', re: [5], 'ty': ['Integer'], to: 'c' } },
       );

@@ -11,52 +11,50 @@ import { expectBehavior } from '../helpers.js';
 // what it inherits that it doesn't define (notes/opre-type-encoding-2026-11-21.md).
 // ═══════════════════════════════════════════════════════════════════════════════
 
-const svc = (source) => extract(source).interface.service;
-const $new = (args, cls) => [{ ...(args && { args }), re: [`:${cls}`], writes: false }];
 const v = [{ re: [{ v: 'Integer' }], writes: false }];
 
 describe('subclass interface — $new', () => {
   it('a subclass with no constructor of its own takes its parent\'s params', () => {
-    const s = svc(`
+    const s = extract(`
       @T = *(x: Integer) { @a = () -> v: x as Integer }
       @U = @T ^ *{}
-    `);
+    `).interface.service;
     expect(s[':U'].extends).toEqual([':T']);
-    expect(s[':U'].public.$new).toEqual($new([{ x: 'Integer' }], 'U'));
+    expect(s[':U'].public.$new).toEqual([{ args: [{ x: 'Integer' }], re: [':U'], writes: false }]);
   });
 
   it('a constructor of its own takes its own named params only', () => {
-    const s = svc(`
+    const s = extract(`
       @T = *(x: Integer) { @a = () -> v: x as Integer }
       @U = @T ^ *(y: Integer) { super(x: y) }
-    `);
-    expect(s[':U'].public.$new).toEqual($new([{ y: 'Integer' }], 'U'));
+    `).interface.service;
+    expect(s[':U'].public.$new).toEqual([{ args: [{ y: 'Integer' }], re: [':U'], writes: false }]);
   });
 
   it('a constructor of its own takes its own positional params only', () => {
-    const s = svc(`
+    const s = extract(`
       @T = *(x Integer) { @a = () -> v: x as Integer }
       @U = @T ^ *(y Integer) { super(y) }
-    `);
-    expect(s[':U'].public.$new).toEqual($new(['Integer'], 'U'));
+    `).interface.service;
+    expect(s[':U'].public.$new).toEqual([{ args: ['Integer'], re: [':U'], writes: false }]);
   });
 
   it('two parents, in order', () => {
-    const s = svc(`
+    const s = extract(`
       @A = *(a: Integer) { @ga = () -> v: a as Integer }
       @B = *(b: Integer) { @gb = () -> v: b as Integer }
       @C = @A ^ @B ^ *(c: Integer) { super[@A](a: c); super[@B](b: c) }
-    `);
+    `).interface.service;
     expect(s[':C'].extends).toEqual([':A', ':B']);
-    expect(s[':C'].public.$new).toEqual($new([{ c: 'Integer' }], 'C'));
+    expect(s[':C'].public.$new).toEqual([{ args: [{ c: 'Integer' }], re: [':C'], writes: false }]);
   });
 
   it('a constructor of its own with no params takes none', () => {
-    const s = svc(`
+    const s = extract(`
       @T = *(x: Integer) { @a = () -> v: x as Integer }
       @U = @T ^ *{ super(x: 1) }
-    `);
-    expect(s[':U'].public.$new).toEqual($new(null, 'U'));
+    `).interface.service;
+    expect(s[':U'].public.$new).toEqual([{ re: [':U'], writes: false }]);
   });
 
   it('reads back which subclasses have a constructor of their own', () => {
@@ -70,38 +68,38 @@ describe('subclass interface — $new', () => {
 
 describe('subclass interface — its instances', () => {
   it('an empty subclass\'s instances have its parent\'s ops', () => {
-    const s = svc(`
+    const s = extract(`
       @T = *(x: Integer) { @a = () -> v: x as Integer }
       @U = @T ^ *{}
-    `);
+    `).interface.service;
     expect(s[':U'].instance).toEqual({ public: { a: v } });
   });
 
   it('its own ops, then what it inherits', () => {
-    const s = svc(`
+    const s = extract(`
       @T = *(x: Integer) { @a = () -> v: x as Integer }
       @U = @T ^ *(y: Integer) { super(x: y); @b = () -> v: y as Integer }
-    `);
+    `).interface.service;
     expect(Object.keys(s[':U'].instance.public)).toEqual(['b', 'a']);
   });
 
   it('two parents\' ops, in order', () => {
-    const s = svc(`
+    const s = extract(`
       @A = *(a: Integer) { @ga = () -> v: a as Integer }
       @B = *(b: Integer) { @gb = () -> v: b as Integer }
       @C = @A ^ @B ^ *(c: Integer) { super[@A](a: c); super[@B](b: c) }
-    `);
+    `).interface.service;
     expect(s[':C'].instance).toEqual({ public: { ga: v, gb: v } });
   });
 });
 
 describe('subclass interface — chain depth', () => {
   it('extends names the direct parent; its instances have every ancestor\'s ops', () => {
-    const s = svc(`
+    const s = extract(`
       @A = *(a: Integer) { @ga = () -> v: a as Integer }
       @B = @A ^ *(b: Integer) { super(a: b); @gb = () -> v: b as Integer }
       @C = @B ^ *(c: Integer) { super(b: c); @gc = () -> v: c as Integer }
-    `);
+    `).interface.service;
     expect(s[':C'].extends).toEqual([':B']);
     expect(s[':C'].instance).toEqual({ public: { gc: v, gb: v, ga: v } });
   });
@@ -109,18 +107,18 @@ describe('subclass interface — chain depth', () => {
 
 describe('subclass interface — the parent', () => {
   it('a parent has no extends, and only its own ops', () => {
-    const s = svc(`
+    const s = extract(`
       @T = *(x: Integer) { @a = () -> v: x as Integer }
       @U = @T ^ *(y: Integer) { super(x: y) }
-    `);
-    expect(s[':T']).toEqual({ public: { $new: $new([{ x: 'Integer' }], 'T') }, instance: { public: { a: v } } });
+    `).interface.service;
+    expect(s[':T']).toEqual({ public: { $new: [{ args: [{ x: 'Integer' }], re: [':T'], writes: false }] }, instance: { public: { a: v } } });
   });
 });
 
 describe('subclass interface — private parent', () => {
   // A private parent has no node of its own, so a public class states what it
   // inherits from one in place.
-  const doc = svc(`
+  const doc = extract(`
     @G = *{ @g = { return 1 } }
     T = *(x: Integer) {
       @a = { return 'text' }
@@ -135,12 +133,12 @@ describe('subclass interface — private parent', () => {
     @V = P ^ *(z: Integer) { super(p: z) }
 
     @go = { return 4 }
-  `);
+  `).interface.service;
   const int = [{ re: ['Integer'], writes: false }];
 
   it('states inherited members in place, with no extends, and only its own params', () => {
     expect(doc[':U']).toEqual({
-      public: { $new: $new([{ y: 'Integer' }], 'U') },
+      public: { $new: [{ args: [{ y: 'Integer' }], re: [':U'], writes: false }] },
       instance: { public: { k: int, a: int, b: int } },
     });
   });
@@ -148,7 +146,7 @@ describe('subclass interface — private parent', () => {
   it('keeps a public ancestor behind the private parent', () => {
     expect(doc[':V']).toEqual({
       extends: [':G'],
-      public: { $new: $new([{ z: 'Integer' }], 'V') },
+      public: { $new: [{ args: [{ z: 'Integer' }], re: [':V'], writes: false }] },
       instance: { public: { p: int, m: int, g: int } },
     });
   });
@@ -161,40 +159,40 @@ describe('subclass interface — private parent', () => {
 
 describe('subclass interface — ^ forms', () => {
   it('a bare pure subclass', () => {
-    const s = svc(`
+    const s = extract(`
       @T = *{ @a = () -> v: 1 as Integer }
       @U = @T^
-    `);
-    expect(s[':U']).toEqual({ extends: [':T'], public: { $new: $new(null, 'U') }, instance: { public: { a: v } } });
+    `).interface.service;
+    expect(s[':U']).toEqual({ extends: [':T'], public: { $new: [{ re: [':U'], writes: false }] }, instance: { public: { a: v } } });
   });
 
   it('two parents with no params', () => {
-    const s = svc(`
+    const s = extract(`
       @A = *{ @ga = () -> v: 1 as Integer }
       @B = *{ @gb = () -> v: 2 as Integer }
       @C = @A ^ @B
-    `);
+    `).interface.service;
     expect(s[':C'].extends).toEqual([':A', ':B']);
   });
 
   it('a name and type after the last ^ is a param, not a wrapped parent', () => {
-    const s = svc(`
+    const s = extract(`
       Box = *{ @g = () -> v: 1 as Integer }
       @A = *{ @ga = () -> v: 1 as Integer }
       @U = @A ^ *(b Box) { super() }
-    `);
+    `).interface.service;
     expect(s[':U'].extends).toEqual([':A']);
-    expect(s[':U'].public.$new).toEqual($new([':~Box'], 'U'));
+    expect(s[':U'].public.$new).toEqual([{ args: [':~Box'], re: [':U'], writes: false }]);
   });
 
   it('a param typed with a public class is a param, not a wrapped parent', () => {
-    const s = svc(`
+    const s = extract(`
       @Box = *{ @g = () -> v: 1 as Integer }
       @A = *{ @ga = () -> v: 1 as Integer }
       @U = @A ^ *(b @Box) { super() }
-    `);
+    `).interface.service;
     expect(s[':U'].extends).toEqual([':A']);
-    expect(s[':U'].public.$new).toEqual($new([':Box'], 'U'));
+    expect(s[':U'].public.$new).toEqual([{ args: [':Box'], re: [':U'], writes: false }]);
   });
 
   it('reads parents and params back', () => {
@@ -242,11 +240,11 @@ describe('class params typed with a public class', () => {
   `;
 
   it('a positional one is one param', () => {
-    expect(svc(script)[':U'].public.$new).toEqual($new([':Box'], 'U'));
+    expect(extract(script).interface.service[':U'].public.$new).toEqual([{ args: [':Box'], re: [':U'], writes: false }]);
   });
 
   it('a named one is one param', () => {
-    expect(svc(script)[':V'].public.$new).toEqual($new([{ b: ':Box' }], 'V'));
+    expect(extract(script).interface.service[':V'].public.$new).toEqual([{ args: [{ b: ':Box' }], re: [':V'], writes: false }]);
   });
 
   it('the actor reaches a positional one', () => expectBehavior(script,
@@ -274,7 +272,7 @@ describe('params need a separator', () => {
   });
 
   it('a newline separates class params', () => {
-    expect(svc('@U = *(\n  a Integer\n  b Integer\n) {}')[':U'].public.$new).toEqual($new(['Integer', 'Integer'], 'U'));
+    expect(extract('@U = *(\n  a Integer\n  b Integer\n) {}').interface.service[':U'].public.$new).toEqual([{ args: ['Integer', 'Integer'], re: [':U'], writes: false }]);
   });
 });
 

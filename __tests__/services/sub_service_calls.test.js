@@ -24,55 +24,53 @@ const DOC = {
   },
 };
 const remotes = [{ path: './svc', service: DOC }];
-const header = 'use Svc = "./svc"\n';
 
-const script = `${header}
-@one = {
-  v Integer = Svc.s.get()
-  return v
-}
+const script = `
+  use Svc = "./svc"
 
-@nested = {
-  v Integer = Svc.s.inner.ping()
-  return v
-}
+  @one = {
+    v Integer = Svc.s.get()
+    return v
+  }
 
-@args = {
-  v Integer = Svc.s.add(2, by: 3)
-  return v
-}
+  @nested = {
+    v Integer = Svc.s.inner.ping()
+    return v
+  }
 
-@silent! = {
-  Svc.s.note...
-  return 1
-}
+  @args = {
+    v Integer = Svc.s.add(2, by: 3)
+    return v
+  }
 
-@bound = {
-  x = Svc.s
-  v Integer = x.get()
-  return v
-}
+  @silent! = {
+    Svc.s.note...
+    return 1
+  }
 
-@boundNested = {
-  x = Svc.s
-  v Integer = x.inner.ping()
-  return v
-}
+  @bound = {
+    x = Svc.s
+    v Integer = x.get()
+    return v
+  }
 
-@top = {
-  v Integer = Svc.top()
-  return v
-}
+  @boundNested = {
+    x = Svc.s
+    v Integer = x.inner.ping()
+    return v
+  }
+
+  @top = {
+    v Integer = Svc.top()
+    return v
+  }
 `;
 
 describe('a call through a sub-service', () => {
-  const run = async (op, ...steps) => {
-    const actor = await createActor(script, { compileOptions: { remotes } });
-    await expectActorBehavior(actor, { input: { id: 'x', op, from: 'c' } }, ...steps);
-  };
-
   it('is a call to the sub-service\'s address', async () => {
-    await run('one',
+    const actor = await createActor(script, { compileOptions: { remotes } });
+    await expectActorBehavior(actor,
+      { input: { id: 'x', op: 'one', from: 'c' } },
       { output: { id: '1', op: 'get', to: './svc:s', from: ':one' } },
       { input: { id: '1', re: [7], ty: ['Integer'], from: './svc:s' } },
       { output: { id: 'x', re: [7], ty: ['Integer'], to: 'c' } },
@@ -80,7 +78,9 @@ describe('a call through a sub-service', () => {
   });
 
   it('nests to any depth', async () => {
-    await run('nested',
+    const actor = await createActor(script, { compileOptions: { remotes } });
+    await expectActorBehavior(actor,
+      { input: { id: 'x', op: 'nested', from: 'c' } },
       { output: { id: '1', op: 'ping', to: './svc:s:inner', from: ':nested' } },
       { input: { id: '1', re: [8], ty: ['Integer'], from: './svc:s:inner' } },
       { output: { id: 'x', re: [8], ty: ['Integer'], to: 'c' } },
@@ -88,7 +88,9 @@ describe('a call through a sub-service', () => {
   });
 
   it('carries its args and their types', async () => {
-    await run('args',
+    const actor = await createActor(script, { compileOptions: { remotes } });
+    await expectActorBehavior(actor,
+      { input: { id: 'x', op: 'args', from: 'c' } },
       { output: { id: '1', op: [[2, { by: 3 }], 'add'], ty: [['Integer', { by: 'Integer' }]], to: './svc:s', from: ':args' } },
       { input: { id: '1', re: [5], ty: ['Integer'], from: './svc:s' } },
       { output: { id: 'x', re: [5], ty: ['Integer'], to: 'c' } },
@@ -96,14 +98,18 @@ describe('a call through a sub-service', () => {
   });
 
   it('a silent one doesn\'t wait', async () => {
-    await run('silent!',
+    const actor = await createActor(script, { compileOptions: { remotes } });
+    await expectActorBehavior(actor,
+      { input: { id: 'x', op: 'silent!', from: 'c' } },
       { output: { id: '1', op: 'note.', to: './svc:s', from: ':silent!' } },
       { output: { id: 'x', re: [1], ty: ['Integer'], to: 'c' } },
     );
   });
 
   it('a dependency\'s own function is still a call to the dependency', async () => {
-    await run('top',
+    const actor = await createActor(script, { compileOptions: { remotes } });
+    await expectActorBehavior(actor,
+      { input: { id: 'x', op: 'top', from: 'c' } },
       { output: { id: '1', op: 'top', to: './svc', from: ':top' } },
       { input: { id: '1', re: [9], ty: ['Integer'], from: './svc' } },
       { output: { id: 'x', re: [9], ty: ['Integer'], to: 'c' } },
@@ -112,13 +118,10 @@ describe('a call through a sub-service', () => {
 });
 
 describe('a local bound to a sub-service', () => {
-  const run = async (op, ...steps) => {
-    const actor = await createActor(script, { compileOptions: { remotes } });
-    await expectActorBehavior(actor, { input: { id: 'x', op, from: 'c' } }, ...steps);
-  };
-
   it('holds its address', async () => {
-    await run('bound',
+    const actor = await createActor(script, { compileOptions: { remotes } });
+    await expectActorBehavior(actor,
+      { input: { id: 'x', op: 'bound', from: 'c' } },
       { output: { id: '1', op: 'get', to: './svc:s', from: ':bound' } },
       { input: { id: '1', re: [7], ty: ['Integer'], from: './svc:s' } },
       { output: { id: 'x', re: [7], ty: ['Integer'], to: 'c' } },
@@ -126,7 +129,9 @@ describe('a local bound to a sub-service', () => {
   });
 
   it('reaches the sub-services under it', async () => {
-    await run('boundNested',
+    const actor = await createActor(script, { compileOptions: { remotes } });
+    await expectActorBehavior(actor,
+      { input: { id: 'x', op: 'boundNested', from: 'c' } },
       { output: { id: '1', op: 'ping', to: './svc:s:inner', from: ':boundNested' } },
       { input: { id: '1', re: [8], ty: ['Integer'], from: './svc:s:inner' } },
       { output: { id: 'x', re: [8], ty: ['Integer'], to: 'c' } },
@@ -135,47 +140,102 @@ describe('a local bound to a sub-service', () => {
 });
 
 describe('a call through a sub-service is checked against the document', () => {
-  const compile = (body) => compileSource(`${header}@go = {\n${body}\n  return 1\n}\n`, { remotes });
-
   it('an unknown sub-service', () => {
-    expect(() => compile('  Svc.nope.get()')).toThrow(/'Svc' has no sub-service 'nope'/);
+    expect(() => compileSource(`
+      use Svc = "./svc"
+      @go = {
+        Svc.nope.get()
+        return 1
+      }
+    `, { remotes })).toThrow(/'Svc' has no sub-service 'nope'/);
   });
 
   it('an unknown member of a sub-service', () => {
-    expect(() => compile('  Svc.s.nope()')).toThrow(/'Svc.s' has no function 'nope'/);
-    expect(() => compile('  Svc.s.inner.nope()')).toThrow(/'Svc.s.inner' has no function 'nope'/);
+    expect(() => compileSource(`
+      use Svc = "./svc"
+      @go = {
+        Svc.s.nope()
+        return 1
+      }
+    `, { remotes })).toThrow(/'Svc.s' has no function 'nope'/);
+    expect(() => compileSource(`
+      use Svc = "./svc"
+      @go = {
+        Svc.s.inner.nope()
+        return 1
+      }
+    `, { remotes })).toThrow(/'Svc.s.inner' has no function 'nope'/);
   });
 
   it('an unknown member through a bound local', () => {
-    expect(() => compile('  x = Svc.s\n  x.nope()')).toThrow(/'Svc.s' has no function 'nope'/);
+    expect(() => compileSource(`
+      use Svc = "./svc"
+      @go = {
+        x = Svc.s
+        x.nope()
+        return 1
+      }
+    `, { remotes })).toThrow(/'Svc.s' has no function 'nope'/);
   });
 
   it('an arity mismatch', () => {
-    expect(() => compile('  Svc.s.get(1)')).toThrow(/'Svc.s.get\(\)' arguments don't match any signature/);
+    expect(() => compileSource(`
+      use Svc = "./svc"
+      @go = {
+        Svc.s.get(1)
+        return 1
+      }
+    `, { remotes })).toThrow(/'Svc.s.get\(\)' arguments don't match any signature/);
   });
 
   it('a type mismatch', () => {
-    expect(() => compile('  Svc.s.add("a", by: 3)')).toThrow(/'Svc.s.add\(\)' arguments don't match any signature: .*positional arg 1: expected Integer, got Text/);
+    expect(() => compileSource(`
+      use Svc = "./svc"
+      @go = {
+        Svc.s.add("a", by: 3)
+        return 1
+      }
+    `, { remotes })).toThrow(/'Svc.s.add\(\)' arguments don't match any signature: .*positional arg 1: expected Integer, got Text/);
   });
 
   it('the result has the type the document gives', () => {
-    expect(() => compile('  v Integer = Svc.s.inner.ping()')).not.toThrow();
-    expect(() => compile('  v Text = Svc.s.inner.ping()')).toThrow(/Integer/);
-    expect(() => compile('  v Text = Svc.s.get()')).toThrow(/Integer/);
+    expect(() => compileSource(`
+      use Svc = "./svc"
+      @go = {
+        v Integer = Svc.s.inner.ping()
+        return 1
+      }
+    `, { remotes })).not.toThrow();
+    expect(() => compileSource(`
+      use Svc = "./svc"
+      @go = {
+        v Text = Svc.s.inner.ping()
+        return 1
+      }
+    `, { remotes })).toThrow(/Integer/);
+    expect(() => compileSource(`
+      use Svc = "./svc"
+      @go = {
+        v Text = Svc.s.get()
+        return 1
+      }
+    `, { remotes })).toThrow(/Integer/);
   });
 });
 
 // In a class, a call on a dependency is made by the file actor; one through a
 // sub-service is too.
 describe('a call through a sub-service from a class', () => {
-  const classScript = `${header}
-@Box = *(seed Integer) {
-  @get = {
-    v Integer = Svc.s.get()
-    return v + seed
-  }
-}
-`;
+  const classScript = `
+    use Svc = "./svc"
+
+    @Box = *(seed Integer) {
+      @get = {
+        v Integer = Svc.s.get()
+        return v + seed
+      }
+    }
+  `;
 
   it('goes to the sub-service\'s address', async () => {
     const actor = await createActor(classScript, { compileOptions: { remotes } });
@@ -189,30 +249,36 @@ describe('a call through a sub-service from a class', () => {
 });
 
 describe('what a call through a sub-service does to its caller', () => {
-  const compile = (source) => compileSource(source, { remotes });
-
   it('a write through one is named for its path', () => {
-    expect(() => compile(`${header}@go = {\n  Svc.s.note...\n  return 1\n}\n`)).toThrow(/'@go' writes \(Svc\.s\.note\.\(…\)\)/);
+    expect(() => compileSource(`
+      use Svc = "./svc"
+      @go = {
+        Svc.s.note...
+        return 1
+      }
+    `, { remotes })).toThrow(/'@go' writes \(Svc\.s\.note\.\(…\)\)/);
   });
 });
 
 // An actor of a class in the document has its own sub-services (`__types.Box.services`):
 // `b.tally.get()` is `@get` to `<b's address> @tally`.
 describe('a call through a sub-service of a class\'s actor', () => {
-  const instScript = `${header}
-box = Svc.Box(5)
+  const instScript = `
+    use Svc = "./svc"
 
-@local = {
-  b = Svc.Box(1)
-  v Integer = b.tally.get()
-  return v
-}
+    box = Svc.Box(5)
 
-@cell = {
-  v Integer = box.tally.get()
-  return v
-}
-`;
+    @local = {
+      b = Svc.Box(1)
+      v Integer = b.tally.get()
+      return v
+    }
+
+    @cell = {
+      v Integer = box.tally.get()
+      return v
+    }
+  `;
 
   it('in a local, goes under the actor\'s address', async () => {
     const actor = await createActor(instScript, {
@@ -249,9 +315,29 @@ box = Svc.Box(5)
   });
 
   it('is checked against the class\'s sub-services', () => {
-    const compile = (body) => compileSource(`${header}@go = {\n  b = Svc.Box(1)\n${body}\n  return 1\n}\n`, { remotes });
-    expect(() => compile('  b.nope.get()')).toThrow(/'b' has no sub-service 'nope'/);
-    expect(() => compile('  b.tally.nope()')).toThrow(/'b.tally' has no function 'nope'/);
-    expect(() => compile('  v Text = b.tally.get()')).toThrow(/Integer/);
+    expect(() => compileSource(`
+      use Svc = "./svc"
+      @go = {
+        b = Svc.Box(1)
+        b.nope.get()
+        return 1
+      }
+    `, { remotes })).toThrow(/'b' has no sub-service 'nope'/);
+    expect(() => compileSource(`
+      use Svc = "./svc"
+      @go = {
+        b = Svc.Box(1)
+        b.tally.nope()
+        return 1
+      }
+    `, { remotes })).toThrow(/'b.tally' has no function 'nope'/);
+    expect(() => compileSource(`
+      use Svc = "./svc"
+      @go = {
+        b = Svc.Box(1)
+        v Text = b.tally.get()
+        return 1
+      }
+    `, { remotes })).toThrow(/Integer/);
   });
 });

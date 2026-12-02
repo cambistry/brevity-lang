@@ -4,8 +4,6 @@ import { compileSource, expectBehavior } from '../helpers.js';
 // A local is bound from its line on; a cell, a function, a class and a `use`
 // binding everywhere in their scope.
 
-const compiles = (src) => expect(() => compileSource(src)).not.toThrow();
-
 describe('an unbound name', () => {
   it('is not defined', () => {
     expect(() => compileSource('@f = () -> Thnig\n')).toThrow("'Thnig' is not defined (line 1)");
@@ -63,26 +61,26 @@ describe('an unbound name whose other form is bound', () => {
 });
 
 describe('a name is bound by', () => {
-  it('a local, from its line on', () => compiles('@f = {\n  x = 2\n  y Integer = x + 1\n  return y\n}\n'));
-  it('a param', () => compiles('@f = (n Integer) -> n + 1\n'));
-  it('a param default, a later param too', () => compiles('@f = (a Integer = b, b Integer = 1) -> a + b\n'));
-  it('a lambda param', () => compiles('@f = {\n  g = (z Integer) -> z + 1\n  return g(1)\n}\n'));
-  it('a local function, in itself', () => compiles('@f = {\n  g = (n Integer) {\n    if n == 0 { return 0 }\n    return g(n - 1)\n  }\n  return g(3)\n}\n'));
-  it('a destructure', () => compiles('@f = (args Object) {\n  a Integer, b Integer = args\n  return a + b\n}\n'));
-  it('a cell of the actor', () => compiles('total *Integer = 4\n@f = () -> total\n'));
-  it('a constant of the actor', () => compiles('limit = 4\n@f = () -> limit\n'));
-  it('a function of the actor, declared below', () => compiles('@f = () -> h()\nh = () -> 1\n'));
-  it('a class', () => compiles('C = *{ @ping = () -> 1 }\n@f = {\n  c = C()\n  return c.ping()\n}\n'));
-  it('a type', () => compiles('type Point(Integer, Integer)\n@f = () -> Point(1, 2)\n'));
-  it('a `use` later in the file', () => compiles('@f = () -> Svc.n()\nuse Svc = "./svc" as { n () -> (Integer) }\n'));
-  it('a dependency destructure', () => compiles('use :n = "./svc" as { n () -> (Integer) }\n@f = () -> n()\n'));
-  it('an enclosing actor\'s cell, from a nested class', () => compiles('total *Integer = 4\nW = *{ @get = { return total } }\n@f = () -> 1\n'));
-  it('an enclosing class\'s cell, from a class inside it', () => compiles('O = *{\n  n *Integer = 1\n  I = *{ @get = { return n } }\n  @f = () -> 1\n}\n@g = () -> 1\n'));
-  it('a builtin namespace', () => compiles('@f = (t Text) -> Text.upper(t)\n'));
-  it('a param that shadows a builtin namespace', () => compiles('@f = (Math Integer) -> Math + 1\n'));
-  it('`self`', () => compiles('@f = () -> self\n'));
-  it('`class`', () => compiles('C = *{ @twin = () -> class() }\n@f = () -> 1\n'));
-  it('`base`', () => compiles('T = *{ h = () -> 1 }\nU = T ^ *{ @g = () -> base::h() }\n@f = () -> 1\n'));
+  it('a local, from its line on', () => expect(() => compileSource('@f = {\n  x = 2\n  y Integer = x + 1\n  return y\n}\n')).not.toThrow());
+  it('a param', () => expect(() => compileSource('@f = (n Integer) -> n + 1\n')).not.toThrow());
+  it('a param default, a later param too', () => expect(() => compileSource('@f = (a Integer = b, b Integer = 1) -> a + b\n')).not.toThrow());
+  it('a lambda param', () => expect(() => compileSource('@f = {\n  g = (z Integer) -> z + 1\n  return g(1)\n}\n')).not.toThrow());
+  it('a local function, in itself', () => expect(() => compileSource('@f = {\n  g = (n Integer) {\n    if n == 0 { return 0 }\n    return g(n - 1)\n  }\n  return g(3)\n}\n')).not.toThrow());
+  it('a destructure', () => expect(() => compileSource('@f = (args Object) {\n  a Integer, b Integer = args\n  return a + b\n}\n')).not.toThrow());
+  it('a cell of the actor', () => expect(() => compileSource('total *Integer = 4\n@f = () -> total\n')).not.toThrow());
+  it('a constant of the actor', () => expect(() => compileSource('limit = 4\n@f = () -> limit\n')).not.toThrow());
+  it('a function of the actor, declared below', () => expect(() => compileSource('@f = () -> h()\nh = () -> 1\n')).not.toThrow());
+  it('a class', () => expect(() => compileSource('C = *{ @ping = () -> 1 }\n@f = {\n  c = C()\n  return c.ping()\n}\n')).not.toThrow());
+  it('a type', () => expect(() => compileSource('type Point(Integer, Integer)\n@f = () -> Point(1, 2)\n')).not.toThrow());
+  it('a `use` later in the file', () => expect(() => compileSource('@f = () -> Svc.n()\nuse Svc = "./svc" as { n () -> (Integer) }\n')).not.toThrow());
+  it('a dependency destructure', () => expect(() => compileSource('use :n = "./svc" as { n () -> (Integer) }\n@f = () -> n()\n')).not.toThrow());
+  it('an enclosing actor\'s cell, from a nested class', () => expect(() => compileSource('total *Integer = 4\nW = *{ @get = { return total } }\n@f = () -> 1\n')).not.toThrow());
+  it('an enclosing class\'s cell, from a class inside it', () => expect(() => compileSource('O = *{\n  n *Integer = 1\n  I = *{ @get = { return n } }\n  @f = () -> 1\n}\n@g = () -> 1\n')).not.toThrow());
+  it('a builtin namespace', () => expect(() => compileSource('@f = (t Text) -> Text.upper(t)\n')).not.toThrow());
+  it('a param that shadows a builtin namespace', () => expect(() => compileSource('@f = (Math Integer) -> Math + 1\n')).not.toThrow());
+  it('`self`', () => expect(() => compileSource('@f = () -> self\n')).not.toThrow());
+  it('`class`', () => expect(() => compileSource('C = *{ @twin = () -> class() }\n@f = () -> 1\n')).not.toThrow());
+  it('`base`', () => expect(() => compileSource('T = *{ h = () -> 1 }\nU = T ^ *{ @g = () -> base::h() }\n@f = () -> 1\n')).not.toThrow());
 });
 
 describe('a cell is bound before its line', () => {

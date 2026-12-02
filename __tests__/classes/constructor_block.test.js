@@ -7,67 +7,203 @@ import { expectBehavior, compileSource, createActor } from '../helpers.js';
 // when this body declares it, above or below, since it can't be declared twice.
 // ═══════════════════════════════════════════════════════════════════════════════
 
+// The constructor blocks of a file and its classes, no dependency.
+const script = `
+  a *Integer = 0
+  b *Integer = 0
+  d *Integer = 0
+  f *Integer = 0
+  early!()
+  @reg! = (i Integer) { a <- i }
+  #mark! = { b <- 5 }
+  bump! = { d <- 7 }
+  @seed = { return 9 }
+  @reg!(3)
+  #mark!()
+  bump!()
+  e = @seed()
+  early! = { f <- 8 }
+
+  Adder = *{
+    n *Integer = 0
+    @add! = (i Integer) { n <- n + i }
+    @add!(2)
+    @add!(4)
+    @get = { return n }
+  }
+
+  @fileCalls = { return (a, b, d, e, f) }
+
+  @childCalls = {
+    c = Adder()
+    v = c.get()
+    return v
+  }
+
+  count *Integer = 1
+  @p *Integer = 0
+  count <- count + 1
+  @p <- 4
+  chained *Integer = 0
+  chained <- 1 <- 2
+
+  Tens = *{
+    n *Integer = 1
+    n <- n + 10
+    @get = { return n }
+  }
+
+  @fileWrites = { return (count, @p, chained) }
+
+  @childWrites = {
+    c = Tens()
+    v Integer = c.get()
+    return v
+  }
+
+  @C = *(k Integer) {
+    n *Integer = 0
+    if k > 0 {
+      n <- k * 2
+    } else {
+      n <- 1
+    }
+    @n = () -> n
+  }
+  flag *Boolean = true
+  m *Integer = 0
+  if flag {
+    m <- 7
+  }
+  @m = () -> m
+
+  Box = *{
+    n *Integer = 1
+    n <- n + 4
+    @get = () -> n
+  }
+  @loop = {
+    i *Integer = 0
+    repeat while Box().get() > i { i <- i + 1 }
+    return i
+  }
+`;
+
+// Classes calling dependencies of their file.
+const deps = `
+  use Svc = "./svc" as {
+    note. () => .
+    ping! () => self
+    Thing *() -> { poke! () => self }
+  }
+  use One = "svc" as { one () -> (Integer) }
+
+  M! = *{
+    Svc.note...
+    @get = { return 1 }
+  }
+
+  P = *{
+    @get! = {
+      Svc.ping!()
+      return 2
+    }
+  }
+
+  @made! = {
+    w = M!()
+    n Integer = w.get()
+    return n
+  }
+
+  @called! = {
+    p = P()
+    n Integer = p.get!()
+    return n
+  }
+
+  @both! = {
+    Svc.ping!()
+    p = P()
+    n Integer = p.get!()
+    return n
+  }
+
+  W = *{
+    @go! = {
+      Svc.ping!()
+      t = Svc.Thing()
+      t.poke!()
+      return 2
+    }
+  }
+  @run! = {
+    w = W()
+    n Integer = w.go!()
+    return n
+  }
+
+  R = *{
+    n Integer = One.one()
+    @get = () -> n
+  }
+  @make = {
+    w = R()
+    k Integer = w.get()
+    return k
+  }
+`;
+
 describe('a self-call in a constructor block — validation', () => {
   it('parses in a file body and in a class body', () => {
-    expect(() => compileSource('a *Integer = 0\n@reg! = (i Integer) { a <- i }\n@reg!(1)\n@go = { return a }\n')).not.toThrow();
-    expect(() => compileSource('C = *{\n  a *Integer = 0\n  @reg! = (i Integer) { a <- i }\n  @reg!(1)\n}\n@go = { return 1 }\n')).not.toThrow();
+    expect(() => compileSource(`
+      a *Integer = 0
+      @reg! = (i Integer) { a <- i }
+      @reg!(1)
+      @go = { return a }
+    `)).not.toThrow();
+    expect(() => compileSource(`
+      C = *{
+        a *Integer = 0
+        @reg! = (i Integer) { a <- i }
+        @reg!(1)
+      }
+      @go = { return 1 }
+    `)).not.toThrow();
   });
 
   it('a bare name declared above is a call, and the declarations after it stay', () => {
-    const { interface: doc } = compileSource('b *Integer = 0\nmark! = { b <- 5 }\nmark!()\n@go = { return b }\n');
+    const { interface: doc } = compileSource(`
+      b *Integer = 0
+      mark! = { b <- 5 }
+      mark!()
+      @go = { return b }
+    `);
     expect(Object.keys(doc.service.public)).toEqual(['go']);
   });
 
   it('so is a bare name declared below', () => {
-    const { interface: doc } = compileSource('b *Integer = 0\nmark!()\nmark! = { b <- 5 }\n@go = { return b }\n');
+    const { interface: doc } = compileSource(`
+      b *Integer = 0
+      mark!()
+      mark! = { b <- 5 }
+      @go = { return b }
+    `);
     expect(Object.keys(doc.service.public)).toEqual(['go']);
   });
 });
 
 describe('a self-call in a constructor block', () => {
-  const script = `
-    a *Integer = 0
-    b *Integer = 0
-    d *Integer = 0
-    f *Integer = 0
-    early!()
-    @reg! = (i Integer) { a <- i }
-    #mark! = { b <- 5 }
-    bump! = { d <- 7 }
-    @seed = { return 9 }
-    @reg!(3)
-    #mark!()
-    bump!()
-    e = @seed()
-    early! = { f <- 8 }
-
-    C = *{
-      n *Integer = 0
-      @add! = (i Integer) { n <- n + i }
-      @add!(2)
-      @add!(4)
-      @get = { return n }
-    }
-
-    @file = { return (a, b, d, e, f) }
-
-    @child = {
-      c = C()
-      v = c.get()
-      return v
-    }
-  `;
-
   it('runs in the file\'s constructor', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'file', from: 'c' } },
+      { input: { id: '1', op: 'fileCalls', from: 'c' } },
       { output: { id: '1', re: [3, 5, 7, 9, 8], 'ty': ['Integer', 'Integer', 'Integer', 'Integer', 'Integer'], to: 'c' } },
     );
   });
 
   it('runs in a class\'s constructor, in order', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'child', from: 'c' } },
+      { input: { id: '1', op: 'childCalls', from: 'c' } },
       { output: { id: '1', re: [6], 'ty': ['Integer'], to: 'c' } },
     );
   });
@@ -75,89 +211,32 @@ describe('a self-call in a constructor block', () => {
 
 describe('a write in a constructor block — validation', () => {
   it('needs a cell', () => {
-    expect(() => compileSource('x <- 1\n@go = { return 1 }\n')).toThrow(/Cannot set 'x'/);
+    expect(() => compileSource(`
+      x <- 1
+      @go = { return 1 }
+    `)).toThrow(/Cannot set 'x'/);
   });
 });
 
 describe('a write in a constructor block', () => {
-  const script = `
-    count *Integer = 1
-    @p *Integer = 0
-    count <- count + 1
-    @p <- 4
-    chained *Integer = 0
-    chained <- 1 <- 2
-
-    C = *{
-      n *Integer = 1
-      n <- n + 10
-      @get = { return n }
-    }
-
-    @file = { return (count, @p, chained) }
-
-    @child = {
-      c = C()
-      v Integer = c.get()
-      return v
-    }
-  `;
-
   it('runs in the file\'s constructor', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'file', from: 'c' } },
+      { input: { id: '1', op: 'fileWrites', from: 'c' } },
       { output: { id: '1', re: [2, 4, 2], 'ty': ['Integer', 'Integer', 'Integer'], to: 'c' } },
     );
   });
 
   it('runs in a class\'s constructor', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'child', from: 'c' } },
+      { input: { id: '1', op: 'childWrites', from: 'c' } },
       { output: { id: '1', re: [11], 'ty': ['Integer'], to: 'c' } },
     );
   });
 });
 
 describe('a class calling its file\'s dependency', () => {
-  const script = `
-    use Svc = "./svc" as {
-      note. () => .
-      ping! () => self
-    }
-    W! = *{
-      Svc.note...
-      @get = { return 1 }
-    }
-
-    P = *{
-      @get! = {
-        Svc.ping!()
-        return 2
-      }
-    }
-
-    @made! = {
-      w = W!()
-      n Integer = w.get()
-      return n
-    }
-
-    @called! = {
-      p = P()
-      n Integer = p.get!()
-      return n
-    }
-
-    @both! = {
-      Svc.ping!()
-      p = P()
-      n Integer = p.get!()
-      return n
-    }
-  `;
-
   it('is made by its file actor', async () => {
-    await expectBehavior(script,
+    await expectBehavior(deps,
       { input: { id: '1', op: 'made!', from: 'c' } },
       { output: expect.objectContaining({ op: 'note.', to: './svc' }) },
       { output: { id: '1', re: [1], 'ty': ['Integer'], to: 'c' } },
@@ -168,7 +247,7 @@ describe('a class calling its file\'s dependency', () => {
   // to that address (notes/from-names-the-sending-scope-2026-11-29.md). The caller's
   // reply waits for Svc's.
   it('gets its reply back at its function\'s address', async () => {
-    await expectBehavior(script,
+    await expectBehavior(deps,
       { input: { id: '1', op: 'called!', from: 'c' } },
       { output: { id: '1', op: 'ping!', to: './svc', from: ':~P:1:get!' } },
       { input: { id: '1', re: ['#<Svc>'], to: ':~P:1:get!', from: './svc' } },
@@ -179,7 +258,7 @@ describe('a class calling its file\'s dependency', () => {
   // Its ids are its own: one the file actor has used is no matter, since its address
   // tells the two apart.
   it('goes out under an id of its own, beside the file actor\'s', async () => {
-    await expectBehavior(script,
+    await expectBehavior(deps,
       { input: { id: '1', op: 'both!', from: 'c' } },
       { output: { id: '1', op: 'ping!', to: './svc', from: ':both!' } },
       { input: { id: '1', re: ['#<Svc>'], to: ':both!', from: './svc' } },
@@ -191,28 +270,8 @@ describe('a class calling its file\'s dependency', () => {
 });
 
 describe('a class using an actor it got from a dependency', () => {
-  const script = `
-    use Svc = "./svc" as {
-      ping! () => self
-      Thing *() -> { poke! () => self }
-    }
-    W = *{
-      @go! = {
-        Svc.ping!()
-        t = Svc.Thing()
-        t.poke!()
-        return 2
-      }
-    }
-    @run! = {
-      w = W()
-      n Integer = w.go!()
-      return n
-    }
-  `;
-
   it('constructs it and calls it, from its function', async () => {
-    await expectBehavior(script,
+    await expectBehavior(deps,
       { input: { id: '1', op: 'run!', from: 'c' } },
       { output: { id: '1', op: 'ping!', to: './svc', from: ':~W:1:go!' } },
       { input: { id: '1', re: ['#<Svc>'], to: ':~W:1:go!', from: './svc' } },
@@ -226,24 +285,6 @@ describe('a class using an actor it got from a dependency', () => {
 });
 
 describe('an if statement in a constructor block', () => {
-  const script = `
-    @C = *(k Integer) {
-      n *Integer = 0
-      if k > 0 {
-        n <- k * 2
-      } else {
-        n <- 1
-      }
-      @n = () -> n
-    }
-    flag *Boolean = true
-    m *Integer = 0
-    if flag {
-      m <- 7
-    }
-    @m = () -> m
-  `;
-
   it('runs the branch its condition picks', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: [[3], '$new'], ty: [['Integer']], to: ':C', from: 'c' } },
@@ -268,19 +309,6 @@ describe('an if statement in a constructor block', () => {
 // A call on a new instance in a loop condition makes the instance: its constructor
 // block runs, though the class has no params.
 describe('a call on a new instance in a loop condition', () => {
-  const script = `
-    Box = *{
-      n *Integer = 1
-      n <- n + 4
-      @get = () -> n
-    }
-    @loop = {
-      i *Integer = 0
-      repeat while Box().get() > i { i <- i + 1 }
-      return i
-    }
-  `;
-
   it('runs the class\'s constructor block', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'loop', from: 'c' } },
@@ -293,36 +321,23 @@ describe('a call on a new instance in a loop condition', () => {
 // stored: the reply's one value, its `as` checked. A failed `as` fails the
 // construction: a class's caller gets the failure; the file takes no message after.
 describe('a cell in a class\'s constructor block set from another actor\'s reply', () => {
-  const script = `
-    use Svc = "svc" as { one () -> (Integer) }
-    W = *{
-      n Integer = Svc.one()
-      @get = () -> n
-    }
-    @make = {
-      w = W()
-      k Integer = w.get()
-      return k
-    }
-  `;
-
   it('holds the reply\'s value', async () => {
-    await createActor(script, {
+    await createActor(deps, {
       expects: [
         { input: { id: 'a', op: 'make', from: 'c' } },
-        { output: { id: '1', op: 'one', to: 'svc', from: ':~W:1' } },
-        { input: { id: '1', re: [4], ty: ['Integer'], to: ':~W:1' } },
+        { output: { id: '1', op: 'one', to: 'svc', from: ':~R:1' } },
+        { input: { id: '1', re: [4], ty: ['Integer'], to: ':~R:1' } },
         { output: { id: 'a', re: [4], ty: ['Integer'], to: 'c' } },
       ],
     });
   });
 
   it('fails the construction when the reply isn\'t its type', async () => {
-    await createActor(script, {
+    await createActor(deps, {
       expects: [
         { input: { id: 'a', op: 'make', from: 'c' } },
-        { output: { id: '1', op: 'one', to: 'svc', from: ':~W:1' } },
-        { input: { id: '1', re: ['x'], ty: ['Text'], to: ':~W:1' } },
+        { output: { id: '1', op: 'one', to: 'svc', from: ':~R:1' } },
+        { input: { id: '1', re: ['x'], ty: ['Text'], to: ':~R:1' } },
         { output: { id: 'a', ex: { make: 'error' }, to: 'c' } },
       ],
     });
@@ -330,14 +345,14 @@ describe('a cell in a class\'s constructor block set from another actor\'s reply
 });
 
 describe('a cell in the file\'s constructor block set from another actor\'s reply', () => {
-  const script = `
+  const fileReply = `
     use Svc = "svc" as { one () -> (Integer) }
     n Integer = Svc.one()
     @get = () -> n
   `;
 
   it('holds the reply\'s value', async () => {
-    await createActor(script, {
+    await createActor(fileReply, {
       expects: [
         { output: { id: '1', op: 'one', to: 'svc' } },
         { input: { id: '1', re: [4], ty: ['Integer'] } },
@@ -348,7 +363,7 @@ describe('a cell in the file\'s constructor block set from another actor\'s repl
   });
 
   it('fails the construction when the reply isn\'t its type', async () => {
-    const actor = await createActor(script, {
+    const actor = await createActor(fileReply, {
       expects: [
         { output: { id: '1', op: 'one', to: 'svc' } },
         { input: { id: '1', re: ['x'], ty: ['Text'] } },

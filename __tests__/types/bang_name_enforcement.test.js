@@ -13,32 +13,40 @@ import { compileSource } from '../helpers.js';
 //    the call site is spurious. (This was the hole: the bang was silently
 //    stripped and the call resolved to the no-bang field.)
 describe('bang enforcement — type reference fields', () => {
-  const TYPES = `
-    type Signal(dismiss.: () => ., code: Integer)
-    type Panel(onpress.: (s: Signal) => ., label: Text)
-  `;
 
   it('rejects a spurious bang on a silent reference field', () => {
-    expect(() => compileSource(`${TYPES}
-      @h. = (s: Signal) { s.dismiss! }
+    expect(() => compileSource(`
+      type Signal(dismiss.: () => ., code: Integer)
+      type Panel(onpress.: (s: Signal) => ., label: Text)
+
+            @h. = (s: Signal) { s.dismiss! }
     `)).toThrow(/declared without '!'|invoke it as '\.dismiss'/);
   });
 
   it('accepts the declared (no-bang) form', () => {
-    expect(() => compileSource(`${TYPES}
-      @h. = (s: Signal) { s.dismiss... }
+    expect(() => compileSource(`
+      type Signal(dismiss.: () => ., code: Integer)
+      type Panel(onpress.: (s: Signal) => ., label: Text)
+
+            @h. = (s: Signal) { s.dismiss... }
     `)).not.toThrow();
   });
 
   it('rejects a bang on a value field (a value is not a function)', () => {
-    expect(() => compileSource(`${TYPES}
-      @h. = (s: Signal) { s.code! }
+    expect(() => compileSource(`
+      type Signal(dismiss.: () => ., code: Integer)
+      type Panel(onpress.: (s: Signal) => ., label: Text)
+
+            @h. = (s: Signal) { s.code! }
     `)).toThrow(/is a value, not a function|cannot be invoked with '!'/);
   });
 
   it('rejects a spurious bang on a callback field invoked with args', () => {
-    expect(() => compileSource(`${TYPES}
-      @h. = (sig: Signal) { p = Panel(onpress.: (s) { s.dismiss... }, label: "x"); p.onpress!(sig) }
+    expect(() => compileSource(`
+      type Signal(dismiss.: () => ., code: Integer)
+      type Panel(onpress.: (s: Signal) => ., label: Text)
+
+            @h. = (sig: Signal) { p = Panel(onpress.: (s) { s.dismiss... }, label: "x"); p.onpress!(sig) }
     `)).toThrow(/declared without '!'/);
   });
 });
@@ -54,23 +62,34 @@ describe('bang enforcement — interface methods (bidirectional)', () => {
     types: { ':Signal': [{ 'dismiss.': { '%fn': [{ writes: true }] }, code: 'Integer' }] },
   };
   const remotes = [{ path: 'Widget', service: WIDGET }];
-  const dep = (body) => `use Widget\n${body}`;
 
   it('accepts a no-bang method called without a bang', () => {
-    expect(() => compileSource(dep(`@go. = { Widget.watch(on: (s) { s.dismiss... })... }`), { remotes })).not.toThrow();
+    expect(() => compileSource(`
+      use Widget
+      @go. = { Widget.watch(on: (s) { s.dismiss... })... }
+    `, { remotes })).not.toThrow();
   });
 
   it('rejects a spurious bang on a no-bang method', () => {
-    expect(() => compileSource(dep(`@go. = { Widget.watch!(on: (s) { s.dismiss... })... }`), { remotes }))
+    expect(() => compileSource(`
+      use Widget
+      @go. = { Widget.watch!(on: (s) { s.dismiss... })... }
+    `, { remotes }))
       .toThrow(/has no function 'watch!'/);
   });
 
   it('accepts a bang method called with its bang', () => {
-    expect(() => compileSource(dep(`@go. = { Widget.poke!() }`), { remotes })).not.toThrow();
+    expect(() => compileSource(`
+      use Widget
+      @go. = { Widget.poke!() }
+    `, { remotes })).not.toThrow();
   });
 
   it('rejects a bang method called without its bang (distinct member)', () => {
-    expect(() => compileSource(dep(`@go. = { Widget.poke() }`), { remotes }))
+    expect(() => compileSource(`
+      use Widget
+      @go. = { Widget.poke() }
+    `, { remotes }))
       .toThrow(/has no function 'poke'/);
   });
 });

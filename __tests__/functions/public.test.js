@@ -83,14 +83,24 @@ describe('f, @f and #f are different functions', () => {
     @inPlacePublic = { return @f() }
   `;
 
-  const reads = (op, value) => expectBehavior(script,
-    { input: { id: '1', op, from: 'c' } },
-    { output: { id: '1', re: [value], 'ty': ['Text'], to: 'c' } },
-  );
-
-  it('f() calls f', () => reads('callsPrivate', 'private'));
-  it('@f() calls @f', () => reads('callsPublic', 'public'));
-  it('#f() calls #f', () => reads('callsHash', 'hash'));
+  it('f() calls f', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'callsPrivate', from: 'c' } },
+      { output: { id: '1', re: ['private'], 'ty': ['Text'], to: 'c' } },
+    );
+  });
+  it('@f() calls @f', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'callsPublic', from: 'c' } },
+      { output: { id: '1', re: ['public'], 'ty': ['Text'], to: 'c' } },
+    );
+  });
+  it('#f() calls #f', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'callsHash', from: 'c' } },
+      { output: { id: '1', re: ['hash'], 'ty': ['Text'], to: 'c' } },
+    );
+  });
 
   it('f() in place calls f', async () => {
     await expectBehavior(script,
@@ -120,7 +130,12 @@ describe('f, @f and #f are different functions', () => {
     );
   });
 
-  it('outside, @f answers', () => reads('f', 'public'));
+  it('outside, @f answers', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'f', from: 'c' } },
+      { output: { id: '1', re: ['public'], 'ty': ['Text'], to: 'c' } },
+    );
+  });
 
   // On the wire, a protected label takes a leading `~`: f is op `~f`.
   it('outside, f (op ~f) doesn\'t answer', async () => {

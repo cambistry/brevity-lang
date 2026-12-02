@@ -9,78 +9,79 @@ import { extract } from '../../index.js';
 // writes `()` (notes/clause-lists-2026-11-25.md, "Arrow params").
 // ═══════════════════════════════════════════════════════════════════════════════
 
-const ast = (src) => JSON.stringify(extract(src).ast);
-
 describe('optional arrow — same AST as the arrowless form', () => {
   it('private function with params', () => {
-    expect(ast('f = (a Integer) -> { a + 1 }\n')).toBe(ast('f = (a Integer) { a + 1 }\n'));
+    expect(JSON.stringify(extract('f = (a Integer) -> { a + 1 }\n').ast)).toBe(JSON.stringify(extract('f = (a Integer) { a + 1 }\n').ast));
   });
 
   it('private function without params', () => {
-    expect(ast('f = () -> { 5 }\n')).toBe(ast('f = { 5 }\n'));
+    expect(JSON.stringify(extract('f = () -> { 5 }\n').ast)).toBe(JSON.stringify(extract('f = { 5 }\n').ast));
   });
 
   it('explicitly private (#) function', () => {
-    expect(ast('#f = (a Integer) -> { a * 2 }\n')).toBe(ast('#f = (a Integer) { a * 2 }\n'));
+    expect(JSON.stringify(extract('#f = (a Integer) -> { a * 2 }\n').ast)).toBe(JSON.stringify(extract('#f = (a Integer) { a * 2 }\n').ast));
   });
 
   it('public handler with params', () => {
-    expect(ast('@g = (a: Integer) -> { return a + 1 }\n')).toBe(ast('@g = (a: Integer) { return a + 1 }\n'));
+    expect(JSON.stringify(extract('@g = (a: Integer) -> { return a + 1 }\n').ast)).toBe(JSON.stringify(extract('@g = (a: Integer) { return a + 1 }\n').ast));
   });
 
   it('public handler without params', () => {
-    expect(ast('@g = () -> { return 1 }\n')).toBe(ast('@g = { return 1 }\n'));
+    expect(JSON.stringify(extract('@g = () -> { return 1 }\n').ast)).toBe(JSON.stringify(extract('@g = { return 1 }\n').ast));
   });
 
   it('set handler', () => {
-    expect(ast('v *Integer = 0\nset = (n Integer) -> { v <- n }\n'))
-      .toBe(ast('v *Integer = 0\nset = (n Integer) { v <- n }\n'));
+    expect(JSON.stringify(extract('v *Integer = 0\nset = (n Integer) -> { v <- n }\n').ast))
+      .toBe(JSON.stringify(extract('v *Integer = 0\nset = (n Integer) { v <- n }\n').ast));
   });
 
   it('class with params', () => {
-    expect(ast('C = *(a Integer) -> { @get = () -> a }\n')).toBe(ast('C = *(a Integer) { @get = () -> a }\n'));
+    expect(JSON.stringify(extract('C = *(a Integer) -> { @get = () -> a }\n').ast)).toBe(JSON.stringify(extract('C = *(a Integer) { @get = () -> a }\n').ast));
   });
 
   it('class without params', () => {
-    expect(ast('C = *() -> { @get = () -> 1 }\n')).toBe(ast('C = *{ @get = () -> 1 }\n'));
+    expect(JSON.stringify(extract('C = *() -> { @get = () -> 1 }\n').ast)).toBe(JSON.stringify(extract('C = *{ @get = () -> 1 }\n').ast));
   });
 
   it('public class', () => {
-    expect(ast('@C = *(a Integer) -> { @get = () -> a }\n')).toBe(ast('@C = *(a Integer) { @get = () -> a }\n'));
+    expect(JSON.stringify(extract('@C = *(a Integer) -> { @get = () -> a }\n').ast)).toBe(JSON.stringify(extract('@C = *(a Integer) { @get = () -> a }\n').ast));
   });
 });
 
 describe('optional arrow — compiles and runs', () => {
+  const script = `
+    Box = *(value Integer) -> {
+      @get = () -> result: value
+    }
+
+    @local
+      =
+      fn = (a) -> { a + 1 }
+      result Integer = fn(5)
+      return :result
+
+    @add = (a: Integer, b: Integer) -> { return sum: a + b }
+
+    @construct = { b = Box(7); :result = b.get(); return :result as Integer }
+  `;
+
   it('local function with arrow-brace body is callable', async () => {
-    await expectBehavior(`
-      @test
-        =
-        fn = (a) -> { a + 1 }
-        result Integer = fn(5)
-        return :result
-    `,
-      { input: { id: '1', op: 'test', from: 'c' } },
+    await expectBehavior(script,
+      { input: { id: '1', op: 'local', from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 6 }], to: 'c' } },
     );
   });
 
   it('public handler with arrow-brace body replies', async () => {
-    await expectBehavior(`
-      @add = (a: Integer, b: Integer) -> { return sum: a + b }
-    `,
+    await expectBehavior(script,
       { input: { id: '1', op: [[{ a: 3, b: 4 }], 'add'], 'ty': [[{ a: 'Integer', b: 'Integer' }]], from: 'c' } },
       { output: { id: '1', 'ty': [{ sum: 'Integer' }], re: [{ sum: 7 }], to: 'c' } },
     );
   });
 
   it('class with arrow-brace body constructs', async () => {
-    await expectBehavior(`
-      Box = *(value Integer) -> {
-        @get = () -> result: value
-      }
-      @test = { b = Box(7); :result = b.get(); return :result as Integer }
-    `,
-      { input: { id: '1', op: 'test', from: 'c' } },
+    await expectBehavior(script,
+      { input: { id: '1', op: 'construct', from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 7 }], to: 'c' } },
     );
   });
@@ -187,20 +188,19 @@ describe('several bare params', () => {
   });
 
   it('a line of its own in a multi-line list is one function', () => {
-    const list = (src) => JSON.stringify(extract(src).ast.actors[0].functions[0].body[0].value, (k, v) => (k === 'loc' ? undefined : v));
-    expect(list(`
+    expect(JSON.stringify(extract(`
       @g = () {
         fs = [
           a, b -> a + b
         ]
         return 1
       }
-    `)).toBe(list(`
+    `).ast.actors[0].functions[0].body[0].value, (k, v) => (k === 'loc' ? undefined : v))).toBe(JSON.stringify(extract(`
       @g = () {
         fs = [(a, b) -> a + b]
         return 1
       }
-    `));
+    `).ast.actors[0].functions[0].body[0].value, (k, v) => (k === 'loc' ? undefined : v)));
   });
 
   it('takes no types', () => {

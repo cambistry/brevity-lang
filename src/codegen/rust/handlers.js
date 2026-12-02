@@ -366,7 +366,7 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
   if (name && name.startsWith('new@')) {
     const selector = name.slice('new@'.length);
     lines.push(`                let _addr = format!("${quoteToken(selector)}:{}", bv_inst_id(&${rustSsaResolve('_inst')}));`);
-    lines.push(`                self.published_instances.insert(_addr.clone());`);
+    lines.push(`                self.bv_published.insert(_addr.clone());`);
     lines.push(`                self.lift_of.insert(${rustSsaResolve('_inst')}.as_str().unwrap_or("").to_string(), _addr.clone());`);
     if (G.ctx.publicSingletons) lines.push(`                self.bv_publish_under(&_addr, ${rustSsaResolve('_inst')}.as_str().unwrap_or(""));`);
     const label = JSON.stringify(quoteToken(selector));
@@ -377,7 +377,7 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
   // new: the file's own class (it declares `new`): its actor is `N` under us, of class `:`.
   if (name === 'new') {
     lines.push(`                let _addr = format!("{}", bv_inst_id(&${rustSsaResolve('_inst')}));`);
-    lines.push(`                self.published_instances.insert(_addr.clone());`);
+    lines.push(`                self.bv_published.insert(_addr.clone());`);
     lines.push(`                self.lift_of.insert(${rustSsaResolve('_inst')}.as_str().unwrap_or("").to_string(), _addr.clone());`);
     lines.push(`                self.singleton_at.insert(_addr.clone(), ${rustSsaResolve('_inst')}.as_str().unwrap_or("").to_string());`);
     lines.push(`                re = Some(Value::String(format!("#<:{}>", _addr)));`);
@@ -1197,7 +1197,7 @@ function genRustChildMethods(allActors) {
   const childActors = allActors.filter(a => a.name && G.ctx.actorInfo.has(a.name));
   if (childActors.length === 0) return '';
   const savedStateVarNames = G.ctx.stateVarNames;
-  let savedDecls = G.ctx.stateVarDecls;
+  const savedDecls = G.ctx.stateVarDecls;
   const savedRemoteInstanceVars = G.ctx.remoteInstanceVars;
   const savedChildStatePrefix = G.ctx.childStatePrefix;
   const parts = [];
@@ -1245,7 +1245,7 @@ function genRustChildMethods(allActors) {
       ...childParams.map(p => p.name),
       ...childCoercions.map(s => s.name),
     ]);
-    savedDecls = G.ctx.stateVarDecls;
+    // Each child's own (the file's are saved once, before the loop, and restored after it).
     G.ctx.stateVarDecls = [
       ...childStateDecls,
       ...childParams.map(p => ({ name: p.name, typeNameEnc: orAny(envTypeOf(p)) })),
@@ -1337,7 +1337,7 @@ ${mergedActor.isPublic || mergedActor.remoteLayers?.length ? `
         let _pending = self.bv_file_state().remove("__pending_layer");
         if ${mergedActor.remoteLayers?.length ? 'true' : '_pending.is_some()'} {
             let _addr = format!("${quoteToken(mergedActor.selector ?? '')}:{}", instance_id);
-            self.published_instances.insert(_addr.clone());
+            self.bv_published.insert(_addr.clone());
             self.lift_of.insert(format!("${lc}/{}", instance_id), _addr.clone());
             incoming.insert("__self_at".to_string(), json!(format!(":{}", _addr)));
             // A layer is its builder's alone: no one else reaches it.

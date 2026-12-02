@@ -12,11 +12,13 @@ import { documentShape } from '../../src/service_doc.js';
 //   cell *Type                            ref cell
 //   name Type                             read-only field
 
-const compileSrc = (src, opts = {}) => compile(extract(src).ast, opts);
-
 describe('service document — entry forms', () => {
   it('function: name (params) -> (returns)', () => {
-    const p = parseInterface('{\n  add (a: Integer, b: Integer) -> (sum: Integer)\n}');
+    const p = parseInterface(`
+      {
+        add (a: Integer, b: Integer) -> (sum: Integer)
+      }
+    `);
     expect(p.add).toEqual([{
       params: [
         { name: 'a', type: 'Integer', positional: false },
@@ -33,13 +35,24 @@ describe('service document — entry forms', () => {
   });
 
   it('the -> before a return is optional on input', () => {
-    const withArrow = parseInterface('{ f (Integer) -> (Text)\n  g. () => . }');
-    const without = parseInterface('{ f (Integer) (Text)\n  g. () . }');
+    const withArrow = parseInterface(`
+      { f (Integer) -> (Text)
+        g. () => . }
+    `);
+    const without = parseInterface(`
+      { f (Integer) (Text)
+        g. () . }
+    `);
     expect(without).toEqual(withArrow);
   });
 
   it('overloads: one line per overload, repeating the name', () => {
-    const p = parseInterface('{\n  clone () -> (Node)\n  clone (deep: Boolean) -> (Node)\n}');
+    const p = parseInterface(`
+      {
+        clone () -> (Node)
+        clone (deep: Boolean) -> (Node)
+      }
+    `);
     expect(p.clone).toHaveLength(2);
     expect(p.clone[1].params).toEqual([{ name: 'deep', type: 'Boolean', positional: false }]);
   });
@@ -86,7 +99,10 @@ describe('service document — entry forms', () => {
   });
 
   it('read-only cell: name &Type — readable, not settable', () => {
-    const p = parseInterface('{ count &Integer\n  names &List[Text] }');
+    const p = parseInterface(`
+      { count &Integer
+        names &List[Text] }
+    `);
     expect(p.__fields).toEqual({
       count: { type: 'Integer', cell: true, readOnly: true },
       names: { type: 'List[Text]', cell: true, readOnly: true },
@@ -95,7 +111,11 @@ describe('service document — entry forms', () => {
   });
 
   it('prop: name Type — an attribute, not a cell', () => {
-    const p = parseInterface('{ count Integer\n  names List[Text]\n  parent Node | null }');
+    const p = parseInterface(`
+      { count Integer
+        names List[Text]
+        parent Node | null }
+    `);
     expect(p.__fields).toEqual({
       count: { type: 'Integer', cell: false, readOnly: true },
       names: { type: 'List[Text]', cell: false, readOnly: true },
@@ -110,7 +130,14 @@ describe('service document — entry forms', () => {
   });
 
   it('fields inside a constructor: getter, plus setter for a * cell', () => {
-    const p = parseInterface('{ Box *() -> {\n  total Integer\n  seen &Integer\n  slot *Integer\n  set label (Text)\n} }');
+    const p = parseInterface(`
+      { Box *() -> {
+        total Integer
+        seen &Integer
+        slot *Integer
+        set label (Text)
+      } }
+    `);
     expect(p.__types.Box.functions.map(f => f.name)).toEqual(['total', 'seen', 'slot']);
     expect(p.__types.Box.setters).toEqual([{ name: 'slot', type: 'Integer' }, { name: 'label', type: 'Text' }]);
     expect(p.__types.Box.fields).toEqual({
@@ -128,13 +155,21 @@ describe('service document — entry forms', () => {
   });
 
   it('names may end in ? or !', () => {
-    const p = parseInterface('{ empty? () -> (Boolean)\n  clear! () => . }');
+    const p = parseInterface(`
+      { empty? () -> (Boolean)
+        clear! () => . }
+    `);
     expect(p['empty?']).toHaveLength(1);
     expect(p['clear!']).toHaveLength(1);
   });
 
   it('...Parent spread markers are ignored', () => {
-    const p = parseInterface('{ U T ^ *{\n  ...T\n  b () -> (Integer)\n} }');
+    const p = parseInterface(`
+      { U T ^ *{
+        ...T
+        b () -> (Integer)
+      } }
+    `);
     expect(p.__types.U.functions.map(f => f.name)).toEqual(['b']);
   });
 
@@ -153,7 +188,10 @@ describe('service document — invalid forms are rejected', () => {
   });
 
   it('duplicate constructor', () => {
-    expect(() => parseInterface('{ A *() -> {}\n  A *(Integer) -> {} }')).toThrow(/more than once/);
+    expect(() => parseInterface(`
+      { A *() -> {}
+        A *(Integer) -> {} }
+    `)).toThrow(/more than once/);
   });
 
   it('a return that is no return form', () => {
@@ -167,7 +205,9 @@ describe('service document — invalid forms are rejected', () => {
 
 describe('service document — emitted form', () => {
   it('constructor with no members emits -> *{}', () => {
-    const { interface: iface } = extract('@Empty = *(x: Integer) {}\n');
+    const { interface: iface } = extract(`
+      @Empty = *(x: Integer) {}
+    `);
     expect(iface.service).toEqual({
       ':Empty': {
         public: { $new: [{ args: [{ x: 'Integer' }], re: [':Empty'], writes: false }] },
@@ -263,41 +303,72 @@ describe('service document — emitted form', () => {
 });
 
 describe('props and cells — validation', () => {
-  const remote = (iface, body) => compileSrc(`use Remote = "./remote" as ${iface}\n${body}\n`);
-
   it('a prop can be read', () => {
-    expect(() => remote('{ count Integer }', '@go = { n Integer = Remote.count(); return n }')).not.toThrow();
+    expect(() => compile(extract(`
+      use Remote = "./remote" as { count Integer }
+      @go = { n Integer = Remote.count(); return n }
+    `).ast)).not.toThrow();
   });
 
   it('a prop cannot be subscribed to', () => {
-    expect(() => remote('{ count Integer }', '@go. = { sub Remote.count, (v) { . } }'))
+    expect(() => compile(extract(`
+      use Remote = "./remote" as { count Integer }
+      @go. = { sub Remote.count, (v) { . } }
+    `).ast))
       .toThrow(/'Remote.count' is a prop, not an address, so it can't be subscribed to \(a live read-only member is a cell: 'count &Integer'\)/);
   });
 
   it('a prop cannot be set', () => {
-    expect(() => remote('{ count Integer }', '@go. = { Remote.count <- 5 }'))
+    expect(() => compile(extract(`
+      use Remote = "./remote" as { count Integer }
+      @go. = { Remote.count <- 5 }
+    `).ast))
       .toThrow(/'Remote.count' is a prop, not an address, so it can't be set/);
   });
 
   it('a & cell can be read and subscribed to', () => {
-    expect(() => remote('{ count &Integer }', '@go. = { sub Remote.count, (v) { . } }')).not.toThrow();
-    expect(() => remote('{ count &Integer }', '@go = { n Integer = Remote.count(); return n }')).not.toThrow();
+    expect(() => compile(extract(`
+      use Remote = "./remote" as { count &Integer }
+      @go. = { sub Remote.count, (v) { . } }
+    `).ast)).not.toThrow();
+    expect(() => compile(extract(`
+      use Remote = "./remote" as { count &Integer }
+      @go = { n Integer = Remote.count(); return n }
+    `).ast)).not.toThrow();
   });
 
   it('a & cell cannot be set', () => {
-    expect(() => remote('{ count &Integer }', '@go. = { Remote.count <- 5 }'))
+    expect(() => compile(extract(`
+      use Remote = "./remote" as { count &Integer }
+      @go. = { Remote.count <- 5 }
+    `).ast))
       .toThrow(/'Remote.count' is a read-only cell \('count &Integer'\)/);
   });
 
   it('a * cell can be read, subscribed to and set', () => {
-    expect(() => remote('{ count *Integer }', '@go. = { Remote.count <- 5 }')).not.toThrow();
-    expect(() => remote('{ count *Integer }', '@go. = { sub Remote.count, (v) { . } }')).not.toThrow();
-    expect(() => remote('{ count *Integer }', '@go = { n Integer = Remote.count(); return n }')).not.toThrow();
+    expect(() => compile(extract(`
+      use Remote = "./remote" as { count *Integer }
+      @go. = { Remote.count <- 5 }
+    `).ast)).not.toThrow();
+    expect(() => compile(extract(`
+      use Remote = "./remote" as { count *Integer }
+      @go. = { sub Remote.count, (v) { . } }
+    `).ast)).not.toThrow();
+    expect(() => compile(extract(`
+      use Remote = "./remote" as { count *Integer }
+      @go = { n Integer = Remote.count(); return n }
+    `).ast)).not.toThrow();
   });
 
   it('a write-only cell can be set, not subscribed to', () => {
-    expect(() => remote('{ set label (Text) }', '@go. = { Remote.label <- "x" }')).not.toThrow();
-    expect(() => remote('{ set label (Text) }', '@go. = { sub Remote.label, (v) { . } }'))
+    expect(() => compile(extract(`
+      use Remote = "./remote" as { set label (Text) }
+      @go. = { Remote.label <- "x" }
+    `).ast)).not.toThrow();
+    expect(() => compile(extract(`
+      use Remote = "./remote" as { set label (Text) }
+      @go. = { sub Remote.label, (v) { . } }
+    `).ast))
       .toThrow(/'Remote.label' is a write-only cell, so it can't be subscribed to/);
   });
 
@@ -316,42 +387,58 @@ describe('props and cells — validation', () => {
       },
     },
   };
-  const withBox = (body) => compileSrc(`use Shapes::Box\n${body}\n`, {
-    remotes: [{ path: 'Shapes', service: shapes }],
-  });
 
   it('a read-only class field can be read', () => {
-    expect(() => withBox('@go = { b = Box(); n Integer = b.total(); return n }')).not.toThrow();
+    expect(() => compile(extract(`
+      use Shapes::Box
+      @go = { b = Box(); n Integer = b.total(); return n }
+    `).ast, { remotes: [{ path: 'Shapes', service: shapes }], })).not.toThrow();
   });
 
   it('a read-only class field cannot be set', () => {
-    expect(() => withBox('@go. = { b = Box(); b.total <- 5 }'))
+    expect(() => compile(extract(`
+      use Shapes::Box
+      @go. = { b = Box(); b.total <- 5 }
+    `).ast, { remotes: [{ path: 'Shapes', service: shapes }], }))
       .toThrow(/'Box' has no settable field 'total' \(available: label, slot\)/);
   });
 
   it('ref-cell and set-declared class fields can be set', () => {
-    expect(() => withBox('@go. = { b = Box(); b.slot <- 5 }')).not.toThrow();
-    expect(() => withBox('@go. = { b = Box(); b.label <- "x" }')).not.toThrow();
+    expect(() => compile(extract(`
+      use Shapes::Box
+      @go. = { b = Box(); b.slot <- 5 }
+    `).ast, { remotes: [{ path: 'Shapes', service: shapes }], })).not.toThrow();
+    expect(() => compile(extract(`
+      use Shapes::Box
+      @go. = { b = Box(); b.label <- "x" }
+    `).ast, { remotes: [{ path: 'Shapes', service: shapes }], })).not.toThrow();
   });
 });
 
 describe('constructor profiles in source', () => {
   it('header dependency: (Alias) *(params) -> { iface }, arrow optional', () => {
-    for (const arrow of ['-> ', '']) {
-      const { ast } = extract(`use Thing = "./thing" as *(a: Integer) ${arrow}{ get () -> (value: Integer) }\n@go = () -> 1\n`);
-      const dep = ast.dependencies[0];
-      expect(dep.constructorParams).toEqual([expect.objectContaining({ name: 'a', typeEnc: 'Integer' })]);
-      expect(parseInterface(dep.interface).get).toHaveLength(1);
-    }
+    const withArrow = extract(`
+      use Thing = "./thing" as *(a: Integer) -> { get () -> (value: Integer) }
+      @go = () -> 1
+    `).ast.dependencies[0];
+    expect(withArrow.constructorParams).toEqual([expect.objectContaining({ name: 'a', typeEnc: 'Integer' })]);
+    expect(parseInterface(withArrow.interface).get).toHaveLength(1);
+
+    const withoutArrow = extract(`
+      use Thing = "./thing" as *(a: Integer) { get () -> (value: Integer) }
+      @go = () -> 1
+    `).ast.dependencies[0];
+    expect(withoutArrow.constructorParams).toEqual([expect.objectContaining({ name: 'a', typeEnc: 'Integer' })]);
+    expect(parseInterface(withoutArrow.interface).get).toHaveLength(1);
   });
 
   it('header dependency in a whole-file actor { … }', () => {
-    expect(() => compileSrc(`actor {
+    expect(() => compile(extract(`actor {
   use Thing = "./thing" as *(a: Integer) -> { get () -> (value: Integer) }
   t = Thing(a: 1)
   @go = { :value Integer = t.get(); return :value }
 }
-`)).not.toThrow();
+`).ast)).not.toThrow();
   });
 
   it('header dependency: multi-line iface with a nested constructor body', () => {
@@ -372,32 +459,51 @@ describe('constructor profiles in source', () => {
   });
 
   it('coercion: x = Dep as *(params) -> { iface }', () => {
-    expect(() => compileSrc(`use Thing = "./thing"
+    expect(() => compile(extract(`use Thing = "./thing"
 Coerced = Thing as *(a: Integer) -> { get () -> (value: Integer) }
 @go = () -> 1
-`)).not.toThrow();
+`).ast)).not.toThrow();
   });
 
   it('::Name (…) in source is unrecognized syntax', () => {
-    expect(() => extract('::Point (x Integer, y Integer)\n@go = () -> 1\n')).toThrow(/^Unexpected '::' \(line \d+\)$/);
+    expect(() => extract(`
+      ::Point (x Integer, y Integer)
+      @go = () -> 1
+    `)).toThrow(/^Unexpected '::' \(line \d+\)$/);
   });
 
   it('lineal type declaration: type Name then fields', () => {
-    const { ast } = extract('type Point\n  Integer\n  y: Integer\n\n@go = () -> 1\n');
+    const { ast } = extract(`
+      type Point
+        Integer
+        y: Integer
+
+      @go = () -> 1
+    `);
     expect(ast.types[0].fields.map(f => f.name)).toEqual(['0', 'y']);
   });
 });
 
 describe('file-level params — function-typed', () => {
   it('named: cb: (s: Integer) => .', () => {
-    const { ast } = extract('*\n  cb: (s: Integer) => .\n*\n@go. = { cb(s: 1) }\n');
+    const { ast } = extract(`
+      *
+        cb: (s: Integer) => .
+      *
+      @go. = { cb(s: 1) }
+    `);
     expect(ast.dependencies).toEqual([
       { type: 'FileParam', name: 'cb', paramTypeEnc: { '%fn': [{ args: [{ s: 'Integer' }], writes: true }] }, positional: false },
     ]);
   });
 
   it('positional: cb (s: Integer) => .', () => {
-    const { ast } = extract('*\n  cb (s: Integer) => .\n*\n@go. = { cb(s: 1) }\n');
+    const { ast } = extract(`
+      *
+        cb (s: Integer) => .
+      *
+      @go. = { cb(s: 1) }
+    `);
     expect(ast.dependencies).toEqual([
       { type: 'FileParam', name: 'cb', paramTypeEnc: { '%fn': [{ args: [{ s: 'Integer' }], writes: true }] }, positional: true },
     ]);
@@ -406,7 +512,10 @@ describe('file-level params — function-typed', () => {
 
 describe('service document — param and return fields', () => {
   it('a :: qualifier in a positional type is not a label', () => {
-    const p = parseInterface('{ make () -> (Geom::Point)\n  move. (p: Geom::Point) => . }');
+    const p = parseInterface(`
+      { make () -> (Geom::Point)
+        move. (p: Geom::Point) => . }
+    `);
     expect(p.make[0].returns).toEqual([{ name: null, type: 'Geom::Point', positional: true }]);
     expect(p['move.'][0].params).toEqual([{ name: 'p', type: 'Geom::Point', positional: false }]);
   });

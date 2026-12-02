@@ -1,9 +1,11 @@
 import { expectBehavior } from '../helpers.js';
 
-const stmtScript = `
+// One script for every describe but the lineal param declaration.
+const script = `
   x *Integer = 0
   a *Integer = 0
   b *Integer = 0
+  p *Integer = 1; q *Integer = 2
 
   @twoStmt!
     =
@@ -12,11 +14,6 @@ const stmtScript = `
   @threeStmt!
     =
     a <- 1; b <- 2; return a: a, b: b
-`;
-
-const fnBodyScript = `
-  a *Integer = 0
-  b *Integer = 0
 
   @bracedFnBody!
     =
@@ -31,20 +28,10 @@ const fnBodyScript = `
   bump.
     =
     a <- 1;
-`;
-
-const inlineParamScript = `@add; =; n: Integer; m: Integer\n =\n  return sum: n + m\n`;
-
-const refDeclScript = `
-  p *Integer = 1; q *Integer = 2
 
   @refDecl
     =
     return p: p, q: q
-`;
-
-const mixedScript = `
-  a *Integer = 0; b *Integer = 0
 
   @mixedNewlines!
     =
@@ -52,16 +39,18 @@ const mixedScript = `
     b <- 10; return a: a, b: b
 `;
 
+const inlineParamScript = `@add; =; n: Integer; m: Integer\n =\n  return sum: n + m\n`;
+
 describe('semicolon — statement separator', () => {
   it('two statements on one line', async () => {
-    await expectBehavior(stmtScript,
+    await expectBehavior(script,
       { input: { id: '1', op: 'twoStmt!', from: 'c' } },
       { output: expect.objectContaining({ id: '1', re: [42], to: 'c' }) },
     );
   });
 
   it('three statements on one line', async () => {
-    await expectBehavior(stmtScript,
+    await expectBehavior(script,
       { input: { id: '1', op: 'threeStmt!', from: 'c' } },
       { output: expect.objectContaining({ id: '1', re: [{ a: 1, b: 2 }], to: 'c' }) },
     );
@@ -70,14 +59,14 @@ describe('semicolon — statement separator', () => {
 
 describe('semicolon — function body', () => {
   it('braced function body with semicolons', async () => {
-    await expectBehavior(fnBodyScript,
+    await expectBehavior(script,
       { input: { id: '1', op: 'bracedFnBody!', from: 'c' } },
       { output: expect.objectContaining({ id: '1', re: [{ a: 10, b: 11 }], to: 'c' }) },
     );
   });
 
   it('function body with semicolons + launch', async () => {
-    await expectBehavior(fnBodyScript,
+    await expectBehavior(script,
       { input: { id: '1', op: 'launchWhile!', from: 'c' } },
       { output: expect.objectContaining({ id: '1', re: [1], to: 'c' }) },
     );
@@ -95,7 +84,7 @@ describe('semicolon — lineal param declaration', () => {
 
 describe('semicolon — ref declaration', () => {
   it('ref state vars separated by semicolons', async () => {
-    await expectBehavior(refDeclScript,
+    await expectBehavior(script,
       { input: { id: '1', op: 'refDecl', from: 'c' } },
       { output: expect.objectContaining({ id: '1', re: [{ p: 1, q: 2 }], to: 'c' }) },
     );
@@ -104,7 +93,7 @@ describe('semicolon — ref declaration', () => {
 
 describe('semicolon — mixed with newlines', () => {
   it('semicolons and newlines freely mixed', async () => {
-    await expectBehavior(mixedScript,
+    await expectBehavior(script,
       { input: { id: '1', op: 'mixedNewlines!', from: 'c' } },
       { output: expect.objectContaining({ id: '1', re: [{ a: 5, b: 10 }], to: 'c' }) },
     );

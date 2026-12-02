@@ -44,33 +44,54 @@ describe('type dependency — interface extraction', () => {
 // ── Grounded -> types (valid) ─────────────────────────────────────────────
 
 describe('type dependency — grounded -> types', () => {
+  // The two remotes, as one actor.
+  const remotes = `
+    @get
+      =
+      url: Text
+      =
+      return response: "hello" as Text
+
+    @double
+      =
+      n: Integer
+      =
+      return result: n * 2
+  `;
+
+  // Their caller, with explicit types for each.
+  const caller = `
+    use Remote = "Remote" as {
+      get (url: Text) -> (response: Text)
+    }
+    use Math = "Math" as {
+      double (n: Integer) -> (result: Integer)
+    }
+
+    @fetch
+      =
+      url: Text
+      =
+      :response Text = Remote.get(:url)
+      return :response
+
+    @compute
+      =
+      n: Integer
+      =
+      :result Integer = Math.double(:n)
+      return answer: result + 1
+  `;
+
   it('remote replies to get', async () => {
-    const script = `
-      @get
-        =
-        url: Text
-        =
-        return response: "hello" as Text
-    `;
-    await expectBehavior(script,
+    await expectBehavior(remotes,
       { input: { id: 'R1', op: [[{ url: 'http://example.com' }], 'get'], from: 'Caller', 'ty': [[{ url: 'Text' }]] } },
       { output: expect.objectContaining({ id: 'R1', re: [{ response: 'hello' }], to: 'Caller' }) },
     );
   });
 
   it('caller fetches from Remote with explicit types', async () => {
-    const actor = await createActor(`
-      use Remote = "Remote" as {
-        get (url: Text) -> (response: Text)
-      }
-
-      @fetch
-        =
-        url: Text
-        =
-        :response Text = Remote.get(:url)
-        return :response
-    `);
+    const actor = await createActor(caller);
     // Send the request — it will produce an outbound message to Remote
     await actor.sendAsync({ id: '1', op: [[{ url: 'http://example.com' }], 'fetch'], from: 'Tester', 'ty': [[{ url: 'Text' }]] });
     // Simulate Remote's reply
@@ -80,32 +101,14 @@ describe('type dependency — grounded -> types', () => {
   });
 
   it('math actor doubles a number', async () => {
-    const script = `
-      @double
-        =
-        n: Integer
-        =
-        return result: n * 2
-    `;
-    await expectBehavior(script,
+    await expectBehavior(remotes,
       { input: { id: 'M1', op: [[{ n: 5 }], 'double'], from: 'Caller', 'ty': [[{ n: 'Integer' }]] } },
       { output: expect.objectContaining({ id: 'M1', re: [{ result: 10 }], to: 'Caller' }) },
     );
   });
 
   it('caller computes with explicit -> type, intermediate from remote', async () => {
-    const actor = await createActor(`
-      use Math = "Math" as {
-        double (n: Integer) -> (result: Integer)
-      }
-
-      @compute
-        =
-        n: Integer
-        =
-        :result Integer = Math.double(:n)
-        return answer: result + 1
-    `);
+    const actor = await createActor(caller);
     await actor.sendAsync({ id: '1', op: [[{ n: 5 }], 'compute'], from: 'Tester', 'ty': [[{ n: 'Integer' }]] });
     await actor.sendAsync({ id: '1', re: [{ result: 10 }] });
     expect(actor.posts[0]).toEqual(expect.objectContaining({ op: [[{ n: 5 }], 'double'], to: 'Math' }));

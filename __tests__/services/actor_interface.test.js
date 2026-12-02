@@ -451,8 +451,6 @@ describe('class interface — imported type address resolution', () => {
 
 // ── `!` classes and return paths ─────────────────────────────────────────────
 
-const docOf = (source) => extract(source).interface.service;
-
 describe('class interface — a class named with `!`', () => {
   const source = `
     use Svc
@@ -463,7 +461,7 @@ describe('class interface — a class named with `!`', () => {
   `;
 
   it('shows the name callers write, and a writing arrow', () => {
-    expect(docOf(source)).toEqual({
+    expect(extract(source).interface.service).toEqual({
       ':W!': {
         public: { $new: [{ re: [':W!'], writes: true }] },
         instance: { public: { get: [{ re: ['Integer'], writes: false }] } },
@@ -472,13 +470,17 @@ describe('class interface — a class named with `!`', () => {
   });
 
   it('reads back with its name and effect', () => {
-    const W = documentShape(docOf(source)).__types['W!'];
+    const W = documentShape(extract(source).interface.service).__types['W!'];
     expect(W.effect).toBe('write');
     expect(W.functions.map(f => f.name)).toEqual(['get']);
   });
 
   it('a class without `!` stays a read', () => {
-    const doc = docOf('@W = *{\n  @get = { return 1 }\n}\n');
+    const doc = extract(`
+      @W = *{
+        @get = { return 1 }
+      }
+    `).interface.service;
     expect(doc).toEqual({
       ':W': {
         public: { $new: [{ re: [':W'], writes: false }] },
@@ -489,13 +491,22 @@ describe('class interface — a class named with `!`', () => {
   });
 
   it('with no members of its own', () => {
-    const doc = docOf('@E! = *{}\n');
+    const doc = extract(`
+      @E! = *{}
+    `).interface.service;
     expect(doc).toEqual({ ':E!': { public: { $new: [{ re: [':E!'], writes: true }] }, instance: {} } });
     expect(documentShape(doc).__types['E!'].effect).toBe('write');
   });
 
   it('a public subclass names its public `!` superclass', () => {
-    const doc = docOf('@W! = *{\n  @get = { return 1 }\n}\n@S! = @W! ^ *{\n  @h = { return 2 }\n}\n');
+    const doc = extract(`
+      @W! = *{
+        @get = { return 1 }
+      }
+      @S! = @W! ^ *{
+        @h = { return 2 }
+      }
+    `).interface.service;
     expect(doc).toEqual({
       ':W!': {
         public: { $new: [{ re: [':W!'], writes: true }] },
@@ -513,7 +524,14 @@ describe('class interface — a class named with `!`', () => {
   });
 
   it('a private `!` superclass is stated in place', () => {
-    expect(docOf('W! = *{\n  @get = { return 1 }\n}\n@S! = W! ^ *{\n  @h = { return 2 }\n}\n'))
+    expect(extract(`
+      W! = *{
+        @get = { return 1 }
+      }
+      @S! = W! ^ *{
+        @h = { return 2 }
+      }
+    `).interface.service)
       .toEqual({
         ':S!': {
           public: { $new: [{ re: [':S!'], writes: true }] },
@@ -525,93 +543,220 @@ describe('class interface — a class named with `!`', () => {
   });
 
   it('a private one isn\'t documented', () => {
-    expect(docOf('W! = *{\n  @get = { return 1 }\n}\n@go = { return 1 }\n')).toEqual({ public: { go: [{ re: ['Integer'], writes: false }] } });
+    expect(extract(`
+      W! = *{
+        @get = { return 1 }
+      }
+      @go = { return 1 }
+    `).interface.service).toEqual({ public: { go: [{ re: ['Integer'], writes: false }] } });
   });
 
   // A class named with `!` has to write while constructing.
-  const SVC = 'use Svc = "./svc" as {\n  note. () => .\n}\n';
 
   it('the annotation is the class name without `!`', () => {
-    const body = (type) => `${SVC}W! = *{\n  Svc.note...\n  @get = { return 1 }\n}\n@go! = {\n  x ${type} = W!()\n  n Integer = x.get()\n  return n\n}\n`;
-    expect(() => compileSource(body('W'))).not.toThrow();
+    expect(() => compileSource(`
+      use Svc = "./svc" as {
+        note. () => .
+      }
+      W! = *{
+        Svc.note...
+        @get = { return 1 }
+      }
+      @go! = {
+        x W = W!()
+        n Integer = x.get()
+        return n
+      }
+    `)).not.toThrow();
   });
 
   it('the annotation is checked against the class', () => {
-    expect(() => compileSource('W! = *{\n  @get = { return 1 }\n}\n@go! = {\n  x W = W!()\n  n Integer = x.nope()\n  return n\n}\n')).toThrow(/'W' has no method 'nope'/);
+    expect(() => compileSource(`
+      W! = *{
+        @get = { return 1 }
+      }
+      @go! = {
+        x W = W!()
+        n Integer = x.nope()
+        return n
+      }
+    `)).toThrow(/'W' has no method 'nope'/);
   });
 
   it('errors name the class, not an internal identifier', () => {
-    expect(() => compileSource('W! = *{\n  @get = { return 1 }\n}\n@go! = {\n  x = W!()\n  n Integer = x.nope()\n  return n\n}\n')).toThrow(/'W' has no method 'nope'/);
+    expect(() => compileSource(`
+      W! = *{
+        @get = { return 1 }
+      }
+      @go! = {
+        x = W!()
+        n Integer = x.nope()
+        return n
+      }
+    `)).toThrow(/'W' has no method 'nope'/);
   });
 
   it('a type in a doc is the class name without `!`', () => {
-    expect(docOf('W! = *{\n  @get = { return 1 }\n}\n@go = (w W) { return 1 }\n')).toEqual({ public: { go: [{ args: ['W'], re: ['Integer'], writes: false }] } });
+    expect(extract(`
+      W! = *{
+        @get = { return 1 }
+      }
+      @go = (w W) { return 1 }
+    `).interface.service).toEqual({ public: { go: [{ args: ['W'], re: ['Integer'], writes: false }] } });
   });
 
   it('is constructed with its `!`', () => {
-    expect(() => compileSource('W! = *{\n  @get = { return 1 }\n}\n@go = {\n  x = W()\n  return 1\n}\n')).toThrow(/'W' writes while constructing, so call it 'W!'/);
+    expect(() => compileSource(`
+      W! = *{
+        @get = { return 1 }
+      }
+      @go = {
+        x = W()
+        return 1
+      }
+    `)).toThrow(/'W' writes while constructing, so call it 'W!'/);
   });
 
   it('can\'t share a name with a class without one', () => {
-    expect(() => compileSource('W! = *{}\nW = *{}\n@go = { return 1 }\n')).toThrow(/'W' and 'W!' are both declared/);
-    expect(() => compileSource('@W! = *{}\n@W = *{}\n')).toThrow(/'@W' and '@W!' are both declared/);
+    expect(() => compileSource(`
+      W! = *{}
+      W = *{}
+      @go = { return 1 }
+    `)).toThrow(/'W' and 'W!' are both declared/);
+    expect(() => compileSource(`
+      @W! = *{}
+      @W = *{}
+    `)).toThrow(/'@W' and '@W!' are both declared/);
   });
 
   it('is inherited from with its `!`', () => {
-    expect(() => compileSource('W! = *{}\nS! = W ^ *{}\n@go = { return 1 }\n')).toThrow(/'W' is named 'W!'/);
+    expect(() => compileSource(`
+      W! = *{}
+      S! = W ^ *{}
+      @go = { return 1 }
+    `)).toThrow(/'W' is named 'W!'/);
   });
 
   it('passes its effect to a subclass', () => {
-    const W = `${SVC}W! = *{\n  Svc.note...\n}\n`;
-    expect(() => compileSource(`${W}S = W! ^ *{}\n@go = { return 1 }\n`)).toThrow(/Class 'S' inherits from 'W!'.*must be named 'S!'/);
-    expect(() => compileSource(`${W}S! = W! ^ *{}\n@go! = {\n  S!()\n}\n`)).not.toThrow();
+    expect(() => compileSource(`
+      use Svc = "./svc" as {
+        note. () => .
+      }
+      W! = *{
+        Svc.note...
+      }
+      S = W! ^ *{}
+      @go = { return 1 }
+    `)).toThrow(/Class 'S' inherits from 'W!'.*must be named 'S!'/);
+    expect(() => compileSource(`
+      use Svc = "./svc" as {
+        note. () => .
+      }
+      W! = *{
+        Svc.note...
+      }
+      S! = W! ^ *{}
+      @go! = {
+        S!()
+      }
+    `)).not.toThrow();
   });
 
   it('must write while constructing', () => {
-    expect(() => compileSource('W! = *{\n  @get = { return 1 }\n}\n@go = { return 1 }\n')).toThrow(/Class 'W!' never writes while constructing, so it shouldn't be named with '!'/);
+    expect(() => compileSource(`
+      W! = *{
+        @get = { return 1 }
+      }
+      @go = { return 1 }
+    `)).toThrow(/Class 'W!' never writes while constructing, so it shouldn't be named with '!'/);
   });
 
   it('writing its own cells while constructing isn\'t a write', () => {
-    expect(() => compileSource('W! = *{\n  n *Integer = 0\n  n <- 1\n}\n@go = { return 1 }\n')).toThrow(/never writes while constructing/);
+    expect(() => compileSource(`
+      W! = *{
+        n *Integer = 0
+        n <- 1
+      }
+      @go = { return 1 }
+    `)).toThrow(/never writes while constructing/);
   });
 
   it('a subclass may be purer than a foreign parent\'s `!` member', () => {
-    const header = 'use Svc\n';
     const docs = { remotes: [{ path: 'Svc', service: {
       ':Base': {
         public: { $new: [{ re: [':Base'], writes: false }] },
         instance: { public: { 'g!': [{ re: [':*'], writes: true }] } },
       },
     } }] };
-    expect(() => compileSource(`${header}C = Base ^ *{\n  @g! = { return self }\n}\n@go = { return 1 }\n`, docs)).not.toThrow();
+    expect(() => compileSource(`
+      use Svc
+      C = Base ^ *{
+        @g! = { return self }
+      }
+      @go = { return 1 }
+    `, docs)).not.toThrow();
   });
 
   it('a doc\'s writing constructor passes its effect too', () => {
-    const header = 'use Svc\n';
-    const docs = (writes) => ({ remotes: [{ path: 'Svc', service: { ':Base': { public: { $new: [{ re: [':Base'], writes }] }, instance: {} } } }] });
-    expect(() => compileSource(`${header}S = Base ^ *{}\n@go = { return 1 }\n`, docs(true))).toThrow(/Class 'S' inherits from 'Base'/);
-    expect(() => compileSource(`${header}S = Base ^ *{}\n@go = { return 1 }\n`, docs(false))).not.toThrow();
+    expect(() => compileSource(`
+      use Svc
+      S = Base ^ *{}
+      @go = { return 1 }
+    `, { remotes: [{ path: 'Svc', service: { ':Base': { public: { $new: [{ re: [':Base'], writes: true }] }, instance: {} } } }] })).toThrow(/Class 'S' inherits from 'Base'/);
+    expect(() => compileSource(`
+      use Svc
+      S = Base ^ *{}
+      @go = { return 1 }
+    `, { remotes: [{ path: 'Svc', service: { ':Base': { public: { $new: [{ re: [':Base'], writes: false }] }, instance: {} } } }] })).not.toThrow();
   });
 });
 
 describe('class interface — return paths', () => {
-  const fn = (body) => `n *Integer = 0\n@go! = (b Boolean) {\n  n <- 1\n  ${body}\n}\n`;
-
   it('a value and self show both, whichever comes first', () => {
     const expected = { public: { 'go!': [{ args: ['Boolean'], re: { '%or': [['Integer'], [':*']] }, writes: true }] } };
-    expect(docOf(fn('if b { return 1 }\n  return self'))).toEqual(expected);
-    expect(docOf(fn('if b { return self }\n  return 1'))).toEqual(expected);
+    expect(extract(`
+      n *Integer = 0
+      @go! = (b Boolean) {
+        n <- 1
+        if b { return 1 }
+        return self
+      }
+    `).interface.service).toEqual(expected);
+    expect(extract(`
+      n *Integer = 0
+      @go! = (b Boolean) {
+        n <- 1
+        if b { return self }
+        return 1
+      }
+    `).interface.service).toEqual(expected);
   });
 
   it('reads back with both outcomes', () => {
-    const [sig] = documentShape(docOf(fn('if b { return 1 }\n  return self')))['go!'];
+    const [sig] = documentShape(extract(`
+      n *Integer = 0
+      @go! = (b Boolean) {
+        n <- 1
+        if b { return 1 }
+        return self
+      }
+    `).interface.service)['go!'];
     expect(sig.effect).toBe('write');
     expect(sig.returnsSelf).toBe(true);
     expect(sig.returns.map(r => r.typeEnc)).toEqual(['Integer']);
   });
 
   it('inside a class', () => {
-    const doc = docOf('@C = *{\n  n *Integer = 0\n  @go! = (b Boolean) {\n    n <- 1\n    if b { return 1 }\n    return self\n  }\n}\n');
+    const doc = extract(`
+      @C = *{
+        n *Integer = 0
+        @go! = (b Boolean) {
+          n <- 1
+          if b { return 1 }
+          return self
+        }
+      }
+    `).interface.service;
     expect(doc).toEqual({
       ':C': {
         public: { $new: [{ re: [':C'], writes: false }] },
@@ -641,13 +786,29 @@ describe('class interface — return paths', () => {
   });
 
   it('a value returned only from branches is shown', () => {
-    const doc = docOf(fn('if b { return 1 } else { return 2 }'));
+    const doc = extract(`
+      n *Integer = 0
+      @go! = (b Boolean) {
+        n <- 1
+        if b { return 1 } else { return 2 }
+      }
+    `).interface.service;
     expect(doc).toEqual({ public: { 'go!': [{ args: ['Boolean'], re: ['Integer'], writes: true }] } });
     expect(documentShape(doc)['go!'][0].returnsSelf).toBeUndefined();
   });
 
   it('a local in a branch gives the value its type', () => {
-    expect(docOf(fn('if b {\n    x = 1\n    return x\n  }\n  return self'))).toEqual({
+    expect(extract(`
+      n *Integer = 0
+      @go! = (b Boolean) {
+        n <- 1
+        if b {
+          x = 1
+          return x
+        }
+        return self
+      }
+    `).interface.service).toEqual({
       public: {
         'go!': [{ args: ['Boolean'], re: { '%or': [['Integer'], [':*']] }, writes: true }],
       },
@@ -655,7 +816,12 @@ describe('class interface — return paths', () => {
   });
 
   it('self on every path is self, in branches too', () => {
-    const doc = docOf('n *Integer = 0\n@go! = (b Boolean) {\n  if b { n <- 1 } else { n <- 2 }\n}\n');
+    const doc = extract(`
+      n *Integer = 0
+      @go! = (b Boolean) {
+        if b { n <- 1 } else { n <- 2 }
+      }
+    `).interface.service;
     expect(doc).toEqual({ public: { 'go!': [{ args: ['Boolean'], re: [':*'], writes: true }] } });
     const [sig] = documentShape(doc)['go!'];
     expect(sig.returnsSelf).toBe(true);
@@ -663,11 +829,22 @@ describe('class interface — return paths', () => {
   });
 
   it('a nested function\'s return isn\'t one of these paths', () => {
-    expect(docOf('n *Integer = 0\n@go! = {\n  f = { return "x" }\n  n <- 1\n}\n')).toEqual({ public: { 'go!': [{ re: [':*'], writes: true }] } });
+    expect(extract(`
+      n *Integer = 0
+      @go! = {
+        f = { return "x" }
+        n <- 1
+      }
+    `).interface.service).toEqual({ public: { 'go!': [{ re: [':*'], writes: true }] } });
   });
 
   it('a read-only function can mix them as well', () => {
-    expect(docOf('@go = (b Boolean) {\n  if b { return 1 }\n  return self\n}\n')).toEqual({
+    expect(extract(`
+      @go = (b Boolean) {
+        if b { return 1 }
+        return self
+      }
+    `).interface.service).toEqual({
       public: {
         go: [{ args: ['Boolean'], re: { '%or': [['Integer'], [':*']] }, writes: false }],
       },
@@ -675,7 +852,13 @@ describe('class interface — return paths', () => {
   });
 
   it('a silent function stays silent with an early exit', () => {
-    expect(docOf('n *Integer = 0\n@fire. = (b Boolean) {\n  if b { return }\n  n <- 1\n}\n')).toEqual({ public: { 'fire.': [{ args: ['Boolean'], writes: true }] } });
+    expect(extract(`
+      n *Integer = 0
+      @fire. = (b Boolean) {
+        if b { return }
+        n <- 1
+      }
+    `).interface.service).toEqual({ public: { 'fire.': [{ args: ['Boolean'], writes: true }] } });
   });
 
   it('other text after a return is still rejected', () => {
@@ -687,7 +870,9 @@ describe('class interface — return paths', () => {
   });
 
   it('a function type can state both', () => {
-    expect(docOf('@go = (f () => (Integer) | self) { return 1 }\n')).toEqual({
+    expect(extract(`
+      @go = (f () => (Integer) | self) { return 1 }
+    `).interface.service).toEqual({
       public: {
         go: [
           {
@@ -703,29 +888,43 @@ describe('class interface — return paths', () => {
 
 describe('class interface — a read-only tail `if`', () => {
   it('shows the value its branches end in', () => {
-    const doc = docOf('@f = (b Boolean) {\n  if b { 1 } else { 2 }\n}\n');
+    const doc = extract(`
+      @f = (b Boolean) {
+        if b { 1 } else { 2 }
+      }
+    `).interface.service;
     expect(doc).toEqual({ public: { f: [{ args: ['Boolean'], re: ['Integer'], writes: false }] } });
     expect(documentShape(doc).f[0].returns.map(r => r.typeEnc)).toEqual(['Integer']);
   });
 
   it('through `else if`, with a local in a branch', () => {
-    expect(docOf('@f = (b Boolean) {\n  if b {\n    x = 1\n    x\n  } else if b { 2 } else { 3 }\n}\n')).toEqual({ public: { f: [{ args: ['Boolean'], re: ['Integer'], writes: false }] } });
+    expect(extract(`
+      @f = (b Boolean) {
+        if b {
+          x = 1
+          x
+        } else if b { 2 } else { 3 }
+      }
+    `).interface.service).toEqual({ public: { f: [{ args: ['Boolean'], re: ['Integer'], writes: false }] } });
   });
 
   it('an `if` that isn\'t the tail returns nothing', () => {
-    expect(docOf('@f = (b Boolean) {\n  if b { 1 } else { 2 }\n  return "x"\n}\n')).toEqual({ public: { f: [{ args: ['Boolean'], re: ['Text'], writes: false }] } });
+    expect(extract(`
+      @f = (b Boolean) {
+        if b { 1 } else { 2 }
+        return "x"
+      }
+    `).interface.service).toEqual({ public: { f: [{ args: ['Boolean'], re: ['Text'], writes: false }] } });
   });
 });
 
 describe('class interface — chaining on a mixed return', () => {
-  const REMOTE = 'use Svc\n';
-  const docs = (service) => ({ remotes: [{ path: 'Svc', service }] });
-  const MIXED = docs({
+  const MIXED = { remotes: [{ path: 'Svc', service: {
     public: {
       'go!': [{ re: { '%or': [['Integer'], [':*']] }, writes: true }],
       'next!': [{ re: [':*'], writes: true }],
     },
-  });
+  } }] };
 
   it('is an error locally', () => {
     expect(() => compileSource(`C = *{
@@ -744,22 +943,43 @@ describe('class interface — chaining on a mixed return', () => {
   });
 
   it('is an error on a remote whose doc states it', () => {
-    expect(() => compileSource(`${REMOTE}@run! = { Svc.go!().next!() }\n`, MIXED)).toThrow(/'go!' returns a value here.*bind it first/);
+    expect(() => compileSource(`
+      use Svc
+      @run! = { Svc.go!().next!() }
+    `, MIXED)).toThrow(/'go!' returns a value here.*bind it first/);
   });
 
   it('is an error further along a remote chain', () => {
-    expect(() => compileSource(`${REMOTE}@run! = { Svc.next!().go!().next!() }\n`, MIXED)).toThrow(/'go!' returns a value here.*bind it first/);
+    expect(() => compileSource(`
+      use Svc
+      @run! = { Svc.next!().go!().next!() }
+    `, MIXED)).toThrow(/'go!' returns a value here.*bind it first/);
   });
 
   it('is an error on a member with no call', () => {
-    expect(() => compileSource(`${REMOTE}@run! = {\n  v Integer = Svc.go!().total\n  return v\n}\n`, MIXED)).toThrow(/'go!' returns a value here.*bind it first/);
+    expect(() => compileSource(`
+      use Svc
+      @run! = {
+        v Integer = Svc.go!().total
+        return v
+      }
+    `, MIXED)).toThrow(/'go!' returns a value here.*bind it first/);
   });
 
   it('a mixed call can still be bound, or end a chain', () => {
-    expect(() => compileSource(`${REMOTE}@run! = {\n  v = Svc.go!()\n  Svc.next!().go!()\n}\n`, MIXED)).not.toThrow();
+    expect(() => compileSource(`
+      use Svc
+      @run! = {
+        v = Svc.go!()
+        Svc.next!().go!()
+      }
+    `, MIXED)).not.toThrow();
   });
 
   it('a remote that only returns self still chains', () => {
-    expect(() => compileSource(`${REMOTE}@run! = { Svc.next!().next!() }\n`, MIXED)).not.toThrow();
+    expect(() => compileSource(`
+      use Svc
+      @run! = { Svc.next!().next!() }
+    `, MIXED)).not.toThrow();
   });
 });

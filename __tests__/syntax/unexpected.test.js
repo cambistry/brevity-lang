@@ -72,14 +72,25 @@ describe('unexpected input', () => {
 
 // A list's items are separated, and a comma follows an item (found by mutation.test.js).
 describe('unseparated input', () => {
-  const C = 'U = *(a Integer, b Integer) {}\n';
 
   it('call args with no comma', () => {
-    expect(() => compileSource(`${C}@f = {\n  u U = U(1 2)\n  return 1\n}\n`)).toThrow("Expected ',' between args, got NUMBER '2'");
+    expect(() => compileSource(`
+      U = *(a Integer, b Integer) {}
+      @f = {
+        u U = U(1 2)
+        return 1
+      }
+    `)).toThrow("Expected ',' between args, got NUMBER '2'");
   });
 
   it('a doubled comma in call args', () => {
-    expect(() => compileSource(`${C}@f = {\n  u U = U(1, , 2)\n  return 1\n}\n`)).toThrow("Unexpected ',' in args");
+    expect(() => compileSource(`
+      U = *(a Integer, b Integer) {}
+      @f = {
+        u U = U(1, , 2)
+        return 1
+      }
+    `)).toThrow("Unexpected ',' in args");
   });
 
   it('list elements with no comma', () => {

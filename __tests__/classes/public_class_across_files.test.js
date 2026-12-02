@@ -1,17 +1,21 @@
 import { compileActor, compileSource, createActor, expectActorBehavior, expectBehavior } from '../helpers.js';
-import { extract } from '../../index.js';
 import { resolve } from '../../src/codegen/opre_tokens.js';
 
 // A public class constructed from another file. `#new` with the class as selector;
 // the reply's address names a sub-actor of whichever actor constructed it.
 
+// The service every caller here is compiled against, and which the end-to-end tests run.
 // `@W!` writes while constructing, as a class named with `!` must: it tells `Log`.
+// `@Reader` reads `total`, a cell of the actor that made it (see classes/outer_reads.test.js).
 const SVC = `
   use Log = "./log" as {
     note. () => .
   }
 
-  type Point(x: Integer)
+  type Mark(x: Integer)
+  type Point(Integer, y: Integer)
+
+  total *Integer = 4
 
   @Counter = *(start Integer, step: Integer) {
     n *Integer = start
@@ -24,14 +28,37 @@ const SVC = `
     @one = { return 1 }
   }
 
+  @V = *{
+    @get = { return Point(1, y: 2) }
+    @pair = { return (p: Point(1, y: 2), n: 1) }
+  }
+
+  @Holder = *(p Point) {
+    @y = { return p.y }
+  }
+
+  @Reader = *{
+    @get = { return total }
+  }
+
+  Hidden = *{
+    @one = { return 1 }
+  }
+
   @plain = { return 1 }
 
-  @origin = { return Point(x: 1) }
+  @origin = { return Mark(x: 1) }
+
+  @bump! = { total <- total + 10 }
 `;
 
 const DOC = {
-  public: { plain: [{ re: ['Integer'], writes: false }], origin: [{ re: [':Point'], writes: false }] },
-  types: { ':Point': [{ x: 'Integer' }] },
+  public: {
+    plain: [{ re: ['Integer'], writes: false }],
+    origin: [{ re: [':Mark'], writes: false }],
+    'bump!': [{ re: [':*'], writes: true }],
+  },
+  types: { ':Mark': [{ x: 'Integer' }], ':Point': ['Integer', { y: 'Integer' }] },
   ':Counter': {
     public: { $new: [{ args: ['Integer', { step: 'Integer' }], re: [':Counter'], writes: false }] },
     instance: {
@@ -45,70 +72,256 @@ const DOC = {
     public: { $new: [{ re: [':W!'], writes: true }] },
     instance: { public: { one: [{ re: ['Integer'], writes: false }] } },
   },
+  ':V': {
+    public: { $new: [{ re: [':V'], writes: false }] },
+    instance: {
+      public: {
+        get: [{ re: [':Point'], writes: false }],
+        pair: [{ re: [{ p: ':Point', n: 'Integer' }], writes: false }],
+      },
+    },
+  },
+  ':Holder': {
+    public: { $new: [{ args: [':Point'], re: [':Holder'], writes: false }] },
+    instance: { public: { y: [{ re: ['Anything'], writes: false }] } },
+  },
+  ':Reader': {
+    public: { $new: [{ re: [':Reader'], writes: false }] },
+    instance: { public: { get: [{ re: ['Integer'], writes: false }] } },
+  },
 };
 const remotes = [{ path: './svc', service: DOC }];
 
-describe('caller side', () => {
-  const callers = {
-    'Svc.Counter()': `use Svc = "./svc"\n@go = {\n  w = Svc.Counter(5, step: 2)\n  v Integer = w.get()\n  return v\n}\n`,
-    'a header binding': `use :Counter = "./svc"\n@go = {\n  w = Counter(5, step: 2)\n  v Integer = w.get()\n  return v\n}\n`,
-  };
-  const target = { 'Svc.Counter()': './svc:Counter', 'a header binding': './svc:Counter' };
+// The callers: each test sends one of their handlers. CALLER names the service `Svc`;
+// HEADER_CALLER binds its class `Counter` in the header.
+const CALLER = `
+  use Svc = "./svc"
 
-  for (const [label, source] of Object.entries(callers)) {
-    it(`${label} sends #new, then calls the address in the reply`, async () => {
-      const actor = await createActor(source, { compileOptions: { remotes } });
-      await expectActorBehavior(actor,
-        { input: { id: 'x', op: 'go', from: 'c' } },
-        { output: { id: '1', op: [[5, { step: 2 }], '$new'], ty: [['Integer', { step: 'Integer' }]], to: target[label], from: ':go' } },
-        { input: { id: '1', re: ['#<./svc:Counter:1>'], 'ty': ['./svc:Counter'], from: './svc' } },
-        { output: expect.objectContaining({ op: 'get', to: './svc:Counter:1' }) },
-      );
-    });
+  read = (w) { return w.get() }
+  readTyped = (w Counter) { return w.get() }
+
+  // Caller side
+  @viaSvc = {
+    w = Svc.Counter(5, step: 2)
+    v Integer = w.get()
+    return v
+  }
+  @viaInstance! = {
+    s = Svc()
+    w = s.W!()
+    return 1
   }
 
-  it('an instance constructs through its own address', async () => {
-    const actor = await createActor(`use Svc = "./svc"\n@go! = {\n  s = Svc()\n  w = s.W!()\n  return 1\n}\n`, { compileOptions: { remotes } });
+  // A new actor used in place
+  @chain = { return Svc.Counter(5, step: 2).get() }
+  @give = { return Svc.Counter(5, step: 2) }
+  @pass = { return read(Svc.Counter(5, step: 2)) }
+
+  // ... through an instance
+  @instanceChain = {
+    s = Svc()
+    return s.Counter(5, step: 2).get()
+  }
+  @instanceGive = {
+    s = Svc()
+    return s.Counter(5, step: 2)
+  }
+  @instancePass = {
+    s = Svc()
+    return read(s.Counter(5, step: 2))
+  }
+  @own = { return Svc().plain() }
+
+  // End to end
+  @construct! = {
+    w = Svc.Counter(5, step: 2)
+    w.inc!()
+    v Integer = w.get()
+    return v
+  }
+  @constructWriting! = {
+    w W = Svc.W!()
+    v Integer = w.one()
+    return v
+  }
+  @passTyped = { return readTyped(Svc.Counter(5, step: 2)) }
+  @writes! = { return Svc.Counter(5, step: 2).inc!().get() }
+  @nested = { return Svc.Counter(Svc.Counter(1, step: 1).get(), step: 2).get() }
+  @assign = {
+    v Integer = Svc.Counter(5, step: 2).get()
+    return v
+  }
+  @point = {
+    p Svc::Mark = Svc.origin()
+    return p.x
+  }
+  @lineal = () -> Svc.Counter(5, step: 2).get()
+  @branch = {
+    if 1 > 0 { return Svc.Counter(5, step: 2).get() }
+    return 0
+  }
+
+  // Svc.Reader() and s.Reader() read different actors
+  @readShared! = {
+    Svc.bump!()
+    return Svc.Reader().get()
+  }
+  @readOwn! = {
+    Svc.bump!()
+    s = Svc()
+    return s.Reader().get()
+  }
+
+  // Type values cross to and from a class in another file
+  @got = {
+    w = Svc.V()
+    p Svc::Point = w.get()
+    x, ... = p
+    return x
+  }
+  @paired = {
+    w = Svc.V()
+    (p: q, n: k) = w.pair()
+    p Svc::Point = q
+    return p.y
+  }
+  @field = {
+    w = Svc.V()
+    r = w.get()
+    return r.y
+  }
+  @nestedField = {
+    w = Svc.V()
+    (p: q, n: k) = w.pair()
+    return q.y
+  }
+  @passed = {
+    w = Svc.V()
+    p Svc::Point = w.get()
+    h = Svc.Holder(p)
+    y Integer = h.y()
+    return y
+  }
+`;
+
+const HEADER_CALLER = `
+  use :Counter = "./svc"
+
+  @viaHeader = {
+    w = Counter(5, step: 2)
+    v Integer = w.get()
+    return v
+  }
+  @headerInPlace = {
+    return Counter(1, step: 1)
+  }
+  @headerChain = { return Counter(5, step: 2).get() }
+`;
+
+describe('caller side', () => {
+  it('Svc.Counter() sends #new, then calls the address in the reply', async () => {
+    const actor = await createActor(CALLER, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
-      { input: { id: 'x', op: 'go!', from: 'c' } },
-      { output: { id: '1', op: '$new', to: './svc', from: ':go!' } },
+      { input: { id: 'x', op: 'viaSvc', from: 'c' } },
+      { output: { id: '1', op: [[5, { step: 2 }], '$new'], ty: [['Integer', { step: 'Integer' }]], to: './svc:Counter', from: ':viaSvc' } },
+      { input: { id: '1', re: ['#<./svc:Counter:1>'], 'ty': ['./svc:Counter'], from: './svc' } },
+      { output: expect.objectContaining({ op: 'get', to: './svc:Counter:1' }) },
+    );
+  });
+
+  it('a header binding sends #new, then calls the address in the reply', async () => {
+    const actor = await createActor(HEADER_CALLER, { compileOptions: { remotes } });
+    await expectActorBehavior(actor,
+      { input: { id: 'x', op: 'viaHeader', from: 'c' } },
+      { output: { id: '1', op: [[5, { step: 2 }], '$new'], ty: [['Integer', { step: 'Integer' }]], to: './svc:Counter', from: ':viaHeader' } },
+      { input: { id: '1', re: ['#<./svc:Counter:1>'], 'ty': ['./svc:Counter'], from: './svc' } },
+      { output: expect.objectContaining({ op: 'get', to: './svc:Counter:1' }) },
+    );
+  });
+
+  it('an instance constructs through its own address', async () => {
+    const actor = await createActor(CALLER, { compileOptions: { remotes } });
+    await expectActorBehavior(actor,
+      { input: { id: 'x', op: 'viaInstance!', from: 'c' } },
+      { output: { id: '1', op: '$new', to: './svc', from: ':viaInstance!' } },
       { input: { id: '1', re: ['#<Svc/7>'], 'ty': ['./svc'], from: './svc' } },
-      { output: { id: '2', op: '$new', to: 'Svc/7:W!', from: ':go!' } },
+      { output: { id: '2', op: '$new', to: 'Svc/7:W!', from: ':viaInstance!' } },
     );
   });
 });
 
 describe('checks', () => {
-  const compile = (source) => compileSource(source, { remotes });
-  const header = 'use Svc = "./svc"\n';
-
   it('checks members of the new actor', () => {
-    expect(() => compile(`${header}w = Svc.Counter(1, step: 1)\n@go = {\n  w.nope()\n  return 1\n}\n`)).toThrow(/no method 'nope'/);
+    expect(() => compileSource(`
+      use Svc = "./svc"
+      w = Svc.Counter(1, step: 1)
+      @go = {
+        w.nope()
+        return 1
+      }
+    `, { remotes })).toThrow(/no method 'nope'/);
   });
 
   it('a class named with ! needs it at the call', () => {
-    expect(() => compile(`${header}@go! = {\n  w = Svc.W()\n  return 1\n}\n`)).toThrow(/has no function 'W'.*W!/);
+    expect(() => compileSource(`
+      use Svc = "./svc"
+      @go! = {
+        w = Svc.W()
+        return 1
+      }
+    `, { remotes })).toThrow(/has no function 'W'.*W!/);
   });
 
   it('a class named with ! counts as a write for its caller', () => {
-    expect(() => compile(`${header}@go = {\n  w = Svc.W!()\n  return 1\n}\n`)).toThrow(/'@go' writes/);
-    expect(() => compile(`use :W! = "./svc"\n@go = {\n  w = W!()\n  return 1\n}\n`)).toThrow(/'@go' writes/);
-    expect(() => compile(`${header}@go! = {\n  w = Svc.W!()\n  return 1\n}\n`)).not.toThrow();
+    expect(() => compileSource(`
+      use Svc = "./svc"
+      @go = {
+        w = Svc.W!()
+        return 1
+      }
+    `, { remotes })).toThrow(/'@go' writes/);
+    expect(() => compileSource(`
+      use :W! = "./svc"
+      @go = {
+        w = W!()
+        return 1
+      }
+    `, { remotes })).toThrow(/'@go' writes/);
+    expect(() => compileSource(`
+      use Svc = "./svc"
+      @go! = {
+        w = Svc.W!()
+        return 1
+      }
+    `, { remotes })).not.toThrow();
   });
 
   it('a class without ! is not a write', () => {
-    expect(() => compile(`${header}@go = {\n  w = Svc.Counter(1, step: 1)\n  v Integer = w.get()\n  return v\n}\n`)).not.toThrow();
+    expect(() => compileSource(`
+      use Svc = "./svc"
+      @go = {
+        w = Svc.Counter(1, step: 1)
+        v Integer = w.get()
+        return v
+      }
+    `, { remotes })).not.toThrow();
   });
 
   it('the annotation names the class, without !', () => {
-    expect(() => compile(`${header}@go! = {\n  w W = Svc.W!()\n  return 1\n}\n`)).not.toThrow();
+    expect(() => compileSource(`
+      use Svc = "./svc"
+      @go! = {
+        w W = Svc.W!()
+        return 1
+      }
+    `, { remotes })).not.toThrow();
   });
 
   it('a header-bound class can be constructed in place', async () => {
-    const actor = await createActor('use :Counter = "./svc"\n@go = {\n  return Counter(1, step: 1)\n}\n', { compileOptions: { remotes } });
+    const actor = await createActor(HEADER_CALLER, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
-      { input: { id: 'x', op: 'go', from: 'c' } },
-      { output: { id: '1', op: [[1, { step: 1 }], '$new'], ty: [['Integer', { step: 'Integer' }]], to: './svc:Counter', from: ':go' } },
+      { input: { id: 'x', op: 'headerInPlace', from: 'c' } },
+      { output: { id: '1', op: [[1, { step: 1 }], '$new'], ty: [['Integer', { step: 'Integer' }]], to: './svc:Counter', from: ':headerInPlace' } },
     );
   });
 
@@ -129,33 +342,51 @@ describe('checks', () => {
         instance: {},
       },
     };
-    const check = (cls, args) => compileSource(`use :${cls} = "./svc"\n@go = {\n  s = ${cls}(${args})\n  return 1\n}\n`, { remotes: [{ path: './svc', service }] });
-    expect(() => check('Sub', 'b: 2')).not.toThrow();
-    expect(() => check('Sub', 'a: 1, b: 2')).toThrow(/doesn't match any constructor clause/);
-    expect(() => check('Same', 'a: 1')).not.toThrow();
-    expect(() => check('Same', 'b: 2')).toThrow(/doesn't match any constructor clause/);
+    expect(() => compileSource(`
+      use :Sub = "./svc"
+      @go = {
+        s = Sub(b: 2)
+        return 1
+      }
+    `, { remotes: [{ path: './svc', service }] })).not.toThrow();
+    expect(() => compileSource(`
+      use :Sub = "./svc"
+      @go = {
+        s = Sub(a: 1, b: 2)
+        return 1
+      }
+    `, { remotes: [{ path: './svc', service }] })).toThrow(/doesn't match any constructor clause/);
+    expect(() => compileSource(`
+      use :Same = "./svc"
+      @go = {
+        s = Same(a: 1)
+        return 1
+      }
+    `, { remotes: [{ path: './svc', service }] })).not.toThrow();
+    expect(() => compileSource(`
+      use :Same = "./svc"
+      @go = {
+        s = Same(b: 2)
+        return 1
+      }
+    `, { remotes: [{ path: './svc', service }] })).toThrow(/doesn't match any constructor clause/);
   });
 
   it('a function in the doc is still a call', () => {
-    expect(() => compile(`${header}@go = {\n  v Integer = Svc.plain()\n  return v\n}\n`)).not.toThrow();
+    expect(() => compileSource(`
+      use Svc = "./svc"
+      @go = {
+        v Integer = Svc.plain()
+        return v
+      }
+    `, { remotes })).not.toThrow();
   });
 });
 
 // A new actor needn't be bound first: `Svc` is an actor, and this is a message to it.
 describe('a new actor used in place', () => {
-  const script = `
-    use Svc = "./svc"
-
-    read = (w) { return w.get() }
-
-    @chain = { return Svc.Counter(5, step: 2).get() }
-    @give = { return Svc.Counter(5, step: 2) }
-    @pass = { return read(Svc.Counter(5, step: 2)) }
-  `;
-  const compileOptions = { remotes };
-
   it('in a chain: #new, then a call to the address in the reply', async () => {
-    const actor = await createActor(script, { compileOptions });
+    const actor = await createActor(CALLER, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
       { input: { id: 'x', op: 'chain', from: 'c' } },
       { output: { id: '1', op: [[5, { step: 2 }], '$new'], ty: [['Integer', { step: 'Integer' }]], to: './svc:Counter', from: ':chain' } },
@@ -165,7 +396,7 @@ describe('a new actor used in place', () => {
   });
 
   it('in a return: #new, and the reply carries the address', async () => {
-    const actor = await createActor(script, { compileOptions });
+    const actor = await createActor(CALLER, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
       { input: { id: 'x', op: 'give', from: 'c' } },
       { output: { id: '1', op: [[5, { step: 2 }], '$new'], ty: [['Integer', { step: 'Integer' }]], to: './svc:Counter', from: ':give' } },
@@ -175,7 +406,7 @@ describe('a new actor used in place', () => {
   });
 
   it('as an argument: the function calls the address it was given', async () => {
-    const actor = await createActor(script, { compileOptions });
+    const actor = await createActor(CALLER, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
       { input: { id: 'x', op: 'pass', from: 'c' } },
       { output: { id: '1', op: [[5, { step: 2 }], '$new'], ty: [['Integer', { step: 'Integer' }]], to: './svc:Counter', from: ':pass' } },
@@ -185,60 +416,40 @@ describe('a new actor used in place', () => {
   });
 
   describe('through an instance', () => {
-    const script = `
-      use Svc = "./svc"
-
-      read = (w) { return w.get() }
-
-      @chain = {
-        s = Svc()
-        return s.Counter(5, step: 2).get()
-      }
-      @give = {
-        s = Svc()
-        return s.Counter(5, step: 2)
-      }
-      @pass = {
-        s = Svc()
-        return read(s.Counter(5, step: 2))
-      }
-      @own = { return Svc().plain() }
-    `;
-
     it('asks that instance, not the shared address', async () => {
-      const actor = await createActor(script, { compileOptions });
+      const actor = await createActor(CALLER, { compileOptions: { remotes } });
       await expectActorBehavior(actor,
-        { input: { id: 'x', op: 'chain', from: 'c' } },
-        { output: { id: '1', op: '$new', to: './svc', from: ':chain' } },
+        { input: { id: 'x', op: 'instanceChain', from: 'c' } },
+        { output: { id: '1', op: '$new', to: './svc', from: ':instanceChain' } },
         { input: { id: '1', re: ['#<Svc/7>'], 'ty': ['./svc'], from: './svc' } },
-        { output: { id: '2', op: [[5, { step: 2 }], '$new'], ty: [['Integer', { step: 'Integer' }]], to: 'Svc/7:Counter', from: ':chain' } },
+        { output: { id: '2', op: [[5, { step: 2 }], '$new'], ty: [['Integer', { step: 'Integer' }]], to: 'Svc/7:Counter', from: ':instanceChain' } },
         { input: { id: '2', re: ['#<Svc/7:Counter:1>'], 'ty': ['Svc/7:Counter'], from: 'Svc/7' } },
         { output: expect.objectContaining({ id: '3', op: 'get', to: 'Svc/7:Counter:1' }) },
       );
     });
 
     it('returned, it still asks that instance', async () => {
-      const actor = await createActor(script, { compileOptions });
+      const actor = await createActor(CALLER, { compileOptions: { remotes } });
       await expectActorBehavior(actor,
-        { input: { id: 'x', op: 'give', from: 'c' } },
-        { output: { id: '1', op: '$new', to: './svc', from: ':give' } },
+        { input: { id: 'x', op: 'instanceGive', from: 'c' } },
+        { output: { id: '1', op: '$new', to: './svc', from: ':instanceGive' } },
         { input: { id: '1', re: ['#<Svc/7>'], 'ty': ['./svc'], from: './svc' } },
-        { output: { id: '2', op: [[5, { step: 2 }], '$new'], ty: [['Integer', { step: 'Integer' }]], to: 'Svc/7:Counter', from: ':give' } },
+        { output: { id: '2', op: [[5, { step: 2 }], '$new'], ty: [['Integer', { step: 'Integer' }]], to: 'Svc/7:Counter', from: ':instanceGive' } },
       );
     });
 
     it('as an argument, it still asks that instance', async () => {
-      const actor = await createActor(script, { compileOptions });
+      const actor = await createActor(CALLER, { compileOptions: { remotes } });
       await expectActorBehavior(actor,
-        { input: { id: 'x', op: 'pass', from: 'c' } },
-        { output: { id: '1', op: '$new', to: './svc', from: ':pass' } },
+        { input: { id: 'x', op: 'instancePass', from: 'c' } },
+        { output: { id: '1', op: '$new', to: './svc', from: ':instancePass' } },
         { input: { id: '1', re: ['#<Svc/7>'], 'ty': ['./svc'], from: './svc' } },
-        { output: { id: '2', op: [[5, { step: 2 }], '$new'], ty: [['Integer', { step: 'Integer' }]], to: 'Svc/7:Counter', from: ':pass' } },
+        { output: { id: '2', op: [[5, { step: 2 }], '$new'], ty: [['Integer', { step: 'Integer' }]], to: 'Svc/7:Counter', from: ':instancePass' } },
       );
     });
 
     it('an unclaimed entry can be constructed and called in place', async () => {
-      const actor = await createActor(script, { compileOptions });
+      const actor = await createActor(CALLER, { compileOptions: { remotes } });
       await expectActorBehavior(actor,
         { input: { id: 'x', op: 'own', from: 'c' } },
         { output: { id: '1', op: '$new', to: './svc', from: ':own' } },
@@ -249,17 +460,11 @@ describe('a new actor used in place', () => {
   });
 
   describe('from a header binding', () => {
-    const script = `
-      use :Counter = "./svc"
-
-      @chain = { return Counter(5, step: 2).get() }
-    `;
-
     it('in a chain', async () => {
-      const actor = await createActor(script, { compileOptions });
+      const actor = await createActor(HEADER_CALLER, { compileOptions: { remotes } });
       await expectActorBehavior(actor,
-        { input: { id: 'x', op: 'chain', from: 'c' } },
-        { output: { id: '1', op: [[5, { step: 2 }], '$new'], ty: [['Integer', { step: 'Integer' }]], to: './svc:Counter', from: ':chain' } },
+        { input: { id: 'x', op: 'headerChain', from: 'c' } },
+        { output: { id: '1', op: [[5, { step: 2 }], '$new'], ty: [['Integer', { step: 'Integer' }]], to: './svc:Counter', from: ':headerChain' } },
         { input: { id: '1', re: ['#<./svc:Counter:1>'], 'ty': ['./svc:Counter'], from: './svc' } },
         { output: expect.objectContaining({ id: '2', op: 'get', to: './svc:Counter:1' }) },
       );
@@ -410,382 +615,208 @@ describe('receiver side', () => {
   });
 
   it('a private class can\'t be constructed from outside', async () => {
-    await expectBehavior(`Hidden = *{\n  @one = { return 1 }\n}\n@go = { return 1 }\n`,
+    await expectBehavior(SVC,
       { input: { id: '1', op: '$new', to: ':Hidden', from: 'c' } },
       { output: expect.objectContaining({ id: '1', ex: expect.anything() }) },
     );
   });
 });
 
-// Two compiled files talking, on every target. The relay plays the parent: it strips
-// the alias from `to`, and promotes the sender's local addresses and `ty` tags as they
-// leave. A relative address starts with `:`; `ty` tags have no `#<…>`.
-describe('end to end', () => {
-  const promoteTy = (v, name) => {
-    if (typeof v === 'string') return resolve(v, name);
-    if (Array.isArray(v)) return v.map(x => promoteTy(x, name));
-    if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, promoteTy(x, name)]));
-    return v;
-  };
-  const promote = (v, name) => {
-    if (typeof v === 'string') return v.replace(/#<([^>]*)>/g, (_, c) => `#<${resolve(c, name)}>`);
-    if (Array.isArray(v)) return v.map(x => promote(x, name));
-    if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, promote(x, name)]));
-    return v;
-  };
+// Two compiled files talking, on every target: a caller and SVC. The relay plays the parent:
+// it strips the alias from `to`, gives a `ty` tag naming ./svc to ./svc relative to it
+// (`:Point`), and promotes the service's local addresses and `ty` tags as they leave
+// (`./svc:Point`). A relative address starts with `:`; `ty` tags have no `#<…>`. A `#new`
+// to `Svc` itself makes a fresh service actor, `Svc/7`. A caller blocks on each call, so
+// it's relayed one message at a time: its next post is only meaningful once the previous
+// one has been answered. It returns what the caller sent on the way, what the service
+// replied to each, what the caller got back from the relay, and the caller's reply.
+// Kept as a helper: some tests check the messages in the middle of the chain.
+const promote = (v, name) => {
+  if (typeof v === 'string') return v.replace(/#<([^>]*)>/g, (_, c) => `#<${resolve(c, name)}>`);
+  if (Array.isArray(v)) return v.map(x => promote(x, name));
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, promote(x, name)]));
+  return v;
+};
+const promoteTy = (v, name) => {
+  if (typeof v === 'string') return resolve(v, name);
+  if (Array.isArray(v)) return v.map(x => promoteTy(x, name));
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, promoteTy(x, name)]));
+  return v;
+};
+const localTy = (v, self) => {
+  if (typeof v === 'string') return v.startsWith(`${self}:`) ? v.slice(self.length) : v;
+  if (Array.isArray(v)) return v.map(x => localTy(x, self));
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, localTy(x, self)]));
+  return v;
+};
+const settle = async (actor, count) => {
+  for (let i = 0; i < 200 && actor.posts.length <= count; i++) await new Promise(r => setTimeout(r, 5));
+};
 
-  // A caller blocks on each call, so it's relayed one message at a time: its next post
-  // is only meaningful once the previous one has been answered.
-  async function relay(caller, svc, first) {
-    const settle = async (actor, count) => {
-      for (let i = 0; i < 200 && actor.posts.length <= count; i++) await new Promise(resolve => setTimeout(resolve, 5));
-    };
-    await caller.sendAsync(first);
-    let answered = 0;
-    let served = 0;
-    for (let step = 0; step < 20; step++) {
-      await settle(caller, answered);
-      const msg = caller.posts[answered++];
-      if (msg.to === 'c') return msg;
-      const to = msg.to.startsWith('./svc') ? msg.to.slice('./svc'.length).trim() : msg.to;
-      await svc.sendAsync({ ...msg, to: to || undefined, from: 'Caller' });
-      // The service's own calls, such as `@W!` telling `Log`, aren't replies.
-      let reply;
-      do {
-        await settle(svc, served);
-        reply = svc.posts[served++];
-      } while (reply && 'op' in reply);
-      const { ty, ...rest } = reply;
-      await caller.sendAsync({ ...promote(rest, './svc'), ...('ty' in reply ? { ty: promoteTy(ty, './svc') } : {}), to: undefined, from: reply.from ? resolve(reply.from, './svc') : './svc' });
+async function relay(source, op) {
+  const actors = { './svc': { actor: await (await compileActor(SVC)).spawn(), served: 0 } };
+  const caller = await (await compileActor(source, { compileOptions: { remotes } })).spawn();
+  await caller.sendAsync({ id: 'x', op, from: 'c' });
+  const sent = [];
+  const served = [];
+  const received = [];
+  let answered = 0;
+  for (let step = 0; step < 20; step++) {
+    await settle(caller, answered);
+    const msg = caller.posts[answered++];
+    if (msg.to === 'c') return { sent, served, received, reply: msg };
+    sent.push(msg);
+    if (msg.to === './svc' && (Array.isArray(msg.op) ? msg.op[msg.op.length - 1] : msg.op) === '$new') {
+      actors['Svc/7'] = { actor: await (await compileActor(SVC)).spawn(), served: 0 };
+      const relayed = { id: msg.id, re: ['#<Svc/7>'], 'ty': ['./svc'], from: './svc' };
+      served.push(undefined);
+      received.push(relayed);
+      await caller.sendAsync(relayed);
+      continue;
     }
-    throw new Error('the caller never replied');
+    const name = msg.to.startsWith('Svc/7') ? 'Svc/7' : './svc';
+    const target = actors[name];
+    const to = msg.to.slice(name.length).trim();
+    const arrived = 'ty' in msg ? { ty: localTy(msg.ty, './svc') } : {};
+    await target.actor.sendAsync({ ...msg, ...arrived, to: to || undefined, from: 'Caller' });
+    // The service's own calls, such as `@W!` telling `Log`, aren't replies.
+    let reply;
+    do {
+      await settle(target.actor, target.served);
+      reply = target.actor.posts[target.served++];
+    } while (reply && 'op' in reply);
+    served.push(reply);
+    const { ty, ...rest } = reply;
+    const relayed = {
+      ...promote(rest, name),
+      ...(ty !== undefined && { ty: promoteTy(ty, name) }),
+      to: undefined,
+      from: reply.from ? resolve(reply.from, name) : name,
+    };
+    received.push(relayed);
+    await caller.sendAsync(relayed);
   }
+  throw new Error('the caller never replied');
+}
 
-  const run = async (source, op) => {
-    const svc = await (await compileActor(SVC)).spawn();
-    const caller = await (await compileActor(source, { compileOptions: { remotes } })).spawn();
-    const reply = await relay(caller, svc, { id: 'x', op, from: 'c' });
-    return reply.re;
-  };
-
+describe('end to end', () => {
   it('constructs a class from another file and calls it', async () => {
-    expect(await run(`use Svc = "./svc"\n@go! = {\n  w = Svc.Counter(5, step: 2)\n  w.inc!()\n  v Integer = w.get()\n  return v\n}\n`, 'go!')).toEqual([7]);
+    expect((await relay(CALLER, 'construct!')).reply.re).toEqual([7]);
   }, 120000);
 
   it('constructs a class named with ! and calls it', async () => {
-    expect(await run(`use Svc = "./svc"\n@go! = {\n  w W = Svc.W!()\n  v Integer = w.one()\n  return v\n}\n`, 'go!')).toEqual([1]);
+    expect((await relay(CALLER, 'constructWriting!')).reply.re).toEqual([1]);
   }, 120000);
 
   describe('in place', () => {
-    const script = `
-      use Svc = "./svc"
-
-      read = (w) { return w.get() }
-      readTyped = (w Counter) { return w.get() }
-
-      @chain = { return Svc.Counter(5, step: 2).get() }
-      @passTyped = { return readTyped(Svc.Counter(5, step: 2)) }
-      @writes! = { return Svc.Counter(5, step: 2).inc!().get() }
-      @pass = { return read(Svc.Counter(5, step: 2)) }
-      @nested = { return Svc.Counter(Svc.Counter(1, step: 1).get(), step: 2).get() }
-      @assign = {
-        v Integer = Svc.Counter(5, step: 2).get()
-        return v
-      }
-      @point = {
-        p Svc::Point = Svc.origin()
-        return p.x
-      }
-      @lineal = () -> Svc.Counter(5, step: 2).get()
-      @branch = {
-        if 1 > 0 { return Svc.Counter(5, step: 2).get() }
-        return 0
-      }
-    `;
-
     it('a chain', async () => {
-      expect(await run(script, 'chain')).toEqual([5]);
+      expect((await relay(CALLER, 'chain')).reply.re).toEqual([5]);
     }, 120000);
 
     it('a chain through a write', async () => {
-      expect(await run(script, 'writes!')).toEqual([7]);
+      expect((await relay(CALLER, 'writes!')).reply.re).toEqual([7]);
     }, 120000);
 
     it('an argument', async () => {
-      expect(await run(script, 'pass')).toEqual([5]);
+      expect((await relay(CALLER, 'pass')).reply.re).toEqual([5]);
     }, 120000);
 
     it('an argument to a param typed as the class', async () => {
-      expect(await run(script, 'passTyped')).toEqual([5]);
+      expect((await relay(CALLER, 'passTyped')).reply.re).toEqual([5]);
     }, 120000);
 
     it('as an arg to another construction', async () => {
-      expect(await run(script, 'nested')).toEqual([1]);
+      expect((await relay(CALLER, 'nested')).reply.re).toEqual([1]);
     }, 120000);
 
     it('bound to a typed local', async () => {
-      expect(await run(script, 'assign')).toEqual([5]);
+      expect((await relay(CALLER, 'assign')).reply.re).toEqual([5]);
     }, 120000);
 
     it('a lineal body', async () => {
-      expect(await run(script, 'lineal')).toEqual([5]);
+      expect((await relay(CALLER, 'lineal')).reply.re).toEqual([5]);
     }, 120000);
 
     it('a branch', async () => {
-      expect(await run(script, 'branch')).toEqual([5]);
+      expect((await relay(CALLER, 'branch')).reply.re).toEqual([5]);
     }, 120000);
 
     it('a local annotated with a qualified type', async () => {
-      expect(await run(script, 'point')).toEqual([1]);
+      expect((await relay(CALLER, 'point')).reply.re).toEqual([1]);
     }, 120000);
   });
 
   describe('in place, from a header binding', () => {
-    const script = `
-      use :Counter = "./svc"
-
-      @chain = { return Counter(5, step: 2).get() }
-    `;
-
     it('a chain', async () => {
-      expect(await run(script, 'chain')).toEqual([5]);
+      expect((await relay(HEADER_CALLER, 'headerChain')).reply.re).toEqual([5]);
     }, 120000);
   });
 });
 
-// A class reads the cells of the actor that made it (see classes/outer_reads.test.js).
-// `Svc.Reader()` asks the shared actor and `s.Reader()` asks `s`, so they read different
-// `total`s. The relay holds the shared actor, and makes a fresh one for `#new` to `Svc`.
+// A class reads the cells of the actor that made it. `Svc.Reader()` asks the shared actor
+// and `s.Reader()` asks `s`, so they read different `total`s: each handler first bumps the
+// shared actor's.
 describe('end to end: Svc.W() and s.W() read different actors', () => {
-  const READER_SVC = `
-    total *Integer = 4
-
-    @Reader = *{
-      @get = { return total }
-    }
-
-    @bump! = { total <- total + 10 }
-  `;
-  const readerRemotes = [{ path: './svc', service: {
-    public: { 'bump!': [{ re: [':*'], writes: true }] },
-    ':Reader': {
-      public: { $new: [{ re: [':Reader'], writes: false }] },
-      instance: { public: { get: [{ re: ['Integer'], writes: false }] } },
-    },
-  } }];
-  const shared = `use Svc = "./svc"\n@read = { return Svc.Reader().get() }\n`;
-  const own = `use Svc = "./svc"\n@read = {\n  s = Svc()\n  return s.Reader().get()\n}\n`;
-
-  const promote = (v, name) => {
-    if (typeof v === 'string') return v.replace(/#<([^>]*)>/g, (_, c) => `#<${resolve(c, name)}>`);
-    if (Array.isArray(v)) return v.map(x => promote(x, name));
-    if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, promote(x, name)]));
-    return v;
-  };
-  const settle = async (actor, count) => {
-    for (let i = 0; i < 200 && actor.posts.length <= count; i++) await new Promise(resolve => setTimeout(resolve, 5));
-  };
-
-  async function read(callerSource) {
-    const svc = await (await compileActor(READER_SVC)).spawn();
-    await svc.sendAsync({ id: 'b', op: 'bump!', from: 'other' });
-    await settle(svc, 0);
-    const actors = { './svc': { actor: svc, served: 1 } };
-    const caller = await (await compileActor(callerSource, { compileOptions: { remotes: readerRemotes } })).spawn();
-    await caller.sendAsync({ id: 'x', op: 'read', from: 'c' });
-    let answered = 0;
-    for (let step = 0; step < 20; step++) {
-      await settle(caller, answered);
-      const msg = caller.posts[answered++];
-      if (msg.to === 'c') return msg.re;
-      if (msg.to === './svc' && (Array.isArray(msg.op) ? msg.op[msg.op.length - 1] : msg.op) === '$new') {
-        actors['Svc/7'] = { actor: await (await compileActor(READER_SVC)).spawn(), served: 0 };
-        await caller.sendAsync({ id: msg.id, re: ['#<Svc/7>'], 'ty': ['./svc'], from: './svc' });
-        continue;
-      }
-      const name = msg.to.startsWith('Svc/7') ? 'Svc/7' : './svc';
-      const target = actors[name];
-      const to = msg.to.slice(name.length).trim();
-      await target.actor.sendAsync({ ...msg, to: to || undefined, from: 'Caller' });
-      await settle(target.actor, target.served);
-      const reply = target.actor.posts[target.served++];
-      await caller.sendAsync({ ...promote(reply, name), to: undefined, from: reply.from ? resolve(reply.from, name) : name });
-    }
-    throw new Error('the caller never replied');
-  }
-
   it('Svc.Reader() reads the shared actor', async () => {
-    expect(await read(shared)).toEqual([14]);
+    expect((await relay(CALLER, 'readShared!')).reply.re).toEqual([14]);
   }, 120000);
 
   it('s.Reader() reads s', async () => {
-    expect(await read(own)).toEqual([4]);
+    expect((await relay(CALLER, 'readOwn!')).reply.re).toEqual([4]);
   }, 120000);
 });
 
-// A type value crosses to and from a class in another file. Two compiled files, joined
-// by a relay that plays the parent: it puts the sender's name in front of each local
-// address and each local ty tag.
+// A type value crosses to and from a class in another file.
 describe('end to end: type values cross to and from a class in another file', () => {
-  const POINT_SVC = `
-    type Point(Integer, y: Integer)
-
-    @W = *{
-      @get = { return Point(1, y: 2) }
-      @pair = { return (p: Point(1, y: 2), n: 1) }
-    }
-
-    @Holder = *(p Point) {
-      @y = { return p.y }
-    }
-  `;
-  const pointRemotes = [{ path: './svc', service: extract(POINT_SVC).interface.service }];
-  const CALLER = `
-    use Svc = "./svc"
-
-    @got = {
-      w = Svc.W()
-      p Svc::Point = w.get()
-      x, ... = p
-      return x
-    }
-
-    @paired = {
-      w = Svc.W()
-      (p: q, n: k) = w.pair()
-      p Svc::Point = q
-      return p.y
-    }
-
-    @field = {
-      w = Svc.W()
-      r = w.get()
-      return r.y
-    }
-
-    @nestedField = {
-      w = Svc.W()
-      (p: q, n: k) = w.pair()
-      return q.y
-    }
-
-    @passed = {
-      w = Svc.W()
-      p Svc::Point = w.get()
-      h = Svc.Holder(p)
-      y Integer = h.y()
-      return y
-    }
-  `;
-
-  const promote = (v, name) => {
-    if (typeof v === 'string') return v.replace(/#<([^>]*)>/g, (_, c) => `#<${resolve(c, name)}>`);
-    if (Array.isArray(v)) return v.map(x => promote(x, name));
-    if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, promote(x, name)]));
-    return v;
-  };
-  const promoteTy = (v, name) => {
-    if (typeof v === 'string') return resolve(v, name);
-    if (Array.isArray(v)) return v.map(x => promoteTy(x, name));
-    if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, promoteTy(x, name)]));
-    return v;
-  };
-  const settle = async (actor, count) => {
-    for (let i = 0; i < 200 && actor.posts.length <= count; i++) await new Promise(resolve => setTimeout(resolve, 5));
-  };
-
-  // A parent delivering into a file gives a tag naming that file relative to it.
-  const localTy = (v, self) => {
-    if (typeof v === 'string') return v.startsWith(`${self}:`) ? v.slice(self.length) : v;
-    if (Array.isArray(v)) return v.map(x => localTy(x, self));
-    if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, localTy(x, self)]));
-    return v;
-  };
-
-  // What the caller sent on the way, what Svc replied to each, what the caller got
-  // back from the relay, and the caller's reply.
-  async function call(op) {
-    const svc = await (await compileActor(POINT_SVC)).spawn();
-    const caller = await (await compileActor(CALLER, { compileOptions: { remotes: pointRemotes } })).spawn();
-    await caller.sendAsync({ id: 'x', op, from: 'c' });
-    const sent = [];
-    const svcReplies = [];
-    const received = [];
-    let answered = 0;
-    let served = 0;
-    for (let step = 0; step < 20; step++) {
-      await settle(caller, answered);
-      const msg = caller.posts[answered++];
-      if (msg.to === 'c') return { sent, served: svcReplies, received, reply: msg };
-      sent.push(msg);
-      const to = msg.to.slice('./svc'.length).trim();
-      // A tag naming ./svc reaches ./svc relative to it: `:Point`.
-      const arrived = 'ty' in msg ? { ty: localTy(msg.ty, './svc') } : {};
-      await svc.sendAsync({ ...msg, ...arrived, to: to || undefined, from: 'Caller' });
-      await settle(svc, served);
-      svcReplies.push(svc.posts[served]);
-      const { ty, ...reply } = svc.posts[served++];
-      const relayed = {
-        ...promote(reply, './svc'),
-        ...(ty !== undefined && { ty: promoteTy(ty, './svc') }),
-        to: undefined,
-        from: reply.from ? resolve(reply.from, './svc') : './svc',
-      };
-      received.push(relayed);
-      await caller.sendAsync(relayed);
-    }
-    throw new Error('the caller never replied');
-  }
-
   it('a type value returned from a constructed class decodes in the caller', async () => {
-    const { reply } = await call('got');
+    const { reply } = await relay(CALLER, 'got');
     expect(reply).toEqual(expect.objectContaining({ id: 'x', re: [1], to: 'c' }));
   }, 120000);
 
   // A type's authority is the file that declares it, never the instance that uses it: the
   // instance leaves `:Point` as it is, and the caller gets it as `./svc:Point`.
   it('the class replies with the value in wire form, and its ty', async () => {
-    const { sent, served } = await call('got');
+    const { sent, served } = await relay(CALLER, 'got');
     const get = sent.findIndex(m => m.op === 'get');
-    expect(served[get]).toEqual({ id: expect.any(String), re: [[1, { y: 2 }]], ty: [':Point'], to: 'Caller', from: ':W:1' });
+    expect(served[get]).toEqual({ id: expect.any(String), re: [[1, { y: 2 }]], ty: [':Point'], to: 'Caller', from: ':V:1' });
   }, 120000);
 
   it('the caller receives the ty with the file as its authority', async () => {
-    const { sent, received } = await call('got');
+    const { sent, received } = await relay(CALLER, 'got');
     const get = sent.findIndex(m => m.op === 'get');
-    expect(received[get]).toEqual({ id: expect.any(String), re: [[1, { y: 2 }]], ty: ['./svc:Point'], to: undefined, from: './svc:W:1' });
+    expect(received[get]).toEqual({ id: expect.any(String), re: [[1, { y: 2 }]], ty: ['./svc:Point'], to: undefined, from: './svc:V:1' });
   }, 120000);
 
   it('a type nested in a reply decodes in the caller', async () => {
-    const { reply } = await call('paired');
+    const { reply } = await relay(CALLER, 'paired');
     expect(reply).toEqual(expect.objectContaining({ id: 'x', re: [2], to: 'c' }));
   }, 120000);
 
   // Nothing types `r` or `q`, so a field is read off whatever value came back.
   it('a field of an untyped local bound to a reply is read off the value', async () => {
-    const { reply } = await call('field');
+    const { reply } = await relay(CALLER, 'field');
     expect(reply).toEqual(expect.objectContaining({ id: 'x', re: [2], to: 'c' }));
   }, 120000);
 
   it('a field of an untyped local destructured from a reply is read off the value', async () => {
-    const { reply } = await call('nestedField');
+    const { reply } = await relay(CALLER, 'nestedField');
     expect(reply).toEqual(expect.objectContaining({ id: 'x', re: [2], to: 'c' }));
   }, 120000);
 
   it('a type nested in a reply is tagged the same way', async () => {
-    const { sent, served, received } = await call('paired');
+    const { sent, served, received } = await relay(CALLER, 'paired');
     const pair = sent.findIndex(m => m.op === 'pair');
-    expect(served[pair]).toEqual({ id: expect.any(String), re: [{ p: [1, { y: 2 }], n: 1 }], ty: [{ p: ':Point', n: 'Integer' }], to: 'Caller', from: ':W:1' });
-    expect(received[pair]).toEqual({ id: expect.any(String), re: [{ p: [1, { y: 2 }], n: 1 }], ty: [{ p: './svc:Point', n: 'Integer' }], to: undefined, from: './svc:W:1' });
+    expect(served[pair]).toEqual({ id: expect.any(String), re: [{ p: [1, { y: 2 }], n: 1 }], ty: [{ p: ':Point', n: 'Integer' }], to: 'Caller', from: ':V:1' });
+    expect(received[pair]).toEqual({ id: expect.any(String), re: [{ p: [1, { y: 2 }], n: 1 }], ty: [{ p: './svc:Point', n: 'Integer' }], to: undefined, from: './svc:V:1' });
   }, 120000);
 
   it('a type value passed to a constructor decodes in the class', async () => {
-    const { reply } = await call('passed');
+    const { reply } = await relay(CALLER, 'passed');
     expect(reply).toEqual(expect.objectContaining({ id: 'x', re: [2], to: 'c' }));
   }, 120000);
 
   it('the #new carries the value in wire form, and its ty', async () => {
-    const { sent } = await call('passed');
+    const { sent } = await relay(CALLER, 'passed');
     expect(sent.find(m => m.to === './svc:Holder')).toEqual({ id: expect.any(String), op: [[[1, { y: 2 }]], '$new'], ty: [['./svc:Point']], to: './svc:Holder', from: ':passed' });
   }, 120000);
 });

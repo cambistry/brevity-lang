@@ -28,15 +28,30 @@ import { compileActor, expectActorBehavior } from '../helpers.js';
 // method — it exists only so the `(:node)` destructure resolves.
 const HOST = { public: { node: [{ args: ['Anything'], re: ['Anything'], writes: false }] } };
 
+// Scene exports two factories, for the nested-element case.
+const SCENE = {
+  public: {
+    node: [{ args: ['Anything'], re: ['Anything'], writes: false }],
+    leaf: [{ args: ['Anything'], re: ['Anything'], writes: false }],
+  },
+};
+
+// One Scene script for both describes: the plain template, a nested one, and one
+// with a reactive hole. Canvas compiles the same `build.` body on its own.
+const scene = `
+  use :node, :leaf = "Scene"
+  status *Text = "ready"
+  @build. = { <node x="1">hello</node> }
+  @nested. = { <node><leaf>deep</leaf></node> }
+  @hole. = { <node label={ status }>x</node> }
+`;
+const remotes = [{ path: 'Scene', service: SCENE }];
+
 // ── The de-coupling proof: addressing tracks the imported service name ────────
 
 describe('service-agnostic templating — `#new` routes to the imported service', () => {
   it('routes to `Scene node` when the tag is imported from Scene', async () => {
-    const src = `
-      use :node = "Scene"
-      @build. = { <node x="1">hello</node> }
-    `;
-    const actor = await (await compileActor(src, { compileOptions: { remotes: [{ path: 'Scene', service: HOST }] } })).spawn();
+    const actor = await (await compileActor(scene, { compileOptions: { remotes } })).spawn();
     await expectActorBehavior(actor,
       { input: { id: '1', op: 'build.', from: 'caller' } },
       { output: { id: expect.any(String), op: [[{ children: ['hello'], x: '1' }], '$new'], to: 'Scene:node', from: ':build.' } },
@@ -56,17 +71,8 @@ describe('service-agnostic templating — `#new` routes to the imported service'
   });
 
   it('routes a nested child element to the host service too', async () => {
-    const src = `
-      use :node, :leaf = "Scene"
-      @build. = { <node><leaf>deep</leaf></node> }
-    `;
-    const actor = await (await compileActor(src, { compileOptions: { remotes: [{ path: 'Scene', service: {
-      public: {
-        node: [{ args: ['Anything'], re: ['Anything'], writes: false }],
-        leaf: [{ args: ['Anything'], re: ['Anything'], writes: false }],
-      },
-    } }] } })).spawn();
-    await actor.sendAsync({ id: '1', op: 'build.', from: 'caller' });
+    const actor = await (await compileActor(scene, { compileOptions: { remotes } })).spawn();
+    await actor.sendAsync({ id: '1', op: 'nested.', from: 'caller' });
     // The inner <leaf> is pre-dispatched as its own #new to `Scene leaf`; the
     // outer <node> #new awaits that child's address before it can fire, so with
     // no service answering, only the child send is observable here. That it
@@ -80,33 +86,26 @@ describe('service-agnostic templating — `#new` routes to the imported service'
 // ── Lambda by reference, through the template, invoked back over CAM ───────────
 
 describe('service-agnostic templating — reactive hole is a lambda ref invoked over CAM', () => {
-  const src = `
-    use :node = "Scene"
-    status *Text = "ready"
-    @build. = { <node label={ status }>x</node> }
-  `;
-  const remotes = [{ path: 'Scene', service: HOST }];
-
   it('carries the reactive hole to the host service as a local-form lambda ref', async () => {
-    const actor = await (await compileActor(src, { compileOptions: { remotes } })).spawn();
-    await actor.sendAsync({ id: '1', op: 'build.', from: 'caller' });
+    const actor = await (await compileActor(scene, { compileOptions: { remotes } })).spawn();
+    await actor.sendAsync({ id: '1', op: 'hole.', from: 'caller' });
     const post = actor.posts.find(p => Array.isArray(p.op) && p.op[1] === '$new');
     expect(post.to).toBe('Scene:node');
-    // The hole is a lambda of `build.`'s, at its address.
-    expect(post.op[0][0].label).toBe('#<:build.:@0>');
+    // The hole is a lambda of `hole.`'s, at its address.
+    expect(post.op[0][0].label).toBe('#<:hole.:@0>');
   });
 
   it('runs the reactive lambda when the host invokes the reference through CAM', async () => {
-    const actor = await (await compileActor(src, { compileOptions: { remotes } })).spawn();
-    await actor.sendAsync({ id: '1', op: 'build.', from: 'caller' });
+    const actor = await (await compileActor(scene, { compileOptions: { remotes } })).spawn();
+    await actor.sendAsync({ id: '1', op: 'hole.', from: 'caller' });
     const post = actor.posts.find(p => Array.isArray(p.op) && p.op[1] === '$new');
-    expect(post.op[0][0].label).toBe('#<:build.:@0>');
+    expect(post.op[0][0].label).toBe('#<:hole.:@0>');
 
     const before = actor.posts.length;
-    // Host promoted our #<:build.:@0> to a full address and now invokes the callback
+    // Host promoted our #<:hole.:@0> to a full address and now invokes the callback
     // through CAM (no args — a reactive read), delivered to us relative to us.
     // The actor replies with the value.
-    await actor.sendAsync({ id: '9', op: '@0', to: ':build.:@0', from: 'Scene' });
+    await actor.sendAsync({ id: '9', op: '@0', to: ':hole.:@0', from: 'Scene' });
     const fired = actor.posts.slice(before);
     expect(fired).toContainEqual(
       expect.objectContaining({ re: ['ready'], to: 'Scene' }),

@@ -87,41 +87,102 @@ describe('use("…") — in a constructor block', () => {
   });
 });
 
-const deps = (src) => extract(`${src}\n@get = () -> 1\n`).ast.dependencies;
-const hidden = (name, path, fields = {}) => ({ type: 'Dependency', name, interface: null, constructorParams: null, path, hidden: true, ...fields });
-
 describe('use("…") — the manifest', () => {
-  it.each([
-    ['svc = use("./svc")', './svc'],
-    ['svc = use("./svc") as { n () -> (Integer) }', './svc'],
-    [':div = use("HTML")', 'HTML'],
-    [':div, :span, p: para = use("HTML")', 'HTML'],
-    ['n Integer = use("./svc").n()', './svc'],
-  ])('%s has one entry, for its source', (line, path) => {
-    expect(deps(`@go = {\n  ${line}\n  return 1\n}`).map(d => d.path)).toEqual([path]);
+  it('svc = use("./svc") has one entry, for its source', () => {
+    expect(extract(`
+      @go = {
+        svc = use("./svc")
+        return 1
+      }
+      @get = () -> 1
+    `).ast.dependencies.map(d => d.path)).toEqual(['./svc']);
+  });
+
+  it('svc = use("./svc") as { n () -> (Integer) } has one entry, for its source', () => {
+    expect(extract(`
+      @go = {
+        svc = use("./svc") as { n () -> (Integer) }
+        return 1
+      }
+      @get = () -> 1
+    `).ast.dependencies.map(d => d.path)).toEqual(['./svc']);
+  });
+
+  it(':div = use("HTML") has one entry, for its source', () => {
+    expect(extract(`
+      @go = {
+        :div = use("HTML")
+        return 1
+      }
+      @get = () -> 1
+    `).ast.dependencies.map(d => d.path)).toEqual(['HTML']);
+  });
+
+  it(':div, :span, p: para = use("HTML") has one entry, for its source', () => {
+    expect(extract(`
+      @go = {
+        :div, :span, p: para = use("HTML")
+        return 1
+      }
+      @get = () -> 1
+    `).ast.dependencies.map(d => d.path)).toEqual(['HTML']);
+  });
+
+  it('n Integer = use("./svc").n() has one entry, for its source', () => {
+    expect(extract(`
+      @go = {
+        n Integer = use("./svc").n()
+        return 1
+      }
+      @get = () -> 1
+    `).ast.dependencies.map(d => d.path)).toEqual(['./svc']);
   });
 
   it('at the file\'s level, too', () => {
-    expect(deps('svc = use("./svc")').map(d => d.path)).toEqual(['./svc']);
+    expect(extract(`
+      svc = use("./svc")
+      @get = () -> 1
+    `).ast.dependencies.map(d => d.path)).toEqual(['./svc']);
   });
 
   it('an entry is hidden: it binds no name of its own', () => {
-    expect(deps('@a = () -> use("./svc")')).toEqual([hidden('__use_svc', './svc')]);
+    expect(extract(`
+      @a = () -> use("./svc")
+      @get = () -> 1
+    `).ast.dependencies).toEqual([{ type: 'Dependency', name: '__use_svc', interface: null, constructorParams: null, path: './svc', hidden: true }]);
   });
 
   it('`as` on the expression claims the entry\'s shape', () => {
-    expect(deps('@a = {\n  s = use("./svc") as { n () -> (Integer) }\n  return 1\n}')).toEqual([
-      hidden('__use_svc', './svc', { interface: '{\n  n () -> (Integer)\n}', interfaceDoc: expect.any(Object) }),
+    expect(extract(`
+      @a = {
+        s = use("./svc") as { n () -> (Integer) }
+        return 1
+      }
+      @get = () -> 1
+    `).ast.dependencies).toEqual([
+      { type: 'Dependency', name: '__use_svc', interface: '{\n  n () -> (Integer)\n}', constructorParams: null, path: './svc', hidden: true, interfaceDoc: expect.any(Object) },
     ]);
   });
 
   it('two `use("HTML")` are one entry', () => {
-    expect(deps('@a = () -> use("HTML")\n@b = () -> use("HTML")')).toEqual([hidden('__use_HTML', 'HTML')]);
+    expect(extract(`
+      @a = () -> use("HTML")
+      @b = () -> use("HTML")
+      @get = () -> 1
+    `).ast.dependencies).toEqual([{ type: 'Dependency', name: '__use_HTML', interface: null, constructorParams: null, path: 'HTML', hidden: true }]);
   });
 
   it('with a `use` statement for the same source, before or after, one entry: the statement\'s', () => {
-    expect(deps('use HTML\n@a = () -> use("HTML")').map(d => d.name)).toEqual(['HTML']);
-    expect(deps('@a = () -> use("HTML")\nuse HTML').map(d => d.name)).toEqual(['HTML']);
+    expect(extract(`
+      use HTML
+      @a = () -> use("HTML")
+      @get = () -> 1
+    `).ast.dependencies.map(d => d.name)).toEqual(['HTML']);
+    expect(extract(`
+      @a = () -> use("HTML")
+      use HTML
+      @get = () -> 1
+    `).ast.dependencies.map(d => d.name)).toEqual(['HTML']);
   });
 });
 

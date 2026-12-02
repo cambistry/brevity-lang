@@ -114,19 +114,22 @@ describe("file scalar params — compilation", () => {
 // this option freely if the shape lands differently.
 
 describe("file scalar params — runtime (named)", () => {
-  it("named scalar param is visible as a local binding in handlers", async () => {
-    const actor = await createActor(
-      `
+  const source = `
       *
         value: Integer
+        name: Text
+        count: Integer
       *
 
       @get = () -> :value
-    `,
-      {
-        constructorArgs: { value: 42 },
-      },
-    );
+      @get_name = () -> label: name
+      @get_count = () -> n: count
+    `;
+
+  it("named scalar param is visible as a local binding in handlers", async () => {
+    const actor = await createActor(source, {
+      constructorArgs: { value: 42, name: "widget", count: 3 },
+    });
 
     await expectActorBehavior(
       actor,
@@ -142,20 +145,9 @@ describe("file scalar params — runtime (named)", () => {
   });
 
   it("multiple named scalar params bind independently", async () => {
-    const actor = await createActor(
-      `
-      *
-        name: Text
-        count: Integer
-      *
-
-      @get_name = () -> label: name
-      @get_count = () -> n: count
-    `,
-      {
-        constructorArgs: { name: "widget", count: 3 },
-      },
-    );
+    const actor = await createActor(source, {
+      constructorArgs: { value: 42, name: "widget", count: 3 },
+    });
 
     await expectActorBehavior(
       actor,
@@ -180,19 +172,21 @@ describe("file scalar params — runtime (named)", () => {
 });
 
 describe("file scalar params — runtime (positional)", () => {
-  it("positional scalar param binds to its declared name", async () => {
-    const actor = await createActor(
-      `
+  const source = `
       *
         t Text
+        n Integer
       *
 
       @echo = () -> got: t
-    `,
-      {
-        constructorArgs: ["hello"],
-      },
-    );
+      @first = () -> got: t
+      @second = () -> num: n
+    `;
+
+  it("positional scalar param binds to its declared name", async () => {
+    const actor = await createActor(source, {
+      constructorArgs: ["hello", 7],
+    });
 
     await expectActorBehavior(
       actor,
@@ -208,20 +202,9 @@ describe("file scalar params — runtime (positional)", () => {
   });
 
   it("multiple positional scalars bind to declared names", async () => {
-    const actor = await createActor(
-      `
-      *
-        t Text
-        n Integer
-      *
-
-      @first = () -> got: t
-      @second = () -> num: n
-    `,
-      {
-        constructorArgs: ["a", 7],
-      },
-    );
+    const actor = await createActor(source, {
+      constructorArgs: ["a", 7],
+    });
 
     await expectActorBehavior(
       actor,

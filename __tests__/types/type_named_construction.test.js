@@ -263,45 +263,66 @@ describe('named construction — runtime field placement', () => {
     @textNamed = () -> result: (Person(age: 30, name: "ann").name)
   `;
 
-  const expectOp = (op, re, ty) => expectBehavior(
-    fixture,
-    { input: { id: '1', op, from: 'c' } },
-    { output: { id: '1', ...(ty ? { 'ty': [{ result: ty }] } : {}), re: [{ result: re }], to: 'c' } },
-  );
-
   it('all-named, declared order → fields carry their values', async () => {
-    await expectOp('allNamed', 10);
+    await expectBehavior(fixture,
+      { input: { id: '1', op: 'allNamed', from: 'c' } },
+      { output: { id: '1', re: [{ result: 10 }], to: 'c' } },
+    );
   });
 
   it('all-named, reversed order → values follow the name, not the slot', async () => {
-    await expectOp('allNamedReversed', 10);
+    await expectBehavior(fixture,
+      { input: { id: '1', op: 'allNamedReversed', from: 'c' } },
+      { output: { id: '1', re: [{ result: 10 }], to: 'c' } },
+    );
   });
 
   it('mixed: positional x, named y → the named field reads back correctly', async () => {
-    await expectOp('mixedNamedField', 4);
+    await expectBehavior(fixture,
+      { input: { id: '1', op: 'mixedNamedField', from: 'c' } },
+      { output: { id: '1', re: [{ result: 4 }], to: 'c' } },
+    );
   });
 
   it('mixed: the positional field reads back its own value', async () => {
-    await expectOp('mixedPositionalField', 3, 'Integer');
+    await expectBehavior(fixture,
+      { input: { id: '1', op: 'mixedPositionalField', from: 'c' } },
+      { output: { id: '1', ty: [{ result: 'Integer' }], re: [{ result: 3 }], to: 'c' } },
+    );
   });
 
   it('three named fields out of order each land correctly', async () => {
-    await expectOp('threeNamed', 3);
+    await expectBehavior(fixture,
+      { input: { id: '1', op: 'threeNamed', from: 'c' } },
+      { output: { id: '1', re: [{ result: 3 }], to: 'c' } },
+    );
   });
 
   it('named required field + omitted optional → optional falls back', async () => {
-    await expectOp('optOmitted', 99, 'Integer');
+    await expectBehavior(fixture,
+      { input: { id: '1', op: 'optOmitted', from: 'c' } },
+      { output: { id: '1', ty: [{ result: 'Integer' }], re: [{ result: 99 }], to: 'c' } },
+    );
   });
 
   it('named required field + supplied optional → optional reads its value', async () => {
-    await expectOp('optSupplied', 42, 'Integer');
+    await expectBehavior(fixture,
+      { input: { id: '1', op: 'optSupplied', from: 'c' } },
+      { output: { id: '1', ty: [{ result: 'Integer' }], re: [{ result: 42 }], to: 'c' } },
+    );
   });
 
   it('a named arg may be a computed expression, not just a literal', async () => {
-    await expectOp('computedNamed', 10);
+    await expectBehavior(fixture,
+      { input: { id: '1', op: 'computedNamed', from: 'c' } },
+      { output: { id: '1', re: [{ result: 10 }], to: 'c' } },
+    );
   });
 
   it('a non-Integer named field reads back its value', async () => {
-    await expectOp('textNamed', 'ann');
+    await expectBehavior(fixture,
+      { input: { id: '1', op: 'textNamed', from: 'c' } },
+      { output: { id: '1', re: [{ result: 'ann' }], to: 'c' } },
+    );
   });
 });

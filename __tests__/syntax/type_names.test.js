@@ -4,8 +4,6 @@ import { compileSource } from '../helpers.js';
 // (src/type_names.js). Types read with the type grammar, so a function type's
 // field names aren't types and `of`, `|`, `::` parts are.
 
-const compiles = (src, options) => expect(() => compileSource(src, options)).not.toThrow();
-
 const SVC_DOC = {
   public: { origin: [{ re: [':Point'], writes: false }] },
   types: { ':Point': [{ x: 'Integer' }] },
@@ -67,19 +65,19 @@ describe('a name that is not a type', () => {
 });
 
 describe('a type is', () => {
-  it('a builtin', () => compiles('@f = (n Integer, t Text, b Boolean) -> 1\n'));
-  it('a builtin plural after `of`', () => compiles('@f = (xs List[Integer]) -> 1\n'));
-  it('a union with null', () => compiles('@f = (x Integer | null) -> 1\n'));
-  it('a function type, its field names aside', () => compiles('@f = (cb (n: Integer) -> (r: Text)) -> 1\n'));
-  it('a cell\'s type', () => compiles('n *Integer = 1\n@f = () -> n\n'));
-  it('a `type` the file declares', () => compiles('type Point(Integer)\n@f = (p Point) -> 1\n'));
-  it('a declared type after `of`', () => compiles('type Point(Integer)\n@f = (ps List[Point]) -> 1\n'));
-  it('a class', () => compiles('C = *{ @ping = () -> 1 }\n@f = {\n  c C = C()\n  return c.ping()\n}\n'));
-  it('a public class, as `@C`', () => compiles('@Pub = *{}\n@go = (p @Pub) { return 1 }\n'));
-  it('a writing class, without its `!`', () => compiles('use Log = "./log" as { note. () => . }\nW! = *{\n  Log.note...\n  @one = () -> 1\n}\n@f! = {\n  w W = W!()\n  return w.one()\n}\n'));
-  it('`class`', () => compiles('C = *{\n  @peer *class | null = null\n  @f = () -> 1\n}\n@g = () -> 1\n'));
-  it('a type a dependency\'s document declares, through it', () => compiles('use Svc = "./svc"\n@f = (p Svc::Point) -> p.x\n', remotes));
-  it('a class a dependency\'s document declares, bare', () => compiles('use Svc = "./svc"\nread = (w Counter) { return w.get() }\n@f = () -> 1\n', remotes));
-  it('a type a document written here declares', () => compiles('use Svc = "./svc" as { type Point(x: Integer)\n  n () -> (Point) }\n@f = (p Svc::Point) -> 1\n'));
-  it('in a constructor profile', () => compiles('use Svc = "./svc" as *(n: Integer) -> { get () -> (Integer) }\n@f = () -> 1\n'));
+  it('a builtin', () => expect(() => compileSource('@f = (n Integer, t Text, b Boolean) -> 1\n')).not.toThrow());
+  it('a builtin plural after `of`', () => expect(() => compileSource('@f = (xs List[Integer]) -> 1\n')).not.toThrow());
+  it('a union with null', () => expect(() => compileSource('@f = (x Integer | null) -> 1\n')).not.toThrow());
+  it('a function type, its field names aside', () => expect(() => compileSource('@f = (cb (n: Integer) -> (r: Text)) -> 1\n')).not.toThrow());
+  it('a cell\'s type', () => expect(() => compileSource('n *Integer = 1\n@f = () -> n\n')).not.toThrow());
+  it('a `type` the file declares', () => expect(() => compileSource('type Point(Integer)\n@f = (p Point) -> 1\n')).not.toThrow());
+  it('a declared type after `of`', () => expect(() => compileSource('type Point(Integer)\n@f = (ps List[Point]) -> 1\n')).not.toThrow());
+  it('a class', () => expect(() => compileSource('C = *{ @ping = () -> 1 }\n@f = {\n  c C = C()\n  return c.ping()\n}\n')).not.toThrow());
+  it('a public class, as `@C`', () => expect(() => compileSource('@Pub = *{}\n@go = (p @Pub) { return 1 }\n')).not.toThrow());
+  it('a writing class, without its `!`', () => expect(() => compileSource('use Log = "./log" as { note. () => . }\nW! = *{\n  Log.note...\n  @one = () -> 1\n}\n@f! = {\n  w W = W!()\n  return w.one()\n}\n')).not.toThrow());
+  it('`class`', () => expect(() => compileSource('C = *{\n  @peer *class | null = null\n  @f = () -> 1\n}\n@g = () -> 1\n')).not.toThrow());
+  it('a type a dependency\'s document declares, through it', () => expect(() => compileSource('use Svc = "./svc"\n@f = (p Svc::Point) -> p.x\n', remotes)).not.toThrow());
+  it('a class a dependency\'s document declares, bare', () => expect(() => compileSource('use Svc = "./svc"\nread = (w Counter) { return w.get() }\n@f = () -> 1\n', remotes)).not.toThrow());
+  it('a type a document written here declares', () => expect(() => compileSource('use Svc = "./svc" as { type Point(x: Integer)\n  n () -> (Point) }\n@f = (p Svc::Point) -> 1\n')).not.toThrow());
+  it('in a constructor profile', () => expect(() => compileSource('use Svc = "./svc" as *(n: Integer) -> { get () -> (Integer) }\n@f = () -> 1\n')).not.toThrow());
 });

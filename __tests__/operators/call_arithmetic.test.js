@@ -90,8 +90,9 @@ describe('arithmetic on untyped call results', () => {
 // param back, or a recursive call, which doesn't type itself) or the result (a
 // private function's reply), the runtime picks the arithmetic: an Integer past
 // 64 bits stays whole.
-describe('arithmetic on call results nothing types', () => {
-  const script = `
+// One script for this describe and the annotated-reply one.
+const untypedScript = `
+    g *Function = (x Integer) -> x + 1
     same = (x) -> x
     big = (n Integer) {
       if n > 0 { return big(n - 1) }
@@ -109,7 +110,12 @@ describe('arithmetic on call results nothing types', () => {
       x Integer = product()
       return x
     }
-  `;
+    @named = { return r: g(1) + 10 as Integer }
+    @positional = { return g(1) + 10 as Integer }
+`;
+
+describe('arithmetic on call results nothing types', () => {
+  const script = untypedScript;
 
   it('a function that passes its untyped param back', async () => {
     await expectBehavior(script,
@@ -229,11 +235,7 @@ describe('arithmetic — operands are checked by type', () => {
 // compiler can't tell says it with `as`, named or positional, on every target. A value
 // typed only `Function` (a cell, a param) says nothing about what it replies.
 describe('a reply\'s arithmetic of an unknown type, annotated', () => {
-  const script = `
-    g *Function = (x Integer) -> x + 1
-    @named = { return r: g(1) + 10 as Integer }
-    @positional = { return g(1) + 10 as Integer }
-  `;
+  const script = untypedScript;
 
   it('a named field', async () => {
     await expectBehavior(script,

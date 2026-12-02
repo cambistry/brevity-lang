@@ -3634,7 +3634,16 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
   };
   const checkMethodCall = (call) => {
     const obj = call.object;
-    if (obj?.type !== 'Identifier' && obj?.type !== 'RefRead') return;
+    // Any other receiver (\`(2).total()\`, a call's reply): a value of a built-in scalar or a
+    // List has no method left to call, as for a name below.
+    if (obj?.type !== 'Identifier' && obj?.type !== 'RefRead') {
+      const held = obj ? inferType(obj, typeEnv) : undefined;
+      if (isList(held) || ['Integer', 'Text', 'Decimal', 'Float', 'Boolean', 'Blob'].includes(held)) {
+        const shownHeld = show(held);
+        throw new Error(`'(…).${call.method}(…)': ${/^[AEIOU]/.test(shownHeld) ? 'an' : 'a'} ${shownHeld} has no method '${call.method}'`);
+      }
+      return;
+    }
     const objName = obj.name;
     if (dependencyNames?.has(objName)) return;
     // A value of a built-in scalar or a List is no actor: its methods are taken as the

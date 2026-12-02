@@ -64,22 +64,27 @@ describe('child to parent', () => {
   });
 
   it('a global address passes through, whatever its head and whatever follows it', async () => {
-    const echo = (id, addr) => [
-      { input: { id, op: [[addr], 'echo'], ty: [[fn]], to: ':Box:1', from: 'c' } },
-      { output: { id, re: [addr], ty: [fn], to: 'c', from: ':Box:1' } },
-    ];
     await expectBehavior(script,
       { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
       { output: { id: '1', re: ['#<:Box:1>'], ty: [':Box'], to: 'c', from: ':Box' } },
-      ...echo('2', '#<main:x>'),
-      ...echo('3', '#<.hidden.file:x>'),
-      ...echo('4', '#<@foreign:y>'),
-      ...echo('5', '#<#tag:x>'),
-      ...echo('6', '#<~x:y>'),
-      ...echo('7', '#<$x:y>'),
-      ...echo('8', '#<@:xyz>'),
-      ...echo('9', '#<main:@foreign:~x:#tag:$x>'),
-      ...echo('10', '#<has space:x>'),
+      { input: { id: '2', op: [['#<main:x>'], 'echo'], ty: [[fn]], to: ':Box:1', from: 'c' } },
+      { output: { id: '2', re: ['#<main:x>'], ty: [fn], to: 'c', from: ':Box:1' } },
+      { input: { id: '3', op: [['#<.hidden.file:x>'], 'echo'], ty: [[fn]], to: ':Box:1', from: 'c' } },
+      { output: { id: '3', re: ['#<.hidden.file:x>'], ty: [fn], to: 'c', from: ':Box:1' } },
+      { input: { id: '4', op: [['#<@foreign:y>'], 'echo'], ty: [[fn]], to: ':Box:1', from: 'c' } },
+      { output: { id: '4', re: ['#<@foreign:y>'], ty: [fn], to: 'c', from: ':Box:1' } },
+      { input: { id: '5', op: [['#<#tag:x>'], 'echo'], ty: [[fn]], to: ':Box:1', from: 'c' } },
+      { output: { id: '5', re: ['#<#tag:x>'], ty: [fn], to: 'c', from: ':Box:1' } },
+      { input: { id: '6', op: [['#<~x:y>'], 'echo'], ty: [[fn]], to: ':Box:1', from: 'c' } },
+      { output: { id: '6', re: ['#<~x:y>'], ty: [fn], to: 'c', from: ':Box:1' } },
+      { input: { id: '7', op: [['#<$x:y>'], 'echo'], ty: [[fn]], to: ':Box:1', from: 'c' } },
+      { output: { id: '7', re: ['#<$x:y>'], ty: [fn], to: 'c', from: ':Box:1' } },
+      { input: { id: '8', op: [['#<@:xyz>'], 'echo'], ty: [[fn]], to: ':Box:1', from: 'c' } },
+      { output: { id: '8', re: ['#<@:xyz>'], ty: [fn], to: 'c', from: ':Box:1' } },
+      { input: { id: '9', op: [['#<main:@foreign:~x:#tag:$x>'], 'echo'], ty: [[fn]], to: ':Box:1', from: 'c' } },
+      { output: { id: '9', re: ['#<main:@foreign:~x:#tag:$x>'], ty: [fn], to: 'c', from: ':Box:1' } },
+      { input: { id: '10', op: [['#<has space:x>'], 'echo'], ty: [[fn]], to: ':Box:1', from: 'c' } },
+      { output: { id: '10', re: ['#<has space:x>'], ty: [fn], to: 'c', from: ':Box:1' } },
     );
   });
 

@@ -1,11 +1,18 @@
 import { expectBehavior } from '../helpers.js';
 
-describe('test.get — read state vars', () => {
-  const script = `
+// One script for the plain cells and the wire-label describes.
+const cells = `
     x *Integer = 42
     name *Text = "hello"
     flag *Boolean = true
-  `;
+    a *Integer = 1
+    @a *Integer = 2
+    Inner = *{ val *Integer = 0 }
+    Outer = *{ inner = *Inner() }
+`;
+
+describe('test.get — read state vars', () => {
+  const script = cells;
 
   it('reads integer state var with type', async () => {
     await expectBehavior(script,
@@ -18,6 +25,14 @@ describe('test.get — read state vars', () => {
     await expectBehavior(script,
       { input: { id: '2', test: { get: '~name' }, from: 't' } },
       { output: { id: '2', 'ty': ['Text'], re: ['hello'], to: 't' } },
+    );
+  });
+
+  // The file's cells keep their types when one of its classes builds another.
+  it('beside classes, one building another', async () => {
+    await expectBehavior(script,
+      { input: { id: '4', test: { get: '~x' }, from: 't' } },
+      { output: { id: '4', 'ty': ['Integer'], re: [42], to: 't' } },
     );
   });
 
@@ -56,10 +71,7 @@ describe('test.get — after mutation', () => {
 
 // A cell is read by its wire label: protected `a` is `.a`, public `@a` is `@a`.
 describe('test.get — by wire label', () => {
-  const script = `
-    a *Integer = 1
-    @a *Integer = 2
-  `;
+  const script = cells;
 
   it('reads each cell by its own label', async () => {
     await expectBehavior(script,
@@ -78,15 +90,29 @@ describe('test.get — by wire label', () => {
   });
 });
 
-// A function reads as what it is as a value, its address relative to the actor
-// (`#<:~f>`, as `&f` replies), typed with its signature, the service document's form.
-describe('test.get — a function', () => {
-  const script = `
+// One script for the function and the cell-as-reply describes.
+const values = `
+    type Point(Integer, Integer)
+    C = *{ @a = () -> 1 }
     n *Integer = 0
+    l *List[Integer] = [1, 2]
+    p *Point = Point(3, 4)
+    o *Object = Object(1, k: 2)
+    c = *C()
+
     f = (k Integer) -> k * 2
     bump! = (by Integer) { n <- n + by }
     @ref = () -> &f
-  `;
+    @readC = { return c }
+    @readL = { return l }
+    @readP = { return p }
+    @readO = { return o }
+`;
+
+// A function reads as what it is as a value, its address relative to the actor
+// (`#<:~f>`, as `&f` replies), typed with its signature, the service document's form.
+describe('test.get — a function', () => {
+  const script = values;
 
   it('reads its address, typed with its signature', async () => {
     await expectBehavior(script,
@@ -112,18 +138,7 @@ describe('test.get — a function', () => {
 
 // A cell reads as a handler replying it does: the same value, in its wire form.
 describe('test.get — a cell reads as a reply of it', () => {
-  const script = `
-    type Point(Integer, Integer)
-    C = *{ @a = () -> 1 }
-    l *List[Integer] = [1, 2]
-    p *Point = Point(3, 4)
-    o *Object = Object(1, k: 2)
-    c = *C()
-    @readC = { return c }
-    @readL = { return l }
-    @readP = { return p }
-    @readO = { return o }
-  `;
+  const script = values;
 
   it('a List', async () => {
     await expectBehavior(script,

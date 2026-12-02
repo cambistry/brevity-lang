@@ -13,283 +13,278 @@ import { compileSource } from '../helpers.js';
 // the rule is "reject confidently-known mismatches", not "require explicit types".
 // ═══════════════════════════════════════════════════════════════════════════════
 
-const compileSrc = (src) => {
-  const { ast } = extract(src);
-  return compile(ast);
-};
-
 describe('element-position arg checks (contains / index_of / before / after)', () => {
   it('contains with matching element type — OK', () => {
-    expect(() => compileSrc(`
+    expect(() => compile(extract(`
       @ok = () -> result: List.contains([1, 2, 3], 2)
-    `)).not.toThrow();
+    `).ast)).not.toThrow();
   });
 
   it('contains with Text on List[Integer] — rejected', () => {
-    expect(() => compileSrc(`
+    expect(() => compile(extract(`
       @bad = () -> result: List.contains([1, 2, 3], "x")
-    `)).toThrow(/contains.*not compatible with element type Integer/);
+    `).ast)).toThrow(/contains.*not compatible with element type Integer/);
   });
 
   it('index_of with mismatched type — rejected', () => {
-    expect(() => compileSrc(`
+    expect(() => compile(extract(`
       @bad = () -> result: List.index_of([1, 2, 3], "x")
-    `)).toThrow(/index_of.*not compatible with element type Integer/);
+    `).ast)).toThrow(/index_of.*not compatible with element type Integer/);
   });
 
   it('before with mismatched type — rejected', () => {
-    expect(() => compileSrc(`
+    expect(() => compile(extract(`
       @bad
         =
         ns List[Integer] = [1, 2, 3]
         n Text = "hi"
         return result: List.before(ns, n)
-    `)).toThrow(/before.*not compatible with element type Integer/);
+    `).ast)).toThrow(/before.*not compatible with element type Integer/);
   });
 
   it('after with mismatched type — rejected', () => {
-    expect(() => compileSrc(`
+    expect(() => compile(extract(`
       @bad
         =
         ns List[Text] = ["a", "b"]
         x Integer = 1
         return result: List.after(ns, x)
-    `)).toThrow(/after.*not compatible with element type Text/);
+    `).ast)).toThrow(/after.*not compatible with element type Text/);
   });
 
   it('List[Anything] accepts any element type', () => {
-    expect(() => compileSrc(`
+    expect(() => compile(extract(`
       @ok
         =
         mixed List = [1, "two", true]
         return result: List.contains(mixed, "two")
-    `)).not.toThrow();
+    `).ast)).not.toThrow();
   });
 });
 
 describe('replace / replace_first arg checks', () => {
   it('matching old + new — OK', () => {
-    expect(() => compileSrc(`
+    expect(() => compile(extract(`
       @ok = () -> result: List.replace([1, 2, 1], 1, 9)
-    `)).not.toThrow();
+    `).ast)).not.toThrow();
   });
 
   it('mismatched old — rejected', () => {
-    expect(() => compileSrc(`
+    expect(() => compile(extract(`
       @bad = () -> result: List.replace([1, 2, 1], "x", 9)
-    `)).toThrow(/replace.*needle type Text is not compatible with element type Integer/);
+    `).ast)).toThrow(/replace.*needle type Text is not compatible with element type Integer/);
   });
 
   it('mismatched new — rejected', () => {
-    expect(() => compileSrc(`
+    expect(() => compile(extract(`
       @bad = () -> result: List.replace([1, 2, 1], 1, "x")
-    `)).toThrow(/replace.*replacement type Text is not compatible with element type Integer/);
+    `).ast)).toThrow(/replace.*replacement type Text is not compatible with element type Integer/);
   });
 
   it('replace_first mismatch — rejected', () => {
-    expect(() => compileSrc(`
+    expect(() => compile(extract(`
       @bad = () -> result: List.replace_first([1, 2, 1], "x", 9)
-    `)).toThrow(/replace_first.*needle type Text is not compatible/);
+    `).ast)).toThrow(/replace_first.*needle type Text is not compatible/);
   });
 });
 
 describe('list-position arg checks (starts_with / ends_with / concat)', () => {
   it('starts_with matching list — OK', () => {
-    expect(() => compileSrc(`
+    expect(() => compile(extract(`
       @ok = () -> result: List.starts_with([1, 2, 3], [1, 2])
-    `)).not.toThrow();
+    `).ast)).not.toThrow();
   });
 
   it('starts_with mismatched element type — rejected', () => {
-    expect(() => compileSrc(`
+    expect(() => compile(extract(`
       @bad
         =
         ns List[Integer] = [1, 2, 3]
         prefix List[Text] = ["a", "b"]
         return result: List.starts_with(ns, prefix)
-    `)).toThrow(/starts_with.*element type Text is not compatible with Integer/);
+    `).ast)).toThrow(/starts_with.*element type Text is not compatible with Integer/);
   });
 
   it('concat mismatched — rejected', () => {
-    expect(() => compileSrc(`
+    expect(() => compile(extract(`
       @bad
         =
         a List[Integer] = [1, 2]
         b List[Text] = ["x", "y"]
         return result: List.concat(a, b)
-    `)).toThrow(/concat.*element type Text is not compatible with Integer/);
+    `).ast)).toThrow(/concat.*element type Text is not compatible with Integer/);
   });
 
   it('concat non-List arg — rejected', () => {
-    expect(() => compileSrc(`
+    expect(() => compile(extract(`
       @bad = () -> result: List.concat([1, 2], "not-a-list")
-    `)).toThrow(/concat.*argument must be a List, got Text/);
+    `).ast)).toThrow(/concat.*argument must be a List, got Text/);
   });
 });
 
 describe('element-position arg checks (append / prepend single element)', () => {
   it('append matching element type — OK', () => {
-    expect(() => compileSrc(`
+    expect(() => compile(extract(`
       @ok = () -> result: List.append([1, 2], 3)
-    `)).not.toThrow();
+    `).ast)).not.toThrow();
   });
 
   it('prepend matching element type — OK', () => {
-    expect(() => compileSrc(`
+    expect(() => compile(extract(`
       @ok = () -> result: List.prepend([2, 3], 1)
-    `)).not.toThrow();
+    `).ast)).not.toThrow();
   });
 
   it('append with mismatched element type — rejected', () => {
-    expect(() => compileSrc(`
+    expect(() => compile(extract(`
       @bad = () -> result: List.append([1, 2, 3], "x")
-    `)).toThrow(/append.*not compatible with element type Integer/);
+    `).ast)).toThrow(/append.*not compatible with element type Integer/);
   });
 
   it('prepend with mismatched element type — rejected', () => {
-    expect(() => compileSrc(`
+    expect(() => compile(extract(`
       @bad = () -> result: List.prepend([1, 2, 3], "x")
-    `)).toThrow(/prepend.*not compatible with element type Integer/);
+    `).ast)).toThrow(/prepend.*not compatible with element type Integer/);
   });
 });
 
 describe('Integer-position arg checks (at / take / from / repeat / slice)', () => {
   it('at with Integer — OK', () => {
-    expect(() => compileSrc(`
+    expect(() => compile(extract(`
       @ok = () -> result: List.at([1, 2, 3], 1)
-    `)).not.toThrow();
+    `).ast)).not.toThrow();
   });
 
   it('at with Text — rejected', () => {
-    expect(() => compileSrc(`
+    expect(() => compile(extract(`
       @bad
         =
         ns List[Integer] = [1, 2, 3]
         idx Text = "1"
         return result: List.at(ns, idx)
-    `)).toThrow(/at requires an Integer index, got Text/);
+    `).ast)).toThrow(/at requires an Integer index, got Text/);
   });
 
   it('take with Text — rejected', () => {
-    expect(() => compileSrc(`
+    expect(() => compile(extract(`
       @bad
         =
         ns List[Integer] = [1, 2, 3]
         n Text = "1"
         return result: List.take(ns, n)
-    `)).toThrow(/take requires an Integer index, got Text/);
+    `).ast)).toThrow(/take requires an Integer index, got Text/);
   });
 
   it('repeat with Text — rejected', () => {
-    expect(() => compileSrc(`
+    expect(() => compile(extract(`
       @bad
         =
         ns List[Integer] = [1, 2]
         n Text = "3"
         return result: List.repeat(ns, n)
-    `)).toThrow(/repeat requires an Integer index, got Text/);
+    `).ast)).toThrow(/repeat requires an Integer index, got Text/);
   });
 
   it('slice with non-Integer start — rejected', () => {
-    expect(() => compileSrc(`
+    expect(() => compile(extract(`
       @bad
         =
         ns List[Integer] = [1, 2, 3, 4, 5]
         start Text = "1"
         return result: List.slice(ns, start)
-    `)).toThrow(/slice requires an Integer start, got Text/);
+    `).ast)).toThrow(/slice requires an Integer start, got Text/);
   });
 
   it('slice with non-Integer end — rejected', () => {
-    expect(() => compileSrc(`
+    expect(() => compile(extract(`
       @bad
         =
         ns List[Integer] = [1, 2, 3, 4, 5]
         stopAt Text = "4"
         return result: List.slice(ns, 1, stopAt)
-    `)).toThrow(/slice requires an Integer end, got Text/);
+    `).ast)).toThrow(/slice requires an Integer end, got Text/);
   });
 });
 
 describe('join — restricted to List[Text]', () => {
   it('List[Text] → OK', () => {
-    expect(() => compileSrc(`
+    expect(() => compile(extract(`
       @ok = () -> result: List.join(["a", "b", "c"], "-")
-    `)).not.toThrow();
+    `).ast)).not.toThrow();
   });
 
   it('List[Integer] — rejected', () => {
-    expect(() => compileSrc(`
+    expect(() => compile(extract(`
       @bad = () -> result: List.join([1, 2, 3], "-")
-    `)).toThrow('join is only valid on List[Text], got List[Integer]');
+    `).ast)).toThrow('join is only valid on List[Text], got List[Integer]');
   });
 
   it('List[Anything] — accepted (wildcard)', () => {
-    expect(() => compileSrc(`
+    expect(() => compile(extract(`
       @ok
         =
         mixed List = ["a", 1]
         return result: List.join(mixed, "-")
-    `)).not.toThrow();
+    `).ast)).not.toThrow();
   });
 
   it('non-Text separator — rejected', () => {
-    expect(() => compileSrc(`
+    expect(() => compile(extract(`
       @bad
         =
         words List[Text] = ["a", "b"]
         sep Integer = 5
         return result: List.join(words, sep)
-    `)).toThrow(/join separator must be Text, got Integer/);
+    `).ast)).toThrow(/join separator must be Text, got Integer/);
   });
 });
 
 describe('flatten — restricted to List[List]', () => {
   it('List[List[Integer]] → OK', () => {
-    expect(() => compileSrc(`
+    expect(() => compile(extract(`
       @ok = () -> result: List.flatten([[1, 2], [3]])
-    `)).not.toThrow();
+    `).ast)).not.toThrow();
   });
 
   it('List[Integer] — rejected', () => {
-    expect(() => compileSrc(`
+    expect(() => compile(extract(`
       @bad = () -> result: List.flatten([1, 2, 3])
-    `)).toThrow('flatten is only valid on a List[List], got List[Integer]');
+    `).ast)).toThrow('flatten is only valid on a List[List], got List[Integer]');
   });
 
   it('List[Anything] — accepted', () => {
-    expect(() => compileSrc(`
+    expect(() => compile(extract(`
       @ok
         =
         mixed List = [[1], "x"]
         return result: List.flatten(mixed)
-    `)).not.toThrow();
+    `).ast)).not.toThrow();
   });
 });
 
 describe('error positions across statement contexts', () => {
   it('catches misuse inside Reply', () => {
-    expect(() => compileSrc(`
+    expect(() => compile(extract(`
       @bad = () -> r: List.contains([1,2,3], "x")
-    `)).toThrow(/contains/);
+    `).ast)).toThrow(/contains/);
   });
 
   it('catches misuse inside Assign', () => {
-    expect(() => compileSrc(`
+    expect(() => compile(extract(`
       @bad
         =
         x Boolean = List.contains([1,2,3], "x")
         return :x
-    `)).toThrow(/contains/);
+    `).ast)).toThrow(/contains/);
   });
 
   it('catches misuse inside ref method receiver', () => {
-    expect(() => compileSrc(`
+    expect(() => compile(extract(`
       @bad
         =
         ns *List[Integer] = [1,2,3]
         return result: ns.contains("x")
-    `)).toThrow(/contains/);
+    `).ast)).toThrow(/contains/);
   });
 });
 
@@ -303,6 +298,15 @@ describe('a method call on a value of a built-in type', () => {
         return xs.map((x Integer) -> x + 1)
       }
     `)).toThrow("'xs.map(…)': a List[Integer] has no method 'map'");
+  });
+
+  it('nor has a value that isn\'t a name, a literal or a call\'s reply', () => {
+    expect(() => compileSource(`
+      @go = {
+        x Integer = (2).total()
+        return x
+      }
+    `)).toThrow("'(…).total(…)': an Integer has no method 'total'");
   });
 
   it('nor has a Text', () => {

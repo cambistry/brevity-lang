@@ -43,18 +43,46 @@ describe('returning an Object spreads its fields', () => {
     }
   `;
 
-  const run = (op, re, input = {}) => expectBehavior(script,
-    { input: { id: '1', op, from: 'c', ...input } },
-    { output: expect.objectContaining({ id: '1', re, to: 'c' }) },
-  );
-
-  it('return r — names reach the caller', async () => { await run('testReturn', [{ result: 1 }]); });
-  it('implicit r — names reach the caller', async () => { await run('testImplicit', [{ result: 2 }]); });
-  it('implicit r in a lambda', async () => { await run('testLambda', [{ result: 3 }]); });
-  it('an Object param returned whole', async () => {
-    await run('testParam', [4, 5]);
+  it('return r — names reach the caller', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'testReturn', from: 'c' } },
+      { output: expect.objectContaining({ id: '1', re: [{ result: 1 }], to: 'c' }) },
+    );
   });
-  it('positional Object spreads its positionals', async () => { await run('testPositional', [100, 200]); });
-  it('mixed Object spreads both', async () => { await run('testMixed', [1, 2, { x: 'extra' }]); });
-  it('an Object among several values stays one value', async () => { await run('testNotSole', [[100], 7]); });
+  it('implicit r — names reach the caller', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'testImplicit', from: 'c' } },
+      { output: expect.objectContaining({ id: '1', re: [{ result: 2 }], to: 'c' }) },
+    );
+  });
+  it('implicit r in a lambda', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'testLambda', from: 'c' } },
+      { output: expect.objectContaining({ id: '1', re: [{ result: 3 }], to: 'c' }) },
+    );
+  });
+  it('an Object param returned whole', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'testParam', from: 'c' } },
+      { output: expect.objectContaining({ id: '1', re: [4, 5], to: 'c' }) },
+    );
+  });
+  it('positional Object spreads its positionals', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'testPositional', from: 'c' } },
+      { output: expect.objectContaining({ id: '1', re: [100, 200], to: 'c' }) },
+    );
+  });
+  it('mixed Object spreads both', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'testMixed', from: 'c' } },
+      { output: expect.objectContaining({ id: '1', re: [1, 2, { x: 'extra' }], to: 'c' }) },
+    );
+  });
+  it('an Object among several values stays one value', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'testNotSole', from: 'c' } },
+      { output: expect.objectContaining({ id: '1', re: [[100], 7], to: 'c' }) },
+    );
+  });
 });

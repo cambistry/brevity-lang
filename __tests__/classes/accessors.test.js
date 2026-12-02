@@ -113,17 +113,42 @@ describe('published params — runtime', () => {
     @testRenamed = { r = Renamed(7); b Integer = r.b(); return result: b }
   `;
 
-  const run = (op, value) => expectBehavior(script,
-    { input: { id: '1', op, from: 'c' } },
-    { output: expect.objectContaining({ id: '1', re: [{ result: value }], to: 'c' }) },
-  );
-
-  it('accessor returns the provided value', async () => { await run('testProvided', 2); });
-  it('accessor returns the default when omitted', async () => { await run('testDefault', 99); });
-  it('required param accessor alongside an optional one', async () => { await run('testRequired', 42); });
-  it('aliased named param publishes under its label', async () => { await run('testAliased', 'x'); });
-  it('a private param is still bound inside the class', async () => { await run('testPrivateInHandler', 'xy'); });
-  it('an explicit handler renames the public name', async () => { await run('testRenamed', 7); });
+  it('accessor returns the provided value', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'testProvided', from: 'c' } },
+      { output: expect.objectContaining({ id: '1', re: [{ result: 2 }], to: 'c' }) },
+    );
+  });
+  it('accessor returns the default when omitted', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'testDefault', from: 'c' } },
+      { output: expect.objectContaining({ id: '1', re: [{ result: 99 }], to: 'c' }) },
+    );
+  });
+  it('required param accessor alongside an optional one', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'testRequired', from: 'c' } },
+      { output: expect.objectContaining({ id: '1', re: [{ result: 42 }], to: 'c' }) },
+    );
+  });
+  it('aliased named param publishes under its label', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'testAliased', from: 'c' } },
+      { output: expect.objectContaining({ id: '1', re: [{ result: 'x' }], to: 'c' }) },
+    );
+  });
+  it('a private param is still bound inside the class', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'testPrivateInHandler', from: 'c' } },
+      { output: expect.objectContaining({ id: '1', re: [{ result: 'xy' }], to: 'c' }) },
+    );
+  });
+  it('an explicit handler renames the public name', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'testRenamed', from: 'c' } },
+      { output: expect.objectContaining({ id: '1', re: [{ result: 7 }], to: 'c' }) },
+    );
+  });
 });
 
 describe('published file params — runtime', () => {

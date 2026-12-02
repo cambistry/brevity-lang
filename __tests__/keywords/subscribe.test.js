@@ -1,4 +1,4 @@
-import { expectBehavior, createActor, compileSource } from '../helpers.js';
+import { expectBehavior, expectActorBehavior, createActor, compileSource } from '../helpers.js';
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // subscribe@<cell> — long-lived correlation. Initial `re` is the current value;
@@ -14,6 +14,39 @@ const script = `
   @val *Integer = 0
   @label *Text = "hi"
   @flag *Boolean = false
+`;
+
+// The subscribing side: a local child, a remote alias stubbed by the test, and
+// \`pub\`, an actor of \`script\` that the interop test routes to by hand.
+const subscriber = `
+  use Remote = "Remote" as { val *Integer }
+  use pub = "pub" as { val *Integer }
+
+  C = * { @val *Integer = 0 }
+
+  c = C()
+  last *Integer = 0
+  a *Integer = 0
+  b *Integer = 0
+  pings *Integer = 0
+  viaRef *Integer = 0
+
+  keep. = (v Integer) { viaRef <- v }
+
+  @doSubscribe. = { sub c.val, (v) { last <- v } }
+  @setVal. = (n: Integer) { c.val <- n }
+  @readLast = () -> :last as Integer
+
+  @delimited. = { sub(c.val, (v) { a <- v }) }
+  @trailing. = { sub(c.val) (v) { b <- v } }
+  @headerless. = { sub c.val, () { pings <- pings + 1 } }
+  @byReference. = { sub c.val, &keep. }
+  @read = () -> a: a, b: b, pings: pings, viaRef: viaRef
+
+  @subRemote. = { sub Remote.val, (v) { last <- v } }
+
+  @subPub. = { sub pub.val, (v) { last <- v } }
+  @setPub. = (n: Integer) { pub.val <- n }
 `;
 
 describe('subscribe — initial value', () => {
@@ -112,21 +145,9 @@ describe('subscribe — call-site syntax', () => {
   // Module-level `c = C()` keeps the child actor alive across calls. Tests
   // drive the actor with external messages (subscribe, set, read) so the
   // event loop processes pending notifications between invocations.
-  const callSiteScript = `
-    C = * { @val *Integer = 0 }
-
-    c = C()
-    last *Integer = 0
-
-    @doSubscribe. = { sub c.val, (v) { last <- v } }
-
-    @setVal. = (n: Integer) { c.val <- n }
-
-    @readLast = () -> :last as Integer
-  `;
 
   it('handler captures initial value after subscribe', async () => {
-    await expectBehavior(callSiteScript,
+    await expectBehavior(subscriber,
       { input: { id: '1', op: 'doSubscribe.', from: 'caller' } },
       { input: { id: '2', op: 'readLast', from: 'caller' } },
       { output: { id: '2', 'ty': [{ last: 'Integer' }], re: [{ last: 0 }], to: 'caller' } },
@@ -134,7 +155,7 @@ describe('subscribe — call-site syntax', () => {
   });
 
   it('handler re-runs when the subscribed cell is set', async () => {
-    await expectBehavior(callSiteScript,
+    await expectBehavior(subscriber,
       { input: { id: '1', op: 'doSubscribe.', from: 'caller' } },
       { input: { id: '2', op: [[{ n: 42 }], 'setVal.'], 'ty': [[{ n: 'Integer' }]], from: 'caller' } },
       { input: { id: '3', op: 'readLast', from: 'caller' } },
@@ -143,7 +164,7 @@ describe('subscribe — call-site syntax', () => {
   });
 
   it('handler captures the latest value across multiple sets', async () => {
-    await expectBehavior(callSiteScript,
+    await expectBehavior(subscriber,
       { input: { id: '1', op: 'doSubscribe.', from: 'caller' } },
       { input: { id: '2', op: [[{ n: 5 }], 'setVal.'], 'ty': [[{ n: 'Integer' }]], from: 'caller' } },
       { input: { id: '3', op: [[{ n: 10 }], 'setVal.'], 'ty': [[{ n: 'Integer' }]], from: 'caller' } },
@@ -158,29 +179,8 @@ describe('subscribe — call-site syntax', () => {
 // handler. The handler's header takes any subset of the delivered value, none
 // included: a ping that something changed.
 describe('sub — its forms', () => {
-  const formsScript = `
-    C = * { @val *Integer = 0 }
-
-    c = C()
-    a *Integer = 0
-    b *Integer = 0
-    pings *Integer = 0
-    viaRef *Integer = 0
-
-    keep. = (v Integer) { viaRef <- v }
-
-    @delimited. = { sub(c.val, (v) { a <- v }) }
-    @trailing. = { sub(c.val) (v) { b <- v } }
-    @headerless. = { sub c.val, () { pings <- pings + 1 } }
-    @byReference. = { sub c.val, &keep. }
-
-    @setVal. = (n: Integer) { c.val <- n }
-
-    @read = () -> a: a, b: b, pings: pings, viaRef: viaRef
-  `;
-
   it('each form subscribes, and each handler runs on the first delivery and each write', async () => {
-    await expectBehavior(formsScript,
+    await expectBehavior(subscriber,
       { input: { id: '1', op: 'delimited.', from: 'caller' } },
       { input: { id: '2', op: 'trailing.', from: 'caller' } },
       { input: { id: '3', op: 'headerless.', from: 'caller' } },
@@ -193,26 +193,48 @@ describe('sub — its forms', () => {
 });
 
 describe('sub — compile errors', () => {
-  const C = 'C = * { @val *Integer = 0 }\nc = C()\nlast *Integer = 0\n';
-
   it('a method spelling of a subscription is an ordinary bad call', () => {
-    expect(() => compileSource(`${C}@go. = { c.val.subscribe (v) { last <- v } }\n`)).toThrow();
+    expect(() => compileSource(`
+      C = * { @val *Integer = 0 }
+      c = C()
+      last *Integer = 0
+      @go. = { c.val.subscribe (v) { last <- v } }
+    `)).toThrow();
   });
 
   it('a method spelling with args is an ordinary bad call', () => {
-    expect(() => compileSource(`${C}@go. = { c.val.subscribe(p: 1) (v) { last <- v } }\n`)).toThrow();
+    expect(() => compileSource(`
+      C = * { @val *Integer = 0 }
+      c = C()
+      last *Integer = 0
+      @go. = { c.val.subscribe(p: 1) (v) { last <- v } }
+    `)).toThrow();
   });
 
   it('`subscribe` called as a function is an ordinary bad call', () => {
-    expect(() => compileSource(`${C}@go. = { subscribe(c.val) (v) { last <- v } }\n`)).toThrow();
+    expect(() => compileSource(`
+      C = * { @val *Integer = 0 }
+      c = C()
+      last *Integer = 0
+      @go. = { subscribe(c.val) (v) { last <- v } }
+    `)).toThrow();
   });
 
   it('a reference names a function', () => {
-    expect(() => compileSource(`${C}@go. = { sub c.val, &nothing }\n`)).toThrow("'sub' with '&nothing': 'nothing' is not a function here");
+    expect(() => compileSource(`
+      C = * { @val *Integer = 0 }
+      c = C()
+      last *Integer = 0
+      @go. = { sub c.val, &nothing }
+    `)).toThrow("'sub' with '&nothing': 'nothing' is not a function here");
   });
 
   it('`subscribe` is an ordinary name', () => {
-    expect(() => compileSource('@subscribe = () -> 1\nsubscribe = () -> 2\n@go = () -> subscribe()\n')).not.toThrow();
+    expect(() => compileSource(`
+      @subscribe = () -> 1
+      subscribe = () -> 2
+      @go = () -> subscribe()
+    `)).not.toThrow();
   });
 });
 
@@ -224,29 +246,19 @@ describe('sub — compile errors', () => {
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe('subscribe — remote (unit test with stubbed publisher)', () => {
-  const remoteScript = `
-    use Remote = "Remote" as { val *Integer }
-
-    last *Integer = 0
-
-    @doSubscribe. = { sub Remote.val, (v) { last <- v } }
-
-    @readLast = () -> :last as Integer
-  `;
-
   it('subscribe@val message is posted to the remote alias', async () => {
-    await createActor(remoteScript, {
+    await createActor(subscriber, {
       expects: [
-        { input: { id: '1', op: 'doSubscribe.', from: 'caller' } },
+        { input: { id: '1', op: 'subRemote.', from: 'caller' } },
         { output: expect.objectContaining({ op: '$sub', to: 'Remote:val' }) },
       ],
     });
   });
 
   it('stubbed initial re updates local state', async () => {
-    await createActor(remoteScript, {
+    await createActor(subscriber, {
       expects: [
-        { input: { id: '1', op: 'doSubscribe.', from: 'caller' } },
+        { input: { id: '1', op: 'subRemote.', from: 'caller' } },
         { output: expect.objectContaining({ id: '1', op: '$sub', to: 'Remote:val' }) },
         { input: { id: '1', re: [7] } },
         { input: { id: '2', op: 'readLast', from: 'caller' } },
@@ -256,9 +268,9 @@ describe('subscribe — remote (unit test with stubbed publisher)', () => {
   });
 
   it('stubbed later re (simulated set notification) replays to handler', async () => {
-    await createActor(remoteScript, {
+    await createActor(subscriber, {
       expects: [
-        { input: { id: '1', op: 'doSubscribe.', from: 'caller' } },
+        { input: { id: '1', op: 'subRemote.', from: 'caller' } },
         { output: expect.objectContaining({ id: '1', op: '$sub', to: 'Remote:val' }) },
         { input: { id: '1', re: [0] } },
         { input: { id: '1', re: [5] } },
@@ -280,62 +292,40 @@ describe('subscribe — remote (unit test with stubbed publisher)', () => {
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe('subscribe — interop (two actors, manually shepherded)', () => {
-  // Drain `srcActor.posts` for messages addressed to `dstAddr` that appeared
-  // after `srcPrev`, and deliver each one to `dstActor.sendAsync(...)` tagged
-  // with `from: srcAddr`. Returns the new srcPrev watermark.
-  //
-  // Matches `to: 'dstAddr'` and `to: 'dstAddr:selector'` (a `to` is always bare).
-  function toAliasOf(toStr) {
-    return typeof toStr === 'string' ? toStr.split(':')[0] : null;
-  }
-  async function routeNew(srcActor, srcPrev, dstAddr, srcAddr, dstActor) {
-    const fresh = srcActor.posts.slice(srcPrev);
-    for (const msg of fresh) {
-      if (toAliasOf(msg.to) === dstAddr) {
-        await dstActor.sendAsync({ ...msg, from: srcAddr });
-      }
-    }
-    return srcActor.posts.length;
-  }
-
+  // What each actor posts to the other is delivered to it, \`from\` the sender.
   it('subscriber receives initial value then replay on set from publisher', async () => {
-    const publisher = `@val *Integer = 0`;
-    const subscriber = `
-      use pub = "pub" as { val *Integer }
-
-      last *Integer = 0
-
-      @doSubscribe. = { sub pub.val, (v) { last <- v } }
-      @setPub. = (n: Integer) { pub.val <- n }
-      @readLast = () -> :last as Integer
-    `;
-
-    const pub = await createActor(publisher);
+    const pub = await createActor(script);
     const sub = await createActor(subscriber);
-    let pubPrev = pub.posts.length;
-    let subPrev = sub.posts.length;
 
-    // 1. Subscribe: caller -> sub. sub posts subscribe@val to pub.
-    await sub.sendAsync({ id: '1', op: 'doSubscribe.', from: 'caller' });
-    await routeNew(sub, subPrev, 'pub', 'sub', pub);
-    //    pub replies with re:[0] addressed back to sub.
-    pubPrev = await routeNew(pub, pubPrev, 'sub', 'pub', sub);
-    //    sub's persistent handler runs, last <- 0.
-    subPrev = sub.posts.length;
+    // 1. Subscribe: caller -> sub. sub posts $sub to pub; pub replies with re:[0],
+    //    and sub's persistent handler runs, last <- 0.
+    await expectActorBehavior(sub,
+      { input: { id: '1', op: 'subPub.', from: 'caller' } },
+      { output: expect.objectContaining({ id: '1', op: '$sub', to: 'pub:val' }) },
+    );
+    await expectActorBehavior(pub,
+      { input: { id: '1', op: '$sub', to: 'pub:val', from: 'sub' } },
+      { output: { id: '1', 'ty': ['Integer'], re: [0], to: 'sub', from: 'pub:val' } },
+    );
+    await expectActorBehavior(sub,
+      { input: { id: '1', 'ty': ['Integer'], re: [0], to: 'sub', from: 'pub' } },
+    );
 
-    // 2. Set: caller -> sub. sub posts set@val(77) to pub.
-    await sub.sendAsync({ id: '2', op: [[{ n: 77 }], 'setPub.'], 'ty': [[{ n: 'Integer' }]], from: 'caller' });
-    await routeNew(sub, subPrev, 'pub', 'sub', pub);
-    //    pub mutates state, notifies sub with re:[77] on the subscription id.
-    await routeNew(pub, pubPrev, 'sub', 'pub', sub);
-    //    sub's handler runs, last <- 77.
-    const finalSubPrev = sub.posts.length;
-
-    // 3. Read: caller -> sub. sub replies with {last: 77} to caller.
-    await sub.sendAsync({ id: '3', op: 'readLast', from: 'caller' });
-    const readReply = sub.posts.slice(finalSubPrev).find(p => p.id === '3');
-    expect(readReply).toEqual(expect.objectContaining({
-      id: '3', re: [{ last: 77 }], to: 'caller',
-    }));
+    // 2. Set: caller -> sub. sub posts $set(77) to pub; pub notifies sub with
+    //    re:[77] on the subscription id, and sub's handler runs, last <- 77.
+    await expectActorBehavior(sub,
+      { input: { id: '2', op: [[{ n: 77 }], 'setPub.'], 'ty': [[{ n: 'Integer' }]], from: 'caller' } },
+      { output: expect.objectContaining({ op: [[77], '$set'], to: 'pub:val', 'ty': [['Integer']] }) },
+    );
+    await expectActorBehavior(pub,
+      { input: { op: [[77], '$set'], to: 'pub:val', 'ty': [['Integer']], from: 'sub' } },
+      { output: { id: '1', 'ty': ['Integer'], re: [77], to: 'sub', from: 'pub:val' } },
+    );
+    await expectActorBehavior(sub,
+      { input: { id: '1', 'ty': ['Integer'], re: [77], to: 'sub', from: 'pub' } },
+      // 3. Read: caller -> sub. sub replies with {last: 77} to caller.
+      { input: { id: '3', op: 'readLast', from: 'caller' } },
+      { output: { id: '3', 'ty': [{ last: 'Integer' }], re: [{ last: 77 }], to: 'caller' } },
+    );
   });
 });

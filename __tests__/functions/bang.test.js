@@ -16,63 +16,108 @@ const opIn = (node, name) => node?.public?.[name]
 
 // A `!` function with no type in its header returns self: a final value would be discarded.
 describe('! function — tail errors', () => {
-  const body = (b) => `acc *Integer = 0\n@m! = (i Integer) { ${b} }\n`;
   const discarded = "'@m!' returns self, so a final value is discarded: declare its type, '(…) : T', to return it";
 
   it('a tail name is an error pointing at the type', () => {
-    expect(() => compileSource(body('acc <- i\n i'))).toThrow(discarded);
+    expect(() => compileSource(`
+      acc *Integer = 0
+      @m! = (i Integer) { acc <- i
+       i }
+    `)).toThrow(discarded);
   });
 
   it('a tail operator expression is an error', () => {
-    expect(() => compileSource(body('acc <- i\n i + 1'))).toThrow(discarded);
+    expect(() => compileSource(`
+      acc *Integer = 0
+      @m! = (i Integer) { acc <- i
+       i + 1 }
+    `)).toThrow(discarded);
   });
 
   it('a tail literal is an error', () => {
-    expect(() => compileSource(body('acc <- i\n 1'))).toThrow(discarded);
+    expect(() => compileSource(`
+      acc *Integer = 0
+      @m! = (i Integer) { acc <- i
+       1 }
+    `)).toThrow(discarded);
   });
 
   it('a bare tail `self` is an error naming the fix', () => {
-    expect(() => compileSource(body('acc <- i\n self'))).toThrow(/write 'return self'/);
+    expect(() => compileSource(`
+      acc *Integer = 0
+      @m! = (i Integer) { acc <- i
+       self }
+    `)).toThrow(/write 'return self'/);
   });
 
   it('a value in an arrow body is a tail value', () => {
-    expect(() => compileSource('@m! = () -> 1\n')).toThrow(discarded);
+    expect(() => compileSource(`
+      @m! = () -> 1
+    `)).toThrow(discarded);
   });
 
   it('a tail value in an else branch is an error', () => {
-    expect(() => compileSource(body('if i == 0 { acc <- 1 } else { 0 }'))).toThrow(discarded);
+    expect(() => compileSource(`
+      acc *Integer = 0
+      @m! = (i Integer) { if i == 0 { acc <- 1 } else { 0 } }
+    `)).toThrow(discarded);
   });
 
   it('a value on one path and a fall-through on another is an error', () => {
-    expect(() => compileSource(body('if i == 0 { return i }\n acc <- i'))).toThrow(/write 'return self'/);
+    expect(() => compileSource(`
+      acc *Integer = 0
+      @m! = (i Integer) { if i == 0 { return i }
+       acc <- i }
+    `)).toThrow(/write 'return self'/);
   });
 });
 
 describe('self as a value — validation', () => {
   // The actor's own address, anywhere a value goes (notes/actors-not-classes-2026-11-18.md).
   it('is a value outside return position too', () => {
-    expect(() => compileSource('@go = { x = self\n return 1 }\n')).not.toThrow();
-    expect(() => compileSource('@go = { return [self] }\n')).not.toThrow();
+    expect(() => compileSource(`
+      @go = { x = self
+       return 1 }
+    `)).not.toThrow();
+    expect(() => compileSource(`
+      @go = { return [self] }
+    `)).not.toThrow();
   });
 
   it('can be one of several return values', () => {
-    expect(() => compileSource('@go = { return (self, 7) }\n')).not.toThrow();
-    expect(() => compileSource('@go = { return self, 7 }\n')).not.toThrow();
-    expect(() => compileSource('@go = { return (me: self, n: 7) }\n')).not.toThrow();
+    expect(() => compileSource(`
+      @go = { return (self, 7) }
+    `)).not.toThrow();
+    expect(() => compileSource(`
+      @go = { return self, 7 }
+    `)).not.toThrow();
+    expect(() => compileSource(`
+      @go = { return (me: self, n: 7) }
+    `)).not.toThrow();
   });
 });
 
 describe('<- as an expression — validation', () => {
   it('can\'t be a value on the right of `??`, which may not run', () => {
-    expect(() => compileSource('a *Integer = 0\n@go! = { x Integer = a ?? (a <- 1)\n return x }\n')).toThrow(/right of '\?\?'/);
+    expect(() => compileSource(`
+      a *Integer = 0
+      @go! = { x Integer = a ?? (a <- 1)
+       return x }
+    `)).toThrow(/right of '\?\?'/);
   });
 
   it('the left side must be a cell', () => {
-    expect(() => compileSource('a *Integer = 0\n@go = { x Integer = 1 + a <- 2\n return x }\n')).toThrow(/left side of '<-' must be a cell/);
+    expect(() => compileSource(`
+      a *Integer = 0
+      @go = { x Integer = 1 + a <- 2
+       return x }
+    `)).toThrow(/left side of '<-' must be a cell/);
   });
 
   it('a non-cell target is an error', () => {
-    expect(() => compileSource('@go = (a Integer) { return a <- 2 }\n')).toThrow(/only '\*Type' variables/);
+    expect(() => compileSource(`
+      @go = (a Integer) { return a <- 2 }
+    `)).toThrow(/only '\*Type' variables/);
   });
 });
 
@@ -693,178 +738,516 @@ describe('! functions — runtime', () => {
 });
 
 describe('chains — validation', () => {
-  const POP = `
-    type Item(name: Text)
-    C = *{
-      n *Integer = 0
-      @pop! = {
-        n <- n + 1
-        return Item(name: "x")
-      }
-    }
-  `;
-
   describe('from a call on this actor', () => {
-    const body = (lines) => `a *Integer = 0\nbump! = (i Integer) { a <- a + i }\n@add! = (i Integer) { a <- a + i }\n@pop! = {\n  a <- 0\n  return a\n}\nhidden! = { a <- 1 }\n@total = { return a }\n@go! = {\n  ${lines}\n}\n`;
+    it('accepts a private head', () => {
+      expect(() => compileSource(`
+        a *Integer = 0
+        bump! = (i Integer) { a <- a + i }
+        @add! = (i Integer) { a <- a + i }
+        @pop! = {
+          a <- 0
+          return a
+        }
+        hidden! = { a <- 1 }
+        @total = { return a }
+        @go! = {
+          bump!(1).add!(2)
+        }
+      `)).not.toThrow();
+    });
 
-    it.each([
-      ['a private head', 'bump!(1).add!(2)'],
-      ['a public head', '@add!(1).add!(2)'],
-      ['a value at the end', 'v Integer = bump!(1).total()\n  return v'],
-      ['a member read at the end', 'v Integer = bump!(1).total\n  return v'],
-      ['a returned chain', 'return bump!(1).add!(2).total()'],
-    ])('accepts %s', (_, lines) => {
-      expect(() => compileSource(body(lines))).not.toThrow();
+    it('accepts a public head', () => {
+      expect(() => compileSource(`
+        a *Integer = 0
+        bump! = (i Integer) { a <- a + i }
+        @add! = (i Integer) { a <- a + i }
+        @pop! = {
+          a <- 0
+          return a
+        }
+        hidden! = { a <- 1 }
+        @total = { return a }
+        @go! = {
+          @add!(1).add!(2)
+        }
+      `)).not.toThrow();
+    });
+
+    it('accepts a value at the end', () => {
+      expect(() => compileSource(`
+        a *Integer = 0
+        bump! = (i Integer) { a <- a + i }
+        @add! = (i Integer) { a <- a + i }
+        @pop! = {
+          a <- 0
+          return a
+        }
+        hidden! = { a <- 1 }
+        @total = { return a }
+        @go! = {
+          v Integer = bump!(1).total()
+          return v
+        }
+      `)).not.toThrow();
+    });
+
+    it('accepts a member read at the end', () => {
+      expect(() => compileSource(`
+        a *Integer = 0
+        bump! = (i Integer) { a <- a + i }
+        @add! = (i Integer) { a <- a + i }
+        @pop! = {
+          a <- 0
+          return a
+        }
+        hidden! = { a <- 1 }
+        @total = { return a }
+        @go! = {
+          v Integer = bump!(1).total
+          return v
+        }
+      `)).not.toThrow();
+    });
+
+    it('accepts a returned chain', () => {
+      expect(() => compileSource(`
+        a *Integer = 0
+        bump! = (i Integer) { a <- a + i }
+        @add! = (i Integer) { a <- a + i }
+        @pop! = {
+          a <- 0
+          return a
+        }
+        hidden! = { a <- 1 }
+        @total = { return a }
+        @go! = {
+          return bump!(1).add!(2).total()
+        }
+      `)).not.toThrow();
     });
 
     it('a head that returns a value can\'t be chained on', () => {
-      expect(() => compileSource(body('v Integer = @pop!().total()\n  return v'))).toThrow(/'@pop!' returns a value here.*bind it first/);
+      expect(() => compileSource(`
+        a *Integer = 0
+        bump! = (i Integer) { a <- a + i }
+        @add! = (i Integer) { a <- a + i }
+        @pop! = {
+          a <- 0
+          return a
+        }
+        hidden! = { a <- 1 }
+        @total = { return a }
+        @go! = {
+          v Integer = @pop!().total()
+          return v
+        }
+      `)).toThrow(/'@pop!' returns a value here.*bind it first/);
     });
 
     it('a member must be public', () => {
-      expect(() => compileSource(body('bump!(1).hidden!()'))).toThrow(/'hidden!' isn't a public function/);
+      expect(() => compileSource(`
+        a *Integer = 0
+        bump! = (i Integer) { a <- a + i }
+        @add! = (i Integer) { a <- a + i }
+        @pop! = {
+          a <- 0
+          return a
+        }
+        hidden! = { a <- 1 }
+        @total = { return a }
+        @go! = {
+          bump!(1).hidden!()
+        }
+      `)).toThrow(/'hidden!' isn't a public function/);
     });
 
     it('a member must exist', () => {
-      expect(() => compileSource(body('bump!(1).nope!()'))).toThrow(/'nope!' isn't a public function/);
+      expect(() => compileSource(`
+        a *Integer = 0
+        bump! = (i Integer) { a <- a + i }
+        @add! = (i Integer) { a <- a + i }
+        @pop! = {
+          a <- 0
+          return a
+        }
+        hidden! = { a <- 1 }
+        @total = { return a }
+        @go! = {
+          bump!(1).nope!()
+        }
+      `)).toThrow(/'nope!' isn't a public function/);
     });
 
-    it.each([
-      ['an operand', 'v Integer = 1 + bump!(1).total()\n  return v'],
-      ['a condition', 'if bump!(1).total() == 1 { a <- 2 }'],
-      ['a loop condition', 'repeat while bump!(1).total() == 1 { a <- 2 }'],
-    ])('must be a whole value, not %s', (_, lines) => {
-      expect(() => compileSource(body(lines))).toThrow(/can't start from 'bump!.*bind it first/);
+    it('must be a whole value, not an operand', () => {
+      expect(() => compileSource(`
+        a *Integer = 0
+        bump! = (i Integer) { a <- a + i }
+        @add! = (i Integer) { a <- a + i }
+        @pop! = {
+          a <- 0
+          return a
+        }
+        hidden! = { a <- 1 }
+        @total = { return a }
+        @go! = {
+          v Integer = 1 + bump!(1).total()
+          return v
+        }
+      `)).toThrow(/can't start from 'bump!.*bind it first/);
+    });
+
+    it('must be a whole value, not a condition', () => {
+      expect(() => compileSource(`
+        a *Integer = 0
+        bump! = (i Integer) { a <- a + i }
+        @add! = (i Integer) { a <- a + i }
+        @pop! = {
+          a <- 0
+          return a
+        }
+        hidden! = { a <- 1 }
+        @total = { return a }
+        @go! = {
+          if bump!(1).total() == 1 { a <- 2 }
+        }
+      `)).toThrow(/can't start from 'bump!.*bind it first/);
+    });
+
+    it('must be a whole value, not a loop condition', () => {
+      expect(() => compileSource(`
+        a *Integer = 0
+        bump! = (i Integer) { a <- a + i }
+        @add! = (i Integer) { a <- a + i }
+        @pop! = {
+          a <- 0
+          return a
+        }
+        hidden! = { a <- 1 }
+        @total = { return a }
+        @go! = {
+          repeat while bump!(1).total() == 1 { a <- 2 }
+        }
+      `)).toThrow(/can't start from 'bump!.*bind it first/);
     });
 
     it('a local function can\'t start one', () => {
-      expect(() => compileSource(body('f! = { a <- 1 }\n  f!().add!(1)'))).toThrow(/can't start from 'f!/);
+      expect(() => compileSource(`
+        a *Integer = 0
+        bump! = (i Integer) { a <- a + i }
+        @add! = (i Integer) { a <- a + i }
+        @pop! = {
+          a <- 0
+          return a
+        }
+        hidden! = { a <- 1 }
+        @total = { return a }
+        @go! = {
+          f! = { a <- 1 }
+          f!().add!(1)
+        }
+      `)).toThrow(/can't start from 'f!/);
     });
 
     it('its effect counts', () => {
-      expect(() => compileSource(`a *Integer = 0\n@add! = { a <- 1 }\n@total = { return a }\n@go = { return @add!().total() }\n`)).toThrow(/'@go' writes/);
+      expect(() => compileSource(`
+        a *Integer = 0
+        @add! = { a <- 1 }
+        @total = { return a }
+        @go = { return @add!().total() }
+      `)).toThrow(/'@go' writes/);
     });
 
     it('a discarded read at the end is reported', () => {
-      expect(() => compileSource(body('bump!(1).total()'))).toThrow(/The value of '@total\(\)' is discarded/);
+      expect(() => compileSource(`
+        a *Integer = 0
+        bump! = (i Integer) { a <- a + i }
+        @add! = (i Integer) { a <- a + i }
+        @pop! = {
+          a <- 0
+          return a
+        }
+        hidden! = { a <- 1 }
+        @total = { return a }
+        @go! = {
+          bump!(1).total()
+        }
+      `)).toThrow(/The value of '@total\(\)' is discarded/);
     });
   });
 
   it('a value-returning `!` call on a new actor can\'t be chained on', () => {
-    expect(() => compileSource(`${POP}
-      @go = {
-        n Text = C().pop!().name
-        return n
+    expect(() => compileSource(`
+      type Item(name: Text)
+      C = *{
+        n *Integer = 0
+        @pop! = {
+          n <- n + 1
+          return Item(name: "x")
+        }
       }
+
+            @go = {
+              n Text = C().pop!().name
+              return n
+            }
     `)).toThrow(/returns a value here.*bind it first/);
   });
 
   it('a value-returning `!` call on a held actor can\'t be chained on', () => {
-    expect(() => compileSource(`${POP}
-      @go = {
-        c = C()
-        n Text = c.pop!().name
-        return n
+    expect(() => compileSource(`
+      type Item(name: Text)
+      C = *{
+        n *Integer = 0
+        @pop! = {
+          n <- n + 1
+          return Item(name: "x")
+        }
       }
+
+            @go = {
+              c = C()
+              n Text = c.pop!().name
+              return n
+            }
     `)).toThrow(/returns a value here.*bind it first/);
   });
 });
 
 describe('a `!` function by name', () => {
-  const FILE = 'x *Integer = 0\nbump! = { x <- 1 }\n';
-
   it('`&name!` is the reference form', () => {
-    expect(() => compileSource(`${FILE}run! = (f () => ()) { f() }\n@go! = {\n  run!(&bump!)\n  return x\n}\n`)).not.toThrow();
+    expect(() => compileSource(`
+      x *Integer = 0
+      bump! = { x <- 1 }
+      run! = (f () => ()) { f() }
+      @go! = {
+        run!(&bump!)
+        return x
+      }
+    `)).not.toThrow();
   });
 
   it('a bare name asks for `&`', () => {
-    expect(() => compileSource(`${FILE}run! = (f () => ()) { f() }\n@go! = {\n  run!(bump!)\n  return x\n}\n`)).toThrow(/use &bump! to pass by reference/);
+    expect(() => compileSource(`
+      x *Integer = 0
+      bump! = { x <- 1 }
+      run! = (f () => ()) { f() }
+      @go! = {
+        run!(bump!)
+        return x
+      }
+    `)).toThrow(/use &bump! to pass by reference/);
   });
 
   it('a bare name asks for `&` in a return', () => {
-    expect(() => compileSource(`${FILE}run = (f () -> ()) { return f() }\n@go = { return run(bump!) }\n`)).toThrow(/use &bump! to pass by reference/);
+    expect(() => compileSource(`
+      x *Integer = 0
+      bump! = { x <- 1 }
+      run = (f () -> ()) { return f() }
+      @go = { return run(bump!) }
+    `)).toThrow(/use &bump! to pass by reference/);
   });
 
   it('a bare name asks for `&` in a function named like a builtin', () => {
-    expect(() => compileSource(`${FILE}take = (f () -> ()) { f() }\n@go = {\n  take(bump!)\n  return 1\n}\n`)).toThrow(/use &bump! to pass by reference/);
+    expect(() => compileSource(`
+      x *Integer = 0
+      bump! = { x <- 1 }
+      take = (f () -> ()) { f() }
+      @go = {
+        take(bump!)
+        return 1
+      }
+    `)).toThrow(/use &bump! to pass by reference/);
   });
 
   it('`&a!=b` is still not-equal', () => {
-    expect(() => compileSource('f = { return 1 }\n@go = {\n  r Boolean = &f!=&f\n  return r\n}\n')).not.toThrow();
+    expect(() => compileSource(`
+      f = { return 1 }
+      @go = {
+        r Boolean = &f!=&f
+        return r
+      }
+    `)).not.toThrow();
   });
 
   it('taking a reference to a writer counts as a write', () => {
-    expect(() => compileSource('x *Integer = 0\nnext! = (i Integer) {\n  x <- i\n  return i\n}\n@go = {\n  r List[Integer] = over([1], &next!)\n  return r\n}\n')).toThrow(/'@go' writes \(&next!\)/);
+    expect(() => compileSource(`
+      x *Integer = 0
+      next! = (i Integer) {
+        x <- i
+        return i
+      }
+      @go = {
+        r List[Integer] = over([1], &next!)
+        return r
+      }
+    `)).toThrow(/'@go' writes \(&next!\)/);
   });
 
   it('a `!` function on a `#` name is passed the same way', () => {
-    expect(() => compileSource('x *Integer = 0\n#hit! = { x <- 1 }\n@go! = {\n  #hit!()\n  return x\n}\n')).not.toThrow();
+    expect(() => compileSource(`
+      x *Integer = 0
+      #hit! = { x <- 1 }
+      @go! = {
+        #hit!()
+        return x
+      }
+    `)).not.toThrow();
   });
 
   describe('in a `->` slot', () => {
     const rejected = /takes a read-only function here, but '&\S+' writes/;
 
     it('rejects a `!` function', () => {
-      expect(() => compileSource(`${FILE}take = (f () -> ()) { f() }\n@go = {\n  take(&bump!)\n  return 1\n}\n`)).toThrow(rejected);
+      expect(() => compileSource(`
+        x *Integer = 0
+        bump! = { x <- 1 }
+        take = (f () -> ()) { f() }
+        @go = {
+          take(&bump!)
+          return 1
+        }
+      `)).toThrow(rejected);
     });
 
     it('rejects a silent function', () => {
-      expect(() => compileSource(`x *Integer = 0\nfire. = { x <- 1 }\nrun = (f () -> ()) { f() }\n@go = {\n  run(&fire.)\n  return 1\n}\n`)).toThrow(rejected);
+      expect(() => compileSource(`
+        x *Integer = 0
+        fire. = { x <- 1 }
+        run = (f () -> ()) { f() }
+        @go = {
+          run(&fire.)
+          return 1
+        }
+      `)).toThrow(rejected);
     });
 
     it('rejects a `=>` param passed on', () => {
-      expect(() => compileSource('run = (f () -> ()) { f() }\n@go! = (g () => ()) {\n  run(&g)\n  g()\n}\n')).toThrow(rejected);
+      expect(() => compileSource(`
+        run = (f () -> ()) { f() }
+        @go! = (g () => ()) {
+          run(&g)
+          g()
+        }
+      `)).toThrow(rejected);
     });
 
     it('rejects one on a class method', () => {
-      expect(() => compileSource(`${FILE}C = *{\n  @run = (f () -> ()) { return 1 }\n}\n@go! = {\n  c = C()\n  n Integer = c.run(&bump!)\n  return n\n}\n`)).toThrow(rejected);
+      expect(() => compileSource(`
+        x *Integer = 0
+        bump! = { x <- 1 }
+        C = *{
+          @run = (f () -> ()) { return 1 }
+        }
+        @go! = {
+          c = C()
+          n Integer = c.run(&bump!)
+          return n
+        }
+      `)).toThrow(rejected);
     });
 
     it('rejects one on a named param', () => {
-      expect(() => compileSource(`${FILE}run = (f: () -> ()) { f() }\n@go = {\n  run(f: &bump!)\n  return 1\n}\n`)).toThrow(rejected);
+      expect(() => compileSource(`
+        x *Integer = 0
+        bump! = { x <- 1 }
+        run = (f: () -> ()) { f() }
+        @go = {
+          run(f: &bump!)
+          return 1
+        }
+      `)).toThrow(rejected);
     });
 
     it('rejects one in a return', () => {
-      expect(() => compileSource(`${FILE}run = (f () -> ()) { return f() }\n@go = { return run(&bump!) }\n`)).toThrow(rejected);
+      expect(() => compileSource(`
+        x *Integer = 0
+        bump! = { x <- 1 }
+        run = (f () -> ()) { return f() }
+        @go = { return run(&bump!) }
+      `)).toThrow(rejected);
     });
 
     it('rejects one in a doc param', () => {
-      expect(() => compileSource(`use Svc = "./svc" as *() -> { run (f: () -> ()) -> (n: Integer) }\n${FILE}@go! = {\n  s = Svc()\n  :n Integer = s.run(f: &bump!)\n  return :n\n}\n`)).toThrow(rejected);
+      expect(() => compileSource(`
+        use Svc = "./svc" as *() -> { run (f: () -> ()) -> (n: Integer) }
+        x *Integer = 0
+        bump! = { x <- 1 }
+        @go! = {
+          s = Svc()
+          :n Integer = s.run(f: &bump!)
+          return :n
+        }
+      `)).toThrow(rejected);
     });
 
     it('accepts a read-only function', () => {
-      expect(() => compileSource('get = { return 1 }\nrun = (f () -> ()) { return f() }\n@go = { return run(&get) }\n')).not.toThrow();
+      expect(() => compileSource(`
+        get = { return 1 }
+        run = (f () -> ()) { return f() }
+        @go = { return run(&get) }
+      `)).not.toThrow();
     });
 
     it('accepts an untracked function', () => {
-      expect(() => compileSource('untracked n *Integer = 0\nuntracked note! = { n <- 1 }\nrun = (f () -> ()) { return f() }\n@go = { return run(&note!) }\n')).not.toThrow();
+      expect(() => compileSource(`
+        untracked n *Integer = 0
+        untracked note! = { n <- 1 }
+        run = (f () -> ()) { return f() }
+        @go = { return run(&note!) }
+      `)).not.toThrow();
     });
   });
 
   it('a `!` function declared in a body can\'t be passed by reference yet', () => {
-    expect(() => compileSource('run! = (f () => ()) { f() }\n@go! = {\n  m *Integer = 0\n  f! = { m <- 1 }\n  run!(&f!)\n  return m\n}\n')).toThrow(/'&f!' — a '!' function declared in a body can't be passed by reference yet/);
+    expect(() => compileSource(`
+      run! = (f () => ()) { f() }
+      @go! = {
+        m *Integer = 0
+        f! = { m <- 1 }
+        run!(&f!)
+        return m
+      }
+    `)).toThrow(/'&f!' — a '!' function declared in a body can't be passed by reference yet/);
   });
 });
 
 describe('a function named like a builtin', () => {
   it('shadows it, before and after its declaration', () => {
-    expect(() => compileSource('@a = { return first(1) }\nfirst = (i Integer) { return i + 1 }\n@b = { return first(2) }\n')).not.toThrow();
+    expect(() => compileSource(`
+      @a = { return first(1) }
+      first = (i Integer) { return i + 1 }
+      @b = { return first(2) }
+    `)).not.toThrow();
   });
 
   it('leaves the method form alone', () => {
-    expect(() => compileSource('first = (i Integer) { return i + 1 }\n@a = { return Text.first("abc") }\n')).not.toThrow();
+    expect(() => compileSource(`
+      first = (i Integer) { return i + 1 }
+      @a = { return Text.first("abc") }
+    `)).not.toThrow();
   });
 
   it('the builtin reports a wrong argument count', () => {
-    expect(() => compileSource('@go = { return Text.take("abc") }\n')).toThrow(/'take' takes 2 arguments, got 1/);
-    expect(() => compileSource('@go = { return Text.slice("abc") }\n')).toThrow(/'slice' takes 2 to 3 arguments, got 1/);
-    expect(() => compileSource('@go = {\n  x Text = Text.take("abc")\n  return x\n}\n')).toThrow(/'take' takes 2 arguments, got 1/);
+    expect(() => compileSource(`
+      @go = { return Text.take("abc") }
+    `)).toThrow(/'take' takes 2 arguments, got 1/);
+    expect(() => compileSource(`
+      @go = { return Text.slice("abc") }
+    `)).toThrow(/'slice' takes 2 to 3 arguments, got 1/);
+    expect(() => compileSource(`
+      @go = {
+        x Text = Text.take("abc")
+        return x
+      }
+    `)).toThrow(/'take' takes 2 arguments, got 1/);
   });
 });
 
 describe('effect arrows in signatures', () => {
-  const widget = (entry) => ({ remotes: [{ path: 'Widget', service: { public: entry } }] });
-  const useWidget = 'use Widget\n@go. = { x Integer = 1 }\n';
+  const useWidget = `
+    use Widget
+    @go. = { x Integer = 1 }
+  `;
   const self = ':*';
 
   it.each([
@@ -876,33 +1259,68 @@ describe('effect arrows in signatures', () => {
     ['no reply', { log: [{ args: ['Text'], writes: true }] }],
     ['no reply, a silent name', { 'log.': [{ args: ['Text'], writes: true }] }],
   ])('%s is valid', (_, entry) => {
-    expect(() => compileSource(useWidget, widget(entry))).not.toThrow();
+    expect(() => compileSource(useWidget, { remotes: [{ path: 'Widget', service: { public: entry } }] })).not.toThrow();
   });
 
   it.each([
     ['a read', { 'log.': [{ args: ['Text'], writes: false }] }],
     ['no claim', { 'log.': [{ args: ['Text'] }] }],
   ])('no reply and %s is an error', (_, entry) => {
-    expect(() => compileSource(useWidget, widget(entry))).toThrow(/has nothing to read/);
+    expect(() => compileSource(useWidget, { remotes: [{ path: 'Widget', service: { public: entry } }] })).toThrow(/has nothing to read/);
   });
 
-  it.each([
-    ['(Integer) -> self'],
-    ['(Integer) => self'],
-    ['(Integer) => (Integer)'],
-    ['(Integer) ~> (Integer)'],
-    ['(Integer) => .'],
-  ])('function type `%s` is valid', (type) => {
-    expect(() => compileSource(`@a = (cb: ${type}) -> result: 1\n`)).not.toThrow();
+  it('function type `(Integer) -> self` is valid', () => {
+    expect(() => compileSource(`
+      @a = (cb: (Integer) -> self) -> result: 1
+    `)).not.toThrow();
   });
 
-  it.each([
-    ['(Integer) -> .', /has nothing to read/],
-    ['(Integer) ~> .', /has nothing to read/],
-    ['(Integer) ~> self', /has nothing to read/],
-    ['(Integer) -> (self)', /./],
-  ])('function type `%s` is an error', (type, message) => {
-    expect(() => compileSource(`@a = (cb: ${type}) -> result: 1\n`)).toThrow(message);
+  it('function type `(Integer) => self` is valid', () => {
+    expect(() => compileSource(`
+      @a = (cb: (Integer) => self) -> result: 1
+    `)).not.toThrow();
+  });
+
+  it('function type `(Integer) => (Integer)` is valid', () => {
+    expect(() => compileSource(`
+      @a = (cb: (Integer) => (Integer)) -> result: 1
+    `)).not.toThrow();
+  });
+
+  it('function type `(Integer) ~> (Integer)` is valid', () => {
+    expect(() => compileSource(`
+      @a = (cb: (Integer) ~> (Integer)) -> result: 1
+    `)).not.toThrow();
+  });
+
+  it('function type `(Integer) => .` is valid', () => {
+    expect(() => compileSource(`
+      @a = (cb: (Integer) => .) -> result: 1
+    `)).not.toThrow();
+  });
+
+  it('function type `(Integer) -> .` is an error', () => {
+    expect(() => compileSource(`
+      @a = (cb: (Integer) -> .) -> result: 1
+    `)).toThrow(/has nothing to read/);
+  });
+
+  it('function type `(Integer) ~> .` is an error', () => {
+    expect(() => compileSource(`
+      @a = (cb: (Integer) ~> .) -> result: 1
+    `)).toThrow(/has nothing to read/);
+  });
+
+  it('function type `(Integer) ~> self` is an error', () => {
+    expect(() => compileSource(`
+      @a = (cb: (Integer) ~> self) -> result: 1
+    `)).toThrow(/has nothing to read/);
+  });
+
+  it('function type `(Integer) -> (self)` is an error', () => {
+    expect(() => compileSource(`
+      @a = (cb: (Integer) -> (self)) -> result: 1
+    `)).toThrow(/./);
   });
 
   it('`untracked` prefixes a doc entry', () => {
@@ -917,17 +1335,31 @@ describe('effect arrows in signatures', () => {
   });
 
   it('`untracked` is reserved for locals', () => {
-    expect(() => compileSource('@go = {\n  untracked Integer = 1\n  return untracked\n}\n')).toThrow();
-    expect(() => compileSource('@go = (untracked Integer) { return 1 }\n')).toThrow();
+    expect(() => compileSource(`
+      @go = {
+        untracked Integer = 1
+        return untracked
+      }
+    `)).toThrow();
+    expect(() => compileSource(`
+      @go = (untracked Integer) { return 1 }
+    `)).toThrow();
   });
 
   it('a local bound by a bare named param `untracked:` can\'t be read', () => {
-    expect(() => compileSource('@go = (untracked: Integer) { return untracked }\n')).toThrow();
+    expect(() => compileSource(`
+      @go = (untracked: Integer) { return untracked }
+    `)).toThrow();
   });
 
   it('a function may be named `@untracked` or `#untracked`', () => {
-    expect(() => compileSource('@untracked = { return 1 }\n')).not.toThrow();
-    expect(() => compileSource('#untracked = { return 1 }\n@go = { return 1 }\n')).not.toThrow();
+    expect(() => compileSource(`
+      @untracked = { return 1 }
+    `)).not.toThrow();
+    expect(() => compileSource(`
+      #untracked = { return 1 }
+      @go = { return 1 }
+    `)).not.toThrow();
   });
 
   it('a doc entry `untracked (…)` is a function with that name', () => {
@@ -937,13 +1369,23 @@ describe('effect arrows in signatures', () => {
   });
 
   it('a member named `untracked` can be called', () => {
-    expect(() => compileSource('use Svc\n@go = {\n  :n Integer = Svc.untracked()\n  return :n\n}\n',
+    expect(() => compileSource(`
+      use Svc
+      @go = {
+        :n Integer = Svc.untracked()
+        return :n
+      }
+    `,
       { remotes: [{ path: 'Svc', service: { public: { untracked: [{ re: [{ n: 'Integer' }], writes: false }] } } }] })).not.toThrow();
   });
 
   it('an effect arrow is only for signatures', () => {
-    expect(() => compileSource('@a = (i Integer) => i\n')).toThrow(/only for signatures/);
-    expect(() => compileSource('@a = (i Integer) ~> i\n')).toThrow(/only for signatures/);
+    expect(() => compileSource(`
+      @a = (i Integer) => i
+    `)).toThrow(/only for signatures/);
+    expect(() => compileSource(`
+      @a = (i Integer) ~> i
+    `)).toThrow(/only for signatures/);
   });
 
   it('a generated doc states each function\'s effect', () => {
@@ -990,89 +1432,192 @@ describe('effect arrows in signatures', () => {
   });
 
   it('a foreign silent function needs no dot in its name', () => {
-    const { output } = compileSource('use Logger\n@go. = { Logger.log("x")... }\n',
+    const { output } = compileSource(`
+      use Logger
+      @go. = { Logger.log("x")... }
+    `,
       { remotes: [{ path: 'Logger', service: { public: { log: [{ args: ['Text'], writes: true }] } } }] });
     expect(output).toBeTruthy();
   });
 
   it('`...` still needs a silent function', () => {
-    expect(() => compileSource('use Logger\n@go. = { Logger.get("x")... }\n',
+    expect(() => compileSource(`
+      use Logger
+      @go. = { Logger.get("x")... }
+    `,
       { remotes: [{ path: 'Logger', service: { public: { get: [{ args: ['Text'], re: ['Integer'], writes: false }] } } }] })).toThrow(/needs a silent/);
   });
 });
 
 describe('effect enforcement', () => {
-  const REMOTE = 'use Svc\n';
-  const docs = (service) => ({ remotes: [{ path: 'Svc', service }] });
-
   it('a function that writes must say so', () => {
-    expect(() => compileSource('a *Integer = 0\n@go = { a <- 1\n return 1 }\n')).toThrow(/'@go' writes \(a <- …\), so it must be named '@go!' or '@go\.'/);
+    expect(() => compileSource(`
+      a *Integer = 0
+      @go = { a <- 1
+       return 1 }
+    `)).toThrow(/'@go' writes \(a <- …\), so it must be named '@go!' or '@go\.'/);
   });
 
   it('a local cell doesn\'t count', () => {
-    expect(() => compileSource('@go = {\n  a *Integer = 0\n  a <- 1\n  return a\n}\n')).not.toThrow();
+    expect(() => compileSource(`
+      @go = {
+        a *Integer = 0
+        a <- 1
+        return a
+      }
+    `)).not.toThrow();
   });
 
   it('a param cell does', () => {
-    expect(() => compileSource('@go = (x *Integer) { x <- 1\n return 1 }\n')).toThrow(/'@go' writes/);
+    expect(() => compileSource(`
+      @go = (x *Integer) { x <- 1
+       return 1 }
+    `)).toThrow(/'@go' writes/);
   });
 
   it('the effect spreads through calls', () => {
-    expect(() => compileSource('a *Integer = 0\nbump! = { a <- 1 }\n@go = { bump!()\n return 1 }\n')).toThrow(/'@go' writes \(bump!\(…\)\)/);
+    expect(() => compileSource(`
+      a *Integer = 0
+      bump! = { a <- 1 }
+      @go = { bump!()
+       return 1 }
+    `)).toThrow(/'@go' writes \(bump!\(…\)\)/);
   });
 
   it('a silent call counts', () => {
-    expect(() => compileSource('a *Integer = 0\nfire. = { a <- 1 }\n@go = { fire...\n return 1 }\n')).toThrow(/'@go' writes/);
+    expect(() => compileSource(`
+      a *Integer = 0
+      fire. = { a <- 1 }
+      @go = { fire...
+       return 1 }
+    `)).toThrow(/'@go' writes/);
   });
 
   it('a named local function answers for its name', () => {
-    expect(() => compileSource('a *Integer = 0\n@go! = {\n  f = (i Integer) { a <- i }\n  f(1)\n}\n')).toThrow(/'f' writes/);
+    expect(() => compileSource(`
+      a *Integer = 0
+      @go! = {
+        f = (i Integer) { a <- i }
+        f(1)
+      }
+    `)).toThrow(/'f' writes/);
   });
 
   it('an anonymous function\'s writes belong to the function defining it', () => {
-    expect(() => compileSource('a *Integer = 0\n@go = { x = over([1]) |v| { a <- v }\n return 1 }\n')).toThrow();
+    expect(() => compileSource(`
+      a *Integer = 0
+      @go = { x = over([1]) |v| { a <- v }
+       return 1 }
+    `)).toThrow();
   });
 
   it('a public parent is found: overriding its `!` needs no write', () => {
-    expect(() => compileSource('@P = *{\n  n *Integer = 0\n  @g! = { n <- 1 }\n}\n@U = @P ^ *{ @g! = { return self } }\n')).not.toThrow();
+    expect(() => compileSource(`
+      @P = *{
+        n *Integer = 0
+        @g! = { n <- 1 }
+      }
+      @U = @P ^ *{ @g! = { return self } }
+    `)).not.toThrow();
   });
 
   it('a public class is found: writing a fresh actor of it is no write', () => {
-    expect(() => compileSource('@C = *{\n  n *Integer = 0\n  @g! = { n <- 1 }\n}\n@go = {\n  c = @C()\n  c.g!()\n  return 1\n}\n')).not.toThrow();
+    expect(() => compileSource(`
+      @C = *{
+        n *Integer = 0
+        @g! = { n <- 1 }
+      }
+      @go = {
+        c = @C()
+        c.g!()
+        return 1
+      }
+    `)).not.toThrow();
   });
 
   describe('discarded reads on typed receivers', () => {
-    const CLASSES = `
-      C = *{
-        @g = { return 1 }
-        @quiet = { b Integer = 1 }
-      }
-      U = C ^ *{}
-    `;
-
     it('a typed param', () => {
-      expect(() => compileSource(`${CLASSES}\n@go = (c C) {\n  c.g()\n  return 1\n}\n`)).toThrow(/The value of '\.g\(\)' is discarded/);
+      expect(() => compileSource(`
+        C = *{
+          @g = { return 1 }
+          @quiet = { b Integer = 1 }
+        }
+        U = C ^ *{}
+
+        @go = (c C) {
+          c.g()
+          return 1
+        }
+      `)).toThrow(/The value of '\.g\(\)' is discarded/);
     });
 
     it('a write-capability param', () => {
-      expect(() => compileSource(`${CLASSES}\n@go = (c *C) {\n  c.g()\n  return 1\n}\n`)).toThrow(/The value of '\.g\(\)' is discarded/);
+      expect(() => compileSource(`
+        C = *{
+          @g = { return 1 }
+          @quiet = { b Integer = 1 }
+        }
+        U = C ^ *{}
+
+        @go = (c *C) {
+          c.g()
+          return 1
+        }
+      `)).toThrow(/The value of '\.g\(\)' is discarded/);
     });
 
     it('a class param', () => {
-      expect(() => compileSource(`${CLASSES}\nD = *(c C) {\n  @go = {\n    c.g()\n    return 1\n  }\n}\n`)).toThrow(/The value of '\.g\(\)' is discarded/);
+      expect(() => compileSource(`
+        C = *{
+          @g = { return 1 }
+          @quiet = { b Integer = 1 }
+        }
+        U = C ^ *{}
+
+        D = *(c C) {
+          @go = {
+            c.g()
+            return 1
+          }
+        }
+      `)).toThrow(/The value of '\.g\(\)' is discarded/);
     });
 
     it('a member inherited by the param\'s class', () => {
-      expect(() => compileSource(`${CLASSES}\n@go = (u U) {\n  u.g()\n  return 1\n}\n`)).toThrow(/The value of '\.g\(\)' is discarded/);
+      expect(() => compileSource(`
+        C = *{
+          @g = { return 1 }
+          @quiet = { b Integer = 1 }
+        }
+        U = C ^ *{}
+
+        @go = (u U) {
+          u.g()
+          return 1
+        }
+      `)).toThrow(/The value of '\.g\(\)' is discarded/);
     });
 
     it('nothing to lose: a function with no value', () => {
-      expect(() => compileSource(`${CLASSES}\n@go = (c C) {\n  c.quiet()\n  return 1\n}\n`)).not.toThrow();
+      expect(() => compileSource(`
+        C = *{
+          @g = { return 1 }
+          @quiet = { b Integer = 1 }
+        }
+        U = C ^ *{}
+
+        @go = (c C) {
+          c.quiet()
+          return 1
+        }
+      `)).not.toThrow();
     });
   });
 
   it('a `!` function that never writes is an error', () => {
-    expect(() => compileSource('@go! = { return 1 }\n')).toThrow(/'@go!' never writes/);
+    expect(() => compileSource(`
+      @go! = { return 1 }
+    `)).toThrow(/'@go!' never writes/);
   });
 
   it('an override may be purer than the function it overrides', () => {
@@ -1089,7 +1634,13 @@ describe('effect enforcement', () => {
   });
 
   it('discarding a read is an error', () => {
-    expect(() => compileSource('get = { return 1 }\n@go = {\n  get()\n  return 2\n}\n')).toThrow(/The value of 'get\(\)' is discarded/);
+    expect(() => compileSource(`
+      get = { return 1 }
+      @go = {
+        get()
+        return 2
+      }
+    `)).toThrow(/The value of 'get\(\)' is discarded/);
   });
 
   it('writes to an actor created here don\'t count', () => {
@@ -1124,41 +1675,80 @@ describe('effect enforcement', () => {
 
   it('a held actor\'s write counts', () => {
     expect(() => compileSource(`
-      C = *{
-        a *Integer = 0
-        @inc! = { a <- 1 }
-      }
-      c = C()
-      @go = { c.inc!()\n return 1 }
+           C = *{
+             a *Integer = 0
+             @inc! = { a <- 1 }
+           }
+           c = C()
+           @go = { c.inc!()
+      return 1 }
     `)).toThrow(/'@go' writes/);
   });
 
   it('a foreign writer counts, by its arrow', () => {
-    expect(() => compileSource(`${REMOTE}@go = { Svc.sort(1)\n return 1 }\n`, docs({ public: { sort: [{ args: ['Integer'], re: [':*'], writes: true }] } }))).toThrow(/'@go' writes/);
+    expect(() => compileSource(`
+      use Svc
+      @go = { Svc.sort(1)
+       return 1 }
+    `, { remotes: [{ path: 'Svc', service: { public: { sort: [{ args: ['Integer'], re: [':*'], writes: true }] } } }] })).toThrow(/'@go' writes/);
   });
 
   it('a foreign read doesn\'t count, even with a bang in its name', () => {
-    expect(() => compileSource(`${REMOTE}@go = {\n  :n Integer = Svc.uniq!()\n  return :n\n}\n`, docs({ public: { 'uniq!': [{ re: [{ n: 'Integer' }], writes: false }] } }))).not.toThrow();
+    expect(() => compileSource(`
+      use Svc
+      @go = {
+        :n Integer = Svc.uniq!()
+        return :n
+      }
+    `, { remotes: [{ path: 'Svc', service: { public: { 'uniq!': [{ re: [{ n: 'Integer' }], writes: false }] } } }] })).not.toThrow();
   });
 
   it('a purported read counts as a read', () => {
-    expect(() => compileSource(`${REMOTE}@go = {\n  :n Integer = Svc.get()\n  return :n\n}\n`, docs({ public: { get: [{ re: [{ n: 'Integer' }] }] } }))).not.toThrow();
+    expect(() => compileSource(`
+      use Svc
+      @go = {
+        :n Integer = Svc.get()
+        return :n
+      }
+    `, { remotes: [{ path: 'Svc', service: { public: { get: [{ re: [{ n: 'Integer' }] }] } } }] })).not.toThrow();
   });
 
   describe('calling a `~>`', () => {
-    const SVC = 'use Svc = "./svc" as *() -> { guess () ~> (n: Integer) }\ns = Svc()\n';
-    const reads = '  :n Integer = s.guess()\n  x Integer = n\n';
-
     it('a `!` function may rest on it alone', () => {
-      expect(() => compileSource(`${SVC}@a! = {\n${reads}}\n`)).not.toThrow();
+      expect(() => compileSource(`
+        use Svc = "./svc" as *() -> { guess () ~> (n: Integer) }
+        s = Svc()
+        @a! = {
+          :n Integer = s.guess()
+          x Integer = n
+        }
+      `)).not.toThrow();
     });
 
     it('a `!` function may rest on an own function that calls it', () => {
-      expect(() => compileSource(`${SVC}helper = {\n  :n Integer = s.guess()\n  return :n\n}\n@a! = {\n  :n Integer = helper()\n  x Integer = n\n}\n`)).not.toThrow();
+      expect(() => compileSource(`
+        use Svc = "./svc" as *() -> { guess () ~> (n: Integer) }
+        s = Svc()
+        helper = {
+          :n Integer = s.guess()
+          return :n
+        }
+        @a! = {
+          :n Integer = helper()
+          x Integer = n
+        }
+      `)).not.toThrow();
     });
 
     it('a silent function may rest on it alone', () => {
-      expect(() => compileSource(`${SVC}@a. = {\n${reads}}\n`)).not.toThrow();
+      expect(() => compileSource(`
+        use Svc = "./svc" as *() -> { guess () ~> (n: Integer) }
+        s = Svc()
+        @a. = {
+          :n Integer = s.guess()
+          x Integer = n
+        }
+      `)).not.toThrow();
     });
 
     it('a claim crosses classes and locals, until nothing changes', () => {
@@ -1222,55 +1812,75 @@ describe('effect enforcement', () => {
     });
 
     it('a claim shows on a public class\'s members', () => {
-      const { interface: doc } = compileSource(`${SVC}
-        @Pub = *{
-          t = Svc()
-          @g = {
-            :n Integer = t.guess()
-            return :n
-          }
-        }
+      const { interface: doc } = compileSource(`
+        use Svc = "./svc" as *() -> { guess () ~> (n: Integer) }
+        s = Svc()
+
+                @Pub = *{
+                  t = Svc()
+                  @g = {
+                    :n Integer = t.guess()
+                    return :n
+                  }
+                }
       `);
       expect(opIn(doc.service, 'g')[0]).not.toHaveProperty('writes');
     });
 
     it('a claim through a class is reason enough for `!`', () => {
-      expect(() => compileSource(`${SVC}
-        C = *{
-          t = Svc()
-          @g = {
-            :n Integer = t.guess()
-            return :n
-          }
-        }
-        c = C()
-        @a! = {
-          :n Integer = c.g()
-          x Integer = n
-        }
+      expect(() => compileSource(`
+        use Svc = "./svc" as *() -> { guess () ~> (n: Integer) }
+        s = Svc()
+
+                C = *{
+                  t = Svc()
+                  @g = {
+                    :n Integer = t.guess()
+                    return :n
+                  }
+                }
+                c = C()
+                @a! = {
+                  :n Integer = c.g()
+                  x Integer = n
+                }
       `)).not.toThrow();
     });
 
     it('functions calling each other settle', () => {
-      const { interface: doc } = compileSource(`${SVC}
-        p = (i Integer) {
-          if i == 0 {
-            :n Integer = s.guess()
-            return n
-          }
-          return q(i)
-        }
-        q = (i Integer) { return p(i - 1) }
-        @go = {
-          v Integer = q(1)
-          return v
-        }
+      const { interface: doc } = compileSource(`
+        use Svc = "./svc" as *() -> { guess () ~> (n: Integer) }
+        s = Svc()
+
+                p = (i Integer) {
+                  if i == 0 {
+                    :n Integer = s.guess()
+                    return n
+                  }
+                  return q(i)
+                }
+                q = (i Integer) { return p(i - 1) }
+                @go = {
+                  v Integer = q(1)
+                  return v
+                }
       `);
       expect(opIn(doc.service, 'go')[0]).not.toHaveProperty('writes');
     });
 
     it('`!` and `.` keep `=>` in their docs', () => {
-      const { interface: doc } = compileSource(`${SVC}@a! = {\n${reads}}\n@b. = {\n${reads}}\n`);
+      const { interface: doc } = compileSource(`
+        use Svc = "./svc" as *() -> { guess () ~> (n: Integer) }
+        s = Svc()
+        @a! = {
+          :n Integer = s.guess()
+          x Integer = n
+        }
+        @b. = {
+          :n Integer = s.guess()
+          x Integer = n
+        }
+      `);
       expect(opIn(doc.service, 'a!')).toEqual([{ re: [':*'], writes: true }]);
       expect(opIn(doc.service, 'b.')).toEqual([{ writes: true }]);
     });
@@ -1278,54 +1888,170 @@ describe('effect enforcement', () => {
 
   it('a `->` param rejects a writing function', () => {
     expect(() => compileSource(`
-      a *Integer = 0
-      run = (f (Integer) -> (Integer)) { return f(1) }
-      @go! = {
-        n Integer = run((i Integer) { a <- i\n return i })
-        return n
-      }
+           a *Integer = 0
+           run = (f (Integer) -> (Integer)) { return f(1) }
+           @go! = {
+             n Integer = run((i Integer) { a <- i
+      return i })
+             return n
+           }
     `)).toThrow(/takes a read-only function/);
   });
 
   describe('`->` slots', () => {
-    const WRITER = '() -> { a <- 1 }';
-    const CLASSES = `
-      type R(f: () -> (), g!: () => ())
-      a *Integer = 0
-      C = *(f: () -> ()) {
-        @take = (f () -> ()) { return 1 }
-        @give! = (f () => ()) { f() }
-      }
-      D = C ^ *{}
-    `;
-    const body = (lines) => `${CLASSES}\n@go! = (c C) {\n  a <- 0\n  ${lines}\n}\n`;
-    const service = '{ take (f: () -> ()) -> (n: Integer)\n pos (() -> ()) -> (n: Integer)\n give (f: () => ()) => self }';
-    const remote = (lines) => `use Svc = "./svc" as *() -> ${service}\na *Integer = 0\n@go! = {\n  a <- 0\n  s = Svc()\n  ${lines}\n}\n`;
+    it('rejects a writing function in a type field', () => {
+      expect(() => compileSource(`
+        type R(f: () -> (), g!: () => ())
+        a *Integer = 0
+        C = *(f: () -> ()) {
+          @take = (f () -> ()) { return 1 }
+          @give! = (f () => ()) { f() }
+        }
+        D = C ^ *{}
 
-    it.each([
-      ['a type field', `r = R(f: ${WRITER}, g!: () -> { a <- 2 })`],
-      ['a class method', `n Integer = c.take(${WRITER})`],
-      ['a class param', `x = C(f: ${WRITER})`],
-      ['an inherited class param', `x = D(f: ${WRITER})`],
-    ])('rejects a writing function in %s', (_, lines) => {
-      expect(() => compileSource(body(lines))).toThrow(/takes a read-only function/);
+        @go! = (c C) {
+          a <- 0
+          r = R(f: () -> { a <- 1 }, g!: () -> { a <- 2 })
+        }
+      `)).toThrow(/takes a read-only function/);
     });
 
-    it.each([
-      ['named', `:n Integer = s.take(f: ${WRITER})`],
-      ['positional', `:n Integer = s.pos(${WRITER})`],
-    ])('rejects a writing function in a %s doc param', (_, lines) => {
-      expect(() => compileSource(remote(lines))).toThrow(/takes a read-only function/);
+    it('rejects a writing function in a class method', () => {
+      expect(() => compileSource(`
+        type R(f: () -> (), g!: () => ())
+        a *Integer = 0
+        C = *(f: () -> ()) {
+          @take = (f () -> ()) { return 1 }
+          @give! = (f () => ()) { f() }
+        }
+        D = C ^ *{}
+
+        @go! = (c C) {
+          a <- 0
+          n Integer = c.take(() -> { a <- 1 })
+        }
+      `)).toThrow(/takes a read-only function/);
+    });
+
+    it('rejects a writing function in a class param', () => {
+      expect(() => compileSource(`
+        type R(f: () -> (), g!: () => ())
+        a *Integer = 0
+        C = *(f: () -> ()) {
+          @take = (f () -> ()) { return 1 }
+          @give! = (f () => ()) { f() }
+        }
+        D = C ^ *{}
+
+        @go! = (c C) {
+          a <- 0
+          x = C(f: () -> { a <- 1 })
+        }
+      `)).toThrow(/takes a read-only function/);
+    });
+
+    it('rejects a writing function in an inherited class param', () => {
+      expect(() => compileSource(`
+        type R(f: () -> (), g!: () => ())
+        a *Integer = 0
+        C = *(f: () -> ()) {
+          @take = (f () -> ()) { return 1 }
+          @give! = (f () => ()) { f() }
+        }
+        D = C ^ *{}
+
+        @go! = (c C) {
+          a <- 0
+          x = D(f: () -> { a <- 1 })
+        }
+      `)).toThrow(/takes a read-only function/);
+    });
+
+    it('rejects a writing function in a named doc param', () => {
+      expect(() => compileSource(`
+        use Svc = "./svc" as *() -> { take (f: () -> ()) -> (n: Integer)
+         pos (() -> ()) -> (n: Integer)
+         give (f: () => ()) => self }
+        a *Integer = 0
+        @go! = {
+          a <- 0
+          s = Svc()
+          :n Integer = s.take(f: () -> { a <- 1 })
+        }
+      `)).toThrow(/takes a read-only function/);
+    });
+
+    it('rejects a writing function in a positional doc param', () => {
+      expect(() => compileSource(`
+        use Svc = "./svc" as *() -> { take (f: () -> ()) -> (n: Integer)
+         pos (() -> ()) -> (n: Integer)
+         give (f: () => ()) => self }
+        a *Integer = 0
+        @go! = {
+          a <- 0
+          s = Svc()
+          :n Integer = s.pos(() -> { a <- 1 })
+        }
+      `)).toThrow(/takes a read-only function/);
     });
 
     it('accepts a writing function in a `=>` slot', () => {
-      expect(() => compileSource(body(`r = R(f: () -> { b Integer = 1 }, g!: ${WRITER})`))).not.toThrow();
-      expect(() => compileSource(body(`c.give!(${WRITER})`))).not.toThrow();
-      expect(() => compileSource(remote(`s.give(f: ${WRITER})`))).not.toThrow();
+      expect(() => compileSource(`
+        type R(f: () -> (), g!: () => ())
+        a *Integer = 0
+        C = *(f: () -> ()) {
+          @take = (f () -> ()) { return 1 }
+          @give! = (f () => ()) { f() }
+        }
+        D = C ^ *{}
+
+        @go! = (c C) {
+          a <- 0
+          r = R(f: () -> { b Integer = 1 }, g!: () -> { a <- 1 })
+        }
+      `)).not.toThrow();
+      expect(() => compileSource(`
+        type R(f: () -> (), g!: () => ())
+        a *Integer = 0
+        C = *(f: () -> ()) {
+          @take = (f () -> ()) { return 1 }
+          @give! = (f () => ()) { f() }
+        }
+        D = C ^ *{}
+
+        @go! = (c C) {
+          a <- 0
+          c.give!(() -> { a <- 1 })
+        }
+      `)).not.toThrow();
+      expect(() => compileSource(`
+        use Svc = "./svc" as *() -> { take (f: () -> ()) -> (n: Integer)
+         pos (() -> ()) -> (n: Integer)
+         give (f: () => ()) => self }
+        a *Integer = 0
+        @go! = {
+          a <- 0
+          s = Svc()
+          s.give(f: () -> { a <- 1 })
+        }
+      `)).not.toThrow();
     });
 
     it('accepts a reading function in a `->` slot', () => {
-      expect(() => compileSource(body('n Integer = c.take(() -> { b Integer = 1 })'))).not.toThrow();
+      expect(() => compileSource(`
+        type R(f: () -> (), g!: () => ())
+        a *Integer = 0
+        C = *(f: () -> ()) {
+          @take = (f () -> ()) { return 1 }
+          @give! = (f () => ()) { f() }
+        }
+        D = C ^ *{}
+
+        @go! = (c C) {
+          a <- 0
+          n Integer = c.take(() -> { b Integer = 1 })
+        }
+      `)).not.toThrow();
     });
 
     it('reads the slot\'s own arrow, not one inside its params', () => {
@@ -1338,173 +2064,436 @@ describe('effect enforcement', () => {
   });
 
   describe('`!` functions declared in a body', () => {
-    const inBody = (lines) => `n *Integer = 0\n@go! = {\n  n <- 0\n  ${lines}\n}\n`;
-
     it('a tail value is an error', () => {
-      expect(() => compileSource(inBody('f! = {\n    n <- 1\n    n\n  }\n  f!()'))).toThrow("'f!' returns self, so a final value is discarded: declare its type, '(…) : T', to return it");
+      expect(() => compileSource(`
+        n *Integer = 0
+        @go! = {
+          n <- 0
+          f! = {
+            n <- 1
+            n
+          }
+          f!()
+        }
+      `)).toThrow("'f!' returns self, so a final value is discarded: declare its type, '(…) : T', to return it");
     });
 
     it('a bare tail `self` is an error', () => {
-      expect(() => compileSource(inBody('f! = {\n    n <- 1\n    self\n  }\n  f!()'))).toThrow(/'f!' returns self by falling off the end/);
+      expect(() => compileSource(`
+        n *Integer = 0
+        @go! = {
+          n <- 0
+          f! = {
+            n <- 1
+            self
+          }
+          f!()
+        }
+      `)).toThrow(/'f!' returns self by falling off the end/);
     });
 
     it('a value on one path and a fall-through on another is an error', () => {
-      expect(() => compileSource(inBody('f! = (b Boolean) {\n    n <- 1\n    if b { return 1 }\n  }\n  f!(true)'))).toThrow(/'f!' returns a value on one path/);
+      expect(() => compileSource(`
+        n *Integer = 0
+        @go! = {
+          n <- 0
+          f! = (b Boolean) {
+            n <- 1
+            if b { return 1 }
+          }
+          f!(true)
+        }
+      `)).toThrow(/'f!' returns a value on one path/);
     });
 
     it('never writing is an error', () => {
-      expect(() => compileSource(inBody('f! = { return 1 }\n  v Integer = f!()'))).toThrow(/'f!' never writes/);
+      expect(() => compileSource(`
+        n *Integer = 0
+        @go! = {
+          n <- 0
+          f! = { return 1 }
+          v Integer = f!()
+        }
+      `)).toThrow(/'f!' never writes/);
     });
 
     it('writing through a `=>` param, a sibling, or a held actor is a write', () => {
-      expect(() => compileSource(inBody('f! = (g () => ()) { g() }'))).not.toThrow();
-      expect(() => compileSource('@go = {\n  m *Integer = 0\n  f! = { m <- 1 }\n  h! = { f!() }\n  h!()\n  return m\n}\n')).not.toThrow();
-      expect(() => compileSource('C = *{\n  k *Integer = 0\n  @g! = { k <- 1 }\n}\n@go = {\n  c = C()\n  f! = { c.g!() }\n  f!()\n  return 1\n}\n')).not.toThrow();
+      expect(() => compileSource(`
+        n *Integer = 0
+        @go! = {
+          n <- 0
+          f! = (g () => ()) { g() }
+        }
+      `)).not.toThrow();
+      expect(() => compileSource(`
+        @go = {
+          m *Integer = 0
+          f! = { m <- 1 }
+          h! = { f!() }
+          h!()
+          return m
+        }
+      `)).not.toThrow();
+      expect(() => compileSource(`
+        C = *{
+          k *Integer = 0
+          @g! = { k <- 1 }
+        }
+        @go = {
+          c = C()
+          f! = { c.g!() }
+          f!()
+          return 1
+        }
+      `)).not.toThrow();
     });
 
     it('a write to the enclosing function\'s own cell needs `!` on the name, but not on the enclosing function', () => {
-      expect(() => compileSource('@go = {\n  m *Integer = 0\n  f! = { m <- 1 }\n  f!()\n  return m\n}\n')).not.toThrow();
-      expect(() => compileSource('@go = {\n  m *Integer = 0\n  f = { m <- 1 }\n  f()\n  return m\n}\n')).toThrow(/'f' writes/);
+      expect(() => compileSource(`
+        @go = {
+          m *Integer = 0
+          f! = { m <- 1 }
+          f!()
+          return m
+        }
+      `)).not.toThrow();
+      expect(() => compileSource(`
+        @go = {
+          m *Integer = 0
+          f = { m <- 1 }
+          f()
+          return m
+        }
+      `)).toThrow(/'f' writes/);
     });
 
     it('a write past the enclosing function makes it a writer too', () => {
-      expect(() => compileSource('n *Integer = 0\n@go = {\n  f! = { n <- 1 }\n  f!()\n  return 1\n}\n')).toThrow(/'@go' writes/);
+      expect(() => compileSource(`
+        n *Integer = 0
+        @go = {
+          f! = { n <- 1 }
+          f!()
+          return 1
+        }
+      `)).toThrow(/'@go' writes/);
     });
   });
 
   it('a `=>` param accepts one, and calling it counts as a write', () => {
     expect(() => compileSource(`
-      a *Integer = 0
-      run! = (f (Integer) => (Integer)) { return f(1) }
-      @go! = {
-        n Integer = run!((i Integer) { a <- i\n return i })
-        return n
-      }
+           a *Integer = 0
+           run! = (f (Integer) => (Integer)) { return f(1) }
+           @go! = {
+             n Integer = run!((i Integer) { a <- i
+      return i })
+             return n
+           }
     `)).not.toThrow();
-    expect(() => compileSource('run = (f (Integer) => (Integer)) { return f(1) }\n@go = { return 1 }\n')).toThrow(/'run' writes/);
+    expect(() => compileSource(`
+      run = (f (Integer) => (Integer)) { return f(1) }
+      @go = { return 1 }
+    `)).toThrow(/'run' writes/);
   });
 
   it('a class that writes while constructing must be `!`', () => {
-    const source = (name) => `${REMOTE}${name} = *{\n  Svc.ping!()\n  @get = { return 1 }\n}\n@go = { return 1 }\n`;
-    expect(() => compileSource(source('W'), docs({ public: { 'ping!': [{ re: [':*'], writes: true }] } }))).toThrow(/Class 'W' writes/);
+    expect(() => compileSource(`
+      use Svc
+      W = *{
+        Svc.ping!()
+        @get = { return 1 }
+      }
+      @go = { return 1 }
+    `, { remotes: [{ path: 'Svc', service: { public: { 'ping!': [{ re: [':*'], writes: true }] } } }] })).toThrow(/Class 'W' writes/);
   });
 
   it('a file constructor\'s alias and arrow must agree', () => {
-    expect(() => compileSource('use Widget = "./w" as *(a: Integer) => { get () -> (n: Integer) }\n@go = { return 1 }\n')).toThrow(/alias must be 'Widget!'/);
-    expect(() => compileSource('use Widget! = "./w" as *(a: Integer) -> { get () -> (n: Integer) }\n@go = { return 1 }\n')).toThrow(/can't carry '!'/);
+    expect(() => compileSource(`
+      use Widget = "./w" as *(a: Integer) => { get () -> (n: Integer) }
+      @go = { return 1 }
+    `)).toThrow(/alias must be 'Widget!'/);
+    expect(() => compileSource(`
+      use Widget! = "./w" as *(a: Integer) -> { get () -> (n: Integer) }
+      @go = { return 1 }
+    `)).toThrow(/can't carry '!'/);
   });
 });
 
 describe('a fresh actor writes only itself — validation', () => {
-  const SVC = 'use Svc = "./svc" as {\n  ping! () => self\n  Thing *() -> { poke! () => self }\n}\n';
-  const W = (body) => `${SVC}W = *{\n  n *Integer = 0\n  @hit! = { ${body} }\n}\n`;
-
   it('a call that writes only the fresh actor isn\'t a write', () => {
-    expect(() => compileSource(`${W('n <- 1')}@go = {\n  w = W()\n  w.hit!()\n  return 1\n}\n`)).not.toThrow();
+    expect(() => compileSource(`
+            use Svc = "./svc" as {
+              ping! () => self
+              Thing *() -> { poke! () => self }
+            }
+            W = *{
+              n *Integer = 0
+              @hit! = { n <- 1 }
+            }
+          @go = {
+        w = W()
+        w.hit!()
+        return 1
+      }
+    `)).not.toThrow();
   });
 
   it('a call that writes past the fresh actor is', () => {
-    expect(() => compileSource(`${W('Svc.ping!()')}@go = {\n  w = W()\n  w.hit!()\n  return 1\n}\n`)).toThrow(/'@go' writes \(w\.hit!\(…\)\)/);
+    expect(() => compileSource(`
+            use Svc = "./svc" as {
+              ping! () => self
+              Thing *() -> { poke! () => self }
+            }
+            W = *{
+              n *Integer = 0
+              @hit! = { Svc.ping!() }
+            }
+          @go = {
+        w = W()
+        w.hit!()
+        return 1
+      }
+    `)).toThrow(/'@go' writes \(w\.hit!\(…\)\)/);
   });
 
   it('through its own function, too', () => {
-    const src = `${SVC}W = *{\n  @hit! = { @out!() }\n  @out! = { Svc.ping!() }\n}\n@go = {\n  w = W()\n  w.hit!()\n  return 1\n}\n`;
+    const src = `
+      use Svc = "./svc" as {
+        ping! () => self
+        Thing *() -> { poke! () => self }
+      }
+      W = *{
+        @hit! = { @out!() }
+        @out! = { Svc.ping!() }
+      }
+      @go = {
+        w = W()
+        w.hit!()
+        return 1
+      }
+    `;
     expect(() => compileSource(src)).toThrow(/'@go' writes/);
   });
 
   it('a fresh actor of a dependency\'s class always counts', () => {
-    expect(() => compileSource(`${SVC}@go = {\n  t = Svc.Thing()\n  t.poke!()\n  return 1\n}\n`)).toThrow(/'@go' writes/);
+    expect(() => compileSource(`
+      use Svc = "./svc" as {
+        ping! () => self
+        Thing *() -> { poke! () => self }
+      }
+      @go = {
+        t = Svc.Thing()
+        t.poke!()
+        return 1
+      }
+    `)).toThrow(/'@go' writes/);
   });
 
   it('a constructor calling its own function that writes only itself doesn\'t write', () => {
-    expect(() => compileSource(`${W('n <- 1')}V = W ^ *{\n  @hit!()\n}\n@go = { return 1 }\n`)).not.toThrow();
+    expect(() => compileSource(`
+            use Svc = "./svc" as {
+              ping! () => self
+              Thing *() -> { poke! () => self }
+            }
+            W = *{
+              n *Integer = 0
+              @hit! = { n <- 1 }
+            }
+          V = W ^ *{
+        @hit!()
+      }
+      @go = { return 1 }
+    `)).not.toThrow();
   });
 
   it('a constructor calling its own function that writes past it does', () => {
-    expect(() => compileSource(`${SVC}W = *{\n  @hit! = { Svc.ping!() }\n  @hit!()\n}\n@go = { return 1 }\n`)).toThrow(/Class 'W' writes \(@hit!\(…\)\) while constructing/);
+    expect(() => compileSource(`
+      use Svc = "./svc" as {
+        ping! () => self
+        Thing *() -> { poke! () => self }
+      }
+      W = *{
+        @hit! = { Svc.ping!() }
+        @hit!()
+      }
+      @go = { return 1 }
+    `)).toThrow(/Class 'W' writes \(@hit!\(…\)\) while constructing/);
   });
 });
 
 describe('an anonymous function in a `=>` slot — validation', () => {
-  const slot = (result, fn) => `a *Integer = 0\nrun! = (f () => ${result}) { a <- 0 }\n@go! = {\n  run!(${fn})\n}\n`;
-
   it('has no tail return', () => {
-    expect(() => compileSource(slot('(Integer)', '() -> {\n    a <- 1\n    2\n  }'))).toThrow(/has no tail return.*Did you mean 'return'/);
+    expect(() => compileSource(`
+      a *Integer = 0
+      run! = (f () => (Integer)) { a <- 0 }
+      @go! = {
+        run!(() -> {
+          a <- 1
+          2
+        })
+      }
+    `)).toThrow(/has no tail return.*Did you mean 'return'/);
   });
 
   it('gives a value with `return`', () => {
-    expect(() => compileSource(slot('(Integer)', '() -> {\n    a <- 1\n    return 2\n  }'))).not.toThrow();
+    expect(() => compileSource(`
+      a *Integer = 0
+      run! = (f () => (Integer)) { a <- 0 }
+      @go! = {
+        run!(() -> {
+          a <- 1
+          return 2
+        })
+      }
+    `)).not.toThrow();
   });
 
   it('falling off the end returns self, which a value slot refuses', () => {
-    expect(() => compileSource(slot('(Integer)', '() -> { a <- 1 }'))).toThrow(/returns a value here.*falls off the end, which returns self/);
+    expect(() => compileSource(`
+      a *Integer = 0
+      run! = (f () => (Integer)) { a <- 0 }
+      @go! = {
+        run!(() -> { a <- 1 })
+      }
+    `)).toThrow(/returns a value here.*falls off the end, which returns self/);
   });
 
   it('a `=> self` slot takes falling off the end, and a tail write', () => {
-    expect(() => compileSource(slot('self', '() -> { a <- 1 }'))).not.toThrow();
-    expect(() => compileSource(slot('self', '(i) -> a <- 1'))).not.toThrow();
+    expect(() => compileSource(`
+      a *Integer = 0
+      run! = (f () => self) { a <- 0 }
+      @go! = {
+        run!(() -> { a <- 1 })
+      }
+    `)).not.toThrow();
+    expect(() => compileSource(`
+      a *Integer = 0
+      run! = (f () => self) { a <- 0 }
+      @go! = {
+        run!((i) -> a <- 1)
+      }
+    `)).not.toThrow();
   });
 
   it('a `=> self` slot refuses a value', () => {
-    expect(() => compileSource(slot('self', '() -> {\n    a <- 1\n    return 2\n  }'))).toThrow(/returns self here.*returns a value/);
+    expect(() => compileSource(`
+      a *Integer = 0
+      run! = (f () => self) { a <- 0 }
+      @go! = {
+        run!(() -> {
+          a <- 1
+          return 2
+        })
+      }
+    `)).toThrow(/returns self here.*returns a value/);
   });
 
   it('a `=> .` slot refuses a value', () => {
-    expect(() => compileSource(slot('.', '() -> {\n    a <- 1\n    return 2\n  }'))).toThrow(/takes a silent function here/);
+    expect(() => compileSource(`
+      a *Integer = 0
+      run! = (f () => .) { a <- 0 }
+      @go! = {
+        run!(() -> {
+          a <- 1
+          return 2
+        })
+      }
+    `)).toThrow(/takes a silent function here/);
   });
 
   it('a `->` slot keeps its tail return', () => {
-    expect(() => compileSource('run = (f () -> (Integer)) { return f() }\n@go = {\n  n Integer = run(() -> { return 2 })\n  return n\n}\n')).not.toThrow();
+    expect(() => compileSource(`
+      run = (f () -> (Integer)) { return f() }
+      @go = {
+        n Integer = run(() -> { return 2 })
+        return n
+      }
+    `)).not.toThrow();
   });
 });
 
 describe('untracked', () => {
   it('a write to an untracked cell doesn\'t count', () => {
-    expect(() => compileSource('untracked hits *Integer = 0\n@go = { hits <- 1\n return 1 }\n')).not.toThrow();
+    expect(() => compileSource(`
+      untracked hits *Integer = 0
+      @go = { hits <- 1
+       return 1 }
+    `)).not.toThrow();
   });
 
   it('a write to an untracked published cell doesn\'t count, from its own actor', () => {
-    expect(() => compileSource('untracked @log *Text = ""\n@get = {\n  @log <- @log + "x"\n  return 1\n}\n')).not.toThrow();
-    expect(() => compileSource('untracked @log *Text = ""\nuntracked @write. = (m Text) { @log <- @log + m }\n@get = {\n  @write("x")...\n  return 1\n}\n')).not.toThrow();
+    expect(() => compileSource(`
+      untracked @log *Text = ""
+      @get = {
+        @log <- @log + "x"
+        return 1
+      }
+    `)).not.toThrow();
+    expect(() => compileSource(`
+      untracked @log *Text = ""
+      untracked @write. = (m Text) { @log <- @log + m }
+      @get = {
+        @write("x")...
+        return 1
+      }
+    `)).not.toThrow();
   });
 
   it('a call to an untracked function doesn\'t count', () => {
-    expect(() => compileSource('untracked log *Integer = 0\nuntracked write. = (m Integer) { log <- m }\n@go = { write(1)...\n return 1 }\n')).not.toThrow();
+    expect(() => compileSource(`
+      untracked log *Integer = 0
+      untracked write. = (m Integer) { log <- m }
+      @go = { write(1)...
+       return 1 }
+    `)).not.toThrow();
   });
 
   it('a call to an untracked nested actor doesn\'t count', () => {
     expect(() => compileSource(`
-      Logger = *{
-        n *Integer = 0
-        @add! = { n <- 1 }
-      }
-      untracked audit = Logger()
-      @go = { audit.add!()\n return 1 }
+           Logger = *{
+             n *Integer = 0
+             @add! = { n <- 1 }
+           }
+           untracked audit = Logger()
+           @go = { audit.add!()
+      return 1 }
     `)).not.toThrow();
   });
 
   it('an untracked function can only write untracked state', () => {
-    expect(() => compileSource('a *Integer = 0\nuntracked @write. = { a <- 1 }\n')).toThrow(/is untracked, so it can only write untracked state/);
+    expect(() => compileSource(`
+      a *Integer = 0
+      untracked @write. = { a <- 1 }
+    `)).toThrow(/is untracked, so it can only write untracked state/);
   });
 
   it('an untracked member in a foreign doc doesn\'t count', () => {
-    expect(() => compileSource('use Svc\n@go = { Svc.write(1)...\n return 1 }\n',
+    expect(() => compileSource(`
+      use Svc
+      @go = { Svc.write(1)...
+       return 1 }
+    `,
       { remotes: [{ path: 'Svc', service: { public: { 'write.': [{ args: ['Integer'], writes: 'untracked' }] } } }] })).not.toThrow();
   });
 
   it('crosses actor borders in the generated doc', () => {
-    const { interface: doc } = compileSource('untracked @log *Text = ""\nuntracked hidden *Text = ""\nuntracked @write. = (m Text) { hidden <- m }\n');
+    const { interface: doc } = compileSource(`
+      untracked @log *Text = ""
+      untracked hidden *Text = ""
+      untracked @write. = (m Text) { hidden <- m }
+    `);
     expect(doc.service[':log'].public.$set).toEqual([{ args: ['Text'], writes: 'untracked' }]);
     expect(opIn(doc.service, 'write.')).toEqual([{ args: ['Text'], writes: 'untracked' }]);
   });
 
   it('is an error before anything but a declaration', () => {
-    expect(() => compileSource('untracked 1\n')).toThrow(/must come before a declaration/);
+    expect(() => compileSource(`
+      untracked 1
+    `)).toThrow(/must come before a declaration/);
   });
 });
-describe('chained calls', () => {
-  // A class named with `!` writes while constructing: here it tells `Svc`.
-  const script = `
+// A class named with `!` writes while constructing: here it tells `Svc`. Also the
+// script of the public-class describe.
+const chained = `
     use Svc = "./svc" as {
       note. () => .
     }
@@ -1641,7 +2630,22 @@ describe('chained calls', () => {
       y Integer = b.total()
       return x, y
     }
-  `;
+
+    // A public class named with !
+    @Pub! = *{
+      Svc.note...
+      @one = { return 5 }
+    }
+
+    @pubBang! = {
+      p = @Pub!()
+      n Integer = p.one()
+      return n
+    }
+`;
+
+describe('chained calls', () => {
+  const script = chained;
 
   it('chains on a child held in a local', async () => {
     await expectBehavior(script,
@@ -1753,23 +2757,8 @@ describe('chained calls through a remote', () => {
 
 describe('a public class named with `!`', () => {
   it('is constructed by that name in its own file', async () => {
-    await expectBehavior(`
-      use Svc = "./svc" as {
-        note. () => .
-      }
-
-      @Pub! = *{
-        Svc.note...
-        @one = { return 5 }
-      }
-
-      @go! = {
-        p = @Pub!()
-        n Integer = p.one()
-        return n
-      }
-    `,
-      { input: { id: '1', op: 'go!', from: 'c' } },
+    await expectBehavior(chained,
+      { input: { id: '1', op: 'pubBang!', from: 'c' } },
       { output: expect.objectContaining({ op: 'note.', to: './svc' }) },
       { output: { id: '1', re: [5], 'ty': ['Integer'], to: 'c' } },
     );
@@ -1778,32 +2767,59 @@ describe('a public class named with `!`', () => {
 
 describe('a type field\'s name matches its arrow — validation', () => {
   it('a writing field must be named with `!`', () => {
-    expect(() => compileSource('type T(run: () => (Integer))\n@go = { return 1 }\n')).toThrow(/Field 'run' holds a writing function \('=>'\), so it must be named 'run!'/);
+    expect(() => compileSource(`
+      type T(run: () => (Integer))
+      @go = { return 1 }
+    `)).toThrow(/Field 'run' holds a writing function \('=>'\), so it must be named 'run!'/);
   });
 
   it('a read-only field takes no `!`', () => {
-    expect(() => compileSource('type T(run!: () -> (Integer))\n@go = { return 1 }\n')).toThrow(/takes no '!' — name it 'run'/);
-    expect(() => compileSource('type T(run!: () ~> (Integer))\n@go = { return 1 }\n')).toThrow(/takes no '!'/);
+    expect(() => compileSource(`
+      type T(run!: () -> (Integer))
+      @go = { return 1 }
+    `)).toThrow(/takes no '!' — name it 'run'/);
+    expect(() => compileSource(`
+      type T(run!: () ~> (Integer))
+      @go = { return 1 }
+    `)).toThrow(/takes no '!'/);
   });
 
   it('a value field takes no `!`', () => {
-    expect(() => compileSource('type T(n!: Integer)\n@go = { return 1 }\n')).toThrow(/Field 'n!' is a value/);
+    expect(() => compileSource(`
+      type T(n!: Integer)
+      @go = { return 1 }
+    `)).toThrow(/Field 'n!' is a value/);
   });
 
   it('a silent field is named with `.` alone', () => {
-    expect(() => compileSource('type T(run!: () => .)\n@go = { return 1 }\n')).toThrow(/name it 'run\.', without '!'/);
+    expect(() => compileSource(`
+      type T(run!: () => .)
+      @go = { return 1 }
+    `)).toThrow(/name it 'run\.', without '!'/);
   });
 
   it('reads the field\'s own arrow, not one inside its params', () => {
-    expect(() => compileSource('type T(run: (f: () => ()) -> (Integer))\n@go = { return 1 }\n')).not.toThrow();
+    expect(() => compileSource(`
+      type T(run: (f: () => ()) -> (Integer))
+      @go = { return 1 }
+    `)).not.toThrow();
   });
 
   it('a writing field is called by its whole name', () => {
-    expect(() => compileSource('type T(run!: () => (Integer))\n@go! = (t T) { return t.run() }\n')).toThrow(/Field 'run!' on 'T' writes — call it '.run!\(…\)'/);
+    expect(() => compileSource(`
+      type T(run!: () => (Integer))
+      @go! = (t T) { return t.run() }
+    `)).toThrow(/Field 'run!' on 'T' writes — call it '.run!\(…\)'/);
   });
 
   it('calling a writing field is a write', () => {
-    expect(() => compileSource('type T(run!: () => (Integer))\n@go = (t T) { return t.run!() }\n')).toThrow(/'@go' writes \(t\.run!\(…\)\)/);
-    expect(() => compileSource('type T(run!: () => (Integer))\n@go! = (t T) { return t.run!() }\n')).not.toThrow();
+    expect(() => compileSource(`
+      type T(run!: () => (Integer))
+      @go = (t T) { return t.run!() }
+    `)).toThrow(/'@go' writes \(t\.run!\(…\)\)/);
+    expect(() => compileSource(`
+      type T(run!: () => (Integer))
+      @go! = (t T) { return t.run!() }
+    `)).not.toThrow();
   });
 });

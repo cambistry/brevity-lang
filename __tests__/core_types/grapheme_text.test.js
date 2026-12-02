@@ -1,8 +1,5 @@
 import { createActor, expectActorBehavior, expectBehavior } from '../helpers.js';
 
-const out = (id, type, value) => ({ output: { id, 'ty': [{ result: type }], re: [{ result: value }], to: 'c' } });
-const inp = (id, op) => ({ input: { id, op, from: 'c' } });
-
 // ═══════════════════════════════════════════════════════════════════════════════
 // GraphemeText — an injected dependency
 //
@@ -108,12 +105,21 @@ describe('GraphemeText concat/append!/at', () => {
   `;
 
   it('gt.concat(b)', async () => {
-    await expectBehavior(script, inp('1', 'concatRef'), out('1', 'GraphemeText', 'hello world'));
+    await expectBehavior(script,
+      { input: { id: '1', op: 'concatRef', from: 'c' } },
+      { output: { id: '1', ty: [{ result: 'GraphemeText' }], re: [{ result: 'hello world' }], to: 'c' } },
+    );
   });
   it('gt.append!(b) mutates ref', async () => {
-    await expectBehavior(script, inp('2', 'appendBang'), out('2', 'GraphemeText', 'hello world'));
+    await expectBehavior(script,
+      { input: { id: '2', op: 'appendBang', from: 'c' } },
+      { output: { id: '2', ty: [{ result: 'GraphemeText' }], re: [{ result: 'hello world' }], to: 'c' } },
+    );
   });
   it('gt.at(1) — grapheme indexed', async () => {
-    await expectBehavior(script, inp('3', 'atRef'), out('3', 'Text', '\u{1F600}'));
+    await expectBehavior(script,
+      { input: { id: '3', op: 'atRef', from: 'c' } },
+      { output: { id: '3', ty: [{ result: 'Text' }], re: [{ result: '\u{1F600}' }], to: 'c' } },
+    );
   });
 });

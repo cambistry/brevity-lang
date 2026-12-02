@@ -237,6 +237,7 @@ describe('class and :: — nested and trailing', () => {
   });
 });
 
+// Also the script of the self::class and class-in-the-block describes.
 // `U` has no class block of its own, so it uses `T`'s: one cell, which `T::` and
 // `class::` reach from `U`'s actors, and `T`'s actors see `U`'s writes.
 const subclass = `
@@ -274,6 +275,36 @@ const subclass = `
       return x
     }
   }
+
+  // self::class (describe 'self::class — the same as class').
+  @S = *(seed Integer) {
+    built Integer = self::class.pub + self::class::prot + seed
+    @built = { return built }
+    @write! = {
+      self::class.pub <- 5
+      self::class::prot <- 6
+    }
+    @read = {
+      x Integer = self::class.pub + class::prot
+      return x
+    }
+    @again = {
+      n = self::class(seed + 1)
+      x Integer = n.built()
+      return x
+    }
+  } ^ {
+    @pub *Integer = 1
+    prot *Integer = 2
+  }
+
+  // A class declared in a class block (describe 'a class declared in the block').
+  A = *(s Integer) {
+    @f = { x Integer = A::B.k; return x }
+  } ^ {
+    B = *(t Integer) {} ^ { @k = 3 }
+  }
+  @go = { a = A(1); x Integer = a.f(); return x }
 `;
 
 describe('class and :: — from a subclass\'s actor', () => {
@@ -485,32 +516,9 @@ describe('class — where it names a class', () => {
 });
 
 // `x::class` is an actor's class; `class` is `self::class`. Only `self::class` for now.
-const selfClass = `
-  @S = *(seed Integer) {
-    built Integer = self::class.pub + self::class::prot + seed
-    @built = { return built }
-    @write! = {
-      self::class.pub <- 5
-      self::class::prot <- 6
-    }
-    @read = {
-      x Integer = self::class.pub + class::prot
-      return x
-    }
-    @again = {
-      n = self::class(seed + 1)
-      x Integer = n.built()
-      return x
-    }
-  } ^ {
-    @pub *Integer = 1
-    prot *Integer = 2
-  }
-`;
-
 describe('self::class — the same as class', () => {
   it('reads, writes and constructs through self::class', async () => {
-    await expectBehavior(selfClass,
+    await expectBehavior(subclass,
       { input: { id: '1', op: [[10], '$new'], ty: [['Integer']], to: ':S', from: 'c' } },
       { output: { id: '1', re: ['#<:S:1>'], ty: [':S'], to: 'c', from: ':S' } },
       { input: { id: '2', op: 'built', to: ':S:1', from: 'c' } },
@@ -553,17 +561,8 @@ describe('a class member reached by name — the update operator', () => {
 // What follows is B's: `.k` reaches B's public members; `::k` is B's protected one,
 // which only B's family reaches, and A isn't it.
 describe('class and :: — a class declared in the block', () => {
-  const script = `
-    A = *(s Integer) {
-      @f = { x Integer = A::B.k; return x }
-    } ^ {
-      B = *(t Integer) {} ^ { @k = 3 }
-    }
-    @go = { a = A(1); x Integer = a.f(); return x }
-  `;
-
   it('`A::B.k` reads B\'s public member from A\'s family', async () => {
-    await expectBehavior(script,
+    await expectBehavior(subclass,
       { input: { id: '1', op: 'go', from: 'c' } },
       { output: { id: '1', re: [3], ty: ['Integer'], to: 'c' } },
     );

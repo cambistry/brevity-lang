@@ -53,10 +53,9 @@ describe('an actor\'s entries on the wire', () => {
   });
 });
 
-// \`c[k]\` on an actor this one made reads the entry through its \`@[key]\`, and
-// \`c[k] <- v\` writes it through its \`set @[key]\`.
-describe('an actor\'s entries from the actor that made it', () => {
-  const script = `
+// One script for the describes whose actor makes a `C` and reaches its entries.
+const made = `
+    use Svc = "./svc" as { put! (*Text, Text) => () }
     C = *{
       @log *List[Text] = []
       @[key Text] = { return "#{key}!" }
@@ -67,15 +66,19 @@ describe('an actor\'s entries from the actor that made it', () => {
       }
     }
     c = C()
+    hits *Integer = 0
+
+    @written = {
+      l List[Text] = c.written()
+      return l
+    }
+
+    // From the actor that made it.
     @read = (k Text) {
       v Text = c[k]
       return v
     }
     @write! = (k Text, v Text) { c[k] <- v }
-    @written = {
-      l List[Text] = c.written()
-      return l
-    }
     @grantWrite! = (k Text, v Text) {
       put! = (x *Text) { x <- "#{x}+#{v}" }
       put!(*c[k])
@@ -85,7 +88,42 @@ describe('an actor\'s entries from the actor that made it', () => {
       r Text = get(&c[k])
       return r
     }
-  `;
+
+    // Granted to a function.
+    @put! = (x *Text, v Text) { x <- "#{x}+#{v}" }
+    look = (x &Text) -> "<#{x}>"
+    dots! = (x *Text, n Integer) {
+      if (n > 0) {
+        x <- "."
+        dots!(*x, n - 1)
+      }
+    }
+    bump! = (x *Integer) { x <- x + 1 }
+    @toMethod! = (k Text) { @put!(*c[k], "m") }
+    @toFile = (k Text) {
+      r Text = look(&c[k])
+      return r
+    }
+    @passedOn! = (k Text) {
+      relay! = (x *Text) { @put!(*x, "p") }
+      relay!(*c[k])
+    }
+    @recursive! = (k Text) { dots!(*c[k], 2) }
+    @ownCell! = {
+      bump!(*hits)
+      bump!(*hits)
+      h Integer = hits
+      return h
+    }
+
+    // Granted to another file.
+    @go! = (k Text) { Svc.put!(*c[k], "v") }
+`;
+
+// \`c[k]\` on an actor this one made reads the entry through its \`@[key]\`, and
+// \`c[k] <- v\` writes it through its \`set @[key]\`.
+describe('an actor\'s entries from the actor that made it', () => {
+  const script = made;
 
   it('a read', async () => {
     await expectBehavior(script,
@@ -125,48 +163,7 @@ describe('an actor\'s entries from the actor that made it', () => {
 // file-level one, one a grant is passed on to, one that recurses. A cell of the actor's own
 // goes by its address too. notes/granted-entries-2026-12-01.md.
 describe('an actor\'s entry granted to a function', () => {
-  const script = `
-    C = *{
-      @log *List[Text] = []
-      @[key Text] = { return "#{key}!" }
-      set @[key Text] = (v Text) { @log <- List.append(@log, "#{key}=#{v}") }
-      @written = {
-        l List[Text] = @log
-        return l
-      }
-    }
-    c = C()
-    hits *Integer = 0
-    @put! = (x *Text, v Text) { x <- "#{x}+#{v}" }
-    look = (x &Text) -> "<#{x}>"
-    dots! = (x *Text, n Integer) {
-      if (n > 0) {
-        x <- "."
-        dots!(*x, n - 1)
-      }
-    }
-    bump! = (x *Integer) { x <- x + 1 }
-    @toMethod! = (k Text) { @put!(*c[k], "m") }
-    @toFile = (k Text) {
-      r Text = look(&c[k])
-      return r
-    }
-    @passedOn! = (k Text) {
-      relay! = (x *Text) { @put!(*x, "p") }
-      relay!(*c[k])
-    }
-    @recursive! = (k Text) { dots!(*c[k], 2) }
-    @ownCell! = {
-      bump!(*hits)
-      bump!(*hits)
-      h Integer = hits
-      return h
-    }
-    @written = {
-      l List[Text] = c.written()
-      return l
-    }
-  `;
+  const script = made;
 
   it('to the actor\'s own function', async () => {
     await expectBehavior(script,
@@ -249,24 +246,7 @@ describe('an actor\'s entry granted from another file', () => {
 // To a function of another file: the entry's address goes with the call, tagged with the ref
 // type the function's document gives it, and the other file reads and writes there.
 describe('an actor\'s entry granted to another file', () => {
-  const script = `
-    use Svc = "./svc" as { put! (*Text, Text) => () }
-    C = *{
-      @log *List[Text] = []
-      @[key Text] = { return "#{key}!" }
-      set @[key Text] = (v Text) { @log <- List.append(@log, "#{key}=#{v}") }
-      @written = {
-        l List[Text] = @log
-        return l
-      }
-    }
-    c = C()
-    @go! = (k Text) { Svc.put!(*c[k], "v") }
-    @written = {
-      l List[Text] = c.written()
-      return l
-    }
-  `;
+  const script = made;
 
   it('goes as its address, read and written there', async () => {
     await expectBehavior(script,

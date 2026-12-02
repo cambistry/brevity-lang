@@ -13,18 +13,16 @@ import { extract } from '../../index.js';
 // See notes/use-di-2026-11-17.md and notes/use-as-binding-2026-11-18.md.
 // ═══════════════════════════════════════════════════════════════════════════════
 
-const N = '{ n () -> (Integer) }';
-
 const script = `
   @early = {
     x Integer = Svc.n()
-    use Svc = "./svc" as ${N}
+    use Svc = "./svc" as { n () -> (Integer) }
     return x
   }
 
   @branch = (c Boolean) {
     if c {
-      use B = "./b" as ${N}
+      use B = "./b" as { n () -> (Integer) }
       x Integer = B.n()
       return x
     }
@@ -34,7 +32,7 @@ const script = `
   @loop = {
     x *Integer = 0
     repeat while x < 2 {
-      use L = "./l" as ${N}
+      use L = "./l" as { n () -> (Integer) }
       y Integer = L.n()
       x <- x + y
     }
@@ -44,7 +42,7 @@ const script = `
   @shadowLocal = {
     svc Integer = 5
     if true {
-      use svc = "./svc" as ${N}
+      use svc = "./svc" as { n () -> (Integer) }
       x Integer = svc.n()
       return x
     }
@@ -52,10 +50,10 @@ const script = `
   }
 
   @shadowUse = {
-    use P = "./p" as ${N}
+    use P = "./p" as { n () -> (Integer) }
     a Integer = P.n()
     if true {
-      use P = "./q" as ${N}
+      use P = "./q" as { n () -> (Integer) }
       b Integer = P.n()
       return a + b
     }
@@ -63,7 +61,7 @@ const script = `
   }
 
   C = *(k Integer) {
-    use M = "./m" as ${N}
+    use M = "./m" as { n () -> (Integer) }
     @get = {
       x Integer = M.n()
       return x + k
@@ -77,7 +75,7 @@ const script = `
   }
 
   inner = actor {
-    use Nn = "./n" as ${N}
+    use Nn = "./n" as { n () -> (Integer) }
     @get = {
       x Integer = Nn.n()
       return x
@@ -157,20 +155,40 @@ describe('use in inner scopes — calls reach the dependency', () => {
   });
 });
 
-const deps = (src) => extract(src).ast.dependencies;
-
 describe('use in inner scopes — the manifest', () => {
   it('a `use` in a branch that never runs is still an entry', () => {
-    expect(deps('@a = (c Boolean) {\n  if false {\n    use Never = "./never"\n  }\n  return 1\n}\n').map(d => d.path)).toEqual(['./never']);
+    expect(extract(`
+      @a = (c Boolean) {
+        if false {
+          use Never = "./never"
+        }
+        return 1
+      }
+    `).ast.dependencies.map(d => d.path)).toEqual(['./never']);
   });
 
   it('the same source at top level and inside is one entry', () => {
-    const src = `use Shared = "./shared" as ${N}\n@a = {\n  use S2 = "./shared"\n  x Integer = S2.n()\n  return x\n}\n`;
-    expect(deps(src).map(d => [d.name, d.path])).toEqual([['Shared', './shared']]);
+    const src = `
+      use Shared = "./shared" as { n () -> (Integer) }
+      @a = {
+        use S2 = "./shared"
+        x Integer = S2.n()
+        return x
+      }
+    `;
+    expect(extract(src).ast.dependencies.map(d => [d.name, d.path])).toEqual([['Shared', './shared']]);
   });
 
   it('…and one address', async () => {
-    await expectBehavior(`use Shared = "./shared" as ${N}\n@a = {\n  use S2 = "./shared"\n  x Integer = S2.n()\n  y Integer = Shared.n()\n  return x + y\n}\n`,
+    await expectBehavior(`
+      use Shared = "./shared" as { n () -> (Integer) }
+      @a = {
+        use S2 = "./shared"
+        x Integer = S2.n()
+        y Integer = Shared.n()
+        return x + y
+      }
+    `,
       { input: { id: '1', op: 'a', from: 'c' } },
       { output: { id: '1', op: 'n', to: './shared', from: ':a' } },
       { input: { id: '1', re: [1], ty: ['Integer'], from: './shared' } },
@@ -179,36 +197,46 @@ describe('use in inner scopes — the manifest', () => {
   });
 
   it('an inner typed value shares the top-level entry for its key', () => {
-    const src = 'use limit Integer = limit\n@a = {\n  use n Integer = limit\n  return n + 1\n}\n';
-    expect(deps(src)).toEqual([expect.objectContaining({ type: 'FileParam', name: 'limit', paramTypeEnc: 'Integer' })]);
+    const src = `
+      use limit Integer = limit
+      @a = {
+        use n Integer = limit
+        return n + 1
+      }
+    `;
+    expect(extract(src).ast.dependencies).toEqual([expect.objectContaining({ type: 'FileParam', name: 'limit', paramTypeEnc: 'Integer' })]);
   });
 
   it('an inner typed value of a different type is an error', () => {
-    expect(() => extract('use limit Integer = limit\n@a = {\n  use n Text = limit\n  return n\n}\n'))
+    expect(() => extract(`
+      use limit Integer = limit
+      @a = {
+        use n Text = limit
+        return n
+      }
+    `))
       .toThrow("'use n Text = limit': 'limit' is a value of type 'Integer' elsewhere in this file — one value has one type");
   });
 });
 
 describe('use in inner scopes — visibility', () => {
-  const unknown = (name, shown) => `'${name}' is unknown here — '${shown}' binds it only in the scope where it's written`;
-
   it('a nested actor\'s `use` is unknown outside it', () => {
     expect(() => compileSource(`
       inner = actor {
-        use Nn = "./n" as ${N}
+        use Nn = "./n" as { n () -> (Integer) }
         @get = () -> 1
       }
       @outside = {
         x Integer = Nn.n()
         return x
       }
-    `)).toThrow(unknown('Nn', `use Nn = "./n" as ${N}`));
+    `)).toThrow(`'Nn' is unknown here — 'use Nn = "./n" as { n () -> (Integer) }' binds it only in the scope where it's written`);
   });
 
   it('a nested scope sees an outer scope\'s `use`', () => {
     expect(() => compileSource(`
       @a = (c Boolean) {
-        use Svc = "./svc" as ${N}
+        use Svc = "./svc" as { n () -> (Integer) }
         if c {
           x Integer = Svc.n()
           return x
@@ -222,7 +250,7 @@ describe('use in inner scopes — visibility', () => {
     expect(() => compileSource(`
       @a = (c Boolean) {
         if c {
-          use B = "./b" as ${N}
+          use B = "./b" as { n () -> (Integer) }
           x Integer = B.n()
           return x
         } else {
@@ -230,52 +258,50 @@ describe('use in inner scopes — visibility', () => {
           return y
         }
       }
-    `)).toThrow(unknown('B', `use B = "./b" as ${N}`));
+    `)).toThrow(`'B' is unknown here — 'use B = "./b" as { n () -> (Integer) }' binds it only in the scope where it's written`);
   });
 
   it('…and after the conditional', () => {
     expect(() => compileSource(`
       @a = (c Boolean) {
         if c {
-          use B = "./b" as ${N}
+          use B = "./b" as { n () -> (Integer) }
           x Integer = B.n()
         }
         y Integer = B.n()
         return y
       }
-    `)).toThrow(unknown('B', `use B = "./b" as ${N}`));
+    `)).toThrow(`'B' is unknown here — 'use B = "./b" as { n () -> (Integer) }' binds it only in the scope where it's written`);
   });
 });
 
 describe('use in inner scopes — errors', () => {
-  const again = (name, shown) => `'${name}' is bound by '${shown}' in this scope, so it can't be bound or assigned again here`;
-
   it('a local of the same name in the same scope', () => {
     expect(() => compileSource(`
       @a = {
-        use svc = "./svc" as ${N}
+        use svc = "./svc" as { n () -> (Integer) }
         svc Integer = 1
         return svc
       }
-    `)).toThrow(again('svc', `use svc = "./svc" as ${N}`));
+    `)).toThrow(`'svc' is bound by 'use svc = "./svc" as { n () -> (Integer) }' in this scope, so it can't be bound or assigned again here`);
   });
 
   it('a param of the same name', () => {
     expect(() => compileSource(`
       @a = (svc Integer) {
-        use svc = "./svc" as ${N}
+        use svc = "./svc" as { n () -> (Integer) }
         return 1
       }
-    `)).toThrow(again('svc', `use svc = "./svc" as ${N}`));
+    `)).toThrow(`'svc' is bound by 'use svc = "./svc" as { n () -> (Integer) }' in this scope, so it can't be bound or assigned again here`);
   });
 
   it('assigning to a `use` name', () => {
     expect(() => compileSource(`
       @a = {
-        use svc = "./svc" as ${N}
+        use svc = "./svc" as { n () -> (Integer) }
         svc <- 5
         return 1
       }
-    `)).toThrow(again('svc', `use svc = "./svc" as ${N}`));
+    `)).toThrow(`'svc' is bound by 'use svc = "./svc" as { n () -> (Integer) }' in this scope, so it can't be bound or assigned again here`);
   });
 });

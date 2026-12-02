@@ -27,6 +27,17 @@ describe('subscribe — runtime', () => {
       =
       return :lastPub as Integer, :lastPriv as Integer, :lastParam as Integer
 
+    // two subscriptions to the same parameterized fn, with different args
+    lastA *Integer = 0
+    lastB *Integer = 0
+
+    @doTwoSubs. = {
+      sub #parameterized(p: 10), (v) { lastA <- v } ;
+      sub #parameterized(p: 20), (v) { lastB <- v }
+    }
+
+    @readBoth = () -> :lastA as Integer, :lastB as Integer
+
     // a fn's own ref isn't a capture: another fn's ref of the same name doesn't replay it
     @ownRef = { held *Integer = 7; held }
     @writeOwn = { held *Integer = 1; held <- 2; held }
@@ -116,26 +127,8 @@ describe('subscribe — runtime', () => {
   it('subscribe — in-file fns — parameterized subscription uses its own captured args on each re', async () => {
     // Two subscriptions to the same parameterized fn with different prefixes.
     // Each must re-evaluate against its own args on dep change.
-    const twoSubsScript = `
-      body *Integer = 0
-
-      #parameterized = (p: Integer) { body + p }
-
-      lastA *Integer = 0
-      lastB *Integer = 0
-
-      @doSubs. = {
-        sub #parameterized(p: 10), (v) { lastA <- v } ;
-        sub #parameterized(p: 20), (v) { lastB <- v }
-      }
-
-      @bump. = (n: Integer) { body <- n }
-
-      @readBoth = () -> :lastA as Integer, :lastB as Integer
-    `;
-
-    await expectBehavior(twoSubsScript,
-      { input: { id: '1', op: 'doSubs.', from: 'c' } },
+    await expectBehavior(script,
+      { input: { id: '1', op: 'doTwoSubs.', from: 'c' } },
       { input: { id: '2', op: [[{ n: 3 }], 'bump.'], 'ty': [[{ n: 'Integer' }]], from: 'c' } },
       { input: { id: '3', op: 'readBoth', from: 'c' } },
       { output: {

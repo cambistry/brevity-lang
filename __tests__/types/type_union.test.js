@@ -113,12 +113,11 @@ describe('Type | null — runtime behaviour', () => {
 
 // \`T?\` is \`T | null\`, wherever a type is written; \`?\` binds to the type, tighter than \`*\`.
 describe('T? — the same type as T | null', () => {
-  const typeOf = (src) => extract(src).ast.actors[0].stateVarDecls[0].typeNameEnc;
   it('in a cell, a list, a union and a type argument', () => {
-    expect(typeOf('c *Text? = null\n')).toEqual(typeOf('c *Text | null = null\n'));
-    expect(typeOf('c *List[Text]? = null\n')).toEqual(typeOf('c *List[Text] | null = null\n'));
-    expect(typeOf('c *List[Text?] = []\n')).toEqual(typeOf('c *List[Text | null] = []\n'));
-    expect(typeOf('c *Text? | Integer = 1\n')).toEqual(typeOf('c *Text | null | Integer = 1\n'));
+    expect(extract('c *Text? = null\n').ast.actors[0].stateVarDecls[0].typeNameEnc).toEqual(extract('c *Text | null = null\n').ast.actors[0].stateVarDecls[0].typeNameEnc);
+    expect(extract('c *List[Text]? = null\n').ast.actors[0].stateVarDecls[0].typeNameEnc).toEqual(extract('c *List[Text] | null = null\n').ast.actors[0].stateVarDecls[0].typeNameEnc);
+    expect(extract('c *List[Text?] = []\n').ast.actors[0].stateVarDecls[0].typeNameEnc).toEqual(extract('c *List[Text | null] = []\n').ast.actors[0].stateVarDecls[0].typeNameEnc);
+    expect(extract('c *Text? | Integer = 1\n').ast.actors[0].stateVarDecls[0].typeNameEnc).toEqual(extract('c *Text | null | Integer = 1\n').ast.actors[0].stateVarDecls[0].typeNameEnc);
   });
 
   it('in a positional and a named param, as the interface says', () => {
@@ -220,25 +219,37 @@ describe('General unions — a member after the bar is any type', () => {
 });
 
 describe('General unions — call-site assignability', () => {
-  const callerScript = (callArg) => `
+  it('Integer literal is assignable to Integer | Text', () => {
+    expect(() => compileSource(`
       take = (x Integer | Text) -> result: x as Integer | Text
       @test
         =
         =
-        :result = take(${callArg})
+        :result = take(42)
         return :result
-  `;
-
-  it('Integer literal is assignable to Integer | Text', () => {
-    expect(() => compileSource(callerScript('42'))).not.toThrow();
+    `)).not.toThrow();
   });
 
   it('Text literal is assignable to Integer | Text', () => {
-    expect(() => compileSource(callerScript('"hi"'))).not.toThrow();
+    expect(() => compileSource(`
+      take = (x Integer | Text) -> result: x as Integer | Text
+      @test
+        =
+        =
+        :result = take("hi")
+        return :result
+    `)).not.toThrow();
   });
 
   it('Boolean literal is rejected by Integer | Text', () => {
-    expect(() => compileSource(callerScript('true')))
+    expect(() => compileSource(`
+      take = (x Integer | Text) -> result: x as Integer | Text
+      @test
+        =
+        =
+        :result = take(true)
+        return :result
+    `))
       .toThrow(/'Boolean' is not assignable to 'Integer \| Text'/);
   });
 });

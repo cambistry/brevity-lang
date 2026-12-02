@@ -1,70 +1,92 @@
-import { compileSource, expectBehavior, compileActor, expectActorBehavior } from '../helpers.js';
+import { compileSource, expectBehavior } from '../helpers.js';
 
 // An actor writes its own published cell as `@a <- v`, as it reads it. A bare `a` names
 // a different, private cell.
 
-const reply = (id, value) => expect.objectContaining({ id, re: [value], to: 'c' });
+const script = `
+  @a *Integer = 3
+  @twice = { @a * 2 }
+  @bump! = { @a <- @a + 1 }
+  @set_if! = (b Boolean) {
+    if b { @a <- 9 }
+  }
+
+  @items *List[Integer] = []
+  @add! = (n Integer) { @items <- @items.append(n) }
+
+  // A private cell beside a published one of the same name
+  b *Integer = 1
+  @b *Integer = 2
+  @write! = {
+    b <- 10
+    @b <- 20
+  }
+  @both = { return b + @b }
+
+  C = *{
+    @a *Integer = 3
+    @bump! = { @a <- @a + 1 }
+  }
+
+  @goClass = {
+    x = C()
+    y = C()
+    x.bump!()
+    p Integer = x.a()
+    q Integer = y.a()
+    return p * 10 + q
+  }
+
+  Base = *{
+    @a *Integer = 3
+  }
+  Sub = Base ^ *{
+    @bump! = { @a <- @a + 1 }
+  }
+
+  @goInherited = {
+    s = Sub()
+    s.bump!()
+    v Integer = s.a()
+    return v
+  }
+
+  seen *Integer = 0
+  c = C()
+
+  @watch. = { sub c.a, (v) { seen <- v } }
+  @go! = {
+    c.bump!()
+    return seen
+  }
+`;
 
 describe('@a <- v', () => {
   it('writes at file level', async () => {
-    await expectBehavior(`
-      @a *Integer = 3
-      @bump! = { @a <- @a + 1 }
-    `,
+    await expectBehavior(script,
       { input: { id: '1', op: 'bump!', from: 'c' } },
       { output: expect.objectContaining({ id: '1', re: ['#<:>'] }) },
       { input: { id: '2', op: 'a', from: 'c' } },
-      { output: reply('2', 4) },
+      { output: expect.objectContaining({ id: '2', re: [4], to: 'c' }) },
     );
   });
 
   it('writes in a class, and each actor has its own', async () => {
-    await expectBehavior(`
-      C = *{
-        @a *Integer = 3
-        @bump! = { @a <- @a + 1 }
-      }
-
-      @go = {
-        x = C()
-        y = C()
-        x.bump!()
-        p Integer = x.a()
-        q Integer = y.a()
-        return p * 10 + q
-      }
-    `,
-      { input: { id: '1', op: 'go', from: 'c' } },
-      { output: reply('1', 43) },
+    await expectBehavior(script,
+      { input: { id: '1', op: 'goClass', from: 'c' } },
+      { output: expect.objectContaining({ id: '1', re: [43], to: 'c' }) },
     );
   });
 
   it('writes a cell inherited from a parent', async () => {
-    await expectBehavior(`
-      Base = *{
-        @a *Integer = 3
-      }
-      Sub = Base ^ *{
-        @bump! = { @a <- @a + 1 }
-      }
-
-      @go = {
-        s = Sub()
-        s.bump!()
-        v Integer = s.a()
-        return v
-      }
-    `,
-      { input: { id: '1', op: 'go', from: 'c' } },
-      { output: reply('1', 4) },
+    await expectBehavior(script,
+      { input: { id: '1', op: 'goInherited', from: 'c' } },
+      { output: expect.objectContaining({ id: '1', re: [4], to: 'c' }) },
     );
   });
 
   it('writes a cell with no setter', async () => {
-    await expectBehavior(`
-      @items *List[Integer] = []
-      @add! = (n Integer) { @items <- @items.append(n) }
-    `,
+    await expectBehavior(script,
       { input: { id: '1', op: [[5], 'add!'], 'ty': [['Integer']], from: 'c' } },
       { output: expect.objectContaining({ id: '1', re: ['#<:>'] }) },
       { input: { id: '2', op: 'items', from: 'c' } },
@@ -73,16 +95,11 @@ describe('@a <- v', () => {
   });
 
   it('writes from a branch', async () => {
-    await expectBehavior(`
-      @a *Integer = 3
-      @set_if! = (b Boolean) {
-        if b { @a <- 9 }
-      }
-    `,
+    await expectBehavior(script,
       { input: { id: '1', op: [[true], 'set_if!'], 'ty': [['Boolean']], from: 'c' } },
       { output: expect.objectContaining({ id: '1', re: ['#<:>'] }) },
       { input: { id: '2', op: 'a', from: 'c' } },
-      { output: reply('2', 9) },
+      { output: expect.objectContaining({ id: '2', re: [9], to: 'c' }) },
     );
   });
 
@@ -94,32 +111,20 @@ describe('@a <- v', () => {
   });
 
   it('stays separate from a private cell of the same name', async () => {
-    await expectBehavior(`
-      a *Integer = 1
-      @a *Integer = 2
-      @write! = {
-        a <- 10
-        @a <- 20
-      }
-      @both = { return a + @a }
-    `,
+    await expectBehavior(script,
       { input: { id: '1', op: 'both', from: 'c' } },
-      { output: reply('1', 3) },
+      { output: expect.objectContaining({ id: '1', re: [3], to: 'c' }) },
       { input: { id: '2', op: 'write!', from: 'c' } },
       { output: expect.objectContaining({ id: '2', re: ['#<:>'] }) },
       { input: { id: '3', op: 'both', from: 'c' } },
-      { output: reply('3', 30) },
+      { output: expect.objectContaining({ id: '3', re: [30], to: 'c' }) },
     );
   });
 });
 
 describe('subscribers', () => {
   it('see the write', async () => {
-    const actor = await (await compileActor(`
-      @a *Integer = 3
-      @bump! = { @a <- @a + 1 }
-    `)).spawn();
-    await expectActorBehavior(actor,
+    await expectBehavior(script,
       { input: { id: 's', op: '$sub', to: ':a', from: 'sub' } },
       { output: expect.objectContaining({ id: 's', re: [3], to: 'sub' }) },
       { input: { id: '1', op: 'bump!', from: 'c' } },
@@ -129,12 +134,7 @@ describe('subscribers', () => {
   });
 
   it('see a function derived from the cell change too', async () => {
-    const actor = await (await compileActor(`
-      @a *Integer = 3
-      @twice = { @a * 2 }
-      @bump! = { @a <- @a + 1 }
-    `)).spawn();
-    await expectActorBehavior(actor,
+    await expectBehavior(script,
       { input: { id: 's', op: '$sub', to: ':twice', from: 'sub' } },
       { output: expect.objectContaining({ id: 's', re: [6], to: 'sub' }) },
       { input: { id: '1', op: 'bump!', from: 'c' } },
@@ -144,50 +144,78 @@ describe('subscribers', () => {
   });
 
   it('in the same file see a class actor\'s write', async () => {
-    await expectBehavior(`
-      C = *{
-        @a *Integer = 3
-        @bump! = { @a <- @a + 1 }
-      }
-
-      seen *Integer = 0
-      c = C()
-
-      @watch. = { sub c.a, (v) { seen <- v } }
-      @go! = {
-        c.bump!()
-        return seen
-      }
-    `,
+    await expectBehavior(script,
       { input: { id: '1', op: 'watch.', from: 'c' } },
       { input: { id: '2', op: 'go!', from: 'c' } },
-      { output: reply('2', 4) },
+      { output: expect.objectContaining({ id: '2', re: [4], to: 'c' }) },
     );
   });
 });
 
 describe('checks', () => {
   it('a bare name is not the published cell', () => {
-    expect(() => compileSource('@a *Integer = 3\n@bump! = { a <- a + 1 }\n')).toThrow(/'a' isn't in scope — the published cell is '@a'/);
-    expect(() => compileSource('@a *Integer = 3\n@get = { return a }\n')).toThrow(/'a' isn't in scope — the published cell is '@a'/);
-    expect(() => compileSource('C = *{\n  @a *Integer = 3\n  @bump! = { a <- 1 }\n}\n')).toThrow(/published cell is '@a'/);
+    expect(() => compileSource(`
+      @a *Integer = 3
+      @bump! = { a <- a + 1 }
+    `)).toThrow(/'a' isn't in scope — the published cell is '@a'/);
+    expect(() => compileSource(`
+      @a *Integer = 3
+      @get = { return a }
+    `)).toThrow(/'a' isn't in scope — the published cell is '@a'/);
+    expect(() => compileSource(`
+      C = *{
+        @a *Integer = 3
+        @bump! = { a <- 1 }
+      }
+    `)).toThrow(/published cell is '@a'/);
   });
 
   it('a local or param of that name is fine', () => {
-    expect(() => compileSource('@a *Integer = 3\n@f = (a Integer) { return a }\n')).not.toThrow();
-    expect(() => compileSource('@a *Integer = 3\n@f = {\n  a Integer = 1\n  return a\n}\n')).not.toThrow();
-    expect(() => compileSource('C = *(a: Integer) {\n  @a *Integer = a\n  @b = { return a }\n}\n')).not.toThrow();
+    expect(() => compileSource(`
+      @a *Integer = 3
+      @f = (a Integer) { return a }
+    `)).not.toThrow();
+    expect(() => compileSource(`
+      @a *Integer = 3
+      @f = {
+        a Integer = 1
+        return a
+      }
+    `)).not.toThrow();
+    expect(() => compileSource(`
+      C = *(a: Integer) {
+        @a *Integer = a
+        @b = { return a }
+      }
+    `)).not.toThrow();
   });
 
   it('only a published cell can be written', () => {
-    expect(() => compileSource('@f = { return 1 }\n@go! = { @f <- 2 }\n')).toThrow(/'@f' — it isn't a published cell/);
+    expect(() => compileSource(`
+      @f = { return 1 }
+      @go! = { @f <- 2 }
+    `)).toThrow(/'@f' — it isn't a published cell/);
     // Not the class's, and no actor it's declared in has one (a write to the file's
     // own `@a` is a message to it: outer_writes.test.js).
-    expect(() => compileSource('C = *{\n  @go! = { @a <- 2 }\n}\n@go = () -> 1\n')).toThrow("'@a' is not defined");
+    expect(() => compileSource(`
+      C = *{
+        @go! = { @a <- 2 }
+      }
+      @go = () -> 1
+    `)).toThrow("'@a' is not defined");
   });
 
   it('a write needs !, unless the cell is untracked', () => {
-    expect(() => compileSource('@a *Integer = 3\n@bump = { @a <- 1 }\n')).toThrow(/'@bump' writes/);
-    expect(() => compileSource('untracked @log *Text = ""\n@note = (m Text) {\n  @log <- @log + m\n  return 1\n}\n')).not.toThrow();
+    expect(() => compileSource(`
+      @a *Integer = 3
+      @bump = { @a <- 1 }
+    `)).toThrow(/'@bump' writes/);
+    expect(() => compileSource(`
+      untracked @log *Text = ""
+      @note = (m Text) {
+        @log <- @log + m
+        return 1
+      }
+    `)).not.toThrow();
   });
 });

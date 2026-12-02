@@ -17,6 +17,7 @@
     "test:erlang": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/.bin/jest --selectProjects erlang --no-coverage --randomize",
     "test:browser": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/.bin/jest --selectProjects browser --no-coverage --randomize --maxWorkers=4",
     "test:dom": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/.bin/jest --selectProjects dom --no-coverage --randomize --maxWorkers=4",
+    "test:fixtures": "rm -f .fixture-audit.log && BV_FIXTURE_AUDIT=$PWD/.fixture-audit.log node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/.bin/jest --selectProjects js --no-coverage && node scripts/fixture_audit.mjs .fixture-audit.log",
     "test:opre": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/.bin/jest --selectProjects opre --no-coverage",
     "test:board": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/.bin/jest --selectProjects board --no-coverage",
     "opre": "node opre/opre.mjs",

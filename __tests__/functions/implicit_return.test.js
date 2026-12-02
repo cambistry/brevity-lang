@@ -7,9 +7,10 @@ import { expectBehavior } from '../helpers.js';
 // The syntax is the same as what would follow -> in an explicit return.
 // ═══════════════════════════════════════════════════════════════════════════════
 
-// ── Fixture 1: lambda single-value returns + sigil ──────────────────────────
+// ── Fixture 1: lambda returns: single and multi-value, sigil, spread, and
+//    function-typed assignment ─────────────────────────────────────────────
 
-const lambdaSingleValue = `
+const lambdas = `
     @intExpr
       =
       fn = (a) { a + 1 }
@@ -51,64 +52,7 @@ const lambdaSingleValue = `
       fn = (a) { x = a + 1; :x }
       x: n = fn(5)
       return x: n
-`;
 
-describe('implicit return — single value', () => {
-  it('integer expression', async () => {
-    await expectBehavior(lambdaSingleValue,
-      { input: { id: '1', op: 'intExpr', from: 'c' } },
-      { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 6 }], to: 'c' } },
-    );
-  });
-
-  it('integer expression with explicit type annotation', async () => {
-    await expectBehavior(lambdaSingleValue,
-      { input: { id: '1', op: 'intExprTyped', from: 'c' } },
-      { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 6 }], to: 'c' } },
-    );
-  });
-
-  it('string literal', async () => {
-    await expectBehavior(lambdaSingleValue,
-      { input: { id: '1', op: 'strLit', from: 'c' } },
-      { output: { id: '1', 'ty': [{ result: 'Text' }], re: [{ result: 'hello' }], to: 'c' } },
-    );
-  });
-
-  it('boolean literal', async () => {
-    await expectBehavior(lambdaSingleValue,
-      { input: { id: '1', op: 'boolLit', from: 'c' } },
-      { output: { id: '1', 'ty': [{ result: 'Boolean' }], re: [{ result: true }], to: 'c' } },
-    );
-  });
-
-  it('variable reference', async () => {
-    await expectBehavior(lambdaSingleValue,
-      { input: { id: '1', op: 'varRef', from: 'c' } },
-      { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 8 }], to: 'c' } },
-    );
-  });
-
-  it('assignment resolves to assigned value', async () => {
-    await expectBehavior(lambdaSingleValue,
-      { input: { id: '1', op: 'assignReturn', from: 'c' } },
-      { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 6 }], to: 'c' } },
-    );
-  });
-});
-
-describe('implicit return — sigil', () => {
-  it(':x — return var x under the "x" key', async () => {
-    await expectBehavior(lambdaSingleValue,
-      { input: { id: '1', op: 'sigil', from: 'c' } },
-      { output: { id: '1', re: [{ x: 6 }], to: 'c' } },
-    );
-  });
-});
-
-// ── Fixture 2: multi-value lambda returns ───────────────────────────────────
-
-const lambdaMultiValue = `
     @posVars
       =
       fn = (a, b) { a, b }
@@ -168,18 +112,103 @@ const lambdaMultiValue = `
       fn = (a, b) { x = a + 1; y = b + 2; (:x, :y) }
       x: m, y: n = fn(3, 4)
       return x: m, y: n
+
+    inner
+      =
+      a Integer
+      b Integer
+      =
+      return (x: a as Integer, y: b as Integer)
+
+    @spreadNoParens
+      =
+      fn = () { args Object = inner(3, 4); ...args }
+      :x, :y = fn()
+      return :x, :y
+
+    @spreadParens
+      =
+      fn = () { args Object = inner(3, 4); (...args) }
+      :x, :y = fn()
+      return :x, :y
+
+    @fnTypedSimple
+      =
+      fn (Integer) -> (Boolean) = (x Integer) { x > 0 }
+      result Boolean = fn(5)
+      return :result
+
+    @fnTypedMultistep
+      =
+      fn (Integer) -> (Integer) = (x Integer) { y = x * 2; y + 1 }
+      result Integer = fn(5)
+      return :result
 `;
+
+describe('implicit return — single value', () => {
+  it('integer expression', async () => {
+    await expectBehavior(lambdas,
+      { input: { id: '1', op: 'intExpr', from: 'c' } },
+      { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 6 }], to: 'c' } },
+    );
+  });
+
+  it('integer expression with explicit type annotation', async () => {
+    await expectBehavior(lambdas,
+      { input: { id: '1', op: 'intExprTyped', from: 'c' } },
+      { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 6 }], to: 'c' } },
+    );
+  });
+
+  it('string literal', async () => {
+    await expectBehavior(lambdas,
+      { input: { id: '1', op: 'strLit', from: 'c' } },
+      { output: { id: '1', 'ty': [{ result: 'Text' }], re: [{ result: 'hello' }], to: 'c' } },
+    );
+  });
+
+  it('boolean literal', async () => {
+    await expectBehavior(lambdas,
+      { input: { id: '1', op: 'boolLit', from: 'c' } },
+      { output: { id: '1', 'ty': [{ result: 'Boolean' }], re: [{ result: true }], to: 'c' } },
+    );
+  });
+
+  it('variable reference', async () => {
+    await expectBehavior(lambdas,
+      { input: { id: '1', op: 'varRef', from: 'c' } },
+      { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 8 }], to: 'c' } },
+    );
+  });
+
+  it('assignment resolves to assigned value', async () => {
+    await expectBehavior(lambdas,
+      { input: { id: '1', op: 'assignReturn', from: 'c' } },
+      { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 6 }], to: 'c' } },
+    );
+  });
+});
+
+describe('implicit return — sigil', () => {
+  it(':x — return var x under the "x" key', async () => {
+    await expectBehavior(lambdas,
+      { input: { id: '1', op: 'sigil', from: 'c' } },
+      { output: { id: '1', re: [{ x: 6 }], to: 'c' } },
+    );
+  });
+});
+
 
 describe('implicit return — positional lists', () => {
   it('a, b — two positionals from vars', async () => {
-    await expectBehavior(lambdaMultiValue,
+    await expectBehavior(lambdas,
       { input: { id: '1', op: 'posVars', from: 'c' } },
       { output: { id: '1', re: [{ x: 3, y: 4 }], to: 'c' } },
     );
   });
 
   it('(a, b) — with parens', async () => {
-    await expectBehavior(lambdaMultiValue,
+    await expectBehavior(lambdas,
       { input: { id: '1', op: 'posParens', from: 'c' } },
       { output: { id: '1', re: [{ x: 3, y: 4 }], to: 'c' } },
     );
@@ -188,14 +217,14 @@ describe('implicit return — positional lists', () => {
 
 describe('implicit return — named fields', () => {
   it('x: a, y: b — named', async () => {
-    await expectBehavior(lambdaMultiValue,
+    await expectBehavior(lambdas,
       { input: { id: '1', op: 'namedVars', from: 'c' } },
       { output: { id: '1', re: [{ x: 10, y: 20 }], to: 'c' } },
     );
   });
 
   it('(x: a, y: b) — named with parens', async () => {
-    await expectBehavior(lambdaMultiValue,
+    await expectBehavior(lambdas,
       { input: { id: '1', op: 'namedParens', from: 'c' } },
       { output: { id: '1', re: [{ x: 10, y: 20 }], to: 'c' } },
     );
@@ -204,28 +233,28 @@ describe('implicit return — named fields', () => {
 
 describe('implicit return — mixed', () => {
   it('a, b, x: y — mixed positional + named', async () => {
-    await expectBehavior(lambdaMultiValue,
+    await expectBehavior(lambdas,
       { input: { id: '1', op: 'mixed', from: 'c' } },
       { output: { id: '1', re: [{ x: 1, y: 2, extra: 3 }], to: 'c' } },
     );
   });
 
   it('(a, b, x: y) — mixed with parens', async () => {
-    await expectBehavior(lambdaMultiValue,
+    await expectBehavior(lambdas,
       { input: { id: '1', op: 'mixedParens', from: 'c' } },
       { output: { id: '1', re: [{ x: 1, y: 2, extra: 3 }], to: 'c' } },
     );
   });
 
   it('1, "text", c, d: e — mixed with literals', async () => {
-    await expectBehavior(lambdaMultiValue,
+    await expectBehavior(lambdas,
       { input: { id: '1', op: 'mixedLiterals', from: 'c' } },
       { output: { id: '1', re: [{ a: 1, b: 'text', x: 99, d: 77 }], to: 'c' } },
     );
   });
 
   it('(1, "text", c, d: e) — mixed with literals in parens', async () => {
-    await expectBehavior(lambdaMultiValue,
+    await expectBehavior(lambdas,
       { input: { id: '1', op: 'mixedLiteralsParens', from: 'c' } },
       { output: { id: '1', re: [{ a: 1, b: 'text', x: 99, d: 77 }], to: 'c' } },
     );
@@ -234,21 +263,21 @@ describe('implicit return — mixed', () => {
 
 describe('implicit return — structuring', () => {
   it(':x, :y — structuring (means x: x, y: y)', async () => {
-    await expectBehavior(lambdaMultiValue,
+    await expectBehavior(lambdas,
       { input: { id: '1', op: 'structSigils', from: 'c' } },
       { output: { id: '1', re: [{ x: 4, y: 6 }], to: 'c' } },
     );
   });
 
   it('(:x, :y) — structuring with parens', async () => {
-    await expectBehavior(lambdaMultiValue,
+    await expectBehavior(lambdas,
       { input: { id: '1', op: 'structSigilsParens', from: 'c' } },
       { output: { id: '1', re: [{ x: 4, y: 6 }], to: 'c' } },
     );
   });
 });
 
-// ── Fixture 3: public handler bodies (braced + lineal) ──────────────────────
+// ── Fixture 2: public handler bodies (braced + lineal) ──────────────────────
 
 const publicHandlers = `
     @bracedSigil = { x Integer = 1; :x }
@@ -371,74 +400,38 @@ describe('implicit return — public handler lineal body', () => {
   });
 });
 
-// ── Fixture 4: spread ───────────────────────────────────────────────────────
-
-const spreadFixture = `
-    inner
-      =
-      a Integer
-      b Integer
-      =
-      return (x: a as Integer, y: b as Integer)
-
-    @spreadNoParens
-      =
-      fn = () { args Object = inner(3, 4); ...args }
-      :x, :y = fn()
-      return :x, :y
-
-    @spreadParens
-      =
-      fn = () { args Object = inner(3, 4); (...args) }
-      :x, :y = fn()
-      return :x, :y
-`;
 
 describe('implicit return — spread', () => {
   it('...args — spreading an Object', async () => {
-    await expectBehavior(spreadFixture,
+    await expectBehavior(lambdas,
       { input: { id: '1', op: 'spreadNoParens', from: 'c' } },
       { output: { id: '1', re: [{ x: 3, y: 4 }], to: 'c' } },
     );
   });
 
   it('(...args) — spreading with parens', async () => {
-    await expectBehavior(spreadFixture,
+    await expectBehavior(lambdas,
       { input: { id: '1', op: 'spreadParens', from: 'c' } },
       { output: { id: '1', re: [{ x: 3, y: 4 }], to: 'c' } },
     );
   });
 });
 
-// ── Fixture 8: function-typed assignment (return type inferred from LHS) ────
+// ── Function-typed assignment (return type inferred from LHS) ───────────────
 //
 // When the LHS declares a function type (`fn (T) -> (U) = ...`), the literal's
 // body does not need to redeclare the return type — it flows in from the LHS.
 
-const fnTypedFixture = `
-    @fnTypedSimple
-      =
-      fn (Integer) -> (Boolean) = (x Integer) { x > 0 }
-      result Boolean = fn(5)
-      return :result
-
-    @fnTypedMultistep
-      =
-      fn (Integer) -> (Integer) = (x Integer) { y = x * 2; y + 1 }
-      result Integer = fn(5)
-      return :result
-`;
-
 describe('implicit return — function-typed assignment', () => {
   it('LHS function-type provides return type for braced literal', async () => {
-    await expectBehavior(fnTypedFixture,
+    await expectBehavior(lambdas,
       { input: { id: '1', op: 'fnTypedSimple', from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Boolean' }], re: [{ result: true }], to: 'c' } },
     );
   });
 
   it('multi-statement body — last expression takes LHS return type', async () => {
-    await expectBehavior(fnTypedFixture,
+    await expectBehavior(lambdas,
       { input: { id: '1', op: 'fnTypedMultistep', from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 11 }], to: 'c' } },
     );

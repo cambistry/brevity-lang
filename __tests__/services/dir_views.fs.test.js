@@ -38,17 +38,13 @@ const script = `
   @file! = (k Text) { tickets[k].meta <- Meta(status: "done") }
 `;
 const remotes = [{ path: 'Dir', service: DIR }];
-const made = [
-  { output: { id: '1', op: [['./tickets/*.md'], '$new'], ty: [['Text']], to: 'Dir' } },
-  { input: { id: '1', re: ['#<Dir:1>', { path: '/tickets' }], ty: ['Dir', { path: 'Text' }], from: 'Dir' } },
-];
-
 describe('a chain through a Dir entry\'s views', () => {
   it('reads through each view', async () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        ...made,
+        { output: { id: '1', op: [['./tickets/*.md'], '$new'], ty: [['Text']], to: 'Dir' } },
+        { input: { id: '1', re: ['#<Dir:1>', { path: '/tickets' }], ty: ['Dir', { path: 'Text' }], from: 'Dir' } },
         { input: { id: 'a', op: [['a.md'], 'status'], ty: [['Text']], from: 'c' } },
         { output: { id: '2', op: 'read', to: 'Dir:1:[a.md]', from: ':status' } },
         { input: { id: '2', re: ['inbox\n# A', 'v1'], ty: ['Text', 'Text'] } },
@@ -61,7 +57,8 @@ describe('a chain through a Dir entry\'s views', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        ...made,
+        { output: { id: '1', op: [['./tickets/*.md'], '$new'], ty: [['Text']], to: 'Dir' } },
+        { input: { id: '1', re: ['#<Dir:1>', { path: '/tickets' }], ty: ['Dir', { path: 'Text' }], from: 'Dir' } },
         { input: { id: 'a', op: [['a.md'], 'review!'], ty: [['Text']], from: 'c' } },
         { output: { id: '2', op: 'read', to: 'Dir:1:[a.md]', from: ':review!' } },
         { input: { id: '2', re: ['inbox\n# A', 'v1'], ty: ['Text', 'Text'] } },
@@ -76,7 +73,8 @@ describe('a chain through a Dir entry\'s views', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        ...made,
+        { output: { id: '1', op: [['./tickets/*.md'], '$new'], ty: [['Text']], to: 'Dir' } },
+        { input: { id: '1', re: ['#<Dir:1>', { path: '/tickets' }], ty: ['Dir', { path: 'Text' }], from: 'Dir' } },
         { input: { id: 'a', op: [['a.md', '# B'], 'edit!'], ty: [['Text', 'Text']], from: 'c' } },
         { output: { id: '2', op: 'read', to: 'Dir:1:[a.md]', from: ':edit!' } },
         { input: { id: '2', re: ['inbox\n# A', 'v1'], ty: ['Text', 'Text'] } },
@@ -91,7 +89,8 @@ describe('a chain through a Dir entry\'s views', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        ...made,
+        { output: { id: '1', op: [['./tickets/*.md'], '$new'], ty: [['Text']], to: 'Dir' } },
+        { input: { id: '1', re: ['#<Dir:1>', { path: '/tickets' }], ty: ['Dir', { path: 'Text' }], from: 'Dir' } },
         { input: { id: 'a', op: [['a.md'], 'file!'], ty: [['Text']], from: 'c' } },
         { output: { id: '2', op: 'read', to: 'Dir:1:[a.md]', from: ':file!' } },
         { input: { id: '2', re: ['inbox\n# A', 'v1'], ty: ['Text', 'Text'] } },

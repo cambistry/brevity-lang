@@ -17,19 +17,6 @@ import { compileSource, expectBehavior } from '../helpers.js';
 // private-values ticket); their cases join the matrix when it lands.
 // ═══════════════════════════════════════════════════════════════════════════════
 
-const ask = (op, value, id = '1') => [
-  { input: { id, op, from: 'c' } },
-  { output: { id, re: [value], ty: ['Integer'], to: 'c' } },
-];
-const askAt = (to, op, value, id) => [
-  { input: { id, op, to, from: 'c' } },
-  { output: { id, re: [value], ty: ['Integer'], to: 'c', from: to } },
-];
-const build = (to, id = '1') => [
-  { input: { id, op: '$new', to, from: 'c' } },
-  { output: { id, re: [`#<${to}:1>`], ty: [to], to: 'c', from: to } },
-];
-
 // ── The file actor contains it ──────────────────────────────────────────────
 
 const fileScript = `
@@ -197,55 +184,115 @@ const fileScript = `
 `;
 
 describe('the file actor contains it — a function-local function', () => {
-  it('reads', async () => { await expectBehavior(fileScript, ...ask('localRead', 7)); });
-  it('calls', async () => { await expectBehavior(fileScript, ...ask('localCall', 56)); });
-  it('calls with args', async () => { await expectBehavior(fileScript, ...ask('localArgs', 448)); });
+  it('reads', async () => {
+    await expectBehavior(fileScript,
+      { input: { id: '1', op: 'localRead', from: 'c' } },
+      { output: { id: '1', re: [7], ty: ['Integer'], to: 'c' } },
+    );
+  });
+  it('calls', async () => {
+    await expectBehavior(fileScript,
+      { input: { id: '1', op: 'localCall', from: 'c' } },
+      { output: { id: '1', re: [56], ty: ['Integer'], to: 'c' } },
+    );
+  });
+  it('calls with args', async () => {
+    await expectBehavior(fileScript,
+      { input: { id: '1', op: 'localArgs', from: 'c' } },
+      { output: { id: '1', re: [448], ty: ['Integer'], to: 'c' } },
+    );
+  });
   it('writes', async () => {
     await expectBehavior(fileScript,
       { input: { id: '1', op: 'localWrite!', from: 'c' } },
       { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
-      ...ask('readC', 3, '2'),
+      { input: { id: '2', op: 'readC', from: 'c' } },
+      { output: { id: '2', re: [3], ty: ['Integer'], to: 'c' } },
     );
   });
   it('calls a writing function', async () => {
     await expectBehavior(fileScript,
       { input: { id: '1', op: 'localWriter!', from: 'c' } },
       { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
-      ...ask('readC', 1002, '2'),
+      { input: { id: '2', op: 'readC', from: 'c' } },
+      { output: { id: '2', re: [1002], ty: ['Integer'], to: 'c' } },
     );
   });
-  it('nested: reads', async () => { await expectBehavior(fileScript, ...ask('nestedRead', 7)); });
-  it('nested: calls', async () => { await expectBehavior(fileScript, ...ask('nestedCall', 56)); });
+  it('nested: reads', async () => {
+    await expectBehavior(fileScript,
+      { input: { id: '1', op: 'nestedRead', from: 'c' } },
+      { output: { id: '1', re: [7], ty: ['Integer'], to: 'c' } },
+    );
+  });
+  it('nested: calls', async () => {
+    await expectBehavior(fileScript,
+      { input: { id: '1', op: 'nestedCall', from: 'c' } },
+      { output: { id: '1', re: [56], ty: ['Integer'], to: 'c' } },
+    );
+  });
   it('subscribes', async () => {
     await expectBehavior(fileScript,
       { input: { id: '1', op: 'subscribeLocal.', from: 'c' } },
-      ...ask('readLast', 17, '2'),
+      { input: { id: '2', op: 'readLast', from: 'c' } },
+      { output: { id: '2', re: [17], ty: ['Integer'], to: 'c' } },
     );
   });
 });
 
 describe('the file actor contains it — a lambda', () => {
-  it('in `over`: reads', async () => { await expectBehavior(fileScript, ...ask('overRead', 7)); });
-  it('in `reduce`: calls', async () => { await expectBehavior(fileScript, ...ask('reduceCall', 56)); });
-  it('in `over`: calls with args', async () => { await expectBehavior(fileScript, ...ask('overArgs', 448)); });
+  it('in `over`: reads', async () => {
+    await expectBehavior(fileScript,
+      { input: { id: '1', op: 'overRead', from: 'c' } },
+      { output: { id: '1', re: [7], ty: ['Integer'], to: 'c' } },
+    );
+  });
+  it('in `reduce`: calls', async () => {
+    await expectBehavior(fileScript,
+      { input: { id: '1', op: 'reduceCall', from: 'c' } },
+      { output: { id: '1', re: [56], ty: ['Integer'], to: 'c' } },
+    );
+  });
+  it('in `over`: calls with args', async () => {
+    await expectBehavior(fileScript,
+      { input: { id: '1', op: 'overArgs', from: 'c' } },
+      { output: { id: '1', re: [448], ty: ['Integer'], to: 'c' } },
+    );
+  });
 });
 
 describe('the file actor contains it — a branch and a loop', () => {
-  it('a branch reads', async () => { await expectBehavior(fileScript, ...ask('branchRead', 7)); });
-  it('a branch calls', async () => { await expectBehavior(fileScript, ...ask('branchCall', 56)); });
-  it('a loop calls with args', async () => { await expectBehavior(fileScript, ...ask('loopArgs', 448)); });
+  it('a branch reads', async () => {
+    await expectBehavior(fileScript,
+      { input: { id: '1', op: 'branchRead', from: 'c' } },
+      { output: { id: '1', re: [7], ty: ['Integer'], to: 'c' } },
+    );
+  });
+  it('a branch calls', async () => {
+    await expectBehavior(fileScript,
+      { input: { id: '1', op: 'branchCall', from: 'c' } },
+      { output: { id: '1', re: [56], ty: ['Integer'], to: 'c' } },
+    );
+  });
+  it('a loop calls with args', async () => {
+    await expectBehavior(fileScript,
+      { input: { id: '1', op: 'loopArgs', from: 'c' } },
+      { output: { id: '1', re: [448], ty: ['Integer'], to: 'c' } },
+    );
+  });
   it('a loop writes', async () => {
     await expectBehavior(fileScript,
       { input: { id: '1', op: 'loopWrite!', from: 'c' } },
       { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
-      ...ask('readC', 4, '2'),
+      { input: { id: '2', op: 'readC', from: 'c' } },
+      { output: { id: '2', re: [4], ty: ['Integer'], to: 'c' } },
     );
   });
   it('a branch calls a writing function', async () => {
     await expectBehavior(fileScript,
       { input: { id: '1', op: 'branchWriter!', from: 'c' } },
       { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
-      ...ask('readC', 2002, '2'),
+      { input: { id: '2', op: 'readC', from: 'c' } },
+      { output: { id: '2', re: [2002], ty: ['Integer'], to: 'c' } },
     );
   });
 });
@@ -254,48 +301,148 @@ describe('the file actor contains it — a subscribe callback', () => {
   it('reads a constant', async () => {
     await expectBehavior(fileScript,
       { input: { id: '1', op: 'subscribe.', from: 'c' } },
-      ...ask('readLast', 6, '2'),
+      { input: { id: '2', op: 'readLast', from: 'c' } },
+      { output: { id: '2', re: [6], ty: ['Integer'], to: 'c' } },
     );
   });
 });
 
 describe('the file actor contains it — a class', () => {
-  it('depth 1: reads', async () => { await expectBehavior(fileScript, ...build(':C1'), ...askAt(':C1:1', 'read', 7, '2')); });
-  it('depth 1: calls', async () => { await expectBehavior(fileScript, ...build(':C1'), ...askAt(':C1:1', 'call', 56, '2')); });
-  it('depth 1: calls with args', async () => { await expectBehavior(fileScript, ...build(':C1'), ...askAt(':C1:1', 'args', 448, '2')); });
-  it('depth 1: a lambda in a method', async () => { await expectBehavior(fileScript, ...build(':C1'), ...askAt(':C1:1', 'lambda', 63, '2')); });
+  it('depth 1: reads', async () => {
+    await expectBehavior(fileScript,
+      { input: { id: '1', op: '$new', to: ':C1', from: 'c' } },
+      { output: { id: '1', re: ['#<:C1:1>'], ty: [':C1'], to: 'c', from: ':C1' } },
+      { input: { id: '2', op: 'read', to: ':C1:1', from: 'c' } },
+      { output: { id: '2', re: [7], ty: ['Integer'], to: 'c', from: ':C1:1' } },
+    );
+  });
+  it('depth 1: calls', async () => {
+    await expectBehavior(fileScript,
+      { input: { id: '1', op: '$new', to: ':C1', from: 'c' } },
+      { output: { id: '1', re: ['#<:C1:1>'], ty: [':C1'], to: 'c', from: ':C1' } },
+      { input: { id: '2', op: 'call', to: ':C1:1', from: 'c' } },
+      { output: { id: '2', re: [56], ty: ['Integer'], to: 'c', from: ':C1:1' } },
+    );
+  });
+  it('depth 1: calls with args', async () => {
+    await expectBehavior(fileScript,
+      { input: { id: '1', op: '$new', to: ':C1', from: 'c' } },
+      { output: { id: '1', re: ['#<:C1:1>'], ty: [':C1'], to: 'c', from: ':C1' } },
+      { input: { id: '2', op: 'args', to: ':C1:1', from: 'c' } },
+      { output: { id: '2', re: [448], ty: ['Integer'], to: 'c', from: ':C1:1' } },
+    );
+  });
+  it('depth 1: a lambda in a method', async () => {
+    await expectBehavior(fileScript,
+      { input: { id: '1', op: '$new', to: ':C1', from: 'c' } },
+      { output: { id: '1', re: ['#<:C1:1>'], ty: [':C1'], to: 'c', from: ':C1' } },
+      { input: { id: '2', op: 'lambda', to: ':C1:1', from: 'c' } },
+      { output: { id: '2', re: [63], ty: ['Integer'], to: 'c', from: ':C1:1' } },
+    );
+  });
   it('depth 1: writes', async () => {
-    await expectBehavior(fileScript, ...build(':C1'),
+    await expectBehavior(fileScript,
+      { input: { id: '1', op: '$new', to: ':C1', from: 'c' } },
+      { output: { id: '1', re: ['#<:C1:1>'], ty: [':C1'], to: 'c', from: ':C1' } },
       { input: { id: '2', op: 'write!', to: ':C1:1', from: 'c' } },
       { output: { id: '2', re: ['#<:C1:1>'], ty: [':C1'], to: 'c', from: ':C1:1' } },
-      ...ask('readC', 3, '3'),
+      { input: { id: '3', op: 'readC', from: 'c' } },
+      { output: { id: '3', re: [3], ty: ['Integer'], to: 'c' } },
     );
   });
   it('depth 1: calls a writing function', async () => {
-    await expectBehavior(fileScript, ...build(':C1'),
+    await expectBehavior(fileScript,
+      { input: { id: '1', op: '$new', to: ':C1', from: 'c' } },
+      { output: { id: '1', re: ['#<:C1:1>'], ty: [':C1'], to: 'c', from: ':C1' } },
       { input: { id: '2', op: 'writer!', to: ':C1:1', from: 'c' } },
       { output: { id: '2', re: ['#<:C1:1>'], ty: [':C1'], to: 'c', from: ':C1:1' } },
-      ...ask('readC', 2002, '3'),
+      { input: { id: '3', op: 'readC', from: 'c' } },
+      { output: { id: '3', re: [2002], ty: ['Integer'], to: 'c' } },
     );
   });
-  it('depth 2: reads', async () => { await expectBehavior(fileScript, ...build(':C2'), ...askAt(':C2:1', 'read', 7, '2')); });
-  it('depth 2: calls', async () => { await expectBehavior(fileScript, ...build(':C2'), ...askAt(':C2:1', 'call', 56, '2')); });
-  it('depth 2: calls with args', async () => { await expectBehavior(fileScript, ...build(':C2'), ...askAt(':C2:1', 'args', 448, '2')); });
+  it('depth 2: reads', async () => {
+    await expectBehavior(fileScript,
+      { input: { id: '1', op: '$new', to: ':C2', from: 'c' } },
+      { output: { id: '1', re: ['#<:C2:1>'], ty: [':C2'], to: 'c', from: ':C2' } },
+      { input: { id: '2', op: 'read', to: ':C2:1', from: 'c' } },
+      { output: { id: '2', re: [7], ty: ['Integer'], to: 'c', from: ':C2:1' } },
+    );
+  });
+  it('depth 2: calls', async () => {
+    await expectBehavior(fileScript,
+      { input: { id: '1', op: '$new', to: ':C2', from: 'c' } },
+      { output: { id: '1', re: ['#<:C2:1>'], ty: [':C2'], to: 'c', from: ':C2' } },
+      { input: { id: '2', op: 'call', to: ':C2:1', from: 'c' } },
+      { output: { id: '2', re: [56], ty: ['Integer'], to: 'c', from: ':C2:1' } },
+    );
+  });
+  it('depth 2: calls with args', async () => {
+    await expectBehavior(fileScript,
+      { input: { id: '1', op: '$new', to: ':C2', from: 'c' } },
+      { output: { id: '1', re: ['#<:C2:1>'], ty: [':C2'], to: 'c', from: ':C2' } },
+      { input: { id: '2', op: 'args', to: ':C2:1', from: 'c' } },
+      { output: { id: '2', re: [448], ty: ['Integer'], to: 'c', from: ':C2:1' } },
+    );
+  });
 });
 
 describe('the file actor contains it — a constructor block and a param default', () => {
-  it('a constructor block reads', async () => { await expectBehavior(fileScript, ...build(':K'), ...askAt(':K:1', 's', 7, '2')); });
-  it('a constructor block calls', async () => { await expectBehavior(fileScript, ...build(':K'), ...askAt(':K:1', 't', 56, '2')); });
-  it('a param default calls with args', async () => { await expectBehavior(fileScript, ...build(':P'), ...askAt(':P:1', 'v', 448, '2')); });
+  it('a constructor block reads', async () => {
+    await expectBehavior(fileScript,
+      { input: { id: '1', op: '$new', to: ':K', from: 'c' } },
+      { output: { id: '1', re: ['#<:K:1>'], ty: [':K'], to: 'c', from: ':K' } },
+      { input: { id: '2', op: 's', to: ':K:1', from: 'c' } },
+      { output: { id: '2', re: [7], ty: ['Integer'], to: 'c', from: ':K:1' } },
+    );
+  });
+  it('a constructor block calls', async () => {
+    await expectBehavior(fileScript,
+      { input: { id: '1', op: '$new', to: ':K', from: 'c' } },
+      { output: { id: '1', re: ['#<:K:1>'], ty: [':K'], to: 'c', from: ':K' } },
+      { input: { id: '2', op: 't', to: ':K:1', from: 'c' } },
+      { output: { id: '2', re: [56], ty: ['Integer'], to: 'c', from: ':K:1' } },
+    );
+  });
+  it('a param default calls with args', async () => {
+    await expectBehavior(fileScript,
+      { input: { id: '1', op: '$new', to: ':P', from: 'c' } },
+      { output: { id: '1', re: ['#<:P:1>'], ty: [':P'], to: 'c', from: ':P' } },
+      { input: { id: '2', op: 'v', to: ':P:1', from: 'c' } },
+      { output: { id: '2', re: [448], ty: ['Integer'], to: 'c', from: ':P:1' } },
+    );
+  });
 });
 
 describe('the file actor contains it — a class block\'s nested `new`', () => {
-  it('its constructor block reads', async () => { await expectBehavior(fileScript, ...build(':B'), ...askAt(':B:1', 's', 7, '2')); });
-  it('a method calls', async () => { await expectBehavior(fileScript, ...build(':B'), ...askAt(':B:1', 'call', 56, '2')); });
-  it('a closure in a method calls with args', async () => { await expectBehavior(fileScript, ...build(':B'), ...askAt(':B:1', 'closure', 448, '2')); });
+  it('its constructor block reads', async () => {
+    await expectBehavior(fileScript,
+      { input: { id: '1', op: '$new', to: ':B', from: 'c' } },
+      { output: { id: '1', re: ['#<:B:1>'], ty: [':B'], to: 'c', from: ':B' } },
+      { input: { id: '2', op: 's', to: ':B:1', from: 'c' } },
+      { output: { id: '2', re: [7], ty: ['Integer'], to: 'c', from: ':B:1' } },
+    );
+  });
+  it('a method calls', async () => {
+    await expectBehavior(fileScript,
+      { input: { id: '1', op: '$new', to: ':B', from: 'c' } },
+      { output: { id: '1', re: ['#<:B:1>'], ty: [':B'], to: 'c', from: ':B' } },
+      { input: { id: '2', op: 'call', to: ':B:1', from: 'c' } },
+      { output: { id: '2', re: [56], ty: ['Integer'], to: 'c', from: ':B:1' } },
+    );
+  });
+  it('a closure in a method calls with args', async () => {
+    await expectBehavior(fileScript,
+      { input: { id: '1', op: '$new', to: ':B', from: 'c' } },
+      { output: { id: '1', re: ['#<:B:1>'], ty: [':B'], to: 'c', from: ':B' } },
+      { input: { id: '2', op: 'closure', to: ':B:1', from: 'c' } },
+      { output: { id: '2', re: [448], ty: ['Integer'], to: 'c', from: ':B:1' } },
+    );
+  });
 });
 
 // ── A class contains it ──────────────────────────────────────────────────────
+
+// Also the script of a class block and of a class subscribing to its file's cells.
 
 const classScript = `
   @C = *{
@@ -386,62 +533,7 @@ const classScript = `
     @viaCtor = { q = K(); x Integer = q.s(); return x }
     @viaDefault = { q = P(); x Integer = q.value(); return x }
   }
-`;
 
-const inC = (op, value) => [...build(':C'), ...askAt(':C:1', op, value, '2')];
-const inCWrites = (op, readOp, value) => [
-  ...build(':C'),
-  { input: { id: '2', op, to: ':C:1', from: 'c' } },
-  { output: expect.objectContaining({ id: '2', to: 'c', from: ':C:1' }) },
-  ...askAt(':C:1', readOp, value, '3'),
-];
-
-describe('a class contains it — a function-local function, a lambda, a branch and a loop', () => {
-  it('a local function reads', async () => { await expectBehavior(classScript, ...inC('localRead', 7)); });
-  it('a private local function calls', async () => { await expectBehavior(classScript, ...inC('localCall', 56)); });
-  it('nested local functions call with args', async () => { await expectBehavior(classScript, ...inC('nestedArgs', 448)); });
-  it('a local function calls a writing function', async () => { await expectBehavior(classScript, ...inCWrites('localWriter!', 'readC', 1002)); });
-  it('a lambda in `over` reads', async () => { await expectBehavior(classScript, ...inC('overRead', 7)); });
-  it('a lambda in `reduce` calls', async () => { await expectBehavior(classScript, ...inC('reduceCall', 56)); });
-  it('a branch calls with args', async () => { await expectBehavior(classScript, ...inC('branchArgs', 448)); });
-  it('a loop writes', async () => { await expectBehavior(classScript, ...inCWrites('loopWrite!', 'readC', 4)); });
-});
-
-describe('a class contains it — a subscribe callback', () => {
-  it('subscribes to a protected cell and reads a constant', async () => {
-    await expectBehavior(classScript, ...build(':C'),
-      { input: { id: '2', op: 'subscribe.', to: ':C:1', from: 'c' } },
-      ...askAt(':C:1', 'readLast', 6, '3'),
-    );
-  });
-  it('runs again on a write to the cell', async () => {
-    await expectBehavior(classScript, ...build(':C'),
-      { input: { id: '2', op: 'subscribe.', to: ':C:1', from: 'c' } },
-      { input: { id: '3', op: 'loopWrite!', to: ':C:1', from: 'c' } },
-      { output: expect.objectContaining({ id: '3', to: 'c', from: ':C:1' }) },
-      ...askAt(':C:1', 'readLast', 8, '4'),
-    );
-  });
-  it('subscribes to a public cell and calls a function', async () => {
-    await expectBehavior(classScript, ...build(':C'),
-      { input: { id: '2', op: 'subscribePublic.', to: ':C:1', from: 'c' } },
-      ...askAt(':C:1', 'readLast', 17, '3'),
-    );
-  });
-});
-
-describe('a class contains it — classes inside it', () => {
-  it('depth 1 reads', async () => { await expectBehavior(classScript, ...inC('viaRead', 7)); });
-  it('depth 1 calls', async () => { await expectBehavior(classScript, ...inC('viaCall', 56)); });
-  it('depth 2 calls with args', async () => { await expectBehavior(classScript, ...inC('viaDeep', 448)); });
-  it('depth 1 writes', async () => { await expectBehavior(classScript, ...inCWrites('viaWrite!', 'readC', 3)); });
-  it('a constructor block reads', async () => { await expectBehavior(classScript, ...inC('viaCtor', 7)); });
-  it('a param default calls with args', async () => { await expectBehavior(classScript, ...inC('viaDefault', 448)); });
-});
-
-// ── A class block contains it ───────────────────────────────────────────────
-
-const blockScript = `
   @B = actor {
     @pc *Integer = 1
     c *Integer = 2
@@ -482,26 +574,272 @@ const blockScript = `
       @writer! = { w!() }
     }
   }
+
+  c *Integer = 1
+  @p *Integer = 10
+
+  @Watcher = *{
+    seenC *Integer = 0
+    seenP *Integer = 0
+
+    Inner = *{
+      deep *Integer = 0
+      mine *Integer = 0
+      @watch. = { sub c, (v Integer) { deep <- v } }
+      @watchMine. = { sub seenC, (v Integer) { mine <- v } }
+      @deep = { return deep }
+      @mine = { return mine }
+    }
+    inner = Inner()
+
+    @watchC. = { sub c, (v Integer) { seenC <- v } }
+    @watchP. = { sub @p, (v Integer) { seenP <- v } }
+    @watchDeep. = { inner.watch()... }
+    @watchMine. = { inner.watchMine()... }
+    @mine = {
+      x Integer = inner.mine()
+      return x
+    }
+    @setSeen! = { seenC <- 5 }
+    @seenC = { return seenC }
+    @seenP = { return seenP }
+    @deep = {
+      x Integer = inner.deep()
+      return x
+    }
+  }
+
+  @bumpC! = { c <- c + 1 }
+  @bumpP! = { @p <- @p + 1 }
 `;
 
-const inB = (op, value) => [...build(':B'), ...askAt(':B:1', op, value, '2')];
-const inBWrites = (op, value) => [
-  ...build(':B'),
-  { input: { id: '2', op, to: ':B:1', from: 'c' } },
-  { output: expect.objectContaining({ id: '2', to: 'c', from: ':B:1' }) },
-  { input: { id: '3', op: 'readC', to: ':B', from: 'c' } },
-  { output: expect.objectContaining({ id: '3', re: [value] }) },
-];
+describe('a class contains it — a function-local function, a lambda, a branch and a loop', () => {
+  it('a local function reads', async () => {
+    await expectBehavior(classScript,
+      { input: { id: '1', op: '$new', to: ':C', from: 'c' } },
+      { output: { id: '1', re: ['#<:C:1>'], ty: [':C'], to: 'c', from: ':C' } },
+      { input: { id: '2', op: 'localRead', to: ':C:1', from: 'c' } },
+      { output: { id: '2', re: [7], ty: ['Integer'], to: 'c', from: ':C:1' } },
+    );
+  });
+  it('a private local function calls', async () => {
+    await expectBehavior(classScript,
+      { input: { id: '1', op: '$new', to: ':C', from: 'c' } },
+      { output: { id: '1', re: ['#<:C:1>'], ty: [':C'], to: 'c', from: ':C' } },
+      { input: { id: '2', op: 'localCall', to: ':C:1', from: 'c' } },
+      { output: { id: '2', re: [56], ty: ['Integer'], to: 'c', from: ':C:1' } },
+    );
+  });
+  it('nested local functions call with args', async () => {
+    await expectBehavior(classScript,
+      { input: { id: '1', op: '$new', to: ':C', from: 'c' } },
+      { output: { id: '1', re: ['#<:C:1>'], ty: [':C'], to: 'c', from: ':C' } },
+      { input: { id: '2', op: 'nestedArgs', to: ':C:1', from: 'c' } },
+      { output: { id: '2', re: [448], ty: ['Integer'], to: 'c', from: ':C:1' } },
+    );
+  });
+  it('a local function calls a writing function', async () => {
+    await expectBehavior(classScript,
+      { input: { id: '1', op: '$new', to: ':C', from: 'c' } },
+      { output: { id: '1', re: ['#<:C:1>'], ty: [':C'], to: 'c', from: ':C' } },
+      { input: { id: '2', op: 'localWriter!', to: ':C:1', from: 'c' } },
+      { output: expect.objectContaining({ id: '2', to: 'c', from: ':C:1' }) },
+      { input: { id: '3', op: 'readC', to: ':C:1', from: 'c' } },
+      { output: { id: '3', re: [1002], ty: ['Integer'], to: 'c', from: ':C:1' } },
+    );
+  });
+  it('a lambda in `over` reads', async () => {
+    await expectBehavior(classScript,
+      { input: { id: '1', op: '$new', to: ':C', from: 'c' } },
+      { output: { id: '1', re: ['#<:C:1>'], ty: [':C'], to: 'c', from: ':C' } },
+      { input: { id: '2', op: 'overRead', to: ':C:1', from: 'c' } },
+      { output: { id: '2', re: [7], ty: ['Integer'], to: 'c', from: ':C:1' } },
+    );
+  });
+  it('a lambda in `reduce` calls', async () => {
+    await expectBehavior(classScript,
+      { input: { id: '1', op: '$new', to: ':C', from: 'c' } },
+      { output: { id: '1', re: ['#<:C:1>'], ty: [':C'], to: 'c', from: ':C' } },
+      { input: { id: '2', op: 'reduceCall', to: ':C:1', from: 'c' } },
+      { output: { id: '2', re: [56], ty: ['Integer'], to: 'c', from: ':C:1' } },
+    );
+  });
+  it('a branch calls with args', async () => {
+    await expectBehavior(classScript,
+      { input: { id: '1', op: '$new', to: ':C', from: 'c' } },
+      { output: { id: '1', re: ['#<:C:1>'], ty: [':C'], to: 'c', from: ':C' } },
+      { input: { id: '2', op: 'branchArgs', to: ':C:1', from: 'c' } },
+      { output: { id: '2', re: [448], ty: ['Integer'], to: 'c', from: ':C:1' } },
+    );
+  });
+  it('a loop writes', async () => {
+    await expectBehavior(classScript,
+      { input: { id: '1', op: '$new', to: ':C', from: 'c' } },
+      { output: { id: '1', re: ['#<:C:1>'], ty: [':C'], to: 'c', from: ':C' } },
+      { input: { id: '2', op: 'loopWrite!', to: ':C:1', from: 'c' } },
+      { output: expect.objectContaining({ id: '2', to: 'c', from: ':C:1' }) },
+      { input: { id: '3', op: 'readC', to: ':C:1', from: 'c' } },
+      { output: { id: '3', re: [4], ty: ['Integer'], to: 'c', from: ':C:1' } },
+    );
+  });
+});
+
+describe('a class contains it — a subscribe callback', () => {
+  it('subscribes to a protected cell and reads a constant', async () => {
+    await expectBehavior(classScript,
+      { input: { id: '1', op: '$new', to: ':C', from: 'c' } },
+      { output: { id: '1', re: ['#<:C:1>'], ty: [':C'], to: 'c', from: ':C' } },
+      { input: { id: '2', op: 'subscribe.', to: ':C:1', from: 'c' } },
+      { input: { id: '3', op: 'readLast', to: ':C:1', from: 'c' } },
+      { output: { id: '3', re: [6], ty: ['Integer'], to: 'c', from: ':C:1' } },
+    );
+  });
+  it('runs again on a write to the cell', async () => {
+    await expectBehavior(classScript,
+      { input: { id: '1', op: '$new', to: ':C', from: 'c' } },
+      { output: { id: '1', re: ['#<:C:1>'], ty: [':C'], to: 'c', from: ':C' } },
+      { input: { id: '2', op: 'subscribe.', to: ':C:1', from: 'c' } },
+      { input: { id: '3', op: 'loopWrite!', to: ':C:1', from: 'c' } },
+      { output: expect.objectContaining({ id: '3', to: 'c', from: ':C:1' }) },
+      { input: { id: '4', op: 'readLast', to: ':C:1', from: 'c' } },
+      { output: { id: '4', re: [8], ty: ['Integer'], to: 'c', from: ':C:1' } },
+    );
+  });
+  it('subscribes to a public cell and calls a function', async () => {
+    await expectBehavior(classScript,
+      { input: { id: '1', op: '$new', to: ':C', from: 'c' } },
+      { output: { id: '1', re: ['#<:C:1>'], ty: [':C'], to: 'c', from: ':C' } },
+      { input: { id: '2', op: 'subscribePublic.', to: ':C:1', from: 'c' } },
+      { input: { id: '3', op: 'readLast', to: ':C:1', from: 'c' } },
+      { output: { id: '3', re: [17], ty: ['Integer'], to: 'c', from: ':C:1' } },
+    );
+  });
+});
+
+describe('a class contains it — classes inside it', () => {
+  it('depth 1 reads', async () => {
+    await expectBehavior(classScript,
+      { input: { id: '1', op: '$new', to: ':C', from: 'c' } },
+      { output: { id: '1', re: ['#<:C:1>'], ty: [':C'], to: 'c', from: ':C' } },
+      { input: { id: '2', op: 'viaRead', to: ':C:1', from: 'c' } },
+      { output: { id: '2', re: [7], ty: ['Integer'], to: 'c', from: ':C:1' } },
+    );
+  });
+  it('depth 1 calls', async () => {
+    await expectBehavior(classScript,
+      { input: { id: '1', op: '$new', to: ':C', from: 'c' } },
+      { output: { id: '1', re: ['#<:C:1>'], ty: [':C'], to: 'c', from: ':C' } },
+      { input: { id: '2', op: 'viaCall', to: ':C:1', from: 'c' } },
+      { output: { id: '2', re: [56], ty: ['Integer'], to: 'c', from: ':C:1' } },
+    );
+  });
+  it('depth 2 calls with args', async () => {
+    await expectBehavior(classScript,
+      { input: { id: '1', op: '$new', to: ':C', from: 'c' } },
+      { output: { id: '1', re: ['#<:C:1>'], ty: [':C'], to: 'c', from: ':C' } },
+      { input: { id: '2', op: 'viaDeep', to: ':C:1', from: 'c' } },
+      { output: { id: '2', re: [448], ty: ['Integer'], to: 'c', from: ':C:1' } },
+    );
+  });
+  it('depth 1 writes', async () => {
+    await expectBehavior(classScript,
+      { input: { id: '1', op: '$new', to: ':C', from: 'c' } },
+      { output: { id: '1', re: ['#<:C:1>'], ty: [':C'], to: 'c', from: ':C' } },
+      { input: { id: '2', op: 'viaWrite!', to: ':C:1', from: 'c' } },
+      { output: expect.objectContaining({ id: '2', to: 'c', from: ':C:1' }) },
+      { input: { id: '3', op: 'readC', to: ':C:1', from: 'c' } },
+      { output: { id: '3', re: [3], ty: ['Integer'], to: 'c', from: ':C:1' } },
+    );
+  });
+  it('a constructor block reads', async () => {
+    await expectBehavior(classScript,
+      { input: { id: '1', op: '$new', to: ':C', from: 'c' } },
+      { output: { id: '1', re: ['#<:C:1>'], ty: [':C'], to: 'c', from: ':C' } },
+      { input: { id: '2', op: 'viaCtor', to: ':C:1', from: 'c' } },
+      { output: { id: '2', re: [7], ty: ['Integer'], to: 'c', from: ':C:1' } },
+    );
+  });
+  it('a param default calls with args', async () => {
+    await expectBehavior(classScript,
+      { input: { id: '1', op: '$new', to: ':C', from: 'c' } },
+      { output: { id: '1', re: ['#<:C:1>'], ty: [':C'], to: 'c', from: ':C' } },
+      { input: { id: '2', op: 'viaDefault', to: ':C:1', from: 'c' } },
+      { output: { id: '2', re: [448], ty: ['Integer'], to: 'c', from: ':C:1' } },
+    );
+  });
+});
+
+// ── A class block contains it ───────────────────────────────────────────────
 
 describe('a class block contains it — its nested `new`', () => {
-  it('the constructor block reads', async () => { await expectBehavior(blockScript, ...inB('s', 7)); });
-  it('a method reads', async () => { await expectBehavior(blockScript, ...inB('read', 7)); });
-  it('a method calls', async () => { await expectBehavior(blockScript, ...inB('call', 56)); });
-  it('a closure in a method calls with args', async () => { await expectBehavior(blockScript, ...inB('closure', 448)); });
-  it('a lambda in `over` reads', async () => { await expectBehavior(blockScript, ...inB('overRead', 7)); });
-  it('a branch calls', async () => { await expectBehavior(blockScript, ...inB('branchCall', 56)); });
-  it('a method writes', async () => { await expectBehavior(blockScript, ...inBWrites('write!', 3)); });
-  it('a method calls a writing function', async () => { await expectBehavior(blockScript, ...inBWrites('writer!', 1002)); });
+  it('the constructor block reads', async () => {
+    await expectBehavior(classScript,
+      { input: { id: '1', op: '$new', to: ':B', from: 'c' } },
+      { output: { id: '1', re: ['#<:B:1>'], ty: [':B'], to: 'c', from: ':B' } },
+      { input: { id: '2', op: 's', to: ':B:1', from: 'c' } },
+      { output: { id: '2', re: [7], ty: ['Integer'], to: 'c', from: ':B:1' } },
+    );
+  });
+  it('a method reads', async () => {
+    await expectBehavior(classScript,
+      { input: { id: '1', op: '$new', to: ':B', from: 'c' } },
+      { output: { id: '1', re: ['#<:B:1>'], ty: [':B'], to: 'c', from: ':B' } },
+      { input: { id: '2', op: 'read', to: ':B:1', from: 'c' } },
+      { output: { id: '2', re: [7], ty: ['Integer'], to: 'c', from: ':B:1' } },
+    );
+  });
+  it('a method calls', async () => {
+    await expectBehavior(classScript,
+      { input: { id: '1', op: '$new', to: ':B', from: 'c' } },
+      { output: { id: '1', re: ['#<:B:1>'], ty: [':B'], to: 'c', from: ':B' } },
+      { input: { id: '2', op: 'call', to: ':B:1', from: 'c' } },
+      { output: { id: '2', re: [56], ty: ['Integer'], to: 'c', from: ':B:1' } },
+    );
+  });
+  it('a closure in a method calls with args', async () => {
+    await expectBehavior(classScript,
+      { input: { id: '1', op: '$new', to: ':B', from: 'c' } },
+      { output: { id: '1', re: ['#<:B:1>'], ty: [':B'], to: 'c', from: ':B' } },
+      { input: { id: '2', op: 'closure', to: ':B:1', from: 'c' } },
+      { output: { id: '2', re: [448], ty: ['Integer'], to: 'c', from: ':B:1' } },
+    );
+  });
+  it('a lambda in `over` reads', async () => {
+    await expectBehavior(classScript,
+      { input: { id: '1', op: '$new', to: ':B', from: 'c' } },
+      { output: { id: '1', re: ['#<:B:1>'], ty: [':B'], to: 'c', from: ':B' } },
+      { input: { id: '2', op: 'overRead', to: ':B:1', from: 'c' } },
+      { output: { id: '2', re: [7], ty: ['Integer'], to: 'c', from: ':B:1' } },
+    );
+  });
+  it('a branch calls', async () => {
+    await expectBehavior(classScript,
+      { input: { id: '1', op: '$new', to: ':B', from: 'c' } },
+      { output: { id: '1', re: ['#<:B:1>'], ty: [':B'], to: 'c', from: ':B' } },
+      { input: { id: '2', op: 'branchCall', to: ':B:1', from: 'c' } },
+      { output: { id: '2', re: [56], ty: ['Integer'], to: 'c', from: ':B:1' } },
+    );
+  });
+  it('a method writes', async () => {
+    await expectBehavior(classScript,
+      { input: { id: '1', op: '$new', to: ':B', from: 'c' } },
+      { output: { id: '1', re: ['#<:B:1>'], ty: [':B'], to: 'c', from: ':B' } },
+      { input: { id: '2', op: 'write!', to: ':B:1', from: 'c' } },
+      { output: expect.objectContaining({ id: '2', to: 'c', from: ':B:1' }) },
+      { input: { id: '3', op: 'readC', to: ':B', from: 'c' } },
+      { output: expect.objectContaining({ id: '3', re: [3] }) },
+    );
+  });
+  it('a method calls a writing function', async () => {
+    await expectBehavior(classScript,
+      { input: { id: '1', op: '$new', to: ':B', from: 'c' } },
+      { output: { id: '1', re: ['#<:B:1>'], ty: [':B'], to: 'c', from: ':B' } },
+      { input: { id: '2', op: 'writer!', to: ':B:1', from: 'c' } },
+      { output: expect.objectContaining({ id: '2', to: 'c', from: ':B:1' }) },
+      { input: { id: '3', op: 'readC', to: ':B', from: 'c' } },
+      { output: expect.objectContaining({ id: '3', re: [1002] }) },
+    );
+  });
 });
 
 // ── A function body contains it ─────────────────────────────────────────────
@@ -585,20 +923,90 @@ const bodyScript = `
     h!()
     return c
   }
+
+  // Names reused where they may be (boundaries)
+  n Integer = 1
+  m *Integer = 10
+
+  @C = *(n Integer) {
+    @get = { return n }
+  }
+
+  bump = (m Integer) -> m + 1
+
+  @viaParam = {
+    x Integer = bump(5)
+    return x
+  }
 `;
 
 describe('a function body contains it', () => {
-  it('a local function reads a cell, a constant and a private constant', async () => { await expectBehavior(bodyScript, ...ask('localRead', 7)); });
-  it('a private constant reads in its own body', async () => { await expectBehavior(bodyScript, ...ask('privateRead', 3)); });
-  it('a local function calls local functions', async () => { await expectBehavior(bodyScript, ...ask('localCall', 48)); });
-  it('a local function calls a private local function', async () => { await expectBehavior(bodyScript, ...ask('lambdaPrivate', 3)); });
-  it('a local function reads a private local constant', async () => { await expectBehavior(bodyScript, ...ask('lambdaPrivateConst', 4)); });
-  it('nested local functions call with args', async () => { await expectBehavior(bodyScript, ...ask('nestedArgs', 384)); });
-  it('a lambda in `over` reads', async () => { await expectBehavior(bodyScript, ...ask('overRead', 6)); });
-  it('a lambda in `reduce` calls', async () => { await expectBehavior(bodyScript, ...ask('reduceCall', 48)); });
-  it('a branch reads', async () => { await expectBehavior(bodyScript, ...ask('branchRead', 3)); });
-  it('a loop writes', async () => { await expectBehavior(bodyScript, ...ask('loopWrite', 4)); });
-  it('a local function writes', async () => { await expectBehavior(bodyScript, ...ask('localWrite', 3)); });
+  it('a local function reads a cell, a constant and a private constant', async () => {
+    await expectBehavior(bodyScript,
+      { input: { id: '1', op: 'localRead', from: 'c' } },
+      { output: { id: '1', re: [7], ty: ['Integer'], to: 'c' } },
+    );
+  });
+  it('a private constant reads in its own body', async () => {
+    await expectBehavior(bodyScript,
+      { input: { id: '1', op: 'privateRead', from: 'c' } },
+      { output: { id: '1', re: [3], ty: ['Integer'], to: 'c' } },
+    );
+  });
+  it('a local function calls local functions', async () => {
+    await expectBehavior(bodyScript,
+      { input: { id: '1', op: 'localCall', from: 'c' } },
+      { output: { id: '1', re: [48], ty: ['Integer'], to: 'c' } },
+    );
+  });
+  it('a local function calls a private local function', async () => {
+    await expectBehavior(bodyScript,
+      { input: { id: '1', op: 'lambdaPrivate', from: 'c' } },
+      { output: { id: '1', re: [3], ty: ['Integer'], to: 'c' } },
+    );
+  });
+  it('a local function reads a private local constant', async () => {
+    await expectBehavior(bodyScript,
+      { input: { id: '1', op: 'lambdaPrivateConst', from: 'c' } },
+      { output: { id: '1', re: [4], ty: ['Integer'], to: 'c' } },
+    );
+  });
+  it('nested local functions call with args', async () => {
+    await expectBehavior(bodyScript,
+      { input: { id: '1', op: 'nestedArgs', from: 'c' } },
+      { output: { id: '1', re: [384], ty: ['Integer'], to: 'c' } },
+    );
+  });
+  it('a lambda in `over` reads', async () => {
+    await expectBehavior(bodyScript,
+      { input: { id: '1', op: 'overRead', from: 'c' } },
+      { output: { id: '1', re: [6], ty: ['Integer'], to: 'c' } },
+    );
+  });
+  it('a lambda in `reduce` calls', async () => {
+    await expectBehavior(bodyScript,
+      { input: { id: '1', op: 'reduceCall', from: 'c' } },
+      { output: { id: '1', re: [48], ty: ['Integer'], to: 'c' } },
+    );
+  });
+  it('a branch reads', async () => {
+    await expectBehavior(bodyScript,
+      { input: { id: '1', op: 'branchRead', from: 'c' } },
+      { output: { id: '1', re: [3], ty: ['Integer'], to: 'c' } },
+    );
+  });
+  it('a loop writes', async () => {
+    await expectBehavior(bodyScript,
+      { input: { id: '1', op: 'loopWrite', from: 'c' } },
+      { output: { id: '1', re: [4], ty: ['Integer'], to: 'c' } },
+    );
+  });
+  it('a local function writes', async () => {
+    await expectBehavior(bodyScript,
+      { input: { id: '1', op: 'localWrite', from: 'c' } },
+      { output: { id: '1', re: [3], ty: ['Integer'], to: 'c' } },
+    );
+  });
 });
 
 // Code that isn't lexically inside a scope doesn't reach its names, and says so; a
@@ -685,24 +1093,8 @@ describe('boundaries', () => {
 // Where a name may be reused: a class's own name wins over an outer one, and a
 // function's param may reuse an outer name, for that function's body.
 describe('boundaries — a name reused where it may be', () => {
-  const script = `
-    n Integer = 1
-    m *Integer = 10
-
-    @C = *(n Integer) {
-      @get = { return n }
-    }
-
-    bump = (m Integer) -> m + 1
-
-    @viaParam = {
-      x Integer = bump(5)
-      return x
-    }
-  `;
-
   it('a class\'s own param wins over the file\'s name', async () => {
-    await expectBehavior(script,
+    await expectBehavior(bodyScript,
       { input: { id: '1', op: [[4], '$new'], ty: [['Integer']], to: ':C', from: 'c' } },
       { output: { id: '1', re: ['#<:C:1>'], ty: [':C'], to: 'c', from: ':C' } },
       { input: { id: '2', op: 'get', to: ':C:1', from: 'c' } },
@@ -711,7 +1103,10 @@ describe('boundaries — a name reused where it may be', () => {
   });
 
   it('a function\'s param reuses the file\'s name', async () => {
-    await expectBehavior(script, ...ask('viaParam', 6));
+    await expectBehavior(bodyScript,
+      { input: { id: '1', op: 'viaParam', from: 'c' } },
+      { output: { id: '1', re: [6], ty: ['Integer'], to: 'c' } },
+    );
   });
 });
 
@@ -719,70 +1114,51 @@ describe('boundaries — a name reused where it may be', () => {
 // sees the current value, and each later write. (Private cells outside a function
 // body don't parse yet; they join when they do.)
 describe('a class subscribes to the cells of the actors it\'s declared in', () => {
-  const script = `
-    c *Integer = 1
-    @p *Integer = 10
-
-    @Watcher = *{
-      seenC *Integer = 0
-      seenP *Integer = 0
-
-      Inner = *{
-        deep *Integer = 0
-        mine *Integer = 0
-        @watch. = { sub c, (v Integer) { deep <- v } }
-        @watchMine. = { sub seenC, (v Integer) { mine <- v } }
-        @deep = { return deep }
-        @mine = { return mine }
-      }
-      inner = Inner()
-
-      @watchC. = { sub c, (v Integer) { seenC <- v } }
-      @watchP. = { sub @p, (v Integer) { seenP <- v } }
-      @watchDeep. = { inner.watch()... }
-      @watchMine. = { inner.watchMine()... }
-      @mine = {
-        x Integer = inner.mine()
-        return x
-      }
-      @setSeen! = { seenC <- 5 }
-      @seenC = { return seenC }
-      @seenP = { return seenP }
-      @deep = {
-        x Integer = inner.deep()
-        return x
-      }
-    }
-
-    @bumpC! = { c <- c + 1 }
-    @bumpP! = { @p <- @p + 1 }
-  `;
-  const watching = (watch, read, bump, before, after) => [
-    { input: { id: '1', op: '$new', to: ':Watcher', from: 'c' } },
-    { output: { id: '1', re: ['#<:Watcher:1>'], ty: [':Watcher'], to: 'c', from: ':Watcher' } },
-    { input: { id: '2', op: watch, to: ':Watcher:1', from: 'c' } },
-    { input: { id: '3', op: read, to: ':Watcher:1', from: 'c' } },
-    { output: { id: '3', re: [before], ty: ['Integer'], to: 'c', from: ':Watcher:1' } },
-    { input: { id: '4', op: bump, from: 'c' } },
-    { output: { id: '4', re: ['#<:>'], ty: ['*'], to: 'c' } },
-    { input: { id: '5', op: read, to: ':Watcher:1', from: 'c' } },
-    { output: { id: '5', re: [after], ty: ['Integer'], to: 'c', from: ':Watcher:1' } },
-  ];
 
   it('depth 1, a protected cell', async () => {
-    await expectBehavior(script, ...watching('watchC.', 'seenC', 'bumpC!', 1, 2));
+    await expectBehavior(classScript,
+      { input: { id: '1', op: '$new', to: ':Watcher', from: 'c' } },
+      { output: { id: '1', re: ['#<:Watcher:1>'], ty: [':Watcher'], to: 'c', from: ':Watcher' } },
+      { input: { id: '2', op: 'watchC.', to: ':Watcher:1', from: 'c' } },
+      { input: { id: '3', op: 'seenC', to: ':Watcher:1', from: 'c' } },
+      { output: { id: '3', re: [1], ty: ['Integer'], to: 'c', from: ':Watcher:1' } },
+      { input: { id: '4', op: 'bumpC!', from: 'c' } },
+      { output: { id: '4', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { input: { id: '5', op: 'seenC', to: ':Watcher:1', from: 'c' } },
+      { output: { id: '5', re: [2], ty: ['Integer'], to: 'c', from: ':Watcher:1' } },
+    );
   });
 
   it('depth 1, a public cell', async () => {
-    await expectBehavior(script, ...watching('watchP.', 'seenP', 'bumpP!', 10, 11));
+    await expectBehavior(classScript,
+      { input: { id: '1', op: '$new', to: ':Watcher', from: 'c' } },
+      { output: { id: '1', re: ['#<:Watcher:1>'], ty: [':Watcher'], to: 'c', from: ':Watcher' } },
+      { input: { id: '2', op: 'watchP.', to: ':Watcher:1', from: 'c' } },
+      { input: { id: '3', op: 'seenP', to: ':Watcher:1', from: 'c' } },
+      { output: { id: '3', re: [10], ty: ['Integer'], to: 'c', from: ':Watcher:1' } },
+      { input: { id: '4', op: 'bumpP!', from: 'c' } },
+      { output: { id: '4', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { input: { id: '5', op: 'seenP', to: ':Watcher:1', from: 'c' } },
+      { output: { id: '5', re: [11], ty: ['Integer'], to: 'c', from: ':Watcher:1' } },
+    );
   });
 
   it('depth 2, a protected cell', async () => {
-    await expectBehavior(script, ...watching('watchDeep.', 'deep', 'bumpC!', 1, 2));
+    await expectBehavior(classScript,
+      { input: { id: '1', op: '$new', to: ':Watcher', from: 'c' } },
+      { output: { id: '1', re: ['#<:Watcher:1>'], ty: [':Watcher'], to: 'c', from: ':Watcher' } },
+      { input: { id: '2', op: 'watchDeep.', to: ':Watcher:1', from: 'c' } },
+      { input: { id: '3', op: 'deep', to: ':Watcher:1', from: 'c' } },
+      { output: { id: '3', re: [1], ty: ['Integer'], to: 'c', from: ':Watcher:1' } },
+      { input: { id: '4', op: 'bumpC!', from: 'c' } },
+      { output: { id: '4', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { input: { id: '5', op: 'deep', to: ':Watcher:1', from: 'c' } },
+      { output: { id: '5', re: [2], ty: ['Integer'], to: 'c', from: ':Watcher:1' } },
+    );
   });
 
   it('depth 1, its enclosing class\'s protected cell', async () => {
-    await expectBehavior(script,
+    await expectBehavior(classScript,
       { input: { id: '1', op: '$new', to: ':Watcher', from: 'c' } },
       { output: { id: '1', re: ['#<:Watcher:1>'], ty: [':Watcher'], to: 'c', from: ':Watcher' } },
       { input: { id: '2', op: 'watchMine.', to: ':Watcher:1', from: 'c' } },
@@ -798,7 +1174,7 @@ describe('a class subscribes to the cells of the actors it\'s declared in', () =
   // From outside, a protected cell isn't there to subscribe to, and later writes
   // tell nobody.
   it('a protected cell refuses a subscribe from outside', async () => {
-    await expectBehavior(script,
+    await expectBehavior(classScript,
       { input: { id: '1', op: '$sub', to: ':~c', from: 'c' } },
       { output: { id: '1', ex: { $sub: 'unhandled' }, to: 'c', from: ':~c' } },
       { input: { id: '2', op: 'bumpC!', from: 'c' } },

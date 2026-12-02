@@ -6219,6 +6219,15 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           // Composed:    name = T ^ *(params) { ... } | name = A ^ B ^ *(params) { ... }
           //              name = A ^ B | name = C^ | name = C ^ *{ ... } | ... ^ { members }
           const _isDelimitedClass = !_composes && isDelimitedClassStart();
+          // \`name = *T(…)\` is a cell's construction, not a class (a class's \`*\` is followed by its
+          // params, its body or a line break), after a function as before one: \`v *T = T(…)\`.
+          if (!_composes && !_isDelimitedClass && peek().type === 'STAR' && tokens[pos + 1]?.type === 'IDENT') {
+            take(); // *
+            const typeName = parseType();
+            addRef(op);
+            constructorBody.push(AST.refDecl(op, typeName, parseCellConstruction(typeName)));
+            continue;
+          }
           if (_composes || _isDelimitedClass || peek().type === 'STAR') {
             let cParams, supertypes, nested, members = null;
             const _at = pos;
