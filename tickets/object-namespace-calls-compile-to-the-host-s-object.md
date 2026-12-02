@@ -17,3 +17,11 @@ acceptance (`memory/compiler.md`). Not checked on erlang and rust.
 Want: a call to a function `Object` doesn't have is a compile error, as an unknown `List.f` or
 `Text.f` is, on every target; and no core type's name compiles to a host global. Test: an unknown
 `Object.f(…)` and `Object.zork` both fail to compile.
+
+## Since `object-has-tells-a-missing-key-from-a-null-one` (2026-12-01)
+
+`Object` is a builtin namespace there (`src/names.js` NAMESPACE_METHODS, with `has`), so an
+unknown `Object.f(…)` is refused on every target: `'Object' has no method 'zork'`, tested in
+`__tests__/core_types/object_has.test.js`. Left: `Object.zork` read with no call still compiles
+on erlang (`bv_dot_(<<"zork">>, Object)`) and rust (`(Object).get("zork")`); js refuses it only
+by its untyped bind. Want that refused as a namespace member it hasn't, on every target.
