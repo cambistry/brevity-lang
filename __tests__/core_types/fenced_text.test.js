@@ -100,6 +100,30 @@ describe('fenced text — runtime', () => {
       return :t
     }
 
+    hits *Integer = 0
+    hit! = {
+      hits <- hits + 1
+      return "hit"
+    }
+
+    @commentNeverRuns = {
+      x Integer = 1
+      =====
+      #{hit!()} would count a hit, if this block were text, and {{ hit!() }} too.
+      \q \u{zz}, an unclosed #{ and an unclosed {{ are no errors here.
+      =====
+      return hits
+    }
+
+    @textRuns! = {
+      t
+      =
+      =====
+      #{hit!()}
+      =====
+      return hits
+    }
+
     @arg = {
       n Integer = Text.size(---
         four
@@ -198,6 +222,20 @@ describe('fenced text — runtime', () => {
     );
   });
 
+  it('an = fence that is a comment is raw: its #{} never runs, and its \\ is no escape', async () => {
+    await expectBehavior(script,
+      { input: { id: '14', op: 'commentNeverRuns', from: 'c' } },
+      { output: { id: '14', 'ty': ['Integer'], re: [0], to: 'c' } },
+    );
+  });
+
+  it('the same #{} in an = fence that is a value runs', async () => {
+    await expectBehavior(script,
+      { input: { id: '15', op: 'textRuns!', from: 'c' } },
+      { output: { id: '15', 'ty': ['Integer'], re: [1], to: 'c' } },
+    );
+  });
+
   it('a fence after an open bracket is text', async () => {
     await expectBehavior(script,
       { input: { id: '8', op: 'arg', from: 'c' } },
@@ -224,6 +262,18 @@ describe('fenced text — compile errors', () => {
         return x
       }
     `)).toThrow();
+  });
+
+  it('an unclosed #{ in = fenced text', () => {
+    expect(() => compileSource(`
+      @go = {
+        t Text =
+          =====
+          a #{ unclosed
+          =====
+        return t
+      }
+    `)).toThrow('Unterminated interpolation #{…} in string literal');
   });
 
   it('text on the opening fence\'s line', () => {
