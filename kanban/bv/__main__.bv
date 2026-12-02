@@ -10,6 +10,8 @@ use Tickets = "/model/tickets"
 use Claims = "/model/claims"
 use Station = "/system/station"
 use Print = "/view/print"
+use Sync = "/model/sync"
+use Clock = "/system/clock"
 use Terminal = "/system/terminal"
 use Process = "/system/process"
 
@@ -596,6 +598,7 @@ drop! = {
   claimByMove!(card, grabFrom, to)
   refresh!()
   focus!(card)
+  sync!()
 }
 
 ----
@@ -835,6 +838,7 @@ make! = (title Text) -> {
   refresh!()
   focus!(slug)
   message <- "created #{slug}.md"
+  sync!()
 }
 
 ----
@@ -870,6 +874,7 @@ confirmKey! = (k Text) -> {
 release! = (slug Text) -> {
   unclaim!(slug)
   message <- "released #{slug}"
+  sync!()
 }
 
 ----
@@ -881,6 +886,7 @@ delete! = (slug Text) -> {
   unclaim!(slug)
   refresh!()
   message <- "deleted #{slug}.md"
+  sync!()
 }
 
 ----
@@ -964,6 +970,7 @@ browseKey! = (k Text) -> {
   if k == "r" {
     refresh!()
     message <- "board read again"
+    sync!()
   }
   if k == "esc" { clearFilter!() }
   if k == "m" {
@@ -1066,6 +1073,21 @@ Running: the screen taken and kept painted, or the board printed (`--print`).
 ====
 
 ----
+The board synced with GitHub: its own changes committed and pushed, others' rebased onto
+(model/sync.bv). It doesn't wait: what the sync did comes as its status.
+----
+sync! = {
+  Sync.sync...
+}
+
+----
+The clock's poll, but while a card is carried or a key is awaited: the sync waits for the next.
+----
+poll! = {
+  if grabbed == "" and not prompting and confirming == "" and not filtering { sync!() }
+}
+
+----
 Takes the screen and keeps it painted: on a key, on a resize, on each change of the model.
 ----
 start! = {
@@ -1076,6 +1098,14 @@ start! = {
   staleMinutes <- Math.to_integer(staleHours) * 60
   refreshClaims!()
   refresh!()
+  every Text = Process.env(name: "KANBAN_POLL", fallback: "15")
+  sub Clock.every(seconds: Math.to_integer(every)), (now Text) -> { poll!() }
+  sub Sync.status, (m Text) -> {
+    if m != "" {
+      message <- m
+      paint!()
+    }
+  }
   sub Terminal.size, (columns: Integer, rows: Integer) -> {
     width <- columns
     height <- rows

@@ -1,0 +1,108 @@
+import { EventEmitter } from 'events';
+import { execFileSync } from 'child_process';
+import { cpSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'fs';
+import { tmpdir } from 'os';
+import { dirname, join } from 'path';
+import { fileURLToPath } from 'url';
+import { appOf, start } from '../../../opre/host.mjs';
+
+// The board's sync with GitHub (kanban/bv/model/sync.bv), against repositories of its own: an
+// origin, the board's .kanban cloned from it on `kanban`, and another station's clone. Its clock
+// is a stand-in, ticked by hand. A reversed run (the cursor) shows as «…», a carried card as […].
+const bv = join(dirname(fileURLToPath(import.meta.url)), '..');
+const root = mkdtempSync(join(tmpdir(), 'board-sync-'));
+const git = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd, encoding: 'utf8' }).trim();
+const origin = join(root, 'origin.git');
+const seed = join(root, 'seed');
+const other = join(root, 'other');
+const kanban = join(root, '.kanban');
+git(root, 'init', '-q', '--bare', '-b', 'kanban', origin);
+git(root, 'clone', '-q', origin, seed);
+git(seed, 'checkout', '-q', '-b', 'kanban');
+for (const d of ['lists', 'tickets']) mkdirSync(join(seed, d), { recursive: true });
+writeFileSync(join(seed, 'lists', 'inbox'), 'alpha\nbeta\n');
+writeFileSync(join(seed, 'tickets', 'alpha.md'), '# Alpha\n');
+writeFileSync(join(seed, 'tickets', 'beta.md'), '# Beta\n');
+git(seed, 'add', '-A');
+git(seed, 'commit', '-q', '-m', 'seed');
+git(seed, 'push', '-q', 'origin', 'kanban');
+git(root, 'clone', '-q', '-b', 'kanban', origin, kanban);
+git(root, 'clone', '-q', '-b', 'kanban', origin, other);
+git(kanban, 'config', 'user.name', 't');
+git(kanban, 'config', 'user.email', 't@t');
+
+const app = join(root, 'kanban', 'bv');
+mkdirSync(app, { recursive: true });
+cpSync(join(bv, '..', 'station.mjs'), join(root, 'kanban', 'station.mjs'));
+cpSync(bv, app, { recursive: true, filter: (src) => !/__tests__|\.opre-build/.test(src) });
+writeFileSync(join(root, 'kanban', 'columns'), 'inbox   Inbox\ntodo    To Do\n');
+
+const intervals = [];
+const timers = { setInterval: (fn, ms) => { intervals.push({ fn, ms }); return intervals.length; }, clearInterval() {}, setTimeout, clearTimeout, now: () => Date.now() };
+const written = [];
+const stdin = Object.assign(new EventEmitter(), { setRawMode() {}, resume() {}, pause() {}, setEncoding() {} });
+const stdout = Object.assign(new EventEmitter(), { columns: 90, rows: 9, write: (s) => { written.push(s); return true; } });
+const proc = { env: {}, stdin, stdout, on() {}, exit() {} };
+const host = await start([appOf('kanban/bv', { root })], { process: proc, timers, spawn: () => ({ status: 0 }) });
+
+// The screen after the next paint, its trailing spaces dropped.
+const screen = async () => {
+  for (let i = 0; i < 200 && !written.some((w) => w.startsWith('\x1b[H')); i++) await new Promise((r) => setTimeout(r, 10));
+  await new Promise((r) => setTimeout(r, 30));
+  const last = written.filter((w) => w.startsWith('\x1b[H')).pop() ?? '';
+  written.length = 0;
+  return last.replace(/\x1b\[(?:1;)?7m([^\x1b]*)\x1b\[0m/g, '«$1»').replace(/\x1b\[30;43m([^\x1b]*)\x1b\[0m/g, '[$1]').replace(/\x1b\[[0-9;]*[A-Za-z]/g, '')
+    .split('\r\n').map((l) => l.trimEnd());
+};
+const key = async (k) => { stdin.emit('data', k); return screen(); };
+// A sync's work is git's: wait for what it shows.
+const until = async (check) => {
+  for (let i = 0; i < 200; i++) { if (await check()) return; await new Promise((r) => setTimeout(r, 25)); }
+};
+const atOrigin = (path) => git(root, '--git-dir', origin, 'show', `kanban:${path}`);
+
+afterAll(() => {
+  host.close();
+  rmSync(root, { recursive: true, force: true });
+});
+
+describe('the board\'s sync', () => {
+  it('polls on a clock of 15 seconds', async () => {
+    await screen();
+    expect(intervals.map((i) => i.ms)).toEqual([15000]);
+  });
+
+  it('a move is committed, as `order`, and pushed', async () => {
+    await key('f');
+    await key(' ');
+    await key('\x1b[C');
+    await key('\r');
+    await until(() => git(root, '--git-dir', origin, 'log', '-1', '--format=%s', 'kanban') === 'order');
+    expect(git(root, '--git-dir', origin, 'log', '-1', '--format=%s', 'kanban')).toBe('order');
+    expect(atOrigin('lists/todo')).toBe('alpha');
+    expect(atOrigin('lists/inbox')).toBe('beta');
+  });
+
+  it('each tick fetches and rebases: another station\'s move shows', async () => {
+    git(other, 'pull', '-q', '--rebase');
+    writeFileSync(join(other, 'lists', 'todo'), 'alpha\nbeta\n');
+    writeFileSync(join(other, 'lists', 'inbox'), '');
+    git(other, 'commit', '-q', '-am', 'order');
+    git(other, 'push', '-q', 'origin', 'kanban');
+    intervals[0].fn();
+    let lines = await screen();
+    for (let i = 0; i < 20 && !lines[0].includes('/ 2'); i++) lines = await screen();
+    expect(lines[0]).toBe(' Inbox 0                                      « To Do 1 / 2                               »');
+  });
+
+  it('r syncs at once', async () => {
+    git(other, 'pull', '-q', '--rebase');
+    writeFileSync(join(other, 'lists', 'inbox'), 'beta\n');
+    writeFileSync(join(other, 'lists', 'todo'), 'alpha\n');
+    git(other, 'commit', '-q', '-am', 'order');
+    git(other, 'push', '-q', 'origin', 'kanban');
+    let lines = await key('r');
+    for (let i = 0; i < 20 && !lines[0].includes('Inbox 1'); i++) lines = await screen();
+    expect(lines[0]).toBe(' Inbox 1                                      « To Do 1 / 1                               »');
+  });
+});
