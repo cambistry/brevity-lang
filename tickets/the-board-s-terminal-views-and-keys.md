@@ -30,3 +30,10 @@ The rest of what the running board does is split out, in Queued in this order:
 `the-board-filters-its-cards`, `the-board-makes-deletes-and-copies-a-ticket`,
 `the-board-shows-and-releases-claims`, `the-board-prints-itself`. Editing and GitHub have their
 tickets already.
+
+## Written around compiler faults (2026-12-01)
+
+Each is filed; restore the plain form as each lands:
+`js-gives-null-for-an-if-nested-in-an-else-bound-as-a-value` (`else if` chains in `view.bv`),
+`a-loop-is-written-in-an-if-s-block` (`rowAtLine` a function of its own),
+`a-sub-handler-s-param-named-as-a-cell-reads-the-cell` (the columns' cell is named `board`).
