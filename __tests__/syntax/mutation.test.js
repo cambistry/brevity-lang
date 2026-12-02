@@ -182,7 +182,7 @@ function accepted(m, outcome, src) {
     if (m.kind === 'delete' && m.type === 'EQUALS' && (p === 'EQUALS' || n === 'EQUALS' || LINE.has(p) && ty(m.next) === 'EQUALS')) return '`= =` is the explicit empty params';
     if (m.kind === 'delete' && m.type === 'HASH_IDENT' && m.prev === 'KEYWORD:end') return '`end`\'s label is optional';
     if (m.kind === 'delete' && m.type === 'DOT' && /^\s*end\b/.test(src.slice(m.start + m.text.length))) return 'a lineal body ends at `.` or `end`: `.` then `end` is one end';
-    if (LINE.has(m.type) && m.kind === 'delete' && /\/\/[^\n]*$/.test(src.slice(0, m.start))) return 'a line break deleted after a comment comments out what follows, here what has no weight';
+    if (LINE.has(m.type) && m.kind === 'delete' && /(\/\/|--)[^\n]*$/.test(src.slice(0, m.start))) return 'a line break deleted after a comment comments out what follows, here what has no weight';
     if (m.kind === 'insert' && m.stray === ',' && (['RPAREN', 'RBRACE', 'RBRACKET', 'EQUALS'].includes(m.type) || LINE.has(m.type))) return 'a trailing comma';
     if (m.kind === 'swap' && m.type === 'COMMA' && (m.withType === 'RBRACKET' || m.withType === 'RPAREN' || m.withType === 'RBRACE')) return 'a trailing comma moved past its bracket is still a trailing comma';
     if (m.kind === 'insert' && m.stray === '->' && ['LBRACE', 'STAR'].includes(m.type)) return '`->` before a body is optional';
@@ -209,7 +209,8 @@ function accepted(m, outcome, src) {
   if (LINE.has(m.type) && m.kind === 'duplicate') return 'a blank line ends a lineal body';
   if (m.type === 'BLOCK_SEP' && m.kind === 'delete') return 'a blank line deleted joins what follows to a lineal body';
   if (LINE.has(m.type) && m.kind === 'delete' && p === 'DOT') return 'a `.` then a name on the same line is member access';
-  if (LINE.has(m.type) && m.kind === 'delete' && /\/\/[^\n]*$/.test(src.slice(0, m.start))) return 'a line break deleted after a comment comments out what follows';
+  if (LINE.has(m.type) && m.kind === 'delete' && /(\/\/|--)[^\n]*$/.test(src.slice(0, m.start))) return 'a line break deleted after a comment (\`//\` or \`--\`) comments out what follows';
+  if (m.kind === 'insert' && m.stray === '+' && LINE.has(m.type)) return 'a line ending in an operator continues on the next';
   if ((m.kind === 'swap' || m.kind === 'duplicate') && !SEPARATORS.includes(m.type) && !SEPARATORS.includes(m.withType ?? 'x')) return 'a swap or duplication that rearranges into another program: names, args and types reorder';
   if (lineSwap || (m.kind === 'swap' && (BRACKETS.includes(m.type) || BRACKETS.includes(m.withType)))) return 'a line break or bracket moved splits or joins into another program';
   return null;

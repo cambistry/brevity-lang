@@ -854,9 +854,29 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         const inner = typeLength(after + 1);
         if (inner > 0) { len += 1 + inner; continue; }
       }
+      // A parenthesized member: a tuple, a structure, or a function type \`(…) -> (…)\`.
+      if (nxt?.type === 'LPAREN') {
+        let inner = groupLength(after + 1);
+        if (inner > 0 && tokens[after + 1 + inner]?.type === '->' && tokens[after + 2 + inner]?.type === 'LPAREN') {
+          const out = groupLength(after + 2 + inner);
+          if (out > 0) inner += 1 + out;
+        }
+        if (inner > 0) { len += 1 + inner; continue; }
+      }
       break;
     }
     return len;
+  }
+
+  // The tokens a bracketed group takes, \`(\` to its \`)\`; 0 if it doesn't close.
+  function groupLength(at) {
+    let depth = 0;
+    for (let i = at; i < tokens.length; i++) {
+      if (tokens[i].type === 'LPAREN') depth++;
+      else if (tokens[i].type === 'RPAREN' && --depth === 0) return i - at + 1;
+      else if (tokens[i].type === 'EOF') return 0;
+    }
+    return 0;
   }
 
   // Parse a single non-union type: a base name with optional `[<type>]` or `::Member`.
@@ -954,7 +974,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         result = TT.union(result, TT.null());
         continue;
       }
-      if (nxt?.type === 'IDENT' || (nxt?.type === 'AT' && tokens[pos + 2]?.type === 'IDENT')) {
+      // Any type: a name, a public class, or a parenthesized one (a tuple, a structure, a
+      // function type) or a constructor profile.
+      if (nxt?.type === 'IDENT' || (nxt?.type === 'AT' && tokens[pos + 2]?.type === 'IDENT') || nxt?.type === 'LPAREN' || ctorProfileAhead(pos + 1)) {
         take(); // |
         const member = parseAtomicType(false);
         result = TT.union(result, member);

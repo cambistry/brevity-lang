@@ -168,6 +168,40 @@ describe('General unions — valid syntax', () => {
   });
 });
 
+// After a `|`, any type: a tuple, a structure, a function type, as before it.
+describe('General unions — a member after the bar is any type', () => {
+  it('a tuple, in a param', () => {
+    expect(() => compileSource(`@f = (x Integer | (Integer, Integer)) -> 1\n`)).not.toThrow();
+  });
+
+  it('a structure, in a cell', () => {
+    expect(() => compileSource(`c *Integer | (a: Integer, b: Text) = 1\n@get = () -> 1\n`)).not.toThrow();
+  });
+
+  it('a function type, in a cell', () => {
+    expect(() => compileSource(`f *Integer | (Integer) -> (Integer) = 1\n@get = () -> 1\n`)).not.toThrow();
+  });
+
+  it('a tuple, in a local', () => {
+    expect(() => compileSource(`@test = { x Integer | (Integer, Integer) = 1; return result: 0 }\n`)).not.toThrow();
+  });
+
+  it('a tuple, in a header\'s return type, either side of the bar', () => {
+    expect(() => compileSource(`
+      @f = (n Integer) : Integer | (Integer, Integer) {
+        if (n > 0) { return 1 }
+        return (1, 2)
+      }
+    `)).not.toThrow();
+    expect(() => compileSource(`
+      @f = (n Integer) : (Integer, Integer) | Integer {
+        if (n > 0) { return 1 }
+        return (1, 2)
+      }
+    `)).not.toThrow();
+  });
+});
+
 describe('General unions — call-site assignability', () => {
   const callerScript = (callArg) => `
       take = (x Integer | Text) -> result: x as Integer | Text
