@@ -13,3 +13,9 @@ reach the destructure). On js, erlang and rust:
 
 Want: both are a runtime error that says so (the tests expect `'destructure error'`; settle the
 wording), on every target, and the two tests unskipped.
+
+## Decision (2026-12-01, the user)
+
+The error names the missing slot: e.g. `'c': the destructure got 2 values for 3` for a
+positional one, `'c': no field c to destructure` for a named one. The tests' `'destructure
+error'` changes to match.
