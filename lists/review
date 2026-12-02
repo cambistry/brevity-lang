@@ -1,4 +1,3 @@
-a-list-literal-binds-to-a-scalar-typed-local
 a-pull-that-fails-while-waiting-for-the-lease-ends-the-landing
 a-closure-captures-only-names-in-expressions-it-knows
 ref-params-hold-an-address

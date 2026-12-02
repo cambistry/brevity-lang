@@ -1,3 +1,4 @@
+a-list-literal-binds-to-a-scalar-typed-local
 a-call-through-an-actor-s-member-fails
 a-typed-bind-from-a-local-call-in-an-inline-lambda-fails-on-rust
 a-service-function-called-in-a-cell-s-initializer-is-sent-as-new
