@@ -74,49 +74,49 @@ describe('RHS object literal', () => {
   it('s = a, b — 2-positional object', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'posTwo', from: 'c' } },
-      { output: { id: '1', re: [10, 20], to: 'c' } },
+      { output: { id: '1', re: [10, 20], ty: ['Integer', 'Integer'], to: 'c' } },
     );
   });
 
   it('s = a, b, c — 3-positional object', async () => {
     await expectBehavior(script,
       { input: { id: '2', op: 'posThree', from: 'c' } },
-      { output: { id: '2', re: [1, 2, 3], to: 'c' } },
+      { output: { id: '2', re: [1, 2, 3], ty: ['Integer', 'Integer', 'Integer'], to: 'c' } },
     );
   });
 
   it('s = a as Integer, b as Integer — typed positional', async () => {
     await expectBehavior(script,
       { input: { id: '3', op: 'posTyped', from: 'c' } },
-      { output: { id: '3', re: [7, 8], to: 'c' } },
+      { output: { id: '3', re: [7, 8], ty: ['Integer', 'Integer'], to: 'c' } },
     );
   });
 
   it('s = :a, :b — named sigil object', async () => {
     await expectBehavior(script,
       { input: { id: '4', op: 'namedSigil', from: 'c' } },
-      { output: { id: '4', re: [{ a: 11, b: 22 }], to: 'c' } },
+      { output: { id: '4', re: [{ a: 11, b: 22 }], ty: [{ a: 'Integer', b: 'Integer' }], to: 'c' } },
     );
   });
 
   it('s = x: 5, y: 10 — key-value named object', async () => {
     await expectBehavior(script,
       { input: { id: '5', op: 'namedKeyValue', from: 'c' } },
-      { output: { id: '5', re: [{ x: 5, y: 10 }], to: 'c' } },
+      { output: { id: '5', re: [{ x: 5, y: 10 }], ty: [{ x: 'Integer', y: 'Integer' }], to: 'c' } },
     );
   });
 
   it('s = a, b, :c, :d — mixed positional + named', async () => {
     await expectBehavior(script,
       { input: { id: '6', op: 'mixedSigil', from: 'c' } },
-      { output: { id: '6', re: [1, 2, { c: 30, d: 40 }], to: 'c' } },
+      { output: { id: '6', re: [1, 2, { c: 30, d: 40 }], ty: ['Integer', 'Integer', { c: 'Integer', d: 'Integer' }], to: 'c' } },
     );
   });
 
   it('s = 1, 2, x: "val" — mixed with literal and key-value', async () => {
     await expectBehavior(script,
       { input: { id: '7', op: 'mixedLiteral', from: 'c' } },
-      { output: { id: '7', re: [1, 2, { x: 'val' }], to: 'c' } },
+      { output: { id: '7', re: [1, 2, { x: 'val' }], ty: ['Integer', 'Integer', { x: 'Text' }], to: 'c' } },
     );
   });
 
@@ -191,56 +191,56 @@ describe('an Object in parens on a bind', () => {
   it('positional: (1, 2)', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'positional', from: 'c' } },
-      { output: { id: '1', re: [1, 2], to: 'c' } },
+      { output: { id: '1', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
     );
   });
 
   it('keyed: (a: 1)', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'keyed', from: 'c' } },
-      { output: { id: '1', re: [{ a: 1 }], to: 'c' } },
+      { output: { id: '1', re: [{ a: 1 }], ty: [{ a: 'Integer' }], to: 'c' } },
     );
   });
 
   it('named: (:a)', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'named', from: 'c' } },
-      { output: { id: '1', re: [{ a: 3 }], to: 'c' } },
+      { output: { id: '1', re: [{ a: 3 }], ty: [{ a: 'Integer' }], to: 'c' } },
     );
   });
 
   it('named: (:a, :b)', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'namedTwo', from: 'c' } },
-      { output: { id: '1', re: [{ a: 3, b: 4 }], to: 'c' } },
+      { output: { id: '1', re: [{ a: 3, b: 4 }], ty: [{ a: 'Integer', b: 'Integer' }], to: 'c' } },
     );
   });
 
   it('mixed: (1, b: 2)', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'mixed', from: 'c' } },
-      { output: { id: '1', re: [1, { b: 2 }], to: 'c' } },
+      { output: { id: '1', re: [1, { b: 2 }], ty: ['Integer', { b: 'Integer' }], to: 'c' } },
     );
   });
 
   it('typed: x Object = (1, 2)', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'typedPositional', from: 'c' } },
-      { output: { id: '1', re: [1, 2], to: 'c' } },
+      { output: { id: '1', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
     );
   });
 
   it('typed: x Object = (a: 1)', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'typedKeyed', from: 'c' } },
-      { output: { id: '1', re: [{ a: 1 }], to: 'c' } },
+      { output: { id: '1', re: [{ a: 1 }], ty: [{ a: 'Integer' }], to: 'c' } },
     );
   });
 
   it('typed, bare: x Object = a: 1', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'typedBare', from: 'c' } },
-      { output: { id: '1', re: [{ a: 1 }], to: 'c' } },
+      { output: { id: '1', re: [{ a: 1 }], ty: [{ a: 'Integer' }], to: 'c' } },
     );
   });
 
@@ -291,14 +291,14 @@ describe('Object coercion + named-field destructure', () => {
   it('s Object = 42 as Integer wraps in 1-arity object', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'coerceInt', from: 'c' } },
-      { output: { id: '1', re: [42], to: 'c' } },
+      { output: { id: '1', re: [42], ty: ['Integer'], to: 'c' } },
     );
   });
 
   it('s Object = "hello" as Text wraps in 1-arity object', async () => {
     await expectBehavior(script,
       { input: { id: '2', op: 'coerceText', from: 'c' } },
-      { output: { id: '2', re: ['hello'], to: 'c' } },
+      { output: { id: '2', re: ['hello'], ty: ['Text'], to: 'c' } },
     );
   });
 

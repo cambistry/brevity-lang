@@ -126,8 +126,12 @@ function buildTypeEnv(params, body, typeDecls = null) {
       if (known(inferred)) env.set(s.name, inferred);
     }
     if (s.type === 'ListDestructure') {
+      // An item with no type of its own takes the list's: its element, or (\`...t\`) the list.
+      const list = s.source?.type === 'Identifier' || s.source?.type === 'RefRead' ? env.get(s.source.name) : undefined;
       for (const item of s.pattern) {
-        if (!item.discard && item.name && known(item.typeEnc)) env.set(item.name, item.typeEnc);
+        if (item.discard || !item.name) continue;
+        if (known(item.typeEnc)) env.set(item.name, item.typeEnc);
+        else if (isList(list)) env.set(item.name, item.rest ? list : listElement(list));
       }
     }
     if (s.type === 'RefDecl' && known(s.typeNameEnc)) env.set(s.name, s.typeNameEnc);

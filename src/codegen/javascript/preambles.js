@@ -780,6 +780,18 @@ export const OBJECT_PREAMBLE = `const BvObject = {
     // An empty Object's wire form is \`[]\`; \`{}\` and \`[{}]\` are read as the same.
     return hasNamed ? named : [];
   },
+  // The tags of an Object's reply, in splat's shape: each value's own, as it was made
+  // (notes/untyped-messages-are-suspect-2026-11-27.md). An Object annotation hides its fields'
+  // types from the compiler; the values keep theirs.
+  splatTy(s) {
+    if (s.selfReturn) return undefined;
+    const pos = s.positional.map(v => _bvTyOf(v, []));
+    const named = Object.fromEntries(Object.entries(s.named).map(([k, v]) => [k, _bvTyOf(v, [])]));
+    const hasNamed = Object.keys(named).length > 0;
+    if (pos.length > 0 && hasNamed) return [...pos, named];
+    if (pos.length > 0) return pos;
+    return hasNamed ? named : undefined;
+  },
   // An Object as an op's arg list: always a list, named fields trailing.
   args(s) {
     if (s.selfReturn) return ['#<:>'];

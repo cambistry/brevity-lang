@@ -111,6 +111,21 @@ export function inferType(expr, env) {
   // `and`, `or`, `not` (the `if`s they lower to) give a Boolean.
   if (expr.type === 'IfExpr' && expr.boolOp) return 'Boolean';
 
+  // An \`if\` as a value, each branch a value: the type they all give. A branch that fails
+  // (a clause list's no match, \`fail\`) gives none.
+  if (expr.type === 'IfExpr' && expr.else) {
+    const types = [];
+    for (let b = expr; b; b = b.else?.type === 'IfExpr' ? b.else : null) {
+      for (const br of b.else?.type === 'IfExpr' ? [b.then] : [b.then, b.else]) {
+        if (!br?.expr) return undefined;
+        if (br.expr.type === 'NoMatch' || br.expr.type === 'Fail') continue;
+        types.push(inferType(br.expr, env));
+      }
+    }
+    if (types.length && types.every(t => known(t) && JSON.stringify(t) === JSON.stringify(types[0]))) return types[0];
+    return undefined;
+  }
+
   if (expr.type === 'BinaryExpr') {
     const lt = inferType(expr.left, env);
     const rt = inferType(expr.right, env);

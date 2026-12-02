@@ -1,3 +1,4 @@
+import { inferType } from '../../type_infer.js';
 import { replyFieldsOf } from '../../call_types.js';
 import { inspectableFunctions, fnSignatureForm, fnAddress, fnKey } from '../fn_signature.js';
 import { markSendScopes, lambdaValue, lambdaArms } from '../send_scopes.js';
@@ -159,13 +160,23 @@ function genPublicFn(ctx, { name, params, body: rawBody, actorDef }, stateVarEnv
   }
   // `set`/`update` are fire-and-forget — no reply, no ack
   let tyLine = '';
+  // A tail value's reply is tagged as its type, or by the value where the type isn't one.
+  if (!reply && implicitReturn) {
+    const t = inferType(implicitReturn.expr, typeEnv);
+    tyLine = `\n        if (Array.isArray(re) && re.length === 1) _ty_re = [${jsSlotTag(ctx, t === undefined || t === null ? 'Anything' : t, 're[0]')}];`;
+  }
   if (reply) {
-    if (reply.fields.some(f => f.spread)) {
-      // The args' ty, reshaped as BvObject.splat reshapes the args: a named-only
-      // arg list \`[{k: t}]\` replies as \`{k: t}\`.
-      if (!reply.fields.some(f => f.localObject)) tyLine = `\n        _ty_re = _ty != null ? ((t) => (Array.isArray(t) && t.length === 1 && t[0] !== null && typeof t[0] === 'object' && !Array.isArray(t[0]) ? t[0] : t))(_ty[0]) : undefined;`;
+    const spread = reply.fields.find(f => f.spread);
+    if (spread) {
+      // A spread of the handler's own args (\`...args\`): the args' ty, reshaped as
+      // BvObject.splat reshapes the args: a named-only arg list \`[{k: t}]\` replies as \`{k: t}\`.
+      if (!spread.localObject && (params || []).some(p => p?.name === spread.name)) tyLine = `\n        _ty_re = _ty != null ? ((t) => (Array.isArray(t) && t.length === 1 && t[0] !== null && typeof t[0] === 'object' && !Array.isArray(t[0]) ? t[0] : t))(_ty[0]) : undefined;`;
       // A call's reply forwarded whole: tagged as the call's (src/call_types.js markForwardedReplies).
       else if (reply.forwardFields) tyLine = `\n        _ty_re = ${genTyBody(ctx, reply.forwardFields, typeEnv)};`;
+      // Any other Object spread (a local's): tagged by its values, as they were made.
+      else {
+        tyLine = `\n        _ty_re = BvObject.splatTy(BvObject.pack(${genExpr(ctx, spread.expr ?? { type: 'Identifier', name: spread.name })}));`;
+      }
     } else {
       const tyBody = genTyBody(ctx, reply.fields, typeEnv, 're');
       if (tyBody !== null) {

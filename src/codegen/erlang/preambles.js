@@ -1247,6 +1247,17 @@ structure_splat_ty(TyFirst) when is_list(TyFirst) ->
     end;
 structure_splat_ty(M) when is_map(M) -> M;
 structure_splat_ty(_) -> null.
+%% The tags of an Object's reply, splatted (Re): each value's own, as it was made. An Object
+%% annotation hides its fields' types from the compiler; the values keep theirs.
+bv_splat_ty_(Re) when is_map(Re) -> maps:map(fun(_, V_) -> bv_ty_of(V_, []) end, Re);
+bv_splat_ty_([]) -> null;
+bv_splat_ty_(Re) when is_list(Re) ->
+    Last_ = lists:last(Re),
+    case is_map(Last_) andalso not maps:is_key(<<"__type">>, Last_) of
+        true -> [bv_ty_of(V_, []) || V_ <- lists:droplast(Re)] ++ [maps:map(fun(_, V_) -> bv_ty_of(V_, []) end, Last_)];
+        false -> [bv_ty_of(V_, []) || V_ <- Re]
+    end;
+bv_splat_ty_(_) -> null.
 
 %% Whether an in-process actor (a process) is of the class whose start function
 %% began it. Anything else, an address included, isn't judged here.

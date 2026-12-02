@@ -95,7 +95,7 @@ describe('List construction + destructure', () => {
   });
 
   it('[h, ...t] single element — tail is the empty List', async () => {
-    await expectBehavior(script, { input: { id: '8', op: 'singleTail', from: 'c' } }, { output: { id: '8', re: [{ tail: [] }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '8', op: 'singleTail', from: 'c' } }, { output: { id: '8', re: [{ tail: [] }], ty: [{ tail: 'List[Integer]' }], to: 'c' } });
   });
 
   it('discard head, destructure tail — second element', async () => {

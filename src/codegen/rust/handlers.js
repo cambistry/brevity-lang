@@ -237,8 +237,12 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
       // A call's reply forwarded whole: tagged as the call's (src/call_types.js).
       const forwardTy = spreadField.localObject ? genRustTyBody(reply.fields, typeEnv, refNames) : null;
       if (forwardTy) lines.push(`                ty_re = Some(${forwardTy});`);
+      // A spread of the handler's own args (\`...args\`) is tagged as they came; any other Object
+      // spread (a local's), by its values.
+      const ofArgs = !spreadField.localObject && (params || []).some(p => p?.name === spreadField.name);
+      if (!ofArgs && !forwardTy) lines.push(`                ty_re = bv_splat_values_ty(re.as_ref().unwrap());`);
       // Passthrough ty from incoming message
-      if (!spreadField.localObject) {
+      if (ofArgs) {
         lines.push(`                if let Some(ty) = message.get("ty") {`);
         lines.push(`                    if let Some(arr) = ty.as_array() {`);
         lines.push(`                        if !arr.is_empty() {`);
@@ -348,6 +352,8 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
       } else {
         lines.push(`                re = Some(Value::Array(vec![${forceJsonWrap(val)}]));`);
       }
+      // Tagged as its type, or by the value where the type isn't one.
+      lines.push(`                ty_re = Some(json!([${rustSlotTag(retType === undefined || retType === null ? 'Anything' : retType, 're.as_ref().unwrap()[0].clone()')}]));`);
     }
   } else if (!hasSilent) {
     // No reply, no implicit return, no silent terminator → Void return.
@@ -885,8 +891,11 @@ function genRustChildPublicFnCode(fn, eCtx, classTypes = new Map(), isPublic = f
     const childTy = genRustTyBody(reply.fields, typeEnv, refNames);
     if (childTy) lines.push(`                ${tagWireReply(childTy)}`);
     const spreadField = reply.fields.find(f => f.spread);
-    if (spreadField && !spreadField.localObject) {
+    // A spread of the function's own args is tagged as they came; any other, by its values.
+    if (spreadField && !spreadField.localObject && (fn.params || []).some(p => p?.name === spreadField.name)) {
       lines.push(`                if bv_from_wire_caller(from) { self.wire_tag = self.wire_msg.get("ty").and_then(|b| b.as_array()).and_then(|a| a.first()).map(BvObject::splat_ty); }`);
+    } else if (spreadField && !childTy) {
+      lines.push(`                if bv_from_wire_caller(from) { self.wire_tag = re.as_ref().and_then(bv_splat_values_ty); }`);
     }
     if (childTy) {
       lines.push(`                if from == "__parent" { re = re.map(|_r| bv_unwire_reply(&_r, &${childTy})); }`);
@@ -903,6 +912,8 @@ function genRustChildPublicFnCode(fn, eCtx, classTypes = new Map(), isPublic = f
     } else {
       lines.push(`                re = Some(Value::Array(vec![${forceJsonWrap(val)}]));`);
     }
+    // Tagged as its type, or by the value where the type isn't one.
+    lines.push(`                if bv_from_wire_caller(from) { let _t = json!([${rustSlotTag(retType === undefined || retType === null ? 'Anything' : retType, 're.as_ref().unwrap()[0].clone()')}]); self.wire_tag = Some(_t); }`);
   }
   // subscribe registration handled by prologue in the child dispatch.
   // set@<cell>: after mutation, notify each registered subscriber. In-process

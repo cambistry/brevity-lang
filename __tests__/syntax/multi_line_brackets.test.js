@@ -82,7 +82,7 @@ describe('line breaks in brackets', () => {
   it('else on the next line continues an inline if', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: [[false], 'inlineIf'], ty: [['Boolean']], from: 'c' } },
-      { output: { id: '1', re: [[2, 3]], ty: [['Integer', 'Integer']], to: 'c' } },
+      { output: { id: '1', re: [[2, 3]], ty: ['List[Integer]'], to: 'c' } },
     );
   });
 

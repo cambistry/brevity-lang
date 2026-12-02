@@ -435,3 +435,4 @@ erlang-emits-a-coalesce-in-an-if-branch-raw
 fix-a-drop-test-fails-intermittently-in-a-full-board-run
 as-before-null-coalesce-and-in-parens
 board-bv-s-file-parts-should-use-file-and-dir-views
+a-reply-of-a-typed-value-goes-out-without-ty

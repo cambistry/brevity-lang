@@ -209,11 +209,11 @@ describe('structure — runtime', () => {
   });
 
   it('Object type call — Object(k: v as Type, ...) builds named object', async () => {
-    await expectBehavior(script, { input: { id: '5', op: 'constructNamed', from: 'c' } }, { output: { id: '5', re: [{ a: 'alpha', b: 'beta' }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '5', op: 'constructNamed', from: 'c' } }, { output: { id: '5', re: [{ a: 'alpha', b: 'beta' }], ty: [{ a: 'Text', b: 'Text' }], to: 'c' } });
   });
 
   it('Object type call — Object(v as Type, k: v as Type) builds mixed object', async () => {
-    await expectBehavior(script, { input: { id: '6', op: 'constructMixed', from: 'c' } }, { output: { id: '6', re: [1, 2, { x: 'extra' }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '6', op: 'constructMixed', from: 'c' } }, { output: { id: '6', re: [1, 2, { x: 'extra' }], ty: ['Integer', 'Integer', { x: 'Text' }], to: 'c' } });
   });
 
   // ═══════════════════════════════════════════════════════════════════════════════

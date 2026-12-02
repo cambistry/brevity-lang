@@ -107,7 +107,7 @@ describe('subscribe — runtime', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'doOwnSub.', from: 'c' } },
       { input: { id: '2', op: 'writeOwn', from: 'c' } },
-      { output: { id: '2', re: [2], to: 'c' } },
+      { output: { id: '2', re: [2], ty: ['Integer'], to: 'c' } },
       { input: { id: '3', op: 'readReplays', from: 'c' } },
       { output: { id: '3', 'ty': [{ replays: 'Integer' }], re: [{ replays: 1 }], to: 'c' } },
     );

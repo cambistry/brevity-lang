@@ -1,5 +1,5 @@
 import { fieldAcrossReturns } from '../../return_shapes.js';
-import { isInstance } from '../../type_enc.js';
+import { isInstance, isList, listElement } from '../../type_enc.js';
 import { envTypeOf } from '../enc_names.js';
 
 // The JavaScript generator reads encoded types (src/type_enc.js): a type env maps a
@@ -83,9 +83,12 @@ export function buildTypeEnv(params, body, stateVarEnv = null, remotes = null, t
         if (known(t)) env.set(item.name, t);
       }
     } else if (s.type === 'ListDestructure') {
+      // An item with no type of its own takes the list's: its element, or (\`...t\`) the list.
+      const list = s.source?.type === 'Identifier' || s.source?.type === 'RefRead' ? env.get(s.source.name) : undefined;
       for (const item of s.pattern) {
         if (item.discard || !item.name) continue;
         if (known(item.typeEnc)) env.set(item.name, item.typeEnc);
+        else if (isList(list)) env.set(item.name, item.rest ? list : listElement(list));
       }
     } else if (s.type === 'Assign') {
       const inferred = inferLiteralType(s.value);

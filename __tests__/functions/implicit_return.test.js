@@ -321,14 +321,14 @@ describe('implicit return — public handler braced body', () => {
   it('single expression: "hello"', async () => {
     await expectBehavior(publicHandlers,
       { input: { id: '1', op: 'bracedExpr', from: 'c' } },
-      { output: { id: '1', re: ['hello'], to: 'c' } },
+      { output: { id: '1', re: ['hello'], ty: ['Text'], to: 'c' } },
     );
   });
 
   it('function call: p()', async () => {
     await expectBehavior(publicHandlers,
       { input: { id: '1', op: 'bracedFnCall', from: 'c' } },
-      { output: { id: '1', re: ['yes'], to: 'c' } },
+      { output: { id: '1', re: ['yes'], ty: ['Text'], to: 'c' } },
     );
   });
 });

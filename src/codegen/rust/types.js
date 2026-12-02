@@ -532,6 +532,28 @@ fn bv_ty_of(v: &Value, m: &[(&str, &str)]) -> Value {
         Value::Object(o) if o.contains_key("__type") => json!(k),
         _ => json!(k),
     }
+}
+// The tags of an Object's reply, splatted: each value's own, as it was made. An Object
+// annotation hides its fields' types from the compiler; the values keep theirs.
+#[allow(dead_code)]
+fn bv_splat_values_ty(re: &Value) -> Option<Value> {
+    let named = |o: &serde_json::Map<String, Value>| Value::Object(o.iter().map(|(k, v)| (k.clone(), bv_ty_of(v, &[]))).collect());
+    match re {
+        Value::Object(o) if !o.contains_key("__type") => Some(named(o)),
+        Value::Array(a) if a.is_empty() => None,
+        Value::Array(a) => {
+            let last = a.last().unwrap();
+            match last {
+                Value::Object(o) if !o.contains_key("__type") => {
+                    let mut t: Vec<Value> = a[..a.len() - 1].iter().map(|v| bv_ty_of(v, &[])).collect();
+                    t.push(named(o));
+                    Some(Value::Array(t))
+                }
+                _ => Some(Value::Array(a.iter().map(|v| bv_ty_of(v, &[])).collect())),
+            }
+        }
+        _ => None,
+    }
 }`;
 
 const RUST_KEYWORDS = new Set(['fn', 'let', 'mut', 'ref', 'type', 'use', 'mod', 'pub', 'self', 'super', 'crate', 'as', 'break', 'const', 'continue', 'else', 'enum', 'extern', 'false', 'for', 'if', 'impl', 'in', 'loop', 'match', 'move', 'return', 'static', 'struct', 'trait', 'true', 'unsafe', 'where', 'while', 'async', 'await', 'dyn', 'abstract', 'become', 'box', 'do', 'final', 'macro', 'override', 'priv', 'typeof', 'unsized', 'virtual', 'yield', 'try']);
@@ -678,9 +700,12 @@ function buildTypeEnv(params, body) {
     }
     if (s.type === 'BareTypeDecl' && s.name && known(s.typeNameEnc)) env.set(s.name, s.typeNameEnc);
     if (s.type === 'ListDestructure') {
+      // An item with no type of its own takes the list's: its element, or (\`...t\`) the list.
+      const list = s.source?.type === 'Identifier' || s.source?.type === 'RefRead' ? env.get(s.source.name) : undefined;
       for (const item of s.pattern) {
         if (item.discard || !item.name) continue;
         if (known(item.typeEnc)) env.set(item.name, item.typeEnc);
+        else if (isList(list)) env.set(item.name, item.rest ? list : listElement(list));
       }
     }
   }

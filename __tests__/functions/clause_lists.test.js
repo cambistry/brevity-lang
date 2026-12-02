@@ -103,7 +103,7 @@ describe('clause lists', () => {
   it('no match: a public clause list is unhandled; inside a function, the call fails', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: [['yes'], 'answer'], ty: [['Text']], from: 'c' } },
-      { output: { id: '1', re: [1], to: 'c' } },
+      { output: { id: '1', re: [1], ty: ['Integer'], to: 'c' } },
       { input: { id: '2', op: [['maybe'], 'answer'], ty: [['Text']], from: 'c' } },
       { output: { id: '2', ex: { answer: 'unhandled' }, to: 'c' } },
       { input: { id: '3', op: [['b'], 'strict'], ty: [['Text']], from: 'c' } },

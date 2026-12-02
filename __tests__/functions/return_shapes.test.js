@@ -560,9 +560,9 @@ describe('a value in a tail branch', () => {
   it('in a class', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: [[true], 'inClass'], ty: [['Boolean']], from: 'c' } },
-      { output: { id: '1', re: ['x'], to: 'c' } },
+      { output: { id: '1', re: ['x'], ty: ['Text'], to: 'c' } },
       { input: { id: '2', op: [[false], 'inClass'], ty: [['Boolean']], from: 'c' } },
-      { output: { id: '2', re: [9], to: 'c' } },
+      { output: { id: '2', re: [9], ty: ['Integer'], to: 'c' } },
     );
   });
 });
@@ -626,9 +626,9 @@ describe('a tail value after a guard', () => {
   it('in a class', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: [[false], 'inClass'], ty: [['Boolean']], from: 'c' } },
-      { output: { id: '1', re: [9], to: 'c' } },
+      { output: { id: '1', re: [9], ty: ['Integer'], to: 'c' } },
       { input: { id: '2', op: [[true], 'inClass'], ty: [['Boolean']], from: 'c' } },
-      { output: { id: '2', re: ['x'], to: 'c' } },
+      { output: { id: '2', re: ['x'], ty: ['Text'], to: 'c' } },
     );
   });
 });

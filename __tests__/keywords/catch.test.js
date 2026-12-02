@@ -265,7 +265,7 @@ describe('catch — runtime', () => {
     // routes through the value-carrying-catch return path.
     await expectBehavior(script,
       { input: { id: '4', op: 'directReturn', from: 'c' } },
-      { output: { id: '4', re: [123], to: 'c' } });
+      { output: { id: '4', re: [123], ty: ['Integer'], to: 'c' } });
   });
 
   // ═══════════════════════════════════════════════════════════════════════════════

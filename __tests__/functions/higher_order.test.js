@@ -464,7 +464,7 @@ describe('calling a function value', () => {
   it('as the tail', async () => {
     await expectBehavior(script,
       { input: { id: '20', op: 'tail', from: 'c' } },
-      { output: { id: '20', re: [2], to: 'c' } },
+      { output: { id: '20', re: [2], ty: ['Integer'], to: 'c' } },
     );
   });
 

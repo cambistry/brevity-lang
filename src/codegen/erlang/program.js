@@ -1,3 +1,4 @@
+import { inferType } from '../../type_infer.js';
 import { isDynamicTy } from '../ty_tags.js';
 import { replyFieldsOf } from '../../call_types.js';
 import { markSendScopes, lambdaValue, lambdaArmRows, lambdaClassKey } from '../send_scopes.js';
@@ -404,6 +405,13 @@ function genFn(ctx, fn) {
 }
 
 // ── Program codegen ─────────────────────────────────────────────────────────
+
+// A tail value's reply, tagged as its type, or by the value where the type isn't one.
+function erlTailReply(ctx, expr, typeEnv, val) {
+  const t = inferType(expr, typeEnv);
+  const v = `Tail_${ctx.sendCounter++}`;
+  return `begin ${v} = ${val}, {ok, [${v}], [${erlSlotTag(ctx, t === undefined || t === null ? 'Anything' : t, v)}]} end`;
+}
 
 // The names an actor answers `$get` for, by wire token, with the state key each
 // one reads: `{ token, key, open }`, open for a public cell. A file actor's are
@@ -858,15 +866,20 @@ function genPublicFnInner(ctx, fn, { skipTypeCheck = false, hasOverloads = false
       const raw = genExpr(ctx, implicitReturn.expr, typeEnv, replyCtxF);
       const isCall = implicitReturn.expr.type === 'FunctionCallExpr';
       const val = isCall ? `bv_object_one(${raw})` : raw;
-      makeFinalRet = () => `${finalRetPrefix}${I}{ok, [${val}], null}`;
+      makeFinalRet = () => `${finalRetPrefix}${I}${erlTailReply(ctx, implicitReturn.expr, typeEnv, val)}`;
     } else {
       makeFinalRet = () => `${finalRetPrefix}${I}{ok, null, null}`;
     }
 
     replyBlock = `${I}${buildErlCaseChain(ctx, erlGuards, typeEnv, sCtx, I, makeRet, makeFinalRet, body[body.length - 1])}`;
   } else if (reply) {
-    const isSpread = reply.fields.some(f => f.spread && !f.localObject);
-    if (isSpread) {
+    // A spread of the handler's own args (\`...args\`) is tagged as they came; any other Object
+    // spread (a local's), by its values.
+    const spread = reply.fields.find(f => f.spread);
+    const isSpread = spread && !spread.localObject && (params || []).some(p => p?.name === spread.name);
+    if (spread && !isSpread && !tyExpr) {
+      replyBlock = `${I}Re = ${replyExpr},\n${I}{ok, Re, bv_splat_ty_(Re)}`;
+    } else if (isSpread) {
       replyBlock = `${I}Re = ${replyExpr},\n` +
         `${I}TyRe = case maps:find(<<"ty">>, Message) of\n` +
         `${I}    {ok, [TyFirst|_]} -> structure_splat_ty(TyFirst);\n` +
@@ -884,7 +897,7 @@ function genPublicFnInner(ctx, fn, { skipTypeCheck = false, hasOverloads = false
       const raw = genExpr(ctx, implicitReturn.expr, typeEnv, replyCtx);
       const isCall = implicitReturn.expr.type === 'FunctionCallExpr';
       const val = isCall ? `bv_object_one(${raw})` : raw;
-      replyBlock = `${I}{ok, [${val}], null}`;
+      replyBlock = `${I}${erlTailReply(ctx, implicitReturn.expr, typeEnv, val)}`;
     }
   } else if (hasSilent) {
     replyBlock = `${I}{ok, null, null}`;

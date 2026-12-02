@@ -326,7 +326,7 @@ describe('function params — expression defaults', () => {
   `;
   const reads = (input, value) => expectBehavior(script,
     { input: { id: '1', ...input, from: 'c' } },
-    { output: { id: '1', re: [value], to: 'c' } },
+    { output: { id: '1', re: [value], ty: ['Integer'], to: 'c' } },
   );
 
   it('an omitted arg takes the expression', () => reads({ op: [[1], 'sum'], 'ty': [['Integer']] }, 4));
