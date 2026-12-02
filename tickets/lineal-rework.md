@@ -81,3 +81,22 @@ lineal_body
 
 No function or constructor header syntax or *{} or {} at the beginning of a file is implicitly an actor body (not a constructor), as at present.
 
+
+## Decisions (2026-12-02, the user)
+
+- **Every `(params)` body takes an arrow,** wherever a function is written: definitions, methods,
+  constructors, a trailing lambda (`over(xs) (x) -> { … }`), a `sub` callback
+  (`sub c, (v Integer) -> { … }`). `(…) { … }` and `*(…) { … }` are compile errors. `|v| { … }`
+  is unchanged. A no-param body stays `{ … }` / `*{ … }`.
+- **`-->` is the only lineal body.** The `*` / params / `*` constructor header, the lineal
+  function (`name`, `=`, body, `.`), and the `.` / bare `end` closers go, failing as ordinary
+  parse errors. `**` singletons stay.
+- **`*() --->` in the brief is `-->`** (a typo).
+- **Closing:** `end#name`, the name the binding's, or the end of the file, which closes every
+  lineal body still open; inner bodies close first. A `-->` needs a binding to name it
+  (`f = … -->`, `@f = … -->`, `C = *(…) -->`); an unbound lambda uses `->`.
+- **Return type before the arrow:** `(a) : Integer -> { … }`, `(a) : Integer -> a + 1`,
+  `(a) : Integer -->`.
+- **The file's own body** (no header, or a bare `*{}` / `{}` at the start) is unchanged.
+- **kanban/bv:** this ticket adds the arrows there mechanically, nothing else; the other
+  station's board.bv work rebases onto it.
