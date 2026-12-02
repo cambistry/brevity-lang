@@ -1,4 +1,5 @@
 import { createActor } from '../helpers.js';
+import { domDocument } from '../../src/codegen/browser/dom_documents.js';
 
 // A reactive hole in an element a class instance makes is the instance's closure, at its
 // address under the instance's (`:~Box:1:make:@0`, a lambda of `make`'s): the host reads
@@ -134,6 +135,32 @@ describe('a reactive hole in a class instance\'s element projection', () => {
         { input: { id: '1', re: ['#<Scene:node:1>'], ty: ['Scene:node'], to: ':~Box:1', from: 'Scene:node' } },
         { input: { id: 's', op: '@0', to: ':~Box:1:@0', from: 'Scene' } },
         { output: { id: 's', re: ['ready'], ty: ['Text'], to: 'Scene', from: ':~Box:1:@0' } },
+      ],
+    });
+  });
+});
+
+// HTML makes its elements by its classes' `$new` (`div`), not a function: an element is an
+// instance of the class, typed by its address, as its `$new` declares.
+describe('an element a host\'s class makes', () => {
+  const script = `
+    use :div = HTML
+    @make = () -> <div>hi</div>
+    @forwarded = { return @make() }
+  `;
+
+  it('a reply of the element carries its class\'s type', async () => {
+    await createActor(script, {
+      compileOptions: { remotes: [{ path: 'HTML', service: domDocument }] },
+      expects: [
+        { input: { id: 'a', op: 'make', from: 'c' } },
+        { output: { id: '1', op: [[{ children: ['hi'] }], '$new'], to: 'HTML:div', from: ':make' } },
+        { input: { id: '1', re: ['#<HTML:div:1>'], ty: ['HTML:div'], from: 'HTML' } },
+        { output: { id: 'a', re: ['#<HTML:div:1>'], ty: ['HTML:div'], to: 'c' } },
+        { input: { id: 'b', op: 'forwarded', from: 'c' } },
+        { output: { id: '2', op: [[{ children: ['hi'] }], '$new'], to: 'HTML:div', from: ':make' } },
+        { input: { id: '2', re: ['#<HTML:div:2>'], ty: ['HTML:div'], from: 'HTML' } },
+        { output: { id: 'b', re: ['#<HTML:div:2>'], ty: ['HTML:div'], to: 'c' } },
       ],
     });
   });

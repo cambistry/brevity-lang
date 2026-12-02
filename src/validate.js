@@ -1719,6 +1719,8 @@ function validateProgram(ast, options = {}) {
   lowerOwnCellWrites(ast);
   markOuterReads(ast);
   markFieldTypes(ast);
+  // An element's type, before the calls that reply one take their types from it.
+  markElementTypes(ast, remotesParsed);
   markCallResultTypes(ast);
   checkDeclaredReturns(ast);
   checkFunctionTypeClauses(ast, actorByName);
@@ -1734,7 +1736,6 @@ function validateProgram(ast, options = {}) {
   checkReplyAnnotations(ast);
   // Last, so every check above reads `as` as written.
   lowerAs(ast);
-  markElementTypes(ast, remotesParsed);
   lowerBranchOrder(ast);
   // After the returns are where they'll be generated (lowerAs, lowerBranchOrder).
   markForwardedReplies(ast, remotesParsed);
@@ -5436,6 +5437,11 @@ function markElementTypes(ast, remotesParsed) {
     const rs = sigs?.length === 1 ? sigs[0].returns : null;
     return rs?.length === 1 && rs[0].positional !== false && rs[0].typeEnc !== undefined ? rs[0].typeEnc : undefined;
   };
+  // An instance of a dependency's class is typed by the class's address (\`HTML:div\`).
+  const classAt = (dep, cls) => {
+    const d = (ast.dependencies || []).find(x => x.name === dep);
+    return `${d?.path ?? dep}:${cls}`;
+  };
   const byTag = new Map();
   let spread = null;
   for (const d of ast.dependencies || []) {
@@ -5449,7 +5455,8 @@ function markElementTypes(ast, remotesParsed) {
     if (Array.isArray(n)) { n.forEach(walk); return; }
     if (n.type === 'DomConstructor' && n.resultTypeEnc === undefined) {
       const dep = byTag.get(n.tag) ?? spread;
-      const t = dep ? returnOf(dep, n.tag) : undefined;
+      // A factory function's return, or a class its \`$new\` makes (HTML's \`div\`): an instance of it.
+      const t = dep ? returnOf(dep, n.tag) ?? (remotesParsed[dep]?.__types?.[n.tag]?.ownNew ? classAt(dep, n.tag) : undefined) : undefined;
       if (t !== undefined) n.resultTypeEnc = t;
     }
     for (const v of Object.values(n)) if (v && typeof v === 'object') walk(v);
