@@ -7,3 +7,4 @@ protocol-messages-travel-without-ty
 optimisation-flatten-single-construction-classes-on-rust
 reading-an-actor-s-own-protected-and-private-entries
 investigate-use-from
+reactive-holes-in-text-literals
