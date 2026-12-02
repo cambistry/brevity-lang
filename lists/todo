@@ -1,4 +1,3 @@
-one-test-process-per-machine-enforced-by-a-lock
 board-bv-s-file-parts-should-use-file-and-dir-views
 make-kanban-speculative-board-bv-compile-and-run
 design-a-view-type-passed-to-a-parameter
