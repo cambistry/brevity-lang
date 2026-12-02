@@ -1,4 +1,3 @@
-lineal-rework
 opre-should-reuse-an-unchanged-build
 compiling-against-the-html-manifest-reads-it-anew-each-time
 opre-call-context-decide-the-mechanism-behind-call-scoped
