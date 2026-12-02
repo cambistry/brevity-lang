@@ -5,7 +5,6 @@ a-sub-handler-s-param-named-as-a-cell-reads-the-cell
 a-typed-field-of-a-typed-value-goes-on-the-wire-in-its-wire-form
 a-lambda-s-value-given-by-a-call-of-a-typed-value-is-the-value
 a-field-of-a-typed-lambda-param-is-typed-where-it-s-read
-a-loop-is-written-in-an-if-s-block
 type-encodings-are-built-and-read-in-one-module
 unions-optionals-and-functions-use-tagged-forms
 generics-and-shapes-use-tagged-forms
