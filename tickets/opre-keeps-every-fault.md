@@ -6,9 +6,9 @@ created: 2026-12-02
 notes/board-faults-2026-12-02.md, (1). The js runtime's receive `catch`
 (`src/codegen/javascript/classes.js`) drops the exception and replies `ex: { <op>: 'error' }`.
 Hand it to the host (actor, op, message, stack) as well; opre appends each to a log the app
-names, and a process crash too before it exits. Who writes the log is open in the note (leaning:
-the app names it to the host, `opre run --faults <path>`, and the host writes it); settle that
-first. The board's log is `.scratch/faults.log`.
+names, and a process crash too before it exits. The app names the log to the host
+(`opre run --faults <path>`), and the host writes it (decided 2026-12-02, the user): a log
+written by the app could fault and lose the entry. The board's log is `.scratch/faults.log`.
 
 Done when: a test app whose handler throws leaves an entry in its log with the stack; a crash
 does too; the caller's `ex` is unchanged.
