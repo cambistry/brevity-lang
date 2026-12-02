@@ -1,3 +1,4 @@
+a-block-should-behave-raw-unless-consumed-as-a-value
 an-app-s-root-should-run-as-an-actor
 a-dir-s-entry-is-used-in-a-lambda
 opre-should-reuse-an-unchanged-build
