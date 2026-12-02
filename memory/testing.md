@@ -27,6 +27,7 @@ metadata:
 
 ## Writing tests
 - Read a neighbouring test in the same directory first and match it. Models: `__tests__/keywords/self_as.test.js`, `core_types/structure.test.js`.
+- Write a function's return type in its header (`(…) : T`) only where its reply can't be inferred. A named return's type takes the colon: `: (ack: Text)`.
 - One script per describe, and one or two runtime describes per file. Each script is a Rust build, so fold cases into the script.
 - Use `__tests__/helpers.js` (`expectBehavior`, `createActor`, `expectActorBehavior`, `compileActor`) directly. No in-file wrappers, step builders or assertion helpers.
 - Each `it` is a literal step, `expectBehavior(script, { input }, { output })`, matching the exact reply. Use `objectContaining` only for fields that really vary.
