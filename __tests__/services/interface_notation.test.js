@@ -316,7 +316,7 @@ describe('props and cells — validation', () => {
       },
     },
   };
-  const withBox = (body) => compileSrc(`use :Box = Shapes\n${body}\n`, {
+  const withBox = (body) => compileSrc(`use Shapes::Box\n${body}\n`, {
     remotes: [{ path: 'Shapes', service: shapes }],
   });
 

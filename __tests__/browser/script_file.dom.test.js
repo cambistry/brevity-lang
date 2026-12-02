@@ -73,7 +73,7 @@ describe('browser external script — append! to body', () => {
     const page = await loadPage(html, {
       sources: {
         '/app.bv': `use document
-use :p = HTML
+use HTML::p
 body = document.body()
 body.append!(<p>From file</p>)
 `,

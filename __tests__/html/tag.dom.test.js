@@ -92,126 +92,126 @@ describe('HTML tag smoke — unknown attribute rejected', () => {
 describe('HTML tag own attributes — happy paths', () => {
   it('a — every own attribute', () => {
     expect(() => compileWithHTML(`
-      use :a = HTML
+      use HTML::a
       @test. = { e = a(href: "/x", target: "_blank", rel: "noopener", download: "file.pdf", type: "application/pdf", hreflang: "en", ping: "https://example.com/p", referrerpolicy: "no-referrer") }
     `)).not.toThrow();
   });
 
   it('blockquote(cite: Text)', () => {
     expect(() => compileWithHTML(`
-      use :blockquote = HTML
+      use HTML::blockquote
       @test. = { e = blockquote(cite: "https://example.com") }
     `)).not.toThrow();
   });
 
   it('ol — every own attribute', () => {
     expect(() => compileWithHTML(`
-      use :ol = HTML
+      use HTML::ol
       @test. = { e = ol(type: "1", start: 5, reversed: true) }
     `)).not.toThrow();
   });
 
   it('li(value: Integer)', () => {
     expect(() => compileWithHTML(`
-      use :li = HTML
+      use HTML::li
       @test. = { e = li(value: 3) }
     `)).not.toThrow();
   });
 
   it('td — every own attribute', () => {
     expect(() => compileWithHTML(`
-      use :td = HTML
+      use HTML::td
       @test. = { e = td(colspan: 2, rowspan: 1, headers: "h1") }
     `)).not.toThrow();
   });
 
   it('th — every own attribute', () => {
     expect(() => compileWithHTML(`
-      use :th = HTML
+      use HTML::th
       @test. = { e = th(colspan: 2, rowspan: 1, headers: "h1", scope: "row", abbr: "abbr") }
     `)).not.toThrow();
   });
 
   it('form — every own attribute', () => {
     expect(() => compileWithHTML(`
-      use :form = HTML
+      use HTML::form
       @test. = { e = form(action: "/submit", method: "post", target: "_self", enctype: "multipart/form-data", autocomplete: "on", novalidate: true, name: "main") }
     `)).not.toThrow();
   });
 
   it('input — every own attribute', () => {
     expect(() => compileWithHTML(`
-      use :input = HTML
+      use HTML::input
       @test. = { e = input(type: "text", name: "q", value: "hello", placeholder: "search", required: true, disabled: false, readonly: false, min: 0, max: 100, step: 1, minlength: 1, maxlength: 64, pattern: "[a-z]+", accept: "image/*", multiple: false, checked: false, autocomplete: "off", list: "options", src: "/img.png", alt: "alt text", form: "main", height: 16, width: 24, size: 32) }
     `)).not.toThrow();
   });
 
   it('button — every own attribute', () => {
     expect(() => compileWithHTML(`
-      use :button = HTML
+      use HTML::button
       @test. = { e = button(type: "submit", name: "go", value: "yes", disabled: false, form: "main", formaction: "/x", formmethod: "post", formnovalidate: true, formtarget: "_self") }
     `)).not.toThrow();
   });
 
   it('select — every own attribute', () => {
     expect(() => compileWithHTML(`
-      use :select = HTML
+      use HTML::select
       @test. = { e = select(name: "x", multiple: true, required: true, disabled: false, size: 4, autocomplete: "on", form: "main") }
     `)).not.toThrow();
   });
 
   it('option — every own attribute', () => {
     expect(() => compileWithHTML(`
-      use :option = HTML
+      use HTML::option
       @test. = { e = option(value: "a", selected: true, disabled: false, label: "Apple") }
     `)).not.toThrow();
   });
 
   it('textarea — every own attribute', () => {
     expect(() => compileWithHTML(`
-      use :textarea = HTML
+      use HTML::textarea
       @test. = { e = textarea(name: "msg", rows: 4, cols: 40, placeholder: "Type", required: true, disabled: false, readonly: false, minlength: 1, maxlength: 1000, wrap: "soft", autocomplete: "off", form: "main") }
     `)).not.toThrow();
   });
 
   it('label — every own attribute', () => {
     expect(() => compileWithHTML(`
-      use :label = HTML
+      use HTML::label
       @test. = { e = label(for: "x", form: "main") }
     `)).not.toThrow();
   });
 
   it('img — every own attribute', () => {
     expect(() => compileWithHTML(`
-      use :img = HTML
+      use HTML::img
       @test. = { e = img(src: "/i.png", srcset: "/i.png 1x, /i2.png 2x", alt: "x", width: 100, height: 80, sizes: "100vw", loading: "lazy", decoding: "async", fetchpriority: "high", crossorigin: "anonymous", referrerpolicy: "no-referrer", usemap: "#m", ismap: false) }
     `)).not.toThrow();
   });
 
   it('canvas — every own attribute', () => {
     expect(() => compileWithHTML(`
-      use :canvas = HTML
+      use HTML::canvas
       @test. = { e = canvas(width: 320, height: 240) }
     `)).not.toThrow();
   });
 
   it('iframe — every own attribute', () => {
     expect(() => compileWithHTML(`
-      use :iframe = HTML
+      use HTML::iframe
       @test. = { e = iframe(src: "/x", srcdoc: "<p>x</p>", name: "f1", sandbox: "allow-scripts", allow: "camera", allowfullscreen: true, loading: "lazy", referrerpolicy: "no-referrer", width: 640, height: 480) }
     `)).not.toThrow();
   });
 
   it('details — every own attribute', () => {
     expect(() => compileWithHTML(`
-      use :details = HTML
+      use HTML::details
       @test. = { e = details(open: true, name: "g1") }
     `)).not.toThrow();
   });
 
   it('dialog(open: Boolean)', () => {
     expect(() => compileWithHTML(`
-      use :dialog = HTML
+      use HTML::dialog
       @test. = { e = dialog(open: true) }
     `)).not.toThrow();
   });
@@ -241,21 +241,21 @@ describe('HTML tag own attributes — happy paths', () => {
 describe('HTML tag union overloads — happy variants', () => {
   it('a(download: Boolean) accepted', () => {
     expect(() => compileWithHTML(`
-      use :a = HTML
+      use HTML::a
       @test. = { e = a(download: true) }
     `)).not.toThrow();
   });
 
   it('a(download: Text) accepted', () => {
     expect(() => compileWithHTML(`
-      use :a = HTML
+      use HTML::a
       @test. = { e = a(download: "file.pdf") }
     `)).not.toThrow();
   });
 
   it('a(download: Integer) rejected', () => {
     expect(() => compileWithHTML(`
-      use :a = HTML
+      use HTML::a
       @test. = { e = a(download: 1) }
     `)).toThrow(/named arg 'download'.*'Integer' is not assignable to 'Boolean \| Text'/);
   });
@@ -266,14 +266,14 @@ describe('HTML tag union overloads — happy variants', () => {
     ['Decimal', '3.14'],
   ])('input(:value %s) accepted', (_label, val) => {
     expect(() => compileWithHTML(`
-      use :input = HTML
+      use HTML::input
       @test. = { e = input(value: ${val}) }
     `)).not.toThrow();
   });
 
   it('input(value: Boolean) rejected', () => {
     expect(() => compileWithHTML(`
-      use :input = HTML
+      use HTML::input
       @test. = { e = input(value: true) }
     `)).toThrow(/named arg 'value'.*'Boolean' is not assignable to 'Text \| Integer \| Decimal'/);
   });
@@ -284,7 +284,7 @@ describe('HTML tag union overloads — happy variants', () => {
     ['Text',    '"2026-01-01"'],
   ])('input(:min %s) accepted', (_label, val) => {
     expect(() => compileWithHTML(`
-      use :input = HTML
+      use HTML::input
       @test. = { e = input(min: ${val}) }
     `)).not.toThrow();
   });
@@ -295,7 +295,7 @@ describe('HTML tag union overloads — happy variants', () => {
     ['Text',    '"2026-12-31"'],
   ])('input(:max %s) accepted', (_label, val) => {
     expect(() => compileWithHTML(`
-      use :input = HTML
+      use HTML::input
       @test. = { e = input(max: ${val}) }
     `)).not.toThrow();
   });
@@ -306,7 +306,7 @@ describe('HTML tag union overloads — happy variants', () => {
     ['Text',    '"any"'],
   ])('input(:step %s) accepted', (_label, val) => {
     expect(() => compileWithHTML(`
-      use :input = HTML
+      use HTML::input
       @test. = { e = input(step: ${val}) }
     `)).not.toThrow();
   });
@@ -316,14 +316,14 @@ describe('HTML tag union overloads — happy variants', () => {
     ['Integer', '7'],
   ])('button(:value %s) accepted', (_label, val) => {
     expect(() => compileWithHTML(`
-      use :button = HTML
+      use HTML::button
       @test. = { e = button(value: ${val}) }
     `)).not.toThrow();
   });
 
   it('button(value: Boolean) rejected', () => {
     expect(() => compileWithHTML(`
-      use :button = HTML
+      use HTML::button
       @test. = { e = button(value: true) }
     `)).toThrow(/named arg 'value'.*'Boolean' is not assignable to 'Text \| Integer'/);
   });
@@ -334,7 +334,7 @@ describe('HTML tag union overloads — happy variants', () => {
     ['Decimal', '1.5'],
   ])('option(:value %s) accepted', (_label, val) => {
     expect(() => compileWithHTML(`
-      use :option = HTML
+      use HTML::option
       @test. = { e = option(value: ${val}) }
     `)).not.toThrow();
   });

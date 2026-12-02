@@ -3,7 +3,7 @@ import { compileSource } from '../helpers.js';
 import { documentDocument, jsDocument } from '../../src/codegen/browser/runtime.js';
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// Arbitrary JavaScript is its own grant: `use :eval = JS`. `eval` runs a JS string at
+// Arbitrary JavaScript is its own grant: `use JS::eval`. `eval` runs a JS string at
 // global scope and replies its stringified result. `document` grants no eval, so a
 // file that can run anything says so in its header.
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -14,7 +14,7 @@ describe('browser inline script — JS eval', () => {
     <head>
       <script type="module" src="/src/codegen/browser/brevity.js"></script>
       <script type="text/brevity" id="main">
-        use :eval = JS
+        use JS::eval
         @run = { x Text = eval("1 + 2"); return x }
       </script>
     </head>
@@ -43,7 +43,7 @@ describe('browser inline script — JS eval reads page state', () => {
       <script type="module" src="/src/codegen/browser/brevity.js"></script>
       <title>Hello Eval</title>
       <script type="text/brevity" id="main">
-        use :eval = JS
+        use JS::eval
         @run = { x Text = eval("document.title"); return x }
       </script>
     </head>

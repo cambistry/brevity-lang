@@ -532,7 +532,7 @@ describe('destructure entries — must be exported by the manifest', () => {
 
   it('an op the manifest declares → compiles', () => {
     expect(() => compileSource(`
-      use :double = Math
+      use Math::double
       @go = {
         :result Integer = double(n: 5)
         return :result
@@ -542,7 +542,7 @@ describe('destructure entries — must be exported by the manifest', () => {
 
   it('an op the manifest lacks → compile error names it and the dependency', () => {
     expect(() => compileSource(`
-      use :dubble = Math
+      use Math::dubble
       @go = {
         :result Integer = dubble(n: 5)
         return :result
@@ -909,7 +909,7 @@ describe('body-form DI destructure — <:Name> + (...) = Name', () => {
 // cell takes its reply's value.
 describe('a function of a service, called in a cell\'s initializer', () => {
   const script = `
-    use :double = Math
+    use Math::double
     r Integer = double(2)
     @r = () -> r
   `;

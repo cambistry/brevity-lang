@@ -56,7 +56,7 @@ describe('a lambda as a value', () => {
 describe('a lambda calling an imported function', () => {
   const remotes = [{ path: 'S', service: { public: { ping: [{ args: ['Integer'], re: ['Integer'], writes: false }] } } }];
   const script = `
-    use :ping = S
+    use S::ping
     @g = {
       f = (n Integer) { r Integer = ping(n); return r }
       x Integer = f(1)

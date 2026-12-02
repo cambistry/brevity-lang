@@ -61,7 +61,7 @@ describe('template emission — structured children wire shape', () => {
   describe('static inner only', () => {
     it('<div>hello</div> emits children: ["hello"]', async () => {
       const script = `
-        use :div = HTML
+        use HTML::div
         @create = () -> <div>hello</div>
       `;
       await expectEmission(script,
@@ -78,7 +78,7 @@ describe('template emission — structured children wire shape', () => {
   describe('single dynamic interpolation', () => {
     it('<div>{{ content }}</div> emits children: ["#<main:create:@0>"]', async () => {
       const script = `
-        use :div = HTML
+        use HTML::div
         content *Text = "initial"
         @create = () -> <div>{{ content }}</div>
       `;
@@ -96,7 +96,7 @@ describe('template emission — structured children wire shape', () => {
   describe('mixed static and dynamic inner', () => {
     it('<div>pre {{ content }} post</div> emits interleaved children', async () => {
       const script = `
-        use :div = HTML
+        use HTML::div
         content *Text = "middle"
         @create = () -> <div>pre {{ content }} post</div>
       `;
@@ -114,7 +114,7 @@ describe('template emission — structured children wire shape', () => {
   describe('multiple dynamic interpolations', () => {
     it('two adjacent { expr } slots allocate @0 and @1 in source order', async () => {
       const script = `
-        use :div = HTML
+        use HTML::div
         a *Text = "x"
         b *Text = "y"
         @create = () -> <div>{{ a }}{{ b }}</div>
@@ -130,7 +130,7 @@ describe('template emission — structured children wire shape', () => {
 
     it('dynamic slots separated by literals interleave addresses and text', async () => {
       const script = `
-        use :div = HTML
+        use HTML::div
         first *Text = "A"
         last *Text = "Z"
         @create = () -> <div>{{ first }} middle {{ last }}</div>
@@ -180,7 +180,7 @@ describe('template emission — structured children wire shape', () => {
   describe('parent-layer translation on outbound', () => {
     it('a local-form `from` on outbound (the sending function, `:create`) is prefixed with selfAddr', async () => {
       const script = `
-        use :div = HTML
+        use HTML::div
         content *Text = "x"
         @create = () -> <div>{{ content }}</div>
       `;
@@ -210,7 +210,7 @@ describe('template emission — structured children wire shape', () => {
   describe('emitted closure address is independently subscribable', () => {
     it('subscribe to the hole after @create returns the current captured value', async () => {
       const script = `
-        use :div = HTML
+        use HTML::div
         content *Text = "hello"
         @create = () -> <div>{{ content }}</div>
       `;

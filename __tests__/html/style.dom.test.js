@@ -16,7 +16,7 @@ const compileWithHTML = (src) =>
 describe('<style> compile', () => {
   it('CSS reaches the style element as one text child, unchanged', () => {
     const { output } = compileWithHTML(`
-      use :style = HTML
+      use HTML::style
       @t = () -> <style>/* c */ h2 { margin: 0; } @media (min-width: 1px) { .a::before { content: "}"; } } p:hover{color:#f00}</style>
     `);
     expect(output).toContain(
@@ -26,7 +26,7 @@ describe('<style> compile', () => {
 
   it('the media attribute compiles', () => {
     expect(() => compileWithHTML(`
-      use :style = HTML
+      use HTML::style
       @t = () -> <style media="print">p { color: red; }</style>
     `)).not.toThrow();
   });

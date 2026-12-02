@@ -23,7 +23,7 @@ function compileWithHTML(source) {
 describe('HTML DI validation — tag must be in destructure list', () => {
   it('tag present in destructure list → compiles cleanly', () => {
     const source = `
-      use :div = HTML
+      use HTML::div
       @create = () -> <div>hello</div>
     `;
     expect(() => compileWithHTML(source)).not.toThrow();
@@ -39,7 +39,7 @@ describe('HTML DI validation — tag must be in destructure list', () => {
 
   it('tag missing from destructure list → compile error names the tag', () => {
     const source = `
-      use :div = HTML
+      use HTML::div
       @create = () -> <h1>Title</h1>
     `;
     expect(() => compileWithHTML(source)).toThrow(/<h1>.*:h1.*HTML/);
@@ -47,7 +47,7 @@ describe('HTML DI validation — tag must be in destructure list', () => {
 
   it('nested tag missing from destructure list → compile error', () => {
     const source = `
-      use :div = HTML
+      use HTML::div
       @create = () -> <div><p>nested</p></div>
     `;
     expect(() => compileWithHTML(source)).toThrow(/<p>.*:p.*HTML/);

@@ -149,7 +149,7 @@ describe('extract — params rendering', () => {
   it('a bare-identifier key is quoted too; its destructure is not surfaced', () => {
     const { interface: iface } = extract(`
       use :div, :span = HTML
-      use :Box = Shapes
+      use Shapes::Box
     `);
     expect(iface.params).toBe('(\n  "HTML":\n  "Shapes":\n)');
   });

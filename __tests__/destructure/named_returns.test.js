@@ -280,7 +280,7 @@ describe('return shape — inherited methods', () => {
         },
       },
     };
-    const withBox = (body) => compileSource(`use :Box = Shapes\n${body}\n`, {
+    const withBox = (body) => compileSource(`use Shapes::Box\n${body}\n`, {
       remotes: [{ path: 'Shapes', service: shapes }],
     });
 
