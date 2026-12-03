@@ -18,12 +18,13 @@ To decide:
 Came up in `text-should-normalize-so-slugs-keep-accented-letters`, where the bv board's slugs
 were settled in the app with a table instead.
 
-## Blocked
+## Decision (2026-12-02; the user: "no opinion, do what feels right")
 
-A design discussion for the user. Leaning: text is NFC wherever it enters a program (a literal,
-a message off the wire, a file read as Text), so equal text is equal codepoints on every target,
-and Text and GraphemeText compare as they do now; Blob keeps bytes as they came. Swift compares
-by canonical equivalence instead (at grapheme level), which costs every comparison; Raku
-normalizes on the way in (NFG), as this leaning does. Rust then needs `unicode-normalization`,
-as it would for any of these. A `normalize(t, form)` waits until something wants a form other
-than NFC. Nothing built.
+Text is NFC wherever it enters a program: a literal (at compile time), a message off the wire, a
+file or a folder's names read as Text, the process's args and environment. So equal-looking text
+is equal codepoints on every target, and Text and GraphemeText compare as they do. Blob keeps its
+bytes as they came. Text goes out as it is held. Nearly all text is NFC already, so this rarely
+changes a byte; APFS finds a file under either form of its name. Rust needs the
+`unicode-normalization` crate. No `normalize(t, form)` until something wants another form.
+
+Left to do here: the note (notes/), and the implementation filed in Inbox.
