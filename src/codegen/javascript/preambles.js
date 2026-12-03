@@ -776,6 +776,21 @@ export const OBJECT_PREAMBLE = `const BvObject = {
       throw new Error("'" + name + "' requires exactly 1 positional return value, got " + s.positional.length);
     return s.positional[0];
   },
+  // Objects as one: their positionals in order, their named fields together. A name two of
+  // them give is an error.
+  merge(parts) {
+    const positional = [];
+    const named = {};
+    for (const p of parts) {
+      const s = BvObject.pack(p);
+      positional.push(...s.positional);
+      for (const [k, v] of Object.entries(s.named)) {
+        if (Object.hasOwn(named, k)) throw new Error("'" + k + "' is named twice");
+        named[k] = v;
+      }
+    }
+    return { positional, named, positional_types: null, named_types: null };
+  },
   splat(s) {
     // A self-return's reply is the bare local self address.
     if (s.selfReturn) return '#<:>';

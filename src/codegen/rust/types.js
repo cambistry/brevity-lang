@@ -177,6 +177,21 @@ impl BvObject {
     fn empty() -> Self {
         BvObject { positional: vec![], named: Map::new() }
     }
+    // Objects as one: their positionals in order, their named fields together. A name two of
+    // them give is an error.
+    #[allow(dead_code)]
+    fn merge(parts: &[Value]) -> Self {
+        let mut out = BvObject::empty();
+        for p in parts {
+            let s = BvObject::pack(p);
+            out.positional.extend(s.positional);
+            for (k, v) in s.named {
+                if out.named.contains_key(&k) { panic!("'{}' is named twice", k); }
+                out.named.insert(k, v);
+            }
+        }
+        out
+    }
     fn pack(payload: &Value) -> Self {
         if payload.is_null() {
             return BvObject::empty();
@@ -857,6 +872,8 @@ const isFnValueCall = (expr) => /^\{ (?:.* )?let _cfr = .*\.one_or_null\(\) \}$/
 
 function toJsonValue(expr, brevityType) {
   if (isFieldRead(expr) || isFnValueCall(expr)) return expr;
+  // An Object is held as a BvObject or a Value; either is a Value here.
+  if (brevityType === 'Object') return `bv_val(&(${expr}))`;
   // Element-returning list helpers always produce a Value (Value::Null on
   // out-of-range, Value::* otherwise). Inference reports the element's type
   // (Integer/Decimal/Text/...), but the runtime call already yields Value —

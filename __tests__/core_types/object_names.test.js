@@ -38,6 +38,62 @@ describe('an Object\'s names, sorted on the wire', () => {
   });
 });
 
+// A reply that spreads an Object beside other fields replies them all; a name two of them give
+// is an error when it runs.
+describe('a reply\'s spreads and the fields beside them', () => {
+  const script = `
+    @plus = {
+      a Object = (x: 1, y: 2)
+      return ...a, z: 3
+    }
+    @two = {
+      a Object = (x: 1)
+      b Object = (y: 2)
+      return ...a, ...b
+    }
+    @clash = {
+      a Object = (x: 1, z: 9)
+      return ...a, z: 3
+    }
+    both = () -> {
+      a Object = (m: 2)
+      return ...a, n: 1
+    }
+    @viaFn = {
+      o Object = both()
+      return o
+    }
+  `;
+
+  it('a spread and a field', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'plus', from: 'c' } },
+      { output: inNameOrder({ id: '1', re: [{ x: 1, y: 2, z: 3 }], to: 'c', ty: [{ x: 'Integer', y: 'Integer', z: 'Integer' }] }) },
+    );
+  });
+
+  it('two spreads', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'two', from: 'c' } },
+      { output: inNameOrder({ id: '1', re: [{ x: 1, y: 2 }], to: 'c', ty: [{ x: 'Integer', y: 'Integer' }] }) },
+    );
+  });
+
+  it('a name a spread gives again is an error', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'clash', from: 'c' } },
+      { output: { id: '1', ex: { clash: 'error' }, to: 'c' } },
+    );
+  });
+
+  it('a function\'s return, spread beside a field', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'viaFn', from: 'c' } },
+      { output: inNameOrder({ id: '1', re: [{ m: 2, n: 1 }], to: 'c', ty: [{ m: 'Integer', n: 'Integer' }] }) },
+    );
+  });
+});
+
 describe('an Object\'s names, unique', () => {
   it('an Object naming a field twice', () => {
     expect(() => compileSource(`

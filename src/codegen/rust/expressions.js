@@ -650,6 +650,10 @@ function genRustExprBody(expr, typeEnv, eCtx) {
     const inner = genRustExpr(expr.expr, typeEnv, eCtx);
     return `(!matches!(&${inner}, Value::Null))`;
   }
+  // A reply's spreads and fields, as one Object (src/as_check.js, mergeSpreads).
+  if (expr.type === 'ObjectMerge') {
+    return `BvObject::merge(&[${expr.parts.map(p => `bv_val(&(${genRustExpr(p, typeEnv, eCtx)}))`).join(', ')}])`;
+  }
   if (expr.type === 'ObjectConstructor' || expr.type === 'ObjectLiteral') {
     const positional = expr.args.filter(a => a.positional);
     const named = expr.args.filter(a => a.key !== undefined && a.type !== 'Function');

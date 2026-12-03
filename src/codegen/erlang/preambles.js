@@ -809,6 +809,17 @@ bv_object_pack(L) when is_list(L) ->
 bv_object_pack(M) when is_map(M) -> {[], M};
 bv_object_pack(_) -> {[], #{}}.
 
+%% Objects as one: their positionals in order, their named fields together. A name two of
+%% them give is an error.
+bv_object_merge(Parts) ->
+    lists:foldl(fun(Part, {AccPos, AccNamed}) ->
+        {Pos, Named} = bv_object_pack(Part),
+        case [K || K <- maps:keys(Named), maps:is_key(K, AccNamed)] of
+            [] -> {AccPos ++ Pos, maps:merge(AccNamed, Named)};
+            [K | _] -> error({bv_named_twice, K})
+        end
+    end, {[], #{}}, Parts).
+
 %% A field read on a value nothing types (a reply, say), as JS reads one: a
 %% field of a map or of an Object's named slot, and null for anything else.
 bv_dot_(K, M) when is_map(M) -> maps:get(K, M, null);

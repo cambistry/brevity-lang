@@ -823,6 +823,11 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
     return genObjectConstructor(ctx, expr, typeEnv, sCtx);
   }
 
+  // A reply's spreads and fields, as one Object (src/as_check.js, mergeSpreads).
+  if (expr.type === 'ObjectMerge') {
+    return `bv_object_merge([${expr.parts.map(p => genExpr(ctx, p, typeEnv, sCtx)).join(', ')}])`;
+  }
+
   if (expr.type === 'AsExpr') {
     const inner = genExpr(ctx, expr.expr, typeEnv, sCtx);
     const isCall = expr.expr.type === 'FunctionCallExpr' || expr.expr.type === 'DotCallExpr' || expr.expr.type === 'DotAccessExpr';

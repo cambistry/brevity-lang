@@ -304,6 +304,7 @@ export function lowerAs(ast) {
       for (const item of s.pattern || []) if (item.name) env.set(item.name, item.typeEnc);
       return;
     }
+    if ((s.type === 'Reply' || s.type === 'Return') && s.fields?.length > 1 && s.fields.some(f => f.spread)) s = mergeSpreads(s, env, out);
     if (s.type === 'Reply' || s.type === 'Return') {
       for (const f of s.fields || []) {
         visit(f.expr ?? f.value, env);
@@ -325,6 +326,28 @@ export function lowerAs(ast) {
     visit(s, env);
     bindScope(s, env);
     out.push(s);
+  };
+
+  // A reply that spreads an Object beside other fields (\`return ...a, z: 3\`) replies them all:
+  // its parts, each spread and each run of other fields, are merged into one Object, which it
+  // spreads. A name two parts give is an error as it runs (notes/object-model-2026-12-02.md).
+  const mergeSpreads = (s, env, out) => {
+    const parts = [];
+    let run = [];
+    const flush = () => { if (run.length) parts.push({ type: 'ObjectLiteral', args: run }); run = []; };
+    for (const f of s.fields) {
+      if (f.spread) { flush(); parts.push(f.expr ?? { type: 'Identifier', name: f.name }); continue; }
+      if (f.positional) run.push({ positional: true, expr: f.expr, type: null });
+      else if (f.key !== undefined) run.push({ key: f.key, expr: f.value ?? f.expr, type: null });
+      else if (f.sigil !== undefined) run.push({ key: f.sigil, expr: { type: f.ref ? 'RefRead' : 'Identifier', name: f.sigil }, type: null });
+      else run.push({ key: f.name, expr: { type: 'Identifier', name: f.name }, type: null });
+    }
+    flush();
+    const name = raw('m');
+    parts.forEach(part => visit(part, env));
+    out.push({ type: 'TypedAssign', name, typeNameEnc: 'Object', value: { type: 'ObjectMerge', parts } });
+    env.set(name, 'Object');
+    return { ...s, fields: [{ spread: true, name, type: null }] };
   };
 
   // A call of the actor's own function given to another actor (\`Log.note(#shout("up"))\`):

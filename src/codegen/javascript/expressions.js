@@ -152,6 +152,7 @@ export function collectFreeVars(ctx, funcNode) {
       expr.args.forEach(a => { if (a.expr) walkExpr(a.expr); });
       return;
     }
+    if (expr.type === 'ObjectMerge') { expr.parts.forEach(walkExpr); return; }
     if (expr.type === 'TypeConstruction') {
       expr.args.forEach(walkExpr);
       return;
@@ -301,6 +302,7 @@ export function lambdaUsesOuterRefs(ctx, funcNode) {
     if (expr.type === 'ObjectConstructor' || expr.type === 'ObjectLiteral') {
       return expr.args.some(a => a.expr && hasRefRead(a.expr));
     }
+    if (expr.type === 'ObjectMerge') return expr.parts.some(hasRefRead);
     if (expr.type === 'TypeConstruction') {
       return expr.args.some(hasRefRead);
     }
@@ -784,6 +786,8 @@ export function genExpr(ctx, expr) {
   if (expr.type === 'ObjectLiteral') {
     return genExpr(ctx, { ...expr, type: 'ObjectConstructor' });
   }
+  // A reply's spreads and fields, as one Object (src/as_check.js, mergeSpreads).
+  if (expr.type === 'ObjectMerge') return `BvObject.merge([${expr.parts.map(p => genExpr(ctx, p)).join(', ')}])`;
   if (expr.type === 'ObjectConstructor') {
     const positional = expr.args.filter(a => a.positional);
     const named = expr.args.filter(a => a.key !== undefined);
