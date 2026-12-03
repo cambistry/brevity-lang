@@ -17,7 +17,7 @@ const rootWith = ({ link, repo }) => {
   const app = join(root, 'kanban', 'bv');
   for (const d of [app, join(root, '.kanban', 'lists'), join(root, '.kanban', 'tickets')]) mkdirSync(d, { recursive: true });
   cpSync(join(bv, '..', 'station.mjs'), join(root, 'kanban', 'station.mjs'));
-  cpSync(bv, app, { recursive: true, filter: (src) => !/__tests__|\.opre-build/.test(src) });
+  cpSync(bv, app, { recursive: true, filter: (src) => !/__tests__|\.opre-build|\.scratch/.test(src) });
   writeFileSync(join(root, 'kanban', 'columns'), 'inbox   Inbox\n');
   writeFileSync(join(root, '.kanban', 'lists', 'inbox'), 'alpha\n');
   writeFileSync(join(root, '.kanban', 'tickets', 'alpha.md'), '# Alpha\n');

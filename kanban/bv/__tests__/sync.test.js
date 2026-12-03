@@ -34,7 +34,7 @@ git(kanban, 'config', 'user.email', 't@t');
 const app = join(root, 'kanban', 'bv');
 mkdirSync(app, { recursive: true });
 cpSync(join(bv, '..', 'station.mjs'), join(root, 'kanban', 'station.mjs'));
-cpSync(bv, app, { recursive: true, filter: (src) => !/__tests__|\.opre-build/.test(src) });
+cpSync(bv, app, { recursive: true, filter: (src) => !/__tests__|\.opre-build|\.scratch/.test(src) });
 writeFileSync(join(root, 'kanban', 'columns'), 'inbox   Inbox\ntodo    To Do\n');
 
 const intervals = [];

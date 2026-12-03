@@ -537,25 +537,40 @@ export function lowerAs(ast) {
   };
 
   // `c <- f()` anywhere, f a function of the actor or of one it's in: the cell holds
-  // the reply's one value, unless it is an Object cell.
+  // the reply's one value, unless it is an Object cell. So does `c <- if … { f() } else { … }`
+  // (or a `catch`): a branch may give the reply, in its wire form, so the value is read into
+  // the cell's type whichever branch gives it.
   const markCellCalls = (actor) => {
     const ownFns = new Set((actor.functions || []).map(f => f.name));
     const cellTypes = new Map((actor.stateVarDecls || []).map(d => [d.name, d.typeNameEnc]));
+    const isOwnCall = (v) => v?.type === 'FunctionCallExpr' && (ownFns.has(v.callee?.name) || v.outerFnCall);
+    const holdsOwnCall = (v) => {
+      if (!v || typeof v !== 'object') return false;
+      if (Array.isArray(v)) return v.some(holdsOwnCall);
+      if (isOwnCall(v)) return true;
+      return Object.entries(v).some(([k, x]) => k !== 'loc' && x && typeof x === 'object' && holdsOwnCall(x));
+    };
     const mark = (node, cells) => {
       if (!node || typeof node !== 'object') return;
       if (Array.isArray(node)) { node.forEach(n => mark(n, cells)); return; }
       if (node.type === 'RefDecl' && typeof node.name === 'string') cells.set(node.name, node.typeNameEnc);
-      if (node.type === 'SetStatement' && node.value?.type === 'FunctionCallExpr' && (ownFns.has(node.value.callee?.name) || node.value.outerFnCall)
-        && cells.get(node.name) !== 'Object') {
+      if (node.type === 'SetStatement' && isOwnCall(node.value) && cells.get(node.name) !== 'Object') {
         // Its reply comes back in its wire form, read into the cell's type as a bind's is.
         const t = cells.get(node.name);
         const desc = known(t) ? asDescriptor(t, typeDecls) : null;
         if (desc !== null) node.value = asExpr(node.value, t, desc);
         else node.soleValue = true;
+      } else if (node.type === 'SetStatement' && (node.value?.type === 'IfExpr' || node.value?.type === 'CatchExpr') && holdsOwnCall(node.value)) {
+        const t = cells.get(node.name);
+        const desc = known(t) && t !== 'Object' ? asDescriptor(t, typeDecls) : null;
+        if (desc !== null) node.value = asExpr(node.value, t, desc);
       }
       for (const [k, v] of Object.entries(node)) if (k !== 'loc' && v && typeof v === 'object') mark(v, cells);
     };
+    // A function's body, and the actor's own (a `sub`'s handler is in it), and its constructor's.
     for (const f of actor.functions || []) mark(f.body, new Map(cellTypes));
+    mark(actor.initBody, new Map(cellTypes));
+    mark(actor.constructorBody, new Map(cellTypes));
   };
 
   collectActors(ast.actors);

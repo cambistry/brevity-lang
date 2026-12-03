@@ -16,7 +16,7 @@ mkdirSync(tickets, { recursive: true });
 mkdirSync(join(root, '.kanban', 'lists'), { recursive: true });
 writeFileSync(join(root, 'kanban', 'columns'), '');
 cpSync(join(bv, '..', 'station.mjs'), join(root, 'kanban', 'station.mjs'));
-cpSync(bv, app, { recursive: true, filter: (src) => !/__tests__|\.opre-build/.test(src) });
+cpSync(bv, app, { recursive: true, filter: (src) => !/__tests__|\.opre-build|\.scratch/.test(src) });
 writeFileSync(join(tickets, 'alpha.md'), '---\ncreated: 2026-11-30\nstatus: review\n---\n# Alpha\n\nThe first.\n');
 writeFileSync(join(tickets, 'beta.md'), 'C# notes come first\n\n# Beta\n');
 
@@ -85,6 +85,45 @@ describe('the board\'s tickets', () => {
     writeFileSync(join(tickets, 'beta.md'), '# Beta, renamed\n');
     await until(async () => (await titles()).includes('Beta, renamed'));
     expect(await titles()).toEqual(['Alpha', 'Beta, renamed', 'Delta', 'Gamma']);
+  });
+
+  it('stays current through files added and deleted while it reads: every ticket held, none twice, none missing', async () => {
+    const slugs = async () => (await host.send(main, { id: 's', op: 'all', to: './model/tickets', from: 'c' })).re[0].map(([t]) => t.slug);
+    // Rounds of files added and some deleted, a few milliseconds apart: each round's listing
+    // arrives while the last one's is still being read.
+    const names = Array.from({ length: 60 }, (_, i) => `churn-${String(i).padStart(2, '0')}`);
+    for (let r = 0; r < 6; r++) {
+      const round = names.slice(r * 10, r * 10 + 10);
+      for (const n of round) writeFileSync(join(tickets, `${n}.md`), `# ${n}\n`);
+      await new Promise((ok) => setTimeout(ok, 5));
+      for (const n of round.filter((_, i) => i % 3 === 0)) rmSync(join(tickets, `${n}.md`));
+      await new Promise((ok) => setTimeout(ok, 5));
+    }
+    const kept = names.filter((_, i) => i % 10 % 3 !== 0);
+    await until(async () => (await slugs()).filter((s) => s.startsWith('churn-')).join() === kept.join());
+    expect((await slugs()).filter((s) => s.startsWith('churn-'))).toEqual(kept);
+    expect(await host.send(main, { id: '1', op: 'newest', to: './model/tickets', from: 'c' }))
+      .toEqual({ id: '1', re: [['gamma', 'alpha', 'beta', ...kept, 'delta']], ty: [['%t', 'List', ['Text']]], to: 'c' });
+    for (const n of kept) rmSync(join(tickets, `${n}.md`));
+    await until(async () => !(await slugs()).some((s) => s.startsWith('churn-')));
+    expect(await slugs()).toEqual(['alpha', 'beta', 'delta', 'gamma']);
+  });
+
+  it('a ticket made here is held as a ticket from the moment its file changes, before the listing is read again', async () => {
+    const held = async () => (await host.send(main, { id: 'a', op: 'all', to: './model/tickets', from: 'c' })).re[0].map(([t]) => t?.slug ?? null);
+    expect(await host.send(main, { id: '1', op: [['Epsilon', '2026-12-04'], 'make!'], ty: [['Text', 'Text']], to: './model/tickets', from: 'c' }))
+      .toEqual({ id: '1', re: ['epsilon'], ty: ['Text'], to: 'c' });
+    // Read as each change comes: every one a ticket, none a hole.
+    const seen = [];
+    for (let i = 0; i < 100 && !seen.at(-1)?.includes('epsilon'); i++) {
+      seen.push(await held());
+      await new Promise((ok) => setTimeout(ok, 2));
+    }
+    expect(seen.flat().filter((s) => s === null)).toEqual([]);
+    expect(await host.send(main, { id: '2', op: 'newest', to: './model/tickets', from: 'c' }))
+      .toEqual({ id: '2', re: [['epsilon', 'gamma', 'alpha', 'beta', 'delta']], ty: [['%t', 'List', ['Text']]], to: 'c' });
+    rmSync(join(tickets, 'epsilon.md'));
+    await until(async () => !(await held()).includes('epsilon'));
   });
 
   it('finds a ticket by its slug', async () => {

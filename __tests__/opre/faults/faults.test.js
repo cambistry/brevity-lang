@@ -101,6 +101,6 @@ describe('a crash, through `opre run --faults`', () => {
 
   it('`--faults` takes a log', () => {
     const r = spawnSync(process.execPath, [join(repo, 'opre', 'opre.mjs'), 'run', '--faults'], { cwd: repo, encoding: 'utf8' });
-    expect({ status: r.status, stderr: r.stderr }).toEqual({ status: 2, stderr: 'usage: opre build <actor> | opre run [--faults <log>] <actor> [args…]\n' });
+    expect({ status: r.status, stderr: r.stderr }).toEqual({ status: 2, stderr: 'usage: opre build <actor> | opre run [--faults <log>] [--trace <log>] <actor> [args…]\n' });
   });
 });

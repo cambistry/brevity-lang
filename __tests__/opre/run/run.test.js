@@ -1,4 +1,5 @@
 import { spawnSync } from 'child_process';
+import { readFileSync, rmSync } from 'fs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 
@@ -39,8 +40,28 @@ describe('opre command', () => {
     });
   });
 
+  it('run --trace appends each message routed, read from the app\'s folder, a line each as it goes', () => {
+    const dir = join(repo, '__tests__/opre/run/fixtures/app/.scratch');
+    rmSync(dir, { recursive: true, force: true });
+    const r = opre('run', '--trace', '.scratch/trace.log', '__tests__/opre/run/fixtures/app');
+    const lines = readFileSync(join(dir, 'trace.log'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+    rmSync(dir, { recursive: true, force: true });
+    expect({ status: r.status, stderr: r.stderr }).toEqual({ status: 7, stderr: '' });
+    expect(lines).toEqual([{
+      time: expect.any(String),
+      from: '__main__.bv',
+      msg: { id: '1', op: [[{ code: '7' }], 'stop.'], to: './ender', ty: [[{ code: 'Integer' }]] },
+    }]);
+  });
+
+  it('run takes each of its options once, and each takes a log', () => {
+    for (const args of [['--trace'], ['--trace', 'a.log', '--trace', 'b.log', '__tests__/opre/run/fixtures/app'], ['--faults', 'a.log', '--faults', 'b.log', '__tests__/opre/run/fixtures/app']]) {
+      expect(opre('run', ...args).status).toBe(2);
+    }
+  });
+
   it('takes a command and an actor', () => {
     const r = opre();
-    expect({ status: r.status, stdout: r.stdout, stderr: r.stderr }).toEqual({ status: 2, stdout: '', stderr: 'usage: opre build <actor> | opre run [--faults <log>] <actor> [args…]\n' });
+    expect({ status: r.status, stdout: r.stdout, stderr: r.stderr }).toEqual({ status: 2, stdout: '', stderr: 'usage: opre build <actor> | opre run [--faults <log>] [--trace <log>] <actor> [args…]\n' });
   });
 });
