@@ -47,6 +47,32 @@ describe('remote send results', () => {
     `, { remotes })).not.toThrow();
   });
 
+  it('an `if` ending a writer, or a silent function, is a statement: it returns self or nothing', () => {
+    expect(() => compileSource(`
+      use Widget
+      start! = (n Integer) -> {
+        if n == 1 {
+          Widget.ping!()
+          Widget.ping!()
+        } else { Widget.ping!() }
+      }
+      @go! = (n Integer) -> { start!(n) }
+      @note. = (n Integer) -> {
+        if n == 1 { Widget.ping!() } else { Widget.ping!() }
+      }
+    `, { remotes })).not.toThrow();
+  });
+
+  it('an `if` ending a writer with a type of its own is its value', () => {
+    expect(() => compileSource(`
+      use Widget
+      start! = (n Integer) : Integer -> {
+        if n == 1 { Widget.ping!() } else { 0 }
+      }
+      @go! = (n Integer) -> { start!(n) }
+    `, { remotes })).toThrow("Cannot use the result of 'Widget.ping!()' — it is declared as silent (return .).");
+  });
+
   it('a send ending a branch of an `if` that is bound is its value', () => {
     expect(() => compileSource(`
       use Widget

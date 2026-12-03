@@ -3090,6 +3090,9 @@ function validateActor(actor, actorInfo, dependencyNames, remotesParsed, factory
     for (const [k, v] of stateTypeEnv) {
       if (!typeEnv.has(k)) typeEnv.set(k, v);
     }
+    // A writer with no type of its own returns self, and a silent function nothing: an \`if\`
+    // ending its body is a statement, its branches' last lines no value.
+    if (Array.isArray(fn.body) && typeof fn.name === 'string' && /[!.]$/.test(fn.name) && fn.declaredReturnEnc === undefined) UNUSED_TAILS.add(fn.body);
     validateBody(fn.body, actorInfo, localDepNames, localRemotes, localFactoryDecls, typeEnv, actorMethods, actorMethodSigs, actorRefRequirements, coercionConstraints, actorMethodsFlat, actorConstructorSigs, actorByName, actorMethodSigsFlat, localFunctionSigs, actorNameSet, actorSettersFlat);
   }
 }
@@ -4615,8 +4618,9 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
       }
     }
 
-    // Reject returning result of remote send when silent or no interface
-    if (s.type === 'Reply') {
+    // Reject returning result of remote send when silent or no interface: a reply, or a return
+    // from a branch.
+    if (s.type === 'Reply' || s.type === 'Return') {
       for (const f of s.fields) {
         const dep = asDepCall(f.expr);
         if (dep) checkRemoteSendAssignable(dep, remotesParsed);
