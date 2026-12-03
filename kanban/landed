@@ -527,3 +527,4 @@ a-loop-is-written-in-an-if-s-block
 opre-should-reuse-an-unchanged-build
 reading-an-actor-s-own-protected-and-private-entries
 compiling-against-the-html-manifest-reads-it-anew-each-time
+known-object-shapes-compile-to-slots

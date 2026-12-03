@@ -14,6 +14,7 @@ import {
   genListDestructureAssign, genPackedReturn, genTyBody, jsSlotTag, jsTyOf,
   collectFreeVars, wrapWithCapture, lambdaUsesOuterRefs,
   jsIdent, mintSsaName, mintSsaNameIn, ssaResolve, stateKey, genSendNew,
+  jsOne, genDestructureSource,
 } from './expressions.js';
 
 // Escape a string for use inside a #<...> wire address.
@@ -238,9 +239,10 @@ export function hasBlockBodies(ifExpr) {
 // place. Every body and block takes its source this way.
 function destructureSource(ctx, s) {
   const src = s.source;
-  const awaited = () => `BvObject.pack(await ${genExpr(ctx, src)})`;
+  const awaited = () => ({ code: `BvObject.pack(await ${genExpr(ctx, src)})`, slots: null });
   if (src.type === 'FunctionCallExpr' && src.callee?.type === 'Identifier' && ctx.destructuredMembers?.has(src.callee.name)) return awaited();
-  if (CALL_LIKE.has(src.type) || src.type === 'ObjectConstructor') return genExpr(ctx, src);
+  // An own call's reply of known shape is read as its values (genDestructureSource).
+  if (CALL_LIKE.has(src.type) || src.type === 'ObjectConstructor') return genDestructureSource(ctx, s);
   if (src.type === 'DotCallExpr') return awaited();
   if (src.type === 'DotAccessExpr' && src.object?.type === 'Identifier' && ctx.childActorVars?.has(src.object.name)) return awaited();
   return null;
@@ -329,7 +331,7 @@ export function genFunctionBodyCode(ctx, params, body, outerEnv = null, declared
       } else if (s.value.type === 'ObjectConstructor') {
         code += emitBinding(s.name, `(${genExpr(ctx, s.value)}).positional[0]`);
       } else if (CALL_LIKE.has(s.value.type)) {
-        code += emitBinding(s.name, `BvObject.one(${genExpr(ctx, s.value)}, ${JSON.stringify(s.name)})`);
+        code += emitBinding(s.name, `${jsOne(ctx, s.value, s.name)}`);
       } else if (s.value.type === 'Function') {
         if (lambdaUsesOuterRefs(ctx, s.value)) {
           if (s.value.body) {
@@ -371,8 +373,8 @@ export function genFunctionBodyCode(ctx, params, body, outerEnv = null, declared
       const source = destructureSource(ctx, s);
       if (source !== null) {
         const tmp = `_r${_tmpIdx++}`;
-        code += `\n  const ${tmp} = ${source};`;
-        code += genDestructureAssign(ctx, s, tmp, '  ');
+        code += `\n  const ${tmp} = ${source.code};`;
+        code += genDestructureAssign(ctx, s, tmp, '  ', source.slots);
       } else {
         code += genDestructureAssign(ctx, s, undefined, '  ');
       }
@@ -525,8 +527,8 @@ function genIfBlockStatements(ctx, body, tmpVar, _outerEnv) {
       const source = destructureSource(ctx, s);
       if (source !== null) {
         const tmp = `_r${_rIdx++}`;
-        code += `\n        const ${tmp} = ${source};`;
-        code += genDestructureAssign(ctx, s, tmp);
+        code += `\n        const ${tmp} = ${source.code};`;
+        code += genDestructureAssign(ctx, s, tmp, '        ', source.slots);
       } else {
         code += genDestructureAssign(ctx, s);
       }
@@ -840,7 +842,7 @@ export function genTypedAssignStmt(ctx, s, emitBinding, outerEnv, indent, counte
     return prefix + emitBinding(s.name, `BvObject.one(${tmpVar}, ${JSON.stringify(s.name)})`);
   }
   if (CALL_LIKE.has(s.value.type))
-    return emitBinding(s.name, `BvObject.one(${genExpr(ctx, s.value)}, ${JSON.stringify(s.name)})`);
+    return emitBinding(s.name, `${jsOne(ctx, s.value, s.name)}`);
   if (s.value.type === 'ObjectConstructor')
     return emitBinding(s.name, `(${genExpr(ctx, s.value)}).positional[0]`);
   return emitBinding(s.name, genExpr(ctx, s.value));
@@ -974,7 +976,7 @@ export function genLocals(ctx, body, outerEnv) {
     }
     if (s.type === 'LaunchStatement') {
       const call = s.call;
-      const genArg = arg => CALL_LIKE.has(arg.type) ? `BvObject.one(${genExpr(ctx, arg)}, '_')` : genExpr(ctx, arg);
+      const genArg = arg => CALL_LIKE.has(arg.type) ? jsOne(ctx, arg, '_') : genExpr(ctx, arg);
       const op = call.args.length === 0
         ? `"${wireLabel(call.callee.name)}"`
         : `[[${call.args.map(genArg).join(', ')}], "${wireLabel(call.callee.name)}"]`;
@@ -993,7 +995,7 @@ export function genLocals(ctx, body, outerEnv) {
       const source = destructureSource(ctx, s);
       if (source === null) return genDestructureAssign(ctx, s);
       const tmp = `_r${_tmpIdx++}`;
-      return `\n        const ${tmp} = ${source};` + genDestructureAssign(ctx, s, tmp);
+      return `\n        const ${tmp} = ${source.code};` + genDestructureAssign(ctx, s, tmp, '        ', source.slots);
     }
     if (s.type === 'TypedAssign') {
       return genTypedAssignStmt(ctx, s, emitBinding, outerEnv, '        ', counters);
@@ -1021,7 +1023,7 @@ export function genLocals(ctx, body, outerEnv) {
         return emitBinding(s.name, `(${genExpr(ctx, s.value)}).positional[0]`);
       }
       if (CALL_LIKE.has(s.value.type)) {
-        return emitBinding(s.name, `BvObject.one(${genExpr(ctx, s.value)}, ${JSON.stringify(s.name)})`);
+        return emitBinding(s.name, `${jsOne(ctx, s.value, s.name)}`);
       }
       return emitBinding(s.name, genExpr(ctx, s.value));
     }
@@ -1071,7 +1073,7 @@ export function genLocals(ctx, body, outerEnv) {
       return emitBinding(s.name, `BvObject.one(BvObject.pack(await ${genExpr(ctx, s.value)}), ${JSON.stringify(s.name)})`);
     }
     if (CALL_LIKE.has(s.value.type)) {
-      return emitBinding(s.name, `BvObject.one(${genExpr(ctx, s.value)}, ${JSON.stringify(s.name)})`);
+      return emitBinding(s.name, `${jsOne(ctx, s.value, s.name)}`);
     }
     if (inferLiteralType(s.value) !== undefined) {
       return emitBinding(s.name, genExpr(ctx, s.value));
@@ -1244,7 +1246,7 @@ function genActorSet(ctx, s) {
 // A cell set from a call to the actor's own function takes the reply's one value
 // (src/as_check.js).
 function genSetValue(ctx, s) {
-  return s.soleValue ? `BvObject.one(${genExpr(ctx, s.value)}, ${JSON.stringify(s.name)})` : genExpr(ctx, s.value);
+  return s.soleValue ? `${jsOne(ctx, s.value, s.name)}` : genExpr(ctx, s.value);
 }
 
 function genSetStatement(ctx, s, indent) {
@@ -1277,13 +1279,13 @@ function genCatchBodyStmt(ctx, s, indent, outerEnv, counters, opts = {}) {
   }
   if (s.type === 'Assign') {
     if (CALL_LIKE.has(s.value.type)) {
-      return `\n${indent}const ${jsIdent(s.name)} = BvObject.one(${genExpr(ctx, s.value)}, ${JSON.stringify(s.name)});`;
+      return `\n${indent}const ${jsIdent(s.name)} = ${jsOne(ctx, s.value, s.name)};`;
     }
     return `\n${indent}const ${jsIdent(s.name)} = ${genExpr(ctx, s.value)};`;
   }
   if (s.type === 'TypedAssign') {
     if (CALL_LIKE.has(s.value.type)) {
-      return `\n${indent}const ${jsIdent(s.name)} = BvObject.one(${genExpr(ctx, s.value)}, ${JSON.stringify(s.name)});`;
+      return `\n${indent}const ${jsIdent(s.name)} = ${jsOne(ctx, s.value, s.name)};`;
     }
     return `\n${indent}const ${jsIdent(s.name)} = ${genExpr(ctx, s.value)};`;
   }

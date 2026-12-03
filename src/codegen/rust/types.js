@@ -196,6 +196,10 @@ impl IntoIterator for BvNamed {
 #[allow(dead_code)]
 // \`bv_fields\`: its positionals and named fields; a declared type's value is a map tagged with
 // its type, its positionals under their indexes.
+// A reply's one value, from its values as they come (a call whose reply is known to be one).
+trait BvReply { fn reply_one(&self) -> Value; }
+impl BvReply for Value { fn reply_one(&self) -> Value { self.as_array().and_then(|a| a.first()).cloned().unwrap_or(Value::Null) } }
+
 // Text as a String, from a string as Rust holds it or a Value holding one.
 trait BvText { fn bv_text(&self) -> String; }
 impl BvText for String { fn bv_text(&self) -> String { self.clone() } }
@@ -766,7 +770,7 @@ export const G = { ctx: null, bindName: null };
 // field's), as a short or long reply fails.
 export const rustOne = () => (G.bindName != null ? `.one_as(${JSON.stringify(G.bindName)})` : '.one()');
 // A reply's one value as code, named or not (rustOne): anywhere in \`code\`, and at its end.
-export const RUST_ONE = /\.one(\(\)|_as\("(?:[^"\\]|\\.)*"\))/;
+export const RUST_ONE = /\.(?:one(\(\)|_as\("(?:[^"\\]|\\.)*"\))|reply_one\(\))/;
 export const RUST_ONE_END = new RegExp(`${RUST_ONE.source}$`);
 // The same, where a writer that returned self gives null.
 export const rustOneOrNull = () => (G.bindName != null ? `.one_or_null_as(${JSON.stringify(G.bindName)})` : '.one_or_null()');

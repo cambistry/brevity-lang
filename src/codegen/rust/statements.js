@@ -21,7 +21,7 @@ import { isDynamicTy } from '../ty_tags.js';
 import { intToValue, valueArray } from './int_repr.js';
 import {
   genRustExpr, genRustIfExpr,
-  genRustFnReturn, genRustFnCallExpr, genRecursiveFnDef,
+  genRustFnReturn, genRustFnCallExpr, rustOneOf, rustReplySlots, rustSlotRead, genRecursiveFnDef,
   genRustCondition, isRustGuardIf, buildRustGuardChainExpr, inRustBranchScope, genRustBranchBind, genRustBodyStatement,
   refFieldInvocationRust, refAddrExpr,
   rustNewOpInserts,
@@ -399,11 +399,10 @@ function handleTypedAssign_ActorFnCall(s, typeEnv, fnDefs, I, lines, fns) {
     const block = `{\n${blockLines.join('\n')}\n${I}}`;
     lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${block};`);
   } else {
-    const callExpr = genRustFnCallExpr(s.value, typeEnv);
     if (s.typeNameEnc === 'Object') {
-      lines.push(`${I}let ${mintRustSsa(s.name)} = ${callExpr};`);
+      lines.push(`${I}let ${mintRustSsa(s.name)} = ${genRustFnCallExpr(s.value, typeEnv)};`);
     } else {
-      const converted = convertFromValue(`${callExpr}${rustOne()}`, s.typeNameEnc);
+      const converted = convertFromValue(rustOneOf(s.value, typeEnv), s.typeNameEnc);
       lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${converted};`);
     }
   }
@@ -1326,6 +1325,15 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
               lines.push(`${I}let ${mintRustSsa(item.name)}: ${rustType(item.typeEnc)} = ${convertFromValue(accessor, item.typeEnc)};`);
             }
           }
+        } else if (calleeName && G.ctx.actorFnNames.has(calleeName) && rustReplySlots(s)) {
+          // A reply of known shape: read from its values as they come.
+          const shape = rustReplySlots(s);
+          const tempName = `_r${G.ctx.fnTempCounter++}`;
+          lines.push(`${I}let ${tempName} = ${genRustFnCallExpr(s.source, typeEnv, true)};`);
+          for (const item of s.pattern) {
+            if (item.discard) continue;
+            lines.push(`${I}let ${mintRustSsa(item.name)}: ${rustType(item.typeEnc)} = ${convertFromValue(rustSlotRead(tempName, shape, item), item.typeEnc)};`);
+          }
         } else if (calleeName && G.ctx.actorFnNames.has(calleeName)) {
           const tempName = `_r${G.ctx.fnTempCounter++}`;
           const callExpr = genRustFnCallExpr(s.source, typeEnv);
@@ -1638,12 +1646,10 @@ function genRustAssignFnCall(s, typeEnv, sCtx, I, lines, fnDefs, body, mutableVa
           // Normal function call through Object
           const knownType = typeEnv.get(s.name);
           if (knownType) {
-            const callExpr = genRustFnCallExpr(s.value, typeEnv);
-            const converted = convertFromValue(`${callExpr}${rustOne()}`, knownType);
+            const converted = convertFromValue(rustOneOf(s.value, typeEnv), knownType);
             lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(knownType)} = ${converted};`);
           } else {
-            const callExpr = genRustFnCallExpr(s.value, typeEnv);
-            lines.push(`${I}let ${mintRustSsa(s.name)}: Value = ${callExpr}${rustOne()};`);
+            lines.push(`${I}let ${mintRustSsa(s.name)}: Value = ${rustOneOf(s.value, typeEnv)};`);
           }
         }
       } else {

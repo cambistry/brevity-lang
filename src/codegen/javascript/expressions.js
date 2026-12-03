@@ -1,3 +1,4 @@
+import { returnShapes, withTailReply, bodied } from '../../return_shapes.js';
 import { lambdaValue } from '../send_scopes.js';
 import { publicLabel } from '../../singleton_classes.js';
 import { sendTail, selfScope } from './send_from.js';
@@ -101,14 +102,44 @@ export const CALL_LIKE = new Set(['FunctionCallExpr']);
 // a call's reply is unwrapped to its one value, and a send to an actor waits
 // for its reply first.
 export function genTailValue(ctx, expr) {
+  if (CALL_LIKE.has(expr.type)) return jsOne(ctx, expr, '_');
   const raw = genExpr(ctx, expr);
   if (isSendCode(raw)) return awaitSendValue(raw, '_');
-  return CALL_LIKE.has(expr.type) ? `BvObject.one(${raw}, '_')` : raw;
+  return raw;
 }
 
 // Code that sends to an actor and gives back the reply's promise.
 const isSendCode = code => /^this\.#(childSend|send)\(/.test(code);
 const awaitSendValue = (code, name) => `BvObject.one(BvObject.pack(await ${code}), ${JSON.stringify(name)})`;
+
+// An own call's reply as it comes: its values, tagged (\`_ty\`). In a class block, a call
+// resolves through the call's context: at an extender that overrides it, here, or at the base
+// for one it inherits (blockExtension).
+function genOwnCallReply(ctx, expr) {
+  const name = expr.callee.name;
+  const genArg = arg => {
+    if (arg.type === 'Function') return genLambdaArgLabel(ctx, arg);
+    return CALL_LIKE.has(arg.type) ? jsOne(ctx, arg, '_') : genExpr(ctx, arg);
+  };
+  const op = expr.args.length === 0
+    ? `"${wireLabel(name)}"`
+    : `[[${expr.args.map(genArg).join(', ')}], "${wireLabel(name)}"]`;
+  if (ctx.inBlock) return `await this.#_ctxSend(_ctx, ${op}, ${expr.inheritedCall === 'direct'}, ${JSON.stringify(expr.inheritedFrom ?? null)})`;
+  return `await this.#selfSend(${op}, ${selfScope(ctx, expr)}, ${expr.args.at(-1)?.type === 'NamedArgsBag'})`;
+}
+
+// A call's one value. An own call whose reply is known to be one positional value
+// (\`replyShape\`, src/call_types.js) is read from its reply as it comes; any other is unpacked
+// from the Object its reply is.
+export function jsOne(ctx, expr, name) {
+  if (isOwnCall(ctx, expr) && expr.replyShape?.pos === 1 && expr.replyShape.named.length === 0) return `(${genOwnCallReply(ctx, expr)})[0]`;
+  return `BvObject.one(${genExpr(ctx, expr)}, ${JSON.stringify(name)})`;
+}
+// A call genExpr sends to the actor itself: a function of its own, by name.
+const OWN_CALL_EXCLUDED = new Set(['__tick__', 'class', 'Integer', 'Float', 'Text', 'Boolean']);
+export const isOwnCall = (ctx, expr) => expr?.type === 'FunctionCallExpr' && expr.callee?.type === 'Identifier' && !expr.outerFnCall
+  && !OWN_CALL_EXCLUDED.has(expr.callee.name) && !ctx.actorNames.has(expr.callee.name)
+  && (ctx.actorFnNames.has(expr.callee.name) || expr.inheritedCall);
 
 // Resolve the CAM address an XML `<tag>` constructs against: the element-factory
 // selector of whichever service the tag was imported from (`<Scene: (:node)>` →
@@ -380,17 +411,24 @@ export function genLambdaArgLabel(ctx, funcNode, { wire = false } = {}) {
 }
 
 // For over/reduce fn args: wrap lambda labels in self-send closures for _List.mapAsync/foldAsync
+// The function a List function calls (_List.mapAsync, foldAsync, sortByAsync): it takes its
+// values (an element, or the accumulator and an element) and gives one. A reply known to be
+// one value (\`replyShape\`) is read as it comes; any other is unpacked. A closure takes an
+// Object of its args, so it's given one.
 export function genLambdaAwareFnArg(ctx, fnExpr) {
-  if (fnExpr.type === 'FnRef' && ctx.lambdaVarNames.has(fnExpr.name)) {
-    return `(async (_s) => BvObject.pack(await this.#selfSend([BvObject.args(_s), ${ssaResolve(ctx, fnExpr.name)}], undefined, Object.keys(_s.named).length > 0)))`;
+  const send = (to, shape) => {
+    const reply = `await this.#selfSend([a, ${to}], undefined, false)`;
+    return `(async (...a) => ${shape?.pos === 1 && shape.named.length === 0 ? `(${reply})[0]` : `BvObject.one(BvObject.pack(${reply}), '_')`})`;
+  };
+  if (fnExpr.type === 'FnRef' && ctx.actorFnNames.has(fnExpr.name)) return send(`"${wireLabel(fnExpr.name)}"`, fnExpr.replyShape);
+  if (fnExpr.type === 'FnRef' && ctx.lambdaVarNames.has(fnExpr.name)) return send(ssaResolve(ctx, fnExpr.name), null);
+  if (fnExpr.type === 'Function' && !lambdaUsesOuterRefs(ctx, fnExpr)) {
+    // Registered as a lambda handler, and sent to.
+    const { alternatives, orSelf, opaque } = returnShapes(withTailReply(bodied(fnExpr)));
+    const one = alternatives.length === 1 && !orSelf && !opaque && alternatives[0].length === 1 && alternatives[0][0].name == null;
+    return send(genLambdaArgLabel(ctx, fnExpr), one ? { pos: 1, named: [] } : null);
   }
-  if (fnExpr.type === 'Function') {
-    if (lambdaUsesOuterRefs(ctx, fnExpr)) return genExpr(ctx, fnExpr);
-    // Register as lambda handler and wrap in self-send closure
-    const label = genLambdaArgLabel(ctx, fnExpr);
-    return `(async (_s) => BvObject.pack(await this.#selfSend([BvObject.args(_s), ${label}], undefined, Object.keys(_s.named).length > 0)))`;
-  }
-  return genExpr(ctx, fnExpr);
+  return `((f) => async (...a) => BvObject.one(await f(BvObject.pack(a)), '_'))(${genExpr(ctx, fnExpr)})`;
 }
 
 // Resolve a source-level identifier to its current SSA-suffixed name via
@@ -723,7 +761,7 @@ export function genExpr(ctx, expr) {
     }
   }
   // The list a List function walks: a call's is its reply's one value, a list in its wire form.
-  const listOf = (e) => (CALL_LIKE.has(e.type) ? `_bvWireList(BvObject.one(${genExpr(ctx, e)}, '_'), 'List', true)` : genExpr(ctx, e));
+  const listOf = (e) => (CALL_LIKE.has(e.type) ? `_bvWireList(${jsOne(ctx, e, '_')}, 'List', true)` : genExpr(ctx, e));
   if (expr.type === 'OverExpr') {
     const fnCode = genLambdaAwareFnArg(ctx, expr.fn);
     return `await _List.mapAsync(${listOf(expr.collection)}, ${fnCode})`;
@@ -737,8 +775,8 @@ export function genExpr(ctx, expr) {
     return `await _List.foldAsync(${listOf(expr.collection)}, ${init}, ${fnCode})`;
   }
   if (expr.type === 'BinaryExpr') {
-    const left = CALL_LIKE.has(expr.left.type) ? `BvObject.one(${genExpr(ctx, expr.left)}, '_')` : genExpr(ctx, expr.left);
-    const right = CALL_LIKE.has(expr.right.type) ? `BvObject.one(${genExpr(ctx, expr.right)}, '_')` : genExpr(ctx, expr.right);
+    const left = CALL_LIKE.has(expr.left.type) ? jsOne(ctx, expr.left, '_') : genExpr(ctx, expr.left);
+    const right = CALL_LIKE.has(expr.right.type) ? jsOne(ctx, expr.right, '_') : genExpr(ctx, expr.right);
     // Use _bv_int_op for integer arithmetic to handle Number/BigInt coercion
     const lType = inferType(expr.left, ctx.currentTypeEnv);
     const rType = inferType(expr.right, ctx.currentTypeEnv);
@@ -835,7 +873,7 @@ export function genExpr(ctx, expr) {
     // A call's field value is its reply's one value, as an operand's is.
     const fieldValue = (v) => (v?.type === 'Function'
       ? genLambdaArgLabel(ctx, v, { wire: true })
-      : CALL_LIKE.has(v?.type) ? `BvObject.one(${genExpr(ctx, v)}, '_')` : genExpr(ctx, v));
+      : CALL_LIKE.has(v?.type) ? jsOne(ctx, v, '_') : genExpr(ctx, v));
     fields.filter(f => !f.named).slice(0, positional.length).forEach((f, i) => {
       pairs.push(`${JSON.stringify(f.name)}: ${fieldValue(positional[i])}`);
     });
@@ -881,7 +919,7 @@ export function genExpr(ctx, expr) {
     const name = expr.callee.name;
     const genArg = arg => {
       if (arg.type === 'Function') return genLambdaArgLabel(ctx, arg);
-      return CALL_LIKE.has(arg.type) ? `BvObject.one(${genExpr(ctx, arg)}, '_')` : genExpr(ctx, arg);
+      return CALL_LIKE.has(arg.type) ? jsOne(ctx, arg, '_') : genExpr(ctx, arg);
     };
     const op = expr.args.length === 0
       ? JSON.stringify(wireLabel(name))
@@ -906,14 +944,14 @@ export function genExpr(ctx, expr) {
       if (name === 'class') {
         ctx.usesChildSend = true;
         const binding = childBinding(ctx, ctx.currentActor?.name, expr);
-        const genArg = arg => CALL_LIKE.has(arg.type) ? `BvObject.one(${genExpr(ctx, arg)}, '_')` : genExpr(ctx, arg);
+        const genArg = arg => CALL_LIKE.has(arg.type) ? jsOne(ctx, arg, '_') : genExpr(ctx, arg);
         const vals = expr.args.length > 0 ? expr.args.map(genArg).join(', ') : '';
         return vals ? `await this.constructor.create(${binding}, ${vals})` : `await this.constructor.create(${binding})`;
       }
       // Actor construction — constructor args passed directly
       if (ctx.actorNames.has(name)) {
         const binding = childBinding(ctx, name, expr);
-        const genArg = arg => CALL_LIKE.has(arg.type) ? `BvObject.one(${genExpr(ctx, arg)}, '_')` : genExpr(ctx, arg);
+        const genArg = arg => CALL_LIKE.has(arg.type) ? jsOne(ctx, arg, '_') : genExpr(ctx, arg);
         // Overloaded constructor: dispatch based on arity + types
         if (ctx.constructorOverloads?.has(name)) {
           const overloads = ctx.constructorOverloads.get(name);
@@ -1005,19 +1043,7 @@ export function genExpr(ctx, expr) {
         return `await ${name}.create(${binding})`;
       }
       // Self-send: a call to this actor's function goes through dispatch
-      if (ctx.actorFnNames.has(name) || expr.inheritedCall) {
-        const genArg = arg => {
-          if (arg.type === 'Function') return genLambdaArgLabel(ctx, arg);
-          return CALL_LIKE.has(arg.type) ? `BvObject.one(${genExpr(ctx, arg)}, '_')` : genExpr(ctx, arg);
-        };
-        const op = expr.args.length === 0
-          ? `"${wireLabel(name)}"`
-          : `[[${expr.args.map(genArg).join(', ')}], "${wireLabel(name)}"]`;
-        // In a class block, a call resolves through the call's context: at an extender
-        // that overrides it, here, or at the base for one it inherits (blockExtension).
-        if (ctx.inBlock) return `BvObject.pack(await this.#_ctxSend(_ctx, ${op}, ${expr.inheritedCall === 'direct'}, ${JSON.stringify(expr.inheritedFrom ?? null)}))`;
-        return `BvObject.pack(await this.#selfSend(${op}, ${selfScope(ctx, expr)}, ${expr.args.at(-1)?.type === 'NamedArgsBag'}))`;
-      }
+      if (ctx.actorFnNames.has(name) || expr.inheritedCall) return `BvObject.pack(${genOwnCallReply(ctx, expr)})`;
       // A class in another file, constructed in place.
       if (ctx.constructorCoercions?.has(name) && ctx.depWireTargets?.some(([n]) => n === name)) {
         const to = expr.viaInstance
@@ -1043,7 +1069,7 @@ export function genExpr(ctx, expr) {
     }
     const genArg = arg => {
       if (arg.type === 'Function') return genLambdaArgLabel(ctx, arg);
-      return CALL_LIKE.has(arg.type) ? `BvObject.one(${genExpr(ctx, arg)}, '_')` : genExpr(ctx, arg);
+      return CALL_LIKE.has(arg.type) ? jsOne(ctx, arg, '_') : genExpr(ctx, arg);
     };
     // An actor held as a value (`k Actor`, `k *(…) -> { … }`, a cell): `k(args)` is
     // `$new` to it, answered with the new actor's address.
@@ -1055,7 +1081,7 @@ export function genExpr(ctx, expr) {
     if (expr.callee?.type === 'Identifier') {
       const calleeName = expr.callee.name;
       const calleeExpr = ctx.stateVarNames.has(calleeName) ? `this.#${stateKey(calleeName)}` : ssaResolve(ctx, calleeName);
-      const genArgSS = arg => CALL_LIKE.has(arg.type) ? `BvObject.one(${genExpr(ctx, arg)}, '_')` : genExpr(ctx, arg);
+      const genArgSS = arg => CALL_LIKE.has(arg.type) ? jsOne(ctx, arg, '_') : genExpr(ctx, arg);
       const hasRefArg = expr.args.some(a => a.type === 'RefArg') ||
         expr.args.some(a => a.type === 'NamedArgsBag' && Object.values(a.fields).some(v => v.type === 'RefArg'));
       // Build payload for the closure path (handles ref args)
@@ -1348,8 +1374,27 @@ function isChainReceiver(ctx, obj) {
   return false;
 }
 
-export function genDestructureAssign(ctx, { pattern, source, sole }, overrideSrc, indent = '        ') {
+// A destructure's source, bound before it: an own call whose reply's shape is known, and holds
+// every name the pattern takes, as its reply's values (\`slots\`); anything else as its Object.
+export function genDestructureSource(ctx, s) {
+  const shape = s.source.replyShape;
+  const fits = shape && s.pattern.every(it => it.discard || (it.positional ? it.idx < shape.pos : shape.named.includes(it.key ?? it.name)))
+    && (!s.sole || (shape.pos === 1 && shape.named.length === 0))
+    && !ctx.typeDecls?.has(inferType(s.source, ctx.currentTypeEnv));
+  if (fits && isOwnCall(ctx, s.source)) return { code: genOwnCallReply(ctx, s.source), slots: shape };
+  return { code: genExpr(ctx, s.source), slots: null };
+}
+
+export function genDestructureAssign(ctx, { pattern, source, sole }, overrideSrc, indent = '        ', slots = null) {
   const src = overrideSrc !== undefined ? overrideSrc : genExpr(ctx, source);
+  // A reply of known shape: its values, positionals then the named ones' object.
+  if (slots) {
+    return pattern.map(item => {
+      if (item.discard) return '';
+      const at = item.positional ? `${src}[${item.idx}]` : `${src}[${slots.pos}][${JSON.stringify(item.key ?? item.name)}]`;
+      return `\n${indent}const ${mintSsaName(ctx, item.name)} = ${at};`;
+    }).join('');
+  }
   // Typed-value source: tagged object `{ __type, x, y }` — read fields by
   // name. Positional pattern items resolve to the type's declared field at
   // that index. Validation in src/validate.js rejects over-arity and
@@ -1433,6 +1478,7 @@ export function genListDestructureAssign(ctx, { pattern, source }, ldIdx = 0, in
 // An expression where one value belongs. A call to a function gives back its
 // whole reply, so it takes the value out; other calls already give a value.
 export function genValue(ctx, expr, name = '_') {
+  if (isOwnCall(ctx, expr)) return jsOne(ctx, expr, name);
   const code = genExpr(ctx, expr);
   const givesReply = CALL_LIKE.has(expr?.type) && /^(BvObject\.pack\(|\(typeof |await \()/.test(code);
   return givesReply ? `BvObject.one(${code}, ${JSON.stringify(name)})` : code;
@@ -1737,18 +1783,18 @@ export function genReBody(ctx, fields, typeEnv) {
     // A call's reply is its one value. A call to ourself hands it back read into its type,
     // so a value of a type is put in its wire form again (a wire form passes through).
     if (f.expr && CALL_LIKE.has(f.expr.type) && t !== 'Decimal') {
-      const one = `BvObject.one(${raw}, ${JSON.stringify(name ?? 'value')})`;
+      const one = jsOne(ctx, f.expr, name ?? 'value');
       return isType(t) ? `_bv_to_wire(${one})` : one;
     }
     if (isList(t)) return wireList(ctx, raw, t);
     if (t === 'Object') return `BvObject.splat(BvObject.pack(${raw}))`;
     if (t === 'Decimal') {
-      const base = f.expr && CALL_LIKE.has(f.expr.type) ? `BvObject.one(${raw}, ${JSON.stringify(name ?? 'value')})` : raw;
+      const base = f.expr && CALL_LIKE.has(f.expr.type) ? jsOne(ctx, f.expr, name ?? 'value') : raw;
       return `(${base} instanceof BvDecimal ? ${base}.toNumber() : ${base})`;
     }
     // Slice 12: type-valued positional reply slot — wire-form before send.
     if (isType(t)) return `_bv_to_wire(${raw})`;
-    if (f.expr && CALL_LIKE.has(f.expr.type)) return `BvObject.one(${raw}, ${JSON.stringify(name ?? 'value')})`;
+    if (f.expr && CALL_LIKE.has(f.expr.type)) return jsOne(ctx, f.expr, name ?? 'value');
     return raw;
   };
   if (pos.length > 0 && named.length > 0) {

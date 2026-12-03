@@ -813,7 +813,9 @@ ${subRegLines.join('\n')}
     return `${genRustFnCallExpr(expr, typeEnv)}${rustOne()}`;
   }
   if (expr.type === 'FunctionCallExpr' && expr.callee?.type === 'Identifier' && (G.ctx.actorFnNames.has(expr.callee.name) || expr.inheritedCall)) {
-    return `${genRustFnCallExpr(expr, typeEnv)}${rustOne()}`;
+    // A reply known to be one positional value (\`replyShape\`, src/call_types.js): read from
+    // its values as they come, with no Object built for it.
+    return rustOneOf(expr, typeEnv);
   }
   // Destructured member call → route to source service
   // A class in another file, constructed in place.
@@ -1353,7 +1355,7 @@ ${subRegLines.join('\n')}
     const dynamic = expr.expr.type === 'BinaryExpr' && inner.startsWith('bv_dyn_arith(');
     // A call on the actor's own function already comes out as its sole value, as does one
     // computed ahead into a local (\`_precomputedValue\`).
-    const value = isCall ? (/\.one(\(\)|_as\(".*"\))$/.test(inner) || expr.expr._precomputedValue ? inner : `BvObject::pack(&${inner})${rustOne()}`)
+    const value = isCall ? (RUST_ONE_END.test(inner) || expr.expr._precomputedValue ? inner : `BvObject::pack(&${inner})${rustOne()}`)
       : native ? `json!(${inner})`
       : dynamic ? inner
       : toJsonValue(inner, inferType(expr.expr, typeEnv) ?? (expr.expr.type === 'BinaryExpr' ? expr.typeNameEnc : undefined));
@@ -1520,8 +1522,7 @@ ${subRegLines.join('\n')}
       }
       for (const bs of bodyStmts) {
         if (bs.type === 'TypedAssign' && bs.value.type === 'FunctionCallExpr' && bs.value.callee?.type === 'Identifier' && G.ctx.actorFnNames.has(bs.value.callee.name)) {
-          const pcExpr = genRustFnCallExpr(bs.value, typeEnv);
-          stmtLines.push(`let ${rustIdent(bs.name)}: ${rustType(bs.typeNameEnc)} = ${convertFromValue(`${pcExpr}${rustOne()}`, bs.typeNameEnc)};`);
+          stmtLines.push(`let ${rustIdent(bs.name)}: ${rustType(bs.typeNameEnc)} = ${convertFromValue(rustOneOf(bs.value, typeEnv), bs.typeNameEnc)};`);
         } else if (bs.type === 'DestructureAssign' && bs.source.type === 'FunctionCallExpr' && bs.source.callee?.type === 'Identifier' && G.ctx.actorFnNames.has(bs.source.callee.name)) {
           // Destructure from function call: result: sq : Integer = square(item)
           const pcExpr = genRustFnCallExpr(bs.source, typeEnv);
@@ -1723,8 +1724,7 @@ function genRustIfBranch(branch, typeEnv, eCtx, indent, targetType) {
         if (s.value.type === 'IfExpr') {
           lines.push(`${indent}let ${rustIdent(s.name)}: ${rustType(s.typeNameEnc)} = ${genRustIfExpr(s.value, typeEnv, eCtx, indent, rustType(s.typeNameEnc))};`);
         } else if (s.value.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && G.ctx.actorFnNames.has(s.value.callee.name)) {
-          const callExpr = genRustFnCallExpr(s.value, typeEnv);
-          const converted = convertFromValue(`${callExpr}${rustOne()}`, s.typeNameEnc);
+          const converted = convertFromValue(rustOneOf(s.value, typeEnv), s.typeNameEnc);
           lines.push(`${indent}let ${rustIdent(s.name)}: ${rustType(s.typeNameEnc)} = ${converted};`);
         } else {
           let val = genRustExpr(s.value, typeEnv, eCtx);
@@ -2114,7 +2114,38 @@ function genRustFnReturn(fields, typeEnv) {
   return `BvObject { positional: vec![${posVals}], named: ${namedBlock} }`;
 }
 
-function genRustFnCallExpr(expr, typeEnv) {
+// A destructure of an own call whose reply's shape is known and holds every name the pattern
+// takes (\`replyShape\`, src/call_types.js): the shape, so its values are read as they come;
+// else null.
+export function rustReplySlots(s) {
+  const src = s.source;
+  const shape = src?.type === 'FunctionCallExpr' && !src.inheritedCall && !src.outerFnCall ? src.replyShape : null;
+  if (!shape) return null;
+  const fits = s.pattern.every(it => it.discard || (it.positional ? it.idx < shape.pos : shape.named.includes(it.key ?? it.name)))
+    && (!s.sole || (shape.pos === 1 && shape.named.length === 0));
+  return fits ? shape : null;
+}
+// A destructure's item from a reply's values: an array, the named ones an object at its end;
+// an object alone when all are named.
+export function rustSlotRead(tmp, shape, item) {
+  if (item.positional) return `${tmp}.get(${item.idx}).cloned().unwrap_or(Value::Null)`;
+  const named = shape.pos === 0 ? `Some(&${tmp})` : `${tmp}.get(${shape.pos})`;
+  return `${named}.and_then(|m| m.get(${JSON.stringify(item.key ?? item.name)})).cloned().unwrap_or(Value::Null)`;
+}
+// A call's one value: an own call whose reply is known to be one positional value
+// (\`replyShape\`, src/call_types.js) is read from its values as they come; any other is
+// unpacked from the Object its reply is.
+export function rustOneOf(expr, typeEnv) {
+  const shape = expr?.type === 'FunctionCallExpr' && !expr.inheritedCall && !expr.outerFnCall ? expr.replyShape : null;
+  if (shape?.pos === 1 && shape.named.length === 0) return `${genRustFnCallExpr(expr, typeEnv, true)}.reply_one()`;
+  return `${genRustFnCallExpr(expr, typeEnv)}${rustOne()}`;
+}
+// \`raw\`: the reply's values as they come, its tags dropped, not the Object they make.
+function genRustFnCallExpr(expr, typeEnv, raw = false) {
+  const code = genRustFnCallExprBody(expr, typeEnv);
+  return raw ? code.replace(/BvObject::tagged\(&_re, self\.last_self_ty\.take\(\)\) \}$/, '{ self.last_self_ty = None; _re } }') : code;
+}
+function genRustFnCallExprBody(expr, typeEnv) {
   const calleeName = expr.callee.name;
   // Self-send: call through handle_op dispatch, return re value
   // Use child dispatch when inside child actor context

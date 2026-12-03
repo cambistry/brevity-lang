@@ -48,7 +48,7 @@ import {
   erlCondValue,
   isOpreAddressed,
   erlFrom,
-  erlOneOf,
+  erlOneOf, erlOneCall, erlReplySlots,
 } from './expressions.js';
 
 // Subscribe call-site codegen. `c.field.subscribe |v| { body }` emits:
@@ -610,10 +610,10 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
         if (s.typeNameEnc === 'Object') {
           lines.push(`${I}${varName} = ${genActorFnCallExpr(ctx, s.value, typeEnv, stmtCtx)},`);
         } else {
-          lines.push(`${I}${varName} = bv_object_one(${genActorFnCallExpr(ctx, s.value, typeEnv, stmtCtx)}, ${erlString(s.name)}),`);
+          lines.push(`${I}${varName} = ${erlOneCall(ctx, s.value, typeEnv, stmtCtx, s.name)},`);
         }
       } else if (s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && ctx.actorFnNames.has(s.value.callee.name)) {
-        lines.push(`${I}${varName} = bv_object_one(${genActorFnCallExpr(ctx, s.value, typeEnv, stmtCtx)}, ${erlString(s.name)}),`);
+        lines.push(`${I}${varName} = ${erlOneCall(ctx, s.value, typeEnv, stmtCtx, s.name)},`);
       } else if (s.type === 'TypedAssign' && s.typeNameEnc === 'Object' && s.value?.type === 'ObjectConstructor') {
         lines.push(`${I}${varName} = ${genExpr(ctx, s.value, typeEnv, stmtCtx)},`);
       } else if (s.type === 'TypedAssign' && s.value?.type === 'ObjectConstructor') {
@@ -1276,6 +1276,22 @@ function genDestructureAssign(ctx, s, typeEnv, sCtx, ssaEnv, I, lines, stmtIdx) 
       else if (item.positional) fieldName = fields[item.idx].name;
       else continue;
       lines.push(`${I}${varName} = maps:get(${erlString(fieldName)}, ${srcRef}, null),`);
+    }
+    return;
+  }
+
+  // An own call whose reply's shape is known, holding every name the pattern takes: read from its
+  // reply's values (a list, the named ones a map at its end; a map alone when all are named).
+  const shape = erlReplySlots(ctx, s.source);
+  if (shape && s.pattern.every(it => it.discard || (it.positional ? it.idx < shape.pos : shape.named.includes(it.key ?? it.name)))
+      && (!s.sole || (shape.pos === 1 && shape.named.length === 0))) {
+    const tempName = `Tmp_${stmtIdx}`;
+    lines.push(`${I}${tempName} = ${genActorFnCallExpr(ctx, s.source, typeEnv, sCtx, true)},`);
+    const named = shape.pos === 0 ? tempName : `lists:nth(${shape.pos + 1}, ${tempName})`;
+    for (const item of s.pattern) {
+      if (item.discard) continue;
+      const varName = erlVarName(getSSANameForAssignment(item.name, stmtIdx, ssaEnv));
+      lines.push(`${I}${varName} = ${item.positional ? `lists:nth(${item.idx + 1}, ${tempName})` : `maps:get(${erlString(item.key ?? item.name)}, ${named})`},`);
     }
     return;
   }

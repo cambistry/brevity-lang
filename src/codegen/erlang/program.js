@@ -22,7 +22,7 @@ import { outerNamesFor, readableNames, propNames } from '../../outer_reads.js';
 import { withCellReady } from '../../init_order.js';
 import { isLiteralDefault, orderParamsForDefaults } from '../../param_defaults.js';
 import { RUNTIME_CALLBACKS, RUNTIME_IMPORT, erlVarName, erlString, erlJson, erlStateKey, erlOp, erlExKey } from './preambles.js';
-import { erlCellNotifyLines, erlNewOpEntries, erlCondValue, erlOneOf } from './expressions.js';
+import { erlCellNotifyLines, erlNewOpEntries, erlCondValue, erlOneOf, erlOneCall, erlReplySlots } from './expressions.js';
 import { bindLocalType } from '../../type_infer.js';
 import {
   buildTypeEnv,
@@ -194,6 +194,7 @@ function genReturnValue(ctx, expr, typeEnv, replyCtx, name = null) {
   const savedBindName = ctx.bindName;
   ctx.bindName = name;
   try {
+    if (erlReplySlots(ctx, expr)) return erlOneCall(ctx, expr, typeEnv, replyCtx);
     const code = genExpr(ctx, expr, typeEnv, replyCtx);
     // A call of a function here (a lambda, or the actor's own) yields its reply: the value is its one value.
     const isLocalCall = expr.type === 'FunctionCallExpr' && expr.callee?.type === 'Identifier'
@@ -1332,7 +1333,7 @@ function genChildActorCode(ctx, actors) {
     if (mergedActor.functions.some(f => f.type === 'FunctionDecl' && f.name)) {
       const prefix = `child_${name.toLowerCase()}`;
       // A function value is its address, #<:@N>: sent to here, it's the @N arm.
-      sections.push(`${prefix}_self_send(<<"#<:", Sel/binary>>, Payload) when byte_size(Sel) > 0 ->\n    S_ = binary:part(Sel, 0, byte_size(Sel) - 1),\n    ${prefix}_self_send(case bv_lambda_arm_(${erlString(lambdaClassKey(name))}, <<":", S_/binary>>) of nomatch -> S_; A_ -> A_ end, Payload);\n${prefix}_self_send(OpName, Payload) ->\n    {ok, Re, _Ty} = bv_call_as_(fun() -> bv_call_self_(fun() -> ${prefix}_handle_op(OpName, #{}, Payload, <<"0">>, <<"__self">>) end) end),\n    bv_object_pack(Re).`);
+      sections.push(`${prefix}_self_send(<<"#<:", Sel/binary>>, Payload) when byte_size(Sel) > 0 ->\n    S_ = binary:part(Sel, 0, byte_size(Sel) - 1),\n    ${prefix}_self_send(case bv_lambda_arm_(${erlString(lambdaClassKey(name))}, <<":", S_/binary>>) of nomatch -> S_; A_ -> A_ end, Payload);\n${prefix}_self_send(OpName, Payload) ->\n    {ok, Re, _Ty} = bv_call_as_(fun() -> bv_call_self_(fun() -> ${prefix}_handle_op(OpName, #{}, Payload, <<"0">>, <<"__self">>) end) end),\n    bv_object_pack(Re).\n${prefix}_self_send_re(<<"#<:", Sel/binary>>, Payload) when byte_size(Sel) > 0 ->\n    S_ = binary:part(Sel, 0, byte_size(Sel) - 1),\n    ${prefix}_self_send_re(case bv_lambda_arm_(${erlString(lambdaClassKey(name))}, <<":", S_/binary>>) of nomatch -> S_; A_ -> A_ end, Payload);\n${prefix}_self_send_re(OpName, Payload) ->\n    {ok, Re, _Ty} = bv_call_as_(fun() -> bv_call_self_(fun() -> ${prefix}_handle_op(OpName, #{}, Payload, <<"0">>, <<"__self">>) end) end),\n    Re.`);
     }
 
     // Generate per-class start_internal_<class>/1 + bv_loop_<class>/0 so
@@ -2270,6 +2271,13 @@ self_send(OpName, Payload) ->
     {ok, Re, Ty} = bv_call_as_(fun() -> bv_call_self_(fun() -> handle_op(OpName, #{}, Payload, <<"0">>, <<"__self">>) end) end),
     %% The reply split by its tags.
     bv_object_tagged(Re, Ty).
+%% The same, its reply's values as they come: a call whose reply's shape is known reads them.
+self_send_re(<<"#<:", Sel/binary>>, Payload) when byte_size(Sel) > 0 ->
+    S_ = binary:part(Sel, 0, byte_size(Sel) - 1),
+    self_send_re(case bv_lambda_arm_(<<>>, <<":", S_/binary>>) of nomatch -> S_; A_ -> A_ end, Payload);
+self_send_re(OpName, Payload) ->
+    {ok, Re, _Ty} = bv_call_as_(fun() -> bv_call_self_(fun() -> handle_op(OpName, #{}, Payload, <<"0">>, <<"__self">>) end) end),
+    Re.
 ` : '';
 
   // A message to an actor held as a value, by its address (src/actor_values.js).

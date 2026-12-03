@@ -1,3 +1,4 @@
+import { returnShapes, withTailReply, bodied } from '../../return_shapes.js';
 import { lambdaValue } from '../send_scopes.js';
 import { sendFromOf, hasSendScope } from '../send_scopes.js';
 import { isSendOperand } from '../send_operands.js';
@@ -271,6 +272,18 @@ const erlListOf = (e, code) => (e?.type === 'FunctionCallExpr' && !/^bv_object_o
 // field's), as a short or long reply fails.
 export const erlOneOf = (ctx, code) => (ctx.bindName != null ? `bv_object_one(${code}, ${erlString(ctx.bindName)})` : `bv_object_one(${code})`);
 
+// A List function's call of its function on its values: the reply's one value, read from its
+// values as they come when the function's reply is known to be one positional value.
+function erlEachCall(ctx, fnExpr, to, args) {
+  const send = ctx.selfSendPrefix ? `${ctx.selfSendPrefix}_self_send` : 'self_send';
+  let shape = fnExpr.type === 'FnRef' && ctx.actorFnNames.has(fnExpr.name) ? fnExpr.replyShape : null;
+  if (fnExpr.type === 'Function') {
+    const { alternatives, orSelf, opaque } = returnShapes(withTailReply(bodied(fnExpr)));
+    if (alternatives.length === 1 && !orSelf && !opaque && alternatives[0].length === 1 && alternatives[0][0].name == null) shape = { pos: 1, named: [] };
+  }
+  return shape?.pos === 1 && shape.named.length === 0 ? `hd(${send}_re(${to}, [${args}]))` : `bv_object_one(${send}(${to}, [${args}]))`;
+}
+
 function genExpr(ctx, expr, typeEnv, sCtx) {
   const saved = ctx.sendFrom;
   if (hasSendScope(expr)) ctx.sendFrom = sendFromOf(expr);
@@ -279,7 +292,7 @@ function genExpr(ctx, expr, typeEnv, sCtx) {
 
 // A direct local call, or one to an instance of ours, names its calling scope first:
 // the callee's \`(:from)\` reads it (notes/receiving-from-2026-11-30.md).
-const LOCAL_CALL = /\b(?:\w+_)?self_send\(|\bbv_inst_call_\(|! \{bv_dispatch, self\(\)/;
+const LOCAL_CALL = /\b(?:\w+_)?self_send(?:_re)?\(|\bbv_inst_call_\(|! \{bv_dispatch, self\(\)/
 function scopedCall(ctx, expr, code) {
   if (!CALL_SCOPED.has(expr?.type) || !LOCAL_CALL.test(code)) return code;
   return `begin put(bv_call_scope_, ${erlCallScope(ctx)}), ${code} end`;
@@ -1392,6 +1405,7 @@ function erlCondValue(cond, code) {
 }
 
 function genExprScalar(ctx, expr, typeEnv, sCtx) {
+  if (erlReplySlots(ctx, expr)) return erlOneCall(ctx, expr, typeEnv, sCtx);
   const raw = genExpr(ctx, expr, typeEnv, sCtx);
   if (raw.includes('self_send(') || raw.startsWith('case is_binary(')) return erlOneOf(ctx, raw);
   return raw;
@@ -1433,12 +1447,26 @@ function genErlRuntimeFunctionCall(ctx, expr, typeEnv, sCtx) {
   return genFunctionCallExpr(ctx, expr, typeEnv, sCtx);
 }
 
-function genActorFnCallExpr(ctx, expr, typeEnv, sCtx) {
+// \`re\`: its reply's values as they come (\`self_send_re\`), not the Object they make.
+function genActorFnCallExpr(ctx, expr, typeEnv, sCtx, re = false) {
   const saved = ctx.sendFrom;
   if (hasSendScope(expr)) ctx.sendFrom = sendFromOf(expr);
-  try { return scopedCall(ctx, expr, genActorFnCallExprBody(ctx, expr, typeEnv, sCtx)); } finally { ctx.sendFrom = saved; }
+  try { return scopedCall(ctx, expr, genActorFnCallExprBody(ctx, expr, typeEnv, sCtx, re)); } finally { ctx.sendFrom = saved; }
 }
-function genActorFnCallExprBody(ctx, expr, typeEnv, sCtx) {
+// Whether a call's reply can be read as its values: an own call, its shape known
+// (\`replyShape\`, src/call_types.js), sent by the actor's own self_send.
+export const erlReplySlots = (ctx, expr) => (expr?.type === 'FunctionCallExpr' && expr.callee?.type === 'Identifier'
+  && ctx.actorFnNames?.has(expr.callee.name) && !expr.outerFnCall && !expr.inheritedCall && !ctx.inBlock ? expr.replyShape ?? null : null);
+// A call's one value: an own call whose reply is known to be one positional value is read from
+// its reply as it comes; any other is unpacked from the Object its reply is (\`name\`, what it's
+// bound to, as a short or long reply fails).
+export function erlOneCall(ctx, expr, typeEnv, sCtx, name = null) {
+  const shape = erlReplySlots(ctx, expr);
+  if (shape?.pos === 1 && shape.named.length === 0) return `hd(${genActorFnCallExpr(ctx, expr, typeEnv, sCtx, true)})`;
+  const code = genActorFnCallExpr(ctx, expr, typeEnv, sCtx);
+  return name != null ? `bv_object_one(${code}, ${erlString(name)})` : erlOneOf(ctx, code);
+}
+function genActorFnCallExprBody(ctx, expr, typeEnv, sCtx, re = false) {
   const name = expr.callee.name;
   // A function of an actor this class is declared in goes to that actor
   // (src/outer_reads.js); a silent one doesn't wait.
@@ -1451,13 +1479,14 @@ function genActorFnCallExprBody(ctx, expr, typeEnv, sCtx) {
   // Use child-specific self_send when inside child actor context. In a class block,
   // a call resolves through the call's context (bv_ctx_self_send).
   const selfSendFn = ctx.inBlock ? (expr.inheritedCall === 'direct' ? 'bv_ctx_direct_self_send' : 'bv_ctx_self_send')
-    : ctx.selfSendPrefix ? `${ctx.selfSendPrefix}_self_send` : 'self_send';
+    : `${ctx.selfSendPrefix ? `${ctx.selfSendPrefix}_self_send` : 'self_send'}${re ? '_re' : ''}`;
   // Self-send: call through dispatch, return Object
   if (expr.args.length === 0) {
     return `${selfSendFn}(${erlOp(name)}, #{})`;
   }
   // An argument that is itself a call to a function of ours passes its reply's one value.
   const argCode = (a) => {
+    if (erlReplySlots(ctx, a)) return erlOneCall(ctx, a, typeEnv, sCtx);
     const raw = genExpr(ctx, a, typeEnv, sCtx);
     return a.type === 'FunctionCallExpr' && /^(\w+_)?self_send\(|^bv_ctx_(direct_)?self_send\(|^outer_self_send\(/.test(raw) ? `bv_object_one(${raw})` : raw;
   };
@@ -1577,8 +1606,8 @@ function genFunctionLiteral(ctx, expr, typeEnv, sCtx, selfName, outerRenames) {
       const inline = erlLambdaUsesOuterRefs(ctx, e.fn);
       const fn = inline ? genFunctionLiteral(ctx, e.fn, typeEnv, sCtx, undefined, new Map([...(outerRenames || []), ...innerRenames])) : null;
       const label = inline ? null : erlGenLambdaArgLabel(ctx, e.fn, typeEnv, sCtx);
-      if (e.type === 'OverExpr') return `brevity_map(${list}, ${fn ?? `fun(Item_) -> bv_object_one(${send}(${label}, [Item_])) end`})`;
-      const step = fn ? `fun(Item_, Acc_) -> (${fn})(Acc_, Item_) end` : `fun(Item_, Acc_) -> bv_object_one(${send}(${label}, [Acc_, Item_])) end`;
+      if (e.type === 'OverExpr') return `brevity_map(${list}, ${fn ?? `fun(Item_) -> ${erlEachCall(ctx, e.fn, label, 'Item_')} end`})`;
+      const step = fn ? `fun(Item_, Acc_) -> (${fn})(Acc_, Item_) end` : `fun(Item_, Acc_) -> ${erlEachCall(ctx, e.fn, label, 'Acc_, Item_')} end`;
       return e.initial ? `brevity_foldl(${list}, ${genInnerExpr(e.initial)}, ${step})` : `brevity_foldl1(${step}, ${list})`;
     }
     // An exit to a `catch` around this fun: its tagged throw (genErlCatchStatement).
@@ -1845,7 +1874,7 @@ function genOverExpr(ctx, expr, typeEnv, sCtx) {
   }
   let fn;
   if (expr.fn.type === 'FnRef' && ctx.actorFnNames.has(expr.fn.name)) {
-    fn = `fun(Item_) -> bv_object_one(${ctx.selfSendPrefix ? `${ctx.selfSendPrefix}_self_send` : 'self_send'}(${erlOp(expr.fn.name)}, [Item_])) end`;
+    fn = `fun(Item_) -> ${erlEachCall(ctx, expr.fn, erlOp(expr.fn.name), 'Item_')} end`;
   } else if (expr.fn.type === 'FnRef' && ctx.lambdaVarNames.has(expr.fn.name)) {
     const varRef = genExpr(ctx, { type: 'Identifier', name: expr.fn.name }, typeEnv, sCtx);
     fn = `fun(Item_) -> bv_object_one(${ctx.selfSendPrefix ? `${ctx.selfSendPrefix}_self_send` : 'self_send'}(${varRef}, [Item_])) end`;
@@ -1853,7 +1882,7 @@ function genOverExpr(ctx, expr, typeEnv, sCtx) {
     fn = erlVarName(expr.fn.name);
   } else if (expr.fn.type === 'Function' && !erlLambdaUsesOuterRefs(ctx, expr.fn)) {
     const label = erlGenLambdaArgLabel(ctx, expr.fn, typeEnv, sCtx);
-    fn = `fun(Item_) -> bv_object_one(${ctx.selfSendPrefix ? `${ctx.selfSendPrefix}_self_send` : 'self_send'}(${label}, [Item_])) end`;
+    fn = `fun(Item_) -> ${erlEachCall(ctx, expr.fn, label, 'Item_')} end`;
   } else {
     fn = genExpr(ctx, expr.fn, typeEnv, sCtx);
   }
@@ -1864,7 +1893,7 @@ function genReduceExpr(ctx, expr, typeEnv, sCtx) {
   const list = erlListOf(expr.collection, genExpr(ctx, expr.collection, typeEnv, sCtx));
   let fn;
   if (expr.fn.type === 'FnRef' && ctx.actorFnNames.has(expr.fn.name)) {
-    fn = `fun(Item_, Acc_) -> bv_object_one(${ctx.selfSendPrefix ? `${ctx.selfSendPrefix}_self_send` : 'self_send'}(${erlOp(expr.fn.name)}, [Acc_, Item_])) end`;
+    fn = `fun(Item_, Acc_) -> ${erlEachCall(ctx, expr.fn, erlOp(expr.fn.name), 'Acc_, Item_')} end`;
   } else if (expr.fn.type === 'FnRef' && ctx.lambdaVarNames.has(expr.fn.name)) {
     const varRef = genExpr(ctx, { type: 'Identifier', name: expr.fn.name }, typeEnv, sCtx);
     fn = `fun(Item_, Acc_) -> bv_object_one(${ctx.selfSendPrefix ? `${ctx.selfSendPrefix}_self_send` : 'self_send'}(${varRef}, [Acc_, Item_])) end`;
@@ -1872,7 +1901,7 @@ function genReduceExpr(ctx, expr, typeEnv, sCtx) {
     fn = erlVarName(expr.fn.name);
   } else if (expr.fn.type === 'Function' && !erlLambdaUsesOuterRefs(ctx, expr.fn)) {
     const label = erlGenLambdaArgLabel(ctx, expr.fn, typeEnv, sCtx);
-    fn = `fun(Item_, Acc_) -> bv_object_one(${ctx.selfSendPrefix ? `${ctx.selfSendPrefix}_self_send` : 'self_send'}(${label}, [Acc_, Item_])) end`;
+    fn = `fun(Item_, Acc_) -> ${erlEachCall(ctx, expr.fn, label, 'Acc_, Item_')} end`;
   } else {
     // lists:foldl calls its fun (Item, Acc); a reduce's function takes (acc, item).
     fn = `fun(Item_, Acc_) -> (${genExpr(ctx, expr.fn, typeEnv, sCtx)})(Acc_, Item_) end`;
@@ -1892,9 +1921,9 @@ function genSortByExpr(ctx, expr, typeEnv, sCtx) {
   const send = ctx.selfSendPrefix ? `${ctx.selfSendPrefix}_self_send` : 'self_send';
   const args = expr.byKey ? ['X_'] : ['A_', 'B_'];
   let call;
-  if (expr.fn.type === 'FnRef' && ctx.actorFnNames.has(expr.fn.name)) call = `bv_object_one(${send}(${erlOp(expr.fn.name)}, [${args.join(', ')}]))`;
+  if (expr.fn.type === 'FnRef' && ctx.actorFnNames.has(expr.fn.name)) call = erlEachCall(ctx, expr.fn, erlOp(expr.fn.name), args.join(', '));
   else if (expr.fn.type === 'FnRef' && ctx.lambdaVarNames.has(expr.fn.name)) call = `bv_object_one(${send}(${genExpr(ctx, { type: 'Identifier', name: expr.fn.name }, typeEnv, sCtx)}, [${args.join(', ')}]))`;
-  else if (expr.fn.type === 'Function' && !erlLambdaUsesOuterRefs(ctx, expr.fn)) call = `bv_object_one(${send}(${erlGenLambdaArgLabel(ctx, expr.fn, typeEnv, sCtx)}, [${args.join(', ')}]))`;
+  else if (expr.fn.type === 'Function' && !erlLambdaUsesOuterRefs(ctx, expr.fn)) call = erlEachCall(ctx, expr.fn, erlGenLambdaArgLabel(ctx, expr.fn, typeEnv, sCtx), args.join(', '));
   else call = `(${genExpr(ctx, expr.fn, typeEnv, sCtx)})(${args.join(', ')})`;
   if (expr.byKey) return `[V_ || {_, V_} <- lists:keysort(1, [{(fun(X_) -> ${call} end)(X_), X_} || X_ <- ${list}])]`;
   return `lists:sort(fun(A0_, B0_) -> not is_truthy((fun(A_, B_) -> ${call} end)(B0_, A0_)) end, ${list})`;

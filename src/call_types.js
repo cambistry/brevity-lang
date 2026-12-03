@@ -1,8 +1,47 @@
-import { returnShapes, withTailReply, scopeTypesEnc, lambdaLocals, bodied, docReturnShapes } from './return_shapes.js';
+import { returnShapes, mergeShapes, withTailReply, scopeTypesEnc, lambdaLocals, bodied, docReturnShapes } from './return_shapes.js';
 import { buildTypeTable } from './codegen/type_table.js';
 import { isUnion, isInstance, ownNames, isShape, isNamedEntries, intern } from './type_enc.js';
 import { inferType } from './type_infer.js';
 import { markSendOperands, isSendOperand } from './codegen/send_operands.js';
+
+// The shape of a call's reply, where its function, the actor's own, has one
+// (notes/object-model-2026-12-02.md): \`replyShape\` on the call, its positional count and its
+// named fields, so a target reads its values from the reply as it comes, with no Object built
+// for it. A function that can return self, or spreads an Object of no known shape, has none.
+export function markReplyShapes(ast) {
+  for (const actor of ast.actors || []) {
+    const shapes = new Map();
+    const shapeOf = (name) => {
+      if (shapes.has(name)) return shapes.get(name);
+      shapes.set(name, null); // a recursive call doesn't shape itself
+      const fns = (actor.functions || []).filter(f => f.name === name);
+      let shape = null;
+      if (fns.length) {
+        const { alternatives, orSelf, opaque } = mergeShapes(fns.map(f => returnShapes(withTailReply(f))));
+        if (alternatives.length === 1 && !orSelf && !opaque) {
+          const alt = alternatives[0];
+          shape = { pos: alt.filter(f => f.name == null).length, named: alt.filter(f => f.name != null).map(f => f.name) };
+        }
+      }
+      shapes.set(name, shape);
+      return shape;
+    };
+    const visit = (n) => {
+      if (!n || typeof n !== 'object') return;
+      if (Array.isArray(n)) { n.forEach(visit); return; }
+      for (const v of Object.values(n)) if (v && typeof v === 'object') visit(v);
+      // A call, or a reference to the function (\`&f\`, called by what it's given to).
+      const name = n.type === 'FunctionCallExpr' && n.callee?.type === 'Identifier' && !n.inheritedCall && !n.outerFnCall ? n.callee.name
+        : n.type === 'FnRef' ? n.name : null;
+      if (name === null) return;
+      const shape = shapeOf(name);
+      if (shape) Object.defineProperty(n, 'replyShape', { value: shape, configurable: true, enumerable: false });
+    };
+    for (const fn of actor.functions || []) visit(fn.body);
+    visit(actor.initBody);
+    visit(actor.constructorBody);
+  }
+}
 
 // The type of a call to a function of this actor, or of one enclosing it
 // (src/outer_reads.js marks those `outerFnCall`), when that function has one

@@ -40,23 +40,23 @@ export const LIST_PREAMBLE = `const _List = {
     const results = [];
     let cur = list;
     while (!_L_END(cur)) {
-      const r = await fn(BvObject.pack([cur.head]));
-      results.push(BvObject.one(r, 'over'));
+      results.push(await fn(cur.head));
       cur = cur.tail;
     }
     return _List.from(results);
   },
   // A stable sort by a function: a key (one param), sorted in natural order, or a
-  // comparator (two), true when its first sorts before its second.
+  // comparator (two), true when its first sorts before its second. Each function here takes
+  // its values and gives one (genLambdaAwareFnArg).
   async sortByAsync(list, fn, byKey) {
     const a = _List.toArray(list);
     if (byKey) {
       const keyed = [];
-      for (const x of a) keyed.push([BvObject.one(await fn(BvObject.pack([x])), 'sort'), x]);
+      for (const x of a) keyed.push([await fn(x), x]);
       keyed.sort((p, q) => _bv_list_cmp(p[0], q[0]));
       return _List.from(keyed.map(p => p[1]));
     }
-    const before = async (x, y) => { const r = BvObject.one(await fn(BvObject.pack([x, y])), 'sort'); return r !== false && r !== null; };
+    const before = async (x, y) => { const r = await fn(x, y); return r !== false && r !== null; };
     const sort = async (xs) => {
       if (xs.length < 2) return xs;
       const mid = xs.length >> 1;
@@ -79,8 +79,7 @@ export const LIST_PREAMBLE = `const _List = {
       if (_L_END(cur)) return acc;
     }
     while (!_L_END(cur)) {
-      const r = await fn(BvObject.pack([acc, cur.head]));
-      acc = BvObject.one(r, 'reduce');
+      acc = await fn(acc, cur.head);
       cur = cur.tail;
     }
     return acc;
