@@ -12,7 +12,7 @@ type Note(title: Text)
 @make = (t Text) -> Note(title: t)
 ```
 
-`@make` sent `'a\\#<c'` (wire for `a\#<c`... i.e. the Text `a\b #<c` escaped) replies
+`@make` sent the Text `a\b #<c` (on the wire `'a\\\\b \\#<c'`) replies
 `re: [[{ title: 'a\\b #<c' }]], ty: [':Note']`: the title plain, a bare `#<` in it, which an
 address translation can take for an address. The tickets actor's `Ticket`s reach the board's
 view the same way; it's consistent both ways, so nothing shows until a field holds `#<`.
