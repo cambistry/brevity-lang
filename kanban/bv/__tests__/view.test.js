@@ -304,7 +304,7 @@ describe('the board\'s view', () => {
       '',
       '',
       '',
-      'arrows ticket  pgup/pgdn scroll  enter/esc back',
+      'arrows ticket  pgup/pgdn scroll  e edit  d delete  enter/esc back  fn-click to select',
     ]);
   });
 
@@ -318,10 +318,10 @@ describe('the board\'s view', () => {
       ' Three.',
       ' Four.',
       ' Five.',
-      '1-5/6  arrows ticket  pgup/pgdn scroll  enter/esc back',
+      '1-5/6  arrows ticket  pgup/pgdn scroll  e edit  d delete  enter/esc back  fn-click to sel…',
     ]);
-    expect((await key('\x1b[6~')).slice(3)).toEqual([' Two.', ' Three.', ' Four.', ' Five.', ' Six.', '2-6/6  arrows ticket  pgup/pgdn scroll  enter/esc back']);
-    expect((await key('\x1b[H'))[8]).toBe('1-5/6  arrows ticket  pgup/pgdn scroll  enter/esc back');
+    expect((await key('\x1b[6~')).slice(3)).toEqual([' Two.', ' Three.', ' Four.', ' Five.', ' Six.', '2-6/6  arrows ticket  pgup/pgdn scroll  e edit  d delete  enter/esc back  fn-click to sel…']);
+    expect((await key('\x1b[H'))[8]).toBe('1-5/6  arrows ticket  pgup/pgdn scroll  e edit  d delete  enter/esc back  fn-click to sel…');
     expect((await key('\x1b[C')).slice(0, 4)).toEqual([
       ' omega  (not found here: no ticket file in this checkout)',
       ' To Do  ·  omega.md',
@@ -507,6 +507,23 @@ describe('the board\'s view', () => {
     expect((await key('\r'))[8]).toBe('rejected zeta: reason added');
     expect(readFileSync(join(tickets, 'zeta.md'), 'utf8')).toBe(`# Zeta\n\nDone, it says.\n\n## Rejected ${today}\n\nno tests\n`);
     expect(readFileSync(join(lists, 'rejected'), 'utf8')).toBe('zeta\n');
+  });
+
+  it('in the peek, d deletes after a y, the peek going on to the next card, and e edits; its last line says so', async () => {
+    writeFileSync(join(tickets, 'eta.md'), '# Eta\n');
+    writeFileSync(join(lists, 'rejected'), 'zeta\neta\n');
+    for (let i = 0; i < 50 && !(await key('r'))[0].includes('reJected 1 / 2'); i++) await new Promise((r) => setTimeout(r, 20));
+    expect((await key('\r'))[0]).toBe(' Zeta');
+    expect((await key('d'))[8]).toBe('Delete zeta.md? (y/n)');
+    expect((await key('n'))[8]).toBe('arrows ticket  pgup/pgdn scroll  e edit  d delete  enter/esc back  fn-click to select');
+    await key('d');
+    const after = await key('y');
+    expect([after[0], after[1], after[8]]).toEqual([' Eta', ' reJected  ·  eta.md', 'deleted zeta.md']);
+    expect(existsSync(join(tickets, 'zeta.md'))).toBe(false);
+    ran.length = 0;
+    editing = () => {};
+    expect((await key('e'))[8]).toBe('eta.md unchanged');
+    expect(ran).toEqual([{ command: 'vi ".scratch/eta.md"', cwd: app }]);
   });
 
   it('q leaves, a carried card put back first: the terminal given back, the process ended', async () => {

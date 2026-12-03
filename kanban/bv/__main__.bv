@@ -517,7 +517,10 @@ paintPeek! = {
   ci = List.index_of(claimSlugs, peeking)
   claim = if ci < 0 { "" } else { "  ·  #{List.at(claimLines, ci)}" }
   top List[Text] = ["\u{1b}[1m#{fit(" #{titleOf(peeking)}", width)}\u{1b}[0m", "\u{1b}[2m#{fit(" #{columnOf(peeking)}#{when}  ·  #{peeking}.md#{claim}", width)}\u{1b}[0m", Text.repeat("─", width)]
-  foot = "\u{1b}[2m#{fit("#{more}arrows ticket  pgup/pgdn scroll  enter/esc back", width)}\u{1b}[0m"
+  foot Text = if confirming != "" and releasing { fit("Release the claim on #{confirming}? (y/n)", width) }
+    else if confirming != "" { fit("Delete #{confirming}.md? (y/n)", width) }
+    else if message != "" { fit(message, width) }
+    else { "\u{1b}[2m#{fit("#{more}arrows ticket  pgup/pgdn scroll  e edit  d delete  enter/esc back  fn-click to select", width)}\u{1b}[0m" }
   screen List[Text] = List.append(List.concat(top, shown), foot)
   Terminal.paint(lines: screen)...
 }
@@ -1063,6 +1066,11 @@ peekKey! = (k Text) -> {
   page = Math.max(1, height - 5)
   if k == "enter" or k == "esc" { peeking <- "" }
   else if k == "q" or k == "ctrl-c" { leave!() }
+  else if k == "e" {
+    peeking <- ""
+    edit!()
+  }
+  else if k == "d" { confirming <- peeking }
   else if k == "up" {
     along!(0 - 1)
     follow!()
@@ -1221,6 +1229,12 @@ refresh! = {
     s = t.created
     s
   }
+  if peeking != "" and not List.contains(slugs, peeking) {
+    next = selected
+    peeking <- if next == peeking { "" } else { next }
+    peekTop <- 0
+  }
+  if confirming != "" and not releasing and not List.contains(slugs, confirming) { confirming <- "" }
 }
 
 ========================================================================
