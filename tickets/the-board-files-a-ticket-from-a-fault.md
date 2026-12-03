@@ -8,11 +8,10 @@ ticket in Exterminate, its log entry in the body. The same actor, op and message
 ticket, not one per occurrence. How it's asked for (a key on the board, or
 `opre run kanban/bv --faults`) is open. Needs `opre-keeps-every-fault`.
 
-## Blocked
+## Decision (2026-12-02, the user)
 
-Its dependency landed (`opre-keeps-every-fault`; the message line, `the-board-says-when-a-fault-happens`).
-Question for the user: how is it asked for? Leaning: a key on the board, `b`, which files the
-fault the message line shows, so the person filing has just seen it; its ticket's title is
-"Fault: <actor>, <op>: <reason>", its body the log entry with its stack, deduplicated by actor, op
-and reason against the open tickets' titles. The other way, a command (`opre run kanban/bv
---faults`), files without the board, after a crash. Nothing built.
+Nobody asks: the board files each fault as it's logged ("just watch and file"). view/faults.bv,
+which already watches the log, files each new fault as a ticket in Exterminate, titled
+`Fault: <actor>, <op>: <reason>`, its log entry (with its stack) in the body. The slug comes
+from the title, so a fault already filed (any status) files nothing again. The message line says
+it was filed.
