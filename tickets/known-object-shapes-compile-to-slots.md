@@ -55,21 +55,8 @@ rust): own call and reply unpack 27 / 26 / 23; reply building 12 / 9 / 4; param 
 3. Open (stay containers): child, actor and dependency sends 10 / 18 / 9, subscriptions, `as`,
 `has`, Object-typed values.
 
-## Blocked
+## Decision (2026-12-02)
 
-Waits on the user: the scope. The ticket's premise ("the cost is the container") doesn't hold:
-on js containers are ~15% of a local call; message dispatch for an own call is most of it.
-Slots at known-shape sites, with own calls still dispatched, gain little.
-
-Options:
-- A. As written: slots at the known-shape sites, own calls still messages to self. Modest gain.
-- B. Own-function calls become direct calls: each function gets a slot entry (plain args in,
-  plain values out) beside its dispatch entry, which stays for the wire, inherited and outer
-  calls. The largest known-shape group (own call, param unpack, reply build, reply unpack)
-  goes in the same change. Then List callbacks and closures call with plain values.
-- C. B as its own ticket, ahead of this one; this one keeps the remaining sites.
-
-Leaning B: it's where both the time and most of the known-shape sites are.
-
-Done: the benchmark (scratchpad, not committed) and the survey above. Next: the chosen scope;
-re-run the benchmark after.
+The user: A. "This is about the data shape. Direct call optimization will be a separate epic"
+(`own-function-calls-are-direct`). Slots at the known-shape sites; an own call stays a message
+to self. The measurement above stands as the baseline; re-run it after.
