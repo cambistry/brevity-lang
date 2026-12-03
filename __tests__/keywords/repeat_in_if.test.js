@@ -1,6 +1,7 @@
-import { expectBehavior, compileSource } from '../helpers.js';
+import { expectBehavior } from '../helpers.js';
 
-// A loop is a statement like any other in an `if`'s block, as are a cell and a destructure.
+// A loop is a statement like any other in an `if`'s block, as are a cell, a destructure, a list
+// destructure and a launch of the actor's own function.
 
 const script = `
   x *Integer = 0
@@ -91,6 +92,29 @@ const script = `
   pair = (n Integer) -->
     return n, d: 2
   end#pair
+
+  @listed = (n Integer) -->
+    k *Integer = 0
+    if n > 0 {
+      [a, b] = [n, 2]
+      k <- a + b
+    }
+    return r: k
+  end@listed
+
+  ticks *Integer = 0
+  @launch! = (n Integer) -->
+    if n > 0 {
+      @tick...
+    }
+  end@launch!
+  @tick. = () -->
+    ticks <- ticks + 1
+  end@tick.
+  @ticked = () -->
+    t Integer = ticks
+    return r: t
+  end@ticked
 `;
 
 describe('repeat while — in an if block', () => {
@@ -136,31 +160,23 @@ describe('repeat while — in an if block', () => {
 });
 
 describe("an 'if' block's statements", () => {
-  it('refuses a list destructure', () => {
-    expect(() => compileSource(`
-      @go = (n Integer) -->
-        k *Integer = 0
-        if n > 0 {
-          [a, b] = [n, 2]
-          k <- a + b
-        }
-        return r: k
-      end@go
-    `)).toThrow("An 'if' block can't hold a list destructure");
+  it('takes a list apart', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[5], 'listed'], ty: [['Integer']], from: 'c' } },
+      { output: expect.objectContaining({ id: '1', re: [{ r: 7 }], to: 'c' }) },
+      { input: { id: '2', op: [[0], 'listed'], ty: [['Integer']], from: 'c' } },
+      { output: expect.objectContaining({ id: '2', re: [{ r: 0 }], to: 'c' }) },
+    );
   });
 
-  it('refuses a launch of its own function', () => {
-    expect(() => compileSource(`
-      @go! = (n Integer) -->
-        if n > 0 {
-          @tick...
-        }
-        return r: n
-      end@go!
-
-      @tick. = () -->
-        k = 1
-      end@tick.
-    `)).toThrow("An 'if' block can't hold a launch");
+  it('launches its own function', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[1], 'launch!'], ty: [['Integer']], from: 'c' } },
+      { output: expect.objectContaining({ id: '1', to: 'c' }) },
+      { input: { id: '2', op: [[0], 'launch!'], ty: [['Integer']], from: 'c' } },
+      { output: expect.objectContaining({ id: '2', to: 'c' }) },
+      { input: { id: '3', op: 'ticked', from: 'c' } },
+      { output: expect.objectContaining({ id: '3', re: [{ r: 1 }], to: 'c' }) },
+    );
   });
 });

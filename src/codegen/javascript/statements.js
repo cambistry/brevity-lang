@@ -573,6 +573,19 @@ function genIfBlockStatements(ctx, body, tmpVar, _outerEnv) {
     } else if (s.type === 'WhileStatement') {
       lastTypedName = null;
       code += genWhileStatement(ctx, s, '        ', _outerEnv);
+    } else if (s.type === 'ListDestructure') {
+      // A list taken apart, as in a body: its temp numbered past the body's.
+      lastTypedName = null;
+      code += genListDestructureAssign(ctx, s, 1000 + (ctx.blockListIdx = (ctx.blockListIdx ?? 0) + 1));
+    } else if (s.type === 'LaunchStatement') {
+      // A launch of the actor's own function, as in a body: sent, not waited for.
+      lastTypedName = null;
+      const call = s.call;
+      const genArg = arg => CALL_LIKE.has(arg.type) ? jsOne(ctx, arg, '_') : genExpr(ctx, arg);
+      const op = call.args.length === 0
+        ? `"${wireLabel(call.callee.name)}"`
+        : `[[${call.args.map(genArg).join(', ')}], "${wireLabel(call.callee.name)}"]`;
+      code += `\n        this.#selfSend(${op}, ${selfScope(ctx, s)}, ${call.args.at(-1)?.type === 'NamedArgsBag'});`;
     } else {
       throw new Error(`An if block can't hold a ${s.type} statement`);
     }

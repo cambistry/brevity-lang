@@ -1787,6 +1787,16 @@ function genRustIfBranch(branch, typeEnv, eCtx, indent, targetType) {
 function genRustBodyStatement(s, typeEnv, indent) {
   // The names it binds are typed for the branch's later statements, as a body's are.
   if (s.type === 'DestructureAssign') for (const [k, v] of buildTypeEnv([], [s])) typeEnv.set(k, v);
+  // A list's items take its element's type, or their own.
+  if (s.type === 'ListDestructure') {
+    const list = inferType(s.source, typeEnv);
+    for (const item of s.pattern) {
+      if (item.discard || !item.name) continue;
+      const t = item.typeEnc ?? (isList(list) && listElement(list) !== 'Anything' ? (item.rest ? list : listElement(list)) : undefined);
+      // Its own type, as a body's typed bind of it would have: the item is bound as one.
+      if (t !== undefined) { item.typeEnc = t; typeEnv.set(item.name, t); }
+    }
+  }
   return genRustLocals([s], typeEnv, analyzeFunctions([s], new Set(), typeEnv), findMutableVars([s]), indent, undefined, G.ctx.makeRetExpr, G.ctx.enclosingLocals || { childActorRefs: new Map() });
 }
 

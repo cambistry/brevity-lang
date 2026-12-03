@@ -3241,7 +3241,7 @@ function genRustIfStatementLines(branch, typeEnv, I) {
       lines.push(genRustBranchBind(s, typeEnv, I));
     } else if (s.type === 'WhileStatement') {
       lines.push(genRustWhileStatement(s, typeEnv, I, G.ctx.makeRetExpr));
-    } else if (s.type === 'RefDecl' || s.type === 'DestructureAssign') {
+    } else if (s.type === 'RefDecl' || s.type === 'DestructureAssign' || s.type === 'ListDestructure' || s.type === 'LaunchStatement') {
       // As in a body.
       lines.push(genRustBodyStatement(s, typeEnv, I));
     } else if (s.type !== 'BareTypeDecl') {

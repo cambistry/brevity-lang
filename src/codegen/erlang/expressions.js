@@ -2154,6 +2154,37 @@ function genIfBlockBody(ctx, body, typeEnv, sCtx) {
       lastAssignVar = null;
       continue;
     }
+    if (s.type === 'LaunchStatement') {
+      // A launch of the actor's own function, as in a body: sent, not waited for.
+      lines.push(genActorFnCallExpr(ctx, s.call, blockEnv, blockCtx));
+      lastAssignVar = null;
+      continue;
+    }
+    if (s.type === 'ListDestructure') {
+      // A list taken apart, as in a body (statements.js genListDestructure), by the block's names.
+      let cur = `${prefix}Ld_${si}`;
+      lines.push(`${cur} = ${genInner(s.source)}`);
+      let rest = false;
+      s.pattern.forEach((item, i) => {
+        if (rest) return;
+        const bound = !item.discard && item.name;
+        const renamed = bound ? prefix + erlVarName(item.name) : null;
+        if (item.rest) {
+          rest = true;
+          if (bound) { innerRenames.set(item.name, renamed); lines.push(`${renamed} = ${cur}`); }
+          return;
+        }
+        if (bound) { innerRenames.set(item.name, renamed); lines.push(`${renamed} = hd(${cur})`); }
+        if (i < s.pattern.length - 1) {
+          const next = `${prefix}Ld_${si}_${i}`;
+          lines.push(`${next} = tl(${cur})`);
+          cur = next;
+        }
+      });
+      if (!rest && s.pattern.length > 0) lines.push(`case tl(${cur}) of [] -> ok; _ -> error(list_destructure_arity) end`);
+      lastAssignVar = null;
+      continue;
+    }
     if (s.type === 'BareTypeDecl') continue;
     throw new Error(`An if block can't hold a ${s.type} statement`);
   }
