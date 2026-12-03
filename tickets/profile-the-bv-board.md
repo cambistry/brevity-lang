@@ -48,3 +48,32 @@ A key's cost is CPU only, so it scales with the machine: the user finds the boar
 
 The file cells cost at launch and on a write; a key's cost is the js codegen's local calls and
 the view's per-card work.
+
+## Baseline under load (2026-12-02, 19:15, after `eae41e11`)
+
+`node kanban/profile-bv.mjs [--load <n>]`: 20 cursor presses, 4 column moves, a grab, carry and
+drop; `--load` runs n busy processes beside it, as a test run's workers are. 8 cores.
+
+| key, to paint (ms) | load 0: median / p90 / slowest | load 8 | load 16 | CPU | bytes | messages |
+|---|---|---|---|---|---|---|
+| cursor | 32 / 37 / 43 | 32 / 39 / 87 | 34 / 41 / 154 | 40 | 10,992 | 10 |
+| column | 46 / 49 / 49 | 45 / 48 / 48 | 50 / 54 / 54 | 61 | 11,000 | 10 |
+| drop | 328 | 645 | 1,192 | 590 | 32,970 | 205 (47 reads) |
+
+Under load a key's median holds; its tail and the drop grow. The drop's CPU doesn't change, so
+the rest is waiting: each of its 205 messages and 47 reads yields, and each wait is longer on a
+busy machine.
+
+Where a key's CPU goes (load 0, 1.3 s over all the keys, the profiler's own left out):
+
+- 35% messages: `#dispatch` 15%, `#selfSend` 12%, `receive` 2%: private calls as messages to
+  the actor itself (`js-calls-a-local-function-directly`).
+- 14% `(program)`: V8 outside JS (compiling, the event loop).
+- 12% List operations: `_bv_list_index_of` 9% alone, the view's title, date and claim lookups
+  by `List.index_of(slugs, slug)` (`__main__.bv`, `titleOf` and its kin), linear per card per
+  paint.
+- 18% the board's own code; 4% equality (`_bv_eq`); 4% Text escaping (`_bv_text_esc`,
+  `_bv_text_unesc`); 4% GC; 3% packing and type checks; 1% opre's host.
+
+Not measured: the terminal's own drawing. Each key writes the whole screen, 11 KB on the
+profiler's 200×50 stand-in; Terminal.app ran at 24% CPU beside the board.
