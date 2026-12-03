@@ -78,7 +78,7 @@ describe('the board\'s model', () => {
     });
   });
 
-  it('it arranges again as a list changes on disk', async () => {
+  it('it arranges again as a list changes on disk; a list the columns file doesn\'t name, emptied, has no column', async () => {
     writeFileSync(join(lists, 'done'), 'delta\n');
     writeFileSync(join(lists, 'odd'), '');
     const done = async () => (await columns('n')).re[0][2][0].cards;
@@ -89,7 +89,6 @@ describe('the board\'s model', () => {
         [{ slug: 'inbox', name: 'Inbox', cards: ['alpha'] }],
         [{ slug: 'todo', name: 'To Do', cards: ['gamma', 'beta'] }],
         [{ slug: 'done', name: 'done', cards: ['delta'] }],
-        [{ slug: 'odd', name: '?odd', cards: [] }],
         [{ slug: '(unfiled)', name: '(unfiled)', cards: ['also', 'new', 'old'] }],
       ]],
       ty: [['%t', 'List', [':Column']]],
@@ -103,7 +102,7 @@ describe('the board\'s model', () => {
     await until(async () => (await last()).cards.length === 4);
     expect(await last()).toEqual({ slug: '(unfiled)', name: '(unfiled)', cards: ['newest', 'also', 'new', 'old'] });
     for (const s of ['newest', 'also', 'new', 'old']) rmSync(join(tickets, `${s}.md`));
-    await until(async () => (await last()).slug === 'odd');
-    expect(await last()).toEqual({ slug: 'odd', name: '?odd', cards: [] });
+    await until(async () => (await last()).slug === 'done');
+    expect(await last()).toEqual({ slug: 'done', name: 'done', cards: ['delta'] });
   });
 });

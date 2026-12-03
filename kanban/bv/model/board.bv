@@ -19,9 +19,9 @@ subscribes to.
 
 ------------------------------------------------------------------------
 Columns from the columns file (a status, then the column's name), then
-one for any status with a list it doesn't name, then one for the tickets
-no list holds, newest first, if any. A card is in the first column whose
-list holds it.
+one for any status with cards in a list it doesn't name, then one for
+the tickets no list holds, newest first, if any. A card is in the first
+column whose list holds it.
 ------------------------------------------------------------------------
 arrange! = {
   specs = Lists.columns
@@ -45,10 +45,12 @@ arrange! = {
     seen <- List.concat(seen, mine)
     Column(slug: slug, name: name, cards: mine)
   }
+  \ A status the columns file doesn't name has a column only while it has cards.
+  shown List[Column] = List.filter(placed) (c Column) -> { List.contains(slugs, c.slug) or List.size(c.cards) > 0 }
   filed List[Text] = seen
   newest = Tickets.newest
   unfiled List[Text] = List.filter(newest) (t) -> { not List.contains(filed, t) }
-  columns <- if unfiled == [] { placed } else { List.append(placed, Column(slug: "(unfiled)", name: "(unfiled)", cards: unfiled)) }
+  columns <- if unfiled == [] { shown } else { List.append(shown, Column(slug: "(unfiled)", name: "(unfiled)", cards: unfiled)) }
   @changes <- @changes + 1
 }
 
