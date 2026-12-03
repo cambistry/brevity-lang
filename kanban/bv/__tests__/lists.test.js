@@ -93,12 +93,22 @@ describe('the board\'s lists', () => {
   });
 
   it('it counts each change to a list, on disk or through it', async () => {
-    const changes = async () => (await host.send(main, { id: 'n', op: '$get', to: './model/lists:changes', from: 'c' })).re[0];
-    await new Promise((r) => setTimeout(r, 100));
-    const before = await changes();
+    const changes = async () => Number((await host.send(main, { id: 'n', op: '$get', to: './model/lists:changes', from: 'c' })).re[0]);
+    // The count once it has held still for 300 ms: a disk write's watch event comes on the file
+    // system's time, so the earlier tests' writes can still be arriving.
+    const settled = async () => {
+      let last = await changes();
+      for (let still = 0; still < 300; still += 20) {
+        await new Promise((r) => setTimeout(r, 20));
+        const now = await changes();
+        if (now !== last) { last = now; still = -20; }
+      }
+      return last;
+    };
+    const before = await settled();
     writeFileSync(join(lists, 'inbox'), 'delta\n');
     await until(async () => (await changes()) > before);
-    expect(await changes()).toBe(before + 1n);
+    expect(await settled()).toBe(before + 1);
     expect(await host.send(main, { id: '1', op: [['inbox'], 'cards'], ty: [['Text']], to: './model/lists', from: 'c' }))
       .toEqual({ id: '1', re: [['delta']], ty: [['%t', 'List', ['Text']]], to: 'c' });
   });
