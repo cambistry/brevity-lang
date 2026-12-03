@@ -261,6 +261,8 @@ matches = (slug Text) -> {
 A column's cards, by its place: all of them, and those the board shows.
 ------------------------------------------------------------------------
 allAt = (i Integer) -> {
+  \ A column the board no longer has (it changed under the cursor) has no cards.
+  if i < 0 or i >= List.size(board) { return [] }
   c = List.at(board, i)
   cs List[Text] = c.cards
   cs
@@ -278,11 +280,13 @@ cardsAt = (i Integer) -> {
   shown
 }
 slugAt = (i Integer) -> {
+  if i < 0 or i >= List.size(board) { return "" }
   c = List.at(board, i)
   s Text = c.slug
   s
 }
 nameAt = (i Integer) -> {
+  if i < 0 or i >= List.size(board) { return "" }
   c = List.at(board, i)
   s Text = c.name
   s

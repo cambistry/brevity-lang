@@ -55,6 +55,38 @@ subscribes to.
 @changes *Integer = 0
 
 ------------------------------------------------------------------------
+Every list's cards, held: read from disk once, when first asked for,
+then kept as each list changes, from what the change brought. What the
+board arranges from, in one message.
+------------------------------------------------------------------------
+type Held(status: Text, cards: List[Text])
+
+kept *List[Held] = []
+loaded *Boolean = false
+
+@held! = {
+  if not loaded { load! }
+  h List[Held] = kept
+  return h
+}
+load! = {
+  ns = lists.names
+  i *Integer = 0
+  repeat while i < List.size(ns) {
+    status = List.at(ns, i)
+    l Lines | null = lists[status]
+    keep!(status, l)
+    i <- i + 1
+  }
+  loaded <- true
+}
+keep! = (status Text, l Lines | null) -> {
+  rest List[Held] = List.filter(kept) (h Held) -> { h.status != status }
+  cards List[Text] = Lines.slugs(l ?? Lines(""))
+  kept <- if l == null { rest } else { List.append(rest, Held(status: status, cards: cards)) }
+}
+
+------------------------------------------------------------------------
 This board's moves since they were last committed, in order: a card put
 in a status's list by its neighbours there, or at a row (`prev` and
 `next` ""), or out of every list (`status` ""). A sync that must rebase
@@ -189,5 +221,8 @@ The columns file's lines, its comments (`#` to the line's end) dropped.
 Kept current: each list as it changes, on disk or through here, and the
 columns file.
 ------------------------------------------------------------------------
-sub lists, (status Text, l Lines | null) -> { @changes <- @changes + 1 }
+sub lists, (status Text, l Lines | null) -> {
+  keep!(status, l)
+  @changes <- @changes + 1
+}
 sub columns, (l Lines | null) -> { @changes <- @changes + 1 }

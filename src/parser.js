@@ -1744,6 +1744,11 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         body.push(AST.setStatement(name, value, { updateOp: isUpdate ? '<|' : undefined }));
       } else if (isTypedAssignStart(true)) {
         parseTypedAssign(body);
+      } else if (isDestructureStart()) {
+        // A reply's values taken apart, as in a body.
+        const stmt = peek().type === 'LBRACKET' ? parseListDestructureAssign() : parseDestructureAssign();
+        for (const item of stmt.pattern) if (!item.discard && item.name) declareLocal(item.name);
+        body.push(stmt);
       } else if (peek().type === 'IDENT' && tokens[pos + 1]?.type === 'EQUALS') {
         const name = take().value;
         take(); // EQUALS

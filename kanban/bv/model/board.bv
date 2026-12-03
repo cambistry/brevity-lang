@@ -8,6 +8,7 @@ use Lists = "/model/lists"
 type Column(slug: Text, name: Text, cards: List[Text])
 
 columns *List[Column] = []
+runs *Integer = 0  \ How many arranges have started.
 
 @columns = () -> columns
 
@@ -24,8 +25,13 @@ the tickets no list holds, newest first, if any. A card is in the first
 column whose list holds it.
 ------------------------------------------------------------------------
 arrange! = {
+  \ Arranges can overlap (a write's changes, a place's own): only the one started last
+  \ keeps what it arranged.
+  run Integer = runs + 1
+  runs <- run
   specs = Lists.columns
-  statuses List[Text] = Lists.statuses
+  lists List[Lists::Held] = Lists.held!
+  statuses List[Text] = List.map(lists) (h Lists::Held) -> { h.status }
   known List[Column] = List.map(specs) (spec) -> {
     slug = Text.before(spec, " ")
     rest = Text.trim(Text.after(spec, " "))
@@ -40,7 +46,7 @@ arrange! = {
   placed List[Column] = List.map(all) (c Column) -> {
     slug Text = c.slug
     name = c.name
-    listed List[Text] = Lists.cards(slug)
+    listed List[Text] = cardsIn(lists, slug)
     mine = List.filter(List.unique(listed)) (card) -> { not List.contains(seen, card) }
     seen <- List.concat(seen, mine)
     Column(slug: slug, name: name, cards: mine)
@@ -50,8 +56,24 @@ arrange! = {
   filed List[Text] = seen
   newest = Tickets.newest
   unfiled List[Text] = List.filter(newest) (t) -> { not List.contains(filed, t) }
-  columns <- if unfiled == [] { shown } else { List.append(shown, Column(slug: "(unfiled)", name: "(unfiled)", cards: unfiled)) }
-  @changes <- @changes + 1
+  if run == runs {
+    columns <- if unfiled == [] { shown } else { List.append(shown, Column(slug: "(unfiled)", name: "(unfiled)", cards: unfiled)) }
+    @changes <- @changes + 1
+  }
+}
+
+------------------------------------------------------------------------
+A status's cards among the lists held; none when it has no list.
+------------------------------------------------------------------------
+cardsIn = (lists List[Lists::Held], status Text) -> {
+  found *List[Text] = []
+  i *Integer = 0
+  repeat while i < List.size(lists) {
+    h Lists::Held = List.at(lists, i)
+    found <- if h.status == status { h.cards } else { found }
+    i <- i + 1
+  }
+  found
 }
 
 ------------------------------------------------------------------------

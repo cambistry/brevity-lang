@@ -530,3 +530,4 @@ compiling-against-the-html-manifest-reads-it-anew-each-time
 known-object-shapes-compile-to-slots
 bv-tickets-reads-each-ticket-once
 protocol-messages-travel-without-ty
+bv-board-arranges-once-per-change

@@ -1148,6 +1148,10 @@ function genWhileStatement(ctx, node, typeEnv, sCtx, indent) {
       const bind = genLocals(ctx, [s], env, { ...scope, inBranch: true }, '');
       bodyLines.push(`${I}            ${bind.map(l => l.trim()).join(' ').replace(/,$/, '')}`);
       bindLocalType(env, s);
+    } else if (s.type === 'DestructureAssign') {
+      // A reply's values taken apart, as in a body.
+      const bind = genLocals(ctx, [s], env, { ...scope, inBranch: true }, '');
+      bodyLines.push(`${I}            ${bind.map(l => l.trim()).join(' ').replace(/,$/, '')}`);
     } else if (s.type === 'Return' && makeThrow) {
       bodyLines.push(`${I}            ${makeThrow(s.fields, { ...scope, typeEnv: env })}`);
     } else if (s.type === 'ImplicitReturn' && s.expr?.type === 'IfExpr' && makeThrow) {

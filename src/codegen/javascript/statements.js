@@ -656,6 +656,15 @@ function genWhileBody(ctx, body, inner, outerEnv, counters) {
       code += genActorFieldSet(ctx, s).replace(/\n {8}/g, `\n${inner}`);
     } else if (s.type === 'ActorSetStatement') {
       code += genActorSet(ctx, s).replace(/\n {8}/g, `\n${inner}`);
+    } else if (s.type === 'DestructureAssign') {
+      // A reply's values taken apart, as in a body (a Dir entry's read, src/type_namespaces.js).
+      const source = destructureSource(ctx, s);
+      if (source === null) {
+        code += genDestructureAssign(ctx, s, undefined, inner);
+      } else {
+        const tmp = `_rw${counters.rwIdx = (counters.rwIdx ?? 0) + 1}`;
+        code += `\n${inner}const ${tmp} = ${source.code};` + genDestructureAssign(ctx, s, tmp, inner, source.slots);
+      }
     } else {
       throw new Error(`A loop body can't hold a ${s.type} statement`);
     }
