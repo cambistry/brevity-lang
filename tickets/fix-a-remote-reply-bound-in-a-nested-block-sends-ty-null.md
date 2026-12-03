@@ -12,3 +12,8 @@ answers `{"reject!":"unhandled"}`. Annotating (`today Text = Process.today`) wor
 The same un-annotated binding should send the reply's runtime ty wherever it's bound (or, if
 the type can't be known, fail at compile time, not ship a null). Repro: the bv view test "a
 card dropped from Review into reJected…" with the annotation dropped.
+
+Also: destructuring a remote record reply inside a nested block fails at run time.
+`:code, :err = Process.run!(…)` inside `if s != "" { … }` in `copy!` threw "'code': no field code
+to destructure" (`_bvNamed`), though the reply was `{code, err}`; the same line at a function's
+top level works (`copied!` in `kanban/bv/__main__.bv`).
