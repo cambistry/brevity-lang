@@ -1,7 +1,8 @@
-====
-The Editor: a ticket's body in `$VISUAL`, `$EDITOR` or vi, through a scratch file in the app's
-tree (notes/app-scratch-files-2026-12-01.md), saved over the version it was read at.
-====
+========================================================================
+The Editor: a ticket's body in `$VISUAL`, `$EDITOR` or vi, through a
+scratch file in the app's tree (notes/app-scratch-files-2026-12-01.md),
+saved over the version it was read at.
+========================================================================
 use Dir
 use Tickets = "/model/tickets"
 use Terminal = "/system/terminal"
@@ -9,11 +10,12 @@ use Process = "/system/process"
 
 scratch = Dir("../.scratch/*")  \ One file per ticket, named by its slug.
 
-----
-Edits a ticket: "saved", "unchanged", "conflict" when its file changed meanwhile (the scratch
-file kept, so the edit isn't lost), or "missing" when it has no file. A clean edit removes the
-scratch file; one left by a crash is overwritten by the next edit of that ticket.
-----
+------------------------------------------------------------------------
+Edits a ticket: "saved", "unchanged", "conflict" when its file changed
+meanwhile (the scratch file kept, so the edit isn't lost), or "missing"
+when it has no file. A clean edit removes the scratch file; one left by
+a crash is overwritten by the next edit of that ticket.
+------------------------------------------------------------------------
 @edit! = (slug Text) -> {
   body, version = Tickets.for_edit(slug)
   if version == null { return "missing" }

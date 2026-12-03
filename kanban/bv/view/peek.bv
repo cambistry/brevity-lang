@@ -1,12 +1,13 @@
-====
-A ticket's body as the board shows it, in the peek and below the board: its front matter and
-heading dropped, its blank lines at either end too, each line wrapped to a width.
-====
+========================================================================
+A ticket's body as the board shows it, in the peek and below the board:
+its front matter and heading dropped, its blank lines at either end too,
+each line wrapped to a width.
+========================================================================
 use Tickets = "/model/tickets"
 
-----
+------------------------------------------------------------------------
 A line as rows no wider than a width, broken at spaces where it can be.
-----
+------------------------------------------------------------------------
 wrap = (line Text, w Integer) -> {
   out *List[Text] = []
   rest *Text = line
@@ -21,9 +22,10 @@ wrap = (line Text, w Integer) -> {
   List.append(out, rest)
 }
 
-----
-A body's lines: its first heading (`# …`) dropped, then its blank lines at either end.
-----
+------------------------------------------------------------------------
+A body's lines: its first heading (`# …`) dropped, then its blank lines
+at either end.
+------------------------------------------------------------------------
 bodyLines = (body Text) -> {
   all List[Text] = Text.lines(body)
   heading *Integer = 0 - 1
@@ -44,9 +46,10 @@ bodyLines = (body Text) -> {
   List.slice(rest, first, last)
 }
 
-----
-A ticket's body, wrapped to a width: "(no description)" for none, or for a slug with no ticket.
-----
+------------------------------------------------------------------------
+A ticket's body, wrapped to a width: "(no description)" for none, or for
+a slug with no ticket.
+------------------------------------------------------------------------
 @lines = (slug Text, width Integer) -> {
   t Tickets::Ticket | null = Tickets.find(slug)
   text *Text = ""

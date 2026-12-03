@@ -1,6 +1,7 @@
-====
-The board's model: its columns, left to right, each with its cards in order.
-====
+========================================================================
+The board's model: its columns, left to right, each with its cards in
+order.
+========================================================================
 use Tickets = "/model/tickets"
 use Lists = "/model/lists"
 
@@ -10,16 +11,18 @@ columns *List[Column] = []
 
 @columns = () -> columns
 
-----
-How many times it has arranged its columns: what a view of them subscribes to.
-----
+------------------------------------------------------------------------
+How many times it has arranged its columns: what a view of them
+subscribes to.
+------------------------------------------------------------------------
 @changes *Integer = 0
 
-----
-Columns from the columns file (a status, then the column's name), then one for any status
-with a list it doesn't name, then one for the tickets no list holds, newest first, if any.
-A card is in the first column whose list holds it.
-----
+------------------------------------------------------------------------
+Columns from the columns file (a status, then the column's name), then
+one for any status with a list it doesn't name, then one for the tickets
+no list holds, newest first, if any. A card is in the first column whose
+list holds it.
+------------------------------------------------------------------------
 arrange! = {
   specs List[Text] = Lists.columns()
   statuses List[Text] = Lists.statuses()
@@ -49,33 +52,34 @@ arrange! = {
   @changes <- @changes + 1
 }
 
-----
-The columns arranged now, as a one-off read wants them (the board's print).
-----
+------------------------------------------------------------------------
+The columns arranged now, as a one-off read wants them (the board's
+print).
+------------------------------------------------------------------------
 @arranged! = {
   arrange!()
   return columns
 }
 
-----
+------------------------------------------------------------------------
 A card out of every column.
-----
+------------------------------------------------------------------------
 @remove! = (card Text) -> {
   Lists.remove!(card)
   arrange!()
 }
 
-----
+------------------------------------------------------------------------
 Moves a card to a column, at a row of it.
-----
+------------------------------------------------------------------------
 @place! = (card Text, to Text, at Integer) -> {
   Lists.place!(card, to, at)
   arrange!()
 }
 
-----
-Kept current: arranged as each list and ticket is read, and again as one changes, on disk or
-through here.
-----
+------------------------------------------------------------------------
+Kept current: arranged as each list and ticket is read, and again as one
+changes, on disk or through here.
+------------------------------------------------------------------------
 sub Lists.changes, (n Integer) -> { arrange!() }
 sub Tickets.changes, (n Integer) -> { arrange!() }

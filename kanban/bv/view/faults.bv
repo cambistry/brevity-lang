@@ -1,20 +1,23 @@
-====
-The board's faults, as the line the view shows: each one the host logs after the board started
-(`opre run --faults .scratch/faults.log`, `npm run board:bv`; notes/board-faults-2026-12-02.md).
-====
+========================================================================
+The board's faults, as the line the view shows: each one the host logs
+after the board started (`opre run --faults .scratch/faults.log`,
+`npm run board:bv`; notes/board-faults-2026-12-02.md).
+========================================================================
 use File
 
 log = File("../.scratch/faults.log")
 seen *Integer = 0 - 1  \ How many faults the log held when the board started; -1 until read.
 
-----
-What the view shows of the latest fault: where it happened, and where to read it.
-----
+------------------------------------------------------------------------
+What the view shows of the latest fault: where it happened, and where to
+read it.
+------------------------------------------------------------------------
 @line *Text = ""
 
-----
-A log entry's field, by name: `actor` and `op` come before anything a message could hold.
-----
+------------------------------------------------------------------------
+A log entry's field, by name: `actor` and `op` come before anything a
+message could hold.
+------------------------------------------------------------------------
 field = (entry Text, key Text) -> Text.before(Text.after(entry, "\"#{key}\":\""), "\"")
 
 said = (entry Text) -> {

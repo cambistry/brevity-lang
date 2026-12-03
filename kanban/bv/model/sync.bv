@@ -1,20 +1,21 @@
-====
-The board's sync with GitHub, on `kanban` in .kanban (kanban/board.mjs's `change` and `integrate`):
-its own changes to the lists, tickets and claims committed and pushed, other stations' fetched and
-rebased onto. Git runs one command at a time, in order. What a sync did is its `status`, which a
-view subscribes to.
-====
+========================================================================
+The board's sync with GitHub, on `kanban` in .kanban (kanban/board.mjs's
+`change` and `integrate`): its own changes to the lists, tickets and
+claims committed and pushed, other stations' fetched and rebased onto.
+Git runs one command at a time, in order. What a sync did is its
+`status`, which a view subscribes to.
+========================================================================
 use Git = "/system/git"
 
-----
-What the last sync did: "order pushed", "order synced from origin", "sync: …" when it failed, or
-"" when it did nothing.
-----
+------------------------------------------------------------------------
+What the last sync did: "order pushed", "order synced from origin",
+"sync: …" when it failed, or "" when it did nothing.
+------------------------------------------------------------------------
 @status *Text = ""
 
-----
+------------------------------------------------------------------------
 A git command in .kanban: its exit code, and its output.
-----
+------------------------------------------------------------------------
 code! = (args List[Text]) -> {
   :code, :out, :err = Git.run!(dir: "../../../.kanban", args: args)
   return code
@@ -24,10 +25,11 @@ out! = (args List[Text]) -> {
   return out
 }
 
-----
-The lists, tickets and claims as they are, committed: `order` when only the lists or claims
-changed, else `tickets`. Whether there was anything to commit.
-----
+------------------------------------------------------------------------
+The lists, tickets and claims as they are, committed: `order` when only
+the lists or claims changed, else `tickets`. Whether there was anything
+to commit.
+------------------------------------------------------------------------
 commit! = {
   code!(["add", "-A", "--", "lists"])
   code!(["add", "-A", "--", "tickets"])
@@ -40,11 +42,11 @@ commit! = {
   return done == 0
 }
 
-----
-Origin's `kanban` fetched and rebased onto: "moved" when that brought something in, "" when there
-was nothing new (or no origin, or no branch there yet), or why it failed. A rebase that conflicts is
-undone.
-----
+------------------------------------------------------------------------
+Origin's `kanban` fetched and rebased onto: "moved" when that brought
+something in, "" when there was nothing new (or no origin, or no branch
+there yet), or why it failed. A rebase that conflicts is undone.
+------------------------------------------------------------------------
 integrate! = {
   remotes Text = out!(["remote"])
   fetched Integer = if List.contains(Text.lines(remotes), "origin") { code!(["fetch", "-q", "origin", "kanban"]) } else { 1 }
@@ -55,9 +57,10 @@ integrate! = {
   return result
 }
 
-----
-Pushed when ahead of origin: "" when there was nothing to push or it went, else why it didn't.
-----
+------------------------------------------------------------------------
+Pushed when ahead of origin: "" when there was nothing to push or it
+went, else why it didn't.
+------------------------------------------------------------------------
 push! = {
   ahead Text = out!(["rev-list", "--count", "origin/kanban..HEAD"])
   n Text = Text.trim(ahead)
@@ -71,10 +74,10 @@ pushed! = {
   return why
 }
 
-----
-A sync: this board's changes committed, origin rebased onto, and pushed. Its status says what it
-did.
-----
+------------------------------------------------------------------------
+A sync: this board's changes committed, origin rebased onto, and pushed.
+Its status says what it did.
+------------------------------------------------------------------------
 @sync. = {
   inside Integer = code!(["rev-parse", "--is-inside-work-tree"])
   if inside == 0 { sync!() }

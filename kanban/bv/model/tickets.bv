@@ -1,13 +1,15 @@
-====
-The board's tickets: .kanban/tickets/<slug>.md, each front matter then a body.
-====
+========================================================================
+The board's tickets: .kanban/tickets/<slug>.md, each front matter then a
+body.
+========================================================================
 use Dir
 
 type TicketMeta(status: Text | null, created: Text | null)
 
-----
-A ticket's file: a front matter (between `---` lines) and a body after it.
-----
+------------------------------------------------------------------------
+A ticket's file: a front matter (between `---` lines) and a body after
+it.
+------------------------------------------------------------------------
 type TicketFile(Text) {
   front_matter = (d TicketFile) -> {
     t Text = d
@@ -40,10 +42,10 @@ type TicketFile(Text) {
   }
 }
 
-----
-A ticket: `rejected` when a `## Rejected` section of its body has no `Answered by` line
-(notes/rejection-comments-2026-12-02.md).
-----
+------------------------------------------------------------------------
+A ticket: `rejected` when a `## Rejected` section of its body has no
+`Answered by` line (notes/rejection-comments-2026-12-02.md).
+------------------------------------------------------------------------
 type Ticket(slug: Text, title: Text, created: Text, rejected: Boolean)
 
 tickets = Dir[TicketFile]("../../../.kanban/tickets/*.md")
@@ -51,10 +53,11 @@ tickets = Dir[TicketFile]("../../../.kanban/tickets/*.md")
 fileOf = (slug Text) -> "#{slug}.md"  \ A slug's file, and a file's slug.
 slugOf = (name Text) -> Text.before(name, ".md")
 
-----
-Whether a body has a rejection no fix has answered: a `## Rejected` section, to the next `## `
-heading or the end, with no line `Answered by …` (kanban/rejections.mjs).
-----
+------------------------------------------------------------------------
+Whether a body has a rejection no fix has answered: a `## Rejected`
+section, to the next `## ` heading or the end, with no line
+`Answered by …` (kanban/rejections.mjs).
+------------------------------------------------------------------------
 openRejection = (body Text) -> {
   lines List[Text] = Text.lines(body)
   inside *Boolean = false
@@ -72,9 +75,9 @@ openRejection = (body Text) -> {
   found or (inside and not answered)
 }
 
-----
+------------------------------------------------------------------------
 A ticket read from its file: its body's heading is its title.
-----
+------------------------------------------------------------------------
 ticketFrom = (slug Text) -> {
   d TicketFile | null = tickets[fileOf(slug)]
   doc TicketFile = d ?? TicketFile("")
@@ -95,9 +98,9 @@ all *List[Ticket] = []  \ Every ticket, as its file says.
   return t
 }
 
-----
+------------------------------------------------------------------------
 Every ticket's slug, newest first; those of one day by slug.
-----
+------------------------------------------------------------------------
 @newest = {
   held List[Ticket] = all
   bySlug List[Ticket] = List.sort(held) (t Ticket) -> { t.slug }
@@ -106,23 +109,25 @@ Every ticket's slug, newest first; those of one day by slug.
   return slugs
 }
 
-----
-How many times its tickets have been read: what a view of them subscribes to.
-----
+------------------------------------------------------------------------
+How many times its tickets have been read: what a view of them
+subscribes to.
+------------------------------------------------------------------------
 @changes *Integer = 0
 
-----
-Every ticket read from its file now, as a one-off read wants them (the board's print).
-----
+------------------------------------------------------------------------
+Every ticket read from its file now, as a one-off read wants them (the
+board's print).
+------------------------------------------------------------------------
 @read! = {
   ns List[Text] = tickets.names
   reload!(ns)
   return all
 }
 
-----
+------------------------------------------------------------------------
 Reads every ticket again.
-----
+------------------------------------------------------------------------
 reload! = (ns List[Text]) -> {
   all <- List.map(ns) (n) -> {
     slug Text = slugOf(n)
@@ -132,35 +137,38 @@ reload! = (ns List[Text]) -> {
   @changes <- @changes + 1
 }
 
-----
+------------------------------------------------------------------------
 Its front matter's status, the rest of the file as it was.
-----
+------------------------------------------------------------------------
 @restatus! = (slug Text, status Text) -> {
   tickets[fileOf(slug)].front_matter.status!(status)
 }
 
-----
-A new ticket's file, written only if none has its slug: "ok", or "conflict".
-----
+------------------------------------------------------------------------
+A new ticket's file, written only if none has its slug: "ok", or
+"conflict".
+------------------------------------------------------------------------
 @create! = (slug Text, title Text, status Text, created Text) -> {
   doc TicketFile = TicketFile.front_matter(TicketFile("# #{title}\n"), TicketMeta(status: status, created: created))
   r Text = tickets[fileOf(slug)].write!(doc, if: null)
   return r
 }
 
-----
-Each lower-case letter of Latin-1 and Latin Extended-A with an accent or of its own, and its
-ASCII spelling at the same place in `plain`: what a slug spells a title's letters with, as a
-search engine's ASCII folding does. A table, not Unicode normalization: it spells `ø` and `ß`,
-which normalization leaves.
-----
+------------------------------------------------------------------------
+Each lower-case letter of Latin-1 and Latin Extended-A with an accent or
+of its own, and its ASCII spelling at the same place in `plain`: what a
+slug spells a title's letters with, as a search engine's ASCII folding
+does. A table, not Unicode normalization: it spells `ø` and `ß`, which
+normalization leaves.
+------------------------------------------------------------------------
 accented = "ßàáâãäåæçèéêëìíîïðñòóôõöøùúûüýþÿāăąćĉċčďđēĕėęěĝğġģĥħĩīĭįıĳĵķĸĺļľŀłńņňŉŋōŏőœŕŗřśŝşšţťŧũūŭůűųŵŷźżžſ"
 plain List[Text] = Text.split("ss a a a a a a ae c e e e e i i i i d n o o o o o o u u u u y th y a a a c c c c d d e e e e e g g g g h h i i i i i ij j k k l l l l l n n n n n o o o oe r r r s s s s t t t u u u u u u w y z z z s", " ")
 
-----
-Text in ASCII where `accented` spells it, its accents typed apart (U+0300 to U+036F, after a
-letter) dropped; any other character as it is.
-----
+------------------------------------------------------------------------
+Text in ASCII where `accented` spells it, its accents typed apart
+(U+0300 to U+036F, after a letter) dropped; any other character as it
+is.
+------------------------------------------------------------------------
 ascii = (t Text) -> {
   out *Text = ""
   i *Integer = 0
@@ -175,11 +183,11 @@ ascii = (t Text) -> {
   out
 }
 
-----
-A slug from a title: lower case, each letter in ASCII (`ascii`: "Café" is `cafe`), each run of
-anything but a letter or digit a dash, none at either end, cut to 60 at a word; "untitled" for
-none.
-----
+------------------------------------------------------------------------
+A slug from a title: lower case, each letter in ASCII (`ascii`: "Café"
+is `cafe`), each run of anything but a letter or digit a dash, none at
+either end, cut to 60 at a word; "untitled" for none.
+------------------------------------------------------------------------
 slugify = (title Text) -> {
   folded Text = ascii(Text.lower(title))
   s *Text = Text.replace(folded, /[^a-z0-9]+/, "-")
@@ -197,10 +205,10 @@ slugify = (title Text) -> {
   if s == "" { "untitled" } else { s }
 }
 
-----
-A new ticket from its title, its slug the title's, or that with `-2`, `-3`, … when it's taken:
-the slug it has.
-----
+------------------------------------------------------------------------
+A new ticket from its title, its slug the title's, or that with `-2`,
+`-3`, … when it's taken: the slug it has.
+------------------------------------------------------------------------
 @make! = (title Text, status Text, created Text) -> {
   from Text = slugify(title)
   slug *Text = from
@@ -217,19 +225,21 @@ the slug it has.
   return slug
 }
 
-----
-A ticket's file, deleted: "ok", or "conflict" when it changed since it was read here.
-----
+------------------------------------------------------------------------
+A ticket's file, deleted: "ok", or "conflict" when it changed since it
+was read here.
+------------------------------------------------------------------------
 @delete! = (slug Text) -> {
   text, version = tickets[fileOf(slug)].read()
   r Text = tickets[fileOf(slug)].delete!(if: version)
   return r
 }
 
-----
-A ticket's body to edit, and its file's version (null when there's no file): what
-`save_body!` saves over. A read gives the file's text, not its type.
-----
+------------------------------------------------------------------------
+A ticket's body to edit, and its file's version (null when there's no
+file): what `save_body!` saves over. A read gives the file's text, not
+its type.
+------------------------------------------------------------------------
 @for_edit = (slug Text) -> {
   text, version = tickets[fileOf(slug)].read()
   raw Text = text ?? ""
@@ -238,10 +248,10 @@ A ticket's body to edit, and its file's version (null when there's no file): wha
   return b, version
 }
 
-----
-A ticket's body, its front matter kept, written only over the version it was read at: "ok", or
-"conflict" when the file changed since.
-----
+------------------------------------------------------------------------
+A ticket's body, its front matter kept, written only over the version it
+was read at: "ok", or "conflict" when the file changed since.
+------------------------------------------------------------------------
 @save_body! = (slug Text, b Text, version Text) -> {
   text, now = tickets[fileOf(slug)].read()
   raw Text = text ?? ""
@@ -259,9 +269,10 @@ A ticket's body, its front matter kept, written only over the version it was rea
   tickets[fileOf(slug)].body <- b
 }
 
-----
-Kept current: the listing, and each ticket as it changes, on disk or through here.
-----
+------------------------------------------------------------------------
+Kept current: the listing, and each ticket as it changes, on disk or
+through here.
+------------------------------------------------------------------------
 sub tickets.names, (ns List[Text]) -> { reload!(ns) }
 sub tickets, (name Text, d TicketFile | null) -> {
   ns List[Text] = tickets.names

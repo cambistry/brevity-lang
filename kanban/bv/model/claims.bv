@@ -1,13 +1,13 @@
-====
-The board's claims: .kanban/claims/<slug>, each saying which station works the ticket
-(kanban/station.mjs): its station, whether an agent's session there made it, since when, and its
-last activity.
+========================================================================
+The board's claims: .kanban/claims/<slug>, each saying which station
+works the ticket (kanban/station.mjs): its station, whether an agent's
+session there made it, since when, and its last activity.
 
   station: Christophers-MacBook-Pro-3
   agent: yes
   since: 2026-12-01T12:00:00.000Z
   last: 2026-12-01T12:30:00.000Z
-====
+========================================================================
 use Dir
 use Station = "/system/station"
 
@@ -23,17 +23,18 @@ all *List[Claim] = []
 
 @changes *Integer = 0  \ How many times its claims have been read: what a view of them subscribes to.
 
-----
+------------------------------------------------------------------------
 A claim's value for a key; "" for none.
-----
+------------------------------------------------------------------------
 fieldOf = (text Text, key Text) -> {
   line Text = Text.after("\n#{text}", "\n#{key}: ")
   Text.trim(Text.before("#{line}\n", "\n"))
 }
 
-----
-A claim as its file says; one naming no station is no claim, and has none.
-----
+------------------------------------------------------------------------
+A claim as its file says; one naming no station is no claim, and has
+none.
+------------------------------------------------------------------------
 claimOf = (slug Text) -> {
   f ClaimFile | null = claims[slug]
   c ClaimFile = f ?? ClaimFile("")
@@ -45,9 +46,9 @@ claimOf = (slug Text) -> {
   Claim(slug: slug, station: station, agent: agent == "yes", since: since, last: if last == "" { since } else { last })
 }
 
-----
+------------------------------------------------------------------------
 The claims as their files say.
-----
+------------------------------------------------------------------------
 reload! = (ns List[Text]) -> {
   out *List[Claim] = []
   i *Integer = 0
@@ -61,18 +62,20 @@ reload! = (ns List[Text]) -> {
   @changes <- @changes + 1
 }
 
-----
-Every claim read from its file now, as a one-off read wants them (the board's print).
-----
+------------------------------------------------------------------------
+Every claim read from its file now, as a one-off read wants them (the
+board's print).
+------------------------------------------------------------------------
 @read! = {
   ns List[Text] = claims.names
   reload!(ns)
   return all
 }
 
-----
-A ticket claimed for this station, if no one claims it: "ok", or "conflict" when one does.
-----
+------------------------------------------------------------------------
+A ticket claimed for this station, if no one claims it: "ok", or
+"conflict" when one does.
+------------------------------------------------------------------------
 @claim! = (slug Text) -> {
   me Text = Station.name()
   now Text = Station.now()
@@ -80,18 +83,20 @@ A ticket claimed for this station, if no one claims it: "ok", or "conflict" when
   return r
 }
 
-----
-A ticket's claim, whoever holds it, released: "ok", or "conflict" when it changed since it was read.
-----
+------------------------------------------------------------------------
+A ticket's claim, whoever holds it, released: "ok", or "conflict" when
+it changed since it was read.
+------------------------------------------------------------------------
 @release! = (slug Text) -> {
   text, version = claims[slug].read()
   r Text = claims[slug].delete!(if: version)
   return r
 }
 
-----
-Kept current: the listing, and each claim as it changes, on disk or through here.
-----
+------------------------------------------------------------------------
+Kept current: the listing, and each claim as it changes, on disk or
+through here.
+------------------------------------------------------------------------
 sub claims.names, (ns List[Text]) -> { reload!(ns) }
 sub claims, (name Text, c ClaimFile | null) -> {
   ns List[Text] = claims.names

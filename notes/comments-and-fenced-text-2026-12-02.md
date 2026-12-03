@@ -35,6 +35,11 @@ A louder block comment.
 A multi-line comment cannot start mid-line. Every line is wholly code or wholly comment, apart
 from `\` tails and `\\ … \\`.
 
+Style: three is the minimum, not the house length. A block comment's fences run 60 to 76
+characters, one length throughout a file (`kanban/bv` uses 72), and its text wraps within them,
+never splitting a code span. A blank line goes above the opening fence, so it reads as
+describing what follows.
+
 ## Fenced text
 
 A fence where a value is expected is a text literal.
