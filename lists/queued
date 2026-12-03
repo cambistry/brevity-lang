@@ -3,7 +3,6 @@ the-bv-board-s-peek-edits-deletes-and-says-so
 the-bv-board-keeps-its-cursor-on-its-ticket
 the-bv-board-starts-and-stops-as-board-mjs-does
 fix-bv-board-shows-a-column-for-an-empty-unnamed-list
-an-object-is-unpacked-by-its-shape-or-ty
 object-put-and-get-take-a-computed-key
 known-object-shapes-compile-to-slots
 rust-s-open-object-is-a-sorted-pair-vector
