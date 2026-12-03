@@ -2087,6 +2087,8 @@ use std::io::{self, BufRead, Write};
 use std::sync::mpsc;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use regex::Regex;
+#[allow(unused_imports)]
+use unicode_normalization::UnicodeNormalization;
 use num_bigint::BigInt;
 use num_traits::{Zero, One, ToPrimitive, Signed};
 use num_integer::Integer;

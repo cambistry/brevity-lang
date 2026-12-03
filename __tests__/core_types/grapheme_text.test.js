@@ -84,7 +84,8 @@ describe('GraphemeText via DI — a constructor document', () => {
       { input: { id: '99', op: 'getFirst', from: 'caller' } },
       { output: expect.objectContaining({ op: 'first', to: 'GT/1' }) },
       { input: { id: '2', re: [{ result: 'e\u{0301}' }], ty: [{ result: 'Text' }] } },
-      { output: expect.objectContaining({ id: '99', re: [{ result: 'e\u{0301}' }], to: 'caller' }) },
+      // Its reply's Text arrives composed (notes/text-normalization-2026-12-02.md).
+      { output: expect.objectContaining({ id: '99', re: [{ result: '\u{e9}' }], to: 'caller' }) },
     );
   });
 });

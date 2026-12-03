@@ -2398,7 +2398,8 @@ bv_local_tag_(T, _) -> T.
 %% (notes/opre-text-and-addresses-2026-11-27.md): a value tagged Text is escaped going
 %% out and unescaped coming in, walked alongside its tag.
 bv_text_esc_(B) -> binary:replace(binary:replace(B, <<"\\\\">>, <<"\\\\\\\\">>, [global]), <<"#<">>, <<"\\\\#<">>, [global]).
-bv_text_unesc_(B) -> bv_text_unesc_(B, <<>>).
+%% Text off the wire is NFC, as all Text in a program is (notes/text-normalization-2026-12-02.md).
+bv_text_unesc_(B) -> unicode:characters_to_nfc_binary(bv_text_unesc_(B, <<>>)).
 bv_text_unesc_(<<"\\\\\\\\", R/binary>>, Acc) -> bv_text_unesc_(R, <<Acc/binary, "\\\\">>);
 bv_text_unesc_(<<"\\\\#<", R/binary>>, Acc) -> bv_text_unesc_(R, <<Acc/binary, "#<">>);
 bv_text_unesc_(<<C, R/binary>>, Acc) -> bv_text_unesc_(R, <<Acc/binary, C>>);

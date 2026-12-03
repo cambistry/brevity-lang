@@ -53,7 +53,8 @@ export function _bv_type_name(tag, _bv_types) {
 // going out and unescaped coming in, walked alongside its tag (`Text`, a List's
 // `['%t', 'List', [el]]`, positional and named slots). Any other tagged form passes.
 export function _bv_text_esc(s) { return s.replace(/\\/g, '\\\\').replace(/#</g, '\\#<'); }
-export function _bv_text_unesc(s) { return s.replace(/\\(\\|#<)/g, '$1'); }
+// Text off the wire is NFC, as all Text in a program is (notes/text-normalization-2026-12-02.md).
+export function _bv_text_unesc(s) { return s.replace(/\\(\\|#<)/g, '$1').normalize('NFC'); }
 export function _bv_text_map(v, tag, f) {
   if (tag === 'Text') return typeof v === 'string' ? f(v) : v;
   if (_bv_is_list_tag(tag)) return Array.isArray(v) ? v.map(x => _bv_text_map(x, tag[2][0], f)) : v;

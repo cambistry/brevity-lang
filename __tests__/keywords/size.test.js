@@ -77,17 +77,18 @@ describe('size — runtime', () => {
         return result: Text.size("hi😀")
       end@mixedAsciiEmoji
 
-    \ size — combining sequences (scalar != grapheme)
+    \ size — combining sequences (scalar != grapheme), on x and q, which have no composed
+    \ form with these marks; a Hangul jamo sequence is put in NFC as its syllable
       @combiningAcute = () -->
-        return result: Text.size("é")
+        return result: Text.size("x\u{301}")
       end@combiningAcute
 
       @doubleCombining = () -->
-        return result: Text.size("ä́")
+        return result: Text.size("q\u{308}\u{301}")
       end@doubleCombining
 
       @hangulJamo = () -->
-        return result: Text.size("각")
+        return result: Text.size("\u{1100}\u{1161}\u{11A8}")
       end@hangulJamo
 
     \ size — multi-scalar emoji sequences
@@ -191,16 +192,16 @@ describe('size — runtime', () => {
     await expectBehavior(script, { input: { id: '3', op: 'mixedAsciiEmoji', from: 'c' } }, { output: { id: '3', 'ty': [{ result: 'Integer' }], re: [{ result: 3 }], to: 'c' } });
   });
 
-  it('size — combining sequences (scalar != grapheme) — e + combining acute — 2 scalars (1 grapheme)', async () => {
+  it('size — combining sequences (scalar != grapheme) — x + combining acute — 2 scalars (1 grapheme)', async () => {
     await expectBehavior(script, { input: { id: '1', op: 'combiningAcute', from: 'c' } }, { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 2 }], to: 'c' } });
   });
 
-  it('size — combining sequences (scalar != grapheme) — a + diaeresis + acute — 3 scalars (1 grapheme)', async () => {
+  it('size — combining sequences (scalar != grapheme) — q + diaeresis + acute — 3 scalars (1 grapheme)', async () => {
     await expectBehavior(script, { input: { id: '2', op: 'doubleCombining', from: 'c' } }, { output: { id: '2', 'ty': [{ result: 'Integer' }], re: [{ result: 3 }], to: 'c' } });
   });
 
-  it('size — combining sequences (scalar != grapheme) — Hangul jamo sequence — 3 scalars (1 grapheme)', async () => {
-    await expectBehavior(script, { input: { id: '3', op: 'hangulJamo', from: 'c' } }, { output: { id: '3', 'ty': [{ result: 'Integer' }], re: [{ result: 3 }], to: 'c' } });
+  it('size — combining sequences (scalar != grapheme) — Hangul jamo sequence — composed as its syllable, 1 scalar', async () => {
+    await expectBehavior(script, { input: { id: '3', op: 'hangulJamo', from: 'c' } }, { output: { id: '3', 'ty': [{ result: 'Integer' }], re: [{ result: 1 }], to: 'c' } });
   });
 
   it('size — multi-scalar emoji sequences — flag emoji (2 regional indicators) — 2 scalars', async () => {

@@ -346,7 +346,8 @@ fn bv_text_unesc(s: &str) -> String {
         else if let Some(r) = rest.strip_prefix("\\\\#<") { out.push_str("#<"); rest = r; }
         else { let c = rest.chars().next().unwrap(); out.push(c); rest = &rest[c.len_utf8()..]; }
     }
-    out
+    // Text off the wire is NFC, as all Text in a program is (notes/text-normalization-2026-12-02.md).
+    out.nfc().collect()
 }
 #[allow(dead_code)]
 fn bv_text_map(v: &Value, tag: &Value, f: &dyn Fn(&str) -> String) -> Value {

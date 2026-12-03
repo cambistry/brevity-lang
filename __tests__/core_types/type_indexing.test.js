@@ -6,23 +6,24 @@ describe('type indexing — runtime', () => {
       @blobSize = () -> result: Blob.size("café")
       @textSize = () -> result: Text.size("café")
 
-    \ size — Blob vs Text with combining chars
-      @blobSize2 = () -> result: Blob.size("é")
-      @textSize2 = () -> result: Text.size("é")
+    \ size — Blob vs Text with combining chars: x and a combining acute, which has no
+    \ composed form, so stays two scalars as literals are put in NFC
+      @blobSize2 = () -> result: Blob.size("x\u{301}")
+      @textSize2 = () -> result: Text.size("x\u{301}")
 
     \ index_of — Blob vs Text
-      @blobIdx = () -> result: Blob.index_of("éx", "x")
-      @textIdx = () -> result: Text.index_of("éx", "x")
+      @blobIdx = () -> result: Blob.index_of("x\u{301}y", "y")
+      @textIdx = () -> result: Text.index_of("x\u{301}y", "y")
 
     \ slice — Blob vs Text
-      @textSlice = () -> result: Text.slice("éxyz", 0, 1)
+      @textSlice = () -> result: Text.slice("x\u{301}yz", 0, 1)
 
     \ first/last — Text
-      @textFirst = () -> result: Text.first("éx")
-      @textLast = () -> result: Text.last("xé")
+      @textFirst = () -> result: Text.first("x\u{301}y")
+      @textLast = () -> result: Text.last("yx\u{301}")
 
     \ reverse — Text
-      @textReverse = () -> result: Text.reverse("aéb")
+      @textReverse = () -> result: Text.reverse("ax\u{301}b")
 
     \ Casting — Blob ↔ Text
       @blobToText = () -->
@@ -95,17 +96,17 @@ describe('type indexing — runtime', () => {
     );
   });
 
-  it('slice — Blob vs Text — Text.slice(0,1) = "e" (first scalar only)', async () => {
+  it('slice — Blob vs Text — Text.slice(0,1) = "x" (first scalar only)', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'textSlice', from: 'c' } },
-      { output: { id: '1', ty: [{ result: 'Text' }], re: [{ result: 'e' }], to: 'c' } },
+      { output: { id: '1', ty: [{ result: 'Text' }], re: [{ result: 'x' }], to: 'c' } },
     );
   });
 
-  it('first/last — Text — Text.first = "e" (first scalar)', async () => {
+  it('first/last — Text — Text.first = "x" (first scalar)', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'textFirst', from: 'c' } },
-      { output: { id: '1', ty: [{ result: 'Text' }], re: [{ result: 'e' }], to: 'c' } },
+      { output: { id: '1', ty: [{ result: 'Text' }], re: [{ result: 'x' }], to: 'c' } },
     );
   });
   it('first/last — Text — Text.last = combining acute (U+0301)', async () => {
@@ -118,7 +119,7 @@ describe('type indexing — runtime', () => {
   it('reverse — Text — Text.reverse — reverses scalars (breaks combining)', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'textReverse', from: 'c' } },
-      { output: { id: '1', ty: [{ result: 'Text' }], re: [{ result: 'b\u{0301}ea' }], to: 'c' } },
+      { output: { id: '1', ty: [{ result: 'Text' }], re: [{ result: 'b\u{0301}xa' }], to: 'c' } },
     );
   });
 

@@ -93,7 +93,7 @@ function parseDomChildren(source, startIdx, parentTag) {
   let textBuf = '';
   let i = startIdx;
   const flushText = () => {
-    if (textBuf) { children.push({ type: 'text', value: textBuf }); textBuf = ''; }
+    if (textBuf) { children.push({ type: 'text', value: textBuf.normalize('NFC') }); textBuf = ''; }
   };
   while (i < source.length) {
     if (source.startsWith(closeTag, i)) {
@@ -160,7 +160,8 @@ function scanInterpolated(source, i, end, quoted) {
   let textBuf = '';
   let hasInterp = false;
   const flushText = () => {
-    if (textBuf !== '') { parts.push({ kind: 'text', value: textBuf }); textBuf = ''; }
+    // Text in a program is NFC (notes/text-normalization-2026-12-02.md), its escapes decoded first.
+    if (textBuf !== '') { parts.push({ kind: 'text', value: textBuf.normalize('NFC') }); textBuf = ''; }
   };
   while (i < end && !(quoted && source[i] === '"')) {
     // In fenced text, `\` before a line break joins the lines.
@@ -346,7 +347,7 @@ export function tokenize(source) {
           if (/^[ \t\r]*$/.test(line)) return '';
           throw new Error(`Fenced text is indented less than its closing fence (line ${lineAt(from)})`);
         }).join('\n');
-        if (open.ch === '-') return { tok: { type: 'STRING', value: text }, end: f.end };
+        if (open.ch === '-') return { tok: { type: 'STRING', value: text.normalize('NFC') }, end: f.end };
         if (/\\$/.test(text)) throw new Error(`Fenced text can't end in '\\' (line ${lineAt(ind)})`);
         return { tok: interpolatedToken(scanInterpolated(text, 0, text.length, false)), end: f.end };
       }
@@ -460,7 +461,7 @@ export function tokenize(source) {
         if (source[i] === "'") { i++; break; }
         value += source[i++];
       }
-      emit({ type: 'STRING', value });
+      emit({ type: 'STRING', value: value.normalize('NFC') });
       continue;
     }
 

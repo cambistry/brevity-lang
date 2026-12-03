@@ -40,3 +40,14 @@ js: `normalize('NFC')`. erlang: `unicode:characters_to_nfc_binary`. rust: std ha
 No `normalize(t, form)` until something wants a form other than NFC. A key or slug that should
 match text typed without accents is the app's own folding (the bv board's slugs:
 `kanban/bv/model/tickets.bv`, a table).
+
+## Implemented
+
+- A literal: the lexer puts each piece of text in NFC once its escapes are decoded
+  (`"e\u{301}"` is `"é"`), fenced and quoted text and XML text included.
+- A message's Text: each target's unescape of Text off the wire (`_bv_text_unesc`,
+  `bv_text_unesc_`, `bv_text_unesc`) gives NFC. A Blob is never unescaped, so it keeps its bytes.
+- A file read as Text, a folder's names, the process's args and environment reach a program as
+  tagged Text in a reply from the host's File, Dir and Process, so they are put in NFC there,
+  by the same unescape.
+- Rust uses the `unicode-normalization` crate (`nfc()`).

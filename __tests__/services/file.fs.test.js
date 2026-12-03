@@ -49,6 +49,21 @@ describe('a File, through the host', () => {
     });
   });
 
+  // A file's Text is NFC as it arrives (notes/text-normalization-2026-12-02.md).
+  it('its Text arrives composed', async () => {
+    await createActor(script, {
+      compileOptions: { remotes },
+      expects: [
+        { output: { id: '1', op: [['./config.json'], '$new'], ty: [['Text']], to: 'File' } },
+        { input: { id: '1', re: ['#<File:1>'], ty: ['File'], from: 'File' } },
+        { input: { id: 'a', op: 'text', from: 'c' } },
+        { output: { id: '2', op: ['Text', '$as'], to: 'File:1', from: ':text' } },
+        { input: { id: '2', re: ['cafe\u0301'], ty: ['Text'] } },
+        { output: { id: 'a', re: ['caf\u00e9'], ty: ['Text'], to: 'c' } },
+      ],
+    });
+  });
+
   it('read gives its text and version, null for a missing file', async () => {
     await createActor(script, {
       compileOptions: { remotes },
