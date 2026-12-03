@@ -51,3 +51,4 @@ metadata:
 ## User
 - Prefers terse, precise writing. "First pass" means substantive, not exhaustive.
 - Tensile is a separate CLI for Brevity with an HTML UI. It catches problems tests miss, and it is not in this repo.
+- The board's live development is in `kanban/bv` (2026-12-02). `kanban/board.mjs` is kept only as a fallback while the bv board settles: no new features there, and it doesn't adopt the bv board's behaviours.
