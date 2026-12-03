@@ -261,6 +261,19 @@ was read at: "ok", or "conflict" when the file changed since.
   return r
 }
 
+------------------------------------------------------------------------
+A ticket filed once: made in a status from its title, with a body,
+unless a file has its title's slug already, whatever its status. Its
+slug, or "" when it was filed before.
+------------------------------------------------------------------------
+@file_once! = (title Text, body Text, status Text, created Text) : Text -> {
+  slug = slugify(title)
+  r = @create!(slug, title, status, created)
+  if r == "conflict" { return "" }
+  @set_body!(slug, "# #{title}\n\n#{body}")
+  slug
+}
+
 @body = (slug Text) -> {
   b = tickets[fileOf(slug)].body
   return b

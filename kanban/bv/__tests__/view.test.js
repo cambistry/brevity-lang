@@ -432,12 +432,19 @@ describe('the board\'s view', () => {
     expect(readFileSync(join(app, '.scratch', 'alpha.md'), 'utf8')).toBe('# Alpha, edited here\n');
   });
 
-  it('a fault the host logs shows on the message line: where it happened, and the log', async () => {
+  it('a fault the host logs is filed as a ticket at the top of Exterminate, once, and the message line says so', async () => {
     const log = join(app, '.scratch', 'faults.log');
-    appendFileSync(log, `${JSON.stringify({ time: '2026-12-02T00:00:00.000Z', actor: 'model/tickets.bv', op: 'for_edit', message: { op: 'for_edit' }, reason: 'error', stack: null })}\n`);
-    expect((await screen())[8]).toBe('fault in model/tickets.bv, for_edit: see .scratch/faults.log');
-    appendFileSync(log, `${JSON.stringify({ time: '2026-12-02T00:00:01.000Z', actor: 'view/peek.bv', op: 'lines', message: null, reason: 'error', stack: null })}\n`);
-    expect((await screen())[8]).toBe('fault in view/peek.bv, lines: see .scratch/faults.log');
+    const d = new Date();
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const entry = { time: '2026-12-02T00:00:00.000Z', actor: 'model/tickets.bv', op: 'for_edit', message: { op: 'for_edit' }, reason: 'as TicketFile: got Text', stack: 'Error: x' };
+    appendFileSync(log, `${JSON.stringify(entry)}\n`);
+    expect((await screen())[8]).toBe('fault in model/tickets.bv, for_edit: filed fault-model-tickets-bv-for-edit-as-ticketfile-…');
+    expect(readFileSync(join(tickets, 'fault-model-tickets-bv-for-edit-as-ticketfile-got-text.md'), 'utf8')).toBe(
+      `---\ncreated: ${today}\nstatus: exterminate\n---\n# Fault: model/tickets.bv, for_edit: as TicketFile: got Text\n\nLogged by the bv board, 2026-12-02T00:00:00.000Z (.scratch/faults.log):\n\n\`\`\`json\n${JSON.stringify(entry)}\n\`\`\`\n`);
+    expect(readFileSync(join(lists, 'exterminate'), 'utf8')).toBe('fault-model-tickets-bv-for-edit-as-ticketfile-got-text\n');
+    appendFileSync(log, `${JSON.stringify({ ...entry, time: '2026-12-02T00:00:01.000Z' })}\n`);
+    expect((await screen())[8]).toBe('fault in model/tickets.bv, for_edit: filed before (.scratch/faults.log)');
+    expect(readFileSync(join(lists, 'exterminate'), 'utf8')).toBe('fault-model-tickets-bv-for-edit-as-ticketfile-got-text\n');
   });
 
   it('q leaves: the terminal given back, the process ended', async () => {

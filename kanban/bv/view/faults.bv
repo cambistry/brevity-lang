@@ -1,16 +1,20 @@
 ========================================================================
-The board's faults, as the line the view shows: each one the host logs
-after the board started (`opre run --faults .scratch/faults.log`,
-`npm run board:bv`; notes/board-faults-2026-12-02.md).
+The board's faults: each one the host logs after the board started
+(`opre run --faults .scratch/faults.log`, `npm run board:bv`;
+notes/board-faults-2026-12-02.md) is filed as a ticket in Exterminate,
+once, and shown on the view's message line.
 ========================================================================
 use File
+use Tickets = "/model/tickets"
+use Board = "/model/board"
+use Process = "/system/process"
 
 log = File("../.scratch/faults.log")
 seen *Integer = 0 - 1  \ How many faults the log held when the board started; -1 until read.
 
 ------------------------------------------------------------------------
-What the view shows of the latest fault: where it happened, and where to
-read it.
+What the view shows of the latest fault: where it happened, and what
+was filed for it.
 ------------------------------------------------------------------------
 @line *Text = ""
 
@@ -20,17 +24,34 @@ message could hold.
 ------------------------------------------------------------------------
 field = (entry Text, key Text) -> Text.before(Text.after(entry, "\"#{key}\":\""), "\"")
 
-said = (entry Text) -> {
+where = (entry Text) -> {
   actor = field(entry, "actor")
   op = field(entry, "op")
-  at = if actor == "" { "the board" } else { "#{actor}, #{op}" }
-  "fault in #{at}: see .scratch/faults.log"
+  if actor == "" { "the board" } else { "#{actor}, #{op}" }
+}
+
+------------------------------------------------------------------------
+A fault filed as a ticket at the top of Exterminate: titled by where it
+happened and why, its log entry, stack and all, in the body. One filed
+before (the same title) files nothing. What the message line says of it.
+------------------------------------------------------------------------
+file! = (entry Text) : Text -> {
+  at = where(entry)
+  reason = Text.take(field(entry, "reason"), 80)
+  title = "Fault: #{at}: #{reason}"
+  time = field(entry, "time")
+  body = "Logged by the bv board, #{time} (.scratch/faults.log):\n\n```json\n#{entry}\n```\n"
+  today = Process.today
+  slug = Tickets.file_once!(title, body, "exterminate", today)
+  if slug != "" { Board.place!(slug, "exterminate", 0) }
+  filed = if slug == "" { "filed before" } else { "filed #{slug}" }
+  "fault in #{at}: #{filed} (.scratch/faults.log)"
 }
 
 sub log.read, (t Text | null, v Text | null) -> {
   all = Text.lines(t ?? "")
   entries = List.filter(all) (l) -> { l != "" }
   n = List.size(entries)
-  if seen >= 0 and n > seen { @line <- said(List.last(entries)) }
+  if seen >= 0 and n > seen { @line <- file!(List.last(entries)) }
   seen <- n
 }
