@@ -5,6 +5,7 @@ describe('a typed value\'s List fields on the wire', () => {
   const script = `
     type Column(slug: Text, cards: List[Text])
     type Pair(Text, List[Integer])
+    type Board(name: Text, first: Column, columns: List[Column])
     @named = {
       xs List[Text] = List.filter(["a", "", "b"]) (x) -> { x != "" }
       c Column = Column(slug: "s", cards: xs)
@@ -21,6 +22,16 @@ describe('a typed value\'s List fields on the wire', () => {
     @count = (c Column) -> {
       n Integer = List.size(c.cards)
       return n
+    }
+    @nested = {
+      c Column = Column(slug: "s", cards: ["a", "b"])
+      b Board = Board(name: "n", first: c, columns: [c])
+      return b
+    }
+    @last = (b Board) -> {
+      c Column = b.first
+      t Text = List.last(c.cards)
+      return t
     }
   `;
 
@@ -49,6 +60,20 @@ describe('a typed value\'s List fields on the wire', () => {
     await expectBehavior(script,
       { input: { id: '1', op: [[[{ slug: 's', cards: ['a', 'b', 'c'] }]], 'count'], ty: [[':Column']], from: 'c' } },
       { output: { id: '1', re: [3], ty: ['Integer'], to: 'c' } },
+    );
+  });
+
+  it('a field of another type, alone and in a List, in its wire form', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'nested', from: 'c' } },
+      { output: { id: '1', re: [[{ name: 'n', first: [{ slug: 's', cards: ['a', 'b'] }], columns: [[{ slug: 's', cards: ['a', 'b'] }]] }]], ty: [':Board'], to: 'c' } },
+    );
+  });
+
+  it('a field of another type read from an arg', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[[{ name: 'n', first: [{ slug: 's', cards: ['a', 'z'] }], columns: [] }]], 'last'], ty: [[':Board']], from: 'c' } },
+      { output: { id: '1', re: ['z'], ty: ['Text'], to: 'c' } },
     );
   });
 });

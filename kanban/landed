@@ -486,3 +486,4 @@ fix-a-silent-send-ending-a-statement-if-s-branch-is-a-used-value
 profile-the-bv-board
 the-board-says-when-a-fault-happens
 fix-js-a-file-body-s-local-goes-out-untyped
+a-typed-field-of-a-typed-value-goes-on-the-wire-in-its-wire-form
