@@ -60,3 +60,24 @@ rust): own call and reply unpack 27 / 26 / 23; reply building 12 / 9 / 4; param 
 The user: A. "This is about the data shape. Direct call optimization will be a separate epic"
 (`own-function-calls-are-direct`). Slots at the known-shape sites; an own call stays a message
 to self. The measurement above stands as the baseline; re-run it after.
+
+## Progress (2026-12-02)
+
+On `t/known-object-shapes-compile-to-slots`, full suite green (18,495). Each own call whose
+function has one reply shape is marked (`replyShape`, `src/call_types.js markReplyShapes`), and
+on js, erlang and rust:
+- a one-value reply is read from the reply's values as they come (js `(reply)[0]`, erlang
+  `hd(self_send_re(…))`, rust `.reply_one()`), with no Object built;
+- a destructure of a reply of known shape reads its slots from them (positionals, then the named
+  ones' map);
+- a List function's callback takes plain values and gives one (js `_List` contract; erlang
+  `self_send_re`); a closure, whose contract takes an Object, is adapted at that one point.
+
+Benchmark after: js ~315 ms, erlang ~7 ms, rust ~350 ms (before: ~320, 7, ~360).
+
+Not done, each a contract or a representation rather than a call site:
+- A function's own entry still takes and gives an Object: js `#xFn(_s) → BvObject.pack(re)`,
+  rust `X_fn(&BvObject) -> BvObject`, erlang's `{[V], #{}}` replies, a closure's `_s`. Plain
+  args in and plain values out is the direct entry of `own-function-calls-are-direct`.
+- A value of an anonymous shape held in a name (`p = (1, n: 2)`) is still a container on every
+  target; slots there means splitting it into its values wherever it's used.
