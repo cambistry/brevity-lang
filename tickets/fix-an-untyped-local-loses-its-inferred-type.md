@@ -20,7 +20,15 @@ written and failing without:
    works (`kanban/bv/model/tickets.bv`). See also
    `fix-a-bare-zero-arity-call-is-not-a-call-in-some-places`: a handler body is lowered
    differently.
-4. **A conversion that looks like a declaration.** `t Text = ls`, `ls` a `Lines` (a `Text`
+4. **A reply from the actor's own function, untyped:** an `Integer` (`n = shown`,
+   `to = stepRow(…)`, `to = Carry.named(…)`) or a List (`rows = wrap(…)`) breaks the board's view
+   tests; a `Text` or `Boolean` mostly doesn't. The generated code reads each as `BvObject.one(…)`
+   with no decoding (`kanban/bv/__main__.bv`). So do a `Dir` entry's `write!` and `delete!`
+   replies (`r = tickets[…].write!(…)`, `kanban/bv/model/tickets.bv`).
+5. **A higher-order call's result doesn't build untyped:** `known = List.map(specs) (spec) -> {
+   … Column(…) }`, `extra = List.sort(List.filter(…) …)`, `words = List.filter(…) (w) -> …`.
+   The result's type is the lambda's, which is known. About 50 such sites in `kanban/bv`.
+6. **A conversion that looks like a declaration.** `t Text = ls`, `ls` a `Lines` (a `Text`
    subtype), converts. That one is a real use of a type, not a lapse of inference; noted so it
    isn't mistaken for one.
 
