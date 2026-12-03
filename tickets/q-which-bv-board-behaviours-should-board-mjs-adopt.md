@@ -15,5 +15,8 @@ and B doesn't:
   what doesn't decompose (`stra-e`).
 - **The fault line:** `fault in <actor>, <op>: see .scratch/faults.log` (`view/faults.bv`).
 
-Decide, for each: B adopts it, or the bv board drops it. Leaning: B adopts the first three (each
-is safer or better); the fault line is the bv board's own.
+## Decision (the user, 2026-12-02)
+
+Live development moves to the bv board. B stays only as a fallback in case the bv board fails,
+and adopts nothing. The bv board keeps all four. Where the bv board and B differ otherwise, B is
+the reference only for the parity tickets already filed.
