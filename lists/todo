@@ -3,7 +3,6 @@ bv-view-paints-from-an-index
 bv-tickets-reads-each-ticket-once
 bv-board-arranges-once-per-change
 opre-should-reuse-an-unchanged-build
-compiling-against-the-html-manifest-reads-it-anew-each-time
 opre-call-context-decide-the-mechanism-behind-call-scoped
 design-a-view-type-passed-to-a-parameter
 a-dir-keyed-by-a-type-over-its-filenames
