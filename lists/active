@@ -1,4 +1,3 @@
 bv-lists-cards-of-a-status-with-no-list-fails
 js-gives-null-for-an-if-nested-in-an-else-bound-as-a-value
 fix-bv-lists-change-count-test-is-flaky
-a-lambda-s-value-given-by-a-call-of-a-typed-value-is-the-value
