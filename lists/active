@@ -1,8 +1,5 @@
 bv-lists-cards-of-a-status-with-no-list-fails
 js-gives-null-for-an-if-nested-in-an-else-bound-as-a-value
 fix-bv-lists-change-count-test-is-flaky
-<<<<<<< HEAD
 type-encodings-are-built-and-read-in-one-module
-=======
 the-board-files-a-ticket-from-a-fault
->>>>>>> b77c2da0 (ticket: the-board-files-a-ticket-from-a-fault)
