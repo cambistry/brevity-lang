@@ -1,5 +1,4 @@
 bv-tickets-reads-each-ticket-once
-bv-board-arranges-once-per-change
 opre-should-reuse-an-unchanged-build
 opre-call-context-decide-the-mechanism-behind-call-scoped
 design-a-view-type-passed-to-a-parameter
