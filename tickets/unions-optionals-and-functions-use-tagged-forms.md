@@ -27,3 +27,12 @@ Want:
 
 Done when: no `%` form is a key anywhere but a generic's `%t` (the next ticket's), and the full
 suite is green.
+
+## Note (from type-encodings-are-built-and-read-in-one-module)
+
+The board's own actor documents spell the forms by hand, outside `src/type_enc.js`:
+`kanban/bv/system/{clock,git,process,station,terminal}.mjs` (7 uses: `%opt`, `%t`). They
+weren't moved onto the constructors: the board's tests copy `kanban/` into a temporary tree
+without `src/`, so an import of `src/type_enc.js` there fails. When the forms change, these
+change with them (by hand, or with the tests copying `src/type_enc.js` as they copy
+`kanban/station.mjs`).
