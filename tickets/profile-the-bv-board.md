@@ -17,7 +17,7 @@ the whole screen.
 Done when: the numbers are in this ticket, the hot spots are named, and each is filed as its
 own fix.
 
-## Findings (2026-12-02, this machine, 658 tickets)
+## Findings (2026-12-02, a 2017 MacBook Pro, 658 tickets)
 
 `node kanban/profile-bv.mjs <.kanban>` measures it again (opre's host takes a `trace`).
 
@@ -42,6 +42,9 @@ own fix.
 - **A drop rereads every list, more than once.** 205 messages and 47 reads: Board's `arrange!`
   runs for each change a write raises and asks Lists for every column's cards each time —
   `bv-board-arranges-once-per-change`.
+
+A key's cost is CPU only, so it scales with the machine: the user finds the board much quicker on a
+2023 Mac mini. The ratio to board.mjs holds on both.
 
 The file cells cost at launch and on a write; a key's cost is the js codegen's local calls and
 the view's per-card work.
