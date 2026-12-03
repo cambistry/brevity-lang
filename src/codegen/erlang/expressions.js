@@ -436,6 +436,8 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
   }
   if (expr.type === 'Identifier') {
     const name = expr.name;
+    // A bind of the block it's read in, by the name the block gave it (genIfBlockBody).
+    if (sCtx?.blockNames?.has(name)) return sCtx.blockNames.get(name);
     if (ctx.stateVarNames.has(name)) return `get(${erlStateKey(ctx, name)})`;
     // `Self` in expression position resolves to the class wire address as
     // an Erlang binary. fileName is enforced by validate() whenever the AST
@@ -1983,6 +1985,9 @@ function genIfBlockBody(ctx, body, typeEnv, sCtx) {
   const scopeId = ctx.ifScopeCounter++;
   const prefix = `If${scopeId}_`;
   const innerRenames = new Map();
+  // What else reads the block's names goes through genExpr: it's told them, and their types.
+  const blockEnv = new Map(typeEnv ?? []);
+  const blockCtx = { ...(sCtx ?? {}), blockNames: innerRenames };
 
   function innerVarName(name) {
     if (innerRenames.has(name)) return innerRenames.get(name);
@@ -2016,7 +2021,7 @@ function genIfBlockBody(ctx, body, typeEnv, sCtx) {
       return `bv_as(${isCall ? `bv_object_one(bv_object_pack(${inner}))` : inner}, ${erlAsDesc(e.desc)}, ${erlString(typeText(e.typeNameEnc, ctx.depAliases))})`;
     }
     // Fall back to outer genExpr for complex expressions
-    return genExpr(ctx, e, typeEnv, sCtx);
+    return genExpr(ctx, e, blockEnv, blockCtx);
   }
 
   const lines = [];
@@ -2035,12 +2040,17 @@ function genIfBlockBody(ctx, body, typeEnv, sCtx) {
     if (s.type === 'TypedAssign' || s.type === 'Assign') {
       const renamed = prefix + erlVarName(s.name);
       innerRenames.set(s.name, renamed);
+      if (s.type === 'TypedAssign' && s.typeNameEnc !== undefined) blockEnv.set(s.name, s.typeNameEnc);
+      else blockEnv.delete(s.name);
       // An instance this branch makes.
       if (s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && ctx.actorInfo?.has(s.value.callee.name)) branchInstances.add(s.name);
       else branchInstances.delete(s.name);
       if (s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && ctx.actorFnNames.has(s.value.callee.name)) {
         const args = s.value.args.map(a => genInner(a)).join(', ');
         lines.push(`${renamed} = bv_object_one(self_send(${erlOp(s.value.callee.name)}, [${args}]), ${erlString(s.name)})`);
+      } else if (s.value?.type === 'DotCallExpr') {
+        // A message's reply, waited for, and its one value: as a body's bind takes it.
+        lines.push(`${renamed} = bv_object_one(${genDotCallAwait(ctx, s.value, blockEnv, blockCtx)}, ${erlString(s.name)})`);
       } else if (s.type === 'TypedAssign' && s.typeNameEnc !== undefined && s.value?.type === 'Identifier' && (branchInstances.has(s.value.name) || sCtx?.selfSpawnedRefs?.has(s.value.name))) {
         // A typed bind from an instance: its projection to the type, as a body's bind.
         lines.push(`${renamed} = hd(bv_inst_call_(${genInner(s.value)}, <<"$as">>, ${erlString(typeText(s.typeNameEnc, ctx.depAliases))}))`);
@@ -2055,6 +2065,8 @@ function genIfBlockBody(ctx, body, typeEnv, sCtx) {
       if (s.source.type === 'FunctionCallExpr' && s.source.callee?.type === 'Identifier' && ctx.actorFnNames.has(s.source.callee.name)) {
         const args = s.source.args.map(a => genInner(a)).join(', ');
         lines.push(`${tmpName} = self_send(${erlOp(s.source.callee.name)}, [${args}])`);
+      } else if (s.source.type === 'DotCallExpr') {
+        lines.push(`${tmpName} = ${genDotCallAwait(ctx, s.source, blockEnv, blockCtx)}`);
       } else {
         lines.push(`${tmpName} = ${genInner(s.source)}`);
       }

@@ -1176,7 +1176,15 @@ function heldActorValue(obj, typeEnv) {
 
 function genRustDestructureAssign(...args) {
   G.strictConvert = true;
-  try { return genRustDestructureAssignBody(...args); } finally { G.strictConvert = false; }
+  try { return genRustDestructureAssignBody(...args); } finally {
+    G.strictConvert = false;
+    // An item with no type of its own, taken from a reply (not a declared type's field,
+    // which is its field's type), holds a Value: a typed bind of it later converts it.
+    const [s, typeEnv] = args;
+    if (!G.ctx.typeDecls?.get(inferType(s.source, typeEnv))) {
+      for (const item of s.pattern || []) if (!item.discard && item.name && item.typeEnc === undefined) (G.ctx.rustValueLocals ??= new Set()).add(item.name);
+    }
+  }
 }
 
 function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
@@ -3225,6 +3233,9 @@ function genRustIfStatementLines(branch, typeEnv, I) {
     } else if (s.type === 'TypedAssign' || s.type === 'Assign') {
       // A branch's binds are its own, as a guard's are.
       lines.push(genRustBranchBind(s, typeEnv, I));
+    } else if (s.type === 'DestructureAssign') {
+      // A reply's values bound by position or name, as in a body.
+      genRustDestructureAssign(s, typeEnv, {}, I, lines, 0, new Map());
     } else if (s.type !== 'BareTypeDecl') {
       throw new Error(`An if block can't hold a ${s.type} statement`);
     }

@@ -233,6 +233,19 @@ export function hasBlockBodies(ifExpr) {
 }
 
 // `declaredReturnType` is the function's `.` or `()` if it has one.
+// A destructure's source as code read once into a temp: a call's reply, awaited and packed
+// when it's a message (a member, a dependency's or a child's), as is; null for a value read in
+// place. Every body and block takes its source this way.
+function destructureSource(ctx, s) {
+  const src = s.source;
+  const awaited = () => `BvObject.pack(await ${genExpr(ctx, src)})`;
+  if (src.type === 'FunctionCallExpr' && src.callee?.type === 'Identifier' && ctx.destructuredMembers?.has(src.callee.name)) return awaited();
+  if (CALL_LIKE.has(src.type) || src.type === 'ObjectConstructor') return genExpr(ctx, src);
+  if (src.type === 'DotCallExpr') return awaited();
+  if (src.type === 'DotAccessExpr' && src.object?.type === 'Identifier' && ctx.childActorVars?.has(src.object.name)) return awaited();
+  return null;
+}
+
 export function genFunctionBodyCode(ctx, params, body, outerEnv = null, declaredReturnType = null) {
   const { env: typeEnv } = buildTypeEnv(params, body, null, null, ctx.typeDecls);
   const savedTypeEnv = ctx.currentTypeEnv;
@@ -355,13 +368,10 @@ export function genFunctionBodyCode(ctx, params, body, outerEnv = null, declared
     } else if (s.type === 'DestructureAssign') {
       _lastTypedName = null;
       _lastSetName = null;
-      if (CALL_LIKE.has(s.source.type) || s.source.type === 'ObjectConstructor') {
+      const source = destructureSource(ctx, s);
+      if (source !== null) {
         const tmp = `_r${_tmpIdx++}`;
-        code += `\n  const ${tmp} = ${genExpr(ctx, s.source)};`;
-        code += genDestructureAssign(ctx, s, tmp, '  ');
-      } else if (s.source.type === 'DotCallExpr') {
-        const tmp = `_r${_tmpIdx++}`;
-        code += `\n  const ${tmp} = BvObject.pack(await ${genExpr(ctx, s.source)});`;
+        code += `\n  const ${tmp} = ${source};`;
         code += genDestructureAssign(ctx, s, tmp, '  ');
       } else {
         code += genDestructureAssign(ctx, s, undefined, '  ');
@@ -512,9 +522,10 @@ function genIfBlockStatements(ctx, body, tmpVar, _outerEnv) {
       code += `\n        ${genBlockBind(ctx, s, _outerEnv)}`;
     } else if (s.type === 'DestructureAssign') {
       lastTypedName = null;
-      if (CALL_LIKE.has(s.source.type) || s.source.type === 'ObjectConstructor') {
+      const source = destructureSource(ctx, s);
+      if (source !== null) {
         const tmp = `_r${_rIdx++}`;
-        code += `\n        const ${tmp} = ${genExpr(ctx, s.source)};`;
+        code += `\n        const ${tmp} = ${source};`;
         code += genDestructureAssign(ctx, s, tmp);
       } else {
         code += genDestructureAssign(ctx, s);
@@ -976,25 +987,10 @@ export function genLocals(ctx, body, outerEnv) {
       return genListDestructureAssign(ctx, s, _ldIdx++);
     }
     if (s.type === 'DestructureAssign') {
-      // Destructured member call: :v = greet(name) → same await path as DotCallExpr
-      if (s.source.type === 'FunctionCallExpr' && s.source.callee?.type === 'Identifier' && ctx.destructuredMembers?.has(s.source.callee.name)) {
-        const tmp = `_r${_tmpIdx++}`;
-        return `\n        const ${tmp} = BvObject.pack(await ${genExpr(ctx, s.source)});` + genDestructureAssign(ctx, s, tmp);
-      }
-      if (CALL_LIKE.has(s.source.type) || s.source.type === 'ObjectConstructor') {
-        const tmp = `_r${_tmpIdx++}`;
-        return `\n        const ${tmp} = ${genExpr(ctx, s.source)};` + genDestructureAssign(ctx, s, tmp);
-      }
-      if (s.source.type === 'DotCallExpr') {
-        const tmp = `_r${_tmpIdx++}`;
-        return `\n        const ${tmp} = BvObject.pack(await ${genExpr(ctx, s.source)});` + genDestructureAssign(ctx, s, tmp);
-      }
-      // Bare field read on a child actor: :v = c.val — same handling as DotCallExpr
-      if (s.source.type === 'DotAccessExpr' && s.source.object?.type === 'Identifier' && ctx.childActorVars?.has(s.source.object.name)) {
-        const tmp = `_r${_tmpIdx++}`;
-        return `\n        const ${tmp} = BvObject.pack(await ${genExpr(ctx, s.source)});` + genDestructureAssign(ctx, s, tmp);
-      }
-      return genDestructureAssign(ctx, s);
+      const source = destructureSource(ctx, s);
+      if (source === null) return genDestructureAssign(ctx, s);
+      const tmp = `_r${_tmpIdx++}`;
+      return `\n        const ${tmp} = ${source};` + genDestructureAssign(ctx, s, tmp);
     }
     if (s.type === 'TypedAssign') {
       return genTypedAssignStmt(ctx, s, emitBinding, outerEnv, '        ', counters);

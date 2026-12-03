@@ -1786,6 +1786,23 @@ const isDataType = (t) => {
   if (typeof t === 'string') return BUILTIN_TYPE_NAMES.has(t) || t.includes(':');
   return true;
 };
+// The statement blocks held in a statement: each \`body\` list under it (an \`if\`'s branch, a
+// loop's), not looking inside a lambda or a class, whose bodies are their own.
+function blocksIn(stmt) {
+  const out = [];
+  const walk = (n) => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) { n.forEach(walk); return; }
+    if (n.type === 'Function' || n.type === 'FunctionDecl' || n.type === 'Actor') return;
+    for (const [k, v] of Object.entries(n)) {
+      if (k === 'body' && Array.isArray(v)) out.push(v);
+      else if (v && typeof v === 'object') walk(v);
+    }
+  };
+  for (const [k, v] of Object.entries(stmt)) if (v && typeof v === 'object') walk(k === 'body' && Array.isArray(v) ? { body: v } : v);
+  return out;
+}
+
 function typeUntypedBinds(ast) {
   let changed = false;
   const walk = (node, env, bound) => {
@@ -4359,17 +4376,29 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     return enc;
   };
   if (inferOnly) {
-    let inferred = 0;
-    for (const s of body) {
-      if (s.type !== 'Assign') continue;
-      const type = isCall(s.value) ? singleReturnType(s.value) : (computedType(s.value) ?? namedType(s.value));
-      if (!type) continue;
-      s.type = 'TypedAssign';
-      s.typeNameEnc = type;
-      typeEnv.set(s.name, type);
-      inferred++;
-    }
-    return inferred;
+    // The body's statements, and those of each block in them (an `if`'s, a loop's), each block's
+    // binds its own: what one adds to the env is taken out after it. A lambda has its own body.
+    const inferIn = (stmts, nested) => {
+      let inferred = 0;
+      const before = new Map();
+      for (const s of stmts) {
+        if (!s || typeof s !== 'object') continue;
+        if (s.type === 'Assign') {
+          const type = isCall(s.value) ? singleReturnType(s.value) : (computedType(s.value) ?? namedType(s.value));
+          if (type) {
+            s.type = 'TypedAssign';
+            s.typeNameEnc = type;
+            if (nested && !before.has(s.name)) before.set(s.name, typeEnv.get(s.name));
+            typeEnv.set(s.name, type);
+            inferred++;
+          }
+        }
+        for (const block of blocksIn(s)) inferred += inferIn(block, true);
+      }
+      for (const [name, t] of before) { if (t === undefined) typeEnv.delete(name); else typeEnv.set(name, t); }
+      return inferred;
+    };
+    return inferIn(body, false);
   }
 
   const isRemoteSend = (expr) =>

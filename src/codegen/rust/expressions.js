@@ -1899,9 +1899,12 @@ function genRustBranchBind(s, typeEnv, indent) {
     bindLocalType(typeEnv, s);
     return code;
   }
+  // A name a reply was taken apart into, untyped: it holds a Value.
+  const fromValue = s.value?.type === 'Identifier' && typeEnv.get(s.value.name) === undefined && !!G.ctx.rustValueLocals?.has(s.value.name);
   let val = genRustExpr(s.value, typeEnv);
   bindLocalType(typeEnv, s);
   if (s.type !== 'TypedAssign') return `${indent}let ${mintRustSsa(s.name)} = ${val};`;
+  if (fromValue) return `${indent}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${convertFromValue(val, s.typeNameEnc)};`;
   // A call to the actor's own function gives a Value, which takes the bind's type.
   if (s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && G.ctx.actorFnNames.has(s.value.callee.name)) {
     return `${indent}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${convertFromValue(val, s.typeNameEnc)};`;
