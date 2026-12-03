@@ -247,6 +247,20 @@ export async function compileActor(source, opts = {}) {
   return result;
 }
 
+// ── inNameOrder: a value whose Objects' names are in this order ─────────────
+// An Object's names go on the wire sorted (notes/object-model-2026-12-02.md), which
+// `toEqual` can't see: as an expected value, this matches what equals `expected` with
+// every object's names in the order they're written in it.
+export function inNameOrder(expected) {
+  const order = (v) => (Array.isArray(v) ? v.map(order)
+    : v && typeof v === 'object' ? Object.entries(v).map(([k, x]) => [k, order(x)]) : v);
+  const text = (v) => JSON.stringify(order(v), (_, x) => (typeof x === 'bigint' ? `${x}n` : x));
+  return {
+    asymmetricMatch: (actual) => text(actual) === text(expected),
+    toAsymmetricMatcher: () => `inNameOrder(${text(expected)})`,
+  };
+}
+
 // ── expectBehavior: compile to live actor, assert reply ─────────────────────
 
 export async function expectBehavior(script, ...steps) {

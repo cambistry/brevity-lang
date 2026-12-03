@@ -69,6 +69,17 @@ export function _bv_text_map(v, tag, f) {
   return v;
 }
 
+// A message as it goes on the wire: every Object's names sorted (notes/object-model-2026-12-02.md),
+// as Erlang's maps and Rust's serde maps already are. A value that isn't a plain object or
+// an array (a Decimal) is as it is.
+export function _bv_sorted(v) {
+  if (Array.isArray(v)) return v.map(_bv_sorted);
+  if (v === null || typeof v !== 'object' || Object.getPrototypeOf(v) !== Object.prototype) return v;
+  const out = {};
+  for (const k of Object.keys(v).sort()) out[k] = _bv_sorted(v[k]);
+  return out;
+}
+
 // A List's tag: `['%t', 'List', [el]]`.
 export function _bv_is_list_tag(tag) { return Array.isArray(tag) && tag[0] === '%t' && tag[1] === 'List'; }
 

@@ -1376,6 +1376,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       if (isNamedArgKey()) {
         const key = take().value;
         take();
+        if (Object.hasOwn(namedArgs, key)) throw new Error(`'${key}' is named twice`);
         namedArgs[key] = parseArgValue();
         hasNamed = true;
       } else {
@@ -2571,6 +2572,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       } else {
         throw new Error(`Expected string or {expression} for attribute '${attrName}' in <${name}>, got ${peek().type}`);
       }
+      if (Object.hasOwn(attrs, attrName)) throw new Error(`'${attrName}' is named twice in <${name}>`);
       attrs[attrName] = attrValue;
     }
     // Desugar to FunctionCallExpr with NamedArgsBag

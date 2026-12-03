@@ -1213,7 +1213,7 @@ ${fieldSection ? fieldSection + '\n' : ''}
           m = { ...m, from: r.to };
         }
       }
-      b.post(m);
+      b.post(_bv_sorted(m));
     } };
   }
 

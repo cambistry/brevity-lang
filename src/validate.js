@@ -1732,6 +1732,7 @@ function validateProgram(ast, options = {}) {
   });
   // ── A constructor block reads a cell only below its declaration ──────
   checkInitOrder(ast);
+  checkUniqueNames(ast);
   checkReplyAnnotations(ast);
   // Last, so every check above reads `as` as written.
   lowerAs(ast);
@@ -3395,6 +3396,28 @@ function checkSilentFunctionUsage(actor, constructorNames = new Set()) {
       }
     }
   }
+}
+
+// An Object's names are unique (notes/object-model-2026-12-02.md): a construction or a reply
+// that names a field twice is an error. (A call's named args are checked as they're parsed.)
+function checkUniqueNames(ast) {
+  const fieldName = (f) => (f.positional || f.spread || f.selfReturn ? null : f.key ?? f.sigil ?? f.name ?? null);
+  const once = (names, what) => {
+    const seen = new Set();
+    for (const n of names) {
+      if (n === null || n === undefined) continue;
+      if (seen.has(n)) throw new Error(`'${n}' is named twice in ${what}`);
+      seen.add(n);
+    }
+  };
+  const walk = (node) => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) { node.forEach(walk); return; }
+    if (node.type === 'ObjectLiteral' || node.type === 'ObjectConstructor') once((node.args || []).map(a => a.key), 'an Object');
+    if (node.type === 'Reply' || node.type === 'Return') once((node.fields || []).map(fieldName), 'a reply');
+    for (const [k, v] of Object.entries(node)) if (k !== 'loc' && v && typeof v === 'object') walk(v);
+  };
+  walk(ast.actors);
 }
 
 // A public function's reply goes on the wire with its type: a reply or return field
