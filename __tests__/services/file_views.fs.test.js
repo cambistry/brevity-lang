@@ -188,7 +188,7 @@ describe('a File of a type', () => {
         { input: { id: '2', re: ['a\nb', 'v1'], ty: ['Text', 'Text'] } },
         { output: { id: '3', op: 'modified', to: 'File:1', from: ':snap' } },
         { input: { id: '3', re: ['2026-11-29T10:00:00.000Z'], ty: ['Text'] } },
-        { output: { id: 'a', re: [['a', 'b'], '2026-11-29T10:00:00.000Z'], to: 'c' } },
+        { output: { id: 'a', re: [['a', 'b'], '2026-11-29T10:00:00.000Z'], ty: [['%t', 'List', ['Text']], 'Text'], to: 'c' } },
       ],
     });
   });

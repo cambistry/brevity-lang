@@ -118,17 +118,19 @@ describe('type dependency — grounded -> types', () => {
 
 // ── Ungrounded -> types (invalid) ─────────────────────────────────────────
 
-describe('type dependency — ungrounded -> types', () => {
-  it('reject -> whose type depends entirely @remote inference', () => {
-    const remoteIface = extract(`
-      @get = (
-        url: Text
-      ) -->
-        return response: "hello" as Text
-      end@get
-    `).interface.service;
+// A name a remote's reply gives, bound untyped, takes the type the remote's document gives it,
+// and a reply of it carries that type.
+describe('type dependency — a remote\'s reply typed by its document', () => {
+  const remoteIface = extract(`
+    @get = (
+      url: Text
+    ) -->
+      return response: "hello" as Text
+    end@get
+  `).interface.service;
 
-    const { ast } = extract(`
+  it('the reply of a name a remote gave carries its documented type', async () => {
+    await createActor(`
       use Remote
 
       @fetch = (
@@ -137,30 +139,15 @@ describe('type dependency — ungrounded -> types', () => {
         :response = Remote.get(:url)
         return :response
       end@fetch
-    `);
-    expect(() => compile(ast, { remotes: [{ path: 'Remote', service: remoteIface }] })).toThrow(/reply type.*cannot be inferred/i);
-  });
-
-  it('reject -> with sigil whose type is only known from remote', () => {
-    const remoteIface = extract(`
-      @get = (
-        url: Text
-      ) -->
-        return data: "hello" as Text
-      end@get
-    `).interface.service;
-
-    const { ast } = extract(`
-      use Remote
-
-      @fetch = (
-        url: Text
-      ) -->
-        :data = Remote.get(:url)
-        return :data
-      end@fetch
-    `);
-    expect(() => compile(ast, { remotes: [{ path: 'Remote', service: remoteIface }] })).toThrow(/reply type.*cannot be inferred/i);
+    `, {
+      compileOptions: { remotes: [{ path: 'Remote', service: remoteIface }] },
+      expects: [
+        { input: { id: '1', op: [[{ url: 'x' }], 'fetch'], ty: [[{ url: 'Text' }]], from: 'Tester' } },
+        { output: expect.objectContaining({ op: [[{ url: 'x' }], 'get'], ty: [[{ url: 'Text' }]], to: 'Remote' }) },
+        { input: { id: '1', re: [{ response: 'hello' }], ty: [{ response: 'Text' }] } },
+        { output: { id: '1', re: [{ response: 'hello' }], ty: [{ response: 'Text' }], to: 'Tester' } },
+      ],
+    });
   });
 });
 

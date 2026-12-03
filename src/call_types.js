@@ -102,9 +102,8 @@ export function markCallResultTypes(ast) {
     return type;
   };
   // A call on an actor of one of the file's classes (`k.n()`, `k` bound by `k = K()`,
-  // typed with the class, or a cell of it; or \`K().n()\`), as an operand, types as that class's
-  // function does. Elsewhere its reply claims no type: an unannotated bind of it
-  // takes none.
+  // typed with the class, or a cell of it; or \`K().n()\`), as an operand, replied or bound,
+  // types as that class's function does: an unannotated bind of it takes that type.
   const classOfType = (t) => {
     if (!isInstance(t)) return null;
     const names = ownNames(t);
@@ -129,12 +128,14 @@ export function markCallResultTypes(ast) {
   };
   const markSends = (actor, fn) => {
     const env = actorsBound(actor, fn);
-    // A send a reply returns (\`return r: b.one()\`) is typed as an operand is: its reply's tag.
+    // A send a reply returns (\`return r: b.one()\`) or a bind holds (\`s = b.one()\`) is typed as
+    // an operand is: its reply's tag.
     const replied = new WeakSet();
     const findReplies = (n) => {
       if (!n || typeof n !== 'object') return;
       if (Array.isArray(n)) { n.forEach(findReplies); return; }
       if (n.type === 'Reply' || n.type === 'Return') for (const f of n.fields || []) for (const v of [f?.expr, f?.value]) if (v?.type === 'DotCallExpr') replied.add(v);
+      if (n.type === 'Assign' && n.value?.type === 'DotCallExpr') replied.add(n.value);
       for (const v of Object.values(n)) if (v && typeof v === 'object') findReplies(v);
     };
     findReplies(fn?.body ?? actor.constructorBody);

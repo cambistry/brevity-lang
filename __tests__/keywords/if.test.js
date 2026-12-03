@@ -977,7 +977,7 @@ describe('if — runtime', () => {
       { output: expect.objectContaining({ id: '1', re: [6], to: 'c' }) },
     );
   });
-  it('a new name inside a branch — an untyped bind from an instance call is tagged as its value was made', async () => {
+  it('a new name inside a branch — an untyped bind from an instance call takes the call\'s type', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: [[true], 'instanceTag'], 'ty': [['Boolean']], from: 'c' } },
       { output: { id: '1', re: [1], ty: ['Integer'], to: 'c' } },

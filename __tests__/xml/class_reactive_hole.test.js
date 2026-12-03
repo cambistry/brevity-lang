@@ -81,7 +81,7 @@ describe('a reactive hole in an element a class instance\'s function makes', () 
         { input: { id: 's', op: '@0', to: ':~Box:1:make:@0', from: 'Scene' } },
         { output: { id: 's', re: ['ready'], ty: ['Text'], to: 'Scene', from: ':~Box:1:make:@0' } },
         { input: { id: '1', re: ['#<Scene:node:1>'], ty: ['Scene:node'], to: ':~Box:1:make', from: 'Scene:node' } },
-        { output: { id: 'a', re: ['#<Scene:node:1>'], to: 'c' } },
+        { output: { id: 'a', re: ['#<Scene:node:1>'], ty: ['Scene:node'], to: 'c' } },
       ],
     });
   });
@@ -99,7 +99,7 @@ describe('a reactive hole in an element a class instance\'s function makes', () 
     });
   });
 
-  // Bound untyped first (`el = b.make()`), it replies untagged: an-untyped-bind-of-a-call-takes-its-known-type.
+  // Bound untyped first (`el = b.make()`), it takes the call's type, and replies with it.
   it('the element\'s value is the address its $new\'s reply names', async () => {
     await createActor(script, {
       compileOptions: { remotes },
@@ -107,7 +107,7 @@ describe('a reactive hole in an element a class instance\'s function makes', () 
         { input: { id: 'a', op: 'made', from: 'c' } },
         { output: { id: '1', op: [[{ children: ['#<:~Box:1:make:@0>'] }], '$new'], ty: [[{ children: [['%f', { re: ['Text'], writes: false }]] }]], to: 'Scene:node', from: ':~Box:1:make' } },
         { input: { id: '1', re: ['#<Scene:node:1>'], ty: ['Scene:node'], to: ':~Box:1:make', from: 'Scene:node' } },
-        { output: { id: 'a', re: ['#<Scene:node:1>'], to: 'c' } },
+        { output: { id: 'a', re: ['#<Scene:node:1>'], ty: ['Scene:node'], to: 'c' } },
       ],
     });
   });

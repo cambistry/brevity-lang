@@ -23,6 +23,21 @@ untyped one does too.
 A bind's type can type more: a field read on it, a call on it. So typing repeats until nothing
 changes.
 
+## A call whose reply type is known (2026-12-03, the user: option A)
+
+An untyped bind of a call whose reply type is known takes that type, with the check a typed bind
+has: `s = b.one()` is `s Integer = b.one()`, and a reply that doesn't fit fails at the bind.
+- **An instance of a class of the file** (`b.one()`, `b.make()`): its function's one reply type,
+  an element's included (`Scene:node`).
+- **A dependency's call** (`Svc.run(x)`, or `config.read()` with `config` a File, a view of one
+  `File[Lines]` too): its document's reply types. A destructure takes them item by item
+  (`text, version = config.read()`: `Text | null` each), and a destructure of the actor's names
+  (`:path = config`) each name's function's one reply.
+- A call whose reply type isn't known, or a document reply of several shapes, leaves the bind
+  untyped. A reply of a name a document gives no type is refused: annotate it.
+
+A reply of such a name carries the type as its `ty`.
+
 ## Open
 
 - `List.first`, `List.last` and `List.at` are typed as the element, not the element or `null`.

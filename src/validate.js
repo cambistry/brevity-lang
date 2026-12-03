@@ -1674,8 +1674,10 @@ function validateProgram(ast, options = {}) {
     validateActor(actor, actorInfo, dependencyNames, remotesParsed, factoryDecls, actorMethods, actorMethodSigs, actorRefRequirements, constructorNames, actorByName, destructuredMembers, actorMethodsFlat, actorConstructorSigs, actorMethodSigsFlat, localFunctionSigs, actorNameSet, actorSettersFlat);
   }
 
+  typeRemoteDestructures(ast, remotesParsed);
   // ── Reply grounding check ────────────────────────────────────────────
-  // Reject reply fields whose type depends entirely on remote inference.
+  // A name a remote's reply gives takes its documented type (typeRemoteDestructures). One the
+  // document gives no type, replied, is refused: annotate it.
   if (Object.keys(remotesParsed).length > 0) {
     for (const actor of ast.actors) {
       for (const fn of (actor.functions || [])) {
@@ -1753,6 +1755,8 @@ function validateProgram(ast, options = {}) {
   typeHoleReplies(ast);
 
   typeFileActorBindings(ast);
+  // Again, for the calls on file bindings it just typed.
+  typeRemoteDestructures(ast, remotesParsed);
   checkDeclaredReturns(ast);
   checkFunctionTypeClauses(ast, actorByName);
   // A typed read of a type's value: the value, a presentation, or its first field.
@@ -1785,6 +1789,72 @@ const INFERRED_BINDS = new Set(['FunctionCallExpr', 'DotCallExpr', 'DotAccessExp
 // type: Text and an address are both strings at run time, so its sends are tagged by it
 // (notes/opre-text-and-addresses-2026-11-27.md). A binding holding data stays as it is, read
 // from its value.
+// A destructure of a dependency's call (\`text, version = config.read()\`, \`config\` a File, or
+// \`:code, :err = Svc.run(x)\`), or of the actor's named functions (\`:path = config\`), takes the
+// replies' documented types, item by item, as a typed destructure does: each is checked as it's
+// bound. A reply whose shape the document doesn't fix
+// (several, or none) leaves its items untyped.
+function typeRemoteDestructures(ast, remotesParsed) {
+  const deps = new Set((ast.dependencies || []).map(d => d.name));
+  const known = (t) => t !== undefined && t !== null && t !== 'Anything';
+  for (const actor of ast.actors || []) {
+    const cells = new Map((actor.stateVarDecls || []).filter(d => typeof d?.name === 'string' && d.typeNameEnc !== undefined).map(d => [d.name, d.typeNameEnc]));
+    for (const fn of [...(actor.functions || []), { params: actor.initParams, body: actor.initBody }]) {
+      const env = new Map(cells);
+      for (const p of fn.params || []) if (p?.name && p.typeEnc !== undefined) env.set(p.name, p.typeEnc);
+      const docOf = (o) => {
+        if (o?.type !== 'Identifier' && o?.type !== 'RefRead') return null;
+        if (deps.has(o.name) && !env.has(o.name)) return remotesParsed[o.name] ?? null;
+        // Typed as the dependency, or as a view of it (\`File[Lines]\`).
+        const t = env.get(o.name);
+        const dep = typeof t === 'string' ? t : Array.isArray(t) && t[0] === '%t' ? t[1] : null;
+        return deps.has(dep) ? remotesParsed[dep] ?? null : null;
+      };
+      const walk = (n) => {
+        if (!n || typeof n !== 'object') return;
+        if (Array.isArray(n)) { n.forEach(walk); return; }
+        if ((n.type === 'TypedAssign' || n.type === 'RefDecl') && typeof n.name === 'string' && n.typeNameEnc !== undefined) env.set(n.name, n.typeNameEnc);
+        if (n.type === 'DestructureAssign' && n.source?.type === 'DotCallExpr' && Array.isArray(n.pattern)) {
+          const doc = docOf(n.source.object);
+          const sigs = doc?.[n.source.method] ?? doc?.['@' + n.source.method];
+          const sig = sigs?.length === 1 && !sigs[0].returnAlternatives ? sigs[0] : null;
+          if (sig?.returns) {
+            const positional = sig.returns.filter(r => r.positional);
+            for (const item of n.pattern) {
+              if (!item || item.discard || item.spread || item.rest || item.typeEnc !== undefined) continue;
+              const r = item.positional ? positional[item.idx] : sig.returns.find(x => !x.positional && x.name === (item.key ?? item.name));
+              if (known(r?.typeEnc)) item.typeEnc = r.typeEnc;
+            }
+          }
+        }
+        // A bind of one (\`p = config.path()\`, as \`:path = config\` lowers to) takes its one reply's.
+        if (n.type === 'Assign' && typeof n.name === 'string' && n.value?.type === 'DotCallExpr') {
+          const sigs = docOf(n.value.object)?.[n.value.method];
+          const rs = sigs?.length === 1 && !sigs[0].returnAlternatives ? sigs[0].returns : null;
+          if (rs?.length === 1 && rs[0].positional && known(rs[0].typeEnc)) {
+            n.type = 'TypedAssign';
+            n.typeNameEnc = rs[0].typeEnc;
+            env.set(n.name, n.typeNameEnc);
+          }
+        }
+        // Of the actor itself (\`:path, :modified = config\`): a named item is a call of that
+        // function, typed by its one reply.
+        if (n.type === 'DestructureAssign' && Array.isArray(n.pattern) && docOf(n.source)) {
+          const doc = docOf(n.source);
+          for (const item of n.pattern) {
+            if (!item || item.positional || item.discard || item.spread || item.rest || item.typeEnc !== undefined) continue;
+            const sigs = doc[item.key ?? item.name];
+            const rs = sigs?.length === 1 && !sigs[0].returnAlternatives ? sigs[0].returns : null;
+            if (rs?.length === 1 && rs[0].positional && known(rs[0].typeEnc)) item.typeEnc = rs[0].typeEnc;
+          }
+        }
+        for (const v of Object.values(n)) if (v && typeof v === 'object') walk(v);
+      };
+      walk(fn.body);
+    }
+  }
+}
+
 function typeFileActorBindings(ast) {
   for (const actor of ast.actors || []) {
     const decls = new Map((actor.stateVarDecls || []).filter(d => d.typeUnknown && d.typeNameEnc === 'Anything').map(d => [d.name, d]));

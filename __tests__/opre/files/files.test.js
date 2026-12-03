@@ -44,7 +44,7 @@ describe('opre File', () => {
   it('read gives the text and its version, a hash of the content', async () => {
     writeFileSync(configPath, '{"a":1}');
     expect(await host.send(app, { id: '1', op: 'read', from: 'c' }))
-      .toEqual({ id: '1', re: ['{"a":1}', version('{"a":1}')], to: 'c' });
+      .toEqual({ id: '1', re: ['{"a":1}', version('{"a":1}')], ty: ['Text', 'Text'], to: 'c' });
   });
 
   it('a File reads as its Text', async () => {
@@ -65,20 +65,20 @@ describe('opre File', () => {
   });
 
   it('a missing file reads as null', async () => {
-    expect(await host.send(app, { id: '1', op: 'missing', from: 'c' })).toEqual({ id: '1', re: [null, null], to: 'c' });
+    expect(await host.send(app, { id: '1', op: 'missing', from: 'c' })).toEqual({ id: '1', re: [null, null], ty: ['null', 'null'], to: 'c' });
   });
 
   it('its metadata is read by name: its path from the app\'s root, its times ISO-8601', async () => {
     writeFileSync(configPath, '{"a":1}');
     expect(await host.send(app, { id: '1', op: 'meta', from: 'c' }))
-      .toEqual({ id: '1', re: ['/config.json', statSync(configPath).mtime.toISOString()], to: 'c' });
+      .toEqual({ id: '1', re: ['/config.json', statSync(configPath).mtime.toISOString()], ty: ['Text', 'Text'], to: 'c' });
     expect(await host.send(app, { id: '2', op: 'created', from: 'c' }))
-      .toEqual({ id: '2', re: [statSync(configPath).birthtime.toISOString()], to: 'c' });
+      .toEqual({ id: '2', re: [statSync(configPath).birthtime.toISOString()], ty: ['Text'], to: 'c' });
   });
 
   it('its path is from the root of the app that asks', async () => {
     writeFileSync(configPath, '{"a":1}');
-    expect(await host.send(two, { id: '1', op: 'path', from: 'c' })).toEqual({ id: '1', re: ['/../app/config.json'], to: 'c' });
+    expect(await host.send(two, { id: '1', op: 'path', from: 'c' })).toEqual({ id: '1', re: ['/../app/config.json'], ty: ['Text'], to: 'c' });
   });
 
   it('<- writes the file whole, by a rename, and its watchers see it', async () => {

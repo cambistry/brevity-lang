@@ -77,7 +77,7 @@ describe('a File, through the host', () => {
         { input: { id: 'a', op: 'read_bare', from: 'c' } },
         { output: { id: '2', op: 'read', to: 'File:1', from: ':read_bare' } },
         { input: { id: '2', re: ['{}', 'v1'], ty: ['Text', 'Text'] } },
-        { output: { id: 'a', re: ['{}', 'v1'], to: 'c' } },
+        { output: { id: 'a', re: ['{}', 'v1'], ty: ['Text', 'Text'], to: 'c' } },
       ],
     });
   });
@@ -91,7 +91,7 @@ describe('a File, through the host', () => {
         { input: { id: 'a', op: 'read', from: 'c' } },
         { output: { id: '2', op: 'read', to: 'File:1', from: ':read' } },
         { input: { id: '2', re: [null, null], ty: ['null', 'null'] } },
-        { output: { id: 'a', re: [null, null], to: 'c' } },
+        { output: { id: 'a', re: [null, null], ty: ['null', 'null'], to: 'c' } },
       ],
     });
   });
@@ -107,7 +107,7 @@ describe('a File, through the host', () => {
         { input: { id: '2', re: ['2026-11-29T10:00:00.000Z'], ty: ['Text'] } },
         { output: { id: '3', op: 'path', to: 'File:1', from: ':meta' } },
         { input: { id: '3', re: ['/config.json'], ty: ['Text'] } },
-        { output: { id: 'a', re: ['2026-11-29T10:00:00.000Z', '/config.json'], to: 'c' } },
+        { output: { id: 'a', re: ['2026-11-29T10:00:00.000Z', '/config.json'], ty: ['Text', 'Text'], to: 'c' } },
       ],
     });
   });
