@@ -4,7 +4,6 @@ the-bv-board-s-peek-edits-deletes-and-says-so
 the-bv-board-keeps-its-cursor-on-its-ticket
 the-bv-board-starts-and-stops-as-board-mjs-does
 fix-bv-board-shows-a-column-for-an-empty-unnamed-list
-a-field-of-a-typed-lambda-param-is-typed-where-it-s-read
 type-encodings-are-built-and-read-in-one-module
 unions-optionals-and-functions-use-tagged-forms
 generics-and-shapes-use-tagged-forms
