@@ -27,6 +27,13 @@ const script = `
 
   @logged. = { Log.note("hi")... }
 
+  type Note(text: Text)
+  @each. = {
+    sent List[Note] = List.map([Note(text: "x")]) (n Note) -> {
+      Log.note(n.text)...
+      n
+    }
+  }
   #shout = (t Text) -> "#{t}!"
   quiet = (t Text) -> "#{t}."
   @called. = {
@@ -65,6 +72,13 @@ describe('use', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'logged.', from: 'c' } },
       { output: { id: '1', op: [['hi'], 'note.'], ty: [['Text']], to: './log', from: ':logged.' } },
+    );
+  });
+
+  it('a field of a typed lambda param, as an arg, goes out typed', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'each.', from: 'c' } },
+      { output: { id: '1', op: [['x'], 'note.'], ty: [['Text']], to: './log', from: expect.any(String) } },
     );
   });
 

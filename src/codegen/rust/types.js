@@ -807,7 +807,7 @@ function convertFromValue(expr, brevityType) {
 
 // A field read off a typed value, a field read or a cell: a Value, whatever the field's type.
 const FIELD_READ = /^\((.+)\)\.get\("[^"]*"\)\.cloned\(\)\.unwrap_or\(Value::Null\)$/;
-const isFieldRead = (expr) => {
+export const isFieldRead = (expr) => {
   const m = FIELD_READ.exec(expr);
   return !!m && (/^\w+$/.test(m[1]) || isFieldRead(m[1]) || /^self\.(state|refs)\.get\("[^"]*"\)\.cloned\(\)\.unwrap_or\(Value::Null\)$/.test(m[1]));
 };

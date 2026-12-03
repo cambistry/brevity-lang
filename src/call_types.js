@@ -210,6 +210,8 @@ export function markFieldTypes(ast) {
         if (!n || typeof n !== 'object') return;
         if (Array.isArray(n)) { n.forEach(scan); return; }
         if ((n.type === 'TypedAssign' || n.type === 'RefDecl') && typeof n.name === 'string' && n.typeNameEnc !== undefined) env.set(n.name, n.typeNameEnc);
+        // A lambda's typed param (\`(c Column) -> { c.slug }\`).
+        if (n.type === 'Function') for (const p of n.params || []) if (p?.name && p.typeEnc !== undefined) env.set(p.name, p.typeEnc);
         for (const v of Object.values(n)) if (v && typeof v === 'object') scan(v);
       };
       scan(body);

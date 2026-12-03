@@ -34,6 +34,14 @@ describe('a typed value\'s List fields on the wire', () => {
       slugs List[Text] = List.map(known) (c) -> { c.slug }
       return slugs
     }
+    @typed = {
+      known List[Column] = List.map(["a", "b"]) (s) -> { Column(slug: s, cards: []) }
+      slugs List[Text] = List.map(known) (c Column) -> {
+        x Text = c.slug
+        x
+      }
+      return slugs
+    }
     @last = (b Board) -> {
       c Column = b.first
       t Text = List.last(c.cards)
@@ -79,6 +87,13 @@ describe('a typed value\'s List fields on the wire', () => {
   it('a lambda\'s value given by a call of the actor\'s function, a value of the type', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'viaFn', from: 'c' } },
+      { output: { id: '1', re: [['a', 'b']], ty: ['List[Text]'], to: 'c' } },
+    );
+  });
+
+  it('a field of a typed lambda param, bound as its type', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'typed', from: 'c' } },
       { output: { id: '1', re: [['a', 'b']], ty: ['List[Text]'], to: 'c' } },
     );
   });

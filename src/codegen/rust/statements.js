@@ -15,7 +15,7 @@ import {
   G, inferLiteralType, rustIdent, mintRustSsa, rustSsaResolve, rustType, convertFromValue, toJsonValue,
   forceJsonWrap, rsStore, stateKey, findRsAsClauseMatch, substituteCaptures,
   buildTypeEnv, fnReturnsFunction, resolveVarExpr, classNeedsSpawnedInstances, rustTypeTag, rustTyOf, rustSlotTag, rustTypeWireWrap,
-  instDispatchAt, analyzeFunctions, findMutableVars,
+  instDispatchAt, analyzeFunctions, findMutableVars, isFieldRead,
 } from './types.js';
 import { isDynamicTy } from '../ty_tags.js';
 import { intToValue, valueArray } from './int_repr.js';
@@ -710,8 +710,10 @@ function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines) {
           if (bs.typeNameEnc === 'Object' && bsVal.type === 'FunctionCallExpr') {
             blockLines.push(`${I}    let ${bs.name} = ${genRustFnCallExpr(bsVal, typeEnv)};`);
           } else if (bsVal.type === 'DotCallExpr' || bsVal.type === 'DotAccessExpr') {
-            // A call on another actor waits for its reply, whose one value takes the bind's type.
-            blockLines.push(`${I}    let ${bs.name}: ${rustType(bs.typeNameEnc)} = ${convertFromValue(`BvObject::pack(&(${genRustExpr(bsVal, typeEnv)})).one()`, bs.typeNameEnc)};`);
+            // A call on another actor waits for its reply, whose one value takes the bind's type;
+            // a field of a value is read as it is.
+            const code = genRustExpr(bsVal, typeEnv);
+            blockLines.push(`${I}    let ${bs.name}: ${rustType(bs.typeNameEnc)} = ${convertFromValue(isFieldRead(code) ? code : `BvObject::pack(&(${code})).one()`, bs.typeNameEnc)};`);
           } else {
             blockLines.push(`${I}    let ${bs.name}: ${rustType(bs.typeNameEnc)} = ${rustInlineTypedValue({ ...bs, value: bsVal }, typeEnv, `${I}    `, blockLines)};`);
           }

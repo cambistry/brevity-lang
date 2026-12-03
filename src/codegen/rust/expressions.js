@@ -16,7 +16,7 @@ import {
   resolveVarExpr, forceJsonWrap, convertBranchExpr, isBoolExpr,
   buildTypeEnv, findMutableVars, analyzeFunctions, rsStore, stateKey,
   classNeedsSpawnedInstances, rustTypeWireWrap, outerRead, rustSlotTag,
-  instDispatchAt, rustTypeTag,
+  instDispatchAt, rustTypeTag, isFieldRead,
 } from './types.js';
 import { isDynamicTy } from '../ty_tags.js';
 import { intLiteral, intFromValue, intToValue, intFromI64, intArithOp, intPow, intToUsize, valueArray } from './int_repr.js';
@@ -1519,12 +1519,18 @@ ${subRegLines.join('\n')}
             }
           }
         } else if (bs.type === 'TypedAssign' && (bs.value.type === 'DotCallExpr' || bs.value.type === 'DotAccessExpr')) {
-          // A call on another actor waits for its reply, whose one value takes the bind's type.
-          stmtLines.push(`let ${rustIdent(bs.name)}: ${rustType(bs.typeNameEnc)} = ${convertFromValue(`BvObject::pack(&(${genRustExpr(bs.value, typeEnv, eCtx)})).one()`, bs.typeNameEnc)};`);
+          // A call on another actor waits for its reply, whose one value takes the bind's type;
+          // a field of a value is read as it is.
+          const code = genRustExpr(bs.value, typeEnv, eCtx);
+          stmtLines.push(`let ${rustIdent(bs.name)}: ${rustType(bs.typeNameEnc)} = ${convertFromValue(isFieldRead(code) ? code : `BvObject::pack(&(${code})).one()`, bs.typeNameEnc)};`);
         } else if (bs.type === 'TypedAssign') {
           stmtLines.push(`let ${rustIdent(bs.name)}: ${rustType(bs.typeNameEnc)} = ${genRustExpr(bs.value, typeEnv, eCtx)};`);
         } else if (bs.type === 'Assign') {
           stmtLines.push(`let ${rustIdent(bs.name)} = ${genRustExpr(bs.value, typeEnv, eCtx)};`);
+        } else if (bs.type === 'ExprStatement') {
+          stmtLines.push(`${genRustExpr(bs.expr, typeEnv, eCtx)};`);
+        } else {
+          throw new Error(`A lambda's body can't hold a ${bs.type} statement here`);
         }
       }
       const innerExpr = genRustExpr(bodyExpr, typeEnv, eCtx);
