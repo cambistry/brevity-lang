@@ -50,8 +50,10 @@ puts its own field and parameter names. Opre would be taking part of their names
 - **`%iface` is an embedded interface,** a service document's node as a value. It gives an
   inline interface `{ … }` an encoding, but an interface in a published signature stays a
   compile error until something needs it.
-- **The wire's `ty` is unchanged.** Its positional items are always tag strings, never
-  objects, so its trailing named object is never ambiguous.
+- **A `ty` tag is a type in this encoding.** Decided 2026-12-02 (the user): a generic value's
+  tag is its tagged form, `ty: [["%t", "List", ["Text"]]]`, not the Brevity notation
+  `"List[Text]"` the targets sent before; a function value's is `["%f", sig]`. A tag is a type
+  string or an array, never an object, so `ty`'s trailing named object is never ambiguous.
 
 ## Left over
 
