@@ -7,3 +7,4 @@ type-encodings-are-built-and-read-in-one-module
 unions-optionals-and-functions-use-tagged-forms
 generics-and-shapes-use-tagged-forms
 an-object-s-names-are-sorted-and-unique
+an-object-is-unpacked-by-its-shape-or-ty
