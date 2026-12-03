@@ -19,7 +19,7 @@
 // case is open in the note.
 
 import * as AST from './ast.js';
-import { typeFields } from './type_enc.js';
+import { typeFields, isInterned } from './type_enc.js';
 import { orderParamsForDefaults } from './param_defaults.js';
 
 // A public class is `@T` in the parse and `T__pub` (PUBLIC_CLASS_SUFFIX, src/subclass.js)
@@ -88,12 +88,20 @@ function deepCopy(node, seen = new Map()) {
   return out;
 }
 
-// Whether `node` names any of `names`.
+// Whether `node` names any of `names`. An interned type encoding is a type, never code
+// that names one, so it isn't walked.
 function mentions(node, names) {
-  if (!node || typeof node !== 'object') return false;
-  if (Array.isArray(node)) return node.some(n => mentions(n, names));
+  if (!node || typeof node !== 'object' || isInterned(node)) return false;
+  if (Array.isArray(node)) {
+    for (const n of node) if (mentions(n, names)) return true;
+    return false;
+  }
   if (names.has(node.name) || names.has(node.objectName) || names.has(node.sigil)) return true;
-  return Object.entries(node).some(([k, v]) => k !== 'loc' && v && typeof v === 'object' && mentions(v, names));
+  for (const k in node) {
+    const v = node[k];
+    if (k !== 'loc' && v && typeof v === 'object' && mentions(v, names)) return true;
+  }
+  return false;
 }
 
 // `node` (a list) with each renamed param under its new name: an item that names
@@ -127,14 +135,18 @@ export function parentView(actorByName, P, chain) {
   const pc = chain(actorByName, P);
   // The params `new` takes: its own when it builds its base or has none, else (a
   // composition) its parents'.
-  const params = [...pc.inheritedParams.filter(p => !(P.initParams || []).some(o => o.name === p.name)), ...(P.initParams || [])];
+  const ownParams = new Set((P.initParams || []).map(o => o.name));
+  const params = [...pc.inheritedParams.filter(p => !ownParams.has(p.name)), ...(P.initParams || [])];
   const renames = new Map(params.map(p => [p.name, hiddenParamName(p.name, P)]));
-  const fns = [...pc.inheritedFunctions.filter(f => !(P.functions || []).some(o => o.name === f.name)), ...(P.functions || [])];
+  const ownFns = new Set((P.functions || []).map(o => o.name));
+  const fns = [...pc.inheritedFunctions.filter(f => !ownFns.has(f.name)), ...(P.functions || [])];
   const functions = renamedCopy(fns, renames);
   // A published param is read on the wire as `@name`: the layer keeps answering it.
+  const named = new Set(functions.map(f => f.name));
   for (const p of params) {
-    if (!p.accessor || functions.some(f => f.name === '@' + p.accessor)) continue;
+    if (!p.accessor || named.has('@' + p.accessor)) continue;
     functions.push(AST.functionDecl('@' + p.accessor, [], [{ ...AST.implicitReturn(AST.identifier(renames.get(p.name))), ...typeFields(p, 'type', 'typeName') }]));
+    named.add('@' + p.accessor);
   }
   return {
     params: params.map(p => ({

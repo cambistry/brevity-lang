@@ -389,9 +389,30 @@ function readClass(node) {
   };
 }
 
+// Each document read, by the document and the path it's read from: a compile reads a
+// remote's document in extract and again in validation, and a test file compiles against
+// one document hundreds of times. A compile lowers what it's given in place, so each
+// gets its own copy of the reading; an interned type encoding is shared, as everywhere.
+const readings = new WeakMap();
+const copyOf = (v) => {
+  if (!v || typeof v !== 'object' || isInterned(v)) return v;
+  if (Array.isArray(v)) return v.map(copyOf);
+  const out = {};
+  for (const k of Object.keys(v)) out[k] = copyOf(v[k]);
+  return out;
+};
+
 // The document of the service at `path`, as this file reads it: each type's
 // encoding in this file's terms (src/type_enc.js, translate).
 export function readDocument(node, path) {
+  if (!node || typeof node !== 'object') return readDocumentNow(node, path);
+  const byPath = readings.get(node) ?? readings.set(node, new Map()).get(node);
+  const key = path ?? '';
+  if (!byPath.has(key)) byPath.set(key, readDocumentNow(node, path));
+  return copyOf(byPath.get(key));
+}
+
+function readDocumentNow(node, path) {
   const doc = documentShape(node);
   if (!path) return doc;
   const from = quote(path);
