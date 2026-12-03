@@ -321,9 +321,30 @@ export function lowerAs(ast) {
       out.push(s);
       return;
     }
+    hoistOwnCallArgs(s, env, out);
     visit(s, env);
     bindScope(s, env);
     out.push(s);
+  };
+
+  // A call of the actor's own function given to another actor (\`Log.note(#shout("up"))\`):
+  // bound first, as its reply's type, so the send carries its value and that type.
+  const hoistOwnCallArgs = (node, env, out) => {
+    if (!node || typeof node !== 'object' || node.type === 'Function' || node.type === 'IfBranch') return;
+    if (Array.isArray(node)) { node.forEach(n => hoistOwnCallArgs(n, env, out)); return; }
+    if (awaitsReply(node)) {
+      for (const a of node.args || []) {
+        const slot = a?.expr !== undefined ? 'expr' : null;
+        const arg = slot ? a.expr : a;
+        if (!ownCall(arg)) continue;
+        const name = raw('a');
+        const t = arg.resultTypeEnc;
+        lowerStatement(t === undefined ? { type: 'Assign', name, value: arg } : typedAssign(name, t, arg), env, out);
+        const local = { type: 'Identifier', name };
+        if (slot) a.expr = local; else node.args[node.args.indexOf(a)] = local;
+      }
+    }
+    for (const [k, v] of Object.entries(node)) if (k !== 'loc' && v && typeof v === 'object') hoistOwnCallArgs(v, env, out);
   };
 
   const lowerList = (list, env) => {

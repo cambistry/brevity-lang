@@ -27,6 +27,13 @@ const script = `
 
   @logged. = { Log.note("hi")... }
 
+  #shout = (t Text) -> "#{t}!"
+  quiet = (t Text) -> "#{t}."
+  @called. = {
+    Log.note(#shout("up"))...
+    Log.note(quiet("down"))...
+  }
+
   @make = {
     a = new(1)
     b = new(2)
@@ -58,6 +65,14 @@ describe('use', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'logged.', from: 'c' } },
       { output: { id: '1', op: [['hi'], 'note.'], ty: [['Text']], to: './log', from: ':logged.' } },
+    );
+  });
+
+  it('a call of its own function, as an arg, goes out as its value, typed', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'called.', from: 'c' } },
+      { output: { id: '1', op: [['up!'], 'note.'], ty: [['Text']], to: './log', from: ':called.' } },
+      { output: { id: '2', op: [['down.'], 'note.'], ty: [['Text']], to: './log', from: ':called.' } },
     );
   });
 

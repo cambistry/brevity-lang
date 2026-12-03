@@ -146,6 +146,12 @@ export function markCallResultTypes(ast) {
       } else if (BUILT_IN_METHODS.has(node.type)) {
         // A built-in method's arg (`List.size(f())`): the reply read as its type.
         for (const a of node.args || []) visit(a, true);
+      } else if (node.type === 'DotCallExpr') {
+        // A send's arg (`Log.note(#shout("up"))`): the reply goes out as its value, typed.
+        for (const [k, v] of Object.entries(node)) {
+          if (k === 'args') for (const a of v || []) { if (a?.expr) visit(a.expr, true); else visit(a, true); }
+          else if (v && typeof v === 'object') visit(v);
+        }
       } else for (const v of Object.values(node)) if (v && typeof v === 'object') visit(v, arith);
       if (!operand || node.type !== 'FunctionCallExpr' || node.callee?.type !== 'Identifier' || node.resultTypeEnc !== undefined) return;
       // A lambda local is the function's own name, before the actor's.
