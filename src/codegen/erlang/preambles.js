@@ -2435,7 +2435,29 @@ bv_text_unesc_(<<>>, Acc) -> Acc.
 bv_text_map_(V, <<"Text">>, F) when is_binary(V) -> F(V);
 bv_text_map_(V, [<<"%t">>, <<"List">>, [El]], F) when is_list(V) ->
     [bv_text_map_(X, El, F) || X <- V];
+%% An optional Text, or a union holding Text: a binary there is the Text.
+bv_text_map_(V, [<<"%opt">>, T], F) when V =/= null -> bv_text_map_(V, T, F);
+bv_text_map_(V, [<<"%or">> | Ms], F) when is_binary(V) ->
+    case lists:member(<<"Text">>, Ms) of true -> F(V); false -> V end;
 bv_text_map_(V, [<<"%", _/binary>> | _], _) -> V;
+%% A typed value in its wire form, its positionals and named map: each field by its type.
+bv_text_map_(V, T, F) when is_list(V), is_binary(T) ->
+    case (bv_mod_()):bv_type_name(T) of
+        undefined -> V;
+        K ->
+            case {(bv_mod_()):bv_type_fields(K), (bv_mod_()):bv_type_tys(K)} of
+                {Fs, Tys} when is_list(Fs), is_list(Tys) ->
+                    Pos = bv_pos_(Fs),
+                    {PosTys, NamedTys} = lists:split(Pos, Tys),
+                    {Vals, Named} = bv_wire_split_(V, Pos, length(Fs)),
+                    PosOut = bv_text_zip_(Vals, PosTys, F),
+                    case map_size(Named) of
+                        0 -> PosOut;
+                        _ -> PosOut ++ [bv_text_map_(Named, maps:from_list(lists:zip(lists:nthtail(Pos, Fs), NamedTys)), F)]
+                    end;
+                _ -> V
+            end
+    end;
 bv_text_map_(V, T, F) when is_list(V), is_list(T) -> bv_text_zip_(V, T, F);
 bv_text_map_(V, T, F) when is_map(V), is_map(T) ->
     maps:map(fun(K, X) -> case maps:find(K, T) of {ok, TK} -> bv_text_map_(X, TK, F); error -> X end end, V);
@@ -2828,6 +2850,6 @@ ${RUNTIME}`;
 const RUNTIME_IMPORT = `-import(brevity_rt, [${RUNTIME_FUNCTIONS.join(', ')}]).`;
 
 // What brevity_rt calls back in an actor's module: each generated module exports these.
-const RUNTIME_CALLBACKS = ['bv_lambda_arm_/2', 'bv_type_name/1', 'bv_type_fields/1', 'bv_forward_ty_/2', 'bv_class_site/1', 'bv_source_key/1', 'bv_read_/2', 'bv_run_as_/3', 'bv_unwire_reply/2', 'dispatch/1', 'bv_block_info_/1', 'bv_block_base_class_/1', 'bv_block_remote_/1', 'bv_wire_in_/6', 'bv_block_instance_/1', 'bv_inherited_ty_/2', 'bv_fn_ty_/2', 'bv_inherited_owner_/2', 'bv_cell_ty_/2'];
+const RUNTIME_CALLBACKS = ['bv_lambda_arm_/2', 'bv_type_name/1', 'bv_type_fields/1', 'bv_type_tys/1', 'bv_forward_ty_/2', 'bv_class_site/1', 'bv_source_key/1', 'bv_read_/2', 'bv_run_as_/3', 'bv_unwire_reply/2', 'dispatch/1', 'bv_block_info_/1', 'bv_block_base_class_/1', 'bv_block_remote_/1', 'bv_wire_in_/6', 'bv_block_instance_/1', 'bv_inherited_ty_/2', 'bv_fn_ty_/2', 'bv_inherited_owner_/2', 'bv_cell_ty_/2'];
 
 export { RUNTIME_CALLBACKS, RUNTIME_MODULE, RUNTIME_IMPORT, RESERVED_ERL_VARS, erlVarName, erlString, erlJson, erlStateKey, erlOpExpr, erlOp, erlExKey };

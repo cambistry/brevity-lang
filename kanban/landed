@@ -517,3 +517,4 @@ an-actor-in-an-untyped-file-binding-is-sent-tagged-text
 fix-a-silent-send-ending-an-if-branch-in-a-writer-s-tail
 fix-rust-text-method-on-a-list-element-call
 fix-a-fault-from-a-failed-call-logs-object-object
+a-typed-value-s-text-fields-go-on-the-wire-unescaped

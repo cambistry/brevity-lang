@@ -269,6 +269,9 @@ function genRustProgram(actor, allActors) {
   const keyArms = registry.map(([lookup, key]) => `        ${JSON.stringify(lookup)} => Some(${JSON.stringify(key)}),`).join('\n');
   const fieldArms = registry.filter(([lookup, key]) => lookup === key)
     .map(([, key, fields]) => `        ${JSON.stringify(key)} => Some(&[${fields.map(f => JSON.stringify(f.name)).join(', ')}]),`).join('\n');
+  // Each field's type, by which its Text is escaped on the wire (bv_text_map).
+  const tyArms = registry.filter(([lookup, key]) => lookup === key)
+    .map(([, key, fields]) => `        ${JSON.stringify(key)} => Some(json!([${fields.map(f => JSON.stringify(f.paramTypeEnc === undefined ? null : typeTag(G.ctx, f.paramTypeEnc))).join(', ')}])),`).join('\n');
   const sourceArms = [...G.ctx.typeTable.entries()].map(([name, e]) => `        ${JSON.stringify(name)} => Some(${JSON.stringify(e.key)}),`).join('\n');
   // Each class, by its pool prefix: where it is declared, which fixes the address an
   // actor of it built here has as it first leaves (src/codegen/class_sites.js): its
@@ -299,6 +302,13 @@ ${classInInstanceArms}
 fn bv_type_fields(key: &str) -> Option<&'static [&'static str]> {
     match key {
 ${fieldArms}
+        _ => None,
+    }
+}
+#[allow(dead_code)]
+fn bv_type_tys(key: &str) -> Option<Value> {
+    match key {
+${tyArms}
         _ => None,
     }
 }

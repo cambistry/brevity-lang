@@ -447,7 +447,24 @@ fn bv_text_map(v: &Value, tag: &Value, f: &dyn Fn(&str) -> String) -> Value {
             let el = ts[2].get(0).cloned().unwrap_or(Value::Null);
             Value::Array(a.iter().map(|x| bv_text_map(x, &el, f)).collect())
         }
+        // An optional Text, or a union holding Text: a string there is the Text.
+        (Value::Null, _) => Value::Null,
+        (_, Value::Array(ts)) if ts.len() == 2 && ts[0] == "%opt" => bv_text_map(v, &ts[1], f),
+        (Value::String(s), Value::Array(ts)) if ts.first() == Some(&json!("%or")) && ts.iter().any(|t| t == "Text") => Value::String(f(s)),
         (_, Value::Array(ts)) if ts.first().and_then(|h| h.as_str()).map(|h| h.starts_with('%')).unwrap_or(false) => v.clone(),
+        // A typed value in its wire form, its positionals and named object: each field by its type.
+        (Value::Array(a), Value::String(t)) => {
+            let Some(key) = bv_type_name(t) else { return v.clone() };
+            let (Some(fs), Some(Value::Array(tys))) = (bv_type_fields(key), bv_type_tys(key)) else { return v.clone() };
+            let pos = bv_pos(fs);
+            let (vals, named) = bv_wire_split(a, pos, fs.len());
+            let mut out: Vec<Value> = vals.iter().enumerate().map(|(i, x)| match tys.get(i) { Some(t) => bv_text_map(x, t, f), None => x.clone() }).collect();
+            if let Some(m) = named {
+                let tm: Map<String, Value> = fs.iter().zip(tys.iter()).skip(pos).map(|(k, t)| (k.to_string(), t.clone())).collect();
+                out.push(bv_text_map(&Value::Object(m.clone()), &Value::Object(tm), f));
+            }
+            Value::Array(out)
+        }
         (Value::Array(a), Value::Array(ts)) => Value::Array(a.iter().enumerate().map(|(i, x)| match ts.get(i) { Some(t) => bv_text_map(x, t, f), None => x.clone() }).collect()),
         (Value::Object(m), Value::Object(tm)) => Value::Object(m.iter().map(|(k, x)| (k.clone(), match tm.get(k) { Some(t) => bv_text_map(x, t, f), None => x.clone() })).collect()),
         _ => v.clone(),

@@ -2348,6 +2348,10 @@ bv_held_addr_(A_) -> A_.
     ...registry.filter(([lookup, key]) => lookup === key)
       .map(([, key, fields]) => `bv_type_fields(${erlString(key)}) -> [${fields.map(f => erlString(f.name)).join(', ')}];`),
     'bv_type_fields(_) -> undefined.',
+    // Each field's type, by which its Text is escaped on the wire (bv_text_map_).
+    ...registry.filter(([lookup, key]) => lookup === key)
+      .map(([, key, fields]) => `bv_type_tys(${erlString(key)}) -> [${fields.map(f => erlJson(f.paramTypeEnc === undefined ? null : typeTag(ctx, f.paramTypeEnc))).join(', ')}];`),
+    'bv_type_tys(_) -> undefined.',
     ...registry.map(([lookup, key]) => `bv_type_name(${erlString(lookup)}) -> ${erlString(key)};`),
     'bv_type_name(_) -> undefined.',
     // Each class, by the name its process records: where it is declared, which fixes

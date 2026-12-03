@@ -2184,7 +2184,8 @@ export function codegen(ast, options = {}) {
   // type to its key, for matching a tag against a param's type.
   const wireRegistryEntries = registryEntries(ast, ctx.typeTable).map(([lookup, key, fields]) => {
     const pos = fields.filter(f => !f.named).length;
-    return `${JSON.stringify(lookup)}: { key: ${JSON.stringify(key)}, fields: [${fields.map(f => JSON.stringify(f.name)).join(', ')}], pos: ${pos} }`;
+    // \`tys\`: each field's type, by which its Text is escaped on the wire.
+    return `${JSON.stringify(lookup)}: { key: ${JSON.stringify(key)}, fields: [${fields.map(f => JSON.stringify(f.name)).join(', ')}], pos: ${pos}, tys: ${JSON.stringify(fields.map(f => f.paramTypeEnc ?? null))} }`;
   }).join(', ');
   const typeKeyEntries = [...ctx.typeTable.entries()].map(([name, e]) => `${JSON.stringify(name)}: ${JSON.stringify(e.key)}`).join(', ');
   const wireBlock = `const _bv_types = { ${wireRegistryEntries} };\nconst _bv_type_keys = { ${typeKeyEntries} };\n${WIRE_PREAMBLE}\n\n`;

@@ -17,23 +17,24 @@ export function _bv_to_wire(v, _bv_types) {
   if (typeof tag !== 'string') return v;
   const decl = _bv_types && _bv_types[tag];
   if (!decl) return v;
-  // A field's value in its own wire form: a List as an array, a typed value as its list.
-  const field = (x) => {
+  // A field's value in its own wire form: a List as an array, a typed value as its list, its
+  // Text escaped by its type (\`tys\`).
+  const field = (x, i) => _bv_text_map(asWire(x), decl.tys?.[i], _bv_text_esc);
+  const asWire = (x) => {
     if (x == null || typeof x !== 'object') return x;
     if (typeof x.__type === 'string') return _bv_to_wire(x, _bv_types);
     if (Array.isArray(x) || !('head' in x && 'tail' in x && Object.keys(x).length === 2)) return x;
     const items = [];
-    for (let l = x; l != null && !Array.isArray(l); l = l.tail) items.push(field(l.head));
+    for (let l = x; l != null && !Array.isArray(l); l = l.tail) items.push(asWire(l.head));
     return items;
   };
   const named = {};
-  for (const f of decl.fields.slice(decl.pos)) {
-    if (v[f] !== undefined) named[f] = field(v[f]);
-  }
+  decl.fields.forEach((f, i) => { if (i >= decl.pos && v[f] !== undefined) named[f] = field(v[f], i); });
   const out = [];
-  for (const f of decl.fields.slice(0, decl.pos)) {
+  for (let i = 0; i < decl.pos; i++) {
+    const f = decl.fields[i];
     if (v[f] === undefined) break;
-    out.push(field(v[f]));
+    out.push(field(v[f], i));
   }
   if (Object.keys(named).length > 0) out.push(named);
   return out;
@@ -58,6 +59,9 @@ export function _bv_text_unesc(s) { return s.replace(/\\(\\|#<)/g, '$1').normali
 export function _bv_text_map(v, tag, f) {
   if (tag === 'Text') return typeof v === 'string' ? f(v) : v;
   if (_bv_is_list_tag(tag)) return Array.isArray(v) ? v.map(x => _bv_text_map(x, tag[2][0], f)) : v;
+  // An optional Text, or a union holding Text: a string there is the Text.
+  if (Array.isArray(tag) && tag[0] === '%opt') return v == null ? v : _bv_text_map(v, tag[1], f);
+  if (Array.isArray(tag) && tag[0] === '%or') return typeof v === 'string' && tag.includes('Text') ? f(v) : v;
   if (Array.isArray(tag)) {
     if (typeof tag[0] === 'string' && tag[0].startsWith('%')) return v;
     return Array.isArray(v) ? v.map((x, i) => _bv_text_map(x, tag[i], f)) : v;
@@ -94,11 +98,11 @@ export function _bv_from_wire(tag, payload, _bv_types) {
   // A trailing plain object holds the named values of a type that has them.
   const named = decl.pos < decl.fields.length && last != null && typeof last === 'object' && !Array.isArray(last) ? last : null;
   const positional = named ? payload.slice(0, -1) : payload;
-  positional.slice(0, decl.pos).forEach((x, i) => { out[decl.fields[i]] = x; });
+  // A field's Text arrives escaped: plain by its type (\`tys\`).
+  const field = (x, i) => _bv_text_map(x, decl.tys?.[i], _bv_text_unesc);
+  positional.slice(0, decl.pos).forEach((x, i) => { out[decl.fields[i]] = field(x, i); });
   if (named) {
-    for (const f of decl.fields.slice(decl.pos)) {
-      if (f in named) out[f] = named[f];
-    }
+    decl.fields.forEach((f, i) => { if (i >= decl.pos && f in named) out[f] = field(named[f], i); });
   }
   return out;
 }
