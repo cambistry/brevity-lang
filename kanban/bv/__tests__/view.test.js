@@ -485,6 +485,30 @@ describe('the board\'s view', () => {
     expect(readFileSync(join(lists, 'exterminate'), 'utf8')).toBe('fault-model-tickets-bv-for-edit-as-ticketfile-got-text\n');
   });
 
+  it('a card dropped from Review into reJected asks why; enter adds the reason to its ticket, dated', async () => {
+    const d = new Date();
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    writeFileSync(join(root, 'kanban', 'columns'), 'inbox   Inbox\ntodo    To Do\ndone    Done\nreview  Review\nrejected  reJected\n');
+    writeFileSync(join(tickets, 'zeta.md'), '# Zeta\n\nDone, it says.\n');
+    writeFileSync(join(lists, 'review'), 'zeta\n');
+    // Jumping to Review until the new list's card shows there.
+    for (let i = 0; i < 50; i++) {
+      await key('j');
+      if ((await key('r'))[0].includes('Review 1')) break;
+      await key('\x1b');
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    await key('\r');
+    await key(' ');
+    await key('j');
+    await key('j');
+    expect((await key(' '))[8]).toBe('Rejected because: █                                                    enter add  esc skip');
+    for (const k of 'no tests') await key(k);
+    expect((await key('\r'))[8]).toBe('rejected zeta: reason added');
+    expect(readFileSync(join(tickets, 'zeta.md'), 'utf8')).toBe(`# Zeta\n\nDone, it says.\n\n## Rejected ${today}\n\nno tests\n`);
+    expect(readFileSync(join(lists, 'rejected'), 'utf8')).toBe('zeta\n');
+  });
+
   it('q leaves, a carried card put back first: the terminal given back, the process ended', async () => {
     const inbox = readFileSync(join(lists, 'inbox'), 'utf8');
     await key(' ');

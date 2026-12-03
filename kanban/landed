@@ -501,3 +501,4 @@ fix-bv-lists-change-count-test-is-flaky
 an-object-is-unpacked-by-its-shape-or-ty
 the-board-files-a-ticket-from-a-fault
 the-bv-board-takes-board-mjs-s-keys
+the-bv-board-asks-why-a-card-is-rejected

@@ -274,6 +274,16 @@ slug, or "" when it was filed before.
   slug
 }
 
+------------------------------------------------------------------------
+A ticket rejected from Review says why: a dated `## Rejected` section
+with the reason, appended (notes/rejection-comments-2026-12-02.md).
+------------------------------------------------------------------------
+@reject! = (slug Text, date Text, reason Text) -> {
+  b Text = tickets[fileOf(slug)].body
+  ended = if b == "" or Text.ends_with(b, "\n") { b } else { "#{b}\n" }
+  tickets[fileOf(slug)].body <- "#{ended}\n## Rejected #{date}\n\n#{Text.trim(reason)}\n"
+}
+
 @body = (slug Text) -> {
   b = tickets[fileOf(slug)].body
   return b
