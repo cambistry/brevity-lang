@@ -578,13 +578,6 @@ grab! = {
 }
 
 ----
-The board's lists hold a card in a column, at a row of it.
-----
-place! = (card Text, to Text, at Integer) -> {
-  Board.place!(card, to, at)
-}
-
-----
 The carried card where it is: its column's list holds it at that row. The unfiled column has
 no list, so a card dropped back there is left as it was.
 ----
@@ -595,7 +588,7 @@ drop! = {
   at Integer = List.index_of(all, card)
   grabbed <- ""
   picking <- false
-  if to != "(unfiled)" { place!(card, to, at) }
+  if to != "(unfiled)" { Board.place!(card, to, at) }
   claimByMove!(card, grabFrom, to)
   refresh!()
   focus!(card)

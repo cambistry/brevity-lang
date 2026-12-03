@@ -21,7 +21,11 @@ const onDisk = (status) => fs.readFileSync(path.join(lists, status), 'utf8').tri
 const text = (slug) => fs.readFileSync(path.join(tickets, `${slug}.md`), 'utf8');
 const keys = (...ks) => ks.forEach(k => board.onKey(k));
 const settled = () => board.enqueue(() => {});
-const today = () => new Date().toISOString().slice(0, 10);
+// The local date, as the board writes it (board.mjs's today), not UTC's.
+const today = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
 
 beforeEach(async () => {
   root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'board-reject-')));

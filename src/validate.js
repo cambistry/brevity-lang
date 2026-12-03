@@ -4493,7 +4493,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
         if (dep) checkRemoteSendAssignable(dep, remotesParsed);
       }
     }
-    if (s.type === 'ImplicitReturn') {
+    if (s.type === 'ImplicitReturn' && !UNUSED_TAILS.has(body)) {
       const dep = asDepCall(s.expr);
       if (dep) checkRemoteSendAssignable(dep, remotesParsed);
     }
@@ -4537,6 +4537,11 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
   }
 }
 
+// The branch bodies of an `if` nothing takes the value of: an `if` standing as a statement,
+// or one ending such a branch. Each one's last line is no value, so nothing uses its result
+// (src/unused_values.js decides the same for warnings).
+const UNUSED_TAILS = new WeakSet();
+
 // The statement lists nested in a body, outermost first: an `if`'s branch bodies
 // and a loop's body, not those inside a function (it's validated with its own scope).
 function nestedBlocks(body) {
@@ -4552,7 +4557,24 @@ function nestedBlocks(body) {
     }
     for (const k in n) if (k !== 'loc' && n[k] && typeof n[k] === 'object') walk(n[k]);
   };
-  walk(body);
+  // An `if` whose value is unused, and the `else if`s of its chain: its branches' tails are too.
+  const unusedIf = (ifExpr) => {
+    for (let b = ifExpr; b; b = b.else?.type === 'IfExpr' ? b.else : null) {
+      walk(b.cond);
+      for (const branch of [b.then, b.else?.type === 'IfExpr' ? null : b.else]) {
+        if (Array.isArray(branch?.body)) UNUSED_TAILS.add(branch.body);
+        walk(branch);
+      }
+    }
+  };
+  if (Array.isArray(body)) {
+    body.forEach((st, i) => {
+      const ifExpr = (st?.type === 'ExprStatement' || st?.type === 'ImplicitReturn') && st.expr?.type === 'IfExpr' && !st.expr.boolOp ? st.expr : null;
+      const tail = st?.type === 'ImplicitReturn' && i === body.length - 1 && !UNUSED_TAILS.has(body);
+      if (ifExpr && !tail) unusedIf(ifExpr);
+      else walk(st);
+    });
+  } else walk(body);
   return blocks;
 }
 
@@ -5375,7 +5397,8 @@ function checkRemoteSendAssignable(expr, remotesParsed) {
     throw new Error(`Cannot use the result of '${actorName}.${expr.method}()' — '${actorName}' has no declared interface.`);
   }
   const sigs = parsed[expr.method];
-  if (sigs && sigs.every(s => s.returns === null)) {
+  // A send that replies self (`re: [":*"]`) gives its receiver: its result can be used.
+  if (sigs && sigs.every(s => s.returns === null && !s.returnsSelf)) {
     throw new Error(`Cannot use the result of '${actorName}.${expr.method}()' — it is declared as silent (return .).`);
   }
 }
