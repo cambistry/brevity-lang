@@ -1,4 +1,3 @@
-fix-bv-board-shows-a-column-for-an-empty-unnamed-list
 fix-an-untyped-local-loses-its-inferred-type
 fix-opre-dir-s-watcher-test-is-flaky
 fix-a-bare-zero-arity-call-is-not-a-call-in-some-places
