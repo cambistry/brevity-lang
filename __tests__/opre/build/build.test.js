@@ -1,8 +1,9 @@
 import { jest } from '@jest/globals';
-import { existsSync, rmSync } from 'fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
+import { tmpdir } from 'os';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
-import { appOf, build, resolveActor } from '../../../opre/host.mjs';
+import { appOf, build, buildPathOf, resolveActor } from '../../../opre/host.mjs';
 
 // `opre build <actor>`: an app is the actor a path names, a file or a folder's `__main__.bv`,
 // and its folder; its root builds to a hidden folder there, one folder per source file.
@@ -38,6 +39,81 @@ describe('opre build — warnings', () => {
     expect(written).toEqual([
       "warning: '@add_child!' returns a Node that isn't its receiver, so a chain on it acts on the one it returns: return self, or give it a name that says it returns another (as 'new_child!' would) (__main__.bv:5)\n",
     ]);
+  });
+
+  it('a reused build reports the warnings its compile gave', async () => {
+    rmSync(join(root, 'warns', '.opre-build'), { recursive: true, force: true });
+    const written = [];
+    const spy = jest.spyOn(process.stderr, 'write').mockImplementation((text) => { written.push(String(text)); return true; });
+    try {
+      await build(appOf('warns', { root }));
+      const { compiled, warnings } = await build(appOf('warns', { root }));
+      expect(compiled).toEqual([]);
+      expect(warnings).toEqual([expect.objectContaining({ line: 5 })]);
+    } finally { spy.mockRestore(); }
+    expect(written).toHaveLength(2);
+    expect(written[1]).toBe(written[0]);
+  });
+});
+
+// A build is reused while what it was built from is unchanged: its source, the interfaces of
+// the actors it uses, and the compiler. Each test builds a copy of `reuse` (a root that uses
+// `./part`), so it can change one.
+describe('opre build — reuse', () => {
+  let dir;
+  const fresh = () => {
+    dir = mkdtempSync(join(tmpdir(), 'opre-reuse-'));
+    cpSync(join(root, 'reuse'), dir, { recursive: true });
+    rmSync(join(dir, '.opre-build'), { recursive: true, force: true });
+    return appOf('.', { root: dir });
+  };
+  const edit = (name, from, to) => {
+    const file = join(dir, name);
+    writeFileSync(file, readFileSync(file, 'utf8').replace(from, to));
+  };
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  it('a second build compiles nothing', async () => {
+    const app = fresh();
+    expect((await build(app)).compiled).toEqual([join(dir, 'part.bv'), join(dir, '__main__.bv')]);
+    const again = await build(app);
+    expect(again.compiled).toEqual([]);
+    expect(again.out).toBe(buildPathOf(app, app.main));
+    expect(again.deps).toEqual([{ path: './part', file: join(dir, 'part.bv'), out: buildPathOf(app, join(dir, 'part.bv')) }]);
+  });
+
+  it('a changed source rebuilds that file', async () => {
+    const app = fresh();
+    await build(app);
+    edit('__main__.bv', 'v Integer = Part.double(n)', 'v Integer = Part.double(n + 1)');
+    expect((await build(app)).compiled).toEqual([join(dir, '__main__.bv')]);
+  });
+
+  it("a used actor's changed body leaves its users' builds", async () => {
+    const app = fresh();
+    await build(app);
+    edit('part.bv', 'n * 2', 'n + n');
+    expect((await build(app)).compiled).toEqual([join(dir, 'part.bv')]);
+  });
+
+  it("a used actor's changed interface rebuilds its users", async () => {
+    const app = fresh();
+    await build(app);
+    edit('part.bv', '@double = (n Integer) -> n * 2', '@double = (n Integer) -> n * 2\n\n@half = (n Integer) -> n / 2');
+    expect((await build(app)).compiled).toEqual([join(dir, 'part.bv'), join(dir, '__main__.bv')]);
+  });
+
+  it('another compiler rebuilds every file', async () => {
+    const app = fresh();
+    await build(app);
+    expect((await build(app, { compiler: 'another' })).compiled).toEqual([join(dir, 'part.bv'), join(dir, '__main__.bv')]);
+  });
+
+  it('a build that is gone is built again', async () => {
+    const app = fresh();
+    await build(app);
+    rmSync(buildPathOf(app, app.main));
+    expect((await build(app)).compiled).toEqual([join(dir, '__main__.bv')]);
   });
 });
 

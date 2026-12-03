@@ -15,9 +15,9 @@
 // Integer is a BigInt.
 import { readFileSync, readdirSync, statSync, existsSync, mkdirSync, writeFileSync, appendFileSync } from 'fs';
 import { dirname, basename, extname, join, relative, resolve, sep } from 'path';
-import { pathToFileURL } from 'url';
+import { fileURLToPath, pathToFileURL } from 'url';
 import { spawnSync } from 'child_process';
-import { extract, compile } from '../index.js';
+import { createHash } from 'crypto';
 import { _opre_split as split, _opre_join as join_ } from '../src/codegen/opre_tokens.js';
 import { document as FILE_DOCUMENT, createFiles } from './file.mjs';
 import { document as DIR_DOCUMENT, createDirs } from './dir.mjs';
@@ -121,29 +121,64 @@ async function loadModule(file) {
 }
 
 // Where a source's build goes: a hidden folder beside the app's root, one folder per
-// source file, a dependency's path mirrored.
+// source file, a dependency's path mirrored. Beside it, `build.json`: what it was built from.
 export function buildPathOf(app, file) {
   return join(app.dir, BUILD_DIR, `${relative(app.dir, file)}.build`, 'build.mjs');
 }
 
+// The compiler, loaded only when a file is compiled: a launch that reuses every build doesn't.
+let compiler = null;
+const loadCompiler = async () => (compiler ??= await import('../index.js'));
+
+// The compiler's own hash: its sources (\`src/\`, the js runtime among them) and \`index.js\`.
+// Any change to it rebuilds every file. Hashing them takes a few ms, loading them far more.
+const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
+let compilerHashed = null;
+export function compilerHash() {
+  if (compilerHashed) return compilerHashed;
+  const files = [join(REPO, 'index.js')];
+  const walk = (dir) => {
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      const p = join(dir, e.name);
+      if (e.isDirectory()) walk(p); else files.push(p);
+    }
+  };
+  walk(join(REPO, 'src'));
+  const h = createHash('sha256');
+  for (const f of files.sort()) h.update(`${relative(REPO, f)}\0`).update(readFileSync(f)).update('\0');
+  return (compilerHashed = h.digest('hex'));
+}
+
+const hashOf = (text) => createHash('sha256').update(text).digest('hex');
+const readRecord = (file) => { try { return JSON.parse(readFileSync(file, 'utf8')); } catch { return null; } };
+
 // Builds the app's root to js, with each actor it uses resolved: a `.mjs` actor's
 // document is the dependency's type; a `.bv` actor is built as the root is, and its interface
 // is. Returns the root's build and every actor it uses, near or far, each once, an actor
-// before the ones that use it.
-export async function build(app) {
+// before the ones that use it; `compiled`, the files this build compiled. A file whose
+// source, compiler and the interfaces it uses are those of its last build reuses that build.
+// `compiler`: the compiler's hash (\`compilerHash()\`, or a test's stand-in).
+export async function build(app, { compiler = compilerHash() } = {}) {
   const deps = [];
-  const root = await buildFile(app, app.main, new Map(), deps, []);
-  return { ...root, deps };
+  const compiled = [];
+  const root = await buildFile(app, app.main, new Map(), deps, [], { compiler, compiled });
+  return { ...root, deps, compiled };
 }
 
 // One `.bv` file built to js: its build, after each `.bv` it uses (`built`, by file), each
 // actor it uses added to `deps`. `using`: the files whose builds wait on this one.
-async function buildFile(app, file, built, deps, using) {
+async function buildFile(app, file, built, deps, using, run) {
   if (built.has(file)) return built.get(file);
   if (using.includes(file)) throw new Error(`'${relative(app.dir, file)}' uses itself: ${[...using, file].map(f => relative(app.dir, f)).join(' uses ')}`);
   targetOf(app, file);
   const source = readFileSync(file, 'utf8');
-  const uses = extract(source).ast.dependencies || [];
+  const out = buildPathOf(app, file);
+  const recordFile = join(dirname(out), 'build.json');
+  const sourceHash = hashOf(source);
+  // Its uses are its source's: with the same source, the last build's list stands.
+  const last = readRecord(recordFile);
+  const sameSource = last && last.source === sourceHash && last.compiler === run.compiler && existsSync(out);
+  const uses = sameSource ? last.uses : (await loadCompiler()).extract(source).ast.dependencies.map(d => ({ path: d.path, interface: !!d.interface }));
   const remotes = [];
   for (const d of uses) {
     if (d.path && Object.hasOwn(HOST_SERVICES, d.path)) {
@@ -154,20 +189,30 @@ async function buildFile(app, file, built, deps, using) {
     const dep = resolveActor(d.path, { from: dirname(file), appRoot: app.dir });
     let service;
     if (extname(dep) === '.mjs') service = (await loadModule(dep)).document;
-    else service = (await buildFile(app, dep, built, deps, [...using, file])).service;
+    else service = (await buildFile(app, dep, built, deps, [...using, file], run)).service;
     if (!d.interface) remotes.push({ path: d.path, service });
     if (!deps.some(x => x.file === dep)) deps.push({ path: d.path, file: dep, ...(extname(dep) === '.bv' ? { out: built.get(dep).out } : {}) });
   }
-  const { ast, interface: iface } = extract(source, { remotes });
-  const warnings = [];
   const fileName = addressOf(app, file);
-  const code = compile(ast, { target: 'js', remotes, fileName, warnings });
-  const out = buildPathOf(app, file);
-  mkdirSync(dirname(out), { recursive: true });
-  writeFileSync(out, code);
-  // What compiled but is likely a mistake. A warning never fails the build.
+  // What its build is made from: its source, the compiler, its address and the interfaces it uses.
+  const key = hashOf(wire([sourceHash, run.compiler, fileName, remotes]));
+  let warnings, service;
+  if (sameSource && last.key === key) {
+    ({ warnings, service } = last);
+  } else {
+    const { extract, compile } = await loadCompiler();
+    const { ast, interface: iface } = extract(source, { remotes });
+    warnings = [];
+    const code = compile(ast, { target: 'js', remotes, fileName, warnings });
+    service = iface?.service;
+    mkdirSync(dirname(out), { recursive: true });
+    writeFileSync(out, code);
+    writeFileSync(recordFile, wire({ source: sourceHash, compiler: run.compiler, key, uses, warnings, service }));
+    run.compiled.push(file);
+  }
+  // What compiled but is likely a mistake, each time it's built or reused. A warning never fails the build.
   for (const w of warnings) process.stderr.write(`warning: ${w.message} (${relative(app.dir, file)}${w.line === undefined ? '' : `:${w.line}`})\n`);
-  const result = { file, out, warnings, service: iface?.service };
+  const result = { file, out, warnings, service };
   built.set(file, result);
   return result;
 }

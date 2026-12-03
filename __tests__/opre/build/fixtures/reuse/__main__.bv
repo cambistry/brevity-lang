@@ -1,0 +1,6 @@
+use Part = "./part"
+
+@twice = (n Integer) -> {
+  v Integer = Part.double(n)
+  return v
+}
