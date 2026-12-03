@@ -1,2 +1,4 @@
+fix-bv-board-syncs-differently-from-board-mjs
+fix-bv-board-s-ticket-data-differs-from-board-mjs
 an-actor-in-an-untyped-file-binding-is-sent-tagged-text
 a-nullable-value-bound-to-a-non-null-type-is-unchecked
