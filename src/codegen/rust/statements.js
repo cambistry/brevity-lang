@@ -329,7 +329,7 @@ function handleTypedAssign_ActorFnCall(s, typeEnv, fnDefs, I, lines, fns) {
         if (cp && cp.kind === 'method') {
           const fargs = expr.args.filter(a => a.type !== 'NamedArgsBag');
           const argVals = fargs.map(a => forceJsonWrap(genExprResolvingFunctions(a)));
-          return `self.${cp.name}_fn(&BvObject { positional: vec![${argVals.join(', ')}], named: Map::new() }).one()`;
+          return `self.${cp.name}_fn(&BvObject { positional: vec![${argVals.join(', ')}], named: BvNamed::new() }).one()`;
         }
       }
       return genRustExpr(expr, fnTypeEnv);
@@ -373,7 +373,7 @@ function handleTypedAssign_ActorFnCall(s, typeEnv, fnDefs, I, lines, fns) {
             const innerArgs = bs.value.args.filter(a => a.type !== 'NamedArgsBag');
             const argVals = innerArgs.map(a => forceJsonWrap(genRustExpr(a, fnTypeEnv)));
             const rtype = bs.type === 'TypedAssign' ? bs.typeNameEnc : null;
-            const fnCall = `self.${cp.name}_fn(&BvObject { positional: vec![${argVals.join(', ')}], named: Map::new() }).one()`;
+            const fnCall = `self.${cp.name}_fn(&BvObject { positional: vec![${argVals.join(', ')}], named: BvNamed::new() }).one()`;
             blockLines.push(`${I}    let ${rustIdent(bs.name)}: ${rtype ? rustType(rtype) : 'Value'} = ${rtype ? convertFromValue(fnCall, rtype) : fnCall};`);
           }
           continue;
@@ -695,7 +695,7 @@ function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines) {
                 return forceJsonWrap(toJsonValue(raw, t));
               });
               const rtype = bs.type === 'TypedAssign' ? bs.typeNameEnc : null;
-              const fnCall = `self.${cp.name}_fn(&BvObject { positional: vec![${argVals.join(', ')}], named: Map::new() }).one()`;
+              const fnCall = `self.${cp.name}_fn(&BvObject { positional: vec![${argVals.join(', ')}], named: BvNamed::new() }).one()`;
               if (rtype) {
                 blockLines.push(`${I}    let ${rustIdent(bs.name)}: ${rustType(rtype)} = ${convertFromValue(fnCall, rtype)};`);
               } else {
@@ -1301,7 +1301,7 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
             blockLines.push(`${I}    ${genRustFnReturn(fnReturnNode.fields, typeEnv)}`);
           } else if (fnImplRet) {
             const valExpr = genRustExpr(fnImplRet.expr, typeEnv);
-            blockLines.push(`${I}    BvObject { positional: vec![json!(${valExpr})], named: Map::new() }`);
+            blockLines.push(`${I}    BvObject { positional: vec![json!(${valExpr})], named: BvNamed::new() }`);
           }
           lines.push(`${I}let ${tempName} = {\n${blockLines.join('\n')}\n${I}};`);
           for (const item of s.pattern) {

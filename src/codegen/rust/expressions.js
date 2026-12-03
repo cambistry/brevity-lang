@@ -668,11 +668,11 @@ function genRustExprBody(expr, typeEnv, eCtx) {
         const raw = genRustExpr(a.expr, typeEnv, eCtx);
         const t = a.typeEnc || (a.expr?.type === 'Identifier' && typeEnv ? typeEnv.get(a.expr.name) : null) || inferLiteralType(a.expr);
         const val = toJsonValue(raw, t);
-        return `m.insert(${JSON.stringify(a.key)}.to_string(), ${val});`;
+        return `m.insert(${JSON.stringify(a.key)}, ${val});`;
       }).join(' ');
-      namedBlock = `{ let mut m = Map::new(); ${inserts} m }`;
+      namedBlock = `{ let mut m = BvNamed::new(); ${inserts} m }`;
     } else {
-      namedBlock = 'Map::new()';
+      namedBlock = 'BvNamed::new()';
     }
     return `BvObject { positional: vec![${posVals}], named: ${namedBlock} }`;
   }
@@ -1414,7 +1414,7 @@ ${subRegLines.join('\n')}
       });
       value = expr.byKey ? toJsonValue(genRustExpr(tail, env, eCtx), inferType(tail, env)) : genRustCondition(tail, env);
     } else {
-      const call = `self.${rustIdent(expr.fn.name)}_fn(&BvObject { positional: vec![${names.map(n => `${n}.clone()`).join(', ')}], named: Map::new() }).one()`;
+      const call = `self.${rustIdent(expr.fn.name)}_fn(&BvObject { positional: vec![${names.map(n => `${n}.clone()`).join(', ')}], named: BvNamed::new() }).one()`;
       value = expr.byKey ? call : `{ let _r = ${call}; _r != Value::Null && _r != json!(false) }`;
     }
     if (expr.byKey) {
@@ -1483,7 +1483,7 @@ ${subRegLines.join('\n')}
     // Handle FnRef (actor function) — call the fn method for each element
     if (fn.type === 'FnRef' && G.ctx.actorFnNames.has(fn.name)) {
       const fnName = rustIdent(fn.name);
-      return `{ let mut _result = Vec::new(); if let Some(_arr) = ${coll}.as_array() { for _el in _arr { let _s = BvObject { positional: vec![_el.clone()], named: Map::new() }; _result.push(self.${fnName}_fn(&_s).one()); } } Value::Array(_result) }`;
+      return `{ let mut _result = Vec::new(); if let Some(_arr) = ${coll}.as_array() { for _el in _arr { let _s = BvObject { positional: vec![_el.clone()], named: BvNamed::new() }; _result.push(self.${fnName}_fn(&_s).one()); } } Value::Array(_result) }`;
     }
     // Resolve FnRef to actual function node via eCtx.fnDefs
     if (fn.type === 'FnRef' && eCtx?.fnDefs) {
@@ -1558,9 +1558,9 @@ ${subRegLines.join('\n')}
       const fnName = rustIdent(fn.name);
       if (expr.initial) {
         const initVal = forceJsonWrap(init);
-        return `{ let mut _acc: Value = ${initVal}; if let Some(_arr) = ${coll}.as_array() { for _el in _arr { let _s = BvObject { positional: vec![_acc.clone(), _el.clone()], named: Map::new() }; _acc = self.${fnName}_fn(&_s).one(); } } _acc }`;
+        return `{ let mut _acc: Value = ${initVal}; if let Some(_arr) = ${coll}.as_array() { for _el in _arr { let _s = BvObject { positional: vec![_acc.clone(), _el.clone()], named: BvNamed::new() }; _acc = self.${fnName}_fn(&_s).one(); } } _acc }`;
       } else {
-        return `{ let _cv = ${coll}; if let Some(_arr) = _cv.as_array() { if _arr.is_empty() { Value::Null } else { let mut _acc = _arr[0].clone(); for _el in &_arr[1..] { let _s = BvObject { positional: vec![_acc.clone(), _el.clone()], named: Map::new() }; _acc = self.${fnName}_fn(&_s).one(); } _acc } } else { Value::Null } }`;
+        return `{ let _cv = ${coll}; if let Some(_arr) = _cv.as_array() { if _arr.is_empty() { Value::Null } else { let mut _acc = _arr[0].clone(); for _el in &_arr[1..] { let _s = BvObject { positional: vec![_acc.clone(), _el.clone()], named: BvNamed::new() }; _acc = self.${fnName}_fn(&_s).one(); } _acc } } else { Value::Null } }`;
       }
     }
     // Resolve FnRef to actual function node via eCtx.fnDefs
@@ -2084,11 +2084,11 @@ function genRustFnReturn(fields, typeEnv) {
         val = forceJsonWrap(toJsonValue(genRustExpr(f.value, typeEnv), f.typeEnc ?? inferType(f.value, typeEnv)));
         key = f.key;
       }
-      return `m.insert(${JSON.stringify(key)}.to_string(), ${val});`;
+      return `m.insert(${JSON.stringify(key)}, ${val});`;
     }).join(' ');
-    namedBlock = `{ let mut m = Map::new(); ${inserts} m }`;
+    namedBlock = `{ let mut m = BvNamed::new(); ${inserts} m }`;
   } else {
-    namedBlock = 'Map::new()';
+    namedBlock = 'BvNamed::new()';
   }
   return `BvObject { positional: vec![${posVals}], named: ${namedBlock} }`;
 }

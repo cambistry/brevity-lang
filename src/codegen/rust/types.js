@@ -152,7 +152,44 @@ const RUST_OBJECT_PREAMBLE = `#[allow(dead_code)]
 #[derive(Clone)]
 struct BvObject {
     positional: Vec<Value>,
-    named: Map<String, Value>,
+    named: BvNamed,
+}
+
+// An Object's named fields: pairs sorted by name, the names unique (notes/object-model-2026-12-02.md).
+// A name written in the source is borrowed, not copied.
+type BvName = std::borrow::Cow<'static, str>;
+#[allow(dead_code)]
+#[derive(Clone, Default)]
+struct BvNamed(Vec<(BvName, Value)>);
+#[allow(dead_code)]
+impl BvNamed {
+    fn new() -> Self { BvNamed(Vec::new()) }
+    fn find(&self, k: &str) -> Result<usize, usize> { self.0.binary_search_by(|(n, _)| n.as_ref().cmp(k)) }
+    fn get(&self, k: &str) -> Option<&Value> { self.find(k).ok().map(|i| &self.0[i].1) }
+    fn contains_key(&self, k: &str) -> bool { self.find(k).is_ok() }
+    fn insert(&mut self, k: impl Into<BvName>, v: Value) {
+        let k = k.into();
+        match self.find(&k) { Ok(i) => self.0[i].1 = v, Err(i) => self.0.insert(i, (k, v)) }
+    }
+    fn len(&self) -> usize { self.0.len() }
+    fn is_empty(&self) -> bool { self.0.is_empty() }
+    fn iter(&self) -> impl Iterator<Item = (&str, &Value)> { self.0.iter().map(|(k, v)| (k.as_ref(), v)) }
+    // The wire's form: a JSON object.
+    fn to_map(&self) -> Map<String, Value> { self.0.iter().map(|(k, v)| (k.to_string(), v.clone())).collect() }
+    // A JSON object's fields; anything else has none.
+    fn of(v: Option<&Value>) -> Self { v.and_then(|v| v.as_object()).map(|m| m.iter().map(|(k, v)| (k.clone(), v.clone())).collect()).unwrap_or_default() }
+}
+impl FromIterator<(String, Value)> for BvNamed {
+    fn from_iter<I: IntoIterator<Item = (String, Value)>>(it: I) -> Self {
+        let mut out = BvNamed::new();
+        for (k, v) in it { out.insert(k, v); }
+        out
+    }
+}
+impl IntoIterator for BvNamed {
+    type Item = (BvName, Value);
+    type IntoIter = std::vec::IntoIter<(BvName, Value)>;
+    fn into_iter(self) -> Self::IntoIter { self.0.into_iter() }
 }
 
 // An Object held as one, or as the Value it came as.
@@ -210,7 +247,7 @@ fn bv_object_has<O: BvObjectLike>(o: &O, k: &Value) -> bool {
 #[allow(dead_code)]
 impl BvObject {
     fn empty() -> Self {
-        BvObject { positional: vec![], named: Map::new() }
+        BvObject { positional: vec![], named: BvNamed::new() }
     }
     // Objects as one: their positionals in order, their named fields together. A name two of
     // them give is an error.
@@ -235,13 +272,13 @@ impl BvObject {
     fn args(payload: &Value, ty: Option<&Value>, named: bool) -> Self {
         let arr = match payload.as_array() { Some(a) => a, None => return BvObject::pack(payload) };
         match ty {
-            Some(Value::Object(_)) => BvObject { positional: vec![], named: arr.first().and_then(|v| v.as_object()).cloned().unwrap_or_default() },
+            Some(Value::Object(_)) => BvObject { positional: vec![], named: BvNamed::of(arr.first()) },
             Some(Value::Array(ts)) => {
                 let ends_named = ts.last().map(|t| t.is_object()).unwrap_or(false);
                 if ends_named && arr.len() == ts.len() {
-                    BvObject { positional: arr[..arr.len() - 1].to_vec(), named: arr.last().and_then(|v| v.as_object()).cloned().unwrap_or_default() }
+                    BvObject { positional: arr[..arr.len() - 1].to_vec(), named: BvNamed::of(arr.last()) }
                 } else {
-                    BvObject { positional: arr.clone(), named: Map::new() }
+                    BvObject { positional: arr.clone(), named: BvNamed::new() }
                 }
             }
             _ => BvObject::shaped(payload, named),
@@ -257,7 +294,7 @@ impl BvObject {
     fn shaped(payload: &Value, named: bool) -> Self {
         match payload.as_array() {
             Some(arr) if named && !arr.is_empty() && arr[arr.len() - 1].is_object() =>
-                BvObject { positional: arr[..arr.len() - 1].to_vec(), named: arr[arr.len() - 1].as_object().cloned().unwrap_or_default() },
+                BvObject { positional: arr[..arr.len() - 1].to_vec(), named: BvNamed::of(arr.last()) },
             _ => BvObject::pack(payload),
         }
     }
@@ -270,10 +307,10 @@ impl BvObject {
                 return BvObject::empty();
             }
             // Untagged values are positional: nothing is read from them (notes/object-model-2026-12-02.md).
-            return BvObject { positional: arr.clone(), named: Map::new() };
+            return BvObject { positional: arr.clone(), named: BvNamed::new() };
         }
         if let Some(obj) = payload.as_object() {
-            return BvObject { positional: vec![], named: obj.clone() };
+            return BvObject { positional: vec![], named: BvNamed::of(Some(payload)) };
         }
         BvObject::empty()
     }
@@ -282,12 +319,12 @@ impl BvObject {
         let has_named = !self.named.is_empty();
         if has_pos && has_named {
             let mut arr = self.positional.clone();
-            arr.push(Value::Object(self.named.clone()));
+            arr.push(Value::Object(self.named.to_map()));
             Value::Array(arr)
         } else if has_pos {
             Value::Array(self.positional.clone())
         } else if has_named {
-            Value::Object(self.named.clone())
+            Value::Object(self.named.to_map())
         } else {
             // An empty Object's wire form is \`[]\`; \`{}\` and \`[{}]\` are read as the same.
             Value::Array(vec![])
@@ -637,7 +674,7 @@ fn bv_values_ty(re: &Value, named: bool) -> Option<Value> {
     let o = BvObject::shaped(re, named);
     if o.positional.is_empty() && o.named.is_empty() { return None; }
     let mut tags: Vec<Value> = o.positional.iter().map(|v| bv_ty_of(v, &[])).collect();
-    if !o.named.is_empty() { tags.push(Value::Object(o.named.iter().map(|(k, v)| (k.clone(), bv_ty_of(v, &[]))).collect())); }
+    if !o.named.is_empty() { tags.push(Value::Object(o.named.iter().map(|(k, v)| (k.to_string(), bv_ty_of(v, &[]))).collect())); }
     Some(Value::Array(tags))
 }
 #[allow(dead_code)]
