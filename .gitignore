@@ -1,5 +1,5 @@
-# Dependencies
-node_modules/
+# Dependencies (no trailing slash: a ticket's worktree links it, and a symlink is a file)
+node_modules
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
@@ -49,7 +49,8 @@ temp/
 rust/target/
 rust/src/main.rs
 rust/w*/
-rust/cache/
+# No trailing slash: a ticket's worktree links it, and a symlink is a file.
+rust/cache
 
 # Erlang build artifacts
 erlang/*.erl
