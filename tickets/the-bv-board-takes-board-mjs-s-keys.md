@@ -21,12 +21,3 @@ Want: B's keys and hints, exactly; `kanban/README.md`'s Board section is the ref
 
 Decided (the user, 2026-12-02): the vim keys (`h j k l g G`) go, though the bv board is now
 the live one.
-
-## Blocked
-
-Done and green on `t/the-bv-board-takes-board-mjs-s-keys` (view tests 29, board suite 192): `j`
-jump (`Jump to:` line), `{ }` and `[ ]`, `j`/`f`/`q` while carrying, the vim keys gone, B's hint
-lines. It can't land: the main checkout holds uncommitted edits to every `kanban/bv` file (a sweep
-dropping local type annotations that inference covers), overlapping `kanban/bv/__main__.bv`. Once
-that sweep is committed: rebase onto main (resolve `__main__.bv` in the sweep's style), board
-suite, land with `--test "npm run test:board"`.
