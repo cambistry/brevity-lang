@@ -22,3 +22,11 @@ later one wins. Default if the user doesn't decide: an error.
 
 Done when: a test sends an Object built in reverse name order and gets it back sorted on js,
 erlang and rust; the duplicate cases are tested; the full suite is green.
+
+## Decision (default, 2026-12-02)
+
+A spread that repeats a name is an error (the ticket's default; the user hasn't decided). Only a
+reply can spread today, and a reply's spread drops the fields beside it on every target, so the
+runtime case moves to `a-reply-s-spread-keeps-the-fields-beside-it`, which carries this default.
+This ticket: names sorted on every target, and a name written twice in a construction or a reply
+is a compile error.
