@@ -1,29 +1,13 @@
 // A Brevity type as an Opre type: the encoding of
-// notes/opre-type-encoding-2026-11-21.md ("Types", "Addresses").
-//
-//   "Integer"                           a type the service's parent defines
-//   ":Point"                            the file's own type
-//   "./svc:Point"                      a type reached through another service
-//   ":T"                                an instance of the file's class `T`: a class's
-//                                       address is its instances' type (which an
-//                                       address names, a class or a type, is what it is)
-//   [["Integer"], { "%t": "List" }]     a generic: its parameters, then a `%t` entry
-//                                       (named parameters in it); a nested list is
-//                                       "any number of"
-//   { "%opt": T }                       optional
-//   { "%or": [A, B] }                   a union; `null` is JSON null
-//   { "%fn": [signature] }              a function: `args`, `re`, `writes`, as an op's
-//   ":*"                                self's class: a reply that is the receiver itself
-//
-// An entry list (params, a reply, a type's fields) is written as `ty` writes it:
-// positional entries are items, named entries sit in one object, after them.
-// An anonymous shape `(Text, n: Integer)` is an `Object` with those parameters.
+// notes/opre-type-encoding-2026-11-21.md ("Types", "Addresses"), whose forms
+// src/type_enc.js builds and reads.
 //
 // A cell (`*T`, `&T`) encodes as its type, `T`. An interface `{ … }` and a
 // constructor profile `*(p) -> { … }` claim a dependency's shape, after `as`; neither
 // is a type that encodes.
 
 import { renderType } from './type_tree.js';
+import { unionOf, optionalOf, fnOf, genericOf } from './type_enc.js';
 import { _opre_quote as quote } from './codegen/opre_tokens.js';
 
 // A self-return's type: self's class, `:*`, as on the wire (notes/class-of-and-self-return-2026-11-23.md).
@@ -102,14 +86,14 @@ export function encodeType(node, scope = NO_SCOPE) {
   switch (node.k) {
     case 'name': return scope.resolve(node.path);
     case 'null': return null;
-    case 'union': return { '%or': node.members.map(m => encodeType(m, scope)) };
+    case 'union': return unionOf(node.members.map(m => encodeType(m, scope)));
     case 'of': {
       const enc = encodeType(node.arg, scope);
       // A List holds any number of its element.
-      return [node.container === 'List' ? [enc] : enc, { '%t': scope.resolve([node.container], { asClass: true }) }];
+      return genericOf(scope.resolve([node.container], { asClass: true }), [node.container === 'List' ? [enc] : enc]);
     }
-    case 'shape': return tagged(encodeEntries(node.fields, scope), 'Object');
-    case 'fn': return { '%fn': [fnSignature(node, scope)] };
+    case 'shape': return genericOf('Object', encodeEntries(node.fields, scope));
+    case 'fn': return fnOf([fnSignature(node, scope)]);
     case 'cell': return encodeType(node.type, scope);
     case 'ctor': throw new Error(`A constructor profile can't be a type here: '${renderType(node)}'`);
     case 'iface': throw new Error(`An interface can't be a type here: '${renderType(node).replace(/\s+/g, ' ')}'`);
@@ -124,7 +108,7 @@ export function encodeEntries(entries, scope = NO_SCOPE) {
   let named = null;
   for (const e of entries) {
     let t = e.type ? encodeType(e.type, scope) : 'Anything';
-    if (e.optional) t = { '%opt': t };
+    if (e.optional) t = optionalOf(t);
     if (e.name == null) out.push(t);
     else (named ??= {})[e.name] = t;
   }
@@ -142,16 +126,6 @@ export function encodeParams(params, scope = NO_SCOPE) {
   })), scope);
 }
 
-// The `%t` entry closes a generic, holding its named parameters.
-function tagged(entries, name) {
-  const last = entries[entries.length - 1];
-  if (last && typeof last === 'object' && !Array.isArray(last) && !isWrapper(last)) {
-    return [...entries.slice(0, -1), { ...last, '%t': name }];
-  }
-  return [...entries, { '%t': name }];
-}
-const isWrapper = (v) => Object.keys(v).some(k => k.startsWith('%'));
-
 const WRITES = { '->': false, '=>': true };
 export function setWrites(sig, arrow) {
   if (arrow in WRITES) sig.writes = WRITES[arrow];
@@ -165,7 +139,7 @@ function fnSignature(node, scope) {
   if (node.returnsSelf) sig.re = [SELF];
   else if (!node.silent) {
     const shapes = (node.alternatives ?? [node.outputs]).map(side);
-    sig.re = shapes.length > 1 || node.orSelf ? { '%or': [...shapes, ...(node.orSelf ? [[SELF]] : [])] } : shapes[0];
+    sig.re = shapes.length > 1 || node.orSelf ? unionOf([...shapes, ...(node.orSelf ? [[SELF]] : [])]) : shapes[0];
   }
   return setWrites(sig, node.arrow);
 }

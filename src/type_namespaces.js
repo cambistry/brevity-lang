@@ -12,7 +12,7 @@
 // entry takes the type first and returns it. On a plain value neither is a form.
 import { ownCallType } from './call_types.js';
 import { returnShapes, withTailReply } from './return_shapes.js';
-import { isFn, isList, ownNames } from './type_enc.js';
+import { isFn, isList, ownNames, unionOf } from './type_enc.js';
 import { inferType } from './type_infer.js';
 import { typeShown } from './type_shown.js';
 
@@ -855,7 +855,7 @@ function fileContent(value, { declared, dependencyNames, dirNames = new Set(), s
 }
 
 // A File's text or version: null for a missing file.
-const MAYBE_TEXT = { '%or': ['Text', null] };
+const MAYBE_TEXT = unionOf(['Text', null]);
 
 const FILE_OPS = new Set(['read', 'write!', 'created_at', 'modified', 'path']);
 
@@ -915,7 +915,7 @@ function lowerFileViews(body, outer, ctx) {
   const decodeParam = (dir, param, t, head) => {
     if (!param?.name) return;
     const c = files.get(dir);
-    head.push({ type: 'TypedAssign', name: param.name, typeNameEnc: param.typeEnc ?? (c.plain ? { '%or': ['Text', null] } : { '%or': [c.enc, null] }), value: contentOfText(dir, t) });
+    head.push({ type: 'TypedAssign', name: param.name, typeNameEnc: param.typeEnc ?? (c.plain ? unionOf(['Text', null]) : unionOf([c.enc, null])), value: contentOfText(dir, t) });
   };
   const isDir = (e) => (e?.type === 'Identifier' || e?.type === 'RefRead') && !!files.get(e.name)?.dir;
   // The statements a use of a Dir's entry is, or null when `s` uses none.
@@ -977,7 +977,7 @@ function lowerFileViews(body, outer, ctx) {
       const t = `file${k}_text`;
       const [param] = sub.params || [];
       sub.target = { type: 'DotAccessExpr', object: id(e.dir), property: 'read', entryKey: e.key, heldRemote: 'Dir' };
-      sub.params = [{ name: t, typeEnc: { '%or': ['Text', null] }, positional: true }, { name: `file${k}_version`, typeEnc: { '%or': ['Text', null] }, positional: true }];
+      sub.params = [{ name: t, typeEnc: unionOf(['Text', null]), positional: true }, { name: `file${k}_version`, typeEnc: unionOf(['Text', null]), positional: true }];
       const head = [];
       decodeParam(e.dir, param, t, head);
       sub.body = [...head, ...(sub.body || [])];
@@ -990,7 +990,7 @@ function lowerFileViews(body, outer, ctx) {
       const t = `file${k}_text`;
       const [keyParam, param] = sub.params || [];
       sub.target = { type: 'DotAccessExpr', object: id(sub.target.name), property: '', whole: true, heldRemote: 'Dir' };
-      sub.params = [{ name: keyParam?.name ?? `file${k}_key`, typeEnc: keyParam?.typeEnc ?? 'Text', positional: true }, { name: t, typeEnc: { '%or': ['Text', null] }, positional: true }];
+      sub.params = [{ name: keyParam?.name ?? `file${k}_key`, typeEnc: keyParam?.typeEnc ?? 'Text', positional: true }, { name: t, typeEnc: unionOf(['Text', null]), positional: true }];
       const head = [];
       decodeParam(sub.target.object.name, param, t, head);
       sub.body = [...head, ...(sub.body || [])];
@@ -1189,7 +1189,7 @@ function lowerFileViews(body, outer, ctx) {
       const [param] = sub.params || [];
       const t = `file${k}_text`, c = `file${k}_cell`;
       sub.target = { type: 'DotAccessExpr', object: id(f), property: 'read' };
-      sub.params = [{ name: t, typeEnc: { '%or': ['Text', null] }, positional: true }, { name: `file${k}_version`, typeEnc: { '%or': ['Text', null] }, positional: true }];
+      sub.params = [{ name: t, typeEnc: unionOf(['Text', null]), positional: true }, { name: `file${k}_version`, typeEnc: unionOf(['Text', null]), positional: true }];
       const head = [{ type: 'RefDecl', name: c, typeNameEnc: enc, value: { type: 'TypeConstruction', typeName: name, typeNameEnc: enc, args: [id(t)] } }];
       if (param?.name) head.push({ type: 'TypedAssign', name: param.name, typeNameEnc: param.typeEnc ?? enc, value: { type: 'RefRead', name: c } });
       sub.body = [...head, ...(sub.body || [])];

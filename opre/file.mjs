@@ -22,16 +22,17 @@ import { readFileSync, writeFileSync, statSync, existsSync, mkdirSync, unlinkSyn
 import { createHash } from 'crypto';
 import { dirname, basename, join, relative, resolve, sep } from 'path';
 import { _bv_text_esc, _bv_text_unesc } from '../src/codegen/javascript/runtime/wire.js';
+import { unionOf, optionalOf } from '../src/type_enc.js';
 
-const MAYBE = { '%or': ['Text', null] };
+const MAYBE = unionOf(['Text', null]);
 
 export const document = {
   public: { $new: [{ args: ['Text'], re: [':'], writes: false }] },
   instance: {
     public: {
       read: [{ re: [MAYBE, MAYBE], writes: false }],
-      'write!': [{ args: ['Text', { if: { '%opt': MAYBE } }], re: ['Text'], writes: true }],
-      'delete!': [{ args: [{ if: { '%opt': MAYBE } }], re: ['Text'], writes: true }],
+      'write!': [{ args: ['Text', { if: optionalOf(MAYBE) }], re: ['Text'], writes: true }],
+      'delete!': [{ args: [{ if: optionalOf(MAYBE) }], re: ['Text'], writes: true }],
       $set: [{ args: ['Text'], writes: true }],
       $as: [{ re: [MAYBE], writes: false }],
       created_at: [{ re: [MAYBE], writes: false }],

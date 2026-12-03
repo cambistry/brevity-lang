@@ -5,7 +5,7 @@ import { checkEffects } from './effects.js';
 import { readDocument } from './service_doc.js';
 import { readParamsDocument } from './parser_types.js';
 import { fnAddressOf, fnSignatureForm } from './codegen/fn_signature.js';
-import { isFn, fnReply, fnSignature, isList, listElement, listOf, show, members as encMembers, isUnion, isInstance, ownPath, ownNames, addressesIn } from './type_enc.js';
+import { isFn, fnReply, fnSignature, fnSignatures, fnOf, optionalType, isNamedEntries, namedEntriesOf, closingName, isList, listElement, listOf, show, members as encMembers, isUnion, isInstance, ownPath, ownNames, addressesIn } from './type_enc.js';
 import { _opre_split as splitAddress, _opre_quote as quoteToken } from './codegen/opre_tokens.js';
 import { inferType, bindLocalType, typesCompatible as typesCompatibleEnc, binaryResultType as binaryResultTypeEnc, ANY_LIST } from './type_infer.js';
 import { lowerAs } from './as_check.js';
@@ -205,7 +205,7 @@ function lowerFnRefReplies(ast) {
       };
       collect(fn.body);
       // One of ours as an arg to another actor is its address too, typed as a function.
-      const fnAddressNode = (e) => ({ type: 'FnAddress', name: e.name, address: fnAddressOf(e.name), typeEnc: { '%fn': [fnSignatureForm(actor.functions.find(d => d.name === e.name))[1]] }, ...(e.loc && { loc: e.loc }) });
+      const fnAddressNode = (e) => ({ type: 'FnAddress', name: e.name, address: fnAddressOf(e.name), typeEnc: fnOf([fnSignatureForm(actor.functions.find(d => d.name === e.name))[1]]), ...(e.loc && { loc: e.loc }) });
       const walk = (n) => {
         if (!n || typeof n !== 'object') return;
         if (Array.isArray(n)) { n.forEach(walk); return; }
@@ -1865,8 +1865,8 @@ function fieldDisciplineOf(field) {
 function callbackInputsEnc(t) {
   const args = fnSignature(t)?.args || [];
   const last = args[args.length - 1];
-  const isNamed = last && typeof last === 'object' && !Array.isArray(last) && !Object.keys(last).some(k => k.startsWith('%'));
-  const unwrap = (x) => (x && typeof x === 'object' && '%opt' in x ? x['%opt'] : x);
+  const isNamed = isNamedEntries(last);
+  const unwrap = optionalType;
   return {
     positional: (isNamed ? args.slice(0, -1) : args).map(unwrap),
     named: Object.fromEntries(Object.entries(isNamed ? last : {}).map(([k, v]) => [k, unwrap(v)])),
@@ -2686,7 +2686,7 @@ function checkListMethodArgs(ast) {
     const coll = expr.type === 'SortByExpr' ? expr.list : expr.collection;
     const t = inferType(coll, typeEnv);
     if (t === undefined || t === null || t === 'Anything' || isList(t)) return;
-    if (isUnion(t) && t['%or'].some(m => m === null || m === 'Anything' || isList(m))) return;
+    if (isUnion(t) && encMembers(t).some(m => m === null || m === 'Anything' || isList(m))) return;
     const what = expr.type === 'OverExpr' ? 'over' : expr.type === 'ReduceExpr' ? 'reduce' : 'List.sort';
     throw new Error(`'${what}' goes through a List, got ${show(t)}`);
   }
@@ -3406,8 +3406,8 @@ function checkReplyAnnotations(ast) {
   const declaredShape = (t) => {
     if (!Array.isArray(t)) return null;
     const tag = t[t.length - 1];
-    if (!tag || typeof tag !== 'object' || tag['%t'] !== 'Object') return null;
-    return { positional: t.slice(0, -1), named: new Set(Object.keys(tag).filter(k => !k.startsWith('%'))) };
+    if (closingName(tag) !== 'Object') return null;
+    return { positional: t.slice(0, -1), named: new Set(Object.keys(namedEntriesOf(tag))) };
   };
   // A read of a cell of an actor this one is in carries its type (src/outer_reads.js).
   const withOuterReads = (expr, env) => {
@@ -5003,7 +5003,7 @@ function checkFunctionTypeClauses(ast, actorByName) {
   const slotsOf = (list) => {
     const slots = [];
     for (const e of list || []) {
-      if (e && typeof e === 'object' && !Array.isArray(e) && !('%or' in e) && !('%opt' in e) && !('%fn' in e) && !('%t' in e)) {
+      if (isNamedEntries(e)) {
         for (const [name, typeEnc] of Object.entries(e)) slots.push({ name, typeEnc });
       } else slots.push({ name: null, typeEnc: e });
     }
@@ -5026,7 +5026,7 @@ function checkFunctionTypeClauses(ast, actorByName) {
   };
   const showSlots = (slots) => `(${slots.map(x => (x.name ? `${x.name}: ` : '') + (x.typeEnc === undefined ? 'Anything' : shown(x.typeEnc))).join(', ')})`;
   const check = (name, typeEnc, fn) => {
-    const sigs = typeEnc?.['%fn'];
+    const sigs = fnSignatures(typeEnc);
     if (!Array.isArray(sigs) || !fn) return;
     if (!sigs.some(sig => fitsSig(fn, sig))) {
       const { alternatives } = repliesOf(fn);

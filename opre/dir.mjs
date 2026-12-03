@@ -19,8 +19,9 @@
 import { readdirSync, statSync, existsSync, mkdirSync, watch } from 'fs';
 import { dirname, join, relative, resolve, sep } from 'path';
 import { opName, wireText } from './file.mjs';
+import { genericOf } from '../src/type_enc.js';
 
-const TEXTS = [['Text'], { '%t': 'List' }];
+const TEXTS = genericOf('List', [['Text']]);
 // The listing's tag on the wire.
 const TEXTS_TAG = 'List[Text]';
 

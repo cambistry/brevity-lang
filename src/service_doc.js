@@ -8,7 +8,7 @@
 // encoded by src/opre_types.js.
 
 import { cellNode, typeScope, SELF } from './opre_types.js';
-import { intern, translate, isInterned, fnReply } from './type_enc.js';
+import { intern, translate, isInterned, fnReply, unionOf, members, optionalOf, isOptional, optionalType, isNamedEntries } from './type_enc.js';
 import { _opre_quote as quote } from './codegen/opre_tokens.js';
 import { wireLabel } from './codegen/wire_labels.js';
 
@@ -23,7 +23,7 @@ export function entryList(items) {
   const out = [];
   let named = null;
   for (const { name, enc, optional } of items) {
-    const t = optional ? { '%opt': enc } : enc;
+    const t = optional ? optionalOf(enc) : enc;
     if (name == null) out.push(t);
     else (named ??= {})[name] = t;
   }
@@ -45,7 +45,7 @@ function signature(s, scope, { untracked = false } = {}) {
   if (s.params?.length) sig.args = entries(s.params);
   if (s.returnAlternatives?.length || (s.returnsSelf && s.returns)) {
     const shapes = (s.returnAlternatives ?? [s.returns]).map(r => entries(r));
-    sig.re = { '%or': [...shapes, ...(s.returnsSelf ? [[SELF]] : [])] };
+    sig.re = unionOf([...shapes, ...(s.returnsSelf ? [[SELF]] : [])]);
   } else if (s.returnsSelf) sig.re = [SELF];
   else if (!s.noReply) sig.re = s.returns ? entries(s.returns) : [];
   const writes = s.effect === undefined ? false : WRITES[s.effect];
@@ -236,7 +236,7 @@ function mergeEntries(lists) {
   const pos = [];
   let named = null;
   for (const l of lists) for (const e of l) {
-    if (e && typeof e === 'object' && !Array.isArray(e) && !Object.keys(e).some(k => k.startsWith('%'))) named = { ...named, ...e };
+    if (isNamedEntries(e)) named = { ...named, ...e };
     else pos.push(e);
   }
   return named ? [...pos, named] : pos;
@@ -253,7 +253,6 @@ const orderSig = (s) => {
 // A service's published document, as the compiler reads an interface: the shape
 // parseInterface gives (src/parser_interface.js), each type encoded (`…Enc`).
 
-const isEntryObject = (v) => v && typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).some(k => k.startsWith('%'));
 const isSelf = (shape) => shape.length === 1 && shape[0] === SELF;
 
 // An address in the document as the service names it: a parent class's name.
@@ -273,12 +272,12 @@ const isCell = (node) => node?.public?.$get && Object.keys(node.public).every(k 
 function decodeEntries(list) {
   const fields = [];
   const one = (name, t) => {
-    const optional = t && typeof t === 'object' && '%opt' in t;
-    const bare = optional ? t['%opt'] : t;
+    const optional = isOptional(t);
+    const bare = optionalType(t);
     fields.push({ name, typeEnc: intern(bare), positional: name === null, ...(optional && { optional: true }) });
   };
   for (const e of list) {
-    if (isEntryObject(e)) for (const [k, v] of Object.entries(e)) one(k, v);
+    if (isNamedEntries(e)) for (const [k, v] of Object.entries(e)) one(k, v);
     else one(null, e);
   }
   return fields;
@@ -294,7 +293,7 @@ function decodeSignature(sig) {
     if (sig.writes !== true && sig.writes !== 'untracked') throw new Error(`A signature with no 're' never replies, so it has nothing to read: its 'writes' is true, not ${JSON.stringify(sig.writes)}`);
     return { ...out, noReply: true, silent: true };
   }
-  const shapes = Array.isArray(sig.re) ? [sig.re] : sig.re['%or'];
+  const shapes = members(sig.re);
   const values = shapes.filter(s => !isSelf(s)).map(decodeEntries);
   if (shapes.some(isSelf)) out.returnsSelf = true;
   if (values.length) out.returns = values.length === 1 && !values[0].length && !out.returnsSelf ? null : values[0];

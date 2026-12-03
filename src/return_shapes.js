@@ -8,7 +8,7 @@
 // A slot whose type can't be inferred is `Anything`, which absorbs the rest of its union.
 
 import { inferType } from './type_infer.js';
-import { intern, members as encMembers } from './type_enc.js';
+import { intern, members as encMembers, unionOf } from './type_enc.js';
 
 // Each slot's type is encoded (`typeEnc`, src/type_enc.js).
 
@@ -85,7 +85,7 @@ export const mergeTypesEnc = (a, b) => {
   if (a === undefined || b === undefined) return undefined;
   const all = [...new Set([...encMembers(a), ...encMembers(b)])];
   if (all.includes('Anything')) return 'Anything';
-  return all.length === 1 ? all[0] : intern({ '%or': all });
+  return all.length === 1 ? all[0] : intern(unionOf(all));
 };
 
 // Adds one path's slots, merging them into an alternative with the same slots.

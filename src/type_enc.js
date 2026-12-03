@@ -1,5 +1,24 @@
-// Reading encoded types (src/opre_types.js, notes/opre-type-encoding-2026-11-21.md).
+// Encoded types (notes/opre-type-encoding-2026-11-21.md): built and read here, and
+// nowhere else names their forms. src/opre_types.js encodes a type's source through these.
 // A pass asks what a type is through these, and never takes a type's text apart.
+//
+//   "Integer"                           a type the service's parent defines
+//   ":Point"                            the file's own type
+//   "./svc:Point"                       a type reached through another service
+//   ":T"                                an instance of the file's class `T`: a class's
+//                                       address is its instances' type (which an
+//                                       address names, a class or a type, is what it is)
+//   [["Integer"], { "%t": "List" }]     a generic (genericOf): its parameters, then the
+//                                       entry naming it (named parameters in it); a nested
+//                                       list is "any number of"
+//   { "%opt": T }                       optional (optionalOf)
+//   { "%or": [A, B] }                   a union (unionOf); `null` is JSON null
+//   { "%fn": [signature] }              a function (fnOf): `args`, `re`, `writes`, as an op's
+//   ":*"                                self's class: a reply that is the receiver itself
+//
+// An entry list (params, a reply, a type's fields) is written as `ty` writes it:
+// positional entries are items, named entries sit in one object, after them.
+// An anonymous shape `(Text, n: Integer)` is an `Object` with those parameters.
 //
 // Encodings are interned: two equal ones are one value, so `===`, a Map key and a
 // Set hold for them as for a type's name. An interned value is never changed;
@@ -44,11 +63,40 @@ export const typeFields = (node, key, as = key) => {
   return {};
 };
 
+export const unionOf = (ms) => ({ '%or': ms });
 export const isUnion = (t) => !!t && typeof t === 'object' && !Array.isArray(t) && '%or' in t;
 // A union's members, or the type alone.
 export const members = (t) => (isUnion(t) ? t['%or'] : [t]);
+// A function's reply union as its signature writes it: a list headed by its tag.
+export const taggedUnionOf = (shapes) => ['%or', ...shapes];
+
+// ── Optionals ─────────────────────────────────────────────────────────────────
+export const optionalOf = (t) => ({ '%opt': t });
+export const isOptional = (t) => !!t && typeof t === 'object' && !Array.isArray(t) && '%opt' in t;
+// An optional's type, or the type alone.
+export const optionalType = (t) => (isOptional(t) ? t['%opt'] : t);
+
+// ── Forms and entries ─────────────────────────────────────────────────────────
+// An object that is one of the forms (a union, an optional, a function, a generic's
+// closing entry), not an entry list's named entries.
+export const isForm = (v) => !!v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).some(k => k.startsWith('%'));
+// An entry list's named entries: an object that is no form.
+export const isNamedEntries = (v) => !!v && typeof v === 'object' && !Array.isArray(v) && !isForm(v);
+// An object's named entries, leaving out a form's own keys (a generic's name).
+export const namedEntriesOf = (v) => Object.fromEntries(Object.entries(v).filter(([k]) => !k.startsWith('%')));
 
 // ── Generics ──────────────────────────────────────────────────────────────────
+// A generic: its parameters, then the entry naming it, which holds its named parameters
+// (a trailing named-entries object becomes it).
+export const genericOf = (name, entries) => {
+  const last = entries[entries.length - 1];
+  if (isNamedEntries(last)) return [...entries.slice(0, -1), { ...last, '%t': name }];
+  return [...entries, { '%t': name }];
+};
+// The name an entry closing a generic holds (`List`), or undefined.
+export const closingName = (entry) => (entry && typeof entry === 'object' && !Array.isArray(entry) ? entry['%t'] : undefined);
+// An object's values, leaving out a closing entry's name.
+export const entryValues = (v) => Object.entries(v).filter(([k]) => k !== '%t').map(([, x]) => x);
 const tagOf = (t) => (Array.isArray(t) && t.length ? t[t.length - 1] : null);
 // A generic's name (`List`), or null.
 export const genericName = (t) => {
@@ -65,7 +113,9 @@ export const listElement = (t) => {
 export const listOf = (element) => intern([[element ?? 'Anything'], { '%t': 'List' }]);
 
 // ── Functions ─────────────────────────────────────────────────────────────────
+export const fnOf = (signatures) => ({ '%fn': signatures });
 export const isFn = (t) => !!t && typeof t === 'object' && !Array.isArray(t) && '%fn' in t;
+export const fnSignatures = (t) => (isFn(t) ? t['%fn'] : null);
 export const fnSignature = (t) => (isFn(t) ? t['%fn'][0] : null);
 // A function type's arrow: `->` reads, `=>` writes, `~>` makes no claim.
 export const fnArrow = (t) => {

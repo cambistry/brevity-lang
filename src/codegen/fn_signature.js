@@ -3,6 +3,7 @@
 // (notes/opre-tagged-forms-2026-11-24.md): `["%f", { args, re, writes }]`.
 import { returnShapes } from '../return_shapes.js';
 import { entryList } from '../service_doc.js';
+import { taggedUnionOf } from '../type_enc.js';
 import { wireLabel, selfAddress } from './wire_labels.js';
 
 const enc = (t) => (t === undefined ? 'Anything' : t);
@@ -21,7 +22,7 @@ export function fnSignatureForm(fn) {
   const silent = fn.name.endsWith('.');
   if (!silent) {
     const shapes = returnShapes(fn).alternatives.map(alt => entryList(alt.map(e => ({ name: e.name, enc: enc(e.typeEnc) }))));
-    sig.re = shapes.length === 0 ? [] : shapes.length === 1 ? shapes[0] : ['%or', ...shapes];
+    sig.re = shapes.length === 0 ? [] : shapes.length === 1 ? shapes[0] : taggedUnionOf(shapes);
   }
   sig.writes = silent || fn.name.endsWith('!');
   return ['%f', sig];

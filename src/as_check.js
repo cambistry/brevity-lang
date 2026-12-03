@@ -26,7 +26,7 @@ const CALLS = new Set(['FunctionCallExpr', 'DotCallExpr', 'DotAccessExpr', 'IfEx
 export function asDescriptor(t, typeDecls, seen = new Set()) {
   if (t === undefined || isFn(t)) return null;
   if (isUnion(t)) {
-    const us = t['%or'].map(m => asDescriptor(m, typeDecls, seen));
+    const us = members(t).map(m => asDescriptor(m, typeDecls, seen));
     return us.includes(null) ? null : { u: us };
   }
   if (t === null) return 'null';
