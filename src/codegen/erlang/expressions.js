@@ -6,6 +6,7 @@ import { isSendOperand } from '../send_operands.js';
 
 import { isDependencyValue } from '../dep_address.js';
 import { erlVarName, erlString, erlJson, erlStateKey, erlOpExpr, erlOp } from './preambles.js';
+import { domNewTy } from '../dom_new_ty.js';
 import { isDynamicTy } from '../ty_tags.js';
 import { addressToken, memberOp, wireLabel, actorAddress } from '../wire_labels.js';
 import { publicLabel } from '../../singleton_classes.js';
@@ -419,7 +420,9 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
       // The element's value is its address, its \`$new\`'s reply. A class's goes out
       // through the file actor, which names a hole of its own by the class's address
       // (bv_lift_).
-      return `bv_object_one(bv_object_pack(bv_outer_call_(#{<<"op">> => [[#{${payloadPairs.join(', ')}}], ${erlString('$new')}], <<"to">> => ${to}${erlFrom(ctx)}}, false)))`;
+      // Its arg's ty, each value's own type (src/codegen/dom_new_ty.js): a Text goes escaped.
+      const ty = domNewTy(dc, ctx.program, (tag) => erlDomHostAddr(ctx, tag));
+      return `bv_object_one(bv_object_pack(bv_outer_call_(#{<<"op">> => [bv_text_out_([#{${payloadPairs.join(', ')}}], ${erlJson(ty[0])}), ${erlString('$new')}], <<"ty">> => ${erlJson(ty)}, <<"to">> => ${to}${erlFrom(ctx)}}, false)))`;
     }
     return domSend(expr);
   }

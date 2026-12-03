@@ -2,6 +2,7 @@ import { returnShapes, withTailReply, bodied } from '../../return_shapes.js';
 import { lambdaValue } from '../send_scopes.js';
 import { publicLabel } from '../../singleton_classes.js';
 import { sendTail, selfScope } from './send_from.js';
+import { domNewTy } from '../dom_new_ty.js';
 import { nextLambdaNumber } from '../lambda_numbers.js';
 import { isSendOperand } from '../send_operands.js';
 import { exitsOuterLabel } from '../label_exits.js';
@@ -528,6 +529,8 @@ export function genExpr(ctx, expr) {
     // (closure_ref) and nested elements DO break a run.
     // A closure of ours: `#<:@N>` from the file actor; from a class instance, a hole its
     // file actor names by the instance's address as the element leaves.
+    // Its arg's ty: each value's own type (src/codegen/dom_new_ty.js).
+    const newTy = (dc) => JSON.stringify(domNewTy(dc, ctx.program, (tag) => domHostAddr(ctx, tag)));
     const holeRef = (c) => ctx.inClass ? `new _BvHole(this, ${JSON.stringify(lambdaValue(c.name, c).slice(3, -1))})` : JSON.stringify(lambdaValue(c.name, c));
     const renderAttrs = (attrs) => {
       if (!attrs || attrs.length === 0) return null;
@@ -559,7 +562,7 @@ export function genExpr(ctx, expr) {
           const attrsInner = renderAttrs(c.attrs);
           const fields = [`children: [${childrenInner}]`];
           if (attrsInner) fields.push(attrsInner);
-          entries.push({ str: `_bv_reply_one(await this.#send([[{${fields.join(', ')}}], "$new"], ${JSON.stringify(domHostAddr(ctx, c.tag))}${sendTail(expr)}))` });
+          entries.push({ str: `_bv_reply_one(await this.#send([[{${fields.join(', ')}}], "$new"], ${JSON.stringify(domHostAddr(ctx, c.tag))}${sendTail(expr, newTy(c))}))` });
           continue;
         }
         throw new Error('Unexpected DomConstructor child: ' + (c && c.type));
@@ -573,7 +576,7 @@ export function genExpr(ctx, expr) {
     const attrsJs = renderAttrs(expr.attrs);
     const topFields = [`children: [${childrenJs}]`];
     if (attrsJs) topFields.push(attrsJs);
-    return `_bv_reply_one(await this.#send([[{${topFields.join(', ')}}], "$new"], ${JSON.stringify(domHostAddr(ctx, expr.tag))}${sendTail(expr)}))`;
+    return `_bv_reply_one(await this.#send([[{${topFields.join(', ')}}], "$new"], ${JSON.stringify(domHostAddr(ctx, expr.tag))}${sendTail(expr, newTy(expr))}))`;
   }
   // In a class block's function, a cell an extender may redeclare is read there when
   // the call's context says so (blockExtension, classes.js).

@@ -1750,6 +1750,8 @@ function validateProgram(ast, options = {}) {
     markFieldTypes(ast);
     markCallResultTypes(ast);
   }
+  typeHoleReplies(ast);
+
   typeFileActorBindings(ast);
   checkDeclaredReturns(ast);
   checkFunctionTypeClauses(ast, actorByName);
@@ -1826,6 +1828,28 @@ function blocksIn(stmt) {
   };
   for (const [k, v] of Object.entries(stmt)) if (v && typeof v === 'object') walk(k === 'body' && Array.isArray(v) ? { body: v } : v);
   return out;
+}
+
+// A hole's function (`{{ text }}` in an element) replies its value. Its reply is typed by the
+// actor's cells, as an untyped bind is, so its signature in the element's `$new` names the
+// type (src/codegen/dom_new_ty.js).
+function typeHoleReplies(ast) {
+  for (const actor of ast.actors || []) {
+    const cells = new Map();
+    for (const d of actor.stateVarDecls || []) if (typeof d?.name === 'string' && d.typeNameEnc !== undefined) cells.set(d.name, d.typeNameEnc);
+    for (const p of actor.initParams || []) if (p?.name && p.typeEnc !== undefined) cells.set(p.name, p.typeEnc);
+    for (const fn of actor.functions || []) {
+      if (!fn.hole) continue;
+      for (const s of fn.body || []) {
+        if (s.type !== 'Reply') continue;
+        for (const f of s.fields) {
+          if (f.typeEnc !== undefined || !f.expr) continue;
+          const t = inferType(f.expr, cells);
+          if (isDataType(t)) f.typeEnc = t;
+        }
+      }
+    }
+  }
 }
 
 function typeUntypedBinds(ast) {

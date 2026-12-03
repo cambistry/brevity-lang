@@ -23,6 +23,7 @@ import { intLiteral, intFromValue, intToValue, intFromI64, intArithOp, intPow, i
 import { decLiteral, decFromValue, decArithOp, decPow } from './dec_repr.js';
 import { genRustLiftedLambda, genRustLocals, genRustValueCatchExpr, genRustCatchBodyStmt, genRustWhileStatementLine, genRustWhileStatement } from './statements.js';
 import { exitsOuterLabel } from '../label_exits.js';
+import { domNewTy } from '../dom_new_ty.js';
 import { RUST_BLOB_METHODS, RUST_TEXT_METHODS, RUST_GRAPHEME_METHODS, RUST_LIST_METHODS, dispatchMethod } from './method_tables.js';
 
 // Classify the source numeric type of an operand for coercion
@@ -434,7 +435,11 @@ function genRustExprBody(expr, typeEnv, eCtx) {
         ${attrs}
         let mut send_msg = Map::new();
         send_msg.insert("id".to_string(), json!(seq.to_string()));
-        send_msg.insert("op".to_string(), Value::Array(vec![Value::Array(vec![Value::Object(_payload)]), json!("$new")]));${rustFrom('send_msg')}
+        // Its arg's ty, each value's own type (src/codegen/dom_new_ty.js): a Text goes escaped.
+        let _ty: Value = json!(${JSON.stringify(domNewTy(dc, G.ctx.program, rustDomHostAddr))});
+        let _args = bv_text_out(&Value::Array(vec![Value::Object(_payload)]), &_ty.get(0).cloned());
+        send_msg.insert("op".to_string(), Value::Array(vec![_args, json!("$new")]));
+        send_msg.insert("ty".to_string(), _ty);${rustFrom('send_msg')}
         send_msg.insert("to".to_string(), json!(${JSON.stringify(rustDomHostAddr(dc.tag))}));
         self.bv_send(Value::Object(send_msg));
         self.await_new_response(&seq.to_string())

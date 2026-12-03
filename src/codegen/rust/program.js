@@ -866,7 +866,8 @@ ${[...G.ctx.stateVarNames].map(n => {
   const tag = rustTypeTag(t);
   return `                ${JSON.stringify(wireLabel(n))} => Some(${JSON.stringify(typeof tag === 'string' ? tag : JSON.stringify(tag))}),`;
 }).join('\n')}
-                _ => None,
+                // No cell of that label: its value is null, tagged so.
+                _ => Some("null"),
             };
             // An actor of ours it holds is named by us, with its type, as in a reply.
             let ty0: Option<Value> = bv_type.map(|t| json!([bv_tag_value(t)]));

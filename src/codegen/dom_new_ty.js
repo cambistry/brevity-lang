@@ -1,0 +1,40 @@
+// The `ty` of an element's `$new` arg: each value's own type, as the sender knows it. A
+// Text run (text and `#{…}` pieces merged) is `Text`, a hole its function's signature, a
+// nested element the host's class it was made as. `children` is typed per position, one
+// type per child (notes/untyped-messages-are-suspect-2026-11-27.md):
+//
+//   { children: ['Text', ['%f', { re: ['Text'], writes: false }], 'HTML:span'], class: 'Text' }
+//
+// The runs here are the ones each target's codegen builds its children from.
+import { fnSignatureForm } from './fn_signature.js';
+
+// `program`: the AST, whose actors hold each hole's function (`@N`); `hostOf(tag)`: the
+// host's class for a tag, as the target addresses its `$new`.
+export function domNewTy(dc, program, hostOf) {
+  const holeTy = (name) => {
+    const fn = (program?.actors || []).flatMap(a => a.functions || []).find(f => f.name === name);
+    if (!fn) throw new Error(`internal: no function for the hole '${name}'`);
+    return fnSignatureForm(fn);
+  };
+  const children = [];
+  let inRun = false;
+  for (const c of dc.children || []) {
+    if (c.type === 'text' || c.type === 'strinterp') {
+      if (!inRun) children.push('Text');
+      inRun = true;
+      continue;
+    }
+    inRun = false;
+    if (c.type === 'closure_ref') children.push(holeTy(c.name));
+    else if (c.type === 'DomConstructor') children.push(hostOf(c.tag));
+    else throw new Error('Unexpected DomConstructor child: ' + (c && c.type));
+  }
+  const ty = { children };
+  for (const a of dc.attrs || []) {
+    const v = a.value;
+    if (v.type === 'text' || v.type === 'strinterp') ty[a.name] = 'Text';
+    else if (v.type === 'closure_ref') ty[a.name] = holeTy(v.name);
+    else throw new Error('Unexpected DomConstructor attr value type: ' + v.type);
+  }
+  return [[ty]];
+}

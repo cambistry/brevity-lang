@@ -1453,7 +1453,8 @@ ${[...allFieldNames].map(n => `    if (${JSON.stringify(wireLabel(n))} in state)
       const _v = t.get in _vals ? _vals[t.get] : null;
       // An actor of ours it holds is named by us, with its type, as in a reply.
       const _post = { id: message.id, re: ${publishesClasses ? 'this.#_wireOwn([_v])' : '[_v]'}, to: message.from };
-      const _tag0 = _tyOf[t.get]?.();
+      // No cell of that label: its value is null, tagged so.
+      const _tag0 = t.get in _vals ? _tyOf[t.get]?.() : 'null';
       const _tag = ${publishesClasses ? 'this.#_wireOwnTy([_v], _tag0 != null ? [_tag0] : undefined)' : '_tag0 != null ? [_tag0] : undefined'};
       if (_tag != null) { _post['ty'] = _tag; _post.re = _bv_text_map(_post.re, _post['ty'], _bv_text_esc); }
       this.#binding.post(_post);

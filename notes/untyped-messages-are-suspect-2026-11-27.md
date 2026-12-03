@@ -19,6 +19,14 @@ values (`object-model-2026-12-02.md`, The wire).
   otherwise, not a style choice. Tests assert the exact reply, `ty` included, so a test expecting
   no `ty` records the gap.
 
+## Exempt: protocol records (2026-12-01, the user)
+
+Records of the runtime's own protocol travel untyped, as data: `$extend`'s record (its table),
+the hydrate and capture acks, and a delegated (`as`) message. Their shapes are fixed by the
+protocol, not declared by a program. Everything else is under the rule: the host's services'
+replies (File's), a template element's `$new` args, a `$get` of an unknown label (its `null`,
+tagged `null`).
+
 ## Cases that motivated it
 
 - An actor's write to its class block's inherited public cell went out with no `ty`, then was

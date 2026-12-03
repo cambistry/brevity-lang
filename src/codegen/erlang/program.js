@@ -1917,7 +1917,7 @@ ${putLines},
 ${getClauses}                            _ -> null
                         end,
                         TType = case TName of
-${typeClauses}                            _ -> null
+${typeClauses}                            _ -> <<"null">>
                         end,
                         TResp0 = #{<<"id">> => Id, <<"re">> => [TVal], <<"to">> => From},
                         TResp = case TType of null -> TResp0; _ -> TResp0#{<<"ty">> => [TType]} end,
@@ -1952,9 +1952,10 @@ ${testGetClauses || '                _ -> null'};
                 _ -> null
             end,
             Val = RawVal,
+            %% No cell of that label: its value is null, tagged so.
             BvType = case Name of
-${testTypeClauses || '                _ -> null'};
-                _ -> null
+${testTypeClauses || '                _ -> <<"null">>'};
+                _ -> <<"null">>
             end,
             %% An actor of ours it holds is named by us, with its type, as in a reply.
             Tag0_ = case BvType of null -> null; _ -> [BvType] end,

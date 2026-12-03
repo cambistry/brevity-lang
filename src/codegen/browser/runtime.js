@@ -9,6 +9,7 @@
  */
 
 import { domDocument, documentDocument, jsDocument } from './dom_documents.js';
+import { _bv_text_map, _bv_text_unesc } from '../javascript/runtime/wire.js';
 import { _opre_split as split, _opre_join as join, _opre_quote as quote, _opre_is_relative as isRelative, _opre_resolve as resolve, _opre_map_bracketed as mapBracketed, _opre_unbracket as unbracket, _opre_bad_address as badAddress } from '../opre_tokens.js';
 
 const documentDI = 'use document\n';
@@ -1286,25 +1287,27 @@ export async function start(document, { extract, compile, compileOptions = {}, f
     }
   }
 
-  // Children is an ordered array of bare strings (text runs), closure
-  // addresses `#<actor:@N>` (subscribe + text node), or already-live
-  // element addresses `#<HTML:tag:N>` (appendChild). Matches XML
-  // Infoset's [children] property. Caller pre-dispatches nested element
-  // `new`s and passes their returned addresses here; by the time the
-  // parent's dispatch lands, all child element actors are already
-  // registered.
-  function constructElementFromPayload(tag, payload) {
+  // Children is an ordered array: text runs, closure addresses `#<actor:@N>`
+  // (subscribe + text node), and already-live element addresses
+  // `#<HTML:tag:N>` (appendChild). Matches XML Infoset's [children] property.
+  // Each child's type, in `types` (the `$new` arg's ty, one per position),
+  // says which it is: a Text is text even when it reads `#<…>`. Caller
+  // pre-dispatches nested element `new`s and passes their returned addresses
+  // here; by the time the parent's dispatch lands, all child element actors
+  // are already registered.
+  function constructElementFromPayload(tag, payload, types = []) {
     const el = document.createElement(tag);
     const { addr, elemSubs } = registerElementActor(tag, el);
     applyDomAttributes(el, payload, addr, elemSubs);
-    for (const child of (payload && payload.children) || []) {
-      if (typeof child !== 'string') continue;
+    ((payload && payload.children) || []).forEach((child, i) => {
+      if (typeof child !== 'string') return;
+      if (types[i] === 'Text') { el.appendChild(document.createTextNode(child)); return; }
       if (child.startsWith('#<') && child.endsWith('>')) {
         const inner = child.slice(2, -1);
         const existingEl = elements.get(inner);
         if (existingEl) {
           el.appendChild(existingEl);
-          continue;
+          return;
         }
         const textNode = document.createTextNode('');
         el.appendChild(textNode);
@@ -1313,17 +1316,19 @@ export async function start(document, { extract, compile, compileOptions = {}, f
         Promise.resolve().then(() => route({
           id: subId, op: '$sub', to: inner, from: addr,
         }));
-        continue;
+        return;
       }
       el.appendChild(document.createTextNode(child));
-    }
+    });
     return { addr, el };
   }
 
   function handleDomNew(tag, msg) {
     const { id, op, from } = msg;
-    const payload = (argsOf(op) ?? {});
-    const { addr } = constructElementFromPayload(tag, payload);
+    // Its arg's Texts come escaped, by its ty (notes/untyped-messages-are-suspect-2026-11-27.md).
+    const argTy = msg.ty?.[0]?.[0];
+    const payload = argTy ? _bv_text_map(argsOf(op) ?? {}, argTy, _bv_text_unesc) : (argsOf(op) ?? {});
+    const { addr } = constructElementFromPayload(tag, payload, argTy?.children ?? []);
     Promise.resolve().then(() => route({
       id, re: ['#<' + addr + '>'], 'ty': ['HTML:' + tag], from: 'HTML', to: from,
     }));

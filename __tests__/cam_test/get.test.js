@@ -85,7 +85,7 @@ describe('test.get — by wire label', () => {
   it('a source spelling is not a wire name', async () => {
     await expectBehavior(script,
       { input: { id: '1', test: { get: '@a' }, from: 't' } },
-      { output: { id: '1', re: [null], to: 't' } },
+      { output: { id: '1', ty: ['null'], re: [null], to: 't' } },
     );
   });
 });
