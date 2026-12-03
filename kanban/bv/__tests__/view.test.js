@@ -1,5 +1,5 @@
 import { EventEmitter } from 'events';
-import { cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, writeFileSync, rmSync } from 'fs';
+import { appendFileSync, cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, writeFileSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
@@ -430,6 +430,14 @@ describe('the board\'s view', () => {
     expect((await key('e'))[8]).toBe('alpha.md changed while it was edited: not saved (the edit is in .scratch/alpha.md)');
     expect(readFileSync(join(tickets, 'alpha.md'), 'utf8')).toBe('# Alpha, edited elsewhere\n');
     expect(readFileSync(join(app, '.scratch', 'alpha.md'), 'utf8')).toBe('# Alpha, edited here\n');
+  });
+
+  it('a fault the host logs shows on the message line: where it happened, and the log', async () => {
+    const log = join(app, '.scratch', 'faults.log');
+    appendFileSync(log, `${JSON.stringify({ time: '2026-12-02T00:00:00.000Z', actor: 'model/tickets.bv', op: 'for_edit', message: { op: 'for_edit' }, reason: 'error', stack: null })}\n`);
+    expect((await screen())[8]).toBe('fault in model/tickets.bv, for_edit: see .scratch/faults.log');
+    appendFileSync(log, `${JSON.stringify({ time: '2026-12-02T00:00:01.000Z', actor: 'view/peek.bv', op: 'lines', message: null, reason: 'error', stack: null })}\n`);
+    expect((await screen())[8]).toBe('fault in view/peek.bv, lines: see .scratch/faults.log');
   });
 
   it('q leaves: the terminal given back, the process ended', async () => {

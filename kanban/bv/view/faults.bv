@@ -1,0 +1,33 @@
+====
+The board's faults, as the line the view shows: each one the host logs after the board started
+(`opre run --faults .scratch/faults.log`, `npm run board:bv`; notes/board-faults-2026-12-02.md).
+====
+use File
+
+log = File("../.scratch/faults.log")
+seen *Integer = 0 - 1  \ How many faults the log held when the board started; -1 until read.
+
+----
+What the view shows of the latest fault: where it happened, and where to read it.
+----
+@line *Text = ""
+
+----
+A log entry's field, by name: `actor` and `op` come before anything a message could hold.
+----
+field = (entry Text, key Text) -> Text.before(Text.after(entry, "\"#{key}\":\""), "\"")
+
+said = (entry Text) -> {
+  actor Text = field(entry, "actor")
+  op Text = field(entry, "op")
+  at Text = if actor == "" { "the board" } else { "#{actor}, #{op}" }
+  "fault in #{at}: see .scratch/faults.log"
+}
+
+sub log.read, (t Text | null, v Text | null) -> {
+  all List[Text] = Text.lines(t ?? "")
+  entries List[Text] = List.filter(all) (l) -> { l != "" }
+  n Integer = List.size(entries)
+  if seen >= 0 and n > seen { @line <- said(List.last(entries)) }
+  seen <- n
+}

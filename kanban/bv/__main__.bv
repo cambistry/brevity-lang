@@ -12,6 +12,7 @@ use Station = "/system/station"
 use Print = "/view/print"
 use Editor = "/view/editor"
 use Sync = "/model/sync"
+use Faults = "/view/faults"
 use Clock = "/system/clock"
 use Terminal = "/system/terminal"
 use Process = "/system/process"
@@ -1112,6 +1113,12 @@ start! = {
   every Text = Process.env(name: "KANBAN_POLL", fallback: "15")
   sub Clock.every(seconds: Math.to_integer(every)), (now Text) -> { poll!() }
   sub Sync.status, (m Text) -> {
+    if m != "" {
+      message <- m
+      paint!()
+    }
+  }
+  sub Faults.line, (m Text) -> {
     if m != "" {
       message <- m
       paint!()
