@@ -21,6 +21,7 @@ writeFileSync(join(appDir, '__main__.bv'), '@f = () -> 1\n');
 writeFileSync(join(tickets, 'b.md'), '# B\n');
 writeFileSync(join(tickets, 'a.md'), '# A\n');
 writeFileSync(join(tickets, 'notes.txt'), 'not a ticket');
+writeFileSync(join(tickets, '.draft.md'), 'a dot file');
 writeFileSync(join(tickets, 'old', 'c.md'), '# C\n');
 writeFileSync(join(appDir, 'gone.txt'), 'x');
 writeFileSync(join(appDir, 'kept.txt'), 'y');
@@ -107,7 +108,7 @@ describe('opre Dir', () => {
       .toEqual({ id: '4', re: [null, null], ty: ['null', 'null'], to: 'c', from: "Dir:1:'[a:b.md]'" });
   });
 
-  it('a key the glob can\'t match is no entry', async () => {
+  it('a key the glob can\'t match is no entry; a `*` doesn\'t match a dot file', async () => {
     expect(await host.send(app, { id: '1', op: 'read', to: 'Dir:1:[notes.txt]', from: 'c' }))
       .toEqual({ id: '1', ex: { read: 'key' }, to: 'c', from: 'Dir:1:[notes.txt]' });
     expect(await host.send(app, { id: '2', op: 'read', to: 'Dir:1:[old/c.md]', from: 'c' }))
@@ -117,6 +118,8 @@ describe('opre Dir', () => {
     expect(await host.send(app, { id: '4', op: [['x', {}], 'write!'], to: 'Dir:1:[n.txt]', from: 'c' }))
       .toEqual({ id: '4', ex: { 'write!': 'key' }, to: 'c', from: 'Dir:1:[n.txt]' });
     expect(existsSync(join(tickets, 'n.txt'))).toBe(false);
+    expect(await host.send(app, { id: '5', op: 'read', to: 'Dir:1:[.draft.md]', from: 'c' }))
+      .toEqual({ id: '5', ex: { read: 'key' }, to: 'c', from: 'Dir:1:[.draft.md]' });
   });
 
   it('writing an entry creates it, and the folders its key names', async () => {

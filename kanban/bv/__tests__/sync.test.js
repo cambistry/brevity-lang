@@ -42,7 +42,8 @@ const timers = { setInterval: (fn, ms) => { intervals.push({ fn, ms }); return i
 const written = [];
 const stdin = Object.assign(new EventEmitter(), { isTTY: true, setRawMode() {}, resume() {}, pause() {}, setEncoding() {} });
 const stdout = Object.assign(new EventEmitter(), { columns: 90, rows: 9, write: (s) => { written.push(s); return true; } });
-const proc = { env: {}, stdin, stdout, on() {}, exit() {} };
+const exits = [];
+const proc = { env: {}, stdin, stdout, on() {}, exit: (code) => { exits.push(code); } };
 const host = await start([appOf('kanban/bv', { root })], { process: proc, timers, spawn: () => ({ status: 0 }) });
 
 // The cursor's card as «…» and a carried one as […]: each style runs to the reset that doesn't
@@ -100,14 +101,52 @@ describe('the board\'s sync', () => {
     expect(lines[0]).toBe(' Inbox 0                                      « To Do 1 / 2                               »');
   });
 
-  it('r syncs at once', async () => {
+  it('r reads the disk, not origin: another station\'s move shows on the next tick', async () => {
     git(other, 'pull', '-q', '--rebase');
     writeFileSync(join(other, 'lists', 'inbox'), 'beta\n');
     writeFileSync(join(other, 'lists', 'todo'), 'alpha\n');
     git(other, 'commit', '-q', '-am', 'order');
     git(other, 'push', '-q', 'origin', 'kanban');
-    let lines = await key('r');
+    expect((await key('r'))[0]).toBe(' Inbox 0                                      « To Do 1 / 2                               »');
+    intervals[0].fn();
+    let lines = await screen();
     for (let i = 0; i < 20 && !lines[0].includes('Inbox 1'); i++) lines = await screen();
     expect(lines[0]).toBe(' Inbox 1                                      « To Do 1 / 1                               »');
+  });
+
+  it('a move made while origin moved is made again over what came in, and both are pushed', async () => {
+    git(other, 'pull', '-q', '--rebase');
+    writeFileSync(join(other, 'lists', 'todo'), 'alpha\ngamma\n');
+    git(other, 'commit', '-q', '-am', 'order');
+    git(other, 'push', '-q', 'origin', 'kanban');
+    await key(' ');
+    await key('\x1b[D');
+    await key('\r');
+    await until(() => atOrigin('lists/todo') === 'gamma');
+    expect([atOrigin('lists/inbox'), atOrigin('lists/todo')]).toEqual(['alpha\nbeta', 'gamma']);
+  });
+
+  it('a first push makes origin\'s branch', async () => {
+    git(root, '--git-dir', origin, 'update-ref', '-d', 'refs/heads/kanban');
+    git(kanban, 'update-ref', '-d', 'refs/remotes/origin/kanban');
+    await key(' ');
+    await key('\x1b[C');
+    await key('\r');
+    await until(() => { try { return atOrigin('lists/todo') !== ''; } catch { return false; } });
+    expect([atOrigin('lists/inbox'), atOrigin('lists/todo')]).toEqual(['beta', 'alpha\ngamma']);
+  });
+
+  it('q waits for the last sync, and leaves only its failure on the screen', async () => {
+    git(kanban, 'remote', 'set-url', 'origin', join(root, 'nowhere.git'));
+    await key(' ');
+    await key('\x1b[D');
+    await key('\r');
+    written.length = 0;
+    stdin.emit('data', 'q');
+    await until(() => exits.length > 0);
+    const out = written.join('');
+    expect(out).toContain('syncing order…\r\x1b[K');
+    expect(out.slice(out.indexOf('syncing order…'))).toMatch(/^syncing order…\r\x1b\[Ksync: .+\n$/);
+    expect(exits).toEqual([0]);
   });
 });

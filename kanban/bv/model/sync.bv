@@ -1,11 +1,12 @@
 ========================================================================
 The board's sync with GitHub, on `kanban` in .kanban (kanban/board.mjs's
-`change` and `integrate`): its own changes to the lists, tickets and
-claims committed and pushed, other stations' fetched and rebased onto.
-Git runs one command at a time, in order. What a sync did is its
-`status`, which a view subscribes to.
+`change`, `integrate` and `poll`): other stations' changes fetched and
+rebased onto, then this board's own committed and pushed. Git runs one
+command at a time, in order. What a sync did is its `status`, which a
+view subscribes to.
 ========================================================================
 use Git = "/system/git"
+use Lists = "/model/lists"
 
 ------------------------------------------------------------------------
 What the last sync did: "order pushed", "order synced from origin",
@@ -14,7 +15,8 @@ What the last sync did: "order pushed", "order synced from origin",
 @status *Text = ""
 
 ------------------------------------------------------------------------
-A git command in .kanban: its exit code, and its output.
+A git command in .kanban: its exit code, its output, or "" when it
+worked and else the first line of why it didn't.
 ------------------------------------------------------------------------
 code! = (args List[Text]) -> {
   :code, :out, :err = Git.run!(dir: "../../../.kanban", args: args)
@@ -24,67 +26,114 @@ out! = (args List[Text]) -> {
   :code, :out, :err = Git.run!(dir: "../../../.kanban", args: args)
   return out
 }
-
-------------------------------------------------------------------------
-The lists, tickets and claims as they are, committed: `order` when only
-the lists or claims changed, else `tickets`. Whether there was anything
-to commit.
-------------------------------------------------------------------------
-commit! = {
-  code!(["add", "-A", "--", "lists"])
-  code!(["add", "-A", "--", "tickets"])
-  code!(["add", "-A", "--", "claims"])
-  same Integer = code!(["diff", "--cached", "--quiet"])
-  names = out!(["diff", "--cached", "--name-only", "--", "tickets"])
-  what = if names == "" { "order" } else { "tickets" }
-  done *Integer = 1
-  if same != 0 { done <- code!(["commit", "-q", "-m", what]) }
-  return done == 0
+did! = (args List[Text]) : Text -> {
+  :code, :out, :err = Git.run!(dir: "../../../.kanban", args: args)
+  c Integer = code
+  e Text = Text.trim(Text.before("#{err}\n", "\n"))
+  if c == 0 { "" } else if e == "" { "git #{List.first(args)} failed" } else { e }
+}
+hasOrigin! = () : Boolean -> {
+  remotes = out!(["remote"])
+  List.contains(Text.lines(remotes), "origin")
 }
 
 ------------------------------------------------------------------------
 Origin's `kanban` fetched and rebased onto: "moved" when that brought
 something in, "" when there was nothing new (or no origin, or no branch
-there yet), or why it failed. A rebase that conflicts is undone.
+there yet), or why it failed. With `n` moves of this board's not yet
+committed, the lists are put back as committed first and the moves made
+again over what came in, so another station's moves never conflict
+with them. A rebase that conflicts is undone, the moves made again.
 ------------------------------------------------------------------------
-integrate! = {
-  remotes = out!(["remote"])
-  fetched Integer = if List.contains(Text.lines(remotes), "origin") { code!(["fetch", "-q", "origin", "kanban"]) } else { 1 }
-  behind Integer = if fetched == 0 { code!(["merge-base", "--is-ancestor", "origin/kanban", "HEAD"]) } else { 0 }
-  rebased Integer = if behind != 0 { code!(["rebase", "-q", "--autostash", "origin/kanban"]) } else { 0 }
-  if rebased != 0 { code!(["rebase", "--abort"]) }
-  result = if rebased != 0 { "order conflicts with origin; resolve in .kanban" } else if behind != 0 { "moved" } else { "" }
-  return result
+integrate! = (n Integer) : Text -> {
+  there Boolean = hasOrigin!()
+  if not there { return "" }
+  fetched Integer = code!(["fetch", "-q", "origin", "kanban"])
+  if fetched != 0 { return "" }
+  behind Integer = code!(["merge-base", "--is-ancestor", "origin/kanban", "HEAD"])
+  if behind == 0 { return "" }
+  if n > 0 {
+    code!(["checkout", "-q", "--", "lists"])
+    code!(["clean", "-fdq", "--", "lists"])
+  }
+  why Text = did!(["rebase", "-q", "--autostash", "origin/kanban"])
+  if why != "" { code!(["rebase", "--abort"]) }
+  if n > 0 { Lists.replay! }
+  if why != "" { return "order conflicts with origin; resolve in .kanban" }
+  "moved"
 }
 
 ------------------------------------------------------------------------
-Pushed when ahead of origin: "" when there was nothing to push or it
-went, else why it didn't.
+The lists, tickets and claims as they are, committed: `order` when only
+the lists or claims changed, else `tickets`. "committed", "" when there
+was nothing to commit, or why it failed.
 ------------------------------------------------------------------------
-push! = {
-  ahead = out!(["rev-list", "--count", "origin/kanban..HEAD"])
-  n = Text.trim(ahead)
-  why *Text = ""
-  if n != "0" and n != "" { why <- pushed! }
-  return why
-}
-pushed! = {
-  :code, :out, :err = Git.run!(dir: "../../../.kanban", args: ["push", "-q", "-u", "origin", "kanban"])
-  why = if code == 0 { "" } else { Text.trim(Text.before("#{err}\n", "\n")) }
-  return why
+commit! = () : Text -> {
+  code!(["add", "-A", "--", "lists"])
+  code!(["add", "-A", "--", "tickets"])
+  code!(["add", "-A", "--", "claims"])
+  same Integer = code!(["diff", "--cached", "--quiet"])
+  if same == 0 { return "" }
+  names = out!(["diff", "--cached", "--name-only", "--", "tickets"])
+  what = if names == "" { "order" } else { "tickets" }
+  why Text = did!(["commit", "-q", "-m", what])
+  if why == "" { "committed" } else { why }
 }
 
 ------------------------------------------------------------------------
-A sync: this board's changes committed, origin rebased onto, and pushed.
-Its status says what it did.
+Pushed when ahead of origin, or when origin has no `kanban` yet: the
+push makes it. "" when there was nothing to push or it went, else why
+it didn't.
+------------------------------------------------------------------------
+push! = () : Text -> {
+  there Boolean = hasOrigin!()
+  if not there { return "" }
+  :code, :out, :err = Git.run!(dir: "../../../.kanban", args: ["rev-list", "--count", "origin/kanban..HEAD"])
+  c Integer = code
+  n = Text.trim(out)
+  if c == 0 and n == "0" { return "" }
+  pushed Text = did!(["push", "-q", "-u", "origin", "kanban"])
+  pushed
+}
+
+------------------------------------------------------------------------
+A sync after a change of this board's: origin rebased onto, this board's
+changes committed, and pushed. Its status says what it did.
 ------------------------------------------------------------------------
 @sync. = {
   inside Integer = code!(["rev-parse", "--is-inside-work-tree"])
   if inside == 0 { sync! }
 }
 sync! = {
-  committed = commit!
-  moved = integrate!
-  failed Text = if moved == "" or moved == "moved" { push! } else { moved }
-  @status <- if failed != "" { "sync: #{failed}" } else if committed { "order pushed" } else if moved == "moved" { "order synced from origin" } else { "" }
+  n Integer = Lists.pending
+  moved Text = integrate!(n)
+  committed Text = if moved == "" or moved == "moved" { commit!() } else { "" }
+  if committed == "" or committed == "committed" { Lists.settle!(n) }
+  failed Text = if moved != "" and moved != "moved" { moved }
+    else if committed != "" and committed != "committed" { committed }
+    else { push!() }
+  @status <- if failed != "" { "sync: #{failed}" } else if committed == "committed" { "order pushed" } else if moved == "moved" { "order synced from origin" } else { "" }
+}
+
+------------------------------------------------------------------------
+The clock's poll: origin fetched and rebased onto, nothing committed or
+pushed.
+------------------------------------------------------------------------
+@poll. = {
+  inside Integer = code!(["rev-parse", "--is-inside-work-tree"])
+  if inside == 0 {
+    n Integer = Lists.pending
+    moved Text = integrate!(n)
+    @status <- if moved == "moved" { "order synced from origin" } else if moved != "" { "sync: #{moved}" } else { "" }
+  }
+}
+
+------------------------------------------------------------------------
+A last sync, as the board leaves: what failed ("sync: …"), or "".
+------------------------------------------------------------------------
+@finish! = () : Text -> {
+  inside Integer = code!(["rev-parse", "--is-inside-work-tree"])
+  if inside == 0 { sync! }
+  s Text = @status
+  if Text.starts_with(s, "sync:") { s } else { "" }
 }

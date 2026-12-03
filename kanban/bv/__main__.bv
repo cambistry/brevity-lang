@@ -601,8 +601,16 @@ along! = (by Integer) -> {
   }
 }
 
+------------------------------------------------------------------------
+Leaves: the terminal given back, then the last sync waited for, and only
+its failure left on the screen.
+------------------------------------------------------------------------
 leave! = {
   Terminal.leave...
+  Process.write(text: "syncing order…")...
+  why Text = Sync.finish!
+  Process.write(text: "\r\u{1b}[K")...
+  if why != "" { Process.write(text: "#{why}\n")... }
   Process.exit(code: 0)...
 }
 
@@ -1202,7 +1210,6 @@ browseKey! = (k Text) -> {
   if k == "r" {
     keep!
     message <- "board read again"
-    sync!
   }
   if k == "esc" { clearFilter! }
   if k == "m" {
@@ -1328,11 +1335,12 @@ sync! = {
 }
 
 ------------------------------------------------------------------------
-The clock's poll, but while a card is carried or a key is awaited: the
-sync waits for the next.
+The clock's poll, and one as the board starts: origin fetched and
+rebased onto, nothing pushed. While a card is carried or a key is
+awaited it waits for the next.
 ------------------------------------------------------------------------
 poll! = {
-  if grabbed == "" and not prompting and rejecting == "" and confirming == "" and not filtering { sync! }
+  if grabbed == "" and not prompting and rejecting == "" and confirming == "" and not filtering { Sync.poll... }
 }
 
 ------------------------------------------------------------------------
@@ -1382,6 +1390,7 @@ begin! = {
   refreshClaims!
   refresh!
   every = Process.env(name: "KANBAN_POLL", fallback: "15")
+  poll!
   sub Clock.every(seconds: Math.to_integer(every)), (now Text) -> { poll! }
   sub Sync.status, (m Text) -> {
     if m != "" {

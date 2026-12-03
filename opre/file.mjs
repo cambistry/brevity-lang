@@ -18,7 +18,7 @@
 //
 // A version is a hash of the content: an mtime is too coarse, and the hash also catches a
 // writer outside the host (an editor, git).
-import { readFileSync, writeFileSync, statSync, existsSync, mkdirSync, unlinkSync, watch } from 'fs';
+import { readFileSync, writeFileSync, renameSync, statSync, existsSync, mkdirSync, unlinkSync, watch } from 'fs';
 import { createHash } from 'crypto';
 import { dirname, basename, join, relative, resolve, sep } from 'path';
 import { _bv_text_esc, _bv_text_unesc } from '../src/codegen/javascript/runtime/wire.js';
@@ -97,9 +97,13 @@ export function createFiles({ post, appRootOf, onRead }) {
     rep.recheck.unref?.();
   };
 
+  // Whole or not at all: written beside the file under a dot name, then renamed over it, so a
+  // reader never sees it half written.
   const write = (rep, text) => {
     mkdirSync(dirname(rep.abs), { recursive: true });
-    writeFileSync(rep.abs, text);
+    const tmp = join(dirname(rep.abs), `.${basename(rep.abs)}.${process.pid}.tmp`);
+    writeFileSync(tmp, text);
+    renameSync(tmp, rep.abs);
     changed(rep);
   };
 

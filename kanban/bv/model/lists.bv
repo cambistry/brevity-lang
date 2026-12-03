@@ -32,6 +32,33 @@ subscribes to.
 @changes *Integer = 0
 
 ------------------------------------------------------------------------
+This board's moves since they were last committed, in order: a card put
+in a status's list by its neighbours there, or at a row (`prev` and
+`next` ""), or out of every list (`status` ""). A sync that must rebase
+first puts the lists back as they were committed, rebases, and makes
+them again over what came in (Sync, as board.mjs's `change`).
+------------------------------------------------------------------------
+type Move(card: Text, status: Text, prev: Text, next: Text, row: Integer)
+
+moves *List[Move] = []
+
+@pending = () -> List.size(moves)
+
+@replay! = {
+  i *Integer = 0
+  repeat while i < List.size(moves) {
+    m Move = List.at(moves, i)
+    if m.status == "" { unlist!(m.card) } else { near!(m.card, m.status, m.prev, m.next, m.row) }
+    i <- i + 1
+  }
+}
+
+------------------------------------------------------------------------
+The first `n` moves, committed: forgotten.
+------------------------------------------------------------------------
+@settle! = (n Integer) -> { moves <- List.from(moves, n) }
+
+------------------------------------------------------------------------
 The statuses that have a list.
 ------------------------------------------------------------------------
 @statuses = {
@@ -71,6 +98,10 @@ drop! = (status Text, card Text) -> {
 A card out of every list that holds it.
 ------------------------------------------------------------------------
 @remove! = (card Text) -> {
+  moves <- List.append(moves, Move(card: card, status: "", prev: "", next: "", row: 0))
+  unlist!(card)
+}
+unlist! = (card Text) -> {
   ns = lists.names
   i *Integer = 0
   repeat while i < List.size(ns) {
@@ -80,10 +111,20 @@ A card out of every list that holds it.
 }
 
 ------------------------------------------------------------------------
-A card out of every list that holds it, and into a status's list at a
-row of it.
+A card into a status's list at a row of it, then out of every other list
+that holds it: written in that order, each list whole, so a reader may
+see it twice for a moment, never nowhere.
 ------------------------------------------------------------------------
 @place! = (card Text, status Text, at Integer) -> {
+  moves <- List.append(moves, Move(card: card, status: status, prev: "", next: "", row: at))
+  put!(card, status, at)
+}
+put! = (card Text, status Text, at Integer) -> {
+  t Lines | null = lists[status]
+  there List[Text] = Lines.lines(t ?? Lines(""))
+  rest List[Text] = List.filter(there) (c) -> { c != card }
+  placed = List.concat(List.concat(List.take(rest, at), [card]), List.from(rest, at))
+  lists[status] <- Lines.from(placed)
   ns = lists.names
   others List[Text] = List.filter(ns) (n) -> { n != status }
   i *Integer = 0
@@ -91,11 +132,6 @@ row of it.
     drop!(List.at(others, i), card)
     i <- i + 1
   }
-  t Lines | null = lists[status]
-  there List[Text] = Lines.lines(t ?? Lines(""))
-  rest List[Text] = List.filter(there) (c) -> { c != card }
-  placed = List.concat(List.concat(List.take(rest, at), [card]), List.from(rest, at))
-  lists[status] <- Lines.from(placed)
 }
 
 ------------------------------------------------------------------------
@@ -103,13 +139,17 @@ A card into a status's list by its neighbours there: after `prev`, else
 before `next`, else at `row`, among the list as it stands on disk.
 ------------------------------------------------------------------------
 @place_near! = (card Text, status Text, prev Text, next Text, row Integer) -> {
+  moves <- List.append(moves, Move(card: card, status: status, prev: prev, next: next, row: row))
+  near!(card, status, prev, next, row)
+}
+near! = (card Text, status Text, prev Text, next Text, row Integer) -> {
   t Lines | null = lists[status]
   there List[Text] = Lines.lines(t ?? Lines(""))
   rest List[Text] = List.filter(there) (c) -> { c != card }
   p = List.index_of(rest, prev)
   n = List.index_of(rest, next)
   at = if prev != "" and p >= 0 { p + 1 } else if next != "" and n >= 0 { n } else { row }
-  @place!(card, status, at)
+  put!(card, status, at)
 }
 
 ------------------------------------------------------------------------

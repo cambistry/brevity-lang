@@ -42,7 +42,9 @@ function keyPattern(segments) {
   const parts = segments.map((seg, i) => {
     const last = i === segments.length - 1;
     if (seg === '**') return last ? '.*' : '(?:[^/]+/)*';
-    const one = seg.split('*').map(s => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('[^/]*');
+    // A `*` leading a segment doesn't match a leading `.`, as a shell's doesn't: a dot file
+    // (a write's temp file, `.inbox.1234.tmp`) is no entry.
+    const one = (seg.startsWith('*') ? '(?!\\.)' : '') + seg.split('*').map(s => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('[^/]*');
     return last ? one : `${one}/`;
   });
   return new RegExp(`^${parts.join('')}$`);

@@ -1,4 +1,4 @@
-import { cpSync, mkdtempSync, readFileSync, writeFileSync, rmSync, statSync } from 'fs';
+import { cpSync, mkdtempSync, readFileSync, readdirSync, writeFileSync, rmSync, statSync } from 'fs';
 import { createHash } from 'crypto';
 import { tmpdir } from 'os';
 import { dirname, join } from 'path';
@@ -81,10 +81,12 @@ describe('opre File', () => {
     expect(await host.send(two, { id: '1', op: 'path', from: 'c' })).toEqual({ id: '1', re: ['/../app/config.json'], to: 'c' });
   });
 
-  it('<- writes the file, and its watchers see it', async () => {
+  it('<- writes the file whole, by a rename, and its watchers see it', async () => {
     expect(await host.send(app, { id: '1', op: [['{"b":2}'], 'put!'], ty: [['Text']], from: 'c' }))
       .toEqual({ id: '1', re: ['#<:>'], ty: ['*'], to: 'c' });
     expect(readFileSync(configPath, 'utf8')).toBe('{"b":2}');
+    // Its temp file, beside it under a dot name, is gone.
+    expect(readdirSync(dirname(configPath)).filter((n) => n.endsWith('.tmp'))).toEqual([]);
     await lastIs('{"b":2}');
     expect(await host.send(app, { id: '2', op: 'last', from: 'c' })).toEqual({ id: '2', re: ['{"b":2}'], ty: ['Text'], to: 'c' });
   });
