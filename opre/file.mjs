@@ -48,6 +48,7 @@ export { tagOf };
 // what File sends, it escapes; what it's sent, it unescapes. A file holds plain text.
 export const wireText = (t) => (typeof t === 'string' ? _bv_text_esc(t) : t);
 export const diskText = (t) => (typeof t === 'string' ? _bv_text_unesc(t) : t);
+const RECHECK_MS = 250;
 const versionOf = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
 // The host's File service. `post` sends a message from it; `appRootOf(file)` is the root of
@@ -90,6 +91,10 @@ export function createFiles({ post, appRootOf, onRead }) {
     // The folder, not the file: an editor writes a new file and renames it over the old.
     rep.watcher = watch(dir, (_event, name) => { if (name == null || name === basename(rep.abs)) changed(rep); });
     rep.watcher.unref?.();
+    // A watch can miss a change made in its first moments (FSEvents starts late on macOS), so
+    // the file is looked at once more just after.
+    rep.recheck = setTimeout(() => changed(rep), RECHECK_MS);
+    rep.recheck.unref?.();
   };
 
   const write = (rep, text) => {
@@ -164,7 +169,7 @@ export function createFiles({ post, appRootOf, onRead }) {
     receiveAt,
     current,
     onChange: (l) => listeners.push(l),
-    close: () => { for (const rep of byId.values()) rep.watcher?.close(); },
+    close: () => { for (const rep of byId.values()) { clearTimeout(rep.recheck); rep.watcher?.close(); } },
   };
 }
 

@@ -35,6 +35,7 @@ export const document = {
 };
 
 const WILD = /[*]/;
+const RECHECK_MS = 250;
 
 // A glob's segments after its base, as one pattern for a key.
 function keyPattern(segments) {
@@ -115,6 +116,10 @@ export function createDirs({ post, appRootOf, files }) {
       changed(dir, name == null ? undefined : String(name).split(sep).join('/'));
     });
     dir.watcher.unref?.();
+    // A watch can miss a change made in its first moments (FSEvents starts late on macOS), so
+    // the folder is looked at once more just after.
+    dir.recheck = setTimeout(() => changed(dir), RECHECK_MS);
+    dir.recheck.unref?.();
   };
 
   // A message to `Dir` (rest: []), to a representative (`Dir:<id>`, `Dir:<id>:names`), or to
@@ -168,5 +173,5 @@ export function createDirs({ post, appRootOf, files }) {
     }
   });
 
-  return { receive, close: () => { for (const dir of byId.values()) dir.watcher?.close(); } };
+  return { receive, close: () => { for (const dir of byId.values()) { clearTimeout(dir.recheck); dir.watcher?.close(); } } };
 }
