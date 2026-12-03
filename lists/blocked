@@ -1,2 +1,1 @@
-an-untyped-bind-of-a-call-takes-its-known-type
 a-nullable-value-bound-to-a-non-null-type-is-unchecked
