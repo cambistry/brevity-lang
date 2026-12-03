@@ -12,51 +12,51 @@ use Claims = "/model/claims"
 use Station = "/system/station"
 
 @text! = (only List[Text]) -> {
-  ts List[Tickets::Ticket] = Tickets.read!()
-  cols List[Board::Column] = Board.arranged!()
-  cs List[Claims::Claim] = Claims.read!()
+  ts List[Tickets::Ticket] = Tickets.read!
+  cols List[Board::Column] = Board.arranged!
+  cs List[Claims::Claim] = Claims.read!
   claimed List[Text] = List.map(cs) (c Claims::Claim) -> {
-    s Text = c.slug
+    s = c.slug
     s
   }
   stations List[Text] = List.map(cs) (c Claims::Claim) -> {
-    s Text = c.station
+    s = c.station
     s
   }
-  hs List[Text] = Station.handles(stations)
-  me Text = Station.name()
+  hs = Station.handles(stations)
+  me = Station.name
   slugs List[Text] = List.map(ts) (t Tickets::Ticket) -> {
-    s Text = t.slug
+    s = t.slug
     s
   }
   titles List[Text] = List.map(ts) (t Tickets::Ticket) -> {
-    s Text = t.title
+    s = t.title
     s
   }
   open List[Boolean] = List.map(ts) (t Tickets::Ticket) -> {
-    r Boolean = t.rejected
+    r = t.rejected
     r
   }
   out *Text = ""
   i *Integer = 0
   k *Integer = 0
   repeat while i < List.size(cols) {
-    col Board::Column = List.at(cols, i)
-    slug Text = col.slug
-    name Text = col.name
-    cards List[Text] = col.cards
-    shown Boolean = List.size(only) == 0 or List.contains(only, slug)
-    status Text = if slug == "(unfiled)" { "" } else { "#{slug}, " }
+    col = List.at(cols, i)
+    slug = col.slug
+    name = col.name
+    cards = col.cards
+    shown = List.size(only) == 0 or List.contains(only, slug)
+    status = if slug == "(unfiled)" { "" } else { "#{slug}, " }
     out <- if shown { "#{out}## #{name} (#{status}#{List.size(cards)})\n" } else { out }
     k <- 0
     repeat while shown and k < List.size(cards) {
-      card Text = List.at(cards, k)
-      at Integer = List.index_of(slugs, card)
-      title Text = if at < 0 { "#{card}  (not found here: no ticket file in this checkout)" } else { List.at(titles, at) }
-      rejected Text = if at >= 0 and List.at(open, at) { " !rejected" } else { "" }
-      ci Integer = List.index_of(claimed, card)
-      handle Text = if ci < 0 { "" } else { " [#{List.at(hs, ci)}]" }
-      bullet Text = if ci >= 0 and List.at(stations, ci) == me { "*" } else { "-" }
+      card = List.at(cards, k)
+      at = List.index_of(slugs, card)
+      title = if at < 0 { "#{card}  (not found here: no ticket file in this checkout)" } else { List.at(titles, at) }
+      rejected = if at >= 0 and List.at(open, at) { " !rejected" } else { "" }
+      ci = List.index_of(claimed, card)
+      handle = if ci < 0 { "" } else { " [#{List.at(hs, ci)}]" }
+      bullet = if ci >= 0 and List.at(stations, ci) == me { "*" } else { "-" }
       out <- "#{out}#{bullet} #{title}  [#{card}]#{handle}#{rejected}\n"
       k <- k + 1
     }

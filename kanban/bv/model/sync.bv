@@ -35,8 +35,8 @@ commit! = {
   code!(["add", "-A", "--", "tickets"])
   code!(["add", "-A", "--", "claims"])
   same Integer = code!(["diff", "--cached", "--quiet"])
-  names Text = out!(["diff", "--cached", "--name-only", "--", "tickets"])
-  what Text = if names == "" { "order" } else { "tickets" }
+  names = out!(["diff", "--cached", "--name-only", "--", "tickets"])
+  what = if names == "" { "order" } else { "tickets" }
   done *Integer = 1
   if same != 0 { done <- code!(["commit", "-q", "-m", what]) }
   return done == 0
@@ -48,12 +48,12 @@ something in, "" when there was nothing new (or no origin, or no branch
 there yet), or why it failed. A rebase that conflicts is undone.
 ------------------------------------------------------------------------
 integrate! = {
-  remotes Text = out!(["remote"])
+  remotes = out!(["remote"])
   fetched Integer = if List.contains(Text.lines(remotes), "origin") { code!(["fetch", "-q", "origin", "kanban"]) } else { 1 }
   behind Integer = if fetched == 0 { code!(["merge-base", "--is-ancestor", "origin/kanban", "HEAD"]) } else { 0 }
   rebased Integer = if behind != 0 { code!(["rebase", "-q", "--autostash", "origin/kanban"]) } else { 0 }
   if rebased != 0 { code!(["rebase", "--abort"]) }
-  result Text = if rebased != 0 { "order conflicts with origin; resolve in .kanban" } else if behind != 0 { "moved" } else { "" }
+  result = if rebased != 0 { "order conflicts with origin; resolve in .kanban" } else if behind != 0 { "moved" } else { "" }
   return result
 }
 
@@ -62,15 +62,15 @@ Pushed when ahead of origin: "" when there was nothing to push or it
 went, else why it didn't.
 ------------------------------------------------------------------------
 push! = {
-  ahead Text = out!(["rev-list", "--count", "origin/kanban..HEAD"])
-  n Text = Text.trim(ahead)
+  ahead = out!(["rev-list", "--count", "origin/kanban..HEAD"])
+  n = Text.trim(ahead)
   why *Text = ""
-  if n != "0" and n != "" { why <- pushed!() }
+  if n != "0" and n != "" { why <- pushed! }
   return why
 }
 pushed! = {
   :code, :out, :err = Git.run!(dir: "../../../.kanban", args: ["push", "-q", "-u", "origin", "kanban"])
-  why Text = if code == 0 { "" } else { Text.trim(Text.before("#{err}\n", "\n")) }
+  why = if code == 0 { "" } else { Text.trim(Text.before("#{err}\n", "\n")) }
   return why
 }
 
@@ -80,11 +80,11 @@ Its status says what it did.
 ------------------------------------------------------------------------
 @sync. = {
   inside Integer = code!(["rev-parse", "--is-inside-work-tree"])
-  if inside == 0 { sync!() }
+  if inside == 0 { sync! }
 }
 sync! = {
-  committed Boolean = commit!()
-  moved Text = integrate!()
-  failed Text = if moved == "" or moved == "moved" { push!() } else { moved }
+  committed = commit!
+  moved = integrate!
+  failed Text = if moved == "" or moved == "moved" { push! } else { moved }
   @status <- if failed != "" { "sync: #{failed}" } else if committed { "order pushed" } else if moved == "moved" { "order synced from origin" } else { "" }
 }

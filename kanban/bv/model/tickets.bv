@@ -13,13 +13,13 @@ it.
 type TicketFile(Text) {
   front_matter = (d TicketFile) -> {
     t Text = d
-    head Text = if Text.starts_with(t, "---\n") { Text.before(Text.after(t, "---\n"), "\n---\n") } else { "" }
+    head = if Text.starts_with(t, "---\n") { Text.before(Text.after(t, "---\n"), "\n---\n") } else { "" }
     status Text | null = TicketFile.field(head, "status")
     created Text | null = TicketFile.field(head, "created")
     TicketMeta(status: status, created: created)
   }
   set front_matter = (d TicketFile, m TicketMeta) -> {
-    b Text = TicketFile.body(d)
+    b = TicketFile.body(d)
     TicketFile("#{TicketFile.head(m)}#{b}")
   }
   body = (d TicketFile) -> {
@@ -31,13 +31,13 @@ type TicketFile(Text) {
   }
   \ A front matter's value for a key, or null.
   field = (head Text, key Text) -> {
-    line Text = Text.after("\n#{head}", "\n#{key}: ")
+    line = Text.after("\n#{head}", "\n#{key}: ")
     if line == "" { null } else { Text.trim(Text.before(line, "\n")) }
   }
   \ A front matter as written, with its fences, or nothing when it holds nothing.
   head = (m TicketMeta) -> {
-    s Text = if m.status == null { "" } else { "status: #{m.status}\n" }
-    c Text = if m.created == null { "" } else { "created: #{m.created}\n" }
+    s = if m.status == null { "" } else { "status: #{m.status}\n" }
+    c = if m.created == null { "" } else { "created: #{m.created}\n" }
     if s == "" and c == "" { "" } else { "---\n#{c}#{s}---\n" }
   }
 }
@@ -59,14 +59,14 @@ section, to the next `## ` heading or the end, with no line
 `Answered by …` (kanban/rejections.mjs).
 ------------------------------------------------------------------------
 openRejection = (body Text) -> {
-  lines List[Text] = Text.lines(body)
+  lines = Text.lines(body)
   inside *Boolean = false
   answered *Boolean = false
   found *Boolean = false
   i *Integer = 0
   repeat while i < List.size(lines) {
-    l Text = List.at(lines, i)
-    heading Boolean = Text.starts_with(l, "## ")
+    l = List.at(lines, i)
+    heading = Text.starts_with(l, "## ")
     found <- found or (heading and inside and not answered)
     inside <- if heading { l == "## Rejected" or Text.starts_with(l, "## Rejected ") } else { inside }
     answered <- if heading { false } else { answered or (inside and Text.starts_with(l, "Answered by ")) }
@@ -80,13 +80,13 @@ A ticket read from its file: its body's heading is its title.
 ------------------------------------------------------------------------
 ticketFrom = (slug Text) -> {
   d TicketFile | null = tickets[fileOf(slug)]
-  doc TicketFile = d ?? TicketFile("")
-  b Text = TicketFile.body(doc)
+  doc = d ?? TicketFile("")
+  b = TicketFile.body(doc)
   m TicketMeta = TicketFile.front_matter(doc)
-  heading Text = Text.trim(Text.before(Text.after(b, "# "), "\n"))
-  title Text = if heading == "" { slug } else { heading }
-  created Text = m.created ?? ""
-  rejected Boolean = openRejection(b)
+  heading = Text.trim(Text.before(Text.after(b, "# "), "\n"))
+  title = if heading == "" { slug } else { heading }
+  created = m.created ?? ""
+  rejected = openRejection(b)
   Ticket(slug: slug, title: title, created: created, rejected: rejected)
 }
 
@@ -120,7 +120,7 @@ Every ticket read from its file now, as a one-off read wants them (the
 board's print).
 ------------------------------------------------------------------------
 @read! = {
-  ns List[Text] = tickets.names
+  ns = tickets.names
   reload!(ns)
   return all
 }
@@ -130,7 +130,7 @@ Reads every ticket again.
 ------------------------------------------------------------------------
 reload! = (ns List[Text]) -> {
   all <- List.map(ns) (n) -> {
-    slug Text = slugOf(n)
+    slug = slugOf(n)
     t Ticket = ticketFrom(slug)
     t
   }
@@ -162,7 +162,7 @@ does. A table, not Unicode normalization: it spells `ø` and `ß`, which
 normalization leaves.
 ------------------------------------------------------------------------
 accented = "ßàáâãäåæçèéêëìíîïðñòóôõöøùúûüýþÿāăąćĉċčďđēĕėęěĝğġģĥħĩīĭįıĳĵķĸĺļľŀłńņňŉŋōŏőœŕŗřśŝşšţťŧũūŭůűųŵŷźżžſ"
-plain List[Text] = Text.split("ss a a a a a a ae c e e e e i i i i d n o o o o o o u u u u y th y a a a c c c c d d e e e e e g g g g h h i i i i i ij j k k l l l l l n n n n n o o o oe r r r s s s s t t t u u u u u u w y z z z s", " ")
+plain = Text.split("ss a a a a a a ae c e e e e i i i i d n o o o o o o u u u u y th y a a a c c c c d d e e e e e g g g g h h i i i i i ij j k k l l l l l n n n n n o o o oe r r r s s s s t t t u u u u u u w y z z z s", " ")
 
 ------------------------------------------------------------------------
 Text in ASCII where `accented` spells it, its accents typed apart
@@ -173,10 +173,10 @@ ascii = (t Text) -> {
   out *Text = ""
   i *Integer = 0
   repeat while i < Text.size(t) {
-    c Text = Text.at(t, i)
-    at Integer = Text.index_of(accented, c)
-    mark Boolean = c >= "\u{300}" and c <= "\u{36F}"
-    spelled Text = if at >= 0 { List.at(plain, at) ?? c } else { c }
+    c = Text.at(t, i)
+    at = Text.index_of(accented, c)
+    mark = c >= "\u{300}" and c <= "\u{36F}"
+    spelled = if at >= 0 { List.at(plain, at) ?? c } else { c }
     out <- if mark { out } else { "#{out}#{spelled}" }
     i <- i + 1
   }
@@ -189,7 +189,7 @@ is `cafe`), each run of anything but a letter or digit a dash, none at
 either end, cut to 60 at a word; "untitled" for none.
 ------------------------------------------------------------------------
 slugify = (title Text) -> {
-  folded Text = ascii(Text.lower(title))
+  folded = ascii(Text.lower(title))
   s *Text = Text.replace(folded, /[^a-z0-9]+/, "-")
   repeat while Text.starts_with(s, "-") {
     s <- Text.from(s, 1)
@@ -198,8 +198,8 @@ slugify = (title Text) -> {
     s <- Text.take(s, Text.size(s) - 1)
   }
   if Text.size(s) > 60 {
-    cut Text = Text.take(s, 60)
-    back Integer = Text.index_of(Text.reverse(cut), "-")
+    cut = Text.take(s, 60)
+    back = Text.index_of(Text.reverse(cut), "-")
     s <- if back < 0 { cut } else { Text.take(cut, 59 - back) }
   }
   if s == "" { "untitled" } else { s }
@@ -210,12 +210,12 @@ A new ticket from its title, its slug the title's, or that with `-2`,
 `-3`, … when it's taken: the slug it has.
 ------------------------------------------------------------------------
 @make! = (title Text, status Text, created Text) -> {
-  from Text = slugify(title)
+  from = slugify(title)
   slug *Text = from
   n *Integer = 2
   r *Text = "conflict"
   repeat while r == "conflict" {
-    tried Text = @create!(slug, title, status, created)
+    tried = @create!(slug, title, status, created)
     r <- tried
     if r == "conflict" {
       slug <- "#{from}-#{n}"
@@ -242,10 +242,10 @@ its type.
 ------------------------------------------------------------------------
 @for_edit = (slug Text) -> {
   text, version = tickets[fileOf(slug)].read()
-  raw Text = text ?? ""
-  d TicketFile = TicketFile(raw)
-  b Text = TicketFile.body(d)
-  return b, version
+  raw = text ?? ""
+  d = TicketFile(raw)
+  b = TicketFile.body(d)
+  b, version
 }
 
 ------------------------------------------------------------------------
@@ -254,15 +254,15 @@ was read at: "ok", or "conflict" when the file changed since.
 ------------------------------------------------------------------------
 @save_body! = (slug Text, b Text, version Text) -> {
   text, now = tickets[fileOf(slug)].read()
-  raw Text = text ?? ""
-  d TicketFile = TicketFile(raw)
+  raw = text ?? ""
+  d = TicketFile(raw)
   doc TicketFile = TicketFile.body(d, b)
-  r Text = tickets[fileOf(slug)].write!(doc, if: version)
+  r = tickets[fileOf(slug)].write!(doc, if: version)
   return r
 }
 
 @body = (slug Text) -> {
-  b Text = tickets[fileOf(slug)].body
+  b = tickets[fileOf(slug)].body
   return b
 }
 @set_body! = (slug Text, b Text) -> {

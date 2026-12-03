@@ -19,12 +19,12 @@ a crash is overwritten by the next edit of that ticket.
 @edit! = (slug Text) -> {
   body, version = Tickets.for_edit(slug)
   if version == null { return "missing" }
-  held Text = version ?? ""
-  name Text = "#{slug}.md"
+  held = version ?? ""
+  name = "#{slug}.md"
   scratch[name] <- body
-  visual Text = Process.env(name: "VISUAL", fallback: "")
-  editor Text = Process.env(name: "EDITOR", fallback: "vi")
-  command Text = if visual == "" { editor } else { visual }
+  visual = Process.env(name: "VISUAL", fallback: "")
+  editor = Process.env(name: "EDITOR", fallback: "vi")
+  command = if visual == "" { editor } else { visual }
   Terminal.hand!(command: "#{command} \".scratch/#{name}\"", dir: "..")
   back Text | null = scratch[name]
   edited Text = back ?? body

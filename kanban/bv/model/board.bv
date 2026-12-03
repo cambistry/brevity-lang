@@ -24,29 +24,29 @@ no list holds, newest first, if any. A card is in the first column whose
 list holds it.
 ------------------------------------------------------------------------
 arrange! = {
-  specs List[Text] = Lists.columns()
-  statuses List[Text] = Lists.statuses()
+  specs = Lists.columns
+  statuses List[Text] = Lists.statuses
   known List[Column] = List.map(specs) (spec) -> {
-    slug Text = Text.before(spec, " ")
-    rest Text = Text.trim(Text.after(spec, " "))
-    name Text = if rest == "" { slug } else { rest }
+    slug = Text.before(spec, " ")
+    rest = Text.trim(Text.after(spec, " "))
+    name = if rest == "" { slug } else { rest }
     Column(slug: slug, name: name, cards: [])
   }
   slugs List[Text] = List.map(known) (c) -> { c.slug }
   extra List[Text] = List.sort(List.filter(statuses) (s) -> { not List.contains(slugs, s) })
   others List[Column] = List.map(extra) (s) -> { Column(slug: s, name: "?#{s}", cards: []) }
-  all List[Column] = List.concat(known, others)
+  all = List.concat(known, others)
   seen *List[Text] = []
   placed List[Column] = List.map(all) (c Column) -> {
     slug Text = c.slug
-    name Text = c.name
+    name = c.name
     listed List[Text] = Lists.cards(slug)
-    mine List[Text] = List.filter(List.unique(listed)) (card) -> { not List.contains(seen, card) }
+    mine = List.filter(List.unique(listed)) (card) -> { not List.contains(seen, card) }
     seen <- List.concat(seen, mine)
     Column(slug: slug, name: name, cards: mine)
   }
   filed List[Text] = seen
-  newest List[Text] = Tickets.newest()
+  newest = Tickets.newest
   unfiled List[Text] = List.filter(newest) (t) -> { not List.contains(filed, t) }
   columns <- if unfiled == [] { placed } else { List.append(placed, Column(slug: "(unfiled)", name: "(unfiled)", cards: unfiled)) }
   @changes <- @changes + 1
@@ -57,7 +57,7 @@ The columns arranged now, as a one-off read wants them (the board's
 print).
 ------------------------------------------------------------------------
 @arranged! = {
-  arrange!()
+  arrange!
   return columns
 }
 

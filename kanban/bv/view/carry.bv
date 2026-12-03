@@ -14,11 +14,11 @@ shown, among all of the column's cards.
   out *List[Board::Column] = []
   i *Integer = 0
   repeat while i < List.size(cols) {
-    c Board::Column = List.at(cols, i)
-    rest List[Text] = List.filter(c.cards) (s) -> { s != card }
-    shownHere List[Text] = List.filter(among) (s) -> { s != card }
-    at Integer = if row < List.size(shownHere) { List.index_of(rest, List.at(shownHere, row)) } else if List.size(shownHere) > 0 { List.index_of(rest, List.last(shownHere)) + 1 } else { 0 }
-    cards List[Text] = if i == to { List.concat(List.append(List.take(rest, at), card), List.from(rest, at)) } else { rest }
+    c = List.at(cols, i)
+    rest = List.filter(c.cards) (s) -> { s != card }
+    shownHere = List.filter(among) (s) -> { s != card }
+    at = if row < List.size(shownHere) { List.index_of(rest, List.at(shownHere, row)) } else if List.size(shownHere) > 0 { List.index_of(rest, List.last(shownHere)) + 1 } else { 0 }
+    cards = if i == to { List.concat(List.append(List.take(rest, at), card), List.from(rest, at)) } else { rest }
     out <- List.append(out, Board::Column(slug: c.slug, name: c.name, cards: cards))
     i <- i + 1
   }
@@ -35,8 +35,8 @@ keyOf = (name Text) -> {
   first *Text = ""
   i *Integer = 0
   repeat while i < Text.size(name) and found == "" {
-    ch Text = Text.at(name, i)
-    letter Boolean = Text.upper(ch) != Text.lower(ch)
+    ch = Text.at(name, i)
+    letter = Text.upper(ch) != Text.lower(ch)
     first <- if first == "" and letter { ch } else { first }
     found <- if letter and ch == Text.upper(ch) { ch } else { found }
     i <- i + 1
@@ -51,15 +51,15 @@ from the column at `at` to the next with it, and from the last back to
 the first. -1 when none has it.
 ------------------------------------------------------------------------
 @named = (cols List[Board::Column], k Text, last Text, at Integer) -> {
-  q Text = Text.lower(k)
+  q = Text.lower(k)
   places *List[Integer] = []
   i *Integer = 0
   repeat while i < List.size(cols) {
-    c Board::Column = List.at(cols, i)
+    c = List.at(cols, i)
     places <- if c.slug != "(unfiled)" and keyOf(c.name) == q { List.append(places, i) } else { places }
     i <- i + 1
   }
   after List[Integer] = List.filter(places) (p) -> { p > at }
-  pick Integer = if List.size(places) == 0 { 0 - 1 } else if Text.lower(last) != q or List.size(after) == 0 { List.first(places) } else { List.first(after) }
+  pick = if List.size(places) == 0 { 0 - 1 } else if Text.lower(last) != q or List.size(after) == 0 { List.first(places) } else { List.first(after) }
   return pick
 }

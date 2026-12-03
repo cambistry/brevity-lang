@@ -17,7 +17,7 @@ type Lines(Text) {
   from = (xs List[Text]) -> Lines(Lines.text(xs))
   \ Lines as a file's text: each ends its line.
   text = (xs List[Text]) -> {
-    joined Text = List.join(xs, "\n")
+    joined = List.join(xs, "\n")
     if joined == "" { "" } else { "#{joined}\n" }
   }
 }
@@ -35,7 +35,7 @@ subscribes to.
 The statuses that have a list.
 ------------------------------------------------------------------------
 @statuses = {
-  ns List[Text] = lists.names
+  ns = lists.names
   return ns
 }
 
@@ -44,7 +44,7 @@ A status's cards, in order; none for a status with no list.
 ------------------------------------------------------------------------
 @cards = (status Text) -> {
   l Lines | null = lists[status]
-  ls Lines = l ?? Lines("")
+  ls = l ?? Lines("")
   xs List[Text] = Lines.lines(ls)
   return xs
 }
@@ -53,7 +53,7 @@ A status's cards, in order; none for a status with no list.
 A status's list, written whole.
 ------------------------------------------------------------------------
 @set_cards! = (status Text, cards List[Text]) -> {
-  ls Lines = Lines.from(cards)
+  ls = Lines.from(cards)
   lists[status] <- ls
 }
 
@@ -63,7 +63,7 @@ A status's list without a card, written only if it held it.
 drop! = (status Text, card Text) -> {
   l Lines | null = lists[status]
   held List[Text] = Lines.lines(l ?? Lines(""))
-  left List[Text] = List.concat(List.before(held, card), List.after(held, card))
+  left = List.concat(List.before(held, card), List.after(held, card))
   if List.contains(held, card) { lists[status] <- Lines.from(left) }
 }
 
@@ -71,7 +71,7 @@ drop! = (status Text, card Text) -> {
 A card out of every list that holds it.
 ------------------------------------------------------------------------
 @remove! = (card Text) -> {
-  ns List[Text] = lists.names
+  ns = lists.names
   i *Integer = 0
   repeat while i < List.size(ns) {
     drop!(List.at(ns, i), card)
@@ -84,7 +84,7 @@ A card out of every list that holds it, and into a status's list at a
 row of it.
 ------------------------------------------------------------------------
 @place! = (card Text, status Text, at Integer) -> {
-  ns List[Text] = lists.names
+  ns = lists.names
   others List[Text] = List.filter(ns) (n) -> { n != status }
   i *Integer = 0
   repeat while i < List.size(others) {
@@ -94,7 +94,7 @@ row of it.
   t Lines | null = lists[status]
   there List[Text] = Lines.lines(t ?? Lines(""))
   rest List[Text] = List.filter(there) (c) -> { c != card }
-  placed List[Text] = List.concat(List.concat(List.take(rest, at), [card]), List.from(rest, at))
+  placed = List.concat(List.concat(List.take(rest, at), [card]), List.from(rest, at))
   lists[status] <- Lines.from(placed)
 }
 

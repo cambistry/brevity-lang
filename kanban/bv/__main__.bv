@@ -97,7 +97,7 @@ clamp = (n Integer, lo Integer, hi Integer) -> Math.max(lo, Math.min(hi, n))
 A text at a width: cut with an ellipsis, or padded.
 ------------------------------------------------------------------------
 fit = (text Text, w Integer) -> {
-  n Integer = Text.size(text)
+  n = Text.size(text)
   if n <= w { "#{text}#{Text.repeat(" ", w - n)}" } else if w > 0 { "#{Text.take(text, w - 1)}…" } else { "" }
 }
 
@@ -108,10 +108,10 @@ wrap = (line Text, w Integer) -> {
   out *List[Text] = []
   rest *Text = line
   repeat while Text.size(rest) > w {
-    head Text = Text.take(rest, w + 1)
-    back Integer = Text.index_of(Text.reverse(head), " ")
-    at Integer = if back < 0 { w } else { Text.size(head) - 1 - back }
-    cut Integer = if at <= 0 { w } else { at }
+    head = Text.take(rest, w + 1)
+    back = Text.index_of(Text.reverse(head), " ")
+    at = if back < 0 { w } else { Text.size(head) - 1 - back }
+    cut = if at <= 0 { w } else { at }
     out <- List.append(out, Text.take(rest, cut))
     rest <- if Text.at(rest, cut) == " " { Text.from(rest, cut + 1) } else { Text.from(rest, cut) }
   }
@@ -125,14 +125,14 @@ room for it, and on a column too narrow for both, the tag wins.
 ------------------------------------------------------------------------
 cardLines = (title Text, w Integer, mark Text, tail Text) -> {
   rows List[Text] = wrap("#{title}#{tail}", w - 2)
-  first Text = fit("#{mark}#{List.first(rows)}", w)
-  lines List[Text] = if List.size(rows) > 1 { [first, fit("  #{List.join(List.from(rows, 1), " ")}", w)] } else { [first] }
-  whole Boolean = tail == "" or Text.ends_with(Text.trim_end(List.last(lines)), tail)
+  first = fit("#{mark}#{List.first(rows)}", w)
+  lines = if List.size(rows) > 1 { [first, fit("  #{List.join(List.from(rows, 1), " ")}", w)] } else { [first] }
+  whole = tail == "" or Text.ends_with(Text.trim_end(List.last(lines)), tail)
   own List[Text] = wrap(title, w - 2)
-  room Integer = w - 2 - Text.size(tail)
-  rest Text = List.join(List.from(own, 1), " ")
-  cut Text = if Text.size(rest) > room { "#{Text.trim_end(Text.take(rest, Math.max(0, room - 1)))}…" } else { rest }
-  last Text = if List.size(own) > 1 and room > 0 { "#{cut}#{tail}" } else { Text.trim_start(tail) }
+  room = w - 2 - Text.size(tail)
+  rest = List.join(List.from(own, 1), " ")
+  cut = if Text.size(rest) > room { "#{Text.trim_end(Text.take(rest, Math.max(0, room - 1)))}…" } else { rest }
+  last = if List.size(own) > 1 and room > 0 { "#{cut}#{tail}" } else { Text.trim_start(tail) }
   if whole { lines } else { [fit("#{mark}#{List.first(own)}", w), fit("  #{last}", w)] }
 }
 
@@ -141,11 +141,11 @@ A card by its slug: a claimed one with its tag, and this station's with
 `* ` for a bullet.
 ------------------------------------------------------------------------
 cardOf = (slug Text, w Integer) -> {
-  i Integer = List.index_of(claimSlugs, slug)
-  tail Text = if i < 0 { "" } else { List.at(claimTags, i) }
-  own Boolean = i >= 0 and List.at(claimOwn, i)
-  mark Text = if own { "* " } else { "- " }
-  title Text = titleOf(slug)
+  i = List.index_of(claimSlugs, slug)
+  tail = if i < 0 { "" } else { List.at(claimTags, i) }
+  own = i >= 0 and List.at(claimOwn, i)
+  mark = if own { "* " } else { "- " }
+  title = titleOf(slug)
   ls List[Text] = cardLines(title, w, mark, tail)
   ls
 }
@@ -155,17 +155,17 @@ A claimed card's lines as they show: this station's bold, a stale one
 dim, the handle in its station's colour between dim brackets.
 ------------------------------------------------------------------------
 claimStyled = (slug Text, ls List[Text]) -> {
-  i Integer = List.index_of(claimSlugs, slug)
+  i = List.index_of(claimSlugs, slug)
   if i < 0 { ls } else {
-    bold Text = if List.at(claimOwn, i) { "\u{1b}[1m" } else { "" }
-    dim Text = if List.at(claimStale, i) { "\u{1b}[2m" } else { "" }
-    cs Text = "#{bold}#{dim}"
-    handle Text = List.at(claimHandles, i)
+    bold = if List.at(claimOwn, i) { "\u{1b}[1m" } else { "" }
+    dim = if List.at(claimStale, i) { "\u{1b}[2m" } else { "" }
+    cs = "#{bold}#{dim}"
+    handle = List.at(claimHandles, i)
     colour Integer = List.at(claimColours, i)
-    l Text = List.last(ls)
-    at Integer = Text.index_of(l, " [#{handle}]")
-    after Integer = at + 3 + Text.size(handle)
-    tagged Text = if at < 0 { "#{cs}#{l}\u{1b}[0m" } else { "#{cs}#{Text.take(l, at + 1)}\u{1b}[0m\u{1b}[2m[\u{1b}[0m#{cs}\u{1b}[38;5;#{colour}m#{handle}\u{1b}[0m\u{1b}[2m]\u{1b}[0m#{cs}#{Text.from(l, after)}\u{1b}[0m" }
+    l = List.last(ls)
+    at = Text.index_of(l, " [#{handle}]")
+    after = at + 3 + Text.size(handle)
+    tagged = if at < 0 { "#{cs}#{l}\u{1b}[0m" } else { "#{cs}#{Text.take(l, at + 1)}\u{1b}[0m\u{1b}[2m[\u{1b}[0m#{cs}\u{1b}[38;5;#{colour}m#{handle}\u{1b}[0m\u{1b}[2m]\u{1b}[0m#{cs}#{Text.from(l, after)}\u{1b}[0m" }
     List.append(List.map(List.take(ls, List.size(ls) - 1)) (x Text) -> { if cs == "" { x } else { "#{cs}#{x}\u{1b}[0m" } }, tagged)
   }
 }
@@ -174,11 +174,11 @@ claimStyled = (slug Text, ls List[Text]) -> {
 A ticket's title; a slug with no ticket says so.
 ------------------------------------------------------------------------
 titleOf = (slug Text) -> {
-  i Integer = List.index_of(slugs, slug)
+  i = List.index_of(slugs, slug)
   if i < 0 { "#{slug}  (not found here: no ticket file in this checkout)" } else { List.at(titles, i) }
 }
 createdOf = (slug Text) -> {
-  i Integer = List.index_of(slugs, slug)
+  i = List.index_of(slugs, slug)
   if i < 0 { "" } else { List.at(createds, i) }
 }
 
@@ -197,14 +197,14 @@ Fewest columns that keep each at 50 or under, never under 40; two hold,
 narrower, down to a 45-wide screen.
 ------------------------------------------------------------------------
 fits = (w Integer, total Integer) -> {
-  fitMin Integer = (w + 3) / 43
-  fitMax Integer = (w + 3 + 52) / 53
-  floor Integer = if w < 45 { 1 } else { 2 }
+  fitMin = (w + 3) / 43
+  fitMax = (w + 3 + 52) / 53
+  floor = if w < 45 { 1 } else { 2 }
   clamp(Math.max(floor, Math.min(fitMax, fitMin)), 1, Math.max(1, total))
 }
 shown = () -> fits(width, List.size(board))
 cardWidth = () -> {
-  n Integer = shown()
+  n Integer = shown
   Math.max(6, (width - 3 * (n - 1)) / n)
 }
 
@@ -214,7 +214,7 @@ under the header and rule.
 ------------------------------------------------------------------------
 boardHeight = () -> if split { (height * 3 + 3) / 4 } else { height - 2 }
 bodyHeight = () -> {
-  b Integer = boardHeight()
+  b Integer = boardHeight
   Math.max(1, b - 2)
 }
 
@@ -224,7 +224,7 @@ in any case.
 ------------------------------------------------------------------------
 matches = (slug Text) -> {
   words List[Text] = List.filter(Text.split(Text.lower(filter), " ")) (w) -> { w != "" }
-  text Text = Text.lower("#{slug} #{titleOf(slug)}")
+  text = Text.lower("#{slug} #{titleOf(slug)}")
   List.size(List.filter(words) (w) -> { not Text.contains(text, w) }) == 0
 }
 
@@ -232,7 +232,7 @@ matches = (slug Text) -> {
 A column's cards, by its place: all of them, and those the board shows.
 ------------------------------------------------------------------------
 allAt = (i Integer) -> {
-  c Board::Column = List.at(board, i)
+  c = List.at(board, i)
   cs List[Text] = c.cards
   cs
 }
@@ -241,20 +241,20 @@ cardsAt = (i Integer) -> {
   shown *List[Text] = []
   k *Integer = 0
   repeat while k < List.size(all) {
-    s Text = List.at(all, k)
-    hit Boolean = matches(s)
+    s = List.at(all, k)
+    hit = matches(s)
     shown <- if hit { List.append(shown, s) } else { shown }
     k <- k + 1
   }
   shown
 }
 slugAt = (i Integer) -> {
-  c Board::Column = List.at(board, i)
+  c = List.at(board, i)
   s Text = c.slug
   s
 }
 nameAt = (i Integer) -> {
-  c Board::Column = List.at(board, i)
+  c = List.at(board, i)
   s Text = c.name
   s
 }
@@ -264,16 +264,16 @@ heightsOf = (cards List[Text], cw Integer) -> List.map(cards) (s Text) -> { List
 A column's remembered row, within its cards; and its first card shown.
 ------------------------------------------------------------------------
 rowOf = (slug Text, count Integer) -> {
-  i Integer = List.index_of(seen, slug)
+  i = List.index_of(seen, slug)
   r Integer = if i < 0 { 0 } else { List.at(rowsOf, i) }
   clamp(r, 0, Math.max(0, count - 1))
 }
 topOf = (slug Text) -> {
-  i Integer = List.index_of(seen, slug)
+  i = List.index_of(seen, slug)
   if i < 0 { 0 } else { List.at(topsOf, i) }
 }
 remember! = (slug Text, row Integer, top Integer) -> {
-  i Integer = List.index_of(seen, slug)
+  i = List.index_of(seen, slug)
   if i < 0 {
     seen <- List.append(seen, slug)
     rowsOf <- List.append(rowsOf, row)
@@ -289,7 +289,7 @@ The first card shown: it keeps the row whole on screen, and fills the
 column from the bottom when the rest would fit.
 ------------------------------------------------------------------------
 scrollTop = (heights List[Integer], row Integer, saved Integer, space Integer) -> {
-  count Integer = List.size(heights)
+  count = List.size(heights)
   top *Integer = Math.min(clamp(saved, 0, Math.max(0, count - 1)), row)
   repeat while top < row and sum(List.slice(heights, top, row + 1)) > space {
     top <- top + 1
@@ -308,10 +308,10 @@ bodyOf = (cards List[Text], cw Integer, space Integer, top Integer, cursor Integ
   out *List[Text] = []
   k *Integer = top
   repeat while k < List.size(cards) and List.size(out) < space {
-    slug Text = List.at(cards, k)
+    slug = List.at(cards, k)
     ls List[Text] = cardOf(slug, cw)
     plain List[Text] = claimStyled(slug, ls)
-    styled List[Text] = if slug == grabbed { List.map(ls) (l Text) -> { "\u{1b}[30;43m#{l}\u{1b}[0m" } } else if k == cursor { List.map(ls) (l Text) -> { "\u{1b}[7m#{l}\u{1b}[0m" } } else { plain }
+    styled = if slug == grabbed { List.map(ls) (l Text) -> { "\u{1b}[30;43m#{l}\u{1b}[0m" } } else if k == cursor { List.map(ls) (l Text) -> { "\u{1b}[7m#{l}\u{1b}[0m" } } else { plain }
     out <- List.concat(out, styled)
     k <- k + 1
   }
@@ -345,15 +345,15 @@ name on one line, a blank line, and as much of its body as fits, the
 last line cut to `…` when the rest doesn't.
 ------------------------------------------------------------------------
 splitPane = (slug Text, body List[Text], room Integer) -> {
-  rule List[Text] = [Text.repeat("─", width)]
-  head Integer = Text.size(" #{titleOf(slug)}")
-  when Text = if createdOf(slug) == "" { "" } else { " · #{createdOf(slug)}" }
-  line Text = fit(" #{titleOf(slug)}#{when} · #{slug}.md", width)
-  i Integer = List.index_of(claimSlugs, slug)
+  rule = [Text.repeat("─", width)]
+  head = Text.size(" #{titleOf(slug)}")
+  when = if createdOf(slug) == "" { "" } else { " · #{createdOf(slug)}" }
+  line = fit(" #{titleOf(slug)}#{when} · #{slug}.md", width)
+  i = List.index_of(claimSlugs, slug)
   claimed List[Text] = if i < 0 { [] } else { ["\u{1b}[38;5;#{List.at(claimColours, i)}m#{fit(" #{List.at(claimLines, i)}", width)}\u{1b}[0m"] }
   top List[Text] = List.concat(List.concat(rule, ["\u{1b}[1m#{Text.take(line, head)}\u{1b}[0m\u{1b}[2m#{Text.from(line, head)}\u{1b}[0m"]), List.append(claimed, fit("", width)))
   space Integer = Math.max(0, room - List.size(top))
-  shown List[Text] = if List.size(body) > space { List.append(List.take(body, Math.max(0, space - 1)), "…") } else { body }
+  shown = if List.size(body) > space { List.append(List.take(body, Math.max(0, space - 1)), "…") } else { body }
   rows *List[Text] = top
   i *Integer = 0
   repeat while i < space and i < List.size(shown) {
@@ -375,12 +375,12 @@ The board: a header and a rule, the columns' bodies, the selected ticket
 (below, in split mode), the keys.
 ------------------------------------------------------------------------
 paintBoard! = {
-  total Integer = List.size(board)
-  n Integer = shown()
-  cw Integer = cardWidth()
-  space Integer = bodyHeight()
+  total = List.size(board)
+  n Integer = shown
+  cw Integer = cardWidth
+  space Integer = bodyHeight
   col <- clamp(col, 0, Math.max(0, total - 1))
-  slid Integer = if col < left { col } else if col >= left + n { col - n + 1 } else { left }
+  slid = if col < left { col } else if col >= left + n { col - n + 1 } else { left }
   left <- clamp(slid, 0, Math.max(0, total - n))
   header *Text = ""
   rule *Text = ""
@@ -388,20 +388,20 @@ paintBoard! = {
   chosen *Text = ""
   i *Integer = 0
   repeat while i < n and left + i < total {
-    at Integer = left + i
-    c Board::Column = List.at(board, at)
-    slug Text = c.slug
-    name Text = c.name
+    at = left + i
+    c = List.at(board, at)
+    slug = c.slug
+    name = c.name
     cards List[Text] = cardsAt(at)
-    count Integer = List.size(cards)
+    count = List.size(cards)
     row Integer = rowOf(slug, count)
     top Integer = scrollTop(heightsOf(cards, cw), row, topOf(slug), space)
     remember!(slug, row, top)
-    tally Text = if at == col and count > 0 { "#{row + 1} / #{count}" } else { "#{count}" }
-    plain Text = fit(" #{name} #{tally}", cw)
-    more Text = if i == 0 and left > 0 { "‹#{Text.from(plain, 1)}" } else { plain }
-    label Text = if i == n - 1 and left + n < total { "#{Text.take(more, cw - 1)}›" } else { more }
-    title Text = if at == col { "\u{1b}[1;7m#{label}\u{1b}[0m" } else { "\u{1b}[1m#{label}\u{1b}[0m" }
+    tally = if at == col and count > 0 { "#{row + 1} / #{count}" } else { "#{count}" }
+    plain = fit(" #{name} #{tally}", cw)
+    more = if i == 0 and left > 0 { "‹#{Text.from(plain, 1)}" } else { plain }
+    label = if i == n - 1 and left + n < total { "#{Text.take(more, cw - 1)}›" } else { more }
+    title = if at == col { "\u{1b}[1;7m#{label}\u{1b}[0m" } else { "\u{1b}[1m#{label}\u{1b}[0m" }
     lines List[Text] = bodyOf(cards, cw, space, top, if at == col { row } else { 0 - 1 })
     header <- if i == 0 { title } else { "#{header}   #{title}" }
     rule <- if i == 0 { Text.repeat("─", cw) } else { "#{rule}   #{Text.repeat("─", cw)}" }
@@ -409,18 +409,18 @@ paintBoard! = {
     chosen <- if at == col and count > 0 { List.at(cards, row) } else { chosen }
     i <- i + 1
   }
-  under Text = if chosen == "" { "" } else { "#{titleOf(chosen)}  (#{chosen})" }
-  above List[Text] = List.concat([header, rule], body)
-  room Integer = height - List.size(above) - 1
+  under = if chosen == "" { "" } else { "#{titleOf(chosen)}  (#{chosen})" }
+  above = List.concat([header, rule], body)
+  room = height - List.size(above) - 1
   below List[Text] = Peek.lines(chosen, width - 2)
-  paneLines List[Text] = splitPane(chosen, below, room)
-  underLine List[Text] = ["\u{1b}[2m#{fit(under, width)}\u{1b}[0m"]
+  paneLines = splitPane(chosen, below, room)
+  underLine = ["\u{1b}[2m#{fit(under, width)}\u{1b}[0m"]
   pane List[Text] = if split { paneLines } else { underLine }
   filled *List[Text] = pane
   repeat while split and List.size(filled) < room {
     filled <- List.append(filled, "")
   }
-  screen List[Text] = List.concat(List.concat(above, filled), [keysLine()])
+  screen = List.concat(List.concat(above, filled), [keysLine])
   Terminal.paint(lines: screen)...
 }
 
@@ -437,12 +437,12 @@ keysLine = () -> {
   } else if confirming != "" {
     fit("Delete #{confirming}.md? (y/n)", width)
   } else if filtering {
-    hint Text = "  enter or / done  esc clear"
+    hint = "  enter or / done  esc clear"
     "#{fit("Filter: #{filter}█", Math.max(0, width - Text.size(hint)))}#{dim(fit(hint, Math.min(width, Text.size(hint))))}"
   } else if picking {
-    hint Text = "  enter/space drop  esc cancel"
-    to Text = if picked == "" or List.size(board) == 0 { "" } else { "  → #{nameAt(col)}" }
-    why Text = if message == "" { "" } else { "  (#{message})" }
+    hint = "  enter/space drop  esc cancel"
+    to = if picked == "" or List.size(board) == 0 { "" } else { "  → #{nameAt(col)}" }
+    why = if message == "" { "" } else { "  (#{message})" }
     "#{fit("Move to: #{picked}█#{to}#{why}", Math.max(0, width - Text.size(hint)))}#{dim(fit(hint, Math.min(width, Text.size(hint))))}"
   } else if message != "" {
     fit(message, width)
@@ -463,7 +463,7 @@ columnOf = (slug Text) -> {
   i *Integer = 0
   repeat while i < List.size(board) and found == "" {
     cards List[Text] = cardsAt(i)
-    name Text = nameAt(i)
+    name = nameAt(i)
     found <- if List.contains(cards, slug) { name } else { found }
     i <- i + 1
   }
@@ -477,22 +477,22 @@ show when not all fit.
 ------------------------------------------------------------------------
 paintPeek! = {
   lines List[Text] = Peek.lines(peeking, width - 2)
-  count Integer = List.size(lines)
+  count = List.size(lines)
   space Integer = Math.max(1, height - 4)
   peekTop <- clamp(peekTop, 0, Math.max(0, count - space))
-  when Text = if createdOf(peeking) == "" { "" } else { "  ·  #{createdOf(peeking)}" }
+  when = if createdOf(peeking) == "" { "" } else { "  ·  #{createdOf(peeking)}" }
   shown *List[Text] = []
   y *Integer = 0
   repeat while y < space {
-    at Integer = peekTop + y
+    at = peekTop + y
     shown <- List.append(shown, fit(if at < count { " #{List.at(lines, at)}" } else { "" }, width))
     y <- y + 1
   }
-  more Text = if count > space { "#{peekTop + 1}-#{Math.min(count, peekTop + space)}/#{count}  " } else { "" }
-  ci Integer = List.index_of(claimSlugs, peeking)
-  claim Text = if ci < 0 { "" } else { "  ·  #{List.at(claimLines, ci)}" }
+  more = if count > space { "#{peekTop + 1}-#{Math.min(count, peekTop + space)}/#{count}  " } else { "" }
+  ci = List.index_of(claimSlugs, peeking)
+  claim = if ci < 0 { "" } else { "  ·  #{List.at(claimLines, ci)}" }
   top List[Text] = ["\u{1b}[1m#{fit(" #{titleOf(peeking)}", width)}\u{1b}[0m", "\u{1b}[2m#{fit(" #{columnOf(peeking)}#{when}  ·  #{peeking}.md#{claim}", width)}\u{1b}[0m", Text.repeat("─", width)]
-  foot Text = "\u{1b}[2m#{fit("#{more}arrows ticket  pgup/pgdn scroll  enter/esc back", width)}\u{1b}[0m"
+  foot = "\u{1b}[2m#{fit("#{more}arrows ticket  pgup/pgdn scroll  enter/esc back", width)}\u{1b}[0m"
   screen List[Text] = List.append(List.concat(top, shown), foot)
   Terminal.paint(lines: screen)...
 }
@@ -513,7 +513,7 @@ stepRow = (row Integer, by Integer, count Integer) -> {
 The card covering a screen line of a column, or the nearest above it.
 ------------------------------------------------------------------------
 rowAtLine = (heights List[Integer], top Integer, y Integer) -> {
-  count Integer = List.size(heights)
+  count = List.size(heights)
   k *Integer = top
   line *Integer = 0
   repeat while k < count - 1 and y >= line + List.at(heights, k) {
@@ -528,21 +528,21 @@ The cursor to the next column that way, wrapping from the last to the
 first and back: onto the card nearest the same screen line.
 ------------------------------------------------------------------------
 across! = (by Integer) -> {
-  total Integer = List.size(board)
+  total = List.size(board)
   if total > 1 {
-    cw Integer = cardWidth()
-    space Integer = bodyHeight()
+    cw Integer = cardWidth
+    space Integer = bodyHeight
     here List[Text] = cardsAt(col)
-    hereSlug Text = slugAt(col)
+    hereSlug = slugAt(col)
     row Integer = rowOf(hereSlug, List.size(here))
     heights List[Integer] = heightsOf(here, cw)
     top Integer = scrollTop(heights, row, topOf(hereSlug), space)
     y Integer = sum(List.slice(heights, top, row))
-    next Integer = (col + by + total) % total
+    next = (col + by + total) % total
     there List[Text] = cardsAt(next)
-    thereSlug Text = slugAt(next)
+    thereSlug = slugAt(next)
     theirs List[Integer] = heightsOf(there, cw)
-    count Integer = List.size(there)
+    count = List.size(there)
     from Integer = scrollTop(theirs, rowOf(thereSlug, count), topOf(thereSlug), space)
     landed Integer = rowAtLine(theirs, from, y)
     col <- next
@@ -553,8 +553,8 @@ across! = (by Integer) -> {
 along! = (by Integer) -> {
   if List.size(board) > 0 {
     cards List[Text] = cardsAt(col)
-    slug Text = slugAt(col)
-    count Integer = List.size(cards)
+    slug = slugAt(col)
+    count = List.size(cards)
     remember!(slug, stepRow(rowOf(slug, count), by, count), topOf(slug))
   }
 }
@@ -570,7 +570,7 @@ The cursor onto a card, in whichever column holds it.
 focus! = (slug Text) -> {
   i *Integer = 0
   repeat while i < List.size(board) {
-    at Integer = List.index_of(cardsAt(i), slug)
+    at = List.index_of(cardsAt(i), slug)
     if at >= 0 {
       col <- i
       remember!(slugAt(i), at, topOf(slugAt(i)))
@@ -608,12 +608,12 @@ drop! = {
   card Text = grabbed
   to Text = slugAt(col)
   all List[Text] = allAt(col)
-  at Integer = List.index_of(all, card)
+  at = List.index_of(all, card)
   grabbed <- ""
   picking <- false
   if to != "(unfiled)" { Board.place!(card, to, at) }
   claimByMove!(card, grabFrom, to)
-  refresh!()
+  refresh!
   focus!(card)
   sync!()
 }
@@ -623,7 +623,7 @@ A move into Active claims the card for this station, unless another
 holds it; a move out of Active releases its claim, whoever holds it.
 ------------------------------------------------------------------------
 claimByMove! = (card Text, from Text, to Text) -> {
-  held Boolean = List.contains(claimSlugs, card)
+  held = List.contains(claimSlugs, card)
   if from != to and to == "active" and not held { claim!(card) }
   else if from != to and from == "active" { unclaim!(card) }
 }
@@ -644,7 +644,7 @@ cancel! = {
   board <- before
   grabbed <- ""
   picking <- false
-  refresh!()
+  refresh!
   focus!(card)
 }
 
@@ -654,7 +654,7 @@ unfiled column (a card is filed by a list, and none is put back in no
 list): it goes to the cursor's row there.
 ------------------------------------------------------------------------
 carryAcross! = (by Integer) -> {
-  total Integer = List.size(board)
+  total = List.size(board)
   next *Integer = (col + by + total) % total
   repeat while slugAt(next) == "(unfiled)" and next != col {
     next <- (next + by + total) % total
@@ -715,7 +715,7 @@ A carried card: the arrows and page keys, home and end carry it; space
 or enter drops it; esc puts it back.
 ------------------------------------------------------------------------
 carryKey! = (k Text) -> {
-  page Integer = Math.max(1, bodyHeight() - 1)
+  page = Math.max(1, bodyHeight - 1)
   if k == "space" or k == "enter" { drop!() }
   else if k == "esc" or k == "ctrl-c" { cancel!() }
   else if k == "left" or k == "h" { carryAcross!(0 - 1) }
@@ -737,12 +737,12 @@ following it, the filter narrowing the columns.
 The card under the cursor, by its slug: "" for none.
 ------------------------------------------------------------------------
 selected = () -> {
-  total Integer = List.size(board)
+  total = List.size(board)
   if total == 0 { "" } else { selectedIn(col) }
 }
 selectedIn = (i Integer) -> {
   cards List[Text] = cardsAt(i)
-  here Text = slugAt(i)
+  here = slugAt(i)
   row Integer = rowOf(here, List.size(cards))
   if List.size(cards) > 0 { List.at(cards, row) } else { "" }
 }
@@ -769,7 +769,7 @@ acrossCards! = (by Integer) -> {
 The peek follows the cursor to another card, from its top.
 ------------------------------------------------------------------------
 follow! = {
-  s Text = selected()
+  s = selected
   if s != "" and s != peeking {
     peeking <- s
     peekTop <- 0
@@ -781,11 +781,11 @@ The cursor to the nearest column that shows a card, the nearer on the
 left first.
 ------------------------------------------------------------------------
 nearestShown! = {
-  total Integer = List.size(board)
+  total = List.size(board)
   d *Integer = 0
   found *Boolean = false
   repeat while d < total and not found {
-    l Integer = col - d
+    l = col - d
     r Integer = col + d
     lcards List[Text] = cardsAt(Math.max(0, l))
     rcards List[Text] = cardsAt(Math.min(total - 1, r))
@@ -805,9 +805,9 @@ After the filter changes: the cursor stays on its card while it matches,
 else goes to the nearest column with a match.
 ------------------------------------------------------------------------
 refocus! = (was Text) -> {
-  hit Boolean = matches(was)
+  hit = matches(was)
   if was != "" and hit { focus!(was) } else {
-    s Text = selected()
+    s = selected
     if s == "" { nearestShown!() }
   }
 }
@@ -818,7 +818,7 @@ still move; space separates words. Enter or `/` keeps the filter, esc
 clears it.
 ------------------------------------------------------------------------
 filterKey! = (k Text) -> {
-  was Text = selected()
+  was = selected
   if k == "up" { along!(0 - 1) }
   else if k == "down" { along!(1) }
   else if k == "left" { across!(0 - 1) }
@@ -838,7 +838,7 @@ filterKey! = (k Text) -> {
 Esc with a filter kept: the whole board again, the cursor on its card.
 ------------------------------------------------------------------------
 clearFilter! = {
-  was Text = selected()
+  was = selected
   filter <- ""
   if was != "" { focus!(was) }
 }
@@ -856,11 +856,11 @@ names such a column `?status`).
 make! = (title Text) -> {
   here Text = if List.size(board) > 0 { slugAt(col) } else { "inbox" }
   named Text = if List.size(board) > 0 { nameAt(col) } else { "" }
-  status Text = if here == "(unfiled)" or Text.starts_with(named, "?") { "inbox" } else { here }
-  created Text = Process.today()
-  slug Text = Tickets.make!(title, status, created)
+  status = if here == "(unfiled)" or Text.starts_with(named, "?") { "inbox" } else { here }
+  created = Process.today
+  slug = Tickets.make!(title, status, created)
   Board.place!(slug, status, 0)
-  refresh!()
+  refresh!
   focus!(slug)
   message <- "created #{slug}.md"
   sync!()
@@ -872,7 +872,7 @@ Typing a new ticket's title: enter makes it, esc doesn't.
 promptKey! = (k Text) -> {
   if k == "enter" {
     prompting <- false
-    title Text = Text.trim(prompt)
+    title = Text.trim(prompt)
     if title != "" { make!(title) }
   }
   else if k == "esc" or k == "ctrl-c" { prompting <- false }
@@ -910,7 +910,7 @@ delete! = (slug Text) -> {
   Tickets.delete!(slug)
   Board.remove!(slug)
   unclaim!(slug)
-  refresh!()
+  refresh!
   message <- "deleted #{slug}.md"
   sync!()
 }
@@ -920,10 +920,10 @@ delete! = (slug Text) -> {
 save is synced.
 ------------------------------------------------------------------------
 edit! = {
-  s Text = selected()
+  s Text = selected
   if s != "" {
-    r Text = Editor.edit!(s)
-    refresh!()
+    r = Editor.edit!(s)
+    refresh!
     message <- if r == "saved" { "saved #{s}.md" }
       else if r == "unchanged" { "#{s}.md unchanged" }
       else if r == "conflict" { "#{s}.md changed while it was edited: not saved (the edit is in .scratch/#{s}.md)" }
@@ -936,7 +936,7 @@ edit! = {
 `c`: the selected ticket's title to the clipboard.
 ------------------------------------------------------------------------
 copy! = {
-  s Text = selected()
+  s = selected
   if s != "" {
     title Text = titleOf(s)
     code Integer = Process.run!(command: "pbcopy", input: title)
@@ -954,7 +954,7 @@ following; the page keys, home and end scroll it; enter or esc closes
 it; `q` leaves.
 ------------------------------------------------------------------------
 peekKey! = (k Text) -> {
-  page Integer = Math.max(1, height - 5)
+  page = Math.max(1, height - 5)
   if k == "enter" or k == "esc" { peeking <- "" }
   else if k == "q" or k == "ctrl-c" { leave!() }
   else if k == "up" or k == "k" {
@@ -984,42 +984,42 @@ The arrows and `h j k l`, the page keys, home and end and `g` `G` move
 the cursor; space grabs; `m` moves a card by a column's key; `q` leaves.
 ------------------------------------------------------------------------
 browseKey! = (k Text) -> {
-  page Integer = Math.max(1, bodyHeight() - 1)
-  if k == "q" or k == "ctrl-c" { leave!() }
-  if k == "space" { grab!() }
+  page = Math.max(1, bodyHeight - 1)
+  if k == "q" or k == "ctrl-c" { leave! }
+  if k == "space" { grab! }
   if k == "enter" {
-    s Text = selected()
+    s = selected
     peeking <- s
     peekTop <- 0
   }
   if k == "f" { split <- not split }
   if k == "/" { filtering <- true }
   if k == "n" {
-    clearFilter!()
+    clearFilter!
     prompting <- true
     prompt <- ""
   }
   if k == "d" {
-    s Text = selected()
+    s = selected
     confirming <- s
   }
-  if k == "c" { copy!() }
-  if k == "e" { edit!() }
+  if k == "c" { copy! }
+  if k == "e" { edit! }
   if k == "u" {
-    s Text = selected()
+    s = selected
     if s != "" and List.contains(claimSlugs, s) {
       confirming <- s
       releasing <- true
     }
   }
   if k == "r" {
-    refresh!()
+    refresh!
     message <- "board read again"
-    sync!()
+    sync!
   }
-  if k == "esc" { clearFilter!() }
+  if k == "esc" { clearFilter! }
   if k == "m" {
-    grab!()
+    grab!
     picking <- grabbed != ""
     picked <- ""
   }
@@ -1047,12 +1047,12 @@ Reading the model: the claims, the columns and the tickets.
 The claims, read again.
 ------------------------------------------------------------------------
 refreshClaims! = {
-  cs List[Claims::Claim] = Claims.all()
+  cs List[Claims::Claim] = Claims.all
   stations List[Text] = List.map(cs) (c Claims::Claim) -> {
-    s Text = c.station
+    s = c.station
     s
   }
-  hs List[Text] = Station.handles(stations)
+  hs = Station.handles(stations)
   slugs2 *List[Text] = []
   colours *List[Integer] = []
   tags *List[Text] = []
@@ -1061,20 +1061,20 @@ refreshClaims! = {
   lines *List[Text] = []
   i *Integer = 0
   repeat while i < List.size(cs) {
-    c Claims::Claim = List.at(cs, i)
-    station Text = c.station
-    since Text = c.since
-    last Text = c.last
+    c = List.at(cs, i)
+    station = c.station
+    since = c.since
+    last = c.last
     quiet Integer = Station.quiet(last)
-    age Text = Station.ago(last)
-    held Text = Station.ago(since)
+    age = Station.ago(last)
+    held = Station.ago(since)
     colour Integer = Station.colour(station)
-    old Boolean = quiet > staleMinutes
-    handle Text = List.at(hs, i)
-    agent Text = if c.agent { " (agent)" } else { "" }
-    lastly Text = if last != since { " (last activity #{age} ago)" } else { "" }
-    flag Text = if old { ", stale" } else { "" }
-    aged Text = if old { " #{age}" } else { "" }
+    old = quiet > staleMinutes
+    handle = List.at(hs, i)
+    agent = if c.agent { " (agent)" } else { "" }
+    lastly = if last != since { " (last activity #{age} ago)" } else { "" }
+    flag = if old { ", stale" } else { "" }
+    aged = if old { " #{age}" } else { "" }
     slugs2 <- List.append(slugs2, c.slug)
     colours <- List.append(colours, colour)
     tags <- List.append(tags, " [#{handle}]#{aged}")
@@ -1096,19 +1096,19 @@ refreshClaims! = {
 The model's columns and the tickets' titles, read again.
 ------------------------------------------------------------------------
 refresh! = {
-  cs List[Board::Column] = Board.columns()
-  ts List[Tickets::Ticket] = Tickets.all()
+  cs List[Board::Column] = Board.columns
+  ts List[Tickets::Ticket] = Tickets.all
   board <- cs
   slugs <- List.map(ts) (t Tickets::Ticket) -> {
-    s Text = t.slug
+    s = t.slug
     s
   }
   titles <- List.map(ts) (t Tickets::Ticket) -> {
-    s Text = t.title
+    s = t.title
     s
   }
   createds <- List.map(ts) (t Tickets::Ticket) -> {
-    s Text = t.created
+    s = t.created
     s
   }
 }
@@ -1141,42 +1141,42 @@ change of the model.
 ------------------------------------------------------------------------
 start! = {
   Terminal.enter(title: "Kanban")...
-  thisStation Text = Station.name()
+  thisStation = Station.name
   me <- thisStation
-  staleHours Text = Process.env(name: "KANBAN_STALE_HOURS", fallback: "4")
+  staleHours = Process.env(name: "KANBAN_STALE_HOURS", fallback: "4")
   staleMinutes <- Math.to_integer(staleHours) * 60
-  refreshClaims!()
-  refresh!()
-  every Text = Process.env(name: "KANBAN_POLL", fallback: "15")
-  sub Clock.every(seconds: Math.to_integer(every)), (now Text) -> { poll!() }
+  refreshClaims!
+  refresh!
+  every = Process.env(name: "KANBAN_POLL", fallback: "15")
+  sub Clock.every(seconds: Math.to_integer(every)), (now Text) -> { poll! }
   sub Sync.status, (m Text) -> {
     if m != "" {
       message <- m
-      paint!()
+      paint!
     }
   }
   sub Faults.line, (m Text) -> {
     if m != "" {
       message <- m
-      paint!()
+      paint!
     }
   }
   sub Terminal.size, (columns: Integer, rows: Integer) -> {
     width <- columns
     height <- rows
-    paint!()
+    paint!
   }
   sub Terminal.key, (k Text) -> { key!(k) }
   \ A carried card keeps the columns as they stood when it was grabbed: a change waits for the drop.
   sub Board.changes, (n Integer) -> {
     if grabbed == "" {
-      refresh!()
-      paint!()
+      refresh!
+      paint!
     }
   }
   sub Claims.changes, (n Integer) -> {
-    refreshClaims!()
-    if grabbed == "" { paint!() }
+    refreshClaims!
+    if grabbed == "" { paint! }
   }
 }
 
@@ -1185,12 +1185,12 @@ start! = {
 statuses named, and the end.
 ------------------------------------------------------------------------
 print! = (only List[Text]) -> {
-  t Text = Print.text!(only)
+  t = Print.text!(only)
   Process.write(text: t)...
   Process.exit(code: 0)...
 }
 
-args List[Text] = Process.args()
-printing Boolean = List.size(args) > 0 and List.first(args) == "--print"
-statuses List[Text] = if printing { List.from(args, 1) } else { [] }
+args = Process.args()
+printing = List.size(args) > 0 and List.first(args) == "--print"
+statuses = if printing { List.from(args, 1) } else { [] }
 if printing { print!(statuses) } else { start!() }

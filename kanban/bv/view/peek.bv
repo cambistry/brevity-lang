@@ -12,10 +12,10 @@ wrap = (line Text, w Integer) -> {
   out *List[Text] = []
   rest *Text = line
   repeat while Text.size(rest) > w {
-    head Text = Text.take(rest, w + 1)
-    back Integer = Text.index_of(Text.reverse(head), " ")
-    at Integer = if back < 0 { w } else { Text.size(head) - 1 - back }
-    cut Integer = if at <= 0 { w } else { at }
+    head = Text.take(rest, w + 1)
+    back = Text.index_of(Text.reverse(head), " ")
+    at = if back < 0 { w } else { Text.size(head) - 1 - back }
+    cut = if at <= 0 { w } else { at }
     out <- List.append(out, Text.take(rest, cut))
     rest <- if Text.at(rest, cut) == " " { Text.from(rest, cut + 1) } else { Text.from(rest, cut) }
   }
@@ -27,14 +27,14 @@ A body's lines: its first heading (`# …`) dropped, then its blank lines
 at either end.
 ------------------------------------------------------------------------
 bodyLines = (body Text) -> {
-  all List[Text] = Text.lines(body)
+  all = Text.lines(body)
   heading *Integer = 0 - 1
   i *Integer = 0
   repeat while i < List.size(all) and heading < 0 {
     heading <- if Text.starts_with(List.at(all, i), "# ") { i } else { heading }
     i <- i + 1
   }
-  rest List[Text] = if heading < 0 { all } else { List.concat(List.take(all, heading), List.from(all, heading + 1)) }
+  rest = if heading < 0 { all } else { List.concat(List.take(all, heading), List.from(all, heading + 1)) }
   first *Integer = 0
   repeat while first < List.size(rest) and Text.trim(List.at(rest, first)) == "" {
     first <- first + 1
@@ -54,7 +54,7 @@ a slug with no ticket.
   t Tickets::Ticket | null = Tickets.find(slug)
   text *Text = ""
   if t != null {
-    b Text = Tickets.body(slug)
+    b = Tickets.body(slug)
     text <- b
   }
   lines List[Text] = bodyLines(text)
@@ -64,6 +64,6 @@ a slug with no ticket.
     wrapped <- List.concat(wrapped, wrap(Text.trim_end(List.at(lines, i)), width))
     i <- i + 1
   }
-  out List[Text] = if List.size(wrapped) == 0 { ["(no description)"] } else { wrapped }
+  out = if List.size(wrapped) == 0 { ["(no description)"] } else { wrapped }
   return out
 }

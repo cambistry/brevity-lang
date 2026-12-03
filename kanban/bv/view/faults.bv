@@ -21,16 +21,16 @@ message could hold.
 field = (entry Text, key Text) -> Text.before(Text.after(entry, "\"#{key}\":\""), "\"")
 
 said = (entry Text) -> {
-  actor Text = field(entry, "actor")
-  op Text = field(entry, "op")
-  at Text = if actor == "" { "the board" } else { "#{actor}, #{op}" }
+  actor = field(entry, "actor")
+  op = field(entry, "op")
+  at = if actor == "" { "the board" } else { "#{actor}, #{op}" }
   "fault in #{at}: see .scratch/faults.log"
 }
 
 sub log.read, (t Text | null, v Text | null) -> {
-  all List[Text] = Text.lines(t ?? "")
-  entries List[Text] = List.filter(all) (l) -> { l != "" }
-  n Integer = List.size(entries)
+  all = Text.lines(t ?? "")
+  entries = List.filter(all) (l) -> { l != "" }
+  n = List.size(entries)
   if seen >= 0 and n > seen { @line <- said(List.last(entries)) }
   seen <- n
 }
