@@ -237,6 +237,10 @@ export function genFunctionBodyCode(ctx, params, body, outerEnv = null, declared
   const { env: typeEnv } = buildTypeEnv(params, body, null, null, ctx.typeDecls);
   const savedTypeEnv = ctx.currentTypeEnv;
   ctx.currentTypeEnv = typeEnv;
+  // A param hides a cell of its name inside the function: its name reads the param.
+  const savedStateNames = ctx.stateVarNames;
+  const paramNames = new Set(params.map(p => p.name).filter(Boolean));
+  if (savedStateNames && paramNames.size) ctx.stateVarNames = new Set([...savedStateNames].filter(n => !paramNames.has(n)));
   // Save parent SSA scope; lambda body has its own fresh scope. Parameters
   // pass through unsuffixed (they're JS function-locals via destructuring),
   // so they enter the scope as identity mappings via makeBindingContext's
@@ -428,6 +432,7 @@ export function genFunctionBodyCode(ctx, params, body, outerEnv = null, declared
     }
   }
   ctx.currentTypeEnv = savedTypeEnv;
+  ctx.stateVarNames = savedStateNames;
   ctx.ssaScope = savedSsaScope;
   ctx.ssaCounts = savedSsaCounts;
   return `async (_s) => {${destr}${code}\n}`;

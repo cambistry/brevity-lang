@@ -608,10 +608,17 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
 
   const isKnownLocal = (name) => localScopes.some(scope => scope.has(name));
   const addRef = (name, typeName = null) => refVarScopes[refVarScopes.length - 1].set(name, typeName);
-  const isRef = (name) => ownCellWrites.has(name) || refVarScopes.some(s => s.has(name));
+  // A param's name, in its function's scope: it hides any cell of that name around it.
+  const LOCAL = Symbol('local');
+  const addLocalName = (name) => refVarScopes[refVarScopes.length - 1].set(name, LOCAL);
+  const innermostRef = (name) => { for (let i = refVarScopes.length - 1; i >= 0; i--) if (refVarScopes[i].has(name)) return refVarScopes[i].get(name); return undefined; };
+  const isRef = (name) => {
+    for (let i = refVarScopes.length - 1; i >= 0; i--) if (refVarScopes[i].has(name)) return refVarScopes[i].get(name) !== LOCAL;
+    return ownCellWrites.has(name);
+  };
   const addReadonlyParam = (name) => { if (name) readonlyParamScopes[readonlyParamScopes.length - 1].add(name); };
   const isReadonlyParam = (name) => readonlyParamScopes.some(s => s.has(name));
-  const refType = (name) => { for (let i = refVarScopes.length - 1; i >= 0; i--) { if (refVarScopes[i].has(name)) return refVarScopes[i].get(name); } return null; };
+  const refType = (name) => { const t = innermostRef(name); return t === LOCAL || t === undefined ? null : t; };
   // Detect << (append) and >> (prepend) as two consecutive LT or GT tokens
   const peekIsAppend = () => peek().type === 'LT' && tokens[pos + 1]?.type === 'LT';
   const peekIsPrepend = () => peek().type === 'GT' && tokens[pos + 1]?.type === 'GT';
@@ -2167,7 +2174,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     }
     for (const p of params) {
       declareLocal(p.name);
-      if (p.ref) addRef(p.name);
+      if (p.ref) addRef(p.name); else addLocalName(p.name);
       if (p.readonly) addReadonlyParam(p.name);
     }
     let returnType = null;

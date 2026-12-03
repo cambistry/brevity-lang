@@ -951,18 +951,25 @@ ${subSlots.map(s => {
       : `_p.positional.get(${at++}).cloned().unwrap_or(Value::Null)`;
     return `                let ${rustIdent(p.name)} = ${convertFromValue(read, t)};`;
   });
-  for (const d of (G.ctx.stateVarDecls || [])) subTypeEnv.set(d.name, d.typeNameEnc);
+  // A param hides a cell of its name inside the handler: its name reads the param.
+  const paramNames = new Set((s.params || []).map(p => p?.name).filter(Boolean));
+  for (const d of (G.ctx.stateVarDecls || [])) if (!paramNames.has(d.name)) subTypeEnv.set(d.name, d.typeNameEnc);
   // Compile body using genRustLocals
   const savedScope = G.ctx.ssaScope;
   const savedCounts = G.ctx.ssaCounts;
-  const bodyLines = genRustLocals(
-    s.body,
-    subTypeEnv,
-    { fnDefs: new Map(), skipSet: new Set(), capturePoints: new Map() },
-    new Set(),
-    '                ',
-    new Map(),
-  );
+  const savedStateNames = G.ctx.stateVarNames;
+  if (savedStateNames && paramNames.size) G.ctx.stateVarNames = new Set([...savedStateNames].filter(n => !paramNames.has(n)));
+  let bodyLines;
+  try {
+    bodyLines = genRustLocals(
+      s.body,
+      subTypeEnv,
+      { fnDefs: new Map(), skipSet: new Set(), capturePoints: new Map() },
+      new Set(),
+      '                ',
+      new Map(),
+    );
+  } finally { G.ctx.stateVarNames = savedStateNames; }
   G.ctx.ssaScope = savedScope;
   G.ctx.ssaCounts = savedCounts;
   return `            ${s.slot} => {

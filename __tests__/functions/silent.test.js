@@ -271,7 +271,7 @@ describe('silent function — compile errors', () => {
       x *Integer = 0
 
       @test = () -->
-        apply! = (x) ->  x <- x .
+        apply! = (v) ->  x <- v .
         result Integer = apply!(42)
         return x
       end@test

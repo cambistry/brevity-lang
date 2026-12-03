@@ -114,9 +114,16 @@ function genSubscribeCallStmt(ctx, expr, _typeEnv, _sCtx, I, outLines) {
   };
   const savedTypeEnv = ctx.currentTypeEnv;
   ctx.currentTypeEnv = bodyTypeEnv;
+  // A param hides a cell of its name inside the handler: its name reads the param.
+  const savedStateNames = ctx.stateVarNames;
+  const paramNames = new Set(params.map(p => p?.name).filter(Boolean));
+  if (savedStateNames && paramNames.size) ctx.stateVarNames = new Set([...savedStateNames].filter(n => !paramNames.has(n)));
   const funI = I + '        ';
-  const bodyLines = genLocals(ctx, expr.body, bodyTypeEnv, bodySCtx, funI);
-  ctx.currentTypeEnv = savedTypeEnv;
+  let bodyLines;
+  try { bodyLines = genLocals(ctx, expr.body, bodyTypeEnv, bodySCtx, funI); } finally {
+    ctx.currentTypeEnv = savedTypeEnv;
+    ctx.stateVarNames = savedStateNames;
+  }
 
 
   // A subscription's id comes from the same sequence as every send's, so it can't

@@ -3861,6 +3861,16 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
   const walkForInstanceFits = (node) => {
     if (!node || typeof node !== 'object') return;
     if (node.type === 'Function') return; // function literal: validated by recursive validateBody
+    // A subscription's handler: its params are its names inside it, over any of the file's.
+    // (Their types are the delivery's, judged where it's read.)
+    if (node.type === 'SubscribeCall' && Array.isArray(node.params) && node.params.length) {
+      const saved = node.params.map(p => [p.name, typeEnv.has(p.name), typeEnv.get(p.name)]);
+      for (const p of node.params) typeEnv.set(p.name, undefined);
+      try { for (const s of node.body || []) walkForInstanceFits(s); } finally {
+        for (const [n, had, t] of saved) { if (had) typeEnv.set(n, t); else typeEnv.delete(n); }
+      }
+      return;
+    }
     if (node.type === 'TypedAssign') {
       checkInstanceFits(node.name, node.typeNameEnc, node.value, 'bind', '');
       // Scalars are judged where a bind is (checkAnnotationValue); a declared type or a List

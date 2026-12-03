@@ -55,3 +55,50 @@ describe('subscribe — the handler\'s params', () => {
     });
   });
 });
+
+// A param shadows a name of the file it shares, inside the handler: here a cell, `columns`. So
+// does a handler's or a lambda's.
+const shadowing = `
+  use Pane = "Pane"
+  columns *List[Text] = ["a", "b"]
+  w *Integer = 0
+  @watch. = {
+    sub Pane.size, (columns: Integer, rows: Integer) -> {
+      w <- columns
+    }
+  }
+  @seen = {
+    sw Integer = w
+    cs List[Text] = columns
+    return sw, cs
+  }
+  @named = (columns Integer) -> {
+    v Integer = columns + 1
+    return v
+  }
+  @lambda! = {
+    put! = (columns Integer) -> { w <- columns }
+    put!(7)
+    x Integer = w
+    return x
+  }
+`;
+
+describe('subscribe — a param named as a cell', () => {
+  it('is the param inside the handler, and the cell outside it; so in a handler and a lambda', async () => {
+    await createActor(shadowing, {
+      compileOptions: { remotes: [{ path: 'Pane', service: PANE }] },
+      expects: [
+        { input: { id: 'a', op: 'watch.', from: 'c' } },
+        { output: { id: '1', op: '$sub', to: 'Pane:size', from: ':watch.' } },
+        { input: { id: '1', re: [{ columns: 80, rows: 24 }], ty: [{ columns: 'Integer', rows: 'Integer' }] } },
+        { input: { id: 'b', op: 'seen', from: 'c' } },
+        { output: { id: 'b', re: [80, ['a', 'b']], ty: ['Integer', ['%t', 'List', ['Text']]], to: 'c' } },
+        { input: { id: 'n', op: [[4], 'named'], ty: [['Integer']], from: 'c' } },
+        { output: { id: 'n', re: [5], ty: ['Integer'], to: 'c' } },
+        { input: { id: 'l', op: 'lambda!', from: 'c' } },
+        { output: { id: 'l', re: [7], ty: ['Integer'], to: 'c' } },
+      ],
+    });
+  });
+});
