@@ -82,7 +82,7 @@ function handleTypedAssign_DepServiceRef(s, I, lines) {
     lines.push(`${I}    send_msg.insert("to".to_string(), json!(${to}));`);
     lines.push(`${I}    self.bv_send(Value::Object(send_msg));`);
     lines.push(`${I}    let _re = self.await_response(&send_id);`);
-    lines.push(`${I}    ${convertFromValue(`BvObject::pack(&_re).one()`, s.typeNameEnc)}`);
+    lines.push(`${I}    ${convertFromValue(`BvObject::tagged(&_re, self.last_self_ty.take()).one()`, s.typeNameEnc)}`);
     lines.push(`${I}};`);
     G.ctx.needsAwaitNew = true;
     return true;
@@ -914,7 +914,7 @@ function handleTypedAssign_RefFieldCall(s, typeEnv, I, lines) {
   if (ty) lines.push(`${I}    send_msg.insert("ty".to_string(), ${ty});`);
   lines.push(`${I}    self.bv_send(Value::Object(send_msg));`);
   lines.push(`${I}    let _re = self.await_response(&send_id);`);
-  lines.push(`${I}    ${convertFromValue(`BvObject::pack(&_re).one()`, s.typeNameEnc)}`);
+  lines.push(`${I}    ${convertFromValue(`BvObject::tagged(&_re, self.last_self_ty.take()).one()`, s.typeNameEnc)}`);
   lines.push(`${I}};`);
   G.ctx.needsAwaitNew = true;
 }
@@ -987,7 +987,7 @@ export function rustInlineTypedValue(bs, typeEnv, I, lines) {
     if (hasSendScope(v)) G.ctx.sendFrom = sendFromOf(v);
     try { genRustMemberCallAwait(v, typeEnv, I, lines); } finally { G.ctx.sendFrom = saved; }
     G.ctx.needsAwaitNew = true;
-    return convertFromValue('BvObject::pack(&_re).one()', bs.typeNameEnc);
+    return convertFromValue('BvObject::tagged(&_re, self.last_self_ty.take()).one()', bs.typeNameEnc);
   }
   // A call to a function of this actor (or one it's in) is a send, its reply a Value: read
   // into the bind's type, as a handler's typed bind does.
@@ -1048,7 +1048,7 @@ function genRustTypedAssignBody(s, typeEnv, fnDefs, sCtx, I, lines, i, body, mut
       if (s.typeNameEnc !== undefined && s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && G.ctx.destructuredMembers?.has(s.value.callee.name)) {
         genRustMemberCallAwait(s.value, typeEnv, I, lines);
         G.ctx.needsAwaitNew = true;
-        lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${convertFromValue('BvObject::pack(&_re).one()', s.typeNameEnc)};`);
+        lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${convertFromValue('BvObject::tagged(&_re, self.last_self_ty.take()).one()', s.typeNameEnc)};`);
         return true;
       }
 
@@ -1339,7 +1339,8 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
           const tempName = `_r${G.ctx.fnTempCounter++}`;
           // The whole reply, not its one value: a call that ends in `.one_or_null()` without it.
           const whole = genRustExpr(s.source, typeEnv).replace(/BvObject::pack\(&(_cfr\w*)\)\.one_or_null\(\) \}$/, '$1 }');
-          lines.push(`${I}let ${tempName} = BvObject::pack(&${whole});`);
+          // Split by the reply's tags (\`call_fn\` keeps them, as a self-send's).
+          lines.push(`${I}let ${tempName} = { let _w = ${whole}; BvObject::tagged(&_w, self.last_self_ty.take()) };`);
           for (const item of s.pattern) {
             if (item.discard) continue;
             const key = item.named ? item.name : item.key;

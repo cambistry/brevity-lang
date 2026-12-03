@@ -31,7 +31,7 @@ describe('protected labels — runtime', () => {
 
   it('a protected cell is set by $set to . ~name — from inside', async () => {
     await expectBehavior(script,
-      { input: { id: '1', test: { op: [[5], '$set'], to: ':~val' }, from: 't' } },
+      { input: { id: '1', test: { op: [[5], '$set'], ty: [['Integer']], to: ':~val' }, from: 't' } },
       { input: { id: '2', op: 'read', from: 'c' } },
       { output: { id: '2', re: [5], ty: ['Integer'], to: 'c' } },
     );
@@ -39,7 +39,7 @@ describe('protected labels — runtime', () => {
 
   it('a protected cell is set by $set to . ~name — each cell by its own label', async () => {
     await expectBehavior(script,
-      { input: { id: '1', test: { op: [['hi'], '$set'], to: ':~label' }, from: 't' } },
+      { input: { id: '1', test: { op: [['hi'], '$set'], ty: [['Text']], to: ':~label' }, from: 't' } },
       { input: { id: '2', op: 'readLabel', from: 'c' } },
       { output: { id: '2', re: ['hi'], ty: ['Text'], to: 'c' } },
       { input: { id: '3', op: 'read', from: 'c' } },
@@ -58,7 +58,7 @@ describe('protected labels — runtime', () => {
 
   it('a protected cell is set by $set to . ~name — a bare token is the public name, not the protected cell', async () => {
     await expectBehavior(script,
-      { input: { id: '1', test: { op: [[5], '$set'], to: ':val' }, from: 't' } },
+      { input: { id: '1', test: { op: [[5], '$set'], ty: [['Integer']], to: ':val' }, from: 't' } },
       { output: { id: '1', ex: { $set: 'unhandled' }, to: 't' } },
       { input: { id: '2', op: 'read', from: 'c' } },
       { output: { id: '2', re: [0], ty: ['Integer'], to: 'c' } },

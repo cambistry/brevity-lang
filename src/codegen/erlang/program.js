@@ -222,14 +222,19 @@ function makeErlDispatchRet(ctx, fields, typeEnv, replyCtx) {
         : (f.expr ? genReturnValue(ctx, f.expr, typeEnv, replyCtx) : 'null');
       return `${erlString(f.key)} => ${val}`;
     });
-    return `{ok, #{${namedPairs.join(', ')}}, ${genTyBody(ctx, fields, typeEnv, replyCtx) ?? 'null'}}`;
+    const ty = genTyBody(ctx, fields, typeEnv, replyCtx);
+    // A reply carries its tags: where its types aren't known, its values' as made.
+    if (ty === null || ty === undefined) return `begin ReB_ = #{${namedPairs.join(', ')}}, {ok, ReB_, maps:map(fun(_, V_) -> bv_ty_of(V_, []) end, ReB_)} end`;
+    return `{ok, #{${namedPairs.join(', ')}}, ${ty}}`;
   }
   const posVals = pos.map(f => {
     if (f.expr) return genReturnValue(ctx, f.expr, typeEnv, replyCtx);
     if (f.name) return genExpr(ctx, { type: 'Identifier', name: f.name }, typeEnv, replyCtx);
     return 'null';
   });
-  return `{ok, [${posVals.join(', ')}], ${genTyBody(ctx, fields, typeEnv, replyCtx) ?? 'null'}}`;
+  const ty = genTyBody(ctx, fields, typeEnv, replyCtx);
+  if ((ty === null || ty === undefined) && posVals.length) return `begin ReB_ = [${posVals.join(', ')}], {ok, ReB_, bv_values_ty_(ReB_, false)} end`;
+  return `{ok, [${posVals.join(', ')}], ${ty ?? 'null'}}`;
 }
 
 const isPrivateOp = op => !/^(@|set$|update$|set@|subscribe@|new@|new$)/.test(op);
@@ -914,13 +919,14 @@ function genPublicFnInner(ctx, fn, { skipTypeCheck = false, hasOverloads = false
   if (arityCheck) {
     // For overloaded functions: hoist bv_object_pack before the condition,
     // remove it from param lines, and add arity check to condition
-    const bodyLines = lines.filter(l => !/bv_object_(args|pack)\(Payload/.test(l));
+    const bodyLines = lines.filter(l => !/bv_object_(args|pack|shaped)\(Payload/.test(l));
     const bodyBlock = bodyLines.length > 0 ? bodyLines.join('\n') + '\n' + replyBlock : replyBlock;
     const hasPositional = params.some(p => p.positional && !p.rest);
     const hasRest = params.some(p => p.rest);
+    const named = params.some(p => p.positional === false && !p.rest);
     const structPackLine = hasRest
-      ? `${I}{Args_pos, Args_named} = bv_object_args(Payload, Message),`
-      : `${I}{S_pos, S_named} = bv_object_args(Payload, Message),`;
+      ? `${I}{Args_pos, Args_named} = bv_object_args(Payload, Message, ${named}),`
+      : `${I}{S_pos, S_named} = bv_object_args(Payload, Message, ${named}),`;
     const fullCondition = typeCheck ? `${arityCheck} andalso ${typeCheck}` : arityCheck;
     return `${structPackLine}\n${I}case ${fullCondition} of\n${I}    true ->\n${bodyBlock.split('\n').map(l => '        ' + l).join('\n')};\n${I}    false ->\n${I}        nomatch\n${I}end`;
   }
@@ -1381,6 +1387,9 @@ function lambdaSelfRef(ctx, lName) {
   return lh ? erlString(lambdaValue(lh.selector, lh.fn)) : erlOp(lName);
 }
 
+// Whether a reply's last value is its named ones: a field of it is named.
+const namedOf = (fields) => fields.some(f => !f.positional && !f.spread);
+
 function genLambdaHandlerInner(ctx, lName, lVarName, fnNode, captures) {
   const params = fnNode.params || [];
   const I = '    ';
@@ -1452,10 +1461,10 @@ function genLambdaHandlerInner(ctx, lName, lVarName, fnNode, captures) {
       if (reply) {
         const replyExprF = genReplyBody(ctx, reply.fields, typeEnv, replyCtx);
         const tyExprF = genTyBody(ctx, reply.fields, typeEnv, replyCtx);
-        makeFinalRet = () => `{ok, ${replyExprF}, ${tyExprF || 'null'}}`;
+        makeFinalRet = () => (tyExprF ? `{ok, ${replyExprF}, ${tyExprF}}` : `begin ReF_ = ${replyExprF}, {ok, ReF_, bv_values_ty_(ReF_, ${namedOf(reply.fields)})} end`);
       } else if (returnNode) {
         const retExprF = genReplyBody(ctx, returnNode.fields, typeEnv, replyCtx);
-        makeFinalRet = () => `{ok, ${retExprF}, null}`;
+        makeFinalRet = () => `begin ReF_ = ${retExprF}, {ok, ReF_, bv_values_ty_(ReF_, ${namedOf(returnNode.fields)})} end`;
       } else {
         // Falling off its end, a lambda replies self, as a `!` function does.
         makeFinalRet = () => '{ok, [<<"#<:>"/utf8>>], null}';
@@ -1466,13 +1475,13 @@ function genLambdaHandlerInner(ctx, lName, lVarName, fnNode, captures) {
       const replyExpr = genReplyBody(ctx, reply.fields, typeEnv, replyCtx);
       const tyExpr = genTyBody(ctx, reply.fields, typeEnv, replyCtx, 'Re');
       lines.push(`${I}Re = ${replyExpr},`);
-      lines.push(`${I}{ok, Re, ${tyExpr || 'null'}}`);
+      lines.push(`${I}{ok, Re, ${tyExpr || `bv_values_ty_(Re, ${namedOf(reply.fields)})`}}`);
     } else if (returnNode) {
       const retCtx = { ...sCtx, stmtIdx: body.length };
       const replyExpr = genReplyBody(ctx, returnNode.fields, typeEnv, retCtx);
       const tyExpr = genTyBody(ctx, returnNode.fields, typeEnv, retCtx);
       lines.push(`${I}Re = ${replyExpr},`);
-      lines.push(`${I}{ok, Re, ${tyExpr || 'null'}}`);
+      lines.push(`${I}{ok, Re, ${tyExpr || `bv_values_ty_(Re, ${namedOf(returnNode.fields)})`}}`);
     } else if (implicitReturn) {
       const retCtx = { ...sCtx, stmtIdx: body.length };
       const retExpr = genExpr(ctx, implicitReturn.expr, typeEnv, retCtx);
@@ -1962,8 +1971,15 @@ ${testTypeClauses || '                _ -> null'};
                 false ->
             %% An intrinsic with a to names its target, as on the wire.
             OpName = bv_op_key_(OpName0, maps:get(<<"to">>, Test, null)),
-            Result3 = handle_op(OpName, #{}, bv_named_only_(Payload), Id, <<"__test">>),
-            handle_result(Result3, Id, From, OpName)
+            %% Its tags go with it; args with none are refused, as from anyone.
+            TestMsg = case maps:find(<<"ty">>, Test) of {ok, TestTy} -> #{<<"ty">> => TestTy}; error -> #{} end,
+            case is_list(Payload) andalso Payload =/= [] andalso not maps:is_key(<<"ty">>, TestMsg) of
+                true ->
+                    io:put_chars([json_encode(bv_reply_from_(#{<<"id">> => Id, <<"ex">> => #{bv_ex_key_(OpName0) => <<"schema_required">>}, <<"to">> => From})), $\n]);
+                false ->
+                    Result3 = handle_op(OpName, TestMsg, bv_named_only_(Payload), Id, <<"__test">>),
+                    handle_result(Result3, Id, From, OpName)
+            end
             end;
         error -> ok
     end end end end${targetRoutingEnd}.`;
@@ -2232,8 +2248,9 @@ self_send(<<"#<:", Sel/binary>>, Payload) when byte_size(Sel) > 0 ->
     S_ = binary:part(Sel, 0, byte_size(Sel) - 1),
     self_send(case bv_lambda_arm_(<<>>, <<":", S_/binary>>) of nomatch -> S_; A_ -> A_ end, Payload);
 self_send(OpName, Payload) ->
-    {ok, Re, _Ty} = bv_call_as_(fun() -> bv_call_self_(fun() -> handle_op(OpName, #{}, Payload, <<"0">>, <<"__self">>) end) end),
-    bv_object_pack(Re).
+    {ok, Re, Ty} = bv_call_as_(fun() -> bv_call_self_(fun() -> handle_op(OpName, #{}, Payload, <<"0">>, <<"__self">>) end) end),
+    %% The reply split by its tags.
+    bv_object_tagged(Re, Ty).
 ` : '';
 
   // A message to an actor held as a value, by its address (src/actor_values.js).

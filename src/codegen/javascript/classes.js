@@ -1,4 +1,5 @@
 import { inferType } from '../../type_infer.js';
+import { makerTag } from '../../actor_values.js';
 import { replyFieldsOf } from '../../call_types.js';
 import { inspectableFunctions, fnSignatureForm, fnAddress, fnKey } from '../fn_signature.js';
 import { markSendScopes, lambdaValue, lambdaArms } from '../send_scopes.js';
@@ -965,7 +966,8 @@ function genClass(ctx, actor, exportKw, remotes = null) {
         // fnCode is `async (_s) => {...}` — we invoke it inline to get the result. A lambda
         // that falls off its end (a `!` one, or one given to `over` that only writes) returns
         // self, as a `!` function does.
-        block += `\n        { const _r = await (${fnCode})(_s); re = _r === undefined ? "#<:>" : BvObject.splat(_r); }`;
+        // Tagged by its values as made, unless its type says (below).
+        block += `\n        { const _r = await (${fnCode})(_s); re = _r === undefined ? "#<:>" : BvObject.splat(_r); if (_r !== undefined) _ty_re = BvObject.splatTy(_r); }`;
       }
     } else if (fnNode.expr) {
       if (silentLambda) {
@@ -977,8 +979,8 @@ function genClass(ctx, actor, exportKw, remotes = null) {
         // A call through a function value (`#g(2)` of a local `#g`) is a reply too.
         const isReply = code.startsWith('BvObject.pack(') || /^\(typeof [\w$]+ === 'string' \? BvObject\.pack\(/.test(code);
         block += isReply
-          ? `\n        re = BvObject.splat(${code});`
-          : `\n        re = [${code}];`;
+          ? `\n        { const _r = ${code}; re = BvObject.splat(_r); _ty_re = BvObject.splatTy(_r); }`
+          : `\n        re = [${code}]; _ty_re = [_bvTyOf(re[0], [])];`;
       }
     }
     // Its reply tagged as a function's is, when its type is known (src/call_types.js).
@@ -1061,9 +1063,9 @@ function genClass(ctx, actor, exportKw, remotes = null) {
   // before destructure runs. `_bv_unwire_packed` no-ops when types is null
   // and per-slot `_bv_from_wire` no-ops on tags that name no known type.
   const typesLines = usesTypeMatching
-    ? `\n    const _types = _ty != null ? BvObject.pack(_ty[0] ?? null) : null;${(usesObject || hasLambdas) ? `\n    if (_types && _s) Object.assign(_s, _bv_unwire_packed(_s, _types));` : ''}`
+    ? `\n    const _types = _ty != null ? BvObject.tags(_ty[0] ?? null) : null;${(usesObject || hasLambdas) ? `\n    if (_types && _s) Object.assign(_s, _bv_unwire_packed(_s, _types));` : ''}`
     : ((usesObject || hasLambdas)
-        ? `\n    const _types = _ty != null ? BvObject.pack(_ty[0] ?? null) : null;\n    if (_types && _s) Object.assign(_s, _bv_unwire_packed(_s, _types));`
+        ? `\n    const _types = _ty != null ? BvObject.tags(_ty[0] ?? null) : null;\n    if (_types && _s) Object.assign(_s, _bv_unwire_packed(_s, _types));`
         : '');
 
   // Generate remote ref from-check for payload validation bypass
@@ -1227,6 +1229,9 @@ ${actor.name ? `  // The actor this one's class is declared in, for its address 
 
   async #init(${[...ctorParamExprs].join(', ')}) {${finalInitBody}}
 
+  // An actor of this class is tagged with its maker's address (BvObject.argsTy).
+  static _bvTag = ${JSON.stringify(actor.name ? makerTag(actor.name) : '*')};
+
   static async create(${['binding', ...ctorParamExprs].join(', ')}) {
     const instance = new this(binding);
     ${ext && !ext.isBlock ? `// Published as it's made, its address its own: a layer's callbacks reach it while
@@ -1357,10 +1362,12 @@ ${actor.spawnable ? `
   }${(!mergedActor.name && ctx.actorNames.size > 0) || ctx.wrappedChildParams.size > 0 || ctx.usesChildSend ? `
 
   // \`scope\`: the calling scope, which the child's \`(:from)\` reads.
-  async #childSend(child, op, scope) {
+  // \`named\`: whether the args' last value is the named ones; the message carries their tags.
+  async #childSend(child, op, scope, named = false) {
     // A self-return from a remote yields an address, not a handle: \`to\` is
     // the address itself (#out drops the brackets that mark it as a value).
     if (typeof child === 'string') return this.#send(op, child);
+    const ty = Array.isArray(op) && op.length > 1 && Array.isArray(op[0]) ? [BvObject.argsTy(op[0], named)] : undefined;
     const id = '.' + (++this.#localId);
     return new Promise((resolve, reject) => {
       // A child's self-return arrives untranslated. We're its parent, so the
@@ -1372,16 +1379,19 @@ ${actor.spawnable ? `
         if (v && Object.getPrototypeOf(v) === Object.prototype) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, mine(x)]));
         return v;
       };
-      this.#pending.set(id, { resolve: (v) => resolve(mine(v)), reject });
-      child.receive({ id, op, from: '__parent', _route: (msg) => this.receive(msg), ...(scope !== undefined && { _scope: scope }) });
+      // The reply's tags stay with it (BvObject.pack reads them).
+      const keepTy = (v, m) => { if (Array.isArray(m) && v?._ty !== undefined) Object.defineProperty(m, '_ty', { value: v._ty }); return m; };
+      this.#pending.set(id, { resolve: (v) => resolve(keepTy(v, mine(v))), reject });
+      child.receive({ id, op, ...(ty !== undefined && { ty }), from: '__parent', _route: (msg) => this.receive(msg), ...(scope !== undefined && { _scope: scope }) });
     });
   }
 
   // A launched call, or one to a silent function: nothing waits for a reply, so
   // any that comes is dropped.
-  #childFire(child, op, scope) {
+  #childFire(child, op, scope, named = false) {
     if (typeof child === 'string') { this.#fire(op, child.startsWith('#<') && child.endsWith('>') ? child.slice(2, -1) : child); return; }
-    child.receive({ id: '.' + (++this.#localId), op, from: '__parent', _route: () => {}, ...(scope !== undefined && { _scope: scope }) });
+    const ty = Array.isArray(op) && op.length > 1 && Array.isArray(op[0]) ? [BvObject.argsTy(op[0], named)] : undefined;
+    child.receive({ id: '.' + (++this.#localId), op, ...(ty !== undefined && { ty }), from: '__parent', _route: () => {}, ...(scope !== undefined && { _scope: scope }) });
   }
 
   // A call on the result of a call. The receiver is whatever the first call
@@ -1446,16 +1456,13 @@ ${[...allFieldNames].map(n => `    if (${JSON.stringify(wireLabel(n))} in state)
       const _tag = ${publishesClasses ? 'this.#_wireOwnTy([_v], _tag0 != null ? [_tag0] : undefined)' : '_tag0 != null ? [_tag0] : undefined'};
       if (_tag != null) { _post['ty'] = _tag; _post.re = _bv_text_map(_post.re, _post['ty'], _bv_text_esc); }
       this.#binding.post(_post);
-    } else if ('set' in t) {
-      const _sv = t.set;
-      const payload = Array.isArray(_sv) ? _sv : [_sv];
-      this.#dispatch({ op: [payload, '$set'], from: '__self' });
-    } else if ('update' in t) {
-      const _uv = t.update;
-      const payload = Array.isArray(_uv) ? _uv : [_uv];
-      this.#dispatch({ op: [payload, '$update'], from: '__self' });
+    } else if ('set' in t || 'update' in t) {
+      // A list is the args as given, tagged by \`ty\`; an object is named ones.
+      const _v = 'set' in t ? t.set : t.update;
+      const payload = Array.isArray(_v) ? _v : [_v !== null && typeof _v === 'object' ? _bvNamedArgs({ ..._v }) : _v];
+      this.#dispatch({ op: [payload, 'set' in t ? '$set' : '$update'], ...('ty' in t ? { ty: t.ty } : {}), from: '__self' });
     } else if ('op' in t) {
-      await this.#dispatch({ id: message.id, op: t.op, ...('to' in t ? { to: t.to } : {}), from: '__test', _replyTo: message.from });
+      await this.#dispatch({ id: message.id, op: t.op, ...('ty' in t ? { ty: t.ty } : {}), ...('to' in t ? { to: t.to } : {}), from: '__test', _replyTo: message.from });
     }
   }
 
@@ -1516,20 +1523,23 @@ ${readsOuter ? `  // A read of a cell of an actor this class is declared in, \`l
     return child;
   }
 
-` : ''}${ext ? ext.methods : ''}  async #selfSend(op, scope) {
+` : ''}${ext ? ext.methods : ''}  // \`named\`: whether the args' last value is the named ones. An op with args carries their tags,
+  // as made (notes/untyped-messages-are-suspect-2026-11-27.md).
+  async #selfSend(op, scope, named = false) {
     // A function value is its address, \`#<:g:@0>\`: sent to here, it's the arm that answers it.
     const _sel = (v) => (typeof v === 'string' && v.startsWith('#<:') && v.endsWith('>') ? (${armsJs}[v.slice(2, -1)] ?? v.slice(3, -1)) : v);
     op = Array.isArray(op) ? [...op.slice(0, -1), _sel(op[op.length - 1])] : _sel(op);
     const _opName = Array.isArray(op) ? op[op.length - 1] : op;
+    const ty = Array.isArray(op) && op.length > 1 && Array.isArray(op[0]) ? [BvObject.argsTy(op[0], named)] : undefined;
     // A call to ourself never leaves us: a local id (#localId).
     const id = '.' + (++this.#localId);${[...silentFnNames].some(n => !intrinsicArm(n)) ? `
     if (${JSON.stringify([...silentFnNames].filter(n => !intrinsicArm(n)).map(wireLabel))}.includes(_opName)) {
-      this.#dispatch({ id, op, from: '__self', ...(scope !== undefined && { _scope: scope }) });
+      this.#dispatch({ id, op, ...(ty !== undefined && { ty }), from: '__self', ...(scope !== undefined && { _scope: scope }) });
       return;
     }` : ''}
     const p = new Promise((resolve, reject) => this.#pending.set(id, { resolve, reject }));
     // The calling scope, which a callee's \`(:from)\` reads.
-    await this.#dispatch({ id, op, from: '__self', ...(scope !== undefined && { _scope: scope }) });
+    await this.#dispatch({ id, op, ...(ty !== undefined && { ty }), from: '__self', ...(scope !== undefined && { _scope: scope }) });
     return p;
   }
 
@@ -1785,8 +1795,11 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
         return;
       }
       if (pending) {
-        if (pending.persistent) { pending.handler(_bv_unwire_reply(message.re, message['ty'])); return; }
-        this.#pending.delete(message.id); pending.resolve(_bv_unwire_reply(message.re, message['ty'])); return;
+        // A reply's values go on with its tags, which say how they unpack (BvObject.pack).
+        const _r = _bv_unwire_reply(message.re, message['ty']);
+        if (Array.isArray(_r) && message['ty'] !== undefined) Object.defineProperty(_r, '_ty', { value: message['ty'] });
+        if (pending.persistent) { pending.handler(_r); return; }
+        this.#pending.delete(message.id); pending.resolve(_r); return;
       }
       // No matching pending — may need to forward to a proxy via remote routes
     }
@@ -1824,7 +1837,12 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
     this.#dispatch(message);
   }
 
-  async #dispatch(message) {${hasEntries ? `
+  async #dispatch(message) {
+    // A message of the program's own, with args and no tags, is tagged as its args were made.
+    if (!('ty' in message) && Array.isArray(message.op) && message.op.length > 1 && Array.isArray(message.op[0]) && message.op[0].length
+        && (message.from === '__self' || message.from === '__parent' || message.from === '__inner')) {
+      message = { ...message, ty: [BvObject.argsTy(message.op[0])] };
+    }${hasEntries ? `
     // An entry's address (\`:[k]\`, \`:~[k]\`): \`$get\` runs the actor's \`[…]\` handler and
     // \`$set\` its \`set […]\`, the key, the token's text, first.
     {
@@ -1878,7 +1896,8 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
       // Keyed by the wire name: \`a\`, \`~a\` and \`#a\` are different cells.
       let _subs = this.#_cellSubs?.get(_target);
       if (!_subs && this.#_cellSubs) { _subs = []; this.#_cellSubs.set(_target, _subs); }
-      if (_subs) _subs.push({ id, from: _replyTo, args: _subArgs, route: message._route || null });
+      // Its args are kept with their tags, which a replay sends with them.
+      if (_subs) _subs.push({ id, from: _replyTo, args: _subArgs, ...('ty' in message ? { ty: message['ty'] } : {}), route: message._route || null });
       // The first reply is the current value: the target answers its own op.
       opName = _target;${readable ? `
       // A protected or private cell has no op of its own: from inside, its value.
@@ -1909,8 +1928,9 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
     }
     const _hasPayload = _rawPayload !== null && _rawPayload !== undefined &&
       (Array.isArray(_rawPayload) ? _rawPayload.length > 0 : Object.keys(_rawPayload).length > 0);
-    if (_hasPayload && opName !== '$as' && !('ty' in message) && from !== '__parent' && from !== '__inner' && from !== '__self' && from !== '__test'${remoteRefChecks ? ` && ${remoteRefChecks}` : ''}) {
-      this.#binding.post({ id, ex: { [opName]: 'schema_required' }, to: _replyTo });
+    // An op with args and no tags is malformed, from anyone (notes/untyped-messages-are-suspect-2026-11-27.md).
+    if (_hasPayload && opName !== '$as' && !('ty' in message)) {
+      (message._route || (from === '__self' ? (msg) => this.receive(msg) : (msg) => this.#binding.post(msg)))({ id, ex: { [opName]: 'schema_required' }, to: _replyTo });
       return;
     }
     const payload = _rawPayload ?? {};${objectLine}${tyDecl}${typesLines}

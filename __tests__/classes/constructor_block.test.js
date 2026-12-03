@@ -250,7 +250,7 @@ describe('a class calling its file\'s dependency', () => {
     await expectBehavior(deps,
       { input: { id: '1', op: 'called!', from: 'c' } },
       { output: { id: '1', op: 'ping!', to: './svc', from: ':~P:1:get!' } },
-      { input: { id: '1', re: ['#<Svc>'], to: ':~P:1:get!', from: './svc' } },
+      { input: { id: '1', re: ['#<Svc>'], to: ':~P:1:get!', from: './svc', ty: ['*'] } },
       { output: { id: '1', re: [2], 'ty': ['Integer'], to: 'c' } },
     );
   });
@@ -261,9 +261,9 @@ describe('a class calling its file\'s dependency', () => {
     await expectBehavior(deps,
       { input: { id: '1', op: 'both!', from: 'c' } },
       { output: { id: '1', op: 'ping!', to: './svc', from: ':both!' } },
-      { input: { id: '1', re: ['#<Svc>'], to: ':both!', from: './svc' } },
+      { input: { id: '1', re: ['#<Svc>'], to: ':both!', from: './svc', ty: ['*'] } },
       { output: { id: '1', op: 'ping!', to: './svc', from: ':~P:1:get!' } },
-      { input: { id: '1', re: ['#<Svc>'], to: ':~P:1:get!', from: './svc' } },
+      { input: { id: '1', re: ['#<Svc>'], to: ':~P:1:get!', from: './svc', ty: ['*'] } },
       { output: { id: '1', re: [2], 'ty': ['Integer'], to: 'c' } },
     );
   });
@@ -274,11 +274,11 @@ describe('a class using an actor it got from a dependency', () => {
     await expectBehavior(deps,
       { input: { id: '1', op: 'run!', from: 'c' } },
       { output: { id: '1', op: 'ping!', to: './svc', from: ':~W:1:go!' } },
-      { input: { id: '1', re: ['#<Svc>'], to: ':~W:1:go!', from: './svc' } },
+      { input: { id: '1', re: ['#<Svc>'], to: ':~W:1:go!', from: './svc', ty: ['*'] } },
       { output: { id: '2', op: '$new', to: './svc:Thing', from: ':~W:1:go!' } },
       { input: { id: '2', re: ['#<./svc:Thing:1>'], 'ty': ['./svc:Thing'], to: ':~W:1:go!', from: './svc' } },
       { output: { id: '3', op: 'poke!', to: './svc:Thing:1', from: ':~W:1:go!' } },
-      { input: { id: '3', re: ['#<./svc:Thing:1>'], to: ':~W:1:go!', from: './svc:Thing:1' } },
+      { input: { id: '3', re: ['#<./svc:Thing:1>'], to: ':~W:1:go!', from: './svc:Thing:1', ty: ['*'] } },
       { output: { id: '1', re: [2], 'ty': ['Integer'], to: 'c' } },
     );
   });

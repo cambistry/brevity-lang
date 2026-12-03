@@ -789,41 +789,45 @@ json_escape(<<C, R/binary>>, Acc) -> json_escape(R, [C|Acc]).
 bv_object_pack({Pos_, Named_}) when is_list(Pos_), is_map(Named_) -> {Pos_, Named_};
 bv_object_pack(null) -> {[], #{}};
 bv_object_pack(P) when is_pid(P) -> {[P], #{}};
-bv_object_pack(L) when is_list(L) ->
-    case L of
-        [] -> {[], #{}};
-        _ ->
-            Last = lists:last(L),
-            %% A tagged type value (carries __type) is a positional value, not a
-            %% named-args container — mirrors the JS packer, which excludes
-            %% __type / actor-ref / cons-cell maps from the named-args slot.
-            %% A trailing #{} is an empty named slot: [#{}] reads as [].
-            case is_map(Last) andalso not maps:is_key(<<"__type">>, Last) of
-                true ->
-                    Pos = lists:sublist(L, length(L) - 1),
-                    {Pos, Last};
-                false ->
-                    {L, #{}}
-            end
-    end;
+%% Untagged values are positional: nothing is read from them (notes/object-model-2026-12-02.md).
+bv_object_pack(L) when is_list(L) -> {L, #{}};
 bv_object_pack(M) when is_map(M) -> {[], M};
 bv_object_pack(_) -> {[], #{}}.
 
 %% An arg list split by its tags (notes/object-model-2026-12-02.md): the last value is the named
 %% part exactly when the tags end in named ones. An all-named call's tags may be that map alone.
-bv_object_args(Payload, Message) when is_list(Payload), is_map(Message) ->
+%% With no tags, by the function's own shape: \`Named\`, whether it takes named params.
+bv_object_args(Payload, Message, Named) when is_list(Payload), is_map(Message) ->
     case maps:find(<<"ty">>, Message) of
-        {ok, [T | _]} when is_map(T) ->
-            {[], case Payload of [M | _] when is_map(M) -> M; _ -> #{} end};
-        {ok, [T | _]} when is_list(T), T =/= [] ->
-            case is_map(lists:last(T)) andalso length(Payload) =:= length(T) of
-                true -> {lists:droplast(Payload), lists:last(Payload)};
-                false -> {Payload, #{}}
-            end;
-        {ok, _} -> {Payload, #{}};
-        error -> bv_object_pack(Payload)
+        {ok, [T | _]} -> bv_object_tagged(Payload, T);
+        _ -> bv_object_shaped(Payload, Named)
     end;
-bv_object_args(Payload, _) -> bv_object_pack(Payload).
+bv_object_args(Payload, _, Named) -> bv_object_shaped(Payload, Named).
+
+%% Values split by their tags: a tag is never a map, so a trailing map is the named ones'.
+bv_object_tagged(Payload, T) when is_list(Payload), is_map(T) ->
+    {[], case Payload of [M | _] when is_map(M) -> M; _ -> #{} end};
+bv_object_tagged(Payload, T) when is_list(Payload), is_list(T), T =/= [] ->
+    case is_map(lists:last(T)) andalso length(Payload) =:= length(T) of
+        true -> {lists:droplast(Payload), lists:last(Payload)};
+        false -> {Payload, #{}}
+    end;
+bv_object_tagged(Payload, _) -> bv_object_pack(Payload).
+
+%% A reply's tags, from its values as made, by its known shape: \`Named\`, whether its last value
+%% is the named ones. A reply carries its tags (notes/untyped-messages-are-suspect-2026-11-27.md).
+bv_values_ty_(Re, Named) when is_list(Re), Re =/= [] ->
+    {Pos, NamedMap} = bv_object_shaped(Re, Named),
+    [bv_ty_of(V, []) || V <- Pos] ++ case map_size(NamedMap) of 0 -> []; _ -> [maps:map(fun(_, V) -> bv_ty_of(V, []) end, NamedMap)] end;
+bv_values_ty_(_, _) -> null.
+
+%% Values of a known shape: the last is the named ones exactly when \`Named\`.
+bv_object_shaped([_ | _] = Payload, true) ->
+    case lists:last(Payload) of
+        M when is_map(M) -> {lists:droplast(Payload), M};
+        _ -> {Payload, #{}}
+    end;
+bv_object_shaped(Payload, _) -> bv_object_pack(Payload).
 
 %% Objects as one: their positionals in order, their named fields together. A name two of
 %% them give is an error.

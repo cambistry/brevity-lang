@@ -2102,7 +2102,7 @@ function genRustFnCallExpr(expr, typeEnv) {
     ? `bv_call_self(|| self.child_${G.ctx.childSelfSendPrefix}_dispatch("${wireLabel(calleeName)}", ${payload}, "", "__parent"))`
     : `bv_call_self(|| self.self_send("${wireLabel(calleeName)}", ${payload}))`);
   if (expr.args.length === 0) {
-    return `{ let _re = ${selfSendCall('&Value::Object(Map::new())')}; BvObject::pack(&_re) }`;
+    return `{ let _re = ${selfSendCall('&Value::Object(Map::new())')}; BvObject::tagged(&_re, self.last_self_ty.take()) }`;
   }
   const positionalArgs = expr.args.filter(a => a.type !== 'NamedArgsBag');
   const namedBag = expr.args.find(a => a.type === 'NamedArgsBag');
@@ -2126,7 +2126,7 @@ function genRustFnCallExpr(expr, typeEnv) {
       const t = typeEnv.get(val.name) || inferLiteralType(val);
       return `m.insert(${JSON.stringify(key)}.to_string(), ${toJsonValue(raw, orAny(t))});`;
     }).join(' ');
-    return `{ let _payload = { let mut m = Map::new(); ${inserts} Value::Object(m) }; let _re = ${selfSendCall('&_payload')}; BvObject::pack(&_re) }`;
+    return `{ let _payload = { let mut m = Map::new(); ${inserts} Value::Object(m) }; let _re = ${selfSendCall('&_payload')}; BvObject::tagged(&_re, self.last_self_ty.take()) }`;
   }
   if (namedBag) {
     const inserts = Object.entries(namedBag.fields).map(([key, val]) => {
@@ -2134,9 +2134,9 @@ function genRustFnCallExpr(expr, typeEnv) {
       const t = typeEnv.get(val.name) || inferLiteralType(val);
       return `m.insert(${JSON.stringify(key)}.to_string(), ${toJsonValue(raw, orAny(t))});`;
     }).join(' ');
-    return `{ let mut _arr: Vec<Value> = vec![${argVals.join(', ')}]; { let mut m = Map::new(); ${inserts} _arr.push(Value::Object(m)); } let _payload = Value::Array(_arr); let _re = ${selfSendCall('&_payload')}; BvObject::pack(&_re) }`;
+    return `{ let mut _arr: Vec<Value> = vec![${argVals.join(', ')}]; { let mut m = Map::new(); ${inserts} _arr.push(Value::Object(m)); } let _payload = Value::Array(_arr); let _re = ${selfSendCall('&_payload')}; BvObject::tagged(&_re, self.last_self_ty.take()) }`;
   }
-  return `{ let _payload = Value::Array(vec![${argVals.join(', ')}]); let _re = ${selfSendCall('&_payload')}; BvObject::pack(&_re) }`;
+  return `{ let _payload = Value::Array(vec![${argVals.join(', ')}]); let _re = ${selfSendCall('&_payload')}; BvObject::tagged(&_re, self.last_self_ty.take()) }`;
 }
 
 function genRustDefaultValue(node, _brevityType) {
@@ -2194,7 +2194,8 @@ function genRustDestructureParams(params, message = null) {
   const typeEnv = new Map(params.map(p => [p.name, envTypeOf(p)]));
   for (const p of orderParamsForDefaults(params)) {
     if (p.rest) {
-      lines.push(`                let args = BvObject::pack(&payload);`);
+      // The args whole, split by their tags; with none, a rest takes named ones too.
+      lines.push(`                let args = BvObject::args(&payload, ${message ? `${message}.get("ty").and_then(|t| t.get(0))` : 'None'}, true);`);
       continue;
     }
     if (p.positional) {

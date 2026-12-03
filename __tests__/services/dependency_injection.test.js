@@ -154,7 +154,7 @@ describe('file-level DI — full roundtrip', () => {
     expect(outgoing).toBeDefined();
     expect(outgoing.op).toEqual([[{ key: 'color' }], 'lookup']);
 
-    await actor.sendAsync({ id: outgoing.id, re: [{ value: 'blue' }] });
+    await actor.sendAsync({ id: outgoing.id, re: [{ value: 'blue' }], ty: [{ value: 'Text' }] });
 
     const reply = actor.posts.find(p => p.to === 'caller');
     expect(reply).toBeDefined();
@@ -169,7 +169,7 @@ describe('file-level DI — full roundtrip', () => {
     const outgoing = actor.posts.find(p => p.to === '/services/math');
     expect(outgoing.op).toEqual([[{ n: 5 }], 'double']);
 
-    await actor.sendAsync({ id: outgoing.id, re: [{ result: 10 }] });
+    await actor.sendAsync({ id: outgoing.id, re: [{ result: 10 }], ty: [{ result: 'Integer' }] });
 
     const reply = actor.posts.find(p => p.to === 'tester');
     expect(reply.id).toBe('7');

@@ -240,7 +240,7 @@ describe('explicit form — actor routing', () => {
       // First post after the cursor: t.get() routed to the actor
       { output: expect.objectContaining({ op: 'get', to: 'Thing/1' }) },
       // Reply to t.get() with the value
-      { input: { id: '5', re: [{ value: 42 }] } },
+      { input: { id: '5', re: [{ value: 42 }], ty: [{ value: 'Integer' }] } },
       // Final reply to the original caller
       { output: expect.objectContaining({ id: '99', re: [{ value: 42 }], to: 'caller' }) },
     );
@@ -287,12 +287,12 @@ describe('explicit form — multiple actors', () => {
       // Hit a
       { input: { id: '10', op: 'ping_a', from: 'caller' } },
       { output: expect.objectContaining({ op: 'ping', to: 'Tagged/A' }) },
-      { input: { id: '5', re: [{ ok: 'A' }] } },
+      { input: { id: '5', re: [{ ok: 'A' }], ty: [{ ok: 'Text' }] } },
       { output: expect.objectContaining({ id: '10', re: [{ ok: 'A' }], to: 'caller' }) },
       // Hit b
       { input: { id: '20', op: 'ping_b', from: 'caller' } },
       { output: expect.objectContaining({ op: 'ping', to: 'Tagged/B' }) },
-      { input: { id: '6', re: [{ ok: 'B' }] } },
+      { input: { id: '6', re: [{ ok: 'B' }], ty: [{ ok: 'Text' }] } },
       { output: expect.objectContaining({ id: '20', re: [{ ok: 'B' }], to: 'caller' }) },
     );
   });
@@ -306,7 +306,7 @@ describe('explicit form — full roundtrip', () => {
       { output: expect.objectContaining({ op: [[{ base: 0 }], '$new'], to: './calc' }) },
       { input: { id: '1', re: ['#<Calc/1>'], 'ty': ['./calc'], from: './calc' } },
       { output: expect.objectContaining({ op: [[{ n: 5 }], 'double'], to: 'Calc/1' }) },
-      { input: { id: '2', re: [{ result: 10 }] } },
+      { input: { id: '2', re: [{ result: 10 }], ty: [{ result: 'Integer' }] } },
       { output: expect.objectContaining({ id: '7', re: [{ answer: 11 }], to: 'tester' }) },
     );
   });
@@ -329,7 +329,7 @@ describe('explicit form — deferred (function-body) construction', () => {
       { output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: './thing' }) },
       { input: { id: '1', re: ['#<Thing/42>'], 'ty': ['./thing'], from: './thing' } },
       { output: expect.objectContaining({ op: 'get', to: 'Thing/42' }) },
-      { input: { id: '2', re: [{ value: 17 }] } },
+      { input: { id: '2', re: [{ value: 17 }], ty: [{ value: 'Integer' }] } },
       { output: expect.objectContaining({ id: '99', re: [{ value: 17 }], to: 'caller' }) },
     );
   });
@@ -518,7 +518,7 @@ describe('an unclaimed dependency — document from options.remotes', () => {
       { output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: './unclaimed' }) },
       { input: { id: '1', re: ['#<Unclaimed/9>'], 'ty': ['./unclaimed'], from: './unclaimed' } },
       { output: expect.objectContaining({ op: 'get', to: 'Unclaimed/9' }) },
-      { input: { id: '2', re: [{ value: 17 }] } },
+      { input: { id: '2', re: [{ value: 17 }], ty: [{ value: 'Integer' }] } },
       { output: expect.objectContaining({ id: '50', re: [{ value: 17 }], to: 'caller' }) },
     );
   });
@@ -578,7 +578,7 @@ describe('coercion to typed class — runtime', () => {
       { input: { id: '1', re: ['#<Raw/42>'], 'ty': ['./raw'], from: './raw' } },
       // The actor address came from the Raw reply, not 'Coerced/...'
       { output: expect.objectContaining({ op: 'get', to: 'Raw/42' }) },
-      { input: { id: '2', re: [{ value: 99 }] } },
+      { input: { id: '2', re: [{ value: 99 }], ty: [{ value: 'Integer' }] } },
       { output: expect.objectContaining({ id: '7', re: [{ value: 99 }], to: 'caller' }) },
     );
   });
@@ -804,7 +804,7 @@ describe('spread `(...)` — runtime routing', () => {
     await expectActorBehavior(actor,
       { input: { id: '42', op: 'spread', from: 'caller' } },
       { output: expect.objectContaining({ id: '1', op: [[{ n: 5 }], 'double'], to: 'Math' }) },
-      { input: { id: '1', re: [{ result: 10 }] } },
+      { input: { id: '1', re: [{ result: 10 }], ty: [{ result: 'Integer' }] } },
       { output: expect.objectContaining({ id: '42', re: [{ result: 10 }], to: 'caller' }) },
     );
   });

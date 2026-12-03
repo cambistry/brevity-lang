@@ -83,7 +83,7 @@ describe('remote actor (constructor-block construction)', () => {
       { input: { id: '1', re: ['#<Thing/1>'], 'ty': ['./thing'], from: './thing' } },
       { input: { id: '99', op: 'named', from: 'caller' } },
       { output: expect.objectContaining({ op: 'pair', to: 'Thing/1' }) },
-      { input: { id: '2', re: [{ x: 17 }] } },
+      { input: { id: '2', re: [{ x: 17 }], ty: [{ x: 'Integer' }] } },
       { output: expect.objectContaining({ id: '99', re: [{ a1: 17 }], to: 'caller' }) },
     );
   });
@@ -121,7 +121,7 @@ describe('remote actor (handler-local construction)', () => {
       { output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: './thing' }) },
       { input: { id: '1', re: ['#<Thing/1>'], 'ty': ['./thing'], from: './thing' } },
       { output: expect.objectContaining({ to: 'Thing/1' }) },
-      { input: { id: '2', re: [{ x: 17 }] } },
+      { input: { id: '2', re: [{ x: 17 }], ty: [{ x: 'Integer' }] } },
       { output: expect.objectContaining({ id: '99', re: [{ a1: 17 }], to: 'caller' }) },
     );
   });
@@ -147,7 +147,7 @@ describe('remote reply carrying only a field named like the local — not a sing
       { input: { id: '1', re: ['#<Thing/1>'], 'ty': ['./thing'], from: './thing' } },
       { input: { id: '99', op: 'untypedPair', from: 'caller' } },
       { output: expect.objectContaining({ op: 'pair', to: 'Thing/1' }) },
-      { input: { id: '2', re: [{ x: 17 }] } },
+      { input: { id: '2', re: [{ x: 17 }], ty: [{ x: 'Integer' }] } },
       { output: expect.objectContaining({ id: '99', ex: { 'untypedPair': 'error' }, to: 'caller' }) },
     );
   });
@@ -169,7 +169,7 @@ describe('destructured service member — bare read', () => {
     await expectActorBehavior(actor,
       { input: { id: '99', op: 'readCount', from: 'caller' } },
       { output: expect.objectContaining({ op: 'count', to: './counter' }) },
-      { input: { id: '1', re: [{ n: 17 }] } },
+      { input: { id: '1', re: [{ n: 17 }], ty: [{ n: 'Integer' }] } },
       { output: expect.objectContaining({ id: '99', ex: { 'readCount': 'error' }, to: 'caller' }) },
     );
   });
@@ -191,7 +191,7 @@ describe('reference-field callback — typed bind', () => {
     await expectActorBehavior(actor,
       { input: { id: '50', op: [[{ c: [200, { fn: '#<caller:cb>' }] }], 'call'], 'ty': [[{ c: ':Call' }]], from: 'caller' } },
       { output: expect.objectContaining({ id: '1', op: [[200], 'cb'], to: 'caller:cb' }) },
-      { input: { id: '1', re: [{ out: 999 }] } },
+      { input: { id: '1', re: [{ out: 999 }], ty: [{ out: 'Integer' }] } },
       { output: expect.objectContaining({ id: '50', ex: { 'call': 'error' }, to: 'caller' }) },
     );
   });

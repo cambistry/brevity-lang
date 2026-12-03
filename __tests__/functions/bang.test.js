@@ -2749,7 +2749,7 @@ describe('chained calls through a remote', () => {
       { output: expect.objectContaining({ op: [[2], 'inc!'], to: './thing:1' }) },
       { input: { id: '2', re: ['#<./thing:9>'], 'ty': ['./thing'] } },
       { output: expect.objectContaining({ op: 'total', to: './thing:9' }) },
-      { input: { id: '3', re: [{ value: 7 }] } },
+      { input: { id: '3', re: [{ value: 7 }], ty: [{ value: 'Integer' }] } },
       { output: expect.objectContaining({ id: '99', re: [{ value: 7 }], to: 'caller' }) },
     );
   });

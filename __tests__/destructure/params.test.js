@@ -359,7 +359,7 @@ describe('destructure params — full roundtrip', () => {
     ));
     expect(outgoing).toBeDefined();
 
-    await actor.sendAsync({ id: outgoing.id, re: [{ greeting: 'Hello, Alice!' }] });
+    await actor.sendAsync({ id: outgoing.id, re: [{ greeting: 'Hello, Alice!' }], ty: [{ greeting: 'Text' }] });
 
     const reply = actor.posts.find(p => p.to === 'caller');
     expect(reply).toBeDefined();

@@ -93,7 +93,7 @@ describe('test.set — mixed positional + named args', () => {
 
   it('sets with positional + named args', async () => {
     await expectBehavior(script,
-      { input: { test: { set: [11, { label: 'eleven' }] }, from: 't' }} ,
+      { input: { test: { set: [11, { label: 'eleven' }], ty: [['Integer', { label: 'Text' }]] }, from: 't' }} ,
       { input: { id: '1', test: { get: '~p' }, from: 't' }} ,
       { input: { id: '2', test: { get: '~label' }, from: 't' }} ,
       { output: { id: '1', 'ty': ['Integer'], re: [11], to: 't' }} ,

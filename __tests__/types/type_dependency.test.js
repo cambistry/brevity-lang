@@ -95,7 +95,7 @@ describe('type dependency — grounded -> types', () => {
     // Send the request — it will produce an outbound message to Remote
     await actor.sendAsync({ id: '1', op: [[{ url: 'http://example.com' }], 'fetch'], from: 'Tester', 'ty': [[{ url: 'Text' }]] });
     // Simulate Remote's reply
-    await actor.sendAsync({ id: '1', re: [{ response: 'hello' }] });
+    await actor.sendAsync({ id: '1', re: [{ response: 'hello' }], ty: [{ response: 'Text' }] });
     expect(actor.posts[0]).toEqual(expect.objectContaining({ op: [[{ url: 'http://example.com' }], 'get'], to: 'Remote' }));
     expect(actor.posts[1]).toEqual(expect.objectContaining({ id: '1', re: [{ response: 'hello' }], to: 'Tester' }));
   });
@@ -110,7 +110,7 @@ describe('type dependency — grounded -> types', () => {
   it('caller computes with explicit -> type, intermediate from remote', async () => {
     const actor = await createActor(caller);
     await actor.sendAsync({ id: '1', op: [[{ n: 5 }], 'compute'], from: 'Tester', 'ty': [[{ n: 'Integer' }]] });
-    await actor.sendAsync({ id: '1', re: [{ result: 10 }] });
+    await actor.sendAsync({ id: '1', re: [{ result: 10 }], ty: [{ result: 'Integer' }] });
     expect(actor.posts[0]).toEqual(expect.objectContaining({ op: [[{ n: 5 }], 'double'], to: 'Math' }));
     expect(actor.posts[1]).toEqual(expect.objectContaining({ id: '1', re: [{ answer: 11 }], to: 'Tester' }));
   });
@@ -187,7 +187,7 @@ describe('type dependency — remote interface inference', () => {
       end@fetch
     `, { compileOptions: { remotes: [{ path: 'Remote', service: remoteIface }] } });
     await actor.sendAsync({ id: '1', op: [[{ url: 'http://example.com' }], 'fetch'], from: 'Tester', 'ty': [[{ url: 'Text' }]] });
-    await actor.sendAsync({ id: '1', re: [{ response: 'hello' }] });
+    await actor.sendAsync({ id: '1', re: [{ response: 'hello' }], ty: [{ response: 'Text' }] });
     expect(actor.posts[0]).toEqual(expect.objectContaining({ op: [[{ url: 'http://example.com' }], 'get'], to: 'Remote' }));
     expect(actor.posts[1]).toEqual(expect.objectContaining({ id: '1', re: [{ response: 'hello' }], to: 'Tester' }));
   });

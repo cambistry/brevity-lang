@@ -382,13 +382,13 @@ export function genLambdaArgLabel(ctx, funcNode, { wire = false } = {}) {
 // For over/reduce fn args: wrap lambda labels in self-send closures for _List.mapAsync/foldAsync
 export function genLambdaAwareFnArg(ctx, fnExpr) {
   if (fnExpr.type === 'FnRef' && ctx.lambdaVarNames.has(fnExpr.name)) {
-    return `(async (_s) => BvObject.pack(await this.#selfSend([BvObject.args(_s), ${ssaResolve(ctx, fnExpr.name)}])))`;
+    return `(async (_s) => BvObject.pack(await this.#selfSend([BvObject.args(_s), ${ssaResolve(ctx, fnExpr.name)}], undefined, Object.keys(_s.named).length > 0)))`;
   }
   if (fnExpr.type === 'Function') {
     if (lambdaUsesOuterRefs(ctx, fnExpr)) return genExpr(ctx, fnExpr);
     // Register as lambda handler and wrap in self-send closure
     const label = genLambdaArgLabel(ctx, fnExpr);
-    return `(async (_s) => BvObject.pack(await this.#selfSend([BvObject.args(_s), ${label}])))`;
+    return `(async (_s) => BvObject.pack(await this.#selfSend([BvObject.args(_s), ${label}], undefined, Object.keys(_s.named).length > 0)))`;
   }
   return genExpr(ctx, fnExpr);
 }
@@ -569,7 +569,7 @@ export function genExpr(ctx, expr) {
   if (expr.type === 'NullLiteral')    return 'null';
   if (expr.type === 'BoolLiteral')    return expr.value ? 'true' : 'false';
   if (expr.type === 'FnRef') {
-    if (ctx.actorFnNames.has(expr.name)) return `(async (_s) => BvObject.pack(await this.#selfSend([BvObject.args(_s), "${wireLabel(expr.name)}"])))`;
+    if (ctx.actorFnNames.has(expr.name)) return `(async (_s) => BvObject.pack(await this.#selfSend([BvObject.args(_s), "${wireLabel(expr.name)}"], undefined, Object.keys(_s.named).length > 0)))`;
     // A local lambda is its address, a value like any other.
     if (ctx.lambdaVarNames.has(expr.name)) return ssaResolve(ctx, expr.name);
 
@@ -881,8 +881,9 @@ export function genExpr(ctx, expr) {
     const op = expr.args.length === 0
       ? JSON.stringify(wireLabel(name))
       : `[[${expr.args.map(genArg).join(', ')}], ${JSON.stringify(wireLabel(name))}]`;
-    if (name.endsWith('.') || expr.launched) return `this.#childFire(this.#_up(${expr.outerLevel}), ${op}, ${selfScope(ctx, expr)})`;
-    return `BvObject.pack(await this.#childSend(this.#_up(${expr.outerLevel}), ${op}, ${selfScope(ctx, expr)}))`;
+    const namedLast = expr.args.at(-1)?.type === 'NamedArgsBag';
+    if (name.endsWith('.') || expr.launched) return `this.#childFire(this.#_up(${expr.outerLevel}), ${op}, ${selfScope(ctx, expr)}, ${namedLast})`;
+    return `BvObject.pack(await this.#childSend(this.#_up(${expr.outerLevel}), ${op}, ${selfScope(ctx, expr)}, ${namedLast}))`;
   }
   if (expr.type === 'FunctionCallExpr') {
     if (expr.callee?.type === 'Identifier') {
@@ -1010,7 +1011,7 @@ export function genExpr(ctx, expr) {
         // In a class block, a call resolves through the call's context: at an extender
         // that overrides it, here, or at the base for one it inherits (blockExtension).
         if (ctx.inBlock) return `BvObject.pack(await this.#_ctxSend(_ctx, ${op}, ${expr.inheritedCall === 'direct'}, ${JSON.stringify(expr.inheritedFrom ?? null)}))`;
-        return `BvObject.pack(await this.#selfSend(${op}, ${selfScope(ctx, expr)}))`;
+        return `BvObject.pack(await this.#selfSend(${op}, ${selfScope(ctx, expr)}, ${expr.args.at(-1)?.type === 'NamedArgsBag'}))`;
       }
       // A class in another file, constructed in place.
       if (ctx.constructorCoercions?.has(name) && ctx.depWireTargets?.some(([n]) => n === name)) {
@@ -1068,7 +1069,7 @@ export function genExpr(ctx, expr) {
       const op = expr.args.length === 0
         ? calleeExpr
         : `[[${expr.args.map(genArgSS).join(', ')}], ${calleeExpr}]`;
-      return `(typeof ${calleeExpr} === 'string' ? BvObject.pack(await this.#selfSend(${op}, ${selfScope(ctx, expr)})) : await (${calleeExpr})(${closurePayload}))`;
+      return `(typeof ${calleeExpr} === 'string' ? BvObject.pack(await this.#selfSend(${op}, ${selfScope(ctx, expr)}, ${expr.args.at(-1)?.type === 'NamedArgsBag'})) : await (${calleeExpr})(${closurePayload}))`;
     }
     const hasRefArg = expr.args.some(a => a.type === 'RefArg') ||
       expr.args.some(a => a.type === 'NamedArgsBag' && Object.values(a.fields).some(v => v.type === 'RefArg'));
@@ -1090,7 +1091,8 @@ export function genExpr(ctx, expr) {
   if (expr.type === 'NamedArgsBag') {
     const fields = Object.entries(expr.fields)
       .map(([k, v]) => `${JSON.stringify(k)}: ${genExpr(ctx, v)}`).join(', ');
-    return `{ ${fields} }`;
+    // Marked as an arg list's named ones, so its message is tagged so (BvObject.argsTy).
+    return `_bvNamedArgs({ ${fields} })`;
   }
   if (expr.type === 'Function') {
     // Lambdas with outer ref sets remain closures
@@ -1201,19 +1203,20 @@ export function genExpr(ctx, expr) {
       const wireMethod = memberOp(expr.method);
       if (positional.length === 0 && named.length === 0) {
         op = JSON.stringify(wireMethod);
-      } else if (positional.length > 0) {
-        const vals = positional.map(a => genExpr(ctx, a.expr)).join(', ');
-        op = `[[${vals}], ${JSON.stringify(wireMethod)}]`;
       } else {
-        const fields = named.map(a => {
-          const val = a.expr ? genExpr(ctx, a.expr) : (ctx.stateVarNames.has(a.name) ? `this.#${stateKey(a.name)}` : a.name);
-          return `${a.name}: ${val}`;
-        }).join(', ');
-        op = `[[{${fields}}], ${JSON.stringify(wireMethod)}]`;
+        // The positional values, then the named ones in one trailing object.
+        const vals = positional.map(a => genExpr(ctx, a.expr));
+        if (named.length) {
+          vals.push(`_bvNamedArgs({${named.map(a => {
+            const val = a.expr ? genExpr(ctx, a.expr) : (ctx.stateVarNames.has(a.name) ? `this.#${stateKey(a.name)}` : a.name);
+            return `${JSON.stringify(a.name)}: ${val}`;
+          }).join(', ')}})`);
+        }
+        op = `[[${vals.join(', ')}], ${JSON.stringify(wireMethod)}]`;
       }
       // A silent function sends no reply, so a call to one can't wait for it.
-      if (expr.method.endsWith('.') || expr.launched) return `this.#childFire(${target}, ${op}, ${selfScope(ctx, expr)})`;
-      return `this.#childSend(${target}, ${op}, ${selfScope(ctx, expr)})`;
+      if (expr.method.endsWith('.') || expr.launched) return `this.#childFire(${target}, ${op}, ${selfScope(ctx, expr)}, ${named.length > 0})`;
+      return `this.#childSend(${target}, ${op}, ${selfScope(ctx, expr)}, ${named.length > 0})`;
     }
     const objName = expr.object.type === 'Identifier' ? expr.object.name : (expr.object.type === 'RefRead' ? expr.object.name : null);
     const isRemoteInstance = objName && ctx.remoteInstanceVars.has(objName);
@@ -1248,15 +1251,15 @@ export function genExpr(ctx, expr) {
         const posVals = positional.map(genArgVal).join(', ');
         const namedFields = named.map(a => `${a.name}: ${genArgVal(a)}`).join(', ');
         if (positional.length > 0 && named.length > 0) {
-          op = `[[${posVals}, {${namedFields}}], ${JSON.stringify(wireMethod)}]`;
+          op = `[[${posVals}, _bvNamedArgs({${namedFields}})], ${JSON.stringify(wireMethod)}]`;
         } else if (named.length > 0) {
-          op = `[[{${namedFields}}], ${JSON.stringify(wireMethod)}]`;
+          op = `[[_bvNamedArgs({${namedFields}})], ${JSON.stringify(wireMethod)}]`;
         } else {
           op = `[[${posVals}], ${JSON.stringify(wireMethod)}]`;
         }
       }
-      if (expr.method.endsWith('.') || expr.launched) return `this.#childFire(${resolved}, ${op}, ${selfScope(ctx, expr)})`;
-      return `this.#childSend(${resolved}, ${op}, ${selfScope(ctx, expr)})`;
+      if (expr.method.endsWith('.') || expr.launched) return `this.#childFire(${resolved}, ${op}, ${selfScope(ctx, expr)}, ${named.length > 0})`;
+      return `this.#childSend(${resolved}, ${op}, ${selfScope(ctx, expr)}, ${named.length > 0})`;
     }
   }
   if (expr.type === 'SelfValue') return '"#<:>"';
@@ -1698,7 +1701,11 @@ export function jsSlotTag(ctx, t, read) {
 // so the handler can tag the reply on that path.
 export function genPackedReturn(ctx, fields, typeEnv, forwardFields) {
   if (fields[0]?.selfReturn) return '{ positional: [], named: {}, positional_types: null, named_types: null, selfReturn: true }';
-  const packed = `BvObject.pack(${genReBody(ctx, fields, typeEnv)})`;
+  // Its shape is known: a lone spread is that Object; else its last value is the named ones
+  // exactly when a field is named.
+  const spread = fields.length === 1 && fields[0].spread;
+  const named = fields.some(f => !f.positional && !f.spread);
+  const packed = spread ? `BvObject.pack(${ssaResolve(ctx, fields[0].name)})` : `BvObject.shaped(${genReBody(ctx, fields, typeEnv)}, ${named})`;
   // A call's reply forwarded whole: tagged as the call's, when that's known.
   const tag = forwardFields ? genTyBody(ctx, forwardFields, typeEnv) : null;
   return fields.some(f => f.localObject) ? `Object.assign(${packed}, { forwarded: true${tag !== null ? `, pathTag: ${tag}` : ''} })` : packed;

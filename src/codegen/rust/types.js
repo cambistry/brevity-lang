@@ -209,7 +209,20 @@ impl BvObject {
                     BvObject { positional: arr.clone(), named: Map::new() }
                 }
             }
-            _ if !named => BvObject { positional: arr.clone(), named: Map::new() },
+            _ => BvObject::shaped(payload, named),
+        }
+    }
+    // A reply split by its tags (an own call's: \`last_self_ty\`); with none, its values positional.
+    #[allow(dead_code)]
+    fn tagged(payload: &Value, ty: Option<Value>) -> Self {
+        match ty { Some(t) => BvObject::args(payload, Some(&t), false), None => BvObject::pack(payload) }
+    }
+    // Values of a known shape: the last is the named ones exactly when \`named\`.
+    #[allow(dead_code)]
+    fn shaped(payload: &Value, named: bool) -> Self {
+        match payload.as_array() {
+            Some(arr) if named && !arr.is_empty() && arr[arr.len() - 1].is_object() =>
+                BvObject { positional: arr[..arr.len() - 1].to_vec(), named: arr[arr.len() - 1].as_object().cloned().unwrap_or_default() },
             _ => BvObject::pack(payload),
         }
     }
@@ -221,17 +234,7 @@ impl BvObject {
             if arr.is_empty() {
                 return BvObject::empty();
             }
-            let last = &arr[arr.len() - 1];
-            if let Some(obj) = last.as_object() {
-                // A tagged type value (carries __type) is a positional value,
-                // not a named-args container — mirrors the JS/erlang packers.
-                // A trailing \`{}\` is an empty named slot: \`[{}]\` reads as \`[]\`.
-                if !obj.contains_key("__type") {
-                    let positional = arr[..arr.len() - 1].to_vec();
-                    let named = obj.clone();
-                    return BvObject { positional, named };
-                }
-            }
+            // Untagged values are positional: nothing is read from them (notes/object-model-2026-12-02.md).
             return BvObject { positional: arr.clone(), named: Map::new() };
         }
         if let Some(obj) = payload.as_object() {
@@ -591,6 +594,16 @@ fn bv_entry_msg(m: &Value) -> Option<Value> {
 const BV_TY_OF_FN = `// A tag carried as text: a tagged form's is its JSON text (notes/opre-tagged-forms-2026-11-24.md).
 #[allow(dead_code)]
 fn bv_tag_value(t: &str) -> Value { if t.starts_with('[') { serde_json::from_str(t).unwrap_or(Value::Null) } else { json!(t) } }
+// A reply's tags, from its values as made, by its known shape: \`named\`, whether its last value
+// is the named ones. A reply carries its tags (notes/untyped-messages-are-suspect-2026-11-27.md).
+#[allow(dead_code)]
+fn bv_values_ty(re: &Value, named: bool) -> Option<Value> {
+    let o = BvObject::shaped(re, named);
+    if o.positional.is_empty() && o.named.is_empty() { return None; }
+    let mut tags: Vec<Value> = o.positional.iter().map(|v| bv_ty_of(v, &[])).collect();
+    if !o.named.is_empty() { tags.push(Value::Object(o.named.iter().map(|(k, v)| (k.clone(), bv_ty_of(v, &[]))).collect())); }
+    Some(Value::Array(tags))
+}
 #[allow(dead_code)]
 fn bv_ty_of(v: &Value, m: &[(&str, &str)]) -> Value {
     let k = bv_as_kind(v);

@@ -260,7 +260,7 @@ describe('subscribe — remote (unit test with stubbed publisher)', () => {
       expects: [
         { input: { id: '1', op: 'subRemote.', from: 'caller' } },
         { output: expect.objectContaining({ id: '1', op: '$sub', to: 'Remote:val' }) },
-        { input: { id: '1', re: [7] } },
+        { input: { id: '1', re: [7], ty: ['Integer'] } },
         { input: { id: '2', op: 'readLast', from: 'caller' } },
         { output: { id: '2', 'ty': [{ last: 'Integer' }], re: [{ last: 7 }], to: 'caller' } },
       ],
@@ -272,10 +272,10 @@ describe('subscribe — remote (unit test with stubbed publisher)', () => {
       expects: [
         { input: { id: '1', op: 'subRemote.', from: 'caller' } },
         { output: expect.objectContaining({ id: '1', op: '$sub', to: 'Remote:val' }) },
-        { input: { id: '1', re: [0] } },
-        { input: { id: '1', re: [5] } },
-        { input: { id: '1', re: [10] } },
-        { input: { id: '1', re: [42] } },
+        { input: { id: '1', re: [0], ty: ['Integer'] } },
+        { input: { id: '1', re: [5], ty: ['Integer'] } },
+        { input: { id: '1', re: [10], ty: ['Integer'] } },
+        { input: { id: '1', re: [42], ty: ['Integer'] } },
         { input: { id: '2', op: 'readLast', from: 'caller' } },
         { output: { id: '2', 'ty': [{ last: 'Integer' }], re: [{ last: 42 }], to: 'caller' } },
       ],

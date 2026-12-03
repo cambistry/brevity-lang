@@ -485,7 +485,9 @@ function genBlockBind(ctx, s, outerEnv) {
 function genBranchReturn(ctx, fields, forwardFields) {
   const packed = genPackedReturn(ctx, fields, ctx.currentTypeEnv, forwardFields);
   if (fields[0]?.selfReturn || fields.some(f => f.localObject)) return packed;
-  const tag = genTyBody(ctx, fields, ctx.currentTypeEnv) ?? 'null';
+  const tag = genTyBody(ctx, fields, ctx.currentTypeEnv);
+  // Where its types aren't known, its tags are its values', as made: a reply carries them.
+  if (tag === null) return `((_p) => Object.assign(_p, { pathTag: BvObject.splatTy(_p) ?? null }))(${packed})`;
   return `Object.assign(${packed}, { pathTag: ${tag} })`;
 }
 
@@ -919,7 +921,7 @@ export function genLocals(ctx, body, outerEnv) {
             replay += `
         { const _fnSubs = this.#_cellSubs?.get(${fnOpAt}); if (_fnSubs) for (const _sub of _fnSubs) {
           const _op = _sub.args != null ? [_sub.args, ${fnOpAt}] : ${fnOpAt};
-          this.#dispatch({ id: _sub.id, op: _op, from: '__parent', _replyTo: _sub.from, _route: _sub.route || ((m) => this.#binding.post(m)) });
+          this.#dispatch({ id: _sub.id, op: _op, ...(_sub.args != null && _sub.ty !== undefined ? { ty: _sub.ty } : {}), from: '__parent', _replyTo: _sub.from, _route: _sub.route || ((m) => this.#binding.post(m)) });
         } }`;
           }
         }
@@ -962,7 +964,7 @@ export function genLocals(ctx, body, outerEnv) {
       const op = call.args.length === 0
         ? `"${wireLabel(call.callee.name)}"`
         : `[[${call.args.map(genArg).join(', ')}], "${wireLabel(call.callee.name)}"]`;
-      return `\n        this.#selfSend(${op}, ${selfScope(ctx, s)});`;
+      return `\n        this.#selfSend(${op}, ${selfScope(ctx, s)}, ${call.args.at(-1)?.type === 'NamedArgsBag'});`;
     }
     if (s.type === 'WhileStatement') {
       return genWhileStatement(ctx, s, '        ', outerEnv, counters);
@@ -1228,9 +1230,9 @@ function genActorSet(ctx, s) {
   if (named.length > 0) {
     const obj = named.map(a => `${a.name}: ${genExpr(ctx, a.expr)}`).join(', ');
     if (pos.length > 0) {
-      payload = `[${pos.join(', ')}, {${obj}}]`;
+      payload = `[${pos.join(', ')}, _bvNamedArgs({${obj}})]`;
     } else {
-      payload = `[{${obj}}]`;
+      payload = `[_bvNamedArgs({${obj}})]`;
     }
   } else {
     payload = `[${pos.join(', ')}]`;

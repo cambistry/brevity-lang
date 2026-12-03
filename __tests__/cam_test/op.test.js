@@ -34,7 +34,7 @@ describe('test.op — runtime', () => {
       return :x
     end@add!
 
-    \ test.op — bypasses schema validation
+    \ test.op — an untagged op is refused
     @echo = (msg: Text) -> :msg
   `;
 
@@ -51,15 +51,15 @@ describe('test.op — runtime', () => {
 
   it('test.op — private function — dispatches private function directly', async () => {
     await expectBehavior(script,
-      { input: { id: '1', test: { op: [[5], '~double'] }, from: 't' } },
+      { input: { id: '1', test: { op: [[5], '~double'], ty: [['Integer']] }, from: 't' } },
       { output: expect.objectContaining({ id: '1', re: [10] }) },
     );
   });
 
   it('test.op — with args — passes args to op', async () => {
     await expectBehavior(script,
-      { input: { id: '1', test: { op: [[{ n: 3 }], 'add!'] }, from: 't' } },
-      { input: { id: '2', test: { op: [[{ n: 7 }], 'add!'] }, from: 't' } },
+      { input: { id: '1', test: { op: [[{ n: 3 }], 'add!'], ty: [[{ n: 'Integer' }]] }, from: 't' } },
+      { input: { id: '2', test: { op: [[{ n: 7 }], 'add!'], ty: [[{ n: 'Integer' }]] }, from: 't' } },
       { input: { id: '3', test: { get: '~x' }, from: 't' } },
       { output: expect.objectContaining({ id: '1', re: [{ x: 3 }] }) },
       { output: expect.objectContaining({ id: '2', re: [{ x: 10 }] }) },
@@ -67,10 +67,10 @@ describe('test.op — runtime', () => {
     );
   });
 
-  it('test.op — bypasses schema validation — no ty required', async () => {
+  it('test.op — an op with args and no ty is refused, as from anyone', async () => {
     await expectBehavior(script,
       { input: { id: '1', test: { op: [[{ msg: 'hello' }], 'echo'] }, from: 't' } },
-      { output: expect.objectContaining({ id: '1', re: [{ msg: 'hello' }] }) },
+      { output: { id: '1', ex: { echo: 'schema_required' }, to: 't' } },
     );
   });
 });

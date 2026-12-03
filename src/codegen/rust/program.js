@@ -492,6 +492,9 @@ ${sourceArms}
   // Always include state — lambda captures may use it at runtime
   structFields.push('    state: std::collections::HashMap<String, Value>');
   newArgs.push('state: std::collections::HashMap::new()');
+  // The tags of the last reply a call to ourself got, which say how it unpacks (BvObject::tagged).
+  structFields.push('    last_self_ty: Option<Value>');
+  newArgs.push('last_self_ty: None');
   // The scope a direct local call is made from: the callee's \`(:from)\` reads it
   // (notes/receiving-from-2026-11-30.md).
   structFields.push('    call_scope: String');
@@ -888,7 +891,16 @@ ${[...G.ctx.stateVarNames].map(n => {
             // An intrinsic with a to names its target, as on the wire.
             let wire_op = op_name.clone();
             let op_name = bv_op_key(&op_name, test.get("to").and_then(|v| v.as_str()));
-            let (re, ty_re, handled) = self.handle_op(&op_name, &json!({}), &payload, "__test", id);
+            // Its tags go with it; args with none are refused, as from anyone.
+            let test_msg = match test.get("ty") { Some(t) => json!({ "ty": t }), None => json!({}) };
+            let has_args = op.as_array().map(|a| a.len() > 1 && a[0].as_array().map(|x| !x.is_empty()).unwrap_or(false)).unwrap_or(false);
+            if has_args && test.get("ty").is_none() {
+                let mut ex = Map::new(); ex.insert(wire_op, json!("schema_required"));
+                let mut resp = Map::new(); resp.insert("id".to_string(), json!(id)); resp.insert("ex".to_string(), Value::Object(ex)); resp.insert("to".to_string(), json!(from));
+                let _ = self.binding.send(Value::Object(resp));
+                return;
+            }
+            let (re, ty_re, handled) = self.handle_op(&op_name, &test_msg, &payload, "__test", id);
             if !handled {
                 let mut ex = Map::new(); ex.insert(wire_op, json!("unhandled"));
                 let mut resp = Map::new(); resp.insert("id".to_string(), json!(id)); resp.insert("ex".to_string(), Value::Object(ex)); resp.insert("to".to_string(), json!(from));
@@ -973,7 +985,7 @@ ${subSlots.map(s => {
   G.ctx.ssaScope = savedScope;
   G.ctx.ssaCounts = savedCounts;
   return `            ${s.slot} => {
-                let _p = BvObject::pack(re);
+                let _p = BvObject::shaped(re, ${(s.params || []).some(p => p?.positional === false)});
 ${binds.join('\n')}
 ${bodyLines}
             }`;
@@ -2006,7 +2018,8 @@ ${ownerAtArms}        None
             None => op_name,
         };
         let empty_msg = json!({});
-        let (re, _ty, _handled) = self.handle_op(op_name, &empty_msg, payload, "__self", "");
+        let (re, ty, _handled) = self.handle_op(op_name, &empty_msg, payload, "__self", "");
+        self.last_self_ty = ty;
         re.unwrap_or(Value::Null)
     }`;
 

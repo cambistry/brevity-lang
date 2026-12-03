@@ -741,7 +741,11 @@ function _bvAs(v0, d, name) {
   return r;
 }`;
 
-export const OBJECT_PREAMBLE = `const BvObject = {
+export const OBJECT_PREAMBLE = `// An arg list's named ones, marked where the program builds them: what says a message's last
+// value is them, so its tags say so (notes/untyped-messages-are-suspect-2026-11-27.md).
+const _BV_NAMED_ARGS = Symbol.for('bv.namedArgs');
+function _bvNamedArgs(o) { Object.defineProperty(o, _BV_NAMED_ARGS, { value: true }); return o; }
+const BvObject = {
   // An arg list split by its tags (notes/object-model-2026-12-02.md): the last value is the named
   // part exactly when the tags end in named ones. An all-named call's tags may be that map alone.
   byTy(payload, ty) {
@@ -755,30 +759,42 @@ export const OBJECT_PREAMBLE = `const BvObject = {
     }
     return { ...none, positional: payload };
   },
+  // An arg list's tags, as its values were made: a trailing map of tags when its last value is
+  // the named ones. A value's tag is never a map, so the map says it.
+  argsTy(args, named = false) {
+    const last = args[args.length - 1];
+    named = named || (last !== null && typeof last === 'object' && last[_BV_NAMED_ARGS] === true);
+    const pos = named ? args.slice(0, -1) : args;
+    // An actor is tagged with its maker's address (a class's \`_bvTag\`), else as any actor.
+    const tag = (v) => (v !== null && typeof v?.receive === 'function' ? v.constructor?._bvTag ?? '*' : _bvTyOf(v, []));
+    const tags = pos.map(tag);
+    if (named) tags.push(Object.fromEntries(Object.entries(args[args.length - 1] ?? {}).map(([k, v]) => [k, tag(v)])));
+    return tags;
+  },
+  // Values of a known shape: the last is the named ones exactly when \`named\`.
+  shaped(values, named) {
+    if (!Array.isArray(values)) return BvObject.pack(values);
+    const none = { positional: [], named: {}, positional_types: null, named_types: null };
+    return named && values.length ? { ...none, positional: values.slice(0, -1), named: values[values.length - 1] ?? {} } : { ...none, positional: values };
+  },
+  // An arg list's tags: a tag is never a map, so a trailing map is the named ones' tags.
+  tags(ty) {
+    const none = { positional: [], named: {}, positional_types: null, named_types: null };
+    if (ty == null) return none;
+    const isMap = (t) => t !== null && typeof t === 'object' && !Array.isArray(t);
+    if (isMap(ty)) return { ...none, named: ty };
+    if (!Array.isArray(ty)) return { ...none, positional: [ty] };
+    return ty.length && isMap(ty[ty.length - 1]) ? { ...none, positional: ty.slice(0, -1), named: ty[ty.length - 1] } : { ...none, positional: ty };
+  },
   pack(payload) {
     if (payload == null) return { positional: [], named: {}, positional_types: null, named_types: null };
+    // Values carrying their tags (a reply): split by them.
+    if (Array.isArray(payload) && payload._ty !== undefined) return BvObject.byTy(payload, payload._ty);
     if (Array.isArray(payload.positional) && 'named' in payload && 'positional_types' in payload) return payload;
     // A self-return's value: an actor handle or an address.
     if (typeof payload === 'string' || typeof payload.receive === 'function') return { positional: [payload], named: {}, positional_types: null, named_types: null };
-    if (Array.isArray(payload)) {
-      const last = payload[payload.length - 1];
-      // Last element is the named-args dict only if it's a plain object.
-      // Actor refs (objects with .receive), tagged values (__type), cons
-      // cells (head+tail), Decimals and packed Objects are positional values,
-      // not named-args containers.
-      const isConsCell = last !== null && typeof last === 'object' && !Array.isArray(last)
-        && 'head' in last && 'tail' in last && Object.keys(last).length === 2;
-      const isPacked = last !== null && typeof last === 'object'
-        && Array.isArray(last.positional) && 'named' in last && 'positional_types' in last;
-      if (last !== null && typeof last === 'object' && !Array.isArray(last)
-          && typeof last.receive !== 'function'
-          && typeof last.__type !== 'string'
-          && !(last instanceof BvDecimal)
-          && !isConsCell && !isPacked) {
-        return { positional: payload.slice(0, -1), named: last, positional_types: null, named_types: null };
-      }
-      return { positional: payload, named: {}, positional_types: null, named_types: null };
-    }
+    // Untagged values are positional: nothing is read from them (notes/object-model-2026-12-02.md).
+    if (Array.isArray(payload)) return { positional: payload, named: {}, positional_types: null, named_types: null };
     return { positional: [], named: payload, positional_types: null, named_types: null };
   },
   one(s, name) {

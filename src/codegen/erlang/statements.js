@@ -134,7 +134,8 @@ function genSubscribeCallStmt(ctx, expr, _typeEnv, _sCtx, I, outLines) {
   // Each param from the reply: a positional one by its place, a named one by its name
   // (a reply's named values are its last element, `re: [{ … }]`).
   outLines.push(`${funI}${V('Sub_pos_')} = case ${V('Sub_re_')} of ${V('Sub_l_')} when is_list(${V('Sub_l_')}) -> ${V('Sub_l_')}; _ -> [${V('Sub_re_')}] end,`);
-  outLines.push(`${funI}{${V('Sub_p_')}, ${V('Sub_n_')}} = bv_object_pack(${V('Sub_pos_')}),`);
+  // Split by the handler's params: whether any is named.
+  outLines.push(`${funI}{${V('Sub_p_')}, ${V('Sub_n_')}} = bv_object_shaped(${V('Sub_pos_')}, ${(params || []).some(p => p?.positional === false)}),`);
   let subAt = 0;
   const bound = (params || []).filter(p => p?.name);
   outLines.push(`${funI}_ = ${V('Sub_p_')}, _ = ${V('Sub_n_')},`);
@@ -1386,7 +1387,9 @@ function genParamDestructure(params, indent, { ctx = null, afterBind = null, mes
   const lines = [];
   const hasPositional = params.some(p => p.positional && !p.rest);
   const hasRest = params.some(p => p.rest);
-  const unpack = message ? `bv_object_args(Payload, ${message})` : 'bv_object_pack(Payload)';
+  // By the message's tags, else by these params: whether any is named.
+  const named = params.some(p => p.positional === false && !p.rest);
+  const unpack = message ? `bv_object_args(Payload, ${message}, ${named})` : `bv_object_shaped(Payload, ${named})`;
 
   if (hasRest) {
     lines.push(`${I}{Args_pos, Args_named} = ${unpack},`);

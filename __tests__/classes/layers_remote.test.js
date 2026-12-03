@@ -154,12 +154,12 @@ describe('the child of a parent class in another file', () => {
       { output: { id: '1', op: [[{ n: 10 }], '$new'], ty: [[{ n: 'Integer' }]], as: ':U:1', to: 'svc:T', from: ':U:1' } },
       { input: { id: '1', re: ['#<svc:T:1>'], ty: ['svc:T'], to: ':U:1', from: 'svc' } },
       { output: { id: '2', op: '$get', to: 'svc:T:1:~count', from: ':U:1' } },
-      { input: { id: '2', re: [10], to: ':U:1', from: 'svc:T:1' } },
+      { input: { id: '2', re: [10], to: ':U:1', from: 'svc:T:1', ty: ['Integer'] } },
       { output: { id: '3', op: [[11], '$set'], ty: [['Integer']], to: 'svc:T:1:~count', from: ':U:1' } },
       { output: { id: '4', op: 'bump!', as: ':U:1', to: 'svc:T:1', from: ':U:1' } },
       { input: { id: '4', re: ['#<svc:T:1>'], ty: ['svc:T'], to: ':U:1', from: 'svc:T:1' } },
       { output: { id: '5', op: '$get', to: 'svc:T:1:~count', from: ':U:1' } },
-      { input: { id: '5', re: [12], to: ':U:1', from: 'svc:T:1' } },
+      { input: { id: '5', re: [12], to: ':U:1', from: 'svc:T:1', ty: ['Integer'] } },
       { output: { id: '6', op: 'get', as: ':U:1', to: 'svc:T:1', from: ':U:1' } },
       { input: { id: '1', op: '~step', as: ':U:1', to: ':U:1', from: 'svc:T:1' } },
       { output: { id: '1', re: [10], ty: ['Integer'], to: 'svc:T:1', from: ':U:1' } },
@@ -197,7 +197,7 @@ describe('the child of a parent class in another file', () => {
       { output: { id: '1', op: [[{ n: 10 }], '$new'], ty: [[{ n: 'Integer' }]], as: ':U:2', to: 'svc:T', from: ':U:2' } },
       { input: { id: '1', re: ['#<svc:T:2>'], ty: ['svc:T'], to: ':U:2', from: 'svc' } },
       { output: { id: '2', op: 'n', as: ':U:2', to: 'svc:T:2', from: ':U:2' } },
-      { input: { id: '2', re: [10], to: ':U:2', from: 'svc:T:2' } },
+      { input: { id: '2', re: [10], to: ':U:2', from: 'svc:T:2', ty: ['Integer'] } },
       { output: { id: 'y', re: [10], ty: ['Integer'], to: 'c' } },
     );
   });
@@ -335,7 +335,7 @@ describe('the parent class, extended from another file', () => {
   it("builds a layer for an actor under a recorded extender, and runs its code there in that actor's context", async () => {
     const actor = await createActor(parent);
     await expectActorBehavior(actor,
-      { input: { id: '1', op: [[{ block: [], instance: ['~step', '~g'] }], '$extend'], to: ':T', from: 'main:U' } },
+      { input: { id: '1', op: [[{ block: [], instance: ['~step', '~g'] }], '$extend'], to: ':T', from: 'main:U', ty: [[{ block: ['%t', 'List', ['Anything']], instance: ['%t', 'List', ['Text']] }]] } },
       { output: { id: '1', re: [], to: 'main:U', from: ':T' } },
       { input: { id: '6', op: [[{ n: 10 }], '$new'], ty: [[{ n: 'Integer' }]], as: 'main:U:1', to: ':T', from: 'main:U:1' } },
       { output: { id: '6', re: ['#<:T:1>'], ty: [':T'], to: 'main:U:1', from: ':T' } },
@@ -363,13 +363,13 @@ describe('the parent class, extended from another file', () => {
   it("a cell the extender redeclares is read there; another actor under it gets its own layer", async () => {
     const actor = await createActor(parent);
     await expectActorBehavior(actor,
-      { input: { id: '3', op: [[{ block: [], instance: ['~count', '~step'] }], '$extend'], to: ':T', from: 'main:R' } },
+      { input: { id: '3', op: [[{ block: [], instance: ['~count', '~step'] }], '$extend'], to: ':T', from: 'main:R', ty: [[{ block: ['%t', 'List', ['Anything']], instance: ['%t', 'List', ['Text']] }]] } },
       { output: { id: '3', re: [], to: 'main:R', from: ':T' } },
       { input: { id: '6', op: [[{ n: 5 }], '$new'], ty: [[{ n: 'Integer' }]], as: 'main:R:1', to: ':T', from: 'main:R:1' } },
       { output: { id: '6', re: ['#<:T:1>'], ty: [':T'], to: 'main:R:1', from: ':T' } },
       { input: { id: '7', op: 'get', as: 'main:R:1', to: ':T:1', from: 'main:R:1' } },
       { output: { id: '1', op: '$get', as: 'main:R:1', to: 'main:R:1:~count', from: ':T:1' } },
-      { input: { id: '1', re: [100], to: ':T:1', from: 'main:R:1' } },
+      { input: { id: '1', re: [100], to: ':T:1', from: 'main:R:1', ty: ['Integer'] } },
       { output: { id: '2', op: '~step', as: 'main:R:1', to: 'main:R:1', from: ':T:1' } },
       { input: { id: '2', re: [6], ty: ['Integer'], to: ':T:1', from: 'main:R:1' } },
       { output: { id: '7', re: [106], ty: ['Integer'], to: 'main:R:1', from: ':T:1' } },
@@ -383,9 +383,9 @@ describe('the parent class, extended from another file', () => {
   it("refuses a table naming what its instances lack, and a layer is its builder's alone", async () => {
     const actor = await createActor(parent);
     await expectActorBehavior(actor,
-      { input: { id: '1', op: [[{ block: [], instance: ['~nope'] }], '$extend'], to: ':T', from: 'main:U' } },
+      { input: { id: '1', op: [[{ block: [], instance: ['~nope'] }], '$extend'], to: ':T', from: 'main:U', ty: [[{ block: ['%t', 'List', ['Anything']], instance: ['%t', 'List', ['Text']] }]] } },
       { output: { id: '1', ex: { $extend: 'unknown_name' }, to: 'main:U', from: ':T' } },
-      { input: { id: '2', op: [[{ block: [], instance: ['~step'] }], '$extend'], to: ':T', from: 'main:U' } },
+      { input: { id: '2', op: [[{ block: [], instance: ['~step'] }], '$extend'], to: ':T', from: 'main:U', ty: [[{ block: ['%t', 'List', ['Anything']], instance: ['%t', 'List', ['Text']] }]] } },
       { output: { id: '2', re: [], to: 'main:U', from: ':T' } },
       { input: { id: '3', op: [[{ n: 10 }], '$new'], ty: [[{ n: 'Integer' }]], as: 'main:U:1', to: ':T', from: 'main:U:1' } },
       { output: { id: '3', re: ['#<:T:1>'], ty: [':T'], to: 'main:U:1', from: ':T' } },

@@ -205,6 +205,8 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
     const out = [];
     out.push(`${branchIndent}re = Some(${reBody});`);
     if (tyBody) out.push(`${branchIndent}ty_re = Some(${tyBody});`);
+    // A reply carries its tags: where its types aren't known, its values' as made.
+    else if (returnFields.length && !returnFields[0].selfReturn) out.push(`${branchIndent}ty_re = bv_values_ty(re.as_ref().unwrap(), ${returnFields.some(f => !f.positional && !f.spread)});`);
     out.push(`${branchIndent}handled = true;`);
     out.push(`${branchIndent}return (re, ty_re, handled);`);
     return out.join('\n');

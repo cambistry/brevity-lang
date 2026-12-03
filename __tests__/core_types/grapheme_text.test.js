@@ -66,7 +66,7 @@ describe('GraphemeText via DI — a constructor document', () => {
       { input: { id: '1', re: ['#<GT/1>'], 'ty': ['GraphemeText'], from: 'GraphemeText' } },
       { input: { id: '99', op: 'getSize', from: 'caller' } },
       { output: expect.objectContaining({ op: 'size', to: 'GT/1' }) },
-      { input: { id: '2', re: [{ result: 1 }] } },
+      { input: { id: '2', re: [{ result: 1 }], ty: [{ result: 'Integer' }] } },
       { output: expect.objectContaining({ id: '99', re: [{ result: 1 }], to: 'caller' }) },
     );
   });
@@ -83,7 +83,7 @@ describe('GraphemeText via DI — a constructor document', () => {
       { input: { id: '1', re: ['#<GT/1>'], 'ty': ['GraphemeText'], from: 'GraphemeText' } },
       { input: { id: '99', op: 'getFirst', from: 'caller' } },
       { output: expect.objectContaining({ op: 'first', to: 'GT/1' }) },
-      { input: { id: '2', re: [{ result: 'e\u{0301}' }] } },
+      { input: { id: '2', re: [{ result: 'e\u{0301}' }], ty: [{ result: 'Text' }] } },
       { output: expect.objectContaining({ id: '99', re: [{ result: 'e\u{0301}' }], to: 'caller' }) },
     );
   });

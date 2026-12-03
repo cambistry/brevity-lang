@@ -106,7 +106,7 @@ describe('interop — two-actor request-reply', () => {
     await expectBehavior(script,
       { input: { id: '100', op: [[{ url: 'http://example.com' }], 'call_remote'], from: 'Tester', 'ty': [[{ url: 'Text' }]] } },
       { output: expect.objectContaining({ op: [[{ url: 'http://example.com' }], 'get'], to: 'Remote' }) },
-      { input: { id: '1', re: [{ response: 'hello from remote' }] } },
+      { input: { id: '1', re: [{ response: 'hello from remote' }], ty: [{ response: 'Text' }] } },
       { output: expect.objectContaining({ id: '100', re: [{ response: 'hello from remote' }], to: 'Tester' }) },
     );
   });
@@ -146,7 +146,7 @@ describe('interop — three-actor chain', () => {
     await expectBehavior(script,
       { input: { id: 'M1', op: [[{ n: 5 }], 'process'], from: 'Front', 'ty': [[{ n: 'Integer' }]] } },
       { output: expect.objectContaining({ op: [[{ n: 5 }], 'compute'], to: 'Backend' }) },
-      { input: { id: '1', re: [{ result: 10 }] } },
+      { input: { id: '1', re: [{ result: 10 }], ty: [{ result: 'Integer' }] } },
       { output: expect.objectContaining({ id: 'M1', re: [{ result: 11 }], to: 'Front' }) },
     );
   });
@@ -155,7 +155,7 @@ describe('interop — three-actor chain', () => {
     await expectBehavior(script,
       { input: { id: 'F1', op: [[{ n: 5 }], 'start'], from: 'Tester', 'ty': [[{ n: 'Integer' }]] } },
       { output: expect.objectContaining({ op: [[{ n: 5 }], 'process'], to: 'Middle' }) },
-      { input: { id: '1', re: [{ result: 11 }] } },
+      { input: { id: '1', re: [{ result: 11 }], ty: [{ result: 'Integer' }] } },
       { output: expect.objectContaining({ id: 'F1', re: [{ answer: 11 }], to: 'Tester' }) },
     );
   });
@@ -168,7 +168,7 @@ describe('interop — callback', () => {
     await expectBehavior(script,
       { input: { id: 'W1', op: 'work', from: 'Boss' } },
       { output: expect.objectContaining({ op: 'get_secret', to: 'Boss' }) },
-      { input: { id: '1', re: [{ secret: 's3cret' }] } },
+      { input: { id: '1', re: [{ secret: 's3cret' }], ty: [{ secret: 'Text' }] } },
       { output: expect.objectContaining({ id: 'W1', re: [{ result: 's3cret' }], to: 'Boss' }) },
     );
   });
@@ -179,7 +179,7 @@ describe('interop — callback', () => {
       { output: expect.objectContaining({ op: 'process', to: 'Worker' }) },
       { input: { id: 'W1', op: 'get_secret', from: 'Worker' } },
       { output: expect.objectContaining({ id: 'W1', re: [{ secret: 's3cret' }], to: 'Worker' }) },
-      { input: { id: '1', re: [{ result: 's3cret' }] } },
+      { input: { id: '1', re: [{ result: 's3cret' }], ty: [{ result: 'Text' }] } },
       { output: expect.objectContaining({ id: 'B1', re: [{ result: 's3cret' }], to: 'Tester' }) },
     );
   });

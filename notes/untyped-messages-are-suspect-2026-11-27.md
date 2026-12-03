@@ -30,3 +30,19 @@ values (`object-model-2026-12-02.md`, The wire).
 ## Open
 
 - Which runtime paths still send an untyped `op` or `re`, and which tests expect one.
+
+## Implemented (2026-12-02)
+
+- A receiver refuses an op with args and no `ty`, whoever sent it (`ex: schema_required`); the
+  test harness's `test: { op }` included. Nothing unpacks an untagged arg list by its values:
+  every target's `pack` reads one as all positional.
+- JS: an in-process message is tagged where it's sent: a call to the actor itself, to a child,
+  a `set` or `<|` on an actor, a subscription's replay (its stored tags). Its args are tagged as
+  made (`BvObject.argsTy`); the named ones are known by a mark the generated code puts on the
+  object it builds for them (`_bvNamedArgs`), and an actor by its class's maker tag. A reply's
+  tags travel with its values to where they're unpacked.
+- Erlang and Rust: an own call runs its handler directly, not as a message; it splits its args
+  by the function's own shape (whether it takes named params), and its reply by the reply's tags.
+- A reply whose type the compiler can't tell is tagged by its values as made, by its known shape
+  (an early return's, a lambda's).
+
