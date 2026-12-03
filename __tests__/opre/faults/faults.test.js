@@ -50,6 +50,24 @@ describe('a handler\'s fault, kept in the log the app names', () => {
     }]);
   });
 
+  // A call that replies \`ex\` fails the handler that made it: the call's actor keeps its own fault,
+  // and the handler's reads as the ex it got, which names the call and why.
+  it('one from a call that failed, as the call\'s ex', async () => {
+    expect(await host.send(app, { id: '4', op: 'viaCalc', from: 'c' }))
+      .toEqual({ id: '4', ex: { viaCalc: 'error' }, to: 'c' });
+    expect(entries(log)).toEqual([
+      expect.objectContaining({ actor: 'calc.bv', op: 'half', reason: 'Division by zero' }),
+      {
+        time: expect.any(String),
+        actor: '__main__.bv',
+        op: 'viaCalc',
+        message: { id: '4', op: 'viaCalc', from: 'c' },
+        reason: '{"half":"error"}',
+        stack: null,
+      },
+    ]);
+  });
+
   it('a handler that doesn\'t fail leaves no entry', async () => {
     expect(await host.send(app, { id: '3', op: 'fine', from: 'c' })).toEqual({ id: '3', re: [1n], ty: ['Integer'], to: 'c' });
     expect(fs.existsSync(log)).toBe(false);

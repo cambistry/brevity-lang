@@ -1,0 +1,4 @@
+@half = (k Integer) -> {
+  v Integer = 10 / k
+  return v
+}

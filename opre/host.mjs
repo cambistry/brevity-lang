@@ -188,7 +188,8 @@ export function recordFault(path, { actor = null, op = null, message = null, err
   const entry = {
     time: new Date().toISOString(),
     ...(crash ? { crash: true } : { actor, op, message: message && JSON.parse(wire(message)) }),
-    reason: error?.bvEx ?? error?.message ?? String(error),
+    // A thrown value that isn't an Error is a call's \`ex\` (\`{ op: why }\`): it names the call that failed.
+    reason: error?.bvEx ?? error?.message ?? (error !== null && typeof error === 'object' ? wire(error) : String(error)),
     stack: error?.stack ?? null,
   };
   mkdirSync(dirname(path), { recursive: true });

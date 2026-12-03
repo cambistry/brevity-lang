@@ -1,3 +1,5 @@
+use Calc = "./calc"
+
 Box = *(k Integer) -> {
   @first = () -> {
     xs List[Integer] = []
@@ -18,3 +20,8 @@ Box = *(k Integer) -> {
 }
 
 @fine = () -> 1
+
+@viaCalc = () -> {
+  v Integer = Calc.half(0)
+  return v
+}
