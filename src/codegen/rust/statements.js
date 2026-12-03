@@ -864,7 +864,7 @@ function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines) {
       val = convertFromValue(val, s.typeNameEnc);
     } else if (calleeFnTyped && rustType(s.typeNameEnc) !== 'Value') {
       val = convertFromValue(val, s.typeNameEnc);
-    } else if ((s.value.type === 'StateVar' || s.value.type === 'RefRead' || s.value.type === 'DotAccessExpr') && rustType(s.typeNameEnc) !== 'Value') {
+    } else if ((s.value.type === 'StateVar' || s.value.type === 'RefRead' || s.value.type === 'DotAccessExpr' || (s.value.type === 'ObjectMethodExpr' && s.value.method === 'get')) && rustType(s.typeNameEnc) !== 'Value') {
       val = convertFromValue(val, s.typeNameEnc);
     } else if ((s.typeNameEnc === 'Text' || s.typeNameEnc === 'Blob') && s.value.type === 'StringLiteral') val += '.to_string()';
     if (!isIterExpr && isUnion(s.typeNameEnc) && s.value.type !== 'NullLiteral' && s.value.type !== 'IfExpr') val = `bv_val(${val})`;
@@ -933,7 +933,7 @@ function handleTypedAssign_Generic(s, typeEnv, fnDefs, I, lines) {
   const isIterExpr2 = s.value.type === 'OverExpr' || s.value.type === 'ReduceExpr';
   if (isIterExpr2 && rustType(s.typeNameEnc) !== 'Value') {
     val = convertFromValue(val, s.typeNameEnc);
-  } else if ((s.value.type === 'StateVar' || s.value.type === 'RefRead' || s.value.type === 'DotAccessExpr') && rustType(s.typeNameEnc) !== 'Value') {
+  } else if ((s.value.type === 'StateVar' || s.value.type === 'RefRead' || s.value.type === 'DotAccessExpr' || (s.value.type === 'ObjectMethodExpr' && s.value.method === 'get')) && rustType(s.typeNameEnc) !== 'Value') {
     val = convertFromValue(val, s.typeNameEnc);
   } else if (s.value.type === 'BinaryExpr' && s.value.op === '??' && /^\(\{ let _l = /.test(val) && rustType(s.typeNameEnc) !== 'Value') {
     // \`a ?? b\`: its value or its default, a Value either way.

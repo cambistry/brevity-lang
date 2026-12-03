@@ -651,6 +651,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         body.push(AST.setStatement(expr.args[0].name, AST.graphemeTextMethodExpr(expr.method, expr.args)));
       } else if (expr.type === 'ListMethodExpr') {
         body.push(AST.setStatement(expr.args[0].name, AST.listMethodExpr(expr.method, expr.args)));
+      } else if (expr.type === 'ObjectMethodExpr') {
+        body.push(AST.setStatement(expr.args[0].name, AST.objectMethodExpr(expr.method, expr.args)));
       } else {
         body.push(AST.exprStatement(expr));
       }
@@ -3249,6 +3251,13 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           expect('RPAREN');
         }
         result = AST.listMethodExpr(cleanMethod, args, { bang: isBang });
+      } else if (result.type === 'RefRead' && refType(result.name) === 'Object' && OBJECT_METHODS.has(cleanMethod) && peek().type === 'LPAREN') {
+        // On an Object cell, `obj.put(k, v)` is `Object.put(obj, k, v)`, and `obj.put!(k, v)` writes it back.
+        assertBangValidRef('Object', cleanMethod, isBang, OBJECT_METHODS);
+        const args = [result, ...parseNamespaceArgs(`${result.name}.${method}`)];
+        const [arity] = OBJECT_METHODS.get(cleanMethod).arity;
+        if (args.length !== arity) throw new Error(`'${result.name}.${method}' takes ${arity - 1} arguments, got ${args.length - 1}`);
+        result = AST.objectMethodExpr(cleanMethod, args, { bang: isBang });
       } else if (result.type === 'RefRead' && refType(result.name) === 'Blob' && BLOB_METHODS.has(cleanMethod)) {
         assertBangValidRef('Blob', cleanMethod, isBang, BLOB_METHODS);
         const info = BLOB_METHODS.get(cleanMethod);

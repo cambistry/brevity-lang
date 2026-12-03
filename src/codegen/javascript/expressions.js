@@ -590,8 +590,11 @@ export function genExpr(ctx, expr) {
     return `_bvAs(${value}, ${JSON.stringify(expr.desc)}, ${JSON.stringify(typeText(expr.typeNameEnc, ctx.depAliases))})`;
   }
   // `Object.has(o, k)`: a field named k (Text), or a positional at index k (Integer).
+  // `Object.put` and `Object.get` (BvObject.put, BvObject.get).
   if (expr.type === 'ObjectMethodExpr') {
-    const [o, k] = expr.args.map(a => genExpr(ctx, a));
+    const [o, k, v] = expr.args.map(a => genExpr(ctx, a));
+    if (expr.method === 'put') return `BvObject.put(${o}, ${k}, ${v}, ${!!expr.keepsType})`;
+    if (expr.method === 'get') return `BvObject.get(${o}, ${k})`;
     return expr.keyKind === 'Integer'
       ? `((_o, _k) => _k >= 0n && _k < BigInt(_o.positional.length))(BvObject.pack(${o}), ${k})`
       : `Object.hasOwn(BvObject.pack(${o}).named, ${k})`;

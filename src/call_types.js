@@ -1,6 +1,7 @@
 import { returnShapes, withTailReply, scopeTypesEnc, lambdaLocals, bodied, docReturnShapes } from './return_shapes.js';
 import { buildTypeTable } from './codegen/type_table.js';
-import { isUnion, isInstance, ownNames } from './type_enc.js';
+import { isUnion, isInstance, ownNames, isShape, isNamedEntries, intern } from './type_enc.js';
+import { inferType } from './type_infer.js';
 import { markSendOperands, isSendOperand } from './codegen/send_operands.js';
 
 // The type of a call to a function of this actor, or of one enclosing it
@@ -193,12 +194,54 @@ export function markCallResultTypes(ast) {
 // The type of a field read (`x.count`) of a value whose type the function knows (a
 // param, a typed bind, a cell), when the field is required: kept on the read
 // (`fieldTypeEnc`) for inference (src/type_infer.js), so a reply of it is tagged.
+//
+// `Object.get(o, "n")` and `Object.put(o, "n", v)`, by a name written in the source, are typed by
+// the receiver's shape, a declared type or an anonymous one (notes/object-model-2026-12-02.md):
+// `get`, the field's type; `put`, the same type when it holds the name (\`keepsType\`, for the
+// targets), else the shape plus the name. A computed name leaves them `Anything` and `Object`.
 export function markFieldTypes(ast) {
   const table = new Map([...buildTypeTable(ast).values()].map(e => [e.key, e]));
-  if (!table.size) return;
+  // An anonymous shape's named entries, its trailing object.
+  const namedOf = (enc) => (isShape(enc) && isNamedEntries(enc.at(-1)) ? enc.at(-1) : null);
   const fieldOf = (enc, name) => {
+    if (isShape(enc)) return namedOf(enc)?.[name];
     const f = table.get(enc)?.fields?.find(x => x.name === name);
     return f && !f.optional ? f.paramTypeEnc : undefined;
+  };
+  // A shape's entry list with the named field \`name\` holding \`t\`, its names in canonical order.
+  const withField = (enc, name, t) => {
+    let positional, named;
+    if (isShape(enc)) {
+      const own = namedOf(enc);
+      positional = own ? enc.slice(0, -1) : [...enc];
+      named = { ...own };
+    } else {
+      const fields = table.get(enc)?.fields;
+      if (!fields || fields.some(f => f.paramTypeEnc === undefined)) return undefined;
+      positional = fields.filter(f => !f.named).map(f => f.paramTypeEnc);
+      named = Object.fromEntries(fields.filter(f => f.named).map(f => [f.name, f.optional ? ['%opt', f.paramTypeEnc] : f.paramTypeEnc]));
+    }
+    named[name] = t;
+    return intern([...positional, Object.fromEntries(Object.keys(named).sort().map(k => [k, named[k]]))]);
+  };
+  const markObjectMethod = (n, env, typeOf) => {
+    const key = n.args?.[1];
+    if (key?.type !== 'StringLiteral') return;
+    const recv = typeOf(n.args[0]);
+    if (recv === undefined || recv === null) return;
+    if (n.method === 'get') {
+      const t = fieldOf(recv, key.value);
+      if (t !== undefined) n.resultTypeEnc = t;
+    } else if (n.method === 'put') {
+      if (!isShape(recv) && table.get(recv)?.fields?.some(f => f.named && f.name === key.value)) {
+        n.resultTypeEnc = recv;
+        n.keepsType = true;
+        return;
+      }
+      const v = inferType(n.args[2], env);
+      const t = withField(recv, key.value, v === undefined ? 'Anything' : v);
+      if (t !== undefined) n.resultTypeEnc = t;
+    }
   };
   for (const actor of ast.actors || []) {
     const cells = new Map((actor.stateVarDecls || []).filter(d => typeof d.name === 'string').map(d => [d.name, d.typeNameEnc]));
@@ -215,11 +258,13 @@ export function markFieldTypes(ast) {
         for (const v of Object.values(n)) if (v && typeof v === 'object') scan(v);
       };
       scan(body);
-      const typeOf = (o) => (o?.type === 'Identifier' || o?.type === 'RefRead') ? env.get(o.name) : o?.type === 'DotAccessExpr' ? o.fieldTypeEnc : undefined;
+      const typeOf = (o) => (o?.type === 'Identifier' || o?.type === 'RefRead') ? env.get(o.name) : o?.type === 'DotAccessExpr' ? o.fieldTypeEnc
+        : o?.type === 'FunctionCallExpr' || o?.type === 'DotCallExpr' || o?.type === 'ObjectMethodExpr' ? o.resultTypeEnc : undefined;
       const visit = (n) => {
         if (!n || typeof n !== 'object') return;
         if (Array.isArray(n)) { n.forEach(visit); return; }
         for (const v of Object.values(n)) if (v && typeof v === 'object') visit(v);
+        if (n.type === 'ObjectMethodExpr') { markObjectMethod(n, env, typeOf); return; }
         // A destructure of a value of a known type: each untyped item is its field's type.
         if (n.type === 'DestructureAssign' && Array.isArray(n.pattern)) {
           const decl = table.get(typeOf(n.source) ?? n.source?.typeNameEnc);

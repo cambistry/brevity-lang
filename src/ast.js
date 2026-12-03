@@ -192,7 +192,8 @@ export const sizeExpr = (arg) =>
 export const textMethodExpr = (method, args, { bang = false } = {}) =>
   ({ type: 'TextMethodExpr', method, args, ...(bang && { bang }) });
 
-export const objectMethodExpr = (method, args) => ({ type: 'ObjectMethodExpr', method, args });
+export const objectMethodExpr = (method, args, { bang = false } = {}) =>
+  ({ type: 'ObjectMethodExpr', method, args, ...(bang && { bang }) });
 export const blobMethodExpr = (method, args, { bang = false } = {}) =>
   ({ type: 'BlobMethodExpr', method, args, ...(bang && { bang }) });
 

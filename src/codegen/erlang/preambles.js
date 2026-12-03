@@ -851,6 +851,22 @@ bv_dot_(_, _) -> null.
 bv_object_has_(O, K) when is_binary(K) -> {_, N} = bv_object_pack(O), maps:is_key(K, N);
 bv_object_has_(O, K) when is_integer(K) -> {P, _} = bv_object_pack(O), K >= 0 andalso K < length(P).
 
+%% An Object's positionals and named fields; a declared type's value is a map tagged with its
+%% type, its positionals under their indexes.
+bv_object_fields_(O) when is_map(O), is_map_key(<<"__type">>, O) ->
+    Ps = lists:sort([{binary_to_integer(K), V} || {K, V} <- maps:to_list(O), bv_index_key_(K)]),
+    {[V || {_, V} <- Ps], maps:filter(fun(K, _) -> K =/= <<"__type">> andalso not bv_index_key_(K) end, O)};
+bv_object_fields_(O) -> bv_object_pack(O).
+bv_index_key_(K) -> K =/= <<>> andalso lists:all(fun(C) -> C >= $0 andalso C =< $9 end, binary_to_list(K)).
+
+%% \`Object.get(O, K)\`: the field named K, null if absent.
+bv_object_get_(O, K) -> {_, N} = bv_object_fields_(O), maps:get(K, N, null).
+
+%% \`Object.put(O, K, V)\`: a new Object, the field K holding V. Keep: O is of a declared type
+%% that holds K, and the result stays one.
+bv_object_put_(O, K, V, true) -> O#{K => V};
+bv_object_put_(O, K, V, false) -> {P, N} = bv_object_fields_(O), {P, N#{K => V}}.
+
 bv_object_one({[V], _}) -> V;
 bv_object_one({Pos, _}) when is_list(Pos) -> error({arity, length(Pos)});
 bv_object_one(V) -> V.

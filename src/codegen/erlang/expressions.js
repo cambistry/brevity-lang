@@ -769,9 +769,11 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
       default: throw new Error(`Unknown Math method: ${m}`);
     }
   }
-  // `Object.has(o, k)` (brevity_rt bv_object_has_).
+  // `Object.has(o, k)`, `Object.get(o, k)`, `Object.put(o, k, v)` (bv_object_has_, …).
   if (expr.type === 'ObjectMethodExpr') {
-    return `bv_object_has_(${genExpr(ctx, expr.args[0], typeEnv, sCtx)}, ${genExpr(ctx, expr.args[1], typeEnv, sCtx)})`;
+    const args = expr.args.map(a => genExpr(ctx, a, typeEnv, sCtx));
+    if (expr.method === 'put') args.push(String(!!expr.keepsType));
+    return `bv_object_${expr.method}_(${args.join(', ')})`;
   }
   if (expr.type === 'BlobMethodExpr') {
     const s = genExpr(ctx, expr.args[0], typeEnv, sCtx);

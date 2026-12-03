@@ -1349,9 +1349,14 @@ ${subRegLines.join('\n')}
     G.strictConvert = strict;
     return out;
   }
-  // `Object.has(o, k)` (bv_object_has, src/codegen/rust/types.js).
+  // `Object.has(o, k)`, `Object.get(o, k)`, `Object.put(o, k, v)` (bv_object_has, …,
+  // src/codegen/rust/types.js).
   if (expr.type === 'ObjectMethodExpr') {
-    return `bv_object_has(&(${genRustExpr(expr.args[0], typeEnv, eCtx)}), &bv_val(${genRustExpr(expr.args[1], typeEnv, eCtx)}))`;
+    const [o, k, v] = expr.args.map(a => genRustExpr(a, typeEnv, eCtx));
+    if (expr.method === 'has') return `bv_object_has(&(${o}), &bv_val(${k}))`;
+    const key = `bv_val((${k}).clone()).as_str().unwrap_or("")`;
+    if (expr.method === 'get') return `bv_object_get(&(${o}), ${key})`;
+    return `${expr.keepsType ? 'bv_object_put_kept' : 'bv_object_put'}(&(${o}), ${key}, bv_val((${v}).clone()))`;
   }
   if (expr.type === 'BlobMethodExpr') {
     const a0 = expr.args[0];

@@ -2758,14 +2758,17 @@ function checkTextArgsAndOperands(ast) {
     }
   };
   // `Object.has(o, k)`: an Object, and a key that names a field (Text) or a positional's index
-  // (Integer), kept on the call (\`keyKind\`) for the targets.
+  // (Integer), kept on the call (\`keyKind\`) for the targets. `put` and `get` take a name.
   const checkObjectMethod = (node, env) => {
     const [o, k] = node.args;
     const label = `'Object.${node.method}'`;
     const ot = inferType(o, env);
     if (ot !== undefined && ot !== null && ot !== 'Object' && ot !== 'Anything' && (scalar(ot) || isList(ot))) throw new Error(`${label} takes an Object, got ${a(show(ot))}`);
     const kt = inferType(k, env);
-    if (kt !== 'Text' && kt !== 'Integer') throw new Error(`${label} takes a key: a Text name or an Integer index, got ${kt === undefined || kt === null ? 'a value of no known type' : a(show(kt))}`);
+    const shownKt = kt === undefined || kt === null ? 'a value of no known type' : a(show(kt));
+    if (node.method !== 'has') {
+      if (kt !== 'Text') throw new Error(`${label} takes a key, a Text name, got ${shownKt}`);
+    } else if (kt !== 'Text' && kt !== 'Integer') throw new Error(`${label} takes a key: a Text name or an Integer index, got ${shownKt}`);
     node.keyKind = kt;
   };
   const checkOperands = (node, env) => {

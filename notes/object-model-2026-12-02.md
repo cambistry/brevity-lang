@@ -90,3 +90,15 @@ compiler knows or by the message's `ty`, never by looking at the value: the gues
   so brackets mean a computed key (List, Map, a declared `[]`).
 - **Which names are fields:** whether a name ending `?` or `!` (`keyword-names-2026-12-01.md`) or a
   quoted one (`"data-id"`) can be.
+
+## Implemented: `put` and `get` (object-put-and-get-take-a-computed-key)
+
+- `Object.put(o, k, v)` and `Object.get(o, k)` take a Text `k`; an Integer is a compile error
+  (`Object.has` alone takes an index). On an `Object` cell, `obj.put(k, v)` and `obj.get(k)` are
+  the calls on its value, and `obj.put!(k, v)` is `obj <- Object.put(obj, k, v)`.
+- Static types, by a name written in the source: `get` gives the field's type in a declared or
+  anonymous shape; `put` keeps a declared type that holds the name, and otherwise gives the shape
+  plus the name. A computed name: `get` is `Anything`, `put` an open `Object`.
+- Until slots: a `put` that keeps a declared type copies its value with the field set; any other
+  gives an Object container, its names in canonical order. A `put` replied whole replies its
+  entries, as a local Object does. A call given to an Object function is its whole reply.

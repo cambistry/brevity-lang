@@ -157,9 +157,44 @@ struct BvObject {
 
 // An Object held as one, or as the Value it came as.
 #[allow(dead_code)]
-trait BvObjectLike { fn bv_object(&self) -> BvObject; }
+// \`bv_fields\`: its positionals and named fields; a declared type's value is a map tagged with
+// its type, its positionals under their indexes.
+trait BvObjectLike {
+    fn bv_object(&self) -> BvObject;
+    fn bv_fields(&self) -> BvObject { self.bv_object() }
+}
 impl BvObjectLike for BvObject { fn bv_object(&self) -> BvObject { self.clone() } }
-impl BvObjectLike for Value { fn bv_object(&self) -> BvObject { BvObject::pack(self) } }
+impl BvObjectLike for Value {
+    fn bv_object(&self) -> BvObject { BvObject::pack(self) }
+    fn bv_fields(&self) -> BvObject {
+        let Some(m) = self.as_object().filter(|m| m.contains_key("__type")) else { return BvObject::pack(self) };
+        let index = |k: &str| !k.is_empty() && k.bytes().all(|c| c.is_ascii_digit());
+        let mut ps: Vec<(usize, Value)> = m.iter().filter(|(k, _)| index(k)).map(|(k, v)| (k.parse().unwrap_or(0), v.clone())).collect();
+        ps.sort_by_key(|(i, _)| *i);
+        let named = m.iter().filter(|(k, _)| *k != "__type" && !index(k)).map(|(k, v)| (k.clone(), v.clone())).collect();
+        BvObject { positional: ps.into_iter().map(|(_, v)| v).collect(), named }
+    }
+}
+
+// \`Object.get(o, k)\`: the field named k, null if absent.
+#[allow(dead_code)]
+fn bv_object_get<O: BvObjectLike>(o: &O, k: &str) -> Value {
+    o.bv_fields().named.get(k).cloned().unwrap_or(Value::Null)
+}
+// \`Object.put(o, k, v)\`: a new Object, the field k holding v.
+#[allow(dead_code)]
+fn bv_object_put<O: BvObjectLike>(o: &O, k: &str, v: Value) -> BvObject {
+    let mut s = o.bv_fields();
+    s.named.insert(k.to_string(), v);
+    s
+}
+// The same, where o is of a declared type that holds k: the result stays one.
+#[allow(dead_code)]
+fn bv_object_put_kept(o: &Value, k: &str, v: Value) -> Value {
+    let mut o = o.clone();
+    if let Some(m) = o.as_object_mut() { m.insert(k.to_string(), v); }
+    o
+}
 
 // \`Object.has(o, k)\`: a field named k (Text), or a positional at index k (Integer), whatever
 // it holds, null included.
