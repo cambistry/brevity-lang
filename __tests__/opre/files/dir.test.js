@@ -1,4 +1,4 @@
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, existsSync, unlinkSync } from 'fs';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, existsSync } from 'fs';
 import { createHash } from 'crypto';
 import { tmpdir } from 'os';
 import { join } from 'path';
@@ -129,14 +129,16 @@ describe('opre Dir', () => {
     rmSync(join(tickets, 'new'), { recursive: true });
   });
 
+  // A create and a delete through the Dir reach its watchers at once; one on disk, on the file
+  // system's time (the change on disk below).
   it('a watcher of names hears them now, and again on a create or delete', async () => {
     expect(await host.send(app, { id: 'n', op: '$sub', to: 'Dir:1:names', from: 'c' }))
       .toEqual({ id: 'n', re: [['a.md', 'b.md']], ty: [TEXTS], to: 'c', from: 'Dir:1:names' });
-    writeFileSync(join(tickets, 'e.md'), '# E\n');
-    await until(() => pushed.some(m => m.id === 'n' && m.re[0].includes('e.md')));
-    expect(pushed).toContainEqual({ id: 'n', re: [['a.md', 'b.md', 'e.md']], ty: [TEXTS], to: 'c', from: 'Dir:1:names' });
-    unlinkSync(join(tickets, 'e.md'));
-    await until(() => pushed.filter(m => m.id === 'n').length === 2);
+    expect(await host.send(app, { id: 'e', op: [['# E\n', { if: null }], 'write!'], to: 'Dir:1:[e.md]', from: 'c' }))
+      .toEqual({ id: 'e', re: ['ok'], ty: ['Text'], to: 'c', from: 'Dir:1:[e.md]' });
+    expect(pushed.filter(m => m.id === 'n')).toEqual([{ id: 'n', re: [['a.md', 'b.md', 'e.md']], ty: [TEXTS], to: 'c', from: 'Dir:1:names' }]);
+    expect(await host.send(app, { id: 'd', op: 'delete!', to: 'Dir:1:[e.md]', from: 'c' }))
+      .toEqual({ id: 'd', re: ['ok'], ty: ['Text'], to: 'c', from: 'Dir:1:[e.md]' });
     expect(pushed.filter(m => m.id === 'n')[1]).toEqual({ id: 'n', re: [['a.md', 'b.md']], ty: [TEXTS], to: 'c', from: 'Dir:1:names' });
   });
 
