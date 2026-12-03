@@ -73,6 +73,16 @@ function bodyHasErlWhileEarlyReturn(body) {
         if (ws.type === 'WhileStatement' && bodyHasErlWhileEarlyReturn([ws])) return true;
       }
     }
+    // A loop in an `if`'s block returns through the same throw.
+    if ((s.type === 'ImplicitReturn' || s.type === 'ExprStatement') && s.expr?.type === 'IfExpr' && ifHasErlWhileEarlyReturn(s.expr)) return true;
+  }
+  return false;
+}
+
+function ifHasErlWhileEarlyReturn(ifExpr) {
+  for (const branch of [ifExpr.then, ifExpr.else]) {
+    if (branch?.type === 'IfExpr' && ifHasErlWhileEarlyReturn(branch)) return true;
+    if (bodyHasErlWhileEarlyReturn(branch?.body)) return true;
   }
   return false;
 }
@@ -794,8 +804,8 @@ function genPublicFnInner(ctx, fn, { skipTypeCheck = false, hasOverloads = false
     const throwCtx = { ...sCtx, stmtIdx: body.length };
     ctx.whileEarlyThrow = (fields, scope) => makeErlOpReturnThrow(ctx, fields, scope?.typeEnv ?? typeEnv, scope ? { ...throwCtx, stmtIdx: scope.stmtIdx, ssaEnv: scope.ssaEnv } : throwCtx);
   }
+  // It holds through the reply too: a loop in a tail `if`'s block returns by it.
   const localLines = genLocals(ctx, body, typeEnv, sCtx, I);
-  ctx.whileEarlyThrow = savedWhileEarlyThrow;
   // If the body has a leading early-return guard (ImplicitReturn(IfExpr) with
   // a Return-bodied true branch), the assignments must run inside the
   // guard's `false ->` branch — not unconditionally before it. This matches
@@ -874,11 +884,14 @@ function genPublicFnInner(ctx, fn, { skipTypeCheck = false, hasOverloads = false
       const tyExprF = genTyBody(ctx, reply.fields, typeEnv, replyCtxF);
       makeFinalRet = () => `${finalRetPrefix}${I}{ok, ${replyExprF}, ${tyExprF || 'null'}}`;
     } else if (implicitReturn) {
-      const replyCtxF = { ...sCtx, stmtIdx: body.length };
-      const raw = genExpr(ctx, implicitReturn.expr, typeEnv, replyCtxF);
-      const isCall = implicitReturn.expr.type === 'FunctionCallExpr';
-      const val = isCall ? `bv_object_one(${raw})` : raw;
-      makeFinalRet = () => `${finalRetPrefix}${I}${erlTailReply(ctx, implicitReturn.expr, typeEnv, val)}`;
+      // Made only when the chain falls through to it: a tail that is the last guard isn't.
+      makeFinalRet = () => {
+        const replyCtxF = { ...sCtx, stmtIdx: body.length };
+        const raw = genExpr(ctx, implicitReturn.expr, typeEnv, replyCtxF);
+        const isCall = implicitReturn.expr.type === 'FunctionCallExpr';
+        const val = isCall ? `bv_object_one(${raw})` : raw;
+        return `${finalRetPrefix}${I}${erlTailReply(ctx, implicitReturn.expr, typeEnv, val)}`;
+      };
     } else {
       makeFinalRet = () => `${finalRetPrefix}${I}{ok, null, null}`;
     }
@@ -918,6 +931,7 @@ function genPublicFnInner(ctx, fn, { skipTypeCheck = false, hasOverloads = false
     // positional reply (`re: []`), distinct from silent (suppresses reply).
     replyBlock = `${I}{ok, [], null}`;
   }
+  ctx.whileEarlyThrow = savedWhileEarlyThrow;
 
   ctx.currentTypeEnv = savedTypeEnv;
 

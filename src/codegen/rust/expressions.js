@@ -21,7 +21,7 @@ import {
 import { isDynamicTy } from '../ty_tags.js';
 import { intLiteral, intFromValue, intToValue, intFromI64, intArithOp, intPow, intToUsize, valueArray } from './int_repr.js';
 import { decLiteral, decFromValue, decArithOp, decPow } from './dec_repr.js';
-import { genRustLiftedLambda, genRustLocals, genRustValueCatchExpr, genRustCatchBodyStmt, genRustWhileStatementLine } from './statements.js';
+import { genRustLiftedLambda, genRustLocals, genRustValueCatchExpr, genRustCatchBodyStmt, genRustWhileStatementLine, genRustWhileStatement } from './statements.js';
 import { exitsOuterLabel } from '../label_exits.js';
 import { RUST_BLOB_METHODS, RUST_TEXT_METHODS, RUST_GRAPHEME_METHODS, RUST_LIST_METHODS, dispatchMethod } from './method_tables.js';
 
@@ -1711,8 +1711,9 @@ function genRustIfBranch(branch, typeEnv, eCtx, indent, targetType) {
     const raw = genRustExpr(branch.expr, typeEnv, eCtx);
     return `${indent}${convertBranchExpr(raw, branch.expr, targetType)}`;
   }
-  // Block form with body
+  // Block form with body: its names are its own.
   if (branch.body) {
+    typeEnv = new Map(typeEnv);
     const lines = [];
     let lastTypedName = null;
     for (const s of branch.body) {
@@ -1731,22 +1732,13 @@ function genRustIfBranch(branch, typeEnv, eCtx, indent, targetType) {
           lines.push(`${indent}let ${rustIdent(s.name)}: ${rustType(s.typeNameEnc)} = ${val};`);
         }
       } else if (s.type === 'DestructureAssign') {
-        if (s.source.type === 'FunctionCallExpr' && s.source.callee?.type === 'Identifier' && G.ctx.actorFnNames.has(s.source.callee.name)) {
-          const callExpr = genRustFnCallExpr(s.source, typeEnv);
-          const tempName = `_r${G.ctx.fnTempCounter++}`;
-          lines.push(`${indent}let ${tempName} = ${callExpr};`);
-          for (const item of s.pattern) {
-            if (item.discard) continue;
-            lastTypedName = item.name;
-            if (item.key !== undefined) {
-              const accessor = `${tempName}.named.get(${JSON.stringify(item.key)}).cloned().unwrap_or(Value::Null)`;
-              lines.push(`${indent}let ${item.name}: ${rustType(item.typeEnc)} = ${convertFromValue(accessor, item.typeEnc)};`);
-            } else if (item.positional) {
-              const accessor = `${tempName}.positional.get(${item.idx}).cloned().unwrap_or(Value::Null)`;
-              lines.push(`${indent}let ${item.name}: ${rustType(item.typeEnc)} = ${convertFromValue(accessor, item.typeEnc)};`);
-            }
-          }
-        }
+        // As in a body; its last name is the branch's value when it ends the branch.
+        lines.push(genRustBodyStatement(s, typeEnv, indent));
+        const last = s.pattern.filter(item => !item.discard && item.name).pop();
+        lastTypedName = last ? rustSsaResolve(last.name) : null;
+      } else if (s.type === 'RefDecl') {
+        lastTypedName = null;
+        lines.push(genRustBodyStatement(s, typeEnv, indent));
       } else if (s.type === 'Assign') {
         lastTypedName = s.name;
         const knownType = typeEnv.get(s.name);
@@ -1768,6 +1760,14 @@ function genRustIfBranch(branch, typeEnv, eCtx, indent, targetType) {
         lastTypedName = null;
         const raw = genRustExpr(s.expr, typeEnv, eCtx);
         lines.push(`${indent}${convertBranchExpr(raw, s.expr, targetType)}`);
+      } else if (s.type === 'WhileStatement') {
+        lastTypedName = null;
+        lines.push(genRustWhileStatement(s, typeEnv, indent, G.ctx.makeRetExpr));
+      } else if (s.type === 'ExprStatement') {
+        lastTypedName = null;
+        lines.push(`${indent}${genRustExpr(s.expr, typeEnv, eCtx)};`);
+      } else {
+        throw new Error(`An if block can't hold a ${s.type} statement`);
       }
     }
     if (lastTypedName !== null) {
@@ -1776,6 +1776,13 @@ function genRustIfBranch(branch, typeEnv, eCtx, indent, targetType) {
     return lines.join('\n');
   }
   return `${indent}Value::Null`;
+}
+
+// A statement in a branch, as in a body.
+function genRustBodyStatement(s, typeEnv, indent) {
+  // The names it binds are typed for the branch's later statements, as a body's are.
+  if (s.type === 'DestructureAssign') for (const [k, v] of buildTypeEnv([], [s])) typeEnv.set(k, v);
+  return genRustLocals([s], typeEnv, analyzeFunctions([s], new Set(), typeEnv), findMutableVars([s]), indent, undefined, G.ctx.makeRetExpr, G.ctx.enclosingLocals || { childActorRefs: new Map() });
 }
 
 function genRustCondition(expr, typeEnv, eCtx) {
@@ -1842,19 +1849,18 @@ function genRustIfExpr(expr, typeEnv, eCtx, indent, targetType) {
 
 function isRustGuardIf(ifExpr) {
   if (!ifExpr) return false;
-  const t = ifExpr.then?.body;
-  if (t) {
-    if (t.some(s => s.type === 'Return')) return true;
-    if (t.some(s => s.type === 'ImplicitReturn' && s.expr?.type === 'IfExpr' && isRustGuardIf(s.expr))) return true;
-  }
   const e = ifExpr.else;
+  if (ifExpr.then?.body && branchReturns(ifExpr.then.body)) return true;
   if (!e) return false;
   if (e.type === 'IfExpr') return isRustGuardIf(e);
-  if (e.body) {
-    return e.body.some(s => s.type === 'Return')
-      || e.body.some(s => s.type === 'ImplicitReturn' && s.expr?.type === 'IfExpr' && isRustGuardIf(s.expr));
-  }
-  return false;
+  return !!e.body && branchReturns(e.body);
+}
+
+// A branch returns early: a `return` in it, in an `if` in it, or in a loop in it.
+function branchReturns(body) {
+  return body.some(s => s.type === 'Return'
+    || (s.type === 'ImplicitReturn' && s.expr?.type === 'IfExpr' && isRustGuardIf(s.expr))
+    || (s.type === 'WhileStatement' && branchReturns(s.body)));
 }
 
 // Build a Rust `if/else` *expression* that evaluates to a value of the kind
@@ -2300,7 +2306,7 @@ function genRecursiveFnDef(name, funcNode, typeEnv) {
 
 // Handles TypedAssign statements. Returns true if the caller should `continue` (skip to next iteration).
 
-export { genRustDefaulted, positionalIndexes, genRustExpr, genRustIfBranch, genRustIfExpr, genRustFnMethod, genRustFnReturn, genRustFnCallExpr, genRustDestructure, genRecursiveFnDef, genRustCondition, genRustDefaultValue, isRustGuardIf, buildRustGuardBlock, buildRustGuardChainExpr, inRustBranchScope, genRustBranchBind, precomputeGuardedFnCall };
+export { genRustBodyStatement, genRustDefaulted, positionalIndexes, genRustExpr, genRustIfBranch, genRustIfExpr, genRustFnMethod, genRustFnReturn, genRustFnCallExpr, genRustDestructure, genRecursiveFnDef, genRustCondition, genRustDefaultValue, isRustGuardIf, buildRustGuardBlock, buildRustGuardChainExpr, inRustBranchScope, genRustBranchBind, precomputeGuardedFnCall };
 
 // Where a lowered call goes (src/opre.js), as a Rust String expression: the
 // static address, or a value holding one with the member path after it

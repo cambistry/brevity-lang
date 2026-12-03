@@ -1154,6 +1154,8 @@ function genWhileStatement(ctx, node, typeEnv, sCtx, indent) {
       bodyLines.push(`${I}            ${buildErlWhileGuardCase(ctx, s.expr, env, scope, makeThrow)}`);
     } else if (s.type === 'ExprStatement') {
       bodyLines.push(`${I}            ${genExpr(ctx, s.expr, env, scope)}`);
+    } else if (s.type !== 'BareTypeDecl') {
+      throw new Error(`A loop body can't hold a ${s.type} statement`);
     }
   });
   bodyLines.push(`${I}            ${loopName}_f()`);

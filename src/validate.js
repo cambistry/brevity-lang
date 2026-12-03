@@ -121,6 +121,29 @@ function checkValueIfReturns(ast) {
   walk(ast.actors, false);
 }
 
+// An `if`'s block holds a function body's statements, except a list destructure and a
+// launch of the actor's own function (`f...`): no target runs those in a branch.
+function checkIfBlockStatements(ast) {
+  for (const actor of ast.actors || []) {
+    const fnNames = new Set((actor.functions || []).map(f => f.name).filter(Boolean));
+    const ownLaunch = (st) => st.ellipsis && (st.type === 'ExprStatement' || st.type === 'ImplicitReturn')
+      && st.expr?.type === 'FunctionCallExpr' && st.expr.callee?.type === 'Identifier'
+      && (fnNames.has(st.expr.callee.name) || fnNames.has(st.expr.callee.name.replace(/\.$/, '')));
+    const refused = (st) => st?.type === 'ListDestructure' ? "a list destructure '[a, b] = …'"
+      : st?.type === 'LaunchStatement' || (st && ownLaunch(st)) ? "a launch 'f...'" : null;
+    const walk = (n) => {
+      if (!n || typeof n !== 'object') return;
+      if (Array.isArray(n)) { n.forEach(walk); return; }
+      if (n.type === 'IfBranch' && Array.isArray(n.body)) {
+        const form = n.body.map(refused).find(Boolean);
+        if (form) throw new Error(`An 'if' block can't hold ${form}`);
+      }
+      for (const k in n) if (k !== 'type') walk(n[k]);
+    };
+    walk(actor);
+  }
+}
+
 // `c.m` with no parens on a cell that holds an actor reads its member by message, as
 // `c.m()` does: it lowers to that call when `m` is a function of the cell's class.
 // A cell of a value type (`p.x` of a Point) is a field read, and is left alone.
@@ -637,6 +660,7 @@ function lowerTailIfValues(ast) {
 function validateProgram(ast, options = {}) {
   run.ast = ast;
   checkValueIfReturns(ast);
+  checkIfBlockStatements(ast);
   lowerTailIfValues(ast);
   hoistArgAs(ast);
   lowerCellMemberReads(ast);

@@ -568,6 +568,9 @@ function genIfBlockStatements(ctx, body, tmpVar, _outerEnv) {
     } else if (s.type === 'ActorSetStatement') {
       lastTypedName = null;
       code += genActorSet(ctx, s);
+    } else if (s.type === 'WhileStatement') {
+      lastTypedName = null;
+      code += genWhileStatement(ctx, s, '        ', _outerEnv);
     } else {
       throw new Error(`An if block can't hold a ${s.type} statement`);
     }

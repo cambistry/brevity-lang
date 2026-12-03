@@ -22,7 +22,7 @@ import { intToValue, valueArray } from './int_repr.js';
 import {
   genRustExpr, genRustIfExpr,
   genRustFnReturn, genRustFnCallExpr, genRecursiveFnDef,
-  genRustCondition, isRustGuardIf, buildRustGuardChainExpr, inRustBranchScope, genRustBranchBind,
+  genRustCondition, isRustGuardIf, buildRustGuardChainExpr, inRustBranchScope, genRustBranchBind, genRustBodyStatement,
   refFieldInvocationRust, refAddrExpr,
   rustNewOpInserts,
   rustNewArgs,
@@ -3233,9 +3233,11 @@ function genRustIfStatementLines(branch, typeEnv, I) {
     } else if (s.type === 'TypedAssign' || s.type === 'Assign') {
       // A branch's binds are its own, as a guard's are.
       lines.push(genRustBranchBind(s, typeEnv, I));
-    } else if (s.type === 'DestructureAssign') {
-      // A reply's values bound by position or name, as in a body.
-      genRustDestructureAssign(s, typeEnv, {}, I, lines, 0, new Map());
+    } else if (s.type === 'WhileStatement') {
+      lines.push(genRustWhileStatement(s, typeEnv, I, G.ctx.makeRetExpr));
+    } else if (s.type === 'RefDecl' || s.type === 'DestructureAssign') {
+      // As in a body.
+      lines.push(genRustBodyStatement(s, typeEnv, I));
     } else if (s.type !== 'BareTypeDecl') {
       throw new Error(`An if block can't hold a ${s.type} statement`);
     }

@@ -1030,6 +1030,8 @@ function toJsonValue(expr, brevityType) {
   if (expr.startsWith('bv_list_first(') || expr.startsWith('bv_list_last(') || expr.startsWith('bv_list_at(')) {
     return expr;
   }
+  // Arithmetic on untyped values is dispatched at runtime, and gives a Value.
+  if (expr.startsWith('bv_dyn_arith(')) return expr;
   if (brevityType === 'Integer') {
     // If expression is already a Value (state read, ref read, fn call result), don't wrap
     if (expr === 'Value::Null' || expr.startsWith('self.state.get(') || expr.startsWith('self.refs.get(') || expr.startsWith('self.outer_read(') || expr.startsWith('self.bv_ctx_or(')

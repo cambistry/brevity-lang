@@ -25,7 +25,7 @@ import {
 import { inferType } from '../../type_infer.js';
 import { parseDecimalLiteral } from '../decimal_utils.js';
 import { ERL_BLOB_METHODS, ERL_TEXT_METHODS, ERL_GRAPHEME_METHODS, ERL_LIST_METHODS, dispatchMethod } from './method_tables.js';
-import { genErlCatchStatement } from './statements.js';
+import { genErlCatchStatement, genWhileStatement } from './statements.js';
 
 function erlSendVars(ctx) {
   const n = ctx.sendCounter++;
@@ -2023,6 +2023,13 @@ function genIfBlockBody(ctx, body, typeEnv, sCtx) {
     // Fall back to outer genExpr for complex expressions
     return genExpr(ctx, e, blockEnv, blockCtx);
   }
+  // A name bound again in the block takes a new variable: Erlang binds each once.
+  const binds = new Map();
+  const rebind = (name) => {
+    const n = binds.get(name) ?? 0;
+    binds.set(name, n + 1);
+    return prefix + erlVarName(name) + (n ? `__${n}` : '');
+  };
 
   const lines = [];
   let lastAssignVar = null;
@@ -2038,7 +2045,7 @@ function genIfBlockBody(ctx, body, typeEnv, sCtx) {
       continue;
     }
     if (s.type === 'TypedAssign' || s.type === 'Assign') {
-      const renamed = prefix + erlVarName(s.name);
+      const renamed = rebind(s.name);
       innerRenames.set(s.name, renamed);
       if (s.type === 'TypedAssign' && s.typeNameEnc !== undefined) blockEnv.set(s.name, s.typeNameEnc);
       else blockEnv.delete(s.name);
@@ -2077,7 +2084,7 @@ function genIfBlockBody(ctx, body, typeEnv, sCtx) {
       }
       for (const item of s.pattern) {
         if (item.discard) continue;
-        const renamed = prefix + erlVarName(item.name);
+        const renamed = rebind(item.name);
         innerRenames.set(item.name, renamed);
         if (item.named || item.key !== undefined) {
           const key = item.key || item.name;
@@ -2094,8 +2101,8 @@ function genIfBlockBody(ctx, body, typeEnv, sCtx) {
       lastAssignVar = null;
       continue;
     }
-    if (s.type === 'SetStatement') {
-      lines.push(`put(${erlSetTarget(ctx, s.name)}, ${genInner(s.value)})`);
+    if (s.type === 'SetStatement' || s.type === 'RefDecl') {
+      lines.push(`put(${erlSetTarget(ctx, s.name)}, ${s.value ? genInner(s.value) : 'null'})`);
       lastAssignVar = null;
       continue;
     }
@@ -2110,6 +2117,13 @@ function genIfBlockBody(ctx, body, typeEnv, sCtx) {
       lastAssignVar = null;
       continue;
     }
+    if (s.type === 'WhileStatement') {
+      lines.push(genWhileStatement(ctx, s, blockEnv, blockCtx, '').trim().replace(/,$/, ''));
+      lastAssignVar = null;
+      continue;
+    }
+    if (s.type === 'BareTypeDecl') continue;
+    throw new Error(`An if block can't hold a ${s.type} statement`);
   }
 
   // If body had no ImplicitReturn, use last assigned var

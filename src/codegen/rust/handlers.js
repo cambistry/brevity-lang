@@ -32,7 +32,7 @@ import {
   rustCellNotifyLines, genRustFnCallExpr,
 } from './expressions.js';
 import {
-  genRustLocals, genRustReBody, genRustTyBody, genRustBlockBind, blockBindRun, genRustWhileStatementLine,
+  genRustLocals, genRustReBody, genRustTyBody, genRustBlockBind, blockBindRun, genRustWhileStatementLine, genRustWhileStatement,
 } from './statements.js';
 import { capturedRefs } from '../ref_captures.js';
 
@@ -211,7 +211,7 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
     out.push(`${branchIndent}return (re, ty_re, handled);`);
     return out.join('\n');
   }
-  const genGuardBlock = (ifExpr, blockIndent) => rustGuardBlock(ifExpr, blockIndent, typeEnv, makeReturnLines);
+  const genGuardBlock = (ifExpr, blockIndent) => rustGuardBlock(ifExpr, blockIndent, typeEnv, makeReturnLines, hasSilent ? null : publicRetExpr);
   G.ctx.enclosingLocals = null;
   if (hasLeadingGuard) {
     leadingGuardLines = genGuardBlock(guards[0].expr, '                ');
@@ -685,7 +685,8 @@ function genRustDispatch(publicFns, privateFns, preInitLambdas = [], constructor
 
 // A conditional-return guard: an `if` whose branches return. `makeReturnLines` says
 // how a return leaves the enclosing function.
-function rustGuardBlock(ifExpr, bI, typeEnv, makeReturnLines) {
+// `makeRetExpr` returns from a loop in a branch, as from a loop in the body.
+function rustGuardBlock(ifExpr, bI, typeEnv, makeReturnLines, makeRetExpr = null) {
   const bII = bI + '    ';
   const enclosing = G.ctx.enclosingLocals || { childActorRefs: new Map() };
   const branch = (branchBody) => inRustBranchScope(() => {
@@ -694,7 +695,9 @@ function rustGuardBlock(ifExpr, bI, typeEnv, makeReturnLines) {
     const walk = (bs) => genRustLocals([bs], env, analyzeFunctions([bs], new Set(), env), findMutableVars([bs]), bII, undefined, null, enclosing);
     for (const bs of branchBody) {
       if (bs.type === 'ImplicitReturn' && bs.expr?.type === 'IfExpr' && isRustGuardIf(bs.expr)) {
-        out.push(rustGuardBlock(bs.expr, bII, env, makeReturnLines));
+        out.push(rustGuardBlock(bs.expr, bII, env, makeReturnLines, makeRetExpr));
+      } else if (bs.type === 'WhileStatement') {
+        out.push(genRustWhileStatement(bs, env, bII, makeRetExpr));
       } else if (bs.type === 'Return') {
         out.push(makeReturnLines(bs.fields, bII, env));
       } else if (bs.type === 'TypedAssign' || bs.type === 'Assign') {
@@ -712,7 +715,7 @@ function rustGuardBlock(ifExpr, bI, typeEnv, makeReturnLines) {
   let elseSection = '';
   if (ifExpr.else) {
     if (ifExpr.else.type === 'IfExpr') {
-      elseSection = ` else {\n${rustGuardBlock(ifExpr.else, bII, typeEnv, makeReturnLines)}\n${bI}}`;
+      elseSection = ` else {\n${rustGuardBlock(ifExpr.else, bII, typeEnv, makeReturnLines, makeRetExpr)}\n${bI}}`;
     } else if (ifExpr.else.body) {
       elseSection = ` else {\n${branch(ifExpr.else.body)}\n${bI}}`;
     }
