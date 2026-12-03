@@ -22,7 +22,7 @@ import { outerNamesFor, readableNames, propNames } from '../../outer_reads.js';
 import { withCellReady } from '../../init_order.js';
 import { isLiteralDefault, orderParamsForDefaults } from '../../param_defaults.js';
 import { RUNTIME_CALLBACKS, RUNTIME_IMPORT, erlVarName, erlString, erlJson, erlStateKey, erlOp, erlExKey } from './preambles.js';
-import { erlCellNotifyLines, erlNewOpEntries, erlCondValue } from './expressions.js';
+import { erlCellNotifyLines, erlNewOpEntries, erlCondValue, erlOneOf } from './expressions.js';
 import { bindLocalType } from '../../type_infer.js';
 import {
   buildTypeEnv,
@@ -179,12 +179,17 @@ function buildErlCaseChain(ctx, guards, typeEnv, sCtx, I, makeRet, makeFinalRet,
 }
 
 // A call to a local function replies with a whole Object, and a return field holds one value.
-function genReturnValue(ctx, expr, typeEnv, replyCtx) {
-  const code = genExpr(ctx, expr, typeEnv, replyCtx);
-  // A call of a function here (a lambda, or the actor's own) yields its reply: the value is its one value.
-  const isLocalCall = expr.type === 'FunctionCallExpr' && expr.callee?.type === 'Identifier'
-    && (ctx.lambdaVarNames.has(expr.callee.name) || ctx.actorFnNames.has(expr.callee.name));
-  return isLocalCall ? `bv_object_one(${code})` : code;
+// \`name\`: the field's, named as a short or long reply fails.
+function genReturnValue(ctx, expr, typeEnv, replyCtx, name = null) {
+  const savedBindName = ctx.bindName;
+  ctx.bindName = name;
+  try {
+    const code = genExpr(ctx, expr, typeEnv, replyCtx);
+    // A call of a function here (a lambda, or the actor's own) yields its reply: the value is its one value.
+    const isLocalCall = expr.type === 'FunctionCallExpr' && expr.callee?.type === 'Identifier'
+      && (ctx.lambdaVarNames.has(expr.callee.name) || ctx.actorFnNames.has(expr.callee.name));
+    return isLocalCall ? erlOneOf(ctx, code) : code;
+  } finally { ctx.bindName = savedBindName; }
 }
 
 // makeRet callback for genFn context: returns {[posVals], #{namedPairs}}
@@ -200,7 +205,7 @@ function makeErlFnRet(ctx, fields, typeEnv, replyCtx) {
   });
   const namedPairs = named.map(f => {
     if ('sigil' in f) return `${erlString(f.sigil)} => ${genExpr(ctx, { type: 'Identifier', name: f.sigil }, typeEnv, replyCtx)}`;
-    if (f.key !== undefined) return `${erlString(f.key)} => ${genReturnValue(ctx, f.value, typeEnv, replyCtx)}`;
+    if (f.key !== undefined) return `${erlString(f.key)} => ${genReturnValue(ctx, f.value, typeEnv, replyCtx, f.key)}`;
     return '';
   }).filter(Boolean);
   return `{[${posVals.join(', ')}], #{${namedPairs.join(', ')}}}`;
@@ -218,7 +223,7 @@ function makeErlDispatchRet(ctx, fields, typeEnv, replyCtx) {
     const namedPairs = named.map(f => {
       if ('sigil' in f) return `${erlString(f.sigil)} => ${genExpr(ctx, { type: 'Identifier', name: f.sigil }, typeEnv, replyCtx)}`;
       const val = f.value !== undefined
-        ? genReturnValue(ctx, f.value, typeEnv, replyCtx)
+        ? genReturnValue(ctx, f.value, typeEnv, replyCtx, f.key)
         : (f.expr ? genReturnValue(ctx, f.expr, typeEnv, replyCtx) : 'null');
       return `${erlString(f.key)} => ${val}`;
     });

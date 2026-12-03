@@ -828,8 +828,13 @@ const BvObject = {
     // A class constructed in place: the actor itself.
     if (typeof s?.receive === 'function') return s;
     if (s.selfReturn) return '#<:>';
-    if (s.positional.length !== 1)
-      throw new Error("'" + name + "' requires exactly 1 positional return value, got " + s.positional.length);
+    // A one-value bind is a destructure of one value: short of it, or past it, it fails naming the
+    // bind as written (a bind through \`as\` binds asraw<n>_<name> first, src/as_check.js).
+    if (s.positional.length !== 1) {
+      const e = new Error("'" + String(name).replace(/^asraw[0-9]+_/, '') + "': the destructure got " + s.positional.length + ' values for 1');
+      e.bvEx = e.message;
+      throw e;
+    }
     return s.positional[0];
   },
   // Objects as one: their positionals in order, their named fields together. A name two of

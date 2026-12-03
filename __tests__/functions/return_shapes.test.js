@@ -1165,7 +1165,7 @@ describe('an unannotated bind of a call on an actor', () => {
   it('fails on a named reply', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'onActorNamed', from: 'c' } },
-      { output: { id: '1', ex: { onActorNamed: 'error' }, to: 'c' } },
+      { output: { id: '1', ex: { onActorNamed: "'r': the destructure got 0 values for 1" }, to: 'c' } },
     );
   });
 });

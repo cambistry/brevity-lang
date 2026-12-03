@@ -870,6 +870,18 @@ bv_object_put_(O, K, V, false) -> {P, N} = bv_object_fields_(O), {P, N#{K => V}}
 bv_object_one({[V], _}) -> V;
 bv_object_one({Pos, _}) when is_list(Pos) -> error({arity, length(Pos)});
 bv_object_one(V) -> V.
+%% A one-value bind is a destructure of one value: short of it, or past it, it fails naming the
+%% bind as written (a bind through \`as\` binds asraw<n>_<name> first, src/as_check.js).
+bv_object_one({[V], _}, _) -> V;
+bv_object_one({Pos, _}, Name) when is_list(Pos) ->
+    error({bv_as, iolist_to_binary([<<"'">>, bv_bound_name_(Name), <<"': the destructure got ">>, integer_to_binary(length(Pos)), <<" values for 1">>])});
+bv_object_one(V, _) -> V.
+bv_bound_name_(<<"asraw", Rest/binary>> = Name) ->
+    case binary:split(Rest, <<"_">>) of
+        [N, Written] when N =/= <<>> -> case lists:all(fun(C) -> C >= $0 andalso C =< $9 end, binary_to_list(N)) of true -> Written; false -> Name end;
+        _ -> Name
+    end;
+bv_bound_name_(Name) -> Name.
 
 %% ── Instance processes ──────────────────────────────────────────────────
 %% Read a key from an instance's process dict; call one of its handlers.

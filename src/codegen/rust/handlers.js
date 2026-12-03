@@ -18,7 +18,7 @@ import { outerNamesFor, propNames } from '../../outer_reads.js';
 import { withDeferredRuns } from '../../init_order.js';
 import { orderParamsForDefaults } from '../../param_defaults.js';
 import {
-  G, markPrecomputed, withPrecomputeScope, buildTypeEnv, inferLiteralType, rustIdent, rustSsaResolve, rustType, convertFromValue,
+  G, rustOne, markPrecomputed, withPrecomputeScope, buildTypeEnv, inferLiteralType, rustIdent, rustSsaResolve, rustType, convertFromValue,
   toJsonValue, forceJsonWrap, stateKey, analyzeFunctions,
   findMutableVars, classNeedsSpawnedInstances, rustSlotTag,
 } from './types.js';
@@ -288,7 +288,7 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
               // Private function with explicit reply — dispatch through self_send
               const tmpVar = `_pvfn_${precomputeIdx++}`;
               const callExpr = `self.self_send("${wireLabel(calleeName)}", &Value::Object(Map::new()))`;
-              lines.push(`                let ${tmpVar} = BvObject::pack(&${callExpr}).one();`);
+              lines.push(`                let ${tmpVar} = BvObject::pack(&${callExpr})${rustOne()};`);
               markPrecomputed(expr, tmpVar, true);
             }
             return;

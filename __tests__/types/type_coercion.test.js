@@ -390,13 +390,13 @@ describe('type coercion — runtime', () => {
     it('as — values in this file — an untyped bind of a named reply fails', async () => {
       await expectBehavior(script,
         { input: { id: '1', op: 'soleNamed', from: 'c' } },
-        { output: { id: '1', ex: { 'soleNamed': 'error' }, to: 'c' } },
+        { output: { id: '1', ex: { soleNamed: "'x': the destructure got 0 values for 1" }, to: 'c' } },
       );
     });
     it('as — values in this file — an untyped bind of two positionals fails', async () => {
       await expectBehavior(script,
         { input: { id: '1', op: 'soleOfTwo', from: 'c' } },
-        { output: { id: '1', ex: { 'soleOfTwo': 'error' }, to: 'c' } },
+        { output: { id: '1', ex: { soleOfTwo: "'x': the destructure got 2 values for 1" }, to: 'c' } },
       );
     });
     it('as — values in this file — a positional Object in a named field goes out in wire form', async () => {

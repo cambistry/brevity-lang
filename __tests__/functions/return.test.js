@@ -254,7 +254,7 @@ describe('function return — all forms', () => {
   it('plain assign from 2-positional return → runtime error', async () => {
     await expectBehavior(script,
       { input: { id: '14', op: 'arityError', from: 'c' } },
-      { output: { id: '14', ex: { 'arityError': 'error' }, to: 'c' } },
+      { output: { id: '14', ex: { arityError: "'a': the destructure got 2 values for 1" }, to: 'c' } },
     );
   });
 });

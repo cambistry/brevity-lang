@@ -334,6 +334,17 @@ impl BvObject {
     fn one_or_null(&self) -> Value {
         if self.positional.is_empty() && self.named.is_empty() { Value::Null } else { self.one() }
     }
+    fn one_or_null_as(&self, name: &str) -> Value {
+        if self.positional.is_empty() && self.named.is_empty() { Value::Null } else { self.one_as(name) }
+    }
+    // A one-value bind is a destructure of one value: short of it, or past it, it fails naming the
+    // bind as written.
+    fn one_as(&self, name: &str) -> Value {
+        if self.positional.len() != 1 {
+            panic!("{}", format!("bv_as:'{}': the destructure got {} values for 1", bv_bound_name(name), self.positional.len()));
+        }
+        self.positional[0].clone()
+    }
     fn one(&self) -> Value {
         if self.positional.len() != 1 {
             panic!("requires exactly 1 positional return value, got {}", self.positional.len());
@@ -727,7 +738,15 @@ fn bv_splat_values_ty(re: &Value) -> Option<Value> {
 const RUST_KEYWORDS = new Set(['fn', 'let', 'mut', 'ref', 'type', 'use', 'mod', 'pub', 'self', 'super', 'crate', 'as', 'break', 'const', 'continue', 'else', 'enum', 'extern', 'false', 'for', 'if', 'impl', 'in', 'loop', 'match', 'move', 'return', 'static', 'struct', 'trait', 'true', 'unsafe', 'where', 'while', 'async', 'await', 'dyn', 'abstract', 'become', 'box', 'do', 'final', 'macro', 'override', 'priv', 'typeof', 'unsized', 'virtual', 'yield', 'try']);
 
 // Shared mutable state container
-export const G = { ctx: null };
+export const G = { ctx: null, bindName: null };
+// A reply's one value, naming what it's bound to (\`G.bindName\`: a bind's name, a reply
+// field's), as a short or long reply fails.
+export const rustOne = () => (G.bindName != null ? `.one_as(${JSON.stringify(G.bindName)})` : '.one()');
+// A reply's one value as code, named or not (rustOne): anywhere in \`code\`, and at its end.
+export const RUST_ONE = /\.one(\(\)|_as\("(?:[^"\\]|\\.)*"\))/;
+export const RUST_ONE_END = new RegExp(`${RUST_ONE.source}$`);
+// The same, where a writer that returned self gives null.
+export const rustOneOrNull = () => (G.bindName != null ? `.one_or_null_as(${JSON.stringify(G.bindName)})` : '.one_or_null()');
 
 // A call into an instance of class `lc` by the value holding its ref, as the start
 // of a \`self.…(op, payload, id, from)\` call. A class with subclasses may be holding
@@ -975,7 +994,7 @@ export const isFieldRead = (expr) => {
 };
 
 // A call through a function value: its reply's Value (src/codegen/rust/expressions.js, callFnCode).
-const isFnValueCall = (expr) => /^\{ (?:.* )?let _cfr = .*\.one_or_null\(\) \}$/.test(expr);
+const isFnValueCall = (expr) => /^\{ (?:.* )?let _cfr = .*\.one_or_null(\(\)|_as\("(?:[^"\\]|\\.)*"\)) \}$/.test(expr);
 
 function toJsonValue(expr, brevityType) {
   if (isFieldRead(expr) || isFnValueCall(expr)) return expr;
@@ -996,7 +1015,7 @@ function toJsonValue(expr, brevityType) {
         // SSA-resolved state/ref reads: e.g. _s.positional.get(...).cloned()...
         || (expr.startsWith('_') && expr.includes('.cloned().unwrap_or('))
         // call_fn results (not arithmetic on them, `(&a + &b)`, which is a number)
-        || (expr.includes('.one()') && !expr.startsWith('(&'))) return expr;
+        || (RUST_ONE.test(expr) && !expr.startsWith('(&'))) return expr;
     return intToValue(expr);
   }
   if (brevityType === 'Decimal') {
@@ -1004,7 +1023,7 @@ function toJsonValue(expr, brevityType) {
         || expr.startsWith('bv_val(') || expr.startsWith('json!(') || expr.startsWith('Value::')
         || expr.startsWith('bv_decimal_to_value(')
         || (expr.startsWith('_') && expr.includes('.cloned().unwrap_or('))
-        || expr.includes('.one()')) return expr;
+        || RUST_ONE.test(expr)) return expr;
     const numMatch = matchIntLiteral(expr);
     if (numMatch) return `json!(${numMatch}.0)`;
     return decToValue(expr);

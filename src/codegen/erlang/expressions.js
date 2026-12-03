@@ -267,6 +267,10 @@ function erlActorSet(ctx, s, sCtx, typeEnv, val) {
 // The list a List function walks: a call's is its reply's one value.
 const erlListOf = (e, code) => (e?.type === 'FunctionCallExpr' && !/^bv_object_one\(/.test(code) ? `bv_object_one(${code})` : code);
 
+// A reply's one value, naming what it's bound to (`ctx.bindName`: a bind's name, a reply
+// field's), as a short or long reply fails.
+export const erlOneOf = (ctx, code) => (ctx.bindName != null ? `bv_object_one(${code}, ${erlString(ctx.bindName)})` : `bv_object_one(${code})`);
+
 function genExpr(ctx, expr, typeEnv, sCtx) {
   const saved = ctx.sendFrom;
   if (hasSendScope(expr)) ctx.sendFrom = sendFromOf(expr);
@@ -309,7 +313,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
   // A send as an operand is its reply's one value (src/codegen/send_operands.js).
   if (expr && isSendOperand(expr) && !SENDS_WRAPPING.has(expr)) {
     SENDS_WRAPPING.add(expr);
-    try { return `bv_object_one(${genExpr(ctx, expr, typeEnv, sCtx)})`; } finally { SENDS_WRAPPING.delete(expr); }
+    try { return erlOneOf(ctx, genExpr(ctx, expr, typeEnv, sCtx)); } finally { SENDS_WRAPPING.delete(expr); }
   }
   if (!expr) return 'null';
   // A clause list with no clause for its input (src/clause_lists.js): unhandled.
@@ -1387,8 +1391,7 @@ function erlCondValue(cond, code) {
 
 function genExprScalar(ctx, expr, typeEnv, sCtx) {
   const raw = genExpr(ctx, expr, typeEnv, sCtx);
-  if (raw.includes('self_send(')) return `bv_object_one(${raw})`;
-  if (raw.startsWith('case is_binary(')) return `bv_object_one(${raw})`;
+  if (raw.includes('self_send(') || raw.startsWith('case is_binary(')) return erlOneOf(ctx, raw);
   return raw;
 }
 
@@ -1641,10 +1644,10 @@ function genFunctionLiteral(ctx, expr, typeEnv, sCtx, selfName, outerRenames) {
           const renamed = prefix + erlVarName(s.name);
           innerRenames.set(s.name, renamed);
           if (s.value?.type === 'FunctionCallExpr' && s.value.outerFnCall) {
-            lines.push(`${renamed} = bv_object_one(${genInnerExpr(s.value)})`);
+            lines.push(`${renamed} = bv_object_one(${genInnerExpr(s.value)}, ${erlString(s.name)})`);
           } else if (s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && ctx.actorFnNames.has(s.value.callee.name)) {
             const args = s.value.args.map(a => genInnerExpr(a)).join(', ');
-            lines.push(`${renamed} = bv_object_one(self_send(${erlOp(s.value.callee.name)}, [${args}]))`);
+            lines.push(`${renamed} = bv_object_one(self_send(${erlOp(s.value.callee.name)}, [${args}]), ${erlString(s.name)})`);
           } else {
             lines.push(`${renamed} = ${genInnerExpr(s.value)}`);
           }
@@ -1786,7 +1789,7 @@ function genFunctionCallExpr(ctx, expr, typeEnv, sCtx) {
     const directCall = namedBag
       ? `${callee}(${[...posArgs, ...Object.values(namedBag.fields).map(v => genExpr(ctx, v, typeEnv, sCtx))].join(', ')})`
       : `${callee}(${posArgs.join(', ')})`;
-    return `case is_binary(${callee}) of true -> bv_object_one(self_send(${callee}, ${selfSendPayload})); false -> ${directCall} end`;
+    return `case is_binary(${callee}) of true -> ${erlOneOf(ctx, `self_send(${callee}, ${selfSendPayload})`)}; false -> ${directCall} end`;
   }
   if (namedBag) {
     const namedArgs = Object.values(namedBag.fields).map(v => genExpr(ctx, v, typeEnv, sCtx));
@@ -2036,7 +2039,7 @@ function genIfBlockBody(ctx, body, typeEnv, sCtx) {
       else branchInstances.delete(s.name);
       if (s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && ctx.actorFnNames.has(s.value.callee.name)) {
         const args = s.value.args.map(a => genInner(a)).join(', ');
-        lines.push(`${renamed} = bv_object_one(self_send(${erlOp(s.value.callee.name)}, [${args}]))`);
+        lines.push(`${renamed} = bv_object_one(self_send(${erlOp(s.value.callee.name)}, [${args}]), ${erlString(s.name)})`);
       } else if (s.type === 'TypedAssign' && s.typeNameEnc !== undefined && s.value?.type === 'Identifier' && (branchInstances.has(s.value.name) || sCtx?.selfSpawnedRefs?.has(s.value.name))) {
         // A typed bind from an instance: its projection to the type, as a body's bind.
         lines.push(`${renamed} = hd(bv_inst_call_(${genInner(s.value)}, <<"$as">>, ${erlString(typeText(s.typeNameEnc, ctx.depAliases))}))`);

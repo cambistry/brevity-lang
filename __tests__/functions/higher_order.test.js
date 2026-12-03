@@ -522,14 +522,14 @@ describe('calling a function value', () => {
   it('fails when the function returns two values', async () => {
     await expectBehavior(script,
       { input: { id: '29', op: 'twoValues', from: 'c' } },
-      { output: { id: '29', ex: { 'twoValues': 'error' }, to: 'c' } },
+      { output: { id: '29', ex: { twoValues: "'r': the destructure got 2 values for 1" }, to: 'c' } },
     );
   });
 
   it('fails when the function returns only a name', async () => {
     await expectBehavior(script,
       { input: { id: '30', op: 'namedValue', from: 'c' } },
-      { output: { id: '30', ex: { 'namedValue': 'error' }, to: 'c' } },
+      { output: { id: '30', ex: { namedValue: "'r': the destructure got 0 values for 1" }, to: 'c' } },
     );
   });
 });

@@ -473,7 +473,7 @@ describe('lineal function — edge cases', () => {
   it('plain assign from function returning 2 positionals throws at runtime', async () => {
     await expectBehavior(edgeCaseScript,
       { input: { id: '1', op: 'testTooMany', from: 'caller' } },
-      { output: { id: '1', ex: { 'testTooMany': 'error' }, to: 'caller' } },
+      { output: { id: '1', ex: { testTooMany: "'a': the destructure got 2 values for 1" }, to: 'caller' } },
     );
   });
 });

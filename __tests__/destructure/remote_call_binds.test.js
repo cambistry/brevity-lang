@@ -148,7 +148,7 @@ describe('remote reply carrying only a field named like the local — not a sing
       { input: { id: '99', op: 'untypedPair', from: 'caller' } },
       { output: expect.objectContaining({ op: 'pair', to: 'Thing/1' }) },
       { input: { id: '2', re: [{ x: 17 }], ty: [{ x: 'Integer' }] } },
-      { output: expect.objectContaining({ id: '99', ex: { 'untypedPair': 'error' }, to: 'caller' }) },
+      { output: expect.objectContaining({ id: '99', ex: { untypedPair: "'x': the destructure got 0 values for 1" }, to: 'caller' }) },
     );
   });
 });
@@ -170,7 +170,7 @@ describe('destructured service member — bare read', () => {
       { input: { id: '99', op: 'readCount', from: 'caller' } },
       { output: expect.objectContaining({ op: 'count', to: './counter' }) },
       { input: { id: '1', re: [{ n: 17 }], ty: [{ n: 'Integer' }] } },
-      { output: expect.objectContaining({ id: '99', ex: { 'readCount': 'error' }, to: 'caller' }) },
+      { output: expect.objectContaining({ id: '99', ex: { readCount: "'n': the destructure got 0 values for 1" }, to: 'caller' }) },
     );
   });
 });
@@ -192,7 +192,7 @@ describe('reference-field callback — typed bind', () => {
       { input: { id: '50', op: [[{ c: [200, { fn: '#<caller:cb>' }] }], 'call'], 'ty': [[{ c: ':Call' }]], from: 'caller' } },
       { output: expect.objectContaining({ id: '1', op: [[200], 'cb'], to: 'caller:cb' }) },
       { input: { id: '1', re: [{ out: 999 }], ty: [{ out: 'Integer' }] } },
-      { output: expect.objectContaining({ id: '50', ex: { 'call': 'error' }, to: 'caller' }) },
+      { output: expect.objectContaining({ id: '50', ex: { call: "'out': the destructure got 0 values for 1" }, to: 'caller' }) },
     );
   });
 });

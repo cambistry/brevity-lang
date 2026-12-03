@@ -12,7 +12,7 @@ import { asDescriptor } from '../../as_check.js';
 import { inferType } from '../../type_infer.js';
 import { orderParamsForDefaults } from '../../param_defaults.js';
 import {
-  G, inferLiteralType, rustIdent, mintRustSsa, rustSsaResolve, rustType, convertFromValue, toJsonValue,
+  G, rustOne, RUST_ONE_END, inferLiteralType, rustIdent, mintRustSsa, rustSsaResolve, rustType, convertFromValue, toJsonValue,
   forceJsonWrap, rsStore, stateKey, findRsAsClauseMatch, substituteCaptures,
   buildTypeEnv, fnReturnsFunction, resolveVarExpr, classNeedsSpawnedInstances, rustTypeTag, rustTyOf, rustSlotTag, rustTypeWireWrap,
   instDispatchAt, analyzeFunctions, findMutableVars, isFieldRead,
@@ -82,7 +82,7 @@ function handleTypedAssign_DepServiceRef(s, I, lines) {
     lines.push(`${I}    send_msg.insert("to".to_string(), json!(${to}));`);
     lines.push(`${I}    self.bv_send(Value::Object(send_msg));`);
     lines.push(`${I}    let _re = self.await_response(&send_id);`);
-    lines.push(`${I}    ${convertFromValue(`BvObject::tagged(&_re, self.last_self_ty.take()).one()`, s.typeNameEnc)}`);
+    lines.push(`${I}    ${convertFromValue(`BvObject::tagged(&_re, self.last_self_ty.take())${rustOne()}`, s.typeNameEnc)}`);
     lines.push(`${I}};`);
     G.ctx.needsAwaitNew = true;
     return true;
@@ -329,7 +329,7 @@ function handleTypedAssign_ActorFnCall(s, typeEnv, fnDefs, I, lines, fns) {
         if (cp && cp.kind === 'method') {
           const fargs = expr.args.filter(a => a.type !== 'NamedArgsBag');
           const argVals = fargs.map(a => forceJsonWrap(genExprResolvingFunctions(a)));
-          return `self.${cp.name}_fn(&BvObject { positional: vec![${argVals.join(', ')}], named: BvNamed::new() }).one()`;
+          return `self.${cp.name}_fn(&BvObject { positional: vec![${argVals.join(', ')}], named: BvNamed::new() })${rustOne()}`;
         }
       }
       return genRustExpr(expr, fnTypeEnv);
@@ -373,7 +373,7 @@ function handleTypedAssign_ActorFnCall(s, typeEnv, fnDefs, I, lines, fns) {
             const innerArgs = bs.value.args.filter(a => a.type !== 'NamedArgsBag');
             const argVals = innerArgs.map(a => forceJsonWrap(genRustExpr(a, fnTypeEnv)));
             const rtype = bs.type === 'TypedAssign' ? bs.typeNameEnc : null;
-            const fnCall = `self.${cp.name}_fn(&BvObject { positional: vec![${argVals.join(', ')}], named: BvNamed::new() }).one()`;
+            const fnCall = `self.${cp.name}_fn(&BvObject { positional: vec![${argVals.join(', ')}], named: BvNamed::new() })${rustOne()}`;
             blockLines.push(`${I}    let ${rustIdent(bs.name)}: ${rtype ? rustType(rtype) : 'Value'} = ${rtype ? convertFromValue(fnCall, rtype) : fnCall};`);
           }
           continue;
@@ -403,7 +403,7 @@ function handleTypedAssign_ActorFnCall(s, typeEnv, fnDefs, I, lines, fns) {
     if (s.typeNameEnc === 'Object') {
       lines.push(`${I}let ${mintRustSsa(s.name)} = ${callExpr};`);
     } else {
-      const converted = convertFromValue(`${callExpr}.one()`, s.typeNameEnc);
+      const converted = convertFromValue(`${callExpr}${rustOne()}`, s.typeNameEnc);
       lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${converted};`);
     }
   }
@@ -424,7 +424,7 @@ function handleTypedAssign_ObjectType(s, typeEnv, sCtx, I, lines) {
 // Branch 11: ObjectConstructor value
 function handleTypedAssign_ObjectConstructor(s, typeEnv, I, lines) {
   const expr = genRustExpr(s.value, typeEnv);
-  const converted = convertFromValue(`${expr}.one()`, s.typeNameEnc);
+  const converted = convertFromValue(`${expr}${rustOne()}`, s.typeNameEnc);
   lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${converted};`);
 }
 
@@ -695,7 +695,7 @@ function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines) {
                 return forceJsonWrap(toJsonValue(raw, t));
               });
               const rtype = bs.type === 'TypedAssign' ? bs.typeNameEnc : null;
-              const fnCall = `self.${cp.name}_fn(&BvObject { positional: vec![${argVals.join(', ')}], named: BvNamed::new() }).one()`;
+              const fnCall = `self.${cp.name}_fn(&BvObject { positional: vec![${argVals.join(', ')}], named: BvNamed::new() })${rustOne()}`;
               if (rtype) {
                 blockLines.push(`${I}    let ${rustIdent(bs.name)}: ${rustType(rtype)} = ${convertFromValue(fnCall, rtype)};`);
               } else {
@@ -713,7 +713,7 @@ function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines) {
             // A call on another actor waits for its reply, whose one value takes the bind's type;
             // a field of a value is read as it is.
             const code = genRustExpr(bsVal, typeEnv);
-            blockLines.push(`${I}    let ${bs.name}: ${rustType(bs.typeNameEnc)} = ${convertFromValue(isFieldRead(code) ? code : `BvObject::pack(&(${code})).one()`, bs.typeNameEnc)};`);
+            blockLines.push(`${I}    let ${bs.name}: ${rustType(bs.typeNameEnc)} = ${convertFromValue(isFieldRead(code) ? code : `BvObject::pack(&(${code}))${rustOne()}`, bs.typeNameEnc)};`);
           } else {
             blockLines.push(`${I}    let ${bs.name}: ${rustType(bs.typeNameEnc)} = ${rustInlineTypedValue({ ...bs, value: bsVal }, typeEnv, `${I}    `, blockLines)};`);
           }
@@ -765,7 +765,7 @@ function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines) {
           lines.push(`${I}let ${mintRustSsa(s.name)} = {\n${blockLines.join('\n')}\n${I}};`);
         } else {
           blockLines.push(`${I}    let _ret = ${chainExpr};`);
-          const converted = convertFromValue(`_ret.one()`, s.typeNameEnc);
+          const converted = convertFromValue(`_ret${rustOne()}`, s.typeNameEnc);
           blockLines.push(`${I}    ${converted}`);
           lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = {\n${blockLines.join('\n')}\n${I}};`);
         }
@@ -783,14 +783,14 @@ function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines) {
           if (s.typeNameEnc === 'Object') {
             lines.push(`${I}let ${mintRustSsa(s.name)} = ${labeledBlock};`);
           } else {
-            const converted = convertFromValue(`(${labeledBlock}).one()`, s.typeNameEnc);
+            const converted = convertFromValue(`(${labeledBlock})${rustOne()}`, s.typeNameEnc);
             lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${converted};`);
           }
         } else if (s.typeNameEnc === 'Object') {
           blockLines.push(`${I}    ${retStructExpr}`);
           lines.push(`${I}let ${mintRustSsa(s.name)} = {\n${blockLines.join('\n')}\n${I}};`);
         } else {
-          const converted = convertFromValue(`${retStructExpr}.one()`, s.typeNameEnc);
+          const converted = convertFromValue(`${retStructExpr}${rustOne()}`, s.typeNameEnc);
           blockLines.push(`${I}    ${converted}`);
           lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = {\n${blockLines.join('\n')}\n${I}};`);
         }
@@ -892,7 +892,7 @@ function isStateChildCall(expr) {
 // Branch 13: DotCallExpr on remote
 function handleTypedAssign_DotCallExpr(s, typeEnv, I, lines) {
   const reply = genRustRemoteDotCallAwait(s.value, typeEnv, I, lines);
-  lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${convertFromValue(`BvObject::pack(&${reply}).one()`, s.typeNameEnc)};`);
+  lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${convertFromValue(`BvObject::pack(&${reply})${rustOne()}`, s.typeNameEnc)};`);
 }
 
 // Reference-field callback bound to a typed local: send to the address the
@@ -914,7 +914,7 @@ function handleTypedAssign_RefFieldCall(s, typeEnv, I, lines) {
   if (ty) lines.push(`${I}    send_msg.insert("ty".to_string(), ${ty});`);
   lines.push(`${I}    self.bv_send(Value::Object(send_msg));`);
   lines.push(`${I}    let _re = self.await_response(&send_id);`);
-  lines.push(`${I}    ${convertFromValue(`BvObject::tagged(&_re, self.last_self_ty.take()).one()`, s.typeNameEnc)}`);
+  lines.push(`${I}    ${convertFromValue(`BvObject::tagged(&_re, self.last_self_ty.take())${rustOne()}`, s.typeNameEnc)}`);
   lines.push(`${I}};`);
   G.ctx.needsAwaitNew = true;
 }
@@ -946,7 +946,7 @@ function handleTypedAssign_Generic(s, typeEnv, fnDefs, I, lines) {
     val = convertFromValue(val, s.typeNameEnc);
   } else if (s.value.type === 'DotCallExpr' && isWrappedChildCall(s.value) && rustType(s.typeNameEnc) !== 'Value') {
     // A call on a wrapped superclass answers with a Value.
-    val = convertFromValue(`BvObject::pack(&${val}).one()`, s.typeNameEnc);
+    val = convertFromValue(`BvObject::pack(&${val})${rustOne()}`, s.typeNameEnc);
   } else if ((s.typeNameEnc === 'Text' || s.typeNameEnc === 'Blob') && s.value.type === 'StringLiteral') val += '.to_string()';
   // A bind from another name copies its value: the name may be read again.
   else if (s.value.type === 'Identifier' && /^[a-z_]\w*$/i.test(val)) val += '.clone()';
@@ -987,7 +987,7 @@ export function rustInlineTypedValue(bs, typeEnv, I, lines) {
     if (hasSendScope(v)) G.ctx.sendFrom = sendFromOf(v);
     try { genRustMemberCallAwait(v, typeEnv, I, lines); } finally { G.ctx.sendFrom = saved; }
     G.ctx.needsAwaitNew = true;
-    return convertFromValue('BvObject::tagged(&_re, self.last_self_ty.take()).one()', bs.typeNameEnc);
+    return convertFromValue(`BvObject::tagged(&_re, self.last_self_ty.take())${rustOne()}`, bs.typeNameEnc);
   }
   // A call to a function of this actor (or one it's in) is a send, its reply a Value: read
   // into the bind's type, as a handler's typed bind does.
@@ -1011,7 +1011,7 @@ function genRustTypedAssign(...args) {
 function posRead(obj, idx, s) {
   if (s.sole) return `bv_sole(&${obj}, ${JSON.stringify(s.pattern[0].name)})`;
   // A bind of one name (\`r = b.get()\`) takes the reply's one value, as BvObject::one does.
-  if (s.pattern.length === 1) return `${obj}.positional.get(${idx}).cloned().unwrap_or_else(|| panic!("destructure: no positional value {}", ${idx}))`;
+  if (s.pattern.length === 1 && !s.prefix) return `${obj}.one_as(${JSON.stringify(s.pattern[0].name)})`;
   // Past its end, it fails naming the slot.
   const item = s.pattern.find(it => it.positional && it.idx === idx);
   return `bv_pos_at(&${obj}, ${idx}, ${JSON.stringify(item?.name ?? String(idx))}, ${s.pattern.filter(it => it.positional).length})`;
@@ -1048,7 +1048,7 @@ function genRustTypedAssignBody(s, typeEnv, fnDefs, sCtx, I, lines, i, body, mut
       if (s.typeNameEnc !== undefined && s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && G.ctx.destructuredMembers?.has(s.value.callee.name)) {
         genRustMemberCallAwait(s.value, typeEnv, I, lines);
         G.ctx.needsAwaitNew = true;
-        lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${convertFromValue('BvObject::tagged(&_re, self.last_self_ty.take()).one()', s.typeNameEnc)};`);
+        lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${convertFromValue(`BvObject::tagged(&_re, self.last_self_ty.take())${rustOne()}`, s.typeNameEnc)};`);
         return true;
       }
 
@@ -1144,19 +1144,19 @@ function genRustTypedAssignBody(s, typeEnv, fnDefs, sCtx, I, lines, i, body, mut
         handleTypedAssign_DotCallExpr(s, typeEnv, I, lines);
       } else if (s.value.type === 'DotAccessExpr' && s.value.object?.type === 'Identifier' && sCtx?.selfSpawnedRefs?.has(s.value.object.name)) {
         // A member read on an instance is a call: bind the sole positional.
-        lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${convertFromValue(`{ let _r = ${genRustExpr(s.value, typeEnv, sCtx)}; BvObject::pack(&_r).one() }`, s.typeNameEnc)};`);
+        lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${convertFromValue(`{ let _r = ${genRustExpr(s.value, typeEnv, sCtx)}; BvObject::pack(&_r)${rustOne()} }`, s.typeNameEnc)};`);
       } else if (s.value?.type === 'DotCallExpr' && s.value.object?.type === 'DotCallExpr') {
         // A call on what a call replies (\`d.c.n()\`): its reply's one value.
-        lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${convertFromValue(`{ let _r = ${genRustExpr(s.value, typeEnv, sCtx)}; BvObject::pack(&_r).one() }`, s.typeNameEnc)};`);
+        lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${convertFromValue(`{ let _r = ${genRustExpr(s.value, typeEnv, sCtx)}; BvObject::pack(&_r)${rustOne()} }`, s.typeNameEnc)};`);
       } else if (isStateChildCall(s.value)) {
         // Constructor-block child: dispatch through the cell's instance ref
         // and bind the sole positional.
-        lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${convertFromValue(`{ let _r = ${genRustExpr(s.value, typeEnv)}; BvObject::pack(&_r).one() }`, s.typeNameEnc)};`);
+        lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${convertFromValue(`{ let _r = ${genRustExpr(s.value, typeEnv)}; BvObject::pack(&_r)${rustOne()} }`, s.typeNameEnc)};`);
       } else if (s.value?.type === 'DotCallExpr' && (((s.value.object.type === 'Identifier' || s.value.object.type === 'RefRead')
           && heldActorValue(s.value.object, typeEnv))
           || (s.value.object.type === 'FunctionCallExpr' && G.ctx.actorInfo.has(s.value.object.callee?.name)))) {
         // A message to an actor held as a value, or one just made: its reply's sole positional.
-        lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${convertFromValue(`{ let _r = ${genRustExpr(s.value, typeEnv, sCtx)}; BvObject::pack(&_r).one() }`, s.typeNameEnc)};`);
+        lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${convertFromValue(`{ let _r = ${genRustExpr(s.value, typeEnv, sCtx)}; BvObject::pack(&_r)${rustOne()} }`, s.typeNameEnc)};`);
       } else {
         handleTypedAssign_Generic(s, typeEnv, fnDefs, I, lines);
       }
@@ -1338,7 +1338,7 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
           // Any other call (a function held in a name): its reply, packed.
           const tempName = `_r${G.ctx.fnTempCounter++}`;
           // The whole reply, not its one value: a call that ends in `.one_or_null()` without it.
-          const whole = genRustExpr(s.source, typeEnv).replace(/BvObject::pack\(&(_cfr\w*)\)\.one_or_null\(\) \}$/, '$1 }');
+          const whole = genRustExpr(s.source, typeEnv).replace(/BvObject::pack\(&(_cfr\w*)\)\.one_or_null(\(\)|_as\("(?:[^"\\]|\\.)*"\)) \}$/, '$1 }');
           // Split by the reply's tags (\`call_fn\` keeps them, as a self-send's).
           lines.push(`${I}let ${tempName} = { let _w = ${whole}; BvObject::tagged(&_w, self.last_self_ty.take()) };`);
           for (const item of s.pattern) {
@@ -1630,11 +1630,11 @@ function genRustAssignFnCall(s, typeEnv, sCtx, I, lines, fnDefs, body, mutableVa
           const knownType = typeEnv.get(s.name);
           if (knownType) {
             const callExpr = genRustFnCallExpr(s.value, typeEnv);
-            const converted = convertFromValue(`${callExpr}.one()`, knownType);
+            const converted = convertFromValue(`${callExpr}${rustOne()}`, knownType);
             lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(knownType)} = ${converted};`);
           } else {
             const callExpr = genRustFnCallExpr(s.value, typeEnv);
-            lines.push(`${I}let ${mintRustSsa(s.name)}: Value = ${callExpr}.one();`);
+            lines.push(`${I}let ${mintRustSsa(s.name)}: Value = ${callExpr}${rustOne()};`);
           }
         }
       } else {
@@ -1714,7 +1714,7 @@ function genRustAssignFnCall(s, typeEnv, sCtx, I, lines, fnDefs, body, mutableVa
 function genRustAssignRemoteDotCall(s, typeEnv, I, lines) {
       const knownType = typeEnv.get(s.name);
       const reply = genRustRemoteDotCallAwait(s.value, typeEnv, I, lines);
-      const accessor = `BvObject::pack(&${reply}).one()`;
+      const accessor = `BvObject::pack(&${reply})${rustOne()}`;
       if (knownType) {
         lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(knownType)} = ${convertFromValue(accessor, knownType)};`);
       } else {
@@ -1990,9 +1990,12 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
 
   // Each statement is sent from its own scope (src/codegen/send_scopes.js).
   const savedSendFrom = G.ctx.sendFrom;
+  const savedBindName = G.bindName;
   for (let i = 0; i < body.length; i++) {
     const s = body[i];
     if (hasSendScope(s)) G.ctx.sendFrom = sendFromOf(s);
+    // What a call's reply is bound to, named as a short or long reply fails (rustOne).
+    G.bindName = (s.type === 'Assign' || s.type === 'TypedAssign') && typeof s.name === 'string' ? s.name : null;
     // A local call in it reads its scope (src/codegen/rust/expressions.js, scopedCall).
     if (makesCall(s)) lines.push(`${I}self.call_scope = ${rustCallScope()};`);
 
@@ -2123,7 +2126,7 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
     } else if (s.type === 'Assign' && s.value.type === 'FunctionCallExpr') {
       genRustAssignFnCall(s, typeEnv, sCtx, I, lines, fnDefs, body, mutableVars, fns, i);
     } else if (s.type === 'Assign' && isStateChildCall(s.value)) {
-      lines.push(`${I}let ${mintRustSsa(s.name)} = { let _r = ${genRustExpr(s.value, typeEnv)}; BvObject::pack(&_r).one() };`);
+      lines.push(`${I}let ${mintRustSsa(s.name)} = { let _r = ${genRustExpr(s.value, typeEnv)}; BvObject::pack(&_r)${rustOne()} };`);
     } else if (s.type === 'Assign' && s.value?.type === 'DotCallExpr' && (s.value.object.type === 'Identifier' || s.value.object.type === 'RefRead')
         && sCtx.selfSpawnedRefs?.has(s.value.object.name)) {
       // Instance method call bound untyped: same dispatch as a destructure,
@@ -2138,7 +2141,7 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
       const childCall = sCtx.childActorRefs.has(objName)
         ? `self.child_${sCtx.childActorRefs.get(objName).toLowerCase()}_dispatch(${method}, &json!({}), "", "__parent")`
         : `self.${instDispatchAt(sCtx.selfSpawnedRefs.get(objName).toLowerCase(), rustSsaResolve(objName))}${method}, &json!({}), "", "__parent")`;
-      const accessor = `{ let _cr = ${childCall}; let _cs = BvObject::pack(&_cr); _cs.one() }`;
+      const accessor = `{ let _cr = ${childCall}; let _cs = BvObject::pack(&_cr); _cs${rustOne()} }`;
       const knownType = (s.type === 'TypedAssign') ? s.typeNameEnc : typeEnv.get(s.name);
       if (knownType) {
         lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(knownType)} = ${convertFromValue(accessor, knownType)};`);
@@ -2787,7 +2790,7 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
               blockLines.push(genRustLocals([bs], typeEnv, { ...functionAnalysis, skipSet: new Set(), capturePoints: new Map() }, mutableVars, I, fns, null, sCtx));
             } else if (bs.type === 'ExprStatement') {
               // A discarded call's reply isn't taken apart (`.one()` would panic on none).
-              blockLines.push(`${I}${genRustExpr(bs.expr, typeEnv).replace(/\.one\(\)$/, '')};`);
+              blockLines.push(`${I}${genRustExpr(bs.expr, typeEnv).replace(RUST_ONE_END, '')};`);
             } else {
               // Any other statement (a bind, a reply's values bound by position): as in a body.
               blockLines.push(genRustLocals([bs], typeEnv, { ...functionAnalysis, skipSet: new Set(), capturePoints: new Map() }, mutableVars, I, fns, null, sCtx));
@@ -2797,7 +2800,7 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
           if (blockLines.length > 0) lines.push(blockLines.join('\n'));
           if (fnBodyStmts.some(makesCall)) lines.push(`${I}self.call_scope = ${rustCallScope()};`);
         } else {
-          lines.push(`${I}${genRustExpr(s.expr, typeEnv).replace(/\.one\(\)$/, '')};`);
+          lines.push(`${I}${genRustExpr(s.expr, typeEnv).replace(RUST_ONE_END, '')};`);
         }
       } else {
         lines.push(`${I}${genRustExpr(s.expr, typeEnv)};`);
@@ -2807,6 +2810,7 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
   G.ctx._lambdaStartIdx = savedLambdaStartIdx;
   G.ctx.makeRetExpr = savedMakeRetExpr;
   G.ctx.sendFrom = savedSendFrom;
+  G.bindName = savedBindName;
   return lines.join('\n');
 }
 
@@ -3321,7 +3325,11 @@ function genRustReBody(fields, typeEnv, refNames) {
           const typed = typeWireWrap(`(${wrapped})`, slotType);
           inserts.push(`_re_map.insert("${f.sigil}".to_string(), ${typed || wrapped});`);
         } else if (f.key !== undefined) {
+          // A call's reply, the field's one value: named for it as a short or long reply fails.
+          const savedBindName = G.bindName;
+          G.bindName = f.key;
           const val = f._precomputed || genRustExpr(f.value, typeEnv);
+          G.bindName = savedBindName;
           const isSimpleVar = /^[a-z_]\w*$/i.test(val);
           const wrapped = `bv_val(${isSimpleVar ? `${val}.clone()` : val})`;
           const slotType = f.typeEnc
