@@ -202,8 +202,10 @@ export function recordFault(path, { actor = null, op = null, message = null, err
 // here goes to `external`. `process`, `timers` and `spawn` (Node's spawnSync) are what the
 // actors see as the process, its timers and its way to run a command (the real ones, or
 // stand-ins in tests); `args`, the app's command-line arguments. `faults`, a log the app names
-// (`opre run --faults <path>`): each fault an actor hands the host is appended to it.
-export async function start(apps, { process: proc = globalThis.process, timers = REAL_TIMERS, spawn = spawnSync, args = [], external = () => {}, faults = null } = {}) {
+// (`opre run --faults <path>`): each fault an actor hands the host is appended to it. `trace`,
+// for measuring (kanban/profile-bv.mjs): its `message(fromFile, msg)` hears each message as
+// it's routed, and its `read(path)` each file File reads from disk.
+export async function start(apps, { process: proc = globalThis.process, timers = REAL_TIMERS, spawn = spawnSync, args = [], external = () => {}, faults = null, trace = null } = {}) {
   // Every actor the apps use, by file: how to make it. Built at launch, made on demand.
   const known = new Map();    // file → { app, dir, load: () => Promise<Actor> }
   // The actors that exist, by file. `ready` settles once its body has run.
@@ -223,6 +225,7 @@ export async function start(apps, { process: proc = globalThis.process, timers =
   const files = createFiles({
     post: (msg) => route('File', msg),
     appRootOf: (file) => actors.get(file)?.app.dir,
+    onRead: trace?.read,
   });
   // Its Dir, whose entries are File's representatives.
   const dirs = createDirs({
@@ -239,6 +242,7 @@ export async function start(apps, { process: proc = globalThis.process, timers =
     return f;
   };
   const route = (fromFile, msg) => {
+    trace?.message?.(fromFile, msg);
     const to = msg.to;
     if (typeof to !== 'string' || to === '') return outside(msg);
     // A reply names its sender's file as it was given: `from`.

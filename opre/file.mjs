@@ -50,8 +50,8 @@ export const diskText = (t) => (typeof t === 'string' ? _bv_text_unesc(t) : t);
 const versionOf = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
 // The host's File service. `post` sends a message from it; `appRootOf(file)` is the root of
-// the app a sender's file is in.
-export function createFiles({ post, appRootOf }) {
+// the app a sender's file is in; `onRead(path)`, if given, hears each read from disk.
+export function createFiles({ post, appRootOf, onRead }) {
   const byPath = new Map();   // absolute path → representative
   const byId = new Map();     // id → representative
   const listeners = [];       // told of each path whose content changes (a Dir)
@@ -70,6 +70,7 @@ export function createFiles({ post, appRootOf }) {
   const current = (rep) => {
     if (!existsSync(rep.abs)) return { text: null, version: null };
     const bytes = readFileSync(rep.abs);
+    onRead?.(rep.abs);
     return { text: bytes.toString('utf8'), version: versionOf(bytes) };
   };
 
