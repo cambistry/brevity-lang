@@ -66,7 +66,7 @@ describe('a typed value\'s List fields on the wire', () => {
   it('in a List of the type', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'listed', from: 'c' } },
-      { output: { id: '1', re: [[[{ slug: 's', cards: ['a'] }], [{ slug: 't', cards: [] }]]], ty: ['List[Column]'], to: 'c' } },
+      { output: { id: '1', re: [[[{ slug: 's', cards: ['a'] }], [{ slug: 't', cards: [] }]]], ty: [['%t', 'List', [':Column']]], to: 'c' } },
     );
   });
 
@@ -87,14 +87,14 @@ describe('a typed value\'s List fields on the wire', () => {
   it('a lambda\'s value given by a call of the actor\'s function, a value of the type', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'viaFn', from: 'c' } },
-      { output: { id: '1', re: [['a', 'b']], ty: ['List[Text]'], to: 'c' } },
+      { output: { id: '1', re: [['a', 'b']], ty: [['%t', 'List', ['Text']]], to: 'c' } },
     );
   });
 
   it('a field of a typed lambda param, bound as its type', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'typed', from: 'c' } },
-      { output: { id: '1', re: [['a', 'b']], ty: ['List[Text]'], to: 'c' } },
+      { output: { id: '1', re: [['a', 'b']], ty: [['%t', 'List', ['Text']]], to: 'c' } },
     );
   });
 
@@ -126,14 +126,14 @@ describe('a List given by a type\'s function', () => {
   it('with items', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: [['a\n\nb'], 'cards'], ty: [['Text']], from: 'c' } },
-      { output: { id: '1', re: [['a', 'b']], ty: ['List[Text]'], to: 'c' } },
+      { output: { id: '1', re: [['a', 'b']], ty: [['%t', 'List', ['Text']]], to: 'c' } },
     );
   });
 
   it('empty', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: [[''], 'cards'], ty: [['Text']], from: 'c' } },
-      { output: { id: '1', re: [[]], ty: ['List[Text]'], to: 'c' } },
+      { output: { id: '1', re: [[]], ty: [['%t', 'List', ['Text']]], to: 'c' } },
     );
   });
 });

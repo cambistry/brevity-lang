@@ -24,7 +24,7 @@ const wire = walk((t) => t.replace(/\\/g, '\\\\').replace(/#</g, '\\#<'));
 
 export const document = {
   public: {
-    'run!': [{ args: [{ dir: 'Text', args: [['Text'], { '%t': 'List' }] }], re: [{ code: 'Integer', out: 'Text', err: 'Text' }], writes: true }],
+    'run!': [{ args: [{ dir: 'Text', args: ['%t', 'List', ['Text']] }], re: [{ code: 'Integer', out: 'Text', err: 'Text' }], writes: true }],
   },
 };
 

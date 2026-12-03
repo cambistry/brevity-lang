@@ -88,7 +88,7 @@ describe('param capabilities — *List write-cap on lambda', () => {
   it('whole-cell replace via *List grant propagates to caller', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'whole_replace!', from: 'c' } },
-      { output: { id: '1', 'ty': [{ ns: 'List[Integer]' }], re: [{ ns: [9, 8, 7] }], to: 'c' } },
+      { output: { id: '1', 'ty': [{ ns: ['%t', 'List', ['Integer']] }], re: [{ ns: [9, 8, 7] }], to: 'c' } },
     );
   });
 });

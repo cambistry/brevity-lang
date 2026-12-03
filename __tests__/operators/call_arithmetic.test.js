@@ -172,7 +172,7 @@ describe('a send as an operand', () => {
   it('as an arg', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'arg', from: 'c' } },
-      { output: { id: '1', re: [20, [1, 10], 10], ty: ['Integer', 'List[Integer]', 'Integer'], to: 'c' } },
+      { output: { id: '1', re: [20, [1, 10], 10], ty: ['Integer', ['%t', 'List', ['Integer']], 'Integer'], to: 'c' } },
     );
   });
 

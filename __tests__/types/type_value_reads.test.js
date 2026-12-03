@@ -155,7 +155,7 @@ describe('a typed read of a type\'s value', () => {
   it('a presentation reads its own field by a typed bind', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'list', from: 'c' } },
-      { output: { id: '1', re: [{ value: ['a', 'b'] }], ty: [{ value: 'List[Text]' }], to: 'c' } },
+      { output: { id: '1', re: [{ value: ['a', 'b'] }], ty: [{ value: ['%t', 'List', ['Text']] }], to: 'c' } },
     );
   });
 

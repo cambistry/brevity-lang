@@ -38,25 +38,25 @@ describe('List.sort by a function', () => {
   it('natural order, and by a key', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'natural', from: 'c' } },
-      { output: { id: '1', re: [[1, 2, 3]], ty: ['List[Integer]'], to: 'c' } },
+      { output: { id: '1', re: [[1, 2, 3]], ty: [['%t', 'List', ['Integer']]], to: 'c' } },
       { input: { id: '2', op: 'byKey', from: 'c' } },
-      { output: { id: '2', re: [['a', 'd', 'bb', 'cc']], ty: ['List[Text]'], to: 'c' } },
+      { output: { id: '2', re: [['a', 'd', 'bb', 'cc']], ty: [['%t', 'List', ['Text']]], to: 'c' } },
     );
   });
 
   it('by a comparator, written or referenced', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'descending', from: 'c' } },
-      { output: { id: '1', re: [[5, 4, 3, 1, 1]], ty: ['List[Integer]'], to: 'c' } },
+      { output: { id: '1', re: [[5, 4, 3, 1, 1]], ty: [['%t', 'List', ['Integer']]], to: 'c' } },
       { input: { id: '2', op: 'byRef', from: 'c' } },
-      { output: { id: '2', re: [[9, 4, 2]], ty: ['List[Integer]'], to: 'c' } },
+      { output: { id: '2', re: [[9, 4, 2]], ty: [['%t', 'List', ['Integer']]], to: 'c' } },
     );
   });
 
   it('stable: equal ones keep their order', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'stable', from: 'c' } },
-      { output: { id: '1', re: [['a1', 'a2', 'b2', 'b1']], ty: ['List[Text]'], to: 'c' } },
+      { output: { id: '1', re: [['a1', 'a2', 'b2', 'b1']], ty: [['%t', 'List', ['Text']]], to: 'c' } },
     );
   });
 });

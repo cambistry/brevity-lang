@@ -960,7 +960,7 @@ describe('a List from a remote', () => {
     await expectActorBehavior(actor,
       { input: { id: '99', op: 'list', from: 'caller' } },
       { output: expect.objectContaining({ op: 'get', to: './svc' }) },
-      { input: { id: '1', re: [null], ty: ['List[Integer]'] } },
+      { input: { id: '1', re: [null], ty: [['%t', 'List', ['Integer']]] } },
       { output: { id: '99', ex: { list: 'as List[Integer]: got null' }, to: 'caller' } },
     );
   });
@@ -970,7 +970,7 @@ describe('a List from a remote', () => {
     await expectActorBehavior(actor,
       { input: { id: '99', op: 'list', from: 'caller' } },
       { output: expect.objectContaining({ op: 'get', to: './svc' }) },
-      { input: { id: '1', re: [[]], ty: ['List[Integer]'] } },
+      { input: { id: '1', re: [[]], ty: [['%t', 'List', ['Integer']]] } },
       { output: { id: '99', re: [0], ty: ['Integer'], to: 'caller' } },
     );
   });
@@ -980,14 +980,14 @@ describe('a List from a remote', () => {
     await expectActorBehavior(actor,
       { input: { id: '99', op: 'maybe', from: 'caller' } },
       { output: expect.objectContaining({ op: 'maybe', to: './svc' }) },
-      { input: { id: '1', re: [null], ty: ['List[Integer] | null'] } },
+      { input: { id: '1', re: [null], ty: [['%or', ['%t', 'List', ['Integer']], null]] } },
       { output: { id: '99', re: [1], ty: ['Integer'], to: 'caller' } },
     );
     const other = await createActor(script);
     await expectActorBehavior(other,
       { input: { id: '98', op: 'maybe', from: 'caller' } },
       { output: expect.objectContaining({ op: 'maybe', to: './svc' }) },
-      { input: { id: '1', re: [[]], ty: ['List[Integer] | null'] } },
+      { input: { id: '1', re: [[]], ty: [['%or', ['%t', 'List', ['Integer']], null]] } },
       { output: { id: '98', re: [1], ty: ['Integer'], to: 'caller' } },
     );
   });

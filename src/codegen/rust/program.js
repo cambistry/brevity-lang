@@ -856,7 +856,7 @@ ${[...G.ctx.stateVarNames].map(n => {
                 _ => None,
             };
             // An actor of ours it holds is named by us, with its type, as in a reply.
-            let ty0: Option<Value> = bv_type.map(|t| json!([t]));
+            let ty0: Option<Value> = bv_type.map(|t| json!([bv_tag_value(t)]));
             let re_arr = bv_text_out(&json!([val]), &ty0);
             let mut resp = Map::new();
             resp.insert("id".to_string(), json!(id));

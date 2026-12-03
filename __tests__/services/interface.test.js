@@ -524,7 +524,7 @@ describe('service interface — imported type address resolution', () => {
         return items as List[Item]
       end@list
     `);
-    expect(iface.service).toEqual({ public: { list: [{ re: [[['/models/item'], { '%t': 'List' }]], writes: false }] } });
+    expect(iface.service).toEqual({ public: { list: [{ re: [['%t', 'List', ['/models/item']]], writes: false }] } });
   });
 
   it('imported type with | null suffix', () => {

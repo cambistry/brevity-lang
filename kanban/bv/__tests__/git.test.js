@@ -13,7 +13,7 @@ execFileSync('git', ['init', '-q', repo]);
 const host = await start([appOf('git', { root })]);
 const [app] = host.roots;
 let n = 0;
-const run = (dir, args) => host.send(app, { id: String(++n), op: [[{ dir, args }], 'run!'], ty: [[{ dir: 'Text', args: 'List[Text]' }]], from: 'c' });
+const run = (dir, args) => host.send(app, { id: String(++n), op: [[{ dir, args }], 'run!'], ty: [[{ dir: 'Text', args: ['%t', 'List', ['Text']] }]], from: 'c' });
 const TY = ['Integer', 'Text', 'Text'];
 
 afterAll(() => rmSync(repo, { recursive: true, force: true }));

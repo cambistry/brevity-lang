@@ -252,16 +252,16 @@ describe('service document — emitted form', () => {
     `);
     expect(iface.service).toEqual({
       public: {
-        names: [{ re: [[['Text'], { '%t': 'List' }]], writes: false }],
+        names: [{ re: [['%t', 'List', ['Text']]], writes: false }],
         val: [{ re: ['Integer'], writes: false }],
       },
-      ':names': { public: { $get: [{ re: [[['Text'], { '%t': 'List' }]], writes: false }] } },
+      ':names': { public: { $get: [{ re: [['%t', 'List', ['Text']]], writes: false }] } },
       ':val': {
         public: { $get: [{ re: ['Integer'], writes: false }], $set: [{ args: ['Integer'], writes: true }] },
       },
     });
     expect(documentShape(iface.service).__fields).toEqual({
-      names: { typeEnc: [['Text'], { '%t': 'List' }], cell: true, readOnly: true },
+      names: { typeEnc: ['%t', 'List', ['Text']], cell: true, readOnly: true },
       val: { typeEnc: 'Integer', cell: true, readOnly: false },
     });
   });
@@ -281,7 +281,7 @@ describe('service document — emitted form', () => {
           public: {
             start: [{ re: ['Integer'], writes: false }],
             slot: [{ re: ['Integer'], writes: false }],
-            names: [{ re: [[['Text'], { '%t': 'List' }]], writes: false }],
+            names: [{ re: [['%t', 'List', ['Text']]], writes: false }],
             get: [{ re: [{ value: 'Integer' }], writes: false }],
           },
           ':slot': {
@@ -290,14 +290,14 @@ describe('service document — emitted form', () => {
               $set: [{ args: ['Integer'], writes: true }],
             },
           },
-          ':names': { public: { $get: [{ re: [[['Text'], { '%t': 'List' }]], writes: false }] } },
+          ':names': { public: { $get: [{ re: [['%t', 'List', ['Text']]], writes: false }] } },
         },
       },
     });
     // A positional param has no name in the document, so its prop reads back as an op.
     expect(documentShape(iface.service).__types.Box.fields).toEqual({
       slot: { typeEnc: 'Integer', cell: true, readOnly: false },
-      names: { typeEnc: [['Text'], { '%t': 'List' }], cell: true, readOnly: true },
+      names: { typeEnc: ['%t', 'List', ['Text']], cell: true, readOnly: true },
     });
   });
 });

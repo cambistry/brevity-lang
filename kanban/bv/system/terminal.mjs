@@ -22,7 +22,7 @@ export const document = {
   public: {
     'enter.': [{ args: [{ title: 'Text' }], writes: true }],
     'leave.': [{ writes: true }],
-    'paint.': [{ args: [{ lines: [['Text'], { '%t': 'List' }] }], writes: true }],
+    'paint.': [{ args: [{ lines: ['%t', 'List', ['Text']] }], writes: true }],
     key: [{ re: ['Text'], writes: false }],
     size: [{ re: [{ columns: 'Integer', rows: 'Integer' }], writes: false }],
     'hand!': [{ args: [{ command: 'Text', dir: ['%opt', 'Text'] }], re: ['Integer'], writes: true }],

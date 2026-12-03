@@ -493,3 +493,4 @@ type-encodings-are-built-and-read-in-one-module
 unions-optionals-and-functions-use-tagged-forms
 js-gives-null-for-an-if-nested-in-an-else-bound-as-a-value
 normalization-and-the-text-types
+generics-and-shapes-use-tagged-forms

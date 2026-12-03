@@ -54,7 +54,7 @@ describe('the board\'s model', () => {
         [{ slug: 'odd', name: '?odd', cards: ['delta'] }],
         [{ slug: '(unfiled)', name: '(unfiled)', cards: ['also', 'new', 'old'] }],
       ]],
-      ty: ['List[Column]'],
+      ty: [['%t', 'List', [':Column']]],
       to: 'c',
     });
   });
@@ -73,7 +73,7 @@ describe('the board\'s model', () => {
         [{ slug: 'odd', name: '?odd', cards: ['delta'] }],
         [{ slug: '(unfiled)', name: '(unfiled)', cards: ['also', 'new', 'old'] }],
       ]],
-      ty: ['List[Column]'],
+      ty: [['%t', 'List', [':Column']]],
       to: 'c',
     });
   });
@@ -92,7 +92,7 @@ describe('the board\'s model', () => {
         [{ slug: 'odd', name: '?odd', cards: [] }],
         [{ slug: '(unfiled)', name: '(unfiled)', cards: ['also', 'new', 'old'] }],
       ]],
-      ty: ['List[Column]'],
+      ty: [['%t', 'List', [':Column']]],
       to: 'c',
     });
   });

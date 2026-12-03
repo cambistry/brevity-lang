@@ -646,7 +646,7 @@ describe('! functions — runtime', () => {
   it('! function — return paths — `&name!` works with `over`', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'passesToOver!', from: 'c' } },
-      { output: { id: '1', re: [[1, 2], 12], 'ty': ['List[Integer]', 'Integer'], to: 'c' } },
+      { output: { id: '1', re: [[1, 2], 12], 'ty': [['%t', 'List', ['Integer']], 'Integer'], to: 'c' } },
     );
   });
 

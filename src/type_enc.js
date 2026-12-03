@@ -8,9 +8,9 @@
 //   ":T"                                an instance of the file's class `T`: a class's
 //                                       address is its instances' type (which an
 //                                       address names, a class or a type, is what it is)
-//   [["Integer"], { "%t": "List" }]     a generic (genericOf): its parameters, then the
-//                                       entry naming it (named parameters in it); a nested
-//                                       list is "any number of"
+//   ["%t", "List", ["Integer"]]         a generic (genericOf): its name, then its
+//                                       parameters, one entry list; a List's is its element
+//   ["Text", { "n": "Integer" }]        an anonymous shape: its entry list
 //   ["%opt", T]                         optional (optionalOf)
 //   ["%or", A, B]                       a union (unionOf); `null` is JSON null
 //   ["%f", sig, …]                      a function (fnOf): its signatures, `args`, `re`,
@@ -47,12 +47,12 @@ const keyOf = (t) => JSON.stringify(t);
 export const isSelf = (t) => t === ':*';
 
 // A tagged form: an array headed by its tag.
-const TAGS = new Set(['%or', '%opt', '%f']);
+const TAGS = new Set(['%or', '%opt', '%f', '%t']);
 export const isTagged = (t) => Array.isArray(t) && TAGS.has(t[0]);
 // A tagged form's operands, or an array's items.
 export const operands = (t) => (isTagged(t) ? t.slice(1) : t);
 
-// The addresses an encoding names (a generic's `%t` among them), as a Set.
+// The addresses an encoding names (a generic's name among them), as a Set.
 export const addressesIn = (t, out = new Set()) => {
   if (typeof t === 'string') out.add(t);
   else if (Array.isArray(t)) operands(t).forEach(x => addressesIn(x, out));
@@ -87,8 +87,10 @@ export const replyUnionOf = (shapes) => unionOf(shapes.map(s => (s.length === 1 
 // else the reply, its one shape.
 export const replyShapes = (re) => (isUnion(re) ? members(re).map(m => (Array.isArray(m) && !isTagged(m) ? m : [m])) : [re]);
 
-// Whether `t` is an encoding: an address, null, a tagged form or a generic.
-export const isEncoding = (t) => t === null || typeof t === 'string' || isTagged(t) || genericName(t) !== null;
+// Whether `t` is an encoding: an address, null, a tagged form or an anonymous shape.
+export const isEncoding = (t) => t === null || typeof t === 'string' || Array.isArray(t);
+// An anonymous shape: an entry list, a plain array.
+export const isShape = (t) => Array.isArray(t) && !isTagged(t);
 
 // ── Optionals ─────────────────────────────────────────────────────────────────
 export const optionalOf = (t) => ['%opt', t];
@@ -96,41 +98,22 @@ export const isOptional = (t) => Array.isArray(t) && t[0] === '%opt';
 // An optional's type, or the type alone.
 export const optionalType = (t) => (isOptional(t) ? t[1] : t);
 
-// ── Forms and entries ─────────────────────────────────────────────────────────
-// One of the forms (a tagged form, or a generic's closing entry), not an entry list's
-// named entries.
-export const isForm = (v) => isTagged(v) || (!!v && typeof v === 'object' && !Array.isArray(v) && '%t' in v);
-// An entry list's named entries: an object that is no form.
-export const isNamedEntries = (v) => !!v && typeof v === 'object' && !Array.isArray(v) && !isForm(v);
-// An object's named entries, leaving out a form's own keys (a generic's name).
-export const namedEntriesOf = (v) => Object.fromEntries(Object.entries(v).filter(([k]) => k !== '%t'));
+// ── Entries ───────────────────────────────────────────────────────────────────
+// An entry list's named entries: its trailing object.
+export const isNamedEntries = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 
 // ── Generics ──────────────────────────────────────────────────────────────────
-// A generic: its parameters, then the entry naming it, which holds its named parameters
-// (a trailing named-entries object becomes it).
-export const genericOf = (name, entries) => {
-  const last = entries[entries.length - 1];
-  if (isNamedEntries(last)) return [...entries.slice(0, -1), { ...last, '%t': name }];
-  return [...entries, { '%t': name }];
-};
-// The name an entry closing a generic holds (`List`), or undefined.
-export const closingName = (entry) => (entry && typeof entry === 'object' && !Array.isArray(entry) ? entry['%t'] : undefined);
-// An object's values, leaving out a closing entry's name.
-export const entryValues = (v) => Object.entries(v).filter(([k]) => k !== '%t').map(([, x]) => x);
-const tagOf = (t) => (Array.isArray(t) && t.length ? t[t.length - 1] : null);
+// A generic: its name (an address), then its parameters, one entry list.
+export const genericOf = (name, params) => ['%t', name, params];
+export const isGeneric = (t) => Array.isArray(t) && t[0] === '%t';
 // A generic's name (`List`), or null.
-export const genericName = (t) => {
-  const tag = tagOf(t);
-  return tag && typeof tag === 'object' && !Array.isArray(tag) && '%t' in tag ? tag['%t'] : null;
-};
+export const genericName = (t) => (isGeneric(t) ? t[1] : null);
+// A generic's parameters, an entry list.
+export const genericParams = (t) => (isGeneric(t) ? t[2] : null);
 export const isList = (t) => genericName(t) === 'List';
 // A List's element; `Anything` when it holds anything.
-export const listElement = (t) => {
-  if (!isList(t)) return 'Anything';
-  const [param] = t;
-  return Array.isArray(param) ? param[0] : param;
-};
-export const listOf = (element) => intern([[element ?? 'Anything'], { '%t': 'List' }]);
+export const listElement = (t) => (isList(t) ? genericParams(t)[0] ?? 'Anything' : 'Anything');
+export const listOf = (element) => intern(genericOf('List', [element ?? 'Anything']));
 
 // ── Functions ─────────────────────────────────────────────────────────────────
 export const fnOf = (signatures) => ['%f', ...signatures];
@@ -188,8 +171,6 @@ const showName = (a) => (ownNames(a) ? ownNames(a).join('::') : a);
 const showEntries = (list, nameOf = showName, opts = {}) => list.flatMap(e => (isEntries(e)
   ? Object.entries(e).map(([k, v]) => `${k}: ${show(v, nameOf, opts)}`)
   : [show(e, nameOf, opts)])).join(', ');
-// A generic's param: a List's is `[element]`.
-const showElement = (p, nameOf, opts) => show(Array.isArray(p) ? p[0] : p, nameOf, opts);
 // A function type's reply, as its signature writes it after the arrow.
 export const showReply = (sig, nameOf = showName, opts = {}) => {
   if (!sig.re) return '.';
@@ -209,15 +190,12 @@ export function show(t, nameOf = showName, opts = {}) {
     const sig = fnSignature(t);
     return `(${showEntries(sig.args || [], nameOf, opts)}) ${sig.re ? fnArrow(t) : '=>'} ${showReply(sig, nameOf, opts)}`;
   }
-  if (Array.isArray(t)) {
+  if (isGeneric(t)) {
     const name = genericName(t);
-    if (name === 'Object') {
-      const named = Object.fromEntries(Object.entries(t[t.length - 1]).filter(([k]) => k !== '%t'));
-      return `(${showEntries([...t.slice(0, -1), ...(Object.keys(named).length ? [named] : [])], nameOf, opts)})`;
-    }
     if (opts.bareList && name === 'List' && listElement(t) === 'Anything') return nameOf(name);
-    return `${nameOf(name)}[${showElement(t[0], nameOf, opts)}]`;
+    return `${nameOf(name)}[${showEntries(genericParams(t), nameOf, opts)}]`;
   }
+  if (isShape(t)) return `(${showEntries(t, nameOf, opts)})`;
   throw new Error(`Unrecognized type: ${JSON.stringify(t)}`);
 }
 
@@ -233,7 +211,7 @@ export function translate(t, path) {
     if (typeof v === 'string') return under(v);
     if (v === null || typeof v !== 'object') return v;
     if (Array.isArray(v)) return v.map(walk);
-    // A key is a name, never an address; `%t` names a generic by its address.
+    // A key is a name, never an address; a generic's name is its address.
     return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)]));
   };
   return intern(walk(t));

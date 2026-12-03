@@ -67,7 +67,7 @@ describe('a File of a type', () => {
         { input: { id: 'a', op: 'specs', from: 'c' } },
         { output: { id: '2', op: 'read', to: 'File:1', from: ':specs' } },
         { input: { id: '2', re: ['a\nb', 'v1'], ty: ['Text', 'Text'] } },
-        { output: { id: 'a', re: [['a', 'b']], ty: ['List[Text]'], to: 'c' } },
+        { output: { id: 'a', re: [['a', 'b']], ty: [['%t', 'List', ['Text']]], to: 'c' } },
       ],
     });
   });
@@ -95,7 +95,7 @@ describe('a File of a type', () => {
         { input: { id: 'a', op: 'lines', from: 'c' } },
         { output: { id: '2', op: 'read', to: 'File:1', from: ':lines' } },
         { input: { id: '2', re: ['a\nb', 'v1'], ty: ['Text', 'Text'] } },
-        { output: { id: 'a', re: [['a', 'b']], ty: ['List[Text]'], to: 'c' } },
+        { output: { id: 'a', re: [['a', 'b']], ty: [['%t', 'List', ['Text']]], to: 'c' } },
       ],
     });
   });

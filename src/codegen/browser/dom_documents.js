@@ -36,7 +36,7 @@ import { unionOf, optionalOf, fnOf, genericOf } from '../../type_enc.js';
 // (notes/super-2026-11-19.md), so each such class's `$new` states Element's too.
 const ELEMENT_ARGS = {
   id: optionalOf('Text'),
-  class: optionalOf(unionOf(['Text', genericOf('List', [['Text']])])),
+  class: optionalOf(unionOf(['Text', genericOf('List', ['Text'])])),
   style: optionalOf('Text'),
   title: optionalOf('Text'),
   lang: optionalOf('Text'),
@@ -93,7 +93,7 @@ export const documentDocument = {
         node_value: [{ re: [unionOf(['Text', null])], writes: false }],
         parent_node: [{ re: [unionOf(['Node', null])], writes: false }],
         parent_element: [{ re: [unionOf(['Element', null])], writes: false }],
-        child_nodes: [{ re: [genericOf('List', [['Nodes']])], writes: false }],
+        child_nodes: [{ re: [genericOf('List', ['Nodes'])], writes: false }],
         first_child: [{ re: [unionOf(['Node', null])], writes: false }],
         last_child: [{ re: [unionOf(['Node', null])], writes: false }],
         next_sibling: [{ re: [unionOf(['Node', null])], writes: false }],
@@ -128,16 +128,16 @@ export const documentDocument = {
           { args: [{ selector: 'Text' }], re: [unionOf(['Element', null])], writes: false },
         ],
         query_selector_all: [
-          { args: ['Text'], re: [genericOf('List', [['Elements']])], writes: false },
-          { args: [{ selector: 'Text' }], re: [genericOf('List', [['Elements']])], writes: false },
+          { args: ['Text'], re: [genericOf('List', ['Elements'])], writes: false },
+          { args: [{ selector: 'Text' }], re: [genericOf('List', ['Elements'])], writes: false },
         ],
         get_elements_by_tag_name: [
-          { args: ['Text'], re: [genericOf('List', [['Elements']])], writes: false },
-          { args: [{ name: 'Text' }], re: [genericOf('List', [['Elements']])], writes: false },
+          { args: ['Text'], re: [genericOf('List', ['Elements'])], writes: false },
+          { args: [{ name: 'Text' }], re: [genericOf('List', ['Elements'])], writes: false },
         ],
         get_elements_by_class_name: [
-          { args: ['Text'], re: [genericOf('List', [['Elements']])], writes: false },
-          { args: [{ names: 'Text' }], re: [genericOf('List', [['Elements']])], writes: false },
+          { args: ['Text'], re: [genericOf('List', ['Elements'])], writes: false },
+          { args: [{ names: 'Text' }], re: [genericOf('List', ['Elements'])], writes: false },
         ],
       },
     },
@@ -193,7 +193,7 @@ export const domDocument = expandInheritance({
         node_value: [{ re: [unionOf(['Text', null])], writes: false }],
         parent_node: [{ re: [unionOf([':Node', null])], writes: false }],
         parent_element: [{ re: [unionOf([':Element', null])], writes: false }],
-        child_nodes: [{ re: [genericOf('List', [['Nodes']])], writes: false }],
+        child_nodes: [{ re: [genericOf('List', ['Nodes'])], writes: false }],
         first_child: [{ re: [unionOf([':Node', null])], writes: false }],
         last_child: [{ re: [unionOf([':Node', null])], writes: false }],
         next_sibling: [{ re: [unionOf([':Node', null])], writes: false }],
@@ -241,16 +241,16 @@ export const domDocument = expandInheritance({
           { args: [{ selector: 'Text' }], re: [unionOf([':Element', null])], writes: false },
         ],
         query_selector_all: [
-          { args: ['Text'], re: [genericOf('List', [['Elements']])], writes: false },
-          { args: [{ selector: 'Text' }], re: [genericOf('List', [['Elements']])], writes: false },
+          { args: ['Text'], re: [genericOf('List', ['Elements'])], writes: false },
+          { args: [{ selector: 'Text' }], re: [genericOf('List', ['Elements'])], writes: false },
         ],
         get_elements_by_tag_name: [
-          { args: ['Text'], re: [genericOf('List', [['Elements']])], writes: false },
-          { args: [{ name: 'Text' }], re: [genericOf('List', [['Elements']])], writes: false },
+          { args: ['Text'], re: [genericOf('List', ['Elements'])], writes: false },
+          { args: [{ name: 'Text' }], re: [genericOf('List', ['Elements'])], writes: false },
         ],
         get_elements_by_class_name: [
-          { args: ['Text'], re: [genericOf('List', [['Elements']])], writes: false },
-          { args: [{ names: 'Text' }], re: [genericOf('List', [['Elements']])], writes: false },
+          { args: ['Text'], re: [genericOf('List', ['Elements'])], writes: false },
+          { args: [{ names: 'Text' }], re: [genericOf('List', ['Elements'])], writes: false },
         ],
       },
     },
@@ -303,14 +303,14 @@ export const domDocument = expandInheritance({
         local_name: [{ re: ['Text'], writes: false }],
         namespace_uri: [{ re: [unionOf(['Text', null])], writes: false }],
         prefix: [{ re: [unionOf(['Text', null])], writes: false }],
-        children: [{ re: [genericOf('List', [['Elements']])], writes: false }],
+        children: [{ re: [genericOf('List', ['Elements'])], writes: false }],
         first_element_child: [{ re: [unionOf([':Element', null])], writes: false }],
         last_element_child: [{ re: [unionOf([':Element', null])], writes: false }],
         next_element_sibling: [{ re: [unionOf([':Element', null])], writes: false }],
         previous_element_sibling: [{ re: [unionOf([':Element', null])], writes: false }],
         child_element_count: [{ re: ['Integer'], writes: false }],
         has_attributes: [{ re: ['Boolean'], writes: false }],
-        get_attribute_names: [{ re: [genericOf('List', [['Text']])], writes: false }],
+        get_attribute_names: [{ re: [genericOf('List', ['Text'])], writes: false }],
         get_attribute: [
           { args: ['Text'], re: [unionOf(['Text', null])], writes: false },
           { args: [{ name: 'Text' }], re: [unionOf(['Text', null])], writes: false },
@@ -341,8 +341,8 @@ export const domDocument = expandInheritance({
           { args: [{ selector: 'Text' }], re: [unionOf([':Element', null])], writes: false },
         ],
         query_selector_all: [
-          { args: ['Text'], re: [genericOf('List', [['Elements']])], writes: false },
-          { args: [{ selector: 'Text' }], re: [genericOf('List', [['Elements']])], writes: false },
+          { args: ['Text'], re: [genericOf('List', ['Elements'])], writes: false },
+          { args: [{ selector: 'Text' }], re: [genericOf('List', ['Elements'])], writes: false },
         ],
         closest: [
           { args: ['Text'], re: [unionOf([':Element', null])], writes: false },
@@ -353,12 +353,12 @@ export const domDocument = expandInheritance({
           { args: [{ selector: 'Text' }], re: ['Boolean'], writes: false },
         ],
         get_elements_by_tag_name: [
-          { args: ['Text'], re: [genericOf('List', [['Elements']])], writes: false },
-          { args: [{ name: 'Text' }], re: [genericOf('List', [['Elements']])], writes: false },
+          { args: ['Text'], re: [genericOf('List', ['Elements'])], writes: false },
+          { args: [{ name: 'Text' }], re: [genericOf('List', ['Elements'])], writes: false },
         ],
         get_elements_by_class_name: [
-          { args: ['Text'], re: [genericOf('List', [['Elements']])], writes: false },
-          { args: [{ names: 'Text' }], re: [genericOf('List', [['Elements']])], writes: false },
+          { args: ['Text'], re: [genericOf('List', ['Elements'])], writes: false },
+          { args: [{ names: 'Text' }], re: [genericOf('List', ['Elements'])], writes: false },
         ],
         client_width: [{ re: ['Integer'], writes: false }],
         client_height: [{ re: ['Integer'], writes: false }],
@@ -374,7 +374,7 @@ export const domDocument = expandInheritance({
         scroll_top: [{ re: ['Decimal'], writes: false }],
         scroll_left: [{ re: ['Decimal'], writes: false }],
         bounding_client_rect: [{ re: ['Object'], writes: false }],
-        client_rects: [{ re: [genericOf('List', [['Objects']])], writes: false }],
+        client_rects: [{ re: [genericOf('List', ['Objects'])], writes: false }],
         'focus!': [
           { re: [':*'], writes: true },
           {
@@ -443,25 +443,25 @@ export const domDocument = expandInheritance({
           },
         ],
         'before!': [
-          { args: [genericOf('List', [['Anything']])], re: [':*'], writes: true },
+          { args: [genericOf('List', ['Anything'])], re: [':*'], writes: true },
           {
-            args: [{ items: genericOf('List', [['Anything']]) }],
+            args: [{ items: genericOf('List', ['Anything']) }],
             re: [':*'],
             writes: true,
           },
         ],
         'after!': [
-          { args: [genericOf('List', [['Anything']])], re: [':*'], writes: true },
+          { args: [genericOf('List', ['Anything'])], re: [':*'], writes: true },
           {
-            args: [{ items: genericOf('List', [['Anything']]) }],
+            args: [{ items: genericOf('List', ['Anything']) }],
             re: [':*'],
             writes: true,
           },
         ],
         'replace_with!': [
-          { args: [genericOf('List', [['Anything']])], re: [':*'], writes: true },
+          { args: [genericOf('List', ['Anything'])], re: [':*'], writes: true },
           {
-            args: [{ items: genericOf('List', [['Anything']]) }],
+            args: [{ items: genericOf('List', ['Anything']) }],
             re: [':*'],
             writes: true,
           },
@@ -610,18 +610,18 @@ export const domDocument = expandInheritance({
         ],
         'add!': [
           { args: ['Text'], re: [':*'], writes: true },
-          { args: [genericOf('List', [['Text']])], re: [':*'], writes: true },
+          { args: [genericOf('List', ['Text'])], re: [':*'], writes: true },
           {
-            args: [{ tokens: genericOf('List', [['Text']]) }],
+            args: [{ tokens: genericOf('List', ['Text']) }],
             re: [':*'],
             writes: true,
           },
         ],
         'remove!': [
           { args: ['Text'], re: [':*'], writes: true },
-          { args: [genericOf('List', [['Text']])], re: [':*'], writes: true },
+          { args: [genericOf('List', ['Text'])], re: [':*'], writes: true },
           {
-            args: [{ tokens: genericOf('List', [['Text']]) }],
+            args: [{ tokens: genericOf('List', ['Text']) }],
             re: [':*'],
             writes: true,
           },
@@ -663,9 +663,9 @@ export const domDocument = expandInheritance({
           { args: ['Text'], re: [':*'], writes: true },
           { args: [{ key: 'Text' }], re: [':*'], writes: true },
         ],
-        keys: [{ re: [genericOf('List', [['Text']])], writes: false }],
-        values: [{ re: [genericOf('List', [['Text']])], writes: false }],
-        entries: [{ re: [genericOf('List', [['Objects']])], writes: false }],
+        keys: [{ re: [genericOf('List', ['Text'])], writes: false }],
+        values: [{ re: [genericOf('List', ['Text'])], writes: false }],
+        entries: [{ re: [genericOf('List', ['Objects'])], writes: false }],
       },
     },
   },
@@ -674,7 +674,7 @@ export const domDocument = expandInheritance({
     public: {
       $new: [
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', [['Text']])) }],
+          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', ['Text'])) }],
           re: [':TextElement'],
           writes: false,
         },
@@ -690,27 +690,27 @@ export const domDocument = expandInheritance({
         inner_text: [{ re: ['Text'], writes: false }],
         'append!': [
           { args: ['Text'], re: [':*'], writes: true },
-          { args: [genericOf('List', [['Text']])], re: [':*'], writes: true },
+          { args: [genericOf('List', ['Text'])], re: [':*'], writes: true },
           {
-            args: [{ items: genericOf('List', [['Text']]) }],
+            args: [{ items: genericOf('List', ['Text']) }],
             re: [':*'],
             writes: true,
           },
         ],
         'prepend!': [
           { args: ['Text'], re: [':*'], writes: true },
-          { args: [genericOf('List', [['Text']])], re: [':*'], writes: true },
+          { args: [genericOf('List', ['Text'])], re: [':*'], writes: true },
           {
-            args: [{ items: genericOf('List', [['Text']]) }],
+            args: [{ items: genericOf('List', ['Text']) }],
             re: [':*'],
             writes: true,
           },
         ],
         'replace_children!': [
           { args: ['Text'], re: [':*'], writes: true },
-          { args: [genericOf('List', [['Text']])], re: [':*'], writes: true },
+          { args: [genericOf('List', ['Text'])], re: [':*'], writes: true },
           {
-            args: [{ items: genericOf('List', [['Text']]) }],
+            args: [{ items: genericOf('List', ['Text']) }],
             re: [':*'],
             writes: true,
           },
@@ -725,7 +725,7 @@ export const domDocument = expandInheritance({
     public: {
       $new: [
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', [['Anything']])) }],
+          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', ['Anything'])) }],
           re: [':ParentElement'],
           writes: false,
         },
@@ -766,9 +766,9 @@ export const domDocument = expandInheritance({
         'append!': [
           { args: [':Element'], re: [':*'], writes: true },
           { args: ['Text'], re: [':*'], writes: true },
-          { args: [genericOf('List', [['Anything']])], re: [':*'], writes: true },
+          { args: [genericOf('List', ['Anything'])], re: [':*'], writes: true },
           {
-            args: [{ items: genericOf('List', [['Anything']]) }],
+            args: [{ items: genericOf('List', ['Anything']) }],
             re: [':*'],
             writes: true,
           },
@@ -776,9 +776,9 @@ export const domDocument = expandInheritance({
         'prepend!': [
           { args: [':Element'], re: [':*'], writes: true },
           { args: ['Text'], re: [':*'], writes: true },
-          { args: [genericOf('List', [['Anything']])], re: [':*'], writes: true },
+          { args: [genericOf('List', ['Anything'])], re: [':*'], writes: true },
           {
-            args: [{ items: genericOf('List', [['Anything']]) }],
+            args: [{ items: genericOf('List', ['Anything']) }],
             re: [':*'],
             writes: true,
           },
@@ -786,9 +786,9 @@ export const domDocument = expandInheritance({
         'replace_children!': [
           { args: [':Element'], re: [':*'], writes: true },
           { args: ['Text'], re: [':*'], writes: true },
-          { args: [genericOf('List', [['Anything']])], re: [':*'], writes: true },
+          { args: [genericOf('List', ['Anything'])], re: [':*'], writes: true },
           {
-            args: [{ items: genericOf('List', [['Anything']]) }],
+            args: [{ items: genericOf('List', ['Anything']) }],
             re: [':*'],
             writes: true,
           },
@@ -810,7 +810,7 @@ export const domDocument = expandInheritance({
     public: {
       $new: [
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', [['Anything']])) }],
+          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', ['Anything'])) }],
           re: [':html'],
           writes: false,
         },
@@ -823,7 +823,7 @@ export const domDocument = expandInheritance({
     public: {
       $new: [
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', [['Anything']])) }],
+          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', ['Anything'])) }],
           re: [':head'],
           writes: false,
         },
@@ -839,7 +839,7 @@ export const domDocument = expandInheritance({
           args: [
             {
               ...ELEMENT_ARGS,
-              children: optionalOf(genericOf('List', [['Text']])),
+              children: optionalOf(genericOf('List', ['Text'])),
               media: optionalOf('Text'),
             },
           ],
@@ -855,7 +855,7 @@ export const domDocument = expandInheritance({
     public: {
       $new: [
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', [['Anything']])) }],
+          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', ['Anything'])) }],
           re: [':body'],
           writes: false,
         },
@@ -868,7 +868,7 @@ export const domDocument = expandInheritance({
     public: {
       $new: [
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', [['Anything']])) }],
+          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', ['Anything'])) }],
           re: [':header'],
           writes: false,
         },
@@ -881,7 +881,7 @@ export const domDocument = expandInheritance({
     public: {
       $new: [
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', [['Anything']])) }],
+          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', ['Anything'])) }],
           re: [':footer'],
           writes: false,
         },
@@ -894,7 +894,7 @@ export const domDocument = expandInheritance({
     public: {
       $new: [
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', [['Anything']])) }],
+          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', ['Anything'])) }],
           re: [':main'],
           writes: false,
         },
@@ -907,7 +907,7 @@ export const domDocument = expandInheritance({
     public: {
       $new: [
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', [['Anything']])) }],
+          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', ['Anything'])) }],
           re: [':nav'],
           writes: false,
         },
@@ -920,7 +920,7 @@ export const domDocument = expandInheritance({
     public: {
       $new: [
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', [['Anything']])) }],
+          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', ['Anything'])) }],
           re: [':section'],
           writes: false,
         },
@@ -933,7 +933,7 @@ export const domDocument = expandInheritance({
     public: {
       $new: [
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', [['Anything']])) }],
+          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', ['Anything'])) }],
           re: [':article'],
           writes: false,
         },
@@ -946,7 +946,7 @@ export const domDocument = expandInheritance({
     public: {
       $new: [
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', [['Anything']])) }],
+          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', ['Anything'])) }],
           re: [':aside'],
           writes: false,
         },
@@ -959,7 +959,7 @@ export const domDocument = expandInheritance({
     public: {
       $new: [
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', [['Anything']])) }],
+          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', ['Anything'])) }],
           re: [':h1'],
           writes: false,
         },
@@ -972,7 +972,7 @@ export const domDocument = expandInheritance({
     public: {
       $new: [
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', [['Anything']])) }],
+          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', ['Anything'])) }],
           re: [':h2'],
           writes: false,
         },
@@ -985,7 +985,7 @@ export const domDocument = expandInheritance({
     public: {
       $new: [
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', [['Anything']])) }],
+          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', ['Anything'])) }],
           re: [':h3'],
           writes: false,
         },
@@ -998,7 +998,7 @@ export const domDocument = expandInheritance({
     public: {
       $new: [
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', [['Anything']])) }],
+          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', ['Anything'])) }],
           re: [':h4'],
           writes: false,
         },
@@ -1011,7 +1011,7 @@ export const domDocument = expandInheritance({
     public: {
       $new: [
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', [['Anything']])) }],
+          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', ['Anything'])) }],
           re: [':h5'],
           writes: false,
         },
@@ -1024,7 +1024,7 @@ export const domDocument = expandInheritance({
     public: {
       $new: [
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', [['Anything']])) }],
+          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', ['Anything'])) }],
           re: [':h6'],
           writes: false,
         },
@@ -1037,7 +1037,7 @@ export const domDocument = expandInheritance({
     public: {
       $new: [
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', [['Anything']])) }],
+          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', ['Anything'])) }],
           re: [':div'],
           writes: false,
         },
@@ -1050,7 +1050,7 @@ export const domDocument = expandInheritance({
     public: {
       $new: [
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', [['Anything']])) }],
+          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', ['Anything'])) }],
           re: [':p'],
           writes: false,
         },
@@ -1063,7 +1063,7 @@ export const domDocument = expandInheritance({
     public: {
       $new: [
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', [['Anything']])) }],
+          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', ['Anything'])) }],
           re: [':span'],
           writes: false,
         },
@@ -1076,7 +1076,7 @@ export const domDocument = expandInheritance({
     public: {
       $new: [
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', [['Anything']])) }],
+          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', ['Anything'])) }],
           re: [':pre'],
           writes: false,
         },
@@ -1102,7 +1102,7 @@ export const domDocument = expandInheritance({
           args: [
             {
               ...ELEMENT_ARGS,
-              children: optionalOf(genericOf('List', [['Anything']])),
+              children: optionalOf(genericOf('List', ['Anything'])),
               cite: optionalOf('Text'),
             },
           ],
@@ -1121,7 +1121,7 @@ export const domDocument = expandInheritance({
           args: [
             {
               ...ELEMENT_ARGS,
-              children: optionalOf(genericOf('List', [['Anything']])),
+              children: optionalOf(genericOf('List', ['Anything'])),
               href: optionalOf('Text'),
               target: optionalOf('Text'),
               rel: optionalOf('Text'),
@@ -1155,7 +1155,7 @@ export const domDocument = expandInheritance({
     public: {
       $new: [
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', [['Anything']])) }],
+          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', ['Anything'])) }],
           re: [':em'],
           writes: false,
         },
@@ -1168,7 +1168,7 @@ export const domDocument = expandInheritance({
     public: {
       $new: [
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', [['Anything']])) }],
+          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', ['Anything'])) }],
           re: [':strong'],
           writes: false,
         },
@@ -1181,7 +1181,7 @@ export const domDocument = expandInheritance({
     public: {
       $new: [
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', [['Anything']])) }],
+          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', ['Anything'])) }],
           re: [':code'],
           writes: false,
         },
@@ -1194,7 +1194,7 @@ export const domDocument = expandInheritance({
     public: {
       $new: [
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', [['Anything']])) }],
+          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', ['Anything'])) }],
           re: [':mark'],
           writes: false,
         },
@@ -1207,7 +1207,7 @@ export const domDocument = expandInheritance({
     public: {
       $new: [
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', [['Anything']])) }],
+          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', ['Anything'])) }],
           re: [':small'],
           writes: false,
         },
@@ -1220,7 +1220,7 @@ export const domDocument = expandInheritance({
     public: {
       $new: [
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', [['Anything']])) }],
+          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', ['Anything'])) }],
           re: [':ul'],
           writes: false,
         },
@@ -1236,7 +1236,7 @@ export const domDocument = expandInheritance({
           args: [
             {
               ...ELEMENT_ARGS,
-              children: optionalOf(genericOf('List', [['Anything']])),
+              children: optionalOf(genericOf('List', ['Anything'])),
               type: optionalOf('Text'),
               start: optionalOf('Integer'),
               reversed: optionalOf('Boolean'),
@@ -1263,7 +1263,7 @@ export const domDocument = expandInheritance({
           args: [
             {
               ...ELEMENT_ARGS,
-              children: optionalOf(genericOf('List', [['Anything']])),
+              children: optionalOf(genericOf('List', ['Anything'])),
               value: optionalOf('Integer'),
             },
           ],
@@ -1279,7 +1279,7 @@ export const domDocument = expandInheritance({
     public: {
       $new: [
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', [['Anything']])) }],
+          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', ['Anything'])) }],
           re: [':dl'],
           writes: false,
         },
@@ -1292,7 +1292,7 @@ export const domDocument = expandInheritance({
     public: {
       $new: [
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', [['Anything']])) }],
+          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', ['Anything'])) }],
           re: [':dt'],
           writes: false,
         },
@@ -1305,7 +1305,7 @@ export const domDocument = expandInheritance({
     public: {
       $new: [
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', [['Anything']])) }],
+          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', ['Anything'])) }],
           re: [':dd'],
           writes: false,
         },
@@ -1318,7 +1318,7 @@ export const domDocument = expandInheritance({
     public: {
       $new: [
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', [['Anything']])) }],
+          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', ['Anything'])) }],
           re: [':table'],
           writes: false,
         },
@@ -1331,7 +1331,7 @@ export const domDocument = expandInheritance({
     public: {
       $new: [
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', [['Anything']])) }],
+          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', ['Anything'])) }],
           re: [':thead'],
           writes: false,
         },
@@ -1344,7 +1344,7 @@ export const domDocument = expandInheritance({
     public: {
       $new: [
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', [['Anything']])) }],
+          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', ['Anything'])) }],
           re: [':tbody'],
           writes: false,
         },
@@ -1357,7 +1357,7 @@ export const domDocument = expandInheritance({
     public: {
       $new: [
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', [['Anything']])) }],
+          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', ['Anything'])) }],
           re: [':tr'],
           writes: false,
         },
@@ -1373,7 +1373,7 @@ export const domDocument = expandInheritance({
           args: [
             {
               ...ELEMENT_ARGS,
-              children: optionalOf(genericOf('List', [['Anything']])),
+              children: optionalOf(genericOf('List', ['Anything'])),
               colspan: optionalOf('Integer'),
               rowspan: optionalOf('Integer'),
               headers: optionalOf('Text'),
@@ -1400,7 +1400,7 @@ export const domDocument = expandInheritance({
           args: [
             {
               ...ELEMENT_ARGS,
-              children: optionalOf(genericOf('List', [['Anything']])),
+              children: optionalOf(genericOf('List', ['Anything'])),
               colspan: optionalOf('Integer'),
               rowspan: optionalOf('Integer'),
               headers: optionalOf('Text'),
@@ -1428,7 +1428,7 @@ export const domDocument = expandInheritance({
     public: {
       $new: [
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', [['Anything']])) }],
+          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', ['Anything'])) }],
           re: [':caption'],
           writes: false,
         },
@@ -1444,7 +1444,7 @@ export const domDocument = expandInheritance({
           args: [
             {
               ...ELEMENT_ARGS,
-              children: optionalOf(genericOf('List', [['Anything']])),
+              children: optionalOf(genericOf('List', ['Anything'])),
               action: optionalOf('Text'),
               method: optionalOf('Text'),
               target: optionalOf('Text'),
@@ -1547,7 +1547,7 @@ export const domDocument = expandInheritance({
           args: [
             {
               ...ELEMENT_ARGS,
-              children: optionalOf(genericOf('List', [['Anything']])),
+              children: optionalOf(genericOf('List', ['Anything'])),
               type: optionalOf('Text'),
               name: optionalOf('Text'),
               value: optionalOf(unionOf(['Text', 'Integer'])),
@@ -1586,7 +1586,7 @@ export const domDocument = expandInheritance({
           args: [
             {
               ...ELEMENT_ARGS,
-              children: optionalOf(genericOf('List', [['Anything']])),
+              children: optionalOf(genericOf('List', ['Anything'])),
               name: optionalOf('Text'),
               multiple: optionalOf('Boolean'),
               required: optionalOf('Boolean'),
@@ -1621,7 +1621,7 @@ export const domDocument = expandInheritance({
           args: [
             {
               ...ELEMENT_ARGS,
-              children: optionalOf(genericOf('List', [['Anything']])),
+              children: optionalOf(genericOf('List', ['Anything'])),
               value: optionalOf(unionOf(['Text', 'Integer', 'Decimal'])),
               selected: optionalOf('Boolean'),
               disabled: optionalOf('Boolean'),
@@ -1650,7 +1650,7 @@ export const domDocument = expandInheritance({
           args: [
             {
               ...ELEMENT_ARGS,
-              children: optionalOf(genericOf('List', [['Text']])),
+              children: optionalOf(genericOf('List', ['Text'])),
               name: optionalOf('Text'),
               rows: optionalOf('Integer'),
               cols: optionalOf('Integer'),
@@ -1695,7 +1695,7 @@ export const domDocument = expandInheritance({
           args: [
             {
               ...ELEMENT_ARGS,
-              children: optionalOf(genericOf('List', [['Anything']])),
+              children: optionalOf(genericOf('List', ['Anything'])),
               for: optionalOf('Text'),
               form: optionalOf('Text'),
             },
@@ -1766,7 +1766,7 @@ export const domDocument = expandInheritance({
           args: [
             {
               ...ELEMENT_ARGS,
-              children: optionalOf(genericOf('List', [['Anything']])),
+              children: optionalOf(genericOf('List', ['Anything'])),
               width: optionalOf(unionOf(['Integer', 'Text'])),
               height: optionalOf(unionOf(['Integer', 'Text'])),
             },
@@ -1791,7 +1791,7 @@ export const domDocument = expandInheritance({
           args: [
             {
               ...ELEMENT_ARGS,
-              children: optionalOf(genericOf('List', [['Anything']])),
+              children: optionalOf(genericOf('List', ['Anything'])),
               src: optionalOf('Text'),
               srcdoc: optionalOf('Text'),
               name: optionalOf('Text'),
@@ -1829,7 +1829,7 @@ export const domDocument = expandInheritance({
     public: {
       $new: [
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', [['Anything']])) }],
+          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', ['Anything'])) }],
           re: [':figure'],
           writes: false,
         },
@@ -1842,7 +1842,7 @@ export const domDocument = expandInheritance({
     public: {
       $new: [
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', [['Anything']])) }],
+          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', ['Anything'])) }],
           re: [':figcaption'],
           writes: false,
         },
@@ -1858,7 +1858,7 @@ export const domDocument = expandInheritance({
           args: [
             {
               ...ELEMENT_ARGS,
-              children: optionalOf(genericOf('List', [['Anything']])),
+              children: optionalOf(genericOf('List', ['Anything'])),
               open: optionalOf('Boolean'),
               name: optionalOf('Text'),
             },
@@ -1880,7 +1880,7 @@ export const domDocument = expandInheritance({
     public: {
       $new: [
         {
-          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', [['Anything']])) }],
+          args: [{ ...ELEMENT_ARGS, children: optionalOf(genericOf('List', ['Anything'])) }],
           re: [':summary'],
           writes: false,
         },
@@ -1896,7 +1896,7 @@ export const domDocument = expandInheritance({
           args: [
             {
               ...ELEMENT_ARGS,
-              children: optionalOf(genericOf('List', [['Anything']])),
+              children: optionalOf(genericOf('List', ['Anything'])),
               open: optionalOf('Boolean'),
             },
           ],

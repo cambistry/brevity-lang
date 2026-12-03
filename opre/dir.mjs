@@ -21,9 +21,8 @@ import { dirname, join, relative, resolve, sep } from 'path';
 import { opName, wireText } from './file.mjs';
 import { genericOf } from '../src/type_enc.js';
 
-const TEXTS = genericOf('List', [['Text']]);
-// The listing's tag on the wire.
-const TEXTS_TAG = 'List[Text]';
+// The listing's type, and its tag on the wire.
+const TEXTS = genericOf('List', ['Text']);
 
 export const document = {
   public: { $new: [{ args: ['Text'], re: [':', { path: 'Text' }], writes: false }] },
@@ -98,7 +97,7 @@ export function createDirs({ post, appRootOf, files }) {
     // A change naming a folder (made, or removed with what's in it) can touch any key.
     const keys = only !== undefined && fits(dir, only) ? [only] : [...new Set([...dir.versions.keys(), ...names])];
     dir.names = names;
-    if (!sameNames) for (const s of dir.nameSubs) push(s, [names.map(wireText)], [TEXTS_TAG]);
+    if (!sameNames) for (const s of dir.nameSubs) push(s, [names.map(wireText)], [TEXTS]);
     for (const key of keys) {
       if (!fits(dir, key)) continue;
       const { text, version } = files.current(entry(dir, key));
@@ -146,11 +145,11 @@ export function createDirs({ post, appRootOf, files }) {
     if (member === 'names' && sub === undefined && op === '$sub') {
       watchDisk(dir);
       dir.nameSubs.push({ id: msg.id, to: msg.from, at: msg.to });
-      return reply(msg, [dir.names.map(wireText)], [TEXTS_TAG]);
+      return reply(msg, [dir.names.map(wireText)], [TEXTS]);
     }
     if (member !== undefined) return fail(msg, 'unhandled');
     switch (op) {
-      case 'names': return reply(msg, [list(dir).map(wireText)], [TEXTS_TAG]);
+      case 'names': return reply(msg, [list(dir).map(wireText)], [TEXTS]);
       case 'path': return reply(msg, [wireText(pathOf(dir, appRootOf(fromFile)))], ['Text']);
       // Each change to an entry, as it comes: nothing now.
       case '$sub': watchDisk(dir); dir.subs.push({ id: msg.id, to: msg.from, at: msg.to }); return undefined;

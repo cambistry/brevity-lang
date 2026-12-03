@@ -45,14 +45,14 @@ describe('the board\'s tickets', () => {
         [{ slug: 'alpha', title: 'Alpha', created: '2026-11-30', rejected: false }],
         [{ slug: 'beta', title: 'Beta', created: '', rejected: false }],
       ]],
-      ty: ['List[Ticket]'],
+      ty: [['%t', 'List', [':Ticket']]],
       to: 'c',
     });
   });
 
   it('lists every slug newest first, those of one day by slug', async () => {
     expect(await host.send(main, { id: '1', op: 'newest', to: './model/tickets', from: 'c' }))
-      .toEqual({ id: '1', re: [['alpha', 'beta']], ty: ['List[Text]'], to: 'c' });
+      .toEqual({ id: '1', re: [['alpha', 'beta']], ty: [['%t', 'List', ['Text']]], to: 'c' });
   });
 
   it('reads a ticket\'s body, without its front matter', async () => {

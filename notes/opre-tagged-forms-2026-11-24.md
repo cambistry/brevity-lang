@@ -1,6 +1,6 @@
 # Opre tagged forms: `%` claims addresses, not keys — 2026-11-24
 
-Decided in discussion, not implemented. Supersedes, in `opre-type-encoding-2026-11-21.md`, the
+Decided in discussion; implemented 2026-12-02 (see Implemented, below). Supersedes, in `opre-type-encoding-2026-11-21.md`, the
 `%`-key forms (`%t`, `%opt`, `%or`, `%fn`, "`%`-prefixed keys are reserved") and the
 anonymous shape as an `Object` generic.
 
@@ -57,9 +57,7 @@ puts its own field and parameter names. Opre would be taking part of their names
 
 ## Left over
 
-- **`%names`** (a declared type's positional field names) is the one key still `%`-prefixed.
-  It goes when positional fields lose their names: they are read by positional destructuring,
-  as any Object's are.
+- **`%names`** is gone (`positional-type-fields-2026-11-26.md`).
 - **"Any number of" is retired.** A plain array among a generic's parameters stood for zero
   or more (`List of Integer` was `[["Integer"], { "%t": "List" }]`); a plain array in an entry
   list is now an anonymous shape. A List's parameter is its element type,
@@ -68,4 +66,24 @@ puts its own field and parameter names. Opre would be taking part of their names
 - **Open: several List parameters as an implicit union,** `["%t", "List", ["Integer", "Text"]]`
   for a List of Integers and Texts. Against it: the same shape as `["%t", ":Pair", ["Integer",
   "Text"]]`, two slots, so a reader tells "either" from "both" only by knowing the generic.
-  The explicit form, `["%t", "List", [["%or", "Integer", "Text"]]]`, costs one tag.
+  The explicit form, `["%t", "List", [["%or", "Integer", "Text"]]]`, costs one tag. Taken
+  for now: not supported; a List of either is written with the explicit union.
+
+## Implemented
+
+- **One module.** `src/type_enc.js` builds and reads every form (`unionOf`, `optionalOf`,
+  `fnOf`, `genericOf`; `members`, `optionalType`, `fnSignatures`, `genericName`,
+  `genericParams`, `isShape`); nothing else names one. A reply's union of shapes is built by
+  `replyUnionOf`, which writes a one-entry shape of a type string, null or tagged form as the
+  type alone, and read by `replyShapes`.
+- **Reading a document.** An entry's type must be an encoding (an address, null, or an array:
+  a tagged form or a shape), and an entry list a list; anything else is an ordinary error.
+- **`ty` tags.** A type holding a generic or a shape is tagged with its encoding, each address
+  in it tagged as a slot of that type is (`src/codegen/enc_names.js`, `tagForm`):
+  `ty: [["%t", "List", ["Text"]]]`, `["%t", "List", [":Column"]]`. A union inside one is
+  `["%or", …]`. A slot whose type is a plain scalar, a type or an actor keeps its string tag.
+- **Matching a tag.** A param's expected tag takes the same form, its addresses spelled as the
+  source does. Each target's member check (JS `_matchTypes`, Erlang `type_member_of`, Rust
+  `tag_fits`) recurses: a `%or` expects any of its members; two generics match by name and
+  parameter, entry by entry; a List also matches a value tagged by its elements' tags (a list
+  in a union slot is tagged per element); two shapes match entry by entry.

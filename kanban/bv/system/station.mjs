@@ -13,7 +13,7 @@ import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stationName, handles, numbered, colourOf, ago } from '../../station.mjs';
 
-const TEXTS = [['Text'], { '%t': 'List' }];
+const TEXTS = ['%t', 'List', ['Text']];
 
 // A Text on the wire is escaped, `\` as `\\` and `#<` as `\#<` (notes/opre-text-and-addresses-2026-11-27.md):
 // what this actor is sent is read plain, and what it replies goes out escaped. A List arrives as its

@@ -5,7 +5,7 @@ import { checkEffects } from './effects.js';
 import { readDocument } from './service_doc.js';
 import { readParamsDocument } from './parser_types.js';
 import { fnAddressOf, fnSignatureForm } from './codegen/fn_signature.js';
-import { isFn, fnReply, fnSignature, fnSignatures, fnOf, optionalType, isNamedEntries, namedEntriesOf, closingName, isList, listElement, listOf, show, members as encMembers, isUnion, isInstance, ownPath, ownNames, addressesIn } from './type_enc.js';
+import { isFn, fnReply, fnSignature, fnSignatures, fnOf, optionalType, isNamedEntries, isShape, isList, listElement, listOf, show, members as encMembers, isUnion, isInstance, ownPath, ownNames, addressesIn } from './type_enc.js';
 import { _opre_split as splitAddress, _opre_quote as quoteToken } from './codegen/opre_tokens.js';
 import { inferType, bindLocalType, typesCompatible as typesCompatibleEnc, binaryResultType as binaryResultTypeEnc, ANY_LIST } from './type_infer.js';
 import { lowerAs } from './as_check.js';
@@ -3404,10 +3404,10 @@ function checkSilentFunctionUsage(actor, constructorNames = new Set()) {
 // arithmetic (__tests__/operators/call_arithmetic.test.js).
 function checkReplyAnnotations(ast) {
   const declaredShape = (t) => {
-    if (!Array.isArray(t)) return null;
-    const tag = t[t.length - 1];
-    if (closingName(tag) !== 'Object') return null;
-    return { positional: t.slice(0, -1), named: new Set(Object.keys(namedEntriesOf(tag))) };
+    if (!isShape(t)) return null;
+    const last = t[t.length - 1];
+    const named = isNamedEntries(last);
+    return { positional: named ? t.slice(0, -1) : t, named: new Set(named ? Object.keys(last) : []) };
   };
   // A read of a cell of an actor this one is in carries its type (src/outer_reads.js).
   const withOuterReads = (expr, env) => {

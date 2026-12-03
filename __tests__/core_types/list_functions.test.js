@@ -49,18 +49,18 @@ describe('List.map, filter, find, sum', () => {
   it('map and filter, with a block and a reference', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'mapped', from: 'c' } },
-      { output: { id: '1', re: [[10, 20, 30]], ty: ['List[Integer]'], to: 'c' } },
+      { output: { id: '1', re: [[10, 20, 30]], ty: [['%t', 'List', ['Integer']]], to: 'c' } },
       { input: { id: '2', op: 'filtered', from: 'c' } },
-      { output: { id: '2', re: [[2, 4]], ty: ['List[Integer]'], to: 'c' } },
+      { output: { id: '2', re: [[2, 4]], ty: [['%t', 'List', ['Integer']]], to: 'c' } },
       { input: { id: '3', op: 'byRef', from: 'c' } },
-      { output: { id: '3', re: [[3, 4]], ty: ['List[Integer]'], to: 'c' } },
+      { output: { id: '3', re: [[3, 4]], ty: [['%t', 'List', ['Integer']]], to: 'c' } },
     );
   });
 
   it('a block whose value is a call: the call\'s value', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'viaCall', from: 'c' } },
-      { output: { id: '1', re: [{ v: [3, 4], f: 3 }], ty: [{ v: 'List[Integer]', f: 'Integer' }], to: 'c' } },
+      { output: { id: '1', re: [{ v: [3, 4], f: 3 }], ty: [{ v: ['%t', 'List', ['Integer']], f: 'Integer' }], to: 'c' } },
     );
   });
 

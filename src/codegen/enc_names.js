@@ -2,7 +2,7 @@
 // what it is: the class it names, as the program is compiled, and the text the
 // generated code carries for it.
 
-import { ownPath, ownNames, isInstance, show, members, isList, isFn, fnSignature } from '../type_enc.js';
+import { ownPath, ownNames, isInstance, show, members, isList, isFn, fnSignature, isUnion, isOptional, optionalType, isGeneric, genericName, genericParams, isShape, isNamedEntries } from '../type_enc.js';
 import { PUBLIC_CLASS_SUFFIX } from '../subclass.js';
 import { _opre_quote as quote, _opre_split } from './opre_tokens.js';
 import { publicLabel } from '../singleton_classes.js';
@@ -56,6 +56,22 @@ export const leadsWithList = (t) => t !== undefined && isList(members(t)[0]);
 // notes/functions-as-values-2026-11-27.md).
 export const fnTypeTag = (t) => ['%f', fnSignature(t)];
 
+// Whether a type holds a generic or an anonymous shape, whose tag is a tagged form.
+export const hasGeneric = (t) => isGeneric(t) || isShape(t)
+  || (isUnion(t) && members(t).some(hasGeneric)) || (isOptional(t) && hasGeneric(optionalType(t)));
+
+// The tag of a type holding a generic or a shape: its encoding, each address in it by
+// `leaf` (notes/opre-tagged-forms-2026-11-24.md): `['%t', 'List', ['Text']]`.
+export function tagForm(t, leaf) {
+  const entry = (e) => (isNamedEntries(e) ? Object.fromEntries(Object.entries(e).map(([k, v]) => [k, tagForm(v, leaf)])) : tagForm(e, leaf));
+  if (isFn(t)) return fnTypeTag(t);
+  if (isUnion(t)) return ['%or', ...members(t).map(m => tagForm(m, leaf))];
+  if (isOptional(t)) return ['%opt', tagForm(optionalType(t), leaf)];
+  if (isGeneric(t)) return ['%t', leaf(genericName(t)), genericParams(t).map(entry)];
+  if (isShape(t)) return t.map(entry);
+  return leaf(t);
+}
+
 // The class a type names, through a union with null (`T | null` names `T`).
 export function classOfNullable(t) {
   const present = members(t).filter(m => m !== null);
@@ -78,6 +94,7 @@ export function typeTag(ctx, t) {
   // An actor of a dependency's class is tagged with the class's address
   // (`./thing`, `./svc:Counter`), never the local name it is bound to.
   if (typeof t === 'string' && !t.startsWith(':') && ownPath(t) === null && !SCALARS.has(t)) return t.replace(/:\*$/, '');
+  if (hasGeneric(t)) return tagForm(t, (x) => typeTag(ctx, x));
   return typeText(t, ctx.depAliases);
 }
 const SCALARS = new Set(['Integer', 'Float', 'Decimal', 'Text', 'Boolean', 'Object', 'Anything', 'Function', 'Blob', 'GraphemeText', 'Regex']);
@@ -96,12 +113,10 @@ export function paramTag(ctx, p) {
   const cls = classNameOf(t);
   const node = cls && (ctx.program?.actors || []).find(a => a.name === cls && !a.singletonOf && !a.membersOf);
   if (node) return makerTag(cls);
+  if (hasGeneric(t)) return tagForm(t, (x) => paramTag(ctx, { typeEnc: x }));
   return typeText(t, ctx.depAliases);
 }
 
-
-// Whether an encoded type has a generic in it (`List[Integer]`, a shape).
-export const hasGeneric = (t) => Array.isArray(t) || (t !== null && typeof t === 'object' && Object.values(t).some(hasGeneric));
 
 // A param's type as a target's value-fit check reads it, for an overload clause's guard
 // on an untagged call: a list by its kind, its elements unjudged; a generic one, anything.

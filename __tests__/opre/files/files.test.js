@@ -123,8 +123,8 @@ describe('opre File', () => {
 
   it('a File of a type is read and written through the type', async () => {
     writeFileSync(join(root, 'app', 'columns'), 'inbox\nreview');
-    expect(await host.send(app, { id: '1', op: 'columns', from: 'c' })).toEqual({ id: '1', re: [['inbox', 'review']], ty: ['List[Text]'], to: 'c' });
-    expect(await host.send(app, { id: '2', op: [[['todo', 'done']], 'set_columns!'], ty: [['List[Text]']], from: 'c' }))
+    expect(await host.send(app, { id: '1', op: 'columns', from: 'c' })).toEqual({ id: '1', re: [['inbox', 'review']], ty: [['%t', 'List', ['Text']]], to: 'c' });
+    expect(await host.send(app, { id: '2', op: [[['todo', 'done']], 'set_columns!'], ty: [[['%t', 'List', ['Text']]]], from: 'c' }))
       .toEqual({ id: '2', re: ['#<:>'], ty: ['*'], to: 'c' });
     expect(readFileSync(join(root, 'app', 'columns'), 'utf8')).toBe('todo\ndone');
   });

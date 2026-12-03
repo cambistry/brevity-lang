@@ -183,7 +183,7 @@ describe('a type presents itself', () => {
   it('as a List, through its List presentation', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'list', from: 'c' } },
-      { output: { id: '1', re: [{ value: ['a', 'b'] }], ty: [{ value: 'List[Text]' }], to: 'c' } },
+      { output: { id: '1', re: [{ value: ['a', 'b'] }], ty: [{ value: ['%t', 'List', ['Text']] }], to: 'c' } },
     );
   });
 

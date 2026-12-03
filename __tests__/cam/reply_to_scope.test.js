@@ -54,7 +54,7 @@ describe('a reply addressed to a scope of the file actor', () => {
         { input: { id: 'a', op: 'l', from: 'c' } },
         { output: { id: '1', op: 'one', to: 'svc.bv', from: ':l:@0' } },
         { input: { id: '1', re: [4], ty: ['Integer'], to: ':l:@0' } },
-        { output: { id: 'a', re: [[5]], ty: ['List[Integer]'], to: 'c' } },
+        { output: { id: 'a', re: [[5]], ty: [['%t', 'List', ['Integer']]], to: 'c' } },
       ],
     });
   });

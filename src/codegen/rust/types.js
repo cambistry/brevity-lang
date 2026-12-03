@@ -38,7 +38,43 @@ const TAG_MATCHES_FN = `fn tag_matches(tag: &Value, expected: &str) -> bool {
     if tag.get(0).and_then(|h| h.as_str()) == Some("%f") {
         return expected == "Function" || serde_json::from_str::<Value>(expected).map(|e| &e == tag).unwrap_or(false);
     }
+    // A tagged form or a shape, as its JSON text (notes/opre-tagged-forms-2026-11-24.md).
+    if expected.starts_with('[') {
+        return serde_json::from_str::<Value>(expected).map(|e| tag_fits(tag, &e)).unwrap_or(false);
+    }
     tag.as_str().map(|a| type_member_of(a, expected)).unwrap_or(false)
+}
+
+fn bv_is_tagged(t: &Value) -> bool { t.get(0).and_then(|h| h.as_str()).map(|h| h.starts_with('%')).unwrap_or(false) }
+
+// A tag against an expected tag: a union, any of its members; a generic, by its name and
+// parameters (a List also by its elements' tags); a shape, by its entries.
+fn tag_fits(tag: &Value, expected: &Value) -> bool {
+    match expected {
+        Value::String(e) => e == "Anything" || tag.as_str().map(|a| type_member_of(a, e)).unwrap_or(false),
+        Value::Array(es) => match es.get(0).and_then(|h| h.as_str()) {
+            Some("%or") => es[1..].iter().any(|m| tag_fits(tag, m)),
+            Some("%t") => match tag.as_array() {
+                Some(ts) if bv_is_tagged(tag) => ts.len() == 3 && ts[0] == "%t" && tag_fits(&ts[1], &es[1]) && entries_fit(&ts[2], &es[2]),
+                Some(ts) => es[1] == "List" && ts.iter().all(|a| tag_fits(a, es[2].get(0).unwrap_or(&Value::Null))),
+                None => false,
+            },
+            Some(h) if h.starts_with('%') => tag == expected,
+            _ => entries_fit(tag, expected),
+        },
+        _ => tag == expected,
+    }
+}
+
+// Entry lists, entry by entry: positional ones in order, named ones by name.
+fn entries_fit(actual: &Value, expected: &Value) -> bool {
+    match (actual.as_array(), expected.as_array()) {
+        (Some(a), Some(e)) if a.len() == e.len() => a.iter().zip(e).all(|(x, y)| match (x, y) {
+            (Value::Object(xm), Value::Object(ym)) => xm.len() == ym.len() && ym.iter().all(|(k, v)| xm.get(k).map(|xv| tag_fits(xv, v)).unwrap_or(false)),
+            _ => tag_fits(x, y),
+        }),
+        _ => false,
+    }
 }`;
 
 const MATCH_TYPES_FN = `fn match_types(message: &Value, pairs: &[(&str, &str)]) -> bool {
@@ -277,9 +313,10 @@ fn bv_text_unesc(s: &str) -> String {
 fn bv_text_map(v: &Value, tag: &Value, f: &dyn Fn(&str) -> String) -> Value {
     match (v, tag) {
         (Value::String(s), Value::String(t)) if t == "Text" => Value::String(f(s)),
-        (Value::Array(a), Value::String(t)) if t.starts_with("List[") && t.ends_with(']') => {
-            let inner = Value::String(t[5..t.len() - 1].to_string());
-            Value::Array(a.iter().map(|x| bv_text_map(x, &inner, f)).collect())
+        // A List's tag: ["%t", "List", [el]].
+        (Value::Array(a), Value::Array(ts)) if ts.len() == 3 && ts[0] == "%t" && ts[1] == "List" => {
+            let el = ts[2].get(0).cloned().unwrap_or(Value::Null);
+            Value::Array(a.iter().map(|x| bv_text_map(x, &el, f)).collect())
         }
         (_, Value::Array(ts)) if ts.first().and_then(|h| h.as_str()).map(|h| h.starts_with('%')).unwrap_or(false) => v.clone(),
         (Value::Array(a), Value::Array(ts)) => Value::Array(a.iter().enumerate().map(|(i, x)| match ts.get(i) { Some(t) => bv_text_map(x, t, f), None => x.clone() }).collect()),
@@ -515,7 +552,10 @@ fn bv_entry_msg(m: &Value) -> Option<Value> {
 // The tag for a value whose slot is declared as a union or `Anything`: the member
 // the value is, else the value's own kind (a list: each element's). `m` is
 // (kind, tag) pairs; "*" is a member taken when no other matches.
-const BV_TY_OF_FN = `#[allow(dead_code)]
+const BV_TY_OF_FN = `// A tag carried as text: a tagged form's is its JSON text (notes/opre-tagged-forms-2026-11-24.md).
+#[allow(dead_code)]
+fn bv_tag_value(t: &str) -> Value { if t.starts_with('[') { serde_json::from_str(t).unwrap_or(Value::Null) } else { json!(t) } }
+#[allow(dead_code)]
 fn bv_ty_of(v: &Value, m: &[(&str, &str)]) -> Value {
     let k = bv_as_kind(v);
     let pick = |kind: &str| m.iter().find(|e| e.0 == kind);
@@ -529,7 +569,7 @@ fn bv_ty_of(v: &Value, m: &[(&str, &str)]) -> Value {
             if k == "List" && types.len() == 1 && types[0].0.starts_with(':') { Some(types[0]) } else { None }
         })
         .or_else(|| pick("*"));
-    if let Some(e) = hit { return json!(e.1); }
+    if let Some(e) = hit { return bv_tag_value(e.1); }
     match v {
         Value::Array(a) => {
             let el: Vec<(&str, &str)> = m.iter().filter(|e| e.0 != "List").cloned().collect();
@@ -614,8 +654,8 @@ export function rustTypeTag(t) {
 // The runtime tag of `valueExpr` (a Value), whose declared type `t` is a union or
 // `Anything`. Parenthesized so it sits in a `json!` as one expression.
 export function rustTyOf(t, valueExpr) {
-  const members = tyMembers(t, rustTypeTag, G.ctx.typeDecls, u => typeText(u, G.ctx.depAliases))
-    .map(([k, tag]) => `(${JSON.stringify(k)}, ${JSON.stringify(tag)})`).join(', ');
+  const members = tyMembers(t, rustTypeTag, G.ctx.typeDecls)
+    .map(([k, tag]) => `(${JSON.stringify(k)}, ${JSON.stringify(typeof tag === 'string' ? tag : JSON.stringify(tag))})`).join(', ');
   return `(bv_ty_of(&${valueExpr}, &[${members}]))`;
 }
 

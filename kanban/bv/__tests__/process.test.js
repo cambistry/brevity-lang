@@ -41,7 +41,7 @@ describe('process', () => {
 
   it('args are the app\'s command-line arguments', async () => {
     expect(await host.send(app, { id: '7', op: 'args', from: 'c' }))
-      .toEqual({ id: '7', re: [['--print', 'inbox']], ty: ['List[Text]'], to: 'c' });
+      .toEqual({ id: '7', re: [['--print', 'inbox']], ty: [['%t', 'List', ['Text']]], to: 'c' });
   });
 
   it('write writes to stdout', async () => {

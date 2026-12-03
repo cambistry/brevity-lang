@@ -27,7 +27,7 @@ describe('readonly param — &Type permits reads', () => {
       end@run
     `,
       { input: { id: '1', op: 'run', from: 'c' } },
-      { output: { id: '1', 'ty': [{ result: 'List[Integer]' }], re: [{ result: [10, 20, 30] }], to: 'c' } },
+      { output: { id: '1', 'ty': [{ result: ['%t', 'List', ['Integer']] }], re: [{ result: [10, 20, 30] }], to: 'c' } },
     );
   });
 });

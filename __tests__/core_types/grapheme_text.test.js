@@ -38,8 +38,8 @@ const GT_MANIFEST = {
       after: [{ args: ['Text'], re: ['Text'], writes: false }],
       replace: [{ args: ['Text', 'Text'], re: ['Text'], writes: false }],
       replace_first: [{ args: ['Text', 'Text'], re: ['Text'], writes: false }],
-      split: [{ args: ['Text'], re: [[['Anything'], { '%t': 'List' }]], writes: false }],
-      lines: [{ re: [[['Anything'], { '%t': 'List' }]], writes: false }],
+      split: [{ args: ['Text'], re: [['%t', 'List', ['Anything']]], writes: false }],
+      lines: [{ re: [['%t', 'List', ['Anything']]], writes: false }],
     },
   },
 };

@@ -19,8 +19,8 @@ const erlTypeTag = (ctx, t) => typeTag(ctx, t);
 
 // The runtime tag of `valueExpr`, whose declared type `t` is a union or `Anything`.
 function erlTyOf(ctx, t, valueExpr) {
-  const members = tyMembers(t, u => erlTypeTag(ctx, u), ctx.typeDecls, u => typeText(u, ctx.depAliases))
-    .map(([k, tag]) => `{${erlString(k)}, ${erlString(tag)}}`).join(', ');
+  const members = tyMembers(t, u => erlTypeTag(ctx, u), ctx.typeDecls)
+    .map(([k, tag]) => `{${erlString(k)}, ${typeof tag === 'string' ? erlString(tag) : erlJson(tag)}}`).join(', ');
   return `bv_ty_of(${valueExpr}, [${members}])`;
 }
 

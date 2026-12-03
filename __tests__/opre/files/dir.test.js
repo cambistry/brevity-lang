@@ -14,7 +14,7 @@ const root = mkdtempSync(join(tmpdir(), 'opre-dir-'));
 const appDir = join(root, 'app');
 const tickets = join(appDir, 'tickets');
 const version = (text) => createHash('sha256').update(text).digest('hex');
-const TEXTS = 'List[Text]';
+const TEXTS = ['%t', 'List', ['Text']];
 
 mkdirSync(join(tickets, 'old'), { recursive: true });
 writeFileSync(join(appDir, '__main__.bv'), '@f = () -> 1\n');

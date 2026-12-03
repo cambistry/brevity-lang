@@ -97,7 +97,7 @@ describe('class params — file-level *List write-cap', () => {
       { input: { id: '2', op: 'get', from: 'caller' } },
       { output: expect.objectContaining({
         id: '2',
-        'ty': [{ ns: 'List[Integer]' }],
+        'ty': [{ ns: ['%t', 'List', ['Integer']] }],
         re: [{ ns: [9, 8, 7] }],
         to: 'caller',
       }) },

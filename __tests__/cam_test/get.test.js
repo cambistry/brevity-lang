@@ -143,9 +143,9 @@ describe('test.get — a cell reads as a reply of it', () => {
   it('a List', async () => {
     await expectBehavior(script,
       { input: { id: '1', test: { get: '~l' }, from: 't' } },
-      { output: { id: '1', re: [[1, 2]], ty: ['List[Integer]'], to: 't' } },
+      { output: { id: '1', re: [[1, 2]], ty: [['%t', 'List', ['Integer']]], to: 't' } },
       { input: { id: '2', op: 'readL', from: 't' } },
-      { output: { id: '2', re: [[1, 2]], ty: ['List[Integer]'], to: 't' } },
+      { output: { id: '2', re: [[1, 2]], ty: [['%t', 'List', ['Integer']]], to: 't' } },
     );
   });
 

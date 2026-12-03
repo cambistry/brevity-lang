@@ -41,26 +41,26 @@ describe('a type is an address', () => {
   });
 });
 
-describe('a generic is its parameters, then a %t entry', () => {
-  it('a List holds any number of its element', () => {
-    expect(encodeTypeText('List[Integer]', scope)).toEqual([['Integer'], { '%t': 'List' }]);
-    expect(encodeTypeText('List[Text]', scope)).toEqual([['Text'], { '%t': 'List' }]);
-    expect(encodeTypeText('List', scope)).toEqual([['Anything'], { '%t': 'List' }]);
-    expect(encodeTypeText('List[List[Integer]]', scope)).toEqual([[[['Integer'], { '%t': 'List' }]], { '%t': 'List' }]);
-    expect(encodeTypeText('List[Integer | null]', scope)).toEqual([[['%or', 'Integer', null]], { '%t': 'List' }]);
-    expect(encodeTypeText('List[Integer] | null', scope)).toEqual(['%or', [['Integer'], { '%t': 'List' }], null]);
+describe('a generic is its name, then its parameters', () => {
+  it('a List\'s parameter is its element', () => {
+    expect(encodeTypeText('List[Integer]', scope)).toEqual(['%t', 'List', ['Integer']]);
+    expect(encodeTypeText('List[Text]', scope)).toEqual(['%t', 'List', ['Text']]);
+    expect(encodeTypeText('List', scope)).toEqual(['%t', 'List', ['Anything']]);
+    expect(encodeTypeText('List[List[Integer]]', scope)).toEqual(['%t', 'List', [['%t', 'List', ['Integer']]]]);
+    expect(encodeTypeText('List[Integer | null]', scope)).toEqual(['%t', 'List', [['%or', 'Integer', null]]]);
+    expect(encodeTypeText('List[Integer] | null', scope)).toEqual(['%or', ['%t', 'List', ['Integer']], null]);
   });
 
   it('a container of one', () => {
-    expect(encodeTypeText('Signed[Point]', scope)).toEqual([':Point', { '%t': 'Signed' }]);
-    expect(encodeTypeText('Signed[Integer]', scope)).toEqual(['Integer', { '%t': 'Signed' }]);
-    expect(encodeTypeText('Signed[List[Integer]]', scope)).toEqual([[['Integer'], { '%t': 'List' }], { '%t': 'Signed' }]);
+    expect(encodeTypeText('Signed[Point]', scope)).toEqual(['%t', 'Signed', [':Point']]);
+    expect(encodeTypeText('Signed[Integer]', scope)).toEqual(['%t', 'Signed', ['Integer']]);
+    expect(encodeTypeText('Signed[List[Integer]]', scope)).toEqual(['%t', 'Signed', [['%t', 'List', ['Integer']]]]);
   });
 
-  it('a shape is an Object, its named parameters in the %t entry', () => {
-    expect(encodeTypeText('(Text, n: Integer)', scope)).toEqual(['Text', { n: 'Integer', '%t': 'Object' }]);
-    expect(encodeTypeText('(Text)', scope)).toEqual(['Text', { '%t': 'Object' }]);
-    expect(encodeTypeText('(p: Point)', scope)).toEqual([{ p: ':Point', '%t': 'Object' }]);
+  it('an anonymous shape is its entry list', () => {
+    expect(encodeTypeText('(Text, n: Integer)', scope)).toEqual(['Text', { n: 'Integer' }]);
+    expect(encodeTypeText('(Text)', scope)).toEqual(['Text']);
+    expect(encodeTypeText('(p: Point)', scope)).toEqual([{ p: ':Point' }]);
   });
 });
 
@@ -132,7 +132,7 @@ describe('entry lists', () => {
     expect(encodeEntries([
       { name: null, type: parseTypeTree('Boolean'), optional: true },
       { name: 'opts', type: parseTypeTree('List[Text]'), optional: true },
-    ], scope)).toEqual([['%opt', 'Boolean'], { opts: ['%opt', [['Text'], { '%t': 'List' }]] }]);
+    ], scope)).toEqual([['%opt', 'Boolean'], { opts: ['%opt', ['%t', 'List', ['Text']]] }]);
   });
 
   it('params: positional by position, named by key, defaults optional', () => {

@@ -89,10 +89,9 @@ export function encodeType(node, scope = NO_SCOPE) {
     case 'union': return unionOf(node.members.map(m => encodeType(m, scope)));
     case 'of': {
       const enc = encodeType(node.arg, scope);
-      // A List holds any number of its element.
-      return genericOf(scope.resolve([node.container], { asClass: true }), [node.container === 'List' ? [enc] : enc]);
+      return genericOf(scope.resolve([node.container], { asClass: true }), [enc]);
     }
-    case 'shape': return genericOf('Object', encodeEntries(node.fields, scope));
+    case 'shape': return encodeEntries(node.fields, scope);
     case 'fn': return fnOf([fnSignature(node, scope)]);
     case 'cell': return encodeType(node.type, scope);
     case 'ctor': throw new Error(`A constructor profile can't be a type here: '${renderType(node)}'`);

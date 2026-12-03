@@ -1,5 +1,5 @@
 import { _bv_eq } from './runtime/equality.js';
-import { _bv_to_wire, _bv_type_name, _bv_from_wire, _bv_unwire_packed, _bv_unwire_reply, _bv_sel, _bv_local_tokens, _bv_new_reply_addr, _bv_reply_one, _bv_text_esc, _bv_text_unesc, _bv_text_map } from './runtime/wire.js';
+import { _bv_to_wire, _bv_type_name, _bv_from_wire, _bv_unwire_packed, _bv_unwire_reply, _bv_sel, _bv_local_tokens, _bv_new_reply_addr, _bv_reply_one, _bv_text_esc, _bv_text_unesc, _bv_text_map, _bv_is_list_tag } from './runtime/wire.js';
 import { OPRE_TOKENS_PREAMBLE } from '../opre_tokens.js';
 
 // Canonical structural equality. Source lives in runtime/equality.js so the
@@ -15,6 +15,7 @@ export const WIRE_PREAMBLE = [
   _bv_text_esc.toString(),
   _bv_text_unesc.toString(),
   _bv_text_map.toString(),
+  _bv_is_list_tag.toString(),
   _bv_to_wire.toString().replace(', _bv_types)', ')'),
   _bv_type_name.toString().replace(', _bv_types)', ')'),
   _bv_from_wire.toString().replace(', _bv_types)', ')'),
@@ -812,8 +813,23 @@ function _matchTypes(types, named, positional, requiredPos) {
   // spelling \`Svc:Point\`); the parameter spells the type as the source does
   // (\`Point\`, \`Svc::Point\`). Both come to the type's key.
   const keyOf = (t) => (typeof t === 'string' && Object.hasOwn(_bv_type_keys, t) ? _bv_type_keys[t] : null);
+  const tagged = (t) => Array.isArray(t) && typeof t[0] === 'string' && t[0].startsWith('%');
+  // Entry lists, entry by entry: positional ones in order, named ones by name.
+  const entriesOf = (actual, expected) => Array.isArray(actual) && actual.length === expected.length && expected.every((e, i) => {
+    const a = actual[i];
+    if (e && typeof e === 'object' && !Array.isArray(e)) return a && typeof a === 'object' && !Array.isArray(a) && Object.keys(e).length === Object.keys(a).length && Object.keys(e).every(k => k in a && memberOf(a[k], e[k]));
+    return memberOf(a, e);
+  });
   const memberOf = (actual, expected) => {
     if (actual === expected || expected === 'Anything') return true;
+    // A tagged form (notes/opre-tagged-forms-2026-11-24.md): a union, any of its members; a
+    // generic, by its name and parameters (a List also by its elements' tags); a shape, by its entries.
+    if (Array.isArray(expected) && expected[0] === '%or') return expected.slice(1).some(m => memberOf(actual, m));
+    if (Array.isArray(expected) && expected[0] === '%t') {
+      if (Array.isArray(actual) && actual[0] === '%t') return memberOf(actual[1], expected[1]) && entriesOf(actual[2], expected[2]);
+      return expected[1] === 'List' && Array.isArray(actual) && !tagged(actual) && actual.every(a => memberOf(a, expected[2][0]));
+    }
+    if (Array.isArray(expected) && !tagged(expected)) return entriesOf(actual, expected);
     // A function is tagged with its signature (\`['%f', sig]\`): the same one, or any for \`Function\`.
     if (Array.isArray(actual) && actual[0] === '%f') return expected === 'Function' || JSON.stringify(actual) === JSON.stringify(expected);
     const key = _bv_type_name(actual);

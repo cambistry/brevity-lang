@@ -20,15 +20,15 @@ export function isDynamicTy(t) {
 // member (a type value's kind is its `__type`, its key); `*` stands for a member with
 // no kind of its own (a class), taken when nothing else matches. A slot that admits
 // `Anything` may hold any known type value, so every type this file knows is a member
-// too, with its authority tag. `text` renders a type as a tag carries it.
-export function tyMembers(t, tagFor, typeDecls, text) {
+// too, with its authority tag.
+export function tyMembers(t, tagFor, typeDecls) {
   const out = [];
   const add = (kind, tag) => { if (!out.some(e => e[0] === kind)) out.push([kind, tag]); };
   for (const m of members(t)) {
     if (mentionsAnything(m)) continue;
     if (m === null) add('null', 'null');
     else if (ENC_KINDS.has(m)) add(m, m);
-    else if (isList(m)) add('List', text(m));
+    else if (isList(m)) add('List', tagFor(m));
     else if (typeDecls?.has(m)) add(tagFor(m), tagFor(m));
     else add('*', tagFor(m));
   }

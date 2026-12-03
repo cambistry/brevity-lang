@@ -30,7 +30,7 @@ describe('a reply of an own function\'s call', () => {
   it('a List', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'list', from: 'c' } },
-      { output: { id: '1', re: [['a', 'b']], ty: ['List[Text]'], to: 'c' } },
+      { output: { id: '1', re: [['a', 'b']], ty: [['%t', 'List', ['Text']]], to: 'c' } },
     );
   });
 

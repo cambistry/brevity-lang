@@ -2373,9 +2373,8 @@ bv_text_unesc_(<<"\\\\#<", R/binary>>, Acc) -> bv_text_unesc_(R, <<Acc/binary, "
 bv_text_unesc_(<<C, R/binary>>, Acc) -> bv_text_unesc_(R, <<Acc/binary, C>>);
 bv_text_unesc_(<<>>, Acc) -> Acc.
 bv_text_map_(V, <<"Text">>, F) when is_binary(V) -> F(V);
-bv_text_map_(V, <<"List[", _/binary>> = T, F) when is_list(V) ->
-    Inner = binary:part(T, 5, byte_size(T) - 6),
-    [bv_text_map_(X, Inner, F) || X <- V];
+bv_text_map_(V, [<<"%t">>, <<"List">>, [El]], F) when is_list(V) ->
+    [bv_text_map_(X, El, F) || X <- V];
 bv_text_map_(V, [<<"%", _/binary>> | _], _) -> V;
 bv_text_map_(V, T, F) when is_list(V), is_list(T) -> bv_text_zip_(V, T, F);
 bv_text_map_(V, T, F) when is_map(V), is_map(T) ->
@@ -2494,6 +2493,17 @@ bv_await_wire_(Id) ->
 %% the parameter spells the type as the source does (Point, Svc::Point). Both
 %% come to the type's key.
 type_member_of(Actual, Expected) when Actual =:= Expected -> true;
+type_member_of(_, <<"Anything">>) -> true;
+%% A tagged form (notes/opre-tagged-forms-2026-11-24.md): a union expects any of its
+%% members; a generic, its name and parameters (a List also its elements' tags); a
+%% shape, its entries.
+type_member_of(Actual, [<<"%or">> | Ms]) -> lists:any(fun(M) -> type_member_of(Actual, M) end, Ms);
+type_member_of([<<"%t">>, AN, AP], [<<"%t">>, EN, EP]) -> type_member_of(AN, EN) andalso bv_entries_of_(AP, EP);
+type_member_of(Actual, [<<"%t">>, <<"List">>, [El]]) when is_list(Actual) ->
+    (not bv_tagged_form_(Actual)) andalso lists:all(fun(A) -> type_member_of(A, El) end, Actual);
+type_member_of(_, [<<"%t">> | _]) -> false;
+type_member_of(Actual, Expected) when is_list(Expected) ->
+    (not bv_tagged_form_(Expected)) andalso bv_entries_of_(Actual, Expected);
 %% \`*\` expects an actor, any actor: one no \`new\` built (\`*\`), or one tagged with
 %% its maker's address (\`:C\`, \`./svc:C\`), which isn't a type's.
 type_member_of(Actual, <<"*">>) when is_binary(Actual) ->
@@ -2517,6 +2527,18 @@ type_member_of(Actual, Expected) when is_binary(Expected) ->
     end;
 type_member_of(_, _) -> false.
 
+%% A tagged form: a list headed by a binary starting with %.
+bv_tagged_form_([<<"%", _/binary>> | _]) -> true;
+bv_tagged_form_(_) -> false.
+%% Entry lists, entry by entry: positional ones in order, named ones by name.
+bv_entries_of_(A, E) when is_list(A), is_list(E), length(A) =:= length(E) ->
+    lists:all(fun({X, Y}) -> bv_entry_of_(X, Y) end, lists:zip(A, E));
+bv_entries_of_(_, _) -> false.
+bv_entry_of_(A, E) when is_map(E) ->
+    is_map(A) andalso map_size(A) =:= map_size(E) andalso
+        lists:all(fun({K, V}) -> case maps:find(K, A) of {ok, X} -> type_member_of(X, V); error -> false end end, maps:to_list(E));
+bv_entry_of_(A, E) -> type_member_of(A, E).
+
 %% A function is tagged with its signature ([<<"%f">>, Sig]): the same one, or any for Function.
 bv_fn_tag_fits_([<<"%f">> | _] = Actual, Expected) -> Actual =:= Expected orelse Expected =:= <<"Function">>;
 bv_fn_tag_fits_(_, _) -> false.
@@ -2527,10 +2549,7 @@ match_types(Message, Pairs) ->
             TypesObj = hd(Ty),
             lists:all(fun({Name, TypeName}) ->
                 case maps:find(Name, TypesObj) of
-                    {ok, _} when TypeName =:= <<"Anything">> -> true;
-                    {ok, V} when is_binary(V) -> type_member_of(V, TypeName);
-                    {ok, V} when is_list(V) ->
-                        TypeName =:= <<"List">> orelse TypeName =:= <<"List[Anything]">>;
+                    {ok, V} -> bv_fn_tag_fits_(V, TypeName) orelse (is_list(V) andalso TypeName =:= <<"List">>) orelse type_member_of(V, TypeName);
                     _ -> false
                 end
             end, Pairs);
@@ -2556,10 +2575,8 @@ match_types_positional(Message, PosTypes, NamedTypes, MinPos) ->
                                 M when is_map(M) ->
                                     lists:all(fun({N, T}) ->
                                         case maps:find(N, M) of
-                                            {ok, _} when T =:= <<"Anything">> -> true;
-                                            {ok, V} when is_binary(V) -> type_member_of(V, T);
-                                            error -> true;
-                                            _ -> false
+                                            {ok, V} -> bv_fn_tag_fits_(V, T) orelse type_member_of(V, T);
+                                            error -> true
                                         end
                                     end, NamedTypes);
                                 _ -> true
@@ -2576,10 +2593,9 @@ match_pos_types(Arr, [T|Rest], I) ->
     case I < length(Arr) of
         true ->
             Actual = lists:nth(I+1, Arr),
-            Ok = T =:= <<"Anything">>
-                orelse bv_fn_tag_fits_(Actual, T)
-                orelse (is_list(Actual) andalso (T =:= <<"List">> orelse T =:= <<"List[Anything]">>))
-                orelse (is_binary(Actual) andalso type_member_of(Actual, T)),
+            Ok = bv_fn_tag_fits_(Actual, T)
+                orelse (is_list(Actual) andalso T =:= <<"List">>)
+                orelse type_member_of(Actual, T),
             case Ok of
                 true -> match_pos_types(Arr, Rest, I+1);
                 false -> false

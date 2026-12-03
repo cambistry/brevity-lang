@@ -40,7 +40,7 @@ describe('slot lambdas — run with the types their slot gives', () => {
   });
 
   it("over: a class's method through each untyped element", async () => {
-    await expectBehavior(script, { input: { id: '1', op: 'calls', from: 'c' } }, { output: { id: '1', ty: ['List[Integer]'], re: [[1, 2, 3]], to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: 'calls', from: 'c' } }, { output: { id: '1', ty: [['%t', 'List', ['Integer']]], re: [[1, 2, 3]], to: 'c' } });
   });
 
   it('reduce: an untyped seed and element', async () => {

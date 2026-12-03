@@ -15,7 +15,7 @@ export const document = {
     today: [{ re: ['Text'], writes: false }],
     'exit.': [{ args: [{ code: 'Integer' }], writes: true }],
     'run!': [{ args: [{ command: 'Text', input: 'Text' }], re: ['Integer'], writes: true }],
-    args: [{ re: [[['Text'], { '%t': 'List' }]], writes: false }],
+    args: [{ re: [['%t', 'List', ['Text']]], writes: false }],
     'write.': [{ args: [{ text: 'Text' }], writes: true }],
   },
 };
@@ -49,7 +49,7 @@ function create(binding) {
     },
     today: (msg) => reply(msg, [today()], ['Text']),
     'exit.': (_msg, [{ code }]) => proc.exit(Number(code)),
-    args: (msg) => reply(msg, [[...(binding.args ?? [])]], [[['Text'], { '%t': 'List' }]]),
+    args: (msg) => reply(msg, [[...(binding.args ?? [])]], [['%t', 'List', ['Text']]]),
     'write.': (_msg, [{ text }]) => { proc.stdout.write(text); },
     // A command run through the shell, the input on its stdin.
     'run!': (msg, [{ command, input }]) => {

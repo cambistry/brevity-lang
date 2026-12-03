@@ -348,7 +348,7 @@ describe('Unions — ty is the type of the value sent', () => {
   it('a list in a List[Integer] | null slot is tagged List[Integer]', async () => {
     await expectBehavior(script,
       { input: { id: '3', op: 'items', from: 'c' } },
-      { output: { id: '3', 'ty': [{ result: 'List[Integer]' }], re: [{ result: [1, 2] }], to: 'c' } },
+      { output: { id: '3', 'ty': [{ result: ['%t', 'List', ['Integer']] }], re: [{ result: [1, 2] }], to: 'c' } },
     );
   });
 });

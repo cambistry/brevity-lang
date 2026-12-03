@@ -10,7 +10,7 @@ import { inferLiteralType } from './types.js';
 import { inferType } from '../../type_infer.js';
 import { selfSlotTag } from '../../actor_values.js';
 import { isList as isListEnc, listElement as listElementEnc, isFn, fnReply, isInstance } from '../../type_enc.js';
-import { typeText, leadsWithList, typeTag, paramTag, valueFitType, classNameOf, classOfNullable } from '../enc_names.js';
+import { typeText, leadsWithList, typeTag, paramTag, valueFitType, classNameOf, classOfNullable, hasGeneric } from '../enc_names.js';
 import { enclosingChain } from '../../outer_reads.js';
 import { parseDecimalLiteral } from '../decimal_utils.js';
 import { isDynamicTy, tyMembers, wireTypes } from '../ty_tags.js';
@@ -547,7 +547,7 @@ export function genExpr(ctx, expr) {
     const pos = expr.args.filter(a => a.positional);
     const named = expr.args.filter(a => !a.positional);
     const list = [...pos.map(a => genExpr(ctx, a.value)), ...(named.length ? [`{ ${named.map(a => `${JSON.stringify(a.key)}: ${genExpr(ctx, a.value)}`).join(', ')} }`] : [])];
-    const tyOf = (a) => JSON.stringify(a.typeEnc === undefined ? 'Anything' : typeText(a.typeEnc, ctx.depAliases));
+    const tyOf = (a) => JSON.stringify(a.typeEnc === undefined ? 'Anything' : slotText(ctx, a.typeEnc));
     const tys = [...pos.map(tyOf), ...(named.length ? [`{ ${named.map(a => `${JSON.stringify(a.key)}: ${tyOf(a)}`).join(', ')} }`] : [])];
     const op = list.length ? `[[${list.join(', ')}], '$new']` : `'$new'`;
     return `this.#_layers[${JSON.stringify(expr.layer)}] = await this.#_newLayer(${JSON.stringify(expr.address)}, ${op}, ${list.length ? `[[${tys.join(', ')}]]` : 'undefined'})`;
@@ -789,11 +789,11 @@ export function genExpr(ctx, expr) {
     const named = expr.args.filter(a => a.key !== undefined);
     const posVals = positional.map(a => genExpr(ctx, a.expr)).join(', ');
     const posTypes = positional.length > 0
-      ? `[${positional.map(a => JSON.stringify(a.typeEnc === undefined ? null : typeText(a.typeEnc, ctx.depAliases))).join(', ')}]`
+      ? `[${positional.map(a => JSON.stringify(a.typeEnc === undefined ? null : slotText(ctx, a.typeEnc))).join(', ')}]`
       : 'null';
     const namedVals = named.map(a => `${JSON.stringify(a.key)}: ${genExpr(ctx, a.expr)}`).join(', ');
     const namedTypes = named.length > 0
-      ? `{${named.map(a => `${JSON.stringify(a.key)}: ${JSON.stringify(a.typeEnc === undefined ? null : typeText(a.typeEnc, ctx.depAliases))}`).join(', ')}}`
+      ? `{${named.map(a => `${JSON.stringify(a.key)}: ${JSON.stringify(a.typeEnc === undefined ? null : slotText(ctx, a.typeEnc))}`).join(', ')}}`
       : 'null';
     return `{ positional: [${posVals}], named: {${namedVals}}, positional_types: ${posTypes}, named_types: ${namedTypes} }`;
   }
@@ -1677,11 +1677,14 @@ export function genTyBody(ctx, fields, typeEnv, reply = null) {
 
 // The runtime tag of `read`, a value whose declared type `t` is a union or `Anything`.
 export function jsTyOf(ctx, t, read) {
-  return `_bvTyOf(${read}, ${JSON.stringify(tyMembers(t, u => typeTag(ctx, u), ctx.typeDecls, (u) => typeText(u, ctx.depAliases)))})`;
+  return `_bvTyOf(${read}, ${JSON.stringify(tyMembers(t, u => typeTag(ctx, u), ctx.typeDecls))})`;
 }
 
 // A slot's tag: the declared type's when it is one, else the value's at runtime
 // (`read`, or no tag when there is nothing safe to read).
+// A slot's type as a message carries it: a generic's or a shape's as its tag, a tagged form.
+const slotText = (ctx, t) => (hasGeneric(t) ? typeTag(ctx, t) : typeText(t, ctx.depAliases));
+
 export function jsSlotTag(ctx, t, read) {
   if (!isDynamicTy(t)) return JSON.stringify(typeTag(ctx, t));
   return read ? jsTyOf(ctx, t, read) : 'null';

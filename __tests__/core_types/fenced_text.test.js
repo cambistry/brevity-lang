@@ -246,7 +246,7 @@ describe('fenced text — runtime', () => {
   it('inside brackets, a fence that starts a line is a comment', async () => {
     await expectBehavior(script,
       { input: { id: '9', op: 'inBrackets', from: 'c' } },
-      { output: { id: '9', 'ty': [{ xs: 'List[Text]' }], re: [{ xs: ['a', 'c'] }], to: 'c' } },
+      { output: { id: '9', 'ty': [{ xs: ['%t', 'List', ['Text']] }], re: [{ xs: ['a', 'c'] }], to: 'c' } },
     );
   });
 });

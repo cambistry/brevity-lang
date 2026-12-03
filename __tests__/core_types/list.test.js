@@ -67,7 +67,7 @@ describe('List construction + destructure', () => {
   `;
 
   it('empty list is []', async () => {
-    await expectBehavior(script, { input: { id: '1', op: 'emptyList', from: 'c' } }, { output: { id: '1', 'ty': [{ result: 'List[Integer]' }], re: [{ result: [] }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: 'emptyList', from: 'c' } }, { output: { id: '1', 'ty': [{ result: ['%t', 'List', ['Integer']] }], re: [{ result: [] }], to: 'c' } });
   });
 
   it('[7] head destructure', async () => {
@@ -75,7 +75,7 @@ describe('List construction + destructure', () => {
   });
 
   it('typed list variable carries List[Integer] in ty', async () => {
-    await expectBehavior(script, { input: { id: '3', op: 'typedList', from: 'c' } }, { output: expect.objectContaining({ id: '3', 'ty': [{ result: 'List[Integer]' }], re: [{ result: [1, 2, 3] }] }) });
+    await expectBehavior(script, { input: { id: '3', op: 'typedList', from: 'c' } }, { output: expect.objectContaining({ id: '3', 'ty': [{ result: ['%t', 'List', ['Integer']] }], re: [{ result: [1, 2, 3] }] }) });
   });
 
   it('List[Text] — head destructure', async () => {
@@ -95,7 +95,7 @@ describe('List construction + destructure', () => {
   });
 
   it('[h, ...t] single element — tail is the empty List', async () => {
-    await expectBehavior(script, { input: { id: '8', op: 'singleTail', from: 'c' } }, { output: { id: '8', re: [{ tail: [] }], ty: [{ tail: 'List[Integer]' }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '8', op: 'singleTail', from: 'c' } }, { output: { id: '8', re: [{ tail: [] }], ty: [{ tail: ['%t', 'List', ['Integer']] }], to: 'c' } });
   });
 
   it('discard head, destructure tail — second element', async () => {
@@ -147,11 +147,11 @@ describe('List type matching + Anything + BV-A', () => {
   `;
 
   it('List[Integer] param — type match dispatches', async () => {
-    await expectBehavior(script, { input: { id: '1', op: [[{ nums: [3, 4] }], 'sum'], 'ty': [[{ nums: 'List[Integer]' }]], from: 'c' } }, { output: { id: '1', 'ty': [{ total: 'Integer' }], re: [{ total: 7 }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: [[{ nums: [3, 4] }], 'sum'], 'ty': [[{ nums: ['%t', 'List', ['Integer']] }]], from: 'c' } }, { output: { id: '1', 'ty': [{ total: 'Integer' }], re: [{ total: 7 }], to: 'c' } });
   });
 
   it('List[Integer] param — type mismatch → unhandled', async () => {
-    await expectBehavior(script, { input: { id: '2', op: [[{ nums: ['a'] }], 'sum'], 'ty': [[{ nums: 'List[Text]' }]], from: 'c' } }, { output: { id: '2', ex: { 'sum': 'unhandled' }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '2', op: [[{ nums: ['a'] }], 'sum'], 'ty': [[{ nums: ['%t', 'List', ['Text']] }]], from: 'c' } }, { output: { id: '2', ex: { 'sum': 'unhandled' }, to: 'c' } });
   });
 
   it('List[Anything] — mixed elements, head destructure', async () => {

@@ -17,30 +17,30 @@ describe('a list arg from the wire', () => {
 
   it('is a list to reduce over', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[[1, 2, 3]], 'sum'], ty: [['List[Integer]']], from: 'c' } },
+      { input: { id: '1', op: [[[1, 2, 3]], 'sum'], ty: [[['%t', 'List', ['Integer']]]], from: 'c' } },
       { output: { id: '1', re: [6], ty: ['Integer'], to: 'c' } },
     );
   });
 
   it('is a list to a List function', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[['a', 'b', 'c']], 'size'], ty: [['List[Text]']], from: 'c' } },
+      { input: { id: '1', op: [[['a', 'b', 'c']], 'size'], ty: [[['%t', 'List', ['Text']]]], from: 'c' } },
       { output: { id: '1', re: [3], ty: ['Integer'], to: 'c' } },
     );
   });
 
   it('goes back out as the list it came in as', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[['a', 'b']], 'echo'], ty: [['List[Text]']], from: 'c' } },
-      { output: { id: '1', re: [['a', 'b']], ty: ['List[Text]'], to: 'c' } },
+      { input: { id: '1', op: [[['a', 'b']], 'echo'], ty: [[['%t', 'List', ['Text']]]], from: 'c' } },
+      { output: { id: '1', re: [['a', 'b']], ty: [['%t', 'List', ['Text']]], to: 'c' } },
     );
   });
 
   it('nested: each inner list is a list', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[[[1, 2], [3]]], 'flat'], ty: [['List[List[Integer]]']], from: 'c' } },
-      { output: { id: '1', re: [[1, 2, 3]], ty: ['List[Integer]'], to: 'c' } },
-      { input: { id: '2', op: [[[[4, 5, 6], [7]]], 'innerSize'], ty: [['List[List[Integer]]']], from: 'c' } },
+      { input: { id: '1', op: [[[[1, 2], [3]]], 'flat'], ty: [[['%t', 'List', [['%t', 'List', ['Integer']]]]]], from: 'c' } },
+      { output: { id: '1', re: [[1, 2, 3]], ty: [['%t', 'List', ['Integer']]], to: 'c' } },
+      { input: { id: '2', op: [[[[4, 5, 6], [7]]], 'innerSize'], ty: [[['%t', 'List', [['%t', 'List', ['Integer']]]]]], from: 'c' } },
       { output: { id: '2', re: [3], ty: ['Integer'], to: 'c' } },
     );
   });
