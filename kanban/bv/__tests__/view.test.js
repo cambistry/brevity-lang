@@ -19,6 +19,8 @@ mkdirSync(tickets, { recursive: true });
 cpSync(join(bv, '..', 'station.mjs'), join(root, 'kanban', 'station.mjs'));
 cpSync(bv, app, { recursive: true, filter: (src) => !/__tests__|\.opre-build/.test(src) });
 writeFileSync(join(root, 'kanban', 'columns'), 'inbox   Inbox\ntodo    To Do\ndone    Done\n');
+// .kanban as a worktree has it: the board starts only over one.
+writeFileSync(join(root, '.kanban', '.git'), 'gitdir: none\n');
 writeFileSync(join(lists, 'inbox'), 'alpha\nbeta\ngamma\n');
 writeFileSync(join(lists, 'todo'), 'delta\n');
 writeFileSync(join(tickets, 'alpha.md'), '# Alpha is a ticket with quite a long title that needs wrapping onto a second line and more\n');
@@ -26,19 +28,26 @@ writeFileSync(join(tickets, 'beta.md'), '# Beta\n\nOne.\nTwo.\nThree.\nFour.\nFi
 writeFileSync(join(tickets, 'delta.md'), '# Delta\n');
 
 const written = [];
-const stdin = Object.assign(new EventEmitter(), { setRawMode() {}, resume() {}, pause() {}, setEncoding() {} });
+const stdin = Object.assign(new EventEmitter(), { isTTY: true, setRawMode() {}, resume() {}, pause() {}, setEncoding() {} });
 const stdout = Object.assign(new EventEmitter(), { columns: 90, rows: 9, write: (s) => { written.push(s); return true; } });
 const exits = [];
 // The commands it runs, recorded: a stand-in that exits 0. One run in a folder is an editor's,
 // and `editing(file)` stands in for the person, given the file it was handed.
 const ran = [];
 let editing = () => {};
+let copying = { status: 0, stderr: '' };
 const proc = { env: { TERM_PROGRAM: 'iTerm.app' }, stdin, stdout, on() {}, exit: (code) => { exits.push(code); } };
 const host = await start([appOf('kanban/bv', { root })], { process: proc, spawn: (command, opts) => {
-  if (opts.cwd === undefined) ran.push({ command, input: opts.input });
-  else { ran.push({ command, cwd: opts.cwd }); editing(join(opts.cwd, command.match(/"(.*)"/)[1])); }
+  if (opts.cwd === undefined) { ran.push({ command, input: opts.input }); return copying; }
+  ran.push({ command, cwd: opts.cwd });
+  editing(join(opts.cwd, command.match(/"(.*)"/)[1]));
   return { status: 0 };
 } });
+
+// The cursor's card as «…» and a carried one as […]: each style runs to the reset that doesn't
+// start it again (a claim's colours inside it reset and restart it).
+const span = (open, l, r) => (s) => s.replace(new RegExp(`${open}((?:[^\\x1b]|\\x1b\\[0m${open}|\\x1b\\[(?!0m)[0-9;]*m)*)\\x1b\\[0m`, 'g'), (_, inner) => `${l}${inner}${r}`);
+const marked = (s) => span('\\x1b\\[30;43m', '[', ']')(span('\\x1b\\[(?:1;)?7m', '«', '»')(s));
 
 // The screen after the next paint, its trailing spaces dropped.
 const screen = async () => {
@@ -46,7 +55,7 @@ const screen = async () => {
   await new Promise((r) => setTimeout(r, 30));
   const last = written.filter((w) => w.startsWith('\x1b[H')).pop() ?? '';
   written.length = 0;
-  const lines = last.replace(/\x1b\[(?:1;)?7m([^\x1b]*)\x1b\[0m/g, '«$1»').replace(/\x1b\[30;43m([^\x1b]*)\x1b\[0m/g, '[$1]').replace(/\x1b\[[0-9;]*[A-Za-z]/g, '')
+  const lines = marked(last).replace(/\x1b\[[0-9;]*[A-Za-z]/g, '')
     .split('\r\n').map((l) => l.trimEnd());
   return lines;
 };
@@ -431,9 +440,12 @@ describe('the board\'s view', () => {
     expect(readFileSync(join(lists, 'inbox'), 'utf8')).toBe('alpha\ndelta\nbeta\ngamma\n');
   });
 
-  it('c copies the title under the cursor; r reads the board again; esc leaves a new title untyped', async () => {
+  it('c copies the title under the cursor, or says why it couldn\'t; r reads the board again; esc leaves a new title untyped', async () => {
     expect((await key('c'))[8]).toBe('title copied');
     expect(ran).toEqual([{ command: 'pbcopy', input: 'Alpha is a ticket with quite a long title that needs wrapping onto a second line and more' }]);
+    copying = { status: 127, stderr: 'sh: pbcopy: command not found\n' };
+    expect((await key('c'))[8]).toBe('copy: sh: pbcopy: command not found');
+    copying = { status: 0, stderr: '' };
     expect((await key('r'))[8]).toBe('board read again');
     await key('n');
     await key('a');
@@ -559,6 +571,21 @@ describe('the board\'s view', () => {
     ]);
     await key('\r');
     expect(readFileSync(join(lists, 'rejected'), 'utf8')).toBe('kappa\neta\niota\n');
+  });
+
+  it('a claimed card under the cursor keeps its handle in its station\'s colour', async () => {
+    const now = new Date().toISOString();
+    mkdirSync(join(root, '.kanban', 'claims'), { recursive: true });
+    writeFileSync(join(root, '.kanban', 'claims', 'eta'), `station: elsewhere\nagent: no\nsince: ${now}\nlast: ${now}\n`);
+    let raw = '';
+    for (let i = 0; i < 100 && !/\x1b\[38;5;\d+m/.test(raw); i++) {
+      await new Promise((r) => setTimeout(r, 20));
+      raw = written.filter((w) => w.startsWith('\x1b[H')).pop() ?? '';
+    }
+    const line = raw.split('\r\n').find((l) => l.includes('Eta'));
+    expect(line).toMatch(/^.*\x1b\[7m.*\x1b\[38;5;\d+m[^\x1b]+\x1b\[0m\x1b\[7m/);
+    rmSync(join(root, '.kanban', 'claims', 'eta'));
+    await screen();
   });
 
   it('q leaves, a carried card put back first: the terminal given back, the process ended', async () => {

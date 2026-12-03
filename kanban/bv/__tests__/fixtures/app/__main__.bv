@@ -15,9 +15,11 @@ use Process = "../../../system/process"
   return done: true
 }
 
-@run! = (command: Text, input: Text) -> {
-  c Integer = Process.run!(:command, :input)
-  return c
+@run! = (command: Text, input: Text) : (code: Integer, err: Text) -> {
+  :code, :err = Process.run!(:command, :input)
+  c Integer = code
+  e Text = err
+  return code: c, err: e
 }
 
 @args = {

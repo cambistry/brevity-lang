@@ -19,6 +19,8 @@ for (const d of [app, lists, tickets, claims]) mkdirSync(d, { recursive: true })
 cpSync(join(bv, '..', 'station.mjs'), join(root, 'kanban', 'station.mjs'));
 cpSync(bv, app, { recursive: true, filter: (src) => !/__tests__|\.opre-build/.test(src) });
 writeFileSync(join(root, 'kanban', 'columns'), 'inbox   Inbox\nactive  Active\ndone    Done\n');
+// .kanban as a worktree has it: the board starts only over one.
+writeFileSync(join(root, '.kanban', '.git'), 'gitdir: none\n');
 writeFileSync(join(lists, 'inbox'), 'alpha\nbeta\n');
 writeFileSync(join(tickets, 'alpha.md'), '# Alpha\n');
 writeFileSync(join(tickets, 'beta.md'), '# Beta\n');
@@ -28,10 +30,15 @@ writeFileSync(join(claims, 'beta'), 'station: Chriss-Mac-mini\nsince: 2026-12-01
 const NOW = Date.UTC(2026, 11, 2, 12, 0, 0);
 const timers = { setInterval, clearInterval, setTimeout, clearTimeout, now: () => NOW };
 const written = [];
-const stdin = Object.assign(new EventEmitter(), { setRawMode() {}, resume() {}, pause() {}, setEncoding() {} });
+const stdin = Object.assign(new EventEmitter(), { isTTY: true, setRawMode() {}, resume() {}, pause() {}, setEncoding() {} });
 const stdout = Object.assign(new EventEmitter(), { columns: 90, rows: 12, write: (s) => { written.push(s); return true; } });
 const proc = { env: { BREVITY_STATION: 'Christophers-MacBook-Pro-3' }, stdin, stdout, on() {}, exit() {} };
 const host = await start([appOf('kanban/bv', { root })], { process: proc, timers, spawn: () => ({ status: 0 }) });
+
+// The cursor's card as «…» and a carried one as […]: each style runs to the reset that doesn't
+// start it again (a claim's colours inside it reset and restart it).
+const span = (open, l, r) => (s) => s.replace(new RegExp(`${open}((?:[^\\x1b]|\\x1b\\[0m${open}|\\x1b\\[(?!0m)[0-9;]*m)*)\\x1b\\[0m`, 'g'), (_, inner) => `${l}${inner}${r}`);
+const marked = (s) => span('\\x1b\\[30;43m', '[', ']')(span('\\x1b\\[(?:1;)?7m', '«', '»')(s));
 
 // The screen after the next paint, its trailing spaces dropped.
 const screen = async () => {
@@ -39,7 +46,7 @@ const screen = async () => {
   await new Promise((r) => setTimeout(r, 30));
   const last = written.filter((w) => w.startsWith('\x1b[H')).pop() ?? '';
   written.length = 0;
-  return last.replace(/\x1b\[(?:1;)?7m([^\x1b]*)\x1b\[0m/g, '«$1»').replace(/\x1b\[30;43m([^\x1b]*)\x1b\[0m/g, '[$1]').replace(/\x1b\[[0-9;]*[A-Za-z]/g, '')
+  return marked(last).replace(/\x1b\[[0-9;]*[A-Za-z]/g, '')
     .split('\r\n').map((l) => l.trimEnd());
 };
 const key = async (k) => { stdin.emit('data', k); return screen(); };

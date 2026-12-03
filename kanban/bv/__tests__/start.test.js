@@ -1,0 +1,88 @@
+import { EventEmitter } from 'events';
+import { execFileSync } from 'child_process';
+import { cpSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'fs';
+import { tmpdir } from 'os';
+import { basename, dirname, join } from 'path';
+import { fileURLToPath } from 'url';
+import { appOf, start } from '../../../opre/host.mjs';
+
+// How the board starts (kanban/bv/__main__.bv): over a .kanban worktree and on a terminal, or it
+// says why not and ends 1; with `--watch`, its print again on each change. Each over a root of
+// its own: `link` makes .kanban a worktree's (a `.git` file in it), `repo` the root a checkout.
+const bv = join(dirname(fileURLToPath(import.meta.url)), '..');
+const roots = [];
+const rootWith = ({ link, repo }) => {
+  const root = mkdtempSync(join(tmpdir(), 'board-start-'));
+  roots.push(root);
+  const app = join(root, 'kanban', 'bv');
+  for (const d of [app, join(root, '.kanban', 'lists'), join(root, '.kanban', 'tickets')]) mkdirSync(d, { recursive: true });
+  cpSync(join(bv, '..', 'station.mjs'), join(root, 'kanban', 'station.mjs'));
+  cpSync(bv, app, { recursive: true, filter: (src) => !/__tests__|\.opre-build/.test(src) });
+  writeFileSync(join(root, 'kanban', 'columns'), 'inbox   Inbox\n');
+  writeFileSync(join(root, '.kanban', 'lists', 'inbox'), 'alpha\n');
+  writeFileSync(join(root, '.kanban', 'tickets', 'alpha.md'), '# Alpha\n');
+  if (link) writeFileSync(join(root, '.kanban', '.git'), 'gitdir: none\n');
+  if (repo) execFileSync('git', ['init', '-q'], { cwd: root });
+  return root;
+};
+
+// The app run over a root, on a terminal or not: what it writes, to each stream, and its exit.
+const run = (root, { tty = true, args = [] } = {}) => {
+  const seen = { out: '', err: '', exits: [] };
+  const stdin = Object.assign(new EventEmitter(), { isTTY: tty, setRawMode() {}, resume() {}, pause() {}, setEncoding() {} });
+  const proc = {
+    env: {},
+    stdin,
+    stdout: Object.assign(new EventEmitter(), { columns: 80, rows: 24, write: (s) => { seen.out += s; return true; } }),
+    stderr: { write: (s) => { seen.err += s; return true; } },
+    on() {},
+    exit: (code) => { seen.exits.push(code); },
+  };
+  return { seen, host: start([appOf('kanban/bv', { root })], { process: proc, args }) };
+};
+const SLOW = 30000;  // each case builds the app
+const until = async (check) => {
+  for (let i = 0; i < 150 && !check(); i++) await new Promise((r) => setTimeout(r, 20));
+};
+
+const hosts = [];
+afterAll(async () => {
+  for (const h of hosts) (await h).close();
+  for (const r of roots) rmSync(r, { recursive: true, force: true });
+});
+
+describe('the board starting', () => {
+  it('ends 1 with the setup to run when .kanban is no worktree', async () => {
+    const { seen, host } = run(rootWith({ link: false }));
+    hosts.push(host);
+    await until(() => seen.exits.length > 0);
+    expect(seen).toEqual({ out: '', err: 'board: no .kanban worktree. Set up with:\n  git fetch origin kanban\n  git worktree add .kanban kanban\n', exits: [1] });
+  }, SLOW);
+
+  it('ends 1 when stdin is no terminal, naming --print', async () => {
+    const { seen, host } = run(rootWith({ link: true }), { tty: false });
+    hosts.push(host);
+    await until(() => seen.exits.length > 0);
+    expect(seen).toEqual({ out: '', err: 'board: needs a terminal (or use --print [status...])\n', exits: [1] });
+  }, SLOW);
+
+  it('titles its tab with the checkout it is of', async () => {
+    const root = rootWith({ link: true, repo: true });
+    const { seen, host } = run(root);
+    hosts.push(host);
+    await until(() => seen.out.includes('Kanban'));
+    expect(seen.out).toContain(`Kanban — ${basename(root)}`);
+  }, SLOW);
+
+  it('--watch prints the board, then again as it changes, each print ending with a line "."', async () => {
+    const root = rootWith({ link: false });
+    const { seen, host } = run(root, { tty: false, args: ['--watch'] });
+    hosts.push(host);
+    await until(() => seen.out.endsWith('.\n'));
+    expect(seen.out).toBe('## Inbox (inbox, 1)\n- Alpha  [alpha]\n\n.\n');
+    writeFileSync(join(root, '.kanban', 'lists', 'inbox'), '');
+    await until(() => seen.out.split('.\n').length > 2);
+    expect(seen.out).toBe('## Inbox (inbox, 1)\n- Alpha  [alpha]\n\n.\n## Inbox (inbox, 0)\n\n## (unfiled) (1)\n- Alpha  [alpha]\n\n.\n');
+    expect(seen.exits).toEqual([]);
+  }, SLOW);
+});

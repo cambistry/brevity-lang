@@ -11,10 +11,30 @@ use Tickets = "/model/tickets"
 use Claims = "/model/claims"
 use Station = "/system/station"
 
+------------------------------------------------------------------------
+The board read now, as text.
+------------------------------------------------------------------------
 @text! = (only List[Text]) -> {
   ts List[Tickets::Ticket] = Tickets.read!
   cols List[Board::Column] = Board.arranged!
   cs List[Claims::Claim] = Claims.read!
+  t Text = render(only, ts, cols, cs)
+  return t
+}
+
+------------------------------------------------------------------------
+The same, as the models hold it now, reading nothing again: what a
+watch of them prints as they change.
+------------------------------------------------------------------------
+@text = (only List[Text]) -> {
+  ts List[Tickets::Ticket] = Tickets.all
+  cols List[Board::Column] = Board.columns
+  cs List[Claims::Claim] = Claims.all
+  t Text = render(only, ts, cols, cs)
+  return t
+}
+
+render = (only List[Text], ts List[Tickets::Ticket], cols List[Board::Column], cs List[Claims::Claim]) -> {
   claimed List[Text] = List.map(cs) (c Claims::Claim) -> {
     s = c.slug
     s

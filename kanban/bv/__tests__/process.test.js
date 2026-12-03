@@ -11,7 +11,7 @@ const said = [];
 const proc = { env: { HOME: '/home/ada' }, stdout: { write: (t) => { said.push(t); return true; } }, on: (signal, fn) => { handlers[signal] = fn; }, exit: (code) => { exits.push(code); } };
 // Commands run here go to a stand-in: it records each, and exits 0 but for `false`.
 const ran = [];
-const spawn = (command, opts) => { ran.push({ command, input: opts.input }); return { status: command === 'false' ? 1 : 0 }; };
+const spawn = (command, opts) => { ran.push({ command, input: opts.input }); return command === 'false' ? { status: 127, stderr: 'false: not found\n' } : { status: 0, stderr: '' }; };
 const host = await start([appOf('app', { root })], { process: proc, spawn, args: ['--print', 'inbox'] });
 const [app] = host.roots;
 
@@ -31,11 +31,11 @@ describe('process', () => {
       .toEqual({ id: '3', re: [expect.stringMatching(/^\d{4}-\d\d-\d\d$/)], ty: ['Text'], to: 'c' });
   });
 
-  it('run runs a command with its input on stdin, and replies its exit code', async () => {
+  it('run runs a command with its input on stdin, and replies its exit code and why it failed', async () => {
     expect(await host.send(app, { id: '5', op: [[{ command: 'pbcopy', input: 'A title' }], 'run!'], ty: [[{ command: 'Text', input: 'Text' }]], from: 'c' }))
-      .toEqual({ id: '5', re: [0n], ty: ['Integer'], to: 'c' });
+      .toEqual({ id: '5', re: [{ code: 0n, err: '' }], ty: [{ code: 'Integer', err: 'Text' }], to: 'c' });
     expect(await host.send(app, { id: '6', op: [[{ command: 'false', input: '' }], 'run!'], ty: [[{ command: 'Text', input: 'Text' }]], from: 'c' }))
-      .toEqual({ id: '6', re: [1n], ty: ['Integer'], to: 'c' });
+      .toEqual({ id: '6', re: [{ code: 127n, err: 'false: not found' }], ty: [{ code: 'Integer', err: 'Text' }], to: 'c' });
     expect(ran).toEqual([{ command: 'pbcopy', input: 'A title' }, { command: 'false', input: '' }]);
   });
 

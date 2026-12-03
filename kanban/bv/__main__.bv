@@ -17,6 +17,14 @@ use Faults = "/view/faults"
 use Clock = "/system/clock"
 use Terminal = "/system/terminal"
 use Process = "/system/process"
+use Git = "/system/git"
+use File, Dir
+
+------------------------------------------------------------------------
+.kanban's git: a folder in a clone, a file (its link) in a worktree.
+------------------------------------------------------------------------
+kanbanRepo = Dir("../../.kanban/.git/*")
+kanbanLink = File("../../.kanban/.git")
 
 ========================================================================
 State: the screen's size, the board as last read, the cursor, and what
@@ -322,7 +330,8 @@ scrollTop = (heights List[Integer], row Integer, saved Integer, space Integer) -
 
 ------------------------------------------------------------------------
 A column's body: its cards from the first shown, the cursor's reversed
-and the carried one marked, to the height.
+and the carried one marked, a claim's handle keeping its colour in
+either, to the height.
 ------------------------------------------------------------------------
 bodyOf = (cards List[Text], cw Integer, space Integer, top Integer, cursor Integer) -> {
   out *List[Text] = []
@@ -331,7 +340,9 @@ bodyOf = (cards List[Text], cw Integer, space Integer, top Integer, cursor Integ
     slug = List.at(cards, k)
     ls List[Text] = cardOf(slug, cw)
     plain List[Text] = claimStyled(slug, ls)
-    styled = if slug == grabbed { List.map(ls) (l Text) -> { "\u{1b}[30;43m#{l}\u{1b}[0m" } } else if k == cursor { List.map(ls) (l Text) -> { "\u{1b}[7m#{l}\u{1b}[0m" } } else { plain }
+    style = if slug == grabbed { "\u{1b}[30;43m" } else if k == cursor { "\u{1b}[7m" } else { "" }
+    \ The cursor's or the carried style, again after each reset a claim's styling makes.
+    styled = if style == "" { plain } else { List.map(plain) (l Text) -> { "#{style}#{Text.replace(l, "\u{1b}[0m", "\u{1b}[0m#{style}")}\u{1b}[0m" } }
     out <- List.concat(out, styled)
     k <- k + 1
   }
@@ -1102,9 +1113,16 @@ copy! = {
   s = selected
   if s != "" {
     title Text = titleOf(s)
-    code Integer = Process.run!(command: "pbcopy", input: title)
-    message <- if code == 0 { "title copied" } else { "copy: pbcopy exited #{code}" }
+    said Text = copied!(title)
+    message <- said
   }
+}
+copied! = (title Text) : Text -> {
+  :code, :err = Process.run!(command: "pbcopy", input: title)
+  c Integer = code
+  e Text = err
+  why = if e == "" { "pbcopy exited #{c}" } else { e }
+  if c == 0 { "title copied" } else { "copy: #{why}" }
 }
 
 ========================================================================
@@ -1322,7 +1340,41 @@ Takes the screen and keeps it painted: on a key, on a resize, on each
 change of the model.
 ------------------------------------------------------------------------
 start! = {
-  Terminal.enter(title: "Kanban")...
+  linked Boolean = gitted()
+  tty Boolean = Process.tty
+  problem = if not linked { "board: no .kanban worktree. Set up with:\n  git fetch origin kanban\n  git worktree add .kanban kanban\n" }
+    else if not tty { "board: needs a terminal (or use --print [status...])\n" }
+    else { "" }
+  if problem != "" { refuse!(problem) } else { begin!() }
+}
+gitted = () : Boolean -> {
+  ns List[Text] = kanbanRepo.names
+  if List.size(ns) > 0 { return true }
+  text, version = kanbanLink.read()
+  text != null
+}
+refuse! = (problem Text) -> {
+  Process.error(text: problem)...
+  Process.exit(code: 1)...
+}
+
+------------------------------------------------------------------------
+The tab's title: the board, and the checkout it's of (git's top level),
+or the board alone outside one.
+------------------------------------------------------------------------
+titled! = () : Text -> {
+  :code, :out, :err = Git.run!(dir: "../..", args: ["rev-parse", "--show-toplevel"])
+  c Integer = code
+  top Text = Text.trim(out)
+  if c == 0 and top != "" { "Kanban — #{List.last(Text.split(top, "/"))}" } else { "Kanban" }
+}
+
+------------------------------------------------------------------------
+The board on the terminal, kept current.
+------------------------------------------------------------------------
+begin! = {
+  title Text = titled!()
+  Terminal.enter(title: title)...
   thisStation = Station.name
   me <- thisStation
   staleHours = Process.env(name: "KANBAN_STALE_HOURS", fallback: "4")
@@ -1364,6 +1416,26 @@ start! = {
 `--print [status…]`: the board as text on stdout, all of it or the
 statuses named, and the end.
 ------------------------------------------------------------------------
+------------------------------------------------------------------------
+`--watch [status…]`: the board as `--print` writes it, then again each
+time it changes, each print ending with a line `.`. It only reads: no
+git, no writes.
+------------------------------------------------------------------------
+watched *List[Text] = []
+watchText *Text = ""
+watch! = (only List[Text]) -> {
+  watched <- only
+  show!()
+  sub Board.changes, (n Integer) -> { show!() }
+}
+show! = {
+  t Text = Print.text(watched)
+  if t != watchText {
+    watchText <- t
+    Process.write(text: "#{t}.\n")...
+  }
+}
+
 print! = (only List[Text]) -> {
   t = Print.text!(only)
   Process.write(text: t)...
@@ -1371,6 +1443,8 @@ print! = (only List[Text]) -> {
 }
 
 args = Process.args()
-printing = List.size(args) > 0 and List.first(args) == "--print"
-statuses = if printing { List.from(args, 1) } else { [] }
-if printing { print!(statuses) } else { start!() }
+mode = if List.size(args) > 0 { List.first(args) } else { "" }
+printing = mode == "--print"
+watching = mode == "--watch"
+statuses = if printing or watching { List.from(args, 1) } else { [] }
+if printing { print!(statuses) } else if watching { watch!(statuses) } else { start!() }

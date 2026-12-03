@@ -5,18 +5,22 @@
 //   use Process = "/system/process"
 //   home = Process.env(name: "HOME", fallback: "")
 //   Process.exit(code: 0)...
-//   code = Process.run!(command: "pbcopy", input: title)   // its exit code; -1 if it can't run
+//   :code, :err = Process.run!(command: "pbcopy", input: title)   // its exit code (-1 if it can't run), and why it failed: "" when it didn't
 //   as List[Text] = Process.args()            // the app's command-line arguments (opre run <app> …)
 //   Process.write(text: t)...                 // to stdout
+//   Process.error(text: t)...                 // to stderr
+//   ok Boolean = Process.tty                  // whether stdin is a terminal
 
 export const document = {
   public: {
     env: [{ args: [{ name: 'Text', fallback: 'Text' }], re: ['Text'], writes: false }],
     today: [{ re: ['Text'], writes: false }],
     'exit.': [{ args: [{ code: 'Integer' }], writes: true }],
-    'run!': [{ args: [{ command: 'Text', input: 'Text' }], re: ['Integer'], writes: true }],
+    'run!': [{ args: [{ command: 'Text', input: 'Text' }], re: [{ code: 'Integer', err: 'Text' }], writes: true }],
     args: [{ re: [['%t', 'List', ['Text']]], writes: false }],
     'write.': [{ args: [{ text: 'Text' }], writes: true }],
+    'error.': [{ args: [{ text: 'Text' }], writes: true }],
+    tty: [{ re: ['Boolean'], writes: false }],
   },
 };
 
@@ -51,10 +55,15 @@ function create(binding) {
     'exit.': (_msg, [{ code }]) => proc.exit(Number(code)),
     args: (msg) => reply(msg, [[...(binding.args ?? [])]], [['%t', 'List', ['Text']]]),
     'write.': (_msg, [{ text }]) => { proc.stdout.write(text); },
-    // A command run through the shell, the input on its stdin.
+    'error.': (_msg, [{ text }]) => { proc.stderr?.write(text); },
+    tty: (msg) => reply(msg, [proc.stdin?.isTTY === true], ['Boolean']),
+    // A command run through the shell, the input on its stdin: its exit code, and why it
+    // failed (the spawn's error, else what it said on stderr), "" when it didn't.
     'run!': (msg, [{ command, input }]) => {
       const r = binding.spawn(command, { input, shell: true, encoding: 'utf8' });
-      reply(msg, [BigInt(r.status ?? -1)], ['Integer']);
+      const code = r.status ?? -1;
+      const err = code === 0 ? '' : (r.error?.message ?? String(r.stderr ?? '').trim());
+      reply(msg, [{ code: BigInt(code), err }], [{ code: 'Integer', err: 'Text' }]);
     },
   };
   return {
