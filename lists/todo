@@ -1,5 +1,4 @@
 opre-caches-builds
-js-calls-a-local-function-directly
 bv-view-paints-from-an-index
 bv-tickets-reads-each-ticket-once
 bv-board-arranges-once-per-change
@@ -14,3 +13,4 @@ reading-an-actor-s-own-protected-and-private-entries
 investigate-use-from
 reactive-holes-in-text-literals
 a-loop-is-written-in-an-if-s-block
+js-calls-a-local-function-directly
