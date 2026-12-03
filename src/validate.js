@@ -1726,6 +1726,7 @@ function validateProgram(ast, options = {}) {
     markFieldTypes(ast);
     markCallResultTypes(ast);
   }
+  typeFileActorBindings(ast);
   checkDeclaredReturns(ast);
   checkFunctionTypeClauses(ast, actorByName);
   // A typed read of a type's value: the value, a presentation, or its first field.
@@ -1753,6 +1754,30 @@ function validateProgram(ast, options = {}) {
 // Whether any bind was typed.
 const INFERRED_BINDS = new Set(['FunctionCallExpr', 'DotCallExpr', 'DotAccessExpr', 'ListMethodExpr', 'TextMethodExpr',
   'BlobMethodExpr', 'GraphemeTextMethodExpr', 'ObjectMethodExpr', 'MathMethodExpr', 'SizeExpr', 'OverExpr', 'ReduceExpr', 'SortByExpr']);
+// A file binding given no type (\`el = <div>…</div>\`) whose value is an actor takes the actor's
+// type: Text and an address are both strings at run time, so its sends are tagged by it
+// (notes/opre-text-and-addresses-2026-11-27.md). A binding holding data stays as it is, read
+// from its value.
+function typeFileActorBindings(ast) {
+  for (const actor of ast.actors || []) {
+    const decls = new Map((actor.stateVarDecls || []).filter(d => d.typeUnknown && d.typeNameEnc === 'Anything').map(d => [d.name, d]));
+    if (!decls.size) continue;
+    const cells = new Map((actor.stateVarDecls || []).filter(d => d.typeNameEnc !== undefined && !decls.has(d.name)).map(d => [d.name, d.typeNameEnc]));
+    for (const s of actor.initBody || []) {
+      if (s?.type !== 'StateAssign' || !decls.has(s.name)) continue;
+      const t = inferType(s.value, cells);
+      // An actor: an instance of a class here, of one in a dependency (\`HTML:div\`), or a service.
+      const actor = isInstance(t) || (typeof t === 'string' && (t.includes(':')
+        ? ast.remoteClassNames?.has(t.split(':').pop())
+        : /^[./]/.test(t)));
+      if (!actor) continue;
+      const d = decls.get(s.name);
+      d.typeNameEnc = t;
+      delete d.typeUnknown;
+    }
+  }
+}
+
 // A value's type, not an actor's: a built-in, a declared type (\`:Column\`, \`./svc:Point\`), a
 // List, a shape, a union of them. A service's address (\`./svc\`) or a class is an actor's;
 // Anything, a List of anything, a function say nothing to decode by.

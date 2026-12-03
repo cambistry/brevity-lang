@@ -377,3 +377,25 @@ describe('a cell in the file\'s constructor block set from another actor\'s repl
     await expect(actor.sendAsync({ id: 'g', op: 'get', from: 'c' })).rejects.toThrow();
   });
 });
+
+// A binding given no type whose value is an actor is typed by it: sent where any value goes, it
+// carries the actor's type, not Text (notes/opre-text-and-addresses-2026-11-27.md).
+describe('an actor the file\'s block binds with no type', () => {
+  const script = `
+    use Log = "log" as { see. (Anything) => . }
+    C = *{ @hi = () -> "hi" }
+    c = C()
+    held = c
+    @go. = { Log.see(held)... }
+  `;
+
+  it('is sent as the actor', async () => {
+    await createActor(script, {
+      expects: [
+        { input: { id: 'g', op: 'go.', from: 'c' } },
+        { output: { id: '1', op: [['#<:~C:1>'], 'see.'], ty: [[':~C']], to: 'log', from: ':go.' } },
+      ],
+    });
+  });
+});
+

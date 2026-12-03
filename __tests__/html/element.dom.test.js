@@ -650,6 +650,29 @@ use :div, :p = HTML
   });
 });
 
+// A file binding typed by its value: an element it holds is sent as the element, not as Text.
+describe('HTML element runtime — an element a file binding holds', () => {
+  const html = `<html><head>
+    <script type="module" src="/src/codegen/browser/brevity.js"></script>
+    <script type="text/brevity" src="/held.bv"></script>
+    </head><body></body></html>`;
+
+  const heldSource = `use document
+use :div = HTML
+el = <div id="t">x</div>
+body = document.body()
+@go! = { body.append!(el) }
+`;
+
+  it('a function sends it to the body as the element', async () => {
+    const page = await loadPage(html, { sources: { '/held.bv': heldSource } });
+    const actor = await page.connectActor('/held');
+    await actor.sendAsync({ id: '1', op: 'go!' });
+    const bodyHtml = await page.evaluate(() => document.body.innerHTML);
+    expect(bodyHtml).toBe('<div id="t">x</div>');
+  });
+});
+
 describe('HTML element compile — settable-field discipline (`obj.f <- v`)', () => {
   it('div.inner_html <- "..." compiles — declared on ParentElement', () => {
     expect(() => compileWithHTML(`
