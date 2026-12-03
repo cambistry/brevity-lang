@@ -82,7 +82,8 @@ export async function land(slug, { message, test = 'npm run test', repo = git(pr
       const landed = path.join(wt, 'kanban', 'landed');
       const lines = fs.existsSync(landed) ? fs.readFileSync(landed, 'utf8').split('\n').filter(Boolean) : [];
       if (!lines.includes(slug)) fs.writeFileSync(landed, [...lines, slug].map(l => `${l}\n`).join(''));
-      git(wt, 'add', '-A', '--', '.', ':!node_modules', ':!rust/cache');
+      // node_modules and rust/cache are a worktree's links, ignored, so never added.
+      git(wt, 'add', '-A', '--', '.');
       git(wt, 'reset', '-q', '--soft', git(wt, 'merge-base', 'HEAD', 'main'));
       git(wt, 'commit', '-q', '-F', message);
       // 5. fast-forward main and push; refused, main goes back and the loop tries again.
