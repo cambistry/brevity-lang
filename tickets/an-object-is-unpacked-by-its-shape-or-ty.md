@@ -45,27 +45,14 @@ already calls a defect. The value-based exclusions (`__type`, an actor ref, a co
 Decimal, a packed Object) go: with a `ty`, its last entry says whether a named part is there; with
 a known shape, the shape does.
 
-## Blocked
+## Decision (2026-12-02, the user)
 
-Waits on a scope decision (asked 2026-12-02).
+"An op with args and no ty is malformed opre. Needs to be fixed from that end." Every op that
+carries args carries `ty`, on every target, including the messages a program sends itself (an
+own call's `#selfSend`, a view's, a peer's, a lambda's), and a reply carrying values carries `ty`
+for them. A receiver then unpacks by `ty` alone, and `pack`'s guesses go.
 
-**Done, on `t/an-object-is-unpacked-by-its-shape-or-ty` (WIP commit, green on js; erlang and rust
-green on the Object tests):** a received op's args are split by the message's `ty` on every target
-(JS `BvObject.byTy`, Erlang `bv_object_args`, Rust `BvObject::args`, which also splits by the
-function's shape when there's no `ty`: no named param, every value positional). A spread's reply
-packs its value first, and only a rest param is tagged with the arg list's `ty`. Both tests in
-`core_types/object_names.test.js` ("an Object, a positional value") pass on all three, including
-the Rust own-call case.
-
-**Not done: the guesses in `pack` are still there.** Removing them (tried on JS: 113 tests fail)
-breaks the in-process round trips that pack a value and read it back: an own call's or an
-instance's reply read with `BvObject.one(BvObject.pack(…))`, views, peers, lambdas. About 45 such
-sites in JS, as many in Erlang and Rust. Each needs the shape the compiler knows passed in.
-
-**The question:** land what's done now and move "the guesses go" into
-`known-object-shapes-compile-to-slots`, which removes those round trips altogether (a known shape
-held in slots, no container) — or finish it here, threading the shape through every site first.
-Leaning: land and move it, since the slots ticket rewrites the same sites.
-
-Next, on either answer: run the full suite on the branch; if landing, add the moved item to the
-slots ticket and land this one with the full suite.
+Done so far (branch `t/an-object-is-unpacked-by-its-shape-or-ty`): a received op's args are split
+by `ty` on every target (JS `BvObject.byTy`, Erlang `bv_object_args`, Rust `BvObject::args`).
+Next: tag every in-process send and reply, then remove the guesses from `pack` (the 113 JS tests
+that failed when they were removed are the map of the untagged sites).
