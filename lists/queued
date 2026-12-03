@@ -1,4 +1,3 @@
-fix-js-a-file-body-s-local-goes-out-untyped
 js-gives-null-for-an-if-nested-in-an-else-bound-as-a-value
 a-sub-handler-s-param-named-as-a-cell-reads-the-cell
 a-typed-field-of-a-typed-value-goes-on-the-wire-in-its-wire-form
