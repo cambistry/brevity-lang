@@ -742,6 +742,19 @@ function _bvAs(v0, d, name) {
 }`;
 
 export const OBJECT_PREAMBLE = `const BvObject = {
+  // An arg list split by its tags (notes/object-model-2026-12-02.md): the last value is the named
+  // part exactly when the tags end in named ones. An all-named call's tags may be that map alone.
+  byTy(payload, ty) {
+    const none = { positional: [], named: {}, positional_types: null, named_types: null };
+    if (!Array.isArray(payload)) return BvObject.pack(payload);
+    const isMap = (t) => t !== null && typeof t === 'object' && !Array.isArray(t);
+    if (isMap(ty)) return { ...none, named: payload[0] ?? {} };
+    if (!Array.isArray(ty)) return BvObject.pack(payload);
+    if (ty.length > 0 && isMap(ty[ty.length - 1]) && payload.length === ty.length) {
+      return { ...none, positional: payload.slice(0, -1), named: payload[payload.length - 1] ?? {} };
+    }
+    return { ...none, positional: payload };
+  },
   pack(payload) {
     if (payload == null) return { positional: [], named: {}, positional_types: null, named_types: null };
     if (Array.isArray(payload.positional) && 'named' in payload && 'positional_types' in payload) return payload;

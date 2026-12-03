@@ -1380,16 +1380,18 @@ function genErlExprDefault(ctx, p, typeEnv) {
 
 // `ctx` lets a default be an expression; `afterBind(p)` gives lines to run
 // once `p` is bound, before the params after it (a default may read it).
-function genParamDestructure(params, indent, { ctx = null, afterBind = null } = {}) {
+// `message`, the variable holding the message, when there is one: its `ty` splits the args.
+function genParamDestructure(params, indent, { ctx = null, afterBind = null, message = null } = {}) {
   const I = indent;
   const lines = [];
   const hasPositional = params.some(p => p.positional && !p.rest);
   const hasRest = params.some(p => p.rest);
+  const unpack = message ? `bv_object_args(Payload, ${message})` : 'bv_object_pack(Payload)';
 
   if (hasRest) {
-    lines.push(`${I}{Args_pos, Args_named} = bv_object_pack(Payload),`);
+    lines.push(`${I}{Args_pos, Args_named} = ${unpack},`);
   } else if (hasPositional) {
-    lines.push(`${I}{S_pos, S_named} = bv_object_pack(Payload),`);
+    lines.push(`${I}{S_pos, S_named} = ${unpack},`);
   }
 
   // An actor one of our classes built arrives from the wire as its address, which

@@ -192,6 +192,27 @@ impl BvObject {
         }
         out
     }
+    // An arg list split by its tags (notes/object-model-2026-12-02.md): the last value is the
+    // named part exactly when the tags end in named ones; an all-named call's tags may be that
+    // map alone. With no tags, by the function's shape: with no named param, every value is
+    // positional.
+    #[allow(dead_code)]
+    fn args(payload: &Value, ty: Option<&Value>, named: bool) -> Self {
+        let arr = match payload.as_array() { Some(a) => a, None => return BvObject::pack(payload) };
+        match ty {
+            Some(Value::Object(_)) => BvObject { positional: vec![], named: arr.first().and_then(|v| v.as_object()).cloned().unwrap_or_default() },
+            Some(Value::Array(ts)) => {
+                let ends_named = ts.last().map(|t| t.is_object()).unwrap_or(false);
+                if ends_named && arr.len() == ts.len() {
+                    BvObject { positional: arr[..arr.len() - 1].to_vec(), named: arr.last().and_then(|v| v.as_object()).cloned().unwrap_or_default() }
+                } else {
+                    BvObject { positional: arr.clone(), named: Map::new() }
+                }
+            }
+            _ if !named => BvObject { positional: arr.clone(), named: Map::new() },
+            _ => BvObject::pack(payload),
+        }
+    }
     fn pack(payload: &Value) -> Self {
         if payload.is_null() {
             return BvObject::empty();

@@ -768,7 +768,7 @@ function genPublicFnInner(ctx, fn, { skipTypeCheck = false, hasOverloads = false
   const classParams = params.filter(p => ctx.actorInfo?.has(classNameOf(p.typeEnc))).map(p => p.name);
   const sCtx = { restVars, refVars, childActorRefs, selfSpawnedRefs: new Set([...fileChildRefs(ctx), ...classParams]), ssaEnv: buildSSAEnv(body) };
 
-  const paramLines = genParamDestructure(params, I, { ctx });
+  const paramLines = genParamDestructure(params, I, { ctx, message: 'Message' });
   lines.push(...paramLines);
   const savedTypeEnv = ctx.currentTypeEnv;
   // Merge state var types so function-typed state vars are detected
@@ -822,7 +822,7 @@ function genPublicFnInner(ctx, fn, { skipTypeCheck = false, hasOverloads = false
         const rawSn = erlVarName(spreadField.name);
         replyExpr = `structure_splat({${rawSn}_pos, ${rawSn}_named})`;
       } else {
-        replyExpr = `structure_splat(${sn})`;
+        replyExpr = `structure_splat(bv_object_pack(${sn}))`;
       }
       tyExpr = genTyBody(ctx, reply.fields, typeEnv, replyCtx);
     } else {
@@ -878,7 +878,7 @@ function genPublicFnInner(ctx, fn, { skipTypeCheck = false, hasOverloads = false
     // A spread of the handler's own args (\`...args\`) is tagged as they came; any other Object
     // spread (a local's), by its values.
     const spread = reply.fields.find(f => f.spread);
-    const isSpread = spread && !spread.localObject && (params || []).some(p => p?.name === spread.name);
+    const isSpread = spread && !spread.localObject && (params || []).some(p => p?.name === spread.name && p.rest);
     if (spread && !isSpread && !tyExpr) {
       replyBlock = `${I}Re = ${replyExpr},\n${I}{ok, Re, bv_splat_ty_(Re)}`;
     } else if (isSpread) {
@@ -914,15 +914,13 @@ function genPublicFnInner(ctx, fn, { skipTypeCheck = false, hasOverloads = false
   if (arityCheck) {
     // For overloaded functions: hoist bv_object_pack before the condition,
     // remove it from param lines, and add arity check to condition
-    const bodyLines = lines.filter(l => !l.includes('bv_object_pack(Payload)'));
+    const bodyLines = lines.filter(l => !/bv_object_(args|pack)\(Payload/.test(l));
     const bodyBlock = bodyLines.length > 0 ? bodyLines.join('\n') + '\n' + replyBlock : replyBlock;
     const hasPositional = params.some(p => p.positional && !p.rest);
     const hasRest = params.some(p => p.rest);
     const structPackLine = hasRest
-      ? `${I}{Args_pos, Args_named} = bv_object_pack(Payload),`
-      : hasPositional
-        ? `${I}{S_pos, S_named} = bv_object_pack(Payload),`
-        : `${I}{S_pos, S_named} = bv_object_pack(Payload),`;
+      ? `${I}{Args_pos, Args_named} = bv_object_args(Payload, Message),`
+      : `${I}{S_pos, S_named} = bv_object_args(Payload, Message),`;
     const fullCondition = typeCheck ? `${arityCheck} andalso ${typeCheck}` : arityCheck;
     return `${structPackLine}\n${I}case ${fullCondition} of\n${I}    true ->\n${bodyBlock.split('\n').map(l => '        ' + l).join('\n')};\n${I}    false ->\n${I}        nomatch\n${I}end`;
   }
@@ -1067,7 +1065,7 @@ function genChildHandleOp(ctx, actor) {
     if (isPrivateOp(op)) clauses.push(`${prefix}_handle_op(${erlOp(op)}, _Message, _Payload, _Id, <<"__bv_wire">>) ->\n    {error, ${erlExKey(op)}}`);
     if (variants.length === 1) {
       const inner = genPublicFnInner(ctx, variants[0], { skipTypeCheck: true });
-      clauses.push(`${prefix}_handle_op(${erlOp(op)}, _Message, Payload, _Id, _From) ->\n${inner}`);
+      clauses.push(`${prefix}_handle_op(${erlOp(op)}, Message, Payload, _Id, _From) ->\n${inner}`);
       continue;
     }
     const names = variants.map((_, i) => `${prefix}_clause_${typedHelpers.length}_${i}`);

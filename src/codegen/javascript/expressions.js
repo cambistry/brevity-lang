@@ -1710,7 +1710,7 @@ export function genReBody(ctx, fields, typeEnv) {
   // Self-return: the bare local self address. The parent promotes it.
   if (fields[0].selfReturn) return '"#<:>"';
   const spread = fields.find(f => f.spread);
-  if (spread) return `BvObject.splat(${ssaResolve(ctx, spread.name)})`;
+  if (spread) return `BvObject.splat(BvObject.pack(${ssaResolve(ctx, spread.name)}))`;
   const pos = fields.filter(f => f.positional);
   const named = fields.filter(f => !f.positional);
   const isList = leadsWithList;
@@ -1729,7 +1729,7 @@ export function genReBody(ctx, fields, typeEnv) {
       return isType(t) ? `_bv_to_wire(${one})` : one;
     }
     if (isList(t)) return wireList(ctx, raw, t);
-    if (t === 'Object') return `BvObject.splat(${raw})`;
+    if (t === 'Object') return `BvObject.splat(BvObject.pack(${raw}))`;
     if (t === 'Decimal') {
       const base = f.expr && CALL_LIKE.has(f.expr.type) ? `BvObject.one(${raw}, ${JSON.stringify(name ?? 'value')})` : raw;
       return `(${base} instanceof BvDecimal ? ${base}.toNumber() : ${base})`;

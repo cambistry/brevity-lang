@@ -2173,17 +2173,21 @@ function positionalIndexes(params) {
 }
 
 // Params arrive from another actor, so a wrong value fails rather than defaulting.
-function genRustDestructure(params) {
+// `message`, the variable holding the message, when there is one: its `ty` splits the args.
+function genRustDestructure(params, { message = null } = {}) {
   G.strictConvert = true;
-  try { return genRustDestructureParams(params); } finally { G.strictConvert = false; }
+  try { return genRustDestructureParams(params, message); } finally { G.strictConvert = false; }
 }
 
-function genRustDestructureParams(params) {
+function genRustDestructureParams(params, message = null) {
   const lines = [];
   const hasPositional = params.some(p => p.positional && !p.rest);
 
   if (hasPositional) {
-    lines.push(`                let _s = BvObject::pack(&payload);`);
+    // Split by the message's tags, else by the params: with no named one, every value is positional.
+    const ty = message ? `${message}.get("ty").and_then(|t| t.get(0))` : 'None';
+    const named = params.some(p => !p.positional && !p.rest);
+    lines.push(`                let _s = BvObject::args(&payload, ${ty}, ${named});`);
   }
 
   const posAt = positionalIndexes(params);

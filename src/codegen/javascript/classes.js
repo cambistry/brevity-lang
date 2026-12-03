@@ -170,7 +170,7 @@ function genPublicFn(ctx, { name, params, body: rawBody, actorDef }, stateVarEnv
     if (spread) {
       // A spread of the handler's own args (\`...args\`): the args' ty, reshaped as
       // BvObject.splat reshapes the args: a named-only arg list \`[{k: t}]\` replies as \`{k: t}\`.
-      if (!spread.localObject && (params || []).some(p => p?.name === spread.name)) tyLine = `\n        _ty_re = _ty != null ? ((t) => (Array.isArray(t) && t.length === 1 && t[0] !== null && typeof t[0] === 'object' && !Array.isArray(t[0]) ? t[0] : t))(_ty[0]) : undefined;`;
+      if (!spread.localObject && (params || []).some(p => p?.name === spread.name && p.rest)) tyLine = `\n        _ty_re = _ty != null ? ((t) => (Array.isArray(t) && t.length === 1 && t[0] !== null && typeof t[0] === 'object' && !Array.isArray(t[0]) ? t[0] : t))(_ty[0]) : undefined;`;
       // A call's reply forwarded whole: tagged as the call's (src/call_types.js markForwardedReplies).
       else if (reply.forwardFields) tyLine = `\n        _ty_re = ${genTyBody(ctx, reply.forwardFields, typeEnv)};`;
       // Any other Object spread (a local's): tagged by its values, as they were made.
@@ -1053,7 +1053,7 @@ function genClass(ctx, actor, exportKw, remotes = null) {
 
   const hasLambdas = ctx.lambdaHandlers.length > 0;
   const objectLine = (usesObject || hasLambdas)
-    ? '\n    const _s = BvObject.pack(payload);'
+    ? "\n    const _s = 'ty' in message ? BvObject.byTy(payload, message['ty']?.[0]) : BvObject.pack(payload);"
     : '';
   const tyDecl = "\n    const _ty = message['ty'];";
   // Slice 12 inbound: when the message carries a parallel ty tag set, walk

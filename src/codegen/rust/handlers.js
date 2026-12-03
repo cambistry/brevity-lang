@@ -172,7 +172,7 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
   // subscribe registration is handled by the generic prologue in handle_op
   // (see genSubscribePrologue). No per-fn registration code here.
 
-  const destructure = genRustDestructure(params);
+  const destructure = genRustDestructure(params, { message: 'message' });
   if (destructure) lines.push(destructure);
 
   const savedSsaScope = G.ctx.ssaScope;
@@ -239,7 +239,7 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
       if (forwardTy) lines.push(`                ty_re = Some(${forwardTy});`);
       // A spread of the handler's own args (\`...args\`) is tagged as they came; any other Object
       // spread (a local's), by its values.
-      const ofArgs = !spreadField.localObject && (params || []).some(p => p?.name === spreadField.name);
+      const ofArgs = !spreadField.localObject && (params || []).some(p => p?.name === spreadField.name && p.rest);
       if (!ofArgs && !forwardTy) lines.push(`                ty_re = bv_splat_values_ty(re.as_ref().unwrap());`);
       // Passthrough ty from incoming message
       if (ofArgs) {
@@ -895,7 +895,7 @@ function genRustChildPublicFnCode(fn, eCtx, classTypes = new Map(), isPublic = f
     if (childTy) lines.push(`                ${tagWireReply(childTy)}`);
     const spreadField = reply.fields.find(f => f.spread);
     // A spread of the function's own args is tagged as they came; any other, by its values.
-    if (spreadField && !spreadField.localObject && (fn.params || []).some(p => p?.name === spreadField.name)) {
+    if (spreadField && !spreadField.localObject && (fn.params || []).some(p => p?.name === spreadField.name && p.rest)) {
       lines.push(`                if bv_from_wire_caller(from) { self.wire_tag = self.wire_msg.get("ty").and_then(|b| b.as_array()).and_then(|a| a.first()).map(BvObject::splat_ty); }`);
     } else if (spreadField && !childTy) {
       lines.push(`                if bv_from_wire_caller(from) { self.wire_tag = re.as_ref().and_then(bv_splat_values_ty); }`);

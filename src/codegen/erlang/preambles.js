@@ -809,6 +809,22 @@ bv_object_pack(L) when is_list(L) ->
 bv_object_pack(M) when is_map(M) -> {[], M};
 bv_object_pack(_) -> {[], #{}}.
 
+%% An arg list split by its tags (notes/object-model-2026-12-02.md): the last value is the named
+%% part exactly when the tags end in named ones. An all-named call's tags may be that map alone.
+bv_object_args(Payload, Message) when is_list(Payload), is_map(Message) ->
+    case maps:find(<<"ty">>, Message) of
+        {ok, [T | _]} when is_map(T) ->
+            {[], case Payload of [M | _] when is_map(M) -> M; _ -> #{} end};
+        {ok, [T | _]} when is_list(T), T =/= [] ->
+            case is_map(lists:last(T)) andalso length(Payload) =:= length(T) of
+                true -> {lists:droplast(Payload), lists:last(Payload)};
+                false -> {Payload, #{}}
+            end;
+        {ok, _} -> {Payload, #{}};
+        error -> bv_object_pack(Payload)
+    end;
+bv_object_args(Payload, _) -> bv_object_pack(Payload).
+
 %% Objects as one: their positionals in order, their named fields together. A name two of
 %% them give is an error.
 bv_object_merge(Parts) ->
