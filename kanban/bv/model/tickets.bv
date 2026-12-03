@@ -90,6 +90,14 @@ A ticket read from its file: its body's heading is its title.
 ticketFrom = (slug Text) -> {
   d TicketFile | null = tickets[fileOf(slug)]
   doc = d ?? TicketFile("")
+  t Ticket = ticketOf(slug, doc)
+  t
+}
+
+------------------------------------------------------------------------
+A ticket from its file's content, as read or as a change brought it.
+------------------------------------------------------------------------
+ticketOf = (slug Text, doc TicketFile) -> {
   b = TicketFile.body(doc)
   m TicketMeta = TicketFile.front_matter(doc)
   heading Text = headingOf(b)
@@ -295,11 +303,43 @@ with the reason, appended (notes/rejection-comments-2026-12-02.md).
 }
 
 ------------------------------------------------------------------------
-Kept current: the listing, and each ticket as it changes, on disk or
-through here.
+Kept current: as the listing changes, the tickets it names, each read
+once, the ones already held kept; as a ticket changes, on disk or
+through here, that one, from what the change brought.
 ------------------------------------------------------------------------
-sub tickets.names, (ns List[Text]) -> { reload!(ns) }
+sub tickets.names, (ns List[Text]) -> { relist!(ns) }
 sub tickets, (name Text, d TicketFile | null) -> {
-  ns List[Text] = tickets.names
-  reload!(ns)
+  slug = slugOf(name)
+  held List[Ticket] = all
+  all <- if d == null { List.filter(held) (t Ticket) -> { t.slug != slug } } else { changed(held, slug, d ?? TicketFile("")) }
+  @changes <- @changes + 1
+}
+
+------------------------------------------------------------------------
+The tickets a listing names, in its order: each one held already as it
+is, any other read from its file.
+------------------------------------------------------------------------
+relist! = (ns List[Text]) -> {
+  heldSlugs List[Text] = List.map(all) (t Ticket) -> { t.slug }
+  held List[Ticket] = all
+  out *List[Ticket] = []
+  k *Integer = 0
+  repeat while k < List.size(ns) {
+    slug = slugOf(List.at(ns, k))
+    i = List.index_of(heldSlugs, slug)
+    t Ticket = if i >= 0 { List.at(held, i) } else { ticketFrom(slug) }
+    out <- List.append(out, t)
+    k <- k + 1
+  }
+  all <- out
+  @changes <- @changes + 1
+}
+
+------------------------------------------------------------------------
+The tickets with one in place of its old self, or added at the end.
+------------------------------------------------------------------------
+changed = (held List[Ticket], slug Text, doc TicketFile) -> {
+  t Ticket = ticketOf(slug, doc)
+  slugs List[Text] = List.map(held) (x Ticket) -> { x.slug }
+  if List.contains(slugs, slug) { List.map(held) (x Ticket) -> { if x.slug == slug { t } else { x } } } else { List.append(held, t) }
 }

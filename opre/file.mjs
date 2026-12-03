@@ -69,11 +69,18 @@ export function createFiles({ post, appRootOf, onRead }) {
     return rep;
   }
 
+  // The file as it is: read again only when its stat says it changed (its size, its change
+  // time to the nanosecond, its inode), so a file read twice unchanged is read once.
   const current = (rep) => {
-    if (!existsSync(rep.abs)) return { text: null, version: null };
+    let st;
+    try { st = statSync(rep.abs, { bigint: true }); } catch { rep.seen = null; return { text: null, version: null }; }
+    const stamp = `${st.ino}:${st.size}:${st.mtimeNs}:${st.ctimeNs}`;
+    if (rep.seen?.stamp === stamp) return rep.seen.now;
     const bytes = readFileSync(rep.abs);
     onRead?.(rep.abs);
-    return { text: bytes.toString('utf8'), version: versionOf(bytes) };
+    const now = { text: bytes.toString('utf8'), version: versionOf(bytes) };
+    rep.seen = { stamp, now };
+    return now;
   };
 
   // Each watcher hears the file's text and version now, and again whenever it changes.

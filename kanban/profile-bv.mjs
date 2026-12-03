@@ -16,7 +16,7 @@
 // Its numbers are this machine's and this board's: compare runs, not boards. Run under the
 // same load to compare; the time to paint excludes the terminal's own drawing of the bytes.
 import { EventEmitter } from 'events';
-import { cpSync, existsSync, mkdtempSync, mkdirSync, rmSync } from 'fs';
+import { cpSync, existsSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'fs';
 import { spawn } from 'child_process';
 import { cpus, tmpdir } from 'os';
 import { dirname, join, relative } from 'path';
@@ -53,6 +53,9 @@ for (const f of ['station.mjs', 'columns']) cpSync(join(repo, 'kanban', f), join
 for (const d of ['lists', 'tickets', 'claims']) {
   if (existsSync(join(kanban, d))) cpSync(join(kanban, d), join(root, '.kanban', d), { recursive: true });
 }
+// A worktree's link, as .kanban has, which the board starts only over; no repository behind
+// it, so the sync does nothing.
+writeFileSync(join(root, '.kanban', '.git'), 'gitdir: none\n');
 
 // The load: processes of their own, so the board's CPU time stays its own.
 const busy = Array.from({ length: load }, () => spawn(process.execPath, ['-e', 'for (;;) {}'], { stdio: 'ignore' }));
@@ -89,7 +92,7 @@ const commonest = (cs) => [...cs].sort((a, b) => b[1] - a[1]).slice(0, 4);
 
 let paints = 0;
 let bytes = 0;
-const stdin = Object.assign(new EventEmitter(), { setRawMode() {}, resume() {}, pause() {}, setEncoding() {} });
+const stdin = Object.assign(new EventEmitter(), { isTTY: true, setRawMode() {}, resume() {}, pause() {}, setEncoding() {} });
 const write = (s) => {
   bytes += Buffer.byteLength(s);
   if (s.startsWith('\x1b[H')) paints++;

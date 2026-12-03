@@ -36,4 +36,15 @@ describe('opre trace', () => {
     ]);
     expect(reads).toEqual([configPath]);
   });
+
+  it('reads a file once while it doesn\'t change, and again when it does', async () => {
+    writeFileSync(configPath, '{"b":2}');
+    reads.length = 0;
+    expect(await host.send(app, { id: '1', op: 'text', from: 'c' })).toEqual({ id: '1', re: ['{"b":2}'], ty: ['Text'], to: 'c' });
+    expect(await host.send(app, { id: '2', op: 'text', from: 'c' })).toEqual({ id: '2', re: ['{"b":2}'], ty: ['Text'], to: 'c' });
+    expect(reads).toEqual([configPath]);
+    writeFileSync(configPath, '{"b":3}');
+    expect(await host.send(app, { id: '3', op: 'text', from: 'c' })).toEqual({ id: '3', re: ['{"b":3}'], ty: ['Text'], to: 'c' });
+    expect(reads).toEqual([configPath, configPath]);
+  });
 });
