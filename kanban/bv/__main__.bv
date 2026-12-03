@@ -83,6 +83,16 @@ claimLines *List[Text] = []
 me *Text = ""
 staleMinutes *Integer = 240
 grabFrom *Text = ""  \ The column a carried card was grabbed from.
+------------------------------------------------------------------------
+`j`: a column's key typed so far, and the cursor as it was before, to go
+back to.
+------------------------------------------------------------------------
+jumping *Boolean = false
+jumped *Text = ""
+jumpCol *Integer = 0
+jumpSeen *List[Text] = []
+jumpRows *List[Integer] = []
+jumpTops *List[Integer] = []
 filter *Text = ""  \ The filter: the words a card shown matches, and whether they're being typed.
 filtering *Boolean = false
 
@@ -444,14 +454,19 @@ keysLine = () -> {
     to = if picked == "" or List.size(board) == 0 { "" } else { "  → #{nameAt(col)}" }
     why = if message == "" { "" } else { "  (#{message})" }
     "#{fit("Move to: #{picked}█#{to}#{why}", Math.max(0, width - Text.size(hint)))}#{dim(fit(hint, Math.min(width, Text.size(hint))))}"
+  } else if jumping {
+    hint = "  enter/space stay  esc back"
+    to = if jumped == "" or List.size(board) == 0 { "" } else { "  → #{nameAt(col)}" }
+    why = if message == "" { "" } else { "  (#{message})" }
+    "#{fit("Jump to: #{jumped}█#{to}#{why}", Math.max(0, width - Text.size(hint)))}#{dim(fit(hint, Math.min(width, Text.size(hint))))}"
   } else if message != "" {
     fit(message, width)
   } else if grabbed != "" {
     dim(fit("arrows carry  enter/space drop  esc cancel", width))
   } else if filter != "" {
-    dim(fit("filter \"#{filter}\"  / change  esc clear  arrows move  space grab  enter view  d delete  q quit", width))
+    dim(fit("filter \"#{filter}\"  / change  esc clear  arrows move  space grab  enter view  e edit  d delete  q quit", width))
   } else {
-    dim(fit("arrows move  space grab  m move to  enter view  / filter  f #{if split { "full" } else { "split" }}  d delete  u release  c copy  e edit  n new  r reload  q quit", width))
+    dim(fit("arrows move  space grab  m move to  j jump to  enter view  / filter  f #{if split { "full" } else { "split" }}  e edit  d delete  u release  c copy  n new  r reload  q quit", width))
   }
 }
 
@@ -711,21 +726,76 @@ pickKey! = (k Text) -> {
 }
 
 ------------------------------------------------------------------------
-A carried card: the arrows and page keys, home and end carry it; space
-or enter drops it; esc puts it back.
+A carried card: the arrows and page keys, home and end (or `[` `]`)
+carry it, and `{` `}` to the leftmost and the rightmost column it can be
+filed in; space or enter drops it; esc puts it back; `j` takes it by a
+column's key, as `m` does; `q` puts it back and leaves.
 ------------------------------------------------------------------------
 carryKey! = (k Text) -> {
   page = Math.max(1, bodyHeight - 1)
+  total = List.size(board)
+  last = if slugAt(total - 1) == "(unfiled)" { total - 2 } else { total - 1 }
   if k == "space" or k == "enter" { drop!() }
-  else if k == "esc" or k == "ctrl-c" { cancel!() }
-  else if k == "left" or k == "h" { carryAcross!(0 - 1) }
-  else if k == "right" or k == "l" { carryAcross!(1) }
-  else if k == "up" or k == "k" { carryAlong!(0 - 1) }
-  else if k == "down" or k == "j" { carryAlong!(1) }
+  else if k == "esc" { cancel!() }
+  else if k == "q" or k == "ctrl-c" {
+    cancel!()
+    leave!()
+  }
+  else if k == "f" { split <- not split }
+  else if k == "j" {
+    picking <- true
+    picked <- ""
+  }
+  else if k == "left" { carryAcross!(0 - 1) }
+  else if k == "right" { carryAcross!(1) }
+  else if k == "{" and col != 0 { carryAcross!(0 - col) }
+  else if k == "}" and last >= 0 and col != last { carryAcross!(last - col) }
+  else if k == "up" { carryAlong!(0 - 1) }
+  else if k == "down" { carryAlong!(1) }
   else if k == "pgup" { carryAlong!(0 - page) }
   else if k == "pgdn" { carryAlong!(page) }
-  else if k == "home" or k == "g" { carryAlong!(0 - 1000000000) }
-  else if k == "end" or k == "G" { carryAlong!(1000000000) }
+  else if k == "home" or k == "[" { carryAlong!(0 - 1000000000) }
+  else if k == "end" or k == "]" { carryAlong!(1000000000) }
+}
+
+------------------------------------------------------------------------
+`j`: a key names a column, as for `m` (Carry.named), and the cursor goes
+to its first card; the same key again goes on to the next column with
+it. Enter or space stays there; esc goes back, and backspace too, to
+type again.
+------------------------------------------------------------------------
+jump! = {
+  jumping <- true
+  jumped <- ""
+  jumpCol <- col
+  jumpSeen <- seen
+  jumpRows <- rowsOf
+  jumpTops <- topsOf
+}
+jumpBack! = {
+  col <- jumpCol
+  seen <- jumpSeen
+  rowsOf <- jumpRows
+  topsOf <- jumpTops
+}
+jumpKey! = (k Text) -> {
+  if k == "enter" or k == "space" { jumping <- false }
+  else if k == "esc" or k == "ctrl-c" {
+    jumpBack!()
+    jumping <- false
+  }
+  else if k == "backspace" {
+    jumped <- ""
+    jumpBack!()
+  }
+  else if Text.size(k) == 1 and List.size(board) > 0 {
+    to Integer = Carry.named(board, k, jumped, col)
+    if to < 0 { message <- "no column's key is \"#{k}\"" } else {
+      jumped <- k
+      col <- to
+      remember!(slugAt(to), 0, 0)
+    }
+  }
 }
 
 ========================================================================
@@ -950,38 +1020,39 @@ Keys: in the peek, browsing, and which handles a key.
 
 ------------------------------------------------------------------------
 The peek: the arrows walk to the next card, past empty columns, the peek
-following; the page keys, home and end scroll it; enter or esc closes
-it; `q` leaves.
+following; the page keys, home and end (or `[` `]`) scroll it; enter
+or esc closes it; `q` leaves.
 ------------------------------------------------------------------------
 peekKey! = (k Text) -> {
   page = Math.max(1, height - 5)
   if k == "enter" or k == "esc" { peeking <- "" }
   else if k == "q" or k == "ctrl-c" { leave!() }
-  else if k == "up" or k == "k" {
+  else if k == "up" {
     along!(0 - 1)
     follow!()
   }
-  else if k == "down" or k == "j" {
+  else if k == "down" {
     along!(1)
     follow!()
   }
-  else if k == "left" or k == "h" {
+  else if k == "left" {
     acrossCards!(0 - 1)
     follow!()
   }
-  else if k == "right" or k == "l" {
+  else if k == "right" {
     acrossCards!(1)
     follow!()
   }
   else if k == "pgup" { peekTop <- Math.max(0, peekTop - page) }
   else if k == "pgdn" { peekTop <- peekTop + page }
-  else if k == "home" or k == "g" { peekTop <- 0 }
-  else if k == "end" or k == "G" { peekTop <- 1000000000 }
+  else if k == "home" or k == "[" { peekTop <- 0 }
+  else if k == "end" or k == "]" { peekTop <- 1000000000 }
 }
 
 ------------------------------------------------------------------------
-The arrows and `h j k l`, the page keys, home and end and `g` `G` move
-the cursor; space grabs; `m` moves a card by a column's key; `q` leaves.
+The arrows, the page keys, home and end (or `[` `]`) move the cursor, and
+`{` `}` to the leftmost and rightmost column; space grabs; `m` moves a
+card by a column's key, `j` jumps to a column by one; `q` leaves.
 ------------------------------------------------------------------------
 browseKey! = (k Text) -> {
   page = Math.max(1, bodyHeight - 1)
@@ -1023,19 +1094,22 @@ browseKey! = (k Text) -> {
     picking <- grabbed != ""
     picked <- ""
   }
-  if k == "left" or k == "h" { across!(0 - 1) }
-  if k == "right" or k == "l" { across!(1) }
-  if k == "up" or k == "k" { along!(0 - 1) }
-  if k == "down" or k == "j" { along!(1) }
+  if k == "j" { jump!() }
+  if k == "left" { across!(0 - 1) }
+  if k == "right" { across!(1) }
+  if k == "{" and col != 0 { across!(0 - col) }
+  if k == "}" and col != List.size(board) - 1 { across!(List.size(board) - 1 - col) }
+  if k == "up" { along!(0 - 1) }
+  if k == "down" { along!(1) }
   if k == "pgup" { along!(0 - page) }
   if k == "pgdn" { along!(page) }
-  if k == "home" or k == "g" { along!(0 - 1000000000) }
-  if k == "end" or k == "G" { along!(1000000000) }
+  if k == "home" or k == "[" { along!(0 - 1000000000) }
+  if k == "end" or k == "]" { along!(1000000000) }
 }
 
 key! = (k Text) -> {
   message <- ""
-  if prompting { promptKey!(k) } else if confirming != "" { confirmKey!(k) } else if peeking != "" { peekKey!(k) } else if filtering { filterKey!(k) } else if picking { pickKey!(k) } else if grabbed != "" { carryKey!(k) } else { browseKey!(k) }
+  if prompting { promptKey!(k) } else if confirming != "" { confirmKey!(k) } else if peeking != "" { peekKey!(k) } else if filtering { filterKey!(k) } else if jumping { jumpKey!(k) } else if picking { pickKey!(k) } else if grabbed != "" { carryKey!(k) } else { browseKey!(k) }
   paint!()
 }
 
