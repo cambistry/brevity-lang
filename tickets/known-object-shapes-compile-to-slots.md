@@ -81,3 +81,14 @@ Not done, each a contract or a representation rather than a call site:
   args in and plain values out is the direct entry of `own-function-calls-are-direct`.
 - A value of an anonymous shape held in a name (`p = (1, n: 2)`) is still a container on every
   target; slots there means splitting it into its values wherever it's used.
+
+## Blocked
+
+Waits on the user: land the call-site slots now, or hold them for the rest?
+- Leaning: land now. The entry contracts go to `own-function-calls-are-direct`. The anonymous
+  shapes held in names get a follow-up ticket (Inbox).
+- Or: do the anonymous shapes held in names here before landing.
+
+The work is committed on `t/known-object-shapes-compile-to-slots` (WIP), and the suite is green.
+Next, if it lands: file the follow-up, write the "Done when" exceptions into this ticket, then
+`node kanban/land.mjs known-object-shapes-compile-to-slots --message <file> --test "npm run test && npm run test:opre && npm run test:board"`.
