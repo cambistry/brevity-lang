@@ -29,16 +29,16 @@ import { compileActor, expectActorBehavior } from '../helpers.js';
 
 const WIDGET_FIELD = {
   types: {
-    ':Signal': [{ 'dismiss.': { '%fn': [{ writes: true }] }, code: 'Integer' }],
-    ':Panel': [{ 'onpress.': { '%fn': [{ args: [{ s: ':Signal' }], writes: true }] }, label: 'Text' }],
+    ':Signal': [{ 'dismiss.': ['%f', { writes: true }], code: 'Integer' }],
+    ':Panel': [{ 'onpress.': ['%f', { args: [{ s: ':Signal' }], writes: true }], label: 'Text' }],
   },
 };
 
 const WIDGET_METHOD = {
   public: {
-    'watch.': [{ args: [{ on: { '%fn': [{ args: [{ s: ':Signal' }], writes: true }] } }], writes: true }],
+    'watch.': [{ args: [{ on: ['%f', { args: [{ s: ':Signal' }], writes: true }] }], writes: true }],
   },
-  types: { ':Signal': [{ 'dismiss.': { '%fn': [{ writes: true }] }, code: 'Integer' }] },
+  types: { ':Signal': [{ 'dismiss.': ['%f', { writes: true }], code: 'Integer' }] },
 };
 
 // A Signal value as it arrives on the wire: its silent `dismiss` reference

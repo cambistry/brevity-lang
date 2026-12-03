@@ -12,6 +12,10 @@ not key position. `%t`, `%opt`, `%or` and `%fn` become arrays headed by a `%` st
 (`["%f", sig]`, `["%or", A, B]`, `["%opt", T]`, `["%t", name, entries]`), and an anonymous shape
 is its entry list, with no `Object` tag.
 
+**Superseded in part by `positional-type-fields-2026-11-26.md`:** `%names` (a declared type's
+positional field names) is gone: a typed value goes on the wire as a list, its positional fields
+by position.
+
 ## Decisions
 
 - **A service publishes a JSON document.** It is written for a consumer in any language: what

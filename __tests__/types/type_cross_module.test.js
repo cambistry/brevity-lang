@@ -41,7 +41,7 @@ describe('type cross-module reference — Foo::Bar', () => {
       @go = (p: Geom::Point | null) -> result: 1
     `);
     const fn = ast.actors[0].functions.find(f => f.name === '@go');
-    expect(fn.params[0].typeEnc).toEqual({ '%or': ['Geom:Point', null] });
+    expect(fn.params[0].typeEnc).toEqual(['%or', 'Geom:Point', null]);
   });
 
   it('parses Foo::Bar as a typed local declaration', () => {

@@ -259,12 +259,12 @@ describe('constructor delimited form — optional args — runtime', () => {
     `).interface.service).toEqual({
       ':Offset': {
         public: {
-          $new: [{ args: ['Integer', { b: { '%opt': 'Integer' } }], re: [':Offset'], writes: false }],
+          $new: [{ args: ['Integer', { b: ['%opt', 'Integer'] }], re: [':Offset'], writes: false }],
         },
         instance: {},
       },
       ':Below': {
-        public: { $new: [{ args: [{ '%opt': 'Integer' }], re: [':Below'], writes: false }] },
+        public: { $new: [{ args: [['%opt', 'Integer']], re: [':Below'], writes: false }] },
         instance: {},
       },
     });
@@ -410,12 +410,12 @@ describe('constructor delimited form — expression defaults', () => {
     `).interface.service).toEqual({
       ':A': { public: { $new: [{ re: [':A'], writes: false }] }, instance: {} },
       ':Sum': {
-        public: { $new: [{ args: ['Integer', { '%opt': 'Integer' }], re: [':Sum'], writes: false }] },
+        public: { $new: [{ args: ['Integer', ['%opt', 'Integer']], re: [':Sum'], writes: false }] },
         instance: {},
       },
       ':Sub': {
         extends: [':A'],
-        public: { $new: [{ args: [{ '%opt': 'Integer' }], re: [':Sub'], writes: false }] },
+        public: { $new: [{ args: [['%opt', 'Integer']], re: [':Sub'], writes: false }] },
         instance: {},
       },
     });

@@ -18,10 +18,10 @@ const WIDGET = {
   types: {
     ':Control': [
       {
-        'press.': { '%fn': [{ writes: true }] },
-        'release.': { '%fn': [{ writes: true }] },
-        'reset.': { '%fn': [{ writes: true }] },
-        label: { '%opt': 'Text' },
+        'press.': ['%f', { writes: true }],
+        'release.': ['%f', { writes: true }],
+        'reset.': ['%f', { writes: true }],
+        label: ['%opt', 'Text'],
       },
     ],
   },

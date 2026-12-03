@@ -12,7 +12,7 @@ describe('generated docs', () => {
         if b { return 1 }
         return "x"
       }
-    `).interface.service.public.f).toEqual([{ args: ['Boolean'], re: [{ '%or': ['Integer', 'Text'] }], writes: false }]);
+    `).interface.service.public.f).toEqual([{ args: ['Boolean'], re: [['%or', 'Integer', 'Text']], writes: false }]);
     expect(extract(`
       @f = (b Boolean) -> {
         if b { return 1 }
@@ -24,13 +24,13 @@ describe('generated docs', () => {
         if b { return n: 1 }
         return n: "x"
       }
-    `).interface.service.public.f).toEqual([{ args: ['Boolean'], re: [{ n: { '%or': ['Integer', 'Text'] } }], writes: false }]);
+    `).interface.service.public.f).toEqual([{ args: ['Boolean'], re: [{ n: ['%or', 'Integer', 'Text'] }], writes: false }]);
     expect(extract(`
       @f = (b Boolean) -> {
         if b { return 1, n: 2 }
         return "x", n: "y"
       }
-    `).interface.service.public.f).toEqual([{ args: ['Boolean'], re: [{ '%or': ['Integer', 'Text'] }, { n: { '%or': ['Integer', 'Text'] } }], writes: false }]);
+    `).interface.service.public.f).toEqual([{ args: ['Boolean'], re: [['%or', 'Integer', 'Text'], { n: ['%or', 'Integer', 'Text'] }], writes: false }]);
   });
 
   it('merges a union it finds, without repeating a member', () => {
@@ -39,7 +39,7 @@ describe('generated docs', () => {
         if b { return x }
         return 1
       }
-    `).interface.service.public.f).toEqual([{ args: ['Boolean', { '%or': ['Integer', 'Text'] }], re: [{ '%or': ['Integer', 'Text'] }], writes: false }]);
+    `).interface.service.public.f).toEqual([{ args: ['Boolean', ['%or', 'Integer', 'Text']], re: [['%or', 'Integer', 'Text']], writes: false }]);
   });
 
   it('alternates paths with different slots', () => {
@@ -48,13 +48,13 @@ describe('generated docs', () => {
         if b { return a: 1, c: 2 }
         return 3, n: "x"
       }
-    `).interface.service.public.f).toEqual([{ args: ['Boolean'], re: { '%or': [[{ a: 'Integer', c: 'Integer' }], ['Integer', { n: 'Text' }]] }, writes: false }]);
+    `).interface.service.public.f).toEqual([{ args: ['Boolean'], re: ['%or', [{ a: 'Integer', c: 'Integer' }], ['Integer', { n: 'Text' }]], writes: false }]);
     expect(extract(`
       @f = (b Boolean) -> {
         if b { return 1, 2 }
         return 3
       }
-    `).interface.service.public.f).toEqual([{ args: ['Boolean'], re: { '%or': [['Integer', 'Integer'], ['Integer']] }, writes: false }]);
+    `).interface.service.public.f).toEqual([{ args: ['Boolean'], re: ['%or', ['Integer', 'Integer'], 'Integer'], writes: false }]);
   });
 
   it('keeps self last', () => {
@@ -67,7 +67,7 @@ describe('generated docs', () => {
         return self
       }
     `).interface.service.public['f!'])
-      .toEqual([{ args: ['Boolean', 'Boolean'], re: { '%or': [[{ '%or': ['Integer', 'Text'] }], [':*']] }, writes: true }]);
+      .toEqual([{ args: ['Boolean', 'Boolean'], re: ['%or', ['%or', 'Integer', 'Text'], ':*'], writes: true }]);
     expect(extract(`
       @a *Integer = 0
       @f! = (b Boolean, c Boolean) -> {
@@ -77,7 +77,7 @@ describe('generated docs', () => {
         return 2
       }
     `).interface.service.public['f!'])
-      .toEqual([{ args: ['Boolean', 'Boolean'], re: { '%or': [[{ p: 'Integer' }], ['Integer'], [':*']] }, writes: true }]);
+      .toEqual([{ args: ['Boolean', 'Boolean'], re: ['%or', [{ p: 'Integer' }], 'Integer', ':*'], writes: true }]);
   });
 
   it('a path it can\'t infer widens to Anything, positionally', () => {
@@ -96,8 +96,8 @@ describe('generated docs', () => {
 describe('reading a doc', () => {
   it('states every shape', () => {
     const { f, g } = documentShape({ public: {
-      f: [{ re: { '%or': [['Integer'], [{ a: 'Text' }]] }, writes: false }],
-      g: [{ re: { '%or': [['Integer'], ['Text'], [':*']] }, writes: true }],
+      f: [{ re: ['%or', 'Integer', [{ a: 'Text' }]], writes: false }],
+      g: [{ re: ['%or', 'Integer', 'Text', ':*'], writes: true }],
     } });
     expect(f[0].returnAlternatives).toEqual([
       [expect.objectContaining({ typeEnc: 'Integer', positional: true })],
@@ -246,21 +246,21 @@ describe('a caller\'s annotation', () => {
         x Integer = Svc.f()
         return x
       }
-    `, { remotes: [{ path: './s', service: { public: { f: [{ re: [{ '%or': ['Integer', 'Text'] }], writes: false }] } } }] })).toThrow(/it can return Integer \| Text/);
+    `, { remotes: [{ path: './s', service: { public: { f: [{ re: [['%or', 'Integer', 'Text']], writes: false }] } } }] })).toThrow(/it can return Integer \| Text/);
     expect(() => compileSource(`
       use Svc = "./s"
       @g = {
         x Integer = Svc.f()
         return x
       }
-    `, { remotes: [{ path: './s', service: { public: { f: [{ re: { '%or': [['Integer'], ['Text']] }, writes: false }] } } }] })).toThrow(/it can return Integer \| Text/);
+    `, { remotes: [{ path: './s', service: { public: { f: [{ re: ['%or', 'Integer', 'Text'], writes: false }] } } }] })).toThrow(/it can return Integer \| Text/);
     expect(() => compileSource(`
       use Svc = "./s"
       @g = {
         x Integer | Text = Svc.f()
         return x
       }
-    `, { remotes: [{ path: './s', service: { public: { f: [{ re: { '%or': [['Integer'], ['Text']] }, writes: false }] } } }] })).not.toThrow();
+    `, { remotes: [{ path: './s', service: { public: { f: [{ re: ['%or', 'Integer', 'Text'], writes: false }] } } }] })).not.toThrow();
     expect(() => compileSource(`
       use Svc = "./s"
       @g = {
@@ -840,7 +840,7 @@ describe('at runtime', () => {
   it('a typed bind waits for a service\'s reply', async () => {
     const actor = await createActor(remote, { compileOptions: { remotes: [
       { path: './s', service: { public: { f: [{ re: ['Integer'], writes: false }] } } },
-      { path: './t', service: { public: { f: [{ re: { '%or': [['Integer'], ['Text']] }, writes: false }] } } },
+      { path: './t', service: { public: { f: [{ re: ['%or', 'Integer', 'Text'], writes: false }] } } },
     ] } });
     await expectActorBehavior(actor,
       { input: { id: 'x', op: 'go', from: 'c' } },
@@ -853,7 +853,7 @@ describe('at runtime', () => {
   it('a remote\'s shapes reach the caller', async () => {
     const actor = await createActor(remote, { compileOptions: { remotes: [
       { path: './s', service: { public: { f: [{ re: ['Integer'], writes: false }] } } },
-      { path: './t', service: { public: { f: [{ re: { '%or': [['Integer'], ['Text']] }, writes: false }] } } },
+      { path: './t', service: { public: { f: [{ re: ['%or', 'Integer', 'Text'], writes: false }] } } },
     ] } });
     await expectActorBehavior(actor,
       { input: { id: 'x', op: 'goUnion', from: 'c' } },

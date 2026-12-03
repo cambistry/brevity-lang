@@ -11,11 +11,14 @@
 //   [["Integer"], { "%t": "List" }]     a generic (genericOf): its parameters, then the
 //                                       entry naming it (named parameters in it); a nested
 //                                       list is "any number of"
-//   { "%opt": T }                       optional (optionalOf)
-//   { "%or": [A, B] }                   a union (unionOf); `null` is JSON null
-//   { "%fn": [signature] }              a function (fnOf): `args`, `re`, `writes`, as an op's
+//   ["%opt", T]                         optional (optionalOf)
+//   ["%or", A, B]                       a union (unionOf); `null` is JSON null
+//   ["%f", sig, …]                      a function (fnOf): its signatures, `args`, `re`,
+//                                       `writes`, each as an op's
 //   ":*"                                self's class: a reply that is the receiver itself
 //
+// A tagged form is an array headed by a `%` string (notes/opre-tagged-forms-2026-11-24.md):
+// no address starts with an unquoted `%`, so the head is never a type.
 // An entry list (params, a reply, a type's fields) is written as `ty` writes it:
 // positional entries are items, named entries sit in one object, after them.
 // An anonymous shape `(Text, n: Integer)` is an `Object` with those parameters.
@@ -43,10 +46,16 @@ const keyOf = (t) => JSON.stringify(t);
 // Self's class, `:*`: a reply that is the receiver itself.
 export const isSelf = (t) => t === ':*';
 
+// A tagged form: an array headed by its tag.
+const TAGS = new Set(['%or', '%opt', '%f']);
+export const isTagged = (t) => Array.isArray(t) && TAGS.has(t[0]);
+// A tagged form's operands, or an array's items.
+export const operands = (t) => (isTagged(t) ? t.slice(1) : t);
+
 // The addresses an encoding names (a generic's `%t` among them), as a Set.
 export const addressesIn = (t, out = new Set()) => {
   if (typeof t === 'string') out.add(t);
-  else if (Array.isArray(t)) t.forEach(x => addressesIn(x, out));
+  else if (Array.isArray(t)) operands(t).forEach(x => addressesIn(x, out));
   else if (t && typeof t === 'object') for (const v of Object.values(t)) addressesIn(v, out);
   return out;
 };
@@ -63,27 +72,38 @@ export const typeFields = (node, key, as = key) => {
   return {};
 };
 
-export const unionOf = (ms) => ({ '%or': ms });
-export const isUnion = (t) => !!t && typeof t === 'object' && !Array.isArray(t) && '%or' in t;
+export const unionOf = (ms) => ['%or', ...ms];
+export const isUnion = (t) => Array.isArray(t) && t[0] === '%or';
 // A union's members, or the type alone.
-export const members = (t) => (isUnion(t) ? t['%or'] : [t]);
-// A function's reply union as its signature writes it: a list headed by its tag.
-export const taggedUnionOf = (shapes) => ['%or', ...shapes];
+export const members = (t) => (isUnion(t) ? t.slice(1) : [t]);
+
+// ── Replies ───────────────────────────────────────────────────────────────────
+// A reply's union of shapes. A one-entry shape is its type alone, when the type can't be
+// read as a shape: a type string, null or a tagged form (`-> Integer | Text` is
+// `['%or', 'Integer', 'Text']`).
+const aloneable = (e) => e === null || typeof e === 'string' || isTagged(e);
+export const replyUnionOf = (shapes) => unionOf(shapes.map(s => (s.length === 1 && aloneable(s[0]) ? s[0] : s)));
+// A reply's shapes: a union's, each operand that isn't a shape read as a one-entry one;
+// else the reply, its one shape.
+export const replyShapes = (re) => (isUnion(re) ? members(re).map(m => (Array.isArray(m) && !isTagged(m) ? m : [m])) : [re]);
+
+// Whether `t` is an encoding: an address, null, a tagged form or a generic.
+export const isEncoding = (t) => t === null || typeof t === 'string' || isTagged(t) || genericName(t) !== null;
 
 // ── Optionals ─────────────────────────────────────────────────────────────────
-export const optionalOf = (t) => ({ '%opt': t });
-export const isOptional = (t) => !!t && typeof t === 'object' && !Array.isArray(t) && '%opt' in t;
+export const optionalOf = (t) => ['%opt', t];
+export const isOptional = (t) => Array.isArray(t) && t[0] === '%opt';
 // An optional's type, or the type alone.
-export const optionalType = (t) => (isOptional(t) ? t['%opt'] : t);
+export const optionalType = (t) => (isOptional(t) ? t[1] : t);
 
 // ── Forms and entries ─────────────────────────────────────────────────────────
-// An object that is one of the forms (a union, an optional, a function, a generic's
-// closing entry), not an entry list's named entries.
-export const isForm = (v) => !!v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).some(k => k.startsWith('%'));
+// One of the forms (a tagged form, or a generic's closing entry), not an entry list's
+// named entries.
+export const isForm = (v) => isTagged(v) || (!!v && typeof v === 'object' && !Array.isArray(v) && '%t' in v);
 // An entry list's named entries: an object that is no form.
 export const isNamedEntries = (v) => !!v && typeof v === 'object' && !Array.isArray(v) && !isForm(v);
 // An object's named entries, leaving out a form's own keys (a generic's name).
-export const namedEntriesOf = (v) => Object.fromEntries(Object.entries(v).filter(([k]) => !k.startsWith('%')));
+export const namedEntriesOf = (v) => Object.fromEntries(Object.entries(v).filter(([k]) => k !== '%t'));
 
 // ── Generics ──────────────────────────────────────────────────────────────────
 // A generic: its parameters, then the entry naming it, which holds its named parameters
@@ -113,10 +133,10 @@ export const listElement = (t) => {
 export const listOf = (element) => intern([[element ?? 'Anything'], { '%t': 'List' }]);
 
 // ── Functions ─────────────────────────────────────────────────────────────────
-export const fnOf = (signatures) => ({ '%fn': signatures });
-export const isFn = (t) => !!t && typeof t === 'object' && !Array.isArray(t) && '%fn' in t;
-export const fnSignatures = (t) => (isFn(t) ? t['%fn'] : null);
-export const fnSignature = (t) => (isFn(t) ? t['%fn'][0] : null);
+export const fnOf = (signatures) => ['%f', ...signatures];
+export const isFn = (t) => Array.isArray(t) && t[0] === '%f';
+export const fnSignatures = (t) => (isFn(t) ? t.slice(1) : null);
+export const fnSignature = (t) => (isFn(t) ? t[1] : null);
 // A function type's arrow: `->` reads, `=>` writes, `~>` makes no claim.
 export const fnArrow = (t) => {
   const sig = fnSignature(t);
@@ -129,11 +149,11 @@ export const fnReply = (t) => {
   const sig = fnSignature(t);
   if (!sig) return null;
   if (!sig.re) return 'silent';
-  if (Array.isArray(sig.re)) {
+  if (!isUnion(sig.re)) {
     if (sig.re.length === 1 && isSelf(sig.re[0])) return 'self';
     return sig.re.length ? 'value' : 'empty';
   }
-  return sig.re['%or'].some(shape => shape.length === 1 && isSelf(shape[0])) ? 'orSelf' : 'value';
+  return replyShapes(sig.re).some(shape => shape.length === 1 && isSelf(shape[0])) ? 'orSelf' : 'value';
 };
 
 // ── Addresses ─────────────────────────────────────────────────────────────────
@@ -163,7 +183,7 @@ export function withInstanceTypes(set, fn) {
 export const isInstance = (t) => typeof t === 'string' && INSTANCE_TYPES.has(t);
 
 // ── Text, for a message ───────────────────────────────────────────────────────
-const isEntries = (v) => v && typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).some(k => k.startsWith('%'));
+const isEntries = isNamedEntries;
 const showName = (a) => (ownNames(a) ? ownNames(a).join('::') : a);
 const showEntries = (list, nameOf = showName, opts = {}) => list.flatMap(e => (isEntries(e)
   ? Object.entries(e).map(([k, v]) => `${k}: ${show(v, nameOf, opts)}`)
@@ -173,7 +193,7 @@ const showElement = (p, nameOf, opts) => show(Array.isArray(p) ? p[0] : p, nameO
 // A function type's reply, as its signature writes it after the arrow.
 export const showReply = (sig, nameOf = showName, opts = {}) => {
   if (!sig.re) return '.';
-  const shapes = Array.isArray(sig.re) ? [sig.re] : sig.re['%or'];
+  const shapes = replyShapes(sig.re);
   const self = shapes.some(s => s.length === 1 && isSelf(s[0]));
   return [...shapes.filter(s => !(s.length === 1 && isSelf(s[0]))).map(s => `(${showEntries(s, nameOf, opts)})`), ...(self ? ['self'] : [])].join(' | ');
 };
@@ -183,6 +203,12 @@ export function show(t, nameOf = showName, opts = {}) {
   if (t === undefined) return 'Anything';
   if (t === null) return 'null';
   if (typeof t === 'string') return nameOf(t);
+  if (isUnion(t)) return members(t).map(m => show(m, nameOf, opts)).join(' | ');
+  if (isOptional(t)) return show(optionalType(t), nameOf, opts);
+  if (isFn(t)) {
+    const sig = fnSignature(t);
+    return `(${showEntries(sig.args || [], nameOf, opts)}) ${sig.re ? fnArrow(t) : '=>'} ${showReply(sig, nameOf, opts)}`;
+  }
   if (Array.isArray(t)) {
     const name = genericName(t);
     if (name === 'Object') {
@@ -191,12 +217,6 @@ export function show(t, nameOf = showName, opts = {}) {
     }
     if (opts.bareList && name === 'List' && listElement(t) === 'Anything') return nameOf(name);
     return `${nameOf(name)}[${showElement(t[0], nameOf, opts)}]`;
-  }
-  if (isUnion(t)) return t['%or'].map(m => show(m, nameOf, opts)).join(' | ');
-  if ('%opt' in t) return show(t['%opt'], nameOf, opts);
-  if (isFn(t)) {
-    const sig = fnSignature(t);
-    return `(${showEntries(sig.args || [], nameOf, opts)}) ${sig.re ? fnArrow(t) : '=>'} ${showReply(sig, nameOf, opts)}`;
   }
   throw new Error(`Unrecognized type: ${JSON.stringify(t)}`);
 }

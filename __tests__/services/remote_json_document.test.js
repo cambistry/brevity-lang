@@ -12,7 +12,7 @@ const remotes = [{ path: 'w', service: { public: {
   peek: [{ re: ['Integer'], writes: false }],
   pop: [{ re: ['Integer'], writes: true }],
   note: [{ args: ['Text'], writes: 'untracked' }],
-  scale: [{ args: ['Integer', { by: { '%opt': 'Integer' } }], re: [{ n: 'Integer' }], writes: false }],
+  scale: [{ args: ['Integer', { by: ['%opt', 'Integer'] }], re: [{ n: 'Integer' }], writes: false }],
 } } }];
 
 describe('a JSON document in remotes', () => {
@@ -53,6 +53,12 @@ describe('a JSON document in remotes', () => {
     expect(() => compileSource('use W = "w"\n@go = { (n: m Integer) = W.scale(2); return m }\n', { remotes })).not.toThrow();
     expect(() => compileSource('use W = "w"\n@go = { (n: m Integer) = W.scale("a"); return m }\n', { remotes }))
       .toThrow("'W.scale()' arguments don't match any signature: (Integer, by: Integer). positional arg 1: expected Integer, got Text");
+  });
+
+  it('a type that is no encoding is an error where the document is read', () => {
+    const doc = (sig) => [{ path: 'w', service: { public: { f: [sig] } } }];
+    expect(() => compileSource('use W = "w"\n@go = { x Integer = W.f(); return x }\n', { remotes: doc({ args: [{ k: { '%opt': 'Text' } }], re: ['Integer'], writes: false }) })).toThrow();
+    expect(() => compileSource('use W = "w"\n@go = { x Integer = W.f(); return x }\n', { remotes: doc({ re: { '%or': [['Integer'], ['Text']] }, writes: false }) })).toThrow();
   });
 });
 

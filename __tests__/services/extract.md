@@ -69,10 +69,10 @@ is:
 { "public": { "greet": [{ "args": [{ "name": "Text" }], "re": [{ "greeting": "Text" }], "writes": false }] } }
 ```
 
-An optional arg is `{ "%opt": T }`:
+An optional arg is `["%opt", T]`:
 
 ```json
-{ "args": [{ "name": "Text", "greeting": { "%opt": "Text" } }] }
+{ "args": [{ "name": "Text", "greeting": ["%opt", "Text"] }] }
 ```
 
 ## Extract vs Compile

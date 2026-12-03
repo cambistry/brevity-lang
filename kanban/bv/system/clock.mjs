@@ -20,7 +20,7 @@ const wire = walk((t) => t.replace(/\\/g, '\\\\').replace(/#</g, '\\#<'));
 
 export const document = {
   public: {
-    every: [{ args: [{ seconds: 'Integer', immediate: { '%opt': 'Boolean' } }], re: ['Text'], writes: false }],
+    every: [{ args: [{ seconds: 'Integer', immediate: ['%opt', 'Boolean'] }], re: ['Text'], writes: false }],
   },
 };
 

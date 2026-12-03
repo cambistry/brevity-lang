@@ -122,7 +122,7 @@ describe('T? — the same type as T | null', () => {
 
   it('in a positional and a named param, as the interface says', () => {
     const { interface: iface } = compileSource('@f = (t Text?, n: Integer?) -> 1\n');
-    expect(iface.service.public.f[0].args).toEqual([{ '%or': ['Text', null] }, { n: { '%or': ['Integer', null] } }]);
+    expect(iface.service.public.f[0].args).toEqual([['%or', 'Text', null], { n: ['%or', 'Integer', null] }]);
   });
 
   it('in a local and an optional field', () => {

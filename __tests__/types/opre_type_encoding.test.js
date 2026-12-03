@@ -47,8 +47,8 @@ describe('a generic is its parameters, then a %t entry', () => {
     expect(encodeTypeText('List[Text]', scope)).toEqual([['Text'], { '%t': 'List' }]);
     expect(encodeTypeText('List', scope)).toEqual([['Anything'], { '%t': 'List' }]);
     expect(encodeTypeText('List[List[Integer]]', scope)).toEqual([[[['Integer'], { '%t': 'List' }]], { '%t': 'List' }]);
-    expect(encodeTypeText('List[Integer | null]', scope)).toEqual([[{ '%or': ['Integer', null] }], { '%t': 'List' }]);
-    expect(encodeTypeText('List[Integer] | null', scope)).toEqual({ '%or': [[['Integer'], { '%t': 'List' }], null] });
+    expect(encodeTypeText('List[Integer | null]', scope)).toEqual([[['%or', 'Integer', null]], { '%t': 'List' }]);
+    expect(encodeTypeText('List[Integer] | null', scope)).toEqual(['%or', [['Integer'], { '%t': 'List' }], null]);
   });
 
   it('a container of one', () => {
@@ -66,42 +66,42 @@ describe('a generic is its parameters, then a %t entry', () => {
 
 describe('unions', () => {
   it('a union lists its members; null is JSON null', () => {
-    expect(encodeTypeText('Integer | Text', scope)).toEqual({ '%or': ['Integer', 'Text'] });
-    expect(encodeTypeText('Point | null', scope)).toEqual({ '%or': [':Point', null] });
-    expect(encodeTypeText('Integer | Text | null', scope)).toEqual({ '%or': ['Integer', 'Text', null] });
+    expect(encodeTypeText('Integer | Text', scope)).toEqual(['%or', 'Integer', 'Text']);
+    expect(encodeTypeText('Point | null', scope)).toEqual(['%or', ':Point', null]);
+    expect(encodeTypeText('Integer | Text | null', scope)).toEqual(['%or', 'Integer', 'Text', null]);
   });
 });
 
 describe('a function type is its signature', () => {
   it('the arrow says whether it writes', () => {
-    expect(encodeTypeText('(Integer) -> (Text)', scope)).toEqual({ '%fn': [{ args: ['Integer'], re: ['Text'], writes: false }] });
-    expect(encodeTypeText('(Integer) => (Text)', scope)).toEqual({ '%fn': [{ args: ['Integer'], re: ['Text'], writes: true }] });
-    expect(encodeTypeText('(Integer) ~> (Text)', scope)).toEqual({ '%fn': [{ args: ['Integer'], re: ['Text'] }] });
+    expect(encodeTypeText('(Integer) -> (Text)', scope)).toEqual(['%f', { args: ['Integer'], re: ['Text'], writes: false }]);
+    expect(encodeTypeText('(Integer) => (Text)', scope)).toEqual(['%f', { args: ['Integer'], re: ['Text'], writes: true }]);
+    expect(encodeTypeText('(Integer) ~> (Text)', scope)).toEqual(['%f', { args: ['Integer'], re: ['Text'] }]);
   });
 
   it('args and re are entry lists', () => {
-    expect(encodeTypeText('(Integer, k: Text) -> (n: Integer, Text)', scope)).toEqual({ '%fn': [{ args: ['Integer', { k: 'Text' }], re: ['Text', { n: 'Integer' }], writes: false }] });
+    expect(encodeTypeText('(Integer, k: Text) -> (n: Integer, Text)', scope)).toEqual(['%f', { args: ['Integer', { k: 'Text' }], re: ['Text', { n: 'Integer' }], writes: false }]);
   });
 
   it('no args, and a reply carrying nothing', () => {
-    expect(encodeTypeText('() -> ()', scope)).toEqual({ '%fn': [{ re: [], writes: false }] });
+    expect(encodeTypeText('() -> ()', scope)).toEqual(['%f', { re: [], writes: false }]);
   });
 
   it('a silent function never replies', () => {
-    expect(encodeTypeText('(Text) => .', scope)).toEqual({ '%fn': [{ args: ['Text'], writes: true }] });
+    expect(encodeTypeText('(Text) => .', scope)).toEqual(['%f', { args: ['Text'], writes: true }]);
   });
 
   it('a reply that is the receiver', () => {
-    expect(encodeTypeText('() => self', scope)).toEqual({ '%fn': [{ re: [':*'], writes: true }] });
+    expect(encodeTypeText('() => self', scope)).toEqual(['%f', { re: [':*'], writes: true }]);
   });
 
   it('a reply that depends on the path', () => {
-    expect(encodeTypeText('(Integer) -> (Integer) | (Text)', scope)).toEqual({ '%fn': [{ args: ['Integer'], re: { '%or': [['Integer'], ['Text']] }, writes: false }] });
-    expect(encodeTypeText('() => (Integer) | self', scope)).toEqual({ '%fn': [{ re: { '%or': [['Integer'], [':*']] }, writes: true }] });
+    expect(encodeTypeText('(Integer) -> (Integer) | (Text)', scope)).toEqual(['%f', { args: ['Integer'], re: ['%or', 'Integer', 'Text'], writes: false }]);
+    expect(encodeTypeText('() => (Integer) | self', scope)).toEqual(['%f', { re: ['%or', 'Integer', ':*'], writes: true }]);
   });
 
   it('a function of a function', () => {
-    expect(encodeTypeText('(on: (s: Point) => .) => .', scope)).toEqual({ '%fn': [{ args: [{ on: { '%fn': [{ args: [{ s: ':Point' }], writes: true }] } }], writes: true }] });
+    expect(encodeTypeText('(on: (s: Point) => .) => .', scope)).toEqual(['%f', { args: [{ on: ['%f', { args: [{ s: ':Point' }], writes: true }] }], writes: true }]);
   });
 });
 
@@ -132,17 +132,17 @@ describe('entry lists', () => {
     expect(encodeEntries([
       { name: null, type: parseTypeTree('Boolean'), optional: true },
       { name: 'opts', type: parseTypeTree('List[Text]'), optional: true },
-    ], scope)).toEqual([{ '%opt': 'Boolean' }, { opts: { '%opt': [['Text'], { '%t': 'List' }] } }]);
+    ], scope)).toEqual([['%opt', 'Boolean'], { opts: ['%opt', [['Text'], { '%t': 'List' }]] }]);
   });
 
   it('params: positional by position, named by key, defaults optional', () => {
-    expect(encodeParams(parseTypeTree('*(a Integer, b: Text, c: Boolean = true) -> {}').params, scope)).toEqual(['Integer', { b: 'Text', c: { '%opt': 'Boolean' } }]);
+    expect(encodeParams(parseTypeTree('*(a Integer, b: Text, c: Boolean = true) -> {}').params, scope)).toEqual(['Integer', { b: 'Text', c: ['%opt', 'Boolean'] }]);
   });
 
   it('function-typed params', () => {
     expect(encodeParams(parseTypeTree('*(f (Integer) -> (Text), on: (Point) => .) -> {}').params, scope)).toEqual([
-      { '%fn': [{ args: ['Integer'], re: ['Text'], writes: false }] },
-      { on: { '%fn': [{ args: [':Point'], writes: true }] } },
+      ['%f', { args: ['Integer'], re: ['Text'], writes: false }],
+      { on: ['%f', { args: [':Point'], writes: true }] },
     ]);
   });
 

@@ -493,7 +493,7 @@ describe('file-level params — function-typed', () => {
       @go. = { cb(s: 1) }
     `);
     expect(ast.dependencies).toEqual([
-      { type: 'FileParam', name: 'cb', paramTypeEnc: { '%fn': [{ args: [{ s: 'Integer' }], writes: true }] }, positional: false },
+      { type: 'FileParam', name: 'cb', paramTypeEnc: ['%f', { args: [{ s: 'Integer' }], writes: true }], positional: false },
     ]);
   });
 
@@ -505,7 +505,7 @@ describe('file-level params — function-typed', () => {
       @go. = { cb(s: 1) }
     `);
     expect(ast.dependencies).toEqual([
-      { type: 'FileParam', name: 'cb', paramTypeEnc: { '%fn': [{ args: [{ s: 'Integer' }], writes: true }] }, positional: true },
+      { type: 'FileParam', name: 'cb', paramTypeEnc: ['%f', { args: [{ s: 'Integer' }], writes: true }], positional: true },
     ]);
   });
 });

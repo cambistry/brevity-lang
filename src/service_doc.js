@@ -8,7 +8,7 @@
 // encoded by src/opre_types.js.
 
 import { cellNode, typeScope, SELF } from './opre_types.js';
-import { intern, translate, isInterned, fnReply, unionOf, members, optionalOf, isOptional, optionalType, isNamedEntries } from './type_enc.js';
+import { intern, translate, isInterned, fnReply, replyUnionOf, replyShapes, isEncoding, optionalOf, isOptional, optionalType, isNamedEntries } from './type_enc.js';
 import { _opre_quote as quote } from './codegen/opre_tokens.js';
 import { wireLabel } from './codegen/wire_labels.js';
 
@@ -45,7 +45,7 @@ function signature(s, scope, { untracked = false } = {}) {
   if (s.params?.length) sig.args = entries(s.params);
   if (s.returnAlternatives?.length || (s.returnsSelf && s.returns)) {
     const shapes = (s.returnAlternatives ?? [s.returns]).map(r => entries(r));
-    sig.re = unionOf([...shapes, ...(s.returnsSelf ? [[SELF]] : [])]);
+    sig.re = replyUnionOf([...shapes, ...(s.returnsSelf ? [[SELF]] : [])]);
   } else if (s.returnsSelf) sig.re = [SELF];
   else if (!s.noReply) sig.re = s.returns ? entries(s.returns) : [];
   const writes = s.effect === undefined ? false : WRITES[s.effect];
@@ -274,8 +274,10 @@ function decodeEntries(list) {
   const one = (name, t) => {
     const optional = isOptional(t);
     const bare = optionalType(t);
+    if (!isEncoding(bare)) throw new Error(`${JSON.stringify(bare)} is not a type`);
     fields.push({ name, typeEnc: intern(bare), positional: name === null, ...(optional && { optional: true }) });
   };
+  if (!Array.isArray(list)) throw new Error(`${JSON.stringify(list)} is not an entry list`);
   for (const e of list) {
     if (isNamedEntries(e)) for (const [k, v] of Object.entries(e)) one(k, v);
     else one(null, e);
@@ -293,7 +295,7 @@ function decodeSignature(sig) {
     if (sig.writes !== true && sig.writes !== 'untracked') throw new Error(`A signature with no 're' never replies, so it has nothing to read: its 'writes' is true, not ${JSON.stringify(sig.writes)}`);
     return { ...out, noReply: true, silent: true };
   }
-  const shapes = members(sig.re);
+  const shapes = replyShapes(sig.re);
   const values = shapes.filter(s => !isSelf(s)).map(decodeEntries);
   if (shapes.some(isSelf)) out.returnsSelf = true;
   if (values.length) out.returns = values.length === 1 && !values[0].length && !out.returnsSelf ? null : values[0];

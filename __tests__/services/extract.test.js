@@ -247,7 +247,7 @@ describe('extract + compile — optional args round-trip', () => {
     `);
 
     // `greeting` is optional
-    expect(ifaceA.service.public.greet).toEqual([{ args: [{ name: 'Text', greeting: { '%opt': 'Text' } }], re: [{ result: 'Text' }], writes: false }]);
+    expect(ifaceA.service.public.greet).toEqual([{ args: [{ name: 'Text', greeting: ['%opt', 'Text'] }], re: [{ result: 'Text' }], writes: false }]);
 
     const { ast } = extract(`
       use Greeter
@@ -291,7 +291,7 @@ describe('extract + compile — optional args round-trip', () => {
       }
     `);
 
-    expect(ifaceA.service[':Counter'].public.$new).toEqual([{ args: [{ '%opt': 'Integer' }], re: [':Counter'], writes: false }]);
+    expect(ifaceA.service[':Counter'].public.$new).toEqual([{ args: [['%opt', 'Integer']], re: [':Counter'], writes: false }]);
   });
 });
 

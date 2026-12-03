@@ -9,7 +9,7 @@
 //     `Svc::Point`. Without a document there is nothing to reach it through.
 
 import { declaredTypeNames } from './names.js';
-import { closingName, entryValues } from './type_enc.js';
+import { closingName, entryValues, operands } from './type_enc.js';
 import { _opre_quote as quote, _opre_split as split } from './codegen/opre_tokens.js';
 
 // Keys whose encoding (`<key>Enc`) is a type.
@@ -88,7 +88,7 @@ export function resolveTypeNames(program, remotesParsed = {}) {
   const checkEnc = (t, own) => {
     if (typeof t === 'string') { if (t !== ':*') checkAddress(t, own); return; }
     if (!t || typeof t !== 'object') return;
-    if (Array.isArray(t)) { t.forEach(x => checkEnc(x, own)); return; }
+    if (Array.isArray(t)) { operands(t).forEach(x => checkEnc(x, own)); return; }
     const name = closingName(t);
     if (name !== undefined) checkAddress(name, own);
     for (const v of entryValues(t)) checkEnc(v, own);

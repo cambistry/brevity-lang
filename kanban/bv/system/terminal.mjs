@@ -25,7 +25,7 @@ export const document = {
     'paint.': [{ args: [{ lines: [['Text'], { '%t': 'List' }] }], writes: true }],
     key: [{ re: ['Text'], writes: false }],
     size: [{ re: [{ columns: 'Integer', rows: 'Integer' }], writes: false }],
-    'hand!': [{ args: [{ command: 'Text', dir: { '%opt': 'Text' } }], re: ['Integer'], writes: true }],
+    'hand!': [{ args: [{ command: 'Text', dir: ['%opt', 'Text'] }], re: ['Integer'], writes: true }],
   },
 };
 

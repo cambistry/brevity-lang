@@ -7,7 +7,7 @@
 // is a type that encodes.
 
 import { renderType } from './type_tree.js';
-import { unionOf, optionalOf, fnOf, genericOf } from './type_enc.js';
+import { unionOf, replyUnionOf, optionalOf, fnOf, genericOf } from './type_enc.js';
 import { _opre_quote as quote } from './codegen/opre_tokens.js';
 
 // A self-return's type: self's class, `:*`, as on the wire (notes/class-of-and-self-return-2026-11-23.md).
@@ -139,7 +139,7 @@ function fnSignature(node, scope) {
   if (node.returnsSelf) sig.re = [SELF];
   else if (!node.silent) {
     const shapes = (node.alternatives ?? [node.outputs]).map(side);
-    sig.re = shapes.length > 1 || node.orSelf ? unionOf([...shapes, ...(node.orSelf ? [[SELF]] : [])]) : shapes[0];
+    sig.re = shapes.length > 1 || node.orSelf ? replyUnionOf([...shapes, ...(node.orSelf ? [[SELF]] : [])]) : shapes[0];
   }
   return setWrites(sig, node.arrow);
 }

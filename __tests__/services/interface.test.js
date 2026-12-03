@@ -240,7 +240,7 @@ describe('service interface — optional args', () => {
       end@add
     `);
     expect(iface.service).toEqual({
-      public: { add: [{ args: ['Integer', { '%opt': 'Integer' }], re: ['Integer'], writes: false }] },
+      public: { add: [{ args: ['Integer', ['%opt', 'Integer']], re: ['Integer'], writes: false }] },
     });
   });
 
@@ -257,7 +257,7 @@ describe('service interface — optional args', () => {
       public: {
         greet: [
           {
-            args: [{ name: 'Text', greeting: { '%opt': 'Text' } }],
+            args: [{ name: 'Text', greeting: ['%opt', 'Text'] }],
             re: [{ result: 'Text' }],
             writes: false,
           },
@@ -274,7 +274,7 @@ describe('service interface — optional args', () => {
         return retries
       end@ping
     `);
-    expect(iface.service).toEqual({ public: { ping: [{ args: [{ '%opt': 'Integer' }], re: ['Integer'], writes: false }] } });
+    expect(iface.service).toEqual({ public: { ping: [{ args: [['%opt', 'Integer']], re: ['Integer'], writes: false }] } });
   });
 
   it('mixed required and optional', () => {
@@ -291,7 +291,7 @@ describe('service interface — optional args', () => {
       public: {
         search: [
           {
-            args: [{ query: 'Text', limit: { '%opt': 'Integer' }, offset: { '%opt': 'Integer' } }],
+            args: [{ query: 'Text', limit: ['%opt', 'Integer'], offset: ['%opt', 'Integer'] }],
             re: [{ result: 'Text' }],
             writes: false,
           },
@@ -310,7 +310,7 @@ describe('service interface — optional args', () => {
       end@compute
     `);
     expect(iface.service).toEqual({
-      public: { compute: [{ args: ['Integer', { '%opt': 'Integer' }], re: ['Integer'], writes: false }] },
+      public: { compute: [{ args: ['Integer', ['%opt', 'Integer']], re: ['Integer'], writes: false }] },
     });
   });
 
@@ -319,7 +319,7 @@ describe('service interface — optional args', () => {
       @double = (n Integer, factor Integer = 2) -> (n * factor)
     `);
     expect(iface.service).toEqual({
-      public: { double: [{ args: ['Integer', { '%opt': 'Integer' }], re: ['Integer'], writes: false }] },
+      public: { double: [{ args: ['Integer', ['%opt', 'Integer']], re: ['Integer'], writes: false }] },
     });
   });
 
@@ -328,7 +328,7 @@ describe('service interface — optional args', () => {
       @notify. = (msg: Text, urgent: Boolean = false) -> {}
     `);
     expect(iface.service).toEqual({
-      public: { 'notify.': [{ args: [{ msg: 'Text', urgent: { '%opt': 'Boolean' } }], writes: true }] },
+      public: { 'notify.': [{ args: [{ msg: 'Text', urgent: ['%opt', 'Boolean'] }], writes: true }] },
     });
   });
 
@@ -343,7 +343,7 @@ describe('service interface — optional args', () => {
           fetch: [
             { args: [{ url: 'Text' }], re: [{ response: 'Text' }], writes: false },
             {
-              args: [{ url: 'Text', timeout: { '%opt': 'Integer' } }],
+              args: [{ url: 'Text', timeout: ['%opt', 'Integer'] }],
               re: [{ response: 'Text' }],
               writes: false,
             },
@@ -539,7 +539,7 @@ describe('service interface — imported type address resolution', () => {
     `);
     expect(iface.service).toEqual({
       public: {
-        find: [{ args: [{ key: 'Text' }], re: [{ '%or': ['/models/item', null] }], writes: false }],
+        find: [{ args: [{ key: 'Text' }], re: [['%or', '/models/item', null]], writes: false }],
       },
     });
   });
@@ -707,8 +707,8 @@ describe('service interface — general unions', () => {
       public: {
         echo: [
           {
-            args: [{ '%or': ['Integer', 'Text'] }],
-            re: [{ result: { '%or': ['Integer', 'Text'] } }],
+            args: [['%or', 'Integer', 'Text']],
+            re: [{ result: ['%or', 'Integer', 'Text'] }],
             writes: false,
           },
         ],
@@ -728,8 +728,8 @@ describe('service interface — general unions', () => {
       public: {
         echo: [
           {
-            args: [{ x: { '%or': ['Integer', 'Text'] } }],
-            re: [{ result: { '%or': ['Integer', 'Text'] } }],
+            args: [{ x: ['%or', 'Integer', 'Text'] }],
+            re: [{ result: ['%or', 'Integer', 'Text'] }],
             writes: false,
           },
         ],
@@ -749,8 +749,8 @@ describe('service interface — general unions', () => {
       public: {
         echo: [
           {
-            args: [{ x: { '%or': ['Integer', 'Text', 'Boolean'] } }],
-            re: [{ x: { '%or': ['Integer', 'Text', 'Boolean'] } }],
+            args: [{ x: ['%or', 'Integer', 'Text', 'Boolean'] }],
+            re: [{ x: ['%or', 'Integer', 'Text', 'Boolean'] }],
             writes: false,
           },
         ],
@@ -767,7 +767,7 @@ describe('service interface — general unions', () => {
       end@pick
     `);
     expect(iface.service).toEqual({
-      public: { pick: [{ args: ['Boolean'], re: [{ '%or': ['Integer', 'Text'] }], writes: false }] },
+      public: { pick: [{ args: ['Boolean'], re: [['%or', 'Integer', 'Text']], writes: false }] },
     });
   });
 
@@ -783,8 +783,8 @@ describe('service interface — general unions', () => {
       public: {
         maybe: [
           {
-            args: [{ '%or': ['Integer', 'Text', null] }],
-            re: [{ '%or': ['Integer', 'Text', null] }],
+            args: [['%or', 'Integer', 'Text', null]],
+            re: [['%or', 'Integer', 'Text', null]],
             writes: false,
           },
         ],

@@ -285,7 +285,7 @@ describe('class interface — optional params', () => {
     expect(iface.service).toEqual(
       {
         ':Counter': {
-          public: { $new: [{ args: [{ '%opt': 'Integer' }], re: [':Counter'], writes: false }] },
+          public: { $new: [{ args: [['%opt', 'Integer']], re: [':Counter'], writes: false }] },
           instance: { public: { get: [{ re: [{ value: 'Integer' }], writes: false }] } },
         },
       },
@@ -301,7 +301,7 @@ describe('class interface — optional params', () => {
     expect(iface.service).toEqual(
       {
         ':Config': {
-          public: { $new: [{ args: [{ label: { '%opt': 'Text' } }], re: [':Config'], writes: false }] },
+          public: { $new: [{ args: [{ label: ['%opt', 'Text'] }], re: [':Config'], writes: false }] },
           instance: { public: { get: [{ re: ['Text'], writes: false }] } },
         },
       },
@@ -317,7 +317,7 @@ describe('class interface — optional params', () => {
     expect(iface.service).toEqual(
       {
         ':Pair': {
-          public: { $new: [{ args: ['Integer', { '%opt': 'Integer' }], re: [':Pair'], writes: false }] },
+          public: { $new: [{ args: ['Integer', ['%opt', 'Integer']], re: [':Pair'], writes: false }] },
           instance: { public: { sum: [{ re: [{ total: 'Integer' }], writes: false }] } },
         },
       },
@@ -333,7 +333,7 @@ describe('class interface — optional params', () => {
     expect(iface.service).toEqual(
       {
         ':Box': {
-          public: { $new: [{ args: [{ '%opt': 'Integer' }], re: [':Box'], writes: false }] },
+          public: { $new: [{ args: [['%opt', 'Integer']], re: [':Box'], writes: false }] },
           instance: { public: { get: [{ re: ['Integer'], writes: false }] } },
         },
       },
@@ -354,7 +354,7 @@ describe('class interface — optional params', () => {
             public: {
               get: [
                 {
-                  args: [{ key: 'Text', fallback: { '%opt': 'Text' } }],
+                  args: [{ key: 'Text', fallback: ['%opt', 'Text'] }],
                   re: [{ value: 'Text' }],
                   writes: false,
                 },
@@ -378,7 +378,7 @@ describe('class interface — optional params', () => {
           public: {
             $new: [
               {
-                args: [{ '%opt': 'Integer' }, { '%opt': 'Integer' }],
+                args: [['%opt', 'Integer'], ['%opt', 'Integer']],
                 re: [':Defaults'],
                 writes: false,
               },
@@ -713,7 +713,7 @@ describe('class interface — a class named with `!`', () => {
 
 describe('class interface — return paths', () => {
   it('a value and self show both, whichever comes first', () => {
-    const expected = { public: { 'go!': [{ args: ['Boolean'], re: { '%or': [['Integer'], [':*']] }, writes: true }] } };
+    const expected = { public: { 'go!': [{ args: ['Boolean'], re: ['%or', 'Integer', ':*'], writes: true }] } };
     expect(extract(`
       n *Integer = 0
       @go! = (b Boolean) -> {
@@ -765,7 +765,7 @@ describe('class interface — return paths', () => {
             'go!': [
               {
                 args: ['Boolean'],
-                re: { '%or': [['Integer'], [':*']] },
+                re: ['%or', 'Integer', ':*'],
                 writes: true,
               },
             ],
@@ -810,7 +810,7 @@ describe('class interface — return paths', () => {
       }
     `).interface.service).toEqual({
       public: {
-        'go!': [{ args: ['Boolean'], re: { '%or': [['Integer'], [':*']] }, writes: true }],
+        'go!': [{ args: ['Boolean'], re: ['%or', 'Integer', ':*'], writes: true }],
       },
     });
   });
@@ -846,7 +846,7 @@ describe('class interface — return paths', () => {
       }
     `).interface.service).toEqual({
       public: {
-        go: [{ args: ['Boolean'], re: { '%or': [['Integer'], [':*']] }, writes: false }],
+        go: [{ args: ['Boolean'], re: ['%or', 'Integer', ':*'], writes: false }],
       },
     });
   });
@@ -876,7 +876,7 @@ describe('class interface — return paths', () => {
       public: {
         go: [
           {
-            args: [{ '%fn': [{ re: { '%or': [['Integer'], [':*']] }, writes: true }] }],
+            args: [['%f', { re: ['%or', 'Integer', ':*'], writes: true }]],
             re: ['Integer'],
             writes: false,
           },
@@ -921,7 +921,7 @@ describe('class interface — a read-only tail `if`', () => {
 describe('class interface — chaining on a mixed return', () => {
   const MIXED = { remotes: [{ path: 'Svc', service: {
     public: {
-      'go!': [{ re: { '%or': [['Integer'], [':*']] }, writes: true }],
+      'go!': [{ re: ['%or', 'Integer', ':*'], writes: true }],
       'next!': [{ re: [':*'], writes: true }],
     },
   } }] };
