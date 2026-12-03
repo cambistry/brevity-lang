@@ -1,3 +1,4 @@
+fix-rust-text-method-on-a-list-element-call
 fix-a-remote-reply-bound-in-a-nested-block-sends-ty-null
 fix-a-fault-from-a-failed-call-logs-object-object
 a-typed-value-s-text-fields-go-on-the-wire-unescaped
