@@ -20,7 +20,6 @@ js-sends-a-list-field-of-a-typed-value-as-its-cons-cells
 one-path-under-two-aliases-with-a-remote-document
 js-tags-an-empty-list-a-type-s-function-gives-as-the-type
 the-board-model-places-cards-in-columns
-the-board-s-terminal-views-and-keys
 a-fence-where-a-value-is-expected-should-be-text
 a-block-should-behave-raw-unless-consumed-as-a-value
 fix-the-last-value-of-an-arrow-block-is-warned-as-unused
