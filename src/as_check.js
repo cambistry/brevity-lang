@@ -405,7 +405,14 @@ export function lowerAs(ast) {
       if (node.type === 'Function') lambdaDepth++;
       returnTailCall(node);
       lowerList(node.body, inner);
-      if (node.type === 'Function') lambdaDepth--;
+      if (node.type === 'Function') {
+        lambdaDepth--;
+        // A lambda's value given by a call of the actor's function: the reply read into its type.
+        const tail = node.body.at(-1);
+        const t = tail?.type === 'ImplicitReturn' && ownCall(tail.expr) ? tail.expr.resultTypeEnc : undefined;
+        const desc = t !== undefined && typeDecls.has(t) ? asDescriptor(t, typeDecls) : null;
+        if (desc !== null) tail.expr = asExpr(tail.expr, t, desc);
+      }
       // A public handler's params come from another actor; any function's may be a call's
       // reply, in its wire form: each is read into its type on arrival.
       if (typeof node.name === 'string' && !node.name.startsWith('@@') && node.type !== 'Function') checkParams(node);

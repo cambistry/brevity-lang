@@ -28,6 +28,12 @@ describe('a typed value\'s List fields on the wire', () => {
       b Board = Board(name: "n", first: c, columns: [c])
       return b
     }
+    named = (spec Text) -> Column(slug: spec, cards: [])
+    @viaFn = {
+      known List[Column] = List.map(["a", "b"]) (s) -> { named(s) }
+      slugs List[Text] = List.map(known) (c) -> { c.slug }
+      return slugs
+    }
     @last = (b Board) -> {
       c Column = b.first
       t Text = List.last(c.cards)
@@ -67,6 +73,13 @@ describe('a typed value\'s List fields on the wire', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'nested', from: 'c' } },
       { output: { id: '1', re: [[{ name: 'n', first: [{ slug: 's', cards: ['a', 'b'] }], columns: [[{ slug: 's', cards: ['a', 'b'] }]] }]], ty: [':Board'], to: 'c' } },
+    );
+  });
+
+  it('a lambda\'s value given by a call of the actor\'s function, a value of the type', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'viaFn', from: 'c' } },
+      { output: { id: '1', re: [['a', 'b']], ty: ['List[Text]'], to: 'c' } },
     );
   });
 

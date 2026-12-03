@@ -146,6 +146,13 @@ export function markCallResultTypes(ast) {
       } else if (BUILT_IN_METHODS.has(node.type)) {
         // A built-in method's arg (`List.size(f())`): the reply read as its type.
         for (const a of node.args || []) visit(a, true);
+      } else if (node.type === 'Function' && node.body?.at(-1)?.type === 'ImplicitReturn') {
+        // A lambda's value (\`(s) -> { named(s) }\`): the reply read as its type.
+        const tail = node.body.at(-1);
+        for (const [k, v] of Object.entries(node)) if (k !== 'body' && v && typeof v === 'object') visit(v);
+        node.body.slice(0, -1).forEach(n => visit(n));
+        for (const [k, v] of Object.entries(tail)) if (k !== 'expr' && v && typeof v === 'object') visit(v);
+        visit(tail.expr, true);
       } else if (node.type === 'DotCallExpr') {
         // A send's arg (`Log.note(#shout("up"))`): the reply goes out as its value, typed.
         for (const [k, v] of Object.entries(node)) {
