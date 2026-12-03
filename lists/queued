@@ -7,3 +7,10 @@ an-op-with-args-and-no-ty-is-refused
 object-put-and-get-take-a-computed-key
 known-object-shapes-compile-to-slots
 rust-s-open-object-is-a-sorted-pair-vector
+fix-an-untyped-local-loses-its-inferred-type
+fix-opre-dir-s-watcher-test-is-flaky
+fix-a-bare-zero-arity-call-is-not-a-call-in-some-places
+a-one-value-bind-short-of-its-value-names-it
+fix-bv-board-syncs-differently-from-board-mjs
+fix-bv-board-s-ticket-data-differs-from-board-mjs
+an-actor-in-an-untyped-file-binding-is-sent-tagged-text
