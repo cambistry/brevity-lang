@@ -18,3 +18,6 @@ Today, in `kanban/bv/__main__.bv`:
 - The hint lines drop `j jump to`, and the filter's drops `e edit` (B:904-905 vs `:433-435`).
 
 Want: B's keys and hints, exactly; `kanban/README.md`'s Board section is the reference.
+
+Decided (the user, 2026-12-02): the vim keys (`h j k l g G`) go, though the bv board is now
+the live one.
