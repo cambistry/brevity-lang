@@ -1,4 +1,4 @@
-station: Christophers-MacBook-Pro-3
-ticket: js-gives-null-for-an-if-nested-in-an-else-bound-as-a-value
-since: 2026-12-03T00:27:11.771Z
-until: 2026-12-03T00:34:11.771Z
+station: Chriss-Mac-mini
+ticket: fix-js-a-file-body-s-local-goes-out-untyped
+since: 2026-12-03T00:34:20.507Z
+until: 2026-12-03T00:41:20.507Z
