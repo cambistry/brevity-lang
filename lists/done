@@ -23,6 +23,7 @@ keyword-run-fixtures-are-built-from-the-keyword-list
 the-board-s-terminal-views-and-keys
 a-subscript-works-inline-wherever-a-value-does
 a-dir-entry-s-views-chain
+add-j-jump-command-to-board-list-view
 a-reply-of-a-call-goes-out-without-ty
 dir-of-c-is-a-keyed-collection-of-files
 return-types-in-the-function-header
