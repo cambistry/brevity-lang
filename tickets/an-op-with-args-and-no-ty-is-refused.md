@@ -30,6 +30,9 @@ Want:
   (a `NamedArgsBag`), and tags its values as made (`_bvTyOf` never gives a map, so a trailing map
   of tags is the named part).
 - A receiver refuses an op with args and no `ty` from anyone, as it does from outside today.
+  An untyped message is never unpacked: there is no fallback reading (the user, 2026-12-02).
+- A reply carrying values and no `ty` is treated the same way: refused, failing where it's read
+  (the user, 2026-12-02).
 - `pack` unpacks by `ty` only: the guesses go (JS `BvObject.pack`, Erlang `bv_object_pack`, Rust
   `BvObject::pack`).
 

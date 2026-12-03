@@ -36,14 +36,11 @@ both = (a Object) -> {
 }
 ```
 
-## Decision (default, 2026-12-02)
+## Decision (2026-12-02, the user): no fallback reading
 
-A message with no `ty`, unpacked where the compiler doesn't know the shape, is read by the wire
-rule alone: a trailing plain object is the named part. That is the one reading left without a
-shape or a `ty`, and only for an untyped message, which `untyped-messages-are-suspect-2026-11-27.md`
-already calls a defect. The value-based exclusions (`__type`, an actor ref, a cons cell, a
-Decimal, a packed Object) go: with a `ty`, its last entry says whether a named part is there; with
-a known shape, the shape does.
+An untyped message is malformed and refused, never unpacked by a guess; replies the same
+(`an-op-with-args-and-no-ty-is-refused`). This replaces the default taken here earlier (a trailing
+plain object read as the named part when no `ty` or shape says).
 
 ## Decision (2026-12-02, the user)
 
