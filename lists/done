@@ -15,6 +15,7 @@ a-closure-s-reply-goes-out-without-ty
 a-claim-handle-is-numbered-only-for-another-claimant
 object-has-tells-a-missing-key-from-a-null-one
 one-test-process-per-machine-enforced-by-a-lock
+an-element-a-host-class-makes-is-typed-as-its-instance
 a-forwarded-reply-carries-the-ty-it-came-with
 file-deletes-and-the-host-s-dir-lists-and-watches
 keywords-can-t-be-bare-names-inflected-forms-must-work
