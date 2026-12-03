@@ -3,6 +3,25 @@ created: 2026-12-02
 ---
 # Fix: a typed value's Text fields arrive escaped (js)
 
+## Cause, found working it
+
+Not the typed value: a `List[Text]` reply. `_bv_unwire_reply`
+(`src/codegen/javascript/runtime/wire.js`) walks a reply's `ty` slot by slot, and took any
+object-typed slot for a nested shape. Since `895e5f05` a List's tag is an array,
+`['%t', 'List', ['Text']]`, so it walked the List's values against `'%t'`, `'List'` and
+`['Text']` and unescaped none of them. Before, `'List[Text]'` was a string and went to
+`_bv_from_wire`. The board's view gets its card lines from its own functions (`cardLines`, a
+self-send replying `List[Text]`), so a title's `\` arrived as `\\`, and was escaped again on its
+way to the Terminal. Erlang and Rust were right.
+
+Fix: a tagged form is a tag (`_bv_is_tagged_form`), unwired by `_bv_from_wire`. Test:
+`__tests__/cam/text_escape.test.js`, a List of Text a call replies arrives plain.
+
+Found beside it, filed as `a-typed-value-s-text-fields-go-on-the-wire-unescaped`: a typed
+value's Text fields aren't escaped on the wire at all (both ways, so it doesn't show).
+
+## As filed
+
 Since `895e5f05` (generics and anonymous shapes in the tagged forms). Seen on the bv board:
 selecting the first card in Done pushes the column headers off the top. The Done ticket titled
 ``Comments should be `\`, `\\ … \\` and fences only`` is drawn with every backslash doubled,
