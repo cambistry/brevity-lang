@@ -56,3 +56,10 @@ Done so far (branch `t/an-object-is-unpacked-by-its-shape-or-ty`): a received op
 by `ty` on every target (JS `BvObject.byTy`, Erlang `bv_object_args`, Rust `BvObject::args`).
 Next: tag every in-process send and reply, then remove the guesses from `pack` (the 113 JS tests
 that failed when they were removed are the map of the untagged sites).
+
+## Scope (2026-12-02, the user)
+
+"If there are other instances like this, file a ticket. The language itself should actually
+reject the message." This ticket lands the receiving side: an op's args split by `ty` on every
+target. Tagging every in-process send and reply, refusing an untagged op from anyone, and
+removing `pack`'s guesses are `an-op-with-args-and-no-ty-is-refused`.
