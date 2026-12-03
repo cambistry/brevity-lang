@@ -10,4 +10,9 @@ ticket, not one per occurrence. How it's asked for (a key on the board, or
 
 ## Blocked
 
-Waits on `opre-keeps-every-fault` (claimed by another station): the fault log this reads. Nothing built.
+Its dependency landed (`opre-keeps-every-fault`; the message line, `the-board-says-when-a-fault-happens`).
+Question for the user: how is it asked for? Leaning: a key on the board, `b`, which files the
+fault the message line shows, so the person filing has just seen it; its ticket's title is
+"Fault: <actor>, <op>: <reason>", its body the log entry with its stack, deduplicated by actor, op
+and reason against the open tickets' titles. The other way, a command (`opre run kanban/bv
+--faults`), files without the board, after a crash. Nothing built.
