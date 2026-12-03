@@ -265,6 +265,9 @@ const SENDS_CONVERTING = new Set();
 
 // The scope a request is sent from (src/codegen/send_scopes.js): the node's, as
 // it's generated, or the enclosing one's for a node made in codegen.
+// A local put in a value (a field, a List's element) is a copy: the local is read again after.
+const ownedLocal = (e, raw) => (e?.type === 'Identifier' && /^[A-Za-z_]\w*$/.test(raw) ? `${raw}.clone()` : raw);
+
 function genRustExpr(expr, typeEnv, eCtx) {
   const saved = G.ctx.sendFrom;
   if (hasSendScope(expr)) G.ctx.sendFrom = sendFromOf(expr);
@@ -626,7 +629,7 @@ function genRustExprBody(expr, typeEnv, eCtx) {
     // the value: lower it to a routable self-address (#<:@N>).
     const fieldValue = (e) => {
       if (e?.type === 'Function') return rustLambdaWireRef(e);
-      const raw = genRustExpr(e, typeEnv, eCtx);
+      const raw = ownedLocal(e, genRustExpr(e, typeEnv, eCtx));
       const t = inferLiteralType(e) ?? inferType(e, typeEnv);
       return toJsonValue(raw, orAny(t));
     };
@@ -906,7 +909,7 @@ ${subRegLines.join('\n')}
     // Each element is a Value. Not `json!([…])`: it reads an element's leading `{` (a
     // construction's block) as an object literal.
     const elems = expr.elements.map(e => {
-      const raw = genRustExpr(e.expr || e, typeEnv, eCtx);
+      const raw = ownedLocal(e.expr || e, genRustExpr(e.expr || e, typeEnv, eCtx));
       const t = inferLiteralType(e.expr ?? e) ?? inferType(e.expr ?? e, typeEnv);
       return toJsonValue(raw, t);
     });

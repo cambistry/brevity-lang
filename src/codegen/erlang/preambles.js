@@ -42,15 +42,23 @@ bv_to_wire(V, Fields) ->
             Named = lists:foldl(fun(F, Acc) ->
                 case maps:get(F, V, null) of
                     null -> Acc;
-                    Val -> Acc#{F => Val}
+                    Val -> Acc#{F => bv_wire_field_(Val)}
                 end
             end, #{}, NamedFs),
-            Present = [maps:get(F, V) || F <- lists:takewhile(fun(F) -> maps:get(F, V, null) =/= null end, PosFs)],
+            Present = [bv_wire_field_(maps:get(F, V)) || F <- lists:takewhile(fun(F) -> maps:get(F, V, null) =/= null end, PosFs)],
             case map_size(Named) of
                 0 -> Present;
                 _ -> Present ++ [Named]
             end
     end.
+%% A field's value: a typed value in it, alone or in a List, goes in its own type's wire form.
+bv_wire_field_(L) when is_list(L) -> [bv_wire_field_(X) || X <- L];
+bv_wire_field_(#{<<"__type">> := K} = M) ->
+    case (bv_mod_()):bv_type_fields(K) of
+        undefined -> M;
+        Fs -> bv_to_wire(M, Fs)
+    end;
+bv_wire_field_(X) -> X.
 %% A typed value's wire list, split: its positional values and its named map.
 %% A type with named fields (more fields than Pos) reads a trailing map as them.
 bv_wire_split_([], _Pos, _NFields) -> {[], #{}};
@@ -2744,6 +2752,6 @@ ${RUNTIME}`;
 const RUNTIME_IMPORT = `-import(brevity_rt, [${RUNTIME_FUNCTIONS.join(', ')}]).`;
 
 // What brevity_rt calls back in an actor's module: each generated module exports these.
-const RUNTIME_CALLBACKS = ['bv_lambda_arm_/2', 'bv_type_name/1', 'bv_forward_ty_/2', 'bv_class_site/1', 'bv_source_key/1', 'bv_read_/2', 'bv_run_as_/3', 'bv_unwire_reply/2', 'dispatch/1', 'bv_block_info_/1', 'bv_block_base_class_/1', 'bv_block_remote_/1', 'bv_wire_in_/6', 'bv_block_instance_/1', 'bv_inherited_ty_/2', 'bv_fn_ty_/2', 'bv_inherited_owner_/2', 'bv_cell_ty_/2'];
+const RUNTIME_CALLBACKS = ['bv_lambda_arm_/2', 'bv_type_name/1', 'bv_type_fields/1', 'bv_forward_ty_/2', 'bv_class_site/1', 'bv_source_key/1', 'bv_read_/2', 'bv_run_as_/3', 'bv_unwire_reply/2', 'dispatch/1', 'bv_block_info_/1', 'bv_block_base_class_/1', 'bv_block_remote_/1', 'bv_wire_in_/6', 'bv_block_instance_/1', 'bv_inherited_ty_/2', 'bv_fn_ty_/2', 'bv_inherited_owner_/2', 'bv_cell_ty_/2'];
 
 export { RUNTIME_CALLBACKS, RUNTIME_MODULE, RUNTIME_IMPORT, RESERVED_ERL_VARS, erlVarName, erlString, erlJson, erlStateKey, erlOpExpr, erlOp, erlExKey };

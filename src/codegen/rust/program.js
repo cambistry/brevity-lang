@@ -2758,14 +2758,26 @@ fn bv_to_wire(v: &Value, fields: &[&str]) -> Value {
     let mut named = Map::new();
     for f in &fields[pos..] {
         if let Some(val) = m.get(*f) {
-            if !val.is_null() { named.insert(f.to_string(), val.clone()); }
+            if !val.is_null() { named.insert(f.to_string(), bv_wire_field(val)); }
         }
     }
     let mut out: Vec<Value> = fields[..pos].iter()
-        .map_while(|f| m.get(*f).filter(|x| !x.is_null()).cloned())
+        .map_while(|f| m.get(*f).filter(|x| !x.is_null()).map(bv_wire_field))
         .collect();
     if !named.is_empty() { out.push(Value::Object(named)); }
     Value::Array(out)
+}
+
+// A field's value: a typed value in it, alone or in a List, goes in its own type's wire form.
+fn bv_wire_field(v: &Value) -> Value {
+    match v {
+        Value::Array(a) => Value::Array(a.iter().map(bv_wire_field).collect()),
+        Value::Object(m) => match m.get("__type").and_then(|t| t.as_str()).and_then(bv_type_fields) {
+            Some(fs) => bv_to_wire(v, fs),
+            None => v.clone(),
+        },
+        _ => v.clone(),
+    }
 }
 
 #[allow(dead_code)]
