@@ -270,6 +270,17 @@ const ownedLocal = (e, raw) => (e?.type === 'Identifier' && /^[A-Za-z_]\w*$/.tes
 
 // A List function's function replies for each element, not for what the result is bound to.
 const PER_ELEMENT = new Set(['OverExpr', 'ReduceExpr', 'SortByExpr']);
+// A Text or Blob function's subject: a string as Rust holds it where it certainly is one (a
+// literal, another function's result, a local of the type), else whatever it is, a Value
+// included (a cell, a list's element, a reply), taken as one (\`bv_text\`).
+const NATIVE_TEXT = new Set(['StringLiteral', 'InterpolatedString', 'TextMethodExpr', 'BlobMethodExpr']);
+function textSubject(a0, raw, type, typeEnv) {
+  // A function whose first arg isn't text (\`Blob.zeros(5)\`) takes it as it is.
+  if (['Integer', 'Float', 'Decimal', 'Boolean'].includes(inferType(a0, typeEnv))) return raw;
+  const native = NATIVE_TEXT.has(a0.type) || (a0.type === 'Identifier' && !G.ctx.stateVarNames.has(a0.name) && typeEnv?.get(a0.name) === type);
+  return native ? raw : `(${raw}).bv_text()`;
+}
+
 function genRustExpr(expr, typeEnv, eCtx) {
   const saved = G.ctx.sendFrom;
   const savedBindName = G.bindName;
@@ -1209,11 +1220,7 @@ ${subRegLines.join('\n')}
   }
   if (expr.type === 'SizeExpr') {
     const arg = genRustExpr(expr.arg, typeEnv, eCtx);
-    // RefRead and state vars resolve to Value, as any cell read does — extract &str first
-    if (expr.arg.type === 'RefRead' || expr.arg.type === 'StateVar' || /\.unwrap_or\(Value::Null\)$/.test(arg)) {
-      return intFromI64(`(${arg}.as_str().map_or(0, |s| s.chars().count()) as i64)`);
-    }
-    return intFromI64(`(${arg}.chars().count() as i64)`);
+    return intFromI64(`(${textSubject(expr.arg, arg, 'Text', typeEnv)}.chars().count() as i64)`);
   }
   if (expr.type === 'RegexLiteral') {
     const flags = expr.flags || '';
@@ -1344,8 +1351,9 @@ ${subRegLines.join('\n')}
     const native = expr.expr.type === 'BinaryExpr' && inner.includes('.as_i64()');
     // Untyped arithmetic (bv_dyn_arith) is already a Value.
     const dynamic = expr.expr.type === 'BinaryExpr' && inner.startsWith('bv_dyn_arith(');
-    // A call on the actor's own function already comes out as its sole value.
-    const value = isCall ? (/\.one(\(\)|_as\(".*"\))$/.test(inner) ? inner : `BvObject::pack(&${inner})${rustOne()}`)
+    // A call on the actor's own function already comes out as its sole value, as does one
+    // computed ahead into a local (\`_precomputedValue\`).
+    const value = isCall ? (/\.one(\(\)|_as\(".*"\))$/.test(inner) || expr.expr._precomputedValue ? inner : `BvObject::pack(&${inner})${rustOne()}`)
       : native ? `json!(${inner})`
       : dynamic ? inner
       : toJsonValue(inner, inferType(expr.expr, typeEnv) ?? (expr.expr.type === 'BinaryExpr' ? expr.typeNameEnc : undefined));
@@ -1365,15 +1373,13 @@ ${subRegLines.join('\n')}
   if (expr.type === 'BlobMethodExpr') {
     const a0 = expr.args[0];
     const raw = genRustExpr(a0, typeEnv, eCtx);
-    const isVal = a0.type === 'RefRead' || a0.type === 'StateVar' || /\.unwrap_or\(Value::Null\)$/.test(raw); // a cell read is a Value
-    const s = isVal ? `${raw}.as_str().unwrap_or("")` : raw;
+    const s = textSubject(a0, raw, 'Blob', typeEnv);
     return dispatchMethod(RUST_BLOB_METHODS, 'Blob', expr, s, (i) => genRustExpr(expr.args[i], typeEnv, eCtx), intFromI64, intToUsize);
   }
   if (expr.type === 'TextMethodExpr') {
     const a0 = expr.args[0];
     const raw = genRustExpr(a0, typeEnv, eCtx);
-    const isVal = a0.type === 'RefRead' || a0.type === 'StateVar' || /\.unwrap_or\(Value::Null\)$/.test(raw); // a cell read is a Value
-    const s = isVal ? `${raw}.as_str().unwrap_or("")` : raw;
+    const s = textSubject(a0, raw, 'Text', typeEnv);
     // An arg read from a cell is a Value: taken to its scalar type, as the method reads it.
     const genArg = (i) => {
       const a = expr.args[i];

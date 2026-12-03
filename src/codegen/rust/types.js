@@ -196,6 +196,12 @@ impl IntoIterator for BvNamed {
 #[allow(dead_code)]
 // \`bv_fields\`: its positionals and named fields; a declared type's value is a map tagged with
 // its type, its positionals under their indexes.
+// Text as a String, from a string as Rust holds it or a Value holding one.
+trait BvText { fn bv_text(&self) -> String; }
+impl BvText for String { fn bv_text(&self) -> String { self.clone() } }
+impl BvText for &str { fn bv_text(&self) -> String { self.to_string() } }
+impl BvText for Value { fn bv_text(&self) -> String { self.as_str().unwrap_or("").to_string() } }
+
 trait BvObjectLike {
     fn bv_object(&self) -> BvObject;
     fn bv_fields(&self) -> BvObject { self.bv_object() }
