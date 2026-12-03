@@ -18,3 +18,20 @@ doesn't. No `pack` inspects a value to find the named part.
 
 Done when: the guesses are gone from all three targets, a test sends a plain Object as a last
 positional field and gets it back as one, and the full suite is green.
+
+## Found (from a-reply-s-spread-keeps-the-fields-beside-it)
+
+A case to cover: an Object passed as the one arg of the actor's own function, on Rust, arrives
+as `null`. The payload `[{m: 2}]` is packed with the object read as named args, so the param
+`a` (positional 0) is empty. js and erlang reply `{ m: 2, n: 1 }`; rust replies `{ n: 1 }`.
+
+```brevity
+both = (a Object) -> {
+  return ...a, n: 1
+}
+@viaFn = {
+  given Object = (m: 2)
+  o Object = both(given)
+  return o
+}
+```
