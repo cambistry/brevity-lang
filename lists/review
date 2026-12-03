@@ -78,3 +78,4 @@ an-op-with-args-and-no-ty-is-refused
 text-is-nfc-where-it-enters-a-program
 object-put-and-get-take-a-computed-key
 the-bv-board-starts-and-stops-as-board-mjs-does
+rust-s-open-object-is-a-sorted-pair-vector
