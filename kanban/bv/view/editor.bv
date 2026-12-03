@@ -29,6 +29,6 @@ a crash is overwritten by the next edit of that ticket.
   back Text | null = scratch[name]
   edited Text = back ?? body
   r Text = if edited == body { "unchanged" } else { Tickets.save_body!(slug, edited, held) }
-  if r != "conflict" { scratch[name].delete!() }
+  if r != "conflict" { scratch[name].delete! }
   return if r == "ok" { "saved" } else { r }
 }

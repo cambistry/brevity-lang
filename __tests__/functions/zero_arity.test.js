@@ -1,4 +1,4 @@
-import { expectBehavior, compileSource } from '../helpers.js';
+import { expectBehavior, createActor, compileSource } from '../helpers.js';
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // Parens are optional on a call with no args: `get`, `@get`, `bump!`, `c.total`,
@@ -235,6 +235,66 @@ describe('zero-arity calls on a dependency', () => {
       { input: { id: '1', re: [5], 'ty': ['Integer'], from: 'Svc' } },
       { output: { id: '99', re: [5], 'ty': ['Integer'], to: 'c' } },
     );
+  });
+});
+
+describe('zero-arity calls at a file\'s top level, in a handler and ending a writer', () => {
+  const script = `
+    C = *{
+      @a *Integer = 0
+      @inc! = { @a <- @a + 1 }
+    }
+    x *Integer = 0
+    bump! = { x <- x + 1 }
+    start! = { x <- x + 10 }
+    ready = true
+    c = C()
+    if ready { start! } else { bump! }
+    sub c.a, (v Integer) -> { bump! }
+
+    @x = {
+      v Integer = x
+      return v
+    }
+    @poke! = { c.inc!() }
+    @key! = (k Text) -> {
+      x <- 100
+      bump!
+    }
+  `;
+
+  it('a branch at the top level, a sub handler\'s body, and a writer\'s last line each call it', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'x', from: 'c' } },
+      { output: { id: '1', re: [11], ty: ['Integer'], to: 'c' } },
+      { input: { id: '2', op: 'poke!', from: 'c' } },
+      { output: expect.objectContaining({ id: '2', to: 'c' }) },
+      { input: { id: '3', op: 'x', from: 'c' } },
+      { output: { id: '3', re: [12], ty: ['Integer'], to: 'c' } },
+      { input: { id: '4', op: [['k'], 'key!'], ty: [['Text']], from: 'c' } },
+      { output: expect.objectContaining({ id: '4', to: 'c' }) },
+      { input: { id: '5', op: 'x', from: 'c' } },
+      { output: { id: '5', re: [101], ty: ['Integer'], to: 'c' } },
+    );
+  });
+});
+
+describe('zero-arity calls on a dependency, in a binding at the top level', () => {
+  const script = `
+    use Svc = "svc" as { count () -> (Integer) }
+    k Integer = Svc.count
+    @k = () -> k
+  `;
+
+  it('the function in its doc is called as the file starts', async () => {
+    await createActor(script, {
+      expects: [
+        { output: { id: '1', op: 'count', to: 'svc' } },
+        { input: { id: '1', re: [5], ty: ['Integer'] } },
+        { input: { id: 'k', op: 'k', from: 'c' } },
+        { output: { id: 'k', re: [5], ty: ['Integer'], to: 'c' } },
+      ],
+    });
   });
 });
 

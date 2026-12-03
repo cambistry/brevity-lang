@@ -18,6 +18,10 @@ const script = `
     text, version = config.read()
     return text, version
   }
+  @read_bare = {
+    text, version = config.read
+    return text, version
+  }
   @meta = {
     :modified, :path = config
     return modified, path
@@ -60,6 +64,20 @@ describe('a File, through the host', () => {
         { output: { id: '2', op: ['Text', '$as'], to: 'File:1', from: ':text' } },
         { input: { id: '2', re: ['cafe\u0301'], ty: ['Text'] } },
         { output: { id: 'a', re: ['caf\u00e9'], ty: ['Text'], to: 'c' } },
+      ],
+    });
+  });
+
+  it('read, its parens dropped, is the same call', async () => {
+    await createActor(script, {
+      compileOptions: { remotes },
+      expects: [
+        { output: { id: '1', op: [['./config.json'], '$new'], ty: [['Text']], to: 'File' } },
+        { input: { id: '1', re: ['#<File:1>'], ty: ['File'], from: 'File' } },
+        { input: { id: 'a', op: 'read_bare', from: 'c' } },
+        { output: { id: '2', op: 'read', to: 'File:1', from: ':read_bare' } },
+        { input: { id: '2', re: ['{}', 'v1'], ty: ['Text', 'Text'] } },
+        { output: { id: 'a', re: ['{}', 'v1'], to: 'c' } },
       ],
     });
   });

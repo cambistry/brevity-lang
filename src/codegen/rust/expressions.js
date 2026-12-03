@@ -1780,6 +1780,8 @@ function genRustIfBranch(branch, typeEnv, eCtx, indent, targetType) {
 
 function genRustCondition(expr, typeEnv, eCtx) {
   const raw = genRustExpr(expr, typeEnv, eCtx);
+  // A file binding, read from the actor's state: a Value, truthy unless false or null.
+  if (expr.type === 'Identifier' && /^(self|actor)\.state\.get\(/.test(raw)) return `{ let _c = ${raw}; _c != Value::Null && _c != json!(false) }`;
   if (isBoolExpr(expr)) return raw;
   // StateVar/RefRead — Value type, check truthiness
   if (expr.type === 'StateVar' || expr.type === 'RefRead') {

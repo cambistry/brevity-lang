@@ -742,7 +742,8 @@ function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines) {
           if (bs.expr.type === 'IfExpr') {
             blockLines.push(genRustIfStatement(bs.expr, typeEnv, `${I}    `));
           } else {
-            blockLines.push(`${I}    ${genRustExpr(bs.expr, typeEnv)};`);
+            // A discarded call's reply isn't taken apart (`.one()` would panic on none).
+            blockLines.push(`${I}    ${genRustExpr(bs.expr, typeEnv).replace(/\.one\(\)$/, '')};`);
           }
         }
       }
@@ -2870,7 +2871,8 @@ function genRustStatementLine(s, typeEnv, I, makeRetExpr, retKeyword, lines) {
   } else if (s.type === 'WhileStatement') {
     lines.push(genRustWhileStatement(s, typeEnv, `${I}    `, makeRetExpr));
   } else if (s.type === 'ExprStatement') {
-    lines.push(`${I}    ${genRustExpr(s.expr, typeEnv)};`);
+    // A discarded call's reply isn't taken apart (`.one()` would panic on none).
+    lines.push(`${I}    ${genRustExpr(s.expr, typeEnv).replace(/\.one\(\)$/, '')};`);
   } else if (s.type === 'DestructureAssign') {
     // A reply's values bound by position (a Dir entry's `read`, src/type_namespaces.js).
     genRustDestructureAssign(s, typeEnv, {}, `${I}    `, lines, 0, new Map());
@@ -3217,7 +3219,8 @@ function genRustIfStatementLines(branch, typeEnv, I) {
       if (s.expr.type === 'IfExpr') {
         lines.push(genRustIfStatement(s.expr, typeEnv, I));
       } else {
-        lines.push(`${I}${genRustExpr(s.expr, typeEnv)};`);
+        // A discarded call's reply isn't taken apart (`.one()` would panic on none).
+        lines.push(`${I}${genRustExpr(s.expr, typeEnv).replace(/\.one\(\)$/, '')};`);
       }
     } else if (s.type === 'TypedAssign' || s.type === 'Assign') {
       // A branch's binds are its own, as a guard's are.

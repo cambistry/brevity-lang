@@ -1902,8 +1902,9 @@ function genSortByExpr(ctx, expr, typeEnv, sCtx) {
 // (genExpr) and in a fun's (genInnerExpr), whose names are renamed.
 function erlBinaryOp(ctx, expr, left, right, typeEnv) {
   // `??` falls back from null to the right-hand side. Erlang represents JSON null as the
-  // atom `null`; bound once to avoid evaluating it twice.
-  if (expr.op === '??') return `(case ${left} of null -> ${right}; _Nc -> _Nc end)`;
+  // atom `null`; the left is bound once, in a fun's clause, so two `??` in one body don't
+  // bind the same name, and the right is evaluated only for null.
+  if (expr.op === '??') return `(fun(null) -> ${right}; (Nc_) -> Nc_ end)(${left})`;
   // Check if this is string concatenation
   const leftType = exprType(expr.left, typeEnv, ctx);
   const rightType = exprType(expr.right, typeEnv, ctx);

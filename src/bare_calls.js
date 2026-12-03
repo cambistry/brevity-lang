@@ -56,8 +56,12 @@ export function lowerBareCalls(ast) {
     const cells = new Set((actor.stateVarDecls || []).map(d => d.name));
     for (const p of actor.initParams || []) if (p?.name) cells.add(p.name);
 
-    for (const fn of actor.functions || []) {
-      if (fn?.type !== 'FunctionDecl' || !Array.isArray(fn.body)) continue;
+    // Each function's body, and the file's own statements: its bindings, its top-level
+    // statements and its subscriptions' handlers.
+    const bodies = (actor.functions || []).filter(fn => fn?.type === 'FunctionDecl' && Array.isArray(fn.body));
+    const top = [actor.initBody, actor.constructorBody].filter(Array.isArray);
+    if (top.length) bodies.push({ body: top, params: [] });
+    for (const fn of bodies) {
       const declared = declaredNames(fn);
       const lambdas = functionLocals(fn);
       // What a bare `name` means here: a call (zero required params), an error,
@@ -123,8 +127,32 @@ export function lowerBareCalls(ast) {
         return node;
       };
       visit(fn.body);
+      statementTails(fn.body);
     }
   }
+}
+
+// Bodies whose value nothing takes end in a write as a statement, not a value: each branch
+// of an `if` held as a statement (a top-level `if printing { print!(…) } else { start! }`,
+// down its `else if`s), and a subscription's handler (`sub c.a, (v) -> { bump! }`). A value
+// read there stays a tail, discarded as before.
+const writes = (e) => (e?.type === 'FunctionCallExpr' && e.callee?.type === 'Identifier' && e.callee.name.endsWith('!'))
+  || (e?.type === 'DotCallExpr' && typeof e.method === 'string' && e.method.endsWith('!'));
+const asStatement = (body) => {
+  const last = Array.isArray(body) ? body[body.length - 1] : null;
+  if (last?.type === 'ImplicitReturn' && writes(last.expr)) body[body.length - 1] = { type: 'ExprStatement', expr: last.expr };
+};
+function statementTails(node) {
+  if (!node || typeof node !== 'object') return;
+  if (Array.isArray(node)) { node.forEach(statementTails); return; }
+  if (node.type === 'ExprStatement' && node.expr?.type === 'IfExpr') {
+    for (let b = node.expr; b; b = b.else?.type === 'IfExpr' ? b.else : null) {
+      asStatement(b.then?.body);
+      if (b.else?.type !== 'IfExpr') asStatement(b.else?.body);
+    }
+  }
+  if (node.type === 'SubscribeCall') asStatement(node.body);
+  for (const v of Object.values(node)) if (v && typeof v === 'object') statementTails(v);
 }
 
 // A bare member of something known to be an actor is a call: `C().total`,
@@ -135,16 +163,27 @@ export function lowerBareMemberCalls(ast, remotesParsed = {}) {
   const classes = new Set(ast.actors.filter(a => a.name).map(a => a.name));
   for (const actor of ast.actors) for (const f of actor.functions || []) if (f.actorDef && typeof f.name === 'string') classes.add(f.name);
   const isCtor = (n) => n?.type === 'FunctionCallExpr' && n.callee?.type === 'Identifier' && classes.has(n.callee.name);
+  // A service's own construction (`File("…")`, `Dir("…")`): the service, whose document it answers to.
+  const serviceOf = (n) => (n?.type === 'FunctionCallExpr' && n.callee?.type === 'Identifier' && remotesParsed[n.callee.name] ? n.callee.name : null);
   for (const actor of ast.actors || []) {
-    for (const fn of actor.functions || []) {
-      if (fn?.type !== 'FunctionDecl' || !Array.isArray(fn.body)) continue;
+    // The file's bindings to a service's construction, seen from all its bodies.
+    const fileServices = new Map();
+    for (const s of [...(actor.initBody || []), ...(actor.constructorBody || [])]) {
+      if ((s?.type === 'Assign' || s?.type === 'TypedAssign') && typeof s.name === 'string' && serviceOf(s.value)) fileServices.set(s.name, serviceOf(s.value));
+    }
+    const bodies = (actor.functions || []).filter(fn => fn?.type === 'FunctionDecl' && Array.isArray(fn.body));
+    const top = [actor.initBody, actor.constructorBody].filter(Array.isArray);
+    if (top.length) bodies.push({ body: top, params: [] });
+    for (const fn of bodies) {
       const actorLocals = new Set();
       const shadowed = new Set();
+      const services = new Map(fileServices);
       const scan = (n) => {
         if (!n || typeof n !== 'object') return;
         if (Array.isArray(n)) { n.forEach(scan); return; }
         if ((n.type === 'Assign' || n.type === 'TypedAssign') && typeof n.name === 'string') {
           if (isCtor(n.value) || (n.type === 'TypedAssign' && classes.has(classNameOf(n.typeNameEnc)))) actorLocals.add(n.name);
+          else if (serviceOf(n.value)) services.set(n.name, serviceOf(n.value));
           else shadowed.add(n.name);
         }
         for (const v of Object.values(n)) if (v && typeof v === 'object') scan(v);
@@ -154,7 +193,7 @@ export function lowerBareMemberCalls(ast, remotesParsed = {}) {
       const isActor = (o) => isCtor(o) ||
         (o?.type === 'Identifier' && actorLocals.has(o.name) && !shadowed.has(o.name));
       const docFunction = (o, m) => o?.type === 'Identifier' && !shadowed.has(o.name) && !actorLocals.has(o.name) &&
-        Array.isArray(remotesParsed[o.name]?.[m]);
+        (Array.isArray(remotesParsed[o.name]?.[m]) || (services.has(o.name) && Array.isArray(remotesParsed[services.get(o.name)]?.[m])));
       const visit = (node) => {
         if (!node || typeof node !== 'object') return node;
         if (Array.isArray(node)) { for (let i = 0; i < node.length; i++) node[i] = visit(node[i]); return node; }

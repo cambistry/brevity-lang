@@ -230,7 +230,7 @@ A ticket's file, deleted: "ok", or "conflict" when it changed since it
 was read here.
 ------------------------------------------------------------------------
 @delete! = (slug Text) -> {
-  text, version = tickets[fileOf(slug)].read()
+  text, version = tickets[fileOf(slug)].read
   r Text = tickets[fileOf(slug)].delete!(if: version)
   return r
 }
@@ -241,7 +241,7 @@ file): what `save_body!` saves over. A read gives the file's text, not
 its type.
 ------------------------------------------------------------------------
 @for_edit = (slug Text) -> {
-  text, version = tickets[fileOf(slug)].read()
+  text, version = tickets[fileOf(slug)].read
   raw = text ?? ""
   d = TicketFile(raw)
   b = TicketFile.body(d)
@@ -253,7 +253,7 @@ A ticket's body, its front matter kept, written only over the version it
 was read at: "ok", or "conflict" when the file changed since.
 ------------------------------------------------------------------------
 @save_body! = (slug Text, b Text, version Text) -> {
-  text, now = tickets[fileOf(slug)].read()
+  text, now = tickets[fileOf(slug)].read
   raw = text ?? ""
   d = TicketFile(raw)
   doc TicketFile = TicketFile.body(d, b)

@@ -68,7 +68,7 @@ A card out of every column.
 ------------------------------------------------------------------------
 @remove! = (card Text) -> {
   Lists.remove!(card)
-  arrange!()
+  arrange!
 }
 
 ------------------------------------------------------------------------
@@ -76,7 +76,7 @@ Moves a card to a column, at a row of it.
 ------------------------------------------------------------------------
 @place! = (card Text, to Text, at Integer) -> {
   Lists.place!(card, to, at)
-  arrange!()
+  arrange!
 }
 
 ------------------------------------------------------------------------
@@ -84,12 +84,12 @@ Moves a card to a column by its neighbours there (Lists.place_near!).
 ------------------------------------------------------------------------
 @place_near! = (card Text, to Text, prev Text, next Text, row Integer) -> {
   Lists.place_near!(card, to, prev, next, row)
-  arrange!()
+  arrange!
 }
 
 ------------------------------------------------------------------------
 Kept current: arranged as each list and ticket is read, and again as one
 changes, on disk or through here.
 ------------------------------------------------------------------------
-sub Lists.changes, (n Integer) -> { arrange!() }
-sub Tickets.changes, (n Integer) -> { arrange!() }
+sub Lists.changes, (n Integer) -> { arrange! }
+sub Tickets.changes, (n Integer) -> { arrange! }

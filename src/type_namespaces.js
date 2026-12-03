@@ -1018,6 +1018,10 @@ function lowerFileViews(body, outer, ctx) {
         used = true;
         return;
       }
+      // A File call with no arguments, its parens dropped (`ds[k].read`), is that call.
+      if (n.type === 'DotAccessExpr' && entryOf(n.object) && FILE_CALLS.has(n.property)) {
+        replace(n, { type: 'DotCallExpr', object: n.object, method: n.property, args: [] });
+      }
       if (n.type === 'DotCallExpr' && entryOf(n.object) && FILE_CALLS.has(n.method)) {
         const e = entryOf(n.object);
         const args = n.args || [];

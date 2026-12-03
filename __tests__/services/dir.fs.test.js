@@ -41,6 +41,12 @@ const script = `
     r Text = ds[k].write!(Doc(b), if: null)
     return r
   }
+  @raw = (k Text) -> {
+    text, version = ds[k].read
+    t Text = text ?? "none"
+    v Text = version ?? "none"
+    return t, v
+  }
   @drop! = (k Text) -> {
     r Text = ds[k].delete!()
     return r
@@ -59,7 +65,7 @@ const script = `
   }
   @unlist! = (k Text, card Text) -> { unlist!(k, card) }
   @clear! = (k Text) -> {
-    drop! = (n Text) -> { ds[n].delete!() }
+    drop! = (n Text) -> { ds[n].delete! }
     drop!(k)
   }
   @watch. = (k Text) -> { sub ds[k], (d Doc | null) -> { last <- Doc.body(d ?? Doc("gone")) } }
@@ -200,6 +206,20 @@ describe('a Dir, through the host', () => {
         { output: { id: '6', op: 'delete!', to: 'Dir:1:[a.md]', from: ':clear!:drop!' } },
         { input: { id: '6', re: ['ok'], ty: ['Text'] } },
         { output: { id: 'b', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      ],
+    });
+  });
+
+  it('read, its parens dropped, gives an entry\'s text and version', async () => {
+    await createActor(script, {
+      compileOptions: { remotes },
+      expects: [
+        { output: { id: '1', op: [['./tickets/*.md'], '$new'], ty: [['Text']], to: 'Dir' } },
+        { input: { id: '1', re: ['#<Dir:1>', { path: '/tickets' }], ty: ['Dir', { path: 'Text' }], from: 'Dir' } },
+        { input: { id: 'a', op: [['a.md'], 'raw'], ty: [['Text']], from: 'c' } },
+        { output: { id: '2', op: 'read', to: 'Dir:1:[a.md]', from: ':raw' } },
+        { input: { id: '2', re: ['# A', 'v1'], ty: ['Text', 'Text'] } },
+        { output: { id: 'a', re: ['# A', 'v1'], ty: ['Text', 'Text'], to: 'c' } },
       ],
     });
   });

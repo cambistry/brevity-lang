@@ -50,7 +50,10 @@ function settleTail(fn, stmts) {
     return returnSelfFromBranches(last.expr);
   }
   if (last.type === 'ImplicitReturn' || last.type === 'ExprStatement') {
-    if (PURE_TAIL.has(last.expr?.type)) throw tailValueError(fn);
+    // A bare name with a `!` is a writer's call, never a value (the function itself is `&name!`):
+    // a statement, lowered to the call with the bare calls (src/bare_calls.js).
+    const bareWrite = last.expr?.type === 'Identifier' && last.expr.name.endsWith('!');
+    if (PURE_TAIL.has(last.expr?.type) && !bareWrite) throw tailValueError(fn);
     if (last.type === 'ImplicitReturn') stmts[stmts.length - 1] = AST.exprStatement(last.expr);
   }
   return 'falls';
