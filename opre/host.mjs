@@ -13,7 +13,7 @@
 // `document` is the actor's service document, as a Brevity actor's is; the compiler takes
 // it as the dependency's `remotes`. Messages pass as objects, never through JSON: an
 // Integer is a BigInt.
-import { readFileSync, readdirSync, statSync, existsSync, mkdirSync, writeFileSync } from 'fs';
+import { readFileSync, readdirSync, statSync, existsSync, mkdirSync, writeFileSync, appendFileSync } from 'fs';
 import { dirname, basename, extname, join, relative, resolve, sep } from 'path';
 import { pathToFileURL } from 'url';
 import { spawnSync } from 'child_process';
@@ -181,14 +181,29 @@ const REAL_TIMERS = {
   now: () => Date.now(),
 };
 
+// A fault's entry in a log: one JSON object to a line, when, where (the actor, the op and the
+// message that raised it, or \`crash\` for the process), why, and the stack.
+const wire = (v) => JSON.stringify(v, (k, x) => (typeof x === 'bigint' ? x.toString() : typeof x === 'function' ? undefined : x));
+export function recordFault(path, { actor = null, op = null, message = null, error, crash = false }) {
+  const entry = {
+    time: new Date().toISOString(),
+    ...(crash ? { crash: true } : { actor, op, message: message && JSON.parse(wire(message)) }),
+    reason: error?.bvEx ?? error?.message ?? String(error),
+    stack: error?.stack ?? null,
+  };
+  mkdirSync(dirname(path), { recursive: true });
+  appendFileSync(path, `${wire(entry)}\n`);
+}
+
 // Runs apps in one host: each app's root, and one instance of each actor any of them
 // uses, shared. The host loads each root, and its body runs; any other actor comes into
 // existence with the first message sent to it (notes/a-file-actor-exists-from-its-first-message-2026-12-02.md).
 // A message goes to the actor its `to` names, read from where its sender is; one to no actor
 // here goes to `external`. `process`, `timers` and `spawn` (Node's spawnSync) are what the
 // actors see as the process, its timers and its way to run a command (the real ones, or
-// stand-ins in tests); `args`, the app's command-line arguments.
-export async function start(apps, { process: proc = globalThis.process, timers = REAL_TIMERS, spawn = spawnSync, args = [], external = () => {} } = {}) {
+// stand-ins in tests); `args`, the app's command-line arguments. `faults`, a log the app names
+// (`opre run --faults <path>`): each fault an actor hands the host is appended to it.
+export async function start(apps, { process: proc = globalThis.process, timers = REAL_TIMERS, spawn = spawnSync, args = [], external = () => {}, faults = null } = {}) {
   // Every actor the apps use, by file: how to make it. Built at launch, made on demand.
   const known = new Map();    // file → { app, dir, load: () => Promise<Actor> }
   // The actors that exist, by file. `ready` settles once its body has run.
@@ -275,9 +290,14 @@ export async function start(apps, { process: proc = globalThis.process, timers =
       exist(file).then(() => actors.get(file).actor.receive(next));
     });
   };
+  // A handler's exception, which its caller gets as \`ex\`: kept in the app's fault log, if it
+  // names one (notes/board-faults-2026-12-02.md).
+  const fault = (file, { op, message, error }) => {
+    if (faults) recordFault(faults, { actor: relative(actors.get(file)?.app.dir ?? dirname(file), file), op, message, error });
+  };
   // `created` hands us the actor before its construction runs, so a reply to what it
   // asks while it's built (a File it makes at file level) reaches it.
-  const bindingOf = (file) => ({ post: (msg) => route(file, msg), process: proc, timers, spawn, args, created: (actor) => { actors.get(file).actor = actor; } });
+  const bindingOf = (file) => ({ post: (msg) => route(file, msg), fault: (f) => fault(file, f), process: proc, timers, spawn, args, created: (actor) => { actors.get(file).actor = actor; } });
   // A `.bv` actor runs its build (a fresh import, one per host); an `.mjs` one is an opre actor itself.
   const loader = (file, out) => (out ? async () => (await import(`${pathToFileURL(out).href}?v=${Date.now()}${Math.random()}`)).default : () => loadModule(file));
 

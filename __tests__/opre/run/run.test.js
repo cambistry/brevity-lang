@@ -41,6 +41,6 @@ describe('opre command', () => {
 
   it('takes a command and an actor', () => {
     const r = opre();
-    expect({ status: r.status, stdout: r.stdout, stderr: r.stderr }).toEqual({ status: 2, stdout: '', stderr: 'usage: opre build <actor> | opre run <actor> [args…]\n' });
+    expect({ status: r.status, stdout: r.stdout, stderr: r.stderr }).toEqual({ status: 2, stdout: '', stderr: 'usage: opre build <actor> | opre run [--faults <log>] <actor> [args…]\n' });
   });
 });

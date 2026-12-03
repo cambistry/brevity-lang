@@ -1,0 +1,20 @@
+Box = *(k Integer) -> {
+  @first = () -> {
+    xs List[Integer] = []
+    v Integer = List.at(xs, k)
+    return v
+  }
+}
+
+@divide = (k Integer) -> {
+  v Integer = 10 / k
+  return v
+}
+
+@viaBox = () -> {
+  b = Box(0)
+  v Integer = b.first()
+  return v
+}
+
+@fine = () -> 1

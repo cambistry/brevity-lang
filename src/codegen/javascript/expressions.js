@@ -54,7 +54,9 @@ export function blockHeads(actorNodes, node) {
 // \`call\`: the construction, whose calling scope its class's \`(:from)\` reads.
 export function childBinding(ctx, cls, call = null) {
   const reqFrom = call ? `, reqFrom: ${call.passesRequestFrom ? '_reqFrom' : selfScope(ctx, call)}` : '';
-  if (!ctx.readsOuter) return `{post: (msg) => this.receive(msg)${reqFrom}}`;
+  // A fault in the child goes to the host through us.
+  const fault = 'fault: (f) => this.#binding.fault?.(f)';
+  if (!ctx.readsOuter) return `{post: (msg) => this.receive(msg), ${fault}${reqFrom}}`;
   const outer = ctx.inClass ? 'this.#outer' : 'this';
   const here = ctx.currentActor?.name ?? null;
   const node = cls && ctx.actorNodes?.get(cls);
@@ -83,7 +85,7 @@ export function childBinding(ctx, cls, call = null) {
   // from (notes/from-names-the-sending-scope-2026-11-29.md).
   const atField = node?.singletonOf
     ? `, at: ${ctx.inClass ? `(this.#_at ?? '') + ` : ''}${JSON.stringify(selfAddress(publicLabel(node) ?? node.singletonOf))}` : '';
-  return `{post: (msg) => this.receive(msg), outer: ${outer}, chain: ${chain}${baseField}${birth}${atField}${reqFrom}}`;
+  return `{post: (msg) => this.receive(msg), ${fault}, outer: ${outer}, chain: ${chain}${baseField}${birth}${atField}${reqFrom}}`;
 }
 
 export function stateKey(name) {

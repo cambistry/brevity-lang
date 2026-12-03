@@ -24,13 +24,18 @@ screen or a lost scrollback usually hides it.
 
 Not now: Tensile reading the log; the bv `--print` diffed against board.mjs's in the board suite.
 
-## Open: who writes the log
+## Who writes the log: the host
 
-The host names no place for an app's state, so the log's path is the app's. Two ways:
-- the host tells the app of each fault, as a subscription (a `system/` actor, as the clock is),
-  and the app writes it through `File`: the host stays out of the app's tree, but a fault in
-  the writer itself is lost;
-- the app names a log to the host when it starts (`opre run --faults .scratch/faults.log`), and
-  the host writes it: nothing is lost, and the host writes a path it was given, not one it chose.
+The app names a log when it starts, `opre run --faults <log>`, read from the app's folder (the
+board: `--faults .scratch/faults.log`), and the host writes it: a fault log that can itself fault
+is the wrong failure, and the host writes only a path it was given. (The other way, a `system/`
+actor telling the app of each fault and the app writing through `File`, loses a fault in the
+writer and can't keep a crash.)
 
-Leaning to the second: a fault log that can fault is the wrong failure.
+- **How a fault reaches the host.** A js actor's receive `catch` hands its binding's `fault` the
+  op, the message and the exception, and replies the same `ex` as before. A class's instance
+  hands it to the actor that made it, and so on up to the host.
+- **The log.** One JSON object to a line: `time`; `actor` (its file, from the app's folder), `op`
+  and `message`; or `crash: true` for the process; `reason` (the exception's message, or the
+  `bvEx` its caller sees) and `stack`. A process crash (an uncaught exception or rejection) is
+  appended, then printed to stderr, and the process exits 1.

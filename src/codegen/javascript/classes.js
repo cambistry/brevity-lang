@@ -1582,6 +1582,7 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
     // A call it makes through the file actor (\`lift\`) is translated here and
     // by each parent above us, but its \`from\` is the file actor's.
     inst._adoptBinding({
+      fault: (f) => this.#binding.fault?.(f),
       post: (msg) => {
         const { ty, ...rest } = msg;
         const out = { ...local(rest), to: msg.to, from: msg.from ? _opre_under(msg.from, addr) : ':' + addr };
@@ -1912,6 +1913,8 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
     try {
 ${ifChain}
     } catch (err) {
+      // The host keeps the fault: the op, the message and the exception (notes/board-faults-2026-12-02.md).
+      this.#binding.fault?.({ op: opName, message, error: err });
       const _route = message._route || (from === '__self' ? (msg) => this.receive(msg) : (msg) => this.#binding.post(msg));
       _route({ id, ex: { [opName]: err?.bvEx ?? 'error' }, to: _replyTo });
       return;
