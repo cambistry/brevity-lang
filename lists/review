@@ -101,3 +101,4 @@ bv-board-arranges-once-per-change
 an-untyped-bind-of-a-call-takes-its-known-type
 bv-board-crashes-on-an-empty-ticket-or-column
 fix-rust-replies-an-untyped-local-s-name-for-its-value
+fix-js-asks-a-type-for-a-bind-from-a-destructured-reply
