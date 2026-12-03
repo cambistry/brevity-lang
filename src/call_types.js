@@ -308,6 +308,22 @@ export function markFieldTypes(ast) {
         // A destructure of a value of a known type: each untyped item is its field's type.
         if (n.type === 'DestructureAssign' && Array.isArray(n.pattern)) {
           const decl = table.get(typeOf(n.source) ?? n.source?.typeNameEnc);
+          // Of an own function's reply of one shape (\`a, :d = pair(n)\`): each item, its slot's.
+          const own = !decl && n.source?.type === 'FunctionCallExpr' && n.source.callee?.type === 'Identifier' && !n.source.outerFnCall
+            ? (actor.functions || []).filter(f => f.name === n.source.callee.name) : [];
+          if (own.length === 1) {
+            const { alternatives, orSelf, opaque } = returnShapes(withTailReply(bodied(own[0])), cellTypes(actor));
+            const slots = alternatives.length === 1 && !orSelf && !opaque ? alternatives[0] : null;
+            const positional = slots ? slots.filter(x => !x.name) : [];
+            for (const item of slots ? n.pattern : []) {
+              if (!item || item.discard || item.spread || item.rest || item.typeEnc !== undefined) continue;
+              const slot = item.positional ? positional[item.idx] : slots.find(x => x.name === (item.key ?? item.name));
+              const t = slot?.typeEnc;
+              if (t === undefined || t === 'Anything' || isUnion(t)) continue;
+              item.typeEnc = t;
+              if (typeof item.name === 'string') env.set(item.name, t);
+            }
+          }
           if (decl) {
             const positional = (decl.fields || []).filter(f => !f.named);
             for (const item of n.pattern) {

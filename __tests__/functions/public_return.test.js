@@ -210,7 +210,7 @@ describe('public function return — lineal form', () => {
   it('lineal -> with typed key-value from private function', async () => {
     await expectBehavior(script,
       { input: { id: '3', op: 'spaciousKeyValue', from: 'c' } },
-      { output: { id: '3', re: [{ x: 99 }], to: 'c' } },
+      { output: { id: '3', ty: [{ x: 'Integer' }], re: [{ x: 99 }], to: 'c' } },
     );
   });
 

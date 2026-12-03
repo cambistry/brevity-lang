@@ -11,7 +11,11 @@ untyped one does too.
 
 - **Which values:** a call's reply (own function, class method, service entry), a field of a
   value of known type (`c.slug`), what a List, Text, Blob, Math or Object function gives
-  (`List.map`, `List.filter`, `List.sort`, `reduce`, `Text.size`).
+  (`List.map`, `List.filter`, `List.sort`, `reduce`, `Text.size`), and arithmetic on values of
+  known types (`r = a + d`).
+- **A destructure's names** of an own function's reply of one shape (`a, :d = pair(n)`) take
+  its slots' types, each checked as it's bound.
+- **A value nothing types** (arithmetic on a lambda's reply) is bound untyped, on every target.
 - **Where:** every body: a function's, a block's, a lambda's, a `sub` handler's.
 - **A name's first bind only.** A rebind keeps the type the name has.
 - **A data type only.** A built-in, a declared type, a List, a shape, a union. A value whose type

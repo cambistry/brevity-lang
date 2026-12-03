@@ -1111,7 +1111,9 @@ export function genLocals(ctx, body, outerEnv) {
     if (s.value.type === 'Identifier' && ctx.lambdaVarNames.has(s.value.name)) {
       return emitBinding(s.name, genExpr(ctx, s.value));
     }
-    throw new Error(`Variable '${s.name}' requires a type annotation — use '${s.name} Type = ...'`);
+    // Any other value (\`a + d\` of names whose types aren't known): bound as it is, untyped,
+    // as on every target.
+    return emitBinding(s.name, genExpr(ctx, s.value));
   }).join('');
   return result;
 }

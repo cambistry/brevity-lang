@@ -1760,7 +1760,7 @@ function validateProgram(ast, options = {}) {
 // Values of other kinds (a literal, a name, an actor, a function) are typed where they're used.
 // Whether any bind was typed.
 const INFERRED_BINDS = new Set(['FunctionCallExpr', 'DotCallExpr', 'DotAccessExpr', 'ListMethodExpr', 'TextMethodExpr',
-  'BlobMethodExpr', 'GraphemeTextMethodExpr', 'ObjectMethodExpr', 'MathMethodExpr', 'SizeExpr', 'OverExpr', 'ReduceExpr', 'SortByExpr']);
+  'BlobMethodExpr', 'GraphemeTextMethodExpr', 'ObjectMethodExpr', 'MathMethodExpr', 'SizeExpr', 'OverExpr', 'ReduceExpr', 'SortByExpr', 'BinaryExpr']);
 // A file binding given no type (\`el = <div>…</div>\`) whose value is an actor takes the actor's
 // type: Text and an address are both strings at run time, so its sends are tagged by it
 // (notes/opre-text-and-addresses-2026-11-27.md). A binding holding data stays as it is, read
@@ -1919,6 +1919,12 @@ function typeUntypedBinds(ast) {
         walk(s, scope, names);
         if ((s?.type === 'TypedAssign' || s?.type === 'RefDecl') && typeof s.name === 'string' && s.typeNameEnc !== undefined) scope.set(s.name, s.typeNameEnc);
         if ((s?.type === 'Assign' || s?.type === 'TypedAssign' || s?.type === 'RefDecl') && typeof s.name === 'string') names.add(s.name);
+        // A destructure's typed items (\`a, :d = pair(n)\`, src/call_types.js), as typed binds.
+        if (s?.type === 'DestructureAssign') for (const item of s.pattern || []) {
+          if (typeof item?.name !== 'string' || item.discard) continue;
+          names.add(item.name);
+          if (item.typeEnc !== undefined) scope.set(item.name, item.typeEnc);
+        }
       }
       return;
     }

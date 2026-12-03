@@ -230,7 +230,7 @@ ${RUN.map(kw => `    @${kw} = (n Integer) -> n + ${at(kw)}`).join('\n')}
   it('a key may be a keyword: destructured under another name', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'destructured', from: 'c' } },
-      { output: { id: '1', re: [5], to: 'c' } },
+      { output: { id: '1', ty: ['Integer'], re: [5], to: 'c' } },
     );
   });
 

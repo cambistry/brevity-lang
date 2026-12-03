@@ -2195,6 +2195,9 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
             : null;
           if (computed) typeEnv.set(s.name, computed);
           if (s.value.type === 'StringLiteral') val += '.to_string()';
+          // Arithmetic whose type isn't known gives what its operands make (a BigInt, a Value):
+          // as a Value.
+          if (!computed && s.value.type === 'BinaryExpr') val = `bv_val(${val})`;
           lines.push(`${I}let ${mintRustSsa(s.name)}: ${computed ? rustType(computed) : 'Value'} = ${val};`);
         }
       }

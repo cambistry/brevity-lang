@@ -37,3 +37,33 @@ describe('a reply of an untyped local, by name', () => {
     await expectBehavior(script, { input: { id: '3', op: [[7], 'private'], ty: [['Integer']], from: 'c' } }, { output: { id: '3', re: [{ r: 7 }], to: 'c' } });
   });
 });
+
+// A bind of arithmetic on names a destructure of an own call gives: typed by the reply's
+// types, as the names are. Where nothing types it (a lambda's reply), it's bound untyped.
+describe('a bind of arithmetic on destructured names', () => {
+  const script = `
+    pair = (n Integer) -> {
+      return n, d: 2
+    }
+
+    @parts = (n Integer) -> {
+      a, :d = pair(n)
+      r = a + d
+      return :r
+    }
+
+    @untyped = (n Integer) -> {
+      f = (x) -> x
+      r = f(n) + 1
+      return :r
+    }
+  `;
+
+  it('takes the reply\'s types', async () => {
+    await expectBehavior(script, { input: { id: '1', op: [[4], 'parts'], ty: [['Integer']], from: 'c' } }, { output: { id: '1', ty: [{ r: 'Integer' }], re: [{ r: 6 }], to: 'c' } });
+  });
+
+  it('is bound untyped where nothing types it', async () => {
+    await expectBehavior(script, { input: { id: '2', op: [[4], 'untyped'], ty: [['Integer']], from: 'c' } }, { output: { id: '2', re: [{ r: 5 }], to: 'c' } });
+  });
+});
