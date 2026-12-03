@@ -82,3 +82,4 @@ rust-s-open-object-is-a-sorted-pair-vector
 fix-bv-board-shows-a-column-for-an-empty-unnamed-list
 fix-an-untyped-local-loses-its-inferred-type
 fix-opre-dir-s-watcher-test-is-flaky
+a-one-value-bind-short-of-its-value-names-it
