@@ -810,7 +810,8 @@ function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines) {
         } else if (s.typeNameEnc === 'Integer') {
           converted = isValueExpr ? convertFromValue(valExpr, 'Integer') : convertFromValue(`bv_val(${valExpr})`, 'Integer');
         } else {
-          converted = isValueExpr ? convertFromValue(valExpr, s.typeNameEnc) : convertFromValue(`json!(${valExpr})`, s.typeNameEnc);
+          // An Integer is a BigInt, which json! can't take: bv_val makes it a Value.
+          converted = isValueExpr ? convertFromValue(valExpr, s.typeNameEnc) : convertFromValue(`${exprType === 'Integer' ? 'bv_val' : 'json!'}(${valExpr})`, s.typeNameEnc);
         }
         blockLines.push(`${I}    ${converted}`);
         // Pop child scope before minting outer binding
@@ -829,7 +830,7 @@ function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines) {
         } else if (s.typeNameEnc === 'Integer') {
           converted = isValueExpr2 ? convertFromValue(valExpr, 'Integer') : convertFromValue(`bv_val(${valExpr})`, 'Integer');
         } else {
-          converted = isValueExpr2 ? convertFromValue(valExpr, s.typeNameEnc) : convertFromValue(`json!(${valExpr})`, s.typeNameEnc);
+          converted = isValueExpr2 ? convertFromValue(valExpr, s.typeNameEnc) : convertFromValue(`${exprType2 === 'Integer' ? 'bv_val' : 'json!'}(${valExpr})`, s.typeNameEnc);
         }
         // Pop child scope
         G.ctx.ssaScope = innerSsaScopeBefore;
@@ -1708,6 +1709,9 @@ function genRustAssignFnCall(s, typeEnv, sCtx, I, lines, fnDefs, body, mutableVa
               fnDefs.set(s.name, { node: retFunction.node, defIdx: i });
             }
           }
+        } else if (tracked) {
+          // A local function's call: its body inlined, as a typed bind's is.
+          handleTypedAssign_FunctionCallExpr({ ...s, typeNameEnc: typeEnv.get(s.name) ?? 'Anything' }, typeEnv, fnDefs, I, lines);
         } else {
           // Normal function call in Assign
           const knownType = typeEnv.get(s.name);
@@ -3315,7 +3319,7 @@ function genRustReBody(fields, typeEnv, refNames) {
     const posVals = pos.map(reFieldVal);
     const namedInserts = named.map(f => {
       if ('sigil' in f) {
-        const val = resolveFieldName(f.sigil) || (typeEnv.has(f.sigil) ? rustSsaResolve(f.sigil) : JSON.stringify(f.sigil));
+        const val = resolveFieldName(f.sigil) || rustSsaResolve(f.sigil);
         const t = f.typeEnc ?? typeEnv.get(f.sigil);
         const wrapped = toJsonValue(val, t);
         const needsClone = wrapped === val && /^[a-z_]\w*$/i.test(val);
@@ -3339,7 +3343,7 @@ function genRustReBody(fields, typeEnv, refNames) {
       const inserts = [];
       for (const f of named) {
         if ('sigil' in f) {
-          const val = resolveFieldName(f.sigil) || (typeEnv.has(f.sigil) ? rustSsaResolve(f.sigil) : JSON.stringify(f.sigil));
+          const val = resolveFieldName(f.sigil) || rustSsaResolve(f.sigil);
           // Use bv_val() universally — handles both BigInt and Value
           const isSimpleVar = /^[a-z_]\w*$/i.test(val);
           const wrapped = `bv_val(${isSimpleVar ? `${val}.clone()` : val})`;
