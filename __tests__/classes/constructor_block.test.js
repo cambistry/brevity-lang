@@ -344,10 +344,14 @@ describe('a cell in a class\'s constructor block set from another actor\'s reply
   });
 });
 
+// Its send of a local of its own carries the local's type, as a function's does.
 describe('a cell in the file\'s constructor block set from another actor\'s reply', () => {
   const fileReply = `
     use Svc = "svc" as { one () -> (Integer) }
+    use Log = "log" as { note. (Text) => . }
     n Integer = Svc.one()
+    t Text = "up!"
+    Log.note(t)...
     @get = () -> n
   `;
 
@@ -356,6 +360,7 @@ describe('a cell in the file\'s constructor block set from another actor\'s repl
       expects: [
         { output: { id: '1', op: 'one', to: 'svc' } },
         { input: { id: '1', re: [4], ty: ['Integer'] } },
+        { output: { id: '2', op: [['up!'], 'note.'], ty: [['Text']], to: 'log' } },
         { input: { id: 'g', op: 'get', from: 'c' } },
         { output: { id: 'g', re: [4], ty: ['Integer'], to: 'c' } },
       ],

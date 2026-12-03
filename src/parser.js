@@ -6054,10 +6054,13 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       } else if (stmt.type === 'TypedAssign' || stmt.type === 'RefDecl') {
         const isRef = stmt.type === 'RefDecl' || isDepConstructorCall(stmt.value);
         const fromCallee = !stmt.typeName && !stmt.rhsType && isCall(stmt.value);
+        const typeName = stmt.typeName || stmt.rhsType || inferType(stmt.value);
         stateVarDecls.push({
           name: stmt.name,
-          typeName: stmt.typeName || stmt.rhsType || inferType(stmt.value) || 'Anything',
+          typeName: typeName || 'Anything',
           ...(fromCallee && { typeFromCallee: true }),
+          // Neither written nor inferred here: unless a later pass infers one, its type isn't known.
+          ...(!typeName && !fromCallee && { typeUnknown: true }),
           isRef,
         });
         initBody.push(AST.stateAssign(stmt.name, stmt.value, { isRef }));

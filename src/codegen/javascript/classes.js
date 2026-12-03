@@ -912,7 +912,14 @@ function genClass(ctx, actor, exportKw, remotes = null) {
     if (s.value.type === 'DotCallExpr') throw new Error(`internal: the block's cell '${s.name}' is set from a call that wasn't bound first`);
     return `    this.#${stateKey(s.name)} = ${genExpr(ctx, s.value)};`;
   }
+  // The body's sends tag their args from its cells' and locals' types, as a function's do. A
+  // binding it gives no type goes untagged: tagged from its value, an actor it holds (an
+  // element) would read as Text.
+  const savedTypeEnv = ctx.currentTypeEnv;
+  const unknown = new Set(stateVarDecls.filter(v => v.typeUnknown && v.typeNameEnc === 'Anything').map(v => v.name));
+  ctx.currentTypeEnv = new Map([...buildTypeEnv(constructorParams, initBody, stateVarEnv, null, ctx.typeDecls).env].filter(([n]) => !unknown.has(n)));
   const bodyLines = initBody.map(genOneInitLine);
+  ctx.currentTypeEnv = savedTypeEnv;
   const coercionInitLines = serviceCoercions.map(s => {
     const refName = s.ref?.name || s.ref;
     return `    this.#${stateKey(s.name)} = ${ctx.stateVarNames.has(refName) ? `this.#${stateKey(refName)}` : genExpr(ctx, s.ref)};`;
