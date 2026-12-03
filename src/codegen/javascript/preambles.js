@@ -1,5 +1,5 @@
 import { _bv_eq } from './runtime/equality.js';
-import { _bv_to_wire, _bv_type_name, _bv_from_wire, _bv_unwire_packed, _bv_unwire_reply, _bv_sel, _bv_local_tokens, _bv_new_reply_addr, _bv_reply_one, _bv_text_esc, _bv_text_unesc, _bv_text_map, _bv_is_list_tag, _bv_sorted } from './runtime/wire.js';
+import { _bv_to_wire, _bv_type_name, _bv_from_wire, _bv_unwire_packed, _bv_unwire_reply, _bv_tags_of, _bv_sel, _bv_local_tokens, _bv_new_reply_addr, _bv_reply_one, _bv_text_esc, _bv_text_unesc, _bv_text_map, _bv_is_list_tag, _bv_sorted } from './runtime/wire.js';
 import { OPRE_TOKENS_PREAMBLE } from '../opre_tokens.js';
 
 // Canonical structural equality. Source lives in runtime/equality.js so the
@@ -22,6 +22,7 @@ export const WIRE_PREAMBLE = [
   _bv_from_wire.toString().replace(', _bv_types)', ')'),
   _bv_unwire_packed.toString().replace(', _bv_types)', ')'),
   _bv_unwire_reply.toString().replace(', _bv_types)', ')'),
+  _bv_tags_of.toString(),
   _bv_sel.toString(),
   _bv_local_tokens.toString(),
   _bv_new_reply_addr.toString(),

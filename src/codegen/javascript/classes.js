@@ -1282,7 +1282,8 @@ ${actor.spawnable ? `
       return p;
     }
     return new Promise((resolve, reject) => {
-      this.#pending.set(id, { resolve, reject });
+      // Who it's to: the reply's own tags (\`:T\`) are that actor's types.
+      this.#pending.set(id, { resolve, reject, to });
       const _msg = { id, op, to };
       if (ty !== undefined) _msg['ty'] = ty;
       if (from !== undefined) _msg['from'] = from;
@@ -1531,6 +1532,8 @@ ${readsOuter ? `  // A read of a cell of an actor this class is declared in, \`l
     op = Array.isArray(op) ? [...op.slice(0, -1), _sel(op[op.length - 1])] : _sel(op);
     const _opName = Array.isArray(op) ? op[op.length - 1] : op;
     const ty = Array.isArray(op) && op.length > 1 && Array.isArray(op[0]) ? [BvObject.argsTy(op[0], named)] : undefined;
+    // Its Text goes escaped by its tags, as any message's does: the arm reads it back plain.
+    if (ty !== undefined) op = [_bv_text_map(op[0], ty[0], _bv_text_esc), ...op.slice(1)];
     // A call to ourself never leaves us: a local id (#localId).
     const id = '.' + (++this.#localId);${[...silentFnNames].some(n => !intrinsicArm(n)) ? `
     if (${JSON.stringify([...silentFnNames].filter(n => !intrinsicArm(n)).map(wireLabel))}.includes(_opName)) {
@@ -1796,7 +1799,7 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
       }
       if (pending) {
         // A reply's values go on with its tags, which say how they unpack (BvObject.pack).
-        const _r = _bv_unwire_reply(message.re, message['ty']);
+        const _r = _bv_unwire_reply(message.re, _bv_tags_of(message['ty'], pending.to));
         if (Array.isArray(_r) && message['ty'] !== undefined) Object.defineProperty(_r, '_ty', { value: message['ty'] });
         if (pending.persistent) { pending.handler(_r); return; }
         this.#pending.delete(message.id); pending.resolve(_r); return;

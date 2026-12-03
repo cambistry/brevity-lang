@@ -26,3 +26,36 @@ describe('a typed value\'s Text fields on the wire', () => {
     );
   });
 });
+
+// A call to the actor's own function is a message too: its Text goes escaped and comes in
+// plain, once, as any message's.
+describe('Text passed to an own function', () => {
+  const script = `
+    type Note(title: Text)
+    note = (t Text) -> Note(title: t)
+    echo = (t Text) -> t
+    @titled = (t Text) -> {
+      n Note = note(t)
+      :title = n
+      return title
+    }
+    @echoed = (t Text) -> {
+      e Text = echo(t)
+      return e
+    }
+  `;
+
+  it('a pair of backslashes and a #< come back as they went, through a typed value', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [['a\\\\b \\\\\\\\c \\#<d'], 'titled'], ty: [['Text']], from: 'c' } },
+      { output: { id: '1', re: ['a\\\\b \\\\\\\\c \\#<d'], ty: ['Text'], to: 'c' } },
+    );
+  });
+
+  it('and as a Text alone', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [['a\\\\b \\\\\\\\c \\#<d'], 'echoed'], ty: [['Text']], from: 'c' } },
+      { output: { id: '1', re: ['a\\\\b \\\\\\\\c \\#<d'], ty: ['Text'], to: 'c' } },
+    );
+  });
+});

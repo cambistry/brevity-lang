@@ -18,11 +18,13 @@ cpSync(bv, app, { recursive: true, filter: (src) => !/__tests__|\.opre-build/.te
 writeFileSync(join(root, 'kanban', 'columns'), 'inbox   Inbox\nactive  Active\nreview  Review\n');
 writeFileSync(join(lists, 'inbox'), 'alpha\ngone\n');
 writeFileSync(join(lists, 'active'), 'beta\n');
-writeFileSync(join(lists, 'review'), 'gamma\n');
+writeFileSync(join(lists, 'review'), 'gamma\nepsilon\n');
 writeFileSync(join(tickets, 'alpha.md'), '# Alpha\n');
 writeFileSync(join(tickets, 'beta.md'), '# Beta\n');
 writeFileSync(join(tickets, 'gamma.md'), '# Gamma\n\n## Rejected 2026-12-02\n\nwhy\n');
 writeFileSync(join(tickets, 'delta.md'), '---\ncreated: 2026-12-01\n---\n# Delta\n');
+// A title as written: a lone `\\`, a pair, and `#<`.
+writeFileSync(join(tickets, 'epsilon.md'), '# Epsilon `\\`, `\\\\` and #< as written\n');
 writeFileSync(join(claims, 'beta'), 'station: Christophers-MacBook-Pro-3\nsince: 2026-12-02T10:00:00.000Z\nlast: 2026-12-02T10:00:00.000Z\n');
 writeFileSync(join(claims, 'gamma'), 'station: Chriss-Mac-mini\nsince: 2026-12-02T10:00:00.000Z\nlast: 2026-12-02T10:00:00.000Z\n');
 
@@ -52,8 +54,9 @@ describe('the board\'s print', () => {
         '## Active (active, 1)',
         '* Beta  [beta] [pro3]',
         '',
-        '## Review (review, 1)',
+        '## Review (review, 2)',
         '- Gamma  [gamma] [mini] !rejected',
+        '- Epsilon `\\`, `\\\\` and #< as written  [epsilon]',
         '',
         '## (unfiled) (1)',
         '- Delta  [delta]',
@@ -66,7 +69,7 @@ describe('the board\'s print', () => {
   it('writes only the statuses named', async () => {
     expect(await run(['--print', 'active', 'review'])).toEqual({
       code: 0,
-      out: '## Active (active, 1)\n* Beta  [beta] [pro3]\n\n## Review (review, 1)\n- Gamma  [gamma] [mini] !rejected\n\n',
+      out: '## Active (active, 1)\n* Beta  [beta] [pro3]\n\n## Review (review, 2)\n- Gamma  [gamma] [mini] !rejected\n- Epsilon `\\`, `\\\\` and #< as written  [epsilon]\n\n',
     });
   });
 });

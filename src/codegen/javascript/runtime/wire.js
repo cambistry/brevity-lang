@@ -89,7 +89,9 @@ export function _bv_sorted(v) {
 export function _bv_is_list_tag(tag) { return Array.isArray(tag) && tag[0] === '%t' && tag[1] === 'List'; }
 
 export function _bv_from_wire(tag, payload, _bv_types) {
-  if (tag === 'Text' || _bv_is_list_tag(tag)) return _bv_text_map(payload, tag, _bv_text_unesc);
+  if (tag === 'Text') return _bv_text_map(payload, tag, _bv_text_unesc);
+  // A List's elements each come in as their own type: a typed value's Text fields plain too.
+  if (_bv_is_list_tag(tag)) return Array.isArray(payload) ? payload.map(x => _bv_from_wire(tag[2][0], x, _bv_types)) : payload;
   const key = _bv_type_name(tag, _bv_types);
   if (!key || !Array.isArray(payload)) return payload;
   const decl = _bv_types[key];
@@ -110,11 +112,25 @@ export function _bv_from_wire(tag, payload, _bv_types) {
 // A reply's counterpart to `_bv_unwire_packed`: `re` and its parallel `ty`, in
 // wire shape. A positional reply tags per slot, with named slots in a trailing
 // object; a named reply tags per key. Slots whose tag names no known type pass through.
+// A reply's tags, its own types (\`:T\`) read as the types of the actor it came from (\`to\`, the
+// address it was sent to), as this program's registry keys them: \`/model/tickets\` and \`:Ticket\`
+// are \`/model/tickets:Ticket\`. Other tags, and every tag with no address, are as they came.
+export function _bv_tags_of(ty, to) {
+  if (typeof to !== 'string' || to === '' || to.startsWith('#<') || to.includes(':')) return ty;
+  const walk = (t) => (typeof t === 'string' ? (t.startsWith(':') && t.length > 1 ? to + t : t)
+    : Array.isArray(t) ? t.map(walk)
+      : t && typeof t === 'object' ? Object.fromEntries(Object.entries(t).map(([k, v]) => [k, walk(v)]))
+        : t);
+  return ty == null ? ty : walk(ty);
+}
+
 export function _bv_unwire_reply(re, ty, _bv_types) {
   if (ty == null || typeof ty !== 'object' || re == null || typeof re !== 'object') return re;
   if (Array.isArray(re) !== Array.isArray(ty)) return re;
+  // A slot's tag is a type (a name, or a \`%\` form such as a List's), or a nest of slots.
+  const nested = (t) => t !== null && typeof t === 'object' && !(Array.isArray(t) && typeof t[0] === 'string' && t[0].startsWith('%'));
   if (Array.isArray(re)) {
-    return re.map((v, i) => (typeof ty[i] === 'object'
+    return re.map((v, i) => (nested(ty[i])
       ? _bv_unwire_reply(v, ty[i], _bv_types)
       : _bv_from_wire(ty[i], v, _bv_types)));
   }
