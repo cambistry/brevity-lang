@@ -1,3 +1,4 @@
 bv-lists-cards-of-a-status-with-no-list-fails
 js-gives-null-for-an-if-nested-in-an-else-bound-as-a-value
 fix-bv-lists-change-count-test-is-flaky
+a-typed-field-of-a-typed-value-goes-on-the-wire-in-its-wire-form
