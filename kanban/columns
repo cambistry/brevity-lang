@@ -6,8 +6,8 @@ hopper         Hopper
 exterminate    Exterminate
 todo           To Do
 queued         Queued
-active         Active
 blocked        Blocked
+active         Active
 rejected       reJected
 review         Review
 done           Done
