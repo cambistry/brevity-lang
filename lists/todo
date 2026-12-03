@@ -1,4 +1,3 @@
-known-object-shapes-compile-to-slots
 rust-s-open-object-is-a-sorted-pair-vector
 opre-should-reuse-an-unchanged-build
 compiling-against-the-html-manifest-reads-it-anew-each-time
