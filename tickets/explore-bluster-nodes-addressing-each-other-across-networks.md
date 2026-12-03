@@ -26,51 +26,79 @@ introductions only. (Zooko's triangle, solved the usual way.)
 ## 2. Introduction: a one-time ceremony
 
 - **A wormhole code:** `bluster pair` on one machine prints `7-crossover-clockwork`; typed on the
-  other, a PAKE (as magic-wormhole does) runs through a relay that sees only ciphertext. Inside
-  it, the node bind, and each side picks its petname.
+  other, a PAKE (as magic-wormhole does) runs with its messages as DHT items under a key derived
+  from the code, so no relay is needed. Inside it, the node bind, and each side picks its
+  petname.
 - **Or a QR code** carrying the key and a set of routes.
 
 The edge record, `hash(sort(laptop, studio))`, is the relationship: both sides compute it without
 coordinating.
 
-## 3. Routes hang off the edge, and change
+## 3. Routes: serverless (the focus)
 
-The edge holds signed route announcements ("reach me at …"), which either side updates; a laptop
-that moves re-announces, and `studio:board` never changes (mobile IP's and QUIC's connection IDs,
-a layer up). Tried in order, as ICE does:
+Decided (the user, 2026-12-02): serverless only, direct connection found through the DHT. Nothing
+the user runs or rents stands between the nodes.
 
-1. **Direct:** IPv6, often with no NAT, or UDP hole punching after a rendezvous.
-2. **Published endpoints, no server:** a signed mutable record in the BitTorrent mainline DHT
-   under the node's key (BEP 44, as Pkarr does). The key already bound is the lookup key.
-3. **A relay that's just a parent:** a small node (a VPS, a Cloudflare Durable Object) holding
-   both edges. Parents rewrite addresses anyway, so it's one more hop in the tree; it can't forge,
-   since the payload is signed apart from the headers it rewrites.
-4. **Store-and-forward mailbox**, below.
+**One signed record per node and edge,** the node's route announcement:
 
-## 4. The mailbox: delivery through anything that syncs
+    { "node": "<key>", "seq": 42, "expires": "…",
+      "routes": [["udp", "[2001:db8::7]:4433"], ["udp", "203.0.113.9:51820"]] }
 
-Messages are signed and content-addressed, so the store needn't be trusted: it can't forge, and
-can't reorder unnoticed.
+The highest `seq` wins wherever a copy came from; it's signed, so any copy can be checked.
 
-- **A git branch,** as `.kanban` syncs the board: each node commits envelopes to
-  `bluster/<edge-hash>`, named by digest, and pulls the other's. Seconds of latency, no
-  infrastructure, through any firewall.
-- **A shared folder** (iCloud Drive, Dropbox): an envelope per file, named by digest, the receiver
-  watching it. Opre's `Dir` subscriptions could make this transport a Brevity actor.
+**The DHT is the rendezvous.**
+- Each node puts its record as a BEP 44 mutable item in the BitTorrent mainline DHT, which already
+  has an ed25519 signature, a `seq` and up to 1000 bytes of value.
+- Per edge: the item's `salt` is derived from the pairing's shared secret, so its key,
+  `SHA1(pubkey + salt)`, can't be found or linked to the node without the secret. The value is
+  encrypted to the peer, so the endpoints aren't public either.
+- Items expire after about two hours: re-put on a timer and at once on an address change; the
+  peer polls.
+- Joining the DHT the first time uses its public bootstrap nodes; after that, the node's own cache
+  of DHT nodes.
 
-Named by the edge hash, the store sees an opaque ID, not who is talking. Named by digest, a message
-that arrives by two routes is one.
+**The DHT is the STUN too.** A BEP 42 response carries the requester's address as the responder
+saw it (`ip`). Several agreeing give the node's public address and port.
 
-## For two workstations
+**Direct, easiest first:**
+1. Ask the router: UPnP-IGD, NAT-PMP or PCP maps a port, and the announced endpoint is reachable.
+2. IPv6: global addresses on both ends, no NAT, only stateful firewalls, which (3) gets through.
+3. UDP hole punching: each side reads the other's endpoint from the DHT and sends to it at once.
+   A fresh record from the peer is the signal to punch for a few seconds.
+4. A hard (symmetric) NAT gives each destination its own port: try many ports at once, by the
+   birthday paradox, as Tailscale does. Works for one hard NAT against an easy one.
 
-Pair once with a wormhole code; publish endpoints in the DHT and try direct; fall back to a
-git-branch mailbox; add a relay when needed. Programs write only `studio:board`.
+**Keeping it.** NAT mappings last tens of seconds: a keepalive about every 25 s. QUIC over the
+punched path gives reliable encrypted streams, and its connection migration keeps the session
+across an address change (the session is the edge's, not the socket's). On a network change:
+re-announce, punch again.
+
+**The edge as an actor.** On each node, the edge (`hash(sort(a, b))`) is an Opre actor with a
+subscribable `routes` cell: its own record and the peer's latest. The transports (UDP, the DHT)
+are host actors beside it, as `Git` is beside the board, so the policy (which route, when to retry,
+when to switch) is Brevity code that can be tested.
+
+**The limit.** Symmetric NATs on both ends (carrier-grade NAT on both, two strict corporate
+networks) leave no serverless path: a third party has to carry the traffic. Later, another node of
+the user's own could be that party. Until then the node detects the case and says so plainly.
+
+Open:
+- Which key signs: the node's, or one per edge (each edge's routes unlinkable from another's)?
+- How fast a moving laptop is found again, against how often the DHT takes a put.
+- Both ends moving at once: each side's view of the other lags.
+
+## Considered, not chosen
+
+A relay (a node on a VPS or a Cloudflare Durable Object, holding both edges as an Opre parent) and
+a store-and-forward mailbox (signed envelopes through a git branch or a shared folder, named by
+digest under the edge hash). Each needs a server or a service the user runs or depends on.
 
 ## Hard parts
 
-- **Ordering across routes:** a direct message can overtake one still in the mailbox. A sequence
-  number per edge, inside the signed payload; Opre's planned cross-actor transactions need it too.
-- **Replay and staleness:** an old envelope is still validly signed: an expiry, or a set of
-  digests seen.
+- **Ordering across a route change:** a message on the new path can overtake one still in flight
+  on the old. A sequence number per edge, inside the signed payload; Opre's planned cross-actor
+  transactions need it too.
+- **Replay and staleness:** an old message or route record is still validly signed: an expiry,
+  `seq`, or a set of digests seen.
 - **A lost key:** the petname points at a dead key. Revoking and re-pairing; the other workstation
   could vouch for the new key (`Cosigned`).
