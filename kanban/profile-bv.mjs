@@ -1,21 +1,46 @@
 #!/usr/bin/env node
 // Measures the bv board (kanban/bv) over a copy of this checkout's .kanban, on a stand-in
-// terminal: the time to its first paint and until it's quiet, then per key (a cursor move, and
-// a grab, carry and drop) the time to its paint, the messages it sent and the files it read,
-// with the most frequent messages. The copy has no git, so the board's sync does nothing.
+// terminal. First the time to its first paint and until it's quiet, with the messages it sent
+// and the files it read. Then each kind of key (a cursor move, a column move, a grab, a carry and
+// a drop), each pressed `--keys` times or once: its time to paint (median, 90th percentile and
+// slowest), the board's CPU time, the bytes it wrote to the terminal, and its messages, with the
+// most frequent. Then the CPU of the keys, by kind of work and by function. The copy has no git,
+// so the board's sync does nothing.
 //
-//   node kanban/profile-bv.mjs [<.kanban>]      (this checkout's .kanban by default)
+//   node kanban/profile-bv.mjs [--load <n>] [--keys <n>] [--top <n>] [<.kanban>]
 //
-// Its numbers are this machine's and this board's: compare runs, not boards.
+//   --load <n>   n busy processes beside the board, as a test run's workers are (default 0)
+//   --keys <n>   cursor presses to time; column moves are a fifth of them (default 20)
+//   --top <n>    functions to list by CPU (default 15)
+//
+// Its numbers are this machine's and this board's: compare runs, not boards. Run under the
+// same load to compare; the time to paint excludes the terminal's own drawing of the bytes.
 import { EventEmitter } from 'events';
 import { cpSync, existsSync, mkdtempSync, mkdirSync, rmSync } from 'fs';
-import { tmpdir } from 'os';
+import { spawn } from 'child_process';
+import { cpus, tmpdir } from 'os';
 import { dirname, join, relative } from 'path';
 import { fileURLToPath } from 'url';
+import { Session } from 'inspector/promises';
 import { appOf, start } from '../opre/host.mjs';
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..');
-const kanban = process.argv[2] ?? join(repo, '.kanban');
+const args = process.argv.slice(2);
+const option = (name, fallback) => {
+  const at = args.indexOf(name);
+  if (at < 0) return fallback;
+  const n = Number(args[at + 1]);
+  if (!Number.isInteger(n) || n < 0) {
+    console.error(`profile-bv: ${name} takes a whole number`);
+    process.exit(2);
+  }
+  args.splice(at, 2);
+  return n;
+};
+const load = option('--load', 0);
+const presses = option('--keys', 20);
+const top = option('--top', 15);
+const kanban = args[0] ?? join(repo, '.kanban');
 if (!existsSync(join(kanban, 'tickets'))) {
   console.error(`profile-bv: no tickets in ${kanban}: name a .kanban to measure over`);
   process.exit(1);
@@ -28,6 +53,14 @@ for (const f of ['station.mjs', 'columns']) cpSync(join(repo, 'kanban', f), join
 for (const d of ['lists', 'tickets', 'claims']) {
   if (existsSync(join(kanban, d))) cpSync(join(kanban, d), join(root, '.kanban', d), { recursive: true });
 }
+
+// The load: processes of their own, so the board's CPU time stays its own.
+const busy = Array.from({ length: load }, () => spawn(process.execPath, ['-e', 'for (;;) {}'], { stdio: 'ignore' }));
+const end = (code) => {
+  for (const b of busy) b.kill();
+  rmSync(root, { recursive: true, force: true });
+  process.exit(code);
+};
 
 // What a step sent and read.
 let counts = new Map();
@@ -45,17 +78,24 @@ const trace = {
   },
   read() { reads++; },
 };
-const report = (label, ms) => {
-  console.log(`${label.padEnd(34)} ${ms.toFixed(0).padStart(6)} ms ${String(messages).padStart(6)} messages ${String(reads).padStart(6)} reads`);
-  for (const [k, n] of [...counts].sort((a, b) => b[1] - a[1]).slice(0, 4)) console.log(`${''.padEnd(36)}${String(n).padStart(6)}  ${k}`);
+const tally = () => {
+  const t = { messages, reads, counts };
   counts = new Map();
   messages = 0;
   reads = 0;
+  return t;
 };
+const commonest = (cs) => [...cs].sort((a, b) => b[1] - a[1]).slice(0, 4);
 
 let paints = 0;
+let bytes = 0;
 const stdin = Object.assign(new EventEmitter(), { setRawMode() {}, resume() {}, pause() {}, setEncoding() {} });
-const stdout = Object.assign(new EventEmitter(), { columns: 200, rows: 50, write: (s) => { if (s.startsWith('\x1b[H')) paints++; return true; } });
+const write = (s) => {
+  bytes += Buffer.byteLength(s);
+  if (s.startsWith('\x1b[H')) paints++;
+  return true;
+};
+const stdout = Object.assign(new EventEmitter(), { columns: 200, rows: 50, write });
 const proc = { env: { TERM_PROGRAM: 'iTerm.app', KANBAN_POLL: '100000' }, stdin, stdout, on() {}, exit() {} };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const painted = async (n) => { while (paints < n) await sleep(1); };
@@ -66,26 +106,95 @@ const quiet = async (from) => {
   return performance.now() - from - 300;
 };
 
+console.log(`load: ${load} busy processes, ${cpus().length} cores`);
 let t = performance.now();
 const host = await start([appOf('kanban/bv', { root })], { process: proc, spawn: () => ({ status: 0 }), trace });
 await painted(1);
 console.log(`first paint ${(performance.now() - t).toFixed(0)} ms, building included`);
-report('start, until quiet', await quiet(t));
+const startup = await quiet(t);
+const s = tally();
+console.log(`start, until quiet ${startup.toFixed(0)} ms, ${s.messages} messages, ${s.reads} reads`);
+for (const [k, n] of commonest(s.counts)) console.log(`${String(n).padStart(8)}  ${k}`);
 
-const key = async (k, label) => {
+// Each press of a kind: its time to paint, the board's CPU, bytes written, and what it sent.
+const kinds = new Map();
+const press = async (k, kind) => {
   const p = paints;
+  bytes = 0;
+  const cpu = process.cpuUsage();
   t = performance.now();
   stdin.emit('data', k);
   await painted(p + 1);
   const toPaint = performance.now() - t;
+  const used = process.cpuUsage(cpu);
+  const written = bytes;
   await quiet(t);
-  report(label, toPaint);
+  const { messages: m, reads: r, counts: c } = tally();
+  if (!kinds.has(kind)) kinds.set(kind, []);
+  kinds.get(kind).push({ toPaint, cpu: (used.user + used.system) / 1000, bytes: written, messages: m, reads: r, counts: c });
 };
-for (let i = 0; i < 4; i++) await key(i % 2 ? 'k' : 'j', `${i % 2 ? 'k' : 'j'}: cursor, to paint`);
-await key('l', 'l: next column, to paint');
-await key(' ', 'space: grab, to paint');
-await key('j', 'j: carry, to paint');
-await key('\r', 'enter: drop, to paint');
+
+const session = new Session();
+session.connect();
+await session.post('Profiler.enable');
+await session.post('Profiler.setSamplingInterval', { interval: 100 });
+await session.post('Profiler.start');
+for (let i = 0; i < presses; i++) await press(i % 2 ? '\x1b[A' : '\x1b[B', 'cursor (up, down)');
+for (let i = 0; i < Math.max(1, Math.round(presses / 5)); i++) await press(i % 2 ? '\x1b[D' : '\x1b[C', 'column (left, right)');
+await press(' ', 'grab (space)');
+await press('\x1b[B', 'carry (down)');
+await press('\r', 'drop (enter)');
+const { profile } = await session.post('Profiler.stop');
+session.disconnect();
+
+const ranked = (xs) => [...xs].sort((a, b) => a - b);
+const median = (xs) => ranked(xs)[Math.floor(xs.length / 2)];
+const p90 = (xs) => ranked(xs)[Math.min(xs.length - 1, Math.floor(xs.length * 0.9))];
+const ms = (x) => x.toFixed(0).padStart(6);
+console.log(`\n${'key'.padEnd(22)} presses  to paint: median    p90 slowest    cpu  bytes  messages  reads`);
+for (const [kind, rs] of kinds) {
+  const paint = rs.map(r => r.toPaint);
+  console.log(`${kind.padEnd(22)} ${String(rs.length).padStart(7)}  ${' '.repeat(9)}${ms(median(paint))} ${ms(p90(paint))} ${ms(Math.max(...paint))} ${ms(median(rs.map(r => r.cpu)))} ${String(median(rs.map(r => r.bytes))).padStart(6)} ${String(median(rs.map(r => r.messages))).padStart(9)} ${String(median(rs.map(r => r.reads))).padStart(6)}`);
+}
+const all = new Map();
+for (const rs of kinds.values()) for (const r of rs) for (const [k, n] of r.counts) all.set(k, (all.get(k) ?? 0) + n);
+console.log('\nmessages over all the keys, most frequent:');
+for (const [k, n] of commonest(all)) console.log(`${String(n).padStart(8)}  ${k}`);
+
+// The keys' CPU from the profile's samples: each function's own time, and by kind of work.
+const nodes = new Map(profile.nodes.map(n => [n.id, n.callFrame]));
+const own = new Map();
+profile.samples.forEach((id, i) => own.set(id, (own.get(id) ?? 0) + (profile.timeDeltas[i] ?? 0)));
+const kindOf = ({ functionName: f, url }) => {
+  if (['(program)', '(garbage collector)'].includes(f)) return f;
+  if (/^#(selfSend|dispatch|send|fire)$|^(receive|_matchTypes)$/.test(f)) return 'messages: send, dispatch, match';
+  if (/^(pack|one|splat)$|^_bv(As|Wire)|^_bv_(to|from)_wire/.test(f)) return 'packing and type checks';
+  if (/^_bv_text_/.test(f)) return 'Text escaping and mapping';
+  if (/^_bv_list_|^_List|^_L_/.test(f)) return 'List operations';
+  if (/^_bv_eq$/.test(f)) return 'equality';
+  if (/build\.mjs/.test(url)) return 'the board\'s own code';
+  if (/\/opre\/|\/system\//.test(url)) return 'opre host';
+  return 'node';
+};
+const byKind = new Map();
+const byFunction = new Map();
+let total = 0;
+for (const [id, us] of own) {
+  const cf = nodes.get(id);
+  if (cf.functionName === '(idle)' || /inspector/.test(cf.url)) continue;
+  total += us;
+  const k = kindOf(cf);
+  byKind.set(k, (byKind.get(k) ?? 0) + us);
+  // A built actor by its source file; its line is the generated code's.
+  const file = cf.url.replace(/\?.*$/, '').replace(/^.*\/kanban\/bv\//, '').replace(/^\.opre-build\/(.*)\.build\/build\.mjs$/, '$1 (built)');
+  const where = `${cf.functionName || '(anonymous)'}  ${file}:${cf.lineNumber + 1}`;
+  byFunction.set(where, (byFunction.get(where) ?? 0) + us);
+}
+const share = (us) => `${(100 * us / total).toFixed(1).padStart(5)}%`;
+console.log(`\nCPU over all the keys: ${(total / 1000).toFixed(0)} ms, the profiler's own left out, by kind of work`);
+for (const [k, us] of [...byKind].sort((a, b) => b[1] - a[1])) console.log(`  ${share(us)}  ${k}`);
+console.log(`\nby function, its own time (the top ${top})`);
+for (const [k, us] of [...byFunction].sort((a, b) => b[1] - a[1]).slice(0, top)) console.log(`  ${share(us)}  ${k}`);
+
 host.close();
-rmSync(root, { recursive: true, force: true });
-process.exit(0);
+end(0);

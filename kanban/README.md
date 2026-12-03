@@ -73,6 +73,8 @@ Each change the board makes (a drop, a new, edited or deleted ticket) commits `l
 
 `npm run board -- --print [status…]` prints the board as text; a ticket with a rejection no fix has answered ends `!rejected`.
 
+`npm run profile:bv -- [--load <n>] [--keys <n>]` measures the bv board (`kanban/bv`) over a copy of `.kanban`: its startup, then each kind of key's time to paint (median, 90th percentile, slowest), CPU, bytes written and messages, and where the keys' CPU goes, by kind of work and by function. `--load` runs n busy processes beside it, as a test run does. Compare runs on one machine under the same `--load`; the baseline is in the `profile-the-bv-board` ticket.
+
 ## Stations working the queue together
 
 Several workstations (stations) can work the queue at once. Each claims a ticket before working it, and lands with a script that stops two from landing over each other.
