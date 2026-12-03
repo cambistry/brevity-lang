@@ -532,6 +532,8 @@ function genIfBlockStatements(ctx, body, tmpVar, _outerEnv) {
       const innerVar = `${tmpVar}_n${_innerIfIdx++}`;
       code += `\n        let ${innerVar} = null;\n        `;
       code += genIfChain(ctx, s.expr, innerVar, _outerEnv);
+      // The branch's value is the inner `if`'s.
+      code += `\n        ${tmpVar} = ${innerVar};`;
     } else if (s.type === 'ImplicitReturn') {
       lastTypedName = null;
       code += `\n        ${tmpVar} = ${genTailValue(ctx, s.expr)};`;

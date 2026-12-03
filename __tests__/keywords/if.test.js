@@ -75,6 +75,13 @@ describe('if — runtime', () => {
         return :result
       end@elseIf
 
+      \ An 'if' ending a branch's block is the branch's value, in an else or a then.
+      @ifInBranch = (a Integer, b Integer) -> {
+        r Integer = if a < 0 { 0 } else { if a > b { 1 } else { 2 } }
+        t Integer = if a > 0 { if b > 0 { 3 } else { 4 } } else { 5 }
+        return r, t
+      }
+
       @newName = () -->
         x Integer = 10
         result Integer = if true {
@@ -815,6 +822,13 @@ describe('if — runtime', () => {
     await expectBehavior(script,
       { input: { id: '3', op: 'elseIf', from: 'c' } },
       { output: { id: '3', 'ty': [{ result: 'Integer' }], re: [{ result: 20 }], to: 'c' } },
+    );
+  });
+
+  it('if/else expression — an if ending a branch\'s block is the branch\'s value, bound', async () => {
+    await expectBehavior(script,
+      { input: { id: '3', op: [[5, 3], 'ifInBranch'], 'ty': [['Integer', 'Integer']], from: 'c' } },
+      { output: { id: '3', 'ty': ['Integer', 'Integer'], re: [1, 3], to: 'c' } },
     );
   });
 
