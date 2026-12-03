@@ -78,6 +78,14 @@ Moves a card to a column, at a row of it.
 }
 
 ------------------------------------------------------------------------
+Moves a card to a column by its neighbours there (Lists.place_near!).
+------------------------------------------------------------------------
+@place_near! = (card Text, to Text, prev Text, next Text, row Integer) -> {
+  Lists.place_near!(card, to, prev, next, row)
+  arrange!()
+}
+
+------------------------------------------------------------------------
 Kept current: arranged as each list and ticket is read, and again as one
 changes, on disk or through here.
 ------------------------------------------------------------------------

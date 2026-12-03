@@ -476,7 +476,10 @@ describe('the board\'s view', () => {
     const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     const entry = { time: '2026-12-02T00:00:00.000Z', actor: 'model/tickets.bv', op: 'for_edit', message: { op: 'for_edit' }, reason: 'as TicketFile: got Text', stack: 'Error: x' };
     appendFileSync(log, `${JSON.stringify(entry)}\n`);
-    expect((await screen())[8]).toBe('fault in model/tickets.bv, for_edit: filed fault-model-tickets-bv-for-edit-as-ticketfile-…');
+    // The first paint after the write may be a late one for the edit before it.
+    let line = '';
+    for (let i = 0; i < 20 && !line.startsWith('fault'); i++) line = (await screen())[8];
+    expect(line).toBe('fault in model/tickets.bv, for_edit: filed fault-model-tickets-bv-for-edit-as-ticketfile-…');
     expect(readFileSync(join(tickets, 'fault-model-tickets-bv-for-edit-as-ticketfile-got-text.md'), 'utf8')).toBe(
       `---\ncreated: ${today}\nstatus: exterminate\n---\n# Fault: model/tickets.bv, for_edit: as TicketFile: got Text\n\nLogged by the bv board, 2026-12-02T00:00:00.000Z (.scratch/faults.log):\n\n\`\`\`json\n${JSON.stringify(entry)}\n\`\`\`\n`);
     expect(readFileSync(join(lists, 'exterminate'), 'utf8')).toBe('fault-model-tickets-bv-for-edit-as-ticketfile-got-text\n');
@@ -524,6 +527,38 @@ describe('the board\'s view', () => {
     editing = () => {};
     expect((await key('e'))[8]).toBe('eta.md unchanged');
     expect(ran).toEqual([{ command: 'vi ".scratch/eta.md"', cwd: app }]);
+  });
+
+  it('a change on disk keeps the cursor on its ticket, and a carried card where it is carried; a drop goes by its neighbours', async () => {
+    writeFileSync(join(tickets, 'iota.md'), '# Iota\n');
+    writeFileSync(join(tickets, 'kappa.md'), '# Kappa\n');
+    writeFileSync(join(lists, 'rejected'), 'iota\neta\n');
+    let lines = [];
+    for (let i = 0; i < 20 && !lines.some((l) => l.includes('Iota')); i++) lines = await screen();
+    expect(lines.slice(0, 4)).toEqual([
+      '‹Review 0                                     « reJected 2 / 2                           ›»',
+      '───────────────────────────────────────────   ───────────────────────────────────────────',
+      '                                              - Iota',
+      '                                              «- Eta                                      »',
+    ]);
+    await key(' ');
+    expect((await key('\x1b[A')).slice(0, 4)).toEqual([
+      '‹Review 0                                     « reJected 1 / 2                           ›»',
+      '───────────────────────────────────────────   ───────────────────────────────────────────',
+      '                                              [- Eta                                      ]',
+      '                                              - Iota',
+    ]);
+    writeFileSync(join(lists, 'rejected'), 'kappa\niota\neta\n');
+    for (let i = 0; i < 20 && !lines.some((l) => l.includes('Kappa')); i++) lines = await screen();
+    expect(lines.slice(0, 5)).toEqual([
+      '‹Review 0                                     « reJected 2 / 3                           ›»',
+      '───────────────────────────────────────────   ───────────────────────────────────────────',
+      '                                              - Kappa',
+      '                                              [- Eta                                      ]',
+      '                                              - Iota',
+    ]);
+    await key('\r');
+    expect(readFileSync(join(lists, 'rejected'), 'utf8')).toBe('kappa\neta\niota\n');
   });
 
   it('q leaves, a carried card put back first: the terminal given back, the process ended', async () => {

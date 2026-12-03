@@ -99,6 +99,20 @@ row of it.
 }
 
 ------------------------------------------------------------------------
+A card into a status's list by its neighbours there: after `prev`, else
+before `next`, else at `row`, among the list as it stands on disk.
+------------------------------------------------------------------------
+@place_near! = (card Text, status Text, prev Text, next Text, row Integer) -> {
+  t Lines | null = lists[status]
+  there List[Text] = Lines.lines(t ?? Lines(""))
+  rest List[Text] = List.filter(there) (c) -> { c != card }
+  p = List.index_of(rest, prev)
+  n = List.index_of(rest, next)
+  at = if prev != "" and p >= 0 { p + 1 } else if next != "" and n >= 0 { n } else { row }
+  @place!(card, status, at)
+}
+
+------------------------------------------------------------------------
 The columns file's lines, its comments (`#` to the line's end) dropped.
 ------------------------------------------------------------------------
 @columns = {

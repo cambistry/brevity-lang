@@ -26,6 +26,27 @@ shown, among all of the column's cards.
 }
 
 ------------------------------------------------------------------------
+The columns, with a card out of every one and in the column at `to`, by
+its neighbours there: after `prev`, else before `next`, else at `row`,
+so moves made meanwhile don't shift it.
+------------------------------------------------------------------------
+@near = (cols List[Board::Column], card Text, to Integer, prev Text, next Text, row Integer) -> {
+  out *List[Board::Column] = []
+  i *Integer = 0
+  repeat while i < List.size(cols) {
+    c = List.at(cols, i)
+    rest = List.filter(c.cards) (s) -> { s != card }
+    p = List.index_of(rest, prev)
+    n = List.index_of(rest, next)
+    at = if prev != "" and p >= 0 { p + 1 } else if next != "" and n >= 0 { n } else if row < List.size(rest) { row } else { List.size(rest) }
+    cards = if i == to { List.concat(List.append(List.take(rest, at), card), List.from(rest, at)) } else { rest }
+    out <- List.append(out, Board::Column(slug: c.slug, name: c.name, cards: cards))
+    i <- i + 1
+  }
+  return out
+}
+
+------------------------------------------------------------------------
 A column's key: the first capital letter of its name (`J` in
 `reJected`), else its first letter, in lower case. A key is typed in
 either case.
