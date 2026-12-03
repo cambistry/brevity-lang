@@ -44,3 +44,28 @@ shape or a `ty`, and only for an untyped message, which `untyped-messages-are-su
 already calls a defect. The value-based exclusions (`__type`, an actor ref, a cons cell, a
 Decimal, a packed Object) go: with a `ty`, its last entry says whether a named part is there; with
 a known shape, the shape does.
+
+## Blocked
+
+Waits on a scope decision (asked 2026-12-02).
+
+**Done, on `t/an-object-is-unpacked-by-its-shape-or-ty` (WIP commit, green on js; erlang and rust
+green on the Object tests):** a received op's args are split by the message's `ty` on every target
+(JS `BvObject.byTy`, Erlang `bv_object_args`, Rust `BvObject::args`, which also splits by the
+function's shape when there's no `ty`: no named param, every value positional). A spread's reply
+packs its value first, and only a rest param is tagged with the arg list's `ty`. Both tests in
+`core_types/object_names.test.js` ("an Object, a positional value") pass on all three, including
+the Rust own-call case.
+
+**Not done: the guesses in `pack` are still there.** Removing them (tried on JS: 113 tests fail)
+breaks the in-process round trips that pack a value and read it back: an own call's or an
+instance's reply read with `BvObject.one(BvObject.pack(…))`, views, peers, lambdas. About 45 such
+sites in JS, as many in Erlang and Rust. Each needs the shape the compiler knows passed in.
+
+**The question:** land what's done now and move "the guesses go" into
+`known-object-shapes-compile-to-slots`, which removes those round trips altogether (a known shape
+held in slots, no container) — or finish it here, threading the shape through every site first.
+Leaning: land and move it, since the slots ticket rewrites the same sites.
+
+Next, on either answer: run the full suite on the branch; if landing, add the moved item to the
+slots ticket and land this one with the full suite.
