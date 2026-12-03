@@ -132,9 +132,9 @@ A type with no `[key]` has no subscript (its `as List[…]` isn't read through),
 `set [key]` is read-only.
 
 An actor answers at its entries' addresses, `c:[k]`. `@[key Text] = { … }` answers `$get` and
-`set @[key Text] = (v V) { … }` answers `$set`. `[key Text]` is protected and `#[key Text]`
-private, like any handler. The token is the key in brackets, so the key is Text, and a key holding
-a colon is quoted (`:'[a:b]'`). From the actor that made it, `c[k]` reads an entry and
+`set @[key Text] = (v V) { … }` answers `$set`. An actor's entries are public: inside, it reads
+its own as `self[k]` and writes one as `self[k] <- v`. The token is the key in brackets, so the key
+is Text, and a key holding a colon is quoted (`:'[a:b]'`). From the actor that made it, `c[k]` reads an entry and
 `c[k] <- v` writes one. On an actor reached by its address (a value typed `Actor` or as an
 actor's class), `a[k]` sends `$get` to `…:[k]` and `a[k] <- v` sends `$set` there
 ([entry_address.test.js](../cam/entry_address.test.js)).

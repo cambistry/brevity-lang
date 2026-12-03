@@ -1659,7 +1659,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         body.push(...parseInnerUse());
         continue;
       }
-      if (atSelfValue()) {
+      if (atSelfValue() && !indexSetAhead()) {
         take(); // self
         body.push({ ...AST.returnNode(selfReturnFields()), tailValue: true });
         continue;
@@ -1865,7 +1865,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           continue;
         }
       }
-      if (atSelfValue()) {
+      if (atSelfValue() && !indexSetAhead()) {
         take(); // self
         body.push({ ...AST.returnNode(selfReturnFields()), tailValue: true });
       } else if (isReturnKw()) {
@@ -2737,8 +2737,10 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   const atPublicName = () => peek().type === 'AT' && tokens[pos + 1]?.type === 'IDENT';
   // `c[k] <- v`, `c[k].a <- v`: a chain through a cell's value with an entry in it,
   // written by its type's `set […]` (src/type_namespaces.js).
+  // `self[k] <- v` too: the actor's own entry, written by its `set @[…]`.
+  const atSelfKeyword = () => peek().type === 'KEYWORD' && peek().value === 'self';
   const indexSetAhead = () => {
-    if (peek().type !== 'IDENT' || tokens[pos + 1]?.type !== 'LBRACKET' || tokens[pos + 1].spaced) return false;
+    if ((peek().type !== 'IDENT' && !atSelfKeyword()) || tokens[pos + 1]?.type !== 'LBRACKET' || tokens[pos + 1].spaced) return false;
     let k = pos + 1;
     while (true) {
       if (tokens[k]?.type === 'LBRACKET' && !tokens[k].spaced) {
@@ -2767,6 +2769,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   function parseFieldSet() {
     if (atBase()) return parseBaseSet();
     if (indexSetAhead()) {
+      const self = atSelfKeyword();
       const objectName = take().value;
       const path = [];
       while (peek().type !== 'SET') {
@@ -2776,7 +2779,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         expect('RBRACKET');
       }
       takeOp(); // <-
-      return { type: 'IndexSet', objectName, path, value: parseExpr() };
+      return { type: 'IndexSet', objectName, path, value: parseExpr(), ...(self && { self: true }) };
     }
     const objName = consumeReceiver();
     const isProtected = take().type === 'DCOLON';
@@ -4486,7 +4489,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         break;
       }
 
-      if (atSelfValue()) {
+      if (atSelfValue() && !indexSetAhead()) {
         take(); // self
         body.push({ ...AST.reply(selfReturnFields()), tailValue: true });
         break;
@@ -5437,9 +5440,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     let putFrom = -1;
     // In a type's block, `[k K] = (c) -> …`: the entry `[]`, its key params after the
     // value's (notes/bracket-access-2026-11-30.md).
-    // In an actor's body, `@[k Text] = { … }` (and `[k Text]`, `#[k Text]`,
-    // `set @[k Text] = (v V) -> { … }`): the handler of its entries, `c:[k]`, under the
-    // compiler's name `@at__` (`at__`, `#at__`, `@set_at__`), its key params first.
+    // In an actor's body, `@[k Text] = { … }` and `set @[k Text] = (v V) -> { … }`: the
+    // handler of its entries, `c:[k]`, under the compiler's name `@at__` (`@set_at__!`),
+    // its key params first. An actor's entries are public, so `[k]` and `#[k]` are refused.
     let keyAt = null;
     let keyParams = null;
     let keyName = null;
@@ -5462,6 +5465,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       if (inTypeBlock || actorBodyDepth < 1) return null;
       const t0 = peek().type;
       if (t0 === 'KEYWORD' && peek().value === 'set' && tokens[pos + 1]?.type === 'AT' && tokens[pos + 2]?.type === 'LBRACKET') return { at: pos + 2, sigil: '@', put: true };
+      if (t0 === 'KEYWORD' && peek().value === 'set' && tokens[pos + 1]?.type === 'HASH' && tokens[pos + 2]?.type === 'LBRACKET') return { at: pos + 2, sigil: '#', put: true };
+      if (t0 === 'KEYWORD' && peek().value === 'set' && tokens[pos + 1]?.type === 'LBRACKET') return { at: pos + 1, sigil: '', put: true };
       if ((t0 === 'AT' || t0 === 'HASH') && tokens[pos + 1]?.type === 'LBRACKET') return { at: pos + 1, sigil: t0 === 'AT' ? '@' : '#', put: false };
       if (t0 !== 'LBRACKET') return null;
       let k = pos;
@@ -5513,6 +5518,12 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         : inTypeBlock && peek().type === 'KEYWORD' && peek().value === 'set' && tokens[pos + 1]?.type === 'LBRACKET' ? pos + 1 : -1;
       const actorKey = keyFrom < 0 ? actorKeyAhead() : null;
       if (actorKey) {
+        // An actor's entries are public: inside, it reaches them as `self[k]`
+        // (notes/actor-entries-are-public-only-2026-12-01.md).
+        if (actorKey.sigil !== '@') {
+          const shown = `${actorKey.put ? 'set ' : ''}${actorKey.sigil}[key]`;
+          throw new Error(`'${shown}': an actor's entry is public: declare it '${actorKey.put ? 'set ' : ''}@[key]'`);
+        }
         while (pos <= actorKey.at) take(); // `set`, the sigil, `[`
         const ks = [];
         while (peek().type !== 'RBRACKET') {
@@ -5524,12 +5535,10 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         if (ks.length !== 1) throw new Error(`'[…]' in an actor takes one key`);
         if (ks[0].type !== 'Text') throw new Error(`'[${ks[0].name} ${ks[0].type ?? '…'}]': an actor's entry is named by its token, so its key is Text`);
         const name = actorKey.put ? 'set_at__!' : 'at__';
-        // The handler's name, its sigil kept, read in place of the brackets: `@at__`,
-        // `at__`, `#at__`.
+        // The handler's name, read in place of the brackets: `@at__`, `@set_at__!`.
         const close = take(); // ]
         const tok = (type, value) => ({ type, value, line: close.line });
-        spliceTokens(pos, actorKey.sigil === '#' ? [tok('HASH_IDENT', name)]
-          : actorKey.sigil === '@' ? [tok('AT', '@'), tok('IDENT', name)] : [tok('IDENT', name)]);
+        spliceTokens(pos, [tok('AT', '@'), tok('IDENT', name)]);
         keyAt = functions.length;
         keyParams = ks;
         keyName = `${actorKey.sigil}${name}`;
@@ -6027,6 +6036,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         throw new Error(`Unexpected token at top level: ${shownToken(peek())}`);
       }
     }
+    // The last statement's too: an entry's handler that ends the body takes its key.
+    markKey();
     markPut();
     // The file's `new`: the file is the singleton, so its class is a class of the
     // file (src/singleton_classes.js).
@@ -7071,6 +7082,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
                coreDestructureAhead() ||
                peek().type === 'STRING' || peek().type === 'INTERP_STRING' || peek().type === 'NUMBER' ||
                peek().type === 'LPAREN' || peek().type === 'LBRACKET' || asClauseAhead() ||
+               // An entry's handler: `#[k]` and `set …[k]` are read there, to be refused or taken.
+               (peek().type === 'HASH' && tokens[pos + 1]?.type === 'LBRACKET') ||
+               (peek().type === 'KEYWORD' && peek().value === 'set' && ['AT', 'HASH', 'LBRACKET'].includes(tokens[pos + 1]?.type)) ||
                (peek().type === 'KEYWORD' && (peek().value === 'untracked' || peek().value === 'self' || peek().value === 'true' || peek().value === 'false' || peek().value === 'new' || peek().value === 'use'))) {
       // anonymous actor — collect functions and nested actor definitions
       const { functions, nestedActors, stateVarDecls, initBody, initParams, constructorBody, asClauses } = parseActorBody(

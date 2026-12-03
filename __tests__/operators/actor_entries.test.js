@@ -1,18 +1,18 @@
 import { compileSource, expectBehavior } from '../helpers.js';
 
 // An actor's entries: `@[key Text] = { … }` answers `$get` at `:[key]`, and
-// `set @[key Text] = (v V) { … }` answers `$set` there. `[key]` is protected and
-// `#[key]` private, as a bare name and `#name` are. The token is the key in
+// `set @[key Text] = (v V) { … }` answers `$set` there. Entries are public; inside, the
+// actor reads its own as `self[k]` and writes one as `self[k] <- v`. The token is the key in
 // brackets; a key holding a colon is quoted, brackets and all.
-// notes/bracket-access-2026-11-30.md, "On an actor".
+// notes/bracket-access-2026-11-30.md, "On an actor"; notes/actor-entries-are-public-only-2026-12-01.md.
 
 describe('an actor\'s entries on the wire', () => {
   const script = `
     @log *List[Text] = []
     @[key Text] = { return "#{key}!" }
     set @[key Text] = (v Text) -> { @log <- List.append(@log, "#{key}=#{v}") }
-    [key Text] = { return "p#{key}" }
-    #[key Text] = { return "q#{key}" }
+    @r = { x Text = self["k"]; return x }
+    @w! = { self["k"] <- "v" }
   `;
 
   it('$get at an entry runs its [key]', async () => {
@@ -38,17 +38,19 @@ describe('an actor\'s entries on the wire', () => {
     );
   });
 
-  it('a protected entry is not there from outside', async () => {
+  it('the actor reads its own entry as self[k]', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: '$get', to: ':~[k]', from: 'c' } },
-      { output: { id: '1', ex: { $get: 'unhandled' }, to: 'c', from: ':~[k]' } },
+      { input: { id: '1', op: 'r', from: 'c' } },
+      { output: { id: '1', re: ['k!'], ty: ['Text'], to: 'c' } },
     );
   });
 
-  it('a private entry is not there from outside', async () => {
+  it('the actor writes its own entry as self[k] <- v', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: '$get', to: ':#[k]', from: 'c' } },
-      { output: { id: '1', ex: { $get: 'unhandled' }, to: 'c', from: ':#[k]' } },
+      { input: { id: '1', op: 'w!', from: 'c' } },
+      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { input: { id: '2', op: '$get', to: ':log', from: 'c' } },
+      { output: { id: '2', re: [['k=v']], ty: [['%t', 'List', ['Text']]], to: 'c', from: ':log' } },
     );
   });
 });
@@ -265,6 +267,34 @@ describe('an actor\'s entry granted to another file', () => {
 });
 
 describe('an actor\'s entries — compile errors', () => {
+  it('an actor\'s entry is public', () => {
+    expect(() => compileSource(`
+      #[key Text] = { return key }
+    `)).toThrow("'#[key]': an actor's entry is public: declare it '@[key]'");
+  });
+
+  it('an actor\'s entry without a sigil is public too', () => {
+    expect(() => compileSource(`
+      C = *{
+        [key Text] = { return key }
+      }
+    `)).toThrow("'[key]': an actor's entry is public: declare it '@[key]'");
+  });
+
+  it('an actor\'s set entry is public', () => {
+    expect(() => compileSource(`
+      @log *List[Text] = []
+      set #[key Text] = (v Text) -> { @log <- List.append(@log, v) }
+    `)).toThrow("'set #[key]': an actor's entry is public: declare it 'set @[key]'");
+  });
+
+  it('self[k] <- v needs the actor\'s set [key]', () => {
+    expect(() => compileSource(`
+      @[key Text] = { return key }
+      @w! = { self["k"] <- "v" }
+    `)).toThrow("'self[…] <- …': this actor has no 'set @[…]'");
+  });
+
   it('an actor\'s entry key is Text', () => {
     expect(() => compileSource(`
       @[i Integer] = { return 1 }

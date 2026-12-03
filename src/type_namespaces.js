@@ -630,6 +630,14 @@ export function lowerTypeNamespaces(program) {
         return field?.paramTypeEnc;
       };
       walk(body, (n, parent) => {
+        // `self[k] <- v`: the actor's own entry, written by its `set @[…]`.
+        if (n.type === 'IndexSet' && n.self) {
+          const written = 'self[…] <- …';
+          if (n.path.length !== 1 || typeof n.path[0] !== 'object') throw new Error(`'self${n.path.map(p => (typeof p === 'object' ? '[…]' : `.${p}`)).join('')} <- …': an actor's entry is written whole, 'self[k] <- v'`);
+          if (!(actor.functions || []).some(f => f.name === '@set_at__!')) throw new Error(`'${written}': this actor has no 'set @[…]'`);
+          replace(n, { type: 'ExprStatement', expr: { type: 'FunctionCallExpr', callee: { type: 'Identifier', name: '@set_at__!' }, args: [entryKey(n.path[0].key, written), n.value] } });
+          return;
+        }
         // `c[k] <- v`, `c[k].a <- v`: a chain through the cell's value, an entry in it.
         if (n.type === 'IndexSet' && heldActor(n.objectName)) {
           const written = `${n.objectName}[…] <- …`;
