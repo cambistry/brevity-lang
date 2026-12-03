@@ -423,7 +423,7 @@ describe('the board\'s view', () => {
     expect(lines.slice(7)).toEqual(['Delta!  (delta-2)', 'created delta-2.md']);
     const d = new Date();
     const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    expect(readFileSync(join(tickets, 'delta-2.md'), 'utf8')).toBe(`---\ncreated: ${today}\nstatus: inbox\n---\n# Delta!\n`);
+    expect(readFileSync(join(tickets, 'delta-2.md'), 'utf8')).toBe(`---\ncreated: ${today}\n---\n# Delta!\n`);
     expect(readFileSync(join(lists, 'inbox'), 'utf8')).toBe('delta-2\nalpha\ndelta\nbeta\ngamma\n');
   });
 
@@ -493,7 +493,7 @@ describe('the board\'s view', () => {
     for (let i = 0; i < 20 && !line.startsWith('fault'); i++) line = (await screen())[8];
     expect(line).toBe('fault in model/tickets.bv, for_edit: filed fault-model-tickets-bv-for-edit-as-ticketfile-…');
     expect(readFileSync(join(tickets, 'fault-model-tickets-bv-for-edit-as-ticketfile-got-text.md'), 'utf8')).toBe(
-      `---\ncreated: ${today}\nstatus: exterminate\n---\n# Fault: model/tickets.bv, for_edit: as TicketFile: got Text\n\nLogged by the bv board, 2026-12-02T00:00:00.000Z (.scratch/faults.log):\n\n\`\`\`json\n${JSON.stringify(entry)}\n\`\`\`\n`);
+      `---\ncreated: ${today}\n---\n# Fault: model/tickets.bv, for_edit: as TicketFile: got Text\n\nLogged by the bv board, 2026-12-02T00:00:00.000Z (.scratch/faults.log):\n\n\`\`\`json\n${JSON.stringify(entry)}\n\`\`\`\n`);
     expect(readFileSync(join(lists, 'exterminate'), 'utf8')).toBe('fault-model-tickets-bv-for-edit-as-ticketfile-got-text\n');
     appendFileSync(log, `${JSON.stringify({ ...entry, time: '2026-12-02T00:00:01.000Z' })}\n`);
     expect((await screen())[8]).toBe('fault in model/tickets.bv, for_edit: filed before (.scratch/faults.log)');

@@ -42,7 +42,7 @@ file! = (entry Text) : Text -> {
   time = field(entry, "time")
   body = "Logged by the bv board, #{time} (.scratch/faults.log):\n\n```json\n#{entry}\n```\n"
   today = Process.today
-  slug = Tickets.file_once!(title, body, "exterminate", today)
+  slug = Tickets.file_once!(title, body, today)
   if slug != "" { Board.place!(slug, "exterminate", 0) }
   filed = if slug == "" { "filed before" } else { "filed #{slug}" }
   "fault in #{at}: #{filed} (.scratch/faults.log)"

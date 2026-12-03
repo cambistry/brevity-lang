@@ -4,7 +4,7 @@ body.
 ========================================================================
 use Dir
 
-type TicketMeta(status: Text | null, created: Text | null)
+type TicketMeta(created: Text | null)
 
 ------------------------------------------------------------------------
 A ticket's file: a front matter (between `---` lines) and a body after
@@ -14,9 +14,8 @@ type TicketFile(Text) {
   front_matter = (d TicketFile) -> {
     t Text = d
     head = if Text.starts_with(t, "---\n") { Text.before(Text.after(t, "---\n"), "\n---\n") } else { "" }
-    status Text | null = TicketFile.field(head, "status")
     created Text | null = TicketFile.field(head, "created")
-    TicketMeta(status: status, created: created)
+    TicketMeta(created: created)
   }
   set front_matter = (d TicketFile, m TicketMeta) -> {
     b = TicketFile.body(d)
@@ -26,8 +25,11 @@ type TicketFile(Text) {
     t Text = d
     if Text.starts_with(t, "---\n") { Text.after(Text.after(t, "---\n"), "\n---\n") } else { t }
   }
+  \ Its front matter kept as it is written, whatever it holds.
   set body = (d TicketFile, b Text) -> {
-    TicketFile("#{TicketFile.head(TicketFile.front_matter(d))}#{b}")
+    t Text = d
+    fenced = if Text.starts_with(t, "---\n") { "---\n#{Text.before(Text.after(t, "---\n"), "\n---\n")}\n---\n" } else { "" }
+    TicketFile("#{fenced}#{b}")
   }
   \ A front matter's value for a key, or null.
   field = (head Text, key Text) -> {
@@ -36,9 +38,7 @@ type TicketFile(Text) {
   }
   \ A front matter as written, with its fences, or nothing when it holds nothing.
   head = (m TicketMeta) -> {
-    s = if m.status == null { "" } else { "status: #{m.status}\n" }
-    c = if m.created == null { "" } else { "created: #{m.created}\n" }
-    if s == "" and c == "" { "" } else { "---\n#{c}#{s}---\n" }
+    if m.created == null { "" } else { "---\ncreated: #{m.created}\n---\n" }
   }
 }
 
@@ -76,6 +76,15 @@ openRejection = (body Text) -> {
 }
 
 ------------------------------------------------------------------------
+A body's heading: its first line that is `#`, a space or a tab, then
+text (board.mjs's `^#\s+(.+)$`); "" when none is.
+------------------------------------------------------------------------
+headingOf = (body Text) -> {
+  after = Text.after(body, /(^|\n)#[ \t]+/)
+  Text.trim(Text.before("#{after}\n", "\n"))
+}
+
+------------------------------------------------------------------------
 A ticket read from its file: its body's heading is its title.
 ------------------------------------------------------------------------
 ticketFrom = (slug Text) -> {
@@ -83,7 +92,7 @@ ticketFrom = (slug Text) -> {
   doc = d ?? TicketFile("")
   b = TicketFile.body(doc)
   m TicketMeta = TicketFile.front_matter(doc)
-  heading = Text.trim(Text.before(Text.after(b, "# "), "\n"))
+  heading Text = headingOf(b)
   title = if heading == "" { slug } else { heading }
   created = m.created ?? ""
   rejected = openRejection(b)
@@ -138,18 +147,11 @@ reload! = (ns List[Text]) -> {
 }
 
 ------------------------------------------------------------------------
-Its front matter's status, the rest of the file as it was.
-------------------------------------------------------------------------
-@restatus! = (slug Text, status Text) -> {
-  tickets[fileOf(slug)].front_matter.status!(status)
-}
-
-------------------------------------------------------------------------
 A new ticket's file, written only if none has its slug: "ok", or
 "conflict".
 ------------------------------------------------------------------------
-@create! = (slug Text, title Text, status Text, created Text) -> {
-  doc TicketFile = TicketFile.front_matter(TicketFile("# #{title}\n"), TicketMeta(status: status, created: created))
+@create! = (slug Text, title Text, created Text) -> {
+  doc TicketFile = TicketFile.front_matter(TicketFile("# #{title}\n"), TicketMeta(created: created))
   r Text = tickets[fileOf(slug)].write!(doc, if: null)
   return r
 }
@@ -209,13 +211,13 @@ slugify = (title Text) -> {
 A new ticket from its title, its slug the title's, or that with `-2`,
 `-3`, … when it's taken: the slug it has.
 ------------------------------------------------------------------------
-@make! = (title Text, status Text, created Text) -> {
+@make! = (title Text, created Text) -> {
   from = slugify(title)
   slug *Text = from
   n *Integer = 2
   r *Text = "conflict"
   repeat while r == "conflict" {
-    tried = @create!(slug, title, status, created)
+    tried = @create!(slug, title, created)
     r <- tried
     if r == "conflict" {
       slug <- "#{from}-#{n}"
@@ -262,13 +264,13 @@ was read at: "ok", or "conflict" when the file changed since.
 }
 
 ------------------------------------------------------------------------
-A ticket filed once: made in a status from its title, with a body,
-unless a file has its title's slug already, whatever its status. Its
-slug, or "" when it was filed before.
+A ticket filed once: made from its title, with a body, unless a file
+has its title's slug already. Its slug, or "" when it was filed before;
+its list is the caller's to place it in.
 ------------------------------------------------------------------------
-@file_once! = (title Text, body Text, status Text, created Text) : Text -> {
+@file_once! = (title Text, body Text, created Text) : Text -> {
   slug = slugify(title)
-  r = @create!(slug, title, status, created)
+  r = @create!(slug, title, created)
   if r == "conflict" { return "" }
   @set_body!(slug, "# #{title}\n\n#{body}")
   slug

@@ -17,8 +17,8 @@ mkdirSync(join(root, '.kanban', 'lists'), { recursive: true });
 writeFileSync(join(root, 'kanban', 'columns'), '');
 cpSync(join(bv, '..', 'station.mjs'), join(root, 'kanban', 'station.mjs'));
 cpSync(bv, app, { recursive: true, filter: (src) => !/__tests__|\.opre-build/.test(src) });
-writeFileSync(join(tickets, 'alpha.md'), '---\ncreated: 2026-11-30\n---\n# Alpha\n\nThe first.\n');
-writeFileSync(join(tickets, 'beta.md'), '# Beta\n');
+writeFileSync(join(tickets, 'alpha.md'), '---\ncreated: 2026-11-30\nstatus: review\n---\n# Alpha\n\nThe first.\n');
+writeFileSync(join(tickets, 'beta.md'), 'C# notes come first\n\n# Beta\n');
 
 const pushed = [];
 // The board's view takes a terminal when it starts: a stand-in here, never the test's own.
@@ -37,7 +37,7 @@ afterAll(() => {
 });
 
 describe('the board\'s tickets', () => {
-  it('reads every ticket from its file as it comes up: its title is its heading', async () => {
+  it('reads every ticket from its file as it comes up: its title is its heading, the first line `# …`', async () => {
     await until(async () => (await host.send(main, { id: 'n', op: 'all', to: './model/tickets', from: 'c' })).re[0].length === 2);
     expect(await host.send(main, { id: '2', op: 'all', to: './model/tickets', from: 'c' })).toEqual({
       id: '2',
@@ -60,29 +60,20 @@ describe('the board\'s tickets', () => {
       .toEqual({ id: '1', re: ['# Alpha\n\nThe first.\n'], ty: ['Text'], to: 'c' });
   });
 
-  it('restatus writes the front matter\'s status and keeps the rest', async () => {
-    expect(await host.send(main, { id: '1', op: [['alpha', 'review'], 'restatus!'], ty: [['Text', 'Text']], to: './model/tickets', from: 'c' }))
-      .toEqual({ id: '1', re: ['#<:>'], ty: ['*'], to: 'c' });
-    expect(readFileSync(join(tickets, 'alpha.md'), 'utf8')).toBe('---\ncreated: 2026-11-30\nstatus: review\n---\n# Alpha\n\nThe first.\n');
-    // A ticket with no front matter gains one.
-    expect(await host.send(main, { id: '2', op: [['beta', 'todo'], 'restatus!'], ty: [['Text', 'Text']], to: './model/tickets', from: 'c' }))
-      .toEqual({ id: '2', re: ['#<:>'], ty: ['*'], to: 'c' });
-    expect(readFileSync(join(tickets, 'beta.md'), 'utf8')).toBe('---\nstatus: todo\n---\n# Beta\n');
-  });
-
-  it('set_body writes the body and keeps the front matter', async () => {
+  it('set_body writes the body and keeps the front matter as it is written', async () => {
     expect(await host.send(main, { id: '1', op: [['alpha', '# Alpha\n\nEdited.\n'], 'set_body!'], ty: [['Text', 'Text']], to: './model/tickets', from: 'c' }))
       .toEqual({ id: '1', re: ['#<:>'], ty: ['*'], to: 'c' });
     expect(readFileSync(join(tickets, 'alpha.md'), 'utf8')).toBe('---\ncreated: 2026-11-30\nstatus: review\n---\n# Alpha\n\nEdited.\n');
   });
 
   it('create writes a new ticket\'s file, and refuses a slug that has one', async () => {
-    expect(await host.send(main, { id: '1', op: [['gamma', 'Gamma', 'inbox', '2026-12-01'], 'create!'], ty: [['Text', 'Text', 'Text', 'Text']], to: './model/tickets', from: 'c' }))
+    expect(await host.send(main, { id: '1', op: [['gamma', 'Gamma', '2026-12-01'], 'create!'], ty: [['Text', 'Text', 'Text']], to: './model/tickets', from: 'c' }))
       .toEqual({ id: '1', re: ['ok'], ty: ['Text'], to: 'c' });
-    expect(readFileSync(join(tickets, 'gamma.md'), 'utf8')).toBe('---\ncreated: 2026-12-01\nstatus: inbox\n---\n# Gamma\n');
-    expect(await host.send(main, { id: '2', op: [['gamma', 'Other', 'inbox', '2026-12-02'], 'create!'], ty: [['Text', 'Text', 'Text', 'Text']], to: './model/tickets', from: 'c' }))
+    // Its date alone: its column is its list's.
+    expect(readFileSync(join(tickets, 'gamma.md'), 'utf8')).toBe('---\ncreated: 2026-12-01\n---\n# Gamma\n');
+    expect(await host.send(main, { id: '2', op: [['gamma', 'Other', '2026-12-02'], 'create!'], ty: [['Text', 'Text', 'Text']], to: './model/tickets', from: 'c' }))
       .toEqual({ id: '2', re: ['conflict'], ty: ['Text'], to: 'c' });
-    expect(readFileSync(join(tickets, 'gamma.md'), 'utf8')).toBe('---\ncreated: 2026-12-01\nstatus: inbox\n---\n# Gamma\n');
+    expect(readFileSync(join(tickets, 'gamma.md'), 'utf8')).toBe('---\ncreated: 2026-12-01\n---\n# Gamma\n');
   });
 
   it('it is current with the files: one added on disk, one retitled', async () => {
@@ -108,10 +99,10 @@ describe('the board\'s tickets', () => {
   });
 
   it('make takes its slug from the title, its letters in ASCII: accented, of their own, or with an accent typed apart', async () => {
-    expect(await host.send(main, { id: '1', op: [['Café menu, naïvely', 'inbox', '2026-12-02'], 'make!'], ty: [['Text', 'Text', 'Text']], to: './model/tickets', from: 'c' }))
+    expect(await host.send(main, { id: '1', op: [['Café menu, naïvely', '2026-12-02'], 'make!'], ty: [['Text', 'Text']], to: './model/tickets', from: 'c' }))
       .toEqual({ id: '1', re: ['cafe-menu-naively'], ty: ['Text'], to: 'c' });
-    expect(readFileSync(join(tickets, 'cafe-menu-naively.md'), 'utf8')).toBe('---\ncreated: 2026-12-02\nstatus: inbox\n---\n# Café menu, naïvely\n');
-    expect(await host.send(main, { id: '2', op: [['Øresund Straße, cafe\u0301', 'inbox', '2026-12-02'], 'make!'], ty: [['Text', 'Text', 'Text']], to: './model/tickets', from: 'c' }))
+    expect(readFileSync(join(tickets, 'cafe-menu-naively.md'), 'utf8')).toBe('---\ncreated: 2026-12-02\n---\n# Café menu, naïvely\n');
+    expect(await host.send(main, { id: '2', op: [['Øresund Straße, cafe\u0301', '2026-12-02'], 'make!'], ty: [['Text', 'Text']], to: './model/tickets', from: 'c' }))
       .toEqual({ id: '2', re: ['oresund-strasse-cafe'], ty: ['Text'], to: 'c' });
   });
 });

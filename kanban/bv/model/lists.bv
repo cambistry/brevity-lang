@@ -13,6 +13,29 @@ type Lines(Text) {
     trimmed List[Text] = List.map(Text.lines(t)) (l) -> { Text.trim(l) }
     List.filter(trimmed) (l) -> { l != "" }
   }
+  \ A list's lines as slugs: a line written as a path on main (`kanban/tickets/<slug>.md`,
+  \ `kanban/finished/<slug>.md`) is its slug, and a line that is neither is no card
+  \ (board.mjs's `slugOfLine`). A list written is written in slugs.
+  slugs = (ls Lines) -> {
+    t Text = ls
+    lines List[Text] = Text.lines(t)
+    out *List[Text] = []
+    i *Integer = 0
+    repeat while i < List.size(lines) {
+      slug Text = Lines.slugOf(Text.trim(List.at(lines, i)))
+      out <- if slug == "" { out } else { List.append(out, slug) }
+      i <- i + 1
+    }
+    found List[Text] = out
+    found
+  }
+  slugOf = (line Text) : Text -> {
+    named = Text.before(Text.after(Text.after(line, "kanban/"), "/"), ".md")
+    pathed = (Text.starts_with(line, "kanban/tickets/") or Text.starts_with(line, "kanban/finished/")) and Text.ends_with(line, ".md")
+    if Text.contains(line, /^[a-z0-9][a-z0-9-]*$/) { line }
+    else if pathed and Text.contains(named, /^[a-z0-9][a-z0-9-]*$/) { named }
+    else { "" }
+  }
   set lines = (ls Lines, xs List[Text]) -> Lines(Lines.text(xs))
   from = (xs List[Text]) -> Lines(Lines.text(xs))
   \ Lines as a file's text: each ends its line.
@@ -72,7 +95,7 @@ A status's cards, in order; none for a status with no list.
 @cards = (status Text) -> {
   l Lines | null = lists[status]
   ls = l ?? Lines("")
-  xs List[Text] = Lines.lines(ls)
+  xs List[Text] = Lines.slugs(ls)
   return xs
 }
 
@@ -89,7 +112,7 @@ A status's list without a card, written only if it held it.
 ------------------------------------------------------------------------
 drop! = (status Text, card Text) -> {
   l Lines | null = lists[status]
-  held List[Text] = Lines.lines(l ?? Lines(""))
+  held List[Text] = Lines.slugs(l ?? Lines(""))
   left = List.concat(List.before(held, card), List.after(held, card))
   if List.contains(held, card) { lists[status] <- Lines.from(left) }
 }
@@ -121,7 +144,7 @@ see it twice for a moment, never nowhere.
 }
 put! = (card Text, status Text, at Integer) -> {
   t Lines | null = lists[status]
-  there List[Text] = Lines.lines(t ?? Lines(""))
+  there List[Text] = Lines.slugs(t ?? Lines(""))
   rest List[Text] = List.filter(there) (c) -> { c != card }
   placed = List.concat(List.concat(List.take(rest, at), [card]), List.from(rest, at))
   lists[status] <- Lines.from(placed)
@@ -144,7 +167,7 @@ before `next`, else at `row`, among the list as it stands on disk.
 }
 near! = (card Text, status Text, prev Text, next Text, row Integer) -> {
   t Lines | null = lists[status]
-  there List[Text] = Lines.lines(t ?? Lines(""))
+  there List[Text] = Lines.slugs(t ?? Lines(""))
   rest List[Text] = List.filter(there) (c) -> { c != card }
   p = List.index_of(rest, prev)
   n = List.index_of(rest, next)

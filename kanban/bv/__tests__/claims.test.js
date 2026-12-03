@@ -32,7 +32,7 @@ const timers = { setInterval, clearInterval, setTimeout, clearTimeout, now: () =
 const written = [];
 const stdin = Object.assign(new EventEmitter(), { isTTY: true, setRawMode() {}, resume() {}, pause() {}, setEncoding() {} });
 const stdout = Object.assign(new EventEmitter(), { columns: 90, rows: 12, write: (s) => { written.push(s); return true; } });
-const proc = { env: { BREVITY_STATION: 'Christophers-MacBook-Pro-3' }, stdin, stdout, on() {}, exit() {} };
+const proc = { env: { BREVITY_STATION: 'Christophers-MacBook-Pro-3', KANBAN_STALE_HOURS: '1.5' }, stdin, stdout, on() {}, exit() {} };
 const host = await start([appOf('kanban/bv', { root })], { process: proc, timers, spawn: () => ({ status: 0 }) });
 
 // The cursor's card as «…» and a carried one as […]: each style runs to the reset that doesn't
@@ -101,5 +101,16 @@ describe('the board\'s claims', () => {
     expect((await key('y')).slice(3)).toEqual(['«- Beta                                     »', '', '', '', '', '', '', 'Beta  (beta)', 'released beta']);
     await new Promise((r) => setTimeout(r, 100));
     expect(existsSync(join(claims, 'beta'))).toBe(false);
+  });
+
+  it('says a claim\'s times only where they read as times; quiet 75 minutes is not stale after 1.5 hours', async () => {
+    const last = new Date(NOW - 75 * 60 * 1000).toISOString();
+    writeFileSync(join(claims, 'alpha'), `station: Chriss-Mac-mini\nsince: soon\nlast: ${last}\n`);
+    let lines = await screen();
+    for (let i = 0; i < 20 && !lines.some((l) => l.includes('Alpha [mini]')); i++) lines = await screen();
+    expect(lines[2]).toBe('- Alpha [mini]');
+    await key('\x1b[A');
+    expect((await key('\r'))[1]).toBe(' Inbox  ·  alpha.md  ·  claimed by Chriss-Mac-mini (last activity 1h ago)');
+    await key('\x1b');
   });
 });

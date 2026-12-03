@@ -87,6 +87,16 @@ describe('the board\'s lists', () => {
     writeFileSync(join(lists, 'todo'), 'delta\ngamma\n');
   });
 
+  it('reads a line written as a path on main as its slug, drops a line that is neither, and writes slugs back', async () => {
+    writeFileSync(join(lists, 'done'), 'kanban/tickets/eta.md\nkanban/finished/theta.md\nNot a slug!\niota\n');
+    expect(await host.send(main, { id: '1', op: [['done'], 'cards'], ty: [['Text']], to: './model/lists', from: 'c' }))
+      .toEqual({ id: '1', re: [['eta', 'theta', 'iota']], ty: [['%t', 'List', ['Text']]], to: 'c' });
+    expect(await host.send(main, { id: '2', op: [['kappa', 'done', 0], 'place!'], ty: [['Text', 'Text', 'Integer']], to: './model/lists', from: 'c' }))
+      .toEqual({ id: '2', re: ['#<:>'], ty: ['*'], to: 'c' });
+    expect(readFileSync(join(lists, 'done'), 'utf8')).toBe('kappa\neta\ntheta\niota\n');
+    rmSync(join(lists, 'done'));
+  });
+
   it('reads the columns file\'s lines, its comments and blanks dropped', async () => {
     expect(await host.send(main, { id: '1', op: 'columns', to: './model/lists', from: 'c' }))
       .toEqual({ id: '1', re: [['inbox   Inbox', 'todo    To Do']], ty: [['%t', 'List', ['Text']]], to: 'c' });

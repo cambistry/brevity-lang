@@ -89,7 +89,7 @@ reason *Text = ""
 The claims, by the slug claimed: the station, its handle and colour, the
 tag a card shows (` [handle]`, and its age once stale), whether this
 station holds it, whether it's stale, and the claim said in full. A
-claim is stale after KANBAN_STALE_HOURS (4) quiet.
+claim is stale after KANBAN_STALE_HOURS (4, a fraction allowed) quiet.
 ------------------------------------------------------------------------
 claimSlugs *List[Text] = []
 claimHandles *List[Text] = []
@@ -98,8 +98,9 @@ claimTags *List[Text] = []
 claimOwn *List[Boolean] = []
 claimStale *List[Boolean] = []
 claimLines *List[Text] = []
+claimRuns *Integer = 0  \ How many reads of the claims have started.
 me *Text = ""
-staleMinutes *Integer = 240
+staleMinutes *Float = 240.0
 grabFrom *Text = ""  \ The column a carried card was grabbed from.
 ------------------------------------------------------------------------
 `j`: a column's key typed so far, and the cursor as it was before, to go
@@ -1018,7 +1019,7 @@ make! = (title Text) -> {
   named Text = if List.size(board) > 0 { nameAt(col) } else { "" }
   status = if here == "(unfiled)" or Text.starts_with(named, "?") { "inbox" } else { here }
   created = Process.today
-  slug = Tickets.make!(title, status, created)
+  slug = Tickets.make!(title, created)
   Board.place!(slug, status, 0)
   refresh!
   focus!(slug)
@@ -1248,6 +1249,9 @@ Reading the model: the claims, the columns and the tickets.
 The claims, read again.
 ------------------------------------------------------------------------
 refreshClaims! = {
+  \ Reads can overlap: only the one started last keeps what it read.
+  run Integer = claimRuns + 1
+  claimRuns <- run
   cs List[Claims::Claim] = Claims.all
   stations List[Text] = List.map(cs) (c Claims::Claim) -> {
     s = c.station
@@ -1265,15 +1269,18 @@ refreshClaims! = {
     c = List.at(cs, i)
     station = c.station
     since = c.since
-    last = c.last
+    last = if c.last == "" { since } else { c.last }
     quiet Integer = Station.quiet(last)
+    sinceQuiet Integer = Station.quiet(since)
     age = Station.ago(last)
     held = Station.ago(since)
     colour Integer = Station.colour(station)
-    old = quiet > staleMinutes
+    old = quiet >= 0 and Math.to_float(quiet) > staleMinutes
     handle = List.at(hs, i)
     agent = if c.agent { " (agent)" } else { "" }
-    lastly = if last != since { " (last activity #{age} ago)" } else { "" }
+    \ Each time only when it reads as one (board.mjs's `claimLine`).
+    lastly = if quiet >= 0 and last != since { " (last activity #{age} ago)" } else { "" }
+    heldFor = if sinceQuiet >= 0 { ", #{held} ago" } else { "" }
     flag = if old { ", stale" } else { "" }
     aged = if old { " #{age}" } else { "" }
     slugs2 <- List.append(slugs2, c.slug)
@@ -1281,16 +1288,18 @@ refreshClaims! = {
     tags <- List.append(tags, " [#{handle}]#{aged}")
     own <- List.append(own, station == me)
     stale <- List.append(stale, old)
-    lines <- List.append(lines, "claimed by #{station}#{agent}, #{held} ago#{lastly}#{flag}")
+    lines <- List.append(lines, "claimed by #{station}#{agent}#{heldFor}#{lastly}#{flag}")
     i <- i + 1
   }
-  claimSlugs <- slugs2
-  claimHandles <- hs
-  claimColours <- colours
-  claimTags <- tags
-  claimOwn <- own
-  claimStale <- stale
-  claimLines <- lines
+  if run == claimRuns {
+    claimSlugs <- slugs2
+    claimHandles <- hs
+    claimColours <- colours
+    claimTags <- tags
+    claimOwn <- own
+    claimStale <- stale
+    claimLines <- lines
+  }
 }
 
 ------------------------------------------------------------------------
@@ -1386,7 +1395,7 @@ begin! = {
   thisStation = Station.name
   me <- thisStation
   staleHours = Process.env(name: "KANBAN_STALE_HOURS", fallback: "4")
-  staleMinutes <- Math.to_integer(staleHours) * 60
+  staleMinutes <- Math.to_float(staleHours) * 60.0
   refreshClaims!
   refresh!
   every = Process.env(name: "KANBAN_POLL", fallback: "15")
