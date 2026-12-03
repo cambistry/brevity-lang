@@ -722,17 +722,19 @@ export function genExpr(ctx, expr) {
       default: throw new Error(`Unknown Math method: ${m}`);
     }
   }
+  // The list a List function walks: a call's is its reply's one value, a list in its wire form.
+  const listOf = (e) => (CALL_LIKE.has(e.type) ? `_bvWireList(BvObject.one(${genExpr(ctx, e)}, '_'), 'List', true)` : genExpr(ctx, e));
   if (expr.type === 'OverExpr') {
     const fnCode = genLambdaAwareFnArg(ctx, expr.fn);
-    return `await _List.mapAsync(${genExpr(ctx, expr.collection)}, ${fnCode})`;
+    return `await _List.mapAsync(${listOf(expr.collection)}, ${fnCode})`;
   }
   if (expr.type === 'SortByExpr') {
-    return `await _List.sortByAsync(${genExpr(ctx, expr.list)}, ${genLambdaAwareFnArg(ctx, expr.fn)}, ${expr.byKey})`;
+    return `await _List.sortByAsync(${listOf(expr.list)}, ${genLambdaAwareFnArg(ctx, expr.fn)}, ${expr.byKey})`;
   }
   if (expr.type === 'ReduceExpr') {
     const init = expr.initial ? genExpr(ctx, expr.initial) : 'null';
     const fnCode = genLambdaAwareFnArg(ctx, expr.fn);
-    return `await _List.foldAsync(${genExpr(ctx, expr.collection)}, ${init}, ${fnCode})`;
+    return `await _List.foldAsync(${listOf(expr.collection)}, ${init}, ${fnCode})`;
   }
   if (expr.type === 'BinaryExpr') {
     const left = CALL_LIKE.has(expr.left.type) ? `BvObject.one(${genExpr(ctx, expr.left)}, '_')` : genExpr(ctx, expr.left);

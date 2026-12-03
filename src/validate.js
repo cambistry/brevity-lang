@@ -1721,6 +1721,11 @@ function validateProgram(ast, options = {}) {
   // An element's type, before the calls that reply one take their types from it.
   markElementTypes(ast, remotesParsed);
   markCallResultTypes(ast);
+  // A type found for a local types the calls and field reads on it, which may type more.
+  for (let i = 0; i < 8 && typeUntypedBinds(ast); i++) {
+    markFieldTypes(ast);
+    markCallResultTypes(ast);
+  }
   checkDeclaredReturns(ast);
   checkFunctionTypeClauses(ast, actorByName);
   // A typed read of a type's value: the value, a presentation, or its first field.
@@ -1739,6 +1744,69 @@ function validateProgram(ast, options = {}) {
   lowerBranchOrder(ast);
   // After the returns are where they'll be generated (lowerAs, lowerBranchOrder).
   markForwardedReplies(ast, remotesParsed);
+}
+
+// A local bound with no type (\`xs = nums()\`) takes its value's static type: a call's reply,
+// a field's, what a List or Text function gives. It is then a typed bind, decoded and tagged
+// as one with that type written. A name's first bind only: a rebind keeps the name's type.
+// Values of other kinds (a literal, a name, an actor, a function) are typed where they're used.
+// Whether any bind was typed.
+const INFERRED_BINDS = new Set(['FunctionCallExpr', 'DotCallExpr', 'DotAccessExpr', 'ListMethodExpr', 'TextMethodExpr',
+  'BlobMethodExpr', 'GraphemeTextMethodExpr', 'ObjectMethodExpr', 'MathMethodExpr', 'SizeExpr', 'OverExpr', 'ReduceExpr', 'SortByExpr']);
+// A value's type, not an actor's: a built-in, a declared type (\`:Column\`, \`./svc:Point\`), a
+// List, a shape, a union of them. A service's address (\`./svc\`) or a class is an actor's;
+// Anything, a List of anything, a function say nothing to decode by.
+const isDataType = (t) => {
+  if (t === undefined || t === null || t === 'Anything' || t === ANY_LIST || isFn(t) || isInstance(t)) return false;
+  if (typeof t === 'string') return BUILTIN_TYPE_NAMES.has(t) || t.includes(':');
+  return true;
+};
+function typeUntypedBinds(ast) {
+  let changed = false;
+  const walk = (node, env, bound) => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) {
+      const scope = new Map(env);
+      const names = new Set(bound);
+      for (const s of node) {
+        // A list's element (\`List.first\`, \`find\`) may be null, which its inferred type doesn't say.
+        const element = s?.value?.type === 'ListMethodExpr' && LIST_METHODS.get(s.value.method)?.returns === 'Element';
+        if (s?.type === 'Assign' && typeof s.name === 'string' && !names.has(s.name) && INFERRED_BINDS.has(s.value?.type) && !element) {
+          const t = inferType(s.value, scope);
+          if (isDataType(t)) {
+            s.type = 'TypedAssign';
+            s.typeNameEnc = t;
+            changed = true;
+          }
+        }
+        walk(s, scope, names);
+        if ((s?.type === 'TypedAssign' || s?.type === 'RefDecl') && typeof s.name === 'string' && s.typeNameEnc !== undefined) scope.set(s.name, s.typeNameEnc);
+        if ((s?.type === 'Assign' || s?.type === 'TypedAssign' || s?.type === 'RefDecl') && typeof s.name === 'string') names.add(s.name);
+      }
+      return;
+    }
+    if (node.type === 'Function') {
+      const inner = new Map(env);
+      const names = new Set(bound);
+      for (const p of node.params || []) if (p?.name) { names.add(p.name); if (p.typeEnc !== undefined) inner.set(p.name, p.typeEnc); else inner.delete(p.name); }
+      walk(node.body, inner, names);
+      return;
+    }
+    for (const [k, v] of Object.entries(node)) if (k !== 'loc' && v && typeof v === 'object') walk(v, env, bound);
+  };
+  for (const actor of ast.actors || []) {
+    const cells = new Map();
+    for (const d of actor.stateVarDecls || []) if (typeof d?.name === 'string' && d.typeNameEnc !== undefined) cells.set(d.name, d.typeNameEnc);
+    for (const p of actor.initParams || []) if (p?.name && p.typeEnc !== undefined) cells.set(p.name, p.typeEnc);
+    for (const fn of actor.functions || []) {
+      if (!Array.isArray(fn.body)) continue;
+      const env = new Map(cells);
+      const names = new Set();
+      for (const p of fn.params || []) if (p?.name) { names.add(p.name); if (p.typeEnc !== undefined) env.set(p.name, p.typeEnc); else env.delete(p.name); }
+      walk(fn.body, env, names);
+    }
+  }
+  return changed;
 }
 
 // A `...` call never writes the silent dot, so the parser supplies it

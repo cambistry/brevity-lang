@@ -3493,7 +3493,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       ]);
     }
     const kept = AST.listMethodExpr('flatten', [AST.overExpr(list, keep)]);
-    return name === 'find' ? AST.listMethodExpr('first', [kept]) : kept;
+    // `find`'s element, or null when none is found (src/type_infer.js).
+    return name === 'find' ? { ...AST.listMethodExpr('first', [kept]), found: true } : kept;
   }
 
   function bindCoreFunctions() {

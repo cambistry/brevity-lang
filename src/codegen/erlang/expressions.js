@@ -264,6 +264,9 @@ function erlActorSet(ctx, s, sCtx, typeEnv, val) {
 
 // The scope a request is sent from (src/codegen/send_scopes.js): the node's, as
 // it's generated, or the enclosing one's for a node made in codegen.
+// The list a List function walks: a call's is its reply's one value.
+const erlListOf = (e, code) => (e?.type === 'FunctionCallExpr' && !/^bv_object_one\(/.test(code) ? `bv_object_one(${code})` : code);
+
 function genExpr(ctx, expr, typeEnv, sCtx) {
   const saved = ctx.sendFrom;
   if (hasSendScope(expr)) ctx.sendFrom = sendFromOf(expr);
@@ -1564,7 +1567,7 @@ function genFunctionLiteral(ctx, expr, typeEnv, sCtx, selfName, outerRenames) {
     if (e.type === 'Function') return genFunctionLiteral(ctx, e, typeEnv, ctx, undefined, innerRenames);
     // `over` and `reduce` of a function in here: it closes over this fun's names too.
     if ((e.type === 'OverExpr' || e.type === 'ReduceExpr') && e.fn?.type === 'Function') {
-      const list = genInnerExpr(e.collection);
+      const list = erlListOf(e.collection, genInnerExpr(e.collection));
       const send = ctx.selfSendPrefix ? `${ctx.selfSendPrefix}_self_send` : 'self_send';
       const inline = erlLambdaUsesOuterRefs(ctx, e.fn);
       const fn = inline ? genFunctionLiteral(ctx, e.fn, typeEnv, sCtx, undefined, new Map([...(outerRenames || []), ...innerRenames])) : null;
@@ -1794,7 +1797,7 @@ function genFunctionCallExpr(ctx, expr, typeEnv, sCtx) {
 }
 
 function genOverExpr(ctx, expr, typeEnv, sCtx) {
-  const list = genExpr(ctx, expr.collection, typeEnv, sCtx);
+  const list = erlListOf(expr.collection, genExpr(ctx, expr.collection, typeEnv, sCtx));
   // Special-case: lambda body is a single DotCallExpr on the iteration
   // param (`|p| { p.method() }` shape). At runtime each item may be an
   // Erlang Pid (spawn-needing actor instance) — dispatch via direct
@@ -1853,7 +1856,7 @@ function genOverExpr(ctx, expr, typeEnv, sCtx) {
 }
 
 function genReduceExpr(ctx, expr, typeEnv, sCtx) {
-  const list = genExpr(ctx, expr.collection, typeEnv, sCtx);
+  const list = erlListOf(expr.collection, genExpr(ctx, expr.collection, typeEnv, sCtx));
   let fn;
   if (expr.fn.type === 'FnRef' && ctx.actorFnNames.has(expr.fn.name)) {
     fn = `fun(Item_, Acc_) -> bv_object_one(${ctx.selfSendPrefix ? `${ctx.selfSendPrefix}_self_send` : 'self_send'}(${erlOp(expr.fn.name)}, [Acc_, Item_])) end`;
@@ -1880,7 +1883,7 @@ function genReduceExpr(ctx, expr, typeEnv, sCtx) {
 // `List.sort(xs) fn`: by a key (one param), a stable keysort; by a comparator (two),
 // `lists:sort/2`, stable when its fun says whether A goes no later than B.
 function genSortByExpr(ctx, expr, typeEnv, sCtx) {
-  const list = genExpr(ctx, expr.list, typeEnv, sCtx);
+  const list = erlListOf(expr.list, genExpr(ctx, expr.list, typeEnv, sCtx));
   const send = ctx.selfSendPrefix ? `${ctx.selfSendPrefix}_self_send` : 'self_send';
   const args = expr.byKey ? ['X_'] : ['A_', 'B_'];
   let call;

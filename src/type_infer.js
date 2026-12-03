@@ -6,7 +6,7 @@
 import { TEXT_METHODS, BLOB_METHODS, GRAPHEME_TEXT_METHODS, OBJECT_METHODS } from './text_methods.js';
 import { LIST_METHODS } from './list_methods.js';
 import { MATH_METHODS } from './math_methods.js';
-import { listOf, isList, listElement } from './type_enc.js';
+import { listOf, isList, listElement, unionOf, intern } from './type_enc.js';
 
 const NUMERIC = new Set(['Integer', 'Float', 'Decimal']);
 export const ANY_LIST = listOf('Anything');
@@ -125,6 +125,9 @@ export function inferType(expr, env) {
       }
     }
     if (types.length && types.every(t => known(t) && JSON.stringify(t) === JSON.stringify(types[0]))) return types[0];
+    // Lists, one holding anything (\`[]\`): the list the others agree on.
+    const lists = types.filter(t => t !== ANY_LIST);
+    if (lists.length && types.every(isList) && lists.every(t => JSON.stringify(t) === JSON.stringify(lists[0]))) return lists[0];
     return undefined;
   }
 
@@ -151,7 +154,11 @@ export function inferType(expr, env) {
     if (expr.type === 'ListMethodExpr') {
       // `Element`: the receiver's element. `List`: the receiver's list, except
       // `flatten`, which unwraps one level.
-      if (meta.returns === 'Element') return listElement(inferType(expr.args[0], env));
+      // A list's element; \`find\`'s, or null when none is found.
+      if (meta.returns === 'Element') {
+        const e = listElement(inferType(expr.args[0], env));
+        return expr.found && e !== 'Anything' && e !== null ? intern(unionOf([e, null])) : e;
+      }
       if (meta.returns === 'List') {
         const recv = inferType(expr.args[0], env);
         if (expr.method === 'flatten') {
