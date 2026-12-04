@@ -10,7 +10,6 @@ js-tags-an-empty-list-a-type-s-function-gives-as-the-type
 fix-the-last-value-of-an-arrow-block-is-warned-as-unused
 fix-a-statement-if-s-branch-values-are-not-warned
 use-bang-should-bring-an-actor-into-existence
-design-comments-on-a-rejected-ticket
 a-folder-s-actor-should-be-its-main-file
 lineal-rework
 use-fence-comment-blocks-for-section-functions

@@ -10,6 +10,7 @@ opre-runs-a-bv-actor-a-bv-uses
 an-element-s-address-reply-is-typed-and-a-hole-read-while-waiting-is-tested
 a-nullable-value-bound-to-a-non-null-type-is-unchecked
 a-block-should-behave-raw-unless-consumed-as-a-value
+design-comments-on-a-rejected-ticket
 a-dir-s-entry-is-used-in-a-lambda
 an-app-s-root-should-run-as-an-actor
 a-fence-where-a-value-is-expected-should-be-text
