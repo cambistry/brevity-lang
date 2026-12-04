@@ -1,5 +1,6 @@
 ---
 created: 2026-12-03
+commit: https://github.com/cambistry/brevity-lang/commit/f7ef4b2c21431e61d8fa40f419c60adb8b7504bc
 ---
 # Fix: a lambda's captures are shared by overlapping calls of its function (js)
 
