@@ -1,5 +1,6 @@
 ---
 created: 2026-12-04
+commit: https://github.com/cambistry/brevity-lang/commit/959958045dcebd2ccea11d29b0edad091484e6ff
 ---
 # The bv board opens a landed ticket's commit on GitHub
 
