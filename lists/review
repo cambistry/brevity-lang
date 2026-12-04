@@ -9,7 +9,6 @@ js-sends-a-list-field-of-a-typed-value-as-its-cons-cells
 one-path-under-two-aliases-with-a-remote-document
 js-tags-an-empty-list-a-type-s-function-gives-as-the-type
 fix-the-last-value-of-an-arrow-block-is-warned-as-unused
-a-dir-s-entry-is-used-in-a-lambda
 fix-a-statement-if-s-branch-values-are-not-warned
 use-bang-should-bring-an-actor-into-existence
 design-comments-on-a-rejected-ticket
