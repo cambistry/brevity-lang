@@ -427,6 +427,10 @@ export function genFunctionBodyCode(ctx, params, body, outerEnv = null, declared
         } else if (s.expr.type === 'DotCallExpr' && exprCode.startsWith('this.#send(')) {
           // Another actor's reply is the value, as it is a function's.
           code += `\n  return BvObject.pack(await ${exprCode});`;
+        } else if (s.expr.type === 'FunctionCallExpr' && (exprCode.startsWith('BvObject.pack(') || /^\(typeof [\w$]+ === 'string' \? BvObject\.pack\(/.test(exprCode))) {
+          // A call's code that is already its reply (one of the actor's functions, a function
+          // held in a local): the value, as it is.
+          code += `\n  return ${exprCode};`;
         } else {
           code += `\n  return BvObject.pack([${needsAwait ? 'await ' : ''}${exprCode}]);`;
         }
