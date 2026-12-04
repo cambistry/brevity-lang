@@ -20,7 +20,12 @@ The MBP is a MacBookPro14,3: Esc is a Touch Bar key, drawn by `TouchBarServer` a
   it was running both times Esc broke.
 - Secure input is held by loginwindow (pid 171), also while Esc works: not the cause.
 
-## Next
+## Blocked
+
+Waits on the next time Esc dies: the capture below, taken before the reset, to compare
+with `~/esc-working.log` (taken 2026-12-04 while it worked; the Touch Bar's keyboard is
+`TouchBarUserDevice`, 0x100014cf4 / 0x100014cf8). Nothing else to do until then.
+
 
 When Esc is dead, before resetting, capture its state:
 `log show --last 15m --style compact --predicate 'process == "TouchBarServer" OR process == "ControlStrip" OR subsystem BEGINSWITH "com.apple.iohid"' > ~/esc-dead.log; ioreg -l -w0 | grep -i SecureInput >> ~/esc-dead.log; hidutil list >> ~/esc-dead.log`.
