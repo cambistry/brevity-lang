@@ -4,7 +4,6 @@ an-anonymous-shape-held-in-a-name-compiles-to-slots
 opre-call-context-decide-the-mechanism-behind-call-scoped
 design-a-view-type-passed-to-a-parameter
 a-dir-keyed-by-a-type-over-its-filenames
-optimisation-flatten-single-construction-classes-on-rust
 investigate-use-from
 reactive-holes-in-text-literals
 js-calls-a-local-function-directly
