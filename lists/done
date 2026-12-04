@@ -23,6 +23,7 @@ improve-board-app-file-structure
 the-board-polls-github-on-its-clock
 the-board-shows-and-releases-claims
 the-board-makes-deletes-and-copies-a-ticket
+the-board-s-editor-edits-a-ticket-through-a-scratch-file
 the-board-filters-its-cards
 the-board-peeks-at-a-ticket
 fix-use-through-a-dependency-binds-the-host-name
