@@ -4563,7 +4563,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
         if (b?.type === 'IfExpr') return boundType(b);
         const last = b?.body?.findLast(st => st.type === 'ImplicitReturn');
         const x = b?.expr ?? last?.expr;
-        return b?.typeNameEnc ?? last?.typeNameEnc ?? x?.attestedAsEnc ?? boundType(x) ?? inferType(x, typeEnv);
+        return b?.typeNameEnc ?? last?.typeNameEnc ?? x?.attestedAsEnc ?? boundType(x) ?? soleCallType(x);
       };
       const types = [tailType(e.then), tailType(e.else)];
       return types[0] !== undefined && types.every(t => t === types[0]) ? types[0] : undefined;
