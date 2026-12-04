@@ -1,3 +1,6 @@
+design-does-a-write-to-a-granted-cell-wait-for-its-ack
+test-the-rest-of-granted-ref-params
+a-grant-reaches-a-callee-known-by-value-or-by-its-document
 once-reads-without-subscribing
 a-file-of-a-type-answers-the-type-s-views
 a-subscribed-function-publishes-only-a-changed-value
