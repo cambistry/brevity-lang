@@ -159,6 +159,34 @@ describe('the board\'s view', () => {
     expect((await key('['))[0]).toBe('« Inbox 1 / 3                               »    To Do 1                                  ›');
   });
 
+  it('a ticket retitled on disk lays its card out again: a shorter card lets the column scroll back', async () => {
+    stdout.rows = 8;
+    stdout.emit('resize');
+    await screen();
+    expect((await key(']')).slice(2, 5)).toEqual([
+      '- Beta                                        - Delta',
+      '«- gamma  (not found here: no ticket file in»',
+      '«  this checkout)                           »',
+    ]);
+    const long = readFileSync(join(tickets, 'alpha.md'), 'utf8');
+    writeFileSync(join(tickets, 'alpha.md'), '# Alpha\n');
+    let lines = await screen();
+    for (let i = 0; i < 20 && !(lines[2] ?? '').startsWith('- Alpha '); i++) lines = await screen();
+    expect(lines.slice(2, 6)).toEqual([
+      '- Alpha                                       - Delta',
+      '- Beta',
+      '«- gamma  (not found here: no ticket file in»',
+      '«  this checkout)                           »',
+    ]);
+    writeFileSync(join(tickets, 'alpha.md'), long);
+    lines = await screen();
+    for (let i = 0; i < 20 && !(lines[2] ?? '').startsWith('- Beta '); i++) lines = await screen();
+    stdout.rows = 9;
+    stdout.emit('resize');
+    await screen();
+    expect((await key('['))[0]).toBe('« Inbox 1 / 3                               »    To Do 1                                  ›');
+  });
+
   it('a resize paints again at the new size: one column below a 45-wide screen', async () => {
     stdout.columns = 40;
     stdout.emit('resize');

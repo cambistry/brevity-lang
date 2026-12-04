@@ -115,6 +115,15 @@ jumpTops *List[Integer] = []
 filter *Text = ""  \ The filter: the words a card shown matches, and whether they're being typed.
 filtering *Boolean = false
 
+------------------------------------------------------------------------
+Columns' card heights as last worked out, by the cards they're of, at a
+card width: kept until the tickets, the claims or the width change, so a
+key paints without laying out every card again.
+------------------------------------------------------------------------
+heightCards *List[List[Text]] = []
+heightLists *List[List[Integer]] = []
+heightWidth *Integer = 0
+
 ========================================================================
 Text and cards: text fitted to a width, a card's lines, the columns'
 layout and heights.
@@ -269,6 +278,7 @@ allAt = (i Integer) -> {
 }
 cardsAt = (i Integer) -> {
   all List[Text] = allAt(i)
+  if filter == "" { return all }
   shown *List[Text] = []
   k *Integer = 0
   repeat while k < List.size(all) {
@@ -291,7 +301,21 @@ nameAt = (i Integer) -> {
   s Text = c.name
   s
 }
-heightsOf = (cards List[Text], cw Integer) -> List.map(cards) (s Text) -> { List.size(cardOf(s, cw)) }
+heightsOf! = (cards List[Text], cw Integer) -> {
+  \ A carry makes new columns at each step: past a few dozen, the old ones go.
+  if cw != heightWidth or List.size(heightCards) >= 32 { forgetHeights! }
+  heightWidth <- cw
+  at = List.index_of(heightCards, cards)
+  if at >= 0 { return List.at(heightLists, at) }
+  hs List[Integer] = List.map(cards) (s Text) -> { List.size(cardOf(s, cw)) }
+  heightCards <- List.append(heightCards, cards)
+  heightLists <- List.append(heightLists, hs)
+  return hs
+}
+forgetHeights! = {
+  heightCards <- []
+  heightLists <- []
+}
 
 ------------------------------------------------------------------------
 A column's remembered row, within its cards; and its first card shown.
@@ -431,7 +455,7 @@ paintBoard! = {
     cards List[Text] = cardsAt(at)
     count = List.size(cards)
     row Integer = rowOf(slug, count)
-    top Integer = scrollTop(heightsOf(cards, cw), row, topOf(slug), space)
+    top Integer = scrollTop(heightsOf!(cards, cw), row, topOf(slug), space)
     remember!(slug, row, top)
     tally = if at == col and count > 0 { "#{row + 1} / #{count}" } else { "#{count}" }
     plain = fit(" #{name} #{tally}", cw)
@@ -582,13 +606,13 @@ across! = (by Integer) -> {
     here List[Text] = cardsAt(col)
     hereSlug = slugAt(col)
     row Integer = rowOf(hereSlug, List.size(here))
-    heights List[Integer] = heightsOf(here, cw)
+    heights List[Integer] = heightsOf!(here, cw)
     top Integer = scrollTop(heights, row, topOf(hereSlug), space)
     y Integer = sum(List.slice(heights, top, row))
     next = (col + by + total) % total
     there List[Text] = cardsAt(next)
     thereSlug = slugAt(next)
-    theirs List[Integer] = heightsOf(there, cw)
+    theirs List[Integer] = heightsOf!(there, cw)
     count = List.size(there)
     from Integer = scrollTop(theirs, rowOf(thereSlug, count), topOf(thereSlug), space)
     landed Integer = rowAtLine(theirs, from, y)
@@ -1303,6 +1327,7 @@ refreshClaims! = {
     claimOwn <- own
     claimStale <- stale
     claimLines <- lines
+    forgetHeights!
   }
 }
 
@@ -1325,6 +1350,7 @@ refresh! = {
     s = t.created
     s
   }
+  forgetHeights!
   next = selected
   if peeking != "" and not List.contains(slugs, peeking) and next != peeking {
     peeking <- next
