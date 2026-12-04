@@ -1,0 +1,34 @@
+---
+created: 2026-12-04
+---
+# A read made while answering a `$sub` should go out as a `$sub`
+
+The core of the reactive-reads sequence (`notes/reactive-reads-2026-12-04.md`). After `unsub-ends-a-subscription`, and
+after the js target finishes a turn before the next message
+(`bv-board-crashes-on-an-empty-ticket-or-column`).
+
+A function's dependencies are the cells it captures. A read through an address made in its body
+isn't one, so nothing tells the function when it changes:
+
+```brevity
+@rows = { map slugs, (slug) -> tickets["#{slug}.md"].title }
+```
+
+Want, on js, erlang and rust, as the note has it:
+
+- While a body is evaluated to answer a `$sub`, each read written in it, a lambda written
+  there included, goes out as a `$sub`. Its first reply is the value used. A call to another
+  function is a `$sub` to it, with the call's args.
+- A plain call sends plain reads.
+- The `$sub`s belong to the subscription being answered: each subscriber, and each set of
+  args, has its own.
+- A dependency publishes: the body is evaluated again and its result published. The
+  dependencies read this time are compared with the last, each by its `to`, op and args: one
+  read both times is kept and nothing is sent, one read only before is sent `$unsub`, a new
+  one is sent `$sub`. A kept one's value is its latest reply, held with the subscription.
+- Every evaluation publishes, changed or not.
+- A function sent `$unsub` sends `$unsub` to that subscription's dependencies.
+
+Tests name the messages: a dependency whose address is made in the body, one that leaves and
+one that joins as a cell changes, two subscribers with different args, and the `$unsub`s a
+leaving subscriber causes.
