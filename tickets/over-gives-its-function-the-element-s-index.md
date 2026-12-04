@@ -18,3 +18,19 @@ To decide:
   `xs`: probably no special case).
 
 Pairs with `a-range-of-integers-to-iterate` (counting with no list).
+
+## Blocked
+
+Waits on the user's decisions (2026-12-04):
+
+1. **Spelling.** A second positional param, `over(xs) (x Text, i Integer) -> {…}`, or a named
+   one, `(x Text, i: Integer)`. Leaning: positional, optional: a function of one param gets the
+   element as today; one of two gets the index too.
+2. **Which functions.** `List.map`, `filter` and `find` are `over` underneath, so they'd take it
+   with no more work; `reduce`'s function is `(acc, x)`, so its index would be a third param.
+   Leaning: all of them, `reduce`'s third.
+3. **`List.at(ys, i)` with `i` from `over(xs)`.** Leaning: stays `T?`, no special case, even when
+   `ys` is `xs` (the element is already in hand there).
+
+Done: nothing; no worktree. Next: with the answers in place of this section, write the forms on
+js, erlang and rust, then use them in the bv board's counted loops.
