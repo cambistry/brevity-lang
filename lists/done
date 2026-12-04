@@ -36,8 +36,8 @@ rejection-comments-on-the-board
 comments-should-be-backslash-and-fences-only
 paths-to-actors-work-with-or-without-language-extension
 the-board-prints-itself
-improve-board-app-file-structure
 the-board-polls-github-on-its-clock
+improve-board-app-file-structure
 the-board-shows-and-releases-claims
 the-board-makes-deletes-and-copies-a-ticket
 the-board-s-editor-edits-a-ticket-through-a-scratch-file
