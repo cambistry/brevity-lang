@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/3d0501244e2e6437fc964ff83fda348cbc0146c6
 ---
 # Fix: the board's reload wait times out under load
 

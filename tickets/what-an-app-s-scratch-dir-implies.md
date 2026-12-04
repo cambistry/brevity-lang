@@ -1,5 +1,6 @@
 ---
 created: 2026-11-29
+commit: https://github.com/cambistry/brevity-lang/commit/00cf91b1ad74d75180cc591f420fa780e3d59c4c
 ---
 # Work out what an app's scratch dir implies
 

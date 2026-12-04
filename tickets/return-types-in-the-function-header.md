@@ -1,5 +1,6 @@
 ---
 created: 2026-11-25
+commit: https://github.com/cambistry/brevity-lang/commit/8476a69ecb20d8a436dafbb70f891d46c6f94946
 ---
 # Return types in the function header
 

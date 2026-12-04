@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/f451e1f3bac8d8545bcc777df7f3ce77d53f18ab
 ---
 # Fix: a call through an actor's member fails
 

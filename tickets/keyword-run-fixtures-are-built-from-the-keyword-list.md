@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/86eeffccf1ed3b0eeefde16c5a73e675e9ce32ba
 ---
 # The keyword tests' run fixtures should be built from the keyword list, not written out
 

@@ -1,5 +1,6 @@
 ---
 created: 2026-11-27
+commit: https://github.com/cambistry/brevity-lang/commit/f9967300505dfd7e55d49f260270650db8b0b5c9
 ---
 # `Dir[C]` is a keyed collection of Files
 

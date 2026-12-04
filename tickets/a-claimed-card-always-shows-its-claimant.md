@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/7f2b3bfa71ed65c7e22b8319a4f128b12393c571
 ---
 # A claimed card should always show its claimant, however long its title
 

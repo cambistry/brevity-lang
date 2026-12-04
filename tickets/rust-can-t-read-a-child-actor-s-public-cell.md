@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/15e4fa96fd21ad1b5d1b9c57cadc8b5906b918a5
 ---
 # Rust can't read a child actor's public cell
 

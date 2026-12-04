@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/b34844fa9cf4860f55d2f38d42ed167a2aa563cc
 ---
 # A rejected ticket says why, on the board and in land.mjs
 

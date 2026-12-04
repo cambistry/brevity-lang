@@ -1,5 +1,6 @@
 ---
 created: 2026-11-30
+commit: https://github.com/cambistry/brevity-lang/commit/69331b4a18048f5770ed4b5882f85b6eb25b6c9f
 ---
 # Fix: a service function called in a cell's initializer is sent as `$new`
 

@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/b90122112cbd6bc449702551b47cd1eeb2f8e875
 ---
 # Fix: a closure's reply goes out without `ty`
 

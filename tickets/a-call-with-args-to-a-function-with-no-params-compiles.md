@@ -1,5 +1,6 @@
 ---
 created: 2026-11-30
+commit: https://github.com/cambistry/brevity-lang/commit/54b690359c133ad383e961dc650c3ee7d0916ca3
 ---
 # Fix: a call with args to a function with no params compiles
 

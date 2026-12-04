@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/7b68f640c04e2c15525df9b17c7f1c63f2a4db3e
 ---
 # opre's File and Dir should be tested through Opre, with whole messages
 

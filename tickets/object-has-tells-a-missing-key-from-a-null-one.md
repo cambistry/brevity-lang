@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/4b3ba64621e4da3f52ff1d6a701b7a24e1677349
 ---
 # `Object.has(o, k)` should tell a missing key from one holding `null`
 

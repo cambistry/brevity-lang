@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/6c6ae5fcbe010bf8c972ec2623072c13fd3edcff
 ---
 # File deletes, and the host's Dir lists and watches
 

@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/65fe35ead5e98d1f4ef421f2c125049ace554069
 ---
 # Fix: a reply of a call goes out without `ty`
 

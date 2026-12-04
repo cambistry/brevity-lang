@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/c2feeba9095df8f5c0440676ad9a27769626ef15
 ---
 # Fix: a closure captures only the names in expressions its walker knows
 

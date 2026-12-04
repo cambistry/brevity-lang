@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/b349d247deca7765dfd0e467a60764b0657b2991
 ---
 # Fix: a named destructure of a scalar compiles
 

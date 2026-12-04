@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/a54ef78b1fda986fef1113201ee8ba8e66daae81
 ---
 # A Dir entry's views chain
 

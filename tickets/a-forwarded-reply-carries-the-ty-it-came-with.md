@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/61b7043732bb07ee63720d6ec0fefdcb1154ee09
 ---
 # Fix: a forwarded reply carries the `ty` it came with
 

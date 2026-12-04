@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/8eaf25ec0054143e5f40746c4f3594ace937ef48
 ---
 # Comments should be `\`, `\\ … \\` and fences only
 

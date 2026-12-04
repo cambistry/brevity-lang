@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/0014e64888edf38995573e111b3ddcc112bb37aa
 ---
 # A line of four or more `=` opens a louder block comment
 

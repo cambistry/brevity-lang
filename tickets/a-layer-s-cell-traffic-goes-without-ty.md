@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/eaf00cafd3385f1b8c5027bc1cba45970d514462
 ---
 # Fix: a cell read or written through a class layer goes without `ty`
 

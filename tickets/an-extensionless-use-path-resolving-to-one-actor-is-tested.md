@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/28868f35307c0b8a3e77f7140ca68b1ccdaaf1b6
 ---
 # An extensionless use path that resolves to one actor should be tested
 

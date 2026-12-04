@@ -1,5 +1,6 @@
 ---
 created: 2026-11-30
+commit: https://github.com/cambistry/brevity-lang/commit/60c21207d0f40a4f383a6b55a763d71b2f6efba3
 ---
 # Fix: a typed bind from a local call in an inline lambda fails to build on rust
 

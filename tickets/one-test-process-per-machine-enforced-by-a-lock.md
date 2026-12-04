@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/7902bcdd945abfd992280358a0961b1de414f39a
 ---
 # One test process per machine, enforced by a lock
 

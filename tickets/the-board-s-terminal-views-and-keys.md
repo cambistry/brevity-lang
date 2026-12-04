@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/09544bcaea61416450e232213ae217c35996fe9a
 ---
 # The board's terminal views and keys
 

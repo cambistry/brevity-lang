@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/80ff5d2a7fee5a22fda6bd7fb5fa96195de60f87
 ---
 # Fix: a pull that fails while waiting for the landing lease ends the landing
 

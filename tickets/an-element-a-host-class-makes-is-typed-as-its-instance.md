@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/5063158e6481b8d4c354dcdae0937ca1e08c36f5
 ---
 # An element a host's class makes is typed as an instance of it
 

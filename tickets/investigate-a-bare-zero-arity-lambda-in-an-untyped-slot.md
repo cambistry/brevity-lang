@@ -1,5 +1,6 @@
 ---
 created: 2026-11-06
+commit: https://github.com/cambistry/brevity-lang/commit/3c24e0fa17b4f997b2d5bfddcc490324ad0d6d3c
 ---
 # Fix: a function-typed slot takes a bare zero-arity function's result
 

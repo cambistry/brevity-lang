@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/da277bd96e0678fa2d798c6f617778c071732623
 ---
 # A subscript should work inline wherever a value does, on every receiver
 

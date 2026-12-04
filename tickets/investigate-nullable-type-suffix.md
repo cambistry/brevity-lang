@@ -1,5 +1,6 @@
 ---
 created: 2026-11-25
+commit: https://github.com/cambistry/brevity-lang/commit/d96cb8d3674a08a24aec17d27c791ee014574855
 ---
 # Investigate: `Type?` for nullable
 

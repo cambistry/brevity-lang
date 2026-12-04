@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/3e1fffd832119e0e9d1c18dc9daa018500aa590b
 ---
 # Every keyword should be tested in every name position, from the live list
 

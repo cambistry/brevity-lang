@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/434381e3c34570bdd414c6abab55927bb1e59c37
 ---
 # The board grabs, drops and moves a card
 

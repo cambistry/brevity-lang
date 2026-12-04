@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/df04cbb5c26530817c4b9326752deae4dcfc8ca4
 ---
 # Stations should land one at a time, under a landing lease
 

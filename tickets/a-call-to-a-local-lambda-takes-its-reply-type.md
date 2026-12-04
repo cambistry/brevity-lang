@@ -1,5 +1,6 @@
 ---
 created: 2026-11-30
+commit: https://github.com/cambistry/brevity-lang/commit/e56cf0841ea9b23c7400c82839a95b1284286f63
 ---
 # A call to a local lambda should take the lambda's reply type
 

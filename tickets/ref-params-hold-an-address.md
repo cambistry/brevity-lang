@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/73c53e5b6004e73ba749575e7ca23a2f3dd76097
 ---
 # Ref params hold an address: get and set are messages
 

@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/f4f7f9a50c24c1e35cdf063e6900a2048caddac5
 ---
 # Comments and test titles should write addresses and ops in current Opre
 

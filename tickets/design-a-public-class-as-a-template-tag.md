@@ -1,5 +1,6 @@
 ---
 created: 2026-11-30
+commit: https://github.com/cambistry/brevity-lang/commit/bd44f1f5ab0d28264ae562d99ae6dbf63542bc0c
 ---
 # Design: should a public class be usable as a template tag
 

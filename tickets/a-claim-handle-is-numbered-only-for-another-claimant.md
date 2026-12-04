@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/2fed89f0acb6210f6269c7fdfa32afe278d0e1c9
 ---
 # Fix: a claim's handle is numbered only for a different claimant
 

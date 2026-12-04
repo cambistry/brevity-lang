@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/6e5d15ca33960b0f18d7c7f001ee5242b26803a5
 ---
 # Fix: a remote call's args go without `ty`
 

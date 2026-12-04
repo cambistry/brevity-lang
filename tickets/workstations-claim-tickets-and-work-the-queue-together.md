@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/a17ffc727069b7cdabe887f38eb19843722ffda8
 ---
 # Workstations claim tickets and work the queue together
 

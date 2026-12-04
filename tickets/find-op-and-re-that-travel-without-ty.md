@@ -1,5 +1,6 @@
 ---
 created: 2026-11-27
+commit: https://github.com/cambistry/brevity-lang/commit/b3bbabc73c7fba12d3e92585b16b58952475c527
 ---
 # Investigate: find op and re that travel without ty
 
