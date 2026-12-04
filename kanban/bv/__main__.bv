@@ -34,9 +34,10 @@ the keys are doing.
 width *Integer = 80
 height *Integer = 24
 board *List[Board::Column] = []
-slugs *List[Text] = []  \ Each ticket's slug, and its title and date at the same place.
+slugs *List[Text] = []  \ Each ticket's slug, and its title, date and commit at the same place.
 titles *List[Text] = []
 createds *List[Text] = []
+commits *List[Text] = []
 col *Integer = 0  \ The cursor's column, and the first column shown.
 left *Integer = 0
 
@@ -220,6 +221,10 @@ titleOf = (slug Text) -> {
 createdOf = (slug Text) -> {
   i = List.index_of(slugs, slug)
   if i < 0 { "" } else { List.at(createds, i) as Text }
+}
+commitOf = (slug Text) -> {
+  i = List.index_of(slugs, slug)
+  if i < 0 { "" } else { List.at(commits, i) as Text }
 }
 
 sum = (xs List[Integer]) -> {
@@ -1182,6 +1187,21 @@ copied! = (title Text) : Text -> {
   if c == 0 { "title copied" } else { "copy: #{why}" }
 }
 
+------------------------------------------------------------------------
+`G`: a landed ticket's commit, its page on github.com, in the browser. A
+ticket with no link in its front matter does nothing.
+------------------------------------------------------------------------
+openCommit! = (slug Text) -> {
+  url = commitOf(slug)
+  if url != "" {
+    :code, :err = Process.run!(command: "open '#{url}'", input: "")
+    c Integer = code
+    e Text = err
+    why = if e == "" { "open exited #{c}" } else { e }
+    if c != 0 { message <- "open: #{why}" }
+  }
+}
+
 ========================================================================
 Keys: in the peek, browsing, and which handles a key.
 ========================================================================
@@ -1200,6 +1220,7 @@ peekKey! = (k Text) -> {
     edit!
   }
   else if k == "d" { confirming <- peeking }
+  else if k == "G" { openCommit!(peeking) }
   else if k == "up" {
     along!(0 - 1)
     follow!
@@ -1248,6 +1269,10 @@ browseKey! = (k Text) -> {
     confirming <- s
   }
   if k == "c" { copy! }
+  if k == "G" {
+    s = selected
+    openCommit!(s)
+  }
   if k == "e" { edit! }
   if k == "u" {
     s = selected
@@ -1502,6 +1527,10 @@ refresh! = {
   }
   createds <- List.map(ts) (t Tickets::Ticket) -> {
     s = t.created
+    s
+  }
+  commits <- List.map(ts) (t Tickets::Ticket) -> {
+    s = t.commit
     s
   }
   forgetHeights!

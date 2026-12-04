@@ -4,7 +4,7 @@ body.
 ========================================================================
 use Dir
 
-type TicketMeta(created: Text | null)
+type TicketMeta(created: Text | null, commit: Text | null)
 
 ------------------------------------------------------------------------
 A ticket's file: a front matter (between `---` lines) and a body after
@@ -15,7 +15,8 @@ type TicketFile(Text) {
     t Text = d
     head = if Text.starts_with(t, "---\n") { Text.before(Text.after(t, "---\n"), "\n---\n") } else { "" }
     created Text | null = TicketFile.field(head, "created")
-    TicketMeta(created: created)
+    commit Text | null = TicketFile.field(head, "commit")
+    TicketMeta(created: created, commit: commit)
   }
   set front_matter = (d TicketFile, m TicketMeta) -> {
     b = TicketFile.body(d)
@@ -38,15 +39,18 @@ type TicketFile(Text) {
   }
   \ A front matter as written, with its fences, or nothing when it holds nothing.
   head = (m TicketMeta) -> {
-    if m.created == null { "" } else { "---\ncreated: #{m.created}\n---\n" }
+    created = if m.created == null { "" } else { "created: #{m.created}\n" }
+    commit = if m.commit == null { "" } else { "commit: #{m.commit}\n" }
+    if created == "" and commit == "" { "" } else { "---\n#{created}#{commit}---\n" }
   }
 }
 
 ------------------------------------------------------------------------
 A ticket: `rejected` when a `## Rejected` section of its body has no
-`Answered by` line (notes/rejection-comments-2026-12-02.md).
+`Answered by` line (notes/rejection-comments-2026-12-02.md); `commit`
+its landing's page, or "" before it lands.
 ------------------------------------------------------------------------
-type Ticket(slug: Text, title: Text, created: Text, rejected: Boolean)
+type Ticket(slug: Text, title: Text, created: Text, rejected: Boolean, commit: Text)
 
 tickets = Dir[TicketFile]("../../../.kanban/tickets/*.md")
 
@@ -104,7 +108,8 @@ ticketOf = (slug Text, doc TicketFile) -> {
   title = if heading == "" { slug } else { heading }
   created = m.created ?? ""
   rejected = openRejection(b)
-  Ticket(slug: slug, title: title, created: created, rejected: rejected)
+  commit = m.commit ?? ""
+  Ticket(slug: slug, title: title, created: created, rejected: rejected, commit: commit)
 }
 
 all *List[Ticket] = []  \ Every ticket, as its file says.
@@ -166,7 +171,7 @@ A new ticket's file, written only if none has its slug: "ok", or
 "conflict".
 ------------------------------------------------------------------------
 @create! = (slug Text, title Text, created Text) -> {
-  doc TicketFile = TicketFile.front_matter(TicketFile("# #{title}\n"), TicketMeta(created: created))
+  doc TicketFile = TicketFile.front_matter(TicketFile("# #{title}\n"), TicketMeta(created: created, commit: null))
   r Text = tickets[fileOf(slug)].write!(doc, if: null)
   return r
 }

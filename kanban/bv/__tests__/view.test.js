@@ -25,7 +25,7 @@ writeFileSync(join(lists, 'inbox'), 'alpha\nbeta\ngamma\n');
 writeFileSync(join(lists, 'todo'), 'delta\n');
 writeFileSync(join(tickets, 'alpha.md'), '# Alpha is a ticket with quite a long title that needs wrapping onto a second line and more\n');
 writeFileSync(join(tickets, 'beta.md'), '# Beta\n\nOne.\nTwo.\nThree.\nFour.\nFive.\nSix.\n');
-writeFileSync(join(tickets, 'delta.md'), '# Delta\n');
+writeFileSync(join(tickets, 'delta.md'), '---\ncommit: https://github.com/o/r/commit/d1e2\n---\n# Delta\n');
 
 const written = [];
 const stdin = Object.assign(new EventEmitter(), { isTTY: true, setRawMode() {}, resume() {}, pause() {}, setEncoding() {} });
@@ -542,6 +542,20 @@ describe('the board\'s view', () => {
     await key('a');
     expect((await key('\x1b'))[8]).toBe('arrows move  space grab  m move to  j jump to  enter view  / filter  f split  e edit  d d…');
     expect(readdirSync(tickets).sort()).toEqual(['alpha.md', 'beta.md', 'delta.md']);
+  });
+
+  it('G opens the commit in its front matter, in the list and in the peek; a ticket with none does nothing', async () => {
+    ran.length = 0;
+    await key('G');
+    expect(ran).toEqual([]);
+    await key('\x1b[B');
+    await key('G');
+    expect(ran).toEqual([{ command: "open 'https://github.com/o/r/commit/d1e2'", input: '' }]);
+    await key('\r');
+    await key('G');
+    expect(ran.length).toBe(2);
+    await key('\x1b');
+    await key('\x1b[A');
   });
 
   it('e edits the ticket under the cursor through its scratch file, saving its body under its front matter', async () => {

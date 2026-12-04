@@ -17,7 +17,7 @@ mkdirSync(join(root, '.kanban', 'lists'), { recursive: true });
 writeFileSync(join(root, 'kanban', 'columns'), '');
 cpSync(join(bv, '..', 'station.mjs'), join(root, 'kanban', 'station.mjs'));
 cpSync(bv, app, { recursive: true, filter: (src) => !/__tests__|\.opre-build|\.scratch/.test(src) });
-writeFileSync(join(tickets, 'alpha.md'), '---\ncreated: 2026-11-30\nstatus: review\n---\n# Alpha\n\nThe first.\n');
+writeFileSync(join(tickets, 'alpha.md'), '---\ncreated: 2026-11-30\nstatus: review\ncommit: https://github.com/o/r/commit/a1\n---\n# Alpha\n\nThe first.\n');
 writeFileSync(join(tickets, 'beta.md'), 'C# notes come first\n\n# Beta\n');
 
 const pushed = [];
@@ -42,8 +42,8 @@ describe('the board\'s tickets', () => {
     expect(await host.send(main, { id: '2', op: 'all', to: './model/tickets', from: 'c' })).toEqual({
       id: '2',
       re: [[
-        [{ slug: 'alpha', title: 'Alpha', created: '2026-11-30', rejected: false }],
-        [{ slug: 'beta', title: 'Beta', created: '', rejected: false }],
+        [{ slug: 'alpha', title: 'Alpha', created: '2026-11-30', rejected: false, commit: 'https://github.com/o/r/commit/a1' }],
+        [{ slug: 'beta', title: 'Beta', created: '', rejected: false, commit: '' }],
       ]],
       ty: [['%t', 'List', [':Ticket']]],
       to: 'c',
@@ -68,7 +68,7 @@ describe('the board\'s tickets', () => {
   it('set_body writes the body and keeps the front matter as it is written', async () => {
     expect(await host.send(main, { id: '1', op: [['alpha', '# Alpha\n\nEdited.\n'], 'set_body!'], ty: [['Text', 'Text']], to: './model/tickets', from: 'c' }))
       .toEqual({ id: '1', re: ['#<:>'], ty: ['*'], to: 'c' });
-    expect(readFileSync(join(tickets, 'alpha.md'), 'utf8')).toBe('---\ncreated: 2026-11-30\nstatus: review\n---\n# Alpha\n\nEdited.\n');
+    expect(readFileSync(join(tickets, 'alpha.md'), 'utf8')).toBe('---\ncreated: 2026-11-30\nstatus: review\ncommit: https://github.com/o/r/commit/a1\n---\n# Alpha\n\nEdited.\n');
   });
 
   it('create writes a new ticket\'s file, and refuses a slug that has one', async () => {
@@ -133,7 +133,7 @@ describe('the board\'s tickets', () => {
 
   it('finds a ticket by its slug', async () => {
     expect(await host.send(main, { id: '1', op: [['delta'], 'find'], ty: [['Text']], to: './model/tickets', from: 'c' }))
-      .toEqual({ id: '1', re: [[{ slug: 'delta', title: 'Delta', created: '', rejected: false }]], ty: [':Ticket'], to: 'c' });
+      .toEqual({ id: '1', re: [[{ slug: 'delta', title: 'Delta', created: '', rejected: false, commit: '' }]], ty: [':Ticket'], to: 'c' });
   });
 
   it('delete removes a ticket\'s file', async () => {

@@ -170,3 +170,40 @@ describe('review answers rejections', () => {
     expect(ticketOn('alpha', 'y')).toBe(`${rejected}\nAnswered by abc1234 (y).\n`);
   });
 });
+
+// A landed ticket takes its commit's page on github.com in its front matter, the repository
+// origin's (kanban/README.md); a later landing's replaces it. Here beta's origin is a
+// github.com URL git reads as the bare origin.
+describe('review links the landing commit', () => {
+  const sha = () => git(station('beta'), 'rev-parse', 'HEAD');
+  const ticketOn = (name, slug) => {
+    git(station(name), 'pull', '-q', '--rebase', 'origin', 'kanban');
+    return fs.readFileSync(path.join(station(name), 'tickets', `${slug}.md`), 'utf8');
+  };
+  beforeEach(() => {
+    git(station('beta'), 'config', 'remote.origin.url', 'git@github.com:o/r.git');
+    git(station('beta'), 'config', `url.${origin}.insteadOf`, 'git@github.com:o/r.git');
+  });
+
+  it("writes the commit's full sha, in the front matter, for the ticket and each it answers", () => {
+    const link = `https://github.com/o/r/commit/${sha()}`;
+    expect(run('beta', 'review', 'x', '--commit', sha().slice(0, 7), '--answers', 'y').status).toBe(0);
+    expect(ticketOn('alpha', 'x')).toBe(`---\ncreated: 2026-12-01\ncommit: ${link}\n---\n# x\n`);
+    expect(ticketOn('alpha', 'y')).toBe(`---\ncreated: 2026-12-01\ncommit: ${link}\n---\n# y\n`);
+  });
+
+  it("a later landing's link replaces it", () => {
+    run('beta', 'review', 'x', '--commit', 'abc1234');
+    run('beta', 'review', 'x', '--commit', 'def5678');
+    expect(ticketOn('alpha', 'x')).toBe('---\ncreated: 2026-12-01\ncommit: https://github.com/o/r/commit/def5678\n---\n# x\n');
+  });
+
+  it('a ticket with no front matter takes one', () => {
+    const a = station('alpha');
+    fs.writeFileSync(path.join(a, 'tickets', 'z.md'), '# z\n');
+    git(a, 'commit', '-qam', 'z');
+    git(a, 'push', '-q', 'origin', 'kanban');
+    run('beta', 'review', 'z', '--commit', 'abc1234');
+    expect(ticketOn('alpha', 'z')).toBe('---\ncommit: https://github.com/o/r/commit/abc1234\n---\n# z\n');
+  });
+});

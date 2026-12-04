@@ -12,6 +12,8 @@ Description: the problem, the expected behaviour, and pointers
 (tests, notes/, source files).
 ```
 
+A landed ticket's front matter also holds `commit:`, its landing commit's page on github.com (`https://github.com/<owner>/<repo>/commit/<sha>`, owner and repository `origin`'s), written by `kanban/claim.mjs review` as `kanban/land.mjs` moves it to Review. A later landing of it, under its own slug or with `--answers`, replaces it.
+
 ### Bugs and features
 
 A **bug** is behaviour that is wrong: silent acceptance, a wrong reply, a crash, a leaked internal name, a misleading error. A clean refusal of something designed but unbuilt ("not supported yet") is a feature, not a bug.
@@ -65,7 +67,7 @@ Run `npm run board`.
 - Space grabs a card; arrows carry it within or across columns; space or Enter drops it, Esc cancels.
 - `m` moves a card by its column's key: the first capital letter of the column's name (`J` in `reJected`), else its first letter, typed in either case. The card goes to the top of the first column, left to right, with that key; the same key again goes on to the next one with it, and from the last back to the first. Backspace or Esc puts it back where it was; Enter or space drops it there.
 - `j` jumps to a column by its key, as `m` picks one: the cursor goes to the column's first card. Enter or space stays there; Esc or backspace goes back to where it was. With a card carried, `j` takes it as `m` does: it goes to the top of the column named, Enter or space drops it there, Esc cancels the carry.
-- `e` edits the ticket body (front-matter stays out of the editor) in `$VISUAL`/`$EDITOR`, `d` deletes the selected ticket (after a y/n confirm), `u` releases its claim (after a y/n confirm), `n` creates a ticket at the top of the current column, `r` reloads, `q` quits.
+- `e` edits the ticket body (front-matter stays out of the editor) in `$VISUAL`/`$EDITOR`, `d` deletes the selected ticket (after a y/n confirm), `u` releases its claim (after a y/n confirm), `n` creates a ticket at the top of the current column, `G` opens its landing commit on github.com (a ticket with no `commit:` does nothing; in the ticket view too), `r` reloads, `q` quits.
 
 Each change the board makes (a drop, a new, edited or deleted ticket) commits `lists/` and `tickets/` on `kanban` and pushes them. While open, the board fetches every 15 s (`KANBAN_POLL` seconds) and rebases onto other machines' changes. The lists decide the columns, and a drop moves no file: a move shows on other machines as soon as `kanban` syncs. A list line whose ticket file isn't here yet shows as a card that says so, and keeps its place. The board watches `tickets/` and `lists/`. A ticket no list holds is unfiled: it shows in a `(unfiled)` column at the far right, there only while one is, newest first. That column has no list file, and the board never files a ticket itself: a drop into a column does, and no card can be carried back into it. A list line written as a path (`kanban/tickets/<slug>.md`, `kanban/finished/<slug>.md`) reads as its slug and is written back as one.
 
@@ -87,7 +89,8 @@ node kanban/claim.mjs claim <slug>     claim a ticket, moving it to the bottom o
 node kanban/claim.mjs touch <slug>     record activity on this station's claim
 node kanban/claim.mjs release <slug>   remove this station's claim
 node kanban/claim.mjs review <slug> [--commit <c>] [--answers <slug>…]
-                                       move a landed ticket to Review, its claim removed
+                                       move a landed ticket to Review, its claim removed,
+                                       its commit's link in its front matter
 node kanban/claim.mjs list             print the claims
 ```
 

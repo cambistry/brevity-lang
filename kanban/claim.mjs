@@ -75,7 +75,7 @@ function on(wt) {
   };
   return { git, tryGit, hasOrigin, pull, commitAndPush };
 }
-const { git, pull, commitAndPush } = on(WORKTREE);
+const { git, tryGit, pull, commitAndPush } = on(WORKTREE);
 
 const me = () => stationName({ cwd: REPO });
 const claimOf = (slug) => {
@@ -146,10 +146,30 @@ export function release(slug) {
   throw new Error(`kanban: could not push the release of ${slug} after ${TRIES} tries`);
 }
 
+// A commit's page on github.com, its owner and repository those of `origin` as configured (not
+// as \`insteadOf\` rewrites it); null when origin isn't on github.com.
+const commitUrl = (commit) => {
+  const url = tryGit('config', '--get', 'remote.origin.url') ? git('config', '--get', 'remote.origin.url') : '';
+  const m = url.match(/github\.com[:/]([^/]+)\/([^/]+?)(\.git)?\/?$/);
+  if (!m) return null;
+  const sha = tryGit('rev-parse', '--verify', '-q', `${commit}^{commit}`) ? git('rev-parse', `${commit}^{commit}`) : commit;
+  return `https://github.com/${m[1]}/${m[2]}/commit/${sha}`;
+};
+
+// A ticket's text with \`commit: <url>\` in its front matter, in place of any it held.
+function withCommit(text, url) {
+  const line = `commit: ${url}`;
+  if (!text.startsWith('---\n') || !text.includes('\n---\n', 3)) return `---\n${line}\n---\n${text}`;
+  const end = text.indexOf('\n---\n', 3);
+  const held = text.slice(4, end).split('\n').filter(l => l !== '' && !l.startsWith('commit:'));
+  return `---\n${[...held, line].join('\n')}${text.slice(end)}`;
+}
+
 // A landed ticket: to the bottom of Review, out of whichever list held it, its claim removed.
 // A landed ticket goes to Review. With the landing's `commit`, its open rejection is answered,
 // and so is each rejected ticket it `answers` (notes/rejection-comments-2026-12-02.md), those
-// moved back to Review with it.
+// moved back to Review with it; and each takes the commit's link in its front matter, the
+// newest landing's.
 export function review(slug, { commit = null, answers = [] } = {}) {
   const slugs = [slug, ...answers];
   for (let i = 0; i < TRIES; i++) {
@@ -162,11 +182,12 @@ export function review(slug, { commit = null, answers = [] } = {}) {
     const list = readList('review');
     writeList('review', [...list, ...slugs.filter(s => !list.includes(s))]);
     if (commit) {
+      const url = commitUrl(commit);
       for (const s of slugs) {
         const file = path.join(TICKETS, `${s}.md`);
         if (!fs.existsSync(file)) continue;
         const text = fs.readFileSync(file, 'utf8');
-        const answered = answerRejections(text, `${commit} (${slug})`);
+        const answered = answerRejections(url ? withCommit(text, url) : text, `${commit} (${slug})`);
         if (answered !== text) { fs.writeFileSync(file, answered); touched.add(`tickets/${s}.md`); }
       }
     }
