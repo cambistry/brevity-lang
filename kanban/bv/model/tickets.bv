@@ -109,6 +109,12 @@ ticketOf = (slug Text, doc TicketFile) -> {
 
 all *List[Ticket] = []  \ Every ticket, as its file says.
 
+------------------------------------------------------------------------
+Whether every ticket has been read once: until then `all` holds none, a
+board's cards having no titles yet.
+------------------------------------------------------------------------
+@loaded *Boolean = false
+
 @all = () -> all
 @find = (slug Text) -> {
   t Ticket | null = List.find(all) (x) -> { x.slug == slug }
@@ -151,6 +157,7 @@ reload! = (ns List[Text]) -> {
     t Ticket = ticketFrom(slug)
     t
   }
+  @loaded <- true
   @changes <- @changes + 1
 }
 
@@ -332,6 +339,7 @@ relist! = (ns List[Text]) -> {
     k <- k + 1
   }
   all <- out
+  @loaded <- true
   @changes <- @changes + 1
 }
 

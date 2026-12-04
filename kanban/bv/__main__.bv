@@ -112,6 +112,7 @@ jumpCol *Integer = 0
 jumpSeen *List[Text] = []
 jumpRows *List[Integer] = []
 jumpTops *List[Integer] = []
+ticketsRead *Boolean = false  \ Whether every ticket has been read once (Tickets.loaded).
 filter *Text = ""  \ The filter: the words a card shown matches, and whether they're being typed.
 filtering *Boolean = false
 
@@ -427,7 +428,19 @@ splitPane = (slug Text, body List[Text], room Integer) -> {
 The screen: the peek, or the board.
 ------------------------------------------------------------------------
 paint! = {
-  if peeking == "" { paintBoard! } else { paintPeek! }
+  if not ticketsRead { paintReading! } else if peeking == "" { paintBoard! } else { paintPeek! }
+}
+
+------------------------------------------------------------------------
+Until every ticket has been read, the board waits to show its cards,
+which have no titles yet: it says so, and the keys line.
+------------------------------------------------------------------------
+paintReading! = {
+  lines *List[Text] = ["\u{1b}[2m#{fit(" reading tickets…", width)}\u{1b}[0m"]
+  repeat while List.size(lines) < height - 1 {
+    lines <- List.append(lines, "")
+  }
+  Terminal.paint(lines: List.append(lines, keysLine))...
 }
 
 ------------------------------------------------------------------------
@@ -1337,7 +1350,9 @@ The model's columns and the tickets' titles, read again.
 refresh! = {
   cs List[Board::Column] = Board.columns
   ts List[Tickets::Ticket] = Tickets.all
+  loaded Boolean = Tickets.loaded
   board <- cs
+  ticketsRead <- loaded
   slugs <- List.map(ts) (t Tickets::Ticket) -> {
     s = t.slug
     s

@@ -50,6 +50,11 @@ describe('the board\'s tickets', () => {
     });
   });
 
+  it('says when it has read every ticket once', async () => {
+    expect(await host.send(main, { id: '1', op: 'loaded', to: './model/tickets', from: 'c' }))
+      .toEqual({ id: '1', re: [true], ty: ['Boolean'], to: 'c' });
+  });
+
   it('lists every slug newest first, those of one day by slug', async () => {
     expect(await host.send(main, { id: '1', op: 'newest', to: './model/tickets', from: 'c' }))
       .toEqual({ id: '1', re: [['alpha', 'beta']], ty: [['%t', 'List', ['Text']]], to: 'c' });
