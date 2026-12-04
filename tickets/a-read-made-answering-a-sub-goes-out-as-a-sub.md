@@ -3,9 +3,8 @@ created: 2026-12-04
 ---
 # A read made while answering a `$sub` should go out as a `$sub`
 
-The core of the reactive-reads sequence (`notes/reactive-reads-2026-12-04.md`). After `unsub-ends-a-subscription`, and
-after the js target finishes a turn before the next message
-(`bv-board-crashes-on-an-empty-ticket-or-column`).
+The core of the reactive-reads sequence (`notes/reactive-reads-2026-12-04.md`). After
+`unsub-ends-a-subscription`.
 
 A function's dependencies are the cells it captures. A read through an address made in its body
 isn't one, so nothing tells the function when it changes:
@@ -31,7 +30,12 @@ Want, on js, erlang and rust, as the note has it:
   one is sent `$sub`. A kept one's value is its latest reply, held with the subscription.
 - Every evaluation publishes, changed or not.
 - A function sent `$unsub` sends `$unsub` to that subscription's dependencies.
+- Turns are open (T2), so a dependency can publish, or the subscriber leave, while a body is
+  being evaluated (the note's "Ordering"). Per subscription: one evaluation at a time, a
+  publish during one causing one more when it ends; dependencies compared when an evaluation
+  ends; an `$unsub` during one ends it, publishing nothing and ending every dependency it holds
+  or has just opened.
 
 Tests name the messages: a dependency whose address is made in the body, one that leaves and
-one that joins as a cell changes, two subscribers with different args, and the `$unsub`s a
-leaving subscriber causes.
+one that joins as a cell changes, two subscribers with different args, the `$unsub`s a
+leaving subscriber causes, and a dependency that publishes while the body is being evaluated.
