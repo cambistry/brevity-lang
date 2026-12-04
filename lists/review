@@ -68,7 +68,6 @@ reading-an-actor-s-own-protected-and-private-entries
 compiling-against-the-html-manifest-reads-it-anew-each-time
 known-object-shapes-compile-to-slots
 protocol-messages-travel-without-ty
-bv-board-arranges-once-per-change
 an-untyped-bind-of-a-call-takes-its-known-type
 bv-board-crashes-on-an-empty-ticket-or-column
 fix-rust-replies-an-untyped-local-s-name-for-its-value
