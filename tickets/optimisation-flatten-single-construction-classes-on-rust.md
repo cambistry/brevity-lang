@@ -27,7 +27,7 @@ Everything else stays on the spawned-instance path.
 
 ## Decision (2026-12-04)
 
-Pursue, on rust first, as a distinct pass. Optimisation must never hinder the language's
+Pursue, on rust and erlang together, as a distinct pass. Optimisation must never hinder the language's
 development:
 
 - **Its own pass,** AST to AST, after validation and before codegen. It rewrites a class that
@@ -41,8 +41,9 @@ development:
   that may be subclassed.
 - **A flag turns it off,** and the suite runs both ways; the unflattened run is the reference,
   and a difference is the pass's bug.
-- Erlang's gain is a large ratio on a small absolute cost: after rust, and only if measured
-  worth it.
+- **Both targets at once.** The pass is ahead of codegen, so it serves rust and erlang alike;
+  there's no per-target work to order. Erlang gains the most: the hop is most of a call there
+  (~0.85 µs to ~0.2 µs), about a fifth of one on rust.
 
 ## Measured
 
