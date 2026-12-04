@@ -20,20 +20,37 @@ class instance's function fails `as Integer: got null`, as expected.
 Decide: a compile error (a nullable bound to a non-null type without `??` or a guard), or the
 bind's `as` check at run time on every target; then a test on js, erlang and rust.
 
-## Blocked
+## Decision (2026-12-03, the user: option 3)
 
-Waits on a design answer. Nothing is built yet (the worktree `t/a-nullable-value-bound-to-a-non-null-type-is-unchecked` is empty).
+Honest types, caught at compile time; a written type is the one checked narrowing.
 
-Found: the type checker takes `List.at`'s (and `List.first`'s, `find`'s) result as its element
-type, not `T | null`, so `v Integer = List.at(xs, k)` passes compile checks and `as_check`
-(`src/as_check.js` `descFor`) adds no runtime check, the types looking the same. In a class
-instance the same bind fails `as Integer: got null`.
+- **A read that can miss is nullable.** `List.at`, `List.first`, `List.last` and `find` on a
+  `List[T]` give `T?` (`src/list_methods.js`, today `returns: 'Element'`), as `[]` does
+  (`notes/bracket-access-2026-11-30.md`). On a `List[T?]` they give `T?` too: a null element and
+  a missing one aren't told apart, and needn't be.
+- **A `List[T]` holds no null:** a null put in one is a compile error, or a run-time error where
+  it arrives untyped.
+- **Using a `T?` as a `T` is a compile error:** arithmetic, a `T` param, a field or call on it,
+  a typed slot. An untyped bind takes `T?` and carries it on (this changes
+  `notes/untyped-binds-take-their-value-s-type-2026-12-02.md`, which leaves a list's element
+  untyped).
+- **Writing the type is the assertion:** `v Integer = List.at(xs, k)` compiles and checks for
+  null at run time, failing `as Integer: got null`, as a class instance's bind does today.
+  `List.at(xs, k) as Integer` does the same inline. `??` gives a default where one is wanted.
+- **`#{x}` of a null is the empty string,** on every target. Every interpolated type has a
+  representation, and `""` is null's; a `T?` interpolates without a check. Today js gives
+  `"null"` (`_bv_str`, `src/codegen/javascript/preambles.js`).
 
-Options:
-1. **A runtime check on every target** (my leaning): a bind of a value that may be null to a
-   non-null type checks it, as an instance's does; no source changes.
-2. **A compile error**: `List.at` and the others give `T | null`, and a bind to `T` needs `??`
-   or a `T?` type. `kanban/bv` has many `m Move = List.at(moves, i)` inside guarded loops; each
-   would need a fallback.
+Work:
+- A note in `notes/` stating the rule (it outlasts the ticket), and the untyped-binds note
+  updated to point to it.
+- `kanban/bv` has about 70 such reads, most guarded by an index check the compiler can't see.
+  Each used as a `T` gets its type written (or `??` where a default is right); none gets an
+  invented default.
+- Tests on js, erlang and rust: the bind check, the compile errors (one source per case), a
+  `List[T?]` read, and `#{}` of a null.
 
-Next: on an answer, write it here as a decision, then the change and a test on js, erlang, rust.
+Found while blocked: the type checker takes `List.at`'s result as its element type, so the bind
+passes compile checks and `as_check` (`src/as_check.js` `descFor`) adds no run-time check, the
+types looking the same. In a class instance the same bind fails `as Integer: got null`.
+
