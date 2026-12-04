@@ -27,6 +27,22 @@ protocol, not declared by a program. Everything else is under the rule: the host
 replies (File's), a template element's `$new` args, a `$get` of an unknown label (its `null`,
 tagged `null`).
 
+## An element's `$new` (2026-12-03, the user)
+
+Its arg's `ty` gives each value its own type: a Text child or attribute is `Text`, a hole its
+function's signature, a nested element the host's class it was made as. `children` is typed per
+position, one type per child, as an arg list is:
+
+```
+{ op: [[{ children: ['hi ', '#<:@0>', '#<HTML:span:3>'], class: 'x' }], '$new'],
+  ty: [[{ children: ['Text', ['%f', { re: ['Text'], writes: false }], 'HTML:span'], class: 'Text' }]],
+  to: 'HTML:div' }
+```
+
+A Text child goes on the wire escaped, so the host tells a Text from an address by its type,
+never by its look: a Text reading `#<…>` stays text. A hole's reply is typed by the actor's
+cells, as an untyped bind is.
+
 ## Cases that motivated it
 
 - An actor's write to its class block's inherited public cell went out with no `ty`, then was
