@@ -18,6 +18,7 @@ an-extensionless-use-path-resolving-to-one-actor-is-tested
 rejection-comments-on-the-board
 comments-should-be-backslash-and-fences-only
 paths-to-actors-work-with-or-without-language-extension
+fix-use-through-a-dependency-binds-the-host-name
 a-layer-s-cell-traffic-goes-without-ty
 a-line-of-four-or-more-equals-opens-a-louder-block-comment
 a-remote-call-s-args-go-without-ty
