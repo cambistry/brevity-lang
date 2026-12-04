@@ -332,8 +332,9 @@ The tickets a listing names, in its order: each one held already as it
 is, any other read from its file.
 ------------------------------------------------------------------------
 relist! = (ns List[Text]) -> {
-  heldSlugs List[Text] = List.map(all) (t Ticket) -> { t.slug }
+  \ One reading of `all`: the slugs are its, so an index into them is an index into it.
   held List[Ticket] = all
+  heldSlugs List[Text] = List.map(held) (t Ticket) -> { t.slug }
   out *List[Ticket] = []
   k *Integer = 0
   repeat while k < List.size(ns) {

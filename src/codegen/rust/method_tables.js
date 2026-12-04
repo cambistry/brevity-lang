@@ -239,13 +239,17 @@ export const RUST_GRAPHEME_METHODS = {
 // String depending on what the method semantically yields. Element-type-aware
 // methods (first/last/at) always return Value to allow null for out-of-range;
 // types.js toJsonValue knows to pass-through these specific call shapes.
+// A List function's element arg, as a Value: a name is borrowed, so it's still there for what
+// follows (\`i = List.index_of(xs, slug)\` then \`f(slug)\`).
+const val = (expr, genArg, i) => `bv_val(${expr.args[i]?.type === 'Identifier' ? '&' : ''}${genArg(i)})`;
+
 export const RUST_LIST_METHODS = {
   'size':          ({ s }) => `bv_list_size(&${s})`,
   'empty?':        ({ s }) => `bv_list_empty(&${s})`,
   'first':         ({ s }) => `bv_list_first(&${s})`,
   'last':          ({ s }) => `bv_list_last(&${s})`,
   // The index may be a Value (another element, \`xs[xs[1]]\`): read as an Integer either way.
-  'at':            ({ s, genArg, intToUsize }) => `bv_list_at(&${s}, ${intToUsize(`bv_to_bigint(&bv_val(${genArg(1)}))`)})`,
+  'at':            ({ s, expr, genArg, intToUsize }) => `bv_list_at(&${s}, ${intToUsize(`bv_to_bigint(&${val(expr, genArg, 1)})`)})`,
   'slice':         ({ s, expr, genArg, intToUsize }) => {
     const start = intToUsize(genArg(1));
     if (expr.args[2]) {
@@ -256,39 +260,28 @@ export const RUST_LIST_METHODS = {
   },
   'take':          ({ s, genArg, intToUsize }) => `bv_list_take(&${s}, ${intToUsize(genArg(1))})`,
   'from':          ({ s, genArg, intToUsize }) => `bv_list_from(&${s}, ${intToUsize(genArg(1))})`,
-  'before':        ({ s, genArg }) => `bv_list_before(&${s}, &bv_val(${genArg(1)}))`,
-  'after':         ({ s, genArg }) => `bv_list_after(&${s}, &bv_val(${genArg(1)}))`,
-  'index_of':      ({ s, genArg }) => `bv_list_index_of(&${s}, &bv_val(${genArg(1)}))`,
-  'contains':      ({ s, genArg }) => `bv_list_contains(&${s}, &bv_val(${genArg(1)}))`,
-  'starts_with':   ({ s, genArg }) => `bv_list_starts_with(&${s}, &bv_val(${genArg(1)}))`,
-  'ends_with':     ({ s, genArg }) => `bv_list_ends_with(&${s}, &bv_val(${genArg(1)}))`,
+  'before':        ({ s, expr, genArg }) => `bv_list_before(&${s}, &${val(expr, genArg, 1)})`,
+  'after':         ({ s, expr, genArg }) => `bv_list_after(&${s}, &${val(expr, genArg, 1)})`,
+  'index_of':      ({ s, expr, genArg }) => `bv_list_index_of(&${s}, &${val(expr, genArg, 1)})`,
+  'contains':      ({ s, expr, genArg }) => `bv_list_contains(&${s}, &${val(expr, genArg, 1)})`,
+  'starts_with':   ({ s, expr, genArg }) => `bv_list_starts_with(&${s}, &${val(expr, genArg, 1)})`,
+  'ends_with':     ({ s, expr, genArg }) => `bv_list_ends_with(&${s}, &${val(expr, genArg, 1)})`,
   'reverse':       ({ s }) => `bv_list_reverse(&${s})`,
   'repeat':        ({ s, genArg, intToUsize }) => `bv_list_repeat(&${s}, ${intToUsize(genArg(1))})`,
-  'replace':       ({ s, genArg }) => `bv_list_replace(&${s}, &bv_val(${genArg(1)}), &bv_val(${genArg(2)}), true)`,
-  'replace_first': ({ s, genArg }) => `bv_list_replace(&${s}, &bv_val(${genArg(1)}), &bv_val(${genArg(2)}), false)`,
+  'replace':       ({ s, expr, genArg }) => `bv_list_replace(&${s}, &${val(expr, genArg, 1)}, &${val(expr, genArg, 2)}, true)`,
+  'replace_first': ({ s, expr, genArg }) => `bv_list_replace(&${s}, &${val(expr, genArg, 1)}, &${val(expr, genArg, 2)}, false)`,
   'concat':        ({ s, expr, genArg }) => {
     // Variadic: fold pairwise from the receiver across all extra list args.
     let out = s;
-    for (let i = 1; i < expr.args.length; i++) out = `bv_list_concat(&${out}, &bv_val(${genArg(i)}))`;
+    for (let i = 1; i < expr.args.length; i++) out = `bv_list_concat(&${out}, &${val(expr, genArg, i)})`;
     return out;
   },
-  'append':        ({ s, genArg, expr }) => {
-    // Use &<arg> for Identifier args so simple variables (e.g. function
-    // params) aren't moved by bv_val, leaving them available for any
-    // subsequent reference in the enclosing handler.
-    const arg = genArg(1);
-    const ref = expr.args[1]?.type === 'Identifier' ? `&${arg}` : arg;
-    return `bv_list_append(&${s}, &bv_val(${ref}))`;
-  },
-  'prepend':       ({ s, genArg, expr }) => {
-    const arg = genArg(1);
-    const ref = expr.args[1]?.type === 'Identifier' ? `&${arg}` : arg;
-    return `bv_list_prepend(&${s}, &bv_val(${ref}))`;
-  },
+  'append':        ({ s, expr, genArg }) => `bv_list_append(&${s}, &${val(expr, genArg, 1)})`,
+  'prepend':       ({ s, expr, genArg }) => `bv_list_prepend(&${s}, &${val(expr, genArg, 1)})`,
   'flatten':       ({ s }) => `bv_list_flatten(&${s})`,
   'unique':        ({ s }) => `bv_list_unique(&${s})`,
   'sort':          ({ s }) => `bv_list_sort(&${s})`,
-  'join':          ({ s, genArg }) => `bv_list_join(&${s}, &bv_val(${genArg(1)}))`,
+  'join':          ({ s, expr, genArg }) => `bv_list_join(&${s}, &${val(expr, genArg, 1)})`,
 };
 
 export function dispatchMethod(table, typeName, expr, subject, genArg, intFromI64, intToUsize) {
