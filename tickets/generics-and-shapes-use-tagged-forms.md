@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/895e5f05595aae6d7a7f6d55a1c6bafd5e9f2d7d
 ---
 # Generics and anonymous shapes should use the tagged forms, in documents and on the wire
 

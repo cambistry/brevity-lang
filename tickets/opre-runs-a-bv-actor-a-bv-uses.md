@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/f146391a724ca7f59c1f5d30b9f209a196795ff0
 ---
 # opre runs a `.bv` actor a `.bv` uses
 

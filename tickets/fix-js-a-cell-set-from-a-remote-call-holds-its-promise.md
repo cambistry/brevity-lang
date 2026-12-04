@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/aa7cc33333371272bb6df1c120a5b357fc2b8e22
 ---
 # Fix: js sets a cell from a remote call to the call's promise
 

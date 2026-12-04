@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/937feb99345df01b879018bccfb95f911564b86e
 ---
 # Fix: js sends a private function's result as an args bag
 

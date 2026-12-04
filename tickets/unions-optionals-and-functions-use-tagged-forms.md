@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/3d461e77622f4af0d0e9762c87af718e3144c986
 ---
 # Unions, optionals and function types should use the tagged forms
 

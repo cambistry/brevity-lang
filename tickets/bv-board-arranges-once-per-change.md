@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/27272107a77357f1370e9d34dbbe916b7d83b059
 ---
 # The bv board should arrange its columns once per change, from the lists that changed
 

@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/1320bd178802c828bc61e915128ae73e32821632
 ---
 # Fix: a field of a typed lambda param is typed where it's read
 

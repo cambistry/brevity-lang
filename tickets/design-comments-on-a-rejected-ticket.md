@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/19c88f06968c7aa352efe45fbb47f4ff1565490c
 ---
 # Design: attach comments to a rejected ticket
 

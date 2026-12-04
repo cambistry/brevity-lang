@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/9d96aa5114602d29a92754faae8d633659c8f3f4
 ---
 # Fix: a lambda whose value is a call giving a typed value gives that value
 

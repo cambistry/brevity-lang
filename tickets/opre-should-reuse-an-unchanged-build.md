@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/15c3eb1ffebfb9bcb371bd8e7099903bf64df6ba
 ---
 # opre should reuse a build whose inputs haven't changed
 

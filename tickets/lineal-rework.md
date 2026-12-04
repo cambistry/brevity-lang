@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/0aff1572f558527eefc30e884b5de5d88b6d6233
 ---
 # lineal and function/constructor rework
 

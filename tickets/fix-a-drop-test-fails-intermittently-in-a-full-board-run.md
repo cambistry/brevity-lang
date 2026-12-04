@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/847c071ae850d6b3bd70e7bc79e4fee1281b7bf5
 ---
 # Fix: a drop test fails intermittently in a full board run
 

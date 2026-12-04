@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/1ef4afa483d950edd226edd8a52df3d87ae2a0d4
 ---
 # opre keeps every fault: a handler's exception, and a crash, logged with its stack
 

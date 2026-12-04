@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/f44726610263e158fbc31938ab2b3f4ef2327549
 ---
 # Fix: `use Board::Column` after `use Board = "./board"` binds the host name `Board`
 

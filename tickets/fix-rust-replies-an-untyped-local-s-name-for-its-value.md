@@ -1,5 +1,6 @@
 ---
 created: 2026-12-03
+commit: https://github.com/cambistry/brevity-lang/commit/8378d0a36d88f587b43d26e1c61d7cc4a06de672
 ---
 # Fix: rust replies an untyped local's name for its value
 

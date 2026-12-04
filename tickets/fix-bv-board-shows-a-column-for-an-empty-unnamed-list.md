@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/6046bc9e8426fa4f65bfc3bc0ee571ce99b20dd2
 ---
 # Fix: the bv board shows a column for an empty list the columns file doesn't name
 

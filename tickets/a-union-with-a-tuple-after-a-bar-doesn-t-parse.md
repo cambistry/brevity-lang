@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/0893dc7f620429ba3e036e26081107dc13c6a950
 ---
 # Fix: a union with a tuple after its `|` doesn't parse
 

@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/f08ded475e0da28e7283f081412d87ddb714a5b7
 ---
 # Normalization and the text types
 

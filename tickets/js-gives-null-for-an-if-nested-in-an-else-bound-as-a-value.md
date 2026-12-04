@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/91bd84dbe4f4015a20b4f89b6b7864da213c9d84
 ---
 # Fix: js gives null for an `if` nested in an `else`, bound as a value
 

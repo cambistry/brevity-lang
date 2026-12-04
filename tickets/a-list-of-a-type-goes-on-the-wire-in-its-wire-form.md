@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/f83e92c569f1120c336e04fa475281db4e9bcbaf
 ---
 # Fix: a List of a type goes on the wire in its wire form
 

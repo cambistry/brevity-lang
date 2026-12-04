@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/23182260a02a6ee21975136b4f28198d21c5700f
 ---
 # Type encodings should be built and read in one module
 

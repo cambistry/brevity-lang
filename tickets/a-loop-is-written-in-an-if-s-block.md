@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/f59c763026b11cfb1483613782045f5f9f90e08b
 ---
 # A loop is written in an `if`'s block
 

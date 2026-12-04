@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/b7ddd19fab0d7ff18329fcf1bbbeedf1799356a6
 ---
 # Fix: opre's File sends a file's text unescaped, so a program loses its backslashes
 

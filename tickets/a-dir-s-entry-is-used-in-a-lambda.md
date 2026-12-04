@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/f62df0de324384cfebba989494dd7134501ddd55
 ---
 # A Dir's entry is used in a lambda
 

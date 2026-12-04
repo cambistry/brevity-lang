@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/2d3cbf047f4f6e4e7417422e612a2b81b2035267
 ---
 # `x` then `=` on its own line should expect a value
 

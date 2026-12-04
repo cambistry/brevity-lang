@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/ff2723899228f0cfa2ea13fea2bdfa7c6f97286d
 ---
 # The bv board's Tickets should read each ticket once at launch, and only a changed one after
 

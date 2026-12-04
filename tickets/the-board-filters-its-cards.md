@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/41f7120c0170d0ee31807863896fc9d57cfc59cd
 ---
 # The board filters its cards
 

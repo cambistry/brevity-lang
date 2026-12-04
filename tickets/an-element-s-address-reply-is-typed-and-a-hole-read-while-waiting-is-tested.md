@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/5d8504976ec5cc1df6754554b847cdb431441d29
 ---
 # An element's address should reply typed, and a hole read while its `$new` waits should be tested
 

@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/962109d306b8fd44b4c01f4937ad16d43c1d2fa8
 ---
 # A known Object shape should compile to slots, with no container
 

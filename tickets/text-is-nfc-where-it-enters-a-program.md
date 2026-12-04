@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/b1ef44b1041bc68006b374d833e1104b3cd259ab
 ---
 # Text is NFC where it enters a program
 

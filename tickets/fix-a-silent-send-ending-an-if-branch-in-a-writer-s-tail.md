@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/534e8b74ffb30b59e7168affacd7cfec6acc68d0
 ---
 # Fix: a silent send ending an `if` branch at a writer's tail is taken as a used value
 

@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/d720c9f098dd0e11e11dd8314985d1979986e644
 ---
 # Fix: a fault from a failed call logs its reason as "[object Object]"
 

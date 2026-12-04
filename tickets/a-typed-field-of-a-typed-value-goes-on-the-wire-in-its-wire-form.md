@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/a0dfae8c3cf7cdda305f224406add9841e47edc3
 ---
 # Fix: a typed field of a typed value goes on the wire in its wire form
 

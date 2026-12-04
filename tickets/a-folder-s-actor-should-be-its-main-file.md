@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/bfdf94642536463771c107356e3c815fdb5f1864
 ---
 # A folder's actor should be its `__main__`, and `opre run` should run any actor
 

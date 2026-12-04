@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/b64f8c885e4ab962092b6ffbec27551aed593431
 ---
 # Fix: a reply's spread keeps the fields beside it
 

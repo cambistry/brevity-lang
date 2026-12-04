@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/db12f3098032cbe284827edf3dfc3011fb382fdc
 ---
 # The board polls GitHub on its clock
 

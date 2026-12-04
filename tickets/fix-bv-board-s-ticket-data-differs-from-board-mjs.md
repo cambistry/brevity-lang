@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/dc51e79f0761a61ce7abd360cbaf526c6f4e2674
 ---
 # Fix: the bv board reads and writes ticket data differently from board.mjs
 

@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/96f9aac578ad947d417f80de5b5a80c28f34492d
 ---
 # The bv board's paint should look a card up, not search for it
 

@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/a29ff6b963c72272538857c1dd9feb1564df9890
 ---
 # Improve board app file structure
 

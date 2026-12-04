@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/474bb42fced36d5b2641d123177eb7fa6ae27fa7
 ---
 # Fix: js tags an empty List a type's function gives as the type
 

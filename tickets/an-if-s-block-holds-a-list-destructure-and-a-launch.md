@@ -1,5 +1,6 @@
 ---
 created: 2026-12-03
+commit: https://github.com/cambistry/brevity-lang/commit/d2ad321fb1a7fb4ade1fd0939296efe68b0feebc
 ---
 # An `if`'s block should hold a list destructure and a launch
 

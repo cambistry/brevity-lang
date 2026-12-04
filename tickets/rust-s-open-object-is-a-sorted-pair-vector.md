@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/750ac9378ff77f3c30287b4e064ac8a10be85701
 ---
 # Rust's open Object should be a sorted vector of pairs
 

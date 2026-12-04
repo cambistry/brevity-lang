@@ -1,5 +1,6 @@
 ---
 created: 2026-12-03
+commit: https://github.com/cambistry/brevity-lang/commit/395e4a63df4685bf320d685353a53d286a840941
 ---
 # The bv board should select a card on a click
 

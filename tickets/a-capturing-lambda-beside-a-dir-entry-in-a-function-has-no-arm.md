@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/2f8f60bd242d1ed106607689d17333fc387469b0
 ---
 # Fix: a capturing lambda beside a Dir entry, in a function, is unhandled
 

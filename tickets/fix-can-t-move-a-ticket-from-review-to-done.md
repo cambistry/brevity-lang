@@ -1,5 +1,6 @@
 ---
 created: 2026-12-03
+commit: https://github.com/cambistry/brevity-lang/commit/6c74105629419f0e5e77baca1efb5618b365f9b4
 ---
 # Fix: can't move a ticket from review to done
 

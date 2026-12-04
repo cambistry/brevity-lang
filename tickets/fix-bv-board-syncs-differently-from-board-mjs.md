@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/f4a91cd6ccbeb2ad5db28d4a502199e4e1d9c5c5
 ---
 # Fix: the bv board writes and syncs its lists differently from board.mjs
 

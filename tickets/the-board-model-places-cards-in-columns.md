@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/aed72ff7ffc3e321761e734a045fdabf03cc80e5
 ---
 # The board model places cards in columns
 

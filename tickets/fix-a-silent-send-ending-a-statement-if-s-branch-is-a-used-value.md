@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/78c62aaff1ad2883867347aff3b66a1e19138c86
 ---
 # Fix: a send ending a statement `if`'s branch is read as a used value
 

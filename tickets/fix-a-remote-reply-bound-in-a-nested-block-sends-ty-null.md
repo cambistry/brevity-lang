@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/99cde400dc5582c7febf195486901a47f0035fa1
 ---
 # Fix: js sends `ty: null` for a remote reply bound without a type inside a nested block
 

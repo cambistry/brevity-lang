@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/751146f477393be80a52e401f678c5d7dccd99e4
 ---
 # `Object.put` and `Object.get` should take a computed key
 

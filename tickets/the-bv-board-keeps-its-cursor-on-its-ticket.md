@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/99ea136dffef6a5f3b87abffac8c5b461f34c529
 ---
 # The bv board should keep its cursor on its ticket when the lists change
 

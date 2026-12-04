@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/15d85891e57fc0073ddb78a62acfd7c73a8924d8
 ---
 # Fix: `List.find` over a List of a type replies mistagged
 

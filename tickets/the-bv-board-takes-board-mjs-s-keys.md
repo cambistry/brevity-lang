@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/cdbeff11a2c2b4d82582913b31360352295c74a4
 ---
 # The bv board should take board.mjs's keys, `j` jump and `{ } [ ]` among them
 

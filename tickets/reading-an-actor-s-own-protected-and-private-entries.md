@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/6f87837ee51bd94bee61faace8579fb8e30421ec
 ---
 # An actor should read and write its own entries as `self[key]`
 

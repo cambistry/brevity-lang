@@ -1,5 +1,6 @@
 ---
 created: 2026-11-17
+commit: https://github.com/cambistry/brevity-lang/commit/e3b38f7a8c514058ad0538811409b41176c8cb13
 ---
 # Consolidate runtime test fixtures — phase 2 (hand-merge remaining files)
 

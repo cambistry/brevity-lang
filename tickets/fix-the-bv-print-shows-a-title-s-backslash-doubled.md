@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/98e75d952e5e3dc6ba9fc2305dc31b9008a2054c
 ---
 # Fix: the bv board's print shows a title's `\` doubled
 

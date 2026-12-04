@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/e11473ff6343d8c053d1761ea48e33729f7abd29
 ---
 # The bv board should ask why a card is rejected
 

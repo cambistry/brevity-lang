@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/e95f830c70e80b8836199c92636f6ad6a38a8ccd
 ---
 # The bv board's peek should edit, delete and show its messages
 

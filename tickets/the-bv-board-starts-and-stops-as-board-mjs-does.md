@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/13bcc08f0b3267690d524cabaaca70358e6722cf
 ---
 # The bv board should start, fail and stop as board.mjs does
 

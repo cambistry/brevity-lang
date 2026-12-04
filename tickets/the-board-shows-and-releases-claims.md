@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/5ba41be8c7ddf8d86114ed3112b73ca483038043
 ---
 # The board shows and releases claims
 

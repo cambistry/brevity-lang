@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/855c51be3104936aeb77ae0c88e8b8209f4d318c
 ---
 # Fix: a local bound without a type loses the type its value has
 

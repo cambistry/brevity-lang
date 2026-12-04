@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/2a8e0347f696c8647efd53d4d7b83865ce897aa6
 ---
 # Fix: rust calls a Text method on a list element as if it were a string
 

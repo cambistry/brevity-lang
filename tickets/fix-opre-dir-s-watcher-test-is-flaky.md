@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/91509fe43cb76164e5b01daf5e6178c3a03574b8
 ---
 # Fix: opre Dir's watcher test is flaky
 

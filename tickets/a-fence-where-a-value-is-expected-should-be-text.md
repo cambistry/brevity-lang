@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/41332ac15f6c9ba6b8dc382dbc72a98ad45cb01a
 ---
 # A fence where a value is expected should be a text literal
 

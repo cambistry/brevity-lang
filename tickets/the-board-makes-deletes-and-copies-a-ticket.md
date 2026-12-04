@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/fc4504048db2447152ea92ea94837bba8ca137d7
 ---
 # The board makes, deletes and copies a ticket
 

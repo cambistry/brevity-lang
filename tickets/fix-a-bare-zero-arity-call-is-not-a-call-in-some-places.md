@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/a7bd0fe479563d36d7f57998a6ba835511bf78ab
 ---
 # Fix: a zero-arity call without parens isn't a call in some places
 

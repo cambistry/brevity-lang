@@ -1,5 +1,6 @@
 ---
 created: 2026-12-03
+commit: https://github.com/cambistry/brevity-lang/commit/6571b3844d51657f5955baea01775ad08e753a67
 ---
 # bv board crashes on an empty ticket or column
 

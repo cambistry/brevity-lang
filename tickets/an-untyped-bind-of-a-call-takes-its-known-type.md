@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/8fd9126630d5546f5f73b9f9c96a191068fd2bdd
 ---
 # An untyped bind of a call takes the call's known type
 

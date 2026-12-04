@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/a7add44bb16713e54b7072b4ee5e1929aa8185e2
 ---
 # Fix: an actor held in an untyped file binding is sent tagged `Text` (js)
 

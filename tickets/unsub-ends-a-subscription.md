@@ -17,7 +17,16 @@ Want, on js, erlang and rust: a cell, a closure and a function drop the subscrip
 `$unsub` names. In opre: File's `read`, Dir's entries and `names`. In the board's services
 (`kanban/bv/system`): the terminal's `:key` and `:size`, the clock's `:every`.
 
-An `$unsub` that names no subscription: settle whether it is ignored or fails.
+## Decisions
+
+- An `$unsub` that ends a subscription is answered with nothing.
+- One that names no subscription (another id, `to` or sender, or carrying args or a `ty`) fails
+  `ex: { $unsub: 'unhandled' }`, from the `to` it named: a sender that lost track hears so, and
+  it is what any op nothing answers gets.
+- An `$unsub` to a cell a block inherits ends the subscription the base holds for it.
+- The board's services reply with no `from`, as their other replies do.
+
+In `notes/reactive-reads-2026-12-04.md`, "`$unsub`".
 
 Not here: a form by which a program ends its own `sub` (open in the note), and what a subject
 lets go of when its last subscriber leaves

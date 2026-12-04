@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/b06933b36d225abb34b9d5f70b4a0e2b2d9434ca
 ---
 # Fix: a statement `if`'s branch values aren't warned as doing nothing
 

@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/e92ff6eaf3cbb15cb90f0faf34e02355c62eee05
 ---
 # An op with args and no `ty` should be refused, by every receiver
 

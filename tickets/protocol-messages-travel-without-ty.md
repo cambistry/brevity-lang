@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/ced2162923878cc9d45abb395ffe0f71cac59379
 ---
 # Decide: do protocol messages carry `ty`?
 

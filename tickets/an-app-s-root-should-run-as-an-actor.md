@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/2c441406838325d218195a72882b2c7a59458f21
 ---
 # A file actor should exist from its first message, and an app need no start message
 

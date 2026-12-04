@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/40b34661c5a9a986a521fe9e1c7baced5fdb422d
 ---
 # Fix: a destructure short of values is a named runtime error
 

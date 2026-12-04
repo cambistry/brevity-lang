@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/22824e4a14b981f406037a0eb93312e397cdef69
 ---
 # Compiling against the HTML manifest reads it anew each time
 

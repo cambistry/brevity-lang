@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/463504f91723f8613a6ccf0c5f44f469b18a4224
 ---
 # The bv board says when a fault happens
 

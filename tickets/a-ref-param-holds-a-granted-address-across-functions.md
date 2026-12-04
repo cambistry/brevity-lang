@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/5679b4696629ab4356c83326be83d5323436cd53
 ---
 # A ref param should hold its grant's address, so any function can take one
 

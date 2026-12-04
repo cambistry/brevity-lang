@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/15ca482cd090af8088615a51c98ecfd4f9ab83f5
 ---
 # Fix: js sends a file body's local untyped
 

@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/c4bdfc331bc1c442c6b1c4307570937180d7ca39
 ---
 # The board prints itself
 

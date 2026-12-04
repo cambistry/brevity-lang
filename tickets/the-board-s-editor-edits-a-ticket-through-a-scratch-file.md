@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/d4d26a9ea31aa012a357fccbed4e67432902e927
 ---
 # The board's Editor edits a ticket through a scratch file
 

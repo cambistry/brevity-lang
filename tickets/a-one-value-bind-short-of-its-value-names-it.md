@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/535e50da7590637c76d56ee10fcc6b3bea945ade
 ---
 # A one-value bind short of its value should name it
 

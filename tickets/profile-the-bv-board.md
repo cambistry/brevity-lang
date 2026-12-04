@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/32f9261bef832a21e6becaff73cbf5b9106c7c39
 ---
 # Profile the bv board: where its time goes
 

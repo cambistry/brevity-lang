@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/47acd5adba1261e9212e771aa91a497290681db2
 ---
 # Fix: a call given as a construction's argument gives its value
 

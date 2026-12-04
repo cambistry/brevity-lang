@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/4041a10e535fa13ab98b998805db3448024eaecd
 ---
 # Fix: a reply of a typed value goes out without `ty`
 

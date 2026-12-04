@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/92a34919dee1cb6e685535c444f3e7a642bb6fa3
 ---
 # Fix: a sub handler's param named as a cell reads the cell
 

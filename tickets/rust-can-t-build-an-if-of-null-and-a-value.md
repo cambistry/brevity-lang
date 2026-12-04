@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/bff956df22edd591b487fb5f44eef6094efb0d60
 ---
 # Fix: rust can't build an `if` whose branches are `null` and a value
 

@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/1e816725014136eb29a2c2c627d10987ac419a6e
 ---
 # Fix: the last value of an arrow block is warned as doing nothing
 

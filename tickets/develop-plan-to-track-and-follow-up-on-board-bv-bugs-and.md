@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/16a921783fcd384ddba1f1ab07cd79019cd556ec
 ---
 # Develop plan to track and follow up on board.bv bugs and crashes
 

@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/283f9af2781f87b9b098482d9b36d5baa701cf02
 ---
 # The board peeks at a ticket
 

@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/d8284ef01122f20101cc7206382bf4cd73079e35
 ---
 # Fix: js sends a List field of a typed value as its cons cells
 

@@ -1,5 +1,6 @@
 ---
 created: 2026-12-03
+commit: https://github.com/cambistry/brevity-lang/commit/bde237ef133710ff10fe8aa807488f0537f22c4d
 ---
 # The bv board should drag a card with the mouse
 

@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/6ffb2d8f45954377656e04281dd5eecc6e96da9d
 ---
 # An Object should be unpacked by its shape or its `ty`, never by looking at the value
 

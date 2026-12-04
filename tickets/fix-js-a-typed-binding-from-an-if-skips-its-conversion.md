@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/348196928598423614c972b2bc133ffb53f43c33
 ---
 # Fix: js binds a typed local from an `if` without its type's conversion
 

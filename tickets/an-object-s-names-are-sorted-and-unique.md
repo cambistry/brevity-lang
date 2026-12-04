@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/dad911587df9c55f00d7f80dd2ee0e5664557aae
 ---
 # An Object's names should be sorted and unique on every target
 

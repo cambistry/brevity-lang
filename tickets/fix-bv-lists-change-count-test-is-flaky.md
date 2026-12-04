@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/47a3b3fa0571684cc0b455305e9a4cf202dcf218
 ---
 # Fix: the bv lists test "it counts each change to a list" fails now and then
 

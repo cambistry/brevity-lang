@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/6fa5fb28868f4be916098b696f39b0e8c956a17a
 ---
 # Fix: one path under two aliases loses its document for the second
 

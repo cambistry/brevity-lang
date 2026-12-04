@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/b54390a37869511b4f5fb66dc7f91670495cf048
 ---
 # `use!` should bring an actor into existence
 

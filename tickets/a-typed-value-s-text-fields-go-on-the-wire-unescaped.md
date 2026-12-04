@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/c9320694c20b81d410b857aef35acdc696cbcbf3
 ---
 # Fix: a typed value's Text fields go on the wire unescaped (js)
 

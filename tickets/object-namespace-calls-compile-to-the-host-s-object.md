@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/d0e59bd98ce02a9510eaf218254188933105dd47
 ---
 # Fix: an unknown `Object.f(…)` compiles to a send to JS's own `Object`
 

@@ -1,5 +1,6 @@
 ---
 created: 2026-12-03
+commit: https://github.com/cambistry/brevity-lang/commit/ff74f570ecec212322d378fdec661f4994be92e3
 ---
 # Fix: js asks a type for a bind of a destructured reply's values
 

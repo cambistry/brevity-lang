@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/957304f3270c72c169c3808cbe4f8d0d501b7cd5
 ---
 # Text should normalize, so a slug keeps an accented letter's base
 

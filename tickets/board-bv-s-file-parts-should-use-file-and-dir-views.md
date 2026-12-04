@@ -1,5 +1,6 @@
 ---
 created: 2026-11-27
+commit: https://github.com/cambistry/brevity-lang/commit/44d18dcfb3e969a2c91bd1798a4ffce9ca4af8bb
 ---
 # board.bv's file parts should use `File[C]` and `Dir[C]`
 
