@@ -73,6 +73,7 @@ bv-board-crashes-on-an-empty-ticket-or-column
 a-board-reload-wait-times-out-under-load
 a-call-with-args-to-a-function-with-no-params-compiles
 investigate-nullable-type-suffix
+board-load-time-display-noise
 workstations-claim-tickets-and-work-the-queue-together
 a-claimed-card-always-shows-its-claimant
 find-op-and-re-that-travel-without-ty
