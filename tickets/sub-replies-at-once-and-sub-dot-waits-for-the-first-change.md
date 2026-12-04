@@ -16,6 +16,13 @@ In the language the silent form is `sub.`:
 sub. timer, () -> {}
 ```
 
+Or the call's own silent spelling, the ellipsis of a fire-and-forget call
+(`notes/session-2026-10-30-silent-dot-suffix.md`), to settle here:
+
+```brevity
+sub(timer, () -> {})...
+```
+
 ## Today
 
 One op, `$sub`, and each subject decides for itself whether it replies now:
