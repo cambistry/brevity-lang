@@ -23,6 +23,14 @@ Or the call's own silent spelling, the ellipsis of a fire-and-forget call
 sub(timer, () -> {})...
 ```
 
+## Open: a silent call that carries an id
+
+A silent call goes out with no `id`, since nothing answers it. `$sub.` has to carry one: its
+later replies come back under it. So it would be a silent-form message sent with an id, which
+may break the rule that the silent form is the reply-less one. To settle before either
+spelling: whether "silent" here means "no reply now" and so is a different thing from a silent
+call, and if so whether it should borrow the silent spelling at all.
+
 ## Today
 
 One op, `$sub`, and each subject decides for itself whether it replies now:
