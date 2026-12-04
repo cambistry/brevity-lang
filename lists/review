@@ -107,5 +107,4 @@ board-load-time-display-noise
 the-bv-board-selects-a-card-on-a-click
 the-bv-board-drags-a-card-with-the-mouse
 an-if-s-block-holds-a-list-destructure-and-a-launch
-a-nullable-value-bound-to-a-non-null-type-is-unchecked
 the-bv-board-opens-a-landed-ticket-s-commit-on-github
