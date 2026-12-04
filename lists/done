@@ -11,6 +11,7 @@ an-element-s-address-reply-is-typed-and-a-hole-read-while-waiting-is-tested
 a-nullable-value-bound-to-a-non-null-type-is-unchecked
 a-block-should-behave-raw-unless-consumed-as-a-value
 a-folder-s-actor-should-be-its-main-file
+x-then-newline-equals-should-expect-a-value
 use-fence-comment-blocks-for-section-functions
 design-comments-on-a-rejected-ticket
 a-dir-s-entry-is-used-in-a-lambda
