@@ -1,5 +1,6 @@
 ---
 created: 2026-12-03
+commit: https://github.com/cambistry/brevity-lang/commit/1ec26dd3dfe8394aa4d7f77e5bd01b2ef1b4d64c
 ---
 # Fix: a `List.map` lambda reading the function's local lists gives `null` elements (js)
 
