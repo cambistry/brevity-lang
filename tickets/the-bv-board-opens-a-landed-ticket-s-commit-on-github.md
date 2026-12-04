@@ -6,15 +6,16 @@ created: 2026-12-04
 Reviewing a backlog means getting from a card in Review to its commit; today that's a hunt
 through GitHub Desktop's history. One key, in the list and in the peek, should open it.
 
-- **Finding the commit:** `land.mjs` appends the slug to `kanban/landed` in the landing commit,
-  so `git log -G'^<slug>$' --format=%H -1 main -- kanban/landed` names it (about 0.2 s).
-- **Opening it:** `open https://github.com/<owner>/<repo>/commit/<sha>`, the owner and repo read
-  from `origin`'s URL (this checkout: `cambistry/brevity-lang`; kulakanban's own).
-- **Key:** `g` (free; `o` is too). A card that hasn't landed says so on the message line.
+## Decision (2026-12-04, the user)
+- **The commit goes in the ticket's frontmatter when it lands.** `land.mjs` already hands
+  `claim.mjs review` the landing commit, and `review` already rewrites the ticket (answering a
+  rejection); it also writes the commit's github.com URL into the frontmatter.
+- **`G` (shift-g)** opens that URL, in the list and in the peek: `open <url>`. A ticket with no
+  commit in its frontmatter says so on the message line.
 
-To decide:
-- A rejected ticket's fix lands without a second `kanban/landed` line, so `-G` finds the first
-  landing only. Open the newest commit that mentions the slug in its message, or offer both?
-- GitHub Desktop: no documented link opens a commit. `x-github-client://openRepo/<url>?branch=`
-  opens only a repo and branch. Copying the short sha to the clipboard as well (as `c` copies a
-  title) might help find it there.
+## Defaults (mine; say if not)
+- The key is `commit:`, the full URL (`https://github.com/<owner>/<repo>/commit/<sha>`), owner and
+  repo from `origin`'s URL, so kulakanban's tickets link to its own repo.
+- A rejected ticket's fix, landed under its own slug or with `--answers`, replaces it: the link is
+  the newest landing. Each `## Rejected` section's `Answered by` line keeps the older sha.
+- No backfill: tickets landed before this have no link.
