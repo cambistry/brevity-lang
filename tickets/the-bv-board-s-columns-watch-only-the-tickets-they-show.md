@@ -42,3 +42,12 @@ forms that exist.
 
 Worktree `.worktrees/the-bv-board-s-columns-watch-only-the-tickets-they-show`, from main at
 66c26e74.
+
+## Blocked
+
+On `a-subscribed-function-follows-the-cells-of-the-functions-it-calls`: `@rows` calling
+`slugs` isn't republished when `@offset` changes. Probed on opre with a Dir[TicketFile]
+(scratch, not committed): with the window inlined into `@rows`, an edit in the window
+republishes, one outside sends nothing, and an offset change reads one ticket and drops one.
+Nothing written on the branch yet. Next: once it lands, rebase, write Column as the note has it.
+
