@@ -45,7 +45,6 @@ a-sub-handler-s-param-named-as-a-cell-reads-the-cell
 fix-bv-lists-change-count-test-is-flaky
 an-object-is-unpacked-by-its-shape-or-ty
 the-board-files-a-ticket-from-a-fault
-the-bv-board-takes-board-mjs-s-keys
 the-bv-board-asks-why-a-card-is-rejected
 the-bv-board-s-peek-edits-deletes-and-says-so
 the-bv-board-keeps-its-cursor-on-its-ticket
