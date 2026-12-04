@@ -549,3 +549,4 @@ a-lambda-s-call-to-another-actor-sends-and-replies-wrong
 fix-a-list-map-lambda-reading-captured-lists-gives-null
 an-untyped-bind-of-an-if-sends-its-value-untagged
 add-g-github-to-the-list-and-view-board-legends
+g-github-should-only-show-up-in-the-board-legends-if-the

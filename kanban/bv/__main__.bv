@@ -539,7 +539,9 @@ keysLine = () -> {
   } else if filter != "" {
     dim(fit("filter \"#{filter}\"  / change  esc clear  arrows move  space grab  enter view  e edit  d delete  q quit", width))
   } else {
-    dim(fit("arrows move  space grab  m move to  j jump to  enter view  / filter  f #{if split { "full" } else { "split" }}  e edit  d delete  u release  c copy  g github  n new  r reload  q quit", width))
+    \ `g` only for a ticket with a commit to open.
+    hub = if commitOf(selected) == "" { "" } else { "g github  " }
+    dim(fit("arrows move  space grab  m move to  j jump to  enter view  / filter  f #{if split { "full" } else { "split" }}  e edit  d delete  u release  c copy  #{hub}n new  r reload  q quit", width))
   }
 }
 
@@ -577,13 +579,14 @@ paintPeek! = {
     y <- y + 1
   }
   more = if count > space { "#{peekTop + 1}-#{Math.min(count, peekTop + space)}/#{count}  " } else { "" }
+  hub = if commitOf(peeking) == "" { "" } else { "g github  " }
   ci = List.index_of(claimSlugs, peeking)
   claim = if ci < 0 { "" } else { "  ·  #{List.at(claimLines, ci)}" }
   top List[Text] = ["\u{1b}[1m#{fit(" #{titleOf(peeking)}", width)}\u{1b}[0m", "\u{1b}[2m#{fit(" #{columnOf(peeking)}#{when}  ·  #{peeking}.md#{claim}", width)}\u{1b}[0m", Text.repeat("─", width)]
   foot Text = if confirming != "" and releasing { fit("Release the claim on #{confirming}? (y/n)", width) }
     else if confirming != "" { fit("Delete #{confirming}.md? (y/n)", width) }
     else if message != "" { fit(message, width) }
-    else { "\u{1b}[2m#{fit("#{more}arrows ticket  pgup/pgdn scroll  e edit  d delete  g github  enter/esc back  fn-click to select", width)}\u{1b}[0m" }
+    else { "\u{1b}[2m#{fit("#{more}arrows ticket  pgup/pgdn scroll  e edit  d delete  #{hub}enter/esc back  fn-click to select", width)}\u{1b}[0m" }
   screen List[Text] = List.append(List.concat(top, shown), foot)
   Terminal.paint(lines: screen)...
 }
