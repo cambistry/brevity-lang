@@ -47,6 +47,7 @@ keyword-run-fixtures-are-built-from-the-keyword-list
 the-bv-board-keeps-its-cursor-on-its-ticket
 the-bv-board-s-peek-edits-deletes-and-says-so
 the-bv-board-asks-why-a-card-is-rejected
+the-bv-board-starts-and-stops-as-board-mjs-does
 the-board-files-a-ticket-from-a-fault
 the-board-s-terminal-views-and-keys
 the-bv-board-takes-board-mjs-s-keys
