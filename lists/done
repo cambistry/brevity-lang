@@ -1,5 +1,6 @@
 erlang-emits-a-coalesce-in-an-if-branch-raw
 fix-a-drop-test-fails-intermittently-in-a-full-board-run
+board-bv-s-file-parts-should-use-file-and-dir-views
 a-union-with-a-tuple-after-a-bar-doesn-t-parse
 a-destructure-short-of-values-is-a-runtime-error
 a-list-of-a-type-goes-on-the-wire-in-its-wire-form
