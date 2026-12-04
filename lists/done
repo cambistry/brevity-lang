@@ -69,6 +69,7 @@ a-service-function-called-in-a-cell-s-initializer-is-sent-as-new
 stations-land-one-at-a-time-under-a-landing-lease
 bv-tickets-reads-each-ticket-once
 bv-board-arranges-once-per-change
+bv-board-crashes-on-an-empty-ticket-or-column
 a-board-reload-wait-times-out-under-load
 a-call-with-args-to-a-function-with-no-params-compiles
 investigate-nullable-type-suffix
