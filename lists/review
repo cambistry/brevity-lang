@@ -19,7 +19,6 @@ use-bang-should-bring-an-actor-into-existence
 design-comments-on-a-rejected-ticket
 a-folder-s-actor-should-be-its-main-file
 lineal-rework
-improve-board-app-file-structure
 use-fence-comment-blocks-for-section-functions
 the-board-polls-github-on-its-clock
 x-then-newline-equals-should-expect-a-value
