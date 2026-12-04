@@ -11,6 +11,7 @@ const DOC = {
       n: [{ re: ['Integer'], writes: false }],
       get: [{ re: ['Integer'], writes: false }],
       add: [{ args: ['Integer', { by: 'Integer' }], re: ['Integer'], writes: false }],
+      twice: [{ args: ['Integer'], re: ['Integer'], writes: false }],
       'note.': [{ writes: true }],
     },
     ':n': {
@@ -63,6 +64,23 @@ const script = `
   @top = {
     v Integer = Svc.top()
     return v
+  }
+
+  keys *List[Integer] = [1, 2]
+
+  @mapped = {
+    xs List[Integer] = List.map(keys, (k Integer) -> Svc.s.twice(k))
+    return xs
+  }
+
+  @mappedNamed = {
+    xs List[Integer] = List.map(keys, (k Integer) -> Svc.s.add(k, by: 10))
+    return xs
+  }
+
+  @mappedBraced = {
+    xs List[Integer] = List.map(keys, (k Integer) -> { Svc.s.twice(k) })
+    return xs
   }
 
   held *Integer = 0
@@ -130,6 +148,46 @@ describe('a call through a sub-service', () => {
       { output: { id: '1', op: 'top', to: './svc', from: ':top' } },
       { input: { id: '1', re: [9], ty: ['Integer'], from: './svc' } },
       { output: { id: 'x', re: [9], ty: ['Integer'], to: 'c' } },
+    );
+  });
+});
+
+// A lambda's call goes as the same call in the function around it does: its args, positional
+// and named, with their tags; and its value is the reply's.
+describe('a lambda\'s call through a sub-service', () => {
+  it('sends its arg with its tag, and gives the reply\'s value', async () => {
+    const actor = await createActor(script, { compileOptions: { remotes } });
+    await expectActorBehavior(actor,
+      { input: { id: 'x', op: 'mapped', from: 'c' } },
+      { output: { id: '1', op: [[1], 'twice'], ty: [['Integer']], to: './svc:s', from: ':mapped:@0' } },
+      { input: { id: '1', re: [2], ty: ['Integer'], from: './svc:s' } },
+      { output: { id: '2', op: [[2], 'twice'], ty: [['Integer']], to: './svc:s', from: ':mapped:@0' } },
+      { input: { id: '2', re: [4], ty: ['Integer'], from: './svc:s' } },
+      { output: { id: 'x', re: [[2, 4]], ty: [['%t', 'List', ['Integer']]], to: 'c' } },
+    );
+  });
+
+  it('sends its named args', async () => {
+    const actor = await createActor(script, { compileOptions: { remotes } });
+    await expectActorBehavior(actor,
+      { input: { id: 'x', op: 'mappedNamed', from: 'c' } },
+      { output: { id: '1', op: [[1, { by: 10 }], 'add'], ty: [['Integer', { by: 'Integer' }]], to: './svc:s', from: ':mappedNamed:@0' } },
+      { input: { id: '1', re: [11], ty: ['Integer'], from: './svc:s' } },
+      { output: { id: '2', op: [[2, { by: 10 }], 'add'], ty: [['Integer', { by: 'Integer' }]], to: './svc:s', from: ':mappedNamed:@0' } },
+      { input: { id: '2', re: [12], ty: ['Integer'], from: './svc:s' } },
+      { output: { id: 'x', re: [[11, 12]], ty: [['%t', 'List', ['Integer']]], to: 'c' } },
+    );
+  });
+
+  it('as its body\'s last value, too', async () => {
+    const actor = await createActor(script, { compileOptions: { remotes } });
+    await expectActorBehavior(actor,
+      { input: { id: 'x', op: 'mappedBraced', from: 'c' } },
+      { output: { id: '1', op: [[1], 'twice'], ty: [['Integer']], to: './svc:s', from: ':mappedBraced:@0' } },
+      { input: { id: '1', re: [2], ty: ['Integer'], from: './svc:s' } },
+      { output: { id: '2', op: [[2], 'twice'], ty: [['Integer']], to: './svc:s', from: ':mappedBraced:@0' } },
+      { input: { id: '2', re: [4], ty: ['Integer'], from: './svc:s' } },
+      { output: { id: 'x', re: [[2, 4]], ty: [['%t', 'List', ['Integer']]], to: 'c' } },
     );
   });
 });

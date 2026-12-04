@@ -1563,7 +1563,10 @@ ${subRegLines.join('\n')}
           throw new Error(`A lambda's body can't hold a ${bs.type} statement here`);
         }
       }
-      const innerExpr = genRustExpr(bodyExpr, typeEnv, eCtx);
+      // Another actor's reply to a call is the call's value, as in a bind above.
+      const tailCode = genRustExpr(bodyExpr, typeEnv, eCtx);
+      const innerExpr = bodyExpr.type === 'DotCallExpr' && tailCode.includes('self.await_response(') && !isFieldRead(tailCode)
+        ? `BvObject::pack(&(${tailCode}))${rustOne()}` : tailCode;
       const wrapped = toJsonValue(innerExpr, retType);
       stmtLines.push(wrapped);
       return `${coll}.as_array().map(|_arr| Value::Array(_arr.iter().map(|_el| { ${stmtLines.join(' ')} }).collect())).unwrap_or(Value::Null)`;

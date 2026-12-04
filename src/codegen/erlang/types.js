@@ -233,7 +233,8 @@ function erlCollectFreeVars(ctx, funcNode) {
     if (expr.type === 'OverExpr') { walkExpr(expr.collection); walkExpr(expr.fn); return; }
     if (expr.type === 'ReduceExpr') { if (expr.initial) walkExpr(expr.initial); walkExpr(expr.collection); walkExpr(expr.fn); return; }
     if (expr.type === 'DotCallExpr') {
-      expr.args.forEach(a => { if (a.name) ids.add(a.name); if (a.expr) walkExpr(a.expr); });
+      // A named arg written \`by: e\` reads \`e\`; one written bare, \`by\`, reads the name.
+      expr.args.forEach(a => { if (a.expr) walkExpr(a.expr); else if (a.name) ids.add(a.name); });
       return;
     }
     if (expr.type === 'NamedArgsBag') { Object.values(expr.fields).forEach(walkExpr); return; }

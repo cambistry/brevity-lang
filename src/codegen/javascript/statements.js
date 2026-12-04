@@ -424,6 +424,9 @@ export function genFunctionBodyCode(ctx, params, body, outerEnv = null, declared
         if (isChildSend && s.expr.type === 'DotCallExpr') {
           const key = JSON.stringify(s.expr.method);
           code += `\n  return BvObject.pack([BvObject.one(BvObject.pack(await ${exprCode}), ${key})]);`;
+        } else if (s.expr.type === 'DotCallExpr' && exprCode.startsWith('this.#send(')) {
+          // Another actor's reply is the value, as it is a function's.
+          code += `\n  return BvObject.pack(await ${exprCode});`;
         } else {
           code += `\n  return BvObject.pack([${needsAwait ? 'await ' : ''}${exprCode}]);`;
         }

@@ -1415,6 +1415,12 @@ function genChildActorCode(ctx, actors) {
 // assignment from a call does (`X = bv_object_one(…)`).
 const oneOfCall = (expr, code) => expr?.type === 'FunctionCallExpr' ? `bv_object_one(${code})` : code;
 
+// A lambda's value: another actor's reply to a call is passed on, as a function's is; any
+// other value is the reply's one value.
+const lambdaValueReply = (expr, code, replyTag) => (expr?.type === 'DotCallExpr' && code.includes('await_response_(')
+  ? `begin ReS_ = structure_splat(bv_object_pack(${code})), {ok, ReS_, bv_splat_ty_(ReS_)} end`
+  : `{ok, [${oneOfCall(expr, code)}], ${replyTag}}`);
+
 // What a lambda's own name holds inside it: its address when it's a value (`#<:@N>`),
 // else its local dispatch key.
 // An overload (`f << …`) answers to the same selector as the lambda it extends.
@@ -1525,7 +1531,7 @@ function genLambdaHandlerInner(ctx, lName, lVarName, fnNode, captures) {
     } else if (implicitReturn) {
       const retCtx = { ...sCtx, stmtIdx: body.length };
       const retExpr = genExpr(ctx, implicitReturn.expr, typeEnv, retCtx);
-      lines.push(`${I}{ok, [${oneOfCall(implicitReturn.expr, retExpr)}], ${replyTag}}`);
+      lines.push(`${I}${lambdaValueReply(implicitReturn.expr, retExpr, replyTag)}`);
     } else if (fnNode.returnType === '.') {
       lines.push(`${I}{ok, null, null}`);
     } else {
@@ -1561,7 +1567,7 @@ function genLambdaHandlerInner(ctx, lName, lVarName, fnNode, captures) {
       lines.push(`${I}${retExpr},`);
       lines.push(`${I}{ok, null, null}`);
     } else {
-      lines.push(`${I}{ok, [${oneOfCall(fnNode.expr, retExpr)}], ${replyTag}}`);
+      lines.push(`${I}${lambdaValueReply(fnNode.expr, retExpr, replyTag)}`);
     }
   } else {
     lines.push(`${I}{ok, null, null}`);

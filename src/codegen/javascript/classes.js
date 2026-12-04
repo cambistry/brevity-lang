@@ -983,18 +983,25 @@ function genClass(ctx, actor, exportKw, remotes = null) {
         block += `\n        { const _r = await (${fnCode})(_s); re = _r === undefined ? "#<:>" : BvObject.splat(_r); if (_r !== undefined) _ty_re = BvObject.splatTy(_r); }`;
       }
     } else if (fnNode.expr) {
+      // Its params are in scope with their types, as a body's are.
+      const savedTypeEnv = ctx.currentTypeEnv;
+      ctx.currentTypeEnv = new Map([...(savedTypeEnv ?? []), ...buildTypeEnv(params, [], null, null, ctx.typeDecls).env]);
       if (silentLambda) {
         block += `\n        ${genExpr(ctx, fnNode.expr)};`;
       } else {
         // A call's result is already a reply (`BvObject.pack(…)`): pass it on, don't
-        // wrap it as one value.
+        // wrap it as one value. So is another actor's reply to a call (`#send`).
         const code = genExpr(ctx, fnNode.expr);
+        const sent = fnNode.expr.type === 'DotCallExpr' && code.startsWith('this.#send(');
         // A call through a function value (`#g(2)` of a local `#g`) is a reply too.
         const isReply = code.startsWith('BvObject.pack(') || /^\(typeof [\w$]+ === 'string' \? BvObject\.pack\(/.test(code);
-        block += isReply
-          ? `\n        { const _r = ${code}; re = BvObject.splat(_r); _ty_re = BvObject.splatTy(_r); }`
-          : `\n        re = [${code}]; _ty_re = [_bvTyOf(re[0], [])];`;
+        block += sent
+          ? `\n        { const _r = BvObject.pack(await ${code}); re = BvObject.splat(_r); _ty_re = BvObject.splatTy(_r); }`
+          : isReply
+            ? `\n        { const _r = ${code}; re = BvObject.splat(_r); _ty_re = BvObject.splatTy(_r); }`
+            : `\n        re = [${code}]; _ty_re = [_bvTyOf(re[0], [])];`;
       }
+      ctx.currentTypeEnv = savedTypeEnv;
     }
     // Its reply tagged as a function's is, when its type is known (src/call_types.js).
     if (!silentLambda && fnNode.returnType !== '()' && !lVarName?.endsWith('!')) {
