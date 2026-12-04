@@ -25,6 +25,7 @@ writeFileSync(join(tickets, '.draft.md'), 'a dot file');
 writeFileSync(join(tickets, 'old', 'c.md'), '# C\n');
 writeFileSync(join(appDir, 'gone.txt'), 'x');
 writeFileSync(join(appDir, 'kept.txt'), 'y');
+writeFileSync(join(appDir, 'quiet.txt'), 'z');
 
 const pushed = [];
 const host = await start([appOf('app', { root })], { external: (msg) => pushed.push(msg) });
@@ -162,5 +163,61 @@ describe('opre Dir', () => {
     await new Promise((r) => setTimeout(r, 20));
     writeFileSync(join(tickets, 'b.md'), '# B2\n');
     expect(await first).toEqual({ id: 'x', re: ['b.md', '# B2\n'], ty: ['Text', 'Text'], to: 'c', from: 'Dir:1' });
+  });
+
+  it('a watcher of names that ends its subscription hears no more', async () => {
+    expect(await host.send(app, { id: 'n2', op: '$sub', to: 'Dir:1:names', from: 'c' }))
+      .toEqual({ id: 'n2', re: [['a.md', 'b.md']], ty: [TEXTS], to: 'c', from: 'Dir:1:names' });
+    let said = false;
+    host.send(app, { id: 'n2', op: '$unsub', to: 'Dir:1:names', from: 'c' }).then(() => { said = true; });
+    expect(await host.send(app, { id: 'f', op: [['# F\n', { if: null }], 'write!'], to: 'Dir:1:[f.md]', from: 'c' }))
+      .toEqual({ id: 'f', re: ['ok'], ty: ['Text'], to: 'c', from: 'Dir:1:[f.md]' });
+    expect(said).toBe(false);
+    expect(pushed.filter(m => m.id === 'n2')).toEqual([]);
+    expect(await host.send(app, { id: 'n2', op: '$unsub', to: 'Dir:1:names', from: 'c' }))
+      .toEqual({ id: 'n2', ex: { $unsub: 'unhandled' }, to: 'c', from: 'Dir:1:names' });
+  });
+
+  it('a watcher of the Dir that ends its subscription hears no more', async () => {
+    let said = false;
+    host.send(app, { id: 'y', op: '$sub', to: 'Dir:1', from: 'c' });
+    host.send(app, { id: 'y', op: '$unsub', to: 'Dir:1', from: 'c' }).then(() => { said = true; });
+    expect(await host.send(app, { id: 'g', op: [['# F2\n'], 'write!'], to: 'Dir:1:[f.md]', from: 'c' }))
+      .toEqual({ id: 'g', re: ['ok'], ty: ['Text'], to: 'c', from: 'Dir:1:[f.md]' });
+    expect(said).toBe(false);
+    expect(pushed.filter(m => m.id === 'y')).toEqual([]);
+    expect(await host.send(app, { id: 'y', op: '$unsub', to: 'Dir:1', from: 'c' }))
+      .toEqual({ id: 'y', ex: { $unsub: 'unhandled' }, to: 'c', from: 'Dir:1' });
+  });
+
+  it('an entry\'s watcher that ends its subscription hears no more', async () => {
+    expect(await host.send(app, { id: 'r', op: '$sub', to: 'Dir:1:[f.md]:read', from: 'c' }))
+      .toEqual({ id: 'r', re: ['# F2\n', version('# F2\n')], ty: ['Text', 'Text'], to: 'c', from: 'Dir:1:[f.md]:read' });
+    let said = false;
+    host.send(app, { id: 'r', op: '$unsub', to: 'Dir:1:[f.md]:read', from: 'c' }).then(() => { said = true; });
+    expect(await host.send(app, { id: 'h', op: 'delete!', to: 'Dir:1:[f.md]', from: 'c' }))
+      .toEqual({ id: 'h', re: ['ok'], ty: ['Text'], to: 'c', from: 'Dir:1:[f.md]' });
+    expect(said).toBe(false);
+    expect(pushed.filter(m => m.id === 'r')).toEqual([]);
+  });
+});
+
+// `$unsub` names a subscription by its id, its `to` and its sender: that one hears no more,
+// and nothing is replied. One that names none isn't there. notes/reactive-reads-2026-12-04.md.
+describe('opre File $unsub', () => {
+  it('a watcher that ends its subscription hears no more', async () => {
+    // Its number is the host's count of files so far: read from its address.
+    const made = await host.send(app, { id: '1', op: [['./quiet.txt'], '$new'], to: 'File', from: 'c' });
+    const file = made.re[0].slice(2, -1);
+    expect(await host.send(app, { id: 'q', op: '$sub', to: `${file}:read`, from: 'c' }))
+      .toEqual({ id: 'q', re: ['z', version('z')], ty: ['Text', 'Text'], to: 'c', from: `${file}:read` });
+    let said = false;
+    host.send(app, { id: 'q', op: '$unsub', to: `${file}:read`, from: 'c' }).then(() => { said = true; });
+    expect(await host.send(app, { id: '2', op: [['zz'], 'write!'], to: file, from: 'c' }))
+      .toEqual({ id: '2', re: ['ok'], ty: ['Text'], to: 'c', from: file });
+    expect(said).toBe(false);
+    expect(pushed.filter(m => m.id === 'q')).toEqual([]);
+    expect(await host.send(app, { id: 'q', op: '$unsub', to: `${file}:read`, from: 'c' }))
+      .toEqual({ id: 'q', ex: { $unsub: 'unhandled' }, to: 'c', from: `${file}:read` });
   });
 });

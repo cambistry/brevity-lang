@@ -193,6 +193,16 @@ function create(binding) {
       if (op === '$sub' && msg.to === ':key') { keyWatchers.push(msg); return; }
       if (op === '$sub' && msg.to === ':mouse') { mouseWatchers.push(msg); return; }
       if (op === '$sub' && msg.to === ':size') { sizeWatchers.push(msg); reply(msg, size(), SIZE_TY); return; }
+      // `$unsub` ends the subscription it names by its id, its member and its sender, and
+      // carries nothing else: that watcher is dropped and nothing is said back.
+      const watched = { ':key': keyWatchers, ':mouse': mouseWatchers, ':size': sizeWatchers };
+      if (op === '$unsub' && Object.hasOwn(watched, msg.to)) {
+        const watchers = watched[msg.to];
+        const at = Array.isArray(msg.op) || 'ty' in msg ? -1 : watchers.findIndex((w) => w.id === msg.id && w.from === msg.from);
+        if (at < 0) { binding.post({ id: msg.id, ex: { $unsub: 'unhandled' }, to: msg.from }); return; }
+        watchers.splice(at, 1);
+        return;
+      }
       const handler = msg.to === undefined ? ops[op] : null;
       if (!handler) {
         if (msg.id !== undefined) binding.post({ id: msg.id, ex: { [op]: 'unhandled' }, to: msg.from });

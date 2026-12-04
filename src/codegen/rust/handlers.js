@@ -1062,6 +1062,8 @@ ${m[2]}
             if let Some(t) = op.strip_prefix("$get ") { if reaches(t) && forwards.contains(&t) { if bv_from_wire_caller(from) { if let Some(ty) = bv_forward_ty(${JSON.stringify(name)}, t) { self.wire_tag = Some(ty); } } return json!([self.bv_base_read(t)]); } }
             if let Some(t) = op.strip_prefix("$set ") { if reaches(t) && forwards.contains(&t) { let v = payload.as_array().and_then(|a| a.first()).cloned().unwrap_or(Value::Null); let tag = bv_forward_ty(${JSON.stringify(name)}, t).and_then(|ty| ty.get(0).cloned()); self.bv_base_set_of(t, v, None, tag); return Value::Null; } }
             if let Some(t) = op.strip_prefix("$sub ") { if reaches(t) && forwards.contains(&t) { if bv_from_wire_caller(from) { if let Some(ty) = bv_forward_ty(${JSON.stringify(name)}, t) { self.wire_tag = Some(ty); } } return self.bv_base_sub(t, payload, id, from); } }
+            // Its \`$unsub\`: the subscription our base holds for it ends there.
+            if let Some(t) = op.strip_prefix("$unsub ") { if reaches(t) && forwards.contains(&t) { return self.bv_base_unsub(t, payload, id, from); } }
         }` : ''}
         // \`$get\` to one of our names (bv_get_key): a public cell answers anyone,
         // through its own reader; any other name only from inside or a class
@@ -1095,6 +1097,20 @@ ${m[2]}
             self.state.insert(subs_key, Value::Array(subs));
             let rewritten = target.to_string();
             return self.child_${name}_dispatch(&rewritten, payload, id, from);
+        }
+        // \`$unsub\` names its subscription by its id, its \`to\` and its sender, and
+        // carries nothing else. The subscription is dropped and nothing is said back; one
+        // that isn't held isn't there.
+        if let Some(target) = op.strip_prefix("$unsub ") {
+            let subs_key = format!("${name}_cell_subs_{}", target);
+            let mut subs = self.state.get(&subs_key).and_then(|v| v.as_array().cloned()).unwrap_or_default();
+            let plain = !matches!(self.wire_msg.get("op"), Some(Value::Array(_))) && self.wire_msg.get("ty").is_none();
+            let at = if plain { subs.iter().position(|s| s.get("id").and_then(|v| v.as_str()) == Some(id) && s.get("from").and_then(|v| v.as_str()) == Some(from)) } else { None };
+            match at {
+                Some(i) => { subs.remove(i); self.state.insert(subs_key, Value::Array(subs)); }
+                None => { self.wire_unhandled = true; }
+            }
+            return Value::Null;
         }
         let _ = id; let _ = from;
         let _ = payload;

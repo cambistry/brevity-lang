@@ -27,16 +27,27 @@ export const document = {
 function create(binding) {
   const { timers } = binding;
   const tick = (sub) => binding.post({ id: sub.id, re: wire([new Date(timers.now()).toISOString()]), ty: ['Text'], to: sub.to });
+  const subs = [];
   return {
     receive(msg) {
       const [args, op] = Array.isArray(msg.op) ? msg.op : [[], msg.op];
+      // `$unsub` ends the subscription it names by its id and its sender, and carries
+      // nothing else: its interval is cleared and nothing is said back.
+      if (msg.to === ':every' && op === '$unsub') {
+        const at = Array.isArray(msg.op) || 'ty' in msg ? -1 : subs.findIndex((s) => s.id === msg.id && s.to === msg.from);
+        if (at < 0) { binding.post({ id: msg.id, ex: { $unsub: 'unhandled' }, to: msg.from }); return; }
+        timers.clearInterval(subs[at].timer);
+        subs.splice(at, 1);
+        return;
+      }
       if (msg.to !== ':every' || op !== '$sub') {
         if (msg.id !== undefined) binding.post({ id: msg.id, ex: { [op]: 'unhandled' }, to: msg.from });
         return;
       }
       const [{ seconds, immediate = false } = {}] = args;
       const sub = { id: msg.id, to: msg.from };
-      timers.setInterval(() => tick(sub), Number(seconds) * 1000);
+      sub.timer = timers.setInterval(() => tick(sub), Number(seconds) * 1000);
+      subs.push(sub);
       if (immediate) tick(sub);
     },
   };

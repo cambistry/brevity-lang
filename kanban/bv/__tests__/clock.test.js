@@ -6,10 +6,11 @@ import { appOf, start } from '../../../opre/host.mjs';
 // ticked by hand, and its time is fixed.
 const root = join(dirname(fileURLToPath(import.meta.url)), 'fixtures');
 const intervals = [];
+const cleared = [];
 const NOW = Date.UTC(2026, 10, 29, 12, 0, 0);
 const timers = {
   setInterval: (fn, ms) => { intervals.push({ fn, ms }); return intervals.length; },
-  clearInterval: () => {},
+  clearInterval: (t) => { cleared.push(t); },
   setTimeout: () => 0,
   clearTimeout: () => {},
   now: () => NOW,
@@ -34,5 +35,22 @@ describe('clock', () => {
     intervals[0].fn();
     await settle();
     expect(await counts('2')).toEqual({ id: '2', re: [2n, 1n, '2026-11-29T12:00:00.000Z'], ty: ['Integer', 'Integer', 'Text'], to: 'c' });
+  });
+
+  // Sent to the clock itself, as an actor of the app sends: `$unsub` names the subscription
+  // by its id and its sender, and nothing is replied (notes/reactive-reads-2026-12-04.md).
+  it('a subscription ended by $unsub ticks no more, and its interval is cleared', async () => {
+    const CLOCK = '../../../system/clock:every';
+    const first = host.send(app, { id: 't', op: [[{ seconds: 5 }], '$sub'], ty: [[{ seconds: 'Integer' }]], to: CLOCK, from: 'c' });
+    await settle();
+    intervals[2].fn();
+    expect(await first).toEqual({ id: 't', re: ['2026-11-29T12:00:00.000Z'], ty: ['Text'], to: 'c' });
+    let said = false;
+    host.send(app, { id: 't', op: '$unsub', to: CLOCK, from: 'c' }).then(() => { said = true; });
+    await settle();
+    expect(cleared).toEqual([3]);
+    expect(said).toBe(false);
+    expect(await host.send(app, { id: 't', op: '$unsub', to: CLOCK, from: 'c' }))
+      .toEqual({ id: 't', ex: { $unsub: 'unhandled' }, to: 'c' });
   });
 });

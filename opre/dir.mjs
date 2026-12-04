@@ -12,6 +12,7 @@
 //   path              the base, from the root of the app that asks
 //   $sub              (key, text) for every change to an entry, text null once it's deleted
 //   names $sub        the keys now, then on every create, delete or rename
+//   $unsub            the end of either subscription, by its id: nothing is replied
 //   [key]             the entry: the File representative of that path, answering as one
 //
 // A key the glob can't match is no entry: a message to it fails with `key`. Writing an
@@ -149,6 +150,7 @@ export function createDirs({ post, appRootOf, files }) {
       if (!fits(dir, key)) return fail(msg, 'key');
       return files.receiveAt(entry(dir, key), msg, fromFile, sub);
     }
+    if (member === 'names' && sub === undefined && op === '$unsub') return files.unsub(dir.nameSubs, msg);
     if (member === 'names' && sub === undefined && op === '$sub') {
       watchDisk(dir);
       dir.nameSubs.push({ id: msg.id, to: msg.from, at: msg.to });
@@ -160,6 +162,7 @@ export function createDirs({ post, appRootOf, files }) {
       case 'path': return reply(msg, [wireText(pathOf(dir, appRootOf(fromFile)))], ['Text']);
       // Each change to an entry, as it comes: nothing now.
       case '$sub': watchDisk(dir); dir.subs.push({ id: msg.id, to: msg.from, at: msg.to }); return undefined;
+      case '$unsub': return files.unsub(dir.subs, msg);
       default: return fail(msg, 'unhandled');
     }
   }

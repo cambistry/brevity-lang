@@ -9,7 +9,7 @@ import { _opre_quote as quote } from './opre_tokens.js';
 //   @a       a       public: travels bare
 //   a        ~a      protected
 //   #a       #a      private
-//            $set    an intrinsic op: $get, $set, $new, $sub, $update, $as
+//            $set    an intrinsic op: $get, $set, $new, $sub, $unsub, $update, $as
 //
 // A synthesized name keeps its `@`: a closure's `@0` or an event endpoint's
 // `@__evt_…` is the whole name, not a public member `0`.

@@ -605,6 +605,26 @@ ${fnName}({<<"$sub">>, Target_}, Message, Payload, Id, From) ->
     CellSubs_ = case get({cell_subs, Target_}) of undefined -> []; L_ -> L_ end,
     put({cell_subs, Target_}, CellSubs_ ++ [{Id, SubFrom_, SubArgs_, SubTy_}]),
     ${answer}`,
+    // \`$unsub\` names its subscription by its id, its \`to\` and its sender, and carries
+    // nothing else. The subscription is dropped and nothing is said back; one that isn't
+    // held isn't there.
+    `${fnName}({<<"$unsub">>, Target_}, Message, _Payload, Id, From) ->
+    UnFrom_ = case From of
+        <<"__bv_internal">> -> get(bv_caller_);
+        <<"__bv_wire">> -> {wire, maps:get(<<"from">>, Message, null), maps:get(<<"to">>, Message, null)};
+        _ -> From
+    end,
+    UnKey_ = maps:get(<<"_key">>, Message, undefined),
+    UnSubs_ = case get({cell_subs, Target_}) of undefined -> []; UL_ -> UL_ end,
+    {UnGone_, UnKept_} = lists:partition(fun({I_, F_, A_, _}) -> I_ =:= Id andalso F_ =:= UnFrom_ andalso (UnKey_ =:= undefined orelse A_ =:= [UnKey_]) end, UnSubs_),
+    case {UnGone_, maps:get(<<"op">>, Message, null), maps:is_key(<<"ty">>, Message)} of
+        {[_ | _], <<"$unsub">>, false} ->
+            put({cell_subs, Target_}, UnKept_),
+            erase({bv_reply_from, maps:get(<<"from">>, Message, null), Id}),
+            erase({bv_unsub_from, maps:get(<<"from">>, Message, null), Id}),
+            {ok, null, null};
+        _ -> {error, <<"$unsub">>}
+    end`,
   ];
 }
 

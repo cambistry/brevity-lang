@@ -6,6 +6,7 @@ import { wireLabel, intrinsicArm } from '../wire_labels.js';
 // a reply from the wire. `loop` is the wait to go back to.
 const serveClasses = (loop) => `{bv_outer_get, OFrom_, OKey_, ORef_} -> bv_answer_outer_(OFrom_, OKey_, ORef_), ${loop};
         {bv_outer_sub, SFrom_, SKey_, SId_, SRef_} -> bv_answer_outer_sub_(SFrom_, SKey_, SId_, SRef_), ${loop};
+        {bv_outer_unsub, UFrom_, UKey_, UId_} -> bv_answer_outer_unsub_(UFrom_, UKey_, UId_), ${loop};
         {bv_outer_op, PFrom_, PClass_, POp_, PPayload_, PRef_} -> bv_answer_outer_op_(PFrom_, PClass_, POp_, PPayload_, PRef_), ${loop};
         {bv_outer_post, CFrom_, CMsg_, CSilent_} -> bv_outer_post_(CFrom_, CMsg_, CSilent_), ${loop};
         {bv_await_line, WPid_, WTo_, WId_} -> bv_add_line_waiter_(WPid_, WTo_, WId_), ${loop};
@@ -129,6 +130,12 @@ bv_entry_op_(<<"$sub">>, Sigil, T, M, P) when byte_size(T) >= 2 ->
             Name = <<Sigil/binary, "at__">>,
             {{<<"$sub">>, Name}, M#{<<"op">> => [[Key], <<"$sub">>], <<"ty">> => [[<<"Text">>]]}, [Key]};
         _ -> {{<<"$sub">>, <<Sigil/binary, T/binary>>}, M, P}
+    end;
+bv_entry_op_(<<"$unsub">>, Sigil, T, M, P) when byte_size(T) >= 2 ->
+    %% \`$unsub\`: the end of that subscription, the one at this key.
+    case binary:last(T) of
+        $] -> {{<<"$unsub">>, <<Sigil/binary, "at__">>}, M#{<<"_key">> => binary:part(T, 1, byte_size(T) - 2)}, P};
+        _ -> {{<<"$unsub">>, <<Sigil/binary, T/binary>>}, M, P}
     end;
 bv_entry_op_(Op, Sigil, T, M, P) when (Op =:= <<"$get">> orelse Op =:= <<"$set">>), byte_size(T) >= 2 ->
     case binary:last(T) of
@@ -1856,6 +1863,10 @@ bv_answer_outer_sub_(From, Token, Id, Ref) ->
     Subs_ = case get({cell_subs, Token}) of undefined -> []; L_ -> L_ end,
     put({cell_subs, Token}, Subs_ ++ [{Id, From, null, null}]),
     From ! {bv_reply, Ref, (bv_mod_()):bv_read_(bv_my_class_(), Token)}.
+%% That subscription ended (bv_forward_unsub_): it is dropped.
+bv_answer_outer_unsub_(From, Token, Id) ->
+    Subs_ = case get({cell_subs, Token}) of undefined -> []; L_ -> L_ end,
+    put({cell_subs, Token}, [S_ || {I_, F_, _, _} = S_ <- Subs_, not (I_ =:= Id andalso F_ =:= From)]).
 %% A write or a call from a class to an actor it's declared in, Level actors up the
 %% chain (src/outer_reads.js): Op (\`{<<"$set">>, <<"~total">>}\`, \`<<"~helper">>\`) sent to
 %% it as from inside it. It's served wherever a read is, so a class reads its own
@@ -2079,6 +2090,8 @@ bv_block_wire_op_(Op, Msg, Payload, WFrom_) ->
             case bv_forwards_(T_) andalso (bv_is_extender_(WFrom_) orelse bv_public_token_(T_)) of true -> {reply, [bv_base_get_(T_)], bv_forward_tys_(T_)}; false -> bv_admit_(T_, WFrom_) end;
         {<<"$sub">>, T_} ->
             case bv_forwards_(T_) andalso (bv_is_extender_(WFrom_) orelse bv_public_token_(T_)) of true -> bv_forward_sub_(T_, maps:get(<<"id">>, Msg, null), WFrom_, maps:get(<<"to">>, Msg, null)); false -> pass end;
+        {<<"$unsub">>, T_} ->
+            case bv_forwards_(T_) andalso (bv_is_extender_(WFrom_) orelse bv_public_token_(T_)) of true -> bv_forward_unsub_(T_, maps:get(<<"id">>, Msg, null), WFrom_, Msg); false -> pass end;
         {<<"$set">>, T_} ->
             case bv_forwards_(T_) andalso (bv_is_extender_(WFrom_) orelse bv_public_token_(T_)) of true -> bv_base_set_(T_, Payload, undefined, case (bv_mod_()):bv_forward_ty_(bv_my_class_(), T_) of null -> undefined; FTy_ -> FTy_ end), {reply, null}; false -> bv_admit_(T_, WFrom_) end;
         _ -> pass
@@ -2089,6 +2102,7 @@ bv_forward_tys_(T) -> case (bv_mod_()):bv_forward_ty_(bv_my_class_(), T) of null
 %% subscriber each value under its id, from the address it subscribed to (Sub).
 bv_forward_sub_(T, Id, To, Sub) ->
     Key_ = {bv_fwd_sub, make_ref()},
+    put({bv_fwd_key, To, Id, T}, Key_),
     Ty_ = bv_forward_tys_(T),
     put({pending_subscribe, Key_}, fun(Re_) ->
         Resp0_ = #{<<"id">> => Id, <<"re">> => Re_, <<"to">> => To},
@@ -2098,6 +2112,16 @@ bv_forward_sub_(T, Id, To, Sub) ->
     Ref_ = make_ref(),
     get(bv_base_) ! {bv_outer_sub, self(), T, Key_, Ref_},
     receive {bv_reply, Ref_, V_} -> {reply, [V_], Ty_} end.
+%% Its \`$unsub\`: the subscription we hold at our base for it ends there.
+bv_forward_unsub_(T, Id, To, Msg) ->
+    case {get({bv_fwd_key, To, Id, T}), maps:get(<<"op">>, Msg, null), maps:is_key(<<"ty">>, Msg)} of
+        {{bv_fwd_sub, _} = Key_, <<"$unsub">>, false} ->
+            erase({bv_fwd_key, To, Id, T}),
+            erase({pending_subscribe, Key_}),
+            get(bv_base_) ! {bv_outer_unsub, self(), T, Key_},
+            {reply, null};
+        _ -> {fail, <<"unhandled">>}
+    end.
 bv_public_token_(<<"~", _/binary>>) -> false;
 bv_public_token_(<<"#", _/binary>>) -> false;
 bv_public_token_(_) -> true.
@@ -2364,6 +2388,7 @@ bv_await_line_from_(Id) ->
         {bv_get, GFrom_, GKey_, GRef_} -> GFrom_ ! {bv_reply, GRef_, get(GKey_)}, bv_await_line_from_(Id);
         {bv_outer_get, OFrom_, OKey_, ORef_} -> bv_answer_outer_(OFrom_, OKey_, ORef_), bv_await_line_from_(Id);
         {bv_outer_sub, SFrom_, SKey_, SId_, SRef_} -> bv_answer_outer_sub_(SFrom_, SKey_, SId_, SRef_), bv_await_line_from_(Id);
+        {bv_outer_unsub, UFrom_, UKey_, UId_} -> bv_answer_outer_unsub_(UFrom_, UKey_, UId_), bv_await_line_from_(Id);
         {bv_outer_op, PFrom_, PClass_, POp_, PPayload_, PRef_} -> bv_answer_outer_op_(PFrom_, PClass_, POp_, PPayload_, PRef_), bv_await_line_from_(Id)
     end.
 bv_await_line_loop_(To, Id) ->
@@ -2493,6 +2518,9 @@ bv_note_reply_from_(M) when is_map(M) ->
     case {Op_, maps:get(<<"to">>, M, null), maps:get(<<"from">>, M, null), maps:get(<<"id">>, M, null)} of
         {null, _, _, _} -> ok;
         {_, To_, <<"__", _/binary>>, _} when is_binary(To_) -> ok;
+        %% An \`$unsub\` has its subscription's id: what that one keeps stays until it is ended.
+        {<<"$unsub">>, To_, From_, Id_} when is_binary(To_), is_binary(From_), Id_ =/= null ->
+            put({bv_unsub_from, From_, Id_}, To_);
         {_, To_, From_, Id_} when is_binary(To_), To_ =/= <<>>, To_ =/= <<":">>, is_binary(From_), Id_ =/= null ->
             put({bv_reply_from, From_, Id_}, {To_, Op_ =:= <<"$sub">>});
         _ -> ok
@@ -2505,11 +2533,20 @@ bv_reply_from_(M) when is_map(M) ->
     case (not maps:is_key(<<"op">>, M)) andalso (maps:is_key(<<"re">>, M) orelse maps:is_key(<<"ex">>, M)) andalso not maps:is_key(<<"from">>, M) of
         true ->
             K_ = {bv_reply_from, maps:get(<<"to">>, M, null), maps:get(<<"id">>, M, null)},
-            case get(K_) of
-                {To_, Keep_} ->
-                    case Keep_ andalso not maps:is_key(<<"ex">>, M) of true -> ok; false -> erase(K_) end,
-                    M#{<<"from">> => To_};
-                _ -> M
+            case maps:get(<<"ex">>, M, null) of
+                %% An \`$unsub\` that failed: from where it named, its subscription's as it was.
+                #{<<"$unsub">> := _} ->
+                    case erase({bv_unsub_from, maps:get(<<"to">>, M, null), maps:get(<<"id">>, M, null)}) of
+                        UTo_ when is_binary(UTo_) -> M#{<<"from">> => UTo_};
+                        _ -> M
+                    end;
+                _ ->
+                    case get(K_) of
+                        {To_, Keep_} ->
+                            case Keep_ andalso not maps:is_key(<<"ex">>, M) of true -> ok; false -> erase(K_) end,
+                            M#{<<"from">> => To_};
+                        _ -> M
+                    end
             end;
         false -> M
     end;
@@ -2519,6 +2556,7 @@ bv_reply_from_(M) -> M.
 %% comes from where the call went, under the actor.
 bv_forward_(Pid, Addr, Op, Message, Payload, Id, From) ->
     erase({bv_reply_from, From, Id}),
+    erase({bv_unsub_from, From, Id}),
     RFrom_ = case maps:get(<<"to">>, Message, null) of T0_ when is_binary(T0_), T0_ =/= <<>>, T0_ =/= <<":">> -> T0_; _ -> <<":", Addr/binary>> end,
     Base_ = #{<<"id">> => Id, <<"to">> => From, <<"from">> => RFrom_},
     case (is_map(Payload) orelse is_list(Payload)) andalso Payload =/= #{} andalso Payload =/= [] andalso not maps:is_key(<<"ty">>, Message) andalso bv_wire_op_(Op) =/= <<"$extend">> andalso not maps:is_key(<<"as">>, Message) of

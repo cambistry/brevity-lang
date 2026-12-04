@@ -109,6 +109,58 @@ describe('terminal', () => {
     expect((await ask('clicked')).re).toEqual(['release 9 5', before + 5n]);
   });
 
+  // Sent to the terminal itself, as an actor of the app sends: `$unsub` names the subscription
+  // by its id, its member and its sender, and nothing is replied (notes/reactive-reads-2026-12-04.md).
+  it('a key subscription ended by $unsub hears no more keys; the app\'s own still does', async () => {
+    const KEY = '../../../system/terminal:key';
+    const first = host.send(app, { id: 'k', op: '$sub', to: KEY, from: 'c' });
+    await settle();
+    stdin.emit('data', 'a');
+    expect(await first).toEqual({ id: 'k', re: ['a'], ty: ['Text'], to: 'c' });
+    let said = false;
+    host.send(app, { id: 'k', op: '$unsub', to: KEY, from: 'c' }).then(() => { said = true; });
+    await settle();
+    stdin.emit('data', 'b');
+    await settle();
+    expect(said).toBe(false);
+    expect((await ask('seen')).re[0]).toBe('b');
+    expect(await host.send(app, { id: 'k', op: '$unsub', to: KEY, from: 'c' }))
+      .toEqual({ id: 'k', ex: { $unsub: 'unhandled' }, to: 'c' });
+  });
+
+  it('a mouse subscription ended by $unsub hears no more reports', async () => {
+    const MOUSE = '../../../system/terminal:mouse';
+    const first = host.send(app, { id: 'm', op: '$sub', to: MOUSE, from: 'c' });
+    await settle();
+    stdin.emit('data', '\x1b[<64;1;1M');
+    expect((await first).re[0]).toEqual(expect.objectContaining({ x: 0n, y: 0n }));
+    let said = false;
+    host.send(app, { id: 'm', op: '$unsub', to: MOUSE, from: 'c' }).then(() => { said = true; });
+    await settle();
+    stdin.emit('data', '\x1b[<65;3;2M');
+    await settle();
+    expect(said).toBe(false);
+    expect((await ask('clicked')).re[0]).toBe('wheel-down 2 1');
+    expect(await host.send(app, { id: 'm', op: '$unsub', to: MOUSE, from: 'c' }))
+      .toEqual({ id: 'm', ex: { $unsub: 'unhandled' }, to: 'c' });
+  });
+
+  it('a size subscription ended by $unsub hears no more resizes', async () => {
+    const SIZE = '../../../system/terminal:size';
+    expect(await host.send(app, { id: 'z', op: '$sub', to: SIZE, from: 'c' }))
+      .toEqual({ id: 'z', re: [{ columns: 120n, rows: 40n }], ty: [{ columns: 'Integer', rows: 'Integer' }], to: 'c' });
+    let said = false;
+    host.send(app, { id: 'z', op: '$unsub', to: SIZE, from: 'c' }).then(() => { said = true; });
+    await settle();
+    Object.assign(stdout, { columns: 90, rows: 20 });
+    stdout.emit('resize');
+    await settle();
+    expect(said).toBe(false);
+    expect(await ask('seen')).toEqual({ id: String(n), re: ['b', 90n, 20n], ty: ['Text', 'Integer', 'Integer'], to: 'c' });
+    expect(await host.send(app, { id: 'z', op: '$unsub', to: SIZE, from: 'c' }))
+      .toEqual({ id: 'z', ex: { $unsub: 'unhandled' }, to: 'c' });
+  });
+
   it('hand gives the terminal to a command, takes it back, and replies its exit code', async () => {
     take();
     expect(await ask('hand!')).toEqual({ id: String(n), re: [3n], ty: ['Integer'], to: 'c' });

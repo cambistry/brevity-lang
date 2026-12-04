@@ -15,6 +15,7 @@
 //   created_at, modified, path   its metadata: ISO-8601 times, the path from the root of the
 //                                app that asks
 //   $sub on read    the text and version now, then on every change (null, null once deleted)
+//   $unsub on read  the end of that subscription, by its id: nothing is replied
 //
 // A version is a hash of the content: an mtime is too coarse, and the hash also catches a
 // writer outside the host (an editor, git).
@@ -60,6 +61,16 @@ export function createFiles({ post, appRootOf, onRead }) {
   // A reply says where it's from: the address it answers (notes/from-names-the-sending-scope-2026-11-29.md).
   const reply = (msg, re) => post({ id: msg.id, re, ty: re.map(tagOf), to: msg.from, from: msg.to });
   const fail = (msg, why) => post({ id: msg.id, ex: { [opName(msg)]: why }, to: msg.from, from: msg.to });
+
+  // `$unsub` ends the subscription it names by its id, its \`to\` and its sender, and
+  // carries nothing else: that one is dropped and nothing is said back. One that isn't
+  // held isn't there.
+  const unsub = (subs, msg) => {
+    const at = Array.isArray(msg.op) || 'ty' in msg ? -1 : subs.findIndex((s) => s.id === msg.id && s.to === msg.from && s.at === msg.to);
+    if (at < 0) return fail(msg, 'unhandled');
+    subs.splice(at, 1);
+    return undefined;
+  };
 
   function representative(abs) {
     if (byPath.has(abs)) return byPath.get(abs);
@@ -143,7 +154,8 @@ export function createFiles({ post, appRootOf, onRead }) {
   function receiveAt(rep, msg, fromFile, member) {
     const op = opName(msg);
     if (member !== undefined) {
-      if (member !== 'read' || op !== '$sub') return fail(msg, 'unhandled');
+      if (member !== 'read' || (op !== '$sub' && op !== '$unsub')) return fail(msg, 'unhandled');
+      if (op === '$unsub') return unsub(rep.subs, msg);
       rep.subs.push({ id: msg.id, to: msg.from, at: msg.to });
       watchDisk(rep);
       const { text, version } = current(rep);
@@ -179,6 +191,7 @@ export function createFiles({ post, appRootOf, onRead }) {
     at: representative,
     receiveAt,
     current,
+    unsub,
     onChange: (l) => listeners.push(l),
     close: () => { for (const rep of byId.values()) { clearTimeout(rep.recheck); rep.watcher?.close(); } },
   };

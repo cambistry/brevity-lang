@@ -76,7 +76,8 @@ path from it, extension and all: `./tickets/**/*.md` keys `a/b/x.md`. It answers
 keys, sorted) and `path` (the base, from the app's root, also in `$new`'s reply). Its entry
 `Dir:N:[key]` is the File of that path and answers as one; a key the glob can't match fails.
 `$sub` on `names` hears the listing now and on every change; `$sub` on the Dir hears each entry
-that changes, with its text, or null once it's deleted. The protocol is in `opre/dir.mjs`
+that changes, with its text, or null once it's deleted. `$unsub`, with the `id` and the `to` of a
+`$sub`, ends it, here as on a File's `read`: nothing is replied. The protocol is in `opre/dir.mjs`
 (`notes/dir-names-entries-and-path-2026-12-01.md`).
 
 ```brevity

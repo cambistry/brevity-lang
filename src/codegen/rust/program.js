@@ -1099,6 +1099,18 @@ ${bodyLines}
             let rewritten = target.to_string();
             return self.handle_op(&rewritten, message, payload, from, id);
         }
+        // \`$unsub\` names its subscription by its id, its \`to\` and its sender, and
+        // carries nothing else. The subscription is dropped and nothing is said back; one
+        // that isn't held isn't there.
+        if let Some(target) = op_name.strip_prefix("$unsub ") {
+            let key = message.get("_key").cloned();
+            let plain = matches!(message.get("op"), Some(Value::String(_))) && message.get("ty").is_none();
+            let at = if plain { self.cell_subs.get(target).and_then(|subs| subs.iter().position(|(i, f, a, _)| i == id && f == from && key.as_ref().map_or(true, |k| a == &json!([k])))) } else { None };
+            let Some(at) = at else { return (None, None, false); };
+            if let Some(subs) = self.cell_subs.get_mut(target) { subs.remove(at); }
+            self.binding.forget_reply_from(message);
+            return (None, None, true);
+        }
         // Inbound: reconstruct any type-tagged values from their wire list
         // so handler bodies can read them as tagged structures.
         // We shadow payload with a locally-owned reconstructed copy so
@@ -1490,6 +1502,14 @@ ${hasBlocks ? `    // A class block that extends another holds it as its base: t
         let base = self.state.get("__base").and_then(|v| v.as_str()).unwrap_or("").to_string();
         let owner = self.bv_holder_of(&base, token);
         self.child_dispatch(&owner, &format!("$sub {}", token), payload, id, from)
+    }
+
+    // The end of a subscription to a cell we inherit: at the actor that holds it.
+    #[allow(dead_code)]
+    fn bv_base_unsub(&mut self, token: &str, payload: &Value, id: &str, from: &str) -> Value {
+        let base = self.state.get("__base").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        let owner = self.bv_holder_of(&base, token);
+        self.child_dispatch(&owner, &format!("$unsub {}", token), payload, id, from)
     }
 
     // Our address, as a class block's is known or an instance's was published.
@@ -2121,7 +2141,11 @@ impl Binding {
         if msg.get("op").is_none() && (msg.get("re").is_some() || msg.get("ex").is_some()) {
             let key = (msg.get("to").and_then(|v| v.as_str()).unwrap_or("").to_string(), msg.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string());
             let mut map = self.reply_from.borrow_mut();
-            if let Some((to, keep)) = map.get(&key).cloned() {
+            // An \`$unsub\` that failed: from where it named, its subscription's as it was.
+            let unsub = (key.0.clone(), format!("$unsub {}", key.1));
+            if msg.get("ex").and_then(|e| e.get("$unsub")).is_some() {
+                if let Some((to, _)) = map.remove(&unsub) { if let Some(m) = msg.as_object_mut() { m.insert("from".to_string(), json!(to)); } }
+            } else if let Some((to, keep)) = map.get(&key).cloned() {
                 if !keep || msg.get("ex").is_some() { map.remove(&key); }
                 if let Some(m) = msg.as_object_mut() { m.insert("from".to_string(), json!(to)); }
             }
@@ -2133,7 +2157,17 @@ impl Binding {
         let op = match message.get("op") { Some(Value::String(s)) => s.clone(), Some(Value::Array(a)) => a.last().and_then(|v| v.as_str()).unwrap_or("").to_string(), _ => return };
         let (Some(to), Some(from), Some(id)) = (message.get("to").and_then(|v| v.as_str()), message.get("from").and_then(|v| v.as_str()), message.get("id").and_then(|v| v.as_str())) else { return };
         if to.is_empty() || to == ":" || from.starts_with("__") { return; }
+        // An \`$unsub\` has its subscription's id: what that one keeps stays until it is ended.
+        if op == "$unsub" { self.reply_from.borrow_mut().insert((from.to_string(), format!("$unsub {}", id)), (to.to_string(), false)); return; }
         self.reply_from.borrow_mut().insert((from.to_string(), id.to_string()), (to.to_string(), op == "$sub"));
+    }
+    // A subscription ended by its \`$unsub\`: neither is kept.
+    #[allow(dead_code)]
+    fn forget_reply_from(&self, message: &Value) {
+        let (Some(from), Some(id)) = (message.get("from").and_then(|v| v.as_str()), message.get("id").and_then(|v| v.as_str())) else { return };
+        let mut map = self.reply_from.borrow_mut();
+        map.remove(&(from.to_string(), id.to_string()));
+        map.remove(&(from.to_string(), format!("$unsub {}", id)));
     }
 }
 
@@ -3312,6 +3346,8 @@ ${publishesClasses ? `            if let Some(addr) = &_inst_addr { resp.insert(
             self.wire_msg = saved_msg;
             let tag = self.wire_tag.take();
             let unhandled = std::mem::take(&mut self.wire_unhandled);
+            // An \`$unsub\` that ended its subscription: what was kept to say where it named isn't needed.
+            if wire_op == "$unsub" && !unhandled { self.binding.reply_from.borrow_mut().remove(&(from.to_string(), format!("$unsub {}", id))); }
             match outcome {
                 Ok(_) if unhandled => {
                     let mut ex = Map::new();

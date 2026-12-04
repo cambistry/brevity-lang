@@ -373,7 +373,7 @@ function blockExtension(ctx, actor) {
   const ownFns = [...new Set((node.functions || []).map(f => f.name).filter(n => typeof n === 'string').map(wireLabel))];
   const J = JSON.stringify;
   const owners = node.inheritedOwners || {};
-  const fields = `\n  #_extenders = new Map()\n  #_relays = new Map()${base ? (remote ? `\n  #base = { receive: Object.assign((m) => this.#_wireSend({ ...m, to: ${J(remote.address)} + (m.to ?? '') }), { wire: true }) }` : '\n  #base = null') : ''}${!isBlock ? `\n  #_selfAt = null\n  #_layerCtx = null${layers.length ? '\n  #_layers = {}' : ''}` : ''}`;
+  const fields = `\n  #_extenders = new Map()\n  #_relays = new Map()\n  #_relaySubs = new Map()${base ? (remote ? `\n  #base = { receive: Object.assign((m) => this.#_wireSend({ ...m, to: ${J(remote.address)} + (m.to ?? '') }), { wire: true }) }` : '\n  #base = null') : ''}${!isBlock ? `\n  #_selfAt = null\n  #_layerCtx = null${layers.length ? '\n  #_layers = {}' : ''}` : ''}`;
   // The base a name goes to: a block's one; an instance's layer for the parent it's from.
   const baseFor = isBlock ? () => 'this.#base' : (owner) => `this.#_layerBase(${owner})`;
   const hasBase = !!base || layers.length > 0;
@@ -397,6 +397,8 @@ function blockExtension(ctx, actor) {
     const relay = (reply) => { const { _route, _replyTo, from: _from, ...r } = reply; route({ ...r, id: message.id, to: replyTo }); };
     relay.keep = keep;
     this.#_relays.set(id, relay);
+    // A subscription passed on: the id it has there, for its \`$unsub\`.
+    if (keep) this.#_relaySubs.set(replyTo + '|' + message.id + '|' + fields.to, { id, send });
     const { _route, _replyTo, _ctx, _scope, ...rest } = message;
     queueMicrotask(() => send({ ...rest, ...fields, id, _route: (m) => this.receive(m) }));
   }
@@ -416,7 +418,7 @@ function blockExtension(ctx, actor) {
       return null;
     }
     // What the message names: a cell's for a cell op, else its op.
-    const cellOp = opName === '$get' || opName === '$set' || opName === '$sub' || opName === '$update';
+    const cellOp = opName === '$get' || opName === '$set' || opName === '$sub' || opName === '$unsub' || opName === '$update';
     const name = cellOp ? target : opName;
     const isCall = !opName.startsWith('$');
     if (message.as !== undefined) {
@@ -444,7 +446,18 @@ function blockExtension(ctx, actor) {
       // A cell we inherit is our base's one cell: an op on it goes there, from
       // anyone for a public one, and its answer comes from us.
       if (${J(forwards)}.includes(target) && (inside || extender || !/^[~#]/.test(target))) {
-        ${hasBase ? `this.#_relay(message, this.#_via(${baseFor('null')}), { to: ':' + target, from: ${SELF} }, route, replyTo, opName === '$sub');
+        ${hasBase ? `if (opName === '$unsub') {
+          // The subscription we passed on ends there, under the id it has there.
+          const k = replyTo + '|' + message.id + '|:' + target;
+          const held = Array.isArray(message.op) || 'ty' in message ? undefined : this.#_relaySubs.get(k);
+          if (!held) { route({ id: message.id, ex: { $unsub: 'unhandled' }, to: replyTo, from: message.to }); return null; }
+          this.#_relaySubs.delete(k);
+          this.#_relays.delete(held.id);
+          this.#_replyFrom.delete(replyTo + '|' + message.id);
+          queueMicrotask(() => held.send({ id: held.id, op: '$unsub', to: ':' + target, from: ${SELF}, _route: (m) => this.receive(m) }));
+          return null;
+        }
+        this.#_relay(message, this.#_via(${baseFor('null')}), { to: ':' + target, from: ${SELF} }, route, replyTo, opName === '$sub');
         return null;` : 'return message;'}
       }
       if (extender && target.startsWith('~')) return { ...message, from: '__inner', _replyTo: replyTo };
@@ -1739,7 +1752,8 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
     if ('op' in message && typeof message.to === 'string' && message.to !== '' && message.to !== ':'
         && typeof message.from === 'string' && !message.from.startsWith('__')) {
       const _op = Array.isArray(message.op) ? message.op[message.op.length - 1] : message.op;
-      this.#_replyFrom.set((message._replyTo || message.from) + '|' + message.id, { to: message.to, keep: _op === '$sub' });
+      // An \`$unsub\` has its subscription's id: what that one keeps stays until it is ended.
+      if (_op !== '$unsub') this.#_replyFrom.set((message._replyTo || message.from) + '|' + message.id, { to: message.to, keep: _op === '$sub' });
     }${!actor.name && ctx.readsOuter ? `
     // A reply to a class of ours that spoke for itself (\`_asFrom\`).
     if (!('op' in message) && typeof message.to === 'string' && this.#_selfFwd.has(message.to + '|' + message.id)) {
@@ -1851,22 +1865,24 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
     // \`$set\` its \`set […]\`, the key, the token's text, first.
     {
       const _op = typeof message.op === 'string' ? message.op : message.op?.[message.op.length - 1];
-      const _e = _op === '$get' || _op === '$set' || _op === '$sub' ? /^([~#]?)\\[([\\s\\S]*)\\]$/.exec(_bv_local_tokens(message.to).pop() ?? '') : null;
+      const _e = _op === '$get' || _op === '$set' || _op === '$sub' || _op === '$unsub' ? /^([~#]?)\\[([\\s\\S]*)\\]$/.exec(_bv_local_tokens(message.to).pop() ?? '') : null;
       if (_e) {
         // Not one we have, or protected or private and asked from outside: not there.
         const _entry = _e[1] + (_op === '$set' ? 'set_at__!' : 'at__');
         const _inside = message.from === '__self' || message.from === '__test' || message.from === '__parent' || message.from === '__child' || message.from === '__inner';
         if (!${JSON.stringify(entryOps)}.includes(_entry) || (_e[1] !== '' && !_inside)) {
           const _replyTo = message._replyTo || message.from;
-          (message._route || ((msg) => this.#binding.post(msg)))({ id: message.id, ex: { [_op]: 'unhandled' }, to: _replyTo });
+          (message._route || ((msg) => this.#binding.post(msg)))({ id: message.id, ex: { [_op]: 'unhandled' }, to: _replyTo, ...(_op === '$unsub' ? { from: message.to } : {}) });
           return;
         }
         const _args = _op === '$set' && Array.isArray(message.op) && Array.isArray(message.op[0]) ? message.op[0] : [];
         const _tys = Array.isArray(message.ty?.[0]) ? message.ty[0] : _args.length ? null : [];
         const { to: _to, ...rest } = message;
         // \`$sub\` subscribes to the \`[…]\` handler for this key, and \`set […]\` tells it (EntryReplay).
+        // \`$unsub\` ends that subscription: the one at this key.
         message = _op === '$sub'
           ? { ...message, op: [[_e[2]], '$sub'], ty: [['Text']], to: ':' + _entry }
+          : _op === '$unsub' ? { ...message, to: ':' + _entry, _named: message.to, _key: _e[2] }
           : { ...rest, op: [[_e[2], ..._args], _entry], ...(_tys ? { ty: [['Text', ..._tys]] } : {}) };
       }
     }` : ''}
@@ -1924,6 +1940,21 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
         else { (message._route || ((msg) => this.#binding.post({ ...msg, to: _replyTo })))({ id, re: [_cell.read()], ...(_cell.tag() === null ? {} : { ty: [_cell.tag()] }) }); return; }
       }
     }` : ''}
+    if (opName === '$unsub') {
+      // It names its subscription by its id, its \`to\` and its sender, and carries nothing
+      // else. The subscription is dropped and nothing is said back; one that isn't held
+      // isn't there.
+      const _say = message._route || ((msg) => this.#binding.post(msg));
+      const _named = message._named ?? message.to;
+      const _subs = _target !== null && !Array.isArray(message.op) && !('ty' in message) ? this.#_cellSubs?.get(_target) : undefined;
+      const _at = _subs ? _subs.findIndex((s) => s.id === id && s.from === _replyTo && (message._key === undefined || (Array.isArray(s.args) && s.args[0] === message._key))) : -1;
+      if (_at < 0) { _say({ id, ex: { $unsub: 'unhandled' }, to: _replyTo, from: _named }); return; }
+      // A replay of it still being worked out says nothing when it is done.
+      _subs[_at].ended = true;
+      _subs.splice(_at, 1);
+      this.#_replyFrom.delete(_replyTo + '|' + id);
+      return;
+    }
     const _rawPayload = Array.isArray(message.op) && message.op.length > 1 ? message.op[0] : null;
     // An arg list is always a list: an object in \`op\` is not one.
     if (_rawPayload !== null && typeof _rawPayload === 'object' && !Array.isArray(_rawPayload)) {
@@ -1946,10 +1977,13 @@ ${ifChain}
     } catch (err) {
       // The host keeps the fault: the op, the message and the exception (notes/board-faults-2026-12-02.md).
       this.#binding.fault?.({ op: opName, message, error: err });
+      if (message._sub?.ended) return;
       const _route = message._route || (from === '__self' ? (msg) => this.receive(msg) : (msg) => this.#binding.post(msg));
       _route({ id, ex: { [opName]: err?.bvEx ?? 'error' }, to: _replyTo });
       return;
     }
+    // A replay for a subscription ended while it was worked out.
+    if (message._sub?.ended) return;
     const _route = message._route || (from === '__self' ? (msg) => this.receive(msg) : (msg) => this.#binding.post(msg));
     if (!_handled) {
       _route({ id, ex: { [opName]: 'unhandled' }, to: _replyTo });
