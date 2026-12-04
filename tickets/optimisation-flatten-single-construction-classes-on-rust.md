@@ -25,9 +25,28 @@ Everything else stays on the spawned-instance path.
 - No behaviour change: every test in classes, self, destructure, operators, types and cam gives the same results with flattening on and off. A compiler flag to turn it off, for differential testing, is part of the deliverable.
 - classes/instances.test.js keeps passing, so multi-construction is never flattened.
 
-## Blocked
+## Decision (2026-12-04)
 
-Waits on the user: pursue, or close? Measured 2026-12-04 on `main` (51e26a8c), as the
+Pursue, on rust first, as a distinct pass. Optimisation must never hinder the language's
+development:
+
+- **Its own pass,** AST to AST, after validation and before codegen. It rewrites a class that
+  qualifies into its parent's cells and functions, under names it reserves; codegen sees only
+  ordinary cells and functions and knows nothing of flattening. Unflattened is the default
+  path, so a new feature never has to account for it.
+- **It flattens only what it can prove.** A form the pass doesn't know disqualifies the class:
+  a new feature leaves classes unflattened, never broken.
+- **Nothing the wire can see is flattened.** An escape includes: an instance whose address is
+  reachable from outside (`:c:get`), a protected function of the actor, and a constructor
+  that may be subclassed.
+- **A flag turns it off,** and the suite runs both ways; the unflattened run is the reference,
+  and a difference is the pass's bug.
+- Erlang's gain is a large ratio on a small absolute cost: after rust, and only if measured
+  worth it.
+
+## Measured
+
+Measured 2026-12-04 on `main` (51e26a8c), as the
 acceptance asks first. A class built once at file init, its writer called in a loop, against
 the same code as the file's own function and cell; the time to answer one call that loops:
 
