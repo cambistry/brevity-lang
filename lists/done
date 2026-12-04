@@ -20,6 +20,7 @@ comments-should-be-backslash-and-fences-only
 paths-to-actors-work-with-or-without-language-extension
 the-board-prints-itself
 improve-board-app-file-structure
+the-board-polls-github-on-its-clock
 the-board-shows-and-releases-claims
 the-board-makes-deletes-and-copies-a-ticket
 the-board-filters-its-cards
