@@ -44,6 +44,7 @@ file-deletes-and-the-host-s-dir-lists-and-watches
 keywords-can-t-be-bare-names-inflected-forms-must-work
 opre-s-file-and-dir-are-tested-through-opre
 keyword-run-fixtures-are-built-from-the-keyword-list
+the-board-files-a-ticket-from-a-fault
 the-board-s-terminal-views-and-keys
 the-bv-board-takes-board-mjs-s-keys
 a-subscript-works-inline-wherever-a-value-does
