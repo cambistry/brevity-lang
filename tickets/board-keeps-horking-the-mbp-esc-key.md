@@ -31,3 +31,18 @@ When Esc is dead, before resetting, capture its state:
 `log show --last 15m --style compact --predicate 'process == "TouchBarServer" OR process == "ControlStrip" OR subsystem BEGINSWITH "com.apple.iohid"' > ~/esc-dead.log; ioreg -l -w0 | grep -i SecureInput >> ~/esc-dead.log; hidutil list >> ~/esc-dead.log`.
 Then compare with the same after the reset. Meanwhile, Caps Lock mapped to Escape (System
 Settings, Keyboard, Modifier Keys) gives an Esc that doesn't depend on the Touch Bar.
+
+## Hammered (2026-12-04, 13:57–14:21)
+
+`.scratch/hammer.py` (gitignored) runs the bv board in a pty in a Terminal window, passes all
+it draws through (alt screen, mouse modes, title, paints), and drives it read-only: arrows,
+peek open and closed with Esc, filter typed and cleared, wheel and clicks, Esc on the board,
+the editor hand-off (`EDITOR=true`: screen given back and retaken), split toggled, resizes;
+each cycle ends by `q`, ctrl-c or SIGTERM. 40 cycles at 200×50 (multi-column), 60 steps each,
+after 30 earlier cycles in a too-narrow pty (a driver bug: width and height swapped). Esc kept
+working throughout (the user tapping); the Touch Bar's log had no errors or timeouts. Every
+quit restored and exited.
+
+Not reproduced by the board's own output and input. What remains: the board's long life (the
+failures came after hours), and something else on the machine at those moments.
+
