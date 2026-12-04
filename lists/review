@@ -30,7 +30,6 @@ fix-js-a-cell-set-from-a-remote-call-holds-its-promise
 opre-keeps-every-fault
 fix-js-sends-a-private-function-s-result-as-an-args-bag
 fix-a-silent-send-ending-a-statement-if-s-branch-is-a-used-value
-the-board-says-when-a-fault-happens
 fix-js-a-file-body-s-local-goes-out-untyped
 a-typed-field-of-a-typed-value-goes-on-the-wire-in-its-wire-form
 a-lambda-s-value-given-by-a-call-of-a-typed-value-is-the-value
