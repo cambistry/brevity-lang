@@ -1,3 +1,4 @@
+as-before-null-coalesce-and-in-parens
 a-ref-param-holds-a-granted-address-across-functions
 erlang-emits-a-coalesce-in-an-if-branch-raw
 fix-a-drop-test-fails-intermittently-in-a-full-board-run
