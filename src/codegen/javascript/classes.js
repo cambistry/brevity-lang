@@ -1286,6 +1286,87 @@ ${actor.spawnable ? `
     return Object.hasOwn(held, addr) ? held[addr]() : null;
   }
 
+  // An evaluation of a subscription (\`_sub\`): one at a time. One asked for while
+  // another runs is run once more when it ends (notes/reactive-reads-2026-12-04.md).
+  async #_answer(message) {
+    const sub = message._sub;
+    if (sub.ended) return;
+    if (sub.running) { sub.again = true; return; }
+    sub.running = true;
+    sub.deps ??= new Map();
+    const ans = { sub, seen: new Set() };
+    try { await this.#dispatch({ ...message, _ans: ans }); }
+    finally {
+      sub.running = false;
+      // Its dependencies, against the last evaluation's: one not read this time is ended.
+      for (const [key, dep] of sub.deps) if (sub.ended || !ans.seen.has(key)) { sub.deps.delete(key); this.#_unsubDep(dep); }
+      if (sub.again && !sub.ended) { sub.again = false; this.#_republish(sub); }
+    }
+  }
+
+  // A subscription evaluated again, for its subscriber, as a replay is.
+  #_republish(sub) {
+    const op = sub.args != null ? [sub.args, sub.target] : sub.target;
+    this.#_answer({ id: sub.id, op, ...(sub.args != null && sub.ty !== undefined ? { ty: sub.ty } : {}), from: '__parent', _replyTo: sub.from, _sub: sub, _route: sub.route || ((m) => this.#binding.post(m)) });
+  }
+
+  #_endDeps(sub) {
+    if (!sub.deps) return;
+    for (const dep of sub.deps.values()) this.#_unsubDep(dep);
+    sub.deps.clear();
+  }
+
+  #_unsubDep(dep) {
+    this.#pending.delete(dep.id);
+    const msg = { id: dep.id, op: '$unsub', to: dep.to };
+    if (dep.from !== undefined) msg['from'] = dep.from;
+    this.#out(msg, true);
+  }
+
+  // A read made while a subscription is answered goes out as a \`$sub\` to what it reads
+  // (\`to\` and the op's name), with its args; its first reply is the read's value, and
+  // each later one evaluates the subscription again. One the last evaluation made is
+  // kept, and its latest reply is its value. Any other send is a send.
+  #_read(ans, op, to, ty, from) {
+    const name = Array.isArray(op) ? op[op.length - 1] : op;
+    if (!ans || ans.sub.ended || typeof name !== 'string' || typeof to !== 'string' || /^#<:/.test(to)
+        || name.endsWith('!') || name.endsWith('.') || (name.startsWith('$') && name !== '$get')) return this.#send(op, to, ty, from);
+    const subTo = name === '$get' ? to : _opre_join([..._opre_split(to), name]);
+    const args = Array.isArray(op) && op.length > 1 ? op[0] : null;
+    const key = subTo + '|' + JSON.stringify(args, (k, v) => (typeof v === 'bigint' ? v.toString() + 'n' : v));
+    ans.seen.add(key);
+    const held = ans.sub.deps.get(key);
+    // A kept read takes its id, as a read sent would: nothing is sent under it.
+    if (held) { ++this.#nextId; return held.value; }
+    const id = String(++this.#nextId);
+    const dep = { id, to: subTo, from };
+    ans.sub.deps.set(key, dep);
+    const sub = ans.sub;
+    dep.value = new Promise((resolve, reject) => this.#pending.set(id, {
+      persistent: true, to,
+      handler: (r) => {
+        if (!dep.got) { dep.got = true; dep.value = Promise.resolve(r); resolve(r); return; }
+        dep.value = Promise.resolve(r);
+        this.#_republish(sub);
+      },
+      onEx: (ex) => { if (!dep.got) { sub.deps.delete(key); reject(ex); } },
+    }));
+    let wireOp = args !== null ? [args, '$sub'] : '$sub';
+    // A Text arg goes on the wire escaped (_bv_text_map), as #send's does.
+    if (ty !== undefined && args !== null) wireOp = [_bv_text_map(args, ty[0], _bv_text_esc), '$sub'];
+    const msg = { id, op: wireOp, to: subTo };
+    if (ty !== undefined) msg['ty'] = ty;
+    if (from !== undefined) msg['from'] = from;
+    this.#out(msg);
+    return dep.value;
+  }
+
+  // A call to a function of ours made while a subscription is answered is evaluated as
+  // part of it: its reads are the subscription's.
+  #_selfRead(ans, op, scope, named = false) {
+    return this.#selfSend(op, scope, named, ans);
+  }
+
   async #send(op, to, ty, from) {
     const id = String(++this.#nextId);
     // A Text arg goes on the wire escaped (_bv_text_map).
@@ -1547,7 +1628,7 @@ ${readsOuter ? `  // A read of a cell of an actor this class is declared in, \`l
 
 ` : ''}${ext ? ext.methods : ''}  // \`named\`: whether the args' last value is the named ones. An op with args carries their tags,
   // as made (notes/untyped-messages-are-suspect-2026-11-27.md).
-  async #selfSend(op, scope, named = false) {
+  async #selfSend(op, scope, named = false, ans = null) {
     // A function value is its address, \`#<:g:@0>\`: sent to here, it's the arm that answers it.
     const _sel = (v) => (typeof v === 'string' && v.startsWith('#<:') && v.endsWith('>') ? (${armsJs}[v.slice(2, -1)] ?? v.slice(3, -1)) : v);
     op = Array.isArray(op) ? [...op.slice(0, -1), _sel(op[op.length - 1])] : _sel(op);
@@ -1563,7 +1644,7 @@ ${readsOuter ? `  // A read of a cell of an actor this class is declared in, \`l
     }` : ''}
     const p = new Promise((resolve, reject) => this.#pending.set(id, { resolve, reject }));
     // The calling scope, which a callee's \`(:from)\` reads.
-    await this.#dispatch({ id, op, ...(ty !== undefined && { ty }), from: '__self', ...(scope !== undefined && { _scope: scope }) });
+    await this.#dispatch({ id, op, ...(ty !== undefined && { ty }), from: '__self', ...(scope !== undefined && { _scope: scope }), ...(ans !== null && { _ans: ans }) });
     return p;
   }
 
@@ -1833,7 +1914,7 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
       if (newResolve) { this.#_newPending.delete(message.id); newResolve(null); return; }
       const pending = this.#pending.get(message.id);
       // A subscription refused or ended by its source is over: it has no caller to tell.
-      if (pending) { this.#pending.delete(message.id); if (!pending.persistent) pending.reject(message.ex); return; }
+      if (pending) { this.#pending.delete(message.id); if (!pending.persistent) pending.reject(message.ex); else pending.onEx?.(message.ex); return; }
       // No matching pending — may need to forward to a proxy via remote routes
     }
     if (message.cam === 'capture') {
@@ -1923,8 +2004,13 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
       // Keyed by the wire name: \`a\`, \`~a\` and \`#a\` are different cells.
       let _subs = this.#_cellSubs?.get(_target);
       if (!_subs && this.#_cellSubs) { _subs = []; this.#_cellSubs.set(_target, _subs); }
-      // Its args are kept with their tags, which a replay sends with them.
-      if (_subs) _subs.push({ id, from: _replyTo, args: _subArgs, ...('ty' in message ? { ty: message['ty'] } : {}), route: message._route || null });
+      // Its args are kept with their tags, which a replay sends with them. What it
+      // answers is evaluated as the subscription's: the reads it makes go out as \`$sub\`s.
+      if (!message._ans) {
+        const _rec = { id, from: _replyTo, args: _subArgs, ...('ty' in message ? { ty: message['ty'] } : {}), route: message._route || null, target: _target };
+        if (_subs) _subs.push(_rec);
+        return this.#_answer({ ...message, _sub: _rec });
+      }
       // The first reply is the current value: the target answers its own op.
       opName = _target;${readable ? `
       // A protected or private cell has no op of its own: from inside, its value.
@@ -1956,9 +2042,12 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
       const _subs = _target !== null && !Array.isArray(message.op) && !('ty' in message) ? this.#_cellSubs?.get(_target) : undefined;
       const _at = _subs ? _subs.findIndex((s) => s.id === id && s.from === _replyTo && (message._key === undefined || (Array.isArray(s.args) && s.args[0] === message._key))) : -1;
       if (_at < 0) { _say({ id, ex: { $unsub: 'unhandled' }, to: _replyTo, from: _named }); return; }
-      // A replay of it still being worked out says nothing when it is done.
-      _subs[_at].ended = true;
+      // A replay of it still being worked out says nothing when it is done, and ends
+      // what it opened then.
+      const _ended = _subs[_at];
+      _ended.ended = true;
       _subs.splice(_at, 1);
+      if (!_ended.running) this.#_endDeps(_ended);
       this.#_replyFrom.delete(_replyTo + '|' + id);
       return;
     }
@@ -1979,8 +2068,10 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
     let re;
     let _ty_re;
     let _handled = false;
+    // The subscription being answered, if this is an evaluation of one.
+    const _bv_ans = message._ans ?? null;
     try {
-${ifChain}
+${ifChain.replaceAll('this.#send(', 'this.#_read(_bv_ans, ').replaceAll('this.#selfSend(', 'this.#_selfRead(_bv_ans, ')}
     } catch (err) {
       // The host keeps the fault: the op, the message and the exception (notes/board-faults-2026-12-02.md).
       this.#binding.fault?.({ op: opName, message, error: err });

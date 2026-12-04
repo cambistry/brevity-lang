@@ -970,7 +970,7 @@ export function genLocals(ctx, body, outerEnv) {
             replay += `
         { const _fnSubs = this.#_cellSubs?.get(${fnOpAt}); if (_fnSubs) for (const _sub of _fnSubs) {
           const _op = _sub.args != null ? [_sub.args, ${fnOpAt}] : ${fnOpAt};
-          this.#dispatch({ id: _sub.id, op: _op, ...(_sub.args != null && _sub.ty !== undefined ? { ty: _sub.ty } : {}), from: '__parent', _replyTo: _sub.from, _sub, _route: _sub.route || ((m) => this.#binding.post(m)) });
+          this.#_answer({ id: _sub.id, op: _op, ...(_sub.args != null && _sub.ty !== undefined ? { ty: _sub.ty } : {}), from: '__parent', _replyTo: _sub.from, _sub, _route: _sub.route || ((m) => this.#binding.post(m)) });
         } }`;
           }
         }
@@ -986,7 +986,7 @@ export function genLocals(ctx, body, outerEnv) {
       const key = genExpr(ctx, s.key);
       return s.gets.map(g => `
         { const _fnSubs = this.#_cellSubs?.get(${JSON.stringify(wireLabel(g))}); if (_fnSubs) for (const _sub of _fnSubs) if (Array.isArray(_sub.args) && _sub.args[0] === ${key}) {
-          this.#dispatch({ id: _sub.id, op: [_sub.args, ${JSON.stringify(wireLabel(g))}], ty: [['Text']], from: '__parent', _replyTo: _sub.from, _sub, _route: _sub.route || ((m) => this.#binding.post(m)) });
+          this.#_answer({ id: _sub.id, op: [_sub.args, ${JSON.stringify(wireLabel(g))}], ty: [['Text']], from: '__parent', _replyTo: _sub.from, _sub, _route: _sub.route || ((m) => this.#binding.post(m)) });
         } }`).join('');
     }
     if (s.type === 'ActorFieldSet') return genActorFieldSet(ctx, s);

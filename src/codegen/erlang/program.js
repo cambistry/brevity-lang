@@ -604,7 +604,11 @@ ${fnName}({<<"$sub">>, Target_}, Message, Payload, Id, From) ->
     end,
     CellSubs_ = case get({cell_subs, Target_}) of undefined -> []; L_ -> L_ end,
     put({cell_subs, Target_}, CellSubs_ ++ [{Id, SubFrom_, SubArgs_, SubTy_}]),
-    ${answer}`,
+    %% What it answers is evaluated as the subscription's: the reads it makes go out as
+    %% $subs (bv_eval_sub_). Asked again while it ran, its first reply is the latest.
+    SubKey_ = {Target_, Id, SubFrom_},
+    put({bv_sub_disp_, SubKey_}, fun ${fnName}/5),
+    bv_first_answer_(SubKey_, fun() -> ${answer} end)`,
     // \`$unsub\` names its subscription by its id, its \`to\` and its sender, and carries
     // nothing else. The subscription is dropped and nothing is said back; one that isn't
     // held isn't there.
@@ -622,6 +626,7 @@ ${fnName}({<<"$sub">>, Target_}, Message, Payload, Id, From) ->
             put({cell_subs, Target_}, UnKept_),
             erase({bv_reply_from, maps:get(<<"from">>, Message, null), Id}),
             erase({bv_unsub_from, maps:get(<<"from">>, Message, null), Id}),
+            bv_sub_ended_({Target_, Id, UnFrom_}),
             {ok, null, null};
         _ -> {error, <<"$unsub">>}
     end`,
@@ -2057,7 +2062,7 @@ ${testTypeClauses || '                _ -> <<"null">>'};
 ${opDispatchName}(Message0) ->
     case bv_bad_address_(Message0) of
         true -> bv_reject_address_(Message0);
-        false -> bv_note_reply_from_(Message0), bv_dispatch_checked_(Message0)
+        false -> bv_note_reply_from_(Message0), bv_outside_ans_(fun() -> bv_dispatch_checked_(Message0) end)
     end.
 
 %% A bracketed to, from or ty is malformed: rejected, never routed.

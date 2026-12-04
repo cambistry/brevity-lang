@@ -538,6 +538,10 @@ ${sourceArms}
     newArgs.push('inst_depth: 0');
     structFields.push('    pending_subs: Vec<(i64, Value)>');
     newArgs.push('pending_subs: Vec::new()');
+    // Reactive reads: the subscription being answered, each subscription's reads, the
+    // subscription a read's id belongs to, and a kept read's value for its send's id.
+    structFields.push('    bv_ans: Option<BvSubKey>', '    bv_subs: std::collections::HashMap<BvSubKey, BvSub>', '    bv_dep_of: std::collections::HashMap<String, BvSubKey>', '    bv_kept: std::collections::HashMap<String, Value>');
+    newArgs.push('bv_ans: None', 'bv_subs: std::collections::HashMap::new()', 'bv_dep_of: std::collections::HashMap::new()', 'bv_kept: std::collections::HashMap::new()');
   }
   if (G.ctx.readsOuter) {
     // The states set aside while an instance runs, each with the actor it belongs
@@ -1096,8 +1100,10 @@ ${bodyLines}
             if let Some((key, false)) = bv_get_key("", target) {
                 if !bv_from_wire_caller(from) { let v = self.state.get(key).cloned().unwrap_or(Value::Null); let ty = bv_get_ty("", target, &v); return (Some(json!([v])), ty, true); }
             }
+            // What it answers is evaluated as the subscription's: its reads go out as \`$sub\`s.
             let rewritten = target.to_string();
-            return self.handle_op(&rewritten, message, payload, from, id);
+            let key: BvSubKey = (String::new(), rewritten.clone(), id.to_string(), from.to_string());
+            return self.bv_first_answer(&key, |s: &mut Self| s.handle_op(&rewritten, message, payload, from, id));
         }
         // \`$unsub\` names its subscription by its id, its \`to\` and its sender, and
         // carries nothing else. The subscription is dropped and nothing is said back; one
@@ -1109,6 +1115,7 @@ ${bodyLines}
             let Some(at) = at else { return (None, None, false); };
             if let Some(subs) = self.cell_subs.get_mut(target) { subs.remove(at); }
             self.binding.forget_reply_from(message);
+            self.bv_sub_ended(&(String::new(), target.to_string(), id.to_string(), from.to_string()));
             return (None, None, true);
         }
         // Inbound: reconstruct any type-tagged values from their wire list
@@ -1974,8 +1981,161 @@ ${(allActors || []).filter(a => a.name && G.ctx.actorInfo?.has(a.name)).map(a =>
             other => other,
         };` : ''}${G.ctx.readsOuter ? `
         let msg = self.bv_scope_from(msg);` : ''}
+        // A read made answering a subscription goes out as a \`$sub\`; one it holds, not at all.
+        let Some(msg) = self.bv_sub_read(msg) else { return };
         self.bv_note_sent(&msg);
         let _ = self.binding.send(msg);
+    }
+
+    // While a subscription is answered (bv_ans), a read goes out as a \`$sub\` to what it reads
+    // (\`to\` and the op's name), with its args. Its first reply is the read's value, held with
+    // the subscription; each later one evaluates it again. A read the last evaluation made is
+    // kept: nothing is sent (None), and its value is what it holds. A write (\`!\`), a silent
+    // call (\`.\`) and an intrinsic but \`$get\` are sent as they are.
+    #[allow(dead_code)]
+    fn bv_sub_read(&mut self, msg: Value) -> Option<Value> {
+        let Some(sub) = self.bv_ans.clone() else { return Some(msg) };
+        // One made after its subscriber left is plain: nothing is opened that would need ending.
+        if self.bv_sub_entry(&sub).is_none() { return Some(msg); }
+        let Value::Object(mut m) = msg else { return Some(msg) };
+        let to = match m.get("to").and_then(|v| v.as_str()) {
+            Some(t) if !t.is_empty() && !t.starts_with(':') => t.to_string(),
+            _ => return Some(Value::Object(m)),
+        };
+        let (name, args) = match m.get("op") {
+            Some(Value::String(s)) => (s.clone(), Value::Null),
+            Some(Value::Array(a)) if a.len() == 2 => (a[1].as_str().unwrap_or("").to_string(), a[0].clone()),
+            _ => return Some(Value::Object(m)),
+        };
+        if name.is_empty() || name.ends_with('!') || name.ends_with('.') || (name.starts_with('$') && name != "$get") { return Some(Value::Object(m)); }
+        let sub_to = if name == "$get" { to } else { format!("{}:{}", to, name) };
+        let id = m.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        let key = format!("{}|{}", sub_to, args);
+        let st = self.bv_subs.entry(sub.clone()).or_default();
+        st.seen.push(key.clone());
+        if let Some(d) = st.deps.iter().find(|d| d.key == key) {
+            if let Some(v) = d.value.clone() { self.bv_kept.insert(id, v); return None; }
+            return Some(Value::Object(m));
+        }
+        st.deps.push(BvDep { key, id: id.clone(), to: sub_to.clone(), from: m.get("from").and_then(|v| v.as_str()).map(String::from), value: None });
+        self.bv_dep_of.insert(id, sub);
+        m.insert("op".to_string(), if args.is_null() { json!("$sub") } else { json!([args, "$sub"]) });
+        m.insert("to".to_string(), json!(sub_to));
+        Some(Value::Object(m))
+    }
+
+    #[allow(dead_code)]
+    fn bv_dep_value(&mut self, sub: &BvSubKey, id: &str, v: Value) {
+        if let Some(d) = self.bv_subs.get_mut(sub).and_then(|st| st.deps.iter_mut().find(|d| d.id == id)) { d.value = Some(v); }
+    }
+
+    // A subscription's evaluation: one at a time; one asked for while another runs is run
+    // once more when it ends. Its reads are compared with the last evaluation's when it ends:
+    // those it didn't make again are given back, to be ended once its reply is out. One ended
+    // while it ran publishes nothing, and gives back all it holds.
+    #[allow(dead_code)]
+    fn bv_eval_sub<F: FnMut(&mut Self) -> (Option<Value>, Option<Value>, bool)>(&mut self, sub: &BvSubKey, f: &mut F) -> ((Option<Value>, Option<Value>, bool), Vec<BvDep>) {
+        { let st = self.bv_subs.entry(sub.clone()).or_default(); st.running = true; st.seen.clear(); }
+        let saved = self.bv_ans.replace(sub.clone());
+        let res = f(self);
+        self.bv_ans = saved;
+        let live = self.bv_sub_entry(sub).is_some();
+        let st = self.bv_subs.entry(sub.clone()).or_default();
+        st.running = false;
+        let seen = std::mem::take(&mut st.seen);
+        let (keep, gone): (Vec<BvDep>, Vec<BvDep>) = std::mem::take(&mut st.deps).into_iter().partition(|d| live && seen.contains(&d.key));
+        st.deps = keep;
+        if !live { self.bv_subs.remove(sub); return ((None, None, true), gone); }
+        (res, gone)
+    }
+
+    // A subscription's first answer. A dependency that published while it ran evaluates it
+    // once more, published after this reply.
+    #[allow(dead_code)]
+    fn bv_first_answer<F: FnMut(&mut Self) -> (Option<Value>, Option<Value>, bool)>(&mut self, sub: &BvSubKey, mut f: F) -> (Option<Value>, Option<Value>, bool) {
+        let (res, gone) = self.bv_eval_sub(sub, &mut f);
+        self.bv_end_deps(gone);
+        if self.bv_subs.get_mut(sub).map(|st| std::mem::take(&mut st.again)).unwrap_or(false) {
+            let key = sub.clone();
+            self.bv_deferred.push_back(Box::new(move |s: &mut Actor| s.bv_republish(&key)));
+        }
+        res
+    }
+
+    // A subscription's args and ty, while its subscriber holds it. A class's is in its
+    // state, which is in self.state while the class answers.
+    #[allow(dead_code)]
+    fn bv_sub_entry(&self, sub: &BvSubKey) -> Option<(Value, Value)> {
+        if sub.0.is_empty() {
+            return self.cell_subs.get(&sub.1).and_then(|v| v.iter().find(|(i, f, _, _)| i == &sub.2 && f == &sub.3)).map(|(_, _, a, t)| (a.clone(), t.clone()));
+        }
+        let class = sub.0.split('/').next().unwrap_or("");
+        self.state.get(&format!("{}_cell_subs_{}", class, sub.1)).and_then(|v| v.as_array())
+            .and_then(|v| v.iter().find(|s| s.get("id").and_then(|v| v.as_str()) == Some(sub.2.as_str()) && s.get("from").and_then(|v| v.as_str()) == Some(sub.3.as_str())))
+            .map(|s| (s.get("args").cloned().unwrap_or(Value::Null), s.get("ty").cloned().unwrap_or(Value::Null)))
+    }
+
+    // A subscription evaluated again, for its subscriber, and its value published. A
+    // class's is, in the class (its \`$bvrepublish\`).
+    #[allow(dead_code)]
+    fn bv_republish(&mut self, sub: &BvSubKey) {
+        if let Some(st) = self.bv_subs.get_mut(sub) { if st.running { st.again = true; return; } }
+        if !sub.0.is_empty() {
+            let owner = sub.0.clone();
+            self.child_dispatch(&owner, &format!("$bvrepublish {}", sub.1), &json!([sub.2, sub.3]), "", "__bv_republish");
+            return;
+        }
+        loop {
+            let Some((args, ty)) = self.bv_sub_entry(sub) else { return };
+            let mut msg = Map::new();
+            msg.insert("id".to_string(), json!(sub.2.clone()));
+            msg.insert("op".to_string(), json!(sub.1.clone()));
+            if !ty.is_null() { msg.insert("ty".to_string(), ty.clone()); }
+            let msg_v = Value::Object(msg);
+            let (target, sid) = (sub.1.clone(), sub.2.clone());
+            let (res, gone) = self.bv_eval_sub(sub, &mut |s: &mut Self| s.handle_op(&target, &msg_v, &args, "__parent", &sid));
+            if let (Some(re), ty, _) = res { self.bv_publish(&sub.2, &sub.3, re, ty); }
+            self.bv_end_deps(gone);
+            let again = self.bv_subs.get_mut(sub).map(|st| std::mem::take(&mut st.again)).unwrap_or(false);
+            if !again { return; }
+        }
+    }
+
+    // A subscription's value, to its subscriber: in process, or on the wire.
+    #[allow(dead_code)]
+    fn bv_publish(&mut self, id: &str, from: &str, re: Value, ty: Option<Value>) {
+        if from == "__parent" {
+            if let Some(slot_val) = self.sub_slots.get(id).cloned() { self.dispatch_sub(slot_val.as_i64().unwrap_or(-1), &re); }
+            return;
+        }
+        let (re, ty) = bv_wrap_reply(re, ty);
+        let mut resp = Map::new();
+        resp.insert("id".to_string(), json!(id));
+        resp.insert("re".to_string(), re);
+        if let Some(t) = ty { resp.insert("ty".to_string(), t); }
+        resp.insert("to".to_string(), json!(from));
+        let _ = self.binding.send(Value::Object(resp));
+    }
+
+    // A subscription ended: what it holds is ended too, unless an evaluation of it is
+    // running, which ends it when it's done.
+    #[allow(dead_code)]
+    fn bv_sub_ended(&mut self, sub: &BvSubKey) {
+        if self.bv_subs.get(sub).is_some_and(|st| st.running) { return; }
+        if let Some(st) = self.bv_subs.remove(sub) { self.bv_end_deps(st.deps); }
+    }
+
+    #[allow(dead_code)]
+    fn bv_end_deps(&mut self, deps: Vec<BvDep>) {
+        for d in deps {
+            self.bv_dep_of.remove(&d.id);
+            let mut m = Map::new();
+            m.insert("id".to_string(), json!(d.id));
+            m.insert("op".to_string(), json!("$unsub"));
+            m.insert("to".to_string(), json!(d.to));
+            if let Some(f) = d.from { m.insert("from".to_string(), json!(f)); }
+            let _ = self.binding.send(Value::Object(m));
+        }
     }
 ${G.ctx.readsOuter ? `
     // A request a singleton or an instance of ours sends is from its scope under its
@@ -2518,6 +2678,19 @@ fn bv_pow(base: &BigInt, exp: &BigInt) -> BigInt {
 
 #[derive(Clone, Debug)]
 struct BvDecimal { c: BigInt, s: u32 }
+
+// A subscription being answered, by the class (and instance) holding it ("" for the file
+// actor's), its target, its id and its subscriber; what it read
+// (notes/reactive-reads-2026-12-04.md).
+type BvSubKey = (String, String, String, String);
+#[derive(Clone, Default)]
+#[allow(dead_code)]
+struct BvSub { running: bool, again: bool, seen: Vec<String>, deps: Vec<BvDep> }
+// A read a subscription's evaluation sent as a \`$sub\`: what it asked (\`to\` and args), the
+// id it went under, and its latest reply once it has one.
+#[derive(Clone)]
+#[allow(dead_code)]
+struct BvDep { key: String, id: String, to: String, from: Option<String>, value: Option<Value> }
 
 impl BvDecimal {
     fn new(c: BigInt, s: u32) -> Self { BvDecimal { c, s } }
@@ -3152,7 +3325,14 @@ impl Actor {
 
 ${captureMethod}
 
+    // A message is answered for itself, not as part of an evaluation it arrived in.
     fn receive(&mut self, message: &Value) {
+        let saved = self.bv_ans.take();
+        self.bv_receive(message);
+        self.bv_ans = saved;
+    }
+
+    fn bv_receive(&mut self, message: &Value) {
         // A bracketed \`to\`, \`from\` or \`ty\` is malformed: rejected, never routed.
         if bv_bad_address(message) {
             let op = message.get("op").and_then(|o| o.as_str().map(str::to_string).or_else(|| o.as_array().and_then(|a| a.last()).and_then(|v| v.as_str()).map(str::to_string)));
@@ -3165,6 +3345,20 @@ ${captureMethod}
             return;
         }
         self.binding.note_reply_from(message);
+        // A later reply to a subscription's read: its value is held, and the subscription
+        // evaluated again.
+        if message.get("op").is_none() {
+            if let Some(id) = message.get("id").and_then(|v| v.as_str()) {
+                if let Some(sub) = self.bv_dep_of.get(id).cloned() {
+                    if let Some(re) = message.get("re").filter(|r| r.is_array()) {
+                        let v = bv_named_reply(message.get("ty").map_or_else(|| re.clone(), |t| bv_unwire_reply(re, t)), message.get("ty"));
+                        self.bv_dep_value(&sub, id, v);
+                        self.bv_republish(&sub);
+                    }
+                    return;
+                }
+            }
+        }
 ${receiveBody}
     }
 
@@ -3451,7 +3645,16 @@ ${heldSingletonArms}            _ => None,
         }
     }
 
+    // A read kept from the subscription's last evaluation is answered with what it holds; a
+    // read's first reply is held with its subscription.
     fn await_response(&mut self, target_id: &str) -> Value {
+        if let Some(v) = self.bv_kept.remove(target_id) { return v; }
+        let v = self.await_response_raw(target_id);
+        if let Some(sub) = self.bv_dep_of.get(target_id).cloned() { self.bv_dep_value(&sub, target_id, v.clone()); }
+        v
+    }
+
+    fn await_response_raw(&mut self, target_id: &str) -> Value {
         let want = self.sent_from.remove(&self.bv_sent_key(target_id));
         loop {
             let mut buf = String::new();

@@ -2319,13 +2319,28 @@ bv_outer_call_(Msg, Silent) ->
         Self_ when Self_ =:= self() -> bv_outer_send_(Msg, Silent);
         Outer_ ->
             Id_ = integer_to_binary(bv_next_seq_()),
-            Outer_ ! {bv_outer_post, self(), Msg#{<<"id">> => Id_}, Silent},
-            case Silent of true -> null; false -> bv_response_(bv_await_line_from_(Id_)) end
+            %% A read made answering a subscription goes out as a $sub (bv_sub_read_).
+            case bv_sub_read_(Msg#{<<"id">> => Id_}) of
+                kept -> {kept, Kept_} = erase({bv_kept_, Id_}), Kept_;
+                Msg2_ ->
+                    Outer_ ! {bv_outer_post, self(), Msg2_, Silent},
+                    case Silent of
+                        true -> null;
+                        false -> R_ = bv_response_(bv_await_line_from_(Id_)), bv_dep_got_(Id_, R_), R_
+                    end
+            end
     end.
 %% The message is out before we ask for the next line, which says we're idle.
 bv_outer_post_(Pid, Msg, Silent) ->
     Out_ = bv_wire_out_(bv_lift_(Pid, Msg)),
     io:put_chars([json_encode(Out_), $\n]),
+    %% A class's $sub: each later reply is the class's (bv_notify), until its $unsub.
+    case {maps:get(<<"op">>, Out_, null), Silent} of
+        {[_, <<"$sub">>], false} -> put({pending_subscribe, maps:get(<<"id">>, Out_)}, fun(Re_) -> Pid ! {bv_notify, maps:get(<<"id">>, Out_), Re_} end);
+        {<<"$sub">>, false} -> put({pending_subscribe, maps:get(<<"id">>, Out_)}, fun(Re_) -> Pid ! {bv_notify, maps:get(<<"id">>, Out_), Re_} end);
+        {<<"$unsub">>, _} -> erase({pending_subscribe, maps:get(<<"id">>, Out_)});
+        _ -> ok
+    end,
     case Silent of
         true -> ok;
         false -> bv_add_line_waiter_(Pid, maps:get(<<"from">>, Out_, undefined), maps:get(<<"id">>, Out_))
@@ -2361,7 +2376,7 @@ bv_holes_(V) -> V.
 bv_outer_send_(Msg, Silent) ->
     Seq_ = bv_next_seq_(),
     Id_ = integer_to_binary(Seq_),
-    io:put_chars([json_encode(bv_reply_from_(bv_wire_out_(Msg#{<<"id">> => Id_}))), $\n]),
+    bv_put_request_(bv_wire_out_(Msg#{<<"id">> => Id_})),
     case Silent of true -> null; false -> await_response_(Id_) end.
 %% The reply to a message this actor sent on the wire: {re, Message}, {ex, Message}
 %% or eof. Anything else that comes meanwhile is handled as it comes.
@@ -2740,7 +2755,178 @@ bv_named_reply_([M_], Ty) when is_map(M_) ->
 bv_named_reply_(Re, _Ty) -> Re.
 
 %% A reply whose re isn't a list is malformed.
-await_response_(Id) -> bv_response_(bv_await_line_(Id)).
+%% A read kept from the subscription's last evaluation is answered with what it holds.
+await_response_(Id) ->
+    case erase({bv_kept_, Id}) of
+        {kept, Kept_} -> Kept_;
+        undefined ->
+            R_ = bv_response_(bv_await_line_(Id)),
+            bv_dep_got_(Id, R_),
+            R_
+    end.
+
+%% Reactive reads (notes/reactive-reads-2026-12-04.md). While a function is evaluated to
+%% answer a $sub (bv_ans_ names the subscription: its target, id and subscriber), a read it
+%% sends goes out as a $sub to what it reads (to and the op's name), with its args. Its first
+%% reply is the read's value, held with the subscription; each later one evaluates the
+%% subscription again (pending_subscribe). A read the last evaluation made is kept: nothing
+%% is sent, and its value is what it holds. A write (!), a silent call (.) and an intrinsic
+%% other than $get are sent as they are.
+bv_put_request_(M) ->
+    case bv_sub_read_(M) of
+        kept -> ok;
+        M2_ -> io:put_chars([json_encode(bv_reply_from_(M2_)), $\n])
+    end.
+bv_sub_read_(M) ->
+    case get(bv_ans_) of
+        undefined -> M;
+        Sub_ ->
+            %% One made after its subscriber left is plain: nothing is opened that would need ending.
+            case bv_sub_live_(Sub_) andalso bv_read_sub_to_(M) of
+                false -> M;
+                plain -> M;
+                {SubTo_, Args_} ->
+                    Id_ = maps:get(<<"id">>, M),
+                    Key_ = {SubTo_, Args_},
+                    put({bv_seen_, Sub_}, [Key_ | bv_dict_list_({bv_seen_, Sub_})]),
+                    case lists:keyfind(Key_, 1, bv_dict_list_({bv_deps_, Sub_})) of
+                        {_, _, _, _, {value, V_}} -> put({bv_kept_, Id_}, {kept, V_}), kept;
+                        {_, _, _, _, _} -> M;
+                        false ->
+                            put({bv_deps_, Sub_}, bv_dict_list_({bv_deps_, Sub_}) ++ [{Key_, Id_, SubTo_, maps:get(<<"from">>, M, undefined), none}]),
+                            put({bv_dep_of_, Id_}, Sub_),
+                            put({pending_subscribe, Id_}, fun(Re_) -> bv_dep_published_(Sub_, Id_, Re_) end),
+                            M#{<<"op">> => case Args_ of null -> <<"$sub">>; _ -> [Args_, <<"$sub">>] end, <<"to">> => SubTo_}
+                    end
+            end
+    end.
+bv_read_sub_to_(#{<<"op">> := Op, <<"to">> := To}) when is_binary(To), To =/= <<>> ->
+    {Name_, Args_} = case Op of
+        N_ when is_binary(N_) -> {N_, null};
+        [A_, N_] when is_binary(N_) -> {N_, A_};
+        _ -> {null, null}
+    end,
+    case {Name_, To} of
+        {null, _} -> plain;
+        {_, <<":", _/binary>>} -> plain;
+        {<<"$get">>, _} -> {To, Args_};
+        {<<"$", _/binary>>, _} -> plain;
+        _ ->
+            case binary:last(Name_) of
+                $! -> plain;
+                $. -> plain;
+                _ -> {<<To/binary, ":", Name_/binary>>, Args_}
+            end
+    end;
+bv_read_sub_to_(_) -> plain.
+bv_dep_got_(Id, R) ->
+    case get({bv_dep_of_, Id}) of
+        undefined -> ok;
+        Sub_ -> bv_dep_value_(Sub_, Id, R)
+    end.
+bv_dep_value_(Sub_, Id, V) ->
+    put({bv_deps_, Sub_}, [case D_ of {K_, Id, T_, F_, _} -> {K_, Id, T_, F_, {value, V}}; _ -> D_ end || D_ <- bv_dict_list_({bv_deps_, Sub_})]).
+%% A dependency published: its value is held, and the subscription evaluated again.
+bv_dep_published_(Sub_, Id, Re) ->
+    bv_dep_value_(Sub_, Id, bv_response_({re, #{<<"id">> => Id, <<"re">> => Re}})),
+    bv_republish_(Sub_, undefined).
+%% A subscription's evaluation: one at a time. One asked for while another runs is run
+%% once more when it ends. Its dependencies are compared with the last evaluation's when it
+%% ends: those it didn't read again are given back, to be ended once its reply is out. A
+%% subscription ended while it ran publishes nothing, and gives back all it holds.
+bv_eval_sub_(Sub_, Fun_) ->
+    put({bv_running_, Sub_}, true),
+    put({bv_seen_, Sub_}, []),
+    Saved_ = get(bv_ans_),
+    put(bv_ans_, Sub_),
+    Res_ = try Fun_() after bv_restore_(bv_ans_, Saved_), erase({bv_running_, Sub_}) end,
+    Live_ = bv_sub_live_(Sub_),
+    Seen_ = bv_dict_list_({bv_seen_, Sub_}),
+    erase({bv_seen_, Sub_}),
+    {Keep_, Gone_} = lists:partition(fun({K_, _, _, _, _}) -> Live_ andalso lists:member(K_, Seen_) end, bv_dict_list_({bv_deps_, Sub_})),
+    put({bv_deps_, Sub_}, Keep_),
+    case Live_ of
+        true -> {Res_, Gone_};
+        false -> erase({bv_again_, Sub_}), erase({bv_sub_disp_, Sub_}), {ended, Gone_}
+    end.
+bv_sub_live_({Target_, Id_, From_}) ->
+    lists:any(fun({I_, F_, _, _}) -> I_ =:= Id_ andalso F_ =:= From_; (_) -> false end, bv_dict_list_({cell_subs, Target_})).
+%% A subscription evaluated again, for its subscriber, and its value published. \`Disp\`
+%% answers it when it wasn't registered with one of its own.
+bv_republish_({Target_, SId_, SFrom_} = Sub_, Disp) ->
+    case get({bv_running_, Sub_}) of
+        true -> put({bv_again_, Sub_}, true);
+        _ ->
+            case [R_ || {I_, F_, _, _} = R_ <- bv_dict_list_({cell_subs, Target_}), I_ =:= SId_, F_ =:= SFrom_] of
+                [{_, _, Args_, Ty_} | _] ->
+                    Disp_ = case get({bv_sub_disp_, Sub_}) of undefined -> Disp; D_ -> D_ end,
+                    Op_ = case Args_ of null -> Target_; _ -> [Args_, Target_] end,
+                    Msg_ = case Ty_ of null -> #{<<"id">> => SId_, <<"op">> => Op_}; _ -> #{<<"id">> => SId_, <<"op">> => Op_, <<"ty">> => Ty_} end,
+                    {Res_, Gone_} = bv_eval_sub_(Sub_, fun() -> Disp_(Target_, Msg_, Args_, SId_, <<"__parent">>) end),
+                    case Res_ of
+                        {ok, Re_, Ty2_} -> bv_publish_(SId_, SFrom_, Re_, Ty2_);
+                        _ -> ok
+                    end,
+                    bv_end_deps_(Gone_),
+                    case erase({bv_again_, Sub_}) of true -> bv_republish_(Sub_, Disp); _ -> ok end;
+                _ -> ok
+            end
+    end.
+%% A subscription's value, to its subscriber: in process, or on the wire from the address
+%% it subscribed to.
+bv_publish_(SId_, SFrom_, Re_, Ty_) ->
+    case SFrom_ of
+        <<"__parent">> ->
+            case get({pending_subscribe, SId_}) of F_ when is_function(F_) -> F_(Re_); _ -> ok end;
+        P_ when is_pid(P_) -> P_ ! {bv_notify, SId_, Re_};
+        _ ->
+            {W_, WTy_} = bv_wrap_reply_(Re_, case Ty_ of undefined -> null; _ -> Ty_ end),
+            {To_, At_} = case SFrom_ of {wire, WT_, WA_} -> {WT_, WA_}; _ -> {SFrom_, null} end,
+            R0_ = #{<<"id">> => SId_, <<"re">> => W_, <<"to">> => To_},
+            R1_ = case At_ of null -> R0_; _ -> R0_#{<<"from">> => At_} end,
+            R2_ = case WTy_ of null -> R1_; _ -> R1_#{<<"ty">> => WTy_} end,
+            io:put_chars([json_encode(bv_reply_from_(R2_)), $\n])
+    end.
+%% A subscription's first answer. A publish asked for while it ran gives the latest.
+bv_first_answer_(Sub_, Fun) ->
+    {Res_, Gone_} = bv_eval_sub_(Sub_, Fun),
+    bv_end_deps_(Gone_),
+    case {erase({bv_again_, Sub_}), Res_} of
+        {true, _} -> bv_first_answer_(Sub_, Fun);
+        {_, ended} -> {ok, null, null};
+        _ -> Res_
+    end.
+%% A subscription ended: what it holds is ended too, unless an evaluation of it is running,
+%% which ends it when it's done.
+bv_sub_ended_(Sub_) ->
+    case get({bv_running_, Sub_}) of
+        true -> ok;
+        _ ->
+            bv_end_deps_(bv_dict_list_({bv_deps_, Sub_})),
+            erase({bv_deps_, Sub_}),
+            erase({bv_sub_disp_, Sub_}),
+            ok
+    end.
+bv_end_deps_(Deps) -> lists:foreach(fun bv_unsub_dep_/1, Deps).
+bv_unsub_dep_({_, DId_, SubTo_, From_, _}) ->
+    erase({pending_subscribe, DId_}),
+    erase({bv_dep_of_, DId_}),
+    M0_ = #{<<"id">> => DId_, <<"op">> => <<"$unsub">>, <<"to">> => SubTo_},
+    M_ = case From_ of undefined -> M0_; _ -> M0_#{<<"from">> => From_} end,
+    %% A class's goes out through the actor that sent its $sub.
+    case bv_outer_() of
+        Self_ when Self_ =:= self() -> io:put_chars([json_encode(M_), $\n]);
+        Outer_ -> Outer_ ! {bv_outer_post, self(), M_, true}
+    end.
+%% An incoming request is answered for itself, not as part of an evaluation it arrived in.
+bv_outside_ans_(Fun) ->
+    case erase(bv_ans_) of
+        undefined -> Fun();
+        Saved_ -> try Fun() after put(bv_ans_, Saved_) end
+    end.
+bv_dict_list_(K) -> case get(K) of undefined -> []; L_ -> L_ end.
+bv_restore_(K, undefined) -> erase(K);
+bv_restore_(K, V) -> put(K, V).
 bv_response_(Line) ->
     case Line of
         {re, Message} ->

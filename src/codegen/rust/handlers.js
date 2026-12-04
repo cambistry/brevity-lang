@@ -1005,6 +1005,12 @@ ${m[2]}
   arms.push('            _ => { if bv_from_wire_caller(from) { self.wire_unhandled = true; } }');
 
   return `
+    // The class, and the instance answering, that hold a subscription to us (BvSubKey).
+    #[allow(dead_code)]
+    fn bv_${name}_owner(&self) -> String {
+        match self.current_${name}_instance { Some(i) => format!("${name}/{}", i), None => "${name}".to_string() }
+    }
+
     fn child_${name}_dispatch(&mut self, op: &str, payload: &Value, id: &str, from: &str) -> Value {
         // The request's from, as a function's \`(:from)\` reads it: as it arrived, or for
         // a call within us (\`__self\`, \`__parent\`) the calling scope.
@@ -1095,8 +1101,26 @@ ${m[2]}
                 "ty": sub_ty,
             }));
             self.state.insert(subs_key, Value::Array(subs));
+            // What it answers is evaluated as the subscription's: its reads go out as \`$sub\`s.
             let rewritten = target.to_string();
-            return self.child_${name}_dispatch(&rewritten, payload, id, from);
+            let key: BvSubKey = (self.bv_${name}_owner(), rewritten.clone(), id.to_string(), from.to_string());
+            let (re, ty, _) = self.bv_first_answer(&key, |s: &mut Self| { let v = s.child_${name}_dispatch(&rewritten, payload, id, from); (Some(v), s.wire_tag.take(), true) });
+            if let Some(t) = ty { self.wire_tag = Some(t); }
+            return re.unwrap_or(Value::Null);
+        }
+        // A subscription of ours evaluated again, and its value published (bv_republish).
+        if let Some(target) = op.strip_prefix("$bvrepublish ").filter(|_| from == "__bv_republish") {
+            let key: BvSubKey = (self.bv_${name}_owner(), target.to_string(), payload.get(0).and_then(|v| v.as_str()).unwrap_or("").to_string(), payload.get(1).and_then(|v| v.as_str()).unwrap_or("").to_string());
+            loop {
+                let Some((args, _)) = self.bv_sub_entry(&key) else { break };
+                // Answered for its subscriber, as its first answer was.
+                let (t, sid, sfrom) = (key.1.clone(), key.2.clone(), key.3.clone());
+                let (res, gone) = self.bv_eval_sub(&key, &mut |s: &mut Self| { let v = s.child_${name}_dispatch(&t, &args, &sid, &sfrom); (Some(v), s.wire_tag.take(), true) });
+                if let (Some(re), ty, _) = res { self.bv_publish(&key.2, &key.3, re, ty); }
+                self.bv_end_deps(gone);
+                if !self.bv_subs.get_mut(&key).map(|st| std::mem::take(&mut st.again)).unwrap_or(false) { break; }
+            }
+            return Value::Null;
         }
         // \`$unsub\` names its subscription by its id, its \`to\` and its sender, and
         // carries nothing else. The subscription is dropped and nothing is said back; one
@@ -1107,7 +1131,12 @@ ${m[2]}
             let plain = !matches!(self.wire_msg.get("op"), Some(Value::Array(_))) && self.wire_msg.get("ty").is_none();
             let at = if plain { subs.iter().position(|s| s.get("id").and_then(|v| v.as_str()) == Some(id) && s.get("from").and_then(|v| v.as_str()) == Some(from)) } else { None };
             match at {
-                Some(i) => { subs.remove(i); self.state.insert(subs_key, Value::Array(subs)); }
+                Some(i) => {
+                    subs.remove(i);
+                    self.state.insert(subs_key, Value::Array(subs));
+                    let key: BvSubKey = (self.bv_${name}_owner(), target.to_string(), id.to_string(), from.to_string());
+                    self.bv_sub_ended(&key);
+                }
                 None => { self.wire_unhandled = true; }
             }
             return Value::Null;
@@ -1219,7 +1248,12 @@ ${lines.join('\n')}
 
 function genRustChildMethods(allActors) {
   const childActors = allActors.filter(a => a.name && G.ctx.actorInfo.has(a.name));
-  if (childActors.length === 0) return '';
+  // No classes: a subscription is always the file actor's (bv_republish), never a class's.
+  if (childActors.length === 0) return `
+    #[allow(dead_code)]
+    fn child_dispatch(&mut self, _child_name: &str, _op_name: &str, _payload: &Value, _id: &str, _from: &str) -> Value {
+        unreachable!("no class")
+    }`;
   const savedStateVarNames = G.ctx.stateVarNames;
   const savedDecls = G.ctx.stateVarDecls;
   const savedRemoteInstanceVars = G.ctx.remoteInstanceVars;

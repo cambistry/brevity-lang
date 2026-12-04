@@ -3467,71 +3467,34 @@ function makesCall(n) {
 function pushRustFnReplay(fnSourceName, I, lines, keyGuard = null) {
   const childPrefix = G.ctx.childStatePrefix;
   const inChild = !!childPrefix;
-  const dispatchCall = inChild
-    ? `self.child_${childPrefix}_dispatch(_fn_op, &_fn_payload, &_fn_sub_id, "__parent")`
-    : `{ let (r, _, _) = self.handle_op(_fn_op, &_fn_msg, &_fn_payload, "__parent", &_fn_sub_id); r.unwrap_or(Value::Null) }`;
   const subsKeyFor = (fnFull) => inChild
     ? `format!("${childPrefix}_cell_subs_{}", "${fnFull}")`
     : null;
   {
     // Subscribers are keyed by the function's wire name, its op.
     const fnFullName = wireLabel(fnSourceName);
-    const selector = fnFullName;
     if (inChild) {
-      // Child subs are stored as JSON array of {id, from, args, ty}.
+      // Child subs are stored as JSON array of {id, from, args, ty}. Each is evaluated
+      // again as its subscription, and told (bv_republish).
       lines.push(`${I}{`);
       lines.push(`${I}    let _fn_subs = self.state.get(&${subsKeyFor(fnFullName)}).and_then(|v| v.as_array().cloned()).unwrap_or_default();`);
       lines.push(`${I}    for _sub in _fn_subs {`);
       lines.push(`${I}        let _fn_sub_id = _sub.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();`);
       lines.push(`${I}        let _fn_sub_from = _sub.get("from").and_then(|v| v.as_str()).unwrap_or("").to_string();`);
-      lines.push(`${I}        let _fn_sub_args = _sub.get("args").cloned().unwrap_or(Value::Null);`);
-      lines.push(`${I}        let _fn_op = "${selector}";`);
-      if (keyGuard) lines.push(`${I}        if _fn_sub_args.get(0).and_then(|v| v.as_str()) != Some((${keyGuard}).as_str()) { continue; }`);
-      lines.push(`${I}        let _fn_payload = _fn_sub_args.clone();`);
-      lines.push(`${I}        let _fn_re = ${dispatchCall};`);
-      lines.push(`${I}        if _fn_sub_from == "__parent" {`);
-      lines.push(`${I}            if let Some(slot_val) = self.sub_slots.get(&format!("{}", _fn_sub_id)).cloned() {`);
-      lines.push(`${I}                let slot = slot_val.as_i64().unwrap_or(-1);`);
-      lines.push(`${I}                self.dispatch_sub(slot, &_fn_re);`);
-      lines.push(`${I}            }`);
-      lines.push(`${I}        } else {`);
-      lines.push(`${I}            let mut _fn_resp = Map::new();`);
-      lines.push(`${I}            _fn_resp.insert("id".to_string(), json!(_fn_sub_id));`);
-      lines.push(`${I}            _fn_resp.insert("re".to_string(), bv_wrap_reply(_fn_re, None).0);`);
-      lines.push(`${I}            _fn_resp.insert("to".to_string(), json!(_fn_sub_from));`);
-      lines.push(`${I}            let _ = self.binding.send(Value::Object(_fn_resp));`);
-      lines.push(`${I}        }`);
+      if (keyGuard) lines.push(`${I}        if _sub.get("args").and_then(|a| a.get(0)).and_then(|v| v.as_str()) != Some((${keyGuard}).as_str()) { continue; }`);
+      lines.push(`${I}        let _owner = self.bv_${childPrefix}_owner();`);
+      lines.push(`${I}        self.bv_republish(&(_owner, ${JSON.stringify(fnFullName)}.to_string(), _fn_sub_id, _fn_sub_from));`);
       lines.push(`${I}    }`);
       lines.push(`${I}}`);
     } else {
-      // Main actor subs are stored in cell_subs as (id, from, args, ty).
+      // Main actor subs are stored in cell_subs as (id, from, args, ty). Each is evaluated
+      // again as its subscription, and told (bv_republish).
       lines.push(`${I}{`);
       lines.push(`${I}    let _fn_subs = self.cell_subs.get(${JSON.stringify(fnFullName)}).cloned().unwrap_or_default();`);
-      lines.push(`${I}    for (_fn_sub_id, _fn_sub_from, _fn_sub_args, _fn_sub_ty) in _fn_subs {`);
-      lines.push(`${I}        let _fn_op = "${selector}";`);
+      lines.push(`${I}    for (_fn_sub_id, _fn_sub_from, _fn_sub_args, _) in _fn_subs {`);
       if (keyGuard) lines.push(`${I}        if _fn_sub_args.get(0).and_then(|v| v.as_str()) != Some((${keyGuard}).as_str()) { continue; }`);
-      lines.push(`${I}        let _fn_payload = _fn_sub_args.clone();`);
-      lines.push(`${I}        let mut _fn_msg = Map::new();`);
-      lines.push(`${I}        _fn_msg.insert("id".to_string(), json!(_fn_sub_id.clone()));`);
-      lines.push(`${I}        _fn_msg.insert("op".to_string(), json!(_fn_op));`);
-      lines.push(`${I}        if !_fn_sub_ty.is_null() { _fn_msg.insert("ty".to_string(), _fn_sub_ty.clone()); }`);
-      lines.push(`${I}        let _fn_msg_v = Value::Object(_fn_msg);`);
-      lines.push(`${I}        let (_fn_re_opt, _fn_ty_opt, _) = self.handle_op(_fn_op, &_fn_msg_v, &_fn_payload, "__parent", &_fn_sub_id);`);
-      lines.push(`${I}        let _fn_re = _fn_re_opt.unwrap_or(Value::Null);`);
-      lines.push(`${I}        if _fn_sub_from == "__parent" {`);
-      lines.push(`${I}            if let Some(slot_val) = self.sub_slots.get(&format!("{}", _fn_sub_id)).cloned() {`);
-      lines.push(`${I}                let slot = slot_val.as_i64().unwrap_or(-1);`);
-      lines.push(`${I}                self.dispatch_sub(slot, &_fn_re);`);
-      lines.push(`${I}            }`);
-      lines.push(`${I}        } else {`);
-      lines.push(`${I}            let mut _fn_resp = Map::new();`);
-      lines.push(`${I}            _fn_resp.insert("id".to_string(), json!(_fn_sub_id));`);
-      lines.push(`${I}            let (_fn_re, _fn_ty_opt) = bv_wrap_reply(_fn_re, _fn_ty_opt);`);
-      lines.push(`${I}            _fn_resp.insert("re".to_string(), _fn_re);`);
-      lines.push(`${I}            if let Some(_b) = _fn_ty_opt { _fn_resp.insert("ty".to_string(), _b); }`);
-      lines.push(`${I}            _fn_resp.insert("to".to_string(), json!(_fn_sub_from));`);
-      lines.push(`${I}            let _ = self.binding.send(Value::Object(_fn_resp));`);
-      lines.push(`${I}        }`);
+      lines.push(`${I}        let _ = &_fn_sub_args;`);
+      lines.push(`${I}        self.bv_republish(&(String::new(), ${JSON.stringify(fnFullName)}.to_string(), _fn_sub_id, _fn_sub_from));`);
       lines.push(`${I}    }`);
       lines.push(`${I}}`);
     }
