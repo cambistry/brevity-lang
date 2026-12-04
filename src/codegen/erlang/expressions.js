@@ -1420,11 +1420,29 @@ function genErlLambdaVarCall(ctx, expr, typeEnv, sCtx) {
   if (hasSendScope(expr)) ctx.sendFrom = sendFromOf(expr);
   try { return scopedCall(ctx, expr, genErlLambdaVarCallBody(ctx, expr, typeEnv, sCtx)); } finally { ctx.sendFrom = saved; }
 }
+// A lambda bound to a name is sent its captures again with each send through the name, after
+// its args are made: a call of the same function made meanwhile puts its own values under the
+// same keys. A local is never bound again, so its value here is the one the lambda was made
+// with; a cell's is the one put as it was bound.
+function erlRestoreCaptures(ctx, name, typeEnv, sCtx) {
+  const h = ctx.lambdaHandlers.slice(ctx._lambdaStartIdx || 0).findLast(x => x.varName === name)
+    ?? ctx.lambdaHandlers.findLast(x => x.varName === name);
+  return (h?.captures || []).filter(c => !ctx.stateVarNames.has(c.name))
+    .map(c => `put('_cap_${c.lambdaName}_${c.name}', ${genExpr(ctx, { type: 'Identifier', name: c.name }, typeEnv, sCtx)}), `).join('');
+}
+
 function genErlLambdaVarCallBody(ctx, expr, typeEnv, sCtx) {
   const callee = genExpr(ctx, expr.callee, typeEnv, sCtx);
   const selfSendFn = ctx.selfSendPrefix ? `${ctx.selfSendPrefix}_self_send` : 'self_send';
+  const args = genErlLambdaVarArgs(ctx, expr, typeEnv, sCtx);
+  const puts = expr.callee?.type === 'Identifier' ? erlRestoreCaptures(ctx, expr.callee.name, typeEnv, sCtx) : '';
+  // Its args made first, then its captures put, then the send.
+  return puts ? `(fun(Args_) -> ${puts}${selfSendFn}(${callee}, Args_) end)(${args})` : `${selfSendFn}(${callee}, ${args})`;
+}
+// A send's args: its positional ones, then an Object of its named ones.
+function genErlLambdaVarArgs(ctx, expr, typeEnv, sCtx) {
   if (expr.args.length === 0) {
-    return `${selfSendFn}(${callee}, #{})`;
+    return '#{}';
   }
   const posArgs = expr.args.filter(a => a.type !== 'NamedArgsBag').map(a => {
     if (a.type === 'Function' && !erlLambdaUsesOuterRefs(ctx, a)) return erlGenLambdaArgLabel(ctx, a, typeEnv, sCtx);
@@ -1436,11 +1454,11 @@ function genErlLambdaVarCallBody(ctx, expr, typeEnv, sCtx) {
       `${erlString(k)} => ${genExprScalar(ctx, v, typeEnv, sCtx)}`,
     );
     if (posArgs.length > 0) {
-      return `${selfSendFn}(${callee}, [${posArgs.join(', ')}, #{${namedEntries.join(', ')}}])`;
+      return `[${posArgs.join(', ')}, #{${namedEntries.join(', ')}}]`;
     }
-    return `${selfSendFn}(${callee}, #{${namedEntries.join(', ')}})`;
+    return `#{${namedEntries.join(', ')}}`;
   }
-  return `${selfSendFn}(${callee}, [${posArgs.join(', ')}])`;
+  return `[${posArgs.join(', ')}]`;
 }
 
 // Runtime dispatch: if callee is a binary (lambda label), use self_send; otherwise direct call
@@ -1880,7 +1898,7 @@ function genOverExpr(ctx, expr, typeEnv, sCtx) {
     fn = `fun(Item_) -> ${erlEachCall(ctx, expr.fn, erlOp(expr.fn.name), 'Item_')} end`;
   } else if (expr.fn.type === 'FnRef' && ctx.lambdaVarNames.has(expr.fn.name)) {
     const varRef = genExpr(ctx, { type: 'Identifier', name: expr.fn.name }, typeEnv, sCtx);
-    fn = `fun(Item_) -> bv_object_one(${ctx.selfSendPrefix ? `${ctx.selfSendPrefix}_self_send` : 'self_send'}(${varRef}, [Item_])) end`;
+    fn = `fun(Item_) -> ${erlRestoreCaptures(ctx, expr.fn.name, typeEnv, sCtx)}bv_object_one(${ctx.selfSendPrefix ? `${ctx.selfSendPrefix}_self_send` : 'self_send'}(${varRef}, [Item_])) end`;
   } else if (expr.fn.type === 'FnRef') {
     fn = erlVarName(expr.fn.name);
   } else if (expr.fn.type === 'Function' && !erlLambdaUsesOuterRefs(ctx, expr.fn)) {
@@ -1899,7 +1917,7 @@ function genReduceExpr(ctx, expr, typeEnv, sCtx) {
     fn = `fun(Item_, Acc_) -> ${erlEachCall(ctx, expr.fn, erlOp(expr.fn.name), 'Acc_, Item_')} end`;
   } else if (expr.fn.type === 'FnRef' && ctx.lambdaVarNames.has(expr.fn.name)) {
     const varRef = genExpr(ctx, { type: 'Identifier', name: expr.fn.name }, typeEnv, sCtx);
-    fn = `fun(Item_, Acc_) -> bv_object_one(${ctx.selfSendPrefix ? `${ctx.selfSendPrefix}_self_send` : 'self_send'}(${varRef}, [Acc_, Item_])) end`;
+    fn = `fun(Item_, Acc_) -> ${erlRestoreCaptures(ctx, expr.fn.name, typeEnv, sCtx)}bv_object_one(${ctx.selfSendPrefix ? `${ctx.selfSendPrefix}_self_send` : 'self_send'}(${varRef}, [Acc_, Item_])) end`;
   } else if (expr.fn.type === 'FnRef') {
     fn = erlVarName(expr.fn.name);
   } else if (expr.fn.type === 'Function' && !erlLambdaUsesOuterRefs(ctx, expr.fn)) {
@@ -1925,7 +1943,7 @@ function genSortByExpr(ctx, expr, typeEnv, sCtx) {
   const args = expr.byKey ? ['X_'] : ['A_', 'B_'];
   let call;
   if (expr.fn.type === 'FnRef' && ctx.actorFnNames.has(expr.fn.name)) call = erlEachCall(ctx, expr.fn, erlOp(expr.fn.name), args.join(', '));
-  else if (expr.fn.type === 'FnRef' && ctx.lambdaVarNames.has(expr.fn.name)) call = `bv_object_one(${send}(${genExpr(ctx, { type: 'Identifier', name: expr.fn.name }, typeEnv, sCtx)}, [${args.join(', ')}]))`;
+  else if (expr.fn.type === 'FnRef' && ctx.lambdaVarNames.has(expr.fn.name)) call = `${erlRestoreCaptures(ctx, expr.fn.name, typeEnv, sCtx)}bv_object_one(${send}(${genExpr(ctx, { type: 'Identifier', name: expr.fn.name }, typeEnv, sCtx)}, [${args.join(', ')}]))`;
   else if (expr.fn.type === 'Function' && !erlLambdaUsesOuterRefs(ctx, expr.fn)) call = erlEachCall(ctx, expr.fn, erlGenLambdaArgLabel(ctx, expr.fn, typeEnv, sCtx), args.join(', '));
   else call = `(${genExpr(ctx, expr.fn, typeEnv, sCtx)})(${args.join(', ')})`;
   if (expr.byKey) return `[V_ || {_, V_} <- lists:keysort(1, [{(fun(X_) -> ${call} end)(X_), X_} || X_ <- ${list}])]`;

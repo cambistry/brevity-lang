@@ -544,3 +544,4 @@ the-bv-board-drags-a-card-with-the-mouse
 a-nullable-value-bound-to-a-non-null-type-is-unchecked
 the-bv-board-opens-a-landed-ticket-s-commit-on-github
 unsub-ends-a-subscription
+a-lambda-s-captures-are-shared-by-overlapping-calls

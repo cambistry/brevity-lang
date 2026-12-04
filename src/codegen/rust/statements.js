@@ -1913,49 +1913,40 @@ function genRustLiftedLambda(s, fnNode, typeEnv, I, lines) {
   // Find free variables (identifiers used but not defined as params or locals)
   const freeVars = [];
   const paramNames = new Set((fnNode.params || []).map(p => p.name));
-  // Collect variables assigned inside the lambda body — these are locals, not captures
-  const bodyLocals = new Set();
-  if (fnNode.body) for (const bs of fnNode.body) {
-    if (bs.type === 'TypedAssign' || bs.type === 'Assign') bodyLocals.add(bs.name);
-  }
-  const localScope = new Set([...paramNames, ...bodyLocals]);
-  function walkForIdents(expr, innerScope = localScope) {
-    if (!expr) return;
-    if (expr.type === 'Identifier' && !innerScope.has(expr.name)) freeVars.push(expr.name);
-    if (expr.type === 'BinaryExpr') { walkForIdents(expr.left, innerScope); walkForIdents(expr.right, innerScope); }
-    if (expr.type === 'FunctionCallExpr') {
-      if (expr.callee) walkForIdents(expr.callee, innerScope);
-      for (const a of (expr.args || [])) walkForIdents(a, innerScope);
+  // The names a body binds, at any depth but not inside a lambda in it: locals, not captures.
+  const bindsIn = (node, out = new Set()) => {
+    if (!node || typeof node !== 'object') return out;
+    if (Array.isArray(node)) { for (const n of node) bindsIn(n, out); return out; }
+    if (node.type === 'Function') return out;
+    if (['Assign', 'TypedAssign', 'RefDecl'].includes(node.type) && typeof node.name === 'string') out.add(node.name);
+    if (node.type === 'DestructureAssign' || node.type === 'ListDestructure') for (const it of node.pattern || node.names || []) if (typeof it?.name === 'string') out.add(it.name);
+    for (const [k, v] of Object.entries(node)) if (k !== 'loc') bindsIn(v, out);
+    return out;
+  };
+  const localScope = new Set([...paramNames, ...bindsIn(fnNode.body)]);
+  // Every name read that the body doesn't bind, in any expression or statement of it; a lambda
+  // inside it binds its own params and locals, and what it reads beyond them the outer captures.
+  function walkForIdents(node, innerScope = localScope) {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) { for (const n of node) walkForIdents(n, innerScope); return; }
+    if (node.type === 'Identifier') { if (!innerScope.has(node.name)) freeVars.push(node.name); return; }
+    if (node.type === 'Function') {
+      const nestedScope = new Set([...innerScope, ...(node.params || []).map(p => p.name), ...bindsIn(node.body)]);
+      walkForIdents(node.body, nestedScope);
+      walkForIdents(node.expr, nestedScope);
+      return;
     }
-    // Nested Function: recurse into its body, with that function's
-    // params + body-locals added to scope. Free vars of the nested
-    // fn that aren't in the outer's local scope still bubble up so
-    // the outer lambda captures them for the nested lambda's use.
-    if (expr.type === 'Function') {
-      const nestedParams = new Set((expr.params || []).map(p => p.name));
-      const nestedLocals = new Set();
-      if (expr.body) for (const bs of expr.body) {
-        if (bs.type === 'TypedAssign' || bs.type === 'Assign') nestedLocals.add(bs.name);
-      }
-      const nestedScope = new Set([...innerScope, ...nestedParams, ...nestedLocals]);
-      if (expr.body) for (const bs of expr.body) {
-        if (bs.type === 'ImplicitReturn') walkForIdents(bs.expr, nestedScope);
-        if (bs.type === 'TypedAssign' || bs.type === 'Assign') walkForIdents(bs.value, nestedScope);
-        if (bs.expr) walkForIdents(bs.expr, nestedScope);
-      }
-      if (expr.expr) walkForIdents(expr.expr, nestedScope);
-    }
+    for (const [k, v] of Object.entries(node)) if (k !== 'loc') walkForIdents(v, innerScope);
   }
-  if (fnNode.body) for (const bs of fnNode.body) {
-    if (bs.type === 'ImplicitReturn') walkForIdents(bs.expr);
-    if (bs.type === 'TypedAssign' || bs.type === 'Assign') walkForIdents(bs.value);
-    if (bs.expr) walkForIdents(bs.expr);
-  }
-  if (fnNode.expr) walkForIdents(fnNode.expr);
+  walkForIdents(fnNode.body);
+  walkForIdents(fnNode.expr);
   // Deduplicate and filter out actor function names (those are self-sends, not captures)
   // An actor's own cells and constants are read where they are, not captured.
   // An imported function (\`use :ping = S\`) is reached as from the function around it.
-  const uniqueFreeVars = [...new Set(freeVars)].filter(v => !G.ctx.actorFnNames.has(v) && !G.ctx.stateVarNames.has(v) && !G.ctx.destructuredMembers?.has(v));
+  // Only a name the enclosing body binds is captured: a dependency, a class or a type is reached
+  // as it is.
+  const boundOutside = (v) => !!G.ctx.ssaScope?.has(v) || typeEnv.has(v);
+  const uniqueFreeVars = [...new Set(freeVars)].filter(v => boundOutside(v) && !G.ctx.actorFnNames.has(v) && !G.ctx.stateVarNames.has(v) && !G.ctx.destructuredMembers?.has(v));
   // Store captures in actor state — resolve through OUTER scope
   // before descending into the lambda body.
   for (const v of uniqueFreeVars) {

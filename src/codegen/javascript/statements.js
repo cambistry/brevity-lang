@@ -14,7 +14,7 @@ import {
   genListDestructureAssign, genPackedReturn, genTyBody, jsSlotTag, jsTyOf,
   collectFreeVars, wrapWithCapture, lambdaUsesOuterRefs,
   jsIdent, mintSsaName, mintSsaNameIn, ssaResolve, stateKey, genSendNew,
-  jsOne, genDestructureSource,
+  jsOne, genDestructureSource, snapshotCaptures,
 } from './expressions.js';
 
 // Escape a string for use inside a #<...> wire address.
@@ -358,6 +358,8 @@ export function genFunctionBodyCode(ctx, params, body, outerEnv = null, declared
             code += `\n  this.#${fieldName} = ${src};`;
           }
           ctx.lambdaHandlers.push({ name: lambdaName, varName: s.name, fn: s.value, captures: freeVars.map(v => ({ name: v, lambdaName })) });
+          const snap = snapshotCaptures(ctx, s.name, lambdaName, freeVars);
+          if (snap) code += `\n  ${snap}`;
           code += emitBinding(s.name, `"${wireLabel(lambdaName)}"`);
         }
       } else {
@@ -826,6 +828,8 @@ export function genTypedAssignStmt(ctx, s, emitBinding, outerEnv, indent, counte
         captureCode += `\n${indent}this.#${fieldName} = ${src};`;
       }
       ctx.lambdaHandlers.push({ name: lambdaName, varName: s.name, fn: s.value, captures: freeVars.map(v => ({ name: v, lambdaName })) });
+      const snap = snapshotCaptures(ctx, s.name, lambdaName, freeVars);
+      if (snap) captureCode += `\n${indent}${snap}`;
       // Empty Function() initializer: body is empty, no binding needed (will be populated by << / >>)
       if (s.value.params.length === 0 && (!s.value.body || s.value.body.length === 0) && !s.value.expr) {
         return captureCode + emitBinding(s.name, `"${wireLabel(lambdaName)}"`);
@@ -1150,6 +1154,8 @@ function genLiftedLambdaBind(ctx, s, emitBinding) {
     captureCode += `\n        this.#${fieldName} = ${src};`;
   }
   if (!existing) ctx.lambdaHandlers.push({ name: lambdaName, selector, varName: s.name, fn: s.value, captures: freeVars.map(v => ({ name: v, lambdaName })) });
+  const snap = snapshotCaptures(ctx, s.name, lambdaName, freeVars);
+  if (snap) captureCode += `\n        ${snap}`;
   return captureCode + emitBinding(s.name, JSON.stringify(lambdaValue(selector, s.value)));
 }
 

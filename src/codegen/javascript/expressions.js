@@ -411,6 +411,27 @@ export function genLambdaArgLabel(ctx, funcNode, { wire = false } = {}) {
   return JSON.stringify(labelValue);
 }
 
+// A lambda bound to a name keeps its captures as they were when it was made, beside the name;
+// each send through the name writes them back to the lambda's fields just before it goes, with
+// nothing awaited between that and the arm reading them. So a call of the same function made
+// meanwhile, which writes the fields with its own values, can't hand them to this one. The
+// snapshot is a local of the body that binds the name, found through its scope.
+const capsKey = (name) => `\0caps:${name}`;
+export function snapshotCaptures(ctx, name, lambdaName, freeVars) {
+  if (!freeVars.length || !ctx.ssaScope) return '';
+  const snap = `_caps${lambdaName}`;
+  const vals = freeVars.map(v => `${JSON.stringify(v)}: ${ctx.stateVarNames.has(v) ? `this.#${stateKey(v)}` : (ctx.ssaScope.get(v) || jsIdent(v))}`);
+  ctx.ssaScope.set(capsKey(name), { snap, lambdaName, freeVars });
+  return `const ${snap} = { ${vals.join(', ')} };`;
+}
+// The writes a send through \`name\` makes first, each followed by a comma; none when no
+// snapshot is in scope (a lambda passed in, or bound elsewhere).
+export function restoreCaptures(ctx, name) {
+  const held = ctx.ssaScope?.get(capsKey(name));
+  if (!held) return '';
+  return held.freeVars.map(v => `this.#_cap_${held.lambdaName}_${jsIdent(v)} = ${held.snap}[${JSON.stringify(v)}], `).join('');
+}
+
 // For over/reduce fn args: wrap lambda labels in self-send closures for _List.mapAsync/foldAsync
 // The function a List function calls (_List.mapAsync, foldAsync, sortByAsync): it takes its
 // values (an element, or the accumulator and an element) and gives one. A reply known to be
@@ -422,7 +443,7 @@ export function genLambdaAwareFnArg(ctx, fnExpr) {
     return `(async (...a) => ${shape?.pos === 1 && shape.named.length === 0 ? `(${reply})[0]` : `BvObject.one(BvObject.pack(${reply}), '_')`})`;
   };
   if (fnExpr.type === 'FnRef' && ctx.actorFnNames.has(fnExpr.name)) return send(`"${wireLabel(fnExpr.name)}"`, fnExpr.replyShape);
-  if (fnExpr.type === 'FnRef' && ctx.lambdaVarNames.has(fnExpr.name)) return send(ssaResolve(ctx, fnExpr.name), null);
+  if (fnExpr.type === 'FnRef' && ctx.lambdaVarNames.has(fnExpr.name)) return send(`(${restoreCaptures(ctx, fnExpr.name)}${ssaResolve(ctx, fnExpr.name)})`, null);
   if (fnExpr.type === 'Function' && !lambdaUsesOuterRefs(ctx, fnExpr)) {
     // Registered as a lambda handler, and sent to.
     const { alternatives, orSelf, opaque } = returnShapes(withTailReply(bodied(fnExpr)));
@@ -1103,7 +1124,9 @@ export function genExpr(ctx, expr) {
       const op = expr.args.length === 0
         ? calleeExpr
         : `[[${expr.args.map(genArgSS).join(', ')}], ${calleeExpr}]`;
-      return `(typeof ${calleeExpr} === 'string' ? BvObject.pack(await this.#selfSend(${op}, ${selfScope(ctx, expr)}, ${expr.args.at(-1)?.type === 'NamedArgsBag'})) : await (${calleeExpr})(${closurePayload}))`;
+      // Its captures written back after its args are made, as it goes (restoreCaptures).
+      const scope = `(${restoreCaptures(ctx, calleeName)}${selfScope(ctx, expr)})`;
+      return `(typeof ${calleeExpr} === 'string' ? BvObject.pack(await this.#selfSend(${op}, ${scope}, ${expr.args.at(-1)?.type === 'NamedArgsBag'})) : await (${calleeExpr})(${closurePayload}))`;
     }
     const hasRefArg = expr.args.some(a => a.type === 'RefArg') ||
       expr.args.some(a => a.type === 'NamedArgsBag' && Object.values(a.fields).some(v => v.type === 'RefArg'));
