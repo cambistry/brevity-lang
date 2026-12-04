@@ -26,3 +26,24 @@ Want:
 The Column's constructor header and its two cells declared on one line are sketches in the
 note: `parallel-assignment-declares-public-cells` is the second; write the first with the
 forms that exist.
+
+## Blocked
+
+Two questions for the user (2026-12-04), each changing what the board reads:
+
+1. **The filter** matches every card's slug and title (`matches` in `__main__.bv`). With windowed
+   Columns no titles outside the windows are held. (a) While a filter is set, each Column reads
+   every title of its list (a full read, only while filtering); (b) the filter matches slugs
+   only. Leaning (a).
+2. **The window's height.** Cards wrap (`heightsOf!`), and scrolling (`scrollTop`, `topOf`), the
+   cursor and `rowAtY!` use the heights of the cards above. Leaning: the view writes each Column
+   `height` = its body lines (a card is at least one line), measures only the cards it gets, and
+   keeps a column's top as a card index.
+
+Settled here, unless told otherwise: the `rejected` mark stays for the cards shown (a title reads
+the whole file already, so the body costs no extra read); a Column's rows carry what a card
+shows (title, created, commit, rejected) from that one read; the peek and the print read once.
+
+Done: nothing; worktree `.worktrees/the-bv-board-s-columns-watch-only-the-tickets-they-show`
+made from main at 66c26e74. Next: the answers into this ticket, then Column in
+`kanban/bv/model/board.bv` as `notes/reactive-reads-2026-12-04.md` "The case, written" has it.
