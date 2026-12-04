@@ -1,5 +1,6 @@
 ---
 created: 2026-12-04
+commit: https://github.com/cambistry/brevity-lang/commit/399e252bb1bf30b9c235b25ee5110e99e12f2056
 ---
 # Fix: a lambda's call to another actor sends its args, and gives its reply, wrong
 
