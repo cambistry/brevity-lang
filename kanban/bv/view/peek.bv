@@ -31,19 +31,25 @@ bodyLines = (body Text) -> {
   heading *Integer = 0 - 1
   i *Integer = 0
   repeat while i < List.size(all) and heading < 0 {
-    heading <- if Text.starts_with(List.at(all, i), "# ") { i } else { heading }
+    l = List.at(all, i) as Text
+    heading <- if Text.starts_with(l, "# ") { i } else { heading }
     i <- i + 1
   }
   rest = if heading < 0 { all } else { List.concat(List.take(all, heading), List.from(all, heading + 1)) }
   first *Integer = 0
-  repeat while first < List.size(rest) and Text.trim(List.at(rest, first)) == "" {
+  repeat while first < List.size(rest) and blank(rest, first) {
     first <- first + 1
   }
   last *Integer = List.size(rest)
-  repeat while last > first and Text.trim(List.at(rest, last - 1)) == "" {
+  repeat while last > first and blank(rest, last - 1) {
     last <- last - 1
   }
   List.slice(rest, first, last)
+}
+\ Whether a line, one that's there, is blank.
+blank = (ls List[Text], i Integer) -> {
+  l = List.at(ls, i) as Text
+  Text.trim(l) == ""
 }
 
 ------------------------------------------------------------------------
@@ -61,7 +67,8 @@ a slug with no ticket.
   wrapped *List[Text] = []
   i *Integer = 0
   repeat while i < List.size(lines) {
-    wrapped <- List.concat(wrapped, wrap(Text.trim_end(List.at(lines, i)), width))
+    l = List.at(lines, i) as Text
+    wrapped <- List.concat(wrapped, wrap(Text.trim_end(l), width))
     i <- i + 1
   }
   out = if List.size(wrapped) == 0 { ["(no description)"] } else { wrapped }

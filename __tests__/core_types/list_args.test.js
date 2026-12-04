@@ -12,7 +12,7 @@ describe('a list arg from the wire', () => {
     @size = (xs List[Text]) -> List.size(xs)
     @echo = (xs List[Text]) -> xs
     @flat = (xss List[List[Integer]]) -> List.flatten(xss)
-    @innerSize = (xss List[List[Integer]]) -> List.size(List.first(xss))
+    @innerSize = (xss List[List[Integer]]) -> List.size(List.first(xss) ?? [])
   `;
 
   it('is a list to reduce over', async () => {

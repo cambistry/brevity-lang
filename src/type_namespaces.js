@@ -27,7 +27,9 @@ const dotForm = (n) => (n.args.length === 1
   ? { type: 'DotAccessExpr', object: n.args[0], property: n.method }
   : { type: 'DotCallExpr', object: n.args[0], method: n.method, args: n.args.slice(1).map(expr => ({ expr, positional: true })) });
 
-const replace = (n, next) => { for (const k of Object.keys(n)) if (k !== 'loc') delete n[k]; Object.assign(n, next); };
+// What it's asserted to be (`xs[0] as Integer`) stays with it.
+const KEPT = new Set(['loc', 'attestedAsEnc', 'attestedAs']);
+const replace = (n, next) => { for (const k of Object.keys(n)) if (!KEPT.has(k)) delete n[k]; Object.assign(n, next); };
 
 // The statement list that holds `stmt`.
 function findList(node, stmt) {

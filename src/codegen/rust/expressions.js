@@ -5,9 +5,9 @@ import { isSendOperand } from '../send_operands.js';
 import { isDependencyValue } from '../dep_address.js';
 import { addressToken, memberOp, wireLabel, actorAddress } from '../wire_labels.js';
 import { _opre_join as joinAddress, _opre_quote as quoteToken } from '../opre_tokens.js';
-import { inferType, bindLocalType } from '../../type_infer.js';
+import { inferType, bindLocalType, withoutNull } from '../../type_infer.js';
 import { publicLabel } from '../../singleton_classes.js';
-import { isFn, fnReply, members, isList, listElement } from '../../type_enc.js';
+import { isFn, fnReply, members, isUnion, isList, listElement } from '../../type_enc.js';
 import { typeText, classNameOf, envTypeOf, leadsWithList, declaredReturn, orAny, classOfNullable } from '../enc_names.js';
 import { argForParam } from '../../call_args.js';
 import { isLiteralDefault, orderParamsForDefaults } from '../../param_defaults.js';
@@ -524,12 +524,16 @@ function genRustExprBody(expr, typeEnv, eCtx) {
     // evaluated ahead into a temporary (`_precomputedValue`, src/codegen/rust/handlers.js).
     const callYieldsValue = (code) => RUST_ONE_END.test(code);
     const numOps = ['+', '-', '*', '/', '%', '>', '<', '>=', '<=', '==', '!='];
-    const lIsValue = expr.left.type === 'StateVar' || expr.left.type === 'RefRead'
+    // A local of a type with null (\`T?\`, a guard having narrowed it) is held as a Value, and
+    // its value is a T, except where it's compared with null.
+    const againstNull = expr.left.type === 'NullLiteral' || expr.right.type === 'NullLiteral';
+    const nullableLocal = (e) => !againstNull && e.type === 'Identifier' && !!typeEnv?.has(e.name) && isUnion(typeEnv.get(e.name));
+    const lIsValue = nullableLocal(expr.left) || expr.left.type === 'StateVar' || expr.left.type === 'RefRead'
       || (expr.left.type === 'Identifier' && G.ctx.stateVarNames.has(expr.left.name))
       || (expr.left.type === 'Identifier' && typeEnv && typeEnv.has(expr.left.name) && typeEnv.get(expr.left.name) === undefined)
       || expr.left.type === 'DotAccessExpr'
       || (expr.left.type === 'FunctionCallExpr' && (left.includes('_cfr = self.') || expr.left.outerFnCall || expr.left._precomputedValue || callYieldsValue(left)));
-    const rIsValue = expr.right.type === 'StateVar' || expr.right.type === 'RefRead'
+    const rIsValue = nullableLocal(expr.right) || expr.right.type === 'StateVar' || expr.right.type === 'RefRead'
       || (expr.right.type === 'Identifier' && G.ctx.stateVarNames.has(expr.right.name))
       || (expr.right.type === 'Identifier' && typeEnv && typeEnv.has(expr.right.name) && typeEnv.get(expr.right.name) === undefined)
       || expr.right.type === 'DotAccessExpr'
@@ -556,8 +560,9 @@ function genRustExprBody(expr, typeEnv, eCtx) {
     // own (a reply's Value, or arithmetic on them) takes the type the result is
     // assigned to (statements.js, expectType).
     const expected = (e, isValue) => ((isValue || e.expectedType) ? expr.expectedType : undefined);
-    const lType = inferTypeFieldType(expr.left) ?? inferType(expr.left, typeEnv) ?? expected(expr.left, lIsValue);
-    const rType = inferTypeFieldType(expr.right) ?? inferType(expr.right, typeEnv) ?? expected(expr.right, rIsValue);
+    const typeOfOperand = (t) => (t === undefined || againstNull ? t : withoutNull(t));
+    const lType = typeOfOperand(inferTypeFieldType(expr.left) ?? inferType(expr.left, typeEnv)) ?? expected(expr.left, lIsValue);
+    const rType = typeOfOperand(inferTypeFieldType(expr.right) ?? inferType(expr.right, typeEnv)) ?? expected(expr.right, rIsValue);
     // Float detection — must come before Decimal/Integer detection
     const lIsFloat = lType === 'Float' || expr.left.type === 'FloatLiteral';
     const rIsFloat = rType === 'Float' || expr.right.type === 'FloatLiteral';

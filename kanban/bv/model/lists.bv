@@ -22,7 +22,8 @@ type Lines(Text) {
     out *List[Text] = []
     i *Integer = 0
     repeat while i < List.size(lines) {
-      slug Text = Lines.slugOf(Text.trim(List.at(lines, i)))
+      line = List.at(lines, i) as Text
+      slug Text = Lines.slugOf(Text.trim(line))
       out <- if slug == "" { out } else { List.append(out, slug) }
       i <- i + 1
     }
@@ -73,7 +74,7 @@ load! = {
   ns = lists.names
   i *Integer = 0
   repeat while i < List.size(ns) {
-    status = List.at(ns, i)
+    status = List.at(ns, i) as Text
     l Lines | null = lists[status]
     keep!(status, l)
     i <- i + 1
@@ -89,7 +90,7 @@ keep! = (status Text, l Lines | null) -> {
   statuses *List[Text] = []
   i *Integer = 0
   repeat while i < List.size(kept) {
-    h Held = List.at(kept, i)
+    h = List.at(kept, i) as Held
     statuses <- List.append(statuses, h.status)
     i <- i + 1
   }
@@ -114,7 +115,7 @@ moves *List[Move] = []
 @replay! = {
   i *Integer = 0
   repeat while i < List.size(moves) {
-    m Move = List.at(moves, i)
+    m = List.at(moves, i) as Move
     if m.status == "" { unlist!(m.card) } else { near!(m.card, m.status, m.prev, m.next, m.row) }
     i <- i + 1
   }
@@ -172,7 +173,8 @@ unlist! = (card Text) -> {
   ns = lists.names
   i *Integer = 0
   repeat while i < List.size(ns) {
-    drop!(List.at(ns, i), card)
+    n = List.at(ns, i) as Text
+    drop!(n, card)
     i <- i + 1
   }
 }
@@ -196,7 +198,8 @@ put! = (card Text, status Text, at Integer) -> {
   others List[Text] = List.filter(ns) (n) -> { n != status }
   i *Integer = 0
   repeat while i < List.size(others) {
-    drop!(List.at(others, i), card)
+    n = List.at(others, i) as Text
+    drop!(n, card)
     i <- i + 1
   }
 }

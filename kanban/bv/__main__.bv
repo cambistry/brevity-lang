@@ -166,7 +166,8 @@ cardLines = (title Text, w Integer, mark Text, tail Text) -> {
   rows List[Text] = wrap("#{title}#{tail}", w - 2)
   first = fit("#{mark}#{List.first(rows)}", w)
   lines = if List.size(rows) > 1 { [first, fit("  #{List.join(List.from(rows, 1), " ")}", w)] } else { [first] }
-  whole = tail == "" or Text.ends_with(Text.trim_end(List.last(lines)), tail)
+  final = List.last(lines) as Text
+  whole = tail == "" or Text.ends_with(Text.trim_end(final), tail)
   own List[Text] = wrap(title, w - 2)
   room = w - 2 - Text.size(tail)
   rest = List.join(List.from(own, 1), " ")
@@ -181,7 +182,7 @@ A card by its slug: a claimed one with its tag, and this station's with
 ------------------------------------------------------------------------
 cardOf = (slug Text, w Integer) -> {
   i = List.index_of(claimSlugs, slug)
-  tail = if i < 0 { "" } else { List.at(claimTags, i) }
+  tail = if i < 0 { "" } else { List.at(claimTags, i) as Text }
   own = i >= 0 and List.at(claimOwn, i)
   mark = if own { "* " } else { "- " }
   title = titleOf(slug)
@@ -199,9 +200,9 @@ claimStyled = (slug Text, ls List[Text]) -> {
     bold = if List.at(claimOwn, i) { "\u{1b}[1m" } else { "" }
     dim = if List.at(claimStale, i) { "\u{1b}[2m" } else { "" }
     cs = "#{bold}#{dim}"
-    handle = List.at(claimHandles, i)
-    colour Integer = List.at(claimColours, i)
-    l = List.last(ls)
+    handle = List.at(claimHandles, i) as Text
+    colour = List.at(claimColours, i) as Integer
+    l = List.last(ls) as Text
     at = Text.index_of(l, " [#{handle}]")
     after = at + 3 + Text.size(handle)
     tagged = if at < 0 { "#{cs}#{l}\u{1b}[0m" } else { "#{cs}#{Text.take(l, at + 1)}\u{1b}[0m\u{1b}[2m[\u{1b}[0m#{cs}\u{1b}[38;5;#{colour}m#{handle}\u{1b}[0m\u{1b}[2m]\u{1b}[0m#{cs}#{Text.from(l, after)}\u{1b}[0m" }
@@ -214,18 +215,19 @@ A ticket's title; a slug with no ticket says so.
 ------------------------------------------------------------------------
 titleOf = (slug Text) -> {
   i = List.index_of(slugs, slug)
-  if i < 0 { "#{slug}  (not found here: no ticket file in this checkout)" } else { List.at(titles, i) }
+  if i < 0 { "#{slug}  (not found here: no ticket file in this checkout)" } else { List.at(titles, i) as Text }
 }
 createdOf = (slug Text) -> {
   i = List.index_of(slugs, slug)
-  if i < 0 { "" } else { List.at(createds, i) }
+  if i < 0 { "" } else { List.at(createds, i) as Text }
 }
 
 sum = (xs List[Integer]) -> {
   total *Integer = 0
   i *Integer = 0
   repeat while i < List.size(xs) {
-    total <- total + List.at(xs, i)
+    x = List.at(xs, i) as Integer
+    total <- total + x
     i <- i + 1
   }
   total
@@ -273,7 +275,7 @@ A column's cards, by its place: all of them, and those the board shows.
 allAt = (i Integer) -> {
   \ A column the board no longer has (it changed under the cursor) has no cards.
   if i < 0 or i >= List.size(board) { return [] }
-  c = List.at(board, i)
+  c = List.at(board, i) as Board::Column
   cs List[Text] = c.cards
   cs
 }
@@ -283,7 +285,7 @@ cardsAt = (i Integer) -> {
   shown *List[Text] = []
   k *Integer = 0
   repeat while k < List.size(all) {
-    s = List.at(all, k)
+    s = List.at(all, k) as Text
     hit = matches(s)
     shown <- if hit { List.append(shown, s) } else { shown }
     k <- k + 1
@@ -292,13 +294,13 @@ cardsAt = (i Integer) -> {
 }
 slugAt = (i Integer) -> {
   if i < 0 or i >= List.size(board) { return "" }
-  c = List.at(board, i)
+  c = List.at(board, i) as Board::Column
   s Text = c.slug
   s
 }
 nameAt = (i Integer) -> {
   if i < 0 or i >= List.size(board) { return "" }
-  c = List.at(board, i)
+  c = List.at(board, i) as Board::Column
   s Text = c.name
   s
 }
@@ -307,7 +309,7 @@ heightsOf! = (cards List[Text], cw Integer) -> {
   if cw != heightWidth or List.size(heightCards) >= 32 { forgetHeights! }
   heightWidth <- cw
   at = List.index_of(heightCards, cards)
-  if at >= 0 { return List.at(heightLists, at) }
+  if at >= 0 { return List.at(heightLists, at) as List[Integer] }
   hs List[Integer] = List.map(cards) (s Text) -> { List.size(cardOf(s, cw)) }
   heightCards <- List.append(heightCards, cards)
   heightLists <- List.append(heightLists, hs)
@@ -323,12 +325,12 @@ A column's remembered row, within its cards; and its first card shown.
 ------------------------------------------------------------------------
 rowOf = (slug Text, count Integer) -> {
   i = List.index_of(seen, slug)
-  r Integer = if i < 0 { 0 } else { List.at(rowsOf, i) }
+  r Integer = if i < 0 { 0 } else { List.at(rowsOf, i) as Integer }
   clamp(r, 0, Math.max(0, count - 1))
 }
 topOf = (slug Text) -> {
   i = List.index_of(seen, slug)
-  if i < 0 { 0 } else { List.at(topsOf, i) }
+  if i < 0 { 0 } else { List.at(topsOf, i) as Integer }
 }
 remember! = (slug Text, row Integer, top Integer) -> {
   i = List.index_of(seen, slug)
@@ -367,7 +369,7 @@ bodyOf = (cards List[Text], cw Integer, space Integer, top Integer, cursor Integ
   out *List[Text] = []
   k *Integer = top
   repeat while k < List.size(cards) and List.size(out) < space {
-    slug = List.at(cards, k)
+    slug = List.at(cards, k) as Text
     ls List[Text] = cardOf(slug, cw)
     plain List[Text] = claimStyled(slug, ls)
     style = if slug == grabbed { "\u{1b}[30;43m" } else if k == cursor { "\u{1b}[7m" } else { "" }
@@ -462,7 +464,7 @@ paintBoard! = {
   i *Integer = 0
   repeat while i < n and left + i < total {
     at = left + i
-    c = List.at(board, at)
+    c = List.at(board, at) as Board::Column
     slug = c.slug
     name = c.name
     cards List[Text] = cardsAt(at)
@@ -479,7 +481,7 @@ paintBoard! = {
     header <- if i == 0 { title } else { "#{header}   #{title}" }
     rule <- if i == 0 { Text.repeat("─", cw) } else { "#{rule}   #{Text.repeat("─", cw)}" }
     body <- if i == 0 { lines } else { beside(body, lines) }
-    chosen <- if at == col and count > 0 { List.at(cards, row) } else { chosen }
+    chosen <- if at == col and count > 0 { List.at(cards, row) as Text } else { chosen }
     i <- i + 1
   }
   under = if chosen == "" { "" } else { "#{titleOf(chosen)}  (#{chosen})" }
@@ -600,11 +602,15 @@ rowAtLine = (heights List[Integer], top Integer, y Integer) -> {
   count = List.size(heights)
   k *Integer = top
   line *Integer = 0
-  repeat while k < count - 1 and y >= line + List.at(heights, k) {
-    line <- line + List.at(heights, k)
+  repeat while k < count - 1 and y >= line + heightAt(heights, k) {
+    line <- line + heightAt(heights, k)
     k <- k + 1
   }
   if count == 0 { 0 } else { k }
+}
+heightAt = (heights List[Integer], k Integer) -> {
+  h = List.at(heights, k) as Integer
+  h
 }
 
 ------------------------------------------------------------------------
@@ -679,8 +685,8 @@ recarry! = {
   here Text = slugAt(col)
   all List[Text] = allAt(col)
   at = List.index_of(all, card)
-  prev = if at > 0 { List.at(all, at - 1) } else { "" }
-  next = if at >= 0 and at + 1 < List.size(all) { List.at(all, at + 1) } else { "" }
+  prev = if at > 0 { List.at(all, at - 1) as Text } else { "" }
+  next = if at >= 0 and at + 1 < List.size(all) { List.at(all, at + 1) as Text } else { "" }
   refresh!
   before <- board
   to *Integer = 0 - 1
@@ -733,7 +739,8 @@ grab! = {
     cards List[Text] = cardsAt(col)
     if List.size(cards) > 0 {
       row Integer = rowOf(slugAt(col), List.size(cards))
-      grabbed <- List.at(cards, row)
+      card = List.at(cards, row) as Text
+      grabbed <- card
       grabFrom <- slugAt(col)
       before <- board
     }
@@ -750,8 +757,8 @@ drop! = {
   to Text = slugAt(col)
   all List[Text] = allAt(col)
   at = List.index_of(all, card)
-  prev = if at > 0 { List.at(all, at - 1) } else { "" }
-  next = if at >= 0 and at + 1 < List.size(all) { List.at(all, at + 1) } else { "" }
+  prev = if at > 0 { List.at(all, at - 1) as Text } else { "" }
+  next = if at >= 0 and at + 1 < List.size(all) { List.at(all, at + 1) as Text } else { "" }
   grabbed <- ""
   picking <- false
   if to != "(unfiled)" { Board.place_near!(card, to, prev, next, at) }
@@ -946,7 +953,7 @@ selectedIn = (i Integer) -> {
   cards List[Text] = cardsAt(i)
   here = slugAt(i)
   row Integer = rowOf(here, List.size(cards))
-  if List.size(cards) > 0 { List.at(cards, row) } else { "" }
+  if List.size(cards) > 0 { List.at(cards, row) as Text } else { "" }
 }
 
 ------------------------------------------------------------------------
@@ -1315,7 +1322,7 @@ mouse! = (kind Text, x Integer, y Integer, at Integer) -> {
   }
 }
 press! = (i Integer, row Integer, x Integer, y Integer, at Integer) -> {
-  card Text = List.at(cardsAt(i), row)
+  card = List.at(cardsAt(i), row) as Text
   col <- i
   remember!(slugAt(i), row, topOf(slugAt(i)))
   again = card == pressCard and at - pressAt <= 400
@@ -1439,7 +1446,7 @@ refreshClaims! = {
   lines *List[Text] = []
   i *Integer = 0
   repeat while i < List.size(cs) {
-    c = List.at(cs, i)
+    c = List.at(cs, i) as Claims::Claim
     station = c.station
     since = c.since
     last = if c.last == "" { since } else { c.last }
@@ -1639,7 +1646,7 @@ print! = (only List[Text]) -> {
 }
 
 args = Process.args
-mode = if List.size(args) > 0 { List.first(args) } else { "" }
+mode = if List.size(args) > 0 { List.first(args) as Text } else { "" }
 printing = mode == "--print"
 watching = mode == "--watch"
 statuses = if printing or watching { List.from(args, 1) } else { [] }

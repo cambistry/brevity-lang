@@ -44,7 +44,7 @@ describe('a typed value\'s List fields on the wire', () => {
     }
     @last = (b Board) -> {
       c Column = b.first
-      t Text = List.last(c.cards)
+      t = List.last(c.cards) as Text
       return t
     }
   `;

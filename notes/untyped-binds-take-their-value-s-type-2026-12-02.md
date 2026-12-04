@@ -21,8 +21,8 @@ untyped one does too.
 - **A data type only.** A built-in, a declared type, a List, a shape, a union. A value whose type
   is an actor (a class, a service's address), a function, `Anything` or a List of anything stays
   untyped: it has nothing to decode by.
-- **A list's element** (`List.first`, `List.last`, `List.at`) stays untyped: its inferred type is
-  the element's, though an empty list gives `null`. `find`'s result is the element or `null`.
+- **A list's element** (`List.first`, `List.last`, `List.at`, `find`) is `T?`, and the bind takes
+  it (`nullable-reads-2026-12-04.md`).
 
 A bind's type can type more: a field read on it, a call on it. So typing repeats until nothing
 changes.
@@ -42,7 +42,3 @@ has: `s = b.one()` is `s Integer = b.one()`, and a reply that doesn't fit fails 
 
 A reply of such a name carries the type as its `ty`.
 
-## Open
-
-- `List.first`, `List.last` and `List.at` are typed as the element, not the element or `null`.
-  Typing them nullable is right, but code that adds to `List.first(xs)` would then need a guard.

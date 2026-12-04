@@ -1,15 +1,15 @@
 import { expectBehavior } from '../helpers.js';
 
-// A Text function's subject may be any expression giving Text: a list's element, a call's
-// reply, a cell, as well as a local.
+// A Text function's subject may be any expression giving Text: a list's element (defaulted,
+// as it may be null), a call's reply, a cell, as well as a local.
 describe('a Text function of a value a call gives', () => {
   const script = `
     words *List[Text] = ["b", "cc"]
     name = () -> "ann"
-    @first = (ts List[Text]) -> Text.size(List.first(ts))
-    @last = (ts List[Text]) -> Text.upper(List.last(ts))
+    @first = (ts List[Text]) -> Text.size(List.first(ts) ?? "")
+    @last = (ts List[Text]) -> Text.upper(List.last(ts) ?? "")
     @replied = { return Text.upper(name()) }
-    @cell = { return Text.size(List.last(words)) }
+    @cell = { return Text.size(List.last(words) ?? "") }
   `;
 
   it("a list's first and last element", async () => {

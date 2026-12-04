@@ -7,7 +7,7 @@ import { readParamsDocument } from './parser_types.js';
 import { fnAddressOf, fnSignatureForm } from './codegen/fn_signature.js';
 import { isFn, fnReply, fnSignature, fnSignatures, fnOf, optionalType, isNamedEntries, isShape, isList, listElement, listOf, show, members as encMembers, isUnion, isInstance, ownPath, ownNames, addressesIn } from './type_enc.js';
 import { _opre_split as splitAddress, _opre_quote as quoteToken } from './codegen/opre_tokens.js';
-import { inferType, bindLocalType, typesCompatible as typesCompatibleEnc, binaryResultType as binaryResultTypeEnc, ANY_LIST } from './type_infer.js';
+import { inferType, bindLocalType, typesCompatible as typesCompatibleEnc, binaryResultType as binaryResultTypeEnc, withoutNull, ANY_LIST } from './type_infer.js';
 import { lowerAs } from './as_check.js';
 import { lowerTypeValueReads } from './type_value_reads.js';
 import { buildTypeTable } from './codegen/type_table.js';
@@ -242,7 +242,22 @@ function lowerFnRefReplies(ast) {
 // - after an early exit, `if (not t) { return … }`, for the rest of the body;
 // - `t ?? d` is never null, so it's no call through `t`.
 function checkNullGuards(ast) {
-  const named = (e) => ((e?.type === 'Identifier' || e?.type === 'RefRead') ? e.name : null);
+  walkGuarded(ast, (n, { nullable, narrowed }) => {
+    if (n.type === 'DotCallExpr' || n.type === 'DotAccessExpr') {
+      const name = guardName(n.object);
+      if (nullable(name) && !narrowed.has(name)) {
+        throw new Error(`'${name}' may be null, so a call through it is guarded: 'if (${name}) { … }'`);
+      }
+    }
+  });
+}
+
+const guardName = (e) => ((e?.type === 'Identifier' || e?.type === 'RefRead') ? e.name : null);
+
+// Each node of each function's body, with the types of its names and those a guard has
+// narrowed there (see checkNullGuards).
+function walkGuarded(ast, visit) {
+  const named = guardName;
   const isNull = (e) => e?.type === 'NullLiteral';
   // The name a condition proves present, and the one it proves absent.
   const present = (c) => named(c) ?? (c?.type === 'BinaryExpr' && c.op === '!==' ? (isNull(c.right) ? named(c.left) : isNull(c.left) ? named(c.right) : null) : null);
@@ -276,12 +291,7 @@ function checkNullGuards(ast) {
           }
           return;
         }
-        if (n.type === 'DotCallExpr' || n.type === 'DotAccessExpr') {
-          const name = named(n.object);
-          if (nullable(name) && !narrowed.has(name)) {
-            throw new Error(`'${name}' may be null, so a call through it is guarded: 'if (${name}) { … }'`);
-          }
-        }
+        visit(n, { types, nullable, narrowed });
         if (n.type === 'IfExpr' && n.boolOp !== 'not') {
           walk(n.cond, narrowed);
           const yes = present(n.cond), no = absent(n.cond);
@@ -294,6 +304,88 @@ function checkNullGuards(ast) {
       walk(fn.body, new Set());
     }
   }
+}
+
+// A value that may be null used where a value is needed: an operand of arithmetic or an
+// ordering, a bind or a cell write of a type without null, a call or field read through it,
+// an arg for a param without null, a built-in's operand, and a value put in a List whose
+// element has no null. `as T` asserts it present, `??` gives a default, and a guard narrows a
+// name (notes/nullable-reads-2026-12-04.md).
+const ORDERING = new Set(['<', '>', '<=', '>=']);
+// A built-in's operands: the Text, Blob or number it works on, and the List a List function reads.
+const BUILT_IN_OF = { TextMethodExpr: 'Text', BlobMethodExpr: 'Blob', GraphemeTextMethodExpr: 'Text', MathMethodExpr: 'Math', ListMethodExpr: 'List' };
+function checkNullableUses(ast) {
+  walkGuarded(ast, (n, { types, narrowed }) => {
+    const maybeNull = (e) => {
+      if (e?.type === 'ParenExpr') return maybeNull(e.expr);
+      if (e?.attestedAsEnc !== undefined) return undefined;
+      const name = guardName(e);
+      if (name !== null && narrowed.has(name)) return undefined;
+      const t = inferType(e, types);
+      return t !== undefined && t !== null && isUnion(t) && encMembers(t).includes(null) ? t : undefined;
+    };
+    const fix = (t) => {
+      const present = encMembers(t).filter(m => m !== null);
+      return `assert it with 'as ${present.map(shown).join(' | ')}', or give a default with '??'`;
+    };
+    if (n.type === 'BinaryExpr' && (ARITHMETIC.has(n.op) || ORDERING.has(n.op))) {
+      for (const side of [n.left, n.right]) {
+        const t = maybeNull(side);
+        if (t !== undefined) throw new Error(`'${n.op}' takes a value, and this one may be null (${shown(t)}): ${fix(t)}`);
+      }
+    }
+    if (n.type === 'TypedAssign' && n.typeNameEnc !== undefined && n.typeNameEnc !== 'Anything'
+        && !encMembers(n.typeNameEnc).includes(null)) {
+      const t = maybeNull(n.value);
+      if (t !== undefined) throw new Error(`Cannot bind '${n.name} ${shown(n.typeNameEnc)}' to a value that may be null (${shown(t)}): ${fix(t)}`);
+    }
+    const writes = (n.type === 'SetStatement' && !n.updateOp && !n.setter) || n.type === 'StateAssign';
+    if (writes && typeof n.name === 'string' && types.get(n.name) !== undefined
+        && types.get(n.name) !== 'Anything' && !encMembers(types.get(n.name)).includes(null)) {
+      const t = maybeNull(n.value);
+      if (t !== undefined) throw new Error(`Cannot write '${n.name} *${shown(types.get(n.name))}' a value that may be null (${shown(t)}): ${fix(t)}`);
+    }
+    // A name typed before this (a param, a typed bind) is checkNullGuards'; one bound untyped
+    // is typed since, and judged here.
+    if (n.type === 'DotCallExpr' || n.type === 'DotAccessExpr') {
+      const name = guardName(n.object);
+      const t = maybeNull(n.object);
+      if (t !== undefined && name !== null) throw new Error(`'${name}' may be null, so a call through it is guarded: 'if (${name}) { … }', or assert it with 'as ${shown(withoutNull(t))}'`);
+      if (t !== undefined) throw new Error(`A call or field read through a value that may be null (${shown(t)}): ${fix(t)}`);
+    }
+    // An arg for a param that takes no null, as the call's check marked it (checkClauseTypes).
+    if (n.paramWanted) {
+      const t = maybeNull(n);
+      if (t !== undefined) throw new Error(`${n.paramWanted.label} takes ${shown(n.paramWanted.typeEnc)}, and this value may be null (${shown(t)}): ${fix(t)}`);
+    }
+    if (BUILT_IN_OF[n.type]) {
+      const operands = n.type === 'ListMethodExpr' ? [n.args?.[0]] : n.args || [];
+      for (const arg of operands) {
+        const t = maybeNull(arg);
+        if (t !== undefined) throw new Error(`'${BUILT_IN_OF[n.type]}.${n.method}' takes a value, and this one may be null (${shown(t)}): ${fix(t)}`);
+      }
+    }
+    if (n.type === 'SizeExpr') {
+      const t = maybeNull(n.arg);
+      if (t !== undefined) throw new Error(`'${n.of ?? 'List'}.size' takes a value, and this one may be null (${shown(t)}): ${fix(t)}`);
+    }
+    // Each value put in a list whose element has no null: an item of a list literal bound to
+    // one, and what `append`, `prepend` and `replace` put.
+    const putsIn = (list, items) => {
+      const e = isList(list) ? listElement(list) : undefined;
+      if (e === undefined || e === 'Anything' || encMembers(e).includes(null)) return;
+      for (const item of items) {
+        const t = item?.type === 'NullLiteral' ? null : maybeNull(item);
+        if (t === null) throw new Error(`A ${shown(list)} holds no null: give a value, or make it a List[${shown(e)}?]`);
+        if (t !== undefined) throw new Error(`A ${shown(list)} holds no null, and this value may be null (${shown(t)}): ${fix(t)}`);
+      }
+    };
+    if ((n.type === 'TypedAssign' || n.type === 'RefDecl') && n.value?.type === 'ListLiteral') putsIn(n.typeNameEnc, n.value.elements || []);
+    if (writes && n.value?.type === 'ListLiteral') putsIn(types.get(n.name), n.value.elements || []);
+    if (n.type === 'ListMethodExpr' && ['append', 'prepend', 'replace', 'replace_first'].includes(n.method)) {
+      putsIn(inferType(n.args[0], types), n.method === 'append' || n.method === 'prepend' ? [n.args[1]] : [n.args[2]]);
+    }
+  });
 }
 
 // A cell holding an actor of a class here is a pointer (notes/actor-pointers-2026-11-27.md).
@@ -1729,6 +1821,7 @@ function validateProgram(ast, options = {}) {
     markCallResultTypes(ast);
   }
   typeHoleReplies(ast);
+  checkNullableUses(ast);
 
   typeFileActorBindings(ast);
   // Again, for the calls on file bindings it just typed.
@@ -1906,9 +1999,7 @@ function typeUntypedBinds(ast) {
       const scope = new Map(env);
       const names = new Set(bound);
       for (const s of node) {
-        // A list's element (\`List.first\`, \`find\`) may be null, which its inferred type doesn't say.
-        const element = s?.value?.type === 'ListMethodExpr' && LIST_METHODS.get(s.value.method)?.returns === 'Element';
-        if (s?.type === 'Assign' && typeof s.name === 'string' && !names.has(s.name) && INFERRED_BINDS.has(s.value?.type) && !element) {
+        if (s?.type === 'Assign' && typeof s.name === 'string' && !names.has(s.name) && INFERRED_BINDS.has(s.value?.type)) {
           const t = inferType(s.value, scope);
           if (isDataType(t)) {
             s.type = 'TypedAssign';
@@ -2832,15 +2923,17 @@ function checkListMethodArgs(ast) {
     const known = (t) => t !== undefined;
     const scalarIs = (t, want) => !known(t) || t === want || t === 'Anything';
 
+    // An element that may be null is judged where a guard can be seen (checkNullableUses): here, its value.
+    const valueOf = (e) => { const t = inferType(e, typeEnv); return isUnion(t) ? withoutNull(t) : t; };
     if (ELEMENT_ARG_METHODS.has(expr.method)) {
-      const argType = inferType(expr.args[1], typeEnv);
+      const argType = valueOf(expr.args[1]);
       if (!typesCompatibleEnc(argType, elemType)) {
         throw new Error(`List.${expr.method} on ${show(recvType)}: argument type ${show(argType)} is not compatible with element type ${show(elemType)}`);
       }
     } else if (expr.method === 'replace' || expr.method === 'replace_first') {
       // (list, old, new): both old and new must match element type.
-      const oldType = inferType(expr.args[1], typeEnv);
-      const newType = inferType(expr.args[2], typeEnv);
+      const oldType = valueOf(expr.args[1]);
+      const newType = valueOf(expr.args[2]);
       if (!typesCompatibleEnc(oldType, elemType)) {
         throw new Error(`List.${expr.method} on ${show(recvType)}: needle type ${show(oldType)} is not compatible with element type ${show(elemType)}`);
       }
@@ -4012,15 +4105,24 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
   // A bare name of a function is a call (src/bare_calls.js): where a function is wanted,
   // the mismatch names the function itself.
   const fnHint = (argExpr, expected) => (argExpr?.bareCall && (expected === 'Function' || isFn(expected)) ? `; the function itself is '&${argExpr.callee.name}'` : '');
+  // An arg that may be null is judged where a guard can be seen (checkNullableUses): here, its
+  // value. Its param's type, when it holds no null, is kept on it for that.
+  const acceptsParam = (argType, expected) => acceptsArg(withoutNull(argType), expected);
+  const wantsValue = (argExpr, sp, label) => {
+    if (argExpr && typeof argExpr === 'object' && sp.typeEnc !== 'Anything' && !encMembers(sp.typeEnc).includes(null)) {
+      Object.defineProperty(argExpr, 'paramWanted', { value: { typeEnc: sp.typeEnc, label }, configurable: true, enumerable: false });
+    }
+  };
   const checkClauseTypes = (clause, call, label) => {
     const { sigPos, sigNamed } = clauseArity(clause);
     for (let i = 0; i < call.positional.length && i < sigPos.length; i++) {
       const sp = sigPos[i];
       if (sp.typeEnc === undefined) continue;
       const argExpr = call.positional[i]?.expr || call.positional[i];
+      wantsValue(argExpr, sp, `${label} positional arg ${i + 1}`);
       const argType = argTypeOf(argExpr) ?? soleCallType(argExpr);
       if (argType === undefined) continue;
-      if (!acceptsArg(argType, sp.typeEnc)) {
+      if (!acceptsParam(argType, sp.typeEnc)) {
         throw new Error(`${label} positional arg ${i + 1}: '${shown(argType)}' is not assignable to '${shown(sp.typeEnc)}'${fnHint(argExpr, sp.typeEnc)}`);
       }
     }
@@ -4028,9 +4130,10 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
       const key = sp.key || sp.name;
       const argExpr = call.named.get(key);
       if (!argExpr || sp.typeEnc === undefined) continue;
+      wantsValue(argExpr, sp, `${label} named arg '${key}'`);
       const argType = argTypeOf(argExpr) ?? soleCallType(argExpr);
       if (argType === undefined) continue;
-      if (!acceptsArg(argType, sp.typeEnc)) {
+      if (!acceptsParam(argType, sp.typeEnc)) {
         throw new Error(`${label} named arg '${key}': '${shown(argType)}' is not assignable to '${shown(sp.typeEnc)}'${fnHint(argExpr, sp.typeEnc)}`);
       }
     }
@@ -4069,8 +4172,10 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
   const LITERALS = new Set(['IntLiteral', 'DecimalLiteral', 'FloatLiteral', 'StringLiteral']);
   const checkValueFits = (name, declared, value, verb, sigil) => {
     if (declared === undefined || !value || value.type === 'FunctionCallExpr' || value.type === 'DotCallExpr' || value.attestedAsEnc !== undefined) return;
-    const t = argTypeOf(value) ?? inferType(value, typeEnv);
-    if (t === undefined || t === null && !comparable(declared)) return;
+    const held = argTypeOf(value) ?? inferType(value, typeEnv);
+    if (held === undefined || held === null && !comparable(declared)) return;
+    // A value that may be null is judged where a guard can be seen (checkNullableUses): here, its value.
+    const t = isUnion(held) ? withoutNull(held) : held;
     if (!encMembers(t).every(isPlain)) return;
     if (encMembers(t).every(m => fits(m, declared, LITERALS.has(value.type)))) return;
     throw new Error(`Cannot ${verb} '${name} ${sigil}${shown(declared)}' to a value that is ${shown(t)}`);
@@ -4453,8 +4558,14 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     if (!e) return undefined;
     if (e.type === 'IfExpr') {
       if (!e.else) return undefined;
-      const tail = (b) => b?.type === 'IfExpr' ? b : (b?.expr ?? b?.body?.findLast(st => st.type === 'ImplicitReturn')?.expr);
-      const types = [tail(e.then), tail(e.else)].map(x => boundType(x) ?? inferType(x, typeEnv));
+      // A branch's value, or the type its \`v as T\` gives.
+      const tailType = (b) => {
+        if (b?.type === 'IfExpr') return boundType(b);
+        const last = b?.body?.findLast(st => st.type === 'ImplicitReturn');
+        const x = b?.expr ?? last?.expr;
+        return b?.typeNameEnc ?? last?.typeNameEnc ?? x?.attestedAsEnc ?? boundType(x) ?? inferType(x, typeEnv);
+      };
+      const types = [tailType(e.then), tailType(e.else)];
       return types[0] !== undefined && types.every(t => t === types[0]) ? types[0] : undefined;
     }
     if (e.type === 'BinaryExpr') return valueType(e)?.type ?? inferType(e, typeEnv);

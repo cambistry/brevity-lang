@@ -157,7 +157,7 @@ describe('List methods', () => {
     await expectBehavior(script, { input: { id: '3', op: 'atFunc', from: 'c' } }, { output: { id: '3', 'ty': [{ result: 'Integer' }], re: [{ result: 20 }], to: 'c' } });
   });
   it('List.first / List.last / List.at — at out-of-range → null', async () => {
-    await expectBehavior(script, { input: { id: '4', op: 'atOver', from: 'c' } }, { output: { id: '4', 'ty': [{ result: 'Integer' }], re: [{ result: null }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '4', op: 'atOver', from: 'c' } }, { output: { id: '4', 'ty': [{ result: 'null' }], re: [{ result: null }], to: 'c' } });
   });
   it('List.first / List.last / List.at — ref.first', async () => {
     await expectBehavior(script, { input: { id: '5', op: 'firstRef', from: 'c' } }, { output: { id: '5', 'ty': [{ result: 'Integer' }], re: [{ result: 42 }], to: 'c' } });

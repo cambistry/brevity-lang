@@ -65,7 +65,7 @@ openRejection = (body Text) -> {
   found *Boolean = false
   i *Integer = 0
   repeat while i < List.size(lines) {
-    l = List.at(lines, i)
+    l = List.at(lines, i) as Text
     heading = Text.starts_with(l, "## ")
     found <- found or (heading and inside and not answered)
     inside <- if heading { l == "## Rejected" or Text.starts_with(l, "## Rejected ") } else { inside }
@@ -332,9 +332,10 @@ relist! = (ns List[Text]) -> {
   out *List[Ticket] = []
   k *Integer = 0
   repeat while k < List.size(ns) {
-    slug = slugOf(List.at(ns, k))
+    n = List.at(ns, k) as Text
+    slug = slugOf(n)
     i = List.index_of(heldSlugs, slug)
-    t Ticket = if i >= 0 { List.at(held, i) } else { ticketFrom(slug) }
+    t Ticket = if i >= 0 { List.at(held, i) as Ticket } else { ticketFrom(slug) }
     out <- List.append(out, t)
     k <- k + 1
   }

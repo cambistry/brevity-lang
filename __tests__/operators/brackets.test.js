@@ -105,7 +105,7 @@ describe('a chain through an entry', () => {
     type Board(List[Meta]) {
       [i Integer] = (b Board) -> {
         ms List[Meta] = b
-        ms[i]
+        ms[i] as Meta
       }
       set [i Integer] = (b Board, m Meta) -> {
         ms List[Meta] = b

@@ -2836,7 +2836,8 @@ impl BvStr for Value {
         match self {
             Value::String(s) => s.clone(),
             Value::Bool(b) => if *b { "true".to_string() } else { "false".to_string() },
-            Value::Null => "null".to_string(),
+            // Null's text is the empty string, so a T? interpolates as it is.
+            Value::Null => String::new(),
             Value::Number(n) => {
                 if n.is_i64() { return n.as_i64().unwrap().to_string(); }
                 if n.is_u64() { return n.as_u64().unwrap().to_string(); }

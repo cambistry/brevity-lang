@@ -69,7 +69,7 @@ cardsIn = (lists List[Lists::Held], status Text) -> {
   found *List[Text] = []
   i *Integer = 0
   repeat while i < List.size(lists) {
-    h Lists::Held = List.at(lists, i)
+    h = List.at(lists, i) as Lists::Held
     found <- if h.status == status { h.cards } else { found }
     i <- i + 1
   }

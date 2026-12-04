@@ -593,7 +593,7 @@ bv_str(false) -> <<"false">>;
 bv_str(V) when is_integer(V) -> integer_to_binary(V);
 bv_str({bv_decimal, C, S}) -> bv_str_decimal(C, S);
 bv_str(V) when is_float(V) -> bv_str_float(V);
-bv_str(null) -> <<"null">>;
+bv_str(null) -> <<>>;
 bv_str(V) -> list_to_binary(io_lib:format("~p", [V])).
 
 bv_str_decimal(C, 0) -> integer_to_binary(C);

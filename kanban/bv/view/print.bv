@@ -61,7 +61,7 @@ render = (only List[Text], ts List[Tickets::Ticket], cols List[Board::Column], c
   i *Integer = 0
   k *Integer = 0
   repeat while i < List.size(cols) {
-    col = List.at(cols, i)
+    col = List.at(cols, i) as Board::Column
     slug = col.slug
     name = col.name
     cards = col.cards
@@ -72,7 +72,7 @@ render = (only List[Text], ts List[Tickets::Ticket], cols List[Board::Column], c
     repeat while shown and k < List.size(cards) {
       card = List.at(cards, k)
       at = List.index_of(slugs, card)
-      title = if at < 0 { "#{card}  (not found here: no ticket file in this checkout)" } else { List.at(titles, at) }
+      title = if at < 0 { "#{card}  (not found here: no ticket file in this checkout)" } else { List.at(titles, at) as Text }
       rejected = if at >= 0 and List.at(open, at) { " !rejected" } else { "" }
       ci = List.index_of(claimed, card)
       handle = if ci < 0 { "" } else { " [#{List.at(hs, ci)}]" }

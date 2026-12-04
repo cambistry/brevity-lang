@@ -121,7 +121,9 @@ export function withTailReply(fn) {
   const last = Array.isArray(body) ? body[body.length - 1] : null;
   if (!((last?.type === 'ImplicitReturn' || last?.type === 'ExprStatement') && last.expr)) return fn;
   if (last.type === 'ImplicitReturn' && last.expr.type === 'IfExpr') return fn;
-  return { ...fn, body: [...body.slice(0, -1), { type: 'Reply', fields: [{ expr: last.expr, type: null, positional: true }], tailValue: true }] };
+  // A tail \`v as T\` replies a T.
+  const typed = last.typeNameEnc !== undefined ? { typeEnc: last.typeNameEnc } : {};
+  return { ...fn, body: [...body.slice(0, -1), { type: 'Reply', fields: [{ expr: last.expr, type: null, positional: true, ...typed }], tailValue: true }] };
 }
 
 export function returnShapes(fn, outer = null) {

@@ -6,7 +6,7 @@
 import { TEXT_METHODS, BLOB_METHODS, GRAPHEME_TEXT_METHODS, OBJECT_METHODS } from './text_methods.js';
 import { LIST_METHODS } from './list_methods.js';
 import { MATH_METHODS } from './math_methods.js';
-import { listOf, isList, listElement, unionOf, intern } from './type_enc.js';
+import { listOf, isList, listElement, unionOf, members, intern } from './type_enc.js';
 
 const NUMERIC = new Set(['Integer', 'Float', 'Decimal']);
 export const ANY_LIST = listOf('Anything');
@@ -25,6 +25,20 @@ const registryType = (returns) => (returns === 'List' ? ANY_LIST
   : typeof returns === 'string' && /^List\[(\w+)\]$/.test(returns) ? listOf(returns.slice(5, -1)) : returns);
 
 const known = (t) => t !== undefined;
+
+// A read of a list's element may find none: `T?` for a `List[T]`, and for a `List[T?]`.
+const nullableElement = (list) => {
+  const e = listElement(list);
+  if (e === 'Anything' || members(e).includes(null)) return e;
+  return intern(unionOf([...members(e), null]));
+};
+
+// A type without its null: `T` for a `T?`.
+export const withoutNull = (t) => {
+  const present = members(t).filter(m => m !== null);
+  if (present.length === members(t).length || present.length === 0) return t;
+  return present.length === 1 ? present[0] : intern(unionOf(present));
+};
 
 // Two types agree for a List method's arg: the same, either one `Anything`, or a
 // list of anything beside another list.
@@ -55,6 +69,10 @@ export function bindLocalType(env, s) {
 // the pair has no rule (`Text + Integer`).
 export function binaryResultType(op, lt, rt) {
   if (!known(lt) || !known(rt)) return undefined;
+  // An operand that may be null is refused unless a guard narrows it
+  // (src/validate.js checkNullableUses), so it's its value here.
+  lt = withoutNull(lt);
+  rt = withoutNull(rt);
   if (['==', '!=', '===', '!==', '<', '>', '<=', '>='].includes(op)) return 'Boolean';
   if (NUMERIC.has(lt) && NUMERIC.has(rt)) return promoteNumeric(lt, rt);
   if (lt === 'Text' && rt === 'Text') return 'Text';
@@ -121,32 +139,42 @@ export function inferType(expr, env) {
       for (const br of b.else?.type === 'IfExpr' ? [b.then] : [b.then, b.else]) {
         if (!br?.expr) return undefined;
         if (br.expr.type === 'NoMatch' || br.expr.type === 'Fail') continue;
-        types.push(inferType(br.expr, env));
+        // A branch's `v as T` gives a T.
+        types.push(br.typeNameEnc ?? br.expr.attestedAsEnc ?? inferType(br.expr, env));
       }
     }
     if (types.length && types.every(t => known(t) && JSON.stringify(t) === JSON.stringify(types[0]))) return types[0];
     // Lists, one holding anything (\`[]\`): the list the others agree on.
     const lists = types.filter(t => t !== ANY_LIST);
     if (lists.length && types.every(isList) && lists.every(t => JSON.stringify(t) === JSON.stringify(lists[0]))) return lists[0];
+    // One type, and null from some branch (an element read, `null` itself): that type or null.
+    const present = types.filter(t => t !== null).map(withoutNull);
+    if (types.every(known) && present.length && present.every(t => JSON.stringify(t) === JSON.stringify(present[0]))) {
+      return intern(unionOf([...members(present[0]), null]));
+    }
     return undefined;
   }
 
   if (expr.type === 'BinaryExpr') {
     const lt = inferType(expr.left, env);
     const rt = inferType(expr.right, env);
-    // `??` falls back from left to right: the other side when one is `null`.
+    // `??` falls back from left to right: the other side when one is `null`, and the left
+    // without its null when the right gives the same.
     if (expr.op === '??') {
       if (lt === null) return rt;
       if (rt === null) return lt;
-      return known(lt) ? lt : rt;
+      if (!known(lt)) return rt;
+      const present = withoutNull(lt);
+      if (!known(rt) || present === lt || JSON.stringify(present) === JSON.stringify(rt)) return present;
+      return intern(unionOf([...new Set([...members(present), ...members(rt)])]));
     }
     return binaryResultType(expr.op, lt, rt);
   }
 
-  // `xs[k]` on a List, before it is lowered to `at`: its element.
+  // `xs[k]` on a List, before it is lowered to `at`: its element, or null.
   if (expr.type === 'IndexExpr' && expr.expr !== undefined) {
     const recv = inferType(expr.object, env);
-    if (isList(recv)) return listElement(recv);
+    if (isList(recv)) return nullableElement(recv);
   }
   const registry = METHOD_REGISTRY[expr.type];
   const meta = registry?.get(expr.method);
@@ -154,11 +182,9 @@ export function inferType(expr, env) {
     if (expr.type === 'ListMethodExpr') {
       // `Element`: the receiver's element. `List`: the receiver's list, except
       // `flatten`, which unwraps one level.
-      // A list's element; \`find\`'s, or null when none is found.
-      if (meta.returns === 'Element') {
-        const e = listElement(inferType(expr.args[0], env));
-        return expr.found && e !== 'Anything' && e !== null ? intern(unionOf([e, null])) : e;
-      }
+      // A list's element, or null when there is none there (\`List.at\` past the end, \`find\`
+      // matching nothing).
+      if (meta.returns === 'Element') return nullableElement(inferType(expr.args[0], env));
       if (meta.returns === 'List') {
         const recv = inferType(expr.args[0], env);
         if (expr.method === 'flatten') {

@@ -17,7 +17,7 @@ describe('Text is NFC where it enters a program', () => {
     }
     @echo = (t Text) -> t
     @listed = (ts List[Text]) -> {
-      t Text = List.first(ts)
+      t = List.first(ts) as Text
       n Integer = Text.size(t)
       return n
     }

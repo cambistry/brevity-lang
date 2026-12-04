@@ -20,9 +20,9 @@ describe('a subscript on each kind of receiver', () => {
     mk = () -> [5, 6]
     h = (d C) -> { x Text = d["h"]; return x }
     @[key Text] = { return "s#{key}" }
-    @listValue = { ys List[Integer] = [1, 2]; x Integer = ys[0]; return x }
-    @listLiteral = { x Integer = [1, 2][1]; return x }
-    @callResult = { x Integer = mk()[1]; return x }
+    @listValue = { ys List[Integer] = [1, 2]; x = ys[0] as Integer; return x }
+    @listLiteral = { x = [1, 2][1] as Integer; return x }
+    @callResult = { x = mk()[1] as Integer; return x }
     @bagValue = { b Bag = Bag(["x", "y"]); x Text | null = b[0]; return x }
     @actorLocal = { d = C(); x Text = d["k"]; return x }
     @actorParam = { x Text = h(C()); return x }
@@ -100,7 +100,7 @@ describe('a subscript in each position a value takes', () => {
       @[key Text] = { return "c#{key}" }
     }
     g = (t Text?) -> "g#{t ?? "-"}"
-    @nested = { xs List[Integer] = [1, 0]; x Integer = xs[xs[1]]; return x }
+    @nested = { xs List[Integer] = [1, 0]; x = xs[xs[1] ?? 0] as Integer; return x }
     @missing = { b Bag = Bag(["a"]); x Text = b[5] ?? "d"; return x }
     @operand = { b Bag = Bag(["a"]); x Text = (b[0] ?? "") + "z"; return x }
     @returned = { b Bag = Bag(["a"]); return b[0] }

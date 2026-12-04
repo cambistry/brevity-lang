@@ -32,7 +32,7 @@ peers *List[Peer] = []
 
 @run! = {
   peers <- [Peer(name: "Aaron", P: peers), Peer(name: "Betsy", P: peers), Peer(name: "Charlie", P: peers)]
-  p Peer = peers.first
+  p = peers.first as Peer
   ns List = p.names()
   return names: ns
 }

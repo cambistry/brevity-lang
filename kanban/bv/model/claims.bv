@@ -53,7 +53,7 @@ reload! = (ns List[Text]) -> {
   out *List[Claim] = []
   i *Integer = 0
   repeat while i < List.size(ns) {
-    slug = List.at(ns, i)
+    slug = List.at(ns, i) as Text
     c Claim = claimOf(slug)
     out <- if c.station == "" or Text.starts_with(slug, ".") { out } else { List.append(out, c) }
     i <- i + 1

@@ -510,6 +510,7 @@ function _bv_dec_op(a, op, b) {
 //   Decimal      → BvDecimal → canonical decimal with preserved scale
 //   Float        → mantissa (required decimal point, shortest round-trippable,
 //                  no truncation) + "e" + signed exponent — JSON-compatible
+//   null         → "", so a T? interpolates as it is
 export const STRING_PREAMBLE = `function _bv_str(v) {
   if (typeof v === 'string') return v;
   if (typeof v === 'boolean') return v ? 'true' : 'false';
@@ -532,7 +533,7 @@ export const STRING_PREAMBLE = `function _bv_str(v) {
     const expSigned = /^[+-]/.test(exp) ? exp : '+' + exp;
     return sign + mWithDot + 'e' + expSigned;
   }
-  if (v == null) return String(v);
+  if (v == null) return '';
   return String(v);
 }`;
 
