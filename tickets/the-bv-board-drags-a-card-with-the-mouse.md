@@ -18,3 +18,9 @@ Want: press on a card and move the pointer to carry it; release to drop it where
 - Past the left or right edge, the hidden columns scroll into view, as a carry by arrows does.
 - Motion is reported for every cell crossed: a paint per report must keep up, or reports
   between paints coalesce to the latest (see `bv-view-paints-from-an-index`).
+
+## Blocked
+
+Waits on `the-bv-board-selects-a-card-on-a-click` (in To Do when this was claimed), which adds the
+Terminal's mouse subscription this builds on. Nothing done yet; no branch. Next: once it lands,
+start here from `main`.
