@@ -44,7 +44,6 @@ a-reply-s-spread-keeps-the-fields-beside-it
 a-sub-handler-s-param-named-as-a-cell-reads-the-cell
 fix-bv-lists-change-count-test-is-flaky
 an-object-is-unpacked-by-its-shape-or-ty
-the-bv-board-s-peek-edits-deletes-and-says-so
 the-bv-board-keeps-its-cursor-on-its-ticket
 an-op-with-args-and-no-ty-is-refused
 text-is-nfc-where-it-enters-a-program
