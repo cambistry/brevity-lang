@@ -10,12 +10,12 @@ through GitHub Desktop's history. One key, in the list and in the peek, should o
 - **The commit goes in the ticket's frontmatter when it lands.** `land.mjs` already hands
   `claim.mjs review` the landing commit, and `review` already rewrites the ticket (answering a
   rejection); it also writes the commit's github.com URL into the frontmatter.
-- **`G` (shift-g)** opens that URL, in the list and in the peek: `open <url>`. A ticket with no
-  commit in its frontmatter says so on the message line.
+- **`G` (shift-g)** opens that URL, in the list and in the peek: `open <url>`. It acts only when the
+  selected or open ticket has a link in its frontmatter; otherwise it does nothing, no message.
 
 ## Defaults (mine; say if not)
 - The key is `commit:`, the full URL (`https://github.com/<owner>/<repo>/commit/<sha>`), owner and
   repo from `origin`'s URL, so kulakanban's tickets link to its own repo.
 - A rejected ticket's fix, landed under its own slug or with `--answers`, replaces it: the link is
   the newest landing. Each `## Rejected` section's `Answered by` line keeps the older sha.
-- No backfill: tickets landed before this have no link.
+- No backfill: tickets landed before this have no link, so `G` does nothing on them.
