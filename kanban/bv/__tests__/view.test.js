@@ -404,7 +404,7 @@ describe('the board\'s view', () => {
       '',
       '',
       '',
-      'arrows ticket  pgup/pgdn scroll  e edit  d delete  enter/esc back  fn-click to select',
+      'arrows ticket  pgup/pgdn scroll  e edit  d delete  g github  enter/esc back  fn-click to …',
     ]);
   });
 
@@ -418,10 +418,10 @@ describe('the board\'s view', () => {
       ' Three.',
       ' Four.',
       ' Five.',
-      '1-5/6  arrows ticket  pgup/pgdn scroll  e edit  d delete  enter/esc back  fn-click to sel…',
+      '1-5/6  arrows ticket  pgup/pgdn scroll  e edit  d delete  g github  enter/esc back  fn-cl…',
     ]);
-    expect((await key('\x1b[6~')).slice(3)).toEqual([' Two.', ' Three.', ' Four.', ' Five.', ' Six.', '2-6/6  arrows ticket  pgup/pgdn scroll  e edit  d delete  enter/esc back  fn-click to sel…']);
-    expect((await key('\x1b[H'))[8]).toBe('1-5/6  arrows ticket  pgup/pgdn scroll  e edit  d delete  enter/esc back  fn-click to sel…');
+    expect((await key('\x1b[6~')).slice(3)).toEqual([' Two.', ' Three.', ' Four.', ' Five.', ' Six.', '2-6/6  arrows ticket  pgup/pgdn scroll  e edit  d delete  g github  enter/esc back  fn-cl…']);
+    expect((await key('\x1b[H'))[8]).toBe('1-5/6  arrows ticket  pgup/pgdn scroll  e edit  d delete  g github  enter/esc back  fn-cl…');
     expect((await key('\x1b[C')).slice(0, 4)).toEqual([
       ' omega  (not found here: no ticket file in this checkout)',
       ' To Do  ·  omega.md',
@@ -544,15 +544,15 @@ describe('the board\'s view', () => {
     expect(readdirSync(tickets).sort()).toEqual(['alpha.md', 'beta.md', 'delta.md']);
   });
 
-  it('G opens the commit in its front matter, in the list and in the peek; a ticket with none does nothing', async () => {
+  it('g opens the commit in its front matter, in the list and in the peek; a ticket with none does nothing', async () => {
     ran.length = 0;
-    await key('G');
+    await key('g');
     expect(ran).toEqual([]);
     await key('\x1b[B');
-    await key('G');
+    await key('g');
     expect(ran).toEqual([{ command: "open 'https://github.com/o/r/commit/d1e2'", input: '' }]);
     await key('\r');
-    await key('G');
+    await key('g');
     expect(ran.length).toBe(2);
     await key('\x1b');
     await key('\x1b[A');
@@ -635,7 +635,7 @@ describe('the board\'s view', () => {
     for (let i = 0; i < 50 && !(await key('r'))[0].includes('reJected 1 / 2'); i++) await new Promise((r) => setTimeout(r, 20));
     expect((await key('\r'))[0]).toBe(' Zeta');
     expect((await key('d'))[8]).toBe('Delete zeta.md? (y/n)');
-    expect((await key('n'))[8]).toBe('arrows ticket  pgup/pgdn scroll  e edit  d delete  enter/esc back  fn-click to select');
+    expect((await key('n'))[8]).toBe('arrows ticket  pgup/pgdn scroll  e edit  d delete  g github  enter/esc back  fn-click to …');
     await key('d');
     const after = await key('y');
     expect([after[0], after[1], after[8]]).toEqual([' Eta', ' reJected  ·  eta.md', 'deleted zeta.md']);

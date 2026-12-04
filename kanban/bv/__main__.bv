@@ -539,7 +539,7 @@ keysLine = () -> {
   } else if filter != "" {
     dim(fit("filter \"#{filter}\"  / change  esc clear  arrows move  space grab  enter view  e edit  d delete  q quit", width))
   } else {
-    dim(fit("arrows move  space grab  m move to  j jump to  enter view  / filter  f #{if split { "full" } else { "split" }}  e edit  d delete  u release  c copy  n new  r reload  q quit", width))
+    dim(fit("arrows move  space grab  m move to  j jump to  enter view  / filter  f #{if split { "full" } else { "split" }}  e edit  d delete  u release  c copy  g github  n new  r reload  q quit", width))
   }
 }
 
@@ -583,7 +583,7 @@ paintPeek! = {
   foot Text = if confirming != "" and releasing { fit("Release the claim on #{confirming}? (y/n)", width) }
     else if confirming != "" { fit("Delete #{confirming}.md? (y/n)", width) }
     else if message != "" { fit(message, width) }
-    else { "\u{1b}[2m#{fit("#{more}arrows ticket  pgup/pgdn scroll  e edit  d delete  enter/esc back  fn-click to select", width)}\u{1b}[0m" }
+    else { "\u{1b}[2m#{fit("#{more}arrows ticket  pgup/pgdn scroll  e edit  d delete  g github  enter/esc back  fn-click to select", width)}\u{1b}[0m" }
   screen List[Text] = List.append(List.concat(top, shown), foot)
   Terminal.paint(lines: screen)...
 }
@@ -1188,7 +1188,7 @@ copied! = (title Text) : Text -> {
 }
 
 ------------------------------------------------------------------------
-`G`: a landed ticket's commit, its page on github.com, in the browser. A
+`g`: a landed ticket's commit, its page on github.com, in the browser. A
 ticket with no link in its front matter does nothing.
 ------------------------------------------------------------------------
 openCommit! = (slug Text) -> {
@@ -1220,7 +1220,7 @@ peekKey! = (k Text) -> {
     edit!
   }
   else if k == "d" { confirming <- peeking }
-  else if k == "G" { openCommit!(peeking) }
+  else if k == "g" { openCommit!(peeking) }
   else if k == "up" {
     along!(0 - 1)
     follow!
@@ -1269,7 +1269,7 @@ browseKey! = (k Text) -> {
     confirming <- s
   }
   if k == "c" { copy! }
-  if k == "G" {
+  if k == "g" {
     s = selected
     openCommit!(s)
   }
