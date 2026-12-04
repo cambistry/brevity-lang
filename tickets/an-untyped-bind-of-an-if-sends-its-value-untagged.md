@@ -1,5 +1,6 @@
 ---
 created: 2026-12-03
+commit: https://github.com/cambistry/brevity-lang/commit/27ba1c595157be3c15b0510a13bdbc89d3950efa
 ---
 # Fix: an untyped bind of an `if` goes to another actor untyped (js)
 
