@@ -18,7 +18,6 @@ fix-a-statement-if-s-branch-values-are-not-warned
 use-bang-should-bring-an-actor-into-existence
 design-comments-on-a-rejected-ticket
 a-folder-s-actor-should-be-its-main-file
-the-board-filters-its-cards
 the-board-makes-deletes-and-copies-a-ticket
 the-board-shows-and-releases-claims
 the-board-prints-itself
