@@ -9,6 +9,7 @@ an-element-s-address-reply-is-typed-and-a-hole-read-while-waiting-is-tested
 a-nullable-value-bound-to-a-non-null-type-is-unchecked
 the-board-grabs-drops-and-moves-a-card
 comments-and-test-titles-use-current-opre-addresses
+the-board-model-places-cards-in-columns
 what-an-app-s-scratch-dir-implies
 prefer-use-svc-fn-to-use-fn-svc-in-test-suite-for-single
 files-as-addressed-values-dir-and-file
