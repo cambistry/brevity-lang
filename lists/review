@@ -15,7 +15,6 @@ fix-opre-file-sends-text-unescaped
 fix-js-a-typed-binding-from-an-if-skips-its-conversion
 a-capturing-lambda-beside-a-dir-entry-in-a-function-has-no-arm
 fix-js-a-private-call-as-list-at-s-index-is-not-unwrapped
-text-should-normalize-so-slugs-keep-accented-letters
 fix-js-a-cell-set-from-a-remote-call-holds-its-promise
 opre-keeps-every-fault
 fix-js-sends-a-private-function-s-result-as-an-args-bag
