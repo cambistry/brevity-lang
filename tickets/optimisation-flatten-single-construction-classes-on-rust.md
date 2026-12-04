@@ -1,7 +1,7 @@
 ---
 created: 2026-10-29
 ---
-# Optimisation: flatten single-construction classes on rust and erlang
+# Optimisation: flatten single-construction classes
 
 Today: every class instance now gets its own state on rust and erlang, via the spawned-instance path (rust: instance pool plus child_<c>_dispatch_at; erlang: a spawned process per instance). Before that change, an ordinary class compiled to one shared set of state on its parent. That was faster, with no instance lookup and no process hop, but wrong whenever a class was constructed more than once.
 
