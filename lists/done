@@ -18,6 +18,7 @@ an-extensionless-use-path-resolving-to-one-actor-is-tested
 rejection-comments-on-the-board
 comments-should-be-backslash-and-fences-only
 paths-to-actors-work-with-or-without-language-extension
+the-board-shows-and-releases-claims
 the-board-makes-deletes-and-copies-a-ticket
 the-board-filters-its-cards
 the-board-peeks-at-a-ticket
