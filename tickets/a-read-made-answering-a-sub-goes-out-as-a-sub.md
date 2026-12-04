@@ -22,6 +22,9 @@ Want, on js, erlang and rust, as the note has it:
 - A plain call sends plain reads.
 - The `$sub`s belong to the subscription being answered: each subscriber, and each set of
   args, has its own.
+- Every `$sub` is kept as sent (`to`, op, args, `id`) at both ends while it is open: by its
+  subject, to evaluate again and publish; by its sender, to send its `$unsub`. Always: a
+  dependency its sender doesn't keep can't be ended, and leaks.
 - A dependency publishes: the body is evaluated again and its result published. The
   dependencies read this time are compared with the last, each by its `to`, op and args: one
   read both times is kept and nothing is sent, one read only before is sent `$unsub`, a new
