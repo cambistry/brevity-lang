@@ -105,4 +105,15 @@ describe('the board\'s model', () => {
     await until(async () => (await last()).slug === 'done');
     expect(await last()).toEqual({ slug: 'done', name: 'done', cards: ['delta'] });
   });
+
+  it('a card placed in a long list leaves the list it came from: both lists\' changes are kept, the slow one\'s not writing back the other\'s', async () => {
+    const many = Array.from({ length: 400 }, (_, i) => `d${i}`);
+    writeFileSync(join(lists, 'done'), `${many.join('\n')}\n`);
+    const done = async () => (await columns('n')).re[0][2][0].cards;
+    await until(async () => (await done()).length === 400);
+    await host.send(main, { id: '1', op: [['gamma', 'done', 0], 'place!'], ty: [['Text', 'Text', 'Integer']], to: './model/board', from: 'c' });
+    await until(async () => (await done()).length === 401);
+    const cs = (await columns('2')).re[0];
+    expect([cs[1][0], cs[2][0].cards.slice(0, 2)]).toEqual([{ slug: 'todo', name: 'To Do', cards: ['beta'] }, ['gamma', 'd0']]);
+  });
 });

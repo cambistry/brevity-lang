@@ -80,10 +80,22 @@ load! = {
   }
   loaded <- true
 }
+\ Lists change together (a move writes two), so two keeps can overlap. What's waited on (the
+\ slugs, the `if`) comes first; `kept` is read and written after with nothing between to
+\ wait on, so neither keep writes back the list the other replaced.
 keep! = (status Text, l Lines | null) -> {
-  rest List[Held] = List.filter(kept) (h Held) -> { h.status != status }
   cards List[Text] = Lines.slugs(l ?? Lines(""))
-  kept <- if l == null { rest } else { List.append(rest, Held(status: status, cards: cards)) }
+  added List[Held] = if l == null { [] } else { [Held(status: status, cards: cards)] }
+  statuses *List[Text] = []
+  i *Integer = 0
+  repeat while i < List.size(kept) {
+    h Held = List.at(kept, i)
+    statuses <- List.append(statuses, h.status)
+    i <- i + 1
+  }
+  \ Not held (-1): none taken, and all of `kept` from 0.
+  at = List.index_of(statuses, status)
+  kept <- List.concat(List.take(kept, at), List.from(kept, at + 1), added)
 }
 
 ------------------------------------------------------------------------

@@ -536,3 +536,4 @@ an-if-s-block-holds-a-list-destructure-and-a-launch
 bv-board-crashes-on-an-empty-ticket-or-column
 fix-rust-replies-an-untyped-local-s-name-for-its-value
 fix-js-asks-a-type-for-a-bind-from-a-destructured-reply
+fix-can-t-move-a-ticket-from-review-to-done
