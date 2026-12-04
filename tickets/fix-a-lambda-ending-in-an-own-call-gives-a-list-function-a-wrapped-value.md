@@ -1,5 +1,6 @@
 ---
 created: 2026-12-04
+commit: https://github.com/cambistry/brevity-lang/commit/51e26a8c7f1011940b53c4d5ca6bf5c5de00650c
 ---
 # Fix: a lambda ending in a call of its actor's function gives a List function a wrapped value (js)
 
