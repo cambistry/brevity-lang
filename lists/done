@@ -16,6 +16,7 @@ use-fence-comment-blocks-for-section-functions
 design-comments-on-a-rejected-ticket
 a-dir-s-entry-is-used-in-a-lambda
 text-should-normalize-so-slugs-keep-accented-letters
+opre-keeps-every-fault
 an-app-s-root-should-run-as-an-actor
 a-fence-where-a-value-is-expected-should-be-text
 the-board-grabs-drops-and-moves-a-card
