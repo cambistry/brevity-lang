@@ -1,5 +1,6 @@
 ---
 created: 2026-12-04
+commit: https://github.com/cambistry/brevity-lang/commit/66c26e743cce1d006b175e0dcfc88f545c7abb59
 ---
 # A read made while answering a `$sub` should go out as a `$sub`
 
