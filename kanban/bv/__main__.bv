@@ -1282,6 +1282,77 @@ key! = (k Text) -> {
   paint!
 }
 
+------------------------------------------------------------------------
+The mouse, while the board is browsed (not in the peek, a filter, a
+carry or a prompt): a press on a card puts the cursor on it, and a
+second on the same card within 400 ms peeks at it, as enter does; the
+wheel steps the row of the column under the pointer.
+------------------------------------------------------------------------
+pressCard *Text = ""  \ The card last pressed, and when (ms).
+pressAt *Integer = 0
+
+mouse! = (kind Text, x Integer, y Integer, at Integer) -> {
+  browsing = not prompting and rejecting == "" and confirming == "" and peeking == "" and not filtering and not jumping and not picking and grabbed == ""
+  if browsing {
+    message <- ""
+    i Integer = columnAtX(x)
+    row Integer = rowAtY!(i, y)
+    if kind == "press" and row >= 0 { press!(i, row, at) }
+    if kind == "wheel-up" and i >= 0 { wheel!(i, 0 - 1) }
+    if kind == "wheel-down" and i >= 0 { wheel!(i, 1) }
+    here = selected
+    cursorCard <- here
+    paint!
+  }
+}
+press! = (i Integer, row Integer, at Integer) -> {
+  card Text = List.at(cardsAt(i), row)
+  col <- i
+  remember!(slugAt(i), row, topOf(slugAt(i)))
+  again = card == pressCard and at - pressAt <= 400
+  if again {
+    peeking <- card
+    peekTop <- 0
+  }
+  pressCard <- if again { "" } else { card }
+  pressAt <- at
+}
+wheel! = (i Integer, by Integer) -> {
+  slug = slugAt(i)
+  count = List.size(cardsAt(i))
+  remember!(slug, clamp(rowOf(slug, count) + by, 0, Math.max(0, count - 1)), topOf(slug))
+}
+
+------------------------------------------------------------------------
+The column painted at a screen cell's x, by its place on the board: the
+columns shown side by side from `left`, each a card wide with three
+between. -1 in a gap or past the last.
+------------------------------------------------------------------------
+columnAtX = (x Integer) -> {
+  cw Integer = cardWidth
+  n Integer = shown
+  i = x / (cw + 3)
+  inside = x % (cw + 3) < cw
+  if inside and i < n and left + i < List.size(board) { left + i } else { 0 - 1 }
+}
+
+------------------------------------------------------------------------
+The row of the card painted at a screen line in a column: the board's
+cards start under its header and rule, from the column's first card
+shown. -1 above or below them, or under the board.
+------------------------------------------------------------------------
+rowAtY! = (i Integer, y Integer) : Integer -> {
+  if i < 0 { return 0 - 1 }
+  line = y - 2
+  space Integer = bodyHeight
+  cards List[Text] = cardsAt(i)
+  hs List[Integer] = heightsOf!(cards, cardWidth)
+  top Integer = topOf(slugAt(i))
+  row Integer = rowAtLine(hs, top, line)
+  below Integer = sum(List.slice(hs, top, row + 1))
+  if line < 0 or line >= space or List.size(cards) == 0 or line >= below { 0 - 1 } else { row }
+}
+
 ========================================================================
 Reading the model: the claims, the columns and the tickets.
 ========================================================================
@@ -1464,6 +1535,7 @@ begin! = {
     paint!
   }
   sub Terminal.key, (k Text) -> { key!(k) }
+  sub Terminal.mouse, (kind: Text, x: Integer, y: Integer, at: Integer) -> { mouse!(kind, x, y, at) }
   \ A change keeps the cursor on its ticket, and a carried card where it's carried.
   sub Board.changes, (n Integer) -> {
     if grabbed == "" { keep! } else { recarry! }

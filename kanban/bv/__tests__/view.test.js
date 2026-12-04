@@ -123,6 +123,33 @@ describe('the board\'s view', () => {
     expect((await key('\x1b[5~'))[0]).toBe('« Inbox 1 / 3                               »    To Do 1                                  ›');
   });
 
+  it('a press on a card puts the cursor on it; a press on no card does nothing', async () => {
+    // Cells as the terminal reports them, from 1, 1: Inbox's cards from x 1, To Do's from 47, both
+    // from line 3, under the header and rule.
+    expect((await key('\x1b[<0;6;5M')).slice(0, 5)).toEqual([
+      '« Inbox 2 / 3                               »    To Do 1                                  ›',
+      '───────────────────────────────────────────   ───────────────────────────────────────────',
+      '- Alpha is a ticket with quite a long title   - Delta',
+      '  that needs wrapping onto a second line a…',
+      '«- Beta                                     »',
+    ]);
+    expect((await key('\x1b[<0;6;5m'))[0]).toBe('« Inbox 2 / 3                               »    To Do 1                                  ›');
+    expect((await key('\x1b[<0;51;3M'))[2]).toBe('- Alpha is a ticket with quite a long title   «- Delta                                    »');
+    for (const cell of ['45;3', '6;2', '51;5']) {
+      expect((await key(`\x1b[<0;${cell}M`))[0]).toBe(' Inbox 3                                      « To Do 1 / 1                              ›»');
+    }
+  });
+
+  it('a second press on a card at once peeks at it; the wheel steps the row of the column under the pointer', async () => {
+    await key('\x1b[<0;6;3M');
+    await key('\x1b[<0;51;3M');
+    expect((await key('\x1b[<0;51;3M')).slice(0, 2)).toEqual([' Delta', ' To Do  ·  delta.md']);
+    expect((await key('\x1b'))[0]).toBe(' Inbox 3                                      « To Do 1 / 1                              ›»');
+    expect((await key('\x1b[<0;6;3M'))[0]).toBe('« Inbox 1 / 3                               »    To Do 1                                  ›');
+    expect((await key('\x1b[<65;6;4M'))[0]).toBe('« Inbox 2 / 3                               »    To Do 1                                  ›');
+    expect((await key('\x1b[<64;6;4M'))[0]).toBe('« Inbox 1 / 3                               »    To Do 1                                  ›');
+  });
+
   it('right and left cross to the card nearest the same line, the window of columns following; they wrap', async () => {
     expect((await key('\x1b[C')).slice(0, 3)).toEqual([
       ' Inbox 3                                      « To Do 1 / 1                              ›»',

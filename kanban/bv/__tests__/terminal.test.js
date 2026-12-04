@@ -47,7 +47,7 @@ describe('terminal', () => {
     expect(take()).toBe('\x1b[Hone\x1b[K\r\ntwo\x1b[K\x1b[J');
   });
 
-  it('a key reaches the subscriber by name, or as its character; a mouse report is dropped', async () => {
+  it('a key reaches the subscriber by name, or as its character; a mouse report is no key', async () => {
     stdin.emit('data', '\x1b[A');
     await settle();
     expect((await ask('seen')).re[0]).toBe('up');
@@ -64,6 +64,36 @@ describe('terminal', () => {
     stdout.emit('resize');
     await settle();
     expect(await ask('seen')).toEqual({ id: String(n), re: ['enter', 120n, 40n], ty: ['Text', 'Integer', 'Integer'], to: 'c' });
+  });
+
+  it('a mouse report reaches the mouse\'s subscriber: the left button\'s press and release, and the wheel, at a cell from 0, 0', async () => {
+    stdin.emit('data', '\x1b[<0;10;5M');
+    await settle();
+    expect(await ask('clicked')).toEqual({ id: String(n), re: ['press 9 4'], ty: ['Text'], to: 'c' });
+    stdin.emit('data', '\x1b[<0;10;5m');
+    await settle();
+    expect((await ask('clicked')).re[0]).toBe('release 9 4');
+    stdin.emit('data', '\x1b[<64;1;1M');
+    await settle();
+    expect((await ask('clicked')).re[0]).toBe('wheel-up 0 0');
+    stdin.emit('data', '\x1b[<65;3;2M');
+    await settle();
+    expect((await ask('clicked')).re[0]).toBe('wheel-down 2 1');
+  });
+
+  it('another button is no report; one cut across two reads is read whole; keys and reports mixed come in order', async () => {
+    stdin.emit('data', '\x1b[<2;7;7M');
+    await settle();
+    expect((await ask('clicked')).re[0]).toBe('wheel-down 2 1');
+    stdin.emit('data', 'q\x1b[<0;2');
+    await settle();
+    expect([(await ask('seen')).re[0], (await ask('clicked')).re[0]]).toEqual(['q', 'wheel-down 2 1']);
+    stdin.emit('data', '0;8M');
+    await settle();
+    expect([(await ask('seen')).re[0], (await ask('clicked')).re[0]]).toEqual(['q', 'press 19 7']);
+    stdin.emit('data', '\x1b[<0;20;8mz\x1b[B');
+    await settle();
+    expect([(await ask('seen')).re[0], (await ask('clicked')).re[0]]).toEqual(['down', 'release 19 7']);
   });
 
   it('hand gives the terminal to a command, takes it back, and replies its exit code', async () => {

@@ -4,6 +4,9 @@
 //   Terminal.enter(title: "Kanban")...           // the alternate screen, raw mode, the title
 //   sub Terminal.key, (key Text) { … }           // "up", "enter", "esc", "space", … or the character
 //   sub Terminal.size, (columns: Integer, rows: Integer) { … }   // now, and on every resize
+//   sub Terminal.mouse, (kind: Text, x: Integer, y: Integer, at: Integer) { … }
+//        // "press", "release", "wheel-up" or "wheel-down", at a cell from 0, 0 top left,
+//        // `at` milliseconds into the epoch (the binding's clock)
 //   Terminal.paint(lines: ["…", …])...           // the screen, from the top
 //   code Integer = Terminal.hand!(command: "vi file")   // the terminal to a command, and back
 //   code Integer = Terminal.hand!(command: "vi file", dir: "..")   // run in a folder, read from
@@ -25,6 +28,7 @@ export const document = {
     'paint.': [{ args: [{ lines: ['%t', 'List', ['Text']] }], writes: true }],
     key: [{ re: ['Text'], writes: false }],
     size: [{ re: [{ columns: 'Integer', rows: 'Integer' }], writes: false }],
+    mouse: [{ re: [{ kind: 'Text', x: 'Integer', y: 'Integer', at: 'Integer' }], writes: false }],
     'hand!': [{ args: [{ command: 'Text', dir: ['%opt', 'Text'] }], re: ['Integer'], writes: true }],
   },
 };
@@ -58,20 +62,40 @@ const KEYS = {
   '\x03': 'ctrl-c',
 };
 
-// The keys in what the terminal sent: escape sequences whole; mouse reports dropped.
-export function keysOf(data) {
+// A mouse report (SGR: `ESC [ < button ; x ; y M`, `m` for a release) as what it says: the
+// left button's press or release, or the wheel, at a cell counted from 0, 0. Any other button,
+// and motion, is none.
+const WHEEL = { 64: 'wheel-up', 65: 'wheel-down' };
+function mouseOf(report) {
+  const [, b, x, y, end] = report.match(/^\x1b\[<(\d+);(\d+);(\d+)([Mm])$/) ?? [];
+  if (b === undefined) return null;
+  const button = Number(b);
+  const kind = WHEEL[button] ?? (button === 0 ? (end === 'M' ? 'press' : 'release') : null);
+  return kind && { kind, x: BigInt(Number(x) - 1), y: BigInt(Number(y) - 1) };
+}
+
+// What the terminal sent, in order: its keys (escape sequences whole) and its mouse reports;
+// and the rest, a mouse report cut off at the end of what was sent, to go before what comes
+// next.
+export function inputOf(data) {
   const out = [];
   let i = 0;
   while (i < data.length) {
     const rest = data.slice(i);
-    const mouse = rest.match(/^\x1b\[<[0-9;]*[Mm]/);
-    if (mouse) { i += mouse[0].length; continue; }
+    if (/^\x1b\[(<[0-9;]*)?$/.test(rest)) return { events: out, rest };
+    const report = rest.match(/^\x1b\[<[0-9;]*[Mm]/);
+    if (report) {
+      const m = mouseOf(report[0]);
+      if (m) out.push({ mouse: m });
+      i += report[0].length;
+      continue;
+    }
     const seq = rest.match(/^\x1b\[[0-9;]*[A-Za-z~]/) || rest.match(/^\x1bO[A-Za-z]/);
     const k = seq ? seq[0] : [...rest][0];
-    out.push(KEYS[k] ?? k);
+    out.push({ key: KEYS[k] ?? k });
     i += k.length;
   }
-  return out;
+  return { events: out, rest: '' };
 }
 
 // A List as it arrives: messages pass as objects, so a Brevity List is its cells (head,
@@ -91,11 +115,12 @@ function create(binding) {
   let title = null;   // set while the screen is ours
   const keyWatchers = [];
   const sizeWatchers = [];
+  const mouseWatchers = [];
 
   const show = (t) => stdout.write(`\x1b]0;${t}\x07\x1b]1;${t}\x07\x1b]2;${t}\x07`);
   const takeScreen = () => {
-    // Mouse reporting on (SGR), so a wheel scroll arrives as a mouse report, dropped, not as
-    // arrow keys or scrollback.
+    // Mouse reporting on (SGR): a click and the wheel arrive as mouse reports, not as arrow
+    // keys or scrollback.
     stdout.write(`${ESC}?1049h${ESC}?25l${ESC}?1000h${ESC}?1006h`);
     show(title);
     stdin.setRawMode(true);
@@ -120,8 +145,15 @@ function create(binding) {
   const size = () => [{ columns: BigInt(stdout.columns || 80), rows: BigInt(stdout.rows || 24) }];
   const SIZE_TY = [{ columns: 'Integer', rows: 'Integer' }];
   stdin.setEncoding?.('utf8');
+  const MOUSE_TY = [{ kind: 'Text', x: 'Integer', y: 'Integer', at: 'Integer' }];
+  let held = '';
   stdin.on('data', (data) => {
-    for (const k of keysOf(String(data))) for (const w of keyWatchers) reply(w, [k], ['Text']);
+    const { events, rest } = inputOf(held + String(data));
+    held = rest;
+    for (const e of events) {
+      if (e.mouse) for (const w of mouseWatchers) reply(w, [{ ...e.mouse, at: BigInt(binding.timers.now()) }], MOUSE_TY);
+      else for (const w of keyWatchers) reply(w, [e.key], ['Text']);
+    }
   });
   stdout.on('resize', () => { for (const w of sizeWatchers) reply(w, size(), SIZE_TY); });
 
@@ -154,8 +186,9 @@ function create(binding) {
     receive(msg) {
       const [raw, op] = Array.isArray(msg.op) ? msg.op : [[], msg.op];
       const args = plain(raw);
-      // A subscription: `$sub` to a member, `:key` or `:size`.
+      // A subscription: `$sub` to a member, `:key`, `:mouse` or `:size`.
       if (op === '$sub' && msg.to === ':key') { keyWatchers.push(msg); return; }
+      if (op === '$sub' && msg.to === ':mouse') { mouseWatchers.push(msg); return; }
       if (op === '$sub' && msg.to === ':size') { sizeWatchers.push(msg); reply(msg, size(), SIZE_TY); return; }
       const handler = msg.to === undefined ? ops[op] : null;
       if (!handler) {
