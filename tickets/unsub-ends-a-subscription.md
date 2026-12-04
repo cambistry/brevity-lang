@@ -1,5 +1,6 @@
 ---
 created: 2026-12-04
+commit: https://github.com/cambistry/brevity-lang/commit/48c9866a0a6d005abe2f30e1792dd509af8e46c6
 ---
 # `$unsub` should end a subscription
 
