@@ -2,7 +2,7 @@
 created: 2026-12-02
 commit: https://github.com/cambistry/brevity-lang/commit/8eaf25ec0054143e5f40746c4f3594ace937ef48
 ---
-# Comments should be `\`, `\\ … \\` and fences only
+# Comments should be `\`, `\ … \` and fences only
 
 Design: `notes/comments-and-fenced-text-2026-12-02.md`, "Comments".
 
@@ -17,7 +17,7 @@ Today:
 
 Want:
 - `\` followed by a space or the end of the line comments out the rest of the line.
-- `\\ … \\` is an inline comment, closed on its own line; unclosed is a compile error.
+- `\ … \` is an inline comment, closed on its own line; unclosed is a compile error.
 - `\` followed by anything else is a compile error.
 - A fence is a line of nothing but `-` or nothing but `=`, three or more. One that starts a line
   opens a block comment. A `-` comment closes on a `-` fence of exactly its opener's length; an
