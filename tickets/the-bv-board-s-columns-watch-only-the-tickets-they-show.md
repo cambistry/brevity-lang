@@ -45,7 +45,10 @@ Worktree `.worktrees/the-bv-board-s-columns-watch-only-the-tickets-they-show`, f
 
 ## Blocked
 
-On `a-subscribed-function-follows-the-cells-of-the-functions-it-calls`: `@rows` calling
+On `a-subscribed-function-follows-the-cells-of-the-functions-it-calls`,
+`a-map-that-is-a-function-s-value-is-used` and `a-lambda-in-a-class-reads-an-outer-dir-s-entries`.
+The note's example also needs `->` after a class's params (`*(lines *Text) -> {`), one cell
+per declaration, and `List.map(xs) (x) -> { … }` (no `map xs, f` form). First of the three: `@rows` calling
 `slugs` isn't republished when `@offset` changes. Probed on opre with a Dir[TicketFile]
 (scratch, not committed): with the window inlined into `@rows`, an edit in the window
 republishes, one outside sends nothing, and an offset change reads one ticket and drops one.
