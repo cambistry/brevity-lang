@@ -24,3 +24,29 @@ Everything else stays on the spawned-instance path.
 - Benchmarks on rust (and erlang, if pursued) show a meaningful gain on a single-instance-heavy program; otherwise close the ticket.
 - No behaviour change: every test in classes, self, destructure, operators, types and cam gives the same results with flattening on and off. A compiler flag to turn it off, for differential testing, is part of the deliverable.
 - classes/instances.test.js keeps passing, so multi-construction is never flattened.
+
+## Blocked
+
+Waits on the user: pursue, or close? Measured 2026-12-04 on `main` (51e26a8c), as the
+acceptance asks first. A class built once at file init, its writer called in a loop, against
+the same code as the file's own function and cell; the time to answer one call that loops:
+
+| target | times | class instance | flat |
+|---|---|---|---|
+| rust | 1,000 | 26.3 ms | 19.8 ms |
+| rust | 20,000 | 264.3 ms | 216.0 ms |
+| erlang | 1,000 | 1.3 ms | 0.5 ms |
+| erlang | 20,000 | 17.0 ms | 4.2 ms |
+| js | 20,000 | 129.9 ms | 145.1 ms (no spawned instances on js) |
+
+So per call: rust ~2.4 µs more (~22%), erlang ~0.6 µs more (~4×). That's an upper bound: the
+loop does nothing but call. A program waiting on I/O or other actors gains far less.
+
+Leaning: close, or defer. Rust's gain is ~22% only where calling a single-instance class's
+functions is all a handler does, and the work is large: the escape analysis, a flag, and a
+differential test of every optimised shape. Erlang's ratio is big, its absolute cost small.
+
+Done: the benchmark (two scripts, run through `createActor`; not committed). Found
+`fix-rust-a-class-writer-s-reply-written-to-a-cell-doesn-t-build` (Exterminate) writing it.
+Next, if pursued: the safety analysis (constructed once at init, never escapes, no `class`) on
+rust first, with the flag and the differential runs.
