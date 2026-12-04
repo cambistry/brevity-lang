@@ -23,7 +23,6 @@ a-typed-field-of-a-typed-value-goes-on-the-wire-in-its-wire-form
 a-lambda-s-value-given-by-a-call-of-a-typed-value-is-the-value
 a-field-of-a-typed-lambda-param-is-typed-where-it-s-read
 js-gives-null-for-an-if-nested-in-an-else-bound-as-a-value
-generics-and-shapes-use-tagged-forms
 an-object-s-names-are-sorted-and-unique
 a-reply-s-spread-keeps-the-fields-beside-it
 a-sub-handler-s-param-named-as-a-cell-reads-the-cell

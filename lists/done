@@ -23,6 +23,7 @@ the-board-grabs-drops-and-moves-a-card
 comments-and-test-titles-use-current-opre-addresses
 the-board-model-places-cards-in-columns
 unions-optionals-and-functions-use-tagged-forms
+generics-and-shapes-use-tagged-forms
 normalization-and-the-text-types
 type-encodings-are-built-and-read-in-one-module
 what-an-app-s-scratch-dir-implies
