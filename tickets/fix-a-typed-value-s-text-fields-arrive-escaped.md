@@ -50,3 +50,8 @@ named tag to its fields) or in `_bvAs`, which has the fields.
 
 Repro, the board's view: `.scratch/done-repro.mjs` in the main checkout (a stand-in terminal; it
 jumps to Done's first card and reports any line wider than the terminal).
+
+## Superseded (2026-12-03)
+
+Its fix landed with `fix-the-bv-print-shows-a-title-s-backslash-doubled` (`98e75d95`): a reply
+slot tagged with a `%` form is decoded as one value. This ticket's branch was dropped unlanded.
