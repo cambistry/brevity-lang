@@ -150,6 +150,42 @@ describe('the board\'s view', () => {
     expect((await key('\x1b[<64;6;4M'))[0]).toBe('« Inbox 1 / 3                               »    To Do 1                                  ›');
   });
 
+  it('a press moved off its cell carries the card under the pointer, to a row of a column or after its last card; the release drops it', async () => {
+    await key('\x1b[<0;6;5M');
+    expect((await key('\x1b[<32;51;3M')).slice(0, 4)).toEqual([
+      ' Inbox 2                                      « To Do 1 / 2                              ›»',
+      '───────────────────────────────────────────   ───────────────────────────────────────────',
+      '- Alpha is a ticket with quite a long title   [- Beta                                     ]',
+      '  that needs wrapping onto a second line a…   - Delta',
+    ]);
+    expect((await key('\x1b[<32;51;6M')).slice(2, 4)).toEqual([
+      '- Alpha is a ticket with quite a long title   - Delta',
+      '  that needs wrapping onto a second line a…   [- Beta                                     ]',
+    ]);
+    expect((await key('\x1b[<0;51;6m'))[3]).toBe('  that needs wrapping onto a second line a…   «- Beta                                     »');
+    expect([readFileSync(join(lists, 'inbox'), 'utf8'), readFileSync(join(lists, 'todo'), 'utf8')]).toEqual(['alpha\ngamma\n', 'delta\nbeta\n']);
+    await key('\x1b[<0;51;4M');
+    expect((await key('\x1b[<32;6;5M')).slice(4, 6)).toEqual([
+      '[- Beta                                     ]',
+      '- gamma  (not found here: no ticket file in',
+    ]);
+    await key('\x1b[<0;6;5m');
+    expect([readFileSync(join(lists, 'inbox'), 'utf8'), readFileSync(join(lists, 'todo'), 'utf8')]).toEqual(['alpha\nbeta\ngamma\n', 'delta\n']);
+  });
+
+  it('a card carried to the screen\'s edge brings the hidden column beyond into view; esc puts it back, and the release then drops nothing', async () => {
+    await key('\x1b[<0;6;3M');
+    expect((await key('\x1b[<32;90;3M')).slice(0, 4)).toEqual([
+      '‹To Do 1                                      « Done 1 / 1                                »',
+      '───────────────────────────────────────────   ───────────────────────────────────────────',
+      '- Delta                                       [- Alpha is a ticket with quite a long title]',
+      '                                              [  that needs wrapping onto a second line a…]',
+    ]);
+    expect((await key('\x1b'))[0]).toBe('« Inbox 1 / 3                               »    To Do 1                                  ›');
+    expect((await key('\x1b[<0;90;3m'))[2]).toBe('«- Alpha is a ticket with quite a long title»   - Delta');
+    expect([readFileSync(join(lists, 'inbox'), 'utf8'), existsSync(join(lists, 'done'))]).toEqual(['alpha\nbeta\ngamma\n', false]);
+  });
+
   it('right and left cross to the card nearest the same line, the window of columns following; they wrap', async () => {
     expect((await key('\x1b[C')).slice(0, 3)).toEqual([
       ' Inbox 3                                      « To Do 1 / 1                              ›»',

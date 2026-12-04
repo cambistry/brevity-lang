@@ -1286,18 +1286,27 @@ key! = (k Text) -> {
 The mouse, while the board is browsed (not in the peek, a filter, a
 carry or a prompt): a press on a card puts the cursor on it, and a
 second on the same card within 400 ms peeks at it, as enter does; the
-wheel steps the row of the column under the pointer.
+wheel steps the row of the column under the pointer. A press held and
+moved off its cell grabs the card, carries it under the pointer and
+drops it on the release, as space and the arrows do.
 ------------------------------------------------------------------------
 pressCard *Text = ""  \ The card last pressed, and when (ms).
 pressAt *Integer = 0
+pressing *Boolean = false  \ The button held since a press on a card, from that cell; and whether it has moved off it.
+heldX *Integer = 0
+heldY *Integer = 0
+dragging *Boolean = false
 
 mouse! = (kind Text, x Integer, y Integer, at Integer) -> {
   browsing = not prompting and rejecting == "" and confirming == "" and peeking == "" and not filtering and not jumping and not picking and grabbed == ""
-  if browsing {
+  if pressing and (kind == "drag" or kind == "release") {
+    drag!(kind, x, y)
+    paint!
+  } else if browsing {
     message <- ""
     i Integer = columnAtX(x)
     row Integer = rowAtY!(i, y)
-    if kind == "press" and row >= 0 { press!(i, row, at) }
+    if kind == "press" and row >= 0 { press!(i, row, x, y, at) }
     if kind == "wheel-up" and i >= 0 { wheel!(i, 0 - 1) }
     if kind == "wheel-down" and i >= 0 { wheel!(i, 1) }
     here = selected
@@ -1305,7 +1314,7 @@ mouse! = (kind Text, x Integer, y Integer, at Integer) -> {
     paint!
   }
 }
-press! = (i Integer, row Integer, at Integer) -> {
+press! = (i Integer, row Integer, x Integer, y Integer, at Integer) -> {
   card Text = List.at(cardsAt(i), row)
   col <- i
   remember!(slugAt(i), row, topOf(slugAt(i)))
@@ -1316,6 +1325,58 @@ press! = (i Integer, row Integer, at Integer) -> {
   }
   pressCard <- if again { "" } else { card }
   pressAt <- at
+  pressing <- not again
+  heldX <- x
+  heldY <- y
+  dragging <- false
+}
+
+------------------------------------------------------------------------
+The button held from a press: moved off its cell, the card is grabbed;
+then carried, and dropped on the release. Esc meanwhile puts it back (a
+carry's cancel), and the drag carries nothing more.
+------------------------------------------------------------------------
+drag! = (kind Text, x Integer, y Integer) -> {
+  if kind == "drag" and not dragging and (x != heldX or y != heldY) {
+    grab!
+    dragging <- true
+    pressCard <- ""  \ A press after a drag is no double click.
+  }
+  if kind == "drag" and dragging and grabbed != "" { carryTo!(x, y) }
+  if kind == "release" {
+    if dragging and grabbed != "" { drop! }
+    pressing <- false
+    dragging <- false
+  }
+}
+
+------------------------------------------------------------------------
+The carried card under the pointer: in the column there, at the row
+there, or after its last card. At the screen's left or right edge, the
+hidden column beyond comes into view, as a carry by the arrows brings
+it. Never into the unfiled column, which no list holds.
+------------------------------------------------------------------------
+carryTo! = (x Integer, y Integer) -> {
+  total = List.size(board)
+  n Integer = shown
+  to Integer = if x <= 0 and left > 0 { left - 1 } else if x >= width - 1 and left + n < total { left + n } else { columnAtX(x) }
+  if to >= 0 and slugAt(to) != "(unfiled)" {
+    row Integer = rowUnder!(to, y)
+    among List[Text] = cardsAt(to)
+    cs List[Board::Column] = Carry.placed(board, grabbed, to, row, among)
+    board <- cs
+    col <- to
+    remember!(slugAt(to), List.index_of(cardsAt(to), grabbed), topOf(slugAt(to)))
+  }
+}
+rowUnder! = (i Integer, y Integer) : Integer -> {
+  cards List[Text] = cardsAt(i)
+  hs List[Integer] = heightsOf!(cards, cardWidth)
+  top Integer = topOf(slugAt(i))
+  line = clamp(y - 2, 0, bodyHeight - 1)
+  row Integer = rowAtLine(hs, top, line)
+  below Integer = sum(List.slice(hs, top, row + 1))
+  if line >= below { List.size(cards) } else { row }
 }
 wheel! = (i Integer, by Integer) -> {
   slug = slugAt(i)

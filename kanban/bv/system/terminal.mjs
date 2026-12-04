@@ -5,7 +5,8 @@
 //   sub Terminal.key, (key Text) { … }           // "up", "enter", "esc", "space", … or the character
 //   sub Terminal.size, (columns: Integer, rows: Integer) { … }   // now, and on every resize
 //   sub Terminal.mouse, (kind: Text, x: Integer, y: Integer, at: Integer) { … }
-//        // "press", "release", "wheel-up" or "wheel-down", at a cell from 0, 0 top left,
+//        // "press", "drag" (moved with it held), "release", "wheel-up" or "wheel-down", at a
+//        // cell from 0, 0 top left,
 //        // `at` milliseconds into the epoch (the binding's clock)
 //   Terminal.paint(lines: ["…", …])...           // the screen, from the top
 //   code Integer = Terminal.hand!(command: "vi file")   // the terminal to a command, and back
@@ -63,14 +64,14 @@ const KEYS = {
 };
 
 // A mouse report (SGR: `ESC [ < button ; x ; y M`, `m` for a release) as what it says: the
-// left button's press or release, or the wheel, at a cell counted from 0, 0. Any other button,
-// and motion, is none.
+// left button's press, its motion held (32 added) or its release, or the wheel, at a cell
+// counted from 0, 0. Any other button is none.
 const WHEEL = { 64: 'wheel-up', 65: 'wheel-down' };
 function mouseOf(report) {
   const [, b, x, y, end] = report.match(/^\x1b\[<(\d+);(\d+);(\d+)([Mm])$/) ?? [];
   if (b === undefined) return null;
   const button = Number(b);
-  const kind = WHEEL[button] ?? (button === 0 ? (end === 'M' ? 'press' : 'release') : null);
+  const kind = WHEEL[button] ?? (button === 32 ? 'drag' : button === 0 ? (end === 'M' ? 'press' : 'release') : null);
   return kind && { kind, x: BigInt(Number(x) - 1), y: BigInt(Number(y) - 1) };
 }
 
@@ -119,15 +120,15 @@ function create(binding) {
 
   const show = (t) => stdout.write(`\x1b]0;${t}\x07\x1b]1;${t}\x07\x1b]2;${t}\x07`);
   const takeScreen = () => {
-    // Mouse reporting on (SGR): a click and the wheel arrive as mouse reports, not as arrow
-    // keys or scrollback.
-    stdout.write(`${ESC}?1049h${ESC}?25l${ESC}?1000h${ESC}?1006h`);
+    // Mouse reporting on (SGR), motion with a button held too: a click, a drag and the wheel
+    // arrive as mouse reports, not as arrow keys or scrollback.
+    stdout.write(`${ESC}?1049h${ESC}?25l${ESC}?1000h${ESC}?1002h${ESC}?1006h`);
     show(title);
     stdin.setRawMode(true);
     stdin.resume();
   };
   const giveScreen = () => {
-    stdout.write(`${ESC}?1006l${ESC}?1000l${ESC}?25h${ESC}?1049l`);
+    stdout.write(`${ESC}?1006l${ESC}?1002l${ESC}?1000l${ESC}?25h${ESC}?1049l`);
     stdin.setRawMode(false);
   };
   // The terminal as it was: once, whenever it was ours.
@@ -150,7 +151,9 @@ function create(binding) {
   stdin.on('data', (data) => {
     const { events, rest } = inputOf(held + String(data));
     held = rest;
-    for (const e of events) {
+    // A drag reports each cell crossed: of those read at once, only the last is told.
+    const told = events.filter((e, i) => !(e.mouse?.kind === 'drag' && events[i + 1]?.mouse?.kind === 'drag'));
+    for (const e of told) {
       if (e.mouse) for (const w of mouseWatchers) reply(w, [{ ...e.mouse, at: BigInt(binding.timers.now()) }], MOUSE_TY);
       else for (const w of keyWatchers) reply(w, [e.key], ['Text']);
     }

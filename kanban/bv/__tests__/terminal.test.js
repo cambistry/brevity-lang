@@ -37,7 +37,7 @@ describe('terminal', () => {
   it('enter takes the screen: the title pushed and set, the alternate screen, mouse reporting, raw mode', async () => {
     expect(await ask('enter!')).toEqual({ id: String(n), re: [{ done: true }], ty: [{ done: 'Boolean' }], to: 'c' });
     await settle();
-    expect(take()).toBe('\x1b[22;0t\x1b[?1049h\x1b[?25l\x1b[?1000h\x1b[?1006h\x1b]0;Kanban\x07\x1b]1;Kanban\x07\x1b]2;Kanban\x07');
+    expect(take()).toBe('\x1b[22;0t\x1b[?1049h\x1b[?25l\x1b[?1000h\x1b[?1002h\x1b[?1006h\x1b]0;Kanban\x07\x1b]1;Kanban\x07\x1b]2;Kanban\x07');
     expect({ raw: stdin.raw, paused: stdin.paused }).toEqual({ raw: true, paused: false });
   });
 
@@ -69,7 +69,7 @@ describe('terminal', () => {
   it('a mouse report reaches the mouse\'s subscriber: the left button\'s press and release, and the wheel, at a cell from 0, 0', async () => {
     stdin.emit('data', '\x1b[<0;10;5M');
     await settle();
-    expect(await ask('clicked')).toEqual({ id: String(n), re: ['press 9 4'], ty: ['Text'], to: 'c' });
+    expect(await ask('clicked')).toEqual({ id: String(n), re: ['press 9 4', 2n], ty: ['Text', 'Integer'], to: 'c' });
     stdin.emit('data', '\x1b[<0;10;5m');
     await settle();
     expect((await ask('clicked')).re[0]).toBe('release 9 4');
@@ -96,18 +96,31 @@ describe('terminal', () => {
     expect([(await ask('seen')).re[0], (await ask('clicked')).re[0]]).toEqual(['down', 'release 19 7']);
   });
 
+  it('motion with the left button held is a drag; of drags read at once, only the last is told', async () => {
+    const before = (await ask('clicked')).re[1];
+    stdin.emit('data', '\x1b[<0;5;5M\x1b[<32;6;5M');
+    await settle();
+    expect((await ask('clicked')).re).toEqual(['drag 5 4', before + 2n]);
+    stdin.emit('data', '\x1b[<32;7;5M\x1b[<32;8;6M\x1b[<32;9;6M');
+    await settle();
+    expect((await ask('clicked')).re).toEqual(['drag 8 5', before + 3n]);
+    stdin.emit('data', '\x1b[<32;10;6M\x1b[<0;10;6m');
+    await settle();
+    expect((await ask('clicked')).re).toEqual(['release 9 5', before + 5n]);
+  });
+
   it('hand gives the terminal to a command, takes it back, and replies its exit code', async () => {
     take();
     expect(await ask('hand!')).toEqual({ id: String(n), re: [3n], ty: ['Integer'], to: 'c' });
     expect(commands).toEqual([{ command: 'vi x.md', opts: { stdio: 'inherit', shell: true }, raw: false }]);
     expect(stdin.raw).toBe(true);
-    expect(take()).toBe('\x1b[?1006l\x1b[?1000l\x1b[?25h\x1b[?1049l\x1b[?1049h\x1b[?25l\x1b[?1000h\x1b[?1006h\x1b]0;Kanban\x07\x1b]1;Kanban\x07\x1b]2;Kanban\x07');
+    expect(take()).toBe('\x1b[?1006l\x1b[?1002l\x1b[?1000l\x1b[?25h\x1b[?1049l\x1b[?1049h\x1b[?25l\x1b[?1000h\x1b[?1002h\x1b[?1006h\x1b]0;Kanban\x07\x1b]1;Kanban\x07\x1b]2;Kanban\x07');
   });
 
   it('SIGTERM restores the terminal, then exits with 143', () => {
     take();
     for (const fn of handlers.SIGTERM) fn();
-    expect(take()).toBe('\x1b[?1006l\x1b[?1000l\x1b[?25h\x1b[?1049l\x1b[23;0t');
+    expect(take()).toBe('\x1b[?1006l\x1b[?1002l\x1b[?1000l\x1b[?25h\x1b[?1049l\x1b[23;0t');
     expect({ raw: stdin.raw, exits }).toEqual({ raw: false, exits: [143] });
   });
 
@@ -120,6 +133,6 @@ describe('terminal', () => {
     await ask('enter!');
     await ask('leave!');
     await settle();
-    expect(take()).toBe('\x1b[22;0t\x1b[?1049h\x1b[?25l\x1b[?1000h\x1b[?1006h\x1b]0;Kanban\x07\x1b]1;Kanban\x07\x1b]2;Kanban\x07\x1b[?1006l\x1b[?1000l\x1b[?25h\x1b[?1049l\x1b[23;0t');
+    expect(take()).toBe('\x1b[22;0t\x1b[?1049h\x1b[?25l\x1b[?1000h\x1b[?1002h\x1b[?1006h\x1b]0;Kanban\x07\x1b]1;Kanban\x07\x1b]2;Kanban\x07\x1b[?1006l\x1b[?1002l\x1b[?1000l\x1b[?25h\x1b[?1049l\x1b[23;0t');
   });
 });

@@ -4,9 +4,13 @@ last *Text = ""
 width *Integer = 0
 height *Integer = 0
 mouse *Text = ""
+reports *Integer = 0
 
 sub Terminal.key, (key Text) -> { last <- key }
-sub Terminal.mouse, (kind: Text, x: Integer, y: Integer, at: Integer) -> { mouse <- "#{kind} #{x} #{y}" }
+sub Terminal.mouse, (kind: Text, x: Integer, y: Integer, at: Integer) -> {
+  mouse <- "#{kind} #{x} #{y}"
+  reports <- reports + 1
+}
 sub Terminal.size, (columns: Integer, rows: Integer) -> {
   width <- columns
   height <- rows
@@ -35,5 +39,6 @@ sub Terminal.size, (columns: Integer, rows: Integer) -> {
 }
 @clicked = {
   m Text = mouse
-  return m
+  r Integer = reports
+  return m, r
 }
