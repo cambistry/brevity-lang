@@ -1,7 +1,7 @@
 ---
 created: 2026-12-02
 ---
-# Consider a lineal closer with a space: `end get`, `end @get`, `end #get`
+# Consider lineal closer with a space: `end get`, `end @get`, `end #get`
 
 Follows `lineal-rework`, which closes a `-->` body with `end` and the binding's name written
 against it: `end#parse` for `parse`, `end#helper` for `#helper`, `end@get` or `end#@get` for
