@@ -2,7 +2,6 @@ map-type-package
 array-type-package
 design-integrate-catch-and-exception
 overload-with-fn-lambda1-lambda2
-review-entire-test-suite-for-unneeded-wrapper-functions
 the-browser-refuses-file-and-dir
 prefix-bang-negates
 valueless-attributes
