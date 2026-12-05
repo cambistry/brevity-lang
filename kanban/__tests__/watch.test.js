@@ -5,8 +5,8 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 
 // kanban/board.mjs --watch, run on a copy of the board in a scratch tree, so each
-// change below is a real change on disk. The board finds its columns beside its own file and
-// its tickets and lists in .kanban/ beside that, so the copy needs no configuration.
+// change below is a real change on disk. The board finds its columns, tickets and lists in
+// .kanban/ beside its folder, so the copy needs no configuration.
 const BOARD = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'board.mjs');
 // "Real time": well under the old 15 s poll, with room for a loaded machine (a full test run
 // spawns many processes beside this one).
@@ -47,7 +47,7 @@ beforeEach(async () => {
   fs.copyFileSync(BOARD, path.join(kanban, 'board.mjs'));
   fs.copyFileSync(path.join(path.dirname(BOARD), 'station.mjs'), path.join(kanban, 'station.mjs'));
   fs.copyFileSync(path.join(path.dirname(BOARD), 'rejections.mjs'), path.join(kanban, 'rejections.mjs'));
-  fs.writeFileSync(path.join(kanban, 'columns'), 'inbox Inbox\ntodo To Do\n');
+  fs.writeFileSync(path.join(root, '.kanban', 'columns'), 'inbox Inbox\ntodo To Do\n');
   ticket('a', 'A');
   ticket('b', 'B');
   list('inbox', 'a');
@@ -101,12 +101,12 @@ describe('the board shows changes on disk as they happen', () => {
   });
 
   it('a column added to the columns file', async () => {
-    fs.writeFileSync(path.join(kanban, 'columns'), 'inbox Inbox\ntodo To Do\nqueued Queued\n');
+    fs.writeFileSync(path.join(root, '.kanban', 'columns'), 'inbox Inbox\ntodo To Do\nqueued Queued\n');
     await shows('## Inbox (inbox, 1)\n- A  [a]\n\n## To Do (todo, 1)\n- B  [b]\n\n## Queued (queued, 0)\n\n');
   });
 
   it('a tree it cannot read, said, and then the tree once it can', async () => {
-    const columns = path.join(kanban, 'columns');
+    const columns = path.join(root, '.kanban', 'columns');
     fs.renameSync(columns, `${columns}.away`);
     await shows(`board: not reloaded: ENOENT: no such file or directory, open '${columns}'\n`);
     fs.renameSync(`${columns}.away`, columns);

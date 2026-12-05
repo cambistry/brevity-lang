@@ -52,7 +52,7 @@ beforeEach(async () => {
   fs.copyFileSync(BOARD, path.join(kanban, 'board.mjs'));
   fs.copyFileSync(path.join(path.dirname(BOARD), 'station.mjs'), path.join(kanban, 'station.mjs'));
   fs.copyFileSync(path.join(path.dirname(BOARD), 'rejections.mjs'), path.join(kanban, 'rejections.mjs'));
-  write(path.join(kanban, 'columns'), 'inbox Inbox\ntodo To Do\n');
+  write(path.join(root, '.kanban', 'columns'), 'inbox Inbox\ntodo To Do\n');
   ticket('a', 'A');
   ticket('b', 'B');
   ticket('c', 'C');

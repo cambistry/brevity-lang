@@ -15,7 +15,7 @@ const claims = join(root, '.kanban', 'claims');
 for (const d of [app, lists, tickets, claims]) mkdirSync(d, { recursive: true });
 cpSync(join(bv, '..', 'station.mjs'), join(root, 'kanban', 'station.mjs'));
 cpSync(bv, app, { recursive: true, filter: (src) => !/__tests__|\.opre-build|\.scratch/.test(src) });
-writeFileSync(join(root, 'kanban', 'columns'), 'inbox   Inbox\nactive  Active\nreview  Review\n');
+writeFileSync(join(root, '.kanban', 'columns'), 'inbox   Inbox\nactive  Active\nreview  Review\n');
 writeFileSync(join(lists, 'inbox'), 'alpha\ngone\n');
 writeFileSync(join(lists, 'active'), 'beta\n');
 writeFileSync(join(lists, 'review'), 'gamma\nepsilon\n');

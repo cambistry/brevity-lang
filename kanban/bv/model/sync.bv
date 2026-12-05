@@ -64,14 +64,15 @@ integrate! = (n Integer) : Text -> {
 }
 
 ------------------------------------------------------------------------
-The lists, tickets and claims as they are, committed: `order` when only
-the lists or claims changed, else `tickets`. "committed", "" when there
-was nothing to commit, or why it failed.
+The lists, tickets, claims and columns file as they are, committed:
+`order` when only the lists, claims or columns changed, else `tickets`.
+"committed", "" when there was nothing to commit, or why it failed.
 ------------------------------------------------------------------------
 commit! = () : Text -> {
   code!(["add", "-A", "--", "lists"])
   code!(["add", "-A", "--", "tickets"])
   code!(["add", "-A", "--", "claims"])
+  code!(["add", "-A", "--", "columns"])
   same Integer = code!(["diff", "--cached", "--quiet"])
   if same == 0 { return "" }
   names = out!(["diff", "--cached", "--name-only", "--", "tickets"])

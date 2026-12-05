@@ -1,6 +1,6 @@
 ========================================================================
 The board's order: .kanban/lists/<status>, one slug per line; and its
-columns file.
+columns file, .kanban/columns.
 ========================================================================
 use Dir, File
 
@@ -47,7 +47,7 @@ type Lines(Text) {
 }
 
 lists = Dir[Lines]("../../../.kanban/lists/*")
-columns = File[Lines]("../../columns")
+columns = File[Lines]("../../../.kanban/columns")
 
 ------------------------------------------------------------------------
 How many changes its watch has heard: what a view of the lists

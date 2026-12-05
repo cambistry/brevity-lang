@@ -14,7 +14,7 @@ const tickets = join(root, '.kanban', 'tickets');
 mkdirSync(app, { recursive: true });
 mkdirSync(tickets, { recursive: true });
 mkdirSync(join(root, '.kanban', 'lists'), { recursive: true });
-writeFileSync(join(root, 'kanban', 'columns'), '');
+writeFileSync(join(root, '.kanban', 'columns'), '');
 cpSync(join(bv, '..', 'station.mjs'), join(root, 'kanban', 'station.mjs'));
 cpSync(bv, app, { recursive: true, filter: (src) => !/__tests__|\.opre-build|\.scratch/.test(src) });
 writeFileSync(join(tickets, 'alpha.md'), '---\ncreated: 2026-11-30\nstatus: review\ncommit: https://github.com/o/r/commit/a1\n---\n# Alpha\n\nThe first.\n');

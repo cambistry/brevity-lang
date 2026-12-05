@@ -20,6 +20,7 @@ git(root, 'init', '-q', '--bare', '-b', 'kanban', origin);
 git(root, 'clone', '-q', origin, seed);
 git(seed, 'checkout', '-q', '-b', 'kanban');
 for (const d of ['lists', 'tickets']) mkdirSync(join(seed, d), { recursive: true });
+writeFileSync(join(seed, 'columns'), 'inbox   Inbox\ntodo    To Do\n');
 writeFileSync(join(seed, 'lists', 'inbox'), 'alpha\nbeta\n');
 writeFileSync(join(seed, 'tickets', 'alpha.md'), '# Alpha\n');
 writeFileSync(join(seed, 'tickets', 'beta.md'), '# Beta\n');
@@ -35,7 +36,6 @@ const app = join(root, 'kanban', 'bv');
 mkdirSync(app, { recursive: true });
 cpSync(join(bv, '..', 'station.mjs'), join(root, 'kanban', 'station.mjs'));
 cpSync(bv, app, { recursive: true, filter: (src) => !/__tests__|\.opre-build|\.scratch/.test(src) });
-writeFileSync(join(root, 'kanban', 'columns'), 'inbox   Inbox\ntodo    To Do\n');
 
 const intervals = [];
 const timers = { setInterval: (fn, ms) => { intervals.push({ fn, ms }); return intervals.length; }, clearInterval() {}, setTimeout, clearTimeout, now: () => Date.now() };
@@ -144,6 +144,16 @@ describe('the board\'s sync', () => {
     await key('\r');
     await until(() => { try { return atOrigin('lists/todo') === 'alpha\ngamma'; } catch { return false; } });
     expect([atOrigin('lists/inbox'), atOrigin('lists/todo')]).toEqual(['beta', 'alpha\ngamma']);
+  });
+
+  it('a change to the columns file is committed with the next move, and pushed', async () => {
+    writeFileSync(join(kanban, 'columns'), 'inbox   Inbox\ntodo    To Do\ndone    Done\n');
+    await until(async () => (await held()) === 'inbox:beta todo:alpha,gamma done:');
+    await key(' ');
+    await key('\x1b[C');
+    await key('\r');
+    await until(() => { try { return atOrigin('lists/done') === 'alpha'; } catch { return false; } });
+    expect([atOrigin('columns'), atOrigin('lists/done')]).toEqual(['inbox   Inbox\ntodo    To Do\ndone    Done', 'alpha']);
   });
 
   it('q waits for the last sync, and leaves only its failure on the screen', async () => {

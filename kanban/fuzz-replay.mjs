@@ -19,7 +19,7 @@ const lists = path.join(root, '.kanban', 'lists');
 for (const d of [kanban, tickets, lists]) fs.mkdirSync(d, { recursive: true });
 fs.copyFileSync(BOARD, path.join(kanban, 'board.mjs'));
 fs.copyFileSync(path.join(path.dirname(BOARD), 'station.mjs'), path.join(kanban, 'station.mjs'));
-fs.writeFileSync(path.join(kanban, 'columns'), 'inbox Inbox\ntodo To Do\nqueued Queued\nreview Review\ndone Done\n');
+fs.writeFileSync(path.join(root, '.kanban', 'columns'), 'inbox Inbox\ntodo To Do\nqueued Queued\nreview Review\ndone Done\n');
 for (const s of SLUGS) fs.writeFileSync(path.join(tickets, `${s}.md`), `---\ncreated: 2026-11-29\n---\n# T ${s}\n`);
 const list = (c, slugs) => fs.writeFileSync(path.join(lists, c), slugs.map(s => `${s}\n`).join(''));
 list('inbox', SLUGS.slice(0, 6));

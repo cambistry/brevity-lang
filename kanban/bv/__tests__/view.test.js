@@ -18,7 +18,7 @@ mkdirSync(lists, { recursive: true });
 mkdirSync(tickets, { recursive: true });
 cpSync(join(bv, '..', 'station.mjs'), join(root, 'kanban', 'station.mjs'));
 cpSync(bv, app, { recursive: true, filter: (src) => !/__tests__|\.opre-build|\.scratch/.test(src) });
-writeFileSync(join(root, 'kanban', 'columns'), 'ideas   Ideas\ntodo    To Do\ndone    Done\n');
+writeFileSync(join(root, '.kanban', 'columns'), 'ideas   Ideas\ntodo    To Do\ndone    Done\n');
 // .kanban as a worktree has it: the board starts only over one.
 writeFileSync(join(root, '.kanban', '.git'), 'gitdir: none\n');
 writeFileSync(join(lists, 'ideas'), 'alpha\nbeta\ngamma\n');
@@ -366,7 +366,7 @@ describe('the board\'s view', () => {
     ]);
     await key('{');
     // Drafts and Done both have `d`.
-    writeFileSync(join(root, 'kanban', 'columns'), 'ideas   Ideas\ntodo    To Do\ndone    Done\ndrafts  Drafts\n');
+    writeFileSync(join(root, '.kanban', 'columns'), 'ideas   Ideas\ntodo    To Do\ndone    Done\ndrafts  Drafts\n');
     for (let i = 0; i < 50 && !(await key('r'))[0].includes('›'); i++) await new Promise((r) => setTimeout(r, 20));
     for (let i = 0; i < 50; i++) {
       await key('j');
@@ -380,7 +380,7 @@ describe('the board\'s view', () => {
     await key('j');
     await key('d');
     expect((await key('\r'))[0]).toBe('‹To Do 2                                      « Done 0                                   ›»');
-    writeFileSync(join(root, 'kanban', 'columns'), 'ideas   Ideas\ntodo    To Do\ndone    Done\n');
+    writeFileSync(join(root, '.kanban', 'columns'), 'ideas   Ideas\ntodo    To Do\ndone    Done\n');
     for (let i = 0; i < 50 && (await key('r'))[0].includes('›'); i++) await new Promise((r) => setTimeout(r, 20));
     await key('{');
   });
@@ -632,7 +632,7 @@ describe('the board\'s view', () => {
   it('a card dropped from Review into reJected asks why; enter adds the reason to its ticket, dated', async () => {
     const d = new Date();
     const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    writeFileSync(join(root, 'kanban', 'columns'), 'ideas   Ideas\ntodo    To Do\ndone    Done\nreview  Review\nrejected  reJected\n');
+    writeFileSync(join(root, '.kanban', 'columns'), 'ideas   Ideas\ntodo    To Do\ndone    Done\nreview  Review\nrejected  reJected\n');
     writeFileSync(join(tickets, 'zeta.md'), '# Zeta\n\nDone, it says.\n');
     writeFileSync(join(lists, 'review'), 'zeta\n');
     // Jumping to Review until the new list's card shows there.

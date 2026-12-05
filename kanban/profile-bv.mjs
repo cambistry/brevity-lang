@@ -49,8 +49,8 @@ const root = mkdtempSync(join(tmpdir(), 'profile-bv-'));
 const app = join(root, 'kanban', 'bv');
 mkdirSync(app, { recursive: true });
 cpSync(join(repo, 'kanban', 'bv'), app, { recursive: true, filter: (s) => !/__tests__|\.opre-build|\.scratch/.test(s) });
-for (const f of ['station.mjs', 'columns']) cpSync(join(repo, 'kanban', f), join(root, 'kanban', f));
-for (const d of ['lists', 'tickets', 'claims']) {
+cpSync(join(repo, 'kanban', 'station.mjs'), join(root, 'kanban', 'station.mjs'));
+for (const d of ['lists', 'tickets', 'claims', 'columns']) {
   if (existsSync(join(kanban, d))) cpSync(join(kanban, d), join(root, '.kanban', d), { recursive: true });
 }
 // A worktree's link, as .kanban has, which the board starts only over; no repository behind

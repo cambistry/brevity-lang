@@ -30,7 +30,7 @@ const CLAIMS = path.join(WORKTREE, 'claims');
 const STALE_MS = (Number(process.env.KANBAN_STALE_HOURS) || 4) * 3600 * 1000;
 // The column of tickets in no list. It has no list file: a ticket leaves it when it's put in a list.
 const UNFILED = '(unfiled)';
-const COLUMNS_FILE = path.join(HERE, 'columns');
+const COLUMNS_FILE = path.join(WORKTREE, 'columns');
 const BRANCH = 'kanban';
 const POLL_MS = (Number(process.env.KANBAN_POLL) || 15) * 1000;
 // Column width aims for MIN_COL..MAX_COL, GAP apart; the cursor scrolls hidden columns into view.
@@ -1106,7 +1106,7 @@ function onDiskChange(fn) {
     return fs.watch(dir, soon);
   });
   // The folder, not the file: an editor's save replaces the file, which ends a watch on it.
-  watchers.push(fs.watch(HERE, (_, name) => { if (name === path.basename(COLUMNS_FILE)) soon(); }));
+  watchers.push(fs.watch(WORKTREE, (_, name) => { if (name === path.basename(COLUMNS_FILE)) soon(); }));
   return () => { clearTimeout(timer); watchers.forEach(w => w.close()); };
 }
 

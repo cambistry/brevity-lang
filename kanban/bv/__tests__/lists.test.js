@@ -16,7 +16,7 @@ mkdirSync(lists, { recursive: true });
 mkdirSync(join(root, '.kanban', 'tickets'), { recursive: true });
 cpSync(join(bv, '..', 'station.mjs'), join(root, 'kanban', 'station.mjs'));
 cpSync(bv, app, { recursive: true, filter: (src) => !/__tests__|\.opre-build|\.scratch/.test(src) });
-writeFileSync(join(root, 'kanban', 'columns'), '# status-slug  Column name\ninbox   Inbox\n\ntodo    To Do   # next\n');
+writeFileSync(join(root, '.kanban', 'columns'), '# status-slug  Column name\ninbox   Inbox\n\ntodo    To Do   # next\n');
 writeFileSync(join(lists, 'inbox'), 'alpha\n\nbeta\n');
 writeFileSync(join(lists, 'todo'), '');
 
@@ -127,7 +127,7 @@ describe('the board\'s lists', () => {
   it('counts a change to the columns file, and reads it as it is now', async () => {
     const changes = async () => Number((await host.send(main, { id: 'n', op: '$get', to: './model/lists:changes', from: 'c' })).re[0]);
     const before = await changes();
-    writeFileSync(join(root, 'kanban', 'columns'), 'inbox   Inbox\ntodo    To Do\ndone    Done\n');
+    writeFileSync(join(root, '.kanban', 'columns'), 'inbox   Inbox\ntodo    To Do\ndone    Done\n');
     for (const end = Date.now() + 10000; Date.now() < end && (await changes()) === before;) await new Promise((r) => setTimeout(r, 20));
     expect(await changes()).toBeGreaterThan(before);
     expect(await host.send(main, { id: '1', op: 'columns', to: './model/lists', from: 'c' }))

@@ -17,7 +17,7 @@ mkdirSync(lists, { recursive: true });
 mkdirSync(tickets, { recursive: true });
 cpSync(join(bv, '..', 'station.mjs'), join(root, 'kanban', 'station.mjs'));
 cpSync(bv, app, { recursive: true, filter: (src) => !/__tests__|\.opre-build|\.scratch/.test(src) });
-writeFileSync(join(root, 'kanban', 'columns'), '# status-slug  Column name\ninbox   Inbox\ntodo    To Do   # next\ndone\n');
+writeFileSync(join(root, '.kanban', 'columns'), '# status-slug  Column name\ninbox   Inbox\ntodo    To Do   # next\ndone\n');
 writeFileSync(join(lists, 'inbox'), 'alpha\nbeta\n');
 writeFileSync(join(lists, 'todo'), 'gamma\nalpha\n');
 writeFileSync(join(lists, 'odd'), 'delta\n');
