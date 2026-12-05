@@ -44,3 +44,10 @@ should answer a failure that can be seen.
 Done: the fix, on `t/the-bv-board-s-cursor-leaves-its-ticket-when-a-change-lands-under-load`
 (`WIP:` commit, `kanban/bv/__main__.bv` only; the board suite green). Next, if it's
 wanted: `land.mjs` with `--test "npm run test:board"`.
+
+## Blocked (2026-12-05)
+
+Waits on `the-bv-board-s-lists-model-keeps-an-older-list-when-two-changes-to-it-overlap` (Queued). Rebased on main (1b843c70); the board suite passes. Checking it under
+load (a CPU hog per core, 40 runs) failed on that bug in the sync test (the model kept an older
+inbox for 15 s), not on the cursor. Next: once it lands, rebase, run the load loop again, land
+with `npm run test:board`.
