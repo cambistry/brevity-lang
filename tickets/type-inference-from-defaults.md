@@ -22,3 +22,14 @@ To settle:
 - Whether a default that isn't a literal (`end = start + 10`) gives its type too, as an untyped
   bind takes its value's.
 - The same for a `type`'s fields, whose defaults are literals (`redesign-optional-params`).
+
+## Decision (2026-12-04)
+
+- **Spelling:** `(x = 1)` positional, `(state: = "complete")` named: each takes its type from
+  its default. `state: "complete"` is a matched value (`values-in-params-for-overloads`), never
+  a default.
+- **A default that isn't a literal gives its type too** when it can be inferred, as an untyped
+  bind takes its value's: `(a Integer, b = a + 1)` makes `b` an Integer. It stays an error only
+  when the type can't be inferred.
+- **A type's named field takes its type from its default:** `type Prefs(size: = 12)`. A
+  positional field keeps its type written.
