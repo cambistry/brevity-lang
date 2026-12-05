@@ -34,3 +34,9 @@ Waits on the user's decisions (2026-12-04):
 
 Done: nothing; no worktree. Next: with the answers in place of this section, write the forms on
 js, erlang and rust, then use them in the bv board's counted loops.
+
+RESPONSE TO QUESTIONS
+
+1. positional `(x Type, i Integer)` Should still support an arity-1 receiver
+2. Agree: those functions should be implemented with `over`, indexing for free. (But test.)
+3. Sounds good
