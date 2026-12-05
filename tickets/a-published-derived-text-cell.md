@@ -1,5 +1,6 @@
 ---
 created: 2026-12-05
+commit: https://github.com/cambistry/brevity-lang/commit/5d3a11bb087d4cdb04888c084dbcd840e0555b3f
 ---
 # A published derived cell: `@label = "Count: {{ @count }}"`
 
