@@ -1,5 +1,6 @@
 ---
 created: 2026-12-05
+commit: https://github.com/cambistry/brevity-lang/commit/cca143e060a5cccace7280d688a58da2af6433a4
 ---
 # Board: up/down arrows should scroll within the ticket view
 

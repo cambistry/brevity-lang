@@ -93,3 +93,4 @@ a-function-s-text-ref-param-takes-live-text
 a-snapshot-of-a-changing-cell-in-a-live-string
 fix-the-bv-board-holds-a-ticket-twice-when-files-change-while-it-lists
 the-bv-board-s-lists-model-keeps-an-older-list-when-two-changes-to-it-overlap
+board-up-down-arrows-should-scroll-within-the-ticket-view
