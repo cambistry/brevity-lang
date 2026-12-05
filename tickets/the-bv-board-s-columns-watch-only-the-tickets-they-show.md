@@ -49,3 +49,16 @@ The note's example needs `->` after a class's params (`*(lines *Text) -> {`), on
 declaration, and `List.map(xs) (x) -> { … }`. What blocked it has landed:
 `a-subscribed-function-follows-the-cells-of-the-functions-it-calls`,
 `a-map-that-is-a-function-s-value-is-used`, `a-lambda-in-a-class-reads-an-outer-dir-s-entries`.
+
+## Blocked
+
+On `a-read-on-a-class-instance-made-answering-a-sub-goes-out-as-a-sub`. The design, probed on
+opre (scratch, not committed): the tickets model holds a `Column` per status (a class, cells
+`@cards`, `@offset`, `@height`, `@rows` mapping the window's slugs to titles), with `@fill!`
+and `@window!(status, offset, height)` and `@rows(status)` reading the status's Column. The
+view subscribes to `Tickets.rows(status)` (a positional arg: a named one is unhandled) and
+writes the cards and windows. The first value comes; nothing after, as the instance's read is
+plain. Building the Column from the view (`Tickets.Column(…)`, a public class from another
+file) fails on opre (`window!` unhandled, and `c.height <- 2` compiles as a local child's).
+Nothing on the branch yet; it's rebased on main at 397fe667.
+
