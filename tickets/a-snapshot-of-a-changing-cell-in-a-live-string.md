@@ -11,3 +11,12 @@ refused (`A '#{ }' in a string with a '{{ }}' hole reads 'x', which changes`).
 Want: such a snapshot allowed and read once: the string's closure keeps the value read when the
 string was made. That needs a hole closure to capture values, which holes don't today (a hole
 reads only its actor's state).
+
+## Decisions (defaults taken while working the queue, 2026-12-05)
+
+- The snapshot is kept in a hidden `*Text` cell per changing `#{ }`, written just before the
+  statement that makes the string. A hole's address is per place written, not per making: a
+  string made again reads again, and every holder of that hole sees the newer snapshot.
+- Bound at the actor's level: the cell starts with the snapshot's text. Replied by a function:
+  made at each call, and at a call of it in its own actor.
+- The write is the string's own: it doesn't make the function a writer (no `!`).
