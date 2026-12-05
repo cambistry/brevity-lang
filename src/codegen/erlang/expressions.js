@@ -1,3 +1,4 @@
+import { takesIndex } from '../../list_methods.js';
 import { returnShapes, withTailReply, bodied } from '../../return_shapes.js';
 import { lambdaValue } from '../send_scopes.js';
 import { sendFromOf, hasSendScope } from '../send_scopes.js';
@@ -1627,9 +1628,12 @@ function genFunctionLiteral(ctx, expr, typeEnv, sCtx, selfName, outerRenames) {
       const inline = erlLambdaUsesOuterRefs(ctx, e.fn);
       const fn = inline ? genFunctionLiteral(ctx, e.fn, typeEnv, sCtx, undefined, new Map([...(outerRenames || []), ...innerRenames])) : null;
       const label = inline ? null : erlGenLambdaArgLabel(ctx, e.fn, typeEnv, sCtx);
-      if (e.type === 'OverExpr') return `brevity_map(${list}, ${fn ?? `fun(Item_) -> ${erlEachCall(ctx, e.fn, label, 'Item_')} end`})`;
-      const step = fn ? `fun(Item_, Acc_) -> (${fn})(Acc_, Item_) end` : `fun(Item_, Acc_) -> ${erlEachCall(ctx, e.fn, label, 'Acc_, Item_')} end`;
-      return e.initial ? `brevity_foldl(${list}, ${genInnerExpr(e.initial)}, ${step})` : `brevity_foldl1(${step}, ${list})`;
+      const ix = takesIndex(e);
+      const [item, ixed] = ix ? ['Item_, Ix_', '_ix'] : ['Item_', ''];
+      if (e.type === 'OverExpr') return `brevity_map${ixed}(${list}, ${fn ?? `fun(${item}) -> ${erlEachCall(ctx, e.fn, label, item)} end`})`;
+      const [params, args] = ix ? ['Item_, Acc_, Ix_', 'Acc_, Item_, Ix_'] : ['Item_, Acc_', 'Acc_, Item_'];
+      const step = fn ? `fun(${params}) -> (${fn})(${args}) end` : `fun(${params}) -> ${erlEachCall(ctx, e.fn, label, args)} end`;
+      return e.initial ? `brevity_foldl${ixed}(${list}, ${genInnerExpr(e.initial)}, ${step})` : `brevity_foldl1${ixed}(${step}, ${list})`;
     }
     // An exit to a `catch` around this fun: its tagged throw (genErlCatchStatement).
     if (e.type === 'LabelInvoke') {
@@ -1903,15 +1907,18 @@ function genOverExpr(ctx, expr, typeEnv, sCtx) {
     fn = erlVarName(expr.fn.name);
   } else if (expr.fn.type === 'Function' && !erlLambdaUsesOuterRefs(ctx, expr.fn)) {
     const label = erlGenLambdaArgLabel(ctx, expr.fn, typeEnv, sCtx);
-    fn = `fun(Item_) -> ${erlEachCall(ctx, expr.fn, label, 'Item_')} end`;
+    const item = takesIndex(expr) ? 'Item_, Ix_' : 'Item_';
+    fn = `fun(${item}) -> ${erlEachCall(ctx, expr.fn, label, item)} end`;
   } else {
     fn = genExpr(ctx, expr.fn, typeEnv, sCtx);
   }
-  return `brevity_map(${list}, ${fn})`;
+  // A function taking the index too gets it after the element (brevity_map_ix).
+  return `brevity_map${takesIndex(expr) ? '_ix' : ''}(${list}, ${fn})`;
 }
 
 function genReduceExpr(ctx, expr, typeEnv, sCtx) {
   const list = erlListOf(expr.collection, genExpr(ctx, expr.collection, typeEnv, sCtx));
+  const ix = takesIndex(expr);
   let fn;
   if (expr.fn.type === 'FnRef' && ctx.actorFnNames.has(expr.fn.name)) {
     fn = `fun(Item_, Acc_) -> ${erlEachCall(ctx, expr.fn, erlOp(expr.fn.name), 'Acc_, Item_')} end`;
@@ -1922,16 +1929,19 @@ function genReduceExpr(ctx, expr, typeEnv, sCtx) {
     fn = erlVarName(expr.fn.name);
   } else if (expr.fn.type === 'Function' && !erlLambdaUsesOuterRefs(ctx, expr.fn)) {
     const label = erlGenLambdaArgLabel(ctx, expr.fn, typeEnv, sCtx);
-    fn = `fun(Item_, Acc_) -> ${erlEachCall(ctx, expr.fn, label, 'Acc_, Item_')} end`;
+    fn = ix ? `fun(Item_, Acc_, Ix_) -> ${erlEachCall(ctx, expr.fn, label, 'Acc_, Item_, Ix_')} end`
+      : `fun(Item_, Acc_) -> ${erlEachCall(ctx, expr.fn, label, 'Acc_, Item_')} end`;
   } else {
-    // lists:foldl calls its fun (Item, Acc); a reduce's function takes (acc, item).
-    fn = `fun(Item_, Acc_) -> (${genExpr(ctx, expr.fn, typeEnv, sCtx)})(Acc_, Item_) end`;
+    // lists:foldl calls its fun (Item, Acc); a reduce's function takes (acc, item[, index]).
+    fn = ix ? `fun(Item_, Acc_, Ix_) -> (${genExpr(ctx, expr.fn, typeEnv, sCtx)})(Acc_, Item_, Ix_) end`
+      : `fun(Item_, Acc_) -> (${genExpr(ctx, expr.fn, typeEnv, sCtx)})(Acc_, Item_) end`;
   }
+  const ixed = ix ? '_ix' : '';
   if (expr.initial) {
     const init = genExpr(ctx, expr.initial, typeEnv, sCtx);
-    return `brevity_foldl(${list}, ${init}, ${fn})`;
+    return `brevity_foldl${ixed}(${list}, ${init}, ${fn})`;
   }
-  return `brevity_foldl1(${fn}, ${list})`;
+  return `brevity_foldl1${ixed}(${fn}, ${list})`;
 }
 
 

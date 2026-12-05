@@ -1,3 +1,4 @@
+import { takesIndex } from '../../list_methods.js';
 import { returnShapes, withTailReply, bodied } from '../../return_shapes.js';
 import { lambdaValue } from '../send_scopes.js';
 import { publicLabel } from '../../singleton_classes.js';
@@ -789,7 +790,7 @@ export function genExpr(ctx, expr) {
   const listOf = (e) => (CALL_LIKE.has(e.type) ? `_bvWireList(${jsOne(ctx, e, '_')}, 'List', true)` : genExpr(ctx, e));
   if (expr.type === 'OverExpr') {
     const fnCode = genLambdaAwareFnArg(ctx, expr.fn);
-    return `await _List.mapAsync(${listOf(expr.collection)}, ${fnCode})`;
+    return `await _List.mapAsync(${listOf(expr.collection)}, ${fnCode}${takesIndex(expr) ? ', true' : ''})`;
   }
   if (expr.type === 'SortByExpr') {
     return `await _List.sortByAsync(${listOf(expr.list)}, ${genLambdaAwareFnArg(ctx, expr.fn)}, ${expr.byKey})`;
@@ -797,7 +798,7 @@ export function genExpr(ctx, expr) {
   if (expr.type === 'ReduceExpr') {
     const init = expr.initial ? genExpr(ctx, expr.initial) : 'null';
     const fnCode = genLambdaAwareFnArg(ctx, expr.fn);
-    return `await _List.foldAsync(${listOf(expr.collection)}, ${init}, ${fnCode})`;
+    return `await _List.foldAsync(${listOf(expr.collection)}, ${init}, ${fnCode}${takesIndex(expr) ? ', true' : ''})`;
   }
   if (expr.type === 'BinaryExpr') {
     const left = CALL_LIKE.has(expr.left.type) ? jsOne(ctx, expr.left, '_') : genExpr(ctx, expr.left);

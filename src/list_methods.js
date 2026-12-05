@@ -39,3 +39,11 @@ export const LIST_METHODS = new Map([
   ['sort',          { arity: [1, 2], returns: 'List' }],
   ['join',          { arity: [2, 2], returns: 'Text' }],
 ]);
+
+// Whether an `over` or `reduce` gives its function each element's index too, an Integer
+// from 0: when the function is a lambda taking one more param than the element (and,
+// for `reduce`, the seed).
+export function takesIndex(expr) {
+  const n = expr.fn?.type === 'Function' ? (expr.fn.params || []).length : 0;
+  return n === (expr.type === 'ReduceExpr' ? 3 : 2);
+}

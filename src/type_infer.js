@@ -123,6 +123,9 @@ export function inferType(expr, env) {
     const p = expr.fn.params?.[0];
     const local = new Map(env || []);
     if (p) { const pt = p.typeEnc ?? p.type ?? elem; if (known(pt)) local.set(p.name, pt); }
+    // Its second, when it takes one, is the element's index.
+    const ix = expr.fn.params?.[1];
+    if (ix) local.set(ix.name, 'Integer');
     const tail = expr.fn.expr ?? expr.fn.body?.findLast(st => st.type === 'ImplicitReturn')?.expr;
     const r = tail ? inferType(tail, local) : undefined;
     if (known(r)) return listOf(r);

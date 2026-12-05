@@ -35,12 +35,13 @@ export const LIST_PREAMBLE = `const _List = {
   cons(head, tail) { return { head, tail }; },
   from(arr) { if (arr === null) return null; return arr.reduceRight((tail, head) => ({ head, tail }), _L_NIL); },
   toArray(list) { if (_L_END(list)) return []; const a = []; while (!_L_END(list)) { a.push(list.head); list = list.tail; } return a; },
-  async mapAsync(list, fn) {
+  // indexed: the function takes each element's index from 0 too, an Integer.
+  async mapAsync(list, fn, indexed = false) {
     if (_L_END(list)) return _L_NIL;
     const results = [];
     let cur = list;
-    while (!_L_END(cur)) {
-      results.push(await fn(cur.head));
+    for (let i = 0n; !_L_END(cur); i++) {
+      results.push(await (indexed ? fn(cur.head, i) : fn(cur.head)));
       cur = cur.tail;
     }
     return _List.from(results);
@@ -69,17 +70,19 @@ export const LIST_PREAMBLE = `const _List = {
     };
     return _List.from(await sort(a));
   },
-  async foldAsync(list, initial, fn) {
+  async foldAsync(list, initial, fn, indexed = false) {
     if (_L_END(list)) return null;
     let acc = initial;
     let cur = list;
+    let i = 0n;
     if (acc === null) {
       acc = cur.head;
       cur = cur.tail;
+      i++;
       if (_L_END(cur)) return acc;
     }
-    while (!_L_END(cur)) {
-      acc = await fn(acc, cur.head);
+    for (; !_L_END(cur); i++) {
+      acc = await (indexed ? fn(acc, cur.head, i) : fn(acc, cur.head));
       cur = cur.tail;
     }
     return acc;

@@ -1,3 +1,4 @@
+import { takesIndex } from '../../list_methods.js';
 import { sendFromOf, hasSendScope, lambdaValue, lambdaClassKey } from '../send_scopes.js';
 import { nextLambdaNumber } from '../lambda_numbers.js';
 import { isSendOperand } from '../send_operands.js';
@@ -240,24 +241,28 @@ function genRustLabelExitLoop(expr, typeEnv, eCtx) {
     typeEnv.set(param.name, t);
     return `let ${rustIdent(param.name)}: ${rustType(t)} = ${convertFromValue(`${from}.clone()`, t)};`;
   };
-  const [first, second] = fn.params || [];
+  const [first, second, third] = fn.params || [];
   const initType = expr.initial ? inferType(expr.initial, typeEnv) : elemOf;
-  // The params are bound before the body is generated, so it reads them typed.
+  // The params are bound before the body is generated, so it reads them typed; the
+  // index, when the function takes it, from the loop's count.
+  const ix = takesIndex(expr);
   const head = expr.type === 'OverExpr'
-    ? bind(first, '_el', elemOf)
-    : `${bind(first, '_a', initType === elemOf ? elemOf : undefined)} ${bind(second, '_el', elemOf)}`;
+    ? `${bind(first, '_el', elemOf)} ${ix ? bind(second, '_ixv', 'Integer') : ''}`
+    : `${bind(first, '_a', initType === elemOf ? elemOf : undefined)} ${bind(second, '_el', elemOf)} ${ix ? bind(third, '_ixv', 'Integer') : ''}`;
+  const ixv = ix ? 'let _ixv: Value = json!(_ix as i64);' : '';
   const { tail, rest } = lambdaTail(fn);
   const hasTail = tail !== undefined && tail.type !== 'LabelInvoke' && tail.type !== 'IfExpr';
   const body = fn.body ?? [{ type: 'ImplicitReturn', expr: fn.expr }];
   const stmts = (hasTail ? rest : body).map(st => genRustCatchBodyStmt(st, typeEnv, '')).join(' ');
   const value = hasTail ? forceJsonWrap(toJsonValue(genRustExpr(tail, typeEnv, eCtx), declaredReturn(fn))) : 'Value::Null';
   if (expr.type === 'OverExpr') {
-    return `{ let _cv = (${coll}).clone(); match _cv.as_array().cloned() { Some(_arr) => { let mut _out: Vec<Value> = Vec::new(); for _el in _arr { ${head} ${stmts} _out.push(${value}); } Value::Array(_out) } None => Value::Null } }`;
+    return `{ let _cv = (${coll}).clone(); match _cv.as_array().cloned() { Some(_arr) => { let mut _out: Vec<Value> = Vec::new(); for (_ix, _el) in _arr.into_iter().enumerate() { ${ixv} ${head} ${stmts} _out.push(${value}); } Value::Array(_out) } None => Value::Null } }`;
   }
-  const loop = (rest) => `for _el in ${rest}.iter().cloned() { ${head} ${stmts} _a = ${value}; } _a`;
+  // Without a seed the first element is the accumulator, so the loop's count from 1.
+  const loop = (rest, from) => `for (_ix, _el) in ${rest}.iter().cloned().enumerate() { let _ix = _ix + ${from}; ${ixv} ${head} ${stmts} _a = ${value}; } _a`;
   const run = expr.initial
-    ? `{ let mut _a: Value = ${forceJsonWrap(toJsonValue(genRustExpr(expr.initial, typeEnv, eCtx), initType))}; ${loop('_arr[..]')} }`
-    : `if _arr.is_empty() { Value::Null } else { let mut _a: Value = _arr[0].clone(); ${loop('_arr[1..]')} }`;
+    ? `{ let mut _a: Value = ${forceJsonWrap(toJsonValue(genRustExpr(expr.initial, typeEnv, eCtx), initType))}; ${loop('_arr[..]', 0)} }`
+    : `if _arr.is_empty() { Value::Null } else { let mut _a: Value = _arr[0].clone(); ${loop('_arr[1..]', 1)} }`;
   return `{ let _cv = (${coll}).clone(); match _cv.as_array().cloned() { Some(_arr) => ${run}, None => Value::Null } }`;
 }
 
@@ -1530,6 +1535,12 @@ ${subRegLines.join('\n')}
       } else {
         stmtLines.push(`let ${paramName} = _el.clone();`);
       }
+      // The index, when the function takes it.
+      const ixParam = takesIndex(expr) ? params[1] : null;
+      if (ixParam) {
+        stmtLines.push(`let ${rustIdent(ixParam.name)}: ${rustType('Integer')} = ${convertFromValue('json!(_ix as i64)', 'Integer')};`);
+        typeEnv.set(ixParam.name, 'Integer');
+      }
       for (const bs of bodyStmts) {
         if (bs.type === 'TypedAssign' && bs.value.type === 'FunctionCallExpr' && bs.value.callee?.type === 'Identifier' && G.ctx.actorFnNames.has(bs.value.callee.name)) {
           stmtLines.push(`let ${rustIdent(bs.name)}: ${rustType(bs.typeNameEnc)} = ${convertFromValue(rustOneOf(bs.value, typeEnv), bs.typeNameEnc)};`);
@@ -1572,7 +1583,7 @@ ${subRegLines.join('\n')}
         ? `BvObject::pack(&(${tailCode}))${rustOne()}` : tailCode;
       const wrapped = toJsonValue(innerExpr, retType);
       stmtLines.push(wrapped);
-      return `${coll}.as_array().map(|_arr| Value::Array(_arr.iter().map(|_el| { ${stmtLines.join(' ')} }).collect())).unwrap_or(Value::Null)`;
+      return `${coll}.as_array().map(|_arr| Value::Array(_arr.iter().enumerate().map(|(_ix, _el)| { ${stmtLines.join(' ')} }).collect())).unwrap_or(Value::Null)`;
     }
     return 'Value::Null';
   }
@@ -1619,11 +1630,16 @@ ${subRegLines.join('\n')}
       const itemRustType = itemType !== undefined ? rustType(itemType) : 'Value';
       if (accType !== undefined) typeEnv.set(accName, accType);
       if (itemType !== undefined) typeEnv.set(itemName, itemType);
+      // The index, when the function takes it: from 1 without a seed, whose first
+      // element is the accumulator.
+      const ixParam = takesIndex(expr) ? params[2] : null;
+      if (ixParam) typeEnv.set(ixParam.name, 'Integer');
+      const ixBind = (from) => (ixParam ? `let ${rustIdent(ixParam.name)}: ${rustType('Integer')} = ${convertFromValue(`json!((_ix + ${from}) as i64)`, 'Integer')};` : '');
       if (expr.initial) {
         const initVal = toJsonValue(init, accType);
-        return `${coll}.as_array().map(|_arr| _arr.iter().fold(${initVal}, |_a: Value, _el| { let ${accName}: ${accRustType} = ${accAccess}; let ${itemName}: ${itemRustType} = ${itemAccess}; ${wrapped} })).unwrap_or(Value::Null)`;
+        return `${coll}.as_array().map(|_arr| _arr.iter().enumerate().fold(${initVal}, |_a: Value, (_ix, _el)| { let ${accName}: ${accRustType} = ${accAccess}; let ${itemName}: ${itemRustType} = ${itemAccess}; ${ixBind(0)} ${wrapped} })).unwrap_or(Value::Null)`;
       } else {
-        return `{ let _cv = ${coll}; if let Some(_arr) = _cv.as_array() { if _arr.is_empty() { Value::Null } else { _arr[1..].iter().fold(_arr[0].clone(), |_a: Value, _el| { let ${accName}: ${accRustType} = ${accAccess}; let ${itemName}: ${itemRustType} = ${itemAccess}; ${wrapped} }) } } else { Value::Null } }`;
+        return `{ let _cv = ${coll}; if let Some(_arr) = _cv.as_array() { if _arr.is_empty() { Value::Null } else { _arr[1..].iter().enumerate().fold(_arr[0].clone(), |_a: Value, (_ix, _el)| { let ${accName}: ${accRustType} = ${accAccess}; let ${itemName}: ${itemRustType} = ${itemAccess}; ${ixBind(1)} ${wrapped} }) } } else { Value::Null } }`;
       }
     }
     throw new Error("rust: a reduce's function has no value to fold");

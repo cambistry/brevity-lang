@@ -4985,12 +4985,15 @@ function typeSlotLambdas(body, typeEnv, actorByName) {
     if (n.type === 'Function') return; // its own body: validated with its own scope
     const lambda = (fn, types, what) => {
       if (fn?.type !== 'Function') return;
+      // The slot gives at most these values: a function takes them, or the first of them.
+      const n = (fn.params || []).length;
+      if (n > types.length) throw new Error(`${what} gives its function ${types.length} values, and it takes ${n}`);
       apply(fn.params || [], types, what);
       found.push({ params: fn.params || [], body: lambdaBody(fn) });
     };
-    if (n.type === 'OverExpr') lambda(n.fn, [elementOf(n.collection)], `'over' of ${shown(typeOf(n.collection))}`);
+    if (n.type === 'OverExpr') lambda(n.fn, [elementOf(n.collection), 'Integer'], `'over' of ${shown(typeOf(n.collection))}`);
     if (n.type === 'SortByExpr') { const e = elementOf(n.list); lambda(n.fn, [e, e], `'List.sort' of ${shown(typeOf(n.list))}`); }
-    if (n.type === 'ReduceExpr') lambda(n.fn, [typeOf(n.initial), elementOf(n.collection)], `'reduce' of ${shown(typeOf(n.collection))}`);
+    if (n.type === 'ReduceExpr') lambda(n.fn, [typeOf(n.initial), elementOf(n.collection), 'Integer'], `'reduce' of ${shown(typeOf(n.collection))}`);
     if (n.type === 'SubscribeCall' && Array.isArray(n.body) && (n.target?.type === 'RefRead' || n.target?.type === 'Identifier')) {
       const t = typeEnv.get(n.target.name);
       if (t !== undefined && !isFn(t)) apply(n.params || [], [t], `'sub ${n.target.name}'`);

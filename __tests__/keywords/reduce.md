@@ -29,11 +29,19 @@ Without an initial value:
 result Integer | null = reduce(nums, &add)
 ```
 
+With each element's index, from 0, as a third param:
+
+```brevity
+result Integer = reduce(0, nums) (acc Integer, item Integer, i Integer) { acc + item * i }
+```
+
 ## Tested Behavior
 
 - Parenthesized and no-paren call forms are supported.
 - Initial-value and no-initial forms are supported.
 - No-initial reduction of an empty list returns `null`.
+- A function of three params gets each element's index as its third: from 0, or from
+  1 without an initial value, whose first element starts the accumulator.
 - No-initial reduction uses `Integer | null` in tested examples.
 - Inline and lineal trailing block forms are supported.
 - A bare function name without `&` is a compile error.

@@ -1393,6 +1393,21 @@ brevity_foldl1(_Fn, []) -> null;
 brevity_foldl1(_Fn, [X]) -> X;
 brevity_foldl1(Fn, [H|T]) -> lists:foldl(Fn, H, T).
 
+%% The same, the fun given each element's index from 0 after the element.
+brevity_map_ix(null, _Fn) -> null;
+brevity_map_ix(List, Fn) -> lists:map(fun({X, I}) -> Fn(X, I) end, lists:zip(List, lists:seq(0, length(List) - 1))).
+
+brevity_foldl_ix(null, _Init, _Fn) -> null;
+brevity_foldl_ix(List, Init, Fn) -> brevity_foldl_ix_(List, Init, 0, Fn).
+
+brevity_foldl1_ix(_Fn, null) -> null;
+brevity_foldl1_ix(_Fn, []) -> null;
+brevity_foldl1_ix(Fn, [H|T]) -> brevity_foldl_ix_(T, H, 1, Fn).
+
+brevity_foldl_ix_(List, Init, From, Fn) ->
+    {R, _} = lists:foldl(fun(X, {Acc, I}) -> {Fn(X, Acc, I), I + 1} end, {Init, From}, List),
+    R.
+
 %% Convert internal list to JSON-safe value ([] for empty)
 list_to_json(null) -> [];
 list_to_json([]) -> [];

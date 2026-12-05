@@ -11,16 +11,12 @@ filter leaves): before the card shown there, or after the last one
 shown, among all of the column's cards.
 ------------------------------------------------------------------------
 @placed = (cols List[Board::Column], card Text, to Integer, row Integer, among List[Text]) -> {
-  out *List[Board::Column] = []
-  i *Integer = 0
-  repeat while i < List.size(cols) {
-    c = List.at(cols, i) as Board::Column
+  out List[Board::Column] = List.map(cols) (c Board::Column, i Integer) -> {
     rest = List.filter(c.cards) (s) -> { s != card }
     shownHere = List.filter(among) (s) -> { s != card }
     at = if row < List.size(shownHere) { List.index_of(rest, List.at(shownHere, row)) } else if List.size(shownHere) > 0 { List.index_of(rest, List.last(shownHere)) + 1 } else { 0 }
     cards = if i == to { List.concat(List.append(List.take(rest, at), card), List.from(rest, at)) } else { rest }
-    out <- List.append(out, Board::Column(slug: c.slug, name: c.name, cards: cards))
-    i <- i + 1
+    Board::Column(slug: c.slug, name: c.name, cards: cards)
   }
   return out
 }
@@ -31,17 +27,13 @@ its neighbours there: after `prev`, else before `next`, else at `row`,
 so moves made meanwhile don't shift it.
 ------------------------------------------------------------------------
 @near = (cols List[Board::Column], card Text, to Integer, prev Text, next Text, row Integer) -> {
-  out *List[Board::Column] = []
-  i *Integer = 0
-  repeat while i < List.size(cols) {
-    c = List.at(cols, i) as Board::Column
+  out List[Board::Column] = List.map(cols) (c Board::Column, i Integer) -> {
     rest = List.filter(c.cards) (s) -> { s != card }
     p = List.index_of(rest, prev)
     n = List.index_of(rest, next)
     at = if prev != "" and p >= 0 { p + 1 } else if next != "" and n >= 0 { n } else if row < List.size(rest) { row } else { List.size(rest) }
     cards = if i == to { List.concat(List.append(List.take(rest, at), card), List.from(rest, at)) } else { rest }
-    out <- List.append(out, Board::Column(slug: c.slug, name: c.name, cards: cards))
-    i <- i + 1
+    Board::Column(slug: c.slug, name: c.name, cards: cards)
   }
   return out
 }
@@ -73,13 +65,9 @@ the first. -1 when none has it.
 ------------------------------------------------------------------------
 @named = (cols List[Board::Column], k Text, last Text, at Integer) -> {
   q = Text.lower(k)
-  places *List[Integer] = []
-  i *Integer = 0
-  repeat while i < List.size(cols) {
-    c = List.at(cols, i) as Board::Column
-    places <- if c.slug != "(unfiled)" and keyOf(c.name) == q { List.append(places, i) } else { places }
-    i <- i + 1
-  }
+  places List[Integer] = List.flatten(over(cols) (c Board::Column, i Integer) -> {
+    if c.slug != "(unfiled)" and keyOf(c.name) == q { [i] } else { [] }
+  })
   after List[Integer] = List.filter(places) (p) -> { p > at }
   pick = if List.size(places) == 0 { 0 - 1 } else if Text.lower(last) != q or List.size(after) == 0 { List.first(places) as Integer } else { List.first(after) as Integer }
   return pick

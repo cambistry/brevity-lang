@@ -393,12 +393,7 @@ bodyOf = (cards List[Text], cw Integer, space Integer, top Integer, cursor Integ
 Two runs of screen lines side by side.
 ------------------------------------------------------------------------
 beside = (a List[Text], b List[Text]) -> {
-  out *List[Text] = []
-  i *Integer = 0
-  repeat while i < List.size(b) {
-    out <- List.append(out, "#{List.at(a, i)}   #{List.at(b, i)}")
-    i <- i + 1
-  }
+  out List[Text] = List.map(b) (y Text, i Integer) -> { "#{List.at(a, i)}   #{y}" }
   out
 }
 

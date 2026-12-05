@@ -1,3 +1,4 @@
+import { takesIndex } from '../../list_methods.js';
 import { sendFromOf, hasSendScope, lambdaValue } from '../send_scopes.js';
 // statements.js — Statement generation for Rust codegen
 import { nextLambdaNumber } from '../lambda_numbers.js';
@@ -2369,12 +2370,18 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
         const loopEnv = new Map(typeEnv);
         const coll = genRustExpr(s.expr.collection, typeEnv);
         lines.push(`${I}if let Some(_arr) = ${coll}.as_array().cloned() {`);
-        lines.push(`${I}    for _el in _arr {`);
+        lines.push(`${I}    for (_ix, _el) in _arr.into_iter().enumerate() {`);
         if (param && hasType(param)) {
           lines.push(`${I}        let ${rustIdent(param.name)}: ${rustType(envTypeOf(param))} = ${convertFromValue('_el.clone()', envTypeOf(param))};`);
           loopEnv.set(param.name, envTypeOf(param));
         } else if (param) {
           lines.push(`${I}        let ${rustIdent(param.name)} = _el.clone();`);
+        }
+        // The index, when the function takes it.
+        const ixParam = takesIndex(s.expr) ? fn.params[1] : null;
+        if (ixParam) {
+          lines.push(`${I}        let ${rustIdent(ixParam.name)}: ${rustType('Integer')} = ${convertFromValue('json!(_ix as i64)', 'Integer')};`);
+          loopEnv.set(ixParam.name, 'Integer');
         }
         const stmts = fn.body.map(b => b.type === 'ImplicitReturn' ? { type: 'ExprStatement', expr: b.expr } : b);
         lines.push(...inRustBranchScope(() => genRustWhileBody(stmts, loopEnv, `${I}    `, null, 'return')));

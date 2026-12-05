@@ -3482,7 +3482,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     // The predicate, kept: `(x) -> if (test) [x] else []`, a literal's test inlined.
     let keep;
     const each = (x, test) => AST.ifExpr(test, AST.ifBranch({ expr: AST.listLiteral([AST.identifier(x)]) }), AST.ifBranch({ expr: AST.listLiteral([]) }));
-    if (fn.type === 'Function' && (fn.params || []).length === 1) {
+    // Its params are `over`'s: the element, and its index when it takes two.
+    if (fn.type === 'Function' && [1, 2].includes((fn.params || []).length)) {
       const x = fn.params[0].name;
       if (fn.expr) keep = AST.functionNode(fn.params, null, { expr: each(x, fn.expr) });
       else {
@@ -7171,6 +7172,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   settleWrites(result);
   settleUnusedMaps(result);
   settleSortFunctions(result);
+  settleIndexedRefs(result);
   settleClauseCalls(result);
   settleStatementIfs(result);
   captureReturnedCells(result);
@@ -7466,6 +7468,40 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       for (const [k, v] of Object.entries(node)) if (k !== 'loc' && v && typeof v === 'object') visit(v);
     };
     visit(program.actors);
+  }
+
+  // `over(xs, &f)` and `reduce(a, xs, &f)` of a function that takes the element's index
+  // too (`(x, i)`, `(acc, x, i)`): a lambda that passes it on, as one written in place
+  // is given it. The function is the body's local lambda of that name, else the actor's.
+  function settleIndexedRefs(program) {
+    const byName = new Map();
+    for (const a of program.actors || []) for (const f of a.functions || []) if (f.name && !byName.has(f.name)) byName.set(f.name, f);
+    const visit = (node, locals) => {
+      if (!node || typeof node !== 'object') return;
+      if (Array.isArray(node)) {
+        // A local lambda is known from its bind on.
+        const here = new Map(locals);
+        for (const n of node) {
+          if ((n?.type === 'Assign' || n?.type === 'TypedAssign') && n.value?.type === 'Function') here.set(n.name, n.value);
+          visit(n, here);
+        }
+        return;
+      }
+      if ((node.type === 'OverExpr' || node.type === 'ReduceExpr') && node.fn?.type === 'FnRef') {
+        const f = locals.get(node.fn.name) ?? byName.get(node.fn.name);
+        const slot = node.type === 'OverExpr' ? 2 : 3;
+        const n = (f?.params || []).length;
+        const what = node.type === 'OverExpr' ? 'over' : 'reduce';
+        if (n > slot) throw new Error(`'${what}' gives its function ${slot} values, and '${node.fn.name}' takes ${n}`);
+        if (n === slot) {
+          const names = node.type === 'OverExpr' ? ['__x', '__i'] : ['__acc', '__x', '__i'];
+          node.fn = AST.functionNode(names.map(name => ({ name, type: null, positional: true })), null,
+            { expr: AST.functionCallExpr(AST.identifier(node.fn.name), names.map(x => AST.identifier(x))) });
+        }
+      }
+      for (const [k, v] of Object.entries(node)) if (k !== 'loc' && v && typeof v === 'object') visit(v, locals);
+    };
+    visit(program.actors, new Map());
   }
 
   // A `map` is for its value: one whose value goes unused is an `over`, the form
