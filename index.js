@@ -11,6 +11,7 @@ import { serviceDocument, fileScope, documentClassTypes } from './src/service_do
 import { withInstanceTypes } from './src/type_enc.js';
 import { nodeTypeShown, dependencyAliases } from './src/type_shown.js';
 import { collectWarnings } from './src/warnings.js';
+import { flattenClasses } from './src/flatten_classes.js';
 
 await loadTargets();
 
@@ -104,6 +105,15 @@ export function erlangRuntime() {
 
 export { settleOverrideTables };
 
+// Whether compiling for `target` flattens single-instance classes (src/flatten_classes.js):
+// on the targets that give each instance its own state. `flatten: false`, or
+// BREVITY_FLATTEN=off, turns it off; BREVITY_FLATTEN=all turns it on for every target.
+function flattens(target, options) {
+  const env = process.env.BREVITY_FLATTEN;
+  if (options.flatten === false || env === 'off') return false;
+  return env === 'all' || options.flatten === true || target === 'rust' || target === 'erlang';
+}
+
 export function compile(ast, options = {}) {
   // The classes of the documents it's compiled against are instances' types too.
   if (!ast.instanceTypes) Object.defineProperty(ast, 'instanceTypes', { value: new Set(), configurable: true, enumerable: false });
@@ -113,8 +123,9 @@ export function compile(ast, options = {}) {
     settleOverrideTables(ast);
     renamePublicClasses(ast);
     validateWithSourceNames(validate, ast, options);
-    reserveClosureSelectors(ast);
     const name = options.target || process.env.BREVITY_TARGET || 'js';
+    if (flattens(name, options)) flattenClasses(ast);
+    reserveClosureSelectors(ast);
     const target = getTarget(name);
     if (!target) {
       throw new Error(`Unknown BREVITY_TARGET: '${name}'. Valid targets: ${getTargetNames().join(', ')}`);
