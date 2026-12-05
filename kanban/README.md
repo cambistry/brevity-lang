@@ -85,7 +85,7 @@ Several workstations (stations) can work the queue at once. Each claims a ticket
 
 ```
 node kanban/claim.mjs next             claim the top Queued ticket no one claims; prints its slug
-node kanban/claim.mjs claim <slug>     claim a ticket, moving it to the bottom of Active
+node kanban/claim.mjs claim <slug>     claim a ticket, moving it to the bottom of WIP (`active`)
 node kanban/claim.mjs touch <slug>     record activity on this station's claim
 node kanban/claim.mjs release <slug>   remove this station's claim
 node kanban/claim.mjs review <slug> [--commit <c>] [--answers <slug>…]
@@ -96,7 +96,7 @@ node kanban/claim.mjs list             print the claims
 
 Each pulls first and pushes after, and the push decides every race: a station whose push is refused pulls and tries again, and finding another's claim by then, gives the ticket up (`next` goes on to the next one).
 
-**On the board,** a claimed card has its claimant's handle after its title, in its station's colour, in dim brackets (`[pro3]`). A handle is the hostname shortened (domain, an owner's possessive and the product line dropped), only as long as it takes to tell apart the stations with claims on the board; stations that still read alike are numbered, `pro3`, `pro3(1)`. A station is one claimant, whether a claim came from its board or an agent's session there. This station's claims are bold, with `* ` for their bullet. Moving a card into Active on the board claims it for this station (unless another holds it), and moving it out drops its claim, whoever holds it; the claim goes with the lists' commit. A claim with no activity for `KANBAN_STALE_HOURS` (default 4) is dim and shows its age; only the user releases one (`u`). The split pane and the ticket view say who claimed it and when, and `--print` adds the handle.
+**On the board,** a claimed card has its claimant's handle after its title, in its station's colour, in dim brackets (`[pro3]`). A handle is the hostname shortened (domain, an owner's possessive and the product line dropped), only as long as it takes to tell apart the stations with claims on the board; stations that still read alike are numbered, `pro3`, `pro3(1)`. A station is one claimant, whether a claim came from its board or an agent's session there. This station's claims are bold, with `* ` for their bullet. Moving a card into WIP (the `active` status) on the board claims it for this station (unless another holds it), and moving it out drops its claim, whoever holds it; the claim goes with the lists' commit. A claim with no activity for `KANBAN_STALE_HOURS` (default 4) is dim and shows its age; only the user releases one (`u`). The split pane and the ticket view say who claimed it and when, and `--print` adds the handle.
 
 **Landing,** from the main checkout:
 
