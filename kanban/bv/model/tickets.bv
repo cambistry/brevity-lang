@@ -315,12 +315,44 @@ with the reason, appended (notes/rejection-comments-2026-12-02.md).
 }
 
 ------------------------------------------------------------------------
+A listing (`name` "") or one file's change, as it came. Each is applied
+to `all` as the one before it left it, one at a time: a listing's reads
+wait on its files, and a change that came meanwhile, applied to the
+`all` it read, would be lost or held twice. A message is handled as it
+comes, its waits letting others in, so the queue and its flag are read
+and written with nothing waited on between.
+------------------------------------------------------------------------
+type Change(listing: List[Text], name: Text, doc: TicketFile | null)
+
+pending *List[Change] = []
+applying *Boolean = false
+
+------------------------------------------------------------------------
 Kept current: as the listing changes, the tickets it names, each read
 once, the ones already held kept; as a ticket changes, on disk or
 through here, that one, from what the change brought.
 ------------------------------------------------------------------------
-sub tickets.names, (ns List[Text]) -> { relist!(ns) }
+sub tickets.names, (ns List[Text]) -> {
+  pending <- List.append(pending, Change(listing: ns, name: "", doc: null))
+  apply!
+}
 sub tickets, (name Text, d TicketFile | null) -> {
+  pending <- List.append(pending, Change(listing: [], name: name, doc: d))
+  apply!
+}
+
+apply! = {
+  if applying { return }
+  applying <- true
+  repeat while List.size(pending) > 0 {
+    c = List.first(pending) as Change
+    pending <- List.from(pending, 1)
+    if c.name == "" { relist!(c.listing) } else { change!(c.name, c.doc) }
+  }
+  applying <- false
+}
+
+change! = (name Text, d TicketFile | null) -> {
   slug = slugOf(name)
   held List[Ticket] = all
   all <- if d == null { List.filter(held) (t Ticket) -> { t.slug != slug } } else { changed(held, slug, d ?? TicketFile("")) }
