@@ -69,3 +69,4 @@ add-g-github-to-the-list-and-view-board-legends
 g-github-should-only-show-up-in-the-board-legends-if-the
 fix-a-lambda-ending-in-an-own-call-gives-a-list-function-a-wrapped-value
 a-read-made-answering-a-sub-goes-out-as-a-sub
+a-subscribed-function-follows-the-cells-of-the-functions-it-calls

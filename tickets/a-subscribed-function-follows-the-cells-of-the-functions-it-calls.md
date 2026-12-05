@@ -1,5 +1,6 @@
 ---
 created: 2026-12-04
+commit: https://github.com/cambistry/brevity-lang/commit/733c59667e337cca4e6668b653f9650693feaa5b
 ---
 # A subscribed function follows the cells of the functions it calls
 
