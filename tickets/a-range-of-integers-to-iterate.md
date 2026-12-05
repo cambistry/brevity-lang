@@ -1,7 +1,7 @@
 ---
 created: 2026-12-03
 ---
-# A range of Integers to iterate
+# Design: A range of Integers to iterate
 
 There is no counted loop: no range, no `for`. Counting is a `repeat while` with a counter kept by
 hand (`i *Integer = 0` … `i <- i + 1`). `over-and-reduce-accept-an-integer-as-the-list` made
