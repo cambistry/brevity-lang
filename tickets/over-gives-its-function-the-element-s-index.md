@@ -19,24 +19,14 @@ To decide:
 
 Pairs with `a-range-of-integers-to-iterate` (counting with no list).
 
-## Blocked
+## Decision (2026-12-04)
 
-Waits on the user's decisions (2026-12-04):
+1. **Spelling:** a second positional param, `over(xs) (x Text, i Integer) -> {…}`, the index from
+   0. A function of one param gets the element as today.
+2. **Which functions:** `List.map`, `filter`, `find` and `reduce` take it too, `reduce`'s as a
+   third param, `(acc, x, i)`. Each is `over` underneath, so the index comes with it; each is
+   tested.
+3. **`List.at(ys, i)`** with `i` from `over(xs)` stays `T?`: no special case, even when `ys` is
+   `xs`.
 
-1. **Spelling.** A second positional param, `over(xs) (x Text, i Integer) -> {…}`, or a named
-   one, `(x Text, i: Integer)`. Leaning: positional, optional: a function of one param gets the
-   element as today; one of two gets the index too.
-2. **Which functions.** `List.map`, `filter` and `find` are `over` underneath, so they'd take it
-   with no more work; `reduce`'s function is `(acc, x)`, so its index would be a third param.
-   Leaning: all of them, `reduce`'s third.
-3. **`List.at(ys, i)` with `i` from `over(xs)`.** Leaning: stays `T?`, no special case, even when
-   `ys` is `xs` (the element is already in hand there).
-
-Done: nothing; no worktree. Next: with the answers in place of this section, write the forms on
-js, erlang and rust, then use them in the bv board's counted loops.
-
-RESPONSE TO QUESTIONS
-
-1. positional `(x Type, i Integer)` Should still support an arity-1 receiver
-2. Agree: those functions should be implemented with `over`, indexing for free. (But test.)
-3. Sounds good
+Next: the forms on js, erlang and rust, then the bv board's counted loops.
