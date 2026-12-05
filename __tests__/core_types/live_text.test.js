@@ -143,13 +143,6 @@ describe('live text refuses', () => {
     `)).toThrow(/reads 'who', a name local to where it's written/);
   });
 
-  it('a snapshot of a changing cell', () => {
-    expect(() => compileSource(`
-      n *Integer = 0
-      label = "{{ n }} #{ n }"
-    `)).toThrow(/a snapshot in a live string can't read a cell/);
-  });
-
   it('an unclosed hole', () => {
     expect(() => compileSource(`
       label = "a {{ b"

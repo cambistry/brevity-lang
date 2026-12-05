@@ -69,8 +69,9 @@ label = "Count: {{ n }}"
   subscribers when a cell it reads changes.
 - Written in an element's content or attribute, or named there by a hole, the host subscribes
   to it. Bound to a name, a read of the name as `Text` reads it once.
-- It reads only its actor's state: a hole or a `#{ }` that reads a local is an error, and a
-  `#{ }` may not read a cell that changes.
+- It reads only its actor's state: a hole or a `#{ }` that reads a local is an error. A `#{ }`
+  of a cell that changes is kept as read when the string was made; made again, it reads again
+  (`live_text_snapshots.test.js`).
 - Text joined with live text is live: `label + "!"`, `"a {{ n }}" + b`.
 - A class's `&Text` param subscribes to one passed to it, written in place or by name, as to a
   cell (`live_text_values.test.js`).

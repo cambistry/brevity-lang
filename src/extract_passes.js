@@ -41,19 +41,60 @@ function thunkDomBody(fn) {
 }
 
 // A `#{ }` in a live string (its parts marked `snapshot`) is read once, as the string is made;
-// the string's closure re-runs it on each change. So it may not read a cell that changes,
-// itself or through a call.
-function refuseLiveSnapshots(node, fns) {
-  if (!node || typeof node !== 'object') return;
-  if (Array.isArray(node)) { for (const n of node) refuseLiveSnapshots(n, fns); return; }
-  if (node.type === 'InterpolatedString') {
-    for (const p of node.parts) {
-      if (!p.snapshot) continue;
-      const [ref] = capturedRefs({ params: [], body: [p.expr] }, fns);
-      if (ref) throw new Error(`A '#{ }' in a string with a '{{ }}' hole reads '${ref}', which changes: a snapshot in a live string can't read a cell`);
+// the string's closure re-runs it on each change. One that reads a cell that changes (itself or
+// through a call) is kept in a cell of its own, `snapN__`, which the string reads: written with
+// its text where the string is made, before the statement that makes it, so the string replays
+// with it. Made at the actor's level (a name bound there), the cell starts with its text.
+const STATEMENTS = new Set(['Assign', 'TypedAssign', 'DestructureAssign', 'ListDestructure', 'ExprStatement', 'Reply', 'Return',
+  'ImplicitReturn', 'SetStatement', 'StateAssign', 'RefDecl', 'ForStatement', 'WhileStatement', 'IndexSet', 'SubscribeCall',
+  'LaunchStatement', 'SilentTerminator', 'OuterSet', 'BaseSet', 'ActorSetStatement', 'IfExpr', 'SetChain', 'RunDeferred', 'Fail', 'Decline']);
+const isStatements = (a) => Array.isArray(a) && a.length > 0 && a.every(st => st && STATEMENTS.has(st.type));
+
+function captureLiveSnapshots(actor) {
+  const fns = actor.functions || [];
+  let k = 0;
+  for (const f of fns) for (const m of [/^snap(\d+)__$/.exec(f.name || '')]) if (m) k = Math.max(k, +m[1] + 1);
+  const capture = (str) => {
+    const writes = [];
+    for (const p of str.parts || []) {
+      if (!p.snapshot || !capturedRefs({ params: [], body: [p.expr] }, fns).length) continue;
+      const name = `snap${k++}__`;
+      actor.stateVarDecls = [...(actor.stateVarDecls || []), { name, isRef: true, typeNameEnc: 'Text' }];
+      actor.initBody = [...(actor.initBody || []), { type: 'StateAssign', name, value: { type: 'StringLiteral', value: '' }, isRef: true }];
+      writes.push({ type: 'SetStatement', name, value: { type: 'InterpolatedString', parts: [{ kind: 'expr', expr: p.expr }] }, snapshotWrite: true });
+      p.expr = { type: 'RefRead', name };
+      delete p.snapshot;
     }
+    return writes;
+  };
+  // The writes a node needs before the statement it's in; a statement list nested in it has its
+  // own. A live string's own body is its string, not a statement list.
+  const writesIn = (node, out) => {
+    if (!node || typeof node !== 'object') return out;
+    if (isStatements(node)) { inList(node); return out; }
+    if (Array.isArray(node)) { node.forEach(n => writesIn(n, out)); return out; }
+    if (node.type === 'InterpolatedString') out.push(...capture(node));
+    if (node.liveText && Array.isArray(node.body)) { node.body.forEach(st => writesIn(st, out)); return out; }
+    for (const key of Object.keys(node)) if (key !== 'type' && key !== 'loc') writesIn(node[key], out);
+    return out;
+  };
+  const inList = (list) => {
+    for (let i = 0; i < list.length; i++) {
+      const writes = writesIn(list[i], []);
+      list.splice(i, 0, ...writes);
+      i += writes.length;
+    }
+  };
+  for (const f of fns) {
+    if (f.liveText) {
+      // Made as the actor starts: its cell starts with the snapshot's text, after every cell before it.
+      for (const w of writesIn(f, [])) actor.initBody.find(st => st.type === 'StateAssign' && st.name === w.name).value = w.value;
+      continue;
+    }
+    if (isStatements(f.body)) inList(f.body);
+    else if (writesIn(f, []).length) throw new Error(`A '#{ }' in '${f.name}''s string with a '{{ }}' hole reads a cell that changes, and the string is made where no statement is`);
   }
-  for (const k of Object.keys(node)) if (k !== 'type') refuseLiveSnapshots(node[k], fns);
+  for (const key of ['constructorBody', 'initBody']) if (isStatements(actor[key])) inList(actor[key]);
 }
 
 // The names a function binds: its params and what its body declares.
@@ -106,15 +147,18 @@ function refuseStrayLiveStrings(node) {
 function liveReplies(actor, liveNames) {
   const renames = new Map();
   for (const fn of actor.functions || []) {
-    const body = Array.isArray(fn.body) ? fn.body : [];
+    const all = Array.isArray(fn.body) ? fn.body : [];
+    // The writes of its string's snapshots come first (captureLiveSnapshots).
+    const writes = all.filter(st => st.snapshotWrite);
+    const body = all.slice(writes.length);
     const reply = body.length === 1 && body[0].type === 'Reply' ? body[0].fields?.filter(f => f.positional) : null;
     const hole = reply?.length === 1 && body[0].fields.length === 1 && reply[0].expr?.type === 'closure_ref' && reply[0].expr.live ? reply[0].expr : null;
-    if (!hole) continue;
+    if (!hole || writes.length !== all.length - 1 || !all.slice(0, writes.length).every(st => st.snapshotWrite)) continue;
     if ((fn.params || []).length) throw new Error(`'${fn.name}' replies a string with a '{{ }}' hole, which reads only its actor's state: it takes no params`);
     hole.replied = true;
     liveNames.add(fn.name);
-    renames.set(fn.name, hole.name);
-    renames.set(fn.name.replace(/^@/, ''), hole.name);
+    renames.set(fn.name, { hole: hole.name, writes });
+    renames.set(fn.name.replace(/^@/, ''), { hole: hole.name, writes });
   }
   if (!renames.size) return;
   // Each place a node is held, an array's element as an object's field.
@@ -123,11 +167,31 @@ function liveReplies(actor, liveNames) {
     for (const k of Object.keys(node)) {
       const v = node[k];
       if (k === 'type' || !v || typeof v !== 'object') continue;
-      if (v.type === 'FunctionCallExpr' && v.callee?.type === 'Identifier' && renames.has(v.callee.name) && !(v.args || []).length) node[k] = { type: 'Identifier', name: renames.get(v.callee.name) };
-      else walk(v);
+      if (v.type === 'FunctionCallExpr' && v.callee?.type === 'Identifier' && renames.has(v.callee.name) && !(v.args || []).length) {
+        const { hole: name, writes } = renames.get(v.callee.name);
+        node[k] = { type: 'Identifier', name, ...(writes.length && { snapshotWrites: writes }) };
+      } else walk(v);
     }
   };
   walk([actor.functions, actor.constructorBody, actor.initBody, actor.asClauses]);
+  // A call of one that keeps snapshots is a read of its hole made where the call is: its writes
+  // go before the call's statement, as the function's own do.
+  const take = (node, out) => {
+    if (!node || typeof node !== 'object') return out;
+    if (isStatements(node)) { place(node); return out; }
+    if (Array.isArray(node)) { node.forEach(n => take(n, out)); return out; }
+    if (node.snapshotWrites) { out.push(...structuredClone(node.snapshotWrites)); delete node.snapshotWrites; }
+    for (const key of Object.keys(node)) if (key !== 'type' && key !== 'loc') take(node[key], out);
+    return out;
+  };
+  const place = (list) => {
+    for (let i = 0; i < list.length; i++) {
+      const writes = take(list[i], []);
+      list.splice(i, 0, ...writes);
+      i += writes.length;
+    }
+  };
+  take([actor.functions, actor.constructorBody, actor.initBody], []);
 }
 
 // A live string passed to a class's `&` (or `*`) param, written in place or by its name: the
@@ -221,7 +285,7 @@ export function synthesizeTemplateClosures(ast) {
   // Numbering continues from wherever `assignClosureAddresses` left off.
   for (const actor of (ast.actors || [])) {
     refuseTypedLiveStrings(actor);
-    refuseLiveSnapshots([actor.functions, actor.constructorBody, actor.initBody, actor.asClauses], actor.functions || []);
+    captureLiveSnapshots(actor);
     // Pure thunks: named, zero-arg, no RefReads, body is a DomConstructor.
     const pureThunks = new Map();
     for (const fn of (actor.functions || [])) {

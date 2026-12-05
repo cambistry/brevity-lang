@@ -32,10 +32,26 @@ A quoted attribute value is XML text, as element content is: the same holes, `#{
 and escapes (`\\`, `\{`, `\#{`). With a hole, the whole value is one hole closure; without
 one, the splices are read once into a plain string.
 
-A snapshot inside a live value can't be read only once: the closure re-runs the whole
-string on each change. So a `#{ }` in a live value may not read a cell that changes (itself
-or through a call); one that reads only values that never change is the same read once or
-many times. An event handler attribute takes `{ … }`, not a quoted value with holes.
+A snapshot inside a live value is read once, as the value is made, though the closure re-runs
+the whole string on each change: a `#{ }` that reads a cell that changes (itself or through a
+call) is kept, as below. An event handler attribute takes `{ … }`, not a quoted value with
+holes.
+
+## A snapshot of a changing cell
+
+A hole closure reads only its actor's state, so it keeps a snapshot in state of its own: a
+hidden `*Text` cell per such `#{ }`, which the string reads in its place. Where the string is
+made, the cell is written with the snapshot's text just before the statement that makes it,
+so the string replays with the new text. A hole's address is that of where it's written, not
+of each making: a string made again (a function run again, an element built again) reads
+again, and every holder of that hole sees the newer snapshot.
+
+- Bound to a name at the actor's level, it is made as the actor starts: the cell starts with
+  the snapshot's text.
+- Replied by a function (`@t = () -> "… #{ x } {{ n }}"`), it is made at each call; a call of
+  it in its own actor, a read of its hole, makes it where the call is.
+- Keeping the snapshot writes only the string's own cell: making the string isn't a write of
+  the actor's, and a function that makes one needs no `!`.
 
 ## String literals and `=` fenced text
 
@@ -71,8 +87,3 @@ replayed on a write), which is why it isn't a lambda.
   or one that takes a value, refuses it.
 - Anywhere else (a value in a structure) it would be a `&Text` value each reader must
   dereference, and is refused.
-
-## Open
-
-- A snapshot of a changing cell inside a live string: it needs the string's closure to
-  capture the value read when the string was made.

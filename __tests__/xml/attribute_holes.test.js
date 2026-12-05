@@ -21,6 +21,7 @@ describe('a hole in a quoted attribute value', () => {
     @snapshot = () -> <node title="a #{ size } one" id="n1"></node>
     @escaped = () -> <node title="\\{{ not }} a hole"></node>
     @braced = () -> <node title="{{ "}}" + color }}"></node>
+    @kept = () -> <node title="{{ color }} was #{ color }"></node>
     @paint. = (c: Text) -> { color <- c }
   `;
 
@@ -69,6 +70,20 @@ describe('a hole in a quoted attribute value', () => {
       ],
     });
   });
+
+  it('keeps a splice of a cell in a live value as it was when the element was made', async () => {
+    await createActor(script, {
+      compileOptions: { remotes },
+      expects: [
+        { input: { id: 'a', op: 'kept', from: 'c' } },
+        { output: { id: '1', op: [[{ children: [], title: '#<:kept:@0>' }], '$new'], ty: [[{ children: [], title: ['%f', { re: ['Text'], writes: false }] }]], to: 'Scene:node', from: ':kept' } },
+        { input: { id: 's', op: '$sub', to: ':kept:@0', from: 'Scene' } },
+        { output: { id: 's', re: ['red was red'], ty: ['Text'], to: 'Scene', from: ':kept:@0' } },
+        { input: { id: 'p', op: [[{ c: 'blue' }], 'paint.'], ty: [[{ c: 'Text' }]], from: 'c' } },
+        { output: { id: 's', re: ['blue was red'], ty: ['Text'], to: 'Scene', from: ':kept:@0' } },
+      ],
+    });
+  });
 });
 
 describe('a quoted attribute value refuses', () => {
@@ -77,14 +92,6 @@ describe('a quoted attribute value refuses', () => {
       use :node = "Scene"
       @make = () -> <node title="a {{ b"></node>
     `, { remotes })).toThrow(/Unterminated '\{\{'/);
-  });
-
-  it('a splice in a live value that reads a cell', () => {
-    expect(() => compileSource(`
-      use :node = "Scene"
-      color *Text = "red"
-      @make = () -> <node title="{{ color }} #{ color }"></node>
-    `, { remotes })).toThrow(/a snapshot in a live string can't read a cell/);
   });
 
   it('a hole in a handler', () => {

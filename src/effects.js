@@ -196,7 +196,9 @@ export function checkEffects(ast, remotesParsed = {}) {
         }
         case 'SetStatement':
         case 'ActorSetStatement':
-          if (!scope.locals.has(node.name) && !untrackedCells.has(node.name)) {
+          // A live string's snapshot, kept as it is made (src/extract_passes.js), is the
+          // string's own: making the string writes nothing of the actor's.
+          if (!scope.locals.has(node.name) && !untrackedCells.has(node.name) && !node.snapshotWrite) {
             scope.write(`${node.name} ${node.updateOp || '<-'} …`);
           }
           escapeNames(node.value ?? node.args, scope);
