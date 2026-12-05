@@ -21,7 +21,11 @@ station as test waits; this one is the board's).
 
 ## Blocked
 
-Waits on the user (2026-12-05): land the fix, or drop it?
+Decision (2026-12-05, the user): it stays here, parked with this comment. Neither landed nor
+dropped: if the failure (`cursorCard` right, the cursor's row stale) shows again, land the fix
+on its branch; until then it waits.
+
+The question was: land the fix, or drop it?
 
 On main with af753073 (the board's tests wait by the clock; another station's landing of
 `the-bv-board-s-view-and-first-push-tests-fail-under-load`), the view test passes 18 of 18

@@ -53,26 +53,25 @@ badge(text: "{{ @n }} new")
 - a #{ }/{{ }} mix works
 - a derived cell's subscribers receive each new value
 
-## Blocked
+## Decisions (2026-12-05, the user)
 
-Waits on the user's decisions (2026-12-04), its open questions with my leanings. It overlaps
-`reactive-holes-in-text-literals` (the string-literal half, plus `=` fenced text); question 0 is
-whether they're one ticket.
+0. **One ticket.** `reactive-holes-in-text-literals` is closed into this one. From it: `=` fenced
+   text reads as a `""` literal, so it takes holes too; a `-` fence stays raw; a `{{` in a fenced
+   comment is comment text (tested in core_types/fenced_text).
+1. **A published derived cell:** `@label &Text = "Count: {{ @count }}"` is a read-only reference
+   cell, and `@label = "Count: {{ @count }}"` means the same thing (the type is inferred).
+   `@label Text = "…{{ }}…"` and `@label *Text = "…{{ }}…"` are compile errors. A handler
+   `@label = -> "…"` stays a handler.
+2. **`@template = -> "intro {{ pl }}"`** is a function whose reply is the live `&Text`; a `&Text`
+   slot subscribes to it. Coercion to `Text` reads it once (a copy), not an error. This revises
+   **Want (type)** above: a `&Text` value in a `Text` slot is read once; a live literal written
+   where `Text` is declared (decision 1) is still an error.
+3. **`<style>` children** take `&Text` as any element's children do (`List of (Text | &Text)`), so
+   CSS can be live; `scoped-styles-2026-11-09.md` revised to match.
+4. **`}}` in a string inside a hole:** the hole's expression is lexed as an expression, so
+   `{{ "}}" }}` interpolates the two characters `}}`; the hole ends at the `}}` that closes it.
+5. **The migration:** a literal `{{` in a string or quoted attribute is written `\{{`, as in
+   element content, after a scan of the repo converts each; an unclosed `{{` is an error.
 
-0. **One ticket or two?** Leaning: one design, settled here, built in this ticket's order
-   (attributes, then string literals and `=` fenced text, then a derived cell);
-   `reactive-holes-in-text-literals` closed into it.
-1. **A published derived cell:** `@label = "…"` reads as a handler. Leaning: a read-only
-   reference cell, `@label &Text = "Count: {{ @count }}"`, by the capability sigil the type already
-   names; a handler `@label = -> "…"` stays a handler.
-2. **`@template = -> "intro {{ pl }}"`:** leaning: a function whose reply is the live `&Text`; a
-   `&Text` slot subscribes to it, a `Text` slot is refused as for any live string.
-3. **`<style>` children:** leaning: take `&Text` as any element's children do (`List of (Text |
-   &Text)`), so live CSS works; `scoped-styles-2026-11-09.md` revised to match.
-4. **`}}` in a string inside a hole** (`{{ "}}" }}`): leaning: the hole's expression is lexed as an
-   expression, so a string in it is a string; the hole ends at the `}}` that closes it.
-5. **The migration:** a literal `{{` in a string or quoted attribute is written `\{{`, as in element
-   content, after a scan of the repo converts each; an unclosed `{{` is an error.
-
-Done: nothing; no worktree. Next: with the answers here, step 1 (quoted attribute values) on js,
-erlang and rust, then steps 2 and 3, each with its tests.
+Next: step 1 (quoted attribute values) on js, erlang and rust, then steps 2 and 3, each with its
+tests.

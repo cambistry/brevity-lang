@@ -21,12 +21,8 @@ Decide first:
 
 A `{{` in a fenced comment is comment text either way (tested in core_types/fenced_text).
 
-## Blocked
+## Closed into `for-reactive-text-interpolation-beyond-element-content` (2026-12-05)
 
-Waits on `for-reactive-text-interpolation-beyond-element-content`, whose Blocked section asks
-whether the two are one ticket (leaning: yes, this one closed into it) and settles the same
-decisions: what a literal with a live hole is (a live `&Text`; refused in a `Text` slot), where it
-goes, `\{{` for a literal `{{` and an unclosed `{{` an error, and how it meets `#{ }` (both in one
-literal, snapshot parts once). A `-` fence stays raw; a `=` fence reads as a `""` literal.
-
-Done: nothing; no worktree.
+The user settled the two as one ticket. Its Decisions section carries this one's: `=` fenced text
+reads as a `""` literal and takes holes; a `-` fence stays raw; `\{{` for a literal `{{`; an
+unclosed `{{` is an error; `#{ }` and `{{ }}` mix in one literal, snapshot parts read once.
