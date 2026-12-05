@@ -16,17 +16,18 @@ metadata:
 ## Keep working
 - Work until the task is done or a real blocker needs the user. The user decides session length and stopping points.
 - No mid-task check-ins or progress summaries, and no "want me to keep going?". After a sub-step, go straight to the next.
+- A passing question while I'm working (the queue, a ticket) doesn't stop the work: answer it, then carry on in the same turn. Never end a turn on the answer when work was under way.
 - No throttling: never offer `/schedule`, propose wrapping up, shrink scope to finish sooner, or defer work that could happen now. Reduced output dressed up as care damages trust.
 - The commit and test gates above still apply.
 
 ## Tickets and pasteables
 - Tickets are `.kanban/tickets/<slug>.md`, on the `kanban` branch, open and finished alike (format and columns in `kanban/README.md`). A ticket's column lives only in `.kanban/lists/`, one slug per line. `main` holds only `kanban/landed`. Never hand over a draft to paste.
 - **Filing a ticket.** When something should be a ticket, I file it myself, in `.kanban`, and choose its column:
-  - **Inbox:** a feature or discussion that neither bears on nor blocks the Queued/Active work, or a low-priority bug. Also every follow-up whose design is settled: Hopper and Plan are the user's to sort into, never mine.
+  - **Inbox:** a feature or discussion that neither bears on nor blocks the Queued/Active work, or a low-priority bug. Also every follow-up whose design is settled: Hopper and Plan are the user's to sort into, never mine. Inbox is the tickets no list holds, newest first: filing there writes the ticket file alone, no list line.
   - **Exterminate:** a medium- or high-priority bug that doesn't directly block ongoing work.
   - **To Do:** a feature, investigation or bug highly relevant to current work, or possibly blocking.
   - **Queued:** essential to current work, such as a split of a ticket or a blocking bug. It goes just ahead of the ticket it blocks or was split from. A bug blocking the Active ticket: that ticket moves to Blocked, and the bug starts next.
-  - Outside Queued, the line goes at the top of its column.
+  - Outside Queued and Inbox, the line goes at the top of its column.
   - **Sync:** in `.kanban`, pull, write `tickets/<slug>.md` and its slug line in `lists/<column>`, commit both (`ticket: <slug>`) and push `kanban`, as for a board move. Nothing touches `main`. A ticket written without its list line shows as unfiled on the board until it has one. Standing-authorized for the new ticket's file and its one list line only.
   - Report it in chat in one line, naming the column: "Filed `<slug>` in Exterminate."
 - **Ticket state is definitive only in `.kanban`,** on the `kanban` branch. Make every ticket change there (filing, editing, a `## Blocked` section, a decision), and commit and push it on `kanban` (`ticket: <slug>`), pulling first. Standing-authorized for the ticket being filed or worked, that file only. Stage files by name, never `git add -A` or a directory: other sessions leave uncommitted ticket edits in `.kanban`, and one swept up went out under my commit. Design that outlasts the ticket goes in `notes/` before it closes: a ticket's decisions are working notes, off `main`.
@@ -52,4 +53,4 @@ metadata:
 - Prefers terse, precise writing. "First pass" means substantive, not exhaustive.
 - Tensile is a separate CLI for Brevity with an HTML UI. It catches problems tests miss, and it is not in this repo.
 - The board's live development is in `kanban/bv` (2026-12-02). `kanban/board.mjs` is kept only as a fallback while the bv board settles: no new features there, and it doesn't adopt the bv board's behaviours.
-- `~/code/kulakanban` (2026-12-02) runs a copy of `kanban/` (the scripts, `columns`, `bv` without its tests) on this checkout's `opre`, by a relative path from outside the repo. Board fixes land here and are copied there; a change to `opre` or to how the board finds `.kanban` can break it.
+- `~/code/kulakanban` (2026-12-02) runs a copy of `kanban/` (the scripts, `bv` without its tests) on this checkout's `opre`, by a relative path from outside the repo. Board fixes land here and are copied there; a change to `opre` or to how the board finds `.kanban` can break it. Its columns file is its own `.kanban/columns` (2026-12-05, bfccc9da).
