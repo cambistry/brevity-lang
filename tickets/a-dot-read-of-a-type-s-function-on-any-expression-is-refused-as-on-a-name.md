@@ -1,5 +1,6 @@
 ---
 created: 2026-12-04
+commit: https://github.com/cambistry/brevity-lang/commit/1c4e3f716e63e25e319dec4977248599d46435c4
 ---
 # A dot read of a type's function on any expression is refused, as on a name
 
