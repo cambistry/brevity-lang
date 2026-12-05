@@ -35,3 +35,14 @@ fails as unhandled (`NoMatch`). Clause lists compile to one `if` chain ending in
 
 Done: nothing; no worktree. Next: with the answers here, the form in the parser, the fold (or the
 dispatch), the effects check, tests on js, erlang and rust.
+
+1. Literally: `return unhandled`. Implicit tail return makes no sense, since that would be a function 
+   that does nothing.
+2. (b), IMO, if I am understanding correctly. It's a pattern-matching sequence. Same target, but
+   try to match whatever comes next in the overload
+3. Yes
+4. Sounds right.
+
+If this clarifies anything: the idea is that an entire responder might not match and return
+unhandled, but another responder might be chained that could catch the passthrough. The same
+pattern at a higher level. 
