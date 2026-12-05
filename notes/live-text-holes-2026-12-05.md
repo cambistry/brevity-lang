@@ -64,13 +64,15 @@ replayed on a write), which is why it isn't a lambda.
   the text now; it replays to its subscribers on each change, as any subscribable function
   does. `@label &T = …` for any other `T`, or with no hole, is refused; `@label *Text = …` is a
   cell of Text and refused; `@label Text = …` isn't a form.
-- Anywhere else (a function's `&` param, a value in a structure) it would be a `&Text` value
-  each reader must dereference, and is refused. A function's `&` param reads its address with
-  `$get`, which a hole doesn't answer.
+- **A function's `&Text` param** takes one (written in place, by name, or a function's reply)
+  as it takes a cell: the hole's address, granted for reads (src/entry_grants.js), tagged
+  `&Text`. Each read of the param is a `$get` to that address, and a hole answers `$get` with
+  its value now, as it answers a `$sub`'s first reply. A function's `&` param of another type,
+  or one that takes a value, refuses it.
+- Anywhere else (a value in a structure) it would be a `&Text` value each reader must
+  dereference, and is refused.
 
 ## Open
 
 - A snapshot of a changing cell inside a live string: it needs the string's closure to
   capture the value read when the string was made.
-- A function's `&Text` param taking live text: its reads are `$get`s to the address it holds,
-  and a hole would answer one with its value, as it answers a `$sub`'s first reply.

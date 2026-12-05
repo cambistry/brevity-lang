@@ -1240,6 +1240,8 @@ function genClass(ctx, actor, exportKw, remotes = null) {
   const tagOf = (n) => (typeOfName.get(n) === undefined ? 'null' : jsSlotTag(ctx, typeOfName.get(n), `this.#${stateKey(n)}`));
   const readable = ownNames.filter(n => typeof n === 'string')
     .map(n => `${JSON.stringify(wireLabel(n))}: { read: () => this.#${stateKey(n)}, tag: () => ${tagOf(n)}, open: ${isPublicCell(n)} }`).join(', ');
+  // Its holes of live text: \`$get\` to one answers its value now, as its op does.
+  const holeOps = mergedActor.functions.filter(f => f.liveText && typeof f.name === 'string').map(f => wireLabel(f.name));
   // Published params: props, which `$sub` doesn't apply to.
   const propNames = [...new Set([...(actor.initParams || []), ...(mergedActor.initParams || [])].filter(p => p.accessor).map(p => p.accessor.replace(/^@/, '')))];
 
@@ -2103,7 +2105,8 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
         if (_cell.open) opName = _target;
         else { (message._route || ((msg) => this.#binding.post({ ...msg, to: _replyTo })))({ id, re: [_cell.read()], ...(_cell.tag() === null ? {} : { ty: [_cell.tag()] }) }); return; }
       }
-    }` : ''}
+    }` : ''}${holeOps.length ? `
+    if (opName === '$get' && ${JSON.stringify(holeOps)}.includes(_target)) opName = _target;` : ''}
     if (opName === '$unsub') {
       // It names its subscription by its id, its \`to\` and its sender, and carries nothing
       // else. The subscription is dropped and nothing is said back; one that isn't held

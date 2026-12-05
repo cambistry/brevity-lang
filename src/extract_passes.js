@@ -88,8 +88,8 @@ function refuseTypedLiveStrings(actor) {
 function refuseStrayLiveStrings(node) {
   if (!node || typeof node !== 'object') return;
   if (Array.isArray(node)) { node.forEach(refuseStrayLiveStrings); return; }
-  if (node.type === 'closure_ref' && node.live && !node.subscribed && !node.replied) {
-    throw new Error(`A string with a '{{ }}' hole is live text ('&Text'): write it in an element's content or attribute, pass it to a class's '&Text' param, or bind it to a name to read it as 'Text'`);
+  if (node.type === 'closure_ref' && node.live && !node.subscribed && !node.replied && !node.grantOf) {
+    throw new Error(`A string with a '{{ }}' hole is live text ('&Text'): write it in an element's content or attribute, pass it to a '&Text' param, or bind it to a name to read it as 'Text'`);
   }
   if (node.type === 'DomConstructor') {
     refuseStrayLiveStrings((node.children || []).filter(c => c?.type !== 'closure_ref'));
@@ -117,10 +117,11 @@ function liveReplies(actor, liveNames) {
     renames.set(fn.name.replace(/^@/, ''), hole.name);
   }
   if (!renames.size) return;
+  // Each place a node is held, an array's element as an object's field.
   const walk = (node) => {
     if (!node || typeof node !== 'object') return;
-    if (Array.isArray(node)) { node.forEach(walk); return; }
-    for (const [k, v] of Object.entries(node)) {
+    for (const k of Object.keys(node)) {
+      const v = node[k];
       if (k === 'type' || !v || typeof v !== 'object') continue;
       if (v.type === 'FunctionCallExpr' && v.callee?.type === 'Identifier' && renames.has(v.callee.name) && !(v.args || []).length) node[k] = { type: 'Identifier', name: renames.get(v.callee.name) };
       else walk(v);
@@ -159,6 +160,30 @@ function subscribedLiveArgs(node, ast, holes) {
     }
   }
   for (const k of Object.keys(node)) if (k !== 'type') subscribedLiveArgs(node[k], ast, holes);
+}
+
+// A live string passed to a function's `&Text` param, written in place or by its name: the hole's
+// address, granted for reads as a cell's is (src/entry_grants.js). Each read of the param there is
+// a `$get` to the hole, which answers it with its value now.
+function grantedLiveArgs(node, actor, holes) {
+  if (!node || typeof node !== 'object') return;
+  if (Array.isArray(node)) { node.forEach(n => grantedLiveArgs(n, actor, holes)); return; }
+  if (node.type === 'FunctionCallExpr' && node.callee?.type === 'Identifier') {
+    const name = node.callee.name;
+    const fn = (actor.functions || []).find(f => f.name === name || f.name === '@' + name);
+    const slots = (fn?.params || []).filter(p => p.positional);
+    let i = 0;
+    if (fn) node.args = (node.args || []).map(a => {
+      if (a?.type === 'NamedArgsBag') return a;
+      const p = slots[i++];
+      if (p?.grant?.sigil !== '&') return a;
+      const hole = a?.type === 'closure_ref' && a.live ? a.name : a?.type === 'Identifier' && holes.has(a.name) ? a.name : null;
+      if (!hole) return a;
+      if (p.grant.of !== 'Text') throw new Error(`A string with a '{{ }}' hole is live text ('&Text'), and '${name}''s '${p.name}' is '&${typeText(p.grant.of)}'`);
+      return { type: 'closure_ref', name: hole, live: true, named: a.type !== 'closure_ref', grantOf: { sigil: '&', of: 'Text' } };
+    });
+  }
+  for (const k of Object.keys(node)) if (k !== 'type') grantedLiveArgs(node[k], actor, holes);
 }
 
 // Reads of the names `renames` keys, renamed, through nested functions that don't bind them.
@@ -393,6 +418,7 @@ export function synthesizeTemplateClosures(ast) {
     for (const c of (actor.asClauses || [])) walk(c.expr);
     const holes = new Set([...(actor.functions || []), ...synthesized].filter(f => f.liveText).map(f => f.name));
     subscribedLiveArgs([actor.functions, actor.constructorBody, actor.initBody], ast, holes);
+    grantedLiveArgs([actor.functions, actor.constructorBody, actor.initBody], actor, holes);
     refuseStrayLiveStrings([actor.functions, actor.constructorBody, actor.initBody, actor.asClauses]);
     if (synthesized.length) actor.functions.push(...synthesized);
   }

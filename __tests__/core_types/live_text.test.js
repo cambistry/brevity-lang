@@ -107,15 +107,23 @@ describe('live text refuses', () => {
     `)).toThrow(/'label' is declared '\*Text'/);
   });
 
-  it('a function\'s param', () => {
+  it('a function\'s param that takes a value', () => {
     expect(() => compileSource(`
       n *Integer = 0
-      show = (t &Text) -> {
-        r Text = t
+      show = (t Text) -> { t }
+      @go = { return show("n={{ n }}") }
+    `)).toThrow(/is live text \('&Text'\): write it in an element's content or attribute, pass it to a '&Text' param/);
+  });
+
+  it('a function\'s & param of another type', () => {
+    expect(() => compileSource(`
+      n *Integer = 0
+      show = (t &Integer) -> {
+        r Integer = t
         return r
       }
       @go = { return show("n={{ n }}") }
-    `)).toThrow(/is live text \('&Text'\): write it in an element's content or attribute, pass it to a class's '&Text' param/);
+    `)).toThrow(/is live text \('&Text'\), and 'show''s 't' is '&Integer'/);
   });
 
   it('a reply of a function that takes params', () => {

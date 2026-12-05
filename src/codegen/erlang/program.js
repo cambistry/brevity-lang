@@ -460,6 +460,10 @@ const propTokens = (actor) => propNames(actor).map(n => wireLabel('@' + n));
 function genGetClauses(ctx, fnName, actor) {
   const inside = ['__self', '__test', '__parent', '__bv_internal', '__child'].map(f => `From =:= <<"${f}">>`).join('; ');
   const clauses = propTokens(actor).map(t => `${fnName}({<<"$sub">>, ${erlString(t)}}, _Message, _Payload, _Id, _From) ->\n    {error, <<"$sub">>}`);
+  // A hole of live text answers with its value now, as its op does.
+  for (const t of (actor.functions || []).filter(f => f.liveText && typeof f.name === 'string').map(f => wireLabel(f.name))) {
+    clauses.push(`${fnName}({<<"$get">>, ${erlString(t)}}, Message, Payload, Id, From) ->\n    ${fnName}(${erlString(t)}, Message, Payload, Id, From)`);
+  }
   for (const e of readEntries(actor)) {
     clauses.push(e.open
       ? `${fnName}({<<"$get">>, ${erlString(e.token)}}, Message, Payload, Id, From) ->\n    ${fnName}(${erlString(e.token)}, Message, Payload, Id, From)`
@@ -2346,9 +2350,17 @@ self_send_re(OpName, Payload) ->
   }).join('');
   // A message to a granted address under us (src/entry_grants.js), run here: at an entry
   // (\`:~C:1:[k]\`), its handler with the key, \`at__\` or \`set_at__!\`; at a cell (\`:~hits\`), the
-  // cell's op. Its owner is us (\`:\`) or an actor we hold.
+  // cell's op. Its owner is us (\`:\`) or an actor we hold. At a hole of ours (\`:f:@0\`), the hole's
+  // op answers.
   const grantLocalFn = ctx.usesGrantLocal ? `
 bv_grant_local_(Addr, Op, Args) ->
+    case bv_lambda_arm_(<<>>, Addr) of
+        nomatch -> bv_grant_at_(Addr, Op, Args);
+        Arm_ ->
+            {ok, Re_, _} = bv_call_self_(fun() -> handle_op({Op, Arm_}, #{}, Args, <<"0">>, <<"__self">>) end),
+            Re_
+    end.
+bv_grant_at_(Addr, Op, Args) ->
     Pos_ = lists:last([P_ || {P_, _} <- binary:matches(Addr, <<":">>)]),
     Owner_ = binary:part(Addr, 0, Pos_),
     Last_ = binary:part(Addr, Pos_ + 1, byte_size(Addr) - Pos_ - 1),

@@ -119,7 +119,10 @@ export function lowerEntryGrants(program) {
       for (const s of body) if ((s?.type === 'Assign' || s?.type === 'TypedAssign') && isFn(s.value)) scope.set(s.name, s.value);
       calls(body, (c) => {
         const args = c.args || [];
-        const granted = args.some(a => a?.type === 'EntryGrant' || a?.type === 'RefArg' || a?.expr?.type === 'EntryGrant');
+        // A cell passed bare to a function that takes addresses goes as one too.
+        const bareCell = c.type === 'FunctionCallExpr' && c.callee?.type === 'Identifier' && takesAddresses.has(scope.get(c.callee.name) ?? own.get(c.callee.name))
+          && args.some(a => (a?.type === 'Identifier' || a?.type === 'RefRead') && cells.has(a.name));
+        const granted = bareCell || args.some(a => a?.type === 'EntryGrant' || a?.type === 'RefArg' || a?.expr?.type === 'EntryGrant');
         // A function of another file's (\`Svc.put!(*c[k])\`): its params are its document's.
         const doc = c.type === 'DotCallExpr' && c.object?.type === 'Identifier' ? deps.get(c.object.name)?.[c.method]?.[0] : null;
         if (granted && doc) {

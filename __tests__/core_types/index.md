@@ -79,8 +79,11 @@ label = "Count: {{ n }}"
   param, so it takes none.
 - Published, `@label = "Count: {{ n }}"` (or `@label &Text = …`) is a derived cell: a read
   answers its text now, and `$sub` to `:label` hears each change (`live_text_cells.test.js`).
+- A function's `&Text` param takes one, written in place, by name or replied, as it takes a
+  cell passed bare: each read of the param is a `$get` to the hole, answered with its value now
+  (`live_text_values.test.js`).
 - Declared `Text` or `*Text`, it is an error. Anywhere else it's written as a value (a
-  function's `&` param, a value in a structure), it is an error.
+  function's param of another type, a value in a structure), it is an error.
 - `\{{` writes a literal `{{`; an unclosed `{{` is an error. A string in a hole is a string:
   `{{ "}}" }}` closes at its last `}}`.
 

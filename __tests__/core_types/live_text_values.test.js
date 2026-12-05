@@ -101,3 +101,52 @@ describe('live text as a value', () => {
     });
   });
 });
+
+// A function's `&Text` param takes live text as it takes a cell: the hole's address, granted for
+// reads. Each read of the param is a `$get` to the hole, which answers with its value now.
+describe('live text at a function\'s &Text param', () => {
+  const script = `
+    n *Integer = 0
+    s *Text = "s0"
+    label = "top {{ n }}"
+    show = (t &Text) -> {
+      a Text = t
+      return a
+    }
+    @template = () -> "intro {{ n }}"
+    @viaCell = { show(s) }
+    @inPlace = { show("n={{ n }}") }
+    @named = { show(label) }
+    @replied = { show(@template()) }
+    @bump. = { n <- n + 1 }
+  `;
+
+  it('reads a cell passed bare, and live text written in place, by name or replied', async () => {
+    await createActor(script, {
+      expects: [
+        { input: { id: '1', op: 'viaCell', from: 'c' } },
+        { output: { id: '1', re: ['s0'], ty: ['Text'], to: 'c' } },
+        { input: { id: '2', op: 'inPlace', from: 'c' } },
+        { output: { id: '2', re: ['n=0'], ty: ['Text'], to: 'c' } },
+        { input: { id: '3', op: 'named', from: 'c' } },
+        { output: { id: '3', re: ['top 0'], ty: ['Text'], to: 'c' } },
+        { input: { id: '4', op: 'replied', from: 'c' } },
+        { output: { id: '4', re: ['intro 0'], ty: ['Text'], to: 'c' } },
+      ],
+    });
+  });
+
+  it('called again after a write, reads the value then', async () => {
+    await createActor(script, {
+      expects: [
+        { input: { id: '1', op: 'inPlace', from: 'c' } },
+        { output: { id: '1', re: ['n=0'], ty: ['Text'], to: 'c' } },
+        { input: { id: '2', op: 'bump.', from: 'c' } },
+        { input: { id: '3', op: 'inPlace', from: 'c' } },
+        { output: { id: '3', re: ['n=1'], ty: ['Text'], to: 'c' } },
+        { input: { id: '4', op: 'named', from: 'c' } },
+        { output: { id: '4', re: ['top 1'], ty: ['Text'], to: 'c' } },
+      ],
+    });
+  });
+});

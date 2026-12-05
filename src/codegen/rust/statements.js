@@ -1781,6 +1781,13 @@ function genRustRemoteDotCallAwait(expr, typeEnv, I, lines) {
         opJson = `Value::Array(vec![Value::Array(vec![${posVals.join(', ')}]), json!(${method})])`;
       }
       const tempName = `_dc${G.ctx.fnTempCounter++}`;
+      // A ref param's granted address (src/entry_grants.js) may be under us, a cell or a hole of
+      // ours: bv_held_send delivers it here, as the expression's form does.
+      if (expr.opre?.address?.held) {
+        G.ctx.needsAwaitNew = true;
+        lines.push(`${I}let ${tempName} = { let _to = ${to}; self.bv_held_send(_to, ${opJson}, None) };`);
+        return tempName;
+      }
       // A local can hold one of our own children, e.g. a slot of a self-return
       // ("<class>/<id>"): that call stays in process.
       const childNames = [...(G.ctx.actorInfo?.keys() ?? [])].map(n => n.toLowerCase());

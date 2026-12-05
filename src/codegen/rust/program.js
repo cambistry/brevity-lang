@@ -229,6 +229,9 @@ import { genRustLocals, markExpectedTypes, genRustBlockBind, blockBindRun, rustH
 import { capturedRefs } from '../ref_captures.js';
 import { shakeFrom, rustStarts, rustIsComment } from '../shake.js';
 
+// An actor's holes of live text, by wire name (src/extract_passes.js).
+const holeOps = (actor) => (actor.functions || []).filter(f => f.liveText && typeof f.name === 'string').map(f => wireLabel(f.name));
+
 function genRustProgram(actor, allActors) {
   const _isPublic = f => f.name && (f.name.startsWith('@') || f.name === 'set' || f.name === 'update' || f.name.startsWith('set@') || f.name.startsWith('subscribe@') || f.name.startsWith('new@') || f.name === 'new');
   const publicFns = actor.functions.filter(_isPublic);
@@ -1113,7 +1116,9 @@ ${bodyLines}
         // \`$get\` to one of our names (bv_get_key): a public cell answers anyone,
         // through its own reader; any other name only from inside or a class
         // declared in us.
-        if let Some(target) = op_name.strip_prefix("$get ") {
+        if let Some(target) = op_name.strip_prefix("$get ") {${holeOps(actor).length ? `
+            // A hole of live text answers with its value now, as its op does.
+            if ${JSON.stringify(holeOps(actor))}.contains(&target) { let t = target.to_string(); return self.handle_op(&t, message, payload, from, id); }` : ''}
             if let Some((key, open)) = bv_get_key("", target) {
                 if open { let t = target.to_string(); return self.handle_op(&t, message, payload, from, id); }
                 if !bv_from_wire_caller(from) { let v = self.state.get(key).cloned().unwrap_or(Value::Null); let ty = bv_get_ty("", target, &v); return (Some(json!([v])), ty, true); }

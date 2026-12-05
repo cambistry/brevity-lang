@@ -87,7 +87,8 @@ export function inferType(expr, env) {
     // A function as a value: its function type (src/validate.js lowerFnRefReplies).
     case 'FnAddress': return expr.typeEnc;
     // A live string replied as a value (src/extract_passes.js): its hole's address, live text.
-    case 'closure_ref': return expr.live ? '&Text' : undefined;
+    // Granted to a function's `&Text` param, it is the hole's address (src/entry_grants.js).
+    case 'closure_ref': return expr.grantOf ? 'Actor' : expr.live ? '&Text' : undefined;
     case 'IntLiteral': return 'Integer';
     case 'StringLiteral': return 'Text';
     case 'InterpolatedString': return 'Text';
