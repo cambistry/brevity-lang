@@ -19,3 +19,12 @@ changes to single files land between its awaits, each adding to or filtering `al
 then writes `all <- out`, which can repeat a ticket a change added meanwhile, or drop one. Find
 the interleaving, make a listing and the file changes compose (one owner of `all`, or a change
 that arrives during a relist applied over its result), and make the test pass every time.
+
+## Rechecked (2026-12-05)
+
+Moved back to Queued with no Rejected section; taken as a recheck. `relist!` and `all`, where the
+interleaving was, are gone since `the-bv-board-s-columns-watch-only-the-tickets-they-show`
+(eae1db4a): the model keeps no listing of every ticket, and each Column reads the tickets in its
+window from their `Dir` entries. Its churn test ("stays current through files added and deleted
+as it lists them: every ticket listed, none twice, none missing") passed 10 of 10 alone and 5 of 5
+with every core busy. No change made.
