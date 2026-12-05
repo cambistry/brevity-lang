@@ -1,5 +1,6 @@
 ---
 created: 2026-12-04
+commit: https://github.com/cambistry/brevity-lang/commit/397fe667d53559ab9e57c3a222307fa174da7673
 ---
 # Fix: a class writer's reply written straight to a cell doesn't build (rust)
 
