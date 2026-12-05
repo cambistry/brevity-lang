@@ -36,28 +36,70 @@ afterAll(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
+const LIST = ['%t', 'List', ['Text']];
+const tickets_ = (id, slugs) => host.send(main, { id, op: [[slugs], 'tickets'], ty: [[LIST]], to: './model/tickets', from: 'c' });
+const unfiled = (id) => host.send(main, { id, op: [[[]], 'unfiled'], ty: [[LIST]], to: './model/tickets', from: 'c' });
+
 describe('the board\'s tickets', () => {
-  it('reads every ticket from its file as it comes up: its title is its heading, the first line `# …`', async () => {
-    await until(async () => (await host.send(main, { id: 'n', op: 'all', to: './model/tickets', from: 'c' })).re[0].length === 2);
-    expect(await host.send(main, { id: '2', op: 'all', to: './model/tickets', from: 'c' })).toEqual({
-      id: '2',
+  it('reads the tickets asked for from their files: a title is its heading, the first line `# …`; a slug with no file has none', async () => {
+    expect(await tickets_('1', ['alpha', 'beta', 'nope'])).toEqual({
+      id: '1',
       re: [[
         [{ slug: 'alpha', title: 'Alpha', created: '2026-11-30', rejected: false, commit: 'https://github.com/o/r/commit/a1' }],
         [{ slug: 'beta', title: 'Beta', created: '', rejected: false, commit: '' }],
+        [{ slug: 'nope', title: '', created: '', rejected: false, commit: '' }],
       ]],
       ty: [['%t', 'List', [':Ticket']]],
       to: 'c',
     });
   });
 
-  it('says when it has read every ticket once', async () => {
-    expect(await host.send(main, { id: '1', op: 'loaded', to: './model/tickets', from: 'c' }))
-      .toEqual({ id: '1', re: [true], ty: ['Boolean'], to: 'c' });
+  it('lists the tickets no list holds, newest first, those of one day by slug', async () => {
+    await until(async () => (await unfiled('n')).re[0].length === 2);
+    expect(await unfiled('1')).toEqual({ id: '1', re: [['alpha', 'beta']], ty: [LIST], to: 'c' });
   });
 
-  it('lists every slug newest first, those of one day by slug', async () => {
-    expect(await host.send(main, { id: '1', op: 'newest', to: './model/tickets', from: 'c' }))
-      .toEqual({ id: '1', re: [['alpha', 'beta']], ty: [['%t', 'List', ['Text']]], to: 'c' });
+  // The columns are the board's (its arrange fills them, its view sets their windows); this
+  // one's are the test's, and every other column is left with no cards.
+  it('shows the tickets in a column\'s window, and reads no other: a ticket outside it changing tells no one', async () => {
+    const pulled = (id) => pushed.filter((m) => m.id === id);
+    // The board's own arrange and paint first.
+    await until(async () => (await host.send(main, { id: 'w', op: 'shown', to: './model/tickets', from: 'c' })).re[0].length === 2);
+    expect(await host.send(main, { id: '1', op: [[['t'], [['alpha', 'beta']]], 'fill!'], ty: [[LIST, ['%t', 'List', [LIST]]]], to: './model/tickets', from: 'c' }))
+      .toEqual({ id: '1', re: ['#<:>'], ty: ['*'], to: 'c' });
+    expect(await host.send(main, { id: '2', op: [['t', 1, 1], 'window!'], ty: [['Text', 'Integer', 'Integer']], to: './model/tickets', from: 'c' }))
+      .toEqual({ id: '2', re: ['#<:>'], ty: ['*'], to: 'c' });
+    expect(await host.send(main, { id: 'S', op: '$sub', to: './model/tickets:shown', from: 'c' })).toEqual({
+      id: 'S',
+      re: [[[{ slug: 'beta', title: 'Beta', created: '', rejected: false, commit: '' }]]],
+      ty: [['%t', 'List', [':Ticket']]],
+      to: 'c',
+      from: ':shown',
+    });
+    const alpha = readFileSync(join(tickets, 'alpha.md'), 'utf8');
+    const beta = readFileSync(join(tickets, 'beta.md'), 'utf8');
+    writeFileSync(join(tickets, 'alpha.md'), alpha.replace('# Alpha', '# Alpha, unseen'));
+    writeFileSync(join(tickets, 'beta.md'), '# Beta, seen\n');
+    await until(async () => pulled('S').length > 0);
+    expect(pulled('S')).toEqual([{
+      id: 'S',
+      re: [[[{ slug: 'beta', title: 'Beta, seen', created: '', rejected: false, commit: '' }]]],
+      ty: [['%t', 'List', [':Ticket']]],
+      to: 'c',
+      from: ':shown',
+    }]);
+    writeFileSync(join(tickets, 'alpha.md'), alpha);
+    writeFileSync(join(tickets, 'beta.md'), beta);
+    await until(async () => pulled('S').length > 1);
+    expect(pulled('S').at(-1).re).toEqual([[[{ slug: 'beta', title: 'Beta', created: '', rejected: false, commit: '' }]]]);
+  });
+
+  it('under a filter, shows every card\'s ticket whose slug or title holds each word', async () => {
+    expect(await host.send(main, { id: '1', op: [['ALP'], 'filter!'], ty: [['Text']], to: './model/tickets', from: 'c' }))
+      .toEqual({ id: '1', re: ['#<:>'], ty: ['*'], to: 'c' });
+    expect((await host.send(main, { id: '2', op: 'shown', to: './model/tickets', from: 'c' })).re[0].map(([t]) => t.slug)).toEqual(['alpha']);
+    await host.send(main, { id: '3', op: [[''], 'filter!'], ty: [['Text']], to: './model/tickets', from: 'c' });
+    expect((await host.send(main, { id: '4', op: 'shown', to: './model/tickets', from: 'c' })).re[0].map(([t]) => t.slug)).toEqual(['beta']);
   });
 
   it('reads a ticket\'s body, without its front matter', async () => {
@@ -82,8 +124,7 @@ describe('the board\'s tickets', () => {
   });
 
   it('it is current with the files: one added on disk, one retitled', async () => {
-    const titles = async () => (await host.send(main, { id: 't', op: 'all', to: './model/tickets', from: 'c' })).re[0].map(([t]) => t.title);
-    await until(async () => (await titles()).length === 3);
+    const titles = async () => (await tickets_('t', ['alpha', 'beta', 'delta', 'gamma'])).re[0].map(([t]) => t.title);
     writeFileSync(join(tickets, 'delta.md'), '# Delta\n');
     await until(async () => (await titles()).includes('Delta'));
     expect(await titles()).toEqual(['Alpha', 'Beta', 'Delta', 'Gamma']);
@@ -92,8 +133,8 @@ describe('the board\'s tickets', () => {
     expect(await titles()).toEqual(['Alpha', 'Beta, renamed', 'Delta', 'Gamma']);
   });
 
-  it('stays current through files added and deleted while it reads: every ticket held, none twice, none missing', async () => {
-    const slugs = async () => (await host.send(main, { id: 's', op: 'all', to: './model/tickets', from: 'c' })).re[0].map(([t]) => t.slug);
+  it('stays current through files added and deleted as it lists them: every ticket listed, none twice, none missing', async () => {
+    const slugs = async () => (await unfiled('s')).re[0];
     // Rounds of files added and some deleted, a few milliseconds apart: each round's listing
     // arrives while the last one's is still being read.
     const names = Array.from({ length: 60 }, (_, i) => `churn-${String(i).padStart(2, '0')}`);
@@ -106,34 +147,22 @@ describe('the board\'s tickets', () => {
     }
     const kept = names.filter((_, i) => i % 10 % 3 !== 0);
     await until(async () => (await slugs()).filter((s) => s.startsWith('churn-')).join() === kept.join());
-    expect((await slugs()).filter((s) => s.startsWith('churn-'))).toEqual(kept);
-    expect(await host.send(main, { id: '1', op: 'newest', to: './model/tickets', from: 'c' }))
-      .toEqual({ id: '1', re: [['gamma', 'alpha', 'beta', ...kept, 'delta']], ty: [['%t', 'List', ['Text']]], to: 'c' });
+    expect(await unfiled('1')).toEqual({ id: '1', re: [['gamma', 'alpha', 'beta', ...kept, 'delta']], ty: [LIST], to: 'c' });
     for (const n of kept) rmSync(join(tickets, `${n}.md`));
     await until(async () => !(await slugs()).some((s) => s.startsWith('churn-')));
-    expect(await slugs()).toEqual(['alpha', 'beta', 'delta', 'gamma']);
+    expect(await slugs()).toEqual(['gamma', 'alpha', 'beta', 'delta']);
   });
 
-  it('a ticket made here is held as a ticket from the moment its file changes, before the listing is read again', async () => {
-    const held = async () => (await host.send(main, { id: 'a', op: 'all', to: './model/tickets', from: 'c' })).re[0].map(([t]) => t?.slug ?? null);
+  it('make writes a ticket from a title and its date: listed, and read, as its file is', async () => {
     expect(await host.send(main, { id: '1', op: [['Epsilon', '2026-12-04'], 'make!'], ty: [['Text', 'Text']], to: './model/tickets', from: 'c' }))
       .toEqual({ id: '1', re: ['epsilon'], ty: ['Text'], to: 'c' });
-    // Read as each change comes: every one a ticket, none a hole.
-    const seen = [];
-    for (let i = 0; i < 100 && !seen.at(-1)?.includes('epsilon'); i++) {
-      seen.push(await held());
-      await new Promise((ok) => setTimeout(ok, 2));
-    }
-    expect(seen.flat().filter((s) => s === null)).toEqual([]);
-    expect(await host.send(main, { id: '2', op: 'newest', to: './model/tickets', from: 'c' }))
-      .toEqual({ id: '2', re: [['epsilon', 'gamma', 'alpha', 'beta', 'delta']], ty: [['%t', 'List', ['Text']]], to: 'c' });
+    await until(async () => (await unfiled('n')).re[0].includes('epsilon'));
+    expect(await unfiled('2')).toEqual({ id: '2', re: [['epsilon', 'gamma', 'alpha', 'beta', 'delta']], ty: [LIST], to: 'c' });
+    expect(await tickets_('3', ['epsilon'])).toEqual({
+      id: '3', re: [[[{ slug: 'epsilon', title: 'Epsilon', created: '2026-12-04', rejected: false, commit: '' }]]], ty: [['%t', 'List', [':Ticket']]], to: 'c',
+    });
     rmSync(join(tickets, 'epsilon.md'));
-    await until(async () => !(await held()).includes('epsilon'));
-  });
-
-  it('finds a ticket by its slug', async () => {
-    expect(await host.send(main, { id: '1', op: [['delta'], 'find'], ty: [['Text']], to: './model/tickets', from: 'c' }))
-      .toEqual({ id: '1', re: [[{ slug: 'delta', title: 'Delta', created: '', rejected: false, commit: '' }]], ty: [':Ticket'], to: 'c' });
+    await until(async () => !(await unfiled('n')).re[0].includes('epsilon'));
   });
 
   it('delete removes a ticket\'s file', async () => {

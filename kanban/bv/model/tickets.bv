@@ -7,6 +7,14 @@ use Dir
 type TicketMeta(created: Text | null, commit: Text | null)
 
 ------------------------------------------------------------------------
+A ticket: `rejected` when a `## Rejected` section of its body has no
+`Answered by` line (notes/rejection-comments-2026-12-02.md); `commit`
+its landing's page, or "" before it lands. One with no file has the
+title "".
+------------------------------------------------------------------------
+type Ticket(slug: Text, title: Text, created: Text, rejected: Boolean, commit: Text)
+
+------------------------------------------------------------------------
 A ticket's file: a front matter (between `---` lines) and a body after
 it.
 ------------------------------------------------------------------------
@@ -32,6 +40,58 @@ type TicketFile(Text) {
     fenced = if Text.starts_with(t, "---\n") { "---\n#{Text.before(Text.after(t, "---\n"), "\n---\n")}\n---\n" } else { "" }
     TicketFile("#{fenced}#{b}")
   }
+  \ Its body's heading (`heading`), "" when it has none.
+  title = (d TicketFile) -> {
+    b = TicketFile.body(d)
+    TicketFile.heading(b)
+  }
+  \ Its heading line written anew, or one put first when it has none; the rest kept.
+  set title = (d TicketFile, t Text) -> {
+    b Text = TicketFile.body(d)
+    lines = Text.lines(b)
+    at *Integer = 0 - 1
+    i *Integer = 0
+    repeat while i < List.size(lines) and at < 0 {
+      l = List.at(lines, i) as Text
+      at <- if Text.starts_with(l, "# ") { i } else { at }
+      i <- i + 1
+    }
+    rest = if at < 0 { lines } else { List.concat(List.take(lines, at), List.from(lines, at + 1)) }
+    doc TicketFile = TicketFile.body(d, List.join(List.concat(["# #{t}"], rest), "\n"))
+    doc
+  }
+  \ A ticket as its file says: the file's heading its title, or its slug when it has none.
+  ticket = (d TicketFile, slug Text) -> {
+    b = TicketFile.body(d)
+    m TicketMeta = TicketFile.front_matter(d)
+    h Text = TicketFile.heading(b)
+    title = if h == "" { slug } else { h }
+    Ticket(slug: slug, title: title, created: m.created ?? "", rejected: TicketFile.rejection(b), commit: m.commit ?? "")
+  }
+  \ A body's heading: its first line that is `#`, a space or a tab, then text (board.mjs's
+  \ `^#\s+(.+)$`); "" when none is.
+  heading = (body Text) -> {
+    after = Text.after(body, /(^|\n)#[ \t]+/)
+    Text.trim(Text.before("#{after}\n", "\n"))
+  }
+  \ Whether a body has a rejection no fix has answered: a `## Rejected` section, to the next
+  \ `## ` heading or the end, with no line `Answered by …` (kanban/rejections.mjs).
+  rejection = (body Text) -> {
+    lines = Text.lines(body)
+    inside *Boolean = false
+    answered *Boolean = false
+    found *Boolean = false
+    i *Integer = 0
+    repeat while i < List.size(lines) {
+      l = List.at(lines, i) as Text
+      heading = Text.starts_with(l, "## ")
+      found <- found or (heading and inside and not answered)
+      inside <- if heading { l == "## Rejected" or Text.starts_with(l, "## Rejected ") } else { inside }
+      answered <- if heading { false } else { answered or (inside and Text.starts_with(l, "Answered by ")) }
+      i <- i + 1
+    }
+    found or (inside and not answered)
+  }
   \ A front matter's value for a key, or null.
   field = (head Text, key Text) -> {
     line = Text.after("\n#{head}", "\n#{key}: ")
@@ -45,12 +105,6 @@ type TicketFile(Text) {
   }
 }
 
-------------------------------------------------------------------------
-A ticket: `rejected` when a `## Rejected` section of its body has no
-`Answered by` line (notes/rejection-comments-2026-12-02.md); `commit`
-its landing's page, or "" before it lands.
-------------------------------------------------------------------------
-type Ticket(slug: Text, title: Text, created: Text, rejected: Boolean, commit: Text)
 
 tickets = Dir[TicketFile]("../../../.kanban/tickets/*.md")
 
@@ -58,111 +112,173 @@ fileOf = (slug Text) -> "#{slug}.md"  \ A slug's file, and a file's slug.
 slugOf = (name Text) -> Text.before(name, ".md")
 
 ------------------------------------------------------------------------
-Whether a body has a rejection no fix has answered: a `## Rejected`
-section, to the next `## ` heading or the end, with no line
-`Answered by …` (kanban/rejections.mjs).
+A ticket read from its file now; one with no file has no title.
 ------------------------------------------------------------------------
-openRejection = (body Text) -> {
-  lines = Text.lines(body)
-  inside *Boolean = false
-  answered *Boolean = false
-  found *Boolean = false
-  i *Integer = 0
-  repeat while i < List.size(lines) {
-    l = List.at(lines, i) as Text
-    heading = Text.starts_with(l, "## ")
-    found <- found or (heading and inside and not answered)
-    inside <- if heading { l == "## Rejected" or Text.starts_with(l, "## Rejected ") } else { inside }
-    answered <- if heading { false } else { answered or (inside and Text.starts_with(l, "Answered by ")) }
-    i <- i + 1
-  }
-  found or (inside and not answered)
-}
-
-------------------------------------------------------------------------
-A body's heading: its first line that is `#`, a space or a tab, then
-text (board.mjs's `^#\s+(.+)$`); "" when none is.
-------------------------------------------------------------------------
-headingOf = (body Text) -> {
-  after = Text.after(body, /(^|\n)#[ \t]+/)
-  Text.trim(Text.before("#{after}\n", "\n"))
-}
-
-------------------------------------------------------------------------
-A ticket read from its file: its body's heading is its title.
-------------------------------------------------------------------------
-ticketFrom = (slug Text) -> {
-  d TicketFile | null = tickets[fileOf(slug)]
-  doc = d ?? TicketFile("")
-  t Ticket = ticketOf(slug, doc)
+ticketAt = (slug Text, d TicketFile | null) -> {
+  t Ticket = if d == null { Ticket(slug: slug, title: "", created: "", rejected: false, commit: "") } else { TicketFile.ticket(d ?? TicketFile(""), slug) }
   t
 }
 
 ------------------------------------------------------------------------
-A ticket from its file's content, as read or as a change brought it.
+Tickets by their slugs, each read from its file once, as a one-off read
+wants them (the board's print, a watch of it).
 ------------------------------------------------------------------------
-ticketOf = (slug Text, doc TicketFile) -> {
-  b = TicketFile.body(doc)
-  m TicketMeta = TicketFile.front_matter(doc)
-  heading Text = headingOf(b)
-  title = if heading == "" { slug } else { heading }
-  created = m.created ?? ""
-  rejected = openRejection(b)
-  commit = m.commit ?? ""
-  Ticket(slug: slug, title: title, created: created, rejected: rejected, commit: commit)
-}
-
-all *List[Ticket] = []  \ Every ticket, as its file says.
-
-------------------------------------------------------------------------
-Whether every ticket has been read once: until then `all` holds none, a
-board's cards having no titles yet.
-------------------------------------------------------------------------
-@loaded *Boolean = false
-
-@all = () -> all
-@find = (slug Text) -> {
-  t Ticket | null = List.find(all) (x) -> { x.slug == slug }
-  return t
+@tickets = (slugs List[Text]) -> {
+  ts List[Ticket] = List.map(slugs) (s Text) -> {
+    d TicketFile | null = tickets[fileOf(s)]
+    t Ticket = ticketAt(s, d)
+    t
+  }
+  return ts
 }
 
 ------------------------------------------------------------------------
-Every ticket's slug, newest first; those of one day by slug.
+A column's tickets: its cards, and the window of them the board shows
+(`top`, a card's index, and `height`, in cards). Its rows are the
+tickets in the window, each read from its file, and only those: what
+reads them is told as one changes, and a ticket leaving the window is
+no longer read. Its matches are every card's ticket whose slug or title
+holds each of some words.
 ------------------------------------------------------------------------
-@newest = {
-  held List[Ticket] = all
-  bySlug List[Ticket] = List.sort(held) (t Ticket) -> { t.slug }
-  ordered List[Ticket] = List.sort(bySlug) (a Ticket, b Ticket) -> { a.created > b.created }
+Column = *{
+  @cards *List[Text] = []
+  @top *Integer = 0
+  @height *Integer = 0
+  @fill! = (cs List[Text]) -> {
+    if cs != @cards { @cards <- cs }
+  }
+  @window! = (top Integer, height Integer) -> {
+    if top != @top { @top <- top }
+    if height != @height { @height <- height }
+  }
+  @rows = {
+    slugs List[Text] = List.take(List.from(@cards, @top), @height)
+    r List[Ticket] = List.map(slugs) (s Text) -> {
+      d TicketFile | null = tickets["#{s}.md"]
+      t Ticket = if d == null { Ticket(slug: s, title: "", created: "", rejected: false, commit: "") } else { TicketFile.ticket(d ?? TicketFile(""), s) }
+      t
+    }
+    return r
+  }
+  @matching = (words List[Text]) -> {
+    all List[Ticket] = List.map(@cards) (s Text) -> {
+      d TicketFile | null = tickets["#{s}.md"]
+      t Ticket = if d == null { Ticket(slug: s, title: "", created: "", rejected: false, commit: "") } else { TicketFile.ticket(d ?? TicketFile(""), s) }
+      t
+    }
+    hits List[Ticket] = List.filter(all) (t Ticket) -> {
+      text = Text.lower("#{t.slug} #{t.title}")
+      List.size(List.filter(words) (w Text) -> { not Text.contains(text, w) }) == 0
+    }
+    return hits
+  }
+}
+
+\ A Column for each status the board has had, at the same place.
+statuses *List[Text] = []
+columns *List[Column] = []
+\ The words the board's filter holds: while there are any, what it shows is the cards that match.
+words *Text = ""
+
+columnOf! = (status Text) -> {
+  i = List.index_of(statuses, status)
+  if i >= 0 {
+    held = List.at(columns, i) as Column
+    return held
+  }
+  c = Column()
+  statuses <- List.append(statuses, status)
+  columns <- List.append(columns, c)
+  return c
+}
+
+------------------------------------------------------------------------
+Each column's cards, as the board arranges them: a status it no longer
+has is left with none.
+------------------------------------------------------------------------
+@fill! = (each List[Text], cards List[List[Text]]) -> {
+  k *Integer = 0
+  repeat while k < List.size(each) {
+    s = List.at(each, k) as Text
+    cs = List.at(cards, k) as List[Text]
+    fillOne!(s, cs)
+    k <- k + 1
+  }
+  gone List[Text] = List.filter(statuses) (s Text) -> { not List.contains(each, s) }
+  g *Integer = 0
+  repeat while g < List.size(gone) {
+    fillOne!(List.at(gone, g) as Text, [])
+    g <- g + 1
+  }
+}
+fillOne! = (status Text, cs List[Text]) -> {
+  c Column = columnOf!(status)
+  c.fill!(cs)
+}
+
+------------------------------------------------------------------------
+A column's window: the first card the board shows, by its index, and
+how many it shows.
+------------------------------------------------------------------------
+@window! = (status Text, top Integer, height Integer) -> {
+  c Column = columnOf!(status)
+  c.window!(top, height)
+}
+
+------------------------------------------------------------------------
+The board's filter: words a card shown matches, or "" for none.
+------------------------------------------------------------------------
+@filter! = (w Text) -> {
+  if w != words { words <- w }
+}
+
+------------------------------------------------------------------------
+What the board shows: the tickets in every column's window, or, while
+it filters, every card's ticket that matches. A view subscribes to it,
+and is told as one of them changes.
+------------------------------------------------------------------------
+@shown = {
+  ws List[Text] = List.filter(Text.split(Text.lower(words), " ")) (w Text) -> { w != "" }
+  out *List[Ticket] = []
+  i *Integer = 0
+  repeat while i < List.size(columns) {
+    c = List.at(columns, i) as Column
+    r List[Ticket] = if List.size(ws) == 0 { c.rows() } else { c.matching(ws) }
+    out <- List.concat(out, r)
+    i <- i + 1
+  }
+  return out
+}
+
+------------------------------------------------------------------------
+The tickets no list holds, by slug, newest first, those of one day by
+slug: each one's date read from its file.
+------------------------------------------------------------------------
+type Dated(slug: Text, created: Text)
+
+@unfiled = (filed List[Text]) -> {
+  ns List[Text] = names
+  free List[Text] = List.filter(List.map(ns) (n Text) -> { slugOf(n) }) (s Text) -> { not List.contains(filed, s) }
+  dated List[Dated] = List.map(free) (s Text) -> {
+    d TicketFile | null = tickets[fileOf(s)]
+    m TicketMeta = TicketFile.front_matter(d ?? TicketFile(""))
+    Dated(slug: s, created: m.created ?? "")
+  }
+  bySlug List[Dated] = List.sort(dated) (t Dated) -> { t.slug }
+  ordered List[Dated] = List.sort(bySlug) (a Dated, b Dated) -> { a.created > b.created }
   slugs List[Text] = List.map(ordered) (t) -> { t.slug }
   return slugs
 }
 
 ------------------------------------------------------------------------
-How many times its tickets have been read: what a view of them
-subscribes to.
+The ticket files' names as listed, and how many times the listing has
+changed: what the board's arrange subscribes to.
 ------------------------------------------------------------------------
+names *List[Text] = []
 @changes *Integer = 0
 
-------------------------------------------------------------------------
-Every ticket read from its file now, as a one-off read wants them (the
-board's print).
-------------------------------------------------------------------------
-@read! = {
-  ns = tickets.names
-  reload!(ns)
-  return all
-}
-
-------------------------------------------------------------------------
-Reads every ticket again.
-------------------------------------------------------------------------
-reload! = (ns List[Text]) -> {
-  all <- List.map(ns) (n) -> {
-    slug = slugOf(n)
-    t Ticket = ticketFrom(slug)
-    t
-  }
-  @loaded <- true
+sub tickets.names, (ns List[Text]) -> {
+  names <- ns
   @changes <- @changes + 1
 }
 
@@ -306,87 +422,19 @@ with the reason, appended (notes/rejection-comments-2026-12-02.md).
   tickets[fileOf(slug)].body <- "#{ended}\n## Rejected #{date}\n\n#{Text.trim(reason)}\n"
 }
 
+\ Whether a slug has a ticket file.
+@has = (slug Text) -> {
+  d TicketFile | null = tickets[fileOf(slug)]
+  found Boolean = d != null
+  return found
+}
+
+\ A ticket's body; "" for a slug with no file.
 @body = (slug Text) -> {
-  b = tickets[fileOf(slug)].body
+  d TicketFile | null = tickets[fileOf(slug)]
+  b Text = if d == null { "" } else { TicketFile.body(d ?? TicketFile("")) }
   return b
 }
 @set_body! = (slug Text, b Text) -> {
   tickets[fileOf(slug)].body <- b
-}
-
-------------------------------------------------------------------------
-A listing (`name` "") or one file's change, as it came. Each is applied
-to `all` as the one before it left it, one at a time: a listing's reads
-wait on its files, and a change that came meanwhile, applied to the
-`all` it read, would be lost or held twice. A message is handled as it
-comes, its waits letting others in, so the queue and its flag are read
-and written with nothing waited on between.
-------------------------------------------------------------------------
-type Change(listing: List[Text], name: Text, doc: TicketFile | null)
-
-pending *List[Change] = []
-applying *Boolean = false
-
-------------------------------------------------------------------------
-Kept current: as the listing changes, the tickets it names, each read
-once, the ones already held kept; as a ticket changes, on disk or
-through here, that one, from what the change brought.
-------------------------------------------------------------------------
-sub tickets.names, (ns List[Text]) -> {
-  pending <- List.append(pending, Change(listing: ns, name: "", doc: null))
-  apply!
-}
-sub tickets, (name Text, d TicketFile | null) -> {
-  pending <- List.append(pending, Change(listing: [], name: name, doc: d))
-  apply!
-}
-
-apply! = {
-  if applying { return }
-  applying <- true
-  repeat while List.size(pending) > 0 {
-    c = List.first(pending) as Change
-    pending <- List.from(pending, 1)
-    if c.name == "" { relist!(c.listing) } else { change!(c.name, c.doc) }
-  }
-  applying <- false
-}
-
-change! = (name Text, d TicketFile | null) -> {
-  slug = slugOf(name)
-  held List[Ticket] = all
-  all <- if d == null { List.filter(held) (t Ticket) -> { t.slug != slug } } else { changed(held, slug, d ?? TicketFile("")) }
-  @changes <- @changes + 1
-}
-
-------------------------------------------------------------------------
-The tickets a listing names, in its order: each one held already as it
-is, any other read from its file.
-------------------------------------------------------------------------
-relist! = (ns List[Text]) -> {
-  \ One reading of `all`: the slugs are its, so an index into them is an index into it.
-  held List[Ticket] = all
-  heldSlugs List[Text] = List.map(held) (t Ticket) -> { t.slug }
-  out *List[Ticket] = []
-  k *Integer = 0
-  repeat while k < List.size(ns) {
-    n = List.at(ns, k) as Text
-    slug = slugOf(n)
-    i = List.index_of(heldSlugs, slug)
-    t Ticket = if i >= 0 { List.at(held, i) as Ticket } else { ticketFrom(slug) }
-    out <- List.append(out, t)
-    k <- k + 1
-  }
-  all <- out
-  @loaded <- true
-  @changes <- @changes + 1
-}
-
-------------------------------------------------------------------------
-The tickets with one in place of its old self, or added at the end.
-------------------------------------------------------------------------
-changed = (held List[Ticket], slug Text, doc TicketFile) -> {
-  t Ticket = ticketOf(slug, doc)
-  slugs List[Text] = List.map(held) (x Ticket) -> { x.slug }
-  if List.contains(slugs, slug) { List.map(held) (x Ticket) -> { if x.slug == slug { t } else { x } } } else { List.append(held, t) }
 }

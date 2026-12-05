@@ -54,10 +54,12 @@ arrange! = {
   \ A status the columns file doesn't name has a column only while it has cards.
   shown List[Column] = List.filter(placed) (c Column) -> { List.contains(slugs, c.slug) or List.size(c.cards) > 0 }
   filed List[Text] = seen
-  newest = Tickets.newest
-  unfiled List[Text] = List.filter(newest) (t) -> { not List.contains(filed, t) }
+  unfiled List[Text] = Tickets.unfiled(filed)
   if run == runs {
-    columns <- if unfiled == [] { shown } else { List.append(shown, Column(slug: "(unfiled)", name: "(unfiled)", cards: unfiled)) }
+    arranged = if unfiled == [] { shown } else { List.append(shown, Column(slug: "(unfiled)", name: "(unfiled)", cards: unfiled)) }
+    columns <- arranged
+    \ Each column's tickets are read only as far as the board shows them (Tickets.window!).
+    Tickets.fill!(List.map(arranged) (c Column) -> { c.slug }, List.map(arranged) (c Column) -> { c.cards })
     @changes <- @changes + 1
   }
 }
@@ -110,8 +112,8 @@ Moves a card to a column by its neighbours there (Lists.place_near!).
 }
 
 ------------------------------------------------------------------------
-Kept current: arranged as each list and ticket is read, and again as one
-changes, on disk or through here.
+Kept current: arranged as each list is read, and again as one changes,
+on disk or through here, or as the ticket files listed change.
 ------------------------------------------------------------------------
 sub Lists.changes, (n Integer) -> { arrange! }
 sub Tickets.changes, (n Integer) -> { arrange! }

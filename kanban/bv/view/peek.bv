@@ -57,10 +57,9 @@ A ticket's body, wrapped to a width: "(no description)" for none, or for
 a slug with no ticket.
 ------------------------------------------------------------------------
 @lines = (slug Text, width Integer) -> {
-  t Tickets::Ticket | null = Tickets.find(slug)
   text *Text = ""
-  if t != null {
-    b = Tickets.body(slug)
+  if slug != "" {
+    b Text = Tickets.body(slug)
     text <- b
   }
   lines List[Text] = bodyLines(text)

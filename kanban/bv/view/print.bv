@@ -15,23 +15,36 @@ use Station = "/system/station"
 The board read now, as text.
 ------------------------------------------------------------------------
 @text! = (only List[Text]) -> {
-  ts List[Tickets::Ticket] = Tickets.read!
   cols List[Board::Column] = Board.arranged!
+  ts List[Tickets::Ticket] = Tickets.tickets(cardsOf(only, cols))
   cs List[Claims::Claim] = Claims.read!
   t Text = render(only, ts, cols, cs)
   return t
 }
 
 ------------------------------------------------------------------------
-The same, as the models hold it now, reading nothing again: what a
+The same, as the models hold it now, its cards' tickets read: what a
 watch of them prints as they change.
 ------------------------------------------------------------------------
 @text = (only List[Text]) -> {
-  ts List[Tickets::Ticket] = Tickets.all
   cols List[Board::Column] = Board.columns
+  ts List[Tickets::Ticket] = Tickets.tickets(cardsOf(only, cols))
   cs List[Claims::Claim] = Claims.all
   t Text = render(only, ts, cols, cs)
   return t
+}
+
+\ The cards of the columns printed: all of them, or those whose statuses are named.
+cardsOf = (only List[Text], cols List[Board::Column]) -> {
+  out *List[Text] = []
+  i *Integer = 0
+  repeat while i < List.size(cols) {
+    col = List.at(cols, i) as Board::Column
+    shown = List.size(only) == 0 or List.contains(only, col.slug)
+    out <- if shown { List.concat(out, col.cards) } else { out }
+    i <- i + 1
+  }
+  out
 }
 
 render = (only List[Text], ts List[Tickets::Ticket], cols List[Board::Column], cs List[Claims::Claim]) -> {
@@ -72,7 +85,8 @@ render = (only List[Text], ts List[Tickets::Ticket], cols List[Board::Column], c
     repeat while shown and k < List.size(cards) {
       card = List.at(cards, k)
       at = List.index_of(slugs, card)
-      title = if at < 0 { "#{card}  (not found here: no ticket file in this checkout)" } else { List.at(titles, at) as Text }
+      found = at >= 0 and List.at(titles, at) != ""
+      title = if not found { "#{card}  (not found here: no ticket file in this checkout)" } else { List.at(titles, at) as Text }
       rejected = if at >= 0 and List.at(open, at) { " !rejected" } else { "" }
       ci = List.index_of(claimed, card)
       handle = if ci < 0 { "" } else { " [#{List.at(hs, ci)}]" }

@@ -443,12 +443,13 @@ describe('the board\'s view', () => {
 
   it('/ starts a filter: typing narrows every column as it goes, the cursor staying on its card while that matches', async () => {
     expect((await key('/'))[8]).toBe('Filter: █                                                       enter or / done  esc clear');
+    // A ticket with no file matches by its slug alone.
     expect((await key('d')).slice(0, 5)).toEqual([
-      ' Inbox 2                                      « To Do 1 / 2                              ›»',
+      ' Inbox 1                                      « To Do 1 / 1                              ›»',
       '───────────────────────────────────────────   ───────────────────────────────────────────',
       '- Alpha is a ticket with quite a long title   «- Delta                                    »',
-      '  that needs wrapping onto a second line a…   - omega  (not found here: no ticket file in',
-      '- gamma  (not found here: no ticket file in     this checkout)',
+      '  that needs wrapping onto a second line a…',
+      '',
     ]);
     expect((await key('e')).slice(0, 3)).toEqual([
       ' Inbox 0                                      « To Do 1 / 1                              ›»',

@@ -34,7 +34,9 @@ the keys are doing.
 width *Integer = 80
 height *Integer = 24
 board *List[Board::Column] = []
-slugs *List[Text] = []  \ Each ticket's slug, and its title, date and commit at the same place.
+\ Each ticket shown so far, by its slug, and its title ("" when it has no file), date and
+\ commit at the same place: the tickets in the columns' windows as each is read (Tickets.shown).
+slugs *List[Text] = []
 titles *List[Text] = []
 createds *List[Text] = []
 commits *List[Text] = []
@@ -51,6 +53,7 @@ topsOf *List[Integer] = []
 cursorCard *Text = ""  \ The card under the cursor, as each key and focus leaves it.
 inKey *Boolean = false  \ A key is being handled: it places the cursor itself.
 wanted *Text = ""  \ A card the cursor was sent to before the board held it.
+rearranging *Boolean = false  \ A change of the board's being taken in: it paints when that's done.
 
 ------------------------------------------------------------------------
 The card carried, by its slug ("" for none), and the columns as they
@@ -113,9 +116,13 @@ jumpCol *Integer = 0
 jumpSeen *List[Text] = []
 jumpRows *List[Integer] = []
 jumpTops *List[Integer] = []
-ticketsRead *Boolean = false  \ Whether every ticket has been read once (Tickets.loaded).
+ticketsRead *Boolean = false  \ Whether the tickets shown have been read once (Tickets.shown).
 filter *Text = ""  \ The filter: the words a card shown matches, and whether they're being typed.
 filtering *Boolean = false
+matched *List[Text] = []  \ The cards that match the filter, as the model last said.
+refocusing *Text = ""  \ The card under the cursor when the filter last changed, until its matches come.
+\ Each column's window as last written to the model: `status top height`.
+windows *List[Text] = []
 
 ------------------------------------------------------------------------
 Columns' card heights as last worked out, by the cards they're of, at a
@@ -125,6 +132,8 @@ key paints without laying out every card again.
 heightCards *List[List[Text]] = []
 heightLists *List[List[Integer]] = []
 heightWidth *Integer = 0
+\ Counted up as they're forgotten: a lay-out begun before is not kept.
+heightsForgotten *Integer = 0
 
 ========================================================================
 Text and cards: text fitted to a width, a card's lines, the columns'
@@ -212,11 +221,13 @@ claimStyled = (slug Text, ls List[Text]) -> {
 }
 
 ------------------------------------------------------------------------
-A ticket's title; a slug with no ticket says so.
+A ticket's title: its slug until it's read; a slug with no ticket says
+so.
 ------------------------------------------------------------------------
 titleOf = (slug Text) -> {
   i = List.index_of(slugs, slug)
-  if i < 0 { "#{slug}  (not found here: no ticket file in this checkout)" } else { List.at(titles, i) as Text }
+  t = if i < 0 { slug } else { List.at(titles, i) as Text }
+  if t == "" { "#{slug}  (not found here: no ticket file in this checkout)" } else { t }
 }
 createdOf = (slug Text) -> {
   i = List.index_of(slugs, slug)
@@ -266,12 +277,22 @@ bodyHeight = () -> {
 
 ------------------------------------------------------------------------
 A card matches the filter when its slug or title holds every word of it,
-in any case.
+in any case: as the model says (Tickets.shown), which reads every card's
+title while there is a filter.
 ------------------------------------------------------------------------
-matches = (slug Text) -> {
-  words List[Text] = List.filter(Text.split(Text.lower(filter), " ")) (w) -> { w != "" }
-  text = Text.lower("#{slug} #{titleOf(slug)}")
-  List.size(List.filter(words) (w) -> { not Text.contains(text, w) }) == 0
+matches = (slug Text) -> filter == "" or List.contains(matched, slug)
+
+------------------------------------------------------------------------
+Whether a card is in a column of the board.
+------------------------------------------------------------------------
+onBoard = (slug Text) -> {
+  found *Boolean = false
+  i *Integer = 0
+  repeat while i < List.size(board) and not found {
+    found <- List.contains(allAt(i), slug)
+    i <- i + 1
+  }
+  found
 }
 
 ------------------------------------------------------------------------
@@ -315,14 +336,18 @@ heightsOf! = (cards List[Text], cw Integer) -> {
   heightWidth <- cw
   at = List.index_of(heightCards, cards)
   if at >= 0 { return List.at(heightLists, at) as List[Integer] }
+  was = heightsForgotten
   hs List[Integer] = List.map(cards) (s Text) -> { List.size(cardOf(s, cw)) }
-  heightCards <- List.append(heightCards, cards)
-  heightLists <- List.append(heightLists, hs)
+  if was == heightsForgotten {
+    heightCards <- List.append(heightCards, cards)
+    heightLists <- List.append(heightLists, hs)
+  }
   return hs
 }
 forgetHeights! = {
   heightCards <- []
   heightLists <- []
+  heightsForgotten <- heightsForgotten + 1
 }
 
 ------------------------------------------------------------------------
@@ -461,6 +486,7 @@ paintBoard! = {
   rule *Text = ""
   body *List[Text] = []
   chosen *Text = ""
+  open *List[Text] = []
   i *Integer = 0
   repeat while i < n and left + i < total {
     at = left + i
@@ -471,7 +497,8 @@ paintBoard! = {
     count = List.size(cards)
     row Integer = rowOf(slug, count)
     top Integer = scrollTop(heightsOf!(cards, cw), row, topOf(slug), space)
-    remember!(slug, row, top)
+    \ Kept unless a key or a focus moved the row while the cards were laid out: that paints again.
+    if rowOf(slug, count) == row { remember!(slug, row, top) }
     tally = if at == col and count > 0 { "#{row + 1} / #{count}" } else { "#{count}" }
     plain = fit(" #{name} #{tally}", cw)
     more = if i == 0 and left > 0 { "‹#{Text.from(plain, 1)}" } else { plain }
@@ -482,8 +509,12 @@ paintBoard! = {
     rule <- if i == 0 { Text.repeat("─", cw) } else { "#{rule}   #{Text.repeat("─", cw)}" }
     body <- if i == 0 { lines } else { beside(body, lines) }
     chosen <- if at == col and count > 0 { List.at(cards, row) as Text } else { chosen }
+    \ The card just above too: whether it fits again, and the column scrolls back, is its height.
+    from Integer = Math.max(0, top - 1)
+    open <- List.append(open, "#{slug} #{from} #{space + top - from}")
     i <- i + 1
   }
+  window!(open)
   under = if chosen == "" { "" } else { "#{titleOf(chosen)}  (#{chosen})" }
   above = List.concat([header, rule], body)
   room = height - List.size(above) - 1
@@ -497,6 +528,37 @@ paintBoard! = {
   }
   screen = List.concat(List.concat(above, filled), [keysLine])
   Terminal.paint(lines: screen)...
+}
+
+------------------------------------------------------------------------
+The columns' windows, as painted (`status top height`), with the card
+above the first shown, written to the model where they changed: a column
+no longer painted shows nothing, so its tickets aren't read.
+------------------------------------------------------------------------
+window! = (open List[Text]) -> {
+  closed List[Text] = List.filter(windows) (w Text) -> {
+    status = Text.before(w, " ")
+    List.size(List.filter(open) (o Text) -> { Text.before(o, " ") == status }) == 0
+  }
+  k *Integer = 0
+  repeat while k < List.size(closed) {
+    w = List.at(closed, k) as Text
+    windowOf!(Text.before(w, " "), 0, 0)
+    k <- k + 1
+  }
+  j *Integer = 0
+  repeat while j < List.size(open) {
+    w = List.at(open, j) as Text
+    if not List.contains(windows, w) {
+      parts = Text.split(w, " ")
+      windowOf!(List.at(parts, 0) as Text, Math.to_integer(List.at(parts, 1) as Text), Math.to_integer(List.at(parts, 2) as Text))
+    }
+    j <- j + 1
+  }
+  windows <- open
+}
+windowOf! = (status Text, top Integer, rows Integer) -> {
+  Tickets.window!(status, top, rows)...
 }
 
 ------------------------------------------------------------------------
@@ -698,7 +760,7 @@ recarry! = {
     to <- if slugAt(i) == here { i } else { to }
     i <- i + 1
   }
-  known = List.contains(slugs, card)
+  known Boolean = Tickets.has(card)
   if to < 0 or not known {
     grabbed <- ""
     picking <- false
@@ -1043,7 +1105,20 @@ filterKey! = (k Text) -> {
   else if k == "backspace" { filter <- Text.take(filter, Math.max(0, Text.size(filter) - 1)) }
   else if k == "space" { filter <- "#{filter} " }
   else if Text.size(k) == 1 { filter <- "#{filter}#{k}" }
-  refocus!(was)
+  filtered!(was)
+}
+
+------------------------------------------------------------------------
+The filter told to the model; its matches come as it reads them, and
+the cursor follows then (Tickets.shown). Cleared, every card shows at
+once.
+------------------------------------------------------------------------
+filtered! = (was Text) -> {
+  Tickets.filter!(filter)...
+  if filter == "" {
+    refocusing <- ""
+    refocus!(was)
+  } else if refocusing == "" { refocusing <- if was == "" { " " } else { was } }
 }
 
 ------------------------------------------------------------------------
@@ -1052,6 +1127,8 @@ Esc with a filter kept: the whole board again, the cursor on its card.
 clearFilter! = {
   was = selected
   filter <- ""
+  refocusing <- ""
+  Tickets.filter!(filter)...
   if was != "" { focus!(was) }
 }
 
@@ -1511,33 +1588,45 @@ The model's columns and the tickets' titles, read again.
 ------------------------------------------------------------------------
 refresh! = {
   cs List[Board::Column] = Board.columns
-  ts List[Tickets::Ticket] = Tickets.all
-  loaded Boolean = Tickets.loaded
   board <- cs
-  ticketsRead <- loaded
-  slugs <- List.map(ts) (t Tickets::Ticket) -> {
-    s = t.slug
-    s
-  }
-  titles <- List.map(ts) (t Tickets::Ticket) -> {
-    s = t.title
-    s
-  }
-  createds <- List.map(ts) (t Tickets::Ticket) -> {
-    s = t.created
-    s
-  }
-  commits <- List.map(ts) (t Tickets::Ticket) -> {
-    s = t.commit
-    s
-  }
   forgetHeights!
   next = selected
-  if peeking != "" and not List.contains(slugs, peeking) and next != peeking {
+  if peeking != "" and not onBoard(peeking) and next != peeking {
     peeking <- next
     peekTop <- 0
   }
-  if confirming != "" and not releasing and not List.contains(slugs, confirming) { confirming <- "" }
+  if confirming != "" and not releasing and not onBoard(confirming) { confirming <- "" }
+}
+
+------------------------------------------------------------------------
+The tickets the board shows, as the model read them: each one's title,
+date and commit held by its slug; while there's a filter, its matches.
+------------------------------------------------------------------------
+held! = (ts List[Tickets::Ticket]) -> {
+  k *Integer = 0
+  repeat while k < List.size(ts) {
+    t = List.at(ts, k) as Tickets::Ticket
+    i = List.index_of(slugs, t.slug)
+    if i < 0 {
+      slugs <- List.append(slugs, t.slug)
+      titles <- List.append(titles, t.title)
+      createds <- List.append(createds, t.created)
+      commits <- List.append(commits, t.commit)
+    } else {
+      titles <- List.concat(List.append(List.take(titles, i), t.title), List.from(titles, i + 1))
+      createds <- List.concat(List.append(List.take(createds, i), t.created), List.from(createds, i + 1))
+      commits <- List.concat(List.append(List.take(commits, i), t.commit), List.from(commits, i + 1))
+    }
+    k <- k + 1
+  }
+  matched <- if filter == "" { [] } else { List.map(ts) (t Tickets::Ticket) -> { t.slug } }
+  ticketsRead <- true
+  forgetHeights!
+  if refocusing != "" and filter != "" {
+    was = refocusing
+    refocusing <- ""
+    refocus!(was)
+  }
 }
 
 ========================================================================
@@ -1633,12 +1722,19 @@ begin! = {
   sub Terminal.mouse, (kind: Text, x: Integer, y: Integer, at: Integer) -> { mouse!(kind, x, y, at) }
   \ A change keeps the cursor on its ticket, and a carried card where it's carried.
   sub Board.changes, (n Integer) -> {
+    rearranging <- true
     if grabbed == "" { keep! } else { recarry! }
+    rearranging <- false
     paint!
   }
   sub Claims.changes, (n Integer) -> {
     refreshClaims!
     if grabbed == "" { paint! }
+  }
+  \ The tickets in the columns' windows, as they're read and as they change.
+  sub Tickets.shown, (ts List[Tickets::Ticket]) -> {
+    held!(ts)
+    if not rearranging { paint! }
   }
 }
 
