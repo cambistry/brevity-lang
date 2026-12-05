@@ -1,5 +1,6 @@
 ---
 created: 2026-12-03
+commit: https://github.com/cambistry/brevity-lang/commit/23b6b26da52770ddfdc1138e39f53bd9e2471d48
 ---
 # `over` gives its function the element's index
 
