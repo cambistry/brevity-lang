@@ -1,5 +1,6 @@
 ---
 created: 2026-12-05
+commit: https://github.com/cambistry/brevity-lang/commit/cf9500b2d1ab99174a3ffc7541f128b2d405aaf1
 ---
 # Fix: a `repeat while` body refuses a bare call by name
 
