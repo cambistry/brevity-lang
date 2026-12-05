@@ -1,5 +1,6 @@
 ---
 created: 2026-12-04
+commit: https://github.com/cambistry/brevity-lang/commit/846a3ad123a682cfa02ebd6ec9b0645c98579a93
 ---
 # Type inference from defaults
 
