@@ -238,17 +238,6 @@ commitOf = (slug Text) -> {
   if i < 0 { "" } else { List.at(commits, i) as Text }
 }
 
-sum = (xs List[Integer]) -> {
-  total *Integer = 0
-  i *Integer = 0
-  repeat while i < List.size(xs) {
-    x = List.at(xs, i) as Integer
-    total <- total + x
-    i <- i + 1
-  }
-  total
-}
-
 ------------------------------------------------------------------------
 Fewest columns that keep each at 50 or under, never under 40; two hold,
 narrower, down to a 45-wide screen.
@@ -381,10 +370,10 @@ column from the bottom when the rest would fit.
 scrollTop = (heights List[Integer], row Integer, saved Integer, space Integer) -> {
   count = List.size(heights)
   top *Integer = Math.min(clamp(saved, 0, Math.max(0, count - 1)), row)
-  repeat while top < row and sum(List.slice(heights, top, row + 1)) > space {
+  repeat while top < row and List.sum(List.slice(heights, top, row + 1)) > space {
     top <- top + 1
   }
-  repeat while top > 0 and sum(List.from(heights, top - 1)) <= space {
+  repeat while top > 0 and List.sum(List.from(heights, top - 1)) <= space {
     top <- top - 1
   }
   top
@@ -692,7 +681,7 @@ across! = (by Integer) -> {
     row Integer = rowOf(hereSlug, List.size(here))
     heights List[Integer] = heightsOf!(here, cw)
     top Integer = scrollTop(heights, row, topOf(hereSlug), space)
-    y Integer = sum(List.slice(heights, top, row))
+    y Integer = List.sum(List.slice(heights, top, row))
     next = (col + by + total) % total
     there List[Text] = cardsAt(next)
     thereSlug = slugAt(next)
@@ -1482,7 +1471,7 @@ rowUnder! = (i Integer, y Integer) : Integer -> {
   top Integer = topOf(slugAt(i))
   line = clamp(y - 2, 0, bodyHeight - 1)
   row Integer = rowAtLine(hs, top, line)
-  below Integer = sum(List.slice(hs, top, row + 1))
+  below Integer = List.sum(List.slice(hs, top, row + 1))
   if line >= below { List.size(cards) } else { row }
 }
 wheel! = (i Integer, by Integer) -> {
@@ -1517,7 +1506,7 @@ rowAtY! = (i Integer, y Integer) : Integer -> {
   hs List[Integer] = heightsOf!(cards, cardWidth)
   top Integer = topOf(slugAt(i))
   row Integer = rowAtLine(hs, top, line)
-  below Integer = sum(List.slice(hs, top, row + 1))
+  below Integer = List.sum(List.slice(hs, top, row + 1))
   if line < 0 or line >= space or List.size(cards) == 0 or line >= below { 0 - 1 } else { row }
 }
 

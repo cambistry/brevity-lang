@@ -45,6 +45,13 @@ describe('reduce', () => {
       return :result
     end@emptyList
 
+    @seededEmpty = () -->
+      nums List[Integer] = []
+      s Integer = List.sum(nums)
+      r Integer = reduce(5, nums) (acc Integer, item Integer) -> acc + item
+      return sum: s, seeded: r
+    end@seededEmpty
+
     @noParenInit = () -->
       nums List[Integer] = [5, 5, 5]
       result Integer = reduce 0, nums, &add
@@ -135,6 +142,13 @@ describe('reduce', () => {
     await expectBehavior(script,
       { input: { id: '6', op: 'emptyList', from: 'c' } },
       { output: { id: '6', 'ty': [{ result: 'null' }], re: [{ result: null }], to: 'c' } },
+    );
+  });
+
+  it('reduce with an initial value on an empty list returns the initial value', async () => {
+    await expectBehavior(script,
+      { input: { id: '6', op: 'seededEmpty', from: 'c' } },
+      { output: { id: '6', 'ty': [{ sum: 'Integer', seeded: 'Integer' }], re: [{ sum: 0, seeded: 5 }], to: 'c' } },
     );
   });
 

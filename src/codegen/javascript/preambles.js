@@ -70,12 +70,14 @@ export const LIST_PREAMBLE = `const _List = {
     };
     return _List.from(await sort(a));
   },
+  // \`initial\` undefined: there is none, and the first element starts it. An empty list gives
+  // its initial value, or null when there is none.
   async foldAsync(list, initial, fn, indexed = false) {
-    if (_L_END(list)) return null;
+    if (_L_END(list)) return initial ?? null;
     let acc = initial;
     let cur = list;
     let i = 0n;
-    if (acc === null) {
+    if (acc === undefined) {
       acc = cur.head;
       cur = cur.tail;
       i++;

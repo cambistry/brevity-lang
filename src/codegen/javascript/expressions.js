@@ -830,7 +830,7 @@ export function genExpr(ctx, expr) {
     return `await _List.sortByAsync(${listOf(expr.list)}, ${genLambdaAwareFnArg(ctx, expr.fn)}, ${expr.byKey})`;
   }
   if (expr.type === 'ReduceExpr') {
-    const init = expr.initial ? genExpr(ctx, expr.initial) : 'null';
+    const init = expr.initial ? genExpr(ctx, expr.initial) : 'undefined';
     const fnCode = genLambdaAwareFnArg(ctx, expr.fn);
     return `await _List.foldAsync(${listOf(expr.collection)}, ${init}, ${fnCode}${takesIndex(expr) ? ', true' : ''})`;
   }
