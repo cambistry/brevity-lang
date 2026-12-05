@@ -22,3 +22,11 @@ Scripts, each its own step:
   has none.
 
 Memory follows: the landing flow, idle work, and pushing `t/*` branches.
+
+## Decisions (2026-12-05, the user)
+
+- Tickets in Review belong to no station: any station rebases them (`refresh.mjs` takes each
+  branch as origin has it, in a worktree made for the step when it has none).
+- On landing, the ticket moves to Done. The one move that isn't automated is Review → Accepted.
+- The full suite runs after the merge to main and before the push to origin: `land.mjs` squashes,
+  fast-forwards main, runs the suite on that, and only then pushes (red, main goes back).
