@@ -45,6 +45,30 @@ const script = `
     return v
   }
 
+  Box = *(start Integer) -> {
+    @n *Integer = start
+    @put. = (v Integer) -> { @n <- v }
+    @get = { @n }
+  }
+  boxA = Box(1)
+  boxB = Box(10)
+  boxes List[Box] = [boxA, boxB]
+
+  @held = {
+    a Integer = boxA.get()
+    c = List.at(boxes, 1) as Box
+    b Integer = c.get()
+    return a + b
+  }
+  @pick = (i: Integer) -> {
+    if i < 0 { return 0 }
+    c = List.at(boxes, i) as Box
+    r Integer = c.get()
+    return r
+  }
+  @putA. = (v Integer) -> { boxA.put(v)... }
+  @putB. = (v Integer) -> { boxB.put(v)... }
+
   @Q = actor {
     @sum = {
       a Integer = Svc.s.get()
@@ -139,6 +163,34 @@ describe('a read made answering a $sub', () => {
       { output: { id: 's', re: [5], ty: ['Integer'], to: 'c', from: ':Q:sum' } },
       { input: { id: 's', op: '$unsub', to: ':Q:sum', from: 'c' } },
       { output: { id: '1', op: '$unsub', to: './svc:s:get', from: ':Q:sum' } },
+    );
+  });
+
+  // Box is built twice, so its instances are held, not flattened into the actor.
+  it('a read on an instance we hold, by name or from a List, is a $sub to it', async () => {
+    const actor = await createActor(script, { compileOptions: { remotes } });
+    await expectActorBehavior(actor,
+      { input: { id: 's', op: '$sub', to: ':held', from: 'c' } },
+      { output: { id: 's', re: [11], ty: ['Integer'], to: 'c', from: ':held' } },
+      { input: { op: [[5], 'putA.'], ty: [['Integer']], from: 'c' } },
+      { output: { id: 's', re: [15], ty: ['Integer'], to: 'c', from: ':held' } },
+      { input: { op: [[20], 'putB.'], ty: [['Integer']], from: 'c' } },
+      { output: { id: 's', re: [25], ty: ['Integer'], to: 'c', from: ':held' } },
+      { input: { id: 's', op: '$unsub', to: ':held', from: 'c' } },
+      { input: { op: [[7], 'putA.'], ty: [['Integer']], from: 'c' } },
+      { input: { id: 'x', op: 'held', from: 'c' } },
+      { output: { id: 'x', re: [27], ty: ['Integer'], to: 'c' } },
+    );
+  });
+
+  it('a function that returns early reads for its subscription too', async () => {
+    const actor = await createActor(script, { compileOptions: { remotes } });
+    await expectActorBehavior(actor,
+      { input: { id: 's', op: [[{ i: 1 }], '$sub'], ty: [[{ i: 'Integer' }]], to: ':pick', from: 'c' } },
+      { output: { id: 's', re: [10], ty: ['Integer'], to: 'c', from: ':pick' } },
+      { input: { op: [[5], 'putA.'], ty: [['Integer']], from: 'c' } },
+      { input: { op: [[20], 'putB.'], ty: [['Integer']], from: 'c' } },
+      { output: { id: 's', re: [20], ty: ['Integer'], to: 'c', from: ':pick' } },
     );
   });
 

@@ -257,9 +257,9 @@ function genPublicFn(ctx, { name, params, body: rawBody, actorDef }, stateVarEnv
     const arg = params.length > 0 ? '_s' : 'BvObject.pack(payload)';
     // A silent function sends no reply, early exit or not.
     if (rawBody.some(s => s.type === 'SilentTerminator')) {
-      return { condition, block: `${destructure}\n        await this.#${jsName}Fn(${arg}${ctx.inBlock ? ', _ctx' : ', null'}, _reqFrom);\n        _handled = true;` };
+      return { condition, block: `${destructure}\n        await this.#${jsName}Fn(${arg}${ctx.inBlock ? ', _ctx' : ', null'}, _reqFrom, _bv_ans);\n        _handled = true;` };
     }
-    return { condition, block: `${destructure}\n        const _fnResult = await this.#${jsName}Fn(${arg}${ctx.inBlock ? ', _ctx' : ', null'}, _reqFrom);\n        re = BvObject.splat(_fnResult);${delegatedTyLine(ctx, rawBody, tyLine, typeEnv)}\n        _handled = true;` };
+    return { condition, block: `${destructure}\n        const _fnResult = await this.#${jsName}Fn(${arg}${ctx.inBlock ? ', _ctx' : ', null'}, _reqFrom, _bv_ans);\n        re = BvObject.splat(_fnResult);${delegatedTyLine(ctx, rawBody, tyLine, typeEnv)}\n        _handled = true;` };
   }
   return { condition, block: `${destructure}${locals}${reLine}${tyLine}${notifyBlock}\n        _handled = true;` };
 }
@@ -323,13 +323,21 @@ function genFnMethod(ctx, { name, params, body: rawBody }, stateVarEnv = null) {
   ctx.currentTypeEnv = savedTypeEnv;
   const jsName = methodNameFor(name);
   // In an actor that runs in a context, the call's goes along (blockExtension).
-  return `  async #${jsName}Fn(_s, _ctx = null, _reqFrom = null) {${destructure}${locals}
+  // Evaluated for a subscription (\`_bv_ans\`), its reads are the subscription's, as the
+  // dispatch chain's are.
+  return `  async #${jsName}Fn(_s, _ctx = null, _reqFrom = null, _bv_ans = null) {${destructure}${answeringReads(locals)}
     let re;${reLine}
     return ${reply?.fields?.[0]?.selfReturn ? genPackedReturn(ctx, reply.fields, typeEnv) : reply?.fields?.some(f => f.localObject) ? `Object.assign(BvObject.pack(re), { forwarded: true${reply.forwardFields ? `, pathTag: ${genTyBody(ctx, reply.forwardFields, typeEnv)}` : ''} })` : 'BvObject.pack(re)'};
   }`;
 }
 
 // genInitMethod removed — init/$var syntax deprecated
+
+// Code that may run answering a subscription (\`_bv_ans\`): its sends are reads made for it.
+const answeringReads = (code) => code
+  .replaceAll('this.#send(', 'this.#_read(_bv_ans, ')
+  .replaceAll('this.#selfSend(', 'this.#_selfRead(_bv_ans, ')
+  .replaceAll('this.#childSend(', 'this.#_childRead(_bv_ans, ');
 
 // An actor no `new` builds: the file, or a singleton (a class block's included).
 const declaredActor = (actor) => !actor.name || !!actor.singletonOf;
@@ -1120,7 +1128,7 @@ function genClass(ctx, actor, exportKw, remotes = null) {
   // Detect any `this.#childSend(` emission across all generated body code,
   // so the helper is declared even for named classes that don't use Self()
   // but do dispatch to ref-cell-held actor refs (e.g. @peer Self | null).
-  const childCall = /#child(Send|Fire)\(/;
+  const childCall = /#(?:child(?:Send|Fire)|_childRead)\(/;
   if (allParts.some(p => p.block && childCall.test(p.block)) || childCall.test(fnSection)) {
     ctx.usesChildSend = true;
   }
@@ -1324,6 +1332,7 @@ ${actor.spawnable ? `
 
   #_unsubDep(dep) {
     this.#pending.delete(dep.id);
+    if (dep.child) { dep.child.receive({ id: dep.id, op: '$unsub', to: dep.to, from: '__parent', _route: (m) => this.receive(m) }); return; }
     const msg = { id: dep.id, op: '$unsub', to: dep.to };
     if (dep.from !== undefined) msg['from'] = dep.from;
     this.#out(msg, true);
@@ -1514,7 +1523,41 @@ ${actor.spawnable ? `
     const v = r.selfReturn ? '#<:>' : r.positional[0];
     if (typeof v === 'string' || typeof v?.receive === 'function') return BvObject.one(BvObject.pack(await this.#childSend(v, prop)), prop);
     throw new Error("'" + prop + "' read on a value in a chain: bind the value first");
-  }` : ''}${fnSection}
+  }
+
+  #_childKeys = new Map();
+
+  // A read on an actor we hold (a class instance), made while a subscription is
+  // answered: a \`$sub\` to it, kept and ended as #_read's are. Any other send is a send.
+  #_childRead(ans, child, op, scope, named = false) {
+    const name = Array.isArray(op) ? op[op.length - 1] : op;
+    if (!ans || ans.sub.ended || typeof child?.receive !== 'function' || typeof name !== 'string'
+        || name.endsWith('!') || name.endsWith('.') || name.startsWith('$')) return this.#childSend(child, op, scope, named);
+    const args = Array.isArray(op) && op.length > 1 ? op[0] : null;
+    // Each instance by a number of its own: two read alike are two dependencies.
+    if (!this.#_childKeys.has(child)) this.#_childKeys.set(child, this.#_childKeys.size);
+    const key = '#child' + this.#_childKeys.get(child) + '|' + name + '|' + JSON.stringify(args, (k, v) => (typeof v === 'bigint' ? v.toString() + 'n' : v));
+    ans.seen.add(key);
+    const held = ans.sub.deps.get(key);
+    if (held) return held.value;
+    const id = '.' + (++this.#localId);
+    const dep = { id, to: ':' + name, child };
+    ans.sub.deps.set(key, dep);
+    const sub = ans.sub;
+    const ty = args !== null ? [BvObject.argsTy(args, named)] : undefined;
+    dep.value = new Promise((resolve, reject) => this.#pending.set(id, {
+      persistent: true,
+      handler: (r) => {
+        if (!dep.got) { dep.got = true; dep.value = Promise.resolve(r); resolve(r); return; }
+        dep.value = Promise.resolve(r);
+        this.#_republish(sub);
+      },
+      onEx: (ex) => { if (!dep.got) { sub.deps.delete(key); reject(ex); } },
+    }));
+    child.receive({ id, op: args !== null ? [args, '$sub'] : '$sub', to: dep.to, ...(ty !== undefined && { ty }), from: '__parent', _route: (m) => this.receive(m), ...(scope !== undefined && { _scope: scope }) });
+    return dep.value;
+  }
+` : ''}${fnSection}
 
   #capture() {
     // Each cell by its wire name: ~val, pub.
@@ -2077,7 +2120,7 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
     // The subscription being answered, if this is an evaluation of one.
     const _bv_ans = message._ans ?? null;
     try {
-${ifChain.replaceAll('this.#send(', 'this.#_read(_bv_ans, ').replaceAll('this.#selfSend(', 'this.#_selfRead(_bv_ans, ')}
+${answeringReads(ifChain)}
     } catch (err) {
       // The host keeps the fault: the op, the message and the exception (notes/board-faults-2026-12-02.md).
       this.#binding.fault?.({ op: opName, message, error: err });

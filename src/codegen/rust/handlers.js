@@ -704,7 +704,7 @@ function rustGuardBlock(ifExpr, bI, typeEnv, makeReturnLines, makeRetExpr = null
       } else if (bs.type === 'Return') {
         out.push(makeReturnLines(bs.fields, bII, env));
       } else if (bs.type === 'TypedAssign' || bs.type === 'Assign') {
-        out.push(genRustBranchBind(bs, env, bII));
+        out.push(genRustBranchBind(bs, env, bII, enclosing));
       } else {
         // Writes and calls: anything else a branch does before it returns.
         const code = walk(bs);
@@ -1444,7 +1444,29 @@ ${mergedActor.isPublic || mergedActor.remoteLayers?.length ? `
         self.current_${lc}_instance = saved_current;
     }
 
-    fn child_${lc}_dispatch_at(&mut self, instance_id: u32, op: &str, payload: &Value, id: &str, from: &str) -> Value {${mergedActor.membersOf || mergedActor.isPublic || mergedActor.remoteLayers?.length ? `
+    fn child_${lc}_dispatch_at(&mut self, instance_id: u32, op: &str, payload: &Value, id: &str, from: &str) -> Value {
+        // A read on an instance, made answering a subscription: a \`$sub\` to it from
+        // \`__dep\`, kept and ended as bv_sub_read's are. Each value it publishes later
+        // evaluates the subscription again (bv_publish).
+        if from == "__parent" && !op.is_empty() && !op.ends_with('!') && !op.ends_with('.') && !op.starts_with('$') {
+            if let Some(sub) = self.bv_ans.clone().filter(|s| self.bv_sub_entry(s).is_some()) {
+                let to = format!("#child ${lc}/{} {}", instance_id, op);
+                let key = format!("{}|{}", to, payload);
+                let dep_id = format!("#dep {:?}|{}", sub, key);
+                let st = self.bv_subs.entry(sub.clone()).or_default();
+                st.seen.push(key.clone());
+                match st.deps.iter().find(|d| d.key == key) {
+                    Some(d) => { if let Some(v) = d.value.clone() { return v; } }
+                    None => {
+                        st.deps.push(BvDep { key, id: dep_id.clone(), to, from: None, value: None });
+                        self.bv_dep_of.insert(dep_id.clone(), sub.clone());
+                        let v = self.child_${lc}_dispatch_at(instance_id, &format!("$sub {}", op), payload, &dep_id, "__dep");
+                        self.bv_dep_value(&sub, &dep_id, v.clone());
+                        return v;
+                    }
+                }
+            }
+        }${mergedActor.membersOf || mergedActor.isPublic || mergedActor.remoteLayers?.length ? `
         // A class block waiting on another actor (a delegated call) is answered in
         // its state where that is: a callback for it comes while it waits.
         let owner = format!("${lc}/{}", instance_id);

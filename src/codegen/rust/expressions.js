@@ -1924,7 +1924,7 @@ function inRustBranchScope(gen) {
 
 // The value is generated first, so `r = r + 1` reads the enclosing `r`.
 // `typeEnv` is the branch's own copy, and the bind updates it.
-function genRustBranchBind(s, typeEnv, indent) {
+function genRustBranchBind(s, typeEnv, indent, branchLocals = null) {
   if (s.value?.type === 'Function') {
     const lines = [];
     genRustLiftedLambda(s, s.value, typeEnv, indent, lines);
@@ -1940,9 +1940,13 @@ function genRustBranchBind(s, typeEnv, indent) {
     && (enclosingNow?.childActorRefs?.has(s.value.name) || enclosingNow?.selfSpawnedRefs?.has(s.value.name));
   // A call to an imported function (\`use :ping = S\`) is a request, which waits too.
   const callsImported = s.value?.type === 'FunctionCallExpr' && G.ctx.destructuredMembers?.has(s.value.callee?.name);
-  if (s.value?.type === 'DotCallExpr' || s.value?.type === 'DotAccessExpr' || callsLocalFunction || constructsDep || constructsClass || fromChild || callsImported) {
-    // A call waits for its reply, as it does outside a branch.
-    const enclosing = G.ctx.enclosingLocals || { childActorRefs: new Map() };
+  // A bind typed as a class whose instances are spawned holds one: later calls on it are the instance's.
+  const holdsInstance = s.type === 'TypedAssign' && G.ctx.actorInfo?.has(classNameOf(s.typeNameEnc))
+    && classNeedsSpawnedInstances(G.ctx.actorInfo.get(classNameOf(s.typeNameEnc))?.actor);
+  if (s.value?.type === 'DotCallExpr' || s.value?.type === 'DotAccessExpr' || callsLocalFunction || constructsDep || constructsClass || fromChild || callsImported || holdsInstance) {
+    // A call waits for its reply, as it does outside a branch. The branch's locals are
+    // its statements' together: an instance bound in one is called in the next.
+    const enclosing = branchLocals || G.ctx.enclosingLocals || { childActorRefs: new Map() };
     const code = genRustLocals([s], typeEnv, analyzeFunctions([s], new Set(), typeEnv), findMutableVars([s]), indent, undefined, null, enclosing);
     bindLocalType(typeEnv, s);
     return code;

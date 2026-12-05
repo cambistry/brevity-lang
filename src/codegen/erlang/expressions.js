@@ -294,7 +294,7 @@ function genExpr(ctx, expr, typeEnv, sCtx) {
 
 // A direct local call, or one to an instance of ours, names its calling scope first:
 // the callee's \`(:from)\` reads it (notes/receiving-from-2026-11-30.md).
-const LOCAL_CALL = /\b(?:\w+_)?self_send(?:_re)?\(|\bbv_inst_call_\(|! \{bv_dispatch, self\(\)/
+const LOCAL_CALL = /\b(?:\w+_)?self_send(?:_re)?\(|\bbv_inst_call_\(|\bbv_child_call_\(|! \{bv_dispatch, self\(\)/
 function scopedCall(ctx, expr, code) {
   if (!CALL_SCOPED.has(expr?.type) || !LOCAL_CALL.test(code)) return code;
   return `begin put(bv_call_scope_, ${erlCallScope(ctx)}), ${code} end`;
@@ -1339,16 +1339,7 @@ function genErlRefCellSelfDispatch(ctx, expr, typeEnv, sCtx) {
   // A silent or launched call isn't waited for: it's delivered, and runs once the
   // class takes it, not inside this turn.
   if (expr.method.endsWith('.') || expr.launched) return `begin bv_launch_(${pidExpr}, ${method}, ${payload}), null end`;
-  const n = ctx.ephCounter++;
-  const idVar = `Eph_id_${n}_`;
-  const reVar = `Eph_re_${n}_`;
-  return `begin
-        ${idVar} = integer_to_binary(erlang:unique_integer([positive])),
-        ${pidExpr} ! {bv_dispatch, self(), ${method}, ${payload}, ${idVar}, bv_call_scope_()},
-        ${reVar} = bv_await_(${idVar}),
-        bv_drain_notify_(),
-        bv_object_pack(${reVar})
-    end`;
+  return `bv_object_pack(bv_child_call_(${pidExpr}, ${method}, ${payload}))`;
 }
 
 // Dot-call dispatch on a self-spawned PID. Sends a {bv_dispatch,...} Erlang
@@ -1375,16 +1366,7 @@ function genErlSelfSpawnedDispatch(ctx, expr, typeEnv, sCtx) {
   // A silent or launched call isn't waited for: it's delivered, and runs once the
   // class takes it, not inside this turn.
   if (expr.method.endsWith('.') || expr.launched) return `begin bv_launch_(${pidExpr}, ${method}, ${payload}), null end`;
-  const n = ctx.ephCounter++;
-  const idVar = `Eph_id_${n}_`;
-  const reVar = `Eph_re_${n}_`;
-  return `begin
-        ${idVar} = integer_to_binary(erlang:unique_integer([positive])),
-        ${pidExpr} ! {bv_dispatch, self(), ${method}, ${payload}, ${idVar}, bv_call_scope_()},
-        ${reVar} = bv_await_(${idVar}),
-        bv_drain_notify_(),
-        bv_object_pack(${reVar})
-    end`;
+  return `bv_object_pack(bv_child_call_(${pidExpr}, ${method}, ${payload}))`;
 }
 
 function genObjectConstructor(ctx, expr, typeEnv, sCtx) {

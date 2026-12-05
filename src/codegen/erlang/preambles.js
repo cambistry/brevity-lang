@@ -1797,6 +1797,49 @@ bv_inst_call_(Pid, Op, Payload) when is_pid(Pid) ->
     bv_drain_notify_(),
     R_;
 bv_inst_call_(_, _, _) -> null.
+%% A call on an instance we hold. One made answering a subscription is a $sub to it, kept
+%% and ended as bv_sub_read_'s are: each later value it publishes evaluates the
+%% subscription again. Any other call is a call.
+bv_child_call_(Pid, Op, Payload) ->
+    Id_ = integer_to_binary(erlang:unique_integer([positive])),
+    case bv_child_sub_(Pid, Op, Payload, Id_) of
+        {kept, V_} -> V_;
+        plain ->
+            Pid ! {bv_dispatch, self(), Op, Payload, Id_, bv_call_scope_()},
+            R_ = bv_await_(Id_),
+            bv_drain_notify_(),
+            R_;
+        Msg_ ->
+            Pid ! {bv_dispatch_msg, self(), {<<"$sub">>, Op}, Msg_, Payload, Id_},
+            R_ = bv_await_(Id_),
+            bv_dep_got_(Id_, R_),
+            bv_drain_notify_(),
+            R_
+    end.
+bv_child_sub_(Pid, Op, Payload, Id) when is_pid(Pid), is_binary(Op) ->
+    Plain_ = case binary:last(Op) of $! -> true; $. -> true; _ -> binary:first(Op) =:= $$ end,
+    case {get(bv_ans_), Plain_} of
+        {undefined, _} -> plain;
+        {_, true} -> plain;
+        {Sub_, false} ->
+            case bv_sub_live_(Sub_) of
+                false -> plain;
+                true ->
+                    Args_ = case Payload of M_ when is_map(M_), map_size(M_) =:= 0 -> null; _ -> Payload end,
+                    Key_ = {{child, Pid, Op}, Args_},
+                    put({bv_seen_, Sub_}, [Key_ | bv_dict_list_({bv_seen_, Sub_})]),
+                    case lists:keyfind(Key_, 1, bv_dict_list_({bv_deps_, Sub_})) of
+                        {_, _, _, _, {value, V_}} -> {kept, V_};
+                        {_, _, _, _, _} -> plain;
+                        false ->
+                            put({bv_deps_, Sub_}, bv_dict_list_({bv_deps_, Sub_}) ++ [{Key_, Id, {child, Pid, Op}, undefined, none}]),
+                            put({bv_dep_of_, Id}, Sub_),
+                            put({pending_subscribe, Id}, fun(Re_) -> bv_dep_value_(Sub_, Id, Re_), bv_republish_(Sub_, undefined) end),
+                            #{<<"id">> => Id, <<"op">> => case Args_ of null -> <<"$sub">>; _ -> [Args_, <<"$sub">>] end}
+                    end
+            end
+    end;
+bv_child_sub_(_, _, _, _) -> plain.
 %% A request's from, as a function's (:from) reads it (notes/receiving-from-2026-11-30.md):
 %% as it arrived, or for a direct local call the calling scope, which the call sets
 %% (bv_call_scope_) and self_send hands on (bv_req_from_).
@@ -2923,6 +2966,12 @@ bv_sub_ended_(Sub_) ->
             ok
     end.
 bv_end_deps_(Deps) -> lists:foreach(fun bv_unsub_dep_/1, Deps).
+bv_unsub_dep_({_, DId_, {child, Pid_, Op_}, _, _}) ->
+    erase({pending_subscribe, DId_}),
+    erase({bv_dep_of_, DId_}),
+    %% Its reply lands as a launched call's does.
+    Pid_ ! {bv_dispatch_msg, self(), {<<"$unsub">>, Op_}, #{<<"id">> => DId_, <<"op">> => <<"$unsub">>}, #{}, DId_},
+    put(bv_launched_, [DId_ | bv_launched_()]);
 bv_unsub_dep_({_, DId_, SubTo_, From_, _}) ->
     erase({pending_subscribe, DId_}),
     erase({bv_dep_of_, DId_}),

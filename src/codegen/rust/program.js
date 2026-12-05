@@ -2104,6 +2104,15 @@ ${(allActors || []).filter(a => a.name && G.ctx.actorInfo?.has(a.name)).map(a =>
     // A subscription's value, to its subscriber: in process, or on the wire.
     #[allow(dead_code)]
     fn bv_publish(&mut self, id: &str, from: &str, re: Value, ty: Option<Value>) {
+        // To a subscription of ours that read an instance (child_<class>_dispatch_at): its
+        // value held, and the subscription evaluated again once the instance is left.
+        if from == "__dep" {
+            if let Some(sub) = self.bv_dep_of.get(id).cloned() {
+                self.bv_dep_value(&sub, id, re);
+                self.bv_deferred.push_back(Box::new(move |s: &mut Actor| s.bv_republish(&sub)));
+            }
+            return;
+        }
         if from == "__parent" {
             if let Some(slot_val) = self.sub_slots.get(id).cloned() { self.dispatch_sub(slot_val.as_i64().unwrap_or(-1), &re); }
             return;
@@ -2129,6 +2138,13 @@ ${(allActors || []).filter(a => a.name && G.ctx.actorInfo?.has(a.name)).map(a =>
     fn bv_end_deps(&mut self, deps: Vec<BvDep>) {
         for d in deps {
             self.bv_dep_of.remove(&d.id);
+            // One on an instance is ended there, as a call within us.
+            if let Some((owner, op)) = d.to.strip_prefix("#child ").and_then(|r| r.split_once(' ')) {
+                let saved = std::mem::replace(&mut self.wire_msg, Value::Null);
+                self.child_dispatch(owner, &format!("$unsub {}", op), &Value::Null, &d.id, "__dep");
+                self.wire_msg = saved;
+                continue;
+            }
             let mut m = Map::new();
             m.insert("id".to_string(), json!(d.id));
             m.insert("op".to_string(), json!("$unsub"));
@@ -2495,7 +2511,7 @@ fn bv_sel(addr: &str) -> String {
 #[allow(dead_code)]
 // A message we sent to an address under us (\`__loop\`, bv_held_send) is our own traffic.
 fn bv_from_wire_caller(from: &str) -> bool {
-    !matches!(from, "__parent" | "__self" | "__test" | "__loop")
+    !matches!(from, "__parent" | "__self" | "__test" | "__loop" | "__dep")
 }
 
 fn bv_as_kind(v: &Value) -> String {
