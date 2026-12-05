@@ -47,7 +47,10 @@ describe('the board\'s print', () => {
     expect(await run(['--print'])).toEqual({
       code: 0,
       out: [
-        '## Inbox (inbox, 2)',
+        // Inbox: the tickets no other list holds, newest first, then any its list names
+        // with no ticket file.
+        '## Inbox (inbox, 3)',
+        '- Delta  [delta]',
         '- Alpha  [alpha]',
         '- gone  (not found here: no ticket file in this checkout)  [gone]',
         '',
@@ -57,9 +60,6 @@ describe('the board\'s print', () => {
         '## Review (review, 2)',
         '- Gamma  [gamma] [mini] !rejected',
         '- Epsilon `\\`, `\\\\` and #< as written  [epsilon]',
-        '',
-        '## (unfiled) (1)',
-        '- Delta  [delta]',
         '',
         '',
       ].join('\n'),

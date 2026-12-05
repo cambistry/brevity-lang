@@ -127,7 +127,8 @@ describe('the board\'s sync', () => {
     await key('\x1b[D');
     await key('\r');
     await until(() => atOrigin('lists/todo') === 'gamma');
-    expect([atOrigin('lists/inbox'), atOrigin('lists/todo')]).toEqual(['alpha\nbeta', 'gamma']);
+    // Into Inbox: out of every list.
+    expect([atOrigin('lists/inbox'), atOrigin('lists/todo')]).toEqual(['beta', 'gamma']);
   });
 
   it('a first push makes origin\'s branch', async () => {

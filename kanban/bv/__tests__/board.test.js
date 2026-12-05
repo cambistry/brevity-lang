@@ -44,16 +44,15 @@ afterAll(() => {
 });
 
 describe('the board\'s model', () => {
-  it('arranges its columns as it comes up: from the columns file, then one per list it doesn\'t name, then the tickets no list holds, newest first; a card is in the first column that lists it', async () => {
-    await until(async () => { const cs = (await columns('n')).re[0]; return cs.length === 5 && cs[4][0].cards.length === 3; });
+  it('arranges its columns as it comes up: from the columns file, then one per list it doesn\'t name; a card is in the first column that lists it, and Inbox holds the tickets no other list holds, newest first', async () => {
+    await until(async () => { const cs = (await columns('n')).re[0]; return cs.length === 4 && cs[0][0].cards.length === 4; });
     expect(await host.send(main, { id: '2', op: 'columns', to: './model/board', from: 'c' })).toEqual({
       id: '2',
       re: [[
-        [{ slug: 'inbox', name: 'Inbox', cards: ['alpha', 'beta'] }],
-        [{ slug: 'todo', name: 'To Do', cards: ['gamma'] }],
+        [{ slug: 'inbox', name: 'Inbox', cards: ['also', 'new', 'old', 'beta'] }],
+        [{ slug: 'todo', name: 'To Do', cards: ['gamma', 'alpha'] }],
         [{ slug: 'done', name: 'done', cards: [] }],
         [{ slug: 'odd', name: '?odd', cards: ['delta'] }],
-        [{ slug: '(unfiled)', name: '(unfiled)', cards: ['also', 'new', 'old'] }],
       ]],
       ty: [['%t', 'List', [':Column']]],
       to: 'c',
@@ -68,11 +67,10 @@ describe('the board\'s model', () => {
     expect(await columns('2')).toEqual({
       id: '2',
       re: [[
-        [{ slug: 'inbox', name: 'Inbox', cards: ['alpha'] }],
-        [{ slug: 'todo', name: 'To Do', cards: ['gamma', 'beta'] }],
+        [{ slug: 'inbox', name: 'Inbox', cards: ['also', 'new', 'old'] }],
+        [{ slug: 'todo', name: 'To Do', cards: ['gamma', 'beta', 'alpha'] }],
         [{ slug: 'done', name: 'done', cards: [] }],
         [{ slug: 'odd', name: '?odd', cards: ['delta'] }],
-        [{ slug: '(unfiled)', name: '(unfiled)', cards: ['also', 'new', 'old'] }],
       ]],
       ty: [['%t', 'List', [':Column']]],
       to: 'c',
@@ -87,24 +85,23 @@ describe('the board\'s model', () => {
     expect(await columns('1')).toEqual({
       id: '1',
       re: [[
-        [{ slug: 'inbox', name: 'Inbox', cards: ['alpha'] }],
-        [{ slug: 'todo', name: 'To Do', cards: ['gamma', 'beta'] }],
+        [{ slug: 'inbox', name: 'Inbox', cards: ['also', 'new', 'old'] }],
+        [{ slug: 'todo', name: 'To Do', cards: ['gamma', 'beta', 'alpha'] }],
         [{ slug: 'done', name: 'done', cards: ['delta'] }],
-        [{ slug: '(unfiled)', name: '(unfiled)', cards: ['also', 'new', 'old'] }],
       ]],
       ty: [['%t', 'List', [':Column']]],
       to: 'c',
     });
   });
 
-  it('it arranges again as a ticket comes or goes; with none unfiled, that column goes', async () => {
-    const last = async () => { const cs = (await columns('n')).re[0]; return cs[cs.length - 1][0]; };
+  it('it arranges again as a ticket comes or goes: Inbox has it by its date', async () => {
+    const inbox = async () => (await columns('n')).re[0][0][0];
     writeFileSync(join(tickets, 'newest.md'), '---\ncreated: 2026-12-02\n---\n# Newest\n');
-    await until(async () => (await last()).cards.length === 4);
-    expect(await last()).toEqual({ slug: '(unfiled)', name: '(unfiled)', cards: ['newest', 'also', 'new', 'old'] });
+    await until(async () => (await inbox()).cards.length === 4);
+    expect(await inbox()).toEqual({ slug: 'inbox', name: 'Inbox', cards: ['newest', 'also', 'new', 'old'] });
     for (const s of ['newest', 'also', 'new', 'old']) rmSync(join(tickets, `${s}.md`));
-    await until(async () => (await last()).slug === 'done');
-    expect(await last()).toEqual({ slug: 'done', name: 'done', cards: ['delta'] });
+    await until(async () => (await inbox()).cards.length === 0);
+    expect(await inbox()).toEqual({ slug: 'inbox', name: 'Inbox', cards: [] });
   });
 
   it('a card placed in a long list leaves the list it came from: both lists\' changes are kept, the slow one\'s not writing back the other\'s', async () => {
@@ -115,6 +112,15 @@ describe('the board\'s model', () => {
     await host.send(main, { id: '1', op: [['gamma', 'done', 0], 'place!'], ty: [['Text', 'Text', 'Integer']], to: './model/board', from: 'c' });
     await until(async () => (await done()).length === 401);
     const cs = (await columns('2')).re[0];
-    expect([cs[1][0], cs[2][0].cards.slice(0, 2)]).toEqual([{ slug: 'todo', name: 'To Do', cards: ['beta'] }, ['gamma', 'd0']]);
+    expect([cs[1][0], cs[2][0].cards.slice(0, 2)]).toEqual([{ slug: 'todo', name: 'To Do', cards: ['beta', 'alpha'] }, ['gamma', 'd0']]);
+  });
+
+  it('a card placed in Inbox is out of every list: Inbox has it by its date', async () => {
+    await host.send(main, { id: '1', op: [['alpha', 'inbox', 0], 'place!'], ty: [['Text', 'Text', 'Integer']], to: './model/board', from: 'c' });
+    expect(readFileSync(join(lists, 'todo'), 'utf8')).toBe('beta\n');
+    expect(readFileSync(join(lists, 'inbox'), 'utf8')).toBe('');
+    // Undated, by slug: \`delta\`'s list went with the long one above.
+    await until(async () => (await columns('n')).re[0][0][0].cards.length === 2);
+    expect((await columns('2')).re[0][0][0]).toEqual({ slug: 'inbox', name: 'Inbox', cards: ['alpha', 'delta'] });
   });
 });

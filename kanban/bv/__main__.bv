@@ -802,9 +802,8 @@ grab! = {
 }
 
 ------------------------------------------------------------------------
-The carried card where it is: its column's list holds it at that row.
-The unfiled column has no list, so a card dropped back there is left as
-it was.
+The carried card where it is: its column's list holds it at that row,
+or, in Inbox, no list does (Board.place_near!).
 ------------------------------------------------------------------------
 drop! = {
   card Text = grabbed
@@ -815,7 +814,7 @@ drop! = {
   next = if at >= 0 and at + 1 < List.size(all) { List.at(all, at + 1) as Text } else { "" }
   grabbed <- ""
   picking <- false
-  if to != "(unfiled)" { Board.place_near!(card, to, prev, next, at) }
+  Board.place_near!(card, to, prev, next, at)
   claimByMove!(card, grabFrom, to)
   refresh!
   focus!(card)
@@ -857,16 +856,12 @@ cancel! = {
 }
 
 ------------------------------------------------------------------------
-The carried card a column that way, wrapping, and passing over the
-unfiled column (a card is filed by a list, and none is put back in no
-list): it goes to the cursor's row there.
+The carried card a column that way, wrapping: it goes to the cursor's
+row there.
 ------------------------------------------------------------------------
 carryAcross! = (by Integer) -> {
   total = List.size(board)
-  next *Integer = (col + by + total) % total
-  repeat while slugAt(next) == "(unfiled)" and next != col {
-    next <- (next + by + total) % total
-  }
+  next Integer = (col + by + total) % total
   if next != col {
     row Integer = List.index_of(cardsAt(col), grabbed)
     among List[Text] = cardsAt(next)
@@ -927,7 +922,7 @@ column's key, as `m` does; `q` puts it back and leaves.
 carryKey! = (k Text) -> {
   page = Math.max(1, bodyHeight - 1)
   total = List.size(board)
-  last = if slugAt(total - 1) == "(unfiled)" { total - 2 } else { total - 1 }
+  last = total - 1
   if k == "space" or k == "enter" { drop! }
   else if k == "esc" { cancel! }
   else if k == "q" or k == "ctrl-c" {
@@ -1134,7 +1129,7 @@ names such a column `?status`).
 make! = (title Text) -> {
   here Text = if List.size(board) > 0 { slugAt(col) } else { "inbox" }
   named Text = if List.size(board) > 0 { nameAt(col) } else { "" }
-  status = if here == "(unfiled)" or Text.starts_with(named, "?") { "inbox" } else { here }
+  status = if Text.starts_with(named, "?") { "inbox" } else { here }
   created = Process.today
   slug = Tickets.make!(title, created)
   Board.place!(slug, status, 0)
@@ -1453,13 +1448,13 @@ drag! = (kind Text, x Integer, y Integer) -> {
 The carried card under the pointer: in the column there, at the row
 there, or after its last card. At the screen's left or right edge, the
 hidden column beyond comes into view, as a carry by the arrows brings
-it. Never into the unfiled column, which no list holds.
+it.
 ------------------------------------------------------------------------
 carryTo! = (x Integer, y Integer) -> {
   total = List.size(board)
   n Integer = shown
   to Integer = if x <= 0 and left > 0 { left - 1 } else if x >= width - 1 and left + n < total { left + n } else { columnAtX(x) }
-  if to >= 0 and slugAt(to) != "(unfiled)" {
+  if to >= 0 {
     row Integer = rowUnder!(to, y)
     among List[Text] = cardsAt(to)
     cs List[Board::Column] = Carry.placed(board, grabbed, to, row, among)

@@ -82,9 +82,9 @@ describe('the board starting', () => {
     hosts.push(host);
     await until(() => seen.out.endsWith('.\n'));
     expect(seen.out).toBe('## Inbox (inbox, 1)\n- Alpha  [alpha]\n\n.\n');
-    writeFileSync(join(root, '.kanban', 'lists', 'inbox'), '');
+    writeFileSync(join(root, '.kanban', 'tickets', 'beta.md'), '# Beta\n');
     await until(() => seen.out.split('.\n').length > 2);
-    expect(seen.out).toBe('## Inbox (inbox, 1)\n- Alpha  [alpha]\n\n.\n## Inbox (inbox, 0)\n\n## (unfiled) (1)\n- Alpha  [alpha]\n\n.\n');
+    expect(seen.out).toBe('## Inbox (inbox, 1)\n- Alpha  [alpha]\n\n.\n## Inbox (inbox, 2)\n- Alpha  [alpha]\n- Beta  [beta]\n\n.\n');
     expect(seen.exits).toEqual([]);
   }, SLOW);
 });

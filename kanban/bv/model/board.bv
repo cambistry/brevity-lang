@@ -20,15 +20,26 @@ subscribes to.
 
 ------------------------------------------------------------------------
 Columns from the columns file (a status, then the column's name), then
-one for any status with cards in a list it doesn't name, then one for
-the tickets no list holds, newest first, if any. A card is in the first
-column whose list holds it.
+one for any status with cards in a list it doesn't name. A card is in
+the first column whose list holds it. Inbox (status `inbox`, named by
+the columns file, or at the end while it has cards when it isn't) holds
+the tickets no other list holds, newest first, and then any its list
+holds that have no ticket file: a ticket filed in no list is in it.
 ------------------------------------------------------------------------
 arrange! = {
   \ Arranges can overlap (a write's changes, a place's own): only the one started last
   \ keeps what it arranged.
   run Integer = runs + 1
   runs <- run
+  arranged List[Column] = arrangement!
+  if run == runs {
+    columns <- arranged
+    \ Each column's tickets are read only as far as the board shows them (Tickets.window!).
+    Tickets.fill!(List.map(arranged) (c Column) -> { c.slug }, List.map(arranged) (c Column) -> { c.cards })
+    @changes <- @changes + 1
+  }
+}
+arrangement! = {
   specs = Lists.columns
   lists List[Lists::Held] = Lists.held!
   statuses List[Text] = List.map(lists) (h Lists::Held) -> { h.status }
@@ -38,15 +49,17 @@ arrange! = {
     name = if rest == "" { slug } else { rest }
     Column(slug: slug, name: name, cards: [])
   }
-  slugs List[Text] = List.map(known) (c) -> { c.slug }
+  named List[Text] = List.map(known) (c) -> { c.slug }
+  inbox List[Column] = if List.contains(named, "inbox") { [] } else { [Column(slug: "inbox", name: "Inbox", cards: [])] }
+  slugs List[Text] = List.append(named, "inbox")
   extra List[Text] = List.sort(List.filter(statuses) (s) -> { not List.contains(slugs, s) })
   others List[Column] = List.map(extra) (s) -> { Column(slug: s, name: "?#{s}", cards: []) }
-  all = List.concat(known, others)
+  all = List.concat(List.concat(known, others), inbox)
   seen *List[Text] = []
   placed List[Column] = List.map(all) (c Column) -> {
     slug Text = c.slug
     name = c.name
-    listed List[Text] = cardsIn(lists, slug)
+    listed List[Text] = if slug == "inbox" { [] } else { cardsIn(lists, slug) }
     mine = List.filter(List.unique(listed)) (card) -> { not List.contains(seen, card) }
     seen <- List.concat(seen, mine)
     Column(slug: slug, name: name, cards: mine)
@@ -55,13 +68,13 @@ arrange! = {
   shown List[Column] = List.filter(placed) (c Column) -> { List.contains(slugs, c.slug) or List.size(c.cards) > 0 }
   filed List[Text] = seen
   unfiled List[Text] = Tickets.unfiled(filed)
-  if run == runs {
-    arranged = if unfiled == [] { shown } else { List.append(shown, Column(slug: "(unfiled)", name: "(unfiled)", cards: unfiled)) }
-    columns <- arranged
-    \ Each column's tickets are read only as far as the board shows them (Tickets.window!).
-    Tickets.fill!(List.map(arranged) (c Column) -> { c.slug }, List.map(arranged) (c Column) -> { c.cards })
-    @changes <- @changes + 1
-  }
+  \ Listed in Inbox with no ticket file: shown there too, after the dated ones.
+  orphans List[Text] = List.filter(List.unique(cardsIn(lists, "inbox"))) (card) -> { not List.contains(filed, card) and not List.contains(unfiled, card) }
+  inboxed List[Text] = List.concat(unfiled, orphans)
+  filled List[Column] = List.map(shown) (c Column) -> { if c.slug == "inbox" { Column(slug: c.slug, name: c.name, cards: inboxed) } else { c } }
+  \ Inbox the columns file doesn't name has a column only while it has cards, as such a status does.
+  arranged List[Column] = List.filter(filled) (c Column) -> { c.slug != "inbox" or List.contains(named, "inbox") or List.size(c.cards) > 0 }
+  return arranged
 }
 
 ------------------------------------------------------------------------
@@ -83,8 +96,8 @@ The columns arranged now, as a one-off read wants them (the board's
 print).
 ------------------------------------------------------------------------
 @arranged! = {
-  arrange!
-  return columns
+  arranged List[Column] = arrangement!
+  return arranged
 }
 
 ------------------------------------------------------------------------
@@ -96,18 +109,20 @@ A card out of every column.
 }
 
 ------------------------------------------------------------------------
-Moves a card to a column, at a row of it.
+Moves a card to a column, at a row of it. Into Inbox, it's out of every
+list: Inbox has its tickets by date.
 ------------------------------------------------------------------------
 @place! = (card Text, to Text, at Integer) -> {
-  Lists.place!(card, to, at)
+  if to == "inbox" { Lists.remove!(card) } else { Lists.place!(card, to, at) }
   arrange!
 }
 
 ------------------------------------------------------------------------
-Moves a card to a column by its neighbours there (Lists.place_near!).
+Moves a card to a column by its neighbours there (Lists.place_near!), or
+into Inbox, as `place!` does.
 ------------------------------------------------------------------------
 @place_near! = (card Text, to Text, prev Text, next Text, row Integer) -> {
-  Lists.place_near!(card, to, prev, next, row)
+  if to == "inbox" { Lists.remove!(card) } else { Lists.place_near!(card, to, prev, next, row) }
   arrange!
 }
 
