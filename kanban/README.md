@@ -41,7 +41,7 @@ A ticket's column comes only from the lists on the `kanban` branch (see Board). 
 
 `kanban/landed` on `main` holds one slug per line: the tickets whose work has landed. A ticket's slug goes at the bottom in the commit its work lands in, so `git log -S <slug> -- kanban/landed` finds that commit. Review and Done tickets have a line; Won't Do ones don't (no work lands). A ticket rejected from Review keeps its line, since its work did land, and the fix's landing commit doesn't add it again. Two branches that each append a line would conflict when the second rebases, so `.gitattributes` merges the file as a union.
 
-Columns, in board order (from `.kanban/columns`): `inbox`, `plan`, `hopper`, `exterminate`, `todo`, `queued` (the work queue, in order), `active`, `blocked`, `review`, `rejected` (rejected from Review), `done`, `someday`, `wont-do`.
+Columns, in board order (from `.kanban/columns`): `inbox`, `plan`, `hopper`, `exterminate`, `todo`, `queued` (the work queue, in order), `blocked`, `active` (named WIP), `rejected` (rejected from Review), `review`, `accepted`, `done`, `someday`, `nope`.
 
 ## Board
 
