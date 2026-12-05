@@ -1,8 +1,8 @@
-board-inbox-should-be-an-automatic-column-for-unfiled
 board-jump-j-should-not-need-enter-if-only-one-match
 board-up-down-arrows-should-scroll-within-the-ticket-view
 lineal-closer-with-a-space
 js-calls-a-lambda-directly
+board-inbox-should-be-an-automatic-column-for-unfiled
 map-type-package
 nested-destructuring-in-params
 design-a-rigorous-exception-handling
