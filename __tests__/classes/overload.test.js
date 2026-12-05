@@ -284,7 +284,7 @@ describe('class overload — runtime', () => {
     \ constructor optional args — lineal form
     Item = *(
       query Text
-      xyz: "pdq"
+      xyz: = "pdq"
     ) -->
       @getQuery = () -> result: query
       @getXyz = () -> result: xyz
@@ -568,13 +568,13 @@ describe('constructor optional args — compilation', () => {
     `)).not.toThrow();
   });
 
-  it('named shorthand literal default compiles', () => {
+  it('a literal where a param goes is a value, which a class\'s params match none of', () => {
     expect(() => compileSource(`
       C = *(label: "hi") -> {
         @get = () -> result: label
       }
       @test = { c = C(); :result = c.get(); return :result as Text }
-    `)).not.toThrow();
+    `)).toThrow("'C': a class's params match no values; a default is written 'label: = …'");
   });
 
   it('named := default compiles', () => {

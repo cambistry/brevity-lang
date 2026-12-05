@@ -14,6 +14,7 @@ import { lowerSuperCalls, lowerFunctionSupers, lowerInheritedAppends } from './s
 import { hoistTypeNamespaces } from './type_namespaces.js';
 import { settleInitExits } from './init_exits.js';
 import { lowerClauseList, isPatternClause } from './clause_lists.js';
+import { settleValueClauses } from './value_clauses.js';
 import { resolveSuperclassChain } from './subclass.js';
 
 // The cells a setter is synthesized for: values, and references to Self.
@@ -4372,9 +4373,11 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     positional: !!p.positional, ...((p.optional || p.defaultValue) && { optional: true }),
     ...(p.ref && { ref: true }), ...(p.readonly && { readonly: true }),
   });
+  let valueParamSeq = 0;
   function parseParamForm() {
-    // A keyword can't be a param's name; a key may be one (\`over: n Integer\`).
-    if (peek().type === 'KEYWORD') throw keywordNameError(peek().value, 'a param', peek().line, `take it under another name, '${peek().value}: other'`);
+    // A keyword can't be a param's name; a key may be one (\`over: n Integer\`). A literal
+    // one (\`true\`) is a value the clause matches, read below.
+    if (peek().type === 'KEYWORD' && (!['true', 'false', 'null'].includes(peek().value) || tokens[pos + 1]?.type === 'IDENT')) throw keywordNameError(peek().value, 'a param', peek().line, `take it under another name, '${peek().value}: other'`);
     const isOneParamDelim = () => {
       const t = peek().type;
       return t === 'COMMA' || t === 'PIPE' || t === 'RPAREN' || t === 'GT' || t === 'EOF' || t === 'NEWLINE' || t === 'BLOCK_SEP' || t === 'EQUALS';
@@ -4397,6 +4400,21 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       return param;
     };
     // ── Param forms ───────────────────────────────────────────────────────
+    // A literal, or literals joined by `|`: a value the clause matches, typed by them.
+    const startsLiteral = () => peek().type === 'STRING' || peek().type === 'NUMBER' || (peek().type === 'MINUS' && tokens[pos + 1]?.type === 'NUMBER')
+      || (peek().type === 'KEYWORD' && ['true', 'false', 'null'].includes(peek().value));
+    const valueParam = (name, positional) => {
+      const line = peek().line;
+      const values = [parseDefaultLiteral()];
+      while (peek().type === 'PIPE') { take(); values.push(parseDefaultLiteral()); }
+      const types = [...new Set(values.map(v => (v.type === 'NullLiteral' ? null : inferDefaultType(v))))];
+      const named = types.filter(t => t !== null);
+      if (named.length > 1) throw new Error(`A param's values are of one type, and null: here ${named.join(' and ')} (line ${line})`);
+      const type = [...named, ...(types.includes(null) ? ['null'] : [])].join(' | ');
+      if (peek().type === 'EQUALS') throw new Error(`A param's value is matched, so it takes no default (line ${line})`);
+      return { name: name ?? `__value${++valueParamSeq}`, type, ...(positional && { positional: true }), matchValues: values };
+    };
+    if (startsLiteral()) return valueParam(null, true);
     if (peek().type === 'AT' && tokens[pos + 1]?.type === 'IDENT') {
       // @name … — published param: the class answers `@name` with its value.
       // Accessor name is the external one (the key for `@key: local Type`).
@@ -4441,14 +4459,11 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         const type = consumeAmpersandTypeForParam();
         return withDefault({ name: first, type, readonly: true }, tryParseDefault());
       }
-      // name: Type (simple typed) | name: (no type) | name: literal (shorthand default)
+      // name: literal — a value the clause matches (src/value_clauses.js)
+      if (startsLiteral()) return valueParam(first, false);
+      // name: Type (simple typed) | name: (no type)
       let type = null;
       if (peekIsParamType()) { type = parseType(); }
-      if (!type && (peek().type === 'STRING' || peek().type === 'NUMBER' || (peek().type === 'MINUS' && tokens[pos + 1]?.type === 'NUMBER') ||
-          (peek().type === 'KEYWORD' && (peek().value === 'true' || peek().value === 'false' || peek().value === 'null')))) {
-        const defaultValue = parseDefaultLiteral();
-        return withDefault({ name: first, type }, defaultValue);
-      }
       return withDefault({ name: first, type }, tryParseDefault());
     } else if (peek().type === 'IDENT') {
       const name = take().value;
@@ -7201,6 +7216,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   settleSortFunctions(result);
   settleIndexedRefs(result);
   settleClauseCalls(result);
+  settleValueClauses(result);
   settleStatementIfs(result);
   captureReturnedCells(result);
   settleFireAndForget(result);
