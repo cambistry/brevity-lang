@@ -42,3 +42,34 @@ set f2 = (current, …) -> { %a, %b = current; … }
 type's presentation. Noted while filing: `%` is the binary modulo operator (`PERCENT`) and the
 wire's function-ref tag (`%f`); as a prefix in a param list or a destructure's names it sits
 where no operand does.
+
+## Blocked
+
+Waits on the user: the four questions below. Nothing built; no branch.
+
+What exists (`src/type_value_reads.js`, `__tests__/types/type_value_reads.test.js`): a typed
+read `x T = v` / `v as T` takes the whole value, else a presentation `as P`, else the first
+positional field. A full destructure (`x, y = v`) reads the stored fields, never a presentation,
+so a type of two or more fields already reads its raw fields inside its own clauses. The gap is a
+one-field type (`x T = v` with T its field's type is the under-destructure, which a presentation
+as T takes over), and reading the whole stored profile as one value.
+
+1. **Spelling.** (a) `%` before a name where a name is bound: a param (`as Text = (%t) -> …`)
+   or a destructure's names (`%a, %b = current`). Lexically free: `%` is binary only, and no
+   operand stands there. (b) A one-name destructure form that is always raw (`(t) = v`), but
+   `(t)` already reads as a parenthesised name. (c) An operator on the value (`v%`, `raw(v)`),
+   which reads as an expression anywhere. Leaning: (a).
+2. **Where.** Only in the type's own block (its `as`, `set`, functions): outside, a destructure
+   reads the fields, and a raw read past a presentation is the type's own business. Leaning:
+   only inside.
+3. **One name on a many-field type.** `%p = point` binds the profile, an anonymous
+   `(Integer, Integer)`; on a one-field type, the stored value. `%a, %b = point` binds each
+   field. Leaning: as stated.
+4. **The arity-1 rule** (`type Num(Integer) { as Integer = … }` doesn't compile). Its reasons
+   were two: the clause can't read its field (`%` answers this), and wrapping then unwrapping to
+   the same type mustn't give something else. Leaning: lift it, so `Markdown(Text)` can present
+   `as Text` as its body; a presentation is the type's choice, and `%t` is the stored value.
+   The rule that a clause doesn't convert its own param to its own type stays.
+
+Next, once answered: decisions into a note (superseding the arity-1 section of
+`a-type-s-value-under-destructure-and-as-2026-11-28.md`), then a build ticket.
