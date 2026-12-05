@@ -1,5 +1,6 @@
 ---
 created: 2026-12-05
+commit: https://github.com/cambistry/brevity-lang/commit/89134065fd5a668271e79debc9780d0702790011
 ---
 # Fix: the bv board's sync shows a moved card unfiled for a moment
 
