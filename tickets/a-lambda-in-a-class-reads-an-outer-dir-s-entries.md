@@ -1,5 +1,6 @@
 ---
 created: 2026-12-04
+commit: https://github.com/cambistry/brevity-lang/commit/f79740a579996f760bd723082ceb6afbca8d3cd1
 ---
 # A lambda in a class reads an outer Dir's entries
 
