@@ -1,7 +1,7 @@
 ---
 created: 2026-12-05
 ---
-# Types can project as their underlying type profile or single type
+# Design: Types can project as their underlying type profile or single type
 
 The user (2026-12-05): a type can present itself as its underlying type profile (its fields,
 `(Integer, Integer)`) or, for one field, as that single type. What this requires is a
