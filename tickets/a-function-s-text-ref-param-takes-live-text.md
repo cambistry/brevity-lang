@@ -1,5 +1,6 @@
 ---
 created: 2026-12-05
+commit: https://github.com/cambistry/brevity-lang/commit/c0f665f00c21aa4eab12a267ef2a0a08550dc29b
 ---
 # A function's `&Text` param takes live text
 
