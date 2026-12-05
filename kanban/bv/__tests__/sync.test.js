@@ -127,12 +127,14 @@ describe('the board\'s sync', () => {
   });
 
   it('a first push makes origin\'s branch', async () => {
+    // The last test's pushes done, the clone and origin at one commit, before its branch goes.
+    await until(() => git(kanban, 'rev-parse', 'HEAD') === git(root, '--git-dir', origin, 'rev-parse', 'kanban'));
     git(root, '--git-dir', origin, 'update-ref', '-d', 'refs/heads/kanban');
     git(kanban, 'update-ref', '-d', 'refs/remotes/origin/kanban');
     await key(' ');
     await key('\x1b[C');
     await key('\r');
-    await until(() => { try { return atOrigin('lists/todo') !== ''; } catch { return false; } });
+    await until(() => { try { return atOrigin('lists/todo') === 'alpha\ngamma'; } catch { return false; } });
     expect([atOrigin('lists/inbox'), atOrigin('lists/todo')]).toEqual(['beta', 'alpha\ngamma']);
   });
 
