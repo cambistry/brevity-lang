@@ -67,6 +67,9 @@ const until = async (check) => {
   for (const end = Date.now() + 15000; Date.now() < end;) { if (await check()) return; await new Promise((r) => setTimeout(r, 25)); }
 };
 const atOrigin = (path) => git(root, '--git-dir', origin, 'show', `kanban:${path}`);
+// The board's model's columns, as `status:card,card`: what a key acts on.
+const held = async () => (await host.send(host.roots[0], { id: 'h', op: 'columns', to: './model/board', from: 'c' })).re[0]
+  .map(([c]) => `${c.slug}:${c.cards.join(',')}`).join(' ');
 
 afterAll(() => {
   host.close();
@@ -128,8 +131,11 @@ describe('the board\'s sync', () => {
   });
 
   it('a first push makes origin\'s branch', async () => {
-    // The last test's pushes done, the clone and origin at one commit, before its branch goes.
+    // The last test's pushes done, the clone and origin at one commit, before its branch goes;
+    // and the board come to its lists: its sync made its move again over what came in, with
+    // the lists between.
     await until(() => git(kanban, 'rev-parse', 'HEAD') === git(root, '--git-dir', origin, 'rev-parse', 'kanban'));
+    await until(async () => (await held()) === 'inbox:alpha,beta todo:gamma');
     git(root, '--git-dir', origin, 'update-ref', '-d', 'refs/heads/kanban');
     git(kanban, 'update-ref', '-d', 'refs/remotes/origin/kanban');
     await key(' ');
