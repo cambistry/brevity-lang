@@ -1,4 +1,3 @@
-the-bv-board-s-lists-model-keeps-an-older-list-when-two-changes-to-it-overlap
 fix-the-bv-board-holds-a-ticket-twice-when-files-change-while-it-lists
 the-bv-board-s-sync-shows-a-moved-card-unfiled-for-a-moment
 a-while-body-refuses-a-bare-call-by-name
