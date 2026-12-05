@@ -1,5 +1,6 @@
 ---
 created: 2026-12-04
+commit: https://github.com/cambistry/brevity-lang/commit/4453a8e9689bf2192d4ced9d20797461c251913c
 ---
 # A write in a branch or a loop re-answers the functions that read the cell
 
