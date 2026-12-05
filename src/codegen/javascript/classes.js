@@ -17,12 +17,13 @@ import { _opre_quote as quoteToken } from '../opre_tokens.js';
 import { fileOuterNames, hasOuterReads, outerNamesFor } from '../../outer_reads.js';
 import { publicLabel } from '../../singleton_classes.js';
 import { classSites } from '../class_sites.js';
+import { shake, jsStarts, jsIsComment } from '../shake.js';
 import { LIST_PREAMBLE, OBJECT_PREAMBLE, AS_PREAMBLE, TEXT_PREAMBLE, MATH_PREAMBLE, DECIMAL_PREAMBLE, STRING_PREAMBLE, EQUALITY_PREAMBLE, WIRE_PREAMBLE } from './preambles.js';
 import { buildTypeEnv } from './types.js';
 import { readRemote } from '../../validate.js';
 export { parseInterface } from '../../parser_interface.js';
 import {
-  CALL_LIKE, genExpr, genTailValue, genDestructure, genReBody, genTyBody,
+  genExpr, genTailValue, genDestructure, genReBody, genTyBody,
   genTypeCondition, genValueCondition, genDefaultValue, stateKey,
   genPackedReturn, genCellNotify, jsSlotTag, jsTyOf,
   genSendNew, jsIdent,
@@ -2217,72 +2218,6 @@ export function codegen(ast, options = {}) {
   ctx.emittedActors = new Set(active);
   if (active.length === 0) return '';
 
-  function bodyUsesObject(body) {
-    return body.some(s =>
-      s.type === 'DestructureAssign' ||
-      s.type === 'TypedAssign' ||
-      (s.type === 'Assign' && (
-        s.value.type === 'Function' ||
-        s.value.type === 'ObjectLiteral' ||
-        s.value.type === 'ObjectConstructor' ||
-        CALL_LIKE.has(s.value.type) ||
-        s.value.type === 'DotCallExpr'
-      )),
-    );
-  }
-  function bodyUsesList(body) {
-    const iterExpr = t => t === 'OverExpr' || t === 'ReduceExpr';
-    // Deep walk for ListMethodExpr — `List.size(nums)` and `*nums.first` need
-    // the preamble even when the surrounding statement is plain Reply or Assign.
-    const hasListMethod = (n) => {
-      if (!n || typeof n !== 'object') return false;
-      if (Array.isArray(n)) return n.some(hasListMethod);
-      if (n.type === 'ListMethodExpr' || n.type === 'ListLiteral') return true;
-      for (const k of Object.keys(n)) { if (k === 'type') continue; if (hasListMethod(n[k])) return true; }
-      return false;
-    };
-    return body.some(s =>
-      s.type === 'ListDestructure' ||
-      (s.type === 'Assign' && (s.value?.type === 'ListLiteral' || iterExpr(s.value?.type))) ||
-      (s.type === 'TypedAssign' && (
-        leadsWithList(s.typeNameEnc) ||
-        iterExpr(s.value?.type)
-      )) ||
-      (s.type === 'BareTypeDecl' && leadsWithList(s.typeNameEnc)) ||
-      hasListMethod(s),
-    );
-  }
-  // A lambda anywhere in a handler (as a call arg, type-field value, etc.) is
-  // lowered to a synthesized dispatch arm that wraps its result in BvObject, so
-  // its presence requires the Object preamble even when the enclosing handler
-  // otherwise wouldn't. (ctx.lambdaHandlers isn't populated yet at this point,
-  // so detect the Function nodes straight from the AST.)
-  const hasNestedFunction = (node) => {
-    if (!node || typeof node !== 'object') return false;
-    if (Array.isArray(node)) return node.some(hasNestedFunction);
-    if (node.type === 'Function') return true;
-    for (const k in node) {
-      if (k === 'type') continue;
-      if (hasNestedFunction(node[k])) return true;
-    }
-    return false;
-  };
-  const needsPreamble = (ast.dependencies || []).some(d => d.wireTarget) || active.some(a =>
-    a.functions.some(f => f.name && ((f.name.startsWith('@') || f.name === 'set' || f.name === 'update') ? (f.params.length > 0 || bodyUsesObject(f.body) || bodyHasEarlyReturn(f.body)) : true)) ||
-    a.functions.some(f => hasNestedFunction(f.body) || hasNestedFunction(f.expr)) ||
-    (a.initBody && bodyUsesObject(a.initBody)) ||
-    // A cell set from a call holds the reply's one value.
-    (a.initBody || []).some(s => s.value?.type === 'DotCallExpr') ||
-    (a.initParams && a.initParams.length > 0),
-  );
-  const needsListPreamble = active.some(a =>
-    a.functions.some(f =>
-      f.params.some(p => leadsWithList(p.typeEnc)) ||
-      bodyUsesList(f.body),
-    ) ||
-    (a.initBody && bodyUsesList(a.initBody)) ||
-    (a.stateVarDecls || []).some(v => leadsWithList(v.typeNameEnc)),
-  );
   // ── Constructor overloads: promote actorDef FunctionDecls to synthetic actors ──
   // Collect overload clauses from the anonymous actor's functions
   ctx.constructorOverloads = new Map(); // baseName → [{ mangledName, params }]
@@ -2398,19 +2333,10 @@ export function codegen(ast, options = {}) {
   const typeKeyEntries = [...ctx.typeTable.entries()].map(([name, e]) => `${JSON.stringify(name)}: ${JSON.stringify(e.key)}`).join(', ');
   const wireBlock = `const _bv_types = { ${wireRegistryEntries} };\nconst _bv_type_keys = { ${typeKeyEntries} };\n${WIRE_PREAMBLE}\n\n`;
 
-  // Any code that names BvObject needs it (an Object cell's reply, say).
-  return (needsPreamble || /\bBvObject\b/.test(classes) ? OBJECT_PREAMBLE + '\n\n' : '') +
-         DECIMAL_PREAMBLE + '\n\n' +
-         AS_PREAMBLE + '\n\n' +
-         EQUALITY_PREAMBLE + '\n\n' +
-         wireBlock +
-         // A List the code makes or reads, whatever the source says of its types (`Text.split`
-         // in a private function, an `as` that reads a List).
-         (needsListPreamble || /\b_List\b|"l":/.test(classes) ? LIST_PREAMBLE + '\n\n' : '') +
-         TEXT_PREAMBLE + '\n\n' +
-         MATH_PREAMBLE + '\n\n' +
-         STRING_PREAMBLE + '\n\n' +
-         classes;
+  // The runtime, shaken to the units the program reaches (src/codegen/shake.js).
+  const preamble = [OBJECT_PREAMBLE, DECIMAL_PREAMBLE, AS_PREAMBLE, EQUALITY_PREAMBLE, wireBlock, LIST_PREAMBLE,
+    TEXT_PREAMBLE, MATH_PREAMBLE, STRING_PREAMBLE].join('\n\n');
+  return shake(preamble, classes, jsStarts, jsIsComment) + '\n\n' + classes;
 }
 
 export default codegen;

@@ -227,6 +227,7 @@ import { withDeferredRuns } from '../../init_order.js';
 import { publicLabel, FILE_CLASS, replyTy } from '../../singleton_classes.js';
 import { genRustLocals, markExpectedTypes, genRustBlockBind, blockBindRun } from './statements.js';
 import { capturedRefs } from '../ref_captures.js';
+import { shakeFrom, rustStarts, rustIsComment } from '../shake.js';
 
 function genRustProgram(actor, allActors) {
   const _isPublic = f => f.name && (f.name.startsWith('@') || f.name === 'set' || f.name === 'update' || f.name.startsWith('set@') || f.name.startsWith('subscribe@') || f.name.startsWith('new@') || f.name === 'new');
@@ -4026,7 +4027,8 @@ function codegenRust(ast, options = {}) {
     G.ctx.actorInfo.set(a.name, { ...info, actor: mergedActor });
   }
   const mainActor = active.find(a => !a.name) || active[0];
-  return genRustProgram(mainActor, active);
+  // The program from its `main`: what nothing reaches isn't compiled (src/codegen/shake.js).
+  return shakeFrom(genRustProgram(mainActor, active), ['main'], rustStarts, rustIsComment);
 }
 
 export { genRustProgram, codegenRust, createRustContext };
