@@ -73,5 +73,8 @@ badge(text: "{{ @n }} new")
 5. **The migration:** a literal `{{` in a string or quoted attribute is written `\{{`, as in
    element content, after a scan of the repo converts each; an unclosed `{{` is an error.
 
-Next: step 1 (quoted attribute values) on js, erlang and rust, then steps 2 and 3, each with its
-tests.
+## Split (2026-12-05)
+
+This ticket lands step 1, quoted attribute values. Step 2 is `live-text-string-literals`, step 3
+`a-published-derived-text-cell`, both in Queued with these decisions; the design is in
+`notes/live-text-holes-2026-12-05.md`.
