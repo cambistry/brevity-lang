@@ -1,5 +1,6 @@
 ---
 created: 2026-12-01
+commit: https://github.com/cambistry/brevity-lang/commit/0c7ac07dba309900f33d8e03add1e0439e0ab9af
 ---
 # Review entire test suite for unneeded wrapper functions around test subjects 
 
