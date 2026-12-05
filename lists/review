@@ -47,8 +47,8 @@ fix-js-asks-a-type-for-a-bind-from-a-destructured-reply
 fix-can-t-move-a-ticket-from-review-to-done
 bv-view-paints-from-an-index
 the-bv-board-selects-a-card-on-a-click
-the-bv-board-drags-a-card-with-the-mouse
 an-if-s-block-holds-a-list-destructure-and-a-launch
+the-bv-board-drags-a-card-with-the-mouse
 the-bv-board-opens-a-landed-ticket-s-commit-on-github
 unsub-ends-a-subscription
 a-lambda-s-captures-are-shared-by-overlapping-calls
