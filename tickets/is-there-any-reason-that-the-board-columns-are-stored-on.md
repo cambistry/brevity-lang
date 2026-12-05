@@ -28,3 +28,7 @@ which is ticket files and their list lines), the bv board reading it there (`kan
 
 Leaning: move it, reading `.kanban/columns`, with no fallback to `main`'s: one place for it.
 Done: nothing; no worktree.
+
+DECISION
+
+Make it so.
