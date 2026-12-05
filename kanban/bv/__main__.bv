@@ -632,7 +632,7 @@ paintPeek! = {
   foot Text = if confirming != "" and releasing { fit("Release the claim on #{confirming}? (y/n)", width) }
     else if confirming != "" { fit("Delete #{confirming}.md? (y/n)", width) }
     else if message != "" { fit(message, width) }
-    else { "\u{1b}[2m#{fit("#{more}arrows ticket  pgup/pgdn scroll  e edit  d delete  #{hub}enter/esc back  fn-click to select", width)}\u{1b}[0m" }
+    else { "\u{1b}[2m#{fit("#{more}arrows scroll  hjkl ticket  e edit  d delete  #{hub}enter/esc back  fn-click to select", width)}\u{1b}[0m" }
   screen List[Text] = List.append(List.concat(top, shown), foot)
   Terminal.paint(lines: screen)...
 }
@@ -1271,9 +1271,10 @@ Keys: in the peek, browsing, and which handles a key.
 ========================================================================
 
 ------------------------------------------------------------------------
-The peek: the arrows walk to the next card, past empty columns, the peek
-following; the page keys, home and end (or `[` `]`) scroll it; enter
-or esc closes it; `q` leaves.
+The peek: up and down scroll it a line, left and right a page, as the
+page keys do; home and end (or `[` `]`) go to its top and bottom. `j`
+and `k` walk to the next card down and up, `h` and `l` across, past
+empty columns, the peek following. Enter or esc closes it; `q` leaves.
 ------------------------------------------------------------------------
 peekKey! = (k Text) -> {
   page = Math.max(1, height - 5)
@@ -1285,24 +1286,26 @@ peekKey! = (k Text) -> {
   }
   else if k == "d" { confirming <- peeking }
   else if k == "g" { openCommit!(peeking) }
-  else if k == "up" {
+  else if k == "k" {
     along!(0 - 1)
     follow!
   }
-  else if k == "down" {
+  else if k == "j" {
     along!(1)
     follow!
   }
-  else if k == "left" {
+  else if k == "h" {
     acrossCards!(0 - 1)
     follow!
   }
-  else if k == "right" {
+  else if k == "l" {
     acrossCards!(1)
     follow!
   }
-  else if k == "pgup" { peekTop <- Math.max(0, peekTop - page) }
-  else if k == "pgdn" { peekTop <- peekTop + page }
+  else if k == "up" { peekTop <- Math.max(0, peekTop - 1) }
+  else if k == "down" { peekTop <- peekTop + 1 }
+  else if k == "pgup" or k == "left" { peekTop <- Math.max(0, peekTop - page) }
+  else if k == "pgdn" or k == "right" { peekTop <- peekTop + page }
   else if k == "home" or k == "[" { peekTop <- 0 }
   else if k == "end" or k == "]" { peekTop <- 1000000000 }
 }
