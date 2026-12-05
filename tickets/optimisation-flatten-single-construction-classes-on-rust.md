@@ -9,20 +9,19 @@ Want: this ticket brings flattening back as an optimisation, applied only where 
 
 - It's constructed exactly once, in the parent's constructor block or file init: not in a handler, loop, lambda, list literal or argument.
 - That instance's reference never escapes: it isn't returned, passed as an argument, stored in a collection or another actor's field, or published.
-- The class doesn't refer to Self, which always needs real instances.
+- Its instance's address isn't used at all: not replied (a self-return), not named as its class (`:*`), not reachable from the wire. Anything that needs a real instance address keeps one.
 
 Everything else stays on the spawned-instance path.
 
 **Open questions**
 
-- Is "never escapes" too strict? A reference passed to a private function and used only locally might still be safe.
-- Erlang: a spawned process may cost little enough that only rust is worth optimising. Measure first.
-- Debuggability: flattened and spawned classes must behave identically (state keys, subscription and re-emission order, #capture/#hydrate snapshots). Each optimised shape needs a differential test.
+- Is "never escapes" too strict? A reference passed to a private function and used only locally might still be safe. Strict to start: loosening is a later change to the pass alone.
+- Debuggability: flattened and spawned classes must behave identically (state keys, subscription and re-emission order, #capture/#hydrate snapshots). The suite run both ways is the differential test; a shape it doesn't cover gets a test of its own.
 
 **Acceptance**
 
-- Benchmarks on rust (and erlang, if pursued) show a meaningful gain on a single-instance-heavy program; otherwise close the ticket.
-- No behaviour change: every test in classes, self, destructure, operators, types and cam gives the same results with flattening on and off. A compiler flag to turn it off, for differential testing, is part of the deliverable.
+- Measured (below) and pursued. After it's built, the same benchmark on rust and erlang shows the flat figures.
+- No behaviour change: the whole suite gives the same results with flattening on and off. The flag to turn it off is part of the deliverable.
 - classes/instances.test.js keeps passing, so multi-construction is never flattened.
 
 ## Decision (2026-12-04)
