@@ -1,5 +1,6 @@
 ---
 created: 2026-12-04
+commit: https://github.com/cambistry/brevity-lang/commit/d90e1afd6af552eaebb3d52e848e04afe3afcb30
 ---
 # Fix: js, a seeded reduce of an empty list replies null
 
