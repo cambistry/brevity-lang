@@ -1,5 +1,6 @@
 ---
 created: 2026-10-29
+commit: https://github.com/cambistry/brevity-lang/commit/ce87011a5a6db1952290f3eafed6baa59fc12c62
 ---
 # Optimisation: flatten single-construction classes
 
