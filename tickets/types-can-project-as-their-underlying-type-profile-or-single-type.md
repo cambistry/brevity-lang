@@ -1,5 +1,6 @@
 ---
 created: 2026-12-05
+commit: https://github.com/cambistry/brevity-lang/commit/d7a6e71b1d2833956ecb3b84c01d712be3908982
 ---
 # Design: Types can project as their underlying type profile or single type
 
