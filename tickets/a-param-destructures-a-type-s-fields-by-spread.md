@@ -17,6 +17,6 @@ type Point(Integer, Integer) {
 }
 ```
 
-Depends on the other param-destructure work (`a-function-takes-its-params-from-part-of-an-input-object`).
+Depends on the other param-destructure work (`nested-destructuring-in-params`, `a-function-takes-its-params-from-part-of-an-input-object`).
 To settle: the spelling of a destructured param (the inner parens), and whether a many-field
 destructure there needs the `...`, since a destructure reads the fields anyway.
