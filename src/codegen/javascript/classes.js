@@ -1,7 +1,7 @@
 import { wireDefault } from '../../type_defaults.js';
 import { inferType } from '../../type_infer.js';
 import { makerTag } from '../../actor_values.js';
-import { replyFieldsOf } from '../../call_types.js';
+import { replyFieldsOf, ownCallType } from '../../call_types.js';
 import { inspectableFunctions, fnSignatureForm, fnAddress, fnKey } from '../fn_signature.js';
 import { markSendScopes, lambdaValue, lambdaArms } from '../send_scopes.js';
 import { markSendOperands } from '../send_operands.js';
@@ -9,7 +9,7 @@ import { dependencyAddressing } from '../dep_address.js';
 import { buildTypeTable, registryEntries } from '../type_table.js';
 import * as AST from '../../ast.js';
 import { resolveSuperclassChain, withInheritedState } from '../../subclass.js';
-import { members as unionMembers } from '../../type_enc.js';
+import { members as unionMembers, isList, listElement } from '../../type_enc.js';
 import { isDynamicTy } from '../ty_tags.js';
 import { typeText, dependencyAliases, leadsWithList, envTypeOf, orAny } from '../enc_names.js';
 import { wireLabel, addressToken, selfAddress, intrinsicArm } from '../wire_labels.js';
@@ -38,6 +38,9 @@ import { capturedRefs } from '../ref_captures.js';
 // A silent name's trailing `.` (`log.`, `@go.`) becomes `$` and a writing name's
 // trailing `!` becomes `$w` — `$` is a JS identifier character no Brevity name
 // uses, so `log`, `log.` and `log!` stay distinct.
+// The reply types a direct call (ctx.directFns) gives as a message to ourself does.
+const DIRECT_REPLIES = new Set(['Integer', 'Float', 'Boolean', 'Text']);
+
 function methodNameFor(name) {
   const n = name.replace(/\.$/, '$').replace(/!$/, '$w');
   if (n.startsWith('#')) return `priv_${n.slice(1)}`;
@@ -733,6 +736,23 @@ function genClass(ctx, actor, exportKw, remotes = null) {
 
   // `@x(…)` names the function itself, so it routes as a private function does.
   ctx.actorFnNames = new Set([...privateFns, ...publicFns.filter(f => f.name.startsWith('@'))].map(f => f.name));
+  // A private function of one clause that replies, in an actor with no context to run its
+  // calls in (blockExtension): its call is a direct call of its method, the calling scope its
+  // \`(:from)\`, as the message to ourself it stands for would give. An overload is chosen
+  // by its args at dispatch, and a silent call doesn't wait, so those stay messages.
+  ctx.directFns = new Map();
+  if (!blockExtension(ctx, actor)) {
+    const clauses = new Map();
+    for (const f of privateFns) clauses.set(f.name, (clauses.get(f.name) || 0) + 1);
+    for (const f of privateFns) {
+      if (clauses.get(f.name) !== 1 || f.actorDef || f.name.endsWith('.') || f.body.some(st => st.type === 'SilentTerminator')) continue;
+      // Its reply one scalar, the same in its method as in a message: a List, a typed value or
+      // named fields go out in wire form, which only a reply's tags read back.
+      const replyT = ownCallType(mergedActor, f.name);
+      if (!DIRECT_REPLIES.has(replyT) && !(isList(replyT) && DIRECT_REPLIES.has(listElement(replyT)))) continue;
+      ctx.directFns.set(f.name, methodNameFor(f.name));
+    }
+  }
   // Identify silent functions (no reply, no implicit return, has SilentTerminator)
   const silentFnNames = new Set();
   for (const fn of [...publicFns, ...privateFns]) {

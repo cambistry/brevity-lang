@@ -569,3 +569,4 @@ review-entire-test-suite-for-unneeded-wrapper-functions
 prefix-bang-negates
 reference-to-a-foreign-function-svc-fn-not-svc-fn
 fix-the-bv-board-s-first-push-test-sees-lists-in-another-order
+js-calls-a-local-function-directly

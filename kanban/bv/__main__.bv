@@ -475,7 +475,10 @@ The board: a header and a rule, the columns' bodies, the selected ticket
 (below, in split mode), the keys.
 ------------------------------------------------------------------------
 paintBoard! = {
-  total = List.size(board)
+  \ One reading of the columns: a refresh may land at any call below, and the loop reads them
+  \ by index.
+  cols List[Board::Column] = board
+  total = List.size(cols)
   n Integer = shown
   cw Integer = cardWidth
   space Integer = bodyHeight
@@ -490,7 +493,7 @@ paintBoard! = {
   i *Integer = 0
   repeat while i < n and left + i < total {
     at = left + i
-    c = List.at(board, at) as Board::Column
+    c = List.at(cols, at) as Board::Column
     slug = c.slug
     name = c.name
     cards List[Text] = cardsAt(at)

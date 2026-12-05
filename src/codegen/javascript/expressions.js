@@ -127,6 +127,14 @@ function genOwnCallReply(ctx, expr) {
     ? `"${wireLabel(name)}"`
     : `[[${expr.args.map(genArg).join(', ')}], "${wireLabel(name)}"]`;
   if (ctx.inBlock) return `await this.#_ctxSend(_ctx, ${op}, ${expr.inheritedCall === 'direct'}, ${JSON.stringify(expr.inheritedFrom ?? null)})`;
+  // A private function's method, called directly (ctx.directFns): its args as values.
+  const method = ctx.directFns?.get(name);
+  if (method) {
+    const args = expr.args.length === 0 ? '[]' : `[${expr.args.map(genArg).join(', ')}]`;
+    // A failure in it reaches the caller as a reply's \`ex\` would: the caller fails with
+    // \`error\`, not the callee's reason.
+    return `BvObject.direct(await this.#${method}Fn(BvObject.shaped(${args}, ${expr.args.at(-1)?.type === 'NamedArgsBag'}), null, ${selfScope(ctx, expr)}, null).catch((err) => { throw { ${JSON.stringify(wireLabel(name))}: err?.bvEx ?? 'error' }; }))`;
+  }
   return `await this.#selfSend(${op}, ${selfScope(ctx, expr)}, ${expr.args.at(-1)?.type === 'NamedArgsBag'})`;
 }
 
@@ -459,6 +467,13 @@ export function genLambdaAwareFnArg(ctx, fnExpr) {
     const reply = `await this.#selfSend([a, ${to}], undefined, false)`;
     return `(async (...a) => ${shape?.pos === 1 && shape.named.length === 0 ? `(${reply})[0]` : `BvObject.one(BvObject.pack(${reply}), '_')`})`;
   };
+  // One of our private functions called directly (ctx.directFns), as a message to ourself
+  // with no calling scope would be: `(:from)` reads `__self`, a failure is a reply's `ex`.
+  const method = fnExpr.type === 'FnRef' && !ctx.inBlock ? ctx.directFns?.get(fnExpr.name) : undefined;
+  if (method) {
+    const reply = `BvObject.direct(await this.#${method}Fn(BvObject.shaped(a, false), null, '__self', null).catch((err) => { throw { ${JSON.stringify(wireLabel(fnExpr.name))}: err?.bvEx ?? 'error' }; }))`;
+    return `(async (...a) => ${fnExpr.replyShape?.pos === 1 && fnExpr.replyShape.named.length === 0 ? `(${reply})[0]` : `BvObject.one(BvObject.pack(${reply}), '_')`})`;
+  }
   if (fnExpr.type === 'FnRef' && ctx.actorFnNames.has(fnExpr.name)) return send(`"${wireLabel(fnExpr.name)}"`, fnExpr.replyShape);
   if (fnExpr.type === 'FnRef' && ctx.lambdaVarNames.has(fnExpr.name)) return send(`(${restoreCaptures(ctx, fnExpr.name)}${ssaResolve(ctx, fnExpr.name)})`, null);
   if (fnExpr.type === 'Function' && !lambdaUsesOuterRefs(ctx, fnExpr)) {
