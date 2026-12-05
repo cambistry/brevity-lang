@@ -1,5 +1,6 @@
 ---
 created: 2026-11-11
+commit: https://github.com/cambistry/brevity-lang/commit/97554a9aa737577f3ca7909186ecf4e6df086c3c
 ---
 # {{ }} for reactive text interpolation beyond element content
 
