@@ -36,3 +36,11 @@ If there are both optional positional and optional named fields, these are prefe
   text. `T?` (nullable) and the `(expr)?` presence test are other forms and stay.
 - **The wire is unchanged:** a service doc marks a defaulted field `optional`; the type
   encoding (`%opt`) stays.
+- **Defaults taken (mine, 2026-12-04):**
+  - A `type` field's default is a literal (`""`, `0`, `-1`, `true`, `null`, …): a type has no
+    body to run an expression in, and a constant is one every target can apply.
+  - A type's default is applied where the value is built and where it is decoded, so a value
+    from a sender that omitted the field reads as its type. A field read is then always of
+    its type.
+  - A nullable param is optional unless a required positional follows it: `(a Text?, b
+    Integer)` keeps `a` required, as a default there can't be used.
