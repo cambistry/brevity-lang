@@ -38,3 +38,10 @@ name and reads `...` as the ellipsis, so a literal `0..n` means lexer work and m
 
 Done: nothing; no worktree. Next: with the answers here, `List.range` on js, erlang and rust
 (a List method, `src/list_methods.js`), its tests, and the bv board's plain counted loops.
+
+## Responses
+
+1. Let's start with (a), and file a ticket to design (b), which is possibly its own data type.
+2. Sounds good
+3. Sure
+4. Ok
