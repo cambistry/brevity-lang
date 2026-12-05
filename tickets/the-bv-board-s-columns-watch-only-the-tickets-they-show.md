@@ -40,6 +40,11 @@ forms that exist.
   body costs no extra read. A Column's rows carry what a card shows (title, created, commit,
   rejected), from that one read. The peek and the print read once.
 
+- **Taken in the work (2026-12-04):** the filter rides on `shown` (the model reads every
+  card's title only while there are words) rather than a second subscription; and each window
+  reaches one card above the first shown, whose height decides whether the column scrolls back.
+  notes/board-columns-watch-what-they-show-2026-12-04.md.
+
 Worktree `.worktrees/the-bv-board-s-columns-watch-only-the-tickets-they-show`, from main at
 66c26e74.
 
