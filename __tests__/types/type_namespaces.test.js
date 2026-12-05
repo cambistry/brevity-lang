@@ -318,6 +318,15 @@ describe('a type namespace — compile errors', () => {
     `)).toThrow("'t.label': 'label' is a function of 'Item', reached through the type: write 'Item.label(t)'");
   });
 
+  it('through any other value of the type', () => {
+    expect(() => compileSource(`
+      type Item(count: Integer) {
+        label = (i Item) -> "x"
+      }
+      @go = { t Item | null = Item(count: 1); x Text = (t ?? Item(count: 0)).label; return x }
+    `)).toThrow("'.label': 'label' is a function of 'Item', reached through the type: write 'Item.label(…)'");
+  });
+
   it("a bang with an entry that doesn't give the type back", () => {
     expect(() => compileSource(`
       type Item(count: Integer) {

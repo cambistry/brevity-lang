@@ -571,3 +571,4 @@ reference-to-a-foreign-function-svc-fn-not-svc-fn
 fix-the-bv-board-s-first-push-test-sees-lists-in-another-order
 js-calls-a-local-function-directly
 fix-the-test-key-on-erlang-and-rust-reads-children-and-tags-as-js-does
+a-dot-read-of-a-type-s-function-on-any-expression-is-refused-as-on-a-name

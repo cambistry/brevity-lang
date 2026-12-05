@@ -2484,8 +2484,9 @@ function checkTypeFieldAccess(ast) {
   function objStaticType(obj, env) {
     if (!obj) return null;
     if (obj.type === 'TypeConstruction') return obj.typeNameEnc;
-    if (obj.type === 'Identifier' && env.has(obj.name)) return env.get(obj.name);
-    return null;
+    if (obj.type === 'Identifier') return env.has(obj.name) ? env.get(obj.name) : null;
+    // Any other expression: its type, when it is one.
+    return inferType(obj, env) ?? null;
   }
 
   // A field's call discipline from its declared type: 'value' (not behavioral,
@@ -2536,6 +2537,11 @@ function checkTypeFieldAccess(ast) {
         const disc = fieldDiscipline(decl, name);
         if (disc === null && !bang && !dotted && fieldDiscipline(decl, name + '!')) {
           throw new Error(`Field '${name}!' on '${tname}' writes — call it '.${name}!(…)'`);
+        }
+        // A function of the type's block (src/type_namespaces.js), on any value of it.
+        const block = (ast.types || []).find(d => d.name === decl.name)?.namespace;
+        if (disc === null && (block?.functions || []).some(f => f.namespaceOf?.entry === name)) {
+          throw new Error(`'.${raw}': '${name}' is a function of '${tname}', reached through the type: write '${tname}.${name}(…)'`);
         }
         if (disc === null) {
           throw new Error(`Type '${tname}' has no field '${name}'`);
