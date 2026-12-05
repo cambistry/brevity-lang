@@ -21,3 +21,7 @@ with optional parens: `end(get)`, `end(@get)`, `end(#get)`.
 Decide: whether it replaces the `end#name` forms or stands beside them; how `end` followed by a
 name on the same line stays unambiguous with a statement (`end` is a keyword only there); and
 what `end#label` for labelled constructs (`#label if …`) becomes.
+
+Decision: would replace old forms.
+
+Leaning: no bare `end`.
