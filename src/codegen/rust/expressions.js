@@ -1559,6 +1559,9 @@ ${subRegLines.join('\n')}
           stmtLines.push(`let ${rustIdent(bs.name)} = ${genRustExpr(bs.value, typeEnv, eCtx)};`);
         } else if (bs.type === 'ExprStatement') {
           stmtLines.push(`${genRustExpr(bs.expr, typeEnv, eCtx)};`);
+        } else if (bs.type === 'DestructureAssign' || bs.type === 'RefDecl') {
+          // As in a body: a reply's values by position (a Dir entry's `read`), or a local cell.
+          stmtLines.push(genRustBodyStatement(bs, typeEnv, ''));
         } else {
           throw new Error(`A lambda's body can't hold a ${bs.type} statement here`);
         }

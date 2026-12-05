@@ -445,15 +445,35 @@ export function lowerTypeNamespaces(program) {
       f.body.splice(at, 0, { type: 'EntryReplay', key: { type: 'Identifier', name: f.params[0].name }, gets });
     }
   }
-  for (const actor of actors) {
-    // `f = File[C](…)`: the File is read and written as a cell of C (lowerFileViews).
-    const fileCells = new Map();
+  // `f = File[C](…)`: the File is read and written as a cell of C (lowerFileViews), in the
+  // actor that holds it and in the classes inside it, where no name of their own hides it.
+  const ownFileCells = new Map(actors.map(actor => {
+    const cells = new Map();
     for (const s of actor.initBody || []) {
       if (s.type === 'StateAssign' && typeof s.name === 'string') {
         const c = fileContent(s.value, { declared, dependencyNames, dirNames });
-        if (c) fileCells.set(s.name, c);
+        if (c) cells.set(s.name, c);
       }
     }
+    return [actor, cells];
+  }));
+  const ownNamesOf = (a) => new Set([...(a.params || []), ...(a.stateVarDecls || []), ...(a.functions || [])].map(x => x?.name).filter(n => typeof n === 'string'));
+  const fileCellsOf = (actor) => {
+    const cells = new Map(ownFileCells.get(actor));
+    const hidden = ownNamesOf(actor);
+    const seen = new Set([actor]);
+    // Out to the file's actor, the one without a name.
+    for (let a = actor; a.name != null;) {
+      a = actors.find(x => (x.name ?? null) === (a.enclosing ?? null));
+      if (!a || seen.has(a)) break;
+      seen.add(a);
+      for (const [k, c] of ownFileCells.get(a)) if (!hidden.has(k) && !cells.has(k)) cells.set(k, c);
+      for (const n of ownNamesOf(a)) hidden.add(n);
+    }
+    return cells;
+  };
+  for (const actor of actors) {
+    const fileCells = fileCellsOf(actor);
     const fileBodies = [...(actor.functions || []).map(f => ({ body: f.body, params: f.params || [] })), { body: actor.constructorBody, params: [] }];
     for (const { body, params } of fileBodies) {
       if (!body) continue;
