@@ -1,5 +1,6 @@
 ---
 created: 2026-05-13
+commit: https://github.com/cambistry/brevity-lang/commit/dd00d9415909b72193b3a0d3eecc50eba13c0893
 ---
 # `unhandled`: a clause should be able to decline with `return unhandled`
 
