@@ -839,13 +839,13 @@ describe('service interface — void-returning public functions', () => {
     expect(iface.service).toEqual({ public: { noop: [{ re: [], writes: false }] } });
   });
 
-  it('lineal header, empty {} body shows -> ()', () => {
+  it('lineal header, a {} line is a block it replies', () => {
     const { interface: iface } = extract(`
       @noop = () -->
         { }
       end@noop
     `);
-    expect(iface.service).toEqual({ public: { noop: [{ re: [], writes: false }] } });
+    expect(iface.service).toEqual({ public: { noop: [{ re: ['Anything'], writes: false }] } });
   });
 
   it('void function with named arg shows (name: Type) -> ()', () => {

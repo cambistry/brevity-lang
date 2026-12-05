@@ -9,7 +9,7 @@
 import { purportedFunctions } from './effects.js';
 import { resolveSuperclassChain } from './subclass.js';
 import { buildsBase } from './super_calls.js';
-import { returnShapes } from './return_shapes.js';
+import { returnShapes, withTailReply } from './return_shapes.js';
 import { fnReply } from './type_enc.js';
 import { typeShown } from './type_shown.js';
 import { _opre_quote as quote } from './codegen/opre_tokens.js';
@@ -32,7 +32,8 @@ function fnShape(fn, purported) {
   const params = fn.params.map(shapeParam);
   if (fn.body.some(stmt => stmt.type === 'SilentTerminator')) return { params, returns: null, effect: 'write', noReply: true };
   const effect = fn.name.endsWith('!') ? 'write' : purported?.has(fn.name) ? 'purported' : 'read';
-  const { alternatives, orSelf } = returnShapes(fn);
+  // A braced body's tail value is its reply, as in the file.
+  const { alternatives, orSelf } = returnShapes(withTailReply(fn));
   const slots = (alt) => alt.map(({ name, typeEnc }) => ({ name, typeEnc, positional: name === null }));
   const shapes = alternatives.map(slots);
   return {

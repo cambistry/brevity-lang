@@ -91,6 +91,31 @@ describe('generated docs', () => {
     `;
     expect(extract(source).interface.service.public.g).toEqual([{ args: ['Boolean'], re: ['Anything'], writes: false }]);
   });
+
+  it("a braced body's tail value is its reply", () => {
+    expect(extract(`
+      @f = (s Text) -> {
+        d Text | null = s
+        d != null
+      }
+    `).interface.service.public.f).toEqual([{ args: ['Text'], re: ['Boolean'], writes: false }]);
+  });
+
+  it('so another file can use it', () => {
+    const service = extract(`
+      @f = (s Text) -> {
+        d Text | null = s
+        d != null
+      }
+    `).interface.service;
+    expect(() => compileSource(`
+      use Svc = "./s"
+      @g = {
+        x Boolean = Svc.f("a")
+        return x
+      }
+    `, { remotes: [{ path: './s', service }] })).not.toThrow();
+  });
 });
 
 describe('reading a doc', () => {
