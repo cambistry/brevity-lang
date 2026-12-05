@@ -30,7 +30,7 @@ export function ensureWorktree(repo, slug) {
   const wt = worktreeOf(repo, slug);
   if (fs.existsSync(wt)) return wt;
   const branch = `t/${slug}`;
-  if (!hasOrigin(repo) || !tryGit(repo, 'fetch', '-q', 'origin', `${branch}:refs/remotes/origin/${branch}`)) throw new Error(`no worktree .worktrees/${slug}, and no ${branch} on origin`);
+  if (!hasOrigin(repo) || !tryGit(repo, 'fetch', '-q', 'origin', `+${branch}:refs/remotes/origin/${branch}`)) throw new Error(`no worktree .worktrees/${slug}, and no ${branch} on origin`);
   if (tryGit(repo, 'rev-parse', '--verify', '-q', `refs/heads/${branch}`)) git(repo, 'worktree', 'add', '-q', wt, branch);
   else git(repo, 'worktree', 'add', '-q', '-b', branch, wt, `origin/${branch}`);
   if (fs.existsSync(path.join(repo, 'node_modules'))) fs.symlinkSync('../../node_modules', path.join(wt, 'node_modules'));
@@ -39,6 +39,30 @@ export function ensureWorktree(repo, slug) {
   for (const w of fs.existsSync(rust) ? fs.readdirSync(rust).filter(n => /^w\d+$/.test(n)) : []) spawnSync('cp', ['-cR', path.join(rust, w), path.join(wt, 'rust')]);
   if (fs.existsSync(path.join(rust, 'src', 'main.rs'))) fs.copyFileSync(path.join(rust, 'src', 'main.rs'), path.join(wt, 'rust', 'src', 'main.rs'));
   return wt;
+}
+
+// The ticket branches origin has, by slug.
+export function originBranches(repo) {
+  if (!hasOrigin(repo)) return new Set();
+  const refs = git(repo, 'ls-remote', '--heads', 'origin', 'refs/heads/t/*').split('\n').filter(Boolean);
+  return new Set(refs.map(l => l.split('\t')[1].replace('refs/heads/t/', '')));
+}
+
+// The branch here as origin has it: a ticket in Review is any station's to rebase, so origin's
+// is the one to go on from. Its worktree is clean: what it holds was pushed.
+export function takeOrigin(repo, slug) {
+  const branch = `t/${slug}`;
+  git(repo, 'fetch', '-q', 'origin', `+${branch}:refs/remotes/origin/${branch}`);
+  const wt = worktreeOf(repo, slug);
+  if (git(wt, 'rev-parse', 'HEAD') !== git(repo, 'rev-parse', `origin/${branch}`)) git(wt, 'reset', '-q', '--keep', `origin/${branch}`);
+}
+
+// A worktree made for one step, gone after it: its branch here, and what was kept of it.
+export function dropWorktree(repo, slug) {
+  const branch = `t/${slug}`;
+  tryGit(repo, 'worktree', 'remove', '--force', worktreeOf(repo, slug));
+  tryGit(repo, 'branch', '-q', '-D', branch);
+  tryGit(repo, 'config', '--remove-section', `branch.${branch}`);
 }
 
 // The branch rebased onto main: false (the rebase undone) when it doesn't apply cleanly.

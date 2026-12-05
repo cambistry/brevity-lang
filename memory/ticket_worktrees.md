@@ -42,12 +42,12 @@ A ticket the user rejects from Review goes to reJected (the `rejected` list), an
 4. A rebase that conflicts, or a red suite, stops it: fix it in the worktree and run it again; never stash or touch the user's edits.
 
 ## Landing
-An Accepted ticket, any station's (its branch is on origin): `node kanban/land.mjs <slug> --message <file> --test "<command>"`, the message in a scratchpad file. It takes the landing lease, brings `main` up, rebases, runs the suite (always once), squashes onto the merge base (never onto `main` by name: a reset to a `main` that moved reverts what landed in between) with the slug appended to `kanban/landed`, fast-forwards and pushes `main` (retrying when another station landed first), removes the branch, here and on origin, and the worktree, and writes the landing commit's link in the ticket. The ticket stays in Accepted.
+An Accepted ticket, any station's (its branch is on origin): `node kanban/land.mjs <slug> --message <file> --test "<command>"`, the message in a scratchpad file. It takes the landing lease, brings `main` up, rebases, squashes onto the merge base (never onto `main` by name: a reset to a `main` that moved reverts what landed in between) with the slug appended to `kanban/landed`, fast-forwards `main` to it, runs the full suite on that merge (always once; red, `main` goes back), and only then pushes `main` (retrying when another station landed first). It removes the branch, here and on origin, and the worktree, writes the landing commit's link in the ticket, and moves it to Done.
 - An obvious conflict (a neighbour's change beside the ticket's): resolve it in the worktree, commit, and land again.
 - One that needs the user's input: a `## Blocked` section saying what, and the ticket to Blocked ([Blocked](#blocked)); landing it again waits for the answer.
 
 ## Idle
-With no ticket to take: `node kanban/refresh.mjs --test "<command>"`. Each ticket in Review with a worktree here, whose branch `main` has moved past, is rebased, retested unless what `main` gained touches nothing a test reads, and pushed again. A conflict or a red run it reports is the ticket's: resolve and run `review.mjs` again, or block it as above.
+With no ticket to take: `node kanban/refresh.mjs --test "<command>"`. A ticket in Review belongs to no station: each with its branch on origin is taken as origin has it (a worktree made for it when this station has none, removed after); when `main` has moved past it, it is rebased, retested unless what `main` gained touches nothing a test reads, and pushed again. A conflict or a red run it reports is the ticket's: resolve it in a worktree of the branch and run `review.mjs` again, or block it as above.
 
 ## Limits
 - One test process at a time across all worktrees, the main checkout included.

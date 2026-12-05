@@ -208,8 +208,8 @@ describe('review links the landing commit', () => {
   });
 });
 
-// An Accepted ticket landed (kanban/land.mjs) has its landing noted where it is: the commit's
-// link, and its rejection answered. `accepted` lists the Accepted tickets not yet landed.
+// An Accepted ticket landed (kanban/land.mjs) has its landing noted: the commit's link, its
+// rejection answered, and a move to Done. `accepted` lists the Accepted tickets not yet landed.
 describe('an Accepted ticket landed', () => {
   const ticketOn = (name, slug) => {
     git(station(name), 'pull', '-q', '--rebase', 'origin', 'kanban');
@@ -230,10 +230,11 @@ describe('an Accepted ticket landed', () => {
     git(station('beta'), 'config', `url.${origin}.insteadOf`, 'git@github.com:o/r.git');
   });
 
-  it('takes its commit in its front matter, and stays in Accepted', () => {
+  it('takes its commit in its front matter, and moves to Done', () => {
     expect(run('beta', 'landed', 'x', '--commit', 'abc1234').status).toBe(0);
     expect(ticketOn('alpha', 'x')).toBe('---\ncreated: 2026-12-01\ncommit: https://github.com/o/r/commit/abc1234\n---\n# x\n');
-    expect(lines('alpha', 'lists/accepted')).toEqual(['x', 'y']);
+    expect(lines('alpha', 'lists/accepted')).toEqual(['y']);
+    expect(lines('alpha', 'lists/done')).toEqual(['x']);
   });
 
   it('accepted lists those not yet landed', () => {

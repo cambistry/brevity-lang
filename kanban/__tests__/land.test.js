@@ -100,10 +100,18 @@ describe('landing', () => {
     expect(fs.existsSync(path.join(repo, '.worktrees', 's'))).toBe(false);
   });
 
-  it('a failing test lands nothing', async () => {
-    await expect(land('s', { message, test: 'false', repo, log: () => {} })).rejects.toThrow('tests failed (false); nothing landed');
+  it('a failing run on the merge pushes nothing, and main goes back', async () => {
+    const before = git(repo, 'rev-parse', 'main');
+    await expect(land('s', { message, test: 'false', repo, log: () => {} })).rejects.toThrow('tests failed (false) on the merge; nothing pushed');
     git(repo, 'fetch', '-q', 'origin');
     expect(originLog().split('\n')[0]).toBe('src');
+    expect(git(repo, 'rev-parse', 'main')).toBe(before);
+  });
+
+  it('the suite runs on the merge: main at the squashed branch, before the push', async () => {
+    const seen = path.join(root, 'seen');
+    await land('s', { message, test: `git -C '${repo}' log -1 --format=%s main > '${seen}'; git -C '${origin}' log -1 --format=%s main >> '${seen}'`, repo, log: () => {} });
+    expect(fs.readFileSync(seen, 'utf8')).toBe('Feature: s\nsrc\n');
   });
 });
 

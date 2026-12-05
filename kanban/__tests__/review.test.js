@@ -7,8 +7,8 @@ import { refresh } from '../refresh.mjs';
 
 // kanban/review.mjs readies a ticket's branch for review: rebased onto main as origin has it,
 // tested, and pushed, so it can be reviewed. kanban/refresh.mjs keeps each one in Review current
-// with main: rebased when main moves, retested unless what main gained touches nothing a test
-// reads, and pushed again. Here a station's main checkout is a clone of a bare origin, another
+// with main, from any station: taken as origin has it, rebased when main moves, retested unless
+// what main gained touches nothing a test reads, and pushed again. Here a station's main checkout is a clone of a bare origin, another
 // clone lands on main, and the "test" command counts its runs.
 
 let root, origin, repo, other, wt, ran;
@@ -108,6 +108,26 @@ describe('refreshing the tickets in Review', () => {
     expect(refresh({ test: counting(), repo, ...quiet })).toEqual({ s: 'refreshed' });
     expect(branchLog()).toBe('WIP: s\nother: lib/x.js\nsrc');
     expect(runs()).toBe(2);
+  });
+
+  // A ticket in Review belongs to no station.
+  it('any station refreshes it: one with no worktree makes one, and removes it after', () => {
+    landsOnMain('lib/x.js');
+    fs.mkdirSync(path.join(other, '.kanban', 'lists'), { recursive: true });
+    fs.writeFileSync(path.join(other, '.kanban', 'lists', 'review'), 's\n');
+    expect(refresh({ test: counting(), repo: other, ...quiet })).toEqual({ s: 'refreshed' });
+    expect(branchLog()).toBe('WIP: s\nother: lib/x.js\nsrc');
+    expect(fs.existsSync(path.join(other, '.worktrees', 's'))).toBe(false);
+    expect(git(other, 'branch', '--list', 't/s')).toBe('');
+  });
+
+  it('a station takes the branch as origin has it, after another refreshed it', () => {
+    landsOnMain('lib/x.js');
+    fs.mkdirSync(path.join(other, '.kanban', 'lists'), { recursive: true });
+    fs.writeFileSync(path.join(other, '.kanban', 'lists', 'review'), 's\n');
+    refresh({ test: counting(), repo: other, ...quiet });
+    expect(refresh({ test: counting(), repo, ...quiet })).toEqual({ s: 'current' });
+    expect(git(wt, 'log', '--format=%s')).toBe('WIP: s\nother: lib/x.js\nsrc');
   });
 
   it('one that does not rebase cleanly is said, and left as it was', () => {

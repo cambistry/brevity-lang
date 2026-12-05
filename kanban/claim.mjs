@@ -11,7 +11,8 @@
 //                                          each ticket it answers with it (kanban/review.mjs)
 //   node kanban/claim.mjs landed <slug> --commit <c> [--answers <slug>…]
 //                                          note an Accepted ticket's landing: <c>'s link in it,
-//                                          its open rejection and each it answers' answered
+//                                          its open rejection and each it answers' answered,
+//                                          and each moved to Done
 //   node kanban/claim.mjs accepted         print the Accepted tickets not yet landed
 //   node kanban/claim.mjs list             print the claims
 //
@@ -205,13 +206,20 @@ export function review(slug, { commit = null, answers = [] } = {}) {
 }
 
 // An Accepted ticket landed (kanban/land.mjs): its landing `commit` noted in it, and in each
-// rejected ticket it `answers` (noteCommit). It stays where it is: Done is the user's call.
+// rejected ticket it `answers` (noteCommit), and each moved to the bottom of Done.
 export function landed(slug, { commit, answers = [] }) {
+  const slugs = [slug, ...answers];
   for (let i = 0; i < TRIES; i++) {
     pull();
-    const touched = new Set();
-    noteCommit([slug, ...answers], slug, commit, touched);
-    if (commitAndPush(`landed: ${[slug, ...answers].join(' ')}`, [...touched])) return;
+    const touched = new Set(['lists/done']);
+    for (const status of fs.readdirSync(LISTS).filter(f => !f.startsWith('.'))) {
+      const list = readList(status);
+      if (status !== 'done' && list.some(s => slugs.includes(s))) { writeList(status, list.filter(s => !slugs.includes(s))); touched.add(`lists/${status}`); }
+    }
+    const done = readList('done');
+    writeList('done', [...done, ...slugs.filter(s => !done.includes(s))]);
+    noteCommit(slugs, slug, commit, touched);
+    if (commitAndPush(`landed: ${slugs.join(' ')}`, [...touched])) return;
   }
   throw new Error(`kanban: could not push ${slug}'s landing after ${TRIES} tries`);
 }
