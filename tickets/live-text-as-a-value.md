@@ -29,3 +29,12 @@ have no route to a function's replays: that is the port's work.
 
 **Tests,** on js, erlang and rust: a class's param hears each replay; a reply subscribed to
 replays; a reply read as `Text` reads once; a join is live.
+
+## Scope (2026-12-05)
+
+Lands: a class's `&Text` param subscribes to live text (written in place, by name, joined), on
+js, erlang and rust; a function whose whole body is a live string replies its hole's address,
+tagged `&Text`, which a caller can subscribe to, and in its actor a call of it reads the hole;
+joins are live. A function's `&Text` param (an item I added to **Want**, not one of the
+decisions) needs a hole to answer `$get` on every target: `a-function-s-text-ref-param-takes-live-text`,
+in Inbox. Until then a live string there is refused.
