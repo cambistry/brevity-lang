@@ -1,5 +1,6 @@
 ---
 created: 2026-12-05
+commit: https://github.com/cambistry/brevity-lang/commit/c636ae6e10a672c42f3e7f1b147cb387d38563b2
 ---
 # Review on the branch, land on Accepted
 
