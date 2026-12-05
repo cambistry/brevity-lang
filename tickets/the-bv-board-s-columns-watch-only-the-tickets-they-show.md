@@ -62,3 +62,8 @@ plain. Building the Column from the view (`Tickets.Column(…)`, a public class 
 file) fails on opre (`window!` unhandled, and `c.height <- 2` compiles as a local child's).
 Nothing on the branch yet; it's rebased on main at 397fe667.
 
+With the fix, the probe works on opre with the Column in a named cell or a List: only the
+window's tickets are read; an edit inside it publishes, one outside reads nothing. A ticket
+that leaves the window is sent `$unsub` (`Dir:1:[a.md]:read`), but Dir still reads it when it
+changes (it keeps any entry it read current): settle whether that's this ticket's to fix.
+
