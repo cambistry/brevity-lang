@@ -102,7 +102,15 @@ File another ticket to make this work in param destructuring, which is dependent
 
 PASS on the % operator.
 
+## NOTE
 
+Inside a type the following would be a compiler error:
+
+type T(Text) {
+  as Text = (current) -> { t Text = current } \ or: `current as Text`
+}
+
+since that would be recursion.
 
 
 
