@@ -9,7 +9,6 @@ private-constants-and-cells
 declared-read-only-public-fields-name-expr
 lists-of-functions-as-runtime-values
 type-inheritance-inheritance-test
-for-reactive-text-interpolation-beyond-element-content
 catch-label-passing
 spelled-out-constructor-returns-an-actor-literal
 doc-update-chaining-is-an-published-capability
