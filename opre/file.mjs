@@ -95,11 +95,13 @@ export function createFiles({ post, appRootOf, onRead }) {
   };
 
   // Each watcher hears the file's text and version now, and again whenever it changes.
+  // A Dir is told each time, whatever this file last saw: it keeps versions of its own, and a
+  // change made outside (\`git checkout\`) reaches it by its own watch, not through here.
   const changed = (rep) => {
     const { text, version } = current(rep);
+    for (const l of listeners) l(rep.abs);
     if (version === rep.last) return;
     rep.last = version;
-    for (const l of listeners) l(rep.abs);
     for (const s of rep.subs) post({ id: s.id, re: [wireText(text), version], ty: [tagOf(text), tagOf(version)], to: s.to, from: s.at });
   };
   const watchDisk = (rep) => {

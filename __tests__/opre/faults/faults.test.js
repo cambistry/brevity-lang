@@ -37,7 +37,7 @@ describe('a handler\'s fault, kept in the log the app names', () => {
     });
   });
 
-  it('one raised in a class\'s instance, called from a handler', async () => {
+  it('one raised by a handler asserting what a class\'s instance replied', async () => {
     expect(await host.send(app, { id: '2', op: 'viaBox', from: 'c' }))
       .toEqual({ id: '2', ex: { viaBox: 'as Integer: got null' }, to: 'c' });
     expect(entries(log)).toEqual([{

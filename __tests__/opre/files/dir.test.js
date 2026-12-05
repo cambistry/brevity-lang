@@ -165,6 +165,21 @@ describe('opre Dir', () => {
     expect(await first).toEqual({ id: 'x', re: ['b.md', '# B2\n'], ty: ['Text', 'Text'], to: 'c', from: 'Dir:1' });
   });
 
+  // An entry's File keeps what it last saw; a change on disk reaches the Dir by its own watch.
+  // A write through the Dir of the text the File last saw still changes the entry.
+  it('a write through the Dir after a change on disk reaches its watchers at once', async () => {
+    expect(await host.send(app, { id: '1', op: [['# A1\n'], 'write!'], to: 'Dir:1:[a.md]', from: 'c' }))
+      .toEqual({ id: '1', re: ['ok'], ty: ['Text'], to: 'c', from: 'Dir:1:[a.md]' });
+    const first = host.send(app, { id: 'z', op: '$sub', to: 'Dir:1', from: 'c' });
+    await new Promise((r) => setTimeout(r, 20));
+    writeFileSync(join(tickets, 'a.md'), '# A2\n');
+    expect(await first).toEqual({ id: 'z', re: ['a.md', '# A2\n'], ty: ['Text', 'Text'], to: 'c', from: 'Dir:1' });
+    expect(await host.send(app, { id: '2', op: [['# A1\n'], 'write!'], to: 'Dir:1:[a.md]', from: 'c' }))
+      .toEqual({ id: '2', re: ['ok'], ty: ['Text'], to: 'c', from: 'Dir:1:[a.md]' });
+    expect(pushed.filter(m => m.id === 'z')).toEqual([{ id: 'z', re: ['a.md', '# A1\n'], ty: ['Text', 'Text'], to: 'c', from: 'Dir:1' }]);
+    host.send(app, { id: 'z', op: '$unsub', to: 'Dir:1', from: 'c' });
+  });
+
   it('a watcher of names that ends its subscription hears no more', async () => {
     expect(await host.send(app, { id: 'n2', op: '$sub', to: 'Dir:1:names', from: 'c' }))
       .toEqual({ id: 'n2', re: [['a.md', 'b.md']], ty: [TEXTS], to: 'c', from: 'Dir:1:names' });

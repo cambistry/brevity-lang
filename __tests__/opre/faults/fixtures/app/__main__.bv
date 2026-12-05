@@ -3,8 +3,7 @@ use Calc = "./calc"
 Box = *(k Integer) -> {
   @first = () -> {
     xs List[Integer] = []
-    v Integer = List.at(xs, k)
-    return v
+    return List.at(xs, k)
   }
 }
 
@@ -15,7 +14,7 @@ Box = *(k Integer) -> {
 
 @viaBox = () -> {
   b = Box(0)
-  v Integer = b.first()
+  v Integer = b.first() as Integer
   return v
 }
 
