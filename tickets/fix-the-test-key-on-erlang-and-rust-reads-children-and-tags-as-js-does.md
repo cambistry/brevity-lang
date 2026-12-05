@@ -1,5 +1,6 @@
 ---
 created: 2026-12-04
+commit: https://github.com/cambistry/brevity-lang/commit/e2cc1cdbfd37f0f9e256b6d1763826896611c563
 ---
 # Fix: the `test` key on erlang and rust reads children and tags as js does
 
