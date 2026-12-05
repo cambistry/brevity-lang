@@ -1,5 +1,6 @@
 ---
 created: 2026-12-05
+commit: https://github.com/cambistry/brevity-lang/commit/c980d033a2abf041b942b1feefedb9d77e8dc48f
 ---
 # Live text: `{{ }}` in `""` literals and `=` fenced text, and `&Text` slots
 
