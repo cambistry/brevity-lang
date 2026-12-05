@@ -1,5 +1,6 @@
 ---
 created: 2026-12-04
+commit: https://github.com/cambistry/brevity-lang/commit/0da8aaac7d0e95213aa7d52ef8b87f0c559cec7d
 ---
 # A function whose reply type isn't inferred is seen as silent from another file
 
