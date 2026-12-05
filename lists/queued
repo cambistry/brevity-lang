@@ -7,3 +7,4 @@ reactive-holes-in-text-literals
 js-calls-a-local-function-directly
 fix-the-test-key-on-erlang-and-rust-reads-children-and-tags-as-js-does
 a-dot-read-of-a-type-s-function-on-any-expression-is-refused-as-on-a-name
+a-function-whose-reply-type-isn-t-inferred-is-seen-as-silent-from-another-file
