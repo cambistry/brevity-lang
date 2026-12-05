@@ -50,20 +50,14 @@ declaration, and `List.map(xs) (x) -> { … }`. What blocked it has landed:
 `a-subscribed-function-follows-the-cells-of-the-functions-it-calls`,
 `a-map-that-is-a-function-s-value-is-used`, `a-lambda-in-a-class-reads-an-outer-dir-s-entries`.
 
-## Blocked
+## Probe (2026-12-04)
 
-On `a-read-on-a-class-instance-made-answering-a-sub-goes-out-as-a-sub`. The design, probed on
-opre (scratch, not committed): the tickets model holds a `Column` per status (a class, cells
-`@cards`, `@offset`, `@height`, `@rows` mapping the window's slugs to titles), with `@fill!`
-and `@window!(status, offset, height)` and `@rows(status)` reading the status's Column. The
-view subscribes to `Tickets.rows(status)` (a positional arg: a named one is unhandled) and
-writes the cards and windows. The first value comes; nothing after, as the instance's read is
-plain. Building the Column from the view (`Tickets.Column(…)`, a public class from another
-file) fails on opre (`window!` unhandled, and `c.height <- 2` compiles as a local child's).
-Nothing on the branch yet; it's rebased on main at 397fe667.
-
-With the fix, the probe works on opre with the Column in a named cell or a List: only the
-window's tickets are read; an edit inside it publishes, one outside reads nothing. A ticket
-that leaves the window is sent `$unsub` (`Dir:1:[a.md]:read`), but Dir still reads it when it
-changes (it keeps any entry it read current): settle whether that's this ticket's to fix.
-
+On opre, after `a-read-on-a-class-instance-made-answering-a-sub-goes-out-as-a-sub`: the tickets
+model holds a `Column` per status (a class: `@cards`, `@offset`, `@height`, `@rows` mapping the
+window's slugs to titles), with `@fill!`, `@window!(status, offset, height)` and `@rows(status)`
+reading the status's Column, named or from a List. The view subscribes to
+`Tickets.rows(status)` (a positional arg: a named one is unhandled). Only the window's tickets
+are read; an edit inside it publishes, one outside reads nothing. Building the Column from the
+view (`Tickets.Column(…)`, a public class from another file) fails on opre. A ticket that leaves
+the window is sent `$unsub`, but Dir still reads its file when it changes (it keeps any entry
+it read current).
