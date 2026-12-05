@@ -207,3 +207,39 @@ describe('review links the landing commit', () => {
     expect(ticketOn('alpha', 'z')).toBe('---\ncommit: https://github.com/o/r/commit/abc1234\n---\n# z\n');
   });
 });
+
+// An Accepted ticket landed (kanban/land.mjs) has its landing noted: the commit's link, its
+// rejection answered, and a move to Done. `accepted` lists the Accepted tickets not yet landed.
+describe('an Accepted ticket landed', () => {
+  const ticketOn = (name, slug) => {
+    git(station(name), 'pull', '-q', '--rebase', 'origin', 'kanban');
+    return fs.readFileSync(path.join(station(name), 'tickets', `${slug}.md`), 'utf8');
+  };
+  beforeEach(() => {
+    const a = station('alpha');
+    fs.writeFileSync(path.join(a, 'lists', 'queued'), 'z\n');
+    fs.writeFileSync(path.join(a, 'lists', 'accepted'), 'x\ny\n');
+    git(a, 'add', '-A');
+    git(a, 'commit', '-qm', 'accept x y');
+    git(a, 'push', '-q', 'origin', 'kanban');
+  });
+
+  // Beta's origin is a github.com URL git reads as the bare origin, as above.
+  beforeEach(() => {
+    git(station('beta'), 'config', 'remote.origin.url', 'git@github.com:o/r.git');
+    git(station('beta'), 'config', `url.${origin}.insteadOf`, 'git@github.com:o/r.git');
+  });
+
+  it('takes its commit in its front matter, and moves to Done', () => {
+    expect(run('beta', 'landed', 'x', '--commit', 'abc1234').status).toBe(0);
+    expect(ticketOn('alpha', 'x')).toBe('---\ncreated: 2026-12-01\ncommit: https://github.com/o/r/commit/abc1234\n---\n# x\n');
+    expect(lines('alpha', 'lists/accepted')).toEqual(['y']);
+    expect(lines('alpha', 'lists/done')).toEqual(['x']);
+  });
+
+  it('accepted lists those not yet landed', () => {
+    expect(run('beta', 'accepted').stdout).toBe('x\ny\n');
+    run('beta', 'landed', 'x', '--commit', 'abc1234');
+    expect(run('alpha', 'accepted').stdout).toBe('y\n');
+  });
+});

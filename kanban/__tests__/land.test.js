@@ -4,9 +4,9 @@ import os from 'os';
 import path from 'path';
 import { land, touchesOnlyUnread } from '../land.mjs';
 
-// kanban/land.mjs lands a ticket's branch: rebase, test, squash onto the base with the slug in
-// kanban/landed, fast-forward main and push. A push refused (another station landed first) is
-// tried again, and the tests rerun only when what main gained touches something a test reads.
+// kanban/land.mjs lands an Accepted ticket's branch: rebase, test, squash onto the base with the
+// slug in kanban/landed, fast-forward main and push. A push refused (another station landed first)
+// is tried again, and the tests rerun only when what main gained touches something a test reads.
 // Here a station's main checkout is a clone of a bare origin; the "test" command counts its
 // runs, and can push to origin itself, landing another station's commit mid-landing.
 
@@ -78,10 +78,40 @@ describe('landing', () => {
     expect(runs()).toBe(2);
   });
 
-  it('a failing test lands nothing', async () => {
-    await expect(land('s', { message, test: 'false', repo, log: () => {} })).rejects.toThrow('tests failed (false); nothing landed');
+  // Landing an Accepted ticket: its branch, pushed for review, is the one landed, and it goes
+  // from origin once landed.
+  it('a branch reviewed from origin lands, and goes from origin after', async () => {
+    git(repo, 'push', '-q', 'origin', 't/s');
+    await land('s', { message, test: `printf x >> '${ran}'`, repo, log: () => {} });
+    git(repo, 'fetch', '-q', '--prune', 'origin');
+    expect(originFile('src.txt')).toBe('b');
+    expect(git(repo, 'branch', '-r')).not.toContain('origin/t/s');
+  });
+
+  it('a branch with no worktree here is landed from origin', async () => {
+    git(repo, 'push', '-q', 'origin', 't/s');
+    git(repo, 'worktree', 'remove', '--force', path.join(repo, '.worktrees', 's'));
+    git(repo, 'branch', '-q', '-D', 't/s');
+    await land('s', { message, test: `printf x >> '${ran}'`, repo, log: () => {} });
+    git(repo, 'fetch', '-q', 'origin');
+    expect(originLog().split('\n').slice(0, 2)).toEqual(['Feature: s', 'src']);
+    expect(originFile('src.txt')).toBe('b');
+    expect(runs()).toBe(1);
+    expect(fs.existsSync(path.join(repo, '.worktrees', 's'))).toBe(false);
+  });
+
+  it('a failing run on the merge pushes nothing, and main goes back', async () => {
+    const before = git(repo, 'rev-parse', 'main');
+    await expect(land('s', { message, test: 'false', repo, log: () => {} })).rejects.toThrow('tests failed (false) on the merge; nothing pushed');
     git(repo, 'fetch', '-q', 'origin');
     expect(originLog().split('\n')[0]).toBe('src');
+    expect(git(repo, 'rev-parse', 'main')).toBe(before);
+  });
+
+  it('the suite runs on the merge: main at the squashed branch, before the push', async () => {
+    const seen = path.join(root, 'seen');
+    await land('s', { message, test: `git -C '${repo}' log -1 --format=%s main > '${seen}'; git -C '${origin}' log -1 --format=%s main >> '${seen}'`, repo, log: () => {} });
+    expect(fs.readFileSync(seen, 'utf8')).toBe('Feature: s\nsrc\n');
   });
 });
 
