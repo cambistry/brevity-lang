@@ -1334,7 +1334,7 @@ function genRustChildMethods(allActors) {
       // An entry's subscribers are told only after its `set @[…]` runs (EntryReplay).
       if (/^[@#]?at__$/.test(fn.name)) continue;
       if (_childSilent.has(fn.name)) continue;
-      for (const refName of capturedRefs(fn)) {
+      for (const refName of capturedRefs(fn, mergedActor.functions || [])) {
         if (!_childRefCapturedBy.has(refName)) _childRefCapturedBy.set(refName, new Set());
         _childRefCapturedBy.get(refName).add(fn.name);
       }

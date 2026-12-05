@@ -1066,7 +1066,7 @@ function genChildHandleOp(ctx, actor) {
     // An entry's subscribers are told only after its `set @[…]` runs (EntryReplay).
     if (/^[@#]?at__$/.test(fn.name)) continue;
     if (silentFnNames.has(fn.name)) continue;
-    for (const refName of capturedRefs(fn)) {
+    for (const refName of capturedRefs(fn, [...childPublicFns, ...childPrivateFns])) {
       if (!refCapturedBy.has(refName)) refCapturedBy.set(refName, new Set());
       refCapturedBy.get(refName).add(fn.name);
     }
@@ -1615,7 +1615,7 @@ function genProgram(ctx, actor, allActors, options = {}) {
     // An entry's subscribers are told only after its `set @[…]` runs (EntryReplay).
     if (/^[@#]?at__$/.test(fn.name)) continue;
     if (silentFnNames.has(fn.name)) continue;
-    for (const refName of capturedRefs(fn)) {
+    for (const refName of capturedRefs(fn, [...publicFns, ...privateFns])) {
       if (!refCapturedBy.has(refName)) refCapturedBy.set(refName, new Set());
       refCapturedBy.get(refName).add(fn.name);
     }

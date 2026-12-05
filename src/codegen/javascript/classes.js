@@ -824,7 +824,7 @@ function genClass(ctx, actor, exportKw, remotes = null) {
     // An entry's subscribers are told only after its `set @[…]` runs (EntryReplay).
     if (/^[@#]?at__$/.test(fn.name)) continue;
     if (silentFnNames.has(fn.name)) continue;
-    for (const refName of capturedRefs(fn)) {
+    for (const refName of capturedRefs(fn, [...publicFns, ...privateFns])) {
       if (!refCapturedBy.has(refName)) refCapturedBy.set(refName, new Set());
       // Store the full name (with @ or # sigil) so replay emits the right
       // dispatch op and storage key can be derived as name.slice(1).

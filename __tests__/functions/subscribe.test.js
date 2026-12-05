@@ -45,6 +45,21 @@ describe('subscribe — runtime', () => {
     @doOwnSub. = { sub @ownRef, (v) -> { replays <- replays + 1 } }
     @readReplays = () -> :replays as Integer
 
+    \ a call is a read of what it calls: its cells are the caller's, transitively
+    #twice = { body * 2 }
+    @viaCalls = { #twice + @pub }
+    @viaArgs = { #parameterized(p: 5) }
+    @viaChain = { @viaCalls + 1 }
+    lastCalls *Integer = 0
+    lastArgs *Integer = 0
+    lastChain *Integer = 0
+    @doCallSubs. = {
+      sub @viaCalls, (v) -> { lastCalls <- v } ;
+      sub @viaArgs, (v) -> { lastArgs <- v } ;
+      sub @viaChain, (v) -> { lastChain <- v }
+    }
+    @readCalls = () -> :lastCalls as Integer, :lastArgs as Integer, :lastChain as Integer
+
     \ subscribe — in-script fns (local child actor)
     C = * {
       @body *Integer = 0
@@ -121,6 +136,20 @@ describe('subscribe — runtime', () => {
       { output: { id: '2', re: [2], ty: ['Integer'], to: 'c' } },
       { input: { id: '3', op: 'readReplays', from: 'c' } },
       { output: { id: '3', 'ty': [{ replays: 'Integer' }], re: [{ replays: 1 }], to: 'c' } },
+    );
+  });
+
+  it('subscribe — in-file fns — a fn that calls others replays when a cell they capture is set', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'doCallSubs.', from: 'c' } },
+      { input: { id: '2', op: [[{ n: 3 }], 'bump.'], 'ty': [[{ n: 'Integer' }]], from: 'c' } },
+      { input: { id: '3', op: 'readCalls', from: 'c' } },
+      { output: {
+        id: '3',
+        'ty': [{ lastCalls: 'Integer', lastArgs: 'Integer', lastChain: 'Integer' }],
+        re: [{ lastCalls: 12, lastArgs: 8, lastChain: 13 }],
+        to: 'c',
+      } },
     );
   });
 

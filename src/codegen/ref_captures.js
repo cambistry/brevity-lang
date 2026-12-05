@@ -2,14 +2,41 @@
 // enclosing scope's. A set site on one of them replays the function for its
 // subscribers. A ref the function declares, or takes as a param, is its own:
 // a write to another function's ref of the same name doesn't touch it.
-export function capturedRefs(fn) {
+//
+// Given its actor's functions, they include those of each function of the actor
+// it calls, transitively (notes/subscribability-2026-11-23.md, rule 1): a call is
+// a read of what it calls. A param or local of the called name is its own.
+export function capturedRefs(fn, fns = []) {
+  const byName = new Map(fns.filter(f => f.name).map(f => [f.name, f]));
+  const out = new Set();
+  const visited = new Set();
+  const visit = (f) => {
+    if (visited.has(f)) return;
+    visited.add(f);
+    const { reads, names } = ownReads(f);
+    for (const r of reads) out.add(r);
+    for (const n of names) {
+      const callee = byName.get(n);
+      if (callee) visit(callee);
+    }
+  };
+  visit(fn);
+  return [...out];
+}
+
+// What one function's body reads from outside itself: refs, and names (a
+// function of its actor, when one is called so).
+function ownReads(fn) {
   const reads = new Set();
+  const names = new Set();
   const own = new Set((fn.params || []).map(p => p.name).filter(Boolean));
   const walk = (node) => {
     if (!node || typeof node !== 'object') return;
     if (Array.isArray(node)) { node.forEach(walk); return; }
     if (node.type === 'RefRead' && node.name) reads.add(node.name);
+    if (node.type === 'Identifier' && node.name) names.add(node.name);
     if (node.type === 'RefDecl' && node.name) own.add(node.name);
+    if ((node.type === 'TypedAssign' || node.type === 'Assign') && node.name) own.add(node.name);
     if ((node.type === 'Function' || node.type === 'FunctionDecl') && node.params) {
       for (const p of node.params) if (p.name) own.add(p.name);
     }
@@ -18,5 +45,8 @@ export function capturedRefs(fn) {
     }
   };
   walk(fn.body);
-  return [...reads].filter(name => !own.has(name));
+  return {
+    reads: [...reads].filter(name => !own.has(name)),
+    names: [...names].filter(name => !own.has(name)),
+  };
 }

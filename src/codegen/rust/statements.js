@@ -2451,7 +2451,9 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
         // the re value into a typed local (e.g. BigInt for Integer cells), not
         // a raw Value. Without this, SetStatement assignments to typed state
         // vars hit type mismatches in generated Rust.
-        const findFnReturnType = (actorName, fnName) => {
+        const findFnReturnType = (actorName, fnName, seen = new Set()) => {
+          if (seen.has(fnName)) return undefined;
+          seen = new Set([...seen, fnName]);
           let actor;
           if (actorName && G.ctx.actorInfo?.has(actorName)) {
             actor = G.ctx.actorInfo.get(actorName).actor;
@@ -2477,12 +2479,25 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
             for (const p of (fn.params || [])) {
               if (p.name && envTypeOf(p) !== undefined) localEnv.set(p.name, envTypeOf(p));
             }
+            // A call to another function of the actor, with args or without, is typed
+            // as that function's reply.
+            const ownFn = (name) => typeof name === 'string' && !localEnv.has(name)
+              && (actor.functions || []).some(f => f.name === name);
+            const typeOwn = (name) => {
+              const t = findFnReturnType(actorName, name, seen);
+              if (t !== undefined) localEnv.set(name, t);
+            };
             const norm = (node) => {
               if (!node || typeof node !== 'object') return node;
               if (Array.isArray(node)) return node.map(norm);
               if (node.type === 'RefRead') {
                 return { type: 'Identifier', name: node.name };
               }
+              if (node.type === 'FunctionCallExpr' && node.resultTypeEnc === undefined && node.callee?.type === 'Identifier' && ownFn(node.callee.name)) {
+                typeOwn(node.callee.name);
+                return { type: 'Identifier', name: node.callee.name };
+              }
+              if (node.type === 'Identifier' && ownFn(node.name)) typeOwn(node.name);
               const out = {};
               for (const k of Object.keys(node)) out[k] = norm(node[k]);
               return out;
