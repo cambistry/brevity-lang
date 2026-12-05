@@ -6,3 +6,4 @@ reference-to-a-foreign-function-svc-fn-not-svc-fn
 implement-return-unhandled-bv-equivalent-of-a-guard
 for-reactive-text-interpolation-beyond-element-content
 reactive-holes-in-text-literals
+js-calls-a-local-function-directly
