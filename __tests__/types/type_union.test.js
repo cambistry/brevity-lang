@@ -61,7 +61,6 @@ describe('Type | null — runtime behaviour', () => {
 
       last *Text? = null
       @keep! = (t Text?) -> { last <- t }
-      @last = () -> last
 
       @branch = (d Text | null, n Integer) -> {
         b Text = if d == null { "n" } else { d ?? "x" }
@@ -87,16 +86,16 @@ describe('Type | null — runtime behaviour', () => {
 
   it('a Text? cell and param take a Text and null', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'last', from: 'c' } },
-      { output: { id: '1', ty: ['null'], re: [null], to: 'c' } },
+      { input: { id: '1', test: { get: '~last' }, from: 't' } },
+      { output: { id: '1', ty: ['null'], re: [null], to: 't' } },
       { input: { id: 'k1', op: [['hi'], 'keep!'], ty: [['Text']], from: 'c' } },
       { output: { id: 'k1', re: ['#<:>'], ty: ['*'], to: 'c' } },
-      { input: { id: '2', op: 'last', from: 'c' } },
-      { output: { id: '2', ty: ['Text'], re: ['hi'], to: 'c' } },
+      { input: { id: '2', test: { get: '~last' }, from: 't' } },
+      { output: { id: '2', ty: ['Text'], re: ['hi'], to: 't' } },
       { input: { id: 'k2', op: [[null], 'keep!'], ty: [['null']], from: 'c' } },
       { output: { id: 'k2', re: ['#<:>'], ty: ['*'], to: 'c' } },
-      { input: { id: '3', op: 'last', from: 'c' } },
-      { output: { id: '3', ty: ['null'], re: [null], to: 'c' } },
+      { input: { id: '3', test: { get: '~last' }, from: 't' } },
+      { output: { id: '3', ty: ['null'], re: [null], to: 't' } },
     );
   });
 

@@ -30,7 +30,6 @@ import {
   buildSSAEnv,
   branchSSAEnv,
   resolveSSAName,
-  erlTypeTag,
   erlTypeWireWrap,
   erlSlotTag,
 } from './types.js';
@@ -1901,7 +1900,8 @@ ${putLines},
     ...fnsSeen.map(f => `        ${erlString(fnKey(f))} -> ${erlString(fnAddress(f))}`),
   ].join(';\n');
   const testTypeClauses = [
-    ...allStateNames.map(n => `        ${erlOp(n)} -> ${erlJson(erlTypeTag(ctx, orAny(stateTypeMap.get(n))))}`),
+    // A cell's tag as a reply's: its type's, else what it holds (a null, an inferred type's value).
+    ...allStateNames.map(n => `        ${erlOp(n)} -> ${erlSlotTag(ctx, orAny(stateTypeMap.get(n)), `get(${erlStateKey(ctx, n)})`)}`),
     ...fnsSeen.map(f => `        ${erlString(fnKey(f))} -> ${erlJson(fnSignatureForm(f))}`),
   ].join(';\n');
   // Build target routing for child actor refs
@@ -1921,8 +1921,7 @@ ${putLines},
       const path = pathPrefix ? `${pathPrefix} ${wireLabel(s.name)}` : wireLabel(s.name);
       const refKey = erlStateKey({ ...ctx, childStatePrefix: parentPrefix || '' }, s.name);
       const childChain = [...chain, refKey];
-      const childStateVars = (childActor.stateVarDecls || []).filter(v => v.isRef);
-      childRefRoutes.push({ path, prefix, chain: childChain, stateVars: childStateVars });
+      childRefRoutes.push({ path, prefix, chain: childChain, stateVars: childActor.stateVarDecls || [], fns: childActor.functions || [] });
       // Recurse into child actor's initBody for nested targets
       if (childActor.initBody) buildChildRoutes(childActor.initBody, actors, path, childChain, prefix, depth + 1);
     }
@@ -1937,19 +1936,24 @@ ${putLines},
         : `TPid${i} = bv_inst_get_(TPid${i - 1}, ${k})`).join(',\n                ');
       const pid = `TPid${r.chain.length - 1}`;
       const childCtx = { ...ctx, childStatePrefix: r.prefix };
-      const getClauses = r.stateVars.map(v =>
-        `                            ${erlOp(v.name)} -> bv_inst_get_(${pid}, ${erlStateKey(childCtx, v.name)});\n`).join('');
-      const typeClauses = r.stateVars.map(v =>
-        `                            ${erlOp(v.name)} -> ${erlString(typeText(orAny(v.typeNameEnc), ctx.depAliases))};\n`).join('');
+      // A cell reads as a handler replying it would: its wire form, tagged as a reply's (its
+      // type's, else what it holds).
+      const getClauses = r.stateVars.map(v => {
+        const raw = `bv_inst_get_(${pid}, ${erlStateKey(childCtx, v.name)})`;
+        const wire = v.typeNameEnc === undefined ? null : erlTypeWireWrap(ctx, 'TRaw', v.typeNameEnc);
+        return `                            ${erlOp(v.name)} -> TRaw = ${raw}, {${wire || 'TRaw'}, ${erlSlotTag(ctx, orAny(v.typeNameEnc), 'TRaw')}};\n`;
+      }).join('');
+      // What each of its functions replies, when one clause says it.
+      const byName = new Map();
+      for (const f of r.fns) if (typeof f.name === 'string' && !f.cellGetter) (byName.get(f.name) ?? byName.set(f.name, []).get(f.name)).push(f);
+      const fnTyClauses = [...byName].filter(([, fs]) => fs.length === 1).map(([n, [f]]) => [n, replyTy(f)]).filter(([, t]) => t)
+        .map(([n, t]) => `                                            ${erlString(wireLabel(n))} -> ${erlJson(t)};\n`).join('');
       return `            ${erlString(r.path)} ->
                 ${resolve},
                 case maps:find(<<"get">>, Test) of
                     {ok, TName} ->
-                        TVal = case TName of
-${getClauses}                            _ -> null
-                        end,
-                        TType = case TName of
-${typeClauses}                            _ -> <<"null">>
+                        {TVal, TType} = case TName of
+${getClauses}                            _ -> {null, <<"null">>}
                         end,
                         TResp0 = #{<<"id">> => Id, <<"re">> => [TVal], <<"to">> => From},
                         TResp = case TType of null -> TResp0; _ -> TResp0#{<<"ty">> => [TType]} end,
@@ -1960,7 +1964,26 @@ ${typeClauses}                            _ -> <<"null">>
                                 TP = case TSV of L when is_list(L) -> L; M when is_map(M) -> M; _ -> [TSV] end,
                                 bv_inst_call_(${pid}, <<"$set">>, TP),
                                 ok;
-                            error -> ok
+                            error ->
+                                case maps:find(<<"op">>, Test) of
+                                    %% A function of it, called as from its parent: tagged as the
+                                    %% function replies, else as what it replied.
+                                    {ok, TOp} ->
+                                        {TOpName, TOpP} = case TOp of
+                                            TS when is_binary(TS) -> {TS, #{}};
+                                            TL when is_list(TL) -> {lists:last(TL), if length(TL) > 1 -> hd(TL); true -> #{} end}
+                                        end,
+                                        TRe = bv_inst_call_(${pid}, TOpName, bv_named_only_(TOpP)),
+                                        TTy = case TOpName of
+${fnTyClauses}                                            _ when is_list(TRe) -> [bv_ty_of(TV_, []) || TV_ <- TRe];
+                                            _ -> null
+                                        end,
+                                        {TRe1, TTy1} = bv_wrap_reply_(TRe, TTy),
+                                        TOpResp0 = #{<<"id">> => Id, <<"re">> => TRe1, <<"to">> => From},
+                                        TOpResp = case TTy1 of null -> TOpResp0; _ -> TOpResp0#{<<"ty">> => TTy1} end,
+                                        io:put_chars([json_encode(bv_reply_from_(TOpResp)), $\n]);
+                                    error -> ok
+                                end
                         end
                 end`;
     }).join(';\n');

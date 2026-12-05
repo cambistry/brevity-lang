@@ -110,44 +110,37 @@ describe('a class constructed before a cell its construction reads', () => {
     Outer = *{
       Inner = *{
         seen Integer = late + 1
-        @seen = () -> seen
       }
       i = Inner()
       late *Integer = 7
       after Integer = late * 10
-      @x = () -> i.seen()
-      @after = () -> after
     }
     W = *{
       s Integer = total * 2
-      @s = () -> s
     }
     kid = W()
     total *Integer = 4
     o = Outer()
-    @kid = () -> kid.s()
-    @inner = () -> o.x()
-    @after = () -> o.after()
   `;
 
   it("reads the cell's value from its line", async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'inner', from: 'c' } },
-      { output: { id: '1', re: [8], ty: ['Integer'], to: 'c' } },
+      { input: { id: '1', test: { get: '~seen', target: '~o ~i' }, from: 't' } },
+      { output: { id: '1', re: [8], ty: ['Integer'], to: 't' } },
     );
   });
 
   it('the block goes on past it', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: 'after', from: 'c' } },
-      { output: { id: '2', re: [70], ty: ['Integer'], to: 'c' } },
+      { input: { id: '2', test: { get: '~after', target: '~o' }, from: 't' } },
+      { output: { id: '2', re: [70], ty: ['Integer'], to: 't' } },
     );
   });
 
   it("a class of the file reading the file actor's cell", async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: 'kid', from: 'c' } },
-      { output: { id: '3', re: [8], ty: ['Integer'], to: 'c' } },
+      { input: { id: '3', test: { get: '~s', target: '~kid' }, from: 't' } },
+      { output: { id: '3', re: [8], ty: ['Integer'], to: 't' } },
     );
   });
 });
@@ -158,23 +151,19 @@ describe('a class two levels down reading a later cell', () => {
       Inner = *{
         Deep = *{
           d Integer = late
-          @d = () -> d
         }
         dd = Deep()
-        @d = () -> dd.d()
       }
       i = Inner()
       late *Integer = 7
-      @x = () -> i.d()
     }
     o = Outer()
-    @x = () -> o.x()
   `;
 
   it('waits for the cell two actors up', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'x', from: 'c' } },
-      { output: { id: '1', re: [7], ty: ['Integer'], to: 'c' } },
+      { input: { id: '1', test: { get: '~d', target: '~o ~i ~dd' }, from: 't' } },
+      { output: { id: '1', re: [7], ty: ['Integer'], to: 't' } },
     );
   });
 });

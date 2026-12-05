@@ -264,7 +264,6 @@ const ordered = `
 
   counter = actor {
     seen Integer = offset
-    @seen = { return seen }
     @now = { return offset }
   }
 
@@ -276,16 +275,6 @@ const ordered = `
   }
 
   offset <- 300
-
-  @seen = {
-    x Integer = counter.seen()
-    return x
-  }
-
-  @now = {
-    x Integer = counter.now()
-    return x
-  }
 
   @Box = *(seed Integer) -> {
     start *Integer = seed * 2
@@ -305,8 +294,8 @@ const ordered = `
 describe('a singleton runs its block in program order', () => {
   it('reads a cell as it is at the singleton\'s line', async () => {
     await expectBehavior(ordered,
-      { input: { id: '1', op: 'seen', from: 'c' } },
-      { output: { id: '1', re: [100], ty: ['Integer'], to: 'c' } },
+      { input: { id: '1', test: { get: '~seen', target: '~counter' }, from: 't' } },
+      { output: { id: '1', re: [100], ty: ['Integer'], to: 't' } },
     );
   });
 
@@ -319,8 +308,8 @@ describe('a singleton runs its block in program order', () => {
 
   it('its functions read the cell when they run', async () => {
     await expectBehavior(ordered,
-      { input: { id: '1', op: 'now', from: 'c' } },
-      { output: { id: '1', re: [300], ty: ['Integer'], to: 'c' } },
+      { input: { id: '1', test: { op: 'now', target: '~counter' }, from: 't' } },
+      { output: { id: '1', re: [300], ty: ['Integer'], to: 't' } },
     );
   });
 

@@ -193,7 +193,7 @@ import { dependencyAddressing } from '../dep_address.js';
 import { classSites } from '../class_sites.js';
 import { _opre_join as joinTokens } from '../opre_tokens.js';
 import { buildTypeTable, registryEntries } from '../type_table.js';
-import { typeText, typeTag, hasType, envTypeOf, dependencyAliases, orAny } from '../enc_names.js';
+import { typeTag, hasType, envTypeOf, dependencyAliases, orAny } from '../enc_names.js';
 import { isFn } from '../../type_enc.js';
 import { addressToken, wireLabel, selfAddress } from '../wire_labels.js';
 import { _opre_quote as quoteToken } from '../opre_tokens.js';
@@ -207,7 +207,6 @@ import {
   toJsonValue, forceJsonWrap, fnReturnsFunction,
   needsDotCallAwait,
   rustIdent, convertFromValue, stateKey, classNeedsSpawnedInstances, classRefersToSelf,
-  rustTypeTag,
   rustSlotTag,
   instDispatchAt,
 } from './types.js';
@@ -801,8 +800,7 @@ ${[...G.ctx.stateVarNames].map(n =>
       const refKey = stateKey(s.name);
       G.ctx = savedCtx;
       const childChain = [...chain, { refKey, prefix }];
-      const childStateVars = (childActor.stateVarDecls || []).filter(v => v.isRef);
-      childRefRoutes.push({ path, prefix, chain: childChain, stateVars: childStateVars });
+      childRefRoutes.push({ path, prefix, chain: childChain, stateVars: childActor.stateVarDecls || [], fns: childActor.functions || [] });
       if (childActor.initBody) buildChildRoutes(childActor.initBody, actors, path, childChain, prefix, depth + 1);
     }
   }
@@ -820,24 +818,53 @@ ${[...G.ctx.stateVarNames].map(n =>
       const savedCtx = G.ctx; G.ctx = childCtx;
       const sk = stateKey(v.name);
       G.ctx = savedCtx;
-      return `                        ${JSON.stringify(wireLabel(v.name))} => (_st.get("${sk}").cloned().unwrap_or(Value::Null), Some("${typeText(orAny(v.typeNameEnc), G.ctx.depAliases)}")),`;
+      const tag = rustSlotTag(orAny(v.typeNameEnc), '_v');
+      // Read as a handler replying it would: its wire form.
+      const wrap = v.typeNameEnc === undefined ? null : rustTypeWireWrap('_v', v.typeNameEnc);
+      return `                        ${JSON.stringify(wireLabel(v.name))} => { let _v = _st.get("${sk}").cloned().unwrap_or(Value::Null); let _t = json!([${tag}]); (${wrap || '_v'}, Some(_t)) },`;
     }).join('\n');
+    // What each of its functions replies, when one clause says it.
+    const byName = new Map();
+    for (const f of r.fns) if (typeof f.name === 'string' && !f.cellGetter) (byName.get(f.name) ?? byName.set(f.name, []).get(f.name)).push(f);
+    const fnTyArms = [...byName].filter(([, fs]) => fs.length === 1).map(([n, [f]]) => [n, replyTy(f)]).filter(([, t]) => t)
+      .map(([n, t]) => `                                ${JSON.stringify(wireLabel(n))} => Some(json!(${JSON.stringify(t)})),`).join('\n');
     return `                    "${r.path}" => {
                         ${resolve}
                         if let Some(tname) = test.get("get").and_then(|v| v.as_str()) {
-                            let (tval, ttype): (Value, Option<&str>) = match tname {
+                            // A cell's tag as a reply's: its type's, else what it holds.
+                            let (tval, ttype): (Value, Option<Value>) = match tname {
 ${getClauses}
-                                _ => (Value::Null, None),
+                                _ => (Value::Null, Some(json!(["null"]))),
                             };
                             let mut resp = Map::new();
                             resp.insert("id".to_string(), json!(id));
                             resp.insert("re".to_string(), json!([tval]));
                             resp.insert("to".to_string(), json!(from));
-                            if let Some(t) = ttype { resp.insert("ty".to_string(), json!([t])); }
+                            if let Some(t) = ttype { resp.insert("ty".to_string(), t); }
                             let _ = self.binding.send(Value::Object(resp));
                         } else if let Some(sv) = test.get("set") {
                             let p = if sv.is_array() { sv.clone() } else if sv.is_object() { sv.clone() } else { json!([sv]) };
                             self.${instDispatchAt(r.prefix, '_r')}"$set", &p, "", "__parent");
+                        } else if let Some(op) = test.get("op") {
+                            // A function of it, called as from its parent: tagged as the function replies,
+                            // else as what it replied.
+                            let (op_name, p): (String, Value) = match op {
+                                Value::String(s) => (s.clone(), json!({})),
+                                Value::Array(a) => (a.last().and_then(|v| v.as_str()).unwrap_or("").to_string(), if a.len() > 1 { bv_named_only(&a[0]).unwrap_or_else(|| a[0].clone()) } else { json!({}) }),
+                                _ => return,
+                            };
+                            let re = self.${instDispatchAt(r.prefix, '_r')}&op_name, &p, id, "__parent");
+                            let ty: Option<Value> = match op_name.as_str() {
+${fnTyArms}
+                                _ => re.as_array().map(|a| Value::Array(a.iter().map(|v| bv_ty_of(v, &[])).collect())),
+                            };
+                            let (re, ty) = bv_wrap_reply(re, ty);
+                            let mut resp = Map::new();
+                            resp.insert("id".to_string(), json!(id));
+                            resp.insert("re".to_string(), re);
+                            resp.insert("to".to_string(), json!(from));
+                            if let Some(t) = ty { resp.insert("ty".to_string(), t); }
+                            let _ = self.binding.send(Value::Object(resp));
                         }
                         return;
                     }`;
@@ -876,18 +903,15 @@ ${[...G.ctx.stateVarNames].map(n => {
 }).filter(Boolean).join('\n')}
                 _ => val,
             };
-            let bv_type: Option<&str> = match name {
+            // A cell's tag as a reply's: its type's, else what it holds (a null, an inferred type's value).
+            let ty0: Option<Value> = match name {
 ${[...G.ctx.stateVarNames].map(n => {
   const decl = G.ctx.stateVarDecls.find(d => d.name === n);
-  const t = orAny(decl?.typeNameEnc);
-  const tag = rustTypeTag(t);
-  return `                ${JSON.stringify(wireLabel(n))} => Some(${JSON.stringify(typeof tag === 'string' ? tag : JSON.stringify(tag))}),`;
+  return `                ${JSON.stringify(wireLabel(n))} => Some(json!([${rustSlotTag(orAny(decl?.typeNameEnc), 'val')}])),`;
 }).join('\n')}
                 // No cell of that label: its value is null, tagged so.
-                _ => Some("null"),
+                _ => Some(json!(["null"])),
             };
-            // An actor of ours it holds is named by us, with its type, as in a reply.
-            let ty0: Option<Value> = bv_type.map(|t| json!([bv_tag_value(t)]));
             let re_arr = bv_text_out(&json!([val]), &ty0);
             let mut resp = Map::new();
             resp.insert("id".to_string(), json!(id));

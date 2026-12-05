@@ -618,8 +618,6 @@ describe('subclasses — runtime', () => {
       return :result as Integer
     end@testAhead
 
-    @testSquared = () -> result: squared
-
     @testSame = () -->
       s = Same()
       :result = s.get()
@@ -1036,8 +1034,8 @@ describe('subclasses — runtime', () => {
 
   it('subclasses — ^ bare forms and two parents — runtime — a chain of names whose head is a value is an exponent', async () => {
     await expectBehavior(script,
-      { input: { id: '9', op: 'testSquared', from: 'c' } },
-      { output: { id: '9', 'ty': [{ result: 'Integer' }], re: [{ result: 9 }], to: 'c' } },
+      { input: { id: '9', test: { get: '~squared' }, from: 't' } },
+      { output: { id: '9', ty: ['Integer'], re: [9], to: 't' } },
     );
   });
 });
