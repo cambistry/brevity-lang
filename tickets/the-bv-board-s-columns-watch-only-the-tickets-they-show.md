@@ -61,3 +61,34 @@ are read; an edit inside it publishes, one outside reads nothing. Building the C
 view (`Tickets.Column(…)`, a public class from another file) fails on opre. A ticket that leaves
 the window is sent `$unsub`, but Dir still reads its file when it changes (it keeps any entry
 it read current).
+
+## Blocked
+
+On `a-write-in-a-branch-or-loop-re-answers-the-functions-that-read-the-cell`: Column's `fill!` and
+`window!` write only when the value changed (`if … { @top <- top }`), and on js a write in a branch
+doesn't re-answer `@rows`, so the view's `Tickets.shown` pushes stay `[]`.
+
+Done on `t/the-bv-board-s-columns-watch-only-the-tickets-they-show` (WIP 53cca068):
+- model/tickets.bv: the read-everything machinery (`all`, `relist!`, the change queue, `@newest`,
+  `@find`, `@read!`) is gone. `TicketFile` has `title` and its `set`, `ticket(d, slug)`, `heading`,
+  `rejection`. `Column` (a class: `@cards`, `@top`, `@height`, `@rows`, `@matching(words)`) per
+  status, in `statuses`/`columns`; `@fill!(statuses, cards)`, `@window!(status, top, height)`,
+  `@filter!(words)`, `@shown` (each window's rows, or every match while filtering),
+  `@tickets(slugs)` (a one-off read), `@unfiled(filed)` (reads `created` only of tickets no list
+  holds), `@changes` (the listing).
+- model/board.bv: the unfiled column from `Tickets.unfiled(filed)`; each arrange calls
+  `Tickets.fill!`.
+- view: a cache of the shown tickets (`held!`, from `sub Tickets.shown`); `titleOf` gives the slug
+  until a ticket is read, the not-found note for a title ""; `window!` writes each painted
+  column's `status top height` where it changed, `0 0` for a column no longer painted; the filter
+  goes to the model (`filtered!`), its matches come with `shown`, the cursor following then
+  (`refocusing`); `onBoard` replaces the all-tickets slug list. print.bv reads its cards' tickets
+  once (`Tickets.tickets`); peek reads the body only.
+- Workaround: member calls out of repeat bodies (`fillOne!`, `windowOf!`):
+  `a-member-call-is-a-statement-in-a-repeat-body` (Inbox).
+
+Next: once the write fix lands, rebase, run `npm run test:board`, and update the tests that
+encode the read-everything model (kanban/bv/__tests__/tickets.test.js: `all`, `loaded`,
+`newest`, `find`; board.test.js; print.test.js) and the filter test's lines where a missing
+ticket matched its not-found note (it matches by slug now).
+
