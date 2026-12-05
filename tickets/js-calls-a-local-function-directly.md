@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/commit/126cc847013218829cd74f6f6070351b5f531758
 ---
 # js should call a private function or lambda directly, not as a message to itself
 
