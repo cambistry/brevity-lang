@@ -32,10 +32,6 @@ const script = `
     return r
   }
   @watch. = { sub config.read, (t Text | null, v Text | null) -> { last <- t ?? "" } }
-  @last = {
-    t Text = last
-    return t
-  }
 `;
 const remotes = [{ path: 'File', service: FILE }];
 describe('a File, through the host', () => {
@@ -149,8 +145,8 @@ describe('a File, through the host', () => {
         { output: { id: '2', op: '$sub', to: 'File:1:read', from: ':watch.' } },
         { input: { id: '2', re: ['one', 'v1'], ty: ['Text', 'Text'] } },
         { input: { id: '2', re: ['two', 'v2'], ty: ['Text', 'Text'] } },
-        { input: { id: 'b', op: 'last', from: 'c' } },
-        { output: { id: 'b', re: ['two'], ty: ['Text'], to: 'c' } },
+        { input: { id: 'b', test: { get: '~last' }, from: 't' } },
+        { output: { id: 'b', re: ['two'], ty: ['Text'], to: 't' } },
       ],
     });
   });

@@ -14,13 +14,6 @@ const script = `
   z *Integer = 999
   y *Text = "original"
 
-  @get = () -> :x
-  @getCount = () -> :count
-  @getName  = () -> :name
-  @getFlag  = () -> :flag
-  @getPrice = () -> :price
-  @getRatio = () -> :ratio
-  @getZY = () -> :z, :y
   @inc! = { x <- x + 1; return :x }
 `;
 
@@ -29,8 +22,8 @@ describe('hydrate — integer state', () => {
     await expectBehavior(script,
       { input: { id: '1', cam: [{ '~x': 42 }, 'hydrate'], from: 'parent' } },
       { output: { id: '1', re: ['hydrate'], to: 'parent' } },
-      { input: { id: '2', op: 'get', from: 'c' } },
-      { output: expect.objectContaining({ id: '2', re: [{ x: 42 }], to: 'c' }) },
+      { input: { id: '2', test: { get: '~x' }, from: 't' } },
+      { output: { id: '2', ty: ['Integer'], re: [42], to: 't' } },
     );
   });
 });
@@ -47,15 +40,15 @@ describe('hydrate — multiple types', () => {
   });
 
   it('integer hydrated', async () => {
-    await expectActorBehavior(actor, { input: { id: '2', op: 'getCount', from: 'c' } }, { output: expect.objectContaining({ re: [{ count: 99 }] }) });
+    await expectActorBehavior(actor, { input: { id: '2', test: { get: '~count' }, from: 't' } }, { output: { id: '2', ty: ['Integer'], re: [99], to: 't' } });
   });
 
   it('text hydrated', async () => {
-    await expectActorBehavior(actor, { input: { id: '3', op: 'getName', from: 'c' } }, { output: expect.objectContaining({ re: [{ name: 'restored' }] }) });
+    await expectActorBehavior(actor, { input: { id: '3', test: { get: '~name' }, from: 't' } }, { output: { id: '3', ty: ['Text'], re: ['restored'], to: 't' } });
   });
 
   it('boolean hydrated', async () => {
-    await expectActorBehavior(actor, { input: { id: '4', op: 'getFlag', from: 'c' } }, { output: expect.objectContaining({ re: [{ flag: true }] }) });
+    await expectActorBehavior(actor, { input: { id: '4', test: { get: '~flag' }, from: 't' } }, { output: { id: '4', ty: ['Boolean'], re: [true], to: 't' } });
   });
 });
 
@@ -71,11 +64,11 @@ describe('hydrate — decimal and float', () => {
   });
 
   it('decimal hydrated', async () => {
-    await expectActorBehavior(actor, { input: { id: '2', op: 'getPrice', from: 'c' } }, { output: expect.objectContaining({ re: [{ price: 9.99 }] }) });
+    await expectActorBehavior(actor, { input: { id: '2', test: { get: '~price' }, from: 't' } }, { output: { id: '2', ty: ['Decimal'], re: [9.99], to: 't' } });
   });
 
   it('float hydrated', async () => {
-    await expectActorBehavior(actor, { input: { id: '3', op: 'getRatio', from: 'c' } }, { output: expect.objectContaining({ re: [{ ratio: 3.14 }] }) });
+    await expectActorBehavior(actor, { input: { id: '3', test: { get: '~ratio' }, from: 't' } }, { output: { id: '3', ty: ['Float'], re: [3.14], to: 't' } });
   });
 });
 
@@ -84,8 +77,10 @@ describe('hydrate — overwrites init values', () => {
     await expectBehavior(script,
       { input: { id: '1', cam: [{ '~z': 1, '~y': 'hydrated' }, 'hydrate'], from: 'p' } },
       { output: { id: '1', re: ['hydrate'], to: 'p' } },
-      { input: { id: '2', op: 'getZY', from: 'c' } },
-      { output: expect.objectContaining({ re: [{ z: 1, y: 'hydrated' }] }) },
+      { input: { id: '2', test: { get: '~z' }, from: 't' } },
+      { output: { id: '2', ty: ['Integer'], re: [1], to: 't' } },
+      { input: { id: '3', test: { get: '~y' }, from: 't' } },
+      { output: { id: '3', ty: ['Text'], re: ['hydrated'], to: 't' } },
     );
   });
 });
@@ -99,8 +94,8 @@ describe('hydrate — mutate after hydrate', () => {
       { output: expect.objectContaining({ id: '2', re: [{ x: 11 }] }) },
       { input: { id: '3', op: 'inc!', from: 'c' } },
       { output: expect.objectContaining({ id: '3', re: [{ x: 12 }] }) },
-      { input: { id: '4', op: 'get', from: 'c' } },
-      { output: expect.objectContaining({ id: '4', re: [{ x: 12 }] }) },
+      { input: { id: '4', test: { get: '~x' }, from: 't' } },
+      { output: { id: '4', ty: ['Integer'], re: [12], to: 't' } },
     );
   });
 });
@@ -110,8 +105,8 @@ describe('hydrate — keys are wire labels', () => {
     await expectBehavior(script,
       { input: { id: '1', cam: [{ x: 42 }, 'hydrate'], from: 'p' } },
       { output: { id: '1', re: ['hydrate'], to: 'p' } },
-      { input: { id: '2', op: 'get', from: 'c' } },
-      { output: expect.objectContaining({ id: '2', re: [{ x: 0 }] }) },
+      { input: { id: '2', test: { get: '~x' }, from: 't' } },
+      { output: { id: '2', ty: ['Integer'], re: [0], to: 't' } },
     );
   });
 });

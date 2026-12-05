@@ -176,21 +176,6 @@ describe('void return — private functions, () as tail value', () => {
     voidTight = () -->
       return ()
     end#voidTight
-
-    @callLinealImplicit = () -->
-      voidImplicit()
-      return ack: "ok"
-    end@callLinealImplicit
-
-    @callLinealExplicit = () -->
-      voidExplicit()
-      return ack: "ok"
-    end@callLinealExplicit
-
-    @callLinealTight = () -->
-      voidTight()
-      return ack: "ok"
-    end@callLinealTight
   `;
 
   it('lambda { () } — implicit tail', async () => {
@@ -216,22 +201,22 @@ describe('void return — private functions, () as tail value', () => {
 
   it('lineal fn — implicit () tail', async () => {
     await expectBehavior(linealScript,
-      { input: { id: '4', op: 'callLinealImplicit', from: 'c' } },
-      { output: expect.objectContaining({ id: '4', re: [{ ack: 'ok' }], to: 'c' }) },
+      { input: { id: '4', test: { op: '~voidImplicit' }, from: 't' } },
+      { output: expect.objectContaining({ id: '4', re: [], to: 't' }) },
     );
   });
 
   it('lineal fn — explicit -> ()', async () => {
     await expectBehavior(linealScript,
-      { input: { id: '5', op: 'callLinealExplicit', from: 'c' } },
-      { output: expect.objectContaining({ id: '5', re: [{ ack: 'ok' }], to: 'c' }) },
+      { input: { id: '5', test: { op: '~voidExplicit' }, from: 't' } },
+      { output: expect.objectContaining({ id: '5', re: [], to: 't' }) },
     );
   });
 
   it('lineal fn — ->() tight', async () => {
     await expectBehavior(linealScript,
-      { input: { id: '6', op: 'callLinealTight', from: 'c' } },
-      { output: expect.objectContaining({ id: '6', re: [{ ack: 'ok' }], to: 'c' }) },
+      { input: { id: '6', test: { op: '~voidTight' }, from: 't' } },
+      { output: expect.objectContaining({ id: '6', re: [], to: 't' }) },
     );
   });
 });

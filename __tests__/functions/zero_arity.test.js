@@ -283,7 +283,6 @@ describe('zero-arity calls on a dependency, in a binding at the top level', () =
   const script = `
     use Svc = "svc" as { count () -> (Integer) }
     k Integer = Svc.count
-    @k = () -> k
   `;
 
   it('the function in its doc is called as the file starts', async () => {
@@ -291,8 +290,8 @@ describe('zero-arity calls on a dependency, in a binding at the top level', () =
       expects: [
         { output: { id: '1', op: 'count', to: 'svc' } },
         { input: { id: '1', re: [5], ty: ['Integer'] } },
-        { input: { id: 'k', op: 'k', from: 'c' } },
-        { output: { id: 'k', re: [5], ty: ['Integer'], to: 'c' } },
+        { input: { id: 'k', test: { get: '~k' }, from: 't' } },
+        { output: { id: 'k', re: [5], ty: ['Integer'], to: 't' } },
       ],
     });
   });

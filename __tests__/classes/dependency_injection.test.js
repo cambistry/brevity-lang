@@ -106,8 +106,6 @@ const STARTING = `
     :ok Text = b.ping()
     return :ok
   end@ping_b
-
-  @r = () -> r
 `;
 
 const HANDLERS = `
@@ -954,8 +952,8 @@ describe('a function of a service, called in a cell\'s initializer', () => {
       ],
     });
     await expectActorBehavior(actor,
-      { input: { id: 'a', op: 'r', from: 'c' } },
-      { output: { id: 'a', re: [4], ty: ['Integer'], to: 'c' } },
+      { input: { id: 'a', test: { get: '~r' }, from: 't' } },
+      { output: { id: 'a', re: [4], ty: ['Integer'], to: 't' } },
     );
   });
 });

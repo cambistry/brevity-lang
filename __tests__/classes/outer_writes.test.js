@@ -61,8 +61,6 @@ const script = `
     }
     @n = { return n }
   }
-
-  @total = { return total }
 `;
 
 describe('a class writes its enclosing actor\'s cells', () => {
@@ -72,8 +70,8 @@ describe('a class writes its enclosing actor\'s cells', () => {
       { output: { id: '1', re: ['#<:W:1>'], ty: [':W'], to: 'c', from: ':W' } },
       { input: { id: '2', op: 'bump!', to: ':W:1', from: 'c' } },
       { output: { id: '2', re: ['#<:W:1>'], ty: [':W'], to: 'c', from: ':W:1' } },
-      { input: { id: '3', op: 'total', from: 'c' } },
-      { output: { id: '3', re: [1], ty: ['Integer'], to: 'c' } },
+      { input: { id: '3', test: { get: '~total' }, from: 't' } },
+      { output: { id: '3', re: [1], ty: ['Integer'], to: 't' } },
     );
   });
 
@@ -101,8 +99,8 @@ describe('a class writes its enclosing actor\'s cells', () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$new', to: ':Made!', from: 'c' } },
       { output: { id: '1', re: ['#<:Made!:1>'], ty: [':Made!'], to: 'c', from: ':Made!' } },
-      { input: { id: '2', op: 'total', from: 'c' } },
-      { output: { id: '2', re: [7], ty: ['Integer'], to: 'c' } },
+      { input: { id: '2', test: { get: '~total' }, from: 't' } },
+      { output: { id: '2', re: [7], ty: ['Integer'], to: 't' } },
     );
   });
 
@@ -143,8 +141,8 @@ describe('a class calls its enclosing actor\'s functions', () => {
       { output: { id: '1', re: ['#<:W:1>'], ty: [':W'], to: 'c', from: ':W' } },
       { input: { id: '2', op: 'viaInc!', to: ':W:1', from: 'c' } },
       { output: { id: '2', re: ['#<:W:1>'], ty: [':W'], to: 'c', from: ':W:1' } },
-      { input: { id: '3', op: 'total', from: 'c' } },
-      { output: { id: '3', re: [1], ty: ['Integer'], to: 'c' } },
+      { input: { id: '3', test: { get: '~total' }, from: 't' } },
+      { output: { id: '3', re: [1], ty: ['Integer'], to: 't' } },
     );
   });
 

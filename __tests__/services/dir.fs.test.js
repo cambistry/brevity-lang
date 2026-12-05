@@ -63,7 +63,6 @@ const script = `
     left List[Text] = List.filter(held) (c) -> { c != card }
     if List.contains(held, card) { ds[k] <- Doc(List.join(left, "\\n")) }
   }
-  @unlist! = (k Text, card Text) -> { unlist!(k, card) }
   @clear! = (k Text) -> {
     drop! = (n Text) -> { ds[n].delete! }
     drop!(k)
@@ -71,10 +70,6 @@ const script = `
   @watch. = (k Text) -> { sub ds[k], (d Doc | null) -> { last <- Doc.body(d ?? Doc("gone")) } }
   @watch_all. = { sub ds, (k Text, d Doc | null) -> { last <- k } }
   @watch_names. = { sub ds.names, (ns List[Text]) -> { last <- List.join(ns, ",") } }
-  @last = {
-    t Text = last
-    return t
-  }
 `;
 const remotes = [{ path: 'Dir', service: DIR }];
 describe('a Dir, through the host', () => {
@@ -176,12 +171,12 @@ describe('a Dir, through the host', () => {
       expects: [
         { output: { id: '1', op: [['./tickets/*.md'], '$new'], ty: [['Text']], to: 'Dir' } },
         { input: { id: '1', re: ['#<Dir:1>', { path: '/tickets' }], ty: ['Dir', { path: 'Text' }], from: 'Dir' } },
-        { input: { id: 'a', op: [['a.md', 'x'], 'unlist!'], ty: [['Text', 'Text']], from: 'c' } },
+        { input: { id: 'a', test: { op: [['a.md', 'x'], '~unlist!'], ty: [['Text', 'Text']] }, from: 't' } },
         { output: { id: '2', op: 'read', to: 'Dir:1:[a.md]', from: ':~unlist!' } },
         { input: { id: '2', re: ['x\ny', 'v1'], ty: ['Text', 'Text'] } },
         { output: { id: '3', op: [['y'], 'write!'], ty: [['Text']], to: 'Dir:1:[a.md]', from: ':~unlist!:@3' } },
         { input: { id: '3', re: ['ok'], ty: ['Text'] } },
-        { output: { id: 'a', re: ['#<:>'], ty: ['*'], to: 'c' } },
+        { output: { id: 'a', re: ['#<:>'], ty: ['*'], to: 't' } },
       ],
     });
   });
@@ -247,11 +242,11 @@ describe('a Dir, through the host', () => {
         { input: { id: 'a', op: [['a.md'], 'watch.'], ty: [['Text']], from: 'c' } },
         { output: { id: '2', op: '$sub', to: 'Dir:1:[a.md]:read', from: ':watch.' } },
         { input: { id: '2', re: ['# A', 'v1'], ty: ['Text', 'Text'] } },
-        { input: { id: 'b', op: 'last', from: 'c' } },
-        { output: { id: 'b', re: ['# A'], ty: ['Text'], to: 'c' } },
+        { input: { id: 'b', test: { get: '~last' }, from: 't' } },
+        { output: { id: 'b', re: ['# A'], ty: ['Text'], to: 't' } },
         { input: { id: '2', re: [null, null], ty: ['null', 'null'] } },
-        { input: { id: 'c', op: 'last', from: 'c' } },
-        { output: { id: 'c', re: ['gone'], ty: ['Text'], to: 'c' } },
+        { input: { id: 'c', test: { get: '~last' }, from: 't' } },
+        { output: { id: 'c', re: ['gone'], ty: ['Text'], to: 't' } },
       ],
     });
   });
@@ -265,8 +260,8 @@ describe('a Dir, through the host', () => {
         { input: { id: 'a', op: 'watch_all.', from: 'c' } },
         { output: { id: '2', op: '$sub', to: 'Dir:1', from: ':watch_all.' } },
         { input: { id: '2', re: ['b.md', '# B'], ty: ['Text', 'Text'] } },
-        { input: { id: 'b', op: 'last', from: 'c' } },
-        { output: { id: 'b', re: ['b.md'], ty: ['Text'], to: 'c' } },
+        { input: { id: 'b', test: { get: '~last' }, from: 't' } },
+        { output: { id: 'b', re: ['b.md'], ty: ['Text'], to: 't' } },
       ],
     });
   });
@@ -280,8 +275,8 @@ describe('a Dir, through the host', () => {
         { input: { id: 'a', op: 'watch_names.', from: 'c' } },
         { output: { id: '2', op: '$sub', to: 'Dir:1:names', from: ':watch_names.' } },
         { input: { id: '2', re: [['a.md', 'b.md']], ty: [['%t', 'List', ['Text']]] } },
-        { input: { id: 'b', op: 'last', from: 'c' } },
-        { output: { id: 'b', re: ['a.md,b.md'], ty: ['Text'], to: 'c' } },
+        { input: { id: 'b', test: { get: '~last' }, from: 't' } },
+        { output: { id: 'b', re: ['a.md,b.md'], ty: ['Text'], to: 't' } },
       ],
     });
   });

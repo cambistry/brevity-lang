@@ -44,22 +44,9 @@ describe('a type\'s view', () => {
     @two! = { d.title!("x", "?") }
     @two_set! = { d.title <- "y", "." }
     @named! = { sp.to <- by: 2, times: 3 }
-    @span = {
-      t Integer = sp.to
-      return t
-    }
-    @read = {
-      x Text = d.body
-      return x
-    }
     @field! = { tk.status <- "done" }
     @bad! = { tk.n <- 2.5 }
     @good! = { tk.n <- 7.0 }
-    @ticket = {
-      s Text = tk.status
-      k Integer = tk.n
-      return s, k
-    }
   `;
 
   it('a put gives a new value, through the type', async () => {
@@ -80,8 +67,8 @@ describe('a type\'s view', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'write!', from: 'c' } },
       { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
-      { input: { id: '2', op: 'read', from: 'c' } },
-      { output: { id: '2', re: ['new'], ty: ['Text'], to: 'c' } },
+      { input: { id: '2', test: { get: '~d' }, from: 't' } },
+      { output: { id: '2', re: [['new']], ty: [':Doc'], to: 't' } },
     );
   });
 
@@ -89,8 +76,8 @@ describe('a type\'s view', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'bang!', from: 'c' } },
       { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
-      { input: { id: '2', op: 'read', from: 'c' } },
-      { output: { id: '2', re: ['banged'], ty: ['Text'], to: 'c' } },
+      { input: { id: '2', test: { get: '~d' }, from: 't' } },
+      { output: { id: '2', re: [['banged']], ty: [':Doc'], to: 't' } },
     );
   });
 
@@ -98,8 +85,8 @@ describe('a type\'s view', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'two!', from: 'c' } },
       { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
-      { input: { id: '2', op: 'read', from: 'c' } },
-      { output: { id: '2', re: ['x?'], ty: ['Text'], to: 'c' } },
+      { input: { id: '2', test: { get: '~d' }, from: 't' } },
+      { output: { id: '2', re: [['x?']], ty: [':Doc'], to: 't' } },
     );
   });
 
@@ -107,8 +94,8 @@ describe('a type\'s view', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'two_set!', from: 'c' } },
       { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
-      { input: { id: '2', op: 'read', from: 'c' } },
-      { output: { id: '2', re: ['y.'], ty: ['Text'], to: 'c' } },
+      { input: { id: '2', test: { get: '~d' }, from: 't' } },
+      { output: { id: '2', re: [['y.']], ty: [':Doc'], to: 't' } },
     );
   });
 
@@ -116,8 +103,8 @@ describe('a type\'s view', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'named!', from: 'c' } },
       { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
-      { input: { id: '2', op: 'span', from: 'c' } },
-      { output: { id: '2', re: [8], ty: ['Integer'], to: 'c' } },
+      { input: { id: '2', test: { get: '~sp' }, from: 't' } },
+      { output: { id: '2', re: [[{ from: 1, to: 8 }]], ty: [':Span'], to: 't' } },
     );
   });
 
@@ -125,8 +112,8 @@ describe('a type\'s view', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'field!', from: 'c' } },
       { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
-      { input: { id: '2', op: 'ticket', from: 'c' } },
-      { output: { id: '2', re: ['done!', 1], ty: ['Text', 'Integer'], to: 'c' } },
+      { input: { id: '2', test: { get: '~tk' }, from: 't' } },
+      { output: { id: '2', re: [[{ status: 'done!', n: 1 }]], ty: [':Ticket'], to: 't' } },
     );
   });
 
@@ -134,12 +121,12 @@ describe('a type\'s view', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'bad!', from: 'c' } },
       { output: { id: '1', ex: { 'bad!': 'error' }, to: 'c' } },
-      { input: { id: '2', op: 'ticket', from: 'c' } },
-      { output: { id: '2', re: ['open', 1], ty: ['Text', 'Integer'], to: 'c' } },
+      { input: { id: '2', test: { get: '~tk' }, from: 't' } },
+      { output: { id: '2', re: [[{ status: 'open', n: 1 }]], ty: [':Ticket'], to: 't' } },
       { input: { id: '3', op: 'good!', from: 'c' } },
       { output: { id: '3', re: ['#<:>'], ty: ['*'], to: 'c' } },
-      { input: { id: '4', op: 'ticket', from: 'c' } },
-      { output: { id: '4', re: ['open', 7], ty: ['Text', 'Integer'], to: 'c' } },
+      { input: { id: '4', test: { get: '~tk' }, from: 't' } },
+      { output: { id: '4', re: [[{ status: 'open', n: 7 }]], ty: [':Ticket'], to: 't' } },
     );
   });
 });

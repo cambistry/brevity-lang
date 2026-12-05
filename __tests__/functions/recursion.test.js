@@ -2,11 +2,6 @@ import { expectBehavior } from '../helpers.js';
 
 describe('recursion', () => {
   const script = `
-    @drain = () -->
-      result Integer = drainFn(10)
-      return :result
-    end@drain
-
     drainFn = (
       a Integer
     ) -->
@@ -24,8 +19,8 @@ describe('recursion', () => {
 
   it('recursive drain counts down to 0', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'drain', from: 'c' } },
-      { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 0 }], to: 'c' } },
+      { input: { id: '1', test: { op: [[10], '~drainFn'], ty: [['Integer']] }, from: 't' } },
+      { output: { id: '1', 'ty': ['Integer'], re: [0], to: 't' } },
     );
   });
 

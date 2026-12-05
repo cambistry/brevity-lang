@@ -82,7 +82,6 @@ const script = String.raw`
   Looker = *{
     seen *Integer = 0
     @look. = { seen <- level }
-    @seen = { return seen }
   }
 
   Seven = *{
@@ -97,7 +96,6 @@ const script = String.raw`
       y Integer = seven.get()
       seen <- level
     }
-    @seen = { return seen }
   }
 
   looker = Looker()
@@ -109,20 +107,10 @@ const script = String.raw`
     return 1
   }
 
-  @seen = {
-    x Integer = looker.seen()
-    return x
-  }
-
   @raceWait! = {
     waitLooker.look...
     level <- 5
     return 1
-  }
-
-  @seenWait = {
-    x Integer = waitLooker.seen()
-    return x
   }
 `;
 
@@ -398,8 +386,8 @@ describe('a class reads a cell as the owner has it when it answers', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'race!', from: 'c' } },
       { output: expect.objectContaining({ id: '1', re: [1], to: 'c' }) },
-      { input: { id: '2', op: 'seen', from: 'c' } },
-      { output: expect.objectContaining({ id: '2', re: [5], to: 'c' }) },
+      { input: { id: '2', test: { get: '~seen', target: '~looker' }, from: 't' } },
+      { output: { id: '2', re: [5], ty: ['Integer'], to: 't' } },
     );
   });
 });
@@ -409,8 +397,8 @@ describe('a class that waits on another actor before it reads', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'raceWait!', from: 'c' } },
       { output: expect.objectContaining({ id: '1', re: [1], to: 'c' }) },
-      { input: { id: '2', op: 'seenWait', from: 'c' } },
-      { output: expect.objectContaining({ id: '2', re: [5], to: 'c' }) },
+      { input: { id: '2', test: { get: '~seen', target: '~waitLooker' }, from: 't' } },
+      { output: { id: '2', re: [5], ty: ['Integer'], to: 't' } },
     );
   });
 });

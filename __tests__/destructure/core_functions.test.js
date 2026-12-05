@@ -10,10 +10,6 @@ describe('a core type\'s functions, destructured', () => {
     size: textSize = Text
 
     field = (front Text, key Text) -> front |> after("#{key}:") |> before(";") |> trim
-    @field = (front Text) -> {
-      v Text = field(front, "b")
-      return v
-    }
     @list = () -> {
       xs List[Integer] = [1, 2, 3, 4]
       v List[Integer] = take(from(xs, 1), 2)
@@ -40,8 +36,8 @@ describe('a core type\'s functions, destructured', () => {
 
   it('at file level, piped', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [['a:1; b: two ;c:3'], 'field'], ty: [['Text']], from: 'c' } },
-      { output: { id: '1', re: ['two'], ty: ['Text'], to: 'c' } },
+      { input: { id: '1', test: { op: [['a:1; b: two ;c:3', 'b'], '~field'], ty: [['Text', 'Text']] }, from: 't' } },
+      { output: { id: '1', re: ['two'], ty: ['Text'], to: 't' } },
     );
   });
 

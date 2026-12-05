@@ -32,8 +32,6 @@ const script = `
     @get = { return n }
   }
 
-  @fileCalls = { return (a, b, d, e, f) }
-
   @childCalls = {
     c = Adder()
     v = c.get()
@@ -52,8 +50,6 @@ const script = `
     n <- n + 10
     @get = { return n }
   }
-
-  @fileWrites = { return (count, @p, chained) }
 
   @childWrites = {
     c = Tens()
@@ -75,7 +71,6 @@ const script = `
   if flag {
     m <- 7
   }
-  @m = () -> m
 
   Box = *{
     n *Integer = 1
@@ -196,8 +191,16 @@ describe('a self-call in a constructor block — validation', () => {
 describe('a self-call in a constructor block', () => {
   it('runs in the file\'s constructor', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'fileCalls', from: 'c' } },
-      { output: { id: '1', re: [3, 5, 7, 9, 8], 'ty': ['Integer', 'Integer', 'Integer', 'Integer', 'Integer'], to: 'c' } },
+      { input: { id: '1', test: { get: '~a' }, from: 't' } },
+      { output: { id: '1', re: [3], ty: ['Integer'], to: 't' } },
+      { input: { id: '2', test: { get: '~b' }, from: 't' } },
+      { output: { id: '2', re: [5], ty: ['Integer'], to: 't' } },
+      { input: { id: '3', test: { get: '~d' }, from: 't' } },
+      { output: { id: '3', re: [7], ty: ['Integer'], to: 't' } },
+      { input: { id: '4', test: { get: '~e' }, from: 't' } },
+      { output: { id: '4', re: [9], ty: ['Integer'], to: 't' } },
+      { input: { id: '5', test: { get: '~f' }, from: 't' } },
+      { output: { id: '5', re: [8], ty: ['Integer'], to: 't' } },
     );
   });
 
@@ -221,8 +224,12 @@ describe('a write in a constructor block — validation', () => {
 describe('a write in a constructor block', () => {
   it('runs in the file\'s constructor', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'fileWrites', from: 'c' } },
-      { output: { id: '1', re: [2, 4, 2], 'ty': ['Integer', 'Integer', 'Integer'], to: 'c' } },
+      { input: { id: '1', test: { get: '~count' }, from: 't' } },
+      { output: { id: '1', re: [2], ty: ['Integer'], to: 't' } },
+      { input: { id: '2', test: { get: 'p' }, from: 't' } },
+      { output: { id: '2', re: [4], ty: ['Integer'], to: 't' } },
+      { input: { id: '3', test: { get: '~chained' }, from: 't' } },
+      { output: { id: '3', re: [2], ty: ['Integer'], to: 't' } },
     );
   });
 
@@ -300,8 +307,8 @@ describe('an if statement in a constructor block', () => {
 
   it('in the file', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'm', from: 'c' } },
-      { output: { id: '1', re: [7], ty: ['Integer'], to: 'c' } },
+      { input: { id: '1', test: { get: '~m' }, from: 't' } },
+      { output: { id: '1', re: [7], ty: ['Integer'], to: 't' } },
     );
   });
 });
@@ -352,7 +359,6 @@ describe('a cell in the file\'s constructor block set from another actor\'s repl
     n Integer = Svc.one()
     t Text = "up!"
     Log.note(t)...
-    @get = () -> n
   `;
 
   it('holds the reply\'s value', async () => {
@@ -361,8 +367,8 @@ describe('a cell in the file\'s constructor block set from another actor\'s repl
         { output: { id: '1', op: 'one', to: 'svc' } },
         { input: { id: '1', re: [4], ty: ['Integer'] } },
         { output: { id: '2', op: [['up!'], 'note.'], ty: [['Text']], to: 'log' } },
-        { input: { id: 'g', op: 'get', from: 'c' } },
-        { output: { id: 'g', re: [4], ty: ['Integer'], to: 'c' } },
+        { input: { id: 'g', test: { get: '~n' }, from: 't' } },
+        { output: { id: 'g', re: [4], ty: ['Integer'], to: 't' } },
       ],
     });
   });
@@ -374,7 +380,7 @@ describe('a cell in the file\'s constructor block set from another actor\'s repl
         { input: { id: '1', re: ['x'], ty: ['Text'] } },
       ],
     });
-    await expect(actor.sendAsync({ id: 'g', op: 'get', from: 'c' })).rejects.toThrow();
+    await expect(actor.sendAsync({ id: 'g', test: { get: '~n' }, from: 't' })).rejects.toThrow();
   });
 });
 

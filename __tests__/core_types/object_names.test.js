@@ -59,10 +59,6 @@ describe('a reply\'s spreads and the fields beside them', () => {
       a Object = (m: 2)
       return ...a, n: 1
     }
-    @viaFn = {
-      o Object = both()
-      return o
-    }
   `;
 
   it('a spread and a field', async () => {
@@ -88,8 +84,8 @@ describe('a reply\'s spreads and the fields beside them', () => {
 
   it('a function\'s return, spread beside a field', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'viaFn', from: 'c' } },
-      { output: inNameOrder({ id: '1', re: [{ m: 2, n: 1 }], to: 'c', ty: [{ m: 'Integer', n: 'Integer' }] }) },
+      { input: { id: '1', test: { op: '~both' }, from: 't' } },
+      { output: inNameOrder({ id: '1', re: [{ m: 2, n: 1 }], to: 't', ty: [{ m: 'Integer', n: 'Integer' }] }) },
     );
   });
 });

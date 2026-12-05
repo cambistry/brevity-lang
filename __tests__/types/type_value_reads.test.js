@@ -65,7 +65,6 @@ describe('a typed read of a type\'s value', () => {
       p = Point(3, 4)
       return inc(p as Integer)
     }
-    @param = () -> first(Point(5, 6))
     @mixed = {
       m = Mixed(7, label: "x")
       x Integer = m
@@ -133,8 +132,8 @@ describe('a typed read of a type\'s value', () => {
 
   it('a param of the type', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'param', from: 'c' } },
-      { output: { id: '1', re: [5], ty: ['Integer'], to: 'c' } },
+      { input: { id: '1', test: { op: [[[5, 6]], '~first'], ty: [[':Point']] }, from: 't' } },
+      { output: { id: '1', re: [5], ty: ['Integer'], to: 't' } },
     );
   });
 

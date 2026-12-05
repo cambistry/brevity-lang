@@ -134,16 +134,6 @@ describe('overload — runtime', () => {
       return result: result
     end#add
 
-    @testOne = () -->
-      result: r Integer = add(5)
-      return :r
-    end@testOne
-
-    @testTwo = () -->
-      result: r Integer = add(3, 7)
-      return :r
-    end@testTwo
-
     \ overload — lambda — runtime
     @testLambdaAppend = () -->
       fn = (a) -> { a * 2 }
@@ -278,16 +268,6 @@ describe('overload — runtime', () => {
       return result: result
     end#combine
 
-    @testWithBoth = () -->
-      result: r Integer = combine(5, 2)
-      return :r
-    end@testWithBoth
-
-    @testWithDefault = () -->
-      result: r Integer = combine(5)
-      return :r
-    end@testWithDefault
-
     \ overload — method called on a class actor
     T = *(x Integer) -> {
       @put = (n Integer) -> v: n
@@ -348,15 +328,15 @@ describe('overload — runtime', () => {
 
   it('overload — lineal form — runtime — 1-arg matches first clause', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'testOne', from: 'c' } },
-      { output: { id: '1', 'ty': [{ r: 'Integer' }], re: [{ r: 5 }], to: 'c' } },
+      { input: { id: '1', test: { op: [[5], '~add'], ty: [['Integer']] }, from: 't' } },
+      { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 5 }], to: 't' } },
     );
   });
 
   it('overload — lineal form — runtime — 2-arg matches appended clause', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: 'testTwo', from: 'c' } },
-      { output: { id: '2', 'ty': [{ r: 'Integer' }], re: [{ r: 10 }], to: 'c' } },
+      { input: { id: '2', test: { op: [[3, 7], '~add'], ty: [['Integer', 'Integer']] }, from: 't' } },
+      { output: { id: '2', 'ty': [{ result: 'Integer' }], re: [{ result: 10 }], to: 't' } },
     );
   });
 
@@ -531,15 +511,15 @@ describe('overload — runtime', () => {
 
   it('overload — private lineal functions with defaults — private fn — both args provided', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'testWithBoth', from: 'c' } },
-      { output: { id: '1', 'ty': [{ r: 'Integer' }], re: [{ r: 7 }], to: 'c' } },
+      { input: { id: '1', test: { op: [[5, 2], '~combine'], ty: [['Integer', 'Integer']] }, from: 't' } },
+      { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 7 }], to: 't' } },
     );
   });
 
   it('overload — private lineal functions with defaults — private fn — optional arg uses default', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: 'testWithDefault', from: 'c' } },
-      { output: { id: '2', 'ty': [{ r: 'Integer' }], re: [{ r: 1005 }], to: 'c' } },
+      { input: { id: '2', test: { op: [[5], '~combine'], ty: [['Integer']] }, from: 't' } },
+      { output: { id: '2', 'ty': [{ result: 'Integer' }], re: [{ result: 1005 }], to: 't' } },
     );
   });
 

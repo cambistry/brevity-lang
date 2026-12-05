@@ -108,16 +108,6 @@ describe('arguments — runtime', () => {
       result Integer = a + b
       return result: result
     end#combine
-
-    @testLinealBoth = () -->
-      result: r Integer = combine(5, 2)
-      return :r
-    end@testLinealBoth
-
-    @testLinealDefault = () -->
-      result: r Integer = combine(5)
-      return :r
-    end@testLinealDefault
   `;
 
   it('arguments — positional args — explicit inline', async () => {
@@ -257,15 +247,15 @@ describe('arguments — runtime', () => {
 
   it('optional arguments — lineal function — lineal fn — both args provided', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'testLinealBoth', from: 'c' } },
-      { output: { id: '1', 'ty': [{ r: 'Integer' }], re: [{ r: 7 }], to: 'c' } },
+      { input: { id: '1', test: { op: [[5, 2], '~combine'], ty: [['Integer', 'Integer']] }, from: 't' } },
+      { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 7 }], to: 't' } },
     );
   });
 
   it('optional arguments — lineal function — lineal fn — optional uses default 1000', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: 'testLinealDefault', from: 'c' } },
-      { output: { id: '2', 'ty': [{ r: 'Integer' }], re: [{ r: 1005 }], to: 'c' } },
+      { input: { id: '2', test: { op: [[5], '~combine'], ty: [['Integer']] }, from: 't' } },
+      { output: { id: '2', 'ty': [{ result: 'Integer' }], re: [{ result: 1005 }], to: 't' } },
     );
   });
 });

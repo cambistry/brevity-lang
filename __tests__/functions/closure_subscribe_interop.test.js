@@ -56,7 +56,6 @@ const script = `
   @bumpMeta. = (v: Text) -> { meta <- v }
 
   @routedRe. = (v: Text) -> { received <- v }
-  @readReceived = () -> :received as Text
 `;
 
 
@@ -192,8 +191,8 @@ describe('closure-subscribe — inter-actor shepherded', () => {
     );
     await expectActorBehavior(sub,
       { input: { id: 'r-S1', op: [[{ v: 'initial' }], 'routedRe.'], 'ty': [[{ v: 'Text' }]], from: 'router' } },
-      { input: { id: 'Q', op: 'readReceived', from: 'caller' } },
-      { output: expect.objectContaining({ id: 'Q', re: [{ received: 'initial' }], to: 'caller' }) },
+      { input: { id: 'Q', test: { get: '~received' }, from: 't' } },
+      { output: { id: 'Q', ty: ['Text'], re: ['initial'], to: 't' } },
     );
   });
 
@@ -220,8 +219,8 @@ describe('closure-subscribe — inter-actor shepherded', () => {
     );
     await expectActorBehavior(sub,
       { input: { id: 'r-S1', op: [[{ v: 'second' }], 'routedRe.'], 'ty': [[{ v: 'Text' }]], from: 'router' } },
-      { input: { id: 'Q', op: 'readReceived', from: 'caller' } },
-      { output: expect.objectContaining({ id: 'Q', re: [{ received: 'second' }], to: 'caller' }) },
+      { input: { id: 'Q', test: { get: '~received' }, from: 't' } },
+      { output: { id: 'Q', ty: ['Text'], re: ['second'], to: 't' } },
     );
   });
 
@@ -249,13 +248,13 @@ describe('closure-subscribe — inter-actor shepherded', () => {
     );
     await expectActorBehavior(subA,
       { input: { id: 'r-SA', op: [[{ v: 'broadcast' }], 'routedRe.'], 'ty': [[{ v: 'Text' }]], from: 'router' } },
-      { input: { id: 'QA', op: 'readReceived', from: 'caller' } },
-      { output: expect.objectContaining({ re: [{ received: 'broadcast' }] }) },
+      { input: { id: 'QA', test: { get: '~received' }, from: 't' } },
+      { output: { id: 'QA', ty: ['Text'], re: ['broadcast'], to: 't' } },
     );
     await expectActorBehavior(subB,
       { input: { id: 'r-SB', op: [[{ v: 'broadcast' }], 'routedRe.'], 'ty': [[{ v: 'Text' }]], from: 'router' } },
-      { input: { id: 'QB', op: 'readReceived', from: 'caller' } },
-      { output: expect.objectContaining({ re: [{ received: 'broadcast' }] }) },
+      { input: { id: 'QB', test: { get: '~received' }, from: 't' } },
+      { output: { id: 'QB', ty: ['Text'], re: ['broadcast'], to: 't' } },
     );
   });
 });

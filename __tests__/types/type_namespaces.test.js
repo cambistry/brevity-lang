@@ -103,7 +103,6 @@ describe('an entry of a type\'s block takes more clauses with <<', () => {
     @pipe = { x Item = "hello" |> Item.from; return x.count }
     @destructured = { :from = Item; x Item = from(["q"]); return x.count }
     @reset! = { i <- Item.from("xyz") }
-    @count = { return i.count }
   `;
 
   it('each call reaches the clause for what it is given', async () => {
@@ -128,8 +127,8 @@ describe('an entry of a type\'s block takes more clauses with <<', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'reset!', from: 'c' } },
       { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
-      { input: { id: '2', op: 'count', from: 'c' } },
-      { output: { id: '2', re: [3], ty: ['Integer'], to: 'c' } },
+      { input: { id: '2', test: { get: '~i' }, from: 't' } },
+      { output: { id: '2', re: [[{ count: 3 }]], ty: [':Item'], to: 't' } },
     );
   });
 });

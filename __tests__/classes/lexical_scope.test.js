@@ -34,10 +34,6 @@ const fileScript = String.raw`
   #w! = { c <- c + 2000 }
   last *Integer = 0
 
-  @readC = { return c }
-  @readPc = { return @pc }
-  @readLast = { return last }
-
   \ A function-local function, plain and private.
   @localRead = {
     h = () -> @pc + c + k
@@ -206,16 +202,16 @@ describe('the file actor contains it — a function-local function', () => {
     await expectBehavior(fileScript,
       { input: { id: '1', op: 'localWrite!', from: 'c' } },
       { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
-      { input: { id: '2', op: 'readC', from: 'c' } },
-      { output: { id: '2', re: [3], ty: ['Integer'], to: 'c' } },
+      { input: { id: '2', test: { get: '~c' }, from: 't' } },
+      { output: { id: '2', re: [3], ty: ['Integer'], to: 't' } },
     );
   });
   it('calls a writing function', async () => {
     await expectBehavior(fileScript,
       { input: { id: '1', op: 'localWriter!', from: 'c' } },
       { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
-      { input: { id: '2', op: 'readC', from: 'c' } },
-      { output: { id: '2', re: [1002], ty: ['Integer'], to: 'c' } },
+      { input: { id: '2', test: { get: '~c' }, from: 't' } },
+      { output: { id: '2', re: [1002], ty: ['Integer'], to: 't' } },
     );
   });
   it('nested: reads', async () => {
@@ -233,8 +229,8 @@ describe('the file actor contains it — a function-local function', () => {
   it('subscribes', async () => {
     await expectBehavior(fileScript,
       { input: { id: '1', op: 'subscribeLocal.', from: 'c' } },
-      { input: { id: '2', op: 'readLast', from: 'c' } },
-      { output: { id: '2', re: [17], ty: ['Integer'], to: 'c' } },
+      { input: { id: '2', test: { get: '~last' }, from: 't' } },
+      { output: { id: '2', re: [17], ty: ['Integer'], to: 't' } },
     );
   });
 });
@@ -283,16 +279,16 @@ describe('the file actor contains it — a branch and a loop', () => {
     await expectBehavior(fileScript,
       { input: { id: '1', op: 'loopWrite!', from: 'c' } },
       { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
-      { input: { id: '2', op: 'readC', from: 'c' } },
-      { output: { id: '2', re: [4], ty: ['Integer'], to: 'c' } },
+      { input: { id: '2', test: { get: '~c' }, from: 't' } },
+      { output: { id: '2', re: [4], ty: ['Integer'], to: 't' } },
     );
   });
   it('a branch calls a writing function', async () => {
     await expectBehavior(fileScript,
       { input: { id: '1', op: 'branchWriter!', from: 'c' } },
       { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
-      { input: { id: '2', op: 'readC', from: 'c' } },
-      { output: { id: '2', re: [2002], ty: ['Integer'], to: 'c' } },
+      { input: { id: '2', test: { get: '~c' }, from: 't' } },
+      { output: { id: '2', re: [2002], ty: ['Integer'], to: 't' } },
     );
   });
 });
@@ -301,8 +297,8 @@ describe('the file actor contains it — a subscribe callback', () => {
   it('reads a constant', async () => {
     await expectBehavior(fileScript,
       { input: { id: '1', op: 'subscribe.', from: 'c' } },
-      { input: { id: '2', op: 'readLast', from: 'c' } },
-      { output: { id: '2', re: [6], ty: ['Integer'], to: 'c' } },
+      { input: { id: '2', test: { get: '~last' }, from: 't' } },
+      { output: { id: '2', re: [6], ty: ['Integer'], to: 't' } },
     );
   });
 });
@@ -346,8 +342,8 @@ describe('the file actor contains it — a class', () => {
       { output: { id: '1', re: ['#<:C1:1>'], ty: [':C1'], to: 'c', from: ':C1' } },
       { input: { id: '2', op: 'write!', to: ':C1:1', from: 'c' } },
       { output: { id: '2', re: ['#<:C1:1>'], ty: [':C1'], to: 'c', from: ':C1:1' } },
-      { input: { id: '3', op: 'readC', from: 'c' } },
-      { output: { id: '3', re: [3], ty: ['Integer'], to: 'c' } },
+      { input: { id: '3', test: { get: '~c' }, from: 't' } },
+      { output: { id: '3', re: [3], ty: ['Integer'], to: 't' } },
     );
   });
   it('depth 1: calls a writing function', async () => {
@@ -356,8 +352,8 @@ describe('the file actor contains it — a class', () => {
       { output: { id: '1', re: ['#<:C1:1>'], ty: [':C1'], to: 'c', from: ':C1' } },
       { input: { id: '2', op: 'writer!', to: ':C1:1', from: 'c' } },
       { output: { id: '2', re: ['#<:C1:1>'], ty: [':C1'], to: 'c', from: ':C1:1' } },
-      { input: { id: '3', op: 'readC', from: 'c' } },
-      { output: { id: '3', re: [2002], ty: ['Integer'], to: 'c' } },
+      { input: { id: '3', test: { get: '~c' }, from: 't' } },
+      { output: { id: '3', re: [2002], ty: ['Integer'], to: 't' } },
     );
   });
   it('depth 2: reads', async () => {
@@ -933,11 +929,6 @@ const bodyScript = String.raw`
   }
 
   bump = (m Integer) -> m + 1
-
-  @viaParam = {
-    x Integer = bump(5)
-    return x
-  }
 `;
 
 describe('a function body contains it', () => {
@@ -1104,8 +1095,8 @@ describe('boundaries — a name reused where it may be', () => {
 
   it('a function\'s param reuses the file\'s name', async () => {
     await expectBehavior(bodyScript,
-      { input: { id: '1', op: 'viaParam', from: 'c' } },
-      { output: { id: '1', re: [6], ty: ['Integer'], to: 'c' } },
+      { input: { id: '1', test: { op: [[5], '~bump'], ty: [['Integer']] }, from: 't' } },
+      { output: { id: '1', re: [6], ty: ['Integer'], to: 't' } },
     );
   });
 });

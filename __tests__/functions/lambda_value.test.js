@@ -9,7 +9,6 @@ import { expectBehavior, createActor } from '../helpers.js';
 describe('a lambda as a value', () => {
   const script = `
     transform *Function = (x Integer) -> x * 3
-    @cell = () -> transform
     @lam = { g = (k Integer) -> k + 1; return &g }
     @apply = (n Integer) -> { r Integer = transform(n); return r }
     @local = (n Integer) -> { g = (k Integer) -> k + 1; r Integer = g(n); return r }
@@ -17,7 +16,7 @@ describe('a lambda as a value', () => {
 
   it('a lambda in a *Function cell is its address, tagged Function', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'cell', from: 't' } },
+      { input: { id: '1', test: { get: '~transform' }, from: 't' } },
       { output: { id: '1', re: ['#<:@0>'], ty: ['Function'], to: 't' } },
     );
   });

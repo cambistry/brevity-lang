@@ -28,17 +28,16 @@ describe('class params — file-level *Integer write-cap', () => {
       ) -->
 
       @bump. = { slot <- slot + 1 }
-      @get = () -> :slot
     `,
       { constructorArgs: { slot: 100 } },
     );
 
     await expectActorBehavior(actor,
-      { input: { id: '1', op: 'get', from: 'caller' } },
-      { output: expect.objectContaining({ id: '1', re: [{ slot: 100 }], to: 'caller' }) },
+      { input: { id: '1', test: { get: '~slot' }, from: 't' } },
+      { output: { id: '1', re: [100], ty: ['Integer'], to: 't' } },
       { input: { id: '2', op: 'bump.', from: 'caller' } },
-      { input: { id: '3', op: 'get', from: 'caller' } },
-      { output: expect.objectContaining({ id: '3', re: [{ slot: 101 }], to: 'caller' }) },
+      { input: { id: '3', test: { get: '~slot' }, from: 't' } },
+      { output: { id: '3', re: [101], ty: ['Integer'], to: 't' } },
     );
   });
 });
@@ -58,20 +57,14 @@ describe('class params — file-level *Point write-cap', () => {
       @shift. = (dx Integer, dy Integer) -> {
         coords <- Point(coords.x + dx, coords.y + dy)
       }
-      @get = () -> :coords
     `,
       { constructorArgs: { coords: { __type: 'Point', x: 0, y: 0 } } },
     );
 
     await expectActorBehavior(actor,
       { input: { id: '1', op: [[3, 4], 'shift.'], 'ty': [['Integer', 'Integer']], from: 'caller' } },
-      { input: { id: '2', op: 'get', from: 'caller' } },
-      { output: expect.objectContaining({
-        id: '2',
-        'ty': [{ coords: ':Point' }],
-        re: [{ coords: [3, 4] }],
-        to: 'caller',
-      }) },
+      { input: { id: '2', test: { get: '~coords' }, from: 't' } },
+      { output: { id: '2', re: [[3, 4]], ty: [':Point'], to: 't' } },
     );
   });
 });
@@ -87,20 +80,14 @@ describe('class params — file-level *List write-cap', () => {
       ) -->
 
       @reset. = { ns <- [9, 8, 7] }
-      @get = () -> :ns
     `,
       { constructorArgs: { ns: [1, 2, 3] } },
     );
 
     await expectActorBehavior(actor,
       { input: { id: '1', op: 'reset.', from: 'caller' } },
-      { input: { id: '2', op: 'get', from: 'caller' } },
-      { output: expect.objectContaining({
-        id: '2',
-        'ty': [{ ns: ['%t', 'List', ['Integer']] }],
-        re: [{ ns: [9, 8, 7] }],
-        to: 'caller',
-      }) },
+      { input: { id: '2', test: { get: '~ns' }, from: 't' } },
+      { output: { id: '2', re: [[9, 8, 7]], ty: [['%t', 'List', ['Integer']]], to: 't' } },
     );
   });
 });

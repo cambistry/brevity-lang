@@ -117,81 +117,6 @@ describe('conditional return — block-body (lambda) functions', () => {
 
 describe('conditional return — lineal functions', () => {
   const script = `
-    @positive = () -->
-      result Text = classify(5)
-      return :result
-    end@positive
-
-    @negative = () -->
-      result Text = classify(0 - 3)
-      return :result
-    end@negative
-
-    @zero = () -->
-      result Text = classify(0)
-      return :result
-    end@zero
-
-    @singleGuardTrue = () -->
-      result Text = singleGuard(100)
-      return :result
-    end@singleGuardTrue
-
-    @singleGuardFalse = () -->
-      result Text = singleGuard(1)
-      return :result
-    end@singleGuardFalse
-
-    @withLocalsTrue = () -->
-      result Text = withLocals(6)
-      return :result
-    end@withLocalsTrue
-
-    @withLocalsFalse = () -->
-      result Text = withLocals(3)
-      return :result
-    end@withLocalsFalse
-
-    @elseTrue = () -->
-      result Text = elseReturn(5)
-      return :result
-    end@elseTrue
-
-    @elseFalse = () -->
-      result Text = elseReturn(0 - 5)
-      return :result
-    end@elseFalse
-
-    @nestedBig = () -->
-      result Text = nested(200)
-      return :result
-    end@nestedBig
-
-    @nestedSmall = () -->
-      result Text = nested(50)
-      return :result
-    end@nestedSmall
-
-    @nestedNone = () -->
-      result Text = nested(0 - 1)
-      return :result
-    end@nestedNone
-
-    @nestedElseTT = () -->
-      result Text = nestedElse(5, 3)
-      return :result
-    end@nestedElseTT
-
-    @nestedElseTF = () -->
-      result Text = nestedElse(5, 0 - 3)
-      return :result
-    end@nestedElseTF
-
-    @nestedElseFF = () -->
-      result Text = nestedElse(0 - 5, 3)
-      return :result
-    end@nestedElseFF
-
     classify = (
       a Integer
     ) -->
@@ -248,106 +173,106 @@ describe('conditional return — lineal functions', () => {
 
   it('if (a > 0) → "positive" branch taken', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'positive', from: 'c' } },
-      { output: { id: '1', 'ty': [{ result: 'Text' }], re: [{ result: 'positive' }], to: 'c' } },
+      { input: { id: '1', test: { op: [[5], '~classify'], ty: [['Integer']] }, from: 't' } },
+      { output: { id: '1', 'ty': ['Text'], re: ['positive'], to: 't' } },
     );
   });
 
   it('if (a < 0) → "negative" branch taken', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: 'negative', from: 'c' } },
-      { output: { id: '2', 'ty': [{ result: 'Text' }], re: [{ result: 'negative' }], to: 'c' } },
+      { input: { id: '2', test: { op: [[-3], '~classify'], ty: [['Integer']] }, from: 't' } },
+      { output: { id: '2', 'ty': ['Text'], re: ['negative'], to: 't' } },
     );
   });
 
   it('all conditions false → fallthrough "zero"', async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: 'zero', from: 'c' } },
-      { output: { id: '3', 'ty': [{ result: 'Text' }], re: [{ result: 'zero' }], to: 'c' } },
+      { input: { id: '3', test: { op: [[0], '~classify'], ty: [['Integer']] }, from: 't' } },
+      { output: { id: '3', 'ty': ['Text'], re: ['zero'], to: 't' } },
     );
   });
 
   it('single guard — condition true → early return', async () => {
     await expectBehavior(script,
-      { input: { id: '4', op: 'singleGuardTrue', from: 'c' } },
-      { output: { id: '4', 'ty': [{ result: 'Text' }], re: [{ result: 'big' }], to: 'c' } },
+      { input: { id: '4', test: { op: [[100], '~singleGuard'], ty: [['Integer']] }, from: 't' } },
+      { output: { id: '4', 'ty': ['Text'], re: ['big'], to: 't' } },
     );
   });
 
   it('single guard — condition false → fallthrough', async () => {
     await expectBehavior(script,
-      { input: { id: '5', op: 'singleGuardFalse', from: 'c' } },
-      { output: { id: '5', 'ty': [{ result: 'Text' }], re: [{ result: 'small' }], to: 'c' } },
+      { input: { id: '5', test: { op: [[1], '~singleGuard'], ty: [['Integer']] }, from: 't' } },
+      { output: { id: '5', 'ty': ['Text'], re: ['small'], to: 't' } },
     );
   });
 
   it('guard after local assignment — condition true', async () => {
     await expectBehavior(script,
-      { input: { id: '6', op: 'withLocalsTrue', from: 'c' } },
-      { output: { id: '6', 'ty': [{ result: 'Text' }], re: [{ result: 'over ten' }], to: 'c' } },
+      { input: { id: '6', test: { op: [[6], '~withLocals'], ty: [['Integer']] }, from: 't' } },
+      { output: { id: '6', 'ty': ['Text'], re: ['over ten'], to: 't' } },
     );
   });
 
   it('guard after local assignment — condition false → fallthrough', async () => {
     await expectBehavior(script,
-      { input: { id: '7', op: 'withLocalsFalse', from: 'c' } },
-      { output: { id: '7', 'ty': [{ result: 'Text' }], re: [{ result: 'under or equal' }], to: 'c' } },
+      { input: { id: '7', test: { op: [[3], '~withLocals'], ty: [['Integer']] }, from: 't' } },
+      { output: { id: '7', 'ty': ['Text'], re: ['under or equal'], to: 't' } },
     );
   });
 
   it('else clause — condition true → if branch', async () => {
     await expectBehavior(script,
-      { input: { id: '8', op: 'elseTrue', from: 'c' } },
-      { output: { id: '8', 'ty': [{ result: 'Text' }], re: [{ result: 'positive' }], to: 'c' } },
+      { input: { id: '8', test: { op: [[5], '~elseReturn'], ty: [['Integer']] }, from: 't' } },
+      { output: { id: '8', 'ty': ['Text'], re: ['positive'], to: 't' } },
     );
   });
 
   it('else clause — condition false → else branch', async () => {
     await expectBehavior(script,
-      { input: { id: '9', op: 'elseFalse', from: 'c' } },
-      { output: { id: '9', 'ty': [{ result: 'Text' }], re: [{ result: 'non-positive' }], to: 'c' } },
+      { input: { id: '9', test: { op: [[-5], '~elseReturn'], ty: [['Integer']] }, from: 't' } },
+      { output: { id: '9', 'ty': ['Text'], re: ['non-positive'], to: 't' } },
     );
   });
 
   it('nested if — inner condition true → "big"', async () => {
     await expectBehavior(script,
-      { input: { id: '10', op: 'nestedBig', from: 'c' } },
-      { output: { id: '10', 'ty': [{ result: 'Text' }], re: [{ result: 'big' }], to: 'c' } },
+      { input: { id: '10', test: { op: [[200], '~nested'], ty: [['Integer']] }, from: 't' } },
+      { output: { id: '10', 'ty': ['Text'], re: ['big'], to: 't' } },
     );
   });
 
   it('nested if — outer true inner false → "small positive"', async () => {
     await expectBehavior(script,
-      { input: { id: '11', op: 'nestedSmall', from: 'c' } },
-      { output: { id: '11', 'ty': [{ result: 'Text' }], re: [{ result: 'small positive' }], to: 'c' } },
+      { input: { id: '11', test: { op: [[50], '~nested'], ty: [['Integer']] }, from: 't' } },
+      { output: { id: '11', 'ty': ['Text'], re: ['small positive'], to: 't' } },
     );
   });
 
   it('nested if — outer false → "non-positive"', async () => {
     await expectBehavior(script,
-      { input: { id: '12', op: 'nestedNone', from: 'c' } },
-      { output: { id: '12', 'ty': [{ result: 'Text' }], re: [{ result: 'non-positive' }], to: 'c' } },
+      { input: { id: '12', test: { op: [[-1], '~nested'], ty: [['Integer']] }, from: 't' } },
+      { output: { id: '12', 'ty': ['Text'], re: ['non-positive'], to: 't' } },
     );
   });
 
   it('nested if/else — both positive', async () => {
     await expectBehavior(script,
-      { input: { id: '13', op: 'nestedElseTT', from: 'c' } },
-      { output: { id: '13', 'ty': [{ result: 'Text' }], re: [{ result: 'both positive' }], to: 'c' } },
+      { input: { id: '13', test: { op: [[5, 3], '~nestedElse'], ty: [['Integer', 'Integer']] }, from: 't' } },
+      { output: { id: '13', 'ty': ['Text'], re: ['both positive'], to: 't' } },
     );
   });
 
   it('nested if/else — a positive b not', async () => {
     await expectBehavior(script,
-      { input: { id: '14', op: 'nestedElseTF', from: 'c' } },
-      { output: { id: '14', 'ty': [{ result: 'Text' }], re: [{ result: 'a positive b not' }], to: 'c' } },
+      { input: { id: '14', test: { op: [[5, -3], '~nestedElse'], ty: [['Integer', 'Integer']] }, from: 't' } },
+      { output: { id: '14', 'ty': ['Text'], re: ['a positive b not'], to: 't' } },
     );
   });
 
   it('nested if/else — a not positive', async () => {
     await expectBehavior(script,
-      { input: { id: '15', op: 'nestedElseFF', from: 'c' } },
-      { output: { id: '15', 'ty': [{ result: 'Text' }], re: [{ result: 'a not positive' }], to: 'c' } },
+      { input: { id: '15', test: { op: [[-5, 3], '~nestedElse'], ty: [['Integer', 'Integer']] }, from: 't' } },
+      { output: { id: '15', 'ty': ['Text'], re: ['a not positive'], to: 't' } },
     );
   });
 });
@@ -377,26 +302,6 @@ describe('conditional return — single-line form (no curly braces)', () => {
       neg Text = fn(0 - 5)
       return :pos, :neg
     end@lambdaIfElse
-
-    @linealGuardTrue = () -->
-      result Text = singleLineGuard(100)
-      return :result
-    end@linealGuardTrue
-
-    @linealGuardFalse = () -->
-      result Text = singleLineGuard(1)
-      return :result
-    end@linealGuardFalse
-
-    @linealIfElseTrue = () -->
-      result Text = singleLineElse(5)
-      return :result
-    end@linealIfElseTrue
-
-    @linealIfElseFalse = () -->
-      result Text = singleLineElse(0 - 5)
-      return :result
-    end@linealIfElseFalse
 
     singleLineGuard = (
       a Integer
@@ -429,29 +334,29 @@ describe('conditional return — single-line form (no curly braces)', () => {
 
   it('lineal: guard — condition true → early return', async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: 'linealGuardTrue', from: 'c' } },
-      { output: { id: '3', 'ty': [{ result: 'Text' }], re: [{ result: 'big' }], to: 'c' } },
+      { input: { id: '3', test: { op: [[100], '~singleLineGuard'], ty: [['Integer']] }, from: 't' } },
+      { output: { id: '3', 'ty': ['Text'], re: ['big'], to: 't' } },
     );
   });
 
   it('lineal: guard — condition false → fallthrough', async () => {
     await expectBehavior(script,
-      { input: { id: '4', op: 'linealGuardFalse', from: 'c' } },
-      { output: { id: '4', 'ty': [{ result: 'Text' }], re: [{ result: 'small' }], to: 'c' } },
+      { input: { id: '4', test: { op: [[1], '~singleLineGuard'], ty: [['Integer']] }, from: 't' } },
+      { output: { id: '4', 'ty': ['Text'], re: ['small'], to: 't' } },
     );
   });
 
   it('lineal: if/else — condition true → if branch', async () => {
     await expectBehavior(script,
-      { input: { id: '5', op: 'linealIfElseTrue', from: 'c' } },
-      { output: { id: '5', 'ty': [{ result: 'Text' }], re: [{ result: 'positive' }], to: 'c' } },
+      { input: { id: '5', test: { op: [[5], '~singleLineElse'], ty: [['Integer']] }, from: 't' } },
+      { output: { id: '5', 'ty': ['Text'], re: ['positive'], to: 't' } },
     );
   });
 
   it('lineal: if/else — condition false → else branch', async () => {
     await expectBehavior(script,
-      { input: { id: '6', op: 'linealIfElseFalse', from: 'c' } },
-      { output: { id: '6', 'ty': [{ result: 'Text' }], re: [{ result: 'non-positive' }], to: 'c' } },
+      { input: { id: '6', test: { op: [[-5], '~singleLineElse'], ty: [['Integer']] }, from: 't' } },
+      { output: { id: '6', 'ty': ['Text'], re: ['non-positive'], to: 't' } },
     );
   });
 });

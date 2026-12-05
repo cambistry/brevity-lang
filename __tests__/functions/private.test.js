@@ -39,16 +39,6 @@ describe('private functions — runtime', () => {
     #secret = () -> result: 42
     #greeting = () -> result: "hello"
 
-    @testSecret = {
-      result: Integer = #secret()
-      return :result
-    }
-
-    @testGreeting = {
-      result: Text = #greeting()
-      return :result
-    }
-
     @testCompose = {
       result: Integer = #secret()
       return result: (result + 8)
@@ -84,15 +74,15 @@ describe('private functions — runtime', () => {
 
   it('private functions — file-level actor — runtime — file-level private returns value', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'testSecret', from: 'c' } },
-      { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 42 }], to: 'c' } },
+      { input: { id: '1', test: { op: '#secret' }, from: 't' } },
+      { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 42 }], to: 't' } },
     );
   });
 
   it('private functions — file-level actor — runtime — file-level private returns text', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'testGreeting', from: 'c' } },
-      { output: { id: '1', 'ty': [{ result: 'Text' }], re: [{ result: 'hello' }], to: 'c' } },
+      { input: { id: '1', test: { op: '#greeting' }, from: 't' } },
+      { output: { id: '1', 'ty': [{ result: 'Text' }], re: [{ result: 'hello' }], to: 't' } },
     );
   });
 
@@ -139,11 +129,6 @@ const laterScript = `
 
     #helper = () -> result: 42
 
-    @testChained = {
-      result: Integer = #step1()
-      return :result
-    }
-
     #step1 = {
       result: Integer = #step2()
       return result: (result + 1)
@@ -155,21 +140,11 @@ const laterScript = `
       return result: 42
     end#answer
 
-    @testAnswer = () -->
-      :result Integer = #answer()
-      return :result
-    end@testAnswer
-
     #double = (
       n Integer
     ) -->
       return result: (n * 2)
     end#double
-
-    @testDouble = () -->
-      :result Integer = #double(7)
-      return :result
-    end@testDouble
 `;
 
 // ── Forward references ────────────────────────────────────────────────────────
@@ -191,8 +166,8 @@ describe('private functions — forward references', () => {
 
   it('#fn calls another #fn defined after it', async () => {
     await expectBehavior(laterScript,
-      { input: { id: '2', op: 'testChained', from: 'c' } },
-      { output: { id: '2', 'ty': [{ result: 'Integer' }], re: [{ result: 7 }], to: 'c' } },
+      { input: { id: '2', test: { op: '#step1' }, from: 't' } },
+      { output: { id: '2', 'ty': [{ result: 'Integer' }], re: [{ result: 7 }], to: 't' } },
     );
   });
 });
@@ -201,15 +176,15 @@ describe('private functions — forward references', () => {
 describe('private functions — lineal forms', () => {
   it('#fn\\n=\\nbody. (parameterless lineal)', async () => {
     await expectBehavior(laterScript,
-      { input: { id: '1', op: 'testAnswer', from: 'c' } },
-      { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 42 }], to: 'c' } },
+      { input: { id: '1', test: { op: '#answer' }, from: 't' } },
+      { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 42 }], to: 't' } },
     );
   });
 
   it('#fn\\n=\\nparams\\n=\\nbody. (lineal with params)', async () => {
     await expectBehavior(laterScript,
-      { input: { id: '1', op: 'testDouble', from: 'c' } },
-      { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 14 }], to: 'c' } },
+      { input: { id: '1', test: { op: [[7], '#double'], ty: [['Integer']] }, from: 't' } },
+      { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 14 }], to: 't' } },
     );
   });
 

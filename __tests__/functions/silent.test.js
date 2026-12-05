@@ -54,10 +54,6 @@ describe('silent functions — runtime', () => {
       last <- msg
     end@store
 
-    @check = () -->
-      return last: last
-    end@check
-
     \ a protected silent function that writes, launched by its name
 
     bumps *Integer = 0
@@ -66,7 +62,6 @@ describe('silent functions — runtime', () => {
       bump...
       bump()...
     }
-    @bumps = () -> bumps
 
     \ lambdas: four syntactic forms
 
@@ -137,8 +132,8 @@ describe('silent functions — runtime', () => {
   it('a protected silent function that writes runs when launched', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'bumpTwice.', from: 'c' } },
-      { input: { id: '2', op: 'bumps', from: 'c' } },
-      { output: { id: '2', ty: ['Integer'], re: [2], to: 'c' } },
+      { input: { id: '2', test: { get: '~bumps' }, from: 't' } },
+      { output: { id: '2', ty: ['Integer'], re: [2], to: 't' } },
     );
   });
 
@@ -170,8 +165,8 @@ describe('silent functions — runtime', () => {
   it('stateful silent functions + lambdas — dot on same line — store is silent, state persists', async () => {
     await expectBehavior(script,
       { input: { id: 's1', op: [[{ msg: 'hello' }], 'store.'], 'ty': [[{ msg: 'Text' }]], from: 'c' } },
-      { input: { id: 'c1', op: 'check', from: 'c' } },
-      { output: expect.objectContaining({ id: 'c1', re: [{ last: 'hello' }], to: 'c' }) },
+      { input: { id: 'c1', test: { get: '~last' }, from: 't' } },
+      { output: { id: 'c1', ty: ['Text'], re: ['hello'], to: 't' } },
     );
   });
 

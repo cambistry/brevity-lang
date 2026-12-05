@@ -50,10 +50,6 @@ const script = `
     return xs, modified
   }
   @watch. = { sub columns, (xs List[Text]) -> { last <- List.join(xs, ",") } }
-  @last = {
-    t Text = last
-    return t
-  }
 `;
 const remotes = [{ path: 'File', service: FILE }];
 
@@ -203,8 +199,8 @@ describe('a File of a type', () => {
         { output: { id: '2', op: '$sub', to: 'File:1:read', from: ':watch.' } },
         { input: { id: '2', re: ['a\nb', 'v1'], ty: ['Text', 'Text'] } },
         { input: { id: '2', re: ['p\nq', 'v2'], ty: ['Text', 'Text'] } },
-        { input: { id: 'b', op: 'last', from: 'c' } },
-        { output: { id: 'b', re: ['p,q'], ty: ['Text'], to: 'c' } },
+        { input: { id: 'b', test: { get: '~last' }, from: 't' } },
+        { output: { id: 'b', re: ['p,q'], ty: ['Text'], to: 't' } },
       ],
     });
   });

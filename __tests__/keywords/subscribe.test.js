@@ -35,13 +35,11 @@ const subscriber = `
 
   @doSubscribe. = { sub c.val, (v) -> { last <- v } }
   @setVal. = (n: Integer) -> { c.val <- n }
-  @readLast = () -> :last as Integer
 
   @delimited. = { sub(c.val, (v) -> { a <- v }) }
   @trailing. = { sub(c.val) (v) -> { b <- v } }
   @headerless. = { sub c.val, () -> { pings <- pings + 1 } }
   @byReference. = { sub c.val, &keep. }
-  @read = () -> a: a, b: b, pings: pings, viaRef: viaRef
 
   @subRemote. = { sub Remote.val, (v) -> { last <- v } }
 
@@ -143,14 +141,14 @@ describe('subscribe — independence from get', () => {
 
 describe('subscribe — call-site syntax', () => {
   // Module-level `c = C()` keeps the child actor alive across calls. Tests
-  // drive the actor with external messages (subscribe, set, read) so the
+  // drive the actor with external messages (subscribe, set, test.get) so the
   // event loop processes pending notifications between invocations.
 
   it('handler captures initial value after subscribe', async () => {
     await expectBehavior(subscriber,
       { input: { id: '1', op: 'doSubscribe.', from: 'caller' } },
-      { input: { id: '2', op: 'readLast', from: 'caller' } },
-      { output: { id: '2', 'ty': [{ last: 'Integer' }], re: [{ last: 0 }], to: 'caller' } },
+      { input: { id: '2', test: { get: '~last' }, from: 't' } },
+      { output: { id: '2', ty: ['Integer'], re: [0], to: 't' } },
     );
   });
 
@@ -158,8 +156,8 @@ describe('subscribe — call-site syntax', () => {
     await expectBehavior(subscriber,
       { input: { id: '1', op: 'doSubscribe.', from: 'caller' } },
       { input: { id: '2', op: [[{ n: 42 }], 'setVal.'], 'ty': [[{ n: 'Integer' }]], from: 'caller' } },
-      { input: { id: '3', op: 'readLast', from: 'caller' } },
-      { output: { id: '3', 'ty': [{ last: 'Integer' }], re: [{ last: 42 }], to: 'caller' } },
+      { input: { id: '3', test: { get: '~last' }, from: 't' } },
+      { output: { id: '3', ty: ['Integer'], re: [42], to: 't' } },
     );
   });
 
@@ -169,8 +167,8 @@ describe('subscribe — call-site syntax', () => {
       { input: { id: '2', op: [[{ n: 5 }], 'setVal.'], 'ty': [[{ n: 'Integer' }]], from: 'caller' } },
       { input: { id: '3', op: [[{ n: 10 }], 'setVal.'], 'ty': [[{ n: 'Integer' }]], from: 'caller' } },
       { input: { id: '4', op: [[{ n: 99 }], 'setVal.'], 'ty': [[{ n: 'Integer' }]], from: 'caller' } },
-      { input: { id: '5', op: 'readLast', from: 'caller' } },
-      { output: { id: '5', 'ty': [{ last: 'Integer' }], re: [{ last: 99 }], to: 'caller' } },
+      { input: { id: '5', test: { get: '~last' }, from: 't' } },
+      { output: { id: '5', ty: ['Integer'], re: [99], to: 't' } },
     );
   });
 });
@@ -186,8 +184,14 @@ describe('sub — its forms', () => {
       { input: { id: '3', op: 'headerless.', from: 'caller' } },
       { input: { id: '4', op: 'byReference.', from: 'caller' } },
       { input: { id: '5', op: [[{ n: 7 }], 'setVal.'], 'ty': [[{ n: 'Integer' }]], from: 'caller' } },
-      { input: { id: '6', op: 'read', from: 'caller' } },
-      { output: { id: '6', 'ty': [{ a: 'Integer', b: 'Integer', pings: 'Integer', viaRef: 'Integer' }], re: [{ a: 7, b: 7, pings: 2, viaRef: 7 }], to: 'caller' } },
+      { input: { id: '6', test: { get: '~a' }, from: 't' } },
+      { output: { id: '6', ty: ['Integer'], re: [7], to: 't' } },
+      { input: { id: '7', test: { get: '~b' }, from: 't' } },
+      { output: { id: '7', ty: ['Integer'], re: [7], to: 't' } },
+      { input: { id: '8', test: { get: '~pings' }, from: 't' } },
+      { output: { id: '8', ty: ['Integer'], re: [2], to: 't' } },
+      { input: { id: '9', test: { get: '~viaRef' }, from: 't' } },
+      { output: { id: '9', ty: ['Integer'], re: [7], to: 't' } },
     );
   });
 });
@@ -261,8 +265,8 @@ describe('subscribe — remote (unit test with stubbed publisher)', () => {
         { input: { id: '1', op: 'subRemote.', from: 'caller' } },
         { output: expect.objectContaining({ id: '1', op: '$sub', to: 'Remote:val' }) },
         { input: { id: '1', re: [7], ty: ['Integer'] } },
-        { input: { id: '2', op: 'readLast', from: 'caller' } },
-        { output: { id: '2', 'ty': [{ last: 'Integer' }], re: [{ last: 7 }], to: 'caller' } },
+        { input: { id: '2', test: { get: '~last' }, from: 't' } },
+        { output: { id: '2', ty: ['Integer'], re: [7], to: 't' } },
       ],
     });
   });
@@ -276,8 +280,8 @@ describe('subscribe — remote (unit test with stubbed publisher)', () => {
         { input: { id: '1', re: [5], ty: ['Integer'] } },
         { input: { id: '1', re: [10], ty: ['Integer'] } },
         { input: { id: '1', re: [42], ty: ['Integer'] } },
-        { input: { id: '2', op: 'readLast', from: 'caller' } },
-        { output: { id: '2', 'ty': [{ last: 'Integer' }], re: [{ last: 42 }], to: 'caller' } },
+        { input: { id: '2', test: { get: '~last' }, from: 't' } },
+        { output: { id: '2', ty: ['Integer'], re: [42], to: 't' } },
       ],
     });
   });
@@ -323,9 +327,9 @@ describe('subscribe — interop (two actors, manually shepherded)', () => {
     );
     await expectActorBehavior(sub,
       { input: { id: '1', 'ty': ['Integer'], re: [77], to: 'sub', from: 'pub' } },
-      // 3. Read: caller -> sub. sub replies with {last: 77} to caller.
-      { input: { id: '3', op: 'readLast', from: 'caller' } },
-      { output: { id: '3', 'ty': [{ last: 'Integer' }], re: [{ last: 77 }], to: 'caller' } },
+      // 3. Read: sub's last is 77.
+      { input: { id: '3', test: { get: '~last' }, from: 't' } },
+      { output: { id: '3', ty: ['Integer'], re: [77], to: 't' } },
     );
   });
 });

@@ -703,7 +703,6 @@ const script = String.raw`
     x = @seed()
     return x
   }
-  @block = { return e }
   @method = {
     c = CallC()
     v = c.get()
@@ -1001,8 +1000,8 @@ describe('an unannotated bind of a call', () => {
 
   it('takes an own function\'s, in a constructor block', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'block', from: 'c' } },
-      { output: { id: '1', re: [9], 'ty': ['Integer'], to: 'c' } },
+      { input: { id: '1', test: { get: '~e' }, from: 't' } },
+      { output: { id: '1', re: [9], 'ty': ['Integer'], to: 't' } },
     );
   });
 

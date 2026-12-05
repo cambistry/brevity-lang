@@ -11,7 +11,7 @@ Reads actor state:
 { "id": "1", "test": { "get": "count" }, "from": "t" }
 ```
 
-Reads a cell by its wire name (`~x`, `x`). Targets child actors with a run of wire names, space-delimited (`~b`, `~o ~inner`), in tested cases.
+Reads a cell by its wire name (`~x`, `x`). A child actor's cell is read with `target`, the run of wire names that reaches it, space-delimited: `{ "get": "~value", "target": "~o ~inner" }`.
 
 ## `test.set`
 

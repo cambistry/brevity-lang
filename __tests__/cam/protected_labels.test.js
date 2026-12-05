@@ -7,9 +7,6 @@ describe('protected labels — runtime', () => {
     label *Text = ""
     @pub *Integer = 0
 
-    @read = () -> val
-    @readLabel = () -> label
-
     \ $set to a token that isn't a cell
 
     @read2 = () -> @pub
@@ -32,18 +29,18 @@ describe('protected labels — runtime', () => {
   it('a protected cell is set by $set to . ~name — from inside', async () => {
     await expectBehavior(script,
       { input: { id: '1', test: { op: [[5], '$set'], ty: [['Integer']], to: ':~val' }, from: 't' } },
-      { input: { id: '2', op: 'read', from: 'c' } },
-      { output: { id: '2', re: [5], ty: ['Integer'], to: 'c' } },
+      { input: { id: '2', test: { get: '~val' }, from: 't' } },
+      { output: { id: '2', re: [5], ty: ['Integer'], to: 't' } },
     );
   });
 
   it('a protected cell is set by $set to . ~name — each cell by its own label', async () => {
     await expectBehavior(script,
       { input: { id: '1', test: { op: [['hi'], '$set'], ty: [['Text']], to: ':~label' }, from: 't' } },
-      { input: { id: '2', op: 'readLabel', from: 'c' } },
-      { output: { id: '2', re: ['hi'], ty: ['Text'], to: 'c' } },
-      { input: { id: '3', op: 'read', from: 'c' } },
-      { output: { id: '3', re: [0], ty: ['Integer'], to: 'c' } },
+      { input: { id: '2', test: { get: '~label' }, from: 't' } },
+      { output: { id: '2', re: ['hi'], ty: ['Text'], to: 't' } },
+      { input: { id: '3', test: { get: '~val' }, from: 't' } },
+      { output: { id: '3', re: [0], ty: ['Integer'], to: 't' } },
     );
   });
 
@@ -51,8 +48,8 @@ describe('protected labels — runtime', () => {
     await expectBehavior(script,
       { input: { id: '1', op: [[7], '$set'], ty: [['Integer']], to: ':~val', from: 'c' } },
       { output: { id: '1', ex: { $set: 'unhandled' }, to: 'c', from: ':~val' } },
-      { input: { id: '2', op: 'read', from: 'c' } },
-      { output: { id: '2', re: [0], ty: ['Integer'], to: 'c' } },
+      { input: { id: '2', test: { get: '~val' }, from: 't' } },
+      { output: { id: '2', re: [0], ty: ['Integer'], to: 't' } },
     );
   });
 
@@ -60,8 +57,8 @@ describe('protected labels — runtime', () => {
     await expectBehavior(script,
       { input: { id: '1', test: { op: [[5], '$set'], ty: [['Integer']], to: ':val' }, from: 't' } },
       { output: { id: '1', ex: { $set: 'unhandled' }, to: 't' } },
-      { input: { id: '2', op: 'read', from: 'c' } },
-      { output: { id: '2', re: [0], ty: ['Integer'], to: 'c' } },
+      { input: { id: '2', test: { get: '~val' }, from: 't' } },
+      { output: { id: '2', re: [0], ty: ['Integer'], to: 't' } },
     );
   });
 
@@ -107,11 +104,9 @@ describe('a function named after an intrinsic', () => {
   it('a private #set is allowed', async () => {
     await expectBehavior(`
       #set = (n Integer) -> n + 1
-
-      @go = () -> #set(2)
     `,
-      { input: { id: '1', op: 'go', from: 'c' } },
-      { output: expect.objectContaining({ id: '1', re: [3], to: 'c' }) },
+      { input: { id: '1', test: { op: [[2], '#set'], ty: [['Integer']] }, from: 't' } },
+      { output: { id: '1', re: [3], ty: ['Integer'], to: 't' } },
     );
   });
 

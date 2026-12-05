@@ -496,8 +496,6 @@ const closures = `
       return x
     }
   }
-
-  @total = { return total }
 `;
 
 describe('class scope — closures in a class reach the actors it\'s declared in', () => {
@@ -552,8 +550,8 @@ describe('class scope — closures in a class reach the actors it\'s declared in
       { output: { id: '1', re: ['#<:W:1>'], ty: [':W'], to: 'c', from: ':W' } },
       { input: { id: '2', op: 'write!', to: ':W:1', from: 'c' } },
       { output: { id: '2', re: ['#<:W:1>'], ty: [':W'], to: 'c', from: ':W:1' } },
-      { input: { id: '3', op: 'total', from: 'c' } },
-      { output: { id: '3', re: [8], ty: ['Integer'], to: 'c' } },
+      { input: { id: '3', test: { get: '~total' }, from: 't' } },
+      { output: { id: '3', re: [8], ty: ['Integer'], to: 't' } },
     );
   });
 

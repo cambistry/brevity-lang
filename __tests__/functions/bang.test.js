@@ -167,7 +167,6 @@ describe('! functions — runtime', () => {
       @write("x")...
       return 1
     }
-    @read = { return @log }
 
     \ ! function — return paths
     type Flag(untracked: Boolean)
@@ -425,8 +424,8 @@ describe('! functions — runtime', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'get', from: 'c' } },
       { output: { id: '1', re: [1], 'ty': ['Integer'], to: 'c' } },
-      { input: { id: '2', op: 'read', from: 'c' } },
-      { output: { id: '2', re: ['x'], 'ty': ['Text'], to: 'c' } },
+      { input: { id: '2', test: { get: 'log' }, from: 't' } },
+      { output: { id: '2', re: ['x'], 'ty': ['Text'], to: 't' } },
     );
   });
 
@@ -443,8 +442,8 @@ describe('! functions — runtime', () => {
       { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
       { input: { id: '2', op: [[2], 'inc!'], 'ty': [['Integer']], from: 'c' } },
       { output: { id: '2', re: ['#<:>'], ty: ['*'], to: 'c' } },
-      { input: { id: '3', op: 'total', from: 'c' } },
-      { output: { id: '3', re: [7], 'ty': ['Integer'], to: 'c' } },
+      { input: { id: '3', test: { get: '~acc' }, from: 't' } },
+      { output: { id: '3', re: [7], 'ty': ['Integer'], to: 't' } },
     );
   });
 
@@ -468,8 +467,8 @@ describe('! functions — runtime', () => {
     await expectBehavior(script,
       { input: { id: '1', op: [[0], 'guarded!'], 'ty': [['Integer']], from: 'c' } },
       { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
-      { input: { id: '2', op: 'total', from: 'c' } },
-      { output: { id: '2', re: [0], 'ty': ['Integer'], to: 'c' } },
+      { input: { id: '2', test: { get: '~acc' }, from: 't' } },
+      { output: { id: '2', re: [0], 'ty': ['Integer'], to: 't' } },
     );
   });
 
@@ -477,8 +476,8 @@ describe('! functions — runtime', () => {
     await expectBehavior(script,
       { input: { id: '1', op: [[true], 'every!'], 'ty': [['Boolean']], from: 'c' } },
       { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
-      { input: { id: '2', op: 'total', from: 'c' } },
-      { output: { id: '2', re: [1], 'ty': ['Integer'], to: 'c' } },
+      { input: { id: '2', test: { get: '~acc' }, from: 't' } },
+      { output: { id: '2', re: [1], 'ty': ['Integer'], to: 't' } },
     );
   });
 
@@ -495,8 +494,8 @@ describe('! functions — runtime', () => {
     await expectBehavior(script,
       { input: { id: '1', op: [[true], 'tailIf!'], 'ty': [['Boolean']], from: 'c' } },
       { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
-      { input: { id: '2', op: 'total', from: 'c' } },
-      { output: { id: '2', re: [3], 'ty': ['Integer'], to: 'c' } },
+      { input: { id: '2', test: { get: '~acc' }, from: 't' } },
+      { output: { id: '2', re: [3], 'ty': ['Integer'], to: 't' } },
     );
   });
 
@@ -504,8 +503,8 @@ describe('! functions — runtime', () => {
     await expectBehavior(script,
       { input: { id: '1', op: [[false], 'tailIf!'], 'ty': [['Boolean']], from: 'c' } },
       { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
-      { input: { id: '2', op: 'total', from: 'c' } },
-      { output: { id: '2', re: [0], 'ty': ['Integer'], to: 'c' } },
+      { input: { id: '2', test: { get: '~acc' }, from: 't' } },
+      { output: { id: '2', re: [0], 'ty': ['Integer'], to: 't' } },
     );
   });
 
@@ -513,8 +512,8 @@ describe('! functions — runtime', () => {
     await expectBehavior(script,
       { input: { id: '1', op: [[c], 'branches!'], 'ty': [['Integer']], from: 'c' } },
       { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
-      { input: { id: '2', op: 'total', from: 'c' } },
-      { output: { id: '2', re: [expected], 'ty': ['Integer'], to: 'c' } },
+      { input: { id: '2', test: { get: '~acc' }, from: 't' } },
+      { output: { id: '2', re: [expected], 'ty': ['Integer'], to: 't' } },
     );
   });
 
@@ -522,8 +521,8 @@ describe('! functions — runtime', () => {
     await expectBehavior(script,
       { input: { id: '1', op: [[2], 'arrow!'], 'ty': [['Integer']], from: 'c' } },
       { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
-      { input: { id: '2', op: 'total', from: 'c' } },
-      { output: { id: '2', re: [2], 'ty': ['Integer'], to: 'c' } },
+      { input: { id: '2', test: { get: '~acc' }, from: 't' } },
+      { output: { id: '2', re: [2], 'ty': ['Integer'], to: 't' } },
     );
   });
 
@@ -538,8 +537,8 @@ describe('! functions — runtime', () => {
     await expectBehavior(script,
       { input: { id: '1', op: [[true], 'valueBranch!'], 'ty': [['Boolean']], from: 'c' } },
       { output: { id: '1', re: [1], 'ty': ['Integer'], to: 'c' } },
-      { input: { id: '2', op: 'total', from: 'c' } },
-      { output: { id: '2', re: [1], 'ty': ['Integer'], to: 'c' } },
+      { input: { id: '2', test: { get: '~acc' }, from: 't' } },
+      { output: { id: '2', re: [1], 'ty': ['Integer'], to: 't' } },
     );
   });
 
@@ -713,8 +712,8 @@ describe('! functions — runtime', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'chainTail!', from: 'c' } },
       { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
-      { input: { id: '2', op: 'total', from: 'c' } },
-      { output: { id: '2', re: [3], 'ty': ['Integer'], to: 'c' } },
+      { input: { id: '2', test: { get: '~acc' }, from: 't' } },
+      { output: { id: '2', re: [3], 'ty': ['Integer'], to: 't' } },
     );
   });
 

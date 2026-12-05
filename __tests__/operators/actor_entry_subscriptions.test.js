@@ -63,14 +63,13 @@ describe('an actor\'s entry, subscribed to by the actor that made it', () => {
     last *Text = ""
     @watch. = (k Text) -> { sub c[k], (v Text) -> { last <- v } }
     @put! = (k Text, v Text) -> { c[k] <- v }
-    @last = () -> :last as Text
   `;
 
   it('the entry now', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: [['k'], 'watch.'], ty: [['Text']], from: 'c' } },
-      { input: { id: '2', op: 'last', from: 'c' } },
-      { output: { id: '2', re: [{ last: 'k:0' }], ty: [{ last: 'Text' }], to: 'c' } },
+      { input: { id: '2', test: { get: '~last' }, from: 't' } },
+      { output: { id: '2', ty: ['Text'], re: ['k:0'], to: 't' } },
     );
   });
 
@@ -79,12 +78,12 @@ describe('an actor\'s entry, subscribed to by the actor that made it', () => {
       { input: { id: '1', op: [['k'], 'watch.'], ty: [['Text']], from: 'c' } },
       { input: { id: '2', op: [['k', 'v'], 'put!'], ty: [['Text', 'Text']], from: 'c' } },
       { output: { id: '2', re: ['#<:>'], ty: ['*'], to: 'c' } },
-      { input: { id: '3', op: 'last', from: 'c' } },
-      { output: { id: '3', re: [{ last: 'k:1' }], ty: [{ last: 'Text' }], to: 'c' } },
+      { input: { id: '3', test: { get: '~last' }, from: 't' } },
+      { output: { id: '3', ty: ['Text'], re: ['k:1'], to: 't' } },
       { input: { id: '4', op: [['j', 'w'], 'put!'], ty: [['Text', 'Text']], from: 'c' } },
       { output: { id: '4', re: ['#<:>'], ty: ['*'], to: 'c' } },
-      { input: { id: '5', op: 'last', from: 'c' } },
-      { output: { id: '5', re: [{ last: 'k:1' }], ty: [{ last: 'Text' }], to: 'c' } },
+      { input: { id: '5', test: { get: '~last' }, from: 't' } },
+      { output: { id: '5', ty: ['Text'], re: ['k:1'], to: 't' } },
     );
   });
 });

@@ -29,10 +29,6 @@ const script = `
     a <- 1;
   end#bump
 
-  @refDecl = () -->
-    return p: p, q: q
-  end@refDecl
-
   @mixedNewlines! = () -->
     a <- 5
     b <- 10; return a: a, b: b
@@ -89,8 +85,10 @@ describe('semicolon — params', () => {
 describe('semicolon — ref declaration', () => {
   it('ref state vars separated by semicolons', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'refDecl', from: 'c' } },
-      { output: expect.objectContaining({ id: '1', re: [{ p: 1, q: 2 }], to: 'c' }) },
+      { input: { id: '1', test: { get: '~p' }, from: 't' } },
+      { output: { id: '1', ty: ['Integer'], re: [1], to: 't' } },
+      { input: { id: '2', test: { get: '~q' }, from: 't' } },
+      { output: { id: '2', ty: ['Integer'], re: [2], to: 't' } },
     );
   });
 });

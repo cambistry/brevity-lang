@@ -81,10 +81,6 @@ describe('as in a type construction\'s arg', () => {
   const script = `
     type Ticket(status: Text, n: Integer)
     bump = (t Ticket, k Decimal) -> Ticket(status: t.status, n: k as Integer)
-    @whole = {
-      x Ticket = bump(Ticket(status: "a", n: 1), 7.0)
-      return x
-    }
     @fraction = {
       x Ticket = bump(Ticket(status: "a", n: 1), 2.5)
       return x
@@ -93,8 +89,8 @@ describe('as in a type construction\'s arg', () => {
 
   it('renders the value as the field\'s type', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'whole', from: 'c' } },
-      { output: { id: '1', re: [[{ status: 'a', n: 7 }]], ty: [':Ticket'], to: 'c' } },
+      { input: { id: '1', test: { op: [[[{ status: 'a', n: 1 }], 7.0], '~bump'], ty: [[':Ticket', 'Decimal']] }, from: 't' } },
+      { output: { id: '1', re: [[{ status: 'a', n: 7 }]], ty: [':Ticket'], to: 't' } },
     );
   });
 

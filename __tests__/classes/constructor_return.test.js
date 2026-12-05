@@ -68,15 +68,14 @@ describe('return in a file constructor block', () => {
     m *Integer = 0
     if (factor < 0) return
     m <- factor
-    @m = () -> m
     as Integer = () -> factor * 3
   `;
 
   it('runs to the end with no return taken; a projection reads the param', async () => {
     const actor = await createActor(script, { constructorArgs: { factor: 10 } });
     await expectActorBehavior(actor,
-      { input: { id: '1', op: 'm', from: 'c' } },
-      { output: { id: '1', re: [10], ty: ['Integer'], to: 'c' } },
+      { input: { id: '1', test: { get: '~m' }, from: 't' } },
+      { output: { id: '1', re: [10], ty: ['Integer'], to: 't' } },
       { input: { id: '2', op: ['Integer', '$as'], from: 'c' } },
       { output: { id: '2', re: [30], ty: ['Integer'], to: 'c' } },
     );
@@ -85,8 +84,8 @@ describe('return in a file constructor block', () => {
   it('a bare return ends construction', async () => {
     const actor = await createActor(script, { constructorArgs: { factor: -1 } });
     await expectActorBehavior(actor,
-      { input: { id: '1', op: 'm', from: 'c' } },
-      { output: { id: '1', re: [0], ty: ['Integer'], to: 'c' } },
+      { input: { id: '1', test: { get: '~m' }, from: 't' } },
+      { output: { id: '1', re: [0], ty: ['Integer'], to: 't' } },
     );
   });
 });

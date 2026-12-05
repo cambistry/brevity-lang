@@ -346,10 +346,6 @@ describe('calling a function value', () => {
       return r: g(1)
     }
 
-    @calls = {
-      return r: calls
-    }
-
     @twoValues = {
       f = (x Integer) -> { return x, x }
       g = &f
@@ -514,8 +510,8 @@ describe('calling a function value', () => {
     await expectBehavior(script,
       { input: { id: '27', op: 'oneCall!', from: 'c' } },
       { output: { id: '27', re: [{ r: 1 }], to: 'c' } },
-      { input: { id: '28', op: 'calls', from: 'c' } },
-      { output: { id: '28', 'ty': [{ r: 'Integer' }], re: [{ r: 1 }], to: 'c' } },
+      { input: { id: '28', test: { get: '~calls' }, from: 't' } },
+      { output: { id: '28', 'ty': ['Integer'], re: [1], to: 't' } },
     );
   });
 

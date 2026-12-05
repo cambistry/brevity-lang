@@ -28,30 +28,17 @@ describe('the update operator on a type', () => {
     d = *Doc("open|1")
     @bump! = { c <| by: 2, times: 3 }
     @bang! = { c.update!(by: 1, times: 1) }
-    @count = {
-      n Integer = c
-      return n
-    }
     @close! = { t <| status: "done" }
     @both! = { t <| n: 5, status: "shut" }
-    @ticket = {
-      s Text = t.status
-      k Integer = t.n
-      return s, k
-    }
     @meta! = { d.meta <| n: 7 }
-    @doc = {
-      x Text = d
-      return x
-    }
   `;
 
   it('<| calls the type\'s update, with what follows it as its args', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'bump!', from: 'c' } },
       { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
-      { input: { id: '2', op: 'count', from: 'c' } },
-      { output: { id: '2', re: [7], ty: ['Integer'], to: 'c' } },
+      { input: { id: '2', test: { get: '~c' }, from: 't' } },
+      { output: { id: '2', re: [[7]], ty: [':Count'], to: 't' } },
     );
   });
 
@@ -59,8 +46,8 @@ describe('the update operator on a type', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'bang!', from: 'c' } },
       { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
-      { input: { id: '2', op: 'count', from: 'c' } },
-      { output: { id: '2', re: [2], ty: ['Integer'], to: 'c' } },
+      { input: { id: '2', test: { get: '~c' }, from: 't' } },
+      { output: { id: '2', re: [[2]], ty: [':Count'], to: 't' } },
     );
   });
 
@@ -68,12 +55,12 @@ describe('the update operator on a type', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'close!', from: 'c' } },
       { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
-      { input: { id: '2', op: 'ticket', from: 'c' } },
-      { output: { id: '2', re: ['done', 1], ty: ['Text', 'Integer'], to: 'c' } },
+      { input: { id: '2', test: { get: '~t' }, from: 't' } },
+      { output: { id: '2', re: [[{ status: 'done', n: 1 }]], ty: [':Ticket'], to: 't' } },
       { input: { id: '3', op: 'both!', from: 'c' } },
       { output: { id: '3', re: ['#<:>'], ty: ['*'], to: 'c' } },
-      { input: { id: '4', op: 'ticket', from: 'c' } },
-      { output: { id: '4', re: ['shut', 5], ty: ['Text', 'Integer'], to: 'c' } },
+      { input: { id: '4', test: { get: '~t' }, from: 't' } },
+      { output: { id: '4', re: [[{ status: 'shut', n: 5 }]], ty: [':Ticket'], to: 't' } },
     );
   });
 
@@ -81,8 +68,8 @@ describe('the update operator on a type', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'meta!', from: 'c' } },
       { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
-      { input: { id: '2', op: 'doc', from: 'c' } },
-      { output: { id: '2', re: ['open|7'], ty: ['Text'], to: 'c' } },
+      { input: { id: '2', test: { get: '~d' }, from: 't' } },
+      { output: { id: '2', re: [['open|7']], ty: [':Doc'], to: 't' } },
     );
   });
 });
@@ -104,23 +91,14 @@ describe('a free update', () => {
       return a, b, q.tag
     }
     @one! = { ls <| "z" }
-    @p = {
-      (a, b) = p
-      return a, b, p.tag
-    }
-    @ls = {
-      t Text = ls
-      return t
-    }
   `;
-  const P_TY = ['Integer', 'Integer', 'Text'];
 
   it('a positional field by place; the rest kept', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'first!', from: 'c' } },
       { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
-      { input: { id: '2', op: 'p', from: 'c' } },
-      { output: { id: '2', re: [9, 2, 'a'], ty: P_TY, to: 'c' } },
+      { input: { id: '2', test: { get: '~p' }, from: 't' } },
+      { output: { id: '2', re: [[9, 2, { tag: 'a' }]], ty: [':P'], to: 't' } },
     );
   });
 
@@ -128,8 +106,8 @@ describe('a free update', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'second!', from: 'c' } },
       { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
-      { input: { id: '2', op: 'p', from: 'c' } },
-      { output: { id: '2', re: [1, 8, 'a'], ty: P_TY, to: 'c' } },
+      { input: { id: '2', test: { get: '~p' }, from: 't' } },
+      { output: { id: '2', re: [[1, 8, { tag: 'a' }]], ty: [':P'], to: 't' } },
     );
   });
 
@@ -137,8 +115,8 @@ describe('a free update', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'mixed!', from: 'c' } },
       { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
-      { input: { id: '2', op: 'p', from: 'c' } },
-      { output: { id: '2', re: [7, 2, 'b'], ty: P_TY, to: 'c' } },
+      { input: { id: '2', test: { get: '~p' }, from: 't' } },
+      { output: { id: '2', re: [[7, 2, { tag: 'b' }]], ty: [':P'], to: 't' } },
     );
   });
 
@@ -146,8 +124,8 @@ describe('a free update', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'paren!', from: 'c' } },
       { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
-      { input: { id: '2', op: 'p', from: 'c' } },
-      { output: { id: '2', re: [5, 6, 'c'], ty: P_TY, to: 'c' } },
+      { input: { id: '2', test: { get: '~p' }, from: 't' } },
+      { output: { id: '2', re: [[5, 6, { tag: 'c' }]], ty: [':P'], to: 't' } },
     );
   });
 
@@ -155,15 +133,15 @@ describe('a free update', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'bang!', from: 'c' } },
       { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
-      { input: { id: '2', op: 'p', from: 'c' } },
-      { output: { id: '2', re: [1, 4, 'a'], ty: P_TY, to: 'c' } },
+      { input: { id: '2', test: { get: '~p' }, from: 't' } },
+      { output: { id: '2', re: [[1, 4, { tag: 'a' }]], ty: [':P'], to: 't' } },
     );
   });
 
   it('T.update gives the new value, and writes nothing', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'pure', from: 'c' } },
-      { output: { id: '1', re: [1, 3, 'x'], ty: P_TY, to: 'c' } },
+      { output: { id: '1', re: [1, 3, 'x'], ty: ['Integer', 'Integer', 'Text'], to: 'c' } },
     );
   });
 
@@ -171,8 +149,8 @@ describe('a free update', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'one!', from: 'c' } },
       { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
-      { input: { id: '2', op: 'ls', from: 'c' } },
-      { output: { id: '2', re: ['z'], ty: ['Text'], to: 'c' } },
+      { input: { id: '2', test: { get: '~ls' }, from: 't' } },
+      { output: { id: '2', re: [['z']], ty: [':Lines'], to: 't' } },
     );
   });
 });

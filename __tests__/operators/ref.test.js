@@ -201,7 +201,6 @@ describe('ref — runtime', () => {
     \ ref — bare and @ namespaces are independent
     val8 *Integer = 11
     @val8 *Integer = 22
-    @both = () -> p: val8, q: @val8
     @bumpBare. = { val8 <- val8 + 100 }
 
     \ ref — bare idents starting with __ are usable
@@ -404,24 +403,30 @@ describe('ref — runtime', () => {
 
   it('ref — bare and @ namespaces are independent — bare val and @val coexist with independent values', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'both', from: 'c' } },
-      { output: { id: '1', 'ty': [{ p: 'Integer', q: 'Integer' }], re: [{ p: 11, q: 22 }], to: 'c' } },
+      { input: { id: '1', test: { get: '~val8' }, from: 't' } },
+      { output: { id: '1', ty: ['Integer'], re: [11], to: 't' } },
+      { input: { id: '2', test: { get: 'val8' }, from: 't' } },
+      { output: { id: '2', ty: ['Integer'], re: [22], to: 't' } },
     );
   });
 
   it('ref — bare and @ namespaces are independent — mutating bare val does not change @val', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'bumpBare.', from: 'c' } },
-      { input: { id: '2', op: 'both', from: 'c' } },
-      { output: { id: '2', 'ty': [{ p: 'Integer', q: 'Integer' }], re: [{ p: 111, q: 22 }], to: 'c' } },
+      { input: { id: '2', test: { get: '~val8' }, from: 't' } },
+      { output: { id: '2', ty: ['Integer'], re: [111], to: 't' } },
+      { input: { id: '3', test: { get: 'val8' }, from: 't' } },
+      { output: { id: '3', ty: ['Integer'], re: [22], to: 't' } },
     );
   });
 
   it('ref — bare and @ namespaces are independent — mutating @val via set@val does not change bare val', async () => {
     await expectBehavior(script,
       { input: { op: [[99], '$set'], to: ':val8', 'ty': [['Integer']], from: 'c' } },
-      { input: { id: '2', op: 'both', from: 'c' } },
-      { output: { id: '2', 'ty': [{ p: 'Integer', q: 'Integer' }], re: [{ p: 11, q: 99 }], to: 'c' } },
+      { input: { id: '2', test: { get: '~val8' }, from: 't' } },
+      { output: { id: '2', ty: ['Integer'], re: [11], to: 't' } },
+      { input: { id: '3', test: { get: 'val8' }, from: 't' } },
+      { output: { id: '3', ty: ['Integer'], re: [99], to: 't' } },
     );
   });
 
