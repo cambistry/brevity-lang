@@ -1,5 +1,6 @@
 ---
 created: 2026-12-05
+commit: https://github.com/cambistry/brevity-lang/commit/46846574f5a1cebfe3cce233872294f3ba01399d
 ---
 # Fix: the bv board's lists model keeps an older list when two changes to it overlap
 
