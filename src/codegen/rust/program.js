@@ -225,7 +225,7 @@ import { lowerChains } from '../../chains.js';
 import { fileOuterNames, hasOuterReads, readableNames, propNames } from '../../outer_reads.js';
 import { withDeferredRuns } from '../../init_order.js';
 import { publicLabel, FILE_CLASS, replyTy } from '../../singleton_classes.js';
-import { genRustLocals, markExpectedTypes, genRustBlockBind, blockBindRun } from './statements.js';
+import { genRustLocals, markExpectedTypes, genRustBlockBind, blockBindRun, rustHoleSubscribe } from './statements.js';
 import { capturedRefs } from '../ref_captures.js';
 import { shakeFrom, rustStarts, rustIsComment } from '../shake.js';
 
@@ -737,6 +737,7 @@ ${sourceArms}
           // each write (inproc_cell_subs), and of the value it holds now.
           const subRegs = (childActor?._paramSubscriptions || []).flatMap(ps => {
             const argExpr = argForParam(childActor.initParams, s.value.args, ps.paramName);
+            if (argExpr?.type === 'closure_ref' && argExpr.subscribed) return [rustHoleSubscribe(argExpr.name, childName, ps.callbackName, 'actor')];
             if (!argExpr || (argExpr.type !== 'Identifier' && argExpr.type !== 'RefRead') || !G.ctx.stateVarNames?.has(argExpr.name)) return [];
             return [
               ` actor.inproc_cell_subs.entry(${JSON.stringify(wireLabel(argExpr.name))}.to_string()).or_insert_with(Vec::new).push((${JSON.stringify(childName)}.to_string(), _id, ${JSON.stringify(ps.callbackName)}.to_string()));`,
@@ -2112,6 +2113,16 @@ ${(allActors || []).filter(a => a.name && G.ctx.actorInfo?.has(a.name)).map(a =>
         self.state.get(&format!("{}_cell_subs_{}", class, sub.1)).and_then(|v| v.as_array())
             .and_then(|v| v.iter().find(|s| s.get("id").and_then(|v| v.as_str()) == Some(sub.2.as_str()) && s.get("from").and_then(|v| v.as_str()) == Some(sub.3.as_str())))
             .map(|s| (s.get("args").cloned().unwrap_or(Value::Null), s.get("ty").cloned().unwrap_or(Value::Null)))
+    }
+
+    // A live string's hole, evaluated: its value now (src/extract_passes.js).
+    #[allow(dead_code)]
+    fn bv_hole_value(&mut self, op: &str) -> Value {
+        match self.handle_op(op, &json!({ "op": op }), &Value::Null, "__parent", "") {
+            (Some(Value::Array(a)), _, _) => a.into_iter().next().unwrap_or(Value::Null),
+            (Some(v), _, _) => v,
+            _ => Value::Null,
+        }
     }
 
     // A subscription evaluated again, for its subscriber, and its value published. A

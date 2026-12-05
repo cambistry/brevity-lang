@@ -1,5 +1,5 @@
 import { withInstanceTypes } from './type_enc.js';
-import { LIVE_DECLARED } from './live_text.js';
+import { LIVE_DECLARED, liveJoin } from './live_text.js';
 import { settleDeclaredWriter } from './writer_body.js';
 import * as ASTNodes from './ast.js';
 import { declaredTypeNames } from './names.js';
@@ -347,6 +347,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   let stopAtLineEnd = 0;
   // How many actor bodies we're in: 1 is the file's own.
   let actorBodyDepth = 0;
+  // The names bound to live strings at an actor's level (src/live_text.js).
+  const liveTextNames = new Set();
 
   const isFunctionType = t => t === 'Function' || (typeof t === 'string' && /[-=~]>/.test(t));
 
@@ -6036,10 +6038,12 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           const _isBareFnStart = _valueTok === 'IDENT' && bareParamsAhead();
           const _isFnStart = _valueTok === 'LBRACE' || _isParensFnStart || _isBareFnStart;
           if (!_isFnStart) {
-            const value = parseExpr();
+            // Text joined with a live string is live (src/live_text.js).
+            const value = liveJoin(parseExpr(), (n) => liveTextNames.has(n));
             // A live string bound to a name is its closure, as `name = { … }` is.
             if (value.type === 'Function' && value.liveText && !isTypeAttestation()) {
               functions.push(Object.assign(AST.functionDecl(op, [], value.body, { overloadMode: _identOverloadMode }), { liveText: true }));
+              liveTextNames.add(op);
               continue;
             }
             // A clause list bound to a name is that function (src/clause_lists.js).

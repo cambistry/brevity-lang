@@ -49,16 +49,23 @@ replayed on a write), which is why it isn't a lambda.
 - Written in an element's content or attribute, it is that hole.
 - Like a hole, it reads only its actor's state: a name local to where it's written is
   refused.
-- Anywhere else (a reply, an argument, a join with other text) it would be the hole's
-  address, a `&Text` value that each reader must dereference; that is refused until `&Text`
-  values are.
+- **Joined** with other text (`label + "!"`, `"a {{ n }}" + b`), the join is live: a hole of
+  the whole join. A named operand is read in it as `#{ }` reads, as Text.
+- **A class's `&Text` param** subscribes to one passed to it (written in place, by name, or
+  joined), as to a cell: the instance is kept with the hole's subscribers and told each replay
+  (js: the `{host, cell}` handle naming the hole; erlang: an `{inproc, …}` entry in the hole's
+  `cell_subs`, evaluated with `bv_hole_value_`; rust: `inproc_cell_subs` under the hole's op).
+- **A function whose whole body is a live string** replies its hole's address, tagged `&Text`
+  on the wire (as a granted cell's address is), so a caller can subscribe to it. In its own
+  actor a call of it is a read of the hole, as a name bound to one is. Its hole can't read a
+  param, so a function with params that replies one is refused.
+- Anywhere else (a function's `&` param, a value in a structure) it would be a `&Text` value
+  each reader must dereference, and is refused. A function's `&` param reads its address with
+  `$get`, which a hole doesn't answer.
 
 ## Open
 
 - A snapshot of a changing cell inside a live string: it needs the string's closure to
   capture the value read when the string was made.
-- `&Text` values: a live string replied by a function (decision 2), passed to a class's or a
-  function's `&Text` param, or joined with other text. A class's `&Text` param subscribing to
-  a hole's address works on js through the `{host, cell}` handle a cell uses; erlang and rust
-  subscribe a class to a cell in-process (`cell_subs`, `inproc_cell_subs`) and have no route to
-  a function's replays.
+- A function's `&Text` param taking live text: its reads are `$get`s to the address it holds,
+  and a hole would answer one with its value, as it answers a `$sub`'s first reply.

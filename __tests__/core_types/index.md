@@ -11,7 +11,8 @@ and built-in methods.
 - `List` construction, validation, methods, prepending, and empty-list behavior.
 - `Object` rest binding, destructuring, indexing, and literals.
 - Text interpolation and grapheme-aware text behavior.
-- Fenced text (`fenced_text.test.js`) and live text (`live_text.test.js`), below.
+- Fenced text (`fenced_text.test.js`) and live text (`live_text.test.js`,
+  `live_text_values.test.js`), below.
 - Type indexing and literal type inference.
 - A builtin namespace called by name (`Text.upper(…)`) answers only its own
   methods, unless the file binds that name itself (`namespace_methods.test.js`).
@@ -70,8 +71,14 @@ label = "Count: {{ n }}"
   to it. Bound to a name, a read of the name as `Text` reads it once.
 - It reads only its actor's state: a hole or a `#{ }` that reads a local is an error, and a
   `#{ }` may not read a cell that changes.
-- Declared `Text` or `*Text`, it is an error. Anywhere else it's written as a value (a reply, an
-  argument), it is an error.
+- Text joined with live text is live: `label + "!"`, `"a {{ n }}" + b`.
+- A class's `&Text` param subscribes to one passed to it, written in place or by name, as to a
+  cell (`live_text_values.test.js`).
+- A function whose whole body is a live string replies its hole's address, tagged `&Text`, which
+  a caller can subscribe to. In its actor, a call of it is a read of the hole. Its hole reads no
+  param, so it takes none.
+- Declared `Text` or `*Text`, it is an error. Anywhere else it's written as a value (a
+  function's `&` param, a value in a structure), it is an error.
 - `\{{` writes a literal `{{`; an unclosed `{{` is an error. A string in a hole is a string:
   `{{ "}}" }}` closes at its last `}}`.
 

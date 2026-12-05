@@ -107,24 +107,22 @@ describe('live text refuses', () => {
     `)).toThrow(/'label' is declared '\*Text'/);
   });
 
-  it('a place that reads it as a value', () => {
+  it('a function\'s param', () => {
     expect(() => compileSource(`
       n *Integer = 0
-      @f = () -> "n={{ n }}"
-    `)).toThrow(/is live text \('&Text'\): write it in an element's content or attribute/);
+      show = (t &Text) -> {
+        r Text = t
+        return r
+      }
+      @go = { return show("n={{ n }}") }
+    `)).toThrow(/is live text \('&Text'\): write it in an element's content or attribute, pass it to a class's '&Text' param/);
   });
 
-  it('a class\'s param', () => {
+  it('a reply of a function that takes params', () => {
     expect(() => compileSource(`
       n *Integer = 0
-      Watcher = *(t &Text) -> {
-        sub t, (v Text) -> { v }
-      }
-      @watch = {
-        w = Watcher("n={{ n }}")
-        return 1
-      }
-    `)).toThrow(/is live text \('&Text'\): write it in an element's content or attribute/);
+      @f = (k Integer) -> "n={{ n }}"
+    `)).toThrow(/'@f' replies a string with a '\{\{ \}\}' hole, which reads only its actor's state: it takes no params/);
   });
 
   it('a hole that reads a local', () => {

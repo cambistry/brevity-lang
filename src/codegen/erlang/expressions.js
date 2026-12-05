@@ -28,7 +28,7 @@ import {
 import { inferType } from '../../type_infer.js';
 import { parseDecimalLiteral } from '../decimal_utils.js';
 import { ERL_BLOB_METHODS, ERL_TEXT_METHODS, ERL_GRAPHEME_METHODS, ERL_LIST_METHODS, dispatchMethod } from './method_tables.js';
-import { genErlCatchStatement, genWhileStatement, erlFnReplay } from './statements.js';
+import { genErlCatchStatement, genWhileStatement, erlFnReplay, erlHoleSubscribe } from './statements.js';
 
 function erlSendVars(ctx) {
   const n = ctx.sendCounter++;
@@ -372,6 +372,14 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
     });
     return `<<${pieces.join(', ')}>>`;
   }
+  // A live string passed to a class's param it subscribes to: its value now, as a cell
+  // passed there is (the class is told each later one, erlHoleSubscribe).
+  if (expr.type === 'closure_ref' && expr.subscribed) return `bv_hole_value_(fun ${ctx.childStatePrefix ? `child_${ctx.childStatePrefix}_handle_op` : 'handle_op'}/5, ${erlOp(expr.name)})`;
+  // One replied as a value: its hole's address.
+  if (expr.type === 'closure_ref') {
+    const at = lambdaValue(expr.name, expr);
+    return ctx.inClass ? `{bv_hole, ${erlString(at.slice(3, -1))}}` : erlString(at);
+  }
   if (expr.type === 'DomConstructor') {
     // An XML element lowers to a `#new` CAM message: a structured Object payload
     // #{<<"children">> => [...], attrs...} sent to the tag's host service
@@ -658,6 +666,10 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
             for (const ps of paramSubs) {
               const argExpr = argForParam(childActor.initParams, expr.args, ps.paramName);
               if (!argExpr) continue;
+              if (argExpr.type === 'closure_ref' && argExpr.subscribed) {
+                subRegLines.push(...erlHoleSubscribe(ctx, argExpr.name, 'NewPid_', lc, ps.callbackName));
+                continue;
+              }
               if (argExpr.type !== 'Identifier' && argExpr.type !== 'RefRead') continue;
               const cellName = argExpr.name;
               if (!ctx.stateVarNames?.has(cellName)) continue;

@@ -22,7 +22,7 @@ import {
 import { isDynamicTy } from '../ty_tags.js';
 import { intLiteral, intFromValue, intToValue, intFromI64, intArithOp, intPow, intToUsize, valueArray } from './int_repr.js';
 import { decLiteral, decFromValue, decArithOp, decPow } from './dec_repr.js';
-import { genRustLiftedLambda, genRustLocals, genRustValueCatchExpr, genRustCatchBodyStmt, genRustWhileStatementLine, genRustWhileStatement, rustFnReplay } from './statements.js';
+import { genRustLiftedLambda, genRustLocals, genRustValueCatchExpr, genRustCatchBodyStmt, genRustWhileStatementLine, genRustWhileStatement, rustFnReplay, rustHoleSubscribe } from './statements.js';
 import { exitsOuterLabel } from '../label_exits.js';
 import { domNewTy } from '../dom_new_ty.js';
 import { RUST_BLOB_METHODS, RUST_TEXT_METHODS, RUST_GRAPHEME_METHODS, RUST_LIST_METHODS, dispatchMethod } from './method_tables.js';
@@ -383,6 +383,11 @@ function genRustExprBody(expr, typeEnv, eCtx) {
   // A request's from, bound by a function's second group (\`(x)(:from)\`): as it
   // arrived, or for a call within us (\`__self\`, \`__parent\`) the calling scope.
   if (expr.type === 'RequestFrom') return 'self.req_from.clone()';
+  // A live string passed to a class's param it subscribes to: its value now, as a cell
+  // passed there is (the class is told each later one, rustHoleSubscribe).
+  if (expr.type === 'closure_ref' && expr.subscribed) return `self.bv_hole_value(${JSON.stringify(wireLabel(expr.name))})`;
+  // One replied as a value: its hole's address.
+  if (expr.type === 'closure_ref' && !G.ctx.childStatePrefix) return `json!(${JSON.stringify(lambdaValue(expr.name, expr))})`;
   if (expr.type === 'DomConstructor') {
     // An XML element lowers to a `#new` CAM message: a structured Object payload
     // `{children: [...], ...attrs}` sent to the tag's host service address. Pure
@@ -776,6 +781,7 @@ function genRustExprBody(expr, typeEnv, eCtx) {
         for (const ps of paramSubs) {
           const argExpr = argForParam(childActor.initParams, expr.args, ps.paramName);
           if (!argExpr) continue;
+          if (argExpr.type === 'closure_ref' && argExpr.subscribed) { subRegLines.push(`            ${rustHoleSubscribe(argExpr.name, lc, ps.callbackName)}`); continue; }
           if (argExpr.type !== 'Identifier' && argExpr.type !== 'RefRead') continue;
           const cellName = argExpr.name;
           if (!G.ctx.stateVarNames?.has(cellName)) continue;

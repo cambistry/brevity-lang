@@ -12,7 +12,7 @@ import { isInterned, isInstance, ownNames } from './type_enc.js';
 import * as AST from './ast.js';
 import { capturedRefs } from './codegen/ref_captures.js';
 import { typeText } from './codegen/enc_names.js';
-import { LIVE_DECLARED } from './live_text.js';
+import { LIVE_DECLARED, liveJoin } from './live_text.js';
 
 function hasRefRead(node) {
   if (!node || typeof node !== 'object') return false;
@@ -88,8 +88,8 @@ function refuseTypedLiveStrings(actor) {
 function refuseStrayLiveStrings(node) {
   if (!node || typeof node !== 'object') return;
   if (Array.isArray(node)) { node.forEach(refuseStrayLiveStrings); return; }
-  if (node.type === 'closure_ref' && node.live) {
-    throw new Error(`A string with a '{{ }}' hole is live text ('&Text'): write it in an element's content or attribute, or bind it to a name to read it as 'Text'`);
+  if (node.type === 'closure_ref' && node.live && !node.subscribed && !node.replied) {
+    throw new Error(`A string with a '{{ }}' hole is live text ('&Text'): write it in an element's content or attribute, pass it to a class's '&Text' param, or bind it to a name to read it as 'Text'`);
   }
   if (node.type === 'DomConstructor') {
     refuseStrayLiveStrings((node.children || []).filter(c => c?.type !== 'closure_ref'));
@@ -97,6 +97,67 @@ function refuseStrayLiveStrings(node) {
     return;
   }
   for (const k of Object.keys(node)) if (k !== 'type') refuseStrayLiveStrings(node[k]);
+}
+
+// A function whose whole body replies a live string (\`@t = () -> "a {{ n }}"\`) replies the hole's
+// address, a live \`&Text\`: so a caller in another actor can subscribe to it. Here, a call of it
+// is a read of the hole, as a read of a name bound to one is. Its hole reads no param of it, so
+// it takes none.
+function liveReplies(actor, liveNames) {
+  const renames = new Map();
+  for (const fn of actor.functions || []) {
+    const body = Array.isArray(fn.body) ? fn.body : [];
+    const reply = body.length === 1 && body[0].type === 'Reply' ? body[0].fields?.filter(f => f.positional) : null;
+    const hole = reply?.length === 1 && body[0].fields.length === 1 && reply[0].expr?.type === 'closure_ref' && reply[0].expr.live ? reply[0].expr : null;
+    if (!hole) continue;
+    if ((fn.params || []).length) throw new Error(`'${fn.name}' replies a string with a '{{ }}' hole, which reads only its actor's state: it takes no params`);
+    hole.replied = true;
+    liveNames.add(fn.name);
+    renames.set(fn.name, hole.name);
+    renames.set(fn.name.replace(/^@/, ''), hole.name);
+  }
+  if (!renames.size) return;
+  const walk = (node) => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) { node.forEach(walk); return; }
+    for (const [k, v] of Object.entries(node)) {
+      if (k === 'type' || !v || typeof v !== 'object') continue;
+      if (v.type === 'FunctionCallExpr' && v.callee?.type === 'Identifier' && renames.has(v.callee.name) && !(v.args || []).length) node[k] = { type: 'Identifier', name: renames.get(v.callee.name) };
+      else walk(v);
+    }
+  };
+  walk([actor.functions, actor.constructorBody, actor.initBody, actor.asClauses]);
+}
+
+// A live string passed to a class's `&` (or `*`) param, written in place or by its name: the
+// class subscribes to its hole (\`subscribed\`), as to a cell passed there.
+function subscribedLiveArgs(node, ast, holes) {
+  if (!node || typeof node !== 'object') return;
+  if (Array.isArray(node)) { node.forEach(n => subscribedLiveArgs(n, ast, holes)); return; }
+  if (node.type === 'FunctionCallExpr' && node.callee?.type === 'Identifier') {
+    const cls = (ast.actors || []).find(a => a.name === node.callee.name);
+    const params = cls?.initParams || [];
+    const pos = params.filter(p => p.positional);
+    const holeOf = (a) => {
+      if (a?.type === 'closure_ref' && a.live) return a;
+      const name = a?.type === 'Identifier' ? a.name : a?.type === 'FunctionCallExpr' && a.callee?.type === 'Identifier' && !(a.args || []).length ? a.callee.name : null;
+      return holes.has(name) ? { type: 'closure_ref', name, live: true } : null;
+    };
+    const take = (a, p) => {
+      const hole = p && (p.readonly || p.ref) ? holeOf(a) : null;
+      if (hole) hole.subscribed = true;
+      return hole ?? a;
+    };
+    if (cls) {
+      let i = 0;
+      node.args = (node.args || []).map(a => {
+        if (a?.type !== 'NamedArgsBag') return take(a, pos[i++]);
+        for (const [k, v] of Object.entries(a.fields || {})) a.fields[k] = take(v, params.find(p => (p.key || p.name) === k));
+        return a;
+      });
+    }
+  }
+  for (const k of Object.keys(node)) if (k !== 'type') subscribedLiveArgs(node[k], ast, holes);
 }
 
 // Reads of the names `renames` keys, renamed, through nested functions that don't bind them.
@@ -166,9 +227,29 @@ export function synthesizeTemplateClosures(ast) {
     // A live string anywhere else is a hole of its own: an actor function `@N`, lifted as a
     // `{{ }}` of element content is, and, where it's written, its address (a `closure_ref`).
     // Like a hole, it reads only its actor's state.
-    const hoist = (node, locals) => {
+    // Text joined with live text is live (src/live_text.js): read once only where it's read
+    // as a declared `Text`.
+    const liveNames = new Set((actor.functions || []).filter(f => f.liveText).map(f => f.name));
+    const isLive = (name) => liveNames.has(name);
+    const hoist = (node, locals, join = true) => {
       if (!node || typeof node !== 'object') return node;
       if (Array.isArray(node)) { for (let i = 0; i < node.length; i++) node[i] = hoist(node[i], locals); return node; }
+      if (join && node.type === 'BinaryExpr') {
+        const joined = liveJoin(node, isLive);
+        if (joined !== node) return hoist(joined, locals);
+      }
+      // A live string bound at the actor's level is a hole already: its join is its string.
+      if (node.type === 'FunctionDecl' && node.liveText) {
+        for (const st of node.body || []) {
+          if (st.type === 'ImplicitReturn') st.expr = hoist(st.expr, locals, false);
+          for (const f of st.type === 'Reply' ? st.fields || [] : []) f.expr = hoist(f.expr, locals, false);
+        }
+        return node;
+      }
+      if (node.type === 'TypedAssign' && !(typeof node.typeName === 'string' && node.typeName.startsWith('&'))) {
+        node.value = hoist(node.value, locals, false);
+        return node;
+      }
       if (node.type === 'Function' && node.liveText) {
         const str = node.body[0].expr;
         const local = firstNameIn(str, locals);
@@ -183,6 +264,7 @@ export function synthesizeTemplateClosures(ast) {
           liveText: true,
         });
         closures.add(name);
+        liveNames.add(name);
         return { type: 'closure_ref', name, live: true };
       }
       if (node.type === 'Function' || node.type === 'FunctionDecl') {
@@ -190,7 +272,10 @@ export function synthesizeTemplateClosures(ast) {
         // actor's level is: a read of the name is a read of the hole.
         const bound = new Map();
         for (const st of Array.isArray(node.body) ? node.body : []) {
-          if (st.type === 'Assign' && st.value?.type === 'Function' && st.value.liveText) {
+          if (st.type !== 'Assign') continue;
+          if (bound.size) renameReads(st.value, bound);
+          st.value = liveJoin(st.value, isLive);
+          if (st.value?.type === 'Function' && st.value.liveText) {
             bound.set(st.name, hoist(st.value, new Set([...locals, ...boundIn(node)].filter(n => n !== st.name))).name);
           }
         }
@@ -205,6 +290,7 @@ export function synthesizeTemplateClosures(ast) {
     };
     for (const fn of (actor.functions || [])) hoist(fn, new Set());
     for (const body of [actor.constructorBody, actor.initBody, actor.asClauses]) hoist(body, new Set());
+    liveReplies(actor, liveNames);
     // The same DomConstructor node may be referenced from both constructorBody
     // and initBody (parser back-compat for ExprStatement). Dedup so each
     // interp synthesizes exactly one closure. Identity is preserved across
@@ -304,6 +390,8 @@ export function synthesizeTemplateClosures(ast) {
     for (const stmt of (actor.initBody || [])) walk(stmt);
     // A `self as` clause's element is element content like any other.
     for (const c of (actor.asClauses || [])) walk(c.expr);
+    const holes = new Set([...(actor.functions || []), ...synthesized].filter(f => f.liveText).map(f => f.name));
+    subscribedLiveArgs([actor.functions, actor.constructorBody, actor.initBody], ast, holes);
     refuseStrayLiveStrings([actor.functions, actor.constructorBody, actor.initBody, actor.asClauses]);
     if (synthesized.length) actor.functions.push(...synthesized);
   }
@@ -460,7 +548,7 @@ export function assignClosureAddresses(ast) {
       if (fn.name.endsWith('!')) continue; // a function that writes has nothing to subscribe to
       if (fn.name.endsWith('.')) continue; // nor does a silent one, which replies nothing
       if (fn.params && fn.params.length > 0) continue;
-      if (!hasRefRead(fn.body)) continue;
+      if (!hasRefRead(fn.body) && !fn.liveText) continue;
       fn.sourceName = fn.name;
       fn.name = '@' + counter;
       counter++;

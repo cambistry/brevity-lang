@@ -569,6 +569,8 @@ export function genExpr(ctx, expr) {
   // A request's `from`, bound by a function's second group (`(x)(:from)`): as it
   // arrived, or the calling scope's for a direct local call (#dispatch, _reqFrom).
   if (expr.type === 'RequestFrom') return '_reqFrom';
+  // A live string (src/extract_passes.js) replied as a value: its hole's address.
+  if (expr.type === 'closure_ref') return ctx.inClass ? `new _BvHole(this, ${JSON.stringify(lambdaValue(expr.name, expr).slice(3, -1))})` : JSON.stringify(lambdaValue(expr.name, expr));
   if (expr.type === 'DomConstructor') {
     // Structured-children wire shape: `new` op carries `{children: [...]}`
     // — an ordered array matching XML Infoset's [children] property. Text
@@ -1060,9 +1062,12 @@ export function genExpr(ctx, expr) {
           // `{host, cell}` handle so the receiver can subscribe through the host.
           const subscribed = ctx.actorNames.get(name)?.subscribedParams;
           const cellHandleArg = (p, argExpr) => {
-            if (!argExpr || (argExpr.type !== 'Identifier' && argExpr.type !== 'RefRead')) return null;
             if (!p?.ref && !p?.readonly) return null;
             if (!subscribed?.has(p.name)) return null;
+            // A live string's hole (src/extract_passes.js) is subscribed to as a cell is: the
+            // handle names it by its address below ours.
+            if (argExpr?.type === 'closure_ref' && argExpr.subscribed) return `{host: this, cell: ${JSON.stringify(lambdaValue(argExpr.name, argExpr).slice(3, -1))}}`;
+            if (!argExpr || (argExpr.type !== 'Identifier' && argExpr.type !== 'RefRead')) return null;
             if (!ctx.stateVarNames?.has(argExpr.name)) return null;
             // The handle names the cell by its wire label: `~n` for a private `n`, `m` for a
             // published `@m`. Passing the cell grants the class its subscription.

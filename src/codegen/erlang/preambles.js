@@ -2946,6 +2946,12 @@ bv_republish_({Target_, SId_, SFrom_} = Sub_, Disp) ->
                 _ -> ok
             end
     end.
+%% A live string's hole, evaluated by \`Disp\`: its value now (src/extract_passes.js).
+bv_hole_value_(Disp, Op) ->
+    case Disp(Op, #{<<"op">> => Op}, null, <<>>, <<"__parent">>) of
+        {ok, Re_, Ty_} -> case (bv_mod_()):bv_unwire_reply(Re_, Ty_) of [V_ | _] -> V_; V_ -> V_ end;
+        _ -> null
+    end.
 %% A subscription's value, to its subscriber: in process, or on the wire from the address
 %% it subscribed to.
 bv_publish_(SId_, SFrom_, Re_, Ty_) ->

@@ -557,6 +557,10 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
             for (const ps of paramSubs) {
               const argExpr = argForParam(childActor.initParams, s.value.args, ps.paramName);
               if (!argExpr) continue;
+              if (argExpr.type === 'closure_ref' && argExpr.subscribed) {
+                for (const l of erlHoleSubscribe(ctx, argExpr.name, varName, actorName.toLowerCase(), ps.callbackName)) lines.push(`${I}${l},`);
+                continue;
+              }
               if (argExpr.type !== 'Identifier' && argExpr.type !== 'RefRead') continue;
               const cellName = argExpr.name;
               if (!ctx.stateVarNames.has(cellName)) continue;
@@ -1660,6 +1664,19 @@ export {
 // After a write to a cell (FnReplay, src/published_cells.js): each subscription to a
 // function that reads it (ctx._refCapturedBy) answered again, with its stored args.
 // A `begin … ok end`; its bindings numbered apart, as Erlang doesn't rebind.
+// A class instance (\`pid\`) subscribed to a live string's hole: kept with the hole's
+// subscribers, told of each replay (pushFnReplay), and of its value now.
+export function erlHoleSubscribe(ctx, hole, pid, cls, callback) {
+  const key = `{cell_subs, ${erlOp(hole)}}`;
+  const dispatchFn = ctx.childStatePrefix ? `child_${ctx.childStatePrefix}_handle_op` : 'handle_op';
+  const sn = ctx.ephCounter++;
+  return [
+    `HoleSubs_${sn}_ = case get(${key}) of undefined -> []; HL_${sn}_ -> HL_${sn}_ end`,
+    `put(${key}, HoleSubs_${sn}_ ++ [{inproc, ${pid}, ${erlString(cls)}, ${erlString(callback)}}])`,
+    `bv_launch_(${pid}, ${erlString(callback)}, [bv_hole_value_(fun ${dispatchFn}/5, ${erlOp(hole)})])`,
+  ];
+}
+
 export function erlFnReplay(ctx, name) {
   const fns = ctx._refCapturedBy?.get(name);
   if (!fns || fns.size === 0) return 'ok';
@@ -1681,7 +1698,8 @@ function pushFnReplay(ctx, fnFullName, dispatchFn, nth, I, lines, keyGuard = nul
   // their notifications are handled separately above. Each other is evaluated again as
   // its subscription, and told (bv_republish_).
   lines.push(`${I}lists:foreach(fun`);
-  lines.push(`${I}    ({inproc, _, _, _}) -> ok;`);
+  // A class subscribed to a live string's hole is told its value (erlHoleSubscribe).
+  lines.push(`${I}    ({inproc, InP${sfx}_, _, InCb${sfx}_}) -> bv_launch_(InP${sfx}_, InCb${sfx}_, [bv_hole_value_(fun ${dispatchFn}/5, ${selectorBin})]);`);
   lines.push(`${I}    ({FnSubId${sfx}_, FnSubFrom${sfx}_, ${keyGuard ? `[FnKey${sfx}_ | _]` : '_'}, _})${keyGuard ? ` when FnKey${sfx}_ =:= ${keyGuard}` : ''} ->`);
   lines.push(`${I}    bv_republish_({${selectorBin}, FnSubId${sfx}_, FnSubFrom${sfx}_}, fun ${dispatchFn}/5)${keyGuard ? ';' : ''}`);
   if (keyGuard) lines.push(`${I}    (_) -> ok`);

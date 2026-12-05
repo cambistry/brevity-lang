@@ -211,6 +211,7 @@ function handleTypedAssign_ActorInstantiation(s, typeEnv, sCtx, I, lines) {
       for (const ps of paramSubs) {
         const argExpr = argForParam(childActor.initParams, s.value.args, ps.paramName);
         if (!argExpr) continue;
+        if (argExpr.type === 'closure_ref' && argExpr.subscribed) { subRegLines.push(`${I}    ${rustHoleSubscribe(argExpr.name, lc, ps.callbackName)}`); continue; }
         if (argExpr.type !== 'Identifier' && argExpr.type !== 'RefRead') continue;
         const cellName = argExpr.name;
         if (!G.ctx.stateVarNames?.has(cellName)) continue;
@@ -3485,6 +3486,14 @@ function makesCall(n) {
 // whose first arg is it: an entry's subscribers for one key (EntryReplay).
 // After a write to a cell (FnReplay, src/published_cells.js): each subscription to a
 // function that reads it (G.ctx._refCapturedBy) answered again, with its stored args.
+// A class instance (\`_id\`) subscribed to a live string's hole: kept in inproc_cell_subs
+// under the hole's op, told of each replay (pushRustFnReplay), and of its value now.
+export function rustHoleSubscribe(hole, cls, callback, self = 'self') {
+  if (G.ctx.childStatePrefix) throw new Error(`A live string passed to '${cls}' in a class: a class's own live strings aren't subscribed to on rust`);
+  const op = JSON.stringify(wireLabel(hole));
+  return `${self}.inproc_cell_subs.entry(${op}.to_string()).or_insert_with(Vec::new).push((${JSON.stringify(cls)}.to_string(), _id, ${JSON.stringify(callback)}.to_string())); { let _hv = ${self}.bv_hole_value(${op}); ${self}.child_${cls}_dispatch_at(_id, ${JSON.stringify(callback)}, &Value::Array(vec![_hv]), "", "__parent"); }`;
+}
+
 export function rustFnReplay(name) {
   const lines = [];
   for (const fnSourceName of G.ctx._refCapturedBy?.get(name) ?? []) pushRustFnReplay(fnSourceName, '', lines);
@@ -3514,6 +3523,13 @@ function pushRustFnReplay(fnSourceName, I, lines, keyGuard = null) {
       lines.push(`${I}    }`);
       lines.push(`${I}}`);
     } else {
+      // A class subscribed to a live string's hole is told its value (rustHoleSubscribe).
+      const spawned = [...(G.ctx.actorInfo || new Map())].filter(([, info]) => info && classNeedsSpawnedInstances(info.actor || info)).map(([n]) => n.toLowerCase());
+      if (spawned.length) {
+        lines.push(`${I}{ let _in = self.inproc_cell_subs.get(${JSON.stringify(fnFullName)}).cloned().unwrap_or_default(); if !_in.is_empty() { let _hv = self.bv_hole_value(${JSON.stringify(fnFullName)}); for (_cls, _id, _cb) in _in {`);
+        for (const lc of spawned) lines.push(`${I}    if _cls == ${JSON.stringify(lc)} { self.child_${lc}_dispatch_at(_id, &_cb, &Value::Array(vec![_hv.clone()]), "", "__parent"); }`);
+        lines.push(`${I}} } }`);
+      }
       // Main actor subs are stored in cell_subs as (id, from, args, ty). Each is evaluated
       // again as its subscription, and told (bv_republish).
       lines.push(`${I}{`);
