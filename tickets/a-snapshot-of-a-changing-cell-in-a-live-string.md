@@ -1,5 +1,6 @@
 ---
 created: 2026-12-05
+commit: https://github.com/cambistry/brevity-lang/commit/2f4bb7d79535b520d365c88f9911a20afe7e1102
 ---
 # A `#{ }` snapshot of a changing cell inside a live string
 
