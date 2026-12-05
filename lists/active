@@ -1,1 +1,2 @@
 preamble-tree-shaking
+fix-the-test-key-on-erlang-and-rust-reads-children-and-tags-as-js-does
