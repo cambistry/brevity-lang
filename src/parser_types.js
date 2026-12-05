@@ -16,7 +16,7 @@ const NODE_KINDS = new Set(['Actor', 'ActorFieldSet', 'ActorSetStatement', 'Acto
   'AsExpr', 'Assign', 'BareTypeDecl', 'BaseCall', 'BaseMember', 'BaseSet', 'SuperCall', 'SuperInit', 'BinaryExpr', 'BlobMethodExpr', 'ObjectMethodExpr', 'BoolLiteral', 'CatchExpr', 'CellNotify', 'FnReplay', 'CellReady', 'UseBang',
   'DecimalLiteral', 'Dependency', 'DestructureAssign', 'DomConstructor', 'DotAccessExpr', 'DotCallExpr', 'ExprStatement',
   'FileParam', 'FloatLiteral', 'FnRef', 'ForStatement', 'Function', 'FunctionCallExpr', 'FunctionDecl', 'FunctionType',
-  'GraphemeTextMethodExpr', 'HtmlLiteral', 'Identifier', 'IfBranch', 'IfExpr', 'ImplicitReturn', 'IndexExpr', 'IndexSet', 'EntryReplay', 'EntryGrant',
+  'GraphemeTextMethodExpr', 'HtmlLiteral', 'Identifier', 'IfBranch', 'IfExpr', 'ImplicitReturn', 'IndexExpr', 'IndexSet', 'EntryReplay', 'EntryGrant', 'MemberFnRef',
   'IntLiteral', 'InterpolatedString', 'NoMatch', 'Fail', 'KeepArg', 'SortByExpr', 'LabelInvoke', 'Lambda', 'LaunchStatement', 'ListDestructure',
   'ListLiteral', 'ListMethodExpr', 'MathMethodExpr', 'NamedArgsBag', 'NullLiteral', 'ObjectConstructor', 'ObjectLiteral',
   'OuterSet', 'OverExpr', 'ParenExpr', 'PresenceCheck', 'Program', 'QualifiedMember', 'ReduceExpr', 'RefArg', 'RefDecl',

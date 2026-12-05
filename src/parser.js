@@ -3155,6 +3155,11 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           const key = parseExpr();
           expect('RBRACKET');
           result = { type: 'EntryGrant', object: tok.value, key, write: false };
+        } else if (peek().type === 'DOT' && !peek().spaced && tokens[pos + 1]?.type === 'IDENT') {
+          // \`&svc.foo\`: a member's function, the prefix taking the whole path
+          // (notes/zero-arity-calls-2026-11-06.md; lowered by lowerBareMemberCalls).
+          take(); // .
+          result = { type: 'MemberFnRef', object: tok.value, member: take().value };
         } else if (isRef(tok.value)) {
           throw new Error(`Cannot pass ref cell '${tok.value}' with '&${tok.value}' — use '*${tok.value}' to grant write capability`);
         } else {

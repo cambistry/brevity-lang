@@ -799,7 +799,9 @@ function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines) {
         // Return expression as block value (still inside child scope so
         // inner shadows resolve to plain names that Rust scopes locally).
         const substituted = substituteCaptures(innerExpr, tracked.captures);
-        const valExpr = genRustExpr(substituted, typeEnv);
+        // A block (another actor's reply, waited on) is an expression in parens: inside
+        // `json!(…)` its braces would read as an object's.
+        const valExpr = (c => (/^\s*\{/.test(c) ? `(${c})` : c))(genRustExpr(substituted, typeEnv));
         // For Integer target with matching Integer expression, pass BigInt directly
         // For other types, go through json!() → convertFromValue
         const exprType = inferType(substituted, typeEnv);
@@ -822,7 +824,9 @@ function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines) {
       } else {
         // No params, no body — simple inline
         const substituted = substituteCaptures(innerExpr, tracked.captures);
-        const valExpr = genRustExpr(substituted, typeEnv);
+        // A block (another actor's reply, waited on) is an expression in parens: inside
+        // `json!(…)` its braces would read as an object's.
+        const valExpr = (c => (/^\s*\{/.test(c) ? `(${c})` : c))(genRustExpr(substituted, typeEnv));
         const exprType2 = inferType(substituted, typeEnv);
         const isValueExpr2 = substituted.type === 'RefRead' || substituted.type === 'StateVar';
         let converted;

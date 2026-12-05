@@ -6,7 +6,8 @@
 
 import { buildActorMap, resolveSuperclassChain } from './subclass.js';
 import { classNameOf } from './codegen/enc_names.js';
-import { isFn, show } from './type_enc.js';
+import { isFn, show, intern, translate } from './type_enc.js';
+import { encodeTypeText } from './parser_types.js';
 
 const DECLS = new Set(['Assign', 'TypedAssign', 'RefDecl', 'StateAssign']);
 
@@ -201,6 +202,19 @@ export function lowerBareMemberCalls(ast, remotesParsed = {}) {
           // A subscription names the member it subscribes to: `Pub.pub.subscribe …`.
           if (k === 'target' && node.type === 'SubscribeCall') continue;
           if (v && typeof v === 'object') node[k] = visit(v);
+        }
+        // \`&Svc.foo\`: the service's function, as a value: a lambda of its params that calls it.
+        if (node.type === 'MemberFnRef') {
+          const object = { type: 'Identifier', name: node.object };
+          if (!docFunction(object, node.member)) throw new Error(`'&${node.object}.${node.member}': a member's function is a service's ('&Svc.foo'), and '${node.object}' has no function '${node.member}'`);
+          const sigs = remotesParsed[node.object]?.[node.member] ?? remotesParsed[services.get(node.object)]?.[node.member];
+          if (sigs.length !== 1) throw new Error(`'&${node.object}.${node.member}' names ${sigs.length} overloads: call it in a lambda of the args you mean`);
+          // Each param of the service's type, its own types under its path.
+          const path = (ast.dependencies || []).find(d => d.name === (services.get(node.object) ?? node.object))?.path;
+          const typeOf = (t) => { try { return path ? translate(intern(encodeTypeText(t)), path) : intern(encodeTypeText(t)); } catch { return undefined; } };
+          const params = sigs[0].params.map((p, i) => ({ name: p.positional ? `__arg${i}` : p.name, type: p.type ?? null, ...(p.type && typeOf(p.type) !== undefined && { typeEnc: typeOf(p.type) }), positional: !!p.positional }));
+          const args = params.map(p => ({ ...(!p.positional && { name: p.name }), expr: { type: 'Identifier', name: p.name }, typeName: null, positional: p.positional }));
+          return { type: 'Function', params, body: null, expr: { type: 'DotCallExpr', object, method: node.member, args }, returnType: null };
         }
         if (node.type === 'DotAccessExpr' && (isActor(node.object) || docFunction(node.object, node.property))) {
           return { ...node, type: 'DotCallExpr', method: node.property, args: [], property: undefined };
