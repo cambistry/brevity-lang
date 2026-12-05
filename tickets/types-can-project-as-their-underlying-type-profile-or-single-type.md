@@ -27,3 +27,18 @@ profile, as `Signed[T]` / `Verified[T]` would to a child concerned only with the
 **To settle:** its spelling (a form of destructure, or an operator on the value); whether it is
 allowed only inside the type's block; how it reads a one-field type (the value) and a
 many-field one (the profile, or each field); and whether the arity-1 rule above is then lifted.
+
+## Ideas (the user, 2026-12-05; nothing firm)
+
+Ideally it works as pattern matching directly in the first param of a type function:
+
+```brevity
+as Text = %(t) -> …
+set field = ((%t), field Text) -> …
+set f2 = (current, …) -> { %a, %b = current; … }
+```
+
+`%` marks a raw read: the param, or each name a destructure binds, gets the stored field, not the
+type's presentation. Noted while filing: `%` is the binary modulo operator (`PERCENT`) and the
+wire's function-ref tag (`%f`); as a prefix in a param list or a destructure's names it sits
+where no operand does.
