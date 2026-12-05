@@ -3,13 +3,16 @@
 // which ticket, so stations working the queue together never take the same one.
 //
 //   node kanban/claim.mjs next             claim the top Queued ticket no one claims; prints its slug
-//   node kanban/claim.mjs claim <slug>     claim a ticket, moving it to the bottom of Active
+//   node kanban/claim.mjs claim <slug>     claim a ticket, moving it to the bottom of WIP (active)
 //   node kanban/claim.mjs touch <slug>     record activity on this station's claim
 //   node kanban/claim.mjs release <slug>   remove this station's claim
 //   node kanban/claim.mjs review <slug> [--commit <c>] [--answers <slug>…]
-//                                          move a landed ticket to Review, its claim removed;
-//                                          its open rejection, and each ticket it answers',
-//                                          answered by <c>, and those moved to Review too
+//                                          move a ticket to Review, its claim removed, and
+//                                          each ticket it answers with it (kanban/review.mjs)
+//   node kanban/claim.mjs landed <slug> --commit <c> [--answers <slug>…]
+//                                          note an Accepted ticket's landing: <c>'s link in it,
+//                                          its open rejection and each it answers' answered
+//   node kanban/claim.mjs accepted         print the Accepted tickets not yet landed
 //   node kanban/claim.mjs list             print the claims
 //
 // Each pulls first and pushes after. A push refused because another station pushed first is
@@ -165,11 +168,23 @@ function withCommit(text, url) {
   return `---\n${[...held, line].join('\n')}${text.slice(end)}`;
 }
 
-// A landed ticket: to the bottom of Review, out of whichever list held it, its claim removed.
-// A landed ticket goes to Review. With the landing's `commit`, its open rejection is answered,
-// and so is each rejected ticket it `answers` (notes/rejection-comments-2026-12-02.md), those
-// moved back to Review with it; and each takes the commit's link in its front matter, the
-// newest landing's.
+// The landing's `commit` noted in each of `slugs`' tickets: its link in the front matter, the
+// newest landing's, and the open rejection answered by it, as `<commit> (<slug>)`
+// (notes/rejection-comments-2026-12-02.md). Each file it changes is added to `touched`.
+function noteCommit(slugs, slug, commit, touched) {
+  const url = commitUrl(commit);
+  for (const s of slugs) {
+    const file = path.join(TICKETS, `${s}.md`);
+    if (!fs.existsSync(file)) continue;
+    const text = fs.readFileSync(file, 'utf8');
+    const answered = answerRejections(url ? withCommit(text, url) : text, `${commit} (${slug})`);
+    if (answered !== text) { fs.writeFileSync(file, answered); touched.add(`tickets/${s}.md`); }
+  }
+}
+
+// A ticket ready for review (kanban/review.mjs): to the bottom of Review, out of whichever list
+// held it, its claim removed, and each rejected ticket it `answers` moved back to Review with it.
+// With a `commit` (one landed already), that commit is noted in each (noteCommit).
 export function review(slug, { commit = null, answers = [] } = {}) {
   const slugs = [slug, ...answers];
   for (let i = 0; i < TRIES; i++) {
@@ -181,21 +196,43 @@ export function review(slug, { commit = null, answers = [] } = {}) {
     }
     const list = readList('review');
     writeList('review', [...list, ...slugs.filter(s => !list.includes(s))]);
-    if (commit) {
-      const url = commitUrl(commit);
-      for (const s of slugs) {
-        const file = path.join(TICKETS, `${s}.md`);
-        if (!fs.existsSync(file)) continue;
-        const text = fs.readFileSync(file, 'utf8');
-        const answered = answerRejections(url ? withCommit(text, url) : text, `${commit} (${slug})`);
-        if (answered !== text) { fs.writeFileSync(file, answered); touched.add(`tickets/${s}.md`); }
-      }
-    }
+    if (commit) noteCommit(slugs, slug, commit, touched);
     const held = fs.existsSync(path.join(CLAIMS, slug));
     if (held) fs.rmSync(path.join(CLAIMS, slug));
     if (commitAndPush(`review: ${slugs.join(' ')}`, ['lists/review', ...touched, ...(held ? [`claims/${slug}`] : [])])) return;
   }
   throw new Error(`kanban: could not push ${slug} to Review after ${TRIES} tries`);
+}
+
+// An Accepted ticket landed (kanban/land.mjs): its landing `commit` noted in it, and in each
+// rejected ticket it `answers` (noteCommit). It stays where it is: Done is the user's call.
+export function landed(slug, { commit, answers = [] }) {
+  for (let i = 0; i < TRIES; i++) {
+    pull();
+    const touched = new Set();
+    noteCommit([slug, ...answers], slug, commit, touched);
+    if (commitAndPush(`landed: ${[slug, ...answers].join(' ')}`, [...touched])) return;
+  }
+  throw new Error(`kanban: could not push ${slug}'s landing after ${TRIES} tries`);
+}
+
+// The list that holds `slug`, or null when none does (a ticket in Inbox, filed in no list).
+export function statusOf(slug) {
+  pull();
+  for (const status of fs.readdirSync(LISTS).filter(f => !f.startsWith('.'))) if (readList(status).includes(slug)) return status;
+  return null;
+}
+
+// The Accepted tickets not yet landed (no landing commit in their front matter), in order:
+// what kanban/land.mjs takes next.
+export function accepted() {
+  pull();
+  return readList('accepted').filter(s => {
+    const file = path.join(TICKETS, `${s}.md`);
+    const text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+    const front = text.startsWith('---\n') && text.includes('\n---\n', 3) ? text.slice(4, text.indexOf('\n---\n', 3)) : '';
+    return !front.split('\n').some(l => l.startsWith('commit:'));
+  });
 }
 
 // The landing lease (.kanban/landing): the one station landing on main, the ticket, and when
@@ -289,6 +326,8 @@ if (MAIN) {
     } else if (cmd === 'touch' && slug) touch(slug);
     else if (cmd === 'release' && slug) release(slug);
     else if (cmd === 'review' && slug) review(slug, { commit: commitArg, answers: answersArg });
+    else if (cmd === 'landed' && slug && commitArg) landed(slug, { commit: commitArg, answers: answersArg });
+    else if (cmd === 'accepted') for (const s of accepted()) console.log(s);
     else if (cmd === 'list') {
       pull();
       for (const s of fs.existsSync(CLAIMS) ? fs.readdirSync(CLAIMS).filter(f => !f.startsWith('.')).sort() : []) {
@@ -296,7 +335,7 @@ if (MAIN) {
         if (c) console.log(`${s}  ${c.station}${c.agent ? ' (agent)' : ''}  since ${c.since}  last ${c.last}`);
       }
     } else {
-      console.error('usage: claim.mjs next | claim <slug> | touch <slug> | release <slug> | review <slug> [--commit <c>] [--answers <slug>…] | list');
+      console.error('usage: claim.mjs next | claim <slug> | touch <slug> | release <slug> | review <slug> [--commit <c>] [--answers <slug>…] | landed <slug> --commit <c> [--answers <slug>…] | accepted | list');
       process.exit(64);
     }
   } catch (e) {

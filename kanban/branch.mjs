@@ -1,0 +1,79 @@
+// A ticket's branch, t/<slug>, worked in .worktrees/<slug>: the steps kanban/review.mjs,
+// kanban/refresh.mjs and kanban/land.mjs share. Each runs from the main checkout (`repo`).
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync, spawnSync } from 'node:child_process';
+
+export const git = (cwd, ...args) => execFileSync('git', args, { cwd, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } }).toString().trim();
+export const tryGit = (cwd, ...args) => { try { git(cwd, ...args); return true; } catch { return false; } };
+
+// Paths no test reads: a commit touching only these needs no rerun.
+const UNREAD = /^(kanban\/landed|notes\/.*|memory\/.*|[^/]+\.md)$/;
+export const touchesOnlyUnread = (files) => files.every(f => UNREAD.test(f));
+
+export const hasOrigin = (repo) => git(repo, 'remote').split('\n').includes('origin');
+export const worktreeOf = (repo, slug) => path.join(repo, '.worktrees', slug);
+
+// main up to origin's: fast-forward only, never over the user's uncommitted edits.
+export function catchUp(repo) {
+  if (git(repo, 'rev-parse', '--abbrev-ref', 'HEAD') !== 'main') throw new Error('the main checkout is not on main');
+  if (!hasOrigin(repo)) return;
+  git(repo, 'fetch', '-q', 'origin', 'main');
+  if (tryGit(repo, 'merge-base', '--is-ancestor', 'origin/main', 'main')) return;
+  if (!tryGit(repo, 'merge-base', '--is-ancestor', 'main', 'origin/main')) throw new Error('main and origin/main have diverged');
+  if (!tryGit(repo, 'merge', '-q', '--ff-only', 'origin/main')) throw new Error('main cannot catch up with origin/main: uncommitted edits in the main checkout overlap');
+}
+
+// The ticket's worktree: as it is, or made from its pushed branch (another station's), with the
+// shared caches linked and the cargo workspaces cloned, as memory/ticket_worktrees.md sets one up.
+export function ensureWorktree(repo, slug) {
+  const wt = worktreeOf(repo, slug);
+  if (fs.existsSync(wt)) return wt;
+  const branch = `t/${slug}`;
+  if (!hasOrigin(repo) || !tryGit(repo, 'fetch', '-q', 'origin', `${branch}:refs/remotes/origin/${branch}`)) throw new Error(`no worktree .worktrees/${slug}, and no ${branch} on origin`);
+  if (tryGit(repo, 'rev-parse', '--verify', '-q', `refs/heads/${branch}`)) git(repo, 'worktree', 'add', '-q', wt, branch);
+  else git(repo, 'worktree', 'add', '-q', '-b', branch, wt, `origin/${branch}`);
+  if (fs.existsSync(path.join(repo, 'node_modules'))) fs.symlinkSync('../../node_modules', path.join(wt, 'node_modules'));
+  if (fs.existsSync(path.join(repo, 'rust', 'cache'))) fs.symlinkSync('../../../rust/cache', path.join(wt, 'rust', 'cache'));
+  const rust = path.join(repo, 'rust');
+  for (const w of fs.existsSync(rust) ? fs.readdirSync(rust).filter(n => /^w\d+$/.test(n)) : []) spawnSync('cp', ['-cR', path.join(rust, w), path.join(wt, 'rust')]);
+  if (fs.existsSync(path.join(rust, 'src', 'main.rs'))) fs.copyFileSync(path.join(rust, 'src', 'main.rs'), path.join(wt, 'rust', 'src', 'main.rs'));
+  return wt;
+}
+
+// The branch rebased onto main: false (the rebase undone) when it doesn't apply cleanly.
+export function rebase(wt) {
+  if (tryGit(wt, 'rebase', '-q', 'main')) return true;
+  tryGit(wt, 'rebase', '--abort');
+  return false;
+}
+
+// The commit of main the branch last passed its tests on, kept in the repository's config.
+const testedKey = (slug) => `branch.t/${slug}.brevityTested`;
+export const testedOn = (repo, slug) => { try { return git(repo, 'config', '--get', testedKey(slug)); } catch { return null; } };
+export const markTested = (repo, slug, base) => git(repo, 'config', testedKey(slug), base);
+
+// The test command run in the worktree, unless it passed on a main whose later commits touch only
+// what no test reads (`always`: it runs). True when it ran or needed no run and passed; false
+// when it failed.
+export function test(repo, slug, base, command, log, { always = false } = {}) {
+  const wt = worktreeOf(repo, slug);
+  const tested = always ? null : testedOn(repo, slug);
+  const gained = tested && tryGit(repo, 'cat-file', '-e', tested) ? git(repo, 'diff', '--name-only', tested, base).split('\n').filter(Boolean) : null;
+  if (gained && touchesOnlyUnread(gained)) {
+    log(`main gained only ${gained.join(', ') || 'nothing'} since ${slug} was tested: no rerun`);
+    return true;
+  }
+  log(`testing ${slug}: ${command}`);
+  const r = spawnSync(command, { cwd: wt, shell: true, stdio: 'inherit' });
+  if (r.status !== 0) return false;
+  markTested(repo, slug, base);
+  return true;
+}
+
+// The branch on origin, as it is here: a rebase rewrites it, so the push replaces what origin
+// has, but only what this station last saw there.
+export function pushBranch(repo, slug) {
+  if (!hasOrigin(repo)) return;
+  git(repo, 'push', '-q', '--force-with-lease', 'origin', `t/${slug}`);
+}

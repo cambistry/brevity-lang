@@ -4,9 +4,9 @@ import os from 'os';
 import path from 'path';
 import { land, touchesOnlyUnread } from '../land.mjs';
 
-// kanban/land.mjs lands a ticket's branch: rebase, test, squash onto the base with the slug in
-// kanban/landed, fast-forward main and push. A push refused (another station landed first) is
-// tried again, and the tests rerun only when what main gained touches something a test reads.
+// kanban/land.mjs lands an Accepted ticket's branch: rebase, test, squash onto the base with the
+// slug in kanban/landed, fast-forward main and push. A push refused (another station landed first)
+// is tried again, and the tests rerun only when what main gained touches something a test reads.
 // Here a station's main checkout is a clone of a bare origin; the "test" command counts its
 // runs, and can push to origin itself, landing another station's commit mid-landing.
 
@@ -76,6 +76,28 @@ describe('landing', () => {
     git(repo, 'fetch', '-q', 'origin');
     expect(originLog().split('\n').slice(0, 3)).toEqual(['Feature: s', 'other', 'src']);
     expect(runs()).toBe(2);
+  });
+
+  // Landing an Accepted ticket: its branch, pushed for review, is the one landed, and it goes
+  // from origin once landed.
+  it('a branch reviewed from origin lands, and goes from origin after', async () => {
+    git(repo, 'push', '-q', 'origin', 't/s');
+    await land('s', { message, test: `printf x >> '${ran}'`, repo, log: () => {} });
+    git(repo, 'fetch', '-q', '--prune', 'origin');
+    expect(originFile('src.txt')).toBe('b');
+    expect(git(repo, 'branch', '-r')).not.toContain('origin/t/s');
+  });
+
+  it('a branch with no worktree here is landed from origin', async () => {
+    git(repo, 'push', '-q', 'origin', 't/s');
+    git(repo, 'worktree', 'remove', '--force', path.join(repo, '.worktrees', 's'));
+    git(repo, 'branch', '-q', '-D', 't/s');
+    await land('s', { message, test: `printf x >> '${ran}'`, repo, log: () => {} });
+    git(repo, 'fetch', '-q', 'origin');
+    expect(originLog().split('\n').slice(0, 2)).toEqual(['Feature: s', 'src']);
+    expect(originFile('src.txt')).toBe('b');
+    expect(runs()).toBe(1);
+    expect(fs.existsSync(path.join(repo, '.worktrees', 's'))).toBe(false);
   });
 
   it('a failing test lands nothing', async () => {
