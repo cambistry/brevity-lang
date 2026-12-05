@@ -90,6 +90,18 @@ type Y(Integer, Integer) {
 
 If so, then spread is on solid ground.
 
+## DECISION
+
+Implement the prefix spread operator used in the above way.
+
+This is a general language feature for types. They destructure to their underlying fields, with type inference. 
+The only trick is destructuring a single field, which can be done with field = ...t, both inside a type
+and by any other consumer.
+
+File another ticket to make this work in param destructuring, which is dependent on other param destructure work.
+
+PASS on the % operator.
+
 
 
 
