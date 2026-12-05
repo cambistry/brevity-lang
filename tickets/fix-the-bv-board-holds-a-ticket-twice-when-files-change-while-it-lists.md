@@ -1,5 +1,6 @@
 ---
 created: 2026-12-04
+commit: https://github.com/cambistry/brevity-lang/commit/61513f129235e4b50b745bb24464681dd9113ae8
 ---
 # Fix: the bv board holds a ticket twice when files change while it reads the listing
 
