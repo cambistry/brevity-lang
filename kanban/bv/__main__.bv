@@ -948,8 +948,9 @@ carryKey! = (k Text) -> {
 
 ------------------------------------------------------------------------
 `j`: a key names a column, as for `m` (Carry.named), and the cursor goes
-to its first card; the same key again goes on to the next column with
-it. Enter or space stays there; esc goes back, and backspace too, to
+to its first card. When only that column has the key, the jump ends
+there. Otherwise the same key again goes on to the next column with it,
+and enter or space stays there; esc goes back, and backspace too, to
 type again.
 ------------------------------------------------------------------------
 jump! = {
@@ -982,6 +983,7 @@ jumpKey! = (k Text) -> {
       jumped <- k
       col <- to
       remember!(slugAt(to), 0, 0)
+      if Carry.keyed(board, k) == 1 { jumping <- false }
     }
   }
 }

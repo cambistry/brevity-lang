@@ -357,19 +357,32 @@ describe('the board\'s view', () => {
     expect([readFileSync(join(lists, 'ideas'), 'utf8'), readFileSync(join(lists, 'todo'), 'utf8')]).toEqual(['alpha\nbeta\ngamma\n', 'delta\nomega\n']);
   });
 
-  it('j jumps to a column by its key, onto its first card: enter stays, esc goes back', async () => {
+  it('j jumps to a column by its key, onto its first card: the only column with it at once; of more, the key again goes on, enter stays, esc goes back', async () => {
     expect((await key('j'))[8]).toBe('Jump to: █                                                      enter/space stay  esc back');
-    expect((await key('t')).slice(0, 3)).toEqual([
+    const landed = await key('t');
+    expect([landed[0], landed[8]]).toEqual([
       ' Ideas 3                                      « To Do 1 / 2                              ›»',
-      '───────────────────────────────────────────   ───────────────────────────────────────────',
-      '- Alpha is a ticket with quite a long title   «- Delta                                    »',
+      'arrows move  space grab  m move to  j jump to  enter view  / filter  f split  e edit  d d…',
     ]);
-    expect((await key('t'))[8]).toBe('Jump to: t█  → To Do                                            enter/space stay  esc back');
-    expect((await key('x'))[8]).toBe('Jump to: t█  → To Do  (no column\'s key is "x")                  enter/space stay  esc back');
+    await key('{');
+    // Drafts and Done both have `d`.
+    writeFileSync(join(root, 'kanban', 'columns'), 'ideas   Ideas\ntodo    To Do\ndone    Done\ndrafts  Drafts\n');
+    for (let i = 0; i < 50 && !(await key('r'))[0].includes('›'); i++) await new Promise((r) => setTimeout(r, 20));
+    for (let i = 0; i < 50; i++) {
+      await key('j');
+      if ((await key('d'))[8].startsWith('Jump to: d█  → Done')) break;
+      await key('\x1b');
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    expect((await key('d'))[8]).toBe('Jump to: d█  → Drafts                                           enter/space stay  esc back');
+    expect((await key('x'))[8]).toBe('Jump to: d█  → Drafts  (no column\'s key is "x")                 enter/space stay  esc back');
     expect((await key('\x1b'))[0]).toBe('« Ideas 1 / 3                               »    To Do 2                                  ›');
     await key('j');
     await key('d');
-    expect((await key('\r'))[0]).toBe('‹To Do 2                                      « Done 0                                    »');
+    expect((await key('\r'))[0]).toBe('‹To Do 2                                      « Done 0                                   ›»');
+    writeFileSync(join(root, 'kanban', 'columns'), 'ideas   Ideas\ntodo    To Do\ndone    Done\n');
+    for (let i = 0; i < 50 && (await key('r'))[0].includes('›'); i++) await new Promise((r) => setTimeout(r, 20));
+    await key('{');
   });
 
   it('{ and } go to the leftmost and rightmost columns', async () => {
@@ -629,7 +642,7 @@ describe('the board\'s view', () => {
       await key('\x1b');
       await new Promise((r) => setTimeout(r, 20));
     }
-    await key('\r');
+    // Only Review has `r`: the jump has landed.
     await key(' ');
     await key('j');
     await key('j');
