@@ -1,5 +1,6 @@
 ---
 created: 2026-12-04
+commit: https://github.com/cambistry/brevity-lang/commit/4b37cfa8ff0da28bb152f960b2f24146ca9794d7
 ---
 # A map that is a function's value is used
 
