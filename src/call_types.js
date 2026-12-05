@@ -222,7 +222,17 @@ export function markCallResultTypes(ast) {
     let lambdaOf = null;
     for (const fn of actor.functions || []) {
       lambdaOf = lambdaReplyTypes(actor, fn);
-      visit(fn.body);
+      // A function's value (\`@b = { @a }\`) is its reply: the call read as its type.
+      const tail = Array.isArray(fn.body) ? fn.body.at(-1) : null;
+      if (tail?.type === 'ImplicitReturn' && !tail.typeName && tail.typeNameEnc === undefined) {
+        fn.body.slice(0, -1).forEach(n => visit(n));
+        for (const [k, v] of Object.entries(tail)) if (k !== 'expr' && v && typeof v === 'object') visit(v);
+        const before = tail.expr?.resultTypeEnc;
+        visit(tail.expr, true);
+        // Typed here, as a function's value: a target that takes the call's reply as it comes
+        // (rust's own-call Value) still does.
+        if (before === undefined && tail.expr?.resultTypeEnc !== undefined) tail.expr.typedAsTail = true;
+      } else visit(fn.body);
     }
     lambdaOf = null;
     visit(actor.initBody);

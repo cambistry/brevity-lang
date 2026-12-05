@@ -344,7 +344,10 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
   } else if (implicitReturn && guards.length === 0) {
     {
       const raw = genRustExpr(implicitReturn.expr, typeEnv);
-      const retType = inferType(implicitReturn.expr, typeEnv);
+      // A function's value that is a call (src/call_types.js) is its reply's Value, tagged
+      // as the call's type.
+      const tagType = inferType(implicitReturn.expr, typeEnv);
+      const retType = implicitReturn.expr.typedAsTail ? undefined : tagType;
       const val = retType !== undefined ? toJsonValue(raw, retType) : `bv_val(${raw})`;
       const needsTmp = implicitReturn.expr.type === 'FunctionCallExpr' || implicitReturn.expr.type === 'DotCallExpr';
       if (needsTmp) {
@@ -355,7 +358,7 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
         lines.push(`                re = Some(Value::Array(vec![${forceJsonWrap(val)}]));`);
       }
       // Tagged as its type, or by the value where the type isn't one.
-      lines.push(`                ty_re = Some(json!([${rustSlotTag(retType === undefined || retType === null ? 'Anything' : retType, 're.as_ref().unwrap()[0].clone()')}]));`);
+      lines.push(`                ty_re = Some(json!([${rustSlotTag(tagType === undefined || tagType === null ? 'Anything' : tagType, 're.as_ref().unwrap()[0].clone()')}]));`);
     }
   } else if (!hasSilent) {
     // No reply, no implicit return, no silent terminator → Void return.
@@ -910,7 +913,9 @@ function genRustChildPublicFnCode(fn, eCtx, classTypes = new Map(), isPublic = f
     }
   } else if (implicitReturn && !childGuards.includes(implicitReturn)) {
     const raw = genRustExpr(implicitReturn.expr, typeEnv, eCtx);
-    const retType = inferType(implicitReturn.expr, typeEnv);
+    // A function's value that is a call (src/call_types.js) is its reply's Value.
+    const tagType = inferType(implicitReturn.expr, typeEnv);
+    const retType = implicitReturn.expr.typedAsTail ? undefined : tagType;
     const val = retType !== undefined ? toJsonValue(raw, retType) : `bv_val(${raw})`;
     const needsTmp = implicitReturn.expr.type === 'FunctionCallExpr' || implicitReturn.expr.type === 'DotCallExpr';
     if (needsTmp) {
@@ -921,7 +926,7 @@ function genRustChildPublicFnCode(fn, eCtx, classTypes = new Map(), isPublic = f
       lines.push(`                re = Some(Value::Array(vec![${forceJsonWrap(val)}]));`);
     }
     // Tagged as its type, or by the value where the type isn't one.
-    lines.push(`                if bv_from_wire_caller(from) { let _t = json!([${rustSlotTag(retType === undefined || retType === null ? 'Anything' : retType, 're.as_ref().unwrap()[0].clone()')}]); self.wire_tag = Some(_t); }`);
+    lines.push(`                if bv_from_wire_caller(from) { let _t = json!([${rustSlotTag(tagType === undefined || tagType === null ? 'Anything' : tagType, 're.as_ref().unwrap()[0].clone()')}]); self.wire_tag = Some(_t); }`);
   }
   // subscribe registration handled by prologue in the child dispatch.
   // set@<cell>: after mutation, notify each registered subscriber. In-process

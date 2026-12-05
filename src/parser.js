@@ -7469,11 +7469,24 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   }
 
   // A `map` is for its value: one whose value goes unused is an `over`, the form
-  // for effects.
+  // for effects. A function's last statement is its reply (a silent one ends in its
+  // terminator by now), so a `map` there is used.
   function settleUnusedMaps(program) {
     const visit = (node) => {
       if (!node || typeof node !== 'object') return;
       if (Array.isArray(node)) { node.forEach(visit); return; }
+      if (node.type === 'FunctionDecl' && Array.isArray(node.body)) {
+        const last = node.body[node.body.length - 1];
+        for (const [k, v] of Object.entries(node)) {
+          if (k === 'loc' || !v || typeof v !== 'object') continue;
+          if (k !== 'body') { visit(v); continue; }
+          for (const st of v) {
+            if (st === last && st?.type === 'ExprStatement') visit(st.expr);
+            else visit(st);
+          }
+        }
+        return;
+      }
       if (node.type === 'ExprStatement' && node.expr?.mustUse) {
         throw new Error("A 'map' whose value is unused: 'over' is the form for effects");
       }

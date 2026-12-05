@@ -39,6 +39,9 @@ describe('List.map, filter, find, sum', () => {
       v Integer = sum(xs)
       return v
     }
+    @tens = { List.map([1, 2]) (x) -> { x * 10 } }
+    @pair = { [1, 2] }
+    @viaOwn = { @tens }
     @ofCell = () -> {
       cells *List[Integer] = [5, 6]
       v Integer = sum(map(cells) (x) -> { x + 1 })
@@ -61,6 +64,17 @@ describe('List.map, filter, find, sum', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'viaCall', from: 'c' } },
       { output: { id: '1', re: [{ v: [3, 4], f: 3 }], ty: [{ v: ['%t', 'List', ['Integer']], f: 'Integer' }], to: 'c' } },
+    );
+  });
+
+  it('a map that is a function\'s value: its list', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'tens', from: 'c' } },
+      { output: { id: '1', re: [[10, 20]], ty: [['%t', 'List', ['Integer']]], to: 'c' } },
+      { input: { id: '2', op: 'pair', from: 'c' } },
+      { output: { id: '2', re: [[1, 2]], ty: [['%t', 'List', ['Integer']]], to: 'c' } },
+      { input: { id: '3', op: 'viaOwn', from: 'c' } },
+      { output: { id: '3', re: [[10, 20]], ty: [['%t', 'List', ['Integer']]], to: 'c' } },
     );
   });
 
@@ -91,6 +105,12 @@ describe('List.map, filter, find, sum — compile errors', () => {
         List.map(xs) (x) -> { x + 1 }
         return 1
       }
+    `)).toThrow("A 'map' whose value is unused: 'over' is the form for effects");
+  });
+
+  it('a map that is a silent function\'s last statement', () => {
+    expect(() => compileSource(`
+      @go. = { List.map([1, 2]) (x) -> { x + 1 } }
     `)).toThrow("A 'map' whose value is unused: 'over' is the form for effects");
   });
 

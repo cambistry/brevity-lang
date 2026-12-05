@@ -25,7 +25,7 @@ import {
   genTypeCondition, genValueCondition, genDefaultValue, stateKey,
   genPackedReturn, genCellNotify, jsSlotTag, jsTyOf,
   genSendNew, jsIdent,
-  wireValue,
+  wireValue, isOwnCall,
 } from './expressions.js';
 import {
   genFunctionBodyCode, genLocals, hasBlockBodies, bodyHasEarlyReturn, genSubscribeCall, genIfChain,
@@ -152,7 +152,10 @@ function genPublicFn(ctx, { name, params, body: rawBody, actorDef }, stateVarEnv
       // value; assign `re = []` so the handler still posts a reply.
       reLine = '';
     } else {
-      reLine = `\n        re = [${genTailValue(ctx, implicitReturn.expr)}];`;
+      // A List goes out as `return` sends one: an array (an own call's reply is one already).
+      const tailT = inferType(implicitReturn.expr, typeEnv);
+      const tail = genTailValue(ctx, implicitReturn.expr);
+      reLine = `\n        re = [${leadsWithList(tailT) && !isOwnCall(ctx, implicitReturn.expr) ? wireValue(ctx, tail, tailT) : tail}];`;
     }
   } else if (hasSilent) {
     reLine = '';
@@ -307,7 +310,10 @@ function genFnMethod(ctx, { name, params, body: rawBody }, stateVarEnv = null) {
       // genLocals ran the branches into a local; a branch that returns has replied.
       reLine = tailIf ? `\n        re = [${tailIf}];` : '';
     } else {
-      reLine = `\n        re = [${genTailValue(ctx, implicitReturn.expr)}];`;
+      // A List goes out as `return` sends one: an array (an own call's reply is one already).
+      const tailT = inferType(implicitReturn.expr, typeEnv);
+      const tail = genTailValue(ctx, implicitReturn.expr);
+      reLine = `\n        re = [${leadsWithList(tailT) && !isOwnCall(ctx, implicitReturn.expr) ? wireValue(ctx, tail, tailT) : tail}];`;
     }
   } else {
     reLine = '\n        re = [];';
