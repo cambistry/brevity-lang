@@ -4935,6 +4935,31 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       return [classNode, getter];
     }
 
+    // ── Public live text: @name = "… {{ x }} …", or @name &Text = … ───────
+    // A published derived cell (notes/live-text-holes-2026-12-05.md): a function whose
+    // value is the live string, so it answers a read and replays to its subscribers.
+    {
+      const typed = tokens[pos]?.type === 'AMPERSAND_IDENT' && tokens[pos + 1]?.type === 'EQUALS';
+      const at = typed ? pos + 2 : pos + 1;
+      // It starts with a string, or a name bound to live text (`@loud = @label + "!"`).
+      const first = tokens[at];
+      const startsLive = first?.type === 'STRING' || first?.type === 'INTERP_STRING'
+        || (first?.type === 'IDENT' && liveTextNames.has(first.value))
+        || (first?.type === 'AT' && tokens[at + 1]?.type === 'IDENT' && liveTextNames.has('@' + tokens[at + 1].value));
+      if ((typed || tokens[pos]?.type === 'EQUALS') && startsLive) {
+        const savedPos = pos;
+        while (pos < at) take();
+        const value = liveJoin(parseExpr(), (n) => liveTextNames.has(n));
+        if (value.type === 'Function' && value.liveText && (peek().type === 'NEWLINE' || peek().type === 'EOF' || peek().type === 'RBRACE')) {
+          if (typed && tokens[savedPos].value !== 'Text') throw new Error(`'@${op} &${tokens[savedPos].value} = …': a string with a '{{ }}' hole is live text, '&Text'`);
+          liveTextNames.add('@' + op);
+          return Object.assign(AST.functionDecl('@' + op, [], value.body), { liveText: true });
+        }
+        if (typed) throw new Error(`'@${op} &${tokens[savedPos].value} = …': a published '&' cell is live text, a string with a '{{ }}' hole`);
+        pos = savedPos;
+      }
+    }
+
     // ── Public ref cell: @name *Type = expr ─────────────────────────────
     // Desugars to a private refDecl (state slot) plus a synthesized getter
     // (and setter, for base types). Caller receives an array of FunctionDecls.

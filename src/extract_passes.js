@@ -141,7 +141,8 @@ function subscribedLiveArgs(node, ast, holes) {
     const holeOf = (a) => {
       if (a?.type === 'closure_ref' && a.live) return a;
       const name = a?.type === 'Identifier' ? a.name : a?.type === 'FunctionCallExpr' && a.callee?.type === 'Identifier' && !(a.args || []).length ? a.callee.name : null;
-      return holes.has(name) ? { type: 'closure_ref', name, live: true } : null;
+      // Named, it is at its own function's address, not one where it's passed.
+      return holes.has(name) ? { type: 'closure_ref', name, live: true, named: true } : null;
     };
     const take = (a, p) => {
       const hole = p && (p.readonly || p.ref) ? holeOf(a) : null;

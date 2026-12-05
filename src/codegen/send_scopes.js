@@ -114,7 +114,9 @@ function walk(n, addr, counter, seen, closures) {
   seen.add(n);
   if (Array.isArray(n)) { for (const x of n) walk(x, addr, counter, seen, closures); return; }
   if (n.type) SEND_FROM.set(n, addr);
-  // A `{{ }}` hole is a lambda where it's written, numbered with the others there.
+  // A `{{ }}` hole is a lambda where it's written, numbered with the others there. A hole
+  // passed by its name (src/extract_passes.js) is at its function's own address.
+  if (n.type === 'closure_ref' && typeof n.name === 'string' && n.named) return;
   if (n.type === 'closure_ref' && typeof n.name === 'string') {
     if (!closures.has(n.name)) closures.set(n.name, addr + ':@' + counter.n++);
     LAMBDA_AT.set(n, closures.get(n.name));

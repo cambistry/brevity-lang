@@ -59,6 +59,11 @@ replayed on a write), which is why it isn't a lambda.
   on the wire (as a granted cell's address is), so a caller can subscribe to it. In its own
   actor a call of it is a read of the hole, as a name bound to one is. Its hole can't read a
   param, so a function with params that replies one is refused.
+- **Published**, `@label = "Count: {{ n }}"` (or `@label &Text = …`, the type written out) is
+  a derived cell: the public function `@label` whose value is the string. A read of it answers
+  the text now; it replays to its subscribers on each change, as any subscribable function
+  does. `@label &T = …` for any other `T`, or with no hole, is refused; `@label *Text = …` is a
+  cell of Text and refused; `@label Text = …` isn't a form.
 - Anywhere else (a function's `&` param, a value in a structure) it would be a `&Text` value
   each reader must dereference, and is refused. A function's `&` param reads its address with
   `$get`, which a hole doesn't answer.
