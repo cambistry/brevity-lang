@@ -5,7 +5,6 @@ overload-with-fn-lambda1-lambda2
 the-browser-refuses-file-and-dir
 valueless-attributes
 xlm-reative-attributes-accept-fn-directly-w-o
-reference-to-a-foreign-function-svc-fn-not-svc-fn
 private-constants-and-cells
 declared-read-only-public-fields-name-expr
 implement-return-unhandled-bv-equivalent-of-a-guard
