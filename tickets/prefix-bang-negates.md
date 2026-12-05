@@ -1,5 +1,6 @@
 ---
 created: 2026-11-27
+commit: https://github.com/cambistry/brevity-lang/commit/2a66300b03767b690d02b85ebbc4055f0ae136ae
 ---
 # Feature: a prefix `!` negates, as `not` does
 
