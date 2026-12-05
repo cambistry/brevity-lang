@@ -1,3 +1,4 @@
+design-merge-operator-beside-bang-names
 opre-caches-builds
 the-mutation-test-s-equivalence-reasons-say-what-the-parser-does
 make-kanban-speculative-board-bv-compile-and-run
@@ -12,6 +13,5 @@ remote-subscription-to-closures
 subscribe-keyword
 use-emit-spawn
 design-an-atomic-write-of-several-presentations
-design-merge-operator-beside-bang-names
 a-write-needing-the-current-value-is-a-versioned-write
 q-which-bv-board-behaviours-should-board-mjs-adopt
