@@ -1,3 +1,4 @@
+object-namespace-calls-compile-to-the-host-s-object
 a-reply-of-a-typed-value-goes-out-without-ty
 as-before-null-coalesce-and-in-parens
 a-ref-param-holds-a-granted-address-across-functions
