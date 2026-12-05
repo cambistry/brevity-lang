@@ -1,5 +1,6 @@
 ---
 created: 2026-12-04
+commit: https://github.com/cambistry/brevity-lang/commit/eae1db4a766e8c91be1355e3c487f38a5d0182f4
 ---
 # The bv board's columns should watch only the tickets they show
 
