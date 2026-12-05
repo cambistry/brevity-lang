@@ -196,6 +196,14 @@ describe('XML text interpolation — lex + parse + AST shape', () => {
       expect(dom.children.map(c => c.type)).toEqual(['closure_ref']);
     });
 
+    it('a string in a hole is a string: its `}}` doesn\'t close the hole', () => {
+      const ast = extract(`
+        e = <div>{{ "}}" }}</div>
+      `).ast;
+      const dom = findDomConstructor(ast);
+      expect(dom.children.map(c => c.type)).toEqual(['closure_ref']);
+    });
+
     it('`\\{{` writes a literal `{{`', () => {
       const ast = extract(`
         e = <div>\\{{ not a closure }}</div>

@@ -36,6 +36,14 @@ attributes map to named params.
 `{{expr}}` remains a separate reactive child unless it can be collapsed based on
 the tested AST/type rules.
 
+A quoted attribute value of an element is the same text: `class="box {{ color }}"`. A
+`{{ }}` hole makes the whole value live, one hole closure the host subscribes to; without one,
+its `#{ }` splices are read once, as the element is made. A `#{ }` in a live value may not read
+a cell that changes. An event handler (`on…`) takes `{ … }`, never a quoted value with holes.
+
+A hole's expression is lexed as an expression: a string in it is a string, so
+`{{ "}}" + x }}` closes at its last `}}`.
+
 Escapes are limited. Tested valid escapes include literal backslash, literal
 `{`, and literal `#{`. Invalid escapes such as `\n`, `\t`, and trailing lone
 backslash are rejected.
@@ -44,5 +52,5 @@ backslash are rejected.
 
 - Use XML tags only for class-like elements with named attributes.
 - Use `#{expr}` for text interpolation.
-- Use `{{expr}}` for reactive child positions.
+- Use `{{expr}}` for reactive child positions and live attribute values.
 - Keep examples close to existing XML tests.

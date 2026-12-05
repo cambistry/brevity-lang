@@ -390,6 +390,16 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     if (!rawAttrs || rawAttrs.length === 0) return [];
     return rawAttrs.map(a => {
       if (a.value.type === 'text') return { name: a.name, value: a.value };
+      // A quoted value with holes or splices is a string: live (a hole's closure) when it
+      // has a `{{ }}`, else spliced once as the element is made.
+      if (a.value.type === 'parts') {
+        if (a.name.startsWith('on')) throw new Error(`'${a.name}' takes a handler, written ${a.name}={ … }: a quoted value is text`);
+        const live = a.value.parts.some(p => p.type === 'interp');
+        const expr = AST.interpolatedString(a.value.parts.map(p => p.type === 'text'
+          ? { kind: 'text', value: p.value }
+          : { kind: 'expr', expr: parseSource(p.source), ...(p.type === 'strinterp' && live ? { snapshot: true } : {}) }));
+        return { name: a.name, value: live ? { type: 'interp', expr, live: true } : { type: 'strinterp', expr } };
+      }
       const savedTokens = tokens;
       const savedPos = pos;
       tokens = tokenize(a.value.source);
@@ -427,6 +437,22 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         pos = savedPos;
       }
     });
+  }
+
+  // One whole expression, from source text lexed apart (a hole's or a splice's).
+  function parseSource(source) {
+    const savedTokens = tokens;
+    const savedPos = pos;
+    tokens = tokenize(source);
+    pos = 0;
+    try {
+      const expr = parseExpr();
+      if (peek().type !== 'EOF') throw new Error(`Unexpected '${peek().value ?? peek().type}' after the expression '${source}'`);
+      return expr;
+    } finally {
+      tokens = savedTokens;
+      pos = savedPos;
+    }
   }
 
   // Build an InterpolatedString AST from an INTERP_STRING token's parts.

@@ -10,6 +10,7 @@ import { applyDeclaredReturns } from './declared_returns.js';
 
 import { isInterned, isInstance, ownNames } from './type_enc.js';
 import * as AST from './ast.js';
+import { capturedRefs } from './codegen/ref_captures.js';
 
 function hasRefRead(node) {
   if (!node || typeof node !== 'object') return false;
@@ -35,6 +36,16 @@ function thunkDomBody(fn) {
     if (f.positional && f.expr && f.expr.type === 'DomConstructor') return f.expr;
   }
   return null;
+}
+
+// A `#{ }` in a live string is read once, as the string is made; the string's closure re-runs
+// it on each change. So it may not read a cell that changes, itself or through a call.
+function refuseLiveSnapshots(str, fns) {
+  for (const p of str.parts) {
+    if (!p.snapshot) continue;
+    const [ref] = capturedRefs({ params: [], body: [p.expr] }, fns);
+    if (ref) throw new Error(`A '#{ }' in a string with a '{{ }}' hole reads '${ref}', which changes: a snapshot in a live string can't read a cell`);
+  }
 }
 
 export function synthesizeTemplateClosures(ast) {
@@ -128,6 +139,7 @@ export function synthesizeTemplateClosures(ast) {
               });
               node.attrs[i] = { name: a.name, value: { type: 'closure_ref', name } };
             } else if (a.value && a.value.type === 'interp') {
+              if (a.value.live) refuseLiveSnapshots(a.value.expr, actor.functions || []);
               if (hasRefRead(a.value.expr)) {
                 const name = '@' + counter++;
                 synthesized.push({

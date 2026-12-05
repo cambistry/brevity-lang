@@ -39,12 +39,23 @@ function parseDomElement(source, startIdx) {
     j++;
     while (j < source.length && /[ \t]/.test(source[j])) j++;
     if (source[j] === '"') {
+      // A quoted value is XML text, as element content is: `{{ }}` holes, `#{ }` splices,
+      // and the same escapes.
+      const parts = [];
+      let textBuf = '';
       j++;
-      let value = '';
-      while (j < source.length && source[j] !== '"') value += source[j++];
+      while (j < source.length && source[j] !== '"') {
+        const piece = xmlTextPiece(source, j, `the '${attrName}' value of <${tag}>`);
+        if (!piece) { textBuf += source[j++]; continue; }
+        j = piece.next;
+        if (piece.text !== undefined) { textBuf += piece.text; continue; }
+        if (textBuf) { parts.push({ type: 'text', value: textBuf.normalize('NFC') }); textBuf = ''; }
+        parts.push(piece.part);
+      }
       if (source[j] !== '"') return null;
       j++;
-      attrs.push({ name: attrName, value: { type: 'text', value } });
+      if (textBuf || parts.length === 0) parts.push({ type: 'text', value: textBuf.normalize('NFC') });
+      attrs.push({ name: attrName, value: parts.length === 1 && parts[0].type === 'text' ? parts[0] : { type: 'parts', parts } });
     } else if (source[j] === '{') {
       let depth = 1;
       let k = j + 1;
@@ -82,11 +93,7 @@ function parseDomElement(source, startIdx) {
 //   { type: 'dom', tag, children } — nested lowercase element (recursive)
 //
 // A lone `{` or `}` is literal text, so CSS and prose braces need no escape.
-// `{{ expr }}` closes at the first `}}` with the expression's own braces
-// balanced: `{{ f({a: 1}) }}`.
-//
-// Escapes in raw XML text: `\\` → `\`, `\{` → `{`, `\#{` → `#{`. Any other
-// backslash escape is a compile error.
+// Holes, splices and escapes are xmlTextPiece's.
 function parseDomChildren(source, startIdx, parentTag) {
   const closeTag = `</${parentTag}>`;
   const children = [];
@@ -109,47 +116,75 @@ function parseDomChildren(source, startIdx, parentTag) {
         continue;
       }
     }
-    if (source[i] === '\\') {
-      const n1 = source[i + 1];
-      if (n1 === '\\') { textBuf += '\\'; i += 2; continue; }
-      if (n1 === '{')  { textBuf += '{';  i += 2; continue; }
-      if (n1 === '#' && source[i + 2] === '{') { textBuf += '#{'; i += 3; continue; }
-      const shown = n1 === undefined ? '\\' : '\\' + n1;
-      throw new Error(`Invalid escape in XML text: '${shown}' (valid: \\\\, \\{, \\#{)`);
-    }
-    if (source[i] === '#' && source[i + 1] === '{') {
-      let depth = 1;
-      let j = i + 2;
-      while (j < source.length && depth > 0) {
-        if (source[j] === '{') depth++;
-        else if (source[j] === '}') depth--;
-        if (depth > 0) j++;
-      }
-      if (depth === 0) {
-        flushText();
-        children.push({ type: 'strinterp', source: source.slice(i + 2, j).trim() });
-        i = j + 1;
-        continue;
-      }
-    }
-    if (source[i] === '{' && source[i + 1] === '{') {
-      let depth = 0;
-      let j = i + 2;
-      while (j < source.length && !(depth === 0 && source[j] === '}' && source[j + 1] === '}')) {
-        if (source[j] === '{') depth++;
-        else if (source[j] === '}') depth--;
-        j++;
-      }
-      if (j >= source.length) throw new Error(`Unterminated '{{' in <${parentTag}> content (write '\\{{' for a literal '{{')`);
+    const piece = xmlTextPiece(source, i, `<${parentTag}> content`);
+    if (piece) {
+      i = piece.next;
+      if (piece.text !== undefined) { textBuf += piece.text; continue; }
       flushText();
-      children.push({ type: 'interp', source: source.slice(i + 2, j).trim() });
-      i = j + 2;
+      children.push(piece.part);
       continue;
     }
     textBuf += source[i];
     i++;
   }
   return null;
+}
+
+// One escape, `#{ expr }` splice or `{{ expr }}` hole of XML text (element content, a quoted
+// attribute value) at `i`: `{ text, next }` for an escape, `{ part, next }` for a splice or hole,
+// or null for a plain character. `where` names the text for an error.
+//
+// Escapes: `\\` → `\`, `\{` → `{`, `\#{` → `#{`. Any other backslash escape is an error.
+function xmlTextPiece(source, i, where) {
+  if (source[i] === '\\') {
+    const n1 = source[i + 1];
+    if (n1 === '\\') return { text: '\\', next: i + 2 };
+    if (n1 === '{') return { text: '{', next: i + 2 };
+    if (n1 === '#' && source[i + 2] === '{') return { text: '#{', next: i + 3 };
+    const shown = n1 === undefined ? '\\' : '\\' + n1;
+    throw new Error(`Invalid escape in XML text: '${shown}' (valid: \\\\, \\{, \\#{)`);
+  }
+  if (source[i] === '#' && source[i + 1] === '{') {
+    const j = exprEnd(source, i + 2, '}');
+    if (j < 0) return null;
+    return { part: { type: 'strinterp', source: source.slice(i + 2, j).trim() }, next: j + 1 };
+  }
+  if (source[i] === '{' && source[i + 1] === '{') {
+    const j = exprEnd(source, i + 2, '}}');
+    if (j < 0) throw new Error(`Unterminated '{{' in ${where} (write '\\{{' for a literal '{{')`);
+    return { part: { type: 'interp', source: source.slice(i + 2, j).trim() }, next: j + 2 };
+  }
+  return null;
+}
+
+// Where an expression that starts at `i` ends: the first `close` outside its own braces and
+// strings, so `{{ f({a: 1}) }}` and `{{ "}}" }}` close at their last `}}`. -1 if none.
+function exprEnd(source, i, close) {
+  let depth = 0;
+  while (i < source.length) {
+    const ch = source[i];
+    if (depth === 0 && source.startsWith(close, i)) return i;
+    if (ch === '"') {
+      i++;
+      while (i < source.length && source[i] !== '"') i += source[i] === '\\' ? 2 : 1;
+      i++;
+      continue;
+    }
+    if (ch === "'") {
+      i++;
+      while (i < source.length) {
+        if (source[i] === "'" && source[i + 1] === "'") { i += 2; continue; }
+        if (source[i] === "'") break;
+        i++;
+      }
+      i++;
+      continue;
+    }
+    if (ch === '{') depth++;
+    else if (ch === '}') depth--;
+    i++;
+  }
+  return -1;
 }
 
 // The body of a double-quoted string, or of `=` fenced text: escapes and `#{expr}`. From `i` to
