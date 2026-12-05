@@ -558,3 +558,4 @@ a-lambda-in-a-class-reads-an-outer-dir-s-entries
 a-map-that-is-a-function-s-value-is-used
 over-gives-its-function-the-element-s-index
 fix-the-bv-board-holds-a-ticket-twice-when-files-change-while-it-lists
+fix-rust-a-class-writer-s-reply-written-to-a-cell-doesn-t-build

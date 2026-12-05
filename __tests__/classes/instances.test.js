@@ -39,3 +39,44 @@ describe('class instances — independent state', () => {
     );
   });
 });
+
+describe('class instances — a writer\'s reply written to a cell', () => {
+  const script = `
+    Counter = *(start Integer) -> {
+      n *Integer = start
+      @bump! = (by Integer) : Integer -> {
+        n <- n + by
+        n
+      }
+    }
+    Once = *(start Integer) -> {
+      n *Integer = start
+      @bump! = (by Integer) : Integer -> {
+        n <- n + by
+        n
+      }
+    }
+    c = Counter(0)
+    d = Counter(100)
+    o = Once(7)
+    @run! = (times Integer) -> {
+      last *Integer = 0
+      i *Integer = 0
+      repeat until i >= times {
+        last <- c.bump!(1)
+        last <- last + d.bump!(2)
+        last <- last + o.bump!(3)
+        i <- i + 1
+      }
+      return last
+    }
+  `;
+
+  // A body of writes alone (the loop's) takes the reply as one with a bind in it does.
+  it('takes the reply, built twice or once, in a body of writes', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[2], 'run!'], ty: [['Integer']], from: 'c' } },
+      { output: { id: '1', re: [119], ty: ['Integer'], to: 'c' } },
+    );
+  });
+});
