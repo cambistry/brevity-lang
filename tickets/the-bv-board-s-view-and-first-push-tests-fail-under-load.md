@@ -1,5 +1,6 @@
 ---
 created: 2026-12-04
+commit: https://github.com/cambistry/brevity-lang/commit/af753073b354d0fb37022d596fc606c924ef58cc
 ---
 # Fix: the bv board's view and first-push tests fail under load
 
