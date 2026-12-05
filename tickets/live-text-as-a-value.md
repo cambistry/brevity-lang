@@ -1,5 +1,6 @@
 ---
 created: 2026-12-05
+commit: https://github.com/cambistry/brevity-lang/commit/2a9f7ee18229a4f47c8bfae533671085e3f68ff0
 ---
 # Live text as a value: replies, `&Text` params, joins
 
