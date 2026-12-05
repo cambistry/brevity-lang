@@ -185,6 +185,18 @@ describe('Integer-position arg checks (at / take / from / repeat / slice)', () =
     `).ast)).toThrow(/repeat requires an Integer index, got Text/);
   });
 
+  it('range with Text — rejected', () => {
+    expect(() => compile(extract(`
+      @bad = (n Text) -> result: List.range(n)
+    `).ast)).toThrow(/List.range takes Integers, got Text/);
+  });
+
+  it('range is not a method of a list', () => {
+    expect(() => compile(extract(`
+      @bad = { ns *List[Integer] = [1, 2]; return result: ns.range(3) }
+    `).ast)).toThrow();
+  });
+
   it('slice with non-Integer start — rejected', () => {
     expect(() => compile(extract(`
       @bad = () -->

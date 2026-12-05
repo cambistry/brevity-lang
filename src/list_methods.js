@@ -3,7 +3,8 @@
 // returns: the Brevity type this method produces. Methods that return the
 //          same type as the receiver (i.e. 'List') automatically gain a bang
 //          form (`*list.method!`); methods returning Element/Integer/Boolean/
-//          Text do not — see assertBangValidRef in src/parser.js.
+//          Text do not — see assertBangValidRef in src/parser.js. One with
+//          `noReceiver` makes a list, so it has neither.
 //
 // 'Element' is a placeholder meaning "the element type of the receiver list".
 // Validation in src/validate.js checks element-type compatibility for the
@@ -38,6 +39,10 @@ export const LIST_METHODS = new Map([
   ['unique',        { arity: [1, 1], returns: 'List' }],
   ['sort',          { arity: [1, 2], returns: 'List' }],
   ['join',          { arity: [2, 2], returns: 'Text' }],
+  // Made, not read from a list: `List.range(n)` is 0 to n-1, `List.range(a, b)` a to b-1,
+  // `List.range(a, b, step)` by step, its sign the direction. Its args are Integers, the
+  // first in the receiver's place (`noReceiver`).
+  ['range',         { arity: [1, 3], returns: 'List', noReceiver: true }],
 ]);
 
 // Whether an `over` or `reduce` gives its function each element's index too, an Integer

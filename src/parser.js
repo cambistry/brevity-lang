@@ -3277,7 +3277,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       } else if (result.type === 'Identifier' && result.name === 'List' && !isBang && LIST_METHODS.has(cleanMethod) && peek().type === 'LPAREN') {
         const args = parseNamespaceArgs(`${result.name}.${cleanMethod}`);
         result = AST.listMethodExpr(cleanMethod, args);
-      } else if (result.type === 'RefRead' && refType(result.name)?.startsWith('List') && LIST_METHODS.has(cleanMethod)) {
+      } else if (result.type === 'RefRead' && refType(result.name)?.startsWith('List') && LIST_METHODS.has(cleanMethod) && !LIST_METHODS.get(cleanMethod).noReceiver) {
         assertBangValidRef('List', cleanMethod, isBang, LIST_METHODS);
         const info = LIST_METHODS.get(cleanMethod);
         const args = [result];

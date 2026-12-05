@@ -183,6 +183,7 @@ export function inferType(expr, env) {
   const meta = registry?.get(expr.method);
   if (meta) {
     if (expr.type === 'ListMethodExpr') {
+      if (meta.noReceiver) return listOf('Integer');
       // `Element`: the receiver's element. `List`: the receiver's list, except
       // `flatten`, which unwraps one level.
       // A list's element, or null when there is none there (\`List.at\` past the end, \`find\`

@@ -268,6 +268,8 @@ export const RUST_LIST_METHODS = {
   'ends_with':     ({ s, expr, genArg }) => `bv_list_ends_with(&${s}, &${val(expr, genArg, 1)})`,
   'reverse':       ({ s }) => `bv_list_reverse(&${s})`,
   'repeat':        ({ s, genArg, intToUsize }) => `bv_list_repeat(&${s}, ${intToUsize(genArg(1))})`,
+  // \`s\` is its first Integer: the end alone, else the start.
+  'range':         ({ s, expr, genArg }) => (expr.args.length === 1 ? `bv_list_range(&BigInt::from(0), &(${s}), &BigInt::from(1))` : `bv_list_range(&(${s}), &(${genArg(1)}), &${expr.args[2] ? `(${genArg(2)})` : 'BigInt::from(1)'})`),
   'replace':       ({ s, expr, genArg }) => `bv_list_replace(&${s}, &${val(expr, genArg, 1)}, &${val(expr, genArg, 2)}, true)`,
   'replace_first': ({ s, expr, genArg }) => `bv_list_replace(&${s}, &${val(expr, genArg, 1)}, &${val(expr, genArg, 2)}, false)`,
   'concat':        ({ s, expr, genArg }) => {

@@ -363,7 +363,7 @@ function checkNullableUses(ast) {
       if (t !== undefined) throw new Error(`${n.paramWanted.label} takes ${shown(n.paramWanted.typeEnc)}, and this value may be null (${shown(t)}): ${fix(t)}`);
     }
     if (BUILT_IN_OF[n.type]) {
-      const operands = n.type === 'ListMethodExpr' ? [n.args?.[0]] : n.args || [];
+      const operands = n.type === 'ListMethodExpr' && !LIST_METHODS.get(n.method)?.noReceiver ? [n.args?.[0]] : n.args || [];
       for (const arg of operands) {
         const t = maybeNull(arg);
         if (t !== undefined) throw new Error(`'${BUILT_IN_OF[n.type]}.${n.method}' takes a value, and this one may be null (${shown(t)}): ${fix(t)}`);
@@ -2940,6 +2940,15 @@ function checkListMethodArgs(ast) {
     if (expr.type !== 'ListMethodExpr') return;
     const meta = LIST_METHODS.get(expr.method);
     if (!meta) return;
+    // A list it makes takes Integers only.
+    if (meta.noReceiver) {
+      for (const a of expr.args) {
+        const t = inferType(a, typeEnv);
+        const v = isUnion(t) ? withoutNull(t) : t;
+        if (v !== undefined && v !== 'Integer' && v !== 'Anything') throw new Error(`List.${expr.method} takes Integers, got ${show(t)}`);
+      }
+      return;
+    }
     // Types here are encoded; a message shows them as Brevity writes them.
     const recvType = inferType(expr.args[0], typeEnv);
     const elemType = listElement(recvType);

@@ -75,6 +75,15 @@ ns.take!(2)
 Bang forms are tested for reverse, repeat, replace, slice, take, from, concat,
 append, prepend, and sort.
 
+## Make
+
+- `List.range(n)` -> `List[Integer]`, 0 to n-1
+- `List.range(a, b)` -> `List[Integer]`, a to b-1; empty when b is at or below a
+- `List.range(a, b, step)` -> `List[Integer]`, by step, down when it is negative; a step of 0
+  is an error
+
+A counted loop is `over` a range: `over(List.range(n)) (i) -> …`.
+
 ## Combine
 
 - `List.concat(list, list, ...)` -> `List`

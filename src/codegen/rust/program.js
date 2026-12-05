@@ -3268,6 +3268,14 @@ fn bv_list_reverse(v: &Value) -> Value {
     arr.reverse();
     Value::Array(arr)
 }
+// From a up to b, not b, by step: down when step is negative. A step of 0 is an error.
+fn bv_list_range(a: &BigInt, b: &BigInt, step: &BigInt) -> Value {
+    if step.is_zero() { panic!("List.range: a step of 0"); }
+    let mut out: Vec<Value> = Vec::new();
+    let mut i = a.clone();
+    while if step.is_positive() { &i < b } else { &i > b } { out.push(bv_bigint_to_value(&i)); i += step; }
+    Value::Array(out)
+}
 fn bv_list_repeat(v: &Value, n: usize) -> Value {
     let arr = v.as_array().cloned().unwrap_or_default();
     let mut out: Vec<Value> = Vec::with_capacity(arr.len().saturating_mul(n));

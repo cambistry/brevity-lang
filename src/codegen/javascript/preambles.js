@@ -129,6 +129,13 @@ function _bv_list_reverse(l) {
   while (!_L_END(l)) { acc = { head: l.head, tail: acc }; l = l.tail; }
   return acc;
 }
+// From a up to b, not b, by step: down when step is negative. A step of 0 is an error.
+function _bv_list_range(a, b, step) {
+  if (step === 0n) throw new Error('List.range: a step of 0');
+  const out = [];
+  for (let i = a; step > 0n ? i < b : i > b; i += step) out.push(i);
+  return _List.from(out);
+}
 function _bv_list_repeat(l, n) {
   if (n <= 0 || _L_END(l)) return _L_NIL;
   const a = _List.toArray(l);

@@ -224,6 +224,8 @@ export const JS_LIST_METHODS = {
   'ends_with':     ({ s, genArg }) => `_bv_list_ends_with(${s}, ${genArg(1)})`,
   'reverse':       ({ s }) => `_bv_list_reverse(${s})`,
   'repeat':        ({ s, genArg }) => `_bv_list_repeat(${s}, Number(${genArg(1)}))`,
+  // `s` is its first Integer: the end alone, else the start.
+  'range':         ({ s, expr, genArg }) => (expr.args.length === 1 ? `_bv_list_range(0n, ${s}, 1n)` : `_bv_list_range(${s}, ${genArg(1)}, ${expr.args[2] ? genArg(2) : '1n'})`),
   'replace':       ({ s, genArg }) => `_bv_list_replace(${s}, ${genArg(1)}, ${genArg(2)}, true)`,
   'replace_first': ({ s, genArg }) => `_bv_list_replace(${s}, ${genArg(1)}, ${genArg(2)}, false)`,
   'concat':        ({ s, expr, genArg }) => {

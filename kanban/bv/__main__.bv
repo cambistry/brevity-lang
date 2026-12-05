@@ -631,12 +631,9 @@ paintPeek! = {
   space Integer = Math.max(1, height - 4)
   peekTop <- clamp(peekTop, 0, Math.max(0, count - space))
   when = if createdOf(peeking) == "" { "" } else { "  ·  #{createdOf(peeking)}" }
-  shown *List[Text] = []
-  y *Integer = 0
-  repeat while y < space {
+  shown List[Text] = over(List.range(space)) (y) -> {
     at = peekTop + y
-    shown <- List.append(shown, fit(if at < count { " #{List.at(lines, at)}" } else { "" }, width))
-    y <- y + 1
+    fit(if at < count { " #{List.at(lines, at)}" } else { "" }, width)
   }
   more = if count > space { "#{peekTop + 1}-#{Math.min(count, peekTop + space)}/#{count}  " } else { "" }
   hub = if commitOf(peeking) == "" { "" } else { "g github  " }

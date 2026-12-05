@@ -1683,6 +1683,12 @@ brevity_list_at(L, N) ->
         false -> null
     end.
 
+%% From A up to B, not B, by Step: down when Step is negative. A step of 0 is an error.
+brevity_list_range(_, _, 0) -> error(range_step_zero);
+brevity_list_range(A, B, S) when S > 0, A >= B -> [];
+brevity_list_range(A, B, S) when S < 0, A =< B -> [];
+brevity_list_range(A, B, S) when S > 0 -> lists:seq(A, B - 1, S);
+brevity_list_range(A, B, S) -> lists:seq(A, B + 1, S).
 brevity_list_take(_, N) when N =< 0 -> [];
 brevity_list_take(L, N) ->
     Sz = length(L),

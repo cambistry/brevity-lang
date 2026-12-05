@@ -238,6 +238,8 @@ export const ERL_LIST_METHODS = {
   'ends_with':     ({ s, genArg }) => `brevity_list_ends_with(${s}, ${genArg(1)})`,
   'reverse':       ({ s }) => `lists:reverse(${s})`,
   'repeat':        ({ s, genArg }) => `lists:append(lists:duplicate(${genArg(1)}, ${s}))`,
+  // \`s\` is its first Integer: the end alone, else the start.
+  'range':         ({ s, expr, genArg }) => (expr.args.length === 1 ? `brevity_list_range(0, ${s}, 1)` : `brevity_list_range(${s}, ${genArg(1)}, ${expr.args[2] ? genArg(2) : '1'})`),
   'replace':       ({ s, genArg }) => `brevity_list_replace(${s}, ${genArg(1)}, ${genArg(2)}, true)`,
   'replace_first': ({ s, genArg }) => `brevity_list_replace(${s}, ${genArg(1)}, ${genArg(2)}, false)`,
   'concat':        ({ s, expr, genArg }) => {
