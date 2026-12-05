@@ -1,0 +1,15 @@
+# status-slug  Column name
+# Board order, left to right.
+inbox          Inbox
+plan           Plan
+hopper         Hopper
+exterminate    Exterminate
+todo           To Do
+queued         Queued
+blocked        Blocked
+active         Active
+rejected       reJected
+review         Review
+done           Done
+someday        Someday
+nope           Nope

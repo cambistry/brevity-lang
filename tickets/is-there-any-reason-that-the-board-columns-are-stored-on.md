@@ -17,18 +17,7 @@ where today a change lands on `main` ("Update columns", three times so far).
 What does tie them to code: the scripts and the board know some statuses by slug (`inbox`,
 `queued`, `active`, `blocked`, `review`, `rejected`), wherever the file is.
 
-## Blocked (2026-12-05): move it?
+## Decision (2026-12-05, the user): move it
 
-Moving it means: `.kanban/columns` committed on `kanban` (outside my standing authority there,
-which is ticket files and their list lines), the bv board reading it there (`kanban/bv/model/lists.bv`,
-`File[Lines]("../../columns")`, and the tests' fixtures, 19 places), the fallback
-`kanban/board.mjs` (`COLUMNS_FILE`), `kanban/profile-bv.mjs` and `fuzz-replay.mjs`, the README, and
-`~/code/kulakanban`, which copies `columns` with the app today and would keep its own in its data.
-`kanban/columns` on `main` then goes.
-
-Leaning: move it, reading `.kanban/columns`, with no fallback to `main`'s: one place for it.
-Done: nothing; no worktree.
-
-DECISION
-
-Make it so.
+"Make it so." The columns file is `.kanban/columns`, on `kanban`; the board reads it there, with
+no fallback to `main`'s, and `kanban/columns` on `main` goes.
