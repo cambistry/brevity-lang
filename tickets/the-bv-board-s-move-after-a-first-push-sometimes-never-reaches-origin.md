@@ -1,5 +1,6 @@
 ---
 created: 2026-12-05
+commit: https://github.com/cambistry/brevity-lang/commit/1b843c70b6ee8316819e1463ed4684393fdece10
 ---
 # Fix: the bv board's move after a first push sometimes never reaches origin
 
