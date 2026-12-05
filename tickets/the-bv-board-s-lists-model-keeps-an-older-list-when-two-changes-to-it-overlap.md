@@ -21,3 +21,14 @@ where it's read (`held!`); or number the changes per list and drop one older tha
 
 Blocks `the-bv-board-s-cursor-leaves-its-ticket-when-a-change-lands-under-load`: its fix is to be
 landed, and the board suite under load fails on this before it can be checked.
+
+## Found (2026-12-05)
+
+Not the keeps' order: the change never reached the model. Taking the changes one at a time in
+`keep!` still failed under load, with the model at `inbox:beta` and the index at
+`alpha\nbeta`. The host (opre/file.mjs) tells a Dir of a write through it only when the file's
+content differs from what that File last saw (`rep.last`). A change made outside (`git
+checkout`) reaches the Dir by the Dir's own watch, and leaves the File's `rep.last` as it was,
+so writing that text back through the host (the move's replay) told the Dir nothing. The Dir is
+now told each time; it keeps versions of its own. 40 runs of the board suite under load passed,
+the view's cursor test with them.
