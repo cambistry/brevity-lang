@@ -7,9 +7,3 @@ From `profile-the-bv-board`: about 60% of a bv board key's CPU is `#selfSend` â†
 
 Note: this must be a compiler optimization pass, not core compilation, and must be provable the same as the rigorous approach.
 
-## Blocked
-
-Waits on `fix-the-bv-board-s-first-push-test-sees-lists-in-another-order`: its sync test failed
-both landings, right after the full suite (it passes alone). The work is done and green on the
-branch (`WIP:` commit): full suite 18,912, browser 6,011; landing message in the scratchpad.
-Next: land it once the flake's fix is on `main` (`git rebase main`, then `land.mjs`).
