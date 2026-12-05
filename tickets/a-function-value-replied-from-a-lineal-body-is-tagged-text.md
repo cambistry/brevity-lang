@@ -1,5 +1,6 @@
 ---
 created: 2026-12-04
+commit: https://github.com/cambistry/brevity-lang/commit/889413b781f8aa6de72d118502a3f555086f75cc
 ---
 # A function value replied from a lineal body is tagged Text
 
