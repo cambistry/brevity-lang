@@ -40,8 +40,10 @@ cpSync(bv, app, { recursive: true, filter: (src) => !/__tests__|\.opre-build|\.s
 const intervals = [];
 const timers = { setInterval: (fn, ms) => { intervals.push({ fn, ms }); return intervals.length; }, clearInterval() {}, setTimeout, clearTimeout, now: () => Date.now() };
 const written = [];
+// Every paint, kept: what a person could have seen between two the test looks at.
+const painted = [];
 const stdin = Object.assign(new EventEmitter(), { isTTY: true, setRawMode() {}, resume() {}, pause() {}, setEncoding() {} });
-const stdout = Object.assign(new EventEmitter(), { columns: 90, rows: 9, write: (s) => { written.push(s); return true; } });
+const stdout = Object.assign(new EventEmitter(), { columns: 90, rows: 9, write: (s) => { written.push(s); if (s.startsWith('\x1b[H')) painted.push(s); return true; } });
 const exits = [];
 const proc = { env: {}, stdin, stdout, on() {}, exit: (code) => { exits.push(code); } };
 const host = await start([appOf('kanban/bv', { root })], { process: proc, timers, spawn: () => ({ status: 0 }) });
@@ -125,10 +127,15 @@ describe('the board\'s sync', () => {
     git(other, 'push', '-q', 'origin', 'kanban');
     await key(' ');
     await key('\x1b[D');
+    painted.length = 0;
     await key('\r');
     await until(() => atOrigin('lists/todo') === 'gamma');
     // Into Inbox: out of every list.
     expect([atOrigin('lists/inbox'), atOrigin('lists/todo')]).toEqual(['beta', 'gamma']);
+    // Its rebase put the lists back as committed, alpha in To Do, and made the move again: the
+    // board never showed alpha back there meanwhile.
+    const inTodo = painted.filter((p) => marked(p).replace(/\x1b\[[0-9;]*[A-Za-z]/g, '').split('\r\n').some((l) => l.slice(46).includes('Alpha')));
+    expect(inTodo).toEqual([]);
   });
 
   it('a first push makes origin\'s branch', async () => {

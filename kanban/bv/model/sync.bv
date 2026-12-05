@@ -52,15 +52,42 @@ integrate! = (n Integer) : Text -> {
   if fetched != 0 { return "" }
   behind Integer = code!(["merge-base", "--is-ancestor", "origin/kanban", "HEAD"])
   if behind == 0 { return "" }
+  Lists.hold!
   if n > 0 {
+    regain!
     code!(["checkout", "-q", "--", "lists"])
     code!(["clean", "-fdq", "--", "lists"])
   }
   why Text = did!(["rebase", "-q", "--autostash", "origin/kanban"])
   if why != "" { code!(["rebase", "--abort"]) }
   if n > 0 { Lists.replay! }
+  Lists.release!
   if why != "" { return "order conflicts with origin; resolve in .kanban" }
   "moved"
+}
+
+------------------------------------------------------------------------
+Each committed list given back the cards it held that it doesn't now,
+before the lists are put back as committed: `checkout` writes them one
+at a time, in its own order, and one that takes a card out before the
+one that gets it back would leave the card in no list. So a card may be
+in two lists for a moment, never in none, as Lists' `put!` writes.
+------------------------------------------------------------------------
+regain! = {
+  tree = out!(["ls-tree", "--name-only", "HEAD", "lists/"])
+  listed List[Text] = Text.lines(tree)
+  names List[Text] = List.filter(listed) (l) -> { Text.starts_with(l, "lists/") }
+  i *Integer = 0
+  repeat while i < List.size(names) {
+    path = List.at(names, i) as Text
+    status = Text.after(path, "lists/")
+    shown = out!(["show", "HEAD:#{path}"])
+    committed List[Text] = List.map(Text.lines(shown)) (l) -> { Text.trim(l) }
+    now List[Text] = Lists.cards(status)
+    back List[Text] = List.filter(committed) (c) -> { c != "" and not List.contains(now, c) }
+    if List.size(back) > 0 { Lists.set_cards!(status, List.concat(now, back)) }
+    i <- i + 1
+  }
 }
 
 ------------------------------------------------------------------------
@@ -101,9 +128,39 @@ push! = () : Text -> {
 A sync after a change of this board's: origin rebased onto, this board's
 changes committed, and pushed. Its status says what it did.
 ------------------------------------------------------------------------
-@sync. = {
+@sync. = { run!("sync") }
+
+------------------------------------------------------------------------
+One sync or poll at a time: each waits on git at every step, and two at
+once would fetch, rebase, commit and push beside each other in one
+repository, and the one done last would say what happened. One asked for
+while another runs is run once after it, for all asked meanwhile: a sync
+if any was ("sync" covers "poll", since a sync integrates too), else a
+poll. Each is marked running as it arrives, before it waits on anything,
+so one asked for later (a last sync, as the board leaves) waits for it.
+------------------------------------------------------------------------
+running *Boolean = false
+wanted *Text = ""
+
+run! = (kind Text) -> {
+  if running {
+    if kind == "sync" or wanted == "" { wanted <- kind }
+  } else {
+    running <- true
+    next *Text = kind
+    repeat while next != "" {
+      wanted <- ""
+      once!(next)
+      next <- wanted
+    }
+    running <- false
+  }
+}
+once! = (kind Text) -> {
   inside Integer = code!(["rev-parse", "--is-inside-work-tree"])
-  if inside == 0 { sync! }
+  if inside == 0 {
+    if kind == "sync" { sync! } else { poll! }
+  }
 }
 sync! = {
   n Integer = Lists.pending
@@ -120,21 +177,20 @@ sync! = {
 The clock's poll: origin fetched and rebased onto, nothing committed or
 pushed.
 ------------------------------------------------------------------------
-@poll. = {
-  inside Integer = code!(["rev-parse", "--is-inside-work-tree"])
-  if inside == 0 {
-    n Integer = Lists.pending
-    moved Text = integrate!(n)
-    @status <- if moved == "moved" { "order synced from origin" } else if moved != "" { "sync: #{moved}" } else { "" }
-  }
+@poll. = { run!("poll") }
+poll! = {
+  n Integer = Lists.pending
+  moved Text = integrate!(n)
+  @status <- if moved == "moved" { "order synced from origin" } else if moved != "" { "sync: #{moved}" } else { "" }
 }
 
 ------------------------------------------------------------------------
 A last sync, as the board leaves: what failed ("sync: …"), or "".
 ------------------------------------------------------------------------
 @finish! = () : Text -> {
-  inside Integer = code!(["rev-parse", "--is-inside-work-tree"])
-  if inside == 0 { sync! }
+  \ Its turn waited for: a sync or poll running, and any asked for meanwhile, finish first.
+  repeat while running { code!(["rev-parse", "--is-inside-work-tree"]) }
+  run!("sync")
   s Text = @status
   if Text.starts_with(s, "sync:") { s } else { "" }
 }

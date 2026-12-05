@@ -67,8 +67,33 @@ loaded *Boolean = false
 
 @held! = {
   if not loaded { load! }
-  h List[Held] = kept
+  h List[Held] = if holding > 0 { frozen } else { kept }
   return h
+}
+
+------------------------------------------------------------------------
+Held while a sync rewrites the lists (Sync's `integrate!`): what the
+board arranges from stays as it was when the hold began, and the board
+hears nothing until it ends, so it never shows a card that is in no list
+for a moment. Each `hold!` has its `release!`, which reads the lists again.
+------------------------------------------------------------------------
+holding *Integer = 0
+frozen *List[Held] = []
+
+@hold! = {
+  if not loaded { load! }
+  if holding == 0 { frozen <- kept }
+  holding <- holding + 1
+}
+\ Read again whole as it ends: a change heard during the hold may be of a list from the middle
+\ of the rewrite, and its last change can still be on its way.
+@release! = {
+  holding <- holding - 1
+  if holding == 0 {
+    kept <- []
+    load!
+    @changes <- @changes + 1
+  }
 }
 load! = {
   ns = lists.names
@@ -238,6 +263,6 @@ columns file.
 ------------------------------------------------------------------------
 sub lists, (status Text, l Lines | null) -> {
   keep!(status, l)
-  @changes <- @changes + 1
+  if holding == 0 { @changes <- @changes + 1 }
 }
 sub columns, (l Lines | null) -> { @changes <- @changes + 1 }
