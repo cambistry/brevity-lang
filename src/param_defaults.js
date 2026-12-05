@@ -4,6 +4,8 @@
 // every supplied arg is bound, and may name any param. Defaults that name
 // other params run after them; a cycle is a compile error.
 
+import { inferType } from './type_infer.js';
+
 const LITERALS = new Set([
   'IntLiteral', 'DecimalLiteral', 'FloatLiteral', 'StringLiteral', 'BoolLiteral', 'NullLiteral',
 ]);
@@ -53,4 +55,35 @@ export function orderParamsForDefaults(params) {
   };
   for (const p of late) visit(p, []);
   return [...early, ...ordered];
+}
+
+// An untyped param whose default isn't a literal (`(a Integer, b = a + 1)`) takes the
+// default's type, as an untyped bind takes its value's: inferred from the actor's
+// cells and the list's other params, a default naming another such param after it.
+// One whose type can't be inferred needs it written.
+export function typeParamsFromDefaults(ast) {
+  const known = (t) => t !== undefined && t !== null && t !== 'Anything';
+  for (const actor of ast.actors || []) {
+    const cells = new Map();
+    for (const d of actor.stateVarDecls || []) if (typeof d?.name === 'string' && known(d.typeNameEnc)) cells.set(d.name, d.typeNameEnc);
+    const lists = [actor.params, actor.initParams, ...(actor.functions || []).map(f => f.params)].filter(Array.isArray);
+    for (const list of lists) {
+      for (let pass = 0; pass < list.length; pass++) {
+        const env = new Map(cells);
+        for (const p of list) if (p?.name && !p.typeFromDefault && known(p.typeEnc)) env.set(p.name, p.typeEnc);
+        let typed = false;
+        for (const p of list.filter(q => q?.typeFromDefault)) {
+          const t = inferType(p.defaultValue, env);
+          if (!known(t)) continue;
+          p.typeEnc = t;
+          delete p.typeFromDefault;
+          env.set(p.name, t);
+          typed = true;
+        }
+        if (!typed) break;
+      }
+      const left = list.find(p => p?.typeFromDefault);
+      if (left) throw new Error(`Param '${left.name}': its default's type can't be inferred — write '${left.name} Type = …'`);
+    }
+  }
 }

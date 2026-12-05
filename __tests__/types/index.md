@@ -146,7 +146,8 @@ argument only when it follows the bracket (`List[Text]?`). `List[Text?]` is a li
 Texts.
 
 A field with a default may be omitted, and only one with a default: `type User(id: Text, nickname:
-Text = "")`. A default is a literal of the field's type; a nullable field defaults to null
+Text = "")`. A default is a literal of the field's type, and a named field may take its type from
+it (`size: = 12`); a nullable field defaults to null
 unwritten (`nick: Text?`). An omitted field takes its default where the value is built and where
 it is decoded, so a value is whole; a null field isn't sent. Params work the same way: a
 nullable param defaults to null, unless a required positional follows it. Types show optional

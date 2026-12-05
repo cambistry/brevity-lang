@@ -51,7 +51,8 @@ describe << (x Integer, state: Text) -> "#{x} #{state}"
 ```
 
 A default is written with `=`: `(x Text = "done")`, `(status: Text = "done")`, or
-`(status: = "done")`, its type the default's. A service's document shows a value param
+`(status: = "done")`, its type the default's. An untyped param takes its default's type
+when it can be inferred, a literal's or an expression's: `(a Integer, b = a + 1)`. A service's document shows a value param
 as its type (`state: Text`). A class's params match no values.
 
 ## Redefinition Rules

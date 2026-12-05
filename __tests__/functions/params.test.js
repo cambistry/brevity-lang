@@ -311,6 +311,7 @@ describe('function params — expression defaults', () => {
     @fromFile = (a Integer, b Integer = double(a)) -> { a + b }
     @negative = (b: Integer = -1) -> { b }
     @literals = (a Integer = 5, b: Integer = 10) -> { a + b }
+    @inferred = (a Integer, b = a * 3, c: = b + 1) -> { a + b + c }
 
     @local = () -->
       fn = (a Integer, b Integer = a + 100) -> { a + b }
@@ -382,8 +383,20 @@ describe('function params — expression defaults', () => {
     { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 9 }], to: 'c' } },
   ));
 
-  it('an untyped param with an expression default is an error', () => {
-    expect(() => compileSource('@f = (a Integer, b = a + 1) -> { a + b }')).toThrow(/Param 'b': a default that isn't a literal needs a type/);
+  it('an untyped param takes its default\'s type, from another param or one inferred before it', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[2], 'inferred'], 'ty': [['Integer']], from: 'c' } },
+      { output: { id: '1', re: [15], ty: ['Integer'], to: 'c' } },
+    );
+  });
+
+  it('the document gives it that type', () => {
+    const { interface: iface } = compileSource('@f = (a Integer, b = a + 1) -> { a + b }');
+    expect(iface.service.public.f[0].args).toEqual(['Integer', ['%opt', 'Integer']]);
+  });
+
+  it('a default whose type can\'t be inferred needs it written', () => {
+    expect(() => compileSource('@f = (a Integer, b = a.x) -> { a }')).toThrow("Param 'b': its default's type can't be inferred — write 'b Type = …'");
   });
 
   it('defaults that name each other are an error', () => {

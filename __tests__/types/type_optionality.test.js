@@ -235,3 +235,18 @@ describe('type defaults — a null field through a view', () => {
     );
   });
 });
+
+describe('type defaults — a named field typed by its default', () => {
+  it('takes its default\'s type', () => {
+    const { interface: iface } = extract(`
+      type Prefs(Text = "plain", size: = 12, bold: = false)
+    `);
+    expect(iface.service.types).toEqual({ ':Prefs': [['%opt', 'Text'], { size: ['%opt', 'Integer'], bold: ['%opt', 'Boolean'] }] });
+  });
+
+  it('a null default gives no type', () => {
+    expect(() => extract(`
+      type Prefs(size: = null)
+    `)).toThrow("Field 'size': a default of null gives no type — write 'size: Type = null' (line 2)");
+  });
+});

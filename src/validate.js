@@ -1,3 +1,4 @@
+import { typeParamsFromDefaults } from './param_defaults.js';
 // Shared semantic validation pass — runs between parse() and codegen.
 // Every target (JS, Erlang, Rust) gets the same checks.
 
@@ -78,6 +79,9 @@ function checkParamSubscribes(ast) {
 // not by the hidden names they lower to.
 export function validate(ast, options = {}) {
   try {
+    // An untyped param takes its default's type, as extract does: a parse compiled
+    // without it has its params typed here (src/param_defaults.js).
+    typeParamsFromDefaults(ast);
     return validateProgram(ast, options);
   } catch (e) {
     const hidden = (ast.dependencies || []).filter(d => d.hidden);

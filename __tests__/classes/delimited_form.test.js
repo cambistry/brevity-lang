@@ -421,8 +421,11 @@ describe('constructor delimited form — expression defaults', () => {
     });
   });
 
-  it('an untyped param with an expression default is an error', () => {
-    expect(() => compileSource('C = *(a Integer, b = a + 1) -> {}\n@go = () -> 1')).toThrow(/Param 'b': a default that isn't a literal needs a type/);
+  it('an untyped param takes its default\'s type', () => {
+    const { interface: iface } = compileSource(`
+      @C = *(a Integer, b = a + 1) -> {}
+    `);
+    expect(iface.service[':C'].public.$new[0].args).toEqual(['Integer', ['%opt', 'Integer']]);
   });
 
   it('defaults that name each other are an error', () => {

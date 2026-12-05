@@ -1639,12 +1639,11 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     return t === 'COMMA' || t === 'RPAREN' || t === 'NEWLINE' || t === 'BLOCK_SEP' || t === 'EOF' ||
       t === 'EQUALS' || t === 'GT' || t === 'PIPE';
   }
-  // An untyped param takes its default's type; only a literal gives one.
+  // An untyped param takes its default's type: a literal's here, any other's once the
+  // types it reads are known (typeParamsFromDefaults, src/param_defaults.js).
   function typeOfDefault(p, dv) {
     const t = inferDefaultType(dv);
-    if (!t && !isLiteralDefault(dv)) {
-      throw new Error(`Param '${p.name}': a default that isn't a literal needs a type — write '${p.name} Type = …'`);
-    }
+    if (!t && !isLiteralDefault(dv)) p.typeFromDefault = true;
     return t;
   }
 
@@ -5033,9 +5032,10 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       // Parens-delimited params: (a: Integer, b: Integer) or (a Integer).
       // After `@name =`, LPAREN unambiguously opens the param list.
       params = parseFunctionParamsParen();
-      // Public function params require type annotations (except rest/spread params)
+      // Public function params require type annotations (except rest/spread params, and
+      // one typed by its default, src/param_defaults.js)
       for (const p of params) {
-        if (p.type == null && !p.rest) {
+        if (p.type == null && !p.rest && !p.typeFromDefault) {
           const pName = p.key ? `${p.key}: ${p.name}` : (p.name || 'param');
           throw new Error(`Public function param '${pName}' requires a type annotation`);
         }
@@ -6692,6 +6692,14 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     if (peek().type === 'IDENT' && tokens[pos + 1]?.type === 'COLON') {
       const fieldName = take().value;
       take(); // :
+      // `name: = literal`: the field's type is its default's.
+      if (peek().type === 'EQUALS') {
+        const line = peek().line;
+        const defaultValue = defaultOf();
+        const paramType = inferDefaultType(defaultValue);
+        if (!paramType) throw new Error(`Field '${fieldName}': a default of null gives no type — write '${fieldName}: Type = null' (line ${line})`);
+        return AST.typeField(silentFieldName(fieldName, paramType), paramType, { named: true, defaultValue });
+      }
       const paramType = parseType();
       return AST.typeField(silentFieldName(fieldName, paramType), paramType, { named: true, defaultValue: defaultOf() });
     }
