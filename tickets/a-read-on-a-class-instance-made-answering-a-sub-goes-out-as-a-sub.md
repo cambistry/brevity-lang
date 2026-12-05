@@ -1,5 +1,6 @@
 ---
 created: 2026-12-04
+commit: https://github.com/cambistry/brevity-lang/commit/fb5df5cc04642eb0746288a43bb8fba2207e8f26
 ---
 # A read on a class instance, made answering a `$sub`, goes out as a `$sub`
 
