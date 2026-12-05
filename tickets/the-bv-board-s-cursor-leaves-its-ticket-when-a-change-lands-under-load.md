@@ -25,6 +25,10 @@ Decision (2026-12-05, the user): it stays here, parked with this comment. Neithe
 dropped: if the failure (`cursorCard` right, the cursor's row stale) shows again, land the fix
 on its branch; until then it waits.
 
+**It showed again (2026-12-05):** in a load run of the board suite (a CPU hog per core), run 2:
+"a change on disk keeps the cursor on its ticket" saw the cursor on Iota's row (1) with Eta
+moved to row 2. So, per the decision, the fix lands.
+
 The question was: land the fix, or drop it?
 
 On main with af753073 (the board's tests wait by the clock; another station's landing of
