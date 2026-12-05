@@ -156,7 +156,7 @@ export function rustNewOpInserts(args, typeEnv, eCtx, msg = 'send_msg') {
   return `${msg}.insert("op".to_string(), Value::Array(vec![${payload}, json!("$new")]));${rustFrom(msg)}${ty ? ` ${msg}.insert("ty".to_string(), ${ty});` : ''}`;
 }
 
-function rustLambdaWireRef(fnNode) {
+export function rustLambdaWireRef(fnNode) {
   const n = nextLambdaNumber(G.ctx);
   const lambdaName = `_lambda_${n}`;
   const selector = `@${n}`;

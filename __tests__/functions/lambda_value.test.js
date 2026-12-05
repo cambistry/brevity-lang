@@ -50,6 +50,36 @@ describe('a lambda as a value', () => {
   });
 });
 
+// A function written as a reply, a braced body's or a lineal body's tail (`{ 1 }`, `{ }`), is a
+// lambda as a value too: its address, tagged with its signature, and a function of that
+// signature in the document.
+describe('a function written as a reply', () => {
+  const script = `
+    @one = () -> { { 1 } }
+    @noop = () -->
+      { }
+    end@noop
+  `;
+
+  it('is its address, tagged with its signature', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'one', from: 't' } },
+      { output: { id: '1', re: ['#<:one:@0>'], ty: [['%f', { re: ['Integer'], writes: false }]], to: 't' } },
+      { input: { id: '2', op: 'noop', from: 't' } },
+      { output: { id: '2', re: ['#<:noop:@0>'], ty: [['%f', { re: [], writes: false }]], to: 't' } },
+    );
+  });
+
+  it('a request to its address reaches it', async () => {
+    await expectBehavior(script,
+      { input: { id: '3', op: 'one', from: 't' } },
+      { output: { id: '3', re: ['#<:one:@0>'], ty: [['%f', { re: ['Integer'], writes: false }]], to: 't' } },
+      { input: { id: '4', op: '@0', to: ':one:@0', from: 't' } },
+      { output: { id: '4', re: [1], ty: ['Integer'], to: 't', from: ':one:@0' } },
+    );
+  });
+});
+
 // A lambda calls an imported function as the function around it does: a request to
 // the service, sent from the lambda's own address.
 describe('a lambda calling an imported function', () => {

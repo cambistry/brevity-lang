@@ -208,6 +208,10 @@ function lowerFnRefReplies(ast) {
         for (const k in n) if (k !== 'loc' && n[k] && typeof n[k] === 'object') collect(n[k]);
       };
       collect(fn.body);
+      // A function's tail value that is itself a function is its reply, a function value: made
+      // a Reply here, so its field carries the signature (below).
+      const tail = Array.isArray(fn.body) ? fn.body[fn.body.length - 1] : null;
+      if (tail?.type === 'ImplicitReturn' && tail.expr?.type === 'Function') fn.body = withTailReply(fn).body;
       // One of ours as an arg to another actor is its address too, typed as a function.
       const fnAddressNode = (e) => ({ type: 'FnAddress', name: e.name, address: fnAddressOf(e.name), typeEnc: fnOf([fnSignatureForm(actor.functions.find(d => d.name === e.name))[1]]), ...(e.loc && { loc: e.loc }) });
       const walk = (n) => {
@@ -228,6 +232,10 @@ function lowerFnRefReplies(ast) {
             else if (e?.type === 'FnRef' && lambdas.has(e.name)) {
               const l = lambdas.get(e.name);
               f.wireTag = fnSignatureForm({ ...l, name: e.name, body: l.body ?? [{ type: 'Reply', fields: [{ expr: l.expr, type: null, positional: true }] }] });
+            }
+            // A function written as the value itself (\`{ … }\`, \`(x) -> …\`): tagged by its signature too.
+            else if (e?.type === 'Function') {
+              f.wireTag = fnSignatureForm(withTailReply({ ...e, name: '', body: e.body ?? [{ type: 'Reply', fields: [{ expr: e.expr, type: null, positional: true }] }] }));
             }
             else if (fnCells.has((e?.type === 'Identifier' || e?.type === 'RefRead') ? e.name : !e ? f.name : null)) f.wireTag = 'Function';
           }

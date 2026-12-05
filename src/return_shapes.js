@@ -8,7 +8,8 @@
 // A slot whose type can't be inferred is `Anything`, which absorbs the rest of its union.
 
 import { inferType } from './type_infer.js';
-import { intern, members as encMembers, unionOf } from './type_enc.js';
+import { intern, members as encMembers, unionOf, fnOf } from './type_enc.js';
+import { fnSignatureForm } from './codegen/fn_signature.js';
 
 // Each slot's type is encoded (`typeEnc`, src/type_enc.js).
 
@@ -75,6 +76,8 @@ function fieldTypeEnc(field, env) {
   if ('sigil' in field) return env.has(field.sigil) ? env.get(field.sigil) : inferType(expr, env);
   // A positional field can name a local: `-> retries`.
   if (field.name && !expr) return env.get(field.name);
+  // A function written as the value: a function of its signature.
+  if (expr?.type === 'Function') return fnOf([fnSignatureForm(withTailReply({ ...expr, name: '', body: expr.body ?? [{ type: 'Reply', fields: [{ expr: expr.expr, type: null, positional: true }] }] }))[1]]);
   return inferType(expr, env);
 }
 

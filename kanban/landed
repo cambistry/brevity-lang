@@ -589,3 +589,4 @@ the-bv-board-s-lists-model-keeps-an-older-list-when-two-changes-to-it-overlap
 board-up-down-arrows-should-scroll-within-the-ticket-view
 board-inbox-should-be-an-automatic-column-for-unfiled
 a-while-body-refuses-a-bare-call-by-name
+a-function-value-replied-from-a-lineal-body-is-tagged-text

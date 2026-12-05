@@ -29,7 +29,7 @@ import {
   rustNewArgs,
   rustArgSlots,
   rustCallOp,
-  isOpreAddressed, rustOpreTo, wireOpOf, rustFrom, isWrappedChildCall, rustCallScope, constructionFrom } from './expressions.js';
+  isOpreAddressed, rustOpreTo, wireOpOf, rustFrom, isWrappedChildCall, rustCallScope, constructionFrom, rustLambdaWireRef } from './expressions.js';
 
 function genRustDefaultExpr(param, typeEnv) {
   let expr = genRustExpr(param.defaultValue, typeEnv);
@@ -3326,6 +3326,8 @@ function genRustReBody(fields, typeEnv, refNames) {
       return wrapped || base;
     }
     if (f._precomputed) return f._precomputed;
+    // A function value: its address, its handler registered (src/validate.js tags it).
+    if (f.expr?.type === 'Function') return rustLambdaWireRef(f.expr);
     if (f.expr) {
       const val = genRustExpr(f.expr, typeEnv);
       const wrapped = typeWireWrap(`(${val})`, slotType);
