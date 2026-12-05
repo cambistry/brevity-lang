@@ -18,3 +18,21 @@ on its ticket wherever its column now has it. 15 of 15 full board runs pass unde
 
 Found on `the-bv-board-s-view-and-first-push-tests-fail-under-load` (landed by another
 station as test waits; this one is the board's).
+
+## Blocked
+
+Waits on the user (2026-12-05): land the fix, or drop it?
+
+On main with af753073 (the board's tests wait by the clock; another station's landing of
+`the-bv-board-s-view-and-first-push-tests-fail-under-load`), the view test passes 18 of 18
+full board runs under load, where it failed about one in five before. So the failure no
+longer shows, and the `paint!` change isn't shown to be needed. The state read at the old
+failures (`cursorCard` right, row stale) still says the board can leave the cursor's row
+on an older board, unseen now.
+
+Leaning: drop it (Won't Do) unless the failure comes back; a change to the live board
+should answer a failure that can be seen.
+
+Done: the fix, on `t/the-bv-board-s-cursor-leaves-its-ticket-when-a-change-lands-under-load`
+(`WIP:` commit, `kanban/bv/__main__.bv` only; the board suite green). Next, if it's
+wanted: `land.mjs` with `--test "npm run test:board"`.
