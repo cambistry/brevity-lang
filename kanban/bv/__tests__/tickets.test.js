@@ -27,8 +27,9 @@ const stdout = Object.assign(new EventEmitter(), { columns: 80, rows: 24, write:
 const proc = { env: {}, stdin, stdout, on() {}, exit() {} };
 const host = await start([appOf('kanban/bv', { root })], { external: (m) => pushed.push(m), process: proc });
 const [main] = host.roots;
+// A condition awaited, for up to 10 s: a loaded machine is slow to answer.
 const until = async (check) => {
-  for (let i = 0; i < 100; i++) { if (await check()) return; await new Promise((r) => setTimeout(r, 20)); }
+  for (const end = Date.now() + 10000; Date.now() < end;) { if (await check()) return; await new Promise((r) => setTimeout(r, 20)); }
 };
 
 afterAll(() => {
@@ -63,8 +64,9 @@ describe('the board\'s tickets', () => {
   // one's are the test's, and every other column is left with no cards.
   it('shows the tickets in a column\'s window, and reads no other: a ticket outside it changing tells no one', async () => {
     const pulled = (id) => pushed.filter((m) => m.id === id);
-    // The board's own arrange and paint first.
-    await until(async () => (await host.send(main, { id: 'w', op: 'shown', to: './model/tickets', from: 'c' })).re[0].length === 2);
+    // The board's own arrange first, which fills every column (no view paints here: its
+    // terminal is no TTY, so no window is open).
+    await until(async () => (await host.send(main, { id: 'w', op: 'columns', to: './model/board', from: 'c' })).re[0].length > 0);
     expect(await host.send(main, { id: '1', op: [[['t'], [['alpha', 'beta']]], 'fill!'], ty: [[LIST, ['%t', 'List', [LIST]]]], to: './model/tickets', from: 'c' }))
       .toEqual({ id: '1', re: ['#<:>'], ty: ['*'], to: 'c' });
     expect(await host.send(main, { id: '2', op: [['t', 1, 1], 'window!'], ty: [['Text', 'Integer', 'Integer']], to: './model/tickets', from: 'c' }))

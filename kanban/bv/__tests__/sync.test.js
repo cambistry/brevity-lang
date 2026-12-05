@@ -53,7 +53,7 @@ const marked = (s) => span('\\x1b\\[30;43m', '[', ']')(span('\\x1b\\[(?:1;)?7m',
 
 // The screen after the next paint, its trailing spaces dropped.
 const screen = async () => {
-  for (let i = 0; i < 200 && !written.some((w) => w.startsWith('\x1b[H')); i++) await new Promise((r) => setTimeout(r, 10));
+  for (const end = Date.now() + 10000; Date.now() < end && !written.some((w) => w.startsWith('\x1b[H'));) await new Promise((r) => setTimeout(r, 10));
   await new Promise((r) => setTimeout(r, 30));
   const last = written.filter((w) => w.startsWith('\x1b[H')).pop() ?? '';
   written.length = 0;
@@ -62,8 +62,9 @@ const screen = async () => {
 };
 const key = async (k) => { stdin.emit('data', k); return screen(); };
 // A sync's work is git's: wait for what it shows.
+// A condition awaited, for up to 15 s: a loaded machine runs git slowly.
 const until = async (check) => {
-  for (let i = 0; i < 200; i++) { if (await check()) return; await new Promise((r) => setTimeout(r, 25)); }
+  for (const end = Date.now() + 15000; Date.now() < end;) { if (await check()) return; await new Promise((r) => setTimeout(r, 25)); }
 };
 const atOrigin = (path) => git(root, '--git-dir', origin, 'show', `kanban:${path}`);
 

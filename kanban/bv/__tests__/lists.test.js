@@ -26,8 +26,9 @@ const stdout = Object.assign(new EventEmitter(), { columns: 80, rows: 24, write:
 const proc = { env: {}, stdin, stdout, on() {}, exit() {} };
 const host = await start([appOf('kanban/bv', { root })], { process: proc });
 const [main] = host.roots;
+// A condition awaited, for up to 10 s: a loaded machine is slow to answer.
 const until = async (check) => {
-  for (let i = 0; i < 100; i++) { if (await check()) return; await new Promise((r) => setTimeout(r, 20)); }
+  for (const end = Date.now() + 10000; Date.now() < end;) { if (await check()) return; await new Promise((r) => setTimeout(r, 20)); }
 };
 
 afterAll(() => {
@@ -127,7 +128,7 @@ describe('the board\'s lists', () => {
     const changes = async () => Number((await host.send(main, { id: 'n', op: '$get', to: './model/lists:changes', from: 'c' })).re[0]);
     const before = await changes();
     writeFileSync(join(root, 'kanban', 'columns'), 'inbox   Inbox\ntodo    To Do\ndone    Done\n');
-    for (let i = 0; i < 100 && (await changes()) === before; i++) await new Promise((r) => setTimeout(r, 20));
+    for (const end = Date.now() + 10000; Date.now() < end && (await changes()) === before;) await new Promise((r) => setTimeout(r, 20));
     expect(await changes()).toBeGreaterThan(before);
     expect(await host.send(main, { id: '1', op: 'columns', to: './model/lists', from: 'c' }))
       .toEqual({ id: '1', re: [['inbox   Inbox', 'todo    To Do', 'done    Done']], ty: [['%t', 'List', ['Text']]], to: 'c' });

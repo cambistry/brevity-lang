@@ -32,8 +32,9 @@ const stdout = Object.assign(new EventEmitter(), { columns: 80, rows: 24, write:
 const proc = { env: {}, stdin, stdout, on() {}, exit() {} };
 const host = await start([appOf('kanban/bv', { root })], { process: proc });
 const [main] = host.roots;
+// A condition awaited, for up to 10 s: a loaded machine is slow to answer.
 const until = async (check) => {
-  for (let i = 0; i < 100; i++) { if (await check()) return; await new Promise((r) => setTimeout(r, 20)); }
+  for (const end = Date.now() + 10000; Date.now() < end;) { if (await check()) return; await new Promise((r) => setTimeout(r, 20)); }
 };
 const columns = (id) => host.send(main, { id, op: 'columns', to: './model/board', from: 'c' });
 

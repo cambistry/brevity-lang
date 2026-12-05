@@ -42,7 +42,7 @@ const marked = (s) => span('\\x1b\\[30;43m', '[', ']')(span('\\x1b\\[(?:1;)?7m',
 
 // The screen after the next paint, its trailing spaces dropped.
 const screen = async () => {
-  for (let i = 0; i < 200 && !written.some((w) => w.startsWith('\x1b[H')); i++) await new Promise((r) => setTimeout(r, 10));
+  for (const end = Date.now() + 10000; Date.now() < end && !written.some((w) => w.startsWith('\x1b[H'));) await new Promise((r) => setTimeout(r, 10));
   await new Promise((r) => setTimeout(r, 30));
   const last = written.filter((w) => w.startsWith('\x1b[H')).pop() ?? '';
   written.length = 0;

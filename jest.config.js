@@ -92,6 +92,7 @@ for (const [displayName, dirs] of [['opre', ['__tests__/opre']], ['board', ['kan
     testMatch: dirs.map(dir => `<rootDir>/${dir}/**/*.test.js`),
     testPathIgnorePatterns: ['/node_modules/', WORKTREES],
     modulePathIgnorePatterns: [WORKTREES],
+    ...(displayName === 'board' ? { setupFilesAfterEnv: ['<rootDir>/kanban/jest.setup.js'] } : {}),
   });
 }
 

@@ -51,7 +51,7 @@ const marked = (s) => span('\\x1b\\[30;43m', '[', ']')(span('\\x1b\\[(?:1;)?7m',
 
 // The screen after the next paint, its trailing spaces dropped.
 const screen = async () => {
-  for (let i = 0; i < 200 && !written.some((w) => w.startsWith('\x1b[H')); i++) await new Promise((r) => setTimeout(r, 10));
+  for (const end = Date.now() + 10000; Date.now() < end && !written.some((w) => w.startsWith('\x1b[H'));) await new Promise((r) => setTimeout(r, 10));
   await new Promise((r) => setTimeout(r, 30));
   const last = written.filter((w) => w.startsWith('\x1b[H')).pop() ?? '';
   written.length = 0;
@@ -690,7 +690,7 @@ describe('the board\'s view', () => {
     mkdirSync(join(root, '.kanban', 'claims'), { recursive: true });
     writeFileSync(join(root, '.kanban', 'claims', 'eta'), `station: elsewhere\nagent: no\nsince: ${now}\nlast: ${now}\n`);
     let raw = '';
-    for (let i = 0; i < 100 && !/\x1b\[38;5;\d+m/.test(raw); i++) {
+    for (const end = Date.now() + 10000; Date.now() < end && !/\x1b\[38;5;\d+m/.test(raw);) {
       await new Promise((r) => setTimeout(r, 20));
       raw = written.filter((w) => w.startsWith('\x1b[H')).pop() ?? '';
     }
@@ -706,7 +706,7 @@ describe('the board\'s view', () => {
     await key('\x1b[B');
     written.length = 0;
     stdin.emit('data', 'q');
-    for (let i = 0; i < 100 && !exits.length; i++) await new Promise((r) => setTimeout(r, 10));
+    for (const end = Date.now() + 10000; Date.now() < end && !exits.length;) await new Promise((r) => setTimeout(r, 10));
     expect(exits).toEqual([0]);
     expect(written.join('')).toContain('\x1b[?1049l');
     expect(readFileSync(join(lists, 'inbox'), 'utf8')).toBe(inbox);

@@ -41,8 +41,10 @@ const run = (root, { tty = true, args = [] } = {}) => {
   return { seen, host: start([appOf('kanban/bv', { root })], { process: proc, args }) };
 };
 const SLOW = 30000;  // each case builds the app
+// A condition awaited, for up to 25 s, within the case's SLOW: the app's build, which blocks
+// this process while it runs, is part of the wait.
 const until = async (check) => {
-  for (let i = 0; i < 150 && !check(); i++) await new Promise((r) => setTimeout(r, 20));
+  for (const end = Date.now() + 25000; Date.now() < end && !check();) await new Promise((r) => setTimeout(r, 20));
 };
 
 const hosts = [];
