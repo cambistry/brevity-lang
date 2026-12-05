@@ -1,5 +1,6 @@
 ---
 created: 2026-12-05
+commit: https://github.com/cambistry/brevity-lang/commit/f58000fc548c0b4f95e256cdd7c2bd8bcbf3ee2d
 ---
 # Board: Inbox should be an automatic column for unfiled tickets
 
