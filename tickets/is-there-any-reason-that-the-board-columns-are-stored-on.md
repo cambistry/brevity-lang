@@ -1,5 +1,6 @@
 ---
 created: 2026-12-05
+commit: https://github.com/cambistry/brevity-lang/commit/bfccc9dabafbaedc5e7129e1508b5584f0a44ad3
 ---
 # Is there any reason that the board columns are stored on main and not on the .kanban branch?
 
