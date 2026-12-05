@@ -78,6 +78,54 @@ describe('repeat while — single-line body (stateful)', () => {
   });
 });
 
+describe('repeat while — a call is a statement of its body', () => {
+  const script = `
+    n *Integer = 0
+    xs *List[Integer] = []
+    tick! = { n <- n + 1 }
+    @block! = {
+      repeat while n < 3 {
+        tick!
+        xs.append!(n)
+      }
+      return n, xs
+    }
+    @line! = {
+      repeat while n < 5 tick!
+      return n
+    }
+  `;
+
+  it('a function named bare, and a member call', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'block!', from: 'c' } },
+      { output: { id: '1', re: [3, [1, 2, 3]], ty: ['Integer', ['%t', 'List', ['Integer']]], to: 'c' } },
+      { input: { id: '2', op: 'line!', from: 'c' } },
+      { output: { id: '2', re: [5], ty: ['Integer'], to: 'c' } },
+    );
+  });
+});
+
+describe('repeat while — a call of a dependency\'s, and a launch, are statements of its body', () => {
+  it('compiles', () => {
+    expect(() => compileSource(`
+      use Svc = "./svc" as {
+        note. (Integer) => .
+        fill! (List[Integer]) => .
+      }
+      n *Integer = 0
+      @go! = {
+        repeat while n < 3 {
+          Svc.fill!([n])
+          Svc.note(n)...
+          n <- n + 1
+        }
+        return n
+      }
+    `)).not.toThrow();
+  });
+});
+
 describe('repeat while — lexical scope', () => {
   it('reads and writes actor state inside block body', async () => {
     await expectBehavior(statefulScript, { input: { id: '1', op: [[3], 'lexicalBlock!'], 'ty': [['Integer']], from: 'c' } }, { output: expect.objectContaining({ id: '1', re: [9], to: 'c' }) });

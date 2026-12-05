@@ -1823,14 +1823,24 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         take(); // EQUALS
         const value = parseExpr();
         body.push(AST.stateAssign(name, value));
-      } else if (peek().type === 'IDENT' && tokens[pos + 1]?.type === 'LPAREN') {
-        const expr = parseExpr();
-        pushExprOrBang(body, expr);
       } else {
-        throw new Error(`Unexpected token in while body: ${shownToken(peek())}`);
+        pushExprOrBang(body, parseLoopCall());
       }
     }
     return body;
+  }
+
+  // A call, as a statement of a loop's body: `f(x)`, `a.b!(x)`, or a function named bare
+  // (`sync!`). Any other value has nothing to go to there.
+  function parseLoopCall() {
+    const at = pos;
+    const expr = peek().type === 'IDENT' || peek().type === 'AT' ? parseExpr() : null;
+    const named = expr?.type === 'Identifier' && /[!.]$/.test(expr.name);
+    if (!expr || !(named || /CallExpr$|MethodExpr$/.test(expr.type))) {
+      pos = at;
+      throw new Error(`Unexpected token in while body: ${shownToken(peek())}`);
+    }
+    return named ? AST.functionCallExpr(expr, []) : expr;
   }
 
   function parseRepeatStatement() {
@@ -1890,11 +1900,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       body.push(value.type === 'TypedValue'
         ? AST.typedAssign(name, value.typeName, value.expr)
         : AST.assign(name, value));
-    } else if (peek().type === 'IDENT' && tokens[pos + 1]?.type === 'LPAREN') {
-      const expr = parseExpr();
-      pushExprOrBang(body, expr);
     } else {
-      throw new Error(`Unexpected token in while body: ${shownToken(peek())}`);
+      pushExprOrBang(body, parseLoopCall());
     }
     return AST.whileStatement(cond, body, negated);
   }
