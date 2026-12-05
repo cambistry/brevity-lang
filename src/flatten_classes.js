@@ -29,7 +29,7 @@ const KNOWN = new Set([
   'TypedAssign', 'RefDecl', 'StateAssign', 'SetStatement', 'Reply', 'ImplicitReturn',
   'Return', 'SilentTerminator', 'ExprStatement', 'WhileStatement', 'FunctionCallExpr',
   'ListLiteral', 'ListMethodExpr', 'TextMethodExpr', 'MathMethodExpr', 'InterpolatedString',
-  'SizeExpr', 'IndexExpr', 'CellNotify',
+  'SizeExpr', 'IndexExpr', 'CellNotify', 'FnReplay',
 ]);
 
 // Forms of the actor a call on the instance may sit in, beyond those of KNOWN.

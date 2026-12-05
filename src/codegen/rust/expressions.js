@@ -22,7 +22,7 @@ import {
 import { isDynamicTy } from '../ty_tags.js';
 import { intLiteral, intFromValue, intToValue, intFromI64, intArithOp, intPow, intToUsize, valueArray } from './int_repr.js';
 import { decLiteral, decFromValue, decArithOp, decPow } from './dec_repr.js';
-import { genRustLiftedLambda, genRustLocals, genRustValueCatchExpr, genRustCatchBodyStmt, genRustWhileStatementLine, genRustWhileStatement } from './statements.js';
+import { genRustLiftedLambda, genRustLocals, genRustValueCatchExpr, genRustCatchBodyStmt, genRustWhileStatementLine, genRustWhileStatement, rustFnReplay } from './statements.js';
 import { exitsOuterLabel } from '../label_exits.js';
 import { domNewTy } from '../dom_new_ty.js';
 import { RUST_BLOB_METHODS, RUST_TEXT_METHODS, RUST_GRAPHEME_METHODS, RUST_LIST_METHODS, dispatchMethod } from './method_tables.js';
@@ -344,6 +344,7 @@ function genRustExprBody(expr, typeEnv, eCtx) {
   if (expr.type === 'NoMatch') return 'panic!("{}", "bv_as:unhandled")'; // a String payload, as bv_panic_ex reads
   // The handler fails with a reason of the compiler's (a File write's `conflict`).
   if (expr.type === 'Fail') return `panic!("{}", ${JSON.stringify('bv_as:' + expr.reason)})`;
+  if (expr.type === 'FnReplay') return rustFnReplay(expr.name);
   if (expr.type === 'CellNotify') {
     const child = G.ctx.childStatePrefix ? G.ctx.childStatePrefix : null;
     return `{ ${rustCellNotifyLines(expr.cell, expr.cellTypeEnc, child, expr.label ?? '@' + expr.cell).join(' ')} Value::Null }`;

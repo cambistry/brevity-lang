@@ -2288,13 +2288,6 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
           lines.push(`${I}    }`);
           lines.push(`${I}}`);
         }
-        // Derived fn replay: for every non-silent @/# fn that captures this
-        // ref, re-dispatch per subscriber with their stored args so their
-        // handlers get the updated computed value.
-        const derivedFns = G.ctx._refCapturedBy?.get(s.name);
-        if (derivedFns && derivedFns.size > 0) {
-          for (const fnSourceName of derivedFns) pushRustFnReplay(fnSourceName, I, lines);
-        }
       }
     } else if (s.type === 'EntryReplay') {
       // An entry's subscribers for this key: its `[…]` handler run again for each.
@@ -3486,6 +3479,14 @@ function makesCall(n) {
 // Each subscriber of the function \`fnSourceName\` is sent its value again: the function run
 // with the args it subscribed with. With \`keyGuard\` (a Rust String expression), only those
 // whose first arg is it: an entry's subscribers for one key (EntryReplay).
+// After a write to a cell (FnReplay, src/published_cells.js): each subscription to a
+// function that reads it (G.ctx._refCapturedBy) answered again, with its stored args.
+export function rustFnReplay(name) {
+  const lines = [];
+  for (const fnSourceName of G.ctx._refCapturedBy?.get(name) ?? []) pushRustFnReplay(fnSourceName, '', lines);
+  return `{ ${lines.join(' ')} Value::Null }`;
+}
+
 function pushRustFnReplay(fnSourceName, I, lines, keyGuard = null) {
   const childPrefix = G.ctx.childStatePrefix;
   const inChild = !!childPrefix;

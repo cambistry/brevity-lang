@@ -48,6 +48,9 @@ const script = `
   Box = *(start Integer) -> {
     @n *Integer = start
     @put. = (v Integer) -> { @n <- v }
+    @putIf. = (v Integer) -> {
+      if v != @n { @n <- v }
+    }
     @get = { @n }
   }
   boxA = Box(1)
@@ -68,6 +71,7 @@ const script = `
   }
   @putA. = (v Integer) -> { boxA.put(v)... }
   @putB. = (v Integer) -> { boxB.put(v)... }
+  @putAIf. = (v Integer) -> { boxA.putIf(v)... }
 
   @Q = actor {
     @sum = {
@@ -180,6 +184,16 @@ describe('a read made answering a $sub', () => {
       { input: { op: [[7], 'putA.'], ty: [['Integer']], from: 'c' } },
       { input: { id: 'x', op: 'held', from: 'c' } },
       { output: { id: 'x', re: [27], ty: ['Integer'], to: 'c' } },
+    );
+  });
+
+  it('an instance\'s write in a branch publishes to a read on it', async () => {
+    const actor = await createActor(script, { compileOptions: { remotes } });
+    await expectActorBehavior(actor,
+      { input: { id: 's', op: '$sub', to: ':held', from: 'c' } },
+      { output: { id: 's', re: [11], ty: ['Integer'], to: 'c', from: ':held' } },
+      { input: { op: [[5], 'putAIf.'], ty: [['Integer']], from: 'c' } },
+      { output: { id: 's', re: [15], ty: ['Integer'], to: 'c', from: ':held' } },
     );
   });
 

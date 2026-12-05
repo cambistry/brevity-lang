@@ -958,23 +958,7 @@ export function genLocals(ctx, body, outerEnv) {
     if (s.type === 'SetStatement') {
       const resolved = ctx.ssaScope?.get(s.name) || jsIdent(s.name);
       if (ctx.stateVarNames.has(s.name)) {
-        // Private (or public) state-ref mutation may trigger re-evaluation of
-        // any non-silent public fn whose body captures this ref. For each
-        // such fn, re-dispatch @fn per registered subscriber with their
-        // stored args so they receive the updated derived value.
-        let replay = '';
-        const derivedFns = ctx._refCapturedBy?.get(s.name);
-        if (derivedFns && derivedFns.size > 0) {
-          for (const fnFullName of derivedFns) {
-            const fnOpAt = JSON.stringify(wireLabel(fnFullName));
-            replay += `
-        { const _fnSubs = this.#_cellSubs?.get(${fnOpAt}); if (_fnSubs) for (const _sub of _fnSubs) {
-          const _op = _sub.args != null ? [_sub.args, ${fnOpAt}] : ${fnOpAt};
-          this.#_answer({ id: _sub.id, op: _op, ...(_sub.args != null && _sub.ty !== undefined ? { ty: _sub.ty } : {}), from: '__parent', _replyTo: _sub.from, _sub, _route: _sub.route || ((m) => this.#binding.post(m)) });
-        } }`;
-          }
-        }
-        return `\n        this.#${stateKey(s.name)} = ${genSetValue(ctx, s)};${replay}`;
+        return `\n        this.#${stateKey(s.name)} = ${genSetValue(ctx, s)};`;
       }
       if (!refVars.has(s.name)) {
         throw new Error(`Cannot set '${s.name}' — only 'ref' variables and actor references support '<-'`);

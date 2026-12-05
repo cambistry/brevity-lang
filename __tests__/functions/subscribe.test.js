@@ -23,6 +23,18 @@ describe('subscribe — runtime', () => {
 
     @bump. = (n: Integer) -> { body <- n }
 
+    \ a write in a branch or a loop replays as one at a body's top level does
+    @bumpIf. = (n: Integer) -> {
+      if n > 0 { body <- n }
+    }
+    @bumpLoop. = (n: Integer) -> {
+      i *Integer = 0
+      repeat while i < n {
+        body <- body + 1
+        i <- i + 1
+      }
+    }
+
     @readAll = () -->
       return :lastPub as Integer, :lastPriv as Integer, :lastParam as Integer
     end@readAll
@@ -124,6 +136,28 @@ describe('subscribe — runtime', () => {
         id: '3',
         'ty': [{ lastPub: 'Integer', lastPriv: 'Integer', lastParam: 'Integer' }],
         re: [{ lastPub: 10, lastPriv: 6, lastParam: 105 }],
+        to: 'c',
+      } },
+    );
+  });
+
+  it('subscribe — in-file fns — a write in a branch or a loop replays too', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'doSubs.', from: 'c' } },
+      { input: { id: '2', op: [[{ n: 5 }], 'bumpIf.'], 'ty': [[{ n: 'Integer' }]], from: 'c' } },
+      { input: { id: '3', op: 'readAll', from: 'c' } },
+      { output: {
+        id: '3',
+        'ty': [{ lastPub: 'Integer', lastPriv: 'Integer', lastParam: 'Integer' }],
+        re: [{ lastPub: 10, lastPriv: 6, lastParam: 105 }],
+        to: 'c',
+      } },
+      { input: { id: '4', op: [[{ n: 2 }], 'bumpLoop.'], 'ty': [[{ n: 'Integer' }]], from: 'c' } },
+      { input: { id: '5', op: 'readAll', from: 'c' } },
+      { output: {
+        id: '5',
+        'ty': [{ lastPub: 'Integer', lastPriv: 'Integer', lastParam: 'Integer' }],
+        re: [{ lastPub: 14, lastPriv: 8, lastParam: 107 }],
         to: 'c',
       } },
     );

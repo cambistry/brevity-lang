@@ -104,7 +104,7 @@ function genPublicFn(ctx, { name, params, body: rawBody, actorDef }, stateVarEnv
   const hasSilent = rawBody.some(s => s.type === 'SilentTerminator');
   if (!reply && !implicitReturn && !hasSilent && rawBody.length > 0 && rawBody[rawBody.length - 1].type === 'ExprStatement') {
     const lastExpr = rawBody[rawBody.length - 1].expr;
-    if (lastExpr.type !== 'CellNotify') {
+    if (lastExpr.type !== 'CellNotify' && lastExpr.type !== 'FnReplay') {
       implicitReturn = { type: 'ImplicitReturn', expr: lastExpr, typeName: null };
       body = rawBody.slice(0, -1);
     }

@@ -779,19 +779,6 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
           lines.push(`${I}    (_) -> ok`);
           lines.push(`${I}end, InprocSubs_${sn}_),`);
         }
-        // Private/state ref mutation triggers re-evaluation of any @/# fn
-        // whose body captures this ref, per subscriber (with stored args).
-        const derivedFns = ctx._refCapturedBy?.get(s.name);
-        if (derivedFns && derivedFns.size > 0) {
-          const dispatchFn = ctx.childStatePrefix ? `child_${ctx.childStatePrefix}_handle_op` : 'handle_op';
-          // Multiple set sites within one handler body (e.g. `a <- 1; b <- 2`
-          // where both trigger replay for the same derived fn) must use
-          // distinct variable names — Erlang bindings don't rebind.
-          if (ctx._fnReplayCounter === undefined) ctx._fnReplayCounter = 0;
-          ctx._fnReplayCounter += 1;
-          const nth = ctx._fnReplayCounter;
-          for (const fnFullName of derivedFns) pushFnReplay(ctx, fnFullName, dispatchFn, nth, I, lines);
-        }
       }
     }
 
@@ -1670,6 +1657,19 @@ export {
 // Each subscriber of the function \`fnFullName\` is sent its value again: the function run
 // with the args it subscribed with. With \`keyGuard\` (an Erlang expression), only those whose
 // first arg is it: an entry's subscribers for one key (EntryReplay).
+// After a write to a cell (FnReplay, src/published_cells.js): each subscription to a
+// function that reads it (ctx._refCapturedBy) answered again, with its stored args.
+// A `begin … ok end`; its bindings numbered apart, as Erlang doesn't rebind.
+export function erlFnReplay(ctx, name) {
+  const fns = ctx._refCapturedBy?.get(name);
+  if (!fns || fns.size === 0) return 'ok';
+  const dispatchFn = ctx.childStatePrefix ? `child_${ctx.childStatePrefix}_handle_op` : 'handle_op';
+  const nth = `R${ctx.ephCounter++}`;
+  const lines = [];
+  for (const fnFullName of fns) pushFnReplay(ctx, fnFullName, dispatchFn, nth, '    ', lines);
+  return `begin\n${lines.join('\n')}\n    ok\nend`;
+}
+
 function pushFnReplay(ctx, fnFullName, dispatchFn, nth, I, lines, keyGuard = null) {
   // Its sigil kept apart: `@a`, `a` and `#a` are different functions.
   const sfx = fnFullName.replace(/^@/, 'P').replace(/^#/, 'H').replace(/[^a-zA-Z0-9]/g, '') + nth;

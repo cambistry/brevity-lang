@@ -160,6 +160,21 @@ export function domHostAddr(ctx, tag) {
   return joinAddress([alias, tag]);
 }
 
+// After a write to a cell (FnReplay, src/published_cells.js): each subscription to a
+// function that reads it (ctx._refCapturedBy) answered again, with its stored args.
+export function fnReplay(ctx, name) {
+  let replay = '';
+  for (const fnFullName of ctx._refCapturedBy?.get(name) ?? []) {
+    const fnOpAt = JSON.stringify(wireLabel(fnFullName));
+    replay += `
+        { const _fnSubs = this.#_cellSubs?.get(${fnOpAt}); if (_fnSubs) for (const _sub of _fnSubs) {
+          const _op = _sub.args != null ? [_sub.args, ${fnOpAt}] : ${fnOpAt};
+          this.#_answer({ id: _sub.id, op: _op, ...(_sub.args != null && _sub.ty !== undefined ? { ty: _sub.ty } : {}), from: '__parent', _replyTo: _sub.from, _sub, _route: _sub.route || ((m) => this.#binding.post(m)) });
+        } }`;
+  }
+  return replay;
+}
+
 // Tell a published cell's subscribers its new value, in the getter's shape.
 export function genCellNotify(ctx, cell, cellType, label = '@' + cell) {
   const value = `this.#${stateKey(label)}`;
@@ -516,6 +531,8 @@ export function genExpr(ctx, expr) {
   // The handler fails with a reason of the compiler's (a File write's `conflict`).
   if (expr.type === 'Fail') return `(() => { const e = new Error(${JSON.stringify(expr.reason)}); e.bvEx = ${JSON.stringify(expr.reason)}; throw e; })()`;
   if (expr.type === 'CellNotify') return `(() => ${genCellNotify(ctx, expr.cell, expr.cellTypeEnc, expr.label)})()`;
+  if (expr.type === 'FnReplay') return `(() => {${fnReplay(ctx, expr.name)}
+        })()`;
   if (expr.type === 'LabelInvoke') {
     throw new Error(`Label ${expr.label} is a control-flow exit, not a value — it can only appear at statement position or as a single-expression if-branch.`);
   }

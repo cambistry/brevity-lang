@@ -1,6 +1,10 @@
 // An actor's published cell, seen from its own functions. `@a *Integer` is `@a` inside
 // as well as out: a bare `a` names a different, private cell. Writing `@a` tells its
 // subscribers, as a `set` from outside does.
+//
+// Writing any cell, wherever the write is in a body (its top level, a branch, a loop),
+// answers again each subscription to a function that reads it (FnReplay): each target
+// knows which functions read which cells.
 
 import { resolveSuperclassChain } from './subclass.js';
 import { outerNamesFor, enclosingChain } from './outer_reads.js';
@@ -76,15 +80,20 @@ export function lowerOwnCellWrites(ast) {
     [actor.functions, actor.initBody, actor.constructorBody].forEach(findSubs);
     // …or code in an actor declared inside this one does.
     for (const name of fromInside.get(actor.name ?? null) || []) if (state.get(name)?.isRef) subscribed.add(name);
-    const visit = (node, declared) => {
+    const visit = (node, declared, replayOnly = false) => {
       if (!node || typeof node !== 'object') return;
       if (Array.isArray(node)) {
         for (let i = 0; i < node.length; i++) {
           const s = node[i];
-          visit(s, declared);
+          visit(s, declared, replayOnly);
           if (s?.type !== 'SetStatement') continue;
+          if (replayOnly) {
+            if (state.get(s.name)?.isRef && !declared.has(s.name)) node.splice(++i, 0, { type: 'ExprStatement', expr: { type: 'FnReplay', name: s.name } });
+            continue;
+          }
           if (!s.name.startsWith('@')) {
             if (declared.has(s.name)) continue;
+            if (state.get(s.name)?.isRef) node.splice(++i, 0, { type: 'ExprStatement', expr: { type: 'FnReplay', name: s.name } });
             if (subscribed.has(s.name)) {
               node.splice(++i, 0, { type: 'ExprStatement', expr: { type: 'CellNotify', cell: s.name, cellTypeEnc: state.get(s.name).typeNameEnc, label: s.name } });
             }
@@ -94,15 +103,18 @@ export function lowerOwnCellWrites(ast) {
           const cell = state.get(s.name);
           if (!cell && outer.has(s.name)) continue;
           if (!cell || cell.isRef === false) throw new Error(`Cannot set '${s.name}' — it isn't a published cell of this ${actor.name ? 'class' : 'file'}`);
+          node.splice(++i, 0, { type: 'ExprStatement', expr: { type: 'FnReplay', name: s.name } });
           node.splice(++i, 0, { type: 'ExprStatement', expr: { type: 'CellNotify', cell: s.name.slice(1), cellTypeEnc: cell.typeNameEnc } });
         }
         return;
       }
-      for (const v of Object.values(node)) if (v && typeof v === 'object') visit(v, declared);
+      for (const v of Object.values(node)) if (v && typeof v === 'object') visit(v, declared, replayOnly);
     };
 
     for (const fn of actor.functions || []) {
-      if (/^(set|update|new)@/.test(fn.name ?? '')) continue;
+      // A `set` from outside: codegen tells the cell's subscribers.
+      if (/^(set|update)@/.test(fn.name ?? '')) { visit(fn.body, declaredNames(fn), true); continue; }
+      if (/^new@/.test(fn.name ?? '')) continue;
       visit(fn.body, declaredNames(fn));
     }
     visit(actor.initBody, declaredNames({ body: actor.initBody }));

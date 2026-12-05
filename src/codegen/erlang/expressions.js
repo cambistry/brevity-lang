@@ -28,7 +28,7 @@ import {
 import { inferType } from '../../type_infer.js';
 import { parseDecimalLiteral } from '../decimal_utils.js';
 import { ERL_BLOB_METHODS, ERL_TEXT_METHODS, ERL_GRAPHEME_METHODS, ERL_LIST_METHODS, dispatchMethod } from './method_tables.js';
-import { genErlCatchStatement, genWhileStatement } from './statements.js';
+import { genErlCatchStatement, genWhileStatement, erlFnReplay } from './statements.js';
 
 function erlSendVars(ctx) {
   const n = ctx.sendCounter++;
@@ -336,6 +336,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
   if (expr.type === 'NoMatch') return 'erlang:error({bv_as, <<"unhandled">>})';
   // The handler fails with a reason of the compiler's (a File write's `conflict`).
   if (expr.type === 'Fail') return `erlang:error({bv_as, ${erlString(expr.reason)}})`;
+  if (expr.type === 'FnReplay') return erlFnReplay(ctx, expr.name);
   if (expr.type === 'CellNotify') {
     const lines = erlCellNotifyLines(ctx, expr.cell, expr.cellTypeEnc, '    ', `N${ctx.ephCounter++}`, expr.label ?? '@' + expr.cell);
     return `begin\n${lines.join('\n')}\n    ok\nend`;
