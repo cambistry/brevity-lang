@@ -3399,6 +3399,13 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   // Unary minus binds tighter than `*` and looser than `^`: `-2 ^ 2` is
   // `-(2 ^ 2)`. On a literal it folds, so `-1` is a literal wherever one may be.
   function parseExpExpr() {
+    // `!b`: its operand's negation, as `not` is, binding to the operand alone
+    // (`!a == b` is `(!a) == b`). A `!` ending a name (`bump!`) is the name's.
+    if (peek().type === 'BANG') {
+      take(); // !
+      const operand = parseExpExpr();
+      return boolIf('not', operand, AST.boolLiteral(false), AST.boolLiteral(true));
+    }
     if (peek().type === 'MINUS') {
       take(); // -
       const operand = parseExpExpr();

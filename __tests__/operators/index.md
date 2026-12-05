@@ -87,6 +87,13 @@ Person = * {
 }
 ```
 
+## Boolean
+
+`and`, `or` and `not` short-circuit and bind loosest of all: `not a == b` is `not (a == b)`,
+and `and` binds tighter than `or`. A prefix `!` negates as `not` does, binding to its operand
+alone: `!a == b` is `(!a) == b`; `if (!t) { return … }` guards a null as `if (not t)` does. A `!`
+ending a name (`bump!`) is the name's (`boolean.test.js`).
+
 ## LLM Rules
 
 - Use `=` for binding.

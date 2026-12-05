@@ -110,3 +110,70 @@ describe('and, or, not — compile errors', () => {
     `)).toThrow();
   });
 });
+
+// A prefix `!` negates, as `not` does, binding to its operand alone: `!a == b` is
+// `(!a) == b`. A `!` ending a name (`bump!`) is the name's.
+describe('a prefix !', () => {
+  const script = `
+    n *Integer = 0
+    bump! = {
+      n <- n + 1
+      return true
+    }
+
+    @neg = (a Boolean) -> { return !a }
+    @twice = (a Boolean) -> { return !!a }
+    @binds = (a Boolean, b Boolean) -> { return !a == b }
+    @grouped = (k Integer) -> { return !(k > 1) and true }
+    @branch = (a Boolean) -> {
+      if (!a) { return 1 }
+      return 2
+    }
+    @guard = (t Text?) -> {
+      if (!t) { return 0 }
+      return Text.size(t)
+    }
+    @short! = (a Boolean) -> {
+      x Boolean = !a and bump!()
+      return n
+    }
+  `;
+
+  it('negates its operand', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[true], 'neg'], ty: [['Boolean']], from: 'c' } },
+      { output: { id: '1', re: [false], ty: ['Boolean'], to: 'c' } },
+      { input: { id: '2', op: [[true], 'twice'], ty: [['Boolean']], from: 'c' } },
+      { output: { id: '2', re: [true], ty: ['Boolean'], to: 'c' } },
+    );
+  });
+
+  it('binds to its operand alone, and to a group', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[true, false], 'binds'], ty: [['Boolean', 'Boolean']], from: 'c' } },
+      { output: { id: '1', re: [true], ty: ['Boolean'], to: 'c' } },
+      { input: { id: '2', op: [[5], 'grouped'], ty: [['Integer']], from: 'c' } },
+      { output: { id: '2', re: [false], ty: ['Boolean'], to: 'c' } },
+    );
+  });
+
+  it('in an if, and as a null guard\'s early exit', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[false], 'branch'], ty: [['Boolean']], from: 'c' } },
+      { output: { id: '1', re: [1], ty: ['Integer'], to: 'c' } },
+      { input: { id: '2', op: [[null], 'guard'], ty: [['null']], from: 'c' } },
+      { output: { id: '2', re: [0], ty: ['Integer'], to: 'c' } },
+      { input: { id: '3', op: [['abc'], 'guard'], ty: [['Text']], from: 'c' } },
+      { output: { id: '3', re: [3], ty: ['Integer'], to: 'c' } },
+    );
+  });
+
+  it('short-circuits beside a writer named with !', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[true], 'short!'], ty: [['Boolean']], from: 'c' } },
+      { output: { id: '1', re: [0], ty: ['Integer'], to: 'c' } },
+      { input: { id: '2', op: [[false], 'short!'], ty: [['Boolean']], from: 'c' } },
+      { output: { id: '2', re: [1], ty: ['Integer'], to: 'c' } },
+    );
+  });
+});
