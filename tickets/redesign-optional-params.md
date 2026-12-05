@@ -1,5 +1,6 @@
 ---
 created: 2026-11-29
+commit: https://github.com/cambistry/brevity-lang/commit/a1aa8ab6dedaeff1041ca8c63739468d01212c0f
 ---
 # Redesign: optional params
 
