@@ -45,9 +45,16 @@ Done: the fix, on `t/the-bv-board-s-cursor-leaves-its-ticket-when-a-change-lands
 (`WIP:` commit, `kanban/bv/__main__.bv` only; the board suite green). Next, if it's
 wanted: `land.mjs` with `--test "npm run test:board"`.
 
-## Blocked (2026-12-05)
+## Blocked (2026-12-05, again): land or drop?
 
-Waits on `the-bv-board-s-lists-model-keeps-an-older-list-when-two-changes-to-it-overlap` (Queued). Rebased on main (1b843c70); the board suite passes. Checking it under
-load (a CPU hog per core, 40 runs) failed on that bug in the sync test (the model kept an older
-inbox for 15 s), not on the cursor. Next: once it lands, rebase, run the load loop again, land
-with `npm run test:board`.
+The failure that showed again had another cause, now fixed: the host (opre/file.mjs) didn't tell
+a Dir of a write through it that put back text the file held before an outside change, so the
+board's model kept an older list (`the-bv-board-s-lists-model-keeps-an-older-list-when-two-changes-to-it-overlap`,
+landed 46846574). With that fix and without this one, 40 runs of the board suite under load
+(a CPU hog per core) passed, this ticket's view test with them; before it, about 3 in 40 failed.
+
+The question: land the `paint!` fix anyway (the cursor kept on its ticket at every paint, a guard
+against any model lag), or drop it (Won't Do)? Leaning: drop; no failure it answers is seen now.
+
+Done: the fix on `t/the-bv-board-s-cursor-leaves-its-ticket-when-a-change-lands-under-load`, rebased onto 1b843c70; the board suite green. Next, if wanted: rebase
+on main and land with `npm run test:board`.
