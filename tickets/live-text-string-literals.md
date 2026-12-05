@@ -27,3 +27,11 @@ closure, so this is the first thing to fix.
 **Tests,** on js, erlang and rust: a live string updates its subscriber when its source
 changes; a live literal in a `Text` slot is an error; a `&Text` value coerced to `Text` reads
 once; `\{{` is a literal; a `#{ }`/`{{ }}` mix.
+
+## Split (2026-12-05)
+
+This ticket lands a live string where text is live: an element's content or attribute, or a
+name bound to it (read once as `Text`); anywhere else it is refused. Live text as a value
+(a function's reply, a class's or a function's `&Text` param, a join) is
+`live-text-as-a-value`, in Queued, with what was found for it. The class-param crash in
+**Found while splitting** is a `&Text` value case, and moves there.
