@@ -1,5 +1,6 @@
 ---
 created: 2026-12-04
+commit: https://github.com/cambistry/brevity-lang/commit/af844ec891f2b634def78f8c70bdb3c566775435
 ---
 # Fix: the bv board's sync test "a first push makes origin's branch" sees lists in another order
 
