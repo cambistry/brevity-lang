@@ -16,6 +16,7 @@
 
 import * as AST from './ast.js';
 import { renameIn } from './super_calls.js';
+import { isDecline, containsDecline, hasEffect } from './declines.js';
 
 const LITERAL_TYPES = { StringLiteral: 'Text', IntLiteral: 'Integer', FloatLiteral: 'Float', DecimalLiteral: 'Decimal', BoolLiteral: 'Boolean' };
 
@@ -43,6 +44,28 @@ function asParam(node, name) {
   if (Array.isArray(node)) { node.forEach(n => asParam(n, name)); return; }
   if (node.type === 'RefRead' && node.name === name) node.type = 'Identifier';
   for (const [k, v] of Object.entries(node)) if (k !== 'loc' && v && typeof v === 'object') asParam(v, name);
+}
+
+// A clause's block with \`return unhandled\` in it: the clauses after it (\`rest\`) give its
+// value there, as if its heads hadn't matched. The block is a value, so the decline is one
+// of its statements, or alone in an \`if\` that is: \`if c { return unhandled }\` and what
+// follows are the two branches of one \`if\`.
+function declined(stmts, rest) {
+  const restBranch = () => structuredClone(rest.type === 'IfExpr' ? AST.ifBranch({ expr: rest }) : rest);
+  const where = "In a clause list, 'return unhandled' is a statement of the clause's block, or alone in an 'if' there";
+  for (let i = 0; i < stmts.length; i++) {
+    const s = stmts[i];
+    if (!containsDecline(s)) continue;
+    if (stmts.slice(0, i).some(hasEffect)) throw new Error("In a clause list, 'return unhandled' comes before anything the clause does: here a write, a send or a '!' call is before it");
+    const post = stmts.slice(i + 1);
+    if (isDecline(s)) { const r = restBranch(); return [...stmts.slice(0, i), ...(r.body ?? [AST.implicitReturn(r.expr)])]; }
+    const ifx = (s.type === 'ImplicitReturn' || s.type === 'ExprStatement') ? s.expr : null;
+    const lone = (b) => b?.body?.length === 1 && isDecline(b.body[0]);
+    if (ifx?.type !== 'IfExpr' || !lone(ifx.then) || ifx.else || !post.length || containsDecline(post)) throw new Error(where);
+    const rem = post.length === 1 && post[0].type === 'ImplicitReturn' ? AST.ifBranch({ expr: post[0].expr }) : AST.ifBranch({ body: post });
+    return [...stmts.slice(0, i), AST.implicitReturn(AST.ifExpr(ifx.cond, restBranch(), rem))];
+  }
+  return stmts;
 }
 
 export function lowerClauseList(clauses) {
@@ -84,6 +107,11 @@ export function lowerClauseList(clauses) {
       tests.push(h.values.map(v => AST.binaryExpr('===', arg(k), v)).reduce(or));
     });
     if (c.condition) tests.push(c.condition);
+    if (c.body.stmts && containsDecline(c.body.stmts)) {
+      const stmts = declined(c.body.stmts, chain);
+      // A block that is one value is that value.
+      c.body = stmts.length === 1 && stmts[0].type === 'ImplicitReturn' ? { expr: stmts[0].expr } : { stmts };
+    }
     chain = tests.length ? AST.ifExpr(tests.reduce(and), branch(c), chain) : branch(c);
   }
   // The function returns the chain's value; a list of one catch-all is its body.

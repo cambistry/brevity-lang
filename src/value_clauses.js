@@ -40,7 +40,7 @@ function sameShape(clause, later) {
 
 // Whether a clause's args are its values: each value param's arg (`names` its local in
 // the clause it's tested in) equals one of its values.
-function test(clause, names) {
+export function valueTest(clause, names) {
   const or = (a, b) => ({ ...AST.ifExpr(a, AST.ifBranch({ expr: AST.boolLiteral(true) }), AST.ifBranch({ expr: b })), boolOp: 'or' });
   const and = (a, b) => ({ ...AST.ifExpr(a, AST.ifBranch({ expr: b }), AST.ifBranch({ expr: AST.boolLiteral(false) })), boolOp: 'and' });
   return clause.params.filter(p => p.matchValues)
@@ -95,10 +95,10 @@ function settleGroup(functions, name) {
       // replying itself: the `if` is a statement, and the reply after it.
       const a = clause.body || [], b = later.body || [];
       if (repliesSelf(a) && repliesSelf(b)) {
-        const chosen = AST.ifExpr(test(clause, names), AST.ifBranch({ body: a.slice(0, -1) }), AST.ifBranch({ body: b.slice(0, -1) }));
+        const chosen = AST.ifExpr(valueTest(clause, names), AST.ifBranch({ body: a.slice(0, -1) }), AST.ifBranch({ body: b.slice(0, -1) }));
         later.body = [{ type: 'ImplicitReturn', expr: chosen, typeName: null }, b[b.length - 1]];
       } else {
-        const chosen = AST.ifExpr(test(clause, names), branchOf(a), branchOf(b));
+        const chosen = AST.ifExpr(valueTest(clause, names), branchOf(a), branchOf(b));
         later.body = [endsInValue(a) && endsInValue(b)
           ? AST.reply([{ expr: chosen, type: null, positional: true }])
           : { type: 'ImplicitReturn', expr: chosen, typeName: null }];
@@ -111,7 +111,7 @@ function settleGroup(functions, name) {
     } else {
       // No clause of its shape after it: it alone, behind its test.
       const names = new Map(clause.params.map(p => [p, p.name]));
-      clause.body = [AST.reply([{ expr: AST.ifExpr(test(clause, names), branchOf(clause.body), AST.ifBranch({ expr: { type: 'NoMatch' } })), type: null, positional: true }])];
+      clause.body = [AST.reply([{ expr: AST.ifExpr(valueTest(clause, names), branchOf(clause.body), AST.ifBranch({ expr: { type: 'NoMatch' } })), type: null, positional: true }])];
     }
     for (const p of clause.params) delete p.matchValues;
   }

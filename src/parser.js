@@ -15,6 +15,7 @@ import { hoistTypeNamespaces } from './type_namespaces.js';
 import { settleInitExits } from './init_exits.js';
 import { lowerClauseList, isPatternClause } from './clause_lists.js';
 import { settleValueClauses } from './value_clauses.js';
+import { settleDeclines } from './declines.js';
 import { resolveSuperclassChain } from './subclass.js';
 
 // The cells a setter is synthesized for: values, and references to Self.
@@ -3726,6 +3727,12 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   const isSelfSlot = (f) => f.positional && f.expr?.type === 'SelfValue' && !f.selfReturn;
 
   function parseReplyFields(sameLine = false) {
+    // `return unhandled`: the clause declines, and the next that takes the call is tried
+    // (src/declines.js). It is the whole reply.
+    if (peek().type === 'IDENT' && peek().value === 'unhandled' && REPLY_LIST_ENDS.has(tokens[pos + 1]?.type ?? 'EOF')) {
+      take(); // unhandled
+      return [{ positional: true, expr: { type: 'Decline' }, type: null }];
+    }
     if (atSelfValue() && tokens[pos + 1]?.type !== 'COMMA') {
       take(); // self
       return selfReturnFields();
@@ -7229,6 +7236,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       throw new Error(`A '*' file header is a factory's params and takes no DI ('${shown}') — declare DI with 'use' in the constructor body`);
     }
   }
+  settleDeclines(result);
   settleSilentDecls(result);
   settleBangDecls(result);
   settleWrites(result);

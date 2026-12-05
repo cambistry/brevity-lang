@@ -55,6 +55,23 @@ A default is written with `=`: `(x Text = "done")`, `(status: Text = "done")`, o
 when it can be inferred, a literal's or an expression's: `(a Integer, b = a + 1)`. A service's document shows a value param
 as its type (`state: Text`). A class's params match no values.
 
+## Declining: `return unhandled`
+
+A clause can decline the call with `return unhandled`: the clauses after it are tried, of
+any shape that takes the args, and when none does the call is unhandled
+(`return_unhandled.test.js`). It comes before anything the clause does: a write, a send
+or a `!` call before it is an error. Which later clauses take the args is known from
+their types; a later clause that takes some of the declining one's types but not all is
+an error. In a clause list, it goes on to the clauses after it.
+
+```brevity
+size = (n Integer) -> {
+  if n < 0 { return unhandled }
+  "counted"
+}
+size << (n Integer | Text) -> "other"
+```
+
 ## Redefinition Rules
 
 This is valid:
