@@ -73,3 +73,24 @@ as T takes over), and reading the whole stored profile as one value.
 
 Next, once answered: decisions into a note (superseding the arity-1 section of
 `a-type-s-value-under-destructure-and-as-2026-11-28.md`), then a build ticket.
+
+THOUGHT
+
+Use spread to get a single raw value:
+
+type X(Text) {
+  raw = (x) -> r = ...x
+}
+
+In general, does destructure ALWAYS get the raw underlying values?
+
+type Y(Integer, Integer) {
+  product = (current) -> { a, b = current; a * b }
+}
+
+If so, then spread is on solid ground.
+
+
+
+
+
