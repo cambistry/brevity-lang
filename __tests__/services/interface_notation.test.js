@@ -526,7 +526,7 @@ describe('service document — param and return fields', () => {
   });
 
   it('a param type that does not parse', () => {
-    expect(() => parseInterface('{ first (List[) -> (Element) }')).toThrow("In '(List[)': Expected type name, got end of input");
+    expect(() => parseInterface('{ first (List[]) -> (Element) }')).toThrow("In '(List[])': Expected type name, got RBRACKET");
   });
 
   it('a return type that does not parse', () => {

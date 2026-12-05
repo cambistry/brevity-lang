@@ -143,7 +143,15 @@ also Text? = null          \ the same type: `T?` is `T | null`
 
 `?` binds to the type, tighter than `*` (`*Text?` is a cell of a nullable Text), and after a type
 argument only when it follows the bracket (`List[Text]?`). `List[Text?]` is a list of nullable
-Texts. An optional field may be nullable too: `? nick: Text?` may be absent, or present and null.
+Texts.
+
+A field with a default may be omitted, and only one with a default: `type User(id: Text, nickname:
+Text = "")`. A default is a literal of the field's type; a nullable field defaults to null
+unwritten (`nick: Text?`). An omitted field takes its default where the value is built and where
+it is decoded, so a value is whole; a null field isn't sent. Params work the same way: a
+nullable param defaults to null, unless a required positional follows it. Types show optional
+fields and params bracketed, required positional, `[optional positional]`, required named,
+`[optional named]`: `(Text, [Text], x: Integer, [y: Boolean]) -> ()` (`type_optionality.test.js`).
 
 ## Tested Areas
 
@@ -151,7 +159,7 @@ Texts. An optional field may be nullable too: `? nick: Text?` may be absent, or 
 - Type construction: positional args fill positional fields, named args named fields.
 - Field access on typed values (named fields only).
 - Type equality and tag-aware comparison.
-- Type destructuring, including optional fields and fallback.
+- Type destructuring, including defaulted fields and fallback.
 - Type wire format with `authority Name` tags.
 - Cross-module type references such as `Geom::Point`.
 - Type coercion, dependencies, matching, unions, and actorization.

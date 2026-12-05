@@ -15,7 +15,7 @@ describe('type destructure — runtime', () => {
     type Point(Integer, Integer)
     type Pair(x: Integer, y: Integer)
     type Mixed(Integer, label: Text)
-    type Game(? Boolean, ? turn: Integer)
+    type Game(Boolean?, turn: Integer?)
 
     @parenPositional = {
       p = Point(1, 2)

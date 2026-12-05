@@ -102,7 +102,7 @@ function buildTypeEnv(params, body, typeDecls = null) {
             else if (item.positional) field = fields[item.idx];
             // Skip propagation for optional fields — keep the local
             // polymorphic so `??` / `(expr)?` see absence.
-            if (known(field?.paramTypeEnc) && !field.optional) env.set(item.name, field.paramTypeEnc);
+            if (known(field?.paramTypeEnc) && !(field.optional && field.defaultValue === undefined)) env.set(item.name, field.paramTypeEnc);
           }
         }
       }

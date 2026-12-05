@@ -25,12 +25,11 @@ describe('type imports — interface parser captures `type Name(...)`', () => {
     });
   });
 
-  it('parses optional/named field forms', () => {
+  it('parses optional/named field forms: the optional ones bracketed', () => {
     const parsed = parseInterface(`{
       type Game(
-        ? Boolean,
-        ? turn: Integer,
-        ? players: List[Text]
+        [Boolean],
+        [turn: Integer, players: List[Text]]
       )
     }`);
     expect(parsed.__typeDecls.Game.fields).toEqual([

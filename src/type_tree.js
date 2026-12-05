@@ -32,7 +32,13 @@ export const TT = {
   iface: (text) => ({ k: 'iface', text }),
 };
 
-const side = (items) => items.map(i => (i.name != null ? `${i.name}: ${renderType(i.type)}` : renderType(i.type))).join(', ');
+// A side's entries, its optional ones bracketed in the one shape (notes/optional-params-2026-12-04.md).
+const side = (items) => {
+  const text = (i) => (i.name != null ? `${i.name}: ${renderType(i.type)}` : renderType(i.type));
+  const group = (named, optional) => items.filter(i => (i.name != null) === named && !!i.optional === optional).map(text);
+  const bracket = (xs) => (xs.length ? [`[${xs.join(', ')}]`] : []);
+  return [...group(false, false), ...bracket(group(false, true)), ...group(true, false), ...bracket(group(true, true))].join(', ');
+};
 
 export function renderType(node) {
   switch (node.k) {

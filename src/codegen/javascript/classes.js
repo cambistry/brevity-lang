@@ -1,3 +1,4 @@
+import { wireDefault } from '../../type_defaults.js';
 import { inferType } from '../../type_infer.js';
 import { makerTag } from '../../actor_values.js';
 import { replyFieldsOf } from '../../call_types.js';
@@ -2370,7 +2371,9 @@ export function codegen(ast, options = {}) {
   const wireRegistryEntries = registryEntries(ast, ctx.typeTable).map(([lookup, key, fields]) => {
     const pos = fields.filter(f => !f.named).length;
     // \`tys\`: each field's type, by which its Text is escaped on the wire.
-    return `${JSON.stringify(lookup)}: { key: ${JSON.stringify(key)}, fields: [${fields.map(f => JSON.stringify(f.name)).join(', ')}], pos: ${pos}, tys: ${JSON.stringify(fields.map(f => f.paramTypeEnc ?? null))} }`;
+    // \`dflt\`: each field's default, which an omitted field takes as it arrives (src/type_defaults.js).
+    const dflt = fields.map(f => [f.name, wireDefault(f)]).filter(([, d]) => d).map(([n, d]) => `${JSON.stringify(n)}: ${d.int !== undefined ? `${d.int}n` : JSON.stringify(d.value)}`);
+    return `${JSON.stringify(lookup)}: { key: ${JSON.stringify(key)}, fields: [${fields.map(f => JSON.stringify(f.name)).join(', ')}], pos: ${pos}, tys: ${JSON.stringify(fields.map(f => f.paramTypeEnc ?? null))}${dflt.length ? `, dflt: { ${dflt.join(', ')} }` : ''} }`;
   }).join(', ');
   const typeKeyEntries = [...ctx.typeTable.entries()].map(([name, e]) => `${JSON.stringify(name)}: ${JSON.stringify(e.key)}`).join(', ');
   const wireBlock = `const _bv_types = { ${wireRegistryEntries} };\nconst _bv_type_keys = { ${typeKeyEntries} };\n${WIRE_PREAMBLE}\n\n`;

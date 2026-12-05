@@ -120,14 +120,14 @@ describe('T? — the same type as T | null', () => {
     expect(extract('c *Text? | Integer = 1\n').ast.actors[0].stateVarDecls[0].typeNameEnc).toEqual(extract('c *Text | null | Integer = 1\n').ast.actors[0].stateVarDecls[0].typeNameEnc);
   });
 
-  it('in a positional and a named param, as the interface says', () => {
+  it('in a positional and a named param, as the interface says: optional, its default null', () => {
     const { interface: iface } = compileSource('@f = (t Text?, n: Integer?) -> 1\n');
-    expect(iface.service.public.f[0].args).toEqual([['%or', 'Text', null], { n: ['%or', 'Integer', null] }]);
+    expect(iface.service.public.f[0].args).toEqual([['%opt', ['%or', 'Text', null]], { n: ['%opt', ['%or', 'Integer', null]] }]);
   });
 
   it('in a local and an optional field', () => {
     expect(() => compileSource(`
-      type U(id: Text, ? nick: Text?)
+      type U(id: Text, nick: Text?)
       @f = {
         x Text? = null
         return 1

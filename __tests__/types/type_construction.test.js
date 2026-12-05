@@ -61,9 +61,16 @@ describe('type declaration — parser', () => {
       .toThrow('A positional field follows a named one: positional fields come first (line 1)');
   });
 
-  it('a required positional field after an optional one is a parse error', () => {
-    expect(() => extract('type T(? Boolean, Integer)\n'))
-      .toThrow('A required positional field follows an optional one (line 1)');
+  it('a positional field without a default after one with a default is an error', () => {
+    expect(() => extract('type T(Boolean = false, Integer)\n'))
+      .toThrow("'type T': a positional field without a default follows one with a default");
+  });
+
+  it('a nullable positional field before a required one is required', () => {
+    expect(() => compileSource(`
+      type T(Text?, Integer)
+      @go = () -> { t = T("a"); return 1 }
+    `)).toThrow('expects 2 positional arguments, got 1');
   });
 
   it('a field name without its colon is a parse error', () => {

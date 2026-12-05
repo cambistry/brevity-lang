@@ -1,3 +1,4 @@
+import { wireDefault } from '../../type_defaults.js';
 import { isDynamicTy } from '../ty_tags.js';
 import { markSendScopes, lambdaValue, lambdaArmRows } from '../send_scopes.js';
 import { inspectableFunctions, fnSignatureForm, fnAddress, fnKey } from '../fn_signature.js';
@@ -272,6 +273,11 @@ function genRustProgram(actor, allActors) {
   // Each field's type, by which its Text is escaped on the wire (bv_text_map).
   const tyArms = registry.filter(([lookup, key]) => lookup === key)
     .map(([, key, fields]) => `        ${JSON.stringify(key)} => Some(json!([${fields.map(f => JSON.stringify(f.paramTypeEnc === undefined ? null : typeTag(G.ctx, f.paramTypeEnc))).join(', ')}])),`).join('\n');
+  // Each field's default, which an omitted field takes as it arrives (src/type_defaults.js).
+  const dfltArms = registry.filter(([lookup, key]) => lookup === key)
+    .map(([, key, fields]) => [key, fields.map(f => [f.name, wireDefault(f)]).filter(([, d]) => d)])
+    .filter(([, ds]) => ds.length)
+    .map(([key, ds]) => `        ${JSON.stringify(key)} => vec![${ds.map(([n, d]) => `(${JSON.stringify(n)}, json!(${JSON.stringify(d.value)}))`).join(', ')}],`).join('\n');
   const sourceArms = [...G.ctx.typeTable.entries()].map(([name, e]) => `        ${JSON.stringify(name)} => Some(${JSON.stringify(e.key)}),`).join('\n');
   // Each class, by its pool prefix: where it is declared, which fixes the address an
   // actor of it built here has as it first leaves (src/codegen/class_sites.js): its
@@ -303,6 +309,13 @@ fn bv_type_fields(key: &str) -> Option<&'static [&'static str]> {
     match key {
 ${fieldArms}
         _ => None,
+    }
+}
+#[allow(dead_code)]
+fn bv_type_dflt(key: &str) -> Vec<(&'static str, Value)> {
+    match key {
+${dfltArms}
+        _ => vec![],
     }
 }
 #[allow(dead_code)]
@@ -2578,7 +2591,12 @@ fn bv_as_try(v: &Value, d: &Value) -> Option<Value> {
     for f in fields {
         let key = f[0].as_str().unwrap_or("");
         let optional = f[2].as_bool().unwrap_or(false);
-        match src.remove(key) {
+        // An optional field omitted, or null, takes its default where it has one.
+        let got = match src.remove(key) {
+            None | Some(Value::Null) if optional && f.get(3).is_some() => f.get(3).cloned(),
+            g => g,
+        };
+        match got {
             None => { if !optional { return None; } }
             Some(Value::Null) if optional => {}
             Some(x) => {
@@ -3017,8 +3035,11 @@ fn bv_to_wire(v: &Value, fields: &[&str]) -> Value {
             if !val.is_null() { named.insert(f.to_string(), bv_wire_field(val)); }
         }
     }
-    let mut out: Vec<Value> = fields[..pos].iter()
-        .map_while(|f| m.get(*f).filter(|x| !x.is_null()).map(bv_wire_field))
+    // A null field isn't sent: the positionals end at the last that isn't null.
+    let present = |f: &&str| m.get(*f).map_or(false, |x| !x.is_null());
+    let n = fields[..pos].iter().rposition(present).map_or(0, |i| i + 1);
+    let mut out: Vec<Value> = fields[..n].iter()
+        .map(|f| m.get(*f).map(bv_wire_field).unwrap_or(Value::Null))
         .collect();
     if !named.is_empty() { out.push(Value::Object(named)); }
     Value::Array(out)
@@ -3052,6 +3073,8 @@ fn bv_from_wire(tag: &str, payload: &Value, fields: &[&str]) -> Value {
             if let Some(v) = m.get(*f) { out.insert(f.to_string(), v.clone()); }
         }
     }
+    // A field the sender omitted takes its default.
+    for (f, v) in bv_type_dflt(name) { out.entry(f.to_string()).or_insert(v); }
     Value::Object(out)
 }
 impl BvStr for Value {

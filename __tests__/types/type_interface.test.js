@@ -13,12 +13,19 @@ describe('type interface — the document\'s types', () => {
     expect(iface.service.types).toEqual({ ':Point': ['Integer', 'Integer'] });
   });
 
-  it('optional fields', () => {
+  it('a field with a default is optional', () => {
     const { interface: iface } = extract(`
-      type Game(? Boolean, ? turn: Integer, ? players: List[Text])
+      type Prefs(Text = "plain", size: Integer = 12)
+    `);
+    expect(iface.service.types).toEqual({ ':Prefs': [['%opt', 'Text'], { size: ['%opt', 'Integer'] }] });
+  });
+
+  it('a nullable field is optional, its default null', () => {
+    const { interface: iface } = extract(`
+      type Game(Boolean?, turn: Integer?, players: List[Text]?)
     `);
     expect(iface.service.types).toEqual({
-      ':Game': [['%opt', 'Boolean'], { turn: ['%opt', 'Integer'], players: ['%opt', ['%t', 'List', ['Text']]] }],
+      ':Game': [['%opt', ['%or', 'Boolean', null]], { turn: ['%opt', ['%or', 'Integer', null]], players: ['%opt', ['%or', ['%t', 'List', ['Text']], null]] }],
     });
   });
 

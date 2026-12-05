@@ -1569,10 +1569,11 @@ function validateProgram(ast, options = {}) {
   // manifest entries (a local actor extending a manifest class, or vice
   // versa, would walk through both).
   //
-  // Manifest fields use an explicit `? ` prefix on the slot to mark it
-  // optional; that flag is carried as `param.optional` and read by
-  // clauseAccepts. `Type | null` is just a nullable value type and does
-  // NOT imply optionality on its own.
+  // Manifest fields bracket their optional slots (`(Text, [Integer])`,
+  // src/parser_interface.js); that flag is carried as `param.optional` and
+  // read by clauseAccepts. In a manifest, `Type | null` is just a nullable
+  // value type and does NOT imply optionality on its own: the brackets say
+  // what its service takes.
   for (const synth of manifestActors) {
     const flat = new Set();
     for (const fn of synth.functions) flat.add(fn.name);
@@ -2438,6 +2439,18 @@ function checkTypeConstructions(ast, remotesParsed = {}) {
           `Type construction '${label}(...)' is missing required ` +
           `field${missing.length === 1 ? '' : 's'} ${missing.map(m => `'${m}'`).join(', ')}`,
         );
+      }
+      // An omitted field takes its default (src/type_defaults.js), so a value is whole
+      // wherever it's built. A remote type's defaults are its own: its omitted fields stay so.
+      const omittedPos = posFields.slice(positional.length);
+      if (omittedPos.length && omittedPos.every(f => f.defaultValue !== undefined)) {
+        const at = node.args.findIndex(a => a?.type === 'NamedArgsBag');
+        node.args.splice(at === -1 ? node.args.length : at, 0, ...omittedPos.map(f => structuredClone(f.defaultValue)));
+      }
+      const omittedNamed = namedFields.filter(f => !namedKeys.includes(f.name) && f.defaultValue !== undefined);
+      if (omittedNamed.length) {
+        const bag = namedBag ?? (node.args.push({ type: 'NamedArgsBag', fields: {} }), node.args[node.args.length - 1]);
+        for (const f of omittedNamed) bag.fields[f.name] = structuredClone(f.defaultValue);
       }
       // Contextual inference: a callback field (`paramType` is a function sig)
       // filled by a lambda gets its untyped params typed from that signature.
@@ -3855,7 +3868,7 @@ function buildTypeEnvEnc(params, body, { decls = null, depNames = null, typeOfNa
           if (item.named) field = fields.find(f => f.name === item.name);
           else if (item.key !== undefined) field = fields.find(f => f.name === item.key);
           else if (item.positional) field = fields[item.idx];
-          if (field?.paramTypeEnc !== undefined && !field.optional) env.set(item.name, field.paramTypeEnc);
+          if (field?.paramTypeEnc !== undefined && !(field.optional && field.defaultValue === undefined)) env.set(item.name, field.paramTypeEnc);
         }
       }
     }
@@ -4217,15 +4230,12 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     }
   };
   if (!inferOnly) for (const s of body) walkForInstanceFits(s);
+  // A signature in the one shape, its optional params bracketed: `(Text, [Text], x: Integer)`.
   const formatSig = (params) => {
-    const parts = params.map(p => {
-      const opt = isOptional(p) ? '? ' : '';
-      const nm = p.positional ? '' : `:${p.key || p.name} `;
-      const ty = nodeShown(p);
-      const rest = p.rest ? '*' : '';
-      return `${opt}${nm}${ty}${rest}`;
-    });
-    return `<${parts.join(', ')}>`;
+    const text = (p) => `${p.positional ? '' : `${p.key || p.name}: `}${nodeShown(p)}${p.rest ? '*' : ''}`;
+    const group = (positional, optional) => params.filter(p => !!p.positional === positional && !!isOptional(p) === optional).map(text);
+    const bracket = (xs) => (xs.length ? [`[${xs.join(', ')}]`] : []);
+    return `(${[...group(true, false), ...bracket(group(true, true)), ...group(false, false), ...bracket(group(false, true))].join(', ')})`;
   };
   const checkConstructorCall = (callExpr) => {
     if (callExpr.callee?.type !== 'Identifier') return;

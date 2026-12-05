@@ -227,10 +227,10 @@ describe('service interface — private function excluded', () => {
   });
 });
 
-// ── Optional args in iface — `? ` slot prefix ────────────────────────────
+// ── Optional args in iface — a param with a default ─────────────────────
 
 describe('service interface — optional args', () => {
-  it('positional optional shows ? Type', () => {
+  it('a positional param with a default is optional', () => {
     const { interface: iface } = extract(`
       @add = (
         a Integer
@@ -244,7 +244,7 @@ describe('service interface — optional args', () => {
     });
   });
 
-  it('named optional shows ? name: Type', () => {
+  it('a named param with a default is optional', () => {
     const { interface: iface } = extract(`
       @greet = (
         name: Text
@@ -783,7 +783,7 @@ describe('service interface — general unions', () => {
       public: {
         maybe: [
           {
-            args: [['%or', 'Integer', 'Text', null]],
+            args: [['%opt', ['%or', 'Integer', 'Text', null]]],
             re: [['%or', 'Integer', 'Text', null]],
             writes: false,
           },

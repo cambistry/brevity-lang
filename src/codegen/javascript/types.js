@@ -57,7 +57,7 @@ export function buildTypeEnv(params, body, stateVarEnv = null, remotes = null, t
           else if (item.positional) field = fields[item.idx];
           // Skip propagation for optional fields — the local must stay
           // polymorphic so `??` and `(expr)?` see the absent state.
-          if (known(field?.paramTypeEnc) && !field.optional) t = field.paramTypeEnc;
+          if (known(field?.paramTypeEnc) && !(field.optional && field.defaultValue === undefined)) t = field.paramTypeEnc;
         }
         // Propagate explicit types from ObjectConstructor RHS when LHS has no annotation
         if (!known(t) && src.type === 'ObjectConstructor') {

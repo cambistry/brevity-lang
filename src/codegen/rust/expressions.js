@@ -529,6 +529,7 @@ function genRustExprBody(expr, typeEnv, eCtx) {
     // evaluated ahead into a temporary (`_precomputedValue`, src/codegen/rust/handlers.js).
     const callYieldsValue = (code) => RUST_ONE_END.test(code);
     const numOps = ['+', '-', '*', '/', '%', '>', '<', '>=', '<=', '==', '!='];
+    // A fallback (\`a ?? b\`) is a Value, as its sides may be.
     // A local of a type with null (\`T?\`, a guard having narrowed it) is held as a Value, and
     // its value is a T, except where it's compared with null.
     const againstNull = expr.left.type === 'NullLiteral' || expr.right.type === 'NullLiteral';
@@ -537,11 +538,13 @@ function genRustExprBody(expr, typeEnv, eCtx) {
       || (expr.left.type === 'Identifier' && G.ctx.stateVarNames.has(expr.left.name))
       || (expr.left.type === 'Identifier' && typeEnv && typeEnv.has(expr.left.name) && typeEnv.get(expr.left.name) === undefined)
       || expr.left.type === 'DotAccessExpr'
+      || (expr.left.type === 'BinaryExpr' && expr.left.op === '??')
       || (expr.left.type === 'FunctionCallExpr' && (left.includes('_cfr = self.') || expr.left.outerFnCall || expr.left._precomputedValue || callYieldsValue(left)));
     const rIsValue = nullableLocal(expr.right) || expr.right.type === 'StateVar' || expr.right.type === 'RefRead'
       || (expr.right.type === 'Identifier' && G.ctx.stateVarNames.has(expr.right.name))
       || (expr.right.type === 'Identifier' && typeEnv && typeEnv.has(expr.right.name) && typeEnv.get(expr.right.name) === undefined)
       || expr.right.type === 'DotAccessExpr'
+      || (expr.right.type === 'BinaryExpr' && expr.right.op === '??')
       || (expr.right.type === 'FunctionCallExpr' && (right.includes('_cfr = self.') || expr.right.outerFnCall || expr.right._precomputedValue || callYieldsValue(right)));
     // Slice 10: type field access (`coords.x` where `coords` is a *Point
     // state cell or a typed local) infers the field's declared type so

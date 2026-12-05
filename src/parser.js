@@ -1107,35 +1107,59 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     return AST.objectConstructor(args);
   }
 
+  // A function type's inputs, the optional ones bracketed in the one shape: required
+  // positional, [optional positional], required named, [optional named]
+  // (notes/optional-params-2026-12-04.md).
   function parseFunctionType() {
     expect('LPAREN');
     const inputs = [];
     const listOpen = pos;
+    // 0 required positional, 1 its group, 2 required named, 3 its group.
+    let stage = 0;
+    const shapeError = () => new Error(`A function type's inputs go required positional, [optional positional], required named, [optional named] (line ${peek().line})`);
+    const input = (optional) => {
+      if (peek().type !== 'IDENT') throw new Error('Expected identifier or type in function type input');
+      if (tokens[pos + 1]?.type === 'COLON') {
+        // name: Type — named field (trailing colon)
+        const name = take().value;
+        take(); // COLON
+        return { name, type: parseTypeNode(), ...(optional && { optional }) };
+      }
+      if (tokens[pos + 1]?.type === 'IDENT') {
+        // name Type — named field (whitespace)
+        const name = take().value;
+        return { name, type: parseTypeNode(), ...(optional && { optional }) };
+      }
+      // Unnamed type
+      return { type: parseTypeNode(), ...(optional && { optional }) };
+    };
     while (peek().type !== 'RPAREN') {
       if (skipListBreaks()) continue;
       expectListSeparator(listOpen, 'inputs');
       if (peek().type === 'COMMA') { expectItemBeforeComma(listOpen, 'inputs'); consume(); continue; }
-      if (peek().type === 'IDENT') {
-        const name = peek().value;
-        if (tokens[pos + 1]?.type === 'COLON') {
-          // name: Type — named field (trailing colon)
-          take(); // name
-          take(); // COLON
-          const type = parseTypeNode();
-          inputs.push({ name, type });
-        } else if (tokens[pos + 1]?.type === 'IDENT') {
-          // name Type — named field (whitespace)
-          take(); // name
-          const type = parseTypeNode();
-          inputs.push({ name, type });
-        } else {
-          // Unnamed type
-          const type = parseTypeNode();
-          inputs.push({ type });
+      if (peek().type === 'LBRACKET') {
+        take();
+        const group = [];
+        while (peek().type !== 'RBRACKET') {
+          if (peek().type === 'COMMA' && group.length) { take(); continue; }
+          if (peek().type === 'LBRACKET') throw new Error(`An optional group holds no group (line ${peek().line})`);
+          group.push(input(true));
         }
-      } else {
-        throw new Error('Expected identifier or type in function type input');
+        take(); // ]
+        if (!group.length) throw new Error(`An optional group holds inputs (line ${peek().line})`);
+        const named = group.map(i => i.name != null);
+        if (named.some(n => n !== named[0])) throw new Error(`An optional group holds positional inputs or named ones, not both (line ${peek().line})`);
+        const at = named[0] ? 3 : 1;
+        if (stage >= at) throw shapeError();
+        stage = at;
+        inputs.push(...group);
+        continue;
       }
+      const one = input(false);
+      const at = one.name != null ? 2 : 0;
+      if (stage > at) throw shapeError();
+      stage = at;
+      inputs.push(one);
     }
     expect('RPAREN');
     inSignature++;
@@ -6600,7 +6624,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   // Parse one type field declaration:
   //   `Type`         — positional
   //   `name: Type`   — named
-  //   `? Type`, `? name: Type` — optional
+  //   `… = literal`  — with a default, so a construction may omit it (src/type_defaults.js)
   // A positional field has no name: it is read by position, as an Object's
   // positional entries are (notes/positional-type-fields-2026-11-26.md). Its
   // runtime key is its index among the positional fields, which no name spells.
@@ -6641,22 +6665,25 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   }
 
   function parseTypeField(fields) {
-    let optional = false;
-    if (peek().type === 'QUESTION') {
+    // A field's default: a literal, after its type.
+    const defaultOf = () => {
+      if (peek().type !== 'EQUALS') return undefined;
       take();
-      optional = true;
-    }
+      const line = peek().line;
+      const d = parseDefaultLiteral();
+      if (!['COMMA', 'RPAREN', 'NEWLINE', 'BLOCK_SEP', 'EOF'].includes(peek().type)) throw new Error(`A field's default is a literal (line ${line})`);
+      return d;
+    };
     if (peek().type === 'IDENT' && tokens[pos + 1]?.type === 'COLON') {
       const fieldName = take().value;
       take(); // :
       const paramType = parseType();
-      return AST.typeField(silentFieldName(fieldName, paramType), paramType, { optional, named: true });
+      return AST.typeField(silentFieldName(fieldName, paramType), paramType, { named: true, defaultValue: defaultOf() });
     }
     const line = peek().line;
-    if (fields.some(f => f.named)) throw new Error(`A positional field follows a named one: positional fields come first (line ${line})`);
-    if (!optional && fields.some(f => f.optional)) throw new Error(`A required positional field follows an optional one (line ${line})`);
     const paramType = parseType();
-    return AST.typeField(String(fields.length), paramType, { optional });
+    if (fields.some(f => f.named)) throw new Error(`A positional field follows a named one: positional fields come first (line ${line})`);
+    return AST.typeField(String(fields.length), paramType, { defaultValue: defaultOf() });
   }
 
   // Parse `type Name(fields)` (delimited form, single- or multi-line) or
@@ -6701,7 +6728,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       while (peek().type === 'NEWLINE') consume();
       let last = -1;
       while (peek().type !== 'EOF' && peek().type !== 'BLOCK_SEP' && !isTypeKw()) {
-        const startsField = () => ['IDENT', 'LPAREN', 'QUESTION'].includes(peek().type);
+        const startsField = () => ['IDENT', 'LPAREN'].includes(peek().type);
         expectEntryEnd(last, () => !startsField(), 'fields');
         if (peek().type === 'COMMA' || peek().type === 'NEWLINE') { if (peek().type === 'COMMA') expectItemBeforeComma(undefined, 'the list'); consume(); continue; }
         if (!startsField()) break;

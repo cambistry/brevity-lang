@@ -171,6 +171,16 @@ const showName = (a) => (ownNames(a) ? ownNames(a).join('::') : a);
 const showEntries = (list, nameOf = showName, opts = {}) => list.flatMap(e => (isEntries(e)
   ? Object.entries(e).map(([k, v]) => `${k}: ${show(v, nameOf, opts)}`)
   : [show(e, nameOf, opts)])).join(', ');
+// A function's args or a shape's fields, its optional ones bracketed in the one shape
+// (notes/optional-params-2026-12-04.md): `Text, [Text], x: Integer, [y: Boolean]`.
+const showFields = (list, nameOf = showName, opts = {}) => {
+  const items = list.flatMap(e => (isEntries(e)
+    ? Object.entries(e).map(([k, v]) => ({ named: true, optional: isOptional(v), text: `${k}: ${show(v, nameOf, opts)}` }))
+    : [{ named: false, optional: isOptional(e), text: show(e, nameOf, opts) }]));
+  const group = (named, optional) => items.filter(x => x.named === named && x.optional === optional).map(x => x.text);
+  const bracket = (xs) => (xs.length ? [`[${xs.join(', ')}]`] : []);
+  return [...group(false, false), ...bracket(group(false, true)), ...group(true, false), ...bracket(group(true, true))].join(', ');
+};
 // A function type's reply, as its signature writes it after the arrow.
 export const showReply = (sig, nameOf = showName, opts = {}) => {
   if (!sig.re) return '.';
@@ -188,14 +198,14 @@ export function show(t, nameOf = showName, opts = {}) {
   if (isOptional(t)) return show(optionalType(t), nameOf, opts);
   if (isFn(t)) {
     const sig = fnSignature(t);
-    return `(${showEntries(sig.args || [], nameOf, opts)}) ${sig.re ? fnArrow(t) : '=>'} ${showReply(sig, nameOf, opts)}`;
+    return `(${showFields(sig.args || [], nameOf, opts)}) ${sig.re ? fnArrow(t) : '=>'} ${showReply(sig, nameOf, opts)}`;
   }
   if (isGeneric(t)) {
     const name = genericName(t);
     if (opts.bareList && name === 'List' && listElement(t) === 'Anything') return nameOf(name);
     return `${nameOf(name)}[${showEntries(genericParams(t), nameOf, opts)}]`;
   }
-  if (isShape(t)) return `(${showEntries(t, nameOf, opts)})`;
+  if (isShape(t)) return `(${showFields(t, nameOf, opts)})`;
   throw new Error(`Unrecognized type: ${JSON.stringify(t)}`);
 }
 

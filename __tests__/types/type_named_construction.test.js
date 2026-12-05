@@ -107,7 +107,7 @@ describe('named construction — accepted forms', () => {
 
   it('named fills a required field and omits a trailing optional', () => {
     expect(() => compileSource(`
-      type User(id: Text, ? nickname: Text)
+      type User(id: Text, nickname: Text?)
       @go = { u = User(id: "a")
         return result: 1 }
     `)).not.toThrow();
@@ -115,7 +115,7 @@ describe('named construction — accepted forms', () => {
 
   it('named fills both a required and an optional field', () => {
     expect(() => compileSource(`
-      type User(id: Text, ? nickname: Text)
+      type User(id: Text, nickname: Text?)
       @go = { u = User(id: "a", nickname: "ace")
         return result: 1 }
     `)).not.toThrow();
@@ -123,7 +123,7 @@ describe('named construction — accepted forms', () => {
 
   it('named can supply an optional while skipping another optional', () => {
     expect(() => compileSource(`
-      type Opts(? a: Integer, ? b: Integer)
+      type Opts(a: Integer?, b: Integer?)
       @go = { o = Opts(b: 2)
         return result: 1 }
     `)).not.toThrow();
@@ -131,7 +131,7 @@ describe('named construction — accepted forms', () => {
 
   it('all-optional type constructed with every field named', () => {
     expect(() => compileSource(`
-      type Opts(? a: Integer, ? b: Integer)
+      type Opts(a: Integer?, b: Integer?)
       @go = { o = Opts(a: 1, b: 2)
         return result: 1 }
     `)).not.toThrow();
@@ -234,7 +234,7 @@ describe('named construction — runtime field placement', () => {
     type Point(x: Integer, y: Integer)
     type Pt(Integer, y: Integer)
     type Vec3(x: Integer, y: Integer, z: Integer)
-    type User(id: Integer, ? nickname: Integer)
+    type User(id: Integer, nickname: Integer?)
     type Person(name: Text, age: Integer)
 
     @allNamed = () -> result: (Point(x: 10, y: 20).x)

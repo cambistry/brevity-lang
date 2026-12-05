@@ -1,3 +1,4 @@
+import { wireDefault } from './type_defaults.js';
 // `as T` renders a value as T or fails. This pass runs last in validate and turns
 // every `as` that the compiler can't settle into an `AsExpr`, which each backend
 // emits as a call to its `as` runtime. It also adds that check to typed binds of
@@ -38,7 +39,11 @@ export function asDescriptor(t, typeDecls, seen = new Set()) {
   const decl = typeDecls.get(t);
   if (!decl || seen.has(t)) return null;
   const inner = new Set(seen).add(t);
-  return { t: decl.key ?? decl.name, f: (decl.fields || []).map(f => [f.name, asDescriptor(f.paramTypeEnc, typeDecls, inner), !!f.optional]) };
+  // An optional field's default, in its wire form, as a fourth entry (src/type_defaults.js).
+  return { t: decl.key ?? decl.name, f: (decl.fields || []).map(f => {
+    const d = wireDefault(f);
+    return [f.name, asDescriptor(f.paramTypeEnc, typeDecls, inner), !!f.optional, ...(d ? [d.value] : [])];
+  }) };
 }
 
 // Whether a type says anything: neither unknown nor holding `Anything`.
@@ -494,7 +499,7 @@ export function lowerAs(ast) {
       const t = node.object.resultTypeEnc;
       node.object = asExpr(node.object, t, asDescriptor(t, typeDecls));
       const f = typeDecls.get(t).fields?.find(x => x.name === node.property);
-      if (f && !f.optional && node.fieldTypeEnc === undefined && f.paramTypeEnc !== undefined) node.fieldTypeEnc = f.paramTypeEnc;
+      if (f && !(f.optional && f.defaultValue === undefined) && node.fieldTypeEnc === undefined && f.paramTypeEnc !== undefined) node.fieldTypeEnc = f.paramTypeEnc;
       return;
     }
     if (node.type === 'IfBranch' || (node.expr && node.typeNameEnc !== undefined && !STATEMENTS.has(node.type))) {

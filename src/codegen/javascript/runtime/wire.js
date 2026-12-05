@@ -28,14 +28,14 @@ export function _bv_to_wire(v, _bv_types) {
     for (let l = x; l != null && !Array.isArray(l); l = l.tail) items.push(asWire(l.head));
     return items;
   };
+  // A null field isn't sent, a receiver's default for it being null: a named one's
+  // left out, and the positionals end at the last that isn't null.
   const named = {};
-  decl.fields.forEach((f, i) => { if (i >= decl.pos && v[f] !== undefined) named[f] = field(v[f], i); });
+  decl.fields.forEach((f, i) => { if (i >= decl.pos && v[f] != null) named[f] = field(v[f], i); });
+  let n = decl.pos;
+  while (n > 0 && v[decl.fields[n - 1]] == null) n--;
   const out = [];
-  for (let i = 0; i < decl.pos; i++) {
-    const f = decl.fields[i];
-    if (v[f] === undefined) break;
-    out.push(field(v[f], i));
-  }
+  for (let i = 0; i < n; i++) out.push(field(v[decl.fields[i]] ?? null, i));
   if (Object.keys(named).length > 0) out.push(named);
   return out;
 }
@@ -106,6 +106,8 @@ export function _bv_from_wire(tag, payload, _bv_types) {
   if (named) {
     decl.fields.forEach((f, i) => { if (i >= decl.pos && f in named) out[f] = field(named[f], i); });
   }
+  // A field the sender omitted takes its default.
+  if (decl.dflt) for (const f of Object.keys(decl.dflt)) if (!(f in out)) out[f] = decl.dflt[f];
   return out;
 }
 

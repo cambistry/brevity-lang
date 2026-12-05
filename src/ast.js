@@ -16,8 +16,8 @@ export const program = (actors, dependencies, types = []) =>
 export const typeDecl = (name, fields) =>
   ({ type: 'TypeDecl', name, fields });
 
-export const typeField = (name, paramType, { optional = false, named = false } = {}) =>
-  ({ type: 'TypeField', name, paramType, ...(optional && { optional }), ...(named && { named }) });
+export const typeField = (name, paramType, { optional = false, named = false, defaultValue } = {}) =>
+  ({ type: 'TypeField', name, paramType, ...(optional && { optional }), ...(named && { named }), ...(defaultValue !== undefined && { defaultValue }) });
 
 export const typeConstruction = (typeName, args) =>
   ({ type: 'TypeConstruction', typeName, args });

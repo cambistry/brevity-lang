@@ -7,7 +7,7 @@ import { createActor, expectActorBehavior, expectBehavior } from '../helpers.js'
 describe('a typed reply from a class in the same file', () => {
   const script = `
     type Item(name: Text)
-    type Game(turn: Integer, ? note: Text)
+    type Game(turn: Integer, note: Text?)
 
     C = *{
       n *Integer = 0

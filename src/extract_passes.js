@@ -1,3 +1,4 @@
+import { settleDefaults } from './type_defaults.js';
 import { withTailReply } from './return_shapes.js';
 import { lowerTypeNamespaces, refuseKeptArgs } from './type_namespaces.js';
 import { lowerEntryGrants } from './entry_grants.js';
@@ -544,6 +545,8 @@ function readRequestFields(actor) {
 }
 
 export function runExtractPasses(ast) {
+  // Which fields and params may be omitted: those with defaults (src/type_defaults.js).
+  settleDefaults(ast);
   // An actor's entry granted to a local function: a copy of it on the entry.
   lowerEntryGrants(ast);
   // A header's return type, on each return point (src/declared_returns.js).

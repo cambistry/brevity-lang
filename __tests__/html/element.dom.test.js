@@ -49,10 +49,9 @@ async function expectBehavior(actor, ...steps) {
 // name. Canonical call form is therefore bare: `div(...)` and `Aria(...)`,
 // not `HTML.div(...)`.
 //
-// Manifest fields prefixed `? ` are optional slots — callers can omit any
-// of them and the runtime supplies a default (null for unset attributes).
-// `? ` is interface-level only; source-level actor params declare
-// optionality via an explicit default value.
+// Manifest fields marked optional — bracketed in its text — are slots callers
+// can omit, and the runtime supplies a default (null for unset attributes).
+// Source-level actor params declare optionality by a default value.
 //
 // Tests import domDocument directly — the same string the browser runtime
 // registers at startup — so we exercise the real ~70-attribute Element and

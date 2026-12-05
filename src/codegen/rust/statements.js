@@ -1214,7 +1214,7 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
             const fieldName = field.name;
             // Optional fields stay as Value so `??` / `(expr)?` can see
             // absence; only required fields get the typed binding.
-            const ftype = item.typeEnc ?? (field.optional ? undefined : field.paramTypeEnc);
+            const ftype = item.typeEnc ?? (field.optional && field.defaultValue === undefined ? undefined : field.paramTypeEnc);
             const accessor = `(${srcRef}).get(${JSON.stringify(fieldName)}).cloned().unwrap_or(Value::Null)`;
             if (ftype !== undefined) {
               lines.push(`${I}let ${mintRustSsa(item.name)}: ${rustType(ftype)} = ${convertFromValue(accessor, ftype)};`);

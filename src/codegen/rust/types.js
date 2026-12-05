@@ -893,7 +893,7 @@ function buildTypeEnv(params, body) {
           else if (item.positional) field = fields[item.idx];
           // Skip propagation for optional fields — keep the local as
           // Value so `??` / `(expr)?` see absence.
-          if (known(field?.paramTypeEnc) && !field.optional) t = field.paramTypeEnc;
+          if (known(field?.paramTypeEnc) && !(field.optional && field.defaultValue === undefined)) t = field.paramTypeEnc;
         }
         // Infer type from ObjectConstructor source if pattern lacks type
         if (!known(t) && s.source.type === 'ObjectConstructor') {

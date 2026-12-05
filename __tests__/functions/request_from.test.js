@@ -135,6 +135,6 @@ describe('a function reads its request\'s from — compile errors', () => {
   });
 
   it('it is not an arg: a call passes the params only', () => {
-    expect(() => compileSource('who = (a Text)(:from) -> { return from }\n@g = { x Text = who("a", "c"); return x }\n')).toThrow("'who()' call doesn't match any function signature: <Text>. Got 2 positional.");
+    expect(() => compileSource('who = (a Text)(:from) -> { return from }\n@g = { x Text = who("a", "c"); return x }\n')).toThrow("'who()' call doesn't match any function signature: (Text). Got 2 positional.");
   });
 });

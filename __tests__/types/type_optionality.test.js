@@ -1,79 +1,108 @@
 import { extract } from '../../index.js';
 import { expectBehavior, compileSource } from '../helpers.js';
 
-// Slice 11 of types-implementation-plan-2026-04-27: optionality. The `?`
-// field qualifier marks a field as optional. The `(expr)?` postfix returns
-// Boolean (true when expr resolves to a non-null value). The `??` infix is
-// a fallback operator. Positional construction allows omitting trailing
-// optional fields.
+// A field or param may be omitted when it has a default, and only then
+// (notes/optional-params-2026-12-04.md). A type field's default is a literal of its
+// type; a nullable one defaults to null unwritten. An omitted field takes its default
+// where the value is built and where it is decoded, so a value is whole. Types show the
+// optional fields and params bracketed: `(Text, [Text], x: Integer, [y: Boolean])`.
 
-describe('type optionality — declarations', () => {
-  it('parses ? prefix as the optional field marker', () => {
+describe('type defaults — declarations', () => {
+  it('a field with a default, and a nullable one, is optional', () => {
     const { ast } = extract(`
       type Game(
-        ? Boolean,
-        ? turn: Integer
+        Boolean = false,
+        turn: Integer?,
+        name: Text
       )
     `);
-    const fields = ast.types[0].fields;
-    expect(fields[0].optional).toBe(true);
-    expect(fields[1].optional).toBe(true);
-    expect(fields[1].named).toBe(true);
+    expect(ast.types[0].fields.map(f => !!f.optional)).toEqual([true, true, false]);
+  });
+
+  it('a default is of its field\'s type', () => {
+    expect(() => compileSource(`
+      type Prefs(size: Integer = "big")
+      @go = () -> 1
+    `)).toThrow("'type Prefs': field 'size''s default isn't an Integer");
+  });
+
+  it('a default is a literal', () => {
+    expect(() => compileSource(`
+      type Prefs(size: Integer = 1 + 2)
+      @go = () -> 1
+    `)).toThrow("A field's default is a literal (line 2)");
+  });
+
+  it('no field is marked optional but by its default', () => {
+    expect(() => compileSource(`
+      type Prefs(? size: Integer)
+      @go = () -> 1
+    `)).toThrow();
   });
 });
 
-describe('type optionality — construction', () => {
-  it('allows construction with every optional supplied', () => {
+describe('type defaults — construction', () => {
+  it('a field with no default is given', () => {
     expect(() => compileSource(`
-      type Game(? Boolean, ? turn: Integer)
-      @go = {
-        g = Game(true, turn: 5)
-        return result: 1
-      }
-    `)).not.toThrow();
-  });
-
-  it('allows omitting trailing optionals', () => {
-    expect(() => compileSource(`
-      type Game(? Boolean, ? turn: Integer)
-      @go = {
-        g = Game(true)
-        return result: 1
-      }
-    `)).not.toThrow();
-  });
-
-  it('allows zero args when all fields are optional', () => {
-    expect(() => compileSource(`
-      type Game(? Boolean, ? turn: Integer)
-      @go = {
-        g = Game()
-        return result: 1
-      }
-    `)).not.toThrow();
-  });
-
-  it('rejects too few args when required fields exist', () => {
-    expect(() => compileSource(`
-      type User(Text, ? nickname: Text)
+      type User(Text, nickname: Text?)
       @go = {
         u = User()
         return result: 1
       }
     `)).toThrow();
   });
+
+  const script = `
+    type Prefs(Text = "plain", size: Integer = 12, note: Text?)
+    @omitted = () -> {
+      p = Prefs()
+      style, ... = p
+      s Text = style
+      z Integer = p.size
+      n Text = p.note ?? "none"
+      return s: s, z: z, n: n
+    }
+    @given = () -> {
+      p = Prefs("bold", size: 9, note: "x")
+      style, ... = p
+      s Text = style
+      z Integer = p.size
+      n Text = p.note ?? "none"
+      return s: s, z: z, n: n
+    }
+    @whole = () -> Prefs(size: 3)
+    @same = () -> result: Prefs() == Prefs("plain", size: 12, note: null)
+  `;
+
+  it('an omitted field takes its default', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'omitted', from: 'c' } },
+      { output: { id: '1', re: [{ s: 'plain', z: 12, n: 'none' }], ty: [{ s: 'Text', z: 'Integer', n: 'Text' }], to: 'c' } },
+      { input: { id: '2', op: 'given', from: 'c' } },
+      { output: { id: '2', re: [{ s: 'bold', z: 9, n: 'x' }], ty: [{ s: 'Text', z: 'Integer', n: 'Text' }], to: 'c' } },
+    );
+  });
+
+  it('a value built with a default is whole (a null field isn\'t sent), and the same as one given it', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'whole', from: 'c' } },
+      { output: { id: '1', re: [['plain', { size: 3 }]], ty: [':Prefs'], to: 'c' } },
+      { input: { id: '2', op: 'same', from: 'c' } },
+      { output: { id: '2', re: [{ result: true }], ty: [{ result: 'Boolean' }], to: 'c' } },
+    );
+  });
 });
 
-describe('type optionality — operators', () => {
+describe('type defaults — a nullable field\'s', () => {
   const script = `
-    type Game(? Boolean, ? turn: Integer)
+    type Game(Boolean?, turn: Integer?)
     @valuePresent = () -> result: (Game(true, turn: 5).turn ?? 0)
     @valueOmitted = () -> result: (Game(true).turn ?? 99)
     @isPresent = () -> result: (Game(true, turn: 5).turn)?
     @isAbsent = () -> result: (Game(true).turn)?
   `;
 
-  it('?? returns the value when present', async () => {
+  it('?? returns the value when given', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'valuePresent', from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 5 }], to: 'c' } },
@@ -87,17 +116,122 @@ describe('type optionality — operators', () => {
     );
   });
 
-  it('(expr)? is true when present', async () => {
+  it('(expr)? is true when given', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'isPresent', from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Boolean' }], re: [{ result: true }], to: 'c' } },
     );
   });
 
-  it('(expr)? is false when absent', async () => {
+  it('(expr)? is false when omitted', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'isAbsent', from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Boolean' }], re: [{ result: false }], to: 'c' } },
+    );
+  });
+});
+
+describe('a nullable param defaults to null', () => {
+  const script = `
+    greet = (name Text, title Text?, loud: Boolean?) -> {
+      t = title ?? "friend"
+      l = loud ?? false
+      if l { return "HI #{t} #{name}" }
+      "hi #{t} #{name}"
+    }
+    @short = () -> {
+      v Text = greet("ann")
+      return v
+    }
+    @long = () -> {
+      v Text = greet("ann", "dr", loud: true)
+      return v
+    }
+    @pub = (n Integer, m Integer?) -> result: n + (m ?? 10)
+  `;
+
+  it('a function\'s, so a call may omit it', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'short', from: 'c' } },
+      { output: { id: '1', re: ['hi friend ann'], ty: ['Text'], to: 'c' } },
+      { input: { id: '2', op: 'long', from: 'c' } },
+      { output: { id: '2', re: ['HI dr ann'], ty: ['Text'], to: 'c' } },
+    );
+  });
+
+  it('a public function\'s, so a request may omit it', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[1], 'pub'], ty: [['Integer']], from: 'c' } },
+      { output: { id: '1', re: [{ result: 11 }], ty: [{ result: 'Integer' }], to: 'c' } },
+    );
+  });
+
+  it('not when a required positional follows it', () => {
+    expect(() => compileSource(`
+      f = (a Text?, b Integer) -> b
+      @go = () -> { v Integer = f(1); return v }
+    `)).toThrow();
+  });
+});
+
+describe('types show their optional fields bracketed', () => {
+  it('a function type in source takes its optional inputs bracketed', () => {
+    const { interface: iface } = extract(`
+      type Btn(on: (Integer, [Text], k: Integer, [j: Boolean]) -> ())
+    `);
+    expect(iface.service.types[':Btn']).toEqual([{ on: ['%f', { args: ['Integer', ['%opt', 'Text'], { k: 'Integer', j: ['%opt', 'Boolean'] }], re: [], writes: false }] }]);
+  });
+
+  it('in the one shape: required, [optional] positional, then required, [optional] named', () => {
+    expect(() => extract(`
+      type Btn(on: ([Text], Integer) -> ())
+    `)).toThrow("A function type's inputs go required positional, [optional positional], required named, [optional named]");
+  });
+
+  it('a group holds positional inputs or named ones', () => {
+    expect(() => extract(`
+      type Btn(on: ([Text, k: Integer]) -> ())
+    `)).toThrow('An optional group holds positional inputs or named ones, not both');
+  });
+
+  it('in a message', () => {
+    expect(() => compileSource(`
+      type Btn(on: (Integer, [Text]) -> ())
+      @go = () -> { b = Btn(on: 3); return 1 }
+    `)).toThrow('(Integer, [Text]) -> ()');
+  });
+});
+
+// A view's setter takes its value in wire form, where a null field isn't sent: it reads it
+// as null again, its default.
+describe('type defaults — a null field through a view', () => {
+  const script = `
+    type Meta(created: Text | null, commit: Text | null)
+    type Doc(Text) {
+      meta = (d Doc) -> {
+        t Text = d
+        Meta(created: t, commit: null)
+      }
+      set meta = (d Doc, m Meta) -> {
+        Doc("#{Doc.head(m)}x")
+      }
+      head = (m Meta) -> {
+        created = if m.created == null { "" } else { "created: #{m.created}\\n" }
+        commit = if m.commit == null { "" } else { "commit: #{m.commit}\\n" }
+        "#{created}#{commit}"
+      }
+    }
+    @write = () -> {
+      doc Doc = Doc.meta(Doc("# a\\n"), Meta(created: "c"))
+      t Text = doc
+      return t
+    }
+  `;
+
+  it('reads as null', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'write', from: 'c' } },
+      { output: { id: '1', re: ['created: c\nx'], ty: ['Text'], to: 'c' } },
     );
   });
 });

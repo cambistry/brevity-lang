@@ -133,7 +133,7 @@ export function setWrites(sig, arrow) {
 
 function fnSignature(node, scope) {
   const sig = {};
-  const side = (items) => encodeEntries(items.map(i => ({ name: i.name ?? null, type: i.type })), scope);
+  const side = (items) => encodeEntries(items.map(i => ({ name: i.name ?? null, type: i.type, optional: i.optional })), scope);
   if (node.inputs.length) sig.args = side(node.inputs);
   if (node.returnsSelf) sig.re = [SELF];
   else if (!node.silent) {

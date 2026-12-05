@@ -4,8 +4,9 @@ import { expectBehavior } from '../helpers.js';
 // on the wire as a list (notes/positional-type-fields-2026-11-26.md): its
 // positional values, then its present named values in one trailing object:
 // `Point(1, 2)` → `[1, 2]`, `Game(true, turn: 5)` → `[true, { turn: 5 }]`.
-// The positional values given are a prefix; none given, none sent:
-// `Game(turn: 3)` → `[{ turn: 3 }]`.
+// A value is whole: a field a construction omits holds its default. A null field isn't
+// sent, a receiver's default for it being null: `Game(turn: 3)` → `[{ turn: 3 }]`. Coming
+// in, the positional values are a prefix, and a field the sender omitted takes its default.
 //
 // The ty channel carries the type tag (`. Name`) per slot, distinguishing
 // type values from primitives (Integer/Boolean/Text). The receiving end
@@ -21,9 +22,10 @@ const script = String.raw`
 
   type Point(Integer, Integer)
   type Mixed(Integer, Text, Boolean)
-  type Game(? Boolean, ? turn: Integer)
-  type Ranked(Integer, ? Boolean, ? turn: Integer)
-  type Opts(? Boolean, ? Integer, ? k: Integer)
+  type Game(Boolean?, turn: Integer?)
+  type Ranked(Integer, Boolean?, turn: Integer?)
+  type Opts(Boolean?, Integer?, k: Integer?)
+  type Prefs(Text = "plain", size: Integer = 12, bold: Boolean = false)
   type T(a: Text)
 
   \ Outbound payload + ty
@@ -69,6 +71,11 @@ const script = String.raw`
   @namedOnly = () -> result: Opts(k: 1)
   @oneOfTwo = () -> result: Opts(true, k: 1)
   @none = () -> result: Opts()
+  @prefs = () -> result: Prefs(size: 9)
+  @readPrefs = (p: Prefs) -> {
+    style, ... = p
+    return s: style, z: p.size, b: p.bold
+  }
   @readOpts = (o: Opts) -> {
     (flag, n) = o
     return f: (flag)?, n: (n)?, k: o.k ?? 0
@@ -102,10 +109,17 @@ describe('type wire — outbound payload + ty', () => {
     );
   });
 
-  it('absent positionals are not sent; absent named fields are omitted', async () => {
+  it('a null field isn\'t sent', async () => {
     await expectBehavior(script,
       { input: { id: '3', op: 'gameNamed', from: 'c' } },
       { output: { id: '3', 'ty': [{ result: ':Game' }], re: [{ result: [{ turn: 3 }] }], to: 'c' } },
+    );
+  });
+
+  it('an omitted field goes as its default', async () => {
+    await expectBehavior(script,
+      { input: { id: '6', op: 'prefs', from: 'c' } },
+      { output: { id: '6', 'ty': [{ result: ':Prefs' }], re: [{ result: ['plain', { size: 9, bold: false }] }], to: 'c' } },
     );
   });
 
@@ -116,7 +130,7 @@ describe('type wire — outbound payload + ty', () => {
     );
   });
 
-  it('an absent trailing positional is not sent ahead of the named object', async () => {
+  it('a trailing null positional isn\'t sent ahead of the named object', async () => {
     await expectBehavior(script,
       { input: { id: '5', op: 'ranked', from: 'c' } },
       { output: { id: '5', 'ty': [{ result: ':Ranked' }], re: [{ result: [1, { turn: 5 }] }], to: 'c' } },
@@ -146,10 +160,17 @@ describe('type wire — inbound payload reconstruction', () => {
     );
   });
 
-  it('optional-bearing type: absent optional reads as null via ??', async () => {
+  it('a nullable field the sender omitted reads as null', async () => {
     await expectBehavior(script,
       { input: { id: '3', op: [[{ g: [] }], 'get_turn_or_99'], 'ty': [[{ g: ':Game' }]], from: 'c' } },
       { output: { id: '3', 'ty': [{ result: 'Integer' }], re: [{ result: 99 }], to: 'c' } },
+    );
+  });
+
+  it('a field the sender omitted takes its default', async () => {
+    await expectBehavior(script,
+      { input: { id: '5', op: [[{ p: [{ size: 20 }] }], 'readPrefs'], 'ty': [[{ p: ':Prefs' }]], from: 'c' } },
+      { output: { id: '5', 'ty': [{ s: 'Text', z: 'Integer', b: 'Boolean' }], re: [{ s: 'plain', z: 20, b: false }], to: 'c' } },
     );
   });
 });
@@ -182,10 +203,9 @@ describe('type wire — outbound argument payload + ty', () => {
   });
 });
 
-// Positional values are always a prefix of the positional fields (positional
-// args fill in order), so the wire never pads a positional slot: no `null`
-// stands in for an absent positional ahead of the named object.
-describe('type wire — no padding for absent positionals', () => {
+// Null fields aren't sent: the positional values are a prefix of the positional fields,
+// ending at the last that isn't null, so no `null` pads ahead of the named object.
+describe('type wire — null fields', () => {
   it('named values alone: the list holds only the named object', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'namedOnly', from: 'c' } },
@@ -200,7 +220,7 @@ describe('type wire — no padding for absent positionals', () => {
     );
   });
 
-  it('nothing given: an empty list', async () => {
+  it('every field null: an empty list', async () => {
     await expectBehavior(script,
       { input: { id: '3', op: 'none', from: 'c' } },
       { output: { id: '3', 'ty': [{ result: ':Opts' }], re: [{ result: [] }], to: 'c' } },

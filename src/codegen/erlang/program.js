@@ -1,3 +1,4 @@
+import { wireDefault } from '../../type_defaults.js';
 import { inferType } from '../../type_infer.js';
 import { isDynamicTy } from '../ty_tags.js';
 import { replyFieldsOf } from '../../call_types.js';
@@ -2406,6 +2407,12 @@ bv_held_addr_(A_) -> A_.
     ...registry.filter(([lookup, key]) => lookup === key)
       .map(([, key, fields]) => `bv_type_tys(${erlString(key)}) -> [${fields.map(f => erlJson(f.paramTypeEnc === undefined ? null : typeTag(ctx, f.paramTypeEnc))).join(', ')}];`),
     'bv_type_tys(_) -> undefined.',
+    // Each field's default, which an omitted field takes as it arrives (src/type_defaults.js).
+    ...registry.filter(([lookup, key]) => lookup === key)
+      .map(([, key, fields]) => [key, fields.map(f => [f.name, wireDefault(f)]).filter(([, d]) => d)])
+      .filter(([, ds]) => ds.length)
+      .map(([key, ds]) => `bv_type_dflt(${erlString(key)}) -> #{${ds.map(([n, d]) => `${erlString(n)} => ${erlJson(d.value)}`).join(', ')}};`),
+    'bv_type_dflt(_) -> #{}.',
     ...registry.map(([lookup, key]) => `bv_type_name(${erlString(lookup)}) -> ${erlString(key)};`),
     'bv_type_name(_) -> undefined.',
     // Each class, by the name its process records: where it is declared, which fixes

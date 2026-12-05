@@ -151,7 +151,8 @@ function erlAsDesc(d) {
   if (typeof d === 'string') return erlString(d);
   if (d.u) return `{u, [${d.u.map(erlAsDesc).join(', ')}]}`;
   if ('l' in d) return `{l, ${erlAsDesc(d.l)}}`;
-  return `{t, ${erlString(d.t)}, [${d.f.map(([n, fd, opt]) => `{${erlString(n)}, ${erlAsDesc(fd)}, ${opt}}`).join(', ')}]}`;
+  // A field's default, its fourth entry, or `none`.
+  return `{t, ${erlString(d.t)}, [${d.f.map(([n, fd, opt, ...dflt]) => `{${erlString(n)}, ${erlAsDesc(fd)}, ${opt}, ${dflt.length ? `{dflt, ${erlJson(dflt[0])}}` : 'none'}}`).join(', ')}]}`;
 }
 
 function refAddrExprErl(ctx, objExpr, field, typeEnv, sCtx) {

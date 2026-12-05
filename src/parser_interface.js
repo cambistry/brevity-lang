@@ -11,18 +11,49 @@ function checkType(type, where) {
   try { parseTypeText(type); } catch (e) { throw new Error(`${where}: ${e.message}`, { cause: e }); }
 }
 
+// A list of fields or params, its optional ones bracketed: `(Text, [Text], x: Integer,
+// [y: Boolean])`. Each entry's text and whether it's optional. The one shape: required
+// positionals, one optional positional group, required named, one optional named group
+// (notes/optional-params-2026-12-04.md). A positional group is filled from the left; a
+// named group's fields are each optional. What a default is stays the callee's.
+const isNamedEntry = (t) => /^[A-Za-z_]\w*[.!]?\s*:(?!:)/.test(t);
+export function optionalGroups(parts, whole) {
+  const out = [];
+  // 0 required positional, 1 its group, 2 required named, 3 its group.
+  let stage = 0;
+  const shown = `'(${whole.trim()})'`;
+  for (const part of parts) {
+    const t = part.trim();
+    if (!t) continue;
+    if (t.startsWith('[')) {
+      if (!t.endsWith(']')) throw new Error(`In ${shown}: an optional group '[…]' holds whole fields`);
+      const inner = splitTopLevel(t.slice(1, -1), ',').map(x => x.trim());
+      if (!inner.length || inner.some(x => !x)) throw new Error(`In ${shown}: an optional group holds fields`);
+      if (inner.some(x => x.startsWith('['))) throw new Error(`In ${shown}: an optional group holds no group`);
+      const named = inner.map(isNamedEntry);
+      if (named.some(n => n !== named[0])) throw new Error(`In ${shown}: an optional group holds positional fields or named ones, not both`);
+      const at = named[0] ? 3 : 1;
+      if (stage >= at) throw new Error(`In ${shown}: its fields go required positional, [optional positional], required named, [optional named]`);
+      stage = at;
+      for (const x of inner) out.push({ text: x, optional: true });
+      continue;
+    }
+    const at = isNamedEntry(t) ? 2 : 0;
+    if (stage > at) throw new Error(`In ${shown}: its fields go required positional, [optional positional], required named, [optional named]`);
+    stage = at;
+    out.push({ text: t, optional: false });
+  }
+  return out;
+}
+
 export function parseFieldList(str) {
-  // Parses "name: Type, name2: Type2" (named) or "Type" (positional) entries.
-  // Leading "? " prefix marks an optional slot (caller may omit; the
-  // service supplies a default). Optionality is an interface-level
-  // concern; the specific default value is internal to the implementation
-  // and is not part of the manifest.
+  // Parses "name: Type, name2: Type2" (named) or "Type" (positional) entries,
+  // the optional ones bracketed (optionalGroups). Optionality is an
+  // interface-level concern; the specific default value is internal to the
+  // implementation and is not part of the manifest.
   const fields = [];
-  for (const part of commaParts(str)) {
-    let trimmed = part.trim();
-    if (!trimmed) continue;
-    let optional = false;
-    if (trimmed.startsWith('? ')) { optional = true; trimmed = trimmed.slice(2).trim(); }
+  for (const { text, optional } of optionalGroups(commaParts(str), str)) {
+    const trimmed = text;
     // `name: Type` is named; a `::` qualifier (`Geom::Point`) is not a label.
     const named = trimmed.match(/^([A-Za-z_]\w*)\s*:(?!:)/);
     // A ref param (\`*Text\`, \`&Text\`) takes a granted address (src/entry_grants.js).
@@ -61,8 +92,8 @@ export function parseFieldList(str) {
 // whitespace, including none.
 
 // Bracket-depth scans skip `->` as a unit so its `>` never reads as a closer.
-const isOpenBracket = (ch) => ch === '(' || ch === '{' || ch === '<';
-const isCloseBracket = (ch) => ch === ')' || ch === '}' || ch === '>';
+const isOpenBracket = (ch) => ch === '(' || ch === '{' || ch === '<' || ch === '[';
+const isCloseBracket = (ch) => ch === ')' || ch === '}' || ch === '>' || ch === ']';
 
 // Index just past the bracket group that opens at `start`, or -1.
 function groupEnd(str, start) {
@@ -111,8 +142,9 @@ function splitLeadingParents(rest) {
 }
 
 // Parses the inner of a `(...)` typedecl into AST-shape TypeField nodes.
-// A field is `[? ]Type` (positional) or `[? ]name: Type` (named); positional
-// fields come first, keyed by their index among them (as the parser does).
+// A field is `Type` (positional) or `name: Type` (named), the optional ones
+// bracketed (optionalGroups); positional fields come first, keyed by their
+// index among them (as the parser does).
 function parseTypeDeclFields(valueText) {
   const inner = valueText.replace(/^\(/, '').replace(/\)$/, '').trim();
   if (!inner) return [];
@@ -120,11 +152,7 @@ function parseTypeDeclFields(valueText) {
   // anonymous shape or a function-signature field type) is preserved.
   const parts = commaParts(inner).flatMap(p => splitTopLevel(p, '\n'));
   const fields = [];
-  for (const raw of parts) {
-    let trimmed = raw.trim();
-    if (!trimmed) continue;
-    let optional = false;
-    if (trimmed.startsWith('? ')) { optional = true; trimmed = trimmed.slice(2).trim(); }
+  for (const { text: trimmed, optional } of optionalGroups(parts, inner)) {
     const label = trimmed.match(/^([A-Za-z_]\w*[.!]?)\s*:(?!:)/);
     if (!label) {
       if (fields.some(f => f.named)) throw new Error(`A positional field follows a named one: positional fields come first ('${trimmed}')`);

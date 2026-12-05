@@ -46,7 +46,9 @@ bv_to_wire(V, Fields) ->
                     Val -> Acc#{F => bv_wire_field_(Val)}
                 end
             end, #{}, NamedFs),
-            Present = [bv_wire_field_(maps:get(F, V)) || F <- lists:takewhile(fun(F) -> maps:get(F, V, null) =/= null end, PosFs)],
+            %% A null field isn't sent: the positionals end at the last that isn't null.
+            Kept = lists:reverse(lists:dropwhile(fun(F) -> maps:get(F, V, null) =:= null end, lists:reverse(PosFs))),
+            Present = [bv_wire_field_(maps:get(F, V, null)) || F <- Kept],
             case map_size(Named) of
                 0 -> Present;
                 _ -> Present ++ [Named]
@@ -332,7 +334,7 @@ bv_as_try(V, {l, E}) when is_list(V) ->
     end;
 bv_as_try(V, {t, Name, Fields}) when is_map(V) -> bv_as_fields(V, Name, Fields);
 bv_as_try(V, {t, Name, Fields}) when is_list(V) ->
-    Keys = [K || {K, _, _} <- Fields],
+    Keys = [K || {K, _, _, _} <- Fields],
     {PosVals, Named} = bv_wire_split_(V, bv_pos_(Keys), length(Keys)),
     N = min(bv_pos_(Keys), length(PosVals)),
     bv_as_fields(maps:merge(Named, maps:from_list(lists:zip(lists:sublist(Keys, N), lists:sublist(PosVals, N)))), Name, Fields);
@@ -346,8 +348,14 @@ bv_as_first(V, [M | Ms]) ->
 bv_as_fields(Src, Name, Fields) ->
     lists:foldl(fun
         (_, no) -> no;
-        ({K, FD, Opt}, {ok, Acc}) ->
-            case maps:find(K, Src) of
+        ({K, FD, Opt, Dflt}, {ok, Acc}) ->
+            %% An optional field omitted, or null, takes its default where it has one.
+            Found = case {maps:find(K, Src), Dflt} of
+                {error, {dflt, D}} when Opt -> {ok, D};
+                {{ok, null}, {dflt, D}} when Opt -> {ok, D};
+                {F, _} -> F
+            end,
+            case Found of
                 {ok, null} when Opt -> {ok, Acc};
                 error when Opt -> {ok, Acc};
                 error -> no;
@@ -1782,12 +1790,14 @@ bv_from_wire(Tag, Payload, Fields) when is_binary(Tag), is_list(Payload) ->
                 ({_F, null}, Acc) -> Acc;
                 ({F, V}, Acc) -> Acc#{F => V}
             end, #{<<"__type">> => Name}, lists:zip(lists:sublist(PosFs, N), lists:sublist(PosVals, N))),
-            lists:foldl(fun(F, Acc) ->
+            Got = lists:foldl(fun(F, Acc) ->
                 case maps:get(F, Named, undefined) of
                     undefined -> Acc;
                     V -> Acc#{F => V}
                 end
-            end, Base, NamedFs)
+            end, Base, NamedFs),
+            %% A field the sender omitted takes its default.
+            maps:merge((bv_mod_()):bv_type_dflt(Name), Got)
     end;
 bv_from_wire(_Tag, Payload, _Fields) -> Payload.
 bv_inst_call_(Pid, Op, Payload) when is_pid(Pid) ->
@@ -3138,6 +3148,6 @@ ${RUNTIME}`;
 const RUNTIME_IMPORT = `-import(brevity_rt, [${RUNTIME_FUNCTIONS.join(', ')}]).`;
 
 // What brevity_rt calls back in an actor's module: each generated module exports these.
-const RUNTIME_CALLBACKS = ['bv_lambda_arm_/2', 'bv_type_name/1', 'bv_type_fields/1', 'bv_type_tys/1', 'bv_forward_ty_/2', 'bv_class_site/1', 'bv_source_key/1', 'bv_read_/2', 'bv_run_as_/3', 'bv_unwire_reply/2', 'dispatch/1', 'bv_block_info_/1', 'bv_block_base_class_/1', 'bv_block_remote_/1', 'bv_wire_in_/6', 'bv_block_instance_/1', 'bv_inherited_ty_/2', 'bv_fn_ty_/2', 'bv_inherited_owner_/2', 'bv_cell_ty_/2'];
+const RUNTIME_CALLBACKS = ['bv_lambda_arm_/2', 'bv_type_name/1', 'bv_type_fields/1', 'bv_type_tys/1', 'bv_type_dflt/1', 'bv_forward_ty_/2', 'bv_class_site/1', 'bv_source_key/1', 'bv_read_/2', 'bv_run_as_/3', 'bv_unwire_reply/2', 'dispatch/1', 'bv_block_info_/1', 'bv_block_base_class_/1', 'bv_block_remote_/1', 'bv_wire_in_/6', 'bv_block_instance_/1', 'bv_inherited_ty_/2', 'bv_fn_ty_/2', 'bv_inherited_owner_/2', 'bv_cell_ty_/2'];
 
 export { RUNTIME_CALLBACKS, RUNTIME_MODULE, RUNTIME_IMPORT, RESERVED_ERL_VARS, erlVarName, erlString, erlJson, erlStateKey, erlOpExpr, erlOp, erlExKey };

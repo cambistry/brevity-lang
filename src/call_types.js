@@ -256,7 +256,7 @@ export function markFieldTypes(ast) {
   const fieldOf = (enc, name) => {
     if (isShape(enc)) return namedOf(enc)?.[name];
     const f = table.get(enc)?.fields?.find(x => x.name === name);
-    return f && !f.optional ? f.paramTypeEnc : undefined;
+    return f && !(f.optional && f.defaultValue === undefined) ? f.paramTypeEnc : undefined;
   };
   // A shape's entry list with the named field \`name\` holding \`t\`, its names in canonical order.
   const withField = (enc, name, t) => {
@@ -339,7 +339,7 @@ export function markFieldTypes(ast) {
             for (const item of n.pattern) {
               if (!item || item.discard || item.spread || item.typeEnc !== undefined) continue;
               const f = item.positional ? positional[item.idx] : (decl.fields || []).find(x => x.name === (item.key ?? item.name));
-              if (f && !f.optional && f.paramTypeEnc !== undefined) {
+              if (f && !(f.optional && f.defaultValue === undefined) && f.paramTypeEnc !== undefined) {
                 item.typeEnc = f.paramTypeEnc;
                 if (typeof item.name === 'string') env.set(item.name, f.paramTypeEnc);
               }

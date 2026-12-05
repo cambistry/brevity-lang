@@ -626,9 +626,13 @@ const _bvAsFields = (v, d) => {
     src = fill((hasNamed ? v.slice(0, -1) : v).slice(0, pos), hasNamed ? last : {});
   }
   const out = { __type: d.t };
-  for (const [name, fd, optional] of d.f) {
-    const x = src[name];
-    if (x === undefined || (x === null && optional)) { if (optional) continue; return _BV_AS_NO; }
+  for (const f of d.f) {
+    const [name, fd, optional] = f;
+    let x = src[name];
+    // An optional field omitted, or null, takes its default where it has one.
+    if ((x === undefined || x === null) && optional && f.length > 3) x = f[3];
+    if (x === null && optional) { out[name] = null; continue; }
+    if (x === undefined) { if (optional) continue; return _BV_AS_NO; }
     const r = fd === null ? x : _bvAsTry(x, fd);
     if (r === _BV_AS_NO) return _BV_AS_NO;
     out[name] = r;
