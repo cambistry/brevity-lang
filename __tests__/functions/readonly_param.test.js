@@ -122,6 +122,33 @@ describe('readonly param — &Type is live', () => {
   ));
 });
 
+// A class's subscription to its param can write a cell of the file it's declared in: the
+// write is its callback's last statement, not a value it replies.
+describe('readonly param — a subscription that writes a cell of the file', () => {
+  const script = `
+    @n *Integer = 0
+    seen *Integer = 0
+    Watcher = *(n &Integer) -> {
+      sub n, (v Integer) -> { seen <- v * 10 }
+    }
+    @watch = {
+      w = Watcher(@n)
+      return 1
+    }
+    @bump! = { @n <- @n + 1 }
+    @last = { seen }
+  `;
+
+  it('the cell holds what the callback last wrote', () => expectBehavior(script,
+    { input: { id: '1', op: 'watch', from: 'c' } },
+    { output: { id: '1', re: [1], 'ty': ['Integer'], to: 'c' } },
+    { input: { id: '2', op: 'bump!', from: 'c' } },
+    { output: { id: '2', re: ['#<:>'], 'ty': ['*'], to: 'c' } },
+    { input: { id: '3', op: 'last', from: 'c' } },
+    { output: { id: '3', re: [10], 'ty': ['Integer'], to: 'c' } },
+  ));
+});
+
 // Only a class subscribes to its param: it lives on after it's made, so the
 // subscription has an owner. A function's call ends, so it's refused.
 describe('readonly param — a function can\'t subscribe to its param', () => {

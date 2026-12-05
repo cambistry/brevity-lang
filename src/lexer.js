@@ -187,7 +187,7 @@ function exprEnd(source, i, close) {
   return -1;
 }
 
-// The body of a double-quoted string, or of `=` fenced text: escapes and `#{expr}`. From `i` to
+// The body of a double-quoted string, or of `=` fenced text: escapes, `#{expr}` and `{{ expr }}`. From `i` to
 // the closing `"` (`quoted`) or to `end`. Returns the parts, whether any interpolates, and where
 // it stopped.
 function scanInterpolated(source, i, end, quoted) {
@@ -211,6 +211,8 @@ function scanInterpolated(source, i, end, quoted) {
       else if (esc === '"') { textBuf += '"'; i++; }
       else if (esc === "'") { textBuf += "'"; i++; }
       else if (esc === '\\') { textBuf += '\\'; i++; }
+      // `\{` is a `{`, so `\{{` writes a literal `{{`.
+      else if (esc === '{') { textBuf += '{'; i++; }
       else if (esc === '#') {
         // \# is valid only when immediately followed by { — it escapes
         // the interpolation marker. \# anywhere else is an error.
@@ -247,6 +249,14 @@ function scanInterpolated(source, i, end, quoted) {
       else {
         throw new Error(`Invalid escape sequence "\\${esc}" in string literal`);
       }
+    } else if (source[i] === '{' && source[i + 1] === '{') {
+      // A `{{ }}` hole makes the string live (notes/live-text-holes-2026-12-05.md).
+      const j = exprEnd(source, i + 2, '}}');
+      if (j < 0 || j >= end) throw new Error(`Unterminated '{{' in ${quoted ? 'a string literal' : 'fenced text'} (write '\\{{' for a literal '{{')`);
+      hasInterp = true;
+      flushText();
+      parts.push({ kind: 'live', source: source.slice(i + 2, j).trim() });
+      i = j + 2;
     } else if (source[i] === '#' && source[i + 1] === '{') {
       hasInterp = true;
       flushText();

@@ -452,7 +452,8 @@ ${sourceArms}
               type: 'FunctionDecl',
               name: callbackName,
               params: sub.params || [],
-              body: sub.body || [],
+              // A callback replies nothing: its last statement is no value of it.
+              body: [...(sub.body || []), { type: 'SilentTerminator' }],
             });
             paramSubInfo.push({ paramName, callbackName });
           }

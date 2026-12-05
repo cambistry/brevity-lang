@@ -37,7 +37,28 @@ string on each change. So a `#{ }` in a live value may not read a cell that chan
 or through a call); one that reads only values that never change is the same read once or
 many times. An event handler attribute takes `{ … }`, not a quoted value with holes.
 
+## String literals and `=` fenced text
+
+A live string is lowered to a hole closure, an actor function `@N`, as an element's `{{ }}`
+is, so the existing replay machinery serves it on every target: a cell write replays each
+function that reads the cell. A lambda doesn't replay (only actor-level functions are
+replayed on a write), which is why it isn't a lambda.
+
+- Bound to a name, at the actor's level or in a function, the name is the hole: a read of it
+  as `Text` reads once (decision 2's coercion), and an element's hole that names it is it.
+- Written in an element's content or attribute, it is that hole.
+- Like a hole, it reads only its actor's state: a name local to where it's written is
+  refused.
+- Anywhere else (a reply, an argument, a join with other text) it would be the hole's
+  address, a `&Text` value that each reader must dereference; that is refused until `&Text`
+  values are.
+
 ## Open
 
 - A snapshot of a changing cell inside a live string: it needs the string's closure to
   capture the value read when the string was made.
+- `&Text` values: a live string replied by a function (decision 2), passed to a class's or a
+  function's `&Text` param, or joined with other text. A class's `&Text` param subscribing to
+  a hole's address works on js through the `{host, cell}` handle a cell uses; erlang and rust
+  subscribe a class to a cell in-process (`cell_subs`, `inproc_cell_subs`) and have no route to
+  a function's replays.

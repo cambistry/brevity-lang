@@ -1,4 +1,5 @@
 import { withInstanceTypes } from './type_enc.js';
+import { LIVE_DECLARED } from './live_text.js';
 import { settleDeclaredWriter } from './writer_body.js';
 import * as ASTNodes from './ast.js';
 import { declaredTypeNames } from './names.js';
@@ -458,7 +459,14 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   // Build an InterpolatedString AST from an INTERP_STRING token's parts.
   // Each expr-part is re-parsed by swapping the token stream — same
   // sub-parse trick as parseDomChildren above.
+  // A string with a `{{ }}` hole is live: the closure `{ "…" }` of the whole string, whose
+  // `#{ }` parts are its snapshots (notes/live-text-holes-2026-12-05.md).
   function buildInterpolatedString(rawParts) {
+    if (rawParts.some(p => p.kind === 'live')) {
+      const str = AST.interpolatedString(rawParts.map(p => p.kind === 'text' ? p
+        : { kind: 'expr', expr: parseSource(p.source), ...(p.kind === 'expr' ? { snapshot: true } : {}) }));
+      return { type: 'Function', params: [], body: [{ type: 'ImplicitReturn', expr: str, typeName: null }], returnType: null, liveText: true };
+    }
     const parts = rawParts.map(p => {
       if (p.kind === 'text') return p;
       const savedTokens = tokens;
@@ -4289,6 +4297,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         }
       }
     }
+    // A string with a `{{ }}` hole is live text, never a `Text` or a cell of one.
+    if (value.liveText && typeof typeName === 'string' && typeName.startsWith('&')) throw new Error(`'${name} ${typeName} = …': a live string's type is inferred — leave '${typeName}' off`);
+    if (value.liveText) throw new Error(`'${name}' is declared '${isRefDecl ? '*' : ''}${typeName}', ${LIVE_DECLARED}`);
     // Compile error: if without else assigned to non-nullable type
     if (value.type === 'IfExpr' && value.else === null) {
       if (!typeName.endsWith(' | null')) {
@@ -6026,6 +6037,11 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           const _isFnStart = _valueTok === 'LBRACE' || _isParensFnStart || _isBareFnStart;
           if (!_isFnStart) {
             const value = parseExpr();
+            // A live string bound to a name is its closure, as `name = { … }` is.
+            if (value.type === 'Function' && value.liveText && !isTypeAttestation()) {
+              functions.push(Object.assign(AST.functionDecl(op, [], value.body, { overloadMode: _identOverloadMode }), { liveText: true }));
+              continue;
+            }
             // A clause list bound to a name is that function (src/clause_lists.js).
             if (value.type === 'Function' && value.clauseList) {
               functions.push(Object.assign(AST.functionDecl(op, value.params.map(p => ({ ...p, type: p.type ?? 'Anything' })), value.body, { overloadMode: _identOverloadMode }), value.matchesInput ? { matchesInput: true } : {}));

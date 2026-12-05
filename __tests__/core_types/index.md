@@ -11,7 +11,7 @@ and built-in methods.
 - `List` construction, validation, methods, prepending, and empty-list behavior.
 - `Object` rest binding, destructuring, indexing, and literals.
 - Text interpolation and grapheme-aware text behavior.
-- Fenced text (`fenced_text.test.js`), below.
+- Fenced text (`fenced_text.test.js`) and live text (`live_text.test.js`), below.
 - Type indexing and literal type inference.
 - A builtin namespace called by name (`Text.upper(…)`) answers only its own
   methods, unless the file binds that name itself (`namespace_methods.test.js`).
@@ -37,7 +37,7 @@ joined Text = "a" +
 
 - A `-` fence is raw text. It closes on a `-` fence of exactly the opener's length, so it
   can hold other dash lines.
-- An `=` fence has the double-quoted string's escapes and `#{}`, and `\` before a line break
+- An `=` fence has the double-quoted string's escapes, `#{}` and `{{ }}`, and `\` before a line break
   joins the lines. It closes on any `=` fence.
 - The text starts on the line after the opener. The closing fence is alone on its line, and
   its column is the baseline: that much indentation is removed from each line. A line
@@ -48,6 +48,32 @@ joined Text = "a" +
   is text when the line before ends in an operator that owes a value (`a +`, or `x =`), and a
   block comment everywhere else, inside brackets too.
 - `===` is a fence, never an operator.
+
+## Live Text
+
+A `""` literal or `=` fenced text with a `{{ expr }}` hole is live text (`&Text`): one hole
+makes the whole string live, and its `#{ }` parts are read once.
+
+```brevity
+n *Integer = 0
+label = "Count: {{ n }}"
+@show = () -> <p>{{ label }}</p>
+@now = {
+  t Text = label
+  return t
+}
+```
+
+- It is a hole closure at the actor's level, as an element's `{{ }}` is, and replays to its
+  subscribers when a cell it reads changes.
+- Written in an element's content or attribute, or named there by a hole, the host subscribes
+  to it. Bound to a name, a read of the name as `Text` reads it once.
+- It reads only its actor's state: a hole or a `#{ }` that reads a local is an error, and a
+  `#{ }` may not read a cell that changes.
+- Declared `Text` or `*Text`, it is an error. Anywhere else it's written as a value (a reply, an
+  argument), it is an error.
+- `\{{` writes a literal `{{`; an unclosed `{{` is an error. A string in a hole is a string:
+  `{{ "}}" }}` closes at its last `}}`.
 
 ## Method Guides
 

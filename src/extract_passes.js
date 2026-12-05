@@ -11,6 +11,8 @@ import { applyDeclaredReturns } from './declared_returns.js';
 import { isInterned, isInstance, ownNames } from './type_enc.js';
 import * as AST from './ast.js';
 import { capturedRefs } from './codegen/ref_captures.js';
+import { typeText } from './codegen/enc_names.js';
+import { LIVE_DECLARED } from './live_text.js';
 
 function hasRefRead(node) {
   if (!node || typeof node !== 'object') return false;
@@ -38,14 +40,86 @@ function thunkDomBody(fn) {
   return null;
 }
 
-// A `#{ }` in a live string is read once, as the string is made; the string's closure re-runs
-// it on each change. So it may not read a cell that changes, itself or through a call.
-function refuseLiveSnapshots(str, fns) {
-  for (const p of str.parts) {
-    if (!p.snapshot) continue;
-    const [ref] = capturedRefs({ params: [], body: [p.expr] }, fns);
-    if (ref) throw new Error(`A '#{ }' in a string with a '{{ }}' hole reads '${ref}', which changes: a snapshot in a live string can't read a cell`);
+// A `#{ }` in a live string (its parts marked `snapshot`) is read once, as the string is made;
+// the string's closure re-runs it on each change. So it may not read a cell that changes,
+// itself or through a call.
+function refuseLiveSnapshots(node, fns) {
+  if (!node || typeof node !== 'object') return;
+  if (Array.isArray(node)) { for (const n of node) refuseLiveSnapshots(n, fns); return; }
+  if (node.type === 'InterpolatedString') {
+    for (const p of node.parts) {
+      if (!p.snapshot) continue;
+      const [ref] = capturedRefs({ params: [], body: [p.expr] }, fns);
+      if (ref) throw new Error(`A '#{ }' in a string with a '{{ }}' hole reads '${ref}', which changes: a snapshot in a live string can't read a cell`);
+    }
   }
+  for (const k of Object.keys(node)) if (k !== 'type') refuseLiveSnapshots(node[k], fns);
+}
+
+// The names a function binds: its params and what its body declares.
+function boundIn(fn) {
+  const names = new Set((fn.params || []).map(p => p.name).filter(Boolean));
+  const walk = (node) => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) { node.forEach(walk); return; }
+    if (node.type === 'Function' || node.type === 'FunctionDecl') return;
+    if (['Assign', 'TypedAssign', 'RefDecl'].includes(node.type) && node.name) names.add(node.name);
+    for (const k of Object.keys(node)) if (k !== 'type') walk(node[k]);
+  };
+  walk(fn.body);
+  return names;
+}
+
+// A string with a `{{ }}` hole is live text, never declared a `Text` or a cell of one.
+// A cell of the actor's is declared in its stateVarDecls, and set in its initBody.
+function refuseTypedLiveStrings(actor) {
+  const decls = new Map((actor.stateVarDecls || []).map(d => [d.name, d]));
+  for (const st of actor.initBody || []) {
+    const d = decls.get(st.name);
+    if (st.type !== 'StateAssign' || !st.value?.liveText || !d || d.typeUnknown) continue;
+    throw new Error(`'${st.name.replace(/^@/, '')}' is declared '${d.isRef ? '*' : ''}${typeText(d.typeNameEnc)}', ${LIVE_DECLARED}`);
+  }
+}
+
+
+// A live string written in place is read live only where text is: an element's content or
+// attribute, where it's a `closure_ref` already. Anywhere else it's an error; bound to a name,
+// it is read once where it's read as `Text`.
+function refuseStrayLiveStrings(node) {
+  if (!node || typeof node !== 'object') return;
+  if (Array.isArray(node)) { node.forEach(refuseStrayLiveStrings); return; }
+  if (node.type === 'closure_ref' && node.live) {
+    throw new Error(`A string with a '{{ }}' hole is live text ('&Text'): write it in an element's content or attribute, or bind it to a name to read it as 'Text'`);
+  }
+  if (node.type === 'DomConstructor') {
+    refuseStrayLiveStrings((node.children || []).filter(c => c?.type !== 'closure_ref'));
+    refuseStrayLiveStrings((node.attrs || []).filter(a => a?.value?.type !== 'closure_ref'));
+    return;
+  }
+  for (const k of Object.keys(node)) if (k !== 'type') refuseStrayLiveStrings(node[k]);
+}
+
+// Reads of the names `renames` keys, renamed, through nested functions that don't bind them.
+function renameReads(node, renames) {
+  if (!node || typeof node !== 'object') return;
+  if (Array.isArray(node)) { node.forEach(n => renameReads(n, renames)); return; }
+  if ((node.type === 'Function' || node.type === 'FunctionDecl') && [...boundIn(node)].some(n => renames.has(n))) return;
+  if (node.type === 'Identifier' && renames.has(node.name)) node.name = renames.get(node.name);
+  for (const k of Object.keys(node)) if (k !== 'type') renameReads(node[k], renames);
+}
+
+// The first name of `names` an expression reads, outside a function of its own.
+function firstNameIn(expr, names) {
+  let found = null;
+  const walk = (node) => {
+    if (found || !node || typeof node !== 'object') return;
+    if (Array.isArray(node)) { node.forEach(walk); return; }
+    if (node.type === 'Function') return;
+    if ((node.type === 'Identifier' || node.type === 'RefRead') && names.has(node.name)) { found = node.name; return; }
+    for (const k of Object.keys(node)) if (k !== 'type') walk(node[k]);
+  };
+  walk(expr);
+  return found;
 }
 
 export function synthesizeTemplateClosures(ast) {
@@ -59,6 +133,8 @@ export function synthesizeTemplateClosures(ast) {
   //     is Text (inline text splice, no subscription)
   // Numbering continues from wherever `assignClosureAddresses` left off.
   for (const actor of (ast.actors || [])) {
+    refuseTypedLiveStrings(actor);
+    refuseLiveSnapshots([actor.functions, actor.constructorBody, actor.initBody, actor.asClauses], actor.functions || []);
     // Pure thunks: named, zero-arg, no RefReads, body is a DomConstructor.
     const pureThunks = new Map();
     for (const fn of (actor.functions || [])) {
@@ -75,12 +151,60 @@ export function synthesizeTemplateClosures(ast) {
       if (!decl.isRef && decl.typeNameEnc === 'Text') textVars.add(decl.name);
     }
 
+    // A hole that names an addressable closure of the actor (a live string bound to a name,
+    // `label = "n={{ n }}"`) is that closure.
+    const closures = new Set((actor.functions || []).filter(f => /^@\d+$/.test(f.name || '') && !(f.params || []).length).map(f => f.name));
+    const closureNamed = (expr) => expr.type === 'Identifier' && closures.has(expr.name);
+
     let counter = 0;
     for (const fn of (actor.functions || [])) {
       const m = /^@(\d+)$/.exec(fn.name || '');
       if (m) counter = Math.max(counter, parseInt(m[1], 10) + 1);
     }
     const synthesized = [];
+
+    // A live string anywhere else is a hole of its own: an actor function `@N`, lifted as a
+    // `{{ }}` of element content is, and, where it's written, its address (a `closure_ref`).
+    // Like a hole, it reads only its actor's state.
+    const hoist = (node, locals) => {
+      if (!node || typeof node !== 'object') return node;
+      if (Array.isArray(node)) { for (let i = 0; i < node.length; i++) node[i] = hoist(node[i], locals); return node; }
+      if (node.type === 'Function' && node.liveText) {
+        const str = node.body[0].expr;
+        const local = firstNameIn(str, locals);
+        if (local) throw new Error(`A string with a '{{ }}' hole reads '${local}', a name local to where it's written: a live string reads only its actor's state`);
+        const name = '@' + counter++;
+        synthesized.push({
+          type: 'FunctionDecl',
+          name,
+          params: [],
+          body: [{ type: 'Reply', fields: [{ expr: str, type: null, positional: true }], tailValue: true }], // its value is its reply, tagged as a function's
+          hole: true,
+          liveText: true,
+        });
+        closures.add(name);
+        return { type: 'closure_ref', name, live: true };
+      }
+      if (node.type === 'Function' || node.type === 'FunctionDecl') {
+        // A live string bound to a local name is named by its hole, as one bound at the
+        // actor's level is: a read of the name is a read of the hole.
+        const bound = new Map();
+        for (const st of Array.isArray(node.body) ? node.body : []) {
+          if (st.type === 'Assign' && st.value?.type === 'Function' && st.value.liveText) {
+            bound.set(st.name, hoist(st.value, new Set([...locals, ...boundIn(node)].filter(n => n !== st.name))).name);
+          }
+        }
+        locals = new Set([...locals, ...boundIn(node)].filter(n => !bound.has(n)));
+        if (bound.size) {
+          node.body = node.body.filter(st => !(st.type === 'Assign' && bound.has(st.name)));
+          renameReads(node.body, bound);
+        }
+      }
+      for (const k of Object.keys(node)) if (k !== 'type' && node[k] && typeof node[k] === 'object') node[k] = hoist(node[k], locals);
+      return node;
+    };
+    for (const fn of (actor.functions || [])) hoist(fn, new Set());
+    for (const body of [actor.constructorBody, actor.initBody, actor.asClauses]) hoist(body, new Set());
     // The same DomConstructor node may be referenced from both constructorBody
     // and initBody (parser back-compat for ExprStatement). Dedup so each
     // interp synthesizes exactly one closure. Identity is preserved across
@@ -95,6 +219,8 @@ export function synthesizeTemplateClosures(ast) {
         for (let i = 0; i < node.children.length; i++) {
           const c = node.children[i];
           if (c && c.type === 'interp') {
+            if (c.expr.type === 'closure_ref') { node.children[i] = c.expr; continue; }
+            if (closureNamed(c.expr)) { node.children[i] = { type: 'closure_ref', name: c.expr.name }; continue; }
             if (hasRefRead(c.expr)) {
               const name = '@' + counter++;
               synthesized.push({
@@ -139,7 +265,8 @@ export function synthesizeTemplateClosures(ast) {
               });
               node.attrs[i] = { name: a.name, value: { type: 'closure_ref', name } };
             } else if (a.value && a.value.type === 'interp') {
-              if (a.value.live) refuseLiveSnapshots(a.value.expr, actor.functions || []);
+              if (a.value.expr.type === 'closure_ref') { node.attrs[i] = { name: a.name, value: a.value.expr }; continue; }
+              if (closureNamed(a.value.expr)) { node.attrs[i] = { name: a.name, value: { type: 'closure_ref', name: a.value.expr.name } }; continue; }
               if (hasRefRead(a.value.expr)) {
                 const name = '@' + counter++;
                 synthesized.push({
@@ -177,6 +304,7 @@ export function synthesizeTemplateClosures(ast) {
     for (const stmt of (actor.initBody || [])) walk(stmt);
     // A `self as` clause's element is element content like any other.
     for (const c of (actor.asClauses || [])) walk(c.expr);
+    refuseStrayLiveStrings([actor.functions, actor.constructorBody, actor.initBody, actor.asClauses]);
     if (synthesized.length) actor.functions.push(...synthesized);
   }
 }
