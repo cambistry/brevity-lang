@@ -20,3 +20,13 @@ Decide first:
 - How it meets `#{ }`, the snapshot splice, in the same literal.
 
 A `{{` in a fenced comment is comment text either way (tested in core_types/fenced_text).
+
+## Blocked
+
+Waits on `for-reactive-text-interpolation-beyond-element-content`, whose Blocked section asks
+whether the two are one ticket (leaning: yes, this one closed into it) and settles the same
+decisions: what a literal with a live hole is (a live `&Text`; refused in a `Text` slot), where it
+goes, `\{{` for a literal `{{` and an unclosed `{{` an error, and how it meets `#{ }` (both in one
+literal, snapshot parts once). A `-` fence stays raw; a `=` fence reads as a `""` literal.
+
+Done: nothing; no worktree.
