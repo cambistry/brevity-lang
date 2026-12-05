@@ -59,6 +59,8 @@ error, not recursion: programmatic recursion makes no sense in a presentation.
 
 ## An arity-1 type can't present itself as its field's type
 
+Superseded by `spread-reads-a-type-s-fields-2026-12-05.md`: the clause reads its field by `...`.
+
 ```brevity
 type Num(Integer) {
   as Integer = (num) -> …   // compile error

@@ -241,12 +241,15 @@ describe('a typed read of a type\'s value — compile errors', () => {
     `)).toThrow("'x' is declared Integer, in the 'as Integer' clause of 'type Area': it would call the clause itself");
   });
 
-  it('a type of one field does not present itself as its field\'s type', () => {
+  it('a presentation of a one-field type does not read its own value as its field\'s type', () => {
     expect(() => compileSource(`
       type Num(Integer) {
-        as Integer = (num) -> 1
+        as Integer = (num) -> {
+          x Integer = num
+          x
+        }
       }
       @go = () -> 1
-    `)).toThrow("'as Integer' in the block of 'type Num': 'Num' holds one Integer, read by 'x Integer = v', so it doesn't present itself as one");
+    `)).toThrow("'x' is declared Integer, in the 'as Integer' clause of 'type Num': it would call the clause itself");
   });
 });

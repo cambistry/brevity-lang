@@ -2730,22 +2730,30 @@ function checkTypeDestructure(ast) {
     if (isSoleDestructure(s) && (posCount !== 1 || named.length > 0)) {
       const src = s.source?.type === 'Identifier' ? s.source.name : 'v';
       const x = s.pattern[0].name;
+      const fields = `'${tname}' has ${posCount} positional field${posCount === 1 ? '' : 's'}${named.length ? ` and ${named.length} named` : ''}`;
+      if (s.spreadRead) throw new Error(`'${x} = ...${src}' reads the one positional field of a value of nothing else, and ${fields}: destructure them ('${x}, ... = ${src}' for the first)`);
       throw new Error(`'(${x}) = ${src}': one name takes a value of one positional field and nothing else, and '${tname}' has ${posCount} positional field${posCount === 1 ? '' : 's'}${named.length ? ` and ${named.length} named` : ''}: write '${x}, ... = ${src}' for the first, or '${x} = ${src}' for the whole value`);
     }
+    const positional = (decl.fields || []).filter(f => !f.named);
+    // A name the destructure doesn't type takes its field's type.
+    const typed = (item, field) => { if (item.typeEnc === undefined && !item.type && field?.paramTypeEnc !== undefined) item.typeEnc = field.paramTypeEnc; };
     for (const item of s.pattern) {
       if (item.discard || item.spread) continue;
       if (item.positional) {
         if (item.idx >= posCount) {
           throw new Error(`Type '${tname}' has ${posCount} positional field${posCount === 1 ? '' : 's'}; positional destructure requested ${item.idx + 1}`);
         }
+        typed(item, positional[item.idx]);
       } else if (item.named) {
         if (!named.find(f => f.name === item.name)) {
           throw new Error(`Type '${tname}' has no field '${item.name}'`);
         }
+        typed(item, named.find(f => f.name === item.name));
       } else if (item.key !== undefined) {
         if (!named.find(f => f.name === item.key)) {
           throw new Error(`Type '${tname}' has no field '${item.key}'`);
         }
+        typed(item, named.find(f => f.name === item.key));
       }
     }
   }

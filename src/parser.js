@@ -2974,6 +2974,12 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   function parsePrimary() {
     // The value a `|>` pipes in, where splicePipedValue put it.
     if (peek().type === 'PIPED_VALUE') return take().value;
+    // `...v`: v's stored fields, read as they are (src/spread_reads.js). A call's args and a
+    // reply's fields take their own `...` before an expression is parsed.
+    if (peek().type === 'ELLIPSIS') {
+      const tok = take();
+      return { type: 'SpreadRead', expr: parsePrimary(), ...(tok.loc && { loc: tok.loc }) };
+    }
     // A call of a destructured core function is that type's: `after(…)` is `Text.after(…)`.
     if (peek().type === 'IDENT' && tokens[pos + 1]?.type === 'LPAREN' && !isKnownLocal(peek().value)) {
       const alias = coreAlias(peek().value);

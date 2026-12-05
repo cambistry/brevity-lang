@@ -4,7 +4,8 @@
 //   1. V is assignable to T: the whole value, as any typed bind.
 //   2. V presents itself as a type assignable to T (`as P = (v) -> …`): that clause, called.
 //   3. V's first positional field is of a type assignable to T: that field, read by
-//      destructure (the under-destructure).
+//      destructure (the under-destructure). A presentation as that type comes first; the
+//      field is still read by `x = ...v` (src/spread_reads.js).
 //   4. Otherwise a compile error.
 // Only Object unwraps to its one value; a declared type keeps itself.
 import { inferType } from './type_infer.js';
@@ -30,14 +31,6 @@ export function lowerTypeValueReads(ast, decls, envOf) {
   for (const space of ast.typeNamespaces?.values() || []) {
     const fns = space.presentFns.map(f => ({ fn: f, type: f.presents.targetTypeEnc, written: f.presents.written }));
     presentations.set(space.enc, fns);
-    // A type of one field is read as that field's type, so it can't present itself as it.
-    const fields = decls.get(space.enc)?.fields || [];
-    if (fields.length === 1 && !fields[0].named) {
-      const own = fns.find(p => same(p.type, fields[0].paramTypeEnc));
-      if (own) {
-        throw new Error(`'as ${own.written}' in the block of 'type ${space.shown}': '${space.shown}' holds one ${typeShown(fields[0].paramTypeEnc)}, read by 'x ${own.written} = v', so it doesn't present itself as one`);
-      }
-    }
   }
 
   let seq = 0;

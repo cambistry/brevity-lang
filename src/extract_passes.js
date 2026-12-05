@@ -1,4 +1,5 @@
 import { typeParamsFromDefaults } from './param_defaults.js';
+import { lowerSpreadReads } from './spread_reads.js';
 import { settleDefaults } from './type_defaults.js';
 import { withTailReply } from './return_shapes.js';
 import { lowerTypeNamespaces, refuseKeptArgs } from './type_namespaces.js';
@@ -865,6 +866,8 @@ function readRequestFields(actor) {
 }
 
 export function runExtractPasses(ast) {
+  // `...v` as what a bind or destructure binds: the destructure (src/spread_reads.js).
+  lowerSpreadReads(ast);
   // An untyped param takes its default's type (src/param_defaults.js).
   typeParamsFromDefaults(ast);
   // Which fields and params may be omitted: those with defaults (src/type_defaults.js).

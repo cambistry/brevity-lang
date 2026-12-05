@@ -74,6 +74,22 @@ k = p as Integer                 \ the same
 text Text = Lines("a")           \ "a"
 ```
 
+A destructure reads the stored fields, never a presentation, and its names take their types;
+`...v` reads them as a bind takes them, so a one-field type may present itself as its field's
+type (`spread_reads.test.js`):
+
+```brevity
+type Label(Text) {
+  as Text = (label) -> {
+    raw = ...label               \ the stored Text
+    "<#{raw}>"
+  }
+}
+t Text = Label("hi")             \ "<hi>"
+r = ...Label("hi")               \ "hi"
+a, b = Point(3, 4)               \ Integer, Integer
+```
+
 A view is an entry and its put, `set name`. A put takes the value, then what is set, and gives a
 new value; on a cell, `x.name <- p` writes through it (`type_views.test.js`):
 
