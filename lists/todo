@@ -9,3 +9,4 @@ a-dir-keyed-by-a-type-over-its-filenames
 investigate-use-from
 reactive-holes-in-text-literals
 js-calls-a-local-function-directly
+preamble-tree-shaking
