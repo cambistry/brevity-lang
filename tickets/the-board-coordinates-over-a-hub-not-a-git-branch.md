@@ -75,11 +75,26 @@ Decentralized multi-station state coordination against real cryptographic securi
   chain holds, and rate-limits. Every node checks again before applying. The object holds no
   secret.
 - **Who participates, from GitHub** (GitHub can't be searched by key: a station names its user,
-  and the key is checked against that user's). Leaning: a participants file in the repo
-  (`.board/participants`, users and capabilities), read from the public repo with no token; to
-  join is a pull request, accepted as code is. A private repo: collaborators
+  and the key is checked against that user's). A participants file in the repo
+  (`.board/participants`, users and capabilities, read with no token, joined by a pull request)
+  serves as the override beside what's detected (below). A private repo: collaborators
   (`GET /repos/{o}/{r}/collaborators/{user}`), which needs a GitHub App's installation token, so
   the object holds a secret. Public org membership and contributors are weaker tests.
+- **Participation detected from GitHub, unlocking moves** (the user, 2026-12-05: what the hub
+  should find for itself). GitHub's `author_association` on a user's issue, pull request or
+  comment, public: `OWNER`/`MEMBER`/`COLLABORATOR` (write access or org), `CONTRIBUTOR` (a commit
+  merged before), `FIRST_TIME_CONTRIBUTOR` (a pull request open), `FIRST_TIMER`/`NONE`.
+  Onboarding gives the hub something to read it from (a comment on a join issue, or the user's
+  latest pull request). Also: a merged-PR count from search (10 a minute unauthenticated,
+  cached), or the contributors list (one cached call). The ladder:
+  - any GitHub key: file into Inbox, rate-limited (maybe an account-age floor, `created_at`);
+  - `CONTRIBUTOR` (one merged pull request): claim (Queued → WIP) and ready (→ Review);
+  - `COLLABORATOR`/`MEMBER`/`OWNER`: refresh others' tickets, land. The order stays the
+    maintainer's.
+  → Review carries the pull request's URL, checked open and the claimant's; → Done is the merge,
+  seen by the hub. A newcomer's first merge: an open-to-all ticket worked as a pull request with
+  no claim, or one short-lived claim at a time. The participants file stays as the maintainer's
+  override, to grant or deny beyond what's detected.
 - **Two tiers, from how GitHub takes code.** Pushing to the repo needs write access; anyone may
   fork a public repo and open a pull request from it with none. So: *contributors* (the
   participants file) file, claim, and ready on their fork, `review.mjs` pushing there and the
