@@ -28,23 +28,9 @@ off by a flag, the suite run both ways with the unoptimised run the reference, a
 Done when the direct-call path is gone, the full suite and `npm run test:board` are green, and
 the rejection is answered.
 
-## Blocked
+## Unblocked (2026-12-06)
 
-Waits on `the-bv-board-s-cursor-leaves-its-ticket-when-a-change-lands-under-load` (Blocked, mini),
-and on the user's answer there: land its `paint!` fix.
-
-With the direct calls reverted, `npm run test:board` fails two view tests, in each of 2 full
-runs with no CPU hog: "a change on disk keeps the cursor on its ticket…" and "a claimed card
-under the cursor keeps its handle in its station's colour" (the frame has Eta in its station's
-colour, without the cursor's reverse video: the cursor isn't on Eta). Without the revert the
-board suite is green (252/252); with it, each test alone passes (39/39 in `view.test.js`). So
-the slower board shows the cursor-under-load failure that ticket holds a fix for, the one its
-Blocked section asks to land "if the failure shows again". The fix's branch is only on the mini
-station, so it couldn't be tried here.
-
-Done: the revert, `WIP:` on `t/undo-js-direct-local-calls-until-they-are-a-pass` (the three
-codegen files of `126cc847` reversed; the board's `paintBoard!` fix and `kanban/landed` kept).
-The js project is green (6133).
-
-Next: once the cursor fix lands, rebase, `npm run test:board` (twice), then `review.mjs` with
-`--test "npm run test && npm run test:board"` and `--answers js-calls-a-local-function-directly`.
+The user dropped the cursor ticket's `paint!` fix (Won't Do) and moved this one back to WIP. The
+board failures with the revert were the lists-model bug fixed by
+`the-bv-board-s-lists-model-keeps-an-older-list-when-two-changes-to-it-overlap` (46846574):
+rebased onto c6e30fd0, `npm run test:board` is green twice (255/255).
