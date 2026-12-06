@@ -29,3 +29,19 @@ lambda's last line, and whether the targets agree. Report a table in a note, wit
 disagreement between targets, and a leaning for the rule (the bound value; or a bind is a
 statement and has none, so a value-needing position refuses it). No change to the language
 here: the rule is the user's to decide from the findings.
+
+## Decision (the user, 2026-12-06)
+
+Neither option as written. A bind evaluates to its left-hand side, everywhere it stands as an
+expression, not only as an implicit tail reply:
+
+```brevity
+(m = n + 1)                     \ 5
+a, :k = Object(n, k: n + 1)     \ (4, k: 5)
+r = ...l                        \ whatever r is
+c <- n                          \ the address of c
+(c <- n)...                     \ silent-wrapped: not evaluated, and can't be assigned
+```
+
+Open, to settle before the build: a writer's body ending on `c <- n` replies self today. Does it
+reply `&c` under this rule, or does a writer's self stand?
