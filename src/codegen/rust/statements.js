@@ -1021,7 +1021,7 @@ function posRead(obj, idx, s) {
   if (s.pattern.length === 1 && !s.prefix) return `${obj}.one_as(${JSON.stringify(s.pattern[0].name)})`;
   // Past its end, it fails naming the slot.
   const item = s.pattern.find(it => it.positional && it.idx === idx);
-  return `bv_pos_at(&${obj}, ${idx}, ${JSON.stringify(item?.name ?? String(idx))}, ${s.pattern.filter(it => it.positional).length})`;
+  return `bv_pos_at(&${obj}, ${idx}, ${JSON.stringify(item?.name ?? String(idx))}, ${s.pattern.filter(it => it.positional || it.discard).length}, ${!s.prefix})`;
 }
 
 export function markExpectedTypes(node) {

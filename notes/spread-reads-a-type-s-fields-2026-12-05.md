@@ -5,6 +5,8 @@ Supersedes "An arity-1 type can't present itself as its field's type" in
 
 ## A destructure reads the stored fields
 
+Superseded by `a-type-value-destructures-only-by-spread-2026-12-05.md`: a type's value is destructured only from its spread.
+
 A destructure always reads a type's stored fields, never its `as` clauses, and its names take the
 fields' types:
 

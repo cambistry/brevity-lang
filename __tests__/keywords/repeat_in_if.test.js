@@ -78,7 +78,7 @@ const script = `
     k *Integer = 0
     if n > 0 {
       a, :d = pair(n)
-      o = (a, d: d * 10)
+      o Object = (a, d: d * 10)
       b, :d = o
       k <- b + d
     }

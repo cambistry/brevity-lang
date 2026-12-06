@@ -130,7 +130,7 @@ describe('reference fields — runtime invocation', () => {
     \ binds the callback's result (a typed local) and passes it through to its
     \ own reply — so the result must flow back and typecheck.
     @callback = (c: Call) -> {
-      arg, ... = c
+      arg, ... = ...c
       out: Integer = c.fn(arg)
       return result: out
     }

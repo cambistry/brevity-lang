@@ -1,10 +1,10 @@
 // `...v`, a value's stored fields read as they are (notes/spread-reads-a-type-s-fields-2026-12-05.md):
-// never through the type's `as` clauses, as a destructure reads them. It is what a bind or a
+// never through the type's `as` clauses. It is the one way into a declared type's value
+// (notes/a-type-value-destructures-only-by-spread-2026-12-05.md), and what a bind or a
 // destructure binds:
-//   x = ...v, x T = ...v   v's one positional field: the one-name destructure `(x) = v`, whose
-//                          check refuses a value of more fields or of named ones
-//   a, b = ...v            the destructure `a, b = v`
-// Anywhere else it is refused.
+//   x = ...v, x T = ...v   v's one positional field; named ones may be left
+//   a, b = ...v            v's fields, every positional one accounted for
+// Anywhere else it is refused. src/validate.js checkTypeDestructure checks the counts.
 const BINDS = new Set(['Assign', 'TypedAssign']);
 const DESTRUCTURES = new Set(['DestructureAssign', 'ListDestructure']);
 
@@ -23,7 +23,7 @@ export function lowerSpreadReads(ast) {
       for (let i = 0; i < n.length; i++) {
         const s = n[i];
         if (s && BINDS.has(s.type) && s.value?.type === 'SpreadRead' && typeof s.name === 'string') n[i] = bindOf(s);
-        else if (s && DESTRUCTURES.has(s.type) && s.source?.type === 'SpreadRead') s.source = s.source.expr;
+        else if (s && DESTRUCTURES.has(s.type) && s.source?.type === 'SpreadRead') { s.source = s.source.expr; s.spreadSource = true; }
         walk(n[i]);
       }
       return;

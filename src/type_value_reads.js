@@ -3,10 +3,8 @@
 // In order:
 //   1. V is assignable to T: the whole value, as any typed bind.
 //   2. V presents itself as a type assignable to T (`as P = (v) -> …`): that clause, called.
-//   3. V's first positional field is of a type assignable to T: that field, read by
-//      destructure (the under-destructure). A presentation as that type comes first; the
-//      field is still read by `x = ...v` (src/spread_reads.js).
-//   4. Otherwise a compile error.
+//   3. Otherwise a compile error: a type's fields are read from its spread, `x, y = ...v`
+//      (src/spread_reads.js; notes/a-type-value-destructures-only-by-spread-2026-12-05.md).
 // Only Object unwraps to its one value; a declared type keeps itself.
 import { inferType } from './type_infer.js';
 import { members, isUnion } from './type_enc.js';
@@ -33,9 +31,8 @@ export function lowerTypeValueReads(ast, decls, envOf) {
     presentations.set(space.enc, fns);
   }
 
-  let seq = 0;
-  // How a value of `v` reads as `t`: null for the whole value, else the clause or the field.
-  const readOf = (v, t, what, inFn) => {
+  // How a value of `v` reads as `t`: null for the whole value, else the clause.
+  const readOf = (v, t, what, inFn, src) => {
     const decl = decls.get(v);
     if (!decl || assignable(v, t)) return null;
     const shown = typeShown(v);
@@ -47,24 +44,11 @@ export function lowerTypeValueReads(ast, decls, envOf) {
       }
       return { clause: p, type: p.type };
     }
-    const positional = (decl.fields || []).filter(f => !f.named);
-    const first = positional[0];
-    if (first && assignable(first.paramTypeEnc, t)) return { field: first.paramTypeEnc, arity: positional.length };
     const as = own.length ? `presents itself as ${own.map(c => `'${c.written}'`).join(', ')}` : 'presents itself as nothing';
-    const held = first ? `holds ${typeShown(first.paramTypeEnc)} first` : 'holds no positional field';
-    throw new Error(`${what}, and '${shown}' ${as} and ${held}`);
+    throw new Error(`${what}, and '${shown}' ${as}: its fields are read from its spread, '… = ...${src}'`);
   };
 
   const call = (clause, arg) => ({ type: 'FunctionCallExpr', callee: { type: 'Identifier', name: clause.fn.name }, args: [arg], resultTypeEnc: clause.type });
-  // `x T = v` reading v's first field: `x' F, ... = v`, then `x T = x'`.
-  const fieldRead = (name, t, value, read) => {
-    const into = `__field${seq++}`;
-    const pattern = [{ positional: true, name: into, idx: 0, typeEnc: read.field }];
-    return [
-      { type: 'DestructureAssign', pattern, source: value, prefix: true },
-      { type: 'TypedAssign', name, typeNameEnc: t, value: { type: 'Identifier', name: into } },
-    ];
-  };
   const strip = (e) => { const rest = { ...e }; delete rest.attestedAsEnc; delete rest.attestedAs; return rest; };
 
   const lowerList = (list, env, inFn) => {
@@ -78,13 +62,9 @@ export function lowerTypeValueReads(ast, decls, envOf) {
       const asRead = (inner, t) => {
         const v = inferType(inner, env);
         if (v === undefined) return null;
-        const read = readOf(v, t, `'${shownExpr(inner)} as ${typeShown(t)}' reads a ${typeShown(v)} as a ${typeShown(t)}`, inFn);
+        const read = readOf(v, t, `'${shownExpr(inner)} as ${typeShown(t)}' reads a ${typeShown(v)} as a ${typeShown(t)}`, inFn, shownExpr(inner));
         if (!read) return null;
-        const exact = same(read.clause ? read.type : read.field, t);
-        if (read.clause) return { expr: call(read.clause, inner), exact };
-        const name = `__as${seq++}`;
-        pre.push(...fieldRead(name, read.field, inner, read));
-        return { expr: { type: 'Identifier', name }, exact };
+        return { expr: call(read.clause, inner), exact: same(read.type, t) };
       };
       const visit = (n) => {
         if (!n || typeof n !== 'object') return;
@@ -127,9 +107,8 @@ export function lowerTypeValueReads(ast, decls, envOf) {
         const v = inferType(inner, env);
         const read = v !== undefined ? readOf(v, t, s.value.attestedAsEnc !== undefined || s.name.startsWith('__asarg')
           ? `'${shownExpr(inner)} as ${typeShown(t)}' reads a ${typeShown(v)} as a ${typeShown(t)}`
-          : `'${s.name}' is declared ${typeShown(t)}`, inFn) : null;
-        if (read?.clause) s.value = same(read.type, t) ? call(read.clause, inner) : { ...call(read.clause, inner), attestedAsEnc: t };
-        else if (read) out = fieldRead(s.name, t, inner, read);
+          : `'${s.name}' is declared ${typeShown(t)}`, inFn, shownExpr(inner)) : null;
+        if (read) s.value = same(read.type, t) ? call(read.clause, inner) : { ...call(read.clause, inner), attestedAsEnc: t };
         env.set(s.name, t);
       }
       // A local cell is read as the type it's declared.

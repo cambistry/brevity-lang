@@ -1143,6 +1143,7 @@ function genWhileStatement(ctx, node, typeEnv, sCtx, indent) {
       // A reply's values taken apart, as in a body.
       const bind = genLocals(ctx, [s], env, { ...scope, inBranch: true }, '');
       bodyLines.push(`${I}            ${bind.map(l => l.trim()).join(' ').replace(/,$/, '')}`);
+      bindLocalType(env, s);
     } else if (s.type === 'Return' && makeThrow) {
       bodyLines.push(`${I}            ${makeThrow(s.fields, { ...scope, typeEnv: env })}`);
     } else if (s.type === 'ImplicitReturn' && s.expr?.type === 'IfExpr' && makeThrow) {
@@ -1230,7 +1231,7 @@ function erlPosRead(pos, named, idx, s) {
   if (s.sole) return `bv_sole(${pos}, ${named}, ${erlString(s.pattern[0].name)})`;
   // Past its end, it fails naming the slot.
   const item = s.pattern.find(it => it.positional && it.idx === idx);
-  return `bv_pos_at_(${pos}, ${idx + 1}, ${erlString(item?.name ?? String(idx))}, ${s.pattern.filter(it => it.positional).length})`;
+  return `bv_pos_at_(${pos}, ${idx + 1}, ${erlString(item?.name ?? String(idx))}, ${s.pattern.filter(it => it.positional || it.discard).length}, ${s.prefix ? 'false' : 'true'})`;
 }
 
 function genDestructureAssign(ctx, s, typeEnv, sCtx, ssaEnv, I, lines, stmtIdx) {

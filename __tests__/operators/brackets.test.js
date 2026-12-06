@@ -39,13 +39,13 @@ describe('a type\'s []', () => {
   const script = `
     type Bag(List[Text]) {
       [i Integer] = (b Bag) -> {
-        xs List[Text] = b
+        xs List[Text] = ...b
         x Text | null = xs[i]
         x
       }
       [name Text] << (b Bag) -> "#{name}?"
       set [i Integer] = (b Bag, v Text) -> {
-        xs List[Text] = b
+        xs List[Text] = ...b
         Bag(List.concat(List.take(xs, i), [v], List.from(xs, i + 1)))
       }
     }
@@ -104,11 +104,11 @@ describe('a chain through an entry', () => {
     }
     type Board(List[Meta]) {
       [i Integer] = (b Board) -> {
-        ms List[Meta] = b
+        ms List[Meta] = ...b
         ms[i] as Meta
       }
       set [i Integer] = (b Board, m Meta) -> {
-        ms List[Meta] = b
+        ms List[Meta] = ...b
         Board(List.concat(List.take(ms, i), [m], List.from(ms, i + 1)))
       }
     }

@@ -1823,7 +1823,11 @@ function genRustIfBranch(branch, typeEnv, eCtx, indent, targetType) {
 // A statement in a branch, as in a body.
 function genRustBodyStatement(s, typeEnv, indent) {
   // The names it binds are typed for the branch's later statements, as a body's are.
-  if (s.type === 'DestructureAssign') for (const [k, v] of buildTypeEnv([], [s])) typeEnv.set(k, v);
+  if (s.type === 'DestructureAssign') {
+    for (const [k, v] of buildTypeEnv([], [s])) typeEnv.set(k, v);
+    // A typed name (`t Text = ...v`), whatever its source.
+    for (const it of s.pattern) if (!it.discard && typeof it.name === 'string' && it.typeEnc !== undefined) typeEnv.set(it.name, it.typeEnc);
+  }
   // A list's items take its element's type, or their own.
   if (s.type === 'ListDestructure') {
     const list = inferType(s.source, typeEnv);
@@ -1966,6 +1970,10 @@ function genRustBranchBind(s, typeEnv, indent, branchLocals = null) {
   let val = genRustExpr(s.value, typeEnv);
   bindLocalType(typeEnv, s);
   if (s.type !== 'TypedAssign') return `${indent}let ${mintRustSsa(s.name)} = ${val};`;
+  // An Object written out is bound as it is built, as outside a branch.
+  if (s.typeNameEnc === 'Object' && (s.value?.type === 'ObjectLiteral' || s.value?.type === 'ObjectConstructor')) {
+    return `${indent}let ${mintRustSsa(s.name)} = ${val};`;
+  }
   if (fromValue) return `${indent}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${convertFromValue(val, s.typeNameEnc)};`;
   // A call to the actor's own function gives a Value, which takes the bind's type.
   if (s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && G.ctx.actorFnNames.has(s.value.callee.name)) {

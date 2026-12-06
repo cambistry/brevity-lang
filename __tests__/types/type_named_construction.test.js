@@ -244,7 +244,7 @@ describe('named construction — runtime field placement', () => {
     @mixedNamedField = () -> result: (Pt(3, y: 4).y)
 
     @mixedPositionalField = {
-      x, ... = Pt(3, y: 4)
+      x, ... = ...Pt(3, y: 4)
       return result: x
     }
 

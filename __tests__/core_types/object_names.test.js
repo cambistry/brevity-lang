@@ -126,7 +126,7 @@ describe('an Object\'s names, unique', () => {
   it('an Object naming a field twice', () => {
     expect(() => compileSource(`
       @f = {
-        o = (a: 1, a: 2)
+        o Object = (a: 1, a: 2)
         return o
       }
     `)).toThrow("'a' is named twice in an Object");

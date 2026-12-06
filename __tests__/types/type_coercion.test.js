@@ -903,7 +903,7 @@ describe('as — provably wrong is a compile error', () => {
         p Point = Point(x: 1, y: 2)
         return p as Text
       }
-    `)).toThrow("'p as Text' reads a Point as a Text, and 'Point' presents itself as nothing and holds no positional field");
+    `)).toThrow("'p as Text' reads a Point as a Text, and 'Point' presents itself as nothing: its fields are read from its spread, '… = ...p'");
   });
 
   it('a path as a constructor profile', () => {

@@ -9,7 +9,7 @@ const script = `
   use Dir
   type Doc(Text) {
     title = (d Doc) -> {
-      t Text = d
+      t Text = ...d
       Text.before(t, "\\n")
     }
   }

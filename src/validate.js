@@ -2708,9 +2708,11 @@ function lowerPrefixDestructures(ast) {
   visit(ast.actors);
 }
 
+// A declared type's value isn't destructured unless spread: `x, y = ...t`
+// (notes/a-type-value-destructures-only-by-spread-2026-12-05.md). `(x) = v` is `x = v` when v
+// isn't an Object: a type's value is copied, a scalar bound.
 function checkTypeDestructure(ast) {
   const typesByName = typesByAddress(ast);
-  if (typesByName.size === 0) return;
 
   function sourceTypeName(src, env) {
     if (!src) return null;
@@ -2719,20 +2721,49 @@ function checkTypeDestructure(ast) {
     return null;
   }
 
+  // What `(x) = v` is: the plain bind, when v's type is known and isn't an Object.
+  function soleBind(s, env) {
+    if (!isSoleDestructure(s) || s.spreadRead || s.spreadSource || s.bindsObject || ['ObjectConstructor', 'ObjectLiteral'].includes(s.source?.type)) return null;
+    const t = sourceTypeName(s.source, env) ?? inferType(s.source, env);
+    if (t === undefined || t === null || t === 'Object' || t === 'Anything') return null;
+    const item = s.pattern[0];
+    return { type: 'TypedAssign', name: item.name, typeNameEnc: item.typeEnc ?? t, value: s.source, ...(s.loc && { loc: s.loc }) };
+  }
+
   function checkOne(s, env) {
     const t = sourceTypeName(s.source, env);
     const decl = typesByName.get(t);
+    // A spread reads a declared type's fields, or an Object's: a scalar or a List has none.
+    if (!decl && (s.spreadSource || s.spreadRead)) {
+      const held = t ?? inferType(s.source, env);
+      if (isList(held) || ['Integer', 'Text', 'Decimal', 'Float', 'Boolean', 'Blob'].includes(held)) {
+        const src = s.source?.type === 'Identifier' ? s.source.name : '…';
+        const shownHeld = show(held);
+        throw new Error(`'...${src}' reads a value's fields, and ${/^[AEIOU]/.test(shownHeld) ? 'an' : 'a'} ${shownHeld} has none`);
+      }
+    }
     if (!decl) return;
     const tname = shown(t);
+    if (!s.spreadSource && !s.spreadRead) {
+      const src = s.source?.type === 'Identifier' ? s.source.name : `${tname}(…)`;
+      throw new Error(`'${src}' is a ${tname}, not an Object: a type's value is destructured from its spread, '… = ...${src}'`);
+    }
     const posCount = (decl.fields || []).filter(f => !f.named).length;
     const named = (decl.fields || []).filter(f => f.named);
-    // `(x) = v`: one name takes the one positional, of a value of nothing else.
-    if (isSoleDestructure(s) && (posCount !== 1 || named.length > 0)) {
-      const src = s.source?.type === 'Identifier' ? s.source.name : 'v';
+    // `x = ...v`, `(x) = ...v`: one name takes the one positional field; named ones may be left.
+    if (isSoleDestructure(s) && posCount !== 1) {
+      const src = s.source?.type === 'Identifier' ? s.source.name : `${tname}(…)`;
       const x = s.pattern[0].name;
+      const written = s.spreadRead ? x : `(${x})`;
       const fields = `'${tname}' has ${posCount} positional field${posCount === 1 ? '' : 's'}${named.length ? ` and ${named.length} named` : ''}`;
-      if (s.spreadRead) throw new Error(`'${x} = ...${src}' reads the one positional field of a value of nothing else, and ${fields}: destructure them ('${x}, ... = ${src}' for the first)`);
-      throw new Error(`'(${x}) = ${src}': one name takes a value of one positional field and nothing else, and '${tname}' has ${posCount} positional field${posCount === 1 ? '' : 's'}${named.length ? ` and ${named.length} named` : ''}: write '${x}, ... = ${src}' for the first, or '${x} = ${src}' for the whole value`);
+      const first = posCount > 1 ? `: '${x}, _ = ...${src}' or '${x}, ... = ...${src}' takes the first` : '';
+      throw new Error(`Arity mismatch: '${written} = ...${src}' takes one positional field, and ${fields}${first}`);
+    }
+    // Every positional field accounted for: by a name, `_`, or a closing `...`.
+    const slots = s.pattern.filter(i => i.positional || i.discard).length;
+    if (!isSoleDestructure(s) && !s.prefix && !s.pattern.some(i => i.spread) && slots && slots !== posCount) {
+      const src = s.source?.type === 'Identifier' ? s.source.name : `${tname}(…)`;
+      throw new Error(`Arity mismatch: '${tname}' has ${posCount} positional field${posCount === 1 ? '' : 's'}, and this destructure of '...${src}' takes ${slots}`);
     }
     const positional = (decl.fields || []).filter(f => !f.named);
     // A name the destructure doesn't type takes its field's type.
@@ -2759,8 +2790,23 @@ function checkTypeDestructure(ast) {
   }
 
   function walkBody(body, env) {
-    for (const s of (body || [])) {
-      if (s?.type === 'DestructureAssign') checkOne(s, env);
+    if (!Array.isArray(body)) return;
+    for (let i = 0; i < body.length; i++) {
+      const s = body[i];
+      if (s?.type === 'DestructureAssign') {
+        const bind = soleBind(s, env);
+        if (bind) { body[i] = bind; continue; }
+        checkOne(s, env);
+      }
+      // The bodies inside it: a branch's, a loop's, a lambda's.
+      const inner = (n) => {
+        if (!n || typeof n !== 'object') return;
+        if (Array.isArray(n)) { n.forEach(inner); return; }
+        if (n.type === 'Function') return;
+        for (const k of ['body', 'then', 'else', 'elseBody', 'thenBody']) if (Array.isArray(n[k])) walkBody(n[k], env);
+        for (const [k, v] of Object.entries(n)) if (k !== 'loc' && !['body', 'then', 'else', 'elseBody', 'thenBody'].includes(k) && v && typeof v === 'object') inner(v);
+      };
+      inner(body[i]);
     }
   }
 
@@ -3826,7 +3872,7 @@ function checkReplyAnnotations(ast) {
       const scope = new Map(env);
       for (const s of node) {
         walk(s, scope, shape);
-        if (s && (s.type === 'TypedAssign' || s.type === 'Assign') && typeof s.name === 'string') bindLocalType(scope, s);
+        if (s && (((s.type === 'TypedAssign' || s.type === 'Assign') && typeof s.name === 'string') || s.type === 'DestructureAssign')) bindLocalType(scope, s);
         else if (s?.type === 'RefDecl' && s.typeNameEnc !== undefined) scope.set(s.name, s.typeNameEnc);
         else if (s?.type === 'DestructureAssign' || s?.type === 'ListDestructure') {
           // From an inline Object (\`a, b = 1, 2\`), each takes its arg's type.
@@ -4781,14 +4827,6 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
       }
     }
 
-    // Object arity check on plain Assign
-    if (s.type === 'Assign' && s.value?.type === 'ObjectConstructor') {
-      const positionals = s.value.args.filter(a => a.positional);
-      if (positionals.length > 1) {
-        throw new Error(`Cannot assign ${positionals.length}-arity Object to '${s.name}' — use ': Object' type annotation`);
-      }
-    }
-
     // Named-field check on DestructureAssign
     // Call-result shape checks: `:x = f()` needs a named `x`; `x T = f()`
     // needs a positional. Only where f's returns are statically known.
@@ -4812,7 +4850,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     }
     if (callSrc && callSrc.attestedAsEnc === undefined) {
       const called = callReturns(callSrc, callShape);
-      if (called && s.type === 'DestructureAssign') checkPositionalCount(s.pattern, called.label, called.shapes);
+      if (called && s.type === 'DestructureAssign') checkPositionalCount(s.pattern, called.label, called.shapes, s.prefix);
       if (called) checkAnnotationCovers(s, called.label, called.shapes, actorByName);
       else if (s.type === 'TypedAssign' && !isCall(callSrc)) checkAnnotationValue(s, valueType(callSrc), actorByName);
     }
@@ -5207,13 +5245,18 @@ function spreadObjectReturns(ast) {
 
 // `:x = f()` (or `x: v = f()`) needs f to return a named `x`. A sole positional
 // does not bind into a named pattern item — bind it by position: `x T = f()`.
-// A destructure names no more positional slots than the call returns, on any path.
-function checkPositionalCount(pattern, calleeLabel, shapes) {
+// A positional destructure accounts for every positional value the call returns, on any path:
+// by a name, `_`, or a `...` that takes the rest. One of named items only takes no positional.
+function checkPositionalCount(pattern, calleeLabel, shapes, prefix) {
   if (!shapes || shapes.opaque || shapes.orSelf || !shapes.alternatives.length) return;
-  const names = pattern.filter(item => item.positional && !item.rest).length;
-  const most = Math.max(...shapes.alternatives.map(alt => alt.filter(slot => slot.name === null).length));
-  if (names > most) {
-    throw new Error(`'${calleeLabel}()' returns ${most} positional value${most === 1 ? '' : 's'}; this destructure names ${names}`);
+  const names = pattern.filter(item => (item.positional || item.discard) && !item.rest).length;
+  if (names === 0) return;
+  const rest = prefix || pattern.some(item => item.spread || item.rest);
+  const counts = shapes.alternatives.map(alt => alt.filter(slot => slot.name === null).length);
+  const most = Math.max(...counts);
+  const off = rest ? (names > most ? most : null) : counts.find(c => c !== names);
+  if (off !== undefined && off !== null) {
+    throw new Error(`Arity mismatch: '${calleeLabel}()' returns ${off} positional value${off === 1 ? '' : 's'}, and this destructure takes ${rest ? 'at least ' : ''}${names}`);
   }
 }
 

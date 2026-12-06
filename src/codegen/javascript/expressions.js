@@ -1450,7 +1450,7 @@ export function genDestructureSource(ctx, s) {
   return { code: genExpr(ctx, s.source), slots: null };
 }
 
-export function genDestructureAssign(ctx, { pattern, source, sole }, overrideSrc, indent = '        ', slots = null) {
+export function genDestructureAssign(ctx, { pattern, source, sole, prefix }, overrideSrc, indent = '        ', slots = null) {
   const src = overrideSrc !== undefined ? overrideSrc : genExpr(ctx, source);
   // A reply of known shape: its values, positionals then the named ones' object.
   if (slots) {
@@ -1493,7 +1493,7 @@ export function genDestructureAssign(ctx, { pattern, source, sole }, overrideSrc
   // returns are known and carry no `x`).
   // A field it doesn't hold, or a positional past its end, fails naming the slot.
   const named = (key, name) => `_bvNamed(${src}, ${JSON.stringify(key)}, ${JSON.stringify(name)})`;
-  const count = pattern.filter(it => it.positional).length;
+  const count = pattern.filter(it => it.positional || it.discard).length;
   return pattern.map(item => {
     if (item.discard) return '';
     const ssaName = mintSsaName(ctx, item.name);
@@ -1502,7 +1502,7 @@ export function genDestructureAssign(ctx, { pattern, source, sole }, overrideSrc
     if (item.key !== undefined)
       return `\n${indent}const ${ssaName} = ${wrapList(named(item.key, item.name), item.typeEnc)};`;
     if (item.positional)
-      return `\n${indent}const ${ssaName} = ${wrapList(sole ? `_bvSole(${src}, ${JSON.stringify(item.name)})` : `_bvPositional(${src}, ${item.idx}, ${JSON.stringify(item.name)}, ${count})`, item.typeEnc)};`;
+      return `\n${indent}const ${ssaName} = ${wrapList(sole ? `_bvSole(${src}, ${JSON.stringify(item.name)})` : `_bvPositional(${src}, ${item.idx}, ${JSON.stringify(item.name)}, ${count}${prefix ? '' : ', true'})`, item.typeEnc)};`;
     return '';
   }).join('');
 }

@@ -12,19 +12,19 @@ const script = `
   type Meta(status: Text)
   type Ticket(Text) {
     meta = (d Ticket) -> {
-      t Text = d
+      t Text = ...d
       Meta(status: Text.before(t, "\\n"))
     }
     set meta = (d Ticket, m Meta) -> {
-      t Text = d
+      t Text = ...d
       Ticket("#{m.status}\\n#{Text.after(t, "\\n")}")
     }
     body = (d Ticket) -> {
-      t Text = d
+      t Text = ...d
       Text.after(t, "\\n")
     }
     set body = (d Ticket, b Text) -> {
-      t Text = d
+      t Text = ...d
       Ticket("#{Text.before(t, "\\n")}\\n#{b}")
     }
   }

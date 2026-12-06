@@ -2673,19 +2673,22 @@ fn bv_as(v0: &Value, d: &Value, name: &str) -> Value {
     }
 }
 
-// (x) = v: v holds one positional value and nothing else, or the destructure fails.
+// (x) = v: v holds one positional value, or the destructure fails. Named ones may be left.
 #[allow(dead_code)]
 fn bv_sole(o: &BvObject, name: &str) -> Value {
-    if o.positional.len() == 1 && o.named.is_empty() { return o.positional[0].clone(); }
-    panic!("{}", format!("bv_as:({}) = …: one name takes a value of one positional value and nothing else", name));
+    if o.positional.len() == 1 { return o.positional[0].clone(); }
+    panic!("{}", format!("bv_as:Arity mismatch: ({}) = … takes one positional value, and got {}", name, o.positional.len()));
 }
 
 // A destructure's slot: past the positionals' end, or a field it doesn't hold, fails naming it.
+// Without a \`...\` (\`exact\`), the value holds no more than the destructure's \`n\` slots.
 #[allow(dead_code)]
-fn bv_pos_at(o: &BvObject, i: usize, name: &str, n: usize) -> Value {
+fn bv_pos_at(o: &BvObject, i: usize, name: &str, n: usize, exact: bool) -> Value {
+    let held = o.positional.len();
+    if exact && held > n { panic!("{}", format!("bv_as:Arity mismatch: the destructure takes {} positional values, and got {}", n, held)); }
     match o.positional.get(i) {
         Some(v) => v.clone(),
-        None => panic!("{}", format!("bv_as:'{}': the destructure got {} values for {}", bv_bound_name(name), o.positional.len(), n)),
+        None => panic!("{}", format!("bv_as:Arity mismatch: '{}': the destructure got {} values for {}", bv_bound_name(name), held, n)),
     }
 }
 // A bind through \`as\` binds a temporary first (asraw<n>_<name>, src/as_check.js): named as written.

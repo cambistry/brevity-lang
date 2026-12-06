@@ -31,11 +31,11 @@ const inFile = String.raw`
     @inside = {
       w = W()
       p W::X = w.make()
-      (n) = p
+      (n) = ...p
       return result: n
     }
     @read = (p: W::X) -> {
-      (n) = p
+      (n) = ...p
       return result: n
     }
 
@@ -54,11 +54,11 @@ const inFile = String.raw`
     }
     @differ = () -> result: X(1) == W::X(1)
     @readW = (p: W::X) -> {
-      (n) = p
+      (n) = ...p
       return result: n
     }
     @readV = (p: V::X) -> {
-      (n, m) = p
+      (n, m) = ...p
       return result: m
     }
 `;
@@ -194,7 +194,7 @@ const services = String.raw`
     @got = {
       w = Svc.W()
       p w::X = w.get()
-      (n) = p
+      (n) = ...p
       return result: n
     }
 
@@ -203,12 +203,12 @@ const services = String.raw`
     @geo = () -> result: Geo::Point(1, 2, 3)
     @fromSvc = {
       p Svc::Point = Svc.origin()
-      (x, y) = p
+      (x, y) = ...p
       return result: y
     }
     @fromGeo = {
       p Geo::Point = Geo.origin()
-      (lat, lon, alt) = p
+      (lat, lon, alt) = ...p
       return result: alt
     }
 `;

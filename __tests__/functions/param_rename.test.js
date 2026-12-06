@@ -15,7 +15,7 @@ describe('named param — rename', () => {
     typed = (key: k Integer) -> { k + 1 }
     generic = (key: k) -> { k * 2 }
     lone = (p: Point) -> {
-      (x, y) = p
+      (x, y) = ...p
       x + y
     }
     @typed = { r Integer = typed(key: 41); return result: r }

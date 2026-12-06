@@ -176,7 +176,7 @@ const CALLER = String.raw`
   @got = {
     w = Svc.V()
     p Svc::Point = w.get()
-    x, ... = p
+    x, ... = ...p
     return x
   }
   @paired = {

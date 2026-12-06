@@ -9,7 +9,7 @@ A file of lines: its blank lines dropped, each line trimmed.
 ------------------------------------------------------------------------
 type Lines(Text) {
   lines = (ls Lines) -> {
-    t Text = ls
+    t Text = ...ls
     trimmed List[Text] = List.map(Text.lines(t)) (l) -> { Text.trim(l) }
     List.filter(trimmed) (l) -> { l != "" }
   }
@@ -17,7 +17,7 @@ type Lines(Text) {
   \ `kanban/finished/<slug>.md`) is its slug, and a line that is neither is no card
   \ (board.mjs's `slugOfLine`). A list written is written in slugs.
   slugs = (ls Lines) -> {
-    t Text = ls
+    t Text = ...ls
     lines List[Text] = Text.lines(t)
     out *List[Text] = []
     i *Integer = 0

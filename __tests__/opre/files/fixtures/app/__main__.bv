@@ -38,7 +38,7 @@ sub config.read, (t Text | null, v Text | null) -> { last <- t ?? "" }
 
 type Lines(Text) {
   lines = (ls Lines) -> {
-    t Text = ls
+    t Text = ...ls
     Text.lines(t)
   }
   set lines = (ls Lines, xs List[Text]) -> Lines(List.join(xs, "\n"))

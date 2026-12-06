@@ -333,7 +333,7 @@ export function lowerTypeNamespaces(program) {
     };
     const body = [];
     const keptPos = pos.some((f, i) => !posGiven[i] || isKeep(posGiven[i]));
-    if (keptPos) body.push({ type: 'DestructureAssign', pattern: pos.map((f, i) => ({ positional: true, name: `p${i}`, idx: i, typeEnc: f.paramTypeEnc })), source: { type: 'Identifier', name: 'v' } });
+    if (keptPos) body.push({ type: 'DestructureAssign', spreadSource: true, pattern: pos.map((f, i) => ({ positional: true, name: `p${i}`, idx: i, typeEnc: f.paramTypeEnc })), source: { type: 'Identifier', name: 'v' } });
     const posVals = pos.map((f, i) => (posGiven[i] && !isKeep(posGiven[i]) ? param(f, posGiven[i]) : { type: 'Identifier', name: `p${i}` }));
     const namedVals = Object.fromEntries(named.map(f => [f.name, namedGiven.has(f.name) ? param(f, namedGiven.get(f.name)) : { type: 'DotAccessExpr', object: { type: 'Identifier', name: 'v' }, property: f.name }]));
     body.push({ type: 'Reply', fields: [{ positional: true, type: null, expr: { type: 'TypeConstruction', typeName: shown, typeNameEnc: enc, args: [...posVals, ...(named.length ? [{ type: 'NamedArgsBag', fields: namedVals }] : [])] } }] });
@@ -491,6 +491,8 @@ export function lowerTypeNamespaces(program) {
       walk(body, (n) => {
         if (n.type === 'RefDecl' && typeof n.name === 'string') cells.set(n.name, n.typeNameEnc);
         if (n.type === 'TypedAssign' && typeof n.name === 'string') values.set(n.name, n.typeNameEnc);
+        // A typed name a destructure binds: `xs List[Text] = ...b`, `a Integer, b = ...p`.
+        if (n.type === 'DestructureAssign') for (const it of n.pattern || []) if (it.positional && typeof it.name === 'string' && it.typeEnc !== undefined) values.set(it.name, it.typeEnc);
       });
       // `:label = Item`: the local names the entry, in the statements after it.
       const aliasLists = (list, container) => {
@@ -887,6 +889,10 @@ function fileContent(value, { declared, dependencyNames, dirNames = new Set(), s
 // A File's text or version: null for a missing file.
 const MAYBE_TEXT = unionOf(['Text', null]);
 
+// `file<k>_text = ...file<k>_value`: the text a File's value stores, its one field.
+const storedText = (k) => ({ type: 'DestructureAssign', spreadRead: true, spreadSource: true,
+  pattern: [{ positional: true, name: `file${k}_text`, idx: 0, typeEnc: 'Text' }], source: { type: 'Identifier', name: `file${k}_value` } });
+
 const FILE_OPS = new Set(['read', 'write!', 'created_at', 'modified', 'path']);
 
 let fileSeq = 0;
@@ -938,7 +944,7 @@ function lowerFileViews(body, outer, ctx) {
     if (c.plain) return value;
     const k = ++fileSeq;
     pre.push({ type: 'TypedAssign', name: `file${k}_value`, typeNameEnc: c.enc, value });
-    pre.push({ type: 'TypedAssign', name: `file${k}_text`, typeNameEnc: 'Text', value: id(`file${k}_value`) });
+    pre.push(storedText(k));
     return id(`file${k}_text`);
   };
   // Params of a subscription, each change read as the Dir's type.
@@ -997,7 +1003,7 @@ function lowerFileViews(body, outer, ctx) {
       if (s.path.length !== 1 || typeof s.path[0] !== 'object') throw new Error(`'${written}': a Dir's entry is written whole, '${s.objectName}[k] <- v', or through its views, '${s.objectName}[k].a <- v'`);
       const e = { dir: s.objectName, key: s.path[0].key };
       const text = asText(e.dir, s.value, pre);
-      return [...pre, { type: 'ExprStatement', expr: entryCall(e, 'write!', [{ expr: text, positional: true }]) }];
+      return [...pre, { type: 'ExprStatement', expr: entryCall(e, 'write!', [{ expr: text, positional: true, typeNameEnc: 'Text' }]) }];
     }
     if (s.type === 'ExprStatement' && s.expr?.type === 'SubscribeCall' && entryOf(s.expr.target)) {
       // `sub ds[k], (d C) -> { … }`: the entry's `read`, each change read as C.
@@ -1086,8 +1092,8 @@ function lowerFileViews(body, outer, ctx) {
   const writeBack = (f, { v, c }, post) => {
     const k = ++fileSeq;
     const t2 = `file${k}_new`, r = `file${k}_written`;
-    post.push({ type: 'TypedAssign', name: t2, typeNameEnc: 'Text', value: { type: 'RefRead', name: c } });
-    post.push({ type: 'TypedAssign', name: r, typeNameEnc: 'Text', value: callOn(f, 'write!', [{ expr: id(t2), positional: true }, { name: 'if', expr: id(v), positional: false, typeNameEnc: MAYBE_TEXT }]) });
+    post.push({ type: 'DestructureAssign', spreadRead: true, spreadSource: true, pattern: [{ positional: true, name: t2, idx: 0, typeEnc: 'Text' }], source: { type: 'RefRead', name: c } });
+    post.push({ type: 'TypedAssign', name: r, typeNameEnc: 'Text', value: callOn(f, 'write!', [{ expr: id(t2), positional: true, typeNameEnc: 'Text' }, { name: 'if', expr: id(v), positional: false, typeNameEnc: MAYBE_TEXT }]) });
     post.push({ type: 'ExprStatement', expr: { type: 'IfExpr', cond: { type: 'BinaryExpr', op: '===', left: id(r), right: { type: 'StringLiteral', value: 'conflict' } }, then: { type: 'IfBranch', body: [{ type: 'ExprStatement', expr: { type: 'Fail', reason: 'conflict' } }] }, else: null } });
   };
   // Each use of a File's content in `node`, its root swapped for the cell; the reads go in `pre`.
@@ -1175,7 +1181,7 @@ function lowerFileViews(body, outer, ctx) {
       const { enc } = files.get(s.name);
       const given = s.type === 'SetStatement' ? [{ expr: s.value, positional: true }] : s.args;
       pre.push({ type: 'TypedAssign', name: `file${k}_value`, typeNameEnc: enc, value: ctx.construction(enc, given) });
-      pre.push({ type: 'TypedAssign', name: `file${k}_text`, typeNameEnc: 'Text', value: id(`file${k}_value`) });
+      pre.push(storedText(k));
       replace = [{ type: 'SetStatement', name: s.name, value: id(`file${k}_text`) }];
     } else if ((s.type === 'SetStatement' || s.type === 'ActorSetStatement') && s.updateOp === '<|' && isFile({ type: 'Identifier', name: s.name })) {
       // `f <| args`: the content updated, as a cell's is, then written back on its version.
@@ -1188,7 +1194,7 @@ function lowerFileViews(body, outer, ctx) {
       const k = ++fileSeq;
       const { name, enc } = files.get(s.name);
       pre.push({ type: 'TypedAssign', name: `file${k}_value`, typeNameEnc: enc, value: s.value });
-      pre.push({ type: 'TypedAssign', name: `file${k}_text`, typeNameEnc: 'Text', value: id(`file${k}_value`) });
+      pre.push(storedText(k));
       s.value = id(`file${k}_text`);
     } else if (s.type === 'ActorFieldSet' && isFile({ type: 'Identifier', name: s.objectName })) {
       const f = s.objectName;
@@ -1201,6 +1207,10 @@ function lowerFileViews(body, outer, ctx) {
       const f = root.name;
       swapReads(s.expr, pre, cells);
       writeBack(f, cells.get(f), post);
+    } else if (s.type === 'DestructureAssign' && (s.spreadRead || s.spreadSource) && isFile(s.source)) {
+      // `raw = ...f`, `x, ... = ...f`: the content's fields, read from its spread.
+      const { c } = readInto(s.source.name, pre);
+      s.source = { type: 'RefRead', name: c };
     } else if (s.type === 'DestructureAssign' && isFile(s.source)) {
       // `ls, :created_at = f`: the positional item is the content, the named ones members.
       const positional = (s.pattern || []).filter(it => it.positional);

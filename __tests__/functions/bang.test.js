@@ -381,7 +381,7 @@ describe('! functions — runtime', () => {
     type Act(Integer, run!: (value: Integer) => (out: Integer))
 
     @go5! = (a: Act) -> {
-      (arg) = a
+      (arg) = ...a
       out: Integer = a.run!(arg)
       return result: out
     }

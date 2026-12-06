@@ -8,7 +8,7 @@ describe('a type\'s view', () => {
   const script = `
     type Doc(Text) {
       body = (doc Doc) -> {
-        text Text = doc
+        text Text = ...doc
         text
       }
       set body = (doc, body Text) -> Doc(body)

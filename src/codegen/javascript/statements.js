@@ -534,6 +534,7 @@ function genIfBlockStatements(ctx, body, tmpVar, _outerEnv) {
     } else if (s.type === 'DestructureAssign') {
       lastTypedName = null;
       const source = destructureSource(ctx, s);
+      if (ctx.currentTypeEnv) bindLocalType(ctx.currentTypeEnv, s);
       if (source !== null) {
         const tmp = `_r${_rIdx++}`;
         code += `\n        const ${tmp} = ${source.code};`;

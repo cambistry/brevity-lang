@@ -7,7 +7,7 @@ describe('a typed value\'s Text fields on the wire', () => {
     type Note(title: Text)
     @make = (t Text) -> Note(title: t)
     @title = (n Note) -> {
-      :title = n
+      :title = ...n
       return title
     }
   `;
@@ -36,7 +36,7 @@ describe('Text passed to an own function', () => {
     echo = (t Text) -> t
     @titled = (t Text) -> {
       n Note = note(t)
-      :title = n
+      :title = ...n
       return title
     }
     @echoed = (t Text) -> {

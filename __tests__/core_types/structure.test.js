@@ -149,11 +149,11 @@ describe('structure — runtime', () => {
   });
 
   it('Object destructuring — positional — (a) = args of more than one value fails', async () => {
-    await expectBehavior(script, { input: { id: '7', op: [[11, 22], 'posSole'], 'ty': [['Integer', 'Integer']], from: 'c' } }, { output: { id: '7', ex: { posSole: '(a) = …: one name takes a value of one positional value and nothing else' }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '7', op: [[11, 22], 'posSole'], 'ty': [['Integer', 'Integer']], from: 'c' } }, { output: { id: '7', ex: { posSole: 'Arity mismatch: (a) = … takes one positional value, and got 2' }, to: 'c' } });
   });
 
-  it('Object destructuring — positional — (a) = args of a named value too fails', async () => {
-    await expectBehavior(script, { input: { id: '7', op: [[11, { k: 3 }], 'posSole'], 'ty': [['Integer', { k: 'Integer' }]], from: 'c' } }, { output: { id: '7', ex: { posSole: '(a) = …: one name takes a value of one positional value and nothing else' }, to: 'c' } });
+  it('Object destructuring — positional — (a) = args of one positional and a named value takes the positional', async () => {
+    await expectBehavior(script, { input: { id: '7', op: [[11, { k: 3 }], 'posSole'], 'ty': [['Integer', { k: 'Integer' }]], from: 'c' } }, { output: { id: '7', re: [{ result: 11 }], to: 'c' } });
   });
 
   it('Object destructuring — mixed — a, b, :c = args', async () => {
@@ -245,20 +245,39 @@ describe('Object destructuring — compile errors', () => {
   });
 });
 
-// A destructure short of values fails, naming the slot it can't fill.
+// A destructure accounts for every positional value: short of values, it fails naming the slot
+// it can't fill; past them, it fails on the count. A closing `...` takes the rest.
 describe('Object destructuring — runtime errors', () => {
+  const script = `
+    @test = (
+      ...args
+    ) -->
+      a, b, c = args
+      return result: a
+    end@test
+    @prefix = (...args) -> {
+      a Integer, b Integer, ... = args
+      return result: a + b
+    }
+  `;
   it('a, b, c = args — too few positionals is a runtime error', async () => {
-    const script = `
-      @test = (
-        ...args
-      ) -->
-        a, b, c = args
-        return result: a
-      end@test
-    `;
     await expectBehavior(script,
       { input: { id: '1', op: [[1, 2], 'test'], ty: [['Integer', 'Integer']], from: 'caller' } },
-      { output: { id: '1', ex: { 'test': "'c': the destructure got 2 values for 3" }, to: 'caller' } },
+      { output: { id: '1', ex: { 'test': "Arity mismatch: 'c': the destructure got 2 values for 3" }, to: 'caller' } },
+    );
+  });
+
+  it('a, b, c = args — too many positionals is a runtime error', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[1, 2, 3, 4], 'test'], ty: [['Integer', 'Integer', 'Integer', 'Integer']], from: 'caller' } },
+      { output: { id: '1', ex: { 'test': 'Arity mismatch: the destructure takes 3 positional values, and got 4' }, to: 'caller' } },
+    );
+  });
+
+  it('a, b, ... = args — a closing ... takes the rest', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[1, 2, 3, 4], 'prefix'], ty: [['Integer', 'Integer', 'Integer', 'Integer']], from: 'caller' } },
+      { output: { id: '1', ty: [{ result: 'Integer' }], re: [{ result: 3 }], to: 'caller' } },
     );
   });
 

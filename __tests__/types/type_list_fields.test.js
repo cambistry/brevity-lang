@@ -112,7 +112,7 @@ describe('a List given by a type\'s function', () => {
   const script = `
     type Lines(Text) {
       lines = (ls Lines) -> {
-        t Text = ls
+        t Text = ...ls
         List.filter(Text.lines(t)) (l) -> { l != "" }
       }
     }

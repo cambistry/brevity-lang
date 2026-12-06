@@ -137,17 +137,17 @@ describe('a type presents itself', () => {
   const script = `
     type Lines(Text) {
       as List[Text] = (lines) -> {
-        text Text = lines
+        text Text = ...lines
         Text.split(text, ",")
       }
       as Integer = (lines) -> {
-        text Text = lines
+        text Text = ...lines
         Text.size(text)
       }
     }
     type Point(Integer, Integer) {
       as Text = (point) -> {
-        x, y = point
+        x, y = ...point
         "#{x}, #{y}"
       }
     }
@@ -165,7 +165,7 @@ describe('a type presents itself', () => {
     }
     @stored = {
       ls Lines = Lines("q")
-      (text) = ls
+      (text) = ...ls
       return text
     }
     @point = {
@@ -193,7 +193,7 @@ describe('a type presents itself', () => {
     );
   });
 
-  it('a destructure still reads the stored value', async () => {
+  it('a spread reads the stored value, whatever it presents itself as', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'stored', from: 'c' } },
       { output: { id: '1', re: ['q'], ty: ['Text'], to: 'c' } },
@@ -222,7 +222,7 @@ describe('a type presents itself — compile errors', () => {
         as Integer = (lines) -> 1
       }
       @go = { b Boolean = Lines("a"); return b }
-    `)).toThrow("'b' is declared Boolean, and 'Lines' presents itself as 'Integer' and holds Text first");
+    `)).toThrow("'b' is declared Boolean, and 'Lines' presents itself as 'Integer': its fields are read from its spread, '… = ...Lines(…)'");
   });
 
   it('a presentation takes the value: not no param', () => {

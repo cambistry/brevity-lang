@@ -11,7 +11,7 @@ describe('too many positional names — compile errors', () => {
         a, b, c = two()
         return result: c
       }
-    `)).toThrow("'two()' returns 2 positional values; this destructure names 3");
+    `)).toThrow("Arity mismatch: 'two()' returns 2 positional values, and this destructure takes 3");
   });
 });
 

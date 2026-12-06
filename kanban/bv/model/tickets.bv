@@ -20,7 +20,7 @@ it.
 ------------------------------------------------------------------------
 type TicketFile(Text) {
   front_matter = (d TicketFile) -> {
-    t Text = d
+    t Text = ...d
     head = if Text.starts_with(t, "---\n") { Text.before(Text.after(t, "---\n"), "\n---\n") } else { "" }
     created Text | null = TicketFile.field(head, "created")
     commit Text | null = TicketFile.field(head, "commit")
@@ -31,12 +31,12 @@ type TicketFile(Text) {
     TicketFile("#{TicketFile.head(m)}#{b}")
   }
   body = (d TicketFile) -> {
-    t Text = d
+    t Text = ...d
     if Text.starts_with(t, "---\n") { Text.after(Text.after(t, "---\n"), "\n---\n") } else { t }
   }
   \ Its front matter kept as it is written, whatever it holds.
   set body = (d TicketFile, b Text) -> {
-    t Text = d
+    t Text = ...d
     fenced = if Text.starts_with(t, "---\n") { "---\n#{Text.before(Text.after(t, "---\n"), "\n---\n")}\n---\n" } else { "" }
     TicketFile("#{fenced}#{b}")
   }

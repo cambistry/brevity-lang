@@ -1,7 +1,7 @@
 import { expectBehavior, compileSource } from '../helpers.js';
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// RHS object literal syntax
+// RHS object literal syntax, bound whole: `s Object = a, b`
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe('RHS object literal', () => {
@@ -11,7 +11,7 @@ describe('RHS object literal', () => {
     @posTwo = () -->
       a Integer = 10
       b Integer = 20
-      s = a, b
+      s Object = a, b
       return ...s
     end@posTwo
 
@@ -19,14 +19,14 @@ describe('RHS object literal', () => {
       a Integer = 1
       b Integer = 2
       c Integer = 3
-      s = a, b, c
+      s Object = a, b, c
       return ...s
     end@posThree
 
     @posTyped = () -->
       a Integer = 7
       b Integer = 8
-      s = a, b
+      s Object = a, b
       return ...s
     end@posTyped
 
@@ -35,12 +35,12 @@ describe('RHS object literal', () => {
     @namedSigil = () -->
       a Integer = 11
       b Integer = 22
-      s = :a, :b
+      s Object = :a, :b
       return ...s
     end@namedSigil
 
     @namedKeyValue = () -->
-      s = x: 5, y: 10
+      s Object = x: 5, y: 10
       return ...s
     end@namedKeyValue
 
@@ -51,12 +51,12 @@ describe('RHS object literal', () => {
       b Integer = 2
       c Integer = 30
       d Integer = 40
-      s = a, b, :c, :d
+      s Object = a, b, :c, :d
       return ...s
     end@mixedSigil
 
     @mixedLiteral = () -->
-      s = 1, 2, x: "val"
+      s Object = 1, 2, x: "val"
       return ...s
     end@mixedLiteral
 
@@ -65,7 +65,7 @@ describe('RHS object literal', () => {
     @roundtrip = () -->
       x Integer = 5
       y Integer = 6
-      s = x, y
+      s Object = x, y
       a, b = s
       return sum: (a + b) as Integer
     end@roundtrip
@@ -129,34 +129,27 @@ describe('RHS object literal', () => {
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// An Object in parens on a bind: the same as its bare form. Parens with a top-level
-// comma, a \`key:\` or a \`:name\` hold an Object; anything else in parens groups.
+// An Object in parens on a bind: the same as its bare form and as `Object(…)`. Parens with a
+// top-level comma, a `key:` or a `:name` hold an Object; anything else in parens groups. One
+// name takes its one positional value; `x Object = …` binds the Object itself.
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe('an Object in parens on a bind', () => {
   const script = `
-    @positional = {
-      x = (1, 2)
-      return ...x
-    }
-    @keyed = {
-      x = (a: 1)
-      return ...x
-    }
     @named = {
       a Integer = 3
-      x = (:a)
+      x Object = (:a)
       return ...x
     }
     @namedTwo = {
       a Integer = 3
       b Integer = 4
-      x = (:a, :b)
+      x Object = (:a, :b)
       return ...x
     }
     @mixed = {
       x = (1, b: 2)
-      return ...x
+      return x
     }
     @typedPositional = {
       x Object = (1, 2)
@@ -188,38 +181,24 @@ describe('an Object in parens on a bind', () => {
     }
   `;
 
-  it('positional: (1, 2)', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: 'positional', from: 'c' } },
-      { output: { id: '1', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
-    );
-  });
-
-  it('keyed: (a: 1)', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: 'keyed', from: 'c' } },
-      { output: { id: '1', re: [{ a: 1 }], ty: [{ a: 'Integer' }], to: 'c' } },
-    );
-  });
-
-  it('named: (:a)', async () => {
+  it('named: x Object = (:a)', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'named', from: 'c' } },
       { output: { id: '1', re: [{ a: 3 }], ty: [{ a: 'Integer' }], to: 'c' } },
     );
   });
 
-  it('named: (:a, :b)', async () => {
+  it('named: x Object = (:a, :b)', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'namedTwo', from: 'c' } },
       { output: { id: '1', re: [{ a: 3, b: 4 }], ty: [{ a: 'Integer', b: 'Integer' }], to: 'c' } },
     );
   });
 
-  it('mixed: (1, b: 2)', async () => {
+  it('x = (1, b: 2): one name takes the positional value, the named one left', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'mixed', from: 'c' } },
-      { output: { id: '1', re: [1, { b: 2 }], ty: ['Integer', { b: 'Integer' }], to: 'c' } },
+      { output: { id: '1', re: [1], ty: ['Integer'], to: 'c' } },
     );
   });
 
@@ -314,23 +293,122 @@ describe('Object coercion + named-field destructure', () => {
 // Compile-time checks
 // ═══════════════════════════════════════════════════════════════════════════════
 
+// An Object destructures with every positional value accounted for: by a name, `_`, or a closing
+// `...`. Named values may be left. Parentheses change nothing: `(x) = v` is `x = v`.
+// notes/a-type-value-destructures-only-by-spread-2026-12-05.md.
+describe('an Object destructured', () => {
+  const script = `
+    @sole = {
+      x = Object(1)
+      return x
+    }
+    @soleParens = {
+      (x) = (1)
+      return x
+    }
+    @soleNamedLeft = {
+      x = Object(1, k: 2)
+      return x
+    }
+    @discard = {
+      (x, _) = 1, 2
+      return x
+    }
+    @rest = {
+      x, ... = 1, 2
+      return x
+    }
+  `;
+
+  it('x = Object(1): its one positional value', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'sole', from: 'c' } },
+      { output: { id: '1', re: [1], ty: ['Integer'], to: 'c' } },
+    );
+  });
+
+  it('(x) = (1): the same', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'soleParens', from: 'c' } },
+      { output: { id: '1', re: [1], ty: ['Integer'], to: 'c' } },
+    );
+  });
+
+  it('x = Object(1, k: 2): a named value may be left', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'soleNamedLeft', from: 'c' } },
+      { output: { id: '1', re: [1], ty: ['Integer'], to: 'c' } },
+    );
+  });
+
+  it('(x, _) = 1, 2: _ accounts for a value', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'discard', from: 'c' } },
+      { output: { id: '1', re: [1], ty: ['Integer'], to: 'c' } },
+    );
+  });
+
+  it('x, ... = 1, 2: a closing ... takes the rest', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'rest', from: 'c' } },
+      { output: { id: '1', re: [1], ty: ['Integer'], to: 'c' } },
+    );
+  });
+});
+
 describe('Object — compile-time checks', () => {
-  it('a = Object(x, y) — 2-arity assign to plain var throws', () => {
+  it('(x) = 1, 2 — one name takes one positional value: an arity mismatch', () => {
+    expect(() => compileSource(`
+      @go = {
+        (x) = 1, 2
+        return x
+      }
+    `)).toThrow("Arity mismatch: '(x) = Object(1, 2)' takes 1 positional value, and the Object holds 2");
+  });
+
+  it('x = (1, 2) and x = 1, 2 are x = Object(1, 2): an arity mismatch', () => {
+    expect(() => compileSource(`
+      @go = {
+        x = 1, 2
+        return x
+      }
+    `)).toThrow("Arity mismatch: 'x = Object(1, 2)' takes 1 positional value, and the Object holds 2");
+  });
+
+  it('x = (a: 1) — no positional value to take: an arity mismatch', () => {
+    expect(() => compileSource(`
+      @go = {
+        x = (a: 1)
+        return x
+      }
+    `)).toThrow("Arity mismatch: 'x = Object(a: 1)' takes 1 positional value, and the Object holds 0");
+  });
+
+  it('x, y = 1, 2, 3 — every positional value is accounted for', () => {
+    expect(() => compileSource(`
+      @go = {
+        x, y = 1, 2, 3
+        return x
+      }
+    `)).toThrow("Arity mismatch: 'x, y = Object(1, 2, 3)' takes 2 positional values, and the Object holds 3");
+  });
+
+  it('a = Object(x, y) — one name takes one positional value: an arity mismatch', () => {
     expect(() => compileSource(`
       @test = () -->
         a = Object(1, 2)
         return result: a
       end@test
-    `)).toThrow(/Cannot assign 2-arity Object/);
+    `)).toThrow("Arity mismatch: 'a = Object(1, 2)' takes 1 positional value, and the Object holds 2");
   });
 
-  it('a = Object(x, y, z) — 3-arity assign to plain var throws', () => {
+  it('a = Object(x, y, z) — one name takes one positional value: an arity mismatch', () => {
     expect(() => compileSource(`
       @test = () -->
         a = Object(1, 2, 3)
         return result: a
       end@test
-    `)).toThrow(/Cannot assign 3-arity Object/);
+    `)).toThrow("Arity mismatch: 'a = Object(1, 2, 3)' takes 1 positional value, and the Object holds 3");
   });
 
   it('a Type = Object(x as Type) — single positional is OK', () => {

@@ -11,7 +11,7 @@ const script = `
   use Dir
   type Doc(Text) {
     body = (d Doc) -> {
-      t Text = d
+      t Text = ...d
       t
     }
   }

@@ -7,7 +7,7 @@ import { expectBehavior } from '../helpers.js';
 const script = `
   type Doc(Text) {
     words = (d Doc) -> {
-      t Text = d
+      t Text = ...d
       Text.split(t, " ")
     }
   }

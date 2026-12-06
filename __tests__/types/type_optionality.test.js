@@ -56,7 +56,7 @@ describe('type defaults — construction', () => {
     type Prefs(Text = "plain", size: Integer = 12, note: Text?)
     @omitted = () -> {
       p = Prefs()
-      style, ... = p
+      style, ... = ...p
       s Text = style
       z Integer = p.size
       n Text = p.note ?? "none"
@@ -64,7 +64,7 @@ describe('type defaults — construction', () => {
     }
     @given = () -> {
       p = Prefs("bold", size: 9, note: "x")
-      style, ... = p
+      style, ... = ...p
       s Text = style
       z Integer = p.size
       n Text = p.note ?? "none"
@@ -209,7 +209,7 @@ describe('type defaults — a null field through a view', () => {
     type Meta(created: Text | null, commit: Text | null)
     type Doc(Text) {
       meta = (d Doc) -> {
-        t Text = d
+        t Text = ...d
         Meta(created: t, commit: null)
       }
       set meta = (d Doc, m Meta) -> {
@@ -223,7 +223,7 @@ describe('type defaults — a null field through a view', () => {
     }
     @write = () -> {
       doc Doc = Doc.meta(Doc("# a\\n"), Meta(created: "c"))
-      t Text = doc
+      t Text = ...doc
       return t
     }
   `;

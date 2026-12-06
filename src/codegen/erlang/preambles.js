@@ -280,11 +280,13 @@ bv_as(V0, D, Name) ->
         end
     end.
 %% (x) = v: v holds one positional value and nothing else, or the destructure fails.
-bv_sole([V], M, _) when is_map(M), map_size(M) =:= 0 -> V;
-bv_sole(_, _, Name) -> error({bv_as, <<"("/utf8, Name/binary, ") = …: one name takes a value of one positional value and nothing else"/utf8>>}).
+bv_sole([V], _, _) -> V;
+bv_sole(Pos, _, Name) -> error({bv_as, iolist_to_binary([<<"Arity mismatch: ("/utf8>>, Name, <<") = … takes one positional value, and got "/utf8>>, integer_to_binary(case Pos of L when is_list(L) -> length(L); _ -> 0 end)])}).
 %% A destructure's slot: past the positionals' end, or a field it doesn't hold, fails naming it.
-bv_pos_at_(Pos, I, _, _) when is_list(Pos), length(Pos) >= I -> lists:nth(I, Pos);
-bv_pos_at_(Pos, _, Name, N) -> error({bv_as, iolist_to_binary([<<"'">>, Name, <<"': the destructure got ">>, integer_to_binary(case Pos of L when is_list(L) -> length(L); _ -> 0 end), <<" values for ">>, integer_to_binary(N)])}).
+%% Without a \`...\` (Exact), the value holds no more than the destructure's N slots.
+bv_pos_at_(Pos, _, _, N, true) when is_list(Pos), length(Pos) > N -> error({bv_as, iolist_to_binary([<<"Arity mismatch: the destructure takes ">>, integer_to_binary(N), <<" positional values, and got ">>, integer_to_binary(length(Pos))])});
+bv_pos_at_(Pos, I, _, _, _) when is_list(Pos), length(Pos) >= I -> lists:nth(I, Pos);
+bv_pos_at_(Pos, _, Name, N, _) -> error({bv_as, iolist_to_binary([<<"Arity mismatch: '">>, Name, <<"': the destructure got ">>, integer_to_binary(case Pos of L when is_list(L) -> length(L); _ -> 0 end), <<" values for ">>, integer_to_binary(N)])}).
 bv_named_at_(Named, Key, Name) when is_map(Named) ->
     case maps:find(Key, Named) of
         {ok, V} -> V;

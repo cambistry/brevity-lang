@@ -37,13 +37,13 @@ const script = String.raw`
 
   \ Inbound payload reconstruction
   @get_x = (p: Point) -> {
-    x, ... = p
+    x, ... = ...p
     return result: x
   }
   @get_turn = (g: Game) -> result: (g.turn ?? 0)
   @get_turn_or_99 = (g: Game) -> result: (g.turn ?? 99)
   @readGame = (g: Game) -> {
-    started, ... = g
+    started, ... = ...g
     return s: started ?? false, t: g.turn ?? 0
   }
 
@@ -73,11 +73,11 @@ const script = String.raw`
   @none = () -> result: Opts()
   @prefs = () -> result: Prefs(size: 9)
   @readPrefs = (p: Prefs) -> {
-    style, ... = p
+    style, ... = ...p
     return s: style, z: p.size, b: p.bold
   }
   @readOpts = (o: Opts) -> {
-    (flag, n) = o
+    (flag, n) = ...o
     return f: (flag)?, n: (n)?, k: o.k ?? 0
   }
 

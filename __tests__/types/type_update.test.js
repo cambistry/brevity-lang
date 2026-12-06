@@ -11,14 +11,14 @@ describe('the update operator on a type', () => {
   const script = `
     type Count(Integer) {
       update = (c Count, by: Integer, times: Integer) -> {
-        n Integer = c
+        n Integer = ...c
         Count(n + by * times)
       }
     }
     type Ticket(status: Text, n: Integer)
     type Doc(Text) {
       meta = (d Doc) -> {
-        raw Text = d
+        raw Text = ...d
         Ticket(status: Text.before(raw, "|"), n: 1)
       }
       set meta = (d Doc, m Ticket) -> Doc("#{m.status}|#{m.n}")
@@ -87,7 +87,7 @@ describe('a free update', () => {
     @bang! = { p.update!(_, 4) }
     @pure = {
       q P = P.update(P(1, 1, tag: "x"), _, 3)
-      (a, b) = q
+      (a, b) = ...q
       return a, b, q.tag
     }
     @one! = { ls <| "z" }

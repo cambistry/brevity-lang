@@ -703,21 +703,25 @@ class _BvLabelExit { constructor(label, value) { this.label = label; this.value 
 // A reactive hole in an element a class instance makes: the instance's closure, by name. Its
 // file actor names it, #<:Box:1:@0>, as the element's $new leaves (#_wireOwn).
 class _BvHole { constructor(owner, name) { this.owner = owner; this.name = name; } }
-// \`(x) = v\`: v holds one positional value and nothing else, or the destructure fails.
+// \`(x) = v\`: v holds one positional value, or the destructure fails. Named ones may be left.
 function _bvSole(v, name) {
-  if (!v || !Array.isArray(v.positional) || v.positional.length !== 1 || Object.keys(v.named || {}).length > 0) {
-    const e = new Error('(' + name + ') = …: one name takes a value of one positional value and nothing else');
+  if (!v || !Array.isArray(v.positional) || v.positional.length !== 1) {
+    const e = new Error('Arity mismatch: (' + name + ') = … takes one positional value, and got ' + (Array.isArray(v?.positional) ? v.positional.length : 0));
     e.bvEx = e.message;
     throw e;
   }
   return v.positional[0];
 }
-// A destructure's positional slot: the value has one there, or the destructure fails.
-// It names the slot it can't fill.
-function _bvPositional(v, i, name, n) {
-  if (!v || !Array.isArray(v.positional) || v.positional.length <= i) {
+// A destructure's positional slot: the value has one there, or the destructure fails. Without
+// a \`...\` (\`exact\`), the value holds no more than the destructure's \`n\` slots. It names the
+// slot it reads.
+function _bvPositional(v, i, name, n, exact) {
+  const held = Array.isArray(v?.positional) ? v.positional.length : 0;
+  if (held <= i || (exact && held > n)) {
     // A bind through \`as\` binds a temporary first (asraw<n>_<name>, src/as_check.js): named as written.
-    const e = new Error("'" + String(name).replace(/^asraw[0-9]+_/, '') + "': the destructure got " + (Array.isArray(v?.positional) ? v.positional.length : 0) + ' values for ' + n);
+    const e = new Error(held > n
+      ? 'Arity mismatch: the destructure takes ' + n + ' positional values, and got ' + held
+      : "Arity mismatch: '" + String(name).replace(/^asraw[0-9]+_/, '') + "': the destructure got " + held + ' values for ' + n);
     e.bvEx = e.message;
     throw e;
   }

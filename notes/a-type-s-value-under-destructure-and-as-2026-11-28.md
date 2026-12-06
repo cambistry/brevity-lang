@@ -29,6 +29,8 @@ q = p               // a copy of p, a Point
 
 ## Fields are read by destructure, including under-destructure
 
+Superseded by `a-type-value-destructures-only-by-spread-2026-12-05.md`: a type's value is destructured only from its spread.
+
 ```brevity
 x, y = p                        // (Integer, Integer)
 x Integer, y Integer = p        // the same, typed

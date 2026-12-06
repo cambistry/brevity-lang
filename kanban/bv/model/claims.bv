@@ -38,7 +38,7 @@ none.
 claimOf = (slug Text) -> {
   f ClaimFile | null = claims[slug]
   c = f ?? ClaimFile("")
-  text Text = c
+  text Text = ...c
   station = fieldOf(text, "station")
   agent = fieldOf(text, "agent")
   since = fieldOf(text, "since")

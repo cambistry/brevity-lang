@@ -48,13 +48,13 @@ A type presents itself as other types. An `as` takes the type's value, which it 
 ```brevity
 type Lines(Text) {
   as List[Text] = (lines) -> {
-    text Text = lines
+    text = ...lines
     Text.split(text, "\n")
   }
 }
 type Point(Integer, Integer) {
   as Text = (point) -> {
-    x, y = point
+    x, y = ...point
     "#{x}, #{y}"
   }
 }
@@ -63,20 +63,23 @@ t Text = Point(3, 4)             \ "3, 4"
 ```
 
 A typed read of a type's value, `x T = v` or `v as T`, is the whole value when it is a T, else
-the type's presentation as a T, else its first positional field when that is a T. A plain bind
-copies; only Object unwraps (`type_value_reads.test.js`):
+the type's presentation as a T, else a compile error. A plain bind copies, and so does `(x) = v`:
+only Object unwraps (`type_value_reads.test.js`, `type_destructure.test.js`):
 
 ```brevity
 p = Point(3, 4)
 q = p                            \ a Point
-x Integer = p                    \ 3, the first positional field
-k = p as Integer                 \ the same
-text Text = Lines("a")           \ "a"
+(q) = p                          \ the same
+t Text = p                       \ "3, 4", through the presentation
+x Integer = p                    \ compile error: Point is no Integer, nor presents itself as one
+x, y = p                         \ compile error: p is a Point, not an Object
 ```
 
-A destructure reads the stored fields, never a presentation, and its names take their types;
-`...v` reads them as a bind takes them, so a one-field type may present itself as its field's
-type (`spread_reads.test.js`):
+A type's fields are read only from its spread, `...v`: the stored fields, never a presentation,
+its names taking their types. A bind takes the one positional field, named ones left; a
+destructure accounts for every positional field, by a name, `_`, or a closing `...`. So a
+one-field type may present itself as its field's type and still read that field
+(`spread_reads.test.js`; notes/a-type-value-destructures-only-by-spread-2026-12-05.md):
 
 ```brevity
 type Label(Text) {
@@ -87,7 +90,9 @@ type Label(Text) {
 }
 t Text = Label("hi")             \ "<hi>"
 r = ...Label("hi")               \ "hi"
-a, b = Point(3, 4)               \ Integer, Integer
+a, b = ...Point(3, 4)            \ Integer, Integer
+x, _ = ...Point(3, 4)            \ the first field
+x = ...Point(3, 4)               \ compile error: Arity mismatch, two positional fields
 ```
 
 A view is an entry and its put, `set name`. A put takes the value, then what is set, and gives a
@@ -96,7 +101,7 @@ new value; on a cell, `x.name <- p` writes through it (`type_views.test.js`):
 ```brevity
 type Doc(Text) {
   body = (doc Doc) -> {
-    text Text = doc
+    text Text = ...doc
     text
   }
   set body = (doc, body Text) -> Doc(body)

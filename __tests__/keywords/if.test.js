@@ -537,7 +537,7 @@ describe('if — runtime', () => {
     held *Integer = 0
     type Holder(Integer)
     @refShadowed = (held: Holder) -> {
-      (got) = held
+      (got) = ...held
       return got
     }
 
@@ -667,7 +667,7 @@ describe('if — runtime', () => {
     @labelIf! = (b Text) -> {
       if b != "" {
         v Label = Label(b)
-        t Text = v
+        t Text = ...v
         lastLabel <- t
       }
     }

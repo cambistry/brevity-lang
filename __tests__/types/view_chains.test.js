@@ -12,7 +12,7 @@ describe('a chain through a view', () => {
     type TicketMeta(status: Text, created: Text)
     type TicketFile(Text) {
       front_matter = (doc TicketFile) -> {
-        t Text = doc
+        t Text = ...doc
         TicketMeta(status: Text.before(t, "|"), created: Text.after(t, "|"))
       }
       set front_matter = (doc TicketFile, fm TicketMeta) -> TicketFile("#{fm.status}|#{fm.created}")

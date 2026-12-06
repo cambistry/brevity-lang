@@ -28,6 +28,9 @@ export function scopeTypesEnc(params, body, outer = null) {
       if (t !== undefined) env.set(s.name, t);
     } else if (s?.type === 'RefDecl' && s.typeNameEnc !== undefined) {
       env.set(s.name, s.typeNameEnc);
+    } else if (s?.type === 'DestructureAssign') {
+      // A destructure's typed names: written, or a type's field's (`t = ...d`).
+      for (const it of s.pattern || []) if (!it.discard && typeof it.name === 'string' && it.typeEnc !== undefined) env.set(it.name, it.typeEnc);
     }
   }
   return env;

@@ -8,7 +8,7 @@ describe('a subscript on each kind of receiver', () => {
   const script = `
     type Bag(List[Text]) {
       [i Integer] = (b Bag) -> {
-        xs List[Text] = b
+        xs List[Text] = ...b
         x Text | null = xs[i]
         x
       }
@@ -91,7 +91,7 @@ describe('a subscript in each position a value takes', () => {
   const script = `
     type Bag(List[Text]) {
       [i Integer] = (b Bag) -> {
-        xs List[Text] = b
+        xs List[Text] = ...b
         x Text | null = xs[i]
         x
       }
