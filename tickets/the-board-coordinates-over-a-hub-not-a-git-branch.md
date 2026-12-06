@@ -74,6 +74,15 @@ Decentralized multi-station state coordination against real cryptographic securi
   WebSocket (a nonce signed by the station key, its chain shown); it relays only moves whose
   chain holds, and rate-limits. Every node checks again before applying. The object holds no
   secret.
+- **Who participates, from GitHub** (GitHub can't be searched by key: a station names its user,
+  and the key is checked against that user's). Leaning: a participants file in the repo
+  (`.board/participants`, users and capabilities), read from the public repo with no token; to
+  join is a pull request, accepted as code is. A private repo: collaborators
+  (`GET /repos/{o}/{r}/collaborators/{user}`), which needs a GitHub App's installation token, so
+  the object holds a secret. Public org membership and contributors are weaker tests.
+- **Rate limits:** unauthenticated calls are 60 an hour per IP, and Workers share their egress
+  IPs. The object caches keys and the participants list (refreshed on an alarm, a failed check,
+  or a push webhook for the file); a read-only fine-grained token raises the limit to 5,000.
 - GitHub is the root of name → key for now; DIDs or CAM attestation can replace it without
   changing how moves are signed. Revocation: a key removed on GitHub, or the maintainer's signed
   revoke.
