@@ -1,6 +1,6 @@
 # status-slug  Column name
 # Board order, left to right.
-inbox          Inbox
+*              Inbox
 plan           Plan
 hopper         Hopper
 exterminate    Exterminate
