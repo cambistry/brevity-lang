@@ -87,14 +87,24 @@ Decentralized multi-station state coordination against real cryptographic securi
   Onboarding gives the hub something to read it from (a comment on a join issue, or the user's
   latest pull request). Also: a merged-PR count from search (10 a minute unauthenticated,
   cached), or the contributors list (one cached call). The ladder:
-  - any GitHub key: file into Inbox, rate-limited (maybe an account-age floor, `created_at`);
-  - `CONTRIBUTOR` (one merged pull request): claim (Queued → WIP) and ready (→ Review);
+  - any GitHub key: *attempt* a Queued ticket and file into a secondary inbox (below);
+  - `CONTRIBUTOR` (one merged pull request, i.e. an accepted attempt): claim (Queued → WIP,
+    exclusive) and ready (→ Review);
   - `COLLABORATOR`/`MEMBER`/`OWNER`: refresh others' tickets, land. The order stays the
     maintainer's.
   → Review carries the pull request's URL, checked open and the claimant's; → Done is the merge,
-  seen by the hub. A newcomer's first merge: an open-to-all ticket worked as a pull request with
-  no claim, or one short-lived claim at a time. The participants file stays as the maintainer's
+  seen by the hub. The participants file stays as the maintainer's
   override, to grant or deny beyond what's detected.
+- **An unpermissioned station attempts; it doesn't claim** (the user, 2026-12-05). The ticket
+  stays in Queued, marked ("2 attempts"); its attempts show in secondary lists beside WIP and
+  Review. Several stations may attempt one ticket. An attempt reaches Review as a fork's pull
+  request (checked to exist and be the attempter's); when the maintainer accepts one and it
+  merges, the ticket is Done and the others are superseded. Acceptance is the promotion: the user
+  is then `CONTRIBUTOR`, and claims outright. Unpermissioned filing goes to a secondary inbox
+  (follow-ups linked to their ticket, rate-limited), which the maintainer promotes from or drops.
+  Leanings: a claim may be made over attempts in flight, and shows them (their branches are
+  public); an attempt with no activity lapses, as a claim does; a card collapses its attempts to
+  a count.
 - **Two tiers, from how GitHub takes code.** Pushing to the repo needs write access; anyone may
   fork a public repo and open a pull request from it with none. So: *contributors* (the
   participants file) file, claim, and ready on their fork, `review.mjs` pushing there and the
