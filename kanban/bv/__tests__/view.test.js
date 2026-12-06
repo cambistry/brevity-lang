@@ -549,9 +549,10 @@ describe('the board\'s view', () => {
     expect(readFileSync(join(lists, 'ideas'), 'utf8')).toBe('alpha\ndelta\nbeta\ngamma\n');
   });
 
-  it('c copies the title under the cursor, or says why it couldn\'t; r reads the board again; esc leaves a new title untyped', async () => {
-    expect((await key('c'))[8]).toBe('title copied');
-    expect(ran).toEqual([{ command: 'pbcopy', input: 'Alpha is a ticket with quite a long title that needs wrapping onto a second line and more' }]);
+  it('c copies the slug under the cursor and C its title, or says why it couldn\'t; r reads the board again; esc leaves a new title untyped', async () => {
+    expect((await key('c'))[8]).toBe('slug copied');
+    expect((await key('C'))[8]).toBe('title copied');
+    expect(ran).toEqual([{ command: 'pbcopy', input: 'alpha' }, { command: 'pbcopy', input: 'Alpha is a ticket with quite a long title that needs wrapping onto a second line and more' }]);
     copying = { status: 127, stderr: 'sh: pbcopy: command not found\n' };
     expect((await key('c'))[8]).toBe('copy: sh: pbcopy: command not found');
     copying = { status: 0, stderr: '' };
@@ -569,7 +570,7 @@ describe('the board\'s view', () => {
     expect((await screen())[8]).not.toContain('g github');
     await key('g');
     expect(ran).toEqual([]);
-    expect((await key('\x1b[B'))[8]).toContain('c copy  g github  n new');
+    expect((await key('\x1b[B'))[8]).toContain('c/C copy slug/title  g github  n new');
     await key('g');
     expect(ran).toEqual([{ command: "open 'https://github.com/o/r/commit/d1e2'", input: '' }]);
     expect((await key('\r'))[8]).toBe('arrows scroll  hjkl ticket  e edit  d delete  g github  enter/esc back  fn-click to select');

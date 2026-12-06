@@ -611,7 +611,7 @@ keysLine = () -> {
   } else {
     \ `g` only for a ticket with a commit to open.
     hub = if commitOf(selected) == "" { "" } else { "g github  " }
-    dim(fit("arrows move  space grab  m move to  j jump to  enter view  / filter  f #{if split { "full" } else { "split" }}  e edit  d delete  u release  c copy  #{hub}n new  r reload  q quit", width))
+    dim(fit("arrows move  space grab  m move to  j jump to  enter view  / filter  f #{if split { "full" } else { "split" }}  e edit  d delete  u release  c/C copy slug/title  #{hub}n new  r reload  q quit", width))
   }
 }
 
@@ -1270,22 +1270,22 @@ edit! = {
 }
 
 ------------------------------------------------------------------------
-`c`: the selected ticket's title to the clipboard.
+`c`: the selected ticket's slug to the clipboard; `C`, its title.
 ------------------------------------------------------------------------
-copy! = {
+copy! = (what Text) -> {
   s = selected
   if s != "" {
-    title Text = titleOf(s)
-    said Text = copied!(title)
+    text = if what == "title" { titleOf(s) } else { s }
+    said Text = copied!(text, what)
     message <- said
   }
 }
-copied! = (title Text) : Text -> {
-  :code, :err = Process.run!(command: "pbcopy", input: title)
+copied! = (text Text, what Text) : Text -> {
+  :code, :err = Process.run!(command: "pbcopy", input: text)
   c Integer = code
   e Text = err
   why = if e == "" { "pbcopy exited #{c}" } else { e }
-  if c == 0 { "title copied" } else { "copy: #{why}" }
+  if c == 0 { "#{what} copied" } else { "copy: #{why}" }
 }
 
 ------------------------------------------------------------------------
@@ -1373,7 +1373,8 @@ browseKey! = (k Text) -> {
     s = selected
     confirming <- s
   }
-  if k == "c" { copy! }
+  if k == "c" { copy!("slug") }
+  if k == "C" { copy!("title") }
   if k == "g" {
     s = selected
     openCommit!(s)
