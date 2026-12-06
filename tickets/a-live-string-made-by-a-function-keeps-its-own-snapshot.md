@@ -87,3 +87,33 @@ and the same hole. The value is its parts, as an element's children are (`List o
 - Next: how the parts travel (a function's `&Text` reply, a `&Text` param, a class's `&Text`
   param, a published `@label`) on js, erlang and rust, the tests the ticket lists, and the
   decision into `notes/live-text-holes-2026-12-05.md`.
+
+## Plan (2026-12-06, working notes)
+
+Today a live string is lowered to ONE hole function `@N` whose value is the whole text
+(src/extract_passes.js `hoist`, `liveReplies`, `captureLiveSnapshots`), and every consumer takes
+that one address (`closure_ref` with `live`, `subscribed`, `replied`, `grantOf`). Per the
+decision the value becomes its parts.
+
+**Representation (default taken, as element children have it):** a made string is a List of
+(Text | &Text). A Text part is the literal text with its `#{ }`s interpolated as it's made; a
+hole part is the address of its `{{ }}`'s own hole function (`#<:@N>`), one per hole as an
+element's content holes are. On the wire, the List's elements are each Text (escaped, so a
+literal `#<` is `\#<`) or an address; tagged `['%t', 'List', [['%or', 'Text', '&Text']]]`.
+In a program, a hole part is held as an element child's is.
+
+**Stages** (each green on js, erlang, rust before the next; `WIP:` commits on the branch):
+1. Lowering: a live string's `{{ }}`s each lift to a hole `@N` (reply: the expression as
+   Text); the string itself becomes a parts expression (a list literal of Text pieces and
+   `closure_ref`s). `captureLiveSnapshots` and the `snapN__` cells go; no `!` from making one.
+   A function replying one may take params (its `#{ }`s may read them; its holes still may not).
+2. Reading as Text (a `Text` bind, `#{ }` of it, a `&Text` function param's read): join the
+   parts, each hole's value now (own hole: a call; another actor's: `$get`).
+3. A class's `&Text` param (`sub t, …`): subscribe to each hole; on any change, join and
+   deliver. Element content: the parts spliced into the children. Attribute values: the same
+   join, kept live.
+4. Joins (`label + "!"`, `"a {{ n }}" + b`): parts concatenated. Published `@label`: its value
+   the join, replayed when a hole changes.
+5. Tests the ticket lists (function example step by step, `a` and `b` told apart), the
+   actor-level example unchanged, the watcher test that tells subscribers apart; the decision
+   into `notes/live-text-holes-2026-12-05.md`.
