@@ -253,7 +253,8 @@ function behindMain() {
 //   unblock <slug>   this station's tickets in Blocked: each to check for its blocker resolved
 //   queued <slug>    the top Queued ticket no station claims
 // The first of land, refresh and resume alone; otherwise the unblock lines, then queued.
-// Nothing at all: no work.
+// No refresh while a ticket is Accepted: its landing moves main, and every ticket in Review is
+// behind it again. Nothing at all: no work.
 export function work() {
   const landable = accepted();
   const b = board(WORKTREE);
@@ -261,7 +262,7 @@ export function work() {
   const mine = me();
   const slot = landable.map(s => [s, b.heldOf(s, st)]).find(([, c]) => c?.work === 'land' && !quiet(c));
   if (slot ? slot[1].station === mine : landable.length) return [`land ${slot ? slot[0] : landable[0]}`];
-  const behind = behindMain().find(s => {
+  const behind = !landable.length && behindMain().find(s => {
     const c = b.heldOf(s, st);
     return !c || c.station === mine || quiet(c);
   });

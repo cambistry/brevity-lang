@@ -246,6 +246,21 @@ describe('landing and refresh claims', () => {
     expect(run('beta', 'work').stdout).toBe('queued z\n');
   });
 
+  it('work: no refresh while a ticket is Accepted, its landing to move main', () => {
+    const seed = path.join(root, 'seed');
+    const commit = (m) => git(seed, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', m);
+    git(seed, 'checkout', '-q', '--orphan', 'main');
+    commit('a');
+    git(seed, 'branch', 't/w');
+    commit('b');
+    git(seed, 'push', '-q', 'origin', 'main', 't/w');
+    setLists('alpha', { queued: ['z'], review: ['w'] });
+    expect(run('beta', 'work').stdout).toBe('refresh w\n');
+    setLists('alpha', { accepted: ['x'] });
+    run('alpha', 'land', 'x');
+    expect(run('beta', 'work').stdout).toBe('queued z\n');
+  });
+
   it('work: this station\'s Active ticket, else its Blocked ones and the top of Queued', () => {
     run('alpha', 'claim', 'x');
     expect(run('alpha', 'work').stdout).toBe('resume x\n');
