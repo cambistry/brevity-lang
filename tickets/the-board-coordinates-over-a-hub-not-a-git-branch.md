@@ -15,13 +15,20 @@ Decentralized multi-station state coordination against real cryptographic securi
 
 - **Commuting moves** (filing, a ticket's text, a Blocked section): per-ticket signed append-only
   edits, merged without coordination.
-- **One-winner moves** (a claim, the landing lease): the only consensus points, each a CAS on one
-  key under one ordering authority per project.
+- **One-winner moves need no consensus.** Landing is GitHub's: a push to `main` that isn't a
+  fast-forward is refused, its own CAS. A claim is optimistic: signed, stamped with a logical
+  clock, broadcast; crossed claims of one ticket are settled by every node the same way (the
+  earlier wins, ties by key), and the loser takes another. The cost, a message's latency of
+  duplicate work.
 - **The column order:** one author's signed document, last writer wins.
 - **Every move signed** by a station key, delegated from a person's, from the project's root:
   capabilities as delegation chains (UCAN- or biscuit-like), checked offline by every client.
-- **The hub an untrusted relay:** it orders and relays, and can't forge; hostile, it can only
-  censor or stall, and another can replay the signed log.
+- **The nodes hold the state** (the user, 2026-12-05): each keeps the whole board, merges signed
+  moves, refuses one whose chain doesn't hold, and settles crossed claims.
+- **The hub onboards and queues:** a directory of projects and peers, and store-and-forward for a
+  peer that's offline. No state of its own, no authority; hostile, it can only censor or stall.
+  It may also run as a headless peer, always up, for new nodes to sync from, with no more say
+  than any other.
 - **Acceptance** comes in as a signed observation of GitHub's merge, by a key the project trusts.
 
 ## Settled
@@ -45,18 +52,17 @@ Decentralized multi-station state coordination against real cryptographic securi
 
 ## Open
 
-- Who orders messages: one hub per project, federated hubs, or none (consensus, to avoid).
+- The claim rule's clock: Lamport, or hybrid logical (wall time bounded by causality).
 - Who may claim in an open community: a capability granted, starting by the maintainer's invite.
-- The landing lease guards GitHub's `main`: GitHub's (branch protection, a merge queue) or a hub
-  lease that only orders stations.
+- The landing lease: GitHub's refusal is the guard; whether stations still want a lease, only to
+  avoid racing each other's suite runs, as a claim-like optimistic move.
 - An offline station acts on a stale board and its claim fails on reconnect, as a refused push
   does now.
 
 ## Hosts
 
-The hub asks little of its host: an append-only table of signed moves, a CAS on two kinds of key,
-and subscriptions. Kept to that (verification in the clients, the CAS behind one call), the host
-can be swapped.
+The hub asks little of its host: a directory, and queued delivery to subscribers. A log and a
+CAS only if it also runs as a headless peer. Kept to that, the host can be swapped.
 
 - **Supabase** (the user's first thought, 2026-12-05; own hosting when outgrown): moves as rows,
   the CAS a conditional update or a unique insert, Realtime for subscriptions, RLS and edge
