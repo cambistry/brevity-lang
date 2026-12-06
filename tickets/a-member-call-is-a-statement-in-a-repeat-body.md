@@ -1,5 +1,6 @@
 ---
 created: 2026-12-04
+commit: https://github.com/cambistry/brevity-lang/commit/cf9500b2d1ab99174a3ffc7541f128b2d405aaf1
 ---
 # A member call is a statement in a repeat body
 
