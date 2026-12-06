@@ -117,3 +117,36 @@ In a program, a hole part is held as an element child's is.
 5. Tests the ticket lists (function example step by step, `a` and `b` told apart), the
    actor-level example unchanged, the watcher test that tells subscribers apart; the decision
    into `notes/live-text-holes-2026-12-05.md`.
+
+### Map (file by file)
+
+- **AST:** `LiveText { parts: [{text: InterpolatedString} | {hole: '@N'} | {spread: Expr}] }`
+  (src/ast.js, src/parser_types.js:26). Type: List of (Text | &Text).
+- **Parser:** `buildInterpolatedString` (~466) returns a `LiveText` (no `snapshot` flags);
+  `parseAttrs` (398) the same for a live attribute. Actor-level `label = "…"` (6131) becomes a
+  plain binding made at start; published `@label` (5005) a hidden binding `label__parts` plus a
+  public `@label` reading the join.
+- **live_text.js `liveJoin`:** concatenates parts; a named operand or a call is a `{spread}`.
+- **extract_passes:** the hoist (326) lifts each `{{ }}` to `@N` (its value the expression as
+  Text); `firstNameIn` only on holes. Delete `captureLiveSnapshots`, the `snapshotWrites` half of
+  `liveReplies` and its param refusal, effects.js:199 `snapshotWrite`. A local bound to one is a
+  plain List value.
+- **Reading as Text:** static shape lowers to an `InterpolatedString` of text parts and own calls
+  `@N()` (no codegen). Dynamic: a `LiveTextJoin` node with a runtime join per target (js
+  `#_liveJoin`, `$get` per foreign hole; erlang `bv_live_join_`; rust `bv_live_join`).
+- **Function `&Text` param:** entry_grants `viaAddress` reads a held list by the join;
+  `grantedLiveArgs` (extract 234) passes the list, tagged `['%t','List',[['%or','Text','&Text']]]`.
+- **Class `&Text` param:** `subscribedLiveArgs` (extract 201) makes the handle carry parts. js:
+  statements.js:130 one `$sub` per hole, joined on each reply; erlang `erlHoleSubscribe`
+  (statements 1685) a 5-tuple `{inproc,Pid,Cls,Cb,Parts}`, `pushFnReplay` joins; rust
+  `inproc_live_subs` beside `inproc_cell_subs`, `rustHoleSubscribe` (statements 3517).
+- **Elements:** a literal or own call in content spliced into children (text runs and hole
+  refs); `{{ name }}` stays one hole reading it as Text. Attributes become per-position parts
+  lists; browser runtime.js:1249 joins them.
+- **Hole part in-process:** js `_BvHole`; erlang `{bv_hole, N}`; rust a marker of its own.
+
+Stages: 1 representation + static reads + bindings; 2 replies, function `&Text` params,
+runtime joins; 3 class subscriptions; 4 elements and attributes (incl. browser); 5 cleanup,
+note, index.md. Tests that change: live_text.test.js (bound-name `$sub` replays the hole's
+own value; element hole children; a replying function may take params), live_text_values
+(reply becomes a list), xml/attribute_holes (parts lists); snapshots gains the `a`/`b` case.
