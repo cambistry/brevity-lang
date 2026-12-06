@@ -1,4 +1,4 @@
-import { createActor, expectActorBehavior } from '../helpers.js';
+import { createActor, expectActorBehavior, compileSource } from '../helpers.js';
 
 // `$sub.` is `$sub` with nothing back now: its first reply is the first change. A subject
 // with a value answers both. `sub...` sends it, in each of the forms `sub` takes.
@@ -26,6 +26,7 @@ const script = `
 
   @watch. = { sub... c.val, (v) -> { @last <- v } }
   @watchCall. = { sub...(c.val, (v) -> { @last <- v }) }
+  @watchTrailing. = { sub(c.val, (v) -> { @last <- v })... }
   @watchOwn. = { sub... @val, () -> { @firsts <- @firsts + 1 } }
   @setC. = (n Integer) -> { c.val <- n }
 `;
@@ -91,6 +92,18 @@ describe('sub...', () => {
     );
   });
 
+  it('takes the call form with the ellipsis after its parens: nothing now, then each change', async () => {
+    const actor = await createActor(script, { compileOptions: { remotes } });
+    await expectActorBehavior(actor,
+      { input: { op: 'watchTrailing.', from: 'c' } },
+      { input: { id: 'a', op: 'last', from: 'c' } },
+      { output: { id: 'a', re: [-1], ty: ['Integer'], to: 'c' } },
+      { input: { op: [[6], 'setC.'], ty: [['Integer']], from: 'c' } },
+      { input: { id: 'b', op: 'last', from: 'c' } },
+      { output: { id: 'b', re: [6], ty: ['Integer'], to: 'c' } },
+    );
+  });
+
   it('to an own cell: the handler runs once per change', async () => {
     const actor = await createActor(script, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
@@ -100,5 +113,15 @@ describe('sub...', () => {
       { input: { id: 'b', op: 'firsts', from: 'c' } },
       { output: { id: 'b', re: [2], ty: ['Integer'], to: 'c' } },
     );
+  });
+});
+
+describe('sub... is quiet once', () => {
+  it('an ellipsis on both sides of the parens is a compile error', () => {
+    expect(() => compileSource(`
+      @last *Integer = -1
+      @val *Integer = 0
+      @watch. = { sub...(@val, (v) -> { @last <- v })... }
+    `)).toThrow(/quiet twice/);
   });
 });

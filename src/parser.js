@@ -2586,13 +2586,18 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   // `#priv`, or a call with the subscription's args, `c.pub(p: 1)`. The handler is
   // a function (its params bind each delivery, any subset of it, none included)
   // or a reference to one, `&f`. `sub...`, in each form, sends `$sub.`: nothing
-  // comes back now, and the first delivery is the first change.
+  // comes back now, and the first delivery is the first change. In parens, as a
+  // call's silent form, the ellipsis may follow them: `sub(subject, fn)...`.
   function parseSubExpr() {
     let subject, handler;
-    const quiet = peek().type === 'ELLIPSIS' && !!take();
+    let quiet = peek().type === 'ELLIPSIS' && !!take();
     if (peek().type === 'LPAREN') {
       const args = parseCallArgs();
       appendTrailingBlocks(args, true);
+      if (peek().type === 'ELLIPSIS') {
+        if (quiet) throw new Error("'sub...(…)...' is quiet twice: write 'sub...(…)' or 'sub(…)...'");
+        quiet = !!take();
+      }
       if (args.length !== 2 || args.some(a => a?.type === 'NamedArgsBag')) throw new Error("'sub' takes what it subscribes to and a function");
       [subject, handler] = args;
     } else {
