@@ -15,3 +15,10 @@ The user (2026-12-05), refining `review-on-branch-land-on-accept`:
 So `land.mjs` tests the rebased branch before the squash (not the merge after it), and a push
 refused because `main` moved goes round again: rebase, test, squash. `claim.mjs accepted` moves
 the landed Accepted tickets to Done and lists the rest to land.
+
+## Decision (2026-12-05, the user)
+
+The full suite can be skipped when only a component like the board was edited: only the
+component's tests need to run. `kanban/branch.mjs` `testsFor`: a branch whose changes on main are
+all in `kanban/` (beside what no test reads) runs `npm run test:board` alone; one changing nothing
+a test reads runs nothing. `opre/` is no component: the compiler's tests read it.
