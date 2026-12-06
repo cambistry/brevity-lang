@@ -1,5 +1,6 @@
 ---
 created: 2026-12-05
+commit: https://github.com/cambistry/brevity-lang/tree/t/an-object-cell-or-param-destructures-on-erlang-and-rust
 ---
 # Fix: an Object cell or param destructures on erlang and rust
 

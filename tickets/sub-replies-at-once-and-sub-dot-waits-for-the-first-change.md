@@ -1,5 +1,6 @@
 ---
 created: 2026-12-04
+commit: https://github.com/cambistry/brevity-lang/tree/t/sub-replies-at-once-and-sub-dot-waits-for-the-first-change
 ---
 # `$sub` should reply at once; `$sub.` waits for the first change
 

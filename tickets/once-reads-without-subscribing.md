@@ -1,5 +1,6 @@
 ---
 created: 2026-12-04
+commit: https://github.com/cambistry/brevity-lang/tree/t/once-reads-without-subscribing
 ---
 # `once` should read without subscribing
 
