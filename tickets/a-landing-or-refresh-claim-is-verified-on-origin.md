@@ -1,5 +1,6 @@
 ---
 created: 2026-12-06
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-landing-or-refresh-claim-is-verified-on-origin
 ---
 # A landing or refresh claim is verified on origin before the work starts
 

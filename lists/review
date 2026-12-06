@@ -5,3 +5,4 @@ test-what-use-bang-claims
 investigate-what-a-bind-or-destructure-evaluates-to
 test-destructuring-a-type-value-by-spread-positional-named-and-mixed
 a-destructure-of-an-object-led-by-a-name-doesn-t-parse
+a-landing-or-refresh-claim-is-verified-on-origin
