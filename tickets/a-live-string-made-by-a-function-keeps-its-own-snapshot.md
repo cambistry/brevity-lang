@@ -71,3 +71,26 @@ Only the `{{ }}` parts re-run on a change.
 
 How long a made string's address lives once its holder and subscribers are gone, and what reaches
 it after that: decide with the fix, in `notes/live-text-holes-2026-12-05.md`.
+
+## Blocked
+
+Waits on the user (2026-12-06): where a made string keeps its fixed text, which decides the
+open question of how long it lives.
+
+Each making needs an address of its own (`a`'s replies and `b`'s differ). Options:
+
+1. **The snapshot in the address (leaning).** A made string's address carries its `#{ }` texts as
+   a key, as a Dir's entry carries its name: `greet()` with `count` 1 replies `:@3["1"]`, with 2
+   `:@3["2"]`. A `$sub` or `$get` to it runs the hole with the key's texts in place of the
+   `#{ }`s. Nothing is stored, so making a string writes nothing (no `!`), nothing outlives its
+   subscriptions, and the open question goes away: the address is a value, and a `$sub` to it
+   lasts until its `$unsub`. Two makings with the same fixed text share an address, and can't be
+   told apart anyway: same fixed part, same live part, same text always. On the wire the key is
+   the texts escaped as any key is; several `#{ }`s, a list of them.
+2. **An instance per making** (`:@3:7`), holding its snapshot as a class instance holds its
+   fields. Needs a lifetime: kept for the actor's life (grows with every call), or dropped when
+   its last subscriber leaves (but a holder that hasn't subscribed yet then finds nothing).
+
+Done: nothing (no branch). Next, on an answer: the address form on js, erlang and rust (the
+hole's `[key]` arm beside a Dir entry's), the hidden `*Text` cells removed, the tests the ticket
+lists, and the decision into `notes/live-text-holes-2026-12-05.md`.
