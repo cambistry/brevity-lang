@@ -17,3 +17,4 @@ design-an-atomic-write-of-several-presentations
 a-write-needing-the-current-value-is-a-versioned-write
 q-which-bv-board-behaviours-should-board-mjs-adopt
 reactive-holes-in-text-literals
+board-search-should-match-on-both-visible-title-and-slug
