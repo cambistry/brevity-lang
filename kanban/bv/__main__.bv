@@ -105,6 +105,7 @@ claimLines *List[Text] = []
 claimRuns *Integer = 0  \ How many reads of the claims have started.
 me *Text = ""
 staleMinutes *Float = 240.0
+current *List[Text] = []  \ The tickets whose branch holds origin's main (Sync.current).
 grabFrom *Text = ""  \ The column a carried card was grabbed from.
 ------------------------------------------------------------------------
 `j`: a column's key typed so far, and the cursor as it was before, to go
@@ -187,17 +188,37 @@ cardLines = (title Text, w Integer, mark Text, tail Text) -> {
 }
 
 ------------------------------------------------------------------------
-A card by its slug: a claimed one with its tag, and this station's with
-`* ` for a bullet.
+A card by its slug, in the column of a status: a claimed one with its
+tag. Its bullet: `✓ ` in Done, and in Review or Accepted when its branch
+holds main (it needs no rebase); else `* ` when this station claims it,
+and `- `.
 ------------------------------------------------------------------------
-cardOf = (slug Text, w Integer) -> {
+cardOf = (slug Text, w Integer, status Text) -> {
   i = List.index_of(claimSlugs, slug)
   tail = if i < 0 { "" } else { List.at(claimTags, i) as Text }
   own = i >= 0 and List.at(claimOwn, i)
-  mark = if own { "* " } else { "- " }
+  mark = if checked(slug, status) { "✓ " } else if own { "* " } else { "- " }
   title = titleOf(slug)
   ls List[Text] = cardLines(title, w, mark, tail)
   ls
+}
+
+checked = (slug Text, status Text) -> {
+  status == "done" or ((status == "review" or status == "accepted") and List.contains(current, slug))
+}
+
+------------------------------------------------------------------------
+A card's `✓` as it shows: green in Done, white where its branch holds
+main. Only its colour is reset after it, so a claim's bold or dim, and
+the cursor's reverse, run on.
+------------------------------------------------------------------------
+checkStyled = (slug Text, status Text, ls List[Text]) -> {
+  first = List.first(ls) as Text
+  at = Text.index_of(first, "✓ ")
+  colour = if status == "done" { "32" } else { "97" }
+  if not checked(slug, status) or at < 0 { ls } else {
+    List.concat(["#{Text.take(first, at)}\u{1b}[#{colour}m✓\u{1b}[39m#{Text.from(first, at + 1)}"], List.from(ls, 1))
+  }
 }
 
 ------------------------------------------------------------------------
@@ -326,7 +347,7 @@ heightsOf! = (cards List[Text], cw Integer) -> {
   at = List.index_of(heightCards, cards)
   if at >= 0 { return List.at(heightLists, at) as List[Integer] }
   was = heightsForgotten
-  hs List[Integer] = List.map(cards) (s Text) -> { List.size(cardOf(s, cw)) }
+  hs List[Integer] = List.map(cards) (s Text) -> { List.size(cardOf(s, cw, "")) }
   if was == heightsForgotten {
     heightCards <- List.append(heightCards, cards)
     heightLists <- List.append(heightLists, hs)
@@ -384,16 +405,16 @@ A column's body: its cards from the first shown, the cursor's reversed
 and the carried one marked, a claim's handle keeping its colour in
 either, to the height.
 ------------------------------------------------------------------------
-bodyOf = (cards List[Text], cw Integer, space Integer, top Integer, cursor Integer) -> {
+bodyOf = (cards List[Text], cw Integer, space Integer, top Integer, cursor Integer, status Text) -> {
   out *List[Text] = []
   k *Integer = top
   repeat while k < List.size(cards) and List.size(out) < space {
     slug = List.at(cards, k) as Text
-    ls List[Text] = cardOf(slug, cw)
-    plain List[Text] = claimStyled(slug, ls)
+    ls List[Text] = cardOf(slug, cw, status)
+    plain List[Text] = checkStyled(slug, status, claimStyled(slug, ls))
     style = if slug == grabbed { "\u{1b}[30;43m" } else if k == cursor { "\u{1b}[7m" } else { "" }
-    \ The cursor's or the carried style, again after each reset a claim's styling makes.
-    styled = if style == "" { plain } else { List.map(plain) (l Text) -> { "#{style}#{Text.replace(l, "\u{1b}[0m", "\u{1b}[0m#{style}")}\u{1b}[0m" } }
+    \ The cursor's or the carried style, again after each reset a claim's styling or a check makes.
+    styled = if style == "" { plain } else { List.map(plain) (l Text) -> { "#{style}#{Text.replace(Text.replace(l, "\u{1b}[0m", "\u{1b}[0m#{style}"), "\u{1b}[39m", "\u{1b}[39m#{style}")}\u{1b}[0m" } }
     out <- List.concat(out, styled)
     k <- k + 1
   }
@@ -496,7 +517,7 @@ paintBoard! = {
     more = if i == 0 and left > 0 { "‹#{Text.from(plain, 1)}" } else { plain }
     label = if i == n - 1 and left + n < total { "#{Text.take(more, cw - 1)}›" } else { more }
     title = if at == col { "\u{1b}[1;7m#{label}\u{1b}[0m" } else { "\u{1b}[1m#{label}\u{1b}[0m" }
-    lines List[Text] = bodyOf(cards, cw, space, top, if at == col { row } else { 0 - 1 })
+    lines List[Text] = bodyOf(cards, cw, space, top, if at == col { row } else { 0 - 1 }, slug)
     header <- if i == 0 { title } else { "#{header}   #{title}" }
     rule <- if i == 0 { Text.repeat("─", cw) } else { "#{rule}   #{Text.repeat("─", cw)}" }
     body <- if i == 0 { lines } else { beside(body, lines) }
@@ -1721,6 +1742,10 @@ begin! = {
       message <- m
       paint!
     }
+  }
+  sub Sync.current, (cs List[Text]) -> {
+    current <- cs
+    if grabbed == "" { paint! }
   }
   sub Terminal.size, (columns: Integer, rows: Integer) -> {
     width <- columns

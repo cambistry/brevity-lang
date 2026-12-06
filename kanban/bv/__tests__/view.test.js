@@ -178,7 +178,7 @@ describe('the board\'s view', () => {
     expect((await key('\x1b[<32;90;3M')).slice(0, 4)).toEqual([
       '‹To Do 1                                      « Done 1 / 1                                »',
       '───────────────────────────────────────────   ───────────────────────────────────────────',
-      '- Delta                                       [- Alpha is a ticket with quite a long title]',
+      '- Delta                                       [✓ Alpha is a ticket with quite a long title]',
       '                                              [  that needs wrapping onto a second line a…]',
     ]);
     expect((await key('\x1b'))[0]).toBe('« Ideas 1 / 3                               »    To Do 1                                  ›');
@@ -335,7 +335,7 @@ describe('the board\'s view', () => {
     expect(await key('d')).toEqual([
       '‹To Do 2                                      « Done 1 / 1                                »',
       '───────────────────────────────────────────   ───────────────────────────────────────────',
-      '- Delta                                       [- Alpha is a ticket with quite a long title]',
+      '- Delta                                       [✓ Alpha is a ticket with quite a long title]',
       '- omega  (not found here: no ticket file in   [  that needs wrapping onto a second line a…]',
       '  this checkout)',
       '',
@@ -396,7 +396,7 @@ describe('the board\'s view', () => {
     expect((await key('}')).slice(0, 3)).toEqual([
       '‹To Do 2                                      « Done 1 / 1                                »',
       '───────────────────────────────────────────   ───────────────────────────────────────────',
-      '- Delta                                       [- Alpha is a ticket with quite a long title]',
+      '- Delta                                       [✓ Alpha is a ticket with quite a long title]',
     ]);
     expect((await key('{'))[0]).toBe('« Ideas 1 / 3                               »    To Do 2                                  ›');
     expect((await key('f'))[7]).toBe('──────────────────────────────────────────────────────────────────────────────────────────');

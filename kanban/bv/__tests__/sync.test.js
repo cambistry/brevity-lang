@@ -163,6 +163,40 @@ describe('the board\'s sync', () => {
     expect([atOrigin('columns'), atOrigin('lists/done')]).toEqual(['inbox   Inbox\ntodo    To Do\ndone    Done', 'alpha']);
   });
 
+  it('a ticket in Review whose branch holds origin\'s main, and one in Done, are checked: white, and green', async () => {
+    // Origin's main, gamma's branch from before its last commit, beta's from after.
+    git(seed, 'checkout', '-q', '--orphan', 'main');
+    git(seed, 'commit', '-q', '--allow-empty', '-m', 'one');
+    git(seed, 'branch', 't/gamma');
+    git(seed, 'commit', '-q', '--allow-empty', '-m', 'two');
+    git(seed, 'branch', 't/beta');
+    git(seed, 'push', '-q', 'origin', 'main', 't/gamma', 't/beta');
+    git(other, 'pull', '-q', '--rebase');
+    writeFileSync(join(other, 'columns'), 'inbox   Inbox\nreview  Review\ndone    Done\n');
+    writeFileSync(join(other, 'lists', 'inbox'), '');
+    writeFileSync(join(other, 'lists', 'todo'), '');
+    writeFileSync(join(other, 'lists', 'review'), 'beta\ngamma\n');
+    writeFileSync(join(other, 'lists', 'done'), 'alpha\n');
+    git(other, 'add', '-A');
+    git(other, 'commit', '-q', '-m', 'order');
+    git(other, 'push', '-q', 'origin', 'kanban');
+    painted.length = 0;
+    intervals[0].fn();
+    await until(async () => (await held()) === 'inbox: review:beta,gamma done:alpha');
+    await key('}');
+    let lines = await key('\x1b[D');
+    for (let i = 0; i < 20 && !lines[2].startsWith('«✓'); i++) lines = await screen();
+    expect(lines.slice(0, 4)).toEqual([
+      '«‹Review 1 / 2                              »    Done 1',
+      '───────────────────────────────────────────   ───────────────────────────────────────────',
+      '«✓ Beta                                     »   ✓ Alpha',
+      '- gamma  (not found here: no ticket file in',
+    ]);
+    const last = painted[painted.length - 1];
+    expect(last).toContain('\x1b[97m✓\x1b[39m\x1b[7m Beta');
+    expect(last).toContain('\x1b[32m✓\x1b[39m Alpha');
+  });
+
   it('q waits for the last sync, and leaves only its failure on the screen', async () => {
     git(kanban, 'remote', 'set-url', 'origin', join(root, 'nowhere.git'));
     await key(' ');

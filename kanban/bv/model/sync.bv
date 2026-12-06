@@ -3,7 +3,7 @@ The board's sync with GitHub, on `kanban` in .kanban (kanban/board.mjs's
 `change`, `integrate` and `poll`): other stations' changes fetched and
 rebased onto, then this board's own committed and pushed. Git runs one
 command at a time, in order. What a sync did is its `status`, which a
-view subscribes to.
+view subscribes to; the tickets current with `main`, its `current`.
 ========================================================================
 use Git = "/system/git"
 use Lists = "/model/lists"
@@ -64,6 +64,22 @@ integrate! = (n Integer) : Text -> {
   Lists.release!
   if why != "" { return "order conflicts with origin; resolve in .kanban" }
   "moved"
+}
+
+------------------------------------------------------------------------
+The tickets whose branch on origin, `t/<slug>`, holds origin's `main`:
+they need no rebase. Origin's `main` and ticket branches are fetched
+with each sync and poll, the branches it no longer has dropped.
+------------------------------------------------------------------------
+@current *List[Text] = []
+
+current! = {
+  fetched Integer = code!(["fetch", "-q", "--prune", "origin", "+refs/heads/main:refs/remotes/origin/main", "+refs/heads/t/*:refs/remotes/origin/t/*"])
+  if fetched == 0 {
+    refs = out!(["for-each-ref", "--contains", "refs/remotes/origin/main", "--format=%(refname:lstrip=4)", "refs/remotes/origin/t/"])
+    now List[Text] = List.filter(Text.lines(refs)) (l) -> { l != "" }
+    if now != @current { @current <- now }
+  }
 }
 
 ------------------------------------------------------------------------
@@ -165,6 +181,7 @@ once! = (kind Text) -> {
 sync! = {
   n Integer = Lists.pending
   moved Text = integrate!(n)
+  current!
   committed Text = if moved == "" or moved == "moved" { commit!() } else { "" }
   if committed == "" or committed == "committed" { Lists.settle!(n) }
   failed Text = if moved != "" and moved != "moved" { moved }
@@ -181,6 +198,7 @@ pushed.
 poll! = {
   n Integer = Lists.pending
   moved Text = integrate!(n)
+  current!
   @status <- if moved == "moved" { "order synced from origin" } else if moved != "" { "sync: #{moved}" } else { "" }
 }
 
