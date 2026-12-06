@@ -1,1 +1,2 @@
 a-bind-evaluates-to-its-left-hand-side
+an-object-in-an-arg-goes-out-as-its-in-memory-form-on-js
