@@ -1,6 +1,6 @@
 ---
 created: 2026-12-05
-commit: https://github.com/cambistry/brevity-lang/tree/t/js-wraps-a-statement-if-in-an-async-function
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/js-wraps-a-statement-if-in-an-async-function
 ---
 # js wraps a statement `if` in an async function
 

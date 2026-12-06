@@ -1,6 +1,6 @@
 ---
 created: 2026-12-01
-commit: https://github.com/cambistry/brevity-lang/tree/t/a-destructure-at-file-level-binds-cells
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-destructure-at-file-level-binds-cells
 ---
 # A destructure at file level binds cells
 
