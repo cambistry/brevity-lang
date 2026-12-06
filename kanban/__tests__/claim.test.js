@@ -244,11 +244,16 @@ describe('an Accepted ticket landed', () => {
     git(station('beta'), 'config', `url.${origin}.insteadOf`, 'git@github.com:o/r.git');
   });
 
-  it('takes its commit in its front matter, and moves to Done', () => {
+  it('takes its commit in its front matter, and moves to the top of Done', () => {
+    const a = station('alpha');
+    fs.writeFileSync(path.join(a, 'lists', 'done'), 'w\n');
+    git(a, 'add', '-A');
+    git(a, 'commit', '-qm', 'w done');
+    git(a, 'push', '-q', 'origin', 'kanban');
     expect(run('beta', 'landed', 'x', '--commit', 'abc1234').status).toBe(0);
     expect(ticketOn('alpha', 'x')).toBe('---\ncreated: 2026-12-01\ncommit: https://github.com/o/r/commit/abc1234\n---\n# x\n');
     expect(lines('alpha', 'lists/accepted')).toEqual(['y']);
-    expect(lines('alpha', 'lists/done')).toEqual(['x']);
+    expect(lines('alpha', 'lists/done')).toEqual(['x', 'w']);
   });
 
   it('accepted lists those to land', () => {

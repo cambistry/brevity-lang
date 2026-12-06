@@ -235,7 +235,7 @@ export function review(slug, { commit = null, answers = [] } = {}) {
 }
 
 // An Accepted ticket landed (kanban/land.mjs): its landing `commit` noted in it, and in each
-// rejected ticket it `answers` (noteCommit), and each moved to the bottom of Done.
+// rejected ticket it `answers` (noteCommit), and each moved to the top of Done.
 export function landed(slug, { commit, answers = [] }) {
   const slugs = [slug, ...answers];
   for (let i = 0; i < TRIES; i++) {
@@ -246,7 +246,7 @@ export function landed(slug, { commit, answers = [] }) {
       if (status !== 'done' && list.some(s => slugs.includes(s))) { writeList(status, list.filter(s => !slugs.includes(s))); touched.add(`lists/${status}`); }
     }
     const done = readList('done');
-    writeList('done', [...done, ...slugs.filter(s => !done.includes(s))]);
+    writeList('done', [...slugs, ...done.filter(s => !slugs.includes(s))]);
     noteCommit(slugs, slug, commit, touched);
     if (commitAndPush(`landed: ${slugs.join(' ')}`, [...touched])) return;
   }
@@ -262,7 +262,7 @@ export function statusOf(slug) {
 
 // The Accepted tickets to land, in order: what kanban/land.mjs takes next. One already on main
 // (landed before review stayed on the branch: a landing commit in its front matter, and no
-// t/<slug> on origin) has nothing to land, and moves to the bottom of Done.
+// t/<slug> on origin) has nothing to land, and moves to the top of Done.
 export function accepted() {
   for (let i = 0; i < TRIES; i++) {
     pull();
@@ -272,7 +272,7 @@ export function accepted() {
     if (onMain.length === 0) return list;
     writeList('accepted', list.filter(s => !onMain.includes(s)));
     const done = readList('done');
-    writeList('done', [...done, ...onMain.filter(s => !done.includes(s))]);
+    writeList('done', [...onMain, ...done.filter(s => !onMain.includes(s))]);
     if (commitAndPush(`done: ${onMain.join(' ')}`, ['lists/accepted', 'lists/done'])) return list.filter(s => !onMain.includes(s));
   }
   throw new Error(`kanban: could not move the landed Accepted tickets to Done after ${TRIES} tries`);
