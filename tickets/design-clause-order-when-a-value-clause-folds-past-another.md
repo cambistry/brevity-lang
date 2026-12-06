@@ -37,38 +37,17 @@ ticket or a follow-up).
 takes its args", inlined behind their tests (`src/declines.js`), a value clause tested by its
 value. That is the second option above, built: a value clause's fold could reuse it.
 
-## Blocked (2026-12-06): which rule?
+## Decision (2026-12-06, the user)
 
-Found, the same on js, erlang and rust:
+(b). Clauses are a match sequence, tried in order; "same shape" is only the fold's, an
+implementation device, never a rule. A value clause with a clause between it and the next of its
+shape doesn't fold: it stands in its place behind its test, and a call it doesn't match goes on
+by `return unhandled`'s chain (`src/declines.js`). Folding stays where nothing is between.
+Written into `notes/values-in-params-2026-12-04.md` (How it compiles; its Open item settled).
 
-```brevity
-f = (v Integer | Text) -> "union"
-f << (n Integer) -> "int"
-f(1)                          \ "union": without a value clause, dispatch follows clause order
+Found before the decision (scratch probes, nothing on a branch): the fold of `(0)` into
+`(n Integer)` stands the merged clause where `(0)` was, so `(n Integer)` jumps ahead of a union
+clause between; `g(1)` is "int" on js, erlang and rust, by order "union".
 
-g = (0) -> "zero"
-g << (v Integer | Text) -> "union"
-g << (n Integer) -> "int"
-g(0)                          \ "zero", right
-g(1)                          \ "int": by clause order, "union"
-```
-
-The fold of `(0)` into `(n Integer)` stands the merged clause where the value clause was, so
-`(n Integer)`'s own body moves ahead of the union. So the fault is the reverse of the sketch
-above: the fold target jumps forward past the clause between, not the value clause back. The
-sketch's own case is right as it is: `(0)` folds into the untyped `(x)` (`sameShape` takes an
-untyped param), which comes next anyway; `f(0)` is "zero", `f(1)` "any".
-
-The question: which rule?
-- **(a) Refuse** a fold past a clause that takes the value clause's call; the error names it.
-- **(b) Keep order with the decline chain** (leaning): a value clause with a clause between it
-  and its fold target doesn't fold. It stands in its place behind its test, and a call it doesn't
-  match goes on to the later clauses that take it, by `return unhandled`'s chain
-  (`src/declines.js`, built): `g(1)` is "union", `g(0)` "zero". "Could take the same call" is
-  then what the decline chain already decides from the params' types. Folding stays where
-  nothing is between (today's tests unchanged).
-- **(c) Native value dispatch** per target: no fold at all; the most work, for nothing (b) lacks.
-
-Done: the findings above (scratch probes, nothing on a branch). Next, once decided: a test of
-`g` on every target (red today), then (b) or (a) in `src/value_clauses.js`, and the note's Open
-item settled in `notes/values-in-params-2026-12-04.md`.
+Next: a test of `g` (`g(0)` "zero", `g(1)` "union", `g("a")` "union") on every target, red today;
+then the no-fold case in `src/value_clauses.js`, reusing the decline chain.
