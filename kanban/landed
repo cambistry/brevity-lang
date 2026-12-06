@@ -606,3 +606,4 @@ work-order-lands-then-refreshes-then-works
 js-wraps-a-statement-if-in-an-async-function
 as-in-a-cell-write-a-subscript-and-a-loop-condition-doesn-t-parse
 sub-replies-at-once-and-sub-dot-waits-for-the-first-change
+undo-js-direct-local-calls-until-they-are-a-pass

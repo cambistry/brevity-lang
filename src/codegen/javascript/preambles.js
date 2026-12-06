@@ -807,16 +807,8 @@ const BvObject = {
     if (!Array.isArray(ty)) return { ...none, positional: [ty] };
     return ty.length && isMap(ty[ty.length - 1]) ? { ...none, positional: ty.slice(0, -1), named: ty[ty.length - 1] } : { ...none, positional: ty };
   },
-  // A direct call's reply (ctx.directFns), as a message's comes: its values in a list, the
-  // packed reply with them, which pack gives back whole.
-  direct(r) {
-    const re = r.selfReturn ? ['#<:>'] : Object.keys(r.named).length ? [...r.positional, r.named] : [...r.positional];
-    Object.defineProperty(re, '_bv', { value: r });
-    return re;
-  },
   pack(payload) {
     if (payload == null) return { positional: [], named: {}, positional_types: null, named_types: null };
-    if (Array.isArray(payload) && payload._bv !== undefined) return payload._bv;
     // Values carrying their tags (a reply): split by them.
     if (Array.isArray(payload) && payload._ty !== undefined) return BvObject.byTy(payload, payload._ty);
     if (Array.isArray(payload.positional) && 'named' in payload && 'positional_types' in payload) return payload;
