@@ -59,6 +59,25 @@ Decentralized multi-station state coordination against real cryptographic securi
 - An offline station acts on a stale board and its claim fails on reconnect, as a refused push
   does now.
 
+## Access (leaning: GitHub keys, the hub on Durable Objects)
+
+- **A person is a GitHub user,** their keys GitHub's: `GET /users/<user>/ssh_signing_keys`, else
+  `github.com/<user>.keys`, public, cached by hub and nodes. Moves are SSH signatures
+  (`ssh-keygen -Y sign -n brevity-board`, git's SSH-signing format; agents and hardware keys
+  work), ed25519 only at first, verified in a Worker by WebCrypto after parsing the SSHSIG blob.
+- **A station has its own key,** delegated once by its person's: who it acts for, in which
+  project, with which capabilities, until when. An agent station gets less (claim, file, ready).
+- **A project's root is its maintainer's GitHub identity;** it grants capabilities (`<user>` may
+  file / claim in `<project>`) and revokes them, each a signed move. An open project can grant
+  filing to any GitHub key and claiming by invitation.
+- **The Durable Object gates; the nodes decide.** Connecting is challenge–response over its
+  WebSocket (a nonce signed by the station key, its chain shown); it relays only moves whose
+  chain holds, and rate-limits. Every node checks again before applying. The object holds no
+  secret.
+- GitHub is the root of name → key for now; DIDs or CAM attestation can replace it without
+  changing how moves are signed. Revocation: a key removed on GitHub, or the maintainer's signed
+  revoke.
+
 ## Hosts
 
 The hub asks little of its host: a directory, and queued delivery to subscribers. A log and a
