@@ -1,6 +1,6 @@
 ---
 created: 2026-12-05
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/test-an-own-call-s-integer-reply-as-a-later-built-in-arg
+commit: https://github.com/cambistry/brevity-lang/commit/2e976fbc261f17070e0002d220c7f9162f11e097
 ---
 # Test an own call's Integer reply as a later built-in arg
 
