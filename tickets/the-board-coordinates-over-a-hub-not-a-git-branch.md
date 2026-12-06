@@ -52,6 +52,24 @@ Decentralized multi-station state coordination against real cryptographic securi
 - An offline station acts on a stale board and its claim fails on reconnect, as a refused push
   does now.
 
+## Hosts
+
+The hub asks little of its host: an append-only table of signed moves, a CAS on two kinds of key,
+and subscriptions. Kept to that (verification in the clients, the CAS behind one call), the host
+can be swapped.
+
+- **Supabase** (the user's first thought, 2026-12-05; own hosting when outgrown): moves as rows,
+  the CAS a conditional update or a unique insert, Realtime for subscriptions, RLS and edge
+  functions as a coarse first gate. Postgres underneath, so it migrates.
+- **NATS JetStream:** KV update-if-revision is the CAS, streams the log, native subscriptions;
+  ed25519 keys with account → user delegation are already capability chains. One binary.
+- **Cloudflare Durable Objects:** one object per project, single-threaded, the ordering authority
+  as such; WebSockets for subscriptions.
+- **PocketBase / Turso:** Supabase-like, lighter, the easiest path to self-hosting.
+- Prior art, not hosts: Nostr (signed events over untrusted relays, no one-winner moves),
+  Radicle (p2p git, signed refs, collaborative objects for issues), ATProto (DIDs, signed repos,
+  Lexicons).
+
 ## A path
 
 1. The board's storage behind one interface (`claim.mjs`, `review.mjs`, `land.mjs`,
