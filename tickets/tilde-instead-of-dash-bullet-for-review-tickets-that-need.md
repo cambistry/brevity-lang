@@ -1,5 +1,6 @@
 ---
 created: 2026-12-06
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/tilde-instead-of-dash-bullet-for-review-tickets-that-need
 ---
 # Checkmark bullet for tickets current with main
 
