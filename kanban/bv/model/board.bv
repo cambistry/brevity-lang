@@ -21,8 +21,8 @@ subscribes to.
 ------------------------------------------------------------------------
 Columns from the columns file (a status, then the column's name), then
 one for any status with cards in a list it doesn't name. A card is in
-the first column whose list holds it. Inbox (status `inbox`, named by
-the columns file, or at the end while it has cards when it isn't) holds
+the first column whose list holds it. Inbox (status `inbox`, named `*`
+in the columns file, or at the end while it has cards when it isn't) holds
 the tickets no other list holds, newest first, and then any its list
 holds that have no ticket file: a ticket filed in no list is in it.
 ------------------------------------------------------------------------
@@ -44,7 +44,8 @@ arrangement! = {
   lists List[Lists::Held] = Lists.held!
   statuses List[Text] = List.map(lists) (h Lists::Held) -> { h.status }
   known List[Column] = List.map(specs) (spec) -> {
-    slug = Text.before(spec, " ")
+    first = Text.before(spec, " ")
+    slug = if first == "*" { "inbox" } else { first }
     rest = Text.trim(Text.after(spec, " "))
     name = if rest == "" { slug } else { rest }
     Column(slug: slug, name: name, cards: [])

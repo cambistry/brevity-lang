@@ -863,7 +863,7 @@ carryAcross! = (by Integer) -> {
   total = List.size(board)
   next Integer = (col + by + total) % total
   if next != col {
-    row Integer = List.index_of(cardsAt(col), grabbed)
+    row Integer = rowIn(next, List.index_of(cardsAt(col), grabbed))
     among List[Text] = cardsAt(next)
     cs List[Board::Column] = Carry.placed(board, grabbed, next, row, among)
     board <- cs
@@ -873,10 +873,27 @@ carryAcross! = (by Integer) -> {
 }
 
 ------------------------------------------------------------------------
+The row a carried card takes in a column: the row given, or in Inbox,
+which orders its tickets by date, the row its date gives it there.
+------------------------------------------------------------------------
+rowIn = (to Integer, row Integer) : Integer -> {
+  if slugAt(to) != "inbox" { return row }
+  others List[Board::Column] = List.filter(board) (c Board::Column) -> { c.slug != "inbox" }
+  filed List[Text] = List.filter(List.flatten(List.map(others) (c Board::Column) -> { c.cards })) (s) -> { s != grabbed }
+  dated List[Text] = Tickets.unfiled(filed)
+  at = List.index_of(dated, grabbed)
+  if at < 0 { List.size(List.filter(cardsAt(to)) (s) -> { s != grabbed }) } else { at }
+}
+
+------------------------------------------------------------------------
 The carried card up or down its column: a step wraps, a page stops at
-the ends.
+the ends. Inbox orders its tickets by date: a card there stays put.
 ------------------------------------------------------------------------
 carryAlong! = (by Integer) -> {
+  if slugAt(col) == "inbox" {
+    message <- "Inbox is ordered by date"
+    return
+  }
   cards List[Text] = cardsAt(col)
   row Integer = List.index_of(cards, grabbed)
   to Integer = stepRow(row, by, List.size(cards))
@@ -905,10 +922,11 @@ pickKey! = (k Text) -> {
     if to < 0 { message <- "no column's key is \"#{k}\"" } else {
       picked <- k
       among List[Text] = cardsAt(to)
-      cs List[Board::Column] = Carry.placed(board, grabbed, to, 0, among)
+      row Integer = rowIn(to, 0)
+      cs List[Board::Column] = Carry.placed(board, grabbed, to, row, among)
       board <- cs
       col <- to
-      remember!(slugAt(to), 0, 0)
+      remember!(slugAt(to), List.index_of(cardsAt(to), grabbed), 0)
     }
   }
 }
@@ -1457,7 +1475,7 @@ carryTo! = (x Integer, y Integer) -> {
   n Integer = shown
   to Integer = if x <= 0 and left > 0 { left - 1 } else if x >= width - 1 and left + n < total { left + n } else { columnAtX(x) }
   if to >= 0 {
-    row Integer = rowUnder!(to, y)
+    row Integer = rowIn(to, rowUnder!(to, y))
     among List[Text] = cardsAt(to)
     cs List[Board::Column] = Carry.placed(board, grabbed, to, row, among)
     board <- cs

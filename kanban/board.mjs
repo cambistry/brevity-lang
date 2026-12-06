@@ -57,7 +57,8 @@ function loadColumns() {
     const line = raw.replace(/#.*/, '').trim();
     if (!line) continue;
     const [slug, ...name] = line.split(/\s+/);
-    columns.push({ slug, name: name.join(' ') || slug });
+    // `*` is Inbox: the tickets no list holds.
+    columns.push({ slug: slug === '*' ? 'inbox' : slug, name: name.join(' ') || slug });
   }
   return columns;
 }
