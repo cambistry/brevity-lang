@@ -68,7 +68,7 @@ const script = `
     drop!(k)
   }
   @watch. = (k Text) -> { sub ds[k], (d Doc | null) -> { last <- Doc.body(d ?? Doc("gone")) } }
-  @watch_all. = { sub ds, (k Text, d Doc | null) -> { last <- k } }
+  @watch_all. = { sub... ds, (k Text, d Doc | null) -> { last <- k } }
   @watch_names. = { sub ds.names, (ns List[Text]) -> { last <- List.join(ns, ",") } }
 `;
 const remotes = [{ path: 'Dir', service: DIR }];
@@ -258,7 +258,7 @@ describe('a Dir, through the host', () => {
         { output: { id: '1', op: [['./tickets/*.md'], '$new'], ty: [['Text']], to: 'Dir' } },
         { input: { id: '1', re: ['#<Dir:1>', { path: '/tickets' }], ty: ['Dir', { path: 'Text' }], from: 'Dir' } },
         { input: { id: 'a', op: 'watch_all.', from: 'c' } },
-        { output: { id: '2', op: '$sub', to: 'Dir:1', from: ':watch_all.' } },
+        { output: { id: '2', op: '$sub.', to: 'Dir:1', from: ':watch_all.' } },
         { input: { id: '2', re: ['b.md', '# B'], ty: ['Text', 'Text'] } },
         { input: { id: 'b', test: { get: '~last' }, from: 't' } },
         { output: { id: 'b', re: ['b.md'], ty: ['Text'], to: 't' } },
@@ -292,5 +292,13 @@ describe('a Dir — compile errors', () => {
         return f
       }
     `, { remotes })).toThrow("'ds[…]': a Dir's entry is read as its type");
+  });
+
+  it('its changes have no value now: only sub... takes them', () => {
+    expect(() => compileSource(`
+      use Dir
+      ds = Dir("./t/*.md")
+      @watch. = { sub ds, (k Text) -> {} }
+    `, { remotes })).toThrow("'sub ds': a Dir's changes have no value now; 'sub... ds' hears each one");
   });
 });

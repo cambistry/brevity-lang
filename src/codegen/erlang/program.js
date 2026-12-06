@@ -459,7 +459,7 @@ const propTokens = (actor) => propNames(actor).map(n => wireLabel('@' + n));
 // in this actor (its outer reads, bv_outer_get_). A prop's `$sub` is unhandled.
 function genGetClauses(ctx, fnName, actor) {
   const inside = ['__self', '__test', '__parent', '__bv_internal', '__child'].map(f => `From =:= <<"${f}">>`).join('; ');
-  const clauses = propTokens(actor).map(t => `${fnName}({<<"$sub">>, ${erlString(t)}}, _Message, _Payload, _Id, _From) ->\n    {error, <<"$sub">>}`);
+  const clauses = propTokens(actor).map(t => `${fnName}({SubOp_, ${erlString(t)}}, _Message, _Payload, _Id, _From) when SubOp_ =:= <<"$sub">>; SubOp_ =:= <<"$sub.">> ->\n    {error, SubOp_}`);
   // A hole of live text answers with its value now, as its op does.
   for (const t of (actor.functions || []).filter(f => f.liveText && typeof f.name === 'string').map(f => wireLabel(f.name))) {
     clauses.push(`${fnName}({<<"$get">>, ${erlString(t)}}, Message, Payload, Id, From) ->\n    ${fnName}(${erlString(t)}, Message, Payload, Id, From)`);
@@ -593,9 +593,9 @@ function genSubscribePrologue(ctx, fnName, actor = null) {
   return [
     // A protected or private name (`~a`, `#a`) is subscribed to only from inside: from
     // outside it isn't there, and nothing is registered.
-    `${fnName}({<<"$sub">>, <<P_, _/binary>>}, _Message, _Payload, _Id, From) when (P_ =:= $~ orelse P_ =:= $#), not (${inside}) ->
-    {error, <<"$sub">>};
-${fnName}({<<"$sub">>, Target_}, Message, Payload, Id, From) ->
+    `${fnName}({SubOp_, <<P_, _/binary>>}, _Message, _Payload, _Id, From) when (SubOp_ =:= <<"$sub">> orelse SubOp_ =:= <<"$sub.">>), (P_ =:= $~ orelse P_ =:= $#), not (${inside}) ->
+    {error, SubOp_};
+${fnName}({SubOp_, Target_}, Message, Payload, Id, From) when SubOp_ =:= <<"$sub">>; SubOp_ =:= <<"$sub.">> ->
     SubArgs_ = ${extractArgs},
     %% Kept as in process, where a named-only call is its fields alone.
     SubTy_ = case maps:get(<<"ty">>, Message, null) of [[TM_] | TR_] when is_map(TM_) -> [TM_ | TR_]; T_ -> T_ end,
@@ -612,7 +612,11 @@ ${fnName}({<<"$sub">>, Target_}, Message, Payload, Id, From) ->
     %% $subs (bv_eval_sub_). Asked again while it ran, its first reply is the latest.
     SubKey_ = {Target_, Id, SubFrom_},
     put({bv_sub_disp_, SubKey_}, fun ${fnName}/5),
-    bv_first_answer_(SubKey_, fun() -> ${answer} end)`,
+    %% \`$sub.\` is \`$sub\` with nothing back now: evaluated for what it reads, its value unsent.
+    case {SubOp_, bv_first_answer_(SubKey_, fun() -> ${answer} end)} of
+        {<<"$sub.">>, {ok, _, _}} -> {ok, null, null};
+        {_, SubRes_} -> SubRes_
+    end`,
     // \`$unsub\` names its subscription by its id, its \`to\` and its sender, and carries
     // nothing else. The subscription is dropped and nothing is said back; one that isn't
     // held isn't there.

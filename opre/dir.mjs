@@ -10,8 +10,10 @@
 //   $new(glob)        the address, and `path`
 //   names             the keys, sorted
 //   path              the base, from the root of the app that asks
-//   $sub              (key, text) for every change to an entry, text null once it's deleted
+//   $sub.             (key, text) for every change to an entry, text null once it's deleted;
+//                     a change has no value now, so a \`$sub\` to it fails
 //   names $sub        the keys now, then on every create, delete or rename
+//   names $sub.       every create, delete or rename, and nothing now
 //   $unsub            the end of either subscription, by its id: nothing is replied
 //   [key]             the entry: the File representative of that path, answering as one
 //
@@ -151,17 +153,17 @@ export function createDirs({ post, appRootOf, files }) {
       return files.receiveAt(entry(dir, key), msg, fromFile, sub);
     }
     if (member === 'names' && sub === undefined && op === '$unsub') return files.unsub(dir.nameSubs, msg);
-    if (member === 'names' && sub === undefined && op === '$sub') {
+    if (member === 'names' && sub === undefined && (op === '$sub' || op === '$sub.')) {
       watchDisk(dir);
       dir.nameSubs.push({ id: msg.id, to: msg.from, at: msg.to });
-      return reply(msg, [dir.names.map(wireText)], [TEXTS]);
+      return op === '$sub.' ? undefined : reply(msg, [dir.names.map(wireText)], [TEXTS]);
     }
     if (member !== undefined) return fail(msg, 'unhandled');
     switch (op) {
       case 'names': return reply(msg, [list(dir).map(wireText)], [TEXTS]);
       case 'path': return reply(msg, [wireText(pathOf(dir, appRootOf(fromFile)))], ['Text']);
       // Each change to an entry, as it comes: nothing now.
-      case '$sub': watchDisk(dir); dir.subs.push({ id: msg.id, to: msg.from, at: msg.to }); return undefined;
+      case '$sub.': watchDisk(dir); dir.subs.push({ id: msg.id, to: msg.from, at: msg.to }); return undefined;
       case '$unsub': return files.unsub(dir.subs, msg);
       default: return fail(msg, 'unhandled');
     }

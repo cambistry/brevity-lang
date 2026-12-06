@@ -15,6 +15,7 @@
 //   created_at, modified, path   its metadata: ISO-8601 times, the path from the root of the
 //                                app that asks
 //   $sub on read    the text and version now, then on every change (null, null once deleted)
+//   $sub. on read   every change, and nothing now
 //   $unsub on read  the end of that subscription, by its id: nothing is replied
 //
 // A version is a hash of the content: an mtime is too coarse, and the hash also catches a
@@ -156,13 +157,13 @@ export function createFiles({ post, appRootOf, onRead }) {
   function receiveAt(rep, msg, fromFile, member) {
     const op = opName(msg);
     if (member !== undefined) {
-      if (member !== 'read' || (op !== '$sub' && op !== '$unsub')) return fail(msg, 'unhandled');
+      if (member !== 'read' || (op !== '$sub' && op !== '$sub.' && op !== '$unsub')) return fail(msg, 'unhandled');
       if (op === '$unsub') return unsub(rep.subs, msg);
       rep.subs.push({ id: msg.id, to: msg.from, at: msg.to });
       watchDisk(rep);
       const { text, version } = current(rep);
       rep.last = version;
-      return reply(msg, [wireText(text), version]);
+      return op === '$sub.' ? undefined : reply(msg, [wireText(text), version]);
     }
     switch (op) {
       case 'read': { const { text, version } = current(rep); return reply(msg, [wireText(text), version]); }

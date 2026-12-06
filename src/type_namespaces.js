@@ -1020,8 +1020,10 @@ function lowerFileViews(body, outer, ctx) {
       return [s];
     }
     if (s.type === 'ExprStatement' && s.expr?.type === 'SubscribeCall' && isDir(s.expr.target)) {
-      // `sub ds, (k Text, d C) -> { … }`: each entry that changes, read as C.
+      // `sub... ds, (k Text, d C) -> { … }`: each entry that changes, read as C. A change has
+      // no value now, so only the quiet form takes it.
       const sub = s.expr;
+      if (!sub.quiet) throw new Error(`'sub ${sub.target.name}': a Dir's changes have no value now; 'sub... ${sub.target.name}' hears each one`);
       const k = ++fileSeq;
       const t = `file${k}_text`;
       const [keyParam, param] = sub.params || [];

@@ -146,9 +146,24 @@ describe('opre Dir', () => {
     expect(pushed.filter(m => m.id === 'n')[1]).toEqual({ id: 'n', re: [['a.md', 'b.md']], ty: [TEXTS], to: 'c', from: 'Dir:1:names' });
   });
 
+  it('a $sub. to names hears nothing now, then each create or delete', async () => {
+    const first = host.send(app, { id: 'm', op: '$sub.', to: 'Dir:1:names', from: 'c' });
+    expect(await host.send(app, { id: 'e', op: [['# E\n', { if: null }], 'write!'], to: 'Dir:1:[e.md]', from: 'c' }))
+      .toEqual({ id: 'e', re: ['ok'], ty: ['Text'], to: 'c', from: 'Dir:1:[e.md]' });
+    expect(await first).toEqual({ id: 'm', re: [['a.md', 'b.md', 'e.md']], ty: [TEXTS], to: 'c', from: 'Dir:1:names' });
+    expect(await host.send(app, { id: 'd', op: 'delete!', to: 'Dir:1:[e.md]', from: 'c' }))
+      .toEqual({ id: 'd', re: ['ok'], ty: ['Text'], to: 'c', from: 'Dir:1:[e.md]' });
+    host.send(app, { id: 'm', op: '$unsub', to: 'Dir:1:names', from: 'c' });
+  });
+
+  it('a $sub to the Dir fails: a change has no value now', async () => {
+    expect(await host.send(app, { id: 'v', op: '$sub', to: 'Dir:1', from: 'c' }))
+      .toEqual({ id: 'v', ex: { $sub: 'unhandled' }, to: 'c', from: 'Dir:1' });
+  });
+
   it('a watcher of the Dir hears each entry that changes, and null once it\'s deleted', async () => {
-    // It answers nothing now: its first reply is the first change.
-    const first = host.send(app, { id: 'w', op: '$sub', to: 'Dir:2', from: 'c' });
+    // A \`$sub.\`: its first reply is the first change.
+    const first = host.send(app, { id: 'w', op: '$sub.', to: 'Dir:2', from: 'c' });
     expect(await host.send(app, { id: 's', op: [['# C2\n'], 'write!'], to: 'Dir:2:[old/c.md]', from: 'c' }))
       .toEqual({ id: 's', re: ['ok'], ty: ['Text'], to: 'c', from: 'Dir:2:[old/c.md]' });
     expect(await first).toEqual({ id: 'w', re: ['old/c.md', '# C2\n'], ty: ['Text', 'Text'], to: 'c', from: 'Dir:2' });
@@ -159,7 +174,7 @@ describe('opre Dir', () => {
   });
 
   it('a change on disk reaches the Dir\'s watchers', async () => {
-    const first = host.send(app, { id: 'x', op: '$sub', to: 'Dir:1', from: 'c' });
+    const first = host.send(app, { id: 'x', op: '$sub.', to: 'Dir:1', from: 'c' });
     await new Promise((r) => setTimeout(r, 20));
     writeFileSync(join(tickets, 'b.md'), '# B2\n');
     expect(await first).toEqual({ id: 'x', re: ['b.md', '# B2\n'], ty: ['Text', 'Text'], to: 'c', from: 'Dir:1' });
@@ -170,7 +185,7 @@ describe('opre Dir', () => {
   it('a write through the Dir after a change on disk reaches its watchers at once', async () => {
     expect(await host.send(app, { id: '1', op: [['# A1\n'], 'write!'], to: 'Dir:1:[a.md]', from: 'c' }))
       .toEqual({ id: '1', re: ['ok'], ty: ['Text'], to: 'c', from: 'Dir:1:[a.md]' });
-    const first = host.send(app, { id: 'z', op: '$sub', to: 'Dir:1', from: 'c' });
+    const first = host.send(app, { id: 'z', op: '$sub.', to: 'Dir:1', from: 'c' });
     await new Promise((r) => setTimeout(r, 20));
     writeFileSync(join(tickets, 'a.md'), '# A2\n');
     expect(await first).toEqual({ id: 'z', re: ['a.md', '# A2\n'], ty: ['Text', 'Text'], to: 'c', from: 'Dir:1' });
@@ -195,7 +210,7 @@ describe('opre Dir', () => {
 
   it('a watcher of the Dir that ends its subscription hears no more', async () => {
     let said = false;
-    host.send(app, { id: 'y', op: '$sub', to: 'Dir:1', from: 'c' });
+    host.send(app, { id: 'y', op: '$sub.', to: 'Dir:1', from: 'c' });
     host.send(app, { id: 'y', op: '$unsub', to: 'Dir:1', from: 'c' }).then(() => { said = true; });
     expect(await host.send(app, { id: 'g', op: [['# F2\n'], 'write!'], to: 'Dir:1:[f.md]', from: 'c' }))
       .toEqual({ id: 'g', re: ['ok'], ty: ['Text'], to: 'c', from: 'Dir:1:[f.md]' });
@@ -234,5 +249,18 @@ describe('opre File $unsub', () => {
     expect(pushed.filter(m => m.id === 'q')).toEqual([]);
     expect(await host.send(app, { id: 'q', op: '$unsub', to: `${file}:read`, from: 'c' }))
       .toEqual({ id: 'q', ex: { $unsub: 'unhandled' }, to: 'c', from: `${file}:read` });
+  });
+});
+
+// `$sub.` on a File's read: every change, and nothing now. notes/sub-quiet-2026-12-05.md.
+describe('opre File $sub.', () => {
+  it('hears nothing now, then each change', async () => {
+    const made = await host.send(app, { id: '1', op: [['./later.txt'], '$new'], to: 'File', from: 'c' });
+    const file = made.re[0].slice(2, -1);
+    const first = host.send(app, { id: 'l', op: '$sub.', to: `${file}:read`, from: 'c' });
+    expect(await host.send(app, { id: '2', op: [['a'], 'write!'], to: file, from: 'c' }))
+      .toEqual({ id: '2', re: ['ok'], ty: ['Text'], to: 'c', from: file });
+    expect(await first).toEqual({ id: 'l', re: ['a', version('a')], ty: ['Text', 'Text'], to: 'c', from: `${file}:read` });
+    host.send(app, { id: 'l', op: '$unsub', to: `${file}:read`, from: 'c' });
   });
 });

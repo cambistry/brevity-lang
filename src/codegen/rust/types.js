@@ -673,15 +673,15 @@ fn bv_entry_msg(m: &Value) -> Option<Value> {
         Value::Array(a) => (a.last()?.as_str()?, if a.len() > 1 { a[0].as_array().cloned().unwrap_or_default() } else { Vec::new() }),
         _ => return None,
     };
-    if name != "$get" && name != "$set" && name != "$sub" && name != "$unsub" { return None; }
+    if name != "$get" && name != "$set" && name != "$sub" && name != "$sub." && name != "$unsub" { return None; }
     let last = bv_local_tokens(m.get("to")?.as_str()?).last().cloned()?;
     let (sigil, t) = if let Some(r) = last.strip_prefix('~') { ("~", r) } else if let Some(r) = last.strip_prefix('#') { ("#", r) } else { ("", last.as_str()) };
     let key = t.strip_prefix('[')?.strip_suffix(']')?;
     let entry = format!("{}{}", sigil, if name == "$set" { "set_at__!" } else { "at__" });
     let mut out = m.as_object()?.clone();
-    // \`$sub\`: a subscription to the [...] handler for this key; set [...] tells it.
-    if name == "$sub" {
-        out.insert("op".to_string(), json!([[key], "$sub"]));
+    // \`$sub\` (or \`$sub.\`): a subscription to the [...] handler for this key; set [...] tells it.
+    if name == "$sub" || name == "$sub." {
+        out.insert("op".to_string(), json!([[key], name]));
         out.insert("ty".to_string(), json!([["Text"]]));
         out.insert("to".to_string(), json!(format!(":{}", entry)));
         out.insert("_entry_to".to_string(), m.get("to")?.clone());

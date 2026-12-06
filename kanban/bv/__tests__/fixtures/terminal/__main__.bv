@@ -6,8 +6,8 @@ height *Integer = 0
 mouse *Text = ""
 reports *Integer = 0
 
-sub Terminal.key, (key Text) -> { last <- key }
-sub Terminal.mouse, (kind: Text, x: Integer, y: Integer, at: Integer) -> {
+sub... Terminal.key, (key Text) -> { last <- key }
+sub... Terminal.mouse, (kind: Text, x: Integer, y: Integer, at: Integer) -> {
   mouse <- "#{kind} #{x} #{y}"
   reports <- reports + 1
 }

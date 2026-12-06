@@ -1709,7 +1709,7 @@ begin! = {
   refresh!
   every = Process.env(name: "KANBAN_POLL", fallback: "15")
   poll!
-  sub Clock.every(seconds: Math.to_integer(every)), (now Text) -> { poll! }
+  sub... Clock.every(seconds: Math.to_integer(every)), (now Text) -> { poll! }
   sub Sync.status, (m Text) -> {
     if m != "" {
       message <- m
@@ -1727,8 +1727,8 @@ begin! = {
     height <- rows
     paint!
   }
-  sub Terminal.key, (k Text) -> { key!(k) }
-  sub Terminal.mouse, (kind: Text, x: Integer, y: Integer, at: Integer) -> { mouse!(kind, x, y, at) }
+  sub... Terminal.key, (k Text) -> { key!(k) }
+  sub... Terminal.mouse, (kind: Text, x: Integer, y: Integer, at: Integer) -> { mouse!(kind, x, y, at) }
   \ A change keeps the cursor on its ticket, and a carried card where it's carried.
   sub Board.changes, (n Integer) -> {
     rearranging <- true

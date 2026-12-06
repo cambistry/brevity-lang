@@ -261,7 +261,7 @@ The columns file's lines, its comments (`#` to the line's end) dropped.
 Kept current: each list as it changes, on disk or through here, and the
 columns file.
 ------------------------------------------------------------------------
-sub lists, (status Text, l Lines | null) -> {
+sub... lists, (status Text, l Lines | null) -> {
   keep!(status, l)
   if holding == 0 { @changes <- @changes + 1 }
 }

@@ -41,7 +41,7 @@ describe('clock', () => {
   // by its id and its sender, and nothing is replied (notes/reactive-reads-2026-12-04.md).
   it('a subscription ended by $unsub ticks no more, and its interval is cleared', async () => {
     const CLOCK = '../../../system/clock:every';
-    const first = host.send(app, { id: 't', op: [[{ seconds: 5 }], '$sub'], ty: [[{ seconds: 'Integer' }]], to: CLOCK, from: 'c' });
+    const first = host.send(app, { id: 't', op: [[{ seconds: 5 }], '$sub.'], ty: [[{ seconds: 'Integer' }]], to: CLOCK, from: 'c' });
     await settle();
     intervals[2].fn();
     expect(await first).toEqual({ id: 't', re: ['2026-11-29T12:00:00.000Z'], ty: ['Text'], to: 'c' });
@@ -52,5 +52,11 @@ describe('clock', () => {
     expect(said).toBe(false);
     expect(await host.send(app, { id: 't', op: '$unsub', to: CLOCK, from: 'c' }))
       .toEqual({ id: 't', ex: { $unsub: 'unhandled' }, to: 'c' });
+  });
+
+  // A clock has no value now: only `$sub.` takes its ticks (notes/sub-quiet-2026-12-05.md).
+  it('a $sub to it fails', async () => {
+    expect(await host.send(app, { id: 'u', op: [[{ seconds: 5 }], '$sub'], ty: [[{ seconds: 'Integer' }]], to: '../../../system/clock:every', from: 'c' }))
+      .toEqual({ id: 'u', ex: { $sub: 'unhandled' }, to: 'c' });
   });
 });

@@ -1127,7 +1127,9 @@ ${bodyLines}
         // \`$sub\` to a target: stash the sub in cell_subs, keyed by the
         // target's wire name (\`a\`, \`~a\`, \`#a\`), and recurse with the target as
         // the op, so its own arm produces the initial re. A prop isn't an address.
-        if let Some(target) = op_name.strip_prefix("$sub ")${propNames(actor).length ? `.filter(|t| !${JSON.stringify(propNames(actor).map(n => wireLabel('@' + n)))}.contains(t))` : ''} {
+        // \`$sub.\` is \`$sub\` with nothing back now: evaluated for what it reads, its value unsent.
+        let sub_quiet = op_name.starts_with("$sub. ");
+        if let Some(target) = op_name.strip_prefix("$sub ").or_else(|| op_name.strip_prefix("$sub. "))${propNames(actor).length ? `.filter(|t| !${JSON.stringify(propNames(actor).map(n => wireLabel('@' + n)))}.contains(t))` : ''} {
             let sub_args = match message.get("op") {
                 Some(Value::Array(arr)) if arr.len() > 1 => bv_named_only(&arr[0]).unwrap_or_else(|| arr[0].clone()),
                 _ => Value::Null,
@@ -1143,12 +1145,14 @@ ${bodyLines}
                 .push((id.to_string(), from.to_string(), sub_args, sub_ty));
             // A protected or private cell has no op of its own: from inside, its value.
             if let Some((key, false)) = bv_get_key("", target) {
-                if !bv_from_wire_caller(from) { let v = self.state.get(key).cloned().unwrap_or(Value::Null); let ty = bv_get_ty("", target, &v); return (Some(json!([v])), ty, true); }
+                if !bv_from_wire_caller(from) { if sub_quiet { return (None, None, true); } let v = self.state.get(key).cloned().unwrap_or(Value::Null); let ty = bv_get_ty("", target, &v); return (Some(json!([v])), ty, true); }
             }
             // What it answers is evaluated as the subscription's: its reads go out as \`$sub\`s.
             let rewritten = target.to_string();
             let key: BvSubKey = (String::new(), rewritten.clone(), id.to_string(), from.to_string());
-            return self.bv_first_answer(&key, |s: &mut Self| s.handle_op(&rewritten, message, payload, from, id));
+            let first = self.bv_first_answer(&key, |s: &mut Self| s.handle_op(&rewritten, message, payload, from, id));
+            if sub_quiet && first.2 { return (None, None, true); }
+            return first;
         }
         // \`$unsub\` names its subscription by its id, its \`to\` and its sender, and
         // carries nothing else. The subscription is dropped and nothing is said back; one
@@ -2390,7 +2394,7 @@ impl Binding {
         if to.is_empty() || to == ":" || from.starts_with("__") { return; }
         // An \`$unsub\` has its subscription's id: what that one keeps stays until it is ended.
         if op == "$unsub" { self.reply_from.borrow_mut().insert((from.to_string(), format!("$unsub {}", id)), (to.to_string(), false)); return; }
-        self.reply_from.borrow_mut().insert((from.to_string(), id.to_string()), (to.to_string(), op == "$sub"));
+        self.reply_from.borrow_mut().insert((from.to_string(), id.to_string()), (to.to_string(), op == "$sub" || op == "$sub."));
     }
     // A subscription ended by its \`$unsub\`: neither is kept.
     #[allow(dead_code)]

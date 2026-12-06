@@ -52,8 +52,8 @@ export const functionDecl = (name, params, body, { overloadMode = 'create', acto
 
 // A subscription: each delivery binds `params` and runs `body`, or, with a
 // `handlerRef` (a function reference, `&f`), calls that function with it.
-export const subscribeCall = (target, params, body, args = [], handlerRef = null) =>
-  ({ type: 'SubscribeCall', target, params, body, args, ...(handlerRef && { handlerRef }) });
+export const subscribeCall = (target, params, body, args = [], handlerRef = null, quiet = false) =>
+  ({ type: 'SubscribeCall', target, params, body, args, ...(handlerRef && { handlerRef }), ...(quiet && { quiet }) });
 
 export const refDecl = (name, typeName, value) =>
   ({ type: 'RefDecl', name, typeName, value });

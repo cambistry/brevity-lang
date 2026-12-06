@@ -124,14 +124,14 @@ bv_entry_op_({Op, <<"~[", R/binary>>}, M, P) -> bv_entry_op_(Op, <<"~">>, <<"[",
 bv_entry_op_({Op, <<"#[", R/binary>>}, M, P) -> bv_entry_op_(Op, <<"#">>, <<"[", R/binary>>, M, P);
 bv_entry_op_({Op, <<"[", _/binary>> = T}, M, P) -> bv_entry_op_(Op, <<>>, T, M, P);
 bv_entry_op_(OpName, M, P) -> {OpName, M, P}.
-bv_entry_op_(<<"$sub">>, Sigil, T, M, P) when byte_size(T) >= 2 ->
-    %% \`$sub\`: a subscription to the [...] handler for this key; set [...] tells it.
+bv_entry_op_(SubOp, Sigil, T, M, P) when (SubOp =:= <<"$sub">> orelse SubOp =:= <<"$sub.">>), byte_size(T) >= 2 ->
+    %% \`$sub\` (or \`$sub.\`): a subscription to the [...] handler for this key; set [...] tells it.
     case binary:last(T) of
         $] ->
             Key = binary:part(T, 1, byte_size(T) - 2),
             Name = <<Sigil/binary, "at__">>,
-            {{<<"$sub">>, Name}, M#{<<"op">> => [[Key], <<"$sub">>], <<"ty">> => [[<<"Text">>]]}, [Key]};
-        _ -> {{<<"$sub">>, <<Sigil/binary, T/binary>>}, M, P}
+            {{SubOp, Name}, M#{<<"op">> => [[Key], SubOp], <<"ty">> => [[<<"Text">>]]}, [Key]};
+        _ -> {{SubOp, <<Sigil/binary, T/binary>>}, M, P}
     end;
 bv_entry_op_(<<"$unsub">>, Sigil, T, M, P) when byte_size(T) >= 2 ->
     %% \`$unsub\`: the end of that subscription, the one at this key.
@@ -2613,7 +2613,7 @@ bv_note_reply_from_(M) when is_map(M) ->
         {<<"$unsub">>, To_, From_, Id_} when is_binary(To_), is_binary(From_), Id_ =/= null ->
             put({bv_unsub_from, From_, Id_}, To_);
         {_, To_, From_, Id_} when is_binary(To_), To_ =/= <<>>, To_ =/= <<":">>, is_binary(From_), Id_ =/= null ->
-            put({bv_reply_from, From_, Id_}, {To_, Op_ =:= <<"$sub">>});
+            put({bv_reply_from, From_, Id_}, {To_, Op_ =:= <<"$sub">> orelse Op_ =:= <<"$sub.">>});
         _ -> ok
     end;
 bv_note_reply_from_(_) -> ok.

@@ -1,12 +1,13 @@
 // A clock, as an opre actor (opre/host.mjs): ticks, answered as a subscription.
 //
 //   use Clock = "/system/clock"
-//   sub Clock.every(seconds: 15), (now Text) { … }                    // after 15 s, and every 15 s
-//   sub Clock.every(seconds: 15, immediate: true), (now Text) { … }   // and at once
+//   sub... Clock.every(seconds: 15), (now Text) { … }                    // after 15 s, and every 15 s
+//   sub... Clock.every(seconds: 15, immediate: true), (now Text) { … }   // and at once
 //
-// Each tick replies on the subscription's id with the time, ISO-8601. The first comes after
-// the interval, as JS's setInterval's does, unless `immediate` asks for one at once. Its
-// timers come through the binding, so a test ticks it by hand.
+// Each tick replies on the subscription's id with the time, ISO-8601. A clock has no value
+// now, so it answers `$sub.` and a `$sub` to it fails. The first tick comes after the
+// interval, as JS's setInterval's does, unless `immediate` asks for one at once. Its timers
+// come through the binding, so a test ticks it by hand.
 
 // A Text on the wire is escaped, `\` as `\\` and `#<` as `\#<` (notes/opre-text-and-addresses-2026-11-27.md):
 // what this actor replies goes out escaped.
@@ -40,7 +41,7 @@ function create(binding) {
         subs.splice(at, 1);
         return;
       }
-      if (msg.to !== ':every' || op !== '$sub') {
+      if (msg.to !== ':every' || op !== '$sub.') {
         if (msg.id !== undefined) binding.post({ id: msg.id, ex: { [op]: 'unhandled' }, to: msg.from });
         return;
       }

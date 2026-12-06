@@ -70,9 +70,24 @@ op: [[{ p: 100 }], "$sub"]
 
 Later `re` messages with the same id update subscriber state.
 
+`sub...` sends `$sub.`: the same subscription with nothing back now, so its
+first reply is the first change. A subject with a value answers both forms;
+one with no value now (a clock, a key press, a Dir's changes) answers only
+`$sub.`:
+
+```brevity
+sub... Clock.every(seconds: 15), (now Text) { tick! }
+```
+
+```text
+to: "Pub:pub"
+op: "$sub."
+```
+
 ## LLM Rules
 
 - Use `sub subject, (v) { ... }` for a subscription; its args follow the subject: `sub c.pub(p: 1), (v) { … }`.
+- Use `sub... subject, (v) { ... }` when only changes matter, and always for a subject with no value now.
 - Keep subscription handlers silent.
 - Store subscription results in `*Type` cells.
 - For remote subscription examples, include the `#<Alias:@member>` address shape.

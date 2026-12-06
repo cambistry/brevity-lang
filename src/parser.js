@@ -2577,9 +2577,11 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   // what is subscribed to, written as it's read or called: a name, `c.x`, `@pub`,
   // `#priv`, or a call with the subscription's args, `c.pub(p: 1)`. The handler is
   // a function (its params bind each delivery, any subset of it, none included)
-  // or a reference to one, `&f`.
+  // or a reference to one, `&f`. `sub...`, in each form, sends `$sub.`: nothing
+  // comes back now, and the first delivery is the first change.
   function parseSubExpr() {
     let subject, handler;
+    const quiet = peek().type === 'ELLIPSIS' && !!take();
     if (peek().type === 'LPAREN') {
       const args = parseCallArgs();
       appendTrailingBlocks(args, true);
@@ -2617,10 +2619,10 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         ? Object.entries(a.fields).map(([name, expr]) => ({ name, expr, typeName: null, positional: false }))
         : [{ expr: a, typeName: null, positional: true }]));
     }
-    if (handler?.type === 'FnRef') return AST.subscribeCall(target, [], [], subArgs, handler);
+    if (handler?.type === 'FnRef') return AST.subscribeCall(target, [], [], subArgs, handler, quiet);
     if (handler?.type !== 'Function') throw new Error("'sub' takes a function or a function reference ('&f')");
     const body = Array.isArray(handler.body) ? handler.body : [AST.exprStatement(handler.expr)];
-    return AST.subscribeCall(target, handler.params || [], body, subArgs);
+    return AST.subscribeCall(target, handler.params || [], body, subArgs, null, quiet);
   }
 
   // `<Name … />` constructs the class `Name`; `<@Name … />` the public class `@Name`, as

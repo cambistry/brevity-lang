@@ -49,9 +49,9 @@ export function genSubscribeCall(ctx, expr) {
     throw new Error('subscribe: target must be self (@name / #name), a cell-handle param, or <remoteOrChild>.<field>');
   }
   const objectName = isSelfTarget || isCellHandleTarget || isOuterTarget ? null : target.object.name;
-  // Wire shape: op is "$sub"; the member is the last token of the
-  // `to` address (a public member bare, `#x` private).
-  const selector = '$sub';
+  // Wire shape: op is "$sub" (`sub...`: "$sub."); the member is the last token of
+  // the `to` address (a public member bare, `#x` private).
+  const selector = expr.quiet ? '$sub.' : '$sub';
   // The member's token: self uses its own label's wire name (`@x` → `x`, `#x`);
   // remote and child members are public (`x`). Cell-handle reads the cell name
   // from the runtime handle, so it's set later.

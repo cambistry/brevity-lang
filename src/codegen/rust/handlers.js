@@ -1087,8 +1087,10 @@ ${m[2]}
         }
         // \`$sub\` to a target: stash the sub in _cell_subs_<target>
         // (prefixed by child name, keyed by the target's wire name), and
-        // recurse with the target as the op. A prop isn't an address.
-        if let Some(target) = op.strip_prefix("$sub ")${propNames(actor).length ? `.filter(|t| !${JSON.stringify(propNames(actor).map(n => wireLabel('@' + n)))}.contains(t))` : ''} {
+        // recurse with the target as the op. A prop isn't an address. \`$sub.\`
+        // is \`$sub\` with nothing back now: evaluated for what it reads, its value unsent.
+        let sub_quiet = op.starts_with("$sub. ");
+        if let Some(target) = op.strip_prefix("$sub ").or_else(|| op.strip_prefix("$sub. "))${propNames(actor).length ? `.filter(|t| !${JSON.stringify(propNames(actor).map(n => wireLabel('@' + n)))}.contains(t))` : ''} {
             let sub_args = payload.clone();
             let sub_ty = Value::Null;
             // A protected or private name is subscribed to only from inside.
@@ -1110,6 +1112,7 @@ ${m[2]}
             let rewritten = target.to_string();
             let key: BvSubKey = (self.bv_${name}_owner(), rewritten.clone(), id.to_string(), from.to_string());
             let (re, ty, _) = self.bv_first_answer(&key, |s: &mut Self| { let v = s.child_${name}_dispatch(&rewritten, payload, id, from); (Some(v), s.wire_tag.take(), true) });
+            if sub_quiet { return Value::Null; }
             if let Some(t) = ty { self.wire_tag = Some(t); }
             return re.unwrap_or(Value::Null);
         }

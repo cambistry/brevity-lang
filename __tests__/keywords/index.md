@@ -14,7 +14,7 @@ before generating keyword examples.
 - `repeat while` / `repeat until`: loop forms.
 - `as` clause: typed actor projection.
 - `size`: size queries.
-- `subscribe`: subscription behavior.
+- `subscribe`: subscription behavior; `sub...` (`subscribe_quiet`): the first reply is the first change.
 
 ## LLM Rules
 

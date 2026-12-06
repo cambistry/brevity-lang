@@ -113,7 +113,7 @@ describe('terminal', () => {
   // by its id, its member and its sender, and nothing is replied (notes/reactive-reads-2026-12-04.md).
   it('a key subscription ended by $unsub hears no more keys; the app\'s own still does', async () => {
     const KEY = '../../../system/terminal:key';
-    const first = host.send(app, { id: 'k', op: '$sub', to: KEY, from: 'c' });
+    const first = host.send(app, { id: 'k', op: '$sub.', to: KEY, from: 'c' });
     await settle();
     stdin.emit('data', 'a');
     expect(await first).toEqual({ id: 'k', re: ['a'], ty: ['Text'], to: 'c' });
@@ -130,7 +130,7 @@ describe('terminal', () => {
 
   it('a mouse subscription ended by $unsub hears no more reports', async () => {
     const MOUSE = '../../../system/terminal:mouse';
-    const first = host.send(app, { id: 'm', op: '$sub', to: MOUSE, from: 'c' });
+    const first = host.send(app, { id: 'm', op: '$sub.', to: MOUSE, from: 'c' });
     await settle();
     stdin.emit('data', '\x1b[<64;1;1M');
     expect((await first).re[0]).toEqual(expect.objectContaining({ x: 0n, y: 0n }));
@@ -143,6 +143,14 @@ describe('terminal', () => {
     expect((await ask('clicked')).re[0]).toBe('wheel-down 2 1');
     expect(await host.send(app, { id: 'm', op: '$unsub', to: MOUSE, from: 'c' }))
       .toEqual({ id: 'm', ex: { $unsub: 'unhandled' }, to: 'c' });
+  });
+
+  // A key or a click has no value now: only `$sub.` takes them (notes/sub-quiet-2026-12-05.md).
+  it('a $sub to keys or the mouse fails', async () => {
+    expect(await host.send(app, { id: 'kk', op: '$sub', to: '../../../system/terminal:key', from: 'c' }))
+      .toEqual({ id: 'kk', ex: { $sub: 'unhandled' }, to: 'c' });
+    expect(await host.send(app, { id: 'mm', op: '$sub', to: '../../../system/terminal:mouse', from: 'c' }))
+      .toEqual({ id: 'mm', ex: { $sub: 'unhandled' }, to: 'c' });
   });
 
   it('a size subscription ended by $unsub hears no more resizes', async () => {

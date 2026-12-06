@@ -94,10 +94,12 @@ function genSubscribeCallStmt(ctx, expr, _typeEnv, _sCtx, I, outLines) {
     throw new Error('subscribe: target must be self (@name / #name) or <remoteOrChild>.<field>');
   }
   const objectName = isSelfTarget || isOuterTarget ? null : target.object.name;
-  // The op is "$sub"; its target is the member's wire name, the last
-  // token of to (`a`, `#a` for self, a public member bare). Direct handle_op
-  // calls dispatch on {<<"$sub">>, Target}.
-  const wireOp = '$sub';
+  // The op is "$sub" (`sub...`: "$sub."); its target is the member's wire name,
+  // the last token of to (`a`, `#a` for self, a public member bare). Direct
+  // handle_op calls dispatch on {<<"$sub">>, Target}.
+  const wireOp = expr.quiet ? '$sub.' : '$sub';
+  // In process, the first answer runs the handler; a quiet one's isn't there.
+  const firstRun = (I) => (expr.quiet ? [] : [`${I}(get({pending_subscribe, ${V('Sub_id_')}}))(${V('Sub_init_re_')}),`]);
   const toSelector = isSelfTarget || isOuterTarget ? addressToken(target.name) : memberOp(target.property);
 
   // Build the body's Erlang fun() — params destructured from Re_ positional.
@@ -205,10 +207,11 @@ function genSubscribeCallStmt(ctx, expr, _typeEnv, _sCtx, I, outLines) {
   // Self/child direct dispatch passes the compound selector as handle_op's
   // first arg (so the subscribe@/# prologue pattern-matches). Remote posts
   // the bare verb on the wire, with the @field selector in the to-field.
-  const selectorBin = `{<<"$sub">>, ${erlString(toSelector)}}`;
+  const selectorBin = `{<<"${wireOp}">>, ${erlString(toSelector)}}`;
   if (isOuterTarget) {
     outLines.push(`${I}${V('Sub_init_re_')} = bv_outer_subscribe_(${target.outerLevel ?? 1}, ${erlString(wireLabel(target.name))}, ${V('Sub_id_')}),`);
-    outLines.push(`${I}(get({pending_subscribe, ${V('Sub_id_')}}))([${V('Sub_init_re_')}]),`);
+    if (expr.quiet) outLines.push(`${I}_ = ${V('Sub_init_re_')},`);
+    else outLines.push(`${I}(get({pending_subscribe, ${V('Sub_id_')}}))([${V('Sub_init_re_')}]),`);
   } else if (isSelfTarget) {
     // Self-dispatch: call handle_op inline. Sub_msg_'s op carries the compound
     // selector too so the prologue's args extraction (hd(op) when list) still
@@ -217,7 +220,8 @@ function genSubscribeCallStmt(ctx, expr, _typeEnv, _sCtx, I, outLines) {
     outLines.push(`${I}${V('Sub_msg_')} = #{<<"id">> => ${V('Sub_id_')}, <<"op">> => ${internalOpExpr}${tyField}},`);
     const selfOp = ctx.childStatePrefix ? `child_${ctx.childStatePrefix}_handle_op` : 'handle_op';
     outLines.push(`${I}{ok, ${V('Sub_init_re_')}, _} = ${selfOp}(${selectorBin}, ${V('Sub_msg_')}, ${payloadExpr}, ${V('Sub_id_')}, <<"__parent">>),`);
-    outLines.push(`${I}(get({pending_subscribe, ${V('Sub_id_')}}))(${V('Sub_init_re_')}),`);
+    if (expr.quiet) outLines.push(`${I}_ = ${V('Sub_init_re_')},`);
+    outLines.push(...firstRun(I));
   } else if (isRemoteDep) {
     // Remote wire: bare verb in op, the dependency's source and the selector as `to`.
     const tyField = tyExpr ? `, <<"ty">> => ${tyExpr}` : '';
@@ -243,7 +247,8 @@ function genSubscribeCallStmt(ctx, expr, _typeEnv, _sCtx, I, outLines) {
     const tyField = (internalTyExpr ?? tyExpr) ? `, <<"ty">> => ${internalTyExpr ?? tyExpr}` : '';
     outLines.push(`${I}${V('Sub_msg_')} = #{<<"id">> => ${V('Sub_id_')}, <<"op">> => ${internalOpExpr}${tyField}},`);
     outLines.push(`${I}${V('Sub_init_re_')} = bv_inst_sub_(${pid}, ${selectorBin}, ${V('Sub_msg_')}, ${payloadExpr}, ${V('Sub_id_')}),`);
-    outLines.push(`${I}(get({pending_subscribe, ${V('Sub_id_')}}))(${V('Sub_init_re_')}),`);
+    if (expr.quiet) outLines.push(`${I}_ = ${V('Sub_init_re_')},`);
+    outLines.push(...firstRun(I));
   } else {
     throw new Error(`subscribe: target '${objectName}' is not a known remote dep or local child actor`);
   }

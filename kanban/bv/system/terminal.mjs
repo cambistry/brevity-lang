@@ -2,9 +2,9 @@
 //
 //   use Terminal = "/system/terminal"
 //   Terminal.enter(title: "Kanban")...           // the alternate screen, raw mode, the title
-//   sub Terminal.key, (key Text) { … }           // "up", "enter", "esc", "space", … or the character
+//   sub... Terminal.key, (key Text) { … }        // "up", "enter", "esc", "space", … or the character
 //   sub Terminal.size, (columns: Integer, rows: Integer) { … }   // now, and on every resize
-//   sub Terminal.mouse, (kind: Text, x: Integer, y: Integer, at: Integer) { … }
+//   sub... Terminal.mouse, (kind: Text, x: Integer, y: Integer, at: Integer) { … }
 //        // "press", "drag" (moved with it held), "release", "wheel-up" or "wheel-down", at a
 //        // cell from 0, 0 top left,
 //        // `at` milliseconds into the epoch (the binding's clock)
@@ -189,10 +189,11 @@ function create(binding) {
     receive(msg) {
       const [raw, op] = Array.isArray(msg.op) ? msg.op : [[], msg.op];
       const args = plain(raw);
-      // A subscription: `$sub` to a member, `:key`, `:mouse` or `:size`.
-      if (op === '$sub' && msg.to === ':key') { keyWatchers.push(msg); return; }
-      if (op === '$sub' && msg.to === ':mouse') { mouseWatchers.push(msg); return; }
-      if (op === '$sub' && msg.to === ':size') { sizeWatchers.push(msg); reply(msg, size(), SIZE_TY); return; }
+      // A subscription to a member, `:key`, `:mouse` or `:size`. A key or a click has no
+      // value now: only `$sub.` takes them. A size has one, sent at once to a `$sub`.
+      if (op === '$sub.' && msg.to === ':key') { keyWatchers.push(msg); return; }
+      if (op === '$sub.' && msg.to === ':mouse') { mouseWatchers.push(msg); return; }
+      if ((op === '$sub' || op === '$sub.') && msg.to === ':size') { sizeWatchers.push(msg); if (op === '$sub') reply(msg, size(), SIZE_TY); return; }
       // `$unsub` ends the subscription it names by its id, its member and its sender, and
       // carries nothing else: that watcher is dropped and nothing is said back.
       const watched = { ':key': keyWatchers, ':mouse': mouseWatchers, ':size': sizeWatchers };

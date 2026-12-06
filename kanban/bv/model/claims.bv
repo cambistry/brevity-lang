@@ -98,7 +98,7 @@ Kept current: the listing, and each claim as it changes, on disk or
 through here.
 ------------------------------------------------------------------------
 sub claims.names, (ns List[Text]) -> { reload!(ns) }
-sub claims, (name Text, c ClaimFile | null) -> {
+sub... claims, (name Text, c ClaimFile | null) -> {
   ns List[Text] = claims.names
   reload!(ns)
 }

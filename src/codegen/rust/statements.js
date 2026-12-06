@@ -2414,8 +2414,10 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
         lines.push(`${I}    let mut _subs = self.state.get("${subsKey}").and_then(|v| v.as_array().cloned()).unwrap_or_default();`);
         lines.push(`${I}    _subs.push(json!({ "id": seq.to_string(), "from": "__own", "slot": ${slot} }));`);
         lines.push(`${I}    self.state.insert("${subsKey}".to_string(), Value::Array(_subs));`);
-        lines.push(`${I}    let _cur = self.state.get("${stateKey(label)}").cloned().unwrap_or(Value::Null);`);
-        lines.push(`${I}    self.child_${cls}_dispatch_sub(${slot}, &json!([_cur]));`);
+        if (!s.expr.quiet) {
+          lines.push(`${I}    let _cur = self.state.get("${stateKey(label)}").cloned().unwrap_or(Value::Null);`);
+          lines.push(`${I}    self.child_${cls}_dispatch_sub(${slot}, &json!([_cur]));`);
+        }
         lines.push(`${I}}`);
         continue;
       } else if (s.expr.type === 'SubscribeCall' && (s.expr.target?.type === 'Identifier' || s.expr.target?.type === 'RefRead') && s.expr.target.outer) {
@@ -2435,8 +2437,10 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
         lines.push(`${I}{`);
         lines.push(`${I}    let _id = self.current_${cls}_instance.unwrap_or(0);`);
         lines.push(`${I}    self.outer_subscribe(${target.outerLevel ?? 1}, ${token}, format!("__inst:${cls}:{}:${slot}", _id));`);
-        lines.push(`${I}    let _cur = self.outer_read(${target.outerLevel ?? 1}, ${token});`);
-        lines.push(`${I}    self.child_${cls}_dispatch_sub(${slot}, &json!([_cur]));`);
+        if (!s.expr.quiet) {
+          lines.push(`${I}    let _cur = self.outer_read(${target.outerLevel ?? 1}, ${token});`);
+          lines.push(`${I}    self.child_${cls}_dispatch_sub(${slot}, &json!([_cur]));`);
+        }
         lines.push(`${I}}`);
         continue;
       } else if (s.expr.type === 'SubscribeCall') {
@@ -2453,10 +2457,11 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
         // Arm key (for direct handle_op / child_dispatch calls): the pair
         // "$sub <name>". Wire op (for outbound binding.send):
         // "$sub", the member the last token of the to-field.
+        // \`sub...\` sends "$sub.": nothing back now, so no first value runs the handler.
+        const wireOp = s.expr.quiet ? '$sub.' : '$sub';
         const internalSelector = isSelfTarget
-          ? '$sub ' + wireLabel(target.name)
-          : '$sub ' + wireLabel('@' + target.property);
-        const wireOp = '$sub';
+          ? wireOp + ' ' + wireLabel(target.name)
+          : wireOp + ' ' + wireLabel('@' + target.property);
         const toSelector = isSelfTarget ? addressToken(target.name) : target.property;
 
         // Infer the target's return type so the dispatch_sub body destructures
@@ -2623,7 +2628,7 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
           lines.push(`${I}    sub_msg.insert("op".to_string(), ${internalOpExpr});`);
           if (tyExpr) lines.push(`${I}    sub_msg.insert("ty".to_string(), ${tyExpr});`);
           lines.push(`${I}    let (initial, _, _) = self.handle_op(${JSON.stringify(internalSelector)}, &bv_inbound(&Value::Object(sub_msg)), &${payloadExpr}, "__parent", &sub_id);`);
-          lines.push(`${I}    if let Some(re_val) = initial { self.dispatch_sub(${slot}, &re_val); }`);
+          lines.push(s.expr.quiet ? `${I}    let _ = initial;` : `${I}    if let Some(re_val) = initial { self.dispatch_sub(${slot}, &re_val); }`);
           lines.push(`${I}}`);
         } else if (isRemoteDep) {
           // Remote wire: bare "subscribe" op, the dependency's source and the selector as `to`.
@@ -2669,7 +2674,7 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
           lines.push(`${I}    self.sub_slots.insert(format!("{}", sub_id), json!(${slot}));`);
           lines.push(`${I}    let _cn = self.state.get("${stateKey(objectName)}").and_then(|v| v.as_str()).unwrap_or("").to_string();`);
           lines.push(`${I}    let initial = self.child_dispatch(&_cn, ${JSON.stringify(internalSelector)}, &${payloadExpr}, &sub_id, "__parent");`);
-          lines.push(`${I}    self.dispatch_sub(${slot}, &initial);`);
+          lines.push(s.expr.quiet ? `${I}    let _ = initial;` : `${I}    self.dispatch_sub(${slot}, &initial);`);
           lines.push(`${I}}`);
         } else {
           throw new Error(`subscribe: target '${objectName}' is not a known remote dep, local child actor, or self`);

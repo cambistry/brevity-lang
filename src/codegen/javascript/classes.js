@@ -437,7 +437,7 @@ function blockExtension(ctx, actor) {
       return null;
     }
     // What the message names: a cell's for a cell op, else its op.
-    const cellOp = opName === '$get' || opName === '$set' || opName === '$sub' || opName === '$unsub' || opName === '$update';
+    const cellOp = opName === '$get' || opName === '$set' || opName === '$sub' || opName === '$sub.' || opName === '$unsub' || opName === '$update';
     const name = cellOp ? target : opName;
     const isCall = !opName.startsWith('$');
     if (message.as !== undefined) {
@@ -476,7 +476,7 @@ function blockExtension(ctx, actor) {
           queueMicrotask(() => held.send({ id: held.id, op: '$unsub', to: ':' + target, from: ${SELF}, _route: (m) => this.receive(m) }));
           return null;
         }
-        this.#_relay(message, this.#_via(${baseFor('null')}), { to: ':' + target, from: ${SELF} }, route, replyTo, opName === '$sub');
+        this.#_relay(message, this.#_via(${baseFor('null')}), { to: ':' + target, from: ${SELF} }, route, replyTo, opName === '$sub' || opName === '$sub.');
         return null;` : 'return message;'}
       }
       if (extender && target.startsWith('~')) return { ...message, from: '__inner', _replyTo: replyTo };
@@ -1334,6 +1334,12 @@ ${actor.spawnable ? `
     sub.running = true;
     sub.deps ??= new Map();
     const ans = { sub, seen: new Set() };
+    // A quiet one (\`$sub.\`) is evaluated now, for what it reads, and its value isn't sent.
+    if (sub.quiet) {
+      sub.quiet = false;
+      const say = message._route || ((m) => this.#binding.post({ to: sub.from, ...m }));
+      message = { ...message, _route: (m) => { if (!('re' in m)) say(m); } };
+    }
     try { await this.#dispatch({ ...message, _ans: ans }); }
     finally {
       sub.running = false;
@@ -1915,7 +1921,7 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
         && typeof message.from === 'string' && !message.from.startsWith('__')) {
       const _op = Array.isArray(message.op) ? message.op[message.op.length - 1] : message.op;
       // An \`$unsub\` has its subscription's id: what that one keeps stays until it is ended.
-      if (_op !== '$unsub') this.#_replyFrom.set((message._replyTo || message.from) + '|' + message.id, { to: message.to, keep: _op === '$sub' });
+      if (_op !== '$unsub') this.#_replyFrom.set((message._replyTo || message.from) + '|' + message.id, { to: message.to, keep: _op === '$sub' || _op === '$sub.' });
     }${!actor.name && ctx.readsOuter ? `
     // A reply to a class of ours that spoke for itself (\`_asFrom\`).
     if (!('op' in message) && typeof message.to === 'string' && this.#_selfFwd.has(message.to + '|' + message.id)) {
@@ -2027,7 +2033,7 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
     // \`$set\` its \`set […]\`, the key, the token's text, first.
     {
       const _op = typeof message.op === 'string' ? message.op : message.op?.[message.op.length - 1];
-      const _e = _op === '$get' || _op === '$set' || _op === '$sub' || _op === '$unsub' ? /^([~#]?)\\[([\\s\\S]*)\\]$/.exec(_bv_local_tokens(message.to).pop() ?? '') : null;
+      const _e = _op === '$get' || _op === '$set' || _op === '$sub' || _op === '$sub.' || _op === '$unsub' ? /^([~#]?)\\[([\\s\\S]*)\\]$/.exec(_bv_local_tokens(message.to).pop() ?? '') : null;
       if (_e) {
         // Not one we have, or protected or private and asked from outside: not there.
         const _entry = _e[1] + (_op === '$set' ? 'set_at__!' : 'at__');
@@ -2040,10 +2046,10 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
         const _args = _op === '$set' && Array.isArray(message.op) && Array.isArray(message.op[0]) ? message.op[0] : [];
         const _tys = Array.isArray(message.ty?.[0]) ? message.ty[0] : _args.length ? null : [];
         const { to: _to, ...rest } = message;
-        // \`$sub\` subscribes to the \`[…]\` handler for this key, and \`set […]\` tells it (EntryReplay).
-        // \`$unsub\` ends that subscription: the one at this key.
-        message = _op === '$sub'
-          ? { ...message, op: [[_e[2]], '$sub'], ty: [['Text']], to: ':' + _entry }
+        // \`$sub\` (or \`$sub.\`) subscribes to the \`[…]\` handler for this key, and \`set […]\`
+        // tells it (EntryReplay). \`$unsub\` ends that subscription: the one at this key.
+        message = _op === '$sub' || _op === '$sub.'
+          ? { ...message, op: [[_e[2]], _op], ty: [['Text']], to: ':' + _entry }
           : _op === '$unsub' ? { ...message, to: ':' + _entry, _named: message.to, _key: _e[2] }
           : { ...rest, op: [[_e[2], ..._args], _entry], ...(_tys ? { ty: [['Text', ..._tys]] } : {}) };
       }
@@ -2067,11 +2073,12 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
     const _target = typeof opName === 'string' && opName.startsWith('$') ? (_lambdaArm ?? _bv_local_tokens(message.to).pop() ?? null) : null;${homeExt ? `
     // A class of ours extended from another file, or a layer built for one there.
     if (this.#_classHandshake(message, opName, _target, from, _replyTo)) return;` : ''}
-    if (opName === '$sub' && _target !== null${propNames.length ? ` && !${JSON.stringify(propNames.map(n => wireLabel("@" + n)))}.includes(_target)` : ''}) {
+    // \`$sub.\` is \`$sub\` with nothing back now: its first reply is the first change.
+    if ((opName === '$sub' || opName === '$sub.') && _target !== null${propNames.length ? ` && !${JSON.stringify(propNames.map(n => wireLabel("@" + n)))}.includes(_target)` : ''}) {
       // A protected or private name (\`~a\`, \`#a\`) is subscribed to only from inside:
       // from outside it isn't there, and nothing is registered.
       if (/^[~#]/.test(_target) && !(from === '__self' || from === '__test' || from === '__parent' || from === '__child' || from === '__inner')) {
-        (message._route || ((msg) => this.#binding.post(msg)))({ id, ex: { $sub: 'unhandled' }, to: _replyTo });
+        (message._route || ((msg) => this.#binding.post(msg)))({ id, ex: { [opName]: 'unhandled' }, to: _replyTo });
         return;
       }
       const _subArgs = Array.isArray(message.op) && message.op.length > 1 ? message.op[0] : null;
@@ -2081,7 +2088,7 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
       // Its args are kept with their tags, which a replay sends with them. What it
       // answers is evaluated as the subscription's: the reads it makes go out as \`$sub\`s.
       if (!message._ans) {
-        const _rec = { id, from: _replyTo, args: _subArgs, ...('ty' in message ? { ty: message['ty'] } : {}), route: message._route || null, target: _target };
+        const _rec = { id, from: _replyTo, args: _subArgs, ...('ty' in message ? { ty: message['ty'] } : {}), route: message._route || null, target: _target, ...(opName === '$sub.' && { quiet: true }) };
         if (_subs) _subs.push(_rec);
         return this.#_answer({ ...message, _sub: _rec });
       }
