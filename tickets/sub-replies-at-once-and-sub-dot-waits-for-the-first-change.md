@@ -51,16 +51,12 @@ So a subscriber can't tell from what it wrote whether a first reply is coming.
 - The board's subscriptions take the form that fits: `sub.` for the clock and the keys.
 - The decision goes in `notes/`, superseding the wire-op line of `sub-keyword-2026-11-26.md`.
 
-## Blocked
+## Decided (the user, 2026-12-05)
 
-Waits on the user: the three questions above, as they stand.
-
-1. **The spelling:** `sub. timer, () -> {}` or `sub(timer, () -> {})...`. Leaning `sub.`: it
-   names the wire op it sends (`$sub.`), as `f.` names a silent call's.
-2. **A silent op that carries an id.** Leaning: `.` means "nothing back now", and `$sub.` is
-   that, so it borrows the spelling; it carries an id because later replies come under it,
-   which a fire-and-forget call has none of. The note says so in so many words.
-3. **Whether a subject with a current value answers both.** Leaning yes: `$sub.` to a cell skips
-   the first reply and sends each change; only a subject with no current value refuses `$sub`.
-
-Nothing done yet: no branch.
+1. **The spelling:** the ellipsis, prefixed: `sub... S.fn(args), (val) -> {…}`. As after a
+   name, the ellipsis absorbs the dot: `sub...` sends `$sub.`. (The user may reconsider; for
+   now, this.)
+2. **A silent op that carries an id:** yes. `.` here means "nothing back now"; `$sub.` carries
+   an id because its later replies come under it. The note says so in so many words.
+3. **A subject with a current value answers both:** yes. `$sub.` to a cell skips the first
+   reply and sends each change; only a subject with no current value refuses `$sub`.
