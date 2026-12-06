@@ -22,3 +22,4 @@ test-an-own-call-s-integer-reply-as-a-later-built-in-arg
 a-member-call-is-a-statement-in-a-repeat-body
 once-reads-without-subscribing
 js-wraps-a-statement-if-in-an-async-function
+as-in-a-cell-write-a-subscript-and-a-loop-condition-doesn-t-parse
