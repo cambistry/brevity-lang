@@ -6,7 +6,7 @@
   "main": "index.js",
   "type": "module",
   "scripts": {
-    "test": "node --max-old-space-size=4096 --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/.bin/jest --selectProjects js erlang rust dom --no-coverage --randomize",
+    "test": "node --max-old-space-size=4096 --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/.bin/jest --selectProjects js erlang rust dom --no-coverage --randomize && npm run test:opre",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
     "board": "node kanban/board.mjs",
