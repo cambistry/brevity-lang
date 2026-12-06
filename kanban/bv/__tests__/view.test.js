@@ -232,11 +232,12 @@ describe('the board\'s view', () => {
       '«  this checkout)                           »',
     ]);
     const long = readFileSync(join(tickets, 'alpha.md'), 'utf8');
-    writeFileSync(join(tickets, 'alpha.md'), '# Alpha\n');
+    // A title's backslashes are one wide each, as they show: the card beside it stays in its column.
+    writeFileSync(join(tickets, 'alpha.md'), String.raw`# Alpha \\ two` + '\n');
     let lines = await screen();
     for (let i = 0; i < 20 && !(lines[2] ?? '').startsWith('- Alpha '); i++) lines = await screen();
     expect(lines.slice(2, 6)).toEqual([
-      '- Alpha                                       - Delta',
+      String.raw`- Alpha \\ two                                - Delta`,
       '- Beta',
       '«- gamma  (not found here: no ticket file in»',
       '«  this checkout)                           »',

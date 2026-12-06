@@ -62,16 +62,19 @@ export function genSubscribeCall(ctx, expr) {
   const listParams = (expr.params || []).filter(p => p?.positional !== false).map((p, i) => (leadsWithList(p?.typeEnc)
     ? `\n              _s.positional[${i}] = _bvWireList(_s.positional[${i}], ${JSON.stringify(typeText(p.typeEnc, ctx.depAliases))}, ${!isListEnc(p.typeEnc)});`
     : '')).join('');
-  const pendingSetup = `
+  // \`to\`: the actor the subscription is to, whose own types (\`:T\`) its publishes carry
+  // (_bv_tags_of), so a typed value's Text fields come in plain.
+  const pendingFor = (to) => `
           const _sub_id = String(++this.#nextId);
           this.#pending.set(_sub_id, {
-            persistent: true,
+            persistent: true,${to ? ` to: ${to},` : ''}
             handler: async (_re) => {
               // A reply's named values are its last element (\`re: [{ … }]\`).
               const _s = BvObject.pack(_re);${listParams}
               await (${fnCode})(_s);
             }
           });`;
+  const pendingSetup = pendingFor(null);
 
   // Parameterized subscribe: args ride on the op as `[argsPayload, selector]`,
   // with `ty` paralleling the payload shape. Mirrors the DotCallExpr remote
@@ -139,7 +142,7 @@ export function genSubscribeCall(ctx, expr) {
   if (ctx.dependencyNames?.has(objectName) && !ctx.stateVarNames?.has(objectName)) {
     const toExpr = JSON.stringify(joinAddress([ctx.depSource(objectName), toSelector]));
     return `
-        {${pendingSetup}
+        {${pendingFor(JSON.stringify(ctx.depSource(objectName)))}
           this.#binding.post({ id: _sub_id, op: ${opExpr}, to: ${toExpr}${tyField}${fromField(expr)} });
         }`;
   }

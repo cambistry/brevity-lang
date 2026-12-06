@@ -53,12 +53,15 @@ export function _bv_type_name(tag, _bv_types) {
 // `\\` (notes/opre-text-and-addresses-2026-11-27.md): a value tagged `Text` is escaped
 // going out and unescaped coming in, walked alongside its tag (`Text`, a List's
 // `['%t', 'List', [el]]`, positional and named slots). Any other tagged form passes.
+// A List is an array, or its cells (`{ head, tail }`, ending in an empty array or null), as
+// messages between actors in one process carry it.
 export function _bv_text_esc(s) { return s.replace(/\\/g, '\\\\').replace(/#</g, '\\#<'); }
 // Text off the wire is NFC, as all Text in a program is (notes/text-normalization-2026-12-02.md).
 export function _bv_text_unesc(s) { return s.replace(/\\(\\|#<)/g, '$1').normalize('NFC'); }
 export function _bv_text_map(v, tag, f) {
   if (tag === 'Text') return typeof v === 'string' ? f(v) : v;
-  if (_bv_is_list_tag(tag)) return Array.isArray(v) ? v.map(x => _bv_text_map(x, tag[2][0], f)) : v;
+  if (_bv_is_list_tag(tag)) return Array.isArray(v) ? v.map(x => _bv_text_map(x, tag[2][0], f))
+    : _bv_is_cell(v) ? { head: _bv_text_map(v.head, tag[2][0], f), tail: _bv_text_map(v.tail, tag, f) } : v;
   // An optional Text, or a union holding Text: a string there is the Text.
   if (Array.isArray(tag) && tag[0] === '%opt') return v == null ? v : _bv_text_map(v, tag[1], f);
   if (Array.isArray(tag) && tag[0] === '%or') return typeof v === 'string' && tag.includes('Text') ? f(v) : v;
@@ -87,11 +90,14 @@ export function _bv_sorted(v) {
 
 // A List's tag: `['%t', 'List', [el]]`.
 export function _bv_is_list_tag(tag) { return Array.isArray(tag) && tag[0] === '%t' && tag[1] === 'List'; }
+// A List's cell: its first value and the rest.
+export function _bv_is_cell(v) { return v !== null && typeof v === 'object' && !Array.isArray(v) && 'head' in v && 'tail' in v; }
 
 export function _bv_from_wire(tag, payload, _bv_types) {
   if (tag === 'Text') return _bv_text_map(payload, tag, _bv_text_unesc);
   // A List's elements each come in as their own type: a typed value's Text fields plain too.
-  if (_bv_is_list_tag(tag)) return Array.isArray(payload) ? payload.map(x => _bv_from_wire(tag[2][0], x, _bv_types)) : payload;
+  if (_bv_is_list_tag(tag)) return Array.isArray(payload) ? payload.map(x => _bv_from_wire(tag[2][0], x, _bv_types))
+    : _bv_is_cell(payload) ? { head: _bv_from_wire(tag[2][0], payload.head, _bv_types), tail: _bv_from_wire(tag, payload.tail, _bv_types) } : payload;
   const key = _bv_type_name(tag, _bv_types);
   if (!key || !Array.isArray(payload)) return payload;
   const decl = _bv_types[key];

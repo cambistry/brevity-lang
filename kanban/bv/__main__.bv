@@ -411,7 +411,10 @@ bodyOf = (cards List[Text], cw Integer, space Integer, top Integer, cursor Integ
   repeat while k < List.size(cards) and List.size(out) < space {
     slug = List.at(cards, k) as Text
     ls List[Text] = cardOf(slug, cw, status)
-    plain List[Text] = checkStyled(slug, status, claimStyled(slug, ls))
+    \ Bound before it's passed on: a List[Text] an own call replies, passed straight into another,
+    \ is escaped once too often (an-own-call-s-list-reply-passed-on-is-escaped-twice).
+    claimed List[Text] = claimStyled(slug, ls)
+    plain List[Text] = checkStyled(slug, status, claimed)
     style = if slug == grabbed { "\u{1b}[30;43m" } else if k == cursor { "\u{1b}[7m" } else { "" }
     \ The cursor's or the carried style, again after each reset a claim's styling or a check makes.
     styled = if style == "" { plain } else { List.map(plain) (l Text) -> { "#{style}#{Text.replace(Text.replace(l, "\u{1b}[0m", "\u{1b}[0m#{style}"), "\u{1b}[39m", "\u{1b}[39m#{style}")}\u{1b}[0m" } }
