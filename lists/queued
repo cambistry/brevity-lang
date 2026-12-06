@@ -6,3 +6,4 @@ a-null-field-goes-on-the-wire-as-null
 remove-the-board-s-workarounds-for-fixed-compiler-bugs
 sub-sub-both-supported
 blocked-is-a-toggle-rather-than-a-status-column
+a-param-destructures-a-type-s-fields-by-spread
