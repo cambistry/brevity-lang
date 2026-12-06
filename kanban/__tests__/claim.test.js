@@ -226,6 +226,45 @@ describe('landing and refresh claims', () => {
     expect(r.stderr).toBe('kanban: x is claimed by beta to land\n');
   });
 
+  // Origin's board changed once, right after the next push reaches it, as a board app writing its
+  // older claims over it would: `script` (sh) given GIT_DIR and an index of its own.
+  const onNextPush = (script) => {
+    const hook = path.join(origin, 'hooks', 'post-receive');
+    const once = path.join(root, 'hooked');
+    fs.writeFileSync(hook, `#!/bin/sh
+[ -e '${once}' ] && exit 0
+touch '${once}'
+export GIT_DIR='${origin}' GIT_INDEX_FILE='${path.join(root, 'hook-index')}'
+git read-tree kanban
+${script}
+c=$(git -c user.name=t -c user.email=t@t commit-tree "$(git write-tree)" -p kanban -m order)
+git update-ref refs/heads/kanban "$c"
+`, { mode: 0o755 });
+  };
+
+  it('a claim written over on origin right after its push is noticed, and made again', () => {
+    setLists('alpha', { queued: ['z'], accepted: ['x'] });
+    onNextPush("printf '0 0000000000000000000000000000000000000000\\tclaims/x\\n' | git update-index --index-info");
+    const r = run('alpha', 'land', 'x');
+    expect(r.status).toBe(0);
+    expect(r.stderr).toBe('kanban: x: the land claim isn\'t on origin as pushed; trying again\n');
+    expect(claimer('beta', 'x')).toBe('alpha');
+    expect(git(station('beta'), 'log', '-3', '--format=%s')).toBe('land: x\norder\nland: x');
+  });
+
+  it('of two landing claims pushed at once, the one claimed first lands: the other gives way', () => {
+    setLists('alpha', { queued: ['z'], accepted: ['x', 'y'] });
+    const earlier = new Date(Date.now() - 60000).toISOString();
+    const blob = `station: beta\nwork: land\nsince: ${earlier}\nlast: ${earlier}\n`;
+    onNextPush(`git update-index --add --cacheinfo 100644,$(printf '${blob.replace(/\n/g, '\\n')}' | git hash-object -w --stdin),claims/y`);
+    const r = run('alpha', 'land', 'x');
+    expect(r.status).toBe(2);
+    expect(r.stderr).toBe('kanban: x: the land claim isn\'t on origin as pushed; trying again\nkanban: y is claimed by beta to land\n');
+    expect(claimer('beta', 'x')).toBe(null);
+    expect(claimer('beta', 'y')).toBe('beta');
+    expect(git(station('beta'), 'log', '-1', '--format=%s')).toBe('land: x; give way to beta');
+  });
+
   it('is refused for a ticket outside the list it works in', () => {
     const r = run('alpha', 'land', 'x');
     expect(r.status).toBe(1);

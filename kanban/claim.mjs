@@ -213,18 +213,33 @@ export function release(slug, { board: wt = WORKTREE } = {}) {
 // every refresh claim, any station's, and none is taken while one holds. A refresh claim is
 // otherwise the ticket's alone. A rival claim quiet TAKEOVER_MINUTES is taken over, removed in the
 // same commit, as are void claims. No board (a repository without .kanban), no claim.
+//
+// A push that went isn't trusted: origin's board is fetched and read back (verified), and the
+// claim holds only as it is there. Not there as pushed (a board app wrote older claims over it),
+// it's tried again from a pull. Two stations' landing claims pushed at once both stand there: the
+// one claimed first (its `since`, then its station's name) lands, and the other gives way, its own
+// claim removed.
 export function take(slug, work, { board: wt = WORKTREE, log = () => {} } = {}) {
   if (!fs.existsSync(wt)) return { ok: true, resumed: false };
   const b = board(wt);
   const mine = stationName({ cwd: wt });
+  let pushed = false;
   for (let i = 0; i < TRIES; i++) {
     b.pull();
     const st = b.statuses();
     if (st.get(slug) !== WORK_IN[work]) throw new Error(`kanban: ${slug} is in ${st.get(slug) ?? 'no list'}, not ${WORK_IN[work]}`);
     const landing = b.readList('accepted').map(s => [s, b.heldOf(s, st)]).filter(([, c]) => c?.work === 'land');
     const rivals = (work === 'land' ? landing : [[slug, b.heldOf(slug, st)]]).filter(([, c]) => c && c.work === work && c.station !== mine);
-    const live = rivals.find(([, c]) => !quiet(c));
-    if (live) return { ok: false, by: live[1].station, ticket: live[0] };
+    const own = b.heldOf(slug, st);
+    const ahead = own?.station === mine && own.work === work && !quiet(own) ? own : null;
+    const live = rivals.find(([, c]) => !quiet(c) && (!ahead || before(c, ahead)));
+    if (live) {
+      if (pushed && ahead) {
+        fs.rmSync(path.join(b.claims, slug));
+        b.commitAndPush(`${work}: ${slug}; give way to ${live[1].station}`, [`claims/${slug}`]);
+      }
+      return { ok: false, by: live[1].station, ticket: live[0] };
+    }
     const lands = work === 'refresh' && landing.find(([, c]) => !quiet(c));
     if (lands) return { ok: false, by: lands[1].station, ticket: lands[0], landing: true };
     const out = rivals.map(([s, c]) => { log(`taking over ${s} from ${c.station}, quiet since ${c.last}`); return s; });
@@ -238,9 +253,32 @@ export function take(slug, work, { board: wt = WORKTREE, log = () => {} } = {}) 
     fs.writeFileSync(path.join(b.claims, slug), formatClaim({ station: mine, agent: isAgent(), work, since: held?.station === mine && held.work === work ? held.since : now, last: now }));
     const message = `${work}: ${slug}${out.length ? `; take over ${out.join(' ')}` : ''}${voided.length ? `; release ${voided.join(' ')}` : ''}${dropped.length ? `; drop the refresh of ${dropped.join(' ')}` : ''}`;
     const resumed = held?.station === mine && held.work === work;
-    if (b.commitAndPush(message, [`claims/${slug}`, ...[...out, ...voided, ...dropped].map(s => `claims/${s}`)])) return { ok: true, resumed };
+    if (!b.commitAndPush(message, [`claims/${slug}`, ...[...out, ...voided, ...dropped].map(s => `claims/${s}`)])) continue;
+    pushed = true;
+    if (verified(b, slug, work, mine)) return { ok: true, resumed };
+    log(`${slug}: the ${work} claim isn't on origin as pushed; trying again`);
   }
   throw new Error(`kanban: could not push the ${work} claim on ${slug} after ${TRIES} tries`);
+}
+
+// A claim claimed before another: its `since` first, then its station's name.
+const before = (a, c) => a.since < c.since || (a.since === c.since && a.station < c.station);
+
+// Whether origin's board, fetched, holds this station's `work` claim on `slug`, in the list
+// that work holds in; and, to land, no other live landing claim there claimed before it.
+function verified(b, slug, work, mine) {
+  if (!b.hasOrigin()) return true;
+  if (!b.tryGit('fetch', '-q', 'origin', BRANCH)) return false;
+  const at = (p) => { try { return b.git('show', `refs/remotes/origin/${BRANCH}:${p}`); } catch { return null; } };
+  const claimAt = (s) => { const t = at(`claims/${s}`); return t === null ? null : parseClaim(t); };
+  const listAt = (status) => (at(`lists/${status}`) ?? '').split('\n').map(l => l.trim()).filter(Boolean);
+  const c = claimAt(slug);
+  if (!c || c.station !== mine || c.work !== work || !listAt(WORK_IN[work]).includes(slug)) return false;
+  if (work !== 'land') return true;
+  return !listAt('accepted').some(s => {
+    const o = s === slug ? null : claimAt(s);
+    return o && o.work === 'land' && o.station !== mine && !quiet(o) && before(o, c);
+  });
 }
 
 // Whether this station still holds its `work` claim on `slug`, as origin has the board: a
