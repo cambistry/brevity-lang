@@ -17,6 +17,8 @@ path = f(a \\\ was "C:\\dir" \\\ , b)
 ```
 
 `\` followed by anything else is a compile error.
+Inside a `""` string or `=` fenced text, `\\` is the escape for one `\` and opens no comment:
+`"a \\ b \\ c"` is `a \ b \ c`.
 
 A fence is a line of nothing but `-` or nothing but `=`, three or more. One that starts a
 line opens a block comment, unless the line before owes a value: then, as anywhere a value

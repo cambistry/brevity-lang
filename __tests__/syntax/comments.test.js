@@ -158,6 +158,53 @@ describe('\\\\ inline comments, run', () => {
   });
 });
 
+// In an interpolated string, `""` or an `=` fence, `\\` is the escape for one `\`, and never
+// opens a comment, even where two on a line would read as one. Each text's size shows the one.
+describe('\\\\ in an interpolated string, run', () => {
+  const script = String.raw`
+    name Text = "Ada"
+    quoted = "a \\ b \\ c"
+    holes = "#{name}\\#{name}"
+    fenced =
+    ===
+    \\ not a comment \\
+    #{name}\\#{name}
+    ===
+    @quoted = () -> (quoted, Text.size(quoted))
+    @holes = () -> (holes, Text.size(holes))
+    @fenced = () -> (fenced, Text.size(fenced))
+    @closed = () -> "end\\" \\ a comment after the string \\
+  `;
+
+  it('two in a quoted string, each one `\\`', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'quoted', from: 'c' } },
+      { output: { id: '1', re: [String.raw`a \\ b \\ c`, 9], ty: ['Text', 'Integer'], to: 'c' } },
+    );
+  });
+
+  it('between holes', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'holes', from: 'c' } },
+      { output: { id: '1', re: [String.raw`Ada\\Ada`, 7], ty: ['Text', 'Integer'], to: 'c' } },
+    );
+  });
+
+  it('in an = fence, leading its line and between holes', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'fenced', from: 'c' } },
+      { output: { id: '1', re: [String.raw`\\ not a comment \\` + '\n' + String.raw`Ada\\Ada`, 25], ty: ['Text', 'Integer'], to: 'c' } },
+    );
+  });
+
+  it('ending a string, with an inline comment after it', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'closed', from: 'c' } },
+      { output: { id: '1', re: [String.raw`end\\`], ty: ['Text'], to: 'c' } },
+    );
+  });
+});
+
 // ── Fenced block comments ───────────────────────────────────────────────────
 
 describe('- fenced block comments', () => {
