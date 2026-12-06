@@ -1,3 +1,5 @@
 use Tally = "./tally"
 
 n Integer = Tally.add!(100)
+
+@ping = () -> "pong"

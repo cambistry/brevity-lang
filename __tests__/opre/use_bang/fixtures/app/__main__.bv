@@ -10,3 +10,6 @@ use Tally = "./tally"
 @again! = { use! L = "./loud" }
 @inner! = { use! I = "./inner" }
 @expr! = { use!("./expr") }
+@plain = { use P = "./plain" }
+@plainExpr = { use("./plainexpr") }
+@slow! = { use! S = "./slow" }

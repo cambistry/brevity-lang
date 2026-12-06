@@ -1,0 +1,8 @@
+\ Its body waits on `gate`, outside the app: the test holds the reply back.
+use Tally = "./tally"
+use Gate = "gate" as { open () -> (Text) }
+
+g Text = Gate.open()
+n Integer = Tally.add!(100000)
+
+@ping = () -> "pong"

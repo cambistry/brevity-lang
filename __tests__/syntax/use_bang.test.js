@@ -24,12 +24,28 @@ const script = `
   }
 
   @register. = { Reg.add(use!("./extra") as { })... }
+
+  @one = () -> 1
+
+  @plain = {
+    use P = "./plain" as { n () -> (Integer) }
+    x Integer = P.n()
+    return x
+  }
+
+  @plainExpr = {
+    x Integer = (use("./plainexpr") as { n () -> (Integer) }).n()
+    return x
+  }
 `;
 
 describe('use! — runtime', () => {
-  it('in the body, it brings its actor into existence as the body runs', async () => {
+  // The reply to \`one\` comes after all the body posts, so the body's \`use Reg\` posts nothing.
+  it('in the body, it brings its actor into existence as the body runs; a use there sends nothing', async () => {
     await createActor(script, { expects: [
       { output: { op: '$use', to: './audit' } },
+      { input: { id: '1', op: 'one', from: 'c' } },
+      { output: { id: '1', re: [1], ty: ['Integer'], to: 'c' } },
     ] });
   });
 
@@ -48,6 +64,22 @@ describe('use! — runtime', () => {
       { input: { id: '2', op: 'register.', from: 'c' } },
       { output: { op: '$use', to: './extra' } },
       { output: { id: '1', op: [['#<./extra>'], 'add.'], to: './reg', ty: [[null]], from: ':register.' } },
+    );
+  });
+});
+
+describe('use — runtime', () => {
+  it('in a function, it sends nothing: the first post is the call', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'plain', from: 'c' } },
+      { output: { id: '1', op: 'n', to: './plain', from: ':plain' } },
+    );
+  });
+
+  it('as an expression, it sends nothing: the first post is the call', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'plainExpr', from: 'c' } },
+      { output: { id: '1', op: 'n', to: './plainexpr', from: ':plainExpr' } },
     );
   });
 });

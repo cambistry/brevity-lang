@@ -1,0 +1,5 @@
+use Tally = "./tally"
+
+n Integer = Tally.add!(1000)
+
+@ping = () -> "pong"
