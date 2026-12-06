@@ -1,3 +1,4 @@
+a-type-value-destructures-only-by-spread
 an-inline-comment-closes-on-a-backslash-run-of-its-opener-s-length
 fix-a-statement-if-s-branch-values-are-not-warned
 fix-the-last-value-of-an-arrow-block-is-warned-as-unused

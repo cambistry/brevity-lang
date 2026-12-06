@@ -1,6 +1,6 @@
 ---
 created: 2026-12-05
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-type-value-destructures-only-by-spread
+commit: https://github.com/cambistry/brevity-lang/commit/c6e30fd06ffeb9df1ab4d7207df4aa8c46da488c
 ---
 # A type value destructures only by spread; an Object's positional slots are all accounted for
 
