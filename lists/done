@@ -553,3 +553,4 @@ board-inbox-should-be-an-automatic-column-for-unfiled
 board-up-down-arrows-should-scroll-within-the-ticket-view
 board-jump-j-should-not-need-enter-if-only-one-match
 review-on-branch-land-on-accept
+is-there-any-reason-that-the-board-columns-are-stored-on
