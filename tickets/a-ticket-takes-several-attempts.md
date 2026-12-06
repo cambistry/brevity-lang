@@ -3,9 +3,9 @@ created: 2026-12-06
 ---
 # A ticket takes several attempts
 
-From `the-board-coordinates-over-a-hub-not-a-git-branch` (the user, 2026-12-06): a station may
-attempt a ticket another station is working, or one already in Review, in the permissioned
-context too. The git board can have it before any hub.
+The design: `notes/decentralized-board-2026-12-06.md`, "Tickets, attempts and tails" (the user,
+2026-12-06). A station may attempt a ticket another station is working, or one already in Review,
+in the permissioned context too. The git board can have it before any hub.
 
 Want:
 - A claim per attempt (`.kanban/claims/<slug>/<station>`, or the like), each with its own state:
