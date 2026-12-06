@@ -28,20 +28,32 @@ of `param-default-expressions-2026-11-10.md`.
 
 ## How it compiles
 
-Every target dispatches overloads by arity and type, so the parser folds a value clause into the
-next clause of its shape (same positionals, same named keys, types that take its values, the same
-defaults): the two bodies become one `if` on the clause's values, the folded clause in the first
-one's place. Folded from the last value clause up, the `if`s keep the order the clauses are tried
-in. A value clause with no clause of its shape after it stands alone behind its test, and a call
-that doesn't match fails as an unhandled one does. No target knows of value params
+A function's clauses are a match sequence: tried in order, the first that takes the call runs.
+Nothing about a clause's shape changes that (the user, 2026-12-06).
+
+Every target dispatches overloads by arity and type, so where it keeps that order the parser
+folds a value clause into the next clause of its shape (same positionals, same named keys, types
+that take its values, the same defaults): the two bodies become one `if` on the clause's values,
+the folded clause in the first one's place. Folded from the last value clause up, the `if`s keep
+the order. A fold is only that: it never moves a clause past another.
+
+Where a clause stands between a value clause and the next of its shape, the value clause doesn't
+fold. It stands in its place behind its test, and a call it doesn't match goes on to the later
+clauses that take it, by `return unhandled`'s chain (`src/declines.js`,
+`return-unhandled-2026-12-04.md`):
+
+```brevity
+g = (0) -> "zero"
+g << (v Integer | Text) -> "union"
+g << (n Integer) -> "int"
+g(0)        \ "zero"
+g(1)        \ "union"
+```
+
+A call no clause takes fails as an unhandled one does. No target knows of value params
 (`src/value_clauses.js`).
 
 ## Defaults taken
 
 - **A class's params match no values** (an error naming the default spelling): the ticket's
   forms are function clauses, and a constructor overload's dispatch is separate.
-
-## Open
-
-- A clause between a value clause and its fold target whose shape differs but which takes the
-  same call (untyped params) is tried after the fold target, not before.
