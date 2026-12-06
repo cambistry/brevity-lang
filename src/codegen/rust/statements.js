@@ -2014,8 +2014,17 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
   // Each statement is sent from its own scope (src/codegen/send_scopes.js).
   const savedSendFrom = G.ctx.sendFrom;
   const savedBindName = G.bindName;
+  // A statement whose value is `once(…)` (onceRead) runs outside any subscription the function
+  // answers: its reads, its own calls' included, go out plain. The next statement puts it back.
+  let onceRestore = null;
   for (let i = 0; i < body.length; i++) {
     const s = body[i];
+    if (onceRestore) { lines.push(onceRestore); onceRestore = null; }
+    if ((s.type === 'Assign' || s.type === 'TypedAssign') ? s.value?.onceRead : s.type === 'ExprStatement' && s.expr?.onceRead) {
+      const n = G.ctx.onceCounter = (G.ctx.onceCounter ?? 0) + 1;
+      lines.push(`${I}let once_saved_${n} = self.bv_ans.take();`);
+      onceRestore = `${I}self.bv_ans = once_saved_${n};`;
+    }
     if (hasSendScope(s)) G.ctx.sendFrom = sendFromOf(s);
     // What a call's reply is bound to, named as a short or long reply fails (rustOne).
     G.bindName = (s.type === 'Assign' || s.type === 'TypedAssign') && typeof s.name === 'string' ? s.name : null;
@@ -2852,6 +2861,7 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
       }
     }
   }
+  if (onceRestore) lines.push(onceRestore);
   G.ctx._lambdaStartIdx = savedLambdaStartIdx;
   G.ctx.makeRetExpr = savedMakeRetExpr;
   G.ctx.sendFrom = savedSendFrom;

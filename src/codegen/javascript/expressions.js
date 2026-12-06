@@ -517,7 +517,21 @@ export function refFieldInvocation(ctx, objExpr, rawName) {
 // The sends genExpr is wrapping as operands, so it generates each one's own code once.
 const SENDS_WRAPPING = new Set();
 
+// Reads made as they are, whatever subscription the function answers: each send, written so
+// answeringReads leaves it be, goes to #_read with no subscription, which sends it.
+const ONCE_WRAPPING = new Set();
+export const plainReads = (code) => code
+  .replaceAll('this.#send(', 'this.#_read(null, ')
+  .replaceAll('this.#selfSend(', 'this.#_selfRead(null, ')
+  .replaceAll('this.#childSend(', 'this.#_childRead(null, ');
+
 export function genExpr(ctx, expr) {
+  // `once(expr)` (onceRead): its reads go out as plain reads, whoever asked, so the
+  // function's answering a `$sub` (classes.js, answeringReads) doesn't make them its.
+  if (expr?.onceRead && !ONCE_WRAPPING.has(expr)) {
+    ONCE_WRAPPING.add(expr);
+    try { return plainReads(genExpr(ctx, expr)); } finally { ONCE_WRAPPING.delete(expr); }
+  }
   // A send as an operand is its reply's one value (src/codegen/javascript/send_operands.js).
   if (expr && isSendOperand(expr) && !SENDS_WRAPPING.has(expr)) {
     SENDS_WRAPPING.add(expr);

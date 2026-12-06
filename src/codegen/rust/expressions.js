@@ -287,7 +287,15 @@ function textSubject(a0, raw, type, typeEnv) {
   return native ? raw : `(${raw}).bv_text()`;
 }
 
+// `once(expr)` (onceRead): its reads go out as plain reads, whoever asked. It's evaluated
+// with no subscription being answered (bv_ans), which is put back after.
+const ONCE_WRAPPING = new Set();
+
 function genRustExpr(expr, typeEnv, eCtx) {
+  if (expr?.onceRead && !ONCE_WRAPPING.has(expr)) {
+    ONCE_WRAPPING.add(expr);
+    try { return `{ let once_saved = self.bv_ans.take(); let once_v = ${genRustExpr(expr, typeEnv, eCtx)}; self.bv_ans = once_saved; once_v }`; } finally { ONCE_WRAPPING.delete(expr); }
+  }
   const saved = G.ctx.sendFrom;
   const savedBindName = G.bindName;
   if (hasSendScope(expr)) G.ctx.sendFrom = sendFromOf(expr);

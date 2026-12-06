@@ -7,9 +7,8 @@ is subscribed to, and replays), `sub-keyword-2026-11-26.md` (`sub`, the wire op 
 
 Supersedes:
 - "Unsubscribe deferred" in `big-factory-example-2026-04-21.md`: `$unsub` is below.
-- In `subscribability-2026-11-23.md`, rule 1 as a gate. Every function answers `$sub`; one whose
-  body makes no live read answers once. What that note says of writes and of actors that escape
-  is not changed here.
+- Nothing in `subscribability-2026-11-23.md`. Its rule 1 stands: a function that reads nothing
+  subscribable refuses `$sub` (see `once` below).
 
 ## The problem
 
@@ -143,7 +142,13 @@ that leaves releases everything its subscription opened, all the way down.
 - `once` is reserved.
 - It is lexical, as liveness is. A closure written inside is its own function: subscribed to,
   its reads are live unless it has a `once` of its own.
-- A function whose body is `once { … }` makes no live read, so a `$sub` to it is answered once.
+- (2026-12-06) A function whose body is `once { … }` makes no live read, and can't be subscribed
+  to: a `$sub` or `$sub.` to it is unhandled. So is one to a function that reads nothing
+  subscribable (`subscribability-2026-11-23.md`, rule 1), once that can be decided.
+- (2026-12-05) `once { … }` stands only as a function's body, after `->`: `once` elsewhere takes
+  parens. `once(expr)` is the expression itself, marked, so every pass reads it as written; a
+  statement whose value it is runs outside the subscription being answered, and so does a
+  `-> once` function's whole body, the subscription put back after (an early return included).
 
 A bind inside the body is no escape: its right side is a read written in the body. And a read
 can't be moved out of the body when its address is made there.
@@ -221,8 +226,9 @@ its own.
 
 ## Open
 
-- **A function that cannot change.** One that reads nothing live could refuse `$sub`, found by
-  the compiler. Later.
+- **A function that cannot change.** One that reads nothing subscribable refuses `$sub`, as a
+  `-> once` function does; deciding it needs the compiler to find such functions through their
+  calls. Later.
 - **Where a typed file's views run.** opre's File holds text; a view is compiled into the
   program that names the type.
 - **A subscription a program ends itself.** `$unsub` is sent by the runtime here. Whether `sub`

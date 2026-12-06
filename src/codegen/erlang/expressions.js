@@ -287,7 +287,15 @@ function erlEachCall(ctx, fnExpr, to, args) {
   return shape?.pos === 1 && shape.named.length === 0 ? `hd(${send}_re(${to}, [${args}]))` : `bv_object_one(${send}(${to}, [${args}]))`;
 }
 
+// `once(expr)` (onceRead): its reads go out as plain reads, whoever asked. It runs outside
+// any subscription the function answers (bv_outside_ans_), which is put back after.
+const ONCE_WRAPPING = new Set();
+
 function genExpr(ctx, expr, typeEnv, sCtx) {
+  if (expr?.onceRead && !ONCE_WRAPPING.has(expr)) {
+    ONCE_WRAPPING.add(expr);
+    try { return `bv_outside_ans_(fun() -> ${genExpr(ctx, expr, typeEnv, sCtx)} end)`; } finally { ONCE_WRAPPING.delete(expr); }
+  }
   const saved = ctx.sendFrom;
   if (hasSendScope(expr)) ctx.sendFrom = sendFromOf(expr);
   try { return scopedCall(ctx, expr, genExprBody(ctx, expr, typeEnv, sCtx)); } finally { ctx.sendFrom = saved; }

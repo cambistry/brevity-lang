@@ -19,7 +19,7 @@ import { _opre_quote as quoteToken } from '../opre_tokens.js';
 import { isOwnCallStatement } from '../../ast.js';
 import { resolveSuperclassChain, withInheritedState } from '../../subclass.js';
 import { lowerChains } from '../../chains.js';
-import { outerNamesFor, readableNames, propNames } from '../../outer_reads.js';
+import { outerNamesFor, readableNames, unsubscribableNames } from '../../outer_reads.js';
 import { withCellReady } from '../../init_order.js';
 import { isLiteralDefault, orderParamsForDefaults } from '../../param_defaults.js';
 import { RUNTIME_CALLBACKS, RUNTIME_IMPORT, erlVarName, erlString, erlJson, erlStateKey, erlOp, erlExKey } from './preambles.js';
@@ -452,14 +452,15 @@ function readEntries(actor) {
   }));
 }
 
-const propTokens = (actor) => propNames(actor).map(n => wireLabel('@' + n));
+const unsubscribableTokens = (actor) => unsubscribableNames(actor).map(n => wireLabel('@' + n));
 
 // `$get` to one of an actor's names. A public cell answers anyone, through its
 // own reader; any other name answers only from inside, or from a class declared
-// in this actor (its outer reads, bv_outer_get_). A prop's `$sub` is unhandled.
+// in this actor (its outer reads, bv_outer_get_). A `$sub` or `$sub.` to a prop or a `-> once`
+// function is unhandled.
 function genGetClauses(ctx, fnName, actor) {
   const inside = ['__self', '__test', '__parent', '__bv_internal', '__child'].map(f => `From =:= <<"${f}">>`).join('; ');
-  const clauses = propTokens(actor).map(t => `${fnName}({SubOp_, ${erlString(t)}}, _Message, _Payload, _Id, _From) when SubOp_ =:= <<"$sub">>; SubOp_ =:= <<"$sub.">> ->\n    {error, SubOp_}`);
+  const clauses = unsubscribableTokens(actor).map(t => `${fnName}({SubOp_, ${erlString(t)}}, _Message, _Payload, _Id, _From) when SubOp_ =:= <<"$sub">>; SubOp_ =:= <<"$sub.">> ->\n    {error, SubOp_}`);
   // A hole of live text answers with its value now, as its op does.
   for (const t of (actor.functions || []).filter(f => f.liveText && typeof f.name === 'string').map(f => wireLabel(f.name))) {
     clauses.push(`${fnName}({<<"$get">>, ${erlString(t)}}, Message, Payload, Id, From) ->\n    ${fnName}(${erlString(t)}, Message, Payload, Id, From)`);
@@ -973,7 +974,7 @@ function genPublicFnInner(ctx, fn, { skipTypeCheck = false, hasOverloads = false
     // For overloaded functions: hoist bv_object_pack before the condition,
     // remove it from param lines, and add arity check to condition
     const bodyLines = lines.filter(l => !/bv_object_(args|pack|shaped)\(Payload/.test(l));
-    const bodyBlock = bodyLines.length > 0 ? bodyLines.join('\n') + '\n' + replyBlock : replyBlock;
+    const bodyBlock = onceBody(fn, bodyLines.length > 0 ? bodyLines.join('\n') + '\n' + replyBlock : replyBlock, I);
     const hasPositional = params.some(p => p.positional && !p.rest);
     const hasRest = params.some(p => p.rest);
     const named = params.some(p => p.positional === false && !p.rest);
@@ -995,10 +996,19 @@ function genPublicFnInner(ctx, fn, { skipTypeCheck = false, hasOverloads = false
     innerBody = `${I}try\n${innerBody}\n${I}catch\n${I}    throw:{'__brevity_op_return__', Re_, Ty_} -> {ok, Re_, Ty_}\n${I}end`;
   }
 
+  innerBody = onceBody(fn, innerBody, I);
+
   if (typeCheck) {
     return `${I}case ${typeCheck} of\n${I}    true ->\n${innerBody.split('\n').map(l => '        ' + l).join('\n')};\n${I}    false ->\n${I}        nomatch\n${I}end`;
   }
   return innerBody;
+}
+
+// A function declared `-> once { … }` answers no subscription: its body runs outside the one
+// its call was evaluated for, so its reads go out plain, and that one is put back after.
+function onceBody(fn, body, I) {
+  if (!fn.once) return body;
+  return `${I}Once_saved_ = erase(bv_ans_),\n${I}try\n${body}\n${I}after bv_restore_(bv_ans_, Once_saved_)\n${I}end`;
 }
 
 function genCamInit(ctx, actor) {

@@ -324,8 +324,17 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
   // Each statement is sent from its own scope (src/codegen/send_scopes.js).
   const savedSendFrom = ctx.sendFrom;
   const savedBindName = ctx.bindName;
+  // A statement whose value is `once(…)` (onceRead) runs outside any subscription the function
+  // answers: its reads, its own calls' included, go out plain. The next statement puts it back.
+  let onceRestore = null;
   for (let i = 0; i < body.length; i++) {
     const s = body[i];
+    if (onceRestore) { lines.push(onceRestore); onceRestore = null; }
+    if ((s.type === 'Assign' || s.type === 'TypedAssign') ? s.value?.onceRead : s.type === 'ExprStatement' && s.expr?.onceRead) {
+      const n = ctx.sendCounter++;
+      lines.push(`${I}Once_saved_${n}_ = erase(bv_ans_),`);
+      onceRestore = `${I}bv_restore_(bv_ans_, Once_saved_${n}_),`;
+    }
     if (hasSendScope(s)) ctx.sendFrom = sendFromOf(s);
     // What a call's reply is bound to, named as a short or long reply fails (erlOneOf).
     ctx.bindName = (s.type === 'Assign' || s.type === 'TypedAssign') && typeof s.name === 'string' ? s.name : null;
@@ -856,6 +865,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
     }
 
   }
+  if (onceRestore) lines.push(onceRestore);
 
   ctx._lambdaStartIdx = savedLambdaStartIdx;
   ctx.sendFrom = savedSendFrom;

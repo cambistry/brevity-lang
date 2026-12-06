@@ -222,7 +222,7 @@ import {
 } from './handlers.js';
 import { PUBLIC_CLASS_SUFFIX, resolveSuperclassChain, withInheritedState } from '../../subclass.js';
 import { lowerChains } from '../../chains.js';
-import { fileOuterNames, hasOuterReads, readableNames, propNames } from '../../outer_reads.js';
+import { fileOuterNames, hasOuterReads, readableNames, unsubscribableNames } from '../../outer_reads.js';
 import { withDeferredRuns } from '../../init_order.js';
 import { publicLabel, FILE_CLASS, replyTy } from '../../singleton_classes.js';
 import { genRustLocals, markExpectedTypes, genRustBlockBind, blockBindRun, rustHoleSubscribe } from './statements.js';
@@ -1126,10 +1126,11 @@ ${bodyLines}
         }
         // \`$sub\` to a target: stash the sub in cell_subs, keyed by the
         // target's wire name (\`a\`, \`~a\`, \`#a\`), and recurse with the target as
-        // the op, so its own arm produces the initial re. A prop isn't an address.
+        // the op, so its own arm produces the initial re. A prop isn't an address, and a
+        // function declared \`-> once\` answers no subscription.
         // \`$sub.\` is \`$sub\` with nothing back now: evaluated for what it reads, its value unsent.
         let sub_quiet = op_name.starts_with("$sub. ");
-        if let Some(target) = op_name.strip_prefix("$sub ").or_else(|| op_name.strip_prefix("$sub. "))${propNames(actor).length ? `.filter(|t| !${JSON.stringify(propNames(actor).map(n => wireLabel('@' + n)))}.contains(t))` : ''} {
+        if let Some(target) = op_name.strip_prefix("$sub ").or_else(|| op_name.strip_prefix("$sub. "))${unsubscribableNames(actor).length ? `.filter(|t| !${JSON.stringify(unsubscribableNames(actor).map(n => wireLabel('@' + n)))}.contains(t))` : ''} {
             let sub_args = match message.get("op") {
                 Some(Value::Array(arr)) if arr.len() > 1 => bv_named_only(&arr[0]).unwrap_or_else(|| arr[0].clone()),
                 _ => Value::Null,

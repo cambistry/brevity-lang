@@ -14,7 +14,7 @@ import { isDynamicTy } from '../ty_tags.js';
 import { typeText, dependencyAliases, leadsWithList, envTypeOf, orAny } from '../enc_names.js';
 import { wireLabel, addressToken, selfAddress, intrinsicArm } from '../wire_labels.js';
 import { _opre_quote as quoteToken } from '../opre_tokens.js';
-import { fileOuterNames, hasOuterReads, outerNamesFor } from '../../outer_reads.js';
+import { fileOuterNames, hasOuterReads, outerNamesFor, unsubscribableNames } from '../../outer_reads.js';
 import { publicLabel } from '../../singleton_classes.js';
 import { classSites } from '../class_sites.js';
 import { shake, jsStarts, jsIsComment } from '../shake.js';
@@ -93,7 +93,11 @@ function createContext() {
   };
 }
 
-function genPublicFn(ctx, { name, params, body: rawBody, actorDef }, stateVarEnv = null, remotes = null) {
+// A function declared `-> once { … }` answers no subscription: its reads are plain
+// (notes/reactive-reads-2026-12-04.md).
+const ONCE_ANS = '\n        const _bv_ans = null;';
+
+function genPublicFn(ctx, { name, params, body: rawBody, actorDef, once }, stateVarEnv = null, remotes = null) {
   // Skip actorDef constructor clauses — dispatched via actor construction, not message dispatch
   if (actorDef) return null;
   // Skip empty Function() initializers — they produce no dispatch arm
@@ -259,11 +263,11 @@ function genPublicFn(ctx, { name, params, body: rawBody, actorDef }, stateVarEnv
     const arg = params.length > 0 ? '_s' : 'BvObject.pack(payload)';
     // A silent function sends no reply, early exit or not.
     if (rawBody.some(s => s.type === 'SilentTerminator')) {
-      return { condition, block: `${destructure}\n        await this.#${jsName}Fn(${arg}${ctx.inBlock ? ', _ctx' : ', null'}, _reqFrom, _bv_ans);\n        _handled = true;` };
+      return { condition, block: `${once ? ONCE_ANS : ''}${destructure}\n        await this.#${jsName}Fn(${arg}${ctx.inBlock ? ', _ctx' : ', null'}, _reqFrom, _bv_ans);\n        _handled = true;` };
     }
-    return { condition, block: `${destructure}\n        const _fnResult = await this.#${jsName}Fn(${arg}${ctx.inBlock ? ', _ctx' : ', null'}, _reqFrom, _bv_ans);\n        re = BvObject.splat(_fnResult);${delegatedTyLine(ctx, rawBody, tyLine, typeEnv)}\n        _handled = true;` };
+    return { condition, block: `${once ? ONCE_ANS : ''}${destructure}\n        const _fnResult = await this.#${jsName}Fn(${arg}${ctx.inBlock ? ', _ctx' : ', null'}, _reqFrom, _bv_ans);\n        re = BvObject.splat(_fnResult);${delegatedTyLine(ctx, rawBody, tyLine, typeEnv)}\n        _handled = true;` };
   }
-  return { condition, block: `${destructure}${locals}${reLine}${tyLine}${notifyBlock}\n        _handled = true;` };
+  return { condition, block: `${once ? ONCE_ANS : ''}${destructure}${locals}${reLine}${tyLine}${notifyBlock}\n        _handled = true;` };
 }
 
 // A delegated body can return from several paths, and only one tag is computed
@@ -286,7 +290,7 @@ function delegatedTyLine(ctx, rawBody, tyLine, typeEnv) {
   return `\n        _ty_re = _fnResult.selfReturn ? undefined : _fnResult.forwarded ? _fnResult.pathTag ?? undefined : _fnResult.pathTag !== undefined ? _fnResult.pathTag ?? undefined : ${other ?? 'undefined'};`;
 }
 
-function genFnMethod(ctx, { name, params, body: rawBody }, stateVarEnv = null) {
+function genFnMethod(ctx, { name, params, body: rawBody, once }, stateVarEnv = null) {
   const reply = rawBody.find(s => s.type === 'Reply');
   let implicitReturn = !reply ? rawBody.filter(s => s.type === 'ImplicitReturn').pop() : null;
   let body = rawBody;
@@ -327,7 +331,7 @@ function genFnMethod(ctx, { name, params, body: rawBody }, stateVarEnv = null) {
   // In an actor that runs in a context, the call's goes along (blockExtension).
   // Evaluated for a subscription (\`_bv_ans\`), its reads are the subscription's, as the
   // dispatch chain's are.
-  return `  async #${jsName}Fn(_s, _ctx = null, _reqFrom = null, _bv_ans = null) {${destructure}${answeringReads(locals)}
+  return `  async #${jsName}Fn(_s, _ctx = null, _reqFrom = null, _bv_ans = null) {${once ? '\n        _bv_ans = null;' : ''}${destructure}${answeringReads(locals)}
     let re;${reLine}
     return ${reply?.fields?.[0]?.selfReturn ? genPackedReturn(ctx, reply.fields, typeEnv) : reply?.fields?.some(f => f.localObject) ? `Object.assign(BvObject.pack(re), { forwarded: true${reply.forwardFields ? `, pathTag: ${genTyBody(ctx, reply.forwardFields, typeEnv)}` : ''} })` : 'BvObject.pack(re)'};
   }`;
@@ -1223,8 +1227,8 @@ function genClass(ctx, actor, exportKw, remotes = null) {
     .map(n => `${JSON.stringify(wireLabel(n))}: { read: () => this.#${stateKey(n)}, tag: () => ${tagOf(n)}, open: ${isPublicCell(n)} }`).join(', ');
   // Its holes of live text: \`$get\` to one answers its value now, as its op does.
   const holeOps = mergedActor.functions.filter(f => f.liveText && typeof f.name === 'string').map(f => wireLabel(f.name));
-  // Published params: props, which `$sub` doesn't apply to.
-  const propNames = [...new Set([...(actor.initParams || []), ...(mergedActor.initParams || [])].filter(p => p.accessor).map(p => p.accessor.replace(/^@/, '')))];
+  // Props and `-> once` functions, which `$sub` doesn't apply to (unsubscribableNames).
+  const unsubscribable = [...new Set([...unsubscribableNames(actor), ...unsubscribableNames(mergedActor)])];
 
   // #_cellSubs: subscription lists keyed by target label (`@a`), filled by the
   // dispatcher's subscribe prologue and walked by set@X to replay new values.
@@ -2054,7 +2058,7 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
     // A class of ours extended from another file, or a layer built for one there.
     if (this.#_classHandshake(message, opName, _target, from, _replyTo)) return;` : ''}
     // \`$sub.\` is \`$sub\` with nothing back now: its first reply is the first change.
-    if ((opName === '$sub' || opName === '$sub.') && _target !== null${propNames.length ? ` && !${JSON.stringify(propNames.map(n => wireLabel("@" + n)))}.includes(_target)` : ''}) {
+    if ((opName === '$sub' || opName === '$sub.') && _target !== null${unsubscribable.length ? ` && !${JSON.stringify(unsubscribable.map(n => wireLabel("@" + n)))}.includes(_target)` : ''}) {
       // A protected or private name (\`~a\`, \`#a\`) is subscribed to only from inside:
       // from outside it isn't there, and nothing is registered.
       if (/^[~#]/.test(_target) && !(from === '__self' || from === '__test' || from === '__parent' || from === '__child' || from === '__inner')) {

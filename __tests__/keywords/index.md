@@ -15,6 +15,19 @@ before generating keyword examples.
 - `as` clause: typed actor projection.
 - `size`: size queries.
 - `subscribe`: subscription behavior; `sub...` (`subscribe_quiet`): the first reply is the first change.
+- reactive reads: while a function answers a `$sub`, each read it makes goes out as a `$sub`
+  (`reactive_reads.test.js`).
+- `once`: `once(expr)` and a function declared `-> once { … }` read as they are, whoever asked:
+  a cell read only there isn't followed, and a read goes out plain. A `$sub` or `$sub.` to a
+  `-> once` function is unhandled (`once.test.js`).
+
+```brevity
+@scaled = { total * once(rate) }          \ follows total; takes rate as it is
+@fixed = (k Integer) -> once {            \ a $sub to it is unhandled
+  v Integer = Svc.s.add(k, by: rate)
+  return v
+}
+```
 
 ## LLM Rules
 

@@ -14,7 +14,7 @@ export function rustOpKey(name) {
   return arm ? `${arm.op} ${arm.target}` : wireLabel(name);
 }
 import { _opre_quote as quoteToken } from '../opre_tokens.js';
-import { outerNamesFor, propNames } from '../../outer_reads.js';
+import { outerNamesFor, unsubscribableNames } from '../../outer_reads.js';
 import { withDeferredRuns } from '../../init_order.js';
 import { orderParamsForDefaults } from '../../param_defaults.js';
 import {
@@ -80,7 +80,7 @@ function genRustPublicFn(...args) {
   return withPrecomputeScope(() => genRustPublicFnCode(...args));
 }
 
-function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverload }, fns, { hasOverloads = false } = {}) {
+function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverload, once }, fns, { hasOverloads = false } = {}) {
   // Skip actorDef constructor clauses — dispatched via actor construction
   if (actorDef) return null;
   // Skip empty Function() initializers — no dispatch arm
@@ -168,6 +168,11 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
   }
 
   const lines = [];
+  // A function declared `-> once { … }` answers no subscription: its arm runs outside the one
+  // its call was evaluated for, so its reads go out plain, and that one is put back as it ends
+  // or returns early (notes/reactive-reads-2026-12-04.md).
+  const onceRestore = once ? 'self.bv_ans = once_saved_fn; ' : '';
+  if (once) lines.push('                let once_saved_fn = self.bv_ans.take();');
 
   // subscribe registration is handled by the generic prologue in handle_op
   // (see genSubscribePrologue). No per-fn registration code here.
@@ -184,7 +189,7 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
     const reBody = genRustReBody(fields, te, refNamesForRet);
     const tyBody = genRustTyBody(fields, te, refNamesForRet);
     const tyPart = tyBody ? `Some(${tyBody})` : 'None';
-    return `(Some(${reBody}), ${tyPart}, true)`;
+    return once ? `{ ${onceRestore}(Some(${reBody}), ${tyPart}, true) }` : `(Some(${reBody}), ${tyPart}, true)`;
   };
   // Conditional-return guards: ImplicitReturn(IfExpr) with block bodies
   // containing Return nodes. A *leading* guard (body[0] is one) needs to run
@@ -199,7 +204,7 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
   let trailingGuards = guards;
   function makeReturnLines(returnFields, branchIndent, branchEnv = typeEnv) {
     // An early exit from a silent handler sends no reply.
-    if (hasSilent) return `${branchIndent}return (None, None, true);`;
+    if (hasSilent) return `${branchIndent}${onceRestore}return (None, None, true);`;
     const reBody = genRustReBody(returnFields, branchEnv, refNames);
     const tyBody = genRustTyBody(returnFields, branchEnv, refNames);
     const out = [];
@@ -208,7 +213,7 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
     // A reply carries its tags: where its types aren't known, its values' as made.
     else if (returnFields.length && !returnFields[0].selfReturn) out.push(`${branchIndent}ty_re = bv_values_ty(re.as_ref().unwrap(), ${returnFields.some(f => !f.positional && !f.spread)});`);
     out.push(`${branchIndent}handled = true;`);
-    out.push(`${branchIndent}return (re, ty_re, handled);`);
+    out.push(`${branchIndent}${onceRestore}return (re, ty_re, handled);`);
     return out.join('\n');
   }
   const genGuardBlock = (ifExpr, blockIndent) => rustGuardBlock(ifExpr, blockIndent, typeEnv, makeReturnLines, hasSilent ? null : publicRetExpr);
@@ -396,6 +401,7 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
   if (name && name.startsWith('set@')) {
     lines.push(...rustCellNotifyLines(name.slice("set@".length), params[0]?.typeEnc));
   }
+  if (once) lines.push(`                ${onceRestore.trim()}`);
   lines.push('                handled = true;');
   G.ctx.ssaScope = savedSsaScope;
   G.ctx.ssaCounts = savedSsaCounts;
@@ -1087,10 +1093,11 @@ ${m[2]}
         }
         // \`$sub\` to a target: stash the sub in _cell_subs_<target>
         // (prefixed by child name, keyed by the target's wire name), and
-        // recurse with the target as the op. A prop isn't an address. \`$sub.\`
-        // is \`$sub\` with nothing back now: evaluated for what it reads, its value unsent.
+        // recurse with the target as the op. A prop isn't an address, and a function declared
+        // \`-> once\` answers no subscription. \`$sub.\` is \`$sub\` with nothing back now:
+        // evaluated for what it reads, its value unsent.
         let sub_quiet = op.starts_with("$sub. ");
-        if let Some(target) = op.strip_prefix("$sub ").or_else(|| op.strip_prefix("$sub. "))${propNames(actor).length ? `.filter(|t| !${JSON.stringify(propNames(actor).map(n => wireLabel('@' + n)))}.contains(t))` : ''} {
+        if let Some(target) = op.strip_prefix("$sub ").or_else(|| op.strip_prefix("$sub. "))${unsubscribableNames(actor).length ? `.filter(|t| !${JSON.stringify(unsubscribableNames(actor).map(n => wireLabel('@' + n)))}.contains(t))` : ''} {
             let sub_args = payload.clone();
             let sub_ty = Value::Null;
             // A protected or private name is subscribed to only from inside.

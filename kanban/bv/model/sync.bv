@@ -166,13 +166,13 @@ run! = (kind Text) -> {
     next *Text = kind
     repeat while next != "" {
       wanted <- ""
-      once!(next)
+      step!(next)
       next <- wanted
     }
     running <- false
   }
 }
-once! = (kind Text) -> {
+step! = (kind Text) -> {
   inside Integer = code!(["rev-parse", "--is-inside-work-tree"])
   if inside == 0 {
     if kind == "sync" { sync! } else { poll! }

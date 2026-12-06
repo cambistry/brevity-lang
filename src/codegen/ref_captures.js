@@ -6,6 +6,9 @@
 // Given its actor's functions, they include those of each function of the actor
 // it calls, transitively (notes/subscribability-2026-11-23.md, rule 1): a call is
 // a read of what it calls. A param or local of the called name is its own.
+//
+// What's written in `once(…)` (onceRead), and the whole of a function declared `-> once { … }`, is
+// read as it is, not followed (notes/reactive-reads-2026-12-04.md).
 export function capturedRefs(fn, fns = []) {
   const byName = new Map(fns.filter(f => f.name).map(f => [f.name, f]));
   const out = new Set();
@@ -30,9 +33,11 @@ function ownReads(fn) {
   const reads = new Set();
   const names = new Set();
   const own = new Set((fn.params || []).map(p => p.name).filter(Boolean));
+  if (fn.once) return { reads: [], names: [] };
   const walk = (node) => {
     if (!node || typeof node !== 'object') return;
     if (Array.isArray(node)) { node.forEach(walk); return; }
+    if (node.onceRead) return;
     if (node.type === 'RefRead' && node.name) reads.add(node.name);
     if (node.type === 'Identifier' && node.name) names.add(node.name);
     if (node.type === 'RefDecl' && node.name) own.add(node.name);

@@ -2346,6 +2346,14 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       if (peek().type === 'LBRACE') {
         return finishBracedBody();
       }
+      // \`-> once { ... }\`: the body's reads go out as plain reads, whoever asked, and a \`$sub\`
+      // or \`$sub.\` to it is unhandled (notes/reactive-reads-2026-12-04.md).
+      if (peek().type === 'KEYWORD' && peek().value === 'once' && tokens[pos + 1]?.type === 'LBRACE') {
+        take(); // once
+        const fn = finishBracedBody();
+        fn.once = true;
+        return fn;
+      }
       // Set/Update statement body: `(x) -> name <- expr .` (silent set).
       // Mirrors Path 2b of the PIPE-form below.
       if (peek().type === 'IDENT' && (tokens[pos + 1]?.type === 'SET' || tokens[pos + 1]?.type === 'UPDATE') && isRef(tokens[pos].value)) {
@@ -2976,6 +2984,19 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   function parsePrimary() {
     // The value a `|>` pipes in, where splicePipedValue put it.
     if (peek().type === 'PIPED_VALUE') return take().value;
+    // `once(expr)`: the reads written in it go out as plain reads, whoever asked
+    // (notes/reactive-reads-2026-12-04.md). It is the expression, marked `onceRead`, so every
+    // pass reads it as it is written. `once { … }` is a function's body (`-> once { … }`).
+    if (peek().type === 'KEYWORD' && peek().value === 'once') {
+      take(); // once
+      if (peek().type !== 'LPAREN') throw new Error(`'once' takes what it reads in parens, 'once(x)', or is a function's body, '-> once { … }'; got ${shownToken(peek())}`);
+      take(); // (
+      skipNewlines();
+      const expr = parseExpr();
+      skipNewlines();
+      expect('RPAREN');
+      return Object.assign(expr, { onceRead: true });
+    }
     // `...v`: v's stored fields, read as they are (src/spread_reads.js). A call's args and a
     // reply's fields take their own `...` before an expression is parsed.
     if (peek().type === 'ELLIPSIS') {
@@ -5164,7 +5185,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     const parenHeader = tokens[pos - 1]?.type === 'RPAREN';
     const header = params.length || parenHeader ? parseHeaderReturn() : null;
     skipNewlines();
-    arrowBeforeBrace(parenHeader || !!header);
+    const once = arrowBeforeBrace(parenHeader || !!header);
     if (peek().type === '-->') {
       return withHeaderReturn(AST.functionDecl('@' + op, params, linealMemberBody('@' + op), { overloadMode }), header);
     }
@@ -5174,7 +5195,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       const body = parseBody('RBRACE');
       skipNewlines();
       expect('RBRACE');
-      return withHeaderReturn(AST.functionDecl('@' + op, params, body, { overloadMode }), header);
+      return onceBody(withHeaderReturn(AST.functionDecl('@' + op, params, body, { overloadMode }), header), once);
     }
 
     const body = parseBody();
@@ -5470,10 +5491,16 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
 
   // A token where a body's arrow belongs, as an error shows it: a brace as written.
   const shownBody = (t) => (t?.type === 'LBRACE' ? "'{'" : shownToken(t));
+  // True for `-> once {`: the body's reads go out plain, whoever asked (onceBody).
   function arrowBeforeBrace(params) {
-    if (peek().type === '->' && tokens[pos + 1]?.type === 'LBRACE') { take(); return; }
+    if (peek().type === '->' && tokens[pos + 1]?.type === 'LBRACE') { take(); return false; }
+    if (peek().type === '->' && tokens[pos + 1]?.type === 'KEYWORD' && tokens[pos + 1].value === 'once' && tokens[pos + 2]?.type === 'LBRACE') { take(); take(); return true; }
     if (params && peek().type === 'LBRACE') throw new Error(`Expected '->' or '-->' after the params, got '{'`);
+    return false;
   }
+  // A function declared `-> once { … }`: its reads go out as plain reads, and a `$sub` or
+  // `$sub.` to it is unhandled (notes/reactive-reads-2026-12-04.md).
+  const onceBody = (decl, once) => (once ? Object.assign(decl, { once: true }) : decl);
 
   // `actor { … }` or `actor -> statement` at token index `i`: an actor literal
   // (define and instantiate). `actor` is a keyword only there.
@@ -5968,7 +5995,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         const parenHeader = tokens[pos - 1]?.type === 'RPAREN';
         const header = hashBareBody ? null : parseHeaderReturn();
         skipNewlines();
-        arrowBeforeBrace(parenHeader || !!header);
+        const once = arrowBeforeBrace(parenHeader || !!header);
         let body;
         if (hashBareBody) {
           body = hashBareBody;
@@ -5985,7 +6012,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         readonlyParamScopes.pop();
         refVarScopes.pop();
         localScopes.pop();
-        functions.push(withHeaderReturn(AST.functionDecl(op, params, body), header));
+        functions.push(onceBody(withHeaderReturn(AST.functionDecl(op, params, body), header), once));
 
       } else if (peek().type === 'IDENT' && tokens[pos + 1]?.type === 'DOT' && tokens[pos + 2]?.type === 'IDENT' &&
                  (tokens[pos + 3]?.type === 'BANG' || tokens[pos + 3]?.type === 'LPAREN' || tokens[pos + 3]?.type === 'ELLIPSIS' ||
@@ -6157,7 +6184,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           const parenHeader = tokens[pos - 1]?.type === 'RPAREN';
           const header = bareFormBody ? null : parseHeaderReturn();
           skipNewlines();
-          arrowBeforeBrace(parenHeader || !!header);
+          const once = arrowBeforeBrace(parenHeader || !!header);
           let body;
           if (bareFormBody) {
             body = bareFormBody;
@@ -6174,7 +6201,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           readonlyParamScopes.pop();
           refVarScopes.pop();
           localScopes.pop();
-          functions.push(withHeaderReturn(AST.functionDecl(op, params, body, { overloadMode: _identOverloadMode }), header));
+          functions.push(onceBody(withHeaderReturn(AST.functionDecl(op, params, body, { overloadMode: _identOverloadMode }), header), once));
 
         // A name with no `=` declares nothing: it is a value, the block's own.
         } else {

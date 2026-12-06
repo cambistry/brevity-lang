@@ -57,6 +57,14 @@ export function propNames(actor) {
   return (actor.initParams || []).filter(p => p.accessor).map(p => p.accessor.replace(/^@/, ''));
 }
 
+// The names `$sub` and `$sub.` answer unhandled, by source name: an actor's props, and its
+// functions declared `-> once { … }`, whose reads are never followed
+// (notes/reactive-reads-2026-12-04.md).
+export function unsubscribableNames(actor) {
+  const once = (actor.functions || []).filter(f => f.once && typeof f.name === 'string' && f.name.startsWith('@')).map(f => f.name.slice(1));
+  return [...new Set([...propNames(actor), ...once])];
+}
+
 // The classes a class is declared in, innermost first, ending with the file (null).
 export function enclosingChain(program, actor) {
   const classes = new Map(program.actors.filter(a => a.name).map(a => [a.name, a]));
