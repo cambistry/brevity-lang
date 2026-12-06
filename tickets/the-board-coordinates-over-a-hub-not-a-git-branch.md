@@ -108,6 +108,12 @@ Decentralized multi-station state coordination against real cryptographic securi
   deliberate act (its own key and command), `claim.mjs next` still skipping held tickets; an
   idle attempt lapses, as a claim does; a card collapses its secondary attempts to a count. The
   git board can have attempts first: `a-ticket-takes-several-attempts`.
+- **The ticket forks per attempt** (the user, 2026-12-06): the base (problem, Want, decisions
+  about the problem) is shared, signed by its filer or the maintainer; each attempt's annotations
+  (Blocked, its questions and answers, scope as built, its pull request) are its own document,
+  signed by its attempter. An answer about the problem goes up to the base (an attempt proposes,
+  the filer or maintainer takes it); acceptance merges the winner's notes into the base as the
+  record; superseded attempts keep theirs, read-only.
 - **Two tiers, from how GitHub takes code.** Pushing to the repo needs write access; anyone may
   fork a public repo and open a pull request from it with none. So: *contributors* (the
   participants file) file, claim, and ready on their fork, `review.mjs` pushing there and the
