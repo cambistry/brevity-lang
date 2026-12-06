@@ -1,5 +1,6 @@
 ---
 created: 2026-12-05
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/investigate-what-a-bind-or-destructure-evaluates-to
 ---
 # Investigate: what a bind or destructure evaluates to
 
