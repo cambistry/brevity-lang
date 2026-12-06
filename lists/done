@@ -581,3 +581,17 @@ over-gives-its-function-the-element-s-index
 prefix-bang-negates
 reference-to-a-foreign-function-svc-fn-not-svc-fn
 implement-return-unhandled-bv-equivalent-of-a-guard
+an-object-s-names-are-sorted-and-unique
+an-object-is-unpacked-by-its-shape-or-ty
+an-op-with-args-and-no-ty-is-refused
+object-put-and-get-take-a-computed-key
+unsub-ends-a-subscription
+a-read-made-answering-a-sub-goes-out-as-a-sub
+a-read-on-a-class-instance-made-answering-a-sub-goes-out-as-a-sub
+a-subscribed-function-follows-the-cells-of-the-functions-it-calls
+a-write-in-a-branch-or-loop-re-answers-the-functions-that-read-the-cell
+for-reactive-text-interpolation-beyond-element-content
+live-text-string-literals
+live-text-as-a-value
+a-published-derived-text-cell
+a-function-s-text-ref-param-takes-live-text
