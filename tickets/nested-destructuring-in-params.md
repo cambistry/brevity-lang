@@ -60,6 +60,9 @@ type_value_reads.js; arity: validate.js). Rust reads an Object param (a Value) a
 destructure (statements.js). `__tests__/destructure/type_patterns.test.js`: all green on js, erlang,
 rust except the `count` step (the actor's keys).
 
-Next: build or refuse the actor's keys per the answer; the full js project, `npm run test`; note the
+Next: a pattern in a type's `as` clause (`as Text = (Label(t)) -> "<#{t}>"`) isn't lowered yet:
+`'t' is not defined` (the walk reaches the namespace's functions, not its `as` clauses); fix it,
+with a test of `a-param-destructures-a-type-s-fields-by-spread`'s two forms. Build or refuse the
+actor's keys per the answer; the full js project, `npm run test`; note the
 decisions in `notes/` (the note is still the user's untracked file in the main checkout).
 
