@@ -1,5 +1,6 @@
 ---
 created: 2026-12-06
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/an-object-built-in-a-reply-goes-out-unencoded
 ---
 # An Object built in a reply goes out unencoded
 
