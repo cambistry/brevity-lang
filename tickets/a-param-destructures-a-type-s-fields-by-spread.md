@@ -23,16 +23,17 @@ destructure there needs the `...`, since a destructure reads the fields anyway.
 
 ## Blocked
 
-Waits on the user, and on tickets not yet done:
+Waits on two tickets (the user, 2026-12-05: "Perhaps. Dependencies?"):
 
-1. **The tickets before it.** `nested-destructuring-in-params` (To Do) and
-   `a-function-takes-its-params-from-part-of-an-input-object` (Plan) settle how a param
-   destructures at all; `a-type-value-destructures-only-by-spread` (WIP, pro3) settles the body
-   form this mirrors. Should this wait for all three, or go ahead on the body form alone?
-2. **The spelling** of a destructured param: the inner parens, `((...t))`, as above? Leaning yes:
-   a param list inside the param list reads as "this one param, taken apart".
-3. **Whether a many-field destructure needs `...`** there: `((a, b))` or `((...a, b))`. Leaning
-   `((a, b))`: the inner parens already say "destructure", and `...` there would read as a rest.
-   For one field, `((...t))` keeps the `...`, since `((t))` would bind the value whole.
+- `a-type-value-destructures-only-by-spread` (Review): the body form this mirrors. Its decision
+  (a type doesn't destructure without `...`; parens are transparent) means a type's fields in a
+  param take the spread too: `((a, b))` on a `Point` would contradict it.
+- `nested-destructuring-in-params` (To Do): how a param destructures at all
+  (`((x, y) Point)`, `((x, y) = point Point)`). The spelling here follows from it, so it isn't
+  settled here.
 
-Nothing done yet: no branch.
+Not a dependency: `a-function-takes-its-params-from-part-of-an-input-object` (Plan), the wider
+question of partial args and call-site spread.
+
+When both have landed: take the param-destructure form from the second, add the `...` case for
+a type's fields, as the first does in a body. Nothing done yet: no branch.
