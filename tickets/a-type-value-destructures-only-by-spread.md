@@ -57,5 +57,10 @@ for one name). The name's type comes from the type's declaration.
   compile error when its positional values aren't all accounted for.
 - An Object whose shape is known only when it runs: the same check, at run time, on each
   target (js, Erlang, Rust).
-- A bind of an Object literal with names (`x = (a: 1, b: 2)`) is a bind of that Object, as
-  before: named slots are forgiving, and such a literal isn't the sole read.
+- Named values are forgiving everywhere: `x = Object(1, k: 2)` and `x = ...m` (one positional
+  field, named ones) take the positional.
+- A one-name bind of a literal Object in parens or bare (`x = (1, 2)`, `s = a, b`,
+  `x = (a: 1)`) binds the Object, as before: whether `(…)` must mean `Object(…)` here is
+  `object-and-parens-are-one-expression-on-a-bind`.
+- A scalar or List has no fields to spread (`...n` is a compile error). A File's text is
+  `raw = ...f`; the compiler's own File and update lowerings read by spread.
