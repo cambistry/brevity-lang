@@ -123,21 +123,21 @@ describe('what needs no rerun', () => {
   });
 });
 
-// One station lands at a time: land.mjs takes the landing lease (.kanban/landing, on the kanban
-// branch) before it rebases and tests, and gives it back after. A station that finds another's
-// lease waits for it; a lease past its time has lapsed and is taken.
-describe('the landing lease', () => {
+// One station lands at a time: land.mjs claims the ticket to land it (.kanban/claims/<slug>,
+// `work: land`, on the kanban branch) before it rebases and tests. A landing claim on any
+// Accepted ticket holds the one landing slot: another station's lands nothing. One quiet 30
+// minutes is taken over. The landing's note (claim.mjs landed) removes the claim.
+describe('the landing slot', () => {
   let otherBoard;
-  const lease = (station, until) => `station: ${station}\nticket: x\nsince: 2026-12-01T00:00:00.000Z\nuntil: ${until}\n`;
-  const originLease = () => { try { return git(repo, 'show', 'origin/kanban:landing'); } catch { return null; } };
+  const claim = (station, last) => `station: ${station}\nwork: land\nsince: 2026-12-01T00:00:00.000Z\nlast: ${last}\n`;
+  const originClaim = (slug) => { try { return git(repo, 'show', `origin/kanban:claims/${slug}`); } catch { return null; } };
 
   beforeEach(() => {
     process.env.BREVITY_STATION = 'here';
-    process.env.KANBAN_LEASE_POLL = '0.05';
     // The board: a kanban branch on origin, checked out at each station's .kanban.
     git(other, 'checkout', '-q', '--orphan', 'kanban');
     git(other, 'rm', '-rfq', '.');
-    commit(other, 'lists/review', '', 'board');
+    commit(other, 'lists/accepted', 's\nx\n', 'board');
     git(other, 'push', '-q', 'origin', 'kanban');
     git(other, 'checkout', '-q', 'main');
     git(repo, 'fetch', '-q', 'origin');
@@ -148,62 +148,45 @@ describe('the landing lease', () => {
 
   afterEach(() => {
     delete process.env.BREVITY_STATION;
-    delete process.env.KANBAN_LEASE_POLL;
   });
 
-  it('is held while the station lands, and given back after', async () => {
+  it('is claimed before the tests run, and kept for the landing\'s note', async () => {
     const held = path.join(root, 'held');
-    await land('s', { message, test: `git -C '${origin}' show kanban:landing > '${held}'`, repo, log: () => {} });
-    expect(fs.readFileSync(held, 'utf8')).toMatch(/^station: here\nticket: s\n/);
+    await land('s', { message, test: `git -C '${origin}' show kanban:claims/s > '${held}'`, repo, log: () => {} });
+    expect(fs.readFileSync(held, 'utf8')).toMatch(/^station: here\n(agent: yes\n)?work: land\n/);
     git(repo, 'fetch', '-q', 'origin');
-    expect(originLease()).toBe(null);
+    expect(originClaim('s')).toMatch(/^station: here\n(agent: yes\n)?work: land\n/);
     expect(originLog()).toBe('Feature: s\nsrc\nstart');
   });
 
-  it('is waited for while another station holds it', async () => {
-    commit(otherBoard, 'landing', lease('there', '2099-01-01T00:00:00.000Z'), 'landing: x');
+  it('held by another station, lands nothing', async () => {
+    commit(otherBoard, 'claims/x', claim('there', new Date().toISOString()), 'land: x');
     git(otherBoard, 'push', '-q', 'origin', 'kanban');
-    const said = [];
-    const landing = land('s', { message, test: 'true', repo, log: (m) => said.push(m) });
-    await new Promise(r => setTimeout(r, 300));
-    expect(said).toEqual(['waiting for the landing lease: there, landing x, until 2099-01-01T00:00:00.000Z']);
+    await expect(land('s', { message, test: `printf x >> '${ran}'`, repo, log: () => {} })).rejects.toThrow('there is landing x: the landing slot is taken');
+    expect(runs()).toBe(0);
+    git(repo, 'fetch', '-q', 'origin');
     expect(originLog()).toBe('src\nstart');
-    git(otherBoard, 'rm', '-q', 'landing');
-    git(otherBoard, 'commit', '-qm', 'landing: done x');
-    git(otherBoard, 'push', '-q', 'origin', 'kanban');
-    await landing;
-    git(repo, 'fetch', '-q', 'origin');
-    expect(originLog()).toBe('Feature: s\nsrc\nstart');
+    expect(originClaim('s')).toBe(null);
   });
 
-  // The board app can fetch at the moment the station pulls: a pull that fails once is tried
-  // again at the next look.
-  it('is waited for through a pull that fails', async () => {
-    commit(otherBoard, 'landing', lease('there', '2099-01-01T00:00:00.000Z'), 'landing: x');
-    git(otherBoard, 'push', '-q', 'origin', 'kanban');
-    const board = path.join(repo, '.kanban');
-    const lock = path.join(git(board, 'rev-parse', '--absolute-git-dir'), 'index.lock');
-    fs.writeFileSync(lock, '');
-    const said = [];
-    const landing = land('s', { message, test: 'true', repo, log: (m) => said.push(m) });
-    for (let t = 0; t < 200 && !said.includes('the board\'s pull failed; trying again'); t++) await new Promise(r => setTimeout(r, 25));
-    expect(said).toContain('the board\'s pull failed; trying again');
-    fs.rmSync(lock);
-    git(otherBoard, 'rm', '-q', 'landing');
-    git(otherBoard, 'commit', '-qm', 'landing: done x');
-    git(otherBoard, 'push', '-q', 'origin', 'kanban');
-    await landing;
-    git(repo, 'fetch', '-q', 'origin');
-    expect(originLog()).toBe('Feature: s\nsrc\nstart');
-  }, 20000);
-
-  it('is taken when it has lapsed', async () => {
-    commit(otherBoard, 'landing', lease('there', '2026-01-01T00:00:00.000Z'), 'landing: x');
+  it('is taken over from a station quiet 30 minutes', async () => {
+    commit(otherBoard, 'claims/x', claim('there', new Date(Date.now() - 31 * 60000).toISOString()), 'land: x');
     git(otherBoard, 'push', '-q', 'origin', 'kanban');
     const said = [];
     await land('s', { message, test: 'true', repo, log: (m) => said.push(m) });
-    expect(said.some(m => m.startsWith('waiting'))).toBe(false);
+    expect(said[0]).toMatch(/^taking over x from there, quiet since /);
     git(repo, 'fetch', '-q', 'origin');
     expect(originLog()).toBe('Feature: s\nsrc\nstart');
+    expect(originClaim('x')).toBe(null);
+    expect(git(repo, 'log', '-1', '--format=%s', 'origin/kanban')).toBe('land: s; take over x');
+  });
+
+  it('a claim to work an Accepted ticket, not to land it, holds no slot', async () => {
+    commit(otherBoard, 'claims/x', 'station: there\nsince: 2026-12-01T00:00:00.000Z\nlast: 2099-01-01T00:00:00.000Z\n', 'claim: x');
+    git(otherBoard, 'push', '-q', 'origin', 'kanban');
+    await land('s', { message, test: 'true', repo, log: () => {} });
+    git(repo, 'fetch', '-q', 'origin');
+    expect(originLog()).toBe('Feature: s\nsrc\nstart');
+    expect(git(repo, 'log', '-1', '--format=%s', 'origin/kanban')).toBe('land: s; release x');
   });
 });

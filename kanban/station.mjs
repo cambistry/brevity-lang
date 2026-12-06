@@ -82,6 +82,8 @@ export function colourOf(name) {
 //   last: 2026-12-01T12:30:00.000Z
 //
 // `since` is when it was claimed, `last` its last activity (a commit or push for the ticket).
+// A claim to land an Accepted ticket or refresh one in Review says so, `work: land` or
+// `work: refresh` (kanban/claim.mjs); a claim to work a ticket has no `work`.
 
 export function parseClaim(text) {
   const c = {};
@@ -90,11 +92,11 @@ export function parseClaim(text) {
     if (m) c[m[1]] = m[2].trim();
   }
   if (!c.station) return null;
-  return { station: c.station, agent: c.agent === 'yes', since: c.since || '', last: c.last || c.since || '' };
+  return { station: c.station, agent: c.agent === 'yes', since: c.since || '', last: c.last || c.since || '', ...(c.work && { work: c.work }) };
 }
 
-export function formatClaim({ station, agent, since, last }) {
-  return `station: ${station}\n${agent ? 'agent: yes\n' : ''}since: ${since}\nlast: ${last || since}\n`;
+export function formatClaim({ station, agent, since, last, work }) {
+  return `station: ${station}\n${agent ? 'agent: yes\n' : ''}${work ? `work: ${work}\n` : ''}since: ${since}\nlast: ${last || since}\n`;
 }
 
 // A duration, short: 40m, 5h, 3d.

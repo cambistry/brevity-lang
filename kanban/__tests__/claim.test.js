@@ -163,6 +163,100 @@ describe('a claim\'s life', () => {
   });
 });
 
+// Landing and refreshing claim a ticket as working one does, its list unchanged (`work: land` or
+// `work: refresh` in the claim): a landing claim on any Accepted ticket holds the one landing
+// slot; a refresh claim holds its ticket in Review alone. memory/workflow.md, the work order.
+describe('landing and refresh claims', () => {
+  // `lists` written and pushed from `name`'s station, as a board's move would.
+  const setLists = (name, lists) => {
+    const at = station(name);
+    git(at, 'pull', '-q', '--rebase', 'origin', 'kanban');
+    for (const [status, slugs] of Object.entries(lists)) fs.writeFileSync(path.join(at, 'lists', status), slugs.map(s => `${s}\n`).join(''));
+    git(at, 'add', '-A');
+    git(at, 'commit', '-qm', 'order');
+    git(at, 'push', '-q', 'origin', 'kanban');
+  };
+
+  it('a landing claim holds the one slot: no other station claims an Accepted ticket to land it', () => {
+    setLists('alpha', { queued: ['z'], accepted: ['x', 'y'] });
+    expect(run('alpha', 'land', 'x').status).toBe(0);
+    const r = run('beta', 'land', 'y');
+    expect(r.status).toBe(2);
+    expect(r.stderr).toBe('kanban: x is claimed by alpha to land\n');
+    expect(claimer('beta', 'x')).toBe('alpha');
+    expect(lines('beta', 'lists/accepted')).toEqual(['x', 'y']);
+    expect(fs.readFileSync(path.join(station('beta'), 'claims', 'x'), 'utf8')).toMatch(/^work: land$/m);
+  });
+
+  it('a landing claim quiet 30 minutes is taken over', () => {
+    setLists('alpha', { queued: ['z'], accepted: ['x', 'y'] });
+    const at = station('alpha');
+    fs.mkdirSync(path.join(at, 'claims'), { recursive: true });
+    fs.writeFileSync(path.join(at, 'claims', 'x'), `station: alpha\nwork: land\nsince: 2026-12-01T00:00:00.000Z\nlast: ${new Date(Date.now() - 31 * 60000).toISOString()}\n`);
+    git(at, 'add', '-A');
+    git(at, 'commit', '-qm', 'land: x');
+    git(at, 'push', '-q', 'origin', 'kanban');
+    const r = run('beta', 'land', 'y');
+    expect(r.status).toBe(0);
+    expect(r.stderr).toMatch(/^kanban: taking over x from alpha, quiet since /);
+    expect(claimer('alpha', 'x')).toBe(null);
+    expect(claimer('alpha', 'y')).toBe('beta');
+  });
+
+  it('a refresh claim is its ticket\'s alone, and holds in Review', () => {
+    setLists('alpha', { queued: ['z'], review: ['x', 'y'] });
+    expect(run('alpha', 'refresh', 'x').status).toBe(0);
+    expect(run('beta', 'refresh', 'x').status).toBe(2);
+    expect(run('beta', 'refresh', 'y').status).toBe(0);
+    expect(run('beta', 'claim', 'z').status).toBe(0);
+    expect(claimer('alpha', 'x')).toBe('alpha');
+    expect(claimer('alpha', 'y')).toBe('beta');
+  });
+
+  it('is refused for a ticket outside the list it works in', () => {
+    const r = run('alpha', 'land', 'x');
+    expect(r.status).toBe(1);
+    expect(r.stderr).toBe('kanban: x is in queued, not accepted\n');
+  });
+
+  it('a refresh claim on a ticket moved out of Review is void', () => {
+    setLists('alpha', { queued: ['y', 'z'], review: ['x'] });
+    run('alpha', 'refresh', 'x');
+    setLists('alpha', { accepted: ['x'], review: [] });
+    expect(run('beta', 'land', 'x').status).toBe(0);
+    expect(git(station('beta'), 'log', '-1', '--format=%s')).toBe('land: x');
+    expect(fs.readFileSync(path.join(station('beta'), 'claims', 'x'), 'utf8')).toMatch(/^station: beta$/m);
+  });
+
+  it('the landing\'s note removes the landing claim', () => {
+    setLists('alpha', { queued: ['y', 'z'], accepted: ['x'] });
+    run('alpha', 'land', 'x');
+    expect(run('alpha', 'landed', 'x', '--commit', 'abc1234').status).toBe(0);
+    expect(claimer('beta', 'x')).toBe(null);
+    expect(lines('beta', 'lists/done')).toEqual(['x']);
+  });
+
+  // `work`: the next thing this station does. Land first, then refresh (no origin main here: no
+  // ticket in Review is behind it), then its Active ticket, then its Blocked ones and Queued's top.
+  it('work: land, while the slot is free or this station\'s', () => {
+    setLists('alpha', { queued: ['z'], accepted: ['x', 'y'] });
+    expect(run('beta', 'work').stdout).toBe('land x\n');
+    run('alpha', 'land', 'y');
+    expect(run('alpha', 'work').stdout).toBe('land y\n');
+    expect(run('beta', 'work').stdout).toBe('queued z\n');
+  });
+
+  it('work: this station\'s Active ticket, else its Blocked ones and the top of Queued', () => {
+    run('alpha', 'claim', 'x');
+    expect(run('alpha', 'work').stdout).toBe('resume x\n');
+    expect(run('beta', 'work').stdout).toBe('queued y\n');
+    setLists('alpha', { active: [], blocked: ['x'] });
+    expect(run('alpha', 'work').stdout).toBe('unblock x\nqueued y\n');
+    setLists('alpha', { queued: [] , active: []});
+    expect(run('beta', 'work').stdout).toBe('');
+  });
+});
+
 // A landed ticket's open rejection is answered by its commit; so is that of each rejected
 // ticket the landing answers, which goes back to Review with it
 // (notes/rejection-comments-2026-12-02.md). Each case rejects a ticket on origin first, as the

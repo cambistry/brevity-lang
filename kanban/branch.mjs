@@ -25,6 +25,30 @@ export function testsFor(files, command) {
   return component ? component.test : command;
 }
 
+// The lighter tests a refresh of a ticket in Review runs (memory/workflow.md), for a branch
+// changing `files`; null when it changes nothing a test reads. The board's alone for a branch in
+// kanban/ only. Otherwise the js project as a smoke test; the erlang and rust projects whole when
+// the branch changes their codegen, or else the test files it changes; opre's when it changes
+// opre/ or its tests; and the board's as well when it changes kanban/. Landing runs the full suite.
+export function refreshTestsFor(files) {
+  const read = files.filter(f => !UNREAD.test(f));
+  if (read.length === 0) return null;
+  const rest = read.filter(f => !f.startsWith('kanban/'));
+  const runs = [];
+  if (rest.length) {
+    runs.push('npm run -s test:js');
+    const tests = rest.filter(f => /^__tests__\/.*\.test\.js$/.test(f) && !f.startsWith('__tests__/opre/'));
+    const only = tests.length ? ` -- --passWithNoTests '--testPathPattern=(${tests.map(f => f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})$'` : null;
+    for (const target of ['erlang', 'rust']) {
+      if (rest.some(f => f.startsWith(`src/codegen/${target}/`))) runs.push(`npm run -s test:${target}`);
+      else if (only) runs.push(`npm run -s test:${target}${only}`);
+    }
+    if (rest.some(f => f.startsWith('opre/') || f.startsWith('__tests__/opre/'))) runs.push('npm run -s test:opre');
+  }
+  if (rest.length < read.length) runs.push('npm run -s test:board');
+  return runs.join(' && ');
+}
+
 export const hasOrigin = (repo) => git(repo, 'remote').split('\n').includes('origin');
 export const worktreeOf = (repo, slug) => path.join(repo, '.worktrees', slug);
 
@@ -96,7 +120,8 @@ export const markTested = (repo, slug, base) => git(repo, 'config', testedKey(sl
 // only a component's when what the branch changes on `base` is all in it (testsFor): main's own
 // commits passed theirs before they landed, so what the branch changes is what needs testing
 // again. True when they ran or needed no run and passed; false when they failed.
-export function test(repo, slug, base, command, log, { always = false } = {}) {
+// `choose` picks the tests for the files the branch changes (default: testsFor, `command` the full suite).
+export function test(repo, slug, base, command, log, { always = false, choose = (files) => testsFor(files, command) } = {}) {
   const wt = worktreeOf(repo, slug);
   const tested = always ? null : testedOn(repo, slug);
   const gained = tested && tryGit(repo, 'cat-file', '-e', tested) ? git(repo, 'diff', '--name-only', tested, base).split('\n').filter(Boolean) : null;
@@ -104,13 +129,14 @@ export function test(repo, slug, base, command, log, { always = false } = {}) {
     log(`main gained only ${gained.join(', ') || 'nothing'} since ${slug} was tested: no rerun`);
     return true;
   }
-  const tests = testsFor(git(wt, 'diff', '--name-only', base, 'HEAD').split('\n').filter(Boolean), command);
+  const tests = choose(git(wt, 'diff', '--name-only', base, 'HEAD').split('\n').filter(Boolean));
   if (tests === null) {
     log(`${slug} changes nothing a test reads: no run`);
     markTested(repo, slug, base);
     return true;
   }
-  if (tests !== command) log(`${slug} changes only ${COMPONENTS.find(c => c.test === tests).name}: its tests alone`);
+  const component = COMPONENTS.find(c => c.test === tests);
+  if (tests !== command && component) log(`${slug} changes only ${component.name}: its tests alone`);
   command = tests;
   log(`testing ${slug}: ${command}`);
   const r = spawnSync(command, { cwd: wt, shell: true, stdio: 'inherit' });

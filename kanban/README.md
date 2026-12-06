@@ -79,13 +79,19 @@ Each change the board makes (a drop, a new, edited or deleted ticket) commits `l
 
 ## Stations working the queue together
 
-Several workstations (stations) can work the queue at once. Each claims a ticket before working it, and lands with a script that stops two from landing over each other.
+Several workstations (stations) can work the queue at once. Each claims a ticket before working it, landing it or refreshing it, so no two take the same one, and only one lands at a time.
 
-**A claim** is `claims/<slug>` on the `kanban` branch: the station's name, when it claimed the ticket, and its last activity. A station's name is `git config kanban.station`, else `BREVITY_STATION`, else its hostname without the domain; an agent session's claim says so.
+**The work order.** Between tickets, never in the middle of one (a station waiting on a ticket's tests has none to spare for another), a station takes, one ticket a pass: the top Accepted ticket to land, while no other station lands; the first ticket in Review behind `main` that no other station refreshes; its own ticket in WIP; one of its own in Blocked whose blocker has resolved (with nothing in WIP); the top of Queued. `claim.mjs work` says which.
+
+**A claim** is `claims/<slug>` on the `kanban` branch: the station's name, when it claimed the ticket, and its last activity; a claim to land the ticket or refresh it says so, `work: land` or `work: refresh`. A claim holds while its ticket is in WIP or Blocked, a landing claim in Accepted too, and a refresh claim in Review too; anywhere else it is void, and the next claim releases it. A landing claim on any Accepted ticket holds the one landing slot. A landing or refresh claim with no activity for 30 minutes is taken over by the next station to claim in its place. A station's name is `git config kanban.station`, else `BREVITY_STATION`, else its hostname without the domain; an agent session's claim says so.
 
 ```
 node kanban/claim.mjs next             claim the top Queued ticket no one claims; prints its slug
 node kanban/claim.mjs claim <slug>     claim a ticket, moving it to the bottom of WIP (`active`)
+node kanban/claim.mjs land <slug>      claim an Accepted ticket to land it: the one landing slot
+node kanban/claim.mjs refresh <slug>   claim a ticket in Review to refresh it
+node kanban/claim.mjs work             say what this station does next: land, refresh, resume,
+                                       unblock (to check) or queued, and the ticket
 node kanban/claim.mjs touch <slug>     record activity on this station's claim
 node kanban/claim.mjs release <slug>   remove this station's claim
 node kanban/claim.mjs review <slug> [--answers <slug>…]
@@ -107,7 +113,7 @@ Each pulls first and pushes after, and the push decides every race: a station wh
 
 ```
 node kanban/review.mjs <slug> [--test "<command>"] [--answers <slug>…]
-node kanban/refresh.mjs [--test "<command>"]
+node kanban/refresh.mjs [<slug>] [--test "<command>"]
 node kanban/land.mjs <slug> --message <file> [--test "<command>"] [--answers <slug>…]
 node kanban/claim.mjs accepted
 ```
@@ -116,8 +122,8 @@ Each runs the test command (default `npm run test`, the full suite) in the branc
 
 `review.mjs` brings `main` up to `origin/main`, rebases `t/<slug>` onto it, runs the tests in `.worktrees/<slug>`, pushes the branch to origin so it can be reviewed, and moves the ticket to Review, its claim removed; a fix filed as its own ticket names the rejected one with `--answers <slug>`, which goes back to Review with it. The worktree stays. A branch that doesn't rebase cleanly, or a failing run, stops it, nothing pushed.
 
-`refresh.mjs` keeps the tickets in Review current with `main`, from any station: a ticket in Review belongs to none. Each with its branch on origin is taken as origin has it, in its worktree or in one made for the step and removed after; when `main` has moved past it, it is rebased, retested (unless what `main` gained touches no more than `kanban/landed`, `notes/`, `memory/` and top-level `*.md`) and pushed again. A conflict, a failing run, or a push another station beat is said, and that ticket left as it was; it exits 1 on a conflict or a failing run.
+`refresh.mjs` brings one ticket in Review up to `main`, from any station: a ticket in Review belongs to none. With no slug it takes the first whose branch on origin doesn't hold `main` and that no other station refreshes, and claims it to refresh it. The branch is taken as origin has it, in its worktree or in one made for it, rebased, retested (unless what `main` gained touches no more than `kanban/landed`, `notes/`, `memory/` and top-level `*.md`) and pushed again, and the claim released. Its tests are lighter than the full suite, which landing runs: the js project as a smoke test; the erlang and rust projects whole when the branch changes their codegen, or else the test files it changes; opre's when it changes `opre/` or its tests; the board's when it changes `kanban/` (alone when that's all). `--test` names other tests. A conflict or a failing run keeps the claim and the worktree: settle it on the branch and run `refresh.mjs <slug>` again, which goes on from the worktree. It exits 1 on a conflict or a failing run, and 2 when another station refreshes the ticket named.
 
 `land.mjs` lands an Accepted ticket (`claim.mjs accepted` lists those to land, and moves to Done each already on `main`: a landing commit in its front matter and no branch on origin), from its worktree or, from another station, from its branch on origin. It brings `main` up to `origin/main`, rebases the branch onto it locally, and runs the test command on the rebased branch. Green, it squashes the branch onto the commit it was rebased on with the slug appended to `kanban/landed`, fast-forwards `main` to it and pushes `main`. A red run lands nothing. A rebase that conflicts stops: resolve the conflicts on the branch and land it again. A push refused because another station landed first puts `main` back and goes round again (rebase, test, squash); the tests rerun then only when what `main` gained touches more than the paths above. Then the branch goes, here and on origin, and the worktree with it. The ticket moves to Done, its landing commit noted in it, and a rejection it holds is answered: `Answered by <commit> (<slug>).` closes its open `## Rejected` section, as it does each ticket it `--answers`. It never touches uncommitted edits in the main checkout: if they overlap, it stops.
 
-**One station lands at a time.** Before it rebases, it takes the landing lease: `landing` on the `kanban` branch, the station, the ticket, and when the lease lapses. It holds the lease through the push and gives it back after, landed or not, so no station runs the suite twice for one landing. A station that finds another's lease waits its turn (`waiting for the landing lease: …`), looking again every `KANBAN_LEASE_POLL` seconds (default 15); a pull that fails meanwhile (the board app fetching at the same moment) is tried again at the next look, and only five in a row stop the landing. A lease past its time, from a station gone quiet, has lapsed and is taken. Its time is `KANBAN_LEASE_MINUTES` (default 7: a cold full suite, and a margin).
+**One station lands at a time.** Before it rebases, `land.mjs` claims the ticket to land it, the one landing slot, so no station runs the suite twice for one landing. A station that finds another's landing claim lands nothing (exit 2) and goes on to other work. A conflict or a red run keeps the claim, for the station to settle the branch and land it again (each try records activity on it); landing notes it and removes it. A landing claim quiet 30 minutes, from a station gone quiet, is taken over.

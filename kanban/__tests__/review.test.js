@@ -4,12 +4,13 @@ import os from 'os';
 import path from 'path';
 import { ready } from '../review.mjs';
 import { refresh } from '../refresh.mjs';
-import { testsFor } from '../branch.mjs';
+import { testsFor, refreshTestsFor } from '../branch.mjs';
 
 // kanban/review.mjs readies a ticket's branch for review: rebased onto main as origin has it,
-// tested, and pushed, so it can be reviewed. kanban/refresh.mjs keeps each one in Review current
-// with main, from any station: taken as origin has it, rebased when main moves, retested unless
-// what main gained touches nothing a test reads, and pushed again. Here a station's main checkout is a clone of a bare origin, another
+// tested, and pushed, so it can be reviewed. kanban/refresh.mjs brings one ticket in Review up to
+// main, from any station, claimed while it does: taken as origin has it, rebased, retested
+// unless what main gained touches nothing a test reads, and pushed again. Here a station's main
+// checkout is a clone of a bare origin with the board (a kanban branch) at .kanban, another
 // clone lands on main, and the "test" command counts its runs.
 
 let root, origin, repo, other, wt, ran;
@@ -17,7 +18,7 @@ const git = (cwd, ...args) => execFileSync('git', args, { cwd, stdio: ['ignore',
 const commit = (cwd, file, text, msg) => {
   fs.mkdirSync(path.dirname(path.join(cwd, file)), { recursive: true });
   fs.writeFileSync(path.join(cwd, file), text);
-  git(cwd, 'add', '-A');
+  git(cwd, 'add', '--', file);
   git(cwd, 'commit', '-qm', msg);
 };
 const runs = () => (fs.existsSync(ran) ? fs.readFileSync(ran, 'utf8').length : 0);
@@ -53,12 +54,22 @@ beforeEach(() => {
   wt = path.join(repo, '.worktrees', 's');
   git(repo, 'worktree', 'add', '-q', wt, '-b', 't/s', 'main');
   commit(wt, 'src.txt', 'b\n', 'WIP: s');
-  // The ticket in Review, as the board has it.
-  fs.mkdirSync(path.join(repo, '.kanban', 'lists'), { recursive: true });
-  fs.writeFileSync(path.join(repo, '.kanban', 'lists', 'review'), 's\n');
+  // The board, the ticket in Review, at each station's .kanban.
+  git(other, 'checkout', '-q', '--orphan', 'kanban');
+  git(other, 'rm', '-rfq', '.');
+  commit(other, 'lists/review', 's\n', 'board');
+  git(other, 'push', '-q', 'origin', 'kanban');
+  git(other, 'checkout', '-q', 'main');
+  git(repo, 'fetch', '-q', 'origin');
+  git(repo, 'worktree', 'add', '-q', path.join(repo, '.kanban'), 'kanban');
+  git(other, 'worktree', 'add', '-q', path.join(other, '.kanban'), 'kanban');
+  process.env.BREVITY_STATION = 'here';
 });
 
-afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+afterEach(() => {
+  delete process.env.BREVITY_STATION;
+  fs.rmSync(root, { recursive: true, force: true });
+});
 
 describe('readying a branch for review', () => {
   it('rebases it onto main as origin has it, tests it, and pushes it', () => {
@@ -113,54 +124,109 @@ describe('the tests a branch needs', () => {
   });
 });
 
-describe('refreshing the tickets in Review', () => {
-  beforeEach(() => ready('s', { test: counting(), repo, ...quiet }));
+// A refresh runs lighter tests than the full suite (memory/workflow.md): landing runs that.
+describe('the tests a refresh runs', () => {
+  it('js as a smoke test, and the test files the branch changes on erlang and rust', () => {
+    expect(refreshTestsFor(['src/parser.js', '__tests__/types/a.test.js', 'notes/n.md'])).toBe(
+      "npm run -s test:js && npm run -s test:erlang -- --passWithNoTests '--testPathPattern=(__tests__/types/a\\.test\\.js)$'"
+      + " && npm run -s test:rust -- --passWithNoTests '--testPathPattern=(__tests__/types/a\\.test\\.js)$'");
+  });
 
-  it('one current with main is left as it is', () => {
-    expect(refresh({ test: counting(), repo, ...quiet })).toEqual({ s: 'current' });
+  it('a target\'s whole project when the branch changes its codegen', () => {
+    expect(refreshTestsFor(['src/codegen/erlang/x.js'])).toBe('npm run -s test:js && npm run -s test:erlang');
+    expect(refreshTestsFor(['src/codegen/rust/x.js', '__tests__/a.test.js'])).toBe(
+      "npm run -s test:js && npm run -s test:erlang -- --passWithNoTests '--testPathPattern=(__tests__/a\\.test\\.js)$' && npm run -s test:rust");
+  });
+
+  it('opre\'s when it changes opre/ or its tests, and the board\'s when it changes kanban/', () => {
+    expect(refreshTestsFor(['opre/host.mjs', 'kanban/claim.mjs'])).toBe('npm run -s test:js && npm run -s test:opre && npm run -s test:board');
+    expect(refreshTestsFor(['kanban/claim.mjs', 'notes/n.md'])).toBe('npm run -s test:board');
+    expect(refreshTestsFor(['notes/n.md'])).toBe(null);
+  });
+});
+
+describe('refreshing a ticket in Review', () => {
+  beforeEach(() => ready('s', { test: counting(), repo, ...quiet }));
+  const claimOnOrigin = () => { git(repo, 'fetch', '-q', 'origin'); try { return git(repo, 'show', 'origin/kanban:claims/s'); } catch { return null; } };
+  // Another ticket in Review, its branch on origin from main as it is.
+  const another = (slug) => {
+    const at = path.join(repo, '.worktrees', slug);
+    git(repo, 'worktree', 'add', '-q', at, '-b', `t/${slug}`, 'main');
+    commit(at, `${slug}.txt`, 'x\n', `WIP: ${slug}`);
+    git(repo, 'push', '-q', 'origin', `t/${slug}`);
+    const board = path.join(repo, '.kanban');
+    git(board, 'pull', '-q', '--rebase', 'origin', 'kanban');
+    commit(board, 'lists/review', `s\n${slug}\n`, 'order');
+    git(board, 'push', '-q', 'origin', 'kanban');
+  };
+
+  it('none behind main: nothing to do', () => {
+    expect(refresh({ test: counting(), repo, ...quiet })).toEqual({});
     expect(runs()).toBe(1);
   });
 
   it('when main gains only notes, it is rebased and pushed with no rerun', () => {
     landsOnMain('notes/n.md');
-    expect(refresh({ test: counting(), repo, ...quiet })).toEqual({ s: 'refreshed' });
+    expect(refresh({ test: counting(), repo, ...quiet })).toEqual({ slug: 's', result: 'refreshed' });
     expect(branchLog()).toBe('WIP: s\nother: notes/n.md\nsrc');
     expect(runs()).toBe(1);
   });
 
-  it('when main gains code, it is rebased, tested again and pushed', () => {
+  it('when main gains code, it is rebased, tested again and pushed, claimed while it is', () => {
     landsOnMain('lib/x.js');
-    expect(refresh({ test: counting(), repo, ...quiet })).toEqual({ s: 'refreshed' });
+    const held = path.join(root, 'held');
+    expect(refresh({ test: `git -C '${origin}' show kanban:claims/s > '${held}'`, repo, ...quiet })).toEqual({ slug: 's', result: 'refreshed' });
+    expect(fs.readFileSync(held, 'utf8')).toMatch(/^station: here\n(agent: yes\n)?work: refresh\n/);
     expect(branchLog()).toBe('WIP: s\nother: lib/x.js\nsrc');
-    expect(runs()).toBe(2);
+    expect(claimOnOrigin()).toBe(null);
+  });
+
+  it('one ticket a run: the first in Review behind main', () => {
+    another('t');
+    landsOnMain('lib/x.js');
+    expect(refresh({ test: counting(), repo, ...quiet })).toEqual({ slug: 's', result: 'refreshed' });
+    expect(refresh({ test: counting(), repo, ...quiet })).toEqual({ slug: 't', result: 'refreshed' });
+    expect(refresh({ test: counting(), repo, ...quiet })).toEqual({});
+  });
+
+  it('a ticket another station refreshes is passed over, and refused by name', () => {
+    another('t');
+    landsOnMain('lib/x.js');
+    process.env.BREVITY_STATION = 'there';
+    const board = path.join(other, '.kanban');
+    git(board, 'pull', '-q', '--rebase', 'origin', 'kanban');
+    commit(board, 'claims/s', `station: there\nwork: refresh\nsince: ${new Date().toISOString()}\nlast: ${new Date().toISOString()}\n`, 'refresh: s');
+    git(board, 'push', '-q', 'origin', 'kanban');
+    process.env.BREVITY_STATION = 'here';
+    expect(refresh({ test: counting(), repo, ...quiet })).toEqual({ slug: 't', result: 'refreshed' });
+    expect(refresh({ slug: 's', test: counting(), repo, ...quiet })).toEqual({ slug: 's', result: 'claimed' });
   });
 
   // A ticket in Review belongs to no station.
   it('any station refreshes it: one with no worktree makes one, and removes it after', () => {
     landsOnMain('lib/x.js');
-    fs.mkdirSync(path.join(other, '.kanban', 'lists'), { recursive: true });
-    fs.writeFileSync(path.join(other, '.kanban', 'lists', 'review'), 's\n');
-    expect(refresh({ test: counting(), repo: other, ...quiet })).toEqual({ s: 'refreshed' });
+    process.env.BREVITY_STATION = 'there';
+    expect(refresh({ test: counting(), repo: other, ...quiet })).toEqual({ slug: 's', result: 'refreshed' });
     expect(branchLog()).toBe('WIP: s\nother: lib/x.js\nsrc');
     expect(fs.existsSync(path.join(other, '.worktrees', 's'))).toBe(false);
     expect(git(other, 'branch', '--list', 't/s')).toBe('');
+    expect(claimOnOrigin()).toBe(null);
   });
 
-  it('a station takes the branch as origin has it, after another refreshed it', () => {
-    landsOnMain('lib/x.js');
-    fs.mkdirSync(path.join(other, '.kanban', 'lists'), { recursive: true });
-    fs.writeFileSync(path.join(other, '.kanban', 'lists', 'review'), 's\n');
-    refresh({ test: counting(), repo: other, ...quiet });
-    expect(refresh({ test: counting(), repo, ...quiet })).toEqual({ s: 'current' });
-    expect(git(wt, 'log', '--format=%s')).toBe('WIP: s\nother: lib/x.js\nsrc');
-  });
-
-  it('one that does not rebase cleanly is said, and left as it was', () => {
+  it('one that does not rebase cleanly keeps its claim; settled on the branch, it is refreshed by name', () => {
     landsOnMain('src.txt', 'c\n');
     const before = git(wt, 'rev-parse', 'HEAD');
     const said = [];
-    expect(refresh({ test: counting(), repo, log: (m) => said.push(m) })).toEqual({ s: 'conflict' });
-    expect(said).toEqual(['s: t/s does not rebase cleanly onto main']);
+    expect(refresh({ test: counting(), repo, log: (m) => said.push(m) })).toEqual({ slug: 's', result: 'conflict' });
+    expect(said).toEqual([`s: t/s does not rebase cleanly onto main: settle it in ${wt}, and run refresh.mjs s again`]);
     expect(git(wt, 'rev-parse', 'HEAD')).toBe(before);
+    expect(claimOnOrigin()).toMatch(/work: refresh/);
+    // Settled: the branch rebased by hand, src.txt as both want it.
+    git(wt, 'reset', '-q', '--hard', 'main');
+    commit(wt, 'src.txt', 'cb\n', 'WIP: s');
+    expect(refresh({ slug: 's', test: counting(), repo, ...quiet })).toEqual({ slug: 's', result: 'refreshed' });
+    expect(branchLog()).toBe('WIP: s\nother: src.txt\nsrc');
+    expect(git(repo, 'show', 'origin/t/s:src.txt')).toBe('cb');
+    expect(claimOnOrigin()).toBe(null);
   });
 });

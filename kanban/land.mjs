@@ -17,15 +17,17 @@
 //      to it;
 //   5. main is pushed. A push refused (another station landed first) puts main back and goes
 //      round again from 1.
-// It all happens under the landing lease (kanban/claim.mjs), taken first and released last, so
-// stations land one at a time: a station that finds another landing waits its turn. Then the
-// branch goes, here and on origin, and the worktree with it. The ticket moves to Done, its landing
+// It all happens under a landing claim on the ticket (kanban/claim.mjs), taken first: the one
+// landing slot, so stations land one at a time. A station that finds another's landing claim
+// lands nothing (exit 2) and goes on to other work; one quiet 30 minutes is taken over. A
+// conflict or a red run keeps the claim, for the station to settle the branch and land it again;
+// the landing's note (`claim.mjs landed`) removes it. Then the branch goes, here and on origin, and the worktree with it. The ticket moves to Done, its landing
 // commit written in it; its open rejection is answered by that commit, and so is that of each
 // rejected ticket it `--answers` (notes/rejection-comments-2026-12-02.md).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { landed, takeLease, releaseLease, statusOf } from './claim.mjs';
+import { landed, take, touch, statusOf } from './claim.mjs';
 import { git, tryGit, hasOrigin, catchUp, ensureWorktree, rebase, test as runTests } from './branch.mjs';
 
 export { touchesOnlyUnread } from './branch.mjs';
@@ -39,17 +41,15 @@ export async function land(slug, { message, test = 'npm run test', repo = git(pr
   if (git(repo, 'rev-parse', '--abbrev-ref', 'HEAD') !== 'main') throw new Error('the main checkout is not on main');
   const wt = ensureWorktree(repo, slug);
   const origin = hasOrigin(repo);
-  // One station lands at a time: the lease is held from the first rebase to the push.
+  // One station lands at a time: its landing claim holds the slot from the first rebase on.
   const board = path.join(repo, '.kanban');
-  await takeLease(slug, { board, log });
-  try {
-    return await landHeld();
-  } finally {
-    releaseLease(slug, { board });
-  }
+  const slot = take(slug, 'land', { board, log });
+  if (!slot.ok) throw Object.assign(new Error(`${slot.by} is landing ${slot.ticket}: the landing slot is taken`), { taken: true });
+  return landHeld();
 
   async function landHeld() {
     for (let i = 0; i < TRIES; i++) {
+      if (i > 0) touch(slug, { board });
       // 1. main catches up with origin.
       catchUp(repo);
       const base = git(repo, 'rev-parse', 'main');
@@ -108,7 +108,7 @@ if (MAIN) {
     await land(slug, { message: path.resolve(message), ...(opt('--test') ? { test: opt('--test') } : {}) });
   } catch (e) {
     say(e.message);
-    process.exit(1);
+    process.exit(e.taken ? 2 : 1);
   }
   // Landed: a failure to note it leaves the landing as it is, and says how to finish.
   const repo = git(process.cwd(), 'rev-parse', '--show-toplevel');
