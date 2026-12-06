@@ -16,9 +16,10 @@ Want:
 - The column follows the furthest attempt (to settle: or the primary's).
 - Landing one attempt supersedes the rest: their claims released, their branches left for their
   stations to drop.
-- The ticket forks per attempt (the user, 2026-12-06): `tickets/<slug>.md` stays the base
-  (problem, Want, decisions about the problem); `tickets/<slug>/<station>.md` holds each
-  attempt's annotations (Blocked, its questions and answers, scope as built). Separate files, so
-  attempts never conflict. An answer about the problem goes up to the base; landing merges the
-  winner's notes into the base; superseded attempts keep theirs. The peek shows the base and the
-  selected attempt. The workflow's rules for where ticket edits go (`memory/`) follow.
+- The ticket stays one file, `tickets/<slug>.md` (problem, Want, decisions about the problem),
+  edited by any permissioned contributor. Each attempt adds a tail, its own markdown beside it
+  (`tickets/<slug>/<station>.md`, so attempts never conflict): blockers, progress, questions and
+  answers about its solution, its branch. Every tail is visible to every attempter (the user,
+  2026-12-06): the peek shows the ticket and each tail, the selected one expanded, so parallel
+  work cross-pollinates. Landing appends the winner's tail to the ticket; superseded tails stay
+  readable. The workflow's rules (`memory/`) for Blocked sections and decisions move to the tail.
