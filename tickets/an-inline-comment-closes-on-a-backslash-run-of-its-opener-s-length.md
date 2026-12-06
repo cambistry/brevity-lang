@@ -1,6 +1,6 @@
 ---
 created: 2026-12-05
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/an-inline-comment-closes-on-a-backslash-run-of-its-opener-s-length
+commit: https://github.com/cambistry/brevity-lang/commit/37510c1b1d6ac05051daa4d6b7579cf7b98e8527
 ---
 # An inline comment closes on a backslash run of its opener's length
 
