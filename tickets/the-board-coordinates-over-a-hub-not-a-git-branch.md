@@ -114,6 +114,12 @@ Decentralized multi-station state coordination against real cryptographic securi
   is its own, signed by its attempter. Every tail is visible to every attempter, so parallel work
   cross-pollinates: another's questions, answers, progress and branch. Acceptance appends the
   winner's tail to the ticket as its record; superseded tails stay readable.
+- **A tail is one station's, wholly** (the user, 2026-12-06): only its station writes it (signs
+  it); an answer about the solution is recorded there by the station, one about the problem goes
+  in the ticket. A rejection closes the attempt: its tail read-only, its branch kept, the
+  rejection a maintainer's move with its reason, shown with the tail. A fix is a fresh attempt
+  from the ticket, a new tail and branch, which may link the rejected tail(s) as history. Tails
+  are keyed by attempt (a station may attempt again).
 - **Two tiers, from how GitHub takes code.** Pushing to the repo needs write access; anyone may
   fork a public repo and open a pull request from it with none. So: *contributors* (the
   participants file) file, claim, and ready on their fork, `review.mjs` pushing there and the

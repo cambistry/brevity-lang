@@ -18,8 +18,14 @@ Want:
   stations to drop.
 - The ticket stays one file, `tickets/<slug>.md` (problem, Want, decisions about the problem),
   edited by any permissioned contributor. Each attempt adds a tail, its own markdown beside it
-  (`tickets/<slug>/<station>.md`, so attempts never conflict): blockers, progress, questions and
+  (`tickets/<slug>/<station>-<n>.md`, keyed by attempt, so attempts never conflict): blockers, progress, questions and
   answers about its solution, its branch. Every tail is visible to every attempter (the user,
   2026-12-06): the peek shows the ticket and each tail, the selected one expanded, so parallel
   work cross-pollinates. Landing appends the winner's tail to the ticket; superseded tails stay
   readable. The workflow's rules (`memory/`) for Blocked sections and decisions move to the tail.
+- A tail is wholly its station's (the user, 2026-12-06): only it writes there; the user's answer
+  about the solution is recorded by the station, one about the problem goes in the ticket.
+- A rejection closes the attempt: its tail read-only, its branch kept, the reason recorded as the
+  maintainer's (beside the tail, not in it). A fix is a fresh attempt from the ticket, its tail
+  linking the rejected one. This replaces the reJected flow (a `## Rejected` section in the
+  ticket, the fix on the same branch, `review.mjs --answers`).
