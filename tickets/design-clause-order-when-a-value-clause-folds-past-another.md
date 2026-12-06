@@ -1,5 +1,6 @@
 ---
 created: 2026-12-05
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/design-clause-order-when-a-value-clause-folds-past-another
 ---
 # Design: clause order when a value clause folds past another
 
