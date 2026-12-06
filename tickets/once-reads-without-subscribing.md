@@ -1,6 +1,6 @@
 ---
 created: 2026-12-04
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/once-reads-without-subscribing
+commit: https://github.com/cambistry/brevity-lang/commit/3842bb689762f4ba95d8ce38c8edb93f41a363f1
 ---
 # `once` should read without subscribing
 
@@ -27,3 +27,5 @@ The spellings considered and not taken are in the note.
 ## Rejected 2026-12-06
 
 Incorrectly specced: "a function whose body is `once { … }` answers a `$sub` once". `once` before a function body should reject `$sub` and `$sub.`.
+
+Answered by 3842bb68 (once-reads-without-subscribing).
