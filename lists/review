@@ -6,3 +6,4 @@ sub-replies-at-once-and-sub-dot-waits-for-the-first-change
 undo-js-direct-local-calls-until-they-are-a-pass
 js-calls-a-local-function-directly
 test-that-renders-as-a-single-backslash-inside-an
+once-reads-without-subscribing
