@@ -3987,14 +3987,21 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       bareFuncAllowed = false;
       source = parseExpr(); // identifier or function call
       bareFuncAllowed = _prevBare;
+      // A comma after it: the value is a bare Object, led by that expression.
+      if (peek().type === 'COMMA') {
+        let type = null;
+        if (isTypeAttestation()) type = consumeTypeAttestation();
+        consume();
+        source = parseInlineObject([{ positional: true, expr: source, type }]);
+      }
     }
 
     return AST.destructureAssign(pattern, source);
   }
 
-  function parseInlineObject() {
-    // Parses `1 as Integer, 2 as Integer` or `key: "v" as Text, ...` into a ObjectConstructor node
-    const args = [];
+  function parseInlineObject(args = []) {
+    // Parses `1 as Integer, n + 0, key: "v" as Text, ...` into an ObjectConstructor node; `args`,
+    // the items already read before a comma.
     while (true) {
       if (peek().type === 'NUMBER') {
         const numTok = take();
@@ -4014,7 +4021,14 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         if (isTypeAttestation()) typeName = consumeTypeAttestation();
         args.push({ key, expr, type: typeName });
       } else {
-        break;
+        // Any other expression, positional. (Bare functions stay off, as for a lone value.)
+        const _prevBare = bareFuncAllowed;
+        bareFuncAllowed = false;
+        const expr = parseExpr();
+        bareFuncAllowed = _prevBare;
+        let typeName = null;
+        if (isTypeAttestation()) typeName = consumeTypeAttestation();
+        args.push({ positional: true, expr, type: typeName });
       }
       if (peek().type === 'COMMA') { expectItemBeforeComma(undefined, 'the list'); consume(); } else { break; }
     }
