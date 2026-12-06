@@ -14,6 +14,8 @@ const script = `
   d *Doc = Doc("a b c")
   parts = (t Text) -> Text.split(t, ",")
   name = () -> "ada-lovelace"
+  xs List[Text] = ["a", "b", "c"]
+  row = () -> 1
   @count = {
     n Integer = List.size(parts("x,y"))
     return n
@@ -24,6 +26,10 @@ const script = `
   }
   @text = {
     t Text = Text.before(name(), "-")
+    return t
+  }
+  @at = {
+    t Text | null = List.at(xs, row())
     return t
   }
 `;
@@ -47,6 +53,13 @@ describe('an own call as a built-in method\'s arg', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'text', from: 'c' } },
       { output: { id: '1', re: ['ada'], ty: ['Text'], to: 'c' } },
+    );
+  });
+
+  it('an Integer reply is an index to List.at, as a later arg', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'at', from: 'c' } },
+      { output: { id: '1', re: ['b'], ty: ['Text'], to: 'c' } },
     );
   });
 });
