@@ -44,8 +44,18 @@ Error messages say "Arity mismatch" plainly, not the current advice-laden text.
 - `x, y, z = ...t`, `x = ...t` (one field): work (d7a6e71b).
 - `x = ...t` on a type of many fields: an error, as wanted.
 
-## Open
+## Decision: the typed under-read goes (the user, 2026-12-05)
 
-- The typed under-read, `x Integer = Point(3, 4)` giving 3
-  (notes/a-type-s-value-under-destructure-and-as-2026-11-28.md): it opens a type that wasn't
-  prodded. Kept as it is in this ticket unless the user says otherwise.
+`x Integer = Point(3, 4)` is a type mismatch (unless Point presents itself `as Integer`): it
+opened a type that wasn't prodded. The first field is read `x, _ = ...Point(3, 4)` or
+`x, ... = ...Point(3, 4)`; `x = ...Point(3, 4)` is an arity mismatch (two positional fields
+for one name). The name's type comes from the type's declaration.
+
+## Scope as built
+
+- An Object written out (`Object(1, 2)`, `1, 2`) or a call whose reply's shape is known: a
+  compile error when its positional values aren't all accounted for.
+- An Object whose shape is known only when it runs: the same check, at run time, on each
+  target (js, Erlang, Rust).
+- A bind of an Object literal with names (`x = (a: 1, b: 2)`) is a bind of that Object, as
+  before: named slots are forgiving, and such a literal isn't the sole read.
