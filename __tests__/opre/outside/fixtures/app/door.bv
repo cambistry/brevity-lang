@@ -1,0 +1,6 @@
+\ Its body waits on `gate`, outside the app.
+use Gate = "gate" as { open () -> (Text) }
+
+g Text = Gate.open()
+
+@opened = () -> g

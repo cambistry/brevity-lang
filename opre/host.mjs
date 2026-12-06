@@ -245,7 +245,7 @@ export function recordFault(path, { actor = null, op = null, message = null, err
 // uses, shared. The host loads each root, and its body runs; any other actor comes into
 // existence with the first message sent to it (notes/a-file-actor-exists-from-its-first-message-2026-12-02.md).
 // A message goes to the actor its `to` names, read from where its sender is; one to no actor
-// here goes to `external`. `process`, `timers` and `spawn` (Node's spawnSync) are what the
+// here goes to `external`, a call with its sender's address as `from`. `process`, `timers` and `spawn` (Node's spawnSync) are what the
 // actors see as the process, its timers and its way to run a command (the real ones, or
 // stand-ins in tests); `args`, the app's command-line arguments. `faults`, a log the app names
 // (`opre run --faults <path>`): each fault an actor hands the host is appended to it. `trace`,
@@ -287,14 +287,17 @@ export async function start(apps, { process: proc = globalThis.process, timers =
     if (typeof f === 'string' && f.startsWith(':')) return join_([fromFile, ...split(f).slice(1)]);
     return f;
   };
+  // A call leaving the host goes with its sender's address, as one delivered here does, so a peer
+  // outside can answer it. A reply goes as it is: its \`id\` answers.
+  const leave = (fromFile, msg) => outside(msg.op !== undefined && actors.has(fromFile) ? { ...msg, from: fromOf(fromFile, msg) } : msg);
   const route = (fromFile, msg) => {
     trace?.message?.(fromFile, msg);
     const to = msg.to;
-    if (typeof to !== 'string' || to === '') return outside(msg);
+    if (typeof to !== 'string' || to === '') return leave(fromFile, msg);
     // A reply names its sender's file as it was given: `from`.
     if (known.has(to)) return deliver(to, fromFile, msg, []);
     let head, rest;
-    try { [head, ...rest] = split(to); } catch { return outside(msg); }
+    try { [head, ...rest] = split(to); } catch { return leave(fromFile, msg); }
     if ((head === 'File' || head === 'Dir') && actors.has(fromFile)) {
       // A host service always exists: \`use!\` of one does nothing.
       if (msg.op === '$use') return;
@@ -304,11 +307,11 @@ export async function start(apps, { process: proc = globalThis.process, timers =
     }
     // A reply to a scope of an actor here (\`<file>:waiting\`): that actor, the rest under it.
     if (known.has(head)) return deliver(head, fromFile, msg, rest);
-    if (typeof head !== 'string' || !isFilePath(head)) return outside(msg);
+    if (typeof head !== 'string' || !isFilePath(head)) return leave(fromFile, msg);
     const sender = actors.get(fromFile);
     let file;
-    try { file = resolveActor(head, { from: sender.dir, appRoot: sender.app.dir }); } catch { return outside(msg); }
-    if (!known.has(file)) return outside(msg);
+    try { file = resolveActor(head, { from: sender.dir, appRoot: sender.app.dir }); } catch { return leave(fromFile, msg); }
+    if (!known.has(file)) return leave(fromFile, msg);
     return deliver(file, fromFile, msg, rest);
   };
   // The actor of a file, made if it doesn't exist yet: its body runs, then `ready` settles.

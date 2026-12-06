@@ -1,0 +1,12 @@
+use Door = "./door"
+use Gate = "gate" as { knock () -> (Text) }
+
+@opened = () -> {
+  d Text = Door.opened()
+  return d
+}
+
+@knock = () -> {
+  k Text = Gate.knock()
+  return k
+}
