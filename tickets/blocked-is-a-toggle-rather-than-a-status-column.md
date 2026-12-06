@@ -17,3 +17,11 @@ UI TBD. Perhaps the word Blocked inside the workstation tag ... `[mpb: Blocked]`
 - **The work order:** "resume" is my unflagged WIP ticket; "unblock" is a flagged one of mine
   whose blocker has resolved (its flag cleared). `claim.mjs block <slug>` / `unblock <slug>` set
   and clear it and push, as a claim does. Memory's Blocked rules follow.
+
+## On landing
+
+The board's data on `kanban` changes with it, once `main` has it (the code before it still reads
+the Blocked column): each slug in `lists/blocked` appended to `lists/active` and written to
+`blocked`; `lists/blocked` removed; the `blocked  Blocked` line dropped from `columns` (and from
+`~/code/kulakanban`'s own `columns`). Until then a ticket in the Blocked column has a void claim
+under the new `claim.mjs`.
