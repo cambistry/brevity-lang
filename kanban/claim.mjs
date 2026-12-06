@@ -17,6 +17,10 @@
 //                                          and print those to land
 //   node kanban/claim.mjs list             print the claims
 //
+// A claim holds only while its ticket is in Active or Blocked: one left on a ticket anywhere else
+// (moved there by hand or by a board) is void. A claim takes the place of a void one, and
+// releases the rest in its commit.
+//
 // Each pulls first and pushes after. A push refused because another station pushed first is
 // undone, pulled and tried again; if by then another station holds the claim, it wins, and
 // `claim` exits 2 (`next` goes on to the next ticket). The push decides every race.
@@ -92,15 +96,27 @@ const readList = (status) => {
   return fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').map(l => l.trim()).filter(Boolean) : [];
 };
 const writeList = (status, slugs) => fs.writeFileSync(path.join(LISTS, status), slugs.map(s => `${s}\n`).join(''));
+const HOLDING = ['active', 'blocked'];
+const holding = () => new Set(HOLDING.flatMap(readList));
+// A claim that holds: its ticket in Active or Blocked.
+const heldOf = (slug) => holding().has(slug) ? claimOf(slug) : null;
+// The claims on tickets outside Active and Blocked.
+const voidClaims = () => {
+  if (!fs.existsSync(CLAIMS)) return [];
+  const h = holding();
+  return fs.readdirSync(CLAIMS).filter(f => !f.startsWith('.') && !h.has(f));
+};
 
 // Claims `slug` for this station: { ok: true }, or { ok: false, by } when another holds it.
 export function claim(slug) {
   for (let i = 0; i < TRIES; i++) {
     pull();
     if (!fs.existsSync(path.join(WORKTREE, 'tickets', `${slug}.md`))) throw new Error(`kanban: no ticket ${slug}`);
-    const held = claimOf(slug);
+    const held = heldOf(slug);
     if (held && held.station !== me()) return { ok: false, by: held.station };
     const now = new Date().toISOString();
+    const voided = voidClaims().filter(s => s !== slug);
+    for (const s of voided) fs.rmSync(path.join(CLAIMS, s));
     fs.mkdirSync(CLAIMS, { recursive: true });
     fs.writeFileSync(path.join(CLAIMS, slug), formatClaim({ station: me(), agent: isAgent(), since: held?.since || now, last: now }));
     // To the bottom of Active, out of whichever list held it.
@@ -111,7 +127,8 @@ export function claim(slug) {
     }
     const active = readList('active');
     if (!active.includes(slug)) writeList('active', [...active, slug]);
-    if (commitAndPush(`claim: ${slug}`, [`claims/${slug}`, 'lists/active', ...touched])) return { ok: true };
+    const message = voided.length ? `claim: ${slug}; release ${voided.join(' ')}` : `claim: ${slug}`;
+    if (commitAndPush(message, [`claims/${slug}`, 'lists/active', ...touched, ...voided.map(s => `claims/${s}`)])) return { ok: true };
   }
   throw new Error(`kanban: could not push the claim on ${slug} after ${TRIES} tries`);
 }
@@ -120,7 +137,7 @@ export function claim(slug) {
 export function next() {
   pull();
   for (const slug of readList('queued')) {
-    if (claimOf(slug)) continue;
+    if (heldOf(slug)) continue;
     if (claim(slug).ok) return slug;
   }
   return null;

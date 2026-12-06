@@ -18,7 +18,7 @@ const claims = join(root, '.kanban', 'claims');
 for (const d of [app, lists, tickets, claims]) mkdirSync(d, { recursive: true });
 cpSync(join(bv, '..', 'station.mjs'), join(root, 'kanban', 'station.mjs'));
 cpSync(bv, app, { recursive: true, filter: (src) => !/__tests__|\.opre-build|\.scratch/.test(src) });
-writeFileSync(join(root, '.kanban', 'columns'), 'inbox   Inbox\nactive  Active\ndone    Done\n');
+writeFileSync(join(root, '.kanban', 'columns'), 'inbox   Inbox\nactive  Active\nblocked Blocked\ndone    Done\n');
 // .kanban as a worktree has it: the board starts only over one.
 writeFileSync(join(root, '.kanban', '.git'), 'gitdir: none\n');
 writeFileSync(join(lists, 'inbox'), 'alpha\nbeta\n');
@@ -112,5 +112,21 @@ describe('the board\'s claims', () => {
     await key('\x1b[A');
     expect((await key('\r'))[1]).toBe(' Inbox  ·  alpha.md  ·  claimed by Chriss-Mac-mini (last activity 1h ago)');
     await key('\x1b');
+  });
+
+  it('a claim holds in Blocked; a move anywhere else releases it, whoever holds it', async () => {
+    await key(' ');
+    await key('\x1b[C');
+    await key('\r');
+    await key(' ');
+    await key('\x1b[C');
+    await key('\r');
+    await new Promise((r) => setTimeout(r, 100));
+    expect(readFileSync(join(claims, 'alpha'), 'utf8')).toMatch(/^station: Chriss-Mac-mini\n/);
+    await key(' ');
+    await key('\x1b[C');
+    await key('\r');
+    await new Promise((r) => setTimeout(r, 100));
+    expect(existsSync(join(claims, 'alpha'))).toBe(false);
   });
 });

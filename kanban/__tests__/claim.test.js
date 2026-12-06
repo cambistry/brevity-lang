@@ -120,6 +120,41 @@ describe('a claim\'s life', () => {
     expect(claimer('beta', 'x')).toBe(null);
   });
 
+  // A move by hand, as a board or a person makes one: `slug` out of Active into `to`, pushed.
+  const moveByHand = (name, slug, to) => {
+    const at = station(name);
+    const list = (f) => (fs.existsSync(path.join(at, 'lists', f)) ? lines(name, `lists/${f}`) : []);
+    fs.writeFileSync(path.join(at, 'lists', 'active'), list('active').filter(s => s !== slug).map(s => `${s}\n`).join(''));
+    fs.writeFileSync(path.join(at, 'lists', to), [slug, ...list(to)].map(s => `${s}\n`).join(''));
+    git(at, 'add', '-A');
+    git(at, 'commit', '-qm', 'order');
+    git(at, 'push', '-q', 'origin', 'kanban');
+  };
+
+  it('a claim on a ticket moved out of Active and Blocked is void: the next claim releases it', () => {
+    run('alpha', 'claim', 'x');
+    moveByHand('alpha', 'x', 'review');
+    expect(run('beta', 'claim', 'y').status).toBe(0);
+    expect(claimer('alpha', 'x')).toBe(null);
+    expect(claimer('alpha', 'y')).toBe('beta');
+    expect(git(station('alpha'), 'log', '-1', '--format=%s')).toBe('claim: y; release x');
+  });
+
+  it('a void claim on a Queued ticket doesn\'t keep next from taking it', () => {
+    run('alpha', 'claim', 'x');
+    moveByHand('alpha', 'x', 'queued');
+    expect(run('beta', 'next').stdout).toBe('x\n');
+    expect(claimer('alpha', 'x')).toBe('beta');
+  });
+
+  it('a claim in Blocked holds', () => {
+    run('alpha', 'claim', 'x');
+    moveByHand('alpha', 'x', 'blocked');
+    expect(run('beta', 'claim', 'x').status).toBe(2);
+    expect(run('beta', 'claim', 'y').status).toBe(0);
+    expect(claimer('alpha', 'x')).toBe('alpha');
+  });
+
   it('another station\'s claim is not released', () => {
     run('alpha', 'claim', 'x');
     const r = run('beta', 'release', 'x');

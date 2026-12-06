@@ -827,12 +827,13 @@ drop! = {
 
 ------------------------------------------------------------------------
 A move into Active claims the card for this station, unless another
-holds it; a move out of Active releases its claim, whoever holds it.
+holds it. A claim holds only in Active and Blocked: a move anywhere else
+(Review, back to Queued) releases it, whoever holds it.
 ------------------------------------------------------------------------
 claimByMove! = (card Text, from Text, to Text) -> {
   held = List.contains(claimSlugs, card)
   if from != to and to == "active" and not held { claim!(card) }
-  else if from != to and from == "active" { unclaim!(card) }
+  else if from != to and to != "active" and to != "blocked" and held { unclaim!(card) }
 }
 claim! = (card Text) -> {
   Claims.claim!(card)
