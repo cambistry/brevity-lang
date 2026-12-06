@@ -1,5 +1,6 @@
 ---
 created: 2026-12-06
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/test-destructuring-a-type-value-by-spread-positional-named-and-mixed
 ---
 # Test destructuring a type value by spread: positional, named and mixed
 
