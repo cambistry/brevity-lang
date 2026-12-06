@@ -599,3 +599,4 @@ use-bang-should-bring-an-actor-into-existence
 lineal-rework
 an-untyped-bind-of-a-call-takes-its-known-type
 a-member-call-is-a-statement-in-a-repeat-body
+a-snapshot-of-a-changing-cell-in-a-live-string
