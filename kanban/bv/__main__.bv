@@ -1696,17 +1696,16 @@ start! = {
   problem = if not linked { "board: no .kanban worktree. Set up with:\n  git fetch origin kanban\n  git worktree add .kanban kanban\n" }
     else if not tty { "board: needs a terminal (or use --print [status...])\n" }
     else { "" }
-  if problem != "" { refuse!(problem) } else { begin! }
+  if problem != "" {
+    Process.error(text: problem)...
+    Process.exit(code: 1)...
+  } else { begin! }
 }
 gitted = () : Boolean -> {
   ns List[Text] = kanbanRepo.names
   if List.size(ns) > 0 { return true }
   text, version = kanbanLink.read
   text != null
-}
-refuse! = (problem Text) -> {
-  Process.error(text: problem)...
-  Process.exit(code: 1)...
 }
 
 ------------------------------------------------------------------------

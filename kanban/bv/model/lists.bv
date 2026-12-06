@@ -183,7 +183,7 @@ A status's list without a card, written only if it held it.
 drop! = (status Text, card Text) -> {
   l Lines | null = lists[status]
   held List[Text] = Lines.slugs(l ?? Lines(""))
-  left = List.concat(List.before(held, card), List.after(held, card))
+  left = List.filter(held) (c) -> { c != card }
   if List.contains(held, card) { lists[status] <- Lines.from(left) }
 }
 
