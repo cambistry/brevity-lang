@@ -1,5 +1,6 @@
 import { tokenize } from '../../src/lexer.js';
 import { parse } from '../../src/parser.js';
+import { expectBehavior } from '../helpers.js';
 
 // Comments: `\` to the end of the line, `\\ … \\` inline, and fenced blocks. A Brevity source
 // with a comment is a `String.raw` template, so JS keeps its backslashes.
@@ -101,6 +102,18 @@ describe('\\\\ inline comments', () => {
     expect(fns.map(f => f.name)).toEqual(['@hello']);
   });
 
+  // A run of `\` opens it, and only a run of exactly that length closes it.
+  it('opened by a longer run, holds a shorter one, and closes on a run of its length', () => {
+    const fns = functions(String.raw`
+      @add = (a Integer, b Integer) -> { c = a \\\ holds \\ and \\\\ \\\ + b; return :c }
+    `);
+    expect(fns[0].body).toHaveLength(2);
+  });
+
+  it('opened by a longer run, a shorter one doesn\'t close it', () => {
+    expect(() => tokenize(String.raw`x = 1 \\\ never closed \\`)).toThrow(/Unclosed '\\\\\\' comment/);
+  });
+
   it('unclosed is an error', () => {
     expect(() => tokenize(String.raw`x = 1 \\ never closed`)).toThrow(/Unclosed '\\\\' comment/);
   });
@@ -110,6 +123,38 @@ describe('\\\\ inline comments', () => {
       x = 1 \\ opens here
       closes here \\
     `)).toThrow(/Unclosed '\\\\' comment/);
+  });
+});
+
+// The code around an inline comment runs as if it weren't there, the commented-out part not at
+// all: `* 10` and `"C:\\dir"` sit inside comments. On the wire a literal backslash is escaped,
+// `\\` (notes/opre-text-and-addresses-2026-11-27.md).
+describe('\\\\ inline comments, run', () => {
+  const script = String.raw`
+    @add = (a Integer, b Integer) -> a \\ * 10 \\ + b
+    @held = (a Integer, b Integer) -> a \\\ * 10, "C:\\dir" \\\ + b
+    @path = () -> "C:\\dir" \\\ a run of three closes it \\\
+  `;
+
+  it('a `\\\\` comment', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[2, 3], 'add'], ty: [['Integer', 'Integer']], from: 'c' } },
+      { output: { id: '1', re: [5], ty: ['Integer'], to: 'c' } },
+    );
+  });
+
+  it('a run of three, holding a `\\\\`', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[2, 3], 'held'], ty: [['Integer', 'Integer']], from: 'c' } },
+      { output: { id: '1', re: [5], ty: ['Integer'], to: 'c' } },
+    );
+  });
+
+  it('after a string holding a `\\\\`', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'path', from: 'c' } },
+      { output: { id: '1', re: [String.raw`C:\\dir`], ty: ['Text'], to: 'c' } },
+    );
   });
 });
 

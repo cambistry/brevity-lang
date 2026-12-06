@@ -6,12 +6,14 @@ syntax smoke tests.
 ## Comments
 
 `\` followed by a space or the end of the line comments out the rest of the line.
-`\\ … \\` is an inline comment, closed on the line it opens on:
+`\\ … \\` is an inline comment, closed on the line it opens on. It opens on a run of two or more
+`\` and closes on a run of exactly as many, so a longer run holds a shorter one:
 
 ```brevity
 \ a line comment
 PARAMS = a, b   \ to the end of the line
 fn = (a) { a * zed \\ inline \\ }
+path = f(a \\\ was "C:\\dir" \\\ , b)
 ```
 
 `\` followed by anything else is a compile error.

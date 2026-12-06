@@ -464,14 +464,28 @@ export function tokenize(source) {
     }
 
     // ── `\ ` comments to the end of the line; `\\ … \\` is an inline comment ──
+    // An inline comment opens on a run of two or more `\` and closes on a run of exactly as
+    // many, on its own line, so a longer run can hold a shorter one.
     // A line holding a comment is not blank. Every other `\x` is reserved.
     if (source[i] === '\\') {
       const next = source[i + 1];
       if (next === '\\') {
-        const close = source.indexOf('\\\\', i + 2);
-        const eol = source.indexOf('\n', i + 2);
-        if (close < 0 || (eol >= 0 && close > eol)) throw new Error(`Unclosed '\\\\' comment: it closes on its own line (line ${lineAt(i)})`);
-        i = close + 2;
+        let n = 2;
+        while (source[i + n] === '\\') n++;
+        const eol = source.indexOf('\n', i + n);
+        const end = eol < 0 ? source.length : eol;
+        let j = i + n;
+        let close = -1;
+        while (j < end) {
+          if (source[j] !== '\\') { j++; continue; }
+          let m = 1;
+          while (source[j + m] === '\\') m++;
+          if (m === n) { close = j; break; }
+          j += m;
+        }
+        const run = '\\'.repeat(n);
+        if (close < 0) throw new Error(`Unclosed '${run}' comment: it closes on its own line, on a run of exactly ${n} '\\' (line ${lineAt(i)})`);
+        i = close + n;
         continue;
       }
       if (next === undefined || next === ' ' || next === '\t' || next === '\n' || next === '\r') {

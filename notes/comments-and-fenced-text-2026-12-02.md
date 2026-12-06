@@ -24,6 +24,10 @@ A louder block comment.
 - `\` followed by a space or the end of the line comments out the rest of the line.
 - `\\ … \\` is an inline comment. It closes on the line it opens on; an unclosed one is a
   compile error.
+- (2026-12-05) An inline comment opens on a run of two or more `\` and closes only on a run of
+  exactly as many, as a `-` fence closes on exactly its opener's length: `\\\ "C:\\dir" \\\` holds
+  the `\\`. A run of another length inside is part of the comment. Its text can't end in `\`
+  flush against the closer (the run would be longer); a space separates them.
 - `\` followed by anything else is a compile error. Every `\x` pair is reserved.
 - A fence is a line of nothing but `-` or nothing but `=`, three or more. A fence that
   starts a line opens a block comment. A `-` comment closes on a `-` fence of exactly its
