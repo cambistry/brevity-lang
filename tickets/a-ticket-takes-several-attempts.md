@@ -23,8 +23,9 @@ Want:
   2026-12-06): the peek shows the ticket and each tail, the selected one expanded, so parallel
   work cross-pollinates. Landing appends the winner's tail to the ticket; superseded tails stay
   readable. The workflow's rules (`memory/`) for Blocked sections and decisions move to the tail.
-- A tail is wholly its station's (the user, 2026-12-06): only it writes there; the user's answer
-  about the solution is recorded by the station, one about the problem goes in the ticket.
+- A tail is its station's and its operator's (the user, 2026-12-06): the station writes its
+  progress and questions, the operator answers design questions there; no one else writes in it.
+  An answer about the problem goes in the ticket.
 - A rejection closes the attempt: its tail read-only, its branch kept, the reason recorded as the
   maintainer's (beside the tail, not in it). A fix is a fresh attempt from the ticket, its tail
   linking the rejected one. This replaces the reJected flow (a `## Rejected` section in the

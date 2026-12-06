@@ -114,9 +114,11 @@ Decentralized multi-station state coordination against real cryptographic securi
   is its own, signed by its attempter. Every tail is visible to every attempter, so parallel work
   cross-pollinates: another's questions, answers, progress and branch. Acceptance appends the
   winner's tail to the ticket as its record; superseded tails stay readable.
-- **A tail is one station's, wholly** (the user, 2026-12-06): only its station writes it (signs
-  it); an answer about the solution is recorded there by the station, one about the problem goes
-  in the ticket. A rejection closes the attempt: its tail read-only, its branch kept, the
+- **A tail is its station's and its operator's** (the user, 2026-12-06): written by the station
+  and by the person running it (signed by the station key or the operator's key that delegated
+  it), no one else. The operator answers the attempt's design questions in its tail; an answer
+  about the problem goes in the ticket. Where the maintainer isn't the operator, the maintainer's
+  say on the solution is review (accept or reject). A rejection closes the attempt: its tail read-only, its branch kept, the
   rejection a maintainer's move with its reason, shown with the tail. A fix is a fresh attempt
   from the ticket, a new tail and branch, which may link the rejected tail(s) as history. Tails
   are keyed by attempt (a station may attempt again).
