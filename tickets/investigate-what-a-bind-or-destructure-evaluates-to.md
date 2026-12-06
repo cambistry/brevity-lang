@@ -43,5 +43,6 @@ c <- n                          \ the address of c
 (c <- n)...                     \ silent-wrapped: not evaluated, and can't be assigned
 ```
 
-Open, to settle before the build: a writer's body ending on `c <- n` replies self today. Does it
-reply `&c` under this rule, or does a writer's self stand?
+"Think Ruby" (the user, 2026-12-06): a body's value is its last expression, always, a writer's
+included. So a writer whose body ends on `c <- n` replies `&c`, and one ending on `m = n + 1`
+replies 5: a writer's reply is self only when its body ends on `self`.
