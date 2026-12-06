@@ -1,7 +1,5 @@
 an-object-cell-or-param-destructures-on-erlang-and-rust
 a-destructure-at-file-level-binds-cells
-undo-js-direct-local-calls-until-they-are-a-pass
-js-calls-a-local-function-directly
 test-that-renders-as-a-single-backslash-inside-an
 once-reads-without-subscribing
 test-what-use-bang-claims
