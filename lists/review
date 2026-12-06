@@ -3,3 +3,4 @@ test-destructuring-a-type-value-by-spread-positional-named-and-mixed
 sub-sub-both-supported
 blocked-is-a-toggle-rather-than-a-status-column
 a-live-string-made-by-a-function-keeps-its-own-snapshot
+an-object-reply-s-named-values-read-as-positionals-on-erlang-and-rust
