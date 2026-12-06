@@ -1,3 +1,4 @@
 an-object-cell-or-param-destructures-on-erlang-and-rust
 a-null-field-goes-on-the-wire-as-null
 nested-destructuring-in-params
+a-param-destructures-a-type-s-fields-by-spread
