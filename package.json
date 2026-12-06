@@ -23,7 +23,8 @@
     "test:opre": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/.bin/jest --selectProjects opre --no-coverage",
     "test:board": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/.bin/jest --selectProjects board --no-coverage",
     "opre": "node opre/opre.mjs",
-    "test:mutants": "MUTATION_SWEEP=1 node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/.bin/jest --selectProjects js --no-coverage --testPathPattern=syntax/mutation"
+    "test:mutants": "MUTATION_SWEEP=1 node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/.bin/jest --selectProjects js --no-coverage --testPathPattern=syntax/mutation",
+    "kill:bar": "! sudo pkill TouchBarServer; killall ControlStrip"
   },
   "keywords": [
     "brevity",
