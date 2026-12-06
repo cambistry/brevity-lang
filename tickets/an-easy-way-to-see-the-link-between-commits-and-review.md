@@ -1,5 +1,6 @@
 ---
 created: 2026-11-30
+commit: https://github.com/cambistry/brevity-lang/commit/568026f447863113b6ea68a09181b2e84bddaa78
 ---
 # An easy way to see the link between commits and review tickets?
 
