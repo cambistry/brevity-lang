@@ -16,13 +16,18 @@
 // the claim and the worktree: settle it on the branch and run refresh.mjs <slug> again. A push
 // another station beat (it refreshed the ticket first) releases the claim.
 //
-// Exits 0 refreshed (or nothing to refresh), 1 for a conflict or a failing run to settle, and 2
-// when another station holds the claim on the ticket named.
+// A landing moves main, so a refresh makes way for one: none starts while a station holds the
+// landing slot, and a landing claim drops every refresh claim. A refresh whose claim is dropped
+// stops at its next step (before its tests, or before its push), and pushes nothing.
+//
+// Exits 0 refreshed (or nothing to refresh, or stopped for a landing), 1 for a conflict or a
+// failing run to settle, and 2 when another station holds the claim on the ticket named, or the
+// landing slot.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { git, tryGit, hasOrigin, catchUp, worktreeOf, ensureWorktree, originBranches, takeOrigin, dropWorktree, rebase, test as runTests, refreshTestsFor, pushBranch } from './branch.mjs';
-import { take, release } from './claim.mjs';
+import { take, release, holds } from './claim.mjs';
 
 const say = (m) => process.stderr.write(`refresh: ${m}\n`);
 
@@ -35,8 +40,9 @@ function inReview(repo) {
 }
 
 // What became of the one ticket: { slug, result }, result one of `current` (main hadn't moved),
-// `refreshed`, `conflict`, `failed`, `raced` (another station pushed it first) or `claimed`
-// (another station refreshes it); {} when no ticket needs it.
+// `refreshed`, `conflict`, `failed`, `raced` (another station pushed it first), `claimed`
+// (another station refreshes it), `landing` (a station holds the landing slot) or `dropped` (a
+// landing claim dropped its claim); {} when no ticket needs it.
 export function refresh({ slug: named = null, test = null, repo = git(process.cwd(), 'rev-parse', '--show-toplevel'), log = say } = {}) {
   const board = path.join(repo, '.kanban');
   const { pushed, slugs } = inReview(repo);
@@ -49,6 +55,7 @@ export function refresh({ slug: named = null, test = null, repo = git(process.cw
     if (!named && !behind(slug)) continue;
     const r = take(slug, 'refresh', { board, log });
     if (!r.ok) {
+      if (r.landing) { log(`${r.by} lands ${r.ticket}: no refresh while it does`); return { slug, result: 'landing' }; }
       if (named) { log(`${slug}: ${r.by} refreshes it`); return { slug, result: 'claimed' }; }
       continue;
     }
@@ -61,11 +68,21 @@ export function refresh({ slug: named = null, test = null, repo = git(process.cw
     const made = !fs.existsSync(worktreeOf(repo, slug));
     const wt = ensureWorktree(repo, slug);
     let keep = false;
+    let held = true;
+    // Whether a landing claim dropped this refresh's.
+    const dropped = () => {
+      if (holds(slug, 'refresh', { board })) return false;
+      held = false;
+      log(`${slug}: a landing dropped the refresh: stopped, nothing pushed`);
+      return true;
+    };
     try {
       if (pushed.has(slug) && !resumed) takeOrigin(repo, slug);
       if (!resumed && tryGit(repo, 'merge-base', '--is-ancestor', base, `t/${slug}`)) return 'current';
       if (!rebase(wt)) { keep = true; log(`${slug}: t/${slug} does not rebase cleanly onto main: settle it in ${wt}, and run refresh.mjs ${slug} again`); return 'conflict'; }
+      if (dropped()) return 'dropped';
       if (!runTests(repo, slug, base, test, log, test ? {} : { choose: refreshTestsFor })) { keep = true; log(`${slug}: tests failed, in ${wt}: fix them, and run refresh.mjs ${slug} again`); return 'failed'; }
+      if (dropped()) return 'dropped';
       try {
         pushBranch(repo, slug);
       } catch {
@@ -76,7 +93,7 @@ export function refresh({ slug: named = null, test = null, repo = git(process.cw
       return 'refreshed';
     } finally {
       if (!keep) {
-        release(slug, { board });
+        if (held) release(slug, { board });
         if (made) dropWorktree(repo, slug);
       }
     }
@@ -96,5 +113,5 @@ if (MAIN) {
     process.exit(1);
   }
   if (!r.slug) say('no ticket in Review is behind main');
-  process.exit(r.result === 'conflict' || r.result === 'failed' ? 1 : r.result === 'claimed' ? 2 : 0);
+  process.exit(r.result === 'conflict' || r.result === 'failed' ? 1 : r.result === 'claimed' || r.result === 'landing' ? 2 : 0);
 }

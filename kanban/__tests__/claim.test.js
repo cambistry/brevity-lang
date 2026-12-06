@@ -213,6 +213,19 @@ describe('landing and refresh claims', () => {
     expect(claimer('alpha', 'y')).toBe('beta');
   });
 
+  it('a landing claim drops every refresh claim, and none is taken while it holds', () => {
+    setLists('alpha', { queued: ['z'], accepted: ['x'], review: ['y', 'z'] });
+    run('alpha', 'refresh', 'y');
+    run('beta', 'refresh', 'z');
+    expect(run('beta', 'land', 'x').status).toBe(0);
+    expect(git(station('beta'), 'log', '-1', '--format=%s')).toBe('land: x; drop the refresh of y z');
+    expect(claimer('alpha', 'y')).toBe(null);
+    expect(claimer('alpha', 'z')).toBe(null);
+    const r = run('alpha', 'refresh', 'y');
+    expect(r.status).toBe(2);
+    expect(r.stderr).toBe('kanban: x is claimed by beta to land\n');
+  });
+
   it('is refused for a ticket outside the list it works in', () => {
     const r = run('alpha', 'land', 'x');
     expect(r.status).toBe(1);

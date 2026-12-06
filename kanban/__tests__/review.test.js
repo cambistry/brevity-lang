@@ -202,6 +202,35 @@ describe('refreshing a ticket in Review', () => {
     expect(refresh({ slug: 's', test: counting(), repo, ...quiet })).toEqual({ slug: 's', result: 'claimed' });
   });
 
+  // A landing moves main again: a refresh makes way for one.
+  const landingClaim = () => {
+    const board = path.join(other, '.kanban');
+    git(board, 'pull', '-q', '--rebase', 'origin', 'kanban');
+    commit(board, 'lists/accepted', 'x\n', 'order');
+    commit(board, 'claims/x', `station: there\nwork: land\nsince: ${new Date().toISOString()}\nlast: ${new Date().toISOString()}\n`, 'land: x');
+    git(board, 'push', '-q', 'origin', 'kanban');
+  };
+
+  it('none starts while a station holds the landing slot', () => {
+    landsOnMain('lib/x.js');
+    landingClaim();
+    expect(refresh({ test: counting(), repo, ...quiet })).toEqual({ slug: 's', result: 'landing' });
+    expect(branchLog()).toBe('WIP: s\nsrc');
+    expect(claimOnOrigin()).toBe(null);
+  });
+
+  it('one whose claim a landing drops stops at its next step, and pushes nothing', () => {
+    landsOnMain('lib/x.js');
+    const board = path.join(other, '.kanban');
+    // The landing claim, taken while the tests run, drops the refresh's.
+    const lands = `git -C '${board}' pull -q --rebase origin kanban && git -C '${board}' rm -q claims/s && git -C '${board}' commit -qm 'land: x; drop the refresh of s' && git -C '${board}' push -q origin kanban`;
+    const said = [];
+    expect(refresh({ test: lands, repo, log: (m) => said.push(m) })).toEqual({ slug: 's', result: 'dropped' });
+    expect(said).toContain('s: a landing dropped the refresh: stopped, nothing pushed');
+    expect(branchLog()).toBe('WIP: s\nsrc');
+    expect(claimOnOrigin()).toBe(null);
+  });
+
   // A ticket in Review belongs to no station.
   it('any station refreshes it: one with no worktree makes one, and removes it after', () => {
     landsOnMain('lib/x.js');

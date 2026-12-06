@@ -207,10 +207,12 @@ export function release(slug, { board: wt = WORKTREE } = {}) {
 // Claims `slug` for this station to land it (`work` 'land', an Accepted ticket, kanban/land.mjs)
 // or refresh it ('refresh', one in Review, kanban/refresh.mjs), its list unchanged: { ok: true,
 // resumed } (resumed: this station held it already), or { ok: false, by, ticket } when another
-// station holds it. One station lands at a time: a
-// landing claim on any Accepted ticket holds the one landing slot. A refresh claim is the
-// ticket's alone. A rival claim quiet TAKEOVER_MINUTES is taken over, removed in the same commit,
-// as are void claims. No board (a repository without .kanban), no claim.
+// station holds it (landing: true when it holds the landing slot and the claim is to refresh).
+// One station lands at a time: a landing claim on any Accepted ticket holds the one landing
+// slot. A landing moves main, so every ticket in Review is behind it again: a landing claim drops
+// every refresh claim, any station's, and none is taken while one holds. A refresh claim is
+// otherwise the ticket's alone. A rival claim quiet TAKEOVER_MINUTES is taken over, removed in the
+// same commit, as are void claims. No board (a repository without .kanban), no claim.
 export function take(slug, work, { board: wt = WORKTREE, log = () => {} } = {}) {
   if (!fs.existsSync(wt)) return { ok: true, resumed: false };
   const b = board(wt);
@@ -219,22 +221,36 @@ export function take(slug, work, { board: wt = WORKTREE, log = () => {} } = {}) 
     b.pull();
     const st = b.statuses();
     if (st.get(slug) !== WORK_IN[work]) throw new Error(`kanban: ${slug} is in ${st.get(slug) ?? 'no list'}, not ${WORK_IN[work]}`);
-    const rivals = (work === 'land' ? b.readList('accepted') : [slug])
-      .map(s => [s, b.heldOf(s, st)]).filter(([, c]) => c && c.work === work && c.station !== mine);
+    const landing = b.readList('accepted').map(s => [s, b.heldOf(s, st)]).filter(([, c]) => c?.work === 'land');
+    const rivals = (work === 'land' ? landing : [[slug, b.heldOf(slug, st)]]).filter(([, c]) => c && c.work === work && c.station !== mine);
     const live = rivals.find(([, c]) => !quiet(c));
     if (live) return { ok: false, by: live[1].station, ticket: live[0] };
+    const lands = work === 'refresh' && landing.find(([, c]) => !quiet(c));
+    if (lands) return { ok: false, by: lands[1].station, ticket: lands[0], landing: true };
     const out = rivals.map(([s, c]) => { log(`taking over ${s} from ${c.station}, quiet since ${c.last}`); return s; });
     const voided = b.voidClaims(st).filter(s => s !== slug);
-    for (const s of [...out, ...voided]) fs.rmSync(path.join(b.claims, s));
+    const dropped = work === 'land' ? b.readList('review').filter(s => b.heldOf(s, st)?.work === 'refresh') : [];
+    for (const s of dropped) log(`dropping ${b.claimOf(s).station}'s refresh of ${s}`);
+    for (const s of [...out, ...voided, ...dropped]) fs.rmSync(path.join(b.claims, s));
     const held = b.claimOf(slug);
     const now = new Date().toISOString();
     fs.mkdirSync(b.claims, { recursive: true });
     fs.writeFileSync(path.join(b.claims, slug), formatClaim({ station: mine, agent: isAgent(), work, since: held?.station === mine && held.work === work ? held.since : now, last: now }));
-    const message = `${work}: ${slug}${out.length ? `; take over ${out.join(' ')}` : ''}${voided.length ? `; release ${voided.join(' ')}` : ''}`;
+    const message = `${work}: ${slug}${out.length ? `; take over ${out.join(' ')}` : ''}${voided.length ? `; release ${voided.join(' ')}` : ''}${dropped.length ? `; drop the refresh of ${dropped.join(' ')}` : ''}`;
     const resumed = held?.station === mine && held.work === work;
-    if (b.commitAndPush(message, [`claims/${slug}`, ...[...out, ...voided].map(s => `claims/${s}`)])) return { ok: true, resumed };
+    if (b.commitAndPush(message, [`claims/${slug}`, ...[...out, ...voided, ...dropped].map(s => `claims/${s}`)])) return { ok: true, resumed };
   }
   throw new Error(`kanban: could not push the ${work} claim on ${slug} after ${TRIES} tries`);
+}
+
+// Whether this station still holds its `work` claim on `slug`, as origin has the board: a
+// refresh checks it between its steps, since a landing claim drops it.
+export function holds(slug, work, { board: wt = WORKTREE } = {}) {
+  if (!fs.existsSync(wt)) return true;
+  const b = board(wt);
+  b.pull();
+  const c = b.heldOf(slug);
+  return !!c && c.station === stationName({ cwd: wt }) && c.work === work;
 }
 
 // The tickets in Review whose branch on origin doesn't hold origin's main: those to refresh.
@@ -437,7 +453,7 @@ if (MAIN) {
     else if (cmd === 'accepted') for (const s of accepted()) console.log(s);
     else if ((cmd === 'land' || cmd === 'refresh') && slug) {
       const r = take(slug, cmd, { log: (m) => console.error(`kanban: ${m}`) });
-      if (!r.ok) { console.error(`kanban: ${r.ticket} is claimed by ${r.by} to ${cmd}`); process.exit(2); }
+      if (!r.ok) { console.error(`kanban: ${r.ticket} is claimed by ${r.by} to ${r.landing ? 'land' : cmd}`); process.exit(2); }
     } else if (cmd === 'work') for (const l of work()) console.log(l);
     else if (cmd === 'list') {
       pull();
