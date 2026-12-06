@@ -1,6 +1,6 @@
 ---
 created: 2026-12-06
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/opre-gives-an-outside-call-no-from
+commit: https://github.com/cambistry/brevity-lang/commit/a93a027f38ca13285de298e9c53a60d7ad3cfd79
 ---
 # opre gives an outside call no `from`
 
