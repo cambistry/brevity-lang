@@ -1,5 +1,6 @@
 ---
 created: 2026-12-05
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-null-field-goes-on-the-wire-as-null
 ---
 # A null field goes on the wire as null
 
