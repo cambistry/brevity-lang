@@ -567,3 +567,17 @@ compiling-against-the-html-manifest-reads-it-anew-each-time
 preamble-tree-shaking
 optimisation-flatten-single-construction-classes-on-rust
 review-entire-test-suite-for-unneeded-wrapper-functions
+a-map-that-is-a-function-s-value-is-used
+a-lambda-in-a-class-reads-an-outer-dir-s-entries
+a-function-value-replied-from-a-lineal-body-is-tagged-text
+a-dot-read-of-a-type-s-function-on-any-expression-is-refused-as-on-a-name
+a-function-whose-reply-type-isn-t-inferred-is-seen-as-silent-from-another-file
+a-one-value-bind-short-of-its-value-names-it
+a-loop-is-written-in-an-if-s-block
+an-if-s-block-holds-a-list-destructure-and-a-launch
+text-is-nfc-where-it-enters-a-program
+reading-an-actor-s-own-protected-and-private-entries
+over-gives-its-function-the-element-s-index
+prefix-bang-negates
+reference-to-a-foreign-function-svc-fn-not-svc-fn
+implement-return-unhandled-bv-equivalent-of-a-guard

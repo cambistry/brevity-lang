@@ -29,3 +29,10 @@ Needs a design pass before code. Options to weigh:
 
 Done when the rule is decided in the note, then built and tested on js, erlang and rust (one
 ticket or a follow-up).
+
+## Related (2026-12-05)
+
+`return unhandled` (`implement-return-unhandled-bv-equivalent-of-a-guard`, `dd00d941`,
+`notes/return-unhandled-2026-12-04.md`) already goes on to the later clauses "of any shape that
+takes its args", inlined behind their tests (`src/declines.js`), a value clause tested by its
+value. That is the second option above, built: a value clause's fold could reuse it.
