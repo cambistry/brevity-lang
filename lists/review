@@ -6,8 +6,6 @@ undo-js-direct-local-calls-until-they-are-a-pass
 js-calls-a-local-function-directly
 test-that-renders-as-a-single-backslash-inside-an
 once-reads-without-subscribing
-tickets-are-released-by-a-workstation-when-put-in-review
 test-what-use-bang-claims
 investigate-what-a-bind-or-destructure-evaluates-to
 test-destructuring-a-type-value-by-spread-positional-named-and-mixed
-work-order-lands-then-refreshes-then-works
