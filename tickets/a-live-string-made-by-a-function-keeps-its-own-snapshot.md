@@ -150,3 +150,18 @@ runtime joins; 3 class subscriptions; 4 elements and attributes (incl. browser);
 note, index.md. Tests that change: live_text.test.js (bound-name `$sub` replays the hole's
 own value; element hole children; a replying function may take params), live_text_values
 (reply becomes a list), xml/attribute_holes (parts lists); snapshots gains the `a`/`b` case.
+
+### Progress
+
+- js green (whole project) on the branch, `WIP:` commits. Done there: `LiveText` (src/extract_passes.js
+  `liveText`, made in a function only; actor level keeps one hole per string, its `#{ }`s in
+  plain `snapN__` bindings made at start); `liveReplies` marks `liveReply` and tags the reply by
+  position (`wireTag`: `Text` / `&Text`); `liveReads` joins live values read as Text
+  (`LiveTextJoin`), refuses one stray in place; `&Text` args pass the parts (`liveArg`);
+  element content splices a made string's parts (in place, or a no-param function's call);
+  a live attribute is its parts (`{type: 'parts'}`; one hole alone stays that hole).
+  js runtime: a made string is an array of Text and `_BvHole`s; `#_liveJoin`, `#_holeRead`,
+  `#_sendHeld`; `sub` on a parts handle subscribes each hole and joins.
+- Next: dom/browser (attribute parts lists in src/codegen/browser/runtime.js), then erlang and
+  rust (LiveText value, join, `&Text` param read, class subscription to parts, attribute parts,
+  reply tags), then the note and index.md files.
