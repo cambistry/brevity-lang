@@ -32,14 +32,8 @@ Point(x, y) = p                         \ the same in a body
 - Next: the parser's pattern in a param's type slot and on a bind's left, binding on js, erlang
   and rust (each target's destructure code), errors (wrong type, arity), tests per form.
 
-## Blocked
+## Who builds it (2026-12-06)
 
-Waits on the user (2026-12-06): who builds the type pattern. `a-param-destructures-a-type-s-fields-by-spread`
-is in WIP at Christophers-MacBook-Pro-3 since 18:57; under the decision its form is `(T(r))`,
-the same pattern in a param's type slot this ticket builds (`notes/type-patterns-2026-12-06.md`).
-Leaning: that station builds the param pattern for a type's value there; this ticket then adds
-what's left (an Object's and a class's patterns, `Point(x, y) = p` in a body, the errors), on
-its branch once it lands. Or this one builds it all and that ticket closes with it.
-
-Done: nothing (no branch). `notes/type-patterns-2026-12-06.md` is still uncommitted in the main
-checkout.
+The user moved this ticket and `a-param-destructures-a-type-s-fields-by-spread` back to Queued, in
+that order (11:50): this station builds the type pattern here, the param form for a type's value
+included; that ticket then adds only what's left of its own.
