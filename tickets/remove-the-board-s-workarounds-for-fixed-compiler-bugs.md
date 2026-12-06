@@ -1,6 +1,6 @@
 ---
 created: 2026-12-05
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/remove-the-board-s-workarounds-for-fixed-compiler-bugs
+commit: https://github.com/cambistry/brevity-lang/commit/2c1499446cb7b3f168ba6a223ec91b2f0b73c71a
 ---
 # Remove the board's workarounds for fixed compiler bugs
 
