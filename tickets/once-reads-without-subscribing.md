@@ -20,6 +20,10 @@ Want, on js, erlang and rust:
 - `once` is reserved.
 - A closure written inside is its own function: subscribed to, its reads are live unless it has
   a `once` of its own.
-- A function whose body is `once { … }` answers a `$sub` once.
+- A function whose body is `once { … }` rejects `$sub` and `$sub.`, `unhandled` (the user, 2026-12-06). One that reads nothing subscribable is refused too, once that can be decided: `a-function-that-reads-nothing-subscribable-refuses-sub`.
 
 The spellings considered and not taken are in the note.
+
+## Rejected 2026-12-06
+
+Incorrectly specced: "a function whose body is `once { … }` answers a `$sub` once". `once` before a function body should reject `$sub` and `$sub.`.
