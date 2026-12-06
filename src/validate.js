@@ -635,6 +635,15 @@ function hoistArgAs(ast) {
             n[k] = bind(pre, value, t);
           }
         }
+        // A subscript's key, and a cell write's value: `xs[k as Integer]`, `c <- v as Text`.
+        if (n.type === 'IndexExpr' && n.expr?.attestedAsEnc !== undefined) {
+          const { attestedAsEnc: t, attestedAs: _, ...value } = n.expr;
+          n.expr = bind(pre, value, t);
+        }
+        if (n.type === 'SetStatement' && n.value?.attestedAsEnc !== undefined) {
+          const { attestedAsEnc: t, attestedAs: _, ...value } = n.value;
+          n.value = bind(pre, value, t);
+        }
         // A type's construction takes its args as a call does: `T(n: k as Integer)`.
         if (n.type === 'FunctionCallExpr' || n.type === 'TypeConstruction') {
           const args = n.args || [];

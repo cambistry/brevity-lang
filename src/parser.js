@@ -1801,7 +1801,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           throw new Error(`Cannot ${isUpdate ? 'update' : 'set'} '${name}' — only '*Type' variables support '${isUpdate ? '<|' : '<-'}'`);
         }
         takeOp(); // SET (<-) or UPDATE (<|)
-        const value = parseExpr();
+        const value = parseArgValue();
         body.push(AST.setStatement(name, value, { updateOp: isUpdate ? '<|' : undefined }));
       } else if (isTypedAssignStart(true)) {
         parseTypedAssign(body);
@@ -1883,7 +1883,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           throw new Error(`Cannot ${isUpdate ? 'update' : 'set'} '${name}' — only '*Type' variables support '${isUpdate ? '<|' : '<-'}'`);
         }
       takeOp(); // SET (<-) or UPDATE (<|)
-      const value = parseExpr();
+      const value = parseArgValue();
       body.push(AST.setStatement(name, value, { updateOp: isUpdate ? '<|' : undefined }));
     } else if (peek().type === 'DOLLAR_IDENT' && tokens[pos + 1]?.type === 'EQUALS') {
       const name = take().value;
@@ -1984,7 +1984,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           }
           body.push(AST.actorSetStatement(name, args, { updateOp: isUpdate ? '<|' : undefined }));
         } else {
-          const firstExpr = parseExpr();
+          const firstExpr = parseArgValue();
           if (peek().type === 'COMMA') {
             const args = [{ expr: firstExpr, positional: true }];
             while (peek().type === 'COMMA') {
@@ -3234,15 +3234,23 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       }
     }
     // `File[Lines]("./columns")`: a construction given the type of what it holds
-    // (notes/file-views-and-codecs-2026-11-27.md). The type is a name's, so `x[0]` stays a
-    // subscript; the construction's args must follow.
+    // (notes/file-views-and-codecs-2026-11-27.md): a type in the brackets, then the args. Anything
+    // else in them is a key, so `x[0]` and `xs[List.size(ks) - 1]` stay subscripts.
     let contentType = null;
     if (result.type === 'Identifier' && peek().type === 'LBRACKET' && !peek().spaced
       && tokens[pos + 1]?.type === 'IDENT' && /^[A-Z]/.test(tokens[pos + 1].value)) {
+      const at = pos;
       consume(); // [
-      contentType = parseType();
-      expect('RBRACKET');
-      if (peek().type !== 'LPAREN' || peek().spaced) throw new Error(`'${result.name}[${contentType}]' is a construction: its args follow, '${result.name}[${contentType}](…)'`);
+      let type = null;
+      try { type = parseType(); } catch { type = null; }
+      if (type !== null && peek().type === 'RBRACKET' && tokens[pos + 1]?.type === 'LPAREN' && !tokens[pos + 1].spaced) {
+        consume(); // ]
+        contentType = type;
+      } else if (type !== null && peek().type === 'RBRACKET' && /^[A-Z]/.test(result.name)) {
+        throw new Error(`'${result.name}[${type}]' is a construction: its args follow, '${result.name}[${type}](…)'`);
+      } else {
+        pos = at;
+      }
     }
     while (peek().type === 'LPAREN') {
       const args = parseCallArgs();
@@ -3268,7 +3276,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           result = keyTok.type === 'NUMBER' ? AST.indexExpr(result, { index: keyTok.value }) : AST.indexExpr(result, { key: keyTok.value });
         } else {
           if (peek().type === 'RBRACKET') throw new Error(`Expected a key in '[…]'`);
-          const key = parseExpr();
+          const key = parseArgValue();
           expect('RBRACKET');
           result = { ...AST.indexExpr(result), expr: key };
         }
@@ -4678,7 +4686,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           }
           body.push(AST.actorSetStatement(name, args, { updateOp: isUpdate ? '<|' : undefined }));
         } else {
-          const firstExpr = parseExpr();
+          const firstExpr = parseArgValue();
           if (peek().type === 'COMMA') {
             const args = [{ expr: firstExpr, positional: true }];
             while (peek().type === 'COMMA') {

@@ -604,3 +604,4 @@ test-an-own-call-s-integer-reply-as-a-later-built-in-arg
 tickets-are-released-by-a-workstation-when-put-in-review
 work-order-lands-then-refreshes-then-works
 js-wraps-a-statement-if-in-an-async-function
+as-in-a-cell-write-a-subscript-and-a-loop-condition-doesn-t-parse

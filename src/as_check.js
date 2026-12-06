@@ -502,6 +502,19 @@ export function lowerAs(ast) {
       if (f && !(f.optional && f.defaultValue === undefined) && node.fieldTypeEnc === undefined && f.paramTypeEnc !== undefined) node.fieldTypeEnc = f.paramTypeEnc;
       return;
     }
+    // An operand's own `as` where it can't be bound first (a loop's condition, run on each pass):
+    // `(v as Integer) + 1 <= n`.
+    if (node.type === 'BinaryExpr' || node.type === 'UnaryExpr') {
+      for (const k of ['left', 'right', 'operand']) {
+        if (!node[k]) continue;
+        visit(node[k], env);
+        if (node[k].attestedAsEnc === undefined) continue;
+        const { attestedAsEnc: t, attestedAs: _, ...value } = node[k];
+        node[k] = value;
+        wrapInPlace(node, k, t, env);
+      }
+      return;
+    }
     if (node.type === 'IfBranch' || (node.expr && node.typeNameEnc !== undefined && !STATEMENTS.has(node.type))) {
       visit(node.expr, env);
       if (node.body) visit(node.body, new Map(env));
