@@ -1,6 +1,6 @@
 ---
 created: 2026-12-03
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/as-in-a-cell-write-a-subscript-and-a-loop-condition-doesn-t-parse
+commit: https://github.com/cambistry/brevity-lang/commit/0643c6f15891d4d4e0278b7e073fde294bbd6636
 ---
 # Fix: `as` in a cell write, a subscript, and before a loop's `{` doesn't parse
 
