@@ -23,6 +23,10 @@ destructure there needs the `...`, since a destructure reads the fields anyway.
 
 ## Blocked
 
+Rechecked 2026-12-06: `a-type-value-destructures-only-by-spread` has landed (Done);
+`nested-destructuring-in-params` is Blocked on the user (the param slot's spelling: `((x, y))`,
+its type after the pattern). This waits on that alone.
+
 Waits on two tickets (the user, 2026-12-05: "Perhaps. Dependencies?"):
 
 - `a-type-value-destructures-only-by-spread` (Review): the body form this mirrors. Its decision
