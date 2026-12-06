@@ -1,6 +1,6 @@
 ---
 created: 2026-12-06
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/work-order-lands-then-refreshes-then-works
+commit: https://github.com/cambistry/brevity-lang/commit/2fde9f59e1a5cb3d8911f9538dcf73cd1bad64a7
 ---
 # The work order: land one, refresh one, then work
 
