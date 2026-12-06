@@ -1,6 +1,6 @@
 ---
 created: 2026-12-05
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/undo-js-direct-local-calls-until-they-are-a-pass
+commit: https://github.com/cambistry/brevity-lang/commit/95872e8ea63292ff6f5bdf8749a889d5f2063f51
 ---
 # Undo js's direct local calls until they are a pass
 

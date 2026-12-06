@@ -1,6 +1,6 @@
 ---
 created: 2026-12-02
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/undo-js-direct-local-calls-until-they-are-a-pass
+commit: https://github.com/cambistry/brevity-lang/commit/95872e8ea63292ff6f5bdf8749a889d5f2063f51
 ---
 # js should call a private function or lambda directly, not as a message to itself
 
@@ -18,3 +18,5 @@ tests of its own: the suite was its only proof. Undone by
 `undo-js-direct-local-calls-until-they-are-a-pass`; the optimisation comes back as a pass
 (`own-function-calls-are-direct`), as `optimisation-flatten-single-construction-classes-on-rust`
 did it.
+
+Answered by 95872e8e (undo-js-direct-local-calls-until-they-are-a-pass).
