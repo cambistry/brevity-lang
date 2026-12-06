@@ -1,5 +1,6 @@
 ---
 created: 2026-12-06
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-an-inlined-lambda-s-arg-from-a-private-call-mistypes
 ---
 # rust: an inlined lambda's arg from a private call mistypes
 
