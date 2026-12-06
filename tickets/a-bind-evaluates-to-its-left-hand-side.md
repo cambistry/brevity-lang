@@ -72,3 +72,11 @@ Writers untouched: a `!` function still replies self, and skips the bind pass.
 **Next:** the writer rule in `src/writer_body.js` (`settleTail`, `settleWriterBody`) and its
 callers (`src/effects.js` `yields`), the bind pass for `!` functions and `=>` slots (drop the
 `skip`), then the tests that expected self.
+
+RESPONSES
+
+1. Yes, an address of a cell resolves to its underlying value with the correct receiver. So,
+yes, it can evaluate to the assigment, but this is an indirect effect.
+
+2. a set <- statement evaluates to the container it set. Regardless of logic, loops or whatever.
+Certainly not `self` of the scope it is called from.
