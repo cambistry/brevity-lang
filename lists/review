@@ -1,11 +1,7 @@
-use-bang-should-bring-an-actor-into-existence
-lineal-rework
-an-untyped-bind-of-a-call-takes-its-known-type
 a-snapshot-of-a-changing-cell-in-a-live-string
 an-inline-comment-closes-on-a-backslash-run-of-its-opener-s-length
 a-type-value-destructures-only-by-spread
 test-an-own-call-s-integer-reply-as-a-later-built-in-arg
-a-member-call-is-a-statement-in-a-repeat-body
 once-reads-without-subscribing
 js-wraps-a-statement-if-in-an-async-function
 as-in-a-cell-write-a-subscript-and-a-loop-condition-doesn-t-parse

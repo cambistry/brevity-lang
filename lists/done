@@ -595,3 +595,7 @@ live-text-string-literals
 live-text-as-a-value
 a-published-derived-text-cell
 a-function-s-text-ref-param-takes-live-text
+use-bang-should-bring-an-actor-into-existence
+lineal-rework
+an-untyped-bind-of-a-call-takes-its-known-type
+a-member-call-is-a-statement-in-a-repeat-body
