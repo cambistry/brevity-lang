@@ -1,6 +1,6 @@
 ---
 created: 2026-12-05
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/test-what-use-bang-claims
+commit: https://github.com/cambistry/brevity-lang/commit/a9f9f27dd11fd6ea8b88a4e66929afaec19853f4
 ---
 # Test what `use!` claims
 
