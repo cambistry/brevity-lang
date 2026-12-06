@@ -18,3 +18,4 @@ pre-optimized-compiler-testing
 design-a-view-type-passed-to-a-parameter
 a-dir-keyed-by-a-type-over-its-filenames
 investigate-use-from
+parallel-assignment-declares-public-cells
