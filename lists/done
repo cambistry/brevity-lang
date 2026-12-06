@@ -560,3 +560,10 @@ values-in-params-for-overloads
 type-inference-from-defaults
 a-range-of-integers-to-iterate
 types-can-project-as-their-underlying-type-profile-or-single-type
+rust-s-open-object-is-a-sorted-pair-vector
+known-object-shapes-compile-to-slots
+opre-should-reuse-an-unchanged-build
+compiling-against-the-html-manifest-reads-it-anew-each-time
+preamble-tree-shaking
+optimisation-flatten-single-construction-classes-on-rust
+review-entire-test-suite-for-unneeded-wrapper-functions

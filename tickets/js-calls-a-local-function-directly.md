@@ -8,3 +8,13 @@ From `profile-the-bv-board`: about 60% of a bv board key's CPU is `#selfSend` â†
 
 Note: this must be a compiler optimization pass, not core compilation, and must be provable the same as the rigorous approach.
 
+
+## Rejected 2026-12-05
+
+Built inside js codegen (`src/codegen/javascript/classes.js`, `expressions.js`), against the
+ticket's own condition: "this must be a compiler optimization pass, not core compilation, and
+must be provable the same as the rigorous approach." No pass, no switch to turn it off, no
+tests of its own: the suite was its only proof. Undone by
+`undo-js-direct-local-calls-until-they-are-a-pass`; the optimisation comes back as a pass
+(`own-function-calls-are-direct`), as `optimisation-flatten-single-construction-classes-on-rust`
+did it.
