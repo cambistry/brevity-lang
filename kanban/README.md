@@ -12,7 +12,7 @@ Description: the problem, the expected behaviour, and pointers
 (tests, notes/, source files).
 ```
 
-A ticket in Review or landed also holds `commit:` in its front matter, its work's page on github.com (owner and repository `origin`'s). In Review, it is its branch (`https://github.com/<owner>/<repo>/tree/t/<slug>`), written by `kanban/claim.mjs review` as `kanban/review.mjs` pushes it. Landed, it is its landing commit (`https://github.com/<owner>/<repo>/commit/<sha>`), written by `kanban/claim.mjs landed` as `kanban/land.mjs` lands it. A later review or landing of it, under its own slug or with `--answers`, replaces it.
+A ticket in Review or landed also holds `commit:` in its front matter, its work's page on github.com (owner and repository `origin`'s). In Review, it is its branch's diff against `main` (`https://github.com/<owner>/<repo>/compare/main...t/<slug>`), written by `kanban/claim.mjs review` as `kanban/review.mjs` pushes it. Landed, it is its landing commit (`https://github.com/<owner>/<repo>/commit/<sha>`), written by `kanban/claim.mjs landed` as `kanban/land.mjs` lands it. A later review or landing of it, under its own slug or with `--answers`, replaces it.
 
 ### Bugs and features
 

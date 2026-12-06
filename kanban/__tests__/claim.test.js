@@ -210,8 +210,8 @@ describe('review links the work', () => {
   // Not landed: its work is on its branch, t/<slug>, until a landing replaces the link.
   it('without a commit, links the branch, for the ticket and each it answers', () => {
     expect(run('beta', 'review', 'x', '--answers', 'y').status).toBe(0);
-    expect(ticketOn('alpha', 'x')).toBe('---\ncreated: 2026-12-01\ncommit: https://github.com/o/r/tree/t/x\n---\n# x\n');
-    expect(ticketOn('alpha', 'y')).toBe('---\ncreated: 2026-12-01\ncommit: https://github.com/o/r/tree/t/x\n---\n# y\n');
+    expect(ticketOn('alpha', 'x')).toBe('---\ncreated: 2026-12-01\ncommit: https://github.com/o/r/compare/main...t/x\n---\n# x\n');
+    expect(ticketOn('alpha', 'y')).toBe('---\ncreated: 2026-12-01\ncommit: https://github.com/o/r/compare/main...t/x\n---\n# y\n');
   });
 
   it("a landing's link replaces the branch's", () => {
@@ -278,7 +278,7 @@ describe('an Accepted ticket landed', () => {
   // A branch's link is not a landing.
   it('accepted lists one linking its branch', () => {
     const a = station('alpha');
-    fs.writeFileSync(path.join(a, 'tickets', 'x.md'), '---\ncommit: https://github.com/o/r/tree/t/x\n---\n# x\n');
+    fs.writeFileSync(path.join(a, 'tickets', 'x.md'), '---\ncommit: https://github.com/o/r/compare/main...t/x\n---\n# x\n');
     git(a, 'add', '-A');
     git(a, 'commit', '-qm', 'x in review');
     git(a, 'push', '-q', 'origin', 'kanban');

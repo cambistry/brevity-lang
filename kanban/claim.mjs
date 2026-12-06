@@ -167,10 +167,10 @@ const commitUrl = (commit) => {
   return `${repo}/commit/${sha}`;
 };
 
-// A ticket's branch, t/<slug>, on github.com: its work while in Review.
+// A ticket's branch, t/<slug>, compared with main on github.com: its work while in Review.
 const branchUrl = (slug) => {
   const repo = repoUrl();
-  return repo ? `${repo}/tree/t/${slug}` : null;
+  return repo ? `${repo}/compare/main...t/${slug}` : null;
 };
 
 // A ticket's text with \`commit: <url>\` in its front matter, in place of any it held.
