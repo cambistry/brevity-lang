@@ -59,8 +59,8 @@ for one name). The name's type comes from the type's declaration.
   target (js, Erlang, Rust).
 - Named values are forgiving everywhere: `x = Object(1, k: 2)` and `x = ...m` (one positional
   field, named ones) take the positional.
-- A one-name bind of a literal Object in parens or bare (`x = (1, 2)`, `s = a, b`,
-  `x = (a: 1)`) binds the Object, as before: whether `(…)` must mean `Object(…)` here is
-  `object-and-parens-are-one-expression-on-a-bind`.
+- `Object(…)`, `(…)` and a bare `1, k: 2` are one expression (the user, 2026-12-05): `x = (1, 2)`
+  and `x = 1, 2` are arity mismatches, `x = (1, k: 2)` is 1, `x = (a: 1)` is an arity mismatch
+  (no positional value). The Object itself is bound by `x Object = …`.
 - A scalar or List has no fields to spread (`...n` is a compile error). A File's text is
   `raw = ...f`; the compiler's own File and update lowerings read by spread.
