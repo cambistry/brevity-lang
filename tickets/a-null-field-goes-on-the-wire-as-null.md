@@ -34,3 +34,12 @@ the note, argued for and decided; don't take it by default.
   before a non-null one, out and back; an open Object holding a null field, `Object.has` true at
   the receiver.
 - Update `notes/optional-params-2026-12-04.md` where it describes the dropping.
+
+## Rejected 2026-12-06
+
+Typed values are right (nulls sent in place, `bv_as` fixed, defaults on decode, the note). Missing
+is the case this ticket was filed for: an open Object holding a null field. The Work asked for a
+test, on js, erlang and rust: an `Object` with a null named field (and a null positional before a
+value) sent to another actor, where `Object.has(o, "k")` is true and the field reads null, and
+one with the field absent, where `Object.has` is false. Add it; if an open Object drops its nulls
+on any target, fix that too, and say in the commit whether it did.
