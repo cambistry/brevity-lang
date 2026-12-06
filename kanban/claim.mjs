@@ -13,7 +13,8 @@
 //                                          note an Accepted ticket's landing: <c>'s link in it,
 //                                          its open rejection and each it answers' answered,
 //                                          and each moved to Done
-//   node kanban/claim.mjs accepted         print the Accepted tickets not yet landed
+//   node kanban/claim.mjs accepted         move the Accepted tickets already on main to Done,
+//                                          and print those to land
 //   node kanban/claim.mjs list             print the claims
 //
 // Each pulls first and pushes after. A push refused because another station pushed first is
@@ -79,7 +80,7 @@ function on(wt) {
   };
   return { git, tryGit, hasOrigin, pull, commitAndPush };
 }
-const { git, tryGit, pull, commitAndPush } = on(WORKTREE);
+const { git, tryGit, hasOrigin, pull, commitAndPush } = on(WORKTREE);
 
 const me = () => stationName({ cwd: REPO });
 const claimOf = (slug) => {
@@ -231,17 +232,30 @@ export function statusOf(slug) {
   return null;
 }
 
-// The Accepted tickets not yet landed (no landing commit in their front matter), in order:
-// what kanban/land.mjs takes next.
+// The Accepted tickets to land, in order: what kanban/land.mjs takes next. One already on main
+// (landed before review stayed on the branch: a landing commit in its front matter, and no
+// t/<slug> on origin) has nothing to land, and moves to the bottom of Done.
 export function accepted() {
-  pull();
-  return readList('accepted').filter(s => {
-    const file = path.join(TICKETS, `${s}.md`);
-    const text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
-    const front = text.startsWith('---\n') && text.includes('\n---\n', 3) ? text.slice(4, text.indexOf('\n---\n', 3)) : '';
-    return !front.split('\n').some(l => l.startsWith('commit:'));
-  });
+  for (let i = 0; i < TRIES; i++) {
+    pull();
+    const branches = hasOrigin() ? git('ls-remote', '--heads', 'origin', 'refs/heads/t/*').split('\n').filter(Boolean).map(l => l.split('\t')[1].replace('refs/heads/t/', '')) : [];
+    const list = readList('accepted');
+    const onMain = list.filter(s => hasCommit(s) && !branches.includes(s));
+    if (onMain.length === 0) return list;
+    writeList('accepted', list.filter(s => !onMain.includes(s)));
+    const done = readList('done');
+    writeList('done', [...done, ...onMain.filter(s => !done.includes(s))]);
+    if (commitAndPush(`done: ${onMain.join(' ')}`, ['lists/accepted', 'lists/done'])) return list.filter(s => !onMain.includes(s));
+  }
+  throw new Error(`kanban: could not move the landed Accepted tickets to Done after ${TRIES} tries`);
 }
+
+const hasCommit = (slug) => {
+  const file = path.join(TICKETS, `${slug}.md`);
+  const text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+  const front = text.startsWith('---\n') && text.includes('\n---\n', 3) ? text.slice(4, text.indexOf('\n---\n', 3)) : '';
+  return front.split('\n').some(l => l.startsWith('commit:'));
+};
 
 // The landing lease (.kanban/landing): the one station landing on main, the ticket, and when
 // the lease lapses. kanban/land.mjs takes it before it rebases and tests and releases it after,

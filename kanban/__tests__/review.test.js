@@ -4,6 +4,7 @@ import os from 'os';
 import path from 'path';
 import { ready } from '../review.mjs';
 import { refresh } from '../refresh.mjs';
+import { testsFor } from '../branch.mjs';
 
 // kanban/review.mjs readies a ticket's branch for review: rebased onto main as origin has it,
 // tested, and pushed, so it can be reviewed. kanban/refresh.mjs keeps each one in Review current
@@ -85,6 +86,30 @@ describe('readying a branch for review', () => {
   it('uncommitted changes are refused', () => {
     fs.writeFileSync(path.join(wt, 'src.txt'), 'dirty\n');
     expect(() => ready('s', { test: counting(), repo, ...quiet })).toThrow('.worktrees/s has uncommitted changes: commit them on t/s first');
+  });
+});
+
+// The full suite, or only a component's tests when all a branch changes is in it.
+describe('the tests a branch needs', () => {
+  it('one changing only the board takes the board\'s tests alone', () => {
+    expect(testsFor(['kanban/claim.mjs', 'kanban/bv/view.bv', 'notes/n.md'], 'npm run test')).toBe('npm run test:board');
+  });
+
+  it('one changing the board and anything a test reads beside it takes the full suite', () => {
+    expect(testsFor(['kanban/claim.mjs', 'lib/x.js'], 'npm run test')).toBe('npm run test');
+    expect(testsFor(['kanban/claim.mjs', 'opre/file.mjs'], 'npm run test')).toBe('npm run test');
+  });
+
+  it('one changing nothing a test reads takes none', () => {
+    expect(testsFor(['notes/n.md', 'memory/m.md', 'README.md'], 'npm run test')).toBe(null);
+  });
+
+  it('a branch changing nothing a test reads is readied with no run', () => {
+    git(wt, 'reset', '-q', '--hard', 'main');
+    commit(wt, 'notes/n.md', 'n\n', 'WIP: s');
+    ready('s', { test: counting(), repo, ...quiet });
+    expect(runs()).toBe(0);
+    expect(branchLog()).toBe('WIP: s\nsrc');
   });
 });
 

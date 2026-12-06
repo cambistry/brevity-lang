@@ -11,6 +11,20 @@ export const tryGit = (cwd, ...args) => { try { git(cwd, ...args); return true; 
 const UNREAD = /^(kanban\/landed|notes\/.*|memory\/.*|[^/]+\.md)$/;
 export const touchesOnlyUnread = (files) => files.every(f => UNREAD.test(f));
 
+// Components whose tests stand apart from the full suite's: a branch touching only one of them
+// (and what no test reads) needs only its tests. The compiler's tests read opre/ (the file and
+// dir services), so it is no component of its own.
+const COMPONENTS = [{ name: 'the board', paths: /^kanban\//, test: 'npm run test:board' }];
+
+// The tests a branch changing `files` needs: a component's own when they're all in it, and
+// otherwise `command` (the full suite); null when it changes nothing a test reads.
+export function testsFor(files, command) {
+  const read = files.filter(f => !UNREAD.test(f));
+  if (read.length === 0) return null;
+  const component = COMPONENTS.find(c => read.every(f => c.paths.test(f)));
+  return component ? component.test : command;
+}
+
 export const hasOrigin = (repo) => git(repo, 'remote').split('\n').includes('origin');
 export const worktreeOf = (repo, slug) => path.join(repo, '.worktrees', slug);
 
@@ -77,9 +91,11 @@ const testedKey = (slug) => `branch.t/${slug}.brevityTested`;
 export const testedOn = (repo, slug) => { try { return git(repo, 'config', '--get', testedKey(slug)); } catch { return null; } };
 export const markTested = (repo, slug, base) => git(repo, 'config', testedKey(slug), base);
 
-// The test command run in the worktree, unless it passed on a main whose later commits touch only
-// what no test reads (`always`: it runs). True when it ran or needed no run and passed; false
-// when it failed.
+// The branch's tests run in the worktree, unless it passed on a main whose later commits touch
+// only what no test reads (`always`: it runs). They are the test command (the full suite), or
+// only a component's when what the branch changes on `base` is all in it (testsFor): main's own
+// commits passed theirs before they landed, so what the branch changes is what needs testing
+// again. True when they ran or needed no run and passed; false when they failed.
 export function test(repo, slug, base, command, log, { always = false } = {}) {
   const wt = worktreeOf(repo, slug);
   const tested = always ? null : testedOn(repo, slug);
@@ -88,6 +104,14 @@ export function test(repo, slug, base, command, log, { always = false } = {}) {
     log(`main gained only ${gained.join(', ') || 'nothing'} since ${slug} was tested: no rerun`);
     return true;
   }
+  const tests = testsFor(git(wt, 'diff', '--name-only', base, 'HEAD').split('\n').filter(Boolean), command);
+  if (tests === null) {
+    log(`${slug} changes nothing a test reads: no run`);
+    markTested(repo, slug, base);
+    return true;
+  }
+  if (tests !== command) log(`${slug} changes only ${COMPONENTS.find(c => c.test === tests).name}: its tests alone`);
+  command = tests;
   log(`testing ${slug}: ${command}`);
   const r = spawnSync(command, { cwd: wt, shell: true, stdio: 'inherit' });
   if (r.status !== 0) return false;

@@ -209,7 +209,8 @@ describe('review links the landing commit', () => {
 });
 
 // An Accepted ticket landed (kanban/land.mjs) has its landing noted: the commit's link, its
-// rejection answered, and a move to Done. `accepted` lists the Accepted tickets not yet landed.
+// rejection answered, and a move to Done. `accepted` lists the Accepted tickets to land, and
+// moves those already on main to Done.
 describe('an Accepted ticket landed', () => {
   const ticketOn = (name, slug) => {
     git(station(name), 'pull', '-q', '--rebase', 'origin', 'kanban');
@@ -237,9 +238,34 @@ describe('an Accepted ticket landed', () => {
     expect(lines('alpha', 'lists/done')).toEqual(['x']);
   });
 
-  it('accepted lists those not yet landed', () => {
+  it('accepted lists those to land', () => {
     expect(run('beta', 'accepted').stdout).toBe('x\ny\n');
     run('beta', 'landed', 'x', '--commit', 'abc1234');
     expect(run('alpha', 'accepted').stdout).toBe('y\n');
+  });
+
+  // Landed before review stayed on the branch: a landing commit, and no branch on origin.
+  it('accepted moves one already on main to Done', () => {
+    const a = station('alpha');
+    fs.writeFileSync(path.join(a, 'tickets', 'x.md'), '---\ncommit: https://github.com/o/r/commit/abc1234\n---\n# x\n');
+    git(a, 'add', '-A');
+    git(a, 'commit', '-qm', 'x landed');
+    git(a, 'push', '-q', 'origin', 'kanban');
+    expect(run('beta', 'accepted').stdout).toBe('y\n');
+    git(a, 'pull', '-q', '--rebase', 'origin', 'kanban');
+    expect(lines('alpha', 'lists/accepted')).toEqual(['y']);
+    expect(lines('alpha', 'lists/done')).toEqual(['x']);
+  });
+
+  // A rejected ticket reopened keeps its first landing commit, and its fix is on its branch.
+  it('accepted lists one with a landing commit and its branch on origin', () => {
+    const a = station('alpha');
+    fs.writeFileSync(path.join(a, 'tickets', 'x.md'), '---\ncommit: https://github.com/o/r/commit/abc1234\n---\n# x\n');
+    git(a, 'add', '-A');
+    git(a, 'commit', '-qm', 'x landed');
+    git(a, 'push', '-q', 'origin', 'kanban');
+    git(a, 'push', '-q', 'origin', 'kanban:refs/heads/t/x');
+    expect(run('beta', 'accepted').stdout).toBe('x\ny\n');
+    expect(lines('alpha', 'lists/accepted')).toEqual(['x', 'y']);
   });
 });
