@@ -42,7 +42,20 @@ an `if` branch ending on one gives 5, `null` or a fault on js and erlang and doe
 - The note's open points (a bind without parens inside an expression; a silent write ending a
   body) settled with the user before they're built.
 
-## Blocked
+## Decision (2026-12-06, the user)
+
+1. **`c <- n` evaluates to `&c`,** the cell's address, and an address of a cell resolves to its
+   value, read through the right receiver: "it can evaluate to the assignment, but this is an
+   indirect effect". So `(a <- 4) + 1` is 5 (the address read as its value), and a body ending on
+   `c <- n` replies `&c`: on the wire the address, tagged `&Integer`, which the caller reads live,
+   as a cell granted to a `&` param is (`granted-entries-2026-12-01.md`).
+2. **A `<-` statement evaluates to the container it set,** wherever it stands, "regardless of
+   logic, loops or whatever"; never the self of the scope it's called from. Read: a writer's reply
+   is its last expression, as any body's. One ending on `c <- n` replies `&c`; one ending on a loop,
+   an `if` statement or a call with no reply replies nothing (`re: []`), as a bare `return` in it
+   does; it replies self only when it ends on `self`.
+
+## Progress
 
 **Done** on `t/a-bind-evaluates-to-its-left-hand-side` (WIP commit 534038e1): a body, a lambda, a
 private function and an `if` branch ending on a bind give the bound value (`src/bind_values.js`,
@@ -53,30 +66,6 @@ and `(n) -> m = n + 1`; rust types an `if` from a braced branch's value (`src/ty
 Not built (the note's open points): `x = y = 1` and `if m = f()` stay parse errors.
 Writers untouched: a `!` function still replies self, and skips the bind pass.
 
-**Waiting on the user:**
-1. **What `c <- n` evaluates to.** The decision says `&c`, the cell's address. 2026-11-03
-   (`notes/mutation-suffix-2026-10-31.md`: "`<-` as a value yields the cell's new value") says
-   its new value, and tests rely on it: `x Integer = (a <- 4) + 1` is 5, `return a <- 5` replies 5
-   (`__tests__/functions/bang.test.js`). No form makes a cell's address a value today (`&c` on a
-   cell is a compile error; an address goes out only as a granted arg).
-   (a) `&c` everywhere: `(a <- 4) + 1` is a type error, `return a <- 5` replies `#<:a>` typed
-   `&Integer`, a reply of a grant is new on all three targets.
-   (b) the new value, as today; a writer ending on `c <- n` replies it.
-   (c) `&c` only as a body's last line, the new value elsewhere.
-   Leaning (b): one meaning for `<-` as a value, and the same one `c` read after it gives.
-2. **A writer that ends on no value.** Read from the decision: a writer ending on a loop, an
-   `if` statement or a call with no reply replies nothing (`re: []`), and so does a bare
-   `return` in it (today, self for both). Confirm? It changes most of the 134 `#<:>` replies in 36
-   test files, a writer's `ty: ['*']`, and a `=> self` slot's function then has to end on `self`.
-
 **Next:** the writer rule in `src/writer_body.js` (`settleTail`, `settleWriterBody`) and its
 callers (`src/effects.js` `yields`), the bind pass for `!` functions and `=>` slots (drop the
 `skip`), then the tests that expected self.
-
-RESPONSES
-
-1. Yes, an address of a cell resolves to its underlying value with the correct receiver. So,
-yes, it can evaluate to the assigment, but this is an indirect effect.
-
-2. a set <- statement evaluates to the container it set. Regardless of logic, loops or whatever.
-Certainly not `self` of the scope it is called from.
