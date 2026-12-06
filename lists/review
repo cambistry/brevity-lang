@@ -12,7 +12,6 @@ opre-should-reuse-an-unchanged-build
 reading-an-actor-s-own-protected-and-private-entries
 compiling-against-the-html-manifest-reads-it-anew-each-time
 known-object-shapes-compile-to-slots
-protocol-messages-travel-without-ty
 an-untyped-bind-of-a-call-takes-its-known-type
 an-if-s-block-holds-a-list-destructure-and-a-launch
 unsub-ends-a-subscription
@@ -23,9 +22,6 @@ a-lambda-in-a-class-reads-an-outer-dir-s-entries
 a-map-that-is-a-function-s-value-is-used
 over-gives-its-function-the-element-s-index
 a-read-on-a-class-instance-made-answering-a-sub-goes-out-as-a-sub
-redesign-optional-params
-values-in-params-for-overloads
-type-inference-from-defaults
 a-write-in-a-branch-or-loop-re-answers-the-functions-that-read-the-cell
 review-entire-test-suite-for-unneeded-wrapper-functions
 prefix-bang-negates
@@ -34,7 +30,6 @@ js-calls-a-local-function-directly
 a-dot-read-of-a-type-s-function-on-any-expression-is-refused-as-on-a-name
 a-function-whose-reply-type-isn-t-inferred-is-seen-as-silent-from-another-file
 preamble-tree-shaking
-a-range-of-integers-to-iterate
 implement-return-unhandled-bv-equivalent-of-a-guard
 for-reactive-text-interpolation-beyond-element-content
 live-text-string-literals
@@ -43,7 +38,6 @@ a-published-derived-text-cell
 a-function-s-text-ref-param-takes-live-text
 a-snapshot-of-a-changing-cell-in-a-live-string
 a-function-value-replied-from-a-lineal-body-is-tagged-text
-types-can-project-as-their-underlying-type-profile-or-single-type
 an-inline-comment-closes-on-a-backslash-run-of-its-opener-s-length
 a-type-value-destructures-only-by-spread
 test-an-own-call-s-integer-reply-as-a-later-built-in-arg
