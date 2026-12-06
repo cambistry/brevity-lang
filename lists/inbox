@@ -5,7 +5,6 @@ test-the-rest-of-granted-ref-params
 a-grant-reaches-a-callee-known-by-value-or-by-its-document
 parallel-assignment-declares-public-cells
 design-where-the-read-only-sigil-stands-and-where-it-goes
-sub-replies-at-once-and-sub-dot-waits-for-the-first-change
 as-in-a-cell-write-a-subscript-and-a-loop-condition-doesn-t-parse
 own-function-calls-are-direct
 the-bv-board-s-print-ends-1-when-it-can-t-read
