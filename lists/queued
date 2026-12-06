@@ -4,3 +4,4 @@ nested-destructuring-in-params
 a-param-destructures-a-type-s-fields-by-spread
 an-object-in-an-arg-goes-out-as-its-in-memory-form-on-js
 an-object-built-in-a-reply-goes-out-unencoded
+rust-an-inlined-lambda-s-arg-from-a-private-call-mistypes
