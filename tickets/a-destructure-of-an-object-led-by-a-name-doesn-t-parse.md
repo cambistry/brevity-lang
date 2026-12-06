@@ -1,5 +1,6 @@
 ---
 created: 2026-12-06
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-destructure-of-an-object-led-by-a-name-doesn-t-parse
 ---
 # A destructure of an Object led by a name doesn't parse
 
