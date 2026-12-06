@@ -112,6 +112,12 @@ export default {
           }
           pending.length = 0;
         },
+        // Messages that arrive together: each received in the same turn, nothing run between.
+        async sendTogether(msgs) {
+          if (failed) throw failed;
+          for (const m of msgs) instance.receive(m);
+          await tick(); await tick();
+        },
         posts,
       };
     },
@@ -134,6 +140,11 @@ export default {
                 await tick(); await tick();
               }
               pending.length = 0;
+            },
+            // Messages that arrive together: each received in the same turn, nothing run between.
+            async sendTogether(msgs) {
+              for (const m of msgs) instance.receive(m);
+              await tick(); await tick();
             },
             posts,
           };

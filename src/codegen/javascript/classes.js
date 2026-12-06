@@ -30,7 +30,7 @@ import {
   wireValue, isOwnCall,
 } from './expressions.js';
 import {
-  genFunctionBodyCode, genLocals, hasBlockBodies, bodyHasEarlyReturn, genSubscribeCall, genIfChain,
+  genFunctionBodyCode, genLocals, hasBlockBodies, bodyHasEarlyReturn, genSubscribeCall, genIfChain, genStatementIf,
 } from './statements.js';
 import { isLiteralDefault, orderParamsForDefaults } from '../../param_defaults.js';
 import { subscribedParams } from '../../call_args.js';
@@ -938,6 +938,7 @@ function genClass(ctx, actor, exportKw, remotes = null) {
       if (s.expr?.type === 'SubscribeCall') {
         return genSubscribeCall(ctx, s.expr);
       }
+      if (s.expr?.type === 'IfExpr') return genStatementIf(ctx, s.expr, '    ');
       let expr = genExpr(ctx, s.expr);
       const isAsyncSend = s.expr.type === 'DotCallExpr' && expr.includes('this.#send(');
       return `    ${isAsyncSend ? 'await ' : ''}${expr};`;

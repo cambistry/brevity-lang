@@ -278,9 +278,14 @@ async function _expectActorBehaviorFromIndex(actor, postIndex, ...steps) {
   const outputs = []
 
   for (const step of steps) {
-    const { input, output } = step;
-    if (input && output) throw ('Cannot include both input and output in the same test step.')
-    if (input) {
+    const { input, inputs, output } = step;
+    if ([input, inputs, output].filter(Boolean).length > 1) throw ('Cannot include more than one of input, inputs and output in the same test step.')
+    if (inputs) {
+      // Messages that arrive together. An actor with a mailbox takes them one after another
+      // whichever way they come; on js they're received in one turn.
+      if (actor.sendTogether) await actor.sendTogether(inputs);
+      else for (const m of inputs) await actor.sendAsync(m);
+    } else if (input) {
       await actor.sendAsync(input);
     } else if (output) {
       await _nextPost(actor, postIndex);

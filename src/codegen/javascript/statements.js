@@ -392,6 +392,10 @@ export function genFunctionBodyCode(ctx, params, body, outerEnv = null, declared
       _lastTypedName = null;
       _lastSetName = null;
       code += genSubscribeCall(ctx, s.expr);
+    } else if (s.type === 'ExprStatement' && s.expr?.type === 'IfExpr') {
+      _lastTypedName = null;
+      _lastSetName = null;
+      code += genStatementIf(ctx, s.expr, '  ', outerEnv);
     } else if (s.type === 'ExprStatement') {
       // A statement call waits, unless it's launched.
       _lastTypedName = null;
@@ -552,6 +556,9 @@ function genIfBlockStatements(ctx, body, tmpVar, _outerEnv) {
       lastTypedName = null;
       const rhs = s.value ? genExpr(ctx, s.value) : 'undefined';
       code += `\n        const ${jsIdent(s.name)} = {value: ${rhs}};`;
+    } else if (s.type === 'ExprStatement' && s.expr?.type === 'IfExpr') {
+      lastTypedName = null;
+      code += genStatementIf(ctx, s.expr, '        ', _outerEnv);
     } else if (s.type === 'ExprStatement') {
       lastTypedName = null;
       const exprCode = genExpr(ctx, s.expr);
@@ -636,6 +643,14 @@ export function genIfChain(ctx, ifExpr, tmpVar, outerEnv) {
   return code;
 }
 
+// An \`if\` standing as a statement has no value: its branches run in place, in a block of their
+// own, with no function around them to await, so nothing queued runs between its statements and
+// those around it, and a \`return\` in a branch returns from the handler.
+export function genStatementIf(ctx, ifExpr, indent, outerEnv) {
+  const chain = genIfChain(ctx, ifExpr, '_ifv', outerEnv).replace(/\n {8}/g, `\n${indent}`);
+  return `\n${indent}{\n${indent}let _ifv = null;\n${indent}${chain}\n${indent}}`;
+}
+
 export function genWhileStatement(ctx, node, indent, outerEnv, counters = { ifIdx: 0 }) {
   const condCode = genTailValue(ctx, node.cond);
   const inner = indent + '  ';
@@ -673,6 +688,8 @@ function genWhileBody(ctx, body, inner, outerEnv, counters) {
       const tmpVar = `_if${counters.ifIdx++}`;
       const chainCode = genIfChain(ctx, s.expr, tmpVar, outerEnv).replace(/\n {8}/g, `\n${inner}`);
       code += `\n${inner}let ${tmpVar} = null;\n${inner}${chainCode}`;
+    } else if (s.type === 'ExprStatement' && s.expr?.type === 'IfExpr') {
+      code += genStatementIf(ctx, s.expr, inner, outerEnv);
     } else if (s.type === 'ExprStatement') {
       code += `\n${inner}${genExpr(ctx, s.expr)};`;
     } else if (s.type === 'ActorFieldSet') {
@@ -987,6 +1004,7 @@ export function genLocals(ctx, body, outerEnv) {
       if (s.expr?.type === 'SubscribeCall') {
         return genSubscribeCall(ctx, s.expr);
       }
+      if (s.expr?.type === 'IfExpr') return genStatementIf(ctx, s.expr, '        ', outerEnv);
       const code = genExpr(ctx, s.expr);
       // Await child actor calls so side effects complete before continuing
       const needsAwait = code.includes('#childSend') || code.includes('#send(');
@@ -1319,6 +1337,7 @@ function genCatchBodyStmt(ctx, s, indent, outerEnv, counters, opts = {}) {
     return `\n${indent}return ${genPackedReturn(ctx, s.fields, ctx.currentTypeEnv, s.forwardFields)};`;
   }
   if (s.type === 'ExprStatement') {
+    if (s.expr?.type === 'IfExpr') return genStatementIf(ctx, s.expr, indent, outerEnv);
     const code = genExpr(ctx, s.expr);
     const needsAwait = code.includes('#childSend') || code.includes('#send(');
     return `\n${indent}${needsAwait ? 'await ' : ''}${code};`;

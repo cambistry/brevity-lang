@@ -2909,6 +2909,9 @@ function genRustStatementLine(s, typeEnv, I, makeRetExpr, retKeyword, lines) {
     lines.push(buildWhileGuardBlock(s.expr, typeEnv, `${I}    `, makeRetExpr, retKeyword));
   } else if (s.type === 'WhileStatement') {
     lines.push(genRustWhileStatement(s, typeEnv, `${I}    `, makeRetExpr));
+  } else if (s.type === 'ExprStatement' && s.expr?.type === 'IfExpr') {
+    // A statement `if` has no value, as in an if block.
+    lines.push(genRustIfStatement(s.expr, typeEnv, `${I}    `));
   } else if (s.type === 'ExprStatement') {
     // A discarded call's reply isn't taken apart (`.one()` would panic on none).
     lines.push(`${I}    ${genRustExpr(s.expr, typeEnv).replace(/\.one\(\)$/, '')};`);

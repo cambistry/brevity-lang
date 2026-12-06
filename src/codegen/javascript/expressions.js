@@ -1420,9 +1420,12 @@ export function genExpr(ctx, expr) {
     const obj = genExpr(ctx, expr.object);
     return `${obj}.${expr.property}`;
   }
-  // An `if` as a value: its branches run as they do in a statement, into a local.
+  // An `if` as a value: its branches run as they do in a statement, into a local. It waits only
+  // when a branch does.
   if (expr.type === 'IfExpr') {
-    return `(await (async () => {\n        let _ifv = null;\n        ${ctx.genIfChain(ctx, expr, '_ifv')}\n        return _ifv;\n      })())`;
+    const chain = ctx.genIfChain(ctx, expr, '_ifv');
+    const body = `{\n        let _ifv = null;\n        ${chain}\n        return _ifv;\n      }`;
+    return /\bawait\b/.test(chain) ? `(await (async () => ${body})())` : `(() => ${body})()`;
   }
   throw new Error(`Unknown expression type: ${expr.type}`);
 }
