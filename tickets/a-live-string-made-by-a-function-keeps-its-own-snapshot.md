@@ -6,38 +6,68 @@ created: 2026-12-06
 From review of `a-snapshot-of-a-changing-cell-in-a-live-string` (`2f4bb7d7`), accepted with this
 fix.
 
-A function whose value is a live string replies an address, not Text. Each call is a making:
+## The rule
 
-- Its `#{ }` parts are read at that call and fixed for the life of that address.
-- Its `{{ }}` parts stay live: a subscriber to the address hears each change of the cells they read.
-- Two calls give two addresses, each with its own frozen parts. A later call never changes what an
-  earlier address reads.
-- Subscribing to the function itself (a `$sub` to `greet`) is another thing: each change runs the
-  function again, so both kinds of part are read again.
+A live string has two kinds of part:
+
+- `#{ expr }` is interpolated once, when the string is made: its text is fixed from then on.
+- `{{ expr }}` is live: whoever holds the string hears each change of what it reads.
+
+At the actor's level a string is made once, as the actor starts. In a function it is made at each
+call, and each call's string is its own value, with its own fixed text.
+
+## Examples
+
+At the actor's level (works today; unchanged):
+
+```brevity
+count *Integer = 1
+label = "#{ count } at start, now {{ count }}"
+\ label is made here, once: "1 at start, now {{ count }}"
+
+count <- 2
+\ label reads "1 at start, now 2"
+```
+
+In a function (wanted):
 
 ```brevity
 count *Integer = 1
 greet = () -> "#{ count } then {{ count }}"
-a = greet()        \ an address: "1 then 1"
+
+a = greet()
+\ a is made now: "1 then {{ count }}". a reads "1 then 1"
+
 count <- 2
-b = greet()        \ another address: "2 then 2"
-\ a subscriber to a hears "1 then 2"; to b, "2 then 2"
+\ a reads "1 then 2": its fixed part stays 1, its live part follows count
+
+b = greet()
+\ b is made now: "2 then {{ count }}". b reads "2 then 2"
+\ a still reads "1 then 2": making b doesn't touch a
 ```
 
-Today the frozen text is kept in one hidden `*Text` cell per place the string is written, which
-each call rewrites, so `a` hears "2 then 2". That write also makes a plain-looking function change
-state without `!`. Neither should remain: the frozen parts belong to the address made, and making
-one writes no cell.
+Today, after `b = greet()`, `a` reads "2 then 2": both share one hidden cell holding the fixed
+text, and each call overwrites it.
 
-A string bound at the actor's level is made once, as the actor starts: behaviour unchanged
-("x was 1, n 1" in `__tests__/core_types/live_text_snapshots.test.js`).
+## Fix
 
-## Work
+Interpolate the `#{ }` parts when the string is made, and keep the result with the string, as a
+lambda keeps its captured values per call (`a-lambda-s-captures-are-shared-by-overlapping-calls`).
+Only the `{{ }}` parts re-run on a change.
 
-- Each making holds its frozen parts with its address (a hole per making, or a closure capturing
-  them), on js, erlang and rust; the hidden cells go.
-- Decide, and record in `notes/live-text-holes-2026-12-05.md`: how long a made address lives (when
-  its holder and subscribers are gone), and what reaches a made address after that.
-- A test that tells two callers' addresses apart: subscribe to each, change the cell, each hears
-  its own frozen part. The current watcher test, whose two subscribers write one shared `seen`,
-  can't.
+- The hidden `*Text` cells go: making a live string writes nothing, so a function that makes one
+  is not a writer and needs no `!`.
+- js, erlang and rust.
+
+## Tests
+
+- The function example above, step by step: subscribe to `a`, change `count`, make `b`, change
+  `count` again; `a` hears its own fixed part throughout, `b` its own.
+- The actor-level example stays as `__tests__/core_types/live_text_snapshots.test.js` has it.
+- The current watcher test writes both subscribers' replies into one `seen`, so it can't tell
+  `a` from `b`; replace it with one that can.
+
+## Open
+
+How long a made string's address lives once its holder and subscribers are gone, and what reaches
+it after that: decide with the fix, in `notes/live-text-holes-2026-12-05.md`.
