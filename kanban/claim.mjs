@@ -151,14 +151,26 @@ export function release(slug) {
   throw new Error(`kanban: could not push the release of ${slug} after ${TRIES} tries`);
 }
 
-// A commit's page on github.com, its owner and repository those of `origin` as configured (not
-// as \`insteadOf\` rewrites it); null when origin isn't on github.com.
-const commitUrl = (commit) => {
+// The repository's page on github.com, its owner and repository those of `origin` as configured
+// (not as \`insteadOf\` rewrites it); null when origin isn't on github.com.
+const repoUrl = () => {
   const url = tryGit('config', '--get', 'remote.origin.url') ? git('config', '--get', 'remote.origin.url') : '';
   const m = url.match(/github\.com[:/]([^/]+)\/([^/]+?)(\.git)?\/?$/);
-  if (!m) return null;
+  return m ? `https://github.com/${m[1]}/${m[2]}` : null;
+};
+
+// A commit's page on github.com; null when origin isn't on github.com.
+const commitUrl = (commit) => {
+  const repo = repoUrl();
+  if (!repo) return null;
   const sha = tryGit('rev-parse', '--verify', '-q', `${commit}^{commit}`) ? git('rev-parse', `${commit}^{commit}`) : commit;
-  return `https://github.com/${m[1]}/${m[2]}/commit/${sha}`;
+  return `${repo}/commit/${sha}`;
+};
+
+// A ticket's branch, t/<slug>, on github.com: its work while in Review.
+const branchUrl = (slug) => {
+  const repo = repoUrl();
+  return repo ? `${repo}/tree/t/${slug}` : null;
 };
 
 // A ticket's text with \`commit: <url>\` in its front matter, in place of any it held.
@@ -184,9 +196,24 @@ function noteCommit(slugs, slug, commit, touched) {
   }
 }
 
+// The link to `slug`'s branch in the front matter of each of `slugs`' tickets, in place of any
+// it held, until a landing replaces it (noteCommit). Each file it changes is added to `touched`.
+function noteBranch(slugs, slug, touched) {
+  const url = branchUrl(slug);
+  if (!url) return;
+  for (const s of slugs) {
+    const file = path.join(TICKETS, `${s}.md`);
+    if (!fs.existsSync(file)) continue;
+    const text = fs.readFileSync(file, 'utf8');
+    const linked = withCommit(text, url);
+    if (linked !== text) { fs.writeFileSync(file, linked); touched.add(`tickets/${s}.md`); }
+  }
+}
+
 // A ticket ready for review (kanban/review.mjs): to the bottom of Review, out of whichever list
 // held it, its claim removed, and each rejected ticket it `answers` moved back to Review with it.
-// With a `commit` (one landed already), that commit is noted in each (noteCommit).
+// Each links the ticket's branch (noteBranch); with a `commit` (one landed already), that commit
+// instead (noteCommit).
 export function review(slug, { commit = null, answers = [] } = {}) {
   const slugs = [slug, ...answers];
   for (let i = 0; i < TRIES; i++) {
@@ -199,6 +226,7 @@ export function review(slug, { commit = null, answers = [] } = {}) {
     const list = readList('review');
     writeList('review', [...list, ...slugs.filter(s => !list.includes(s))]);
     if (commit) noteCommit(slugs, slug, commit, touched);
+    else noteBranch(slugs, slug, touched);
     const held = fs.existsSync(path.join(CLAIMS, slug));
     if (held) fs.rmSync(path.join(CLAIMS, slug));
     if (commitAndPush(`review: ${slugs.join(' ')}`, ['lists/review', ...touched, ...(held ? [`claims/${slug}`] : [])])) return;
@@ -254,7 +282,7 @@ const hasCommit = (slug) => {
   const file = path.join(TICKETS, `${slug}.md`);
   const text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
   const front = text.startsWith('---\n') && text.includes('\n---\n', 3) ? text.slice(4, text.indexOf('\n---\n', 3)) : '';
-  return front.split('\n').some(l => l.startsWith('commit:'));
+  return front.split('\n').some(l => l.startsWith('commit:') && l.includes('/commit/'));
 };
 
 // The landing lease (.kanban/landing): the one station landing on main, the ticket, and when

@@ -171,10 +171,10 @@ describe('review answers rejections', () => {
   });
 });
 
-// A landed ticket takes its commit's page on github.com in its front matter, the repository
-// origin's (kanban/README.md); a later landing's replaces it. Here beta's origin is a
-// github.com URL git reads as the bare origin.
-describe('review links the landing commit', () => {
+// A ticket in Review takes its branch's page on github.com in its front matter, and a landed one
+// its commit's, the repository origin's (kanban/README.md); a later landing's replaces it. Here
+// beta's origin is a github.com URL git reads as the bare origin.
+describe('review links the work', () => {
   const sha = () => git(station('beta'), 'rev-parse', 'HEAD');
   const ticketOn = (name, slug) => {
     git(station(name), 'pull', '-q', '--rebase', 'origin', 'kanban');
@@ -205,6 +205,19 @@ describe('review links the landing commit', () => {
     git(a, 'push', '-q', 'origin', 'kanban');
     run('beta', 'review', 'z', '--commit', 'abc1234');
     expect(ticketOn('alpha', 'z')).toBe('---\ncommit: https://github.com/o/r/commit/abc1234\n---\n# z\n');
+  });
+
+  // Not landed: its work is on its branch, t/<slug>, until a landing replaces the link.
+  it('without a commit, links the branch, for the ticket and each it answers', () => {
+    expect(run('beta', 'review', 'x', '--answers', 'y').status).toBe(0);
+    expect(ticketOn('alpha', 'x')).toBe('---\ncreated: 2026-12-01\ncommit: https://github.com/o/r/tree/t/x\n---\n# x\n');
+    expect(ticketOn('alpha', 'y')).toBe('---\ncreated: 2026-12-01\ncommit: https://github.com/o/r/tree/t/x\n---\n# y\n');
+  });
+
+  it("a landing's link replaces the branch's", () => {
+    run('beta', 'review', 'x');
+    run('beta', 'landed', 'x', '--commit', 'abc1234');
+    expect(ticketOn('alpha', 'x')).toBe('---\ncreated: 2026-12-01\ncommit: https://github.com/o/r/commit/abc1234\n---\n# x\n');
   });
 });
 
@@ -255,6 +268,16 @@ describe('an Accepted ticket landed', () => {
     git(a, 'pull', '-q', '--rebase', 'origin', 'kanban');
     expect(lines('alpha', 'lists/accepted')).toEqual(['y']);
     expect(lines('alpha', 'lists/done')).toEqual(['x']);
+  });
+
+  // A branch's link is not a landing.
+  it('accepted lists one linking its branch', () => {
+    const a = station('alpha');
+    fs.writeFileSync(path.join(a, 'tickets', 'x.md'), '---\ncommit: https://github.com/o/r/tree/t/x\n---\n# x\n');
+    git(a, 'add', '-A');
+    git(a, 'commit', '-qm', 'x in review');
+    git(a, 'push', '-q', 'origin', 'kanban');
+    expect(run('beta', 'accepted').stdout).toBe('x\ny\n');
   });
 
   // A rejected ticket reopened keeps its first landing commit, and its fix is on its branch.

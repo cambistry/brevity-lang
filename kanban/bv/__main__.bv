@@ -1267,8 +1267,9 @@ copied! = (title Text) : Text -> {
 }
 
 ------------------------------------------------------------------------
-`g`: a landed ticket's commit, its page on github.com, in the browser. A
-ticket with no link in its front matter does nothing.
+`g`: a ticket's work on github.com, in the browser: its branch in Review,
+its commit once landed. A ticket with no link in its front matter does
+nothing.
 ------------------------------------------------------------------------
 openCommit! = (slug Text) -> {
   url = commitOf(slug)
