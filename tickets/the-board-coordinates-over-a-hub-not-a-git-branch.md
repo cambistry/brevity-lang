@@ -8,6 +8,22 @@ branch on GitHub, should run an open-source community's work over a small hub (a
 and a directory) built on Brevity and opre, then other projects'. It exercises what the language
 is for: addressed actors across trust boundaries, subscription, and capabilities as types.
 
+## The problem
+
+Decentralized multi-station state coordination against real cryptographic security (the user,
+2026-12-05). The board makes it small:
+
+- **Commuting moves** (filing, a ticket's text, a Blocked section): per-ticket signed append-only
+  edits, merged without coordination.
+- **One-winner moves** (a claim, the landing lease): the only consensus points, each a CAS on one
+  key under one ordering authority per project.
+- **The column order:** one author's signed document, last writer wins.
+- **Every move signed** by a station key, delegated from a person's, from the project's root:
+  capabilities as delegation chains (UCAN- or biscuit-like), checked offline by every client.
+- **The hub an untrusted relay:** it orders and relays, and can't forge; hostile, it can only
+  censor or stall, and another can replay the signed log.
+- **Acceptance** comes in as a signed observation of GitHub's merge, by a key the project trusts.
+
 ## Settled
 
 - **GitHub keeps the code:** branches, review, acceptance and landing. Who may accept is
