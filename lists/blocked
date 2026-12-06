@@ -1,5 +1,4 @@
 design-clause-order-when-a-value-clause-folds-past-another
 board-search-should-match-on-both-visible-title-and-slug
-nested-destructuring-in-params
 a-bind-evaluates-to-its-left-hand-side
 a-param-destructures-a-type-s-fields-by-spread
