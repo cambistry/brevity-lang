@@ -1,5 +1,6 @@
 ---
 created: 2026-12-06
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-bind-evaluates-to-its-left-hand-side
 ---
 # A bind evaluates to its left-hand side
 
