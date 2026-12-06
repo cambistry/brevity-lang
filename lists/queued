@@ -4,3 +4,4 @@ once-reads-without-subscribing
 js-wraps-a-statement-if-in-an-async-function
 a-member-call-is-a-statement-in-a-repeat-body
 as-in-a-cell-write-a-subscript-and-a-loop-condition-doesn-t-parse
+a-destructure-at-file-level-binds-cells
