@@ -1,2 +1,3 @@
 design-clause-order-when-a-value-clause-folds-past-another
 land-takes-a-stale-local-worktree-over-origin-s-branch
+a-bind-evaluates-to-its-left-hand-side
