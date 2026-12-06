@@ -80,6 +80,14 @@ Decentralized multi-station state coordination against real cryptographic securi
   join is a pull request, accepted as code is. A private repo: collaborators
   (`GET /repos/{o}/{r}/collaborators/{user}`), which needs a GitHub App's installation token, so
   the object holds a secret. Public org membership and contributors are weaker tests.
+- **Two tiers, from how GitHub takes code.** Pushing to the repo needs write access; anyone may
+  fork a public repo and open a pull request from it with none. So: *contributors* (the
+  participants file) file, claim, and ready on their fork, `review.mjs` pushing there and the
+  ticket recording the pull request; *collaborators* (GitHub's write access) also push to origin,
+  refresh any ticket in Review (a fork's branch only where the contributor allows maintainer
+  edits), and land. A contributor's ticket in Review is theirs to keep current. CI on a fork's
+  pull request runs with a read-only token and no secrets, a first-timer's after a maintainer's
+  approval.
 - **Rate limits:** unauthenticated calls are 60 an hour per IP, and Workers share their egress
   IPs. The object caches keys and the participants list (refreshed on an alarm, a failed check,
   or a push webhook for the file); a read-only fine-grained token raises the limit to 5,000.
