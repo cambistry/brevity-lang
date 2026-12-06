@@ -9,25 +9,25 @@ fn = ((x, y) Point) {}
 fn = ((x, y)) {} \ kinda fights against parenthesis transparency, but maybe
 etc
 
-## Blocked
+## Decision (2026-12-06, the user)
 
-Waits on the user (2026-12-06): the spelling. Settled already: a parenthesised param slot is one
-positional arg destructured (`receiving-from-2026-11-30.md`: `(x, y, (:from))` rejected for that
-reason), and a declared type's value destructures only by spread
-(`a-type-value-destructures-only-by-spread-2026-12-05.md`: `(x, y) = p` is an error for a
-`Point`, `x, y = ...p` reads its fields).
+A type pattern: the type applied to a pattern, `Point(x, y)`, opens a value of that type. In a
+param it sits in the type slot, so the param's name binds the whole. In full:
+`notes/type-patterns-2026-12-06.md`.
 
-1. **An Object arg.** Leaning: `fn = ((x, y)) -> …`, one arg, its two positional values; the
-   slot is a pattern, so parenthesis transparency (an expression's) doesn't apply. Named too:
-   `((x, k: y))`.
-2. **The slot's type.** Leaning: after the pattern, as after a name: `((x, y) Object)`.
-   `((x, y) Point = point)` dropped: a param's `=` is its default elsewhere?
-3. **The whole kept beside its parts.** Leaning: `((x, y) = point)`, read as the body's
-   `x, y = point` with `point` named; typed `((x, y) = point Object)`. Or leave it out: a
-   function that wants both takes `point` and destructures in its body.
-4. **A declared type's fields.** By the body's rule the slot must spread. Leaning:
-   `(...(x, y) Point)`, read as `x, y = ...arg`; `((x, y) Point)` with a Point is the same error
-   as in a body. (`a-param-destructures-a-type-s-fields-by-spread` waits on this.)
+```brevity
+f = (point Point(x, y)) -> …            \ whole and fields
+f = (Point(x, y)) -> …                  \ fields alone
+f = (p Point(x, _)) -> …                \ _ and ... as in any destructure
+f = (i Class(:meth, :const)) -> …       \ an actor's named keys
+f = (o Object(x, y), z) -> …            \ an Object arg among others
+f = (p Point(x, y) = origin) -> …       \ = stays the default
+Point(x, y) = p                         \ the same in a body
+```
 
-Done: nothing (no branch). Next, on an answer: the parser's param slot, js/erlang/rust binding
-(each target's destructure code reused), tests per form and its errors, a note.
+- `((x, y))` alone is `(x, y)` (parentheses are transparent); `((x, y) = point …)` isn't a form,
+  since a param's `=` is its default.
+- Open, in the note: the spread beside it (leaning: both stay), `(x, y) Point` (leaning: not a
+  form), a type pattern with its type inferred, a word for a type's own name.
+- Next: the parser's pattern in a param's type slot and on a bind's left, binding on js, erlang
+  and rust (each target's destructure code), errors (wrong type, arity), tests per form.
