@@ -2,3 +2,4 @@ design-clause-order-when-a-value-clause-folds-past-another
 board-search-should-match-on-both-visible-title-and-slug
 a-bind-evaluates-to-its-left-hand-side
 a-null-field-goes-on-the-wire-as-null
+nested-destructuring-in-params
