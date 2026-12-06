@@ -5,3 +5,4 @@ a-live-string-made-by-a-function-keeps-its-own-snapshot
 an-object-reply-s-named-values-read-as-positionals-on-erlang-and-rust
 an-object-cell-or-param-destructures-on-erlang-and-rust
 a-sub-handler-takes-a-remote-s-typed-value-on-erlang-and-rust
+land-takes-a-stale-local-worktree-over-origin-s-branch
