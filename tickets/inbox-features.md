@@ -1,5 +1,6 @@
 ---
 created: 2026-12-05
+commit: https://github.com/cambistry/brevity-lang/commit/7205802203da157bc507615920be188beb811d4b
 ---
 # Inbox features
 
