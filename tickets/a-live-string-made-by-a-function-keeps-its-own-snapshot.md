@@ -72,25 +72,18 @@ Only the `{{ }}` parts re-run on a change.
 How long a made string's address lives once its holder and subscribers are gone, and what reaches
 it after that: decide with the fix, in `notes/live-text-holes-2026-12-05.md`.
 
-## Blocked
+## Decision (2026-12-06, the user)
 
-Waits on the user (2026-12-06): where a made string keeps its fixed text, which decides the
-open question of how long it lives.
+A made string is its interpolated text plus bare holes. `#{ }` is interpolated into the text as
+the string is made, as in any string: it is no hole and keeps no cell. Only each `{{ }}` is a
+hole, and its address is that of where it's written, the same for every making (it reads only
+actor state). So `a = greet()` is the text `"1 then "` and the hole `{{ count }}`; `b` is `"2 then "`
+and the same hole. The value is its parts, as an element's children are (`List of (Text |
+&Text)`): the holder subscribes to the holes and joins the parts itself.
 
-Each making needs an address of its own (`a`'s replies and `b`'s differ). Options:
-
-1. **The snapshot in the address (leaning).** A made string's address carries its `#{ }` texts as
-   a key, as a Dir's entry carries its name: `greet()` with `count` 1 replies `:@3["1"]`, with 2
-   `:@3["2"]`. A `$sub` or `$get` to it runs the hole with the key's texts in place of the
-   `#{ }`s. Nothing is stored, so making a string writes nothing (no `!`), nothing outlives its
-   subscriptions, and the open question goes away: the address is a value, and a `$sub` to it
-   lasts until its `$unsub`. Two makings with the same fixed text share an address, and can't be
-   told apart anyway: same fixed part, same live part, same text always. On the wire the key is
-   the texts escaped as any key is; several `#{ }`s, a list of them.
-2. **An instance per making** (`:@3:7`), holding its snapshot as a class instance holds its
-   fields. Needs a lifetime: kept for the actor's life (grows with every call), or dropped when
-   its last subscriber leaves (but a holder that hasn't subscribed yet then finds nothing).
-
-Done: nothing (no branch). Next, on an answer: the address form on js, erlang and rust (the
-hole's `[key]` arm beside a Dir entry's), the hidden `*Text` cells removed, the tests the ticket
-lists, and the decision into `notes/live-text-holes-2026-12-05.md`.
+- No per-making address and nothing stored: the Open question (how long a made string lives)
+  goes away. A hole lives as any hole does.
+- The hidden `*Text` snapshot cells go; making a live string writes nothing (no `!`).
+- Next: how the parts travel (a function's `&Text` reply, a `&Text` param, a class's `&Text`
+  param, a published `@label`) on js, erlang and rust, the tests the ticket lists, and the
+  decision into `notes/live-text-holes-2026-12-05.md`.
