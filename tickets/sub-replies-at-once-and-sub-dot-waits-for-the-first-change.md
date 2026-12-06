@@ -1,6 +1,6 @@
 ---
 created: 2026-12-04
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/sub-replies-at-once-and-sub-dot-waits-for-the-first-change
+commit: https://github.com/cambistry/brevity-lang/commit/d33e60deff1f2b70575315ee243fb3fe20c9026d
 ---
 # `$sub` should reply at once; `$sub.` waits for the first change
 
