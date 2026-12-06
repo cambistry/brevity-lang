@@ -14,14 +14,8 @@ compiling-against-the-html-manifest-reads-it-anew-each-time
 known-object-shapes-compile-to-slots
 protocol-messages-travel-without-ty
 an-untyped-bind-of-a-call-takes-its-known-type
-bv-view-paints-from-an-index
-the-bv-board-selects-a-card-on-a-click
 an-if-s-block-holds-a-list-destructure-and-a-launch
-the-bv-board-drags-a-card-with-the-mouse
-the-bv-board-opens-a-landed-ticket-s-commit-on-github
 unsub-ends-a-subscription
-add-g-github-to-the-list-and-view-board-legends
-g-github-should-only-show-up-in-the-board-legends-if-the
 a-read-made-answering-a-sub-goes-out-as-a-sub
 a-subscribed-function-follows-the-cells-of-the-functions-it-calls
 optimisation-flatten-single-construction-classes-on-rust
@@ -33,7 +27,6 @@ redesign-optional-params
 values-in-params-for-overloads
 type-inference-from-defaults
 a-write-in-a-branch-or-loop-re-answers-the-functions-that-read-the-cell
-the-bv-board-s-columns-watch-only-the-tickets-they-show
 review-entire-test-suite-for-unneeded-wrapper-functions
 prefix-bang-negates
 reference-to-a-foreign-function-svc-fn-not-svc-fn
@@ -49,11 +42,7 @@ live-text-as-a-value
 a-published-derived-text-cell
 a-function-s-text-ref-param-takes-live-text
 a-snapshot-of-a-changing-cell-in-a-live-string
-board-up-down-arrows-should-scroll-within-the-ticket-view
-board-inbox-should-be-an-automatic-column-for-unfiled
 a-function-value-replied-from-a-lineal-body-is-tagged-text
-board-jump-j-should-not-need-enter-if-only-one-match
 is-there-any-reason-that-the-board-columns-are-stored-on
-review-on-branch-land-on-accept
 types-can-project-as-their-underlying-type-profile-or-single-type
 an-inline-comment-closes-on-a-backslash-run-of-its-opener-s-length

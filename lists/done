@@ -542,3 +542,14 @@ fix-the-bv-board-holds-a-ticket-twice-when-files-change-while-it-lists
 the-bv-board-s-lists-model-keeps-an-older-list-when-two-changes-to-it-overlap
 a-while-body-refuses-a-bare-call-by-name
 the-bv-board-s-sync-shows-a-moved-card-unfiled-for-a-moment
+bv-view-paints-from-an-index
+the-bv-board-selects-a-card-on-a-click
+the-bv-board-drags-a-card-with-the-mouse
+the-bv-board-opens-a-landed-ticket-s-commit-on-github
+add-g-github-to-the-list-and-view-board-legends
+g-github-should-only-show-up-in-the-board-legends-if-the
+the-bv-board-s-columns-watch-only-the-tickets-they-show
+board-inbox-should-be-an-automatic-column-for-unfiled
+board-up-down-arrows-should-scroll-within-the-ticket-view
+board-jump-j-should-not-need-enter-if-only-one-match
+review-on-branch-land-on-accept
