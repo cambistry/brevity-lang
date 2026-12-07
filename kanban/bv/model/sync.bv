@@ -107,14 +107,16 @@ regain! = {
 }
 
 ------------------------------------------------------------------------
-The lists, tickets, claims and columns file as they are, committed:
-`order` when only the lists, claims or columns changed, else `tickets`.
+The lists, tickets, claims, blocked flags and columns file as they are,
+committed: `order` when only the lists, claims, flags or columns
+changed, else `tickets`.
 "committed", "" when there was nothing to commit, or why it failed.
 ------------------------------------------------------------------------
 commit! = () : Text -> {
   code!(["add", "-A", "--", "lists"])
   code!(["add", "-A", "--", "tickets"])
   code!(["add", "-A", "--", "claims"])
+  code!(["add", "-A", "--", "blocked"])
   code!(["add", "-A", "--", "columns"])
   same Integer = code!(["diff", "--cached", "--quiet"])
   if same == 0 { return "" }

@@ -9,6 +9,9 @@
 //   node kanban/claim.mjs work             say what this station does next, in the work order
 //   node kanban/claim.mjs touch <slug>     record activity on this station's claim
 //   node kanban/claim.mjs release <slug>   remove this station's claim
+//   node kanban/claim.mjs block <slug>     flag this station's ticket in WIP blocked; it stays
+//                                          there, claimed
+//   node kanban/claim.mjs unblock <slug>   clear its flag
 //   node kanban/claim.mjs review <slug> [--commit <c>] [--answers <slug>…]
 //                                          move a ticket to Review, its claim removed, and
 //                                          each ticket it answers with it (kanban/review.mjs)
@@ -20,8 +23,8 @@
 //                                          and print those to land
 //   node kanban/claim.mjs list             print the claims
 //
-// A claim holds while its ticket is in Active or Blocked; one to land it, in Accepted too; one to
-// refresh it, in Review too. One left on a ticket anywhere else (moved there by hand or by a
+// A claim holds while its ticket is in Active (WIP), flagged blocked or not; one to land it, in
+// Accepted too; one to refresh it, in Review too. One left on a ticket anywhere else (moved there by hand or by a
 // board) is void. A claim takes the place of a void one, and releases the rest in its commit.
 // Landing and refresh claims left quiet TAKEOVER_MINUTES are taken over.
 //
@@ -41,6 +44,10 @@ const WORKTREE = process.env.KANBAN_WORKTREE || path.join(REPO, '.kanban');
 const CLAIMS = path.join(WORKTREE, 'claims');
 const LISTS = path.join(WORKTREE, 'lists');
 const TICKETS = path.join(WORKTREE, 'tickets');
+// The tickets in WIP flagged blocked, one slug per line: a flag beside a ticket's column, not one.
+const BLOCKED = path.join(WORKTREE, 'blocked');
+const readBlocked = () => (fs.existsSync(BLOCKED) ? fs.readFileSync(BLOCKED, 'utf8').split('\n').map(l => l.trim()).filter(Boolean) : []);
+const writeBlocked = (slugs) => fs.writeFileSync(BLOCKED, slugs.map(s => `${s}\n`).join(''));
 const BRANCH = 'kanban';
 const TRIES = 5;
 // What another writer holding the worktree for a moment looks like, and the waits before
@@ -98,10 +105,10 @@ const readList = (status) => {
   return fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').map(l => l.trim()).filter(Boolean) : [];
 };
 const writeList = (status, slugs) => fs.writeFileSync(path.join(LISTS, status), slugs.map(s => `${s}\n`).join(''));
-// Where a claim holds: any, while its ticket is in Active or Blocked; one to land it (`work:
-// land`), in Accepted too; one to refresh it (`work: refresh`), in Review too. Anywhere else it
-// is void.
-const HOLDING = ['active', 'blocked'];
+// Where a claim holds: any, while its ticket is in Active, flagged blocked or not; one to land it
+// (`work: land`), in Accepted too; one to refresh it (`work: refresh`), in Review too. Anywhere
+// else it is void.
+const HOLDING = ['active'];
 const WORK_IN = { land: 'accepted', refresh: 'review' };
 const holdsIn = (c, status) => HOLDING.includes(status) || (!!c.work && WORK_IN[c.work] === status);
 // A landing or refresh claim with no activity for this long may be taken over by another station.
@@ -303,8 +310,9 @@ function behindMain() {
 // What this station does next, in the work order (memory/workflow.md), one line each:
 //   land <slug>      the top Accepted ticket, the landing slot free or this station's
 //   refresh <slug>   the first ticket in Review behind main that no other station refreshes
-//   resume <slug>    this station's ticket in Active
-//   unblock <slug>   this station's tickets in Blocked: each to check for its blocker resolved
+//   resume <slug>    this station's ticket in Active not flagged blocked
+//   unblock <slug>   this station's tickets in Active flagged blocked: each to check for its
+//                    blocker resolved
 //   queued <slug>    the top Queued ticket no station claims
 // The first of land, refresh and resume alone; otherwise the unblock lines, then queued.
 // No refresh while a ticket is Accepted: its landing moves main, and every ticket in Review is
@@ -322,10 +330,12 @@ export function work() {
   });
   if (behind) return [`refresh ${behind}`];
   const own = (status) => readList(status).filter(s => b.heldOf(s, st)?.station === mine);
+  const flagged = readBlocked();
   const active = own('active');
-  if (active.length) return [`resume ${active[0]}`];
+  const working = active.find(s => !flagged.includes(s));
+  if (working) return [`resume ${working}`];
   const queued = readList('queued').find(s => !b.heldOf(s, st));
-  return [...own('blocked').map(s => `unblock ${s}`), ...(queued ? [`queued ${queued}`] : [])];
+  return [...active.map(s => `unblock ${s}`), ...(queued ? [`queued ${queued}`] : [])];
 }
 
 // The repository's page on github.com, its owner and repository those of `origin` as configured
@@ -391,6 +401,29 @@ function noteBranch(slugs, slug, touched) {
 // held it, its claim removed, and each rejected ticket it `answers` moved back to Review with it.
 // Each links the ticket's branch (noteBranch); with a `commit` (one landed already), that commit
 // instead (noteCommit).
+// Drops `slugs`' blocked flags: whether any was set.
+function unflag(slugs) {
+  const flagged = readBlocked();
+  if (!flagged.some(s => slugs.includes(s))) return false;
+  writeBlocked(flagged.filter(s => !slugs.includes(s)));
+  return true;
+}
+
+// Flags this station's ticket in WIP blocked (\`on\`), or clears its flag. It stays in WIP,
+// claimed: the flag says it waits.
+export function setBlocked(slug, on) {
+  for (let i = 0; i < TRIES; i++) {
+    pull();
+    const held = heldOf(slug);
+    if (!held || held.station !== me()) throw new Error(`kanban: ${slug} isn't this station's ticket in WIP`);
+    const flagged = readBlocked();
+    if (flagged.includes(slug) === on) return;
+    writeBlocked(on ? [...flagged, slug] : flagged.filter(s => s !== slug));
+    if (commitAndPush(`${on ? 'blocked' : 'unblocked'}: ${slug}`, ['blocked'])) return;
+  }
+  throw new Error(`kanban: could not push ${slug}'s blocked flag after ${TRIES} tries`);
+}
+
 export function review(slug, { commit = null, answers = [] } = {}) {
   const slugs = [slug, ...answers];
   for (let i = 0; i < TRIES; i++) {
@@ -406,6 +439,7 @@ export function review(slug, { commit = null, answers = [] } = {}) {
     else noteBranch(slugs, slug, touched);
     const held = fs.existsSync(path.join(CLAIMS, slug));
     if (held) fs.rmSync(path.join(CLAIMS, slug));
+    if (unflag(slugs)) touched.add('blocked');
     if (commitAndPush(`review: ${slugs.join(' ')}`, ['lists/review', ...touched, ...(held ? [`claims/${slug}`] : [])])) return;
   }
   throw new Error(`kanban: could not push ${slug} to Review after ${TRIES} tries`);
@@ -427,6 +461,7 @@ export function landed(slug, { commit, answers = [] }) {
     noteCommit(slugs, slug, commit, touched);
     const held = fs.existsSync(path.join(CLAIMS, slug));
     if (held) fs.rmSync(path.join(CLAIMS, slug));
+    if (unflag(slugs)) touched.add('blocked');
     if (commitAndPush(`landed: ${slugs.join(' ')}`, [...touched, ...(held ? [`claims/${slug}`] : [])])) return;
   }
   throw new Error(`kanban: could not push ${slug}'s landing after ${TRIES} tries`);
@@ -486,6 +521,7 @@ if (MAIN) {
       if (!r.ok) { console.error(`kanban: ${slug} is claimed by ${r.by}`); process.exit(2); }
     } else if (cmd === 'touch' && slug) touch(slug);
     else if (cmd === 'release' && slug) release(slug);
+    else if ((cmd === 'block' || cmd === 'unblock') && slug) setBlocked(slug, cmd === 'block');
     else if (cmd === 'review' && slug) review(slug, { commit: commitArg, answers: answersArg });
     else if (cmd === 'landed' && slug && commitArg) landed(slug, { commit: commitArg, answers: answersArg });
     else if (cmd === 'accepted') for (const s of accepted()) console.log(s);
@@ -500,7 +536,7 @@ if (MAIN) {
         if (c) console.log(`${s}  ${c.station}${c.agent ? ' (agent)' : ''}${c.work ? ` to ${c.work}` : ''}  since ${c.since}  last ${c.last}`);
       }
     } else {
-      console.error('usage: claim.mjs next | claim <slug> | land <slug> | refresh <slug> | work | touch <slug> | release <slug> | review <slug> [--commit <c>] [--answers <slug>…] | landed <slug> --commit <c> [--answers <slug>…] | accepted | list');
+      console.error('usage: claim.mjs next | claim <slug> | land <slug> | refresh <slug> | work | touch <slug> | release <slug> | block <slug> | unblock <slug> | review <slug> [--commit <c>] [--answers <slug>…] | landed <slug> --commit <c> [--answers <slug>…] | accepted | list');
       process.exit(64);
     }
   } catch (e) {

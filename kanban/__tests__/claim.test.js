@@ -147,12 +147,30 @@ describe('a claim\'s life', () => {
     expect(claimer('alpha', 'x')).toBe('beta');
   });
 
-  it('a claim in Blocked holds', () => {
+  it('a ticket flagged blocked stays in WIP, its claim held', () => {
     run('alpha', 'claim', 'x');
-    moveByHand('alpha', 'x', 'blocked');
+    expect(run('alpha', 'block', 'x').status).toBe(0);
+    expect(lines('alpha', 'blocked')).toEqual(['x']);
+    expect(lines('alpha', 'lists/active')).toEqual(['x']);
     expect(run('beta', 'claim', 'x').status).toBe(2);
     expect(run('beta', 'claim', 'y').status).toBe(0);
     expect(claimer('alpha', 'x')).toBe('alpha');
+    expect(run('alpha', 'unblock', 'x').status).toBe(0);
+    expect(lines('alpha', 'blocked')).toEqual([]);
+  });
+
+  it('only the station holding a ticket flags it', () => {
+    run('alpha', 'claim', 'x');
+    const r = run('beta', 'block', 'x');
+    expect(r.status).toBe(1);
+    expect(r.stderr).toBe("kanban: x isn't this station's ticket in WIP\n");
+  });
+
+  it('a ticket readied for review loses its flag', () => {
+    run('alpha', 'claim', 'x');
+    run('alpha', 'block', 'x');
+    expect(run('alpha', 'review', 'x').status).toBe(0);
+    expect(lines('alpha', 'blocked')).toEqual([]);
   });
 
   it('another station\'s claim is not released', () => {
@@ -313,11 +331,11 @@ git update-ref refs/heads/kanban "$c"
     expect(run('beta', 'work').stdout).toBe('queued z\n');
   });
 
-  it('work: this station\'s Active ticket, else its Blocked ones and the top of Queued', () => {
+  it('work: this station\'s WIP ticket, else its blocked ones and the top of Queued', () => {
     run('alpha', 'claim', 'x');
     expect(run('alpha', 'work').stdout).toBe('resume x\n');
     expect(run('beta', 'work').stdout).toBe('queued y\n');
-    setLists('alpha', { active: [], blocked: ['x'] });
+    run('alpha', 'block', 'x');
     expect(run('alpha', 'work').stdout).toBe('unblock x\nqueued y\n');
     setLists('alpha', { queued: [] , active: []});
     expect(run('beta', 'work').stdout).toBe('');
@@ -327,14 +345,14 @@ git update-ref refs/heads/kanban "$c"
 // A landed ticket's open rejection is answered by its commit; so is that of each rejected
 // ticket the landing answers, which goes back to Review with it
 // (notes/rejection-comments-2026-12-02.md). Each case rejects a ticket on origin first, as the
-// board does: its line in Blocked, its reason in the ticket.
+// board does: its line in reJected, its reason in the ticket.
 describe('review answers rejections', () => {
   const rejected = '---\ncreated: 2026-12-01\n---\n# y\n\n## Rejected 2026-12-02\n\nwrong column\n';
   beforeEach(() => {
     const a = station('alpha');
     fs.writeFileSync(path.join(a, 'tickets', 'y.md'), rejected);
     fs.writeFileSync(path.join(a, 'lists', 'queued'), 'x\nz\n');
-    fs.writeFileSync(path.join(a, 'lists', 'blocked'), 'y\n');
+    fs.writeFileSync(path.join(a, 'lists', 'rejected'), 'y\n');
     git(a, 'add', '-A');
     git(a, 'commit', '-qm', 'reject y');
     git(a, 'push', '-q', 'origin', 'kanban');
@@ -348,7 +366,7 @@ describe('review answers rejections', () => {
     expect(run('beta', 'review', 'y', '--commit', 'abc1234').status).toBe(0);
     expect(ticketOn('alpha', 'y')).toBe(`${rejected}\nAnswered by abc1234 (y).\n`);
     expect(lines('alpha', 'lists/review')).toEqual(['y']);
-    expect(lines('alpha', 'lists/blocked')).toEqual([]);
+    expect(lines('alpha', 'lists/rejected')).toEqual([]);
   });
 
   it('a fix --answers the ticket it fixes, which goes back to Review with it', () => {
@@ -356,7 +374,7 @@ describe('review answers rejections', () => {
     expect(ticketOn('alpha', 'y')).toBe(`${rejected}\nAnswered by abc1234 (x).\n`);
     expect(ticketOn('alpha', 'x')).toBe('---\ncreated: 2026-12-01\n---\n# x\n');
     expect(lines('alpha', 'lists/review')).toEqual(['x', 'y']);
-    expect(lines('alpha', 'lists/blocked')).toEqual([]);
+    expect(lines('alpha', 'lists/rejected')).toEqual([]);
     expect(lines('alpha', 'lists/queued')).toEqual(['z']);
   });
 

@@ -18,7 +18,7 @@ const claims = join(root, '.kanban', 'claims');
 for (const d of [app, lists, tickets, claims]) mkdirSync(d, { recursive: true });
 cpSync(join(bv, '..', 'station.mjs'), join(root, 'kanban', 'station.mjs'));
 cpSync(bv, app, { recursive: true, filter: (src) => !/__tests__|\.opre-build|\.scratch/.test(src) });
-writeFileSync(join(root, '.kanban', 'columns'), 'inbox   Inbox\nactive  Active\nblocked Blocked\ndone    Done\n');
+writeFileSync(join(root, '.kanban', 'columns'), 'inbox   Inbox\nactive  Active\ndone    Done\n');
 // .kanban as a worktree has it: the board starts only over one.
 writeFileSync(join(root, '.kanban', '.git'), 'gitdir: none\n');
 writeFileSync(join(lists, 'inbox'), 'alpha\nbeta\n');
@@ -114,10 +114,7 @@ describe('the board\'s claims', () => {
     await key('\x1b');
   });
 
-  it('a claim holds in Blocked; a move anywhere else releases it, whoever holds it', async () => {
-    await key(' ');
-    await key('\x1b[C');
-    await key('\r');
+  it('a claim holds in WIP; a move anywhere else releases it, whoever holds it', async () => {
     await key(' ');
     await key('\x1b[C');
     await key('\r');
@@ -128,5 +125,22 @@ describe('the board\'s claims', () => {
     await key('\r');
     await new Promise((r) => setTimeout(r, 100));
     expect(existsSync(join(claims, 'alpha'))).toBe(false);
+  });
+
+  it('b flags this station\'s card in WIP blocked, in its tag, and clears it again; it stays in WIP', async () => {
+    await key(' ');
+    await key('\x1b[D');
+    let lines = await key('\r');
+    for (let i = 0; i < 20 && !lines.some((l) => l.includes('[pro3]')); i++) lines = await screen();
+    lines = await key('b');
+    for (let i = 0; i < 20 && !lines.some((l) => l.includes('[pro3: Blocked]')); i++) lines = await screen();
+    expect(lines.some((l) => l.includes('Alpha [pro3: Blocked]'))).toBe(true);
+    expect(lines).toContain('blocked alpha');
+    expect(readFileSync(join(root, '.kanban', 'blocked'), 'utf8')).toBe('alpha\n');
+    expect(readFileSync(join(lists, 'active'), 'utf8')).toBe('alpha\n');
+    lines = await key('b');
+    for (let i = 0; i < 20 && lines.some((l) => l.includes('Blocked]')); i++) lines = await screen();
+    expect(lines.some((l) => l.includes('Alpha [pro3]'))).toBe(true);
+    expect(readFileSync(join(root, '.kanban', 'blocked'), 'utf8')).toBe('');
   });
 });

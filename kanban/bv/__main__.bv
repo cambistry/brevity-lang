@@ -91,8 +91,9 @@ reason *Text = ""
 
 ------------------------------------------------------------------------
 The claims, by the slug claimed: the station, its handle and colour, the
-tag a card shows (` [handle]`, and its age once stale), whether this
-station holds it, whether it's stale, and the claim said in full. A
+tag a card shows (` [handle]`, ` [handle: Blocked]` flagged blocked, and
+its age once stale), whether this station holds it, whether it's stale,
+whether it's flagged blocked, and the claim said in full. A
 claim is stale after KANBAN_STALE_HOURS (4, a fraction allowed) quiet.
 ------------------------------------------------------------------------
 claimSlugs *List[Text] = []
@@ -101,6 +102,7 @@ claimColours *List[Integer] = []
 claimTags *List[Text] = []
 claimOwn *List[Boolean] = []
 claimStale *List[Boolean] = []
+claimBlocked *List[Boolean] = []
 claimLines *List[Text] = []
 claimRuns *Integer = 0  \ How many reads of the claims have started.
 me *Text = ""
@@ -233,10 +235,11 @@ claimStyled = (slug Text, ls List[Text]) -> {
     cs = "#{bold}#{dim}"
     handle = List.at(claimHandles, i) as Text
     colour = List.at(claimColours, i) as Integer
+    says = if List.at(claimBlocked, i) { ": Blocked" } else { "" }
     l = List.last(ls) as Text
-    at = Text.index_of(l, " [#{handle}]")
-    after = at + 3 + Text.size(handle)
-    tagged = if at < 0 { "#{cs}#{l}\u{1b}[0m" } else { "#{cs}#{Text.take(l, at + 1)}\u{1b}[0m\u{1b}[2m[\u{1b}[0m#{cs}\u{1b}[38;5;#{colour}m#{handle}\u{1b}[0m\u{1b}[2m]\u{1b}[0m#{cs}#{Text.from(l, after)}\u{1b}[0m" }
+    at = Text.index_of(l, " [#{handle}#{says}]")
+    after = at + 3 + Text.size(handle) + Text.size(says)
+    tagged = if at < 0 { "#{cs}#{l}\u{1b}[0m" } else { "#{cs}#{Text.take(l, at + 1)}\u{1b}[0m\u{1b}[2m[\u{1b}[0m#{cs}\u{1b}[38;5;#{colour}m#{handle}\u{1b}[0m#{cs}#{says}\u{1b}[0m\u{1b}[2m]\u{1b}[0m#{cs}#{Text.from(l, after)}\u{1b}[0m" }
     List.append(List.map(List.take(ls, List.size(ls) - 1)) (x Text) -> { if cs == "" { x } else { "#{cs}#{x}\u{1b}[0m" } }, tagged)
   }
 }
@@ -614,7 +617,7 @@ keysLine = () -> {
   } else {
     \ `g` only for a ticket with a commit to open.
     hub = if commitOf(selected) == "" { "" } else { "g github  " }
-    dim(fit("arrows move  space grab  m move to  j jump to  enter view  / filter  f #{if split { "full" } else { "split" }}  e edit  d delete  u release  c/C copy slug/title  #{hub}n new  r reload  q quit", width))
+    dim(fit("arrows move  space grab  m move to  j jump to  enter view  / filter  f #{if split { "full" } else { "split" }}  e edit  d delete  u release  b block  c/C copy slug/title  #{hub}n new  r reload  q quit", width))
   }
 }
 
@@ -851,13 +854,15 @@ drop! = {
 
 ------------------------------------------------------------------------
 A move into Active claims the card for this station, unless another
-holds it. A claim holds only in Active and Blocked: a move anywhere else
-(Review, back to Queued) releases it, whoever holds it.
+holds it. A claim holds only in Active: a move anywhere else (Review,
+back to Queued) releases it, whoever holds it, and drops its blocked
+flag.
 ------------------------------------------------------------------------
 claimByMove! = (card Text, from Text, to Text) -> {
   held = List.contains(claimSlugs, card)
   if from != to and to == "active" and not held { claim!(card) }
-  else if from != to and to != "active" and to != "blocked" and held { unclaim!(card) }
+  else if from != to and to != "active" and held { unclaim!(card) }
+  if from != to and to != "active" and List.contains(Claims.flagged, card) { Claims.toggle!(card) }
 }
 claim! = (card Text) -> {
   Claims.claim!(card)
@@ -1275,6 +1280,26 @@ edit! = {
 ------------------------------------------------------------------------
 `c`: the selected ticket's slug to the clipboard; `C`, its title.
 ------------------------------------------------------------------------
+------------------------------------------------------------------------
+`b`: this station's card in WIP flagged blocked, or its flag cleared. It
+stays in WIP, claimed.
+------------------------------------------------------------------------
+block! = {
+  s Text = selected
+  i = List.index_of(claimSlugs, s)
+  mine = i >= 0 and List.at(claimOwn, i)
+  here = if List.size(board) == 0 { "" } else { (List.at(board, col) as Board::Column).slug }
+  if s != "" and here == "active" and mine {
+    was = List.contains(Claims.flagged, s)
+    Claims.toggle!(s)
+    refreshClaims!
+    message <- if was { "unblocked #{s}" } else { "blocked #{s}" }
+    sync!
+  } else if s != "" {
+    message <- "only this station's cards in WIP are blocked"
+  }
+}
+
 copy! = (what Text) -> {
   s = selected
   if s != "" {
@@ -1376,6 +1401,7 @@ browseKey! = (k Text) -> {
     s = selected
     confirming <- s
   }
+  if k == "b" { block! }
   if k == "c" { copy!("slug") }
   if k == "C" { copy!("title") }
   if k == "g" {
@@ -1567,6 +1593,7 @@ refreshClaims! = {
   run Integer = claimRuns + 1
   claimRuns <- run
   cs List[Claims::Claim] = Claims.all
+  flagged List[Text] = Claims.flagged
   stations List[Text] = List.map(cs) (c Claims::Claim) -> {
     s = c.station
     s
@@ -1577,6 +1604,7 @@ refreshClaims! = {
   tags *List[Text] = []
   own *List[Boolean] = []
   stale *List[Boolean] = []
+  blocked *List[Boolean] = []
   lines *List[Text] = []
   i *Integer = 0
   repeat while i < List.size(cs) {
@@ -1597,12 +1625,16 @@ refreshClaims! = {
     heldFor = if sinceQuiet >= 0 { ", #{held} ago" } else { "" }
     flag = if old { ", stale" } else { "" }
     aged = if old { " #{age}" } else { "" }
+    waits = List.contains(flagged, c.slug)
+    says = if waits { ": Blocked" } else { "" }
+    waiting = if waits { ", blocked" } else { "" }
     slugs2 <- List.append(slugs2, c.slug)
     colours <- List.append(colours, colour)
-    tags <- List.append(tags, " [#{handle}]#{aged}")
+    tags <- List.append(tags, " [#{handle}#{says}]#{aged}")
     own <- List.append(own, station == me)
     stale <- List.append(stale, old)
-    lines <- List.append(lines, "claimed by #{station}#{agent}#{heldFor}#{lastly}#{flag}")
+    blocked <- List.append(blocked, waits)
+    lines <- List.append(lines, "claimed by #{station}#{agent}#{heldFor}#{lastly}#{flag}#{waiting}")
     i <- i + 1
   }
   if run == claimRuns {
@@ -1612,6 +1644,7 @@ refreshClaims! = {
     claimTags <- tags
     claimOwn <- own
     claimStale <- stale
+    claimBlocked <- blocked
     claimLines <- lines
     forgetHeights!
   }

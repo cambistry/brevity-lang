@@ -7,8 +7,11 @@ session there made it, since when, and its last activity.
   agent: yes
   since: 2026-12-01T12:00:00.000Z
   last: 2026-12-01T12:30:00.000Z
+
+And the tickets in WIP flagged blocked: .kanban/blocked, one slug per
+line. A flagged ticket stays in WIP, claimed (kanban/claim.mjs `block`).
 ========================================================================
-use Dir
+use Dir, File
 use Station = "/system/station"
 
 type Claim(slug: Text, station: Text, agent: Boolean, since: Text, last: Text)
@@ -16,6 +19,14 @@ type Claim(slug: Text, station: Text, agent: Boolean, since: Text, last: Text)
 type ClaimFile(Text)
 
 claims = Dir[ClaimFile]("../../../.kanban/claims/*")
+
+type Flags(Text)
+
+flags = File[Flags]("../../../.kanban/blocked")
+
+flagged *List[Text] = []
+
+@flagged = () -> flagged
 
 all *List[Claim] = []
 
@@ -94,9 +105,30 @@ it changed since it was read.
 }
 
 ------------------------------------------------------------------------
-Kept current: the listing, and each claim as it changes, on disk or
-through here.
+The flags as the file says.
 ------------------------------------------------------------------------
+reflag! = (text Text) -> {
+  trimmed List[Text] = List.map(Text.lines(text)) (l Text) -> { Text.trim(l) }
+  flagged <- List.filter(trimmed) (l Text) -> { l != "" }
+  @changes <- @changes + 1
+}
+
+------------------------------------------------------------------------
+A ticket's blocked flag set, or cleared when it's set.
+------------------------------------------------------------------------
+@toggle! = (slug Text) -> {
+  now List[Text] = if List.contains(flagged, slug) { List.filter(flagged) (s Text) -> { s != slug } } else { List.append(flagged, slug) }
+  joined = List.join(now, "\n")
+  flags <- Flags(if joined == "" { "" } else { "#{joined}\n" })
+  flagged <- now
+  @changes <- @changes + 1
+}
+
+------------------------------------------------------------------------
+Kept current: the listing, each claim as it changes, on disk or through
+here, and the flags.
+------------------------------------------------------------------------
+sub flags.read, (t Text | null, v Text | null) -> { reflag!(t ?? "") }
 sub claims.names, (ns List[Text]) -> { reload!(ns) }
 sub... claims, (name Text, c ClaimFile | null) -> {
   ns List[Text] = claims.names

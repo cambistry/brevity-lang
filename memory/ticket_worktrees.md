@@ -24,7 +24,7 @@ A ticket is blocked when I move on to another ticket while it waits: on a design
 1. Add a `## Blocked` section to the ticket in `.kanban`, committed and pushed on `kanban` ([workflow](workflow.md)): what it waits on (the question, the options and my leaning; or the tickets, by slug), what's done, what's next. It must be enough to resume from cold, since my memory of the ticket won't survive compaction.
 2. Commit on `t/<slug>` with the message `WIP: <slug>`. Standing-authorized, branch only. Never stash: stashes are shared across worktrees and invisible on the board.
 3. For a question, ask in chat, naming the slug, and send a push notification.
-4. Move its board line to the bottom of Blocked ([workflow](workflow.md)), and start the next Queued ticket in a new worktree.
+4. Flag it blocked, `node kanban/claim.mjs block <slug>` (it stays in WIP, claimed), and start the next Queued ticket in a new worktree.
 
 Never wait at a prompt while working the queue. Ask and move on.
 
@@ -33,7 +33,7 @@ A ticket the user rejects from Review goes to reJected (the `rejected` list), an
 
 ## Unblocked
 - When the user answers, write the answer into the ticket in `.kanban`, in place of `## Blocked`, as a decision. When the tickets it waited on have landed, drop the section and `git rebase main`.
-- Finish the active ticket first (one ticket at a time). Then resume the unblocked one, before any new Queued ticket: move its line from Blocked to the bottom of WIP (`lists/active`).
+- Finish the active ticket first (one ticket at a time). Then resume the unblocked one, before any new Queued ticket: `node kanban/claim.mjs unblock <slug>`.
 
 ## Review
 1. If the ticket's file has uncommitted edits in `.kanban` (a Blocked section, a decision), commit and push them on `kanban` first.
@@ -46,7 +46,7 @@ An Accepted ticket, any station's (its branch is on origin), the top one first: 
 - The landing claim drops every station's refresh claims: each refresh stops at its next check, nothing pushed.
 - A conflict or a red run keeps the landing claim: settle it and land again at once, the slot held.
 - An obvious conflict (a neighbour's change beside the ticket's): resolve it in the worktree, commit, and land again; repeat until it lands.
-- One that needs the user's input: a `## Blocked` section saying what, and the ticket to Blocked ([Blocked](#blocked)); landing it again waits for the answer.
+- One that needs the user's input: a `## Blocked` section saying what, and the ticket flagged blocked ([Blocked](#blocked)); landing it again waits for the answer.
 
 ## Refresh
 Second in the work order ([workflow](workflow.md)), and only while nothing is Accepted (a landing moves `main` again): `node kanban/refresh.mjs`, no test command (it picks the lighter tests itself: `test:js`, erlang or rust whole when their codegen changed and else the changed test files, opre's, the board's). A ticket in Review belongs to no station: it takes the first whose branch on origin is behind `main` and no other station refreshes, claims it, takes the branch as origin has it (a worktree made for it when this station has none, removed after), rebases it, tests it unless what `main` gained touches nothing a test reads, pushes it and releases the claim. One ticket a run. A conflict or a red run keeps the claim and the worktree: settle it there and run `refresh.mjs <slug>` again, or block it as above. A ticket in Review already on `main` (no branch on origin) needs no attention: refresh skips it, and it waits for acceptance; once accepted, `claim.mjs accepted` moves it to Done.
