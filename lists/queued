@@ -1,7 +1,4 @@
 there-should-be-no-tuple-type-in-brevity-it-is-a-language
-spread-and-rest-build-a-changed-tuple
-a-tuple-is-a-form-not-a-type
-audit-test-suites
 rust-binds-a-local-lambda-as-a-closure
 a-use-name-replied-as-a-value-is-unbound-or-text
 parallel-assignment-declares-public-cells
