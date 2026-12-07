@@ -63,24 +63,14 @@ Tests: the shapes above on js, erlang and rust, and the peer model of
   to it (`child_dispatch(…, "$sub <op>", …)` already exists for `sub c.a`), the subscription's
   dependency, republishing it when that publishes, and ended when an evaluation stops making it.
 
+## Decision (2026-12-07, the user)
+
+(b): the rust port is its own ticket, `rust-a-class-s-subscription-to-its-own-function`, at the
+top of Queued. This ticket keeps the erlang half.
+
 ## Blocked
 
-A scope question for the user. Rust has no function subscription inside a class at all: a
-class's `sub @heard, …` on its own function compiles to nothing (src/codegen/rust/statements.js
-makes `childSubscribeSlots` only for a subscribe to the class's own cell, `rustOwnClassCell`;
-any other falls through and is dropped silently, against "no silent acceptance"). So the rust
-half isn't a missing dependency but a port: function subscriptions in a class, evaluated with
-`bv_ans` set, their reads through held instances (`child_<cls>_dispatch_at`) made dependencies
-that republish them, ended when an evaluation stops making them.
-
-- (a) Port it here, as this ticket's rust half. Large: a dynamic dependency graph for rust's
-  in-process instances, beside its static cell tables.
-- (b) Split it into its own ticket (rust: a class's subscription to its own function), this
-  one and `fix-reactive-reads-through-instances-lose-subscriptions` waiting on it.
-
-Leaning (b): the erlang half is done and reviewable apart, and the port deserves its own design
-pass. Either way, the silent drop should become a compile error until it's supported.
-
-Done (branch, 33032fd7): erlang, both gaps (Findings). Test
-`__tests__/classes/instance_reactive_reads.test.js`, green on js and erlang, red on rust.
-Next: per the answer.
+Waits on `rust-a-class-s-subscription-to-its-own-function` landing: this branch's test
+(`__tests__/classes/instance_reactive_reads.test.js`) is red on rust until it does, and no target
+is skipped. Done (branch, 33032fd7): erlang, both gaps (Findings); the test green on js and erlang.
+Next: once the port lands, rebase on `main`, the test green on all three, then ready for Review.
