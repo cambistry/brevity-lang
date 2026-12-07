@@ -894,6 +894,17 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
 
   function typeLength(offset) {
     if (tokens[offset]?.type === 'AT' && tokens[offset + 1]?.type === 'IDENT') return 1 + typeLength(offset + 1);
+    // A parenthesized type: a shape (\`(Integer, k: Text)\`) or a function type (\`(…) -> (…)\`).
+    if (tokens[offset]?.type === 'LPAREN') {
+      let len = groupLength(offset);
+      if (len === 0) return 0;
+      if (tokens[offset + len]?.type === '->') {
+        const ret = tokens[offset + len + 1];
+        if (ret?.type === 'KEYWORD' && ret.value === 'self') len += 2;
+        else if (ret?.type === 'LPAREN') { const out = groupLength(offset + len + 1); if (out > 0) len += 1 + out; }
+      }
+      return len + unionSuffixLength(offset + len);
+    }
     if (tokens[offset]?.type !== 'IDENT') return 0;
     let len = 1;
     while (tokens[offset+len]?.type === 'DCOLON' && tokens[offset+len+1]?.type === 'IDENT') len += 2;
@@ -901,7 +912,13 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       const inner = typeLength(offset + len + 1);
       if (inner > 0 && tokens[offset + len + 1 + inner]?.type === 'RBRACKET') len += 2 + inner;
     }
-    // Union suffix: | Type or | null, repeatable
+    return len + unionSuffixLength(offset + len);
+  }
+
+  // The tokens a type's union suffix takes at \`at\`: \`| Type\` or \`| null\`, repeatable.
+  function unionSuffixLength(at) {
+    const offset = at;
+    let len = 0;
     while (true) {
       const after = offset + len;
       if (tokens[after]?.type !== 'PIPE') break;
@@ -3206,9 +3223,22 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         // types-implementation-plan-2026-04-27.
         const _prevBare = bareFuncAllowed;
         bareFuncAllowed = true;
-        const inner = bindAhead() ? { type: 'BindExpr', bind: parseBindStatement() } : parseExpr();
-        // \`(x as T)\`: the \`as\` is the grouped value's.
-        if (isTypeAttestation()) inner.attestedAs = consumeTypeAttestation();
+        let inner;
+        if (peek().type === 'IDENT' && tokens[pos + 1]?.type === 'COLON') {
+          // A tuple led by a named field: \`(k: 1)\`, \`(k: 1, j: 2)\` (notes/tuple-is-a-form-2026-12-07.md).
+          inner = parseInlineObject();
+        } else {
+          inner = bindAhead() ? { type: 'BindExpr', bind: parseBindStatement() } : parseExpr();
+          // \`(x as T)\`: the \`as\` is the grouped value's.
+          if (isTypeAttestation()) inner.attestedAs = consumeTypeAttestation();
+          // A comma after it: the parens build a tuple, \`(1, k: 2)\`; \`(x)\` is \`x\`.
+          if (peek().type === 'COMMA' && inner.type !== 'BindExpr') {
+            const type = inner.attestedAs ?? null;
+            delete inner.attestedAs;
+            take(); // ,
+            inner = parseInlineObject([{ positional: true, expr: inner, type }]);
+          }
+        }
         bareFuncAllowed = _prevBare;
         expect('RPAREN');
         if (peek().type === 'QUESTION') {
@@ -4494,32 +4524,6 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       const afterRefType = ts + 1 + typeLength(ts + 1);
       return tokens[afterRefType]?.type === 'EQUALS';
     }
-    if (tokens[ts]?.type === 'LPAREN') {
-      // Function type: name (..)->(..) = ...
-      // Find the token after the function type and ensure it's '='
-      let i = ts;
-      let depth = 0;
-      while (i < tokens.length) {
-        if (tokens[i].type === 'LPAREN') depth++;
-        else if (tokens[i].type === 'RPAREN') {
-          depth--;
-          // Function type has two paren groups separated by '->'
-          if (depth === 0 && tokens[i+1]?.type === '->') {
-            // skip '->' and parse second paren group
-            i += 2;
-            if (tokens[i]?.type === 'KEYWORD' && tokens[i].value === 'self') return tokens[i + 1]?.type === 'EQUALS';
-            if (tokens[i]?.type !== 'LPAREN') return false;
-            depth = 0;
-            continue;
-          }
-          if (depth === 0) {
-            return tokens[i+1]?.type === 'EQUALS';
-          }
-        }
-        i++;
-      }
-      return false;
-    }
     if (typeLength(ts) === 0) return false;
     const afterType = ts + typeLength(ts);
     return tokens[afterType]?.type === 'EQUALS';
@@ -4561,6 +4565,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   function isBareTypeDeclStart() {
     if (peek().type !== 'IDENT') return false;
     const ts = pos + 1;
+    // A name then \`(\` is a call, \`f(x)\`, not a name typed by a shape.
+    if (tokens[ts]?.type === 'LPAREN') return false;
     if (typeLength(ts) === 0) return false;
     const after = tokens[ts + typeLength(ts)]?.type;
     return after !== 'EQUALS' && after !== 'COMMA';

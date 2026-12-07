@@ -1,3 +1,4 @@
+import { isShapeEnc } from './shape_holds.js';
 import { bindTupleSlots } from './tuple_slots.js';
 import { typeParamsFromDefaults } from './param_defaults.js';
 // Shared semantic validation pass — runs between parse() and codegen.
@@ -4207,8 +4208,11 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
   // service (`Svc.Counter(…)`) fits a param typed with its name there (`Counter`).
   const argTypeOf = (expr) => inferExpressionTypeEnc(expr, typeEnv, localActorTypes, actorNameSet);
   const remoteName = (t) => (typeof t === 'string' && t.includes(':') ? splitAddress(t).filter(x => x !== '*').at(-1) : null);
+  // A tuple whose shape isn't known here is narrowed to a shape at the call
+  // (notes/object-model-2026-12-02.md, narrowing).
   const acceptsArg = (argType, expected) => assignableEnc(argType, expected, actorByName)
-    || (remoteName(argType) !== null && remoteName(argType) === expected);
+    || (remoteName(argType) !== null && remoteName(argType) === expected)
+    || (argType === 'Tuple' && isShapeEnc(expected));
   // Check arg-to-param type compatibility for a call that already matched
   // `clause`. Throws with a locating message on first mismatch.
   // A bare name of a function is a call (src/bare_calls.js): where a function is wanted,

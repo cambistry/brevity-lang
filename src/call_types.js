@@ -334,6 +334,21 @@ export function markFieldTypes(ast) {
               if (typeof item.name === 'string') env.set(item.name, t);
             }
           }
+          // Of a value of a shape (\`o (Integer, k: Text)\`, encoded \`['Integer', {k: 'Text'}]\`): each
+          // item, its entry's type.
+          const shape = typeOf(n.source) ?? n.source?.typeNameEnc;
+          if (!decl && Array.isArray(shape) && !(typeof shape[0] === 'string' && shape[0].startsWith('%'))) {
+            const last = shape[shape.length - 1];
+            const namedTys = last !== null && typeof last === 'object' && !Array.isArray(last) ? last : {};
+            const positional = namedTys === last ? shape.slice(0, -1) : shape;
+            for (const item of n.pattern) {
+              if (!item || item.discard || item.spread || item.rest || item.typeEnc !== undefined) continue;
+              const t = item.positional ? positional[item.idx] : namedTys[item.key ?? item.name];
+              if (t === undefined || t === 'Anything' || isUnion(t)) continue;
+              item.typeEnc = t;
+              if (typeof item.name === 'string') env.set(item.name, t);
+            }
+          }
           if (decl) {
             const positional = (decl.fields || []).filter(f => !f.named);
             for (const item of n.pattern) {

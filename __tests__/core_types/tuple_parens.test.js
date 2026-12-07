@@ -1,0 +1,67 @@
+import { expectBehavior } from '../helpers.js';
+
+// Parens build a tuple wherever a value may stand (notes/tuple-is-a-form-2026-12-07.md): a comma
+// or a leading name inside them makes one; `(x)` is `x`. A shape is a type, in a bind, a param, a
+// list and a union, and a destructure of a value of one takes its entries' types.
+describe('parens build a tuple', () => {
+  const script = `
+    sum = (o (Integer, Integer)) -> {
+      a, b = o
+      return a + b
+    }
+    named = (o (Integer, k: Integer)) -> {
+      a, k: k = o
+      return a * 10 + k
+    }
+    @bound = (n Integer) -> {
+      o (Integer, Integer) = (n, n + 1)
+      p (k: Integer) = (k: n)
+      a, b = o
+      k: k = p
+      return a * 100 + b * 10 + k
+    }
+    @args = (n Integer) -> {
+      return a: sum((n, 2)), b: named((n, k: 3))
+    }
+    @listed = (n Integer) -> {
+      xs List[(Integer, Integer)] = [(n, 1), (2, n)]
+      return xs
+    }
+    @chosen = (n Integer) -> {
+      o (Integer, k: Integer) | null = if (n > 0) (n, k: 1) else null
+      return o == null
+    }
+    @piped = (n Integer) -> {
+      r Integer = (n, 2) |> sum
+      return r
+    }
+    @grouped = (n Integer) -> {
+      g Integer = (n) * 2
+      return g
+    }
+  `;
+
+  it('in a bind and an argument', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[4], 'bound'], ty: [['Integer']], from: 'c' } },
+      { output: { id: '1', re: [454], ty: ['Integer'], to: 'c' } },
+      { input: { id: '2', op: [[4], 'args'], ty: [['Integer']], from: 'c' } },
+      { output: { id: '2', re: [{ a: 6, b: 43 }], ty: [{ a: 'Integer', b: 'Integer' }], to: 'c' } },
+    );
+  });
+
+  it('in a list, an if branch, a pipe, and (x) as x', async () => {
+    await expectBehavior(script,
+      { input: { id: '3', op: [[4], 'listed'], ty: [['Integer']], from: 'c' } },
+      { output: { id: '3', re: [[[4, 1], [2, 4]]], ty: [['%t', 'List', [['Integer', 'Integer']]]], to: 'c' } },
+      { input: { id: '4', op: [[4], 'chosen'], ty: [['Integer']], from: 'c' } },
+      { output: { id: '4', re: [false], ty: ['Boolean'], to: 'c' } },
+      { input: { id: '5', op: [[0], 'chosen'], ty: [['Integer']], from: 'c' } },
+      { output: { id: '5', re: [true], ty: ['Boolean'], to: 'c' } },
+      { input: { id: '7', op: [[4], 'piped'], ty: [['Integer']], from: 'c' } },
+      { output: { id: '7', re: [6], ty: ['Integer'], to: 'c' } },
+      { input: { id: '6', op: [[4], 'grouped'], ty: [['Integer']], from: 'c' } },
+      { output: { id: '6', re: [8], ty: ['Integer'], to: 'c' } },
+    );
+  });
+});

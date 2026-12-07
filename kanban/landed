@@ -640,3 +640,4 @@ single-expression-if-else-style
 a-bind-evaluates-to-its-left-hand-side
 rename-brevity-object-to-tuple
 a-tuple-s-wire-tag-is-its-shape
+parens-build-a-tuple-in-an-argument-and-an-annotated-bind

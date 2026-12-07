@@ -1,3 +1,4 @@
+import { isShapeEnc } from '../../shape_holds.js';
 import { lambdaValue } from '../send_scopes.js';
 import { nextLambdaNumber } from '../lambda_numbers.js';
 import { exitsOuterLabel } from '../label_exits.js';
@@ -43,6 +44,8 @@ function erlTypeWireWrap(ctx, valueExpr, t) {
     const inner = erlTypeWireWrap(ctx, v, listElement(t));
     return inner ? `[${inner} || ${v} <- ${valueExpr}]` : null;
   }
+  // A tuple (\`(Integer, k: Text)\`, held as its pair): its entries.
+  if (t === 'Tuple' || isShapeEnc(t)) return `bv_object_wire(${valueExpr})`;
   const types = wireTypes(t, ctx.typeDecls);
   if (types.length === 0) return null;
   const wire = (v, name) => {

@@ -2274,7 +2274,8 @@ function genRustFnCallExprBody(expr, typeEnv) {
   }
   const positionalArgs = expr.args.filter(a => a.type !== 'NamedArgsBag');
   const namedBag = expr.args.find(a => a.type === 'NamedArgsBag');
-  const argType = (a) => typeEnv.get(a.name) || inferLiteralType(a);
+  // A tuple built in place, \`f((n, k: 3))\`, is a Tuple: sent with its tags.
+  const argType = (a) => typeEnv.get(a.name) || inferLiteralType(a) || (a.type === 'ObjectConstructor' ? 'Tuple' : undefined);
   // A Tuple arg goes with its args' tags, which split it as it was made (bv_arg_object).
   const tagged = !expr.outerFnCall && !G.ctx.childSelfSendPrefix && positionalArgs.some(a => a.type !== 'Function' && argType(a) === 'Tuple');
   // Register lambda args as temporary dispatch handlers

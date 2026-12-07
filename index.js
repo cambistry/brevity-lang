@@ -1,3 +1,4 @@
+import { holdShapesAsTuples } from './src/shape_holds.js';
 import { reserveClosureSelectors } from './src/codegen/lambda_numbers.js';
 import { tokenize } from './src/lexer.js';
 import { parse } from './src/parser.js';
@@ -123,6 +124,7 @@ export function compile(ast, options = {}) {
     settleOverrideTables(ast);
     renamePublicClasses(ast);
     validateWithSourceNames(validate, ast, options);
+    holdShapesAsTuples(ast);
     const name = options.target || process.env.BREVITY_TARGET || 'js';
     if (flattens(name, options)) flattenClasses(ast);
     reserveClosureSelectors(ast);

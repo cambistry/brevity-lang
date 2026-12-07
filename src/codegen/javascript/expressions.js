@@ -1,3 +1,4 @@
+import { isShapeEnc } from '../../shape_holds.js';
 import { takesIndex } from '../../list_methods.js';
 import { returnShapes, withTailReply, bodied } from '../../return_shapes.js';
 import { lambdaValue } from '../send_scopes.js';
@@ -1958,6 +1959,8 @@ function opreRoot(call) {
 // value of that type is.
 function wireList(ctx, expr, t) {
   const e = isListEnc(t) ? listElementEnc(t) : undefined;
+  // A list of tuples (\`List[(Integer, Integer)]\`): each element as its entries.
+  if (e === 'Tuple' || isShapeEnc(e)) return `_List.toArray(${expr}).map((_e) => BvObject.splat(BvObject.pack(_e)))`;
   return e !== undefined && wireTypes(e, ctx.typeDecls).length > 0
     ? `_List.toArray(${expr}).map((_e) => _bv_to_wire(_e))`
     : `_List.toArray(${expr})`;
