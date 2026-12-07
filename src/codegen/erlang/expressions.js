@@ -253,7 +253,8 @@ function erlActorSet(ctx, s, sCtx, typeEnv, val) {
     payload = `[${posArgs.join(', ')}]`;
   }
   // An actor of a class from another file, by the address the name holds
-  // (src/validate.js lowerRemotePointerWrites): its `$set`, posted; a cell's has no reply.
+  // (src/validate.js lowerRemotePointerWrites): its `$set.`, posted, or its `$set`, waited
+  // on (notes/writes-are-one-way-2026-12-07.md).
   if (s.remoteClass) {
     const n = ctx.ephCounter++;
     const v = val(s.args[0].expr);
@@ -261,13 +262,16 @@ function erlActorSet(ctx, s, sCtx, typeEnv, val) {
     return `begin
         Set_v_${n}_ = ${v},
         Set_seq_${n}_ = bv_next_seq_(),
-        bv_put_request_(bv_wire_out_(#{<<"id">> => integer_to_binary(Set_seq_${n}_), <<"op">> => [[Set_v_${n}_], <<"${wireOp}">>], <<"to">> => bv_to_addr_(${addr})${erlFrom(ctx)}, <<"ty">> => [[${erlSlotTag(ctx, s.args[0].typeNameEnc, `Set_v_${n}_`)}]]})),
+        bv_put_request_(bv_wire_out_(#{<<"id">> => integer_to_binary(Set_seq_${n}_), <<"op">> => [[Set_v_${n}_], <<"${wireOp}${s.waits ? '' : '.'}">>], <<"to">> => bv_to_addr_(${addr})${erlFrom(ctx)}, <<"ty">> => [[${erlSlotTag(ctx, s.args[0].typeNameEnc, `Set_v_${n}_`)}]]})),${s.waits ? `
+        await_response_(integer_to_binary(Set_seq_${n}_)),` : ''}
         ok
     end`;
   }
   const child = sCtx?.childActorRefs?.get(s.name);
   if (child) return `child_${child.toLowerCase()}_handle_op(<<"${wireOp}">>, #{}, ${payload}, _Id, _From)`;
   const pid = genExpr(ctx, { type: sCtx?.refVars?.has(s.name) || ctx.refNames?.has(s.name) ? 'RefRead' : 'Identifier', name: s.name }, typeEnv, sCtx);
+  // An instance we hold: launched, or called and waited on.
+  if (!s.waits) return `bv_launch_(${pid}, <<"${wireOp}">>, ${payload})`;
   return `bv_inst_call_(${pid}, <<"${wireOp}">>, ${payload})`;
 }
 
@@ -562,7 +566,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
   }
 
   // A write to a cell of an actor this class is declared in (src/outer_reads.js): a
-  // `$set` sent to it, waited on, so a read after it sees it.
+  // `$set` sent to it.
   if (expr.type === 'OuterSet' && (expr.outerBase || expr.outerSelf)) {
     if (expr.updateOp === '<|') throw new Error(`'${expr.name} <|' on a cell a class block inherits isn't supported yet: write '${expr.name} <- …'`);
     const w = erlString(wireLabel(expr.name));
@@ -582,9 +586,10 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
     const tys = [...pos.map(tyOf), ...(named.length ? [`#{${named.map(a => `${erlString(a.key)} => ${tyOf(a)}`).join(', ')}}`] : [])];
     return `bv_new_layer_(${erlString(expr.layer)}, ${erlString(expr.address)}, [${items.join(', ')}], [[${tys.join(', ')}]])`;
   }
+  // One-way, or waited on (\`<--\`, its value used): notes/writes-are-one-way-2026-12-07.md.
   if (expr.type === 'OuterSet') {
     const op = expr.updateOp === '<|' ? '$update' : '$set';
-    return `outer_self_send(${expr.outerLevel}, {${erlString(op)}, ${erlString(wireLabel(expr.name))}}, [${genExpr(ctx, expr.value, typeEnv, sCtx)}], false)`;
+    return `outer_self_send(${expr.outerLevel}, {${erlString(op)}, ${erlString(wireLabel(expr.name))}}, [${genExpr(ctx, expr.value, typeEnv, sCtx)}], ${!expr.waits})`;
   }
   if (expr.type === 'FunctionCallExpr' && expr.callee?.type === 'Identifier' && (ctx.actorFnNames.has(expr.callee.name) || expr.outerFnCall || expr.inheritedCall)) {
     return genActorFnCallExpr(ctx, expr, typeEnv, sCtx);

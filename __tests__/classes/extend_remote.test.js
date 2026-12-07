@@ -200,7 +200,7 @@ describe('the parent block, extended from another file', () => {
       { input: { id: 'b1', op: 'bump!', as: 'main:W', to: ':T', from: 'main:V' } },
       { output: { id: '3', op: '$get', as: 'main:W', to: 'main:V:~timeout', from: ':T' } },
       { input: { id: '3', re: [5], to: ':T', from: 'main:V', ty: ['Integer'] } },
-      { output: { id: '4', op: [[6], '$set'], ty: [['Integer']], as: 'main:W', to: 'main:V:~timeout', from: ':T' } },
+      { output: { id: '4', op: [[6], '$set.'], ty: [['Integer']], as: 'main:W', to: 'main:V:~timeout', from: ':T' } },
       { output: { id: 'b1', re: ['#<:T>'], ty: ['*'], to: 'main:V', from: ':T' } },
       { input: { id: 'r1', op: 'read', to: ':T', from: 'c' } },
       { output: { id: 'r1', re: [30], ty: ['Integer'], to: 'c', from: ':T' } },

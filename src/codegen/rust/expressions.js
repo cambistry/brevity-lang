@@ -1196,7 +1196,8 @@ ${subRegLines.join('\n')}
     const method = JSON.stringify(wireOpOf(expr));
     // A value holding an address may name an actor under us (`#<:x>`): bv_held_send
     // delivers it here, or sends it out (src/codegen/rust/program.js).
-    const held = expr.opre?.address?.kind !== 'static' && !(expr.method.endsWith('.') || expr.launched);
+    // A one-way write to a granted address (`$set.`, src/entry_grants.js) goes there too, unwaited.
+    const held = expr.opre?.address?.kind !== 'static' && (!(expr.method.endsWith('.') || expr.launched) || expr.entryOp === '$set.');
     if (held) G.ctx.needsAwaitNew = true;
     // Its receiver is worked out before the send borrows \`self\` (a construction does too).
     // A read through a granted address is the entry's one value.

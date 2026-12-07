@@ -10,7 +10,9 @@
 //   read            (text, version): null, null for a missing file
 //   write!(t, if:)  "ok", or "conflict" when the file's version isn't `if` (null: absent)
 //   delete!(if:)    "ok", or "conflict" as for write!; deleting a missing file is "ok"
-//   $set(t)         an unconditional write of the whole text (`f <- t`)
+//   $set(t)         an unconditional write of the whole text (`f <-- t`): its reply, the
+//                   address written, typed `*Text`
+//   $set.(t)        the same write, one-way (`f <- t`): nothing is replied
 //   $as Text        the text
 //   created_at, modified, path   its metadata: ISO-8601 times, the path from the root of the
 //                                app that asks
@@ -35,7 +37,8 @@ export const document = {
       read: [{ re: [MAYBE, MAYBE], writes: false }],
       'write!': [{ args: ['Text', { if: optionalOf(MAYBE) }], re: ['Text'], writes: true }],
       'delete!': [{ args: [{ if: optionalOf(MAYBE) }], re: ['Text'], writes: true }],
-      $set: [{ args: ['Text'], writes: true }],
+      $set: [{ args: ['Text'], re: ['*Text'], writes: true }],
+      '$set.': [{ args: ['Text'], writes: true }],
       $as: [{ re: [MAYBE], writes: false }],
       created_at: [{ re: [MAYBE], writes: false }],
       modified: [{ re: [MAYBE], writes: false }],
@@ -168,8 +171,10 @@ export function createFiles({ post, appRootOf, onRead }) {
     switch (op) {
       case 'read': { const { text, version } = current(rep); return reply(msg, [wireText(text), version]); }
       case '$as': return reply(msg, [wireText(current(rep).text)]);
-      // A cell's `$set` is silent: nothing is replied.
-      case '$set': { const [[text]] = msg.op; write(rep, diskText(text)); return undefined; }
+      // A write (notes/writes-are-one-way-2026-12-07.md): `$set` replies the address it
+      // wrote, `$set.` nothing.
+      case '$set': { const [[text]] = msg.op; write(rep, diskText(text)); return post({ id: msg.id, re: [`#<${msg.to}>`], ty: ['*Text'], to: msg.from, from: msg.to }); }
+      case '$set.': { const [[text]] = msg.op; write(rep, diskText(text)); return undefined; }
       case 'write!': {
         const [[text, named = {}]] = msg.op;
         if ('if' in named && named.if !== current(rep).version) return reply(msg, ['conflict']);

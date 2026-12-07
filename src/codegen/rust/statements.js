@@ -1894,9 +1894,10 @@ function genRustRemoteDotCallAwait(expr, typeEnv, I, lines) {
 // child, an instance this body spawned, or the instance a pointer holds.
 function genRustActorSet(s, typeEnv, sCtx) {
   // An actor of a class from another file, by the address the name holds
-  // (src/validate.js lowerRemotePointerWrites): its `$set`, posted; a cell's has no reply.
+  // (src/validate.js lowerRemotePointerWrites): its `$set.`, posted, or its `$set`, waited on
+  // (notes/writes-are-one-way-2026-12-07.md).
   if (s.remoteClass) {
-    const wireOp = s.updateOp === '<|' ? '$update' : '$set';
+    const wireOp = (s.updateOp === '<|' ? '$update' : '$set') + (s.waits ? '' : '.');
     const addr = genRustExpr({ type: G.ctx.refNames?.has(s.name) || G.ctx.stateVarNames.has(s.name) ? 'RefRead' : 'Identifier', name: s.name }, typeEnv);
     const t = s.args[0].typeNameEnc;
     const v = toJsonValue(genRustExpr(s.args[0].expr, typeEnv), orAny(t ?? inferType(s.args[0].expr, typeEnv)));
@@ -1907,7 +1908,7 @@ function genRustActorSet(s, typeEnv, sCtx) {
         send_msg.insert("op".to_string(), json!([[_v.clone()], "${wireOp}"]));${rustFrom('send_msg')}
         send_msg.insert("to".to_string(), _to);
         send_msg.insert("ty".to_string(), json!([[${rustSlotTag(t, '_v')}]]));
-        self.bv_send(Value::Object(send_msg)); }`;
+        self.bv_send(Value::Object(send_msg));${s.waits ? ' let _ = self.await_response(&seq.to_string());' : ''} }`;
   }
   const isFlatChild = sCtx?.childActorRefs?.has(s.name);
   const isInstance = sCtx?.selfSpawnedRefs?.has(s.name) && sCtx.selfSpawnedRefs.get(s.name) !== '__self__';
@@ -2402,11 +2403,14 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
           ? `\n${I}    set_msg.insert("ty".to_string(), json!([[${hintTag}]]));`
           : '';
         const toFieldStr = joinAddress([G.ctx.depSource(s.objectName), toSelector]);
+        // One-way, `$set.`, or waited on, `$set` (notes/writes-are-one-way-2026-12-07.md).
         lines.push(`${I}{`);
         lines.push(`${I}    let mut set_msg = Map::new();`);
-        lines.push(`${I}    set_msg.insert("op".to_string(), Value::Array(vec![Value::Array(vec![${valAsValue}]), json!("$set")]));${rustFrom('set_msg')}`);
+        if (s.waits) lines.push(`${I}    let seq = self.send_seq.get(); self.send_seq.set(seq + 1); set_msg.insert("id".to_string(), json!(seq.to_string()));`);
+        lines.push(`${I}    set_msg.insert("op".to_string(), Value::Array(vec![Value::Array(vec![${valAsValue}]), json!("${s.waits ? '$set' : '$set.'}")]));${rustFrom('set_msg')}`);
         lines.push(`${I}    set_msg.insert("to".to_string(), json!(${JSON.stringify(toFieldStr)}));${tyPart}`);
         lines.push(`${I}    self.bv_send(Value::Object(set_msg));`);
+        if (s.waits) lines.push(`${I}    let _ = self.await_response(&seq.to_string());`);
         lines.push(`${I}}`);
       }
     } else if (s.type === 'ListDestructure') {

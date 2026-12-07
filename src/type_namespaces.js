@@ -15,6 +15,7 @@ import { returnShapes, withTailReply } from './return_shapes.js';
 import { isFn, isList, ownNames, unionOf } from './type_enc.js';
 import { inferType } from './type_infer.js';
 import { typeShown } from './type_shown.js';
+import { entryWrite } from './entry_grants.js';
 
 // A lambda's body as a function declaration's: its top-level `return` is the reply.
 const asDeclBody = (body) => body.map(st => (st?.type === 'Return' ? { ...st, type: 'Reply' } : st));
@@ -666,13 +667,13 @@ export function lowerTypeNamespaces(program) {
         if (n.type === 'IndexSet' && heldActor(n.objectName)) {
           const written = `${n.objectName}[…] <- …`;
           if (n.path.length !== 1 || typeof n.path[0] !== 'object') throw new Error(`'${n.objectName}${n.path.map(p => (typeof p === 'object' ? '[…]' : `.${p}`)).join('')} <- …': an actor's entry is written whole, '${n.objectName}[k] <- v'`);
-          replace(n, { type: 'ExprStatement', expr: { type: 'DotCallExpr', object: { type: 'Identifier', name: n.objectName }, method: 'set_at__!', args: [{ expr: n.value, positional: true }], entryKey: entryKey(n.path[0].key, written), entryOp: '$set' } });
+          replace(n, { type: 'ExprStatement', expr: { type: 'DotCallExpr', object: { type: 'Identifier', name: n.objectName }, method: 'set_at__!', args: [{ expr: n.value, positional: true }], entryKey: entryKey(n.path[0].key, written), ...entryWrite(n) } });
           return;
         }
         if (n.type === 'IndexSet' && actorVars.has(n.objectName) && !cells.has(n.objectName) && !values.has(n.objectName)) {
           const written = `${n.objectName}[…] <- …`;
           if (n.path.length !== 1 || typeof n.path[0] !== 'object') throw new Error(`'${n.objectName}${n.path.map(p => (typeof p === 'object' ? '[…]' : `.${p}`)).join('')} <- …': an actor's entry is written whole, '${n.objectName}[k] <- v'`);
-          replace(n, { type: 'ExprStatement', expr: { type: 'DotCallExpr', object: { type: 'Identifier', name: n.objectName }, method: entryHandler(n.objectName, 'set_at__!', written, 'set @[…]'), args: [{ expr: entryKey(n.path[0].key, written), positional: true }, { expr: n.value, positional: true }] } });
+          replace(n, { type: 'ExprStatement', expr: { type: 'DotCallExpr', object: { type: 'Identifier', name: n.objectName }, method: entryHandler(n.objectName, 'set_at__!', written, 'set @[…]'), args: [{ expr: entryKey(n.path[0].key, written), positional: true }, { expr: n.value, positional: true }], ...(!n.waits && { launched: true }) } });
           return;
         }
         if (n.type === 'IndexSet') {

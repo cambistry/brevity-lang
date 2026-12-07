@@ -81,14 +81,14 @@ export const serviceCoercion = (name, ref, constraint, constructorParams = null)
 export const exprStatement = (expr) =>
   ({ type: 'ExprStatement', expr });
 
-export const setStatement = (name, value, { updateOp = undefined } = {}) =>
-  ({ type: 'SetStatement', name, value, ...(updateOp && { updateOp }) });
+export const setStatement = (name, value, { updateOp = undefined, waits = false } = {}) =>
+  ({ type: 'SetStatement', name, value, ...(updateOp && { updateOp }), ...(waits && { waits: true }) });
 
-export const actorSetStatement = (name, args, { updateOp = undefined } = {}) =>
-  ({ type: 'ActorSetStatement', name, args, ...(updateOp && { updateOp }) });
+export const actorSetStatement = (name, args, { updateOp = undefined, waits = false } = {}) =>
+  ({ type: 'ActorSetStatement', name, args, ...(updateOp && { updateOp }), ...(waits && { waits: true }) });
 
-export const actorFieldSet = (objectName, fieldName, value, { updateOp = undefined } = {}) =>
-  ({ type: 'ActorFieldSet', objectName, fieldName, value, ...(updateOp && { updateOp }) });
+export const actorFieldSet = (objectName, fieldName, value, { updateOp = undefined, waits = false } = {}) =>
+  ({ type: 'ActorFieldSet', objectName, fieldName, value, ...(updateOp && { updateOp }), ...(waits && { waits: true }) });
 
 export const selfValue = () => ({ type: 'SelfValue' });
 

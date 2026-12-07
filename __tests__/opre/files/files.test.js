@@ -84,11 +84,19 @@ describe('opre File', () => {
   it('<- writes the file whole, by a rename, and its watchers see it', async () => {
     expect(await host.send(app, { id: '1', op: [['{"b":2}'], 'put!'], ty: [['Text']], from: 'c' }))
       .toEqual({ id: '1', re: ['#<:>'], ty: ['*'], to: 'c' });
+    // One-way: the program goes on, and the write lands.
+    await until(() => readFileSync(configPath, 'utf8') === '{"b":2}');
     expect(readFileSync(configPath, 'utf8')).toBe('{"b":2}');
     // Its temp file, beside it under a dot name, is gone.
     expect(readdirSync(dirname(configPath)).filter((n) => n.endsWith('.tmp'))).toEqual([]);
     await lastIs('{"b":2}');
     expect(await host.send(app, { id: '2', op: 'last', from: 'c' })).toEqual({ id: '2', re: ['{"b":2}'], ty: ['Text'], to: 'c' });
+  });
+
+  it('<-- waits for the write: the file holds it when the program replies', async () => {
+    expect(await host.send(app, { id: '1', op: [['{"w":1}'], 'putWaits!'], ty: [['Text']], from: 'c' }))
+      .toEqual({ id: '1', re: ['#<:>'], ty: ['*'], to: 'c' });
+    expect(readFileSync(configPath, 'utf8')).toBe('{"w":1}');
   });
 
   it('write! writes only over the version it was given', async () => {
@@ -104,6 +112,7 @@ describe('opre File', () => {
   it('another app, naming the path from where it is, reaches the same file and its watchers', async () => {
     expect(await host.send(two, { id: '1', op: [['{"d":4}'], 'put!'], ty: [['Text']], from: 'c' }))
       .toEqual({ id: '1', re: ['#<:>'], ty: ['*'], to: 'c' });
+    await until(() => readFileSync(configPath, 'utf8') === '{"d":4}');
     expect(readFileSync(configPath, 'utf8')).toBe('{"d":4}');
     await lastIs('{"d":4}');
     expect(await host.send(app, { id: '2', op: 'last', from: 'c' })).toEqual({ id: '2', re: ['{"d":4}'], ty: ['Text'], to: 'c' });

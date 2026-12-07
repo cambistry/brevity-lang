@@ -1,7 +1,7 @@
 import { withInstanceTypes } from './type_enc.js';
 import { LIVE_DECLARED, liveJoin } from './live_text.js';
 import { lowerTypePatterns } from './type_patterns.js';
-import { settleDeclaredWriter } from './writer_body.js';
+import { rejectUnusedWrites, settleDeclaredWriter } from './writer_body.js';
 import * as ASTNodes from './ast.js';
 import { declaredTypeNames } from './names.js';
 import { isLiteralDefault } from './param_defaults.js';
@@ -369,7 +369,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       if (peek().type === 'NEWLINE') { consume(); continue; }
       if (peek().type === 'DOT') { take(); continue; }
       if (peek().type === 'IDENT' && (tokens[pos + 1]?.type === 'SET' || tokens[pos + 1]?.type === 'UPDATE')) {
-        const isUpdate = tokens[pos + 1]?.type === 'UPDATE';
+        const isUpdate = tokens[pos + 1]?.type === 'UPDATE', waits = !!tokens[pos + 1]?.waits;
         const name = take().value;
         takeOp(); // SET (<-) or UPDATE (<|)
         const firstExpr = parseExpr();
@@ -379,9 +379,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
             take();
             args.push({ expr: parseExpr(), positional: true });
           }
-          body.push(AST.actorSetStatement(name, args, { updateOp: isUpdate ? '<|' : undefined }));
+          body.push(AST.actorSetStatement(name, args, { updateOp: isUpdate ? '<|' : undefined, waits }));
         } else {
-          body.push(AST.setStatement(name, firstExpr, { updateOp: isUpdate ? '<|' : undefined }));
+          body.push(AST.setStatement(name, firstExpr, { updateOp: isUpdate ? '<|' : undefined, waits }));
         }
       } else {
         const expr = parseExpr();
@@ -1778,7 +1778,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         continue;
       }
       if (peek().type === 'IDENT' && (tokens[pos + 1]?.type === 'SET' || tokens[pos + 1]?.type === 'UPDATE')) {
-        const isUpdate = tokens[pos + 1]?.type === 'UPDATE';
+        const isUpdate = tokens[pos + 1]?.type === 'UPDATE', waits = !!tokens[pos + 1]?.waits;
         const name = take().value;
         if (!isRef(name)) {
           if (isReadonlyParam(name)) throw new Error(`Cannot ${isUpdate ? 'update' : 'set'} '${name}' — '&Type' parameters are read-only; declare as '*Type' for write capability`);
@@ -1786,7 +1786,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         }
         takeOp(); // SET (<-) or UPDATE (<|)
         const value = parseArgValue();
-        body.push(AST.setStatement(name, value, { updateOp: isUpdate ? '<|' : undefined }));
+        body.push(AST.setStatement(name, value, { updateOp: isUpdate ? '<|' : undefined, waits }));
       } else if (isTypedAssignStart(true)) {
         parseTypedAssign(body);
       } else if (isDestructureStart()) {
@@ -1860,7 +1860,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     // Single-line form: repeat while/until <cond> <stmt>
     const body = [];
     if (peek().type === 'IDENT' && (tokens[pos + 1]?.type === 'SET' || tokens[pos + 1]?.type === 'UPDATE')) {
-      const isUpdate = tokens[pos + 1]?.type === 'UPDATE';
+      const isUpdate = tokens[pos + 1]?.type === 'UPDATE', waits = !!tokens[pos + 1]?.waits;
       const name = take().value;
       if (!isRef(name)) {
           if (isReadonlyParam(name)) throw new Error(`Cannot ${isUpdate ? 'update' : 'set'} '${name}' — '&Type' parameters are read-only; declare as '*Type' for write capability`);
@@ -1868,7 +1868,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         }
       takeOp(); // SET (<-) or UPDATE (<|)
       const value = parseArgValue();
-      body.push(AST.setStatement(name, value, { updateOp: isUpdate ? '<|' : undefined }));
+      body.push(AST.setStatement(name, value, { updateOp: isUpdate ? '<|' : undefined, waits }));
     } else if (peek().type === 'DOLLAR_IDENT' && tokens[pos + 1]?.type === 'EQUALS') {
       const name = take().value;
       take(); // EQUALS
@@ -1945,7 +1945,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         // `c.n <- v`, `C.count <- v`, `class::total <- v`
         body.push(parseFieldSet());
       } else if (peek().type === 'IDENT' && (tokens[pos + 1]?.type === 'SET' || tokens[pos + 1]?.type === 'UPDATE')) {
-        const isUpdate = tokens[pos + 1]?.type === 'UPDATE';
+        const isUpdate = tokens[pos + 1]?.type === 'UPDATE', waits = !!tokens[pos + 1]?.waits;
         const name = take().value;
         if (!isRef(name)) {
           if (isReadonlyParam(name)) throw new Error(`Cannot ${isUpdate ? 'update' : 'set'} '${name}' — '&Type' parameters are read-only; declare as '*Type' for write capability`);
@@ -1966,7 +1966,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
               args.push({ expr: parseExpr(), positional: true });
             }
           }
-          body.push(AST.actorSetStatement(name, args, { updateOp: isUpdate ? '<|' : undefined }));
+          body.push(AST.actorSetStatement(name, args, { updateOp: isUpdate ? '<|' : undefined, waits }));
         } else {
           const firstExpr = parseArgValue();
           if (peek().type === 'COMMA') {
@@ -1980,9 +1980,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
                 args.push({ expr: parseExpr(), positional: true });
               }
             }
-            body.push(AST.actorSetStatement(name, args, { updateOp: isUpdate ? '<|' : undefined }));
+            body.push(AST.actorSetStatement(name, args, { updateOp: isUpdate ? '<|' : undefined, waits }));
           } else {
-            body.push(AST.setStatement(name, firstExpr, { updateOp: isUpdate ? '<|' : undefined }));
+            body.push(AST.setStatement(name, firstExpr, { updateOp: isUpdate ? '<|' : undefined, waits }));
           }
         }
       } else if (isTypedAssignStart(true)) {
@@ -2341,7 +2341,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       // Set/Update statement body: `(x) -> name <- expr .` (silent set).
       // Mirrors Path 2b of the PIPE-form below.
       if (peek().type === 'IDENT' && (tokens[pos + 1]?.type === 'SET' || tokens[pos + 1]?.type === 'UPDATE') && isRef(tokens[pos].value)) {
-        const isUpdate = tokens[pos + 1]?.type === 'UPDATE';
+        const isUpdate = tokens[pos + 1]?.type === 'UPDATE', waits = !!tokens[pos + 1]?.waits;
         const name = take().value;
         take(); // SET or UPDATE
         const firstExpr = parseExpr();
@@ -2356,7 +2356,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
               setArgs.push({ expr: parseExpr(), positional: true });
             }
           }
-          const body = [AST.actorSetStatement(name, setArgs, { updateOp: isUpdate ? '<|' : undefined })];
+          const body = [AST.actorSetStatement(name, setArgs, { updateOp: isUpdate ? '<|' : undefined, waits })];
           skipNewlines();
           if (peek().type === 'DOT') { take(); returnType = '.'; }
           readonlyParamScopes.pop();
@@ -2364,7 +2364,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           localScopes.pop();
           return AST.functionNode(params, body, { returnType });
         }
-        const body = [AST.setStatement(name, firstExpr, { updateOp: isUpdate ? '<|' : undefined })];
+        const body = [AST.setStatement(name, firstExpr, { updateOp: isUpdate ? '<|' : undefined, waits })];
         skipNewlines();
         if (peek().type === 'DOT') { take(); returnType = '.'; }
         readonlyParamScopes.pop();
@@ -2889,15 +2889,15 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         path.push({ key: parseExpr() });
         expect('RBRACKET');
       }
-      takeOp(); // <-
-      return { type: 'IndexSet', objectName, path, value: parseExpr(), ...(self && { self: true }) };
+      const waits = !!takeOp().waits; // <- or <--
+      return { type: 'IndexSet', objectName, path, value: parseExpr(), ...(self && { self: true }), ...(waits && { waits: true }) };
     }
     const objName = consumeReceiver();
     const isProtected = take().type === 'DCOLON';
     const fieldName = take().value;
     const path = [fieldName];
     while (!isProtected && peek().type === 'DOT') { take(); path.push(take().value); }
-    const isUpdate = peek().type === 'UPDATE';
+    const isUpdate = peek().type === 'UPDATE', waits = !!peek().waits;
     takeOp(); // SET (<-) or UPDATE (<|)
     // `x.f <- v`, or args as a call's: `x.f <- v, k: w`, `x.f <- a: 1, b: "s"`.
     const arg = () => {
@@ -2910,7 +2910,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     const args = [arg()];
     while (peek().type === 'COMMA') { take(); args.push(arg()); }
     const sole = args.length === 1 && args[0].positional;
-    const set = AST.actorFieldSet(objName, fieldName, sole ? args[0].expr : null, { updateOp: isUpdate ? '<|' : undefined });
+    const set = AST.actorFieldSet(objName, fieldName, sole ? args[0].expr : null, { updateOp: isUpdate ? '<|' : undefined, waits });
     if (!sole) set.args = args;
     if (path.length > 1) set.path = path;
     if (isProtected) set.protected = true;
@@ -2985,8 +2985,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   };
   function parseBaseSet() {
     const { layer, name, isPublic } = parseBaseReceiver();
-    const updateOp = take().type === 'UPDATE' ? '<|' : undefined;
-    return { type: 'BaseSet', layer, name, isPublic, value: parseExpr(), ...(updateOp && { updateOp }) };
+    const op = take();
+    const updateOp = op.type === 'UPDATE' ? '<|' : undefined;
+    return { type: 'BaseSet', layer, name, isPublic, value: parseExpr(), ...(updateOp && { updateOp }), ...(op.waits && { waits: true }) };
   }
 
   // An element's attr block with Brevity in it (`<div class="a" @c *Text = "x" …>`),
@@ -3565,16 +3566,18 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         if (isReadonlyParam(name)) throw new Error(`Cannot set '${name}' — '&Type' parameters are read-only; declare as '*Type' for write capability`);
         throw new Error(`Cannot set '${name}' — only '*Type' variables support '<-'`);
       }
-      const updateOp = takeOp().type === 'UPDATE' ? '<|' : undefined;
-      return { type: 'SetExpr', name, value: parseExpr(), updateOp };
+      const op = takeOp();
+      const updateOp = op.type === 'UPDATE' ? '<|' : undefined;
+      return { type: 'SetExpr', name, value: parseExpr(), updateOp, ...(op.waits && { waits: true }) };
     }
     const value = parsePipeExpr();
     if (!atWriteOp()) return value;
     if (!inWriteRhs) throw new Error("The left side of '<-' must be a cell");
     const rest = [];
     while (atWriteOp()) {
-      const updateOp = takeOp().type === 'UPDATE' ? '<|' : undefined;
-      rest.push({ value: parsePipeExpr(), updateOp });
+      const op = takeOp();
+      const updateOp = op.type === 'UPDATE' ? '<|' : undefined;
+      rest.push({ value: parsePipeExpr(), updateOp, ...(op.waits && { waits: true }) });
     }
     return { type: 'SetChain', first: value, rest };
   }
@@ -4809,7 +4812,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       if (fieldSetAhead()) {
         body.push(parseFieldSet());
       } else if (peek().type === 'IDENT' && (tokens[pos + 1]?.type === 'SET' || tokens[pos + 1]?.type === 'UPDATE')) {
-        const isUpdate = tokens[pos + 1]?.type === 'UPDATE';
+        const isUpdate = tokens[pos + 1]?.type === 'UPDATE', waits = !!tokens[pos + 1]?.waits;
         const name = take().value;
         takeOp(); // SET (<-) or UPDATE (<|)
         if (peek().type === 'IDENT' && tokens[pos + 1]?.type === 'COLON') {
@@ -4825,7 +4828,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
               args.push({ expr: parseExpr(), positional: true });
             }
           }
-          body.push(AST.actorSetStatement(name, args, { updateOp: isUpdate ? '<|' : undefined }));
+          body.push(AST.actorSetStatement(name, args, { updateOp: isUpdate ? '<|' : undefined, waits }));
         } else {
           const firstExpr = parseArgValue();
           if (peek().type === 'COMMA') {
@@ -4839,9 +4842,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
                 args.push({ expr: parseExpr(), positional: true });
               }
             }
-            body.push(AST.actorSetStatement(name, args, { updateOp: isUpdate ? '<|' : undefined }));
+            body.push(AST.actorSetStatement(name, args, { updateOp: isUpdate ? '<|' : undefined, waits }));
           } else {
-            body.push(AST.setStatement(name, firstExpr, { updateOp: isUpdate ? '<|' : undefined }));
+            body.push(AST.setStatement(name, firstExpr, { updateOp: isUpdate ? '<|' : undefined, waits }));
           }
         }
       } else if (isTypedAssignStart(true)) {
@@ -4979,14 +4982,14 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
                  peek().type !== 'DOT' &&
                  !(peek().type === '->' || (peek().type === 'KEYWORD' && peek().value === 'else'))) {
             if (peek().type === 'IDENT' && (tokens[pos + 1]?.type === 'SET' || tokens[pos + 1]?.type === 'UPDATE')) {
-              const isUpdate = tokens[pos + 1]?.type === 'UPDATE';
+              const isUpdate = tokens[pos + 1]?.type === 'UPDATE', waits = !!tokens[pos + 1]?.waits;
               const pName = take().value;
               if (!isRef(pName)) {
                 if (isReadonlyParam(pName)) throw new Error(`Cannot ${isUpdate ? 'update' : 'set'} '${pName}' — '&Type' parameters are read-only; declare as '*Type' for write capability`);
                 throw new Error(`Cannot ${isUpdate ? 'update' : 'set'} '${pName}' — only '*Type' variables support '${isUpdate ? '<|' : '<-'}'`);
               }
               takeOp(); // SET (<-) or UPDATE (<|)
-              ifBody.push(AST.setStatement(pName, parseExpr(), { updateOp: isUpdate ? '<|' : undefined }));
+              ifBody.push(AST.setStatement(pName, parseExpr(), { updateOp: isUpdate ? '<|' : undefined, waits }));
             } else {
               break;
             }
@@ -5025,7 +5028,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           const t = peek().type;
           if (t === 'SIGIL' || t === 'ELLIPSIS' ||
               (t === 'LPAREN' && !isDestructureStart())) {
-            body.push(AST.reply(parseReplyFields(true) ));
+            body.push({ ...AST.reply(parseReplyFields(true)), lineValue: true });
           } else {
             // Single expression or comma-separated fields starting with ident/literal
             const expr = parseExpr();
@@ -5046,7 +5049,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           const t = peek().type;
           if (t === 'SIGIL' || t === 'ELLIPSIS' ||
               (t === 'LPAREN' && !isDestructureStart())) {
-            body.push(AST.reply(parseReplyFields(true) ));
+            body.push({ ...AST.reply(parseReplyFields(true)), lineValue: true });
           } else if (t === 'IDENT' && tokens[pos + 1]?.type === 'COMMA') {
             // Multi-field implicit return starting with positional: x, :y, alias: z
             const expr = parseExpr();
@@ -5305,20 +5308,36 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     const header = params.length || parenHeader ? parseHeaderReturn() : null;
     skipNewlines();
     const once = arrowBeforeBrace(parenHeader || !!header);
-    if (peek().type === '-->') {
-      return withHeaderReturn(AST.functionDecl('@' + op, params, linealMemberBody('@' + op), { overloadMode }), header);
+    // Its params are in scope in its body: a \`*\` one is written as a cell is, \`x <- v\`
+    // anywhere a write may stand, as a private function's is.
+    localScopes.push(new Set());
+    refVarScopes.push(new Map());
+    readonlyParamScopes.push(new Set());
+    for (const p of params) {
+      if (p.name) declareLocal(p.name);
+      if (p.ref) addRef(p.name);
+      if (p.readonly) addReadonlyParam(p.name);
     }
-    // Delimited braced body: @op = (params) -> { body }
-    if (peek().type === 'LBRACE') {
-      consume(); // {
-      const body = parseBody('RBRACE');
-      skipNewlines();
-      expect('RBRACE');
-      return onceBody(withHeaderReturn(AST.functionDecl('@' + op, params, body, { overloadMode }), header), once);
-    }
+    try {
+      if (peek().type === '-->') {
+        return withHeaderReturn(AST.functionDecl('@' + op, params, linealMemberBody('@' + op), { overloadMode }), header);
+      }
+      // Delimited braced body: @op = (params) -> { body }
+      if (peek().type === 'LBRACE') {
+        consume(); // {
+        const body = parseBody('RBRACE');
+        skipNewlines();
+        expect('RBRACE');
+        return onceBody(withHeaderReturn(AST.functionDecl('@' + op, params, body, { overloadMode }), header), once);
+      }
 
-    const body = parseBody();
-    return withHeaderReturn(AST.functionDecl('@' + op, params, body, { overloadMode }), header);
+      const body = parseBody();
+      return withHeaderReturn(AST.functionDecl('@' + op, params, body, { overloadMode }), header);
+    } finally {
+      readonlyParamScopes.pop();
+      refVarScopes.pop();
+      localScopes.pop();
+    }
   }
 
   // parseInitBlock removed — init/$var syntax deprecated
@@ -6038,13 +6057,14 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           // A class's singleton layer (`*{ … } ^ { … }`) hasn't been parsed yet, so the error
           // waits until it is: src/singleton_classes.js says which it is.
           take();
-          const updateOp = take().type === 'UPDATE' ? '<|' : undefined;
-          const set = AST.setStatement(name, parseExpr(), { updateOp });
+          const op = take();
+          const updateOp = op.type === 'UPDATE' ? '<|' : undefined;
+          const set = AST.setStatement(name, parseExpr(), { updateOp, waits: op.waits });
           set.deferredError = `Cannot set '${name}' — only '*Type' variables support '<-'`;
           constructorBody.push(set);
         } else {
           const expr = parseExpr();
-          constructorBody.push(AST.setStatement(expr.name, expr.value, { updateOp: expr.updateOp }));
+          constructorBody.push(AST.setStatement(expr.name, expr.value, { updateOp: expr.updateOp, waits: expr.waits }));
         }
       } else if (atSuper()) {
         // `super(args)`: the parent's constructor, run here on the base.
@@ -7695,7 +7715,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   function settleWrites(program) {
     const spread = (stmt) => {
       const chain = stmt.value;
-      return [{ ...stmt, value: chain.first }, ...chain.rest.map(r => ({ ...stmt, value: r.value, updateOp: r.updateOp }))];
+      const link = (r) => { const { waits: _, ...rest } = stmt; return { ...rest, value: r.value, updateOp: r.updateOp, ...(r.waits && { waits: true }) }; };
+      return [{ ...stmt, value: chain.first }, ...chain.rest.map(link)];
     };
     let statementIf = null;
     const hasBind = (node) => !!node && typeof node === 'object' && node.type !== 'Function'
@@ -7712,9 +7733,15 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       if (node.type === 'SetChain') throw new Error("A chain of writes used as a value needs a target: write 'a <- b <- c'");
       if (node.type === 'SetExpr') {
         const links = node.value?.type === 'SetChain'
-          ? [{ value: node.value.first, updateOp: node.updateOp }, ...node.value.rest]
-          : [{ value: node.value, updateOp: node.updateOp }];
-        for (const link of links) sets.push(AST.setStatement(node.name, hoist(link.value, sets), { updateOp: link.updateOp }));
+          ? [{ value: node.value.first, updateOp: node.updateOp, waits: node.waits }, ...node.value.rest]
+          : [{ value: node.value, updateOp: node.updateOp, waits: node.waits }];
+        // The value is the write's: the last link waits for its ack (notes/writes-are-one-way-2026-12-07.md).
+        links.forEach((link, i) => {
+          const last = i === links.length - 1;
+          const set = AST.setStatement(node.name, hoist(link.value, sets), { updateOp: link.updateOp, waits: link.waits || last });
+          if (last && !link.waits) set.waitsForValue = true;
+          sets.push(set);
+        });
         return AST.refRead(node.name);
       }
       // A bind used as a value, \`(m = n + 1)\`, is the bind, then what it bound.
@@ -7758,6 +7785,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       return out;
     };
     const settleList = (list) => {
+      rejectUnusedWrites(list);
       for (let i = list.length - 1; i >= 0; i--) {
         if (list[i]?.value?.type === 'SetChain') list.splice(i, 1, ...spread(list[i]));
       }
@@ -7770,6 +7798,12 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         const stmt = hoist(list[i], sets);
         // A tail write, `(i) -> a <- i`: a writer drops the read again.
         if (list[i].type === 'ImplicitReturn' && list[i].expr?.type === 'SetExpr') stmt.fromTailWrite = true;
+        // \`_ = c <- n\`: the write, waited on; the discard reads nothing.
+        if (list[i].type === 'DestructureAssign' && list[i].source?.type === 'SetExpr' && list[i].pattern?.every(p => p.discard)) {
+          list.splice(i, 1, ...sets);
+          i += sets.length - 1;
+          continue;
+        }
         list.splice(i, 1, ...sets, stmt);
         i += sets.length;
       }

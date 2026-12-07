@@ -13,6 +13,11 @@
 // takes addresses it is an error (a-local-ref-granted-beyond-its-body-gets-an-address).
 
 const isFn = (n) => n?.type === 'Function';
+
+// A write sent to an entry or a granted address: \`$set.\`, one-way, or \`$set\`, waited on for the
+// address it replies with, when the write waits (\`<--\`, or its value used)
+// (notes/writes-are-one-way-2026-12-07.md).
+export const entryWrite = (n) => (n.waits ? { entryOp: '$set' } : { entryOp: '$set.', launched: true });
 const sigil = (p) => (p.ref ? '*' : '&');
 const shownGrant = (g) => (g.type === 'EntryGrant' ? `${g.write ? '*' : '&'}${g.object}[…]` : `${g.readonly ? '&' : '*'}${g.name}`);
 
@@ -103,7 +108,7 @@ export function lowerEntryGrants(program) {
         if (n.type === 'SetStatement' && mine(n.name)) {
           if (n.updateOp === '<|') throw new Error(`'${n.name} <|' on a granted entry isn't a form: write '${n.name} <- …'`);
           if (!slots.get(n.name).write) throw new Error(`'${n.name} <- …': '${n.name}' is granted for reads ('&'), and '<-' writes`);
-          return { type: 'ExprStatement', expr: { type: 'DotCallExpr', object: { type: 'Identifier', name: n.name }, method: 'set_at__!', args: [{ expr: visit(n.value, hidden), positional: true }], heldAt: true, entryOp: '$set' }, ...(n.loc && { loc: n.loc }) };
+          return { type: 'ExprStatement', expr: { type: 'DotCallExpr', object: { type: 'Identifier', name: n.name }, method: 'set_at__!', args: [{ expr: visit(n.value, hidden), positional: true }], heldAt: true, ...entryWrite(n) }, ...(n.loc && { loc: n.loc }) };
         }
         for (const k in n) if (k !== 'loc' && n[k] && typeof n[k] === 'object') n[k] = visit(n[k], hidden);
         return n;

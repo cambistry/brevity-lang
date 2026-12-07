@@ -167,7 +167,7 @@ describe('a File of a type', () => {
         { output: { id: '1', op: [['./columns'], '$new'], ty: [['Text']], to: 'File' } },
         { input: { id: '1', re: ['#<File:1>'], ty: ['File'], from: 'File' } },
         { input: { id: 'a', op: 'whole!', from: 'c' } },
-        { output: { id: '2', op: [['w'], '$set'], ty: [['Text']], to: 'File:1', from: ':whole!' } },
+        { output: { id: '2', op: [['w'], '$set.'], ty: [['Text']], to: 'File:1', from: ':whole!' } },
         { output: { id: 'a', re: ['#<:>'], ty: ['*'], to: 'c' } },
       ],
     });

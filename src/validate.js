@@ -478,7 +478,7 @@ function lowerPointerWrites(ast) {
           if (!pointers.has(s.name)) throw new Error(`'${s.name}' names a ${cls.name}, which has no '${op}', so '${s.name} ${s.updateOp || '<-'} …' has nothing to send to`);
           throw new Error(`'${s.name}' points to a ${cls.name}, which has no '${op}': repoint it with '*${s.name} ${s.updateOp || '<-'} …'`);
         }
-        return { type: 'ActorSetStatement', name: s.name, args: [{ expr: s.value, positional: true }], className: cls.name, ...(s.updateOp && { updateOp: s.updateOp }), ...(s.loc && { loc: s.loc }) };
+        return { type: 'ActorSetStatement', name: s.name, args: [{ expr: s.value, positional: true }], className: cls.name, ...(s.updateOp && { updateOp: s.updateOp }), ...(s.waits && { waits: true }), ...(s.loc && { loc: s.loc }) };
       }
       if (s?.type === 'ActorSetStatement' && s.cell) {
         throw new Error(`'*${s.name} <- …' repoints a cell, so it takes one value`);
@@ -578,7 +578,7 @@ function lowerRemotePointerWrites(ast, remotesParsed, factoryDecls) {
             const sig = remotesParsed[cls][op][0];
             if ((sig.params || []).filter(p => !p.optional).length !== 1) throw new Error(`'${s.name} ${s.updateOp || '<-'} …' writes one value, and a ${cls}'s '${op}' takes ${(sig.params || []).length}`);
             n[i] = { type: 'ActorSetStatement', name: s.name, args: [{ expr: s.value, positional: true, typeNameEnc: sig.params[0].typeEnc }], remoteClass: cls,
-              ...(s.updateOp && { updateOp: s.updateOp }), ...(s.loc && { loc: s.loc }) };
+              ...(s.updateOp && { updateOp: s.updateOp }), ...(s.waits && { waits: true }), ...(s.loc && { loc: s.loc }) };
           } else walk(s);
         }
         return;

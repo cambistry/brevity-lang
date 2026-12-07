@@ -846,8 +846,16 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
           ? `, <<"ty">> => [[${hintTag}]]`
           : '';
         const toBin = erlString(joinAddress([ctx.depSource(s.objectName), toSelector]));
-        lines.push(`${I}Set_msg_ = #{<<"op">> => [[${val}], <<"$set">>], <<"to">> => ${toBin}${tyField}${erlFrom(ctx)}},`);
-        lines.push(`${I}io:put_chars([json_encode(bv_reply_from_(Set_msg_)), $\\n]),`);
+        // One-way, \`$set.\`, or waited on, \`$set\` (notes/writes-are-one-way-2026-12-07.md).
+        if (s.waits) {
+          const n = ctx.ephCounter++;
+          lines.push(`${I}Set_seq_${n}_ = bv_next_seq_(),`);
+          lines.push(`${I}bv_put_request_(bv_wire_out_(#{<<"id">> => integer_to_binary(Set_seq_${n}_), <<"op">> => [[${val}], <<"$set">>], <<"to">> => ${toBin}${tyField}${erlFrom(ctx)}})),`);
+          lines.push(`${I}await_response_(integer_to_binary(Set_seq_${n}_)),`);
+        } else {
+          lines.push(`${I}Set_msg_ = #{<<"op">> => [[${val}], <<"$set.">>], <<"to">> => ${toBin}${tyField}${erlFrom(ctx)}},`);
+          lines.push(`${I}io:put_chars([json_encode(bv_reply_from_(Set_msg_)), $\\n]),`);
+        }
       }
     }
 

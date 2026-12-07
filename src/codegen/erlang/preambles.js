@@ -108,6 +108,30 @@ bv_any_bracketed_(_) -> false.
 bv_to_addr_(<<"#<", _/binary>> = A) when byte_size(A) >= 3 ->
     case binary:at(A, byte_size(A) - 1) of $> -> binary:part(A, 2, byte_size(A) - 3); _ -> A end;
 bv_to_addr_(A) -> A.
+%% A write: \`$set\` or \`$update\` replies with the address it wrote (#<:c>, #<:[k]>), typed
+%% as a ref to what was written (*Integer); \`$set.\` and \`$update.\` are the same write with
+%% nothing said back (notes/writes-are-one-way-2026-12-07.md). The message as it is run, and
+%% none, quiet or {reply, Address, Tag}.
+bv_write_in_(M) ->
+    Op_ = case maps:get(<<"op">>, M, null) of O_ when is_binary(O_) -> O_; L_ when is_list(L_), L_ =/= [] -> lists:last(L_); _ -> null end,
+    case Op_ of
+        <<"$set.">> -> {(bv_write_op_(M, <<"$set">>))#{<<"_quiet">> => true}, quiet};
+        <<"$update.">> -> {(bv_write_op_(M, <<"$update">>))#{<<"_quiet">> => true}, quiet};
+        W_ when W_ =:= <<"$set">>; W_ =:= <<"$update">> ->
+            At_ = case maps:get(<<"to">>, M, null) of T_ when is_binary(T_), T_ =/= <<>> -> T_; _ -> <<":">> end,
+            Tag_ = case maps:get(<<"ty">>, M, null) of [[G_ | _] | _] when is_binary(G_) -> G_; _ -> <<"Anything">> end,
+            {M, {reply, <<"#<", At_/binary, ">">>, <<"*", Tag_/binary>>}};
+        _ -> {M, none}
+    end.
+bv_write_op_(M, Op) ->
+    case maps:get(<<"op">>, M) of
+        O_ when is_binary(O_) -> M#{<<"op">> => Op};
+        L_ -> M#{<<"op">> => lists:droplast(L_) ++ [Op]}
+    end.
+%% A write's result as it is answered: nothing for a quiet one, its address for one that replies.
+bv_write_result_(quiet, _) -> {ok, null, null};
+bv_write_result_({reply, A_, T_}, {ok, _, _}) -> {ok, A_, T_};
+bv_write_result_(_, R) -> R.
 %% The key an op dispatches on. An intrinsic ($set, $new, $sub, …) names
 %% its cell, class or function as the last token of to, relative to us:
 %% {<<"$set">>, <<"val">>}. One with no target, and any other op, is its name.
@@ -2161,10 +2185,12 @@ bv_base_get_local_(Token) ->
 bv_base_set_(Token, Payload) -> bv_base_set_(Token, Payload, undefined).
 bv_base_set_(Token, Payload, Owner) -> bv_base_set_(Token, Payload, Owner, undefined).
 %% Tag: the cell's type, which a layer in another file checks the write against.
-bv_base_set_(Token, Payload, Owner, Tag) ->
+bv_base_set_(Token, Payload, Owner, Tag) -> bv_base_set_(Token, Payload, Owner, Tag, <<"$set.">>).
+%% WOp: one-way (\`$set.\`), or, relaying a write that asked for its reply, \`$set\`.
+bv_base_set_(Token, Payload, Owner, Tag, WOp) ->
     case bv_remote_(Owner) of
         <<>> -> bv_base_set_local_(Token, Payload);
-        RA_ -> bv_wire_call_(RA_, {<<"$set">>, Token}, Payload, undefined, false, case Tag of undefined -> undefined; _ -> [[Tag]] end), ok
+        RA_ -> bv_wire_call_(RA_, {WOp, Token}, Payload, undefined, false, case Tag of undefined -> undefined; _ -> [[Tag]] end), ok
     end.
 bv_base_set_local_(Token, Payload) ->
     Ref_ = make_ref(),
@@ -2191,7 +2217,7 @@ bv_block_wire_op_(Op, Msg, Payload, WFrom_) ->
         {<<"$unsub">>, T_} ->
             case bv_forwards_(T_) andalso (bv_is_extender_(WFrom_) orelse bv_public_token_(T_)) of true -> bv_forward_unsub_(T_, maps:get(<<"id">>, Msg, null), WFrom_, Msg); false -> pass end;
         {<<"$set">>, T_} ->
-            case bv_forwards_(T_) andalso (bv_is_extender_(WFrom_) orelse bv_public_token_(T_)) of true -> bv_base_set_(T_, Payload, undefined, case (bv_mod_()):bv_forward_ty_(bv_my_class_(), T_) of null -> undefined; FTy_ -> FTy_ end), {reply, null}; false -> bv_admit_(T_, WFrom_) end;
+            case bv_forwards_(T_) andalso (bv_is_extender_(WFrom_) orelse bv_public_token_(T_)) of true -> bv_base_set_(T_, Payload, undefined, case (bv_mod_()):bv_forward_ty_(bv_my_class_(), T_) of null -> undefined; FTy_ -> FTy_ end, case maps:get(<<"_quiet">>, Msg, false) of true -> <<"$set.">>; _ -> <<"$set">> end), {reply, null}; false -> bv_admit_(T_, WFrom_) end;
         _ -> pass
     end.
 %% A cell we inherit's type, for our answer for it.
@@ -2277,7 +2303,9 @@ bv_to_base_(Op, Payload, Self, As) ->
 bv_callback_(Ctx, Op, Payload) -> bv_callback_(Ctx, Op, Payload, undefined).
 %% Ty: its args' tags, for a call that leaves this actor.
 bv_callback_({From_, As_, _, undefined}, Op, Payload, Ty) ->
-    bv_wire_call_(From_, Op, Payload, As_, case Op of {<<"$set">>, _} -> false; _ -> true end, Ty);
+    bv_wire_call_(From_, Op, Payload, As_, case Op of {<<"$set.">>, _} -> false; _ -> true end, Ty);
+bv_callback_({_, As_, _, Pid_}, {<<"$set.">>, Name}, Payload, _) when is_pid(Pid_) ->
+    bv_deliver_(Pid_, {<<"$set">>, Name}, Payload, bv_self_(), As_);
 bv_callback_({_, As_, _, Pid_}, Op, Payload, _) when is_pid(Pid_) ->
     bv_deliver_(Pid_, Op, Payload, bv_self_(), As_);
 bv_callback_(_, _, _, _) -> error({bv_as, <<"a callback to an extender in another actor isn't supported yet">>}).
@@ -2291,7 +2319,7 @@ bv_ctx_set_(Name, V, Inherited, Owner) -> bv_ctx_set_(Name, V, Inherited, Owner,
 %% Owner: the parent the cell is from, for a class with two layers.
 bv_ctx_set_(Name, V, Inherited, Owner, Tag) ->
     case bv_ctx_has_(Name) of
-        true -> bv_callback_(bv_cur_ctx_(), {<<"$set">>, Name}, [V], [[case Tag of undefined -> <<"Anything">>; _ -> Tag end]]), ok;
+        true -> bv_callback_(bv_cur_ctx_(), {<<"$set.">>, Name}, [V], [[case Tag of undefined -> <<"Anything">>; _ -> Tag end]]), ok;
         false when Inherited -> bv_base_set_(Name, [V], Owner, Tag);
         false -> bv_run_own_({<<"$set">>, Name}, [V]), ok
     end.
@@ -2682,7 +2710,13 @@ bv_forward_(Pid, Addr, Op, Message, Payload, Id, From) ->
             Pid ! {bv_dispatch_wire, self(), EOp_, EMsg_, EPay_, Id},
             R_ = bv_await_wire_(Id),
             bv_drain_notify_(),
+            Write_ = erase(bv_write_),
             case R_ of
+                %% A write: quiet, or answered with the address it wrote (bv_write_in_).
+                _ when Write_ =:= quiet -> ok;
+                {ok, _, _} when is_tuple(Write_), element(1, Write_) =:= reply ->
+                    {reply, WA_, WT_} = Write_,
+                    io:put_chars([json_encode(bv_reply_from_(Base_#{<<"re">> => [WA_], <<"ty">> => [WT_]})), $\n]);
                 {ok, null, _} -> ok;
                 %% A self-return: we made this actor, so we name it and its class, as for #new.
                 {ok, <<"#<:>"/utf8>>, _} ->

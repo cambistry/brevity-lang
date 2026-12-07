@@ -19,8 +19,9 @@ asked for. From tickets `questioning-c-n` and `design-a-fire-and-forget-write-to
 - **A write as a function's tail.** In a `!` function with no declared type, or declared
   `: self`, the tail is not a value position: a final `c <- n` is a one-way statement and the
   function returns `self`. With any other declared type the tail is the reply: a final `c <- n`
-  replies `&c` and waits, and the declared type must take it (under `: Integer` it's a type
-  error). The header says it, so nothing is hidden.
+  waits and replies `c`, coerced to the declared type (the user, 2026-12-07). Under `: Integer`
+  that is c's value, read once the write is acked; under `: &Integer` (not yet written anywhere)
+  it would be the cell's address. The header says it, so nothing is hidden.
 - **`(c <- n)` as a statement is a compile error: an unused value.** Parens build a value (a
   one-element tuple is its element), and building one from a write needs the write's value, so
   it would wait. Waiting by parens alone is too easy to miss, and a value built and dropped is
@@ -45,6 +46,11 @@ asked for. From tickets `questioning-c-n` and `design-a-fire-and-forget-write-to
 | Write | `c <-- n`, `_ = c <- n`, a write as a typed function's tail | `c <- n` |
 | Update | `c <|| f`, `_ = c <| f` | `c <| f` |
 
+- **The wire** (the user, 2026-12-07). `<-` sends `$set.` and `<|` sends `$update.`: one-way, with
+  no reply, as `$sub.` and a silent `f.` are. `<--` sends `$set` and `<||` sends `$update`, and
+  each replies with the target's address, not its content. So for every target: another actor's
+  cell, an entry (`c:[k]`), a granted ref.
+
 ## Reasons
 
 - A write that waits by default made the silent form need its own spelling. Every candidate
@@ -58,8 +64,6 @@ asked for. From tickets `questioning-c-n` and `design-a-fire-and-forget-write-to
 ## Open
 
 - **A refused one-way write:** a wrong type, a revoked grant, a dead remote. Nothing waits to hear.
-- **The wire op for each.** A cell's `$set` has no reply today, and an entry's `set […]` replies.
-  Both need a form that replies and a form that doesn't.
 - **Order across actors.** After `c <- n` (`c` on actor A), a message to B that makes B read `c`
   can reach A before the write. `<--` is the author's tool for that case. A runtime fence (collect
   outstanding acks before the next send to another actor, or the reply) could make `<-` safe

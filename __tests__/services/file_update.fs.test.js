@@ -22,7 +22,7 @@ describe('<| on a File of a type', () => {
         { output: { id: '1', op: [['./note'], '$new'], ty: [['Text']], to: 'File' } },
         { input: { id: '1', re: ['#<File:1>'], ty: ['File'], from: 'File' } },
         { input: { id: 'a', op: 'replace!', from: 'c' } },
-        { output: { id: '2', op: [['x'], '$set'], ty: [['Text']], to: 'File:1', from: ':replace!' } },
+        { output: { id: '2', op: [['x'], '$set.'], ty: [['Text']], to: 'File:1', from: ':replace!' } },
         { output: { id: 'a', re: ['#<:>'], ty: ['*'], to: 'c' } },
       ],
     });

@@ -23,6 +23,7 @@ sub config.read, (t Text | null, v Text | null) -> { last <- t ?? "" }
   return text, version
 }
 @put! = (t Text) -> { config <- t }
+@putWaits! = (t Text) -> { config <-- t }
 @put_if! = (t Text, v Text) -> {
   r Text = config.write!(t, if: v)
   return r

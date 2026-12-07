@@ -560,6 +560,7 @@ describe('class blocks inherit by delegation — from outside', () => {
       { input: { id: '3', op: [[5], '$set'], ty: [['Integer']], to: ':Q:count', from: 'c' } },
       // The subscription's update names the address subscribed to, as its first value does.
       { output: { id: '2', re: [5], ty: ['Integer'], to: 'c', from: ':Q:count' } },
+      { output: { id: '3', re: ['#<:Q:count>'], ty: ['*Integer'], to: 'c', from: ':Q:count' } },
       { input: { id: '4', op: '$get', to: ':P:count', from: 'c' } },
       { output: { id: '4', re: [5], ty: ['Integer'], to: 'c', from: ':P:count' } },
       { input: { id: '5', op: '$get', to: ':Q:count', from: 'c' } },

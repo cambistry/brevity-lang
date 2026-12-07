@@ -205,6 +205,19 @@ export function _bv_new_reply_addr(message) {
   return message.from ?? null;
 }
 
+// A write: `$set` or `$update`, which replies with the address it wrote (`#<:c>`, `#<:[k]>`),
+// typed as a ref to what was written (`*Integer`), or `$set.` / `$update.`, the same write
+// with nothing said back (`quiet`, `op` the write's own; `_quiet` marks one passed on in this
+// process as its own op). Anything else is null
+// (notes/writes-are-one-way-2026-12-07.md).
+export function _bv_write_of(message) {
+  const o = typeof message.op === 'string' ? message.op : Array.isArray(message.op) ? message.op[message.op.length - 1] : null;
+  if (o !== '$set' && o !== '$update' && o !== '$set.' && o !== '$update.') return null;
+  const t = Array.isArray(message.ty) && Array.isArray(message.ty[0]) ? message.ty[0][0] : undefined;
+  const at = typeof message.to === 'string' && message.to !== '' ? message.to : ':';
+  return { quiet: o.endsWith('.') || message._quiet === true, op: o.replace(/\.$/, ''), address: '#<' + at + '>', tag: '*' + (typeof t === 'string' ? t : 'Anything') };
+}
+
 // A reply's one value: an address reply is `['#<…>']`.
 export function _bv_reply_one(re) {
   return re.length === 1 ? re[0] : re;

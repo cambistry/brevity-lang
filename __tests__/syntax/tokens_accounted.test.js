@@ -49,15 +49,15 @@ describe('every token is used', () => {
 
   it('a `} : Type` parsed and dropped is a parser bug', async () => {
     const parse = await parserWith(
-      "      expect('RBRACE');\n      return onceBody(withHeaderReturn(AST.functionDecl('@' + op, params, body, { overloadMode }), header), once);",
-      "      expect('RBRACE');\n      if (peek().type === 'COLON') { consume(); parseType(); }\n      return onceBody(withHeaderReturn(AST.functionDecl('@' + op, params, body, { overloadMode }), header), once);");
+      "        expect('RBRACE');\n        return onceBody(withHeaderReturn(AST.functionDecl('@' + op, params, body, { overloadMode }), header), once);",
+      "        expect('RBRACE');\n        if (peek().type === 'COLON') { consume(); parseType(); }\n        return onceBody(withHeaderReturn(AST.functionDecl('@' + op, params, body, { overloadMode }), header), once);");
     expect(() => parse(tokenize('@f = (a Integer) -> { return a } : Integer\n'))).toThrow(/Parser bug: COLON \(token \d+, line 1\) was read and dropped in '@f'/);
   });
 
   it('a `} as Type` parsed and dropped is a dropped result', () => {
     const edited = PARSER.replace(
-      "      expect('RBRACE');\n      return onceBody(withHeaderReturn(AST.functionDecl('@' + op, params, body, { overloadMode }), header), once);",
-      "      expect('RBRACE');\n      if (isTypeAttestation()) consumeTypeAttestation();\n      return onceBody(withHeaderReturn(AST.functionDecl('@' + op, params, body, { overloadMode }), header), once);");
+      "        expect('RBRACE');\n        return onceBody(withHeaderReturn(AST.functionDecl('@' + op, params, body, { overloadMode }), header), once);",
+      "        expect('RBRACE');\n        if (isTypeAttestation()) consumeTypeAttestation();\n        return onceBody(withHeaderReturn(AST.functionDecl('@' + op, params, body, { overloadMode }), header), once);");
     expect(droppedResults(edited)).toEqual([expect.stringContaining('consumeTypeAttestation();')]);
   });
 });

@@ -536,6 +536,10 @@ export function tokenize(source) {
     if (source[i] === '!') { emit({ type: 'BANG' }); i++; continue; }
     if (source[i] === '>' && source[i+1] === '=') { emit({ type: 'GTE' }); i += 2; continue; }
     if (source[i] === '<' && source[i+1] === '=') { emit({ type: 'LTE' }); i += 2; continue; }
+    // `<--` and `<||` are the writes that wait for their ack (notes/writes-are-one-way-2026-12-07.md);
+    // `c <- -n`, with the space, negates.
+    if (source[i] === '<' && source[i+1] === '-' && source[i+2] === '-') { emit({ type: 'SET', waits: true }); i += 3; continue; }
+    if (source[i] === '<' && source[i+1] === '|' && source[i+2] === '|') { emit({ type: 'UPDATE', waits: true }); i += 3; continue; }
     if (source[i] === '<' && source[i+1] === '-') { emit({ type: 'SET' }); i += 2; continue; }
     if (source[i] === '<' && source[i+1] === '|') { emit({ type: 'UPDATE' }); i += 2; continue; }
     if (source[i] === '>') { emit({ type: 'GT' }); i++; continue; }

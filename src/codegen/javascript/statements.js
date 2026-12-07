@@ -1229,9 +1229,9 @@ function bodyStmtHasLabelExit(s) {
 
 // `obj.field <- v`: `$set` to the field of a child or a dependency's actor.
 function genActorFieldSet(ctx, s) {
-  // Wire shape: op is "$set"; the field is the last token of the `to`
-  // address, a public member bare.
-  const wireOp = '$set';
+  // Wire shape: op is "$set." (one-way) or "$set" (waited on, \`<--\`); the field is the
+  // last token of the `to` address, a public member bare (notes/writes-are-one-way-2026-12-07.md).
+  const wireOp = s.waits ? '$set' : '$set.';
   const toSelector = s.fieldName;
   const v = genExpr(ctx, s.value);
   // Remote dep (imported via *( "Alias": Alias { ... } )): post via
@@ -1248,7 +1248,8 @@ function genActorFieldSet(ctx, s) {
       : s.value?.type === 'Identifier' ? jsTyOf(ctx, typeHint, v) : null;
     const tyField = hintTag ? `, 'ty': [[${hintTag}]]` : '';
     const toExpr = JSON.stringify(joinAddress([ctx.depSource(s.objectName), toSelector]));
-    return `\n        this.#binding.post({ op: [[${v}], "$set"], to: ${toExpr}${tyField}${fromField(s)} });`;
+    if (s.waits) return `\n        await this.#send([[${v}], "$set"], ${toExpr}, ${hintTag ? `[[${hintTag}]]` : 'undefined'});`;
+    return `\n        this.#binding.post({ op: [[${v}], "$set."], to: ${toExpr}${tyField}${fromField(s)} });`;
   }
   let target;
   if (ctx.stateVarNames?.has(s.objectName)) {
@@ -1259,7 +1260,8 @@ function genActorFieldSet(ctx, s) {
   }
   // Child actor: relative to the child, the receiver: `:field`.
   const toExpr = JSON.stringify(joinAddress([null, toSelector]));
-  return `\n        ${target}.receive({ op: [[${v}], ${JSON.stringify(wireOp)}], to: ${toExpr}, from: '__parent' });`;
+  if (!s.waits) return `\n        ${target}.receive({ op: [[${v}], ${JSON.stringify(wireOp)}], to: ${toExpr}, from: '__parent', _route: () => {} });`;
+  return `\n        await new Promise((_ok, _no) => ${target}.receive({ id: '.' + (++this.#localId), op: [[${v}], ${JSON.stringify(wireOp)}], to: ${toExpr}, from: '__parent', _route: (m) => ('ex' in m ? _no(m.ex) : _ok(m.re)) }));`;
 }
 
 // `a <- v` where `a` names an actor: `$set` (or `$update`) to it, its `set`.
@@ -1267,16 +1269,17 @@ function genActorSet(ctx, s) {
   const resolved = ctx.ssaScope?.get(s.name) || jsIdent(s.name);
   // An actor of a class from another file, by its address (src/validate.js
   // lowerRemotePointerWrites): its `$set`, posted. A cell's `$set` has no reply.
+  // One-way, \`$set.\`, or waited on for the address \`$set\` replies with
+  // (notes/writes-are-one-way-2026-12-07.md).
+  const wireOp = (s.updateOp === '<|' ? '$update' : '$set') + (s.waits ? '' : '.');
   if (s.remoteClass) {
     const addr = ctx.stateVarNames?.has(s.name) ? `this.#${stateKey(s.name)}` : resolved;
-    const wireOp = s.updateOp === '<|' ? '$update' : '$set';
     const [a] = s.args;
     const v = genExpr(ctx, a.expr);
-    return `\n        this.#fire([[${v}], "${wireOp}"], ${addr}${sendTail(s, `[[${jsSlotTag(ctx, a.typeNameEnc, v)}]]`)});`;
+    return `\n        ${s.waits ? 'await this.#send' : 'this.#fire'}([[${v}], "${wireOp}"], ${addr}${sendTail(s, `[[${jsSlotTag(ctx, a.typeNameEnc, v)}]]`)});`;
   }
   const target = ctx.stateVarNames?.has(s.name) && !ctx.childActorVars.has(s.name) ? `this.#${stateKey(s.name)}`
     : ctx.childActorVars.get(s.name) ? `${resolved}.value` : resolved;
-  const wireOp = s.updateOp === '<|' ? '$update' : '$set';
   const pos = s.args.filter(a => a.positional).map(a => genExpr(ctx, a.expr));
   const named = s.args.filter(a => !a.positional);
   let payload;
@@ -1290,7 +1293,8 @@ function genActorSet(ctx, s) {
   } else {
     payload = `[${pos.join(', ')}]`;
   }
-  return `\n        ${target}.receive({ op: [${payload}, "${wireOp}"], from: '__parent' });`;
+  if (!s.waits) return `\n        ${target}.receive({ op: [${payload}, "${wireOp}"], from: '__parent', _route: () => {} });`;
+  return `\n        await new Promise((_ok, _no) => ${target}.receive({ id: '.' + (++this.#localId), op: [${payload}, "${wireOp}"], from: '__parent', _route: (m) => ('ex' in m ? _no(m.ex) : _ok(m.re)) }));`;
 }
 
 // A write to a cell or a local ref. A cell holding an actor stores the new one; its

@@ -33,7 +33,7 @@ describe('a * cell', () => {
 
   it('answers $set', async () => {
     await expectBehavior(script,
-      { input: { op: [[5], '$set'], ty: [['Integer']], to: ':val', from: 'c' } },
+      { input: { op: [[5], '$set.'], ty: [['Integer']], to: ':val', from: 'c' } },
       { input: { id: '1', op: '$get', to: ':val', from: 'c' } },
       { output: { id: '1', re: [5], ty: ['Integer'], to: 'c', from: ':val' } },
     );
@@ -43,7 +43,7 @@ describe('a * cell', () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$sub', to: ':val', from: 'c' } },
       { output: { id: '1', re: [3], ty: ['Integer'], to: 'c', from: ':val' } },
-      { input: { op: [[5], '$set'], ty: [['Integer']], to: ':val', from: 'c' } },
+      { input: { op: [[5], '$set.'], ty: [['Integer']], to: ':val', from: 'c' } },
       { output: { id: '1', re: [5], ty: ['Integer'], to: 'c', from: ':val' } },
     );
   });
@@ -93,7 +93,7 @@ describe('a function', () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$sub', to: ':double', from: 'c' } },
       { output: { id: '1', re: [6], ty: ['Integer'], to: 'c', from: ':double' } },
-      { input: { op: [[5], '$set'], ty: [['Integer']], to: ':val', from: 'c' } },
+      { input: { op: [[5], '$set.'], ty: [['Integer']], to: ':val', from: 'c' } },
       { output: { id: '1', re: [10], ty: ['Integer'], to: 'c', from: ':double' } },
     );
   });
@@ -223,7 +223,7 @@ describe('a caller reads, subscribes to and sets what the document declares', ()
     await createActor(caller, {
       expects: [
         { input: { id: '1', op: 'setSlot.', from: 'c' } },
-        { output: expect.objectContaining({ op: [[5], '$set'], to: './remote:slot' }) },
+        { output: expect.objectContaining({ op: [[5], '$set.'], to: './remote:slot' }) },
       ],
     });
   });

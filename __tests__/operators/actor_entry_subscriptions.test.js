@@ -29,7 +29,7 @@ describe('an actor\'s entry, subscribed to on the wire', () => {
       { output: { id: '1', re: ['k:0'], ty: ['Text'], to: 'c', from: ':[k]' } },
       { input: { id: '2', op: [['w'], '$set'], ty: [['Text']], to: ':[k]', from: 'c' } },
       { output: { id: '1', re: ['k:1'], ty: ['Text'], to: 'c', from: ':[k]' } },
-      { output: { id: '2', re: ['#<:>'], ty: ['*'], to: 'c', from: ':[k]' } },
+      { output: { id: '2', re: ['#<:[k]>'], ty: ['*Text'], to: 'c', from: ':[k]' } },
     );
   });
 
@@ -38,7 +38,7 @@ describe('an actor\'s entry, subscribed to on the wire', () => {
       { input: { id: '1', op: '$sub', to: ':[k]', from: 'c' } },
       { output: { id: '1', re: ['k:0'], ty: ['Text'], to: 'c', from: ':[k]' } },
       { input: { id: '2', op: [['v'], '$set'], ty: [['Text']], to: ':[j]', from: 'c' } },
-      { output: { id: '2', re: ['#<:>'], ty: ['*'], to: 'c', from: ':[j]' } },
+      { output: { id: '2', re: ['#<:[j]>'], ty: ['*Text'], to: 'c', from: ':[j]' } },
       { input: { id: '3', op: 'clear!', from: 'c' } },
       { output: { id: '3', re: ['#<:>'], ty: ['*'], to: 'c' } },
       { input: { id: '4', op: '$get', to: ':[k]', from: 'c' } },

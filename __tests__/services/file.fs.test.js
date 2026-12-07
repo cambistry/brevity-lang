@@ -115,7 +115,7 @@ describe('a File, through the host', () => {
         { output: { id: '1', op: [['./config.json'], '$new'], ty: [['Text']], to: 'File' } },
         { input: { id: '1', re: ['#<File:1>'], ty: ['File'], from: 'File' } },
         { input: { id: 'a', op: 'put!', from: 'c' } },
-        { output: { id: '2', op: [['{}'], '$set'], ty: [['Text']], to: 'File:1', from: ':put!' } },
+        { output: { id: '2', op: [['{}'], '$set.'], ty: [['Text']], to: 'File:1', from: ':put!' } },
         { output: { id: 'a', re: ['#<:>'], ty: ['*'], to: 'c' } },
       ],
     });
@@ -170,7 +170,7 @@ describe('a File bound in a function', () => {
         { input: { id: 'a', op: 'go!', from: 'c' } },
         { output: { id: '1', op: [['../notes.txt'], '$new'], ty: [['Text']], to: 'File', from: ':go!' } },
         { input: { id: '1', re: ['#<File:2>'], ty: ['File'], from: 'File' } },
-        { output: { id: '2', op: [['a'], '$set'], ty: [['Text']], to: 'File:2', from: ':go!' } },
+        { output: { id: '2', op: [['a'], '$set.'], ty: [['Text']], to: 'File:2', from: ':go!' } },
         { output: { id: '3', op: 'path', to: 'File:2', from: ':go!' } },
         { input: { id: '3', re: ['/notes.txt'], ty: ['Text'] } },
         { output: { id: 'a', re: ['/notes.txt'], to: 'c' } },

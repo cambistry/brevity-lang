@@ -143,8 +143,9 @@ An actor answers at its entries' addresses, `c:[k]`. `@[key Text] = { … }` ans
 its own as `self[k]` and writes one as `self[k] <- v`. The token is the key in brackets, so the key
 is Text, and a key holding a colon is quoted (`:'[a:b]'`). From the actor that made it, `c[k]` reads an entry and
 `c[k] <- v` writes one. On an actor reached by its address (a value typed `Actor` or as an
-actor's class), `a[k]` sends `$get` to `…:[k]` and `a[k] <- v` sends `$set` there
-([entry_address.test.js](../cam/entry_address.test.js)).
+actor's class), `a[k]` sends `$get` to `…:[k]` and `a[k] <- v` sends `$set.` there, one-way; `a[k] <-- v`
+sends `$set` and waits for its reply, the entry's address
+([entry_address.test.js](../cam/entry_address.test.js), [write_waits.test.js](write_waits.test.js)).
 
 `$sub` at an entry's address, or `sub c[k], fn` from the actor that made `c`, takes the
 entry now, and again each time the actor's `set @[key]` runs for that key. A change by any

@@ -2054,7 +2054,10 @@ ${testTypeClauses || '                _ -> <<"null">>'};
             ok;
         error ->
     case maps:find(<<"op">>, Test) of
-        {ok, Op} ->
+        {ok, _Op0} ->
+            %% A write is answered as from anyone (bv_write_in_).
+            {TestW_, TestWrite_} = bv_write_in_(Test),
+            Op = maps:get(<<"op">>, TestW_),
             {OpName0, Payload} = case Op of
                 S when is_binary(S) -> {S, #{}};
                 L when is_list(L) -> {lists:last(L), if length(L) > 1 -> hd(L); true -> #{} end}
@@ -2072,7 +2075,7 @@ ${testTypeClauses || '                _ -> <<"null">>'};
                     io:put_chars([json_encode(bv_reply_from_(#{<<"id">> => Id, <<"ex">> => #{bv_ex_key_(OpName0) => <<"schema_required">>}, <<"to">> => From})), $\n]);
                 false ->
                     Result3 = handle_op(OpName, TestMsg, bv_named_only_(Payload), Id, <<"__test">>),
-                    handle_result(Result3, Id, From, OpName)
+                    handle_result(bv_write_result_(TestWrite_, Result3), Id, From, OpName)
             end
             end;
         error -> ok
@@ -2095,7 +2098,7 @@ ${testTypeClauses || '                _ -> <<"null">>'};
         false ->
             Payload2 = bv_unwire_payload(Message, Payload),
             Result = handle_op(OpName, Message, Payload2, Id, From),
-            handle_result(Result, Id, From, OpName)
+            handle_result(bv_write_result_(erase(bv_write_), Result), Id, From, OpName)
     end`;
 
   const dispatchBody = `%% An arg list is always a list: a map in op is not one. In process, a
@@ -2104,7 +2107,12 @@ ${testTypeClauses || '                _ -> <<"null">>'};
 ${opDispatchName}(Message0) ->
     case bv_bad_address_(Message0) of
         true -> bv_reject_address_(Message0);
-        false -> bv_note_reply_from_(Message0), bv_outside_ans_(fun() -> bv_dispatch_checked_(Message0) end)
+        false ->
+            bv_note_reply_from_(Message0),
+            %% A write's reply, or none for a quiet one (bv_write_in_).
+            {MessageW_, Write_} = bv_write_in_(Message0),
+            put(bv_write_, Write_),
+            bv_outside_ans_(fun() -> bv_dispatch_checked_(MessageW_) end)
     end.
 
 %% A bracketed to, from or ty is malformed: rejected, never routed.
@@ -2189,8 +2197,8 @@ handle_result(_, _Id, _From, _OpName) ->
   let dispatchFinal;
   {
     dispatchFinal = dispatchBody.replace(
-      '            Payload2 = bv_unwire_payload(Message, Payload),\n            Result = handle_op(OpName, Message, Payload2, Id, From),\n            handle_result(Result, Id, From, OpName)',
-      '            Payload2 = bv_unwire_payload(Message, Payload),\n            {EOp_, EMsg_, EPay_} = bv_entry_op_(OpName, Message, Payload2),\n            Result = bv_entry_ex_(try handle_op(EOp_, EMsg_, EPay_, Id, From)\n            catch error:{bv_as, AsMsg_} ->\n                {caught_error, OpName, AsMsg_};\n            _:_ ->\n                {caught_error, OpName}\n            end, OpName),\n            handle_result(Result, Id, From, OpName)',
+      '            Payload2 = bv_unwire_payload(Message, Payload),\n            Result = handle_op(OpName, Message, Payload2, Id, From),\n            handle_result(bv_write_result_(erase(bv_write_), Result), Id, From, OpName)',
+      '            Payload2 = bv_unwire_payload(Message, Payload),\n            {EOp_, EMsg_, EPay_} = bv_entry_op_(OpName, Message, Payload2),\n            Result = bv_entry_ex_(try handle_op(EOp_, EMsg_, EPay_, Id, From)\n            catch error:{bv_as, AsMsg_} ->\n                {caught_error, OpName, AsMsg_};\n            _:_ ->\n                {caught_error, OpName}\n            end, OpName),\n            handle_result(bv_write_result_(erase(bv_write_), Result), Id, From, OpName)',
     ).replace(
       'handle_result(_, _Id, _From, _OpName) ->\n    ok.',
       'handle_result({caught_error, Op, Msg}, Id, From, _OpName) ->\n    Resp = #{<<"id">> => Id, <<"ex">> => #{bv_ex_key_(Op) => Msg}, <<"to">> => From},\n    io:put_chars([json_encode(bv_reply_from_(Resp)), $\n]);\nhandle_result({caught_error, Op}, Id, From, _OpName) ->\n    Ex = #{bv_ex_key_(Op) => <<"error">>},\n    Resp = #{<<"id">> => Id, <<"ex">> => Ex, <<"to">> => From},\n    io:put_chars([json_encode(bv_reply_from_(Resp)), $\n]);\nhandle_result(_, _Id, _From, _OpName) ->\n    ok.',
@@ -2364,9 +2372,11 @@ self_send_re(OpName, Payload) ->
   }).join('');
   // A message to a granted address under us (src/entry_grants.js), run here: at an entry
   // (\`:~C:1:[k]\`), its handler with the key, \`at__\` or \`set_at__!\`; at a cell (\`:~hits\`), the
-  // cell's op. Its owner is us (\`:\`) or an actor we hold. At a hole of ours (\`:f:@0\`), the hole's
+  // cell's op. A one-way write (\`$set.\`) runs here as its \`$set\`, and answers nothing. Its owner is us (\`:\`) or an actor we hold. At a hole of ours (\`:f:@0\`), the hole's
   // op answers.
   const grantLocalFn = ctx.usesGrantLocal ? `
+bv_grant_local_(Addr, <<"$set.">>, Args) -> bv_grant_local_(Addr, <<"$set">>, Args), null;
+bv_grant_local_(Addr, <<"$update.">>, Args) -> bv_grant_local_(Addr, <<"$update">>, Args), null;
 bv_grant_local_(Addr, Op, Args) ->
     case bv_lambda_arm_(<<>>, Addr) of
         nomatch -> bv_grant_at_(Addr, Op, Args);

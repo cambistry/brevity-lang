@@ -438,7 +438,7 @@ function blockExtension(ctx, actor) {
       return null;
     }
     // What the message names: a cell's for a cell op, else its op.
-    const cellOp = opName === '$get' || opName === '$set' || opName === '$sub' || opName === '$sub.' || opName === '$unsub' || opName === '$update';
+    const cellOp = opName === '$get' || opName === '$set' || opName === '$set.' || opName === '$sub' || opName === '$sub.' || opName === '$unsub' || opName === '$update' || opName === '$update.';
     const name = cellOp ? target : opName;
     const isCall = !opName.startsWith('$');
     if (message.as !== undefined) {
@@ -564,7 +564,7 @@ function blockExtension(ctx, actor) {
   // And written there; otherwise ours (through its own \`$set\`), or our base's.
   async #_ctxSet(ctx, name, value, inherited = false, owner = null, tag = 'Anything') {
     if (ctx && ctx.table.includes(name)) {
-      const msg = { id: this.#_idFor(ctx.send), op: [[value], '$set'], to: ':' + name, from: ${SELF}, as: ctx.as, ty: [[tag]], _route: () => {} };
+      const msg = { id: this.#_idFor(ctx.send), op: [[value], '$set.'], to: ':' + name, from: ${SELF}, as: ctx.as, ty: [[tag]], _route: () => {} };
       queueMicrotask(() => ctx.send(msg));
       return;
     }
@@ -592,10 +592,10 @@ ${!isBlock && layers.length ? `
     return Array.isArray(v) ? v[0] : v;
   }
 
-  // A write to a cell we inherit, sent to our base.
+  // A write to a cell we inherit, sent to our base: one-way (notes/writes-are-one-way-2026-12-07.md).
   #_baseSet(name, value, owner = null, tag = 'Anything') {
     const base = ${baseFor('owner')};
-    queueMicrotask(() => base.receive({ id: this.#_idFor(base.receive), op: [[value], '$set'], to: ':' + name, from: ${SELF}, ty: [[tag]], _route: () => {} }));
+    queueMicrotask(() => base.receive({ id: this.#_idFor(base.receive), op: [[value], '$set.'], to: ':' + name, from: ${SELF}, ty: [[tag]], _route: () => {} }));
   }
 ` : ''}${base ? `
   // Register with our base: for ourselves, or (\`as\`) an extender of ours.
@@ -1435,9 +1435,12 @@ ${actor.spawnable ? `
     // relative self-address (#<:@N>). Until the carrying value leaves this
     // actor (where perspective translation promotes it to #<selfAddr @N>), it
     // names a handler on us, so invoking it loops back to our own dispatch
-    // instead of posting outward to a peer that isn't there.
+    // instead of posting outward to a peer that isn't there. One we hold, or one
+    // we built (an entry of it: \`#<:~C:1:[k]>\`), is delivered to, as #send does.
     if (typeof to === 'string' && /^#<:/.test(to)) {
-      this.#dispatch({ id, op, to: to.slice(2, -1), from: '__self', ...(ty !== undefined ? { ty } : {}) });
+      const held = this.#_heldAt(_opre_unbracket(to));
+      if (held) { held.receive({ id, op, from: '__parent', _route: () => {}, ...(ty !== undefined ? { ty } : {}) }); return; }
+      this.receive({ id, op, to: to.slice(2, -1), from: '__self', _route: () => {}, ...(ty !== undefined ? { ty } : {}) });
       return;
     }
     const _msg = { id, op, to };
@@ -2038,6 +2041,10 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
   }
 
   async #dispatch(message) {
+    // A write, \`$set\` or \`$update\`, replies with the address it wrote; \`$set.\` and
+    // \`$update.\` are the same write with nothing said back (notes/writes-are-one-way-2026-12-07.md).
+    const _write = _bv_write_of(message);
+    if (_write?.quiet) message = { ...message, op: Array.isArray(message.op) ? [...message.op.slice(0, -1), _write.op] : _write.op, _quiet: true };
     // A message of the program's own, with args and no tags, is tagged as its args were made.
     if (!('ty' in message) && Array.isArray(message.op) && message.op.length > 1 && Array.isArray(message.op[0]) && message.op[0].length
         && (message.from === '__self' || message.from === '__parent' || message.from === '__inner')) {
@@ -2171,7 +2178,7 @@ ${answeringReads(ifChain)}
     } catch (err) {
       // The host keeps the fault: the op, the message and the exception (notes/board-faults-2026-12-02.md).
       this.#binding.fault?.({ op: opName, message, error: err });
-      if (message._sub?.ended) return;
+      if (message._sub?.ended || _write?.quiet) return;
       const _route = message._route || (from === '__self' ? (msg) => this.receive(msg) : (msg) => this.#binding.post(msg));
       _route({ id, ex: { [opName]: err?.bvEx ?? 'error' }, to: _replyTo });
       return;
@@ -2179,7 +2186,13 @@ ${answeringReads(ifChain)}
     // A replay for a subscription ended while it was worked out.
     if (message._sub?.ended) return;
     const _route = message._route || (from === '__self' ? (msg) => this.receive(msg) : (msg) => this.#binding.post(msg));
+    if (_write && _handled) {
+      if (_write.quiet) return;
+      re = [_write.address];
+      _ty_re = [_write.tag];
+    }
     if (!_handled) {
+      if (_write?.quiet) return;
       _route({ id, ex: { [opName]: 'unhandled' }, to: _replyTo });
     } else if (re !== undefined) {
       // A reply is a return Tuple, and its wire form is a list: an address is

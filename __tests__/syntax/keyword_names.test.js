@@ -198,7 +198,7 @@ ${RUN.map(kw => `    @${kw} = (n Integer) -> n + ${at(kw)}`).join('\n')}
   // `update` is also a cell's intrinsic (`$update`): a function of that name is one like any.
   it('@set and @update are functions beside a cell\'s $set and $get', async () => {
     await expectBehavior(script,
-      { input: { op: [[7], '$set'], ty: [['Integer']], to: ':count', from: 'c' } },
+      { input: { op: [[7], '$set.'], ty: [['Integer']], to: ':count', from: 'c' } },
       { input: { id: '1', op: '$get', to: ':count', from: 'c' } },
       { output: { id: '1', re: [7], ty: ['Integer'], to: 'c', from: ':count' } },
       { input: { id: '2', op: [[1], 'update'], ty: [['Integer']], from: 'c' } },

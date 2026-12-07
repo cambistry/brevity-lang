@@ -276,14 +276,14 @@ export function markOuterReads(program) {
       }
       const { typeEnc, ref } = found.names.get(node.name);
       if (!ref) throw new Error(`Cannot set '${node.name}' — it's a cell of ${shown(found.owner)} that isn't '*', so it can't be set`);
-      const { name, value, updateOp } = node;
+      const { name, value, updateOp, waits } = node;
       for (const k of Object.keys(node)) if (k !== 'loc') delete node[k];
       node.type = 'ExprStatement';
       // `<|` on a scalar replaces it, as on an actor's own cell, so it's a `$set`. (An
       // owner has no `$update` for a cell yet, so a structured `<|` across actors isn't
       // supported.)
       const scalar = SCALAR_TYPES.has(typeEnc);
-      node.expr = { type: 'OuterSet', name, value, updateOp: scalar ? null : updateOp ?? null, outerLevel: found.level, outerClass: found.owner, outerTypeEnc: typeEnc };
+      node.expr = { type: 'OuterSet', name, value, updateOp: scalar ? null : updateOp ?? null, outerLevel: found.level, outerClass: found.owner, outerTypeEnc: typeEnc, ...(waits && { waits: true }) };
     };
     // A name that a class outside the chain declares is out of reach. Anything the
     // class binds anywhere (a destructure, a catch, a lambda) is its own.

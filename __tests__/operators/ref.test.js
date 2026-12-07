@@ -337,7 +337,7 @@ describe('ref — runtime', () => {
 
   it('ref — public (@name *Type) — set@val then @val reflects new value', async () => {
     await expectBehavior(script,
-      { input: { op: [[7], '$set'], to: ':val', 'ty': [['Integer']], from: 'c' } },
+      { input: { op: [[7], '$set.'], to: ':val', 'ty': [['Integer']], from: 'c' } },
       { input: { id: '1', op: 'val', from: 'c' } },
       { output: { id: '1', 'ty': ['Integer'], re: [7], to: 'c' } },
     );
@@ -345,9 +345,9 @@ describe('ref — runtime', () => {
 
   it('ref — public (@name *Type) — sequential set@val — last wins', async () => {
     await expectBehavior(script,
-      { input: { op: [[1], '$set'], to: ':val', 'ty': [['Integer']], from: 'c' } },
-      { input: { op: [[2], '$set'], to: ':val', 'ty': [['Integer']], from: 'c' } },
-      { input: { op: [[3], '$set'], to: ':val', 'ty': [['Integer']], from: 'c' } },
+      { input: { op: [[1], '$set.'], to: ':val', 'ty': [['Integer']], from: 'c' } },
+      { input: { op: [[2], '$set.'], to: ':val', 'ty': [['Integer']], from: 'c' } },
+      { input: { op: [[3], '$set.'], to: ':val', 'ty': [['Integer']], from: 'c' } },
       { input: { id: '1', op: 'val', from: 'c' } },
       { output: { id: '1', 'ty': ['Integer'], re: [3], to: 'c' } },
     );
@@ -355,7 +355,7 @@ describe('ref — runtime', () => {
 
   it('ref — public (@name *Type) — set@name on text ref', async () => {
     await expectBehavior(script,
-      { input: { op: [['bye'], '$set'], to: ':name', 'ty': [['Text']], from: 'c' } },
+      { input: { op: [['bye'], '$set.'], to: ':name', 'ty': [['Text']], from: 'c' } },
       { input: { id: '1', op: 'name', from: 'c' } },
       { output: { id: '1', 'ty': ['Text'], re: ['bye'], to: 'c' } },
     );
@@ -422,7 +422,7 @@ describe('ref — runtime', () => {
 
   it('ref — bare and @ namespaces are independent — mutating @val via set@val does not change bare val', async () => {
     await expectBehavior(script,
-      { input: { op: [[99], '$set'], to: ':val8', 'ty': [['Integer']], from: 'c' } },
+      { input: { op: [[99], '$set.'], to: ':val8', 'ty': [['Integer']], from: 'c' } },
       { input: { id: '2', test: { get: '~val8' }, from: 't' } },
       { output: { id: '2', ty: ['Integer'], re: [11], to: 't' } },
       { input: { id: '3', test: { get: 'val8' }, from: 't' } },

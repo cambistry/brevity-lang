@@ -50,7 +50,8 @@ definition: no entry colon, no `=` on types.
 ```
 
 A cell is an address: its reads, writes and subscriptions are `$get`, `$set`
-and `$sub` sent to `… count`. A prop is an attribute of its actor, read
+and `$sub` sent to `… count`. A write sent one-way is `$set.`, with no reply; `$set`
+replies with the cell's address. A prop is an attribute of its actor, read
 with `{op: 'total'}`; it can't be set or subscribed to (compile errors). Source
 reads every member the same way (`Remote.count()`); the compiler picks the wire
 form from the document. See

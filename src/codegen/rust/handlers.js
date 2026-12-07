@@ -1106,6 +1106,8 @@ ${m[2]}
                 return r;
             }
         }
+        // A write relayed to our base asks for its reply when it did (Binding::note_write).
+        let _relay_waits = matches!(self.binding.writes.borrow().get(&(from.to_string(), id.to_string())), Some(Some(_)));
         let from = if bv_from_wire_caller(from) && (op.starts_with("$get ~") || op.starts_with("$set ~")) && self.bv_is_extender(from) { "__parent" } else { from };
         {
             let (_, _, _, forwards, _, _, _) = bv_block_info(${JSON.stringify(name)});
@@ -1113,7 +1115,7 @@ ${m[2]}
             // A cell we inherit is our base's one cell: from anyone for a public one.
             let reaches = |t: &str| inside || !(t.starts_with('~') || t.starts_with('#'));
             if let Some(t) = op.strip_prefix("$get ") { if reaches(t) && forwards.contains(&t) { if bv_from_wire_caller(from) { if let Some(ty) = bv_forward_ty(${JSON.stringify(name)}, t) { self.wire_tag = Some(ty); } } return json!([self.bv_base_read(t)]); } }
-            if let Some(t) = op.strip_prefix("$set ") { if reaches(t) && forwards.contains(&t) { let v = payload.as_array().and_then(|a| a.first()).cloned().unwrap_or(Value::Null); let tag = bv_forward_ty(${JSON.stringify(name)}, t).and_then(|ty| ty.get(0).cloned()); self.bv_base_set_of(t, v, None, tag); return Value::Null; } }
+            if let Some(t) = op.strip_prefix("$set ") { if reaches(t) && forwards.contains(&t) { let v = payload.as_array().and_then(|a| a.first()).cloned().unwrap_or(Value::Null); let tag = bv_forward_ty(${JSON.stringify(name)}, t).and_then(|ty| ty.get(0).cloned()); self.bv_base_set_wire(t, v, None, tag, _relay_waits); return Value::Null; } }
             if let Some(t) = op.strip_prefix("$sub ") { if reaches(t) && forwards.contains(&t) { if bv_from_wire_caller(from) { if let Some(ty) = bv_forward_ty(${JSON.stringify(name)}, t) { self.wire_tag = Some(ty); } } return self.bv_base_sub(t, payload, id, from); } }
             // Its \`$unsub\`: the subscription our base holds for it ends there.
             if let Some(t) = op.strip_prefix("$unsub ") { if reaches(t) && forwards.contains(&t) { return self.bv_base_unsub(t, payload, id, from); } }

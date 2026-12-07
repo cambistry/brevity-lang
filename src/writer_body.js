@@ -18,6 +18,22 @@ const tailValueError = (fn) => new Error(fn.name
   ? `'${fn.name}' returns self, so a final value is discarded: declare its type, '(…) : T', to return it`
   : `This function writes, in a '=>' slot, so it has no tail return — a final value is discarded. Did you mean 'return'?`);
 
+// Whether an expression writes: a write used as a value (\`(c <- n)\`), not one inside a function.
+const writes = (n) => !!n && typeof n === 'object' && n.type !== 'Function'
+  && (n.type === 'SetExpr' || n.type === 'SetChain' || Object.values(n).some(writes));
+
+// A write in parens on a line of its own is a value (notes/writes-are-one-way-2026-12-07.md):
+// building it waits for the write's ack. Anywhere but a body's last line nothing uses it.
+export function rejectUnusedWrites(stmts) {
+  (stmts || []).forEach((s, i) => {
+    if (i < stmts.length - 1 && s?.type === 'Reply' && s.lineValue && s.fields?.some(f => writes(f.expr))) {
+      const w = s.fields.map(f => f.expr).find(writes);
+      const name = w?.type === 'SetExpr' ? w.name : '…';
+      throw new Error(`'(${name} <- …)' is a value, and nothing uses it: write '${name} <- …' to send the write, or '${name} <-- …' to wait for it`);
+    }
+  });
+}
+
 // Whether a statement list always returns ('returns') or can reach its end
 // ('falls'), rejecting tail values and dropping implicit-return wrappers.
 function settleTail(fn, stmts) {
@@ -29,13 +45,18 @@ function settleTail(fn, stmts) {
   const tailWrite = last.type === 'ImplicitReturn' ? last.expr
     : (isReturn(last) && last.tailValue && last.fields?.length === 1 ? last.fields[0].expr : null);
   if (tailWrite?.type === 'SetExpr') {
-    stmts[stmts.length - 1] = AST.setStatement(tailWrite.name, tailWrite.value, { updateOp: tailWrite.updateOp });
+    stmts[stmts.length - 1] = AST.setStatement(tailWrite.name, tailWrite.value, { updateOp: tailWrite.updateOp, waits: tailWrite.waits });
     return 'falls';
   }
+  // Its value isn't used, so it waits only if it says so (\`<--\`).
   if (last.fromTailWrite) {
     stmts.pop();
+    const set = stmts[stmts.length - 1];
+    if (set?.waitsForValue) { delete set.waitsForValue; delete set.waits; }
     return 'falls';
   }
+  // \`(c <- n)\` last: a value, which a writer's tail isn't.
+  if (last.type === 'Reply' && last.lineValue && last.fields?.some(f => writes(f.expr))) throw tailValueError(fn);
   if (isReturn(last)) {
     if (last.tailValue) {
       // A bare `self` last replies self, as falling off the end does.
@@ -97,6 +118,7 @@ export function eachReturn(node, visit) {
 // 'value' when every path returns one, or 'both'.
 export function settleWriterBody(fn) {
   const body = fn.body || (fn.body = []);
+  rejectUnusedWrites(body);
   const paths = settleTail(fn, body);
   let returnsValue = false;
   let returnsSelf = false;
@@ -123,4 +145,12 @@ export function settleDeclaredWriter(fn) {
   eachReturn(fn.body || [], (r) => {
     if (!r.fields?.length) throw new Error(`${who(fn)} declares its return type, so a bare 'return' (self) can't end it: write 'return' with the value`);
   });
+  // A final write is its reply: it waits for the write, and replies the cell as the type
+  // takes it (notes/writes-are-one-way-2026-12-07.md).
+  const body = fn.body || [];
+  const last = body[body.length - 1];
+  if (last?.type === 'SetStatement' && typeof last.name === 'string' && !last.setter) {
+    last.waits = true;
+    body.push(AST.reply([{ positional: true, expr: AST.refRead(last.name), type: null }]));
+  }
 }

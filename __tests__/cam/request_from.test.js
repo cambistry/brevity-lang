@@ -147,7 +147,7 @@ describe('a request is sent from its scope', () => {
     await createActor(script, {
       expects: [
         { input: { id: 'a', op: 'put.', from: 'c' } },
-        { output: { op: [[3], '$set'], to: 'svc:val', ty: [['Integer']], from: ':put.' } },
+        { output: { op: [[3], '$set.'], to: 'svc:val', ty: [['Integer']], from: ':put.' } },
       ],
     });
   });

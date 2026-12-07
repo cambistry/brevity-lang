@@ -381,6 +381,23 @@ count *Integer = 0
 The `<-` operator writes a new value into the cell. The cell's identity is
 preserved; only its content changes.
 
+A write is one-way: `c <- n` sends it and goes on (`$set.` on the wire, `<|` sends
+`$update.`). To wait for it to land, write `c <-- n` (`c <|| args`), which sends `$set`
+(`$update`); its reply is the address written, `#<:c>`, typed `*Integer`. A write whose
+value is used waits too: `_ = c <- n`, a body's last line in parens, `(c <- n)`, and a
+typed function's tail write, which replies `c` as its type says: `: Integer` is the
+value, read after the write lands.
+
+```brevity
+total *Integer = 0
+
+@add! = (n Integer) : Integer -> total <- total + n   \ replies the new total
+@note! = (n Integer) -> { total <- n }                 \ one-way; replies self
+```
+
+A write in parens is a value, so one on a line of its own that isn't the body's last is
+an error: nothing uses it.
+
 Pass the cell itself with `*name` at the call site (the `*` grants write
 capability on the receiving side):
 
