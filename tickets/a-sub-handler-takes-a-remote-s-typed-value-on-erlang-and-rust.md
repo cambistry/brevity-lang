@@ -1,6 +1,6 @@
 ---
 created: 2026-12-06
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-sub-handler-takes-a-remote-s-typed-value-on-erlang-and-rust
+commit: https://github.com/cambistry/brevity-lang/commit/babec5cbf717e05320575cf8d004b4e244134d05
 ---
 # Fix: a `sub` handler should take a remote's typed value on erlang and rust
 
