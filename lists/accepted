@@ -4,3 +4,4 @@ rust-an-inlined-lambda-s-arg-from-a-private-call-mistypes
 design-clause-order-when-a-value-clause-folds-past-another
 a-sub-handler-takes-a-remote-s-typed-value-on-erlang-and-rust
 land-takes-a-stale-local-worktree-over-origin-s-branch
+a-param-destructures-a-type-s-fields-by-spread
