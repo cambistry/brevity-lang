@@ -27,3 +27,15 @@ Candidates:
 Leaning (Claude): Tuple, with computed-key `put`/`get` moving to Map, so the type means only an
 open shape. To settle: the word, whether computed keys stay, and the rename's reach (`Object.put`,
 `Object.has`, errors, docs, tests).
+
+## Decision: Tuple (the user, 2026-12-06)
+
+Tuple, by the precedent of labelled tuples (Swift's `(1, 2, k: 3)`). It fits the arity rule for
+positionals. A one-value positional tuple is that value, as in Swift (`(5)` is `5`, no one-tuple),
+Haskell and ML (parentheses group), and Common Lisp's multiple values (`(values x)` is `x`);
+Python and Rust (`(x,)`) are the counter-examples. Brevity's own case: a named part doesn't
+collapse (`(k: 1)` is a Tuple; `(1, k: 2)` bound to one name takes `1`, the named part left).
+
+Still open: whether computed-key `put`/`get` move to Map; the rename's reach (`Object.put`,
+`Object.has`, errors, docs, tests, notes).
+
