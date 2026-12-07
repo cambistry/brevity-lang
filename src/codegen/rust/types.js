@@ -317,6 +317,10 @@ impl BvObject {
         if payload.is_null() {
             return BvObject::empty();
         }
+        // A Tuple held as a Value, its layout beside it (bv_tuple_value): split by it.
+        if let (Some(e), Some(t)) = (payload.get("%tuple"), payload.get("%ty")) {
+            return BvObject::args(e, Some(t), false);
+        }
         if let Some(arr) = payload.as_array() {
             if arr.is_empty() {
                 return BvObject::empty();
@@ -752,6 +756,20 @@ fn bv_arg_tag(ty: Option<&Value>, at: &Value) -> Option<Value> {
     let i = at.as_u64()? as usize;
     a.get(i).filter(|x| !(x.is_object() && i + 1 == a.len())).cloned()
 }
+// A Tuple held as a Value (in an \`Anything\` or union slot): its entries, and beside them its
+// values' tags laid out as it is, so it's tagged and unpacked as the Tuple it is. It never leaves
+// the actor: where a message goes out, it is its entries (bv_untuple).
+#[allow(dead_code)]
+fn bv_tuple_value(o: &BvObject) -> Value { json!({"%tuple": o.splat(), "%ty": o.ty()}) }
+#[allow(dead_code)]
+fn bv_untuple(v: Value) -> Value {
+    match v {
+        Value::Object(m) if m.contains_key("%tuple") && m.contains_key("%ty") => bv_untuple(m.get("%tuple").cloned().unwrap_or(Value::Null)),
+        Value::Object(m) => Value::Object(m.into_iter().map(|(k, x)| (k, bv_untuple(x))).collect()),
+        Value::Array(a) => Value::Array(a.into_iter().map(bv_untuple).collect()),
+        x => x,
+    }
+}
 // A Tuple's tags, its shape, from its wire form: each value's own, the named ones' last.
 #[allow(dead_code)]
 fn bv_object_ty(v: &Value) -> Value {
@@ -760,6 +778,8 @@ fn bv_object_ty(v: &Value) -> Value {
 }
 #[allow(dead_code)]
 fn bv_ty_of(v: &Value, m: &[(&str, &str)]) -> Value {
+    // A Tuple held as a Value: its values' tags, laid out as it is (bv_tuple_value).
+    if let (Some(_), Some(t)) = (v.get("%tuple"), v.get("%ty")) { return t.clone(); }
     let k = bv_as_kind(v);
     let pick = |kind: &str| m.iter().find(|e| e.0 == kind);
     let hit = pick(k.as_str())
@@ -891,10 +911,12 @@ export function rustTyOf(t, valueExpr) {
 // at runtime (`valueExpr`, or no tag when there is nothing safe to read).
 // A call arg's tag: a Tuple's is its shape (bv_object_ty), read from its value.
 export function rustArgTag(t, valueExpr) {
-  return t === 'Tuple' && valueExpr ? `bv_object_ty(&${valueExpr})` : rustSlotTag(t, valueExpr);
+  return rustSlotTag(t, valueExpr);
 }
 
 export function rustSlotTag(t, valueExpr) {
+  // A Tuple is tagged with its shape, its entries' tags, never a name (notes/tuple-2026-12-06.md).
+  if (t === 'Tuple' && valueExpr) return `bv_object_ty(&${valueExpr})`;
   if (!isDynamicTy(t)) { const tag = rustTypeTag(t); return tag ? JSON.stringify(tag) : 'null'; }
   return valueExpr ? rustTyOf(t, valueExpr) : 'null';
 }

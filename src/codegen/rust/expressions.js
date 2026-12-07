@@ -1773,6 +1773,8 @@ ${subRegLines.join('\n')}
     return `json!(format!("#<{}:{}>", bv_addr_to(${at}.as_str().unwrap_or("")), bv_opre_quote(&format!("[{}]", ${genRustExpr(expr.key, typeEnv, eCtx)}))))`;
   }
   if (expr.type === 'CellAddress') return `json!(${JSON.stringify(`#<:${wireLabel(expr.name)}>`)})`;
+  // A Tuple bound into an \`Anything\` or union slot, its layout beside it (bv_tuple_value).
+  if (expr.type === 'TupleAsValue') return `bv_tuple_value(&(${genRustExpr(expr.expr, typeEnv, eCtx)}).bv_object())`;
   if (expr.type === 'ActorValue') return `json!(${JSON.stringify(actorAddress(G.ctx.fileName, expr))})`;
   // One of the actor's own functions as a value (src/validate.js lowerFnRefReplies).
   if (expr.type === 'FnAddress') return `json!(${JSON.stringify(expr.address)})`;

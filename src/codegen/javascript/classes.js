@@ -1398,6 +1398,7 @@ ${actor.spawnable ? `
   }
 
   async #send(op, to, ty, from) {
+    ty = _bvTupleTags(op, ty);
     const id = String(++this.#nextId);
     // A Text arg goes on the wire escaped (_bv_text_map).
     if (ty !== undefined && Array.isArray(op) && op.length > 1) op = [_bv_text_map(op[0], ty[0], _bv_text_esc), ...op.slice(1)];
@@ -1426,6 +1427,7 @@ ${actor.spawnable ? `
     // Fire-and-forget: post with no pending and no reply awaited. Used for
     // silent reference-field invocations (v.endpoint!) -- there is no reply
     // to consume, and unlike #send the caller never suspends on one.
+    ty = _bvTupleTags(op, ty);
     const id = String(++this.#nextId);
     // A Text arg goes on the wire escaped (_bv_text_map), as #send's does.
     if (ty !== undefined && Array.isArray(op) && op.length > 1) op = [_bv_text_map(op[0], ty[0], _bv_text_esc), ...op.slice(1)];

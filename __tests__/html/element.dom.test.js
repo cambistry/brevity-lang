@@ -2427,7 +2427,7 @@ describe('HTML element runtime — service side', () => {
     it('aria() identity — repeated calls return the same sub-rep address', async () => {
       const page = await loadPage(html);
       const dom = await page.connectActor('HTML:div');
-      await dom.sendAsync({ id: 'n', op: [[{ aria: { label: 'X' } }], '$new'], ty: [[{ aria: 'Tuple' }]] });
+      await dom.sendAsync({ id: 'n', op: [[{ aria: { label: 'X' } }], '$new'], ty: [[{ aria: [{ label: 'Text' }] }]] });
       const elementAddr = dom.posts[0].re[0];
       const el = await page.connectActor(elementAddr.slice(2, -1));
       await el.sendAsync({ id: 'a1', op: 'aria' });

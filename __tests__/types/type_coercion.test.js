@@ -402,13 +402,13 @@ describe('type coercion — runtime', () => {
     it('as — values in this file — a positional Tuple in a named field goes out in wire form', async () => {
       await expectBehavior(script,
         { input: { id: '1', op: 'objectInField', from: 'c' } },
-        { output: { id: '1', re: [{ r: [1] }], 'ty': [{ r: 'Tuple' }], to: 'c' } },
+        { output: { id: '1', re: [{ r: [1] }], 'ty': [{ r: ['Integer'] }], to: 'c' } },
       );
     });
     it('as — values in this file — a named Tuple in a named field goes out in wire form', async () => {
       await expectBehavior(script,
         { input: { id: '1', op: 'namedObjectInField', from: 'c' } },
-        { output: { id: '1', re: [{ r: { a: 1 } }], 'ty': [{ r: 'Tuple' }], to: 'c' } },
+        { output: { id: '1', re: [{ r: { a: 1 } }], 'ty': [{ r: [{ a: 'Integer' }] }], to: 'c' } },
       );
     });
     it('as — values in this file — as Tuple binds the whole reply', async () => {

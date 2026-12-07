@@ -556,6 +556,26 @@ export const AS_PREAMBLE = `const _BV_AS_NO = Symbol('no');
 const _L_NIL = Object.freeze([]);
 // A copy of a value (a message's) may hold another empty array: any one ends a list.
 const _L_END = (l) => l == null || (Array.isArray(l) && l.length === 0);
+// An op's arg tags, a Tuple's taken from the value it is: an arg built by an expression is tagged
+// \`Tuple\` where it's sent, its value read once, and its shape kept beside it (BvObject.wire).
+const _bvTupleTags = (op, ty) => {
+  if (!Array.isArray(op) || !Array.isArray(op[0]) || !Array.isArray(ty) || !Array.isArray(ty[0])) return ty;
+  if (!JSON.stringify(ty[0]).includes('"Tuple"')) return ty;
+  const args = op[0];
+  const fill = (v, t) => (t === 'Tuple' && typeof BvObject !== 'undefined' ? BvObject.shapeTy(BvObject.pack(v)) : t);
+  const tags = ty[0].map((t, i) => (t !== null && typeof t === 'object' && !Array.isArray(t)
+    ? Object.fromEntries(Object.entries(t).map(([k, x]) => [k, fill(args[i]?.[k], x)]))
+    : fill(args[i], t)));
+  return [tags, ...ty.slice(1)];
+};
+// A reply's one value, a Tuple (the compiler knows it is one): its entries keep their shape beside
+// them (its tag, not enumerable), so it is read and tagged again as the Tuple it is (BvObject.pack).
+const _bvFirst = (re) => {
+  const v = re[0];
+  const t = Array.isArray(re?._ty) ? re._ty[0] : undefined;
+  if (t !== undefined && v !== null && typeof v === 'object' && v._ty === undefined && Object.isExtensible(v)) Object.defineProperty(v, '_ty', { value: t, enumerable: false });
+  return v;
+};
 const _bvAsKind = (v) => {
   if (v === null || v === undefined) return 'null';
   if (typeof v === 'bigint') return 'Integer';
@@ -564,6 +584,8 @@ const _bvAsKind = (v) => {
   if (typeof v === 'boolean') return 'Boolean';
   if (v instanceof BvDecimal) return 'Decimal';
   if (typeof v.__type === 'string') return v.__type;
+  // A Tuple's entries keep its shape beside them (BvObject.wire, _bvFirst): a Tuple, not a List.
+  if (Array.isArray(v) && v._ty !== undefined) return 'Tuple';
   if (Array.isArray(v) || ('head' in v && 'tail' in v)) return 'List';
   return 'Tuple';
 };
@@ -608,7 +630,12 @@ const _bvTyOf = (v, m) => {
     || (k === 'null' && pick('List'))
     || (k === 'List' && Array.isArray(v) && v.length > 0 && types.length === 1 && types[0][0].startsWith(':') && types[0])
     || pick('*');
-  if (hit) return hit[1];
+  // A Tuple is tagged with its shape, never a name (notes/tuple-2026-12-06.md).
+  // Only a Tuple's own value has one: a plain object, or entries keeping their shape.
+  const tupleValue = k === 'Tuple' && typeof BvObject !== 'undefined' && v !== null && typeof v === 'object'
+    && ((Array.isArray(v) && v._ty !== undefined) || Object.getPrototypeOf(v) === Object.prototype);
+  const shape = () => BvObject.shapeTy(BvObject.pack(v));
+  if (hit) return hit[1] === 'Tuple' && tupleValue ? shape() : hit[1];
   if (k === 'List') {
     const el = m.filter(e => e[0] !== 'List');
     if (Array.isArray(v)) return v.map(x => _bvTyOf(x, el));
@@ -617,7 +644,7 @@ const _bvTyOf = (v, m) => {
     return a;
   }
   if (typeof v?.__type === 'string') return v.__type;
-  return k;
+  return tupleValue ? shape() : k;
 };
 const _bvAsFields = (v, d) => {
   // A positional field's key is its index; positional values fill only those.
@@ -896,6 +923,21 @@ const BvObject = {
     if (pos.length > 0 && hasNamed) return [...pos, named];
     if (pos.length > 0) return pos;
     return hasNamed ? named : undefined;
+  },
+  // A Tuple as one value on the wire: its entries, a copy, its shape kept beside them (not
+  // enumerable, so never sent) for the slot's tag and for unpacking it again in process.
+  wire(s) {
+    const w = BvObject.splat(s);
+    if (typeof w !== 'object' || w === null) return w;
+    const copy = Array.isArray(w) ? [...w] : { ...w };
+    Object.defineProperty(copy, '_ty', { value: BvObject.splatTy(s), enumerable: false });
+    return copy;
+  },
+  // A Tuple's tag as one value, its shape: its entries' tags, always a list, the named ones' a
+  // map last (so it is never taken for an arg list's named tags).
+  shapeTy(s) {
+    const t = BvObject.splatTy(s);
+    return t === undefined ? [] : Array.isArray(t) ? t : [t];
   },
   // A Tuple as an op's arg list: always a list, named fields trailing.
   args(s) {

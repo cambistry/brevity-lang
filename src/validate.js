@@ -1,3 +1,4 @@
+import { bindTupleSlots } from './tuple_slots.js';
 import { typeParamsFromDefaults } from './param_defaults.js';
 // Shared semantic validation pass — runs between parse() and codegen.
 // Every target (JS, Erlang, Rust) gets the same checks.
@@ -760,6 +761,7 @@ function validateProgram(ast, options = {}) {
   run.classEncByName = new Map();
   lowerBareCalls(ast);
   spreadObjectReturns(ast);
+  bindTupleSlots(ast);
   lowerFunctionAs(ast);
   checkParamSubscribes(ast);
 
@@ -5238,7 +5240,9 @@ function spreadObjectReturns(ast) {
     locals.add(name);
     return [{ type: 'TypedAssign', name, typeNameEnc: 'Tuple', value: expr }, { spread: true, name, localObject: true }];
   };
-  const walk = (node, types, retType) => {
+  // \`top\`: a function's own body, whose last expression is its reply (an \`if\` branch's is the
+  // branch's value).
+  const walk = (node, types, retType, top = false) => {
     if (!node || typeof node !== 'object') return;
     if (Array.isArray(node)) {
       for (let i = 0; i < node.length; i++) {
@@ -5249,7 +5253,7 @@ function spreadObjectReturns(ast) {
           s.fields = [field];
           node.splice(i, 0, bind);
           i++;
-        } else if (s?.type === 'ImplicitReturn' && isBuilt(s.expr)) {
+        } else if (top && s?.type === 'ImplicitReturn' && isBuilt(s.expr)) {
           const [bind, field] = viaLocal(s.expr);
           node.splice(i, 1, bind, { type: retType, fields: [field] });
           i++;
@@ -5261,7 +5265,7 @@ function spreadObjectReturns(ast) {
     if (Array.isArray(node.params) && Array.isArray(node.body)) {
       const inner = new Map(types);
       for (const p of node.params) if (p?.name) { inner.set(p.key || p.name, p.typeEnc); locals.delete(p.name); }
-      walk(node.body, inner, node.type === 'Function' ? 'Return' : 'Reply');
+      walk(node.body, inner, node.type === 'Function' ? 'Return' : 'Reply', true);
       return;
     }
     if (node.type === 'TypedAssign' && node.name) { types.set(node.name, node.typeNameEnc); locals.add(node.name); }

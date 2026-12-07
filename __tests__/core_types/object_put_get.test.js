@@ -77,7 +77,7 @@ describe('Tuple.put and Tuple.get', () => {
       { input: { id: '3', op: [['c'], 'read'], ty: [['Text']], from: 'c' } },
       { output: { id: '3', re: ['y'], ty: ['Text'], to: 'c' } },
       { input: { id: '4', test: { get: '~obj' }, from: 't' } },
-      { output: { id: '4', re: [{ b: 'x', c: 'y', key: 'val' }], ty: ['Tuple'], to: 't' } },
+      { output: { id: '4', re: [{ b: 'x', c: 'y', key: 'val' }], ty: [[{ b: 'Text', c: 'Text', key: 'Text' }]], to: 't' } },
     );
   });
 

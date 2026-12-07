@@ -170,9 +170,9 @@ describe('test.get — a cell reads as a reply of it', () => {
   it('a Tuple', async () => {
     await expectBehavior(script,
       { input: { id: '1', test: { get: '~o' }, from: 't' } },
-      { output: { id: '1', re: [[1, { k: 2 }]], ty: ['Tuple'], to: 't' } },
+      { output: { id: '1', re: [[1, { k: 2 }]], ty: [['Integer', { k: 'Integer' }]], to: 't' } },
       { input: { id: '2', op: 'readO', from: 't' } },
-      { output: { id: '2', re: [[1, { k: 2 }]], ty: ['Tuple'], to: 't' } },
+      { output: { id: '2', re: [[1, { k: 2 }]], ty: [['Integer', { k: 'Integer' }]], to: 't' } },
     );
   });
 });

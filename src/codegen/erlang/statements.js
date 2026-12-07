@@ -1537,9 +1537,12 @@ function genReplyFieldVal(ctx, f, typeEnv, sCtx) {
   const slotType = f.typeEnc
     ?? (f.name ? typeEnv?.get(f.name) : undefined)
     ?? (f.expr ? inferType(f.expr, typeEnv) : undefined);
+  // A Tuple goes in its wire form; in a union or \`Anything\` slot, when its value is one.
   const wireWrap = (raw) => {
     if (slotType === 'Tuple') return `bv_object_wire(${raw})`;
-    return erlTypeWireWrap(ctx, raw, slotType) || raw;
+    const typed = erlTypeWireWrap(ctx, raw, slotType);
+    if (isDynamicTy(slotType)) return `bv_object_wire(${typed || raw})`;
+    return typed || raw;
   };
   // A returned local cell carries a read of the cell: its name isn't a variable.
   if (f.name && f.expr?.type !== 'RefRead') {
@@ -1567,7 +1570,9 @@ function genReplyFieldVal(ctx, f, typeEnv, sCtx) {
 function genReplyNamedMap(ctx, named, typeEnv, sCtx) {
   const wireWrap = (raw, slotType) => {
     if (slotType === 'Tuple') return `bv_object_wire(${raw})`;
-    return erlTypeWireWrap(ctx, raw, slotType) || raw;
+    const typed = erlTypeWireWrap(ctx, raw, slotType);
+    if (isDynamicTy(slotType)) return `bv_object_wire(${typed || raw})`;
+    return typed || raw;
   };
   const entries = named.map(f => {
     if ('sigil' in f) {
@@ -1624,6 +1629,8 @@ function genTyBody(ctx, fields, typeEnv, sCtx, reply = null) {
   // its name, or, for an expression, from the reply when it's given.
   const mixed = pos.length > 0 && named.length > 0;
   const slotTag = (t, varName, inReply) => {
+    // A Tuple, by its shape, read from its value by name (src/tuple_slots.js names one built in place).
+    if (t === 'Tuple' && varName) return `bv_object_ty_(${readValue(varName)})`;
     if (!isDynamicTy(t)) return erlJson(erlTypeTag(ctx, t));
     if (!varName) return reply && inReply ? erlTyOf(ctx, t, inReply) : null;
     return erlTyOf(ctx, t, readValue(varName));

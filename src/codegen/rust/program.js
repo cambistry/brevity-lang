@@ -720,8 +720,9 @@ ${sourceArms}
             const pt = positional[0].typeEnc ?? inferLiteralType(positional[0].expr);
             stateInitLines.push(`    actor.state.insert("${stateKey(s.name)}".to_string(), json!([${toJsonValue(val, pt)}]));`);
           } else {
+            // Held with its tags beside it, so it's read back as the Tuple it is (bv_cell_object).
             const val = genRustExpr(s.value, initTypeEnv);
-            stateInitLines.push(`    actor.state.insert("${stateKey(s.name)}".to_string(), { let _s = ${val}; _s.splat() });`);
+            stateInitLines.push(`    { let _s = ${val}; bv_cell_put_object(&mut actor.state, "${stateKey(s.name)}", _s); }`);
           }
         } else if (s.value?.type === 'FunctionCallExpr' && G.ctx.actorInfo.has(s.value.callee?.name)) {
           // Local child actor construction — a fresh instance; the cell holds its ref
@@ -3906,8 +3907,9 @@ fn main() {
         let stdout = io::stdout();
         let mut out = stdout.lock();
         for msg in rx {
-            // A hole of live text's parts leaves as its address.
-            let msg = Actor::bv_live_holes(msg);
+            // A hole of live text's parts leaves as its address; a Tuple held as a Value, as its
+            // entries (bv_untuple).
+            let msg = bv_untuple(Actor::bv_live_holes(msg));
             serde_json::to_writer(&mut out, &msg).unwrap();
             out.write_all(b"\\n").unwrap();
             out.flush().unwrap();

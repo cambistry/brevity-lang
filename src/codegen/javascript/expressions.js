@@ -133,8 +133,9 @@ function genOwnCallReply(ctx, expr) {
 // A call's one value. An own call whose reply is known to be one positional value
 // (\`replyShape\`, src/call_types.js) is read from its reply as it comes; any other is unpacked
 // from the Tuple its reply is.
-export function jsOne(ctx, expr, name) {
-  if (isOwnCall(ctx, expr) && expr.replyShape?.pos === 1 && expr.replyShape.named.length === 0) return `(${genOwnCallReply(ctx, expr)})[0]`;
+// \`tuple\`: the value is a Tuple, which keeps its shape beside it (_bvFirst).
+export function jsOne(ctx, expr, name, tuple = false) {
+  if (isOwnCall(ctx, expr) && expr.replyShape?.pos === 1 && expr.replyShape.named.length === 0) return tuple ? `_bvFirst(${genOwnCallReply(ctx, expr)})` : `(${genOwnCallReply(ctx, expr)})[0]`;
   return `BvObject.one(${genExpr(ctx, expr)}, ${JSON.stringify(name)})`;
 }
 // A call genExpr sends to the actor itself: a function of its own, by name.
@@ -1568,10 +1569,16 @@ export function wireValue(ctx, expr, t) {
   // Slice 12: typed reply slot — strip the runtime tag and reshape to wire
   // form (positional list when all fields are required, named map when any
   // optional). The ty tag tells the receiver how to read.
-  if (wireTypes(t, ctx.typeDecls).length > 0) return `_bv_to_wire(${expr})`;
-  if (t === 'Tuple') return `((v) => (v !== null && typeof v === 'object' && Array.isArray(v.positional) ? BvObject.splat(v) : v))(${expr})`;
+  // A Tuple as its entries, its shape kept beside them (BvObject.wire); in a slot of a union or
+  // \`Anything\`, when its value turns out to be one.
+  const tuple = (rest) => `((v) => (v !== null && typeof v === 'object' && Array.isArray(v.positional) && 'named' in v ? BvObject.wire(v) : ${rest('v')}))(${expr})`;
+  if (wireTypes(t, ctx.typeDecls).length > 0) return isDynamicTy(t) ? tuple(v => `_bv_to_wire(${v})`) : `_bv_to_wire(${expr})`;
+  if (t === 'Tuple' || isDynamicTy(t)) return tuple(v => v);
   return expr;
 }
+
+// A reply slot's type: as declared or inferred, or a Tuple's for a Tuple built in place.
+const replySlotType = (t, expr) => (t !== undefined ? t : expr?.type === 'ObjectConstructor' ? 'Tuple' : undefined);
 
 export function genReplyField(ctx, field, typeEnv) {
   const wrapForReply = (expr, t) => wireValue(ctx, expr, t);
@@ -1583,9 +1590,9 @@ export function genReplyField(ctx, field, typeEnv) {
     return `${name}: ${val}`;
   }
   const valueCode = genValue(ctx, field.value, field.key);
-  const t = field.typeEnc
+  const t = replySlotType(field.typeEnc
     ?? (typeEnv && field.value?.type === 'Identifier' ? typeEnv.get(field.value.name) : undefined)
-    ?? inferType(field.value, typeEnv);
+    ?? inferType(field.value, typeEnv), field.value);
   const finalCode = wrapForReply(valueCode, t);
   return `${field.key}: ${finalCode}`;
 }
@@ -1684,7 +1691,7 @@ export function genDefaultValue(node) {
 // enclosing typeEnv), an explicit `expr`, and a literal.
 export function argTypeOf(ctx, a) {
   if (a.typeNameEnc !== undefined) return a.typeNameEnc;
-  if (a.expr) return inferType(a.expr, ctx.currentTypeEnv) ?? inferLiteralType(a.expr);
+  if (a.expr) return replySlotType(inferType(a.expr, ctx.currentTypeEnv) ?? inferLiteralType(a.expr), a.expr);
   return ctx.currentTypeEnv?.get(a.name);
 }
 
@@ -1700,8 +1707,8 @@ export function argWireVal(ctx, a) {
   const base = a.expr ? genExpr(ctx, a.expr) : (ctx.stateVarNames?.has(a.name) ? `this.#${stateKey(a.name)}` : ssaResolve(ctx, a.name));
   const t = argTypeOf(ctx, a);
   if (isListEnc(t) && wireTypes(listElementEnc(t), ctx.typeDecls).length > 0) return wireList(ctx, base, t);
-  // A Tuple as its entries (notes/object-model-2026-12-02.md).
-  if (t === 'Tuple') return wireValue(ctx, base, t);
+  // A Tuple as its entries (notes/object-model-2026-12-02.md); a call's, its one value.
+  if (t === 'Tuple') return wireValue(ctx, a.expr && CALL_LIKE.has(a.expr.type) ? jsOne(ctx, a.expr, '_', true) : base, t);
   return wireTypes(t, ctx.typeDecls).length > 0 ? `_bv_to_wire(${base})` : base;
 }
 
@@ -1714,7 +1721,7 @@ function argTag(ctx, a) {
     ? (a.expr.type === 'Identifier' ? genExpr(ctx, a.expr) : null)
     : (ctx.stateVarNames?.has(a.name) ? `this.#${stateKey(a.name)}` : a.name);
   // A Tuple is tagged with its shape, its entries' tags, as a reply's is (BvObject.splatTy).
-  if (argTypeOf(ctx, a) === 'Tuple' && read) return `(BvObject.splatTy(BvObject.pack(${read})) ?? [])`;
+  if (argTypeOf(ctx, a) === 'Tuple' && read) return `BvObject.shapeTy(BvObject.pack(${read}))`;
   return jsSlotTag(ctx, argTypeOf(ctx, a), read);
 }
 
@@ -1772,6 +1779,11 @@ export function genTyBody(ctx, fields, typeEnv, reply = null) {
   // its name, or, for an expression, from the reply when it's given.
   const mixed = pos.length > 0 && named.length > 0;
   const slotTag = (t, varName, inReply) => {
+    // A Tuple, by its shape: read by its name, or from the reply, which keeps it (BvObject.wire).
+    if (t === 'Tuple' && (varName || (reply && inReply))) {
+      const read = varName ? (ctx.stateVarNames.has(varName) ? `this.#${stateKey(varName)}` : ssaResolve(ctx, varName)) : inReply;
+      return `BvObject.shapeTy(BvObject.pack(${read}))`;
+    }
     if (!isDynamicTy(t)) return JSON.stringify(typeTag(ctx, t));
     if (!varName) return reply && inReply ? jsTyOf(ctx, t, inReply) : null;
     const read = ctx.stateVarNames.has(varName) ? `this.#${stateKey(varName)}` : ssaResolve(ctx, varName);
@@ -1783,7 +1795,7 @@ export function genTyBody(ctx, fields, typeEnv, reply = null) {
     if (f.expr?.type === 'SelfValue') { posTypes.push(JSON.stringify(selfSlotTag(ctx.currentActor))); continue; }
     // A function value's tag, worked out by the front end (src/validate.js lowerFnRefReplies).
     if (f.wireTag !== undefined) { posTypes.push(JSON.stringify(f.wireTag)); continue; }
-    const t = f.typeEnc ?? (f.name ? typeEnv.get(f.name) : undefined) ?? inferType(f.expr, typeEnv);
+    const t = replySlotType(f.typeEnc ?? (f.name ? typeEnv.get(f.name) : undefined) ?? inferType(f.expr, typeEnv), f.expr);
     if (t === undefined) return null;
     // A function is tagged with its signature (typeTag), or `Function` when it has none.
     if (isFunctionType(t)) { posTypes.push(JSON.stringify(t === 'Function' ? 'Function' : typeTag(ctx, t))); continue; }
@@ -1800,7 +1812,7 @@ export function genTyBody(ctx, fields, typeEnv, reply = null) {
       key = f.sigil; t = f.typeEnc ?? typeEnv.get(f.sigil); varName = f.sigil;
     } else if (f.key !== undefined) {
       key = f.key;
-      t = f.typeEnc ?? ((f.value?.type === 'Identifier' || f.value?.type === 'RefRead') ? typeEnv.get(f.value.name) : undefined) ?? inferType(f.value, typeEnv);
+      t = replySlotType(f.typeEnc ?? ((f.value?.type === 'Identifier' || f.value?.type === 'RefRead') ? typeEnv.get(f.value.name) : undefined) ?? inferType(f.value, typeEnv), f.value);
       varName = (f.value?.type === 'Identifier' || f.value?.type === 'RefRead') ? f.value.name : null;
     }
     if (t === undefined) return null;
@@ -1829,6 +1841,8 @@ export function jsTyOf(ctx, t, read) {
 const slotText = (ctx, t) => (hasGeneric(t) ? typeTag(ctx, t) : typeText(t, ctx.depAliases));
 
 export function jsSlotTag(ctx, t, read) {
+  // A Tuple is tagged with its shape, its entries' tags, never a name (notes/tuple-2026-12-06.md).
+  if (t === 'Tuple' && read) return `BvObject.shapeTy(BvObject.pack(${read}))`;
   if (!isDynamicTy(t)) return JSON.stringify(typeTag(ctx, t));
   return read ? jsTyOf(ctx, t, read) : 'null';
 }
@@ -1864,15 +1878,15 @@ export function genReBody(ctx, fields, typeEnv) {
     const name = f.name || (f.expr?.type === 'Identifier' ? f.expr.name : null);
     // A send to an actor (`return b.get()`) replies with what it answers.
     if (f.expr && isSendCode(raw)) raw = awaitSendValue(raw, name ?? 'value');
-    const t = f.typeEnc ?? (typeEnv && name ? typeEnv.get(name) : undefined) ?? inferType(f.expr, typeEnv);
+    const t = replySlotType(f.typeEnc ?? (typeEnv && name ? typeEnv.get(name) : undefined) ?? inferType(f.expr, typeEnv), f.expr);
     // A call's reply is its one value. A call to ourself hands it back read into its type,
     // so a value of a type is put in its wire form again (a wire form passes through).
     if (f.expr && CALL_LIKE.has(f.expr.type) && t !== 'Decimal') {
-      const one = jsOne(ctx, f.expr, name ?? 'value');
+      const one = jsOne(ctx, f.expr, name ?? 'value', t === 'Tuple');
       return isType(t) ? `_bv_to_wire(${one})` : one;
     }
     if (isList(t)) return wireList(ctx, raw, t);
-    if (t === 'Tuple') return `BvObject.splat(BvObject.pack(${raw}))`;
+    if (t === 'Tuple') return `BvObject.wire(BvObject.pack(${raw}))`;
     if (t === 'Decimal') {
       const base = f.expr && CALL_LIKE.has(f.expr.type) ? jsOne(ctx, f.expr, name ?? 'value') : raw;
       return `(${base} instanceof BvDecimal ? ${base}.toNumber() : ${base})`;

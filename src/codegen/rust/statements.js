@@ -966,6 +966,11 @@ function handleTypedAssign_Generic(s, typeEnv, fnDefs, I, lines) {
   } else if ((s.typeNameEnc === 'Text' || s.typeNameEnc === 'Blob') && s.value.type === 'StringLiteral') val += '.to_string()';
   // A bind from another name copies its value: the name may be read again.
   else if (s.value.type === 'Identifier' && /^[a-z_]\w*$/i.test(val)) val += '.clone()';
+  // A Tuple held in an \`Anything\` or union slot keeps its layout beside it (bv_tuple_value).
+  if (rustType(s.typeNameEnc) === 'Value' && isDynamicTy(s.typeNameEnc) && inferType(s.value, typeEnv) === 'Tuple') {
+    lines.push(`${I}let ${mintRustSsa(s.name)}: Value = bv_tuple_value(&(${val}).bv_object());`);
+    return;
+  }
   if (!isIterExpr2 && isUnion(s.typeNameEnc) && s.value.type !== 'NullLiteral' && s.value.type !== 'IfExpr') val = `bv_val(${val})`;
   lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${val};`);
 }
@@ -1054,6 +1059,18 @@ function expectType(expr, typeName) {
 }
 
 function genRustTypedAssignBody(s, typeEnv, fnDefs, sCtx, I, lines, i, body, mutableVars, fns, _functionAnalysis) {
+  // An \`if\` giving a Tuple into an \`Anything\` or union slot: each branch's Tuple keeps its layout.
+  if (rustType(s.typeNameEnc) === 'Value' && isDynamicTy(s.typeNameEnc) && s.value.type === 'IfExpr') {
+    for (let b = s.value; b; b = b.else?.type === 'IfExpr' ? b.else : null) {
+      for (const br of b.else?.type === 'IfExpr' ? [b.then] : [b.then, b.else]) {
+        // Its value: its expression, or its body's last line.
+        const last = br?.body?.[br.body.length - 1];
+        const holder = br?.expr ? br : last?.type === 'ImplicitReturn' ? last : null;
+        const e = holder?.expr;
+        if (e && e.type !== 'TupleAsValue' && (e.type === 'ObjectConstructor' || inferType(e, typeEnv) === 'Tuple')) holder.expr = { type: 'TupleAsValue', expr: e };
+      }
+    }
+  }
       // Branch 1: dep constructor (tiny, keep inline)
       if (s.typeNameEnc !== undefined && s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && G.ctx.dependencyNames.has(s.value.callee.name) && !G.ctx.destructuredMembers?.has(s.value.callee.name)) {
         genRustDepConstructorAsAssign(s, typeEnv, I, lines);
@@ -3447,6 +3464,12 @@ function genRustTyBody(fields, typeEnv, refNames, reply = null) {
   // its name, or, for an expression, from the reply when it's given.
   const mixed = pos.length > 0 && named.length > 0;
   const slotTag = (t, varName, inReply) => {
+    // A Tuple, by its shape: a cell read back with its tags, a local as the Tuple it holds
+    // (src/tuple_slots.js names one built in place).
+    if (t === 'Tuple' && varName) {
+      return G.ctx.stateVarNames.has(varName) ? `bv_cell_object(&self.state, "${stateKey(varName)}").ty()`
+        : `(${rustSsaResolve(varName)}).bv_object().ty()`;
+    }
     if (!isDynamicTy(t)) return JSON.stringify(rustTypeTag(t));
     if (!varName) return reply && inReply ? rustTyOf(t, inReply) : null;
     return rustTyOf(t, readValue(varName));
