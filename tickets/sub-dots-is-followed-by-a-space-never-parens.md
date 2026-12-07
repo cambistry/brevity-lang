@@ -1,6 +1,6 @@
 ---
 created: 2026-12-06
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/sub-dots-is-followed-by-a-space-never-parens
+commit: https://github.com/cambistry/brevity-lang/commit/5996454582f16bc5b5dc7ca826016db0eec6133d
 ---
 # Fix: `sub...` is followed by a space, never parens
 
