@@ -77,3 +77,11 @@ Still open:
 - Once settled: update `type-patterns-2026-12-06.md` (its open question),
   `type-namespaces-settled-2026-11-27.md` ("functions only") and `type-namespaces-2026-11-25.md`
   ("no `@`").
+
+## Decision (the user, 2026-12-07)
+
+A type's block is a singleton, with a real address: `@` public, bare protected, `#` private,
+`self` the type, a lone type pattern param without parens. Written up in
+`notes/a-type-s-block-is-a-singleton-2026-12-07.md` (state stays open there). Tickets:
+`a-type-s-block-is-a-singleton`, `self-in-a-type-s-block-is-the-type`,
+`a-lone-type-pattern-param-takes-no-parens`, `an-entry-key-takes-any-structure`.

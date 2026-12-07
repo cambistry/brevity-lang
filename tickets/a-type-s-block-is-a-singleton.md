@@ -1,0 +1,26 @@
+---
+created: 2026-12-07
+---
+# A type's block is a singleton: `@` members, protected helpers, constants
+
+Design: `notes/a-type-s-block-is-a-singleton-2026-12-07.md`.
+
+A type's block follows an actor's rules for its members:
+
+- `@name` is public (`T.name` from outside); a bare `name` is protected (the block and what's in
+  it); `#name` is private. `T.name` reaching a member without `@` is a compile error.
+- Inside the block, siblings are called by their bare names (`body(d)`); `T.body(d)` still works.
+- Views: `@body` / `set @body`. Entries: `@[k K] = …` / `set @[k K] = …`; a bare `[` in a type's
+  block is a destructure.
+- Constants: `@limit = 10`, `limit = 10`, and destructures, `@a, @b = …`, `[a, b] = …`. Cells
+  (`*T`) and `!` and `.` functions stay compile errors (state is open in the note).
+- Core namespaces (`Text`, `List`) are unchanged.
+
+Migrate every type block: tests (about 79 blocks in 21 files), the board's `Lines` and
+`TicketFile` (`kanban/bv/model/lists.bv`, `tickets.bv`), opre, `LANGUAGE_*.md` and the
+`__tests__/**/index.md` docs. The errors in `src/type_namespaces.js` ("holds functions only")
+follow. js, erlang and rust.
+
+Tests: public, protected and private members (reached from inside, refused from outside), a
+constant of each kind, a sibling by its bare name, an entry and a view with `@`, a bare `[`
+destructure in a type's block, and a cell or writer refused.
