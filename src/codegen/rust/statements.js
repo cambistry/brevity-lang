@@ -431,7 +431,7 @@ function handleTypedAssign_ObjectConstructor(s, typeEnv, I, lines) {
 }
 
 // Branch 12: FunctionCallExpr (tracked fn inlining)
-function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines) {
+export function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines) {
   const calleeName = s.value.callee?.name;
   const tracked = calleeName ? fnDefs.get(calleeName) : null;
   if (tracked && tracked.recursive) {

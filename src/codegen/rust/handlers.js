@@ -34,6 +34,7 @@ import {
 } from './expressions.js';
 import {
   genRustLocals, genRustReBody, genRustTyBody, genRustBlockBind, blockBindRun, genRustWhileStatementLine, genRustWhileStatement,
+  handleTypedAssign_FunctionCallExpr,
 } from './statements.js';
 import { capturedRefs } from '../ref_captures.js';
 
@@ -76,6 +77,37 @@ function outersExpr(actor) {
 }
 
 const classParamsOf = (params = []) => params.filter(p => G.ctx.actorInfo?.has(classNameOf(p.typeEnc))).map(p => [p.name, classNameOf(p.typeEnc)]);
+
+// A call of a local function with params, in a reply: inlined into a bind of its type, as a
+// typed bind of the call is (handleTypedAssign_FunctionCallExpr), and the reply reads that.
+// Whether it was.
+let inlineSeq = 0;
+function inlineLocalCall(expr, expectedType, typeEnv, functionAnalysis, lines) {
+  // Else its type is the function's: declared, or its last value's, its params typed.
+  const fnNode = functionAnalysis.fnDefs.get(expr.callee.name)?.node;
+  const last = fnNode?.expr ?? (fnNode?.body || []).find(s => s.type === 'ImplicitReturn')?.expr;
+  const own = () => declaredReturn(fnNode) ?? (last ? inferType(last, new Map([...typeEnv, ...(fnNode.params || []).map(p => [p.name, p.typeEnc])])) : undefined);
+  const t = expectedType ?? inferType(expr, typeEnv) ?? own();
+  if (t === undefined || t === null) return false;
+  const tmp = `_lfcall_${inlineSeq++}`;
+  handleTypedAssign_FunctionCallExpr({ type: 'TypedAssign', name: tmp, typeNameEnc: t, value: expr }, typeEnv, functionAnalysis.fnDefs, '                ', lines);
+  markPrecomputed(expr, rustSsaResolve(tmp));
+  return true;
+}
+// Each such call in a handler's value (\`f(n) + 1\`), inlined before the value is generated.
+function inlineLocalCalls(expr, typeEnv, functionAnalysis, lines) {
+  if (!expr || typeof expr !== 'object' || expr.type === 'Function') return;
+  if (expr.type === 'FunctionCallExpr' && expr.callee?.type === 'Identifier' && !expr._precomputed) {
+    const local = functionAnalysis.fnDefs.get(expr.callee.name);
+    if (local?.node.params?.length && !local.recursive && !G.ctx.actorFnNames.has(expr.callee.name)) {
+      (expr.args || []).forEach(a => inlineLocalCalls(a, typeEnv, functionAnalysis, lines));
+      inlineLocalCall(expr, undefined, typeEnv, functionAnalysis, lines);
+      return;
+    }
+  }
+  for (const k of ['left', 'right', 'expr', 'operand']) if (expr[k]) inlineLocalCalls(expr[k], typeEnv, functionAnalysis, lines);
+  (expr.args || []).forEach(a => inlineLocalCalls(a?.expr ?? a, typeEnv, functionAnalysis, lines));
+}
 
 function genRustPublicFn(...args) {
   return withPrecomputeScope(() => genRustPublicFnCode(...args));
@@ -299,6 +331,7 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
             }
             return;
           }
+          if (localFn && !G.ctx.actorFnNames.has(calleeName) && inlineLocalCall(expr, expectedType, typeEnv, functionAnalysis, lines)) return;
           // Actor-level function call — pre-compute to avoid block in json!
           if (G.ctx.actorFnNames.has(calleeName)) {
             const tmpVar = `_pvfn_${precomputeIdx++}`;
@@ -349,6 +382,7 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
     }
   } else if (implicitReturn && guards.length === 0) {
     {
+      inlineLocalCalls(implicitReturn.expr, typeEnv, functionAnalysis, lines);
       const raw = genRustExpr(implicitReturn.expr, typeEnv);
       // A function's value that is a call (src/call_types.js) is its reply's Value, tagged
       // as the call's type.
@@ -919,6 +953,7 @@ function genRustChildPublicFnCode(fn, eCtx, classTypes = new Map(), isPublic = f
       lines.push(`                if from == "__parent" { re = re.map(|_r| bv_unwire_reply(&_r, &${childTy})); }`);
     }
   } else if (implicitReturn && !childGuards.includes(implicitReturn)) {
+    inlineLocalCalls(implicitReturn.expr, typeEnv, functionAnalysis, lines);
     const raw = genRustExpr(implicitReturn.expr, typeEnv, eCtx);
     // A function's value that is a call (src/call_types.js) is its reply's Value.
     const tagType = inferType(implicitReturn.expr, typeEnv);
