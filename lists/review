@@ -2,7 +2,6 @@ a-destructure-at-file-level-binds-cells
 test-destructuring-a-type-value-by-spread-positional-named-and-mixed
 blocked-is-a-toggle-rather-than-a-status-column
 a-live-string-made-by-a-function-keeps-its-own-snapshot
-an-object-reply-s-named-values-read-as-positionals-on-erlang-and-rust
 an-object-cell-or-param-destructures-on-erlang-and-rust
 a-sub-handler-takes-a-remote-s-typed-value-on-erlang-and-rust
 land-takes-a-stale-local-worktree-over-origin-s-branch
