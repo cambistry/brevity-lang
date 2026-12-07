@@ -1,6 +1,6 @@
 ---
 created: 2026-12-06
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-bind-evaluates-to-its-left-hand-side
+commit: https://github.com/cambistry/brevity-lang/commit/b18d50f724b9c538db4a4407325126695aa36083
 ---
 # A bind evaluates to its left-hand side
 
@@ -88,3 +88,5 @@ the tests that changed only for it (the writer replies in `__tests__/` and `kanb
 go back to `#<:>`, `ty: ['*']`); `notes/what-a-bind-evaluates-to-2026-12-06.md` says so, its
 "A writer too" and writer defaults dropped. Recheck `what-a-write-to-a-part-or-another-actor-evaluates-to`:
 its questions stand for `<-` as an expression, not for writer replies.
+
+Answered by b18d50f7 (a-bind-evaluates-to-its-left-hand-side).
