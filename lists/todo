@@ -1,3 +1,4 @@
+parallel-assignment-declares-public-cells
 a-bind-of-a-value-nothing-types-is-a-compile-error
 there-should-be-no-tuple-type-in-brevity-it-is-a-language
 c-n-is-a-value-expression-waits
