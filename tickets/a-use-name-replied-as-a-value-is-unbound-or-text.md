@@ -1,5 +1,6 @@
 ---
 created: 2026-12-06
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-use-name-replied-as-a-value-is-unbound-or-text
 ---
 # A `use` name replied as a value is unbound, or goes out as Text
 
