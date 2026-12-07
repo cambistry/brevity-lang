@@ -27,6 +27,9 @@ Want, settled before building:
   catch-up.
 - The opre gaps the notes list: addresses leaving a host as file paths, no inbound routing past
   the root, no link between hosts.
-- Whether this becomes the `Peer[T]` library (`design-a-shared-type-namespace-across-peers`).
+
+This phase (the user, 2026-12-07): pure Brevity and core types, compound data as tuples, no
+library. Find the mechanical gaps and fill them at the language level first. Packaging (a
+`Peer[T]`, `design-a-shared-type-namespace-across-peers`) comes after.
 
 First modelled by `model-client-hub-sync-in-a-test-suite`.

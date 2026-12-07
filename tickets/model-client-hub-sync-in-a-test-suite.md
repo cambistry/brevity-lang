@@ -12,6 +12,11 @@ Nothing tests it, and conflicts are settled by the highest stamp.
 Want: a test suite that models one client and one hub, each able to change the state, as simply
 and transparently as possible, with the hub deciding every conflict.
 
+**This phase (the user, 2026-12-07): pure Brevity and core types, no library.** Compound data
+travels as tuples. The aim is to find the mechanical gaps, and then fill them so the language
+says it reliably and readably, before anything is wrapped up as a package (no `Peer[T]`). Record
+each gap met, with its workaround, in the ticket as it's found.
+
 ## Decisions
 
 - **The hub sequences.** It numbers each key's versions. A client's edit names the version it was
@@ -22,7 +27,9 @@ and transparently as possible, with the hub deciding every conflict.
   subscribe to an address handed to it, an open gap (`notes/board-sync-in-brevity-2026-12-07.md`).
 - **A conflict is made by taking the client offline:** a flag on the client gates its link both
   ways. Offline, both sides edit; back online, the test checks who won.
-- **Plain key/value state:** entries of key, value and version.
+- **Plain key/value state:** entries of key, value and version, each a tuple
+  (`(key: Text, value: Text, version: Integer)`), not a declared `type`. A tuple is never tagged
+  (its `ty` documents its content), so it is pure shape on the wire.
 
 ## A shape to start from
 

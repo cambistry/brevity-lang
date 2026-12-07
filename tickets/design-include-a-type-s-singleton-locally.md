@@ -3,6 +3,9 @@ created: 2026-12-07
 ---
 # Design: `include` should copy a type's singleton into the actor that uses it
 
+Not part of the current peer-sync phase, which uses core types and tuples only. It stands on its
+own: any actor using another file's type.
+
 Note: `notes/a-type-across-nodes-2026-12-07.md`, "A local copy of a type's singleton". Prior art:
 `notes/actorization-bundling-2026-05-15.md` ("bundle location follows actor location", and its
 selective `*List(...) with { sort, filter }`).
