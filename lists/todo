@@ -1,4 +1,5 @@
 a-bare-lambda-mid-body-is-accepted-and-dropped
+c-n-is-a-value-expression-waits
 should-be-a-way-to-assign-a-ticket-to-another-workstation
 consolidate-test-fixtures-to-one-or-two-per-file
 a-new-ticket-should-insert-above-the-currently-selected
