@@ -20,6 +20,10 @@ actor. It answers `type-patterns-2026-12-06.md`'s open "a word for a type's own 
 that note's Open list. js, erlang and rust; tests for each of the three uses, nested in an actor
 too, and the board's `TicketFile` using it.
 
+Its lone form, `@body = self(t) -> { … }` with no parens, is this ticket's too: the parser
+takes a lone `Name(…) ->` as the param (`typePatternParamAhead`, from
+`a-lone-type-pattern-param-takes-no-parens`); `self` joins it here.
+
 ## Blocked
 
 Waits on `a-type-s-block-is-a-singleton` landing (in To Do, 2026-12-07). Nothing done yet: no

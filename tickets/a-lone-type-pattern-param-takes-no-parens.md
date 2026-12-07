@@ -19,3 +19,8 @@ call followed by `->` is never valid, so the parser takes `Name(…)` (and `self
 (`(d self(t))`), the parens stay. Check a trailing lambda after a call
 (`List.map(xs) T(a) -> …`): a call beside a pattern, which the parser must read as the call and
 its lambda. Tests on js, erlang and rust.
+
+## Decision (2026-12-07)
+
+`Name(…) ->` is done here. `self(t) -> …` goes with `self-in-a-type-s-block-is-the-type`, which
+makes `self` name the type in its block: until then `self` isn't a name `typePatternAt` reads.
