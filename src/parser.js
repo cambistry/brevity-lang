@@ -7927,19 +7927,30 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         }
         return { ...q, name: local(q.name) };
       });
+      // A source that names a cell (\`a, b = o\`, \`a, b = ...v\`) is read where it is, so the
+      // destructure is checked as a function's body is: a type's value only from its spread.
+      // Any other is held first; a spread of one holds the value, and is read back by spread.
+      const spread = stmt.source?.type === 'SpreadRead';
+      const inner = spread ? stmt.source.expr : stmt.source;
+      const named = inner?.type === 'Identifier';
+      const from = named ? stmt.source : spread ? { ...stmt.source, expr: AST.identifier(held) } : AST.identifier(held);
       const sets = [];
       for (const p of stmt.pattern.filter(p => p.name && !p.discard)) {
         const taker = `d${k}_${p.name}__body`;
-        functions.push(AST.functionDecl(taker, [{ name: 'v', positional: true, ...(stmt.type === 'DestructureAssign' && { type: 'Object' }) }], [
-          { ...stmt, pattern: pattern(), source: AST.identifier('v') },
+        functions.push(AST.functionDecl(taker, [], [
+          { ...stmt, pattern: pattern(), source: structuredClone(from) },
           AST.implicitReturn(AST.identifier(local(p.name)), p.type || null),
         ]));
         stateVarDecls.push({ name: p.name, typeName: p.type || 'Anything', ...(!p.type && { typeUnknown: true }), isRef: false });
-        sets.push(AST.stateAssign(p.name, AST.functionCallExpr(AST.identifier(taker), [AST.identifier(held)]), { isRef: false }));
+        sets.push(AST.stateAssign(p.name, AST.functionCallExpr(AST.identifier(taker), []), { isRef: false }));
       }
-      const heldType = stmt.type === 'DestructureAssign' ? 'Object' : null;
+      if (named) {
+        initBody.splice(initBody.indexOf(at), 1, ...sets);
+        return;
+      }
+      const heldType = stmt.type === 'DestructureAssign' && !spread ? 'Object' : null;
       stateVarDecls.push({ name: held, typeName: heldType || 'Anything', ...(!heldType && { typeUnknown: true }), isRef: false });
-      initBody.splice(initBody.indexOf(at), 1, AST.stateAssign(held, stmt.source, { isRef: false }), ...sets);
+      initBody.splice(initBody.indexOf(at), 1, AST.stateAssign(held, inner, { isRef: false }), ...sets);
     });
   }
 

@@ -2821,11 +2821,14 @@ function checkTypeDestructure(ast) {
   }
 
   for (const actor of (ast.actors || [])) {
+    // A cell's type, under a function's own names: \`a, b = cell\` is checked as a local is.
+    const cells = (actor.stateVarDecls || []).filter(c => c.typeNameEnc !== undefined).map(c => [c.name, c.typeNameEnc]);
+    const scope = (params, body) => new Map([...cells, ...buildTypeEnv(params, body, typesByName)]);
     for (const fn of (actor.functions || [])) {
-      walkBody(fn.body, buildTypeEnv(fn.params || [], fn.body || [], typesByName));
+      walkBody(fn.body, scope(fn.params || [], fn.body || []));
     }
-    walkBody(actor.constructorBody, buildTypeEnv([], actor.constructorBody || [], typesByName));
-    walkBody(actor.initBody, buildTypeEnv([], actor.initBody || [], typesByName));
+    walkBody(actor.constructorBody, scope([], actor.constructorBody || []));
+    walkBody(actor.initBody, scope([], actor.initBody || []));
   }
 }
 

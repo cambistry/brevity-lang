@@ -257,6 +257,105 @@ describe('type destructure — runtime', () => {
   });
 });
 
+// The same forms inside a type's own definition (its value, in an `as` function) and at file
+// level, where each name is a cell (notes/body-destructure-binds-cells-2026-12-05.md).
+describe('type destructure — inside its type, and at file level', () => {
+  const script = `
+    type Point(Integer, Integer, Integer) {
+      as Integer = (p) -> {
+        x, y, z = ...p
+        x + y + z
+      }
+    }
+    type Pair(a: Integer, b: Integer) {
+      as Integer = (p) -> {
+        :a, :b = ...p
+        a * b
+      }
+    }
+    type Mixed(Integer, label: Text) {
+      as Text = (m) -> {
+        count, :label = ...m
+        "#{label} #{count}"
+      }
+    }
+    pt = Point(1, 2, 3)
+    px Integer, py Integer, pz Integer = ...pt
+    pr = Pair(a: 4, b: 5)
+    a: fa Integer, b: fb Integer = ...pr
+    mx = Mixed(7, label: "seven")
+    mcount Integer, label: mlabel Text = ...mx
+    @insidePositional = {
+      n Integer = pt
+      return n
+    }
+    @insideNamed = {
+      n Integer = pr
+      return n
+    }
+    @insideMixed = {
+      t Text = mx
+      return t
+    }
+    @filePositional = () -> px * 100 + py * 10 + pz
+    @fileNamed = () -> fa * 10 + fb
+    @fileMixed = () -> "#{mlabel} #{mcount}"
+    @cell = {
+      count, :label = ...mx
+      return :label, :count
+    }
+  `;
+
+  it('positional, inside its type', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'insidePositional', from: 'c' } },
+      { output: { id: '1', re: [6], ty: ['Integer'], to: 'c' } },
+    );
+  });
+
+  it('named, inside its type', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'insideNamed', from: 'c' } },
+      { output: { id: '1', re: [20], ty: ['Integer'], to: 'c' } },
+    );
+  });
+
+  it('mixed, inside its type', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'insideMixed', from: 'c' } },
+      { output: { id: '1', re: ['seven 7'], ty: ['Text'], to: 'c' } },
+    );
+  });
+
+  it('positional, at file level', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'filePositional', from: 'c' } },
+      { output: { id: '1', re: [123], ty: ['Integer'], to: 'c' } },
+    );
+  });
+
+  it('named, at file level, renamed', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'fileNamed', from: 'c' } },
+      { output: { id: '1', re: [45], ty: ['Integer'], to: 'c' } },
+    );
+  });
+
+  it('mixed, from a cell, in a function', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'cell', from: 'c' } },
+      { output: { id: '1', re: [{ label: 'seven', count: 7 }], ty: [{ label: 'Text', count: 'Integer' }], to: 'c' } },
+    );
+  });
+
+  it('mixed, at file level, renamed', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'fileMixed', from: 'c' } },
+      { output: { id: '1', re: ['seven 7'], ty: ['Text'], to: 'c' } },
+    );
+  });
+});
+
 describe('type destructure — compile errors', () => {
   it('a type\'s value is destructured only from its spread', () => {
     expect(() => compileSource(`
@@ -344,5 +443,59 @@ describe('type destructure — compile errors', () => {
         return result: 1
       }
     `)).toThrow();
+  });
+
+  it('named, without the spread, is refused', () => {
+    expect(() => compileSource(`
+      type Pair(a: Integer, b: Integer)
+      @f = {
+        p = Pair(a: 4, b: 5)
+        :a, :b = p
+        return a
+      }
+    `)).toThrow("'p' is a Pair, not an Object: a type's value is destructured from its spread, '… = ...p'");
+  });
+
+  it('mixed, without the spread, is refused', () => {
+    expect(() => compileSource(`
+      type Mixed(Integer, label: Text)
+      @f = {
+        m = Mixed(7, label: "seven")
+        count, :label = m
+        return count
+      }
+    `)).toThrow("'m' is a Mixed, not an Object: a type's value is destructured from its spread, '… = ...m'");
+  });
+
+  it('inside its type, without the spread, is refused', () => {
+    expect(() => compileSource(`
+      type Point(Integer, Integer) {
+        as Integer = (p) -> {
+          x, y = p
+          x + y
+        }
+      }
+      @f = () -> 1
+    `)).toThrow("'p' is a Point, not an Object: a type's value is destructured from its spread, '… = ...p'");
+  });
+
+  it('a cell, without the spread, is refused', () => {
+    expect(() => compileSource(`
+      type Pair(a: Integer, b: Integer)
+      pr = Pair(a: 4, b: 5)
+      @f = {
+        :a, :b = pr
+        return a
+      }
+    `)).toThrow("'pr' is a Pair, not an Object: a type's value is destructured from its spread, '… = ...pr'");
+  });
+
+  it('at file level, without the spread, is refused', () => {
+    expect(() => compileSource(`
+      type Pair(a: Integer, b: Integer)
+      pr = Pair(a: 4, b: 5)
+      a: fa Integer, b: fb Integer = pr
+      @f = () -> fa
+    `)).toThrow("'pr' is a Pair, not an Object: a type's value is destructured from its spread, '… = ...pr'");
   });
 });

@@ -1271,8 +1271,11 @@ function genDestructureAssign(ctx, s, typeEnv, sCtx, ssaEnv, I, lines, stmtIdx) 
   if (typeDecl) {
     const fields = typeDecl.fields || [];
     let srcRef;
-    if (s.source.type === 'Identifier') {
-      srcRef = erlVarName(resolveSSAName(s.source.name, stmtIdx, ssaEnv));
+    // A local is its variable; a cell (no local of its name before here) is read from state.
+    const name = s.source.type === 'Identifier' ? s.source.name : null;
+    const cell = name && ctx.stateVarNames?.has(name) && !ssaEnv.assignments.some(a => a.name === name && a.stmtIdx < stmtIdx);
+    if (name && !cell) {
+      srcRef = erlVarName(resolveSSAName(name, stmtIdx, ssaEnv));
     } else {
       srcRef = `Dtmp_${stmtIdx}`;
       lines.push(`${I}${srcRef} = ${genExpr(ctx, s.source, typeEnv, sCtx)},`);
