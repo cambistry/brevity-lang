@@ -13,5 +13,8 @@ c *Integer = 0
 
 compiles: the `{ c <- n }` line parses as an `ImplicitReturn` of a `Function` value that is never
 run or used. A lambda literal as a statement with its value unused should be a compile error
-(`memory/compiler.md`, no silent acceptance). Whether `{ … }...` (a silent call of a lambda
+(`memory/compiler.md`, no silent acceptance): an unused value, the error
+`notes/writes-are-one-way-2026-12-07.md` gives `(c <- n)` as a statement (the user, 2026-12-07).
+Any value expression (parens, a literal, a lambda) standing as a statement that isn't a reply
+gets it. Whether `{ … }...` (a silent call of a lambda
 literal) becomes a form is open in `notes/writes-are-one-way-2026-12-07.md`.

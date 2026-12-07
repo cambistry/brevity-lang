@@ -11,6 +11,9 @@ Build `notes/writes-are-one-way-2026-12-07.md` (from `questioning-c-n`):
 - A write's value (`&c`) comes with its ack: a write whose value is used (`_ = c <- n`, a replying
   body's last line) waits.
 - `c <- n...` stays an error (a silent call has no value).
+- `(c <- n)` as a statement is a compile error, an unused value; as a replying body's last line it
+  is the reply and waits. The unused-value error is shared with
+  `a-bare-lambda-mid-body-is-accepted-and-dropped`.
 - The wire ops: a cell's `$set` has no reply today, an entry's `set […]` replies; each needs a
   replying and a non-replying form.
 - Update `LANGUAGE_OVERVIEW.md` / `LANGUAGE_FEATURES.md`.
