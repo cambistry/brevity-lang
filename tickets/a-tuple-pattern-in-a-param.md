@@ -10,3 +10,8 @@ tuple param apart in the header. There is no form for it now: a param is typed b
 
 To decide: whether a header destructure of a tuple param is wanted, and its form (e.g.
 `((x Integer, y: Integer))`, a param that is a pattern), or the body destructure is the way.
+
+## Decision (2026-12-07, the user)
+
+No header pattern: a tuple param is typed by its shape and taken apart in the body
+(`:x, :y = o`). Nothing to build.
