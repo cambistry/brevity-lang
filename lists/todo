@@ -4,7 +4,6 @@ decide-what-a-refused-one-way-write-does
 should-be-a-way-to-assign-a-ticket-to-another-workstation
 a-type-s-block-is-a-singleton
 self-in-a-type-s-block-is-the-type
-a-lone-type-pattern-param-takes-no-parens
 an-entry-key-takes-any-structure
 be-able-to-retitle-a-ticket-file
 a-file-of-a-type-answers-the-type-s-views
