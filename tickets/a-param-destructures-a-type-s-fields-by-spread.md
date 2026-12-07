@@ -39,9 +39,7 @@ This is that ticket's form used in a type's own functions: likely done by it, or
 
 ## Blocked
 
-Waits on `nested-destructuring-in-params` (Blocked, on its own question), which builds the type
-pattern and, by its `Who builds it`, the param form for a type's value. On its branch,
-`Point.product = (Point(a, b)) -> a * b` and `raw = (Raw(r)) -> r` already work; a pattern in an
-`as` clause doesn't yet, and is noted there as its next step. Once it lands: check both forms here
-run on js, erlang and rust; if they do, this closes with no code of its own.
-
+Waits on `nested-destructuring-in-params` (in Review) landing. Its branch builds and tests both
+forms here, `as Text = (Raw(r)) -> "<#{r}>"` and `product = (Point(a, b)) -> a * b`, green on
+js, erlang and rust (`__tests__/destructure/type_patterns.test.js`). Once it lands, this closes
+with no code of its own.
