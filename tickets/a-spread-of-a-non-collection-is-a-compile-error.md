@@ -29,3 +29,23 @@ runtime, and a merge with it can't settle its shape at compile time (`mergedShap
 
 Tests: in `__tests__/core_types/tuple_spread.test.js`, the compile error for a non-collection
 spread, and a List's spread at runtime on js, erlang and rust.
+
+## Blocked
+
+Waits on the open question above: does a List spread into parens?
+
+- **(a) Allowed**, the one other open shape beside a rest param. Then: tests of `(...xs, z: 3)`
+  at runtime on js, erlang and rust; a merge with a List part has no shape at compile time
+  (`mergedShape` returns null, the bind falls back to `Tuple`).
+- **(b) A compile error**, as a non-collection's is. Then: `checkSpreadable` (src/as_check.js)
+  errors on a List too, and its message drops "or a List".
+
+Leaning (b): every tuple's shape stays known at compile time, which
+`a-merge-of-known-shapes-compiles-to-slots` builds on.
+
+Done on `t/a-spread-of-a-non-collection-is-a-compile-error` (WIP commit): `checkSpreadable` in
+src/as_check.js, called for a spread in parens (`toMerge`'s caller in `visit`) and in a reply
+(`mergeSpreads`). A value of a scalar type (`SCALARS`), or a union of them with null, is an error:
+"'...n' spreads a value of Integer, which has no parts: a tuple or a List spreads". Tests at the
+end of `__tests__/core_types/tuple_spread.test.js`, green on js. Next: the List half per the
+answer, then the full suite and review.
