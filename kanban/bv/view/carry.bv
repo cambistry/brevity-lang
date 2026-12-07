@@ -14,8 +14,8 @@ shown, among all of the column's cards.
   out List[Board::Column] = List.map(cols) (c Board::Column, i Integer) -> {
     rest = List.filter(c.cards) (s) -> { s != card }
     shownHere = List.filter(among) (s) -> { s != card }
-    at = if row < List.size(shownHere) { List.index_of(rest, List.at(shownHere, row)) } else if List.size(shownHere) > 0 { List.index_of(rest, List.last(shownHere)) + 1 } else { 0 }
-    cards = if i == to { List.concat(List.append(List.take(rest, at), card), List.from(rest, at)) } else { rest }
+    at = if (row < List.size(shownHere)) List.index_of(rest, List.at(shownHere, row)) else if (List.size(shownHere) > 0) List.index_of(rest, List.last(shownHere)) + 1 else 0
+    cards = if (i == to) List.concat(List.append(List.take(rest, at), card), List.from(rest, at)) else rest
     Board::Column(slug: c.slug, name: c.name, cards: cards)
   }
   return out
@@ -31,8 +31,8 @@ so moves made meanwhile don't shift it.
     rest = List.filter(c.cards) (s) -> { s != card }
     p = List.index_of(rest, prev)
     n = List.index_of(rest, next)
-    at = if prev != "" and p >= 0 { p + 1 } else if next != "" and n >= 0 { n } else if row < List.size(rest) { row } else { List.size(rest) }
-    cards = if i == to { List.concat(List.append(List.take(rest, at), card), List.from(rest, at)) } else { rest }
+    at = if (prev != "" and p >= 0) p + 1 else if (next != "" and n >= 0) n else if (row < List.size(rest)) row else List.size(rest)
+    cards = if (i == to) List.concat(List.append(List.take(rest, at), card), List.from(rest, at)) else rest
     Board::Column(slug: c.slug, name: c.name, cards: cards)
   }
   return out
@@ -50,11 +50,11 @@ keyOf = (name Text) -> {
   repeat while i < Text.size(name) and found == "" {
     ch = Text.at(name, i)
     letter = Text.upper(ch) != Text.lower(ch)
-    first <- if first == "" and letter { ch } else { first }
-    found <- if letter and ch == Text.upper(ch) { ch } else { found }
+    first <- if (first == "" and letter) ch else first
+    found <- if (letter and ch == Text.upper(ch)) ch else found
     i <- i + 1
   }
-  Text.lower(if found == "" { first } else { found })
+  Text.lower(if (found == "") first else found)
 }
 
 ------------------------------------------------------------------------
@@ -67,7 +67,7 @@ it.
   q = Text.lower(k)
   places List[Integer] = keyedAt(cols, q)
   after List[Integer] = List.filter(places) (p) -> { p > at }
-  pick = if List.size(places) == 0 { 0 - 1 } else if Text.lower(last) != q or List.size(after) == 0 { List.first(places) as Integer } else { List.first(after) as Integer }
+  pick = if (List.size(places) == 0) 0 - 1 else if (Text.lower(last) != q or List.size(after) == 0) List.first(places) as Integer else List.first(after) as Integer
   return pick
 }
 
@@ -80,7 +80,7 @@ How many columns a key names.
 }
 keyedAt = (cols List[Board::Column], q Text) -> {
   places List[Integer] = List.flatten(over(cols) (c Board::Column, i Integer) -> {
-    if keyOf(c.name) == q { [i] } else { [] }
+    if (keyOf(c.name) == q) [i] else []
   })
   return places
 }

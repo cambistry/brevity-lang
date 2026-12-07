@@ -1723,6 +1723,13 @@ describe('if — parens around the condition', () => {
       if (a > 0) return "positive"
       else return "non-positive"
     }
+    @last = (a Integer) -> {
+      if (a > 10) "big" else if (a > 0) "positive" else "non-positive"
+    }
+    @told! = (a Integer) : Text -> {
+      n <- a
+      if (a > 0) "set" else "zero"
+    }
   `;
 
   it('an inline condition in parens; the group ends it, so a paren value follows', async () => {
@@ -1756,6 +1763,19 @@ describe('if — parens around the condition', () => {
       { output: { id: '2', re: ['positive'], ty: ['Text'], to: 'c' } },
       { input: { id: '3', op: [[0], 'early'], ty: [['Integer']], from: 'c' } },
       { output: { id: '3', re: ['non-positive'], ty: ['Text'], to: 'c' } },
+    );
+  });
+
+  it('a value on the condition\'s line, as a body\'s last line: the if\'s value, as with braces', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[11], 'last'], ty: [['Integer']], from: 'c' } },
+      { output: { id: '1', re: ['big'], ty: ['Text'], to: 'c' } },
+      { input: { id: '2', op: [[3], 'last'], ty: [['Integer']], from: 'c' } },
+      { output: { id: '2', re: ['positive'], ty: ['Text'], to: 'c' } },
+      { input: { id: '3', op: [[0], 'last'], ty: [['Integer']], from: 'c' } },
+      { output: { id: '3', re: ['non-positive'], ty: ['Text'], to: 'c' } },
+      { input: { id: '4', op: [[2], 'told!'], ty: [['Integer']], from: 'c' } },
+      { output: { id: '4', re: ['set'], ty: ['Text'], to: 'c' } },
     );
   });
 });

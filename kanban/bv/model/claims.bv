@@ -54,7 +54,7 @@ claimOf = (slug Text) -> {
   agent = fieldOf(text, "agent")
   since = fieldOf(text, "since")
   last = fieldOf(text, "last")
-  Claim(slug: slug, station: station, agent: agent == "yes", since: since, last: if last == "" { since } else { last })
+  Claim(slug: slug, station: station, agent: agent == "yes", since: since, last: if (last == "") since else last)
 }
 
 ------------------------------------------------------------------------
@@ -66,7 +66,7 @@ reload! = (ns List[Text]) -> {
   repeat while i < List.size(ns) {
     slug = List.at(ns, i) as Text
     c Claim = claimOf(slug)
-    out <- if c.station == "" or Text.starts_with(slug, ".") { out } else { List.append(out, c) }
+    out <- if (c.station == "" or Text.starts_with(slug, ".")) out else List.append(out, c)
     i <- i + 1
   }
   all <- out

@@ -41,7 +41,7 @@ cardsOf = (only List[Text], cols List[Board::Column]) -> {
   repeat while i < List.size(cols) {
     col = List.at(cols, i) as Board::Column
     shown = List.size(only) == 0 or List.contains(only, col.slug)
-    out <- if shown { List.concat(out, col.cards) } else { out }
+    out <- if (shown) List.concat(out, col.cards) else out
     i <- i + 1
   }
   out
@@ -79,22 +79,22 @@ render = (only List[Text], ts List[Tickets::Ticket], cols List[Board::Column], c
     name = col.name
     cards = col.cards
     shown = List.size(only) == 0 or List.contains(only, slug)
-    status = if slug == "(unfiled)" { "" } else { "#{slug}, " }
-    out <- if shown { "#{out}## #{name} (#{status}#{List.size(cards)})\n" } else { out }
+    status = if (slug == "(unfiled)") "" else "#{slug}, "
+    out <- if (shown) "#{out}## #{name} (#{status}#{List.size(cards)})\n" else out
     k <- 0
     repeat while shown and k < List.size(cards) {
       card = List.at(cards, k)
       at = List.index_of(slugs, card)
       found = at >= 0 and List.at(titles, at) != ""
-      title = if not found { "#{card}  (not found here: no ticket file in this checkout)" } else { List.at(titles, at) as Text }
-      rejected = if at >= 0 and List.at(open, at) { " !rejected" } else { "" }
+      title = if (not found) "#{card}  (not found here: no ticket file in this checkout)" else List.at(titles, at) as Text
+      rejected = if (at >= 0 and List.at(open, at)) " !rejected" else ""
       ci = List.index_of(claimed, card)
-      handle = if ci < 0 { "" } else { " [#{List.at(hs, ci)}]" }
-      bullet = if ci >= 0 and List.at(stations, ci) == me { "*" } else { "-" }
+      handle = if (ci < 0) "" else " [#{List.at(hs, ci)}]"
+      bullet = if (ci >= 0 and List.at(stations, ci) == me) "*" else "-"
       out <- "#{out}#{bullet} #{title}  [#{card}]#{handle}#{rejected}\n"
       k <- k + 1
     }
-    out <- if shown { "#{out}\n" } else { out }
+    out <- if (shown) "#{out}\n" else out
     i <- i + 1
   }
   return out

@@ -152,10 +152,13 @@ export function inferType(expr, env) {
     const types = [];
     for (let b = expr; b; b = b.else?.type === 'IfExpr' ? b.else : null) {
       for (const br of b.else?.type === 'IfExpr' ? [b.then] : [b.then, b.else]) {
-        if (!br?.expr) return undefined;
-        if (br.expr.type === 'NoMatch' || br.expr.type === 'Fail') continue;
+        // A branch's value: its expression, or a braced branch's one line (`if c { v }`).
+        const one = br?.body?.length === 1 && br.body[0].type === 'ImplicitReturn' ? br.body[0] : null;
+        const value = br?.expr ?? one?.expr;
+        if (!value) return undefined;
+        if (value.type === 'NoMatch' || value.type === 'Fail') continue;
         // A branch's `v as T` gives a T.
-        types.push(br.typeNameEnc ?? br.expr.attestedAsEnc ?? inferType(br.expr, env));
+        types.push(br.typeNameEnc ?? one?.typeNameEnc ?? value.attestedAsEnc ?? inferType(value, env));
       }
     }
     if (types.length && types.every(t => known(t) && JSON.stringify(t) === JSON.stringify(types[0]))) return types[0];

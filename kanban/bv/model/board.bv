@@ -45,13 +45,13 @@ arrangement! = {
   statuses List[Text] = List.map(lists) (h Lists::Held) -> { h.status }
   known List[Column] = List.map(specs) (spec) -> {
     first = Text.before(spec, " ")
-    slug = if first == "*" { "inbox" } else { first }
+    slug = if (first == "*") "inbox" else first
     rest = Text.trim(Text.after(spec, " "))
-    name = if rest == "" { slug } else { rest }
+    name = if (rest == "") slug else rest
     Column(slug: slug, name: name, cards: [])
   }
   named List[Text] = List.map(known) (c) -> { c.slug }
-  inbox List[Column] = if List.contains(named, "inbox") { [] } else { [Column(slug: "inbox", name: "Inbox", cards: [])] }
+  inbox List[Column] = if (List.contains(named, "inbox")) [] else [Column(slug: "inbox", name: "Inbox", cards: [])]
   slugs List[Text] = List.append(named, "inbox")
   extra List[Text] = List.sort(List.filter(statuses) (s) -> { not List.contains(slugs, s) })
   others List[Column] = List.map(extra) (s) -> { Column(slug: s, name: "?#{s}", cards: []) }
@@ -60,7 +60,7 @@ arrangement! = {
   placed List[Column] = List.map(all) (c Column) -> {
     slug Text = c.slug
     name = c.name
-    listed List[Text] = if slug == "inbox" { [] } else { cardsIn(lists, slug) }
+    listed List[Text] = if (slug == "inbox") [] else cardsIn(lists, slug)
     mine = List.filter(List.unique(listed)) (card) -> { not List.contains(seen, card) }
     seen <- List.concat(seen, mine)
     Column(slug: slug, name: name, cards: mine)
@@ -72,7 +72,7 @@ arrangement! = {
   \ Listed in Inbox with no ticket file: shown there too, after the dated ones.
   orphans List[Text] = List.filter(List.unique(cardsIn(lists, "inbox"))) (card) -> { not List.contains(filed, card) and not List.contains(unfiled, card) }
   inboxed List[Text] = List.concat(unfiled, orphans)
-  filled List[Column] = List.map(shown) (c Column) -> { if c.slug == "inbox" { Column(slug: c.slug, name: c.name, cards: inboxed) } else { c } }
+  filled List[Column] = List.map(shown) (c Column) -> { if (c.slug == "inbox") Column(slug: c.slug, name: c.name, cards: inboxed) else c }
   \ Inbox the columns file doesn't name has a column only while it has cards, as such a status does.
   arranged List[Column] = List.filter(filled) (c Column) -> { c.slug != "inbox" or List.contains(named, "inbox") or List.size(c.cards) > 0 }
   return arranged
@@ -86,7 +86,7 @@ cardsIn = (lists List[Lists::Held], status Text) -> {
   i *Integer = 0
   repeat while i < List.size(lists) {
     h = List.at(lists, i) as Lists::Held
-    found <- if h.status == status { h.cards } else { found }
+    found <- if (h.status == status) h.cards else found
     i <- i + 1
   }
   found
@@ -114,7 +114,7 @@ Moves a card to a column, at a row of it. Into Inbox, it's out of every
 list: Inbox has its tickets by date.
 ------------------------------------------------------------------------
 @place! = (card Text, to Text, at Integer) -> {
-  if to == "inbox" { Lists.remove!(card) } else { Lists.place!(card, to, at) }
+  if (to == "inbox") Lists.remove!(card) else Lists.place!(card, to, at)
   arrange!
 }
 
@@ -123,7 +123,7 @@ Moves a card to a column by its neighbours there (Lists.place_near!), or
 into Inbox, as `place!` does.
 ------------------------------------------------------------------------
 @place_near! = (card Text, to Text, prev Text, next Text, row Integer) -> {
-  if to == "inbox" { Lists.remove!(card) } else { Lists.place_near!(card, to, prev, next, row) }
+  if (to == "inbox") Lists.remove!(card) else Lists.place_near!(card, to, prev, next, row)
   arrange!
 }
 

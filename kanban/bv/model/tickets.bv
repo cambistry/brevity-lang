@@ -21,7 +21,7 @@ it.
 type TicketFile(Text) {
   front_matter = (d TicketFile) -> {
     t Text = ...d
-    head = if Text.starts_with(t, "---\n") { Text.before(Text.after(t, "---\n"), "\n---\n") } else { "" }
+    head = if (Text.starts_with(t, "---\n")) Text.before(Text.after(t, "---\n"), "\n---\n") else ""
     created Text | null = TicketFile.field(head, "created")
     commit Text | null = TicketFile.field(head, "commit")
     TicketMeta(created: created, commit: commit)
@@ -32,12 +32,12 @@ type TicketFile(Text) {
   }
   body = (d TicketFile) -> {
     t Text = ...d
-    if Text.starts_with(t, "---\n") { Text.after(Text.after(t, "---\n"), "\n---\n") } else { t }
+    if (Text.starts_with(t, "---\n")) Text.after(Text.after(t, "---\n"), "\n---\n") else t
   }
   \ Its front matter kept as it is written, whatever it holds.
   set body = (d TicketFile, b Text) -> {
     t Text = ...d
-    fenced = if Text.starts_with(t, "---\n") { "---\n#{Text.before(Text.after(t, "---\n"), "\n---\n")}\n---\n" } else { "" }
+    fenced = if (Text.starts_with(t, "---\n")) "---\n#{Text.before(Text.after(t, "---\n"), "\n---\n")}\n---\n" else ""
     TicketFile("#{fenced}#{b}")
   }
   \ Its body's heading (`heading`), "" when it has none.
@@ -53,10 +53,10 @@ type TicketFile(Text) {
     i *Integer = 0
     repeat while i < List.size(lines) and at < 0 {
       l = List.at(lines, i) as Text
-      at <- if Text.starts_with(l, "# ") { i } else { at }
+      at <- if (Text.starts_with(l, "# ")) i else at
       i <- i + 1
     }
-    rest = if at < 0 { lines } else { List.concat(List.take(lines, at), List.from(lines, at + 1)) }
+    rest = if (at < 0) lines else List.concat(List.take(lines, at), List.from(lines, at + 1))
     doc TicketFile = TicketFile.body(d, List.join(List.concat(["# #{t}"], rest), "\n"))
     doc
   }
@@ -65,7 +65,7 @@ type TicketFile(Text) {
     b = TicketFile.body(d)
     m TicketMeta = TicketFile.front_matter(d)
     h Text = TicketFile.heading(b)
-    title = if h == "" { slug } else { h }
+    title = if (h == "") slug else h
     Ticket(slug: slug, title: title, created: m.created ?? "", rejected: TicketFile.rejection(b), commit: m.commit ?? "")
   }
   \ A body's heading: its first line that is `#`, a space or a tab, then text (board.mjs's
@@ -86,8 +86,8 @@ type TicketFile(Text) {
       l = List.at(lines, i) as Text
       heading = Text.starts_with(l, "## ")
       found <- found or (heading and inside and not answered)
-      inside <- if heading { l == "## Rejected" or Text.starts_with(l, "## Rejected ") } else { inside }
-      answered <- if heading { false } else { answered or (inside and Text.starts_with(l, "Answered by ")) }
+      inside <- if (heading) l == "## Rejected" or Text.starts_with(l, "## Rejected ") else inside
+      answered <- if (heading) false else answered or (inside and Text.starts_with(l, "Answered by "))
       i <- i + 1
     }
     found or (inside and not answered)
@@ -95,13 +95,13 @@ type TicketFile(Text) {
   \ A front matter's value for a key, or null.
   field = (head Text, key Text) -> {
     line = Text.after("\n#{head}", "\n#{key}: ")
-    if line == "" { null } else { Text.trim(Text.before(line, "\n")) }
+    if (line == "") null else Text.trim(Text.before(line, "\n"))
   }
   \ A front matter as written, with its fences, or nothing when it holds nothing.
   head = (m TicketMeta) -> {
-    created = if m.created == null { "" } else { "created: #{m.created}\n" }
-    commit = if m.commit == null { "" } else { "commit: #{m.commit}\n" }
-    if created == "" and commit == "" { "" } else { "---\n#{created}#{commit}---\n" }
+    created = if (m.created == null) "" else "created: #{m.created}\n"
+    commit = if (m.commit == null) "" else "commit: #{m.commit}\n"
+    if (created == "" and commit == "") "" else "---\n#{created}#{commit}---\n"
   }
 }
 
@@ -115,7 +115,7 @@ slugOf = (name Text) -> Text.before(name, ".md")
 A ticket read from its file now; one with no file has no title.
 ------------------------------------------------------------------------
 ticketAt = (slug Text, d TicketFile | null) -> {
-  t Ticket = if d == null { Ticket(slug: slug, title: "", created: "", rejected: false, commit: "") } else { TicketFile.ticket(d ?? TicketFile(""), slug) }
+  t Ticket = if (d == null) Ticket(slug: slug, title: "", created: "", rejected: false, commit: "") else TicketFile.ticket(d ?? TicketFile(""), slug)
   t
 }
 
@@ -155,7 +155,7 @@ Column = *{
     slugs List[Text] = List.take(List.from(@cards, @top), @height)
     r List[Ticket] = List.map(slugs) (s Text) -> {
       d TicketFile | null = tickets["#{s}.md"]
-      t Ticket = if d == null { Ticket(slug: s, title: "", created: "", rejected: false, commit: "") } else { TicketFile.ticket(d ?? TicketFile(""), s) }
+      t Ticket = if (d == null) Ticket(slug: s, title: "", created: "", rejected: false, commit: "") else TicketFile.ticket(d ?? TicketFile(""), s)
       t
     }
     return r
@@ -163,7 +163,7 @@ Column = *{
   @matching = (words List[Text]) -> {
     all List[Ticket] = List.map(@cards) (s Text) -> {
       d TicketFile | null = tickets["#{s}.md"]
-      t Ticket = if d == null { Ticket(slug: s, title: "", created: "", rejected: false, commit: "") } else { TicketFile.ticket(d ?? TicketFile(""), s) }
+      t Ticket = if (d == null) Ticket(slug: s, title: "", created: "", rejected: false, commit: "") else TicketFile.ticket(d ?? TicketFile(""), s)
       t
     }
     hits List[Ticket] = List.filter(all) (t Ticket) -> {
@@ -243,7 +243,7 @@ and is told as one of them changes.
   i *Integer = 0
   repeat while i < List.size(columns) {
     c = List.at(columns, i) as Column
-    r List[Ticket] = if List.size(ws) == 0 { c.rows() } else { c.matching(ws) }
+    r List[Ticket] = if (List.size(ws) == 0) c.rows() else c.matching(ws)
     out <- List.concat(out, r)
     i <- i + 1
   }
@@ -314,8 +314,8 @@ ascii = (t Text) -> {
     c = Text.at(t, i)
     at = Text.index_of(accented, c)
     mark = c >= "\u{300}" and c <= "\u{36F}"
-    spelled = if at >= 0 { List.at(plain, at) ?? c } else { c }
-    out <- if mark { out } else { "#{out}#{spelled}" }
+    spelled = if (at >= 0) List.at(plain, at) ?? c else c
+    out <- if (mark) out else "#{out}#{spelled}"
     i <- i + 1
   }
   out
@@ -338,9 +338,9 @@ slugify = (title Text) -> {
   if Text.size(s) > 60 {
     cut = Text.take(s, 60)
     back = Text.index_of(Text.reverse(cut), "-")
-    s <- if back < 0 { cut } else { Text.take(cut, 59 - back) }
+    s <- if (back < 0) cut else Text.take(cut, 59 - back)
   }
-  if s == "" { "untitled" } else { s }
+  if (s == "") "untitled" else s
 }
 
 ------------------------------------------------------------------------
@@ -418,7 +418,7 @@ with the reason, appended (notes/rejection-comments-2026-12-02.md).
 ------------------------------------------------------------------------
 @reject! = (slug Text, date Text, reason Text) -> {
   b Text = tickets[fileOf(slug)].body
-  ended = if b == "" or Text.ends_with(b, "\n") { b } else { "#{b}\n" }
+  ended = if (b == "" or Text.ends_with(b, "\n")) b else "#{b}\n"
   tickets[fileOf(slug)].body <- "#{ended}\n## Rejected #{date}\n\n#{Text.trim(reason)}\n"
 }
 
@@ -432,7 +432,7 @@ with the reason, appended (notes/rejection-comments-2026-12-02.md).
 \ A ticket's body; "" for a slug with no file.
 @body = (slug Text) -> {
   d TicketFile | null = tickets[fileOf(slug)]
-  b Text = if d == null { "" } else { TicketFile.body(d ?? TicketFile("")) }
+  b Text = if (d == null) "" else TicketFile.body(d ?? TicketFile(""))
   return b
 }
 @set_body! = (slug Text, b Text) -> {

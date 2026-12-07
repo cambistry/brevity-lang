@@ -11,3 +11,4 @@ metadata:
 - **No migration wording ever** in errors, comments or docs ("retired", "no longer", "deprecated", "now", "instead"). History belongs in notes/.
 - **A refusal is often a gap.** "Can't X yet" in the transpiler isn't a language rule. Check its comment and the notes, reason from uniform semantics (closures and classes both message their enclosing scope), and credit the runtime plumbing that already exists when scoping.
 - **AST field names** (`initBody`, `constructorBody`, …) are structural names. Don't rename them to match the user-facing vocabulary.
+- **Brevity style:** an `if` of one value per branch is `if (c) a else b`, never `if c { a } else { b }` (notes/single-expression-if-2026-12-06.md). Braces only for a branch of statements.

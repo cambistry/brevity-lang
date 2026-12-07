@@ -27,7 +27,7 @@ field = (entry Text, key Text) -> Text.before(Text.after(entry, "\"#{key}\":\"")
 where = (entry Text) -> {
   actor = field(entry, "actor")
   op = field(entry, "op")
-  if actor == "" { "the board" } else { "#{actor}, #{op}" }
+  if (actor == "") "the board" else "#{actor}, #{op}"
 }
 
 ------------------------------------------------------------------------
@@ -44,7 +44,7 @@ file! = (entry Text) : Text -> {
   today = Process.today
   slug = Tickets.file_once!(title, body, today)
   if slug != "" { Board.place!(slug, "exterminate", 0) }
-  filed = if slug == "" { "filed before" } else { "filed #{slug}" }
+  filed = if (slug == "") "filed before" else "filed #{slug}"
   "fault in #{at}: #{filed} (.scratch/faults.log)"
 }
 

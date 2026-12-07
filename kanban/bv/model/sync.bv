@@ -30,7 +30,7 @@ did! = (args List[Text]) : Text -> {
   :code, :out, :err = Git.run!(dir: "../../../.kanban", args: args)
   c Integer = code
   e Text = Text.trim(Text.before("#{err}\n", "\n"))
-  if c == 0 { "" } else if e == "" { "git #{List.first(args)} failed" } else { e }
+  if (c == 0) "" else if (e == "") "git #{List.first(args)} failed" else e
 }
 hasOrigin! = () : Boolean -> {
   remotes = out!(["remote"])
@@ -121,9 +121,9 @@ commit! = () : Text -> {
   same Integer = code!(["diff", "--cached", "--quiet"])
   if same == 0 { return "" }
   names = out!(["diff", "--cached", "--name-only", "--", "tickets"])
-  what = if names == "" { "order" } else { "tickets" }
+  what = if (names == "") "order" else "tickets"
   why Text = did!(["commit", "-q", "-m", what])
-  if why == "" { "committed" } else { why }
+  if (why == "") "committed" else why
 }
 
 ------------------------------------------------------------------------
@@ -177,19 +177,19 @@ run! = (kind Text) -> {
 step! = (kind Text) -> {
   inside Integer = code!(["rev-parse", "--is-inside-work-tree"])
   if inside == 0 {
-    if kind == "sync" { sync! } else { poll! }
+    if (kind == "sync") sync! else poll!
   }
 }
 sync! = {
   n Integer = Lists.pending
   moved Text = integrate!(n)
   current!
-  committed Text = if moved == "" or moved == "moved" { commit!() } else { "" }
+  committed Text = if (moved == "" or moved == "moved") commit!() else ""
   if committed == "" or committed == "committed" { Lists.settle!(n) }
   failed Text = if moved != "" and moved != "moved" { moved }
     else if committed != "" and committed != "committed" { committed }
     else { push!() }
-  @status <- if failed != "" { "sync: #{failed}" } else if committed == "committed" { "order pushed" } else if moved == "moved" { "order synced from origin" } else { "" }
+  @status <- if (failed != "") "sync: #{failed}" else if (committed == "committed") "order pushed" else if (moved == "moved") "order synced from origin" else ""
 }
 
 ------------------------------------------------------------------------
@@ -201,7 +201,7 @@ poll! = {
   n Integer = Lists.pending
   moved Text = integrate!(n)
   current!
-  @status <- if moved == "moved" { "order synced from origin" } else if moved != "" { "sync: #{moved}" } else { "" }
+  @status <- if (moved == "moved") "order synced from origin" else if (moved != "") "sync: #{moved}" else ""
 }
 
 ------------------------------------------------------------------------
@@ -212,5 +212,5 @@ A last sync, as the board leaves: what failed ("sync: …"), or "".
   repeat while running { code!(["rev-parse", "--is-inside-work-tree"]) }
   run!("sync")
   s Text = @status
-  if Text.starts_with(s, "sync:") { s } else { "" }
+  if (Text.starts_with(s, "sync:")) s else ""
 }

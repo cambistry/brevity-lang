@@ -2066,6 +2066,11 @@ function genIfBranch(ctx, branch, typeEnv, sCtx) {
     }
     return genExpr(ctx, branch.expr, typeEnv, sCtx);
   }
+  // A body of one value, `if c { v }`, is that value, as `if (c) v` is: genExpr reads it.
+  const [one] = branch.body ?? [];
+  if (branch.body?.length === 1 && one.type === 'ImplicitReturn' && one.expr && one.expr.type !== 'IfExpr' && !one.typeName) {
+    return genIfBranch(ctx, { type: 'IfBranch', expr: one.expr }, typeEnv, sCtx);
+  }
   // Block form with body
   if (branch.body) return genIfBlockBody(ctx, branch.body, typeEnv, sCtx);
   return 'null';

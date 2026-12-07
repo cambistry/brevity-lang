@@ -1775,7 +1775,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         take(); // 'if'
         const cond = parseIfCond({ skipLines: true });
         const isLabelExit = peek().type === 'HASH_IDENT' && labelStack.includes('#' + peek().value);
-        if (peek().type !== 'LBRACE' && !isReturnKw() && !isLabelExit) {
+        if (peek().type !== 'LBRACE' && !isReturnKw() && !isLabelExit && !atIfValue()) {
           throw new Error(`Expected '{', 'return', or label exit after if condition in while body`);
         }
         const thenBranch = parseIfBranch();
@@ -2430,7 +2430,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     if (isTypeAttestation()) {
       typeName = consumeTypeAttestation();
     }
-    return AST.ifBranch({ expr, typeName });
+    // The branch `if c { v }` makes: `if (c) v` is the same branch, spelled without braces.
+    return AST.ifBranch({ body: [AST.implicitReturn(expr, typeName)] });
   }
 
   // An `if`'s condition ends at a `)` closing a group that opens it, at a `{`, or at
@@ -2459,6 +2460,13 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     }
   }
 
+  // After an `if` statement's condition: a value on its line, `if (c) a else b`, not a write
+  // (`if (c) n <- v`, a statement of its own) nor the next line's statement.
+  function atIfValue() {
+    if (tokens[pos - 1]?.type === 'NEWLINE' || ['NEWLINE', 'BLOCK_SEP', 'EOF'].includes(peek().type)) return false;
+    return !(peek().type === 'IDENT' && ['SET', 'UPDATE'].includes(tokens[pos + 1]?.type));
+  }
+
   function parseIfExpr() {
     const cond = parseIfCond();
     const thenBranch = parseIfBranch();
@@ -2475,8 +2483,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     }
 
     // Compile error: branch type mismatch (only when both have explicit annotations)
-    const thenType = thenBranch.typeName ?? null;
-    const elseType = (elseBranch?.type === 'IfBranch') ? (elseBranch.typeName ?? null) : null;
+    const attested = (b) => (b?.type === 'IfBranch' && b.body?.length === 1 ? b.body[0].typeName ?? null : null);
+    const thenType = attested(thenBranch);
+    const elseType = attested(elseBranch);
     if (thenType && elseType && thenType !== elseType) {
       throw new Error(`Branch type mismatch: '${thenType}' vs '${elseType}'`);
     }
@@ -4936,8 +4945,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         take(); // 'if'
         const cond = parseIfCond({ skipLines: true });
         const isLabelExit = peek().type === 'HASH_IDENT' && labelStack.includes('#' + peek().value);
-        if (peek().type === 'LBRACE' || isReturnKw() || isLabelExit) {
-          // Block-body, single-line `return val`, or single-line `#label` (label exit).
+        if (peek().type === 'LBRACE' || isReturnKw() || isLabelExit || atIfValue()) {
+          // Block-body, single-line `return val`, single-line `#label` (label exit), or a value
+          // on the condition's line: `if (c) a else b`.
           const thenBranch = parseIfBranch();
           let elseBranch = null;
           skipNewlines();

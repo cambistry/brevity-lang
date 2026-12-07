@@ -150,7 +150,7 @@ A text at a width: cut with an ellipsis, or padded.
 ------------------------------------------------------------------------
 fit = (text Text, w Integer) -> {
   n = Text.size(text)
-  if n <= w { "#{text}#{Text.repeat(" ", w - n)}" } else if w > 0 { "#{Text.take(text, w - 1)}…" } else { "" }
+  if (n <= w) "#{text}#{Text.repeat(" ", w - n)}" else if (w > 0) "#{Text.take(text, w - 1)}…" else ""
 }
 
 ------------------------------------------------------------------------
@@ -162,10 +162,10 @@ wrap = (line Text, w Integer) -> {
   repeat while Text.size(rest) > w {
     head = Text.take(rest, w + 1)
     back = Text.index_of(Text.reverse(head), " ")
-    at = if back < 0 { w } else { Text.size(head) - 1 - back }
-    cut = if at <= 0 { w } else { at }
+    at = if (back < 0) w else Text.size(head) - 1 - back
+    cut = if (at <= 0) w else at
     out <- List.append(out, Text.take(rest, cut))
-    rest <- if Text.at(rest, cut) == " " { Text.from(rest, cut + 1) } else { Text.from(rest, cut) }
+    rest <- if (Text.at(rest, cut) == " ") Text.from(rest, cut + 1) else Text.from(rest, cut)
   }
   List.append(out, rest)
 }
@@ -178,15 +178,15 @@ room for it, and on a column too narrow for both, the tag wins.
 cardLines = (title Text, w Integer, mark Text, tail Text) -> {
   rows List[Text] = wrap("#{title}#{tail}", w - 2)
   first = fit("#{mark}#{List.first(rows)}", w)
-  lines = if List.size(rows) > 1 { [first, fit("  #{List.join(List.from(rows, 1), " ")}", w)] } else { [first] }
+  lines = if (List.size(rows) > 1) [first, fit("  #{List.join(List.from(rows, 1), " ")}", w)] else [first]
   final = List.last(lines) as Text
   whole = tail == "" or Text.ends_with(Text.trim_end(final), tail)
   own List[Text] = wrap(title, w - 2)
   room = w - 2 - Text.size(tail)
   rest = List.join(List.from(own, 1), " ")
-  cut = if Text.size(rest) > room { "#{Text.trim_end(Text.take(rest, Math.max(0, room - 1)))}…" } else { rest }
-  last = if List.size(own) > 1 and room > 0 { "#{cut}#{tail}" } else { Text.trim_start(tail) }
-  if whole { lines } else { [fit("#{mark}#{List.first(own)}", w), fit("  #{last}", w)] }
+  cut = if (Text.size(rest) > room) "#{Text.trim_end(Text.take(rest, Math.max(0, room - 1)))}…" else rest
+  last = if (List.size(own) > 1 and room > 0) "#{cut}#{tail}" else Text.trim_start(tail)
+  if (whole) lines else [fit("#{mark}#{List.first(own)}", w), fit("  #{last}", w)]
 }
 
 ------------------------------------------------------------------------
@@ -197,9 +197,9 @@ and `- `.
 ------------------------------------------------------------------------
 cardOf = (slug Text, w Integer, status Text) -> {
   i = List.index_of(claimSlugs, slug)
-  tail = if i < 0 { "" } else { List.at(claimTags, i) as Text }
+  tail = if (i < 0) "" else List.at(claimTags, i) as Text
   own = i >= 0 and List.at(claimOwn, i)
-  mark = if checked(slug, status) { "✓ " } else if own { "* " } else { "- " }
+  mark = if (checked(slug, status)) "✓ " else if (own) "* " else "- "
   title = titleOf(slug)
   ls List[Text] = cardLines(title, w, mark, tail)
   ls
@@ -217,7 +217,7 @@ the cursor's reverse, run on.
 checkStyled = (slug Text, status Text, ls List[Text]) -> {
   first = List.first(ls) as Text
   at = Text.index_of(first, "✓ ")
-  colour = if status == "done" { "32" } else { "97" }
+  colour = if (status == "done") "32" else "97"
   if not checked(slug, status) or at < 0 { ls } else {
     List.concat(["#{Text.take(first, at)}\u{1b}[#{colour}m✓\u{1b}[39m#{Text.from(first, at + 1)}"], List.from(ls, 1))
   }
@@ -230,17 +230,17 @@ dim, the handle in its station's colour between dim brackets.
 claimStyled = (slug Text, ls List[Text]) -> {
   i = List.index_of(claimSlugs, slug)
   if i < 0 { ls } else {
-    bold = if List.at(claimOwn, i) { "\u{1b}[1m" } else { "" }
-    dim = if List.at(claimStale, i) { "\u{1b}[2m" } else { "" }
+    bold = if (List.at(claimOwn, i)) "\u{1b}[1m" else ""
+    dim = if (List.at(claimStale, i)) "\u{1b}[2m" else ""
     cs = "#{bold}#{dim}"
     handle = List.at(claimHandles, i) as Text
     colour = List.at(claimColours, i) as Integer
-    says = if List.at(claimBlocked, i) { ": Blocked" } else { "" }
+    says = if (List.at(claimBlocked, i)) ": Blocked" else ""
     l = List.last(ls) as Text
     at = Text.index_of(l, " [#{handle}#{says}]")
     after = at + 3 + Text.size(handle) + Text.size(says)
     tagged = if at < 0 { "#{cs}#{l}\u{1b}[0m" } else { "#{cs}#{Text.take(l, at + 1)}\u{1b}[0m\u{1b}[2m[\u{1b}[0m#{cs}\u{1b}[38;5;#{colour}m#{handle}\u{1b}[0m#{cs}#{says}\u{1b}[0m\u{1b}[2m]\u{1b}[0m#{cs}#{Text.from(l, after)}\u{1b}[0m" }
-    List.append(List.map(List.take(ls, List.size(ls) - 1)) (x Text) -> { if cs == "" { x } else { "#{cs}#{x}\u{1b}[0m" } }, tagged)
+    List.append(List.map(List.take(ls, List.size(ls) - 1)) (x Text) -> { if (cs == "") x else "#{cs}#{x}\u{1b}[0m" }, tagged)
   }
 }
 
@@ -250,16 +250,16 @@ so.
 ------------------------------------------------------------------------
 titleOf = (slug Text) -> {
   i = List.index_of(slugs, slug)
-  t = if i < 0 { slug } else { List.at(titles, i) as Text }
-  if t == "" { "#{slug}  (not found here: no ticket file in this checkout)" } else { t }
+  t = if (i < 0) slug else List.at(titles, i) as Text
+  if (t == "") "#{slug}  (not found here: no ticket file in this checkout)" else t
 }
 createdOf = (slug Text) -> {
   i = List.index_of(slugs, slug)
-  if i < 0 { "" } else { List.at(createds, i) as Text }
+  if (i < 0) "" else List.at(createds, i) as Text
 }
 commitOf = (slug Text) -> {
   i = List.index_of(slugs, slug)
-  if i < 0 { "" } else { List.at(commits, i) as Text }
+  if (i < 0) "" else List.at(commits, i) as Text
 }
 
 ------------------------------------------------------------------------
@@ -269,7 +269,7 @@ narrower, down to a 45-wide screen.
 fits = (w Integer, total Integer) -> {
   fitMin = (w + 3) / 43
   fitMax = (w + 3 + 52) / 53
-  floor = if w < 45 { 1 } else { 2 }
+  floor = if (w < 45) 1 else 2
   clamp(Math.max(floor, Math.min(fitMax, fitMin)), 1, Math.max(1, total))
 }
 shown = () -> fits(width, List.size(board))
@@ -282,7 +282,7 @@ cardWidth = () -> {
 The board's own height, the split pane under it, and its columns' bodies
 under the header and rule.
 ------------------------------------------------------------------------
-boardHeight = () -> if split { (height * 3 + 3) / 4 } else { height - 2 }
+boardHeight = () -> if (split) (height * 3 + 3) / 4 else height - 2
 bodyHeight = () -> {
   b Integer = boardHeight
   Math.max(1, b - 2)
@@ -326,7 +326,7 @@ cardsAt = (i Integer) -> {
   repeat while k < List.size(all) {
     s = List.at(all, k) as Text
     hit = matches(s)
-    shown <- if hit { List.append(shown, s) } else { shown }
+    shown <- if (hit) List.append(shown, s) else shown
     k <- k + 1
   }
   shown
@@ -368,12 +368,12 @@ A column's remembered row, within its cards; and its first card shown.
 ------------------------------------------------------------------------
 rowOf = (slug Text, count Integer) -> {
   i = List.index_of(seen, slug)
-  r Integer = if i < 0 { 0 } else { List.at(rowsOf, i) as Integer }
+  r Integer = if (i < 0) 0 else List.at(rowsOf, i) as Integer
   clamp(r, 0, Math.max(0, count - 1))
 }
 topOf = (slug Text) -> {
   i = List.index_of(seen, slug)
-  if i < 0 { 0 } else { List.at(topsOf, i) as Integer }
+  if (i < 0) 0 else List.at(topsOf, i) as Integer
 }
 remember! = (slug Text, row Integer, top Integer) -> {
   i = List.index_of(seen, slug)
@@ -417,7 +417,7 @@ bodyOf = (cards List[Text], cw Integer, space Integer, top Integer, cursor Integ
     plain List[Text] = checkStyled(slug, status, claimStyled(slug, ls))
     style = if slug == grabbed { "\u{1b}[30;43m" } else if k == cursor { "\u{1b}[7m" } else { "" }
     \ The cursor's or the carried style, again after each reset a claim's styling or a check makes.
-    styled = if style == "" { plain } else { List.map(plain) (l Text) -> { "#{style}#{Text.replace(Text.replace(l, "\u{1b}[0m", "\u{1b}[0m#{style}"), "\u{1b}[39m", "\u{1b}[39m#{style}")}\u{1b}[0m" } }
+    styled = if (style == "") plain else List.map(plain) (l Text) -> { "#{style}#{Text.replace(Text.replace(l, "\u{1b}[0m", "\u{1b}[0m#{style}"), "\u{1b}[39m", "\u{1b}[39m#{style}")}\u{1b}[0m" }
     out <- List.concat(out, styled)
     k <- k + 1
   }
@@ -448,27 +448,27 @@ last line cut to `…` when the rest doesn't.
 splitPane = (slug Text, body List[Text], room Integer) -> {
   rule = [Text.repeat("─", width)]
   head = Text.size(" #{titleOf(slug)}")
-  when = if createdOf(slug) == "" { "" } else { " · #{createdOf(slug)}" }
+  when = if (createdOf(slug) == "") "" else " · #{createdOf(slug)}"
   line = fit(" #{titleOf(slug)}#{when} · #{slug}.md", width)
   i = List.index_of(claimSlugs, slug)
-  claimed List[Text] = if i < 0 { [] } else { ["\u{1b}[38;5;#{List.at(claimColours, i)}m#{fit(" #{List.at(claimLines, i)}", width)}\u{1b}[0m"] }
+  claimed List[Text] = if (i < 0) [] else ["\u{1b}[38;5;#{List.at(claimColours, i)}m#{fit(" #{List.at(claimLines, i)}", width)}\u{1b}[0m"]
   top List[Text] = List.concat(List.concat(rule, ["\u{1b}[1m#{Text.take(line, head)}\u{1b}[0m\u{1b}[2m#{Text.from(line, head)}\u{1b}[0m"]), List.append(claimed, fit("", width)))
   space Integer = Math.max(0, room - List.size(top))
-  shown = if List.size(body) > space { List.append(List.take(body, Math.max(0, space - 1)), "…") } else { body }
+  shown = if (List.size(body) > space) List.append(List.take(body, Math.max(0, space - 1)), "…") else body
   rows *List[Text] = top
   i *Integer = 0
   repeat while i < space and i < List.size(shown) {
     rows <- List.append(rows, fit(" #{List.at(shown, i)}", width))
     i <- i + 1
   }
-  if slug == "" { rule } else { rows }
+  if (slug == "") rule else rows
 }
 
 ------------------------------------------------------------------------
 The screen: the peek, or the board.
 ------------------------------------------------------------------------
 paint! = {
-  if not ticketsRead { paintReading! } else if peeking == "" { paintBoard! } else { paintPeek! }
+  if (not ticketsRead) paintReading! else if (peeking == "") paintBoard! else paintPeek!
 }
 
 ------------------------------------------------------------------------
@@ -496,7 +496,7 @@ paintBoard! = {
   cw Integer = cardWidth
   space Integer = bodyHeight
   col <- clamp(col, 0, Math.max(0, total - 1))
-  slid = if col < left { col } else if col >= left + n { col - n + 1 } else { left }
+  slid = if (col < left) col else if (col >= left + n) col - n + 1 else left
   left <- clamp(slid, 0, Math.max(0, total - n))
   header *Text = ""
   rule *Text = ""
@@ -515,29 +515,29 @@ paintBoard! = {
     top Integer = scrollTop(heightsOf!(cards, cw), row, topOf(slug), space)
     \ Kept unless a key or a focus moved the row while the cards were laid out: that paints again.
     if rowOf(slug, count) == row { remember!(slug, row, top) }
-    tally = if at == col and count > 0 { "#{row + 1} / #{count}" } else { "#{count}" }
+    tally = if (at == col and count > 0) "#{row + 1} / #{count}" else "#{count}"
     plain = fit(" #{name} #{tally}", cw)
-    more = if i == 0 and left > 0 { "‹#{Text.from(plain, 1)}" } else { plain }
-    label = if i == n - 1 and left + n < total { "#{Text.take(more, cw - 1)}›" } else { more }
+    more = if (i == 0 and left > 0) "‹#{Text.from(plain, 1)}" else plain
+    label = if (i == n - 1 and left + n < total) "#{Text.take(more, cw - 1)}›" else more
     title = if at == col { "\u{1b}[1;7m#{label}\u{1b}[0m" } else { "\u{1b}[1m#{label}\u{1b}[0m" }
-    lines List[Text] = bodyOf(cards, cw, space, top, if at == col { row } else { 0 - 1 }, slug)
-    header <- if i == 0 { title } else { "#{header}   #{title}" }
-    rule <- if i == 0 { Text.repeat("─", cw) } else { "#{rule}   #{Text.repeat("─", cw)}" }
-    body <- if i == 0 { lines } else { beside(body, lines) }
-    chosen <- if at == col and count > 0 { List.at(cards, row) as Text } else { chosen }
+    lines List[Text] = bodyOf(cards, cw, space, top, if (at == col) row else 0 - 1, slug)
+    header <- if (i == 0) title else "#{header}   #{title}"
+    rule <- if (i == 0) Text.repeat("─", cw) else "#{rule}   #{Text.repeat("─", cw)}"
+    body <- if (i == 0) lines else beside(body, lines)
+    chosen <- if (at == col and count > 0) List.at(cards, row) as Text else chosen
     \ The card just above too: whether it fits again, and the column scrolls back, is its height.
     from Integer = Math.max(0, top - 1)
     open <- List.append(open, "#{slug} #{from} #{space + top - from}")
     i <- i + 1
   }
   window!(open)
-  under = if chosen == "" { "" } else { "#{titleOf(chosen)}  (#{chosen})" }
+  under = if (chosen == "") "" else "#{titleOf(chosen)}  (#{chosen})"
   above = List.concat([header, rule], body)
   room = height - List.size(above) - 1
   below List[Text] = Peek.lines(chosen, width - 2)
   paneLines = splitPane(chosen, below, room)
   underLine = ["\u{1b}[2m#{fit(under, width)}\u{1b}[0m"]
-  pane List[Text] = if split { paneLines } else { underLine }
+  pane List[Text] = if (split) paneLines else underLine
   filled *List[Text] = pane
   repeat while split and List.size(filled) < room {
     filled <- List.append(filled, "")
@@ -597,13 +597,13 @@ keysLine = () -> {
     "#{fit("Filter: #{filter}█", Math.max(0, width - Text.size(hint)))}#{dim(fit(hint, Math.min(width, Text.size(hint))))}"
   } else if picking {
     hint = "  enter/space drop  esc cancel"
-    to = if picked == "" or List.size(board) == 0 { "" } else { "  → #{nameAt(col)}" }
-    why = if message == "" { "" } else { "  (#{message})" }
+    to = if (picked == "" or List.size(board) == 0) "" else "  → #{nameAt(col)}"
+    why = if (message == "") "" else "  (#{message})"
     "#{fit("Move to: #{picked}█#{to}#{why}", Math.max(0, width - Text.size(hint)))}#{dim(fit(hint, Math.min(width, Text.size(hint))))}"
   } else if jumping {
     hint = "  enter/space stay  esc back"
-    to = if jumped == "" or List.size(board) == 0 { "" } else { "  → #{nameAt(col)}" }
-    why = if message == "" { "" } else { "  (#{message})" }
+    to = if (jumped == "" or List.size(board) == 0) "" else "  → #{nameAt(col)}"
+    why = if (message == "") "" else "  (#{message})"
     "#{fit("Jump to: #{jumped}█#{to}#{why}", Math.max(0, width - Text.size(hint)))}#{dim(fit(hint, Math.min(width, Text.size(hint))))}"
   } else if message != "" {
     fit(message, width)
@@ -613,8 +613,8 @@ keysLine = () -> {
     dim(fit("filter \"#{filter}\"  / change  esc clear  arrows move  space grab  enter view  e edit  d delete  q quit", width))
   } else {
     \ `g` only for a ticket with a commit to open.
-    hub = if commitOf(selected) == "" { "" } else { "g github  " }
-    dim(fit("arrows move  space grab  m move to  j jump to  enter view  / filter  f #{if split { "full" } else { "split" }}  e edit  d delete  u release  b block  c/C copy slug/title  #{hub}n new  r reload  q quit", width))
+    hub = if (commitOf(selected) == "") "" else "g github  "
+    dim(fit("arrows move  space grab  m move to  j jump to  enter view  / filter  f #{if (split) "full" else "split"}  e edit  d delete  u release  b block  c/C copy slug/title  #{hub}n new  r reload  q quit", width))
   }
 }
 
@@ -627,7 +627,7 @@ columnOf = (slug Text) -> {
   repeat while i < List.size(board) and found == "" {
     cards List[Text] = cardsAt(i)
     name = nameAt(i)
-    found <- if List.contains(cards, slug) { name } else { found }
+    found <- if (List.contains(cards, slug)) name else found
     i <- i + 1
   }
   found
@@ -643,15 +643,15 @@ paintPeek! = {
   count = List.size(lines)
   space Integer = Math.max(1, height - 4)
   peekTop <- clamp(peekTop, 0, Math.max(0, count - space))
-  when = if createdOf(peeking) == "" { "" } else { "  ·  #{createdOf(peeking)}" }
+  when = if (createdOf(peeking) == "") "" else "  ·  #{createdOf(peeking)}"
   shown List[Text] = over(List.range(space)) (y) -> {
     at = peekTop + y
-    fit(if at < count { " #{List.at(lines, at)}" } else { "" }, width)
+    fit(if (at < count) " #{List.at(lines, at)}" else "", width)
   }
-  more = if count > space { "#{peekTop + 1}-#{Math.min(count, peekTop + space)}/#{count}  " } else { "" }
-  hub = if commitOf(peeking) == "" { "" } else { "g github  " }
+  more = if (count > space) "#{peekTop + 1}-#{Math.min(count, peekTop + space)}/#{count}  " else ""
+  hub = if (commitOf(peeking) == "") "" else "g github  "
   ci = List.index_of(claimSlugs, peeking)
-  claim = if ci < 0 { "" } else { "  ·  #{List.at(claimLines, ci)}" }
+  claim = if (ci < 0) "" else "  ·  #{List.at(claimLines, ci)}"
   top List[Text] = ["\u{1b}[1m#{fit(" #{titleOf(peeking)}", width)}\u{1b}[0m", "\u{1b}[2m#{fit(" #{columnOf(peeking)}#{when}  ·  #{peeking}.md#{claim}", width)}\u{1b}[0m", Text.repeat("─", width)]
   foot Text = if confirming != "" and releasing { fit("Release the claim on #{confirming}? (y/n)", width) }
     else if confirming != "" { fit("Delete #{confirming}.md? (y/n)", width) }
@@ -670,7 +670,7 @@ Up and down step through a column, wrapping at its ends; a page stops at
 them.
 ------------------------------------------------------------------------
 stepRow = (row Integer, by Integer, count Integer) -> {
-  if count <= 0 { 0 } else if by == 1 or by == 0 - 1 { (row + by + count) % count } else { clamp(row + by, 0, count - 1) }
+  if (count <= 0) 0 else if (by == 1 or by == 0 - 1) (row + by + count) % count else clamp(row + by, 0, count - 1)
 }
 
 ------------------------------------------------------------------------
@@ -684,7 +684,7 @@ rowAtLine = (heights List[Integer], top Integer, y Integer) -> {
     line <- line + heightAt(heights, k)
     k <- k + 1
   }
-  if count == 0 { 0 } else { k }
+  if (count == 0) 0 else k
 }
 heightAt = (heights List[Integer], k Integer) -> {
   h = List.at(heights, k) as Integer
@@ -763,14 +763,14 @@ recarry! = {
   here Text = slugAt(col)
   all List[Text] = allAt(col)
   at = List.index_of(all, card)
-  prev = if at > 0 { List.at(all, at - 1) as Text } else { "" }
-  next = if at >= 0 and at + 1 < List.size(all) { List.at(all, at + 1) as Text } else { "" }
+  prev = if (at > 0) List.at(all, at - 1) as Text else ""
+  next = if (at >= 0 and at + 1 < List.size(all)) List.at(all, at + 1) as Text else ""
   refresh!
   before <- board
   to *Integer = 0 - 1
   i *Integer = 0
   repeat while i < List.size(board) {
-    to <- if slugAt(i) == here { i } else { to }
+    to <- if (slugAt(i) == here) i else to
     i <- i + 1
   }
   known Boolean = Tickets.has(card)
@@ -801,7 +801,7 @@ focus! = (slug Text) -> {
     }
     i <- i + 1
   }
-  wanted <- if found { "" } else { slug }
+  wanted <- if (found) "" else slug
 }
 
 ========================================================================
@@ -834,8 +834,8 @@ drop! = {
   to Text = slugAt(col)
   all List[Text] = allAt(col)
   at = List.index_of(all, card)
-  prev = if at > 0 { List.at(all, at - 1) as Text } else { "" }
-  next = if at >= 0 and at + 1 < List.size(all) { List.at(all, at + 1) as Text } else { "" }
+  prev = if (at > 0) List.at(all, at - 1) as Text else ""
+  next = if (at >= 0 and at + 1 < List.size(all)) List.at(all, at + 1) as Text else ""
   grabbed <- ""
   picking <- false
   Board.place_near!(card, to, prev, next, at)
@@ -909,7 +909,7 @@ rowIn = (to Integer, row Integer) : Integer -> {
   filed List[Text] = List.filter(List.flatten(List.map(others) (c Board::Column) -> { c.cards })) (s) -> { s != grabbed }
   dated List[Text] = Tickets.unfiled(filed)
   at = List.index_of(dated, grabbed)
-  if at < 0 { List.size(List.filter(cardsAt(to)) (s) -> { s != grabbed }) } else { at }
+  if (at < 0) List.size(List.filter(cardsAt(to)) (s) -> { s != grabbed }) else at
 }
 
 ------------------------------------------------------------------------
@@ -1043,13 +1043,13 @@ The card under the cursor, by its slug: "" for none.
 ------------------------------------------------------------------------
 selected = () -> {
   total = List.size(board)
-  if total == 0 { "" } else { selectedIn(col) }
+  if (total == 0) "" else selectedIn(col)
 }
 selectedIn = (i Integer) -> {
   cards List[Text] = cardsAt(i)
   here = slugAt(i)
   row Integer = rowOf(here, List.size(cards))
-  if List.size(cards) > 0 { List.at(cards, row) as Text } else { "" }
+  if (List.size(cards) > 0) List.at(cards, row) as Text else ""
 }
 
 ------------------------------------------------------------------------
@@ -1149,7 +1149,7 @@ filtered! = (was Text) -> {
   if filter == "" {
     refocusing <- ""
     refocus!(was)
-  } else if refocusing == "" { refocusing <- if was == "" { " " } else { was } }
+  } else if refocusing == "" { refocusing <- if (was == "") " " else was }
 }
 
 ------------------------------------------------------------------------
@@ -1174,9 +1174,9 @@ Inbox when that column is no status the columns file names (the board
 names such a column `?status`).
 ------------------------------------------------------------------------
 make! = (title Text) -> {
-  here Text = if List.size(board) > 0 { slugAt(col) } else { "inbox" }
-  named Text = if List.size(board) > 0 { nameAt(col) } else { "" }
-  status = if Text.starts_with(named, "?") { "inbox" } else { here }
+  here Text = if (List.size(board) > 0) slugAt(col) else "inbox"
+  named Text = if (List.size(board) > 0) nameAt(col) else ""
+  status = if (Text.starts_with(named, "?")) "inbox" else here
   created = Process.today
   slug = Tickets.make!(title, created)
   Board.place!(slug, status, 0)
@@ -1285,12 +1285,12 @@ block! = {
   s Text = selected
   i = List.index_of(claimSlugs, s)
   mine = i >= 0 and List.at(claimOwn, i)
-  here = if List.size(board) == 0 { "" } else { (List.at(board, col) as Board::Column).slug }
+  here = if (List.size(board) == 0) "" else (List.at(board, col) as Board::Column).slug
   if s != "" and here == "active" and mine {
     was = List.contains(Claims.flagged, s)
     Claims.toggle!(s)
     refreshClaims!
-    message <- if was { "unblocked #{s}" } else { "blocked #{s}" }
+    message <- if (was) "unblocked #{s}" else "blocked #{s}"
     sync!
   } else if s != "" {
     message <- "only this station's cards in WIP are blocked"
@@ -1300,7 +1300,7 @@ block! = {
 copy! = (what Text) -> {
   s = selected
   if s != "" {
-    text = if what == "title" { titleOf(s) } else { s }
+    text = if (what == "title") titleOf(s) else s
     said Text = copied!(text, what)
     message <- said
   }
@@ -1309,8 +1309,8 @@ copied! = (text Text, what Text) : Text -> {
   :code, :err = Process.run!(command: "pbcopy", input: text)
   c Integer = code
   e Text = err
-  why = if e == "" { "pbcopy exited #{c}" } else { e }
-  if c == 0 { "#{what} copied" } else { "copy: #{why}" }
+  why = if (e == "") "pbcopy exited #{c}" else e
+  if (c == 0) "#{what} copied" else "copy: #{why}"
 }
 
 ------------------------------------------------------------------------
@@ -1324,7 +1324,7 @@ openCommit! = (slug Text) -> {
     :code, :err = Process.run!(command: "open '#{url}'", input: "")
     c Integer = code
     e Text = err
-    why = if e == "" { "open exited #{c}" } else { e }
+    why = if (e == "") "open exited #{c}" else e
     if c != 0 { message <- "open: #{why}" }
   }
 }
@@ -1439,7 +1439,7 @@ browseKey! = (k Text) -> {
 key! = (k Text) -> {
   inKey <- true
   message <- ""
-  if prompting { promptKey!(k) } else if rejecting != "" { rejectKey!(k) } else if confirming != "" { confirmKey!(k) } else if peeking != "" { peekKey!(k) } else if filtering { filterKey!(k) } else if jumping { jumpKey!(k) } else if picking { pickKey!(k) } else if grabbed != "" { carryKey!(k) } else { browseKey!(k) }
+  if (prompting) promptKey!(k) else if (rejecting != "") rejectKey!(k) else if (confirming != "") confirmKey!(k) else if (peeking != "") peekKey!(k) else if (filtering) filterKey!(k) else if (jumping) jumpKey!(k) else if (picking) pickKey!(k) else if (grabbed != "") carryKey!(k) else browseKey!(k)
   here = selected
   cursorCard <- here
   inKey <- false
@@ -1487,7 +1487,7 @@ press! = (i Integer, row Integer, x Integer, y Integer, at Integer) -> {
     peeking <- card
     peekTop <- 0
   }
-  pressCard <- if again { "" } else { card }
+  pressCard <- if (again) "" else card
   pressAt <- at
   pressing <- not again
   heldX <- x
@@ -1523,7 +1523,7 @@ it.
 carryTo! = (x Integer, y Integer) -> {
   total = List.size(board)
   n Integer = shown
-  to Integer = if x <= 0 and left > 0 { left - 1 } else if x >= width - 1 and left + n < total { left + n } else { columnAtX(x) }
+  to Integer = if (x <= 0 and left > 0) left - 1 else if (x >= width - 1 and left + n < total) left + n else columnAtX(x)
   if to >= 0 {
     row Integer = rowIn(to, rowUnder!(to, y))
     among List[Text] = cardsAt(to)
@@ -1540,7 +1540,7 @@ rowUnder! = (i Integer, y Integer) : Integer -> {
   line = clamp(y - 2, 0, bodyHeight - 1)
   row Integer = rowAtLine(hs, top, line)
   below Integer = List.sum(List.slice(hs, top, row + 1))
-  if line >= below { List.size(cards) } else { row }
+  if (line >= below) List.size(cards) else row
 }
 wheel! = (i Integer, by Integer) -> {
   slug = slugAt(i)
@@ -1558,7 +1558,7 @@ columnAtX = (x Integer) -> {
   n Integer = shown
   i = x / (cw + 3)
   inside = x % (cw + 3) < cw
-  if inside and i < n and left + i < List.size(board) { left + i } else { 0 - 1 }
+  if (inside and i < n and left + i < List.size(board)) left + i else 0 - 1
 }
 
 ------------------------------------------------------------------------
@@ -1575,7 +1575,7 @@ rowAtY! = (i Integer, y Integer) : Integer -> {
   top Integer = topOf(slugAt(i))
   row Integer = rowAtLine(hs, top, line)
   below Integer = List.sum(List.slice(hs, top, row + 1))
-  if line < 0 or line >= space or List.size(cards) == 0 or line >= below { 0 - 1 } else { row }
+  if (line < 0 or line >= space or List.size(cards) == 0 or line >= below) 0 - 1 else row
 }
 
 ========================================================================
@@ -1608,7 +1608,7 @@ refreshClaims! = {
     c = List.at(cs, i) as Claims::Claim
     station = c.station
     since = c.since
-    last = if c.last == "" { since } else { c.last }
+    last = if (c.last == "") since else c.last
     quiet Integer = Station.quiet(last)
     sinceQuiet Integer = Station.quiet(since)
     age = Station.ago(last)
@@ -1616,15 +1616,15 @@ refreshClaims! = {
     colour Integer = Station.colour(station)
     old = quiet >= 0 and Math.to_float(quiet) > staleMinutes
     handle = List.at(hs, i)
-    agent = if c.agent { " (agent)" } else { "" }
+    agent = if (c.agent) " (agent)" else ""
     \ Each time only when it reads as one (board.mjs's `claimLine`).
-    lastly = if quiet >= 0 and last != since { " (last activity #{age} ago)" } else { "" }
-    heldFor = if sinceQuiet >= 0 { ", #{held} ago" } else { "" }
-    flag = if old { ", stale" } else { "" }
-    aged = if old { " #{age}" } else { "" }
+    lastly = if (quiet >= 0 and last != since) " (last activity #{age} ago)" else ""
+    heldFor = if (sinceQuiet >= 0) ", #{held} ago" else ""
+    flag = if (old) ", stale" else ""
+    aged = if (old) " #{age}" else ""
     waits = List.contains(flagged, c.slug)
-    says = if waits { ": Blocked" } else { "" }
-    waiting = if waits { ", blocked" } else { "" }
+    says = if (waits) ": Blocked" else ""
+    waiting = if (waits) ", blocked" else ""
     slugs2 <- List.append(slugs2, c.slug)
     colours <- List.append(colours, colour)
     tags <- List.append(tags, " [#{handle}#{says}]#{aged}")
@@ -1683,7 +1683,7 @@ held! = (ts List[Tickets::Ticket]) -> {
     }
     k <- k + 1
   }
-  matched <- if filter == "" { [] } else { List.map(ts) (t Tickets::Ticket) -> { t.slug } }
+  matched <- if (filter == "") [] else List.map(ts) (t Tickets::Ticket) -> { t.slug }
   ticketsRead <- true
   forgetHeights!
   if refocusing != "" and filter != "" {
@@ -1746,7 +1746,7 @@ titled! = () : Text -> {
   :code, :out, :err = Git.run!(dir: "../..", args: ["rev-parse", "--show-toplevel"])
   c Integer = code
   top Text = Text.trim(out)
-  if c == 0 and top != "" { "Kanban — #{List.last(Text.split(top, "/"))}" } else { "Kanban" }
+  if (c == 0 and top != "") "Kanban — #{List.last(Text.split(top, "/"))}" else "Kanban"
 }
 
 ------------------------------------------------------------------------
@@ -1790,7 +1790,7 @@ begin! = {
   \ A change keeps the cursor on its ticket, and a carried card where it's carried.
   sub Board.changes, (n Integer) -> {
     rearranging <- true
-    if grabbed == "" { keep! } else { recarry! }
+    if (grabbed == "") keep! else recarry!
     rearranging <- false
     paint!
   }
@@ -1836,8 +1836,8 @@ print! = (only List[Text]) -> {
 }
 
 args = Process.args
-mode = if List.size(args) > 0 { List.first(args) as Text } else { "" }
+mode = if (List.size(args) > 0) List.first(args) as Text else ""
 printing = mode == "--print"
 watching = mode == "--watch"
-statuses = if printing or watching { List.from(args, 1) } else { [] }
-if printing { print!(statuses) } else if watching { watch!(statuses) } else { start! }
+statuses = if (printing or watching) List.from(args, 1) else []
+if (printing) print!(statuses) else if (watching) watch!(statuses) else start!

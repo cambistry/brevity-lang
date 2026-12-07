@@ -14,10 +14,10 @@ wrap = (line Text, w Integer) -> {
   repeat while Text.size(rest) > w {
     head = Text.take(rest, w + 1)
     back = Text.index_of(Text.reverse(head), " ")
-    at = if back < 0 { w } else { Text.size(head) - 1 - back }
-    cut = if at <= 0 { w } else { at }
+    at = if (back < 0) w else Text.size(head) - 1 - back
+    cut = if (at <= 0) w else at
     out <- List.append(out, Text.take(rest, cut))
-    rest <- if Text.at(rest, cut) == " " { Text.from(rest, cut + 1) } else { Text.from(rest, cut) }
+    rest <- if (Text.at(rest, cut) == " ") Text.from(rest, cut + 1) else Text.from(rest, cut)
   }
   List.append(out, rest)
 }
@@ -32,10 +32,10 @@ bodyLines = (body Text) -> {
   i *Integer = 0
   repeat while i < List.size(all) and heading < 0 {
     l = List.at(all, i) as Text
-    heading <- if Text.starts_with(l, "# ") { i } else { heading }
+    heading <- if (Text.starts_with(l, "# ")) i else heading
     i <- i + 1
   }
-  rest = if heading < 0 { all } else { List.concat(List.take(all, heading), List.from(all, heading + 1)) }
+  rest = if (heading < 0) all else List.concat(List.take(all, heading), List.from(all, heading + 1))
   first *Integer = 0
   repeat while first < List.size(rest) and blank(rest, first) {
     first <- first + 1
@@ -70,6 +70,6 @@ a slug with no ticket.
     wrapped <- List.concat(wrapped, wrap(Text.trim_end(l), width))
     i <- i + 1
   }
-  out = if List.size(wrapped) == 0 { ["(no description)"] } else { wrapped }
+  out = if (List.size(wrapped) == 0) ["(no description)"] else wrapped
   return out
 }
