@@ -13,3 +13,7 @@ created: 2026-12-07
   their place. Code that needs one uses a declared type or another form.
 - Follows `notes/tuple-2026-12-06.md` (the name) and `a-tuple-s-wire-tag-is-its-shape` (no tag
   names a tuple on the wire).
+- **The literal is the form, anywhere a value stands** (the user, 2026-12-07): parentheses holding
+  a comma or a \`name:\` are a tuple: \`f((k, b: "x"))\`, \`return r: (k, b: "x")\`,
+  \`if (c) (k, b: "x") else null\`, \`[(1, 2), (3, 4)]\`. \`(x)\` stays \`x\`. A shape type joins
+  unions: \`(Integer, b: Text) | null\`. \`Tuple(…)\` goes.
