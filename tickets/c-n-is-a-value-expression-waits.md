@@ -1,12 +1,16 @@
 ---
 created: 2026-12-07
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/writes-are-one-way-and-waits-to-waits
 ---
 # (c <- n) is a value expression (waits)
 
-## Blocked
+## Covered by `writes-are-one-way-and-waits-to-waits` (2026-12-07)
 
-Waits on question 1 of `writes-are-one-way-and-waits-to-waits` (how a waiting write gets its ack
-on the wire): `(c <- n)` as a replying body's last line is the reply and waits, which needs that
-ack. As written, this is that ticket's `(c <- n)` bullet (`(c <- n)` as a statement: an
-unused-value error; as a replying body's last line: the reply, waiting). Asked whether it is
-a split to work on its own or covered there. Nothing started.
+This ticket is that one's `(c <- n)` bullet, folded into it, as the user decided. Its branch
+builds both halves on js, erlang and rust, tested in `__tests__/operators/write_waits.test.js`:
+
+- `(c <- n)` on a line of its own mid-body is a compile error, an unused value.
+- As a replying body's last line (`@last! = (n Integer) : Integer -> { …; (total <- m) }`) it is
+  the reply, and waits for the write to land.
+
+Nothing of its own to land: it is done when that one lands.
