@@ -3,7 +3,7 @@ created: 2026-12-07
 ---
 # Fix: a call's List of records, put in a field of a returned tuple, replies [null]
 
-Found modelling peer sync (`notes/board-sync-in-brevity-2026-12-07.md`), js under opre.
+Found modelling peer sync (`notes/peers-and-types-2026-12-07.md`), js under opre.
 
 Problem: a getter's `List[Entry]` reply, returned in a named field of a tuple, replies its
 elements as `null`, though `ty` says `List[:Entry]`. The cell read directly, or the getter's

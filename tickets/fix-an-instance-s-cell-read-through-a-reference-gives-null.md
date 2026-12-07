@@ -3,7 +3,7 @@ created: 2026-12-07
 ---
 # Fix: an instance's public cell read through a lambda param or a constructor param gives null
 
-Found modelling peer sync (`notes/board-sync-in-brevity-2026-12-07.md`), js under opre.
+Found modelling peer sync (`notes/peers-and-types-2026-12-07.md`), js under opre.
 
 Problem: reading another instance's public cell or published constructor param through a
 lambda param or a constructor param yields `null`. Reading the same instance by name, through

@@ -6,7 +6,7 @@ created: 2026-12-07
 Not part of the current peer-sync phase, which uses core types and tuples only. It stands on its
 own: any actor using another file's type.
 
-Note: `notes/a-type-across-nodes-2026-12-07.md`, "A local copy of a type's singleton". Prior art:
+Note: `notes/peers-and-types-2026-12-07.md`, "A local copy of a type's singleton". Prior art:
 `notes/actorization-bundling-2026-05-15.md` ("bundle location follows actor location", and its
 selective `*List(...) with { sort, filter }`).
 

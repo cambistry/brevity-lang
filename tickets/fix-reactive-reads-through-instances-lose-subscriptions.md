@@ -3,7 +3,7 @@ created: 2026-12-07
 ---
 # Fix: reactive reads through several instances in one file lose subscriptions
 
-Found modelling peer sync (`notes/board-sync-in-brevity-2026-12-07.md`), js under opre. Blocks
+Found modelling peer sync (`notes/peers-and-types-2026-12-07.md`), js under opre. Blocks
 modelling the peer mesh in Brevity.
 
 Problem: three `Peer` instances (`one`, `two`, `hub`) each hold `Link`s to the others. A peer's

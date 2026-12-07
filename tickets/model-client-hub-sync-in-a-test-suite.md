@@ -3,7 +3,7 @@ created: 2026-12-07
 ---
 # Client–hub sync should be modelled as two Brevity actors, the hub settling conflicts
 
-Design: `notes/board-peers-2026-12-07.md` (the hub is a peer; peers subscribe to each other;
+Design: `notes/peers-and-types-2026-12-07.md` (the hub is a peer; peers subscribe to each other;
 a write only on change is the circularity guard). Decisions below are the user's, 2026-12-07.
 
 Today: client–hub sync exists only as notes and a scratch run of two mutually subscribed peers.
@@ -24,7 +24,7 @@ each gap met, with its workaround, in the ticket as it's found.
   by one. Otherwise the hub's value stands. The first edit to reach the hub wins.
 - **One script, two instances:** `Client` and `Hub` classes in one test script, run with
   `__tests__/helpers.js` on every target. No opre: the separate-files form needs the hub to
-  subscribe to an address handed to it, an open gap (`notes/board-sync-in-brevity-2026-12-07.md`).
+  subscribe to an address handed to it, an open gap (`notes/peers-and-types-2026-12-07.md`, Gaps).
 - **A conflict is made by taking the client offline:** a flag on the client gates its link both
   ways. Offline, both sides edit; back online, the test checks who won.
 - **Plain key/value state:** entries of key, value and version, each a tuple

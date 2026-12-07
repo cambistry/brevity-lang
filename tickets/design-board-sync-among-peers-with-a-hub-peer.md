@@ -3,8 +3,7 @@ created: 2026-12-07
 ---
 # Design: board sync among peers, the hub one of them
 
-Notes (2026-12-07, the newest first): `notes/board-peers-2026-12-07.md`,
-`notes/board-sync-in-brevity-2026-12-07.md`, `notes/board-sync-hub-2026-12-07.md`. A first pass at
+Notes (2026-12-07): `notes/board-sync-2026-12-07.md`, `notes/peers-and-types-2026-12-07.md`. A first pass at
 step 2 of `the-board-coordinates-over-a-hub-not-a-git-branch`, unsigned, with accounts on the hub.
 
 Today: stations sync the board through the `kanban` branch on GitHub. The board's windows on one

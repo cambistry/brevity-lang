@@ -7,7 +7,7 @@ created: 2026-12-07
 and tuples, which travel untagged, so the problem below doesn't arise yet. This ticket is for
 when declared types cross nodes, as a library would need.
 
-Note: `notes/a-type-across-nodes-2026-12-07.md`. Raised by a library `Peer[T]` (written in
+Note: `notes/peers-and-types-2026-12-07.md`, "Types across nodes". Raised by a library `Peer[T]` (written in
 Brevity, not built in) that syncs a `T` among peers through Opre alone.
 
 Today: a type's wire identity is its authority, the path where it's defined
