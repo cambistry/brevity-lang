@@ -20,3 +20,19 @@ JavaScript's forms.
 Builds on `parens-build-a-tuple-in-an-argument-and-an-annotated-bind`; ahead of
 `a-tuple-is-a-form-not-a-type`, whose tests can then drop literal-name `Tuple.put`.
 
+
+## Review (the user, 2026-12-07)
+
+- A named rest takes the positionals: confirmed, as built.
+- What spreads: a tuple; a List, its elements into positional slots (`(...xs, z: 3)` with
+  `xs = [1, 2]` is `(1, 2, z: 3)`). A value of a core type that isn't a collection (Integer,
+  Boolean, …) doesn't spread: a compile error. A type may later spread in a way of its own (Text
+  into characters); none does yet.
+- The merge stays at runtime for now; to revisit as slots at compile time where shapes are known
+  (a List's spread can't be).
+
+On the branch (`881fdccc`), `(...n, z: 3)` with `n Integer` and `(...xs, z: 3)` with
+`xs List[Integer]` both compile, untested. On js, `BvObject.pack` takes an untagged array's
+elements as positionals (a List spreads as wanted, by accident) and a number as a named part
+(wrong, silently). Wanted before it's accepted: the compile error for a non-collection spread,
+and a List's spread tested on js, erlang and rust.
