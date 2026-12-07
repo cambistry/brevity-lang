@@ -5229,9 +5229,35 @@ function spreadObjectReturns(ast) {
   // A lambda's return node is `Return`; a handler's / function's is `Reply`.
   // A param's tags came with the request. A local's didn't, so it forwards none.
   const locals = new Set();
+  // An Object built and replied whole (\`-> Object(k, b: 1)\`): bound to an Object local first, and
+  // that spread. (\`o = Object(k, b: 1)\` binds its one positional value: no Object.)
+  let seq = 0;
+  const isBuilt = (e) => e?.type === 'ObjectConstructor';
+  const viaLocal = (expr) => {
+    const name = `__built_object${++seq}`;
+    locals.add(name);
+    return [{ type: 'TypedAssign', name, typeNameEnc: 'Object', value: expr }, { spread: true, name, localObject: true }];
+  };
   const walk = (node, types, retType) => {
     if (!node || typeof node !== 'object') return;
-    if (Array.isArray(node)) { node.forEach(n => walk(n, types, retType)); return; }
+    if (Array.isArray(node)) {
+      for (let i = 0; i < node.length; i++) {
+        const s = node[i];
+        const one = (s?.type === 'Reply' || s?.type === 'Return') && s.fields?.length === 1 ? s.fields[0] : null;
+        if (one && one.positional && one.typeEnc === undefined && isBuilt(one.expr)) {
+          const [bind, field] = viaLocal(one.expr);
+          s.fields = [field];
+          node.splice(i, 0, bind);
+          i++;
+        } else if (s?.type === 'ImplicitReturn' && isBuilt(s.expr)) {
+          const [bind, field] = viaLocal(s.expr);
+          node.splice(i, 1, bind, { type: retType, fields: [field] });
+          i++;
+        }
+      }
+      node.forEach(n => walk(n, types, retType));
+      return;
+    }
     if (Array.isArray(node.params) && Array.isArray(node.body)) {
       const inner = new Map(types);
       for (const p of node.params) if (p?.name) { inner.set(p.key || p.name, p.typeEnc); locals.delete(p.name); }
