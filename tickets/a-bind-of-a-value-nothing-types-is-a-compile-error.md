@@ -34,3 +34,17 @@ r Integer = f(n) + 1  \ fine
 
 Done when the note says so, the error is tested (`compileSource(...).toThrow`, one source per
 case), and the full suite and board tests are green.
+
+## Rejected (the user, 2026-12-07)
+
+The branch (`t/a-bind-of-a-value-nothing-types-is-a-compile-error`, c20c3a6a) adds
+`refuseUntypableBinds`, a second, partial inference: it traces syntax from untyped params (up to
+4 calls deep) to decide what nothing can type. Two places then decide a value's type, and what
+the compiler can't type for another reason (a construction, a call replying a function) is still
+bound untyped with no error, the silently different value the decision rules out. The depth
+limit lets a fifth level through the same way.
+
+Wanted: the check where the Work section put it. Every data bind `typeUntypedBinds` leaves
+untyped is refused, except the kinds kept untyped on purpose (an actor, a function, `Anything`,
+a List of anything). The inference gaps that surfaces are fixed or filed, never left silent. The
+tests, the error's wording and the note's line can stay. Moved to To Do.
