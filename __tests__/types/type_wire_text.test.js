@@ -101,3 +101,34 @@ describe('a typed value published to a subscription', () => {
   });
 });
 
+// An own call's reply is a message's: its Text escaped going out and plain once in. Passed
+// straight as another own call's arg, it goes out once more, and comes in plain once more.
+describe('a List of Text an own call replies, passed on', () => {
+  const script = `
+    wrap = (ls List[Text]) -> List.map(ls) (l Text) -> { "<#{l}>" }
+    pass = (ls List[Text]) -> ls
+    @one = (t Text) -> {
+      ls List[Text] = wrap([t])
+      return Text.size(List.first(ls) as Text)
+    }
+    @two = (t Text) -> {
+      ls List[Text] = pass(wrap([t]))
+      return Text.size(List.first(ls) as Text)
+    }
+    @three = (t Text) -> {
+      ls List[Text] = pass(pass([t]))
+      return Text.size(List.first(ls) as Text)
+    }
+  `;
+
+  it('keeps its backslashes as they were, bound or passed straight on', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [['a\\\\\\\\b'], 'one'], ty: [['Text']], from: 'c' } },
+      { output: { id: '1', re: [6], ty: ['Integer'], to: 'c' } },
+      { input: { id: '2', op: [['a\\\\\\\\b'], 'two'], ty: [['Text']], from: 'c' } },
+      { output: { id: '2', re: [6], ty: ['Integer'], to: 'c' } },
+      { input: { id: '3', op: [['a\\\\\\\\b'], 'three'], ty: [['Text']], from: 'c' } },
+      { output: { id: '3', re: [4], ty: ['Integer'], to: 'c' } },
+    );
+  });
+});

@@ -99,6 +99,11 @@ export function _bv_from_wire(tag, payload, _bv_types) {
   // A List's elements each come in as their own type: a typed value's Text fields plain too.
   if (_bv_is_list_tag(tag)) return Array.isArray(payload) ? payload.map(x => _bv_from_wire(tag[2][0], x, _bv_types))
     : _bv_is_cell(payload) ? { head: _bv_from_wire(tag[2][0], payload.head, _bv_types), tail: _bv_from_wire(tag, payload.tail, _bv_types) } : payload;
+  // A tag per value (a List's, its elements' tags, as `_bvTyOf` gives them): each value by its
+  // own, as `_bv_text_map` escaped it.
+  if (Array.isArray(tag) && !(typeof tag[0] === 'string' && tag[0].startsWith('%'))) {
+    return Array.isArray(payload) ? payload.map((x, i) => _bv_from_wire(tag[i], x, _bv_types)) : payload;
+  }
   const key = _bv_type_name(tag, _bv_types);
   if (!key || !Array.isArray(payload)) return payload;
   const decl = _bv_types[key];
