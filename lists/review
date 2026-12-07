@@ -5,3 +5,4 @@ a-use-name-replied-as-a-value-is-unbound-or-text
 parallel-assignment-declares-public-cells
 =======
 >>>>>>> Stashed changes
+a-bind-of-a-value-nothing-types-is-a-compile-error

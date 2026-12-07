@@ -1,5 +1,6 @@
 ---
 created: 2026-12-05
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-bind-of-a-value-nothing-types-is-a-compile-error
 ---
 # A bind of a value nothing types is a compile error
 
