@@ -5763,6 +5763,12 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       }
       skipBlanks();
       if (peek().type === 'EOF' || isEnd()) break;
+      // A destructure binds each name as a cell, as \`a = f()\` does (made so below).
+      // A core type's functions (\`map, filter = List\`) and an actor's entry (\`[k] = …\`) are their own.
+      if (!inTypeBlock && !coreDestructureAhead() && !actorKeyAhead() && isDestructureStart()) {
+        constructorBody.push(peek().type === 'LBRACKET' ? parseListDestructureAssign() : parseDestructureAssign());
+        continue;
+      }
       // `update = (v T, …) -> …` in a type's block: an entry like any, named `update`, which
       // the update operator (`<|`) on a cell of the type calls (src/type_namespaces.js).
       if (inTypeBlock && peek().type === 'KEYWORD' && peek().value === 'update' && tokens[pos + 1]?.type === 'EQUALS') {
@@ -6356,6 +6362,12 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           isRef,
         });
         initBody.push(AST.stateAssign(stmt.name, stmt.value, { isRef }));
+      } else if (stmt.type === 'DestructureAssign' || stmt.type === 'ListDestructure') {
+        // Each name a cell, as a bind's is, made once its lone names are settled
+        // (lowerBodyDestructures): it holds the destructure's place in the body till then.
+        const at = { type: 'BodyDestructure', stmt };
+        initBody.push(at);
+        bodyDestructures.push({ at, initBody, stateVarDecls, functions });
       }
     }
     // A protected cell is set by `{op: [[v], "$set"], to: ":~val"}`, from inside
@@ -6379,6 +6391,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   }
 
   const actors = [];
+  // Destructures in actor bodies, lowered once lone names are settled (lowerBodyDestructures).
+  const bodyDestructures = [];
   const dependencies = [];
   const types = [];
   let headerSeen = false;
@@ -7408,6 +7422,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   const result = AST.program(actors, dependencies, types);
   result.fileKind = fileKind;
   resolveLoneNames(result);
+  lowerBodyDestructures();
   // The file's names are settled: its classes, its types' paths, which lone names
   // are types. Its types are encoded here (src/parser_types.js), and the lowerings
   // after read and make encoded types.
@@ -7894,6 +7909,40 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   // and otherwise the param's local name (untyped). In scope: built-ins, the
   // file's types and classes (coercions included), and every name the
   // header binds.
+  // A destructure in an actor's body (a file's, a class's) binds each name as a cell, as
+  // \`a = f()\` does. The value is held once, in a cell of its own (a local of the body would
+  // end at the first cell set, on rust); each cell is set from a private function of the actor
+  // that takes that value apart as a function's body would and replies with its one name.
+  function lowerBodyDestructures() {
+    bodyDestructures.forEach(({ at, initBody, stateVarDecls, functions }, k) => {
+      const { stmt } = at;
+      const held = `d${k}__body`;
+      // The taker's locals are renamed, as the cells have the names; a named item keeps its key.
+      const local = (name) => `${name}__body`;
+      const pattern = () => stmt.pattern.map(q => {
+        if (!q.name || q.discard) return { ...q };
+        if (q.named && q.key === undefined) {
+          const { named, ...rest } = q;
+          return { ...rest, key: q.name, name: local(q.name) };
+        }
+        return { ...q, name: local(q.name) };
+      });
+      const sets = [];
+      for (const p of stmt.pattern.filter(p => p.name && !p.discard)) {
+        const taker = `d${k}_${p.name}__body`;
+        functions.push(AST.functionDecl(taker, [{ name: 'v', positional: true, ...(stmt.type === 'DestructureAssign' && { type: 'Object' }) }], [
+          { ...stmt, pattern: pattern(), source: AST.identifier('v') },
+          AST.implicitReturn(AST.identifier(local(p.name)), p.type || null),
+        ]));
+        stateVarDecls.push({ name: p.name, typeName: p.type || 'Anything', ...(!p.type && { typeUnknown: true }), isRef: false });
+        sets.push(AST.stateAssign(p.name, AST.functionCallExpr(AST.identifier(taker), [AST.identifier(held)]), { isRef: false }));
+      }
+      const heldType = stmt.type === 'DestructureAssign' ? 'Object' : null;
+      stateVarDecls.push({ name: held, typeName: heldType || 'Anything', ...(!heldType && { typeUnknown: true }), isRef: false });
+      initBody.splice(initBody.indexOf(at), 1, AST.stateAssign(held, stmt.source, { isRef: false }), ...sets);
+    });
+  }
+
   function resolveLoneNames(program) {
     const typeNames = declaredTypeNames(program);
 

@@ -89,6 +89,18 @@ Aliased with type annotation:
 use CONFIG: cfg Text = "./service"
 ```
 
+## File-Level Value Destructure
+
+A destructure at the top of a file binds each name as a cell, as
+`a = f()` does: the value is taken apart once, as the actor is made.
+
+```brevity
+f = (k Integer) -> { return k, n: k + 1 }
+a Integer, n: Integer = f(1)
+[x Integer, y Integer] = [10, 20]
+@sum = { a + n + x + y }
+```
+
 ## Interface Requirement
 
 Destructured dependencies need a remote service document at compile time unless
