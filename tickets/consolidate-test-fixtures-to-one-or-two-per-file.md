@@ -20,3 +20,22 @@ whenever Rust's codegen changes. 487 fixtures in 276 files; the pattern is one o
   `.fixture-audit.log`): find why the script undercounts it.
 
 Down to two saves about 70 of 487 builds, ~20-25 s of a cold run. Fold scripts, never drop a case.
+
+## Findings (2026-12-07)
+
+- `test:fixtures` doesn't undercount `type_coercion.test.js`: `scripts/fixture_audit.mjs` lists it in
+  `EXCEPTIONS` (e3b38f7a, 2026-12-01), its fixtures differing in where the document comes from. It
+  folds from 7 to 4: the main script, `options.remotes`, and a class constructed at the top level
+  from the header and from `options.remotes`, each a different build by design.
+- Down to two: `use`, `zero_arity`, `constructor_block`, `instances`, `type_optionality`,
+  `type_dependency`, `type_wire_text`, `lineal_form`, `object_names`, `brackets`, `call_arithmetic`,
+  `structure_literal`, `lambda_value`, `type_namespaces`, `constructor_return`, `actor_leaves`,
+  `actor_entries`, `class_reactive_hole`, `file.fs`, `dependency_address`, `super`.
+- Left at three, each by what it tests: `pipe` and `local_and_remote` (a parent and a child
+  actor), `run_actors` (several actors), `layers_remote`, `layers_remote_block`, `extend_remote`
+  (a child and a parent file, each compiled with the other's document), `use_factory` (three
+  factory-file forms), `lexical_scope` (its scripts give one name a file cell and a local: folding
+  them is the conflict they test).
+- Folding `use` found `a-local-s-type-leaks-into-another-handler-s-local-of-that-name` (Exterminate):
+  the folded script names `@slug`'s local `col`, not `c`, until that's fixed.
+- 32 builds fewer, by the folds above; the js audit counts 465 distinct builds after.
