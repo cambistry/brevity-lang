@@ -1,9 +1,10 @@
 import { createActor, compileSource } from '../helpers.js';
 
-// A quoted attribute value is XML text, as element content is. A `{{ }}` hole makes the whole
-// value a live string: one closure, at the element's scope, that the host reads and that
-// replays when a cell it reads changes. Without a hole, its `#{ }` splices are read once, as
-// the element is made, into a plain string.
+// A quoted attribute value is XML text, as element content is. A `{{ }}` hole makes the value
+// live text: its parts, in order, as an element's children are, its text (with each `#{ }`
+// read as the element is made) and each hole, a closure the host reads and that replays when a
+// cell it reads changes. One hole and nothing else is that hole. Without a hole, its `#{ }`
+// splices are read once, as the element is made, into a plain string.
 
 const HOST = {
   public: {
@@ -25,16 +26,16 @@ describe('a hole in a quoted attribute value', () => {
     @paint. = (c: Text) -> { color <- c }
   `;
 
-  it('makes the value a live string, which replays on a change', async () => {
+  it('makes the value its parts, its hole replaying on a change', async () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
         { input: { id: 'a', op: 'live', from: 'c' } },
-        { output: { id: '1', op: [[{ children: [], class: '#<:live:@0>' }], '$new'], ty: [[{ children: [], class: ['%f', { re: ['Text'], writes: false }] }]], to: 'Scene:node', from: ':live' } },
+        { output: { id: '1', op: [[{ children: [], class: ['box ', '#<:live:@0>', ' big'] }], '$new'], ty: [[{ children: [], class: ['Text', ['%f', { re: ['Text'], writes: false }], 'Text'] }]], to: 'Scene:node', from: ':live' } },
         { input: { id: 's', op: '$sub', to: ':live:@0', from: 'Scene' } },
-        { output: { id: 's', re: ['box red big'], ty: ['Text'], to: 'Scene', from: ':live:@0' } },
+        { output: { id: 's', re: ['red'], ty: ['Text'], to: 'Scene', from: ':live:@0' } },
         { input: { id: 'p', op: [[{ c: 'blue' }], 'paint.'], ty: [[{ c: 'Text' }]], from: 'c' } },
-        { output: { id: 's', re: ['box blue big'], ty: ['Text'], to: 'Scene', from: ':live:@0' } },
+        { output: { id: 's', re: ['blue'], ty: ['Text'], to: 'Scene', from: ':live:@0' } },
       ],
     });
   });
@@ -76,11 +77,11 @@ describe('a hole in a quoted attribute value', () => {
       compileOptions: { remotes },
       expects: [
         { input: { id: 'a', op: 'kept', from: 'c' } },
-        { output: { id: '1', op: [[{ children: [], title: '#<:kept:@0>' }], '$new'], ty: [[{ children: [], title: ['%f', { re: ['Text'], writes: false }] }]], to: 'Scene:node', from: ':kept' } },
+        { output: { id: '1', op: [[{ children: [], title: ['#<:kept:@0>', ' was red'] }], '$new'], ty: [[{ children: [], title: [['%f', { re: ['Text'], writes: false }], 'Text'] }]], to: 'Scene:node', from: ':kept' } },
         { input: { id: 's', op: '$sub', to: ':kept:@0', from: 'Scene' } },
-        { output: { id: 's', re: ['red was red'], ty: ['Text'], to: 'Scene', from: ':kept:@0' } },
+        { output: { id: 's', re: ['red'], ty: ['Text'], to: 'Scene', from: ':kept:@0' } },
         { input: { id: 'p', op: [[{ c: 'blue' }], 'paint.'], ty: [[{ c: 'Text' }]], from: 'c' } },
-        { output: { id: 's', re: ['blue was red'], ty: ['Text'], to: 'Scene', from: ':kept:@0' } },
+        { output: { id: 's', re: ['blue'], ty: ['Text'], to: 'Scene', from: ':kept:@0' } },
       ],
     });
   });

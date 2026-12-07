@@ -132,8 +132,17 @@ export function genSubscribeCall(ctx, expr) {
   // Replies route back through this actor's receive (parent dispatch).
   if (isCellHandleTarget) {
     const handle = `this.#${stateKey(target.name)}`;
+    // Live text's parts (src/extract_passes.js): each hole subscribed to, and the parts joined
+    // on each reply, once every hole has answered.
     return `
-        {${pendingSetup}
+        if (${handle} && !${handle}.host) {
+          const _parts = Array.isArray(${handle}) ? ${handle} : _List.toArray(${handle});
+          const _vals = _parts.map(p => (p instanceof _BvHole ? undefined : p));
+          const _wait = new Set(_parts.flatMap((p, i) => (p instanceof _BvHole ? [i] : [])));
+          const _joined = async () => { if (!_wait.size) await (${fnCode})(BvObject.pack([_vals.map(_bv_str).join('')])); };
+          _parts.forEach((p, i) => { if (p instanceof _BvHole) this.#_holeRead(p, '$sub', async (_re) => { _vals[i] = _re[0]; _wait.delete(i); await _joined(); }); });
+          if (!_wait.size) await _joined();
+        } else {${pendingSetup}
           ${handle}.host.receive({ id: _sub_id, op: ${opExpr}, to: (':' + ${handle}.cell), from: '__parent', _route: (msg) => this.receive(msg)${tyField} });
         }`;
   }

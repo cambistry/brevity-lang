@@ -100,6 +100,7 @@ export function inferType(expr, env) {
     case 'IntLiteral': return 'Integer';
     case 'StringLiteral': return 'Text';
     case 'InterpolatedString': return 'Text';
+    case 'LiveTextJoin': return 'Text';
     case 'DecimalLiteral': return 'Decimal';
     case 'FloatLiteral': return 'Float';
     case 'BoolLiteral': return 'Boolean';

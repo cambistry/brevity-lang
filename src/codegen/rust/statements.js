@@ -211,6 +211,7 @@ function handleTypedAssign_ActorInstantiation(s, typeEnv, sCtx, I, lines) {
         const argExpr = argForParam(childActor.initParams, s.value.args, ps.paramName);
         if (!argExpr) continue;
         if (argExpr.type === 'closure_ref' && argExpr.subscribed) { subRegLines.push(`${I}    ${rustHoleSubscribe(argExpr.name, lc, ps.callbackName)}`); continue; }
+        if (argExpr.liveArg === 'sub') { subRegLines.push(`${I}    ${rustLiveSubscribe(argExpr, genRustExpr({ ...argExpr, liveArg: 'grant' }, typeEnv), lc, ps.callbackName)}`); continue; }
         if (argExpr.type !== 'Identifier' && argExpr.type !== 'RefRead') continue;
         const cellName = argExpr.name;
         if (!G.ctx.stateVarNames?.has(cellName)) continue;
@@ -1763,8 +1764,10 @@ function genRustRemoteDotCallAwait(expr, typeEnv, I, lines) {
       const isLocalInst = dotObjName && G.ctx.localInstanceVars?.has(dotObjName);
       const named = expr.args.filter(a => !a.positional);
       // The address the front end worked out (src/opre.js), or a value holding one.
+      // The receiver's value, as the address is worked out from it (a held read's, below).
+      let rootCode = null;
       const to = isOpreAddressed(expr)
-        ? rustOpreTo(expr, (root) => genRustExpr(root, typeEnv))
+        ? rustOpreTo(expr, (root) => (rootCode = genRustExpr(root, typeEnv)))
         : isLocalInst
         ? `bv_addr_to(${rustSsaResolve(dotObjName)}.as_str().unwrap_or(""))`
         : isRemoteInst
@@ -1793,7 +1796,10 @@ function genRustRemoteDotCallAwait(expr, typeEnv, I, lines) {
       // ours: bv_held_send delivers it here, as the expression's form does.
       if (expr.opre?.address?.held) {
         G.ctx.needsAwaitNew = true;
-        lines.push(`${I}let ${tempName} = { let _to = ${to}; self.bv_held_send(_to, ${opJson}, None) };`);
+        const send = `{ let _to = ${to}; self.bv_held_send(_to, ${opJson}, None) }`;
+        // A \`&Text\` param holding live text's parts, not an address: read as their join.
+        const read = wireOpOf(expr) === '$get' && rootCode ? `{ let _held = (${rootCode}).clone(); if _held.is_array() { json!([self.bv_live_join(&_held)]) } else ${send} }` : send;
+        lines.push(`${I}let ${tempName} = ${read};`);
         return tempName;
       }
       // A local can hold one of our own children, e.g. a slot of a self-return
@@ -3524,6 +3530,16 @@ function makesCall(n) {
 // function that reads it (G.ctx._refCapturedBy) answered again, with its stored args.
 // A class instance (\`_id\`) subscribed to a live string's hole: kept in inproc_cell_subs
 // under the hole's op, told of each replay (pushRustFnReplay), and of its value now.
+// A class's param subscribed to live text made in a function (src/extract_passes.js): its parts,
+// kept with the instance under each hole's op (inproc_live_subs); a hole's replay tells it their
+// join (pushRustFnReplay), and it's told their join now. \`partsCode\`: the parts, as the arg makes them.
+export function rustLiveSubscribe(arg, partsCode, cls, callback, self = 'self') {
+  if (G.ctx.childStatePrefix) throw new Error(`Live text passed to '${cls}' in a class: a class's own live text isn't subscribed to on rust`);
+  const live = arg.type === 'LiveText' ? arg : arg.liveShape;
+  const holes = (live?.parts || []).filter(p => p.hole).map(p => JSON.stringify(wireLabel(p.hole.name)));
+  return `{ let _parts = ${partsCode}; ${holes.map(op => `${self}.inproc_live_subs.entry(${op}.to_string()).or_insert_with(Vec::new).push((${JSON.stringify(cls)}.to_string(), _id, ${JSON.stringify(callback)}.to_string(), _parts.clone()));`).join(' ')} let _jv = json!(${self}.bv_live_join(&_parts)); ${self}.child_${cls}_dispatch_at(_id, ${JSON.stringify(callback)}, &Value::Array(vec![_jv]), "", "__parent"); }`;
+}
+
 export function rustHoleSubscribe(hole, cls, callback, self = 'self') {
   if (G.ctx.childStatePrefix) throw new Error(`A live string passed to '${cls}' in a class: a class's own live strings aren't subscribed to on rust`);
   const op = JSON.stringify(wireLabel(hole));
@@ -3565,6 +3581,10 @@ function pushRustFnReplay(fnSourceName, I, lines, keyGuard = null) {
         lines.push(`${I}{ let _in = self.inproc_cell_subs.get(${JSON.stringify(fnFullName)}).cloned().unwrap_or_default(); if !_in.is_empty() { let _hv = self.bv_hole_value(${JSON.stringify(fnFullName)}); for (_cls, _id, _cb) in _in {`);
         for (const lc of spawned) lines.push(`${I}    if _cls == ${JSON.stringify(lc)} { self.child_${lc}_dispatch_at(_id, &_cb, &Value::Array(vec![_hv.clone()]), "", "__parent"); }`);
         lines.push(`${I}} } }`);
+        // One subscribed to live text's parts is told their join (rustLiveSubscribe).
+        lines.push(`${I}{ let _in = self.inproc_live_subs.get(${JSON.stringify(fnFullName)}).cloned().unwrap_or_default(); for (_cls, _id, _cb, _parts) in _in { let _jv = json!(self.bv_live_join(&_parts));`);
+        for (const lc of spawned) lines.push(`${I}    if _cls == ${JSON.stringify(lc)} { self.child_${lc}_dispatch_at(_id, &_cb, &Value::Array(vec![_jv.clone()]), "", "__parent"); }`);
+        lines.push(`${I}} }`);
       }
       // Main actor subs are stored in cell_subs as (id, from, args, ty). Each is evaluated
       // again as its subscription, and told (bv_republish).

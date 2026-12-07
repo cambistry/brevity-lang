@@ -577,6 +577,11 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
                 for (const l of erlHoleSubscribe(ctx, argExpr.name, varName, actorName.toLowerCase(), ps.callbackName)) lines.push(`${I}${l},`);
                 continue;
               }
+              if (argExpr.liveArg === 'sub') {
+                const partsCode = genExpr(ctx, { ...argExpr, liveArg: 'grant' }, typeEnv, stmtCtx);
+                for (const l of erlLiveSubscribe(ctx, argExpr, partsCode, varName, actorName.toLowerCase(), ps.callbackName)) lines.push(`${I}${l},`);
+                continue;
+              }
               if (argExpr.type !== 'Identifier' && argExpr.type !== 'RefRead') continue;
               const cellName = argExpr.name;
               if (!ctx.stateVarNames.has(cellName)) continue;
@@ -1691,6 +1696,25 @@ export {
 // A `begin … ok end`; its bindings numbered apart, as Erlang doesn't rebind.
 // A class instance (\`pid\`) subscribed to a live string's hole: kept with the hole's
 // subscribers, told of each replay (pushFnReplay), and of its value now.
+// A class's param subscribed to live text made in a function (src/extract_passes.js): its parts,
+// kept with the instance under each hole's subscribers, \`{inproc, Pid, Cls, Callback, Parts}\`;
+// a hole's replay sends it the parts joined (pushFnReplay), and it's sent their join now.
+// \`partsCode\`: the parts, as the arg makes them.
+export function erlLiveSubscribe(ctx, arg, partsCode, pid, cls, callback) {
+  const live = arg.type === 'LiveText' ? arg : arg.liveShape;
+  const dispatchFn = ctx.childStatePrefix ? `child_${ctx.childStatePrefix}_handle_op` : 'handle_op';
+  const sn = ctx.ephCounter++;
+  const lines = [`LiveParts_${sn}_ = ${partsCode}`];
+  for (const p of (live?.parts || []).filter(p => p.hole)) {
+    const key = `{cell_subs, ${erlOp(p.hole.name)}}`;
+    const hn = ctx.ephCounter++;
+    lines.push(`HoleSubs_${hn}_ = case get(${key}) of undefined -> []; HL_${hn}_ -> HL_${hn}_ end`);
+    lines.push(`put(${key}, HoleSubs_${hn}_ ++ [{inproc, ${pid}, ${erlString(cls)}, ${erlString(callback)}, LiveParts_${sn}_}])`);
+  }
+  lines.push(`bv_launch_(${pid}, ${erlString(callback)}, [bv_live_join_(fun ${dispatchFn}/5, LiveParts_${sn}_)])`);
+  return lines;
+}
+
 export function erlHoleSubscribe(ctx, hole, pid, cls, callback) {
   const key = `{cell_subs, ${erlOp(hole)}}`;
   const dispatchFn = ctx.childStatePrefix ? `child_${ctx.childStatePrefix}_handle_op` : 'handle_op';
@@ -1725,6 +1749,8 @@ function pushFnReplay(ctx, fnFullName, dispatchFn, nth, I, lines, keyGuard = nul
   lines.push(`${I}lists:foreach(fun`);
   // A class subscribed to a live string's hole is told its value (erlHoleSubscribe).
   lines.push(`${I}    ({inproc, InP${sfx}_, _, InCb${sfx}_}) -> bv_launch_(InP${sfx}_, InCb${sfx}_, [bv_hole_value_(fun ${dispatchFn}/5, ${selectorBin})]);`);
+  // One subscribed to live text's parts is told their join (erlLiveSubscribe).
+  lines.push(`${I}    ({inproc, InP${sfx}_, _, InCb${sfx}_, InParts${sfx}_}) -> bv_launch_(InP${sfx}_, InCb${sfx}_, [bv_live_join_(fun ${dispatchFn}/5, InParts${sfx}_)]);`);
   lines.push(`${I}    ({FnSubId${sfx}_, FnSubFrom${sfx}_, ${keyGuard ? `[FnKey${sfx}_ | _]` : '_'}, _})${keyGuard ? ` when FnKey${sfx}_ =:= ${keyGuard}` : ''} ->`);
   lines.push(`${I}    bv_republish_({${selectorBin}, FnSubId${sfx}_, FnSubFrom${sfx}_}, fun ${dispatchFn}/5)${keyGuard ? ';' : ''}`);
   if (keyGuard) lines.push(`${I}    (_) -> ok`);

@@ -544,6 +544,10 @@ export async function start(document, { extract, compile, compileOptions = {}, f
               target.replaceWith(next);
               elemSubs.set(eid, next);
             }
+          } else if (target.parts) {
+            // A part of a live value: the value is its parts joined.
+            target.parts[target.at] = val == null ? '' : String(val);
+            applyDomAttribute(el, target.attrName, target.parts.join(''));
           } else {
             applyDomAttribute(el, target.attrName, val);
           }
@@ -1253,8 +1257,22 @@ export async function start(document, { extract, compile, compileOptions = {}, f
   const ATTR_BUCKETS = new Set(['children', 'aria', 'data']);
   function applyDomAttributes(el, payload, addr, elemSubs) {
     if (!payload || typeof payload !== 'object') return;
+    const isHole = (x) => typeof x === 'string' && x.startsWith('#<') && x.endsWith('>');
     for (const [k, v] of Object.entries(payload)) {
       if (ATTR_BUCKETS.has(k)) continue;
+      // A live value's parts: its text, and holes each subscribed to, the value their join. (A
+      // List of Text, a class list, has no hole.)
+      if (addr && Array.isArray(v) && v.some(isHole)) {
+        const parts = v.map(p => (isHole(p) ? '' : String(p)));
+        applyDomAttribute(el, k, parts.join(''));
+        v.forEach((p, i) => {
+          if (!isHole(p)) return;
+          const subId = `_sub_${++subCounter}`;
+          elemSubs.set(subId, { attrName: k, parts, at: i });
+          Promise.resolve().then(() => route({ id: subId, op: '$sub', to: unbracket(p), from: addr }));
+        });
+        continue;
+      }
       if (addr && typeof v === 'string' && v.startsWith('#<') && v.endsWith('>')) {
         if (k.startsWith('on')) {
           const eventName = k.slice(2);

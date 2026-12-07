@@ -768,6 +768,8 @@ json_encode(null) -> <<"null">>;
 json_encode(true) -> <<"true">>;
 json_encode(false) -> <<"false">>;
 json_encode({bv_decimal, C, S}) -> bv_dec_to_iodata(C, S);
+%% A hole of live text's parts (notes/live-text-holes-2026-12-05.md): its address under us.
+json_encode({bv_hole, N, _}) -> json_encode_string(<<"#<:", N/binary, ">">>);
 json_encode(I) when is_integer(I) -> integer_to_binary(I);
 json_encode(F) when is_float(F) ->
     %% Ensure integers-as-floats render without decimal (match JS)
@@ -2475,10 +2477,12 @@ bv_name_holes_(Pid, Msg) ->
             end
     end.
 bv_has_hole_({bv_hole, _}) -> true;
+bv_has_hole_({bv_hole, _, _}) -> true;
 bv_has_hole_(L) when is_list(L) -> lists:any(fun bv_has_hole_/1, L);
 bv_has_hole_(M) when is_map(M) -> lists:any(fun bv_has_hole_/1, maps:values(M));
 bv_has_hole_(_) -> false.
 bv_holes_({bv_hole, N}) -> <<"#<:", N/binary, ">">>;
+bv_holes_({bv_hole, N, _}) -> <<"#<:", N/binary, ">">>;
 bv_holes_(L) when is_list(L) -> [bv_holes_(X) || X <- L];
 bv_holes_(M) when is_map(M) -> maps:map(fun(_, X) -> bv_holes_(X) end, M);
 bv_holes_(V) -> V.
@@ -2984,7 +2988,6 @@ bv_republish_({Target_, SId_, SFrom_} = Sub_, Disp) ->
                 _ -> ok
             end
     end.
-%% A live string's hole, evaluated by \`Disp\`: its value now (src/extract_passes.js).
 %% A publish to a subscription to a dependency's member (\`At\`, the dependency's address): its
 %% values unwired by its tags, its own types (\`:T\`) read as the dependency's (\`At:T\`), as a
 %% reply's are. Any other's values as they came.
@@ -3006,6 +3009,14 @@ bv_tags_at_(<<":", _/binary>> = T, At) when byte_size(T) > 1 -> <<At/binary, T/b
 bv_tags_at_(L, At) when is_list(L) -> [bv_tags_at_(X, At) || X <- L];
 bv_tags_at_(M, At) when is_map(M) -> maps:map(fun(_, X) -> bv_tags_at_(X, At) end, M);
 bv_tags_at_(T, _) -> T.
+%% Live text read as Text (notes/live-text-holes-2026-12-05.md): its parts joined, each hole of
+%% ours its value now. A call's reply holds it as its one value.
+bv_live_join_(Disp, {[V | _], _}) -> bv_live_join_(Disp, V);
+bv_live_join_(Disp, [P | _]) when is_list(P) -> bv_live_join_(Disp, P);
+bv_live_join_(Disp, Parts) when is_list(Parts) ->
+    iolist_to_binary([case P_ of {bv_hole, _, Op_} -> bv_str(bv_hole_value_(Disp, Op_)); _ -> bv_str(P_) end || P_ <- Parts]);
+bv_live_join_(_, V) -> bv_str(V).
+%% A live string's hole, evaluated by \`Disp\`: its value now (src/extract_passes.js).
 bv_hole_value_(Disp, Op) ->
     case Disp(Op, #{<<"op">> => Op}, null, <<>>, <<"__parent">>) of
         {ok, Re_, Ty_} -> case (bv_mod_()):bv_unwire_reply(Re_, Ty_) of [V_ | _] -> V_; V_ -> V_ end;

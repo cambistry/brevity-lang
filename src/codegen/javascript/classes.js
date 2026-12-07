@@ -1690,7 +1690,33 @@ ${readsOuter ? `  // A read of a cell of an actor this class is declared in, \`l
     return child;
   }
 
-` : ''}${ext ? ext.methods : ''}  // \`named\`: whether the args' last value is the named ones. An op with args carries their tags,
+` : ''}${ext ? ext.methods : ''}  // Live text read as Text (notes/live-text-holes-2026-12-05.md): its parts joined, each hole's
+  // value now.
+  async #_liveJoin(v) {
+    // A call's reply holds it as its one value.
+    const parts = v && Array.isArray(v.positional) ? v.positional[0] : v;
+    let out = '';
+    for (const p of Array.isArray(parts) ? parts : _List.toArray(parts)) out += p instanceof _BvHole ? _bv_str((await this.#_holeRead(p, '$get'))[0]) : p;
+    return out;
+  }
+
+  // A \`$get\` through a granted address: a \`&Text\` param holding live text's parts, not an
+  // address, reads as their join.
+  #_sendHeld(op, to, ...rest) {
+    return typeof to === 'string' ? this.#send(op, to, ...rest) : this.#_liveJoin(to).then(v => [v]);
+  }
+
+  // A hole of live text, sent \`op\` (\`$get\`, \`$sub\`): ours by its address under us, another actor's
+  // here (a class's parent) by its own receive. \`handler\` keeps a \`$sub\`'s replies.
+  #_holeRead(p, op, handler = null) {
+    const id = String(++this.#nextId);
+    const r = new Promise((resolve, reject) => this.#pending.set(id, handler ? { persistent: true, handler } : { resolve, reject }));
+    const at = p.owner && p.owner !== this && typeof p.owner.receive === 'function' ? p.owner : this;
+    at.receive({ id, op, to: ':' + p.name, from: at === this ? '__self' : '__parent', _route: (msg) => this.receive(msg) });
+    return r;
+  }
+
+  // \`named\`: whether the args' last value is the named ones. An op with args carries their tags,
   // as made (notes/untyped-messages-are-suspect-2026-11-27.md).
   async #selfSend(op, scope, named = false, ans = null) {
     // A function value is its address, \`#<:g:@0>\`: sent to here, it's the arm that answers it.
@@ -1878,6 +1904,8 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
   // actor of a class of ours built here (not by \`$new\`) is published as it first
   // leaves, under its class: it lives where its class is declared.
   #_wireOwn(v) {
+    // A hole of ours (live text's part): its address under us.
+    if (v instanceof _BvHole && v.owner === this) return '#<:' + v.name + '>';
     if (v instanceof _BvHole) {
       const at = this.#_wireOwn(v.owner);
       if (typeof at !== 'string' || !at.startsWith('#<:')) throw new Error('a reactive hole of an actor with no address');

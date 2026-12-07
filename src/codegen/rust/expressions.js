@@ -21,7 +21,7 @@ import {
 import { isDynamicTy } from '../ty_tags.js';
 import { intLiteral, intFromValue, intToValue, intFromI64, intArithOp, intPow, intToUsize, valueArray } from './int_repr.js';
 import { decLiteral, decFromValue, decArithOp, decPow } from './dec_repr.js';
-import { genRustLiftedLambda, genRustLocals, genRustValueCatchExpr, genRustCatchBodyStmt, genRustWhileStatementLine, genRustWhileStatement, rustFnReplay, rustHoleSubscribe } from './statements.js';
+import { genRustLiftedLambda, genRustLocals, genRustValueCatchExpr, genRustCatchBodyStmt, genRustWhileStatementLine, genRustWhileStatement, rustFnReplay, rustHoleSubscribe, rustLiveSubscribe } from './statements.js';
 import { exitsOuterLabel } from '../label_exits.js';
 import { domNewTy } from '../dom_new_ty.js';
 import { RUST_BLOB_METHODS, RUST_TEXT_METHODS, RUST_GRAPHEME_METHODS, RUST_LIST_METHODS, dispatchMethod } from './method_tables.js';
@@ -393,6 +393,16 @@ function genRustExprBody(expr, typeEnv, eCtx) {
   // A live string passed to a class's param it subscribes to: its value now, as a cell
   // passed there is (the class is told each later one, rustHoleSubscribe).
   if (expr.type === 'closure_ref' && expr.subscribed) return `self.bv_hole_value(${JSON.stringify(wireLabel(expr.name))})`;
+  // Live text made in a function (src/extract_passes.js): its parts, its Text and its holes, a
+  // hole \`{"%hole": address, "%op": op}\` (its address under ours, for the wire, bv_send; its op, to
+  // read it here). Passed to a class's param it subscribes to (\`liveArg: 'sub'\`), its value now.
+  if (expr.type === 'LiveText') {
+    if (G.ctx.childStatePrefix && expr.parts.some(p => p.hole)) throw new Error("Live text made in a class's function: its holes aren't addressed on rust");
+    const parts = `json!([${expr.parts.map(p => (p.hole ? `{ "%hole": ${JSON.stringify(lambdaValue(p.hole.name, p.hole))}, "%op": ${JSON.stringify(wireLabel(p.hole.name))} }` : `(&(${genRustExpr(p.text, typeEnv, eCtx)})).bv_str()`)).join(', ')}])`;
+    return expr.liveArg === 'sub' ? `{ let _lv = ${parts}; json!(self.bv_live_join(&_lv)) }` : parts;
+  }
+  // Read as Text: its parts joined, each hole's value now.
+  if (expr.type === 'LiveTextJoin') return `{ let _lv = ${genRustExpr(expr.expr, typeEnv, eCtx)}; self.bv_live_join(&_lv) }`;
   // One replied as a value: its hole's address.
   if (expr.type === 'closure_ref' && !G.ctx.childStatePrefix) return `json!(${JSON.stringify(lambdaValue(expr.name, expr))})`;
   if (expr.type === 'DomConstructor') {
@@ -417,6 +427,8 @@ function genRustExprBody(expr, typeEnv, eCtx) {
       if (v.type === 'text') valExpr = `json!(${JSON.stringify(v.value)})`;
       else if (v.type === 'strinterp') valExpr = `json!(${strCoerce(v.expr)})`;
       else if (v.type === 'closure_ref') valExpr = holeRef(v);
+      // A live value's parts (src/extract_passes.js): its text and its holes, in order.
+      else if (v.type === 'parts') valExpr = `json!([${v.parts.map(p => (p.type === 'closure_ref' ? holeRef(p) : `json!(${strCoerce(p.expr)})`)).join(', ')}])`;
       else throw new Error('Unexpected DomConstructor attr value type: ' + v.type);
       return `_payload.insert(${JSON.stringify(a.name)}.to_string(), ${valExpr});`;
     }).join(' ');
@@ -789,6 +801,7 @@ function genRustExprBody(expr, typeEnv, eCtx) {
           const argExpr = argForParam(childActor.initParams, expr.args, ps.paramName);
           if (!argExpr) continue;
           if (argExpr.type === 'closure_ref' && argExpr.subscribed) { subRegLines.push(`            ${rustHoleSubscribe(argExpr.name, lc, ps.callbackName)}`); continue; }
+          if (argExpr.liveArg === 'sub') { subRegLines.push(`            ${rustLiveSubscribe(argExpr, genRustExpr({ ...argExpr, liveArg: 'grant' }, typeEnv, eCtx), lc, ps.callbackName)}`); continue; }
           if (argExpr.type !== 'Identifier' && argExpr.type !== 'RefRead') continue;
           const cellName = argExpr.name;
           if (!G.ctx.stateVarNames?.has(cellName)) continue;
@@ -1173,7 +1186,9 @@ ${subRegLines.join('\n')}
     // path through it (`Svc.s.get()` is `@get` to `Svc @s`), or a local bound to one.
     // Any other receiver is a value holding an address.
     // A call's reply (\`d.c()\`, a member read on an actor) is its one value: the actor it holds.
-    const to = rustOpreTo(expr, (root) => (root.type === 'DotCallExpr' ? `{ let _r = ${genRustExpr(root, typeEnv, eCtx)}; BvObject::pack(&_r)${rustOne()} }` : genRustExpr(root, typeEnv, eCtx)));
+    // The receiver's value, as the address is worked out from it (a held read's, below).
+    let rootCode = null;
+    const to = rustOpreTo(expr, (root) => (rootCode = root.type === 'DotCallExpr' ? `{ let _r = ${genRustExpr(root, typeEnv, eCtx)}; BvObject::pack(&_r)${rustOne()} }` : genRustExpr(root, typeEnv, eCtx)));
     const method = JSON.stringify(wireOpOf(expr));
     // A value holding an address may name an actor under us (`#<:x>`): bv_held_send
     // delivers it here, or sends it out (src/codegen/rust/program.js).
@@ -1181,8 +1196,18 @@ ${subRegLines.join('\n')}
     if (held) G.ctx.needsAwaitNew = true;
     // Its receiver is worked out before the send borrows \`self\` (a construction does too).
     // A read through a granted address is the entry's one value.
-    if (held && expr.opre?.address?.held && positional.length === 0 && named.length === 0) return `{ let _to = ${to}; let _r = self.bv_held_send(_to, json!(${method}), None); BvObject::pack(&_r)${rustOne()} }`;
-    if (held && positional.length === 0 && named.length === 0) return `{ let _to = ${to}; self.bv_held_send(_to, json!(${method}), None) }`;
+    if (held && expr.opre?.address?.held && positional.length === 0 && named.length === 0) {
+      const read = `{ let _to = ${to}; let _r = self.bv_held_send(_to, json!(${method}), None); BvObject::pack(&_r)${rustOne()} }`;
+      // A \`&Text\` param holding live text's parts, not an address: read as their join.
+      if (wireOpOf(expr) !== '$get' || !rootCode) return read;
+      return `{ let _held = (${rootCode}).clone(); if _held.is_array() { json!(self.bv_live_join(&_held)) } else ${read} }`;
+    }
+    if (held && positional.length === 0 && named.length === 0) {
+      const read = `{ let _to = ${to}; self.bv_held_send(_to, json!(${method}), None) }`;
+      if (wireOpOf(expr) !== '$get' || !rootCode) return read;
+      // A \`&Text\` param holding live text's parts, not an address: read as their join.
+      return `{ let _held = (${rootCode}).clone(); if _held.is_array() { json!([self.bv_live_join(&_held)]) } else ${read} }`;
+    }
     if (positional.length === 0 && named.length === 0) {
       return `{
         let seq = self.send_seq.get();

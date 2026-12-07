@@ -1,10 +1,10 @@
 import { createActor } from '../helpers.js';
 
 // Live text as a value (notes/live-text-holes-2026-12-05.md). A class's `&Text` param
-// subscribes to a live string passed to it, written in place or by name, as to a cell. A
-// function whose body is a live string replies its hole's address, tagged `&Text`, which a
-// caller can subscribe to; in its own actor a call of it is a read of the hole, once where
-// it's read as `Text`. Text joined with live text is live.
+// subscribes to a live string passed to it, written in place or by name. A function whose body
+// is a live string replies its parts, made at each call: its text, and its holes' addresses,
+// tagged by position (`Text`, `&Text`), which a caller can subscribe to; in its own actor a
+// call of it is read once where it's read as `Text`. Text joined with live text is live.
 
 const remotes = [{ path: 'Scene', service: { public: { node: [{ args: ['Anything'], re: [':node'], writes: false }] } } }];
 
@@ -19,6 +19,7 @@ describe('live text as a value', () => {
       sub t, (v Text) -> { seen <- v }
     }
     @template = () -> "intro {{ n }}"
+    @greet = (who Text) -> "hi #{ who }, n {{ n }}"
     @watch = {
       w = Watcher("n={{ n }}")
       return 1
@@ -67,16 +68,26 @@ describe('live text as a value', () => {
     });
   });
 
-  it('a function replies its hole\'s address, which replays to a subscriber', async () => {
+  it('a function replies its parts, its text and its hole\'s address, and the hole replays to a subscriber', async () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
         { input: { id: '1', op: 'template', from: 'c' } },
-        { output: { id: '1', re: ['#<:template:@0>'], ty: ['&Text'], to: 'c' } },
+        { output: { id: '1', re: [['intro ', '#<:template:@0>']], ty: [['Text', '&Text']], to: 'c' } },
         { input: { id: 's', op: '$sub', to: ':template:@0', from: 'c' } },
-        { output: { id: 's', re: ['intro 0'], ty: ['Text'], to: 'c', from: ':template:@0' } },
+        { output: { id: 's', re: ['0'], ty: ['Text'], to: 'c', from: ':template:@0' } },
         { input: { id: '2', op: 'bump.', from: 'c' } },
-        { output: { id: 's', re: ['intro 1'], ty: ['Text'], to: 'c', from: ':template:@0' } },
+        { output: { id: 's', re: ['1'], ty: ['Text'], to: 'c', from: ':template:@0' } },
+      ],
+    });
+  });
+
+  it('a function that takes params replies its parts too: its text reads them, its hole doesn\'t', async () => {
+    await createActor(script, {
+      compileOptions: { remotes },
+      expects: [
+        { input: { id: '1', op: [['ada'], 'greet'], ty: [['Text']], from: 'c' } },
+        { output: { id: '1', re: [['hi ada, n ', '#<:greet:@0>']], ty: [['Text', '&Text']], to: 'c' } },
       ],
     });
   });
@@ -91,12 +102,12 @@ describe('live text as a value', () => {
     });
   });
 
-  it('an element\'s hole that calls it is its hole', async () => {
+  it('an element\'s hole that calls it is its parts there: its text, and its hole', async () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
         { input: { id: '1', op: 'content', from: 'c' } },
-        { output: { id: '1', op: [[{ children: ['#<:template:@0>'] }], '$new'], ty: [[{ children: [['%f', { re: ['Text'], writes: false }]] }]], to: 'Scene:node', from: ':content' } },
+        { output: { id: '1', op: [[{ children: ['intro ', '#<:template:@0>'] }], '$new'], ty: [[{ children: ['Text', ['%f', { re: ['Text'], writes: false }]] }]], to: 'Scene:node', from: ':content' } },
       ],
     });
   });

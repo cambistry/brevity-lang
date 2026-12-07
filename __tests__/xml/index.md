@@ -37,9 +37,10 @@ attributes map to named params.
 the tested AST/type rules.
 
 A quoted attribute value of an element is the same text: `class="box {{ color }}"`. A
-`{{ }}` hole makes the whole value live, one hole closure the host subscribes to; without one,
-its `#{ }` splices are read once, as the element is made. A `#{ }` in a live value is read once
-too, as the element is made, even of a cell that changes. An event handler (`on…`) takes `{ … }`, never a quoted value with holes.
+`{{ }}` hole makes the value live text: its parts, as children are, its text (each `#{ }` read
+as the element is made, even of a cell that changes) and each hole, which the host subscribes
+to and joins; one hole and nothing else is that hole. Without one, its `#{ }` splices are read
+once, as the element is made. An event handler (`on…`) takes `{ … }`, never a quoted value with holes.
 
 A hole's expression is lexed as an expression: a string in it is a string, so
 `{{ "}}" + x }}` closes at its last `}}`.

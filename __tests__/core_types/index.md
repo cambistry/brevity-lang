@@ -69,19 +69,23 @@ label = "Count: {{ n }}"
   subscribers when a cell it reads changes.
 - Written in an element's content or attribute, or named there by a hole, the host subscribes
   to it. Bound to a name, a read of the name as `Text` reads it once.
-- It reads only its actor's state: a hole or a `#{ }` that reads a local is an error. A `#{ }`
-  of a cell that changes is kept as read when the string was made; made again, it reads again
-  (`live_text_snapshots.test.js`).
+- A hole reads only its actor's state: one that reads a local is an error. At the actor's level
+  a string is made once, as the actor starts, its `#{ }`s read then. Made in a function, it is
+  made at each call and is its parts: its text, each `#{ }` read as it's made, and each `{{ }}`
+  a hole of its own, the same for every making. Each making is its own value: making another
+  doesn't touch it (`live_text_snapshots.test.js`).
 - Text joined with live text is live: `label + "!"`, `"a {{ n }}" + b`.
 - A class's `&Text` param subscribes to one passed to it, written in place or by name, as to a
   cell (`live_text_values.test.js`).
-- A function whose whole body is a live string replies its hole's address, tagged `&Text`, which
-  a caller can subscribe to. In its actor, a call of it is a read of the hole. Its hole reads no
-  param, so it takes none.
+- A function whose whole body is a live string replies its parts: its text and its holes'
+  addresses, tagged by position (`Text`, `&Text`); a caller subscribes to the holes and joins
+  them. In its actor, a call of it read as `Text` is its parts joined. Its `#{ }`s may read its
+  params; its holes may not. Written in an element's content, a call of one with no params, or
+  one written in place, is its parts there.
 - Published, `@label = "Count: {{ n }}"` (or `@label &Text = …`) is a derived cell: a read
   answers its text now, and `$sub` to `:label` hears each change (`live_text_cells.test.js`).
 - A function's `&Text` param takes one, written in place, by name or replied, as it takes a
-  cell passed bare: each read of the param is a `$get` to the hole, answered with its value now
+  cell passed bare: each read of the param is its value now, a `$get` to each hole
   (`live_text_values.test.js`).
 - Declared `Text` or `*Text`, it is an error. Anywhere else it's written as a value (a
   function's param of another type, a value in a structure), it is an error.

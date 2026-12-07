@@ -548,6 +548,10 @@ ${sourceArms}
     // child_<class>_dispatch_at without going through the wire protocol.
     structFields.push('    inproc_cell_subs: std::collections::HashMap<String, Vec<(String, u32, String)>>');
     newArgs.push('inproc_cell_subs: std::collections::HashMap::new()');
+    // A class instance subscribed to live text's parts, under each of its holes' ops: the parts
+    // kept with it, told their join on a hole's replay (rustLiveSubscribe).
+    structFields.push('    inproc_live_subs: std::collections::HashMap<String, Vec<(String, u32, String, Value)>>');
+    newArgs.push('inproc_live_subs: std::collections::HashMap::new()');
     // Subscription id → dispatch_sub slot. Kept off `state`, which a
     // per-instance dispatch swaps for the instance's own map.
     structFields.push('    sub_slots: std::collections::HashMap<String, Value>');
@@ -2139,6 +2143,38 @@ ${(allActors || []).filter(a => a.name && G.ctx.actorInfo?.has(a.name)).map(a =>
         self.state.get(&format!("{}_cell_subs_{}", class, sub.1)).and_then(|v| v.as_array())
             .and_then(|v| v.iter().find(|s| s.get("id").and_then(|v| v.as_str()) == Some(sub.2.as_str()) && s.get("from").and_then(|v| v.as_str()) == Some(sub.3.as_str())))
             .map(|s| (s.get("args").cloned().unwrap_or(Value::Null), s.get("ty").cloned().unwrap_or(Value::Null)))
+    }
+
+    // Live text read as Text (notes/live-text-holes-2026-12-05.md): its parts joined, each hole of
+    // ours (\`{"%hole": address, "%op": op}\`) its value now. A call's reply holds it as its one value.
+    #[allow(dead_code)]
+    fn bv_live_join(&mut self, v: &Value) -> String {
+        match v {
+            Value::Array(a) if a.first().is_some_and(|x| x.is_array()) => self.bv_live_join(&a[0].clone()),
+            Value::Object(m) if m.contains_key("positional") => { let p = m.get("positional").and_then(|p| p.get(0)).cloned().unwrap_or(Value::Null); self.bv_live_join(&p) }
+            Value::Array(a) => {
+                let mut out = String::new();
+                for p in a.clone() {
+                    match p.get("%op").and_then(|o| o.as_str()) {
+                        Some(op) => { let hv = self.bv_hole_value(op); out.push_str(&hv.bv_str()); }
+                        None => out.push_str(&p.bv_str()),
+                    }
+                }
+                out
+            }
+            _ => v.bv_str(),
+        }
+    }
+
+    // A hole of live text's parts, leaving: its address (main's writer).
+    #[allow(dead_code)]
+    fn bv_live_holes(v: Value) -> Value {
+        match v {
+            Value::Object(m) if m.contains_key("%hole") => m.get("%hole").cloned().unwrap_or(Value::Null),
+            Value::Object(m) => Value::Object(m.into_iter().map(|(k, x)| (k, Self::bv_live_holes(x))).collect()),
+            Value::Array(a) => Value::Array(a.into_iter().map(Self::bv_live_holes).collect()),
+            x => x,
+        }
     }
 
     // A live string's hole, evaluated: its value now (src/extract_passes.js).
@@ -3870,6 +3906,8 @@ fn main() {
         let stdout = io::stdout();
         let mut out = stdout.lock();
         for msg in rx {
+            // A hole of live text's parts leaves as its address.
+            let msg = Actor::bv_live_holes(msg);
             serde_json::to_writer(&mut out, &msg).unwrap();
             out.write_all(b"\\n").unwrap();
             out.flush().unwrap();

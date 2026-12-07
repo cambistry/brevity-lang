@@ -76,14 +76,14 @@ describe('live text', () => {
     });
   });
 
-  it('one written in an element\'s hole is that hole', async () => {
+  it('one written in an element\'s hole is its parts there: its text, and its hole', async () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
         { input: { id: '1', op: 'inline', from: 'c' } },
-        { output: { id: '1', op: [[{ children: ['#<:inline:@0>'] }], '$new'], ty: [[{ children: [['%f', { re: ['Text'], writes: false }]] }]], to: 'Scene:node', from: ':inline' } },
+        { output: { id: '1', op: [[{ children: ['n is ', '#<:inline:@0>'] }], '$new'], ty: [[{ children: ['Text', ['%f', { re: ['Text'], writes: false }]] }]], to: 'Scene:node', from: ':inline' } },
         { input: { id: 's', op: '$sub', to: ':inline:@0', from: 'Scene' } },
-        { output: { id: 's', re: ['n is 0'], ty: ['Text'], to: 'Scene', from: ':inline:@0' } },
+        { output: { id: 's', re: ['0'], ty: ['Text'], to: 'Scene', from: ':inline:@0' } },
       ],
     });
   });
@@ -124,13 +124,6 @@ describe('live text refuses', () => {
       }
       @go = { return show("n={{ n }}") }
     `)).toThrow(/is live text \('&Text'\), and 'show''s 't' is '&Integer'/);
-  });
-
-  it('a reply of a function that takes params', () => {
-    expect(() => compileSource(`
-      n *Integer = 0
-      @f = (k Integer) -> "n={{ n }}"
-    `)).toThrow(/'@f' replies a string with a '\{\{ \}\}' hole, which reads only its actor's state: it takes no params/);
   });
 
   it('a hole that reads a local', () => {

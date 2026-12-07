@@ -28,7 +28,7 @@ import {
 import { inferType } from '../../type_infer.js';
 import { parseDecimalLiteral } from '../decimal_utils.js';
 import { ERL_BLOB_METHODS, ERL_TEXT_METHODS, ERL_GRAPHEME_METHODS, ERL_LIST_METHODS, dispatchMethod } from './method_tables.js';
-import { genErlCatchStatement, genWhileStatement, erlFnReplay, erlHoleSubscribe } from './statements.js';
+import { genErlCatchStatement, genWhileStatement, erlFnReplay, erlHoleSubscribe, erlLiveSubscribe } from './statements.js';
 
 function erlSendVars(ctx) {
   const n = ctx.sendCounter++;
@@ -388,6 +388,15 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
   // A live string passed to a class's param it subscribes to: its value now, as a cell
   // passed there is (the class is told each later one, erlHoleSubscribe).
   if (expr.type === 'closure_ref' && expr.subscribed) return `bv_hole_value_(fun ${ctx.childStatePrefix ? `child_${ctx.childStatePrefix}_handle_op` : 'handle_op'}/5, ${erlOp(expr.name)})`;
+  // Live text made in a function (src/extract_passes.js): its parts, its Text and its holes, a
+  // hole as \`{bv_hole, Address, Op}\` (its address under ours, for the wire; its op, to read it
+  // here). Passed to a class's param it subscribes to (\`liveArg: 'sub'\`), its value now.
+  if (expr.type === 'LiveText') {
+    const parts = `[${expr.parts.map(p => (p.hole ? `{bv_hole, ${erlString(lambdaValue(p.hole.name, p.hole).slice(3, -1))}, ${erlOp(p.hole.name)}}` : `bv_str(${genExpr(ctx, p.text, typeEnv, sCtx)})`)).join(', ')}]`;
+    return expr.liveArg === 'sub' ? `bv_live_join_(fun ${ctx.childStatePrefix ? `child_${ctx.childStatePrefix}_handle_op` : 'handle_op'}/5, ${parts})` : parts;
+  }
+  // Read as Text: its parts joined, each hole's value now.
+  if (expr.type === 'LiveTextJoin') return `bv_live_join_(fun ${ctx.childStatePrefix ? `child_${ctx.childStatePrefix}_handle_op` : 'handle_op'}/5, ${genExpr(ctx, expr.expr, typeEnv, sCtx)})`;
   // One replied as a value: its hole's address.
   if (expr.type === 'closure_ref') {
     const at = lambdaValue(expr.name, expr);
@@ -409,6 +418,8 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
       if (v.type === 'text') val = erlString(v.value);
       else if (v.type === 'strinterp') val = `bv_str(${genExpr(ctx, v.expr, typeEnv, sCtx)})`;
       else if (v.type === 'closure_ref') val = holeRef(v);
+      // A live value's parts (src/extract_passes.js): its text and its holes, in order.
+      else if (v.type === 'parts') val = `[${v.parts.map(p => (p.type === 'closure_ref' ? holeRef(p) : `bv_str(${genExpr(ctx, p.expr, typeEnv, sCtx)})`)).join(', ')}]`;
       else throw new Error('Unexpected DomConstructor attr value type: ' + v.type);
       return `${erlString(a.name)} => ${val}`;
     });
@@ -681,6 +692,10 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
               if (!argExpr) continue;
               if (argExpr.type === 'closure_ref' && argExpr.subscribed) {
                 subRegLines.push(...erlHoleSubscribe(ctx, argExpr.name, 'NewPid_', lc, ps.callbackName));
+                continue;
+              }
+              if (argExpr.liveArg === 'sub') {
+                subRegLines.push(...erlLiveSubscribe(ctx, argExpr, genExpr(ctx, { ...argExpr, liveArg: 'grant' }, typeEnv, sCtx), 'NewPid_', lc, ps.callbackName));
                 continue;
               }
               if (argExpr.type !== 'Identifier' && argExpr.type !== 'RefRead') continue;
@@ -1123,9 +1138,15 @@ function genErlStaticSend(ctx, expr, typeEnv, sCtx, awaited, argHelpers) {
     if (!address.held) return sent;
     // A read through a granted address: run here when the address is under us; else sent.
     ctx.usesGrantLocal = true;
-    return `case ${to} of
+    const granted = `case ${to} of
         <<":", _/binary>> = ${v.seq}_at -> bv_object_one(bv_object_pack(bv_grant_local_(${v.seq}_at, ${method}, [])));
         _ -> ${sent}
+    end`;
+    // A \`&Text\` param holding live text's parts, not an address: read as their join.
+    if (op !== '$get' || !rootVal) return granted;
+    return `case ${rootVal} of
+        ${v.seq}_parts when is_list(${v.seq}_parts) -> bv_live_join_(fun ${ctx.childStatePrefix ? `child_${ctx.childStatePrefix}_handle_op` : 'handle_op'}/5, ${v.seq}_parts);
+        _ -> ${granted}
     end`;
   }
   const { opExpr, tyExpr } = erlArgSlots(positional, named, method, argHelpers);

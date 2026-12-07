@@ -111,7 +111,7 @@ export function genTailValue(ctx, expr) {
 }
 
 // Code that sends to an actor and gives back the reply's promise.
-const isSendCode = code => /^this\.#(childSend|send)\(/.test(code);
+const isSendCode = code => /^this\.#(childSend|send|_sendHeld)\(/.test(code);
 const awaitSendValue = (code, name) => `BvObject.one(BvObject.pack(await ${code}), ${JSON.stringify(name)})`;
 
 // An own call's reply as it comes: its values, tagged (\`_ty\`). In a class block, a call
@@ -564,6 +564,11 @@ export function genExpr(ctx, expr) {
     });
     return '(' + pieces.join(' + ') + ')';
   }
+  // Live text made in a function (src/extract_passes.js): its parts, its Text and its holes, each
+  // by its address under ours as an element's is.
+  if (expr.type === 'LiveText') return `[${expr.parts.map(p => (p.hole ? `new _BvHole(this, ${JSON.stringify(lambdaValue(p.hole.name, p.hole).slice(3, -1))})` : genExpr(ctx, p.text))).join(', ')}]`;
+  // Read as Text: its parts joined, each hole's value now.
+  if (expr.type === 'LiveTextJoin') return `(await this.#_liveJoin(${genExpr(ctx, expr.expr)}))`;
   if (expr.type === 'HtmlLiteral')   return JSON.stringify(expr.value);
   // A request's `from`, bound by a function's second group (`(x)(:from)`): as it
   // arrived, or the calling scope's for a direct local call (#dispatch, _reqFrom).
@@ -596,6 +601,8 @@ export function genExpr(ctx, expr) {
         if (v.type === 'text') return `${key}: ${JSON.stringify(v.value)}`;
         if (v.type === 'strinterp') return `${key}: _bv_str(await (${genExpr(ctx, v.expr)}))`;
         if (v.type === 'closure_ref') return `${key}: ${holeRef(v)}`;
+        // A live value's parts (src/extract_passes.js): its text and its holes, in order.
+        if (v.type === 'parts') return `${key}: [${v.parts.map(p => (p.type === 'closure_ref' ? holeRef(p) : `_bv_str(await (${genExpr(ctx, p.expr)}))`)).join(', ')}]`;
         throw new Error('Unexpected attr value type: ' + v.type);
       });
       return pairs.join(', ');
@@ -1248,6 +1255,8 @@ export function genExpr(ctx, expr) {
         // A write through a granted address waits for its ack at an entry (\`…:[k]\`, its
         // \`set […]\` replies); a cell's \`$set\` has no reply, so it's posted.
         if (address.held && wireOp === '$set') return `(/^[~#]?\\[/.test(_bv_local_tokens(_opre_unbracket(${to})).pop() ?? '') ? this.#send(${op}, ${to}${sendTail(expr, ty)}) : this.#fire(${op}, ${to}${sendTail(expr, ty)}))`;
+        // A \`&Text\` param holding live text's parts, not an address: read as their join.
+        if (address.held && wireOp === '$get') return `this.#_sendHeld(${op}, ${to}${sendTail(expr, ty)})`;
         return `this.#send(${op}, ${to}${sendTail(expr, ty)})`;
       };
       if (positional.length === 0 && named.length === 0) return send(method);

@@ -34,6 +34,8 @@ export function domNewTy(dc, program, hostOf) {
     const v = a.value;
     if (v.type === 'text' || v.type === 'strinterp') ty[a.name] = 'Text';
     else if (v.type === 'closure_ref') ty[a.name] = holeTy(v.name);
+    // A live value's parts, typed per position as children are.
+    else if (v.type === 'parts') ty[a.name] = v.parts.map(p => (p.type === 'closure_ref' ? holeTy(p.name) : 'Text'));
     else throw new Error('Unexpected DomConstructor attr value type: ' + v.type);
   }
   return [[ty]];

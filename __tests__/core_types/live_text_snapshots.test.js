@@ -74,3 +74,51 @@ describe('a snapshot of a changing cell in live text', () => {
     });
   });
 });
+
+// A string made by a function is made at each call, and each is its own value: its `#{ }` text
+// fixed as it was made, its `{{ }}` live. Making another doesn't touch it.
+describe('a live string made by a function, at each call', () => {
+  const script = `
+    count *Integer = 1
+    seenA *Text = ""
+    seenB *Text = ""
+    greet = () -> "#{ count } then {{ count }}"
+    WatchA = *(t &Text) -> {
+      sub t, (v Text) -> { seenA <- v }
+    }
+    WatchB = *(t &Text) -> {
+      sub t, (v Text) -> { seenB <- v }
+    }
+    @makeA = {
+      w = WatchA(greet())
+      return 1
+    }
+    @makeB = {
+      w = WatchB(greet())
+      return 1
+    }
+    @seen = { "#{ seenA }|#{ seenB }" }
+    @set. = (n Integer) -> { count <- n }
+  `;
+
+  it('keeps its own fixed part, each holder hearing its own', async () => {
+    await createActor(script, {
+      expects: [
+        { input: { id: '1', op: 'makeA', from: 'c' } },
+        { output: { id: '1', re: [1], ty: ['Integer'], to: 'c' } },
+        { input: { id: '2', op: 'seen', from: 'c' } },
+        { output: { id: '2', re: ['1 then 1|'], ty: ['Text'], to: 'c' } },
+        { input: { id: '3', op: [[2], 'set.'], ty: [['Integer']], from: 'c' } },
+        { input: { id: '4', op: 'seen', from: 'c' } },
+        { output: { id: '4', re: ['1 then 2|'], ty: ['Text'], to: 'c' } },
+        { input: { id: '5', op: 'makeB', from: 'c' } },
+        { output: { id: '5', re: [1], ty: ['Integer'], to: 'c' } },
+        { input: { id: '6', op: 'seen', from: 'c' } },
+        { output: { id: '6', re: ['1 then 2|2 then 2'], ty: ['Text'], to: 'c' } },
+        { input: { id: '7', op: [[3], 'set.'], ty: [['Integer']], from: 'c' } },
+        { input: { id: '8', op: 'seen', from: 'c' } },
+        { output: { id: '8', re: ['1 then 3|2 then 3'], ty: ['Text'], to: 'c' } },
+      ],
+    });
+  });
+});
