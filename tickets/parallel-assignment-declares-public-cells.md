@@ -33,3 +33,16 @@ To settle first:
 - **From a call:** yes, as for plain names. The reply is taken apart one value per item,
   positional in order; at the actor's level the call runs when the actor starts, as any cell's
   initial value does.
+
+## Rejected (the user, 2026-12-07)
+
+The branch (`t/parallel-assignment-declares-public-cells`, 09d8438a) rewrites the line into one
+line per item before parsing, so it isn't parallel: an item's value sees an earlier item on the
+same line (`c *Integer, k = 5, c` gives `k` 5), unlike the plain-name destructure.
+
+Wanted: the right side is a tuple, destructured into the receivers. Every value is evaluated
+first (`0, 7` is the tuple `(0, 7)`, a call's reply is one), then each item, a cell declaration
+with its sigil and `*Type` or a plain name, takes its part, as the destructure does for plain
+names. Build it in the parser's destructure, not as a token rewrite, so that errors point at the
+item they concern and never name hidden names, and a wrong count says how many values the items
+take. Moved to Inbox.
