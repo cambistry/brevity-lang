@@ -117,3 +117,22 @@ two = Peer(name: "two")
 
 Expected: each instance's subscriptions are its own; ending one ends only it; with every link up
 again, every peer holds the same state.
+
+## Blocked
+
+Waits on `erlang-and-rust-reactive-reads-through-held-instances-don-t-propagate`: the test can't go
+green on erlang and rust until a subscribed function's reads through held instances propagate
+there.
+
+Done (js), on `t/fix-reactive-reads-through-instances-lose-subscriptions` (WIP commit 99aa24e6):
+the cause was that a held instance is messaged through its handle with `from: '__parent'` and an
+id from the sender's own local counter (`'.' + ++this.#localId`), so every `Link` reading one
+`Peer` subscribed as `(".1", "__parent")` and one's `$unsub` ended another's. Local ids now come
+from one process-wide counter (`_bvLocalId`, OBJECT_PREAMBLE in
+src/codegen/javascript/preambles.js); `#localId` is gone. Test:
+`__tests__/classes/instance_subscriptions.test.js`, green on js, failing on js without the fix.
+It reads each peer's entries bare (`@shown`), since a `List[Text]` mapped from records, put in a
+reply's field, replies `[null]` (the cousin of `fix-a-call-s-list-of-records-in-a-tuple-field-replies-null`).
+
+Next: once the blocker lands, rebase, run the test on erlang and rust (they may need pauses: the
+peer chain is several hops), the full suite, review.
