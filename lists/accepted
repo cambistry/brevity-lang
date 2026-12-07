@@ -5,3 +5,5 @@ design-clause-order-when-a-value-clause-folds-past-another
 a-sub-handler-takes-a-remote-s-typed-value-on-erlang-and-rust
 land-takes-a-stale-local-worktree-over-origin-s-branch
 a-param-destructures-a-type-s-fields-by-spread
+sub-dots-is-followed-by-a-space-never-parens
+sub-sub-both-supported
