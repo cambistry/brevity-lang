@@ -1,0 +1,16 @@
+---
+created: 2026-12-07
+---
+# `<-` is one-way; `<--` and `<||` wait
+
+Build `notes/writes-are-one-way-2026-12-07.md` (from `questioning-c-n`):
+
+- The lexer takes `<--` and `<||` whole; `c <- -n` (with the space) still negates: test it.
+- `c <- v` and `c <| f` to another actor's cell, an entry or a granted ref send without waiting;
+  `<--` / `<||` send and wait for the ack. On the actor's own cells both behave as `<-` does today.
+- A write's value (`&c`) comes with its ack: a write whose value is used (`_ = c <- n`, a replying
+  body's last line) waits.
+- `c <- n...` stays an error (a silent call has no value).
+- The wire ops: a cell's `$set` has no reply today, an entry's `set […]` replies; each needs a
+  replying and a non-replying form.
+- Update `LANGUAGE_OVERVIEW.md` / `LANGUAGE_FEATURES.md`.
