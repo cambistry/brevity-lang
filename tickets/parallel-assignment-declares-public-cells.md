@@ -22,3 +22,13 @@ To settle first:
 - Whether the left side may mix cells with plain names (`@offset *Integer, n = 0, 5`).
 - Whether a call's reply fills it (`@offset *Integer, @height *Integer = window()`), as it
   fills plain names.
+
+## Decision (2026-12-07, the user)
+
+- **Today:** every form is a parse error, the same on every target (the parser stops first): at
+  the actor's level and in a body, public and private cells, mixed, from a call.
+- **Mixing:** yes. Each item is what it would be on a line of its own: `@offset *Integer` a public
+  cell, `n` a plain name (a local in a body; at the actor's level, what `n = 5` is there).
+- **From a call:** yes, as for plain names. The reply is taken apart one value per item,
+  positional in order; at the actor's level the call runs when the actor starts, as any cell's
+  initial value does.
