@@ -70,3 +70,21 @@ Writers untouched: a `!` function still replies self, and skips the bind pass.
 **Next:** the writer rule in `src/writer_body.js` (`settleTail`, `settleWriterBody`) and its
 callers (`src/effects.js` `yields`), the bind pass for `!` functions and `=>` slots (drop the
 `skip`), then the tests that expected self.
+
+## Rejected 2026-12-06
+
+Decision 2 was misread. "A `<-` … never the self of the scope it's called from" is what `c <- n`
+*evaluates to* (the cell set, `&c`), not what a writer replies. The user: "That is a far cry from
+gutting our bang conventions." A `!` function replies as it did before this ticket (self), whatever
+its last line: `@bump! = (n) -> { c <- n }`, `@set! = (n) -> { c <- n; m = n + 1 }` and
+`@chain! = (n) -> { c <- n; self }` all reply self.
+
+Keep: a bind evaluates to its left-hand side; a non-writer body, lambda or `if` branch ending on
+a bind gives the bound value; `(m = n + 1) * 2`; `-> m = n + 1`; `c <- n` as an expression is `&c`
+(`(a <- 4) + 1` is 5).
+
+Fix on this branch: restore the writer reply convention (`src/writer_body.js`, its callers) and
+the tests that changed only for it (the writer replies in `__tests__/` and `kanban/bv/__tests__/`
+go back to `#<:>`, `ty: ['*']`); `notes/what-a-bind-evaluates-to-2026-12-06.md` says so, its
+"A writer too" and writer defaults dropped. Recheck `what-a-write-to-a-part-or-another-actor-evaluates-to`:
+its questions stand for `<-` as an expression, not for writer replies.
