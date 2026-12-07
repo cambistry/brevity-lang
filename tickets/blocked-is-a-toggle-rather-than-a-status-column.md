@@ -1,6 +1,6 @@
 ---
 created: 2026-12-06
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/blocked-is-a-toggle-rather-than-a-status-column
+commit: https://github.com/cambistry/brevity-lang/commit/f84dded06dd358b6586b11d1443da4d37d1ee2f7
 ---
 # Blocked is a toggle rather than a status/column
 
