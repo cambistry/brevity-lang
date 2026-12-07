@@ -31,6 +31,18 @@ describe('a clause that matches a value', () => {
       v Text = sign(b)
       return v
     }
+    order = (0) -> "zero"
+    order << (v Integer | Text) -> "union"
+    order << (n Integer) -> "int"
+
+    @order = (n Integer) -> {
+      v Text = order(n)
+      return v
+    }
+    @orderText = (t Text) -> {
+      v Text = order(t)
+      return v
+    }
     @status = (state: "done") -> 1
     @status << (state: Text) -> 2
     @only = (k: "a") -> 1
@@ -44,6 +56,17 @@ describe('a clause that matches a value', () => {
       { output: { id: '2', re: ['yes'], ty: ['Text'], to: 'c' } },
       { input: { id: '3', op: [[false], 'sign'], ty: [['Boolean']], from: 'c' } },
       { output: { id: '3', re: ['no'], ty: ['Text'], to: 'c' } },
+    );
+  });
+
+  it('a clause between a value clause and the next of its shape is tried in its order', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[0], 'order'], ty: [['Integer']], from: 'c' } },
+      { output: { id: '1', re: ['zero'], ty: ['Text'], to: 'c' } },
+      { input: { id: '2', op: [[1], 'order'], ty: [['Integer']], from: 'c' } },
+      { output: { id: '2', re: ['union'], ty: ['Text'], to: 'c' } },
+      { input: { id: '3', op: [['a'], 'orderText'], ty: [['Text']], from: 'c' } },
+      { output: { id: '3', re: ['union'], ty: ['Text'], to: 'c' } },
     );
   });
 

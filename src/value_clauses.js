@@ -11,10 +11,13 @@
 // `fact << (n Integer) -> if n == 0 { 1 } else { n * fact(n - 1) }`. Folded from the last
 // such clause up, the `if`s keep the order the clauses are tried in. One with no
 // clause of its shape after it is that clause alone, behind its test: a call it doesn't
-// match fails as an unhandled one does.
+// match fails as an unhandled one does. Only the clause right after it is folded into: one
+// with a clause between stands in its place behind its test, and a call it doesn't match goes
+// on to the clauses after it, as \`return unhandled\` does (src/declines.js).
 
 import * as AST from './ast.js';
 import { renameIn } from './super_calls.js';
+import { declineBranch, ending, atLevel } from './declines.js';
 
 const keyOf = (p) => p.key ?? p.name;
 const typeOf = (p) => p.typeEnc ?? p.type ?? null;
@@ -81,7 +84,8 @@ function settleGroup(functions, name) {
     const at = group.findLastIndex(f => (f.params || []).some(p => p.matchValues));
     if (at < 0) return;
     const clause = group[at];
-    const later = group.slice(at + 1).find(f => sameShape(clause, f));
+    // Folded only into the clause right after it: a fold never moves a clause past another.
+    const later = group[at + 1] && sameShape(clause, group[at + 1]) ? group[at + 1] : null;
     if (later) {
       // The clause's locals are the later one's: a positional by place, a named by key.
       const names = new Map();
@@ -109,9 +113,16 @@ function settleGroup(functions, name) {
       functions.splice(functions.indexOf(later), 1);
       functions.splice(functions.indexOf(clause), 1, later);
     } else {
-      // No clause of its shape after it: it alone, behind its test.
+      // It alone, behind its test; a call it doesn't match goes on to the clauses after it.
       const names = new Map(clause.params.map(p => [p, p.name]));
-      clause.body = [AST.reply([{ expr: AST.ifExpr(valueTest(clause, names), branchOf(clause.body), AST.ifBranch({ expr: { type: 'NoMatch' } })), type: null, positional: true }])];
+      const rest = declineBranch(functions, clause);
+      if (rest.expr?.type === 'NoMatch') {
+        clause.body = [AST.reply([{ expr: AST.ifExpr(valueTest(clause, names), branchOf(clause.body), rest), type: null, positional: true }])];
+      } else {
+        const writer = typeof name === 'string' && name.endsWith('!');
+        const own = AST.ifBranch({ body: atLevel(ending(asBranch(clause.body || []), writer), false) });
+        clause.body = [{ type: 'ImplicitReturn', expr: AST.ifExpr(valueTest(clause, names), own, rest), typeName: null }];
+      }
     }
     for (const p of clause.params) delete p.matchValues;
   }

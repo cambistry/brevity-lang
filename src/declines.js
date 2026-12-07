@@ -157,6 +157,15 @@ function declined(group, at, args, writer, who, top) {
   return [b.expr.type === 'NoMatch' ? AST.exprStatement(b.expr) : { type: 'ImplicitReturn', expr: b.expr, typeName: null }];
 }
 
+// A clause's \`if\` else branch that goes on to the clauses after it with its args, as a decline
+// does: a value clause standing behind its test (src/value_clauses.js).
+export function declineBranch(functions, clause) {
+  const group = functions.filter(f => f.name === clause.name);
+  const name = clause.name;
+  const who = `'${typeof name === 'string' ? name.replace(/^@/, '') : name}'`;
+  return chainFrom(group, group.indexOf(clause), clause.params || [], typeof name === 'string' && name.endsWith('!'), who);
+}
+
 export function settleDeclines(program) {
   for (const actor of program.actors || []) {
     const functions = actor.functions || [];
