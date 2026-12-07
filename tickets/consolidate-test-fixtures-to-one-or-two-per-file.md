@@ -1,6 +1,6 @@
 ---
 created: 2026-12-07
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/consolidate-test-fixtures-to-one-or-two-per-file
+commit: https://github.com/cambistry/brevity-lang/commit/f7923baf00c8cb3146bb5347652edfd5336f5afc
 ---
 # Consolidate test fixtures to one or two per file
 
