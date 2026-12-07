@@ -40,14 +40,15 @@ bv_to_wire(V, Fields) ->
         false -> V;
         true ->
             {PosFs, NamedFs} = lists:split(bv_pos_(Fields), Fields),
+            %% Absent is not null: a field holding null is sent as null, and only an absent one
+            %% is left out, the positionals ending at the last that is present.
             Named = lists:foldl(fun(F, Acc) ->
-                case maps:get(F, V, null) of
-                    null -> Acc;
-                    Val -> Acc#{F => bv_wire_field_(Val)}
+                case maps:find(F, V) of
+                    error -> Acc;
+                    {ok, Val} -> Acc#{F => bv_wire_field_(Val)}
                 end
             end, #{}, NamedFs),
-            %% A null field isn't sent: the positionals end at the last that isn't null.
-            Kept = lists:reverse(lists:dropwhile(fun(F) -> maps:get(F, V, null) =:= null end, lists:reverse(PosFs))),
+            Kept = lists:reverse(lists:dropwhile(fun(F) -> not maps:is_key(F, V) end, lists:reverse(PosFs))),
             Present = [bv_wire_field_(maps:get(F, V, null)) || F <- Kept],
             case map_size(Named) of
                 0 -> Present;

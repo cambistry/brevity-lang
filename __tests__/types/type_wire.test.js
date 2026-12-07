@@ -4,9 +4,9 @@ import { expectBehavior } from '../helpers.js';
 // on the wire as a list (notes/positional-type-fields-2026-11-26.md): its
 // positional values, then its present named values in one trailing object:
 // `Point(1, 2)` → `[1, 2]`, `Game(true, turn: 5)` → `[true, { turn: 5 }]`.
-// A value is whole: a field a construction omits holds its default. A null field isn't
-// sent, a receiver's default for it being null: `Game(turn: 3)` → `[{ turn: 3 }]`. Coming
-// in, the positional values are a prefix, and a field the sender omitted takes its default.
+// A value is whole: a field a construction omits holds its default. A field holding null is
+// sent as null, absent not being null: `Game(turn: 3)` → `[null, { turn: 3 }]`. Coming in,
+// the positional values are a prefix, and a field the sender omitted takes its default.
 //
 // The ty channel carries the type tag (`. Name`) per slot, distinguishing
 // type values from primitives (Integer/Boolean/Text). The receiving end
@@ -67,8 +67,9 @@ const script = String.raw`
     return ()
   end@fwdMixed
 
-  \ No padding for absent positionals
+  \ Null fields, sent as null
   @namedOnly = () -> result: Opts(k: 1)
+  @nullFirst = () -> result: Opts(null, 5, k: null)
   @oneOfTwo = () -> result: Opts(true, k: 1)
   @none = () -> result: Opts()
   @prefs = () -> result: Prefs(size: 9)
@@ -109,10 +110,10 @@ describe('type wire — outbound payload + ty', () => {
     );
   });
 
-  it('a null field isn\'t sent', async () => {
+  it('a null field is sent as null', async () => {
     await expectBehavior(script,
       { input: { id: '3', op: 'gameNamed', from: 'c' } },
-      { output: { id: '3', 'ty': [{ result: ':Game' }], re: [{ result: [{ turn: 3 }] }], to: 'c' } },
+      { output: { id: '3', 'ty': [{ result: ':Game' }], re: [{ result: [null, { turn: 3 }] }], to: 'c' } },
     );
   });
 
@@ -130,10 +131,10 @@ describe('type wire — outbound payload + ty', () => {
     );
   });
 
-  it('a trailing null positional isn\'t sent ahead of the named object', async () => {
+  it('a trailing null positional is sent ahead of the named object', async () => {
     await expectBehavior(script,
       { input: { id: '5', op: 'ranked', from: 'c' } },
-      { output: { id: '5', 'ty': [{ result: ':Ranked' }], re: [{ result: [1, { turn: 5 }] }], to: 'c' } },
+      { output: { id: '5', 'ty': [{ result: ':Ranked' }], re: [{ result: [1, null, { turn: 5 }] }], to: 'c' } },
     );
   });
 });
@@ -190,7 +191,7 @@ describe('type wire — outbound argument payload + ty', () => {
   it('optional-bearing type arg → list payload + authority tag', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: [[{ g: [{ turn: 5 }] }], 'fwdGame'], from: 'Tester', 'ty': [[{ g: ':Game' }]] } },
-      { output: { id: '1', op: [[{ g: [{ turn: 5 }] }], 'takeGame'], 'ty': [[{ g: ':Game' }]], to: 'Sink', from: ':fwdGame' } },
+      { output: { id: '1', op: [[{ g: [null, { turn: 5 }] }], 'takeGame'], 'ty': [[{ g: ':Game' }]], to: 'Sink', from: ':fwdGame' } },
     );
   });
 
@@ -203,27 +204,41 @@ describe('type wire — outbound argument payload + ty', () => {
   });
 });
 
-// Null fields aren't sent: the positional values are a prefix of the positional fields,
-// ending at the last that isn't null, so no `null` pads ahead of the named object.
+// A field holding null is sent as null, in its place: absent is not null
+// (notes/object-model-2026-12-02.md). A value is whole, so each of its fields is sent.
 describe('type wire — null fields', () => {
-  it('named values alone: the list holds only the named object', async () => {
+  it('named values set: the null positionals go ahead of them', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'namedOnly', from: 'c' } },
-      { output: { id: '1', 'ty': [{ result: ':Opts' }], re: [{ result: [{ k: 1 }] }], to: 'c' } },
+      { output: { id: '1', 'ty': [{ result: ':Opts' }], re: [{ result: [null, null, { k: 1 }] }], to: 'c' } },
     );
   });
 
-  it('one positional of two: only it, then the named object', async () => {
+  it('one positional of two: it, the null, then the named object', async () => {
     await expectBehavior(script,
       { input: { id: '2', op: 'oneOfTwo', from: 'c' } },
-      { output: { id: '2', 'ty': [{ result: ':Opts' }], re: [{ result: [true, { k: 1 }] }], to: 'c' } },
+      { output: { id: '2', 'ty': [{ result: ':Opts' }], re: [{ result: [true, null, { k: 1 }] }], to: 'c' } },
     );
   });
 
-  it('every field null: an empty list', async () => {
+  it('every field null: each sent as null', async () => {
     await expectBehavior(script,
       { input: { id: '3', op: 'none', from: 'c' } },
-      { output: { id: '3', 'ty': [{ result: ':Opts' }], re: [{ result: [] }], to: 'c' } },
+      { output: { id: '3', 'ty': [{ result: ':Opts' }], re: [{ result: [null, null, { k: null }] }], to: 'c' } },
+    );
+  });
+
+  it('a null ahead of a value stays in its place, and a null named field is sent', async () => {
+    await expectBehavior(script,
+      { input: { id: '6', op: 'nullFirst', from: 'c' } },
+      { output: { id: '6', 'ty': [{ result: ':Opts' }], re: [{ result: [null, 5, { k: null }] }], to: 'c' } },
+    );
+  });
+
+  it('and comes back as it went: each null in its own field', async () => {
+    await expectBehavior(script,
+      { input: { id: '7', op: [[{ o: [null, 5, { k: null }] }], 'readOpts'], 'ty': [[{ o: ':Opts' }]], from: 'c' } },
+      { output: { id: '7', 'ty': [{ f: 'Boolean', n: 'Boolean', k: 'Integer' }], re: [{ f: false, n: true, k: 0 }], to: 'c' } },
     );
   });
 

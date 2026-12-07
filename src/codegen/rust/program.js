@@ -2653,7 +2653,8 @@ fn bv_as_try(v: &Value, d: &Value) -> Option<Value> {
         };
         match got {
             None => { if !optional { return None; } }
-            Some(Value::Null) if optional => {}
+            // A field holding null keeps it: absent is not null.
+            Some(Value::Null) if optional => { out.insert(key.to_string(), Value::Null); }
             Some(x) => {
                 let r = if f[1].is_null() { x } else { bv_as_try(&x, &f[1])? };
                 out.insert(key.to_string(), r);
@@ -3088,13 +3089,12 @@ fn bv_to_wire(v: &Value, fields: &[&str]) -> Value {
     if !m.contains_key("__type") { return v.clone(); }
     let pos = bv_pos(fields);
     let mut named = Map::new();
+    // Absent is not null: a field holding null is sent as null, and only an absent one is left
+    // out, the positionals ending at the last that is present.
     for f in &fields[pos..] {
-        if let Some(val) = m.get(*f) {
-            if !val.is_null() { named.insert(f.to_string(), bv_wire_field(val)); }
-        }
+        if let Some(val) = m.get(*f) { named.insert(f.to_string(), bv_wire_field(val)); }
     }
-    // A null field isn't sent: the positionals end at the last that isn't null.
-    let present = |f: &&str| m.get(*f).map_or(false, |x| !x.is_null());
+    let present = |f: &&str| m.contains_key(*f);
     let n = fields[..pos].iter().rposition(present).map_or(0, |i| i + 1);
     let mut out: Vec<Value> = fields[..n].iter()
         .map(|f| m.get(*f).map(bv_wire_field).unwrap_or(Value::Null))

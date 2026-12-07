@@ -28,12 +28,13 @@ export function _bv_to_wire(v, _bv_types) {
     for (let l = x; l != null && !Array.isArray(l); l = l.tail) items.push(asWire(l.head));
     return items;
   };
-  // A null field isn't sent, a receiver's default for it being null: a named one's
-  // left out, and the positionals end at the last that isn't null.
+  // Absent is not null (notes/object-model-2026-12-02.md): a field holding null is sent as null,
+  // and only an absent one is left out, a named one dropped and the positionals ending at the last
+  // that is present.
   const named = {};
-  decl.fields.forEach((f, i) => { if (i >= decl.pos && v[f] != null) named[f] = field(v[f], i); });
+  decl.fields.forEach((f, i) => { if (i >= decl.pos && v[f] !== undefined) named[f] = field(v[f], i); });
   let n = decl.pos;
-  while (n > 0 && v[decl.fields[n - 1]] == null) n--;
+  while (n > 0 && v[decl.fields[n - 1]] === undefined) n--;
   const out = [];
   for (let i = 0; i < n; i++) out.push(field(v[decl.fields[i]] ?? null, i));
   if (Object.keys(named).length > 0) out.push(named);

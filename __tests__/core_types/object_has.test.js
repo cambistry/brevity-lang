@@ -81,3 +81,44 @@ describe('Object.has — compile errors', () => {
       .toThrow("'Object.has' takes an Object, got a Text");
   });
 });
+
+// An Object on the wire keeps a field holding null, named or positional, as null: absent is not
+// null (notes/object-model-2026-12-02.md). Its receiver has the field, holding null; one the
+// sender never held, it hasn't.
+describe('an Object holding null, sent and received', () => {
+  const script = `
+    use Svc = "Svc" as { get () -> (Object) }
+    @obj = () -> (null, 2, k: null)
+    @got = {
+      o Object = Svc.get()
+      h Boolean = Object.has(o, "k")
+      v Integer? = Object.get(o, "k")
+      return h: h, isNull: v == null
+    }
+  `;
+
+  it('goes out with its nulls in place', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'obj', from: 'c' } },
+      { output: { id: '1', re: [null, 2, { k: null }], ty: ['null', 'Integer', { k: 'null' }], to: 'c' } },
+    );
+  });
+
+  it('comes in with them: the field there, holding null', async () => {
+    await expectBehavior(script,
+      { input: { id: 'g', op: 'got', from: 'c' } },
+      { output: { id: '1', op: 'get', to: 'Svc', from: ':got' } },
+      { input: { id: '1', re: [null, 2, { k: null }], ty: ['null', 'Integer', { k: 'null' }], from: 'Svc' } },
+      { output: { id: 'g', re: [{ h: true, isNull: true }], ty: [{ h: 'Boolean', isNull: 'Boolean' }], to: 'c' } },
+    );
+  });
+
+  it('and one the sender never held, not there', async () => {
+    await expectBehavior(script,
+      { input: { id: 'g', op: 'got', from: 'c' } },
+      { output: { id: '1', op: 'get', to: 'Svc', from: ':got' } },
+      { input: { id: '1', re: [null, 2], ty: ['null', 'Integer'], from: 'Svc' } },
+      { output: { id: 'g', re: [{ h: false, isNull: true }], ty: [{ h: 'Boolean', isNull: 'Boolean' }], to: 'c' } },
+    );
+  });
+});

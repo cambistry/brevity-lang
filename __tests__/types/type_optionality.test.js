@@ -83,10 +83,10 @@ describe('type defaults — construction', () => {
     );
   });
 
-  it('a value built with a default is whole (a null field isn\'t sent), and the same as one given it', async () => {
+  it('a value built with a default is whole (a null field sent as null), and the same as one given it', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'whole', from: 'c' } },
-      { output: { id: '1', re: [['plain', { size: 3 }]], ty: [':Prefs'], to: 'c' } },
+      { output: { id: '1', re: [['plain', { size: 3, note: null }]], ty: [':Prefs'], to: 'c' } },
       { input: { id: '2', op: 'same', from: 'c' } },
       { output: { id: '2', re: [{ result: true }], ty: [{ result: 'Boolean' }], to: 'c' } },
     );

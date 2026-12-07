@@ -42,9 +42,10 @@ notation. Builds on `param-default-expressions-2026-11-10.md`.
 - **A value is whole.** An omitted field takes its default where the value is built and where
   it is decoded, so a sender that omits a field is read with the receiver's default, and a field
   read is always of its type.
-- **A null field isn't sent:** a named one is left out, and positional values end at the last
-  that isn't null. Its receiver's default for it is null, so nothing is lost. A null between
-  two positional values stays.
+- **A null field is sent as null** (2026-12-06, the user): absent is not null
+  (`object-model-2026-12-02.md`), and dropping a null would erase that for the receiver (`? key`,
+  `Object.has`, one without the type's defaults, a service in another language). Only an absent
+  field is left out: a named one dropped, the positional values ending at the last present.
 - **The wire is otherwise unchanged:** a document marks a field or param with a default
   `optional` (`%opt`); the default itself is the callee's, not part of the contract.
 

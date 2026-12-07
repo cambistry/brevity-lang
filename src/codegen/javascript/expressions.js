@@ -1687,7 +1687,8 @@ export function argWireVal(ctx, a) {
   // self-address (#<@N>) so the callee can invoke it back through CAM, rather
   // than a bare local dispatch label that names nothing on the recipient.
   if (a.expr?.type === 'Function') return genLambdaArgLabel(ctx, a.expr, { wire: true });
-  const base = a.expr ? genExpr(ctx, a.expr) : (ctx.stateVarNames?.has(a.name) ? `this.#${stateKey(a.name)}` : a.name);
+  // A shorthand \`:name\` reads the name as written: a cell, or a local by its binding.
+  const base = a.expr ? genExpr(ctx, a.expr) : (ctx.stateVarNames?.has(a.name) ? `this.#${stateKey(a.name)}` : ssaResolve(ctx, a.name));
   const t = argTypeOf(ctx, a);
   if (isListEnc(t) && wireTypes(listElementEnc(t), ctx.typeDecls).length > 0) return wireList(ctx, base, t);
   // An Object as its entries (notes/object-model-2026-12-02.md).
