@@ -49,3 +49,7 @@ src/as_check.js, called for a spread in parens (`toMerge`'s caller in `visit`) a
 "'...n' spreads a value of Integer, which has no parts: a tuple or a List spreads". Tests at the
 end of `__tests__/core_types/tuple_spread.test.js`, green on js. Next: the List half per the
 answer, then the full suite and review.
+
+Decision:
+
+For now (b). And add a ticket to consider the implications of supporting.
