@@ -743,7 +743,7 @@ export function tokenize(source) {
     if (source[i] === '?') { emit({ type: 'QUESTION', ...(/[ \t]/.test(source[i - 1] ?? '') && { spaced: true }) }); i++; continue; }
     if (source[i] === ';') { emit({ type: 'NEWLINE' }); i++; continue; }
     if (source[i] === ',') { emit({ type: 'COMMA' }); i++; continue; }
-    if (source[i] === '(') { emit({ type: 'LPAREN' }); i++; continue; }
+    if (source[i] === '(') { emit({ type: 'LPAREN', ...(/[ \t]/.test(source[i - 1] ?? '') && { spaced: true }) }); i++; continue; }
     if (source[i] === ')') { emit({ type: 'RPAREN' }); i++; continue; }
     // After a space or tab, a `[` can't begin a subscript: `xs[0]` indexes, `xs [0]` doesn't.
     if (source[i] === '[') { emit({ type: 'LBRACKET', ...(/[ \t]/.test(source[i - 1] ?? '') && { spaced: true }) }); i++; continue; }

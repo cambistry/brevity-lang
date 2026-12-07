@@ -2586,25 +2586,30 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   // what is subscribed to, written as it's read or called: a name, `c.x`, `@pub`,
   // `#priv`, or a call with the subscription's args, `c.pub(p: 1)`. The handler is
   // a function (its params bind each delivery, any subset of it, none included)
-  // or a reference to one, `&f`. `sub...`, in each form, sends `$sub.`: nothing
-  // comes back now, and the first delivery is the first change. In parens, as a
-  // call's silent form, the ellipsis may follow them: `sub(subject, fn)...`.
+  // or a reference to one, `&f`. Quiet, it sends `$sub.`: nothing comes back now, and
+  // the first delivery is the first change. Unparenthesised, `sub... subject, fn`, a
+  // space after the ellipsis; in parens, the ellipsis follows them, as a call's
+  // silent form: `sub(subject, fn)...`.
   function parseSubExpr() {
     let subject, handler;
-    let quiet = peek().type === 'ELLIPSIS' && !!take();
-    if (peek().type === 'LPAREN') {
+    const quiet = peek().type === 'ELLIPSIS' && !!take();
+    if (quiet && peek().type === 'LPAREN' && !peek().spaced) throw new Error("'sub...' is followed by a space: 'sub... subject, fn', or in parens 'sub(subject, fn)...'");
+    if (!quiet && peek().type === 'LPAREN') {
       const args = parseCallArgs();
       appendTrailingBlocks(args, true);
-      if (peek().type === 'ELLIPSIS') {
-        if (quiet) throw new Error("'sub...(…)...' is quiet twice: write 'sub...(…)' or 'sub(…)...'");
-        quiet = !!take();
-      }
       if (args.length !== 2 || args.some(a => a?.type === 'NamedArgsBag')) throw new Error("'sub' takes what it subscribes to and a function");
       [subject, handler] = args;
+      if (peek().type === 'ELLIPSIS') {
+        take();
+        return subscribeOf(subject, handler, true);
+      }
     } else {
       // `sub *p, …`: the cell `p` itself, where `p` holds an actor (src/validate.js
       // lowerPointerWrites).
       const cell = peek().type === 'STAR' && ['AT', 'IDENT'].includes(tokens[pos + 1]?.type) ? !!take() : false;
+      if (quiet && peek().type === 'LPAREN' && groupHoldsComma(pos)) {
+        throw new Error("'sub...' takes no parens around what it subscribes to and its function: write 'sub(subject, fn)...'");
+      }
       subject = parseExpr();
       if (cell) {
         if (subject?.type !== 'RefRead' && subject?.type !== 'Identifier') throw new Error("'sub *' takes the name of a cell");
@@ -2620,6 +2625,22 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         handler = trailing[0];
       }
     }
+    return subscribeOf(subject, handler, quiet);
+  }
+
+  // Whether the parens opening at `at` hold a comma of their own, not one nested deeper.
+  function groupHoldsComma(at) {
+    let depth = 0;
+    for (let k = at; k < tokens.length; k++) {
+      const t = tokens[k].type;
+      if (t === 'LPAREN' || t === 'LBRACKET' || t === 'LBRACE') depth++;
+      else if (t === 'RPAREN' || t === 'RBRACKET' || t === 'RBRACE') { if (--depth === 0) return false; }
+      else if (t === 'COMMA' && depth === 1) return true;
+    }
+    return false;
+  }
+
+  function subscribeOf(subject, handler, quiet) {
     requireFunctionRef(handler, 'sub');
     // A call's args are the subscription's, in the shape a send takes.
     let target = subject;
