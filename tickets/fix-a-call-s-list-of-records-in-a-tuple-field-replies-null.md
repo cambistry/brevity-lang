@@ -1,5 +1,6 @@
 ---
 created: 2026-12-07
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/fix-a-call-s-list-of-records-in-a-tuple-field-replies-null
 ---
 # Fix: a call's List of records, put in a field of a returned tuple, replies [null]
 
