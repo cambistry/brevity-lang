@@ -11,3 +11,9 @@ sub... c.val, (v) -> { @last <- v }
 BUT
 
 sub(c.val, (v) -> { @last <- v })...
+
+## Rejected (2026-12-06, the user)
+
+`sub...(c.val, fn)` goes: the user doesn't like it. `sub...` takes whitespace after it; with
+parens the ellipsis follows them, `sub(c.val, fn)...`. So `sub...(` is an error (the tests and
+`notes/sub-quiet-2026-12-05.md` follow), and `sub...(…)...` with it.
