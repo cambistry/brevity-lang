@@ -1,11 +1,11 @@
 parens-build-a-tuple-in-an-argument-and-an-annotated-bind
 spread-and-rest-build-a-changed-tuple
 a-tuple-is-a-form-not-a-type
+writes-are-one-way-and-waits-to-waits
 rust-binds-a-local-lambda-as-a-closure
 a-use-name-replied-as-a-value-is-unbound-or-text
 parallel-assignment-declares-public-cells
 a-bind-of-a-value-nothing-types-is-a-compile-error
 a-bare-lambda-mid-body-is-accepted-and-dropped
-writes-are-one-way-and-waits-to-waits
 c-n-is-a-value-expression-waits
 decide-what-a-refused-one-way-write-does
