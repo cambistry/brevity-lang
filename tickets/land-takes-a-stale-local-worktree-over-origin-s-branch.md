@@ -1,6 +1,6 @@
 ---
 created: 2026-12-06
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/land-takes-a-stale-local-worktree-over-origin-s-branch
+commit: https://github.com/cambistry/brevity-lang/commit/6b92bbb5ffc3cc41f18c514b652a9d4bd4cb5965
 ---
 # land.mjs lands a stale local worktree over origin's branch
 
