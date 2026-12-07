@@ -811,6 +811,14 @@ bv_object_pack(L) when is_list(L) -> {L, #{}};
 bv_object_pack(M) when is_map(M) -> {[], M};
 bv_object_pack(_) -> {[], #{}}.
 
+%% A reply's values as one Object, split by the tags it came with (notes/object-model-2026-12-02.md):
+%% its last tag a map, its last value is its named part. A reply that kept none is packed.
+bv_object_reply_(R) ->
+    case erase(bv_reply_ty_) of
+        T_ when is_list(T_) -> bv_object_tagged(R, T_);
+        _ -> bv_object_pack(R)
+    end.
+
 %% An arg list split by its tags (notes/object-model-2026-12-02.md): the last value is the named
 %% part exactly when the tags end in named ones. An all-named call's tags may be that map alone.
 %% With no tags, by the function's own shape: \`Named\`, whether it takes named params.
@@ -3018,6 +3026,8 @@ bv_restore_(K, V) -> put(K, V).
 bv_response_(Line) ->
     case Line of
         {re, Message} ->
+            %% Its tags, which say how it unpacks as one Object (bv_object_reply_).
+            put(bv_reply_ty_, maps:get(<<"ty">>, Message, null)),
             case maps:get(<<"re">>, Message) of
                 L_ when is_list(L_) -> bv_self_reply_(L_, Message);
                 _ -> error({ex_response, Message})

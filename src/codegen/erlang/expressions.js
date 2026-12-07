@@ -170,7 +170,7 @@ function genRefFieldSend(ctx, expr, typeEnv, sCtx, ref, awaitReply) {
   const { opExpr, tyExpr } = positional.length === 0 ? { opExpr: `bv_sel_(${v.addr})`, tyExpr: null }
     : erlArgSlots(positional, [], `bv_sel_(${v.addr})`, erlArgHelpers(ctx, typeEnv, sCtx));
   const tail = awaitReply
-    ? `bv_object_pack(await_response_(${v.id}))`
+    ? `bv_object_reply_(await_response_(${v.id}))`
     : `null`;
   // A locally-constructed lambda held in the field is a relative self-address
   // (#<:@N>): until the carrying value leaves this actor (where perspective
@@ -1105,8 +1105,8 @@ function genErlStaticSend(ctx, expr, typeEnv, sCtx, awaited, argHelpers) {
   const silent = expr.method.endsWith('.') || expr.launched;
   const v = erlSendVars(ctx);
   // A read through a granted address is the entry's one value.
-  const wait = address.held && op === '$get' ? `bv_object_one(bv_object_pack(await_response_(${v.id})))`
-    : awaited ? `bv_object_pack(await_response_(${v.id}))` : silent ? 'null' : `await_response_(${v.id})`;
+  const wait = address.held && op === '$get' ? `bv_object_one(bv_object_reply_(await_response_(${v.id})))`
+    : awaited ? `bv_object_reply_(await_response_(${v.id}))` : silent ? 'null' : `await_response_(${v.id})`;
   if (positional.length === 0 && named.length === 0) {
     const sent = `begin
         ${v.seq} = bv_next_seq_(),
@@ -1209,7 +1209,7 @@ function genDotCallAwait(ctx, expr, typeEnv, sCtx) {
         ${v.id} = integer_to_binary(${v.seq}),
         ${v.msg} = #{<<"id">> => ${v.id}, ${erlOpEntries(positional, named, method, erlArgHelpers(ctx, typeEnv, sCtx))}, <<"to">> => ${to}${erlFrom(ctx)}},
         bv_put_request_(bv_wire_out_(${v.msg})),
-        bv_object_pack(await_response_(${v.id}))
+        bv_object_reply_(await_response_(${v.id}))
     end`;
   }
   // Any other receiver is a value holding an address: send to what it holds.
@@ -1225,7 +1225,7 @@ function genDotCallAwait(ctx, expr, typeEnv, sCtx) {
         ${v2.id} = integer_to_binary(${v2.seq}),
         ${v2.msg} = #{<<"id">> => ${v2.id}, <<"op">> => ${method}, <<"to">> => ${to}${erlFrom(ctx)}},
         bv_put_request_(bv_wire_out_(${v2.msg})),
-        bv_object_pack(await_response_(${v2.id}))
+        bv_object_reply_(await_response_(${v2.id}))
     end`;
   }
   const argHelpers = erlArgHelpers(ctx, typeEnv, sCtx);
@@ -1237,7 +1237,7 @@ function genDotCallAwait(ctx, expr, typeEnv, sCtx) {
         ${v2.ty} = ${tyExpr},
         ${v2.msg} = #{<<"id">> => ${v2.id}, <<"op">> => ${v2.op}, <<"to">> => ${to}${erlFrom(ctx)}, <<"ty">> => ${v2.ty}},
         bv_put_request_(bv_wire_out_(${v2.msg})),
-        bv_object_pack(await_response_(${v2.id}))
+        bv_object_reply_(await_response_(${v2.id}))
     end`;
 }
 

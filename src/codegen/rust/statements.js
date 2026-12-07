@@ -415,7 +415,9 @@ function handleTypedAssign_ObjectType(s, typeEnv, sCtx, I, lines) {
   const dotName = s.value.type === 'DotCallExpr' && (s.value.object.type === 'RefRead' || s.value.object.type === 'Identifier') ? s.value.object.name : null;
   if (isOpreAddressed(s.value) || (dotName && (G.ctx.remoteInstanceVars.has(dotName) || G.ctx.localInstanceVars?.has(dotName)))) {
     const reply = genRustRemoteDotCallAwait(s.value, typeEnv, I, lines);
-    lines.push(`${I}let ${mintRustSsa(s.name)}: Value = ${reply};`);
+    // Split by the tags it came with (notes/object-model-2026-12-02.md): its last tag a map, its
+    // last value is its named part.
+    lines.push(`${I}let ${mintRustSsa(s.name)} = BvObject::tagged(&${reply}, self.last_reply_ty.take());`);
     return;
   }
   const sVal = genRustExpr(s.value, typeEnv, sCtx);

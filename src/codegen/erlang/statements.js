@@ -452,7 +452,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
           lines.push(`${I}${v.id} = integer_to_binary(${v.seq}),`);
           lines.push(`${I}${v.msg} = #{<<"id">> => ${v.id}, <<"op">> => ${method}, <<"to">> => ${to}${erlFrom(ctx)}},`);
           lines.push(`${I}bv_put_request_(${v.msg}),`);
-          lines.push(`${I}${varName} = bv_object_one(bv_object_pack(await_response_(${v.id})), ${erlString(s.name)}),`);
+          lines.push(`${I}${varName} = bv_object_one(bv_object_reply_(await_response_(${v.id})), ${erlString(s.name)}),`);
           continue;
         }
         genErlAsSend(ctx, varName, s.typeNameEnc, erlString(ctx.depAddress(s.value.name)), I, lines);

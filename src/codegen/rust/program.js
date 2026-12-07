@@ -521,7 +521,11 @@ ${sourceArms}
   newArgs.push('state: std::collections::HashMap::new()');
   // The tags of the last reply a call to ourself got, which say how it unpacks (BvObject::tagged).
   structFields.push('    last_self_ty: Option<Value>');
+  // The tags of the last reply awaited from another actor, which say how it unpacks as one
+  // Object (handleTypedAssign_ObjectType).
+  structFields.push('    last_reply_ty: Option<Value>');
   newArgs.push('last_self_ty: None');
+  newArgs.push('last_reply_ty: None');
   // The scope a direct local call is made from: the callee's \`(:from)\` reads it
   // (notes/receiving-from-2026-11-30.md).
   structFields.push('    call_scope: String');
@@ -3745,7 +3749,7 @@ ${heldSingletonArms}            _ => None,
     // A read kept from the subscription's last evaluation is answered with what it holds; a
     // read's first reply is held with its subscription.
     fn await_response(&mut self, target_id: &str) -> Value {
-        if let Some(v) = self.bv_kept.remove(target_id) { return v; }
+        if let Some(v) = self.bv_kept.remove(target_id) { self.last_reply_ty = None; return v; }
         let v = self.await_response_raw(target_id);
         if let Some(sub) = self.bv_dep_of.get(target_id).cloned() { self.bv_dep_value(&sub, target_id, v.clone()); }
         v
@@ -3778,8 +3782,10 @@ ${heldSingletonArms}            _ => None,
                                     msg.get("ty").is_none_or(|a| one(Some(a)).is_some_and(|c| x == c || (x.starts_with(c.as_str()) && matches!(x.as_bytes().get(c.len()), Some(b':') | Some(b'/')))))
                                 });
                                 if one_actor {
+                                    self.last_reply_ty = None;
                                     return re.clone();
                                 }
+                                self.last_reply_ty = msg.get("ty").cloned();
                                 return bv_named_reply(msg.get("ty").map_or_else(|| re.clone(), |t| bv_unwire_reply(re, t)), msg.get("ty"));
                             }
                         }
