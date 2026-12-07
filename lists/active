@@ -2,3 +2,4 @@ a-spread-of-a-non-collection-is-a-compile-error
 parallel-assignment-declares-public-cells
 self-in-a-type-s-block-is-the-type
 a-bind-of-a-value-nothing-types-is-a-compile-error
+fix-reactive-reads-through-instances-lose-subscriptions
