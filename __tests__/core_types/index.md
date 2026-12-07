@@ -9,7 +9,7 @@ and built-in methods.
 - `Integer`, `Decimal`, `Float`, `Text`, `Boolean`, and `null`.
 - `Blob` and blob methods.
 - `List` construction, validation, methods, prepending, and empty-list behavior.
-- `Object` rest binding, destructuring, indexing, and literals.
+- `Tuple` rest binding, destructuring, indexing, and literals.
 - Text interpolation and grapheme-aware text behavior.
 - Fenced text (`fenced_text.test.js`) and live text (`live_text.test.js`,
   `live_text_values.test.js`, `live_text_cells.test.js`), below.
@@ -103,7 +103,7 @@ label = "Count: {{ n }}"
 
 - Use `List[Integer]`, `List[Text]`, etc. for typed lists.
 - Empty lists are tested as `[]` at source level.
-- Use `Object` for rest payloads such as `(...args Object) -> `.
+- Use `Tuple` for rest payloads such as `(...args Tuple) -> `.
 - Prefer explicit casts such as `as Integer` when the example needs a stable
   reply type.
 - Check specific method tests before inventing method names.

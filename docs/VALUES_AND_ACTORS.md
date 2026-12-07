@@ -172,7 +172,7 @@ loose term covering both shaped data and runtime entities. Both are gone:
   actor. There is no leftover role for "instance."
 - "Class" names only the relationship an actor has with the `new` that built
   it. There is no kind of thing called a class, and no `Class` type.
-- "Object" no longer names a runtime category. Shaped data is a value; an
+- "Tuple" no longer names a runtime category. Shaped data is a value; an
   identity that receives messages is an actor.
 
 The verb form is **construct** (not "instantiate"). The noun for the act is

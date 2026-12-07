@@ -183,7 +183,7 @@ function genPublicFn(ctx, { name, params, body: rawBody, actorDef, once }, state
       if (!spread.localObject && (params || []).some(p => p?.name === spread.name && p.rest)) tyLine = `\n        _ty_re = _ty != null ? ((t) => (Array.isArray(t) && t.length === 1 && t[0] !== null && typeof t[0] === 'object' && !Array.isArray(t[0]) ? t[0] : t))(_ty[0]) : undefined;`;
       // A call's reply forwarded whole: tagged as the call's (src/call_types.js markForwardedReplies).
       else if (reply.forwardFields) tyLine = `\n        _ty_re = ${genTyBody(ctx, reply.forwardFields, typeEnv)};`;
-      // Any other Object spread (a local's): tagged by its values, as they were made.
+      // Any other Tuple spread (a local's): tagged by its values, as they were made.
       else {
         tyLine = `\n        _ty_re = BvObject.splatTy(BvObject.pack(${genExpr(ctx, spread.expr ?? { type: 'Identifier', name: spread.name })}));`;
       }
@@ -934,13 +934,13 @@ function genClass(ctx, actor, exportKw, remotes = null) {
     }
     if (s.value === null) return `    this.#${stateKey(s.name)} = undefined;`;
     // A local of the block (src/as_check.js lowers a cell set from a call to one, then
-    // stores it): a call's reply, an Object, or its one value.
+    // stores it): a call's reply, a Tuple, or its one value.
     if (s.type === 'TypedAssign' || s.type === 'Assign') {
       let local = genExpr(ctx, s.value);
       const send = s.value.type === 'DotCallExpr' && (local.startsWith('this.#childSend(') || local.startsWith('this.#send('));
       if (send) local = `BvObject.pack(await ${local})`;
       const call = send || s.value.type === 'FunctionCallExpr';
-      if (call && s.typeNameEnc !== 'Object') local = `BvObject.one(${local}, ${JSON.stringify(s.name)})`;
+      if (call && s.typeNameEnc !== 'Tuple') local = `BvObject.one(${local}, ${JSON.stringify(s.name)})`;
       return `    const ${jsIdent(s.name)} = ${local};`;
     }
     // A cell set from a call is bound to a local first (src/as_check.js).
@@ -1862,7 +1862,7 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
     if (!re.some(v => own(v) || (named(v) && Object.values(v).some(own)))) return ty;
     const kind = (v) => (own(v) ? this.#_tyOf.get(v) : v === null || v === undefined ? 'null' : typeof v === 'bigint' ? 'Integer'
       : typeof v === 'number' ? (Number.isInteger(v) ? 'Integer' : 'Float') : typeof v === 'string' ? 'Text' : typeof v === 'boolean' ? 'Boolean'
-      : typeof v.__type === 'string' ? v.__type : 'Object');
+      : typeof v.__type === 'string' ? v.__type : 'Tuple');
     const slot = (v, t) => (own(v) ? this.#_tyOf.get(v) : t ?? kind(v));
     return re.map((v, i) => (named(v) && !own(v)
       ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, slot(x, ty?.[i]?.[k])]))
@@ -1986,7 +1986,7 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
       const newResolve = this.#_newPending.get(message.id);
       if (newResolve) { this.#_newPending.delete(message.id); newResolve(_bv_new_reply_addr(message)); return; }
       const pending = this.#pending.get(message.id);
-      // A reply's \`re\` is a list (its return Object); anything else is malformed.
+      // A reply's \`re\` is a list (its return Tuple); anything else is malformed.
       if (pending && !Array.isArray(message.re)) {
         this.#pending.delete(message.id);
         if (!pending.persistent) pending.reject(new Error("a reply's re is a list"));
@@ -2180,7 +2180,7 @@ ${answeringReads(ifChain)}
     if (!_handled) {
       _route({ id, ex: { [opName]: 'unhandled' }, to: _replyTo });
     } else if (re !== undefined) {
-      // A reply is a return Object, and its wire form is a list: an address is
+      // A reply is a return Tuple, and its wire form is a list: an address is
       // its one value (\`re: ['#<…>']\`), named values its last (\`re: [{ … }]\`).
       // A self-return is typed with our class, \`:*\` (\`self::class\`, which our host
       // reduces), or \`*\` when no \`new\` built us.
@@ -2344,7 +2344,7 @@ export function codegen(ast, options = {}) {
 
   // The wire registry, by tag: each type's key and field keys in order, the
   // positional ones first (`pos` of them), so wire helpers shape the payload
-  // as an Object's without re-inspecting the AST. `_bv_type_keys` maps the source's name for a
+  // as a Tuple's without re-inspecting the AST. `_bv_type_keys` maps the source's name for a
   // type to its key, for matching a tag against a param's type.
   const wireRegistryEntries = registryEntries(ast, ctx.typeTable).map(([lookup, key, fields]) => {
     const pos = fields.filter(f => !f.named).length;

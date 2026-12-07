@@ -1,6 +1,6 @@
 import { compileSource } from '../helpers.js';
 
-// A builtin namespace (`Text`, `Blob`, `GraphemeText`, `List`, `Object`, `Math`, `Integer`,
+// A builtin namespace (`Text`, `Blob`, `GraphemeText`, `List`, `Tuple`, `Math`, `Integer`,
 // `Float`, `Decimal`) called by name answers only its own methods. A name the file
 // binds itself — a dependency, an actor, a param, a local — is that binding instead.
 
@@ -22,7 +22,7 @@ describe('namespace methods — what a builtin answers', () => {
   });
 
   it('a member read without a call names one of its methods too', () => {
-    expect(() => compileSource('@go = {\n  x = Object.zork\n  return x\n}\n')).toThrow("'Object' has no method 'zork'");
+    expect(() => compileSource('@go = {\n  x = Tuple.zork\n  return x\n}\n')).toThrow("'Tuple' has no method 'zork'");
     expect(() => compileSource('@go = () -> Math.pi\n')).not.toThrow();
   });
 

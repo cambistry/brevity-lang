@@ -5,7 +5,7 @@
 //   2. V presents itself as a type assignable to T (`as P = (v) -> …`): that clause, called.
 //   3. Otherwise a compile error: a type's fields are read from its spread, `x, y = ...v`
 //      (src/spread_reads.js; notes/a-type-value-destructures-only-by-spread-2026-12-05.md).
-// Only Object unwraps to its one value; a declared type keeps itself.
+// Only Tuple unwraps to its one value; a declared type keeps itself.
 import { inferType } from './type_infer.js';
 import { members, isUnion } from './type_enc.js';
 import { typeShown } from './type_shown.js';

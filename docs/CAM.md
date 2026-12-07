@@ -106,7 +106,7 @@ execution.
 ## Messages Use `op` and `re`
 
 A normal CAM request names an operation with `op`. If the operation replies, the
-reply comes back as `re` with the same `id`. A reply is an Object, its return
+reply comes back as `re` with the same `id`. A reply is a Tuple, its return
 values, and `re` is always a list, as an op's args are: positional values in
 order, named values in a final map (`re: [3]`, `re: [{ "result": 10 }]`,
 `re: [1, 2, { "x": 3 }]`), an actor by its address (`re: ["#<WebView:1>"]`), and

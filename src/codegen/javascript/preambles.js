@@ -565,7 +565,7 @@ const _bvAsKind = (v) => {
   if (v instanceof BvDecimal) return 'Decimal';
   if (typeof v.__type === 'string') return v.__type;
   if (Array.isArray(v) || ('head' in v && 'tail' in v)) return 'List';
-  return 'Object';
+  return 'Tuple';
 };
 // Whether an arg value with no tag of its own on the message can be a param of type
 // \`t\`. A scalar member is judged by the value's kind; a declared type by the type
@@ -819,7 +819,7 @@ const BvObject = {
     if (Array.isArray(payload)) return { positional: payload, named: {}, positional_types: null, named_types: null };
     return { positional: [], named: payload, positional_types: null, named_types: null };
   },
-  // An Object's positionals and named fields; a declared type's value is a map tagged with
+  // A Tuple's positionals and named fields; a declared type's value is a map tagged with
   // its type, its positionals under their indexes.
   fields(o) {
     if (o?.__type === undefined || Array.isArray(o)) return BvObject.pack(o);
@@ -832,12 +832,12 @@ const BvObject = {
     }
     return { positional, named, positional_types: null, named_types: null };
   },
-  // \`Object.get(o, k)\`: the field named k, null if absent.
+  // \`Tuple.get(o, k)\`: the field named k, null if absent.
   get(o, k) {
     const { named } = BvObject.fields(o);
     return Object.hasOwn(named, k) ? named[k] : null;
   },
-  // \`Object.put(o, k, v)\`: a new Object, the field k holding v, its names in canonical order
+  // \`Tuple.put(o, k, v)\`: a new Tuple, the field k holding v, its names in canonical order
   // (notes/object-model-2026-12-02.md). \`keep\`: o is of a declared type that holds k, and the
   // result stays one.
   put(o, k, v, keep) {
@@ -859,7 +859,7 @@ const BvObject = {
     }
     return s.positional[0];
   },
-  // Objects as one: their positionals in order, their named fields together. A name two of
+  // Tuples as one: their positionals in order, their named fields together. A name two of
   // them give is an error.
   merge(parts) {
     const positional = [];
@@ -882,11 +882,11 @@ const BvObject = {
     const hasNamed = Object.keys(named).length > 0;
     if (hasPos && hasNamed) return [...positional, named];
     if (hasPos) return positional;
-    // An empty Object's wire form is \`[]\`; \`{}\` and \`[{}]\` are read as the same.
+    // An empty Tuple's wire form is \`[]\`; \`{}\` and \`[{}]\` are read as the same.
     return hasNamed ? named : [];
   },
-  // The tags of an Object's reply, in splat's shape: each value's own, as it was made
-  // (notes/untyped-messages-are-suspect-2026-11-27.md). An Object annotation hides its fields'
+  // The tags of a Tuple's reply, in splat's shape: each value's own, as it was made
+  // (notes/untyped-messages-are-suspect-2026-11-27.md). A Tuple annotation hides its fields'
   // types from the compiler; the values keep theirs.
   splatTy(s) {
     if (s.selfReturn) return undefined;
@@ -897,7 +897,7 @@ const BvObject = {
     if (pos.length > 0) return pos;
     return hasNamed ? named : undefined;
   },
-  // An Object as an op's arg list: always a list, named fields trailing.
+  // A Tuple as an op's arg list: always a list, named fields trailing.
   args(s) {
     if (s.selfReturn) return ['#<:>'];
     const { positional, named } = s;
@@ -929,8 +929,8 @@ function _matchTypes(types, named, positional, requiredPos) {
       return expected[1] === 'List' && Array.isArray(actual) && !tagged(actual) && actual.every(a => memberOf(a, expected[2][0]));
     }
     if (Array.isArray(expected) && !tagged(expected)) return entriesOf(actual, expected);
-    // An Object is tagged with its shape: its entries' tags, or its named ones' alone.
-    if (expected === 'Object' && actual && typeof actual === 'object' && !tagged(actual)) return true;
+    // A Tuple is tagged with its shape: its entries' tags, or its named ones' alone.
+    if (expected === 'Tuple' && actual && typeof actual === 'object' && !tagged(actual)) return true;
     // A function is tagged with its signature (\`['%f', sig]\`): the same one, or any for \`Function\`.
     if (Array.isArray(actual) && actual[0] === '%f') return expected === 'Function' || JSON.stringify(actual) === JSON.stringify(expected);
     const key = _bv_type_name(actual);

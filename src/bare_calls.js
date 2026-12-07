@@ -100,7 +100,7 @@ export function lowerBareCalls(ast) {
           }
           return node;
         }
-        // An arg typed where it's passed (\`Object(fn: f as Function)\`) carries its type.
+        // An arg typed where it's passed (\`Tuple(fn: f as Function)\`) carries its type.
         if (node.expr?.type === 'Identifier' && (node.typeEnc === 'Function' || isFn(node.typeEnc)) && resolve(node.expr.name)) {
           throw new Error(`'${node.expr.name} as ${show(node.typeEnc)}' — the function itself is '&${node.expr.name}'`);
         }
@@ -158,7 +158,7 @@ function statementTails(node) {
 
 // A bare member of something known to be an actor is a call: `C().total`,
 // `c.total` for a `c = C()`, `Svc.ping` for a function in `Svc`'s doc. Members of
-// anything else (a typed value, an Object, an unknown) stay reads, as before;
+// anything else (a typed value, a Tuple, an unknown) stay reads, as before;
 // on an actor the two are the same op.
 export function lowerBareMemberCalls(ast, remotesParsed = {}) {
   const classes = new Set(ast.actors.filter(a => a.name).map(a => a.name));

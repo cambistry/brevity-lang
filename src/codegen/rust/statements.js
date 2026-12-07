@@ -401,7 +401,7 @@ function handleTypedAssign_ActorFnCall(s, typeEnv, fnDefs, I, lines, fns) {
     const block = `{\n${blockLines.join('\n')}\n${I}}`;
     lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${block};`);
   } else {
-    if (s.typeNameEnc === 'Object') {
+    if (s.typeNameEnc === 'Tuple') {
       lines.push(`${I}let ${mintRustSsa(s.name)} = ${genRustFnCallExpr(s.value, typeEnv)};`);
     } else {
       const converted = convertFromValue(rustOneOf(s.value, typeEnv), s.typeNameEnc);
@@ -410,7 +410,7 @@ function handleTypedAssign_ActorFnCall(s, typeEnv, fnDefs, I, lines, fns) {
   }
 }
 
-// Branch 10: Object type assign
+// Branch 10: Tuple type assign
 function handleTypedAssign_ObjectType(s, typeEnv, sCtx, I, lines) {
   const dotName = s.value.type === 'DotCallExpr' && (s.value.object.type === 'RefRead' || s.value.object.type === 'Identifier') ? s.value.object.name : null;
   if (isOpreAddressed(s.value) || (dotName && (G.ctx.remoteInstanceVars.has(dotName) || G.ctx.localInstanceVars?.has(dotName)))) {
@@ -500,7 +500,7 @@ export function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines)
       // Inlined-lambda early returns from `repeat while` need to land at the
       // lambda call site, not at the enclosing handle_op/_fn. Wrap the body
       // in a labeled block and override the while-body return form so the
-      // emitted statement is `break 'lbl Object { ... }` instead of
+      // emitted statement is `break 'lbl Tuple { ... }` instead of
       // `return (...)`.
       const wrapInLabeledBlock = bodyHasWhileEarlyReturn(funcNode.body);
       let inlinedLabel = null;
@@ -717,7 +717,7 @@ export function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines)
         }
         if (bs.type === 'TypedAssign') {
           const bsVal = substituteCaptures(bs.value, tracked.captures);
-          if (bs.typeNameEnc === 'Object' && bsVal.type === 'FunctionCallExpr') {
+          if (bs.typeNameEnc === 'Tuple' && bsVal.type === 'FunctionCallExpr') {
             blockLines.push(`${I}    let ${bs.name} = ${genRustFnCallExpr(bsVal, typeEnv)};`);
           } else if (bsVal.type === 'DotCallExpr' || bsVal.type === 'DotAccessExpr') {
             // A call on another actor waits for its reply, whose one value takes the bind's type;
@@ -759,7 +759,7 @@ export function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines)
       }
 
       if (guards.length > 0) {
-        // Conditional-return: emit if/else if/else chain producing an Object,
+        // Conditional-return: emit if/else if/else chain producing a Tuple,
         // then extract via .one() and convert to target type.
         const chainExpr = buildRustGuardChainExpr(
           guards,
@@ -771,7 +771,7 @@ export function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines)
         // Pop child SSA scope before minting outer binding
         G.ctx.ssaScope = innerSsaScopeBefore;
         G.ctx.ssaCounts = innerSsaCountsBefore;
-        if (s.typeNameEnc === 'Object') {
+        if (s.typeNameEnc === 'Tuple') {
           blockLines.push(`${I}    ${chainExpr}`);
           lines.push(`${I}let ${mintRustSsa(s.name)} = {\n${blockLines.join('\n')}\n${I}};`);
         } else {
@@ -781,23 +781,23 @@ export function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines)
           lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = {\n${blockLines.join('\n')}\n${I}};`);
         }
       } else if (returnNode) {
-        // Return node: build an Object from fields, then extract as needed
+        // Return node: build a Tuple from fields, then extract as needed
         const retStructExpr = genRustFnReturn(returnNode.fields, typeEnv);
         // Pop child SSA scope before minting outer binding
         G.ctx.ssaScope = innerSsaScopeBefore;
         G.ctx.ssaCounts = innerSsaCountsBefore;
         if (wrapInLabeledBlock) {
-          // Body lines emitted `break 'lbl Object {...}` for early returns;
-          // terminal value is the fallthrough Object.
+          // Body lines emitted `break 'lbl Tuple {...}` for early returns;
+          // terminal value is the fallthrough Tuple.
           blockLines.push(`${I}    ${retStructExpr}`);
           const labeledBlock = `'${inlinedLabel}: {\n${blockLines.join('\n')}\n${I}}`;
-          if (s.typeNameEnc === 'Object') {
+          if (s.typeNameEnc === 'Tuple') {
             lines.push(`${I}let ${mintRustSsa(s.name)} = ${labeledBlock};`);
           } else {
             const converted = convertFromValue(`(${labeledBlock})${rustOne()}`, s.typeNameEnc);
             lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${converted};`);
           }
-        } else if (s.typeNameEnc === 'Object') {
+        } else if (s.typeNameEnc === 'Tuple') {
           blockLines.push(`${I}    ${retStructExpr}`);
           lines.push(`${I}let ${mintRustSsa(s.name)} = {\n${blockLines.join('\n')}\n${I}};`);
         } else {
@@ -1140,7 +1140,7 @@ function genRustTypedAssignBody(s, typeEnv, fnDefs, sCtx, I, lines, i, body, mut
         handleTypedAssign_IfExpr(s, typeEnv, I, lines);
       } else if (s.value.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && G.ctx.actorFnNames.has(s.value.callee.name)) {
         handleTypedAssign_ActorFnCall(s, typeEnv, fnDefs, I, lines, fns);
-      } else if (s.typeNameEnc === 'Object' && !(s.value.type === 'FunctionCallExpr' && fnDefs.has(s.value.callee?.name))) {
+      } else if (s.typeNameEnc === 'Tuple' && !(s.value.type === 'FunctionCallExpr' && fnDefs.has(s.value.callee?.name))) {
         handleTypedAssign_ObjectType(s, typeEnv, sCtx, I, lines);
       } else if (s.value.type === 'ObjectConstructor') {
         handleTypedAssign_ObjectConstructor(s, typeEnv, I, lines);
@@ -1293,7 +1293,7 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
           }
           for (const bs of fnBodyStmts) {
             if (bs.type === 'TypedAssign') {
-              if (bs.typeNameEnc === 'Object' && bs.value.type === 'FunctionCallExpr') {
+              if (bs.typeNameEnc === 'Tuple' && bs.value.type === 'FunctionCallExpr') {
                 blockLines.push(`${I}    let ${bs.name} = ${genRustFnCallExpr(bs.value, typeEnv)};`);
               } else {
                 blockLines.push(`${I}    let ${bs.name}: ${rustType(bs.typeNameEnc)} = ${rustInlineTypedValue(bs, typeEnv, `${I}    `, blockLines)};`);
@@ -1527,7 +1527,7 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
           } // close isConstructsProxyD else block scope
         }
       } else {
-        // An Object, read as it is held: a local or param as itself, a cell by its tags.
+        // A Tuple, read as it is held: a local or param as itself, a cell by its tags.
         const srcExpr = rustObjectOf(s.source, typeEnv);
         for (const item of s.pattern) {
           if (item.discard) continue;
@@ -1659,7 +1659,7 @@ function genRustAssignFnCall(s, typeEnv, sCtx, I, lines, fnDefs, body, mutableVa
             }
           }
         } else {
-          // Normal function call through Object
+          // Normal function call through Tuple
           const knownType = typeEnv.get(s.name);
           if (knownType) {
             const converted = convertFromValue(rustOneOf(s.value, typeEnv), knownType);
@@ -2117,7 +2117,7 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
         } else if (tracked && s.value.type === 'Function') {
           // Convert to a lambda-handler binding only when the function value
           // is needed beyond pure inlining: returned via Reply, captured into
-          // an Object, called by name with a non-inlinable callsite, or
+          // a Tuple, called by name with a non-inlinable callsite, or
           // referenced as a value (e.g. passed as an arg). Walks the rest of
           // the body for any non-inlining reference.
           let needsBinding = false;

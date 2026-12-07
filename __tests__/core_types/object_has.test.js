@@ -1,24 +1,24 @@
 import { compileSource, expectBehavior } from '../helpers.js';
 
-// `Object.has(o, k)`: whether an Object has a field named `k` (Text), or a positional at index `k`
+// `Tuple.has(o, k)`: whether a Tuple has a field named `k` (Text), or a positional at index `k`
 // (Integer), whatever it holds. A missing key and a key holding `null` both read `null`
 // (`o["b"]`); `has` tells them apart.
-describe('Object.has', () => {
+describe('Tuple.has', () => {
   const script = `
     g = () -> (7, n: null)
     @named = (k Text) -> {
-      o Object = (1, a: 1, b: null)
-      h Boolean = Object.has(o, k)
+      o Tuple = (1, a: 1, b: null)
+      h Boolean = Tuple.has(o, k)
       return h
     }
     @at = (i Integer) -> {
-      o Object = (1, 2, a: 1)
-      h Boolean = Object.has(o, i)
+      o Tuple = (1, 2, a: 1)
+      h Boolean = Tuple.has(o, i)
       return h
     }
     @replied = (k Text) -> {
-      o Object = g()
-      h Boolean = Object.has(o, k)
+      o Tuple = g()
+      h Boolean = Tuple.has(o, k)
       return h
     }
   `;
@@ -55,7 +55,7 @@ describe('Object.has', () => {
     );
   });
 
-  it('on an Object a call replied', async () => {
+  it('on a Tuple a call replied', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: [['n'], 'replied'], ty: [['Text']], from: 'c' } },
       { output: { id: '1', re: [true], ty: ['Boolean'], to: 'c' } },
@@ -65,34 +65,34 @@ describe('Object.has', () => {
   });
 });
 
-describe('Object.has — compile errors', () => {
-  it('Object has only the functions it has', () => {
-    expect(() => compileSource('@f = {\n  o Object = (a: 1)\n  b Boolean = Object.zork(o, "a")\n  return b\n}\n'))
-      .toThrow("'Object' has no method 'zork'");
+describe('Tuple.has — compile errors', () => {
+  it('Tuple has only the functions it has', () => {
+    expect(() => compileSource('@f = {\n  o Tuple = (a: 1)\n  b Boolean = Tuple.zork(o, "a")\n  return b\n}\n'))
+      .toThrow("'Tuple' has no method 'zork'");
   });
 
   it('its key is a Text name or an Integer index', () => {
-    expect(() => compileSource('@f = {\n  o Object = (a: 1)\n  b Boolean = Object.has(o, 2.5)\n  return b\n}\n'))
-      .toThrow("'Object.has' takes a key: a Text name or an Integer index, got a Decimal");
+    expect(() => compileSource('@f = {\n  o Tuple = (a: 1)\n  b Boolean = Tuple.has(o, 2.5)\n  return b\n}\n'))
+      .toThrow("'Tuple.has' takes a key: a Text name or an Integer index, got a Decimal");
   });
 
-  it('it asks an Object', () => {
-    expect(() => compileSource('@f = (t Text) -> {\n  b Boolean = Object.has(t, "a")\n  return b\n}\n'))
-      .toThrow("'Object.has' takes an Object, got a Text");
+  it('it asks a Tuple', () => {
+    expect(() => compileSource('@f = (t Text) -> {\n  b Boolean = Tuple.has(t, "a")\n  return b\n}\n'))
+      .toThrow("'Tuple.has' takes a Tuple, got a Text");
   });
 });
 
-// An Object on the wire keeps a field holding null, named or positional, as null: absent is not
+// A Tuple on the wire keeps a field holding null, named or positional, as null: absent is not
 // null (notes/object-model-2026-12-02.md). Its receiver has the field, holding null; one the
 // sender never held, it hasn't.
-describe('an Object holding null, sent and received', () => {
+describe('a Tuple holding null, sent and received', () => {
   const script = `
-    use Svc = "Svc" as { get () -> (Object) }
+    use Svc = "Svc" as { get () -> (Tuple) }
     @obj = () -> (null, 2, k: null)
     @got = {
-      o Object = Svc.get()
-      h Boolean = Object.has(o, "k")
-      v Integer? = Object.get(o, "k")
+      o Tuple = Svc.get()
+      h Boolean = Tuple.has(o, "k")
+      v Integer? = Tuple.get(o, "k")
       return h: h, isNull: v == null
     }
   `;

@@ -7,7 +7,7 @@ import { createActor, expectActorBehavior } from '../helpers.js';
 //   a self-return, the file   re: ['#<:>']        ty: ['*']      (no `new` built it)
 //   a self-return, built      re: ['#<:Box:1>']   ty: [':Box']   (the parent fills in `:`)
 //
-// Every reply's `re` is a list, its return Object: named values are its last
+// Every reply's `re` is a list, its return Tuple: named values are its last
 // (`re: [{ ok: 'pong' }]`). Receiving, a reply to `$new` names its actor in
 // `re[0]`; a `re` that isn't a list is malformed, whatever the call. See
 // notes/actors-not-classes-2026-11-18.md.

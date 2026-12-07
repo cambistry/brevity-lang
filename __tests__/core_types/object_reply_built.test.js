@@ -1,17 +1,17 @@
 import { expectBehavior } from '../helpers.js';
 
-// An Object built and replied whole replies its entries, tagged by its shape, as a returned
-// Object does (notes/session-2026-10-29-return-object-spreads.md). Bound to a name with no type,
+// A Tuple built and replied whole replies its entries, tagged by its shape, as a returned
+// Tuple does (notes/session-2026-10-29-return-object-spreads.md). Bound to a name with no type,
 // it gives that name its one positional value (__tests__/core_types/structure_literal.test.js).
-describe('an Object built in a reply', () => {
+describe('a Tuple built in a reply', () => {
   const script = `
-    @f = (k Integer) -> Object(k, b: k + 1)
+    @f = (k Integer) -> Tuple(k, b: k + 1)
     @g = (k Integer) -> {
-      o = Object(k, b: k + 1)
+      o = Tuple(k, b: k + 1)
       o
     }
     @h = (k Integer) -> {
-      o Object = Object(k, b: "x")
+      o Tuple = Tuple(k, b: "x")
       return o
     }
   `;
@@ -30,7 +30,7 @@ describe('an Object built in a reply', () => {
     );
   });
 
-  it('bound as an Object', async () => {
+  it('bound as a Tuple', async () => {
     await expectBehavior(script,
       { input: { id: '3', op: [[4], 'h'], ty: [['Integer']], from: 'c' } },
       { output: { id: '3', re: [4, { b: 'x' }], ty: ['Integer', { b: 'Text' }], to: 'c' } },

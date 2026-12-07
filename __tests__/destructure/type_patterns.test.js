@@ -2,7 +2,7 @@ import { expectBehavior, compileSource } from '../helpers.js';
 
 // A type applied to a pattern, `Point(x, y)`, opens a value of that type: in a param's type slot,
 // the param's name (if written) binds the whole value; on a bind's left, the same
-// (notes/type-patterns-2026-12-06.md). `_` and `...` as in any destructure; an Object opens as
+// (notes/type-patterns-2026-12-06.md). `_` and `...` as in any destructure; a Tuple opens as
 // it is; `=` in a param is its default.
 describe('type patterns', () => {
   const script = `
@@ -41,12 +41,12 @@ describe('type patterns', () => {
     first = (p Point(x, _)) -> x
     lead = (p Point(x, ...)) -> x
     sized = (Label(t, size: s)) -> "#{t}:#{s}"
-    pair = (o Object(x Integer, y Integer), z Integer) -> x + y + z
+    pair = (o Tuple(x Integer, y Integer), z Integer) -> x + y + z
     @sum = (a Integer, b Integer) -> sum(Point(a, b))
     @both = (a Integer, b Integer) -> both(Point(a, b))
     @first = (a Integer, b Integer) -> first(Point(a, b)) + lead(Point(a, b)) + Point.product(Point(a, b))
     @sized = (t Text) -> sized(Label(t, size: 3))
-    @pair = (a Integer) -> pair(Object(a, 2), 3)
+    @pair = (a Integer) -> pair(Tuple(a, 2), 3)
     @near = (a Integer) -> near() + near(Point(a, a))
     @raw = (t Text) -> {
       v = Raw(t)
@@ -73,7 +73,7 @@ describe('type patterns', () => {
     );
   });
 
-  it('a named field, an Object among others, and on a bind\'s left', async () => {
+  it('a named field, a Tuple among others, and on a bind\'s left', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: [['a'], 'sized'], ty: [['Text']], from: 'c' } },
       { output: { id: '1', re: ['a:3'], ty: ['Text'], to: 'c' } },

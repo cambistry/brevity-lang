@@ -129,7 +129,7 @@ export function inferType(expr, env) {
     case 'SelfValue': return 'Actor';
     case 'FunctionCallExpr': if (known(expr.resultTypeEnc)) return expr.resultTypeEnc; break;
     case 'DotAccessExpr': if (known(expr.fieldTypeEnc)) return expr.fieldTypeEnc; break;
-    // `Object.get` and `Object.put` by a name written in the source (src/call_types.js markFieldTypes).
+    // `Tuple.get` and `Tuple.put` by a name written in the source (src/call_types.js markFieldTypes).
     case 'ObjectMethodExpr': if (known(expr.resultTypeEnc)) return expr.resultTypeEnc; break;
     case 'DotCallExpr': if (known(expr.resultTypeEnc)) return expr.resultTypeEnc; break;
   }

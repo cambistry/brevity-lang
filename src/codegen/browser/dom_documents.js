@@ -67,7 +67,7 @@ const ELEMENT_ARGS = {
   itemtype: optionalOf('Text'),
   writingsuggestions: optionalOf('Text'),
   virtualkeyboardpolicy: optionalOf('Text'),
-  data: optionalOf('Object'),
+  data: optionalOf('Tuple'),
   aria: optionalOf(':Aria'),
 };
 
@@ -373,7 +373,7 @@ export const domDocument = expandInheritance({
         scroll_height: [{ re: ['Integer'], writes: false }],
         scroll_top: [{ re: ['Decimal'], writes: false }],
         scroll_left: [{ re: ['Decimal'], writes: false }],
-        bounding_client_rect: [{ re: ['Object'], writes: false }],
+        bounding_client_rect: [{ re: ['Tuple'], writes: false }],
         client_rects: [{ re: [genericOf('List', ['Objects'])], writes: false }],
         'focus!': [
           { re: [':*'], writes: true },

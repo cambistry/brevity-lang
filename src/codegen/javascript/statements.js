@@ -475,7 +475,7 @@ export function genFunctionBodyCode(ctx, params, body, outerEnv = null, declared
   return `async (_s) => {${destr}${code}\n}`;
 }
 
-// A bind inside a branch or loop. A send waits for its reply, and an Object keeps it whole.
+// A bind inside a branch or loop. A send waits for its reply, and a Tuple keeps it whole.
 function branchBindValue(ctx, s) {
   // A typed bind from a child: the child's projection to the type, as a body's bind.
   if (s.type === 'TypedAssign' && s.value?.type === 'Identifier' && s.typeNameEnc !== undefined && ctx.childActorVars?.has(s.value.name)) {
@@ -487,7 +487,7 @@ function branchBindValue(ctx, s) {
   // The value is the send itself, not arithmetic on what sends gave back.
   if (/^this\.#(childSend|send)\(/.test(code)) {
     const reply = `BvObject.pack(await ${code})`;
-    return s.type === 'TypedAssign' && s.typeNameEnc === 'Object' ? reply : `BvObject.one(${reply}, ${JSON.stringify(s.name)})`;
+    return s.type === 'TypedAssign' && s.typeNameEnc === 'Tuple' ? reply : `BvObject.one(${reply}, ${JSON.stringify(s.name)})`;
   }
   return CALL_LIKE.has(s.value.type) ? `BvObject.one(${code}, ${JSON.stringify(s.name)})` : code;
 }
@@ -825,7 +825,7 @@ export function genTypedAssignStmt(ctx, s, emitBinding, outerEnv, indent, counte
       emitBinding(s.name, tmpVar)
     );
   }
-  if (s.typeNameEnc === 'Object') {
+  if (s.typeNameEnc === 'Tuple') {
     if (s.value.type === 'DotCallExpr') return emitBinding(s.name, `BvObject.pack(await ${genExpr(ctx, s.value)})`);
     return emitBinding(s.name, genExpr(ctx, s.value));
   }

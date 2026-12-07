@@ -717,7 +717,7 @@ export function injectFileParamsIntoFileActor(ast) {
 }
 
 // Slice 9: when a typed assignment expects a user-declared type and the
-// RHS is a bare Object, coerce the Object into a TypeConstruction by
+// RHS is a bare Tuple, coerce the Tuple into a TypeConstruction by
 // mapping positional args to the declared fields. The bare-tuple form
 // `p Point = (1, 2)` becomes equivalent to `p Point = Point(1, 2)`.
 export function coerceObjectsToTypes(ast) {
@@ -879,7 +879,7 @@ function readRequestFields(actor) {
 export function runExtractPasses(ast) {
   // `...v` as what a bind or destructure binds: the destructure (src/spread_reads.js).
   lowerSpreadReads(ast);
-  // `x = Object(1)` reads its one value; an Object written out is destructured whole.
+  // `x = Tuple(1)` reads its one value; a Tuple written out is destructured whole.
   lowerObjectBinds(ast);
   // An untyped param takes its default's type (src/param_defaults.js).
   typeParamsFromDefaults(ast);

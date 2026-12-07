@@ -56,12 +56,12 @@ describe('returning an actor call — runtime', () => {
     }
     @object = {
       b = @Box()
-      x = b.one() as Object
+      x = b.one() as Tuple
       return x
     }
     @objectNamed = {
       b = @Box()
-      x = b.named() as Object
+      x = b.named() as Tuple
       return x
     }
     @typed = {
@@ -137,13 +137,13 @@ describe('returning an actor call — runtime', () => {
       { output: { id: '1', re: [1], ty: ['Integer'], to: 'c' } },
     );
   });
-  it('returning a call on an instance — bound as Object first', async () => {
+  it('returning a call on an instance — bound as Tuple first', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'object', from: 'c' } },
       { output: { id: '1', re: [1], ty: ['Integer'], to: 'c' } },
     );
   });
-  it('returning a call on an instance — bound as Object first, named', async () => {
+  it('returning a call on an instance — bound as Tuple first, named', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'objectNamed', from: 'c' } },
       { output: { id: '1', re: [{ a: 1 }], ty: [{ a: 'Integer' }], to: 'c' } },

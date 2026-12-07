@@ -1,6 +1,6 @@
 import { createActor, expectActorBehavior } from '../helpers.js';
 
-// The canonical wire shape of an Object payload. An arg list in `op` is always
+// The canonical wire shape of a Tuple payload. An arg list in `op` is always
 // a list, with any named fields in a trailing object:
 //   named only   → [{k: v}]
 //   mixed        → [p1, p2, {k: v}]

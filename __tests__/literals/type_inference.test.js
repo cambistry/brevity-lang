@@ -39,13 +39,13 @@ describe('literal type inference — runtime', () => {
 
     \ literal type inference — object fields
       @intField = () -->
-        s Object = Object(count: 7)
+        s Tuple = Tuple(count: 7)
         count: Integer = s
         return :count
       end@intField
 
       @strField = () -->
-        s Object = Object(label: "hello")
+        s Tuple = Tuple(label: "hello")
         label: Text = s
         return :label
       end@strField
@@ -173,7 +173,7 @@ describe('literal type inference — runtime', () => {
   });
 
   // ═══════════════════════════════════════════════════════════════════════════════
-  // Object fields — Object(key: literal)  →  no type annotation needed.
+  // Tuple fields — Tuple(key: literal)  →  no type annotation needed.
   // ═══════════════════════════════════════════════════════════════════════════════
 
   it('literal type inference — object fields — integer field without annotation', async () => {

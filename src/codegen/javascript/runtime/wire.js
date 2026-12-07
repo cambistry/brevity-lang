@@ -78,7 +78,7 @@ export function _bv_text_map(v, tag, f) {
   return v;
 }
 
-// A message as it goes on the wire: every Object's names sorted (notes/object-model-2026-12-02.md),
+// A message as it goes on the wire: every Tuple's names sorted (notes/object-model-2026-12-02.md),
 // as Erlang's maps and Rust's serde maps already are. A value that isn't a plain object or
 // an array (a Decimal) is as it is.
 export function _bv_sorted(v) {
@@ -175,7 +175,7 @@ export function _bv_local_tokens(to) {
   return tokens[0] === null ? tokens.slice(1) : tokens;
 }
 
-// Slice 12 inbound: walk a packed Object (`positional` + `named`)
+// Slice 12 inbound: walk a packed Tuple (`positional` + `named`)
 // alongside the parallel ty tag object and reconstruct any
 // type-valued slot. Slots whose tag names no known type pass through.
 export function _bv_unwire_packed(s, types, _bv_types) {

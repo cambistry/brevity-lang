@@ -1140,7 +1140,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         const name = take().value;
         args.push({ positional: true, expr: AST.identifier(name), type: null });
       } else {
-        throw new Error(`Unexpected token in an Object: ${shownToken(peek())}`);
+        throw new Error(`Unexpected token in a Tuple: ${shownToken(peek())}`);
       }
     }
     expect('RPAREN');
@@ -3160,7 +3160,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         return { type: 'TypeConstruction', typeName: path[path.length - 1], qualifier: path.slice(0, -1), args };
       }
     }
-    if (peek().type === 'IDENT' && peek().value === 'Object' && tokens[pos + 1]?.type === 'LPAREN') {
+    if (peek().type === 'IDENT' && peek().value === 'Tuple' && tokens[pos + 1]?.type === 'LPAREN') {
       const tok = take();
       return parseObjectConstructor(tok.value);
     }
@@ -3332,7 +3332,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       if (contentType !== null) { result.contentType = contentType; contentType = null; }
     }
     // Subscript: `expr[k]`, the `[` glued to expr. A literal number or text reads an
-    // Object's part; any other key is an expression, read by the receiver's `[]`
+    // Tuple's part; any other key is an expression, read by the receiver's `[]`
     // (src/type_namespaces.js; notes/bracket-access-2026-11-30.md). It follows a name, a
     // call, a member or another subscript: `board[i].label`, `d.c["k"]`.
     const subscripts = () => {
@@ -3376,12 +3376,12 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         }
         // `Text.size(x)` keeps the subject type it was written for, which validation checks.
         result = cleanMethod === 'size' ? Object.assign(AST.sizeExpr(args[0]), { of: 'Text' }) : AST.textMethodExpr(cleanMethod, args);
-      } else if (result.type === 'Identifier' && result.name === 'Object' && !isBang && OBJECT_METHODS.has(cleanMethod) && peek().type === 'LPAREN') {
-        // `Object.has(o, k)`: Object's functions (src/text_methods.js OBJECT_METHODS). Another
+      } else if (result.type === 'Identifier' && result.name === 'Tuple' && !isBang && OBJECT_METHODS.has(cleanMethod) && peek().type === 'LPAREN') {
+        // `Tuple.has(o, k)`: Tuple's functions (src/text_methods.js OBJECT_METHODS). Another
         // name is refused as any namespace's is (src/names.js).
         const args = parseNamespaceArgs(`${result.name}.${cleanMethod}`);
         const [minArgs, maxArgs] = OBJECT_METHODS.get(cleanMethod).arity;
-        if (args.length < minArgs || args.length > maxArgs) throw new Error(`'Object.${cleanMethod}' takes ${minArgs === maxArgs ? minArgs : `${minArgs} to ${maxArgs}`} arguments, got ${args.length}`);
+        if (args.length < minArgs || args.length > maxArgs) throw new Error(`'Tuple.${cleanMethod}' takes ${minArgs === maxArgs ? minArgs : `${minArgs} to ${maxArgs}`} arguments, got ${args.length}`);
         result = AST.objectMethodExpr(cleanMethod, args);
       } else if (result.type === 'Identifier' && result.name === 'Blob' && !isBang && BLOB_METHODS.has(cleanMethod) && peek().type === 'LPAREN') {
         const args = parseNamespaceArgs(`${result.name}.${cleanMethod}`);
@@ -3415,9 +3415,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           expect('RPAREN');
         }
         result = AST.listMethodExpr(cleanMethod, args, { bang: isBang });
-      } else if (result.type === 'RefRead' && refType(result.name) === 'Object' && OBJECT_METHODS.has(cleanMethod) && peek().type === 'LPAREN') {
-        // On an Object cell, `obj.put(k, v)` is `Object.put(obj, k, v)`, and `obj.put!(k, v)` writes it back.
-        assertBangValidRef('Object', cleanMethod, isBang, OBJECT_METHODS);
+      } else if (result.type === 'RefRead' && refType(result.name) === 'Tuple' && OBJECT_METHODS.has(cleanMethod) && peek().type === 'LPAREN') {
+        // On a Tuple cell, `obj.put(k, v)` is `Tuple.put(obj, k, v)`, and `obj.put!(k, v)` writes it back.
+        assertBangValidRef('Tuple', cleanMethod, isBang, OBJECT_METHODS);
         const args = [result, ...parseNamespaceArgs(`${result.name}.${method}`)];
         const [arity] = OBJECT_METHODS.get(cleanMethod).arity;
         if (args.length !== arity) throw new Error(`'${result.name}.${method}' takes ${arity - 1} arguments, got ${args.length - 1}`);
@@ -4081,7 +4081,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       bareFuncAllowed = false;
       source = parseExpr(); // identifier or function call
       bareFuncAllowed = _prevBare;
-      // A comma after it: the value is a bare Object, led by that expression.
+      // A comma after it: the value is a bare Tuple, led by that expression.
       if (peek().type === 'COMMA') {
         let type = null;
         if (isTypeAttestation()) type = consumeTypeAttestation();
@@ -4233,7 +4233,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     return false;
   }
 
-  // A bind's value in parens is an Object when it's the whole value (its \`)\` ends the
+  // A bind's value in parens is a Tuple when it's the whole value (its \`)\` ends the
   // bind) and it holds one: a top-level comma, or a \`key:\` or \`:name\` first. Anything
   // else in parens groups; \`(a: 1) -> …\` is a function.
   const PAREN_OBJECT_ENDS = new Set(['NEWLINE', 'BLOCK_SEP', 'EOF', 'RBRACE', 'SEMICOLON']);
@@ -4256,7 +4256,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     return false;
   }
 
-  // \`(…)\` around an Object: what's inside, as the bare form reads it.
+  // \`(…)\` around a Tuple: what's inside, as the bare form reads it.
   function parseParenObject() {
     expect('LPAREN');
     skipNewlines();
@@ -4399,13 +4399,13 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       return;
     }
     let value;
-    // An Object, bare or in parens: as an untyped bind's.
-    if (typeName === 'Object' && (peek().type === 'SIGIL' || atParenObject() || (peek().type === 'IDENT' && tokens[pos + 1]?.type === 'COLON'))) {
+    // A Tuple, bare or in parens: as an untyped bind's.
+    if (typeName === 'Tuple' && (peek().type === 'SIGIL' || atParenObject() || (peek().type === 'IDENT' && tokens[pos + 1]?.type === 'COLON'))) {
       value = parseRHSValue(name);
     } else {
       value = parseExpr();
       // Treat any user type (non-builtin) the same as
-      // `Object` for the purposes of bare-comma RHS — `p Point = 1, 2`
+      // `Tuple` for the purposes of bare-comma RHS — `p Point = 1, 2`
       // becomes a ObjectLiteral that the post-parse pass coerces into
       // `Point(1, 2)`. Slice 9 of types-implementation-plan-2026-04-27.
       // Only kicks in when the next token is COMMA — typed RHS with a
@@ -4413,13 +4413,13 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       const isBuiltinTypeName = typeof typeName === 'string' && (
         BUILT_IN_TYPES.has(typeName) ||
         typeName === 'Anything' || typeName === 'Decimal' ||
-        typeName === 'null' || typeName === 'Function' || typeName === 'Object'
+        typeName === 'null' || typeName === 'Function' || typeName === 'Tuple'
       );
       const looksLikeUserType = typeof typeName === 'string' &&
         !/[ [|(]/.test(typeName) &&
         !/[-=~]>/.test(typeName) &&
         !isBuiltinTypeName;
-      if (typeName === 'Object' || looksLikeUserType) {
+      if (typeName === 'Tuple' || looksLikeUserType) {
         // Check for type annotation after value (wraps in single-element ObjectLiteral)
         let firstType = null;
         if (isTypeAttestation()) {
@@ -4437,7 +4437,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           value = AST.objectLiteral([{ positional: true, expr: value, type: firstType }]);
         }
       } else {
-        // Non-Object: consume optional RHS type annotation and check for conflict
+        // Non-Tuple: consume optional RHS type annotation and check for conflict
         if (isTypeAttestation()) {
           const rhsType = consumeTypeAttestation();
           // Allow: lhs 'T | null' with rhs 'T' (non-null value assigned to nullable var)
@@ -6948,7 +6948,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   //   `Type`         — positional
   //   `name: Type`   — named
   //   `… = literal`  — with a default, so a construction may omit it (src/type_defaults.js)
-  // A positional field has no name: it is read by position, as an Object's
+  // A positional field has no name: it is read by position, as a Tuple's
   // positional entries are (notes/positional-type-fields-2026-11-26.md). Its
   // runtime key is its index among the positional fields, which no name spells.
   // A field holding a silent function is named with the silent `.`
@@ -8035,7 +8035,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         initBody.splice(initBody.indexOf(at), 1, ...sets);
         return;
       }
-      const heldType = stmt.type === 'DestructureAssign' && !spread ? 'Object' : null;
+      const heldType = stmt.type === 'DestructureAssign' && !spread ? 'Tuple' : null;
       stateVarDecls.push({ name: held, typeName: heldType || 'Anything', ...(!heldType && { typeUnknown: true }), isRef: false });
       initBody.splice(initBody.indexOf(at), 1, AST.stateAssign(held, inner, { isRef: false }), ...sets);
     });

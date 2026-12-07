@@ -1170,7 +1170,7 @@ function validateProgram(ast, options = {}) {
   // A destructured-imported name whose remote names a type declared in the
   // source service's interface (`__typeDecls`) binds locally as a type.
   // Construction sites (`Local(...)` / aliased `P(...)`) compile to a typed
-  // Object with the canonical (remote) wire tag, regardless of any local
+  // Tuple with the canonical (remote) wire tag, regardless of any local
   // rename — `(Point: P)` keeps `Point` on the wire.
   //
   // Stored on the AST as `ast.importedTypes`:
@@ -2719,7 +2719,7 @@ function lowerPrefixDestructures(ast) {
 
 // A declared type's value isn't destructured unless spread: `x, y = ...t`
 // (notes/a-type-value-destructures-only-by-spread-2026-12-05.md). `(x) = v` is `x = v` when v
-// isn't an Object: a type's value is copied, a scalar bound.
+// isn't a Tuple: a type's value is copied, a scalar bound.
 function checkTypeDestructure(ast) {
   const typesByName = typesByAddress(ast);
 
@@ -2730,11 +2730,11 @@ function checkTypeDestructure(ast) {
     return null;
   }
 
-  // What `(x) = v` is: the plain bind, when v's type is known and isn't an Object.
+  // What `(x) = v` is: the plain bind, when v's type is known and isn't an Tuple.
   function soleBind(s, env) {
     if (!isSoleDestructure(s) || s.spreadRead || s.spreadSource || s.bindsObject || ['ObjectConstructor', 'ObjectLiteral'].includes(s.source?.type)) return null;
     const t = sourceTypeName(s.source, env) ?? inferType(s.source, env);
-    if (t === undefined || t === null || t === 'Object' || t === 'Anything') return null;
+    if (t === undefined || t === null || t === 'Tuple' || t === 'Anything') return null;
     const item = s.pattern[0];
     return { type: 'TypedAssign', name: item.name, typeNameEnc: item.typeEnc ?? t, value: s.source, ...(s.loc && { loc: s.loc }) };
   }
@@ -2742,7 +2742,7 @@ function checkTypeDestructure(ast) {
   function checkOne(s, env) {
     const t = sourceTypeName(s.source, env);
     const decl = typesByName.get(t);
-    // A spread reads a declared type's fields, or an Object's: a scalar or a List has none.
+    // A spread reads a declared type's fields, or a Tuple's: a scalar or a List has none.
     if (!decl && (s.spreadSource || s.spreadRead)) {
       const held = t ?? inferType(s.source, env);
       if (isList(held) || ['Integer', 'Text', 'Decimal', 'Float', 'Boolean', 'Blob'].includes(held)) {
@@ -2755,7 +2755,7 @@ function checkTypeDestructure(ast) {
     const tname = shown(t);
     if (!s.spreadSource && !s.spreadRead) {
       const src = s.source?.type === 'Identifier' ? s.source.name : `${tname}(…)`;
-      throw new Error(`'${src}' is a ${tname}, not an Object: a type's value is destructured from its spread, '… = ...${src}'`);
+      throw new Error(`'${src}' is a ${tname}, not a Tuple: a type's value is destructured from its spread, '… = ...${src}'`);
     }
     const posCount = (decl.fields || []).filter(f => !f.named).length;
     const named = (decl.fields || []).filter(f => f.named);
@@ -3168,13 +3168,13 @@ function checkTextArgsAndOperands(ast) {
       if (want) check(args[i], want, env, `'${label}' arg ${i + 1}`);
     }
   };
-  // `Object.has(o, k)`: an Object, and a key that names a field (Text) or a positional's index
+  // `Tuple.has(o, k)`: a Tuple, and a key that names a field (Text) or a positional's index
   // (Integer), kept on the call (\`keyKind\`) for the targets. `put` and `get` take a name.
   const checkObjectMethod = (node, env) => {
     const [o, k] = node.args;
-    const label = `'Object.${node.method}'`;
+    const label = `'Tuple.${node.method}'`;
     const ot = inferType(o, env);
-    if (ot !== undefined && ot !== null && ot !== 'Object' && ot !== 'Anything' && (scalar(ot) || isList(ot))) throw new Error(`${label} takes an Object, got ${a(show(ot))}`);
+    if (ot !== undefined && ot !== null && ot !== 'Tuple' && ot !== 'Anything' && (scalar(ot) || isList(ot))) throw new Error(`${label} takes a Tuple, got ${a(show(ot))}`);
     const kt = inferType(k, env);
     const shownKt = kt === undefined || kt === null ? 'a value of no known type' : a(show(kt));
     if (node.method !== 'has') {
@@ -3815,7 +3815,7 @@ function checkSilentFunctionUsage(actor, constructorNames = new Set()) {
   }
 }
 
-// An Object's names are unique (notes/object-model-2026-12-02.md): a construction or a reply
+// A Tuple's names are unique (notes/object-model-2026-12-02.md): a construction or a reply
 // that names a field twice is an error. (A call's named args are checked as they're parsed.)
 function checkUniqueNames(ast) {
   const fieldName = (f) => (f.positional || f.spread || f.selfReturn ? null : f.key ?? f.sigil ?? f.name ?? null);
@@ -3830,7 +3830,7 @@ function checkUniqueNames(ast) {
   const walk = (node) => {
     if (!node || typeof node !== 'object') return;
     if (Array.isArray(node)) { node.forEach(walk); return; }
-    if (node.type === 'ObjectLiteral' || node.type === 'ObjectConstructor') once((node.args || []).map(a => a.key), 'an Object');
+    if (node.type === 'ObjectLiteral' || node.type === 'ObjectConstructor') once((node.args || []).map(a => a.key), 'a Tuple');
     if (node.type === 'Reply' || node.type === 'Return') once((node.fields || []).map(fieldName), 'a reply');
     for (const [k, v] of Object.entries(node)) if (k !== 'loc' && v && typeof v === 'object') walk(v);
   };
@@ -3888,7 +3888,7 @@ function checkReplyAnnotations(ast) {
         if (s && (((s.type === 'TypedAssign' || s.type === 'Assign') && typeof s.name === 'string') || s.type === 'DestructureAssign')) bindLocalType(scope, s);
         else if (s?.type === 'RefDecl' && s.typeNameEnc !== undefined) scope.set(s.name, s.typeNameEnc);
         else if (s?.type === 'DestructureAssign' || s?.type === 'ListDestructure') {
-          // From an inline Object (\`a, b = 1, 2\`), each takes its arg's type.
+          // From an inline Tuple (\`a, b = 1, 2\`), each takes its arg's type.
           const args = s.source?.type === 'ObjectConstructor' || s.source?.type === 'ObjectLiteral' ? s.source.args || [] : [];
           const argOf = (item) => item.positional ? args.filter(a => a.positional)[item.idx] : args.find(a => !a.positional && (a.key ?? a.name) === (item.key ?? item.name));
           for (const item of s.pattern || s.items || []) {
@@ -4642,14 +4642,14 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
 
   // An unannotated bind of a call takes the callee's return type when the callee has
   // just one: every return is a single positional value, of one type that isn't a
-  // union, an Object, a function or an actor. `x = f()` is then `x T = f()`.
+  // union, a Tuple, a function or an actor. `x = f()` is then `x T = f()`.
   const singleReturnType = (call) => {
     if (call.attestedAsEnc !== undefined) return null;
     const shapes = callReturns(call)?.shapes;
     if (!shapes || shapes.opaque || shapes.orSelf || shapes.alternatives.length === 0) return null;
     if (shapes.alternatives.some(alt => alt.length !== 1 || alt[0].name !== null)) return null;
     const enc = shapes.alternatives.map(alt => alt[0].typeEnc).reduce(mergeTypesEnc);
-    if (enc === undefined || enc === null || mentionsAnythingEnc(enc) || isUnion(enc) || enc === 'Object' || isFn(enc)) return null;
+    if (enc === undefined || enc === null || mentionsAnythingEnc(enc) || isUnion(enc) || enc === 'Tuple' || isFn(enc)) return null;
     // Nor an actor: a class here or in another file, or a dependency itself.
     if (isInstance(enc) || classOfEnc(enc, actorByName) || [...actorNameSet].some(n => classEnc(n) === enc)
       || [...dependencyNames].some(n => classEnc(n) === enc)) return null;
@@ -4678,15 +4678,15 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
   const computedType = (e) => {
     if (!COMPUTED.has(e?.type)) return null;
     const enc = boundType(e);
-    if (enc === undefined || enc === null || mentionsAnythingEnc(enc) || isUnion(enc) || enc === 'Object' || isFn(enc)) return null;
+    if (enc === undefined || enc === null || mentionsAnythingEnc(enc) || isUnion(enc) || enc === 'Tuple' || isFn(enc)) return null;
     return enc;
   };
   // `x = y`: a copy of a value, of y's type. A declared type stays itself; only an
-  // Object of one value unwraps, and that happens where the Object is made.
+  // Tuple of one value unwraps, and that happens where the Tuple is made.
   const namedType = (e) => {
     if (e?.type !== 'Identifier') return null;
     const enc = typeEnv.get(e.name);
-    if (enc === undefined || enc === null || mentionsAnythingEnc(enc) || isUnion(enc) || enc === 'Object' || isFn(enc)) return null;
+    if (enc === undefined || enc === null || mentionsAnythingEnc(enc) || isUnion(enc) || enc === 'Tuple' || isFn(enc)) return null;
     if (isInstance(enc) || classOfEnc(enc, actorByName) || [...actorNameSet].some(n => classEnc(n) === enc)
       || [...dependencyNames].some(n => classEnc(n) === enc)) return null;
     return enc;
@@ -4844,7 +4844,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     // Call-result shape checks: `:x = f()` needs a named `x`; `x T = f()`
     // needs a positional. Only where f's returns are statically known.
     const callSrc = s.type === 'DestructureAssign' ? s.source
-      : (s.type === 'TypedAssign' && s.typeNameEnc !== 'Object' ? s.value : null);
+      : (s.type === 'TypedAssign' && s.typeNameEnc !== 'Tuple' ? s.value : null);
     if (s.type === 'DestructureAssign') checkNamedFields(s.pattern, s.source);
     // A value of a built-in scalar or a List has no fields: a named item names one it hasn't.
     if (s.type === 'DestructureAssign') {
@@ -5144,7 +5144,7 @@ function checkNamedFields(pattern, source) {
   for (const item of pattern) {
     const key = item.key !== undefined ? item.key : item.named ? item.name : null;
     if (key !== null && !literalKeys.has(key)) {
-      throw new Error(`Field '${key}' not found in Object literal`);
+      throw new Error(`Field '${key}' not found in Tuple literal`);
     }
   }
 }
@@ -5152,7 +5152,7 @@ function checkNamedFields(pattern, source) {
 // The shape of a callee's returns, unioned over its overloads and return
 // sites: the named fields they carry and whether any carries a positional.
 // Null when that can't be told statically: no return to inspect, or a
-// positional value that might be an Object (which spreads its own names into
+// positional value that might be a Tuple (which spreads its own names into
 // the reply).
 function knownReturnShape(fns, outerTypes = new Map()) {
   const keys = new Set();
@@ -5176,7 +5176,7 @@ function knownReturnShape(fns, outerTypes = new Map()) {
       if (/Literal$/.test(e.type) && e.type !== 'ObjectLiteral') return false;
       if (e.type === 'BinaryExpr' || e.type === 'UnaryExpr') return false;
       if (e.type === 'Identifier' || e.type === 'RefRead') {
-        // A sole Object return was already lowered to a spread
+        // A sole Tuple return was already lowered to a spread
         // (spreadObjectReturns); one still positional is one value of several.
         const t = types.get(e.name);
         return t === undefined || encMembers(t).includes('Anything');
@@ -5201,10 +5201,10 @@ function knownReturnShape(fns, outerTypes = new Map()) {
   return { keys, hasPositional };
 }
 
-// Returning a sole Object-typed value returns it as the reply: `return r` and
+// Returning a sole Tuple-typed value returns it as the reply: `return r` and
 // a tail `r` lower to `return ...r`, so its positional and named fields spread.
-// `r Object = f(); return r` then forwards f's reply unchanged — the mirror of
-// a typed Object bind taking the whole reply. Several values (`return r, 7`)
+// `r Tuple = f(); return r` then forwards f's reply unchanged — the mirror of
+// a typed Tuple bind taking the whole reply. Several values (`return r, 7`)
 // keep r as one value.
 // `top as Function` on one of the file's functions is a reference to it: `&top`.
 function lowerFunctionAs(ast) {
@@ -5229,14 +5229,14 @@ function spreadObjectReturns(ast) {
   // A lambda's return node is `Return`; a handler's / function's is `Reply`.
   // A param's tags came with the request. A local's didn't, so it forwards none.
   const locals = new Set();
-  // An Object built and replied whole (\`-> Object(k, b: 1)\`): bound to an Object local first, and
-  // that spread. (\`o = Object(k, b: 1)\` binds its one positional value: no Object.)
+  // A Tuple built and replied whole (\`-> Tuple(k, b: 1)\`): bound to a Tuple local first, and
+  // that spread. (\`o = Tuple(k, b: 1)\` binds its one positional value: no Tuple.)
   let seq = 0;
   const isBuilt = (e) => e?.type === 'ObjectConstructor';
   const viaLocal = (expr) => {
     const name = `__built_object${++seq}`;
     locals.add(name);
-    return [{ type: 'TypedAssign', name, typeNameEnc: 'Object', value: expr }, { spread: true, name, localObject: true }];
+    return [{ type: 'TypedAssign', name, typeNameEnc: 'Tuple', value: expr }, { spread: true, name, localObject: true }];
   };
   const walk = (node, types, retType) => {
     if (!node || typeof node !== 'object') return;
@@ -5265,7 +5265,7 @@ function spreadObjectReturns(ast) {
       return;
     }
     if (node.type === 'TypedAssign' && node.name) { types.set(node.name, node.typeNameEnc); locals.add(node.name); }
-    const isObject = (name) => types.get(name) === 'Object';
+    const isObject = (name) => types.get(name) === 'Tuple';
     if ((node.type === 'Reply' || node.type === 'Return') && node.fields?.length === 1) {
       const f = node.fields[0];
       if (f.positional && f.name && !f.expr && f.typeEnc === undefined && isObject(f.name)) {

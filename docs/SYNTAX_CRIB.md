@@ -327,7 +327,7 @@ t as Blob                                  \ Text and Blob convert both ways
 x as Integer                               \ a whole Float or Decimal passes, 1.5 fails
 "x" as Integer                             \ compile error: no such rendering
 c as Integer                               \ an actor is asked, through its `as Integer`
-f() as Object                              \ the whole reply
+f() as Tuple                              \ the whole reply
 ```
 
 ## Effects: `!`, `.` and No Mark

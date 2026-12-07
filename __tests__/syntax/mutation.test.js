@@ -196,7 +196,7 @@ function accepted(m, outcome, src) {
     if (m.kind === 'delete' && m.type === 'COLON') return 'in a signature, `name: Type` is `name Type`';
     if (m.kind === 'swap' && m.type === 'IDENT' && m.withType === 'COLON') return 'a named destructure entry is `name: Type` or `:name Type`';
     if (m.kind === 'delete' && m.type === 'IDENT' && n === 'EQUALS') return 'a param\'s type may be inferred from its default';
-    if (m.kind === 'delete' && m.type === 'IDENT' && m.text === 'Object' && n === 'LPAREN') return '`Object(…)` is the structure `(…)`';
+    if (m.kind === 'delete' && m.type === 'IDENT' && m.text === 'Tuple' && n === 'LPAREN') return '`Tuple(…)` is the structure `(…)`';
     if (m.type === 'STAR' || m.stray === '*') return 'a header param\'s `*` grants writes; nothing here writes it';
     if (m.kind === 'swap' && m.type === 'LPAREN' && m.next === 'KEYWORD:not') return '`(not x)` and `not(x)` negate the same operand';
     return null;

@@ -39,7 +39,7 @@ export const dependency = (name, { interface: iface = null, constructorParams = 
 // Type names that never need an import.
 export const BUILTIN_TYPE_NAMES = new Set([
   'Integer', 'Text', 'Boolean', 'Decimal', 'Float', 'Blob', 'GraphemeText', 'Anything', 'class', 'Actor',
-  'Function', 'List', 'Map', 'Array', 'Object', 'Null', 'Timestamp', 'Duration',
+  'Function', 'List', 'Map', 'Array', 'Tuple', 'Null', 'Timestamp', 'Duration',
 ]);
 
 export const fileParam = (name, { type = null, positional = false, defaultValue = null, accessor = null, key = null, typeOrLocal = false } = {}) =>
@@ -232,7 +232,7 @@ export const functionNode = (params, body, { returnType = null, expr = null } = 
 export const typedValue = (expr, typeName) =>
   ({ type: 'TypedValue', expr, typeName });
 
-// ── Objects ──────────────────────────────────────────────────────────────────
+// ── Tuples ──────────────────────────────────────────────────────────────────
 
 export const objectConstructor = (args) =>
   ({ type: 'ObjectConstructor', args });

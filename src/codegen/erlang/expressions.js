@@ -61,14 +61,14 @@ function erlArgHelpers(ctx, typeEnv, sCtx) {
     // (#<@N>) so the callee can invoke it back through CAM.
     if (a.expr?.type === 'Function') return erlGenLambdaArgLabel(ctx, a.expr, typeEnv, sCtx, { wire: true });
     const raw = a.expr ? genExpr(ctx, a.expr, typeEnv, sCtx) : erlVarName(a.name);
-    // An Object as its entries (notes/object-model-2026-12-02.md).
-    if (argType(a) === 'Object') return `bv_object_wire(${raw})`;
+    // A Tuple as its entries (notes/object-model-2026-12-02.md).
+    if (argType(a) === 'Tuple') return `bv_object_wire(${raw})`;
     return erlTypeWireWrap(ctx, raw, argType(a)) || raw;
   };
   // A union or `Anything` arg is tagged from its value, read again only when it is a name.
   // A granted address (src/entry_grants.js) is tagged with its ref type, \`*Text\`.
-  const argTag = a => (argType(a) === 'Object' && (!a.expr || a.expr.type === 'Identifier'))
-    // An Object is tagged with its shape (bv_object_ty_).
+  const argTag = a => (argType(a) === 'Tuple' && (!a.expr || a.expr.type === 'Identifier'))
+    // A Tuple is tagged with its shape (bv_object_ty_).
     ? `bv_object_ty_(${a.expr ? genExpr(ctx, a.expr, typeEnv, sCtx) : erlVarName(a.name)})`
     : a.expr?.grantOf ? erlString(`${a.expr.grantOf.sigil}${typeText(a.expr.grantOf.of, ctx.depAliases)}`) : erlSlotTag(ctx, argType(a), (a.expr ? a.expr.type === 'Identifier' : true)
     ? (a.expr ? genExpr(ctx, a.expr, typeEnv, sCtx) : erlVarName(a.name)) : null);
@@ -403,7 +403,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
     return ctx.inClass ? `{bv_hole, ${erlString(at.slice(3, -1))}}` : erlString(at);
   }
   if (expr.type === 'DomConstructor') {
-    // An XML element lowers to a `#new` CAM message: a structured Object payload
+    // An XML element lowers to a `#new` CAM message: a structured Tuple payload
     // #{<<"children">> => [...], attrs...} sent to the tag's host service
     // address. Pure CAM — no DOM. Adjacent text/`#{}` pieces merge into one
     // binary child; a reactive hole `{expr}` (closure_ref) and a nested element
@@ -837,7 +837,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
       default: throw new Error(`Unknown Math method: ${m}`);
     }
   }
-  // `Object.has(o, k)`, `Object.get(o, k)`, `Object.put(o, k, v)` (bv_object_has_, …).
+  // `Tuple.has(o, k)`, `Tuple.get(o, k)`, `Tuple.put(o, k, v)` (bv_object_has_, …).
   if (expr.type === 'ObjectMethodExpr') {
     const args = expr.args.map(a => genExpr(ctx, a, typeEnv, sCtx));
     if (expr.method === 'put') args.push(String(!!expr.keepsType));
@@ -893,7 +893,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
     return genObjectConstructor(ctx, expr, typeEnv, sCtx);
   }
 
-  // A reply's spreads and fields, as one Object (src/as_check.js, mergeSpreads).
+  // A reply's spreads and fields, as one Tuple (src/as_check.js, mergeSpreads).
   if (expr.type === 'ObjectMerge') {
     return `bv_object_merge([${expr.parts.map(p => genExpr(ctx, p, typeEnv, sCtx)).join(', ')}])`;
   }
@@ -1072,7 +1072,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
     }
     // Nothing says what an untyped local holds (a reply, say): read the field off
     // whatever value it is, as JS does.
-    const untyped = objStaticType === undefined || objStaticType === null || objStaticType === 'Anything' || objStaticType === 'Object';
+    const untyped = objStaticType === undefined || objStaticType === null || objStaticType === 'Anything' || objStaticType === 'Tuple';
     if (untyped && (expr.object?.type === 'Identifier' || expr.object?.type === 'DotAccessExpr')) {
       return `bv_dot_(${erlString(expr.property)}, ${genExpr(ctx, expr.object, typeEnv, sCtx)})`;
     }
@@ -1431,7 +1431,7 @@ function genObjectConstructor(ctx, expr, typeEnv, sCtx) {
   return `{[${posVals}], #{${namedPairs}}}`;
 }
 
-// Generate an expression that evaluates to a scalar (not Object)
+// Generate an expression that evaluates to a scalar (not Tuple)
 // Wraps self_send calls with bv_object_one
 // A condition's value: a call's reply is its one value, as an operand's is.
 function erlCondValue(cond, code) {
@@ -1470,7 +1470,7 @@ function genErlLambdaVarCallBody(ctx, expr, typeEnv, sCtx) {
   // Its args made first, then its captures put, then the send.
   return puts ? `(fun(Args_) -> ${puts}${selfSendFn}(${callee}, Args_) end)(${args})` : `${selfSendFn}(${callee}, ${args})`;
 }
-// A send's args: its positional ones, then an Object of its named ones.
+// A send's args: its positional ones, then a Tuple of its named ones.
 function genErlLambdaVarArgs(ctx, expr, typeEnv, sCtx) {
   if (expr.args.length === 0) {
     return '#{}';
@@ -1499,7 +1499,7 @@ function genErlRuntimeFunctionCall(ctx, expr, typeEnv, sCtx) {
   return genFunctionCallExpr(ctx, expr, typeEnv, sCtx);
 }
 
-// \`re\`: its reply's values as they come (\`self_send_re\`), not the Object they make.
+// \`re\`: its reply's values as they come (\`self_send_re\`), not the Tuple they make.
 function genActorFnCallExpr(ctx, expr, typeEnv, sCtx, re = false) {
   const saved = ctx.sendFrom;
   if (hasSendScope(expr)) ctx.sendFrom = sendFromOf(expr);
@@ -1510,7 +1510,7 @@ function genActorFnCallExpr(ctx, expr, typeEnv, sCtx, re = false) {
 export const erlReplySlots = (ctx, expr) => (expr?.type === 'FunctionCallExpr' && expr.callee?.type === 'Identifier'
   && ctx.actorFnNames?.has(expr.callee.name) && !expr.outerFnCall && !expr.inheritedCall && !ctx.inBlock ? expr.replyShape ?? null : null);
 // A call's one value: an own call whose reply is known to be one positional value is read from
-// its reply as it comes; any other is unpacked from the Object its reply is (\`name\`, what it's
+// its reply as it comes; any other is unpacked from the Tuple its reply is (\`name\`, what it's
 // bound to, as a short or long reply fails).
 export function erlOneCall(ctx, expr, typeEnv, sCtx, name = null) {
   const shape = erlReplySlots(ctx, expr);
@@ -1532,7 +1532,7 @@ function genActorFnCallExprBody(ctx, expr, typeEnv, sCtx, re = false) {
   // a call resolves through the call's context (bv_ctx_self_send).
   const selfSendFn = ctx.inBlock ? (expr.inheritedCall === 'direct' ? 'bv_ctx_direct_self_send' : 'bv_ctx_self_send')
     : `${ctx.selfSendPrefix ? `${ctx.selfSendPrefix}_self_send` : 'self_send'}${re ? '_re' : ''}`;
-  // Self-send: call through dispatch, return Object
+  // Self-send: call through dispatch, return Tuple
   if (expr.args.length === 0) {
     return `${selfSendFn}(${erlOp(name)}, #{})`;
   }

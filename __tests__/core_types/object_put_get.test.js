@@ -1,25 +1,25 @@
 import { compileSource, expectBehavior } from '../helpers.js';
 
-// `Object.put(o, k, v)`: a new Object, with the field named `k` holding `v`; `o` is unchanged.
-// `Object.get(o, k)`: the field named `k`, `null` if absent. `k` is Text, computed at runtime
-// (notes/object-model-2026-12-02.md). On a cell, `obj.put!(k, v)` is `obj <- Object.put(obj, k, v)`.
-describe('Object.put and Object.get', () => {
+// `Tuple.put(o, k, v)`: a new Tuple, with the field named `k` holding `v`; `o` is unchanged.
+// `Tuple.get(o, k)`: the field named `k`, `null` if absent. `k` is Text, computed at runtime
+// (notes/object-model-2026-12-02.md). On a cell, `obj.put!(k, v)` is `obj <- Tuple.put(obj, k, v)`.
+describe('Tuple.put and Tuple.get', () => {
   const script = `
     type P(Integer, n: Integer)
     g = () -> (7, n: 2)
-    obj *Object = Object(key: "val")
+    obj *Tuple = Tuple(key: "val")
 
     @put = (k Text, v Text) -> {
-      o Object = (1, a: "x")
-      p Object = Object.put(o, k, v)
-      t Text = Object.get(p, k)
-      a Text = Object.get(p, "a")
-      before Boolean = Object.has(o, k)
+      o Tuple = (1, a: "x")
+      p Tuple = Tuple.put(o, k, v)
+      t Text = Tuple.get(p, k)
+      a Text = Tuple.get(p, "a")
+      before Boolean = Tuple.has(o, k)
       return t, a, before
     }
     @absent = (k Text) -> {
-      o Object = (a: 1)
-      return Object.get(o, k)
+      o Tuple = (a: 1)
+      return Tuple.get(o, k)
     }
     @add! = (k Text, v Text) -> { obj <- obj.put(k, v) }
     @set! = (k Text, v Text) -> { obj.put!(k, v) }
@@ -30,29 +30,29 @@ describe('Object.put and Object.get', () => {
 
     @field = {
       p P = P(1, n: 2)
-      return Object.get(p, "n")
+      return Tuple.get(p, "n")
     }
-    @replied = { return Object.get(g(), "n") }
+    @replied = { return Tuple.get(g(), "n") }
     @kept = {
       p P = P(1, n: 2)
-      q P = Object.put(p, "n", 5)
+      q P = Tuple.put(p, "n", 5)
       return q.n
     }
     @widened = {
       p P = P(1, n: 2)
-      return Object.put(p, "m", "x")
+      return Tuple.put(p, "m", "x")
     }
     @added = {
       p P = P(1, n: 2)
-      return Object.get(Object.put(p, "m", "x"), "m")
+      return Tuple.get(Tuple.put(p, "m", "x"), "m")
     }
     @opened = (k Text) -> {
       p P = P(1, n: 2)
-      return Object.put(p, k, "x")
+      return Tuple.put(p, k, "x")
     }
   `;
 
-  it('put gives a new Object with the field set, its other fields kept, the first unchanged', async () => {
+  it('put gives a new Tuple with the field set, its other fields kept, the first unchanged', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: [['b', 'y'], 'put'], ty: [['Text', 'Text']], from: 'c' } },
       { output: { id: '1', re: ['y', 'x', false], ty: ['Text', 'Text', 'Boolean'], to: 'c' } },
@@ -77,7 +77,7 @@ describe('Object.put and Object.get', () => {
       { input: { id: '3', op: [['c'], 'read'], ty: [['Text']], from: 'c' } },
       { output: { id: '3', re: ['y'], ty: ['Text'], to: 'c' } },
       { input: { id: '4', test: { get: '~obj' }, from: 't' } },
-      { output: { id: '4', re: [{ b: 'x', c: 'y', key: 'val' }], ty: ['Object'], to: 't' } },
+      { output: { id: '4', re: [{ b: 'x', c: 'y', key: 'val' }], ty: ['Tuple'], to: 't' } },
     );
   });
 
@@ -104,15 +104,15 @@ describe('Object.put and Object.get', () => {
   });
 });
 
-describe('Object.put and Object.get — compile errors', () => {
+describe('Tuple.put and Tuple.get — compile errors', () => {
   it('a key is a Text name', () => {
-    expect(() => compileSource('@f = {\n  o Object = (a: 1)\n  p Object = Object.put(o, 1, 2)\n  return p\n}\n'))
-      .toThrow("'Object.put' takes a key, a Text name, got an Integer");
-    expect(() => compileSource('@f = {\n  o Object = (a: 1)\n  x Integer = Object.get(o, 1)\n  return x\n}\n'))
-      .toThrow("'Object.get' takes a key, a Text name, got an Integer");
+    expect(() => compileSource('@f = {\n  o Tuple = (a: 1)\n  p Tuple = Tuple.put(o, 1, 2)\n  return p\n}\n'))
+      .toThrow("'Tuple.put' takes a key, a Text name, got an Integer");
+    expect(() => compileSource('@f = {\n  o Tuple = (a: 1)\n  x Integer = Tuple.get(o, 1)\n  return x\n}\n'))
+      .toThrow("'Tuple.get' takes a key, a Text name, got an Integer");
   });
 
   it('put! is a cell\'s', () => {
-    expect(() => compileSource('@f = {\n  o Object = (a: 1)\n  o.put!("b", 2)\n  return o\n}\n')).toThrow();
+    expect(() => compileSource('@f = {\n  o Tuple = (a: 1)\n  o.put!("b", 2)\n  return o\n}\n')).toThrow();
   });
 });

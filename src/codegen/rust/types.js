@@ -42,8 +42,8 @@ const TAG_MATCHES_FN = `fn tag_matches(tag: &Value, expected: &str) -> bool {
     if expected.starts_with('[') {
         return serde_json::from_str::<Value>(expected).map(|e| tag_fits(tag, &e)).unwrap_or(false);
     }
-    // An Object is tagged with its shape: its entries' tags, or its named ones' alone.
-    if expected == "Object" && (tag.is_object() || (tag.is_array() && !bv_is_tagged(tag))) { return true; }
+    // A Tuple is tagged with its shape: its entries' tags, or its named ones' alone.
+    if expected == "Tuple" && (tag.is_object() || (tag.is_array() && !bv_is_tagged(tag))) { return true; }
     tag.as_str().map(|a| type_member_of(a, expected)).unwrap_or(false)
 }
 
@@ -157,7 +157,7 @@ struct BvObject {
     named: BvNamed,
 }
 
-// An Object's named fields: pairs sorted by name, the names unique (notes/object-model-2026-12-02.md).
+// A Tuple's named fields: pairs sorted by name, the names unique (notes/object-model-2026-12-02.md).
 // A name written in the source is borrowed, not copied.
 type BvName = std::borrow::Cow<'static, str>;
 #[allow(dead_code)]
@@ -194,7 +194,7 @@ impl IntoIterator for BvNamed {
     fn into_iter(self) -> Self::IntoIter { self.0.into_iter() }
 }
 
-// An Object held as one, or as the Value it came as.
+// A Tuple held as one, or as the Value it came as.
 #[allow(dead_code)]
 // \`bv_fields\`: its positionals and named fields; a declared type's value is a map tagged with
 // its type, its positionals under their indexes.
@@ -228,12 +228,12 @@ impl BvObjectLike for Value {
     }
 }
 
-// \`Object.get(o, k)\`: the field named k, null if absent.
+// \`Tuple.get(o, k)\`: the field named k, null if absent.
 #[allow(dead_code)]
 fn bv_object_get<O: BvObjectLike>(o: &O, k: &str) -> Value {
     o.bv_fields().named.get(k).cloned().unwrap_or(Value::Null)
 }
-// \`Object.put(o, k, v)\`: a new Object, the field k holding v.
+// \`Tuple.put(o, k, v)\`: a new Tuple, the field k holding v.
 #[allow(dead_code)]
 fn bv_object_put<O: BvObjectLike>(o: &O, k: &str, v: Value) -> BvObject {
     let mut s = o.bv_fields();
@@ -248,7 +248,7 @@ fn bv_object_put_kept(o: &Value, k: &str, v: Value) -> Value {
     o
 }
 
-// \`Object.has(o, k)\`: a field named k (Text), or a positional at index k (Integer), whatever
+// \`Tuple.has(o, k)\`: a field named k (Text), or a positional at index k (Integer), whatever
 // it holds, null included.
 #[allow(dead_code)]
 fn bv_object_has<O: BvObjectLike>(o: &O, k: &Value) -> bool {
@@ -264,7 +264,7 @@ impl BvObject {
     fn empty() -> Self {
         BvObject { positional: vec![], named: BvNamed::new() }
     }
-    // Objects as one: their positionals in order, their named fields together. A name two of
+    // Tuples as one: their positionals in order, their named fields together. A name two of
     // them give is an error.
     #[allow(dead_code)]
     fn merge(parts: &[Value]) -> Self {
@@ -349,7 +349,7 @@ impl BvObject {
         } else if has_named {
             Value::Object(self.named.to_map())
         } else {
-            // An empty Object's wire form is \`[]\`; \`{}\` and \`[{}]\` are read as the same.
+            // An empty Tuple's wire form is \`[]\`; \`{}\` and \`[{}]\` are read as the same.
             Value::Array(vec![])
         }
     }
@@ -394,7 +394,7 @@ impl BvObject {
     }
 }
 
-// An Object passed as an argument or nested in a reply travels in its wire form.
+// A Tuple passed as an argument or nested in a reply travels in its wire form.
 impl IntoValue for BvObject {
     fn into_value(self) -> Value { self.splat() }
 }
@@ -752,7 +752,7 @@ fn bv_arg_tag(ty: Option<&Value>, at: &Value) -> Option<Value> {
     let i = at.as_u64()? as usize;
     a.get(i).filter(|x| !(x.is_object() && i + 1 == a.len())).cloned()
 }
-// An Object's tags, its shape, from its wire form: each value's own, the named ones' last.
+// A Tuple's tags, its shape, from its wire form: each value's own, the named ones' last.
 #[allow(dead_code)]
 fn bv_object_ty(v: &Value) -> Value {
     let named = v.as_array().and_then(|a| a.last()).is_some_and(|l| l.is_object() && l.get("__type").is_none());
@@ -782,7 +782,7 @@ fn bv_ty_of(v: &Value, m: &[(&str, &str)]) -> Value {
         _ => json!(k),
     }
 }
-// The tags of an Object's reply, splatted: each value's own, as it was made. An Object
+// The tags of a Tuple's reply, splatted: each value's own, as it was made. A Tuple
 // annotation hides its fields' types from the compiler; the values keep theirs.
 #[allow(dead_code)]
 fn bv_splat_values_ty(re: &Value) -> Option<Value> {
@@ -804,8 +804,8 @@ fn bv_splat_values_ty(re: &Value) -> Option<Value> {
         _ => None,
     }
 }
-// An Object cell: its values, and beside them (under the key and " ty") their tags, so it is
-// read back as the Object it was, never by looking at its values.
+// A Tuple cell: its values, and beside them (under the key and " ty") their tags, so it is
+// read back as the Tuple it was, never by looking at its values.
 #[allow(dead_code)]
 fn bv_cell_put_object(state: &mut std::collections::HashMap<String, Value>, key: &str, o: BvObject) {
     state.insert(format!("{} ty", key), o.ty());
@@ -816,7 +816,7 @@ fn bv_cell_object(state: &std::collections::HashMap<String, Value>, key: &str) -
     let v = state.get(key).cloned().unwrap_or(Value::Null);
     BvObject::args(&v, state.get(&format!("{} ty", key)), false)
 }
-// An Object arg: split by its tag in the message (\`ty\`'s first entry, the args' tags).
+// A Tuple arg: split by its tag in the message (\`ty\`'s first entry, the args' tags).
 #[allow(dead_code)]
 fn bv_arg_object(message: &Value, at: usize, v: &Value) -> BvObject {
     BvObject::args(v, message.get("ty").and_then(|t| t.get(0)).and_then(|t| t.get(at)), false)
@@ -889,9 +889,9 @@ export function rustTyOf(t, valueExpr) {
 
 // A slot's tag for a `json!`: the declared type's when it is one, else the value's
 // at runtime (`valueExpr`, or no tag when there is nothing safe to read).
-// A call arg's tag: an Object's is its shape (bv_object_ty), read from its value.
+// A call arg's tag: a Tuple's is its shape (bv_object_ty), read from its value.
 export function rustArgTag(t, valueExpr) {
-  return t === 'Object' && valueExpr ? `bv_object_ty(&${valueExpr})` : rustSlotTag(t, valueExpr);
+  return t === 'Tuple' && valueExpr ? `bv_object_ty(&${valueExpr})` : rustSlotTag(t, valueExpr);
 }
 
 export function rustSlotTag(t, valueExpr) {
@@ -1090,8 +1090,8 @@ const isFnValueCall = (expr) => /^\{ (?:.* )?let _cfr = .*\.one_or_null(\(\)|_as
 
 function toJsonValue(expr, brevityType) {
   if (isFieldRead(expr) || isFnValueCall(expr)) return expr;
-  // An Object is held as a BvObject or a Value; either is a Value here.
-  if (brevityType === 'Object') return `bv_val(&(${expr}))`;
+  // A Tuple is held as a BvObject or a Value; either is a Value here.
+  if (brevityType === 'Tuple') return `bv_val(&(${expr}))`;
   // Element-returning list helpers always produce a Value (Value::Null on
   // out-of-range, Value::* otherwise). Inference reports the element's type
   // (Integer/Decimal/Text/...), but the runtime call already yields Value —
@@ -1203,11 +1203,11 @@ function outerRead(expr) {
   return `(${convertFromValue(read, expr.outerTypeEnc ?? G.ctx.outerTypes?.get(expr.name))})`;
 }
 
-// A cell's write of \`val\` (its Rust expression), of type \`t\`: an Object keeps its tags beside
+// A cell's write of \`val\` (its Rust expression), of type \`t\`: a Tuple keeps its tags beside
 // it (bv_cell_put_object).
 function cellInsert(name, val, t) {
   // The value first: it may read the state, or call through \`self\`.
-  if (t === 'Object') return `{ let _o = (${val}).bv_object(); bv_cell_put_object(&mut self.state, "${stateKey(name)}", _o); }`;
+  if (t === 'Tuple') return `{ let _o = (${val}).bv_object(); bv_cell_put_object(&mut self.state, "${stateKey(name)}", _o); }`;
   return `{ let _v = ${forceJsonWrap(toJsonValue(val, t))}; self.state.insert("${stateKey(name)}".to_string(), _v); }`;
 }
 
@@ -1300,8 +1300,8 @@ function analyzeFunctions(body, mutableVars, typeEnv) {
       skipSet.add(i);
     }
 
-    // s : Object = Object(fn: f : Function) — all-function constructor
-    if (s.type === 'TypedAssign' && s.typeNameEnc === 'Object' && s.value.type === 'ObjectConstructor') {
+    // s : Tuple = Tuple(fn: f : Function) — all-function constructor
+    if (s.type === 'TypedAssign' && s.typeNameEnc === 'Tuple' && s.value.type === 'ObjectConstructor') {
       if (isFunctionOnlyConstructor(s.value)) {
         skipSet.add(i);
         const sc = new Map();
@@ -1321,7 +1321,7 @@ function analyzeFunctions(body, mutableVars, typeEnv) {
 
     // DestructureAssign
     if (s.type === 'DestructureAssign') {
-      // :fn = s (s is function-only Object)
+      // :fn = s (s is function-only Tuple)
       if (s.source.type === 'Identifier' && objectFunctions.has(s.source.name)) {
         skipSet.add(i);
         const sc = objectFunctions.get(s.source.name);
@@ -1331,7 +1331,7 @@ function analyzeFunctions(body, mutableVars, typeEnv) {
           }
         }
       }
-      // :fn = Object(fn: () { x } : Function) — inline function constructor
+      // :fn = Tuple(fn: () { x } : Function) — inline function constructor
       if (s.source.type === 'ObjectConstructor' && isFunctionOnlyConstructor(s.source)) {
         skipSet.add(i);
         for (const arg of s.source.args) {
@@ -1426,7 +1426,7 @@ function isBoolExpr(expr) {
 }
 
 function forceJsonWrap(expr, brevityType) {
-  // Always wrap native Rust values into serde_json::Value for Object fields
+  // Always wrap native Rust values into serde_json::Value for Tuple fields
   if (expr === 'Value::Null' || expr.startsWith('json!(') || isIntValue(expr) || isDecValue(expr) || expr.startsWith('Value::') || expr.startsWith('bv_val(')) return expr;
   if (brevityType === 'Integer') return intToValue(expr);
   if (brevityType === 'Decimal') return decToValue(expr);
@@ -1450,7 +1450,7 @@ function needsObject(actor) {
       if (s.type === 'DestructureAssign') return true;
       if (s.type === 'Assign' && s.value.type === 'IndexExpr') return true;
       if (s.type === 'Assign' && s.value.type === 'Function') return true;
-      if (s.type === 'TypedAssign' && s.typeNameEnc === 'Object') return true;
+      if (s.type === 'TypedAssign' && s.typeNameEnc === 'Tuple') return true;
       if (s.type === 'TypedAssign' && (s.value.type === 'ObjectConstructor' || s.value.type === 'ObjectLiteral')) return true;
       if (s.type === 'Assign' && (s.value.type === 'ObjectConstructor' || s.value.type === 'ObjectLiteral')) return true;
       if (s.type === 'TypedAssign' && s.value.type === 'FunctionCallExpr') return true;

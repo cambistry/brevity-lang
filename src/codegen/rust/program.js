@@ -262,7 +262,7 @@ function genRustProgram(actor, allActors) {
   const matchTypesFn = needsMatchTypes ? '\n' + MATCH_TYPES_FN + '\n' : '';
   const matchTypesPosFn = needsMatchTypesPos ? '\n' + MATCH_TYPES_POSITIONAL_FN + '\n' : '';
   const tyOfFn = '\n' + BV_TY_OF_FN + '\n';
-  // Always include Object — handle_op uses BvObject::pack
+  // Always include Tuple — handle_op uses BvObject::pack
   const objectPreamble = '\n' + RUST_OBJECT_PREAMBLE + '\n';
   // The wire registry. `bv_type_name(tag)` is the key of the type a tag names
   // (its address, or the alias spelling of its authority), `bv_type_fields(key)`
@@ -521,7 +521,7 @@ ${sourceArms}
   // The tags of the last reply a call to ourself got, which say how it unpacks (BvObject::tagged).
   structFields.push('    last_self_ty: Option<Value>');
   // The tags of the last reply awaited from another actor, which say how it unpacks as one
-  // Object (handleTypedAssign_ObjectType).
+  // Tuple (handleTypedAssign_ObjectType).
   structFields.push('    last_reply_ty: Option<Value>');
   newArgs.push('last_self_ty: None');
   newArgs.push('last_reply_ty: None');
@@ -712,7 +712,7 @@ ${sourceArms}
         if (preInit) {
           stateInitLines.push(`    actor.state.insert("${stateKey(s.name)}".to_string(), json!(${JSON.stringify(lambdaValue(preInit.selector, preInit.fn))}));`);
         } else if (s.value?.type === 'ObjectConstructor' || s.value?.type === 'ObjectLiteral') {
-          // Store Object as wire-format JSON (Object type is not serializable)
+          // Store Tuple as wire-format JSON (Tuple type is not serializable)
           const positional = s.value.args.filter(a => a.positional);
           const named = s.value.args.filter(a => a.key !== undefined);
           if (positional.length === 1 && named.length === 0) {
@@ -1387,7 +1387,7 @@ ${inInstanceClasses.map(lc => `            ${JSON.stringify(lc)} => self.${lc}_i
                 Value::Number(n) => if n.is_f64() { "Float".to_string() } else { "Integer".to_string() },
                 Value::String(_) => "Text".to_string(),
                 Value::Array(_) => "List".to_string(),
-                Value::Object(m) => m.get("__type").and_then(|t| t.as_str()).unwrap_or("Object").to_string(),
+                Value::Object(m) => m.get("__type").and_then(|t| t.as_str()).unwrap_or("Tuple").to_string(),
             })
         };
         let at = |i: usize| ty.as_ref().and_then(|t| t.as_array()).and_then(|t| t.get(i)).cloned();
@@ -2330,7 +2330,7 @@ ${ownerAtArms}        None
         self.self_send(fn_name, payload)
     }
 
-    // A local call whose args carry their tags (an Object among them: split by its tag).
+    // A local call whose args carry their tags (a Tuple among them: split by its tag).
     #[allow(dead_code)]
     fn self_send_ty(&mut self, op_name: &str, payload: &Value, ty: Value) -> Value {
         self.self_send_msg(op_name, &json!({ "ty": [ty] }), payload)
@@ -2464,7 +2464,7 @@ impl Binding {
     }
 }
 
-// A reply is a return Object, and its wire form is a list: an address is its
+// A reply is a return Tuple, and its wire form is a list: an address is its
 // one value (re: ["#<…>"], ty: [t]), named values its last (re: [{ … }]). A
 // self-return with no tag is the file's, which no \`new\` built: \`*\`.
 #[allow(dead_code)]
@@ -2642,7 +2642,7 @@ fn bv_as_kind(v: &Value) -> String {
             match n.as_f64() { Some(f) if f.fract() == 0.0 => "Integer".to_string(), _ => "Float".to_string() }
         }
         Value::Array(_) => "List".to_string(),
-        Value::Object(m) => m.get("__type").and_then(|t| t.as_str()).unwrap_or("Object").to_string(),
+        Value::Object(m) => m.get("__type").and_then(|t| t.as_str()).unwrap_or("Tuple").to_string(),
     }
 }
 

@@ -315,7 +315,7 @@ const edgeCaseScript = `
   end#fire
 
   @fooStruct = () -->
-    s Object = square(10)
+    s Tuple = square(10)
     result: x Integer = s
     return :x
   end@fooStruct
@@ -359,7 +359,7 @@ describe('lineal function — silent (. stop)', () => {
 });
 
 describe('lineal function — edge cases', () => {
-  it('result assigned as whole Object, then destructured', async () => {
+  it('result assigned as whole Tuple, then destructured', async () => {
     await expectBehavior(edgeCaseScript,
       { input: { id: '1', op: 'fooStruct', from: 'caller' } },
       { output: { id: '1', 'ty': [{ x: 'Integer' }], re: [{ x: 100 }], to: 'caller' } },

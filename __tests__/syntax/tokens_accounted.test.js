@@ -89,8 +89,8 @@ describe('input the parser dropped is an error', () => {
     expect(() => compileSource('@f = (b Boolean) -> {\n  x = if b as Boolean { 1 } else { 2 }\n  return x\n}\n')).toThrow("An 'if' condition ends at a ')' closing a group that opens it, at a '{', or at the end of the line: 'if (cond) value'");
   });
 
-  it('a stray token in `Object(…)`', () => {
-    expect(() => compileSource('@f = {\n  s Object = Object(1, +, 2)\n  return 1\n}\n')).toThrow("Unexpected token in an Object: PLUS '+'");
+  it('a stray token in `Tuple(…)`', () => {
+    expect(() => compileSource('@f = {\n  s Tuple = Tuple(1, +, 2)\n  return 1\n}\n')).toThrow("Unexpected token in a Tuple: PLUS '+'");
   });
 
   it('`end#Name` that names another class', () => {

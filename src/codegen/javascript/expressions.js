@@ -132,7 +132,7 @@ function genOwnCallReply(ctx, expr) {
 
 // A call's one value. An own call whose reply is known to be one positional value
 // (\`replyShape\`, src/call_types.js) is read from its reply as it comes; any other is unpacked
-// from the Object its reply is.
+// from the Tuple its reply is.
 export function jsOne(ctx, expr, name) {
   if (isOwnCall(ctx, expr) && expr.replyShape?.pos === 1 && expr.replyShape.named.length === 0) return `(${genOwnCallReply(ctx, expr)})[0]`;
   return `BvObject.one(${genExpr(ctx, expr)}, ${JSON.stringify(name)})`;
@@ -453,7 +453,7 @@ export function restoreCaptures(ctx, name) {
 // The function a List function calls (_List.mapAsync, foldAsync, sortByAsync): it takes its
 // values (an element, or the accumulator and an element) and gives one. A reply known to be
 // one value (\`replyShape\`) is read as it comes; any other is unpacked. A closure takes an
-// Object of its args, so it's given one.
+// Tuple of its args, so it's given one.
 export function genLambdaAwareFnArg(ctx, fnExpr) {
   const send = (to, shape) => {
     const reply = `await this.#selfSend([a, ${to}], undefined, false)`;
@@ -693,8 +693,8 @@ export function genExpr(ctx, expr) {
     const value = isCall ? `BvObject.one(BvObject.pack(await ${inner}), 'as')` : inner;
     return `_bvAs(${value}, ${JSON.stringify(expr.desc)}, ${JSON.stringify(typeText(expr.typeNameEnc, ctx.depAliases))})`;
   }
-  // `Object.has(o, k)`: a field named k (Text), or a positional at index k (Integer).
-  // `Object.put` and `Object.get` (BvObject.put, BvObject.get).
+  // `Tuple.has(o, k)`: a field named k (Text), or a positional at index k (Integer).
+  // `Tuple.put` and `Tuple.get` (BvObject.put, BvObject.get).
   if (expr.type === 'ObjectMethodExpr') {
     const [o, k, v] = expr.args.map(a => genExpr(ctx, a));
     if (expr.method === 'put') return `BvObject.put(${o}, ${k}, ${v}, ${!!expr.keepsType})`;
@@ -895,7 +895,7 @@ export function genExpr(ctx, expr) {
   if (expr.type === 'ObjectLiteral') {
     return genExpr(ctx, { ...expr, type: 'ObjectConstructor' });
   }
-  // A reply's spreads and fields, as one Object (src/as_check.js, mergeSpreads).
+  // A reply's spreads and fields, as one Tuple (src/as_check.js, mergeSpreads).
   if (expr.type === 'ObjectMerge') return `BvObject.merge([${expr.parts.map(p => genExpr(ctx, p)).join(', ')}])`;
   if (expr.type === 'ObjectConstructor') {
     const positional = expr.args.filter(a => a.positional);
@@ -1451,7 +1451,7 @@ function isChainReceiver(ctx, obj) {
 }
 
 // A destructure's source, bound before it: an own call whose reply's shape is known, and holds
-// every name the pattern takes, as its reply's values (\`slots\`); anything else as its Object.
+// every name the pattern takes, as its reply's values (\`slots\`); anything else as its Tuple.
 export function genDestructureSource(ctx, s) {
   const shape = s.source.replyShape;
   const fits = shape && s.pattern.every(it => it.discard || (it.positional ? it.idx < shape.pos : shape.named.includes(it.key ?? it.name)))
@@ -1561,7 +1561,7 @@ export function genValue(ctx, expr, name = '_') {
 }
 
 // A value of type `t` as a reply carries it: a List as an array, a Decimal as a
-// number, a typed value in its wire shape, an Object as its arg list.
+// number, a typed value in its wire shape, a Tuple as its arg list.
 export function wireValue(ctx, expr, t) {
   if (leadsWithList(t)) return wireList(ctx, expr, t);
   if (t === 'Decimal') return `(${expr} instanceof BvDecimal ? ${expr}.toNumber() : ${expr})`;
@@ -1569,7 +1569,7 @@ export function wireValue(ctx, expr, t) {
   // form (positional list when all fields are required, named map when any
   // optional). The ty tag tells the receiver how to read.
   if (wireTypes(t, ctx.typeDecls).length > 0) return `_bv_to_wire(${expr})`;
-  if (t === 'Object') return `((v) => (v !== null && typeof v === 'object' && Array.isArray(v.positional) ? BvObject.splat(v) : v))(${expr})`;
+  if (t === 'Tuple') return `((v) => (v !== null && typeof v === 'object' && Array.isArray(v.positional) ? BvObject.splat(v) : v))(${expr})`;
   return expr;
 }
 
@@ -1601,14 +1601,14 @@ export function genDestructure(ctx, params, indent = '        ') {
   const hasDefaults = params.some(p => p.defaultValue);
   const hasIntParams = params.some(p => p.typeEnc === 'Integer' && !p.ref);
   const hasDecParams = params.some(p => p.typeEnc === 'Decimal' && !p.ref);
-  const hasObjParams = params.some(p => p.typeEnc === 'Object' && !p.ref);
+  const hasObjParams = params.some(p => p.typeEnc === 'Tuple' && !p.ref);
   // \`tag\`: the arg's tag on the message, where it has them (\`_types\`, a handler's).
   const wrapParam = (expr, p, tag) => {
     if (p.ref) return expr;
     if (p.typeEnc === 'Integer') return `_bvAs(${expr}, "Integer", "Integer")`;
     if (p.typeEnc === 'Decimal') return `BvDecimal.from(${expr})`;
-    // An Object comes as its entries, split by its tag (its shape).
-    if (p.typeEnc === 'Object') return `BvObject.byTy(${expr}, typeof _types === 'undefined' || !_types ? undefined : _types.${tag})`;
+    // A Tuple comes as its entries, split by its tag (its shape).
+    if (p.typeEnc === 'Tuple') return `BvObject.byTy(${expr}, typeof _types === 'undefined' || !_types ? undefined : _types.${tag})`;
     return expr;
   };
 
@@ -1700,8 +1700,8 @@ export function argWireVal(ctx, a) {
   const base = a.expr ? genExpr(ctx, a.expr) : (ctx.stateVarNames?.has(a.name) ? `this.#${stateKey(a.name)}` : ssaResolve(ctx, a.name));
   const t = argTypeOf(ctx, a);
   if (isListEnc(t) && wireTypes(listElementEnc(t), ctx.typeDecls).length > 0) return wireList(ctx, base, t);
-  // An Object as its entries (notes/object-model-2026-12-02.md).
-  if (t === 'Object') return wireValue(ctx, base, t);
+  // A Tuple as its entries (notes/object-model-2026-12-02.md).
+  if (t === 'Tuple') return wireValue(ctx, base, t);
   return wireTypes(t, ctx.typeDecls).length > 0 ? `_bv_to_wire(${base})` : base;
 }
 
@@ -1713,8 +1713,8 @@ function argTag(ctx, a) {
   const read = a.expr
     ? (a.expr.type === 'Identifier' ? genExpr(ctx, a.expr) : null)
     : (ctx.stateVarNames?.has(a.name) ? `this.#${stateKey(a.name)}` : a.name);
-  // An Object is tagged with its shape, its entries' tags, as a reply's is (BvObject.splatTy).
-  if (argTypeOf(ctx, a) === 'Object' && read) return `(BvObject.splatTy(BvObject.pack(${read})) ?? [])`;
+  // A Tuple is tagged with its shape, its entries' tags, as a reply's is (BvObject.splatTy).
+  if (argTypeOf(ctx, a) === 'Tuple' && read) return `(BvObject.splatTy(BvObject.pack(${read})) ?? [])`;
   return jsSlotTag(ctx, argTypeOf(ctx, a), read);
 }
 
@@ -1833,11 +1833,11 @@ export function jsSlotTag(ctx, t, read) {
   return read ? jsTyOf(ctx, t, read) : 'null';
 }
 
-// What a function body returns: a packed Object, marked when it's a self-return
+// What a function body returns: a packed Tuple, marked when it's a self-return
 // so the handler can tag the reply on that path.
 export function genPackedReturn(ctx, fields, typeEnv, forwardFields) {
   if (fields[0]?.selfReturn) return '{ positional: [], named: {}, positional_types: null, named_types: null, selfReturn: true }';
-  // Its shape is known: a lone spread is that Object; else its last value is the named ones
+  // Its shape is known: a lone spread is that Tuple; else its last value is the named ones
   // exactly when a field is named.
   const spread = fields.length === 1 && fields[0].spread;
   const named = fields.some(f => !f.positional && !f.spread);
@@ -1872,7 +1872,7 @@ export function genReBody(ctx, fields, typeEnv) {
       return isType(t) ? `_bv_to_wire(${one})` : one;
     }
     if (isList(t)) return wireList(ctx, raw, t);
-    if (t === 'Object') return `BvObject.splat(BvObject.pack(${raw}))`;
+    if (t === 'Tuple') return `BvObject.splat(BvObject.pack(${raw}))`;
     if (t === 'Decimal') {
       const base = f.expr && CALL_LIKE.has(f.expr.type) ? jsOne(ctx, f.expr, name ?? 'value') : raw;
       return `(${base} instanceof BvDecimal ? ${base}.toNumber() : ${base})`;

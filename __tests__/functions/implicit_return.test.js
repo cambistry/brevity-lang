@@ -121,13 +121,13 @@ const lambdas = `
     end#inner
 
     @spreadNoParens = () -->
-      fn = () -> { args Object = inner(3, 4); ...args }
+      fn = () -> { args Tuple = inner(3, 4); ...args }
       :x, :y = fn()
       return :x, :y
     end@spreadNoParens
 
     @spreadParens = () -->
-      fn = () -> { args Object = inner(3, 4); (...args) }
+      fn = () -> { args Tuple = inner(3, 4); (...args) }
       :x, :y = fn()
       return :x, :y
     end@spreadParens
@@ -402,7 +402,7 @@ describe('implicit return — public handler lineal body', () => {
 
 
 describe('implicit return — spread', () => {
-  it('...args — spreading an Object', async () => {
+  it('...args — spreading a Tuple', async () => {
     await expectBehavior(lambdas,
       { input: { id: '1', op: 'spreadNoParens', from: 'c' } },
       { output: { id: '1', re: [{ x: 3, y: 4 }], to: 'c' } },

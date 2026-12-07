@@ -6,8 +6,8 @@ import { markSendOperands, isSendOperand } from './codegen/send_operands.js';
 
 // The shape of a call's reply, where its function, the actor's own, has one
 // (notes/object-model-2026-12-02.md): \`replyShape\` on the call, its positional count and its
-// named fields, so a target reads its values from the reply as it comes, with no Object built
-// for it. A function that can return self, or spreads an Object of no known shape, has none.
+// named fields, so a target reads its values from the reply as it comes, with no Tuple built
+// for it. A function that can return self, or spreads a Tuple of no known shape, has none.
 export function markReplyShapes(ast) {
   for (const actor of ast.actors || []) {
     const shapes = new Map();
@@ -245,10 +245,10 @@ export function markCallResultTypes(ast) {
 // param, a typed bind, a cell), when the field is required: kept on the read
 // (`fieldTypeEnc`) for inference (src/type_infer.js), so a reply of it is tagged.
 //
-// `Object.get(o, "n")` and `Object.put(o, "n", v)`, by a name written in the source, are typed by
+// `Tuple.get(o, "n")` and `Tuple.put(o, "n", v)`, by a name written in the source, are typed by
 // the receiver's shape, a declared type or an anonymous one (notes/object-model-2026-12-02.md):
 // `get`, the field's type; `put`, the same type when it holds the name (\`keepsType\`, for the
-// targets), else the shape plus the name. A computed name leaves them `Anything` and `Object`.
+// targets), else the shape plus the name. A computed name leaves them `Anything` and `Tuple`.
 export function markFieldTypes(ast) {
   const table = new Map([...buildTypeTable(ast).values()].map(e => [e.key, e]));
   // An anonymous shape's named entries, its trailing object.
@@ -357,7 +357,7 @@ export function markFieldTypes(ast) {
 }
 
 // A reply that forwards a call's reply whole (`return b.one()`, bound by src/as_check.js to
-// a local Object): the types it forwards, as the sender knows them
+// a local Tuple): the types it forwards, as the sender knows them
 // (notes/untyped-messages-are-suspect-2026-11-27.md): the shape of the function called, on
 // a class of this file or in a service's document, when it has one return of known types.
 // Kept on the reply as `forwardFields`, typed fields each target tags as it tags its own.
@@ -459,7 +459,7 @@ export function markForwardedReplies(ast, remotesParsed = {}) {
       if ((n.type === 'Assign' || n.type === 'TypedAssign' || n.type === 'StateAssign') && typeof n.name === 'string') {
         const k = classOfType(n.typeNameEnc) ?? classOfConstruction(n.value);
         if (k) env.set(n.name, k);
-        if (n.type === 'TypedAssign' && n.typeNameEnc === 'Object') objects.set(n.name, n.value);
+        if (n.type === 'TypedAssign' && n.typeNameEnc === 'Tuple') objects.set(n.name, n.value);
       }
       for (const v of Object.values(n)) if (v && typeof v === 'object') scan(v);
     };

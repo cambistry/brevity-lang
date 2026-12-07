@@ -27,10 +27,10 @@ import { BUILTIN_TYPE_NAMES } from './ast.js';
 // The builtin namespaces and the methods each answers when called on the name
 // itself: `Text.upper(t)`, `Math.sqrt(x)`, `Integer.to_text(n)`.
 const NAMESPACE_METHODS = {
-  Text: TEXT_METHODS, Blob: BLOB_METHODS, GraphemeText: GRAPHEME_TEXT_METHODS, List: LIST_METHODS, Object: OBJECT_METHODS,
+  Text: TEXT_METHODS, Blob: BLOB_METHODS, GraphemeText: GRAPHEME_TEXT_METHODS, List: LIST_METHODS, Tuple: OBJECT_METHODS,
   Math: MATH_METHODS, Integer: MATH_METHODS, Float: MATH_METHODS, Decimal: MATH_METHODS,
 };
-const INTRINSICS = [CLASS_SELF, '__tick__', 'Boolean', 'Object'];
+const INTRINSICS = [CLASS_SELF, '__tick__', 'Boolean', 'Tuple'];
 
 class Scope {
   constructor(parent) {

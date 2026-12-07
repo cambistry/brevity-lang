@@ -1,22 +1,22 @@
 import { expectBehavior, compileSource, inNameOrder } from '../helpers.js';
 
-// An Object's names are unique, and every target sends them sorted by name, whatever order
+// A Tuple's names are unique, and every target sends them sorted by name, whatever order
 // they were written in (notes/object-model-2026-12-02.md).
 
-describe('an Object\'s names, sorted on the wire', () => {
+describe('a Tuple\'s names, sorted on the wire', () => {
   const script = `
     @built = {
-      o Object = (zed: 1, alpha: 2, mid: 3)
+      o Tuple = (zed: 1, alpha: 2, mid: 3)
       return o
     }
     @replied = { return zed: 1, alpha: 2, mid: 3 }
     @nested = {
-      inner Object = (b: 1, a: 2)
+      inner Tuple = (b: 1, a: 2)
       return z: inner, y: "y"
     }
   `;
 
-  it('an Object built in reverse order', async () => {
+  it('a Tuple built in reverse order', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'built', from: 'c' } },
       { output: inNameOrder({ id: '1', re: [{ alpha: 2, mid: 3, zed: 1 }], to: 'c', ty: [{ alpha: 'Integer', mid: 'Integer', zed: 'Integer' }] }) },
@@ -30,33 +30,33 @@ describe('an Object\'s names, sorted on the wire', () => {
     );
   });
 
-  it('an Object in a field', async () => {
+  it('a Tuple in a field', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'nested', from: 'c' } },
-      { output: inNameOrder({ id: '1', re: [{ y: 'y', z: { a: 2, b: 1 } }], to: 'c', ty: [{ y: 'Text', z: 'Object' }] }) },
+      { output: inNameOrder({ id: '1', re: [{ y: 'y', z: { a: 2, b: 1 } }], to: 'c', ty: [{ y: 'Text', z: 'Tuple' }] }) },
     );
   });
 });
 
-// A reply that spreads an Object beside other fields replies them all; a name two of them give
+// A reply that spreads a Tuple beside other fields replies them all; a name two of them give
 // is an error when it runs.
 describe('a reply\'s spreads and the fields beside them', () => {
   const script = `
     @plus = {
-      a Object = (x: 1, y: 2)
+      a Tuple = (x: 1, y: 2)
       return ...a, z: 3
     }
     @two = {
-      a Object = (x: 1)
-      b Object = (y: 2)
+      a Tuple = (x: 1)
+      b Tuple = (y: 2)
       return ...a, ...b
     }
     @clash = {
-      a Object = (x: 1, z: 9)
+      a Tuple = (x: 1, z: 9)
       return ...a, z: 3
     }
     both = () -> {
-      a Object = (m: 2)
+      a Tuple = (m: 2)
       return ...a, n: 1
     }
   `;
@@ -90,26 +90,26 @@ describe('a reply\'s spreads and the fields beside them', () => {
   });
 });
 
-// An Object is unpacked by the shape the compiler knows or by the message's `ty`, never by
-// looking at the value: an Object last among positional values is one of them.
-describe('an Object, a positional value', () => {
+// A Tuple is unpacked by the shape the compiler knows or by the message's `ty`, never by
+// looking at the value: a Tuple last among positional values is one of them.
+describe('a Tuple, a positional value', () => {
   const script = `
-    @last = (n Integer, o Object) -> {
+    @last = (n Integer, o Tuple) -> {
       return o
     }
-    both = (a Object) -> {
+    both = (a Tuple) -> {
       return ...a, n: 1
     }
     @viaFn = {
-      given Object = (m: 2)
-      o Object = both(given)
+      given Tuple = (m: 2)
+      o Tuple = both(given)
       return o
     }
   `;
 
   it('last among an op\'s args', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[1, { a: 2 }], 'last'], ty: [['Integer', 'Object']], from: 'c' } },
+      { input: { id: '1', op: [[1, { a: 2 }], 'last'], ty: [['Integer', 'Tuple']], from: 'c' } },
       { output: { id: '1', re: [{ a: 2 }], to: 'c', ty: [{ a: 'Integer' }] } },
     );
   });
@@ -122,14 +122,14 @@ describe('an Object, a positional value', () => {
   });
 });
 
-describe('an Object\'s names, unique', () => {
-  it('an Object naming a field twice', () => {
+describe('a Tuple\'s names, unique', () => {
+  it('a Tuple naming a field twice', () => {
     expect(() => compileSource(`
       @f = {
-        o Object = (a: 1, a: 2)
+        o Tuple = (a: 1, a: 2)
         return o
       }
-    `)).toThrow("'a' is named twice in an Object");
+    `)).toThrow("'a' is named twice in a Tuple");
   });
 
   it('a reply naming a field twice', () => {

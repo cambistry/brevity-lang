@@ -8,7 +8,7 @@ import { members, isUnion, isList } from '../type_enc.js';
 
 const mentionsAnything = (t) => t === 'Anything' || (Array.isArray(t) ? t.some(mentionsAnything)
   : t && typeof t === 'object' ? Object.values(t).some(mentionsAnything) : false);
-const ENC_KINDS = new Set(['Integer', 'Float', 'Decimal', 'Text', 'Boolean', 'Object']);
+const ENC_KINDS = new Set(['Integer', 'Float', 'Decimal', 'Text', 'Boolean', 'Tuple']);
 
 // True when the declared type can't be the tag: a union, or `Anything` anywhere in it.
 export function isDynamicTy(t) {

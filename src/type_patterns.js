@@ -6,7 +6,7 @@
 //   f = (Point(x, y)) -> …       the same, the param unnamed
 //   Point(x, y) = q              `p Point = q` (a wrong type is the bind's error), then `x, y = ...p`
 //
-// A declared type's value opens by spread, its stored fields; an Object destructures as it is; an
+// A declared type's value opens by spread, its stored fields; a Tuple destructures as it is; an
 // actor opens by its named keys (lowerActorKeys).
 import * as AST from './ast.js';
 

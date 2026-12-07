@@ -1,12 +1,12 @@
 import { expectBehavior } from '../helpers.js';
 
-// An Object held in a cell, or given as a param, is taken apart as a local Object is: its
+// A Tuple held in a cell, or given as a param, is taken apart as a local Tuple is: its
 // positional values by place, its named ones by name.
 
 const script = `
   f = (k Integer) -> { return k, n: k + 1 }
-  held Object = f(1)
-  g = (o Object) -> {
+  held Tuple = f(1)
+  g = (o Tuple) -> {
     a Integer, n: Integer = o
     return a + n
   }
@@ -15,7 +15,7 @@ const script = `
     return a + n
   }
   @viaParam = {
-    m Object = f(10)
+    m Tuple = f(10)
     v Integer = g(m)
     return v
   }
@@ -25,23 +25,23 @@ const script = `
   }
   named = () -> { return n: 6 }
   nest = () -> {
-    i Object = named()
+    i Tuple = named()
     return 1, i
   }
   two = () -> { return 1, 2 }
   @nested = {
-    o Object = nest()
+    o Tuple = nest()
     v Integer = g(o)
     return v
   }
   @unnamed = {
-    o Object = two()
+    o Tuple = two()
     v Integer = g(o)
     return v
   }
 `;
 
-describe('an Object cell or param, destructured', () => {
+describe('a Tuple cell or param, destructured', () => {
   it('a cell', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'direct', from: 'c' } },
@@ -63,14 +63,14 @@ describe('an Object cell or param, destructured', () => {
     );
   });
 
-  it('a nested Object is a positional value, not the named part', async () => {
+  it('a nested Tuple is a positional value, not the named part', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'nested', from: 'c' } },
       { output: { id: '1', ex: { nested: 'error' }, to: 'c' } },
     );
   });
 
-  it('an Object with no named part has no field to destructure', async () => {
+  it('a Tuple with no named part has no field to destructure', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'unnamed', from: 'c' } },
       { output: { id: '1', ex: { unnamed: 'error' }, to: 'c' } },

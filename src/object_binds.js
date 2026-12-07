@@ -1,27 +1,27 @@
-// An Object is destructured with every positional slot accounted for; named slots may be left
+// A Tuple is destructured with every positional slot accounted for; named slots may be left
 // (notes/a-type-value-destructures-only-by-spread-2026-12-05.md):
-//   x = Object(1), x = (1)     the sole read: the Object's one positional value
-//   x = Object(1, k: 2)        the same: named values may be left
+//   x = Tuple(1), x = (1)     the sole read: the Tuple's one positional value
+//   x = Tuple(1, k: 2)        the same: named values may be left
 //   x = (a: 1)                 Arity mismatch: no positional value to take
-// `(…)` and a bare `1, 2` are `Object(…)`; `x Object = …` binds the Object itself.
-//   x = Object(1, 2)           Arity mismatch
+// `(…)` and a bare `1, 2` are `Tuple(…)`; `x Tuple = …` binds the Tuple itself.
+//   x = Tuple(1, 2)           Arity mismatch
 //   x, y = 1, 2, 3             Arity mismatch; `x, y, _ = …` or `x, y, ... = …` account for it
-// Here only where the Object is written out; a value whose shape isn't known here is checked
+// Here only where the Tuple is written out; a value whose shape isn't known here is checked
 // where it runs (the sole read, `bv_sole`; the positional slots, `bv_pos_at`).
 const shownPattern = (pattern) => pattern.map(i => (i.spread ? '...' : i.discard ? '_' : i.named ? `:${i.name}` : i.key !== undefined ? `${i.key}: ${i.name}` : i.name)).join(', ');
 
 const LITERALS = { IntLiteral: 'Integer', StringLiteral: 'Text', BoolLiteral: 'Boolean', DecimalLiteral: 'Decimal' };
 const literalType = (e) => LITERALS[e?.type];
 
-// The Object as written, where its args are names and literals; else `…`.
+// The Tuple as written, where its args are names and literals; else `…`.
 const shownExpr = (e) => (e?.type === 'Identifier' ? e.name : e?.type === 'StringLiteral' ? JSON.stringify(e.value)
   : ['IntLiteral', 'DecimalLiteral', 'BoolLiteral'].includes(e?.type) ? String(e.value) : null);
 const shownObject = (args) => {
   const parts = args.map(a => { const v = shownExpr(a.expr); return v === null ? null : a.positional ? v : `${a.key ?? a.name}: ${v}`; });
-  return parts.includes(null) ? '…' : `Object(${parts.join(', ')})`;
+  return parts.includes(null) ? '…' : `Tuple(${parts.join(', ')})`;
 };
 
-// An Object written out: `Object(…)`, or in parens.
+// A Tuple written out: `Tuple(…)`, or in parens.
 const OBJECTS = new Set(['ObjectConstructor', 'ObjectLiteral']);
 
 export function lowerObjectBinds(ast) {
@@ -44,7 +44,7 @@ export function lowerObjectBinds(ast) {
     }
     const source = shownObject(args);
     const written = s.bindsObject ? `${s.pattern[0].name} = ${source}` : s.pattern.length === 1 ? `(${shownPattern(s.pattern)}) = ${source}` : `${shownPattern(s.pattern)} = ${source}`;
-    throw new Error(`Arity mismatch: '${written}' takes ${rest ? 'at least ' : ''}${slots} positional value${slots === 1 ? '' : 's'}, and the Object holds ${held}`);
+    throw new Error(`Arity mismatch: '${written}' takes ${rest ? 'at least ' : ''}${slots} positional value${slots === 1 ? '' : 's'}, and the Tuple holds ${held}`);
   };
   const walk = (n) => {
     if (!n || typeof n !== 'object' || seen.has(n)) return;

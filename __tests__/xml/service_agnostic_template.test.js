@@ -5,7 +5,7 @@ import { compileActor, expectActorBehavior } from '../helpers.js';
 //
 // An XML element `<tag …>…</tag>` is a LANGUAGE form, not a DOM form. It lowers
 // to a single CAM message: the generic `#new` construction op, a structured
-// Object payload `{children: [...], ...attrs}`, sent to the element factory
+// Tuple payload `{children: [...], ...attrs}`, sent to the element factory
 // address of *whatever service the tag was imported from*. There is no DOM, no
 // browser, and — crucially — no hard-coded `HTML` anywhere in the language: the
 // host service name comes from the author's DI import.

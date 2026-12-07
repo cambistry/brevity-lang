@@ -632,14 +632,14 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
         }
         lines.push(`${I}${varName} = ${erlString(actorName.toLowerCase())},`);
       } else if (s.type === 'TypedAssign' && s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && ctx.actorFnNames.has(s.value.callee.name)) {
-        if (s.typeNameEnc === 'Object') {
+        if (s.typeNameEnc === 'Tuple') {
           lines.push(`${I}${varName} = ${genActorFnCallExpr(ctx, s.value, typeEnv, stmtCtx)},`);
         } else {
           lines.push(`${I}${varName} = ${erlOneCall(ctx, s.value, typeEnv, stmtCtx, s.name)},`);
         }
       } else if (s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && ctx.actorFnNames.has(s.value.callee.name)) {
         lines.push(`${I}${varName} = ${erlOneCall(ctx, s.value, typeEnv, stmtCtx, s.name)},`);
-      } else if (s.type === 'TypedAssign' && s.typeNameEnc === 'Object' && s.value?.type === 'ObjectConstructor') {
+      } else if (s.type === 'TypedAssign' && s.typeNameEnc === 'Tuple' && s.value?.type === 'ObjectConstructor') {
         lines.push(`${I}${varName} = ${genExpr(ctx, s.value, typeEnv, stmtCtx)},`);
       } else if (s.type === 'TypedAssign' && s.value?.type === 'ObjectConstructor') {
         lines.push(`${I}${varName} = bv_object_one(${genExpr(ctx, s.value, typeEnv, stmtCtx)}, ${erlString(s.name)}),`);
@@ -683,17 +683,17 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
         (s.value.object.type === 'Identifier' && stmtCtx.childActorRefs?.has(s.value.object.name))
       )) {
         const reply = genChildDotCallAwait(ctx, s.value, typeEnv, stmtCtx);
-        lines.push(`${I}${varName} = ${s.type === 'TypedAssign' && s.typeNameEnc === 'Object' ? reply : `bv_object_one(${reply}, ${erlString(s.name)})`},`);
+        lines.push(`${I}${varName} = ${s.type === 'TypedAssign' && s.typeNameEnc === 'Tuple' ? reply : `bv_object_one(${reply}, ${erlString(s.name)})`},`);
       } else if (s.value?.type === 'DotAccessExpr' && s.value.object?.type === 'Identifier'
           && (stmtCtx.childActorRefs?.has(s.value.object.name) || stmtCtx.selfSpawnedRefs?.has(s.value.object.name))) {
         // Bare field read on a child actor: v = c.val — same shape as no-args DotCallExpr
         lines.push(`${I}${varName} = bv_object_one(${genExpr(ctx, s.value, typeEnv, stmtCtx)}, ${erlString(s.name)}),`);
       } else if (s.value?.type === 'DotCallExpr' && (s.value.object.type === 'Identifier' || s.value.object.type === 'RefRead')
           && stmtCtx.selfSpawnedRefs?.has(s.value.object.name)) {
-        // Self-spawned PID: the dispatch awaits and packs the reply. An Object bind keeps it whole;
+        // Self-spawned PID: the dispatch awaits and packs the reply. A Tuple bind keeps it whole;
         // any other binds its sole positional.
         const reply = genExpr(ctx, s.value, typeEnv, stmtCtx);
-        lines.push(`${I}${varName} = ${s.type === 'TypedAssign' && s.typeNameEnc === 'Object' ? reply : `bv_object_one(${reply}, ${erlString(s.name)})`},`);
+        lines.push(`${I}${varName} = ${s.type === 'TypedAssign' && s.typeNameEnc === 'Tuple' ? reply : `bv_object_one(${reply}, ${erlString(s.name)})`},`);
       } else if (s.value?.type === 'DotCallExpr') {
         // Use genDotCallAwait for remote calls that return values
         const dotObj = s.value.object;
@@ -701,7 +701,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
         const needsAwait = isOpreAddressed(s.value)
           || (dotObjName && (ctx.remoteInstanceVars.has(dotObjName) || ctx.localInstanceVars?.has(dotObjName)))
           || refFieldInvocationErl(ctx, dotObj, s.value.method, typeEnv)?.discipline === 'callback';
-        if (needsAwait && s.type === 'TypedAssign' && s.typeNameEnc === 'Object') {
+        if (needsAwait && s.type === 'TypedAssign' && s.typeNameEnc === 'Tuple') {
           lines.push(`${I}${varName} = ${genDotCallAwait(ctx, s.value, typeEnv, stmtCtx)},`);
         } else if (needsAwait) {
           lines.push(`${I}${varName} = bv_object_one(${genDotCallAwait(ctx, s.value, typeEnv, stmtCtx)}, ${erlString(s.name)}),`);
@@ -1447,9 +1447,9 @@ function genParamDestructure(params, indent, { ctx = null, afterBind = null, mes
   // names one we published: its process.
   // So may a param with no type.
   const builtByClass = (p) => !hasType(p) || (ctx?.program?.actors || []).some(a => a.name === classNameOf(p.typeEnc) && !a.singletonOf && !a.membersOf);
-  // An Object comes as its entries, split by its tag on the message (\`at\`: where its tag is).
+  // A Tuple comes as its entries, split by its tag on the message (\`at\`: where its tag is).
   const wrapParam = (expr, p, at) => p.typeEnc === 'Decimal' ? `bv_dec_from_number(${expr})`
-    : p.typeEnc === 'Object' && !p.ref ? `bv_object_param_(${expr}, ${message ?? 'null'}, ${at})`
+    : p.typeEnc === 'Tuple' && !p.ref ? `bv_object_param_(${expr}, ${message ?? 'null'}, ${at})`
     : builtByClass(p) ? `bv_held_pid_(${expr})` : expr;
   const typeEnv = new Map(params.map(p => [p.name, p.typeEnc]));
   // An expression default runs only when the arg is missing.
@@ -1538,7 +1538,7 @@ function genReplyFieldVal(ctx, f, typeEnv, sCtx) {
     ?? (f.name ? typeEnv?.get(f.name) : undefined)
     ?? (f.expr ? inferType(f.expr, typeEnv) : undefined);
   const wireWrap = (raw) => {
-    if (slotType === 'Object') return `bv_object_wire(${raw})`;
+    if (slotType === 'Tuple') return `bv_object_wire(${raw})`;
     return erlTypeWireWrap(ctx, raw, slotType) || raw;
   };
   // A returned local cell carries a read of the cell: its name isn't a variable.
@@ -1555,7 +1555,7 @@ function genReplyFieldVal(ctx, f, typeEnv, sCtx) {
     ctx.bindName = f.key ?? null;
     try {
       const raw = genExpr(ctx, f.expr, typeEnv, sCtx);
-      // Wrap self_send calls in bv_object_one to unwrap Object to scalar; a type's value then goes
+      // Wrap self_send calls in bv_object_one to unwrap Tuple to scalar; a type's value then goes
       // in its wire form, as any other's.
       if (raw.includes('self_send(')) return wireWrap(erlOneOf(ctx, raw));
       return wireWrap(raw);
@@ -1566,7 +1566,7 @@ function genReplyFieldVal(ctx, f, typeEnv, sCtx) {
 
 function genReplyNamedMap(ctx, named, typeEnv, sCtx) {
   const wireWrap = (raw, slotType) => {
-    if (slotType === 'Object') return `bv_object_wire(${raw})`;
+    if (slotType === 'Tuple') return `bv_object_wire(${raw})`;
     return erlTypeWireWrap(ctx, raw, slotType) || raw;
   };
   const entries = named.map(f => {

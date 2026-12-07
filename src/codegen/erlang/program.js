@@ -188,7 +188,7 @@ function buildErlCaseChain(ctx, guards, typeEnv, sCtx, I, makeRet, makeFinalRet,
   return buildLevel(guards, 0, I, makeFinalRet, { ...replyCtx, typeEnv });
 }
 
-// A call to a local function replies with a whole Object, and a return field holds one value.
+// A call to a local function replies with a whole Tuple, and a return field holds one value.
 // \`name\`: the field's, named as a short or long reply fails.
 function genReturnValue(ctx, expr, typeEnv, replyCtx, name = null) {
   const savedBindName = ctx.bindName;
@@ -283,7 +283,7 @@ function genFn(ctx, fn) {
   const childActorRefs = new Map();
   const sCtx = { restVars, refVars, childActorRefs, selfSpawnedRefs: fileChildRefs(ctx), ssaEnv: buildSSAEnv(body) };
 
-  // Destructure from Object arg
+  // Destructure from Tuple arg
   const paramLines = [];
   const posAt = new Map();
   let posCount = 0;
@@ -325,7 +325,7 @@ function genFn(ctx, fn) {
   const localLines = genLocals(ctx, body, typeEnv, sCtx, I);
   ctx.whileEarlyThrow = savedWhileEarlyThrow;
 
-  // Reply as Object
+  // Reply as Tuple
   const paramNames = new Set(params.map(p => p.name));
   let retExpr;
 
@@ -933,7 +933,7 @@ function genPublicFnInner(ctx, fn, { skipTypeCheck = false, hasOverloads = false
 
     replyBlock = `${I}${buildErlCaseChain(ctx, erlGuards, typeEnv, sCtx, I, makeRet, makeFinalRet, body[body.length - 1])}`;
   } else if (reply) {
-    // A spread of the handler's own args (\`...args\`) is tagged as they came; any other Object
+    // A spread of the handler's own args (\`...args\`) is tagged as they came; any other Tuple
     // spread (a local's), by its values.
     const spread = reply.fields.find(f => f.spread);
     const isSpread = spread && !spread.localObject && (params || []).some(p => p?.name === spread.name && p.rest);
@@ -1467,7 +1467,7 @@ function genLambdaHandlerInner(ctx, lName, lVarName, fnNode, captures) {
   const replyFields = replyFieldsOf(fnNode, new Map(ctx.stateVarTypeEnv || []));
   const replyTag = (replyFields && !lVarName?.endsWith('!') && genTyBody(ctx, replyFields, new Map(), {})) || 'null';
 
-  // Destructure params from Object
+  // Destructure params from Tuple
   if (params.length > 0) {
     const paramDestructLines = genParamDestructure(params, I, { ctx });
     lines.push(...paramDestructLines);
@@ -1913,7 +1913,7 @@ ${putLines},
     ...allStateNames.map(n => {
       const raw = `get(${erlStateKey(ctx, n)})`;
       const t = stateTypeMap.get(n);
-      return `        ${erlOp(n)} -> ${t === 'Object' ? `bv_object_wire(${raw})` : (erlTypeWireWrap(ctx, raw, t) || raw)}`;
+      return `        ${erlOp(n)} -> ${t === 'Tuple' ? `bv_object_wire(${raw})` : (erlTypeWireWrap(ctx, raw, t) || raw)}`;
     }),
     ...fnsSeen.map(f => `        ${erlString(fnKey(f))} -> ${erlString(fnAddress(f))}`),
   ].join(';\n');
@@ -2334,7 +2334,7 @@ read_loop() ->
 
   const helperSection = helperFns.length > 0 ? '\n' + helperFns.map(f => f + '.').join('\n\n') + '\n' : '';
 
-  // self_send helper — routes through dispatch, returns Object
+  // self_send helper — routes through dispatch, returns Tuple
   const needsSelfSend = privateFns.length > 0 || ctx.lambdaHandlers.length > 0 || ctx.publicFnNames.size > 0;
   const selfSendFn = needsSelfSend ? `
 %% A function value is its address, #<:g:@0>: sent to here, it's the arm that answers it.

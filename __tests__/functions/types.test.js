@@ -26,7 +26,7 @@ describe('Function types', () => {
     end@mixedArgs
 
     @structureField = () -->
-      s Object = Object(fn: (x Integer) -> { x * 2 })
+      s Tuple = Tuple(fn: (x Integer) -> { x * 2 })
       :fn = s
       result Integer = fn(10)
       return result

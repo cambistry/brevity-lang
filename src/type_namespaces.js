@@ -520,7 +520,7 @@ export function lowerTypeNamespaces(program) {
       // `x[k]`: the receiver's `[]`. A List's is its element at an Integer index from 0,
       // `null` out of range; a declared type's is its `[k K] = …`
       // (notes/bracket-access-2026-11-30.md). A literal key on anything else reads an
-      // Object's part.
+      // Tuple's part.
       // The names that hold an actor this body or its actor made (\`c = C()\`): their
       // entries are \`c[k]\`, read and written by the actor's \`@[k Text]\` and \`set @[…]\`.
       const actorVars = new Map();

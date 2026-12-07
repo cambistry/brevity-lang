@@ -306,7 +306,7 @@ bv_as_kind(V) when is_binary(V) -> <<"Text">>;
 bv_as_kind({bv_decimal, _, _}) -> <<"Decimal">>;
 bv_as_kind(V) when is_list(V) -> <<"List">>;
 bv_as_kind(#{<<"__type">> := T}) -> T;
-bv_as_kind(_) -> <<"Object">>.
+bv_as_kind(_) -> <<"Tuple">>.
 bv_as_try(V, <<"Integer">>) when is_integer(V) -> {ok, V};
 bv_as_try(V, <<"Integer">>) when is_float(V) -> case V == trunc(V) of true -> {ok, trunc(V)}; false -> no end;
 bv_as_try({bv_decimal, C, S}, <<"Integer">>) ->
@@ -805,7 +805,7 @@ json_escape(<<C/utf8, R/binary>>, Acc) when C > 127 ->
     json_escape(R, [unicode:characters_to_binary([C])|Acc]);
 json_escape(<<C, R/binary>>, Acc) -> json_escape(R, [C|Acc]).
 
-%% ── Object helpers ───────────────────────────────────────────────────────
+%% ── Tuple helpers ───────────────────────────────────────────────────────
 bv_object_pack({Pos_, Named_}) when is_list(Pos_), is_map(Named_) -> {Pos_, Named_};
 bv_object_pack(null) -> {[], #{}};
 bv_object_pack(P) when is_pid(P) -> {[P], #{}};
@@ -814,7 +814,7 @@ bv_object_pack(L) when is_list(L) -> {L, #{}};
 bv_object_pack(M) when is_map(M) -> {[], M};
 bv_object_pack(_) -> {[], #{}}.
 
-%% A reply's values as one Object, split by the tags it came with (notes/object-model-2026-12-02.md):
+%% A reply's values as one Tuple, split by the tags it came with (notes/object-model-2026-12-02.md):
 %% its last tag a map, its last value is its named part. A reply that kept none is packed.
 bv_object_reply_(R) ->
     case erase(bv_reply_ty_) of
@@ -857,7 +857,7 @@ bv_object_shaped([_ | _] = Payload, true) ->
     end;
 bv_object_shaped(Payload, _) -> bv_object_pack(Payload).
 
-%% Objects as one: their positionals in order, their named fields together. A name two of
+%% Tuples as one: their positionals in order, their named fields together. A name two of
 %% them give is an error.
 bv_object_merge(Parts) ->
     lists:foldl(fun(Part, {AccPos, AccNamed}) ->
@@ -869,17 +869,17 @@ bv_object_merge(Parts) ->
     end, {[], #{}}, Parts).
 
 %% A field read on a value nothing types (a reply, say), as JS reads one: a
-%% field of a map or of an Object's named slot, and null for anything else.
+%% field of a map or of a Tuple's named slot, and null for anything else.
 bv_dot_(K, M) when is_map(M) -> maps:get(K, M, null);
 bv_dot_(K, {Pos_, Named_}) when is_list(Pos_), is_map(Named_) -> maps:get(K, Named_, null);
 bv_dot_(_, _) -> null.
 
-%% \`Object.has(O, K)\`: a field named K (Text), or a positional at index K (Integer), whatever
+%% \`Tuple.has(O, K)\`: a field named K (Text), or a positional at index K (Integer), whatever
 %% it holds, null included.
 bv_object_has_(O, K) when is_binary(K) -> {_, N} = bv_object_pack(O), maps:is_key(K, N);
 bv_object_has_(O, K) when is_integer(K) -> {P, _} = bv_object_pack(O), K >= 0 andalso K < length(P).
 
-%% An Object's positionals and named fields; a declared type's value is a map tagged with its
+%% A Tuple's positionals and named fields; a declared type's value is a map tagged with its
 %% type, its positionals under their indexes.
 bv_object_fields_(O) when is_map(O), is_map_key(<<"__type">>, O) ->
     Ps = lists:sort([{binary_to_integer(K), V} || {K, V} <- maps:to_list(O), bv_index_key_(K)]),
@@ -887,10 +887,10 @@ bv_object_fields_(O) when is_map(O), is_map_key(<<"__type">>, O) ->
 bv_object_fields_(O) -> bv_object_pack(O).
 bv_index_key_(K) -> K =/= <<>> andalso lists:all(fun(C) -> C >= $0 andalso C =< $9 end, binary_to_list(K)).
 
-%% \`Object.get(O, K)\`: the field named K, null if absent.
+%% \`Tuple.get(O, K)\`: the field named K, null if absent.
 bv_object_get_(O, K) -> {_, N} = bv_object_fields_(O), maps:get(K, N, null).
 
-%% \`Object.put(O, K, V)\`: a new Object, the field K holding V. Keep: O is of a declared type
+%% \`Tuple.put(O, K, V)\`: a new Tuple, the field K holding V. Keep: O is of a declared type
 %% that holds K, and the result stays one.
 bv_object_put_(O, K, V, true) -> O#{K => V};
 bv_object_put_(O, K, V, false) -> {P, N} = bv_object_fields_(O), {P, N#{K => V}}.
@@ -1314,11 +1314,11 @@ bv_drain_notify_() ->
     after 0 -> ok
     end.
 
-%% An Object nested as one value of a reply: its wire form, if it is still the
+%% A Tuple nested as one value of a reply: its wire form, if it is still the
 %% packed {Pos, Named} pair.
 bv_object_wire({Pos, Named}) when is_list(Pos), is_map(Named) -> structure_splat({Pos, Named});
 bv_object_wire(V) -> V.
-%% An Object param from a message: its entries split by its tag there (At: its index, or its
+%% A Tuple param from a message: its entries split by its tag there (At: its index, or its
 %% name), as an arg list is (bv_object_tagged).
 bv_object_param_({Pos, Named} = O, _, _) when is_list(Pos), is_map(Named) -> O;
 bv_object_param_(V, Message, At) when is_list(V), is_map(Message) ->
@@ -1335,7 +1335,7 @@ bv_arg_tag_(T, K) when is_list(T), T =/= [], is_binary(K) ->
 bv_arg_tag_(T, I) when is_list(T), is_integer(I), I < length(T) ->
     case lists:nth(I + 1, T) of M when is_map(M), I + 1 =:= length(T) -> null; X -> X end;
 bv_arg_tag_(_, _) -> null.
-%% An Object's tags, its shape: each value's own, the named ones' last (its wire form's).
+%% A Tuple's tags, its shape: each value's own, the named ones' last (its wire form's).
 bv_object_ty_({Pos, Named}) when is_list(Pos), is_map(Named) ->
     [bv_ty_of(V_, []) || V_ <- Pos] ++ case map_size(Named) of
         0 -> [];
@@ -1350,7 +1350,7 @@ structure_splat({Pos, Named}) ->
         HasPos andalso HasNamed -> Pos ++ [Named];
         HasPos -> Pos;
         HasNamed -> Named;
-        %% An empty Object's wire form is []; #{} and [#{}] are read as the same.
+        %% An empty Tuple's wire form is []; #{} and [#{}] are read as the same.
         true -> []
     end.
 
@@ -1366,7 +1366,7 @@ structure_splat_ty(TyFirst) when is_list(TyFirst) ->
     end;
 structure_splat_ty(M) when is_map(M) -> M;
 structure_splat_ty(_) -> null.
-%% The tags of an Object's reply, splatted (Re): each value's own, as it was made. An Object
+%% The tags of a Tuple's reply, splatted (Re): each value's own, as it was made. A Tuple
 %% annotation hides its fields' types from the compiler; the values keep theirs.
 bv_splat_ty_(Re) when is_map(Re) -> maps:map(fun(_, V_) -> bv_ty_of(V_, []) end, Re);
 bv_splat_ty_([]) -> null;
@@ -1981,7 +1981,7 @@ bv_answer_outer_unsub_(From, Token, Id) ->
 %% A write or a call from a class to an actor it's declared in, Level actors up the
 %% chain (src/outer_reads.js): Op (\`{<<"$set">>, <<"~total">>}\`, \`<<"~helper">>\`) sent to
 %% it as from inside it. It's served wherever a read is, so a class reads its own
-%% writes. The result is an Object, as a self_send's is; a silent call doesn't wait.
+%% writes. The result is a Tuple, as a self_send's is; a silent call doesn't wait.
 outer_self_send(Level, Op, Payload, Silent) ->
     {Class_, Owner_} = case bv_chain_() of [] -> {<<>>, bv_outer_()}; C_ -> lists:nth(Level, C_) end,
     Ref_ = make_ref(),
@@ -2752,9 +2752,9 @@ type_member_of(Actual, [<<"%t">>, <<"List">>, [El]]) when is_list(Actual) ->
 type_member_of(_, [<<"%t">> | _]) -> false;
 type_member_of(Actual, Expected) when is_list(Expected) ->
     (not bv_tagged_form_(Expected)) andalso bv_entries_of_(Actual, Expected);
-%% An Object is tagged with its shape: its entries' tags, or its named ones' alone.
-type_member_of(Actual, <<"Object">>) when is_map(Actual) -> true;
-type_member_of(Actual, <<"Object">>) when is_list(Actual) -> not bv_tagged_form_(Actual);
+%% A Tuple is tagged with its shape: its entries' tags, or its named ones' alone.
+type_member_of(Actual, <<"Tuple">>) when is_map(Actual) -> true;
+type_member_of(Actual, <<"Tuple">>) when is_list(Actual) -> not bv_tagged_form_(Actual);
 %% \`*\` expects an actor, any actor: one no \`new\` built (\`*\`), or one tagged with
 %% its maker's address (\`:C\`, \`./svc:C\`), which isn't a type's.
 type_member_of(Actual, <<"*">>) when is_binary(Actual) ->
@@ -3086,7 +3086,7 @@ bv_restore_(K, V) -> put(K, V).
 bv_response_(Line) ->
     case Line of
         {re, Message} ->
-            %% Its tags, which say how it unpacks as one Object (bv_object_reply_).
+            %% Its tags, which say how it unpacks as one Tuple (bv_object_reply_).
             put(bv_reply_ty_, maps:get(<<"ty">>, Message, null)),
             case maps:get(<<"re">>, Message) of
                 L_ when is_list(L_) -> bv_self_reply_(L_, Message);

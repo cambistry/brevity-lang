@@ -313,7 +313,7 @@ describe('zero-arity calls — errors', () => {
       @go = {
         x Integer = 10
         f = { x }
-        s Object = Object(fn: f as Function)
+        s Tuple = Tuple(fn: f as Function)
         return 1
       }
     `)).toThrow("'f as Function' — the function itself is '&f'");

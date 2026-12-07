@@ -21,7 +21,7 @@
 // no address starts with an unquoted `%`, so the head is never a type.
 // An entry list (params, a reply, a type's fields) is written as `ty` writes it:
 // positional entries are items, named entries sit in one object, after them.
-// An anonymous shape `(Text, n: Integer)` is an `Object` with those parameters.
+// An anonymous shape `(Text, n: Integer)` is an `Tuple` with those parameters.
 //
 // Encodings are interned: two equal ones are one value, so `===`, a Map key and a
 // Set hold for them as for a type's name. An interned value is never changed;

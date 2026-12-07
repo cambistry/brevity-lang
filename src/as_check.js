@@ -125,12 +125,12 @@ export function lowerAs(ast) {
 
   const asExpr = (expr, t, desc) => ({ type: 'AsExpr', expr, typeNameEnc: t, desc });
   const typedAssign = (name, t, value) => ({ type: 'TypedAssign', name, typeNameEnc: t, value });
-  const OBJECT = 'Object';
+  const OBJECT = 'Tuple';
   const raw = (name) => `asraw${++seq}_${name}`;
 
   // The check a value needs against t: null when it's settled at compile time.
   const descFor = (t, expr, env) => {
-    if (t === undefined || t === 'Object' || t === 'Anything') return null;
+    if (t === undefined || t === 'Tuple' || t === 'Anything') return null;
     const desc = asDescriptor(t, typeDecls);
     if (desc === null) return null;
     if (isActorSource(expr)) return desc;
@@ -156,7 +156,7 @@ export function lowerAs(ast) {
   };
 
   // A call on an actor has to wait for its reply, which only a bind does. A sole
-  // call forwards the whole reply, so `return b.m()` means `r = b.m() as Object; return r`.
+  // call forwards the whole reply, so `return b.m()` means `r = b.m() as Tuple; return r`.
   const actorRef = (o) => (o?.type === 'Identifier' || o?.type === 'RefRead')
     && (deps.has(o.name) || actorish.has(o.name) || localChildren.has(o.name));
   const onActor = (e) => (e?.type === 'DotCallExpr' || e?.type === 'DotAccessExpr')
@@ -170,7 +170,7 @@ export function lowerAs(ast) {
     return t === undefined || t === 'Anything' || isInstance(t) || ast.remoteClassNames?.has(t);
   };
 
-  // `Object.put(…)` gives an Object, whose reply is its entries, as a local Object's is.
+  // `Tuple.put(…)` gives a Tuple, whose reply is its entries, as a local Tuple's is.
   const isPut = (e) => e?.type === 'ObjectMethodExpr' && e.method === 'put';
 
   // Not in a lambda: its body returns through the call that runs it.
@@ -184,7 +184,7 @@ export function lowerAs(ast) {
       const whole = fields.length === 1 && f.expr && source.type !== 'DotAccessExpr' && !source.method?.endsWith('!');
       const name = raw('r');
       pre.push(whole ? typedAssign(name, OBJECT, source) : { type: 'Assign', name, value: source });
-      env.set(name, whole ? 'Object' : undefined);
+      env.set(name, whole ? 'Tuple' : undefined);
       if (whole) {
         delete f.expr;
         delete f.positional;
@@ -214,7 +214,7 @@ export function lowerAs(ast) {
     const source = f.expr ?? f.value ?? (f.name ? { type: 'Identifier', name: f.name }
       : f.sigil ? { type: f.ref ? 'RefRead' : 'Identifier', name: f.sigil } : null);
     if (!source || source.type === 'StateVar') return;
-    if (f.typeEnc === 'Object' && SCALARS.has(inferType(source, env))) { delete f.typeEnc; return; }
+    if (f.typeEnc === 'Tuple' && SCALARS.has(inferType(source, env))) { delete f.typeEnc; return; }
     const desc = descFor(f.typeEnc, source, env);
     if (desc === null) return;
     const value = checked(source, f.typeEnc, desc, pre);
@@ -250,7 +250,7 @@ export function lowerAs(ast) {
     if (s.value?.type === 'IfExpr' && t !== undefined) typedBranches(s.value, t, env);
     const claimed = s.value?.attestedAsEnc !== undefined;
     const remote = isRemoteCall(s.value) || isActorSource(s.value);
-    if (s.value && t === 'Object' && claimed && SCALARS.has(inferType(s.value, env))) {
+    if (s.value && t === 'Tuple' && claimed && SCALARS.has(inferType(s.value, env))) {
       s.value = { type: 'ObjectConstructor', args: [{ positional: true, expr: s.value }] };
     }
     if (!s.value || !(claimed || remote)) { out.push(s); return; }
@@ -276,7 +276,7 @@ export function lowerAs(ast) {
     out.push(s);
     if (!isRemoteCall(s.source)) return;
     for (const item of s.pattern || []) {
-      const desc = item.typeEnc !== undefined && !item.discard && item.typeEnc !== 'Object' ? asDescriptor(item.typeEnc, typeDecls) : null;
+      const desc = item.typeEnc !== undefined && !item.discard && item.typeEnc !== 'Tuple' ? asDescriptor(item.typeEnc, typeDecls) : null;
       if (desc === null) continue;
       const name = raw(item.name);
       out.push(typedAssign(item.name, item.typeEnc, asExpr({ type: 'Identifier', name }, item.typeEnc, desc)));
@@ -297,7 +297,7 @@ export function lowerAs(ast) {
       visit(s.value, env);
       const t = env.get(s.name) ?? actorCells.get(s.name);
       const name = raw(s.name);
-      lowerStatement(t === undefined || t === 'Object' ? { type: 'Assign', name, value: s.value } : typedAssign(name, t, s.value), env, out);
+      lowerStatement(t === undefined || t === 'Tuple' ? { type: 'Assign', name, value: s.value } : typedAssign(name, t, s.value), env, out);
       out.push({ ...s, value: { type: 'Identifier', name } });
       return;
     }
@@ -325,7 +325,7 @@ export function lowerAs(ast) {
     }
     if (s.type === 'ImplicitReturn' && s.typeNameEnc !== undefined && s.expr) {
       visit(s.expr, env);
-      if (s.typeNameEnc === 'Object' && SCALARS.has(inferType(s.expr, env))) delete s.typeNameEnc;
+      if (s.typeNameEnc === 'Tuple' && SCALARS.has(inferType(s.expr, env))) delete s.typeNameEnc;
       const desc = descFor(s.typeNameEnc, s.expr, env);
       if (desc !== null) s.expr = checked(s.expr, s.typeNameEnc, desc, out);
       out.push(s);
@@ -337,8 +337,8 @@ export function lowerAs(ast) {
     out.push(s);
   };
 
-  // A reply that spreads an Object beside other fields (\`return ...a, z: 3\`) replies them all:
-  // its parts, each spread and each run of other fields, are merged into one Object, which it
+  // A reply that spreads a Tuple beside other fields (\`return ...a, z: 3\`) replies them all:
+  // its parts, each spread and each run of other fields, are merged into one Tuple, which it
   // spreads. A name two parts give is an error as it runs (notes/object-model-2026-12-02.md).
   const mergeSpreads = (s, env, out) => {
     const parts = [];
@@ -354,8 +354,8 @@ export function lowerAs(ast) {
     flush();
     const name = raw('m');
     parts.forEach(part => visit(part, env));
-    out.push({ type: 'TypedAssign', name, typeNameEnc: 'Object', value: { type: 'ObjectMerge', parts } });
-    env.set(name, 'Object');
+    out.push({ type: 'TypedAssign', name, typeNameEnc: 'Tuple', value: { type: 'ObjectMerge', parts } });
+    env.set(name, 'Tuple');
     return { ...s, fields: [{ spread: true, name, type: null }] };
   };
 
@@ -379,8 +379,8 @@ export function lowerAs(ast) {
     for (const [k, v] of Object.entries(node)) if (k !== 'loc' && v && typeof v === 'object') hoistOwnCallArgs(v, env, out);
   };
 
-  // The Object an `Object` function is given (`Object.get(g(), "n")`) is the call's whole reply,
-  // bound first as a local Object is.
+  // The Tuple an `Tuple` function is given (`Tuple.get(g(), "n")`) is the call's whole reply,
+  // bound first as a local Tuple is.
   const hoistObjectArgs = (node, env, out) => {
     if (!node || typeof node !== 'object' || node.type === 'Function' || node.type === 'IfBranch') return;
     if (Array.isArray(node)) { node.forEach(n => hoistObjectArgs(n, env, out)); return; }
@@ -404,7 +404,7 @@ export function lowerAs(ast) {
 
   // An `as` inside an expression has nowhere to hoist to, so it wraps in place.
   const wrapInPlace = (holder, key, t, env) => {
-    if (t === 'Object' || !holder[key]) return;
+    if (t === 'Tuple' || !holder[key]) return;
     const desc = descFor(t, holder[key], env);
     if (desc !== null) holder[key] = asExpr(holder[key], t, desc);
   };
@@ -418,7 +418,7 @@ export function lowerAs(ast) {
     const assigned = new Set(fn.body.filter(s => s.type === 'Assign' || s.type === 'TypedAssign').map(s => s.name));
     const checks = [];
     for (const p of params) {
-      if (!p?.name || p.rest || p.defaultValue || assigned.has(p.name) || p.typeEnc === undefined || p.typeEnc === 'Object') continue;
+      if (!p?.name || p.rest || p.defaultValue || assigned.has(p.name) || p.typeEnc === undefined || p.typeEnc === 'Tuple') continue;
       const desc = asDescriptor(p.typeEnc, typeDecls);
       // The param is the checked value: the check reads the wire form into the type's own (a List, …).
       if (desc !== null) checks.push(typedAssign(p.name, p.typeEnc, asExpr({ type: 'Identifier', name: p.name }, p.typeEnc, desc)));
@@ -555,7 +555,7 @@ export function lowerAs(ast) {
   };
 
   // `c <- f()` anywhere, f a function of the actor or of one it's in: the cell holds
-  // the reply's one value, unless it is an Object cell. So does `c <- if … { f() } else { … }`
+  // the reply's one value, unless it is a Tuple cell. So does `c <- if … { f() } else { … }`
   // (or a `catch`): a branch may give the reply, in its wire form, so the value is read into
   // the cell's type whichever branch gives it.
   const markCellCalls = (actor) => {
@@ -572,7 +572,7 @@ export function lowerAs(ast) {
       if (!node || typeof node !== 'object') return;
       if (Array.isArray(node)) { node.forEach(n => mark(n, cells)); return; }
       if (node.type === 'RefDecl' && typeof node.name === 'string') cells.set(node.name, node.typeNameEnc);
-      if (node.type === 'SetStatement' && isOwnCall(node.value) && cells.get(node.name) !== 'Object') {
+      if (node.type === 'SetStatement' && isOwnCall(node.value) && cells.get(node.name) !== 'Tuple') {
         // Its reply comes back in its wire form, read into the cell's type as a bind's is.
         const t = cells.get(node.name);
         const desc = known(t) ? asDescriptor(t, typeDecls) : null;
@@ -580,7 +580,7 @@ export function lowerAs(ast) {
         else node.soleValue = true;
       } else if (node.type === 'SetStatement' && (node.value?.type === 'IfExpr' || node.value?.type === 'CatchExpr') && holdsOwnCall(node.value)) {
         const t = cells.get(node.name);
-        const desc = known(t) && t !== 'Object' ? asDescriptor(t, typeDecls) : null;
+        const desc = known(t) && t !== 'Tuple' ? asDescriptor(t, typeDecls) : null;
         if (desc !== null) node.value = asExpr(node.value, t, desc);
       }
       for (const [k, v] of Object.entries(node)) if (k !== 'loc' && v && typeof v === 'object') mark(v, cells);

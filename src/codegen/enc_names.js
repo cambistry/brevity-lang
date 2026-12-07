@@ -97,7 +97,7 @@ export function typeTag(ctx, t) {
   if (hasGeneric(t)) return tagForm(t, (x) => typeTag(ctx, x));
   return typeText(t, ctx.depAliases);
 }
-const SCALARS = new Set(['Integer', 'Float', 'Decimal', 'Text', 'Boolean', 'Object', 'Anything', 'Function', 'Blob', 'GraphemeText', 'Regex']);
+const SCALARS = new Set(['Integer', 'Float', 'Decimal', 'Text', 'Boolean', 'Tuple', 'Anything', 'Function', 'Blob', 'GraphemeText', 'Regex']);
 
 // What a param's type expects of an arg's tag: an actor a `new` built is tagged
 // with its maker's address (`:C`); `Actor`, a constructor profile and an interface

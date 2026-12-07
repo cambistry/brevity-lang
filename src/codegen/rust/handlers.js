@@ -277,7 +277,7 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
       // A call's reply forwarded whole: tagged as the call's (src/call_types.js).
       const forwardTy = spreadField.localObject ? genRustTyBody(reply.fields, typeEnv, refNames) : null;
       if (forwardTy) lines.push(`                ty_re = Some(${forwardTy});`);
-      // A spread of the handler's own args (\`...args\`) is tagged as they came; any other Object
+      // A spread of the handler's own args (\`...args\`) is tagged as they came; any other Tuple
       // spread (a local's), by its values.
       const ofArgs = !spreadField.localObject && (params || []).some(p => p?.name === spreadField.name && p.rest);
       if (!ofArgs && !forwardTy) lines.push(`                ty_re = bv_splat_values_ty(re.as_ref().unwrap());`);
