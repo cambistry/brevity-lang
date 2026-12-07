@@ -15,5 +15,17 @@ wanted before acceptance; it landed without them.
 - `(...xs, z: 3)` with `xs List[Integer]` compiles, and on js spreads as wanted only by accident
   (`BvObject.pack` takes an untagged array's elements as positionals). Untested anywhere.
 
+## Open: does a List spread into parens?
+
+Settle before the code. notes/tuple-is-a-form-2026-12-07.md says "there is no open-shape type": a
+shape is unknown only in a rest param (`(...args)`) and a local bound from it. A List's spread
+makes a second: `(...xs, z: 3)` holds as many positionals as `xs` has elements, known only at
+runtime, and a merge with it can't settle its shape at compile time (`mergedShape`). Either:
+
+- the rule gains an exception, a List's spread being the one other open shape; or
+- a List doesn't spread into parens, a compile error as a non-collection's is; it's passed whole,
+  or its elements read by index. (`a, b = xs` compiles, but `a` and `b` don't take the element's
+  type: `return a + b` fails asking for one. Not a way out as it stands.)
+
 Tests: in `__tests__/core_types/tuple_spread.test.js`, the compile error for a non-collection
 spread, and a List's spread at runtime on js, erlang and rust.
