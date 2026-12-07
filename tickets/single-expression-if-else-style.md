@@ -1,6 +1,6 @@
 ---
 created: 2026-12-06
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/single-expression-if-else-style
+commit: https://github.com/cambistry/brevity-lang/commit/5849361684c8440a34705e77a83a388abf620758
 ---
 # single expression if else style
 
