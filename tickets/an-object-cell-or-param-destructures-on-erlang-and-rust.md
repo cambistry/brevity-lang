@@ -1,6 +1,6 @@
 ---
 created: 2026-12-05
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/an-object-cell-or-param-destructures-on-erlang-and-rust
+commit: https://github.com/cambistry/brevity-lang/commit/ca950aefdc6947fd07a2caac0d19e56a6bb5ead5
 ---
 # Fix: an Object cell or param destructures on erlang and rust
 
@@ -54,3 +54,5 @@ Object with no named part destructured with one (fails "no field").
 `a-destructure-at-file-level-binds-cells` and
 `test-destructuring-a-type-value-by-spread-positional-named-and-mixed` are stacked on this branch:
 rebase them onto the fix and ready them again.
+
+Answered by ca950aef (an-object-cell-or-param-destructures-on-erlang-and-rust).
