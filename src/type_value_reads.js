@@ -32,7 +32,8 @@ export function lowerTypeValueReads(ast, decls, envOf) {
   }
 
   // How a value of `v` reads as `t`: null for the whole value, else the clause.
-  const readOf = (v, t, what, inFn, src) => {
+  // \`spread\`: the error points to the value's spread (not for a type pattern, which opens one type).
+  const readOf = (v, t, what, inFn, src, spread = true) => {
     const decl = decls.get(v);
     if (!decl || assignable(v, t)) return null;
     const shown = typeShown(v);
@@ -45,7 +46,7 @@ export function lowerTypeValueReads(ast, decls, envOf) {
       return { clause: p, type: p.type };
     }
     const as = own.length ? `presents itself as ${own.map(c => `'${c.written}'`).join(', ')}` : 'presents itself as nothing';
-    throw new Error(`${what}, and '${shown}' ${as}: its fields are read from its spread, '… = ...${src}'`);
+    throw new Error(`${what}, and '${shown}' ${as}${spread ? `: its fields are read from its spread, '… = ...${src}'` : ''}`);
   };
 
   const call = (clause, arg) => ({ type: 'FunctionCallExpr', callee: { type: 'Identifier', name: clause.fn.name }, args: [arg], resultTypeEnc: clause.type });
@@ -107,7 +108,8 @@ export function lowerTypeValueReads(ast, decls, envOf) {
         const v = inferType(inner, env);
         const read = v !== undefined ? readOf(v, t, s.value.attestedAsEnc !== undefined || s.name.startsWith('__asarg')
           ? `'${shownExpr(inner)} as ${typeShown(t)}' reads a ${typeShown(v)} as a ${typeShown(t)}`
-          : `'${s.name}' is declared ${typeShown(t)}`, inFn, shownExpr(inner)) : null;
+          : s.patternShown ? `'${s.patternShown} = ${shownExpr(inner)}' opens a ${typeShown(t)}: '${shownExpr(inner)}' is a ${typeShown(v)}`
+          : `'${s.name}' is declared ${typeShown(t)}`, inFn, shownExpr(inner), !s.patternShown) : null;
         if (read) s.value = same(read.type, t) ? call(read.clause, inner) : { ...call(read.clause, inner), attestedAsEnc: t };
         env.set(s.name, t);
       }

@@ -1521,7 +1521,9 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
           } // close isConstructsProxyD else block scope
         }
       } else {
-        const srcExpr = genRustExpr(s.source, typeEnv);
+        // A Value (an Object param) is read as the Object it holds.
+        const read = genRustExpr(s.source, typeEnv);
+        const srcExpr = s.source.type === 'Identifier' && rustType(typeEnv.get(s.source.name)) === 'Value' ? `(${read}).bv_object()` : read;
         for (const item of s.pattern) {
           if (item.discard) continue;
           const itemType = typeEnv.get(item.name);

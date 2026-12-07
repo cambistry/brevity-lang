@@ -2207,6 +2207,10 @@ export function rustSlotRead(tmp, shape, item) {
 // A call's one value: an own call whose reply is known to be one positional value
 // (\`replyShape\`, src/call_types.js) is read from its values as they come; any other is
 // unpacked from the Object its reply is.
+// A local passed as it is (a Value) is cloned into the payload: it can be used again after the call.
+function keepLocal(arg, raw, value) {
+  return arg?.type === 'Identifier' && value === raw && !raw.endsWith('.clone()') ? `${raw}.clone()` : value;
+}
 export function rustOneOf(expr, typeEnv) {
   const shape = expr?.type === 'FunctionCallExpr' && !expr.inheritedCall && !expr.outerFnCall ? expr.replyShape : null;
   if (shape?.pos === 1 && shape.named.length === 0) return `${genRustFnCallExpr(expr, typeEnv, true)}.reply_one()`;
@@ -2246,14 +2250,14 @@ function genRustFnCallExprBody(expr, typeEnv) {
     const heldActor = a.type === 'Identifier' && G.ctx.enclosingLocals?.selfSpawnedRefs?.has(a.name);
     const raw = `${genRustExpr(a, typeEnv)}${heldActor ? '.clone()' : ''}`;
     const t = typeEnv.get(a.name) || inferLiteralType(a);
-    return toJsonValue(raw, orAny(t));
+    return keepLocal(a, raw, toJsonValue(raw, orAny(t)));
   });
   if (namedBag && positionalArgs.length === 0) {
     // Named-only args
     const inserts = Object.entries(namedBag.fields).map(([key, val]) => {
       const raw = `${genRustExpr(val, typeEnv)}${val.type === 'Identifier' && G.ctx.enclosingLocals?.selfSpawnedRefs?.has(val.name) ? '.clone()' : ''}`;
       const t = typeEnv.get(val.name) || inferLiteralType(val);
-      return `m.insert(${JSON.stringify(key)}.to_string(), ${toJsonValue(raw, orAny(t))});`;
+      return `m.insert(${JSON.stringify(key)}.to_string(), ${keepLocal(val, raw, toJsonValue(raw, orAny(t)))});`;
     }).join(' ');
     return `{ let _payload = { let mut m = Map::new(); ${inserts} Value::Object(m) }; let _re = ${selfSendCall('&_payload')}; BvObject::tagged(&_re, self.last_self_ty.take()) }`;
   }
@@ -2261,7 +2265,7 @@ function genRustFnCallExprBody(expr, typeEnv) {
     const inserts = Object.entries(namedBag.fields).map(([key, val]) => {
       const raw = `${genRustExpr(val, typeEnv)}${val.type === 'Identifier' && G.ctx.enclosingLocals?.selfSpawnedRefs?.has(val.name) ? '.clone()' : ''}`;
       const t = typeEnv.get(val.name) || inferLiteralType(val);
-      return `m.insert(${JSON.stringify(key)}.to_string(), ${toJsonValue(raw, orAny(t))});`;
+      return `m.insert(${JSON.stringify(key)}.to_string(), ${keepLocal(val, raw, toJsonValue(raw, orAny(t)))});`;
     }).join(' ');
     return `{ let mut _arr: Vec<Value> = vec![${argVals.join(', ')}]; { let mut m = Map::new(); ${inserts} _arr.push(Value::Object(m)); } let _payload = Value::Array(_arr); let _re = ${selfSendCall('&_payload')}; BvObject::tagged(&_re, self.last_self_ty.take()) }`;
   }

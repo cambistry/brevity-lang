@@ -1,5 +1,6 @@
 import { withInstanceTypes } from './type_enc.js';
 import { LIVE_DECLARED, liveJoin } from './live_text.js';
+import { lowerTypePatterns } from './type_patterns.js';
 import { settleDeclaredWriter } from './writer_body.js';
 import * as ASTNodes from './ast.js';
 import { declaredTypeNames } from './names.js';
@@ -3894,10 +3895,54 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     return fields;
   }
 
+  // A type pattern at \`i\` (notes/type-patterns-2026-12-06.md): a type's name, qualified or not,
+  // its \`(\` straight after: \`Point(x, y)\`, \`Svc::Point(x, _)\`. The index of its \`(\`, or -1.
+  function typePatternAt(i) {
+    if (tokens[i]?.type !== 'IDENT' || !/^[A-Z]/.test(tokens[i].value)) return -1;
+    let j = i + 1;
+    while (tokens[j]?.type === 'DCOLON' && tokens[j + 1]?.type === 'IDENT') j += 2;
+    return tokens[j]?.type === 'LPAREN' ? j : -1;
+  }
+  // A type applied to a pattern opens a value of the type: its name, and its items as any
+  // destructure's are.
+  function parseTypePattern() {
+    const parts = [take().value];
+    while (peek().type === 'DCOLON') { take(); parts.push(expect('IDENT').value); }
+    expect('LPAREN');
+    const pattern = parseDestructureItems(true);
+    expect('RPAREN');
+    return { typeName: parts.join('::'), pattern };
+  }
+  // A type pattern on the left of a bind: \`Point(x, y) = p\`.
+  function typePatternBindAhead() {
+    const open = typePatternAt(pos);
+    if (open < 0) return false;
+    let depth = 0;
+    for (let i = open; i < tokens.length; i++) {
+      if (tokens[i].type === 'LPAREN') depth++;
+      else if (tokens[i].type === 'RPAREN' && --depth === 0) return tokens[i + 1]?.type === 'EQUALS';
+      else if (tokens[i].type === 'NEWLINE' || tokens[i].type === 'EOF') return false;
+    }
+    return false;
+  }
+
   function parseDestructureAssign() {
+    // A type pattern: the destructure of a value of its type (lowerTypePatterns).
+    if (typePatternBindAhead()) {
+      const { typeName, pattern } = parseTypePattern();
+      expect('EQUALS');
+      return { ...AST.destructureAssign(pattern, parseDestructureSource()), patternType: typeName };
+    }
     const paren = peek().type === 'LPAREN';
     if (paren) consume(); // (
+    const pattern = parseDestructureItems(paren);
+    if (paren) expect('RPAREN');
+    expect('EQUALS');
+    return AST.destructureAssign(pattern, parseDestructureSource());
+  }
 
+  // A destructure's items, to its \`)\` (\`paren\`) or its \`=\`: names, typed or not, keys, \`_\` and \`...\`.
+  function parseDestructureItems(paren) {
     const pattern = [];
     let positionalIdx = 0;
 
@@ -3968,10 +4013,11 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         break;
       }
     }
+    return pattern;
+  }
 
-    if (paren) expect('RPAREN');
-    expect('EQUALS');
-
+  // What a destructure binds from, after its \`=\`.
+  function parseDestructureSource() {
     // Inline object literal: `1 : Integer, 2 : Integer` or `key: "v" : Text, ...`
     let source;
     if (peek().type === 'NUMBER' || peek().type === 'STRING' || peek().type === 'INTERP_STRING' ||
@@ -4000,8 +4046,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         source = parseInlineObject([{ positional: true, expr: source, type }]);
       }
     }
-
-    return AST.destructureAssign(pattern, source);
+    return source;
   }
 
   function parseInlineObject(args = []) {
@@ -4073,6 +4118,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   }
 
   function isDestructureStart() {
+    if (typePatternBindAhead()) return true;
     const t0 = peek().type;
     const t1 = tokens[pos + 1]?.type;
     const t2 = tokens[pos + 2]?.type;
@@ -4397,6 +4443,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   // In a function body a private name takes a type too: `#t Integer = 3`.
   function isTypedAssignStart(privateToo = false) {
     if (peek().type !== 'IDENT' && !(privateToo && peek().type === 'HASH_IDENT')) return false;
+    // \`Point(x, y) = p\` is a type pattern's bind (isDestructureStart).
+    if (typePatternBindAhead()) return false;
     let ts = pos + 1;
     // Ref-decl annotation: name *Type [...] = expr
     if (tokens[ts]?.type === 'STAR' && typeLength(ts + 1) > 0) {
@@ -4585,8 +4633,18 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       let type = null;
       if (peekIsParamType()) { type = parseType(); }
       return withDefault({ name: first, type }, tryParseDefault());
+    } else if (peek().type === 'IDENT' && typePatternAt(pos) >= 0) {
+      // A type pattern alone: the value's fields, the value itself unnamed (lowerTypePatterns).
+      const tp = parseTypePattern();
+      return withDefault({ name: `__pattern${++valueParamSeq}`, type: tp.typeName, positional: true, typePattern: tp }, tryParseDefault());
     } else if (peek().type === 'IDENT') {
       const name = take().value;
+      // A type pattern in the type slot: the param's name binds the whole value, the pattern its
+      // fields (notes/type-patterns-2026-12-06.md).
+      if (typePatternAt(pos) >= 0) {
+        const tp = parseTypePattern();
+        return withDefault({ name, type: tp.typeName, positional: true, typePattern: tp }, tryParseDefault());
+      }
       // *(params) -> { iface } — typed by a constructor profile, not a cell
       if (ctorProfileAhead(pos)) {
         return withDefault({ name, type: parseType(), positional: true }, tryParseDefault());
@@ -7346,6 +7404,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     t.bareName = t.name;
     t.name = [...t.owner, t.name].join('::');
   }
+  lowerTypePatterns(actors, types);
   const result = AST.program(actors, dependencies, types);
   result.fileKind = fileKind;
   resolveLoneNames(result);

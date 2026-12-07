@@ -2772,7 +2772,8 @@ function checkTypeDestructure(ast) {
     const slots = s.pattern.filter(i => i.positional || i.discard).length;
     if (!isSoleDestructure(s) && !s.prefix && !s.pattern.some(i => i.spread) && slots && slots !== posCount) {
       const src = s.source?.type === 'Identifier' ? s.source.name : `${tname}(…)`;
-      throw new Error(`Arity mismatch: '${tname}' has ${posCount} positional field${posCount === 1 ? '' : 's'}, and this destructure of '...${src}' takes ${slots}`);
+      const what = s.patternShown ? `the pattern '${s.patternShown}'` : `this destructure of '...${src}'`;
+      throw new Error(`Arity mismatch: '${tname}' has ${posCount} positional field${posCount === 1 ? '' : 's'}, and ${what} takes ${slots}`);
     }
     const positional = (decl.fields || []).filter(f => !f.named);
     // A name the destructure doesn't type takes its field's type.

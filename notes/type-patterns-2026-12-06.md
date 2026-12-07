@@ -39,6 +39,17 @@ type T(Text) {
 }
 ```
 
+## An actor's keys
+
+Decided with the user, 2026-12-06. For an actor value `i` (a param or a local, not a dependency),
+`i Class(:meth, :const)` and `:meth, :const = i` bind:
+
+- `meth`: a function that sends to `i`. `meth(…)` is `i.meth(…)`.
+- `const`: read live. Each mention reads `i`'s `@const` again, as `i.const` does, not once at the
+  bind.
+
+An actor opens only by its named keys (`:name`, `key: name`): a positional name is an error.
+
 ## Reasons
 
 - `=` keeps one meaning in a param, its default. `((x, y) = point)` would read as a pattern slot
