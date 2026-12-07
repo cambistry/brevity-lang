@@ -1,2 +1,3 @@
+a-local-s-type-leaks-into-another-handler-s-local-of-that-name
 a-typed-destructure-item-doesn-t-check-its-value
 a-body-cell-read-before-its-line-compiles
