@@ -84,13 +84,18 @@ describe('dependency addresses', () => {
   });
 });
 
+// A dependency's class constructed at the top level.
+const made = `
+  use Thing = "./thing" as *(a: Integer) -> { get () -> (value: Integer) }
+  use Peer = "./peer" as { take. (Anything) => . }
+  t = Thing(a: 5)
+  @go = { :value Integer = t.get(); return :value }
+  @give. = { Peer.take(t)... }
+`;
+
 describe('dependency addresses — construction', () => {
   it('`$new` goes to the source, and calls to the address in the reply', async () => {
-    const actor = await createActor(`
-      use Thing = "./thing" as *(a: Integer) -> { get () -> (value: Integer) }
-      t = Thing(a: 5)
-      @go = { :value Integer = t.get(); return :value }
-    `, {
+    const actor = await createActor(made, {
       expects: [
         { output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: './thing' }) },
       ],
@@ -107,12 +112,7 @@ describe('dependency addresses — construction', () => {
 
 describe('dependency addresses — tags', () => {
   it('an actor of a dependency\'s class is tagged with the class\'s address', async () => {
-    const actor = await createActor(`
-      use Thing = "./thing" as *(a: Integer) -> { get () -> (value: Integer) }
-      use Peer = "./peer" as { take. (Anything) => . }
-      t = Thing(a: 5)
-      @give. = { Peer.take(t)... }
-    `, {
+    const actor = await createActor(made, {
       expects: [
         { output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: './thing' }) },
       ],

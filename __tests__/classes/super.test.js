@@ -74,6 +74,67 @@ const constructors = String.raw`
     }
     @y = () -> y
   }
+
+  @Base = *{
+    h = (n Integer) -> n + 1
+    @useH = (n Integer) -> { x Integer = h(n); return x }
+    @a = (x Integer) -> x * 2
+    @c = (x Integer) -> { y Integer = h(x); return y }
+    @d = (x Integer = 3) -> x
+    @e = (x Integer = 3) -> x
+    @nm = (k: Integer) -> k
+    @o = (x Integer) -> 1
+    @o << (x Text) -> 2
+    @lam = (x Integer) -> x + 7
+  }
+  @U = @Base ^ *{
+    h = (n Integer) -> super * 10
+    @a = (x Integer) -> { y Integer = super(x + 1); return y }
+    @c = (x Integer) -> { y Integer = super(x) + 1000; return y }
+    @d = (x Integer = 3) -> { y Integer = super() + 100; return y }
+    @e = (x Integer = 3) -> { y Integer = super + 100; return y }
+    @nm = (k: Integer) -> { y Integer = super + 1; return y }
+    @o = (x Integer) -> { y Integer = super("t") + 10; return y }
+    @lam = (x Integer) -> {
+      f = () -> super
+      y Integer = f()
+      return y
+    }
+  }
+  @V = @U ^ *{
+    h = (n Integer) -> super + 3
+  }
+
+  \ A constructor that never calls super
+  @NT = *(n Integer) -> {
+    k Integer = 10 / n
+    @total *Integer = 0
+    @get = { return k }
+    @add = (x Integer) -> x + k
+  } ^ {
+    prot *Integer = 2
+  }
+  @NU = @NT ^ *(m Integer) -> {
+    @total *Integer = m
+    @get = { return m }
+    @add = (x Integer) -> { y Integer = x + m; return y }
+    @fromBlock = { x Integer = @NT::prot + m; return x }
+  }
+  take = (t @NT) -> { x Integer = t.get(); return x }
+  @viaParent = { u = @NU(4); x Integer = take(u); return x }
+
+  \ << on an inherited name
+  @LT = *{
+    @o = (x Integer) -> x + 1
+    h = (n Integer) -> n * 10
+    @useH = (n Integer) -> { x Integer = h(n); return x }
+    @useHt = (t Text) -> { x Integer = h(t); return x }
+  }
+  @LU = @LT ^ *{
+    @o << (t Text) -> 2
+    @o << (b Boolean) -> { y Integer = super(5) + 100; return y }
+    h << (t Text) -> 7
+  }
 `;
 
 describe('super — in a constructor', () => {
@@ -167,7 +228,6 @@ describe('super — in a constructor, on the branches of an if', () => {
       { output: { id: '6', re: [0], ty: ['Integer'], to: 'c', from: ':IV:2' } },
     );
   });
-
 
   it('in an expression: the branch taken builds the base, and its value reads it', async () => {
     await expectBehavior(constructors,
@@ -579,74 +639,9 @@ describe('super — in a constructor — compile errors', () => {
   });
 });
 
-// `super` in a function: the base's same function. `super(args)` in `h` is
-// `base::h(args)`, in `@h` it's `base.h(args)`.
-const functions = String.raw`
-  @T = *{
-    h = (n Integer) -> n + 1
-    @useH = (n Integer) -> { x Integer = h(n); return x }
-    @a = (x Integer) -> x * 2
-    @c = (x Integer) -> { y Integer = h(x); return y }
-    @d = (x Integer = 3) -> x
-    @e = (x Integer = 3) -> x
-    @nm = (k: Integer) -> k
-    @o = (x Integer) -> 1
-    @o << (x Text) -> 2
-    @lam = (x Integer) -> x + 7
-  }
-  @U = @T ^ *{
-    h = (n Integer) -> super * 10
-    @a = (x Integer) -> { y Integer = super(x + 1); return y }
-    @c = (x Integer) -> { y Integer = super(x) + 1000; return y }
-    @d = (x Integer = 3) -> { y Integer = super() + 100; return y }
-    @e = (x Integer = 3) -> { y Integer = super + 100; return y }
-    @nm = (k: Integer) -> { y Integer = super + 1; return y }
-    @o = (x Integer) -> { y Integer = super("t") + 10; return y }
-    @lam = (x Integer) -> {
-      f = () -> super
-      y Integer = f()
-      return y
-    }
-  }
-  @V = @U ^ *{
-    h = (n Integer) -> super + 3
-  }
-
-  \ A constructor that never calls super
-  @NT = *(n Integer) -> {
-    k Integer = 10 / n
-    @total *Integer = 0
-    @get = { return k }
-    @add = (x Integer) -> x + k
-  } ^ {
-    prot *Integer = 2
-  }
-  @NU = @NT ^ *(m Integer) -> {
-    @total *Integer = m
-    @get = { return m }
-    @add = (x Integer) -> { y Integer = x + m; return y }
-    @fromBlock = { x Integer = @NT::prot + m; return x }
-  }
-  take = (t @NT) -> { x Integer = t.get(); return x }
-  @viaParent = { u = @NU(4); x Integer = take(u); return x }
-
-  \ << on an inherited name
-  @LT = *{
-    @o = (x Integer) -> x + 1
-    h = (n Integer) -> n * 10
-    @useH = (n Integer) -> { x Integer = h(n); return x }
-    @useHt = (t Text) -> { x Integer = h(t); return x }
-  }
-  @LU = @LT ^ *{
-    @o << (t Text) -> 2
-    @o << (b Boolean) -> { y Integer = super(5) + 100; return y }
-    h << (t Text) -> 7
-  }
-`;
-
 describe('super — in a function', () => {
   it('protected, bare: the parent layer\'s h with the args as received, late-bound', async () => {
-    await expectBehavior(functions,
+    await expectBehavior(constructors,
       { input: { id: '1', op: [[], '$new'], to: ':U', from: 'c' } },
       { output: { id: '1', re: ['#<:U:1>'], ty: [':U'], to: 'c', from: ':U' } },
       { input: { id: '2', op: [[4], 'useH'], ty: [['Integer']], to: ':U:1', from: 'c' } },
@@ -655,7 +650,7 @@ describe('super — in a function', () => {
   });
 
   it('public, with args', async () => {
-    await expectBehavior(functions,
+    await expectBehavior(constructors,
       { input: { id: '1', op: [[], '$new'], to: ':U', from: 'c' } },
       { output: { id: '1', re: ['#<:U:1>'], ty: [':U'], to: 'c', from: ':U' } },
       { input: { id: '2', op: [[4], 'a'], ty: [['Integer']], to: ':U:1', from: 'c' } },
@@ -664,7 +659,7 @@ describe('super — in a function', () => {
   });
 
   it("the parent's function, run through super, uses the subclass's overrides", async () => {
-    await expectBehavior(functions,
+    await expectBehavior(constructors,
       { input: { id: '1', op: [[], '$new'], to: ':U', from: 'c' } },
       { output: { id: '1', re: ['#<:U:1>'], ty: [':U'], to: 'c', from: ':U' } },
       { input: { id: '2', op: [[1], 'c'], ty: [['Integer']], to: ':U:1', from: 'c' } },
@@ -673,7 +668,7 @@ describe('super — in a function', () => {
   });
 
   it('super() passes none, so the parent takes its default; bare super passes the args', async () => {
-    await expectBehavior(functions,
+    await expectBehavior(constructors,
       { input: { id: '1', op: [[], '$new'], to: ':U', from: 'c' } },
       { output: { id: '1', re: ['#<:U:1>'], ty: [':U'], to: 'c', from: ':U' } },
       { input: { id: '2', op: [[5], 'd'], ty: [['Integer']], to: ':U:1', from: 'c' } },
@@ -686,7 +681,7 @@ describe('super — in a function', () => {
   });
 
   it("dispatches over the parent's clauses", async () => {
-    await expectBehavior(functions,
+    await expectBehavior(constructors,
       { input: { id: '1', op: [[], '$new'], to: ':U', from: 'c' } },
       { output: { id: '1', re: ['#<:U:1>'], ty: [':U'], to: 'c', from: ':U' } },
       { input: { id: '2', op: [[1], 'o'], ty: [['Integer']], to: ':U:1', from: 'c' } },
@@ -695,7 +690,7 @@ describe('super — in a function', () => {
   });
 
   it("in a lambda, super is the enclosing function's", async () => {
-    await expectBehavior(functions,
+    await expectBehavior(constructors,
       { input: { id: '1', op: [[], '$new'], to: ':U', from: 'c' } },
       { output: { id: '1', re: ['#<:U:1>'], ty: [':U'], to: 'c', from: ':U' } },
       { input: { id: '2', op: [[1], 'lam'], ty: [['Integer']], to: ':U:1', from: 'c' } },
@@ -704,7 +699,7 @@ describe('super — in a function', () => {
   });
 
   it("two levels: each layer's super is its own parent's", async () => {
-    await expectBehavior(functions,
+    await expectBehavior(constructors,
       { input: { id: '1', op: [[], '$new'], to: ':V', from: 'c' } },
       { output: { id: '1', re: ['#<:V:1>'], ty: [':V'], to: 'c', from: ':V' } },
       { input: { id: '2', op: [[4], 'useH'], ty: [['Integer']], to: ':V:1', from: 'c' } },
@@ -824,7 +819,7 @@ describe('super — in a function — compile errors', () => {
 // the parent's whole public interface, by name and arity.
 describe('super — never called: no base', () => {
   it("builds with none of the parent's state, and doesn't run its constructor", async () => {
-    await expectBehavior(functions,
+    await expectBehavior(constructors,
       { input: { id: '1', op: [[4], '$new'], ty: [['Integer']], to: ':NU', from: 'c' } },
       { output: { id: '1', re: ['#<:NU:1>'], ty: [':NU'], to: 'c', from: ':NU' } },
       { input: { id: '2', op: 'get', to: ':NU:1', from: 'c' } },
@@ -835,7 +830,7 @@ describe('super — never called: no base', () => {
   });
 
   it("reaches the parent's class block", async () => {
-    await expectBehavior(functions,
+    await expectBehavior(constructors,
       { input: { id: '1', op: [[4], '$new'], ty: [['Integer']], to: ':NU', from: 'c' } },
       { output: { id: '1', re: ['#<:NU:1>'], ty: [':NU'], to: 'c', from: ':NU' } },
       { input: { id: '2', op: 'fromBlock', to: ':NU:1', from: 'c' } },
@@ -844,7 +839,7 @@ describe('super — never called: no base', () => {
   });
 
   it('is still accepted where the parent is expected', async () => {
-    await expectBehavior(functions,
+    await expectBehavior(constructors,
       { input: { id: '1', op: 'viaParent', from: 'c' } },
       { output: { id: '1', re: [4], ty: ['Integer'], to: 'c' } },
     );
@@ -1323,7 +1318,7 @@ describe('class::base — a cell the class block redeclares', () => {
 // and the parent's own code calling it sees the added clause.
 describe('<< on an inherited name', () => {
   it("the parent's clause answers its own profile", async () => {
-    await expectBehavior(functions,
+    await expectBehavior(constructors,
       { input: { id: '1', op: [[], '$new'], to: ':LU', from: 'c' } },
       { output: { id: '1', re: ['#<:LU:1>'], ty: [':LU'], to: 'c', from: ':LU' } },
       { input: { id: '2', op: [[4], 'o'], ty: [['Integer']], to: ':LU:1', from: 'c' } },
@@ -1332,7 +1327,7 @@ describe('<< on an inherited name', () => {
   });
 
   it('an added clause answers its profile; super in it is the parent\'s', async () => {
-    await expectBehavior(functions,
+    await expectBehavior(constructors,
       { input: { id: '1', op: [[], '$new'], to: ':LU', from: 'c' } },
       { output: { id: '1', re: ['#<:LU:1>'], ty: [':LU'], to: 'c', from: ':LU' } },
       { input: { id: '2', op: [['a'], 'o'], ty: [['Text']], to: ':LU:1', from: 'c' } },
@@ -1343,7 +1338,7 @@ describe('<< on an inherited name', () => {
   });
 
   it("a protected name: the parent's code calls the clause list, late-bound", async () => {
-    await expectBehavior(functions,
+    await expectBehavior(constructors,
       { input: { id: '1', op: [[], '$new'], to: ':LU', from: 'c' } },
       { output: { id: '1', re: ['#<:LU:1>'], ty: [':LU'], to: 'c', from: ':LU' } },
       { input: { id: '2', op: [[3], 'useH'], ty: [['Integer']], to: ':LU:1', from: 'c' } },

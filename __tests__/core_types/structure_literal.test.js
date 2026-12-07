@@ -179,6 +179,27 @@ describe('a tuple in parens on a bind', () => {
       k Integer = g(n: 2)
       return k
     }
+
+    @soleParens = {
+      (x) = (1)
+      return x
+    }
+    @soleNamedLeft = {
+      (x) = (1, k: 2)
+      return x
+    }
+    @namedOnly = {
+      :a, :b = (a: 1, b: 2, c: 3)
+      return sum: (a + b) as Integer
+    }
+    @discard = {
+      (x, _) = 1, 2
+      return x
+    }
+    @rest = {
+      x, ... = 1, 2
+      return x
+    }
   `;
 
   it('named: x = (:a)', async () => {
@@ -243,74 +264,51 @@ describe('a tuple in parens on a bind', () => {
       { output: { id: '1', re: [3], ty: ['Integer'], to: 'c' } },
     );
   });
+
+  // A tuple destructures with every positional value accounted for: by a name, `_`, or a closing
+  // `...`. Named values may be left. Parentheses change nothing: `(x) = v` is `x = v`.
+  // notes/a-type-value-destructures-only-by-spread-2026-12-05.md.
+  describe('a tuple destructured', () => {
+    it('(x) = (1): its one value', async () => {
+      await expectBehavior(script,
+        { input: { id: '1', op: 'soleParens', from: 'c' } },
+        { output: { id: '1', re: [1], ty: ['Integer'], to: 'c' } },
+      );
+    });
+
+    it('(x) = (1, k: 2): a named value may be left', async () => {
+      await expectBehavior(script,
+        { input: { id: '1', op: 'soleNamedLeft', from: 'c' } },
+        { output: { id: '1', re: [1], ty: ['Integer'], to: 'c' } },
+      );
+    });
+
+    it(':a, :b = (a: 1, b: 2, c: 3): named values may be left', async () => {
+      await expectBehavior(script,
+        { input: { id: '1', op: 'namedOnly', from: 'c' } },
+        { output: { id: '1', re: [{ sum: 3 }], ty: [{ sum: 'Integer' }], to: 'c' } },
+      );
+    });
+
+    it('(x, _) = 1, 2: _ accounts for a value', async () => {
+      await expectBehavior(script,
+        { input: { id: '1', op: 'discard', from: 'c' } },
+        { output: { id: '1', re: [1], ty: ['Integer'], to: 'c' } },
+      );
+    });
+
+    it('x, ... = 1, 2: a closing ... takes the rest', async () => {
+      await expectBehavior(script,
+        { input: { id: '1', op: 'rest', from: 'c' } },
+        { output: { id: '1', re: [1], ty: ['Integer'], to: 'c' } },
+      );
+    });
+  });
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // Compile-time checks
 // ═══════════════════════════════════════════════════════════════════════════════
-
-// A tuple destructures with every positional value accounted for: by a name, `_`, or a closing
-// `...`. Named values may be left. Parentheses change nothing: `(x) = v` is `x = v`.
-// notes/a-type-value-destructures-only-by-spread-2026-12-05.md.
-describe('a tuple destructured', () => {
-  const script = `
-    @soleParens = {
-      (x) = (1)
-      return x
-    }
-    @soleNamedLeft = {
-      (x) = (1, k: 2)
-      return x
-    }
-    @namedOnly = {
-      :a, :b = (a: 1, b: 2, c: 3)
-      return sum: (a + b) as Integer
-    }
-    @discard = {
-      (x, _) = 1, 2
-      return x
-    }
-    @rest = {
-      x, ... = 1, 2
-      return x
-    }
-  `;
-
-  it('(x) = (1): its one value', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: 'soleParens', from: 'c' } },
-      { output: { id: '1', re: [1], ty: ['Integer'], to: 'c' } },
-    );
-  });
-
-  it('(x) = (1, k: 2): a named value may be left', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: 'soleNamedLeft', from: 'c' } },
-      { output: { id: '1', re: [1], ty: ['Integer'], to: 'c' } },
-    );
-  });
-
-  it(':a, :b = (a: 1, b: 2, c: 3): named values may be left', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: 'namedOnly', from: 'c' } },
-      { output: { id: '1', re: [{ sum: 3 }], ty: [{ sum: 'Integer' }], to: 'c' } },
-    );
-  });
-
-  it('(x, _) = 1, 2: _ accounts for a value', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: 'discard', from: 'c' } },
-      { output: { id: '1', re: [1], ty: ['Integer'], to: 'c' } },
-    );
-  });
-
-  it('x, ... = 1, 2: a closing ... takes the rest', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: 'rest', from: 'c' } },
-      { output: { id: '1', re: [1], ty: ['Integer'], to: 'c' } },
-    );
-  });
-});
 
 describe('a tuple — compile-time checks', () => {
   it('(x) = 1, 2 — one name takes one positional value: an arity mismatch', () => {

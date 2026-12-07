@@ -32,6 +32,49 @@ describe('a type namespace', () => {
       x Text = j.label
       return x
     }
+
+    type Lines(Text) {
+      as List[Text] = (lines) -> {
+        text Text = ...lines
+        Text.split(text, ",")
+      }
+      as Integer = (lines) -> {
+        text Text = ...lines
+        Text.size(text)
+      }
+    }
+    type Point(Integer, Integer) {
+      as Text = (point) -> {
+        x, y = ...point
+        "#{x}, #{y}"
+      }
+    }
+    type Span(from: Integer, to: Integer) {
+      as Integer = (span Span) -> span.to - span.from
+    }
+    @list = {
+      xs List[Text] = Lines("a,b")
+      return value: xs
+    }
+    @size = {
+      ls Lines = Lines("abc")
+      k Integer = ls
+      return k
+    }
+    @stored = {
+      ls Lines = Lines("q")
+      (text) = ...ls
+      return text
+    }
+    @point = {
+      t Text = Point(3, 4)
+      return t
+    }
+    @span = {
+      s Span = Span(from: 2, to: 7)
+      k Integer = s
+      return k
+    }
   `;
 
   it('an entry, called through the type', async () => {
@@ -86,6 +129,43 @@ describe('a type namespace', () => {
       { output: { id: '1', re: ['n=6'], ty: ['Text'], to: 'c' } },
     );
   });
+
+  describe('a type presents itself', () => {
+    it('as a List, through its List presentation', async () => {
+      await expectBehavior(script,
+        { input: { id: '1', op: 'list', from: 'c' } },
+        { output: { id: '1', re: [{ value: ['a', 'b'] }], ty: [{ value: ['%t', 'List', ['Text']] }], to: 'c' } },
+      );
+    });
+
+    it('as an Integer, from a name of the type', async () => {
+      await expectBehavior(script,
+        { input: { id: '1', op: 'size', from: 'c' } },
+        { output: { id: '1', re: [3], ty: ['Integer'], to: 'c' } },
+      );
+    });
+
+    it('a spread reads the stored value, whatever it presents itself as', async () => {
+      await expectBehavior(script,
+        { input: { id: '1', op: 'stored', from: 'c' } },
+        { output: { id: '1', re: ['q'], ty: ['Text'], to: 'c' } },
+      );
+    });
+
+    it('a type of several positional fields', async () => {
+      await expectBehavior(script,
+        { input: { id: '1', op: 'point', from: 'c' } },
+        { output: { id: '1', re: ['3, 4'], ty: ['Text'], to: 'c' } },
+      );
+    });
+
+    it('a type of named fields, its param typed', async () => {
+      await expectBehavior(script,
+        { input: { id: '1', op: 'span', from: 'c' } },
+        { output: { id: '1', re: [5], ty: ['Integer'], to: 'c' } },
+      );
+    });
+  });
 });
 
 // A type presents itself as other types: `as T = (v) -> …` takes the type's value,
@@ -129,88 +209,6 @@ describe('an entry of a type\'s block takes more clauses with <<', () => {
       { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
       { input: { id: '2', test: { get: '~i' }, from: 't' } },
       { output: { id: '2', re: [[{ count: 3 }]], ty: [':Item'], to: 't' } },
-    );
-  });
-});
-
-describe('a type presents itself', () => {
-  const script = `
-    type Lines(Text) {
-      as List[Text] = (lines) -> {
-        text Text = ...lines
-        Text.split(text, ",")
-      }
-      as Integer = (lines) -> {
-        text Text = ...lines
-        Text.size(text)
-      }
-    }
-    type Point(Integer, Integer) {
-      as Text = (point) -> {
-        x, y = ...point
-        "#{x}, #{y}"
-      }
-    }
-    type Span(from: Integer, to: Integer) {
-      as Integer = (span Span) -> span.to - span.from
-    }
-    @list = {
-      xs List[Text] = Lines("a,b")
-      return value: xs
-    }
-    @size = {
-      ls Lines = Lines("abc")
-      k Integer = ls
-      return k
-    }
-    @stored = {
-      ls Lines = Lines("q")
-      (text) = ...ls
-      return text
-    }
-    @point = {
-      t Text = Point(3, 4)
-      return t
-    }
-    @span = {
-      s Span = Span(from: 2, to: 7)
-      k Integer = s
-      return k
-    }
-  `;
-
-  it('as a List, through its List presentation', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: 'list', from: 'c' } },
-      { output: { id: '1', re: [{ value: ['a', 'b'] }], ty: [{ value: ['%t', 'List', ['Text']] }], to: 'c' } },
-    );
-  });
-
-  it('as an Integer, from a name of the type', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: 'size', from: 'c' } },
-      { output: { id: '1', re: [3], ty: ['Integer'], to: 'c' } },
-    );
-  });
-
-  it('a spread reads the stored value, whatever it presents itself as', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: 'stored', from: 'c' } },
-      { output: { id: '1', re: ['q'], ty: ['Text'], to: 'c' } },
-    );
-  });
-
-  it('a type of several positional fields', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: 'point', from: 'c' } },
-      { output: { id: '1', re: ['3, 4'], ty: ['Text'], to: 'c' } },
-    );
-  });
-
-  it('a type of named fields, its param typed', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: 'span', from: 'c' } },
-      { output: { id: '1', re: [5], ty: ['Integer'], to: 'c' } },
     );
   });
 });

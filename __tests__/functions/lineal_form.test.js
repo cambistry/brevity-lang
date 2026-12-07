@@ -344,6 +344,22 @@ const edgeCaseScript = `
   getTwo = () -->
     return (1, 2)
   end#getTwo
+
+  @fooStruct = () -->
+    s (result: Integer) = square(10)
+    result: x Integer = s
+    return :x
+  end@fooStruct
+
+  @sum = (
+    a Integer
+    b Integer
+  ) -->
+    s Integer = a + b
+
+    t Integer = s * 2
+    t
+  end@sum
 `;
 
 describe('lineal function — silent (. stop)', () => {
@@ -353,23 +369,9 @@ describe('lineal function — silent (. stop)', () => {
 });
 
 describe('lineal function — a reply bound whole', () => {
-  const script = `
-    @fooStruct = () -->
-      s (result: Integer) = square(10)
-      result: x Integer = s
-      return :x
-    end@fooStruct
-
-    square = (
-      num Integer
-    ) -->
-      sq Integer = num * num
-      return (result: sq)
-    end#square
-  `;
 
   it('result assigned as a whole tuple, then destructured', async () => {
-    await expectBehavior(script,
+    await expectBehavior(edgeCaseScript,
       { input: { id: '1', op: 'fooStruct', from: 'caller' } },
       { output: { id: '1', 'ty': [{ x: 'Integer' }], re: [{ x: 100 }], to: 'caller' } },
     );
@@ -480,20 +482,9 @@ describe('lineal function — forms and closers', () => {
 });
 
 describe('lineal function — a closer and a blank line at runtime', () => {
-  const script = `
-    @sum = (
-      a Integer
-      b Integer
-    ) -->
-      s Integer = a + b
-
-      t Integer = s * 2
-      t
-    end@sum
-  `;
 
   it('replies its tail, past the blank line', async () => {
-    await expectBehavior(script,
+    await expectBehavior(edgeCaseScript,
       { input: { id: '1', op: [[2, 3], 'sum'], ty: [['Integer', 'Integer']], from: 'c' } },
       { output: { id: '1', re: [10], ty: ['Integer'], to: 'c' } },
     );

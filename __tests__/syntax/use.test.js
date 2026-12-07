@@ -381,19 +381,6 @@ describe('use — the manifest', () => {
   });
 });
 
-describe('use — a value', () => {
-  it('a typed binding is a value the host supplies at load', async () => {
-    const actor = await createActor(`
-      use n Integer = limit
-      @get = () -> n + 1
-    `, { constructorArgs: { limit: 41 } });
-    await expectActorBehavior(actor,
-      { input: { id: '1', op: 'get', from: 'c' } },
-      { output: { id: '1', re: [42], ty: ['Integer'], to: 'c' } },
-    );
-  });
-});
-
 describe('use — in inner scopes, the entry is the file\'s', () => {
   it('in a nested actor', () => {
     expect(extract(`
@@ -522,9 +509,12 @@ describe('use — errors', () => {
   });
 });
 
-// One path under two names (`use Svc = "./svc"`, `use :Counter = "./svc"`): each reads the path's
-// one document.
-describe('use — one path under two names', () => {
+// Documents and a value the host supplies at load, in one build. One path under two names
+// (`use Svc = "./svc"`, `use :Counter = "./svc"`): each reads the path's one document. A source
+// may start from a dependency a `use` above binds: after `use Board = "./board"`,
+// `use Board::Column` reaches `Column` in `./board`, as `use :Column = "./board"` does
+// (notes/use-from-2026-12-02.md). A typed binding (`use n Integer = limit`) is a value.
+describe('use — documents and values the host supplies', () => {
   const svc = {
     public: { f: [{ args: [], re: ['Integer'], writes: false }] },
     ':Counter': {
@@ -532,9 +522,14 @@ describe('use — one path under two names', () => {
       instance: { public: { get: [{ re: ['Integer'], writes: false }] } },
     },
   };
+  const board = { public: { first: [{ re: [':Column'], writes: false }] }, types: { ':Column': [{ slug: 'Text' }] } };
+  const load = { compileOptions: { remotes: [{ path: './svc', service: svc }, { path: './board', service: board }] }, constructorArgs: { limit: 41 } };
   const script = `
     use Svc = "./svc"
     use :Counter = "./svc"
+    use Board = "./board"
+    use Board::Column
+    use n Integer = limit
     @viaService = {
       x Integer = Svc.f()
       return x
@@ -544,10 +539,23 @@ describe('use — one path under two names', () => {
       y Integer = c.get()
       return y
     }
+    @slug = {
+      col Column = Board.first()
+      return col.slug
+    }
+    @get = () -> n + 1
   `;
 
-  it('both names call the one service', async () => {
-    const actor = await createActor(script, { compileOptions: { remotes: [{ path: './svc', service: svc }] } });
+  it('a typed binding is a value the host supplies at load', async () => {
+    const actor = await createActor(script, load);
+    await expectActorBehavior(actor,
+      { input: { id: '1', op: 'get', from: 'c' } },
+      { output: { id: '1', re: [42], ty: ['Integer'], to: 'c' } },
+    );
+  });
+
+  it('one path under two names: both call the one service', async () => {
+    const actor = await createActor(script, load);
     await expectActorBehavior(actor,
       { input: { id: 'a', op: 'viaService', from: 'c' } },
       { output: { id: '1', op: 'f', to: './svc', from: ':viaService' } },
@@ -561,24 +569,9 @@ describe('use — one path under two names', () => {
       { output: { id: 'b', re: [4], ty: ['Integer'], to: 'c' } },
     );
   });
-});
 
-// A source may start from a dependency a `use` above binds: after `use Board = "./board"`,
-// `use Board::Column` reaches `Column` in `./board`, as `use :Column = "./board"` does.
-// See notes/use-from-2026-12-02.md.
-describe('use — a source through a dependency bound above', () => {
-  const board = { public: { first: [{ re: [':Column'], writes: false }] }, types: { ':Column': [{ slug: 'Text' }] } };
-  const script = `
-    use Board = "./board"
-    use Board::Column
-    @slug = {
-      c Column = Board.first()
-      return c.slug
-    }
-  `;
-
-  it('its part is the dependency\'s: a value it replies is one', async () => {
-    const actor = await createActor(script, { compileOptions: { remotes: [{ path: './board', service: board }] } });
+  it('a source through a dependency bound above: its part is the dependency\'s, a value it replies is one', async () => {
+    const actor = await createActor(script, load);
     await expectActorBehavior(actor,
       { input: { id: 'a', op: 'slug', from: 'c' } },
       { output: { id: '1', op: 'first', to: './board', from: ':slug' } },

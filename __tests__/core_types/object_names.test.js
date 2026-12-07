@@ -14,6 +14,18 @@ describe('a tuple\'s names, sorted on the wire', () => {
       inner = (b: 1, a: 2)
       return z: inner, y: "y"
     }
+
+    @last = (n Integer, o (a: Integer)) -> {
+      return o
+    }
+    both = (a (m: Integer)) -> {
+      return ...a, n: 1
+    }
+    @viaFn = {
+      given = (m: 2)
+      :m Integer, :n Integer = both(given)
+      return :m, :n
+    }
   `;
 
   it('a tuple built in reverse order', async () => {
@@ -35,6 +47,24 @@ describe('a tuple\'s names, sorted on the wire', () => {
       { input: { id: '1', op: 'nested', from: 'c' } },
       { output: inNameOrder({ id: '1', re: [{ y: 'y', z: { a: 2, b: 1 } }], to: 'c', ty: [{ y: 'Text', z: [{ a: 'Integer', b: 'Integer' }] }] }) },
     );
+  });
+
+  // A tuple is unpacked by the shape the compiler knows or by the message's `ty`, never by
+  // looking at the value: a tuple last among positional values is one of them.
+  describe('a tuple, a positional value', () => {
+    it('last among an op\'s args', async () => {
+      await expectBehavior(script,
+        { input: { id: '1', op: [[1, { a: 2 }], 'last'], ty: [['Integer', [{ a: 'Integer' }]]], from: 'c' } },
+        { output: { id: '1', re: [{ a: 2 }], to: 'c', ty: [{ a: 'Integer' }] } },
+      );
+    });
+
+    it('the one arg of an own call', async () => {
+      await expectBehavior(script,
+        { input: { id: '1', op: 'viaFn', from: 'c' } },
+        { output: inNameOrder({ id: '1', re: [{ m: 2, n: 1 }], to: 'c', ty: [{ m: 'Integer', n: 'Integer' }] }) },
+      );
+    });
   });
 });
 
@@ -86,38 +116,6 @@ describe('a reply\'s spreads and the fields beside them', () => {
     await expectBehavior(script,
       { input: { id: '1', test: { op: '~both' }, from: 't' } },
       { output: inNameOrder({ id: '1', re: [{ m: 2, n: 1 }], to: 't', ty: [{ m: 'Integer', n: 'Integer' }] }) },
-    );
-  });
-});
-
-// A tuple is unpacked by the shape the compiler knows or by the message's `ty`, never by
-// looking at the value: a tuple last among positional values is one of them.
-describe('a tuple, a positional value', () => {
-  const script = `
-    @last = (n Integer, o (a: Integer)) -> {
-      return o
-    }
-    both = (a (m: Integer)) -> {
-      return ...a, n: 1
-    }
-    @viaFn = {
-      given = (m: 2)
-      :m Integer, :n Integer = both(given)
-      return :m, :n
-    }
-  `;
-
-  it('last among an op\'s args', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: [[1, { a: 2 }], 'last'], ty: [['Integer', [{ a: 'Integer' }]]], from: 'c' } },
-      { output: { id: '1', re: [{ a: 2 }], to: 'c', ty: [{ a: 'Integer' }] } },
-    );
-  });
-
-  it('the one arg of an own call', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: 'viaFn', from: 'c' } },
-      { output: inNameOrder({ id: '1', re: [{ m: 2, n: 1 }], to: 'c', ty: [{ m: 'Integer', n: 'Integer' }] }) },
     );
   });
 });

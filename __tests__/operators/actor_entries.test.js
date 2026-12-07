@@ -13,6 +13,12 @@ describe('an actor\'s entries on the wire', () => {
     set @[key Text] = (v Text) -> { @log <- List.append(@log, "#{key}=#{v}") }
     @r = { x Text = self["k"]; return x }
     @w! = { self["k"] <- "v" }
+
+    @put! = (x *Text, v Text) -> { x <- "#{x}+#{v}" }
+    @look = (x &Text) -> "<#{x}>"
+    @putWaits! = (x *Text, v Text) -> { x <-- v }
+    @putUsed! = (x *Text, v Text) -> { _ = x <- v }
+    @putTail! = (x *Text, v Text) : Text -> x <- v
   `;
 
   it('$get at an entry runs its [key]', async () => {
@@ -52,6 +58,64 @@ describe('an actor\'s entries on the wire', () => {
       { input: { id: '2', op: '$get', to: ':log', from: 'c' } },
       { output: { id: '2', re: [['k=v']], ty: [['%t', 'List', ['Text']]], to: 'c', from: ':log' } },
     );
+  });
+
+  // From another file, a grant arrives as the entry's address, tagged with the param's ref type;
+  // the function reads and writes there. The other side is played by the test.
+  describe('an actor\'s entry granted from another file', () => {
+    it('read and written at its address', async () => {
+      await expectBehavior(script,
+        { input: { id: '1', op: [['#<svc:C:1:[k]>', 'v'], 'put!'], ty: [['*Text', 'Text']], from: 'svc' } },
+        { output: { id: '1', op: '$get', to: 'svc:C:1:[k]', from: ':put!' } },
+        { input: { id: '1', re: ['k!'], ty: ['Text'], from: 'svc:C:1:[k]' } },
+        { output: { id: '2', op: [['k!+v'], '$set.'], ty: [['Text']], to: 'svc:C:1:[k]', from: ':put!' } },
+        { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'svc' } },
+      );
+    });
+
+    // A write that waits (\`<--\`, or one whose value is used) sends \`$set\` and goes on at its
+    // reply, the entry's address. notes/writes-are-one-way-2026-12-07.md.
+    it('written, waiting for the write', async () => {
+      await expectBehavior(script,
+        { input: { id: '1', op: [['#<svc:C:1:[k]>', 'v'], 'putWaits!'], ty: [['*Text', 'Text']], from: 'svc' } },
+        { output: { id: '1', op: [['v'], '$set'], ty: [['Text']], to: 'svc:C:1:[k]', from: ':putWaits!' } },
+        { input: { id: '1', re: ['#<svc:C:1:[k]>'], ty: ['*Text'], from: 'svc:C:1:[k]' } },
+        { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'svc' } },
+        { input: { id: '2', op: [['#<svc:C:1:[k]>', 'w'], 'putUsed!'], ty: [['*Text', 'Text']], from: 'svc' } },
+        { output: { id: '2', op: [['w'], '$set'], ty: [['Text']], to: 'svc:C:1:[k]', from: ':putUsed!' } },
+        { input: { id: '2', re: ['#<svc:C:1:[k]>'], ty: ['*Text'], from: 'svc:C:1:[k]' } },
+        { output: { id: '2', re: ['#<:>'], ty: ['*'], to: 'svc' } },
+      );
+    });
+
+    // A typed function's tail write is its reply, the entry as the type takes it: a Text, read
+    // once the write is acked.
+    it('written as a typed function\'s tail, its reply the value read back', async () => {
+      await expectBehavior(script,
+        { input: { id: '1', op: [['#<svc:C:1:[k]>', 'v'], 'putTail!'], ty: [['*Text', 'Text']], from: 'svc' } },
+        { output: { id: '1', op: [['v'], '$set'], ty: [['Text']], to: 'svc:C:1:[k]', from: ':putTail!' } },
+        { input: { id: '1', re: ['#<svc:C:1:[k]>'], ty: ['*Text'], from: 'svc:C:1:[k]' } },
+        { output: { id: '2', op: '$get', to: 'svc:C:1:[k]', from: ':putTail!' } },
+        { input: { id: '2', re: ['v!'], ty: ['Text'], from: 'svc:C:1:[k]' } },
+        { output: { id: '1', re: ['v!'], ty: ['Text'], to: 'svc' } },
+      );
+    });
+
+    it('read', async () => {
+      await expectBehavior(script,
+        { input: { id: '1', op: [['#<svc:C:1:[k]>'], 'look'], ty: [['&Text']], from: 'svc' } },
+        { output: { id: '1', op: '$get', to: 'svc:C:1:[k]', from: ':look' } },
+        { input: { id: '1', re: ['k!'], ty: ['Text'], from: 'svc:C:1:[k]' } },
+        { output: { id: '1', re: ['<k!>'], ty: ['Text'], to: 'svc' } },
+      );
+    });
+
+    it('a grant of another type is not this function\'s', async () => {
+      await expectBehavior(script,
+        { input: { id: '1', op: [['#<svc:C:1:[k]>'], 'look'], ty: [['*Text']], from: 'svc' } },
+        { output: { id: '1', ex: { look: 'unhandled' }, to: 'svc' } },
+      );
+    });
   });
 });
 
@@ -205,72 +269,6 @@ describe('an actor\'s entry granted to a function', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'ownCell!', from: 'c' } },
       { output: { id: '1', re: [2], ty: ['Integer'], to: 'c' } },
-    );
-  });
-});
-
-// From another file, a grant arrives as the entry's address, tagged with the param's ref type;
-// the function reads and writes there. The other side is played by the test.
-describe('an actor\'s entry granted from another file', () => {
-  const script = `
-    @put! = (x *Text, v Text) -> { x <- "#{x}+#{v}" }
-    @look = (x &Text) -> "<#{x}>"
-    @putWaits! = (x *Text, v Text) -> { x <-- v }
-    @putUsed! = (x *Text, v Text) -> { _ = x <- v }
-    @putTail! = (x *Text, v Text) : Text -> x <- v
-  `;
-
-  it('read and written at its address', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: [['#<svc:C:1:[k]>', 'v'], 'put!'], ty: [['*Text', 'Text']], from: 'svc' } },
-      { output: { id: '1', op: '$get', to: 'svc:C:1:[k]', from: ':put!' } },
-      { input: { id: '1', re: ['k!'], ty: ['Text'], from: 'svc:C:1:[k]' } },
-      { output: { id: '2', op: [['k!+v'], '$set.'], ty: [['Text']], to: 'svc:C:1:[k]', from: ':put!' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'svc' } },
-    );
-  });
-
-  // A write that waits (\`<--\`, or one whose value is used) sends \`$set\` and goes on at its
-  // reply, the entry's address. notes/writes-are-one-way-2026-12-07.md.
-  it('written, waiting for the write', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: [['#<svc:C:1:[k]>', 'v'], 'putWaits!'], ty: [['*Text', 'Text']], from: 'svc' } },
-      { output: { id: '1', op: [['v'], '$set'], ty: [['Text']], to: 'svc:C:1:[k]', from: ':putWaits!' } },
-      { input: { id: '1', re: ['#<svc:C:1:[k]>'], ty: ['*Text'], from: 'svc:C:1:[k]' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'svc' } },
-      { input: { id: '2', op: [['#<svc:C:1:[k]>', 'w'], 'putUsed!'], ty: [['*Text', 'Text']], from: 'svc' } },
-      { output: { id: '2', op: [['w'], '$set'], ty: [['Text']], to: 'svc:C:1:[k]', from: ':putUsed!' } },
-      { input: { id: '2', re: ['#<svc:C:1:[k]>'], ty: ['*Text'], from: 'svc:C:1:[k]' } },
-      { output: { id: '2', re: ['#<:>'], ty: ['*'], to: 'svc' } },
-    );
-  });
-
-  // A typed function's tail write is its reply, the entry as the type takes it: a Text, read
-  // once the write is acked.
-  it('written as a typed function\'s tail, its reply the value read back', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: [['#<svc:C:1:[k]>', 'v'], 'putTail!'], ty: [['*Text', 'Text']], from: 'svc' } },
-      { output: { id: '1', op: [['v'], '$set'], ty: [['Text']], to: 'svc:C:1:[k]', from: ':putTail!' } },
-      { input: { id: '1', re: ['#<svc:C:1:[k]>'], ty: ['*Text'], from: 'svc:C:1:[k]' } },
-      { output: { id: '2', op: '$get', to: 'svc:C:1:[k]', from: ':putTail!' } },
-      { input: { id: '2', re: ['v!'], ty: ['Text'], from: 'svc:C:1:[k]' } },
-      { output: { id: '1', re: ['v!'], ty: ['Text'], to: 'svc' } },
-    );
-  });
-
-  it('read', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: [['#<svc:C:1:[k]>'], 'look'], ty: [['&Text']], from: 'svc' } },
-      { output: { id: '1', op: '$get', to: 'svc:C:1:[k]', from: ':look' } },
-      { input: { id: '1', re: ['k!'], ty: ['Text'], from: 'svc:C:1:[k]' } },
-      { output: { id: '1', re: ['<k!>'], ty: ['Text'], to: 'svc' } },
-    );
-  });
-
-  it('a grant of another type is not this function\'s', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: [['#<svc:C:1:[k]>'], 'look'], ty: [['*Text']], from: 'svc' } },
-      { output: { id: '1', ex: { look: 'unhandled' }, to: 'svc' } },
     );
   });
 });

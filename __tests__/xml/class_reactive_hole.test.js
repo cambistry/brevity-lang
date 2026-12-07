@@ -40,6 +40,15 @@ describe('a reactive hole in an element a class instance\'s function makes', () 
       b = Box("ready")
       return b.make()
     }
+
+    Shown = *(initial Text) -> {
+      text *Text = initial
+      as node = () -> <node>[{{ text }}]</node>
+    }
+    @project. = {
+      b = Shown("ready")
+      shown = b as node
+    }
   `;
 
   it('names the instance, which answers the host', async () => {
@@ -111,31 +120,19 @@ describe('a reactive hole in an element a class instance\'s function makes', () 
       ],
     });
   });
-});
 
-describe('a reactive hole in a class instance\'s element projection', () => {
-  const script = `
-    use :node = "Scene"
-    Box = *(initial Text) -> {
-      text *Text = initial
-      as node = () -> <node>[{{ text }}]</node>
-    }
-    @build. = {
-      b = Box("ready")
-      shown = b as node
-    }
-  `;
-
-  it('names the instance, which answers the host', async () => {
-    await createActor(script, {
-      compileOptions: { remotes },
-      expects: [
-        { input: { id: 'a', op: 'build.', from: 'c' } },
-        { output: { id: '1', op: [[{ children: ['[', '#<:~Box:1:@0>', ']'] }], '$new'], ty: [[{ children: ['Text', ['%f', { re: ['Text'], writes: false }], 'Text'] }]], to: 'Scene:node', from: ':~Box:1' } },
-        { input: { id: '1', re: ['#<Scene:node:1>'], ty: ['Scene:node'], to: ':~Box:1', from: 'Scene:node' } },
-        { input: { id: 's', op: '@0', to: ':~Box:1:@0', from: 'Scene' } },
-        { output: { id: 's', re: ['ready'], ty: ['Text'], to: 'Scene', from: ':~Box:1:@0' } },
-      ],
+  describe('a reactive hole in a class instance\'s element projection', () => {
+    it('names the instance, which answers the host', async () => {
+      await createActor(script, {
+        compileOptions: { remotes },
+        expects: [
+          { input: { id: 'a', op: 'project.', from: 'c' } },
+          { output: { id: '1', op: [[{ children: ['[', '#<:~Shown:1:@0>', ']'] }], '$new'], ty: [[{ children: ['Text', ['%f', { re: ['Text'], writes: false }], 'Text'] }]], to: 'Scene:node', from: ':~Shown:1' } },
+          { input: { id: '1', re: ['#<Scene:node:1>'], ty: ['Scene:node'], to: ':~Shown:1', from: 'Scene:node' } },
+          { input: { id: 's', op: '@0', to: ':~Shown:1:@0', from: 'Scene' } },
+          { output: { id: 's', re: ['ready'], ty: ['Text'], to: 'Scene', from: ':~Shown:1:@0' } },
+        ],
+      });
     });
   });
 });

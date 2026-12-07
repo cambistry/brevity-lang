@@ -72,6 +72,12 @@ describe('type defaults — construction', () => {
     }
     @whole = () -> Prefs(size: 3)
     @same = () -> result: Prefs() == Prefs("plain", size: 12, note: null)
+
+    type Game(Boolean?, turn: Integer?)
+    @valuePresent = () -> result: (Game(true, turn: 5).turn ?? 0)
+    @valueOmitted = () -> result: (Game(true).turn ?? 99)
+    @isPresent = () -> result: (Game(true, turn: 5).turn)?
+    @isAbsent = () -> result: (Game(true).turn)?
   `;
 
   it('an omitted field takes its default', async () => {
@@ -91,43 +97,36 @@ describe('type defaults — construction', () => {
       { output: { id: '2', re: [{ result: true }], ty: [{ result: 'Boolean' }], to: 'c' } },
     );
   });
-});
 
-describe('type defaults — a nullable field\'s', () => {
-  const script = `
-    type Game(Boolean?, turn: Integer?)
-    @valuePresent = () -> result: (Game(true, turn: 5).turn ?? 0)
-    @valueOmitted = () -> result: (Game(true).turn ?? 99)
-    @isPresent = () -> result: (Game(true, turn: 5).turn)?
-    @isAbsent = () -> result: (Game(true).turn)?
-  `;
+  describe('type defaults — a nullable field\'s', () => {
 
-  it('?? returns the value when given', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: 'valuePresent', from: 'c' } },
-      { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 5 }], to: 'c' } },
-    );
-  });
+    it('?? returns the value when given', async () => {
+      await expectBehavior(script,
+        { input: { id: '1', op: 'valuePresent', from: 'c' } },
+        { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 5 }], to: 'c' } },
+      );
+    });
 
-  it('?? falls back when the field was omitted', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: 'valueOmitted', from: 'c' } },
-      { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 99 }], to: 'c' } },
-    );
-  });
+    it('?? falls back when the field was omitted', async () => {
+      await expectBehavior(script,
+        { input: { id: '1', op: 'valueOmitted', from: 'c' } },
+        { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 99 }], to: 'c' } },
+      );
+    });
 
-  it('(expr)? is true when given', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: 'isPresent', from: 'c' } },
-      { output: { id: '1', 'ty': [{ result: 'Boolean' }], re: [{ result: true }], to: 'c' } },
-    );
-  });
+    it('(expr)? is true when given', async () => {
+      await expectBehavior(script,
+        { input: { id: '1', op: 'isPresent', from: 'c' } },
+        { output: { id: '1', 'ty': [{ result: 'Boolean' }], re: [{ result: true }], to: 'c' } },
+      );
+    });
 
-  it('(expr)? is false when omitted', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: 'isAbsent', from: 'c' } },
-      { output: { id: '1', 'ty': [{ result: 'Boolean' }], re: [{ result: false }], to: 'c' } },
-    );
+    it('(expr)? is false when omitted', async () => {
+      await expectBehavior(script,
+        { input: { id: '1', op: 'isAbsent', from: 'c' } },
+        { output: { id: '1', 'ty': [{ result: 'Boolean' }], re: [{ result: false }], to: 'c' } },
+      );
+    });
   });
 });
 
@@ -148,6 +147,27 @@ describe('a nullable param defaults to null', () => {
       return v
     }
     @pub = (n Integer, m Integer?) -> result: n + (m ?? 10)
+
+    type Meta(created: Text | null, commit: Text | null)
+    type Doc(Text) {
+      meta = (d Doc) -> {
+        t Text = ...d
+        Meta(created: t, commit: null)
+      }
+      set meta = (d Doc, m Meta) -> {
+        Doc("#{Doc.head(m)}x")
+      }
+      head = (m Meta) -> {
+        created = if m.created == null { "" } else { "created: #{m.created}\\n" }
+        commit = if m.commit == null { "" } else { "commit: #{m.commit}\\n" }
+        "#{created}#{commit}"
+      }
+    }
+    @write = () -> {
+      doc Doc = Doc.meta(Doc("# a\\n"), Meta(created: "c"))
+      t Text = ...doc
+      return t
+    }
   `;
 
   it('a function\'s, so a call may omit it', async () => {
@@ -171,6 +191,18 @@ describe('a nullable param defaults to null', () => {
       f = (a Text?, b Integer) -> b
       @go = () -> { v Integer = f(1); return v }
     `)).toThrow();
+  });
+
+  // A view's setter takes its value in wire form, where a null field isn't sent: it reads it
+  // as null again, its default.
+  describe('type defaults — a null field through a view', () => {
+
+    it('reads as null', async () => {
+      await expectBehavior(script,
+        { input: { id: '1', op: 'write', from: 'c' } },
+        { output: { id: '1', re: ['created: c\nx'], ty: ['Text'], to: 'c' } },
+      );
+    });
   });
 });
 
@@ -199,40 +231,6 @@ describe('types show their optional fields bracketed', () => {
       type Btn(on: (Integer, [Text]) -> ())
       @go = () -> { b = Btn(on: 3); return 1 }
     `)).toThrow('(Integer, [Text]) -> ()');
-  });
-});
-
-// A view's setter takes its value in wire form, where a null field isn't sent: it reads it
-// as null again, its default.
-describe('type defaults — a null field through a view', () => {
-  const script = `
-    type Meta(created: Text | null, commit: Text | null)
-    type Doc(Text) {
-      meta = (d Doc) -> {
-        t Text = ...d
-        Meta(created: t, commit: null)
-      }
-      set meta = (d Doc, m Meta) -> {
-        Doc("#{Doc.head(m)}x")
-      }
-      head = (m Meta) -> {
-        created = if m.created == null { "" } else { "created: #{m.created}\\n" }
-        commit = if m.commit == null { "" } else { "commit: #{m.commit}\\n" }
-        "#{created}#{commit}"
-      }
-    }
-    @write = () -> {
-      doc Doc = Doc.meta(Doc("# a\\n"), Meta(created: "c"))
-      t Text = ...doc
-      return t
-    }
-  `;
-
-  it('reads as null', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: 'write', from: 'c' } },
-      { output: { id: '1', re: ['created: c\nx'], ty: ['Text'], to: 'c' } },
-    );
   });
 });
 

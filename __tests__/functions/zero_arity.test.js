@@ -1,4 +1,4 @@
-import { expectBehavior, createActor, compileSource } from '../helpers.js';
+import { expectBehavior, createActor, expectActorBehavior, compileSource } from '../helpers.js';
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // Parens are optional on a call with no args: `get`, `@get`, `bump!`, `c.total`,
@@ -114,6 +114,14 @@ describe('zero-arity calls without parens', () => {
       v Integer = c.total
       return v
     }
+
+    use Svc = "/svc" as {
+      count () -> (Integer)
+    }
+    @go = {
+      v Integer = Svc.count
+      return v
+    }
   `;
 
   it('a local function', async () => {
@@ -214,21 +222,8 @@ describe('zero-arity calls without parens', () => {
       { output: { id: '4', re: [11], ty: ['Integer'], to: 'c' } },
     );
   });
-});
 
-describe('zero-arity calls on a dependency', () => {
-  const script = `
-    use Svc = "/svc" as {
-      count () -> (Integer)
-    }
-
-    @go = {
-      v Integer = Svc.count
-      return v
-    }
-  `;
-
-  it('a function in its doc is called', async () => {
+  it('on a dependency: a function in its doc is called', async () => {
     await expectBehavior(script,
       { input: { id: '99', op: 'go', from: 'c' } },
       { output: expect.objectContaining({ op: 'count' }) },
@@ -238,7 +233,7 @@ describe('zero-arity calls on a dependency', () => {
   });
 });
 
-describe('zero-arity calls at a file\'s top level, in a handler and ending a writer', () => {
+describe('zero-arity calls at a file\'s top level, in a handler and ending a writer, and in a binding from a dependency', () => {
   const script = `
     C = *{
       @a *Integer = 0
@@ -261,10 +256,29 @@ describe('zero-arity calls at a file\'s top level, in a handler and ending a wri
       x <- 100
       bump!
     }
+    use Svc = "svc" as { count () -> (Integer) }
+    k Integer = Svc.count
   `;
 
+  it('the function in a dependency\'s doc is called as the file starts, in a binding at the top level', async () => {
+    await createActor(script, {
+      expects: [
+        { output: { id: '2', op: 'count', to: 'svc' } },
+        { input: { id: '2', re: [5], ty: ['Integer'] } },
+        { input: { id: 'k', test: { get: '~k' }, from: 't' } },
+        { output: { id: 'k', re: [5], ty: ['Integer'], to: 't' } },
+      ],
+    });
+  });
+
   it('a branch at the top level, a sub handler\'s body, and a writer\'s last line each call it', async () => {
-    await expectBehavior(script,
+    const actor = await createActor(script, {
+      expects: [
+        { output: { id: '2', op: 'count', to: 'svc' } },
+        { input: { id: '2', re: [5], ty: ['Integer'] } },
+      ],
+    });
+    await expectActorBehavior(actor,
       { input: { id: '1', op: 'x', from: 'c' } },
       { output: { id: '1', re: [11], ty: ['Integer'], to: 'c' } },
       { input: { id: '2', op: 'poke!', from: 'c' } },
@@ -276,24 +290,6 @@ describe('zero-arity calls at a file\'s top level, in a handler and ending a wri
       { input: { id: '5', op: 'x', from: 'c' } },
       { output: { id: '5', re: [101], ty: ['Integer'], to: 'c' } },
     );
-  });
-});
-
-describe('zero-arity calls on a dependency, in a binding at the top level', () => {
-  const script = `
-    use Svc = "svc" as { count () -> (Integer) }
-    k Integer = Svc.count
-  `;
-
-  it('the function in its doc is called as the file starts', async () => {
-    await createActor(script, {
-      expects: [
-        { output: { id: '1', op: 'count', to: 'svc' } },
-        { input: { id: '1', re: [5], ty: ['Integer'] } },
-        { input: { id: 'k', test: { get: '~k' }, from: 't' } },
-        { output: { id: 'k', re: [5], ty: ['Integer'], to: 't' } },
-      ],
-    });
   });
 });
 

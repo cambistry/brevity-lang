@@ -19,6 +19,18 @@ describe('return in a class constructor block', () => {
       @n = () -> n
       as Integer = () -> k * 3
     }
+
+    @Base = *(n Integer) -> { @n = () -> n }
+    @Sub = @Base ^ *(k Integer) -> {
+      seen *Integer = 0
+      if (k < 0) {
+        super(0)
+        return
+      }
+      super(k * 10)
+      seen <- 1
+      @seen = () -> seen
+    }
   `;
 
   it('a bare return in an if ends construction, and the caller gets the actor', async () => {
@@ -57,6 +69,25 @@ describe('return in a class constructor block', () => {
       { input: { id: '3', op: ['Text', '$as'], to: ':Box:1', from: 'c' } },
       { output: { id: '3', ex: { $as: 'unhandled' }, to: 'c', from: ':Box:1' } },
     );
+  });
+
+  describe('return after super in a constructor block', () => {
+    it('the base is built on the path that returns', async () => {
+      await expectBehavior(script,
+        { input: { id: '1', op: [[-1], '$new'], ty: [['Integer']], to: ':Sub', from: 'c' } },
+        { output: { id: '1', re: ['#<:Sub:1>'], ty: [':Sub'], to: 'c', from: ':Sub' } },
+        { input: { id: '2', op: 'n', to: ':Sub:1', from: 'c' } },
+        { output: { id: '2', re: [0], ty: ['Integer'], to: 'c', from: ':Sub:1' } },
+        { input: { id: '3', op: 'seen', to: ':Sub:1', from: 'c' } },
+        { output: { id: '3', re: [0], ty: ['Integer'], to: 'c', from: ':Sub:1' } },
+        { input: { id: '4', op: [[2], '$new'], ty: [['Integer']], to: ':Sub', from: 'c' } },
+        { output: { id: '4', re: ['#<:Sub:2>'], ty: [':Sub'], to: 'c', from: ':Sub' } },
+        { input: { id: '5', op: 'n', to: ':Sub:2', from: 'c' } },
+        { output: { id: '5', re: [20], ty: ['Integer'], to: 'c', from: ':Sub:2' } },
+        { input: { id: '6', op: 'seen', to: ':Sub:2', from: 'c' } },
+        { output: { id: '6', re: [1], ty: ['Integer'], to: 'c', from: ':Sub:2' } },
+      );
+    });
   });
 });
 
@@ -159,35 +190,3 @@ describe('return in a constructor block — compile errors', () => {
   });
 });
 
-describe('return after super in a constructor block', () => {
-  const script = `
-    @Base = *(n Integer) -> { @n = () -> n }
-    @Sub = @Base ^ *(k Integer) -> {
-      seen *Integer = 0
-      if (k < 0) {
-        super(0)
-        return
-      }
-      super(k * 10)
-      seen <- 1
-      @seen = () -> seen
-    }
-  `;
-
-  it('the base is built on the path that returns', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: [[-1], '$new'], ty: [['Integer']], to: ':Sub', from: 'c' } },
-      { output: { id: '1', re: ['#<:Sub:1>'], ty: [':Sub'], to: 'c', from: ':Sub' } },
-      { input: { id: '2', op: 'n', to: ':Sub:1', from: 'c' } },
-      { output: { id: '2', re: [0], ty: ['Integer'], to: 'c', from: ':Sub:1' } },
-      { input: { id: '3', op: 'seen', to: ':Sub:1', from: 'c' } },
-      { output: { id: '3', re: [0], ty: ['Integer'], to: 'c', from: ':Sub:1' } },
-      { input: { id: '4', op: [[2], '$new'], ty: [['Integer']], to: ':Sub', from: 'c' } },
-      { output: { id: '4', re: ['#<:Sub:2>'], ty: [':Sub'], to: 'c', from: ':Sub' } },
-      { input: { id: '5', op: 'n', to: ':Sub:2', from: 'c' } },
-      { output: { id: '5', re: [20], ty: ['Integer'], to: 'c', from: ':Sub:2' } },
-      { input: { id: '6', op: 'seen', to: ':Sub:2', from: 'c' } },
-      { output: { id: '6', re: [1], ty: ['Integer'], to: 'c', from: ':Sub:2' } },
-    );
-  });
-});

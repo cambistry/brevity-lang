@@ -7,7 +7,7 @@ import { expectBehavior, compileSource, createActor } from '../helpers.js';
 // when this body declares it, above or below, since it can't be declared twice.
 // ═══════════════════════════════════════════════════════════════════════════════
 
-// The constructor blocks of a file and its classes, no dependency.
+// The constructor blocks of a file and its classes, and classes calling the file's dependencies.
 const script = `
   a *Integer = 0
   b *Integer = 0
@@ -82,10 +82,8 @@ const script = `
     repeat while Box().get() > i { i <- i + 1 }
     return i
   }
-`;
 
-// Classes calling dependencies of their file.
-const deps = `
+  \\ Classes calling dependencies of their file.
   use Svc = "./svc" as {
     note. () => .
     ping! () => self
@@ -243,7 +241,7 @@ describe('a write in a constructor block', () => {
 
 describe('a class calling its file\'s dependency', () => {
   it('is made by its file actor', async () => {
-    await expectBehavior(deps,
+    await expectBehavior(script,
       { input: { id: '1', op: 'made!', from: 'c' } },
       { output: expect.objectContaining({ op: 'note.', to: './svc' }) },
       { output: { id: '1', re: [1], 'ty': ['Integer'], to: 'c' } },
@@ -254,7 +252,7 @@ describe('a class calling its file\'s dependency', () => {
   // to that address (notes/from-names-the-sending-scope-2026-11-29.md). The caller's
   // reply waits for Svc's.
   it('gets its reply back at its function\'s address', async () => {
-    await expectBehavior(deps,
+    await expectBehavior(script,
       { input: { id: '1', op: 'called!', from: 'c' } },
       { output: { id: '1', op: 'ping!', to: './svc', from: ':~P:1:get!' } },
       { input: { id: '1', re: ['#<Svc>'], to: ':~P:1:get!', from: './svc', ty: ['*'] } },
@@ -265,7 +263,7 @@ describe('a class calling its file\'s dependency', () => {
   // Its ids are its own: one the file actor has used is no matter, since its address
   // tells the two apart.
   it('goes out under an id of its own, beside the file actor\'s', async () => {
-    await expectBehavior(deps,
+    await expectBehavior(script,
       { input: { id: '1', op: 'both!', from: 'c' } },
       { output: { id: '1', op: 'ping!', to: './svc', from: ':both!' } },
       { input: { id: '1', re: ['#<Svc>'], to: ':both!', from: './svc', ty: ['*'] } },
@@ -278,7 +276,7 @@ describe('a class calling its file\'s dependency', () => {
 
 describe('a class using an actor it got from a dependency', () => {
   it('constructs it and calls it, from its function', async () => {
-    await expectBehavior(deps,
+    await expectBehavior(script,
       { input: { id: '1', op: 'run!', from: 'c' } },
       { output: { id: '1', op: 'ping!', to: './svc', from: ':~W:1:go!' } },
       { input: { id: '1', re: ['#<Svc>'], to: ':~W:1:go!', from: './svc', ty: ['*'] } },
@@ -329,7 +327,7 @@ describe('a call on a new instance in a loop condition', () => {
 // construction: a class's caller gets the failure; the file takes no message after.
 describe('a cell in a class\'s constructor block set from another actor\'s reply', () => {
   it('holds the reply\'s value', async () => {
-    await createActor(deps, {
+    await createActor(script, {
       expects: [
         { input: { id: 'a', op: 'make', from: 'c' } },
         { output: { id: '1', op: 'one', to: 'svc', from: ':~R:1' } },
@@ -340,7 +338,7 @@ describe('a cell in a class\'s constructor block set from another actor\'s reply
   });
 
   it('fails the construction when the reply isn\'t its type', async () => {
-    await createActor(deps, {
+    await createActor(script, {
       expects: [
         { input: { id: 'a', op: 'make', from: 'c' } },
         { output: { id: '1', op: 'one', to: 'svc', from: ':~R:1' } },
@@ -352,13 +350,20 @@ describe('a cell in a class\'s constructor block set from another actor\'s reply
 });
 
 // Its send of a local of its own carries the local's type, as a function's does.
-describe('a cell in the file\'s constructor block set from another actor\'s reply', () => {
+describe('the file\'s constructor block: a cell set from another actor\'s reply, and an actor bound with no type', () => {
   const fileReply = `
     use Svc = "svc" as { one () -> (Integer) }
-    use Log = "log" as { note. (Text) => . }
+    use Log = "log" as {
+      note. (Text) => .
+      see. (Anything) => .
+    }
     n Integer = Svc.one()
     t Text = "up!"
     Log.note(t)...
+    C = *{ @hi = () -> "hi" }
+    c = C()
+    held = c
+    @go. = { Log.see(held)... }
   `;
 
   it('holds the reply\'s value', async () => {
@@ -382,24 +387,15 @@ describe('a cell in the file\'s constructor block set from another actor\'s repl
     });
     await expect(actor.sendAsync({ id: 'g', test: { get: '~n' }, from: 't' })).rejects.toThrow();
   });
-});
 
-// A binding given no type whose value is an actor is typed by it: sent where any value goes, it
-// carries the actor's type, not Text (notes/opre-text-and-addresses-2026-11-27.md).
-describe('an actor the file\'s block binds with no type', () => {
-  const script = `
-    use Log = "log" as { see. (Anything) => . }
-    C = *{ @hi = () -> "hi" }
-    c = C()
-    held = c
-    @go. = { Log.see(held)... }
-  `;
-
-  it('is sent as the actor', async () => {
-    await createActor(script, {
+  it('an actor it binds with no type is sent as the actor (notes/opre-text-and-addresses-2026-11-27.md)', async () => {
+    await createActor(fileReply, {
       expects: [
+        { output: { id: '1', op: 'one', to: 'svc' } },
+        { input: { id: '1', re: [4], ty: ['Integer'] } },
+        { output: { id: '2', op: [['up!'], 'note.'], ty: [['Text']], to: 'log' } },
         { input: { id: 'g', op: 'go.', from: 'c' } },
-        { output: { id: '1', op: [['#<:~C:1>'], 'see.'], ty: [[':~C']], to: 'log', from: ':go.' } },
+        { output: { id: '3', op: [['#<:~C:1>'], 'see.'], ty: [[':~C']], to: 'log', from: ':go.' } },
       ],
     });
   });

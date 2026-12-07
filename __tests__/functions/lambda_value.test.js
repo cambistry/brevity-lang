@@ -12,6 +12,11 @@ describe('a lambda as a value', () => {
     @lam = { g = (k Integer) -> k + 1; return &g }
     @apply = (n Integer) -> { r Integer = transform(n); return r }
     @local = (n Integer) -> { g = (k Integer) -> k + 1; r Integer = g(n); return r }
+
+    @one = () -> { { 1 } }
+    @noop = () -->
+      { }
+    end@noop
   `;
 
   it('a lambda in a *Function cell is its address, tagged Function', async () => {
@@ -48,35 +53,28 @@ describe('a lambda as a value', () => {
       { output: { id: '4', ty: ['Integer'], re: [3], to: 't' } },
     );
   });
-});
 
-// A function written as a reply, a braced body's or a lineal body's tail (`{ 1 }`, `{ }`), is a
-// lambda as a value too: its address, tagged with its signature, and a function of that
-// signature in the document.
-describe('a function written as a reply', () => {
-  const script = `
-    @one = () -> { { 1 } }
-    @noop = () -->
-      { }
-    end@noop
-  `;
+  // A function written as a reply, a braced body's or a lineal body's tail (`{ 1 }`, `{ }`), is a
+  // lambda as a value too: its address, tagged with its signature, and a function of that
+  // signature in the document.
+  describe('a function written as a reply', () => {
+    it('is its address, tagged with its signature', async () => {
+      await expectBehavior(script,
+        { input: { id: '1', op: 'one', from: 't' } },
+        { output: { id: '1', re: ['#<:one:@0>'], ty: [['%f', { re: ['Integer'], writes: false }]], to: 't' } },
+        { input: { id: '2', op: 'noop', from: 't' } },
+        { output: { id: '2', re: ['#<:noop:@0>'], ty: [['%f', { re: [], writes: false }]], to: 't' } },
+      );
+    });
 
-  it('is its address, tagged with its signature', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: 'one', from: 't' } },
-      { output: { id: '1', re: ['#<:one:@0>'], ty: [['%f', { re: ['Integer'], writes: false }]], to: 't' } },
-      { input: { id: '2', op: 'noop', from: 't' } },
-      { output: { id: '2', re: ['#<:noop:@0>'], ty: [['%f', { re: [], writes: false }]], to: 't' } },
-    );
-  });
-
-  it('a request to its address reaches it', async () => {
-    await expectBehavior(script,
-      { input: { id: '3', op: 'one', from: 't' } },
-      { output: { id: '3', re: ['#<:one:@0>'], ty: [['%f', { re: ['Integer'], writes: false }]], to: 't' } },
-      { input: { id: '4', op: '@0', to: ':one:@0', from: 't' } },
-      { output: { id: '4', re: [1], ty: ['Integer'], to: 't', from: ':one:@0' } },
-    );
+    it('a request to its address reaches it', async () => {
+      await expectBehavior(script,
+        { input: { id: '3', op: 'one', from: 't' } },
+        { output: { id: '3', re: ['#<:one:@0>'], ty: [['%f', { re: ['Integer'], writes: false }]], to: 't' } },
+        { input: { id: '4', op: '@0', to: ':one:@0', from: 't' } },
+        { output: { id: '4', re: [1], ty: ['Integer'], to: 't', from: ':one:@0' } },
+      );
+    });
   });
 });
 

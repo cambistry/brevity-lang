@@ -19,6 +19,10 @@ describe('type coercion — runtime', () => {
       field () -> (a: Integer)
       any () -> (Anything)
     }
+    use Listing = "./svc" as {
+      get () -> (List[Integer])
+      maybe () -> (List[Integer] | null)
+    }
 
     \ type coercion — declared in the header
 
@@ -185,6 +189,38 @@ describe('type coercion — runtime', () => {
     @point = {
       p Point = Svc.any() as Point
       return r: (p.x + p.y) as Integer
+    }
+    \ a named tuple
+
+    @namedObjectInField = {
+      x = oneNamed() as (a: Integer)
+      return r: x
+    }
+
+    \ as, then ??
+
+    @thenDefault = (a Anything, d Text) -> {
+      x Text = a as Text? ?? d
+      return x
+    }
+    @grouped = (a Anything, d Text) -> {
+      x Text = (a as Text?) ?? d
+      return x
+    }
+    @right = (t Text?, a Anything) -> {
+      x Text = t ?? a as Text
+      return x
+    }
+
+    \ a List from a remote
+
+    @list = {
+      xs List[Integer] = Listing.get()
+      return List.size(xs)
+    }
+    @maybe = {
+      xs List[Integer] | null = Listing.maybe()
+      return 1
     }
   `;
 
@@ -528,23 +564,100 @@ describe('type coercion — runtime', () => {
       );
     });
   });
-});
 
-// A named shape bound whole from a reply of only named values.
-describe('type coercion — a named tuple', () => {
-  const script = `
-    oneNamed = { return a: 1 }
-    @namedObjectInField = {
-      x = oneNamed() as (a: Integer)
-      return r: x
-    }
-  `;
+  // A named shape bound whole from a reply of only named values.
+  describe('a named tuple', () => {
 
-  it('as — values in this file — a named tuple in a named field goes out in wire form', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: 'namedObjectInField', from: 'c' } },
-      { output: { id: '1', re: [{ r: { a: 1 } }], 'ty': [{ r: [{ a: 'Integer' }] }], to: 'c' } },
-    );
+    it('as — values in this file — a named tuple in a named field goes out in wire form', async () => {
+      await expectBehavior(script,
+        { input: { id: '1', op: 'namedObjectInField', from: 'c' } },
+        { output: { id: '1', re: [{ r: { a: 1 } }], 'ty': [{ r: [{ a: 'Integer' }] }], to: 'c' } },
+      );
+    });
+  });
+
+  // `as` binds tighter than `??` and looser than arithmetic and comparison: `a as T? ?? d`
+  // coerces, then defaults; `(a as T)` is a value anywhere; `d ?? a as T` coerces `a`.
+  describe('as — then ??', () => {
+
+    it('a value as a nullable type, then its default', async () => {
+      await expectBehavior(script,
+        { input: { id: '1', op: [[null, 'd'], 'thenDefault'], ty: [['null', 'Text']], from: 'c' } },
+        { output: { id: '1', re: ['d'], ty: ['Text'], to: 'c' } },
+        { input: { id: '2', op: [['a', 'd'], 'thenDefault'], ty: [['Text', 'Text']], from: 'c' } },
+        { output: { id: '2', re: ['a'], ty: ['Text'], to: 'c' } },
+        { input: { id: '3', op: [[7, 'd'], 'thenDefault'], ty: [['Integer', 'Text']], from: 'c' } },
+        { output: { id: '3', ex: { thenDefault: 'as Text | null: got Integer' }, to: 'c' } },
+      );
+    });
+
+    it('in parens', async () => {
+      await expectBehavior(script,
+        { input: { id: '1', op: [[null, 'd'], 'grouped'], ty: [['null', 'Text']], from: 'c' } },
+        { output: { id: '1', re: ['d'], ty: ['Text'], to: 'c' } },
+        { input: { id: '2', op: [['a', 'd'], 'grouped'], ty: [['Text', 'Text']], from: 'c' } },
+        { output: { id: '2', re: ['a'], ty: ['Text'], to: 'c' } },
+      );
+    });
+
+    it('on the right of ??, the default\'s', async () => {
+      await expectBehavior(script,
+        { input: { id: '1', op: [[null, 'b'], 'right'], ty: [['null', 'Text']], from: 'c' } },
+        { output: { id: '1', re: ['b'], ty: ['Text'], to: 'c' } },
+      );
+    });
+
+    it('groups as written: the operand before ?? is the one coerced', () => {
+      const { ast } = extract(`
+        @f = (a Anything, b Integer, d Integer) -> {
+          x Integer = a + b as Integer? ?? d
+          return x
+        }
+      `);
+      const fn = ast.actors[0].functions.find(f => f.name === '@f');
+      expect(fn.body[0].value).toMatchObject({ type: 'BinaryExpr', op: '??', left: { type: 'BinaryExpr', op: '+', attestedAsEnc: ['%or', 'Integer', null] } });
+    });
+  });
+
+  // A List from another actor is checked as it arrives, where null and [] differ:
+  // a null isn't a List, [] is, and a List that may be null takes either.
+  describe('a List from a remote', () => {
+    it('a null fails as a List', async () => {
+      const actor = await createActor(script);
+      await expectActorBehavior(actor,
+        { input: { id: '99', op: 'list', from: 'caller' } },
+        { output: expect.objectContaining({ op: 'get', to: './svc' }) },
+        { input: { id: '1', re: [null], ty: [['%t', 'List', ['Integer']]] } },
+        { output: { id: '99', ex: { list: 'as List[Integer]: got null' }, to: 'caller' } },
+      );
+    });
+
+    it('[] is a List', async () => {
+      const actor = await createActor(script);
+      await expectActorBehavior(actor,
+        { input: { id: '99', op: 'list', from: 'caller' } },
+        { output: expect.objectContaining({ op: 'get', to: './svc' }) },
+        { input: { id: '1', re: [[]], ty: [['%t', 'List', ['Integer']]] } },
+        { output: { id: '99', re: [0], ty: ['Integer'], to: 'caller' } },
+      );
+    });
+
+    it('a List that may be null takes null and []', async () => {
+      const actor = await createActor(script);
+      await expectActorBehavior(actor,
+        { input: { id: '99', op: 'maybe', from: 'caller' } },
+        { output: expect.objectContaining({ op: 'maybe', to: './svc' }) },
+        { input: { id: '1', re: [null], ty: [['%or', ['%t', 'List', ['Integer']], null]] } },
+        { output: { id: '99', re: [1], ty: ['Integer'], to: 'caller' } },
+      );
+      const other = await createActor(script);
+      await expectActorBehavior(other,
+        { input: { id: '98', op: 'maybe', from: 'caller' } },
+        { output: expect.objectContaining({ op: 'maybe', to: './svc' }) },
+        { input: { id: '1', re: [[]], ty: [['%or', ['%t', 'List', ['Integer']], null]] } },
+        { output: { id: '98', re: [1], ty: ['Integer'], to: 'caller' } },
+      );
+    });
   });
 });
 
@@ -740,63 +853,6 @@ describe('type coercion — compile errors when the document lacks the as type',
 // A failed `as` ends the enclosing call with an `ex` naming both types, and no
 // later code sees the value.
 
-// `as` binds tighter than `??` and looser than arithmetic and comparison: `a as T? ?? d`
-// coerces, then defaults; `(a as T)` is a value anywhere; `d ?? a as T` coerces `a`.
-describe('as — then ??', () => {
-  const script = `
-    @bare = (a Anything, d Text) -> {
-      x Text = a as Text? ?? d
-      return x
-    }
-    @grouped = (a Anything, d Text) -> {
-      x Text = (a as Text?) ?? d
-      return x
-    }
-    @right = (t Text?, a Anything) -> {
-      x Text = t ?? a as Text
-      return x
-    }
-  `;
-
-  it('a value as a nullable type, then its default', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: [[null, 'd'], 'bare'], ty: [['null', 'Text']], from: 'c' } },
-      { output: { id: '1', re: ['d'], ty: ['Text'], to: 'c' } },
-      { input: { id: '2', op: [['a', 'd'], 'bare'], ty: [['Text', 'Text']], from: 'c' } },
-      { output: { id: '2', re: ['a'], ty: ['Text'], to: 'c' } },
-      { input: { id: '3', op: [[7, 'd'], 'bare'], ty: [['Integer', 'Text']], from: 'c' } },
-      { output: { id: '3', ex: { bare: 'as Text | null: got Integer' }, to: 'c' } },
-    );
-  });
-
-  it('in parens', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: [[null, 'd'], 'grouped'], ty: [['null', 'Text']], from: 'c' } },
-      { output: { id: '1', re: ['d'], ty: ['Text'], to: 'c' } },
-      { input: { id: '2', op: [['a', 'd'], 'grouped'], ty: [['Text', 'Text']], from: 'c' } },
-      { output: { id: '2', re: ['a'], ty: ['Text'], to: 'c' } },
-    );
-  });
-
-  it('on the right of ??, the default\'s', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: [[null, 'b'], 'right'], ty: [['null', 'Text']], from: 'c' } },
-      { output: { id: '1', re: ['b'], ty: ['Text'], to: 'c' } },
-    );
-  });
-
-  it('groups as written: the operand before ?? is the one coerced', () => {
-    const { ast } = extract(`
-      @f = (a Anything, b Integer, d Integer) -> {
-        x Integer = a + b as Integer? ?? d
-        return x
-      }
-    `);
-    const fn = ast.actors[0].functions.find(f => f.name === '@f');
-    expect(fn.body[0].value).toMatchObject({ type: 'BinaryExpr', op: '??', left: { type: 'BinaryExpr', op: '+', attestedAsEnc: ['%or', 'Integer', null] } });
-  });
-});
-
 describe('as — provably wrong is a compile error', () => {
   it('"x" as Integer', () => {
     expect(() => compileSource(`
@@ -912,59 +968,5 @@ describe('as — provably wrong is a compile error', () => {
       Thing = Point(x: 1, y: 2) as { get () -> (Integer) }
       @go = () -> 1
     `)).toThrow("Cannot render Point as an actor — no such rendering, so this 'as' can only fail");
-  });
-});
-// A List from another actor is checked as it arrives, where null and [] differ:
-// a null isn't a List, [] is, and a List that may be null takes either.
-describe('a List from a remote', () => {
-  const script = `
-    use Svc = "./svc" as {
-      get () -> (List[Integer])
-      maybe () -> (List[Integer] | null)
-    }
-    @list = {
-      xs List[Integer] = Svc.get()
-      return List.size(xs)
-    }
-    @maybe = {
-      xs List[Integer] | null = Svc.maybe()
-      return 1
-    }
-  `;
-  it('a null fails as a List', async () => {
-    const actor = await createActor(script);
-    await expectActorBehavior(actor,
-      { input: { id: '99', op: 'list', from: 'caller' } },
-      { output: expect.objectContaining({ op: 'get', to: './svc' }) },
-      { input: { id: '1', re: [null], ty: [['%t', 'List', ['Integer']]] } },
-      { output: { id: '99', ex: { list: 'as List[Integer]: got null' }, to: 'caller' } },
-    );
-  });
-
-  it('[] is a List', async () => {
-    const actor = await createActor(script);
-    await expectActorBehavior(actor,
-      { input: { id: '99', op: 'list', from: 'caller' } },
-      { output: expect.objectContaining({ op: 'get', to: './svc' }) },
-      { input: { id: '1', re: [[]], ty: [['%t', 'List', ['Integer']]] } },
-      { output: { id: '99', re: [0], ty: ['Integer'], to: 'caller' } },
-    );
-  });
-
-  it('a List that may be null takes null and []', async () => {
-    const actor = await createActor(script);
-    await expectActorBehavior(actor,
-      { input: { id: '99', op: 'maybe', from: 'caller' } },
-      { output: expect.objectContaining({ op: 'maybe', to: './svc' }) },
-      { input: { id: '1', re: [null], ty: [['%or', ['%t', 'List', ['Integer']], null]] } },
-      { output: { id: '99', re: [1], ty: ['Integer'], to: 'caller' } },
-    );
-    const other = await createActor(script);
-    await expectActorBehavior(other,
-      { input: { id: '98', op: 'maybe', from: 'caller' } },
-      { output: expect.objectContaining({ op: 'maybe', to: './svc' }) },
-      { input: { id: '1', re: [[]], ty: [['%or', ['%t', 'List', ['Integer']], null]] } },
-      { output: { id: '98', re: [1], ty: ['Integer'], to: 'caller' } },
-    );
   });
 });

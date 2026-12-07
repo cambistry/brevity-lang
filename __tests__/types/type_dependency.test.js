@@ -44,22 +44,7 @@ describe('type dependency — interface extraction', () => {
 // ── Grounded -> types (valid) ─────────────────────────────────────────────
 
 describe('type dependency — grounded -> types', () => {
-  // The two remotes, as one actor.
-  const remotes = `
-    @get = (
-      url: Text
-    ) -->
-      return response: "hello" as Text
-    end@get
-
-    @double = (
-      n: Integer
-    ) -->
-      return result: n * 2
-    end@double
-  `;
-
-  // Their caller, with explicit types for each.
+  // The caller, with explicit types for each, and the two remotes' functions, in one actor.
   const caller = `
     use Remote = "Remote" as {
       get (url: Text) -> (response: Text)
@@ -81,10 +66,22 @@ describe('type dependency — grounded -> types', () => {
       :result Integer = Math.double(:n)
       return answer: result + 1
     end@compute
+
+    @get = (
+      url: Text
+    ) -->
+      return response: "hello" as Text
+    end@get
+
+    @double = (
+      n: Integer
+    ) -->
+      return result: n * 2
+    end@double
   `;
 
   it('remote replies to get', async () => {
-    await expectBehavior(remotes,
+    await expectBehavior(caller,
       { input: { id: 'R1', op: [[{ url: 'http://example.com' }], 'get'], from: 'Caller', 'ty': [[{ url: 'Text' }]] } },
       { output: expect.objectContaining({ id: 'R1', re: [{ response: 'hello' }], to: 'Caller' }) },
     );
@@ -101,7 +98,7 @@ describe('type dependency — grounded -> types', () => {
   });
 
   it('math actor doubles a number', async () => {
-    await expectBehavior(remotes,
+    await expectBehavior(caller,
       { input: { id: 'M1', op: [[{ n: 5 }], 'double'], from: 'Caller', 'ty': [[{ n: 'Integer' }]] } },
       { output: expect.objectContaining({ id: 'M1', re: [{ result: 10 }], to: 'Caller' }) },
     );
@@ -119,7 +116,7 @@ describe('type dependency — grounded -> types', () => {
 // ── Ungrounded -> types (invalid) ─────────────────────────────────────────
 
 // A name a remote's reply gives, bound untyped, takes the type the remote's document gives it,
-// and a reply of it carries that type.
+// and a reply of it carries that type. The document is inferred from the remote's source.
 describe('type dependency — a remote\'s reply typed by its document', () => {
   const remoteIface = extract(`
     @get = (
@@ -128,18 +125,26 @@ describe('type dependency — a remote\'s reply typed by its document', () => {
       return response: "hello" as Text
     end@get
   `).interface.service;
+  const script = `
+    use Remote
+
+    @fetch = (
+      url: Text
+    ) -->
+      :response = Remote.get(:url)
+      return :response
+    end@fetch
+
+    @fetchAs = (
+      url: Text
+    ) -->
+      :response = Remote.get(:url)
+      return :response as Text
+    end@fetchAs
+  `;
 
   it('the reply of a name a remote gave carries its documented type', async () => {
-    await createActor(`
-      use Remote
-
-      @fetch = (
-        url: Text
-      ) -->
-        :response = Remote.get(:url)
-        return :response
-      end@fetch
-    `, {
+    await createActor(script, {
       compileOptions: { remotes: [{ path: 'Remote', service: remoteIface }] },
       expects: [
         { input: { id: '1', op: [[{ url: 'x' }], 'fetch'], ty: [[{ url: 'Text' }]], from: 'Tester' } },
@@ -149,36 +154,19 @@ describe('type dependency — a remote\'s reply typed by its document', () => {
       ],
     });
   });
+
+  it('caller compiles and runs with remote interface inference', async () => {
+    const actor = await createActor(script, { compileOptions: { remotes: [{ path: 'Remote', service: remoteIface }] } });
+    await actor.sendAsync({ id: '1', op: [[{ url: 'http://example.com' }], 'fetchAs'], from: 'Tester', 'ty': [[{ url: 'Text' }]] });
+    await actor.sendAsync({ id: '1', re: [{ response: 'hello' }], ty: [{ response: 'Text' }] });
+    expect(actor.posts[0]).toEqual(expect.objectContaining({ op: [[{ url: 'http://example.com' }], 'get'], to: 'Remote' }));
+    expect(actor.posts[1]).toEqual(expect.objectContaining({ id: '1', re: [{ response: 'hello' }], to: 'Tester' }));
+  });
 });
 
 // ── Remote interface inference ────────────────────────────────────────────────
 
 describe('type dependency — remote interface inference', () => {
-  const remoteIface = extract(`
-    @get = (
-      url: Text
-    ) -->
-      return response: "hello" as Text
-    end@get
-  `).interface.service;
-
-  it('caller compiles and runs with remote interface inference', async () => {
-    const actor = await createActor(`
-      use Remote
-
-      @fetch = (
-        url: Text
-      ) -->
-        :response = Remote.get(:url)
-        return :response as Text
-      end@fetch
-    `, { compileOptions: { remotes: [{ path: 'Remote', service: remoteIface }] } });
-    await actor.sendAsync({ id: '1', op: [[{ url: 'http://example.com' }], 'fetch'], from: 'Tester', 'ty': [[{ url: 'Text' }]] });
-    await actor.sendAsync({ id: '1', re: [{ response: 'hello' }], ty: [{ response: 'Text' }] });
-    expect(actor.posts[0]).toEqual(expect.objectContaining({ op: [[{ url: 'http://example.com' }], 'get'], to: 'Remote' }));
-    expect(actor.posts[1]).toEqual(expect.objectContaining({ id: '1', re: [{ response: 'hello' }], to: 'Tester' }));
-  });
-
   it('circular use statements both compile when -> types are grounded', () => {
     const sourceA = `
       use B = "B" as {

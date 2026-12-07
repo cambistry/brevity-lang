@@ -1,8 +1,6 @@
 import { expectBehavior, createActor, expectActorBehavior } from '../helpers.js';
 
-// On the wire a Text's `\` is `\\` and its `#<` is `\#<` (notes/opre-text-and-addresses-2026-11-27.md),
-// in a typed value's fields as in a Text alone: escaped going out, plain once in.
-describe('a typed value\'s Text fields on the wire', () => {
+describe('Text on the wire, in a message and an own call', () => {
   const script = `
     type Note(title: Text)
     @make = (t Text) -> Note(title: t)
@@ -10,28 +8,7 @@ describe('a typed value\'s Text fields on the wire', () => {
       :title = ...n
       return title
     }
-  `;
 
-  it('go out escaped', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: [['a\\\\b \\#<c'], 'make'], ty: [['Text']], from: 'c' } },
-      { output: { id: '1', re: [[{ title: 'a\\\\b \\#<c' }]], ty: [':Note'], to: 'c' } },
-    );
-  });
-
-  it('come in plain', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: [[[{ title: 'a\\\\b \\#<c' }]], 'title'], ty: [[':Note']], from: 'c' } },
-      { output: { id: '1', re: ['a\\\\b \\#<c'], ty: ['Text'], to: 'c' } },
-    );
-  });
-});
-
-// A call to the actor's own function is a message too: its Text goes escaped and comes in
-// plain, once, as any message's.
-describe('Text passed to an own function', () => {
-  const script = `
-    type Note(title: Text)
     note = (t Text) -> Note(title: t)
     echo = (t Text) -> t
     @titled = (t Text) -> {
@@ -43,20 +20,75 @@ describe('Text passed to an own function', () => {
       e Text = echo(t)
       return e
     }
+
+    wrap = (ls List[Text]) -> List.map(ls) (l Text) -> { "<#{l}>" }
+    pass = (ls List[Text]) -> ls
+    @one = (t Text) -> {
+      ls List[Text] = wrap([t])
+      return Text.size(List.first(ls) as Text)
+    }
+    @two = (t Text) -> {
+      ls List[Text] = pass(wrap([t]))
+      return Text.size(List.first(ls) as Text)
+    }
+    @three = (t Text) -> {
+      ls List[Text] = pass(pass([t]))
+      return Text.size(List.first(ls) as Text)
+    }
   `;
 
-  it('a pair of backslashes and a #< come back as they went, through a typed value', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: [['a\\\\b \\\\\\\\c \\#<d'], 'titled'], ty: [['Text']], from: 'c' } },
-      { output: { id: '1', re: ['a\\\\b \\\\\\\\c \\#<d'], ty: ['Text'], to: 'c' } },
-    );
+  // On the wire a Text's `\` is `\\` and its `#<` is `\#<` (notes/opre-text-and-addresses-2026-11-27.md),
+  // in a typed value's fields as in a Text alone: escaped going out, plain once in.
+  describe('a typed value\'s Text fields on the wire', () => {
+
+    it('go out escaped', async () => {
+      await expectBehavior(script,
+        { input: { id: '1', op: [['a\\\\b \\#<c'], 'make'], ty: [['Text']], from: 'c' } },
+        { output: { id: '1', re: [[{ title: 'a\\\\b \\#<c' }]], ty: [':Note'], to: 'c' } },
+      );
+    });
+
+    it('come in plain', async () => {
+      await expectBehavior(script,
+        { input: { id: '1', op: [[[{ title: 'a\\\\b \\#<c' }]], 'title'], ty: [[':Note']], from: 'c' } },
+        { output: { id: '1', re: ['a\\\\b \\#<c'], ty: ['Text'], to: 'c' } },
+      );
+    });
   });
 
-  it('and as a Text alone', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: [['a\\\\b \\\\\\\\c \\#<d'], 'echoed'], ty: [['Text']], from: 'c' } },
-      { output: { id: '1', re: ['a\\\\b \\\\\\\\c \\#<d'], ty: ['Text'], to: 'c' } },
-    );
+  // A call to the actor's own function is a message too: its Text goes escaped and comes in
+  // plain, once, as any message's.
+  describe('Text passed to an own function', () => {
+
+    it('a pair of backslashes and a #< come back as they went, through a typed value', async () => {
+      await expectBehavior(script,
+        { input: { id: '1', op: [['a\\\\b \\\\\\\\c \\#<d'], 'titled'], ty: [['Text']], from: 'c' } },
+        { output: { id: '1', re: ['a\\\\b \\\\\\\\c \\#<d'], ty: ['Text'], to: 'c' } },
+      );
+    });
+
+    it('and as a Text alone', async () => {
+      await expectBehavior(script,
+        { input: { id: '1', op: [['a\\\\b \\\\\\\\c \\#<d'], 'echoed'], ty: [['Text']], from: 'c' } },
+        { output: { id: '1', re: ['a\\\\b \\\\\\\\c \\#<d'], ty: ['Text'], to: 'c' } },
+      );
+    });
+  });
+
+  // An own call's reply is a message's: its Text escaped going out and plain once in. Passed
+  // straight as another own call's arg, it goes out once more, and comes in plain once more.
+  describe('a List of Text an own call replies, passed on', () => {
+
+    it('keeps its backslashes as they were, bound or passed straight on', async () => {
+      await expectBehavior(script,
+        { input: { id: '1', op: [['a\\\\\\\\b'], 'one'], ty: [['Text']], from: 'c' } },
+        { output: { id: '1', re: [6], ty: ['Integer'], to: 'c' } },
+        { input: { id: '2', op: [['a\\\\\\\\b'], 'two'], ty: [['Text']], from: 'c' } },
+        { output: { id: '2', re: [6], ty: ['Integer'], to: 'c' } },
+        { input: { id: '3', op: [['a\\\\\\\\b'], 'three'], ty: [['Text']], from: 'c' } },
+        { output: { id: '3', re: [4], ty: ['Integer'], to: 'c' } },
+      );
+    });
   });
 });
 
@@ -97,38 +129,6 @@ describe('a typed value published to a subscription', () => {
       { input: { id: '1', re: [[['a\\\\\\\\b']]], ty: [['%t', 'List', [':Note']]], from: './svc:notes' } },
       { input: { id: 's', op: 'size', from: 'c' } },
       { output: { id: 's', re: [4], ty: ['Integer'], to: 'c' } },
-    );
-  });
-});
-
-// An own call's reply is a message's: its Text escaped going out and plain once in. Passed
-// straight as another own call's arg, it goes out once more, and comes in plain once more.
-describe('a List of Text an own call replies, passed on', () => {
-  const script = `
-    wrap = (ls List[Text]) -> List.map(ls) (l Text) -> { "<#{l}>" }
-    pass = (ls List[Text]) -> ls
-    @one = (t Text) -> {
-      ls List[Text] = wrap([t])
-      return Text.size(List.first(ls) as Text)
-    }
-    @two = (t Text) -> {
-      ls List[Text] = pass(wrap([t]))
-      return Text.size(List.first(ls) as Text)
-    }
-    @three = (t Text) -> {
-      ls List[Text] = pass(pass([t]))
-      return Text.size(List.first(ls) as Text)
-    }
-  `;
-
-  it('keeps its backslashes as they were, bound or passed straight on', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: [['a\\\\\\\\b'], 'one'], ty: [['Text']], from: 'c' } },
-      { output: { id: '1', re: [6], ty: ['Integer'], to: 'c' } },
-      { input: { id: '2', op: [['a\\\\\\\\b'], 'two'], ty: [['Text']], from: 'c' } },
-      { output: { id: '2', re: [6], ty: ['Integer'], to: 'c' } },
-      { input: { id: '3', op: [['a\\\\\\\\b'], 'three'], ty: [['Text']], from: 'c' } },
-      { output: { id: '3', re: [4], ty: ['Integer'], to: 'c' } },
     );
   });
 });

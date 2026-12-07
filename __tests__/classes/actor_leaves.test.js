@@ -51,6 +51,47 @@ describe('an actor of a file class leaves the file', () => {
       w = @W()
       return w.make()
     }
+
+    A = *{
+      @make = () -> B()
+    } ^ {
+      B = *{
+        n *Integer = 7
+        @get = () -> n
+      }
+    }
+
+    Outer = *(k Integer) -> {
+      Inner = *{ @get = () -> k }
+      @make = () -> Inner()
+      Mid = *{} ^ {
+        Deep = *{ @get = () -> k * 2 }
+        @make = () -> Deep()
+      }
+      @makeDeep = () -> Mid.make()
+    }
+
+    @inBlock = {
+      a = A()
+      return a.make()
+    }
+    @theInstance = {
+      a = A()
+      return a
+    }
+    @inInstance = {
+      o = Outer(5)
+      return o.make()
+    }
+    @deeper = {
+      o = Outer(5)
+      return o.makeDeep()
+    }
+    @twoInstances = {
+      o = Outer(1)
+      p = Outer(2)
+      return first: o.make(), second: p.make()
+    }
   `;
 
   it('as its address under its class, typed by its class', async () => {
@@ -119,100 +160,57 @@ describe('an actor of a file class leaves the file', () => {
       { output: { id: '1', re: ['#<:Box:1>'], ty: [':Box'], to: 'c' } },
     );
   });
-});
 
-describe('an actor of a class declared in a class leaves the file', () => {
-  const script = `
-    A = *{
-      @make = () -> B()
-    } ^ {
-      B = *{
-        n *Integer = 7
-        @get = () -> n
-      }
-    }
+  describe('an actor of a class declared in a class leaves the file', () => {
+    it('in a class block: under its class, whose class block declares it', async () => {
+      await expectBehavior(script,
+        { input: { id: '1', op: 'inBlock', from: 'c' } },
+        { output: { id: '1', re: ['#<:~A:~B:1>'], ty: [':~A:~B'], to: 'c' } },
+        { input: { id: '2', op: 'get', to: ':~A:~B:1', from: 'c' } },
+        { output: { id: '2', re: [7], ty: ['Integer'], to: 'c', from: ':~A:~B:1' } },
+      );
+    });
 
-    Outer = *(k Integer) -> {
-      Inner = *{ @get = () -> k }
-      @make = () -> Inner()
-      Mid = *{} ^ {
-        Deep = *{ @get = () -> k * 2 }
-        @make = () -> Deep()
-      }
-      @makeDeep = () -> Mid.make()
-    }
+    it('the class with the block: under its class', async () => {
+      await expectBehavior(script,
+        { input: { id: '1', op: 'theInstance', from: 'c' } },
+        { output: { id: '1', re: ['#<:~A:1>'], ty: [':~A'], to: 'c' } },
+      );
+    });
 
-    @inBlock = {
-      a = A()
-      return a.make()
-    }
-    @theInstance = {
-      a = A()
-      return a
-    }
-    @inInstance = {
-      o = Outer(5)
-      return o.make()
-    }
-    @deeper = {
-      o = Outer(5)
-      return o.makeDeep()
-    }
-    @twoInstances = {
-      o = Outer(1)
-      p = Outer(2)
-      return first: o.make(), second: p.make()
-    }
-  `;
+    it('from an actor of ours answering a caller itself', async () => {
+      await expectBehavior(script,
+        { input: { id: '1', op: 'theInstance', from: 'c' } },
+        { output: { id: '1', re: ['#<:~A:1>'], ty: [':~A'], to: 'c' } },
+        { input: { id: '2', op: 'make', to: ':~A:1', from: 'c' } },
+        { output: { id: '2', re: ['#<:~A:~B:1>'], ty: [':~A:~B'], to: 'c', from: ':~A:1' } },
+      );
+    });
 
-  it('in a class block: under its class, whose class block declares it', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: 'inBlock', from: 'c' } },
-      { output: { id: '1', re: ['#<:~A:~B:1>'], ty: [':~A:~B'], to: 'c' } },
-      { input: { id: '2', op: 'get', to: ':~A:~B:1', from: 'c' } },
-      { output: { id: '2', re: [7], ty: ['Integer'], to: 'c', from: ':~A:~B:1' } },
-    );
-  });
+    it('in an instance body: under that instance, which is published with it', async () => {
+      await expectBehavior(script,
+        { input: { id: '1', op: 'inInstance', from: 'c' } },
+        { output: { id: '1', re: ['#<:~Outer:1:~Inner:1>'], ty: [':~Outer:1:~Inner'], to: 'c' } },
+        { input: { id: '2', op: 'get', to: ':~Outer:1:~Inner:1', from: 'c' } },
+        { output: { id: '2', re: [5], ty: ['Integer'], to: 'c', from: ':~Outer:1:~Inner:1' } },
+      );
+    });
 
-  it('the class with the block: under its class', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: 'theInstance', from: 'c' } },
-      { output: { id: '1', re: ['#<:~A:1>'], ty: [':~A'], to: 'c' } },
-    );
-  });
+    it('deeper in an instance: under that instance, then the path down', async () => {
+      await expectBehavior(script,
+        { input: { id: '1', op: 'deeper', from: 'c' } },
+        { output: { id: '1', re: ['#<:~Outer:1:~Mid:~Deep:1>'], ty: [':~Outer:1:~Mid:~Deep'], to: 'c' } },
+        { input: { id: '2', op: 'get', to: ':~Outer:1:~Mid:~Deep:1', from: 'c' } },
+        { output: { id: '2', re: [10], ty: ['Integer'], to: 'c', from: ':~Outer:1:~Mid:~Deep:1' } },
+      );
+    });
 
-  it('from an actor of ours answering a caller itself', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: 'theInstance', from: 'c' } },
-      { output: { id: '1', re: ['#<:~A:1>'], ty: [':~A'], to: 'c' } },
-      { input: { id: '2', op: 'make', to: ':~A:1', from: 'c' } },
-      { output: { id: '2', re: ['#<:~A:~B:1>'], ty: [':~A:~B'], to: 'c', from: ':~A:1' } },
-    );
-  });
-
-  it('in an instance body: under that instance, which is published with it', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: 'inInstance', from: 'c' } },
-      { output: { id: '1', re: ['#<:~Outer:1:~Inner:1>'], ty: [':~Outer:1:~Inner'], to: 'c' } },
-      { input: { id: '2', op: 'get', to: ':~Outer:1:~Inner:1', from: 'c' } },
-      { output: { id: '2', re: [5], ty: ['Integer'], to: 'c', from: ':~Outer:1:~Inner:1' } },
-    );
-  });
-
-  it('deeper in an instance: under that instance, then the path down', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: 'deeper', from: 'c' } },
-      { output: { id: '1', re: ['#<:~Outer:1:~Mid:~Deep:1>'], ty: [':~Outer:1:~Mid:~Deep'], to: 'c' } },
-      { input: { id: '2', op: 'get', to: ':~Outer:1:~Mid:~Deep:1', from: 'c' } },
-      { output: { id: '2', re: [10], ty: ['Integer'], to: 'c', from: ':~Outer:1:~Mid:~Deep:1' } },
-    );
-  });
-
-  it('in an instance body: each instance its own class', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: 'twoInstances', from: 'c' } },
-      { output: { id: '1', re: [{ first: '#<:~Outer:1:~Inner:1>', second: '#<:~Outer:2:~Inner:1>' }], ty: [{ first: ':~Outer:1:~Inner', second: ':~Outer:2:~Inner' }], to: 'c' } },
-    );
+    it('in an instance body: each instance its own class', async () => {
+      await expectBehavior(script,
+        { input: { id: '1', op: 'twoInstances', from: 'c' } },
+        { output: { id: '1', re: [{ first: '#<:~Outer:1:~Inner:1>', second: '#<:~Outer:2:~Inner:1>' }], ty: [{ first: ':~Outer:1:~Inner', second: ':~Outer:2:~Inner' }], to: 'c' } },
+      );
+    });
   });
 });
 

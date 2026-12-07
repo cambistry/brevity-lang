@@ -32,6 +32,12 @@ const script = `
     return r
   }
   @watch. = { sub config.read, (t Text | null, v Text | null) -> { last <- t ?? "" } }
+  @where = () -> config
+  @local = {
+    f = File("./config.json")
+    return f
+  }
+  @rooted = () -> File("/config.json")
 `;
 const remotes = [{ path: 'File', service: FILE }];
 describe('a File, through the host', () => {
@@ -193,17 +199,6 @@ describe('a File bound in a function', () => {
 // A File is an actor: replied, it goes as its address, typed with its class, whether held in
 // a cell, bound in a function, or made in place.
 describe('a File replied', () => {
-  const script = `
-    use File
-    config = File("./config.json")
-    @where = () -> config
-    @local = {
-      f = File("./config.json")
-      return f
-    }
-    @rooted = () -> File("/config.json")
-  `;
-
   it('from a cell, as its address', async () => {
     await createActor(script, {
       compileOptions: { remotes },

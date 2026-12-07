@@ -7,34 +7,32 @@ import { expectBehavior } from '../helpers.js';
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe('class instances — independent state', () => {
+  const script = `
+    C = *(@n Integer) -> { @x = () -> 1 }
+    c = C(3)
+    d = C(4)
+    @apart = { a = C(1); b = C(2); x Integer = a.n(); y Integer = b.n(); return r: x * 10 + y }
+    @held = { x Integer = c.n(); y Integer = d.n(); return r: x * 10 + y }
+    @listed = { cs List = [C(1), C(2)]; ns List = over(cs) (c) -> { c.n() }; return r: ns }
+  `;
+
   it('two instances keep their own param values', async () => {
-    await expectBehavior(`
-      C = *(@n Integer) -> { @x = () -> 1 }
-      @run = { a = C(1); b = C(2); x Integer = a.n(); y Integer = b.n(); return r: x * 10 + y }
-    `,
-      { input: { id: '1', op: 'run', from: 'c' } },
+    await expectBehavior(script,
+      { input: { id: '1', op: 'apart', from: 'c' } },
       { output: expect.objectContaining({ id: '1', re: [{ r: 12 }] }) },
     );
   });
 
   it('two instances held in constructor-block cells', async () => {
-    await expectBehavior(`
-      C = *(@n Integer) -> { @x = () -> 1 }
-      c = C(3)
-      d = C(4)
-      @run = { x Integer = c.n(); y Integer = d.n(); return r: x * 10 + y }
-    `,
-      { input: { id: '1', op: 'run', from: 'c' } },
+    await expectBehavior(script,
+      { input: { id: '1', op: 'held', from: 'c' } },
       { output: expect.objectContaining({ id: '1', re: [{ r: 34 }] }) },
     );
   });
 
   it('a list of instances', async () => {
-    await expectBehavior(`
-      C = *(@n Integer) -> { @x = () -> 1 }
-      @run = { cs List = [C(1), C(2)]; ns List = over(cs) (c) -> { c.n() }; return r: ns }
-    `,
-      { input: { id: '1', op: 'run', from: 'c' } },
+    await expectBehavior(script,
+      { input: { id: '1', op: 'listed', from: 'c' } },
       { output: expect.objectContaining({ id: '1', re: [{ r: [1, 2] }] }) },
     );
   });
