@@ -1,5 +1,6 @@
 ---
 created: 2026-11-29
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/nested-destructuring-in-params
 ---
 # Nested destructuring in params
 
