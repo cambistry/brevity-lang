@@ -1,6 +1,6 @@
 ---
 created: 2026-12-06
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/an-object-reply-s-named-values-read-as-positionals-on-erlang-and-rust
+commit: https://github.com/cambistry/brevity-lang/commit/51514eee533b8e670cfc00b67d6e2375582a3ccf
 ---
 # Fix: a remote reply that is an Object reads its named values as positionals (erlang, rust)
 
