@@ -33,6 +33,7 @@ import { LIST_METHODS } from './list_methods.js';
 // List's functions that take a function, or none: built from `over` and `reduce`.
 const LIST_FUNCTIONS = new Set(['map', 'filter', 'find', 'sum']);
 import { MATH_METHODS } from './math_methods.js';
+import { settleBindValues, bindValue } from './bind_values.js';
 
 // The bang form (`*x.method!(...)`) is a distinct method name from its pure
 // counterpart, not a modifier. It exists only on the receiver-ref form, and
@@ -2389,6 +2390,15 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         localScopes.pop();
         return AST.functionNode(params, body, { returnType });
       }
+      if (bindAhead()) {
+        const body = [parseBindStatement()];
+        skipNewlines();
+        if (peek().type === 'DOT') { take(); returnType = '.'; }
+        readonlyParamScopes.pop();
+        refVarScopes.pop();
+        localScopes.pop();
+        return AST.functionNode(params, body, { returnType });
+      }
       const expr = parseExpr();
       skipNewlines();
       if (peek().type === 'DOT') { take(); returnType = '.'; }
@@ -3196,7 +3206,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         // types-implementation-plan-2026-04-27.
         const _prevBare = bareFuncAllowed;
         bareFuncAllowed = true;
-        const inner = parseExpr();
+        const inner = bindAhead() ? { type: 'BindExpr', bind: parseBindStatement() } : parseExpr();
         // \`(x as T)\`: the \`as\` is the grouped value's.
         if (isTypeAttestation()) inner.attestedAs = consumeTypeAttestation();
         bareFuncAllowed = _prevBare;
@@ -3853,6 +3863,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       take(); // self
       return selfReturnFields();
     }
+    // \`-> m = n + 1\`: a bind on the arrow's line is the whole reply, its value.
+    if (sameLine && bindAhead()) return [{ expr: { type: 'BindExpr', bind: parseBindStatement() }, type: null, positional: true }];
     const fields = parseReplyFieldList(sameLine);
     // `(self)` alone is the whole reply, as `self` is.
     if (fields.length === 1 && isSelfSlot(fields[0]) && !fields[0].type) return selfReturnFields();
@@ -3862,7 +3874,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   const REPLY_LIST_ENDS = new Set(['NEWLINE', 'BLOCK_SEP', 'EOF', 'RBRACE', 'RPAREN', 'RBRACKET', 'SEMICOLON']);
   function parseReplyFieldList(sameLine) {
     const fields = [];
-    const hasParen = peek().type === 'LPAREN';
+    // \`-> (m = n + 1) * 2\`: a bind in parens is a value, not a field list.
+    const hasParen = peek().type === 'LPAREN' && !bindAheadAt(pos + 1);
     if (hasParen) take();
     const listOpen = pos;
     // Fields are separated by a comma or a line break; a field directly after
@@ -4510,6 +4523,39 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     if (typeLength(ts) === 0) return false;
     const afterType = ts + typeLength(ts);
     return tokens[afterType]?.type === 'EQUALS';
+  }
+
+  // A bind where a value stands: `(m = n + 1)`, an unbraced lambda's body. It evaluates to
+  // what it binds (notes/what-a-bind-evaluates-to-2026-12-06.md). A cell's declaration isn't one.
+  function bindAhead() {
+    const t0 = peek().type;
+    const t1 = tokens[pos + 1]?.type;
+    if (t0 === 'IDENT' && t1 === 'EQUALS') return !isRef(peek().value);
+    if (t0 === 'IDENT' && t1 !== 'STAR' && t1 !== 'COMMA' && isTypedAssignStart()) return !isRef(peek().value);
+    if ((t0 === 'IDENT' && t1 === 'COMMA') || t0 === 'SIGIL') return isDestructureStart();
+    return false;
+  }
+  function bindAheadAt(at) {
+    const saved = pos;
+    pos = at;
+    try { return bindAhead(); } finally { pos = saved; }
+  }
+  function parseBindStatement() {
+    if (peek().type === 'IDENT' && tokens[pos + 1]?.type === 'EQUALS') {
+      const name = take().value;
+      take(); // EQUALS
+      declareLocal(name);
+      const value = parseRHSValue(name);
+      return value.type === 'TypedValue' ? AST.typedAssign(name, value.typeName, value.expr) : AST.assign(name, value);
+    }
+    if (peek().type === 'IDENT' && tokens[pos + 1]?.type !== 'COMMA') {
+      const out = [];
+      parseTypedAssign(out);
+      return out[0];
+    }
+    const stmt = parseDestructureAssign();
+    for (const item of stmt.pattern) if (!item.discard && item.name) declareLocal(item.name);
+    return stmt;
   }
 
   function isBareTypeDeclStart() {
@@ -7483,6 +7529,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   }
   settleDeclines(result);
   settleSilentDecls(result);
+  settleBindValues(result, { skip: (fn, name) => typeof name === 'string' && name.endsWith('!') });
   settleBangDecls(result);
   settleWrites(result);
   settleUnusedMaps(result);
@@ -7686,8 +7733,10 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       return [{ ...stmt, value: chain.first }, ...chain.rest.map(r => ({ ...stmt, value: r.value, updateOp: r.updateOp }))];
     };
     let statementIf = null;
+    const hasBind = (node) => !!node && typeof node === 'object' && node.type !== 'Function'
+      && (node.type === 'BindExpr' || Object.values(node).some(hasBind));
     const hasWrite = (node) => !!node && typeof node === 'object' && node.type !== 'Function'
-      && (node.type === 'SetExpr' || node.type === 'SetChain' || Object.values(node).some(hasWrite));
+      && (node.type === 'SetExpr' || node.type === 'SetChain' || node.type === 'BindExpr' || Object.values(node).some(hasWrite));
     // Replaces each write in a statement's expressions with a read of its cell,
     // collecting the writes in evaluation order. Statement lists inside it, such as
     // `if` branches, and nested functions, are visited on their own, so a write in a
@@ -7703,9 +7752,16 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         for (const link of links) sets.push(AST.setStatement(node.name, hoist(link.value, sets), { updateOp: link.updateOp }));
         return AST.refRead(node.name);
       }
+      // A bind used as a value, \`(m = n + 1)\`, is the bind, then what it bound.
+      if (node.type === 'BindExpr') {
+        const bind = node.bind;
+        for (const k of ['value', 'source']) if (bind[k]) bind[k] = hoist(bind[k], sets);
+        sets.push(bind);
+        return bindValue(bind);
+      }
       // Moving a write out of a part that may not run would make it run.
       if (node.type === 'BinaryExpr' && node.op === '??' && hasWrite(node.right)) {
-        throw new Error("'<-' can't be used as a value on the right of '??', which may not run");
+        throw new Error(`'${node.right.type === 'BindExpr' || hasBind(node.right) ? '=' : '<-'}' can't be used as a value on the right of '??', which may not run`);
       }
       // A one-line branch of an `if` used as a value (`if (c) (a <- 1) else 0`)
       // holds its value as an expression. With the write ahead of it, it takes the

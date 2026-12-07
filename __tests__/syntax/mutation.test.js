@@ -191,6 +191,8 @@ function accepted(m, outcome, src) {
     if (m.kind === 'delete' && m.type === '->' && (n === 'LBRACE' || n === 'LPAREN' || n === 'STAR')) return '`->` before a body or a signature\'s returns is optional';
     if (m.kind === 'delete' && m.type === 'KEYWORD' && m.text === 'return') return n === 'SIGIL' ? 'a sigil tail is its reply: `:x` is `return :x`' : '`return` is optional before a tail value';
     if (m.kind === 'delete' && m.type === 'KEYWORD' && m.text === 'self') return 'in a `!` function, a bare `return` is `return self`';
+    if (m.kind === 'delete' && m.type === 'IDENT' && n === 'RBRACE' && LINE.has(p)
+      && new RegExp(`(^|[\\s{;])${m.text}(\\s+[^\\n=]*)?\\s*=[^=][^\\n]*[\\n;]\\s*$`).test(src.slice(0, m.start))) return 'a bind is its left-hand side: a body ending `x = v` then `x` ends on `x = v`';
     if (m.kind === 'delete' && m.type === 'COLON') return 'in a signature, `name: Type` is `name Type`';
     if (m.kind === 'swap' && m.type === 'IDENT' && m.withType === 'COLON') return 'a named destructure entry is `name: Type` or `:name Type`';
     if (m.kind === 'delete' && m.type === 'IDENT' && n === 'EQUALS') return 'a param\'s type may be inferred from its default';

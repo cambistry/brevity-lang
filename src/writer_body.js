@@ -38,7 +38,8 @@ function settleTail(fn, stmts) {
   }
   if (isReturn(last)) {
     if (last.tailValue) {
-      if (isSelfReturn(last)) throw new Error(`${who(fn)} returns self by falling off the end — delete the bare 'self', or write 'return self'`);
+      // A bare `self` last replies self, as falling off the end does.
+      if (isSelfReturn(last)) { delete last.tailValue; return 'returns'; }
       throw tailValueError(fn);
     }
     return 'returns';

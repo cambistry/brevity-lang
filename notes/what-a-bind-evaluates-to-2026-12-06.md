@@ -1,6 +1,6 @@
 # What a bind evaluates to — 2026-12-06
 
-Findings for the user's question (2026-12-05, ticket
+Findings and decision for the user's question (2026-12-05, ticket
 `investigate-what-a-bind-or-destructure-evaluates-to`): "`x = 1` evaluates to 1, I would suppose,
 so `raw = ...label` would evaluate to `raw`?" No rule is written down. The one remark found is in
 `implicit-return-refinements-2026-04-14.md` (6): "assignment expressions evaluate (Ruby-style)",
@@ -47,16 +47,35 @@ build, where it ends a branch whose value is used.
    gives (the whole value taken, or its first name's), what `r = ...l` gives (the projection), and
    what `c <- n` gives, and it changes what every body ending in a bind replies today.
 
-## Leaning
+## Decision (the user, 2026-12-06)
 
-Option 1. A body already treats a trailing bind as giving nothing, on every target, and a writer
-gives self; a refusal where a value is needed turns today's quiet `null`, fault and failed
-Rust build into one compile error. Ending with the name (`m = n + 1` then `m`, or `return m`)
-says what's meant. Option 2's single-name case reads well, but each other form needs a rule of
-its own.
+Neither option as written: think Ruby. A bind evaluates to its left-hand side, everywhere it
+stands as an expression, and a body's value is its last expression, always, a writer's aside.
+
+```brevity
+(m = n + 1)                     \ 5
+a, :k = Object(n, k: n + 1)     \ (4, k: 5): the names bound, positional and named
+r = ...l                        \ whatever r is
+c <- n                          \ the address of c
+(c <- n)...                     \ silent: no value, so it can't be bound or replied
+```
+
+- **A body ending on a bind replies it:** a handler, a function, a lambda, an `if` branch whose
+  value is used. `g = (n Integer) -> { m = n + 1 }` replies 5.
+- **Not a writer.** A `!` function replies self, whatever its last line (the user, 2026-12-06:
+  the bang conventions stand): `@bump! = (n) -> { c <- n }`, `@set! = (n) -> { c <- n; m = n + 1 }`
+  and `@chain! = (n) -> { c <- n; self }` all reply self. `return v` returns v, as before.
+- **`c <- n` as an expression is `&c`,** the cell it set, which resolves to c's value, read
+  through the right receiver (the user, 2026-12-06: "it can evaluate to the assignment, but this
+  is an indirect effect"): `(a <- 4) + 1` is 5. That is what `<-` evaluates to, not what a writer
+  replies.
+- **A bind is an expression:** it may stand where a value does (`(m = n + 1) * 2`), and an
+  unbraced lambda's body may be one (`(n Integer) -> m = n + 1`).
 
 ## Open
 
-- The rule: option 1 or 2 (the user's).
-- Under option 1, whether a handler body ending on a bind should also be refused, or keep
-  replying no value as a statement body does.
+- What a write to a part, an index or another actor's cell evaluates to as an expression
+  (`what-a-write-to-a-part-or-another-actor-evaluates-to`).
+- Where a bind may stand inside a larger expression without parens (`x = y = 1`; `if m = f()`).
+- What a silent write as an `if` branch's or body's last line gives: the `if`'s value or the
+  body's reply is then nothing, as for any silent call.

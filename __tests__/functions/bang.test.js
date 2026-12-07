@@ -42,13 +42,6 @@ describe('! function — tail errors', () => {
     `)).toThrow(discarded);
   });
 
-  it('a bare tail `self` is an error naming the fix', () => {
-    expect(() => compileSource(`
-      acc *Integer = 0
-      @m! = (i Integer) -> { acc <- i
-       self }
-    `)).toThrow(/write 'return self'/);
-  });
 
   it('a value in an arrow body is a tail value', () => {
     expect(() => compileSource(`
@@ -1601,7 +1594,7 @@ describe('effect enforcement', () => {
       expect(() => compileSource(`
         C = *{
           @g = { return 1 }
-          @quiet = { b Integer = 1 }
+          @quiet = () -> ()
         }
         U = C ^ *{}
 
@@ -2075,20 +2068,6 @@ describe('effect enforcement', () => {
           f!()
         }
       `)).toThrow("'f!' returns self, so a final value is discarded: declare its type, '(…) : T', to return it");
-    });
-
-    it('a bare tail `self` is an error', () => {
-      expect(() => compileSource(`
-        n *Integer = 0
-        @go! = {
-          n <- 0
-          f! = {
-            n <- 1
-            self
-          }
-          f!()
-        }
-      `)).toThrow(/'f!' returns self by falling off the end/);
     });
 
     it('a value on one path and a fall-through on another is an error', () => {

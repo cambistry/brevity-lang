@@ -89,6 +89,21 @@ export function binaryResultType(op, lt, rt) {
   return undefined;
 }
 
+// The type of a braced branch's value: its last line's, a bind's being what it bound
+// (notes/what-a-bind-evaluates-to-2026-12-06.md), with the names the branch binds in scope.
+function bodyValueType(body, env) {
+  if (!Array.isArray(body) || !body.length) return undefined;
+  const local = new Map(env || []);
+  const bound = (st) => (st.type === 'TypedAssign' ? st.typeNameEnc ?? st.typeName : inferType(st.value, local));
+  for (const st of body.slice(0, -1)) {
+    if (st.type === 'Assign' || st.type === 'TypedAssign') { const t = bound(st); if (known(t)) local.set(st.name, t); }
+  }
+  const last = body[body.length - 1];
+  if (last.type === 'ImplicitReturn' && last.expr) return last.typeNameEnc ?? inferType(last.expr, local);
+  if (last.type === 'Assign' || last.type === 'TypedAssign') return bound(last);
+  return undefined;
+}
+
 export function inferType(expr, env) {
   if (!expr) return undefined;
   switch (expr.type) {
@@ -152,10 +167,16 @@ export function inferType(expr, env) {
     const types = [];
     for (let b = expr; b; b = b.else?.type === 'IfExpr' ? b.else : null) {
       for (const br of b.else?.type === 'IfExpr' ? [b.then] : [b.then, b.else]) {
-        // A branch's value: its expression, or a braced branch's one line (`if c { v }`).
+        // A branch's value: its expression, or a braced branch's one line (`if c { v }`); a longer
+        // braced branch's, its last line's.
         const one = br?.body?.length === 1 && br.body[0].type === 'ImplicitReturn' ? br.body[0] : null;
         const value = br?.expr ?? one?.expr;
-        if (!value) return undefined;
+        if (!value) {
+          const t = bodyValueType(br?.body, env);
+          if (t === undefined) return undefined;
+          types.push(t);
+          continue;
+        }
         if (value.type === 'NoMatch' || value.type === 'Fail') continue;
         // A branch's `v as T` gives a T.
         types.push(br.typeNameEnc ?? one?.typeNameEnc ?? value.attestedAsEnc ?? inferType(value, env));
