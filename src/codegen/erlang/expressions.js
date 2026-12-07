@@ -837,12 +837,6 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
       default: throw new Error(`Unknown Math method: ${m}`);
     }
   }
-  // `Tuple.has(o, k)`, `Tuple.get(o, k)`, `Tuple.put(o, k, v)` (bv_object_has_, …).
-  if (expr.type === 'ObjectMethodExpr') {
-    const args = expr.args.map(a => genExpr(ctx, a, typeEnv, sCtx));
-    if (expr.method === 'put') args.push(String(!!expr.keepsType));
-    return `bv_object_${expr.method}_(${args.join(', ')})`;
-  }
   if (expr.type === 'BlobMethodExpr') {
     const s = genExpr(ctx, expr.args[0], typeEnv, sCtx);
     return dispatchMethod(ERL_BLOB_METHODS, 'Blob', expr, s, (i) => genExpr(ctx, expr.args[i], typeEnv, sCtx));

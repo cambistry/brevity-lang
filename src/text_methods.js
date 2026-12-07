@@ -33,19 +33,6 @@ export const TEXT_METHODS = new Map([
   ['at',            { arity: [2, 2], returns: 'Text' }],
 ]);
 
-// Blob methods — all non-Unicode Text operations at byte level.
-// Methods that return 'Text' for Text return 'Blob' for Blob.
-// `Tuple`'s functions (notes/object-model-2026-12-02.md): `Tuple.has(o, k)`, whether `o` has a
-// field named `k` (Text) or a positional at index `k` (Integer), whatever it holds, `null`
-// included; `Tuple.put(o, k, v)`, a new Tuple with the field `k` holding `v`; `Tuple.get(o, k)`,
-// the field `k`, `null` if absent. A `put` or `get` by a name written in the source is typed by
-// the receiver's shape (src/call_types.js markFieldTypes).
-export const OBJECT_METHODS = new Map([
-  ['has', { arity: [2, 2], returns: 'Boolean' }],
-  ['put', { arity: [3, 3], returns: 'Tuple' }],
-  ['get', { arity: [2, 2], returns: 'Anything' }],
-]);
-
 export const BLOB_METHODS = new Map([
   ['size',          { arity: [1, 1], returns: 'Integer' }],
   ['empty?',        { arity: [1, 1], returns: 'Boolean' }],

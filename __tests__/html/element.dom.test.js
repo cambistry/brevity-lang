@@ -22,7 +22,7 @@ import { domDocument as HTML_MANIFEST, documentDocument as DOC_MANIFEST } from '
 //
 // The compile-time tests use a TRIMMED in-test manifest covering one of
 // each typed family (Boolean / Integer / Decimal / Text / Aria /
-// Tuple / List[Text]) — covering the full 70-attribute surface
+// a tuple / List[Text]) — covering the full 70-attribute surface
 // adds nothing since the validator's discipline is the same for one
 // Boolean param as for ten.
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -223,10 +223,10 @@ describe('HTML.div compile — every single-type Element attribute', () => {
     `)).not.toThrow();
   });
 
-  it('div(data: Tuple) compiles', () => {
+  it('div(data: (…)) compiles', () => {
     expect(() => compileWithHTML(`
       use HTML::div
-      @test. = { d = div(data: Tuple(role: "main")) }
+      @test. = { d = div(data: (role: "main")) }
     `)).not.toThrow();
   });
 
@@ -898,7 +898,7 @@ describe('HTML element compile — geometry / scroll / focus / cloning', () => {
     `)).not.toThrow();
   });
 
-  it('div.bounding_client_rect() compiles — Tuple return', () => {
+  it('div.bounding_client_rect() compiles — a tuple return', () => {
     expect(() => compileWithHTML(`
       use HTML::div
       @test. = { d = div(); r = d.bounding_client_rect() }
@@ -2032,7 +2032,7 @@ describe('HTML element runtime — service side', () => {
       expect(el.posts[el.posts.length - 1].re[0]).toBe(bodyToken);
     });
 
-    it('bounding_client_rect returns a Tuple with all 8 spec fields', async () => {
+    it('bounding_client_rect returns a tuple with all 8 spec fields', async () => {
       const page = await loadPage(html);
       const { el } = await makeMeasured(page);
       await el.sendAsync({ id: 'r', op: 'bounding_client_rect' });

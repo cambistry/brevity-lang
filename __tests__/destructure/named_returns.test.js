@@ -52,10 +52,9 @@ describe('named destructure — rejected when the callee returns no such name', 
     `)).toThrow(/Cannot destructure 'x' from 'b.get\(\)'/);
   });
 
-  it('a Tuple among several returned values carries no names', () => {
+  it('a tuple among several returned values carries no names', () => {
     expect(() => compileSource(`
-      g = (n Integer) -> { return x: n }
-      f = (n Integer) -> { r Tuple = g(n); return r, 7 }
+      f = (n Integer) -> { r = (x: n); return r, 7 }
       @test = { :x Integer = f(1); return result: x }
     `)).toThrow(/Cannot destructure 'x' from 'f\(\)'/);
   });
@@ -130,17 +129,17 @@ describe('named destructure — accepted', () => {
     );
   });
 
-  it('typed Tuple bind takes the whole reply', () => {
+  it('a bind typed by a shape takes the whole reply', () => {
     expect(() => compileSource(`
       f = (n Integer) -> { return value: n }
-      @run = { r Tuple = f(7); return r }
+      @run = { r (value: Integer) = f(7); return r }
     `)).not.toThrow();
   });
 
-  it('callee returns a Tuple (its names are not known statically)', () => {
+  it('callee returns a tuple bound by its shape', () => {
     expect(() => compileSource(`
       g = (n Integer) -> { return x: n }
-      f = (n Integer) -> { r Tuple = g(n); return r }
+      f = (n Integer) -> { r (x: Integer) = g(n); return r }
       @test = { :x Integer = f(1); return result: x }
     `)).not.toThrow();
   });

@@ -2733,7 +2733,8 @@ fn bv_as(v0: &Value, d: &Value, name: &str) -> Value {
     };
     match bv_as_try(v, d).or_else(field) {
         Some(r) => r,
-        None => panic!("bv_as:as {}: got {}", name, bv_as_kind(v)),
+        // A tuple is a form, not a type: named so.
+        None => panic!("bv_as:as {}: got {}", name, match bv_as_kind(v).as_str() { "Tuple" => "a tuple".to_string(), k => k.to_string() }),
     }
 }
 
@@ -2767,7 +2768,7 @@ fn bv_bound_name(name: &str) -> &str {
 fn bv_named_at(o: &BvObject, key: &str, name: &str) -> Value {
     match o.named.get(key) {
         Some(v) => v.clone(),
-        None => panic!("{}", format!("bv_as:'{}': no field {} to destructure", name, key)),
+        None => panic!("{}", format!("bv_as:'{}': no field {} to destructure", bv_bound_name(name), key)),
     }
 }
 

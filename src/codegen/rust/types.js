@@ -196,8 +196,6 @@ impl IntoIterator for BvNamed {
 
 // A Tuple held as one, or as the Value it came as.
 #[allow(dead_code)]
-// \`bv_fields\`: its positionals and named fields; a declared type's value is a map tagged with
-// its type, its positionals under their indexes.
 // A reply's one value, from its values as they come (a call whose reply is known to be one).
 trait BvReply { fn reply_one(&self) -> Value; }
 impl BvReply for Value { fn reply_one(&self) -> Value { self.as_array().and_then(|a| a.first()).cloned().unwrap_or(Value::Null) } }
@@ -210,7 +208,6 @@ impl BvText for Value { fn bv_text(&self) -> String { self.as_str().unwrap_or(""
 
 trait BvObjectLike {
     fn bv_object(&self) -> BvObject;
-    fn bv_fields(&self) -> BvObject { self.bv_object() }
     // Its tags: each value's own, as it was made.
     #[allow(dead_code)]
     fn bv_ty(&self) -> Value { self.bv_object().ty() }
@@ -218,45 +215,6 @@ trait BvObjectLike {
 impl BvObjectLike for BvObject { fn bv_object(&self) -> BvObject { self.clone() } }
 impl BvObjectLike for Value {
     fn bv_object(&self) -> BvObject { BvObject::pack(self) }
-    fn bv_fields(&self) -> BvObject {
-        let Some(m) = self.as_object().filter(|m| m.contains_key("__type")) else { return BvObject::pack(self) };
-        let index = |k: &str| !k.is_empty() && k.bytes().all(|c| c.is_ascii_digit());
-        let mut ps: Vec<(usize, Value)> = m.iter().filter(|(k, _)| index(k)).map(|(k, v)| (k.parse().unwrap_or(0), v.clone())).collect();
-        ps.sort_by_key(|(i, _)| *i);
-        let named = m.iter().filter(|(k, _)| *k != "__type" && !index(k)).map(|(k, v)| (k.clone(), v.clone())).collect();
-        BvObject { positional: ps.into_iter().map(|(_, v)| v).collect(), named }
-    }
-}
-
-// \`Tuple.get(o, k)\`: the field named k, null if absent.
-#[allow(dead_code)]
-fn bv_object_get<O: BvObjectLike>(o: &O, k: &str) -> Value {
-    o.bv_fields().named.get(k).cloned().unwrap_or(Value::Null)
-}
-// \`Tuple.put(o, k, v)\`: a new Tuple, the field k holding v.
-#[allow(dead_code)]
-fn bv_object_put<O: BvObjectLike>(o: &O, k: &str, v: Value) -> BvObject {
-    let mut s = o.bv_fields();
-    s.named.insert(k.to_string(), v);
-    s
-}
-// The same, where o is of a declared type that holds k: the result stays one.
-#[allow(dead_code)]
-fn bv_object_put_kept(o: &Value, k: &str, v: Value) -> Value {
-    let mut o = o.clone();
-    if let Some(m) = o.as_object_mut() { m.insert(k.to_string(), v); }
-    o
-}
-
-// \`Tuple.has(o, k)\`: a field named k (Text), or a positional at index k (Integer), whatever
-// it holds, null included.
-#[allow(dead_code)]
-fn bv_object_has<O: BvObjectLike>(o: &O, k: &Value) -> bool {
-    let o = o.bv_object();
-    match k {
-        Value::String(s) => o.named.contains_key(s),
-        _ => k.as_i64().map(|i| i >= 0 && (i as usize) < o.positional.len()).unwrap_or(false),
-    }
 }
 
 #[allow(dead_code)]
@@ -1176,7 +1134,7 @@ function isFunctionArg(arg) {
 }
 
 function isFunctionOnlyConstructor(node) {
-  return node.type === 'ObjectConstructor' && node.args.length > 0 && node.args.every(isFunctionArg);
+  return (node.type === 'ObjectConstructor' || node.type === 'ObjectLiteral') && node.args.length > 0 && node.args.every(isFunctionArg);
 }
 
 function createRustContext() {
@@ -1322,8 +1280,9 @@ function analyzeFunctions(body, mutableVars, typeEnv) {
       skipSet.add(i);
     }
 
-    // s : Tuple = Tuple(fn: f : Function) — all-function constructor
-    if (s.type === 'TypedAssign' && s.typeNameEnc === 'Tuple' && s.value.type === 'ObjectConstructor') {
+    // s = (fn: (x Integer) -> …) — a tuple of functions only, in parens or bare
+    // (A bind with no type of a tuple binds it whole: notes/tuple-is-a-form-2026-12-07.md.)
+    if (((s.type === 'TypedAssign' && s.typeNameEnc === 'Tuple') || s.type === 'Assign') && (s.value?.type === 'ObjectConstructor' || s.value?.type === 'ObjectLiteral')) {
       if (isFunctionOnlyConstructor(s.value)) {
         skipSet.add(i);
         const sc = new Map();
@@ -1354,7 +1313,7 @@ function analyzeFunctions(body, mutableVars, typeEnv) {
         }
       }
       // :fn = Tuple(fn: () { x } : Function) — inline function constructor
-      if (s.source.type === 'ObjectConstructor' && isFunctionOnlyConstructor(s.source)) {
+      if ((s.source.type === 'ObjectConstructor' || s.source.type === 'ObjectLiteral') && isFunctionOnlyConstructor(s.source)) {
         skipSet.add(i);
         for (const arg of s.source.args) {
           if (arg.expr?.type === 'Function') {

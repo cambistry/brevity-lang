@@ -1,17 +1,15 @@
 import { expectBehavior } from '../helpers.js';
 
-// A reply that is a Tuple is unpacked by its `ty` (notes/object-model-2026-12-02.md): its last
-// tag a map, its last value is its named part. Bound to an `Tuple`, its named values are there,
-// one holding null as one holding a value.
-describe('a Tuple a reply holds, its named values', () => {
+// A reply that is a tuple is unpacked by its `ty` (notes/object-model-2026-12-02.md): its last
+// tag a map, its last value is its named part. Bound typed by its shape, its named values are
+// there, one holding null as one holding a value.
+describe('a tuple a reply holds, its named values', () => {
   const script = `
-    use Svc = "Svc" as { get () -> (Tuple) }
+    use Svc = "Svc" as { get () -> (Integer?, Integer, k: Integer?) }
     @got = {
-      o Tuple = Svc.get()
-      h Boolean = Tuple.has(o, "k")
-      v Integer? = Tuple.get(o, "k")
-      p Boolean = Tuple.has(o, 1)
-      return h: h, v: v, p: p
+      o (Integer?, Integer, k: Integer?) = Svc.get()
+      _, p Integer, :k Integer? = o
+      return v: k, p: p
     }
   `;
 
@@ -20,7 +18,7 @@ describe('a Tuple a reply holds, its named values', () => {
       { input: { id: 'g', op: 'got', from: 'c' } },
       { output: { id: '1', op: 'get', to: 'Svc', from: ':got' } },
       { input: { id: '1', re: [1, 2, { k: 3 }], ty: ['Integer', 'Integer', { k: 'Integer' }], from: 'Svc' } },
-      { output: { id: 'g', re: [{ h: true, v: 3, p: true }], ty: [{ h: 'Boolean', v: 'Integer', p: 'Boolean' }], to: 'c' } },
+      { output: { id: 'g', re: [{ v: 3, p: 2 }], ty: [{ v: 'Integer', p: 'Integer' }], to: 'c' } },
     );
   });
 
@@ -29,7 +27,7 @@ describe('a Tuple a reply holds, its named values', () => {
       { input: { id: 'g', op: 'got', from: 'c' } },
       { output: { id: '1', op: 'get', to: 'Svc', from: ':got' } },
       { input: { id: '1', re: [null, 2, { k: null }], ty: ['null', 'Integer', { k: 'null' }], from: 'Svc' } },
-      { output: { id: 'g', re: [{ h: true, v: null, p: true }], ty: [{ h: 'Boolean', v: 'null', p: 'Boolean' }], to: 'c' } },
+      { output: { id: 'g', re: [{ v: null, p: 2 }], ty: [{ v: 'null', p: 'Integer' }], to: 'c' } },
     );
   });
 });

@@ -57,7 +57,7 @@ function patternNames(p) {
 
 // Calls a function value on the spot: its body runs where it stands.
 const CALLS_FN_ARG = new Set(['OverExpr', 'ReduceExpr', 'ListMethodExpr', 'TextMethodExpr',
-  'GraphemeTextMethodExpr', 'BlobMethodExpr', 'MathMethodExpr', 'ObjectMethodExpr']);
+  'GraphemeTextMethodExpr', 'BlobMethodExpr', 'MathMethodExpr']);
 
 // Reads one actor makes while running `node`. `own` maps each name it reads that might
 // be its own to the function or class it's read through (null when read directly);

@@ -314,12 +314,6 @@ const edgeCaseScript = `
   fire. = () -->
   end#fire
 
-  @fooStruct = () -->
-    s Tuple = square(10)
-    result: x Integer = s
-    return :x
-  end@fooStruct
-
   @fooDblCall = () -->
     result: a Integer = square(3)
     result: b Integer = square(4)
@@ -358,14 +352,31 @@ describe('lineal function — silent (. stop)', () => {
   });
 });
 
-describe('lineal function — edge cases', () => {
-  it('result assigned as whole Tuple, then destructured', async () => {
-    await expectBehavior(edgeCaseScript,
+describe('lineal function — a reply bound whole', () => {
+  const script = `
+    @fooStruct = () -->
+      s (result: Integer) = square(10)
+      result: x Integer = s
+      return :x
+    end@fooStruct
+
+    square = (
+      num Integer
+    ) -->
+      sq Integer = num * num
+      return (result: sq)
+    end#square
+  `;
+
+  it('result assigned as a whole tuple, then destructured', async () => {
+    await expectBehavior(script,
       { input: { id: '1', op: 'fooStruct', from: 'caller' } },
       { output: { id: '1', 'ty': [{ x: 'Integer' }], re: [{ x: 100 }], to: 'caller' } },
     );
   });
+});
 
+describe('lineal function — edge cases', () => {
   it('same function called twice with different args', async () => {
     await expectBehavior(edgeCaseScript,
       { input: { id: '1', op: 'fooDblCall', from: 'caller' } },

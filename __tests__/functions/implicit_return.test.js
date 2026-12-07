@@ -113,25 +113,6 @@ const lambdas = `
       return x: m, y: n
     end@structSigilsParens
 
-    inner = (
-      a Integer
-      b Integer
-    ) -->
-      return (x: a as Integer, y: b as Integer)
-    end#inner
-
-    @spreadNoParens = () -->
-      fn = () -> { args Tuple = inner(3, 4); ...args }
-      :x, :y = fn()
-      return :x, :y
-    end@spreadNoParens
-
-    @spreadParens = () -->
-      fn = () -> { args Tuple = inner(3, 4); (...args) }
-      :x, :y = fn()
-      return :x, :y
-    end@spreadParens
-
     @fnTypedSimple = () -->
       fn (Integer) -> (Boolean) = (x Integer) -> { x > 0 }
       result Boolean = fn(5)
@@ -402,7 +383,28 @@ describe('implicit return — public handler lineal body', () => {
 
 
 describe('implicit return — spread', () => {
-  it('...args — spreading a Tuple', async () => {
+  const lambdas = `
+    inner = (
+      a Integer
+      b Integer
+    ) -->
+      return (x: a as Integer, y: b as Integer)
+    end#inner
+
+    @spreadNoParens = () -->
+      fn = () -> { args (x: Integer, y: Integer) = inner(3, 4); ...args }
+      :x, :y = fn()
+      return :x, :y
+    end@spreadNoParens
+
+    @spreadParens = () -->
+      fn = () -> { args (x: Integer, y: Integer) = inner(3, 4); (...args) }
+      :x, :y = fn()
+      return :x, :y
+    end@spreadParens
+  `;
+
+  it('...args — spreading a tuple', async () => {
     await expectBehavior(lambdas,
       { input: { id: '1', op: 'spreadNoParens', from: 'c' } },
       { output: { id: '1', re: [{ x: 3, y: 4 }], to: 'c' } },

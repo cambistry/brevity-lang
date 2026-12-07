@@ -7,7 +7,7 @@ import { expectBehavior, compileSource } from '../helpers.js';
 //
 // Codegen detects when the destructure source is a typed value and reads
 // fields by key on the tagged object instead of going through the
-// generic-Tuple unpacker (`p.positional[i]`). Validation in src/validate.js
+// generic tuple unpacker (`p.positional[i]`). Validation in src/validate.js
 // rejects over-arity and undeclared-field references.
 
 describe('type destructure — runtime', () => {
@@ -365,7 +365,7 @@ describe('type destructure — compile errors', () => {
         x, y = p
         return result: x
       }
-    `)).toThrow("'p' is a Point, not a Tuple: a type's value is destructured from its spread, '… = ...p'");
+    `)).toThrow("'p' is a Point, not a tuple: a type's value is destructured from its spread, '… = ...p'");
   });
 
   it('one name takes a type of one positional field: not several', () => {
@@ -453,7 +453,7 @@ describe('type destructure — compile errors', () => {
         :a, :b = p
         return a
       }
-    `)).toThrow("'p' is a Pair, not a Tuple: a type's value is destructured from its spread, '… = ...p'");
+    `)).toThrow("'p' is a Pair, not a tuple: a type's value is destructured from its spread, '… = ...p'");
   });
 
   it('mixed, without the spread, is refused', () => {
@@ -464,7 +464,7 @@ describe('type destructure — compile errors', () => {
         count, :label = m
         return count
       }
-    `)).toThrow("'m' is a Mixed, not a Tuple: a type's value is destructured from its spread, '… = ...m'");
+    `)).toThrow("'m' is a Mixed, not a tuple: a type's value is destructured from its spread, '… = ...m'");
   });
 
   it('inside its type, without the spread, is refused', () => {
@@ -476,7 +476,7 @@ describe('type destructure — compile errors', () => {
         }
       }
       @f = () -> 1
-    `)).toThrow("'p' is a Point, not a Tuple: a type's value is destructured from its spread, '… = ...p'");
+    `)).toThrow("'p' is a Point, not a tuple: a type's value is destructured from its spread, '… = ...p'");
   });
 
   it('a cell, without the spread, is refused', () => {
@@ -487,7 +487,7 @@ describe('type destructure — compile errors', () => {
         :a, :b = pr
         return a
       }
-    `)).toThrow("'pr' is a Pair, not a Tuple: a type's value is destructured from its spread, '… = ...pr'");
+    `)).toThrow("'pr' is a Pair, not a tuple: a type's value is destructured from its spread, '… = ...pr'");
   });
 
   it('at file level, without the spread, is refused', () => {
@@ -496,6 +496,6 @@ describe('type destructure — compile errors', () => {
       pr = Pair(a: 4, b: 5)
       a: fa Integer, b: fb Integer = pr
       @f = () -> fa
-    `)).toThrow("'pr' is a Pair, not a Tuple: a type's value is destructured from its spread, '… = ...pr'");
+    `)).toThrow("'pr' is a Pair, not a tuple: a type's value is destructured from its spread, '… = ...pr'");
   });
 });

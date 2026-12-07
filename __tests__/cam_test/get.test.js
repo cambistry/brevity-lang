@@ -97,7 +97,7 @@ const values = `
     n *Integer = 0
     l *List[Integer] = [1, 2]
     p *Point = Point(3, 4)
-    o *Tuple = Tuple(1, k: 2)
+    o *List[(Integer, k: Integer)] = [(1, k: 2)]
     c = *C()
 
     f = (k Integer) -> k * 2
@@ -167,12 +167,12 @@ describe('test.get — a cell reads as a reply of it', () => {
     );
   });
 
-  it('a Tuple', async () => {
+  it('a List of tuples', async () => {
     await expectBehavior(script,
       { input: { id: '1', test: { get: '~o' }, from: 't' } },
-      { output: { id: '1', re: [[1, { k: 2 }]], ty: [['Integer', { k: 'Integer' }]], to: 't' } },
+      { output: { id: '1', re: [[[1, { k: 2 }]]], ty: [['%t', 'List', [['Integer', { k: 'Integer' }]]]], to: 't' } },
       { input: { id: '2', op: 'readO', from: 't' } },
-      { output: { id: '2', re: [[1, { k: 2 }]], ty: [['Integer', { k: 'Integer' }]], to: 't' } },
+      { output: { id: '2', re: [[[1, { k: 2 }]]], ty: [['%t', 'List', [['Integer', { k: 'Integer' }]]]], to: 't' } },
     );
   });
 });

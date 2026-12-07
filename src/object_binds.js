@@ -1,11 +1,8 @@
-// A Tuple is destructured with every positional slot accounted for; named slots may be left
-// (notes/a-type-value-destructures-only-by-spread-2026-12-05.md):
-//   x = Tuple(1), x = (1)     the sole read: the Tuple's one positional value
-//   x = Tuple(1, k: 2)        the same: named values may be left
-//   x = (a: 1)                 Arity mismatch: no positional value to take
-// `(…)` and a bare `1, 2` are `Tuple(…)`; `x Tuple = …` binds the Tuple itself.
-//   x = Tuple(1, 2)           Arity mismatch
+// A tuple written out is destructured with every positional slot accounted for; named slots may
+// be left (notes/a-type-value-destructures-only-by-spread-2026-12-05.md):
 //   x, y = 1, 2, 3             Arity mismatch; `x, y, _ = …` or `x, y, ... = …` account for it
+// `(…)` and a bare `1, 2` are a tuple. One name bound to it binds the tuple itself, typed by its
+// shape (notes/tuple-is-a-form-2026-12-07.md): `a = (x: 1, y: 2)`.
 // Here only where the Tuple is written out; a value whose shape isn't known here is checked
 // where it runs (the sole read, `bv_sole`; the positional slots, `bv_pos_at`).
 const shownPattern = (pattern) => pattern.map(i => (i.spread ? '...' : i.discard ? '_' : i.named ? `:${i.name}` : i.key !== undefined ? `${i.key}: ${i.name}` : i.name)).join(', ');
@@ -18,7 +15,7 @@ const shownExpr = (e) => (e?.type === 'Identifier' ? e.name : e?.type === 'Strin
   : ['IntLiteral', 'DecimalLiteral', 'BoolLiteral'].includes(e?.type) ? String(e.value) : null);
 const shownObject = (args) => {
   const parts = args.map(a => { const v = shownExpr(a.expr); return v === null ? null : a.positional ? v : `${a.key ?? a.name}: ${v}`; });
-  return parts.includes(null) ? '…' : `Tuple(${parts.join(', ')})`;
+  return parts.includes(null) ? '(…)' : `(${parts.join(', ')})`;
 };
 
 // A Tuple written out: `Tuple(…)`, or in parens.
@@ -44,17 +41,13 @@ export function lowerObjectBinds(ast) {
     }
     const source = shownObject(args);
     const written = s.bindsObject ? `${s.pattern[0].name} = ${source}` : s.pattern.length === 1 ? `(${shownPattern(s.pattern)}) = ${source}` : `${shownPattern(s.pattern)} = ${source}`;
-    throw new Error(`Arity mismatch: '${written}' takes ${rest ? 'at least ' : ''}${slots} positional value${slots === 1 ? '' : 's'}, and the Tuple holds ${held}`);
+    throw new Error(`Arity mismatch: '${written}' takes ${rest ? 'at least ' : ''}${slots} positional value${slots === 1 ? '' : 's'}, and the tuple holds ${held}`);
   };
   const walk = (n) => {
     if (!n || typeof n !== 'object' || seen.has(n)) return;
     seen.add(n);
     if (Array.isArray(n)) {
       for (let i = 0; i < n.length; i++) {
-        const s = n[i];
-        if (s?.type === 'Assign' && typeof s.name === 'string' && OBJECTS.has(s.value?.type)) {
-          n[i] = { type: 'DestructureAssign', pattern: [{ positional: true, name: s.name, idx: 0, type: null }], source: s.value, bindsObject: true, ...(s.loc && { loc: s.loc }) };
-        }
         if (n[i]?.type === 'DestructureAssign' && OBJECTS.has(n[i].source?.type)) check(n[i]);
         walk(n[i]);
       }

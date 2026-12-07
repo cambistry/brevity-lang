@@ -2,7 +2,7 @@ import { compileSource, expectBehavior } from '../helpers.js';
 
 // A typed read of a type's value, `x T = v` or `v as T`: the whole value when it is a T,
 // else the type's presentation as a T. Its fields are read only from its spread, `… = ...v`.
-// A plain bind copies: only Tuple unwraps.
+// A plain bind copies: only a tuple unwraps.
 // notes/a-type-s-value-under-destructure-and-as-2026-11-28.md,
 // notes/a-type-value-destructures-only-by-spread-2026-12-05.md.
 

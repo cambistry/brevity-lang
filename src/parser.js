@@ -28,7 +28,7 @@ const isActorKw = (t) => t?.type === 'IDENT' && t.value === 'actor';
 const USE_INNER_MSG = "'use' is a statement on a line of its own — in an expression, write 'use(\"…\")'";
 const WHOLE_FILE_ACTOR_MSG = "a whole-file 'actor { … }' must open the file — an inline singleton is named: 'name = actor { … }'";
 const NEW_RESERVED_MSG = "'new' is reserved: in a singleton, 'new = *(params) -> { … }' makes it a class";
-import { TEXT_METHODS, BLOB_METHODS, GRAPHEME_TEXT_METHODS, OBJECT_METHODS } from './text_methods.js';
+import { TEXT_METHODS, BLOB_METHODS, GRAPHEME_TEXT_METHODS } from './text_methods.js';
 import { LIST_METHODS } from './list_methods.js';
 // List's functions that take a function, or none: built from `over` and `reduce`.
 const LIST_FUNCTIONS = new Set(['map', 'filter', 'find', 'sum']);
@@ -691,8 +691,6 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         body.push(AST.setStatement(expr.args[0].name, AST.graphemeTextMethodExpr(expr.method, expr.args)));
       } else if (expr.type === 'ListMethodExpr') {
         body.push(AST.setStatement(expr.args[0].name, AST.listMethodExpr(expr.method, expr.args)));
-      } else if (expr.type === 'ObjectMethodExpr') {
-        body.push(AST.setStatement(expr.args[0].name, AST.objectMethodExpr(expr.method, expr.args)));
       } else {
         body.push(AST.exprStatement(expr));
       }
@@ -978,6 +976,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     let typeName = tok.value;
     let q = false;
     if (nullable(typeName)) { typeName = typeName.slice(0, -1); q = true; }
+    // A tuple's type is its shape (notes/tuple-is-a-form-2026-12-07.md): \`Tuple\` is the
+    // compiler's own name for a value held as one, which it reads back (\`typeOnly\`), never written.
+    if (typeName === 'Tuple' && !typeOnly) throw new Error(`'Tuple' is not a type`);
     if (!q && atTypeArg(pos)) {
       take(); // [
       typeNamesRead?.push(typeName);
@@ -1117,8 +1118,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         // name Type — named field (whitespace)
         const name = take().value;
         fields.push({ name, type: parseTypeNode() });
-      } else if (peek().type === 'IDENT') {
-        // Unnamed type (single IDENT followed by comma/rparen)
+      } else if (peek().type === 'IDENT' || peek().type === 'LPAREN') {
+        // Unnamed type: a name, or a shape or function type in parens
         fields.push({ name: null, type: parseTypeNode() });
       } else {
         throw new Error(`Expected type in object type, got ${shownToken(peek())}`);
@@ -1126,42 +1127,6 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     }
     expect('RPAREN');
     return TT.shape(fields);
-  }
-
-  function parseObjectConstructor() {
-    expect('LPAREN');
-    const args = [];
-    const listOpen = pos;
-    while (peek().type !== 'RPAREN' && peek().type !== 'EOF') {
-      if (skipListBreaks()) continue;
-      expectListSeparator(listOpen, 'args');
-      if (peek().type === 'COMMA') { expectItemBeforeComma(listOpen, 'args'); consume(); continue; }
-      if (peek().type === 'NUMBER') {
-        const numTok = take();
-        let typeName = null;
-        if (isTypeAttestation()) typeName = consumeTypeAttestation();
-        args.push({ positional: true, expr: makeNumLiteral(numTok), type: typeName });
-      } else if (peek().type === 'STRING' || peek().type === 'INTERP_STRING') {
-        const expr = consumeStringExpr();
-        let typeName = null;
-        if (isTypeAttestation()) typeName = consumeTypeAttestation();
-        args.push({ positional: true, expr, type: typeName });
-      } else if (peek().type === 'IDENT' && tokens[pos + 1]?.type === 'COLON') {
-        const key = take().value;
-        take(); // COLON
-        const expr = parseExpr();
-        let typeName = null;
-        if (isTypeAttestation()) typeName = consumeTypeAttestation();
-        args.push({ key, expr, type: typeName });
-      } else if (peek().type === 'IDENT') {
-        const name = take().value;
-        args.push({ positional: true, expr: AST.identifier(name), type: null });
-      } else {
-        throw new Error(`Unexpected token in a Tuple: ${shownToken(peek())}`);
-      }
-    }
-    expect('RPAREN');
-    return AST.objectConstructor(args);
   }
 
   // A function type's inputs, the optional ones bracketed in the one shape: required
@@ -3177,11 +3142,6 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         return { type: 'TypeConstruction', typeName: path[path.length - 1], qualifier: path.slice(0, -1), args };
       }
     }
-    if (peek().type === 'IDENT' && peek().value === 'Tuple' && tokens[pos + 1]?.type === 'LPAREN') {
-      const tok = take();
-      return parseObjectConstructor(tok.value);
-    }
-
     let result;
     if (qualified) {
       result = qualified;
@@ -3406,13 +3366,6 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         }
         // `Text.size(x)` keeps the subject type it was written for, which validation checks.
         result = cleanMethod === 'size' ? Object.assign(AST.sizeExpr(args[0]), { of: 'Text' }) : AST.textMethodExpr(cleanMethod, args);
-      } else if (result.type === 'Identifier' && result.name === 'Tuple' && !isBang && OBJECT_METHODS.has(cleanMethod) && peek().type === 'LPAREN') {
-        // `Tuple.has(o, k)`: Tuple's functions (src/text_methods.js OBJECT_METHODS). Another
-        // name is refused as any namespace's is (src/names.js).
-        const args = parseNamespaceArgs(`${result.name}.${cleanMethod}`);
-        const [minArgs, maxArgs] = OBJECT_METHODS.get(cleanMethod).arity;
-        if (args.length < minArgs || args.length > maxArgs) throw new Error(`'Tuple.${cleanMethod}' takes ${minArgs === maxArgs ? minArgs : `${minArgs} to ${maxArgs}`} arguments, got ${args.length}`);
-        result = AST.objectMethodExpr(cleanMethod, args);
       } else if (result.type === 'Identifier' && result.name === 'Blob' && !isBang && BLOB_METHODS.has(cleanMethod) && peek().type === 'LPAREN') {
         const args = parseNamespaceArgs(`${result.name}.${cleanMethod}`);
         result = AST.blobMethodExpr(cleanMethod, args);
@@ -3445,13 +3398,6 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           expect('RPAREN');
         }
         result = AST.listMethodExpr(cleanMethod, args, { bang: isBang });
-      } else if (result.type === 'RefRead' && refType(result.name) === 'Tuple' && OBJECT_METHODS.has(cleanMethod) && peek().type === 'LPAREN') {
-        // On a Tuple cell, `obj.put(k, v)` is `Tuple.put(obj, k, v)`, and `obj.put!(k, v)` writes it back.
-        assertBangValidRef('Tuple', cleanMethod, isBang, OBJECT_METHODS);
-        const args = [result, ...parseNamespaceArgs(`${result.name}.${method}`)];
-        const [arity] = OBJECT_METHODS.get(cleanMethod).arity;
-        if (args.length !== arity) throw new Error(`'${result.name}.${method}' takes ${arity - 1} arguments, got ${args.length - 1}`);
-        result = AST.objectMethodExpr(cleanMethod, args, { bang: isBang });
       } else if (result.type === 'RefRead' && refType(result.name) === 'Blob' && BLOB_METHODS.has(cleanMethod)) {
         assertBangValidRef('Blob', cleanMethod, isBang, BLOB_METHODS);
         const info = BLOB_METHODS.get(cleanMethod);
@@ -4428,57 +4374,50 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       else body.push(AST.assign(name, Object.assign(AST.functionNode([], []), { emptyOverload: true, declaredType: typeName })));
       return;
     }
-    let value;
-    // A Tuple, bare or in parens: as an untyped bind's.
-    if (typeName === 'Tuple' && (peek().type === 'SIGIL' || atParenObject() || (peek().type === 'IDENT' && tokens[pos + 1]?.type === 'COLON'))) {
-      value = parseRHSValue(name);
+    let value = parseExpr();
+    // A user type takes a bare-comma RHS — `p Point = 1, 2`
+    // becomes a ObjectLiteral that the post-parse pass coerces into
+    // `Point(1, 2)`. Slice 9 of types-implementation-plan-2026-04-27.
+    // Only kicks in when the next token is COMMA — typed RHS with a
+    // single value still parses normally.
+    const isBuiltinTypeName = typeof typeName === 'string' && (
+      BUILT_IN_TYPES.has(typeName) ||
+      typeName === 'Anything' || typeName === 'Decimal' ||
+      typeName === 'null' || typeName === 'Function'
+    );
+    const looksLikeUserType = typeof typeName === 'string' &&
+      !/[ [|(]/.test(typeName) &&
+      !/[-=~]>/.test(typeName) &&
+      !isBuiltinTypeName;
+    if (looksLikeUserType) {
+      // Check for type annotation after value (wraps in single-element ObjectLiteral)
+      let firstType = null;
+      if (isTypeAttestation()) {
+        firstType = consumeTypeAttestation();
+      }
+      if (peek().type === 'COMMA') {
+        const firstElem = { positional: true, expr: value, type: firstType };
+        consume(); // COMMA
+        value = parseRHSObjectLiteral(firstElem);
+      } else if (firstType === typeName) {
+        // `p Point = v as Point`: the value itself, checked at runtime.
+        value.attestedAs = firstType;
+      } else if (firstType !== null) {
+        // Single typed value → 1-element ObjectLiteral
+        value = AST.objectLiteral([{ positional: true, expr: value, type: firstType }]);
+      }
     } else {
-      value = parseExpr();
-      // Treat any user type (non-builtin) the same as
-      // `Tuple` for the purposes of bare-comma RHS — `p Point = 1, 2`
-      // becomes a ObjectLiteral that the post-parse pass coerces into
-      // `Point(1, 2)`. Slice 9 of types-implementation-plan-2026-04-27.
-      // Only kicks in when the next token is COMMA — typed RHS with a
-      // single value still parses normally.
-      const isBuiltinTypeName = typeof typeName === 'string' && (
-        BUILT_IN_TYPES.has(typeName) ||
-        typeName === 'Anything' || typeName === 'Decimal' ||
-        typeName === 'null' || typeName === 'Function' || typeName === 'Tuple'
-      );
-      const looksLikeUserType = typeof typeName === 'string' &&
-        !/[ [|(]/.test(typeName) &&
-        !/[-=~]>/.test(typeName) &&
-        !isBuiltinTypeName;
-      if (typeName === 'Tuple' || looksLikeUserType) {
-        // Check for type annotation after value (wraps in single-element ObjectLiteral)
-        let firstType = null;
-        if (isTypeAttestation()) {
-          firstType = consumeTypeAttestation();
+      // Consume an optional RHS type annotation and check for conflict
+      if (isTypeAttestation()) {
+        const rhsType = consumeTypeAttestation();
+        // Allow: lhs 'T | null' with rhs 'T' (non-null value assigned to nullable var)
+        // Allow: function types — RHS as-type may be the return type portion
+        const baseType = typeName.endsWith(' | null') ? typeName.slice(0, -7) : null;
+        const isFnType = typeof typeName === 'string' && /[-=~]>/.test(typeName);
+        if (!isFnType && rhsType !== typeName && rhsType !== baseType) {
+          throw new Error(`Conflicting type declarations for '${name}': '${typeName}' vs '${rhsType}'`);
         }
-        if (peek().type === 'COMMA') {
-          const firstElem = { positional: true, expr: value, type: firstType };
-          consume(); // COMMA
-          value = parseRHSObjectLiteral(firstElem);
-        } else if (firstType === typeName) {
-          // `p Point = v as Point`: the value itself, checked at runtime.
-          value.attestedAs = firstType;
-        } else if (firstType !== null) {
-          // Single typed value → 1-element ObjectLiteral
-          value = AST.objectLiteral([{ positional: true, expr: value, type: firstType }]);
-        }
-      } else {
-        // Non-Tuple: consume optional RHS type annotation and check for conflict
-        if (isTypeAttestation()) {
-          const rhsType = consumeTypeAttestation();
-          // Allow: lhs 'T | null' with rhs 'T' (non-null value assigned to nullable var)
-          // Allow: function types — RHS as-type may be the return type portion
-          const baseType = typeName.endsWith(' | null') ? typeName.slice(0, -7) : null;
-          const isFnType = typeof typeName === 'string' && /[-=~]>/.test(typeName);
-          if (!isFnType && rhsType !== typeName && rhsType !== baseType) {
-            throw new Error(`Conflicting type declarations for '${name}': '${typeName}' vs '${rhsType}'`);
-          }
-          value.attestedAs = rhsType;
-        }
+        value.attestedAs = rhsType;
       }
     }
     // A string with a `{{ }}` hole is live text, never a `Text` or a cell of one.

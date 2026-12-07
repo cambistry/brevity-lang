@@ -19,7 +19,7 @@
 import { resolveSuperclassChain } from './subclass.js';
 import { noBaseParents } from './super_calls.js';
 import { CLASS_SELF } from './singleton_classes.js';
-import { TEXT_METHODS, BLOB_METHODS, GRAPHEME_TEXT_METHODS, OBJECT_METHODS } from './text_methods.js';
+import { TEXT_METHODS, BLOB_METHODS, GRAPHEME_TEXT_METHODS } from './text_methods.js';
 import { LIST_METHODS } from './list_methods.js';
 import { MATH_METHODS } from './math_methods.js';
 import { BUILTIN_TYPE_NAMES } from './ast.js';
@@ -27,10 +27,10 @@ import { BUILTIN_TYPE_NAMES } from './ast.js';
 // The builtin namespaces and the methods each answers when called on the name
 // itself: `Text.upper(t)`, `Math.sqrt(x)`, `Integer.to_text(n)`.
 const NAMESPACE_METHODS = {
-  Text: TEXT_METHODS, Blob: BLOB_METHODS, GraphemeText: GRAPHEME_TEXT_METHODS, List: LIST_METHODS, Tuple: OBJECT_METHODS,
+  Text: TEXT_METHODS, Blob: BLOB_METHODS, GraphemeText: GRAPHEME_TEXT_METHODS, List: LIST_METHODS,
   Math: MATH_METHODS, Integer: MATH_METHODS, Float: MATH_METHODS, Decimal: MATH_METHODS,
 };
-const INTRINSICS = [CLASS_SELF, '__tick__', 'Boolean', 'Tuple'];
+const INTRINSICS = [CLASS_SELF, '__tick__', 'Boolean'];
 
 class Scope {
   constructor(parent) {

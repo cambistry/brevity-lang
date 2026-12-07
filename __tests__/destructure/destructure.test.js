@@ -11,9 +11,9 @@ describe('destructure', () => {
   });
 });
 
-// A destructure's value spelled as a Tuple, `(…)` or bare, takes any expression as an item,
-// one led by a name too: each as its `Tuple(…)` spelling.
-describe('destructure of a Tuple led by a name', () => {
+// A destructure's value spelled as a tuple, `(…)` or bare, takes any expression as an item,
+// one led by a name too.
+describe('destructure of a tuple led by a name', () => {
   const script = `
     @led = (n Integer) -> {
       a Integer, b Integer = (n + 0, 2)

@@ -1,12 +1,12 @@
-import { expectBehavior } from '../helpers.js';
+import { expectBehavior, compileSource } from '../helpers.js';
 
-// A Tuple held in a cell, or given as a param, is taken apart as a local Tuple is: its
+// A tuple held at file level, or given as a param, is taken apart as a local tuple is: its
 // positional values by place, its named ones by name.
 
 const script = `
   f = (k Integer) -> { return k, n: k + 1 }
-  held Tuple = f(1)
-  g = (o Tuple) -> {
+  held (Integer, n: Integer) = f(1)
+  g = (o (Integer, n: Integer)) -> {
     a Integer, n: Integer = o
     return a + n
   }
@@ -15,7 +15,7 @@ const script = `
     return a + n
   }
   @viaParam = {
-    m Tuple = f(10)
+    m (Integer, n: Integer) = f(10)
     v Integer = g(m)
     return v
   }
@@ -23,26 +23,10 @@ const script = `
     v Integer = g(held)
     return v
   }
-  named = () -> { return n: 6 }
-  nest = () -> {
-    i Tuple = named()
-    return 1, i
-  }
-  two = () -> { return 1, 2 }
-  @nested = {
-    o Tuple = nest()
-    v Integer = g(o)
-    return v
-  }
-  @unnamed = {
-    o Tuple = two()
-    v Integer = g(o)
-    return v
-  }
 `;
 
-describe('a Tuple cell or param, destructured', () => {
-  it('a cell', async () => {
+describe('a tuple held or given as a param, destructured', () => {
+  it('held at file level', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'direct', from: 'c' } },
       { output: { id: '1', re: [3], ty: ['Integer'], to: 'c' } },
@@ -56,24 +40,47 @@ describe('a Tuple cell or param, destructured', () => {
     );
   });
 
-  it('a param, given a cell', async () => {
+  it('a param, given one held at file level', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'viaCell', from: 'c' } },
       { output: { id: '1', re: [3], ty: ['Integer'], to: 'c' } },
     );
   });
+});
 
-  it('a nested Tuple is a positional value, not the named part', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: 'nested', from: 'c' } },
-      { output: { id: '1', ex: { nested: 'error' }, to: 'c' } },
-    );
+// A param's shape is known: a tuple of another shape is refused where it is passed.
+describe('a tuple param given another shape', () => {
+  it('a nested tuple is a positional value, not the named part', () => {
+    expect(() => compileSource(`
+      g = (o (Integer, n: Integer)) -> {
+        a Integer, n: Integer = o
+        return a + n
+      }
+      named = () -> { return n: 6 }
+      nest = () -> {
+        :n Integer = named()
+        return 1, (n: n)
+      }
+      @nested = {
+        o (Integer, (n: Integer)) = nest()
+        v Integer = g(o)
+        return v
+      }
+    `)).toThrow('is not assignable');
   });
 
-  it('a Tuple with no named part has no field to destructure', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: 'unnamed', from: 'c' } },
-      { output: { id: '1', ex: { unnamed: 'error' }, to: 'c' } },
-    );
+  it('a tuple with no named part has no field to destructure', () => {
+    expect(() => compileSource(`
+      g = (o (Integer, n: Integer)) -> {
+        a Integer, n: Integer = o
+        return a + n
+      }
+      two = () -> { return 1, 2 }
+      @unnamed = {
+        o (Integer, Integer) = two()
+        v Integer = g(o)
+        return v
+      }
+    `)).toThrow('is not assignable');
   });
 });

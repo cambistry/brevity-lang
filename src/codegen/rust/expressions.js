@@ -1420,15 +1420,6 @@ ${subRegLines.join('\n')}
     G.strictConvert = strict;
     return out;
   }
-  // `Tuple.has(o, k)`, `Tuple.get(o, k)`, `Tuple.put(o, k, v)` (bv_object_has, …,
-  // src/codegen/rust/types.js).
-  if (expr.type === 'ObjectMethodExpr') {
-    const [o, k, v] = expr.args.map(a => genRustExpr(a, typeEnv, eCtx));
-    if (expr.method === 'has') return `bv_object_has(&(${o}), &bv_val(${k}))`;
-    const key = `bv_val((${k}).clone()).as_str().unwrap_or("")`;
-    if (expr.method === 'get') return `bv_object_get(&(${o}), ${key})`;
-    return `${expr.keepsType ? 'bv_object_put_kept' : 'bv_object_put'}(&(${o}), ${key}, bv_val((${v}).clone()))`;
-  }
   if (expr.type === 'BlobMethodExpr') {
     const a0 = expr.args[0];
     const raw = genRustExpr(a0, typeEnv, eCtx);
@@ -1751,6 +1742,10 @@ ${subRegLines.join('\n')}
       }
       return undefined;
     })();
+    // A field of a tuple: its named part's (src/call_types.js marks the read).
+    if (expr.ofTuple) {
+      return `(${genRustExpr(expr.object, typeEnv, eCtx)}).bv_object().named.get(${JSON.stringify(expr.property)}).cloned().unwrap_or(Value::Null)`;
+    }
     // Nothing says what an untyped local holds (a reply, say): read the field off
     // whatever value it is, as JS does.
     const untyped = objStaticType === undefined || objStaticType === null || objStaticType === 'Anything' || objStaticType === 'Tuple';

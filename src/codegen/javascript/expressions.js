@@ -210,7 +210,7 @@ export function collectFreeVars(ctx, funcNode) {
     if (expr.type === 'ListLiteral') { expr.elements.forEach(walkExpr); return; }
     if (expr.type === 'SizeExpr') { walkExpr(expr.arg); return; }
     if (expr.type === 'TextMethodExpr') { expr.args.forEach(walkExpr); return; }
-    if (expr.type === 'BlobMethodExpr' || expr.type === 'ObjectMethodExpr') { expr.args.forEach(walkExpr); return; }
+    if (expr.type === 'BlobMethodExpr') { expr.args.forEach(walkExpr); return; }
     if (expr.type === 'AsExpr') { walkExpr(expr.expr); return; }
     if (expr.type === 'GraphemeTextMethodExpr') { expr.args.forEach(walkExpr); return; }
     if (expr.type === 'ListMethodExpr') { expr.args.forEach(walkExpr); return; }
@@ -336,7 +336,7 @@ export function lambdaUsesOuterRefs(ctx, funcNode) {
     }
     if (expr.type === 'SizeExpr') return hasRefRead(expr.arg);
     if (expr.type === 'TextMethodExpr') return expr.args.some(a => hasRefRead(a));
-    if (expr.type === 'BlobMethodExpr' || expr.type === 'ObjectMethodExpr') return expr.args.some(a => hasRefRead(a));
+    if (expr.type === 'BlobMethodExpr') return expr.args.some(a => hasRefRead(a));
     if (expr.type === 'AsExpr') return hasRefRead(expr.expr);
     if (expr.type === 'GraphemeTextMethodExpr') return expr.args.some(a => hasRefRead(a));
     if (expr.type === 'ListMethodExpr') return expr.args.some(a => hasRefRead(a));
@@ -694,16 +694,6 @@ export function genExpr(ctx, expr) {
     const isCall = CALL_LIKE.has(expr.expr.type) || expr.expr.type === 'DotCallExpr' || expr.expr.type === 'DotAccessExpr';
     const value = isCall ? `BvObject.one(BvObject.pack(await ${inner}), 'as')` : inner;
     return `_bvAs(${value}, ${JSON.stringify(expr.desc)}, ${JSON.stringify(typeText(expr.typeNameEnc, ctx.depAliases))})`;
-  }
-  // `Tuple.has(o, k)`: a field named k (Text), or a positional at index k (Integer).
-  // `Tuple.put` and `Tuple.get` (BvObject.put, BvObject.get).
-  if (expr.type === 'ObjectMethodExpr') {
-    const [o, k, v] = expr.args.map(a => genExpr(ctx, a));
-    if (expr.method === 'put') return `BvObject.put(${o}, ${k}, ${v}, ${!!expr.keepsType})`;
-    if (expr.method === 'get') return `BvObject.get(${o}, ${k})`;
-    return expr.keyKind === 'Integer'
-      ? `((_o, _k) => _k >= 0n && _k < BigInt(_o.positional.length))(BvObject.pack(${o}), ${k})`
-      : `Object.hasOwn(BvObject.pack(${o}).named, ${k})`;
   }
   if (expr.type === 'BlobMethodExpr') {
     const s = genExpr(ctx, expr.args[0]);
@@ -1428,6 +1418,8 @@ export function genExpr(ctx, expr) {
       }
     }
     const obj = genExpr(ctx, expr.object);
+    // A field of a tuple: its named part's (src/call_types.js marks the read).
+    if (expr.ofTuple) return `(BvObject.pack(${obj}).named[${JSON.stringify(expr.property)}] ?? null)`;
     return `${obj}.${expr.property}`;
   }
   // An `if` as a value: its branches run as they do in a statement, into a local. It waits only

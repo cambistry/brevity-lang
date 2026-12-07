@@ -201,8 +201,8 @@ describe('General unions — a member after the bar is any type', () => {
     expect(() => compileSource(`@f = (x Integer | (Integer, Integer)) -> 1\n`)).not.toThrow();
   });
 
-  it('a structure, in a cell', () => {
-    expect(() => compileSource(`c *Integer | (a: Integer, b: Text) = 1\n@get = () -> 1\n`)).not.toThrow();
+  it('a structure, in a cell: a tuple has no address', () => {
+    expect(() => compileSource(`c *Integer | (a: Integer, b: Text) = 1\n@get = () -> 1\n`)).toThrow('a tuple has no address');
   });
 
   it('a function type, in a cell', () => {

@@ -12,7 +12,7 @@ describe('a bind as a body\'s last line', () => {
 
     @plain = (n Integer) -> { m = n + 1 }
     @typed = (n Integer) -> { m Integer = n + 1 }
-    @destructure = (n Integer) -> { a, :k = Tuple(n, k: n + 1) }
+    @destructure = (n Integer) -> { a, :k = (n, k: n + 1) }
     @named = (n Integer) -> { :k = (k: n + 1) }
     @spread = () -> {
       l = Label("hi")

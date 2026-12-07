@@ -1,4 +1,5 @@
 import { isShapeEnc } from './shape_holds.js';
+import { typeShown } from './type_shown.js';
 import { bindTupleSlots } from './tuple_slots.js';
 import { typeParamsFromDefaults } from './param_defaults.js';
 // Shared semantic validation pass — runs between parse() and codegen.
@@ -1220,6 +1221,7 @@ function validateProgram(ast, options = {}) {
   validateCrossModuleTypeRefs(ast, dependencyNames, remotesParsed);
   // ── Every name in type position is a type (src/type_names.js) ──────────
   resolveTypeNames(ast, remotesParsed);
+  refuseShapeCells(ast);
 
   // ── Template tags must be imported as destructured elements from a service ──
   // An XML `<tag>…</tag>` is a service-agnostic language form: it lowers to a
@@ -1888,7 +1890,7 @@ function validateProgram(ast, options = {}) {
 // Values of other kinds (a literal, a name, an actor, a function) are typed where they're used.
 // Whether any bind was typed.
 const INFERRED_BINDS = new Set(['FunctionCallExpr', 'DotCallExpr', 'DotAccessExpr', 'ListMethodExpr', 'TextMethodExpr',
-  'BlobMethodExpr', 'GraphemeTextMethodExpr', 'ObjectMethodExpr', 'MathMethodExpr', 'SizeExpr', 'OverExpr', 'ReduceExpr', 'SortByExpr', 'BinaryExpr']);
+  'BlobMethodExpr', 'GraphemeTextMethodExpr', 'MathMethodExpr', 'SizeExpr', 'OverExpr', 'ReduceExpr', 'SortByExpr', 'BinaryExpr']);
 // A file binding given no type (\`el = <div>…</div>\`) whose value is an actor takes the actor's
 // type: Text and an address are both strings at run time, so its sends are tagged by it
 // (notes/opre-text-and-addresses-2026-11-27.md). A binding holding data stays as it is, read
@@ -2026,6 +2028,41 @@ function typeHoleReplies(ast) {
   }
 }
 
+// A tuple has no address (notes/tuple-is-a-form-2026-12-07.md): a cell or a local ref of a shape,
+// or of a union holding one, is refused. A group of values kept as state is a named type.
+function refuseShapeCells(ast) {
+  const holdsShape = (t) => isShapeEnc(t) || (Array.isArray(t) && t[0] === '%or' && t.slice(1).some(isShapeEnc));
+  const refuse = (name, t) => {
+    const shape = isShapeEnc(t) ? t : t.slice(1).find(isShapeEnc);
+    throw new Error(`'${name}' is a cell of ${typeShown(t)}: a tuple has no address. Declare a type for it: 'type T${typeShown(shape)}'`);
+  };
+  const visit = (n) => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) { n.forEach(visit); return; }
+    if (n.type === 'RefDecl' && holdsShape(n.typeNameEnc)) refuse(n.name, n.typeNameEnc);
+    for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') visit(v);
+  };
+  for (const actor of ast.actors || []) {
+    for (const d of actor.stateVarDecls || []) if (d.isRef && holdsShape(d.typeNameEnc)) refuse(d.name, d.typeNameEnc);
+    visit(actor.functions);
+  }
+}
+
+// A tuple literal's shape (\`(n, k: 2)\` → \`['Integer', {k: 'Integer'}]\`), where each entry's type
+// is known; else undefined.
+function literalShape(e, scope) {
+  if ((e?.type !== 'ObjectConstructor' && e?.type !== 'ObjectLiteral') || (e.args || []).some(a => a.spread)) return undefined;
+  const pos = [];
+  const named = {};
+  for (const a of e.args || []) {
+    const t = a.typeEnc ?? (typeof a.type === 'string' || (a.type && typeof a.type === 'object') ? a.type : undefined) ?? inferType(a.expr, scope);
+    if (t === undefined || t === null) return undefined;
+    if (a.positional) pos.push(t); else named[a.key ?? a.name] = t;
+  }
+  if (!Object.keys(named).length) return pos;
+  return pos.length ? [...pos, named] : named;
+}
+
 function typeUntypedBinds(ast) {
   let changed = false;
   const walk = (node, env, bound) => {
@@ -2034,8 +2071,8 @@ function typeUntypedBinds(ast) {
       const scope = new Map(env);
       const names = new Set(bound);
       for (const s of node) {
-        if (s?.type === 'Assign' && typeof s.name === 'string' && !names.has(s.name) && INFERRED_BINDS.has(s.value?.type)) {
-          const t = inferType(s.value, scope);
+        if (s?.type === 'Assign' && typeof s.name === 'string' && !names.has(s.name) && (INFERRED_BINDS.has(s.value?.type) || literalShape(s.value, scope) !== undefined)) {
+          const t = literalShape(s.value, scope) ?? inferType(s.value, scope);
           if (isDataType(t)) {
             s.type = 'TypedAssign';
             s.typeNameEnc = t;
@@ -2768,7 +2805,7 @@ function checkTypeDestructure(ast) {
     const tname = shown(t);
     if (!s.spreadSource && !s.spreadRead) {
       const src = s.source?.type === 'Identifier' ? s.source.name : `${tname}(…)`;
-      throw new Error(`'${src}' is a ${tname}, not a Tuple: a type's value is destructured from its spread, '… = ...${src}'`);
+      throw new Error(`'${src}' is a ${tname}, not a tuple: a type's value is destructured from its spread, '… = ...${src}'`);
     }
     const posCount = (decl.fields || []).filter(f => !f.named).length;
     const named = (decl.fields || []).filter(f => f.named);
@@ -3181,20 +3218,6 @@ function checkTextArgsAndOperands(ast) {
       if (want) check(args[i], want, env, `'${label}' arg ${i + 1}`);
     }
   };
-  // `Tuple.has(o, k)`: a Tuple, and a key that names a field (Text) or a positional's index
-  // (Integer), kept on the call (\`keyKind\`) for the targets. `put` and `get` take a name.
-  const checkObjectMethod = (node, env) => {
-    const [o, k] = node.args;
-    const label = `'Tuple.${node.method}'`;
-    const ot = inferType(o, env);
-    if (ot !== undefined && ot !== null && ot !== 'Tuple' && ot !== 'Anything' && (scalar(ot) || isList(ot))) throw new Error(`${label} takes a Tuple, got ${a(show(ot))}`);
-    const kt = inferType(k, env);
-    const shownKt = kt === undefined || kt === null ? 'a value of no known type' : a(show(kt));
-    if (node.method !== 'has') {
-      if (kt !== 'Text') throw new Error(`${label} takes a key, a Text name, got ${shownKt}`);
-    } else if (kt !== 'Text' && kt !== 'Integer') throw new Error(`${label} takes a key: a Text name or an Integer index, got ${shownKt}`);
-    node.keyKind = kt;
-  };
   const checkOperands = (node, env) => {
     if (!ARITHMETIC.has(node.op)) return;
     const l = inferType(node.left, env);
@@ -3224,7 +3247,6 @@ function checkTextArgsAndOperands(ast) {
         return;
       }
       if (node.type === 'TextMethodExpr' || node.type === 'BlobMethodExpr') checkMethod(node, env);
-      if (node.type === 'ObjectMethodExpr') checkObjectMethod(node, env);
       if (node.type === 'SizeExpr' && node.of) check(node.arg, node.of, env, `'${node.of}.size'`);
       if (node.type === 'BinaryExpr') checkOperands(node, env);
       for (const k of Object.keys(node)) if (k !== 'type' && k !== 'loc') walk(node[k], env);
@@ -3843,7 +3865,7 @@ function checkUniqueNames(ast) {
   const walk = (node) => {
     if (!node || typeof node !== 'object') return;
     if (Array.isArray(node)) { node.forEach(walk); return; }
-    if (node.type === 'ObjectLiteral' || node.type === 'ObjectConstructor') once((node.args || []).map(a => a.key), 'a Tuple');
+    if (node.type === 'ObjectLiteral' || node.type === 'ObjectConstructor') once((node.args || []).map(a => a.key), 'a tuple');
     if (node.type === 'Reply' || node.type === 'Return') once((node.fields || []).map(fieldName), 'a reply');
     for (const [k, v] of Object.entries(node)) if (k !== 'loc' && v && typeof v === 'object') walk(v);
   };
@@ -4673,7 +4695,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
   };
   // An unannotated bind of a value whose type is known (arithmetic, a comparison,
   // interpolated text, a core function, an `if` whose branches agree) takes it.
-  const COMPUTED = new Set(['BinaryExpr', 'InterpolatedString', 'TextMethodExpr', 'ListMethodExpr', 'BlobMethodExpr', 'GraphemeTextMethodExpr', 'SizeExpr', 'MathMethodExpr', 'ObjectMethodExpr', 'IfExpr']);
+  const COMPUTED = new Set(['BinaryExpr', 'InterpolatedString', 'TextMethodExpr', 'ListMethodExpr', 'BlobMethodExpr', 'GraphemeTextMethodExpr', 'SizeExpr', 'MathMethodExpr', 'IfExpr']);
   const boundType = (e) => {
     if (!e) return undefined;
     if (e.type === 'IfExpr') {
@@ -5160,7 +5182,7 @@ function checkNamedFields(pattern, source) {
   for (const item of pattern) {
     const key = item.key !== undefined ? item.key : item.named ? item.name : null;
     if (key !== null && !literalKeys.has(key)) {
-      throw new Error(`Field '${key}' not found in Tuple literal`);
+      throw new Error(`Field '${key}' not found in the tuple literal`);
     }
   }
 }
@@ -5245,8 +5267,7 @@ function spreadObjectReturns(ast) {
   // A lambda's return node is `Return`; a handler's / function's is `Reply`.
   // A param's tags came with the request. A local's didn't, so it forwards none.
   const locals = new Set();
-  // A Tuple built and replied whole (\`-> Tuple(k, b: 1)\`): bound to a Tuple local first, and
-  // that spread. (\`o = Tuple(k, b: 1)\` binds its one positional value: no Tuple.)
+  // A tuple built and replied whole (\`-> (k, b: 1)\`): bound to a local first, and that spread.
   let seq = 0;
   const isBuilt = (e) => e?.type === 'ObjectConstructor';
   const viaLocal = (expr) => {
@@ -5283,7 +5304,10 @@ function spreadObjectReturns(ast) {
       return;
     }
     if (node.type === 'TypedAssign' && node.name) { types.set(node.name, node.typeNameEnc); locals.add(node.name); }
-    const isObject = (name) => types.get(name) === 'Tuple';
+    // A bind of a tuple literal binds the tuple (notes/tuple-is-a-form-2026-12-07.md).
+    if (node.type === 'Assign' && typeof node.name === 'string' && (node.value?.type === 'ObjectConstructor' || node.value?.type === 'ObjectLiteral')) { types.set(node.name, 'Tuple'); locals.add(node.name); }
+    // A tuple: held as one, or typed by its shape (a bind of one, a param).
+    const isObject = (name) => types.get(name) === 'Tuple' || isShapeEnc(types.get(name));
     if ((node.type === 'Reply' || node.type === 'Return') && node.fields?.length === 1) {
       const f = node.fields[0];
       if (f.positional && f.name && !f.expr && f.typeEnc === undefined && isObject(f.name)) {
@@ -5481,6 +5505,8 @@ function checkAnnotationCovers(s, label, { alternatives, orSelf, opaque }, actor
   if (s.type === 'TypedAssign') {
     const declaredEnc = s.typeNameEnc;
     if (declaredEnc === undefined || declaredEnc === 'Anything') return;
+    // A bind typed by a shape takes the whole reply, a tuple (notes/tuple-is-a-form-2026-12-07.md).
+    if (isShapeEnc(declaredEnc)) return;
     const declared = shown(declaredEnc);
     const slots = alternatives.map(alt => alt.find(slot => slot.name === null));
     const missing = alternatives.find((alt, i) => alt.length > 0 && !slots[i]);
@@ -5619,6 +5645,8 @@ function checkAnnotationValue(s, value, actorByName) {
 // pull them out explicitly: `:x T = f()` or `x: v T = f()`.
 function checkPositionalReturn(s, calleeLabel, shape) {
   if (!shape || shape.hasPositional || shape.keys.size === 0) return;
+  // A bind typed by a shape takes the whole reply.
+  if (isShapeEnc(s.typeNameEnc) || isShapeEnc(s.value?.typeNameEnc)) return;
   const named = [...shape.keys].sort();
   const declared = nodeShown(s, 'typeName');
   const hint = named.includes(s.name) ? `:${s.name} ${declared} = ${calleeLabel}()` : `${named[0]}: ${s.name} ${declared} = ${calleeLabel}()`;
@@ -5884,6 +5912,8 @@ function matchRemoteSigs(expr, sigs, label, dep, typeEnv, actorByName) {
     for (let i = 0; i < callPositional.length; i++) {
       const callType = argType(callPositional[i]);
       const sigType = sigPositional[i]?.typeEnc;
+      // A tuple built for the arg is held as one, and checked against the shape where it runs.
+      if (callType === 'Tuple' && isShapeEnc(sigType)) continue;
       if (callType !== undefined && sigType !== undefined && assignableEnc(callType, sigType, actorByName) === false) {
         errors.push(`positional arg ${i + 1}: expected ${shown(sigType)}, got ${shown(callType)}`);
         typeMismatch = true;

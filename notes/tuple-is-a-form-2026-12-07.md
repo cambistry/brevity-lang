@@ -15,6 +15,9 @@ namespace and wire tag. This note keeps the name for the form and its namespace 
   shape with a name and constraints (`positional-type-fields-2026-11-26.md`).
 - **Parens build one.** `(1, k: 2)` is a tuple wherever a value may stand. `(5)` is `5`; `(k: 1)`
   is a tuple (the ticket's rule). There is no `Tuple(…)` constructor.
+- **A bind of one binds it** (the user, 2026-12-07): `a = (x: 1, y: 2)` binds the tuple, typed by
+  its shape `(x: Integer, y: Integer)`, as `b = (...a, z: 3)` binds a changed one. Taking values
+  out is a destructure: `x, y = (1, 2)`, `:x = a`. `x = ...v` keeps its one-value read.
 - **The wire carries shapes,** never a `'Tuple'` tag (`a-tuple-s-wire-tag-is-its-shape`).
 
 ## A tuple has no address (the user, 2026-12-07)
@@ -35,10 +38,11 @@ pos *Pos = Pos(x: 0, y: 0)
   pairs: `headers *List[(Text, Text)] = [("accept", "text/html")]`, a List cell whose elements are
   tuples by value.
 - **There is no open-shape type.** A shape is unknown only in a rest param (`(...args)`), and in a
-  local bound from it or from a computed `Tuple.put`, which takes its value's type as any untyped
-  bind does. Everywhere else the shape is known.
-- **`Tuple.*` stays a namespace,** as `Math` is: `Tuple.put`, `get`, `has`, `keys`, `entries`,
-  `from`, over any tuple. A method form (`o.keys`) would collide with a field named `keys`.
+  local bound from it, which takes its value's type as any untyped bind does. Everywhere else the
+  shape is known.
+- **No computed key on a tuple** (the user, 2026-12-07): `Tuple.put`, `get` and `has` go, with
+  nothing in their place, and `Tuple` names nothing. Code that needs a computed key uses a
+  declared type, a `List[(Text, Text)]`, or Map when it comes.
 
 ## Changing a tuple: construction and deconstruction (the user, 2026-12-07)
 
@@ -59,17 +63,15 @@ d = (...a, k: 9)        \ a name given twice: the last wins
   compile time.
 - **A named rest in a destructure** (`:k, ...rest = a`) binds the fields not named, positionals
   included.
-- So `Tuple.*` is needed only for computed keys, the operations Map will take over.
+- So no `Tuple.*` call is needed: computed keys are Map's.
 
 ## Reasons
 
 - It finishes what `object-model-2026-12-02.md` set out to do: a known shape compiles to slots, and
-  the open representation (sorted pairs) is left at the edges only: a rest param, a computed
-  `put` on a local, the wire. No cell or typed slot ever holds one, so no state, subscription or
+  the open representation (sorted pairs) is left at the edges only: a rest param and the wire. No cell or typed slot ever holds one, so no state, subscription or
   grant has to handle an open shape.
 - A cell is an address and a tuple is a value; the rule keeps the two apart.
 
 ## Open
 
-- When Map is built: whether computed-key `put`/`get`/`has` and `keys`/`entries` move from
-  `Tuple.*` to Map, leaving tuples wholly static.
+- Map (`map-type-package`) takes computed keys; tuples are wholly static.

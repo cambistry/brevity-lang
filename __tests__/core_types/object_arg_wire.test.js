@@ -1,25 +1,25 @@
 import { expectBehavior } from '../helpers.js';
 
-// A Tuple in a call's arg goes out in the wire's form, its entries, tagged by its shape
+// A tuple in a call's arg goes out in the wire's form, its entries, tagged by its shape
 // (notes/object-model-2026-12-02.md): the receiver unpacks it by the tag.
-describe('a Tuple in an arg', () => {
+describe('a tuple in an arg', () => {
   const script = `
-    use Sink = "Sink" as { take (o: Tuple) -> (), put (Tuple) -> () }
+    use Sink = "Sink" as { take (o: (Integer, Integer, k: Integer)) -> (), put ((Integer, k: Text)) -> () }
     @named = {
-      o Tuple = (1, 2, k: 3)
+      o = (1, 2, k: 3)
       Sink.take(o: o)
       return 1
     }
     @positional = {
-      o Tuple = (1, k: "a")
+      o = (1, k: "a")
       Sink.put(o)
       return 1
     }
-    @took = (o: Tuple) -> {
+    @took = (o: (Integer, Integer, k: Integer)) -> {
       x Integer, y Integer, k: k Integer = o
       return x + y + k
     }
-    @at = (o Tuple, n Integer) -> {
+    @at = (o (Integer, k: Text), n Integer) -> {
       x Integer, k: k Text = o
       return "#{k}#{x + n}"
     }

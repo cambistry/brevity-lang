@@ -4,12 +4,11 @@ describe('structure — runtime', () => {
   const script = String.raw`
     \ ...args rest binding
     @pass = (...args) ->(...args)
-    @passTyped = (...args Tuple) ->(...args as Tuple)
     @passSpacious = (
-      ...args Tuple
+      ...args
     ) -->
       return
-        ...args as Tuple
+        ...args
     end@passSpacious
 
     \ Tuple destructuring
@@ -31,20 +30,13 @@ describe('structure — runtime', () => {
     @accessSecond = (...args) x = args[1];   return result: x
     @accessNamed  = (...args) x = args["a"]; return result: x
 
-    \ Tuple type call
-    @constructSingle = (
-      ...args
-    ) -->
-      a Integer = Tuple(42)
-      return result: a
-    end@constructSingle
-
+    \ a tuple built in parens
     @constructClosure = (
       ...args
     ) -->
       x Integer = 10
       f = { x }
-      s Tuple = Tuple(fn: &f)
+      s = (fn: &f)
       :fn = s
       result Integer = fn()
       return result
@@ -52,7 +44,7 @@ describe('structure — runtime', () => {
 
     @constructLive = () -->
       x Integer = 10
-      :fn = Tuple(fn: { x })
+      :fn = (fn: { x })
       x = 20
       result Integer = fn()
       return result
@@ -62,28 +54,23 @@ describe('structure — runtime', () => {
       ...args
     ) -->
       a, b = args
-      s Tuple = Tuple(a, b)
+      s = (a, b)
       return (...s)
     end@constructTyped
 
     @constructNamed = () -->
-      s Tuple = Tuple(a: "alpha", b: "beta")
+      s = (a: "alpha", b: "beta")
       return (...s)
     end@constructNamed
 
     @constructMixed = () -->
-      s Tuple = Tuple(1, 2, x: "extra")
+      s = (1, 2, x: "extra")
       return (...s)
     end@constructMixed
 
-    \ Tuple return — ty coercion
-    @rawStructureOneArity = () -->
-      s Tuple = Tuple(100)
-      return s
-    end@rawStructureOneArity
-
+    \ a tuple returned
     @rawStructureTwoArity = () -->
-      s Tuple = Tuple(100, 200)
+      s = (100, 200)
       return s
     end@rawStructureTwoArity
   `;
@@ -104,11 +91,7 @@ describe('structure — runtime', () => {
     await expectBehavior(script, { input: { id: '3', op: [[1, 2, { c: 3 }], 'pass'], 'ty': [['Integer', 'Integer', { c: 'Integer' }]], from: 'c' } }, { output: { id: '3', 'ty': ['Integer', 'Integer', { c: 'Integer' }], re: [1, 2, { c: 3 }], to: 'c' } });
   });
 
-  it('...args rest binding — explicit Tuple type annotation is accepted', async () => {
-    await expectBehavior(script, { input: { id: '4', op: [[{ x: 42 }], 'passTyped'], 'ty': [[{ x: 'Integer' }]], from: 'c' } }, { output: { id: '4', 'ty': [{ x: 'Integer' }], re: [{ x: 42 }], to: 'c' } });
-  });
-
-  it('...args rest binding — lineal form with ...args Tuple', async () => {
+  it('...args rest binding — lineal form', async () => {
     await expectBehavior(script, { input: { id: '5', op: [[{ a: 1, b: 2 }], 'passSpacious'], 'ty': [[{ a: 'Integer', b: 'Integer' }]], from: 'c' } }, { output: { id: '5', 'ty': [{ a: 'Integer', b: 'Integer' }], re: [{ a: 1, b: 2 }], to: 'c' } });
   });
 
@@ -189,43 +172,35 @@ describe('structure — runtime', () => {
   });
 
   // ═══════════════════════════════════════════════════════════════════════════════
-  // Tuple type call
+  // a tuple built in parens
   // ═══════════════════════════════════════════════════════════════════════════════
 
-  it('Tuple type call — Tuple(v as Type) assigns unwrapped value', async () => {
-    await expectBehavior(script, { input: { id: '1', op: 'constructSingle', from: 'c' } }, { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 42 }], to: 'c' } });
-  });
-
-  it('Tuple type call — function closure preserved through Tuple extraction', async () => {
+  it('tuple literal — function closure preserved through destructure', async () => {
     await expectBehavior(script, { input: { id: '2', op: 'constructClosure', from: 'c' } }, { output: { id: '2', 'ty': ['Integer'], re: [10], to: 'c' } });
   });
 
-  it('Tuple type call — Tuple-stored function observes capture-time binding', async () => {
+  it('tuple literal — a function held in a tuple observes capture-time binding', async () => {
     await expectBehavior(script, { input: { id: '3', op: 'constructLive', from: 'c' } }, { output: { id: '3', 'ty': ['Integer'], re: [10], to: 'c' } });
   });
 
-  it('Tuple type call — Tuple(a, b) from typed locals carries types through', async () => {
+  it('tuple literal — (a, b) from typed locals carries types through', async () => {
     await expectBehavior(script, { input: { id: '4', op: [[3, 4], 'constructTyped'], 'ty': [['Integer', 'Integer']], from: 'c' } }, { output: { id: '4', 'ty': ['Integer', 'Integer'], re: [3, 4], to: 'c' } });
   });
 
-  it('Tuple type call — Tuple(k: v as Type, ...) builds named object', async () => {
+  it('tuple literal — (k: v, …) builds a named tuple', async () => {
     await expectBehavior(script, { input: { id: '5', op: 'constructNamed', from: 'c' } }, { output: { id: '5', re: [{ a: 'alpha', b: 'beta' }], ty: [{ a: 'Text', b: 'Text' }], to: 'c' } });
   });
 
-  it('Tuple type call — Tuple(v as Type, k: v as Type) builds mixed object', async () => {
+  it('tuple literal — (v, k: v) builds a mixed tuple', async () => {
     await expectBehavior(script, { input: { id: '6', op: 'constructMixed', from: 'c' } }, { output: { id: '6', re: [1, 2, { x: 'extra' }], ty: ['Integer', 'Integer', { x: 'Text' }], to: 'c' } });
   });
 
   // ═══════════════════════════════════════════════════════════════════════════════
-  // Tuple return — ty coercion
+  // a tuple returned
   // ═══════════════════════════════════════════════════════════════════════════════
 
-  // Returning a sole Tuple spreads it (see functions/return_object.test.js).
-  it('Tuple return — ty coercion — single-arity Tuple returns its positional', async () => {
-    await expectBehavior(script, { input: { id: '1', op: 'rawStructureOneArity', from: 'c' } }, { output: expect.objectContaining({ id: '1', re: [100], to: 'c' }) });
-  });
-
-  it('Tuple return — ty coercion — two-arity Tuple returns its positionals', async () => {
+  // Returning a sole tuple spreads it (see functions/return_object.test.js).
+  it('tuple return — a two-value tuple returns its positionals', async () => {
     await expectBehavior(script, { input: { id: '2', op: 'rawStructureTwoArity', from: 'c' } }, { output: expect.objectContaining({ id: '2', re: [100, 200], to: 'c' }) });
   });
 });
@@ -242,6 +217,14 @@ describe('Tuple destructuring — compile errors', () => {
         return result: a
       }
     `)).toThrow();
+  });
+
+  it('Tuple is not a type: an untyped rest param holds any shape', () => {
+    expect(() => compileSource(`
+      @go = (...args Tuple) -> {
+        return ...args
+      }
+    `)).toThrow("'Tuple' is not a type");
   });
 });
 

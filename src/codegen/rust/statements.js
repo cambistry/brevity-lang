@@ -884,7 +884,7 @@ export function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines)
       val = convertFromValue(val, s.typeNameEnc);
     } else if (calleeFnTyped && rustType(s.typeNameEnc) !== 'Value') {
       val = convertFromValue(val, s.typeNameEnc);
-    } else if ((s.value.type === 'StateVar' || s.value.type === 'RefRead' || s.value.type === 'DotAccessExpr' || (s.value.type === 'ObjectMethodExpr' && s.value.method === 'get')) && rustType(s.typeNameEnc) !== 'Value') {
+    } else if ((s.value.type === 'StateVar' || s.value.type === 'RefRead' || s.value.type === 'DotAccessExpr') && rustType(s.typeNameEnc) !== 'Value') {
       val = convertFromValue(val, s.typeNameEnc);
     } else if ((s.typeNameEnc === 'Text' || s.typeNameEnc === 'Blob') && s.value.type === 'StringLiteral') val += '.to_string()';
     if (!isIterExpr && isUnion(s.typeNameEnc) && s.value.type !== 'NullLiteral' && s.value.type !== 'IfExpr') val = `bv_val(${val})`;
@@ -953,7 +953,7 @@ function handleTypedAssign_Generic(s, typeEnv, fnDefs, I, lines) {
   const isIterExpr2 = s.value.type === 'OverExpr' || s.value.type === 'ReduceExpr';
   if (isIterExpr2 && rustType(s.typeNameEnc) !== 'Value') {
     val = convertFromValue(val, s.typeNameEnc);
-  } else if ((s.value.type === 'StateVar' || s.value.type === 'RefRead' || s.value.type === 'DotAccessExpr' || (s.value.type === 'ObjectMethodExpr' && s.value.method === 'get')) && rustType(s.typeNameEnc) !== 'Value') {
+  } else if ((s.value.type === 'StateVar' || s.value.type === 'RefRead' || s.value.type === 'DotAccessExpr') && rustType(s.typeNameEnc) !== 'Value') {
     val = convertFromValue(val, s.typeNameEnc);
   } else if (s.value.type === 'BinaryExpr' && s.value.op === '??' && /^\(\{ let _l = /.test(val) && rustType(s.typeNameEnc) !== 'Value') {
     // \`a ?? b\`: its value or its default, a Value either way.
@@ -1398,7 +1398,7 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
             if (item.discard) continue;
             const key = item.named ? item.name : item.key;
             const accessor = key !== undefined && !item.positional
-              ? `${tempName}.named.get(${JSON.stringify(key)}).cloned().unwrap_or(Value::Null)`
+              ? `bv_named_at(&${tempName}, ${JSON.stringify(key)}, ${JSON.stringify(item.name)})`
               : posRead(tempName, item.idx, s);
             lines.push(item.typeEnc !== undefined
               ? `${I}let ${mintRustSsa(item.name)}: ${rustType(item.typeEnc)} = ${convertFromValue(accessor, item.typeEnc)};`
@@ -1503,7 +1503,7 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
             if (item.discard) continue;
             const key = item.key !== undefined ? item.key : item.named ? item.name : null;
             const accessor = key !== null
-              ? `${tempName}_s.named.get(${JSON.stringify(key)}).cloned().unwrap_or(Value::Null)`
+              ? `bv_named_at(&${tempName}_s, ${JSON.stringify(key)}, ${JSON.stringify(item.name)})`
               : posRead(`${tempName}_s`, item.idx || 0, s);
             if (item.typeEnc !== undefined) lines.push(`${I}let ${mintRustSsa(item.name)}: ${rustType(item.typeEnc)} = ${convertFromValue(accessor, item.typeEnc)};`);
             else lines.push(`${I}let ${mintRustSsa(item.name)} = ${accessor};`);
@@ -1542,8 +1542,9 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
             bindReplyPattern(s, tempName, I, lines);
           } else {
           const tempName = genRustRemoteDotCallAwait(expr, typeEnv, I, lines);
-          // Destructure the response: positional items by index, named ones by name.
-          bindReplyPattern(s, tempName, I, lines);
+          // Destructure the response: positional items by index, named ones by name, split by
+          // the tags it came with.
+          bindReplyPattern(s, tempName, I, lines, true);
           } // close isWrappedChildD else
           } // close isConstructsProxyD else block scope
         }
@@ -1929,15 +1930,17 @@ function genRustActorSet(s, typeEnv, sCtx) {
   return `{ let mut _nm = Map::new(); ${namedInserts} ${dispatch('&Value::Object(_nm)')}; }`;
 }
 
-// A destructure of a call's reply: positional items by index, named ones by name.
-function bindReplyPattern(s, tempName, I, lines) {
-  lines.push(`${I}let ${tempName}_s = BvObject::pack(&${tempName});`);
+// A destructure of a call's reply: positional items by index, named ones by name. \`tagged\`: a
+// remote reply, split by the tags it came with (its last tag a map, its last value is its named
+// part).
+function bindReplyPattern(s, tempName, I, lines, tagged = false) {
+  lines.push(`${I}let ${tempName}_s = ${tagged ? `BvObject::tagged(&${tempName}, self.last_reply_ty.take())` : `BvObject::pack(&${tempName})`};`);
   for (const item of s.pattern) {
     if (item.discard) continue;
     const key = item.key !== undefined ? item.key : item.positional ? null : item.name;
     const accessor = key === null
       ? posRead(`${tempName}_s`, item.idx || 0, s)
-      : `${tempName}_s.named.get(${JSON.stringify(key)}).cloned().unwrap_or(Value::Null)`;
+      : `bv_named_at(&${tempName}_s, ${JSON.stringify(key)}, ${JSON.stringify(item.name)})`;
     if (item.typeEnc !== undefined) lines.push(`${I}let ${mintRustSsa(item.name)}: ${rustType(item.typeEnc)} = ${convertFromValue(accessor, item.typeEnc)};`);
     else lines.push(`${I}let ${mintRustSsa(item.name)} = ${accessor};`);
   }

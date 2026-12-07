@@ -49,7 +49,7 @@ JS actors are classes with `#dispatch(message)` as the central routing method. S
 2. Calls `#dispatch` directly (awaited) with `from: "__self"`
 3. Dispatch executes the handler, builds the reply, and routes it back through `receive()`
 4. `receive()` resolves the pending promise with the `re` value
-5. The caller wraps the result in `BvObject.pack()` to get a Tuple
+5. The caller wraps the result in `BvObject.pack()` to get a tuple
 
 ```javascript
 async #selfSend(op) {
@@ -84,7 +84,7 @@ await this.#doubleFn(BvObject.pack([5]))
 BvObject.pack(await this.#selfSend([[5], "double"]))
 ```
 
-The `BvObject.pack()` wrapper converts the wire-format `re` value back into a Tuple for the caller to destructure.
+The `BvObject.pack()` wrapper converts the wire-format `re` value back into a tuple for the caller to destructure.
 
 ### FnRef (`&name`)
 
@@ -97,7 +97,7 @@ Function references to actor functions generate a closure that self-sends:
 ))
 ```
 
-This wraps the Tuple's positional/named values back into wire format for the self-send.
+This wraps the tuple's positional/named values back into wire format for the self-send.
 
 ### Private Functions in Dispatch
 
@@ -181,7 +181,7 @@ double_fn({[5], #{}})
 self_send(<<"double">>, [5])
 ```
 
-The result is already a Tuple tuple `{Positional, Named}` because `self_send` calls `bv_object_pack(Re)` on the wire-format reply.
+The result is already a tuple `{Positional, Named}` because `self_send` calls `bv_object_pack(Re)` on the wire-format reply.
 
 ### FnRef (`&name`)
 

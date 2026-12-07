@@ -151,24 +151,12 @@ describe('type coercion — runtime', () => {
       return r: x
     }
     @objectInField = {
-      x = oneValue() as Tuple
-      return r: x
-    }
-    @namedObjectInField = {
-      x = oneNamed() as Tuple
+      x = twoValues() as (Integer, Integer)
       return r: x
     }
     @wholeReply = {
-      x = twoValues() as Tuple
+      x = twoValues() as (Integer, Integer)
       return ...x
-    }
-    @scalarAsObject = {
-      x = 1 as Tuple
-      return ...x
-    }
-    @objectUnwraps = {
-      a Integer = Tuple(42)
-      return r: a
     }
 
     \ as — remote replies
@@ -185,10 +173,6 @@ describe('type coercion — runtime', () => {
     @destructured = {
       :a Integer = Svc.field()
       return r: a
-    }
-    @whole = {
-      x = Svc.text() as Tuple
-      return ...x
     }
     @floatBare = {
       x Float = Svc.float()
@@ -380,7 +364,7 @@ describe('type coercion — runtime', () => {
     });
   });
 
-  describe('Tuple', () => {
+  describe('a tuple', () => {
     it('as — values in this file — an untyped bind takes a sole positional', async () => {
       await expectBehavior(script,
         { input: { id: '1', op: 'soleValue', from: 'c' } },
@@ -399,34 +383,16 @@ describe('type coercion — runtime', () => {
         { output: { id: '1', ex: { soleOfTwo: "'x': the destructure got 2 values for 1" }, to: 'c' } },
       );
     });
-    it('as — values in this file — a positional Tuple in a named field goes out in wire form', async () => {
+    it('as — values in this file — a positional tuple in a named field goes out in wire form', async () => {
       await expectBehavior(script,
         { input: { id: '1', op: 'objectInField', from: 'c' } },
-        { output: { id: '1', re: [{ r: [1] }], 'ty': [{ r: ['Integer'] }], to: 'c' } },
+        { output: { id: '1', re: [{ r: [1, 2] }], 'ty': [{ r: ['Integer', 'Integer'] }], to: 'c' } },
       );
     });
-    it('as — values in this file — a named Tuple in a named field goes out in wire form', async () => {
-      await expectBehavior(script,
-        { input: { id: '1', op: 'namedObjectInField', from: 'c' } },
-        { output: { id: '1', re: [{ r: { a: 1 } }], 'ty': [{ r: [{ a: 'Integer' }] }], to: 'c' } },
-      );
-    });
-    it('as — values in this file — as Tuple binds the whole reply', async () => {
+    it('as — values in this file — as a shape binds the whole reply', async () => {
       await expectBehavior(script,
         { input: { id: '1', op: 'wholeReply', from: 'c' } },
         { output: expect.objectContaining({ id: '1', re: [1, 2], to: 'c' }) },
-      );
-    });
-    it('as — values in this file — a scalar as Tuple wraps', async () => {
-      await expectBehavior(script,
-        { input: { id: '1', op: 'scalarAsObject', from: 'c' } },
-        { output: expect.objectContaining({ id: '1', re: [1], to: 'c' }) },
-      );
-    });
-    it('as — values in this file — a one-entry Tuple unwraps into a typed bind', async () => {
-      await expectBehavior(script,
-        { input: { id: '1', op: 'objectUnwraps', from: 'c' } },
-        { output: { id: '1', re: [{ r: 42 }], 'ty': [{ r: 'Integer' }], to: 'c' } },
       );
     });
   });
@@ -485,15 +451,7 @@ describe('type coercion — runtime', () => {
     });
   });
 
-  describe('Tuple and numbers', () => {
-    it('as — remote replies — as Tuple keeps a one-entry reply', async () => {
-      await expectBehavior(script,
-        { input: { id: '99', op: 'whole', from: 'c' } },
-        { output: expect.objectContaining({ id: '1', op: 'text', to: '/s' }) },
-        { input: { id: '1', re: ['x'], 'ty': ['Text'] } },
-        { output: expect.objectContaining({ id: '99', re: ['x'], to: 'c' }) },
-      );
-    });
+  describe('numbers', () => {
     it('as — remote replies — a Float that arrives as a whole number', async () => {
       await expectBehavior(script,
         { input: { id: '99', op: 'floatBare', from: 'c' } },
@@ -550,7 +508,7 @@ describe('type coercion — runtime', () => {
         { input: { id: '99', op: 'point', from: 'c' } },
         { output: expect.objectContaining({ id: '1', op: 'any', to: '/s' }) },
         { input: { id: '1', re: [{ x: 1 }], 'ty': [{ x: 'Integer' }] } },
-        { output: { id: '99', ex: { 'point': 'as Point: got Tuple' }, to: 'c' } },
+        { output: { id: '99', ex: { 'point': 'as Point: got a tuple' }, to: 'c' } },
       );
     });
     it('as — remote replies — a wrong field fails', async () => {
@@ -558,7 +516,7 @@ describe('type coercion — runtime', () => {
         { input: { id: '99', op: 'point', from: 'c' } },
         { output: expect.objectContaining({ id: '1', op: 'any', to: '/s' }) },
         { input: { id: '1', re: [{ x: 1, y: 'no' }], 'ty': [{ x: 'Integer', y: 'Text' }] } },
-        { output: { id: '99', ex: { 'point': 'as Point: got Tuple' }, to: 'c' } },
+        { output: { id: '99', ex: { 'point': 'as Point: got a tuple' }, to: 'c' } },
       );
     });
     it('as — remote replies — a scalar fails', async () => {
@@ -569,6 +527,24 @@ describe('type coercion — runtime', () => {
         { output: { id: '99', ex: { 'point': 'as Point: got Text' }, to: 'c' } },
       );
     });
+  });
+});
+
+// A named shape bound whole from a reply of only named values.
+describe('type coercion — a named tuple', () => {
+  const script = `
+    oneNamed = { return a: 1 }
+    @namedObjectInField = {
+      x = oneNamed() as (a: Integer)
+      return r: x
+    }
+  `;
+
+  it('as — values in this file — a named tuple in a named field goes out in wire form', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'namedObjectInField', from: 'c' } },
+      { output: { id: '1', re: [{ r: { a: 1 } }], 'ty': [{ r: [{ a: 'Integer' }] }], to: 'c' } },
+    );
   });
 });
 

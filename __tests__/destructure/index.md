@@ -51,7 +51,7 @@ a, ... = args            \ the first positional, at any arity
 ```
 
 One name takes a value of one positional value and nothing else. Of a declared type with more
-fields it is a compile error; of a Tuple, it fails where it runs:
+fields it is a compile error; of a tuple whose shape isn't known here (a rest param's), it fails where it runs:
 
 ```brevity
 (a) = One(7)             \ 7

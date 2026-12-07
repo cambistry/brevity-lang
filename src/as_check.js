@@ -17,7 +17,7 @@ const RENDERS = {
   Text: new Set(['Text', 'Blob']), Blob: new Set(['Text', 'Blob']),
   Boolean: new Set(['Boolean']), null: new Set(['null']),
 };
-const BUILT_IN_METHODS = new Set(['TextMethodExpr', 'ListMethodExpr', 'BlobMethodExpr', 'GraphemeTextMethodExpr', 'MathMethodExpr', 'ObjectMethodExpr']);
+const BUILT_IN_METHODS = new Set(['TextMethodExpr', 'ListMethodExpr', 'BlobMethodExpr', 'GraphemeTextMethodExpr', 'MathMethodExpr']);
 const CALLS = new Set(['FunctionCallExpr', 'DotCallExpr', 'DotAccessExpr', 'IfExpr', 'CatchExpr']);
 
 // What the runtime checks against: a scalar's name, { u } for a union, { l } for
@@ -170,9 +170,6 @@ export function lowerAs(ast) {
     return t === undefined || t === 'Anything' || isInstance(t) || ast.remoteClassNames?.has(t);
   };
 
-  // `Tuple.put(…)` gives a Tuple, whose reply is its entries, as a local Tuple's is.
-  const isPut = (e) => e?.type === 'ObjectMethodExpr' && e.method === 'put';
-
   // Not in a lambda: its body returns through the call that runs it.
   let lambdaDepth = 0;
 
@@ -180,7 +177,7 @@ export function lowerAs(ast) {
     if (lambdaDepth > 0) return;
     for (const f of fields) {
       const source = f.expr ?? f.value;
-      if (f.typeEnc !== undefined || f.spread || f.selfReturn || !(onActor(source) || isMemberCall(source) || onUntyped(source, env) || (fields.length === 1 && isPut(source)))) continue;
+      if (f.typeEnc !== undefined || f.spread || f.selfReturn || !(onActor(source) || isMemberCall(source) || onUntyped(source, env))) continue;
       const whole = fields.length === 1 && f.expr && source.type !== 'DotAccessExpr' && !source.method?.endsWith('!');
       const name = raw('r');
       pre.push(whole ? typedAssign(name, OBJECT, source) : { type: 'Assign', name, value: source });
@@ -291,7 +288,6 @@ export function lowerAs(ast) {
   const awaitsReply = (v) => v?.type === 'DotCallExpr' || (v?.type === 'DotAccessExpr' && onActor(v)) || isMemberCall(v);
 
   const lowerStatement = (s, env, out) => {
-    hoistObjectArgs(s, env, out);
     // \`cell <- Svc.f()\`: the call bound first, as a typed bind of the cell's type is, then set.
     if (s.type === 'SetStatement' && !s.updateOp && awaitsReply(s.value)) {
       visit(s.value, env);
@@ -377,20 +373,6 @@ export function lowerAs(ast) {
       }
     }
     for (const [k, v] of Object.entries(node)) if (k !== 'loc' && v && typeof v === 'object') hoistOwnCallArgs(v, env, out);
-  };
-
-  // The Tuple an `Tuple` function is given (`Tuple.get(g(), "n")`) is the call's whole reply,
-  // bound first as a local Tuple is.
-  const hoistObjectArgs = (node, env, out) => {
-    if (!node || typeof node !== 'object' || node.type === 'Function' || node.type === 'IfBranch') return;
-    if (Array.isArray(node)) { node.forEach(n => hoistObjectArgs(n, env, out)); return; }
-    if (node.type === 'ObjectMethodExpr' && ownCall(node.args[0])) {
-      const name = raw('o');
-      lowerStatement(typedAssign(name, OBJECT, node.args[0]), env, out);
-      node.args[0] = { type: 'Identifier', name };
-    }
-    // A nested block's statements are lowered where they run.
-    for (const [k, v] of Object.entries(node)) if (k !== 'loc' && k !== 'body' && k !== 'then' && k !== 'else' && v && typeof v === 'object') hoistObjectArgs(v, env, out);
   };
 
   const lowerList = (list, env) => {

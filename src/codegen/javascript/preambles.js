@@ -783,7 +783,9 @@ function _bvAs(v0, d, name) {
   // A declared type's value that isn't a \`d\`: its first positional field, if that is one.
   if (r === _BV_AS_NO && v !== null && typeof v === 'object' && typeof v.__type === 'string' && '0' in v) r = _bvAsTry(v['0'], d);
   if (r === _BV_AS_NO) {
-    const e = new Error('as ' + name + ': got ' + _bvAsKind(v));
+    // A tuple is a form, not a type: named so.
+    const kind = _bvAsKind(v);
+    const e = new Error('as ' + name + ': got ' + (kind === 'Tuple' ? 'a tuple' : kind));
     e.bvEx = e.message;
     throw e;
   }
@@ -845,33 +847,6 @@ const BvObject = {
     // Untagged values are positional: nothing is read from them (notes/object-model-2026-12-02.md).
     if (Array.isArray(payload)) return { positional: payload, named: {}, positional_types: null, named_types: null };
     return { positional: [], named: payload, positional_types: null, named_types: null };
-  },
-  // A Tuple's positionals and named fields; a declared type's value is a map tagged with
-  // its type, its positionals under their indexes.
-  fields(o) {
-    if (o?.__type === undefined || Array.isArray(o)) return BvObject.pack(o);
-    const positional = [];
-    const named = {};
-    for (const [k, v] of Object.entries(o)) {
-      if (k === '__type') continue;
-      if (/^[0-9]+$/.test(k)) positional[Number(k)] = v;
-      else named[k] = v;
-    }
-    return { positional, named, positional_types: null, named_types: null };
-  },
-  // \`Tuple.get(o, k)\`: the field named k, null if absent.
-  get(o, k) {
-    const { named } = BvObject.fields(o);
-    return Object.hasOwn(named, k) ? named[k] : null;
-  },
-  // \`Tuple.put(o, k, v)\`: a new Tuple, the field k holding v, its names in canonical order
-  // (notes/object-model-2026-12-02.md). \`keep\`: o is of a declared type that holds k, and the
-  // result stays one.
-  put(o, k, v, keep) {
-    if (keep) return { ...o, [k]: v };
-    const s = BvObject.fields(o);
-    const named = { ...s.named, [k]: v };
-    return { positional: [...s.positional], named: Object.fromEntries(Object.keys(named).sort().map(n => [n, named[n]])), positional_types: null, named_types: null };
   },
   one(s, name) {
     // A class constructed in place: the actor itself.

@@ -78,7 +78,7 @@ const script = `
     k *Integer = 0
     if n > 0 {
       a, :d = pair(n)
-      o Tuple = (a, d: d * 10)
+      o = (a, d: d * 10)
       b, :d = o
       k <- b + d
     }

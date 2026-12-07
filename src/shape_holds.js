@@ -19,7 +19,8 @@ export function holdShapesAsTuples(ast) {
   const visit = (n) => {
     if (!n || typeof n !== 'object') return;
     if (Array.isArray(n)) { n.forEach(visit); return; }
-    if ((n.type === 'TypedAssign' || n.type === 'RefDecl') && n.typeNameEnc !== undefined) {
+    // A bind, a local ref, or a file-level binding (an actor's \`stateVarDecls\`, which carry no type).
+    if ((n.type === 'TypedAssign' || n.type === 'RefDecl' || (n.type === undefined && typeof n.name === 'string')) && n.typeNameEnc !== undefined) {
       const h = held(n.typeNameEnc);
       if (h !== n.typeNameEnc) { n.shapeEnc = n.typeNameEnc; n.typeNameEnc = h; }
     }

@@ -54,16 +54,6 @@ describe('returning an actor call — runtime', () => {
       b = @Box()
       b.one()
     }
-    @object = {
-      b = @Box()
-      x = b.one() as Tuple
-      return x
-    }
-    @objectNamed = {
-      b = @Box()
-      x = b.named() as Tuple
-      return x
-    }
     @typed = {
       b = @Box()
       return b.one() as Integer
@@ -135,18 +125,6 @@ describe('returning an actor call — runtime', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'tail', from: 'c' } },
       { output: { id: '1', re: [1], ty: ['Integer'], to: 'c' } },
-    );
-  });
-  it('returning a call on an instance — bound as Tuple first', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: 'object', from: 'c' } },
-      { output: { id: '1', re: [1], ty: ['Integer'], to: 'c' } },
-    );
-  });
-  it('returning a call on an instance — bound as Tuple first, named', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: 'objectNamed', from: 'c' } },
-      { output: { id: '1', re: [{ a: 1 }], ty: [{ a: 'Integer' }], to: 'c' } },
     );
   });
   it('returning a call on an instance — with an as', async () => {
@@ -236,6 +214,39 @@ const branchScript = String.raw`
       @make = { p = mk(); x Integer = p.kind(); return x }
     }
 `;
+
+// A call's reply bound whole, typed by its shape, and returned: the reply forwarded.
+describe('returning an actor call — bound by its shape first', () => {
+  const script = `
+    @Box = *{
+      @two = { return 1, 2 }
+      @named = { return a: 1 }
+    }
+    @object = {
+      b = @Box()
+      x = b.two() as (Integer, Integer)
+      return x
+    }
+    @objectNamed = {
+      b = @Box()
+      x = b.named() as (a: Integer)
+      return x
+    }
+  `;
+
+  it('positional', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'object', from: 'c' } },
+      { output: { id: '1', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
+    );
+  });
+  it('named', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'objectNamed', from: 'c' } },
+      { output: { id: '1', re: [{ a: 1 }], ty: [{ a: 'Integer' }], to: 'c' } },
+    );
+  });
+});
 
 describe('a call on an instance inside a branch', () => {
   const script = branchScript;

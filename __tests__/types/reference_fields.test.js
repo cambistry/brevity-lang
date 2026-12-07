@@ -6,7 +6,7 @@ import { expectBehavior, compileSource } from '../helpers.js';
 // address), not only pass-by-value data.
 //
 // Design: notes/reference-fields-in-types-2026-10-26.md. A reference IS data —
-// an address string that already travels inside an Tuple. Reference-ness
+// an address string that already travels inside a tuple. Reference-ness
 // falls out of the field's TYPE being behavioral (a function signature). The
 // discipline is selected by the signature's output side:
 //

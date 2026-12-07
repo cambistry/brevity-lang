@@ -39,6 +39,11 @@ describe('parens build a tuple', () => {
       g Integer = (n) * 2
       return g
     }
+    @read = (n Integer) -> {
+      o = (n, a: "x")
+      p (Integer, a: Text) = (n, a: "y")
+      return a: o.a, b: p.a
+    }
   `;
 
   it('in a bind and an argument', async () => {
@@ -62,6 +67,13 @@ describe('parens build a tuple', () => {
       { output: { id: '7', re: [6], ty: ['Integer'], to: 'c' } },
       { input: { id: '6', op: [[4], 'grouped'], ty: [['Integer']], from: 'c' } },
       { output: { id: '6', re: [8], ty: ['Integer'], to: 'c' } },
+    );
+  });
+
+  it('a field read by name, bound with its shape or without', async () => {
+    await expectBehavior(script,
+      { input: { id: '8', op: [[4], 'read'], ty: [['Integer']], from: 'c' } },
+      { output: { id: '8', re: [{ a: 'x', b: 'y' }], ty: [{ a: 'Text', b: 'Text' }], to: 'c' } },
     );
   });
 });

@@ -64,7 +64,7 @@ t Text = Point(3, 4)             \ "3, 4"
 
 A typed read of a type's value, `x T = v` or `v as T`, is the whole value when it is a T, else
 the type's presentation as a T, else a compile error. A plain bind copies, and so does `(x) = v`:
-only Tuple unwraps (`type_value_reads.test.js`, `type_destructure.test.js`):
+only a tuple unwraps (`type_value_reads.test.js`, `type_destructure.test.js`):
 
 ```brevity
 p = Point(3, 4)
@@ -72,7 +72,7 @@ q = p                            \ a Point
 (q) = p                          \ the same
 t Text = p                       \ "3, 4", through the presentation
 x Integer = p                    \ compile error: Point is no Integer, nor presents itself as one
-x, y = p                         \ compile error: p is a Point, not a Tuple
+x, y = p                         \ compile error: p is a Point, not a tuple
 ```
 
 A type's fields are read only from its spread, `...v`: the stored fields, never a presentation,

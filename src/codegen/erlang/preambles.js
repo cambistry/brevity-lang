@@ -277,7 +277,7 @@ bv_as(V0, D, Name) ->
         {ok, R_} -> R_;
         no -> case bv_as_field_(V, D) of
             {ok, F_} -> F_;
-            no -> error({bv_as, <<"as ", Name/binary, ": got ", (bv_as_kind(V))/binary>>})
+            no -> error({bv_as, <<"as ", Name/binary, ": got ", (bv_as_shown(bv_as_kind(V)))/binary>>})
         end
     end.
 %% (x) = v: v holds one positional value and nothing else, or the destructure fails.
@@ -291,9 +291,9 @@ bv_pos_at_(Pos, _, Name, N, _) -> error({bv_as, iolist_to_binary([<<"Arity misma
 bv_named_at_(Named, Key, Name) when is_map(Named) ->
     case maps:find(Key, Named) of
         {ok, V} -> V;
-        error -> error({bv_as, iolist_to_binary([<<"'">>, Name, <<"': no field ">>, Key, <<" to destructure">>])})
+        error -> error({bv_as, iolist_to_binary([<<"'">>, bv_bound_name_(Name), <<"': no field ">>, Key, <<" to destructure">>])})
     end;
-bv_named_at_(_, Key, Name) -> error({bv_as, iolist_to_binary([<<"'">>, Name, <<"': no field ">>, Key, <<" to destructure">>])}).
+bv_named_at_(_, Key, Name) -> error({bv_as, iolist_to_binary([<<"'">>, bv_bound_name_(Name), <<"': no field ">>, Key, <<" to destructure">>])}).
 %% A declared type's value that isn't a D: its first positional field, if that is one.
 bv_as_field_(#{<<"__type">> := _, <<"0">> := F}, D) -> bv_as_try(F, D);
 bv_as_field_(_, _) -> no.
@@ -307,6 +307,9 @@ bv_as_kind({bv_decimal, _, _}) -> <<"Decimal">>;
 bv_as_kind(V) when is_list(V) -> <<"List">>;
 bv_as_kind(#{<<"__type">> := T}) -> T;
 bv_as_kind(_) -> <<"Tuple">>.
+%% A kind as an error names it: a tuple is a form, not a type.
+bv_as_shown(<<"Tuple">>) -> <<"a tuple">>;
+bv_as_shown(K) -> K.
 bv_as_try(V, <<"Integer">>) when is_integer(V) -> {ok, V};
 bv_as_try(V, <<"Integer">>) when is_float(V) -> case V == trunc(V) of true -> {ok, trunc(V)}; false -> no end;
 bv_as_try({bv_decimal, C, S}, <<"Integer">>) ->
@@ -873,27 +876,6 @@ bv_object_merge(Parts) ->
 bv_dot_(K, M) when is_map(M) -> maps:get(K, M, null);
 bv_dot_(K, {Pos_, Named_}) when is_list(Pos_), is_map(Named_) -> maps:get(K, Named_, null);
 bv_dot_(_, _) -> null.
-
-%% \`Tuple.has(O, K)\`: a field named K (Text), or a positional at index K (Integer), whatever
-%% it holds, null included.
-bv_object_has_(O, K) when is_binary(K) -> {_, N} = bv_object_pack(O), maps:is_key(K, N);
-bv_object_has_(O, K) when is_integer(K) -> {P, _} = bv_object_pack(O), K >= 0 andalso K < length(P).
-
-%% A Tuple's positionals and named fields; a declared type's value is a map tagged with its
-%% type, its positionals under their indexes.
-bv_object_fields_(O) when is_map(O), is_map_key(<<"__type">>, O) ->
-    Ps = lists:sort([{binary_to_integer(K), V} || {K, V} <- maps:to_list(O), bv_index_key_(K)]),
-    {[V || {_, V} <- Ps], maps:filter(fun(K, _) -> K =/= <<"__type">> andalso not bv_index_key_(K) end, O)};
-bv_object_fields_(O) -> bv_object_pack(O).
-bv_index_key_(K) -> K =/= <<>> andalso lists:all(fun(C) -> C >= $0 andalso C =< $9 end, binary_to_list(K)).
-
-%% \`Tuple.get(O, K)\`: the field named K, null if absent.
-bv_object_get_(O, K) -> {_, N} = bv_object_fields_(O), maps:get(K, N, null).
-
-%% \`Tuple.put(O, K, V)\`: a new Tuple, the field K holding V. Keep: O is of a declared type
-%% that holds K, and the result stays one.
-bv_object_put_(O, K, V, true) -> O#{K => V};
-bv_object_put_(O, K, V, false) -> {P, N} = bv_object_fields_(O), {P, N#{K => V}}.
 
 bv_object_one({[V], _}) -> V;
 bv_object_one({Pos, _}) when is_list(Pos) -> error({arity, length(Pos)});

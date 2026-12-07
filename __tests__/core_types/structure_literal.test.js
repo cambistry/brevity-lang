@@ -1,7 +1,7 @@
 import { expectBehavior, compileSource } from '../helpers.js';
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// RHS object literal syntax, bound whole: `s Tuple = a, b`
+// RHS tuple literal, bound whole: `s = a, b`
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe('RHS object literal', () => {
@@ -11,7 +11,7 @@ describe('RHS object literal', () => {
     @posTwo = () -->
       a Integer = 10
       b Integer = 20
-      s Tuple = a, b
+      s = a, b
       return ...s
     end@posTwo
 
@@ -19,14 +19,14 @@ describe('RHS object literal', () => {
       a Integer = 1
       b Integer = 2
       c Integer = 3
-      s Tuple = a, b, c
+      s = a, b, c
       return ...s
     end@posThree
 
     @posTyped = () -->
       a Integer = 7
       b Integer = 8
-      s Tuple = a, b
+      s (Integer, Integer) = (a, b)
       return ...s
     end@posTyped
 
@@ -35,12 +35,12 @@ describe('RHS object literal', () => {
     @namedSigil = () -->
       a Integer = 11
       b Integer = 22
-      s Tuple = :a, :b
+      s = :a, :b
       return ...s
     end@namedSigil
 
     @namedKeyValue = () -->
-      s Tuple = x: 5, y: 10
+      s = x: 5, y: 10
       return ...s
     end@namedKeyValue
 
@@ -51,12 +51,12 @@ describe('RHS object literal', () => {
       b Integer = 2
       c Integer = 30
       d Integer = 40
-      s Tuple = a, b, :c, :d
+      s = a, b, :c, :d
       return ...s
     end@mixedSigil
 
     @mixedLiteral = () -->
-      s Tuple = 1, 2, x: "val"
+      s = 1, 2, x: "val"
       return ...s
     end@mixedLiteral
 
@@ -65,7 +65,7 @@ describe('RHS object literal', () => {
     @roundtrip = () -->
       x Integer = 5
       y Integer = 6
-      s Tuple = x, y
+      s = x, y
       a, b = s
       return sum: (a + b) as Integer
     end@roundtrip
@@ -85,7 +85,7 @@ describe('RHS object literal', () => {
     );
   });
 
-  it('s = a as Integer, b as Integer — typed positional', async () => {
+  it('s (Integer, Integer) = (a, b) — typed by its shape', async () => {
     await expectBehavior(script,
       { input: { id: '3', op: 'posTyped', from: 'c' } },
       { output: { id: '3', re: [7, 8], ty: ['Integer', 'Integer'], to: 'c' } },
@@ -129,22 +129,22 @@ describe('RHS object literal', () => {
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// A Tuple in parens on a bind: the same as its bare form and as `Tuple(…)`. Parens with a
-// top-level comma, a `key:` or a `:name` hold a Tuple; anything else in parens groups. One
-// name takes its one positional value; `x Tuple = …` binds the Tuple itself.
+// A tuple in parens on a bind: the same as its bare form. Parens with a top-level comma, a
+// `key:` or a `:name` hold a tuple; anything else in parens groups. A bind of one binds the
+// tuple, typed by its shape or by the shape written (notes/tuple-is-a-form-2026-12-07.md).
 // ═══════════════════════════════════════════════════════════════════════════════
 
-describe('a Tuple in parens on a bind', () => {
+describe('a tuple in parens on a bind', () => {
   const script = `
     @named = {
       a Integer = 3
-      x Tuple = (:a)
+      x = (:a)
       return ...x
     }
     @namedTwo = {
       a Integer = 3
       b Integer = 4
-      x Tuple = (:a, :b)
+      x = (:a, :b)
       return ...x
     }
     @mixed = {
@@ -152,15 +152,15 @@ describe('a Tuple in parens on a bind', () => {
       return x
     }
     @typedPositional = {
-      x Tuple = (1, 2)
+      x (Integer, Integer) = (1, 2)
       return ...x
     }
     @typedKeyed = {
-      x Tuple = (a: 1)
+      x (a: Integer) = (a: 1)
       return ...x
     }
     @typedBare = {
-      x Tuple = a: 1
+      x = a: 1
       return ...x
     }
     @grouped = {
@@ -181,42 +181,42 @@ describe('a Tuple in parens on a bind', () => {
     }
   `;
 
-  it('named: x Tuple = (:a)', async () => {
+  it('named: x = (:a)', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'named', from: 'c' } },
       { output: { id: '1', re: [{ a: 3 }], ty: [{ a: 'Integer' }], to: 'c' } },
     );
   });
 
-  it('named: x Tuple = (:a, :b)', async () => {
+  it('named: x = (:a, :b)', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'namedTwo', from: 'c' } },
       { output: { id: '1', re: [{ a: 3, b: 4 }], ty: [{ a: 'Integer', b: 'Integer' }], to: 'c' } },
     );
   });
 
-  it('x = (1, b: 2): one name takes the positional value, the named one left', async () => {
+  it('x = (1, b: 2): the name binds the tuple', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'mixed', from: 'c' } },
-      { output: { id: '1', re: [1], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: [1, { b: 2 }], ty: ['Integer', { b: 'Integer' }], to: 'c' } },
     );
   });
 
-  it('typed: x Tuple = (1, 2)', async () => {
+  it('typed: x (Integer, Integer) = (1, 2)', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'typedPositional', from: 'c' } },
       { output: { id: '1', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
     );
   });
 
-  it('typed: x Tuple = (a: 1)', async () => {
+  it('typed: x (a: Integer) = (a: 1)', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'typedKeyed', from: 'c' } },
       { output: { id: '1', re: [{ a: 1 }], ty: [{ a: 'Integer' }], to: 'c' } },
     );
   });
 
-  it('typed, bare: x Tuple = a: 1', async () => {
+  it('bare: x = a: 1', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'typedBare', from: 'c' } },
       { output: { id: '1', re: [{ a: 1 }], ty: [{ a: 'Integer' }], to: 'c' } },
@@ -246,69 +246,25 @@ describe('a Tuple in parens on a bind', () => {
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// Tuple coercion + named-field destructure
-// ═══════════════════════════════════════════════════════════════════════════════
-
-describe('Tuple coercion + named-field destructure', () => {
-  const script = `
-    @coerceInt = () -->
-      s Tuple = 42 as Integer
-      return ...s
-    end@coerceInt
-
-    @coerceText = () -->
-      s Tuple = "hello" as Text
-      return ...s
-    end@coerceText
-
-    @namedFieldOk = () -->
-      :a, :b = Tuple(a: 1, b: 2)
-      return sum: (a + b) as Integer
-    end@namedFieldOk
-  `;
-
-  it('s Tuple = 42 as Integer wraps in 1-arity object', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: 'coerceInt', from: 'c' } },
-      { output: { id: '1', re: [42], ty: ['Integer'], to: 'c' } },
-    );
-  });
-
-  it('s Tuple = "hello" as Text wraps in 1-arity object', async () => {
-    await expectBehavior(script,
-      { input: { id: '2', op: 'coerceText', from: 'c' } },
-      { output: { id: '2', re: ['hello'], ty: ['Text'], to: 'c' } },
-    );
-  });
-
-  it('(:a, :b) = Tuple(a: 1, b: 2) succeeds', async () => {
-    await expectBehavior(script,
-      { input: { id: '3', op: 'namedFieldOk', from: 'c' } },
-      { output: { id: '3', 'ty': [{ sum: 'Integer' }], re: [{ sum: 3 }], to: 'c' } },
-    );
-  });
-});
-
-// ═══════════════════════════════════════════════════════════════════════════════
 // Compile-time checks
 // ═══════════════════════════════════════════════════════════════════════════════
 
-// A Tuple destructures with every positional value accounted for: by a name, `_`, or a closing
+// A tuple destructures with every positional value accounted for: by a name, `_`, or a closing
 // `...`. Named values may be left. Parentheses change nothing: `(x) = v` is `x = v`.
 // notes/a-type-value-destructures-only-by-spread-2026-12-05.md.
-describe('a Tuple destructured', () => {
+describe('a tuple destructured', () => {
   const script = `
-    @sole = {
-      x = Tuple(1)
-      return x
-    }
     @soleParens = {
       (x) = (1)
       return x
     }
     @soleNamedLeft = {
-      x = Tuple(1, k: 2)
+      (x) = (1, k: 2)
       return x
+    }
+    @namedOnly = {
+      :a, :b = (a: 1, b: 2, c: 3)
+      return sum: (a + b) as Integer
     }
     @discard = {
       (x, _) = 1, 2
@@ -320,24 +276,24 @@ describe('a Tuple destructured', () => {
     }
   `;
 
-  it('x = Tuple(1): its one positional value', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: 'sole', from: 'c' } },
-      { output: { id: '1', re: [1], ty: ['Integer'], to: 'c' } },
-    );
-  });
-
-  it('(x) = (1): the same', async () => {
+  it('(x) = (1): its one value', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'soleParens', from: 'c' } },
       { output: { id: '1', re: [1], ty: ['Integer'], to: 'c' } },
     );
   });
 
-  it('x = Tuple(1, k: 2): a named value may be left', async () => {
+  it('(x) = (1, k: 2): a named value may be left', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'soleNamedLeft', from: 'c' } },
       { output: { id: '1', re: [1], ty: ['Integer'], to: 'c' } },
+    );
+  });
+
+  it(':a, :b = (a: 1, b: 2, c: 3): named values may be left', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'namedOnly', from: 'c' } },
+      { output: { id: '1', re: [{ sum: 3 }], ty: [{ sum: 'Integer' }], to: 'c' } },
     );
   });
 
@@ -356,32 +312,14 @@ describe('a Tuple destructured', () => {
   });
 });
 
-describe('Tuple — compile-time checks', () => {
+describe('a tuple — compile-time checks', () => {
   it('(x) = 1, 2 — one name takes one positional value: an arity mismatch', () => {
     expect(() => compileSource(`
       @go = {
         (x) = 1, 2
         return x
       }
-    `)).toThrow("Arity mismatch: '(x) = Tuple(1, 2)' takes 1 positional value, and the Tuple holds 2");
-  });
-
-  it('x = (1, 2) and x = 1, 2 are x = Tuple(1, 2): an arity mismatch', () => {
-    expect(() => compileSource(`
-      @go = {
-        x = 1, 2
-        return x
-      }
-    `)).toThrow("Arity mismatch: 'x = Tuple(1, 2)' takes 1 positional value, and the Tuple holds 2");
-  });
-
-  it('x = (a: 1) — no positional value to take: an arity mismatch', () => {
-    expect(() => compileSource(`
-      @go = {
-        x = (a: 1)
-        return x
-      }
-    `)).toThrow("Arity mismatch: 'x = Tuple(a: 1)' takes 1 positional value, and the Tuple holds 0");
+    `)).toThrow("Arity mismatch: '(x) = (1, 2)' takes 1 positional value, and the tuple holds 2");
   });
 
   it('x, y = 1, 2, 3 — every positional value is accounted for', () => {
@@ -390,51 +328,33 @@ describe('Tuple — compile-time checks', () => {
         x, y = 1, 2, 3
         return x
       }
-    `)).toThrow("Arity mismatch: 'x, y = Tuple(1, 2, 3)' takes 2 positional values, and the Tuple holds 3");
+    `)).toThrow("Arity mismatch: 'x, y = (1, 2, 3)' takes 2 positional values, and the tuple holds 3");
   });
 
-  it('a = Tuple(x, y) — one name takes one positional value: an arity mismatch', () => {
+  it('Tuple is not a type: a tuple is typed by its shape', () => {
     expect(() => compileSource(`
-      @test = () -->
+      @test = {
+        a Tuple = (1, 2)
+        return ...a
+      }
+    `)).toThrow("'Tuple' is not a type");
+  });
+
+  it('Tuple(…) is not defined: parens build a tuple', () => {
+    expect(() => compileSource(`
+      @test = {
         a = Tuple(1, 2)
-        return result: a
-      end@test
-    `)).toThrow("Arity mismatch: 'a = Tuple(1, 2)' takes 1 positional value, and the Tuple holds 2");
+        return ...a
+      }
+    `)).toThrow("'Tuple' is not defined");
   });
 
-  it('a = Tuple(x, y, z) — one name takes one positional value: an arity mismatch', () => {
+  it(':a, :b = (a: 1) — missing field b throws', () => {
     expect(() => compileSource(`
       @test = () -->
-        a = Tuple(1, 2, 3)
+        :a, :b = (a: 1)
         return result: a
       end@test
-    `)).toThrow("Arity mismatch: 'a = Tuple(1, 2, 3)' takes 1 positional value, and the Tuple holds 3");
-  });
-
-  it('a Type = Tuple(x as Type) — single positional is OK', () => {
-    expect(() => compileSource(`
-      @test = () -->
-        a Integer = Tuple(42)
-        return result: a
-      end@test
-    `)).not.toThrow();
-  });
-
-  it('(:a, :b) = Tuple(a: 1) — missing field b throws', () => {
-    expect(() => compileSource(`
-      @test = () -->
-        :a, :b = Tuple(a: 1)
-        return result: a
-      end@test
-    `)).toThrow(/Field 'b' not found in Tuple literal/);
-  });
-
-  it('(:a) = Tuple(a: 1, b: 2) — under-destructuring is OK', () => {
-    expect(() => compileSource(`
-      @test = () -->
-        :a = Tuple(a: 1, b: 2)
-        return result: a
-      end@test
-    `)).not.toThrow();
+    `)).toThrow(/Field 'b' not found/);
   });
 });
