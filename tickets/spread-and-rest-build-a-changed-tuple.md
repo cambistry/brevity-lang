@@ -19,8 +19,3 @@ JavaScript's forms.
 Builds on `parens-build-a-tuple-in-an-argument-and-an-annotated-bind`; ahead of
 `a-tuple-is-a-form-not-a-type`, whose tests can then drop literal-name `Tuple.put`.
 
-## Blocked
-
-Waits on `parens-build-a-tuple-in-an-argument-and-an-annotated-bind` (in Review) landing: it builds
-on that ticket's parens tuples, shape types and `src/shape_holds.js`. Nothing done yet. Once it
-lands: a worktree from `main`, and the work above.
