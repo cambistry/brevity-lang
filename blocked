@@ -1,3 +1,4 @@
 a-spread-of-a-non-collection-is-a-compile-error
 self-in-a-type-s-block-is-the-type
 parallel-assignment-declares-public-cells
+fix-reactive-reads-through-instances-lose-subscriptions
