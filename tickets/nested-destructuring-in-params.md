@@ -38,31 +38,15 @@ The user moved this ticket and `a-param-destructures-a-type-s-fields-by-spread` 
 that order (11:50): this station builds the type pattern here, the param form for a type's value
 included; that ticket then adds only what's left of its own.
 
-## Blocked
+## Decision: an actor's keys (2026-12-06, the user)
 
-Waits on the user (2026-12-06): what an actor's named keys bind, for `f = (i Class(:meth, :const)) -> …`.
-Its pattern lowers to `:meth, :const = i`, and that form exists only for a dependency (`use`,
-`(:div, ...) = HTML`): its members are routed statically (validate.js, destructuredMembers). For a
-local or param instance (`c Counter`), nothing binds: `(c Counter) -> { :get = c; return get() }`
-compiles and fails at run time ("count": "error") on js, erlang and rust; with two keys,
-`return get() + n` asks for a type annotation.
-- Question: for an instance `i`, does `:meth` bind a function that messages `i` (`meth()` is
-  `i.meth()`), and does `:const` read `@const` once at the bind, or each time it's named?
-- Leaning: `:meth` is `i.meth` (a call sends to `i`); `:const` is read once, as any bind; a cell
-  (`@value *Integer`) too. Or: defer the form (a compile error until it's built) and file it.
+For an actor value `i` (a param or local, not a dependency), `i Class(:meth, :const)` and
+`:meth, :const = i` bind:
+- `meth`: a function that sends to `i`, `meth(…)` being `i.meth(…)`.
+- `const`: read live, each mention reading `i`'s `@const` again, not once at the bind.
 
-Done (WIP commit on `t/nested-destructuring-in-params`): type patterns parse in a param's type slot
-(named or alone, `=` its default) and on a bind's left (`src/parser.js`: `typePatternAt`,
-`parseTypePattern`, `parseDestructureItems`/`parseDestructureSource` split out), lowered in
-`src/type_patterns.js` to `p T` + `x, y = ...p` (a declared type, by spread) or `x, y = o` (an
-Object, an actor), in actors and in a type's own namespace. Errors name the pattern (wrong type:
-type_value_reads.js; arity: validate.js). Rust reads an Object param (a Value) as a BvObject in a
-destructure (statements.js). `__tests__/destructure/type_patterns.test.js`: all green on js, erlang,
-rust except the `count` step (the actor's keys).
-
-Next: a pattern in a type's `as` clause (`as Text = (Label(t)) -> "<#{t}>"`) isn't lowered yet:
-`'t' is not defined` (the walk reaches the namespace's functions, not its `as` clauses); fix it,
-with a test of `a-param-destructures-a-type-s-fields-by-spread`'s two forms. Build or refuse the
-actor's keys per the answer; the full js project, `npm run test`; note the
-decisions in `notes/` (the note is still the user's untracked file in the main checkout).
-
+State before resuming (WIP commit b3f7ea09 on `t/nested-destructuring-in-params`): type patterns
+parse and lower (`src/type_patterns.js`), green on js, erlang and rust but for the actor's keys
+(`count` in `__tests__/destructure/type_patterns.test.js`). Also still to do: a pattern in a type's
+`as` clause (`as Text = (Label(t)) -> "<#{t}>"`) isn't lowered (`'t' is not defined`); test
+`a-param-destructures-a-type-s-fields-by-spread`'s two forms with it.
