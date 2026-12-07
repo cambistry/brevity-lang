@@ -10,6 +10,9 @@ Build `notes/writes-are-one-way-2026-12-07.md` (from `questioning-c-n`):
   `<--` / `<||` send and wait for the ack. On the actor's own cells both behave as `<-` does today.
 - A write's value (`&c`) comes with its ack: a write whose value is used (`_ = c <- n`, a replying
   body's last line) waits.
+- A write as the tail of a function with a declared type other than `: self` is its reply and
+  waits; the type must take the address. `settleTail` (`src/writer_body.js`) turns every final
+  write into a statement today; only the untyped and `: self` cases keep that.
 - `c <- n...` stays an error (a silent call has no value).
 - `(c <- n)` as a statement is a compile error, an unused value; as a replying body's last line it
   is the reply and waits. The unused-value error is shared with
