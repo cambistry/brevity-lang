@@ -3,3 +3,4 @@ self-in-a-type-s-block-is-the-type
 a-bind-of-a-value-nothing-types-is-a-compile-error
 fix-reactive-reads-through-instances-lose-subscriptions
 erlang-and-rust-reactive-reads-through-held-instances-don-t-propagate
+fix-an-instance-s-cell-read-through-a-reference-gives-null
