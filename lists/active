@@ -2,3 +2,4 @@ writes-are-one-way-and-waits-to-waits
 c-n-is-a-value-expression-waits
 spread-and-rest-build-a-changed-tuple
 a-tuple-is-a-form-not-a-type
+rust-binds-a-local-lambda-as-a-closure
