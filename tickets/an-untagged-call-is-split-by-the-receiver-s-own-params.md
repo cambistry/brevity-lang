@@ -19,3 +19,10 @@ fine where untagged calls are only ever this program's own.
 Question: where does an untagged call still arrive (own calls, tests, other hosts)? Make every
 sender tag, and refuse or read untagged values as positional; or keep the fallback and say why
 in `notes/object-model-2026-12-02.md`.
+
+## Also (2026-12-06)
+
+From review of `an-object-in-an-arg-goes-out-as-its-in-memory-form-on-js` (accepted): an Object
+arg goes out tagged by its shape only when it's a plain name. One written in place,
+`Sink.take(o: (1, k: 3))`, still goes out tagged `Object`, so its receiver can't split it by its
+tag. Tag it by its shape too.
