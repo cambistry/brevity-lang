@@ -1013,9 +1013,56 @@ async function commitLists() {
   }
 }
 
-// Fetch origin's branch and rebase onto it. True when HEAD moved.
+// Paths with a conflict not yet resolved; the stash on top ('' for none); a list's cards at a ref.
+const unmerged = async () => (await git('diff', '--name-only', '--diff-filter=U')).split('\n').filter(Boolean);
+const stashTop = () => git('rev-parse', '-q', '--verify', 'refs/stash').catch(() => '');
+const cardsAt = (ref) => git('show', ref).then(o => o.split('\n').map(l => l.trim()).filter(Boolean), () => []);
+
+// A list as origin has it (theirs), with this board's edit to it since it was committed
+// (was → mine) made again over it: the cards it took out stay out, and each it put in goes
+// after the card it followed there, else at the top.
+function mergeCards(was, mine, theirs) {
+  const result = theirs.filter(c => !(was.includes(c) && !mine.includes(c)));
+  mine.forEach((c, i) => {
+    if (was.includes(c) || result.includes(c)) return;
+    result.splice(i > 0 ? result.indexOf(mine[i - 1]) + 1 : 0, 0, c);
+  });
+  return result;
+}
+
+// A rebase's stash that came back conflicting: git says the rebase worked, leaves the paths
+// unmerged and keeps the stash. Each list is merged card by card (mergeCards): a list's order
+// is no text to merge. Any other path is taken as origin has it, its edit left in the stash,
+// which is dropped once nothing is left in it. The paths whose edits are in the stash.
+async function settle(stash) {
+  const kept = [];
+  for (const p of await unmerged()) {
+    if (p.startsWith('lists/')) {
+      const [was, mine, theirs] = await Promise.all([`${stash}^1:${p}`, `${stash}:${p}`, `HEAD:${p}`].map(cardsAt));
+      fs.writeFileSync(path.join(WORKTREE, p), mergeCards(was, mine, theirs).map(c => `${c}\n`).join(''));
+      await git('reset', '-q', '--', p);
+    } else {
+      await git('checkout', '-q', 'HEAD', '--', p).catch(() => git('rm', '-q', '-f', '--', p));
+      kept.push(p);
+    }
+  }
+  if (kept.length === 0) {
+    const at = (await git('stash', 'list', '--format=%H')).split('\n').indexOf(stash);
+    if (at >= 0) await git('stash', 'drop', '-q', `stash@{${at}}`);
+  }
+  return kept;
+}
+
+// What the last integrate settled and couldn't, said in place of its own message.
+let syncNote = null;
+
+// Fetch origin's branch and rebase onto it. True when HEAD moved. Anything not committed is
+// carried over the rebase in a stash, and one that comes back conflicting is settled (settle).
+// A tree left with paths unmerged is said, never rebased over.
 async function integrate() {
   if (!(await origin())) return false;
+  const stuck = await unmerged();
+  if (stuck.length) throw new Error(`unmerged in .kanban: ${stuck.join(', ')}; resolve them`);
   try {
     await git('fetch', '-q', 'origin', BRANCH);
   } catch {
@@ -1024,12 +1071,18 @@ async function integrate() {
   const before = await git('rev-parse', 'HEAD');
   // Nothing new on origin: no rebase, which would reset lists/ under anyone writing it.
   if (await git('merge-base', '--is-ancestor', `origin/${BRANCH}`, 'HEAD').then(() => true, () => false)) return false;
+  const stashed = await stashTop();
+  let failed = false;
   try {
     await git('rebase', '-q', '--autostash', `origin/${BRANCH}`);
   } catch {
     await git('rebase', '--abort').catch(() => {});
-    throw new Error('order conflicts with origin; resolve in .kanban');
+    failed = true;
   }
+  const top = await stashTop();
+  const kept = top !== stashed ? await settle(top) : [];
+  if (failed) throw new Error('order conflicts with origin; resolve in .kanban');
+  if (kept.length) syncNote = `sync: origin's kept, this edit in git stash ${top.slice(0, 7)}: ${kept.join(', ')}`;
   return (await git('rev-parse', 'HEAD')) !== before;
 }
 
@@ -1063,6 +1116,7 @@ function change(apply) {
       if (ahead !== '0') await git('push', '-q', '-u', 'origin', BRANCH);
     }
     if (committed) S.message = 'order pushed';
+    if (syncNote) { S.message = syncNote; syncNote = null; }
     draw();
   });
 }
@@ -1136,6 +1190,7 @@ function poll() {
     const moved = await integrate();
     absorb(moved);
     if (moved && !S.grab) { S.message = 'order synced from origin'; draw(); }
+    if (syncNote) { S.message = syncNote; syncNote = null; draw(); }
   });
 }
 
@@ -1317,7 +1372,7 @@ function printBoard(filter) {
 // ---------- main ----------
 
 // Imported (by the tests), the board is its model: keys in, lists out, no screen.
-export { S, reload, onKey, enqueue, onDiskChange, refreshBoard, selected, members, splitPane, boardColumns, claimTag, cardsOf, render, boardText };
+export { S, reload, onKey, enqueue, integrate, poll, onDiskChange, refreshBoard, selected, members, splitPane, boardColumns, claimTag, cardsOf, render, boardText };
 
 const MAIN = process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url));
 const args = MAIN ? process.argv.slice(2) : [];

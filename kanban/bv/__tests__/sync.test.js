@@ -197,6 +197,52 @@ describe('the board\'s sync', () => {
     expect(last).toContain('\x1b[32m✓\x1b[39m Alpha');
   });
 
+  it('an edit not committed that origin also made is merged card by card over the rebase, and nothing left unmerged', async () => {
+    // Here, an edit of another program's (a ticket filed by hand): delta on top of Review, gamma out.
+    git(other, 'pull', '-q', '--rebase');
+    await until(() => git(kanban, 'rev-parse', 'HEAD') === git(root, '--git-dir', origin, 'rev-parse', 'kanban'));
+    writeFileSync(join(kanban, 'lists', 'review'), 'delta\nbeta\n');
+    // There, epsilon on top of Review: the same line.
+    writeFileSync(join(other, 'lists', 'review'), 'epsilon\nbeta\ngamma\n');
+    git(other, 'commit', '-q', '-am', 'order');
+    git(other, 'push', '-q', 'origin', 'kanban');
+    const stashes = git(kanban, 'stash', 'list');
+    intervals[0].fn();
+    await until(() => git(kanban, 'rev-parse', 'HEAD') === git(root, '--git-dir', origin, 'rev-parse', 'kanban'));
+    await until(async () => (await held()).includes('review:delta,epsilon,beta '));
+    expect([git(kanban, 'diff', '--name-only', '--diff-filter=U'), git(kanban, 'stash', 'list')]).toEqual(['', stashes]);
+    expect(await held()).toBe('inbox: review:delta,epsilon,beta done:alpha');
+  });
+
+  it('a ticket\'s text edited here and there: origin\'s kept, this one\'s left in the stash, and the board says so', async () => {
+    git(other, 'pull', '-q', '--rebase');
+    writeFileSync(join(kanban, 'tickets', 'beta.md'), '# Beta, here\n');
+    writeFileSync(join(other, 'tickets', 'beta.md'), '# Beta, there\n');
+    git(other, 'commit', '-q', '-am', 'tickets');
+    git(other, 'push', '-q', 'origin', 'kanban');
+    painted.length = 0;
+    intervals[0].fn();
+    await until(() => painted.some((p) => p.includes('in git stash')));
+    const said = painted.map((p) => marked(p).replace(/\x1b\[[0-9;]*[A-Za-z]/g, '')).find((p) => p.includes('in git stash'));
+    expect(said).toMatch(/sync: origin's kept, this edit in git stash [0-9a-f]{7}: tickets\/beta\.md/);
+    const kept = said.match(/git stash ([0-9a-f]{7})/)[1];
+    expect([git(kanban, 'diff', '--name-only', '--diff-filter=U'), git(kanban, 'show', 'HEAD:tickets/beta.md'), git(kanban, 'show', `${kept}:tickets/beta.md`)])
+      .toEqual(['', '# Beta, there', '# Beta, here']);
+  });
+
+  it('a path left unmerged is said, and never rebased over', async () => {
+    const blob = git(kanban, 'hash-object', '-w', join(kanban, 'tickets', 'alpha.md'));
+    execFileSync('git', ['update-index', '--index-info'], { cwd: kanban, input: `0 ${'0'.repeat(40)}\ttickets/alpha.md\n100644 ${blob} 2\ttickets/alpha.md\n100644 ${blob} 3\ttickets/alpha.md\n` });
+    const head = git(kanban, 'rev-parse', 'HEAD');
+    painted.length = 0;
+    intervals[0].fn();
+    await until(() => painted.some((p) => p.includes('unmerged in')));
+    const said = painted.map((p) => marked(p).replace(/\x1b\[[0-9;]*[A-Za-z]/g, '')).find((p) => p.includes('unmerged in'));
+    expect(said).toContain('sync: unmerged in .kanban: tickets/alpha.md; resolve them');
+    expect(git(kanban, 'rev-parse', 'HEAD')).toBe(head);
+    git(kanban, 'reset', '-q', '--', 'tickets/alpha.md');
+  });
+
   it('q waits for the last sync, and leaves only its failure on the screen', async () => {
     git(kanban, 'remote', 'set-url', 'origin', join(root, 'nowhere.git'));
     await key(' ');

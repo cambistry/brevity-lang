@@ -44,10 +44,15 @@ there yet), or why it failed. With `n` moves of this board's not yet
 committed, the lists are put back as committed first and the moves made
 again over what came in, so another station's moves never conflict
 with them. A rebase that conflicts is undone, the moves made again.
+Anything else not committed is carried over the rebase in a stash, and
+one that comes back conflicting is settled (settle!). A tree left with
+paths unmerged is said, never rebased over.
 ------------------------------------------------------------------------
 integrate! = (n Integer) : Text -> {
   there Boolean = hasOrigin!()
   if not there { return "" }
+  stuck List[Text] = unmerged!()
+  if List.size(stuck) > 0 { return "unmerged in .kanban: #{List.join(stuck, ", ")}; resolve them" }
   fetched Integer = code!(["fetch", "-q", "origin", "kanban"])
   if fetched != 0 { return "" }
   behind Integer = code!(["merge-base", "--is-ancestor", "origin/kanban", "HEAD"])
@@ -58,12 +63,94 @@ integrate! = (n Integer) : Text -> {
     code!(["checkout", "-q", "--", "lists"])
     code!(["clean", "-fdq", "--", "lists"])
   }
+  before Text = stashTop!()
   why Text = did!(["rebase", "-q", "--autostash", "origin/kanban"])
   if why != "" { code!(["rebase", "--abort"]) }
+  after Text = stashTop!()
+  left Text = if (after != before) settle!(after) else ""
   if n > 0 { Lists.replay! }
   Lists.release!
   if why != "" { return "order conflicts with origin; resolve in .kanban" }
+  if left != "" { return "origin's kept, this edit in git stash #{Text.take(after, 7)}: #{left}" }
   "moved"
+}
+
+------------------------------------------------------------------------
+The paths with a conflict not yet resolved, and the stash on top ("" for
+none).
+------------------------------------------------------------------------
+unmerged! = () : List[Text] -> {
+  names = out!(["diff", "--name-only", "--diff-filter=U"])
+  paths List[Text] = List.filter(Text.lines(names)) (l) -> { l != "" }
+  return paths
+}
+stashTop! = () : Text -> {
+  top = out!(["rev-parse", "-q", "--verify", "refs/stash"])
+  Text.trim(top)
+}
+
+------------------------------------------------------------------------
+A rebase's stash that came back conflicting: git says the rebase worked,
+leaves the paths unmerged and keeps the stash. Each list is merged card
+by card (merged): a list's order is no text to merge. Any other path is
+taken as origin has it, its edit left in the stash. The stash is dropped
+once nothing is left in it. "" when everything settled, else the paths
+whose edits are in the stash.
+------------------------------------------------------------------------
+settle! = (stash Text) : Text -> {
+  paths List[Text] = unmerged!()
+  if List.size(paths) == 0 { return "" }
+  kept *List[Text] = []
+  i *Integer = 0
+  repeat while i < List.size(paths) {
+    path = List.at(paths, i) as Text
+    if Text.starts_with(path, "lists/") {
+      was List[Text] = cardsAt!("#{stash}^1:#{path}")
+      mine List[Text] = cardsAt!("#{stash}:#{path}")
+      theirs List[Text] = cardsAt!("HEAD:#{path}")
+      Lists.set_cards!(Text.after(path, "lists/"), merged(was, mine, theirs))
+      code!(["reset", "-q", "--", path])
+    } else {
+      restored Integer = code!(["checkout", "-q", "HEAD", "--", path])
+      if restored != 0 { code!(["rm", "-q", "-f", "--", path]) }
+      kept <- List.append(kept, path)
+    }
+    i <- i + 1
+  }
+  if List.size(kept) == 0 {
+    listed = out!(["stash", "list", "--format=%H"])
+    at = List.index_of(Text.lines(listed), stash)
+    if at >= 0 { code!(["stash", "drop", "-q", "stash@{#{at}}"]) }
+  }
+  joined Text = List.join(kept, ", ")
+  return joined
+}
+cardsAt! = (ref Text) : List[Text] -> {
+  shown = out!(["show", ref])
+  trimmed List[Text] = List.map(Text.lines(shown)) (l) -> { Text.trim(l) }
+  cards List[Text] = List.filter(trimmed) (l) -> { l != "" }
+  return cards
+}
+
+------------------------------------------------------------------------
+A list as origin has it (theirs), with this board's edit to it since
+it was committed (was → mine) made again over it: the cards it took out stay out, and each
+it put in goes after the card it followed there, else at the top.
+------------------------------------------------------------------------
+merged = (was List[Text], mine List[Text], theirs List[Text]) : List[Text] -> {
+  gone List[Text] = List.filter(was) (c) -> { not List.contains(mine, c) }
+  kept List[Text] = List.filter(theirs) (c) -> { not List.contains(gone, c) }
+  result *List[Text] = kept
+  i *Integer = 0
+  repeat while i < List.size(mine) {
+    c = List.at(mine, i) as Text
+    if not List.contains(was, c) and not List.contains(result, c) {
+      p = if (i > 0) List.index_of(result, List.at(mine, i - 1) as Text) else -1
+      result <- List.concat(List.concat(List.take(result, p + 1), [c]), List.from(result, p + 1))
+    }
+    i <- i + 1
+  }
+  return result
 }
 
 ------------------------------------------------------------------------
