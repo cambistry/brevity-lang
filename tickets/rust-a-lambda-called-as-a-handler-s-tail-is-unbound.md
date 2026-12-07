@@ -1,6 +1,6 @@
 ---
 created: 2026-12-06
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-a-lambda-called-as-a-handler-s-tail-is-unbound
+commit: https://github.com/cambistry/brevity-lang/commit/475586c10fb9158aa0789833d38046e7dad1f7f0
 ---
 # rust: a lambda called as a handler's tail is unbound
 
