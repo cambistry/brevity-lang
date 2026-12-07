@@ -2419,11 +2419,12 @@ function genRecursiveFnDef(name, funcNode, typeEnv) {
   G.ctx.recursiveFnNames.add(name);
   const params = funcNode.params || [];
   const bodyStmts = funcNode.body ? funcNode.body.filter(st => st.type !== 'ImplicitReturn' && st.type !== 'Return') : [];
-  const implRet = funcNode.body?.find(st => st.type === 'ImplicitReturn');
+  // Its value: the body's last expression, or the lambda's one expression.
+  const implRet = funcNode.body?.find(st => st.type === 'ImplicitReturn') ?? (funcNode.expr ? { expr: funcNode.expr } : null);
 
-  // Determine return type from last body statement or ImplicitReturn
-  let returnType;
-  if (bodyStmts.length > 0) {
+  // Its return type: declared in its header, or from its last body statement
+  let returnType = funcNode.declaredReturnEnc;
+  if (returnType === undefined && bodyStmts.length > 0) {
     const lastStmt = bodyStmts[bodyStmts.length - 1];
     if (lastStmt.type === 'TypedAssign') returnType = lastStmt.typeNameEnc;
   }

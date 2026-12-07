@@ -433,10 +433,14 @@ function handleTypedAssign_ObjectConstructor(s, typeEnv, I, lines) {
 
 // An inlined lambda's arg for a param of \`paramType\`: a cell's read, or a call of the actor's
 // own function (a send), is a Value, and a typed param takes its scalar.
-function paramArg(arg, argExpr, paramType) {
-  const ownCall = arg?.type === 'FunctionCallExpr' && arg.callee?.type === 'Identifier'
-    && (arg.outerFnCall || arg.inheritedCall || G.ctx.actorFnNames.has(arg.callee.name));
-  return (ownCall || /^self\.(refs|state)\.get\(/.test(argExpr)) && rustType(paramType) !== 'Value' ? convertFromValue(argExpr, paramType) : argExpr;
+function paramArg(arg, argExpr, paramType, typeEnv) {
+  // A name or a literal already of the param's Rust type is taken as it is.
+  const own = arg?.type === 'Identifier' ? typeEnv?.get(arg.name) : inferLiteralType(arg);
+  if (own !== undefined && rustType(own) === rustType(paramType) && !(arg?.type === 'Identifier' && /^self\.(refs|state)\.get\(/.test(argExpr))) return argExpr;
+  // Any other arg is made a Value, whatever its Rust form (a scalar, a cell's read, a field, a
+  // send's reply), and read as the param's type.
+  const value = `bv_val((${argExpr}).clone())`;
+  return rustType(paramType) === 'Value' ? value : convertFromValue(value, paramType);
 }
 
 // Branch 12: FunctionCallExpr (tracked fn inlining)
@@ -550,7 +554,7 @@ export function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines)
         let argExpr = arg ? genRustExpr(arg, typeEnv) : (param.defaultValue ? genRustDefaultExpr(param, typeEnv) : 'Value::Null');
         if (paramType) {
           if (paramType === 'Text' && arg?.type === 'StringLiteral') argExpr += '.to_string()';
-          argExpr = paramArg(arg, argExpr, paramType);
+          argExpr = paramArg(arg, argExpr, paramType, typeEnv);
           blockLines.push(`${I}    let ${param.name}: ${rustType(paramType)} = ${argExpr};`);
           typeEnv.set(param.name, paramType);
         } else {
@@ -1302,7 +1306,7 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
             let argExpr = arg ? genRustExpr(arg, typeEnv) : (param.defaultValue ? genRustDefaultExpr(param, typeEnv) : 'Value::Null');
             if (paramType) {
               if (paramType === 'Text' && arg?.type === 'StringLiteral') argExpr += '.to_string()';
-              argExpr = paramArg(arg, argExpr, paramType);
+              argExpr = paramArg(arg, argExpr, paramType, typeEnv);
               blockLines.push(`${I}    let ${param.name}: ${rustType(paramType)} = ${argExpr};`);
             } else {
               blockLines.push(`${I}    let ${param.name} = ${argExpr};`);
@@ -2831,7 +2835,7 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
             let argExpr = arg ? genRustExpr(arg, typeEnv) : (param.defaultValue ? genRustDefaultExpr(param, typeEnv) : 'Value::Null');
             if (paramType) {
               if (paramType === 'Text' && arg?.type === 'StringLiteral') argExpr += '.to_string()';
-              argExpr = paramArg(arg, argExpr, paramType);
+              argExpr = paramArg(arg, argExpr, paramType, typeEnv);
               blockLines.push(`${I}let ${param.name}: ${rustType(paramType)} = ${argExpr};`);
             } else {
               blockLines.push(`${I}let ${param.name} = ${argExpr};`);

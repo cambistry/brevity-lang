@@ -1381,7 +1381,8 @@ function analyzeFunctions(body, mutableVars, typeEnv) {
     return false;
   }
   for (const [name, info] of fnDefs) {
-    info.recursive = containsSelfCall(info.node.body, name);
+    // A lambda's value is its body, or its one expression (\`(k) : T -> … k(…)\`).
+    info.recursive = containsSelfCall(info.node.body ?? info.node.expr, name);
   }
 
   // Compute capture points for mutable free variables
