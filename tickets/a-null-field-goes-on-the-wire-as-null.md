@@ -43,15 +43,3 @@ test, on js, erlang and rust: an `Object` with a null named field (and a null po
 value) sent to another actor, where `Object.has(o, "k")` is true and the field reads null, and
 one with the field absent, where `Object.has` is false. Add it; if an open Object drops its nulls
 on any target, fix that too, and say in the commit whether it did.
-
-## Blocked
-
-Waits on `an-object-reply-s-named-values-read-as-positionals-on-erlang-and-rust` (Queued, next).
-Done on `t/a-null-field-goes-on-the-wire-as-null` (WIP commit): the rejection's tests, in
-`__tests__/core_types/object_has.test.js` ("an Object holding null, sent and received"): an Object
-reply goes out with its nulls in place on every target; coming in, a field holding null is there
-on js, and on erlang and rust every named field is lost, null or not (the blocking bug). Also
-fixed: a shorthand named arg (`:o`) read the bare name on js. An Object nested in an arg goes out
-in js's in-memory form: filed, `an-object-in-an-arg-goes-out-as-its-in-memory-form-on-js`.
-Next, once that lands: rebase, the full suite, ready again; the commit to say no target dropped
-an open Object's nulls (the named part was lost whole on erlang and rust).
