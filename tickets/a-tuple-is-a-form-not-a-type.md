@@ -31,3 +31,10 @@ decided, which this ticket folds in): `Tuple.put`, `Tuple.get`, `Tuple.has` go, 
 their place. Code that needs one uses a declared type, a `List[(Text, Text)]`, or Map when it
 comes. The note's "`Tuple.*` stays a namespace" is corrected to match. With no namespace left
 there is no open shape from a computed `put`: an unknown shape is only a rest param's.
+
+## Decision (2026-12-07, the user): a bind of a tuple literal
+
+The literal is a value wherever one stands, a bind's right side included: `a = (x: 1, y: 2)`
+binds the tuple, typed by its shape `(x: Integer, y: Integer)`, as `b = (...a, z: 3)` binds the
+changed one. Taking values out is a destructure: `x, y = (1, 2)`, `:x = a`. `x = ...v` keeps
+its one-value read; `(5)` is `5`. Tests' `a Tuple = …` become `a = …`.
