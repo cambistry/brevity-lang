@@ -4,7 +4,8 @@
 //   node kanban/land.mjs <slug> --message <file> [--test "<command>"] [--answers <slug>…]
 //
 // The ticket's work is on t/<slug>: in .worktrees/<slug>, or, from another station, on origin,
-// where kanban/review.mjs pushed it (a worktree is made from it). Each try:
+// where kanban/review.mjs pushed it (a worktree is made from it). The branch is taken as origin
+// has it, over a stale one here; one here with commits origin's hasn't stops the landing. Each try:
 //   1. main catches up with origin/main (fast-forward only; it stops over the user's
 //      uncommitted edits, which it never touches);
 //   2. the branch rebases onto main, locally; one that doesn't apply cleanly stops, for its
@@ -45,7 +46,22 @@ export async function land(slug, { message, test = 'npm run test', repo = git(pr
   const board = path.join(repo, '.kanban');
   const slot = take(slug, 'land', { board, log });
   if (!slot.ok) throw Object.assign(new Error(`${slot.by} is landing ${slot.ticket}: the landing slot is taken`), { taken: true });
+  // The branch as origin has it: a ticket in Review or Accepted is any station's, and the user or
+  // another station may have pushed to it. A landing this station resumes keeps its own, its
+  // conflicts settled here.
+  if (origin && !slot.resumed) takeOrigin(wt, branch);
   return landHeld();
+
+  // Origin's branch taken over a stale one here. Work here that origin hasn't (a commit no patch
+  // there matches) is never dropped, nor drops origin's: the landing stops for it.
+  function takeOrigin(wt, branch) {
+    const theirs = `refs/remotes/origin/${branch}`;
+    if (!tryGit(repo, 'fetch', '-q', 'origin', `+${branch}:${theirs}`)) return;
+    if (git(wt, 'rev-parse', 'HEAD') === git(repo, 'rev-parse', theirs)) return;
+    const mine = git(wt, 'cherry', theirs, 'HEAD', 'main').split('\n').filter(l => l.startsWith('+'));
+    if (mine.length) throw new Error(`${branch} here has commits origin's hasn't: push them (kanban/review.mjs) or drop them, and land it again`);
+    git(wt, 'reset', '-q', '--keep', theirs);
+  }
 
   async function landHeld() {
     for (let i = 0; i < TRIES; i++) {

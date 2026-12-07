@@ -100,6 +100,30 @@ describe('landing', () => {
     expect(fs.existsSync(path.join(repo, '.worktrees', 's'))).toBe(false);
   });
 
+  // A ticket in Review or Accepted is any station's: the user or another station may push to it.
+  it('a branch pushed to after this station\'s worktree was made lands as origin has it', async () => {
+    git(repo, 'push', '-q', 'origin', 't/s');
+    git(other, 'fetch', '-q', 'origin', 't/s:t/s');
+    git(other, 'checkout', '-q', 't/s');
+    commit(other, 'notes/n.md', 'decided\n', 'Decision: s');
+    git(other, 'push', '-q', 'origin', 't/s');
+    git(other, 'checkout', '-q', 'main');
+    await land('s', { message, test: `printf x >> '${ran}'`, repo, log: () => {} });
+    git(repo, 'fetch', '-q', 'origin');
+    expect(originFile('notes/n.md')).toBe('decided');
+    expect(originFile('src.txt')).toBe('b');
+  });
+
+  it('one with commits here origin\'s hasn\'t stops, dropping neither', async () => {
+    git(repo, 'push', '-q', 'origin', 't/s');
+    commit(path.join(repo, '.worktrees', 's'), 'more.txt', 'm\n', 'more: s');
+    const before = git(repo, 'rev-parse', 'main');
+    await expect(land('s', { message, test: `printf x >> '${ran}'`, repo, log: () => {} }))
+      .rejects.toThrow("t/s here has commits origin's hasn't: push them (kanban/review.mjs) or drop them, and land it again");
+    expect(git(repo, 'rev-parse', 'main')).toBe(before);
+    expect(git(path.join(repo, '.worktrees', 's'), 'log', '-1', '--format=%s')).toBe('more: s');
+  });
+
   it('a failing test lands nothing', async () => {
     const before = git(repo, 'rev-parse', 'main');
     await expect(land('s', { message, test: 'false', repo, log: () => {} })).rejects.toThrow('tests failed (false); nothing landed');
