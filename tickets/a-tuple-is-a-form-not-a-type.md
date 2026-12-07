@@ -56,3 +56,10 @@ non-name source bound whole first). With the type gone, each fallback needs a ho
 
 Every place `'Tuple'` is used as a type encoding (`typeNameEnc`, the runtimes' tags) is to go;
 search for it once that branch has landed.
+
+## Accepted (the user, 2026-12-07)
+
+Land after `spread-and-rest-build-a-changed-tuple`: both change `src/as_check.js`, `src/parser.js`
+and the js, erlang and rust runtimes. Rebase this branch onto `main` with spread in, resolve, and
+run the full suite before it lands; then check spread's `'Tuple'` fallbacks (above) fit `Tuple` as
+the compiler's own name, never written.
