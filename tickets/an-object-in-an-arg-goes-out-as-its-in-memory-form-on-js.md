@@ -1,6 +1,6 @@
 ---
 created: 2026-12-06
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/an-object-in-an-arg-goes-out-as-its-in-memory-form-on-js
+commit: https://github.com/cambistry/brevity-lang/commit/c141d8b9b80b4ba99f173a354851fdef168e1015
 ---
 # Fix: an Object in a call's arg goes out in js's in-memory form
 
