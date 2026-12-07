@@ -1,7 +1,7 @@
 ---
 created: 2026-12-04
 ---
-# Decide: should a subscribed function publish only a changed value?
+# Decide: should a subscribed function publish only a changed value? - I think this is done??
 
 From the reactive-reads design (`notes/reactive-reads-2026-12-04.md`, "When a dependency publishes"). There, every evaluation
 publishes, whether or not its value differs from the last. So an edit to a ticket's body
