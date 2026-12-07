@@ -1,6 +1,6 @@
 ---
 created: 2026-12-07
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-lone-type-pattern-param-takes-no-parens
+commit: https://github.com/cambistry/brevity-lang/commit/0881d998278c419805e81ea9861cfe9e0ff583e3
 ---
 # A lone type pattern param takes no parens
 
