@@ -1,5 +1,6 @@
 ---
 created: 2026-12-06
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-tuple-s-wire-tag-is-its-shape
 ---
 # A Tuple's wire tag is its shape, never its name
 
