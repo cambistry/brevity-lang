@@ -1,4 +1,3 @@
-an-object-built-in-a-reply-goes-out-unencoded
 rust-a-lambda-called-as-a-handler-s-tail-is-unbound
 rust-an-inlined-lambda-s-arg-from-a-private-call-mistypes
 design-clause-order-when-a-value-clause-folds-past-another
