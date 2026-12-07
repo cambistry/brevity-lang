@@ -1315,6 +1315,30 @@ bv_drain_notify_() ->
 %% packed {Pos, Named} pair.
 bv_object_wire({Pos, Named}) when is_list(Pos), is_map(Named) -> structure_splat({Pos, Named});
 bv_object_wire(V) -> V.
+%% An Object param from a message: its entries split by its tag there (At: its index, or its
+%% name), as an arg list is (bv_object_tagged).
+bv_object_param_({Pos, Named} = O, _, _) when is_list(Pos), is_map(Named) -> O;
+bv_object_param_(V, Message, At) when is_list(V), is_map(Message) ->
+    Tag = case maps:find(<<"ty">>, Message) of
+        {ok, [T | _]} -> bv_arg_tag_(T, At);
+        _ -> null
+    end,
+    bv_object_tagged(V, Tag);
+bv_object_param_(V, _, _) -> bv_object_pack(V).
+%% One arg's tag in an arg list's tags: a trailing map is the named ones'.
+bv_arg_tag_(T, K) when is_map(T), is_binary(K) -> maps:get(K, T, null);
+bv_arg_tag_(T, K) when is_list(T), T =/= [], is_binary(K) ->
+    case lists:last(T) of M when is_map(M) -> maps:get(K, M, null); _ -> null end;
+bv_arg_tag_(T, I) when is_list(T), is_integer(I), I < length(T) ->
+    case lists:nth(I + 1, T) of M when is_map(M), I + 1 =:= length(T) -> null; X -> X end;
+bv_arg_tag_(_, _) -> null.
+%% An Object's tags, its shape: each value's own, the named ones' last (its wire form's).
+bv_object_ty_({Pos, Named}) when is_list(Pos), is_map(Named) ->
+    [bv_ty_of(V_, []) || V_ <- Pos] ++ case map_size(Named) of
+        0 -> [];
+        _ -> [maps:map(fun(_, V_) -> bv_ty_of(V_, []) end, Named)]
+    end;
+bv_object_ty_(V) -> case bv_splat_ty_(V) of null -> []; T -> T end.
 
 structure_splat({Pos, Named}) ->
     HasPos = length(Pos) > 0,
@@ -2723,6 +2747,9 @@ type_member_of(Actual, [<<"%t">>, <<"List">>, [El]]) when is_list(Actual) ->
 type_member_of(_, [<<"%t">> | _]) -> false;
 type_member_of(Actual, Expected) when is_list(Expected) ->
     (not bv_tagged_form_(Expected)) andalso bv_entries_of_(Actual, Expected);
+%% An Object is tagged with its shape: its entries' tags, or its named ones' alone.
+type_member_of(Actual, <<"Object">>) when is_map(Actual) -> true;
+type_member_of(Actual, <<"Object">>) when is_list(Actual) -> not bv_tagged_form_(Actual);
 %% \`*\` expects an actor, any actor: one no \`new\` built (\`*\`), or one tagged with
 %% its maker's address (\`:C\`, \`./svc:C\`), which isn't a type's.
 type_member_of(Actual, <<"*">>) when is_binary(Actual) ->

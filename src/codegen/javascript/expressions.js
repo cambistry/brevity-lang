@@ -1592,10 +1592,14 @@ export function genDestructure(ctx, params, indent = '        ') {
   const hasDefaults = params.some(p => p.defaultValue);
   const hasIntParams = params.some(p => p.typeEnc === 'Integer' && !p.ref);
   const hasDecParams = params.some(p => p.typeEnc === 'Decimal' && !p.ref);
-  const wrapParam = (expr, p) => {
+  const hasObjParams = params.some(p => p.typeEnc === 'Object' && !p.ref);
+  // \`tag\`: the arg's tag on the message, where it has them (\`_types\`, a handler's).
+  const wrapParam = (expr, p, tag) => {
     if (p.ref) return expr;
     if (p.typeEnc === 'Integer') return `_bvAs(${expr}, "Integer", "Integer")`;
     if (p.typeEnc === 'Decimal') return `BvDecimal.from(${expr})`;
+    // An Object comes as its entries, split by its tag (its shape).
+    if (p.typeEnc === 'Object') return `BvObject.byTy(${expr}, typeof _types === 'undefined' || !_types ? undefined : _types.${tag})`;
     return expr;
   };
 
@@ -1603,17 +1607,17 @@ export function genDestructure(ctx, params, indent = '        ') {
   // Params with an expression default bind last, once the others are bound.
   const late = new Map();
   if (pos.length > 0) {
-    if (hasDefaults || hasIntParams || hasDecParams) {
+    if (hasDefaults || hasIntParams || hasDecParams || hasObjParams) {
       // Per-element access (required for type-aware wrapping or default fallback)
       for (let i = 0; i < pos.length; i++) {
         const p = pos[i];
         if (p.defaultValue && !isLiteralDefault(p.defaultValue)) {
-          late.set(p, [`_s.positional.length > ${i}`, wrapParam(`_s.positional[${i}]`, p)]);
+          late.set(p, [`_s.positional.length > ${i}`, wrapParam(`_s.positional[${i}]`, p, `positional[${i}]`)]);
         } else if (p.defaultValue) {
           const dv = genDefaultValue(p.defaultValue);
-          code += `\n${indent}const ${p.name} = _s.positional.length > ${i} ? ${wrapParam(`_s.positional[${i}]`, p)} : ${dv};`;
+          code += `\n${indent}const ${p.name} = _s.positional.length > ${i} ? ${wrapParam(`_s.positional[${i}]`, p, `positional[${i}]`)} : ${dv};`;
         } else {
-          code += `\n${indent}const ${p.name} = ${wrapParam(`_s.positional[${i}]`, p)};`;
+          code += `\n${indent}const ${p.name} = ${wrapParam(`_s.positional[${i}]`, p, `positional[${i}]`)};`;
         }
       }
     } else {
@@ -1623,17 +1627,17 @@ export function genDestructure(ctx, params, indent = '        ') {
   const listNamed = named.filter(p => isListType(p.typeEnc));
   const plainNamed = named.filter(p => !isListType(p.typeEnc));
   if (plainNamed.length > 0) {
-    if (hasDefaults || hasIntParams || hasDecParams) {
+    if (hasDefaults || hasIntParams || hasDecParams || hasObjParams) {
       // Per-field access (required for type-aware wrapping or default fallback)
       for (const p of plainNamed) {
         const key = p.key || p.name;
         if (p.defaultValue && !isLiteralDefault(p.defaultValue)) {
-          late.set(p, [`${JSON.stringify(key)} in _s.named`, wrapParam(`_s.named[${JSON.stringify(key)}]`, p)]);
+          late.set(p, [`${JSON.stringify(key)} in _s.named`, wrapParam(`_s.named[${JSON.stringify(key)}]`, p, `named[${JSON.stringify(key)}]`)]);
         } else if (p.defaultValue) {
           const dv = genDefaultValue(p.defaultValue);
-          code += `\n${indent}const ${p.name} = ${JSON.stringify(key)} in _s.named ? ${wrapParam(`_s.named[${JSON.stringify(key)}]`, p)} : ${dv};`;
+          code += `\n${indent}const ${p.name} = ${JSON.stringify(key)} in _s.named ? ${wrapParam(`_s.named[${JSON.stringify(key)}]`, p, `named[${JSON.stringify(key)}]`)} : ${dv};`;
         } else {
-          code += `\n${indent}const ${p.name} = ${wrapParam(`_s.named[${JSON.stringify(key)}]`, p)};`;
+          code += `\n${indent}const ${p.name} = ${wrapParam(`_s.named[${JSON.stringify(key)}]`, p, `named[${JSON.stringify(key)}]`)};`;
         }
       }
     } else {
@@ -1686,6 +1690,8 @@ export function argWireVal(ctx, a) {
   const base = a.expr ? genExpr(ctx, a.expr) : (ctx.stateVarNames?.has(a.name) ? `this.#${stateKey(a.name)}` : a.name);
   const t = argTypeOf(ctx, a);
   if (isListEnc(t) && wireTypes(listElementEnc(t), ctx.typeDecls).length > 0) return wireList(ctx, base, t);
+  // An Object as its entries (notes/object-model-2026-12-02.md).
+  if (t === 'Object') return wireValue(ctx, base, t);
   return wireTypes(t, ctx.typeDecls).length > 0 ? `_bv_to_wire(${base})` : base;
 }
 
@@ -1697,6 +1703,8 @@ function argTag(ctx, a) {
   const read = a.expr
     ? (a.expr.type === 'Identifier' ? genExpr(ctx, a.expr) : null)
     : (ctx.stateVarNames?.has(a.name) ? `this.#${stateKey(a.name)}` : a.name);
+  // An Object is tagged with its shape, its entries' tags, as a reply's is (BvObject.splatTy).
+  if (argTypeOf(ctx, a) === 'Object' && read) return `(BvObject.splatTy(BvObject.pack(${read})) ?? [])`;
   return jsSlotTag(ctx, argTypeOf(ctx, a), read);
 }
 

@@ -15,7 +15,7 @@ import { orderParamsForDefaults } from '../../param_defaults.js';
 import {
   G, rustOne, RUST_ONE_END, inferLiteralType, rustIdent, mintRustSsa, rustSsaResolve, rustType, convertFromValue, toJsonValue,
   forceJsonWrap, rsStore, stateKey, findRsAsClauseMatch, substituteCaptures,
-  buildTypeEnv, fnReturnsFunction, resolveVarExpr, classNeedsSpawnedInstances, rustTypeTag, rustTyOf, rustSlotTag, rustTypeWireWrap,
+  buildTypeEnv, fnReturnsFunction, resolveVarExpr, classNeedsSpawnedInstances, rustTypeTag, rustTyOf, rustSlotTag, rustArgTag, rustTypeWireWrap,
   instDispatchAt, analyzeFunctions, findMutableVars, isFieldRead, cellInsert } from './types.js';
 import { isDynamicTy } from '../ty_tags.js';
 import { intToValue, valueArray } from './int_repr.js';
@@ -1818,7 +1818,7 @@ function genRustRemoteDotCallAwait(expr, typeEnv, I, lines) {
         // A union or `Anything` arg is tagged from its value, read again only when it is a name.
         const argType = a => a.typeEnc ?? a.typeNameEnc ?? (a.expr ? (inferLiteralType(a.expr) ?? inferType(a.expr, typeEnv)) : typeEnv.get(a.name));
         // A granted address (src/entry_grants.js) is tagged with its ref type, \`*Text\`.
-        const argTag = a => a.expr?.grantOf ? JSON.stringify(`${a.expr.grantOf.sigil}${typeText(a.expr.grantOf.of, G.ctx.depAliases)}`) : rustSlotTag(argType(a), (a.expr ? a.expr.type === 'Identifier' : true)
+        const argTag = a => a.expr?.grantOf ? JSON.stringify(`${a.expr.grantOf.sigil}${typeText(a.expr.grantOf.of, G.ctx.depAliases)}`) : rustArgTag(argType(a), (a.expr ? a.expr.type === 'Identifier' : true)
           ? `bv_val(${rustSsaResolve(a.expr?.name ?? a.name)}.clone())` : null);
         let tyJson;
         if (positional.length > 0 && named.length > 0) {

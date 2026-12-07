@@ -42,6 +42,8 @@ const TAG_MATCHES_FN = `fn tag_matches(tag: &Value, expected: &str) -> bool {
     if expected.starts_with('[') {
         return serde_json::from_str::<Value>(expected).map(|e| tag_fits(tag, &e)).unwrap_or(false);
     }
+    // An Object is tagged with its shape: its entries' tags, or its named ones' alone.
+    if expected == "Object" && (tag.is_object() || (tag.is_array() && !bv_is_tagged(tag))) { return true; }
     tag.as_str().map(|a| type_member_of(a, expected)).unwrap_or(false)
 }
 
@@ -51,7 +53,7 @@ fn bv_is_tagged(t: &Value) -> bool { t.get(0).and_then(|h| h.as_str()).map(|h| h
 // parameters (a List also by its elements' tags); a shape, by its entries.
 fn tag_fits(tag: &Value, expected: &Value) -> bool {
     match expected {
-        Value::String(e) => e == "Anything" || tag.as_str().map(|a| type_member_of(a, e)).unwrap_or(false),
+        Value::String(e) => tag_matches(tag, e),
         Value::Array(es) => match es.get(0).and_then(|h| h.as_str()) {
             Some("%or") => es[1..].iter().any(|m| tag_fits(tag, m)),
             Some("%t") => match tag.as_array() {
@@ -734,6 +736,28 @@ fn bv_values_ty(re: &Value, named: bool) -> Option<Value> {
     if !o.named.is_empty() { tags.push(Value::Object(o.named.iter().map(|(k, v)| (k.to_string(), bv_ty_of(v, &[]))).collect())); }
     Some(Value::Array(tags))
 }
+// One arg's tag in an arg list's tags (\`at\`: its index, or its name): a trailing map is the
+// named ones'.
+#[allow(dead_code)]
+fn bv_arg_tag(ty: Option<&Value>, at: &Value) -> Option<Value> {
+    let t = ty?;
+    if let Some(k) = at.as_str() {
+        return match t {
+            Value::Object(m) => m.get(k).cloned(),
+            Value::Array(a) => a.last().and_then(|l| l.get(k)).cloned(),
+            _ => None,
+        };
+    }
+    let a = t.as_array()?;
+    let i = at.as_u64()? as usize;
+    a.get(i).filter(|x| !(x.is_object() && i + 1 == a.len())).cloned()
+}
+// An Object's tags, its shape, from its wire form: each value's own, the named ones' last.
+#[allow(dead_code)]
+fn bv_object_ty(v: &Value) -> Value {
+    let named = v.as_array().and_then(|a| a.last()).is_some_and(|l| l.is_object() && l.get("__type").is_none());
+    bv_values_ty(v, named).unwrap_or_else(|| json!([]))
+}
 #[allow(dead_code)]
 fn bv_ty_of(v: &Value, m: &[(&str, &str)]) -> Value {
     let k = bv_as_kind(v);
@@ -865,6 +889,11 @@ export function rustTyOf(t, valueExpr) {
 
 // A slot's tag for a `json!`: the declared type's when it is one, else the value's
 // at runtime (`valueExpr`, or no tag when there is nothing safe to read).
+// A call arg's tag: an Object's is its shape (bv_object_ty), read from its value.
+export function rustArgTag(t, valueExpr) {
+  return t === 'Object' && valueExpr ? `bv_object_ty(&${valueExpr})` : rustSlotTag(t, valueExpr);
+}
+
 export function rustSlotTag(t, valueExpr) {
   if (!isDynamicTy(t)) { const tag = rustTypeTag(t); return tag ? JSON.stringify(tag) : 'null'; }
   return valueExpr ? rustTyOf(t, valueExpr) : 'null';

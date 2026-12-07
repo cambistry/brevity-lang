@@ -929,6 +929,8 @@ function _matchTypes(types, named, positional, requiredPos) {
       return expected[1] === 'List' && Array.isArray(actual) && !tagged(actual) && actual.every(a => memberOf(a, expected[2][0]));
     }
     if (Array.isArray(expected) && !tagged(expected)) return entriesOf(actual, expected);
+    // An Object is tagged with its shape: its entries' tags, or its named ones' alone.
+    if (expected === 'Object' && actual && typeof actual === 'object' && !tagged(actual)) return true;
     // A function is tagged with its signature (\`['%f', sig]\`): the same one, or any for \`Function\`.
     if (Array.isArray(actual) && actual[0] === '%f') return expected === 'Function' || JSON.stringify(actual) === JSON.stringify(expected);
     const key = _bv_type_name(actual);

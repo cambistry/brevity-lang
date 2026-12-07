@@ -625,3 +625,4 @@ an-object-cell-or-param-destructures-on-erlang-and-rust
 a-destructure-at-file-level-binds-cells
 blocked-is-a-toggle-rather-than-a-status-column
 test-destructuring-a-type-value-by-spread-positional-named-and-mixed
+an-object-in-an-arg-goes-out-as-its-in-memory-form-on-js

@@ -61,11 +61,16 @@ function erlArgHelpers(ctx, typeEnv, sCtx) {
     // (#<@N>) so the callee can invoke it back through CAM.
     if (a.expr?.type === 'Function') return erlGenLambdaArgLabel(ctx, a.expr, typeEnv, sCtx, { wire: true });
     const raw = a.expr ? genExpr(ctx, a.expr, typeEnv, sCtx) : erlVarName(a.name);
+    // An Object as its entries (notes/object-model-2026-12-02.md).
+    if (argType(a) === 'Object') return `bv_object_wire(${raw})`;
     return erlTypeWireWrap(ctx, raw, argType(a)) || raw;
   };
   // A union or `Anything` arg is tagged from its value, read again only when it is a name.
   // A granted address (src/entry_grants.js) is tagged with its ref type, \`*Text\`.
-  const argTag = a => a.expr?.grantOf ? erlString(`${a.expr.grantOf.sigil}${typeText(a.expr.grantOf.of, ctx.depAliases)}`) : erlSlotTag(ctx, argType(a), (a.expr ? a.expr.type === 'Identifier' : true)
+  const argTag = a => (argType(a) === 'Object' && (!a.expr || a.expr.type === 'Identifier'))
+    // An Object is tagged with its shape (bv_object_ty_).
+    ? `bv_object_ty_(${a.expr ? genExpr(ctx, a.expr, typeEnv, sCtx) : erlVarName(a.name)})`
+    : a.expr?.grantOf ? erlString(`${a.expr.grantOf.sigil}${typeText(a.expr.grantOf.of, ctx.depAliases)}`) : erlSlotTag(ctx, argType(a), (a.expr ? a.expr.type === 'Identifier' : true)
     ? (a.expr ? genExpr(ctx, a.expr, typeEnv, sCtx) : erlVarName(a.name)) : null);
   return { argVal, argTag };
 }

@@ -1440,7 +1440,9 @@ function genParamDestructure(params, indent, { ctx = null, afterBind = null, mes
   // names one we published: its process.
   // So may a param with no type.
   const builtByClass = (p) => !hasType(p) || (ctx?.program?.actors || []).some(a => a.name === classNameOf(p.typeEnc) && !a.singletonOf && !a.membersOf);
-  const wrapParam = (expr, p) => p.typeEnc === 'Decimal' ? `bv_dec_from_number(${expr})`
+  // An Object comes as its entries, split by its tag on the message (\`at\`: where its tag is).
+  const wrapParam = (expr, p, at) => p.typeEnc === 'Decimal' ? `bv_dec_from_number(${expr})`
+    : p.typeEnc === 'Object' && !p.ref ? `bv_object_param_(${expr}, ${message ?? 'null'}, ${at})`
     : builtByClass(p) ? `bv_held_pid_(${expr})` : expr;
   const typeEnv = new Map(params.map(p => [p.name, p.typeEnc]));
   // An expression default runs only when the arg is missing.
@@ -1463,14 +1465,14 @@ function genParamDestructure(params, indent, { ctx = null, afterBind = null, mes
       if (p.defaultValue) {
         const dv = isExprDefault(p) ? exprDefault(p) : genErlDefaultValue(p.defaultValue);
         const raw = `case length(S_pos) > ${posIdx} of true -> lists:nth(${posIdx + 1}, S_pos); false -> ${dv} end`;
-        lines.push(`${I}${erlVarName(p.name)} = ${wrapParam(raw, p)},`);
+        lines.push(`${I}${erlVarName(p.name)} = ${wrapParam(raw, p, posIdx)},`);
       } else {
         const raw = `lists:nth(${posIdx + 1}, S_pos)`;
-        lines.push(`${I}${erlVarName(p.name)} = ${wrapParam(raw, p)},`);
+        lines.push(`${I}${erlVarName(p.name)} = ${wrapParam(raw, p, posIdx)},`);
       }
     } else {
       const key = p.key || p.name;
-      lines.push(`${I}${erlVarName(p.name)} = ${wrapParam(fromMap(hasPositional ? 'S_named' : 'Payload', key, p), p)},`);
+      lines.push(`${I}${erlVarName(p.name)} = ${wrapParam(fromMap(hasPositional ? 'S_named' : 'Payload', key, p), p, erlString(key))},`);
     }
     if (afterBind) lines.push(...afterBind(p));
   }

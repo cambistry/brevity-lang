@@ -16,7 +16,7 @@ import {
   G, rustOne, rustOneOrNull, RUST_ONE_END, markPrecomputed, inferLiteralType, rustIdent, mintRustSsa, rustSsaResolve, rustType, convertFromValue, toJsonValue,
   resolveVarExpr, forceJsonWrap, convertBranchExpr, isBoolExpr,
   buildTypeEnv, findMutableVars, analyzeFunctions, rsStore, stateKey,
-  classNeedsSpawnedInstances, rustTypeWireWrap, outerRead, rustSlotTag,
+  classNeedsSpawnedInstances, rustTypeWireWrap, outerRead, rustSlotTag, rustArgTag,
   instDispatchAt, rustTypeTag, isFieldRead, cellInsert } from './types.js';
 import { isDynamicTy } from '../ty_tags.js';
 import { intLiteral, intFromValue, intToValue, intFromI64, intArithOp, intPow, intToUsize, valueArray } from './int_repr.js';
@@ -1210,7 +1210,7 @@ ${subRegLines.join('\n')}
     };
     // A union or `Anything` arg is tagged from its value, read again only when it is a name.
     // A granted address (src/entry_grants.js) is tagged with its ref type, \`*Text\`.
-    const argTag = a => a.expr?.grantOf ? JSON.stringify(`${a.expr.grantOf.sigil}${typeText(a.expr.grantOf.of, G.ctx.depAliases)}`) : rustSlotTag(argType(a), (a.expr ? a.expr.type === 'Identifier' : true)
+    const argTag = a => a.expr?.grantOf ? JSON.stringify(`${a.expr.grantOf.sigil}${typeText(a.expr.grantOf.of, G.ctx.depAliases)}`) : rustArgTag(argType(a), (a.expr ? a.expr.type === 'Identifier' : true)
       ? `bv_val((${genArgValRaw(a)}).clone())` : null);
     let opExpr, tyExpr;
     if (positional.length > 0 && named.length > 0) {
@@ -2349,6 +2349,11 @@ function genRustDestructureParams(params, message = null) {
 
   const posAt = positionalIndexes(params);
   const typeEnv = new Map(params.map(p => [p.name, envTypeOf(p)]));
+  // An Object comes as its entries, split by its tag on the message (\`at\`: its index, or its
+  // name), and is held as one, as a local Object is.
+  const bind = (p, accessor, at) => (envTypeOf(p) === 'Object' && !p.ref
+    ? `BvObject::tagged(&${convertFromValue(accessor, 'Anything')}, bv_arg_tag(${message ? `${message}.get("ty").and_then(|t| t.get(0))` : 'None'}, &json!(${at})))`
+    : convertFromValue(accessor, envTypeOf(p)));
   for (const p of orderParamsForDefaults(params)) {
     if (p.rest) {
       // The args whole, split by their tags; with none, a rest takes named ones too.
@@ -2362,17 +2367,17 @@ function genRustDestructureParams(params, message = null) {
       lines.push(`                let ${p.name} = ${message ? `bv_arg_object(${message}, ${posAt.get(p)}, &${accessor})` : `BvObject::pack(&${accessor})`};`);
     } else if (p.positional) {
       const accessor = genRustDefaulted(p, `_s.positional.get(${posAt.get(p)}).cloned()`, typeEnv);
-      lines.push(`                let ${p.name} = ${convertFromValue(accessor, envTypeOf(p))};`);
+      lines.push(`                let ${p.name} = ${bind(p, accessor, posAt.get(p))};`);
     } else if (hasPositional) {
       // Named param in a mixed public function — use _s.named
       const key = p.key || p.name;
       const accessor = genRustDefaulted(p, `_s.named.get("${key}").cloned()`, typeEnv);
-      lines.push(`                let ${p.name} = ${convertFromValue(accessor, envTypeOf(p))};`);
+      lines.push(`                let ${p.name} = ${bind(p, accessor, JSON.stringify(key))};`);
     } else {
       // Pure named public function — use payload directly (existing behavior)
       const key = p.key || p.name;
       const accessor = genRustDefaulted(p, `payload.get("${key}").cloned()`, typeEnv);
-      lines.push(`                let ${p.name} = ${convertFromValue(accessor, envTypeOf(p))};`);
+      lines.push(`                let ${p.name} = ${bind(p, accessor, JSON.stringify(key))};`);
     }
   }
   return lines.join('\n');
