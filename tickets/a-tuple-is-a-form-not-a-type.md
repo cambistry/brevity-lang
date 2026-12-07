@@ -22,3 +22,9 @@ Build `notes/tuple-is-a-form-2026-12-07.md` (the user, 2026-12-07). Follows
   errors, `LANGUAGE_OVERVIEW.md`, `LANGUAGE_FEATURES.md`.
 - `a-tuple-s-wire-tag-is-its-shape` (Review) names a tuple cell's read as a place the name goes out;
   that case is gone.
+
+## Blocked
+
+Waits on `parens-build-a-tuple-in-an-argument-and-an-annotated-bind` (in Review) landing: it builds
+on that ticket's parens tuples, shape types and `src/shape_holds.js`. Nothing done yet. Once it
+lands: a worktree from `main`, and the work above.
