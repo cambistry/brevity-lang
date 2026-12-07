@@ -17,3 +17,7 @@ created: 2026-12-07
   a comma or a \`name:\` are a tuple: \`f((k, b: "x"))\`, \`return r: (k, b: "x")\`,
   \`if (c) (k, b: "x") else null\`, \`[(1, 2), (3, 4)]\`. \`(x)\` stays \`x\`. A shape type joins
   unions: \`(Integer, b: Text) | null\`. \`Tuple(…)\` goes.
+
+## Folded into `a-tuple-is-a-form-not-a-type` (2026-12-07, the user)
+
+Its work is that ticket's; this one closes when it lands.

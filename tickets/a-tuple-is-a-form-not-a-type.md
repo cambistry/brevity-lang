@@ -13,7 +13,7 @@ Build `notes/tuple-is-a-form-2026-12-07.md` (the user, 2026-12-07). Follows
   y: Integer)`) is a compile error. A named type (`type Pos(x: Integer, y: Integer)`, `pos *Pos`)
   is the way. No open-shape type: an unknown shape is only a rest param's, or a local's bound
   from it or from a computed `Tuple.put`.
-- `Tuple.put`/`get`/`has`/`keys`/`entries`/`from` stay, as a namespace (as `Math` is).
+- ~~`Tuple.*` stays a namespace~~: see the decision below.
 - The open representation (`notes/object-model-2026-12-02.md`) is left at the edges: rest params,
   computed `put` on a local, the wire. Remove what held it in cells and typed slots.
 - Tests holding a tuple cell today: `__tests__/cam_test/get.test.js:100` (`o *Object`) and
@@ -23,8 +23,11 @@ Build `notes/tuple-is-a-form-2026-12-07.md` (the user, 2026-12-07). Follows
 - `a-tuple-s-wire-tag-is-its-shape` (Review) names a tuple cell's read as a place the name goes out;
   that case is gone.
 
-## Blocked
 
-Waits on `parens-build-a-tuple-in-an-argument-and-an-annotated-bind` (in Review) landing: it builds
-on that ticket's parens tuples, shape types and `src/shape_holds.js`. Nothing done yet. Once it
-lands: a worktree from `main`, and the work above.
+## Decision (2026-12-07, the user)
+
+**No computed key on a tuple** (as `there-should-be-no-tuple-type-in-brevity-it-is-a-language`
+decided, which this ticket folds in): `Tuple.put`, `Tuple.get`, `Tuple.has` go, with nothing in
+their place. Code that needs one uses a declared type, a `List[(Text, Text)]`, or Map when it
+comes. The note's "`Tuple.*` stays a namespace" is corrected to match. With no namespace left
+there is no open shape from a computed `put`: an unknown shape is only a rest param's.
