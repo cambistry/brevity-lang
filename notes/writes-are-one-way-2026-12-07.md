@@ -1,9 +1,8 @@
 # A write is one-way; `<--` waits — 2026-12-07
 
-Supersedes, in `what-a-bind-evaluates-to-2026-12-06.md`, the example line `(c <- n)...` and the
-bullet "A writer too" (a writer's reply is its last expression): the rule in
-`return-types-in-the-header-2026-11-25.md` stands, so a `!` function with no declared type
-returns `self`. In `granted-entries-2026-12-01.md`, it supersedes "`x <- v` sends `$set` and waits for its ack" and
+Supersedes, in `what-a-bind-evaluates-to-2026-12-06.md`, the example line `(c <- n)...`. Its
+"Not a writer" bullet and the rule in `return-types-in-the-header-2026-11-25.md` stand: a `!`
+function with no declared type returns `self`. In `granted-entries-2026-12-01.md`, it supersedes "`x <- v` sends `$set` and waits for its ack" and
 "A write waits for its ack at an entry". It settles the spelling `design-a-fire-and-forget-write-to-an-entry`
 asked for. From tickets `questioning-c-n` and `design-a-fire-and-forget-write-to-an-entry`
 (the user, 2026-12-07).
@@ -35,7 +34,10 @@ asked for. From tickets `questioning-c-n` and `design-a-fire-and-forget-write-to
   change when a cell moves to another actor.
 - **`...` belongs to call syntax.** It follows a call (`f(x)...`, `sub(subject, fn)...`) or a
   name (`fire...`, `sub... subject`), and doesn't reach into a parenthesised expression. `c <- n...`
-  is the write of a silent call's value, which has none: an ordinary error.
+  is the write of a silent call's value, which has none: an ordinary error. `(c <- n)...` is an
+  error too: the parens put the write in value position, so it is sent and its ack awaited,
+  and `...` after a value has no call to silence. So for any grouping (`(f(x))...`); the only
+  parens `...` follows are a call's own.
 
 | | Waits | Doesn't wait |
 |---|---|---|

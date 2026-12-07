@@ -54,10 +54,11 @@ stands as an expression, and a body's value is its last expression, always, a wr
 
 ```brevity
 (m = n + 1)                     \ 5
-a, :k = Object(n, k: n + 1)     \ (4, k: 5): the names bound, positional and named
+a, :k = (n, k: n + 1)           \ (4, k: 5): the names bound, positional and named
 r = ...l                        \ whatever r is
-c <- n                          \ the address of c
-(c <- n)...                     \ silent: no value, so it can't be bound or replied
+c <- n                          \ one-way: sent, not waited for
+_ = c <- n                      \ the address of c, once the write is acked
+c <-- n                         \ the same wait, spelled as the arrow
 ```
 
 - **A body ending on a bind replies it:** a handler, a function, a lambda, an `if` branch whose
