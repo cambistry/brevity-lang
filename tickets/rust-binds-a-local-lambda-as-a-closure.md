@@ -1,6 +1,6 @@
 ---
 created: 2026-12-06
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-binds-a-local-lambda-as-a-closure
+commit: https://github.com/cambistry/brevity-lang/commit/43ffaf9b527ac314f3ade4debd218b968b7de516
 ---
 # rust: a local lambda is bound as a closure, not only inlined
 
