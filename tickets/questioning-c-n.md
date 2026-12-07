@@ -9,3 +9,5 @@ and THEN discarded as irrelevant. I'd like to be talking into it, but looks a li
 Maybe there is a sense in which the silence "percolates"?
 
 `c <- n...` seems right out to me, appearing to associate to n.
+
+But I suppose ... must have fairly low precedence, since nothing can come after it! Maybe this is actually correct?
