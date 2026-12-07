@@ -2,3 +2,4 @@ c-n-is-a-value-expression-waits
 parallel-assignment-declares-public-cells
 a-new-ticket-should-insert-above-the-currently-selected
 consolidate-test-fixtures-to-one-or-two-per-file
+a-bind-of-a-value-nothing-types-is-a-compile-error
