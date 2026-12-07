@@ -552,6 +552,9 @@ ${sourceArms}
     // per-instance dispatch swaps for the instance's own map.
     structFields.push('    sub_slots: std::collections::HashMap<String, Value>');
     newArgs.push('sub_slots: std::collections::HashMap::new()');
+    // Subscription id → the dependency it's to, whose own types its publishes carry.
+    structFields.push('    sub_at: std::collections::HashMap<String, String>');
+    newArgs.push('sub_at: std::collections::HashMap::new()');
     // Nesting depth of per-instance dispatch, and subscription notifications
     // deferred until it returns to the host (see dispatch_sub).
     structFields.push('    inst_depth: u32');
@@ -1067,6 +1070,16 @@ ${bodyLines}
             if let Some(slot_val) = self.sub_slots.get(&format!("{}", msg_id)).cloned() {
                 let slot = slot_val.as_i64().unwrap_or(-1);
                 let re_val = message.get("re").cloned().unwrap_or(Value::Null);
+                // A publish from a dependency: its values unwired by its tags, its own types read as
+                // the dependency's; its Text came in plain where its tag was known (bv_text_in_msg).
+                let re_val = match self.sub_at.get(&msg_id).cloned() {
+                    Some(at) => {
+                        let ty = message.get("ty").cloned().unwrap_or(Value::Null);
+                        let re = bv_text_map(&re_val, &bv_tags_at(&ty, &at, true), &bv_text_unesc);
+                        bv_unwire_reply(&re, &bv_tags_at(&ty, &at, false))
+                    }
+                    None => re_val,
+                };
                 self.dispatch_sub(slot, &re_val);
                 return;
             }` : '';
@@ -3057,6 +3070,21 @@ fn bv_unwire_slot(tag: &Value, v: &Value) -> Value {
         None => v.clone(),
     }
 }
+// A tag's own types (\`:T\`) read as those of the actor at \`at\` (\`at:T\`). \`own_only\`: every other
+// tag passed over (\`%pass\`), for Text not unescaped as it came in.
+#[allow(dead_code)]
+fn bv_tags_at(t: &Value, at: &str, own_only: bool) -> Value {
+    match t {
+        Value::String(s) if s.starts_with(':') && s.len() > 1 => Value::String(format!("{}{}", at, s)),
+        Value::String(_) if own_only => json!("%pass"),
+        Value::Array(a) if a.len() == 3 && a[0] == "%t" && a[1] == "List" => json!(["%t", "List", [bv_tags_at(&a[2].get(0).cloned().unwrap_or(Value::Null), at, own_only)]]),
+        Value::Array(a) if a.len() == 2 && a[0] == "%opt" => json!(["%opt", bv_tags_at(&a[1], at, own_only)]),
+        Value::Array(a) => Value::Array(a.iter().map(|x| bv_tags_at(x, at, own_only)).collect()),
+        Value::Object(m) => Value::Object(m.iter().map(|(k, x)| (k.clone(), bv_tags_at(x, at, own_only))).collect()),
+        x => x.clone(),
+    }
+}
+
 fn bv_unwire_reply(re: &Value, ty: &Value) -> Value {
     match (re, ty) {
         (Value::Array(vs), Value::Array(ts)) => Value::Array(vs.iter().enumerate()

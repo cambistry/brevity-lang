@@ -2655,6 +2655,8 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
           lines.push(`${I}    self.send_seq.set(seq + 1);`);
           lines.push(`${I}    let sub_id = seq.to_string();`);
           lines.push(`${I}    self.sub_slots.insert(format!("{}", sub_id), json!(${slot}));`);
+          // Its publishes' own types (\`:T\`) are the dependency's: unwired by them (bv_tags_at).
+          lines.push(`${I}    self.sub_at.insert(format!("{}", sub_id), ${JSON.stringify(G.ctx.depSource(objectName))}.to_string());`);
           lines.push(`${I}    let mut sub_msg = Map::new();`);
           lines.push(`${I}    sub_msg.insert("id".to_string(), json!(sub_id));`);
           lines.push(`${I}    sub_msg.insert("op".to_string(), ${wireOpExpr});${rustFrom('sub_msg')}`);

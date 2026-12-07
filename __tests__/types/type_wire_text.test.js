@@ -1,4 +1,4 @@
-import { expectBehavior } from '../helpers.js';
+import { expectBehavior, createActor, expectActorBehavior } from '../helpers.js';
 
 // On the wire a Text's `\` is `\\` and its `#<` is `\#<` (notes/opre-text-and-addresses-2026-11-27.md),
 // in a typed value's fields as in a Text alone: escaped going out, plain once in.
@@ -59,3 +59,45 @@ describe('Text passed to an own function', () => {
     );
   });
 });
+
+// A subscription's publishes are replies too: a typed value's Text fields come in plain, its type
+// read as the dependency's (`:Note` from ./svc is `./svc:Note`), alone or in a List.
+describe('a typed value published to a subscription', () => {
+  const remotes = [{ path: './svc', service: {
+    public: { note: [{ re: [':Note'], writes: false }], notes: [{ re: [['%t', 'List', [':Note']]], writes: false }] },
+    types: { ':Note': ['Text'] },
+  } }];
+  const script = `
+    use Svc = "./svc"
+    last *Svc::Note = Svc::Note("")
+    @one. = { sub Svc.note, (n Svc::Note) -> { last <- n } }
+    @many. = { sub Svc.notes, (ns List[Svc::Note]) -> { last <- List.first(ns) as Svc::Note } }
+    @size = () -> {
+      (t) = ...last
+      return Text.size(t)
+    }
+  `;
+
+  it('comes in with its Text plain', async () => {
+    const actor = await createActor(script, { compileOptions: { remotes } });
+    await expectActorBehavior(actor,
+      { input: { id: 'w', op: 'one.', from: 'c' } },
+      { output: expect.objectContaining({ id: '1', op: '$sub', to: './svc:note' }) },
+      { input: { id: '1', re: [['a\\\\b']], ty: [':Note'], from: './svc:note' } },
+      { input: { id: 's', op: 'size', from: 'c' } },
+      { output: { id: 's', re: [3], ty: ['Integer'], to: 'c' } },
+    );
+  });
+
+  it('and in a List', async () => {
+    const actor = await createActor(script, { compileOptions: { remotes } });
+    await expectActorBehavior(actor,
+      { input: { id: 'w', op: 'many.', from: 'c' } },
+      { output: expect.objectContaining({ id: '1', op: '$sub', to: './svc:notes' }) },
+      { input: { id: '1', re: [[['a\\\\\\\\b']]], ty: [['%t', 'List', [':Note']]], from: './svc:notes' } },
+      { input: { id: 's', op: 'size', from: 'c' } },
+      { output: { id: 's', re: [4], ty: ['Integer'], to: 'c' } },
+    );
+  });
+});
+

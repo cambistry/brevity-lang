@@ -2217,7 +2217,7 @@ handle_result(_, _Id, _From, _OpName) ->
   // reply value and LEAVE the entry in the dict (unlike new-replies which are
   // one-shot).
   const subscribeReplyCheck = `case get({pending_subscribe, Re_msg_id_}) of
-                                Sub_fun_ when is_function(Sub_fun_) -> Sub_fun_(maps:get(<<"re">>, Message, null));
+                                Sub_fun_ when is_function(Sub_fun_) -> Sub_fun_(bv_sub_unwire_(Message, get({pending_subscribe_at, Re_msg_id_})));
                                 _ -> ok
                             end`;
   let newReplyHandler = `{ok, _} ->\n                            Re_msg_id_ = maps:get(<<"id">>, Message, <<>>),\n                            ${subscribeReplyCheck}`;

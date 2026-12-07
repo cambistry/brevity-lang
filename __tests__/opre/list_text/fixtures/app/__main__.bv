@@ -1,0 +1,8 @@
+use Sizer = "./sizer"
+
+@pass! = (a Text, b Text) -> {
+  ts List[Text] = List.append(List.append([], a), b)
+  Sizer.take(ts: ts)...
+  r List[Integer] = Sizer.last()
+  return r
+}

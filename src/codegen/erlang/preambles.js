@@ -2985,6 +2985,27 @@ bv_republish_({Target_, SId_, SFrom_} = Sub_, Disp) ->
             end
     end.
 %% A live string's hole, evaluated by \`Disp\`: its value now (src/extract_passes.js).
+%% A publish to a subscription to a dependency's member (\`At\`, the dependency's address): its
+%% values unwired by its tags, its own types (\`:T\`) read as the dependency's (\`At:T\`), as a
+%% reply's are. Any other's values as they came.
+bv_sub_unwire_(Message, At) when is_binary(At) ->
+    Raw_ = maps:get(<<"ty">>, Message, null),
+    %% Text came in plain where its tag was known (bv_text_in_msg_): a value of the dependency's
+    %% own types only now.
+    Re_ = bv_text_map_(maps:get(<<"re">>, Message, null), bv_own_tags_(Raw_, At), fun bv_text_unesc_/1),
+    (bv_mod_()):bv_unwire_reply(Re_, bv_tags_at_(Raw_, At));
+bv_sub_unwire_(Message, _) -> maps:get(<<"re">>, Message, null).
+%% Tags with only the dependency's own types kept (read as \`At:T\`), every other passed over.
+bv_own_tags_(<<":", _/binary>> = T, At) when byte_size(T) > 1 -> <<At/binary, T/binary>>;
+bv_own_tags_([<<"%t">>, <<"List">>, [El]], At) -> [<<"%t">>, <<"List">>, [bv_own_tags_(El, At)]];
+bv_own_tags_([<<"%opt">>, X], At) -> [<<"%opt">>, bv_own_tags_(X, At)];
+bv_own_tags_(L, At) when is_list(L) -> [bv_own_tags_(X, At) || X <- L];
+bv_own_tags_(M, At) when is_map(M) -> maps:map(fun(_, X) -> bv_own_tags_(X, At) end, M);
+bv_own_tags_(_, _) -> <<"%pass">>.
+bv_tags_at_(<<":", _/binary>> = T, At) when byte_size(T) > 1 -> <<At/binary, T/binary>>;
+bv_tags_at_(L, At) when is_list(L) -> [bv_tags_at_(X, At) || X <- L];
+bv_tags_at_(M, At) when is_map(M) -> maps:map(fun(_, X) -> bv_tags_at_(X, At) end, M);
+bv_tags_at_(T, _) -> T.
 bv_hole_value_(Disp, Op) ->
     case Disp(Op, #{<<"op">> => Op}, null, <<>>, <<"__parent">>) of
         {ok, Re_, Ty_} -> case (bv_mod_()):bv_unwire_reply(Re_, Ty_) of [V_ | _] -> V_; V_ -> V_ end;

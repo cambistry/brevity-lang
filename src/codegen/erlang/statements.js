@@ -226,6 +226,8 @@ function genSubscribeCallStmt(ctx, expr, _typeEnv, _sCtx, I, outLines) {
     // Remote wire: bare verb in op, the dependency's source and the selector as `to`.
     const tyField = tyExpr ? `, <<"ty">> => ${tyExpr}` : '';
     const toBin = erlString(joinAddress([ctx.depSource(objectName), toSelector]));
+    // Its publishes' own types (\`:T\`) are the dependency's: unwired by them (bv_sub_unwire_).
+    outLines.push(`${I}put({pending_subscribe_at, ${V('Sub_id_')}}, ${erlString(ctx.depSource(objectName))}),`);
     outLines.push(`${I}${V('Sub_msg_')} = #{<<"id">> => ${V('Sub_id_')}, <<"op">> => ${wireOpExpr}, <<"to">> => ${toBin}${tyField}${erlFrom(ctx)}},`);
     outLines.push(`${I}io:put_chars([json_encode(bv_reply_from_(${V('Sub_msg_')})), $\\n]),`);
   } else if (target.heldRemote) {
