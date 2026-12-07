@@ -30,3 +30,19 @@ Build `notes/writes-are-one-way-2026-12-07.md` (from `questioning-c-n`):
    that is c's value, so the reply reads it (a `$get` after the ack). Under `: &Integer` (not
    written anywhere yet) it would be the cell's address. Untyped or `: self`: a one-way
    statement, the function returns self.
+
+## Rejected (the user, 2026-12-07)
+
+The branch (`t/writes-are-one-way-and-waits-to-waits`, 48074ead) undoes
+`parens-build-a-tuple-in-an-argument-and-an-annotated-bind`, landed as `973a0faa`, its merge
+base. Against `973a0faa^`, these are back as they were: `__tests__/core_types/tuple_parens.test.js`
+and `src/shape_holds.js` deleted, `holdShapesAsTuples` gone from `index.js`, the shape
+destructure typing gone from `src/call_types.js`, `src/codegen/erlang/types.js` reverted, and
+the slug's line dropped from `kanban/landed`. `src/parser.js`, `src/validate.js` and the js and
+rust `expressions.js` change too, probably in part the same way. The likely cause: the squash or
+a rebase conflict was settled from a tree made before that landing.
+
+Wanted: the write work rebuilt on current `main`, keeping `973a0faa` whole. Before readying,
+check `git diff main...t/writes-are-one-way-and-waits-to-waits` touches nothing of that commit's
+but what the writes need, and that `tuple_parens.test.js` still runs green. The write work itself
+wasn't reviewed in depth: it will be once the branch is clean. Moved to To Do.
