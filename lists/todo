@@ -4,7 +4,6 @@ model-client-hub-sync-in-a-test-suite
 a-bind-of-a-value-nothing-types-is-a-compile-error
 decide-what-a-refused-one-way-write-does
 should-be-a-way-to-assign-a-ticket-to-another-workstation
-consolidate-test-fixtures-to-one-or-two-per-file
 a-type-s-block-is-a-singleton
 self-in-a-type-s-block-is-the-type
 a-lone-type-pattern-param-takes-no-parens
