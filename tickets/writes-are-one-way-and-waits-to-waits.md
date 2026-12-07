@@ -1,6 +1,6 @@
 ---
 created: 2026-12-07
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/writes-are-one-way-and-waits-to-waits
+commit: https://github.com/cambistry/brevity-lang/commit/00b397a0478730811279e164dd8d8138f0ad51a6
 ---
 # `<-` is one-way; `<--` and `<||` wait
 
@@ -46,3 +46,5 @@ Wanted: the write work rebuilt on current `main`, keeping `973a0faa` whole. Befo
 check `git diff main...t/writes-are-one-way-and-waits-to-waits` touches nothing of that commit's
 but what the writes need, and that `tuple_parens.test.js` still runs green. The write work itself
 wasn't reviewed in depth: it will be once the branch is clean. Moved to To Do.
+
+Answered by 00b397a0 (writes-are-one-way-and-waits-to-waits).
