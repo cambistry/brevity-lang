@@ -1,2 +1,5 @@
 parallel-assignment-declares-public-cells
 a-bind-of-a-value-nothing-types-is-a-compile-error
+a-bare-lambda-mid-body-is-accepted-and-dropped
+writes-are-one-way-and-waits-to-waits
+decide-what-a-refused-one-way-write-does
