@@ -62,3 +62,25 @@ Tests: the shapes above on js, erlang and rust, and the peer model of
   Wanted: while a subscription is answered (`bv_ans`), a read through a held instance subscribes
   to it (`child_dispatch(…, "$sub <op>", …)` already exists for `sub c.a`), the subscription's
   dependency, republishing it when that publishes, and ended when an evaluation stops making it.
+
+## Blocked
+
+A scope question for the user. Rust has no function subscription inside a class at all: a
+class's `sub @heard, …` on its own function compiles to nothing (src/codegen/rust/statements.js
+makes `childSubscribeSlots` only for a subscribe to the class's own cell, `rustOwnClassCell`;
+any other falls through and is dropped silently, against "no silent acceptance"). So the rust
+half isn't a missing dependency but a port: function subscriptions in a class, evaluated with
+`bv_ans` set, their reads through held instances (`child_<cls>_dispatch_at`) made dependencies
+that republish them, ended when an evaluation stops making them.
+
+- (a) Port it here, as this ticket's rust half. Large: a dynamic dependency graph for rust's
+  in-process instances, beside its static cell tables.
+- (b) Split it into its own ticket (rust: a class's subscription to its own function), this
+  one and `fix-reactive-reads-through-instances-lose-subscriptions` waiting on it.
+
+Leaning (b): the erlang half is done and reviewable apart, and the port deserves its own design
+pass. Either way, the silent drop should become a compile error until it's supported.
+
+Done (branch, 33032fd7): erlang, both gaps (Findings). Test
+`__tests__/classes/instance_reactive_reads.test.js`, green on js and erlang, red on rust.
+Next: per the answer.
