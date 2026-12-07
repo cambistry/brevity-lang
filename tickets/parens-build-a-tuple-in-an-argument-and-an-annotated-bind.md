@@ -1,5 +1,6 @@
 ---
 created: 2026-12-07
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/parens-build-a-tuple-in-an-argument-and-an-annotated-bind
 ---
 # Parens build a tuple in an argument and an annotated bind
 
