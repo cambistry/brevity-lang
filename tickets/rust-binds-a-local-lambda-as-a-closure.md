@@ -15,6 +15,11 @@ isn't inlined, it goes out as `self.call_fn_at(…, &f, …)` with no `f` bound,
 - a recursive local lambda (excluded from inlining);
 - any other place a call is written that no inlining path covers.
 
+- An inlined lambda's param converts its arg from a `Value` only when it recognises the arg's
+  form (`paramArg`, src/codegen/rust/statements.js: an own call, or generated code starting
+  `self.state.get(`/`self.refs.get(`), from `rust-an-inlined-lambda-s-arg-from-a-private-call-mistypes`
+  (accepted 2026-12-06). Any other arg yielding a `Value` still mistypes.
+
 Fix the general path: a local lambda bound to a name is a value in rust's handler (a closure, or
 the lambda's address as js and erlang hold it), so every call of it finds it. Then decide whether
 the inlining stays as an optimisation or goes.

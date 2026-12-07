@@ -4,6 +4,5 @@ a-sub-handler-takes-a-remote-s-typed-value-on-erlang-and-rust
 land-takes-a-stale-local-worktree-over-origin-s-branch
 an-own-call-s-list-reply-passed-on-is-escaped-twice
 design-clause-order-when-a-value-clause-folds-past-another
-rust-an-inlined-lambda-s-arg-from-a-private-call-mistypes
 a-bind-evaluates-to-its-left-hand-side
 a-param-destructures-a-type-s-fields-by-spread
