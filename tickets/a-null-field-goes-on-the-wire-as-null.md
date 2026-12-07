@@ -1,6 +1,6 @@
 ---
 created: 2026-12-05
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-null-field-goes-on-the-wire-as-null
+commit: https://github.com/cambistry/brevity-lang/commit/bb85d689c84e40e14f3db4fe3edad7aa62b80279
 ---
 # A null field goes on the wire as null
 
@@ -43,3 +43,5 @@ test, on js, erlang and rust: an `Object` with a null named field (and a null po
 value) sent to another actor, where `Object.has(o, "k")` is true and the field reads null, and
 one with the field absent, where `Object.has` is false. Add it; if an open Object drops its nulls
 on any target, fix that too, and say in the commit whether it did.
+
+Answered by bb85d689 (a-null-field-goes-on-the-wire-as-null).
