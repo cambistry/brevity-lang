@@ -3,19 +3,22 @@ created: 2026-12-07
 ---
 # A tuple is a form, not a type
 
-Build `notes/tuple-is-a-form-2026-12-07.md`. Follows `rename-brevity-object-to-tuple` (on
-`origin/main`) and `parens-build-a-tuple-in-an-argument-and-an-annotated-bind`.
+Build `notes/tuple-is-a-form-2026-12-07.md` (the user, 2026-12-07). Follows
+`rename-brevity-object-to-tuple` (on `origin/main`) and
+`parens-build-a-tuple-in-an-argument-and-an-annotated-bind`.
 
-- No type named `Tuple`: `o Tuple`, `*Tuple`, `...args Tuple`, `as Tuple` fail as an unknown
-  type does. No `Tuple(…)` constructor: parens build a tuple.
-- `(...)` in type position is the open shape: `o (...)`, `obj *(...) = (key: "val")`,
-  `(Text, ...)`. Today it fails ("Expected type in object type, got ELLIPSIS"). It holds the open
-  representation (`notes/object-model-2026-12-02.md`); a known shape widens to it, and narrows
-  from it as a destructure does.
-- `Tuple.put`/`get`/`has`/`keys`/`entries`/`from` stay, as a namespace (as `Math` is), over any
-  tuple. A computed key gives `(...)`.
-- Every target and opre; tests (`__tests__/core_types/structure.test.js` and the rest naming the
-  type), errors, `LANGUAGE_OVERVIEW.md`, `LANGUAGE_FEATURES.md`.
-
-Note's open point for the user: `(...)` as the open spelling, and the namespace staying until Map
-(`map-type-package`), are Claude's default (2026-12-07), to confirm before building.
+- No type named `Tuple`: `o Tuple`, `...args Tuple`, `as Tuple` fail as an unknown type does. No
+  `Tuple(…)` constructor: parens build a tuple.
+- A tuple has no address: a cell, ref param or local ref typed by a shape (`pos *(x: Integer,
+  y: Integer)`) is a compile error. A named type (`type Pos(x: Integer, y: Integer)`, `pos *Pos`)
+  is the way. No open-shape type: an unknown shape is only a rest param's, or a local's bound
+  from it or from a computed `Tuple.put`.
+- `Tuple.put`/`get`/`has`/`keys`/`entries`/`from` stay, as a namespace (as `Math` is).
+- The open representation (`notes/object-model-2026-12-02.md`) is left at the edges: rest params,
+  computed `put` on a local, the wire. Remove what held it in cells and typed slots.
+- Tests holding a tuple cell today: `__tests__/cam_test/get.test.js:100` (`o *Object`) and
+  `__tests__/core_types/object_put_get.test.js:10` (`obj *Object`). Rewrite them as a named type,
+  or a `List[(Text, Text)]` for computed keys, and add the compile errors. Every target and opre;
+  errors, `LANGUAGE_OVERVIEW.md`, `LANGUAGE_FEATURES.md`.
+- `a-tuple-s-wire-tag-is-its-shape` (Review) names a tuple cell's read as a place the name goes out;
+  that case is gone.
