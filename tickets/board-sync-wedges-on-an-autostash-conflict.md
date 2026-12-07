@@ -1,5 +1,6 @@
 ---
 created: 2026-12-07
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/board-sync-wedges-on-an-autostash-conflict
 ---
 # Board sync wedges on an autostash conflict, and says nothing
 
