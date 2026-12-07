@@ -1,6 +1,6 @@
 ---
 created: 2026-12-06
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/rename-brevity-object-to-tuple
+commit: https://github.com/cambistry/brevity-lang/commit/b4e89bb23a8cbd32742331c5c759a9efc5e906dc
 ---
 # Rename Brevity::Object to Tuple
 
