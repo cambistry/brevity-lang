@@ -20,4 +20,7 @@ entries aren't wired: `{ __type: ':Entry', key: 'a', time: 1 }` where the wire f
 be `re: [{ x: [[{ key: 'a', time: 1 }]] }], ty: [{ x: ['%t', 'List', [':Entry']] }]`, as a cell of
 our own replies (`return (x: mine)`).
 
-Tests: the case above on js, erlang and rust, beside `__tests__/classes/instance_replies.test.js`.
+The same read as a function's whole value, `@direct = { a.n }` with `a = Box(5)` at file level,
+replies `re: [5]` with no `ty` on js.
+
+Tests: the cases above on js, erlang and rust, beside `__tests__/classes/instance_replies.test.js`.
