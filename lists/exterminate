@@ -1,3 +1,2 @@
-a-bound-tuple-passed-to-a-shape-param-skips-the-check
 a-typed-writer-s-bare-tail-call-never-replies
 a-bare-lambda-mid-body-is-accepted-and-dropped
