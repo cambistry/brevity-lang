@@ -70,7 +70,8 @@ top of Queued. This ticket keeps the erlang half.
 
 ## Blocked
 
-Waits on `rust-a-class-s-subscription-to-its-own-function` landing: this branch's test
-(`__tests__/classes/instance_reactive_reads.test.js`) is red on rust until it does, and no target
-is skipped. Done (branch, 33032fd7): erlang, both gaps (Findings); the test green on js and erlang.
-Next: once the port lands, rebase on `main`, the test green on all three, then ready for Review.
+Waits on `rust-a-class-s-subscription-to-its-own-function` (in Review), which carries this
+ticket's erlang commit (33032fd7, cherry-picked there as c8bcabb0) and its test
+(`__tests__/classes/instance_reactive_reads.test.js`), green on js, erlang and rust: the two halves
+couldn't be tested apart. Once it lands, nothing of this ticket is left: rebase shows the branch
+empty, and it goes to Review as already on `main`.

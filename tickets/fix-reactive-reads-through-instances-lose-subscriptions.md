@@ -120,9 +120,12 @@ again, every peer holds the same state.
 
 ## Blocked
 
-Waits on `erlang-and-rust-reactive-reads-through-held-instances-don-t-propagate`: the test can't go
-green on erlang and rust until a subscribed function's reads through held instances propagate
-there.
+Waits on `rust-a-class-s-subscription-to-its-own-function` (in Review), which brings a class's
+subscription to its own function on rust and the erlang fixes of
+`erlang-and-rust-reactive-reads-through-held-instances-don-t-propagate`. With them, this ticket's
+peer test still fails on erlang (`z@3` missing after heal) and rust (`x@1`, `z@3` missing):
+more to find there once it lands, perhaps timing (the peer chain is several hops) and perhaps
+not. Look first with pauses between steps, as on js.
 
 Done (js), on `t/fix-reactive-reads-through-instances-lose-subscriptions` (WIP commit 99aa24e6):
 the cause was that a held instance is messaged through its handle with `from: '__parent'` and an
