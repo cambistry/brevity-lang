@@ -19,9 +19,3 @@ Tuple slot's value goes as its splat with its shape beside it, and where the mes
 the wire and in process) the shape takes the slot's tag. Then `'Tuple'` is never a tag; a
 receiver's `Tuple` param takes any shape (it does). Tests: those named above expect shapes, and
 the inputs that send `'Tuple'` (`object_names.test.js`, `html/element.dom.test.js`) send shapes.
-
-## Blocked
-
-Waits on `rename-brevity-object-to-tuple` (in Review) landing: this works on its names
-(`'Tuple'` tags, `Tuple` in tests). Nothing done yet. Once it lands: a worktree from `main`, and
-the work above.
