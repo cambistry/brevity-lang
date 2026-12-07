@@ -38,3 +38,20 @@ The literal is a value wherever one stands, a bind's right side included: `a = (
 binds the tuple, typed by its shape `(x: Integer, y: Integer)`, as `b = (...a, z: 3)` binds the
 changed one. Taking values out is a destructure: `x, y = (1, 2)`, `:x = a`. `x = ...v` keeps
 its one-value read; `(5)` is `5`. Tests' `a Tuple = …` become `a = …`.
+
+## From `spread-and-rest-build-a-changed-tuple` (2026-12-07)
+
+That branch types a changed tuple by its shape where its parts' shapes are known, and falls back
+to the `Tuple` type where one isn't (`src/as_check.js`: `mergedShape(…) ?? 'Tuple'` for
+`b = (...a, z: 3)`; `lowerRest`'s `'Tuple'` for a rest whose source's shape is unknown, and for a
+non-name source bound whole first). With the type gone, each fallback needs a home:
+
+- A spread of a value of unknown shape: only a rest param (`(...args)`) or a local bound from it
+  or from a computed `Tuple.put` has one. The changed tuple is then a local of unknown shape too,
+  bound untyped as they are; it holds the open representation.
+- A rest (`:k, ...rest = a`) of such a value: the same.
+- A non-name source of a rest (`:j, ...r = f()`): bound first as the reply's shape, which an own
+  call's is known; a reply of unknown shape is as above.
+
+Every place `'Tuple'` is used as a type encoding (`typeNameEnc`, the runtimes' tags) is to go;
+search for it once that branch has landed.
