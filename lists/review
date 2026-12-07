@@ -13,3 +13,4 @@ rust-an-inlined-lambda-s-arg-from-a-private-call-mistypes
 rust-a-lambda-called-as-a-handler-s-tail-is-unbound
 a-bind-evaluates-to-its-left-hand-side
 a-null-field-goes-on-the-wire-as-null
+a-param-destructures-a-type-s-fields-by-spread

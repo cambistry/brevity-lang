@@ -1,5 +1,6 @@
 ---
 created: 2026-12-05
+commit: https://github.com/cambistry/brevity-lang/commit/4e70af6d
 ---
 # A param destructures a type's fields by spread
 
@@ -37,9 +38,8 @@ type Point(Integer, Integer) {
 
 This is that ticket's form used in a type's own functions: likely done by it, or a test of it.
 
-## Blocked
+## Done by nested-destructuring-in-params (2026-12-06)
 
-Waits on `nested-destructuring-in-params` (in Review) landing. Its branch builds and tests both
-forms here, `as Text = (Raw(r)) -> "<#{r}>"` and `product = (Point(a, b)) -> a * b`, green on
-js, erlang and rust (`__tests__/destructure/type_patterns.test.js`). Once it lands, this closes
-with no code of its own.
+Landed in 4e70af6d, no code of its own: both forms here, `as Text = (Raw(r)) -> "<#{r}>"` and
+`product = (Point(a, b)) -> a * b`, are tested on js, erlang and rust in
+`__tests__/destructure/type_patterns.test.js`.
