@@ -1,3 +1,4 @@
+a-param-destructures-a-type-s-fields-by-spread
 an-object-built-in-a-reply-goes-out-unencoded
 a-null-field-goes-on-the-wire-as-null
 an-object-in-an-arg-goes-out-as-its-in-memory-form-on-js
