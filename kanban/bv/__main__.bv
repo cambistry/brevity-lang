@@ -1169,17 +1169,19 @@ released.
 ========================================================================
 
 ------------------------------------------------------------------------
-A new ticket from its title: in the cursor's column, at its top, or in
-Inbox when that column is no status the columns file names (the board
-names such a column `?status`).
+A new ticket from its title: in the cursor's column, above the card
+under the cursor (at the top when there's none), or in Inbox when that
+column is no status the columns file names (the board names such a
+column `?status`).
 ------------------------------------------------------------------------
 make! = (title Text) -> {
   here Text = if (List.size(board) > 0) slugAt(col) else "inbox"
   named Text = if (List.size(board) > 0) nameAt(col) else ""
   status = if (Text.starts_with(named, "?")) "inbox" else here
+  next Text = selected()
   created = Process.today
   slug = Tickets.make!(title, created)
-  Board.place!(slug, status, 0)
+  Board.place_near!(slug, status, "", next, 0)
   refresh!
   focus!(slug)
   message <- "created #{slug}.md"

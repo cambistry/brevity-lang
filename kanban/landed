@@ -647,3 +647,4 @@ a-use-name-replied-as-a-value-is-unbound-or-text
 a-tuple-is-a-form-not-a-type
 spread-and-rest-build-a-changed-tuple
 writes-are-one-way-and-waits-to-waits
+a-new-ticket-should-insert-above-the-currently-selected

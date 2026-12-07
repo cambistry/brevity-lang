@@ -520,21 +520,24 @@ describe('the board\'s view', () => {
     ]);
   });
 
-  it('n makes a ticket from a title, at the top of the cursor\'s column, its slug the title\'s, numbered when that\'s taken', async () => {
+  it('n makes a ticket from a title, above the card under the cursor, its slug the title\'s, numbered when that\'s taken', async () => {
     expect((await key('n'))[8]).toBe('New ticket title:');
     for (const c of 'Delta!') await key(c);
     expect((await key(' '))[8]).toBe('New ticket title: Delta!');
     const lines = await key('\r');
-    expect(lines.slice(0, 3)).toEqual([
-      '« Ideas 1 / 5                               »    To Do 1                                  ›',
+    expect(lines.slice(0, 6)).toEqual([
+      '« Ideas 2 / 5                               »    To Do 1                                  ›',
       '───────────────────────────────────────────   ───────────────────────────────────────────',
-      '«- Delta!                                   »   - omega  (not found here: no ticket file in',
+      '- Alpha is a ticket with quite a long title   - omega  (not found here: no ticket file in',
+      '  that needs wrapping onto a second line a…     this checkout)',
+      '«- Delta!                                   »',
+      '- Delta',
     ]);
     expect(lines.slice(7)).toEqual(['Delta!  (delta-2)', 'created delta-2.md']);
     const d = new Date();
     const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     expect(readFileSync(join(tickets, 'delta-2.md'), 'utf8')).toBe(`---\ncreated: ${today}\n---\n# Delta!\n`);
-    expect(readFileSync(join(lists, 'ideas'), 'utf8')).toBe('delta-2\nalpha\ndelta\nbeta\ngamma\n');
+    expect(readFileSync(join(lists, 'ideas'), 'utf8')).toBe('alpha\ndelta-2\ndelta\nbeta\ngamma\n');
   });
 
   it('d deletes the ticket under the cursor after a y, its file and its card; any other key keeps it', async () => {
@@ -543,11 +546,12 @@ describe('the board\'s view', () => {
     expect(existsSync(join(tickets, 'delta-2.md'))).toBe(true);
     await key('d');
     expect((await key('y')).slice(7)).toEqual([
-      'Alpha is a ticket with quite a long title that needs wrapping onto a second line and more…',
+      'Delta  (delta)',
       'deleted delta-2.md',
     ]);
     expect(existsSync(join(tickets, 'delta-2.md'))).toBe(false);
     expect(readFileSync(join(lists, 'ideas'), 'utf8')).toBe('alpha\ndelta\nbeta\ngamma\n');
+    await key('\x1b[A');
   });
 
   it('c copies the slug under the cursor and C its title, or says why it couldn\'t; r reads the board again; esc leaves a new title untyped', async () => {
