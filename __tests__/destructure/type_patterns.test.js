@@ -8,6 +8,7 @@ describe('type patterns', () => {
   const script = `
     type Point(Integer, Integer) {
       product = (Point(a, b)) -> a * b
+      area = Point(a, b) -> a * b
     }
     type Label(Text, size: Integer = 1)
     type Raw(Text) {
@@ -58,6 +59,18 @@ describe('type patterns', () => {
       Point(x, y) = p
       return x - y
     }
+    lone = Point(x, y) -> x * 10 + y
+    @lone = (a Integer, b Integer) -> lone(Point(a, b)) + Point.area(Point(a, b))
+    @opened = Point(x, y) -> x - y
+    @split = Point(x, y) -> {
+      s Integer = x + y
+      return s * 2
+    }
+    @mapped = (a Integer) -> {
+      ps List[Point] = [Point(a, 1), Point(a, 2)]
+      ns List[Integer] = List.map(ps) Point(x, y) -> x + y
+      return ns
+    }
   `;
 
   it('in a param: the fields alone, the whole beside them, _ and ...', async () => {
@@ -77,6 +90,20 @@ describe('type patterns', () => {
       { output: { id: '1', re: ['a:3'], ty: ['Text'], to: 'c' } },
       { input: { id: '3', op: [[9, 4], 'bound'], ty: [['Integer', 'Integer']], from: 'c' } },
       { output: { id: '3', re: [5], ty: ['Integer'], to: 'c' } },
+    );
+  });
+
+  // A lone type pattern takes no parens, as a lone name doesn't: `Point(x, y) -> …`.
+  it('a lone pattern without parens: bound, a type\'s own, a public function\'s, and a trailing lambda\'s', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[3, 4], 'lone'], ty: [['Integer', 'Integer']], from: 'c' } },
+      { output: { id: '1', re: [46], ty: ['Integer'], to: 'c' } },
+      { input: { id: '2', op: [[[9, 4]], 'opened'], ty: [[':Point']], from: 'c' } },
+      { output: { id: '2', re: [5], ty: ['Integer'], to: 'c' } },
+      { input: { id: '3', op: [[[3, 4]], 'split'], ty: [[':Point']], from: 'c' } },
+      { output: { id: '3', re: [14], ty: ['Integer'], to: 'c' } },
+      { input: { id: '4', op: [[2], 'mapped'], ty: [['Integer']], from: 'c' } },
+      { output: { id: '4', re: [[3, 4]], ty: [['%t', 'List', ['Integer']]], to: 'c' } },
     );
   });
 
@@ -115,6 +142,14 @@ describe('type patterns refuse', () => {
       f = (c Counter(g)) -> 1
       @h = () -> f(Counter())
     `)).toThrow("'Counter(g)': an actor opens by its named keys, ':name' or 'key: name', and 'c' is a Counter");
+  });
+
+  it('a lone pattern beside other params without its parens', () => {
+    expect(() => compileSource(`
+      type Point(Integer, Integer)
+      f = Point(x, y), n -> x + n
+      @g = () -> f(Point(1, 2), 3)
+    `)).toThrow();
   });
 
   it('a pattern with more names than the type has fields', () => {

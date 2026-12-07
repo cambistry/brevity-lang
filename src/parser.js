@@ -1313,8 +1313,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         // Parens trailing block: (params) -> body
         if (allowNewlines) { while (peek().type === 'NEWLINE') consume(); }
         blocks.push(parseFunction());
-      } else if (tokens[lookPos]?.type === 'IDENT' && tokens[lookPos + 1]?.type === '->') {
-        // Bare-param trailing block: name -> body
+      } else if (tokens[lookPos]?.type === 'IDENT' && (tokens[lookPos + 1]?.type === '->' || typePatternParamAhead(lookPos))) {
+        // Bare-param trailing block: name -> body, or a lone type pattern
         if (allowNewlines) { while (peek().type === 'NEWLINE') consume(); }
         blocks.push(parseFunction());
       } else {
@@ -2117,6 +2117,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   // A list of several is a param list only where nothing to its left owns the
   // comma: right of `=`, or a line of its own in a multi-line list.
   function bareParamsAhead(i = pos) {
+    if (typePatternParamAhead(i)) return true;
     for (let j = i; ; j += 2) {
       if (tokens[j]?.type !== 'IDENT') return false;
       if (tokens[j + 1]?.type === '->' || tokens[j + 1]?.type === '-->') return true;
@@ -2124,7 +2125,25 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     }
   }
   const severalBareParamsAhead = (i = pos) => tokens[i + 1]?.type === 'COMMA' && bareParamsAhead(i);
+  // A lone type pattern as the one param, as a lone name is: `Point(a, b) -> a * b`. A call is
+  // never followed by `->`, so a `Name(…)` with one after its `)` is the param
+  // (notes/a-type-s-block-is-a-singleton-2026-12-07.md).
+  function typePatternParamAhead(i = pos) {
+    const open = typePatternAt(i);
+    if (open < 0) return false;
+    let depth = 0;
+    for (let j = open; j < tokens.length; j++) {
+      const t = tokens[j].type;
+      if (t === 'LPAREN') depth++;
+      else if (t === 'RPAREN' && --depth === 0) return tokens[j + 1]?.type === '->' || tokens[j + 1]?.type === '-->';
+    }
+    return false;
+  }
   function takeBareParams(type = null) {
+    if (typePatternParamAhead()) {
+      const tp = parseTypePattern();
+      return [{ name: `__pattern${++valueParamSeq}`, type: tp.typeName, positional: true, typePattern: tp }];
+    }
     const params = [{ name: take().value, type, positional: true }];
     while (peek().type === 'COMMA') { take(); params.push({ name: take().value, type, positional: true }); }
     return params;
@@ -3094,7 +3113,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     }
     // Bare-param: name -> expr (single generic param). Suppressed in
     // contexts where a trailing `->` belongs to an outer construct.
-    if (bareFuncAllowed && peek().type === 'IDENT' && tokens[pos + 1]?.type === '->') {
+    if (bareFuncAllowed && peek().type === 'IDENT' && (tokens[pos + 1]?.type === '->' || typePatternParamAhead())) {
       return parseFunction();
     }
     // Several bare params right of `=`: `add = a, b -> a + b`.
@@ -5177,8 +5196,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       take(); // EQUALS
       skipNewlines();
       const t = peek().type;
-      // Exclude `Function(...)` — that's the empty-overload initializer form.
-      const isCtorCall = t === 'IDENT' && peek().value !== 'Function' && tokens[pos + 1]?.type === 'LPAREN';
+      // Exclude `Function(...)` — that's the empty-overload initializer form — and a lone type
+      // pattern param (`Point(a, b) -> …`), a function.
+      const isCtorCall = t === 'IDENT' && peek().value !== 'Function' && tokens[pos + 1]?.type === 'LPAREN' && !typePatternParamAhead();
       const isLiteral = t === 'NUMBER' || t === 'STRING' || t === 'LBRACKET' ||
         (t === 'KEYWORD' && (peek().value === 'true' || peek().value === 'false'));
       if (isLiteral || isCtorCall) {
@@ -5244,7 +5264,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         // has been opened here, so it cannot be the RHS of `=`.
         throw new Error(`'return' cannot be the right-hand side of '=' — no function body has been opened. Use '@${op} = () -> expr' or '@${op} = { return expr }'.`);
       }
-      if (_t !== 'STAR' && _t !== 'LBRACE' && _t !== 'DOT' && _t !== 'LPAREN' && !scanChain()) {
+      if (_t !== 'STAR' && _t !== 'LBRACE' && _t !== 'DOT' && _t !== 'LPAREN' && !typePatternParamAhead() && !scanChain()) {
         throw new Error(`'@${op}' is public — only functions can be public. Use '{', '() ->' or '(params) ->' to define a function body, or remove the '@' for a private value.`);
       }
     } else if (overloadMode !== 'create') {
@@ -5277,6 +5297,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         return [classNode, members.actor];
       }
       return classNode;
+    } else if (typePatternParamAhead()) {
+      // A lone type pattern, its one param: `@area = Point(a, b) -> a * b`.
+      params = takeBareParams();
     } else if (peek().type === 'LPAREN') {
       // Parens-delimited params: (a: Integer, b: Integer) or (a Integer).
       // After `@name =`, LPAREN unambiguously opens the param list.
