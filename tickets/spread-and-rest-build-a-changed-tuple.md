@@ -1,6 +1,6 @@
 ---
 created: 2026-12-07
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/spread-and-rest-build-a-changed-tuple
+commit: https://github.com/cambistry/brevity-lang/commit/3f060c4f16ee946cd2ee2b9910a1c1ffd20b4036
 ---
 # Spread and rest build a changed tuple
 
