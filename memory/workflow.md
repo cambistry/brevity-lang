@@ -20,6 +20,9 @@ metadata:
 - No throttling: never offer `/schedule`, propose wrapping up, shrink scope to finish sooner, or defer work that could happen now. Reduced output dressed up as care damages trust.
 - The commit and test gates above still apply.
 
+## Design conversations
+- **A design conversation files no tickets.** When the user frames the work as design ("let's design", "conceptually", "before we build"), I don't file or push tickets, even ones the filing rule below would cover. Experiments are welcome: scratch runs outside the repo, to check a claim or try a shape. Bugs they turn up go in the note and in chat, with an offer to file them.
+
 ## Tickets and pasteables
 - Tickets are `.kanban/tickets/<slug>.md`, on the `kanban` branch, open and finished alike (format and columns in `kanban/README.md`). A ticket's column lives only in `.kanban/lists/`, one slug per line. `main` holds only `kanban/landed`. Never hand over a draft to paste.
 - **Filing a ticket.** When something should be a ticket, I file it myself, in `.kanban`, and choose its column:
