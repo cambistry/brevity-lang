@@ -1,7 +1,6 @@
 a-spread-of-a-non-collection-is-a-compile-error
 a-merge-of-known-shapes-compiles-to-slots
 model-client-hub-sync-in-a-test-suite
-parallel-assignment-declares-public-cells
 a-bind-of-a-value-nothing-types-is-a-compile-error
 there-should-be-no-tuple-type-in-brevity-it-is-a-language
 decide-what-a-refused-one-way-write-does
