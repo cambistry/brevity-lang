@@ -5,3 +5,4 @@ a-new-ticket-should-insert-above-the-currently-selected
 consolidate-test-fixtures-to-one-or-two-per-file
 a-bind-of-a-value-nothing-types-is-a-compile-error
 a-lone-type-pattern-param-takes-no-parens
+fix-reactive-reads-through-instances-lose-subscriptions
