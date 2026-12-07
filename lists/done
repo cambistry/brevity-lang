@@ -1,3 +1,4 @@
+a-destructure-at-file-level-binds-cells
 an-object-cell-or-param-destructures-on-erlang-and-rust
 nested-destructuring-in-params
 an-object-reply-s-named-values-read-as-positionals-on-erlang-and-rust
