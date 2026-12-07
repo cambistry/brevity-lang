@@ -46,3 +46,16 @@ with its sigil and `*Type` or a plain name, takes its part, as the destructure d
 names. Build it in the parser's destructure, not as a token rewrite, so that errors point at the
 item they concern and never name hidden names, and a wrong count says how many values the items
 take. Moved to Inbox.
+
+## Blocked (2026-12-07)
+
+Waits on the user: local `main` holds `a527fd8d` (Board sync with a hub peer), not pushed, and
+origin/main has two landings since (3f060c4f, 00b397a0), so `review.mjs` stops ("main and
+origin/main have diverged"). The main checkout also has an uncommitted edit to
+notes/tuple-is-a-form-2026-12-07.md. The question: push `main`, or may I rebase it onto
+origin/main? Leaning: the user pushes it (it's their commit; the notes don't overlap).
+
+Done, on `t/parallel-assignment-declares-public-cells` (c20e8ef9, on 00b397a0): the rejected
+rewrite is gone; cell items are items of the parser's destructure, values read first, messages
+show the items as written. Its test is green on js, erlang and rust; the js project is green.
+Next: `node kanban/review.mjs parallel-assignment-declares-public-cells --test "npm run test"`.
