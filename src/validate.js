@@ -214,6 +214,9 @@ function lowerFnRefReplies(ast) {
       // a Reply here, so its field carries the signature (below).
       const tail = Array.isArray(fn.body) ? fn.body[fn.body.length - 1] : null;
       if (tail?.type === 'ImplicitReturn' && tail.expr?.type === 'Function') fn.body = withTailReply(fn).body;
+      // So is a dependency's name (\`@get = { L }\`): a reply of its address (below).
+      const isDep = (name) => typeof name === 'string' && (ast.dependencies || []).some(d => d.name === name);
+      if (tail?.type === 'ImplicitReturn' && tail.expr?.type === 'Identifier' && isDep(tail.expr.name)) fn.body = withTailReply(fn).body;
       // One of ours as an arg to another actor is its address too, typed as a function.
       const fnAddressNode = (e) => ({ type: 'FnAddress', name: e.name, address: fnAddressOf(e.name), typeEnc: fnOf([fnSignatureForm(actor.functions.find(d => d.name === e.name))[1]]), ...(e.loc && { loc: e.loc }) });
       const walk = (n) => {
@@ -240,6 +243,13 @@ function lowerFnRefReplies(ast) {
               f.wireTag = fnSignatureForm(withTailReply({ ...e, name: '', body: e.body ?? [{ type: 'Reply', fields: [{ expr: e.expr, type: null, positional: true }] }] }));
             }
             else if (fnCells.has((e?.type === 'Identifier' || e?.type === 'RefRead') ? e.name : !e ? f.name : null)) f.wireTag = 'Function';
+            // A dependency as a value is its address, tagged \`*\` as any actor is.
+            else if (isDep(e?.type === 'Identifier' ? e.name : !e ? (f.name ?? f.sigil) : null)) {
+              // \`:L\` is the field \`L: L\`; a bare \`L\` is the positional value.
+              if (!e && f.sigil !== undefined) { f.key = f.sigil; f.value = { type: 'Identifier', name: f.sigil }; delete f.sigil; }
+              else if (!e) { f.expr = { type: 'Identifier', name: f.name }; delete f.name; }
+              f.wireTag = '*';
+            }
           }
         }
         for (const k in n) if (k !== 'loc' && n[k] && typeof n[k] === 'object') walk(n[k]);
