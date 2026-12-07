@@ -37,6 +37,19 @@ and transparently as possible, with the hub deciding every conflict.
 - Peers read each other through getters, not `p.cell`
   (`fix-an-instance-s-cell-read-through-a-reference-gives-null`).
 
+## Reference points
+
+- `__tests__/self/peer.test.js`: two actors gossip by pushing. `@peer *class | null`, wired from
+  outside (`a.peer <- b`), is how two instances in one script learn each other's address without
+  an interface import. Its loop guard is two ops: `add!` forwards, `gossip!` doesn't.
+- `__tests__/self/peer_list.test.js`: peers share a list passed at construction
+  (`P: *List[class]`) and subscribe to it (`sub P, …`). That is the subscription form that
+  compiles; a function can't subscribe to its own params.
+- Both read peers through getters, never `p.cell`. Their style (`objectContaining`, one `run!`)
+  predates `memory/testing.md`: don't copy it.
+- Open: whether `sub` on a peer held in a cell (`sub @peer.entries`) follows the cell when it's
+  rewired.
+
 ## Cases
 
 1. A client edit reaches the hub, is taken at version 1, and comes back settled: nothing is
