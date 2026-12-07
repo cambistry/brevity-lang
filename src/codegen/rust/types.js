@@ -209,6 +209,9 @@ impl BvText for Value { fn bv_text(&self) -> String { self.as_str().unwrap_or(""
 trait BvObjectLike {
     fn bv_object(&self) -> BvObject;
     fn bv_fields(&self) -> BvObject { self.bv_object() }
+    // Its tags: each value's own, as it was made.
+    #[allow(dead_code)]
+    fn bv_ty(&self) -> Value { self.bv_object().ty() }
 }
 impl BvObjectLike for BvObject { fn bv_object(&self) -> BvObject { self.clone() } }
 impl BvObjectLike for Value {
@@ -323,6 +326,14 @@ impl BvObject {
             return BvObject { positional: vec![], named: BvNamed::of(Some(payload)) };
         }
         BvObject::empty()
+    }
+    // Its tags, as a list: each positional value's, then its named ones' (when it has any),
+    // so its values are split by them, never by looking (BvObject::args).
+    #[allow(dead_code)]
+    fn ty(&self) -> Value {
+        let mut tags: Vec<Value> = self.positional.iter().map(|v| bv_ty_of(v, &[])).collect();
+        if !self.named.is_empty() { tags.push(Value::Object(self.named.iter().map(|(k, v)| (k.to_string(), bv_ty_of(v, &[]))).collect())); }
+        Value::Array(tags)
     }
     fn splat(&self) -> Value {
         let has_pos = !self.positional.is_empty();
@@ -768,6 +779,23 @@ fn bv_splat_values_ty(re: &Value) -> Option<Value> {
         }
         _ => None,
     }
+}
+// An Object cell: its values, and beside them (under the key and " ty") their tags, so it is
+// read back as the Object it was, never by looking at its values.
+#[allow(dead_code)]
+fn bv_cell_put_object(state: &mut std::collections::HashMap<String, Value>, key: &str, o: BvObject) {
+    state.insert(format!("{} ty", key), o.ty());
+    state.insert(key.to_string(), o.splat());
+}
+#[allow(dead_code)]
+fn bv_cell_object(state: &std::collections::HashMap<String, Value>, key: &str) -> BvObject {
+    let v = state.get(key).cloned().unwrap_or(Value::Null);
+    BvObject::args(&v, state.get(&format!("{} ty", key)), false)
+}
+// An Object arg: split by its tag in the message (\`ty\`'s first entry, the args' tags).
+#[allow(dead_code)]
+fn bv_arg_object(message: &Value, at: usize, v: &Value) -> BvObject {
+    BvObject::args(v, message.get("ty").and_then(|t| t.get(0)).and_then(|t| t.get(at)), false)
 }`;
 
 const RUST_KEYWORDS = new Set(['fn', 'let', 'mut', 'ref', 'type', 'use', 'mod', 'pub', 'self', 'super', 'crate', 'as', 'break', 'const', 'continue', 'else', 'enum', 'extern', 'false', 'for', 'if', 'impl', 'in', 'loop', 'match', 'move', 'return', 'static', 'struct', 'trait', 'true', 'unsafe', 'where', 'while', 'async', 'await', 'dyn', 'abstract', 'become', 'box', 'do', 'final', 'macro', 'override', 'priv', 'typeof', 'unsized', 'virtual', 'yield', 'try']);
@@ -1146,6 +1174,14 @@ function outerRead(expr) {
   return `(${convertFromValue(read, expr.outerTypeEnc ?? G.ctx.outerTypes?.get(expr.name))})`;
 }
 
+// A cell's write of \`val\` (its Rust expression), of type \`t\`: an Object keeps its tags beside
+// it (bv_cell_put_object).
+function cellInsert(name, val, t) {
+  // The value first: it may read the state, or call through \`self\`.
+  if (t === 'Object') return `{ let _o = (${val}).bv_object(); bv_cell_put_object(&mut self.state, "${stateKey(name)}", _o); }`;
+  return `{ let _v = ${forceJsonWrap(toJsonValue(val, t))}; self.state.insert("${stateKey(name)}".to_string(), _v); }`;
+}
+
 function stateKey(name) {
   // Three disjoint user namespaces: bare → b_, @ → a_, # → h_.
   // Codegen-internal names use the __ prefix and bypass this function.
@@ -1461,5 +1497,5 @@ function classRefersToSelf(actor) {
 
 export {
   TYPE_MEMBER_OF_FN, TAG_MATCHES_FN, MATCH_TYPES_FN, MATCH_TYPES_POSITIONAL_FN, RUST_OBJECT_PREAMBLE, RUST_WIRE_HELPERS, BV_TY_OF_FN,
-  RUST_KEYWORDS, outerRead, buildTypeEnv, inferLiteralType, rustIdent, mintRustSsa, rustSsaResolve, rustType, convertFromValue, toJsonValue, resolveVarExpr, isFunctionArg, isFunctionOnlyConstructor, createRustContext, rsStore, stateKey, findRsAsClauseMatch, findFreeVarsSimple, substituteCaptures, analyzeFunctions, findMutableVars, needsJsonWrap, convertBranchExpr, isBoolExpr, forceJsonWrap, needsObject, fnReturnsFunction, needsDotCallAwait, classNeedsSpawnedInstances, classRefersToSelf,
+  RUST_KEYWORDS, outerRead, buildTypeEnv, inferLiteralType, rustIdent, mintRustSsa, rustSsaResolve, rustType, convertFromValue, toJsonValue, resolveVarExpr, isFunctionArg, isFunctionOnlyConstructor, createRustContext, rsStore, stateKey, cellInsert, findRsAsClauseMatch, findFreeVarsSimple, substituteCaptures, analyzeFunctions, findMutableVars, needsJsonWrap, convertBranchExpr, isBoolExpr, forceJsonWrap, needsObject, fnReturnsFunction, needsDotCallAwait, classNeedsSpawnedInstances, classRefersToSelf,
 };

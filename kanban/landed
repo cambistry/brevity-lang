@@ -621,3 +621,4 @@ opre-gives-an-outside-call-no-from
 sub-sub-both-supported
 an-object-reply-s-named-values-read-as-positionals-on-erlang-and-rust
 nested-destructuring-in-params
+an-object-cell-or-param-destructures-on-erlang-and-rust

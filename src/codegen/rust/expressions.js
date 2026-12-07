@@ -17,8 +17,7 @@ import {
   resolveVarExpr, forceJsonWrap, convertBranchExpr, isBoolExpr,
   buildTypeEnv, findMutableVars, analyzeFunctions, rsStore, stateKey,
   classNeedsSpawnedInstances, rustTypeWireWrap, outerRead, rustSlotTag,
-  instDispatchAt, rustTypeTag, isFieldRead,
-} from './types.js';
+  instDispatchAt, rustTypeTag, isFieldRead, cellInsert } from './types.js';
 import { isDynamicTy } from '../ty_tags.js';
 import { intLiteral, intFromValue, intToValue, intFromI64, intArithOp, intPow, intToUsize, valueArray } from './int_repr.js';
 import { decLiteral, decFromValue, decArithOp, decPow } from './dec_repr.js';
@@ -1800,7 +1799,7 @@ function genRustIfBranch(branch, typeEnv, eCtx, indent, targetType) {
       } else if (s.type === 'StateAssign') {
         const val = genRustExpr(s.value, typeEnv, eCtx);
         const t = typeEnv.get('$' + s.name) || inferLiteralType(s.value);
-        lines.push(`${indent}self.state.insert("${stateKey(s.name)}".to_string(), ${forceJsonWrap(toJsonValue(val, t))});`);
+        lines.push(`${indent}${cellInsert(s.name, val, t)}`);
       } else if (s.type === 'SetStatement') {
         const val = genRustExpr(s.value, typeEnv, eCtx);
         const t = typeEnv.get(s.name) || inferLiteralType(s.value);
@@ -2216,6 +2215,15 @@ export function rustOneOf(expr, typeEnv) {
   if (shape?.pos === 1 && shape.named.length === 0) return `${genRustFnCallExpr(expr, typeEnv, true)}.reply_one()`;
   return `${genRustFnCallExpr(expr, typeEnv)}${rustOne()}`;
 }
+// An Object as a BvObject: a cell read back by its tags (bv_cell_object), any other as it is
+// held (a local or param already one; an untagged Value, its values positional).
+export function rustObjectOf(expr, typeEnv) {
+  if (expr.type === 'Identifier' && G.ctx.stateVarNames?.has(expr.name) && !(expr.ctxCell && G.ctx.inBlock)) {
+    return `bv_cell_object(&self.state, "${stateKey(expr.name)}")`;
+  }
+  return `(${genRustExpr(expr, typeEnv)}).bv_object()`;
+}
+
 // \`raw\`: the reply's values as they come, its tags dropped, not the Object they make.
 function genRustFnCallExpr(expr, typeEnv, raw = false) {
   const code = genRustFnCallExprBody(expr, typeEnv);
@@ -2239,6 +2247,9 @@ function genRustFnCallExprBody(expr, typeEnv) {
   }
   const positionalArgs = expr.args.filter(a => a.type !== 'NamedArgsBag');
   const namedBag = expr.args.find(a => a.type === 'NamedArgsBag');
+  const argType = (a) => typeEnv.get(a.name) || inferLiteralType(a);
+  // An Object arg goes with its args' tags, which split it as it was made (bv_arg_object).
+  const tagged = !expr.outerFnCall && !G.ctx.childSelfSendPrefix && positionalArgs.some(a => a.type !== 'Function' && argType(a) === 'Object');
   // Register lambda args as temporary dispatch handlers
   const argVals = positionalArgs.map(a => {
     if (a.type === 'Function') {
@@ -2249,9 +2260,22 @@ function genRustFnCallExprBody(expr, typeEnv) {
     // A local holding an actor can be used again after the call.
     const heldActor = a.type === 'Identifier' && G.ctx.enclosingLocals?.selfSpawnedRefs?.has(a.name);
     const raw = `${genRustExpr(a, typeEnv)}${heldActor ? '.clone()' : ''}`;
-    const t = typeEnv.get(a.name) || inferLiteralType(a);
-    return keepLocal(a, raw, toJsonValue(raw, orAny(t)));
+    const t = argType(a);
+    if (tagged && t === 'Object') return `{ let _o = ${rustObjectOf(a, typeEnv)}; _tys.push(_o.ty()); _o.splat() }`;
+    const v = keepLocal(a, raw, toJsonValue(raw, orAny(t)));
+    if (tagged) return `{ let _v = ${v}; _tys.push(bv_ty_of(&_v, &[])); _v }`;
+    return v;
   });
+  if (tagged) {
+    const inserts = namedBag ? Object.entries(namedBag.fields).map(([key, val]) => {
+      const raw = `${genRustExpr(val, typeEnv)}${val.type === 'Identifier' && G.ctx.enclosingLocals?.selfSpawnedRefs?.has(val.name) ? '.clone()' : ''}`;
+      return `m.insert(${JSON.stringify(key)}.to_string(), ${keepLocal(val, raw, toJsonValue(raw, orAny(argType(val))))});`;
+    }).join(' ') : '';
+    const named = namedBag
+      ? ` { let mut m = Map::new(); ${inserts} _tys.push(Value::Object(m.iter().map(|(k, v)| (k.clone(), bv_ty_of(v, &[]))).collect())); _arr.push(Value::Object(m)); }`
+      : '';
+    return `{ let mut _tys: Vec<Value> = Vec::new(); let mut _arr: Vec<Value> = vec![${argVals.join(', ')}];${named} let _payload = Value::Array(_arr); let _ty = Value::Array(_tys); let _re = bv_call_self(|| self.self_send_ty("${wireLabel(calleeName)}", &_payload, _ty.clone())); BvObject::tagged(&_re, self.last_self_ty.take()) }`;
+  }
   if (namedBag && positionalArgs.length === 0) {
     // Named-only args
     const inserts = Object.entries(namedBag.fields).map(([key, val]) => {
@@ -2331,7 +2355,12 @@ function genRustDestructureParams(params, message = null) {
       lines.push(`                let args = BvObject::args(&payload, ${message ? `${message}.get("ty").and_then(|t| t.get(0))` : 'None'}, true);`);
       continue;
     }
-    if (p.positional) {
+    if (p.positional && envTypeOf(p) === 'Object') {
+      // An Object param is held as one, split by its tag (bv_arg_object); untagged, its values
+      // are positional.
+      const accessor = genRustDefaulted(p, `_s.positional.get(${posAt.get(p)}).cloned()`, typeEnv);
+      lines.push(`                let ${p.name} = ${message ? `bv_arg_object(${message}, ${posAt.get(p)}, &${accessor})` : `BvObject::pack(&${accessor})`};`);
+    } else if (p.positional) {
       const accessor = genRustDefaulted(p, `_s.positional.get(${posAt.get(p)}).cloned()`, typeEnv);
       lines.push(`                let ${p.name} = ${convertFromValue(accessor, envTypeOf(p))};`);
     } else if (hasPositional) {

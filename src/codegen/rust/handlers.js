@@ -21,6 +21,7 @@ import {
   G, rustOne, markPrecomputed, withPrecomputeScope, buildTypeEnv, inferLiteralType, rustIdent, rustSsaResolve, rustType, convertFromValue,
   toJsonValue, forceJsonWrap, stateKey, analyzeFunctions,
   findMutableVars, classNeedsSpawnedInstances, rustSlotTag,
+  cellInsert,
 } from './types.js';
 import { intFromValue } from './int_repr.js';
 import { isOwnCallStatement as isOwnCall } from '../../ast.js';
@@ -1240,7 +1241,7 @@ function genRustChildInit(actor) {
         if (s.value?.type === 'DotCallExpr') throw new Error(`internal: the block's cell '${s.name}' is set from a call that wasn't bound first`);
         const val = genRustExpr(s.value, initTypeEnv);
         const t = initTypeEnv.get(s.name);
-        lines.push(`        { let _v = ${forceJsonWrap(toJsonValue(val, t))}; self.state.insert("${stateKey(s.name)}".to_string(), _v); }`);
+        lines.push(`        { ${cellInsert(s.name, val, t)} }`);
       }
     }
   }

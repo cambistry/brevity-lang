@@ -16,8 +16,7 @@ import {
   G, rustOne, RUST_ONE_END, inferLiteralType, rustIdent, mintRustSsa, rustSsaResolve, rustType, convertFromValue, toJsonValue,
   forceJsonWrap, rsStore, stateKey, findRsAsClauseMatch, substituteCaptures,
   buildTypeEnv, fnReturnsFunction, resolveVarExpr, classNeedsSpawnedInstances, rustTypeTag, rustTyOf, rustSlotTag, rustTypeWireWrap,
-  instDispatchAt, analyzeFunctions, findMutableVars, isFieldRead,
-} from './types.js';
+  instDispatchAt, analyzeFunctions, findMutableVars, isFieldRead, cellInsert } from './types.js';
 import { isDynamicTy } from '../ty_tags.js';
 import { intToValue, valueArray } from './int_repr.js';
 import {
@@ -29,7 +28,7 @@ import {
   rustNewArgs,
   rustArgSlots,
   rustCallOp,
-  isOpreAddressed, rustOpreTo, wireOpOf, rustFrom, isWrappedChildCall, rustCallScope, constructionFrom, rustLambdaWireRef } from './expressions.js';
+  isOpreAddressed, rustOpreTo, wireOpOf, rustFrom, isWrappedChildCall, rustCallScope, constructionFrom, rustLambdaWireRef, rustObjectOf } from './expressions.js';
 
 function genRustDefaultExpr(param, typeEnv) {
   let expr = genRustExpr(param.defaultValue, typeEnv);
@@ -733,7 +732,7 @@ function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines) {
         } else if (bs.type === 'StateAssign') {
           const bsVal = genRustExpr(bs.value, typeEnv);
           const t = typeEnv.get('$' + bs.name) || inferLiteralType(bs.value);
-          blockLines.push(`${I}    self.state.insert("${stateKey(bs.name)}".to_string(), ${forceJsonWrap(toJsonValue(bsVal, t))});`);
+          blockLines.push(`${I}    ${cellInsert(bs.name, bsVal, t)}`);
         } else if (bs.type === 'SetStatement') {
           const bsVal = genRustExpr(bs.value, typeEnv);
           const t = typeEnv.get(bs.name) || inferLiteralType(bs.value);
@@ -1309,7 +1308,7 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
             } else if (bs.type === 'StateAssign') {
               const bsVal = genRustExpr(bs.value, typeEnv);
               const t = typeEnv.get('$' + bs.name) || inferLiteralType(bs.value);
-              blockLines.push(`${I}    self.state.insert("${stateKey(bs.name)}".to_string(), ${forceJsonWrap(toJsonValue(bsVal, t))});`);
+              blockLines.push(`${I}    ${cellInsert(bs.name, bsVal, t)}`);
             } else if (bs.type === 'WhileStatement') {
               blockLines.push(genRustWhileStatement(bs, typeEnv, `${I}    `));
             }
@@ -1521,9 +1520,8 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
           } // close isConstructsProxyD else block scope
         }
       } else {
-        // A Value (an Object param) is read as the Object it holds.
-        const read = genRustExpr(s.source, typeEnv);
-        const srcExpr = s.source.type === 'Identifier' && rustType(typeEnv.get(s.source.name)) === 'Value' ? `(${read}).bv_object()` : read;
+        // An Object, read as it is held: a local or param as itself, a cell by its tags.
+        const srcExpr = rustObjectOf(s.source, typeEnv);
         for (const item of s.pattern) {
           if (item.discard) continue;
           const itemType = typeEnv.get(item.name);
@@ -2221,7 +2219,7 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
     } else if (s.type === 'StateAssign') {
       const val = genRustExpr(s.value, typeEnv);
       const t = typeEnv.get('$' + s.name) || inferLiteralType(s.value);
-      lines.push(`${I}self.state.insert("${stateKey(s.name)}".to_string(), ${forceJsonWrap(toJsonValue(val, t))});`);
+      lines.push(`${I}${cellInsert(s.name, val, t)}`);
     } else if (s.type === 'WhileStatement') {
       lines.push(genRustWhileStatement(s, typeEnv, I, makeRetExpr));
     } else if (s.type === 'RefDecl') {
@@ -2843,7 +2841,7 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
             } else if (bs.type === 'StateAssign') {
               const bsVal = genRustExpr(bs.value, typeEnv);
               const t = typeEnv.get('$' + bs.name) || inferLiteralType(bs.value);
-              blockLines.push(`${I}self.state.insert("${stateKey(bs.name)}".to_string(), ${forceJsonWrap(toJsonValue(bsVal, t))});`);
+              blockLines.push(`${I}${cellInsert(bs.name, bsVal, t)}`);
             } else if (bs.type === 'ExprStatement' && bs.expr.type === 'SubscribeCall') {
               blockLines.push(genRustLocals([bs], typeEnv, { ...functionAnalysis, skipSet: new Set(), capturePoints: new Map() }, mutableVars, I, fns, null, sCtx));
             } else if (bs.type === 'ExprStatement') {
@@ -2914,7 +2912,7 @@ function genRustStatementLine(s, typeEnv, I, makeRetExpr, retKeyword, lines) {
   if (s.type === 'StateAssign') {
     const val = genRustExpr(s.value, typeEnv);
     const t = typeEnv.get('$' + s.name) || inferLiteralType(s.value);
-    lines.push(`${I}    self.state.insert("${stateKey(s.name)}".to_string(), ${forceJsonWrap(toJsonValue(val, t))});`);
+    lines.push(`${I}    ${cellInsert(s.name, val, t)}`);
   } else if (s.type === 'SetStatement') {
     const val = genRustExpr(s.value, typeEnv);
     const t = typeEnv.get(s.name) || inferLiteralType(s.value);
@@ -3076,7 +3074,7 @@ export function genRustCatchBodyStmt(s, typeEnv, I) {
   if (s.type === 'StateAssign') {
     const val = genRustExpr(s.value, typeEnv);
     const t = typeEnv.get('$' + s.name) || inferLiteralType(s.value);
-    return `${I}self.state.insert("${stateKey(s.name)}".to_string(), ${forceJsonWrap(toJsonValue(val, t))});`;
+    return `${I}${cellInsert(s.name, val, t)}`;
   }
   if (s.type === 'SetStatement') {
     const val = genRustExpr(s.value, typeEnv);
@@ -3274,7 +3272,7 @@ function genRustIfStatementLines(branch, typeEnv, I) {
     } else if (s.type === 'StateAssign') {
       const val = genRustExpr(s.value, typeEnv);
       const t = typeEnv.get('$' + s.name) || inferLiteralType(s.value);
-      lines.push(`${I}self.state.insert("${stateKey(s.name)}".to_string(), ${forceJsonWrap(toJsonValue(val, t))});`);
+      lines.push(`${I}${cellInsert(s.name, val, t)}`);
     } else if (s.type === 'ExprStatement' || s.type === 'ImplicitReturn') {
       // A statement `if` has no value: its branch's last expression runs for its effect.
       if (s.expr.type === 'IfExpr') {
@@ -3490,7 +3488,7 @@ export function genRustBlockBind(run, initTypeEnv, I) {
   const env = new Map([...initTypeEnv, ...locals.map(l => [l.name, l.typeNameEnc])]);
   const t = initTypeEnv.get(store.name);
   const val = genRustExpr(store.value, env);
-  return `${I}{\n${bound}\n${I}    let _v = ${forceJsonWrap(toJsonValue(val, t))};\n${I}    self.state.insert("${stateKey(store.name)}".to_string(), _v);\n${I}}`;
+  return `${I}{\n${bound}\n${I}    ${cellInsert(store.name, val, t)}\n${I}}`;
 }
 
 // The run that starts at a block's local: its locals, then the store.

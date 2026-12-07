@@ -1335,8 +1335,10 @@ function genDestructureAssign(ctx, s, typeEnv, sCtx, ssaEnv, I, lines, stmtIdx) 
     }
   } else {
     // Source is an object variable — resolve through SSA so the prefix
-    // matches the actual binding name (e.g. S__1, not raw S).
-    const srcName = s.source.type === 'Identifier'
+    // matches the actual binding name (e.g. S__1, not raw S). A cell is no variable: it's
+    // read as any other expression is.
+    const isLocal = s.source.type === 'Identifier' && !ctx.stateVarNames?.has(s.source.name);
+    const srcName = isLocal
       ? erlVarName(resolveSSAName(s.source.name, stmtIdx, ssaEnv))
       : srcExpr;
     const hasPosItems = s.pattern.some(p => p.positional && !p.rest);
@@ -1365,7 +1367,7 @@ function genDestructureAssign(ctx, s, typeEnv, sCtx, ssaEnv, I, lines, stmtIdx) 
       } else {
         // If source is not a simple identifier, assign to temp first
         let prefix;
-        if (s.source.type === 'Identifier') {
+        if (isLocal) {
           prefix = srcName;
           lines.push(`${I}{${prefix}_d_pos, ${prefix}_d_named} = ${srcName},`);
         } else {

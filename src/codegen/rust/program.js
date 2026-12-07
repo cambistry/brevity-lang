@@ -208,8 +208,7 @@ import {
   needsDotCallAwait,
   rustIdent, convertFromValue, stateKey, classNeedsSpawnedInstances, classRefersToSelf,
   rustSlotTag,
-  instDispatchAt,
-} from './types.js';
+  instDispatchAt, cellInsert } from './types.js';
 import {
   genRustExpr, genRustFnMethod, genRustFnCallExpr,
   rustNewOpInserts,
@@ -766,7 +765,7 @@ ${sourceArms}
           // Renamed after it's wrapped, since the wrapping knows a `self.state` read is a Value.
           const val = genRustExpr(s.value, initTypeEnv);
           const t = initTypeEnv.get(s.name);
-          stateInitLines.push(`    { let _v = ${forceJsonWrap(toJsonValue(val, t)).replace(/\bself\./g, 'actor.')}; actor.state.insert("${stateKey(s.name)}".to_string(), _v); }`);
+          stateInitLines.push(`    { ${cellInsert(s.name, val, t).replace(/\bself\./g, 'actor.')} }`);
         }
       }
     }
@@ -2282,14 +2281,19 @@ ${ownerAtArms}        None
         self.self_send(fn_name, payload)
     }
 
-    fn self_send(&mut self, op_name: &str, payload: &Value) -> Value {
+    // A local call whose args carry their tags (an Object among them: split by its tag).
+    #[allow(dead_code)]
+    fn self_send_ty(&mut self, op_name: &str, payload: &Value, ty: Value) -> Value {
+        self.self_send_msg(op_name, &json!({ "ty": [ty] }), payload)
+    }
+    fn self_send(&mut self, op_name: &str, payload: &Value) -> Value { self.self_send_msg(op_name, &json!({}), payload) }
+    fn self_send_msg(&mut self, op_name: &str, msg: &Value, payload: &Value) -> Value {
         // A function value is its address, #<:g:@0>: sent to here, it's the arm that answers it.
         let op_name = match op_name.strip_prefix("#<").and_then(|s| s.strip_suffix('>')) {
             Some(at) => ${G.ctx.readsOuter ? 'bv_lambda_arm(&bv_class_key(self.state_owner.split_once(\'/\').map(|(c, _)| c).filter(|c| *c != "self").unwrap_or("")), at).or_else(|| bv_lambda_arm("", at))' : 'bv_lambda_arm("", at)'}.unwrap_or_else(|| at.strip_prefix(':').unwrap_or(at)),
             None => op_name,
         };
-        let empty_msg = json!({});
-        let (re, ty, _handled) = self.handle_op(op_name, &empty_msg, payload, "__self", "");
+        let (re, ty, _handled) = self.handle_op(op_name, msg, payload, "__self", "");
         self.last_self_ty = ty;
         re.unwrap_or(Value::Null)
     }`;
