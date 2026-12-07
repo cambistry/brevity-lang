@@ -1,6 +1,6 @@
 ---
 created: 2026-12-06
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-live-string-made-by-a-function-keeps-its-own-snapshot
+commit: https://github.com/cambistry/brevity-lang/commit/36b0b0b95b4abaf0c5a932c1f2c98acbada5f2c7
 ---
 # A live string made by a function keeps its own snapshot
 
