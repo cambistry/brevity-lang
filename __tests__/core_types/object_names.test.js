@@ -38,8 +38,8 @@ describe('a tuple\'s names, sorted on the wire', () => {
   });
 });
 
-// A reply that spreads a tuple beside other fields replies them all; a name two of them give
-// is an error when it runs.
+// A reply that spreads a tuple beside other fields replies them all; of a name two of them
+// give, the last wins.
 describe('a reply\'s spreads and the fields beside them', () => {
   const script = `
     @plus = {
@@ -75,10 +75,10 @@ describe('a reply\'s spreads and the fields beside them', () => {
     );
   });
 
-  it('a name a spread gives again is an error', async () => {
+  it('a name a spread gives again: the last wins', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'clash', from: 'c' } },
-      { output: { id: '1', ex: { clash: 'error' }, to: 'c' } },
+      { output: inNameOrder({ id: '1', re: [{ x: 1, z: 3 }], to: 'c', ty: [{ x: 'Integer', z: 'Integer' }] }) },
     );
   });
 

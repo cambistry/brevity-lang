@@ -223,18 +223,23 @@ impl BvObject {
         BvObject { positional: vec![], named: BvNamed::new() }
     }
     // Tuples as one: their positionals in order, their named fields together. A name two of
-    // them give is an error.
+    // them give: the last wins.
     #[allow(dead_code)]
-    fn merge(parts: &[Value]) -> Self {
+    fn merge(parts: &[BvObject]) -> Self {
         let mut out = BvObject::empty();
-        for p in parts {
-            let s = BvObject::pack(p);
+        for s in parts.iter().cloned() {
             out.positional.extend(s.positional);
-            for (k, v) in s.named {
-                if out.named.contains_key(&k) { panic!("'{}' is named twice", k); }
-                out.named.insert(k, v);
-            }
+            for (k, v) in s.named { out.named.insert(k, v); }
         }
+        out
+    }
+    // A tuple without its first \`skip\` positionals and the fields \`names\` names: a named
+    // rest (\`:k, ...rest = a\`).
+    #[allow(dead_code)]
+    fn rest(s: BvObject, skip: usize, names: &[&str]) -> Self {
+        let mut out = BvObject::empty();
+        out.positional = s.positional.into_iter().skip(skip).collect();
+        for (k, x) in s.named { if !names.contains(&k.as_ref()) { out.named.insert(k, x); } }
         out
     }
     // An arg list split by its tags (notes/object-model-2026-12-02.md): the last value is the

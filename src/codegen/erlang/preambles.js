@@ -861,15 +861,18 @@ bv_object_shaped([_ | _] = Payload, true) ->
 bv_object_shaped(Payload, _) -> bv_object_pack(Payload).
 
 %% Tuples as one: their positionals in order, their named fields together. A name two of
-%% them give is an error.
+%% them give: the last wins.
 bv_object_merge(Parts) ->
     lists:foldl(fun(Part, {AccPos, AccNamed}) ->
         {Pos, Named} = bv_object_pack(Part),
-        case [K || K <- maps:keys(Named), maps:is_key(K, AccNamed)] of
-            [] -> {AccPos ++ Pos, maps:merge(AccNamed, Named)};
-            [K | _] -> error({bv_named_twice, K})
-        end
+        {AccPos ++ Pos, maps:merge(AccNamed, Named)}
     end, {[], #{}}, Parts).
+
+%% A tuple without its first Skip positionals and the fields Names names: a named rest
+%% (\`:k, ...rest = a\`).
+bv_object_rest(V, Skip, Names) ->
+    {Pos, Named} = bv_object_pack(V),
+    {lists:nthtail(min(Skip, length(Pos)), Pos), maps:without(Names, Named)}.
 
 %% A field read on a value nothing types (a reply, say), as JS reads one: a
 %% field of a map or of a Tuple's named slot, and null for anything else.

@@ -645,3 +645,4 @@ board-sync-wedges-on-an-autostash-conflict
 rust-binds-a-local-lambda-as-a-closure
 a-use-name-replied-as-a-value-is-unbound-or-text
 a-tuple-is-a-form-not-a-type
+spread-and-rest-build-a-changed-tuple

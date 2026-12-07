@@ -18,8 +18,11 @@ const shownObject = (args) => {
   return parts.includes(null) ? '(…)' : `(${parts.join(', ')})`;
 };
 
-// A Tuple written out: `Tuple(…)`, or in parens.
+// A Tuple written out: `Tuple(…)`, or in parens. One that spreads another (`(...a, z: 3)`) is a
+// changed tuple, bound whole (notes/tuple-is-a-form-2026-12-07.md); its positionals aren't
+// known here.
 const OBJECTS = new Set(['ObjectConstructor', 'ObjectLiteral']);
+const spreads = (e) => (e.args || []).some(a => a.spread);
 
 export function lowerObjectBinds(ast) {
   const seen = new WeakSet();
@@ -48,7 +51,7 @@ export function lowerObjectBinds(ast) {
     seen.add(n);
     if (Array.isArray(n)) {
       for (let i = 0; i < n.length; i++) {
-        if (n[i]?.type === 'DestructureAssign' && OBJECTS.has(n[i].source?.type)) check(n[i]);
+        if (n[i]?.type === 'DestructureAssign' && OBJECTS.has(n[i].source?.type) && !spreads(n[i].source)) check(n[i]);
         walk(n[i]);
       }
       return;

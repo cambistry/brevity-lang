@@ -891,6 +891,9 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
   if (expr.type === 'ObjectMerge') {
     return `bv_object_merge([${expr.parts.map(p => genExpr(ctx, p, typeEnv, sCtx)).join(', ')}])`;
   }
+  if (expr.type === 'TupleRest') {
+    return `bv_object_rest(${genExpr(ctx, expr.source, typeEnv, sCtx)}, ${expr.skip}, [${expr.names.map(erlString).join(', ')}])`;
+  }
 
   if (expr.type === 'AsExpr') {
     const inner = genExpr(ctx, expr.expr, typeEnv, sCtx);

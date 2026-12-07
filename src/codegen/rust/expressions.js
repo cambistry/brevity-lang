@@ -710,7 +710,11 @@ function genRustExprBody(expr, typeEnv, eCtx) {
   }
   // A reply's spreads and fields, as one Tuple (src/as_check.js, mergeSpreads).
   if (expr.type === 'ObjectMerge') {
-    return `BvObject::merge(&[${expr.parts.map(p => `bv_val(&(${genRustExpr(p, typeEnv, eCtx)}))`).join(', ')}])`;
+    // Each part as the tuple it is (its wire form would lose where its named fields are).
+    return `BvObject::merge(&[${expr.parts.map(p => `(${genRustExpr(p, typeEnv, eCtx)}).bv_object()`).join(', ')}])`;
+  }
+  if (expr.type === 'TupleRest') {
+    return `BvObject::rest((${genRustExpr(expr.source, typeEnv, eCtx)}).bv_object(), ${expr.skip}, &[${expr.names.map(n => JSON.stringify(n)).join(', ')}])`;
   }
   if (expr.type === 'ObjectConstructor' || expr.type === 'ObjectLiteral') {
     const positional = expr.args.filter(a => a.positional);

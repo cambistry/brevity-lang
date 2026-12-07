@@ -1,3 +1,4 @@
+import { isShapeEnc } from './shape_holds.js';
 import { wireDefault } from './type_defaults.js';
 // `as T` renders a value as T or fails. This pass runs last in validate and turns
 // every `as` that the compiler can't settle into an `AsExpr`, which each backend
@@ -288,6 +289,19 @@ export function lowerAs(ast) {
   const awaitsReply = (v) => v?.type === 'DotCallExpr' || (v?.type === 'DotAccessExpr' && onActor(v)) || isMemberCall(v);
 
   const lowerStatement = (s, env, out) => {
+    // A changed tuple, \`b = (...a, z: 3)\`: bound whole, its parts merged.
+    if (s.type === 'Assign' && typeof s.name === 'string' && spreadsTuple(s.value)) {
+      visit(s.value, env);
+      const t = mergedShape(s.value.parts, env) ?? 'Tuple';
+      out.push({ type: 'TypedAssign', name: s.name, typeNameEnc: t, value: s.value, ...(s.loc && { loc: s.loc }) });
+      env.set(s.name, t);
+      return;
+    }
+    // \`:k, ...rest = a\`: the items named, then the rest, all of a but those.
+    if (s.type === 'DestructureAssign' && s.pattern?.some(i => i.rest && typeof i.name === 'string')) {
+      lowerRest(s, env, out);
+      return;
+    }
     // \`cell <- Svc.f()\`: the call bound first, as a typed bind of the cell's type is, then set.
     if (s.type === 'SetStatement' && !s.updateOp && awaitsReply(s.value)) {
       visit(s.value, env);
@@ -331,6 +345,75 @@ export function lowerAs(ast) {
     visit(s, env);
     bindScope(s, env);
     out.push(s);
+  };
+
+  // A shape as its positional types and its named ones, and back (\`['Integer', {k: 'Text'}]\`,
+  // or the map alone); null for a type that isn't one.
+  const shapeParts = (t) => {
+    if (!isShapeEnc(t)) return null;
+    if (!Array.isArray(t)) return { pos: [], named: { ...t } };
+    const last = t[t.length - 1];
+    return last !== null && typeof last === 'object' && !Array.isArray(last) ? { pos: t.slice(0, -1), named: { ...last } } : { pos: [...t], named: {} };
+  };
+  const shapeOf = ({ pos, named }) => (Object.keys(named).length ? (pos.length ? [...pos, named] : named) : pos);
+  // The shape a merge of these parts has, where each part's is known: positionals in order, of a
+  // name given twice the last.
+  const mergedShape = (parts, env) => {
+    const out = { pos: [], named: {} };
+    for (const p of parts) {
+      let s;
+      if (p.type === 'ObjectLiteral' || p.type === 'ObjectConstructor') {
+        s = { pos: [], named: {} };
+        for (const a of p.args) {
+          const t = a.typeEnc ?? (typeof a.type === 'string' ? a.type : undefined) ?? inferType(a.expr, env);
+          if (t === undefined || t === null) return null;
+          if (a.positional) s.pos.push(t); else s.named[a.key ?? a.name] = t;
+        }
+      } else s = shapeParts(p.type === 'Identifier' || p.type === 'RefRead' ? env.get(p.name) : inferType(p, env));
+      if (!s) return null;
+      out.pos.push(...s.pos);
+      Object.assign(out.named, s.named);
+    }
+    return shapeOf(out);
+  };
+
+  // A tuple written with a spread (\`(...a, z: 3)\`), and one merged from its parts.
+  const spreadsTuple = (e) => (e?.type === 'ObjectConstructor' || e?.type === 'ObjectLiteral') && (e.args || []).some(a => a.spread);
+  const toMerge = (node) => {
+    const parts = [];
+    let run = [];
+    const flush = () => { if (run.length) parts.push({ type: 'ObjectLiteral', args: run }); run = []; };
+    for (const a of node.args) {
+      if (a.spread) { flush(); parts.push(a.expr); } else run.push(a);
+    }
+    flush();
+    for (const k of Object.keys(node)) if (k !== 'loc') delete node[k];
+    Object.assign(node, { type: 'ObjectMerge', parts });
+  };
+
+  // \`:k, ...rest = a\`: the other items bound from a as before, then \`rest\`: a without the
+  // positionals they take and the names they name. A source that isn't a name is bound first,
+  // so it's read once.
+  const lowerRest = (s, env, out) => {
+    const rest = s.pattern.find(i => i.rest);
+    const others = s.pattern.filter(i => i !== rest);
+    let source = s.source;
+    if (source?.type !== 'Identifier' && source?.type !== 'RefRead') {
+      // Bound whole: as its shape where that's known, else as a tuple.
+      const name = raw('r');
+      const t = inferType(source, env);
+      lowerStatement(typedAssign(name, isShapeEnc(t) ? t : 'Tuple', source), env, out);
+      source = { type: 'Identifier', name };
+    } else visit(source, env);
+    // They take part of it, as \`x, ... = a\` does: a prefix (src/validate.js).
+    if (others.length) lowerStatement({ ...s, pattern: others, source, prefix: true }, env, out);
+    const skip = others.filter(i => i.positional || (i.discard && i.key === undefined)).length;
+    const names = others.filter(i => i.named || i.key !== undefined).map(i => i.key ?? i.name);
+    // Its shape, where the source's is known: the source's but those.
+    const from = shapeParts(env.get(source.name));
+    const t = from ? shapeOf({ pos: from.pos.slice(skip), named: Object.fromEntries(Object.entries(from.named).filter(([k]) => !names.includes(k))) }) : 'Tuple';
+    out.push({ type: 'TypedAssign', name: rest.name, typeNameEnc: t, value: { type: 'TupleRest', source, skip, names }, ...(s.loc && { loc: s.loc }) });
+    env.set(rest.name, t);
   };
 
   // A reply that spreads a Tuple beside other fields (\`return ...a, z: 3\`) replies them all:
@@ -445,6 +528,11 @@ export function lowerAs(ast) {
       // reply, in its wire form: each is read into its type on arrival.
       if (typeof node.name === 'string' && !node.name.startsWith('@@') && node.type !== 'Function') checkParams(node);
       if (node.expr) visit(node.expr, inner);
+      return;
+    }
+    if (spreadsTuple(node)) {
+      toMerge(node);
+      node.parts.forEach(part => visit(part, env));
       return;
     }
     if (node.type === 'ObjectLiteral' || node.type === 'ObjectConstructor') {

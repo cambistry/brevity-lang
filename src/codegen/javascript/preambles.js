@@ -862,19 +862,24 @@ const BvObject = {
     return s.positional[0];
   },
   // Tuples as one: their positionals in order, their named fields together. A name two of
-  // them give is an error.
+  // them give: the last wins.
   merge(parts) {
     const positional = [];
     const named = {};
     for (const p of parts) {
       const s = BvObject.pack(p);
       positional.push(...s.positional);
-      for (const [k, v] of Object.entries(s.named)) {
-        if (Object.hasOwn(named, k)) throw new Error("'" + k + "' is named twice");
-        named[k] = v;
-      }
+      for (const [k, v] of Object.entries(s.named)) named[k] = v;
     }
     return { positional, named, positional_types: null, named_types: null };
+  },
+  // A tuple without its first \`skip\` positionals and the fields \`names\` names: a named rest
+  // (\`:k, ...rest = a\`).
+  rest(v, skip, names) {
+    const s = BvObject.pack(v);
+    const named = {};
+    for (const [k, x] of Object.entries(s.named)) if (!names.includes(k)) named[k] = x;
+    return { positional: s.positional.slice(skip), named, positional_types: null, named_types: null };
   },
   splat(s) {
     // A self-return's reply is the bare local self address.

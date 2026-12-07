@@ -3197,6 +3197,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
             delete inner.attestedAs;
             take(); // ,
             inner = parseInlineObject([{ positional: true, expr: inner, type }]);
+          } else if (inner.type === 'SpreadRead') {
+            // \`(...a)\`: a tuple of a's fields.
+            inner = AST.objectConstructor([spreadEntry({ positional: true, expr: inner, type: null })]);
           }
         }
         bareFuncAllowed = _prevBare;
@@ -4011,6 +4014,10 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       } else if (peek().type === 'DISCARD') {
         take(); // _
         pattern.push({ discard: true, idx: positionalIdx++ });
+      } else if (peek().type === 'ELLIPSIS' && tokens[pos + 1]?.type === 'IDENT') {
+        // A named rest: \`:k, ...rest = a\` binds the fields not named, positionals included.
+        take();
+        pattern.push({ rest: true, name: take().value });
       } else if (peek().type === 'ELLIPSIS') {
         // Spread marker for DI-namespace destructuring: `(...) = HTML`.
         // Valid only when the RHS is a DI dep; validator enforces that.
@@ -4070,9 +4077,12 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
 
   function parseInlineObject(args = []) {
     // Parses `1 as Integer, n + 0, key: "v" as Text, ...` into an ObjectConstructor node; `args`,
-    // the items already read before a comma.
+    // the items already read before a comma. `...a` spreads a tuple's fields into it.
     while (true) {
-      if (peek().type === 'NUMBER') {
+      if (peek().type === 'ELLIPSIS') {
+        take();
+        args.push({ spread: true, expr: parseExpr() });
+      } else if (peek().type === 'NUMBER') {
         const numTok = take();
         let typeName = null;
         if (isTypeAttestation()) typeName = consumeTypeAttestation();
@@ -4101,7 +4111,13 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       }
       if (peek().type === 'COMMA') { expectItemBeforeComma(undefined, 'the list'); consume(); } else { break; }
     }
-    return AST.objectConstructor(args);
+    // A first item read before the comma as a value may be a spread.
+    return AST.objectConstructor(args.map(spreadEntry));
+  }
+
+  // \`...a\` read as a value, as a tuple's entry: a spread of its fields.
+  function spreadEntry(a) {
+    return a.positional && a.expr?.type === 'SpreadRead' && !a.type ? { spread: true, expr: a.expr.expr } : a;
   }
 
   function parseListDestructureAssign() {
@@ -4157,7 +4173,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       let i = pos;
       while (i < tokens.length) {
         const t = tokens[i].type;
-        if (t === 'SIGIL' || t === 'COMMA' || t === 'COLON' || t === 'DISCARD' || t === 'IDENT') { i++; continue; }
+        if (t === 'SIGIL' || t === 'COMMA' || t === 'COLON' || t === 'DISCARD' || t === 'IDENT' || t === 'ELLIPSIS') { i++; continue; }
         break;
       }
       return tokens[i]?.type === 'EQUALS';
@@ -4287,6 +4303,10 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   }
 
   function parseRHSObjectElem() {
+    if (peek().type === 'ELLIPSIS') {
+      take();
+      return { spread: true, expr: parseExpr() };
+    }
     if (peek().type === 'SIGIL') {
       const name = take().value;
       // :name → named field, var name = key name
@@ -4346,7 +4366,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       if (elem === null) break;
       args.push(elem);
     }
-    return AST.objectLiteral(args);
+    return AST.objectLiteral(args.map(spreadEntry));
   }
 
   function parseTypedAssign(body, { onEmptyClauses = null } = {}) {
