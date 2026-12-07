@@ -1,6 +1,6 @@
 ---
 created: 2026-12-06
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/an-own-call-s-list-reply-passed-on-is-escaped-twice
+commit: https://github.com/cambistry/brevity-lang/commit/c0ea9244921a94fa9f1b77f949397b3c9f378138
 ---
 # Fix: an own call's List[Text] reply, passed straight into another, is escaped twice (js)
 
