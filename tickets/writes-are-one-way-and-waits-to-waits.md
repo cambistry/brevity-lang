@@ -1,5 +1,6 @@
 ---
 created: 2026-12-07
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/writes-are-one-way-and-waits-to-waits
 ---
 # `<-` is one-way; `<--` and `<||` wait
 
