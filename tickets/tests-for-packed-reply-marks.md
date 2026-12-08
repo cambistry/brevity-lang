@@ -18,13 +18,17 @@ service call. Wanted, as runtime tests on every target:
   isn't among them, its reply's emptiness goes unseen on erlang. Fix that if so.
 - **A writer with a declared reply type** at the same place: its value, not an empty reply.
 
-## Blocked
+## Done (2026-12-08)
 
-Waits on `infer-type-types-actor-function-and-anything-values` (Review) landing. Done on
-`t/tests-for-packed-reply-marks` (WIP commit): `__tests__/classes/packed_replies.test.js`, each
-packed path as a function's value and the writer lambdas; fixes for what it found: erlang marks a
-handler-local writer's call `replyOrSelf` (src/call_types.js), rust binds a handler-local function
-called from a lambda, a ref-field callback as a function's value is awaited on erlang and rust and
-typed by its field's reply (src/call_types.js). Left: "on an instance a function replied" fails on
-erlang and rust (the null-address bug that branch fixes). Next, once it lands: rebase, run the
-file on every target, the full suite, ready. Filed: `a-function-field-built-here-holds-the-function-not-its-address`.
+- `__tests__/classes/packed_replies.test.js`, every target: as a function's value, a call on a
+  child, on an instance in a cell, on one the function built, a reference field's callback (its
+  address the caller's), and a remote (beside it in `instance_cell_reads.test.js`). A held
+  instance a function replied is on `infer-type-types-actor-function-and-anything-values`
+  (`value_types.test.js`), whose fix it needs. A lambda ending in a writer, in `over`: the
+  actor's own, one bound in the handler, one declaring its reply type (in `List.map`).
+- Fixed what they found: a handler-local writer's call is marked `replyOrSelf`
+  (src/call_types.js), so erlang reads its empty reply; rust binds a handler-local function a
+  lambda calls (statements.js); a reference field's callback as a function's value is awaited on
+  erlang and rust, and typed by its field's one reply (call_types.js).
+- Filed: `a-function-field-built-here-holds-the-function-not-its-address` (Exterminate): a field
+  filled with `&own` here holds the function, not its address, on every target.
