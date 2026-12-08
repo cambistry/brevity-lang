@@ -1,5 +1,6 @@
 ---
 created: 2026-12-07
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-a-construction-in-a-file-level-construction-s-args-doesn-t-build
 ---
 # Rust: a construction in a file-level construction's args doesn't build
 
