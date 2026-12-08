@@ -1,6 +1,6 @@
 ---
 created: 2026-12-08
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-name-bound-again-as-a-cell-is-read-as-the-later-cell
+commit: https://github.com/cambistry/brevity-lang/commit/acd5d0dbdbb05f38d11b810284ae3621733a81af
 ---
 # A name bound again as a cell is read as the later cell
 
