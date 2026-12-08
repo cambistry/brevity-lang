@@ -63,6 +63,62 @@ describe('a read before its declaration — validation', () => {
   });
 });
 
+// A body runs in text order too: a cell of its own is read or written only below its line.
+describe("a read before its declaration in a body — validation", () => {
+  it('a direct read', () => {
+    expect(() => compileSource(`
+@body = {
+  k = c
+  c *Integer = 5
+  return k: k
+}
+`)).toThrow(/'c' is read before its declaration \(by 'k'\) — declare 'c' above it/);
+  });
+
+  it('a read in a local function the line calls', () => {
+    expect(() => compileSource(`
+@body = {
+  f = () -> c
+  x = f()
+  c *Integer = 5
+  return x: x
+}
+`)).toThrow(/'c' is read before its declaration \(by 'x', through 'f'\)/);
+  });
+
+  it('a read in a nested block', () => {
+    expect(() => compileSource(`
+@body = (n Integer) -> {
+  if (n > 0) {
+    y = c + n
+    c *Integer = 2
+    return y: y
+  }
+  return y: 0
+}
+`)).toThrow(/'c' is read before its declaration \(by 'y'\)/);
+  });
+
+  it('a read in the parallel assignment that declares it', () => {
+    expect(() => compileSource(`
+@body = {
+  c *Integer, k = 5, c
+  return k: k
+}
+`)).toThrow(/'c' is read before its declaration \(by 'c, k'\)/);
+  });
+
+  it('a local function that refers to a later cell, called below it, is fine', () => {
+    expect(() => compileSource(`
+@body = {
+  f = () -> c
+  c *Integer = 5
+  return x: f()
+}
+`)).not.toThrow();
+  });
+});
+
 // ═══════════════════════════════════════════════════════════════════════════════
 // A class whose construction reads cells of the actor around it declared below the
 // line that makes it isn't waited for. Its reads are messages to that actor, so they

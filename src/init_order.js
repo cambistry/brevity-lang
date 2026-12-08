@@ -248,6 +248,47 @@ export function checkInitOrder(ast) {
     });
   }
   checkMergedOrder(actors);
+  for (const actor of actors) checkBodyOrder(actor);
+}
+
+// A body runs in text order too. Its cells are bound from the block's start
+// (src/names.js), so a read of one above its line resolves; it's an error here, as in
+// a constructor block. What runs at a line is read as there: the statement itself, a
+// local function it calls, a function it hands to `over`.
+function checkBodyOrder(actor) {
+  const noClasses = { nestedClass: () => null, constructionReads: () => ({ own: new Map(), writes: new Map(), outer: [] }) };
+  const top = new Set([actor.constructorBody, actor.initBody]);
+  const isCell = (s) => s?.type === 'RefDecl' || ((s?.type === 'Assign' || s?.type === 'TypedAssign') && s.isRef);
+  const checkBlock = (body) => {
+    const declaredAt = new Map();
+    body.forEach((s, i) => { if (isCell(s) && !declaredAt.has(s.name)) declaredAt.set(s.name, i); });
+    if (!declaredAt.size) return;
+    const functions = body
+      .filter(s => (s?.type === 'Assign' || s?.type === 'TypedAssign') && s.value?.type === 'Function')
+      .map(s => ({ name: s.name, params: s.value.params, body: s.value.body ?? [s.value.expr] }));
+    const reader = makeReader({ functions }, noClasses);
+    body.forEach((s, i) => {
+      const r = reader.readsOf(s);
+      for (const [verb, uses] of [['read', r.own], ['written', r.writes]]) for (const [name, via] of uses) {
+        const at = declaredAt.get(name);
+        if (at === undefined || at < i) continue;
+        const through = via ? `, through '${via}'` : '';
+        throw new Error(`'${name}' is ${verb} before its declaration (by ${statementLabel(s)}${through}) — declare '${name}' above it`);
+      }
+    });
+  };
+  const walk = (node) => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) {
+      if (!top.has(node) && node.some(isCell)) checkBlock(node);
+      for (const n of node) walk(n);
+      return;
+    }
+    for (const [k, v] of Object.entries(node)) if (k !== 'enclosing' && k !== 'loc' && v && typeof v === 'object') walk(v);
+  };
+  for (const f of actor.functions || []) walk(f.body);
+  walk(actor.constructorBody);
+  walk(actor.initBody);
 }
 
 // A subclass's construction as the merge runs it (src/subclass.js): its own lines, with
@@ -342,7 +383,11 @@ function constructionCall(s) {
 }
 
 function statementLabel(s) {
-  const names = declaredNames(s);
+  // A body's destructure declaring cells holds each under a local of its own (src/parser.js,
+  // lowerCellDestructures): the item is named for its cell.
+  const names = s.type === 'DestructureAssign' && s.pattern.some(q => q.cellName)
+    ? s.pattern.map(q => q.cellName ?? q.name)
+    : declaredNames(s);
   if (names.length) return `'${names.join(', ')}'`;
   const callee = s.expr?.callee?.name ?? s.expr?.method;
   if (callee) return `'${callee}(…)'`;

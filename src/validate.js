@@ -1869,6 +1869,9 @@ function validateProgram(ast, options = {}) {
   typeRemoteDestructures(ast, remotesParsed);
   // Again, for the calls the passes since have typed (\`if (c) "" else f(n)\` as a reply).
   inferCallBinds(ast, callBindArgs);
+  // ── A block reads a cell only below its declaration ──────
+  // Before binds are refused untyped: a read above its cell's line leaves its bind untyped.
+  checkInitOrder(ast);
   // Every bind is typed now that can be: what's left is refused, or kept untyped on purpose.
   refuseUntypedBinds(ast, remotesParsed);
   checkDeclaredReturns(ast);
@@ -1880,8 +1883,6 @@ function validateProgram(ast, options = {}) {
     for (const p of actor.initParams || []) if (p.typeEnc !== undefined && !env.has(p.name)) env.set(p.name, p.typeEnc);
     return env;
   });
-  // ── A constructor block reads a cell only below its declaration ──────
-  checkInitOrder(ast);
   checkUniqueNames(ast);
   checkReplyAnnotations(ast);
   // Last, so every check above reads `as` as written.

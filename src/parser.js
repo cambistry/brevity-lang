@@ -8197,8 +8197,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           const pub = cells.find(q => q.name.startsWith('@'));
           if (pub) throw new Error(`'${pub.shown}': a public cell is declared at an actor's level, not in a function's body`);
           const hidden = (q) => `${q.name.replace(/^#/, '')}__cell`;
-          // The local keeps the item's type, and its \`shown\`, so a message about it names the item.
-          const pattern = stmt.pattern.map(({ cell, ...q }) => (cell ? { ...q, name: hidden(q) } : q));
+          // The local keeps the item's type, and its \`shown\` and \`cellName\`, so a message about
+          // it names the item.
+          const pattern = stmt.pattern.map(({ cell, ...q }) => (cell ? { ...q, name: hidden(q), cellName: q.name } : q));
           const decls = cells.map(q => AST.refDecl(q.name, q.type, AST.identifier(hidden(q))));
           node.splice(i, 1, { ...stmt, pattern }, ...decls);
           i += decls.length;
