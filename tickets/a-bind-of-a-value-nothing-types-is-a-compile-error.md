@@ -1,6 +1,6 @@
 ---
 created: 2026-12-05
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-bind-of-a-value-nothing-types-is-a-compile-error
+commit: https://github.com/cambistry/brevity-lang/commit/2abe4a43364eba78dec92e24cc6b0b7be2e37d71
 ---
 # A bind of a value nothing types is a compile error
 
@@ -48,3 +48,5 @@ Wanted: the check where the Work section put it. Every data bind `typeUntypedBin
 untyped is refused, except the kinds kept untyped on purpose (an actor, a function, `Anything`,
 a List of anything). The inference gaps that surfaces are fixed or filed, never left silent. The
 tests, the error's wording and the note's line can stay. Moved to To Do.
+
+Answered by 2abe4a43 (a-bind-of-a-value-nothing-types-is-a-compile-error).
