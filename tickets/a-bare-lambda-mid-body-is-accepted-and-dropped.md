@@ -1,6 +1,6 @@
 ---
 created: 2026-12-07
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-bare-lambda-mid-body-is-accepted-and-dropped
+commit: https://github.com/cambistry/brevity-lang/commit/d069b5635f1cc1d146626aedb37c09152fa43160
 ---
 # A bare lambda mid-body is accepted and dropped
 
