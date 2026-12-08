@@ -4,3 +4,4 @@ a-destructure-s-names-take-their-reply-slots-types
 no-type-is-a-compile-error-everywhere
 fix-the-board-s-start-test-times-out-under-load
 rust-inliners-drop-statements-they-don-t-generate
+rust-a-construction-in-a-file-level-construction-s-args-doesn-t-build
