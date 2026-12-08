@@ -11,3 +11,4 @@ tests-for-packed-reply-marks
 the-call-typing-loop-is-bounded
 only-a-body-s-last-statement-is-its-value
 unused-value-tests-cover-a-write-in-parens
+erlang-and-rust-a-call-on-an-instance-a-function-replies-goes-to-null
