@@ -33,14 +33,43 @@ const lineOf = (node) => {
   return undefined;
 };
 
+// A value's text, as written: one of the effect-free values refused here, or null.
+const textOf = (e) => {
+  if (!e || typeof e !== 'object') return null;
+  const all = (xs) => { const ts = xs.map(textOf); return ts.includes(null) ? null : ts; };
+  switch (e.type) {
+    case 'Identifier': case 'RefRead': return e.name;
+    case 'StringLiteral': return `"${e.value}"`;
+    case 'IntLiteral': case 'DecimalLiteral': case 'FloatLiteral': case 'BoolLiteral': return String(e.value);
+    case 'NullLiteral': return 'null';
+    case 'SelfValue': return 'self';
+    case 'ParenExpr': { const t = textOf(e.expr); return t === null ? null : `(${t})`; }
+    case 'UnaryExpr': { const t = textOf(e.operand ?? e.expr); return t === null ? null : `${e.op === 'not' ? 'not ' : e.op}${t}`; }
+    case 'BinaryExpr': { const [l, r] = all([e.left, e.right]) ?? []; return l === undefined ? null : `${l} ${e.op} ${r}`; }
+    case 'ListLiteral': { const ts = all((e.elements || []).map(x => x?.expr ?? x)); return ts && `[${ts.join(', ')}]`; }
+    case 'ObjectLiteral': case 'ObjectConstructor': {
+      const ts = all((e.args || []).map(a => a.expr));
+      return ts && `(${ts.map((t, i) => (e.args[i].positional === false || e.args[i].key ? `${e.args[i].key ?? e.args[i].name}: ${t}` : t)).join(', ')})`;
+    }
+    case 'TypeConstruction': {
+      const parts = [];
+      for (const a of e.args || []) {
+        if (a?.type === 'NamedArgsBag') {
+          for (const [k, v] of Object.entries(a.fields || {})) { const t = textOf(v); if (t === null) return null; parts.push(`${k}: ${t}`); }
+        } else { const t = textOf(a); if (t === null) return null; parts.push(t); }
+      }
+      return `${e.typeName}(${parts.join(', ')})`;
+    }
+    default: return null;
+  }
+};
+
 // How the error names the value: its text, where it is short.
 const shown = (e) => {
   if (e.type === 'Function') return "'{ … }', a function,";
   if (e.type === 'FnRef') return `'&${e.name}', a function,`;
-  if (e.type === 'Identifier' || e.type === 'RefRead') return `'${e.name}'`;
-  if (e.type === 'StringLiteral') return `'"${e.value}"'`;
-  if (['IntLiteral', 'DecimalLiteral', 'FloatLiteral', 'BoolLiteral'].includes(e.type)) return `'${e.value}'`;
-  return 'This line';
+  const t = textOf(e);
+  return t !== null && t.length <= 40 ? `'${t}'` : 'This line';
 };
 
 export function rejectUnusedValues(ast) {

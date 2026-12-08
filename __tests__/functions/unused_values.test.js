@@ -15,7 +15,7 @@ describe('a value nothing uses', () => {
         k + 2
         4
       }
-    `)).toThrow('This line is a value, and nothing uses it: bind it, return it, or remove it (line 4)');
+    `)).toThrow("'k + 2' is a value, and nothing uses it: bind it, return it, or remove it (line 4)");
   });
 
   it('is refused as a name before a body\'s last line', () => {
@@ -45,6 +45,16 @@ describe('a value nothing uses', () => {
         n
       }
     `)).toThrow("'( … )' is a value, and nothing uses it: bind it, return it, or remove it");
+  });
+
+  it('is refused as a write in parens before a body\'s last line', () => {
+    expect(() => compileSource(`
+      c *Integer = 0
+      @f! = (n Integer) -> {
+        (c <- n)
+        return c
+      }
+    `)).toThrow("'(c <- …)' is a value, and nothing uses it: write 'c <- …' to send the write, or 'c <-- …' to wait for it");
   });
 
   it('is refused at the end of a silent function, whose last line is no reply', () => {
@@ -81,13 +91,13 @@ describe('a value nothing uses', () => {
         T(a: 1)
         2
       }
-    `)).toThrow('This line is a value, and nothing uses it: bind it, return it, or remove it (line 4)');
+    `)).toThrow("'T(a: 1)' is a value, and nothing uses it: bind it, return it, or remove it (line 4)");
   });
 
   it('is refused as a branch\'s value of an `if` standing as a statement', () => {
     expect(() => compileSource(`
       @g = (k Integer) -> {
-        if k == 1 { 5 } else { 6 }
+        if (k == 1) 5 else 6
         return 2
       }
     `)).toThrow("'5' is a value, and nothing uses it: bind it, return it, or remove it (line 3)");
@@ -97,7 +107,7 @@ describe('a value nothing uses', () => {
     expect(() => compileSource(`
       @g = (k Integer) -> {
         if k == 2 {
-          if k == 3 { 6 } else { 7 }
+          if (k == 3) 6 else 7
         } else if k == 4 { 8 }
         return 2
       }
@@ -123,16 +133,23 @@ describe('a value something uses', () => {
   it('compiles as the values of an `if` that is the reply, bound or returned', () => {
     expect(() => compileSource(`
       @tail = (k Integer) -> {
-        if k == 1 { 5 } else { 6 }
+        if (k == 1) 5 else 6
       }
       @bound = (k Integer) -> {
-        x Integer = if k == 1 { 5 } else { 6 }
+        x Integer = if (k == 1) 5 else 6
         return x
       }
       @returned = (k Integer) -> {
-        return if k == 1 {
-          if k == 2 { 5 } else { 6 }
-        } else { 7 }
+        return if (k == 1) (if (k == 2) 5 else 6) else 7
+      }
+    `)).not.toThrow();
+  });
+
+  it('compiles as a write in parens on a body\'s last line, its reply', () => {
+    expect(() => compileSource(`
+      c *Integer = 0
+      @f! = (n Integer) : Integer -> {
+        (c <- n)
       }
     `)).not.toThrow();
   });

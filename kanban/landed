@@ -684,3 +684,4 @@ rust-a-construction-in-a-file-level-construction-s-args-doesn-t-build
 a-destructure-s-names-take-their-reply-slots-types
 rust-inliners-drop-statements-they-don-t-generate
 the-call-typing-loop-is-bounded
+unused-value-tests-cover-a-write-in-parens
