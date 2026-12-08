@@ -1,5 +1,6 @@
 ---
 created: 2026-12-07
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/js-a-list-mapped-from-instance-calls-in-a-class-replies-a-cons-list
 ---
 # js: a List mapped from instance calls in a class goes out as a cons list
 
