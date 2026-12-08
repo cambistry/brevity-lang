@@ -481,7 +481,7 @@ describe('calling a function value', () => {
   it('in a list, called directly', async () => {
     await expectBehavior(script,
       { input: { id: '23', op: 'inListDirect', from: 'c' } },
-      { output: { id: '23', re: [{ r: [2, 3] }], ty: [{ r: ['Integer', 'Integer'] }], to: 'c' } },
+      { output: { id: '23', re: [{ r: [2, 3] }], ty: [{ r: ['%t', 'List', ['Integer']] }], to: 'c' } },
     );
   });
 

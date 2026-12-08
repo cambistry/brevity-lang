@@ -192,6 +192,9 @@ export function markCallResultTypes(ast) {
       if (node.type === 'DotAccessExpr') {
         visit(node.object, true);
         for (const [k, v] of Object.entries(node)) if (k !== 'object' && v && typeof v === 'object') visit(v);
+      } else if (node.type === 'ListLiteral') {
+        // A List's element (`[f(), 3]`): the reply read as its type, so the List is typed by it.
+        for (const e of node.elements || []) visit(e, true);
       } else if (BUILT_IN_METHODS.has(node.type)) {
         // A built-in method's arg (`List.size(f())`): the reply read as its type.
         for (const a of node.args || []) visit(a, true);

@@ -1478,8 +1478,9 @@ bv_ty_of(V, M) ->
     K = bv_as_kind(V),
     Alt = case K of <<"Integer">> -> [<<"Float">>, <<"Decimal">>]; <<"null">> -> [<<"List">>]; _ -> [] end,
     %% A type's value already in its wire form is a list: when the union's one member besides
-    %% null is a type, that's what the value is (\`T | null\`, as \`List.find\` gives).
-    Types_ = [E || {Ek, _} = E <- M, Ek =/= <<"null">>],
+    %% null is a type, that's what the value is (\`T | null\`, as \`List.find\` gives). An
+    %% 'Anything' slot holds every type and no null: a List there is a List.
+    Types_ = case lists:keymember(<<"null">>, 1, M) of true -> [E || {Ek, _} = E <- M, Ek =/= <<"null">>]; false -> [] end,
     case bv_ty_pick_([K | Alt] ++ [<<"*">>], M) of
         {ok, T} -> T;
         none when is_list(V), length(Types_) =:= 1 -> case Types_ of [{<<":", _/binary>>, T1}] -> T1; _ -> El1 = [E || {Ek, _} = E <- M, Ek =/= <<"List">>], [bv_ty_of(X, El1) || X <- V] end;

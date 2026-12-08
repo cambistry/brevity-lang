@@ -625,12 +625,13 @@ const _bvTyOf = (v, m) => {
   const pick = (kind) => m.find(e => e[0] === kind);
   // A type's value already in its wire form is an array with items: when the union's one member
   // besides null is a type, that's what the value is (\`T | null\`, as \`List.find\` gives). A
-  // held List is cons cells, or the empty List: never that.
+  // held List is cons cells, or the empty List: never that. An \`Anything\` slot holds every type
+  // and no null: a List there is a List.
   const types = m.filter(e => e[0] !== 'null');
   const hit = pick(k)
     || (k === 'Integer' && (pick('Float') || pick('Decimal')))
     || (k === 'null' && pick('List'))
-    || (k === 'List' && Array.isArray(v) && v.length > 0 && types.length === 1 && types[0][0].startsWith(':') && types[0])
+    || (k === 'List' && Array.isArray(v) && v.length > 0 && types.length === 1 && types[0][0].startsWith(':') && pick('null') && types[0])
     || pick('*');
   // A Tuple is tagged with its shape, never a name (notes/tuple-2026-12-06.md).
   // Only a Tuple's own value has one: a plain object, or entries keeping their shape.
