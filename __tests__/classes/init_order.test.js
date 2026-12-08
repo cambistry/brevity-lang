@@ -108,17 +108,6 @@ describe("a read before its declaration in a body — validation", () => {
 `)).toThrow(/'c' is read before its declaration \(by 'c, k'\)/);
   });
 
-  it('a name bound above, read before a cell of that name below, is the binding above', () => {
-    expect(() => compileSource(`
-@body = {
-  i = 3
-  k Integer = i + 1
-  i *Integer = 0
-  return k: k
-}
-`)).not.toThrow();
-  });
-
   it('a local function that refers to a later cell, called below it, is fine', () => {
     expect(() => compileSource(`
 @body = {

@@ -647,6 +647,36 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   const declareLocal = (name) => { if (name) currentScope().add(name); };
 
   const isKnownLocal = (name) => localScopes.some(scope => scope.has(name));
+  // A block binds a name once as a cell: a local and a cell of one name in one block, or a cell
+  // declared twice, is an error naming both lines. A local bound again is SSA rebinding, and an
+  // inner block's binding is its own. \`starts\` pairs a statement's index in \`body\` with the
+  // line it starts on, as the block's loop read it.
+  const oneCellEach = (body, starts) => {
+    const lineOf = (i) => { let line; for (const [at, l] of starts) { if (at > i) break; line = l; } return line; };
+    const seen = new Map();
+    const bindingsOf = (st) => {
+      switch (st?.type) {
+        case 'RefDecl': return [[st.name, true]];
+        case 'Assign': case 'TypedAssign': case 'StateAssign': return [[st.name, !!st.isRef]];
+        case 'DestructureAssign': case 'ListDestructure':
+          return (st.pattern || []).filter(q => !q.discard && typeof q.name === 'string').map(q => [q.name, !!q.cell]);
+        default: return [];
+      }
+    };
+    body.forEach((st, i) => {
+      for (const [name, cell] of bindingsOf(st)) {
+        if (typeof name !== 'string') continue;
+        const line = lineOf(i);
+        const before = seen.get(name);
+        if (before && (cell || before.cell)) {
+          if (before.cell && cell) throw new Error(`'${name}' is declared a cell on line ${before.line} and again on line ${line}: a block declares a cell once (line ${line})`);
+          const [first, second] = before.cell ? ['declared a cell', 'bound as a local'] : ['bound as a local', 'declared a cell'];
+          throw new Error(`'${name}' is ${first} on line ${before.line} and ${second} on line ${line}: in one block a name is a local or a cell, not both. Give one another name (line ${line})`);
+        }
+        if (!before || cell) seen.set(name, { cell, line });
+      }
+    });
+  };
   const addRef = (name, typeName = null) => refVarScopes[refVarScopes.length - 1].set(name, typeName);
   // A param's name, in its function's scope: it hides any cell of that name around it.
   const LOCAL = Symbol('local');
@@ -4843,12 +4873,14 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
 
     const isStop = () => (lineal ? atLinealEnd() : peek().type === 'BLOCK_SEP' || peek().type === 'EOF' || (stopToken && peek().type === stopToken));
     const body = [];
+    const starts = [];
     let last = -1;
     while (!isStop()) {
       expectStatementEnd(last, () => peek().type === 'DOT' || (peek().type === 'KEYWORD' && peek().value === 'end'));
       last = pos;
       if (lineal) skipBlanks(); else skipNewlines();
       if (isStop()) break;
+      starts.push([body.length, peek().line]);
 
       // `use` in a body binds over the whole of it (src/validate.js).
       if (peek().type === 'KEYWORD' && peek().value === 'use' && isUseStatementAt(pos)) {
@@ -5172,6 +5204,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         }
       }
     }
+    oneCellEach(body, starts);
     readonlyParamScopes.pop();
     refVarScopes.pop();
     localScopes.pop();
@@ -5853,6 +5886,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     const ownTypes = [];
     const asClauses = [];
     const constructorBody = [];
+    const actorStarts = [];
     // A value in a constructor block is an expression statement: the block has no
     // tail value.
     const pushValueStatement = () => {
@@ -5939,6 +5973,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       }
       skipBlanks();
       if (peek().type === 'EOF' || isEnd()) break;
+      actorStarts.push([constructorBody.length, peek().line]);
       // A destructure binds each name as a cell, as \`a = f()\` does (made so below).
       // A core type's functions (\`map, filter = List\`) and an actor's entry (\`[k] = …\`) are their own.
       // `@a, b = …` in a type's block: a destructure whose `@` names are public. The `@`s are
@@ -6499,6 +6534,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     // The last statement's too: an entry's handler that ends the body takes its key.
     markKey();
     markPut();
+    oneCellEach(constructorBody, actorStarts);
     // The file's `new`: the file is the singleton, so its class is a class of the
     // file (src/singleton_classes.js).
     if (isFileTop) {

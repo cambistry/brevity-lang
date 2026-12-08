@@ -457,8 +457,8 @@ splitPane = (slug Text, body List[Text], room Integer) -> {
   head = Text.size(" #{titleOf(slug)}")
   when = if (createdOf(slug) == "") "" else " · #{createdOf(slug)}"
   line = fit(" #{titleOf(slug)}#{when} · #{slug}.md", width)
-  i = List.index_of(claimSlugs, slug)
-  claimed List[Text] = if (i < 0) [] else ["\u{1b}[38;5;#{List.at(claimColours, i)}m#{fit(" #{List.at(claimLines, i)}", width)}\u{1b}[0m"]
+  claimAt = List.index_of(claimSlugs, slug)
+  claimed List[Text] = if (claimAt < 0) [] else ["\u{1b}[38;5;#{List.at(claimColours, claimAt)}m#{fit(" #{List.at(claimLines, claimAt)}", width)}\u{1b}[0m"]
   top List[Text] = List.concat(List.concat(rule, ["\u{1b}[1m#{Text.take(line, head)}\u{1b}[0m\u{1b}[2m#{Text.from(line, head)}\u{1b}[0m"]), List.append(claimed, fit("", width)))
   space Integer = Math.max(0, room - List.size(top))
   shown = if (List.size(body) > space) List.append(List.take(body, Math.max(0, space - 1)), "…") else body
