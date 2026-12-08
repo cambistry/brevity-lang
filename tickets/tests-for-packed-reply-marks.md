@@ -17,3 +17,14 @@ service call. Wanted, as runtime tests on every target:
   calls of the actor's own functions (`markReplyShapes`, src/call_types.js); if a local writer
   isn't among them, its reply's emptiness goes unseen on erlang. Fix that if so.
 - **A writer with a declared reply type** at the same place: its value, not an empty reply.
+
+## Blocked
+
+Waits on `infer-type-types-actor-function-and-anything-values` (Review) landing. Done on
+`t/tests-for-packed-reply-marks` (WIP commit): `__tests__/classes/packed_replies.test.js`, each
+packed path as a function's value and the writer lambdas; fixes for what it found: erlang marks a
+handler-local writer's call `replyOrSelf` (src/call_types.js), rust binds a handler-local function
+called from a lambda, a ref-field callback as a function's value is awaited on erlang and rust and
+typed by its field's reply (src/call_types.js). Left: "on an instance a function replied" fails on
+erlang and rust (the null-address bug that branch fixes). Next, once it lands: rebase, run the
+file on every target, the full suite, ready. Filed: `a-function-field-built-here-holds-the-function-not-its-address`.
