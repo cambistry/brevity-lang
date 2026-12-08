@@ -35,6 +35,15 @@ describe('a typed item whose value its type can\'t hold — compile errors', () 
       @go = { a }
     `)).toThrow("Cannot bind 'a *Integer' to a value that is Text. Annotate 'a *Text', or coerce it with 'as Integer'");
   });
+
+  it('a cell item in a body, named as written', () => {
+    expect(() => compileSource(`
+      @go = {
+        a *Integer, b = "s", 1
+        return a
+      }
+    `)).toThrow("Cannot bind 'a *Integer' to a value that is Text. Annotate 'a *Text', or coerce it with 'as Integer'");
+  });
 });
 
 describe('typed items whose values fit', () => {
