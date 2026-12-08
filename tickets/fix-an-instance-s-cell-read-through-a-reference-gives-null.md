@@ -1,6 +1,6 @@
 ---
 created: 2026-12-07
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/fix-an-instance-s-cell-read-through-a-reference-gives-null
+commit: https://github.com/cambistry/brevity-lang/commit/cafd19f2e10213307a7399fc5a85ffd125cc0d8d
 ---
 # Fix: an instance's public cell read through a lambda param or a constructor param gives null
 
