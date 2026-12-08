@@ -1,6 +1,6 @@
 ---
 created: 2026-12-02
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/lineal-closer-with-a-space
+commit: https://github.com/cambistry/brevity-lang/commit/71c7809083510aac17ee906dd954623692e4b9b4
 ---
 # Lineal closer used  space instead of #: `end get`, `end @get`, `end #get`
 
