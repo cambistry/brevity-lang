@@ -4,6 +4,7 @@
 // `return v as T` would; src/validate.js checks the values against it.
 
 import { eachReturn } from './writer_body.js';
+import { isShapeEnc } from './shape_holds.js';
 
 const shownName = (fn) => (fn.name ? `'${fn.name}'` : 'This function');
 
@@ -17,6 +18,18 @@ function declare(fn) {
     const fields = r.fields ?? [];
     if (fields.length === 0 || fields[0]?.selfReturn) throw new Error(`${shownName(fn)} declares its return type, so each 'return' gives a value of it`);
     if (fields.length === 1 && fields[0].positional && fields[0].typeEnc === undefined) fields[0].typeEnc = t;
+    // Several values, of a declared shape (\`: (Text, k: Integer)\`): each its slot's.
+    else if (fields.length > 1 && isShapeEnc(t)) {
+      const list = Array.isArray(t) ? t : [t];
+      const named = list.find(e => e !== null && typeof e === 'object' && !Array.isArray(e)) ?? {};
+      const positional = list.filter(e => !(e !== null && typeof e === 'object' && !Array.isArray(e)));
+      let i = 0;
+      for (const f of fields) {
+        if (f.spread) continue;
+        const slot = f.positional ? positional[i++] : named[f.key ?? f.sigil ?? f.name];
+        if (slot !== undefined && f.typeEnc === undefined) f.typeEnc = slot;
+      }
+    }
   });
   // The tail is the last return point: a reply of its value, typed as the others are.
   const tail = body.at(-1);

@@ -10,6 +10,7 @@
 import { inferType } from './type_infer.js';
 import { intern, members as encMembers, unionOf, fnOf } from './type_enc.js';
 import { fnSignatureForm } from './codegen/fn_signature.js';
+import { isShapeEnc } from './shape_holds.js';
 
 // Each slot's type is encoded (`typeEnc`, src/type_enc.js).
 
@@ -139,10 +140,19 @@ export function returnShapes(fn, outer = null) {
   for (const { node, env } of returnPaths(fn, outer)) {
     const fields = node.fields ?? [];
     if (fields[0]?.selfReturn) { orSelf = true; continue; }
-    if (fields.some(f => f.spread || f.rest)) opaque = true;
-    addAlternative(alternatives, fields.map(f => {
+    // A spread of a value of a known shape gives that shape's slots; of any other, none known.
+    const spreadSlots = (f) => {
+      const t = f.expr ? inferType(f.expr, env) : env.get(f.name);
+      if (!isShapeEnc(t)) return null;
+      return (Array.isArray(t) ? t : [t]).flatMap(e => (e !== null && typeof e === 'object' && !Array.isArray(e)
+        ? Object.entries(e).map(([name, typeEnc]) => ({ name, typeEnc }))
+        : [{ name: null, typeEnc: e }]));
+    };
+    if (fields.some(f => f.rest || (f.spread && !spreadSlots(f)))) opaque = true;
+    addAlternative(alternatives, fields.flatMap(f => {
+      if (f.spread) return spreadSlots(f) ?? [];
       const enc = fieldTypeEnc(f, env);
-      return { name: fieldName(f), typeEnc: enc === undefined ? 'Anything' : enc };
+      return [{ name: fieldName(f), typeEnc: enc === undefined ? 'Anything' : enc }];
     }));
   }
   return { alternatives, orSelf, opaque };

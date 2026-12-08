@@ -9,6 +9,7 @@ import { checkEffects } from './effects.js';
 import { readDocument } from './service_doc.js';
 import { readParamsDocument } from './parser_types.js';
 import { fnAddressOf, fnSignatureForm } from './codegen/fn_signature.js';
+import { unionOf } from './type_enc.js';
 import { isFn, fnReply, fnSignature, fnSignatures, fnOf, optionalType, isNamedEntries, isShape, isList, listElement, listOf, show, members as encMembers, isUnion, isInstance, ownPath, ownNames, addressesIn, intern } from './type_enc.js';
 import { _opre_split as splitAddress, _opre_quote as quoteToken } from './codegen/opre_tokens.js';
 import { inferType, bindLocalType, typesCompatible as typesCompatibleEnc, binaryResultType as binaryResultTypeEnc, withoutNull, ANY_LIST } from './type_infer.js';
@@ -2132,7 +2133,103 @@ function refuseUntypedBinds(ast, remotesParsed) {
     const v = valueTypeOf(s.value, scope, { actor, classes, remotesParsed });
     if (v !== undefined) return v;
     throw new Error(`'${s.name}' needs a type: nothing gives its value one. Write it: '${s.name} T = …'`);
+  }, (s, scope, actor) => {
+    const items = (s.pattern || []).filter(it => typeof it?.name === 'string' && !it.discard && !it.rest && !it.spread && it.typeEnc === undefined);
+    if (!items.length) return;
+    const src = s.source;
+    // Taken from a value of anything (a rest param's), each is anything (typeUntypedBinds).
+    if ((src?.type === 'Identifier' || src?.type === 'RefRead') && scope.get(src.name) === 'Anything') return;
+    const slots = destructureSlots(src, scope, { actor, classes, remotesParsed });
+    const positional = slots?.filter(sl => sl.name === null) ?? [];
+    for (const it of items) {
+      // More names than a known shape has: the value gives none for this one.
+      if (slots && it.positional && it.idx >= positional.length) {
+        const label = src?.type === 'FunctionCallExpr' ? `${src.callee?.name}()` : src?.type === 'DotCallExpr' ? `${src.object?.name ?? '…'}.${src.method}()` : 'the value';
+        const takes = (s.pattern || []).filter(q => q?.positional).length;
+        throw new Error(`Arity mismatch: '${label}' returns ${positional.length} positional values, and this destructure takes ${takes}`);
+      }
+      const t = slots ? (it.positional ? positional[it.idx]?.typeEnc : slots.find(sl => sl.name === (it.key ?? it.name))?.typeEnc) : undefined;
+      if (t === undefined || t === RECURSES) throw new Error(`'${it.name}' needs a type: nothing gives its slot one. Write it: '${it.name} T'`);
+      it.typeEnc = t;
+    }
   });
+}
+
+// The slots a destructure's value gives, \`{ name, typeEnc }\` (a positional one's name null), or
+// null where none is known: a Dir entry's read (its text and version), a call of the actor's own
+// function or of an instance's, by the one shape it replies, a value of a shape.
+const MAYBE_TEXT = intern(unionOf(['Text', null]));
+function destructureSlots(src, scope, ctx) {
+  if (src?.type === 'DotCallExpr' && src.entryOp === 'read') return [{ name: null, typeEnc: MAYBE_TEXT }, { name: null, typeEnc: MAYBE_TEXT }];
+  const oneShape = (fns, outer) => {
+    if (!fns.length) return null;
+    const { alternatives, orSelf, opaque } = mergeShapes(fns.map(fn => returnShapes(withTailReply(bodied(fn)), outer(fn))));
+    return alternatives.length === 1 && !orSelf && !opaque && alternatives[0].every(sl => sl.typeEnc !== 'Anything') ? alternatives[0] : null;
+  };
+  const callee = src?.type === 'FunctionCallExpr' && (src.callee?.type === 'Identifier' || src.callee?.type === 'RefRead') ? src.callee.name : null;
+  // A name of a function type: by the type's reply.
+  if (callee && isFn(scope.get(callee))) {
+    const re = fnSignature(scope.get(callee))?.re;
+    return Array.isArray(re) && !isUnion(re) ? re.flatMap(e => (isNamedEntries(e) ? Object.entries(e).map(([name, typeEnc]) => ({ name, typeEnc })) : [{ name: null, typeEnc: e }])) : null;
+  }
+  // A lambda bound here: by its reply, with this scope's names and its params.
+  if (callee && scope.has(LAMBDA + callee)) {
+    const lambda = scope.get(LAMBDA + callee);
+    const env = new Map([...scope].filter(([k]) => !k.startsWith(LAMBDA)));
+    for (const p of lambda.params || []) if (p?.name) env.set(p.name, p.typeEnc ?? 'Anything');
+    return oneShape([lambda], () => env);
+  }
+  if (callee) {
+    // The actor's own, or one it inherits (a parent layer's, \`f__base_…\`): its parent's.
+    const byName = new Map((run.ast?.actors || []).filter(a => a.name).map(a => [a.name, a]));
+    const named = (a) => (a?.functions || []).filter(f => f.name === callee && !f.emptyOverload);
+    let owner = src.inheritedFrom ? byName.get(src.inheritedFrom) : ctx.actor;
+    for (const seen = new Set(); owner && !seen.has(owner) && !named(owner).length;) {
+      seen.add(owner);
+      owner = (owner.supertypes || []).map(st => byName.get(st.supertype)).find(Boolean) ?? null;
+    }
+    if (owner) return oneShape(named(owner), fnOuterTypes);
+  }
+  if (src?.type === 'DotCallExpr') {
+    const recv = valueTypeOf(src.object, scope, ctx);
+    // The class, by its name here; one made only of constructor clauses (\`C = Function()\`,
+    // then \`C << *(…) -> {…}\`) has no actor of its own.
+    const names = new Set([...(run.ast?.actors || []).map(a => a.name), ...(run.ast?.actors || []).flatMap(a => (a.functions || []).filter(f => f.actorDef).map(f => f.name))].filter(Boolean));
+    const clsName = typeof recv === 'string' ? [...names].find(n => n === recv || classEnc(n) === recv) : undefined;
+    const cls = clsName ? (run.ast.actors || []).find(a => a.name === clsName) ?? { name: clsName } : null;
+    const method = src.method.startsWith('@') ? src.method : '@' + src.method;
+    if (cls) {
+      // The class and each constructor clause appended to it (\`C << *(…) -> {…}\`): an instance
+      // is of any of them.
+      // A method a clause doesn't declare is its supertypes'.
+      const byName = new Map((run.ast.actors || []).filter(a => a.name).map(a => [a.name, a]));
+      const envs = new Map();
+      const methodFns = (c, seen = new Set()) => {
+        if (!c || seen.has(c)) return [];
+        seen.add(c);
+        const clauses = [c, ...(run.ast.actors || []).flatMap(a => (a.functions || []).filter(f => f.actorDef && f.name === c.name).map(f => f.actorDef))];
+        return clauses.flatMap(k => {
+          const env = new Map();
+          for (const v of k.stateVarDecls || []) if (v.typeNameEnc !== undefined) env.set(v.name, v.typeNameEnc);
+          for (const p of k.initParams || []) if (p.typeEnc !== undefined) env.set(p.key || p.name, p.typeEnc);
+          const own = (k.functions || []).filter(f => f.name === method && !f.emptyOverload);
+          for (const f of own) envs.set(f, env);
+          return own.length ? own : (k.supertypes || []).flatMap(st => methodFns(byName.get(st.supertype), seen));
+        });
+      };
+      return oneShape(methodFns(cls), fn => envs.get(fn));
+    }
+  }
+  // A cell holding an actor-level destructure's value (\`dN__body\`, src/parser.js
+  // lowerBodyDestructures), typed only as a tuple: the value it's set from.
+  if ((src?.type === 'Identifier' || src?.type === 'RefRead') && [undefined, 'Tuple', 'Anything'].includes(scope.get(src.name))) {
+    const set = (ctx.actor?.initBody || []).find(st => st?.type === 'StateAssign' && st.name === src.name);
+    if (set?.value && set.value !== src) return destructureSlots(set.value, scope, ctx);
+  }
+  const t = valueTypeOf(src, scope, ctx);
+  if (!isShapeEnc(t)) return null;
+  const list = Array.isArray(t) ? t : [t];
+  return list.flatMap(e => (isNamedEntries(e) ? Object.entries(e).map(([name, typeEnc]) => ({ name, typeEnc })) : [{ name: null, typeEnc: e }]));
 }
 
 // A value's static type, where \`inferType\` finds none for a value that isn't data: an actor's,
@@ -2384,7 +2481,7 @@ function typeLambdaParams(ast, remotesParsed, actorByName) {
 
 // \`onUntyped(s, t, scope, actor)\`, for each fresh bind it leaves untyped, with the type found
 // for it if any; what it returns is the bind's type in scope after it.
-function typeUntypedBinds(ast, onUntyped = null) {
+function typeUntypedBinds(ast, onUntyped = null, onUntypedItems = null) {
   let changed = false;
   let current = null;
   // A param's type; a constructor profile's (\`k *(seed Integer) -> {…}\`) holds an actor, which a
@@ -2418,6 +2515,8 @@ function typeUntypedBinds(ast, onUntyped = null) {
         walk(s, scope, names);
         if ((s?.type === 'TypedAssign' || s?.type === 'RefDecl') && typeof s.name === 'string' && s.typeNameEnc !== undefined) scope.set(s.name, s.typeNameEnc);
         if ((s?.type === 'Assign' || s?.type === 'TypedAssign' || s?.type === 'RefDecl') && typeof s.name === 'string') names.add(s.name);
+        // A destructure's items no pass typed take their slots' types, or are refused.
+        if (s?.type === 'DestructureAssign' && onUntypedItems) onUntypedItems(s, scope, current);
         // A destructure's typed items (\`a, :d = pair(n)\`, src/call_types.js), as typed binds.
         if (s?.type === 'DestructureAssign') for (const item of s.pattern || []) {
           if (typeof item?.name !== 'string' || item.discard) continue;

@@ -59,9 +59,9 @@ describe('a bind as a body\'s last line', () => {
   it('a destructure replies the names it bound, positional and named', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: [[4], 'destructure'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '1', re: [4, { k: 5 }], to: 'c' } },
+      { output: { id: '1', re: [4, { k: 5 }], ty: ['Integer', { k: 'Integer' }], to: 'c' } },
       { input: { id: '2', op: [[4], 'named'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '2', re: [{ k: 5 }], to: 'c' } },
+      { output: { id: '2', re: [{ k: 5 }], ty: [{ k: 'Integer' }], to: 'c' } },
     );
   });
 

@@ -1,8 +1,7 @@
 import { compileSource, expectBehavior } from '../helpers.js';
 
-// A destructure names no more positional slots than the value has. Where the
-// callee's returns are known it's a compile error; otherwise the destructure fails
-// at runtime, never binding a silent null.
+// A destructure names no more positional slots than the value has: the value's shape is
+// known, its callee's returns or its function type's reply, so more is a compile error.
 describe('too many positional names — compile errors', () => {
   it('more names than the callee returns', () => {
     expect(() => compileSource(`
@@ -12,6 +11,15 @@ describe('too many positional names — compile errors', () => {
         return result: c
       }
     `)).toThrow("Arity mismatch: 'two()' returns 2 positional values, and this destructure takes 3");
+  });
+
+  it('more names than a function type replies', () => {
+    expect(() => compileSource(`
+      beyond = (g () -> (Integer, Integer, extra: Integer)) -> {
+        a, b, c = g()
+        return c
+      }
+    `)).toThrow("Arity mismatch: 'g()' returns 2 positional values, and this destructure takes 3");
   });
 });
 
@@ -41,13 +49,9 @@ describe('named items of a value with no fields — compile errors', () => {
 describe('positional names — runtime', () => {
   const script = `
     two = () -> { return 1, 2, extra: 3 }
-    exact = (g Function) -> {
+    exact = (g () -> (Integer, Integer, extra: Integer)) -> {
       a, b = g()
       return b
-    }
-    beyond = (g Function) -> {
-      a, b, c = g()
-      return c
     }
     @known = {
       a, b = two()
@@ -59,10 +63,6 @@ describe('positional names — runtime', () => {
     }
     @exact = {
       x Integer = exact(&two)
-      return result: x
-    }
-    @beyond = {
-      x Integer = beyond(&two)
       return result: x
     }
     pair = (n Integer) -> { return n, n + 1 }
@@ -86,13 +86,6 @@ describe('positional names — runtime', () => {
       { output: { id: '3', re: [{ result: 2 }], ty: [{ result: 'Integer' }], to: 'c' } },
       { input: { id: '4', op: [[5], 'inLambda'], ty: [['Integer']], from: 'c' } },
       { output: { id: '4', re: [{ result: 6 }], ty: [{ result: 'Integer' }], to: 'c' } },
-    );
-  });
-
-  it('more names than the value has, where the shape is not known: an error', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: 'beyond', from: 'c' } },
-      { output: { id: '1', ex: { beyond: 'error' }, to: 'c' } },
     );
   });
 });

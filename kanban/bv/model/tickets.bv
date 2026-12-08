@@ -377,7 +377,7 @@ A ticket's body to edit, and its file's version (null when there's no
 file): what `save_body!` saves over. A read gives the file's text, not
 its type.
 ------------------------------------------------------------------------
-@for_edit = (slug Text) -> {
+@for_edit = (slug Text) : (Text, Text | null) -> {
   text, version = tickets[fileOf(slug)].read
   raw = text ?? ""
   d = TicketFile(raw)

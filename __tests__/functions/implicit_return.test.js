@@ -174,7 +174,7 @@ describe('implicit return — sigil', () => {
   it(':x — return var x under the "x" key', async () => {
     await expectBehavior(lambdas,
       { input: { id: '1', op: 'sigil', from: 'c' } },
-      { output: { id: '1', re: [{ x: 6 }], to: 'c' } },
+      { output: { id: '1', re: [{ x: 6 }], ty: [{ x: 'Integer' }], to: 'c' } },
     );
   });
 });
@@ -184,14 +184,14 @@ describe('implicit return — positional lists', () => {
   it('a, b — two positionals from vars', async () => {
     await expectBehavior(lambdas,
       { input: { id: '1', op: 'posVars', from: 'c' } },
-      { output: { id: '1', re: [{ x: 3, y: 4 }], to: 'c' } },
+      { output: { id: '1', re: [{ x: 3, y: 4 }], ty: [{ x: 'Integer', y: 'Integer' }], to: 'c' } },
     );
   });
 
   it('(a, b) — with parens', async () => {
     await expectBehavior(lambdas,
       { input: { id: '1', op: 'posParens', from: 'c' } },
-      { output: { id: '1', re: [{ x: 3, y: 4 }], to: 'c' } },
+      { output: { id: '1', re: [{ x: 3, y: 4 }], ty: [{ x: 'Integer', y: 'Integer' }], to: 'c' } },
     );
   });
 });
@@ -200,14 +200,14 @@ describe('implicit return — named fields', () => {
   it('x: a, y: b — named', async () => {
     await expectBehavior(lambdas,
       { input: { id: '1', op: 'namedVars', from: 'c' } },
-      { output: { id: '1', re: [{ x: 10, y: 20 }], to: 'c' } },
+      { output: { id: '1', re: [{ x: 10, y: 20 }], ty: [{ x: 'Integer', y: 'Integer' }], to: 'c' } },
     );
   });
 
   it('(x: a, y: b) — named with parens', async () => {
     await expectBehavior(lambdas,
       { input: { id: '1', op: 'namedParens', from: 'c' } },
-      { output: { id: '1', re: [{ x: 10, y: 20 }], to: 'c' } },
+      { output: { id: '1', re: [{ x: 10, y: 20 }], ty: [{ x: 'Integer', y: 'Integer' }], to: 'c' } },
     );
   });
 });
@@ -216,28 +216,28 @@ describe('implicit return — mixed', () => {
   it('a, b, x: y — mixed positional + named', async () => {
     await expectBehavior(lambdas,
       { input: { id: '1', op: 'mixed', from: 'c' } },
-      { output: { id: '1', re: [{ x: 1, y: 2, extra: 3 }], to: 'c' } },
+      { output: { id: '1', re: [{ x: 1, y: 2, extra: 3 }], ty: [{ x: 'Integer', y: 'Integer', extra: 'Integer' }], to: 'c' } },
     );
   });
 
   it('(a, b, x: y) — mixed with parens', async () => {
     await expectBehavior(lambdas,
       { input: { id: '1', op: 'mixedParens', from: 'c' } },
-      { output: { id: '1', re: [{ x: 1, y: 2, extra: 3 }], to: 'c' } },
+      { output: { id: '1', re: [{ x: 1, y: 2, extra: 3 }], ty: [{ x: 'Integer', y: 'Integer', extra: 'Integer' }], to: 'c' } },
     );
   });
 
   it('1, "text", c, d: e — mixed with literals', async () => {
     await expectBehavior(lambdas,
       { input: { id: '1', op: 'mixedLiterals', from: 'c' } },
-      { output: { id: '1', re: [{ a: 1, b: 'text', x: 99, d: 77 }], to: 'c' } },
+      { output: { id: '1', re: [{ a: 1, b: 'text', x: 99, d: 77 }], ty: [{ a: 'Integer', b: 'Text', x: 'Integer', d: 'Integer' }], to: 'c' } },
     );
   });
 
   it('(1, "text", c, d: e) — mixed with literals in parens', async () => {
     await expectBehavior(lambdas,
       { input: { id: '1', op: 'mixedLiteralsParens', from: 'c' } },
-      { output: { id: '1', re: [{ a: 1, b: 'text', x: 99, d: 77 }], to: 'c' } },
+      { output: { id: '1', re: [{ a: 1, b: 'text', x: 99, d: 77 }], ty: [{ a: 'Integer', b: 'Text', x: 'Integer', d: 'Integer' }], to: 'c' } },
     );
   });
 });
@@ -246,14 +246,14 @@ describe('implicit return — structuring', () => {
   it(':x, :y — structuring (means x: x, y: y)', async () => {
     await expectBehavior(lambdas,
       { input: { id: '1', op: 'structSigils', from: 'c' } },
-      { output: { id: '1', re: [{ x: 4, y: 6 }], to: 'c' } },
+      { output: { id: '1', re: [{ x: 4, y: 6 }], ty: [{ x: 'Integer', y: 'Integer' }], to: 'c' } },
     );
   });
 
   it('(:x, :y) — structuring with parens', async () => {
     await expectBehavior(lambdas,
       { input: { id: '1', op: 'structSigilsParens', from: 'c' } },
-      { output: { id: '1', re: [{ x: 4, y: 6 }], to: 'c' } },
+      { output: { id: '1', re: [{ x: 4, y: 6 }], ty: [{ x: 'Integer', y: 'Integer' }], to: 'c' } },
     );
   });
 });
@@ -407,14 +407,14 @@ describe('implicit return — spread', () => {
   it('...args — spreading a tuple', async () => {
     await expectBehavior(lambdas,
       { input: { id: '1', op: 'spreadNoParens', from: 'c' } },
-      { output: { id: '1', re: [{ x: 3, y: 4 }], to: 'c' } },
+      { output: { id: '1', re: [{ x: 3, y: 4 }], ty: [{ x: 'Integer', y: 'Integer' }], to: 'c' } },
     );
   });
 
   it('(...args) — spreading with parens', async () => {
     await expectBehavior(lambdas,
       { input: { id: '1', op: 'spreadParens', from: 'c' } },
-      { output: { id: '1', re: [{ x: 3, y: 4 }], to: 'c' } },
+      { output: { id: '1', re: [{ x: 3, y: 4 }], ty: [{ x: 'Integer', y: 'Integer' }], to: 'c' } },
     );
   });
 });

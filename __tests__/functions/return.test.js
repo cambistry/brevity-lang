@@ -170,14 +170,14 @@ describe('function return — all forms', () => {
   it('-> (a as Integer, b as Integer) — multi-positional', async () => {
     await expectBehavior(script,
       { input: { id: '4', op: 'explicitMultiPos', from: 'c' } },
-      { output: { id: '4', re: [{ x: 3, y: 4 }], to: 'c' } },
+      { output: { id: '4', re: [{ x: 3, y: 4 }], ty: [{ x: 'Integer', y: 'Integer' }], to: 'c' } },
     );
   });
 
   it('-> (:x) — named return', async () => {
     await expectBehavior(script,
       { input: { id: '5', op: 'explicitNamed', from: 'c' } },
-      { output: { id: '5', re: [{ x: 6 }], to: 'c' } },
+      { output: { id: '5', re: [{ x: 6 }], ty: [{ x: 'Integer' }], to: 'c' } },
     );
   });
 
@@ -191,7 +191,7 @@ describe('function return — all forms', () => {
   it('-> (:a, :b) — multi-named paren', async () => {
     await expectBehavior(script,
       { input: { id: '7', op: 'multiNamedParen', from: 'c' } },
-      { output: { id: '7', re: [{ a: 10, b: 20 }], to: 'c' } },
+      { output: { id: '7', re: [{ a: 10, b: 20 }], ty: [{ a: 'Integer', b: 'Integer' }], to: 'c' } },
     );
   });
 
@@ -212,14 +212,14 @@ describe('function return — all forms', () => {
   it('-> a, b — two bare positionals', async () => {
     await expectBehavior(script,
       { input: { id: '10', op: 'noParenTwo', from: 'c' } },
-      { output: { id: '10', re: [{ x: 3, y: 4 }], to: 'c' } },
+      { output: { id: '10', re: [{ x: 3, y: 4 }], ty: [{ x: 'Integer', y: 'Integer' }], to: 'c' } },
     );
   });
 
   it('-> :a — sigil no-paren', async () => {
     await expectBehavior(script,
       { input: { id: '11', op: 'noParenSigil', from: 'c' } },
-      { output: { id: '11', re: [{ a: 99 }], to: 'c' } },
+      { output: { id: '11', re: [{ a: 99 }], ty: [{ a: 'Integer' }], to: 'c' } },
     );
   });
 
@@ -298,7 +298,7 @@ describe('a bare `->` is not a statement', () => {
     // sole-tail one-liner getter — the arrow one-liner, kept as implicit return
     expect(() => extract(`@get = () -> value: 1\n`)).not.toThrow();
     // lambda value arrow inside a braced body
-    expect(() => extract(`@go = {\n  f = (x) -> x + 1\n  return r: f(2)\n}\n`)).not.toThrow();
+    expect(() => extract(`@go = {\n  f = (x Integer) -> x + 1\n  return r: f(2)\n}\n`)).not.toThrow();
   });
 });
 

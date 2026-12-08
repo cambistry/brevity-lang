@@ -247,7 +247,7 @@ describe('calling a function value', () => {
     }
 
     @param = {
-      h = (k Function) -> { return r: k(1) }
+      h = (k (Integer) -> (Integer)) -> { return r: k(1) }
       :r = h(&top)
       return :r
     }
@@ -397,7 +397,7 @@ describe('calling a function value', () => {
   it('passed as a param', async () => {
     await expectBehavior(script,
       { input: { id: '9', op: 'param', from: 'c' } },
-      { output: { id: '9', re: [{ r: 2 }], to: 'c' } },
+      { output: { id: '9', re: [{ r: 2 }], ty: [{ r: 'Integer' }], to: 'c' } },
     );
   });
 

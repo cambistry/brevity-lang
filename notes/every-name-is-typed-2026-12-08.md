@@ -26,7 +26,11 @@ Every name has a static type, from one of:
 
 1. **Written** on the name.
 2. **Its value's**, for a bind (the 2026-12-02 rule). A destructure is a bind like any other:
-   each name takes its slot's type (the user, 2026-12-08).
+   each name takes its slot's type (the user, 2026-12-08): a call's reply (the actor's own
+   function's, a lambda's, an instance's class's, a function type's, a dependency's document,
+   a Dir entry's read), a tuple's parts, a spread of a known shape. A function's declared reply
+   shape (`: (Text, Integer)`) types each value it replies. More names than a known shape has is
+   an arity error; a name no slot types is refused.
 3. ~~**Its callers'**, for a private function's param.~~ Superseded by the decision below: a
    function's params are written.
 4. **Where its function is passed**, for a lambda's param: one caller. `over`, `reduce` (the
