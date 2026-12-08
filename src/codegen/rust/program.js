@@ -766,10 +766,12 @@ ${sourceArms}
           if (deferred) {
             // Its construction waits on cells below: its address is made here, and it
             // runs after the last of their lines (src/init_order.js).
-            stateInitLines.push(`    { let _id = actor.${childName}_next_id.get(); actor.${childName}_next_id.set(_id + 1); actor.${childName}_instances.insert(_id, std::collections::HashMap::new()); actor.state.insert(${JSON.stringify(`__deferred_${deferred.site}`)}.to_string(), Value::Array(vec![json!(_id), ${argsJson}])); actor.state.insert("${stateKey(s.name)}".to_string(), bv_inst_ref(${JSON.stringify(childName)}, _id)); }`);
+            stateInitLines.push(`    { let _args = ${argsJson}; let _id = actor.${childName}_next_id.get(); actor.${childName}_next_id.set(_id + 1); actor.${childName}_instances.insert(_id, std::collections::HashMap::new()); actor.state.insert(${JSON.stringify(`__deferred_${deferred.site}`)}.to_string(), Value::Array(vec![json!(_id), _args])); actor.state.insert("${stateKey(s.name)}".to_string(), bv_inst_ref(${JSON.stringify(childName)}, _id)); }`);
             continue;
           }
-          stateInitLines.push(`    { let _id = actor.spawn_${childName}_instance(&${argsJson}); actor.state.insert("${stateKey(s.name)}".to_string(), bv_inst_ref(${JSON.stringify(childName)}, _id));${subRegs}${singletonLabel ? ` actor.bv_singleton_made(${JSON.stringify(quoteToken(addressToken(singletonLabel)))}, bv_inst_ref(${JSON.stringify(childName)}, _id).as_str().unwrap_or("").to_string());` : ''} }`);
+          // Its args first, each built in a statement of its own: an arg that is itself a
+          // construction borrows `actor` while it's built.
+          stateInitLines.push(`    { let _args = ${argsJson}; let _id = actor.spawn_${childName}_instance(&_args); actor.state.insert("${stateKey(s.name)}".to_string(), bv_inst_ref(${JSON.stringify(childName)}, _id));${subRegs}${singletonLabel ? ` actor.bv_singleton_made(${JSON.stringify(quoteToken(addressToken(singletonLabel)))}, bv_inst_ref(${JSON.stringify(childName)}, _id).as_str().unwrap_or("").to_string());` : ''} }`);
         } else {
           // There's no `self` in main: a self-call here goes through `actor`, so
           // the value is bound before `actor.state` is borrowed.

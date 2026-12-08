@@ -18,6 +18,7 @@ describe('an instance\'s public cell, read through a reference', () => {
     boxes List[Box] = [Box(1), Box(2)]
     p = Peer(name: "p")
     l = Link(p)
+    built = Link(Peer(name: "q"))
     @viaCell = { List.map(boxes) (b Box) -> { b.n } }
     @viaGet = { List.map(boxes) (b Box) -> { b.get() } }
     @atCell = {
@@ -26,6 +27,7 @@ describe('an instance\'s public cell, read through a reference', () => {
     }
     @viaParam = { l.name() }
     @viaParamShown = { l.shown() }
+    @viaBuilt = { built.name() }
   `;
 
   it('through a lambda\'s param, a getter, and bound from a List', async () => {
@@ -45,6 +47,13 @@ describe('an instance\'s public cell, read through a reference', () => {
       { output: { id: '1', re: ['p'], ty: ['Text'], to: 'c' } },
       { input: { id: '2', op: 'viaParamShown', from: 'c' } },
       { output: { id: '2', re: ['<p>'], ty: ['Text'], to: 'c' } },
+    );
+  });
+
+  it('a constructor\'s param built in its args', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'viaBuilt', from: 'c' } },
+      { output: { id: '1', re: ['q'], ty: ['Text'], to: 'c' } },
     );
   });
 });
