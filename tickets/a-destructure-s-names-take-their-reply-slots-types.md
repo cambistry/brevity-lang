@@ -1,5 +1,6 @@
 ---
 created: 2026-12-08
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-destructure-s-names-take-their-reply-slots-types
 ---
 # A destructure's names take their reply slots' types
 
