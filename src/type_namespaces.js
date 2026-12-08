@@ -574,6 +574,11 @@ export function lowerTypeNamespaces(program) {
       walk(body, (n) => {
         if (n.type === 'RefDecl' && typeof n.name === 'string') cells.set(n.name, n.typeNameEnc);
         if (n.type === 'TypedAssign' && typeof n.name === 'string') values.set(n.name, n.typeNameEnc);
+        // An untyped bind of a declared type's value (\`t = T(n: 1)\`) is of that type, from its first bind.
+        if (n.type === 'Assign' && typeof n.name === 'string' && !values.has(n.name)) {
+          const t = inferType(n.value, values);
+          if (t !== undefined && declared.has(t)) values.set(n.name, t);
+        }
         // A typed name a destructure binds: `xs List[Text] = ...b`, `a Integer, b = ...p`.
         if (n.type === 'DestructureAssign') for (const it of n.pattern || []) if (it.positional && typeof it.name === 'string' && it.typeEnc !== undefined) values.set(it.name, it.typeEnc);
       });

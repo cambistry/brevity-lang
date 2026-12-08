@@ -77,7 +77,8 @@ describe('a List\'s []', () => {
 });
 
 // A type's `[k K] = (v) -> …`: the key in the brackets, the value in the parens.
-// `set [k K] = (v, x X) -> T` puts an entry, and `c[k] <- x` on a cell writes through it.
+// `set [k K] = (v, x X) -> T` puts an entry, and `c[k] <- x` on a cell writes through it. A local
+// bound to the type's value with no type written is of the type: its `[k]` is the entry.
 describe('a type\'s []', () => {
   const script = `
     type Bag(List[Text]) {
@@ -102,6 +103,11 @@ describe('a type\'s []', () => {
       return x
     }
     @put! = (i Integer, v Text) -> { bag[i] <- v }
+    @local = {
+      b = Bag(["x", "y"])
+      x Text | null = b[1]
+      return x
+    }
   `;
 
   it('an entry by its key', async () => {
@@ -122,6 +128,13 @@ describe('a type\'s []', () => {
     await expectBehavior(script,
       { input: { id: '1', op: [['z'], 'named'], ty: [['Text']], from: 'c' } },
       { output: { id: '1', re: ['z?'], ty: ['Text'], to: 'c' } },
+    );
+  });
+
+  it('an untyped local of the type, by a literal key', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'local', from: 'c' } },
+      { output: { id: '1', re: ['y'], ty: ['Text'], to: 'c' } },
     );
   });
 

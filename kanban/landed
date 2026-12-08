@@ -665,3 +665,4 @@ a-type-s-block-is-a-singleton
 self-in-a-type-s-block-is-the-type
 a-body-cell-read-before-its-line-compiles
 a-name-bound-again-as-a-cell-is-read-as-the-later-cell
+an-untyped-local-of-a-type-reads-its-entry-as-a-tuple-part
