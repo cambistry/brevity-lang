@@ -1,5 +1,6 @@
 ---
 created: 2026-12-07
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-typed-destructure-item-doesn-t-check-its-value
 ---
 # A typed destructure item doesn't check its value: a cell item in a body
 
