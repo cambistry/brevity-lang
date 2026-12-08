@@ -1,5 +1,6 @@
 ---
 created: 2026-12-07
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/an-instance-call-s-tail-unwrap-is-marked-in-the-ast
 ---
 # An instance call's tail unwrap is marked in the AST, not found in generated code
 

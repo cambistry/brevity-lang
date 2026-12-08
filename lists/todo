@@ -1,6 +1,5 @@
 the-call-typing-loop-is-bounded
 only-a-body-s-last-statement-is-its-value
-an-instance-call-s-tail-unwrap-is-marked-in-the-ast
 unused-value-tests-cover-a-write-in-parens
 inference-types-actor-and-anything-replies
 consider-a-list-spreading-into-parens
