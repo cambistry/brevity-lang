@@ -1,6 +1,6 @@
 ---
 created: 2026-12-08
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/infer-type-types-actor-function-and-anything-values
+commit: https://github.com/cambistry/brevity-lang/commit/b316f0fef5ca932682a2ecef6380e8e73ddaaec8
 ---
 # `inferType` types actor, function and `Anything` values
 
