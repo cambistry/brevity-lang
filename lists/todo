@@ -1,4 +1,5 @@
 only-a-body-s-last-statement-is-its-value
+unused-value-tests-cover-a-write-in-parens
 inference-types-actor-and-anything-replies
 investigate-every-name-is-typed
 consider-a-list-spreading-into-parens
