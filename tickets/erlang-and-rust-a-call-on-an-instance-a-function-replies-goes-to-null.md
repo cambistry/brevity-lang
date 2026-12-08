@@ -31,3 +31,8 @@ same). A construction bound in the handler itself (`c = Counter(0)`) works on ev
 Tests: the cases above on every target, and a function replying an instance on each path, itself
 on one (`deeper = (k Integer) -> if (k == 0) Counter(10) else deeper(k - 1)`), beside the compile
 tests in `__tests__/functions/reply_untyped_names.test.js` ("a bind of a call replying an actor").
+
+## Settled by `infer-type-types-actor-function-and-anything-values` (2026-12-08)
+
+Its cases pass on js, erlang and rust on that branch (`__tests__/types/value_types.test.js`):
+`c = mk()`, an `if` replying one, a function that calls itself. Nothing left here once it lands.
