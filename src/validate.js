@@ -9,7 +9,7 @@ import { checkEffects } from './effects.js';
 import { readDocument } from './service_doc.js';
 import { readParamsDocument } from './parser_types.js';
 import { fnAddressOf, fnSignatureForm } from './codegen/fn_signature.js';
-import { isFn, fnReply, fnSignature, fnSignatures, fnOf, optionalType, isNamedEntries, isShape, isList, listElement, listOf, show, members as encMembers, isUnion, isInstance, ownPath, ownNames, addressesIn } from './type_enc.js';
+import { isFn, fnReply, fnSignature, fnSignatures, fnOf, optionalType, isNamedEntries, isShape, isList, listElement, listOf, show, members as encMembers, isUnion, isInstance, ownPath, ownNames, addressesIn, intern } from './type_enc.js';
 import { _opre_split as splitAddress, _opre_quote as quoteToken } from './codegen/opre_tokens.js';
 import { inferType, bindLocalType, typesCompatible as typesCompatibleEnc, binaryResultType as binaryResultTypeEnc, withoutNull, ANY_LIST } from './type_infer.js';
 import { lowerAs } from './as_check.js';
@@ -2079,8 +2079,8 @@ function literalShape(e, scope) {
     if (t === undefined || t === null) return undefined;
     if (a.positional) pos.push(t); else named[a.key ?? a.name] = t;
   }
-  if (!Object.keys(named).length) return pos;
-  return pos.length ? [...pos, named] : named;
+  // An all-named shape is its names in a list, as one written is (\`(m: Integer)\`).
+  return intern(Object.keys(named).length ? [...pos, named] : pos);
 }
 
 // A bind with no type written, once inference is done, holds a value whose type is known, or
@@ -4127,9 +4127,14 @@ function buildTypeEnvEnc(params, body, { decls = null, depNames = null, typeOfNa
   }
   for (const s of body) {
     if ((s.type === 'TypedAssign' || s.type === 'BareTypeDecl' || s.type === 'RefDecl') && s.typeNameEnc !== undefined) {
-      env.set(s.name, s.typeNameEnc);
+      // A tuple built in a slot is bound to a 'Tuple' local first (src/tuple_slots.js): it's of
+      // the literal's shape.
+      env.set(s.name, (s.typeNameEnc === 'Tuple' && literalShape(s.value, env)) || s.typeNameEnc);
     } else if (s.type === 'Assign') {
-      const lit = inferLiteralTypeEnc(s.value);
+      // A rebind takes the type the name has. A tuple written out is of its shape
+      // (notes/tuple-is-a-form-2026-12-07.md: `a = (x: 1, y: 2)` is `(x: Integer, y: Integer)`).
+      if (env.has(s.name)) continue;
+      const lit = inferLiteralTypeEnc(s.value) ?? literalShape(s.value, env);
       const t = lit !== undefined ? lit
         : (s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier'
           && depNames?.has(s.value.callee.name) && typeOfName ? typeOfName(s.value.callee.name) : undefined);
@@ -4389,13 +4394,18 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
   // Types here are encoded. `class` in a param's type is the class it's declared
   // in, as the parser encoded it. A class of another file constructed through its
   // service (`Svc.Counter(…)`) fits a param typed with its name there (`Counter`).
-  const argTypeOf = (expr) => inferExpressionTypeEnc(expr, typeEnv, localActorTypes, actorNameSet);
+  // A tuple written out is of its shape, where its entries' types are known (literalShape):
+  // 'Tuple' narrows to any shape.
+  const argTypeOf = (expr) => literalShape(expr, typeEnv)
+    ?? inferExpressionTypeEnc(expr, typeEnv, localActorTypes, actorNameSet);
   const remoteName = (t) => (typeof t === 'string' && t.includes(':') ? splitAddress(t).filter(x => x !== '*').at(-1) : null);
   // A tuple whose shape isn't known here is narrowed to a shape at the call
-  // (notes/object-model-2026-12-02.md, narrowing).
+  // (notes/object-model-2026-12-02.md, narrowing); one whose shape is known is a tuple wherever
+  // any is taken (a document's \`Tuple\`).
   const acceptsArg = (argType, expected) => assignableEnc(argType, expected, actorByName)
     || (remoteName(argType) !== null && remoteName(argType) === expected)
-    || (argType === 'Tuple' && isShapeEnc(expected));
+    || (argType === 'Tuple' && isShapeEnc(expected))
+    || (expected === 'Tuple' && isShapeEnc(argType));
   // Check arg-to-param type compatibility for a call that already matched
   // `clause`. Throws with a locating message on first mismatch.
   // A bare name of a function is a call (src/bare_calls.js): where a function is wanted,
@@ -4472,6 +4482,11 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     if (held === undefined || held === null && !comparable(declared)) return;
     // A value that may be null is judged where a guard can be seen (checkNullableUses): here, its value.
     const t = isUnion(held) ? withoutNull(held) : held;
+    // A tuple's shape, written out or bound (`o = (1, 2)`), against a shape declared.
+    if (isShapeEnc(declared) && isShapeEnc(t)) {
+      if (acceptsArg(t, declared)) return;
+      throw new Error(`Cannot ${verb} '${name} ${sigil}${shown(declared)}' to a value that is ${shown(t)}`);
+    }
     if (!encMembers(t).every(isPlain)) return;
     if (encMembers(t).every(m => fits(m, declared, LITERALS.has(value.type)))) return;
     throw new Error(`Cannot ${verb} '${name} ${sigil}${shown(declared)}' to a value that is ${shown(t)}`);

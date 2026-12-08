@@ -1,4 +1,4 @@
-import { expectBehavior } from '../helpers.js';
+import { expectBehavior, compileSource } from '../helpers.js';
 
 // Parens build a tuple wherever a value may stand (notes/tuple-is-a-form-2026-12-07.md): a comma
 // or a leading name inside them makes one; `(x)` is `x`. A shape is a type, in a bind, a param, a
@@ -75,5 +75,58 @@ describe('parens build a tuple', () => {
       { input: { id: '8', op: [[4], 'read'], ty: [['Integer']], from: 'c' } },
       { output: { id: '8', re: [{ a: 'x', b: 'y' }], ty: [{ a: 'Text', b: 'Text' }], to: 'c' } },
     );
+  });
+});
+
+// A tuple passed to a param of a shape is checked against it, written in the call or bound first
+// with no type: its shape is the literal's, and a rebind keeps it. A typed bind of it is checked too.
+describe('a tuple passed to a shape param — compile errors', () => {
+  it('written in the call', () => {
+    expect(() => compileSource(`
+      g = (o (Integer, n: Integer)) -> 1
+      @f = { return g((1, 2)) }
+    `)).toThrow("'g()' positional arg 1: '(Integer, Integer)' is not assignable to '(Integer, n: Integer)'");
+  });
+
+  it('bound first with no type', () => {
+    expect(() => compileSource(`
+      g = (o (Integer, n: Integer)) -> 1
+      @f = {
+        o = (1, 2)
+        return g(o)
+      }
+    `)).toThrow("'g()' positional arg 1: '(Integer, Integer)' is not assignable to '(Integer, n: Integer)'");
+  });
+
+  it('rebound to another shape', () => {
+    expect(() => compileSource(`
+      g = (o (Integer, n: Integer)) -> 1
+      @f = {
+        o = (1, 2)
+        o = (3, n: 4)
+        return g(o)
+      }
+    `)).toThrow("'g()' positional arg 1: '(Integer, Integer)' is not assignable to '(Integer, n: Integer)'");
+  });
+
+  it('bound to a typed local', () => {
+    expect(() => compileSource(`
+      g = (o (Integer, n: Integer)) -> 1
+      @f = {
+        o = (1, 2)
+        p (Integer, n: Integer) = o
+        return g(p)
+      }
+    `)).toThrow("Cannot bind 'p (Integer, n: Integer)' to a value that is (Integer, Integer)");
+  });
+
+  it('one of its shape is taken', () => {
+    expect(() => compileSource(`
+      g = (o (Integer, n: Integer)) -> 1
+      @f = {
+        o = (1, n: 2)
+        return g(o)
+      }
+    `)).not.toThrow();
   });
 });
