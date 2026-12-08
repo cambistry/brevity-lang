@@ -1,5 +1,6 @@
 ---
 created: 2026-12-07
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/inference-types-actor-and-anything-replies
 ---
 # Inference types actor and `Anything` values itself
 
