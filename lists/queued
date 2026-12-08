@@ -1,4 +1,6 @@
 a-destructure-s-names-take-their-reply-slots-types
+infer-type-types-actor-function-and-anything-values
+erlang-and-rust-a-call-on-an-instance-a-function-replies-goes-to-null
 no-type-is-a-compile-error-everywhere
 fix-the-board-s-start-test-times-out-under-load
 rust-inliners-drop-statements-they-don-t-generate
@@ -8,5 +10,4 @@ tests-for-packed-reply-marks
 the-call-typing-loop-is-bounded
 only-a-body-s-last-statement-is-its-value
 unused-value-tests-cover-a-write-in-parens
-erlang-and-rust-a-call-on-an-instance-a-function-replies-goes-to-null
 rename-type-to-value
