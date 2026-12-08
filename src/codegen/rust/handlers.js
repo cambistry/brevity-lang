@@ -397,7 +397,8 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
         // Of a type not known, its reply is ours as it is.
         const passed = implicitReturn.expr.type === 'DotCallExpr' && retType === undefined && /_dispatch_at\(/.test(raw);
         lines.push(`                let _impl_ret = ${ofInstance ? `BvObject::pack(&${raw}).one_as("_impl_ret")` : raw};`);
-        const tmpVal = retType !== undefined ? toJsonValue('_impl_ret', retType) : 'bv_val(_impl_ret)';
+        // An instance's one value is a Value already.
+        const tmpVal = retType !== undefined && !ofInstance ? toJsonValue('_impl_ret', retType) : 'bv_val(_impl_ret)';
         lines.push(passed ? `                re = Some(_impl_ret);` : `                re = Some(Value::Array(vec![${wired(tmpVal)}]));`);
       } else {
         lines.push(`                re = Some(Value::Array(vec![${wired(val)}]));`);
@@ -976,7 +977,8 @@ function genRustChildPublicFnCode(fn, eCtx, classTypes = new Map(), isPublic = f
       // Of a type not known, its reply is ours as it is.
       const passed = implicitReturn.expr.type === 'DotCallExpr' && retType === undefined && /_dispatch_at\(/.test(raw);
       lines.push(`                let _impl_ret = ${ofInstance ? `BvObject::pack(&${raw}).one_as("_impl_ret")` : raw};`);
-      const tmpVal = retType !== undefined ? toJsonValue('_impl_ret', retType) : 'bv_val(_impl_ret)';
+      // An instance's one value is a Value already.
+      const tmpVal = retType !== undefined && !ofInstance ? toJsonValue('_impl_ret', retType) : 'bv_val(_impl_ret)';
       lines.push(passed ? `                re = Some(_impl_ret);` : `                re = Some(Value::Array(vec![${forceJsonWrap(tmpVal)}]));`);
     } else {
       lines.push(`                re = Some(Value::Array(vec![${forceJsonWrap(val)}]));`);

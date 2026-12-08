@@ -1,7 +1,7 @@
 import { returnShapes, mergeShapes, withTailReply, scopeTypesEnc, lambdaLocals, bodied, docReturnShapes } from './return_shapes.js';
 import { buildTypeTable } from './codegen/type_table.js';
 import { isUnion, isInstance, ownNames, isShape, isNamedEntries, intern } from './type_enc.js';
-import { inferType } from './type_infer.js';
+import { inferType, ANY_LIST } from './type_infer.js';
 import { markSendOperands, isSendOperand } from './codegen/send_operands.js';
 
 // The shape of a call's reply, where its function, the actor's own, has one
@@ -52,7 +52,11 @@ export function markReplyShapes(ast) {
 
 const BUILT_IN_METHODS = new Set(['TextMethodExpr', 'ListMethodExpr', 'BlobMethodExpr', 'GraphemeTextMethodExpr', 'MathMethodExpr']);
 
-const cellTypes = (actor) => new Map((actor.stateVarDecls || []).filter(d => d.name && d.typeNameEnc !== undefined).map(d => [d.name, d.typeNameEnc]));
+// An actor's names its functions read: its params, and its cells.
+const cellTypes = (actor) => new Map([
+  ...(actor.initParams || []).filter(p => p?.name && p.typeEnc !== undefined).map(p => [p.name, p.typeEnc]),
+  ...(actor.stateVarDecls || []).filter(d => d.name && d.typeNameEnc !== undefined).map(d => [d.name, d.typeNameEnc]),
+]);
 
 // The reply type of a call to the actor's own function \`name\`, when it has one.
 export function ownCallType(actor, name) {
@@ -121,10 +125,12 @@ export function markCallResultTypes(ast) {
   const actorsBound = (actor, fn) => {
     const env = new Map();
     for (const c of actor.stateVarDecls || []) { const k = classOfType(c.typeNameEnc); if (k) env.set(c.name, k); }
-    for (const p of fn?.params || []) { const k = classOfType(p.typeEnc); if (k) env.set(p.name, k); }
+    for (const p of [...(actor.initParams || []), ...(fn?.params || [])]) { const k = classOfType(p.typeEnc); if (k) env.set(p.name, k); }
     const scan = (n) => {
-      if (!n || typeof n !== 'object' || n.type === 'Function') return;
+      if (!n || typeof n !== 'object') return;
       if (Array.isArray(n)) { n.forEach(scan); return; }
+      // A lambda's param typed with a class (\`(l L) -> { l.name() }\`).
+      if (n.type === 'Function') for (const p of n.params || []) { const k = classOfType(p?.typeEnc); if (k) env.set(p.name, k); }
       if ((n.type === 'Assign' || n.type === 'TypedAssign') && n.name) {
         const k = classOfType(n.typeNameEnc) ?? classOfValue(n.value);
         if (k) env.set(n.name, k);
@@ -144,29 +150,42 @@ export function markCallResultTypes(ast) {
       if (Array.isArray(n)) { n.forEach(findReplies); return; }
       if (n.type === 'Reply' || n.type === 'Return') for (const f of n.fields || []) for (const v of [f?.expr, f?.value]) if (v?.type === 'DotCallExpr') replied.add(v);
       if (n.type === 'Assign' && n.value?.type === 'DotCallExpr') replied.add(n.value);
+      // A function's value, or a lambda's (\`@name = { peer.label() }\`): its reply.
+      if (n.type === 'ImplicitReturn' && n.expr?.type === 'DotCallExpr') replied.add(n.expr);
       for (const v of Object.values(n)) if (v && typeof v === 'object') findReplies(v);
     };
     findReplies(fn?.body ?? actor.constructorBody);
+    const last = Array.isArray(fn?.body) ? fn.body.at(-1) : null;
+    if (last?.type === 'ExprStatement' && last.expr?.type === 'DotCallExpr') replied.add(last.expr);
     const visit = (n) => {
       if (!n || typeof n !== 'object') return;
       if (Array.isArray(n)) { n.forEach(visit); return; }
       for (const v of Object.values(n)) if (v && typeof v === 'object') visit(v);
-      if (n.type !== 'DotCallExpr' || n.resultTypeEnc !== undefined || !(isSendOperand(n) || replied.has(n))) return;
+      // A List of anything is refined, when a later round knows its element.
+      if (n.type !== 'DotCallExpr' || (n.resultTypeEnc !== undefined && n.resultTypeEnc !== ANY_LIST) || !(isSendOperand(n) || replied.has(n))) return;
       const o = n.object;
       // An outer name (`class`, a cell of an enclosing actor) carries the actor it names;
       // a construction (`K().n()`), the class it makes.
       const cls = (o?.type === 'Identifier' || o?.type === 'RefRead') ? env.get(o.name) ?? (o.outerTypeEnc ? byName.get(o.outerTypeEnc) : null) : classOfValue(o);
       if (!cls) return;
       const t = typeOf(cls, '@' + n.method) ?? typeOf(cls, n.method);
-      if (t !== undefined) n.resultTypeEnc = t;
+      if (t !== undefined && t !== n.resultTypeEnc) { n.resultTypeEnc = t; typed++; }
     };
     visit(fn?.body ?? actor.constructorBody);
   };
   markSendOperands(ast);
-  for (const actor of ast.actors) {
-    for (const fn of actor.functions || []) markSends(actor, fn);
-    markSends(actor, null);
-  }
+  // A send typed can type the function it's in, and so a send to that function in an actor
+  // already gone over (\`l.name()\`, \`L\`'s \`@name\` replying \`peer.label()\`): again until none is.
+  let typed;
+  do {
+    typed = 0;
+    resultOf.clear();
+    for (const actor of ast.actors) {
+      for (const fn of actor.functions || []) markSends(actor, fn);
+      markSends(actor, null);
+    }
+  } while (typed > 0);
+  resultOf.clear();
   const hasFn = (a, name, seen) => {
     if (!a || seen.has(a)) return false;
     seen.add(a);
