@@ -1,3 +1,4 @@
+a-name-bound-twice-in-one-block-is-an-error
 consider-a-list-spreading-into-parens
 a-merge-of-known-shapes-compiles-to-slots
 model-client-hub-sync-in-a-test-suite
