@@ -23,3 +23,20 @@ waits on `generic-function-args-2026-11-03.md`'s declared type params.
 
 `notes/every-name-is-typed-2026-12-08.md`'s source (3), "its callers'", and its "callers that
 disagree" and "recursion" questions are superseded: say so in the note.
+
+## Done (2026-12-08)
+
+- Refused in `refuseUntypedParams` (src/validate.js): a named function's, a local function's
+  (a lambda bound to a name) and a class constructor's untyped param. The parser leaves an
+  untyped param `null` where it made it `Anything` (and `@name` in a constructor). A
+  compiler-made forwarder (`classbase__…`, src/singleton_classes.js) takes `Anything`.
+- Consequence: a bare param (`x -> …`, `a, b -> …`) takes no type, so a bare-param function
+  bound to a name is refused; the bare form serves a lambda written where it's passed.
+- Not here: `fromSlot` (src/parser.js) is a clause list applied to its subject, a lambda written
+  where it's used; validate types its head from the subject (`typeSlotLambdas`). It goes with
+  `a-lambda-s-param-takes-its-type-from-where-it-s-passed`.
+- The tests that ran a generic untyped param (`untyped_param_arithmetic`, a rename to a local of
+  no type in `param_rename`, bare named functions) are refusals; others write their types, and
+  `Anything` where a param takes any value.
+- Found: `an-instance-passed-to-an-actor-param` (Exterminate): an instance isn't assignable to
+  `Actor`, and erlang/rust mis-reply a call on an `Actor` param.
