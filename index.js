@@ -1,18 +1,15 @@
-import { holdShapesAsTuples } from './src/shape_holds.js';
-import { reserveClosureSelectors } from './src/codegen/lambda_numbers.js';
+import { compileAst } from './src/compile_ast.js';
 import { tokenize } from './src/lexer.js';
 import { parse } from './src/parser.js';
-import { validate, readRemote } from './src/validate.js';
-import { renamePublicClasses, validateWithSourceNames } from './src/subclass.js';
+import { readRemote } from './src/validate.js';
 import { loadTargets, getTarget, getTargetNames } from './src/codegen/targets.js';
 import { runExtractPasses } from './src/extract_passes.js';
 import { RUNTIME_MODULE } from './src/codegen/erlang/preambles.js';
 import { serviceShape, settleOverrideTables } from './src/service_shape.js';
-import { serviceDocument, fileScope, documentClassTypes } from './src/service_doc.js';
+import { serviceDocument, fileScope } from './src/service_doc.js';
 import { withInstanceTypes } from './src/type_enc.js';
 import { nodeTypeShown, dependencyAliases } from './src/type_shown.js';
 import { collectWarnings } from './src/warnings.js';
-import { flattenClasses } from './src/flatten_classes.js';
 
 await loadTargets();
 
@@ -116,22 +113,12 @@ function flattens(target, options) {
 }
 
 export function compile(ast, options = {}) {
-  // The classes of the documents it's compiled against are instances' types too.
-  if (!ast.instanceTypes) Object.defineProperty(ast, 'instanceTypes', { value: new Set(), configurable: true, enumerable: false });
-  const remotes = Array.isArray(options.remotes) ? options.remotes.map(r => [r?.path, r?.service]) : Object.entries(options.remotes || {});
-  for (const [path, service] of remotes) if (service && typeof service === 'object') documentClassTypes(service, path, ast.instanceTypes);
-  return collectWarnings(options.warnings, () => withInstanceTypes(ast.instanceTypes, () => {
-    settleOverrideTables(ast);
-    renamePublicClasses(ast);
-    validateWithSourceNames(validate, ast, options);
-    holdShapesAsTuples(ast);
-    const name = options.target || process.env.BREVITY_TARGET || 'js';
-    if (flattens(name, options)) flattenClasses(ast);
-    reserveClosureSelectors(ast);
+  const name = options.target || process.env.BREVITY_TARGET || 'js';
+  return collectWarnings(options.warnings, () => compileAst(ast, options, (passed, opts) => {
     const target = getTarget(name);
     if (!target) {
       throw new Error(`Unknown BREVITY_TARGET: '${name}'. Valid targets: ${getTargetNames().join(', ')}`);
     }
-    return target.codegen(ast, options);
-  }));
+    return target.codegen(passed, opts);
+  }, { flatten: flattens(name, options) }));
 }

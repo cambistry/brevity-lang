@@ -14,17 +14,13 @@
 
 import { tokenize } from '../../lexer.js';
 import { parse } from '../../parser.js';
-import { validate } from '../../validate.js';
-import { renamePublicClasses, validateWithSourceNames } from '../../subclass.js';
 import { codegen as jsCodegen } from '../javascript/classes.js';
 import { start } from './runtime.js';
 import { _opre_quote as quote, _opre_resolve as resolve, _opre_map_bracketed as mapBracketed } from '../opre_tokens.js';
 import { runExtractPasses } from '../../extract_passes.js';
 import { withInstanceTypes } from '../../type_enc.js';
-import { documentClassTypes } from '../../service_doc.js';
-import { settleOverrideTables } from '../../service_shape.js';
-import { reserveClosureSelectors } from '../lambda_numbers.js';
 import { collectWarnings } from '../../warnings.js';
+import { compileAst } from '../../compile_ast.js';
 
 const tick = () => new Promise(r => setTimeout(r, 0));
 
@@ -56,23 +52,9 @@ export function extract(source, { remotes = null } = {}) {
 // console when it passes none.
 export function compile(ast, options = {}) {
   const warnings = options.warnings ?? [];
-  const code = collectWarnings(warnings, () => compileWith(ast, options));
+  const code = collectWarnings(warnings, () => compileAst(ast, options, jsCodegen));
   if (!options.warnings) for (const w of warnings) console.warn(`warning: ${w.message}${w.line === undefined ? '' : ` (line ${w.line})`}`);
   return code;
-}
-
-function compileWith(ast, options) {
-  if (!ast.instanceTypes) Object.defineProperty(ast, 'instanceTypes', { value: new Set(), configurable: true, enumerable: false });
-  const remotes = Array.isArray(options.remotes) ? options.remotes.map(r => [r?.path, r?.service]) : Object.entries(options.remotes || {});
-  for (const [path, service] of remotes) if (service && typeof service === 'object') documentClassTypes(service, path, ast.instanceTypes);
-  return withInstanceTypes(ast.instanceTypes, () => {
-    settleOverrideTables(ast);
-    renamePublicClasses(ast);
-    validateWithSourceNames(validate, ast, options);
-    // As index.js: a lambda's arm skips the `@N` a lifted closure already names.
-    reserveClosureSelectors(ast);
-    return jsCodegen(ast, options);
-  });
 }
 
 async function compileAndLoad(source, compileOptions = {}) {

@@ -27,9 +27,11 @@ export function testsFor(files, command) {
 
 // The lighter tests a refresh of a ticket in Review runs (memory/workflow.md), for a branch
 // changing `files`; null when it changes nothing a test reads. The board's alone for a branch in
-// kanban/ only. Otherwise the js project as a smoke test; the erlang and rust projects whole when
-// the branch changes their codegen, or else the test files it changes; opre's when it changes
-// opre/ or its tests; and the board's as well when it changes kanban/. Landing runs the full suite.
+// kanban/ only. Otherwise the js project as a smoke test; the erlang, rust and browser projects
+// whole when the branch changes their own code (the browser's: the page's, and the front end it
+// shares with the rest, src/compile_ast.js), or else the test files it changes; opre's when it
+// changes opre/ or its tests; and the board's as well when it changes kanban/. Landing runs the
+// full suite.
 export function refreshTestsFor(files) {
   const read = files.filter(f => !UNREAD.test(f));
   if (read.length === 0) return null;
@@ -39,8 +41,10 @@ export function refreshTestsFor(files) {
     runs.push('npm run -s test:js');
     const tests = rest.filter(f => /^__tests__\/.*\.test\.js$/.test(f) && !f.startsWith('__tests__/opre/'));
     const only = tests.length ? ` -- --passWithNoTests '--testPathPattern=(${tests.map(f => f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})$'` : null;
-    for (const target of ['erlang', 'rust']) {
-      if (rest.some(f => f.startsWith(`src/codegen/${target}/`))) runs.push(`npm run -s test:${target}`);
+    const own = { erlang: f => f.startsWith('src/codegen/erlang/'), rust: f => f.startsWith('src/codegen/rust/'),
+      browser: f => f.startsWith('src/codegen/browser/') || f === 'src/compile_ast.js' };
+    for (const target of ['erlang', 'rust', 'browser']) {
+      if (rest.some(own[target])) runs.push(`npm run -s test:${target}`);
       else if (only) runs.push(`npm run -s test:${target}${only}`);
     }
     if (rest.some(f => f.startsWith('opre/') || f.startsWith('__tests__/opre/'))) runs.push('npm run -s test:opre');

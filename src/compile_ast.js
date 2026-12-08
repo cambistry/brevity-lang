@@ -1,0 +1,30 @@
+// What a compile does to an extracted AST before a target generates it: index.js's compile for
+// the targets in Node, and src/codegen/browser/brevity.js's in a page. One list for both, so
+// the page runs every pass the targets do.
+
+import { validate } from './validate.js';
+import { renamePublicClasses, validateWithSourceNames } from './subclass.js';
+import { settleOverrideTables } from './service_shape.js';
+import { documentClassTypes } from './service_doc.js';
+import { withInstanceTypes } from './type_enc.js';
+import { holdShapesAsTuples } from './shape_holds.js';
+import { flattenClasses } from './flatten_classes.js';
+import { reserveClosureSelectors } from './codegen/lambda_numbers.js';
+
+// `codegen(ast, options)` generates it; `flatten`, for a target that runs classes as one actor.
+export function compileAst(ast, options, codegen, { flatten = false } = {}) {
+  // The classes of the documents it's compiled against are instances' types too.
+  if (!ast.instanceTypes) Object.defineProperty(ast, 'instanceTypes', { value: new Set(), configurable: true, enumerable: false });
+  const remotes = Array.isArray(options.remotes) ? options.remotes.map(r => [r?.path, r?.service]) : Object.entries(options.remotes || {});
+  for (const [path, service] of remotes) if (service && typeof service === 'object') documentClassTypes(service, path, ast.instanceTypes);
+  return withInstanceTypes(ast.instanceTypes, () => {
+    settleOverrideTables(ast);
+    renamePublicClasses(ast);
+    validateWithSourceNames(validate, ast, options);
+    holdShapesAsTuples(ast);
+    if (flatten) flattenClasses(ast);
+    // A lambda's arm skips the `@N` a lifted closure already names.
+    reserveClosureSelectors(ast);
+    return codegen(ast, options);
+  });
+}
