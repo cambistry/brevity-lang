@@ -20,7 +20,7 @@ import { orderParamsForDefaults } from '../../param_defaults.js';
 import {
   G, rustOne, markPrecomputed, withPrecomputeScope, buildTypeEnv, inferLiteralType, rustIdent, rustSsaResolve, rustType, convertFromValue,
   toJsonValue, forceJsonWrap, stateKey, analyzeFunctions,
-  findMutableVars, classNeedsSpawnedInstances, rustSlotTag,
+  findMutableVars, classNeedsSpawnedInstances, rustSlotTag, rustTypeWireWrap,
   cellInsert,
 } from './types.js';
 import { intFromValue } from './int_repr.js';
@@ -272,8 +272,7 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
     const isSpread = reply.fields.some(f => f.spread);
     if (isSpread) {
       const spreadField = reply.fields.find(f => f.spread);
-      const spreadName = rustSsaResolve(spreadField.name);
-      lines.push(`                re = Some(bv_val(&${spreadName}));`);
+      lines.push(`                re = Some(${genRustReBody(reply.fields, typeEnv, refNames)});`);
       // A call's reply forwarded whole: tagged as the call's (src/call_types.js).
       const forwardTy = spreadField.localObject ? genRustTyBody(reply.fields, typeEnv, refNames) : null;
       if (forwardTy) lines.push(`                ty_re = Some(${forwardTy});`);
@@ -389,6 +388,8 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
       const tagType = inferType(implicitReturn.expr, typeEnv);
       const retType = implicitReturn.expr.typedAsTail ? undefined : tagType;
       const val = retType !== undefined ? toJsonValue(raw, retType) : `bv_val(${raw})`;
+      // A List, or a value of a type, in its wire form.
+      const wired = (v) => rustTypeWireWrap(`(${forceJsonWrap(v)})`, retType) || forceJsonWrap(v);
       const needsTmp = implicitReturn.expr.type === 'FunctionCallExpr' || implicitReturn.expr.type === 'DotCallExpr';
       if (needsTmp) {
         // A call on an instance replies its reply's list: of one value of a known type, that value.
@@ -397,9 +398,9 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
         const passed = implicitReturn.expr.type === 'DotCallExpr' && retType === undefined && /_dispatch_at\(/.test(raw);
         lines.push(`                let _impl_ret = ${ofInstance ? `BvObject::pack(&${raw}).one_as("_impl_ret")` : raw};`);
         const tmpVal = retType !== undefined ? toJsonValue('_impl_ret', retType) : 'bv_val(_impl_ret)';
-        lines.push(passed ? `                re = Some(_impl_ret);` : `                re = Some(Value::Array(vec![${forceJsonWrap(tmpVal)}]));`);
+        lines.push(passed ? `                re = Some(_impl_ret);` : `                re = Some(Value::Array(vec![${wired(tmpVal)}]));`);
       } else {
-        lines.push(`                re = Some(Value::Array(vec![${forceJsonWrap(val)}]));`);
+        lines.push(`                re = Some(Value::Array(vec![${wired(val)}]));`);
       }
       // Tagged as its type, or by the value where the type isn't one.
       lines.push(`                ty_re = Some(json!([${rustSlotTag(tagType === undefined || tagType === null ? 'Anything' : tagType, 're.as_ref().unwrap()[0].clone()')}]));`);

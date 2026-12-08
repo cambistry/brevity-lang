@@ -28,3 +28,27 @@ describe('an instance\'s List reply, put in a reply\'s field', () => {
     );
   });
 });
+
+// Replied bare, the List goes out as it does in a field.
+describe('an instance\'s List reply, replied bare', () => {
+  const script = `
+    type Entry(key: Text, time: Integer)
+    Box = *(start Integer) -> {
+      @es *List[Entry] = [Entry(key: "a", time: start)]
+      @get = { @es }
+    }
+    b = Box(1)
+    mine *List[Entry] = [Entry(key: "m", time: 2)]
+    @bareGet = { b.get() }
+    @fileBare = { mine }
+  `;
+
+  it('a List of records from an instance, and a cell of our own', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'bareGet', from: 'c' } },
+      { output: { id: '1', re: [[[{ key: 'a', time: 1 }]]], ty: [['%t', 'List', [':Entry']]], to: 'c' } },
+      { input: { id: '2', op: 'fileBare', from: 'c' } },
+      { output: { id: '2', re: [[[{ key: 'm', time: 2 }]]], ty: [['%t', 'List', [':Entry']]], to: 'c' } },
+    );
+  });
+});

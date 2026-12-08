@@ -1866,12 +1866,24 @@ export function genReBody(ctx, fields, typeEnv) {
   if (fields.length === 0) return '[]';
   // Self-return: the bare local self address. The parent promotes it.
   if (fields[0].selfReturn) return '"#<:>"';
-  const spread = fields.find(f => f.spread);
-  if (spread) return `BvObject.splat(BvObject.pack(${ssaResolve(ctx, spread.name)}))`;
-  const pos = fields.filter(f => f.positional);
-  const named = fields.filter(f => !f.positional);
   const isList = leadsWithList;
   const isType = t => wireTypes(t, ctx.typeDecls).length > 0;
+  const spread = fields.find(f => f.spread);
+  if (spread) {
+    const whole = `BvObject.pack(${ssaResolve(ctx, spread.name)})`;
+    // A call's whole reply passed on (src/call_types.js, markForwardedReplies): a call to an
+    // actor of ours hands its values back as they are held, so a List or a value of a type in
+    // it is put in its wire form again.
+    const ff = spread.forwardFields;
+    if (!ff?.some(f => isList(f.typeEnc) || isType(f.typeEnc))) return `BvObject.splat(${whole})`;
+    const wire = (at, t) => (isList(t) ? wireList(ctx, at, t) : isType(t) ? `_bv_to_wire(${at})` : at);
+    const pos = ff.filter(f => f.positional).map((f, i) => wire(`_s.positional[${i}]`, f.typeEnc));
+    const named = ff.filter(f => !f.positional).map(f => `${JSON.stringify(f.key)}: ${wire(`_s.named[${JSON.stringify(f.key)}]`, f.typeEnc)}`);
+    const out = named.length ? (pos.length ? `[${pos.join(', ')}, { ${named.join(', ')} }]` : `{ ${named.join(', ')} }`) : `[${pos.join(', ')}]`;
+    return `((_s) => ${out})(${whole})`;
+  }
+  const pos = fields.filter(f => f.positional);
+  const named = fields.filter(f => !f.positional);
   const posVal = f => {
     // A function of ours (`&f`) leaves as its address, as on every target.
     let raw = f.expr ? genExpr(ctx, f.expr) : (ctx.stateVarNames.has(f.name) ? `this.#${stateKey(f.name)}` : ssaResolve(ctx, f.name));

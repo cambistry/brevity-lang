@@ -3409,7 +3409,22 @@ function genRustReBody(fields, typeEnv, refNames) {
   // Self-return: the bare local self address. The parent promotes it.
   if (fields[0].selfReturn) return 'json!("#<:>")';
   const spread = fields.find(f => f.spread);
-  if (spread) return `bv_val(&${rustSsaResolve(spread.name)})`;
+  if (spread) {
+    const whole = `bv_val(&${rustSsaResolve(spread.name)})`;
+    // A call's whole reply passed on (src/call_types.js, markForwardedReplies): a call to an
+    // actor of ours hands its values back as they are held, so a List or a value of a type in
+    // it is put in its wire form again.
+    const ff = spread.forwardFields;
+    const wraps = ff?.map(f => rustTypeWireWrap('_v', f.typeEnc));
+    if (!wraps?.some(Boolean)) return whole;
+    const fp = ff.filter(f => f.positional);
+    const slot = (f, at) => { const w = wraps[ff.indexOf(f)]; return w ? `{ let _v: Value = ${at}; ${w} }` : at; };
+    const posVals = fp.map((f, i) => slot(f, `_s.positional.get(${i}).cloned().unwrap_or(Value::Null)`));
+    const inserts = ff.filter(f => !f.positional).map(f => `_nm.insert(${JSON.stringify(f.key)}.to_string(), ${slot(f, `_s.named.get(${JSON.stringify(f.key)}).cloned().unwrap_or(Value::Null)`)});`);
+    const out = !inserts.length ? `Value::Array(vec![${posVals.join(', ')}])`
+      : `{ let mut _arr: Vec<Value> = vec![${posVals.join(', ')}]; let mut _nm = Map::new(); ${inserts.join(' ')} ${fp.length ? '_arr.push(Value::Object(_nm)); Value::Array(_arr)' : 'Value::Object(_nm)'} }`;
+    return `{ let _s = BvObject::pack(&${whole}); ${out} }`;
+  }
 
   const pos = fields.filter(f => f.positional);
   const named = fields.filter(f => !f.positional && !f.spread);
@@ -3427,9 +3442,13 @@ function genRustReBody(fields, typeEnv, refNames) {
   const typeWireWrap = (rawExpr, t) => rustTypeWireWrap(rawExpr, t);
 
   function reFieldVal(f) {
+    // A cell of ours read bare is typed as declared.
+    const cellType = (n) => G.ctx.stateVarDecls?.find(d => d.name === n)?.typeNameEnc;
+    const read = f.name ?? (f.expr?.type === 'Identifier' || f.expr?.type === 'RefRead' ? f.expr.name : null);
     const slotType = f.typeEnc
       ?? (f.name ? typeEnv?.get(f.name) : undefined)
-      ?? (f.expr ? inferType(f.expr, typeEnv) : undefined);
+      ?? (f.expr ? inferType(f.expr, typeEnv) : undefined)
+      ?? (read && !typeEnv?.has(read) ? cellType(read) : undefined);
     if (f.name) {
       const resolved = resolveFieldName(f.name);
       const base = resolved || `bv_val(${rustSsaResolve(f.name)}.clone())`;
