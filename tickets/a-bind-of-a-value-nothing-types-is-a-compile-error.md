@@ -48,3 +48,20 @@ Wanted: the check where the Work section put it. Every data bind `typeUntypedBin
 untyped is refused, except the kinds kept untyped on purpose (an actor, a function, `Anything`,
 a List of anything). The inference gaps that surfaces are fixed or filed, never left silent. The
 tests, the error's wording and the note's line can stay. Moved to To Do.
+
+## Blocked
+
+Waits on the user, as `parallel-assignment-declares-public-cells` does: `review.mjs` brings `main`
+up to `origin/main`, and local `main` has diverged (the user's unpushed `a527fd8d`, "Board sync
+with a hub peer", plus an uncommitted edit to notes/tuple-is-a-form-2026-12-07.md). Push `main`,
+or say whether I may rebase it.
+
+Done, on `t/a-bind-of-a-value-nothing-types-is-a-compile-error` (1d690c1a, on 9b7b43b9): the
+refusal of every bind left untyped, and the gaps it exposed closed. Full suite and board tests
+green on 2026-12-07. Next: `node kanban/review.mjs a-bind-of-a-value-nothing-types-is-a-compile-error
+--test "npm run test && npm run test:board"` (the board's bv sources compile through it).
+
+Filed from it: `an-anything-replied-through-a-function-stays-an-anything`,
+`a-bind-of-a-reply-of-several-values-takes-its-shape`, `a-file-binding-takes-its-value-s-type`,
+`rust-inliners-drop-statements-they-don-t-generate`,
+`an-untyped-bind-of-anything-is-tagged-only-on-rust`.
