@@ -1,6 +1,7 @@
 a-typed-destructure-item-doesn-t-check-its-value
 infer-type-types-actor-function-and-anything-values
 erlang-and-rust-a-call-on-an-instance-a-function-replies-goes-to-null
+a-lambda-s-param-typing-is-one-path
 no-type-is-a-compile-error-everywhere
 tests-for-packed-reply-marks
 the-call-typing-loop-is-bounded
