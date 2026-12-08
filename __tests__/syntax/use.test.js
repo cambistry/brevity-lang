@@ -540,8 +540,8 @@ describe('use — documents and values the host supplies', () => {
       return y
     }
     @slug = {
-      col Column = Board.first()
-      return col.slug
+      c Column = Board.first()
+      return c.slug
     }
     @get = () -> n + 1
   `;

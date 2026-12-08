@@ -114,14 +114,36 @@ export function lowerAs(ast) {
   const isRemoteCall = (e) => e?.type === 'DotCallExpr' || e?.type === 'DotAccessExpr'
     || (e?.type === 'FunctionCallExpr' && e.callee?.type === 'Identifier' && (members_.has(e.callee.name) || ownFns.has(e.callee.name)));
 
-  const collectActors = (node) => {
+  // The names that hold an actor: an actor's own (its cells, its blocks') everywhere, and a
+  // function's binds in that function only (\`visit\` scopes them), where a bind of another value
+  // shadows an outer one of the name.
+  const collectActors = (node, inFunctions = false) => {
     if (!node || typeof node !== 'object') return;
-    if (Array.isArray(node)) { node.forEach(collectActors); return; }
-    if ((node.type === 'Assign' || node.type === 'TypedAssign' || node.type === 'RefDecl') && node.name && isCtorCall(node.value)) actorish.add(node.name);
+    if (Array.isArray(node)) { node.forEach(n => collectActors(n, inFunctions)); return; }
+    const bind = (node.type === 'Assign' || node.type === 'TypedAssign' || node.type === 'RefDecl') && typeof node.name === 'string';
+    const ctor = bind && isCtorCall(node.value);
+    if (ctor) actorish.add(node.name);
     if (node.type === 'TypedAssign' && ownInstance(node.typeNameEnc)) actorish.add(node.name);
-    if (node.name && node.value?.type === 'FunctionCallExpr' && (classes.has(node.value.callee?.name) || node.value.callee?.name === 'class')) localChildren.add(node.name);
+    const child = node.name && node.value?.type === 'FunctionCallExpr' && (classes.has(node.value.callee?.name) || node.value.callee?.name === 'class');
+    if (child) localChildren.add(node.name);
     if (node.name && ownInstance(node.typeNameEnc)) localChildren.add(node.name);
-    for (const [k, v] of Object.entries(node)) if (k !== 'type' && v && typeof v === 'object') collectActors(v);
+    if (inFunctions && bind && !ctor && !child && !ownInstance(node.typeNameEnc)) { actorish.delete(node.name); localChildren.delete(node.name); }
+    for (const [k, v] of Object.entries(node)) {
+      if (k === 'type' || !v || typeof v !== 'object') continue;
+      // A function's body is collected when it's visited.
+      if (k === 'functions' && !inFunctions) continue;
+      collectActors(v, inFunctions);
+    }
+  };
+  // A function's names, over the actors', while it's visited.
+  const inFunction = (fn, run) => {
+    const saved = [new Set(actorish), new Set(localChildren)];
+    collectActors(fn.body, true);
+    try { run(); } finally {
+      actorish.clear(); localChildren.clear();
+      for (const n of saved[0]) actorish.add(n);
+      for (const n of saved[1]) localChildren.add(n);
+    }
   };
 
   const asExpr = (expr, t, desc) => ({ type: 'AsExpr', expr, typeNameEnc: t, desc });
@@ -531,8 +553,9 @@ export function lowerAs(ast) {
       const inner = new Map(env);
       for (const p of node.params) if (p?.name) inner.set(p.key || p.name, p.typeEnc);
       if (node.type === 'Function') lambdaDepth++;
-      returnTailCall(node);
-      lowerList(node.body, inner);
+      const lower = () => { returnTailCall(node); lowerList(node.body, inner); };
+      if (node.type === 'Function') lower();
+      else inFunction(node, lower);
       if (node.type === 'Function') {
         lambdaDepth--;
         // A lambda's value given by a call of the actor's function: the reply read into its type.
