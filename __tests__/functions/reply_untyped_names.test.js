@@ -178,3 +178,35 @@ describe('a bind of a call replying a dependency\'s reply', () => {
     `)).not.toThrow();
   });
 });
+
+// A bind of an actor takes its type from its value, as any bind does: a function replying one
+// on each path, itself on one; an \`if\` of one on each branch.
+describe('a bind of a call replying an actor', () => {
+  it('compiles, of a function that calls itself', () => {
+    expect(() => compileSource(`
+      Counter = *(n Integer) -> {
+        @get = () -> value: n
+      }
+      deeper = (k Integer) -> if (k == 0) Counter(10) else deeper(k - 1)
+      @go = (k Integer) -> {
+        c = deeper(k)
+        :value Integer = c.get()
+        return :value
+      }
+    `)).not.toThrow();
+  });
+
+  it('compiles, of an `if` of an actor on each branch', () => {
+    expect(() => compileSource(`
+      Counter = *(n Integer) -> {
+        @get = () -> value: n
+      }
+      either = (big Boolean) -> if (big) Counter(100) else Counter(1)
+      @go = (big Boolean) -> {
+        c = if (big) Counter(7) else either(false)
+        :value Integer = c.get()
+        return :value
+      }
+    `)).not.toThrow();
+  });
+});
