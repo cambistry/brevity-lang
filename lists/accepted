@@ -2,3 +2,4 @@ a-lambda-s-param-takes-its-type-from-where-it-s-passed
 rust-a-construction-in-a-file-level-construction-s-args-doesn-t-build
 a-destructure-s-names-take-their-reply-slots-types
 a-typed-destructure-item-doesn-t-check-its-value
+rust-inliners-drop-statements-they-don-t-generate
