@@ -19,3 +19,20 @@ in the body is a statement. Then remove `valueLast`. Find first what reads a mid
 
 Tests: `__tests__/functions/tail_after_if.test.js` stays green; add a body with two `if`
 statements and a value last, and one whose last line is a non-call expression after an `if`.
+
+## Also (from review of `rust-inliners-drop-statements-they-don-t-generate`, 2026-12-08)
+
+That ticket's rust inliners take a function's value as the first statement that replies
+(`inlinedValue` in src/codegen/rust/statements.js, `genRecursiveFnDef` in
+src/codegen/rust/expressions.js), and a guard `if` is one. On `main` and on rust only, this fails
+with "An if block can't hold a Return statement"; js compiles it:
+
+```brevity
+fact = (k Integer) : Integer -> {
+  if k <= 1 { return 1 }
+  k * fact(k - 1)
+}
+```
+
+Want: both take their value by `bodyValue` (the last statement), and a recursive function's guard
+`if` is generated as one. Test: that case at runtime on every target.
