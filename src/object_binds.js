@@ -5,7 +5,7 @@
 // shape (notes/tuple-is-a-form-2026-12-07.md): `a = (x: 1, y: 2)`.
 // Here only where the Tuple is written out; a value whose shape isn't known here is checked
 // where it runs (the sole read, `bv_sole`; the positional slots, `bv_pos_at`).
-const shownPattern = (pattern) => pattern.map(i => (i.spread ? '...' : i.discard ? '_' : i.named ? `:${i.name}` : i.key !== undefined ? `${i.key}: ${i.name}` : i.name)).join(', ');
+const shownPattern = (pattern) => pattern.map(i => (i.shown ?? (i.spread ? '...' : i.discard ? '_' : i.named ? `:${i.name}` : i.key !== undefined ? `${i.key}: ${i.name}` : i.name))).join(', ');
 
 const LITERALS = { IntLiteral: 'Integer', StringLiteral: 'Text', BoolLiteral: 'Boolean', DecimalLiteral: 'Decimal' };
 const literalType = (e) => LITERALS[e?.type];

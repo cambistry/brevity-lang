@@ -127,7 +127,8 @@ export function lowerAs(ast) {
   const asExpr = (expr, t, desc) => ({ type: 'AsExpr', expr, typeNameEnc: t, desc });
   const typedAssign = (name, t, value) => ({ type: 'TypedAssign', name, typeNameEnc: t, value });
   const OBJECT = 'Tuple';
-  const raw = (name) => `asraw${++seq}_${name}`;
+  // A local, so a cell's sigil (\`@o *Integer = f()\`) is no part of its name.
+  const raw = (name) => `asraw${++seq}_${name.replace(/^[@#]/, '')}`;
 
   // The check a value needs against t: null when it's settled at compile time.
   const descFor = (t, expr, env) => {

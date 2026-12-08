@@ -656,3 +656,4 @@ fix-a-call-s-list-of-records-in-a-tuple-field-replies-null
 fix-an-instance-s-cell-read-through-a-reference-gives-null
 a-typed-writer-s-bare-tail-call-never-replies
 lineal-closer-with-a-space
+parallel-assignment-declares-public-cells

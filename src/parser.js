@@ -3296,7 +3296,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       } else if (tok.type === 'DOLLAR_IDENT') {
         result = AST.stateVar(tok.value );
       } else if (tok.type === 'HASH_IDENT') {
-        result = AST.identifier('#' + tok.value);
+        // A private cell (\`#t *Integer = 3\`, in a body) is read as its value, as \`@name\` is.
+        const name = '#' + tok.value;
+        result = isRef(name) ? AST.refRead(name) : AST.identifier(name);
       } else if (tok.type === 'AT' && peek().type === 'IDENT') {
         // @pub as a primary expression. If @name matches a public ref cell
         // (addRef('@name') was called), produce RefRead('@name') so template
@@ -3978,7 +3980,35 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     const pattern = parseDestructureItems(paren);
     if (paren) expect('RPAREN');
     expect('EQUALS');
-    return AST.destructureAssign(pattern, parseDestructureSource());
+    const stmt = AST.destructureAssign(pattern, parseDestructureSource());
+    // A cell item is a cell from here on; its value, read before, sees the names as they were.
+    for (const q of pattern) if (q.cell) { declareLocal(q.name); addRef(q.name, q.type); }
+    return stmt;
+  }
+
+  // A cell item of a destructure at \`i\`, \`@name *Type\`, \`name *Type\` or \`#name *Type\`: its
+  // length in tokens, or 0. Each is what it would be on a line of its own.
+  function cellItemLength(i) {
+    const n = tokens[i]?.type === 'AT' && tokens[i + 1]?.type === 'IDENT' ? 2
+      : tokens[i]?.type === 'IDENT' || tokens[i]?.type === 'HASH_IDENT' ? 1 : 0;
+    if (n === 0 || tokens[i + n]?.type !== 'STAR') return 0;
+    const t = typeLength(i + n + 1);
+    return t > 0 ? n + 1 + t : 0;
+  }
+  // A destructure whose items declare cells: \`@offset *Integer, n = 0, 5\`. Its items are cells,
+  // names (typed or not) and \`_\`, one a cell at least, to an \`=\`.
+  function cellDestructureAhead() {
+    let i = pos, items = 0, cells = 0;
+    while (true) {
+      const c = cellItemLength(i);
+      if (c > 0) { cells++; i += c; }
+      else if (tokens[i]?.type === 'DISCARD') i++;
+      else if (tokens[i]?.type === 'IDENT') i += 1 + typeLength(i + 1);
+      else return false;
+      items++;
+      if (tokens[i]?.type === 'COMMA') { i++; continue; }
+      return tokens[i]?.type === 'EQUALS' && items > 1 && cells > 0;
+    }
   }
 
   // A destructure's items, to its \`)\` (\`paren\`) or its \`=\`: names, typed or not, keys, \`_\` and \`...\`.
@@ -3990,7 +4020,14 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       if (paren && peek().type === 'RPAREN') break;
       if (!paren && peek().type === 'EQUALS') break;
 
-      if (peek().type === 'SIGIL') {
+      if (cellItemLength(pos) > 0) {
+        // A cell: \`@name *Type\`, \`name *Type\`, \`#name *Type\`, declared once the source is read.
+        const sigil = peek().type === 'AT' ? (take(), '@') : peek().type === 'HASH_IDENT' ? '#' : '';
+        const name = sigil + take().value;
+        take(); // *
+        const type = parseType();
+        pattern.push({ positional: true, name, idx: positionalIdx++, type, cell: true, shown: `${name} *${typeof type === 'string' ? type : '…'}` });
+      } else if (peek().type === 'SIGIL') {
         // \`:name\` binds the local \`name\`: a keyword can't be one (\`over: n = …\` can).
         if (KEYWORDS.has(peek().value)) throw keywordNameError(peek().value, 'a local', peek().line, `take it under another name, '${peek().value}: other'`);
         const name = take().value;
@@ -4170,8 +4207,38 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     return AST.listDestructure(pattern, parseExpr());
   }
 
+  // A public cell's reader, and its setter for a value cell or an actor-reference one.
+  function publicCellAccessors(op, typeName) {
+    const getter = AST.functionDecl('@' + op, [], [
+      AST.reply([{ type: typeName, positional: true, expr: AST.identifier('@' + op) }]),
+    ]);
+    // A cell's own reader: the document shows the cell (`op *Type`, or
+    // `op &Type` with no setter), not a zero-arg function.
+    getter.cellGetter = true;
+    const baseTypes = new Set(['Integer', 'Text', 'Boolean', 'List', 'Decimal']);
+    // Synthesize a setter for value cells (base types) and for actor-reference
+    // cells (any union member equal to `Self`). The address-not-value argument:
+    // an actor-ref cell holds an address, and rebinding it has no compound-value
+    // invariants to break — same as a primitive cell.
+    const refsSelf = typeof typeName === 'string' &&
+      typeName.split('|').some(m => m.trim() === 'class');
+    if (baseTypes.has(typeName) || refsSelf) {
+      const setter = AST.functionDecl('set@' + op,
+        [{ name: '_v', type: typeName, positional: true }],
+        [Object.assign(AST.setStatement('@' + op, AST.identifier('_v')), { setter: true }), AST.silentTerminator()],
+      );
+      // `$sub` to a cell is not a declared handler — it's an implicit
+      // affordance on every non-silent public surface, dispatched generically
+      // from the receive loop. Synthesizing it here would pollute the class
+      // method set and the actor function list.
+      return [getter, setter];
+    }
+    return [getter];
+  }
+
   function isDestructureStart() {
     if (typePatternBindAhead()) return true;
+    if (cellDestructureAhead()) return true;
     const t0 = peek().type;
     const t1 = tokens[pos + 1]?.type;
     const t2 = tokens[pos + 2]?.type;
@@ -5171,31 +5238,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       declareLocal('@' + op);
       addRef('@' + op, typeName);
       if (constructorBody) constructorBody.push(AST.refDecl('@' + op, typeName, value));
-      const getter = AST.functionDecl('@' + op, [], [
-        AST.reply([{ type: typeName, positional: true, expr: AST.identifier('@' + op) }]),
-      ]);
-      // A cell's own reader: the document shows the cell (`op *Type`, or
-      // `op &Type` with no setter), not a zero-arg function.
-      getter.cellGetter = true;
-      const baseTypes = new Set(['Integer', 'Text', 'Boolean', 'List', 'Decimal']);
-      // Synthesize a setter for value cells (base types) and for actor-reference
-      // cells (any union member equal to `Self`). The address-not-value argument:
-      // an actor-ref cell holds an address, and rebinding it has no compound-value
-      // invariants to break — same as a primitive cell.
-      const refsSelf = typeof typeName === 'string' &&
-        typeName.split('|').some(m => m.trim() === 'class');
-      if (baseTypes.has(typeName) || refsSelf) {
-        const setter = AST.functionDecl('set@' + op,
-          [{ name: '_v', type: typeName, positional: true }],
-          [Object.assign(AST.setStatement('@' + op, AST.identifier('_v')), { setter: true }), AST.silentTerminator()],
-        );
-        // `$sub` to a cell is not a declared handler — it's an implicit
-        // affordance on every non-silent public surface, dispatched generically
-        // from the receive loop. Synthesizing it here would pollute the class
-        // method set and the actor function list.
-        return [getter, setter];
-      }
-      return [getter];
+      return publicCellAccessors(op, typeName);
     }
 
     // ── Public constant: @name = <literal|ctor> ─────────────────────────
@@ -5871,7 +5914,13 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       // A destructure binds each name as a cell, as \`a = f()\` does (made so below).
       // A core type's functions (\`map, filter = List\`) and an actor's entry (\`[k] = …\`) are their own.
       if (!inTypeBlock && !coreDestructureAhead() && !actorKeyAhead() && isDestructureStart()) {
-        constructorBody.push(peek().type === 'LBRACKET' ? parseListDestructureAssign() : parseDestructureAssign());
+        const stmt = peek().type === 'LBRACKET' ? parseListDestructureAssign() : parseDestructureAssign();
+        for (const q of stmt.pattern) {
+          if (!q.cell) continue;
+          if (q.name.startsWith('#')) throw new Error(`'${q.shown}' doesn't parse at an actor's level, on a line of its own or in a destructure`);
+          if (q.name.startsWith('@')) functions.push(...publicCellAccessors(q.name.slice(1), q.type));
+        }
+        constructorBody.push(stmt);
         continue;
       }
       // `update = (v T, …) -> …` in a type's block: an entry like any, named `update`, which
@@ -7529,6 +7578,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   result.fileKind = fileKind;
   resolveLoneNames(result);
   lowerBodyDestructures();
+  lowerCellDestructures(actors);
   // The file's names are settled: its classes, its types' paths, which lone names
   // are types. Its types are encoded here (src/parser_types.js), and the lowerings
   // after read and make encoded types.
@@ -8048,8 +8098,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       const { stmt } = at;
       const held = `d${k}__body`;
       // The taker's locals are renamed, as the cells have the names; a named item keeps its key.
-      const local = (name) => `${name}__body`;
-      const pattern = () => stmt.pattern.map(q => {
+      const bare = (name) => name.replace(/^[@#]/, '');
+      const local = (name) => `${bare(name)}__body`;
+      const pattern = () => stmt.pattern.map(({ cell, ...q }) => {
         if (!q.name || q.discard) return { ...q };
         if (q.named && q.key === undefined) {
           const { named, ...rest } = q;
@@ -8066,13 +8117,14 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       const from = named ? stmt.source : spread ? { ...stmt.source, expr: AST.identifier(held) } : AST.identifier(held);
       const sets = [];
       for (const p of stmt.pattern.filter(p => p.name && !p.discard)) {
-        const taker = `d${k}_${p.name}__body`;
+        const taker = `d${k}_${bare(p.name)}__body`;
+        const isRef = !!p.cell;
         functions.push(AST.functionDecl(taker, [], [
           { ...stmt, pattern: pattern(), source: structuredClone(from) },
           AST.implicitReturn(AST.identifier(local(p.name)), p.type || null),
         ]));
-        stateVarDecls.push({ name: p.name, typeName: p.type || 'Anything', ...(!p.type && { typeUnknown: true }), isRef: false });
-        sets.push(AST.stateAssign(p.name, AST.functionCallExpr(AST.identifier(taker), []), { isRef: false }));
+        stateVarDecls.push({ name: p.name, typeName: p.type || 'Anything', ...(!p.type && { typeUnknown: true }), isRef });
+        sets.push(AST.stateAssign(p.name, AST.functionCallExpr(AST.identifier(taker), []), { isRef }));
       }
       if (named) {
         initBody.splice(initBody.indexOf(at), 1, ...sets);
@@ -8082,6 +8134,36 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       stateVarDecls.push({ name: held, typeName: heldType || 'Anything', ...(!heldType && { typeUnknown: true }), isRef: false });
       initBody.splice(initBody.indexOf(at), 1, AST.stateAssign(held, inner, { isRef: false }), ...sets);
     });
+    // Its cells are made; the statement stays only to be checked (lowerCellDestructures skips it).
+    for (const { at } of bodyDestructures) for (const q of at.stmt.pattern) delete q.cell;
+  }
+
+  // A destructure in a function's body whose items declare cells: each cell item takes its part
+  // under a local of its own, and its cell is declared from it, as on a line of its own:
+  //   a *Integer, b = k, 1      →   a__cell Integer, b = k, 1;  a *Integer = a__cell
+  // Every value is read before any cell is declared. (An actor's level is lowerBodyDestructures'.)
+  function lowerCellDestructures(node) {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) {
+      for (let i = 0; i < node.length; i++) {
+        const stmt = node[i];
+        if (stmt?.type === 'DestructureAssign' && stmt.pattern.some(q => q.cell)) {
+          const cells = stmt.pattern.filter(q => q.cell);
+          const pub = cells.find(q => q.name.startsWith('@'));
+          if (pub) throw new Error(`'${pub.shown}': a public cell is declared at an actor's level, not in a function's body`);
+          const hidden = (q) => `${q.name.replace(/^#/, '')}__cell`;
+          // The local keeps the item's type, and its \`shown\`, so a message about it names the item.
+          const pattern = stmt.pattern.map(({ cell, ...q }) => (cell ? { ...q, name: hidden(q) } : q));
+          const decls = cells.map(q => AST.refDecl(q.name, q.type, AST.identifier(hidden(q))));
+          node.splice(i, 1, { ...stmt, pattern }, ...decls);
+          i += decls.length;
+          continue;
+        }
+        lowerCellDestructures(stmt);
+      }
+      return;
+    }
+    for (const v of Object.values(node)) if (v && typeof v === 'object') lowerCellDestructures(v);
   }
 
   function resolveLoneNames(program) {

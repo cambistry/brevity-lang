@@ -127,8 +127,14 @@ function erlOuterCall(ctx, expr, positional, named, method, to, argHelpers) {
   return `bv_outer_call_(#{<<"op">> => ${opExpr}, <<"to">> => ${to}${erlFrom(ctx)}, <<"ty">> => ${tyExpr}}, ${silent})`;
 }
 
+// A body's cell is kept in the process dictionary under an atom named for it; a private one's
+// name (\`#p\`) is quoted.
+function erlRefKey(name) {
+  return /^[A-Za-z0-9_]+$/.test(name) ? `ref_${name}` : `'ref_${name}'`;
+}
+
 function erlSetTarget(ctx, name) {
-  return ctx.stateVarNames.has(name) ? erlStateKey(ctx, name) : `ref_${name}`;
+  return ctx.stateVarNames.has(name) ? erlStateKey(ctx, name) : erlRefKey(name);
 }
 
 // Reference-field invocation (Erlang). If `objExpr` is a typed value whose field
@@ -881,7 +887,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
 
   if (expr.type === 'RefRead') {
     if (ctx.stateVarNames.has(expr.name)) return `get(${erlStateKey(ctx, expr.name)})`;
-    return `get(ref_${expr.name})`;
+    return `get(${erlRefKey(expr.name)})`;
   }
 
   if (expr.type === 'StateVar') {
@@ -912,7 +918,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
   }
 
   if (expr.type === 'RefArg') {
-    return `ref_${expr.name}`;
+    return erlRefKey(expr.name);
   }
 
   if (expr.type === 'DotCallExpr') {
@@ -2320,6 +2326,7 @@ export {
   erlActorSet,
   erlSendVars,
   erlSetTarget,
+  erlRefKey,
   genExpr,
   genDotCallAwait,
   genChildDotCallAwait,

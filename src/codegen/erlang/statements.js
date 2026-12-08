@@ -34,6 +34,7 @@ import {
   erlSpawnCtx,
   erlSendVars,
   erlSetTarget,
+  erlRefKey,
   erlActorSet,
   genExpr,
   genDotCallAwait,
@@ -1590,7 +1591,7 @@ function genReplyNamedMap(ctx, named, typeEnv, sCtx) {
       let val;
       if (f.sigil.startsWith('$')) val = `get(${erlStateKey(ctx, f.sigil.slice(1))})`;
       else if (ctx.stateVarNames.has(f.sigil)) val = `get(${erlStateKey(ctx, f.sigil)})`;
-      else if (sCtx?.refVars?.has(f.sigil)) val = `get(ref_${f.sigil})`;
+      else if (sCtx?.refVars?.has(f.sigil)) val = `get(${erlRefKey(f.sigil)})`;
       else if (sCtx?.ssaEnv && sCtx.stmtIdx !== undefined && sCtx.ssaEnv.assignments.some(a => a.name === f.sigil)) val = erlVarName(resolveSSAName(f.sigil, sCtx.stmtIdx, sCtx.ssaEnv));
       else if (typeEnv?.has(f.sigil)) val = erlVarName(f.sigil);
       else val = erlString(f.sigil);
@@ -1634,7 +1635,7 @@ function genTyBody(ctx, fields, typeEnv, sCtx, reply = null) {
     return name;
   };
   const readValue = (name) => ctx.stateVarNames.has(name) ? `get(${erlStateKey(ctx, name)})`
-    : sCtx?.refVars?.has(name) ? `get(ref_${name})`
+    : sCtx?.refVars?.has(name) ? `get(${erlRefKey(name)})`
       : erlVarName(ssaResolve(name));
   // A slot declared as a union or \`Anything\` is tagged from its value at runtime: read by
   // its name, or, for an expression, from the reply when it's given.
