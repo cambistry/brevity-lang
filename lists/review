@@ -4,3 +4,4 @@ fix-a-call-s-list-of-records-in-a-tuple-field-replies-null
 fix-an-instance-s-cell-read-through-a-reference-gives-null
 a-bound-tuple-passed-to-a-shape-param-skips-the-check
 a-typed-writer-s-bare-tail-call-never-replies
+the-browser-s-element-actors-refuse-an-op-with-args-and-no-ty

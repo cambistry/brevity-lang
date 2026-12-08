@@ -1,5 +1,6 @@
 ---
 created: 2026-12-02
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/the-browser-s-element-actors-refuse-an-op-with-args-and-no-ty
 ---
 # The browser's element actors should refuse an op with args and no `ty`
 

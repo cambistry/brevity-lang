@@ -4,5 +4,4 @@ a-bind-of-a-value-nothing-types-is-a-compile-error
 fix-reactive-reads-through-instances-lose-subscriptions
 erlang-and-rust-reactive-reads-through-held-instances-don-t-propagate
 a-bare-lambda-mid-body-is-accepted-and-dropped
-the-browser-s-element-actors-refuse-an-op-with-args-and-no-ty
 be-able-to-retitle-a-ticket-file
