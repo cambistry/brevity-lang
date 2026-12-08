@@ -45,6 +45,8 @@ and reads the AST from `run.ast`. The same shared helpers.
 - They found rust's inliner of a call with a lambda arg reading the caller's SSA names for the
   callee's params, moving a name it was passed, and binding a string literal to a `String`
   param: fixed (src/codegen/rust/statements.js).
-- `destructureSlots` isn't on `main` yet: `destructure-slots-shares-the-slot-helpers` (To Do).
+- `destructureSlots` (landed meanwhile) reads the same helpers, and one class-method lookup
+  (`classMethods`: clauses, supertypes) serves it and `typeLambdaParams`' `sub` of an instance's
+  method; it takes the AST from its context, not `run.ast`.
 - The tests write the binds' types (`r Integer = apply(…)`): an untyped one is refused,
   `a-call-through-a-function-typed-name-types-its-bind` (To Do).
