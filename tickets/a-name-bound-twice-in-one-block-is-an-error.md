@@ -1,5 +1,6 @@
 ---
 created: 2026-12-08
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-name-bound-twice-in-one-block-is-an-error
 ---
 # A name bound as a local and as a cell in one block is an error
 
