@@ -29,6 +29,13 @@ asked for. From tickets `questioning-c-n` and `design-a-fire-and-forget-write-to
   waits. In a body with no reply (silent, or a `!` function returning `self`) it is the same
   error; for an untyped `!` function, the existing "returns self, so a final value is
   discarded" error.
+- **Any value nothing uses is a compile error,** not only a write in parens (the user,
+  2026-12-07): a literal, a name, a function written out (`{ c <- n }`, which nothing runs),
+  arithmetic, a type's construction, a parenthesised value, standing as a line that isn't the
+  reply. That is before a body's last line, anywhere in a silent function or an actor's own
+  block, and as a branch's value of an `if` standing as a statement. It was a warning
+  (src/unused_values.js). A call is a statement there, run for its effect; one whose value is
+  discarded and that writes nothing is refused in src/effects.js.
 - **Every `<-` that sends works this way:** another actor's cell, an entry (`c[k] <- v`), a granted
   ref (`x <- v`). The actor's own cells are handled at once (`cells-as-actors-ordering-2026-11-11.md`,
   rule 2), so `<-` and `<--` behave the same on them. `<--` is allowed there, so code doesn't

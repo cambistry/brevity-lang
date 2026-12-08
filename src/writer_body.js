@@ -22,15 +22,17 @@ const tailValueError = (fn) => new Error(fn.name
 const writes = (n) => !!n && typeof n === 'object' && n.type !== 'Function'
   && (n.type === 'SetExpr' || n.type === 'SetChain' || Object.values(n).some(writes));
 
-// A write in parens on a line of its own is a value (notes/writes-are-one-way-2026-12-07.md):
-// building it waits for the write's ack. Anywhere but a body's last line nothing uses it.
+// Parens on a line of their own build a value (notes/writes-are-one-way-2026-12-07.md). Anywhere
+// but a body's last line nothing uses it. A write in them waits for its ack to build it.
 export function rejectUnusedWrites(stmts) {
   (stmts || []).forEach((s, i) => {
-    if (i < stmts.length - 1 && s?.type === 'Reply' && s.lineValue && s.fields?.some(f => writes(f.expr))) {
+    if (i === stmts.length - 1 || s?.type !== 'Reply' || !s.lineValue) return;
+    if (s.fields?.some(f => writes(f.expr))) {
       const w = s.fields.map(f => f.expr).find(writes);
       const name = w?.type === 'SetExpr' ? w.name : '…';
       throw new Error(`'(${name} <- …)' is a value, and nothing uses it: write '${name} <- …' to send the write, or '${name} <-- …' to wait for it`);
     }
+    throw new Error("'( … )' is a value, and nothing uses it: bind it, return it, or remove it");
   });
 }
 

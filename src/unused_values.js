@@ -1,15 +1,13 @@
 // A value standing as a statement, where nothing takes it, does nothing: before a body's
 // last line (that line is its reply), anywhere in a silent function, or in an actor's own
-// block. A pure one can only
-// be a mistake, a value meant as the reply or a forgotten bind, so it's a warning
-// (src/warnings.js). A call or a member read may be run for its effect, so only an
-// effect-free value warns; a call that writes nothing, its value discarded, is an error
-// (src/effects.js).
+// block. A pure one can only be a mistake, a value meant as the reply or a forgotten bind, so
+// it's an error (notes/writes-are-one-way-2026-12-07.md). A call or a member read may be run
+// for its effect, so only an effect-free value is refused here; a call that writes nothing, its
+// value discarded, is refused in src/effects.js.
 
-import { warn } from './warnings.js';
-
+// A function written out (\`{ c <- n }\`) is a value: writing it runs nothing.
 const LEAVES = new Set(['IntLiteral', 'DecimalLiteral', 'FloatLiteral', 'StringLiteral', 'BoolLiteral',
-  'NullLiteral', 'RegexLiteral', 'Identifier', 'RefRead', 'SelfValue']);
+  'NullLiteral', 'RegexLiteral', 'Identifier', 'RefRead', 'SelfValue', 'Function', 'FnRef']);
 
 // Whether evaluating `e` can do nothing but give a value: no call, no send, nothing that fails.
 export function effectFree(e) {
@@ -35,9 +33,17 @@ const lineOf = (node) => {
   return undefined;
 };
 
-const MESSAGE = 'a value here does nothing: bind it, return it, or remove it';
+// How the error names the value: its text, where it is short.
+const shown = (e) => {
+  if (e.type === 'Function') return "'{ … }', a function,";
+  if (e.type === 'FnRef') return `'&${e.name}', a function,`;
+  if (e.type === 'Identifier' || e.type === 'RefRead') return `'${e.name}'`;
+  if (e.type === 'StringLiteral') return `'"${e.value}"'`;
+  if (['IntLiteral', 'DecimalLiteral', 'FloatLiteral', 'BoolLiteral'].includes(e.type)) return `'${e.value}'`;
+  return 'This line';
+};
 
-export function warnUnusedValues(ast) {
+export function rejectUnusedValues(ast) {
   // One statement list: each pure value nothing takes, once (an actor's own block can be
   // held in two lists).
   const seen = new Set();
@@ -59,7 +65,8 @@ export function warnUnusedValues(ast) {
       const unused = statement && !tail;
       if (!unused || seen.has(st) || !effectFree(st.expr)) return;
       seen.add(st);
-      warn(MESSAGE, lineOf(st.expr) ?? st.loc?.line);
+      const line = lineOf(st.expr) ?? st.loc?.line;
+      throw new Error(`${shown(st.expr)} is a value, and nothing uses it: bind it, return it, or remove it${line !== undefined ? ` (line ${line})` : ''}`);
     });
   };
   const visit = (node, silent) => {

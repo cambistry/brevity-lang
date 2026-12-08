@@ -183,11 +183,13 @@ describe('unseparated input', () => {
   });
 });
 
-// A declaration needs its `=`. A name without one is a value, an expression
-// statement of the block.
+// A declaration needs its `=`. A name without one is a value, which nothing uses.
 describe('a name with no `=`', () => {
-  it('`f -> x` is a one-param function value, an expression statement: it declares nothing', () => {
-    expect(() => compileSource('f -> true\n@g = () -> 1\n')).not.toThrow();
+  it('`f -> x` is a one-param function value, which nothing uses: it declares nothing', () => {
+    expect(() => compileSource(`
+      f -> true
+      @g = () -> 1
+    `)).toThrow("'{ … }', a function, is a value, and nothing uses it: bind it, return it, or remove it (line 2)");
   });
 
   it('`f (n Integer) -> x` is a call with no comma', () => {

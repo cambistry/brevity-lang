@@ -1,8 +1,7 @@
 import { expectBehavior, createActor, expectActorBehavior, compileSource } from '../helpers.js';
 
 // A constructor block returns no value: its result is the actor. A bare `return` ends
-// construction there, and a value in the block projects nothing
-// (notes/constructor-tail-and-ingest-retired-2026-11-26.md).
+// construction there (notes/constructor-tail-and-ingest-retired-2026-11-26.md).
 
 describe('return in a class constructor block', () => {
   const script = `
@@ -15,7 +14,6 @@ describe('return in a class constructor block', () => {
         return
       }
       n <- n + 1
-      "a value here is a statement"
       @n = () -> n
       as Integer = () -> k * 3
     }
