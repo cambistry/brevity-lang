@@ -29,4 +29,4 @@ instance's path that reads a named reply as a positional one.
 Tests: `@tailNamed` and `@boundNamed` at runtime on every target, beside
 `__tests__/types/value_types.test.js`.
 
-Before `no-type-is-a-compile-error-everywhere`.
+Before `no-type-is-a-compile-error-everywhere` (in WIP, flagged blocked) goes on.
