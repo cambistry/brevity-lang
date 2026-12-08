@@ -32,12 +32,18 @@ Before `no-type-is-a-compile-error-everywhere`: that one drops the fallbacks the
 walk, appended constructor clauses), beside `valueTypeOf` and `typeLambdaParams`' `subSlots`,
 and reads the AST from `run.ast`. The same shared helpers.
 
-## Blocked
+## Done
 
-Waits on `a-lambda-s-param-takes-its-type-from-where-it-s-passed` and
-`a-destructure-s-names-take-their-reply-slots-types` landing (both Accepted, not yet on
-`main`): the code this unifies (`typeLambdaParams`, `typeSlotLambdas`' additions,
-`destructureSlots`) is only on their branches. Nothing done yet. Next, once they land: one set of
-slot helpers for the three, args counted alike (`f(k: 1, (x) -> …)` test), `run.actor` scoped to
-`validateActor`, runtime tests of a `sub` handler's and a function-typed arg's param on every
-target.
+- One set of helpers for `typeLambdaParams` and `typeSlotLambdas` (src/validate.js): `entrySlots`,
+  `slotFor`, `calleeParams`, `argsToParams`, `oneReplyShape`, `replySlotsOf`. Args are matched to
+  params by `argsToParams` in both: a positional one by its place among the positionals.
+- `run.actor` is set only while `validateActor` runs (`validateOneActor` inside a `try`).
+- Runtime tests on every target (`lambda_param_inference.test.js`, "where it is passed, run"): a
+  `sub` handler's param by its function's reply, a lambda's by a function-typed param, and a named
+  arg ahead of two lambdas (`pick(k: 4, (x) -> …, (s) -> …)`).
+- They found rust's inliner of a call with a lambda arg reading the caller's SSA names for the
+  callee's params, moving a name it was passed, and binding a string literal to a `String`
+  param: fixed (src/codegen/rust/statements.js).
+- `destructureSlots` isn't on `main` yet: `destructure-slots-shares-the-slot-helpers` (To Do).
+- The tests write the binds' types (`r Integer = apply(…)`): an untyped one is refused,
+  `a-call-through-a-function-typed-name-types-its-bind` (To Do).
