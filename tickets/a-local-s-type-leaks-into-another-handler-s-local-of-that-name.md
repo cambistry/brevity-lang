@@ -1,5 +1,6 @@
 ---
 created: 2026-12-07
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-local-s-type-leaks-into-another-handler-s-local-of-that-name
 ---
 # A local's type leaks into another handler's local of that name
 
