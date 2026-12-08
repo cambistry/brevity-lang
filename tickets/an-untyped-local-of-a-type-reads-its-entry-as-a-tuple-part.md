@@ -1,6 +1,6 @@
 ---
 created: 2026-12-07
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/an-untyped-local-of-a-type-reads-its-entry-as-a-tuple-part
+commit: https://github.com/cambistry/brevity-lang/commit/8e7793f589879c76ae14ace71077db5a0e881f91
 ---
 # An untyped local of a declared type reads `x[k]` as a tuple part
 
