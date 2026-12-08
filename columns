@@ -3,8 +3,8 @@
 *              Inbox
 plan           Plan
 hopper         Hopper
-exterminate    Exterminate
 todo           To Do
+exterminate    Exterminate
 queued         Queued
 active         WIP
 rejected       reJected
