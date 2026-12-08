@@ -707,8 +707,10 @@ export function lowerClassBase(actors, byName, extendsClass) {
         }
         (C.functions ||= []).push({ type: 'FunctionDecl', name, params: ps, body: writes ? [use] : [{ type: 'ImplicitReturn', expr: use, typeName: null }] });
       }
+      // \`class::base(…)\` builds the parent: the call replies an actor (src/validate.js).
+      const constructs = n.type === 'FunctionCallExpr';
       for (const k of Object.keys(n)) if (k !== 'loc') delete n[k];
-      const call = { type: 'FunctionCallExpr', callee: AST_IDENT(name), args: callArgs };
+      const call = { type: 'FunctionCallExpr', callee: AST_IDENT(name), args: callArgs, ...(constructs && { constructs: true }) };
       Object.assign(n, writes ? { type: 'ExprStatement', expr: call } : call);
     }
   }

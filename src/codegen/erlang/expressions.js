@@ -1063,6 +1063,8 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
       if (expr.object?.type === 'TypeConstruction') return expr.object.typeNameEnc;
       // A call's reply read as its type (src/as_check.js), or a field of a known type.
       if (expr.object?.type === 'AsExpr') return expr.object.typeNameEnc;
+      // A value read as a type in place (\`(List.at(cs, 0) as Column).slug\`).
+      if (expr.object?.attestedAsEnc !== undefined) return expr.object.attestedAsEnc;
       if (expr.object?.type === 'DotAccessExpr' && expr.object.fieldTypeEnc !== undefined) return expr.object.fieldTypeEnc;
       if (expr.object?.type === 'Identifier' && typeEnv?.has(expr.object.name)) {
         return typeEnv.get(expr.object.name);

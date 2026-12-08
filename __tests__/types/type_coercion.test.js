@@ -146,14 +146,6 @@ describe('type coercion — runtime', () => {
       x = oneValue()
       return r: x
     }
-    @soleNamed = {
-      x = oneNamed()
-      return r: x
-    }
-    @soleOfTwo = {
-      x = twoValues()
-      return r: x
-    }
     @objectInField = {
       x = twoValues() as (Integer, Integer)
       return r: x
@@ -407,17 +399,23 @@ describe('type coercion — runtime', () => {
         { output: { id: '1', re: [{ r: 1 }], 'ty': [{ r: 'Integer' }], to: 'c' } },
       );
     });
-    it('as — values in this file — an untyped bind of a named reply fails', async () => {
-      await expectBehavior(script,
-        { input: { id: '1', op: 'soleNamed', from: 'c' } },
-        { output: { id: '1', ex: { soleNamed: "'x': the destructure got 0 values for 1" }, to: 'c' } },
-      );
+    it('as — values in this file — an untyped bind of a named reply is refused', () => {
+      expect(() => compileSource(`
+        oneNamed = { return a: 1 }
+        @soleNamed = {
+          x = oneNamed()
+          return r: x
+        }
+      `)).toThrow("'x' needs a type: nothing gives its value one. Write it: 'x T = …'");
     });
-    it('as — values in this file — an untyped bind of two positionals fails', async () => {
-      await expectBehavior(script,
-        { input: { id: '1', op: 'soleOfTwo', from: 'c' } },
-        { output: { id: '1', ex: { soleOfTwo: "'x': the destructure got 2 values for 1" }, to: 'c' } },
-      );
+    it('as — values in this file — an untyped bind of two positionals is refused', () => {
+      expect(() => compileSource(`
+        twoValues = { return 1, 2 }
+        @soleOfTwo = {
+          x = twoValues()
+          return r: x
+        }
+      `)).toThrow("'x' needs a type: nothing gives its value one. Write it: 'x T = …'");
     });
     it('as — values in this file — a positional tuple in a named field goes out in wire form', async () => {
       await expectBehavior(script,

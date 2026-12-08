@@ -561,7 +561,7 @@ describe('if — runtime', () => {
     @untyped12 = (c Boolean) -> {
       if c {
         f = (a) -> { a + 1 }
-        x = f(10)
+        x Integer = f(10)
         return x
       }
       return 0
@@ -1227,7 +1227,7 @@ describe('if — runtime', () => {
       { output: expect.objectContaining({ id: '1', re: [0], to: 'c' }) },
     );
   });
-  it('a function bound in a branch — binds its call untyped', async () => {
+  it('a function bound in a branch — its call bound with a type', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: [[true], 'untyped12'], 'ty': [['Boolean']], from: 'c' } },
       { output: expect.objectContaining({ id: '1', re: [11], to: 'c' }) },
@@ -1616,7 +1616,7 @@ describe('if — compile errors', () => {
     expect(() => compileSource(`
       @test = {
         f = (a) -> {
-          y = a + 1
+          y Integer = a + 1
           return x: y
         }
         :x = f(5)

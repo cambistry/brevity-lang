@@ -179,7 +179,7 @@ describe('a File bound in a function', () => {
         { output: { id: '2', op: [['a'], '$set.'], ty: [['Text']], to: 'File:2', from: ':go!' } },
         { output: { id: '3', op: 'path', to: 'File:2', from: ':go!' } },
         { input: { id: '3', re: ['/notes.txt'], ty: ['Text'] } },
-        { output: { id: 'a', re: ['/notes.txt'], to: 'c' } },
+        { output: { id: 'a', re: ['/notes.txt'], ty: ['Text'], to: 'c' } },
       ],
     });
   });

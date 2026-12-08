@@ -96,8 +96,16 @@ export function markCallResultTypes(ast) {
     if (resultOf.has(key)) return resultOf.get(key);
     resultOf.set(key, undefined); // a recursive call doesn't type itself
     const fns = (actor.functions || []).filter(f => f.name === name);
-    // Its actor's cells are in scope: \`@get = () -> n\` replies \`n\`'s type.
-    const type = fns.length === 1 ? soleReplyType(fns[0], cellTypes(actor)) : undefined;
+    // Its actor's cells are in scope: \`@get = () -> n\` replies \`n\`'s type. A function it
+    // inherits replies as its parent's does.
+    let type = fns.length === 1 ? soleReplyType(fns[0], cellTypes(actor)) : undefined;
+    if (!fns.length) {
+      for (const st of actor.supertypes || []) {
+        const parent = byName.get(st.supertype);
+        type = parent ? typeOf(parent, name) : undefined;
+        if (type !== undefined) break;
+      }
+    }
     resultOf.set(key, type);
     return type;
   };
@@ -268,7 +276,9 @@ export function markFieldTypes(ast) {
         for (const v of Object.values(n)) if (v && typeof v === 'object') scan(v);
       };
       scan(body);
-      const typeOf = (o) => (o?.type === 'Identifier' || o?.type === 'RefRead') ? env.get(o.name) : o?.type === 'DotAccessExpr' ? o.fieldTypeEnc
+      // A value read as a type (\`(v as Column).slug\`) is of that type.
+      const typeOf = (o) => o?.attestedAsEnc !== undefined ? o.attestedAsEnc
+        : (o?.type === 'Identifier' || o?.type === 'RefRead') ? env.get(o.name) : o?.type === 'DotAccessExpr' ? o.fieldTypeEnc
         : o?.type === 'FunctionCallExpr' || o?.type === 'DotCallExpr' ? o.resultTypeEnc : undefined;
       const visit = (n) => {
         if (!n || typeof n !== 'object') return;

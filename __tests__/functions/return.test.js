@@ -17,7 +17,7 @@ describe('function return — all forms', () => {
 
     @implicitAssign = () -->
       fn = (a) -> {
-        x = a * 2
+        x Integer = a * 2
         x + 1
       }
       result Integer = fn(4)
@@ -28,7 +28,7 @@ describe('function return — all forms', () => {
 
     @explicitPos = () -->
       fn = (a) -> {
-        x = a + 1
+        x Integer = a + 1
         return (x as Integer)
       }
       result Integer = fn(5)
@@ -47,7 +47,7 @@ describe('function return — all forms', () => {
 
     @explicitNamed = () -->
       fn = (a) -> {
-        x = a + 1
+        x Integer = a + 1
         return (:x)
       }
       x: n = fn(5)

@@ -180,6 +180,8 @@ export function inferType(expr, env) {
       }
     }
     if (types.length && types.every(t => known(t) && JSON.stringify(t) === JSON.stringify(types[0]))) return types[0];
+    // A branch of anything (an element of a List of no known type): the \`if\` is anything too.
+    if (types.includes('Anything')) return 'Anything';
     // Lists, one holding anything (\`[]\`): the list the others agree on.
     const lists = types.filter(t => t !== ANY_LIST);
     if (lists.length && types.every(isList) && lists.every(t => JSON.stringify(t) === JSON.stringify(lists[0]))) return lists[0];

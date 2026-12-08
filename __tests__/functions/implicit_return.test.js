@@ -36,19 +36,19 @@ const lambdas = `
     end @boolLit
 
     @varRef = () -->
-      fn = (a) -> { x = a * 2; x }
+      fn = (a) -> { x Integer = a * 2; x }
       result Integer = fn(4)
       return :result
     end @varRef
 
     @assignReturn = () -->
-      fn = (a) -> { r = a + 1 }
+      fn = (a) -> { r Integer = a + 1 }
       result Integer = fn(5)
       return :result
     end @assignReturn
 
     @sigil = () -->
-      fn = (a) -> { x = a + 1; :x }
+      fn = (a) -> { x Integer = a + 1; :x }
       x: n = fn(5)
       return x: n
     end @sigil
@@ -102,13 +102,13 @@ const lambdas = `
     end @mixedLiteralsParens
 
     @structSigils = () -->
-      fn = (a, b) -> { x = a + 1; y = b + 2; :x, :y }
+      fn = (a, b) -> { x Integer = a + 1; y Integer = b + 2; :x, :y }
       x: m, y: n = fn(3, 4)
       return x: m, y: n
     end @structSigils
 
     @structSigilsParens = () -->
-      fn = (a, b) -> { x = a + 1; y = b + 2; (:x, :y) }
+      fn = (a, b) -> { x Integer = a + 1; y Integer = b + 2; (:x, :y) }
       x: m, y: n = fn(3, 4)
       return x: m, y: n
     end @structSigilsParens

@@ -821,11 +821,6 @@ const script = String.raw`
     r = b.get()
     return :r
   }
-  @onActorNamed = {
-    b = ActorB()
-    r = b.named()
-    return :r
-  }
 `;
 
 describe('at runtime', () => {
@@ -1176,8 +1171,8 @@ describe('a tail value after a guard', () => {
   });
 });
 
-// An unannotated bind of a call on an actor takes the reply's sole positional, and
-// fails when the reply has none.
+// An unannotated bind of a call on an actor takes the reply's sole positional; one of a reply
+// with none is refused.
 describe('an unannotated bind of a call on an actor', () => {
   it('takes the sole positional', async () => {
     await expectBehavior(script,
@@ -1186,10 +1181,16 @@ describe('an unannotated bind of a call on an actor', () => {
     );
   });
 
-  it('fails on a named reply', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: 'onActorNamed', from: 'c' } },
-      { output: { id: '1', ex: { onActorNamed: "'r': the destructure got 0 values for 1" }, to: 'c' } },
-    );
+  it('is refused on a named reply', () => {
+    expect(() => compileSource(`
+      ActorB = *{
+        @named = () -> v: 1
+      }
+      @onActorNamed = {
+        b = ActorB()
+        r = b.named()
+        return :r
+      }
+    `)).toThrow("'r' needs a type: nothing gives its value one. Write it: 'r T = …'");
   });
 });

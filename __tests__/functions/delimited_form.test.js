@@ -237,10 +237,10 @@ describe('delimited form — valid forms', () => {
     `)).not.toThrow();
   });
 
-  it('parens braced body with semicolons — lambda: fn = (a) -> { x = a + 1; x }', () => {
+  it('parens braced body with semicolons — lambda: fn = (a) -> { x Integer = a + 1; x }', () => {
     expect(() => compileSource(`
       @go = () -->
-        fn = (a) -> { x = a + 1; x }
+        fn = (a) -> { x Integer = a + 1; x }
         result Integer = fn(5)
         return :result
       end @go
@@ -261,7 +261,7 @@ describe('delimited form — valid forms', () => {
     expect(() => compileSource(`
       @go = () -->
         fn = (a) -> {
-          x = a + 1
+          x Integer = a + 1
           x
         }
         result Integer = fn(5)

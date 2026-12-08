@@ -19,7 +19,6 @@ const CONSTRUCTED = `
   @typed = { x Integer = t.get(); return a1: x }
   @untyped = { x = t.get(); return a1: x }
   @named = { :x Integer = t.pair(); return a1: x }
-  @untypedPair = { x = t.pair(); return a1: x }
 `;
 
 // Everything else constructs nothing as it starts.
@@ -139,17 +138,14 @@ describe('remote reply carrying only a field named like the local — not a sing
     `)).toThrow(/returns only named fields \(x\)/);
   });
 
-  it('x = r.m() (untyped)', async () => {
-    const actor = await createActor(CONSTRUCTED, {
-      expects: [{ output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: './thing' }) }],
-    });
-    await expectActorBehavior(actor,
-      { input: { id: '1', re: ['#<Thing/1>'], 'ty': ['./thing'], from: './thing' } },
-      { input: { id: '99', op: 'untypedPair', from: 'caller' } },
-      { output: expect.objectContaining({ op: 'pair', to: 'Thing/1' }) },
-      { input: { id: '2', re: [{ x: 17 }], ty: [{ x: 'Integer' }] } },
-      { output: expect.objectContaining({ id: '99', ex: { untypedPair: "'x': the destructure got 0 values for 1" }, to: 'caller' }) },
-    );
+  it('x = r.m() (untyped) is refused', () => {
+    expect(() => compileSource(`
+      use Thing = "./thing" as *(a: Integer) -> {
+        pair () -> (x: Integer)
+      }
+      t = Thing(a: 5)
+      @go = { x = t.pair(); return a1: x }
+    `)).toThrow("'x' needs a type: nothing gives its value one. Write it: 'x T = …'");
   });
 });
 

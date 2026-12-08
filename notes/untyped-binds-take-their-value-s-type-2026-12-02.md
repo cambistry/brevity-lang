@@ -15,7 +15,22 @@ untyped one does too.
   known types (`r = a + d`).
 - **A destructure's names** of an own function's reply of one shape (`a, :d = pair(n)`) take
   its slots' types, each checked as it's bound.
-- **A value nothing types** (arithmetic on a lambda's reply) is bound untyped, on every target.
+- **A value nothing types is a compile error** (2026-12-05, the user), on every target: the bind
+  needs its type written. A param written with no type is an `Anything`, a lambda's as a
+  function's. Bound as it is (`r = f(n)`, `f = (x) -> x`), it stays untyped, as any `Anything`
+  does. Arithmetic on one has no type to know, nor has a call whose reply is such arithmetic and
+  declares no type:
+
+  ```brevity
+  f = (x) -> x
+  r = f(n) + 1          \ error: 'r' needs a type
+  r Integer = f(n) + 1  \ fine
+  ```
+
+  Every bind left untyped once inference is done is refused, except the kinds kept untyped on
+  purpose: an actor (a construction, a sub-service, a write's or a self reply), a function, an
+  `Anything`, a List of anything. A type the compiler could know and doesn't is a gap to close,
+  never a bind left silently untyped.
 - **Where:** every body: a function's, a block's, a lambda's, a `sub` handler's.
 - **A name's first bind only.** A rebind keeps the type the name has.
 - **A data type only.** A built-in, a declared type, a List, a shape, a union. A value whose type

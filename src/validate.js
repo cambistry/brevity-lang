@@ -1759,10 +1759,14 @@ function validateProgram(ast, options = {}) {
   // Every remote call's address, worked out once for every target.
   lowerRemoteCalls(ast, remotesParsed);
 
-  inferCallBinds(ast, {
+  // A dependency's reply types its binds first, so a call of a function replying one is typed:
+  // one that can reply self too is left to the checks, which bind only its value.
+  typeRemoteDestructures(ast, remotesParsed, { orSelf: false });
+  const callBindArgs = {
     actorInfo, dependencyNames, remotesParsed, factoryDecls,
     rest: [actorMethods, actorMethodSigs, actorRefRequirements, new Map(), actorMethodsFlat, actorConstructorSigs, actorByName, actorMethodSigsFlat, localFunctionSigs, actorNameSet, actorSettersFlat],
-  });
+  };
+  inferCallBinds(ast, callBindArgs);
 
   // Each construction knows its type's declaration, so its args are checked where
   // their types are known, in its body (validateBody).
@@ -1863,6 +1867,10 @@ function validateProgram(ast, options = {}) {
   typeFileActorBindings(ast);
   // Again, for the calls on file bindings it just typed.
   typeRemoteDestructures(ast, remotesParsed);
+  // Again, for the calls the passes since have typed (\`if (c) "" else f(n)\` as a reply).
+  inferCallBinds(ast, callBindArgs);
+  // Every bind is typed now that can be: what's left is refused, or kept untyped on purpose.
+  refuseUntypedBinds(ast, remotesParsed);
   checkDeclaredReturns(ast);
   checkFunctionTypeClauses(ast, actorByName);
   // A typed read of a type's value: the value, a presentation, or its first field.
@@ -1900,8 +1908,13 @@ const INFERRED_BINDS = new Set(['FunctionCallExpr', 'DotCallExpr', 'DotAccessExp
 // replies' documented types, item by item, as a typed destructure does: each is checked as it's
 // bound. A reply whose shape the document doesn't fix
 // (several, or none) leaves its items untyped.
-function typeRemoteDestructures(ast, remotesParsed) {
+function typeRemoteDestructures(ast, remotesParsed, { orSelf = true } = {}) {
   const deps = new Set((ast.dependencies || []).map(d => d.name));
+  // A function taken from a dependency by name (\`use create: fn = "./service"\`): its signatures.
+  const taken = new Map();
+  for (const d of ast.dependencies || []) for (const e of d.destructures || []) {
+    if (e.local && e.remote && Array.isArray(remotesParsed[d.name]?.[e.remote])) taken.set(e.local, remotesParsed[d.name][e.remote]);
+  }
   const known = (t) => t !== undefined && t !== null && t !== 'Anything';
   for (const actor of ast.actors || []) {
     const cells = new Map((actor.stateVarDecls || []).filter(d => typeof d?.name === 'string' && d.typeNameEnc !== undefined).map(d => [d.name, d.typeNameEnc]));
@@ -1913,13 +1926,16 @@ function typeRemoteDestructures(ast, remotesParsed) {
         if (deps.has(o.name) && !env.has(o.name)) return remotesParsed[o.name] ?? null;
         // Typed as the dependency, or as a view of it (\`File[Lines]\`).
         const t = env.get(o.name);
-        const dep = typeof t === 'string' ? t : Array.isArray(t) && t[0] === '%t' ? t[1] : null;
+        // Or by the dependency's address (\`./svc\`), as a file binding of one is.
+        const dep = typeof t === 'string' ? (deps.has(t) ? t : depOfEnc(t, deps)) : Array.isArray(t) && t[0] === '%t' ? t[1] : null;
         return deps.has(dep) ? remotesParsed[dep] ?? null : null;
       };
       const walk = (n) => {
         if (!n || typeof n !== 'object') return;
         if (Array.isArray(n)) { n.forEach(walk); return; }
         if ((n.type === 'TypedAssign' || n.type === 'RefDecl') && typeof n.name === 'string' && n.typeNameEnc !== undefined) env.set(n.name, n.typeNameEnc);
+        // A construction of the dependency (\`f = File("./x")\`) holds one of it.
+        if (n.type === 'Assign' && typeof n.name === 'string' && n.value?.type === 'FunctionCallExpr' && n.value.callee?.type === 'Identifier' && deps.has(n.value.callee.name)) env.set(n.name, n.value.callee.name);
         if (n.type === 'DestructureAssign' && n.source?.type === 'DotCallExpr' && Array.isArray(n.pattern)) {
           const doc = docOf(n.source.object);
           const sigs = doc?.[n.source.method] ?? doc?.['@' + n.source.method];
@@ -1933,10 +1949,13 @@ function typeRemoteDestructures(ast, remotesParsed) {
             }
           }
         }
-        // A bind of one (\`p = config.path()\`, as \`:path = config\` lowers to) takes its one reply's.
-        if (n.type === 'Assign' && typeof n.name === 'string' && n.value?.type === 'DotCallExpr') {
-          const sigs = docOf(n.value.object)?.[n.value.method];
-          const rs = sigs?.length === 1 && !sigs[0].returnAlternatives ? sigs[0].returns : null;
+        // A bind of one (\`p = config.path()\`, as \`:path = config\` lowers to, or \`r = fn()\` of a
+        // function taken by name) takes its one reply's.
+        const call = n.type === 'Assign' && typeof n.name === 'string' ? n.value : null;
+        const takenSigs = call?.type === 'FunctionCallExpr' && call.callee?.type === 'Identifier' && !env.has(call.callee.name) ? taken.get(call.callee.name) : null;
+        if (call?.type === 'DotCallExpr' || takenSigs) {
+          const sigs = takenSigs ?? docOf(n.value.object)?.[n.value.method];
+          const rs = sigs?.length === 1 && !sigs[0].returnAlternatives && (orSelf || !sigs[0].returnsSelf) ? sigs[0].returns : null;
           if (rs?.length === 1 && rs[0].positional && known(rs[0].typeEnc)) {
             n.type = 'TypedAssign';
             n.typeNameEnc = rs[0].typeEnc;
@@ -2063,20 +2082,128 @@ function literalShape(e, scope) {
   return pos.length ? [...pos, named] : named;
 }
 
-function typeUntypedBinds(ast) {
+// A bind with no type written, once inference is done, holds a value whose type is known, or
+// one kept untyped on purpose: an actor, a function, \`Anything\`, a List of anything. Any other
+// is refused, naming the bind (notes/untyped-binds-take-their-value-s-type-2026-12-02.md).
+const FUNCTION_VALUES = new Set(['Function', 'FnRef', 'FnAddress']);
+function refuseUntypedBinds(ast, remotesParsed) {
+  const classes = new Set((ast.actors || []).map(a => a.name).filter(Boolean));
+  for (const a of ast.actors || []) {
+    for (const st of a.constructorBody || []) if (st?.type === 'ServiceCoercion' && st.name) classes.add(st.name);
+    // A constructor clause appended to a name (\`Box << *(…) -> {…}\`) makes it a class's.
+    for (const f of a.functions || []) if (f.actorDef && typeof f.name === 'string') classes.add(f.name);
+  }
+  const actorValue = (t) => t === 'Actor' || isInstance(t);
+  const callee = (v) => (v?.callee?.type === 'Identifier' || v?.callee?.type === 'RefRead' ? v.callee.name : null);
+  // An actor, as a value (notes/actors-not-classes-2026-11-18.md): a construction, of a class
+  // here (\`C(…)\`, \`C__pub(…)\`), a coerced dependency's (\`Coerced = Raw as *(…) -> {…}\`), a
+  // constructor clause's or the parent's (\`class::base(…)\`); a call of an actor held in a name
+  // (\`k = @N\`, then \`k(7)\`), its \`$new\`; a dependency's sub-service (\`Svc.s\`); a write's
+  // reply on an actor (\`c.inc!(5)\`), or one its document says is self: the actor.
+  const isActor = (v, scope) => {
+    if (!v) return false;
+    if (v.type === 'Identifier' || v.type === 'RefRead') return actorValue(scope.get(v.name));
+    if (v.type === 'FunctionCallExpr') return !!v.constructs || classes.has(callee(v)) || actorValue(scope.get(callee(v)));
+    if (v.type === 'DotAccessExpr') return !!receiverDoc({ object: v }, remotesParsed);
+    if (v.type === 'DotCallExpr') {
+      // A document's function replying self (\`poke! () -> *\`) replies its receiver.
+      const sigs = receiverDoc(v, remotesParsed)?.[v.method];
+      if (Array.isArray(sigs) && sigs.length && sigs.every(sig => sig.returnsSelf)) return true;
+      return v.method?.endsWith('!') && isActor(v.object, scope);
+    }
+    return false;
+  };
+  // A value whose type is settled elsewhere, or is one kept untyped: a function; live text
+  // (\`"a {{ n }}"\`), typed by its holes (src/extract_passes.js); a changed tuple
+  // (\`(...a, z: 3)\`), by its parts' shapes (src/as_check.js); a tuple of such values; an element
+  // of a value of no known shape (\`args[1]\`, of a rest param).
+  const isTuple = (v) => v?.type === 'ObjectLiteral' || v?.type === 'ObjectConstructor';
+  const known = (v, scope) => {
+    if (!v) return false;
+    if (FUNCTION_VALUES.has(v.type) || v.type === 'LiveText') return true;
+    if (isTuple(v)) return (v.args || []).some(a => a.spread) || (v.args || []).every(a => a.typeEnc !== undefined || inferType(a.expr, scope) !== undefined || known(a.expr, scope) || isActor(a.expr, scope));
+    if (v.type === 'IndexExpr') return (v.object?.type === 'Identifier' || v.object?.type === 'RefRead') && scope.get(v.object.name) === 'Anything';
+    return false;
+  };
+  // What a function replies, where each of its replies is one value: those values.
+  const repliedValues = (fn) => {
+    const out = [];
+    const walk = (n) => {
+      if (!n || typeof n !== 'object' || n.type === 'Function' || n.type === 'FunctionDecl') return;
+      if (Array.isArray(n)) { n.forEach(walk); return; }
+      if (n.type === 'Reply' || n.type === 'Return') {
+        const f = n.fields || [];
+        // A name replied as it is (\`-> x\`) is a field of that name, no expression.
+        const e = f.length === 1 && f[0].positional ? f[0].expr ?? (typeof f[0].name === 'string' ? { type: 'Identifier', name: f[0].name } : null) : null;
+        out.push(e);
+      }
+      for (const v of Object.values(n)) if (v && typeof v === 'object') walk(v);
+    };
+    walk(withTailReply(bodied(fn)).body);
+    return out;
+  };
+  // A call of a function (the actor's, or a lambda bound here) that replies only values kept
+  // untyped: functions, actors, its own untyped params (\`mk = () -> @G()\`,
+  // \`constant = (n) --> fn = { n }; return &fn\`, \`id = (x) -> x\`).
+  const LAMBDA = '\u0000lambda:';
+  const callReplies = (v, scope, actor) => {
+    if (v?.type !== 'FunctionCallExpr' || !callee(v)) return null;
+    const lambda = scope.get(LAMBDA + callee(v));
+    const fns = lambda ? [lambda] : (actor?.functions || []).filter(f => f.name === callee(v));
+    // A param with no type written is an \`Anything\`: replied as it is, it's one still.
+    const kinds = fns.flatMap(fn => repliedValues(fn).map(e => {
+      if (!e) return null;
+      if (FUNCTION_VALUES.has(e.type)) return 'function';
+      if (isActor(e, scope)) return 'Actor';
+      const p = e.type === 'Identifier' ? (fn.params || []).find(q => q?.name === e.name) : null;
+      return p && !p.rest && (p.typeEnc === undefined || p.typeEnc === 'Anything') && p.typeKind !== 'ctor' ? 'Anything' : null;
+    }));
+    if (!kinds.length || kinds.includes(null)) return null;
+    return kinds.every(k => k === kinds[0]) ? kinds[0] : 'Anything';
+  };
+  typeUntypedBinds(ast, (s, t, scope, actor) => {
+    if (s.value?.type === 'Function') scope.set(LAMBDA + s.name, s.value);
+    if (t !== undefined || known(s.value, scope)) return undefined;
+    if (s.value?.keptReplyEnc !== undefined) return s.value.keptReplyEnc;
+    if (isActor(s.value, scope)) return 'Actor';
+    const replies = callReplies(s.value, scope, actor);
+    if (replies === 'Actor' || replies === 'Anything') return replies;
+    if (replies === 'function') return undefined;
+    throw new Error(`'${s.name}' needs a type: nothing gives its value one. Write it: '${s.name} T = …'`);
+  });
+}
+
+// \`onUntyped(s, t, scope, actor)\`, for each fresh bind it leaves untyped, with the type found
+// for it if any; what it returns is the bind's type in scope after it.
+function typeUntypedBinds(ast, onUntyped = null) {
   let changed = false;
+  let current = null;
+  // A param's type; a constructor profile's (\`k *(seed Integer) -> {…}\`) holds an actor, which a
+  // call of it constructs (notes/actors-not-classes-2026-11-18.md).
+  const setParam = (env, p) => {
+    if (p.typeEnc !== undefined) env.set(p.name, p.typeEnc);
+    else if (onUntyped && p.typeKind === 'ctor') env.set(p.name, 'Actor');
+    // A rest param's values are of no shape known here (notes/tuple-is-a-form-2026-12-07.md).
+    else if (onUntyped && p.rest) env.set(p.name, 'Anything');
+    else env.delete(p.name);
+  };
   const walk = (node, env, bound) => {
     if (!node || typeof node !== 'object') return;
     if (Array.isArray(node)) {
       const scope = new Map(env);
       const names = new Set(bound);
       for (const s of node) {
-        if (s?.type === 'Assign' && typeof s.name === 'string' && !names.has(s.name) && (INFERRED_BINDS.has(s.value?.type) || literalShape(s.value, scope) !== undefined)) {
-          const t = literalShape(s.value, scope) ?? inferType(s.value, scope);
-          if (isDataType(t)) {
+        if (s?.type === 'Assign' && typeof s.name === 'string' && !names.has(s.name)) {
+          const inferred = INFERRED_BINDS.has(s.value?.type) || literalShape(s.value, scope) !== undefined;
+          const t = inferred ? literalShape(s.value, scope) ?? inferType(s.value, scope) : inferType(s.value, scope);
+          if (inferred && isDataType(t)) {
             s.type = 'TypedAssign';
             s.typeNameEnc = t;
             changed = true;
+          } else if (onUntyped) {
+            // Kept untyped, its type is still what it is: an actor's, a function's.
+            const kept = onUntyped(s, t, scope, current) ?? t;
+            if (kept !== undefined) scope.set(s.name, kept);
           }
         }
         walk(s, scope, names);
@@ -2087,6 +2214,8 @@ function typeUntypedBinds(ast) {
           if (typeof item?.name !== 'string' || item.discard) continue;
           names.add(item.name);
           if (item.typeEnc !== undefined) scope.set(item.name, item.typeEnc);
+          // Taken from a rest param, a value is as untyped as the param's.
+          else if (onUntyped && (s.source?.type === 'Identifier' || s.source?.type === 'RefRead') && scope.get(s.source.name) === 'Anything') scope.set(item.name, 'Anything');
         }
       }
       return;
@@ -2094,7 +2223,7 @@ function typeUntypedBinds(ast) {
     if (node.type === 'Function') {
       const inner = new Map(env);
       const names = new Set(bound);
-      for (const p of node.params || []) if (p?.name) { names.add(p.name); if (p.typeEnc !== undefined) inner.set(p.name, p.typeEnc); else inner.delete(p.name); }
+      for (const p of node.params || []) if (p?.name) { names.add(p.name); setParam(inner, p); }
       walk(node.body, inner, names);
       return;
     }
@@ -2106,9 +2235,10 @@ function typeUntypedBinds(ast) {
     for (const p of actor.initParams || []) if (p?.name && p.typeEnc !== undefined) cells.set(p.name, p.typeEnc);
     for (const fn of actor.functions || []) {
       if (!Array.isArray(fn.body)) continue;
+      current = actor;
       const env = new Map(cells);
       const names = new Set();
-      for (const p of fn.params || []) if (p?.name) { names.add(p.name); if (p.typeEnc !== undefined) env.set(p.name, p.typeEnc); else env.delete(p.name); }
+      for (const p of fn.params || []) if (p?.name) { names.add(p.name); setParam(env, p); }
       walk(fn.body, env, names);
     }
   }
@@ -3495,6 +3625,19 @@ function actorStateTypes(actor, localDepNames) {
   return stateTypeEnv;
 }
 
+// The lambdas with a body of statements in a body, at any depth.
+function lambdasIn(body) {
+  const out = [];
+  const walk = (n) => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) { n.forEach(walk); return; }
+    if (n.type === 'Function' && Array.isArray(n.body)) out.push(n);
+    for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') walk(v);
+  };
+  walk(body);
+  return out;
+}
+
 // Gives each unannotated bind of a call the callee's return type, when it has one:
 // `x = f()` in a function body, `e = f()` in a constructor block. Before the checks,
 // so they and every backend see `x T = f()`. A bind's type can make another callee's
@@ -3526,6 +3669,13 @@ function inferCallBinds(ast, args) {
         const typeEnv = buildTypeEnv(fn.params || [], fn.body, null, localDepNames);
         for (const [k, v] of stateTypeEnv) if (!typeEnv.has(k)) typeEnv.set(k, v);
         inferred += infer(fn.body, typeEnv);
+        // A lambda's body, as a function's: its params and the names around it in scope.
+        for (const lambda of lambdasIn(fn.body)) {
+          const params = lambda.params || [];
+          const env = buildTypeEnv(params, lambda.body, null, localDepNames);
+          for (const [k, v] of typeEnv) if (!env.has(k) && !params.some(p => p?.name === k)) env.set(k, v);
+          inferred += infer(lambda.body, env);
+        }
       }
     }
   }
@@ -4611,7 +4761,8 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
       if (new Set(fns.map(fn => functionOwners.get(fn))).size !== 1) return null;
       const chosen = selectClauses(fns, callSrc, fn => fn.params);
       if (chosen.length === 0) return null;
-      return { label: resolved.label, shapes: mergeShapes(chosen.map(fn => returnShapes(fn, fnOuterTypes(fn)))) };
+      // A braced body's last line is a reply too.
+      return { label: resolved.label, shapes: mergeShapes(chosen.map(fn => returnShapes(withTailReply(bodied(fn)), fnOuterTypes(fn)))) };
     }
     return remoteReturnShapes(callSrc, remotesParsed, typeEnv, dependencyNames,
       (sigs) => selectClauses(sigs, callSrc, sig => sig.params));
@@ -4687,10 +4838,14 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     if (!shapes || shapes.opaque || shapes.orSelf || shapes.alternatives.length === 0) return null;
     if (shapes.alternatives.some(alt => alt.length !== 1 || alt[0].name !== null)) return null;
     const enc = shapes.alternatives.map(alt => alt[0].typeEnc).reduce(mergeTypesEnc);
-    if (enc === undefined || enc === null || mentionsAnythingEnc(enc) || isUnion(enc) || enc === 'Tuple' || isFn(enc)) return null;
-    // Nor an actor: a class here or in another file, or a dependency itself.
-    if (isInstance(enc) || classOfEnc(enc, actorByName) || [...actorNameSet].some(n => classEnc(n) === enc)
-      || [...dependencyNames].some(n => classEnc(n) === enc)) return null;
+    if (enc === undefined || enc === null || mentionsAnythingEnc(enc) || enc === 'Tuple' || isFn(enc)) return null;
+    // A union, or an actor (a class here or in another file, or a dependency itself), is known
+    // but bound untyped: the call keeps it (\`keptReplyEnc\`), for refuseUntypedBinds.
+    if (isUnion(enc) || isInstance(enc) || classOfEnc(enc, actorByName) || [...actorNameSet].some(n => classEnc(n) === enc)
+      || [...dependencyNames].some(n => classEnc(n) === enc)) {
+      Object.defineProperty(call, 'keptReplyEnc', { value: enc, configurable: true });
+      return null;
+    }
     return enc;
   };
   // An unannotated bind of a value whose type is known (arithmetic, a comparison,
@@ -5476,6 +5631,43 @@ function soleRemoteClassOf(call, remotesParsed, typeEnv, dependencyNames) {
   return tokens.length ? tokens[tokens.length - 1] : null;
 }
 
+// A class of a dependency's document and its functions named \`method\`, its own or the nearest
+// ancestor's.
+function classFunctions(doc, cls, method, seen = new Set()) {
+  const c = doc?.__types?.[cls];
+  if (!c || seen.has(cls)) return null;
+  seen.add(cls);
+  const own = (c.functions || []).filter(f => f.name === method);
+  if (own.length) return own;
+  for (const st of [...(c.supertypes || [])].reverse()) {
+    const found = classFunctions(doc, st.supertype, method, seen);
+    if (found) return found;
+  }
+  return null;
+}
+
+// The dependency's class a call replies, on every clause: \`{ dep, cls }\`, or null.
+function replyClass(call, remotesParsed, typeEnv, dependencyNames) {
+  const root = (o) => o?.type === 'DotCallExpr' ? root(o.object) : o;
+  const r = root(call);
+  if (r?.type !== 'Identifier' && r?.type !== 'RefRead') return null;
+  const t = typeEnv?.get(r.name);
+  const prefix = typeof t === 'string' && t.includes(':') ? t.slice(0, t.lastIndexOf(':')) : null;
+  const dep = dependencyNames?.has(r.name) ? r.name : depOfEnc(t, dependencyNames) ?? (dependencyNames?.has(prefix) ? prefix : null);
+  if (!dep || call.attestedAsEnc !== undefined) return null;
+  const shapes = remoteReturnShapes(call, remotesParsed, typeEnv, dependencyNames, sigs => sigs)?.shapes;
+  if (!shapes || shapes.opaque || shapes.orSelf || !shapes.alternatives.length) return null;
+  if (shapes.alternatives.some(alt => alt.length !== 1 || alt[0].name !== null)) return null;
+  const types = new Set(shapes.alternatives.map(alt => alt[0].typeEnc));
+  const [c] = types;
+  if (types.size !== 1 || typeof c !== 'string' || !c.includes(':')) return null;
+  // Its dependency: the one its address names (\`HTML:ClassList\`), else the receiver's.
+  const at = c.slice(0, c.lastIndexOf(':'));
+  const cls = c.slice(c.lastIndexOf(':') + 1);
+  const home = at && dependencyNames?.has(at) ? at : dep;
+  return remotesParsed[home]?.__types?.[cls] ? { dep: home, cls } : null;
+}
+
 function remoteReturnShapes(call, remotesParsed, typeEnv, dependencyNames, select) {
   if (call.type !== 'DotCallExpr') return null;
   // Through a sub-service: its own document says what it returns.
@@ -5484,6 +5676,15 @@ function remoteReturnShapes(call, remotesParsed, typeEnv, dependencyNames, selec
     const chosen = select(lowered.sigs);
     if (chosen.length === 0) return null;
     return { label: `${lowered.label}.${call.method}`, shapes: mergeShapes(chosen.map(docReturnShapes)) };
+  }
+  // On a call's reply (\`d.class_list().toggle!(…)\`): the class it replies, by its document.
+  if (call.object?.type === 'DotCallExpr') {
+    const at = replyClass(call.object, remotesParsed, typeEnv, dependencyNames);
+    const sigs = at ? classFunctions(remotesParsed[at.dep], at.cls, call.method) : null;
+    if (!sigs?.length) return null;
+    const chosen = select(sigs);
+    if (chosen.length === 0) return null;
+    return { label: `${at.cls}.${call.method}`, shapes: mergeShapes(chosen.map(docReturnShapes)) };
   }
   if (call.object?.type !== 'Identifier') return null;
   const name = call.object.name;

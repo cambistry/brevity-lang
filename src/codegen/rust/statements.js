@@ -259,7 +259,9 @@ function handleTypedAssign_ActorFnCall(s, typeEnv, fnDefs, I, lines, fns) {
   // statements takes the general path, where it runs as a function of its own.
   const oneExpression = (a) => a.type !== 'Function' || a.expr
     || (a.body || []).every(st => st.type === 'ImplicitReturn') && (a.body || []).length <= 1;
-  const fnDef = hasFunctionArgs && s.value.args.every(oneExpression) && fns ? fns.find(f => f.name === s.value.callee.name) : null;
+  // And only a body of binds and its reply: any other statement takes the general path too.
+  const inlinable = (f) => (f.body || []).every(st => ['TypedAssign', 'Assign', 'Reply', 'ImplicitReturn', 'Return'].includes(st.type));
+  const fnDef = hasFunctionArgs && s.value.args.every(oneExpression) && fns ? fns.find(f => f.name === s.value.callee.name && inlinable(f)) : null;
   if (fnDef && hasFunctionArgs) {
     // Inline the fn body, resolving function params
     const fnParams = fnDef.params || [];
@@ -385,6 +387,8 @@ function handleTypedAssign_ActorFnCall(s, typeEnv, fnDefs, I, lines, fns) {
         blockLines.push(`${I}    let ${rustIdent(bs.name)}: ${rustType(bs.typeNameEnc)} = ${rustInlineTypedValue(bs, fnTypeEnv, `${I}    `, blockLines)};`);
       } else if (bs.type === 'Assign') {
         blockLines.push(`${I}    let ${rustIdent(bs.name)} = ${genRustExpr(bs.value, fnTypeEnv)};`);
+      } else if (bs.type !== 'ImplicitReturn' && bs.type !== 'Return') {
+        throw new Error(`rust: a '${bs.type}' in a function called inline has no generation`);
       }
     }
     // Extract return value from fn reply, using function-aware resolver
@@ -750,6 +754,13 @@ export function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines)
           const t = typeEnv.get(bs.name) || inferLiteralType(bs.value);
           const bk = G.ctx.stateVarNames.has(bs.name) ? stateKey(bs.name) : bs.name;
           blockLines.push(`${I}    ${storeInsert(rsStore(bs.name), bk, forceJsonWrap(toJsonValue(bsVal, t)))}`);
+        } else if (bs.type === 'RefDecl' && !bs.pointer) {
+          // A cell of the body's own: its first value, as a write of it.
+          const bsVal = bs.value ? genRustExpr(bs.value, typeEnv) : 'Value::Null';
+          const t = bs.typeNameEnc ?? inferLiteralType(bs.value);
+          if (t !== undefined) typeEnv.set(bs.name, t);
+          const bk = G.ctx.stateVarNames.has(bs.name) ? stateKey(bs.name) : bs.name;
+          blockLines.push(`${I}    ${storeInsert(rsStore(bs.name), bk, forceJsonWrap(toJsonValue(bsVal, t)))}`);
         } else if (bs.type === 'ActorSetStatement') {
           blockLines.push(`${I}    ${genRustActorSet(bs, typeEnv, sCtx)}`);
         } else if (bs.type === 'ExprStatement') {
@@ -759,6 +770,16 @@ export function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines)
             // A discarded call's reply isn't taken apart (`.one()` would panic on none).
             blockLines.push(`${I}    ${genRustExpr(bs.expr, typeEnv).replace(/\.one\(\)$/, '')};`);
           }
+        } else if (bs.type === 'DestructureAssign') {
+          // A call of a function param is a call of the function it was given.
+          const callee = bs.source?.type === 'FunctionCallExpr' ? bs.source.callee?.name : null;
+          const cp = callee ? fnParams.get(callee) : null;
+          const source = cp?.kind === 'method' ? { ...bs.source, callee: { type: 'Identifier', name: cp.name } } : substituteCaptures(bs.source, tracked.captures);
+          const innerDefs = cp?.kind === 'inline' ? new Map([...fnDefs, [callee, { node: cp.node }]]) : fnDefs;
+          genRustDestructureAssign({ ...bs, source }, typeEnv, {}, `${I}    `, blockLines, 0, innerDefs);
+          for (const it of bs.pattern || []) if (typeof it?.name === 'string') childScope.set(it.name, G.ctx.ssaScope.get(it.name) ?? rustIdent(it.name));
+        } else if (bs.type !== 'Assign' && bs.type !== 'TypedAssign') {
+          throw new Error(`rust: a '${bs.type}' in a function called inline has no generation`);
         }
       }
 

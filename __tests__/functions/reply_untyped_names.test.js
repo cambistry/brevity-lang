@@ -1,4 +1,4 @@
-import { expectBehavior } from '../helpers.js';
+import { expectBehavior, compileSource } from '../helpers.js';
 
 // A reply names a local (`return :r`) whose type the compiler doesn't know: its value goes out,
 // as for a typed one.
@@ -23,6 +23,13 @@ describe('a reply of an untyped local, by name', () => {
       r = id(n)
       return :r
     }
+
+    plain = Text.split("a b", " ")
+    @spelled = (i Integer) -> {
+      r = if (i >= 0) List.at(plain, i) ?? "?" else "?"
+      s Text = r as Text
+      return :s
+    }
   `;
 
   it('a lambda\'s reply', async () => {
@@ -36,10 +43,15 @@ describe('a reply of an untyped local, by name', () => {
   it('a private function\'s reply', async () => {
     await expectBehavior(script, { input: { id: '3', op: [[7], 'private'], ty: [['Integer']], from: 'c' } }, { output: { id: '3', re: [{ r: 7 }], to: 'c' } });
   });
+
+  // An element of a List of no type written is anything, and so is an \`if\` with it as a branch.
+  it('an `if` with a branch of anything', async () => {
+    await expectBehavior(script, { input: { id: '4', op: [[1], 'spelled'], ty: [['Integer']], from: 'c' } }, { output: { id: '4', ty: [{ s: 'Text' }], re: [{ s: 'b' }], to: 'c' } });
+  });
 });
 
 // A bind of arithmetic on names a destructure of an own call gives: typed by the reply's
-// types, as the names are. Where nothing types it (a lambda's reply), it's bound untyped.
+// types, as the names are.
 describe('a bind of arithmetic on destructured names', () => {
   const script = `
     pair = (n Integer) -> {
@@ -52,9 +64,9 @@ describe('a bind of arithmetic on destructured names', () => {
       return :r
     }
 
-    @untyped = (n Integer) -> {
+    @typed = (n Integer) -> {
       f = (x) -> x
-      r = f(n) + 1
+      r Integer = f(n) + 1
       return :r
     }
   `;
@@ -63,7 +75,106 @@ describe('a bind of arithmetic on destructured names', () => {
     await expectBehavior(script, { input: { id: '1', op: [[4], 'parts'], ty: [['Integer']], from: 'c' } }, { output: { id: '1', ty: [{ r: 'Integer' }], re: [{ r: 6 }], to: 'c' } });
   });
 
-  it('is bound untyped where nothing types it', async () => {
-    await expectBehavior(script, { input: { id: '2', op: [[4], 'untyped'], ty: [['Integer']], from: 'c' } }, { output: { id: '2', re: [{ r: 5 }], to: 'c' } });
+  it('takes the type written where nothing types it', async () => {
+    await expectBehavior(script, { input: { id: '2', op: [[4], 'typed'], ty: [['Integer']], from: 'c' } }, { output: { id: '2', ty: [{ r: 'Integer' }], re: [{ r: 5 }], to: 'c' } });
+  });
+});
+
+// A param with no type written is an \`Anything\`. Arithmetic on one has no type to know, so a
+// bind of it with no type written is refused: of the arithmetic, or of a call replying it.
+describe('a bind of a value nothing types', () => {
+  it('is refused, of arithmetic on a lambda\'s reply', () => {
+    expect(() => compileSource(`
+      @u = (n Integer) -> {
+        f = (x) -> x
+        r = f(n) + 1
+        return :r
+      }
+    `)).toThrow(/'r' needs a type/);
+  });
+
+  it('is refused, of a call replying arithmetic on an untyped param', () => {
+    expect(() => compileSource(`
+      inc = (x) -> x + 1
+      @u = (n Integer) -> {
+        r = inc(n)
+        return :r
+      }
+    `)).toThrow(/'r' needs a type/);
+  });
+
+  it('is refused, of arithmetic on an untyped param in a lambda', () => {
+    expect(() => compileSource(`
+      @u = (n Integer) -> {
+        f = (a) -> { x = a * 2; x }
+        r Integer = f(n)
+        return :r
+      }
+    `)).toThrow(/'x' needs a type/);
+  });
+});
+
+// A bind of a call takes the type its function replies, however it replies it: its braced body's
+// last line, an \`if\` whose branch calls another function, a field of a value read as a type.
+describe('a bind of a call, typed by its function\'s reply', () => {
+  const script = `
+    type Column(slug: Text)
+    ascii = (t Text) -> {
+      out *Text = ""
+      out <- t
+      out
+    }
+    first = (xs List[Text]) -> {
+      total = List.size(xs)
+      if (total == 0) "" else ascii(List.at(xs, 0) as Text)
+    }
+
+    @folded = (t Text) -> {
+      r = ascii(t)
+      return :r
+    }
+
+    @first = (t Text) -> {
+      r = first([t])
+      return :r
+    }
+
+    @slug = (t Text) -> {
+      cols List[Column] = [Column(slug: t)]
+      r = (List.at(cols, 0) as Column).slug
+      return :r
+    }
+  `;
+
+  it('its braced body\'s last line', async () => {
+    await expectBehavior(script, { input: { id: '1', op: [['a'], 'folded'], ty: [['Text']], from: 'c' } }, { output: { id: '1', ty: [{ r: 'Text' }], re: [{ r: 'a' }], to: 'c' } });
+  });
+
+  it('an `if` whose branch calls another function', async () => {
+    await expectBehavior(script, { input: { id: '2', op: [['b'], 'first'], ty: [['Text']], from: 'c' } }, { output: { id: '2', ty: [{ r: 'Text' }], re: [{ r: 'b' }], to: 'c' } });
+  });
+
+  it('a field of a value read as a type', async () => {
+    await expectBehavior(script, { input: { id: '3', op: [['c'], 'slug'], ty: [['Text']], from: 'c' } }, { output: { id: '3', ty: [{ r: 'Text' }], re: [{ r: 'c' }], to: 'c' } });
+  });
+});
+
+// A name a dependency's reply gives, replied by a function: a bind of its call takes its type.
+describe('a bind of a call replying a dependency\'s reply', () => {
+  it('compiles', () => {
+    expect(() => compileSource(`
+      use Thing = "./thing" as *(a: Integer) -> {
+        pair () -> (x: Integer)
+      }
+      t = Thing(a: 5)
+      get = () -> {
+        :x = t.pair()
+        return x
+      }
+      @go = {
+        r = get()
+        return :r
+      }
+    `)).not.toThrow();
   });
 });

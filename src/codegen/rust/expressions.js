@@ -961,7 +961,8 @@ ${subRegLines.join('\n')}
   // An `if` as a value, with no type to meet: when a branch is a Value (a call's
   // reply, a cell, a missing else), every branch is.
   if (expr.type === 'IfExpr') {
-    return genRustIfExpr(expr, typeEnv, eCtx, undefined, ifYieldsValue(expr) ? 'Value' : undefined);
+    // An \`if\` of anything (a branch of no known type) is a Value too.
+    return genRustIfExpr(expr, typeEnv, eCtx, undefined, ifYieldsValue(expr) || inferType(expr, typeEnv) === 'Anything' ? 'Value' : undefined);
   }
   if (expr.type === 'StateVar') {
     return `self.state.get("${stateKey(expr.name)}").cloned().unwrap_or(Value::Null)`;
@@ -1734,6 +1735,8 @@ ${subRegLines.join('\n')}
       if (expr.object?.type === 'TypeConstruction') return expr.object.typeNameEnc;
       // A call's reply read as its type (src/as_check.js), or a field of a known type.
       if (expr.object?.type === 'AsExpr') return expr.object.typeNameEnc;
+      // A value read as a type in place (\`(List.at(cs, 0) as Column).slug\`).
+      if (expr.object?.attestedAsEnc !== undefined) return expr.object.attestedAsEnc;
       if (expr.object?.type === 'DotAccessExpr' && expr.object.fieldTypeEnc !== undefined) return expr.object.fieldTypeEnc;
       if (expr.object?.type === 'Identifier' && typeEnv?.has(expr.object.name)) {
         return typeEnv.get(expr.object.name);
@@ -2144,7 +2147,11 @@ function genRustFnMethod({ name: op, params, body }) {
   const leadingGuard = guards.length > 0 && body[0] === guards[0] ? guards[0] : null;
   const leadingGuardLines = leadingGuard ? buildRustGuardBlock(leadingGuard.expr, typeEnv, I, fnReturnMaker) : '';
   G.ctx.classParams = (params || []).filter(p => G.ctx.actorInfo?.has(classNameOf(p.typeEnc))).map(p => [p.name, classNameOf(p.typeEnc)]);
+  // Its own cells (\`out *Text = ""\`), written with \`<-\`, as a handler's are.
+  const savedRefNames = G.ctx.refNames;
+  G.ctx.refNames = new Set([...(savedRefNames ?? []), ...body.filter(s => s.type === 'RefDecl').map(s => s.name)]);
   const locals = genRustLocals(body, typeEnv, functionAnalysis, mutableVars, I, undefined, fnReturnMaker);
+  G.ctx.refNames = savedRefNames;
   G.ctx.classParams = null;
   const trailingGuards = leadingGuard ? guards.slice(1) : guards;
   const guardLines = trailingGuards.length > 0
