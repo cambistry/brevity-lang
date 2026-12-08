@@ -1,6 +1,6 @@
 ---
 created: 2026-12-08
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-rebind-of-another-type-compiles
+commit: https://github.com/cambistry/brevity-lang/commit/1c9487b6d814c4b1a8510d5e2f7e5f74b1288d30
 ---
 # A rebind of another type compiles
 
