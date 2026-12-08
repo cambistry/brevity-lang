@@ -385,11 +385,11 @@ const PAGE_HTML = `<html><head>
   <script type="module" src="/src/codegen/browser/brevity.js"></script>
   </head><body></body></html>`;
 
-// Construct `HTML @<tag>` with `payload`, append the result to <body>, then
-// run `queryFn` (browser-context) and return its value to the test.
-async function renderAndQuery(page, tag, payload, queryFn) {
+// Construct `HTML @<tag>` with `payload`, tagged `ty` (its fields' tags), append the result
+// to <body>, then run `queryFn` (browser-context) and return its value to the test.
+async function renderAndQuery(page, tag, payload, ty, queryFn) {
   const dom = await page.connectActor('HTML:' + tag);
-  await dom.sendAsync({ id: 'n', op: Object.keys(payload).length > 0 ? [[payload], '$new'] : '$new' });
+  await dom.sendAsync(Object.keys(payload).length > 0 ? { id: 'n', op: [[payload], '$new'], ty: [[ty]] } : { id: 'n', op: '$new' });
   const elementAddr = dom.posts[0].re[0];
 
   const docActor = await page.connectActor('document');
@@ -397,7 +397,7 @@ async function renderAndQuery(page, tag, payload, queryFn) {
   const bodyAddr = docActor.posts[0].re[0].slice(2, -1);
 
   const body = await page.connectActor(bodyAddr);
-  await body.sendAsync({ id: 'a', op: [elementAddr, 'append!'] });
+  await body.sendAsync({ id: 'a', op: [[elementAddr], 'append!'], ty: [['*']] });
 
   return page.evaluate(queryFn);
 }
@@ -443,7 +443,7 @@ describe('HTML tag DOM render — own attributes land on the element', () => {
       hreflang: 'en',
       ping: 'https://example.com/p',
       referrerpolicy: 'no-referrer',
-    }, () => {
+    }, { href: 'Text', target: 'Text', rel: 'Text', download: 'Text', type: 'Text', hreflang: 'Text', ping: 'Text', referrerpolicy: 'Text' }, () => {
       const el = document.querySelector('a');
       const o = {};
       for (const a of ['href', 'target', 'rel', 'download', 'type', 'hreflang', 'ping', 'referrerpolicy']) {
@@ -460,7 +460,7 @@ describe('HTML tag DOM render — own attributes land on the element', () => {
 
   it('a(download: Boolean true) → bare boolean attribute', async () => {
     const page = await loadPage(PAGE_HTML);
-    const attr = await renderAndQuery(page, 'a', { download: true }, () => {
+    const attr = await renderAndQuery(page, 'a', { download: true }, { download: 'Boolean' }, () => {
       const el = document.querySelector('a');
       return { has: el.hasAttribute('download'), value: el.getAttribute('download') };
     });
@@ -470,7 +470,7 @@ describe('HTML tag DOM render — own attributes land on the element', () => {
   it('blockquote(cite: Text)', async () => {
     const page = await loadPage(PAGE_HTML);
     const cite = await renderAndQuery(page, 'blockquote',
-      { cite: 'https://example.com' },
+      { cite: 'https://example.com' }, { cite: 'Text' },
       () => document.querySelector('blockquote').getAttribute('cite'),
     );
     expect(cite).toBe('https://example.com');
@@ -479,7 +479,7 @@ describe('HTML tag DOM render — own attributes land on the element', () => {
   it('ol — every own attribute', async () => {
     const page = await loadPage(PAGE_HTML);
     const attrs = await renderAndQuery(page, 'ol',
-      { type: '1', start: 5, reversed: true },
+      { type: '1', start: 5, reversed: true }, { type: 'Text', start: 'Integer', reversed: 'Boolean' },
       () => {
         const el = document.querySelector('ol');
         return {
@@ -493,7 +493,7 @@ describe('HTML tag DOM render — own attributes land on the element', () => {
 
   it('li(value: Integer)', async () => {
     const page = await loadPage(PAGE_HTML);
-    const v = await renderAndQuery(page, 'li', { value: 3 },
+    const v = await renderAndQuery(page, 'li', { value: 3 }, { value: 'Integer' },
       () => document.querySelector('li').getAttribute('value'));
     expect(v).toBe('3');
   });
@@ -501,7 +501,7 @@ describe('HTML tag DOM render — own attributes land on the element', () => {
   it('td — every own attribute', async () => {
     const page = await loadPage(PAGE_HTML);
     const attrs = await renderAndQuery(page, 'td',
-      { colspan: 2, rowspan: 1, headers: 'h1' },
+      { colspan: 2, rowspan: 1, headers: 'h1' }, { colspan: 'Integer', rowspan: 'Integer', headers: 'Text' },
       () => {
         const el = document.querySelector('td');
         return {
@@ -516,7 +516,7 @@ describe('HTML tag DOM render — own attributes land on the element', () => {
   it('th — every own attribute', async () => {
     const page = await loadPage(PAGE_HTML);
     const attrs = await renderAndQuery(page, 'th',
-      { colspan: 2, rowspan: 1, headers: 'h1', scope: 'row', abbr: 'abbr' },
+      { colspan: 2, rowspan: 1, headers: 'h1', scope: 'row', abbr: 'abbr' }, { colspan: 'Integer', rowspan: 'Integer', headers: 'Text', scope: 'Text', abbr: 'Text' },
       () => {
         const el = document.querySelector('th');
         return {
@@ -538,7 +538,7 @@ describe('HTML tag DOM render — own attributes land on the element', () => {
       action: '/submit', method: 'post', target: '_self',
       enctype: 'multipart/form-data', autocomplete: 'on',
       novalidate: true, name: 'main',
-    }, () => {
+    }, { action: 'Text', method: 'Text', target: 'Text', enctype: 'Text', autocomplete: 'Text', novalidate: 'Boolean', name: 'Text' }, () => {
       const el = document.querySelector('form');
       const o = {};
       for (const a of ['action', 'method', 'target', 'enctype', 'autocomplete', 'name']) {
@@ -565,7 +565,7 @@ describe('HTML tag DOM render — own attributes land on the element', () => {
       autocomplete: 'off', list: 'options',
       src: '/img.png', alt: 'alt text', form: 'main',
       height: 16, width: 24, size: 32,
-    }, () => {
+    }, { type: 'Text', name: 'Text', value: 'Text', placeholder: 'Text', required: 'Boolean', disabled: 'Boolean', readonly: 'Boolean', min: 'Integer', max: 'Integer', step: 'Integer', minlength: 'Integer', maxlength: 'Integer', pattern: 'Text', accept: 'Text', multiple: 'Boolean', checked: 'Boolean', autocomplete: 'Text', list: 'Text', src: 'Text', alt: 'Text', form: 'Text', height: 'Integer', width: 'Integer', size: 'Integer' }, () => {
       const el = document.querySelector('input');
       const out = {};
       for (const a of el.getAttributeNames()) out[a] = el.getAttribute(a);
@@ -594,7 +594,7 @@ describe('HTML tag DOM render — own attributes land on the element', () => {
       type: 'submit', name: 'go', value: 'yes', disabled: false,
       form: 'main', formaction: '/x', formmethod: 'post',
       formnovalidate: true, formtarget: '_self',
-    }, () => {
+    }, { type: 'Text', name: 'Text', value: 'Text', disabled: 'Boolean', form: 'Text', formaction: 'Text', formmethod: 'Text', formnovalidate: 'Boolean', formtarget: 'Text' }, () => {
       const el = document.querySelector('button');
       const out = {};
       for (const a of el.getAttributeNames()) out[a] = el.getAttribute(a);
@@ -614,7 +614,7 @@ describe('HTML tag DOM render — own attributes land on the element', () => {
     const attrs = await renderAndQuery(page, 'select', {
       name: 'x', multiple: true, required: true, disabled: false,
       size: 4, autocomplete: 'on', form: 'main',
-    }, () => {
+    }, { name: 'Text', multiple: 'Boolean', required: 'Boolean', disabled: 'Boolean', size: 'Integer', autocomplete: 'Text', form: 'Text' }, () => {
       const el = document.querySelector('select');
       const out = {};
       for (const a of el.getAttributeNames()) out[a] = el.getAttribute(a);
@@ -630,7 +630,7 @@ describe('HTML tag DOM render — own attributes land on the element', () => {
     const page = await loadPage(PAGE_HTML);
     const attrs = await renderAndQuery(page, 'option', {
       value: 'a', selected: true, disabled: false, label: 'Apple',
-    }, () => {
+    }, { value: 'Text', selected: 'Boolean', disabled: 'Boolean', label: 'Text' }, () => {
       const el = document.querySelector('option');
       return {
         value: el.getAttribute('value'),
@@ -649,7 +649,7 @@ describe('HTML tag DOM render — own attributes land on the element', () => {
       required: true, disabled: false, readonly: false,
       minlength: 1, maxlength: 1000, wrap: 'soft',
       autocomplete: 'off', form: 'main',
-    }, () => {
+    }, { name: 'Text', rows: 'Integer', cols: 'Integer', placeholder: 'Text', required: 'Boolean', disabled: 'Boolean', readonly: 'Boolean', minlength: 'Integer', maxlength: 'Integer', wrap: 'Text', autocomplete: 'Text', form: 'Text' }, () => {
       const el = document.querySelector('textarea');
       const out = {};
       for (const a of el.getAttributeNames()) out[a] = el.getAttribute(a);
@@ -664,7 +664,7 @@ describe('HTML tag DOM render — own attributes land on the element', () => {
 
   it('label — every own attribute', async () => {
     const page = await loadPage(PAGE_HTML);
-    const attrs = await renderAndQuery(page, 'label', { for: 'x', form: 'main' },
+    const attrs = await renderAndQuery(page, 'label', { for: 'x', form: 'main' }, { for: 'Text', form: 'Text' },
       () => {
         const el = document.querySelector('label');
         return { for: el.getAttribute('for'), form: el.getAttribute('form') };
@@ -680,7 +680,7 @@ describe('HTML tag DOM render — own attributes land on the element', () => {
       loading: 'lazy', decoding: 'async', fetchpriority: 'high',
       crossorigin: 'anonymous', referrerpolicy: 'no-referrer',
       usemap: '#m', ismap: false,
-    }, () => {
+    }, { src: 'Text', srcset: 'Text', alt: 'Text', width: 'Integer', height: 'Integer', sizes: 'Text', loading: 'Text', decoding: 'Text', fetchpriority: 'Text', crossorigin: 'Text', referrerpolicy: 'Text', usemap: 'Text', ismap: 'Boolean' }, () => {
       const el = document.querySelector('img');
       const out = {};
       for (const a of el.getAttributeNames()) out[a] = el.getAttribute(a);
@@ -696,7 +696,7 @@ describe('HTML tag DOM render — own attributes land on the element', () => {
 
   it('canvas — every own attribute', async () => {
     const page = await loadPage(PAGE_HTML);
-    const attrs = await renderAndQuery(page, 'canvas', { width: 320, height: 240 },
+    const attrs = await renderAndQuery(page, 'canvas', { width: 320, height: 240 }, { width: 'Integer', height: 'Integer' },
       () => {
         const el = document.querySelector('canvas');
         return { width: el.getAttribute('width'), height: el.getAttribute('height') };
@@ -711,7 +711,7 @@ describe('HTML tag DOM render — own attributes land on the element', () => {
       sandbox: 'allow-scripts', allow: 'camera', allowfullscreen: true,
       loading: 'lazy', referrerpolicy: 'no-referrer',
       width: 640, height: 480,
-    }, () => {
+    }, { src: 'Text', srcdoc: 'Text', name: 'Text', sandbox: 'Text', allow: 'Text', allowfullscreen: 'Boolean', loading: 'Text', referrerpolicy: 'Text', width: 'Integer', height: 'Integer' }, () => {
       const el = document.querySelector('iframe');
       const out = {};
       for (const a of el.getAttributeNames()) out[a] = el.getAttribute(a);
@@ -725,7 +725,7 @@ describe('HTML tag DOM render — own attributes land on the element', () => {
 
   it('details — every own attribute', async () => {
     const page = await loadPage(PAGE_HTML);
-    const attrs = await renderAndQuery(page, 'details', { open: true, name: 'g1' },
+    const attrs = await renderAndQuery(page, 'details', { open: true, name: 'g1' }, { open: 'Boolean', name: 'Text' },
       () => {
         const el = document.querySelector('details');
         return { open: el.hasAttribute('open'), name: el.getAttribute('name') };
@@ -735,7 +735,7 @@ describe('HTML tag DOM render — own attributes land on the element', () => {
 
   it('dialog(open: Boolean)', async () => {
     const page = await loadPage(PAGE_HTML);
-    const has = await renderAndQuery(page, 'dialog', { open: true },
+    const has = await renderAndQuery(page, 'dialog', { open: true }, { open: 'Boolean' },
       () => document.querySelector('dialog').hasAttribute('open'));
     expect(has).toBe(true);
   });
@@ -748,26 +748,26 @@ describe('HTML tag DOM render — union variants', () => {
     ['Text',    'hello',  'hello'],
     ['Integer', 42,       '42'],
     ['Decimal', 3.14,     '3.14'],
-  ])('input(:value %s) → DOM "%s"', async (_label, value, expected) => {
+  ])('input(:value %s) → DOM "%s"', async (ty, value, expected) => {
     const page = await loadPage(PAGE_HTML);
-    const v = await renderAndQuery(page, 'input', { value },
+    const v = await renderAndQuery(page, 'input', { value }, { value: ty },
       () => document.querySelector('input').getAttribute('value'));
     expect(v).toBe(expected);
   });
 
   it.each([
-    ['Integer min', { min: 0 },     'min',  '0'],
-    ['Decimal min', { min: 0.5 },   'min',  '0.5'],
-    ['Text min',    { min: '2026-01-01' }, 'min', '2026-01-01'],
-    ['Integer max', { max: 100 },   'max',  '100'],
-    ['Decimal max', { max: 99.9 },  'max',  '99.9'],
-    ['Text max',    { max: '2026-12-31' }, 'max', '2026-12-31'],
-    ['Integer step', { step: 1 },   'step', '1'],
-    ['Decimal step', { step: 0.1 }, 'step', '0.1'],
-    ['Text step',    { step: 'any' }, 'step', 'any'],
-  ])('input %s → %s="%s"', async (_label, payload, attrName, expected) => {
+    ['Integer min', { min: 0 },     { min: 'Integer' }, 'min',  '0'],
+    ['Decimal min', { min: 0.5 },   { min: 'Decimal' }, 'min',  '0.5'],
+    ['Text min',    { min: '2026-01-01' }, { min: 'Text' }, 'min', '2026-01-01'],
+    ['Integer max', { max: 100 },   { max: 'Integer' }, 'max',  '100'],
+    ['Decimal max', { max: 99.9 },  { max: 'Decimal' }, 'max',  '99.9'],
+    ['Text max',    { max: '2026-12-31' }, { max: 'Text' }, 'max', '2026-12-31'],
+    ['Integer step', { step: 1 },   { step: 'Integer' }, 'step', '1'],
+    ['Decimal step', { step: 0.1 }, { step: 'Decimal' }, 'step', '0.1'],
+    ['Text step',    { step: 'any' }, { step: 'Text' }, 'step', 'any'],
+  ])('input %s → %s="%s"', async (_label, payload, ty, attrName, expected) => {
     const page = await loadPage(PAGE_HTML);
-    const v = await renderAndQuery(page, 'input', payload,
+    const v = await renderAndQuery(page, 'input', payload, ty,
       () => document.querySelector('input'),
     );
     // queryFn returned an element; grab the attribute back via a second eval
@@ -781,40 +781,40 @@ describe('HTML tag DOM render — union variants', () => {
   });
 
   it.each([
-    ['button :value Text',    { value: 'v' }, 'v'],
-    ['button :value Integer', { value: 7 },   '7'],
-  ])('%s → DOM value="%s"', async (_label, payload, expected) => {
+    ['button :value Text',    { value: 'v' }, { value: 'Text' }, 'v'],
+    ['button :value Integer', { value: 7 },   { value: 'Integer' }, '7'],
+  ])('%s → DOM value="%s"', async (_label, payload, ty, expected) => {
     const page = await loadPage(PAGE_HTML);
-    const v = await renderAndQuery(page, 'button', payload,
+    const v = await renderAndQuery(page, 'button', payload, ty,
       () => document.querySelector('button').getAttribute('value'));
     expect(v).toBe(expected);
   });
 
   it.each([
-    ['option :value Text',    { value: 'a' },   'a'],
-    ['option :value Integer', { value: 1 },     '1'],
-    ['option :value Decimal', { value: 1.5 },   '1.5'],
-  ])('%s → DOM value="%s"', async (_label, payload, expected) => {
+    ['option :value Text',    { value: 'a' },   { value: 'Text' }, 'a'],
+    ['option :value Integer', { value: 1 },     { value: 'Integer' }, '1'],
+    ['option :value Decimal', { value: 1.5 },   { value: 'Decimal' }, '1.5'],
+  ])('%s → DOM value="%s"', async (_label, payload, ty, expected) => {
     const page = await loadPage(PAGE_HTML);
-    const v = await renderAndQuery(page, 'option', payload,
+    const v = await renderAndQuery(page, 'option', payload, ty,
       () => document.querySelector('option').getAttribute('value'));
     expect(v).toBe(expected);
   });
 
   it.each([
-    ['img',    { width: 100 },     'width',  '100'],
-    ['img',    { width: '50%' },   'width',  '50%'],
-    ['img',    { height: 80 },     'height', '80'],
-    ['img',    { height: '100%' }, 'height', '100%'],
-    ['canvas', { width: 320 },     'width',  '320'],
-    ['canvas', { height: '100%' }, 'height', '100%'],
-    ['iframe', { width: 640 },     'width',  '640'],
-    ['iframe', { height: '100vh' }, 'height', '100vh'],
-    ['input',  { width: 24 },      'width',  '24'],
-    ['input',  { height: 'auto' }, 'height', 'auto'],
-  ])('%s %j → %s="%s"', async (tag, payload, attrName, expected) => {
+    ['img',    { width: 100 },     { width: 'Integer' }, 'width',  '100'],
+    ['img',    { width: '50%' },   { width: 'Text' }, 'width',  '50%'],
+    ['img',    { height: 80 },     { height: 'Integer' }, 'height', '80'],
+    ['img',    { height: '100%' }, { height: 'Text' }, 'height', '100%'],
+    ['canvas', { width: 320 },     { width: 'Integer' }, 'width',  '320'],
+    ['canvas', { height: '100%' }, { height: 'Text' }, 'height', '100%'],
+    ['iframe', { width: 640 },     { width: 'Integer' }, 'width',  '640'],
+    ['iframe', { height: '100vh' }, { height: 'Text' }, 'height', '100vh'],
+    ['input',  { width: 24 },      { width: 'Integer' }, 'width',  '24'],
+    ['input',  { height: 'auto' }, { height: 'Text' }, 'height', 'auto'],
+  ])('%s %j → %s="%s"', async (tag, payload, ty, attrName, expected) => {
     const page = await loadPage(PAGE_HTML);
-    await renderAndQuery(page, tag, payload, () => null);
+    await renderAndQuery(page, tag, payload, ty, () => null);
     const attr = await page.evaluate(
       ([t, n]) => document.querySelector(t).getAttribute(n),
       [tag, attrName],

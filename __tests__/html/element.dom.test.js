@@ -1,5 +1,6 @@
 import { compileSource } from '../helpers.js';
 import { loadTestPage as loadPage } from '../../src/codegen/browser/harness.js';
+
 import { domDocument as HTML_MANIFEST, documentDocument as DOC_MANIFEST } from '../../src/codegen/browser/runtime.js';
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -1174,19 +1175,36 @@ describe('HTML element runtime — service side', () => {
   // Mint a tagged element AND attach it to <body>, returning the element
   // address (bracketed) and a connected actor handle. Most content/setter
   // tests need DOM-side verification, so they always read after attaching.
-  async function makeAttached(page, tag, payload = {}) {
+  // A payload's tags are given with it (\`ty\`, its fields').
+  async function makeAttached(page, tag, payload = {}, ty = {}) {
     const dom = await page.connectActor(`HTML:${tag}`);
-    await dom.sendAsync({ id: 'n', op: Object.keys(payload).length > 0 ? [[payload], '$new'] : '$new' });
+    await dom.sendAsync(Object.keys(payload).length > 0 ? { id: 'n', op: [[payload], '$new'], ty: [[ty]] } : { id: 'n', op: '$new' });
     const elementAddr = dom.posts[0].re[0];
     const docActor = await page.connectActor('document');
     await docActor.sendAsync({ id: 'b', op: 'body' });
     const bodyAddr = docActor.posts[0].re[0].slice(2, -1);
     const body = await page.connectActor(bodyAddr);
-    await body.sendAsync({ id: 'a', op: [elementAddr, 'append!'] });
+    await body.sendAsync({ id: 'a', op: [[elementAddr], 'append!'], ty: [['*']] });
     const inner = elementAddr.slice(2, -1);
     const el = await page.connectActor(inner);
     return { elementAddr, inner, el };
   }
+
+  // An op with args and no tags is malformed, as a compiled actor takes it
+  // (notes/untyped-messages-are-suspect-2026-11-27.md): an element's args are read by their ty alone.
+  it('an op with args and no ty is refused, at the tag and at an element', async () => {
+    const page = await loadPage(html);
+    const dom = await page.connectActor('HTML:div');
+    await expectBehavior(dom,
+      { input: { id: 'n', op: [[{ children: ['x'] }], '$new'] } },
+      { output: expect.objectContaining({ id: 'n', ex: { $new: 'schema_required' } }) },
+    );
+    const { el } = await makeAttached(page, 'div');
+    await expectBehavior(el,
+      { input: { id: 'g', op: [['data-x'], 'get_attribute'] } },
+      { output: expect.objectContaining({ id: 'g', ex: { get_attribute: 'schema_required' } }) },
+    );
+  });
 
   it('node-identity readers (tag_name, node_name, node_type, local_name)', async () => {
     const page = await loadPage(html);
@@ -1205,7 +1223,7 @@ describe('HTML element runtime — service side', () => {
 
   it('outer_html() reads the element\'s serialized form', async () => {
     const page = await loadPage(html);
-    const { el } = await makeAttached(page, 'div', { id: 'wrap', children: ['hi'] });
+    const { el } = await makeAttached(page, 'div', { id: 'wrap', children: ['hi'] }, { id: 'Text', children: ['%t', 'List', ['Text']] });
     await expectBehavior(el,
       { input: { id: 'oh', op: 'outer_html' } },
       { output: expect.objectContaining({ re: ['<div id="wrap">hi</div>'] }) },
@@ -1232,7 +1250,7 @@ describe('HTML element runtime — service side', () => {
 
   it('get_attribute_names() returns the attribute list', async () => {
     const page = await loadPage(html);
-    const { el } = await makeAttached(page, 'div', { id: 'one', class: 'two' });
+    const { el } = await makeAttached(page, 'div', { id: 'one', class: 'two' }, { id: 'Text', class: 'Text' });
     await expectBehavior(el,
       { input: { id: 'gn', op: 'get_attribute_names' } },
       { output: expect.objectContaining({ re: [expect.arrayContaining(['id', 'class'])] }) },
@@ -1252,7 +1270,7 @@ describe('HTML element runtime — service side', () => {
 
   it('remove_attribute! drops the attribute', async () => {
     const page = await loadPage(html);
-    const { el } = await makeAttached(page, 'div', { id: 'wrap' });
+    const { el } = await makeAttached(page, 'div', { id: 'wrap' }, { id: 'Text' });
     await el.sendAsync({ id: 'r', op: [['id'], 'remove_attribute!'], ty: [['Text']] });
     expect(el.posts[0]).toEqual(expect.objectContaining({ re: [expect.stringMatching(/^#<(HTML:|document).*>$/)] }));
     const has = await page.evaluate(() => document.querySelector('div').hasAttribute('id'));
@@ -1277,7 +1295,7 @@ describe('HTML element runtime — service side', () => {
     const inbox = [];
     await page.register('__t_set_inner', m => inbox.push(m));
     await page.send({
-      id: 's', op: [['<b>hi</b>'], '$set'],
+      id: 's', op: [['<b>hi</b>'], '$set'], ty: [['Text']],
       to: `${inner}:inner_html`, from: '__t_set_inner',
     });
     // Two ticks for round-trip + dispatch.
@@ -1295,7 +1313,7 @@ describe('HTML element runtime — service side', () => {
     const inbox = [];
     await page.register('__t_set_tc', m => inbox.push(m));
     await page.send({
-      id: 's', op: [['<b>raw</b>'], '$set'],
+      id: 's', op: [['<b>raw</b>'], '$set'], ty: [['Text']],
       to: `${inner}:text_content`, from: '__t_set_tc',
     });
     await page.evaluate(() => new Promise(r => setTimeout(r, 0)));
@@ -1312,7 +1330,7 @@ describe('HTML element runtime — service side', () => {
     const inbox = [];
     await page.register('__t_set_void', m => inbox.push(m));
     await page.send({
-      id: 's', op: [['ignored'], '$set'],
+      id: 's', op: [['ignored'], '$set'], ty: [['Text']],
       to: `${inner}:inner_html`, from: '__t_set_void',
     });
     await page.evaluate(() => new Promise(r => setTimeout(r, 0)));
@@ -1350,7 +1368,7 @@ describe('HTML element runtime — service side', () => {
       await sp.sendAsync({ id: 'b', op: '$new' });
       const span1Addr = sp.posts[0].re[0];
       const span2Addr = sp.posts[1].re[0];
-      await el.sendAsync({ id: 'app', op: [[[span1Addr, ' middle ', span2Addr]], 'append!'] });
+      await el.sendAsync({ id: 'app', op: [[[span1Addr, ' middle ', span2Addr]], 'append!'], ty: [[['%t', 'List', [['%or', 'Text', '*']]]]] });
       await el.sendAsync({ id: 'c', op: 'children' });
       const last = el.posts[el.posts.length - 1];
       expect(last.re[0]).toEqual([span1Addr, span2Addr]);
@@ -1358,7 +1376,7 @@ describe('HTML element runtime — service side', () => {
 
     it('child_nodes includes text-node tokens; text nodes get @text/N addresses', async () => {
       const page = await loadPage(html);
-      const { el } = await makeAttached(page, 'div', { children: ['just text'] });
+      const { el } = await makeAttached(page, 'div', { children: ['just text'] }, { children: ['%t', 'List', ['Text']] });
       await el.sendAsync({ id: 'cn', op: 'child_nodes' });
       const list = el.posts[0].re[0];
       expect(Array.isArray(list)).toBe(true);
@@ -1374,7 +1392,7 @@ describe('HTML element runtime — service side', () => {
       await sp.sendAsync({ id: 'b', op: '$new' });
       const span1Addr = sp.posts[0].re[0];
       const span2Addr = sp.posts[1].re[0];
-      await el.sendAsync({ id: 'app', op: [[[span1Addr, span2Addr]], 'append!'] });
+      await el.sendAsync({ id: 'app', op: [[[span1Addr, span2Addr]], 'append!'], ty: [[['%t', 'List', ['*']]]] });
 
       await el.sendAsync({ id: 'fec', op: 'first_element_child' });
       expect(el.posts[el.posts.length - 1].re[0]).toBe(span1Addr);
@@ -1396,7 +1414,7 @@ describe('HTML element runtime — service side', () => {
       await sp.sendAsync({ id: 'b', op: '$new' });
       const span1Addr = sp.posts[0].re[0];
       const span2Addr = sp.posts[1].re[0];
-      await el.sendAsync({ id: 'app', op: [[[span1Addr, span2Addr]], 'append!'] });
+      await el.sendAsync({ id: 'app', op: [[[span1Addr, span2Addr]], 'append!'], ty: [[['%t', 'List', ['*']]]] });
       await el.sendAsync({ id: 'cec', op: 'child_element_count' });
       expect(el.posts[el.posts.length - 1].re[0]).toBe(2);
     });
@@ -1430,10 +1448,10 @@ describe('HTML element runtime — service side', () => {
       await sp.sendAsync({ id: 'b', op: '$new' });
       const spanAddr = sp.posts[0].re[0];
       const otherAddr = sp.posts[1].re[0];
-      await el.sendAsync({ id: 'app', op: [[{ child: spanAddr }], 'append_child!'] });
-      await el.sendAsync({ id: 'c', op: [[{ other: spanAddr }], 'contains'] });
+      await el.sendAsync({ id: 'app', op: [[{ child: spanAddr }], 'append_child!'], ty: [[{ child: '*' }]] });
+      await el.sendAsync({ id: 'c', op: [[{ other: spanAddr }], 'contains'], ty: [[{ other: '*' }]] });
       expect(el.posts[el.posts.length - 1]).toEqual(expect.objectContaining({ re: [true] }));
-      await el.sendAsync({ id: 'c2', op: [[{ other: otherAddr }], 'contains'] });
+      await el.sendAsync({ id: 'c2', op: [[{ other: otherAddr }], 'contains'], ty: [[{ other: '*' }]] });
       expect(el.posts[el.posts.length - 1]).toEqual(expect.objectContaining({ re: [false] }));
     });
 
@@ -1445,7 +1463,7 @@ describe('HTML element runtime — service side', () => {
       await sp.sendAsync({ id: 'b', op: '$new' });
       const span1Addr = sp.posts[0].re[0];
       const span2Addr = sp.posts[1].re[0];
-      await el.sendAsync({ id: 'app', op: [[[span1Addr, span2Addr]], 'append!'] });
+      await el.sendAsync({ id: 'app', op: [[[span1Addr, span2Addr]], 'append!'], ty: [[['%t', 'List', ['*']]]] });
 
       const span1 = await page.connectActor(span1Addr.slice(2, -1));
       await span1.sendAsync({ id: 'p', op: 'parent_element' });
@@ -1470,7 +1488,7 @@ describe('HTML element runtime — service side', () => {
 
     it('text-node actor exposes Node accessors (node_type=3, node_value reads text)', async () => {
       const page = await loadPage(html);
-      const { el } = await makeAttached(page, 'div', { children: ['hello world'] });
+      const { el } = await makeAttached(page, 'div', { children: ['hello world'] }, { children: ['%t', 'List', ['Text']] });
       await el.sendAsync({ id: 'fc', op: 'first_child' });
       const textAddr = el.posts[0].re[0];
       expect(textAddr).toMatch(/^#<HTML:text:\d+>$/);
@@ -1522,7 +1540,7 @@ describe('HTML element runtime — service side', () => {
       await sp.sendAsync({ id: 'a', op: '$new' });
       const spanAddr = sp.posts[0].re[0];
       // Children: [<span>, ' tail']. last_child is the trailing text node.
-      await el.sendAsync({ id: 'app', op: [[[spanAddr, ' tail']], 'append!'] });
+      await el.sendAsync({ id: 'app', op: [[[spanAddr, ' tail']], 'append!'], ty: [[['%t', 'List', [['%or', 'Text', '*']]]]] });
       await el.sendAsync({ id: 'lc', op: 'last_child' });
       expect(el.posts[el.posts.length - 1].re[0]).toMatch(/^#<HTML:text:\d+>$/);
 
@@ -1530,7 +1548,7 @@ describe('HTML element runtime — service side', () => {
       const { el: el2 } = await makeAttached(page, 'div');
       await sp.sendAsync({ id: 'b', op: '$new' });
       const span2Addr = sp.posts[1].re[0];
-      await el2.sendAsync({ id: 'app', op: [[['head ', span2Addr]], 'append!'] });
+      await el2.sendAsync({ id: 'app', op: [[['head ', span2Addr]], 'append!'], ty: [[['%t', 'List', [['%or', 'Text', '*']]]]] });
       await el2.sendAsync({ id: 'lc', op: 'last_child' });
       expect(el2.posts[el2.posts.length - 1].re[0]).toBe(span2Addr);
     });
@@ -1542,7 +1560,7 @@ describe('HTML element runtime — service side', () => {
       await sp.sendAsync({ id: 'a', op: '$new' });
       const spanAddr = sp.posts[0].re[0];
       // Layout: ['head ', <span>, ' tail']
-      await el.sendAsync({ id: 'app', op: [[['head ', spanAddr, ' tail']], 'append!'] });
+      await el.sendAsync({ id: 'app', op: [[['head ', spanAddr, ' tail']], 'append!'], ty: [[['%t', 'List', [['%or', 'Text', '*']]]]] });
 
       const span = await page.connectActor(spanAddr.slice(2, -1));
       await span.sendAsync({ id: 'ps', op: 'previous_sibling' });
@@ -1574,7 +1592,7 @@ describe('HTML element runtime — service side', () => {
       await innerDom.sendAsync({ id: 'i', op: '$new' });
       const innerAddr = innerDom.posts[0].re[0];
       const outer = await page.connectActor(outerAddr.slice(2, -1));
-      await outer.sendAsync({ id: 'app', op: [[{ child: innerAddr }], 'append_child!'] });
+      await outer.sendAsync({ id: 'app', op: [[{ child: innerAddr }], 'append_child!'], ty: [[{ child: '*' }]] });
 
       const inner = await page.connectActor(innerAddr.slice(2, -1));
       await inner.sendAsync({ id: 'gr', op: 'get_root_node' });
@@ -1589,17 +1607,17 @@ describe('HTML element runtime — service side', () => {
       await sp.sendAsync({ id: 'b', op: '$new' });
       const span1Addr = sp.posts[0].re[0];
       const span2Addr = sp.posts[1].re[0];
-      await el.sendAsync({ id: 'app', op: [[[span1Addr, span2Addr]], 'append!'] });
+      await el.sendAsync({ id: 'app', op: [[[span1Addr, span2Addr]], 'append!'], ty: [[['%t', 'List', ['*']]]] });
 
       // span1 vs span2 → span2 is FOLLOWING (4). span1 vs span1's parent → CONTAINS+PRECEDING (10).
       const span1 = await page.connectActor(span1Addr.slice(2, -1));
-      await span1.sendAsync({ id: 'cp', op: [[{ other: span2Addr }], 'compare_document_position'] });
+      await span1.sendAsync({ id: 'cp', op: [[{ other: span2Addr }], 'compare_document_position'], ty: [[{ other: '*' }]] });
       const sib = span1.posts[0].re[0];
       expect(sib & 4).toBe(4);   // DOCUMENT_POSITION_FOLLOWING
       expect(sib & 16).toBe(0);  // not CONTAINED_BY
 
       // div.compareDocumentPosition(span1) → span1 is FOLLOWING + CONTAINED_BY (4|16=20).
-      await el.sendAsync({ id: 'cp', op: [[{ other: span1Addr }], 'compare_document_position'] });
+      await el.sendAsync({ id: 'cp', op: [[{ other: span1Addr }], 'compare_document_position'], ty: [[{ other: '*' }]] });
       const containment = el.posts[el.posts.length - 1].re[0];
       expect(containment & 4).toBe(4);
       expect(containment & 16).toBe(16);
@@ -1622,7 +1640,7 @@ describe('HTML element runtime — service side', () => {
 
     it('text-node identity preserved: querying first_child twice returns the same @text/N address', async () => {
       const page = await loadPage(html);
-      const { el } = await makeAttached(page, 'div', { children: ['hi'] });
+      const { el } = await makeAttached(page, 'div', { children: ['hi'] }, { children: ['%t', 'List', ['Text']] });
       await el.sendAsync({ id: 'fc1', op: 'first_child' });
       await el.sendAsync({ id: 'fc2', op: 'first_child' });
       expect(el.posts[0].re[0]).toBe(el.posts[1].re[0]);
@@ -1658,7 +1676,7 @@ describe('HTML element runtime — service side', () => {
     it('contains is reflexive (a node contains itself)', async () => {
       const page = await loadPage(html);
       const { el, elementAddr } = await makeAttached(page, 'div');
-      await el.sendAsync({ id: 'c', op: [[{ other: elementAddr }], 'contains'] });
+      await el.sendAsync({ id: 'c', op: [[{ other: elementAddr }], 'contains'], ty: [[{ other: '*' }]] });
       expect(el.posts[0]).toEqual(expect.objectContaining({ re: [true] }));
     });
 
@@ -1669,7 +1687,7 @@ describe('HTML element runtime — service side', () => {
       await sp.sendAsync({ id: 'a', op: '$new' });
       const spanAddr = sp.posts[0].re[0];
       // Children: [<span>, ' tail'] — text node sits AFTER the span.
-      await el.sendAsync({ id: 'app', op: [[[spanAddr, ' tail']], 'append!'] });
+      await el.sendAsync({ id: 'app', op: [[[spanAddr, ' tail']], 'append!'], ty: [[['%t', 'List', [['%or', 'Text', '*']]]]] });
       await el.sendAsync({ id: 'lc', op: 'last_child' });
       const textAddr = el.posts[el.posts.length - 1].re[0];
       const textActor = await page.connectActor(textAddr.slice(2, -1));
@@ -1701,7 +1719,7 @@ describe('HTML element runtime — service side', () => {
       await docActor.sendAsync({ id: 'b', op: 'body' });
       const bodyAddr = docActor.posts[0].re[0].slice(2, -1);
       const body = await page.connectActor(bodyAddr);
-      await body.sendAsync({ id: 'a', op: [elementAddr, 'append!'] });
+      await body.sendAsync({ id: 'a', op: [[elementAddr], 'append!'], ty: [['*']] });
       const el = await page.connectActor(elementAddr.slice(2, -1));
       await el.sendAsync({ id: 'iah', op: [[{ position: 'beforeend', html: 'original' }], 'insert_adjacent_html!'], ty: [[{ position: 'Text', html: 'Text' }]] });
       await el.sendAsync({ id: 'fc', op: 'first_child' });
@@ -1712,7 +1730,7 @@ describe('HTML element runtime — service side', () => {
       const inbox = [];
       await page.register('__t_node_set', m => inbox.push(m));
       await page.send({
-        id: 's', op: [['updated'], '$set'],
+        id: 's', op: [['updated'], '$set'], ty: [['Text']],
         to: textInner, from: '__t_node_set',
       });
       await page.evaluate(() => new Promise(r => setTimeout(r, 0)));
@@ -1738,7 +1756,7 @@ describe('HTML element runtime — service side', () => {
       await docActor.sendAsync({ id: 'b', op: 'body' });
       const bodyAddr = docActor.posts[0].re[0].slice(2, -1);
       const body = await page.connectActor(bodyAddr);
-      await body.sendAsync({ id: 'a', op: [elementAddr, 'append!'] });
+      await body.sendAsync({ id: 'a', op: [[elementAddr], 'append!'], ty: [['*']] });
       // Plant a comment node directly via DOM.
       await page.evaluate(() => {
         const d = document.querySelector('div');
@@ -1751,7 +1769,7 @@ describe('HTML element runtime — service side', () => {
       const inbox = [];
       await page.register('__t_comm_set', m => inbox.push(m));
       await page.send({
-        id: 's', op: [['after'], '$set'],
+        id: 's', op: [['after'], '$set'], ty: [['Text']],
         to: commentAddr.slice(2, -1), from: '__t_comm_set',
       });
       await page.evaluate(() => new Promise(r => setTimeout(r, 0)));
@@ -1771,7 +1789,7 @@ describe('HTML element runtime — service side', () => {
       await docActor.sendAsync({ id: 'b', op: 'body' });
       const bodyAddr = docActor.posts[0].re[0].slice(2, -1);
       const body = await page.connectActor(bodyAddr);
-      await body.sendAsync({ id: 'a', op: [elementAddr, 'append!'] });
+      await body.sendAsync({ id: 'a', op: [[elementAddr], 'append!'], ty: [['*']] });
       const el = await page.connectActor(elementAddr.slice(2, -1));
       await el.sendAsync({ id: 'iah', op: [[{ position: 'beforeend', html: 'starting' }], 'insert_adjacent_html!'], ty: [[{ position: 'Text', html: 'Text' }]] });
       await el.sendAsync({ id: 'fc', op: 'first_child' });
@@ -1780,7 +1798,7 @@ describe('HTML element runtime — service side', () => {
       const inbox = [];
       await page.register('__t_null_set', m => inbox.push(m));
       await page.send({
-        id: 's', op: [[null], '$set'],
+        id: 's', op: [[null], '$set'], ty: [['null']],
         to: textAddr.slice(2, -1), from: '__t_null_set',
       });
       await page.evaluate(() => new Promise(r => setTimeout(r, 0)));
@@ -1801,7 +1819,7 @@ describe('HTML element runtime — service side', () => {
       const inbox = [];
       await page.register('__t_el_bare_set', m => inbox.push(m));
       await page.send({
-        id: 's', op: [['ignored'], '$set'],
+        id: 's', op: [['ignored'], '$set'], ty: [['Text']],
         to: elementAddr.slice(2, -1), from: '__t_el_bare_set',
       });
       await page.evaluate(() => new Promise(r => setTimeout(r, 0)));
@@ -1825,7 +1843,7 @@ describe('HTML element runtime — service side', () => {
       await docActor.sendAsync({ id: 'b', op: 'body' });
       const bodyAddr = docActor.posts[0].re[0].slice(2, -1);
       const body = await page.connectActor(bodyAddr);
-      await body.sendAsync({ id: 'a', op: [parentAddr, 'append!'] });
+      await body.sendAsync({ id: 'a', op: [[parentAddr], 'append!'], ty: [['*']] });
       const parent = await page.connectActor(parentAddr.slice(2, -1));
       // Replace the placeholder 'x' with the real subtree.
       await parent.sendAsync({ id: 'iah', op: [[{ position: 'beforeend', html: '<p class="hit">one</p><p>two<span class="hit">deep</span></p>' }], 'insert_adjacent_html!'], ty: [[{ position: 'Text', html: 'Text' }]] });
@@ -1976,7 +1994,7 @@ describe('HTML element runtime — service side', () => {
       await docActor.sendAsync({ id: 'b', op: 'body' });
       const bodyAddr = docActor.posts[0].re[0].slice(2, -1);
       const body = await page.connectActor(bodyAddr);
-      await body.sendAsync({ id: 'a', op: [elementAddr, 'append!'] });
+      await body.sendAsync({ id: 'a', op: [[elementAddr], 'append!'], ty: [['*']] });
       const el = await page.connectActor(elementAddr.slice(2, -1));
       await el.sendAsync({ id: 'iah', op: [[{ position: 'beforeend', html: '<p style="height: 500px; width: 500px;">tall</p>' }], 'insert_adjacent_html!'], ty: [[{ position: 'Text', html: 'Text' }]] });
       return { el, elementAddr };
@@ -2069,7 +2087,7 @@ describe('HTML element runtime — service side', () => {
       const inbox = [];
       await page.register('__t_scroll', m => inbox.push(m));
       await page.send({
-        id: 's', op: [[100], '$set'],
+        id: 's', op: [[100], '$set'], ty: [['Integer']],
         to: `${inner}:scroll_top`, from: '__t_scroll',
       });
       await page.evaluate(() => new Promise(r => setTimeout(r, 0)));
@@ -2125,7 +2143,7 @@ describe('HTML element runtime — service side', () => {
       await docActor.sendAsync({ id: 'b', op: 'body' });
       const bodyAddr = docActor.posts[0].re[0].slice(2, -1);
       const body = await page.connectActor(bodyAddr);
-      await body.sendAsync({ id: 'a', op: [inputAddr, 'append!'] });
+      await body.sendAsync({ id: 'a', op: [[inputAddr], 'append!'], ty: [['*']] });
       const input = await page.connectActor(inputAddr.slice(2, -1));
       await input.sendAsync({ id: 'f', op: 'focus!' });
       expect(input.posts[input.posts.length - 1]).toEqual(expect.objectContaining({ re: [expect.stringMatching(/^#<(HTML:|document).*>$/)] }));
@@ -2142,7 +2160,7 @@ describe('HTML element runtime — service side', () => {
       await docActor.sendAsync({ id: 'b', op: 'body' });
       const bodyAddr = docActor.posts[0].re[0].slice(2, -1);
       const body = await page.connectActor(bodyAddr);
-      await body.sendAsync({ id: 'a', op: [inputAddr, 'append!'] });
+      await body.sendAsync({ id: 'a', op: [[inputAddr], 'append!'], ty: [['*']] });
       const input = await page.connectActor(inputAddr.slice(2, -1));
       await input.sendAsync({ id: 'f', op: 'focus!' });
       await input.sendAsync({ id: 'b', op: 'blur!' });
@@ -2179,8 +2197,8 @@ describe('HTML element runtime — service side', () => {
       const dom2 = await page.connectActor('HTML:div');
       await dom2.sendAsync({ id: 'n', op: '$new' });
       const otherAddr = dom2.posts[0].re[0];
-      await el.sendAsync({ id: 's1', op: [[{ other: elementAddr }], 'is_same_node'] });
-      await el.sendAsync({ id: 's2', op: [[{ other: otherAddr }], 'is_same_node'] });
+      await el.sendAsync({ id: 's1', op: [[{ other: elementAddr }], 'is_same_node'], ty: [[{ other: '*' }]] });
+      await el.sendAsync({ id: 's2', op: [[{ other: otherAddr }], 'is_same_node'], ty: [[{ other: '*' }]] });
       expect(el.posts[el.posts.length - 2]).toEqual(expect.objectContaining({ re: [true] }));
       expect(el.posts[el.posts.length - 1]).toEqual(expect.objectContaining({ re: [false] }));
     });
@@ -2191,12 +2209,12 @@ describe('HTML element runtime — service side', () => {
       // Clone the element — clone is structurally equal but a different node.
       await el.sendAsync({ id: 'cl', op: [[true], 'clone_node'], ty: [['Boolean']] });
       const cloneAddr = el.posts[el.posts.length - 1].re[0];
-      await el.sendAsync({ id: 'eq', op: [[{ other: cloneAddr }], 'is_equal_node'] });
-      await el.sendAsync({ id: 'sm', op: [[{ other: cloneAddr }], 'is_same_node'] });
+      await el.sendAsync({ id: 'eq', op: [[{ other: cloneAddr }], 'is_equal_node'], ty: [[{ other: '*' }]] });
+      await el.sendAsync({ id: 'sm', op: [[{ other: cloneAddr }], 'is_same_node'], ty: [[{ other: '*' }]] });
       expect(el.posts[el.posts.length - 2]).toEqual(expect.objectContaining({ re: [true] }));
       expect(el.posts[el.posts.length - 1]).toEqual(expect.objectContaining({ re: [false] }));
       // Sanity: identity vs identity matches by both rules.
-      await el.sendAsync({ id: 'eq2', op: [[{ other: elementAddr }], 'is_equal_node'] });
+      await el.sendAsync({ id: 'eq2', op: [[{ other: elementAddr }], 'is_equal_node'], ty: [[{ other: '*' }]] });
       expect(el.posts[el.posts.length - 1]).toEqual(expect.objectContaining({ re: [true] }));
     });
 
@@ -2209,7 +2227,7 @@ describe('HTML element runtime — service side', () => {
       await docActor.sendAsync({ id: 'b', op: 'body' });
       const bodyAddr = docActor.posts[0].re[0].slice(2, -1);
       const body = await page.connectActor(bodyAddr);
-      await body.sendAsync({ id: 'a', op: [elementAddr, 'append!'] });
+      await body.sendAsync({ id: 'a', op: [[elementAddr], 'append!'], ty: [['*']] });
       const inner = elementAddr.slice(2, -1);
       const el = await page.connectActor(inner);
       // Plant two adjacent text nodes via direct DOM manipulation.
@@ -2237,7 +2255,7 @@ describe('HTML element runtime — service side', () => {
       const inbox = [];
       await page.register('__t_void_scroll', m => inbox.push(m));
       await page.send({
-        id: 's', op: [[10], '$set'],
+        id: 's', op: [[10], '$set'], ty: [['Integer']],
         to: `${inner}:scroll_top`, from: '__t_void_scroll',
       });
       await page.evaluate(() => new Promise(r => setTimeout(r, 0)));
@@ -2250,15 +2268,15 @@ describe('HTML element runtime — service side', () => {
     // Mint a div, attach to body, fetch the ClassList sub-rep address.
     // Returns both the parent element actor handle and a connected handle
     // to the ClassList sub-rep, ready for direct CAM messaging.
-    async function makeWithClassList(page, payload = {}) {
+    async function makeWithClassList(page) {
       const dom = await page.connectActor('HTML:div');
-      await dom.sendAsync({ id: 'n', op: Object.keys(payload).length > 0 ? [[payload], '$new'] : '$new' });
+      await dom.sendAsync({ id: 'n', op: '$new' });
       const elementAddr = dom.posts[0].re[0];
       const docActor = await page.connectActor('document');
       await docActor.sendAsync({ id: 'b', op: 'body' });
       const bodyAddr = docActor.posts[0].re[0].slice(2, -1);
       const body = await page.connectActor(bodyAddr);
-      await body.sendAsync({ id: 'a', op: [elementAddr, 'append!'] });
+      await body.sendAsync({ id: 'a', op: [[elementAddr], 'append!'], ty: [['*']] });
       const el = await page.connectActor(elementAddr.slice(2, -1));
       await el.sendAsync({ id: 'cl', op: 'class_list' });
       const clAddr = el.posts[el.posts.length - 1].re[0];
@@ -2350,7 +2368,7 @@ describe('HTML element runtime — service side', () => {
       const inbox = [];
       await page.register('__t_cl_set', m => inbox.push(m));
       await page.send({
-        id: 's', op: [['foo bar'], '$set'],
+        id: 's', op: [['foo bar'], '$set'], ty: [['Text']],
         to: `${inner}:value`, from: '__t_cl_set',
       });
       await page.evaluate(() => new Promise(r => setTimeout(r, 0)));
@@ -2530,9 +2548,9 @@ describe('HTML.div DOM render — every Element attribute lands on the element',
   // Construct `HTML @<tag>` with `payload` (the named-args bag of the `new`
   // op), append the result to <body>, then run `queryFn` inside the page and
   // return its value. queryFn receives no args and runs in browser context.
-  async function renderAndQuery(page, tag, payload, queryFn) {
+  async function renderAndQuery(page, tag, payload, ty, queryFn) {
     const dom = await page.connectActor('HTML:' + tag);
-    await dom.sendAsync({ id: 'n', op: Object.keys(payload).length > 0 ? [[payload], '$new'] : '$new' });
+    await dom.sendAsync(Object.keys(payload).length > 0 ? { id: 'n', op: [[payload], '$new'], ty: [[ty]] } : { id: 'n', op: '$new' });
     const elementAddr = dom.posts[0].re[0]; // '#<HTML:<tag>:1>'
 
     const docActor = await page.connectActor('document');
@@ -2541,7 +2559,7 @@ describe('HTML.div DOM render — every Element attribute lands on the element',
     const bodyAddr = bodyAddrWrapped.slice(2, -1); // 'document body'
 
     const body = await page.connectActor(bodyAddr);
-    await body.sendAsync({ id: 'a', op: [elementAddr, 'append!'] });
+    await body.sendAsync({ id: 'a', op: [[elementAddr], 'append!'], ty: [['*']] });
 
     return page.evaluate(queryFn);
   }
@@ -2581,7 +2599,14 @@ describe('HTML.div DOM render — every Element attribute lands on the element',
       writingsuggestions: 'true',
       virtualkeyboardpolicy: 'auto',
     };
-    const attrs = await renderAndQuery(page, 'div', payload, () => {
+    const ty = {
+      id: 'Text', style: 'Text', title: 'Text', lang: 'Text', dir: 'Text', translate: 'Text', tabindex: 'Integer',
+      accesskey: 'Text', draggable: 'Boolean', spellcheck: 'Boolean', inert: 'Boolean', autofocus: 'Boolean',
+      autocapitalize: 'Text', autocorrect: 'Text', inputmode: 'Text', enterkeyhint: 'Text', is: 'Text', nonce: 'Text',
+      slot: 'Text', part: 'Text', exportparts: 'Text', itemid: 'Text', itemprop: 'Text', itemref: 'Text',
+      itemscope: 'Boolean', itemtype: 'Text', writingsuggestions: 'Text', virtualkeyboardpolicy: 'Text',
+    };
+    const attrs = await renderAndQuery(page, 'div', payload, ty, () => {
       const el = document.querySelector('div');
       const out = { _tagName: el.tagName };
       for (const a of el.getAttributeNames()) out[a] = el.getAttribute(a);
@@ -2623,7 +2648,7 @@ describe('HTML.div DOM render — every Element attribute lands on the element',
 
   it('Boolean false omits the attribute entirely', async () => {
     const page = await loadPage(html);
-    const has = await renderAndQuery(page, 'div', { hidden: false, draggable: false }, () => {
+    const has = await renderAndQuery(page, 'div', { hidden: false, draggable: false }, { hidden: 'Boolean', draggable: 'Boolean' }, () => {
       const el = document.querySelector('div');
       return { hidden: el.hasAttribute('hidden'), draggable: el.hasAttribute('draggable') };
     });
@@ -2632,7 +2657,7 @@ describe('HTML.div DOM render — every Element attribute lands on the element',
 
   it(':children — text run renders as the element textContent', async () => {
     const page = await loadPage(html);
-    const text = await renderAndQuery(page, 'div', { children: ['Hello, world'] }, () => {
+    const text = await renderAndQuery(page, 'div', { children: ['Hello, world'] }, { children: ['%t', 'List', ['Text']] }, () => {
       return document.querySelector('div').textContent;
     });
     expect(text).toBe('Hello, world');
@@ -2642,6 +2667,7 @@ describe('HTML.div DOM render — every Element attribute lands on the element',
     const page = await loadPage(html);
     const attrs = await renderAndQuery(page, 'div',
       { aria: { role: 'button', label: 'Close', describedby: 'hint', expanded: true } },
+      { aria: [{ role: 'Text', label: 'Text', describedby: 'Text', expanded: 'Boolean' }] },
       () => {
         const el = document.querySelector('div');
         return {
@@ -2666,6 +2692,7 @@ describe('HTML.div DOM render — every Element attribute lands on the element',
     const page = await loadPage(html);
     const attrs = await renderAndQuery(page, 'div',
       { data: { foo: 'bar', count: 7 } },
+      { data: [{ foo: 'Text', count: 'Integer' }] },
       () => {
         const el = document.querySelector('div');
         return { foo: el.getAttribute('data-foo'), count: el.getAttribute('data-count') };
@@ -2681,15 +2708,15 @@ describe('HTML.div DOM render — :hidden Boolean | Text', () => {
     <script type="module" src="/src/codegen/browser/brevity.js"></script>
     </head><body></body></html>`;
 
-  async function renderHiddenDiv(page, value) {
+  async function renderHiddenDiv(page, value, ty) {
     const dom = await page.connectActor('HTML:div');
-    await dom.sendAsync({ id: 'n', op: [[{ hidden: value }], '$new'] });
+    await dom.sendAsync({ id: 'n', op: [[{ hidden: value }], '$new'], ty: [[{ hidden: ty }]] });
     const elementAddr = dom.posts[0].re[0];
     const docActor = await page.connectActor('document');
     await docActor.sendAsync({ id: 'b', op: 'body' });
     const bodyAddr = docActor.posts[0].re[0].slice(2, -1);
     const body = await page.connectActor(bodyAddr);
-    await body.sendAsync({ id: 'a', op: [elementAddr, 'append!'] });
+    await body.sendAsync({ id: 'a', op: [[elementAddr], 'append!'], ty: [['*']] });
     return page.evaluate(() => {
       const el = document.querySelector('div');
       return { has: el.hasAttribute('hidden'), value: el.getAttribute('hidden') };
@@ -2698,17 +2725,17 @@ describe('HTML.div DOM render — :hidden Boolean | Text', () => {
 
   it('Boolean true → hidden present with empty value', async () => {
     const page = await loadPage(html);
-    expect(await renderHiddenDiv(page, true)).toEqual({ has: true, value: '' });
+    expect(await renderHiddenDiv(page, true, 'Boolean')).toEqual({ has: true, value: '' });
   });
 
   it('Text "until-found" → hidden="until-found"', async () => {
     const page = await loadPage(html);
-    expect(await renderHiddenDiv(page, 'until-found')).toEqual({ has: true, value: 'until-found' });
+    expect(await renderHiddenDiv(page, 'until-found', 'Text')).toEqual({ has: true, value: 'until-found' });
   });
 
   it('Boolean false → hidden absent', async () => {
     const page = await loadPage(html);
-    expect(await renderHiddenDiv(page, false)).toEqual({ has: false, value: null });
+    expect(await renderHiddenDiv(page, false, 'Boolean')).toEqual({ has: false, value: null });
   });
 });
 
@@ -2717,15 +2744,15 @@ describe('HTML.div DOM render — :class Text | List[Text]', () => {
     <script type="module" src="/src/codegen/browser/brevity.js"></script>
     </head><body></body></html>`;
 
-  async function renderClassDiv(page, value) {
+  async function renderClassDiv(page, value, ty) {
     const dom = await page.connectActor('HTML:div');
-    await dom.sendAsync({ id: 'n', op: [[{ class: value }], '$new'] });
+    await dom.sendAsync({ id: 'n', op: [[{ class: value }], '$new'], ty: [[{ class: ty }]] });
     const elementAddr = dom.posts[0].re[0];
     const docActor = await page.connectActor('document');
     await docActor.sendAsync({ id: 'b', op: 'body' });
     const bodyAddr = docActor.posts[0].re[0].slice(2, -1);
     const body = await page.connectActor(bodyAddr);
-    await body.sendAsync({ id: 'a', op: [elementAddr, 'append!'] });
+    await body.sendAsync({ id: 'a', op: [[elementAddr], 'append!'], ty: [['*']] });
     return page.evaluate(() => {
       const el = document.querySelector('div');
       return { value: el.getAttribute('class'), list: [...el.classList] };
@@ -2734,14 +2761,14 @@ describe('HTML.div DOM render — :class Text | List[Text]', () => {
 
   it('Text "header active" → class="header active"', async () => {
     const page = await loadPage(html);
-    expect(await renderClassDiv(page, 'header active')).toEqual({
+    expect(await renderClassDiv(page, 'header active', 'Text')).toEqual({
       value: 'header active', list: ['header', 'active'],
     });
   });
 
   it('List[Text] ["header","active"] → class="header active"', async () => {
     const page = await loadPage(html);
-    expect(await renderClassDiv(page, ['header', 'active'])).toEqual({
+    expect(await renderClassDiv(page, ['header', 'active'], ['%t', 'List', ['Text']])).toEqual({
       value: 'header active', list: ['header', 'active'],
     });
   });
@@ -2752,26 +2779,26 @@ describe('HTML.div DOM render — :contenteditable Boolean | Text', () => {
     <script type="module" src="/src/codegen/browser/brevity.js"></script>
     </head><body></body></html>`;
 
-  async function renderCeDiv(page, value) {
+  async function renderCeDiv(page, value, ty) {
     const dom = await page.connectActor('HTML:div');
-    await dom.sendAsync({ id: 'n', op: [[{ contenteditable: value }], '$new'] });
+    await dom.sendAsync({ id: 'n', op: [[{ contenteditable: value }], '$new'], ty: [[{ contenteditable: ty }]] });
     const elementAddr = dom.posts[0].re[0];
     const docActor = await page.connectActor('document');
     await docActor.sendAsync({ id: 'b', op: 'body' });
     const bodyAddr = docActor.posts[0].re[0].slice(2, -1);
     const body = await page.connectActor(bodyAddr);
-    await body.sendAsync({ id: 'a', op: [elementAddr, 'append!'] });
+    await body.sendAsync({ id: 'a', op: [[elementAddr], 'append!'], ty: [['*']] });
     return page.evaluate(() => document.querySelector('div').getAttribute('contenteditable'));
   }
 
   it('Boolean true → contenteditable=""', async () => {
     const page = await loadPage(html);
-    expect(await renderCeDiv(page, true)).toBe('');
+    expect(await renderCeDiv(page, true, 'Boolean')).toBe('');
   });
 
   it('Text "plaintext-only" → contenteditable="plaintext-only"', async () => {
     const page = await loadPage(html);
-    expect(await renderCeDiv(page, 'plaintext-only')).toBe('plaintext-only');
+    expect(await renderCeDiv(page, 'plaintext-only', 'Text')).toBe('plaintext-only');
   });
 });
 
@@ -2780,31 +2807,31 @@ describe('HTML.div DOM render — :popover Boolean | Text', () => {
     <script type="module" src="/src/codegen/browser/brevity.js"></script>
     </head><body></body></html>`;
 
-  async function renderPopoverDiv(page, value) {
+  async function renderPopoverDiv(page, value, ty) {
     const dom = await page.connectActor('HTML:div');
-    await dom.sendAsync({ id: 'n', op: [[{ popover: value }], '$new'] });
+    await dom.sendAsync({ id: 'n', op: [[{ popover: value }], '$new'], ty: [[{ popover: ty }]] });
     const elementAddr = dom.posts[0].re[0];
     const docActor = await page.connectActor('document');
     await docActor.sendAsync({ id: 'b', op: 'body' });
     const bodyAddr = docActor.posts[0].re[0].slice(2, -1);
     const body = await page.connectActor(bodyAddr);
-    await body.sendAsync({ id: 'a', op: [elementAddr, 'append!'] });
+    await body.sendAsync({ id: 'a', op: [[elementAddr], 'append!'], ty: [['*']] });
     return page.evaluate(() => document.querySelector('div').getAttribute('popover'));
   }
 
   it('Boolean true → popover=""', async () => {
     const page = await loadPage(html);
-    expect(await renderPopoverDiv(page, true)).toBe('');
+    expect(await renderPopoverDiv(page, true, 'Boolean')).toBe('');
   });
 
   it('Text "auto" → popover="auto"', async () => {
     const page = await loadPage(html);
-    expect(await renderPopoverDiv(page, 'auto')).toBe('auto');
+    expect(await renderPopoverDiv(page, 'auto', 'Text')).toBe('auto');
   });
 
   it('Text "manual" → popover="manual"', async () => {
     const page = await loadPage(html);
-    expect(await renderPopoverDiv(page, 'manual')).toBe('manual');
+    expect(await renderPopoverDiv(page, 'manual', 'Text')).toBe('manual');
   });
 });
 
@@ -3030,7 +3057,7 @@ describe('HTML.Element accessors — read attribute through Brevity service', ()
     // Small helper specialised to nested children (ParentElement only).
     async function setupParentDivWithText(page, text) {
       const dom = await page.connectActor('HTML:div');
-      await dom.sendAsync({ id: 'n', op: [[{ children: [text] }], '$new'] });
+      await dom.sendAsync({ id: 'n', op: [[{ children: [text] }], '$new'], ty: [[{ children: ['%t', 'List', ['Text']] }]] });
       const elementAddr = dom.posts[0].re[0].slice(2, -1);
       const docActor = await page.connectActor('document');
       await docActor.sendAsync({ id: 'b', op: 'body' });
@@ -3108,7 +3135,7 @@ describe('HTML.Element accessors — read attribute through Brevity service', ()
     it('append_child! attaches the child to the parent', async () => {
       const page = await loadPage(html);
       const { parent, childAddrWrapped } = await setupParentAndChild(page);
-      await parent.sendAsync({ id: 'm', op: [[{ child: childAddrWrapped }], 'append_child!'] });
+      await parent.sendAsync({ id: 'm', op: [[{ child: childAddrWrapped }], 'append_child!'], ty: [[{ child: '*' }]] });
       expect(parent.posts[0]).toEqual(expect.objectContaining({ re: [expect.stringMatching(/^#<(HTML:|document).*>$/)] }));
       const childCount = await page.evaluate(() => document.querySelector('div').childElementCount);
       expect(childCount).toBe(1);
@@ -3123,7 +3150,7 @@ describe('HTML.Element accessors — read attribute through Brevity service', ()
       const spanA = dom.posts[0].re[0];
       const spanB = dom.posts[1].re[0];
       await parent.sendAsync({
-        id: 'm', op: [[[spanA, ' between ', spanB]], 'append!'],
+        id: 'm', op: [[[spanA, ' between ', spanB]], 'append!'], ty: [[['%t', 'List', [['%or', 'Text', '*']]]]],
       });
       const tagSequence = await page.evaluate(() => {
         const el = document.querySelector('div');
@@ -3140,9 +3167,9 @@ describe('HTML.Element accessors — read attribute through Brevity service', ()
       await dom.sendAsync({ id: 'b', op: '$new' });
       const oldEl = dom.posts[0].re[0];
       const newEl = dom.posts[1].re[0];
-      await parent.sendAsync({ id: 'attach', op: [[{ child: oldEl }], 'append_child!'] });
+      await parent.sendAsync({ id: 'attach', op: [[{ child: oldEl }], 'append_child!'], ty: [[{ child: '*' }]] });
       await parent.sendAsync({
-        id: 'swap', op: [[{ new_child: newEl, old_child: oldEl }], 'replace_child!'],
+        id: 'swap', op: [[{ new_child: newEl, old_child: oldEl }], 'replace_child!'], ty: [[{ new_child: '*', old_child: '*' }]],
       });
       const child = await page.evaluate(() => document.querySelector('div').firstElementChild?.tagName);
       expect(child).toBe('SPAN');
@@ -3156,8 +3183,8 @@ describe('HTML.Element accessors — read attribute through Brevity service', ()
       await dom.sendAsync({ id: 'b', op: '$new' });
       const oldEl = dom.posts[0].re[0];
       const newEl = dom.posts[1].re[0];
-      await parent.sendAsync({ id: 'attach', op: [[{ child: oldEl }], 'append_child!'] });
-      await parent.sendAsync({ id: 'swap', op: [[newEl, oldEl], 'replace_child!'] });
+      await parent.sendAsync({ id: 'attach', op: [[{ child: oldEl }], 'append_child!'], ty: [[{ child: '*' }]] });
+      await parent.sendAsync({ id: 'swap', op: [[newEl, oldEl], 'replace_child!'], ty: [['*', '*']] });
       const child = await page.evaluate(() => document.querySelector('div').firstElementChild?.tagName);
       expect(child).toBe('SPAN');
     });
@@ -3177,7 +3204,7 @@ describe('HTML.Element accessors — read attribute through Brevity service', ()
       const dom = await page.connectActor('HTML:span');
       await dom.sendAsync({ id: 's', op: '$new' });
       const spanAddr = dom.posts[0].re[0];
-      await parent.sendAsync({ id: 'rw', op: [[[spanAddr, ' tail']], 'replace_with!'] });
+      await parent.sendAsync({ id: 'rw', op: [[[spanAddr, ' tail']], 'replace_with!'], ty: [[['%t', 'List', [['%or', 'Text', '*']]]]] });
       const summary = await page.evaluate(() => ({
         firstTag: document.body.firstChild?.tagName,
         nextText: document.body.firstChild?.nextSibling?.nodeValue,

@@ -352,7 +352,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
         }
         if (typeof opName !== 'string' || !isPublicOp(opName)) return;
         const accessorName = opName;
-        const payload = argsOf(op);
+        const payload = argsOf(op, msg.ty);
         switch (accessorName) {
           case 'length': {
             Promise.resolve().then(() => route({ id, re: [BigInt(el.classList.length)], from: addr, to: from }));
@@ -428,7 +428,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
       try {
         if (typeof opName !== 'string' || !isPublicOp(opName)) return;
         const accessorName = opName;
-        const payload = argsOf(op);
+        const payload = argsOf(op, msg.ty);
         switch (accessorName) {
           case 'size': {
             Promise.resolve().then(() => route({ id, re: [BigInt(Object.keys(el.dataset).length)], from: addr, to: from }));
@@ -578,7 +578,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
         // so that mutator names don't collide with accessor names sharing
         // the same op surface.
         if (eopName.endsWith('!')) {
-          const payload = argsOf(eop);
+          const payload = argsOf(eop, elemMsg.ty);
           if (handleElementMutator(tag, cls, el, eopName, payload)) {
             Promise.resolve().then(() => route({
               id: eid, ...selfReply(addr), from: addr, to: efrom,
@@ -590,7 +590,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
         // Generic-attribute readers carry a payload (the attribute name).
         // They live on the Element layer and apply to every classification.
         if (accessorName === 'get_attribute' || accessorName === 'has_attribute') {
-          const payload = argsOf(eop);
+          const payload = argsOf(eop, elemMsg.ty);
           const name = extractSingle(payload, 'name');
           if (typeof name !== 'string') return;
           const value = accessorName === 'get_attribute'
@@ -602,7 +602,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
         // Selector-based queries (querySelector / closest / matches /
         // getElementsBy*). Lives between attribute readers and traversal so
         // its payload-bearing branches can't be shadowed by zero-arg names.
-        const queryValue = readQueryAccessor(el, accessorName, eop);
+        const queryValue = readQueryAccessor(el, accessorName, eop, elemMsg.ty);
         if (queryValue !== undefined) {
           Promise.resolve().then(() => route({ id: eid, re: [queryValue], from: addr, to: efrom }));
           return;
@@ -621,7 +621,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
           Promise.resolve().then(() => route({ id: eid, re: [geometryValue], from: addr, to: efrom }));
           return;
         }
-        const nodeValue = readNodeAccessor(el, accessorName, eop);
+        const nodeValue = readNodeAccessor(el, accessorName, eop, elemMsg.ty);
         if (nodeValue !== undefined) {
           Promise.resolve().then(() => route({ id: eid, re: [nodeValue], from: addr, to: efrom }));
           return;
@@ -753,7 +753,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
           return;
         }
         const accessorName = opName;
-        const result = readNodeAccessor(node, accessorName, op);
+        const result = readNodeAccessor(node, accessorName, op, msg.ty);
         if (result === undefined) return;
         Promise.resolve().then(() => route({ id, re: [result], from: addr, to: from }));
       } catch {
@@ -771,7 +771,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
   // when the accessor isn't recognised on the Node surface (caller stays
   // silent, mirroring missing-accessor behaviour elsewhere). `op` is the
   // raw op so contains/compare_document_position can read their payload.
-  function readNodeAccessor(node, accessorName, op) {
+  function readNodeAccessor(node, accessorName, op, ty) {
     switch (accessorName) {
       case 'node_name':       return node.nodeName;
       case 'node_type':       return BigInt(node.nodeType);
@@ -791,12 +791,12 @@ export async function start(document, { extract, compile, compileOptions = {}, f
         return out;
       }
       case 'contains': {
-        const payload = argsOf(op);
+        const payload = argsOf(op, ty);
         const other = extractSingle(payload, 'other');
         return other instanceof Node ? node.contains(other) : false;
       }
       case 'compare_document_position': {
-        const payload = argsOf(op);
+        const payload = argsOf(op, ty);
         const other = extractSingle(payload, 'other');
         return other instanceof Node ? BigInt(node.compareDocumentPosition(other)) : null;
       }
@@ -805,17 +805,17 @@ export async function start(document, { extract, compile, compileOptions = {}, f
         // it on first lookup, so two consecutive clone_node() calls return
         // distinct addresses (not identity-preserving by design — clones
         // are different nodes).
-        const payload = argsOf(op);
+        const payload = argsOf(op, ty);
         const deep = extractSingle(payload, 'deep');
         return tokenForNode(node.cloneNode(typeof deep === 'boolean' ? deep : false));
       }
       case 'is_equal_node': {
-        const payload = argsOf(op);
+        const payload = argsOf(op, ty);
         const other = extractSingle(payload, 'other');
         return other instanceof Node ? node.isEqualNode(other) : false;
       }
       case 'is_same_node': {
-        const payload = argsOf(op);
+        const payload = argsOf(op, ty);
         const other = extractSingle(payload, 'other');
         return other instanceof Node ? node.isSameNode(other) : false;
       }
@@ -885,8 +885,8 @@ export async function start(document, { extract, compile, compileOptions = {}, f
   // snapshots (the spec's HTMLCollection live-update is not exposed —
   // CAM is message-passing). Invalid selectors throw SyntaxError; the
   // caller's try/catch converts that to an ex-shaped reply.
-  function readQueryAccessor(node, accessorName, op) {
-    const payload = argsOf(op);
+  function readQueryAccessor(node, accessorName, op, ty) {
+    const payload = argsOf(op, ty);
     switch (accessorName) {
       case 'query_selector': {
         const selector = extractSingle(payload, 'selector');
@@ -960,12 +960,15 @@ export async function start(document, { extract, compile, compileOptions = {}, f
   }
 
   // Single-arg helpers: positional (`[val]`) or named keyed by `key`.
-  // An op's arg list, as the readers here take it: a named-only list `[{k: v}]`
-  // is its fields, any other list itself; no arg list is null.
-  function argsOf(op) {
+  // An op's arg list, as the readers here take it: one its tags say is named only
+  // (`ty: [[{k: T}]]`) is its fields, any other list itself; no arg list is null. The
+  // values never say: a positional value may be an object.
+  function argsOf(op, ty) {
     if (!Array.isArray(op) || op.length < 2) return null;
     const a = op[0];
-    if (Array.isArray(a) && a.length === 1 && a[0] !== null && typeof a[0] === 'object' && !Array.isArray(a[0])) return a[0];
+    const tags = Array.isArray(ty) ? ty[0] : undefined;
+    const namedOnly = Array.isArray(tags) && tags.length === 1 && tags[0] !== null && typeof tags[0] === 'object' && !Array.isArray(tags[0]);
+    if (namedOnly && Array.isArray(a) && a.length === 1) return a[0];
     return a;
   }
   // An arg list is always a list: an object where one belongs is not one.
@@ -1345,7 +1348,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
     const { id, op, from } = msg;
     // Its arg's Texts come escaped, by its ty (notes/untyped-messages-are-suspect-2026-11-27.md).
     const argTy = msg.ty?.[0]?.[0];
-    const payload = argTy ? _bv_text_map(argsOf(op) ?? {}, argTy, _bv_text_unesc) : (argsOf(op) ?? {});
+    const payload = argTy ? _bv_text_map(argsOf(op, msg.ty) ?? {}, argTy, _bv_text_unesc) : (argsOf(op, msg.ty) ?? {});
     const { addr } = constructElementFromPayload(tag, payload, argTy?.children ?? []);
     Promise.resolve().then(() => route({
       id, re: ['#<' + addr + '>'], 'ty': ['HTML:' + tag], from: 'HTML', to: from,
@@ -1411,6 +1414,15 @@ export async function start(document, { extract, compile, compileOptions = {}, f
       if (msg.id !== undefined) Promise.resolve().then(() => route({ id: msg.id, ex: { [name]: 'bad_op' }, to: msg.from }));
       return;
     }
+    // An op with args and no tags is malformed, as a compiled actor takes it
+    // (notes/untyped-messages-are-suspect-2026-11-27.md): its args are read by their \`ty\` alone.
+    if (Array.isArray(msg.op) && msg.op.length > 1 && Array.isArray(msg.op[0]) && msg.op[0].length > 0 && !('ty' in msg)) {
+      const name = msg.op[msg.op.length - 1];
+      if (name !== '$as') {
+        if (msg.id !== undefined) Promise.resolve().then(() => route({ id: msg.id, ex: { [name]: 'schema_required' }, to: msg.from }));
+        return;
+      }
+    }
 
     // `HTML:tag` form resolves to the tag's element constructor.
     let domTag = null;
@@ -1465,7 +1477,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
       return;
     }
     try {
-      const js = extractSingle(argsOf(op), 'js');
+      const js = extractSingle(argsOf(op, msg.ty), 'js');
       const result = (0, eval)(typeof js === 'string' ? js : '');
       const text = result == null ? '' : String(result);
       Promise.resolve().then(() => route({ id, re: [text], 'ty': ['Text'], from: 'JS', to: from }));
@@ -1483,7 +1495,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
         return;
       }
       if (opName === 'first') {
-        const payload = (argsOf(op) ?? {});
+        const payload = (argsOf(op, msg.ty) ?? {});
         const selector = payload.selector;
         const el = document.querySelector(selector);
         if (el) {
@@ -1508,13 +1520,13 @@ export async function start(document, { extract, compile, compileOptions = {}, f
       if (typeof opName !== 'string' || !isPublicOp(opName)) return;
       const accessorName = opName;
       // Selector queries on the document scope to descendants of <html>.
-      const queryValue = readQueryAccessor(document, accessorName, op);
+      const queryValue = readQueryAccessor(document, accessorName, op, msg.ty);
       if (queryValue !== undefined) {
         Promise.resolve().then(() => route({ id, re: [queryValue], from: 'document', to: from }));
         return;
       }
       // Node-level surface (parent_node, child_nodes, contains, ...).
-      const nodeValue = readNodeAccessor(document, accessorName, op);
+      const nodeValue = readNodeAccessor(document, accessorName, op, msg.ty);
       if (nodeValue !== undefined) {
         Promise.resolve().then(() => route({ id, re: [nodeValue], from: 'document', to: from }));
         return;

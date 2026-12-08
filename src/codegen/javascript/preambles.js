@@ -823,8 +823,10 @@ const BvObject = {
     const last = args[args.length - 1];
     named = named || (last !== null && typeof last === 'object' && last[_BV_NAMED_ARGS] === true);
     const pos = named ? args.slice(0, -1) : args;
-    // An actor is tagged with its maker's address (a class's \`_bvTag\`), else as any actor.
-    const tag = (v) => (v !== null && typeof v?.receive === 'function' ? v.constructor?._bvTag ?? '*' : _bvTyOf(v, []));
+    // An actor is tagged with its maker's address (a class's \`_bvTag\`), else as any actor; one
+    // held by its address (\`#<…>\`) too, never as Text, which would go out escaped.
+    const tag = (v) => (v !== null && typeof v?.receive === 'function' ? v.constructor?._bvTag ?? '*'
+      : typeof v === 'string' && v.startsWith('#<') && v.endsWith('>') ? '*' : _bvTyOf(v, []));
     const tags = pos.map(tag);
     if (named) tags.push(Object.fromEntries(Object.entries(args[args.length - 1] ?? {}).map(([k, v]) => [k, tag(v)])));
     return tags;

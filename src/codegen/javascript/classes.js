@@ -1503,8 +1503,9 @@ ${actor.spawnable ? `
   async #childSend(child, op, scope, named = false) {
     // A self-return from a remote yields an address, not a handle: \`to\` is
     // the address itself (#out drops the brackets that mark it as a value).
-    if (typeof child === 'string') return this.#send(op, child);
     const ty = Array.isArray(op) && op.length > 1 && Array.isArray(op[0]) ? [BvObject.argsTy(op[0], named)] : undefined;
+    // To an address it holds, its args go tagged, as any send's do.
+    if (typeof child === 'string') return this.#send(op, child, ty);
     const id = _bvLocalId();
     return new Promise((resolve, reject) => {
       // A child's self-return arrives untranslated. We're its parent, so the
@@ -1526,8 +1527,8 @@ ${actor.spawnable ? `
   // A launched call, or one to a silent function: nothing waits for a reply, so
   // any that comes is dropped.
   #childFire(child, op, scope, named = false) {
-    if (typeof child === 'string') { this.#fire(op, child.startsWith('#<') && child.endsWith('>') ? child.slice(2, -1) : child); return; }
     const ty = Array.isArray(op) && op.length > 1 && Array.isArray(op[0]) ? [BvObject.argsTy(op[0], named)] : undefined;
+    if (typeof child === 'string') { this.#fire(op, child.startsWith('#<') && child.endsWith('>') ? child.slice(2, -1) : child, ty); return; }
     child.receive({ id: _bvLocalId(), op, ...(ty !== undefined && { ty }), from: '__parent', _route: () => {}, ...(scope !== undefined && { _scope: scope }) });
   }
 
