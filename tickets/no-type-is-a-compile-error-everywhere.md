@@ -28,3 +28,11 @@ and stays, as a parent class's slot takes a child's instance. Rust's `Value` is 
 - `returnShapes` (src/return_shapes.js) writes `'Anything'` for a slot it can't type, and
   `destructureSlots`'s `oneShape` refuses any `Anything` slot to tell them apart. Drop the
   fallback and that refusal together: a written `Anything` slot destructures.
+
+## Blocked
+
+Waits on `a-lambda-s-param-takes-its-type-from-where-it-s-passed`,
+`a-destructure-s-names-take-their-reply-slots-types` (Accepted, not yet on `main`) and
+`infer-type-types-actor-function-and-anything-values` (Review), and on
+`a-lambda-s-param-typing-is-one-path`, which its ticket says comes first: the fallbacks it drops
+are the ones those leave. Nothing done yet. Next: list erlang's fallbacks, then drop each.

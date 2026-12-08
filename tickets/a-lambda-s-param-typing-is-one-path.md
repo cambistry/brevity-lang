@@ -31,3 +31,13 @@ Before `no-type-is-a-compile-error-everywhere`: that one drops the fallbacks the
 `destructureSlots` (src/validate.js) has a third copy of the class-method lookup (supertype
 walk, appended constructor clauses), beside `valueTypeOf` and `typeLambdaParams`' `subSlots`,
 and reads the AST from `run.ast`. The same shared helpers.
+
+## Blocked
+
+Waits on `a-lambda-s-param-takes-its-type-from-where-it-s-passed` and
+`a-destructure-s-names-take-their-reply-slots-types` landing (both Accepted, not yet on
+`main`): the code this unifies (`typeLambdaParams`, `typeSlotLambdas`' additions,
+`destructureSlots`) is only on their branches. Nothing done yet. Next, once they land: one set of
+slot helpers for the three, args counted alike (`f(k: 1, (x) -> …)` test), `run.actor` scoped to
+`validateActor`, runtime tests of a `sub` handler's and a function-typed arg's param on every
+target.
