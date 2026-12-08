@@ -118,24 +118,35 @@ two = Peer(name: "two")
 Expected: each instance's subscriptions are its own; ending one ends only it; with every link up
 again, every peer holds the same state.
 
-## Blocked
+## Lands after
 
-Waits on `rust-a-class-s-subscription-to-its-own-function` (in Review), which brings a class's
-subscription to its own function on rust and the erlang fixes of
-`erlang-and-rust-reactive-reads-through-held-instances-don-t-propagate`. With them, this ticket's
-peer test still fails on erlang (`z@3` missing after heal) and rust (`x@1`, `z@3` missing):
-more to find there once it lands, perhaps timing (the peer chain is several hops) and perhaps
-not. Look first with pauses between steps, as on js.
+The branch carries the commits of two tickets in Review, which the peer test needs on rust and
+js: `fix-a-call-s-list-of-records-in-a-tuple-field-replies-null` and
+`fix-an-instance-s-cell-read-through-a-reference-gives-null`. Land them first; a rebase then drops
+their commits from this branch. Landing this one first lands them with it.
 
-Done (js), on `t/fix-reactive-reads-through-instances-lose-subscriptions` (WIP commit 99aa24e6):
-the cause was that a held instance is messaged through its handle with `from: '__parent'` and an
-id from the sender's own local counter (`'.' + ++this.#localId`), so every `Link` reading one
-`Peer` subscribed as `(".1", "__parent")` and one's `$unsub` ended another's. Local ids now come
-from one process-wide counter (`_bvLocalId`, OBJECT_PREAMBLE in
-src/codegen/javascript/preambles.js); `#localId` is gone. Test:
-`__tests__/classes/instance_subscriptions.test.js`, green on js, failing on js without the fix.
-It reads each peer's entries bare (`@shown`), since a `List[Text]` mapped from records, put in a
-reply's field, replies `[null]` (the cousin of `fix-a-call-s-list-of-records-in-a-tuple-field-replies-null`).
+## Done
 
-Next: once the blocker lands, rebase, run the test on erlang and rust (they may need pauses: the
-peer chain is several hops), the full suite, review.
+Test: `__tests__/classes/instance_subscriptions.test.js`, green on js, erlang and rust.
+
+- js: a held instance is messaged as `__parent` with a local id from the sender's own counter, so
+  every `Link` reading one `Peer` subscribed as `(".1", "__parent")`, and one's `$unsub` ended
+  another's. Local ids come from one process-wide counter (`_bvLocalId`).
+- rust:
+  - A class's own subscription callback, and deferred work (a dependency's republish), wait until
+    no instance is dispatching; run while one was, they found it swapped out and read `null`.
+    `receive` runs both down after each message.
+  - A reply to a subscription's read (`__dep`) or to an instance's own subscription (`__inst:`)
+    is read back as typed values, as a parent's is (`bv_in_process`); records went through in
+    their wire form.
+  - `return peer.get()` (a call on an instance) replies its value, as a tail call of a known type
+    does; a tail call of a type not known passes its reply on. Each had replied the reply.
+  - An `over` element typed with a class is that instance: calls on it go to it, not out as a
+    held send. An instance call in a comparison is its one value.
+- erlang:
+  - A lambda in a class's constructor block (its `sub` callback) is the class's: it was an arm of
+    the file actor's dispatch, calling the file's functions.
+  - A writer's reply, as a lambda's value or an `over` element's, is taken as it comes: it may
+    hold nothing (`hd` and `bv_object_one` failed on it).
+  - A tail call on an actor of a type not known replies its one value, not the packed reply
+    (`peer.label()` read `null`).
