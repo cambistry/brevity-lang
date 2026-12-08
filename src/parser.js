@@ -2109,7 +2109,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         body.push(AST.implicitReturn(expr, typeName));
       }
     }
-    return body;
+    return valueLast(body);
   }
 
   // Bare params: `x ->`, or several, `a, b ->`, on one line. Names only: a typed
@@ -5087,6 +5087,21 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     readonlyParamScopes.pop();
     refVarScopes.pop();
     localScopes.pop();
+    return valueLast(body);
+  }
+
+  // A body's last line is its value, as \`return\` of it is. A call written last reads as a
+  // statement (a call run for its effects), which is its value only while nothing before it
+  // reads as one; an \`if\` statement before it does (an ImplicitReturn of its IfExpr), and would
+  // be taken for the value. So a call last after one is the value. A subscription, an \`over\`
+  // and a silent call (\`f.\`) stay statements.
+  function valueLast(body) {
+    const last = body[body.length - 1];
+    if (last?.type !== 'ExprStatement' || !body.slice(0, -1).some(st => st?.type === 'ImplicitReturn')) return body;
+    const e = last.expr;
+    const name = e?.method ?? e?.callee?.name;
+    if (!e || e.type === 'SubscribeCall' || e.type === 'OverExpr' || e.type === 'SetExpr' || (typeof name === 'string' && name.endsWith('.'))) return body;
+    body[body.length - 1] = AST.implicitReturn(e);
     return body;
   }
 

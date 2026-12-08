@@ -122,8 +122,7 @@ settle! = (stash Text) : Text -> {
     at = List.index_of(Text.lines(listed), stash)
     if at >= 0 { code!(["stash", "drop", "-q", "stash@{#{at}}"]) }
   }
-  joined Text = List.join(kept, ", ")
-  return joined
+  List.join(kept, ", ")
 }
 cardsAt! = (ref Text) : List[Text] -> {
   shown = out!(["show", ref])
