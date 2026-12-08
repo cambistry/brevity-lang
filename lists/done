@@ -1,3 +1,4 @@
+a-type-s-block-is-a-singleton
 be-able-to-retitle-a-ticket-file
 fix-reactive-reads-through-instances-lose-subscriptions
 a-bare-lambda-mid-body-is-accepted-and-dropped

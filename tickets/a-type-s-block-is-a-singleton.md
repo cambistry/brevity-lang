@@ -1,6 +1,6 @@
 ---
 created: 2026-12-07
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-type-s-block-is-a-singleton
+commit: https://github.com/cambistry/brevity-lang/commit/fa10c6fa4d27a0fc05faa4698a144bd3b0135958
 ---
 # A type's block is a singleton: `@` members, protected helpers, constants
 
