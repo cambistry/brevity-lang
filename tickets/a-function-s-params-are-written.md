@@ -1,6 +1,6 @@
 ---
 created: 2026-12-08
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-function-s-params-are-written
+commit: https://github.com/cambistry/brevity-lang/commit/1df7930ccdafe3af6235a4b40d2ba42772a36c00
 ---
 # A function's params are written
 
