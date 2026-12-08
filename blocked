@@ -3,3 +3,4 @@ parallel-assignment-declares-public-cells
 fix-reactive-reads-through-instances-lose-subscriptions
 erlang-and-rust-reactive-reads-through-held-instances-don-t-propagate
 a-bind-of-a-value-nothing-types-is-a-compile-error
+a-bare-lambda-mid-body-is-accepted-and-dropped
