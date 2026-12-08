@@ -4,7 +4,8 @@ import { compileSource, expectBehavior, createActor, expectActorBehavior } from 
 // After a named param's colon:
 //   key: local Type   — rename: the caller passes `key`, the body sees `local`
 //   key: X            — X is a type when one by that name is in scope,
-//                       otherwise the param's local (untyped)
+//                       otherwise the param's local, its type its default's
+//                       (a function's params are written: with none, refused)
 // A type name in scope is reserved: no param may share it. In scope: built-ins,
 // the file's `::` types and classes, and every name the header binds.
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -13,13 +14,11 @@ describe('named param — rename', () => {
   const script = `
     type Point(Integer, Integer)
     typed = (key: k Integer) -> { k + 1 }
-    generic = (key: k) -> { k * 2 }
     lone = (p: Point) -> {
       (x, y) = ...p
       x + y
     }
     @typed = { r Integer = typed(key: 41); return result: r }
-    @generic = { r Integer = generic(key: 21); return result: r }
     @lone = { r Integer = lone(p: Point(1, 2)); return result: r }
   `;
 
@@ -39,11 +38,11 @@ describe('named param — rename', () => {
     );
   });
 
-  it('untyped rename in a generic runs (lone name, no such type)', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: 'generic', from: 'c' } },
-      { output: expect.objectContaining({ id: '1', re: [{ result: 42 }] }) },
-    );
+  it('a lone name, no such type, is a local with no type: refused', () => {
+    expect(() => compileSource(`
+      generic = (key: k) -> { k * 2 }
+      @generic = { r Integer = generic(key: 21); return result: r }
+    `)).toThrow("Param 'k' of 'generic' needs a type");
   });
 
   it('a lone name that is a type in scope is the type', async () => {

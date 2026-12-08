@@ -695,7 +695,8 @@ export function lowerClassBase(actors, byName, extendsClass) {
       for (const C of family) {
         const P = parentOf(C, X);
         const use = structuredClone(make(P, passed));
-        const ps = params.map(p => ({ ...p }));
+        // They forward what the use passes, of any type: the parent's function checks it.
+        const ps = params.map(p => ({ ...p, typeEnc: 'Anything' }));
         // A write's value takes the type of the cell it writes, in the parent's block.
         if (writes) {
           let decl = null;

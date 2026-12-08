@@ -143,14 +143,14 @@ describe('arithmetic on untyped call results', () => {
   });
 });
 
-// Where nothing types the operands (a call to a function that passes its untyped
+// Where nothing types the operands (a call to a function that passes its \`Anything\`
 // param back, or a recursive call, which doesn't type itself) or the result (a
 // private function's reply), the runtime picks the arithmetic: an Integer past
 // 64 bits stays whole.
 // One script for this describe and the annotated-reply one.
 const untypedScript = `
     g *Function = (x Integer) -> x + 1
-    same = (x) -> x
+    same = (x Anything) -> x
     big = (n Integer) -> {
       if n > 0 { return big(n - 1) }
       return 9223372036854775807

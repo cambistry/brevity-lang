@@ -20,19 +20,19 @@ describe('literal type inference — runtime', () => {
 
     \ literal type inference — function arguments
       @intArg = () -->
-        fn = (a) ->  a + 1
+        fn = (a Integer) ->  a + 1
         result Integer = fn(10)
         return :result
       end @intArg
 
       @strArg = () -->
-        fn = (s) ->  s
+        fn = (s Text) ->  s
         result Text = fn("world")
         return :result
       end @strArg
 
       @boolArg = () -->
-        fn = (b) ->  b
+        fn = (b Boolean) ->  b
         result Boolean = fn(true)
         return :result
       end @boolArg
@@ -148,7 +148,7 @@ describe('literal type inference — runtime', () => {
   });
 
   // ═══════════════════════════════════════════════════════════════════════════════
-  // Function arguments — fn(literal)  →  no type annotation needed.
+  // Function arguments — fn(literal)  →  a literal arg needs no `as`.
   // ═══════════════════════════════════════════════════════════════════════════════
 
   it('literal type inference — function arguments — integer passed without annotation', async () => {

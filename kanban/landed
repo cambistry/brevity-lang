@@ -678,3 +678,4 @@ a-rebind-of-another-type-compiles
 an-instance-call-s-tail-unwrap-is-marked-in-the-ast
 investigate-every-name-is-typed
 inference-types-actor-and-anything-replies
+a-function-s-params-are-written

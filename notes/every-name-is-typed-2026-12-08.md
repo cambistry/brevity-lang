@@ -27,8 +27,8 @@ Every name has a static type, from one of:
 1. **Written** on the name.
 2. **Its value's**, for a bind (the 2026-12-02 rule). A destructure is a bind like any other:
    each name takes its slot's type (the user, 2026-12-08).
-3. **Its callers'**, for a private function's param. Every call is in the file, so the param
-   takes what they pass. This is type inference, not an untyped param.
+3. ~~**Its callers'**, for a private function's param.~~ Superseded by the decision below: a
+   function's params are written.
 4. **Where its function is passed**, for a lambda's param: one caller. `over` already does it
    (`src/type_infer.js`); `List.filter`, `List.map` and any param of function type alike.
 5. **`Anything`, written.** The only way a name holds any value.
@@ -38,6 +38,18 @@ meets, so the passes drop their fallbacks, and rust's `Value` locals are the `An
 
 A rebind keeps its name's type; a value of another type needs a new name
 (`a-rebind-of-another-type-compiles`, the user, 2026-12-08).
+
+## Decision (2026-12-08, the user)
+
+- **A function defines its callers' interface,** not the reverse: its params are written, never
+  typed by its callers. An untyped param of a named function, a handler, a local function or a
+  class's constructor is a compile error at the param. Source (3) goes, and with it the open
+  questions of callers that disagree and of recursion.
+- A lambda written where it's passed takes its params' types from there (4). A bare param
+  (`x -> …`, `a, b -> …`) takes no type, so it's only that: bound to a name, it's a local
+  function's, and refused.
+- **`Anything` is a type,** the union of every type, written. It's not "no type". A `ty`
+  reports a value's real type, never `Anything`.
 
 ## Evidence
 
@@ -81,16 +93,12 @@ Where an unknown type is met, the passes settle it each their own way:
 
 ## Open questions
 
-- **Callers that disagree.** `max(1, 2)` and `max(1.5, 2.5)` in one file. Recommendation:
-  refuse, naming both calls; write the param's type (a union, or `Anything`). No test or board
-  code has such callers, so typing each call on its own has no case yet: it can follow one.
-- **A function no caller in the file reaches**: a handler, a service entry, or unused.
-  Recommendation: a handler's params are written; one left untyped is a compile error, not the
-  parser's silent `Anything`. An unused one is refused as an unused value already is.
+- ~~**Callers that disagree.**~~ Superseded (Decision): no caller types a param.
+- ~~**A function no caller in the file reaches.**~~ Settled (Decision): every function's params
+  are written.
 - **Actor and function binds**, kept untyped on purpose today: an instance has its class's type
   (`:~Box`), a function its signature. Recommendation: they take them as their static types,
   an actor of no class known here `Actor` (`inference-types-actor-and-anything-replies`). It's
   the first step: the refusal is then only "no type".
-- **Recursion**: a function's callers include itself. Recommendation: its params take their
-  outer callers' types, and its own calls are checked against them, not counted as callers
-  (two test cases have one).
+- ~~**Recursion.**~~ Superseded (Decision): its own calls are checked against its written
+  params.

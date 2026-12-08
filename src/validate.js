@@ -85,6 +85,7 @@ export function validate(ast, options = {}) {
     // An untyped param takes its default's type, as extract does: a parse compiled
     // without it has its params typed here (src/param_defaults.js).
     typeParamsFromDefaults(ast);
+    refuseUntypedParams(ast);
     return validateProgram(ast, options);
   } catch (e) {
     const hidden = (ast.dependencies || []).filter(d => d.hidden);
@@ -93,6 +94,36 @@ export function validate(ast, options = {}) {
       e.message = e.message.replace(/__scoped\d+_(\w+)/g, '$1');
     }
     throw e;
+  }
+}
+
+// A function's params are written: it defines the interface its callers meet, and they never
+// type it (notes/every-name-is-typed-2026-12-08.md). An untyped param of a named function, a
+// local function or a class's constructor is refused; \`Anything\` takes any value. A lambda
+// written where it's passed takes its params' types from there.
+function refuseUntypedParams(ast) {
+  // One with a default takes the default's (src/param_defaults.js); a constructor profile is
+  // written, though no type here (\`typeTree\`).
+  const untyped = (p) => !!p && !p.rest && p.defaultValue === undefined && p.type == null && p.typeEnc === undefined && p.typeTree === undefined;
+  const refuse = (p, owner) => {
+    throw new Error(`Param '${p.name}' of '${owner}' needs a type: a function's params are written. Write it: '${p.name} T', or '${p.name} Anything'`);
+  };
+  const walk = (n) => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) { n.forEach(walk); return; }
+    if ((n.type === 'Assign' || n.type === 'TypedAssign') && n.value?.type === 'Function') {
+      for (const p of n.value.params || []) if (untyped(p)) refuse(p, n.name);
+    }
+    for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') walk(v);
+  };
+  for (const a of ast.actors || []) {
+    for (const p of a.initParams || []) if (untyped(p)) refuse(p, a.name);
+    for (const f of a.functions || []) {
+      for (const p of f.params || []) if (untyped(p)) refuse(p, f.name);
+      walk(f.body);
+    }
+    walk(a.initBody);
+    walk(a.constructorBody);
   }
 }
 

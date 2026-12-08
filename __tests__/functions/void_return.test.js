@@ -250,7 +250,7 @@ describe('void return — compile errors', () => {
     expect(() => compileSource(`
       @test = () -->
         fn = () -> ()
-        double = (n) -> n * 2
+        double = (n Integer) -> n * 2
         result Integer = double(fn())
         return :result
       end @test
@@ -296,7 +296,7 @@ describe('void return — `()` literal is non-assignable', () => {
 
   it('cannot use `()` literal as a function argument', () => {
     expect(() => compileSource(`
-      noop = (a) -> a
+      noop = (a Integer) -> a
       @test = () -->
         result = noop(())
         return :result

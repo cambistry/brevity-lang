@@ -5,16 +5,16 @@ import { expectBehavior, compileSource } from '../helpers.js';
 
 describe('a reply of an untyped local, by name', () => {
   const script = `
-    id = (x) -> x
+    id = (x Anything) -> x
 
     @lambda = (n Integer) -> {
-      f = (x) -> x
+      f = (x Anything) -> x
       r = f(n)
       return :r
     }
 
     @mixed = (n Integer) -> {
-      f = (x) -> x
+      f = (x Anything) -> x
       r = f(n)
       return 1, :r
     }
@@ -65,7 +65,7 @@ describe('a bind of arithmetic on destructured names', () => {
     }
 
     @typed = (n Integer) -> {
-      f = (x) -> x
+      f = (x Anything) -> x
       r Integer = f(n) + 1
       return :r
     }
@@ -80,22 +80,22 @@ describe('a bind of arithmetic on destructured names', () => {
   });
 });
 
-// A param with no type written is an \`Anything\`. Arithmetic on one has no type to know, so a
-// bind of it with no type written is refused: of the arithmetic, or of a call replying it.
+// Arithmetic on an \`Anything\` has no type to know, so a bind of it with no type written is
+// refused: of the arithmetic, or of a call replying it.
 describe('a bind of a value nothing types', () => {
   it('is refused, of arithmetic on a lambda\'s reply', () => {
     expect(() => compileSource(`
       @u = (n Integer) -> {
-        f = (x) -> x
+        f = (x Anything) -> x
         r = f(n) + 1
         return :r
       }
     `)).toThrow(/'r' needs a type/);
   });
 
-  it('is refused, of a call replying arithmetic on an untyped param', () => {
+  it('is refused, of a call replying arithmetic on an `Anything` param', () => {
     expect(() => compileSource(`
-      inc = (x) -> x + 1
+      inc = (x Anything) -> x + 1
       @u = (n Integer) -> {
         r = inc(n)
         return :r
@@ -103,10 +103,10 @@ describe('a bind of a value nothing types', () => {
     `)).toThrow(/'r' needs a type/);
   });
 
-  it('is refused, of arithmetic on an untyped param in a lambda', () => {
+  it('is refused, of arithmetic on an `Anything` param in a lambda', () => {
     expect(() => compileSource(`
       @u = (n Integer) -> {
-        f = (a) -> { x = a * 2; x }
+        f = (a Anything) -> { x = a * 2; x }
         r Integer = f(n)
         return :r
       }

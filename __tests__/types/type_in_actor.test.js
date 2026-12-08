@@ -347,7 +347,7 @@ describe('reaching a type: errors', () => {
         type X(Integer)
         @get = () -> 1
       }
-      f = (a) -> {
+      f = (a Anything) -> {
         return a::X(1)
       }
       @go = () -> f(1)

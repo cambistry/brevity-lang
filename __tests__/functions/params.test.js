@@ -9,7 +9,7 @@ describe('function params — all forms', () => {
     \ named via trailing colon
 
     @namedSigil = () -->
-      fn = (name:) -> { name }
+      fn = (name: Integer) -> { name }
       result Integer = fn(name: 42)
       return :result
     end @namedSigil
@@ -23,13 +23,13 @@ describe('function params — all forms', () => {
     \ key-mapped
 
     @keyMapped = () -->
-      fn = (label: x) -> { x + 1 }
+      fn = (label: x Integer) -> { x + 1 }
       result Integer = fn(label: 9)
       return :result
     end @keyMapped
 
     @keyMappedTwo = () -->
-      fn = (first: a, last: b) -> { a + b }
+      fn = (first: a Integer, last: b Integer) -> { a + b }
       result Integer = fn(first: 3, last: 4)
       return :result
     end @keyMappedTwo
@@ -43,24 +43,18 @@ describe('function params — all forms', () => {
     \ mixed positional + named
 
     @mixedPosNamed = () -->
-      fn = (a, b:) -> { a + b }
+      fn = (a Integer, b: Integer) -> { a + b }
       result Integer = fn(3, b: 4)
       return :result
     end @mixedPosNamed
 
     @twoNamed = () -->
-      fn = (a:, b:) -> { a + b }
+      fn = (a: Integer, b: Integer) -> { a + b }
       result Integer = fn(a: 10, b: 20)
       return :result
     end @twoNamed
 
     \ positional
-
-    @twoPosUntyped = () -->
-      fn = (a, b) -> { a + b }
-      result Integer = fn(3, 4)
-      return :result
-    end @twoPosUntyped
 
     @twoPosTyped = () -->
       fn = (a Integer, b Integer) -> { a + b }
@@ -126,13 +120,6 @@ describe('function params — all forms', () => {
     );
   });
 
-  it('(a, b) ->  untyped positional', async () => {
-    await expectBehavior(script,
-      { input: { id: '8', op: 'twoPosUntyped', from: 'c' } },
-      { output: { id: '8', 'ty': [{ result: 'Integer' }], re: [{ result: 7 }], to: 'c' } },
-    );
-  });
-
   it('(a Integer, b Integer) ->  typed positional', async () => {
     await expectBehavior(script,
       { input: { id: '9', op: 'twoPosTyped', from: 'c' } },
@@ -154,15 +141,15 @@ describe('function params — all forms', () => {
 
 describe('function params — `:name` rejected, trailing colon accepted', () => {
   it('(a:) ->  succeeds (trailing colon names a param)', () => {
-    expect(() => compileSource('f = (a:) -> a\n')).not.toThrow();
+    expect(() => compileSource('f = (a: Integer) -> a\n')).not.toThrow();
   });
 
   it('(a:, b:) ->  succeeds', () => {
-    expect(() => compileSource('f = (a:, b:) -> a + b\n')).not.toThrow();
+    expect(() => compileSource('f = (a: Integer, b: Integer) -> a + b\n')).not.toThrow();
   });
 
   it('(a, b:) ->  succeeds', () => {
-    expect(() => compileSource('f = (a, b:) -> a + b\n')).not.toThrow();
+    expect(() => compileSource('f = (a Integer, b: Integer) -> a + b\n')).not.toThrow();
   });
 
   it('(:a) ->  is a parse error', () => {
@@ -186,7 +173,7 @@ describe('function params — `:name` rejected, trailing colon accepted', () => 
   });
 
   it('(a, :b) ->  prefix sigil fails', () => {
-    expect(() => compileSource('f = (a, :b) -> a + b\n')).toThrow();
+    expect(() => compileSource('f = (a Integer, :b) -> a + b\n')).toThrow();
   });
 });
 
@@ -199,13 +186,13 @@ describe('function params — optional defaults', () => {
     \ positional default
 
     @posDefault = () -->
-      fn = (a, b Integer = 10) -> { a + b }
+      fn = (a Integer, b Integer = 10) -> { a + b }
       result Integer = fn(3)
       return :result
     end @posDefault
 
     @posDefaultProvided = () -->
-      fn = (a, b Integer = 10) -> { a + b }
+      fn = (a Integer, b Integer = 10) -> { a + b }
       result Integer = fn(3, 5)
       return :result
     end @posDefaultProvided
@@ -213,7 +200,7 @@ describe('function params — optional defaults', () => {
     \ inferred default
 
     @inferredDefault = () -->
-      fn = (a, b=100) -> { a + b }
+      fn = (a Integer, b=100) -> { a + b }
       result Integer = fn(7)
       return :result
     end @inferredDefault
@@ -235,7 +222,7 @@ describe('function params — optional defaults', () => {
     \ mixed positional + named default
 
     @mixedDefault = () -->
-      fn = (a, b: Integer = 20) -> { a + b }
+      fn = (a Integer, b: Integer = 20) -> { a + b }
       result Integer = fn(5)
       return :result
     end @mixedDefault

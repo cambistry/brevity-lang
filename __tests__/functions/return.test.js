@@ -10,13 +10,13 @@ describe('function return — all forms', () => {
     \ implicit (curly body — last expression is value)
 
     @implicitSimple = () -->
-      fn = (a) -> { a + 1 }
+      fn = (a Integer) -> { a + 1 }
       result Integer = fn(5)
       return :result
     end @implicitSimple
 
     @implicitAssign = () -->
-      fn = (a) -> {
+      fn = (a Integer) -> {
         x Integer = a * 2
         x + 1
       }
@@ -27,7 +27,7 @@ describe('function return — all forms', () => {
     \ explicit positional — ->(x as Integer)
 
     @explicitPos = () -->
-      fn = (a) -> {
+      fn = (a Integer) -> {
         x Integer = a + 1
         return (x as Integer)
       }
@@ -36,7 +36,7 @@ describe('function return — all forms', () => {
     end @explicitPos
 
     @explicitMultiPos = () -->
-      fn = (a, b) -> {
+      fn = (a Integer, b Integer) -> {
         return (a as Integer, b as Integer)
       }
       x, y = fn(3, 4)
@@ -46,7 +46,7 @@ describe('function return — all forms', () => {
     \ explicit named — ->(:x), ->(result: expr)
 
     @explicitNamed = () -->
-      fn = (a) -> {
+      fn = (a Integer) -> {
         x Integer = a + 1
         return (:x)
       }
@@ -55,7 +55,7 @@ describe('function return — all forms', () => {
     end @explicitNamed
 
     @explicitNamedExpr = () -->
-      fn = (a) -> {
+      fn = (a Integer) -> {
         return (result: (a + 1) as Integer)
       }
       :result Integer = fn(5)
@@ -63,7 +63,7 @@ describe('function return — all forms', () => {
     end @explicitNamedExpr
 
     @multiNamedParen = () -->
-      fn = (a, b) -> {
+      fn = (a Integer, b Integer) -> {
         return (:a, :b)
       }
       :a, :b = fn(10, 20)
@@ -73,7 +73,7 @@ describe('function return — all forms', () => {
     \ early exit (dead code after return)
 
     @earlyExit = () -->
-      fn = (a) -> {
+      fn = (a Integer) -> {
         return (a as Integer)
         a + 999
       }
@@ -84,7 +84,7 @@ describe('function return — all forms', () => {
     \ no-paren explicit (same-line shorthand)
 
     @noParenBare = () -->
-      fn = (a) -> {
+      fn = (a Integer) -> {
         return a
       }
       result Integer = fn(42)
@@ -92,7 +92,7 @@ describe('function return — all forms', () => {
     end @noParenBare
 
     @noParenTwo = () -->
-      fn = (a, b) -> {
+      fn = (a Integer, b Integer) -> {
         return a, b
       }
       x, y = fn(3, 4)
@@ -100,7 +100,7 @@ describe('function return — all forms', () => {
     end @noParenTwo
 
     @noParenSigil = () -->
-      fn = (a) -> {
+      fn = (a Integer) -> {
         return :a
       }
       :a = fn(99)
@@ -108,7 +108,7 @@ describe('function return — all forms', () => {
     end @noParenSigil
 
     @noParenKeyVal = () -->
-      fn = (a) -> {
+      fn = (a Integer) -> {
         return result: a
       }
       :result Integer = fn(7)
@@ -116,7 +116,7 @@ describe('function return — all forms', () => {
     end @noParenKeyVal
 
     @noParenTyped = () -->
-      fn = (a) -> {
+      fn = (a Integer) -> {
         return a as Integer
       }
       result Integer = fn(13)
@@ -126,13 +126,13 @@ describe('function return — all forms', () => {
     \ string and boolean literal returns
 
     @stringReturn = () -->
-      fn = (a) -> { return "hello" as Text }
+      fn = (a Integer) -> { return "hello" as Text }
       result Text = fn(0)
       return :result
     end @stringReturn
 
     @boolReturn = () -->
-      fn = (a) -> { return true as Boolean }
+      fn = (a Integer) -> { return true as Boolean }
       result Boolean = fn(0)
       return :result
     end @boolReturn
@@ -140,7 +140,7 @@ describe('function return — all forms', () => {
     \ arity error
 
     @arityError = () -->
-      fn = (x) -> { return (x as Integer, x as Integer) }
+      fn = (x Integer) -> { return (x as Integer, x as Integer) }
       a Integer = fn(5)
       return result: a
     end @arityError

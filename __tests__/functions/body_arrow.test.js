@@ -127,7 +127,7 @@ describe('the arrow before a braced body — compiles and runs', () => {
     }
 
     @local = () -->
-      fn = (a) -> { a + 1 }
+      fn = (a Integer) -> { a + 1 }
       result Integer = fn(5)
       return :result
     end @local
@@ -160,7 +160,7 @@ describe('the arrow before a braced body — compiles and runs', () => {
 
   it('lambda arrow-brace body still works', () => {
     expect(() => compileSource(`
-      @test = { f = (x) -> { x + 1 }; result Integer = f(1); return result: result }
+      @test = { f = (x Integer) -> { x + 1 }; result Integer = f(1); return result: result }
     `)).not.toThrow();
   });
 });
@@ -170,8 +170,8 @@ describe('the arrow before a braced body — compiles and runs', () => {
 describe('an arrow follows params', () => {
   it('a bare param takes a block body after its arrow', () => {
     expect(() => compileSource(`
-      f = x -> { x }
-      @g = () -> f(1)
+      ap = (f (Integer) -> (Integer)) -> f(1)
+      @g = { r Integer = ap(x -> { x }); return r }
     `)).not.toThrow();
   });
 
@@ -235,24 +235,25 @@ describe('an arrow follows params', () => {
 
 // Several bare params, `a, b -> …`, untyped, where nothing to the left owns the
 // comma: right of `=`, or a line of its own in a multi-line list. Elsewhere the
-// params take parens (notes/clause-lists-2026-11-25.md, "Arrow params").
+// params take parens (notes/clause-lists-2026-11-25.md, "Arrow params"). A function
+// bound to a name has its params written (notes/every-name-is-typed-2026-12-08.md), so
+// right of `=` they're refused.
 describe('several bare params', () => {
-  const script = `
-    add = a, b -> a + b
-    @product = (x Integer, y Integer) -> {
-      times = a, b -> a * b
-      v Integer = times(x, y)
-      return v
-    }
-  `;
+  it('right of `=`, in a class', () => {
+    expect(() => compileSource(`
+      add = a, b -> a + b
+      @g = { v Integer = add(2, 3); return v }
+    `)).toThrow("Param 'a' of 'add' needs a type");
+  });
 
-  it('right of `=`, in a class and in a body', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', test: { op: [[2, 3], '~add'], ty: [['Integer', 'Integer']] }, from: 't' } },
-      { output: { id: '1', re: [5], ty: ['Integer'], to: 't' } },
-      { input: { id: '2', op: [[2, 3], 'product'], ty: [['Integer', 'Integer']], from: 'c' } },
-      { output: { id: '2', re: [6], ty: ['Integer'], to: 'c' } },
-    );
+  it('right of `=`, in a body', () => {
+    expect(() => compileSource(`
+      @product = (x Integer, y Integer) -> {
+        times = a, b -> a * b
+        v Integer = times(x, y)
+        return v
+      }
+    `)).toThrow("Param 'a' of 'times' needs a type");
   });
 
   it('a line of its own in a multi-line list is one function', () => {

@@ -97,16 +97,16 @@ describe('overload — sugared form — compilation', () => {
 describe('overload — private functions — compilation', () => {
   it('private delimited overload compiles', () => {
     expect(() => compileSource(`
-      fn = (a) -> { a }
-      fn << (a, b) -> { a + b }
+      fn = (a Integer) -> { a }
+      fn << (a Integer, b Integer) -> { a + b }
       @test = { result Integer = fn(1, 2); return :result }
     `)).not.toThrow();
   });
 
   it('private duplicate = is a redefinition error', () => {
     expect(() => compileSource(`
-      fn = (a) -> { a }
-      fn = (a, b) -> { a + b }
+      fn = (a Integer) -> { a }
+      fn = (a Integer, b Integer) -> { a + b }
       @test = { result Integer = fn(1); return :result }
     `)).toThrow();
   });
@@ -136,8 +136,8 @@ describe('overload — runtime', () => {
 
     \ overload — lambda — runtime
     @testLambdaAppend = () -->
-      fn = (a) -> { a * 2 }
-      fn << (a, b) -> { a + b }
+      fn = (a Integer) -> { a * 2 }
+      fn << (a Integer, b Integer) -> { a + b }
       r1 Integer = fn(5)
       r2 Integer = fn(3, 4)
       return result: (r1 + r2)
@@ -169,8 +169,8 @@ describe('overload — runtime', () => {
     \ Function() — lambda empty overload — runtime
     @testAllAppend = () -->
       fn = Function()
-      fn << (a) -> { a * 2 }
-      fn << (a, b) -> { a + b }
+      fn << (a Integer) -> { a * 2 }
+      fn << (a Integer, b Integer) -> { a + b }
       r1 Integer = fn(5)
       r2 Integer = fn(3, 4)
       return result: (r1 + r2)

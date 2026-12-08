@@ -87,7 +87,7 @@ describe('lineal function — runtime', () => {
     end @multiFn
 
     @denseSpacious = () -->
-      fn = (a) -> { a + 1 }
+      fn = (a Integer) -> { a + 1 }
       result: squared Integer = square(5)
       extra Integer = fn(squared)
       return :extra

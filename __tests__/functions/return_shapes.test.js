@@ -87,7 +87,7 @@ describe('generated docs', () => {
         if b { return x }
         return 3
       }
-      other = (b) -> { return b }
+      other = (b Anything) -> { return b }
     `;
     expect(extract(source).interface.service.public.g).toEqual([{ args: ['Boolean'], re: ['Anything'], writes: false }]);
   });
@@ -532,7 +532,7 @@ describe('a caller\'s annotation on an overload', () => {
 
   it('an earlier clause that takes anything wins', () => {
     expect(() => compileSource(`
-      pick = (n) -> { return "a" }
+      pick = (n Anything) -> { return "a" }
       pick << (n Text) -> { return 1 }
       @g = {
         x Integer = pick("q")

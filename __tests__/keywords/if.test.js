@@ -470,19 +470,19 @@ describe('if — runtime', () => {
     }
     @untyped = {
       r = 5
-      f = (r) -> { r + 1 }
+      f = (r Integer) -> { r + 1 }
       x Integer = f(10)
       return r, x
     }
     @arrow = {
       r = 5
-      f = (r) -> r + 1
+      f = (r Integer) -> r + 1
       x Integer = f(10)
       return r, x
     }
     @named = {
       r = 5
-      f = (r:) -> { r + 1 }
+      f = (r: Integer) -> { r + 1 }
       x Integer = f(r: 10)
       return r, x
     }
@@ -494,7 +494,7 @@ describe('if — runtime', () => {
     }
     @keyMapped = {
       r = 5
-      f = (label: r) -> { r + 1 }
+      f = (label: r Integer) -> { r + 1 }
       x Integer = f(label: 10)
       return r, x
     }
@@ -560,7 +560,7 @@ describe('if — runtime', () => {
     }
     @untyped12 = (c Boolean) -> {
       if c {
-        f = (a) -> { a + 1 }
+        f = (a Integer) -> { a + 1 }
         x Integer = f(10)
         return x
       }
@@ -568,7 +568,7 @@ describe('if — runtime', () => {
     }
     @arrow12 = (c Boolean) -> {
       if c {
-        f = (a) -> a + 1
+        f = (a Integer) -> a + 1
         return f(10)
       }
       return 0
@@ -577,7 +577,7 @@ describe('if — runtime', () => {
       r = 5
       if c {
         s = 2
-        f = (a) -> { a + r + s }
+        f = (a Integer) -> { a + r + s }
         x Integer = f(10)
         return x
       }
@@ -1536,7 +1536,7 @@ describe('if — compile errors', () => {
   it('a local of a function on a name bound after it → compile error', () => {
     expect(() => compileSource(`
       @test = {
-        f = (a) -> {
+        f = (a Integer) -> {
           r = a + 1
           return :r
         }
@@ -1554,7 +1554,7 @@ describe('if — compile errors', () => {
           return r
         })
       }
-      run = (f) -> { return f() }
+      run = (f Function) -> { return f() }
     `)).toThrow(rebindError);
   });
   it('a local of a handler on a name from the file → compile error', () => {
@@ -1615,7 +1615,7 @@ describe('if — compile errors', () => {
   it('allows a key that matches a name bound after the function', () => {
     expect(() => compileSource(`
       @test = {
-        f = (a) -> {
+        f = (a Integer) -> {
           y Integer = a + 1
           return x: y
         }

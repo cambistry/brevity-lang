@@ -4770,7 +4770,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       take(); // AT
       const next = tokens[pos + 1]?.type;
       const p = peek().type === 'IDENT' && (next === 'RPAREN' || next === 'COMMA' || next === 'NEWLINE' || next === 'BLOCK_SEP')
-        ? { name: take().value, type: 'Anything', positional: true }
+        ? { name: take().value, type: null, positional: true }
         : parseOneParam();
       if (!p || p.rest) throw new Error(`Expected a param after '@'`);
       p.accessor = p.key || p.name;
@@ -5317,7 +5317,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         const value = parseExpr();
         // A clause list bound to a public name is that function (src/clause_lists.js).
         if (value.type === 'Function' && value.clauseList) {
-          return Object.assign(AST.functionDecl('@' + op, value.params.map(p => ({ ...p, type: p.type ?? 'Anything' })), value.body), value.matchesInput ? { matchesInput: true } : {});
+          return Object.assign(AST.functionDecl('@' + op, value.params, value.body), value.matchesInput ? { matchesInput: true } : {});
         }
         const inferLitType = (v) => {
           if (!v) return null;
@@ -5651,7 +5651,6 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       }
       const p = parseOneParam();
       if (!p) break;
-      if (p.type === null) p.type = 'Anything';
       cParams.push(p);
     }
     skipNewlines();
@@ -6282,9 +6281,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         let hashBareBody = null;
         if (peek().type === 'LPAREN' && isParenFunctionStart(undefined, true)) {
           params = parseFunctionParamsParen();
-          for (const p of params) { if (p.type === null) p.type = 'Anything'; }
         } else if (bareParamsAhead()) {
-          params = takeBareParams('Anything');
+          params = takeBareParams();
           take(); // ->
           const expr = parseExpr();
           let exprType = null;
@@ -6433,7 +6431,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
             }
             // A clause list bound to a name is that function (src/clause_lists.js).
             if (value.type === 'Function' && value.clauseList) {
-              functions.push(Object.assign(AST.functionDecl(op, value.params.map(p => ({ ...p, type: p.type ?? 'Anything' })), value.body, { overloadMode: _identOverloadMode }), value.matchesInput ? { matchesInput: true } : {}));
+              functions.push(Object.assign(AST.functionDecl(op, value.params, value.body, { overloadMode: _identOverloadMode }), value.matchesInput ? { matchesInput: true } : {}));
               continue;
             }
             // Service coercion: name = ref as { @method: ... }
@@ -6464,10 +6462,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           if (peek().type === 'LPAREN' && isParenFunctionStart(undefined, true)) {
             // Parens-delimited params: (a, b) or (a Integer, :b)
             params = parseFunctionParamsParen();
-            for (const p of params) { if (p.type === null) p.type = 'Anything'; }
           } else if (bareParamsAhead()) {
-            // Bare params: `name -> expr`, `a, b -> expr` (generic, no types)
-            params = takeBareParams('Anything');
+            // Bare params: `name -> expr`, `a, b -> expr` (no types)
+            params = takeBareParams();
             take(); // ->
             // Body is a single expression to EOL — wrap as implicit return.
             const expr = parseExpr();

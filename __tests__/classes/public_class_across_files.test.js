@@ -97,7 +97,7 @@ const remotes = [{ path: './svc', service: DOC }];
 const CALLER = String.raw`
   use Svc = "./svc"
 
-  read = (w) -> { return w.get() }
+  read = (w Anything) -> { return w.get() }
   readTyped = (w Counter) -> { return w.get() }
 
   \ Caller side

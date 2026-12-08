@@ -66,18 +66,18 @@ describe('silent functions — runtime', () => {
     \ lambdas: four syntactic forms
 
     @lambdaInline! = () -->
-      apply! = (x) ->  lastInt <- x .
+      apply! = (x Integer) ->  lastInt <- x .
       apply!(42)
       return lastInt
     end @lambdaInline!
     @lambdaNextLine! = () -->
-      apply! = (x) ->  lastInt <- x
+      apply! = (x Integer) ->  lastInt <- x
         .
       apply!(99)
       return lastInt
     end @lambdaNextLine!
     @lambdaCurly! = () -->
-      apply! = (x) -> {
+      apply! = (x Integer) -> {
         a <- x
         b <- x + 1
         .
@@ -87,7 +87,7 @@ describe('silent functions — runtime', () => {
     end @lambdaCurly!
 
     @lambdaCurlySingle! = () -->
-      apply! = (x) -> { a <- x . }
+      apply! = (x Integer) -> { a <- x . }
       apply!(77)
       return a: a
     end @lambdaCurlySingle!
@@ -266,7 +266,7 @@ describe('silent function — compile errors', () => {
       x *Integer = 0
 
       @test = () -->
-        apply! = (v) ->  x <- v .
+        apply! = (v Integer) ->  x <- v .
         result Integer = apply!(42)
         return x
       end @test
@@ -287,7 +287,7 @@ describe('silent function — compile errors', () => {
   it('silent function used as argument → compile error', () => {
     expect(() => compileSource(`
       @test = () -->
-        double = (n) ->  n * 2
+        double = (n Integer) ->  n * 2
         result Integer = double(fire.())
         return :result
       end @test

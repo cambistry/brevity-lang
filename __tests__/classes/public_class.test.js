@@ -116,7 +116,7 @@ const script = String.raw`
   }
 
   returnsItsCall = (b @Box) -> { return b.who() }
-  untyped = (b) -> { return b.who() }
+  untyped = (b Anything) -> { return b.who() }
 
   @returnsTyped = { return returnsItsCall(@Box()) }
   @returnsUntyped = { return untyped(@Box()) }
@@ -614,13 +614,13 @@ describe('passing an actor to a function', () => {
       { output: expect.objectContaining({ id: '1', re: ['public'], to: 'c' }) },
     );
   });
-  it('an untyped param takes it', async () => {
+  it('an `Anything` param takes it', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'returnsUntyped', from: 'c' } },
       { output: expect.objectContaining({ id: '1', re: ['public'], to: 'c' }) },
     );
   });
-  it('an untyped param takes one held in a local', async () => {
+  it('an `Anything` param takes one held in a local', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'returnsUntypedBound', from: 'c' } },
       { output: expect.objectContaining({ id: '1', re: ['public'], to: 'c' }) },

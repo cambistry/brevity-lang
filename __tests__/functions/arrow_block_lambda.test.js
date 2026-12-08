@@ -121,7 +121,7 @@ describe('arrow + block lambda — compiles end to end', () => {
   it('a block-bodied arrow lambda used as a local function compiles', () => {
     expect(() => compileSource(`
       @go = () -->
-        add = (n) -> { r: Integer = n + 1; return out: r }
+        add = (n Integer) -> { r Integer = n + 1; return out: r }
         out: v Integer = add(2)
         return result: v
       end @go

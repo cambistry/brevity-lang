@@ -16,7 +16,7 @@ const script = `
   end @threeStmt!
 
   @bracedFnBody! = () -->
-    apply! = (v) -> { a <- v; b <- v + 1; . }
+    apply! = (v Integer) -> { a <- v; b <- v + 1; . }
     apply!(10)
     return a: a, b: b
   end @bracedFnBody!

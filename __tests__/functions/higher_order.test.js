@@ -30,19 +30,19 @@ describe('higher-order functions', () => {
     \ public functions
 
     @literalPos = () -->
-      apply = (n, f) -> { r Integer = f(n) }
+      apply = (n Integer, f (Integer) -> (Integer)) -> { r Integer = f(n) }
       result Integer = apply(5, (x Integer) ->  x * 2)
       return :result
     end @literalPos
 
     @literalNamed = () -->
-      compute = (n: Integer, transform:) -> { r Integer = transform(n) }
+      compute = (n: Integer, transform: (Integer) -> (Integer)) -> { r Integer = transform(n) }
       result Integer = compute(n: 3, transform: (x Integer) ->  x + 7)
       return :result
     end @literalNamed
 
     @fnRef = () -->
-      apply = (n, f) -> { r Integer = f(n) }
+      apply = (n Integer, f (Integer) -> (Integer)) -> { r Integer = f(n) }
       result Integer = apply(5, &double)
       return :result
     end @fnRef
@@ -55,13 +55,13 @@ describe('higher-order functions', () => {
 
     @fnVarRef = () -->
       dbl = (x Integer) ->  x * 2
-      apply = (n, f) -> { r Integer = f(n) }
+      apply = (n Integer, f (Integer) -> (Integer)) -> { r Integer = f(n) }
       result Integer = apply(5, &dbl)
       return :result
     end @fnVarRef
 
     @forwardRef = () -->
-      apply = (n, f) -> { r Integer = f(n) }
+      apply = (n Integer, f (Integer) -> (Integer)) -> { r Integer = f(n) }
       result Integer = apply(5, &triple)
       return :result
     end @forwardRef

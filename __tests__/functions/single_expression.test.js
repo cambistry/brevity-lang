@@ -4,13 +4,13 @@ describe('single-expression functions — runtime', () => {
   const script = String.raw`
     \ single-expression — fn = (params) -> return_vals
     @sum = () -->
-      add = (a, b) -> (a + b) as Integer
+      add = (a Integer, b Integer) -> (a + b) as Integer
       result Integer = add(2, 3)
       return :result
     end @sum
 
     @greet = () -->
-      echo = (name) -> name as Text
+      echo = (name Text) -> name as Text
       result Text = echo("Ada")
       return :result
     end @greet
@@ -19,7 +19,7 @@ describe('single-expression functions — runtime', () => {
     count *Integer = 0
 
     @test! = () -->
-      fn! = (n) ->  count <- count + n .
+      fn! = (n Integer) ->  count <- count + n .
       fn!(5)
       fn!(3)
       return :count

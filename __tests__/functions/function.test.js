@@ -9,35 +9,36 @@ describe("function — all forms", () => {
     \ curly-brace body (parens required)
 
     @curlyOne = () -->
-      fn = (a) -> { a + 1 }
+      fn = (a Integer) -> { a + 1 }
       result Integer = fn(5)
       return :result
     end @curlyOne
 
     @curlyTwo = () -->
-      fn = (a, b) -> { a + b }
+      fn = (a Integer, b Integer) -> { a + b }
       result Integer = fn(3, 4)
       return :result
     end @curlyTwo
 
     @curlyMult = () -->
-      fn = (a, b) -> { a * b }
+      fn = (a Integer, b Integer) -> { a * b }
       result Integer = fn(6, 7)
       return :result
     end @curlyMult
 
-    \ single-expr body, bare param (no parens)
+    \ single-expr body, bare param (no parens), passed where its param's type is
+
+    apply = (n Integer, f (Integer) -> (Integer)) -> f(n)
 
     @bareExpr = () -->
-      fn = a -> a + 1
-      result Integer = fn(10)
+      result Integer = apply(10, a -> a + 1)
       return :result
     end @bareExpr
 
     \ single-expr body, parens form
 
     @parenSingleExpr = () -->
-      fn = (a) -> a + 1
+      fn = (a Integer) -> a + 1
       result Integer = fn(10)
       return :result
     end @parenSingleExpr
@@ -53,7 +54,7 @@ describe("function — all forms", () => {
     \ single-expr body, multiple params
 
     @exprTwo = () -->
-      fn = (a, b) -> a - b
+      fn = (a Integer, b Integer) -> a - b
       result Integer = fn(10, 3)
       return :result
     end @exprTwo
@@ -61,7 +62,7 @@ describe("function — all forms", () => {
     \ return type annotation
 
     @returnAnnotation = () -->
-      fn = (a, b) -> { a / b }
+      fn = (a Float, b Float) -> { a / b }
       result Float = fn(3.0e0, 2.0e0)
       return :result
     end @returnAnnotation
@@ -70,7 +71,7 @@ describe("function — all forms", () => {
 
     @closureRead = () -->
       x Integer = 7
-      fn = a -> a + x
+      fn = (a Integer) -> a + x
       result Integer = fn(3)
       return :result
     end @closureRead
@@ -87,15 +88,15 @@ describe("function — all forms", () => {
     \ called multiple times
 
     @calledTwice = () -->
-      fn = (a) -> { a * a }
+      fn = (a Integer) -> { a * a }
       x Integer = fn(3)
       y Integer = fn(5)
       return :x, :y
     end @calledTwice
 
     @twoFunctions = () -->
-      double = a -> a * 2
-      triple = a -> a * 3
+      double = (a Integer) -> a * 2
+      triple = (a Integer) -> a * 3
       x Integer = double(4)
       y Integer = triple(4)
       return :x, :y
@@ -300,5 +301,36 @@ describe("function — compile errors", () => {
       end @go
     `),
     ).toThrow(/re-bind.*'x'|'x'.*re-bind|cannot re-bind/i);
+  });
+
+  // A function's params are written: its callers never type them.
+  it("a local function's param with no type → compile error", () => {
+    expect(() =>
+      compileSource(`
+      @go = () -->
+        fn = (a) -> a + 1
+        r Integer = fn(1)
+        return :r
+      end @go
+    `),
+    ).toThrow("Param 'a' of 'fn' needs a type: a function's params are written. Write it: 'a T', or 'a Anything'");
+  });
+
+  it("a named function's bare param → compile error", () => {
+    expect(() =>
+      compileSource(`
+      double = a -> a * 2
+      @go = { r Integer = double(1); return :r }
+    `),
+    ).toThrow("Param 'a' of 'double' needs a type");
+  });
+
+  it("a class's constructor param with no type → compile error", () => {
+    expect(() =>
+      compileSource(`
+      C = *(n) -> { @get = () -> 1 }
+      @go = { c = C(1); return 1 }
+    `),
+    ).toThrow("Param 'n' of 'C' needs a type");
   });
 });

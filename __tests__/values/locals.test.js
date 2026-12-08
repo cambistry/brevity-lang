@@ -57,7 +57,7 @@ describe('locals — runtime', () => {
 
       @lambdaReadParam = () -->
         offset Integer = 100
-        fn = (n) ->  offset + n
+        fn = (n Integer) ->  offset + n
         result Integer = fn(5)
         return :result
       end @lambdaReadParam
@@ -71,7 +71,7 @@ describe('locals — runtime', () => {
     \ locals — nested lambda
       @nestedRead = () -->
         x Integer = 7
-        outer = (a) -> {
+        outer = (a Integer) -> {
           inner = { x + a }
           r Integer = inner()
         }
@@ -96,7 +96,7 @@ describe('locals — runtime', () => {
       @argInLambda = (
         offset: Integer
       ) -->
-        fn = (x) ->  offset + x
+        fn = (x Integer) ->  offset + x
         result Integer = fn(10)
         return :result
       end @argInLambda
@@ -113,7 +113,7 @@ describe('locals — runtime', () => {
         seed: Integer
       ) -->
         fn = {
-          inner = (x) ->  seed + x
+          inner = (x Integer) ->  seed + x
           r Integer = inner(1)
         }
         result Integer = fn()

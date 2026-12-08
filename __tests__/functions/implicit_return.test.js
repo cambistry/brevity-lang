@@ -12,13 +12,13 @@ import { expectBehavior } from '../helpers.js';
 
 const lambdas = `
     @intExpr = () -->
-      fn = (a) -> { a + 1 }
+      fn = (a Integer) -> { a + 1 }
       result Integer = fn(5)
       return :result
     end @intExpr
 
     @intExprTyped = () -->
-      fn = (a) -> { a + 1 }
+      fn = (a Integer) -> { a + 1 }
       result Integer = fn(5)
       return :result
     end @intExprTyped
@@ -36,79 +36,79 @@ const lambdas = `
     end @boolLit
 
     @varRef = () -->
-      fn = (a) -> { x Integer = a * 2; x }
+      fn = (a Integer) -> { x Integer = a * 2; x }
       result Integer = fn(4)
       return :result
     end @varRef
 
     @assignReturn = () -->
-      fn = (a) -> { r Integer = a + 1 }
+      fn = (a Integer) -> { r Integer = a + 1 }
       result Integer = fn(5)
       return :result
     end @assignReturn
 
     @sigil = () -->
-      fn = (a) -> { x Integer = a + 1; :x }
+      fn = (a Integer) -> { x Integer = a + 1; :x }
       x: n = fn(5)
       return x: n
     end @sigil
 
     @posVars = () -->
-      fn = (a, b) -> { a, b }
+      fn = (a Integer, b Integer) -> { a, b }
       x, y = fn(3, 4)
       return :x, :y
     end @posVars
 
     @posParens = () -->
-      fn = (a, b) -> { (a, b) }
+      fn = (a Integer, b Integer) -> { (a, b) }
       x, y = fn(3, 4)
       return :x, :y
     end @posParens
 
     @namedVars = () -->
-      fn = (a, b) -> { x: a, y: b }
+      fn = (a Integer, b Integer) -> { x: a, y: b }
       :x, :y = fn(10, 20)
       return :x, :y
     end @namedVars
 
     @namedParens = () -->
-      fn = (a, b) -> { (x: a, y: b) }
+      fn = (a Integer, b Integer) -> { (x: a, y: b) }
       :x, :y = fn(10, 20)
       return :x, :y
     end @namedParens
 
     @mixed = () -->
-      fn = (a, b, c) -> { a, b, extra: c }
+      fn = (a Integer, b Integer, c Integer) -> { a, b, extra: c }
       x, y, :extra = fn(1, 2, 3)
       return :x, :y, :extra
     end @mixed
 
     @mixedParens = () -->
-      fn = (a, b, c) -> { (a, b, extra: c) }
+      fn = (a Integer, b Integer, c Integer) -> { (a, b, extra: c) }
       x, y, :extra = fn(1, 2, 3)
       return :x, :y, :extra
     end @mixedParens
 
     @mixedLiterals = () -->
-      fn = (c, e) -> { 1 as Integer, "text" as Text, c, d: e }
+      fn = (c Integer, e Integer) -> { 1 as Integer, "text" as Text, c, d: e }
       a, b, x, :d = fn(99, 77)
       return :a, :b, :x, :d
     end @mixedLiterals
 
     @mixedLiteralsParens = () -->
-      fn = (c, e) -> { (1 as Integer, "text" as Text, c, d: e) }
+      fn = (c Integer, e Integer) -> { (1 as Integer, "text" as Text, c, d: e) }
       a, b, x, :d = fn(99, 77)
       return :a, :b, :x, :d
     end @mixedLiteralsParens
 
     @structSigils = () -->
-      fn = (a, b) -> { x Integer = a + 1; y Integer = b + 2; :x, :y }
+      fn = (a Integer, b Integer) -> { x Integer = a + 1; y Integer = b + 2; :x, :y }
       x: m, y: n = fn(3, 4)
       return x: m, y: n
     end @structSigils
 
     @structSigilsParens = () -->
-      fn = (a, b) -> { x Integer = a + 1; y Integer = b + 2; (:x, :y) }
+      fn = (a Integer, b Integer) -> { x Integer = a + 1; y Integer = b + 2; (:x, :y) }
       x: m, y: n = fn(3, 4)
       return x: m, y: n
     end @structSigilsParens
