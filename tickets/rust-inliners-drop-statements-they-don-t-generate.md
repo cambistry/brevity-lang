@@ -1,5 +1,6 @@
 ---
 created: 2026-12-07
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-inliners-drop-statements-they-don-t-generate
 ---
 # Rust: inliners drop statements they don't generate
 
