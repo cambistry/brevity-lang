@@ -8,15 +8,14 @@ Might need a forwarding mechanism.
 
 ## Decision
 
-(the user, 2026-12-07) A meaningful title matters, and drift sometimes needs fixing. This ticket
-is a quick manual retitle; an automatic process may come later.
+(the user, 2026-12-07) A rename of the ticket's file, its slug, not its title: a quick manual
+mechanism inside the board. An automatic process may come later.
 
 Defaults taken:
-- `node kanban/claim.mjs retitle <slug> "<New title>"`: rewrites the `# Title`, renames
-  `tickets/<slug>.md` to the new title's slug (the board's `slugify`), and rewrites the slug in its
-  list line, `blocked`, `claims/` and other tickets' text. One `kanban` commit
-  (`retitle: <old> -> <new>`), pulled first and pushed.
-- Refused, saying the slug stays, when the ticket has a `t/<slug>` branch (here or on origin) or a
-  `kanban/landed` line: its slug has left `kanban`. Changing only the heading (`e` on the board)
-  is still open to it. No forwarding stubs.
-- Refused when the new slug is already a ticket.
+- `s` on the board offers the slug the ticket's title gives, edited on the status line; enter
+  renames the file and writes the new slug for the old in its lists (as moves, so a sync that
+  rebases makes them again), its claim, its blocked flag and every ticket naming it as a word of
+  its own.
+- Refused, the slug kept, once it has gone beyond `kanban`: a `t/<slug>` branch here or on
+  origin, or a line of `main`'s `kanban/landed`. No forwarding. A slug another ticket has is
+  refused too.
