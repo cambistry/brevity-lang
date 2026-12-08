@@ -1,6 +1,6 @@
 ---
 created: 2026-12-06
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/be-able-to-retitle-a-ticket-file
+commit: https://github.com/cambistry/brevity-lang/commit/a5a996b922f21dac142d0635b4cc1051734358b1
 ---
 # Be able to retitle a ticket file
 
