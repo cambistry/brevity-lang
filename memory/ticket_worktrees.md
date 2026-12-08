@@ -37,6 +37,19 @@ A ticket the user rejects from Review goes to reJected (the `rejected` list), an
 - When the user answers, write the answer into the ticket in `.kanban`, in place of `## Blocked`, as a decision. When the tickets it waited on have landed, drop the section and `git rebase main`.
 - Finish the active ticket first (one ticket at a time). Then resume the unblocked one, before any new Queued ticket: `node kanban/claim.mjs unblock <slug>`.
 
+## Self-review
+Before readying, review the ticket's own diff (`git diff main...`) as I review anyone's, not from memory of the work. Readying waits until that review would say a plain "accept". "Accept with follow-up" means do the follow-up first, or file it and name it on the ticket.
+
+**Why:** reviews kept coming back "accept, but fill this gap" (2026-12-08). Each gap was one the author could have caught.
+1. **Each case the ticket names has a test.** Where codegen reads the change, the test is a runtime test on every target, not only a compile test.
+2. **The general path.** Probe the same shape in its other places: handler and file level, a guard and a tail, positional and named args, the deferred path. Fix what's broken, or file it.
+3. **No duplicate logic.** Before writing a helper, grep for one that exists, and reuse or extend it.
+4. **No gap left only in prose.** Whatever the Done section admits is either fixed or a filed ticket it names.
+5. **Clean-up:**
+   - remove stale ticket sections;
+   - fix lint-level issues: imports, dead code;
+   - pick the test command for what changed: the board's tests too when `kanban/` changed.
+
 ## Review
 1. If the ticket's file has uncommitted edits in `.kanban` (a Blocked section, a decision), commit and push them on `kanban` first.
 2. Check the work is on the branch: everything committed in the worktree, and `git status --short` in the main checkout shows none of it. A shell `cd` that carried back to the main checkout once left a ticket's edits there.
