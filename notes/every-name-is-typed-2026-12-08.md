@@ -29,8 +29,11 @@ Every name has a static type, from one of:
    each name takes its slot's type (the user, 2026-12-08).
 3. ~~**Its callers'**, for a private function's param.~~ Superseded by the decision below: a
    function's params are written.
-4. **Where its function is passed**, for a lambda's param: one caller. `over` already does it
-   (`src/type_infer.js`); `List.filter`, `List.map` and any param of function type alike.
+4. **Where its function is passed**, for a lambda's param: one caller. `over`, `reduce` (the
+   element for the seed when there's none), `List.sort`, `List.filter`, `List.map`; a param of
+   a function type, by its args; a `sub` handler, by what its function replies (the actor's
+   own, a dependency's document, an instance's class). Where none gives one, the param is
+   refused (`typeLambdaParams`, src/validate.js).
 5. **`Anything`, written.** The only way a name holds any value.
 
 Where none gives a type, it's a compile error at that name. "Unknown" is never a state a pass

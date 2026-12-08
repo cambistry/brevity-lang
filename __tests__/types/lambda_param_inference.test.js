@@ -243,3 +243,57 @@ describe('lambda param inference — C3 service method callback param', () => {
     `, { remotes: remotesM })).not.toThrow();
   });
 });
+
+// A lambda written where it's passed takes its params' types from there: the receiving
+// function defines the interface (notes/every-name-is-typed-2026-12-08.md). Where nothing
+// gives one, the param is refused.
+describe('lambda param inference — where it is passed', () => {
+  it('a `sub` handler takes what its function replies', () => {
+    expect(() => compileSource(`
+      body *Integer = 0
+      seen *Text = ""
+      #priv = { body + 1 }
+      @go. = { sub #priv, (v) -> { seen <- v } }
+    `)).toThrow("Cannot set 'seen *Text' to a value that is Integer");
+  });
+
+  it('a lambda passed to a param of a function type takes its args', () => {
+    expect(() => compileSource(`
+      apply = (n Integer, f (Integer) -> (Integer)) -> f(n)
+      @go = {
+        r Integer = apply(1, (x) -> {
+          t Text = x
+          1
+        })
+        return r
+      }
+    `)).toThrow("Cannot bind 't Text' to 'x', which is Integer");
+  });
+
+  it('`reduce` with no seed takes the element for both', () => {
+    expect(() => compileSource(`
+      @go = {
+        xs List[Integer] = [1, 2]
+        w Integer = reduce xs (acc, x) -> acc + x
+        return w
+      }
+    `)).not.toThrow();
+  });
+
+  it('a lambda nothing passes a type is refused', () => {
+    expect(() => compileSource(`
+      @go = { fs List = [(a) -> a]; return 1 }
+    `)).toThrow("Param 'a' of a lambda in '@go' needs a type: where it's passed gives none. Write it: 'a T', or 'a Anything'");
+  });
+
+  it('a `sub` handler of a function of several reply shapes is refused', () => {
+    expect(() => compileSource(`
+      seen *Integer = 0
+      #two = (c Boolean) -> {
+        if c { return 1, 2 }
+        return 3
+      }
+      @go. = { sub #two(c: true), (v) -> { seen <- 1 } }
+    `)).toThrow("Param 'v' of 'sub #two' in '@go.' needs a type");
+  });
+});

@@ -2050,7 +2050,7 @@ describe('effect enforcement', () => {
       expect(() => compileSource(`
         a *Integer = 0
         run! = (f (g: () -> ()) => ()) -> { a <- 1 }
-        @go! = { run!((g) -> { a <- 1 }) }
+        @go! = { run!((g:) -> { a <- 1 }) }
       `)).not.toThrow();
     });
   });
@@ -2347,7 +2347,7 @@ describe('an anonymous function in a `=>` slot — validation', () => {
       a *Integer = 0
       run! = (f () => self) -> { a <- 0 }
       @go! = {
-        run!((i) -> a <- 1)
+        run!(() -> a <- 1)
       }
     `)).not.toThrow();
   });

@@ -1900,6 +1900,8 @@ function validateProgram(ast, options = {}) {
   typeRemoteDestructures(ast, remotesParsed);
   // Again, for the calls the passes since have typed (\`if (c) "" else f(n)\` as a reply).
   inferCallBinds(ast, callBindArgs);
+  // Once every call is typed: a lambda's params, from where it's passed.
+  typeLambdaParams(ast, remotesParsed, actorByName);
   // ── A block reads a cell only below its declaration ──────
   // Before binds are refused untyped: a read above its cell's line leaves its bind untyped.
   checkInitOrder(ast);
@@ -2248,6 +2250,136 @@ function repliedTypes(fn, outer, ctx) {
     if (t !== RECURSES) out.push(t);
   }
   return out;
+}
+
+// A lambda written where it's passed takes its params' types from there: the receiving
+// function defines the interface (notes/every-name-is-typed-2026-12-08.md). \`over\`,
+// \`reduce\` and \`List.sort\` give each element (and the seed, and the index); a \`sub\` gives
+// what its function replies, the actor's own, a dependency's (its document) or an instance's
+// (its class's); a param of a function type gives that type's args. Run once every call is
+// typed; \`typeSlotLambdas\` types those it can while a body is validated. A param of no type
+// written that nothing types is refused.
+function typeLambdaParams(ast, remotesParsed, actorByName) {
+  const classByEnc = new Map([...actorByName.keys()].map(n => [classEnc(n), actorByName.get(n)]));
+  const slotsOf = (list) => (Array.isArray(list) ? list.flatMap(e => (isNamedEntries(e)
+    ? Object.entries(e).map(([name, typeEnc]) => ({ name, typeEnc }))
+    : [{ name: null, typeEnc: e }])) : []);
+  const slotFor = (slots, p, i) => (p.positional === false
+    ? slots.find(sl => sl.name === (p.key ?? p.name))?.typeEnc
+    : slots.filter(sl => sl.name === null)[i]?.typeEnc);
+  const give = (params, types) => (params || []).forEach((p, i) => {
+    const t = types(p, i);
+    if (p && !p.rest && p.typeEnc === undefined && p.type == null && t !== undefined && t !== null) p.typeEnc = t;
+  });
+  const oneShape = (shapes) => (shapes.alternatives.length === 1 && !shapes.orSelf && !shapes.opaque ? shapes.alternatives[0] : null);
+  const shapeOfFns = (fns) => (fns.length ? oneShape(mergeShapes(fns.map(fn => returnShapes(withTailReply(bodied(fn)), fnOuterTypes(fn))))) : null);
+  for (const actor of ast.actors || []) {
+    const cells = new Map();
+    for (const d of actor.stateVarDecls || []) if (typeof d?.name === 'string' && d.typeNameEnc !== undefined) cells.set(d.name, d.typeNameEnc);
+    for (const p of actor.initParams || []) if (p?.name && p.typeEnc !== undefined) cells.set(p.name, p.typeEnc);
+    const own = (name) => (actor.functions || []).filter(f => f.name === name && !f.emptyOverload);
+    // What a \`sub\`'s target replies, slot by slot.
+    const subSlots = (n, env) => {
+      const t = n.target?.type === 'Identifier' || n.target?.type === 'RefRead' ? env.get(n.target.name) : undefined;
+      if (t !== undefined && !isFn(t)) return [{ name: null, typeEnc: t }];
+      if (isFn(t)) { const re = fnSignature(t)?.re; return Array.isArray(re) && !isUnion(re) ? slotsOf(re) : null; }
+      if (n.target?.type === 'Identifier' || n.target?.type === 'RefRead') return shapeOfFns(own(n.target.name));
+      if (n.target?.type !== 'DotAccessExpr') return null;
+      const call = { type: 'DotCallExpr', object: n.target.object, method: n.target.property, args: n.args || [] };
+      const sigs = receiverDoc(call, remotesParsed)?.[call.method];
+      if (Array.isArray(sigs)) return sigs.length === 1 ? oneShape(docReturnShapes(sigs[0])) : null;
+      const recv = n.target.object?.type === 'Identifier' || n.target.object?.type === 'RefRead' ? env.get(n.target.object.name) : undefined;
+      const cls = classByEnc.get(recv);
+      const method = call.method.startsWith('@') ? call.method : '@' + call.method;
+      return cls ? shapeOfFns((cls.functions || []).filter(f => f.name === method && !f.emptyOverload)) : null;
+    };
+    // A callee's params, by its name: the actor's own function, or a name of a function type.
+    const paramsOf = (name, env) => {
+      const fns = own(name);
+      if (fns.length === 1) return fns[0].params || [];
+      const t = env.get(name);
+      return isFn(t) ? slotsOf(fnSignature(t)?.args).map(sl => ({ positional: sl.name === null, key: sl.name ?? undefined, name: sl.name, typeEnc: sl.typeEnc })) : null;
+    };
+    // A value's type; a call of the actor's own function no pass typed, its one reply's.
+    const typeOf = (e, env) => {
+      const t = inferType(e, env);
+      if (t !== undefined || e?.type !== 'FunctionCallExpr' || (e.callee?.type !== 'Identifier' && e.callee?.type !== 'RefRead')) return t;
+      const slots = shapeOfFns(own(e.callee.name));
+      return slots?.length === 1 && slots[0].name === null ? slots[0].typeEnc : undefined;
+    };
+    const elementOf = (e, env) => { const t = typeOf(e, env); return isList(t) ? listElement(t) : undefined; };
+    const walk = (n, env) => {
+      if (!n || typeof n !== 'object') return;
+      if (Array.isArray(n)) {
+        const scope = new Map(env);
+        for (const s of n) {
+          walk(s, scope);
+          if ((s?.type === 'TypedAssign' || s?.type === 'RefDecl') && typeof s.name === 'string' && s.typeNameEnc !== undefined) scope.set(s.name, s.typeNameEnc);
+          // A bind with no type written, by its value's (a body no pass typed: a \`sub\`'s at the top).
+          if (s?.type === 'Assign' && typeof s.name === 'string' && !scope.has(s.name)) { const t = inferType(s.value, scope); if (t !== undefined) scope.set(s.name, t); }
+          if (s?.type === 'DestructureAssign') for (const it of s.pattern || []) if (typeof it?.name === 'string' && it.typeEnc !== undefined) scope.set(it.name, it.typeEnc);
+        }
+        return;
+      }
+      const lambda = (fn, types) => { if (fn?.type === 'Function') give(fn.params, (p, i) => types[i]); };
+      if (n.type === 'OverExpr') lambda(n.fn, [elementOf(n.collection, env), 'Integer']);
+      if (n.type === 'SortByExpr') { const e = elementOf(n.list, env); lambda(n.fn, [e, e]); }
+      // With no seed, the first element is.
+      if (n.type === 'ReduceExpr') lambda(n.fn, [n.initial ? typeOf(n.initial, env) : elementOf(n.collection, env), elementOf(n.collection, env), 'Integer']);
+      if (n.type === 'SubscribeCall') { const slots = subSlots(n, env); if (slots) give(n.params, (p, i) => slotFor(slots, p, i)); }
+      if (n.type === 'FunctionCallExpr' && (n.callee?.type === 'Identifier' || n.callee?.type === 'RefRead')) {
+        const params = paramsOf(n.callee.name, env);
+        let pos = 0;
+        for (const a of n.args || []) {
+          const named = a && typeof a === 'object' && 'positional' in a && a.positional === false;
+          const fn = a?.type === 'Function' ? a : a?.expr?.type === 'Function' ? a.expr : null;
+          const param = named ? params?.find(q => (q.key ?? q.name) === a.name) : params?.filter(q => q.positional !== false)[pos];
+          if (!named) pos++;
+          if (fn && isFn(param?.typeEnc)) { const slots = slotsOf(fnSignature(param.typeEnc)?.args); give(fn.params, (p, i) => slotFor(slots, p, i)); }
+        }
+      }
+      // A lambda's own body: its params in scope.
+      if (n.type === 'Function' || n.type === 'SubscribeCall') {
+        const inner = new Map(env);
+        for (const p of n.params || []) if (p?.name && p.typeEnc !== undefined) inner.set(p.name, p.typeEnc);
+        for (const [k, v] of Object.entries(n)) if (k !== 'loc' && k !== 'params' && v && typeof v === 'object') walk(v, inner);
+        return;
+      }
+      for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') walk(v, env);
+    };
+    for (const fn of actor.functions || []) {
+      const env = new Map(cells);
+      for (const p of fn.params || []) if (p?.name && p.typeEnc !== undefined) env.set(p.name, p.typeEnc);
+      walk(fn.body, env);
+    }
+    walk(actor.initBody, cells);
+    walk(actor.constructorBody, cells);
+  }
+  // What nothing typed is refused. A lambda bound to a name is a local function, whose params
+  // are written (src/validate.js refuseUntypedParams).
+  const untyped = (p) => !!p && !p.rest && p.defaultValue === undefined && p.type == null && p.typeEnc === undefined && p.typeTree === undefined;
+  const refuse = (p, what) => {
+    throw new Error(`Param '${p.name}' of ${what}${where ? ` in '${where}'` : ''} needs a type: where it's passed gives none. Write it: '${p.name} T', or '${p.name} Anything'`);
+  };
+  let where = null;
+  const check = (n, bound) => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) { n.forEach(x => check(x)); return; }
+    if (n.type === 'Function' && !bound) for (const p of n.params || []) if (untyped(p)) refuse(p, 'a lambda');
+    if (n.type === 'SubscribeCall') {
+      const t = n.target;
+      const label = t?.type === 'DotAccessExpr' ? `${t.object?.name}.${t.property}` : t?.name;
+      for (const p of n.params || []) if (untyped(p)) refuse(p, `'sub ${label}'`);
+    }
+    const binds = (n.type === 'Assign' || n.type === 'TypedAssign') && n.value?.type === 'Function';
+    for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') check(v, binds && k === 'value');
+  };
+  for (const actor of ast.actors || []) {
+    for (const fn of actor.functions || []) { where = fn.name; check(fn.body); }
+    where = null;
+    check(actor.initBody);
+    check(actor.constructorBody);
+  }
 }
 
 // \`onUntyped(s, t, scope, actor)\`, for each fresh bind it leaves untyped, with the type found
@@ -3581,6 +3713,7 @@ function validateActor(actor, actorInfo, dependencyNames, remotesParsed, factory
   checkVoidFunctionUsage(actor, constructorNames);
   checkXmlConstructorCalls(actor, constructorNames, actorByName);
   checkAsClauses(actor);
+  run.actor = actor;
 
   // ── Per-actor augmented dep sets ────────────────────────────────────────
   const { localDepNames, localRemotes, localFactoryDecls } = actorDeps(actor, dependencyNames, remotesParsed, factoryDecls);
@@ -5453,6 +5586,31 @@ function typeSlotLambdas(body, typeEnv, actorByName) {
     });
   };
   const lambdaBody = (fn) => fn.body ?? (fn.expr ? [{ type: 'ImplicitReturn', expr: fn.expr }] : []);
+  // An entry list's slots (a signature's args or reply): \`{ name, typeEnc }\`, null for a name
+  // of a positional one. None written, none.
+  const entrySlots = (list) => (Array.isArray(list) ? list.flatMap(e => (isNamedEntries(e)
+    ? Object.entries(e).map(([name, typeEnc]) => ({ name, typeEnc }))
+    : [{ name: null, typeEnc: e }])) : []);
+  // The slot a param takes: a positional one by place, a named one by its key.
+  const slotFor = (slots, p, i) => (p.positional === false
+    ? slots.find(sl => sl.name === (p.key ?? p.name))?.typeEnc
+    : slots.filter(sl => sl.name === null)[i]?.typeEnc);
+  // A function's, by its name: the actor's own, or a name holding a function type.
+  const ownFns = (name) => (run.actor?.functions || []).filter(f => f.name === name);
+  const paramsOf = (name) => {
+    const own = ownFns(name);
+    if (own.length === 1) return own[0].params || [];
+    const t = typeEnv.get(name);
+    return isFn(t) ? entrySlots(fnSignature(t)?.args)?.map(sl => ({ name: sl.name, key: sl.name, typeEnc: sl.typeEnc })) : null;
+  };
+  // What a function replies, where it's one shape: its slots.
+  const replySlots = (name, t) => {
+    if (isFn(t)) { const re = fnSignature(t)?.re; return Array.isArray(re) && !isUnion(re) ? entrySlots(re) : null; }
+    const own = ownFns(name);
+    if (own.length !== 1) return null;
+    const { alternatives, orSelf, opaque } = returnShapes(withTailReply(own[0]), fnOuterTypes(own[0]));
+    return alternatives.length === 1 && !orSelf && !opaque ? alternatives[0] : null;
+  };
   // A clause list piped into is lifted to a function of its actor, `__clausesN`
   // (src/parser.js settleClauseCalls); its own params come first.
   const clauseFns = new Map();
@@ -5475,10 +5633,28 @@ function typeSlotLambdas(body, typeEnv, actorByName) {
     if (n.type === 'SubscribeCall' && Array.isArray(n.body) && (n.target?.type === 'RefRead' || n.target?.type === 'Identifier')) {
       const t = typeEnv.get(n.target.name);
       if (t !== undefined && !isFn(t)) apply(n.params || [], [t], `'sub ${n.target.name}'`);
+      // A function's: what it replies, slot by slot.
+      else {
+        const slots = replySlots(n.target.name, t);
+        if (slots) apply(n.params || [], (n.params || []).map((p, i) => slotFor(slots, p, i)), `'sub ${n.target.name}'`);
+      }
       // A handler's value isn't used: its tail is a statement.
       const last = n.body[n.body.length - 1];
       const handler = last?.type === 'ImplicitReturn' ? [...n.body.slice(0, -1), { type: 'ExprStatement', expr: last.expr }] : n.body;
       found.push({ params: n.params || [], body: handler });
+    }
+    // A lambda passed to a param of a function type takes that type's args.
+    if (n.type === 'FunctionCallExpr' && (n.callee?.type === 'Identifier' || n.callee?.type === 'RefRead')) {
+      const params = paramsOf(n.callee.name);
+      (n.args || []).forEach((a, i) => {
+        const fn = a?.type === 'Function' ? a : a?.expr?.type === 'Function' ? a.expr : null;
+        const named = a && typeof a === 'object' && 'positional' in a && a.positional === false;
+        const t = params?.[i] && !named ? params[i].typeEnc : named ? params?.find(q => (q.key ?? q.name) === a.name)?.typeEnc : undefined;
+        if (!fn || !isFn(t)) return;
+        const slots = entrySlots(fnSignature(t)?.args);
+        apply(fn.params || [], (fn.params || []).map((p, j) => slotFor(slots, p, j)), `'${n.callee.name}()'`);
+        found.push({ params: fn.params || [], body: lambdaBody(fn) });
+      });
     }
     if (n.type === 'FunctionCallExpr' && n.callee?.type === 'Identifier' && clauseFns.has(n.callee.name)) {
       apply(clauseFns.get(n.callee.name).params || [], n.args.map(a => (a?.type === 'NamedArgsBag' ? undefined : typeOf(a))), 'the clause list');
