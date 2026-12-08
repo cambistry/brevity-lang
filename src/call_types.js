@@ -174,15 +174,25 @@ export function markCallResultTypes(ast) {
       const cls = (o?.type === 'Identifier' || o?.type === 'RefRead') ? env.get(o.name) ?? (o.outerTypeEnc ? byName.get(o.outerTypeEnc) : null) : classOfValue(o);
       if (!cls) return;
       const t = typeOf(cls, '@' + n.method) ?? typeOf(cls, n.method);
-      if (t !== undefined && t !== n.resultTypeEnc) { n.resultTypeEnc = t; typed++; }
+      if (t !== undefined && t !== n.resultTypeEnc) { n.resultTypeEnc = t; typed++; changing = n; }
     };
     visit(fn?.body ?? actor.constructorBody);
   };
   markSendOperands(ast);
   // A send typed can type the function it's in, and so a send to that function in an actor
   // already gone over (\`l.name()\`, \`L\`'s \`@name\` replying \`peer.label()\`): again until none is.
+  // Each round that types a send types at least one function more by it, so a chain is no
+  // longer than the functions there are: past that, a type is flipping, and it's the compiler's
+  // fault, said naming the send.
   let typed;
+  let changing = null;
+  const bound = ast.actors.reduce((k, a) => k + (a.functions || []).length + 1, 1);
+  let rounds = 0;
   do {
+    if (++rounds > bound) {
+      const at = changing?.loc?.line !== undefined ? ` (line ${changing.loc.line})` : '';
+      throw new Error(`internal: call types didn't settle after ${bound} rounds; '${changing?.object?.name ?? '…'}.${changing?.method}()'${at} still changes`);
+    }
     typed = 0;
     resultOf.clear();
     for (const actor of ast.actors) {
