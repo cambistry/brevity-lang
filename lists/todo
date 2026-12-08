@@ -2,7 +2,6 @@ tests-for-packed-reply-marks
 the-call-typing-loop-is-bounded
 only-a-body-s-last-statement-is-its-value
 unused-value-tests-cover-a-write-in-parens
-inference-types-actor-and-anything-replies
 consider-a-list-spreading-into-parens
 a-merge-of-known-shapes-compiles-to-slots
 model-client-hub-sync-in-a-test-suite

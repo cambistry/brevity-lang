@@ -73,3 +73,18 @@ different arity; the mutation test); args of names my measure couldn't type in 1
 4. A local function's params from its callers; disagreeing callers refused.
 5. A handler's untyped param is a compile error (the parser's `Anything` goes).
 6. "No type" is an error everywhere, and the fallbacks above go.
+
+## Decision (2026-12-08, the user)
+
+- **A function defines its callers' interface,** not the reverse: a function's params are
+  written, never typed by its callers. An untyped one is a compile error, a handler's and a local
+  function's alike. The note's source (3), "its callers'", and its questions on disagreeing
+  callers and recursion are superseded.
+- **`Anything` is a type,** the union of every type, written, and stays: it's not "no type". A
+  `ty` reports a value's real type, never `Anything`.
+- **The sequence**, filed in Queued in this order:
+  1. `inference-types-actor-and-anything-replies`
+  2. `a-function-s-params-are-written` (the report's 4 and 5 as one)
+  3. `a-lambda-s-param-takes-its-type-from-where-it-s-passed`
+  4. `a-destructure-s-names-take-their-reply-slots-types`
+  5. `no-type-is-a-compile-error-everywhere`
