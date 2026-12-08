@@ -1,5 +1,6 @@
 ---
 created: 2026-12-07
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-bare-reply-of-a-list-of-records-goes-out-unwired
 ---
 # A bare reply of a List of records goes out unwired (rust; js from an instance)
 
