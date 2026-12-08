@@ -1,6 +1,6 @@
 ---
 created: 2026-12-07
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/fix-reactive-reads-through-instances-lose-subscriptions
+commit: https://github.com/cambistry/brevity-lang/commit/44a16f38d6346994f6856bc73e305cc1daeb2d18
 ---
 # Fix: reactive reads through several instances in one file lose subscriptions
 
