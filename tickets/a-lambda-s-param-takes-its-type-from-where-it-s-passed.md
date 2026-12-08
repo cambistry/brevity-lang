@@ -32,3 +32,5 @@ Where nothing types such a param, it's a compile error at the param.
 - A slot of `Anything` (an element of a bare `List`) types its param `Anything`.
 - Test changes: `bang.test.js`, a lambda param the slot doesn't give (`(i)` to `() => self`)
   dropped, and `(g)` for a slot named `g:` written `(g:)`.
+- Follow-up: `types-found-after-the-body-checks-are-checked` (To Do): the late param types are
+  not seen by the body checks.

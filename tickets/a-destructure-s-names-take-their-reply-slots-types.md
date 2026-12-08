@@ -31,3 +31,5 @@ inferred first. A name no slot types is a compile error at the name.
 - Built from `main`, beside `a-function-s-params-are-written` (Review): `return.test.js` and
   `implicit_return.test.js` type their lambdas' params as that ticket does.
 - Found: `erlang-and-rust-a-destructure-of-an-instance-s-mixed-reply-miscounts` (Exterminate).
+- Follow-up: `types-found-after-the-body-checks-are-checked` (To Do): the late item types are
+  not seen by the body checks.
