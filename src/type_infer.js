@@ -39,6 +39,13 @@ export const bodyValue = (body) => {
   return body[i]?.type === 'ImplicitReturn' ? body[i] : null;
 };
 
+// The instance a bind's value holds, by its type: a construction's (\`f = File(p)\`), or what a
+// call or an \`if\` gives (\`c = mk()\`, marked in src/validate.js). Undefined for any other.
+export const instanceValueType = (v, isInstance, env = null) => {
+  const t = v ? inferType(v, env ?? new Map()) : undefined;
+  return isInstance(t) ? t : undefined;
+};
+
 // A read of a list's element may find none: `T?` for a `List[T]`, and for a `List[T?]`.
 const nullableElement = (list) => {
   const e = listElement(list);
@@ -119,6 +126,9 @@ function bodyValueType(body, env) {
 
 export function inferType(expr, env) {
   if (!expr) return undefined;
+  // A value's type no rule below gives, marked once inference is done (src/validate.js
+  // refuseUntypedBinds): an actor's, a function's, a tuple's.
+  if (expr.valueTypeEnc !== undefined) return expr.valueTypeEnc;
   switch (expr.type) {
     // A function as a value: its function type (src/validate.js lowerFnRefReplies).
     case 'FnAddress': return expr.typeEnc;

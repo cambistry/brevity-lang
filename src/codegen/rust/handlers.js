@@ -353,6 +353,12 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
         if (expr.args) expr.args.forEach(a => precomputeExprCalls(a.expr || a, expectedType));
       };
 
+      // A hoisted call's reply is its one value, named for its field (a short or long reply fails).
+      const hoisted = (f, e) => {
+        const saved = G.bindName;
+        G.bindName = f.positional ? null : (f.key ?? f.sigil ?? f.name ?? null);
+        try { return genRustExpr(e, typeEnv); } finally { G.bindName = saved; }
+      };
       for (const f of reply.fields) {
         // Walk the full expression tree for each field (named fields use f.value, positional use f.expr)
         const fieldExpr = f.expr || f.value;
@@ -361,7 +367,7 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
           const calleeTy = typeEnv.get(fieldExpr.callee.name);
           if (isFnType(calleeTy) && !fieldExpr._precomputed) {
             const tmpVar = `_fncall_${precomputeIdx++}`;
-            const callExpr = genRustExpr(fieldExpr, typeEnv);
+            const callExpr = hoisted(f, fieldExpr);
             lines.push(`                let ${tmpVar} = ${callExpr};`);
             markPrecomputed(f, tmpVar);
           }

@@ -26,6 +26,7 @@ import {
   erlTypeTag,
 } from './types.js';
 import { inferType } from '../../type_infer.js';
+import { isInstance } from '../../type_enc.js';
 import { parseDecimalLiteral } from '../decimal_utils.js';
 import { ERL_BLOB_METHODS, ERL_TEXT_METHODS, ERL_GRAPHEME_METHODS, ERL_LIST_METHODS, dispatchMethod } from './method_tables.js';
 import { genErlCatchStatement, genWhileStatement, erlFnReplay, erlHoleSubscribe, erlLiveSubscribe } from './statements.js';
@@ -952,7 +953,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
       return genDotCallAwait(ctx, expr, typeEnv, sCtx);
     }
     // Self-spawned PID: dispatch via direct {bv_dispatch,...} Erlang message.
-    if (dotObjName && sCtx?.selfSpawnedRefs?.has(dotObjName)) {
+    if ((dotObjName && sCtx?.selfSpawnedRefs?.has(dotObjName)) || heldInstance(ctx, expr.object, typeEnv)) {
       return genErlSelfSpawnedDispatch(ctx, expr, typeEnv, sCtx);
     }
     // RefRead on a Self-bearing @-cell: the cell holds a spawned PID. Dispatch
@@ -1206,7 +1207,7 @@ function genDotCallAwait(ctx, expr, typeEnv, sCtx) {
   if (isOpreAddressed(expr)) return genErlStaticSend(ctx, expr, typeEnv, sCtx, true, erlArgHelpers(ctx, typeEnv, sCtx));
   const objName = expr.object.type === 'RefRead' ? expr.object.name : (expr.object.type === 'Identifier' ? expr.object.name : null);
   // Self-spawned PID: dispatch via direct {bv_dispatch,...} Erlang message.
-  if (objName && sCtx?.selfSpawnedRefs?.has(objName)) {
+  if ((objName && sCtx?.selfSpawnedRefs?.has(objName)) || heldInstance(ctx, expr.object, typeEnv)) {
     return genErlSelfSpawnedDispatch(ctx, expr, typeEnv, sCtx);
   }
   // Self-bearing @-cell holding a spawned PID.
@@ -1416,10 +1417,21 @@ function genErlRefCellSelfDispatch(ctx, expr, typeEnv, sCtx) {
   return packed(expr, 'instance', `bv_object_pack(bv_child_call_(${pidExpr}, ${method}, ${payload}))`);
 }
 
+// A receiver holding an instance of a class of ours, each one its own process, by its type where
+// the call is: a name of the class's type (bound or typed), a call replying one (\`mk().get()\`).
+// Names a construction binds are \`selfSpawnedRefs\`.
+function heldInstance(ctx, obj, typeEnv) {
+  if (obj?.type !== 'Identifier' && obj?.type !== 'FunctionCallExpr') return false;
+  const t = inferType(obj, typeEnv);
+  return isInstance(t) && !!ctx.actorInfo?.has(classNameOf(t));
+}
+
 // Dot-call dispatch on a self-spawned PID. Sends a {bv_dispatch,...} Erlang
 // message and awaits the matching {bv_reply, Id, Re} reply.
 function genErlSelfSpawnedDispatch(ctx, expr, typeEnv, sCtx) {
-  const pidExpr = genExpr(ctx, expr.object, typeEnv, sCtx);
+  // A call replying the instance: its one value, the pid.
+  const ownCall = expr.object.type === 'FunctionCallExpr' && expr.object.callee?.type === 'Identifier' && ctx.actorFnNames?.has(expr.object.callee.name);
+  const pidExpr = ownCall ? erlOneCall(ctx, expr.object, typeEnv, sCtx) : genExpr(ctx, expr.object, typeEnv, sCtx);
   const method = erlString(memberOp(expr.method));
   const positional = expr.args.filter(a => a.positional);
   const named = expr.args.filter(a => !a.positional);

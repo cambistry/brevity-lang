@@ -51,7 +51,7 @@ describe('a local lambda, bound', () => {
       { input: { id: '4', op: [[4], 'fromList'], ty: [['Integer']], from: 'c' } },
       { output: { id: '4', re: [12], ty: ['Integer'], to: 'c' } },
       { input: { id: '5', op: [[4], 'untyped'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '5', re: [{ v: 4 }], to: 'c' } },
+      { output: { id: '5', re: [{ v: 4 }], ty: [{ v: 'Integer' }], to: 'c' } },
       { input: { id: '6', op: [[4], 'fromField'], ty: [['Integer']], from: 'c' } },
       { output: { id: '6', re: [3], ty: ['Integer'], to: 'c' } },
     );

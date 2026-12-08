@@ -9,7 +9,7 @@ import { addressToken, memberOp, wireLabel, actorAddress } from '../wire_labels.
 import { _opre_join as joinAddress, _opre_quote as quoteToken } from '../opre_tokens.js';
 import { inferType, bindLocalType, withoutNull } from '../../type_infer.js';
 import { publicLabel } from '../../singleton_classes.js';
-import { isFn, fnReply, members, isUnion, isList, listElement } from '../../type_enc.js';
+import { isFn, fnReply, members, isUnion, isList, listElement, isInstance } from '../../type_enc.js';
 import { typeText, classNameOf, envTypeOf, leadsWithList, declaredReturn, orAny, classOfNullable } from '../enc_names.js';
 import { argForParam } from '../../call_args.js';
 import { isLiteralDefault, orderParamsForDefaults } from '../../param_defaults.js';
@@ -1129,10 +1129,12 @@ ${subRegLines.join('\n')}
       }
     }
     // Spawn-needing actor: the var holds a u32 instance id; dispatch
-    // through the per-instance handler.
-    if (dotObjName && eCtx?.selfSpawnedRefs?.has(dotObjName)) {
-      const spawnClass = eCtx.selfSpawnedRefs.get(dotObjName);
-      const idVar = rustSsaResolve(dotObjName);
+    // through the per-instance handler. So does a call replying one (\`mk().get()\`), by its type.
+    const receiverClass = dotObjName ? eCtx?.selfSpawnedRefs?.get(dotObjName) : instanceReceiverClass(expr.object, typeEnv);
+    if (receiverClass) {
+      const spawnClass = receiverClass;
+      // An own call gives its reply's one value: the instance ref.
+      const idVar = dotObjName ? rustSsaResolve(dotObjName) : `(${genRustExpr(expr.object, typeEnv, eCtx)})`;
       const method = JSON.stringify(wireOpOf(expr));
       const named0 = expr.args.filter(a => !a.positional);
       const positional0 = expr.args.filter(a => a.positional);
@@ -1236,6 +1238,8 @@ ${subRegLines.join('\n')}
       return `{ let _held = (${rootCode}).clone(); if _held.is_array() { json!(self.bv_live_join(&_held)) } else ${read} }`;
     }
     if (held && positional.length === 0 && named.length === 0) {
+      // Its reply as it comes, a list: a function's value takes its one value (handlers.js).
+      instancePackedReplies.add(expr);
       const read = `{ let _to = ${to}; self.bv_held_send(_to, json!(${method}), None) }`;
       if (wireOpOf(expr) !== '$get' || !rootCode) return read;
       // A \`&Text\` param holding live text's parts, not an address: read as their join.
@@ -1290,7 +1294,10 @@ ${subRegLines.join('\n')}
       tyExpr = `json!([[${posTy}]])`;
     }
     // Its op and tags first: an arg may itself be a send (a granted address read in it).
-    if (held) return `{ let _to = ${to}; let _op = ${opExpr}; let _ty = ${tyExpr}; self.bv_held_send(_to, _op, Some(_ty)) }`;
+    if (held) {
+      instancePackedReplies.add(expr);
+      return `{ let _to = ${to}; let _op = ${opExpr}; let _ty = ${tyExpr}; self.bv_held_send(_to, _op, Some(_ty)) }`;
+    }
     return `{
         let seq = self.send_seq.get();
         self.send_seq.set(seq + 1);
@@ -2566,6 +2573,14 @@ export const instancePackedReplies = new WeakSet();
 // A handler's tail value (src/codegen/rust/handlers.js): a call there is waited on, its reply
 // the handler's.
 export const tailValues = new WeakSet();
+
+// The class of a pooled instance a call of the actor's own function replies, by the call's type.
+export function instanceReceiverClass(obj, typeEnv) {
+  if (obj?.type !== 'FunctionCallExpr' || obj.callee?.type !== 'Identifier' || !G.ctx.actorFnNames?.has(obj.callee.name)) return null;
+  const t = inferType(obj, typeEnv);
+  const cls = isInstance(t) ? classNameOf(t) : null;
+  return cls && G.ctx.actorInfo?.has(cls) && classNeedsSpawnedInstances(G.ctx.actorInfo.get(cls)?.actor) ? cls : null;
+}
 
 function classCall(lc, ref, method, payload, expr) {
   if (expr.method.endsWith('.') || expr.launched) {

@@ -116,7 +116,7 @@ describe('structure — runtime', () => {
   });
 
   it('Tuple destructuring — positional — a = args[0]', async () => {
-    await expectBehavior(script, { input: { id: '5', op: [[42, 99, 1], 'posIndex'], 'ty': [['Integer', 'Integer', 'Integer']], from: 'c' } }, { output: { id: '5', re: [{ result: 42 }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '5', op: [[42, 99, 1], 'posIndex'], 'ty': [['Integer', 'Integer', 'Integer']], from: 'c' } }, { output: { id: '5', re: [{ result: 42 }], ty: [{ result: 'Integer' }], to: 'c' } });
   });
 
   it('Tuple destructuring — positional — paren form', async () => {
@@ -160,15 +160,15 @@ describe('structure — runtime', () => {
   // ═══════════════════════════════════════════════════════════════════════════════
 
   it('Tuple accessors — args[0] reads first positional', async () => {
-    await expectBehavior(script, { input: { id: '1', op: [[42, 99], 'accessFirst'], 'ty': [['Integer', 'Integer']], from: 'c' } }, { output: { id: '1', re: [{ result: 42 }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: [[42, 99], 'accessFirst'], 'ty': [['Integer', 'Integer']], from: 'c' } }, { output: { id: '1', re: [{ result: 42 }], ty: [{ result: 'Integer' }], to: 'c' } });
   });
 
   it('Tuple accessors — args[1] reads second positional', async () => {
-    await expectBehavior(script, { input: { id: '2', op: [[10, 20], 'accessSecond'], 'ty': [['Integer', 'Integer']], from: 'c' } }, { output: { id: '2', re: [{ result: 20 }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '2', op: [[10, 20], 'accessSecond'], 'ty': [['Integer', 'Integer']], from: 'c' } }, { output: { id: '2', re: [{ result: 20 }], ty: [{ result: 'Integer' }], to: 'c' } });
   });
 
   it('Tuple accessors — args["a"] reads named field', async () => {
-    await expectBehavior(script, { input: { id: '3', op: [[{ a: 'hello' }], 'accessNamed'], 'ty': [[{ a: 'Text' }]], from: 'c' } }, { output: { id: '3', re: [{ result: 'hello' }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '3', op: [[{ a: 'hello' }], 'accessNamed'], 'ty': [[{ a: 'Text' }]], from: 'c' } }, { output: { id: '3', re: [{ result: 'hello' }], ty: [{ result: 'Text' }], to: 'c' } });
   });
 
   // ═══════════════════════════════════════════════════════════════════════════════

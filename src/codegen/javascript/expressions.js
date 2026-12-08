@@ -1341,7 +1341,9 @@ export function genExpr(ctx, expr) {
     {
       // A constructor-block child lives in a field, not a local (state names
       // take precedence, as for any identifier).
-      const resolved = !objName || expr.object.outer ? genExpr(ctx, expr.object)
+      // A call replying the actor (\`mk().get()\`): its reply's one value.
+      const resolved = expr.object.type === 'FunctionCallExpr' ? `BvObject.one(${genExpr(ctx, expr.object)})`
+        : !objName || expr.object.outer ? genExpr(ctx, expr.object)
         : ctx.stateVarNames.has(objName)
         ? `this.#${stateKey(objName)}`
         : (ctx.ssaScope?.get(objName) || jsIdent(objName));

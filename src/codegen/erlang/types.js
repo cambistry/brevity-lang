@@ -6,7 +6,7 @@ import { exitsOuterLabel } from '../label_exits.js';
 
 import { erlStateKey, erlString, erlJson } from './preambles.js';
 import { wireLabel } from '../wire_labels.js';
-import { inferType } from '../../type_infer.js';
+import { inferType, instanceValueType } from '../../type_infer.js';
 import { isInstance, isList, listElement } from '../../type_enc.js';
 import { isDynamicTy, tyMembers, wireTypes } from '../ty_tags.js';
 import { typeTag, typeText, envTypeOf } from '../enc_names.js';
@@ -83,8 +83,8 @@ function buildTypeEnv(params, body, typeDecls = null) {
   }
   for (const s of body) {
     if (s.type === 'TypedAssign') env.set(s.name, s.typeNameEnc);
-    // A local bound to an actor it makes (\`f = File(p)\`) is of that actor's class.
-    if (s.type === 'Assign' && s.value?.type === 'FunctionCallExpr' && isInstance(s.value.resultTypeEnc)) env.set(s.name, s.value.resultTypeEnc);
+    // A local bound to an actor: one it makes (\`f = File(p)\`), or a call or an \`if\` gives.
+    if (s.type === 'Assign' && typeof s.name === 'string' && instanceValueType(s.value, isInstance, env)) env.set(s.name, instanceValueType(s.value, isInstance, env));
     if (s.type === 'DestructureAssign') {
       for (const item of s.pattern) {
         if (!item.discard && item.name && known(item.typeEnc)) env.set(item.name, item.typeEnc);

@@ -2039,7 +2039,7 @@ function typeFileActorBindings(ast) {
 // List, a shape, a union of them. A service's address (\`./svc\`) or a class is an actor's;
 // Anything, a List of anything, a function say nothing to decode by.
 const isDataType = (t) => {
-  if (t === undefined || t === null || t === 'Anything' || t === ANY_LIST || isFn(t) || isInstance(t)) return false;
+  if (t === undefined || t === null || t === 'Anything' || t === 'Actor' || t === '&Text' || t === ANY_LIST || isFn(t) || isInstance(t)) return false;
   if (typeof t === 'string') return BUILTIN_TYPE_NAMES.has(t) || t.includes(':');
   return true;
 };
@@ -2118,8 +2118,10 @@ function literalShape(e, scope) {
 }
 
 // A bind with no type written, once inference is done, holds a value of a type: data's, or an
-// actor's, a function's, \`Anything\`, a tuple's (\`valueTypeOf\`). One whose value has none is
-// refused, naming the bind (notes/untyped-binds-take-their-value-s-type-2026-12-02.md).
+// actor's, a function's, \`Anything\`, a tuple's. The second kind is marked on the value
+// (\`valueTypeEnc\`, found by \`valueTypeOf\`), where \`inferType\` reads it for every pass and
+// target after. Then a bind whose value \`inferType\` gives no type is refused, naming it
+// (notes/untyped-binds-take-their-value-s-type-2026-12-02.md).
 function refuseUntypedBinds(ast, remotesParsed) {
   const classes = new Set((ast.actors || []).map(a => a.name).filter(Boolean));
   for (const a of ast.actors || []) {
@@ -2127,12 +2129,20 @@ function refuseUntypedBinds(ast, remotesParsed) {
     // A constructor clause appended to a name (\`Box << *(…) -> {…}\`) makes it a class's.
     for (const f of a.functions || []) if (f.actorDef && typeof f.name === 'string') classes.add(f.name);
   }
+  // Every call's value first, where it's met (\`mk().get()\`, an arg, a typed bind's value).
+  markCallValues(ast, { classes, remotesParsed });
+  // Its value's type marked where \`inferType\` gives none (an actor's, a function's, …): every
+  // pass and target reads it from there.
   typeUntypedBinds(ast, (s, t, scope, actor) => {
     if (s.value?.type === 'Function') scope.set(LAMBDA + s.name, s.value);
-    if (t !== undefined) return undefined;
-    const v = valueTypeOf(s.value, scope, { actor, classes, remotesParsed });
-    if (v !== undefined) return v;
-    throw new Error(`'${s.name}' needs a type: nothing gives its value one. Write it: '${s.name} T = …'`);
+    if (!s.value) return undefined;
+    const v = t ?? valueTypeOf(s.value, scope, { actor, classes, remotesParsed });
+    if (v === undefined || v === RECURSES) return v;
+    if (t === undefined) markValueType(s.value, v);
+    // Of anything, it's a typed bind, as one written \`r Anything = …\` is: its value goes out
+    // tagged with its own type.
+    if (v === 'Anything') { s.type = 'TypedAssign'; s.typeNameEnc = 'Anything'; }
+    return t === undefined ? v : undefined;
   }, (s, scope, actor) => {
     const items = (s.pattern || []).filter(it => typeof it?.name === 'string' && !it.discard && !it.rest && !it.spread && it.typeEnc === undefined);
     if (!items.length) return;
@@ -2152,6 +2162,10 @@ function refuseUntypedBinds(ast, remotesParsed) {
       if (t === undefined || t === RECURSES) throw new Error(`'${it.name}' needs a type: nothing gives its slot one. Write it: '${it.name} T'`);
       it.typeEnc = t;
     }
+  });
+  typeUntypedBinds(ast, (s, t) => {
+    if (t !== undefined) return undefined;
+    throw new Error(`'${s.name}' needs a type: nothing gives its value one. Write it: '${s.name} T = …'`);
   });
 }
 
@@ -2232,8 +2246,61 @@ function destructureSlots(src, scope, ctx) {
   return list.flatMap(e => (isNamedEntries(e) ? Object.entries(e).map(([name, typeEnc]) => ({ name, typeEnc })) : [{ name: null, typeEnc: e }]));
 }
 
+// A value's type, marked on its node for \`inferType\` (src/type_infer.js): not a field a walk of
+// the tree meets.
+const markValueType = (n, t) => Object.defineProperty(n, 'valueTypeEnc', { value: t, configurable: true, enumerable: false, writable: true });
+
+// A call's value (\`valueTypeEnc\`), where \`inferType\` gives none and it isn't data: a
+// construction's, a call of a function replying an actor, a function, anything. Each call in a function's body, with the names in scope where
+// it's met: the actor's cells, the function's params, its binds above it, its lambdas.
+function markCallValues(ast, { classes, remotesParsed }) {
+  for (const actor of ast.actors || []) {
+    const cells = new Map();
+    for (const d of actor.stateVarDecls || []) if (typeof d?.name === 'string' && d.typeNameEnc !== undefined) cells.set(d.name, d.typeNameEnc);
+    for (const p of actor.initParams || []) if (p?.name && p.typeEnc !== undefined) cells.set(p.name, p.typeEnc);
+    const ctx = { actor, classes, remotesParsed };
+    // A data type a call replies is the call-typing passes' (src/call_types.js), read where each
+    // target reads it: this marks what they don't give, an actor, a function, anything.
+    const mark = (n, scope) => {
+      if (n?.type !== 'FunctionCallExpr' || inferType(n, scope) !== undefined) return;
+      const t = valueTypeOf(n, scope, ctx);
+      if (t !== undefined && t !== RECURSES && !isDataType(t)) markValueType(n, t);
+    };
+    const walk = (n, scope) => {
+      if (!n || typeof n !== 'object') return;
+      if (Array.isArray(n)) {
+        const inner = new Map(scope);
+        for (const st of n) {
+          walk(st, inner);
+          if ((st?.type === 'Assign' || st?.type === 'TypedAssign') && typeof st.name === 'string' && st.value?.type === 'Function') inner.set(LAMBDA + st.name, st.value);
+          if ((st?.type === 'TypedAssign' || st?.type === 'RefDecl') && typeof st.name === 'string' && st.typeNameEnc !== undefined) inner.set(st.name, st.typeNameEnc);
+          else if (st?.type === 'Assign' && typeof st.name === 'string') { const t = inferType(st.value, inner); if (t !== undefined) inner.set(st.name, t); }
+        }
+        return;
+      }
+      if (n.type === 'Function') {
+        const inner = new Map(scope);
+        for (const p of n.params || []) if (p?.name && p.typeEnc !== undefined) inner.set(p.name, p.typeEnc);
+        walk(n.body ?? n.expr, inner);
+        return;
+      }
+      // Its args first: a call's value can rest on theirs.
+      for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') walk(v, scope);
+      mark(n, scope);
+    };
+    for (const fn of actor.functions || []) {
+      const scope = new Map(cells);
+      for (const p of fn.params || []) if (p?.name && p.typeEnc !== undefined) scope.set(p.name, p.typeEnc);
+      walk(fn.body, scope);
+    }
+    walk(actor.initBody, cells);
+    walk(actor.constructorBody, cells);
+  }
+}
+
 // A value's static type, where \`inferType\` finds none for a value that isn't data: an actor's,
-// a function's, \`Anything\`, a tuple's. Undefined only for a value of no type. \`ctx\`: the actor
+// a function's, \`Anything\`, a tuple's. Undefined only for a value of no type. What it finds for
+// a bind's value is marked there (\`refuseUntypedBinds\`). \`ctx\`: the actor
 // the value is in, its class names, the dependencies' documents.
 function valueTypeOf(v, scope, ctx) {
   if (!v) return undefined;
@@ -2285,7 +2352,11 @@ function valueTypeOf(v, scope, ctx) {
   // (\`C(…)\`, \`C__pub(…)\`) an instance of it, a coerced dependency's
   // (\`Coerced = Raw as *(…) -> {…}\`), a constructor clause's or the parent's
   // (\`class::base(…)\`); a call of an actor held in a name (\`k = @N\`, then \`k(7)\`), its \`$new\`.
-  if (v.type === 'FunctionCallExpr' && (v.constructs || classes.has(callee(v)))) return classEnc(callee(v)) ?? 'Actor';
+  // A class made only of constructor clauses has no type of its own: its name.
+  if (v.type === 'FunctionCallExpr' && (v.constructs || classes.has(callee(v)))) {
+    const t = classEnc(callee(v));
+    return isInstance(t) || classes.has(t) ? t : 'Actor';
+  }
   if (v.type === 'FunctionCallExpr' && actorValue(scope.get(callee(v)))) return 'Actor';
   // A dependency's sub-service (\`Svc.s\`).
   if (v.type === 'DotAccessExpr') return receiverDoc({ object: v }, remotesParsed) ? 'Actor' : undefined;

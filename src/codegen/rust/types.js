@@ -1,10 +1,10 @@
 // types.js — Pure helpers and type utilities for Rust codegen
 import { INT_TYPE, intFromValue, intToValue, isIntValue } from './int_repr.js';
 import { DEC_TYPE, decFromValue, decToValue, isDecValue } from './dec_repr.js';
-import { inferType } from '../../type_infer.js';
+import { inferType, instanceValueType } from '../../type_infer.js';
 import { isDynamicTy, tyMembers, wireTypes } from '../ty_tags.js';
 import { wireLabel } from '../wire_labels.js';
-import { isFn, members, isList, listElement } from '../../type_enc.js';
+import { isFn, members, isList, listElement, isInstance } from '../../type_enc.js';
 import { typeTag, typeText, envTypeOf, classNameOf } from '../enc_names.js';
 
 // The Rust generator reads encoded types (src/type_enc.js): a type env maps a name
@@ -915,6 +915,8 @@ function buildTypeEnv(params, body) {
   }
   for (const s of body) {
     if (s.type === 'TypedAssign') env.set(s.name, s.typeNameEnc);
+    // A local bound to an actor: one it makes, or a call or an \`if\` gives (\`c = mk()\`).
+    if (s.type === 'Assign' && typeof s.name === 'string' && instanceValueType(s.value, isInstance, env)) env.set(s.name, instanceValueType(s.value, isInstance, env));
     if (s.type === 'DestructureAssign') {
       // Typed-value source: propagate each field's declared type from the
       // type registry to the destructured local.
@@ -1125,7 +1127,8 @@ function toJsonValue(expr, brevityType) {
     // A local is read, not moved: it may be read again after.
     return /^[A-Za-z_]\w*$/.test(expr) ? `bv_val(${expr}.clone())` : `bv_val(${expr})`;
   }
-  return expr;
+  // A local of any other type (an actor's address, a function's) is read, not moved, too.
+  return /^[A-Za-z_]\w*$/.test(expr) ? `${expr}.clone()` : expr;
 }
 
 function resolveVarExpr(name) {

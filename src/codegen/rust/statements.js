@@ -3,7 +3,7 @@ import { sendFromOf, hasSendScope, lambdaValue } from '../send_scopes.js';
 // statements.js — Statement generation for Rust codegen
 import { nextLambdaNumber } from '../lambda_numbers.js';
 import { selfSlotTag } from '../../actor_values.js';
-import { isFn, isUnion } from '../../type_enc.js';
+import { isFn, isUnion, isInstance } from '../../type_enc.js';
 import { typeText, classNameOf, hasType, envTypeOf, orAny, classOfNullable } from '../enc_names.js';
 import { addressToken, memberOp, wireLabel } from '../wire_labels.js';
 import { _opre_join as joinAddress } from '../opre_tokens.js';
@@ -28,7 +28,7 @@ import {
   rustNewArgs,
   rustArgSlots,
   rustCallOp,
-  isOpreAddressed, rustOpreTo, wireOpOf, rustFrom, isWrappedChildCall, rustCallScope, constructionFrom, rustLambdaWireRef, rustObjectOf } from './expressions.js';
+  isOpreAddressed, rustOpreTo, wireOpOf, rustFrom, isWrappedChildCall, rustCallScope, constructionFrom, rustLambdaWireRef, rustObjectOf, instanceReceiverClass } from './expressions.js';
 
 function genRustDefaultExpr(param, typeEnv) {
   let expr = genRustExpr(param.defaultValue, typeEnv);
@@ -979,6 +979,9 @@ function handleTypedAssign_Generic(s, typeEnv, fnDefs, I, lines) {
   } else if (s.value.type === 'BinaryExpr' && s.value.op === '??' && /^\(\{ let _l = /.test(val) && rustType(s.typeNameEnc) !== 'Value') {
     // \`a ?? b\`: its value or its default, a Value either way.
     val = convertFromValue(val, s.typeNameEnc);
+  } else if (/^bv_dyn_arith\(/.test(val) && rustType(s.typeNameEnc) !== 'Value') {
+    // Arithmetic on a value of anything is dispatched as it runs, and gives a Value.
+    val = convertFromValue(val, s.typeNameEnc);
   } else if (s.value.type === 'ListMethodExpr' && /^bv_list_(first|last|at)\(/.test(val) && rustType(s.typeNameEnc) !== 'Value') {
     // A list's element (`List.first`, and `List.find`, which is `first` of a filter) is a Value.
     val = convertFromValue(val, s.typeNameEnc);
@@ -989,8 +992,12 @@ function handleTypedAssign_Generic(s, typeEnv, fnDefs, I, lines) {
     // A call on a wrapped superclass answers with a Value.
     val = convertFromValue(`BvObject::pack(&${val})${rustOne()}`, s.typeNameEnc);
   } else if ((s.typeNameEnc === 'Text' || s.typeNameEnc === 'Blob') && s.value.type === 'StringLiteral') val += '.to_string()';
-  // A bind from another name copies its value: the name may be read again.
-  else if (s.value.type === 'Identifier' && /^[a-z_]\w*$/i.test(val)) val += '.clone()';
+  // A bind from another name copies its value: the name may be read again. Into a slot of any
+  // type (\`r Anything = n\`), a typed one is held as a Value.
+  else if (s.value.type === 'Identifier' && /^[a-z_]\w*$/i.test(val)) {
+    const from = inferType(s.value, typeEnv);
+    val = rustType(s.typeNameEnc) === 'Value' && from !== undefined && rustType(from) !== 'Value' ? `bv_val(${val}.clone())` : `${val}.clone()`;
+  }
   // A Tuple held in an \`Anything\` or union slot keeps its layout beside it (bv_tuple_value).
   if (rustType(s.typeNameEnc) === 'Value' && isDynamicTy(s.typeNameEnc) && inferType(s.value, typeEnv) === 'Tuple') {
     lines.push(`${I}let ${mintRustSsa(s.name)}: Value = bv_tuple_value(&(${val}).bv_object());`);
@@ -1225,7 +1232,8 @@ function genRustTypedAssignBody(s, typeEnv, fnDefs, sCtx, I, lines, i, body, mut
 // constructor profile, an interface), or untyped and not anything else we know.
 function heldActorValue(obj, typeEnv) {
   const t = typeEnv.get(obj.name);
-  if (t === 'Actor') return true;
+  // An actor, or an instance of a class a function replied (\`p = mk()\`): its address.
+  if (t === 'Actor' || isInstance(t)) return true;
   return t === undefined && !G.ctx.actorInfo.has(obj.name) && !G.ctx.dependencyNames.has(obj.name) && !G.ctx.stateVarNames.has(obj.name);
 }
 
@@ -1459,9 +1467,11 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
           return;
         }
         // Spawn-needing actor: dispatch via _at, with the variable
-        // (a u32 instance id) as the first argument.
-        if (dotName && sCtx?.selfSpawnedRefs?.has(dotName)) {
-          const spawnClass = sCtx.selfSpawnedRefs.get(dotName);
+        // (a u32 instance id) as the first argument; or a call replying one (\`mk().get()\`), its
+        // value bound first.
+        const receiverClass = dotName ? sCtx?.selfSpawnedRefs?.get(dotName) : instanceReceiverClass(expr.object, typeEnv);
+        if (receiverClass) {
+          const spawnClass = receiverClass;
           const method = JSON.stringify(wireOpOf(expr));
           // `d = c.inc!(5)` where every path of `inc!` returns self: the result is a
           // handle to the receiver, so the new name dispatches the same way.
@@ -1485,7 +1495,9 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
             payload = 'json!({})';
           }
           const tempName = `_dc${G.ctx.fnTempCounter++}`;
-          const idVar = rustSsaResolve(dotName);
+          // An own call gives its reply's one value: the instance ref.
+          if (!dotName) lines.push(`${I}let ${tempName}_rcv = ${genRustExpr(expr.object, typeEnv)};`);
+          const idVar = dotName ? rustSsaResolve(dotName) : `${tempName}_rcv`;
           if (spawnClass === '__self__') {
             lines.push(`${I}let (${tempName}_re_opt, _, _) = self.handle_op_at(bv_inst_id(&${idVar}), ${method}, &json!({}), &${payload}, "__parent", "");`);
             lines.push(`${I}let ${tempName} = ${tempName}_re_opt.unwrap_or(Value::Null);`);
@@ -2214,6 +2226,17 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
       continue;
     }
 
+    // A name of an instance of a class of ours in the pool, by its type, bound from a call or an
+    // \`if\` (\`c = mk()\`, \`c Counter = mk()\`): it holds the instance ref, and dispatches as a
+    // construction's does. (A call's own receiver, \`mk().get()\`: instanceReceiverClass.)
+    if ((s.type === 'Assign' || s.type === 'TypedAssign') && typeof s.name === 'string' && (s.value?.type === 'FunctionCallExpr' || s.value?.type === 'IfExpr')) {
+      const t = s.type === 'TypedAssign' ? s.typeNameEnc : inferType(s.value, typeEnv);
+      const cls = isInstance(t) ? classNameOf(t) : null;
+      if (cls && G.ctx.actorInfo?.has(cls) && classNeedsSpawnedInstances(G.ctx.actorInfo.get(cls)?.actor) && !G.ctx.actorInfo.has(s.value.callee?.name)) {
+        if (!sCtx.selfSpawnedRefs) sCtx.selfSpawnedRefs = new Map();
+        sCtx.selfSpawnedRefs.set(s.name, cls);
+      }
+    }
     if (s.type === 'TypedAssign') {
       if (genRustTypedAssign(s, typeEnv, fnDefs, sCtx, I, lines, i, body, mutableVars, fns, functionAnalysis)) continue;
     } else if (s.type === 'DestructureAssign') {
