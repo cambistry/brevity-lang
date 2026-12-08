@@ -1,6 +1,6 @@
 ---
 created: 2026-12-04
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/parallel-assignment-declares-public-cells
+commit: https://github.com/cambistry/brevity-lang/commit/a1620fa7ac9a4ff0f6f53ba304ec43594fb75b43
 ---
 # Parallel assignment should declare public cells
 
@@ -46,3 +46,5 @@ with its sigil and `*Type` or a plain name, takes its part, as the destructure d
 names. Build it in the parser's destructure, not as a token rewrite, so that errors point at the
 item they concern and never name hidden names, and a wrong count says how many values the items
 take. Moved to Inbox.
+
+Answered by a1620fa7 (parallel-assignment-declares-public-cells).
