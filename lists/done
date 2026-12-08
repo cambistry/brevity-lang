@@ -1,3 +1,4 @@
+a-spread-of-a-non-collection-is-a-compile-error
 rust-a-class-s-subscription-to-its-own-function
 a-lone-type-pattern-param-takes-no-parens
 consolidate-test-fixtures-to-one-or-two-per-file

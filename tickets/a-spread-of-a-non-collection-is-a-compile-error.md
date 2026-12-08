@@ -1,6 +1,6 @@
 ---
 created: 2026-12-07
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-spread-of-a-non-collection-is-a-compile-error
+commit: https://github.com/cambistry/brevity-lang/commit/f0c4deaa45a83ec690c8fa1876e872684c116490
 ---
 # A spread of a non-collection is a compile error; a List's spread is tested
 
