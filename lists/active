@@ -1,3 +1,4 @@
 a-lambda-s-param-takes-its-type-from-where-it-s-passed
 rust-a-construction-in-a-file-level-construction-s-args-doesn-t-build
 rust-inliners-drop-statements-they-don-t-generate
+a-read-of-an-instance-s-public-cell-replies-untyped
