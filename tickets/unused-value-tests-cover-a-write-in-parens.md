@@ -1,6 +1,6 @@
 ---
 created: 2026-12-07
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/unused-value-tests-cover-a-write-in-parens
+commit: https://github.com/cambistry/brevity-lang/commit/f87872950c4fa32ad4e60295434be33329c05822
 ---
 # Unused-value tests: a write in parens, single-value `if`s, every message names its value
 
