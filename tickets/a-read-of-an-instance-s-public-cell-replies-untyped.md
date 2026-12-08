@@ -1,5 +1,6 @@
 ---
 created: 2026-12-07
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-read-of-an-instance-s-public-cell-replies-untyped
 ---
 # A read of an instance's public cell, replied, has no `ty`
 

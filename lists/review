@@ -2,3 +2,4 @@ infer-type-types-actor-function-and-anything-values
 the-call-typing-loop-is-bounded
 unused-value-tests-cover-a-write-in-parens
 tests-for-packed-reply-marks
+a-read-of-an-instance-s-public-cell-replies-untyped
