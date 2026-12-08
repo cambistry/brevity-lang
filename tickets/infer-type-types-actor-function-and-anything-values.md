@@ -80,3 +80,21 @@ Before readying again:
 4. Nit: a stray blank line in `handleTypedAssign_Generic` (src/codegen/rust/statements.js).
 
 Self-review (memory/ticket_worktrees.md) before readying: probe the general path.
+
+## Answered (2026-12-08)
+
+1. `markCallValues` (src/validate.js) marks every call `inferType` gives no type with its value's,
+   where it's met (an arg, `mk().get()`, a typed bind's value), when that's an actor, a function or
+   anything; a data reply stays the call-typing passes' (src/call_types.js). Marking scalars too
+   broke rust, whose function-value calls give a Value the readers convert themselves.
+2. Erlang dispatches a call on an instance by its receiver's type at the call (`heldInstance`: a
+   name or a call); the block recording names at an untyped `Assign` is gone. Each target's type
+   env types a name of an instance from its value (`instanceValueType`, src/type_infer.js, one
+   helper for js, erlang and rust). Rust keeps its name map (34 readers), filled by type, typed
+   binds included, and dispatches a call replying an instance by the call's type
+   (`instanceReceiverClass`); js calls through a call's one value.
+3. Tests in `value_types.test.js`, every target: `mk().get()`, `c Counter = mk()`, and a call on
+   an instance a function replied as a function's value (rust now marks a held send packed).
+4. The blank line is gone. Also: rust reads arithmetic on anything into a typed bind
+   (`bv_dyn_arith`), and a reply field of anything goes out with its own type
+   (`lambda_bound_value.test.js`).
