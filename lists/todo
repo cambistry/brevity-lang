@@ -6,7 +6,6 @@ an-entry-key-takes-any-structure
 a-file-of-a-type-answers-the-type-s-views
 investigate-where-a-turn-opens-on-each-target
 a-declining-clause-tries-a-later-clause-that-takes-some-of-its-types
-a-subscribed-function-publishes-only-a-changed-value
 design-a-range-literal
 a-file-s-actor-should-be-released-when-nothing-watches-it
 js-calls-a-lambda-directly
