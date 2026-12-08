@@ -1,6 +1,6 @@
 ---
 created: 2026-12-08
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-lambda-s-param-takes-its-type-from-where-it-s-passed
+commit: https://github.com/cambistry/brevity-lang/commit/774adbb3cbbb449479a39fcd851e7c30e1f6731c
 ---
 # A lambda's param takes its type from where it's passed
 
