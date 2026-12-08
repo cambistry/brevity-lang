@@ -37,18 +37,16 @@ fact = (k Integer) : Integer -> {
 Want: both take their value by `bodyValue` (the last statement), and a recursive function's guard
 `if` is generated as one. Test: that case at runtime on every target.
 
-## Blocked
+## Done (2026-12-08)
 
-Waits on `rust-inliners-drop-statements-they-don-t-generate` (Accepted, not on `main`): its
-`inlinedValue` is part of this, and it rewrites the rust inliners this touches. Nothing kept on the
-branch.
-
-Found while probing (2026-12-08): demoting every mid-body `ImplicitReturn` to an `ExprStatement`
-in the parser breaks 97 js tests: a guard `if` (one whose branch returns) mid-body is an
-`ImplicitReturn` of its `IfExpr`, and every target generates the early return from that shape.
-So the fix is in the readers, not the parser: each target picks the body's value by
-`filter/find/findLast(… 'ImplicitReturn')` (about 70 sites: js classes.js 106/295, rust
-handlers.js 88/123/312/614/845/913, rust expressions.js 749/1479/1914/1925, erlang
-program.js 1507, …). Plan: one shared `bodyValue(body)` (the last statement, when it's an
-`ImplicitReturn` or a value-giving call), every reader through it, guards kept as they are,
-then `valueLast` (src/parser.js) goes.
+- Every reader of a body's value outside the rust inliners takes it by `bodyValue`
+  (src/type_infer.js): the last line, where it's an `ImplicitReturn`, past what the compiler adds
+  after it (`CellNotify`, `FnReplay`, `EntryReplay`) and a silent body's `.`. A guard `if` before
+  it is never the value. js classes.js, rust handlers.js and expressions.js, erlang program.js,
+  validate.js, type_infer.js.
+- Tests in `tail_after_if.test.js`: two guards then a value; an `if` statement then a value that
+  isn't a call; every target.
+- Split: removing `valueLast` and the "Also" part need the rust inliners rewritten by
+  `rust-inliners-drop-statements-they-don-t-generate` (Accepted): they drop a body's guards and
+  find its value by the first `ImplicitReturn`. Filed as
+  `valuelast-goes-once-the-rust-inliners-take-a-body-s-value` (Queued, top).
