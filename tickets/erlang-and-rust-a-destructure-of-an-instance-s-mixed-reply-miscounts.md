@@ -1,0 +1,23 @@
+---
+created: 2026-12-08
+---
+# Erlang and rust: a destructure of an instance's mixed reply miscounts its positionals
+
+Found on `a-destructure-s-names-take-their-reply-slots-types`. On `main` too.
+
+```brevity
+Box = *(n Integer) -> {
+  @both = () -> { return n, label: "box" }
+}
+@instance = {
+  b = Box(1)
+  n, :label = b.both()
+  return :n, :label
+}
+```
+
+js replies `re: [{ n: 1, label: 'box' }]`. Erlang and rust fail it:
+`ex: { instance: "Arity mismatch: the destructure takes 1 positional values, and got 2" }`. The
+named value is counted as a positional. A reply of positionals only (`return n, "box"`) works.
+
+Tests: the case above on every target, beside `__tests__/destructure/slot_types.test.js`.
