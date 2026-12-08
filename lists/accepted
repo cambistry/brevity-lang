@@ -2,3 +2,4 @@ unused-value-tests-cover-a-write-in-parens
 a-read-of-an-instance-s-public-cell-replies-untyped
 tests-for-packed-reply-marks
 only-a-body-s-last-statement-is-its-value
+infer-type-types-actor-function-and-anything-values
