@@ -7,7 +7,7 @@ describe('restructure', () => {
     ) -->
       a Integer = x
       return (:a)
-    end@echo2
+    end @echo2
   `;
 
   it('local var assignment and restructure — a = x, ->(:a)', async () => {

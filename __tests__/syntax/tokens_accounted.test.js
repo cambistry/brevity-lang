@@ -70,8 +70,8 @@ const box = (label) => `
 
     @get = () -->
       return value: value
-    end@get
-  end#${label}
+    end @get
+  end ${label}
 
   @go = () -> 1
 `;
@@ -93,11 +93,11 @@ describe('input the parser dropped is an error', () => {
     expect(() => compileSource('@f = {\n  s = (1, +, 2)\n  return 1\n}\n')).toThrow("Expected RPAREN, got PLUS '+'");
   });
 
-  it('`end#Name` that names another class', () => {
-    expect(() => compileSource(box('Bxo'))).toThrow("'end#Bxo' doesn't close 'Box': write 'end#Box'");
+  it('`end Name` that names another class', () => {
+    expect(() => compileSource(box('Bxo'))).toThrow("'end Bxo' doesn't close 'Box': write 'end Box'");
   });
 
-  it('`end#Name` that names its class', () => {
+  it('`end Name` that names its class', () => {
     expect(() => compileSource(box('Box'))).not.toThrow();
   });
 

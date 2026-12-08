@@ -7,62 +7,62 @@ describe('reduce', () => {
       item Integer
     ) -->
       return acc + item as Integer
-    end#add
+    end add
 
     @sumWithInit = () -->
       nums List[Integer] = [1, 2, 3, 4]
       result Integer = reduce(0, nums, &add)
       return :result
-    end@sumWithInit
+    end @sumWithInit
 
     @productBlock = () -->
       nums List[Integer] = [2, 3, 4]
       result Integer = reduce(1, nums) (acc Integer, item Integer) -> { acc * item }
       return :result
-    end@productBlock
+    end @productBlock
 
     @sumNoInit = () -->
       nums List[Integer] = [10, 20, 30]
       result Integer | null = reduce(nums, &add)
       return :result
-    end@sumNoInit
+    end @sumNoInit
 
     @sumBlockNoInit = () -->
       nums List[Integer] = [10, 20, 30]
       result Integer | null = reduce(nums) (acc Integer, item Integer) -> { acc + item }
       return :result
-    end@sumBlockNoInit
+    end @sumBlockNoInit
 
     @singleElement = () -->
       nums List[Integer] = [42]
       result Integer | null = reduce(nums) (acc Integer, item Integer) -> { acc + item }
       return :result
-    end@singleElement
+    end @singleElement
 
     @emptyList = () -->
       nums List[Integer] = []
       result Integer | null = reduce(nums) (acc Integer, item Integer) -> { acc + item }
       return :result
-    end@emptyList
+    end @emptyList
 
     @seededEmpty = () -->
       nums List[Integer] = []
       s Integer = List.sum(nums)
       r Integer = reduce(5, nums) (acc Integer, item Integer) -> acc + item
       return sum: s, seeded: r
-    end@seededEmpty
+    end @seededEmpty
 
     @noParenInit = () -->
       nums List[Integer] = [5, 5, 5]
       result Integer = reduce 0, nums, &add
       return :result
-    end@noParenInit
+    end @noParenInit
 
     @noParenNoInit = () -->
       nums List[Integer] = [7, 8]
       result Integer | null = reduce nums, &add
       return :result
-    end@noParenNoInit
+    end @noParenNoInit
 
     \ a trailing block on the next line, in a lineal body
 
@@ -73,7 +73,7 @@ describe('reduce', () => {
           return acc * item as Integer
         }
       return :result
-    end@spaciousWithInit
+    end @spaciousWithInit
 
     @spaciousNoInit = () -->
       nums List[Integer] = [10, 20, 30]
@@ -82,7 +82,7 @@ describe('reduce', () => {
           return acc + item as Integer
         }
       return :result
-    end@spaciousNoInit
+    end @spaciousNoInit
 
     @spaciousNoParenInit = () -->
       nums List[Integer] = [1, 2, 3, 4]
@@ -91,7 +91,7 @@ describe('reduce', () => {
           return acc + item as Integer
         }
       return :result
-    end@spaciousNoParenInit
+    end @spaciousNoParenInit
 
     @statementsFirst = () -->
       nums List[Integer] = [1, 2, 3]
@@ -100,7 +100,7 @@ describe('reduce', () => {
         return acc + doubled
       }
       return :result
-    end@statementsFirst
+    end @statementsFirst
   `;
 
   it('reduce(0, nums, &add) sums with initial', async () => {
@@ -203,7 +203,7 @@ describe('reduce — compile errors', () => {
         nums List[Integer] = [1, 2, 3]
         result Integer = reduce(0, nums, sum)
         return :result
-      end@test
+      end @test
     `)).toThrow(/use &sum/);
   });
 });

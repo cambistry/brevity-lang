@@ -101,7 +101,7 @@ describe('GraphemeText concat/append!/at', () => {
         g *GraphemeText = "hello"
         g.append!(" world")
         return result: g
-      end@appendBang
+      end @appendBang
       @atRef = { g *GraphemeText = "a\u{1F600}b"; return result: g.at(1) }
   `;
 

@@ -9,7 +9,7 @@ describe('trailing block', () => {
       f (Integer) -> (Integer)
     ) -->
       return f(n)
-    end#double
+    end double
 
     test = (
       x Integer
@@ -17,51 +17,51 @@ describe('trailing block', () => {
       c (Integer) -> (Integer)
     ) -->
       return c(x)
-    end#test
+    end test
 
     both = (
       f (Integer) -> (Integer)
       g (Integer) -> (Integer)
     ) -->
       return f(g(1))
-    end#both
+    end both
 
     both2 = (
       f (Integer) -> (Integer)
       g (Integer) -> (Integer)
     ) -->
       return f(g(2))
-    end#both2
+    end both2
 
     \ public functions
 
     @singleBlock = () -->
       result Integer = double(5) (x Integer) -> { x * 2 }
       return :result
-    end@singleBlock
+    end @singleBlock
 
     @argsAndBlock = () -->
       result Integer = test(3, label: "hi") (n Integer) -> { n + 1 }
       return :result
-    end@argsAndBlock
+    end @argsAndBlock
 
     @inlineLocal = () -->
       apply = (n Integer, f (Integer) -> (Integer)) -> { r Integer = f(n) }
       result Integer = apply(7) (x Integer) -> { x * 3 }
       return :result
-    end@inlineLocal
+    end @inlineLocal
 
     @twoInline = () -->
       result Integer = both() (x Integer) -> { x + 1 } (x Integer) -> { x * 10 }
       return :result
-    end@twoInline
+    end @twoInline
 
     @twoMultiLine = () -->
       result Integer = both2()
         (x Integer) -> { x + 5 }
         (x Integer) -> { x * 3 }
       return :result
-    end@twoMultiLine
+    end @twoMultiLine
 
     \ trailing blocks on the next line, in a lineal body
 
@@ -71,7 +71,7 @@ describe('trailing block', () => {
           return x * 2
         }
       return :result
-    end@spaciousSingle
+    end @spaciousSingle
 
     @spaciousArgs = () -->
       result Integer = test(3, label: "hi")
@@ -79,7 +79,7 @@ describe('trailing block', () => {
           return n + 1
         }
       return :result
-    end@spaciousArgs
+    end @spaciousArgs
 
     @spaciousTwo = () -->
       result Integer = both2()
@@ -90,7 +90,7 @@ describe('trailing block', () => {
           return x * 3
         }
       return :result
-    end@spaciousTwo
+    end @spaciousTwo
   `;
 
   it('single trailing block appended as positional function arg', async () => {

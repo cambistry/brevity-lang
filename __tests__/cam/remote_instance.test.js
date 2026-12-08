@@ -40,7 +40,7 @@ const singleViewSource = `
     title: Text = view.getTitle()
     view.close...
     return :title
-  end@workflow!
+  end @workflow!
 
   @bump! = { bumps <- bumps + 1 }
   @wait! = {
@@ -192,11 +192,11 @@ describe('remote actor — multiple actors', () => {
       @open_a = () -->
         :ok Text = v1.open()
         return :ok
-      end@open_a
+      end @open_a
       @open_b = () -->
         :ok Text = v2.open()
         return :ok
-      end@open_b
+      end @open_b
     `, {
       expects: [
         { output: expect.objectContaining({ op: [[{ path: '/a' }], '$new'], to: 'WebView' }) },
@@ -233,7 +233,7 @@ describe('remote actor — named class args', () => {
       @ping = () -->
         :ok Text = db.ping()
         return :ok
-      end@ping
+      end @ping
     `, {
       expects: [
         { output: expect.objectContaining({

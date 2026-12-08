@@ -9,8 +9,8 @@ describe('update operator (<|)', () => {
 
       @get = () -->
         return name: name
-      end@get
-    end#Person
+      end @get
+    end Person
 
     Store = *() -->
       p *Integer = 0
@@ -22,30 +22,30 @@ describe('update operator (<|)', () => {
       ) -->
         p <- val
         label <- l
-      end#update
+      end update
 
       @pos = () -->
         return value: p
-      end@pos
+      end @pos
 
       @named = () -->
         return value: label
-      end@named
-    end#Store
+      end @named
+    end Store
 
     @singleNamed = () -->
       a = *Person()
       a <| name: "Somebody"
       :name Text = a.get()
       return :name
-    end@singleNamed
+    end @singleNamed
 
     @multiArg = () -->
       s = *Store()
       s <| 42, label: "forty-two"
       :value Integer = s.pos()
       return :value
-    end@multiArg
+    end @multiArg
   `;
 
   it('update with named param — actor receives via update handler', async () => {

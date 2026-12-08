@@ -223,7 +223,7 @@ describe('file actor — actor { } only at the head of a file', () => {
 
 // A singleton file that declares `new` is a class, as any singleton is. Its `new =`
 // closes over the file's members. Its lineal body is an ordinary one: it runs, blank lines
-// and all, to its closer, \`end#new\`.
+// and all, to its closer, \`end new\`.
 // See notes/use-di-2026-11-17.md and notes/class-singleton-forms-2026-11-13.md.
 const classFile = String.raw`
   count *Integer = 10
@@ -248,7 +248,7 @@ const classFile = String.raw`
     @n = { return n }
 
     @late = { return seed }
-  end#new
+  end new
 
   @after = () -> count
   @new = (n Integer) -> n + 100

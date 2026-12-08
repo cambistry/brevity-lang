@@ -13,7 +13,7 @@ describe('RHS object literal', () => {
       b Integer = 20
       s = a, b
       return ...s
-    end@posTwo
+    end @posTwo
 
     @posThree = () -->
       a Integer = 1
@@ -21,14 +21,14 @@ describe('RHS object literal', () => {
       c Integer = 3
       s = a, b, c
       return ...s
-    end@posThree
+    end @posThree
 
     @posTyped = () -->
       a Integer = 7
       b Integer = 8
       s (Integer, Integer) = (a, b)
       return ...s
-    end@posTyped
+    end @posTyped
 
     \ named
 
@@ -37,12 +37,12 @@ describe('RHS object literal', () => {
       b Integer = 22
       s = :a, :b
       return ...s
-    end@namedSigil
+    end @namedSigil
 
     @namedKeyValue = () -->
       s = x: 5, y: 10
       return ...s
-    end@namedKeyValue
+    end @namedKeyValue
 
     \ mixed
 
@@ -53,12 +53,12 @@ describe('RHS object literal', () => {
       d Integer = 40
       s = a, b, :c, :d
       return ...s
-    end@mixedSigil
+    end @mixedSigil
 
     @mixedLiteral = () -->
       s = 1, 2, x: "val"
       return ...s
-    end@mixedLiteral
+    end @mixedLiteral
 
     \ destructure roundtrip
 
@@ -68,7 +68,7 @@ describe('RHS object literal', () => {
       s = x, y
       a, b = s
       return sum: (a + b) as Integer
-    end@roundtrip
+    end @roundtrip
   `;
 
   it('s = a, b — 2-positional object', async () => {
@@ -352,7 +352,7 @@ describe('a tuple — compile-time checks', () => {
       @test = () -->
         :a, :b = (a: 1)
         return result: a
-      end@test
+      end @test
     `)).toThrow(/Field 'b' not found/);
   });
 });

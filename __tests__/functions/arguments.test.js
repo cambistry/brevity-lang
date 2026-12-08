@@ -9,7 +9,7 @@ describe('arguments — runtime', () => {
     ) -->
       x Integer = a * b
       return (x)
-    end@multInline
+    end @multInline
 
     @multOpen = (
       a Integer
@@ -18,13 +18,13 @@ describe('arguments — runtime', () => {
       x Integer = a * b
       return
         x
-    end@multOpen
+    end @multOpen
 
     @keyMapped = (
       outer: inner Text
     ) -->
       return (result: inner)
-    end@keyMapped
+    end @keyMapped
 
     @mixed = (
       a Integer
@@ -35,7 +35,7 @@ describe('arguments — runtime', () => {
       return
         result
         comment: message
-    end@mixed
+    end @mixed
 
     \ optional arguments — positional
     \ typed positional with default
@@ -46,7 +46,7 @@ describe('arguments — runtime', () => {
     ) -->
       result Integer = a + b
       return (result)
-    end@posTyped
+    end @posTyped
 
     \ inferred positional (no type annotation)
 
@@ -56,7 +56,7 @@ describe('arguments — runtime', () => {
     ) -->
       result Integer = a + b
       return (result)
-    end@posInferred
+    end @posInferred
 
     \ delimited form
 
@@ -80,7 +80,7 @@ describe('arguments — runtime', () => {
       b: Text = "world"
     ) -->
       return result: a + " " + b
-    end@namedTyped
+    end @namedTyped
 
     \ named, no type, = value
 
@@ -89,7 +89,7 @@ describe('arguments — runtime', () => {
       b: = "default"
     ) -->
       return result: a + " " + b
-    end@namedInferred
+    end @namedInferred
 
     \ optional arguments — mixed
     @mixedOpt = (
@@ -98,7 +98,7 @@ describe('arguments — runtime', () => {
     ) -->
       result Integer = a + b
       return (result)
-    end@mixedOpt
+    end @mixedOpt
 
     \ optional arguments — lineal function
     combine = (
@@ -107,7 +107,7 @@ describe('arguments — runtime', () => {
     ) -->
       result Integer = a + b
       return result: result
-    end#combine
+    end combine
   `;
 
   it('arguments — positional args — explicit inline', async () => {
@@ -272,7 +272,7 @@ describe('optional arguments — compilation', () => {
         b Integer
       ) -->
         return (a)
-      end@bad
+      end @bad
     `)).toThrow();
   });
 
@@ -284,7 +284,7 @@ describe('optional arguments — compilation', () => {
       ) -->
         result Integer = a + b
         return (result)
-      end@ok
+      end @ok
     `)).not.toThrow();
   });
 
@@ -296,7 +296,7 @@ describe('optional arguments — compilation', () => {
       ) -->
         result Integer = a + b
         return (result)
-      end@ok
+      end @ok
     `)).not.toThrow();
   });
 
@@ -307,7 +307,7 @@ describe('optional arguments — compilation', () => {
         b: Text = "x"
       ) -->
         return result: a
-      end@ok
+      end @ok
     `)).not.toThrow();
   });
 
@@ -318,7 +318,7 @@ describe('optional arguments — compilation', () => {
         b: = "x"
       ) -->
         return result: a
-      end@ok
+      end @ok
     `)).not.toThrow();
   });
 });

@@ -225,25 +225,25 @@ describe('subclasses — runtime', () => {
       u = PosU(3, 7)
       :result = u.sum()
       return :result as Integer
-    end@testPos
+    end @testPos
 
     @testNamed = () -->
       u = NamedU(a: 3, b: 7)
       :result = u.sum()
       return :result as Integer
-    end@testNamed
+    end @testNamed
 
     @testPosAccessorA = () -->
       u = PosU(3, 7)
       a Integer = u.a()
       return result: a
-    end@testPosAccessorA
+    end @testPosAccessorA
 
     @testPosAccessorB = () -->
       u = PosU(3, 7)
       b Integer = u.b()
       return result: b
-    end@testPosAccessorB
+    end @testPosAccessorB
 
     \ subclasses — mixed positional/named args — runtime
     PosT = *(a Integer) -> {}
@@ -271,37 +271,37 @@ describe('subclasses — runtime', () => {
       m = MixedA(5, b: "hi")
       :result = m.getA()
       return :result as Integer
-    end@testMixedA_a
+    end @testMixedA_a
 
     @testMixedA_b = () -->
       m = MixedA(5, b: "hi")
       :result = m.getB()
       return :result as Text
-    end@testMixedA_b
+    end @testMixedA_b
 
     @testMixedB_a = () -->
       m = MixedB(9, a: "hey")
       :result = m.getA()
       return :result as Text
-    end@testMixedB_a
+    end @testMixedB_a
 
     @testMixedB_b = () -->
       m = MixedB(9, a: "hey")
       :result = m.getB()
       return :result as Integer
-    end@testMixedB_b
+    end @testMixedB_b
 
     @testMultiSum = () -->
       m = MultiU(1, 3, b: "x", c: 2)
       :result = m.sum()
       return :result as Integer
-    end@testMultiSum
+    end @testMultiSum
 
     @testMultiText = () -->
       m = MultiU(1, 3, b: "x", c: 2)
       :result = m.text()
       return :result as Text
-    end@testMultiText
+    end @testMultiText
 
     \ subclasses — inherit/extend public functions — runtime
     T3 = * { @a = () -> result: "a" }
@@ -311,13 +311,13 @@ describe('subclasses — runtime', () => {
       u = U()
       :result = u.a()
       return :result as Text
-    end@testInheritedA
+    end @testInheritedA
 
     @testOwnB = () -->
       u = U()
       :result = u.b()
       return :result as Text
-    end@testOwnB
+    end @testOwnB
 
     \ subclasses — override public functions — runtime
     T4 = * { @a = () -> result: 1 }
@@ -327,13 +327,13 @@ describe('subclasses — runtime', () => {
       t = T4()
       :result = t.a()
       return :result as Integer
-    end@testSuper
+    end @testSuper
 
     @testOverride = () -->
       u = U4()
       :result = u.a()
       return :result as Integer
-    end@testOverride
+    end @testOverride
 
     \ subclasses — invoke inherited functions — runtime
     T5 = * { a = { 1 }; b = { 2 } }
@@ -345,7 +345,7 @@ describe('subclasses — runtime', () => {
       u = U5()
       :result = u.c()
       return :result as Integer
-    end@testInvokeInherited
+    end @testInvokeInherited
 
     \ subclasses — inherit protected functions — runtime
     T6 = * { x = { "x" }; @a = () -> result: (x() + "") as Text }
@@ -355,13 +355,13 @@ describe('subclasses — runtime', () => {
       t = T6()
       :result = t.a()
       return :result as Text
-    end@testSuperProtected
+    end @testSuperProtected
 
     @testInheritedProtected = () -->
       u = U6()
       :result = u.b()
       return :result as Text
-    end@testInheritedProtected
+    end @testInheritedProtected
 
     \ subclasses — override protected functions — runtime
     T7 = * { x = { 1 }; @a = () -> result: (x() + 0) as Integer }
@@ -371,13 +371,13 @@ describe('subclasses — runtime', () => {
       t = T7()
       :result = t.a()
       return :result as Integer
-    end@testSuperProtected7
+    end @testSuperProtected7
 
     @testOverriddenProtected = () -->
       u = U7()
       :result = u.a()
       return :result as Integer
-    end@testOverriddenProtected
+    end @testOverriddenProtected
 
     \ subclasses — the parent layer through base. — runtime
     T8 = * { @a = () -> result: 1 }
@@ -393,13 +393,13 @@ describe('subclasses — runtime', () => {
       u = U8()
       :result = u.a()
       return :result as Integer
-    end@testOverride8
+    end @testOverride8
 
     @testSuperAccess = () -->
       u = U8()
       :result = u.b()
       return :result as Integer
-    end@testSuperAccess
+    end @testSuperAccess
 
     \ subclasses — the parent layer named with base[T] — runtime
     T9 = * { @a = () -> result: 1 }
@@ -415,13 +415,13 @@ describe('subclasses — runtime', () => {
       u = U9()
       :result = u.a()
       return :result as Integer
-    end@testOverride9
+    end @testOverride9
 
     @testSuperAccess9 = () -->
       u = U9()
       :result = u.b()
       return :result as Integer
-    end@testSuperAccess9
+    end @testSuperAccess9
 
     \ subclasses — multi-level inheritance — runtime
     T10 = * { @a = () -> result: 1 }
@@ -436,19 +436,19 @@ describe('subclasses — runtime', () => {
       v = V()
       :result = v.a()
       return :result as Integer
-    end@testInheritedFromT
+    end @testInheritedFromT
 
     @testInheritedFromU = () -->
       v = V()
       :result = v.b()
       return :result as Integer
-    end@testInheritedFromU
+    end @testInheritedFromU
 
     @testOwnV = () -->
       v = V()
       :result = v.c()
       return :result as Integer
-    end@testOwnV
+    end @testOwnV
 
     \ subclasses — multi-level override — runtime
     T11 = * { @a = () -> result: 1 }
@@ -459,19 +459,19 @@ describe('subclasses — runtime', () => {
       t = T11()
       :result = t.a()
       return :result as Integer
-    end@testT
+    end @testT
 
     @testU = () -->
       u = U11()
       :result = u.a()
       return :result as Integer
-    end@testU
+    end @testU
 
     @testV = () -->
       v = V11()
       :result = v.a()
       return :result as Integer
-    end@testV
+    end @testV
 
     \ subclasses — multi-level protected override — runtime
     T12 = * { x = { 10 }; @a = () -> result: (x() + 0) as Integer }
@@ -482,19 +482,19 @@ describe('subclasses — runtime', () => {
       t = T12()
       :result = t.a()
       return :result as Integer
-    end@testT12
+    end @testT12
 
     @testU12 = () -->
       u = U12()
       :result = u.a()
       return :result as Integer
-    end@testU12
+    end @testU12
 
     @testV12 = () -->
       v = V12()
       :result = v.a()
       return :result as Integer
-    end@testV12
+    end @testV12
 
     \ subclasses — args forwarded through two levels — runtime
     T13 = *(@a: Integer) -> {}
@@ -508,19 +508,19 @@ describe('subclasses — runtime', () => {
       v = V13(a: 1, b: 2, c: 3)
       :result = v.sum()
       return :result as Integer
-    end@testSum
+    end @testSum
 
     @testAccessorA = () -->
       v = V13(a: 1, b: 2, c: 3)
       a Integer = v.a()
       return result: a
-    end@testAccessorA
+    end @testAccessorA
 
     @testAccessorC = () -->
       v = V13(a: 1, b: 2, c: 3)
       c Integer = v.c()
       return result: c
-    end@testAccessorC
+    end @testAccessorC
 
     \ subclasses — multi-level parent layers — runtime
     T14 = * { @a = () -> result: 1 }
@@ -543,19 +543,19 @@ describe('subclasses — runtime', () => {
       v = V14()
       :result = v.a()
       return :result as Integer
-    end@testV14
+    end @testV14
 
     @testVFromU = () -->
       v = V14()
       :result = v.fromU()
       return :result as Integer
-    end@testVFromU
+    end @testVFromU
 
     @testVFromT = () -->
       v = V14()
       :result = v.fromT()
       return :result as Integer
-    end@testVFromT
+    end @testVFromT
 
     \ subclasses — optional args — runtime
     T15 = *(a Integer = 0) -> {}
@@ -568,19 +568,19 @@ describe('subclasses — runtime', () => {
       u = U15(5, 20)
       :result = u.sum()
       return :result as Integer
-    end@testBothProvided
+    end @testBothProvided
 
     @testSubDefault = () -->
       u = U15(5)
       :result = u.sum()
       return :result as Integer
-    end@testSubDefault
+    end @testSubDefault
 
     @testAllDefaults = () -->
       u = U15()
       :result = u.sum()
       return :result as Integer
-    end@testAllDefaults
+    end @testAllDefaults
 
     \ subclasses — ^ bare forms and two parents — runtime
     A = *{
@@ -610,49 +610,49 @@ describe('subclasses — runtime', () => {
       a = Again()
       :result = a.get()
       return :result as Integer
-    end@testAgain
+    end @testAgain
 
     @testAhead = () -->
       a = Ahead()
       :result = a.five()
       return :result as Integer
-    end@testAhead
+    end @testAhead
 
     @testSame = () -->
       s = Same()
       :result = s.get()
       return :result as Integer
-    end@testSame
+    end @testSame
 
     @testBothLaterWins = () -->
       b = Both()
       :result = b.get()
       return :result as Integer
-    end@testBothLaterWins
+    end @testBothLaterWins
 
     @testBothFirstParent = () -->
       b = Both()
       :result = b.onlyA()
       return :result as Integer
-    end@testBothFirstParent
+    end @testBothFirstParent
 
     @testBothSecondParent = () -->
       b = Both()
       :result = b.onlyB()
       return :result as Integer
-    end@testBothSecondParent
+    end @testBothSecondParent
 
     @testAdded = () -->
       a = Added()
       :result = a.extra()
       return :result as Integer
-    end@testAdded
+    end @testAdded
 
     @testSized = () -->
       s = Sized(7)
       :result = s.size()
       return :result as Integer
-    end@testSized
+    end @testSized
   `;
 
   // ═════════════════════════════════════════════════════════════════════════════

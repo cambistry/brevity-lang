@@ -38,7 +38,7 @@ describe('element-position arg checks (contains / index_of / before / after)', (
         ns List[Integer] = [1, 2, 3]
         n Text = "hi"
         return result: List.before(ns, n)
-      end@bad
+      end @bad
     `).ast)).toThrow(/before.*not compatible with element type Integer/);
   });
 
@@ -48,7 +48,7 @@ describe('element-position arg checks (contains / index_of / before / after)', (
         ns List[Text] = ["a", "b"]
         x Integer = 1
         return result: List.after(ns, x)
-      end@bad
+      end @bad
     `).ast)).toThrow(/after.*not compatible with element type Text/);
   });
 
@@ -57,7 +57,7 @@ describe('element-position arg checks (contains / index_of / before / after)', (
       @ok = () -->
         mixed List = [1, "two", true]
         return result: List.contains(mixed, "two")
-      end@ok
+      end @ok
     `).ast)).not.toThrow();
   });
 });
@@ -101,7 +101,7 @@ describe('list-position arg checks (starts_with / ends_with / concat)', () => {
         ns List[Integer] = [1, 2, 3]
         prefix List[Text] = ["a", "b"]
         return result: List.starts_with(ns, prefix)
-      end@bad
+      end @bad
     `).ast)).toThrow(/starts_with.*element type Text is not compatible with Integer/);
   });
 
@@ -111,7 +111,7 @@ describe('list-position arg checks (starts_with / ends_with / concat)', () => {
         a List[Integer] = [1, 2]
         b List[Text] = ["x", "y"]
         return result: List.concat(a, b)
-      end@bad
+      end @bad
     `).ast)).toThrow(/concat.*element type Text is not compatible with Integer/);
   });
 
@@ -161,7 +161,7 @@ describe('Integer-position arg checks (at / take / from / repeat / slice)', () =
         ns List[Integer] = [1, 2, 3]
         idx Text = "1"
         return result: List.at(ns, idx)
-      end@bad
+      end @bad
     `).ast)).toThrow(/at requires an Integer index, got Text/);
   });
 
@@ -171,7 +171,7 @@ describe('Integer-position arg checks (at / take / from / repeat / slice)', () =
         ns List[Integer] = [1, 2, 3]
         n Text = "1"
         return result: List.take(ns, n)
-      end@bad
+      end @bad
     `).ast)).toThrow(/take requires an Integer index, got Text/);
   });
 
@@ -181,7 +181,7 @@ describe('Integer-position arg checks (at / take / from / repeat / slice)', () =
         ns List[Integer] = [1, 2]
         n Text = "3"
         return result: List.repeat(ns, n)
-      end@bad
+      end @bad
     `).ast)).toThrow(/repeat requires an Integer index, got Text/);
   });
 
@@ -203,7 +203,7 @@ describe('Integer-position arg checks (at / take / from / repeat / slice)', () =
         ns List[Integer] = [1, 2, 3, 4, 5]
         start Text = "1"
         return result: List.slice(ns, start)
-      end@bad
+      end @bad
     `).ast)).toThrow(/slice requires an Integer start, got Text/);
   });
 
@@ -213,7 +213,7 @@ describe('Integer-position arg checks (at / take / from / repeat / slice)', () =
         ns List[Integer] = [1, 2, 3, 4, 5]
         stopAt Text = "4"
         return result: List.slice(ns, 1, stopAt)
-      end@bad
+      end @bad
     `).ast)).toThrow(/slice requires an Integer end, got Text/);
   });
 });
@@ -236,7 +236,7 @@ describe('join — restricted to List[Text]', () => {
       @ok = () -->
         mixed List = ["a", 1]
         return result: List.join(mixed, "-")
-      end@ok
+      end @ok
     `).ast)).not.toThrow();
   });
 
@@ -246,7 +246,7 @@ describe('join — restricted to List[Text]', () => {
         words List[Text] = ["a", "b"]
         sep Integer = 5
         return result: List.join(words, sep)
-      end@bad
+      end @bad
     `).ast)).toThrow(/join separator must be Text, got Integer/);
   });
 });
@@ -269,7 +269,7 @@ describe('flatten — restricted to List[List]', () => {
       @ok = () -->
         mixed List = [[1], "x"]
         return result: List.flatten(mixed)
-      end@ok
+      end @ok
     `).ast)).not.toThrow();
   });
 });
@@ -286,7 +286,7 @@ describe('error positions across statement contexts', () => {
       @bad = () -->
         x Boolean = List.contains([1,2,3], "x")
         return :x
-      end@bad
+      end @bad
     `).ast)).toThrow(/contains/);
   });
 
@@ -295,7 +295,7 @@ describe('error positions across statement contexts', () => {
       @bad = () -->
         ns *List[Integer] = [1,2,3]
         return result: ns.contains("x")
-      end@bad
+      end @bad
     `).ast)).toThrow(/contains/);
   });
 });

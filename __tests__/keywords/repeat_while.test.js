@@ -17,7 +17,7 @@ const statefulScript = `
       y <- y + 1
     }
     return x, y
-  end@drain!
+  end @drain!
 
   @parenStateful! = () -->
     x <- 3
@@ -25,19 +25,19 @@ const statefulScript = `
       x <- x - 1
     }
     return x
-  end@parenStateful!
+  end @parenStateful!
 
   @parenSingleLine! = () -->
     x <- 3
     repeat while (x > 0) x <- x - 1
     return x
-  end@parenSingleLine!
+  end @parenSingleLine!
 
   @bareSingleLine! = () -->
     x <- 5
     repeat while x > 0 x <- x - 1
     return x
-  end@bareSingleLine!
+  end @bareSingleLine!
 
   @lexicalBlock! = (
     step Integer
@@ -46,14 +46,14 @@ const statefulScript = `
       x <- x + step
     }
     return x
-  end@lexicalBlock!
+  end @lexicalBlock!
 
   @lexicalSingleLine! = (
     limit Integer
   ) -->
     repeat while x < limit x <- x + 1
     return x
-  end@lexicalSingleLine!
+  end @lexicalSingleLine!
 `;
 
 describe('repeat while — state mutation loop', () => {
@@ -152,19 +152,19 @@ describe('repeat while — tail repeat in a `!` function → self', () => {
       repeat while x > 0 {
         x <- x - 1
       }
-    end@publicTailBlock!
+    end @publicTailBlock!
 
     @publicTailSingleLine! = () -->
       x <- 3
       repeat while x > 0 x <- x - 1
-    end@publicTailSingleLine!
+    end @publicTailSingleLine!
 
     @publicTailParen! = () -->
       x <- 3
       repeat while (x > 0) {
         x <- x - 1
       }
-    end@publicTailParen!
+    end @publicTailParen!
 
     @callPrivateTailLambda! = () -->
       x <- 3
@@ -175,7 +175,7 @@ describe('repeat while — tail repeat in a `!` function → self', () => {
       }
       fn!()
       return ack: "ok"
-    end@callPrivateTailLambda!
+    end @callPrivateTailLambda!
   `;
 
   it('public handler, tail repeat block — returns self', async () => {
@@ -210,7 +210,7 @@ describe('repeat while — compile errors (repeat is non-assignable)', () => {
           x = 1
         }
         return :x
-      end@test
+      end @test
     `)).toThrow(/re-bind.*'x'|'x'.*re-bind|cannot re-bind/i);
   });
 
@@ -220,7 +220,7 @@ describe('repeat while — compile errors (repeat is non-assignable)', () => {
         x Integer = 0
         repeat while true x = 1
         return :x
-      end@test
+      end @test
     `)).toThrow(/re-bind.*'x'|'x'.*re-bind|cannot re-bind/i);
   });
 
@@ -230,7 +230,7 @@ describe('repeat while — compile errors (repeat is non-assignable)', () => {
         x *Integer = 5
         y = repeat while x > 0 { x <- x - 1 }
         return :y
-      end@test
+      end @test
     `)).toThrow(/repeat|unexpected.*expression/i);
   });
 
@@ -239,7 +239,7 @@ describe('repeat while — compile errors (repeat is non-assignable)', () => {
       @test = () -->
         x *Integer = 5
         return result: (repeat while x > 0 { x <- x - 1 })
-      end@test
+      end @test
     `)).toThrow(/repeat|unexpected.*expression/i);
   });
 
@@ -250,7 +250,7 @@ describe('repeat while — compile errors (repeat is non-assignable)', () => {
         x *Integer = 5
         result = noop(repeat while x > 0 { x <- x - 1 })
         return :result
-      end@test
+      end @test
     `)).toThrow(/repeat|unexpected.*expression/i);
   });
 
@@ -265,7 +265,7 @@ describe('repeat while — compile errors (repeat is non-assignable)', () => {
         }
         result = fn!()
         return :result
-      end@test
+      end @test
     `)).toThrow(/cannot.*bind|unassignable|\(\)/i);
   });
 });

@@ -10,7 +10,7 @@ describe('silent functions — runtime', () => {
     @log. = (
       info: Text
     ) -->
-    end@log
+    end @log
 
     \ silence is per name: the silent and replying ops are distinct
 
@@ -26,19 +26,19 @@ describe('silent functions — runtime', () => {
     @launchTest! = () -->
       fire...
       return answer: "ok"
-    end@launchTest!
+    end @launchTest!
 
     @continuity! = () -->
       fire...
       x Integer = get()
       return :x
-    end@continuity!
+    end @continuity!
 
     fire. = {}
 
     get = () -->
       return 10
-    end#get
+    end get
 
     \ stateful silent functions + lambdas
     last *Text = ""
@@ -52,7 +52,7 @@ describe('silent functions — runtime', () => {
       msg: Text
     ) -->
       last <- msg
-    end@store
+    end @store
 
     \ a protected silent function that writes, launched by its name
 
@@ -69,13 +69,13 @@ describe('silent functions — runtime', () => {
       apply! = (x) ->  lastInt <- x .
       apply!(42)
       return lastInt
-    end@lambdaInline!
+    end @lambdaInline!
     @lambdaNextLine! = () -->
       apply! = (x) ->  lastInt <- x
         .
       apply!(99)
       return lastInt
-    end@lambdaNextLine!
+    end @lambdaNextLine!
     @lambdaCurly! = () -->
       apply! = (x) -> {
         a <- x
@@ -84,22 +84,22 @@ describe('silent functions — runtime', () => {
       }
       apply!(10)
       return a: a, b: b
-    end@lambdaCurly!
+    end @lambdaCurly!
 
     @lambdaCurlySingle! = () -->
       apply! = (x) -> { a <- x . }
       apply!(77)
       return a: a
-    end@lambdaCurlySingle!
+    end @lambdaCurlySingle!
 
     \ silent function — empty lineal body
     @spaciousEmpty! = () -->
       fireEmpty...
       return answer: "ok"
-    end@spaciousEmpty!
+    end @spaciousEmpty!
 
     fireEmpty. = () -->
-    end#fireEmpty
+    end fireEmpty
 
     @after = () -> 1
   `;
@@ -224,10 +224,10 @@ describe('silent private — side-effect launch with __tick__', () => {
         fire...
         repeat while (x == 0) __tick__()
         return x
-      end@test!
+      end @test!
       fire. = () -->
         x <- 1
-      end#fire
+      end fire
     `;
     await expectBehavior(script,
       { input: { id: '1', op: 'test!', from: 'c' } },
@@ -245,7 +245,7 @@ describe('silent function — compile errors', () => {
       @test = () -->
         fire.()
         return answer: "done"
-      end@test
+      end @test
 
       fire. = {}
     `)).toThrow(/'fire\.' is silent — call it 'fire\(…\)\.\.\.'/);
@@ -256,7 +256,7 @@ describe('silent function — compile errors', () => {
       @test = () -->
         result Integer = fire.()
         return result
-      end@test
+      end @test
       fire. = {}
     `)).toThrow(/'fire\.' is silent/);
   });
@@ -269,7 +269,7 @@ describe('silent function — compile errors', () => {
         apply! = (v) ->  x <- v .
         result Integer = apply!(42)
         return x
-      end@test
+      end @test
     `)).toThrow(/Cannot assign result of silent function/);
   });
 
@@ -278,7 +278,7 @@ describe('silent function — compile errors', () => {
       @test = () -->
         x Integer = 1 + fire.()
         return :x
-      end@test
+      end @test
 
       fire. = {}
     `)).toThrow(/Silent function 'fire\.' cannot be used in an expression/);
@@ -290,7 +290,7 @@ describe('silent function — compile errors', () => {
         double = (n) ->  n * 2
         result Integer = double(fire.())
         return :result
-      end@test
+      end @test
 
       fire. = {}
     `)).toThrow(/Silent function 'fire\.' cannot be used as an argument/);
@@ -300,7 +300,7 @@ describe('silent function — compile errors', () => {
     expect(() => compileSource(`
       @test = () -->
         return fire.()
-      end@test
+      end @test
 
       fire. = {}
     `)).toThrow(/Silent function 'fire\.' cannot be used as a return value/);

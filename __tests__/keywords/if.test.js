@@ -9,55 +9,55 @@ describe('if — runtime', () => {
         cond Integer | null = null
         result Integer = if (cond) 1 else 0
         return :result
-      end@nullFalsy
+      end @nullFalsy
       @zeroTruthy = () -->
         result Integer = if (0) 1 else 99
         return :result
-      end@zeroTruthy
+      end @zeroTruthy
 
     \ Comparison operators
       @eqTrue = () -->
         x Integer = 5
         result Integer = if (x == 5) 1 else 0
         return :result
-      end@eqTrue
+      end @eqTrue
 
       @neqTrue = () -->
         x Integer = 5
         result Integer = if (x != 3) 1 else 0
         return :result
-      end@neqTrue
+      end @neqTrue
 
       @gtTrue = () -->
         x Integer = 10
         result Integer = if (x > 5) 1 else 0
         return :result
-      end@gtTrue
+      end @gtTrue
 
       @ltTrue = () -->
         x Integer = 3
         result Integer = if (x < 5) 1 else 0
         return :result
-      end@ltTrue
+      end @ltTrue
 
       @gteTrue = () -->
         x Integer = 5
         result Integer = if (x >= 5) 1 else 0
         return :result
-      end@gteTrue
+      end @gteTrue
 
       @lteTrue = () -->
         x Integer = 5
         result Integer = if (x <= 5) 1 else 0
         return :result
-      end@lteTrue
+      end @lteTrue
 
     \ if/else expression
       @singleLine = () -->
         cond Boolean = true
         x Integer = if (cond) 10 else 20
         return result: x
-      end@singleLine
+      end @singleLine
 
       @blockForm = () -->
         x Integer = 1
@@ -67,13 +67,13 @@ describe('if — runtime', () => {
           "def"
         }
         return :result
-      end@blockForm
+      end @blockForm
 
       @elseIf = () -->
         x Integer = 2
         result Integer = if (x == 1) 10 else if (x == 2) 20 else 30
         return :result
-      end@elseIf
+      end @elseIf
 
       \ An 'if' ending a branch's block is the branch's value, in an else or a then.
       @ifInBranch = (a Integer, b Integer) -> {
@@ -90,7 +90,7 @@ describe('if — runtime', () => {
           0
         }
         return :x, :result
-      end@newName
+      end @newName
 
       @readOuter = () -->
         x Integer = 7
@@ -100,18 +100,18 @@ describe('if — runtime', () => {
           0
         }
         return :result
-      end@readOuter
+      end @readOuter
 
     \ if without else + function call
       @noElseFalse = () -->
         result Integer | null = if (false) 42
         return :result
-      end@noElseFalse
+      end @noElseFalse
 
       @noElseTrue = () -->
         result Integer | null = if (true) 42
         return :result
-      end@noElseTrue
+      end @noElseTrue
 
       \ A braced body's tail is its value: an 'if' there too.
       @tailIf = (n Integer) -> {
@@ -141,14 +141,14 @@ describe('if — runtime', () => {
           0
         }
         return :result
-      end@fnCallInIf
+      end @fnCallInIf
 
       square = (
         num Integer
       ) -->
         sq Integer = num * num
         return (result: sq)
-      end#square
+      end square
 
     \ a new name inside a branch
     @Box = *{
@@ -1343,7 +1343,7 @@ describe('if — compile errors', () => {
           x
         }
         return :result
-      end@test
+      end @test
     `)).toThrow(/re-bind.*'x'|'x'.*re-bind|cannot re-bind/i);
   });
 
@@ -1630,7 +1630,7 @@ describe('if — compile errors', () => {
       @test = () -->
         result Integer = if (true) 42 as Integer
         return :result
-      end@test
+      end @test
     `)).toThrow(/if without else can return null/i);
   });
 
@@ -1639,7 +1639,7 @@ describe('if — compile errors', () => {
       @test = () -->
         result Integer = if (true) 1 as Integer else "text" as Text
         return :result
-      end@test
+      end @test
     `)).toThrow(/branch type mismatch/i);
   });
 });
@@ -1808,7 +1808,7 @@ describe('if — `-> v` is not a return', () => {
       ) -->
         if (a > 10) -> "big"
         return "small"
-      end@f
+      end @f
     `)).toThrow();
   });
 

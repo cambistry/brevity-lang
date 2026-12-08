@@ -25,7 +25,7 @@ async function forwardingActor(selfAddr) {
     ) -->
       Sink.take(:p)
       return ()
-    end@fwd
+    end @fwd
   `, { compileOptions: { selfAddr } });
   return compiled.spawn();
 }

@@ -12,20 +12,20 @@ describe('higher-order functions', () => {
       n Integer
     ) -->
       return (n * 2)
-    end#double
+    end double
 
     triple = (
       n Integer
     ) -->
       return (n * 3)
-    end#triple
+    end triple
 
     constant = (
       n Integer
     ) -->
       fn = { n }
       return &fn
-    end#constant
+    end constant
 
     \ public functions
 
@@ -33,44 +33,44 @@ describe('higher-order functions', () => {
       apply = (n, f) -> { r Integer = f(n) }
       result Integer = apply(5, (x Integer) ->  x * 2)
       return :result
-    end@literalPos
+    end @literalPos
 
     @literalNamed = () -->
       compute = (n: Integer, transform:) -> { r Integer = transform(n) }
       result Integer = compute(n: 3, transform: (x Integer) ->  x + 7)
       return :result
-    end@literalNamed
+    end @literalNamed
 
     @fnRef = () -->
       apply = (n, f) -> { r Integer = f(n) }
       result Integer = apply(5, &double)
       return :result
-    end@fnRef
+    end @fnRef
 
     @fnTypedLocal = () -->
       fn Function = (x Integer) ->  x + 1
       r Integer = fn(9)
       return :r
-    end@fnTypedLocal
+    end @fnTypedLocal
 
     @fnVarRef = () -->
       dbl = (x Integer) ->  x * 2
       apply = (n, f) -> { r Integer = f(n) }
       result Integer = apply(5, &dbl)
       return :result
-    end@fnVarRef
+    end @fnVarRef
 
     @forwardRef = () -->
       apply = (n, f) -> { r Integer = f(n) }
       result Integer = apply(5, &triple)
       return :result
-    end@forwardRef
+    end @forwardRef
 
     @returnFn = () -->
       getConst = constant(42)
       result Integer = getConst()
       return :result
-    end@returnFn
+    end @returnFn
 
     @returnFnLambda = () -->
       factory = (n Integer) -> {
@@ -80,7 +80,7 @@ describe('higher-order functions', () => {
       getConst = factory(42)
       result Integer = getConst()
       return :result
-    end@returnFnLambda
+    end @returnFnLambda
   `;
 
   it('function literal as positional arg', async () => {
@@ -152,7 +152,7 @@ describe('higher-order functions — & enforcement', () => {
         double = (x Integer) ->  x * 2
         result Integer = apply(5, double)
         return :result
-      end@go
+      end @go
     `)).toThrow(/use &double/);
   });
 
@@ -163,13 +163,13 @@ describe('higher-order functions — & enforcement', () => {
         f Function
       ) -->
         return f(n) as Integer
-      end#transform
+      end transform
 
       @go = () -->
         double = (x Integer) ->  x * 2
         result Integer = transform(5, double)
         return :result
-      end@go
+      end @go
     `)).toThrow(/use &double/);
   });
 

@@ -179,42 +179,42 @@ describe('wrapped child — runtime with *', () => {
       w = WrapperPos(i)
       :result Integer = w.quadruple(n: 5)
       return :result
-    end@testPos
+    end @testPos
 
     @testAttached = () -->
       i = Inner()
       w = WrapperAttached(i)
       :result Integer = w.quadruple(n: 5)
       return :result
-    end@testAttached
+    end @testAttached
 
     @testKeyed = () -->
       i = Inner()
       w = WrapperKeyed(inner: i)
       :result Integer = w.quadruple(n: 5)
       return :result
-    end@testKeyed
+    end @testKeyed
 
     @testAlias = () -->
       i = Inner()
       w = WrapperAlias(child: i)
       :result Integer = w.quadruple(n: 5)
       return :result
-    end@testAlias
+    end @testAlias
 
     @testSugared = () -->
       i = Inner()
       w = WrapperSugared(child: i)
       :result Integer = w.quadruple(n: 5)
       return :result
-    end@testSugared
+    end @testSugared
 
     @testCached = () -->
       d = Inner()
       c = Cached(d)
       :result Integer = c.compute(n: 7)
       return :result
-    end@testCached
+    end @testCached
   `;
 
   it('positional * delegates to child', async () => {
@@ -282,14 +282,14 @@ describe('wrapped child — independence', () => {
       w = Wrapper(i)
       :result Integer = i.value()
       return :result
-    end@testDirectChild
+    end @testDirectChild
 
     @testViaWrapper = () -->
       i = Inner()
       w = Wrapper(i)
       :result Integer = w.get()
       return :result
-    end@testViaWrapper
+    end @testViaWrapper
   `;
 
   it('child is still callable directly after being wrapped', async () => {
@@ -387,7 +387,7 @@ describe('wrapped child — construction fails when method missing', () => {
         a = A()
         b = B(a)
         return 1
-      end@test
+      end @test
     `)).toThrow(/not_a_meth/);
   });
 
@@ -408,7 +408,7 @@ describe('wrapped child — construction fails when method missing', () => {
         a = A()
         b = B(a)
         return 1
-      end@test
+      end @test
     `)).toThrow(/not_a_meth/);
   });
 
@@ -429,7 +429,7 @@ describe('wrapped child — construction fails when method missing', () => {
         a = A()
         b = B(name: a)
         return 1
-      end@test
+      end @test
     `)).toThrow(/not_a_meth/);
   });
 
@@ -450,7 +450,7 @@ describe('wrapped child — construction fails when method missing', () => {
         a = A()
         b = B(child: a)
         return 1
-      end@test
+      end @test
     `)).toThrow(/not_a_meth/);
   });
 
@@ -471,7 +471,7 @@ describe('wrapped child — construction fails when method missing', () => {
         a = A()
         b = B(child: a)
         return 1
-      end@test
+      end @test
     `)).toThrow(/not_a_meth/);
   });
 
@@ -493,7 +493,7 @@ describe('wrapped child — construction fails when method missing', () => {
         a = A()
         b = B(a)
         return 1
-      end@test
+      end @test
     `)).toThrow(/foo|bar/);
   });
 
@@ -516,7 +516,7 @@ describe('wrapped child — construction fails when method missing', () => {
         a = A()
         b = B(a)
         return 1
-      end@test
+      end @test
     `)).toThrow(/missing/);
   });
 });
@@ -539,7 +539,7 @@ describe('wrapped child — construction succeeds when methods match', () => {
         a = A()
         b = B(a)
         return 1
-      end@test
+      end @test
     `)).not.toThrow();
   });
 
@@ -560,7 +560,7 @@ describe('wrapped child — construction succeeds when methods match', () => {
         a = A()
         b = B(name: a)
         return 1
-      end@test
+      end @test
     `)).not.toThrow();
   });
 
@@ -581,7 +581,7 @@ describe('wrapped child — construction succeeds when methods match', () => {
         a = A()
         b = B(child: a)
         return 1
-      end@test
+      end @test
     `)).not.toThrow();
   });
 
@@ -602,7 +602,7 @@ describe('wrapped child — construction succeeds when methods match', () => {
         a = A()
         b = B(child: a)
         return 1
-      end@test
+      end @test
     `)).not.toThrow();
   });
 
@@ -625,7 +625,7 @@ describe('wrapped child — construction succeeds when methods match', () => {
         a = A()
         b = B(a)
         return 1
-      end@test
+      end @test
     `)).not.toThrow();
   });
 });
@@ -655,7 +655,7 @@ describe('wrapped child — arg type mismatch at construction', () => {
         a = A()
         b = B(a)
         return 1
-      end@test
+      end @test
     `)).toThrow(/type/i);
   });
 
@@ -676,7 +676,7 @@ describe('wrapped child — arg type mismatch at construction', () => {
         a = A()
         b = B(a)
         return "x"
-      end@test
+      end @test
     `)).toThrow(/type/i);
   });
 
@@ -697,7 +697,7 @@ describe('wrapped child — arg type mismatch at construction', () => {
         a = A()
         b = B(a)
         return 1
-      end@test
+      end @test
     `)).toThrow(/type/i);
   });
 
@@ -718,7 +718,7 @@ describe('wrapped child — arg type mismatch at construction', () => {
         a = A()
         b = B(a)
         return 1
-      end@test
+      end @test
     `)).toThrow(/type/i);
   });
 
@@ -739,7 +739,7 @@ describe('wrapped child — arg type mismatch at construction', () => {
         a = A()
         b = B(a)
         return 1
-      end@test
+      end @test
     `)).toThrow(/type/i);
   });
 
@@ -760,7 +760,7 @@ describe('wrapped child — arg type mismatch at construction', () => {
         a = A()
         b = B(child: a)
         return 1
-      end@test
+      end @test
     `)).toThrow(/type/i);
   });
 
@@ -781,7 +781,7 @@ describe('wrapped child — arg type mismatch at construction', () => {
         a = A()
         b = B(child: a)
         return 1
-      end@test
+      end @test
     `)).toThrow(/type/i);
   });
 });
@@ -804,7 +804,7 @@ describe('wrapped child — arg types match at construction', () => {
         a = A()
         b = B(a)
         return 1
-      end@test
+      end @test
     `)).not.toThrow();
   });
 
@@ -825,7 +825,7 @@ describe('wrapped child — arg types match at construction', () => {
         a = A()
         b = B(a)
         return 1
-      end@test
+      end @test
     `)).not.toThrow();
   });
 
@@ -846,7 +846,7 @@ describe('wrapped child — arg types match at construction', () => {
         a = A()
         b = B(a)
         return 1
-      end@test
+      end @test
     `)).not.toThrow();
   });
 
@@ -867,7 +867,7 @@ describe('wrapped child — arg types match at construction', () => {
         a = A()
         b = B(a)
         return 1
-      end@test
+      end @test
     `)).not.toThrow();
   });
 });
@@ -951,7 +951,7 @@ describe('inline constraint — construction fails when constraint not met', () 
         a = A()
         b = B(a)
         return "x"
-      end@test
+      end @test
     `)).toThrow(/@get/);
   });
 
@@ -972,7 +972,7 @@ describe('inline constraint — construction fails when constraint not met', () 
         a = A()
         b = B(a)
         return "x"
-      end@test
+      end @test
     `)).toThrow(/type/i);
   });
 
@@ -993,7 +993,7 @@ describe('inline constraint — construction fails when constraint not met', () 
         a = A()
         b = B(a)
         return "x"
-      end@test
+      end @test
     `)).toThrow(/type/i);
   });
 
@@ -1014,7 +1014,7 @@ describe('inline constraint — construction fails when constraint not met', () 
         a = A()
         b = B(a)
         return "x"
-      end@test
+      end @test
     `)).toThrow(/@set/);
   });
 });
@@ -1037,7 +1037,7 @@ describe('inline constraint — construction succeeds when constraint met', () =
         a = A()
         b = B(a)
         return "x"
-      end@test
+      end @test
     `)).not.toThrow();
   });
 
@@ -1060,7 +1060,7 @@ describe('inline constraint — construction succeeds when constraint met', () =
         a = A()
         b = B(a)
         return "x"
-      end@test
+      end @test
     `)).not.toThrow();
   });
 });
@@ -1115,28 +1115,28 @@ const constraintRuntimeScript = `
     w = WrapperMultiLine(i)
     :result Integer = w.do(id: 3)
     return :result
-  end@testMultiLine
+  end @testMultiLine
 
   @testInlineConstraint = () -->
     i = Inner()
     w = WrapperInline(i)
     :result Integer = w.quadruple(n: 5)
     return :result
-  end@testInlineConstraint
+  end @testInlineConstraint
 
   @testCastDelegate = () -->
     i = Inner()
     w = WrapperCast(i)
     :result Integer = w.compute(n: 5)
     return :result
-  end@testCastDelegate
+  end @testCastDelegate
 
   @testCastNarrow = () -->
     i = Inner()
     w = WrapperNarrow(i)
     :result Integer = w.go(n: 5)
     return :result
-  end@testCastNarrow
+  end @testCastNarrow
 `;
 
 describe('inline constraint — multi-line form', () => {
@@ -1188,7 +1188,7 @@ describe('inline constraint — multi-line form', () => {
         a = A()
         b = B(a)
         return "x"
-      end@test
+      end @test
     `)).toThrow(/@query/);
   });
 });
@@ -1247,7 +1247,7 @@ describe('service coercion — compilation', () => {
         a = A()
         b = B(a)
         return 1
-      end@test
+      end @test
     `)).not.toThrow();
   });
 
@@ -1269,7 +1269,7 @@ describe('service coercion — compilation', () => {
         a = A()
         b = B(a)
         return 1
-      end@test
+      end @test
     `)).toThrow(/missing/);
   });
 
@@ -1291,7 +1291,7 @@ describe('service coercion — compilation', () => {
         a = A()
         b = B(a)
         return 1
-      end@test
+      end @test
     `)).toThrow(/type/i);
   });
 
@@ -1313,7 +1313,7 @@ describe('service coercion — compilation', () => {
         a = A()
         b = B(a)
         return 1
-      end@test
+      end @test
     `)).toThrow(/type/i);
   });
 
@@ -1335,7 +1335,7 @@ describe('service coercion — compilation', () => {
         a = A()
         b = B(a)
         return 1
-      end@test
+      end @test
     `)).not.toThrow();
   });
 
@@ -1399,7 +1399,7 @@ describe('service coercion — runtime', () => {
         b = B(a)
         :result Integer = b.action(x: 1)
         return :result
-      end@test
+      end @test
     `)).not.toThrow();
   });
 });

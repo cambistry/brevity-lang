@@ -10,7 +10,7 @@ describe('conditional return in while — runtime', () => {
         if (x > 5) { return "early" }
       }
       return "fallthrough"
-    end@blockGuard
+    end @blockGuard
 
     @noTrigger = () -->
       x *Integer = 0
@@ -19,7 +19,7 @@ describe('conditional return in while — runtime', () => {
         if (x > 100) { return "never" }
       }
       return "after-loop"
-    end@noTrigger
+    end @noTrigger
 
     @singleLineGuard = () -->
       x *Integer = 0
@@ -28,7 +28,7 @@ describe('conditional return in while — runtime', () => {
         if (x > 4) return "early-sl"
       }
       return "fallthrough"
-    end@singleLineGuard
+    end @singleLineGuard
 
     @ifElseInWhile = () -->
       x *Integer = 0
@@ -38,7 +38,7 @@ describe('conditional return in while — runtime', () => {
         else { return "impossible" }
       }
       return "unreachable"
-    end@ifElseInWhile
+    end @ifElseInWhile
 
     \ conditional return inside repeat until — public handler
     @blockGuard2 = () -->
@@ -48,7 +48,7 @@ describe('conditional return in while — runtime', () => {
         if (x > 7) { return "early" }
       }
       return "fallthrough"
-    end@blockGuard2
+    end @blockGuard2
 
     @noTrigger2 = () -->
       x *Integer = 0
@@ -57,7 +57,7 @@ describe('conditional return in while — runtime', () => {
         if (x > 100) { return "never" }
       }
       return "after-loop"
-    end@noTrigger2
+    end @noTrigger2
 
     @singleLine = () -->
       x *Integer = 0
@@ -66,7 +66,7 @@ describe('conditional return in while — runtime', () => {
         if (x > 6) return "sl-early"
       }
       return "fallthrough"
-    end@singleLine
+    end @singleLine
 
     \ conditional return inside repeat while — lambda
     @check = () -->
@@ -81,7 +81,7 @@ describe('conditional return in while — runtime', () => {
       hit Text = fn(10)
       miss Text = fn(2)
       return :hit, :miss
-    end@check
+    end @check
 
     @checkSingleLine = () -->
       fn = (limit Integer) -> {
@@ -95,7 +95,7 @@ describe('conditional return in while — runtime', () => {
       hit Text = fn(10)
       miss Text = fn(2)
       return :hit, :miss
-    end@checkSingleLine
+    end @checkSingleLine
 
     \ conditional return inside repeat while — lineal
     scan = (
@@ -107,7 +107,7 @@ describe('conditional return in while — runtime', () => {
         if (x > 3) { return "found" }
       }
       return "none"
-    end#scan
+    end scan
 
     scanUntil = (
       limit Integer
@@ -118,7 +118,7 @@ describe('conditional return in while — runtime', () => {
         if (x > 4) { return "found" }
       }
       return "none"
-    end#scanUntil
+    end scanUntil
   `;
 
   // ═══════════════════════════════════════════════════════════════════════════════

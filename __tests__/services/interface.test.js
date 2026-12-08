@@ -7,7 +7,7 @@ describe('service interface — input signatures', () => {
     const { interface: iface } = extract(`
       @ping = () -->
         return 1
-      end@ping
+      end @ping
     `);
     expect(iface.service).toEqual({ public: { ping: [{ re: ['Integer'], writes: false }] } });
   });
@@ -18,7 +18,7 @@ describe('service interface — input signatures', () => {
         name: Text
       ) -->
         return greeting: "hi"
-      end@greet
+      end @greet
     `);
     expect(iface.service).toEqual({
       public: { greet: [{ args: [{ name: 'Text' }], re: [{ greeting: 'Text' }], writes: false }] },
@@ -31,7 +31,7 @@ describe('service interface — input signatures', () => {
         n Integer
       ) -->
         return n + n
-      end@double
+      end @double
     `);
     expect(iface.service).toEqual({ public: { double: [{ args: ['Integer'], re: ['Integer'], writes: false }] } });
   });
@@ -43,7 +43,7 @@ describe('service interface — input signatures', () => {
         label: Text
       ) -->
         return 0, result: "ok"
-      end@compute
+      end @compute
     `);
     expect(iface.service).toEqual({
       public: {
@@ -68,7 +68,7 @@ describe('service interface — -> signatures', () => {
         n Integer
       ) -->
         return n * n
-      end@square
+      end @square
     `);
     expect(iface.service).toEqual({ public: { square: [{ args: ['Integer'], re: ['Integer'], writes: false }] } });
   });
@@ -79,7 +79,7 @@ describe('service interface — -> signatures', () => {
         key: Text
       ) -->
         return value: "found"
-      end@lookup
+      end @lookup
     `);
     expect(iface.service).toEqual({ public: { lookup: [{ args: [{ key: 'Text' }], re: [{ value: 'Text' }], writes: false }] } });
   });
@@ -90,7 +90,7 @@ describe('service interface — -> signatures', () => {
         msg: Text
       ) -->
         return :msg
-      end@echo
+      end @echo
     `);
     expect(iface.service).toEqual({ public: { echo: [{ args: [{ msg: 'Text' }], re: [{ msg: 'Text' }], writes: false }] } });
   });
@@ -102,7 +102,7 @@ describe('service interface — -> signatures', () => {
         b Integer
       ) -->
         return a / b, remainder: 0
-      end@divide
+      end @divide
     `);
     expect(iface.service).toEqual({
       public: {
@@ -144,7 +144,7 @@ describe('service interface — multiple public functions', () => {
     const source = `
       @ping = () -->
         return 1
-      end@ping
+      end @ping
       @log. = (msg: Text) -> {}
     `;
     expect(extract(source).interface.service).toEqual(
@@ -163,11 +163,11 @@ describe('service interface — multiple public functions', () => {
         key: Text
       ) -->
         return value: "v"
-      end@get
+      end @get
       @set. = (key: Text, value: Text) -> {}
       @count = () -->
         return 0
-      end@count
+      end @count
     `;
     expect(extract(source).interface.service).toEqual(
       {
@@ -205,12 +205,12 @@ describe('service interface — private function excluded', () => {
         msg: Text
       ) -->
         return :msg
-      end@echo
+      end @echo
       helper = (
         n Integer
       ) -->
         return (result: n)
-      end#helper
+      end helper
     `;
     expect(extract(source).interface.service).toEqual({ public: { echo: [{ args: [{ msg: 'Text' }], re: [{ msg: 'Text' }], writes: false }] } });
   });
@@ -221,7 +221,7 @@ describe('service interface — private function excluded', () => {
         n Integer
       ) -->
         return (result: n)
-      end#helper
+      end helper
     `;
     expect(extract(source).interface.service).toEqual({});
   });
@@ -237,7 +237,7 @@ describe('service interface — optional args', () => {
         b Integer = 0
       ) -->
         return (a + b)
-      end@add
+      end @add
     `);
     expect(iface.service).toEqual({
       public: { add: [{ args: ['Integer', ['%opt', 'Integer']], re: ['Integer'], writes: false }] },
@@ -251,7 +251,7 @@ describe('service interface — optional args', () => {
         greeting: Text = "hello"
       ) -->
         return result: (name + greeting)
-      end@greet
+      end @greet
     `);
     expect(iface.service).toEqual({
       public: {
@@ -272,7 +272,7 @@ describe('service interface — optional args', () => {
         retries Integer = 3
       ) -->
         return retries
-      end@ping
+      end @ping
     `);
     expect(iface.service).toEqual({ public: { ping: [{ args: [['%opt', 'Integer']], re: ['Integer'], writes: false }] } });
   });
@@ -285,7 +285,7 @@ describe('service interface — optional args', () => {
         offset: Integer = 0
       ) -->
         return result: "ok"
-      end@search
+      end @search
     `);
     expect(iface.service).toEqual({
       public: {
@@ -307,7 +307,7 @@ describe('service interface — optional args', () => {
         b=100
       ) -->
         return (a + b)
-      end@compute
+      end @compute
     `);
     expect(iface.service).toEqual({
       public: { compute: [{ args: ['Integer', ['%opt', 'Integer']], re: ['Integer'], writes: false }] },
@@ -469,7 +469,7 @@ describe('service interface — imported type address resolution', () => {
 
       @get = () -->
         return Pair(key: "a", value: "b") as Pair
-      end@get
+      end @get
     `);
     expect(iface.service).toEqual({ public: { get: [{ re: ['/services/pair'], writes: false }] } });
   });
@@ -501,7 +501,7 @@ describe('service interface — imported type address resolution', () => {
         p Pair
       ) -->
         return count: 1
-      end@process
+      end @process
     `);
     expect(iface.service).toEqual({
       public: {
@@ -522,7 +522,7 @@ describe('service interface — imported type address resolution', () => {
 
       @list = () -->
         return items as List[Item]
-      end@list
+      end @list
     `);
     expect(iface.service).toEqual({ public: { list: [{ re: [['%t', 'List', ['/models/item']]], writes: false }] } });
   });
@@ -535,7 +535,7 @@ describe('service interface — imported type address resolution', () => {
         key: Text
       ) -->
         return result as Item | null
-      end@find
+      end @find
     `);
     expect(iface.service).toEqual({
       public: {
@@ -553,7 +553,7 @@ describe('service interface — imported type address resolution', () => {
         u User
       ) -->
         return s as Session
-      end@login
+      end @login
     `);
     expect(iface.service).toEqual({ public: { login: [{ args: ['/models/user'], re: ['/models/session'], writes: false }] } });
   });
@@ -566,7 +566,7 @@ describe('service interface — imported type address resolution', () => {
         db: DB
       ) -->
         return result: "ok"
-      end@query
+      end @query
     `);
     expect(iface.service).toEqual({
       public: { query: [{ args: [{ db: '/services/db' }], re: [{ result: 'Text' }], writes: false }] },
@@ -588,7 +588,7 @@ describe('service interface — imported type address resolution', () => {
 
       @make = () -->
         return Geo::Point(1, 2) as Geo::Point
-      end@make
+      end @make
     `);
     expect(iface.service).toEqual({ public: { make: [{ re: ['./geometry:Point'], writes: false }] } });
   });
@@ -622,7 +622,7 @@ describe('service interface — as declarations', () => {
       as Integer = () -> 100
       @get = () -->
         return 1
-      end@get
+      end @get
     `);
     expect(iface.service).toEqual({
       public: { get: [{ re: ['Integer'], writes: false }], $as: [{ re: ['Integer'], writes: false }] },
@@ -635,7 +635,7 @@ describe('service interface — as declarations', () => {
       as Integer = () -> 100
       @get = () -->
         return num: 100
-      end@get
+      end @get
     `);
     expect(iface.service).toEqual({
       public: {
@@ -681,7 +681,7 @@ describe('service interface — as declarations', () => {
       as Token = () -> Token()
       @get = () -->
         return 1
-      end@get
+      end @get
     `);
     expect(iface.service).toEqual({
       public: {
@@ -701,7 +701,7 @@ describe('service interface — general unions', () => {
         x Integer | Text
       ) -->
         return result: x
-      end@echo
+      end @echo
     `);
     expect(iface.service).toEqual({
       public: {
@@ -722,7 +722,7 @@ describe('service interface — general unions', () => {
         x: Integer | Text
       ) -->
         return result: x
-      end@echo
+      end @echo
     `);
     expect(iface.service).toEqual({
       public: {
@@ -743,7 +743,7 @@ describe('service interface — general unions', () => {
         x: Integer | Text | Boolean
       ) -->
         return :x
-      end@echo
+      end @echo
     `);
     expect(iface.service).toEqual({
       public: {
@@ -764,7 +764,7 @@ describe('service interface — general unions', () => {
         flag Boolean
       ) -->
         return result as Integer | Text
-      end@pick
+      end @pick
     `);
     expect(iface.service).toEqual({
       public: { pick: [{ args: ['Boolean'], re: [['%or', 'Integer', 'Text']], writes: false }] },
@@ -777,7 +777,7 @@ describe('service interface — general unions', () => {
         x Integer | Text | null
       ) -->
         return result as Integer | Text | null
-      end@maybe
+      end @maybe
     `);
     expect(iface.service).toEqual({
       public: {
@@ -825,7 +825,7 @@ describe('service interface — void-returning public functions', () => {
     const { interface: iface } = extract(`
       @noop = () -->
         ()
-      end@noop
+      end @noop
     `);
     expect(iface.service).toEqual({ public: { noop: [{ re: [], writes: false }] } });
   });
@@ -834,7 +834,7 @@ describe('service interface — void-returning public functions', () => {
     const { interface: iface } = extract(`
       @noop = () -->
         return ()
-      end@noop
+      end @noop
     `);
     expect(iface.service).toEqual({ public: { noop: [{ re: [], writes: false }] } });
   });
@@ -843,7 +843,7 @@ describe('service interface — void-returning public functions', () => {
     const { interface: iface } = extract(`
       @noop = () -->
         { }
-      end@noop
+      end @noop
     `);
     expect(iface.service).toEqual({ public: { noop: [{ re: [['%f', { re: [], writes: false }]], writes: false }] } });
   });

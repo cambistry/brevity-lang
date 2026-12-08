@@ -257,7 +257,7 @@ describe('class interface — private classes excluded', () => {
       h = Helper(5)
       :value Integer = h.get()
       return :value as Integer
-    end@use
+    end @use
   `);
 
   it('leaves out a private class and its members, keeping public entries', () => {

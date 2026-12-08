@@ -8,13 +8,13 @@ describe('repeat until', () => {
         x <- x - 1
       }
       return :x
-    end@blockBody
+    end @blockBody
 
     @singleLine = () -->
       x *Integer = 3
       repeat until x <= 0 x <- x - 1
       return :x
-    end@singleLine
+    end @singleLine
 
     @parenCondition = () -->
       x *Integer = 4
@@ -22,7 +22,7 @@ describe('repeat until', () => {
         x <- x - 1
       }
       return :x
-    end@parenCondition
+    end @parenCondition
 
     @accumulator = (
       limit Integer
@@ -32,7 +32,7 @@ describe('repeat until', () => {
         x <- x + 1
       }
       return :x
-    end@accumulator
+    end @accumulator
   `;
 
   it('block body — repeat until x <= 0', async () => {
@@ -65,12 +65,12 @@ describe('repeat until — tail repeat in a `!` function → self', () => {
       repeat until x <= 0 {
         x <- x - 1
       }
-    end@publicTailBlock!
+    end @publicTailBlock!
 
     @publicTailSingleLine! = () -->
       x <- 3
       repeat until x <= 0 x <- x - 1
-    end@publicTailSingleLine!
+    end @publicTailSingleLine!
 
     @callPrivateTailLambda! = () -->
       x <- 3
@@ -81,7 +81,7 @@ describe('repeat until — tail repeat in a `!` function → self', () => {
       }
       fn!()
       return ack: "ok"
-    end@callPrivateTailLambda!
+    end @callPrivateTailLambda!
   `;
 
   it('public handler, tail repeat block — returns self', async () => {
@@ -108,7 +108,7 @@ describe('repeat until — compile errors (repeat is non-assignable)', () => {
         x *Integer = 5
         y = repeat until x <= 0 { x <- x - 1 }
         return :y
-      end@test
+      end @test
     `)).toThrow(/repeat|unexpected.*expression/i);
   });
 
@@ -117,7 +117,7 @@ describe('repeat until — compile errors (repeat is non-assignable)', () => {
       @test = () -->
         x *Integer = 5
         return result: (repeat until x <= 0 { x <- x - 1 })
-      end@test
+      end @test
     `)).toThrow(/repeat|unexpected.*expression/i);
   });
 
@@ -132,7 +132,7 @@ describe('repeat until — compile errors (repeat is non-assignable)', () => {
         }
         result = fn!()
         return :result
-      end@test
+      end @test
     `)).toThrow(/cannot.*bind|unassignable|\(\)/i);
   });
 });

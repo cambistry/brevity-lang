@@ -10,7 +10,7 @@ describe('void return — runtime', () => {
     \ lineal, empty body
 
     @linealHeaderEmpty = () -->
-    end@linealHeaderEmpty
+    end @linealHeaderEmpty
 
     \ void return — public functions, () as tail value
     \ delimited body, implicit () tail
@@ -33,26 +33,26 @@ describe('void return — runtime', () => {
 
     @linealImplicit = () -->
       ()
-    end@linealImplicit
+    end @linealImplicit
 
     \ lineal body, explicit -> ()
 
     @linealExplicit = () -->
       return ()
-    end@linealExplicit
+    end @linealExplicit
 
     \ lineal body, ->() tight
 
     @linealTight = () -->
       return ()
-    end@linealTight
+    end @linealTight
 
     \ void return — private functions, empty body {}
     @callEmptyLambda = () -->
       fn = () -> { }
       fn()
       return ack: "ok"
-    end@callEmptyLambda
+    end @callEmptyLambda
   `;
 
   // ═══════════════════════════════════════════════════════════════════════════════
@@ -147,19 +147,19 @@ describe('void return — private functions, () as tail value', () => {
       fn = () -> { () }
       fn()
       return ack: "ok"
-    end@callDelimImplicit
+    end @callDelimImplicit
 
     @callDelimExplicit = () -->
       fn = () -> { return () }
       fn()
       return ack: "ok"
-    end@callDelimExplicit
+    end @callDelimExplicit
 
     @callInlineArrow = () -->
       fn = () -> ()
       fn()
       return ack: "ok"
-    end@callInlineArrow
+    end @callInlineArrow
   `;
 
   // Lineal-form private functions are declared at top level (not nested inside
@@ -167,15 +167,15 @@ describe('void return — private functions, () as tail value', () => {
   const linealScript = `
     voidImplicit = () -->
       ()
-    end#voidImplicit
+    end voidImplicit
 
     voidExplicit = () -->
       return ()
-    end#voidExplicit
+    end voidExplicit
 
     voidTight = () -->
       return ()
-    end#voidTight
+    end voidTight
   `;
 
   it('lambda { () } — implicit tail', async () => {
@@ -232,7 +232,7 @@ describe('void return — compile errors', () => {
         fn = () -> { }
         x Integer = fn()
         return :x
-      end@test
+      end @test
     `)).toThrow(/cannot.*bind|unassignable|\(\)/i);
   });
 
@@ -242,7 +242,7 @@ describe('void return — compile errors', () => {
         fn = () -> ()
         x = fn()
         return :x
-      end@test
+      end @test
     `)).toThrow(/cannot.*bind|unassignable|\(\)/i);
   });
 
@@ -253,7 +253,7 @@ describe('void return — compile errors', () => {
         double = (n) -> n * 2
         result Integer = double(fn())
         return :result
-      end@test
+      end @test
     `)).toThrow(/cannot.*use|unassignable|\(\)/i);
   });
 
@@ -263,7 +263,7 @@ describe('void return — compile errors', () => {
         fn = () -> ()
         x Integer = 1 + fn()
         return :x
-      end@test
+      end @test
     `)).toThrow(/cannot.*use|unassignable|\(\)/i);
   });
 
@@ -272,7 +272,7 @@ describe('void return — compile errors', () => {
       @test = () -->
         fn = () -> ()
         return result: fn()
-      end@test
+      end @test
     `)).toThrow(/cannot.*use|unassignable|\(\)/i);
   });
 });
@@ -290,7 +290,7 @@ describe('void return — `()` literal is non-assignable', () => {
       @test = () -->
         x = ()
         return :x
-      end@test
+      end @test
     `)).toThrow(/unexpected.*expression|unassignable|\(\)/i);
   });
 
@@ -300,7 +300,7 @@ describe('void return — `()` literal is non-assignable', () => {
       @test = () -->
         result = noop(())
         return :result
-      end@test
+      end @test
     `)).toThrow(/unexpected.*expression|unassignable|\(\)/i);
   });
 
@@ -309,7 +309,7 @@ describe('void return — `()` literal is non-assignable', () => {
       @test = () -->
         x Integer = 1 + ()
         return :x
-      end@test
+      end @test
     `)).toThrow(/unexpected.*expression|unassignable|\(\)/i);
   });
 
@@ -317,7 +317,7 @@ describe('void return — `()` literal is non-assignable', () => {
     expect(() => compileSource(`
       @test = () -->
         return result: ()
-      end@test
+      end @test
     `)).toThrow(/unexpected.*expression|unassignable|\(\)/i);
   });
 });

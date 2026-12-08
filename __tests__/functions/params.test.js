@@ -12,13 +12,13 @@ describe('function params — all forms', () => {
       fn = (name:) -> { name }
       result Integer = fn(name: 42)
       return :result
-    end@namedSigil
+    end @namedSigil
 
     @namedTyped = () -->
       fn = (n: Integer) -> { n * 2 }
       result Integer = fn(n: 5)
       return :result
-    end@namedTyped
+    end @namedTyped
 
     \ key-mapped
 
@@ -26,19 +26,19 @@ describe('function params — all forms', () => {
       fn = (label: x) -> { x + 1 }
       result Integer = fn(label: 9)
       return :result
-    end@keyMapped
+    end @keyMapped
 
     @keyMappedTwo = () -->
       fn = (first: a, last: b) -> { a + b }
       result Integer = fn(first: 3, last: 4)
       return :result
-    end@keyMappedTwo
+    end @keyMappedTwo
 
     @keyMappedTyped = () -->
       fn = (label: x Integer) -> { x + 1 }
       result Integer = fn(label: 9)
       return :result
-    end@keyMappedTyped
+    end @keyMappedTyped
 
     \ mixed positional + named
 
@@ -46,13 +46,13 @@ describe('function params — all forms', () => {
       fn = (a, b:) -> { a + b }
       result Integer = fn(3, b: 4)
       return :result
-    end@mixedPosNamed
+    end @mixedPosNamed
 
     @twoNamed = () -->
       fn = (a:, b:) -> { a + b }
       result Integer = fn(a: 10, b: 20)
       return :result
-    end@twoNamed
+    end @twoNamed
 
     \ positional
 
@@ -60,13 +60,13 @@ describe('function params — all forms', () => {
       fn = (a, b) -> { a + b }
       result Integer = fn(3, 4)
       return :result
-    end@twoPosUntyped
+    end @twoPosUntyped
 
     @twoPosTyped = () -->
       fn = (a Integer, b Integer) -> { a + b }
       result Integer = fn(3, 4)
       return :result
-    end@twoPosTyped
+    end @twoPosTyped
 
     \ no params
 
@@ -74,7 +74,7 @@ describe('function params — all forms', () => {
       fn = { 42 }
       result Integer = fn()
       return :result
-    end@noParam
+    end @noParam
   `;
 
   it('(:name) ->  binds named field', async () => {
@@ -202,13 +202,13 @@ describe('function params — optional defaults', () => {
       fn = (a, b Integer = 10) -> { a + b }
       result Integer = fn(3)
       return :result
-    end@posDefault
+    end @posDefault
 
     @posDefaultProvided = () -->
       fn = (a, b Integer = 10) -> { a + b }
       result Integer = fn(3, 5)
       return :result
-    end@posDefaultProvided
+    end @posDefaultProvided
 
     \ inferred default
 
@@ -216,7 +216,7 @@ describe('function params — optional defaults', () => {
       fn = (a, b=100) -> { a + b }
       result Integer = fn(7)
       return :result
-    end@inferredDefault
+    end @inferredDefault
 
     \ named default
 
@@ -224,13 +224,13 @@ describe('function params — optional defaults', () => {
       fn = (a: Integer, b: Integer = 50) -> { a + b }
       result Integer = fn(a: 3)
       return :result
-    end@namedDefault
+    end @namedDefault
 
     @namedDefaultProvided = () -->
       fn = (a: Integer, b: Integer = 50) -> { a + b }
       result Integer = fn(a: 3, b: 7)
       return :result
-    end@namedDefaultProvided
+    end @namedDefaultProvided
 
     \ mixed positional + named default
 
@@ -238,7 +238,7 @@ describe('function params — optional defaults', () => {
       fn = (a, b: Integer = 20) -> { a + b }
       result Integer = fn(5)
       return :result
-    end@mixedDefault
+    end @mixedDefault
 
     \ string default
 
@@ -246,7 +246,7 @@ describe('function params — optional defaults', () => {
       fn = (a: Text, b: Text = "world") -> { a + " " + b }
       result Text = fn(a: "hello")
       return :result
-    end@stringDefault
+    end @stringDefault
   `;
 
   it('positional default — omitted', async () => {
@@ -317,13 +317,13 @@ describe('function params — expression defaults', () => {
       fn = (a Integer, b Integer = a + 100) -> { a + b }
       result Integer = fn(3)
       return :result
-    end@local
+    end @local
 
     @localLater = () -->
       fn = (a Integer = b + 1, b: Integer = 10) -> { a + b }
       result Integer = fn(b: 4)
       return :result
-    end@localLater
+    end @localLater
   `;
 
   it('an omitted arg takes the expression', async () => {

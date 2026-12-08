@@ -30,13 +30,13 @@ describe('type indexing — runtime', () => {
         b Blob = "hello"
         t Text = b as Text
         return result: Text.size(t)
-      end@blobToText
+      end @blobToText
 
       @textToBlob = () -->
         t Text = "hello"
         b Blob = t as Blob
         return result: Blob.size(b)
-      end@textToBlob
+      end @textToBlob
 
     \ Regex edge cases
       @reContainsDigits = () -> result: Text.contains("abc 123 def", /\d+/)

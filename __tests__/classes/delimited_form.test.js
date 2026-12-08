@@ -11,7 +11,7 @@ describe('constructor delimited form — compilation', () => {
         g = Greeter()
         :greeting Text = g.hello()
         return :greeting
-      end@test
+      end @test
     `)).not.toThrow();
   });
 
@@ -25,7 +25,7 @@ describe('constructor delimited form — compilation', () => {
         c = Counter(0)
         :value Integer = c.get()
         return :value
-      end@test
+      end @test
     `)).not.toThrow();
   });
 
@@ -38,7 +38,7 @@ describe('constructor delimited form — compilation', () => {
         p = Pair(3, 4)
         :total Integer = p.sum()
         return :total
-      end@test
+      end @test
     `)).not.toThrow();
   });
 });
@@ -62,19 +62,19 @@ describe('constructor delimited form — runtime', () => {
       g = Greeter()
       :greeting Text = g.hello()
       return :greeting
-    end@testGreeter
+    end @testGreeter
 
     @testCounter = () -->
       c = Counter(10)
       :value Integer = c.get()
       return :value
-    end@testCounter
+    end @testCounter
 
     @testPair = () -->
       p = Pair(3, 4)
       :total Integer = p.sum()
       return :total
-    end@testPair
+    end @testPair
   `;
 
   it('no-param constructor works', async () => {
@@ -164,43 +164,43 @@ describe('constructor delimited form — optional args — runtime', () => {
       p = Below(3)
       :total Integer = p.sum()
       return :total
-    end@testBelowDefault
+    end @testBelowDefault
 
     @testOffsetDefault = () -->
       p = Offset(3)
       :total Integer = p.sum()
       return :total
-    end@testOffsetDefault
+    end @testOffsetDefault
 
     @testOffsetGiven = () -->
       p = Offset(3, b: 0 - 5)
       :total Integer = p.sum()
       return :total
-    end@testOffsetGiven
+    end @testOffsetGiven
 
     @testPairBoth = () -->
       p = Pair(3, 4)
       :total Integer = p.sum()
       return :total
-    end@testPairBoth
+    end @testPairBoth
 
     @testPairDefault = () -->
       p = Pair(3)
       :total Integer = p.sum()
       return :total
-    end@testPairDefault
+    end @testPairDefault
 
     @testDefaultsBoth = () -->
       d = Defaults(1, 2)
       :total Integer = d.sum()
       return :total
-    end@testDefaultsBoth
+    end @testDefaultsBoth
 
     @testDefaultsNone = () -->
       d = Defaults()
       :total Integer = d.sum()
       return :total
-    end@testDefaultsNone
+    end @testDefaultsNone
   `;
 
   it('both args provided', async () => {
@@ -332,37 +332,37 @@ describe('constructor delimited form — expression defaults', () => {
       s = Sum(1)
       :total Integer = s.sum()
       return :total
-    end@omitted
+    end @omitted
 
     @given = () -->
       s = Sum(1, 5)
       :total Integer = s.sum()
       return :total
-    end@given
+    end @given
 
     @later = () -->
       s = Later()
       :total Integer = s.sum()
       return :total
-    end@later
+    end @later
 
     @laterByName = () -->
       s = Later(b: 4)
       :total Integer = s.sum()
       return :total
-    end@laterByName
+    end @laterByName
 
     @fromFile = () -->
       s = FromFile(3)
       :total Integer = s.sum()
       return :total
-    end@fromFile
+    end @fromFile
 
     @sub = () -->
       s = Sub()
       :total Integer = s.sum()
       return :total
-    end@sub
+    end @sub
   `;
 
   it('an omitted arg takes the expression', async () => {

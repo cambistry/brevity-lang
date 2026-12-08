@@ -6,31 +6,31 @@ describe('Function types', () => {
       fn (Integer) -> (Boolean) = (x Integer) -> { x > 0 }
       result Boolean = fn(5)
       return result
-    end@basic
+    end @basic
 
     @namedArgs = () -->
       fn (msg: Text, flag: Boolean) -> (Text) = (msg: Text, flag: Boolean) -> { "result" }
       result Text = fn(msg: "hello", flag: true)
       return result
-    end@namedArgs
+    end @namedArgs
 
     @namedOutput = () -->
       fn () -> (output: Text) = { return (output: "result") }
       :output Text = fn()
       return output
-    end@namedOutput
+    end @namedOutput
     @mixedArgs = () -->
       fn (Text, find: Text, replace: Text) -> (Text) = (s Text, find: Text, replace: Text) -> { "replaced" }
       result Text = fn("hello world", find: "world", replace: "earth")
       return result
-    end@mixedArgs
+    end @mixedArgs
 
     @structureField = () -->
       s = (fn: (x Integer) -> { x * 2 })
       :fn = s
       result Integer = fn(10)
       return result
-    end@structureField
+    end @structureField
   `;
 
   it('basic function type parsing and assignment', async () => {
@@ -76,7 +76,7 @@ describe('Function types — compile errors', () => {
         f = (x Text) -> { 100 }
         f2 () -> (Integer) = f
         return f2()
-      end@test
+      end @test
     `;
     expect(() => compileSource(source)).toThrow(/function signature mismatch/i);
   });

@@ -7,14 +7,14 @@ describe('recursion', () => {
     ) -->
       b Integer = if (a > 0) drainFn(a - 1) else 0
       return b
-    end#drainFn
+    end drainFn
     @factorial = () -->
       fact = (n) -> {
         r Integer = if (n > 1) n * fact(n - 1) as Integer else 1
       }
       result Integer = fact(5)
       return :result
-    end@factorial
+    end @factorial
   `;
 
   it('recursive drain counts down to 0', async () => {

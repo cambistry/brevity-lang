@@ -85,7 +85,7 @@ summary = (n Integer) -->
     :doubled,
     label: "done"
   )
-end#summary
+end summary
 ```
 
 Call sites can destructure the returned list directly:
@@ -94,7 +94,7 @@ Call sites can destructure the returned list directly:
 @pipe = () -->
   v Integer, :doubled Integer, label: lbl Text = summary(5)
   return :v, :doubled, :lbl
-end@pipe
+end @pipe
 ```
 
 This is one of Brevity's data-piping tools. A call can pass through a
@@ -140,7 +140,7 @@ file.
   n Integer
 ) -->
   return result: n * 2
-end@doubleLineal
+end @doubleLineal
 ```
 
 Replying functions yield a value with `return`, or implicitly from a one-liner
@@ -332,7 +332,7 @@ use Remote = "Remote" as {
 @fetch = (url: Text) -->
   :response Text = Remote.get(:url)
   return :response
-end@fetch
+end @fetch
 ```
 
 The call to `Remote.get(:url)` is source-level syntax for a typed CAM message

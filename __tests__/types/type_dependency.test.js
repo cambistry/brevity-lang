@@ -10,7 +10,7 @@ describe('type dependency — interface extraction', () => {
         url: Text
       ) -->
         return response: "hello" as Text
-      end@get
+      end @get
     `);
     expect(iface.service).toEqual({ public: { get: [{ args: [{ url: 'Text' }], re: [{ response: 'Text' }], writes: false }] } });
   });
@@ -21,7 +21,7 @@ describe('type dependency — interface extraction', () => {
         key: Text
       ) -->
         return value: "v" as Text
-      end@read
+      end @read
 
       @write. = (key: Text, value: Text) -> {}
     `);
@@ -58,26 +58,26 @@ describe('type dependency — grounded -> types', () => {
     ) -->
       :response Text = Remote.get(:url)
       return :response
-    end@fetch
+    end @fetch
 
     @compute = (
       n: Integer
     ) -->
       :result Integer = Math.double(:n)
       return answer: result + 1
-    end@compute
+    end @compute
 
     @get = (
       url: Text
     ) -->
       return response: "hello" as Text
-    end@get
+    end @get
 
     @double = (
       n: Integer
     ) -->
       return result: n * 2
-    end@double
+    end @double
   `;
 
   it('remote replies to get', async () => {
@@ -123,7 +123,7 @@ describe('type dependency — a remote\'s reply typed by its document', () => {
       url: Text
     ) -->
       return response: "hello" as Text
-    end@get
+    end @get
   `).interface.service;
   const script = `
     use Remote
@@ -133,14 +133,14 @@ describe('type dependency — a remote\'s reply typed by its document', () => {
     ) -->
       :response = Remote.get(:url)
       return :response
-    end@fetch
+    end @fetch
 
     @fetchAs = (
       url: Text
     ) -->
       :response = Remote.get(:url)
       return :response as Text
-    end@fetchAs
+    end @fetchAs
   `;
 
   it('the reply of a name a remote gave carries its documented type', async () => {
@@ -178,11 +178,11 @@ describe('type dependency — remote interface inference', () => {
       ) -->
         :result Integer = B.compute(:n)
         return answer: result
-      end@ask
+      end @ask
 
       @get_start = () -->
         return start: 10 as Integer
-      end@get_start
+      end @get_start
     `;
     const sourceB = `
       use A = "A" as {
@@ -194,7 +194,7 @@ describe('type dependency — remote interface inference', () => {
       ) -->
         :start Integer = A.get_start()
         return result: n + start
-      end@compute
+      end @compute
     `;
 
     const ifaceA = extract(sourceA).interface.service;

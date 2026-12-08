@@ -97,7 +97,7 @@ ticketFrom = (slug Text)
     status: status ?? "inbox"
     created: created ?? ""
   )
-end#ticketFrom
+end ticketFrom
 
 \ Every ticket, read from its file.
 Tickets = *()
@@ -120,7 +120,7 @@ Tickets = *()
     all.append!(Ticket(:slug, :title, :status, :created))
     slug
   }
-end#Tickets
+end Tickets
 
 =======
 COLUMNS
@@ -194,7 +194,7 @@ Column = *(
       top <- top + 1
     }
   }
-end#Column
+end Column
 
 =========
 THE BOARD
@@ -256,7 +256,7 @@ Board = *(tickets Tickets)
   @restore! = { over(columns) (c) -> { c.restore! } }
 
   @write. = { over(columns) (c) -> { listFiles[c.slug] <- c.paths } }
-end#Board
+end Board
 
 ====
 SYNC
@@ -290,7 +290,7 @@ Sync = *(dir Text)
     out: now = Git.run!(:dir, args: ["rev-parse", "HEAD"])
     now != was
   }
-end#Sync
+end Sync
 
 =====
 VIEWS
@@ -303,7 +303,7 @@ View = *(board Board)
   @press! = (key Text) : View -> { @message <- ""; self }
 
   @paint = (columns Integer, rows Integer) -> [] as List[Text]
-end#View
+end View
 
 ---------------------------------------------------------------------------
 The board: a window of `count` columns starting at `left`, a cursor in
@@ -487,7 +487,7 @@ BoardView = View ^ *(
     n = if (atMax < atMin) atMax else atMin
     clamp(if (n < floor) floor else n, 1, total)
   }
-end#BoardView
+end BoardView
 
 \ The quick-view: a ticket's body. Arrows walk to neighbouring tickets as on the board.
 PeekView = View ^ *(
@@ -532,7 +532,7 @@ PeekView = View ^ *(
       Text.repeat("─", columns)
     ] + map(shown) (l) -> { fit(" #{l}", columns) } + [dim(fit(PEEK_KEYS, columns))]
   }
-end#PeekView
+end PeekView
 
 \ A one-line prompt for a new ticket's title, over the board.
 PromptView = View ^ *(
@@ -565,7 +565,7 @@ PromptView = View ^ *(
   }
 
   @paint = (columns Integer, rows Integer) -> (back.paint(columns, rows) |> take(rows - 1)) + [fit("New ticket title: #{typed}", columns)]
-end#PromptView
+end PromptView
 
 ---------------------------------------------------------------------------
 Edits a ticket's body in $VISUAL or $EDITOR, through a scratch file the
@@ -586,7 +586,7 @@ Editor = *(slug Text)
     scratch.remove!(name)
     if (edited != body) { ticketFiles[slug] <- edited }
   }
-end#Editor
+end Editor
 
 =======
 THE APP

@@ -2724,14 +2724,14 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     return node;
   }
 
-  // Block-label syntax: `#label <construct>` (and optionally `end#label`)
+  // Block-label syntax: `#label <construct>` (and optionally `end #label`)
   // desugars to `catch #label { <construct> }`. Section 5 of CATCH.md.
   //
   // Returns an AST node (or array of nodes) wrapped in a CatchExpr if the
   // current position starts with HASH_IDENT followed by a block-bearing
   // construct. Returns null otherwise.
   //
-  // The optional `end#label` suffix is consumed and validated against the
+  // The optional `end #label` suffix is consumed and validated against the
   // opening label name. Mismatch is a parse error.
   function tryParseLabeledConstruct() {
     if (peek().type !== 'HASH_IDENT') return null;
@@ -2762,16 +2762,12 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     } finally {
       labelStack.pop();
     }
-    // Optional `end#label` validation.
+    // Optional \`end #label\`, the label as a lineal body's closer names its binding.
     skipNewlines();
-    if (peek().type === 'KEYWORD' && peek().value === 'end' &&
-        tokens[pos + 1]?.type === 'HASH_IDENT') {
-      const closingName = '#' + tokens[pos + 1].value;
-      if (closingName !== labelName) {
-        throw new Error(`end${closingName} does not match opening ${labelName}`);
-      }
-      take(); // 'end'
-      take(); // HASH_IDENT
+    const lc = closerAt();
+    if (lc && lc.label.startsWith('#')) {
+      if (lc.label !== labelName) throw new Error(`'end ${lc.label}' does not match opening ${labelName}`);
+      for (let k = 0; k < lc.length; k++) take();
     }
     // Determine isVoid by inspecting collected invocations (mirrors parseCatchExpr).
     const invokes = collectLabelInvokesForLabel(body, labelName);
@@ -4815,7 +4811,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       }
 
       // Block-label syntax: `#label <if|repeat|over|{}>` — desugars to
-      // `catch #label { construct }`. Optional trailing `end#label` is
+      // `catch #label { construct }`. Optional trailing `end #label` is
       // consumed and validated. See spec §5.
       {
         const labeledNode = tryParseLabeledConstruct();
@@ -5595,33 +5591,42 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   // The arrow before a braced body: after a param group, a body follows \`->\` (\`(x) -> { … }\`);
   // with no params it opens at its \`{\`.
   // ── Lineal bodies ───────────────────────────────────────────────────────
-  // \`-->\` opens a body that runs to its closer, \`end\` and the binding's name, or to the end
-  // of the file, which closes every one still open. A closer names the binding as written:
-  // \`end#parse\` for \`parse\`, \`end#helper\` for \`#helper\`, \`end@get\` or \`end#@get\` for \`@get\`.
+  // \`-->\` opens a body that runs to its closer, \`end\` and the binding's name as it's bound, or
+  // to the end of the file, which closes every one still open: \`end parse\` for \`parse\`,
+  // \`end #helper\` for \`#helper\`, \`end @get\` for \`@get\`, or the name in parens, \`end(get)\`.
   // Inner bodies close first.
   let bindingAt = null; // { name, pos }: the binding whose value starts at token \`pos\`
   const linealOpen = [];
   // The name a value starting here is bound to, or null.
   function boundHere() { return bindingAt && bindingAt.pos === pos ? bindingAt.name : null; }
-  // The label of a closer at token \`i\` (\`end#x\`, \`end@x\`, \`end#@x\`), and its length; null if none.
+  // The name a closer at token \`i\` closes, and its length in tokens; null if none. The name
+  // follows \`end\` after a space, or in parens: \`end#x\`, written together, is no closer.
   function closerAt(i = pos) {
     if (tokens[i]?.type !== 'KEYWORD' || tokens[i].value !== 'end') return null;
-    const a = tokens[i + 1], b = tokens[i + 2], c = tokens[i + 3];
-    if (a?.type === 'HASH_IDENT') return { label: a.value, length: 2 };
-    if (a?.type === 'AT' && (b?.type === 'IDENT' || b?.type === 'KEYWORD')) return { label: '@' + b.value, length: 3 };
-    if (a?.type === 'HASH' && b?.type === 'AT' && (c?.type === 'IDENT' || c?.type === 'KEYWORD')) return { label: '@' + c.value, length: 4 };
-    return null;
+    const name = (k) => {
+      const a = tokens[k], b = tokens[k + 1];
+      if (a?.type === 'IDENT' || (a?.type === 'KEYWORD' && a.value !== 'end')) return { label: a.value, length: 1 };
+      if (a?.type === 'HASH_IDENT') return { label: '#' + a.value, length: 1 };
+      if (a?.type === 'AT' && (b?.type === 'IDENT' || b?.type === 'KEYWORD')) return { label: '@' + b.value, length: 2 };
+      return null;
+    };
+    const next = tokens[i + 1];
+    if (next?.type === 'LPAREN') {
+      const n = name(i + 2);
+      return n && tokens[i + 2 + n.length]?.type === 'RPAREN' ? { label: n.label, length: n.length + 3 } : null;
+    }
+    // On the same line, and not against it.
+    if (!next || next.line !== tokens[i].line || next.start === tokens[i].start + 3) return null;
+    const n = name(i + 1);
+    return n ? { label: n.label, length: n.length + 1 } : null;
   }
   // A closer starts its line (\`;\` is a line break).
   const atLinealEnd = () => peek().type === 'EOF' || (!!closerAt() && (pos === 0 || ['NEWLINE', 'BLOCK_SEP', 'SEMICOLON'].includes(tokens[pos - 1]?.type)));
-  // A silent name's closer leaves its dot off: \`end#log\` closes \`log.\`.
-  const closes = (label, name) => {
-    const n = name.replace(/\.$/, ''), l = label.replace(/\.$/, '');
-    return l === n || (n.startsWith('#') && l === n.slice(1));
-  };
+  // A silent name's closer leaves its dot off: \`end log\` closes \`log.\`.
+  const closes = (label, name) => label.replace(/\.$/, '') === name.replace(/\.$/, '');
   // Opens a lineal body for \`name\`: \`-->\` taken, \`name\` on the stack until closeLineal.
   function openLineal(name) {
-    if (!name) throw new Error(`A lineal body ('-->') is closed by its binding's name, so it needs one: 'f = (x) -->', then 'end#f'`);
+    if (!name) throw new Error(`A lineal body ('-->') is closed by its binding's name, so it needs one: 'f = (x) -->', then 'end f'`);
     if (peek().type !== '-->') throw new Error(`Expected '-->', got ${shownToken(peek())}`);
     take(); // -->
     linealBodyOnNextLine();
@@ -5643,8 +5648,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     }
     for (let k = 0; k < c.length; k++) take();
   }
-  // A closer as written for a name: \`end@get\`, \`end#helper\`, \`end#parse\`.
-  const closerText = (name) => (name.startsWith('@') ? `end${name}` : `end#${name.replace(/^#/, '')}`);
+  // A closer as written for a name: \`end @get\`, \`end #helper\`, \`end parse\` (a silent name's
+  // without its dot).
+  const closerText = (name) => `end ${name.replace(/\.$/, '')}`;
 
   // A class's lineal body: \`-->\`, its members, and its closer.
   // \`name\` is the binding its closer names; \`cls\` the class its members go to (a singleton's

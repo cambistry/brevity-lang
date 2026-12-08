@@ -13,7 +13,7 @@ describe('function return — all forms', () => {
       fn = (a) -> { a + 1 }
       result Integer = fn(5)
       return :result
-    end@implicitSimple
+    end @implicitSimple
 
     @implicitAssign = () -->
       fn = (a) -> {
@@ -22,7 +22,7 @@ describe('function return — all forms', () => {
       }
       result Integer = fn(4)
       return :result
-    end@implicitAssign
+    end @implicitAssign
 
     \ explicit positional — ->(x as Integer)
 
@@ -33,7 +33,7 @@ describe('function return — all forms', () => {
       }
       result Integer = fn(5)
       return :result
-    end@explicitPos
+    end @explicitPos
 
     @explicitMultiPos = () -->
       fn = (a, b) -> {
@@ -41,7 +41,7 @@ describe('function return — all forms', () => {
       }
       x, y = fn(3, 4)
       return :x, :y
-    end@explicitMultiPos
+    end @explicitMultiPos
 
     \ explicit named — ->(:x), ->(result: expr)
 
@@ -52,7 +52,7 @@ describe('function return — all forms', () => {
       }
       x: n = fn(5)
       return x: n
-    end@explicitNamed
+    end @explicitNamed
 
     @explicitNamedExpr = () -->
       fn = (a) -> {
@@ -60,7 +60,7 @@ describe('function return — all forms', () => {
       }
       :result Integer = fn(5)
       return :result
-    end@explicitNamedExpr
+    end @explicitNamedExpr
 
     @multiNamedParen = () -->
       fn = (a, b) -> {
@@ -68,7 +68,7 @@ describe('function return — all forms', () => {
       }
       :a, :b = fn(10, 20)
       return :a, :b
-    end@multiNamedParen
+    end @multiNamedParen
 
     \ early exit (dead code after return)
 
@@ -79,7 +79,7 @@ describe('function return — all forms', () => {
       }
       result Integer = fn(5)
       return :result
-    end@earlyExit
+    end @earlyExit
 
     \ no-paren explicit (same-line shorthand)
 
@@ -89,7 +89,7 @@ describe('function return — all forms', () => {
       }
       result Integer = fn(42)
       return :result
-    end@noParenBare
+    end @noParenBare
 
     @noParenTwo = () -->
       fn = (a, b) -> {
@@ -97,7 +97,7 @@ describe('function return — all forms', () => {
       }
       x, y = fn(3, 4)
       return :x, :y
-    end@noParenTwo
+    end @noParenTwo
 
     @noParenSigil = () -->
       fn = (a) -> {
@@ -105,7 +105,7 @@ describe('function return — all forms', () => {
       }
       :a = fn(99)
       return :a
-    end@noParenSigil
+    end @noParenSigil
 
     @noParenKeyVal = () -->
       fn = (a) -> {
@@ -113,7 +113,7 @@ describe('function return — all forms', () => {
       }
       :result Integer = fn(7)
       return :result
-    end@noParenKeyVal
+    end @noParenKeyVal
 
     @noParenTyped = () -->
       fn = (a) -> {
@@ -121,7 +121,7 @@ describe('function return — all forms', () => {
       }
       result Integer = fn(13)
       return :result
-    end@noParenTyped
+    end @noParenTyped
 
     \ string and boolean literal returns
 
@@ -129,13 +129,13 @@ describe('function return — all forms', () => {
       fn = (a) -> { return "hello" as Text }
       result Text = fn(0)
       return :result
-    end@stringReturn
+    end @stringReturn
 
     @boolReturn = () -->
       fn = (a) -> { return true as Boolean }
       result Boolean = fn(0)
       return :result
-    end@boolReturn
+    end @boolReturn
 
     \ arity error
 
@@ -143,7 +143,7 @@ describe('function return — all forms', () => {
       fn = (x) -> { return (x as Integer, x as Integer) }
       a Integer = fn(5)
       return result: a
-    end@arityError
+    end @arityError
   `;
 
   it('{ expr } — implicit return of final expression', async () => {
@@ -281,7 +281,7 @@ describe('a bare `->` is not a statement', () => {
       @go = () -->
         y Integer = 1
         -> result: y
-      end@go
+      end @go
     `)).toThrow();
   });
 
@@ -290,7 +290,7 @@ describe('a bare `->` is not a statement', () => {
       @go = () -->
         y Integer = 1
         return result: y
-      end@go
+      end @go
     `)).not.toThrow();
   });
 

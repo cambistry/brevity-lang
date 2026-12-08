@@ -22,19 +22,19 @@ describe('class — trailing () in constructor block is ignored', () => {
     ) -->
       @get = () -> result: value
       ()
-    end#LinealBox
+    end LinealBox
 
     @testBox = () -->
       b = Box(7)
       :result Integer = b.get()
       return :result
-    end@testBox
+    end @testBox
 
     @testLinealBox = () -->
       b = LinealBox(7)
       :result Integer = b.get()
       return :result
-    end@testLinealBox
+    end @testLinealBox
   `;
 
   it('delimited body — trailing () is a no-op, actor still works', async () => {
@@ -59,7 +59,7 @@ describe('class — empty constructor block', () => {
       @test = () -->
         e = Empty()
         return ack: "ok"
-      end@test
+      end @test
     `)).not.toThrow();
   });
 
@@ -69,7 +69,7 @@ describe('class — empty constructor block', () => {
       @test = () -->
         e = Empty()
         return ack: "ok"
-      end@test
+      end @test
     `)).not.toThrow();
   });
 
@@ -77,11 +77,11 @@ describe('class — empty constructor block', () => {
     expect(() => compileSource(`
       Empty = *() -->
         ()
-      end#Empty
+      end Empty
       @test = () -->
         e = Empty()
         return ack: "ok"
-      end@test
+      end @test
     `)).not.toThrow();
   });
 });

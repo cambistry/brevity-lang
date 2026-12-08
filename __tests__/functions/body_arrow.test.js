@@ -130,7 +130,7 @@ describe('the arrow before a braced body — compiles and runs', () => {
       fn = (a) -> { a + 1 }
       result Integer = fn(5)
       return :result
-    end@local
+    end @local
 
     @add = (a: Integer, b: Integer) -> { return sum: a + b }
 
@@ -207,7 +207,7 @@ describe('an arrow follows params', () => {
     expect(() => compileSource(`
       @get = () -->
         -> 1
-      end@get
+      end @get
     `)).toThrow();
   });
 

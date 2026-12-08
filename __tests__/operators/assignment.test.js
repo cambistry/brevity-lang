@@ -9,7 +9,7 @@ describe('assignment', () => {
         0
       }
       return :result
-    end@typedAssign
+    end @typedAssign
 
     @untypedAssign = () -->
       result Integer = if true {
@@ -19,13 +19,13 @@ describe('assignment', () => {
         0
       }
       return :result
-    end@untypedAssign
+    end @untypedAssign
 
     @plainLocal = () -->
       x = 40
       result Integer = x + 2
       return :result
-    end@plainLocal
+    end @plainLocal
     `;
 
   it('plain local var used in expression before reply', async () => {

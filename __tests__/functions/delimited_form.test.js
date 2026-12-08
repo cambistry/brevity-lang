@@ -213,7 +213,7 @@ describe('delimited form — valid forms', () => {
         fn = a -> a + 1
         result Integer = fn(5)
         return :result
-      end@go
+      end @go
     `)).not.toThrow();
   });
 
@@ -223,7 +223,7 @@ describe('delimited form — valid forms', () => {
         fn = (a) -> { a + 1 }
         result Integer = fn(5)
         return :result
-      end@go
+      end @go
     `)).not.toThrow();
   });
 
@@ -233,7 +233,7 @@ describe('delimited form — valid forms', () => {
         fn = (a) -> { return a as Integer }
         result Integer = fn(5)
         return :result
-      end@go
+      end @go
     `)).not.toThrow();
   });
 
@@ -243,7 +243,7 @@ describe('delimited form — valid forms', () => {
         fn = (a) -> { x = a + 1; x }
         result Integer = fn(5)
         return :result
-      end@go
+      end @go
     `)).not.toThrow();
   });
 
@@ -253,7 +253,7 @@ describe('delimited form — valid forms', () => {
         fn = (a) -> { a + 1 } : Integer
         result Integer = fn(5)
         return :result
-      end@go
+      end @go
     `)).toThrow();
   });
 
@@ -266,7 +266,7 @@ describe('delimited form — valid forms', () => {
         }
         result Integer = fn(5)
         return :result
-      end@go
+      end @go
     `)).not.toThrow();
   });
 
@@ -279,7 +279,7 @@ describe('delimited form — valid forms', () => {
         }
         result Integer = fn(5)
         return :result
-      end@go
+      end @go
     `)).not.toThrow();
   });
 });
@@ -298,7 +298,7 @@ describe('delimited form — public function braced body', () => {
       @go = () -->
         result Integer = @test(x: 5)
         return :result
-      end@go
+      end @go
 
       @test = (x: Integer) -> { x + 1 }
     `)).not.toThrow();
@@ -331,19 +331,19 @@ describe('delimited form — runtime', () => {
       fn = (a) -> { a + 1 }
       result Integer = fn(5)
       return :result
-    end@goBraced
+    end @goBraced
 
     @goTyped = () -->
       fn = (a) -> { a * 2 }
       result Integer = fn(5)
       return :result
-    end@goTyped
+    end @goTyped
 
     @goArrowBraced = () -->
       fn = (a) -> { a + 1 }
       result Integer = fn(5)
       return :result
-    end@goArrowBraced
+    end @goArrowBraced
   `;
 
   it('braced lambda returns correct value', async () => {
@@ -378,7 +378,7 @@ describe('delimited form — invalid forms', () => {
       @go = () -->
         fn = (a) -> { a + 1 } -> :result
         return :result
-      end@go
+      end @go
     `)).toThrow();
   });
 
@@ -451,19 +451,19 @@ describe('delimited form — optional args — runtime', () => {
       fn = (a Integer, b Integer = 10) -> { a + b }
       result Integer = fn(3, 5)
       return :result
-    end@goBoth
+    end @goBoth
 
     @goDefault = () -->
       fn = (a Integer, b Integer = 10) -> { a + b }
       result Integer = fn(3)
       return :result
-    end@goDefault
+    end @goDefault
 
     @goSingleExpr = () -->
       fn = (a Integer, b=100) -> a + b
       result Integer = fn(5)
       return :result
-    end@goSingleExpr
+    end @goSingleExpr
   `;
 
   it('lambda with default — both provided', async () => {

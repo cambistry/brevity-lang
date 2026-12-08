@@ -31,19 +31,19 @@ describe('take / from / prepend — runtime', () => {
         t *Text = "hello"
         t.take!(3)
         return result: t
-      end@takeBang
+      end @takeBang
 
       @fromBang = () -->
         t *Text = "hello"
         t.from!(2)
         return result: t
-      end@fromBang
+      end @fromBang
 
       @prependBang = () -->
         t *Text = "world"
         t.prepend!("hello ")
         return result: t
-      end@prependBang
+      end @prependBang
 
     \ Text.prepend
       @prependFunc = () -> result: Text.prepend("world", "hello ")

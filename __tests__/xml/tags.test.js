@@ -145,38 +145,38 @@ describe('xml tags — runtime', () => {
       g = <Greeting msg="hello" />
       :result Text = g.get()
       return :result
-    end@testString
+    end @testString
 
     @testExpr = () -->
       b = <Box value={42} />
       :result Integer = b.get()
       return :result
-    end@testExpr
+    end @testExpr
 
     @testPublic = () -->
       p = <@Pane title="shared" />
       :result Text = p.get()
       return :result
-    end@testPublic
+    end @testPublic
 
     @testMixed = () -->
       c = <Card title="world" count={7} />
       :result Text = c.getTitle()
       return :result
-    end@testMixed
+    end @testMixed
 
     @testMixedCount = () -->
       c = <Card title="world" count={7} />
       :result Integer = c.getCount()
       return :result
-    end@testMixedCount
+    end @testMixedCount
 
     @testComputedExpr = () -->
       x Integer = 10
       b = <Box value={x * 3} />
       :result Integer = b.get()
       return :result
-    end@testComputedExpr
+    end @testComputedExpr
 
     \ XML tags — no attributes
     Empty = * {
@@ -187,7 +187,7 @@ describe('xml tags — runtime', () => {
       e = <Empty />
       :result Integer = e.ping()
       return :result
-    end@test
+    end @test
 
     \ XML tags — equivalence with function syntax
     Config = *(host: Text, port: Integer) -> {
@@ -199,25 +199,25 @@ describe('xml tags — runtime', () => {
       c = <Config host="localhost" port={8080} />
       :result Text = c.getHost()
       return :result
-    end@testXml
+    end @testXml
 
     @testFn = () -->
       c = Config(host: "localhost", port: 8080)
       :result Text = c.getHost()
       return :result
-    end@testFn
+    end @testFn
 
     @testXmlPort = () -->
       c = <Config host="localhost" port={8080} />
       :result Integer = c.getPort()
       return :result
-    end@testXmlPort
+    end @testXmlPort
 
     @testFnPort = () -->
       c = Config(host: "localhost", port: 8080)
       :result Integer = c.getPort()
       return :result
-    end@testFnPort
+    end @testFnPort
 
     \ XML tags — optional params
     Widget = *(label: Text = "default", size: Integer = 10) -> {
@@ -229,19 +229,19 @@ describe('xml tags — runtime', () => {
       w = <Widget label="custom" size={20} />
       :result Text = w.getLabel()
       return :result
-    end@testAllProvided
+    end @testAllProvided
 
     @testDefaults = () -->
       w = <Widget />
       :result Text = w.getLabel()
       return :result
-    end@testDefaults
+    end @testDefaults
 
     @testPartial = () -->
       w = <Widget label="partial" />
       :result Integer = w.getSize()
       return :result
-    end@testPartial
+    end @testPartial
   `;
 
   // ── Runtime: basic usage ────────────────────────────────────────────────────

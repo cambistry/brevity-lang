@@ -39,7 +39,7 @@ describe('destructure params — single function', () => {
       @go = () -->
         p = Point(1, 2)
         return :p
-      end@go
+      end @go
     `, { remotes: [{ path: './geometry', service: manifest }] })).not.toThrow();
   });
 
@@ -50,7 +50,7 @@ describe('destructure params — single function', () => {
       @go = () -->
         p = Point(1, 2)
         return :p
-      end@go
+      end @go
     `, { remotes: [{ path: './geometry', service: manifest }] })).not.toThrow();
   });
 });
@@ -77,7 +77,7 @@ describe('destructure params — single cell', () => {
       @go = () -->
         n Integer = count
         return :n
-      end@go
+      end @go
     `, { remotes: [{ path: './counter', service: manifest }] })).not.toThrow();
   });
 });
@@ -108,7 +108,7 @@ describe('destructure params — multiple members', () => {
         d = div()
         para = p()
         return :d
-      end@render
+      end @render
     `, { remotes: [{ path: './dom', service: domDocument }] })).not.toThrow();
   });
 
@@ -119,7 +119,7 @@ describe('destructure params — multiple members', () => {
       @go = () -->
         msg Text = greet("world")
         return :msg
-      end@go
+      end @go
     `, { remotes: [{ path: './service', service: mixedManifest }] })).not.toThrow();
   });
 });
@@ -147,7 +147,7 @@ describe('destructure params — aliasing', () => {
       @go = () -->
         result = fn()
         return :result
-      end@go
+      end @go
     `, { remotes: [{ path: './service', service: manifest }] })).not.toThrow();
   });
 
@@ -166,7 +166,7 @@ describe('destructure params — aliasing', () => {
       @go = () -->
         result = fn()
         return :result
-      end@go
+      end @go
     `, { remotes: [{ path: './service', service: manifest }] })).not.toThrow();
   });
 
@@ -177,7 +177,7 @@ describe('destructure params — aliasing', () => {
       @go = () -->
         p = Point(1, 2)
         return :p
-      end@go
+      end @go
     `, { remotes: [{ path: './service', service: manifest }] })).not.toThrow();
   });
 });
@@ -215,7 +215,7 @@ describe('destructure params — requires interface', () => {
       @go = () -->
         p = Point(1, 2)
         return :p
-      end@go
+      end @go
     `)).toThrow(/has no type/);
   });
 
@@ -250,7 +250,7 @@ describe('destructure params — inline interface', () => {
       ) -->
         :greeting Text = greet(name: name)
         return :greeting
-      end@go
+      end @go
     `)).not.toThrow();
   });
 });
@@ -306,7 +306,7 @@ const greeter = `
   ) -->
     :greeting Text = greet(name: name)
     return :greeting
-  end@go
+  end @go
 
   @silent. = { ping... }
 
@@ -315,7 +315,7 @@ const greeter = `
   ) -->
     :greeting Text = greet(name: name)
     return :greeting
-  end@hello
+  end @hello
 `;
 
 describe('destructure params — outgoing messages', () => {
@@ -414,17 +414,17 @@ describe('destructure params — uniform addressable ops', () => {
       ) -->
         :greeting Text = greet(name: name)
         return :greeting
-      end@useFunction
+      end @useFunction
 
       @useConstant = () -->
         v Text = VERSION
         return value: v
-      end@useConstant
+      end @useConstant
 
       @useCell = () -->
         n Integer = count
         return value: n
-      end@useCell
+      end @useCell
     `, { compileOptions: { remotes: [{ path: './service', service: manifest }] } });
 
     const actor = await compiled.spawn();

@@ -50,7 +50,7 @@ describe('overload — lineal form — compilation', () => {
         a Integer
       ) -->
         return result: a
-      end#add
+      end add
 
       add << (
         a Integer
@@ -58,7 +58,7 @@ describe('overload — lineal form — compilation', () => {
       ) -->
         result Integer = a + b
         return result: result
-      end#add
+      end add
     `)).not.toThrow();
   });
 
@@ -68,7 +68,7 @@ describe('overload — lineal form — compilation', () => {
         a Integer
       ) -->
         return result: a
-      end#add
+      end add
 
       add = (
         a Integer
@@ -76,7 +76,7 @@ describe('overload — lineal form — compilation', () => {
       ) -->
         result Integer = a + b
         return result: result
-      end#add
+      end add
     `)).toThrow();
   });
 });
@@ -124,7 +124,7 @@ describe('overload — runtime', () => {
       a Integer
     ) -->
       return result: a
-    end#add
+    end add
 
     add << (
       a Integer
@@ -132,7 +132,7 @@ describe('overload — runtime', () => {
     ) -->
       result Integer = a + b
       return result: result
-    end#add
+    end add
 
     \ overload — lambda — runtime
     @testLambdaAppend = () -->
@@ -141,7 +141,7 @@ describe('overload — runtime', () => {
       r1 Integer = fn(5)
       r2 Integer = fn(3, 4)
       return result: (r1 + r2)
-    end@testLambdaAppend
+    end @testLambdaAppend
 
     \ overload — mixed forms — runtime
     @echo = (msg: Text) -> result: msg
@@ -150,12 +150,12 @@ describe('overload — runtime', () => {
     @testText = () -->
       :result Text = @echo(msg: "hi")
       return :result
-    end@testText
+    end @testText
 
     @testNumber = () -->
       :result Text = @echo(msg: 42)
       return :result
-    end@testNumber
+    end @testNumber
 
     \ Function() — empty overload — runtime
     @calc5 = Function()
@@ -174,14 +174,14 @@ describe('overload — runtime', () => {
       r1 Integer = fn(5)
       r2 Integer = fn(3, 4)
       return result: (r1 + r2)
-    end@testAllAppend
+    end @testAllAppend
 
     \ overload — arity dispatch
     @calc8 = (
       a Integer
     ) -->
       return (result: a)
-    end@calc8
+    end @calc8
 
     @calc8 << (
       a Integer
@@ -189,7 +189,7 @@ describe('overload — runtime', () => {
     ) -->
       result Integer = a + b
       return (result: result)
-    end@calc8
+    end @calc8
 
     @calc8 << (
       a Integer
@@ -198,7 +198,7 @@ describe('overload — runtime', () => {
     ) -->
       result Integer = a + b + c
       return (result: result)
-    end@calc8
+    end @calc8
 
     \ overload — optional positional args fill gaps
     @add = (
@@ -207,7 +207,7 @@ describe('overload — runtime', () => {
     ) -->
       result Integer = a + b
       return (result: result)
-    end@add
+    end @add
 
     @add << (
       a Integer
@@ -216,7 +216,7 @@ describe('overload — runtime', () => {
     ) -->
       result Integer = a + b + c
       return (result: result)
-    end@add
+    end @add
 
     \ overload — optional named args
     @greet = (
@@ -224,7 +224,7 @@ describe('overload — runtime', () => {
       greeting: Text = "hello"
     ) -->
       return result: (greeting + " " + name)
-    end@greet
+    end @greet
 
     @greet << (
       name: Text
@@ -232,32 +232,32 @@ describe('overload — runtime', () => {
       punctuation: Text
     ) -->
       return result: (greeting + " " + name + punctuation)
-    end@greet
+    end @greet
 
     \ overload — lambda with optional args
     @testBothProvided = () -->
       fn = (a Integer, b Integer = 10) -> { a + b }
       result Integer = fn(3, 5)
       return :result
-    end@testBothProvided
+    end @testBothProvided
 
     @testDefaultUsed = () -->
       fn = (a Integer, b Integer = 10) -> { a + b }
       result Integer = fn(3)
       return :result
-    end@testDefaultUsed
+    end @testDefaultUsed
 
     @testNamedDefault = () -->
       fn = (a: Integer, b: Integer = 99) -> { a + b }
       result Integer = fn(a: 1, b: 2)
       return :result
-    end@testNamedDefault
+    end @testNamedDefault
 
     @testNamedDefaultOmitted = () -->
       fn = (a: Integer, b: Integer = 99) -> { a + b }
       result Integer = fn(a: 1)
       return :result
-    end@testNamedDefaultOmitted
+    end @testNamedDefaultOmitted
 
     \ overload — private lineal functions with defaults
     combine = (
@@ -266,7 +266,7 @@ describe('overload — runtime', () => {
     ) -->
       result Integer = a + b
       return result: result
-    end#combine
+    end combine
 
     \ overload — method called on a class actor
     T = *(x Integer) -> {

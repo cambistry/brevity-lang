@@ -23,13 +23,13 @@ const script = String.raw`
     u = U(11, 13)
     :result Integer = u.a()
     return :result as Integer
-  end@callInherited
+  end @callInherited
 
   @callOwn = () -->
     u = U(11, 13)
     :result Integer = u.b()
     return :result as Integer
-  end@callOwn
+  end @callOwn
 
   \ Override fires on the subclass actor
   Over = * {
@@ -43,13 +43,13 @@ const script = String.raw`
     t = Over()
     :result Integer = t.a()
     return :result as Integer
-  end@superCall
+  end @superCall
 
   @subCall = () -->
     u = OverSub()
     :result Integer = u.a()
     return :result as Integer
-  end@subCall
+  end @subCall
 
   \ Inherited state
   Counter = *{

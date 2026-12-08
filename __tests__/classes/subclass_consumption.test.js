@@ -23,7 +23,7 @@ describe('subclass consumption — happy path', () => {
         u = U(1, 2)
         :result Integer = take(u)
         return :result as Integer
-      end@test
+      end @test
     `)).not.toThrow();
   });
 
@@ -36,7 +36,7 @@ describe('subclass consumption — happy path', () => {
         u = U(x: 1, y: 2)
         :result Integer = take(t: u)
         return :result as Integer
-      end@test
+      end @test
     `)).not.toThrow();
   });
 
@@ -48,7 +48,7 @@ describe('subclass consumption — happy path', () => {
         u U = U(1, 2)
         :v = u.a()
         return result: v as Integer
-      end@test
+      end @test
     `)).not.toThrow();
   });
 
@@ -60,7 +60,7 @@ describe('subclass consumption — happy path', () => {
         u U = U(1, 2)
         :v = u.b()
         return result: v as Integer
-      end@test
+      end @test
     `)).not.toThrow();
   });
 
@@ -72,7 +72,7 @@ describe('subclass consumption — happy path', () => {
         u T = U(1, 2)
         :v = u.a()
         return result: v as Integer
-      end@test
+      end @test
     `)).not.toThrow();
   });
 
@@ -83,7 +83,7 @@ describe('subclass consumption — happy path', () => {
       @test = () -->
         :result Integer = take(null)
         return :result as Integer
-      end@test
+      end @test
     `)).not.toThrow();
   });
 
@@ -95,7 +95,7 @@ describe('subclass consumption — happy path', () => {
         t = T(1)
         :result Integer = take(t)
         return :result as Integer
-      end@test
+      end @test
     `)).not.toThrow();
   });
 });
@@ -111,7 +111,7 @@ describe('subclass consumption — method existence (sad path)', () => {
         u T = U(1, 2)
         :v = u.b()
         return result: v as Integer
-      end@test
+      end @test
     `)).toThrow(/has no method 'b'/);
   });
 
@@ -122,7 +122,7 @@ describe('subclass consumption — method existence (sad path)', () => {
         t = T(1)
         :result = t.nonexistent()
         return :result as Integer
-      end@test
+      end @test
     `)).toThrow(/has no method 'nonexistent'/);
   });
 
@@ -133,7 +133,7 @@ describe('subclass consumption — method existence (sad path)', () => {
         t = T(1)
         :result = t.nope()
         return :result as Integer
-      end@test
+      end @test
     `)).toThrow(/available: a, x/);
   });
 });
@@ -150,7 +150,7 @@ describe('subclass consumption — assignability (sad path)', () => {
         t = T(1)
         :result Integer = take(t)
         return :result as Integer
-      end@test
+      end @test
     `)).toThrow(/'T' is not assignable to 'U'/);
   });
 
@@ -163,7 +163,7 @@ describe('subclass consumption — assignability (sad path)', () => {
         w = W(99)
         :result Integer = take(w)
         return :result as Integer
-      end@test
+      end @test
     `)).toThrow(/'W' is not assignable to 'T'/);
   });
 
@@ -174,7 +174,7 @@ describe('subclass consumption — assignability (sad path)', () => {
         t = T("not-an-int")
         :result = t.a()
         return :result as Integer
-      end@test
+      end @test
     `)).toThrow(/'Text' is not assignable to 'Integer'/);
   });
 
@@ -185,7 +185,7 @@ describe('subclass consumption — assignability (sad path)', () => {
         t = T(x: "wrong")
         :result = t.a()
         return :result as Integer
-      end@test
+      end @test
     `)).toThrow(/named arg 'x'.*'Text'.*'Integer'/);
   });
 });
@@ -312,7 +312,7 @@ describe('subclass consumption — constructor shape (sad path)', () => {
         u = U(y: 2)
         :v = u.a()
         return result: v as Integer
-      end@test
+      end @test
     `)).toThrow(/doesn't match any constructor clause/);
   });
 
@@ -323,7 +323,7 @@ describe('subclass consumption — constructor shape (sad path)', () => {
         t = T(1)
         :result = t.a()
         return :result as Integer
-      end@test
+      end @test
     `)).toThrow(/doesn't match any constructor clause/);
   });
 
@@ -334,7 +334,7 @@ describe('subclass consumption — constructor shape (sad path)', () => {
         t = T(x: 1, unexpected: 99)
         :result = t.a()
         return :result as Integer
-      end@test
+      end @test
     `)).toThrow(/doesn't match any constructor clause/);
   });
 
@@ -345,7 +345,7 @@ describe('subclass consumption — constructor shape (sad path)', () => {
         t = T(1, 2, 3)
         :result = t.a()
         return :result as Integer
-      end@test
+      end @test
     `)).toThrow(/doesn't match any constructor clause/);
   });
 });
@@ -360,7 +360,7 @@ describe('subclass consumption — method arg-type (sad path)', () => {
         t = T()
         :result Integer = t.take("wrong")
         return :result as Integer
-      end@test
+      end @test
     `)).toThrow(/'Text' is not assignable to 'Integer'/);
   });
 });

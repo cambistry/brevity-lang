@@ -5,22 +5,22 @@ describe('parallel assignment', () => {
     @posLiteral = () -->
       a, b = 1 as Integer, 2 as Integer
       return x: a, y: b
-    end@posLiteral
+    end @posLiteral
 
     @posArith = () -->
       a, b = 10 as Integer, 20 as Integer
       return sum: (a + b)
-    end@posArith
+    end @posArith
 
     @namedLiteral = () -->
       :x, :y = x: 5 as Integer, y: 7 as Integer
       return a: x, b: y
-    end@namedLiteral
+    end @namedLiteral
 
     @stringLiteral = () -->
       a, b = "hello" as Text, "world" as Text
       return first: a, second: b
-    end@stringLiteral
+    end @stringLiteral
   `;
 
   it('a, b = 1, 2 — positional inline object', async () => {

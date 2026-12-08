@@ -7,96 +7,96 @@ const classes = `
       as Text = () -> "one"
       as Boolean = () -> true
       @ping = () -> pong: "ok" as Text
-    end#One
+    end One
 
     Multi = *() -->
       as Integer = () -> 42
       as Text = () -> "forty-two"
       as Boolean = () -> false
       @ping = () -> pong: "ok" as Text
-    end#Multi
+    end Multi
 
     Greeter = *() -->
       as Integer = () -> 99
       @hello = () -> answer: "world" as Text
-    end#Greeter
+    end Greeter
 
     Wrapper = *() -->
       as !Wrapper = () -> 0
       @ping = () -> pong: "ok" as Text
-    end#Wrapper
+    end Wrapper
 
     WrapperText = *() -->
       as !WrapperText = () -> "default"
       @ping = () -> pong: "ok" as Text
-    end#WrapperText
+    end WrapperText
 
     OneTwoLine = *() -->
       as Integer
         =
         () -> 1
       @ping = () -> pong: "ok" as Text
-    end#OneTwoLine
+    end OneTwoLine
 
     Dual = *() -->
       as Integer = () -> 7
       @greet = () -> msg: "hi" as Text
-    end#Dual
+    end Dual
 
     Ruled = *() -->
       @next = (n Integer) -> n + 1
       as Text = () -> "ruled"
-    end#Ruled
+    end Ruled
 
     @asInt = () -->
       w Integer = One()
       return w as Integer
-    end@asInt
+    end @asInt
     @asText = () -->
       t Text = One()
       return t as Text
-    end@asText
+    end @asText
     @asBool = () -->
       b Boolean = One()
       return b as Boolean
-    end@asBool
+    end @asBool
     @multiCast = () -->
       n Integer = Multi()
       t Text = Multi()
       b Boolean = Multi()
       return n: n as Integer, t: t as Text, b: b as Boolean
-    end@multiCast
+    end @multiCast
 
     @untypedRef = () -->
       g = *Greeter()
       :answer = g.hello()
       return :answer as Text
-    end@untypedRef
+    end @untypedRef
 
     @negatedInt = () -->
       n Integer = Wrapper()
       return n as Integer
-    end@negatedInt
+    end @negatedInt
     @negatedText = () -->
       t Text = WrapperText()
       return t as Text
-    end@negatedText
+    end @negatedText
     @twoLineForm = () -->
       w Integer = OneTwoLine()
       return w as Integer
-    end@twoLineForm
+    end @twoLineForm
     @dualCoexist = () -->
       n Integer = Dual()
       d = *Dual()
       :msg = d.greet()
       return n: n as Integer, msg: msg as Text
-    end@dualCoexist
+    end @dualCoexist
     @ruled = () -->
       r = *Ruled()
       k Integer = r.next(2)
       t Text = Ruled()
       return k: k, t: t
-    end@ruled
+    end @ruled
 
     C = * {
       as Integer = () -> 42
@@ -108,13 +108,13 @@ const classes = `
       c = C()
       n Integer = c
       return n as Integer
-    end@refInt
+    end @refInt
 
     @refText = () -->
       c = C()
       t Text = c
       return t as Text
-    end@refText
+    end @refText
 `;
 
 describe('as clauses', () => {
@@ -269,12 +269,12 @@ describe('as — compile errors', () => {
         as Integer = () -> 1
         as Text = () -> "one"
         @ping = () -> pong: "ok" as Text
-      end#One
+      end One
 
       @test = () -->
         d Decimal = One()
         return d as Decimal
-      end@test
+      end @test
     `)).toThrow(/No matching 'as' clause in actor 'One' for type 'Decimal'/);
   });
 
@@ -282,7 +282,7 @@ describe('as — compile errors', () => {
     expect(() => compileSource(`
       One = *() -->
         self as Integer = () -> 1
-      end#One
+      end One
       @go = () -> 1
     `)).toThrow();
   });

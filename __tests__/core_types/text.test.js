@@ -5,94 +5,94 @@ describe('Text — runtime', () => {
     \ Text concatenation — literals
       @concatTwo = () -->
         return result: "hello" + " world"
-      end@concatTwo
+      end @concatTwo
 
       @concatThree = () -->
         return result: "a" + "b" + "c"
-      end@concatThree
+      end @concatThree
 
       @concatEmpty = () -->
         return result: "" + "hello"
-      end@concatEmpty
+      end @concatEmpty
 
       @concatBothEmpty = () -->
         return result: "" + ""
-      end@concatBothEmpty
+      end @concatBothEmpty
 
     \ Text concatenation — constants
       @concatConsts = () -->
         greeting Text = "hello"
         name Text = "world"
         return result: greeting + " " + name
-      end@concatConsts
+      end @concatConsts
 
       @concatConstLiteral = () -->
         prefix Text = "foo"
         return result: prefix + "bar"
-      end@concatConstLiteral
+      end @concatConstLiteral
 
       @concatLiteralConst = () -->
         suffix Text = "bar"
         return result: "foo" + suffix
-      end@concatLiteralConst
+      end @concatLiteralConst
 
     \ Text concatenation — refs
       @concatRef = () -->
         a *Text = "hello"
         return result: a + " world" as Text
-      end@concatRef
+      end @concatRef
 
       @concatTwoRefs = () -->
         a *Text = "foo"
         b *Text = "bar"
         return result: a + b as Text
-      end@concatTwoRefs
+      end @concatTwoRefs
 
       @concatAfterMutate = () -->
         a *Text = "old"
         a <- "new"
         return result: a + "!" as Text
-      end@concatAfterMutate
+      end @concatAfterMutate
 
       @concatRefConst = () -->
         a *Text = "hello"
         sep Text = " "
         return result: a + sep + "world" as Text
-      end@concatRefConst
+      end @concatRefConst
 
     \ Text .size — ref dot access
       @basic = () -->
         t *Text = "hello"
         return result: t.size
-      end@basic
+      end @basic
 
       @empty = () -->
         t *Text = ""
         return result: t.size
-      end@empty
+      end @empty
 
       @afterMutate = () -->
         t *Text = "hi"
         t <- "goodbye"
         return result: t.size
-      end@afterMutate
+      end @afterMutate
 
       @inExpr = () -->
         t *Text = "abc"
         total Integer = t.size + 10
         return result: total
-      end@inExpr
+      end @inExpr
 
       @astral = () -->
         t *Text = "😀ok"
         return result: t.size
-      end@astral
+      end @astral
 
       @assign = () -->
         t *Text = "hello"
         sz Integer = t.size
         return result: sz
-      end@assign
+      end @assign
   `;
 
   // ═══════════════════════════════════════════════════════════════════════════════

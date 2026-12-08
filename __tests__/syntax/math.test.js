@@ -7,7 +7,7 @@ describe('math', () => {
     ) -->
       bigger Integer = x + 1
       return :bigger
-    end@inc
+    end @inc
   `;
 
   it('integer math — bigger = x + 1', async () => {

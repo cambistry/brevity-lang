@@ -64,7 +64,7 @@ describe('explicit form — compilation', () => {
       ) -->
         :value Text = cache.get(:key)
         return :value
-      end@go
+      end @go
     `)).not.toThrow();
   });
 });
@@ -101,11 +101,11 @@ const STARTING = `
   @ping_a = () -->
     :ok Text = a.ping()
     return :ok
-  end@ping_a
+  end @ping_a
   @ping_b = () -->
     :ok Text = b.ping()
     return :ok
-  end@ping_b
+  end @ping_b
 `;
 
 const HANDLERS = `
@@ -129,7 +129,7 @@ const HANDLERS = `
     m = Calc(base: 0)
     :result Integer = m.double(:n)
     return answer: result + 1
-  end@compute
+  end @compute
 
   @spawn. = {
     t = Thing(a: 5)
@@ -139,19 +139,19 @@ const HANDLERS = `
     t = Thing(a: 5)
     :value Integer = t.get()
     return :value
-  end@spawnAndGet
+  end @spawnAndGet
 
   @unclaimed = () -->
     u = Unclaimed(a: 5)
     :value Integer = u.get()
     return :value
-  end@unclaimed
+  end @unclaimed
 
   @coerced = () -->
     thing = Coerced(a: 5)
     :value Integer = thing.get()
     return :value
-  end@coerced
+  end @coerced
 
   @spread = {
     :result Integer = double(n: 5)

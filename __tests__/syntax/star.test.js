@@ -6,17 +6,17 @@ import { compileSource } from '../helpers.js';
 // Forms covered:
 //   Braced (the `*` leads, before the params; the body follows `->`):
 //     Cls = *(params) -> { body }  |  Cls = *() -> { body }  |  Cls = *{ body }
-//   Lineal (the members run to the closer, `end#Cls`, or the end of the file):
+//   Lineal (the members run to the closer, `end Cls`, or the end of the file):
 //     Cls = *(params) -->        Cls = *(
 //       body                       params, one per line
-//     end#Cls                    ) -->
+//     end Cls                    ) -->
 //                                  body
-//                                end#Cls
+//                                end Cls
 //   `Cls <<` opens an overload clause in either form.
 //   Subclass forms:
 //     Sub = Base ^ *(params) -> { body }
 //     Sub = Base ^ *{ body }
-//   Public `@` (its closer, `end@Cls`):
+//   Public `@` (its closer, `end @Cls`):
 //     @Cls = *(params) -> { body }
 //   Service coercion:
 //     Coerced = Thing as *(p: Type) -> { iface }
@@ -108,23 +108,23 @@ describe('class * — no-params brace', () => {
 });
 
 describe('class — lineal, `-->`', () => {
-  it('Cls = *() --> … end#Cls', () => {
+  it('Cls = *() --> … end Cls', () => {
     expect(() => compileSource(`
       Greeter = *() -->
         @hello = () -> greeting: "hi"
-      end#Greeter
+      end Greeter
       @test = () -> 1
     `)).not.toThrow();
   });
 
-  it('Cls = *(params) --> … end#Cls, params one per line', () => {
+  it('Cls = *(params) --> … end Cls, params one per line', () => {
     expect(() => compileSource(`
       Pair = *(
         a Integer
         b Integer
       ) -->
         @total = () -> sum: a + b
-      end#Pair
+      end Pair
       @test = () -> 1
     `)).not.toThrow();
   });
@@ -134,7 +134,7 @@ describe('class — lineal, `-->`', () => {
       Counter = *() -->
         count *Integer = 0
         @get = () -> value: count
-      end#Counter
+      end Counter
       @test = () -> 1
     `)).not.toThrow();
   });
@@ -144,9 +144,9 @@ describe('class — lineal, `-->`', () => {
       Outer = *() -->
         Inner = *() -->
           @hi = () -> greeting: "hi"
-        end#Inner
+        end Inner
         @get = () -> ok: "ok"
-      end#Outer
+      end Outer
       @test = () -> 1
     `)).not.toThrow();
   });
@@ -158,18 +158,18 @@ describe('class — lineal, `-->`', () => {
         label Text
       ) -->
         @get = () -> 0
-      end#Box
+      end Box
       @test = () -> 1
     `)).not.toThrow();
   });
 
-  it('@Cls = *(params) --> … end@Cls', () => {
+  it('@Cls = *(params) --> … end @Cls', () => {
     expect(() => compileSource(`
       @Counter = *(
         start Integer
       ) -->
         @get = () -> value: start
-      end@Counter
+      end @Counter
       @test = () -> 1
     `)).not.toThrow();
   });

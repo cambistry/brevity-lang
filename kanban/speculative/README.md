@@ -11,7 +11,7 @@ The notation follows design notes from 2026-11-25, some decided and some only co
 
 - `notes/constructor-star-prefix-2026-11-25.md`: `*(params) { … }` constructors.
 - `notes/clause-lists-2026-11-25.md`: `key |> [ … ]` clause lists, `|>` pipes.
-- `notes/lineal-definitions-2026-11-25.md`: lineal bodies closed by `end#name`.
+- `notes/lineal-definitions-2026-11-25.md`: lineal bodies closed by `end name`.
 - `notes/files-as-addressed-values-2026-11-25.md`: files and directories as addressed values.
 - `notes/type-namespaces-2026-11-25.md`: functions bundled on a type.
 

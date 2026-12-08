@@ -7,35 +7,35 @@ describe('underscore discard — positional destructure', () => {
     ) -->
       _, b = args
       return result: b as Integer
-    end@discardFirst
+    end @discardFirst
 
     @discardMiddle = (
       ...args
     ) -->
       a, _, b = args
       return sum: (a + b) as Integer
-    end@discardMiddle
+    end @discardMiddle
 
     @discardAll = (
       ...args
     ) -->
       _, _ = args
       return result: 0
-    end@discardAll
+    end @discardAll
 
     @parenDiscard = (
       ...args
     ) -->
       (a, _, b) = args
       return sum: (a + b) as Integer
-    end@parenDiscard
+    end @parenDiscard
 
     @twoConsecutive = (
       ...args
     ) -->
       a, _, _, d = args
       return sum: (a + d) as Integer
-    end@twoConsecutive
+    end @twoConsecutive
   `;
 
   it('_, b = args — discard first, bind second', async () => {

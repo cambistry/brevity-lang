@@ -82,12 +82,12 @@ describe('List methods', () => {
       @withEmpty = () -->
         empty List[Integer] = []
         return result: List.concat([1,2], empty, [3,4])
-      end@withEmpty
+      end @withEmpty
       @bang3 = () -->
         ns *List[Integer] = [1,2]
         ns.concat!([3,4], [5,6])
         return result: ns
-      end@bang3
+      end @bang3
 
       \ + operator on Lists
       @plus = () -> result: [1,2] + [3,4]
@@ -95,7 +95,7 @@ describe('List methods', () => {
         a List[Integer] = [1, 2]
         b List[Integer] = [3, 4]
         return result: a + b
-      end@plusRef
+      end @plusRef
       @plusChain = () -> result: [1] + [2] + [3]
 
       \ List.flatten / List.unique / List.sort
@@ -115,13 +115,13 @@ describe('List methods', () => {
         x Decimal = 1.00
         nums List[Decimal] = [1.0, 2.0]
         return result: List.contains(nums, x)
-      end@containsDecimal
+      end @containsDecimal
 
       @nestedListContains = () -->
         target List[Integer] = [1, 2]
         nested List[List[Integer]] = [[1,2], [3,4]]
         return result: List.contains(nested, target)
-      end@nestedListContains
+      end @nestedListContains
   `;
 
   // ═══════════════════════════════════════════════════════════════════════════════

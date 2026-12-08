@@ -23,32 +23,32 @@ describe('literal type inference — runtime', () => {
         fn = (a) ->  a + 1
         result Integer = fn(10)
         return :result
-      end@intArg
+      end @intArg
 
       @strArg = () -->
         fn = (s) ->  s
         result Text = fn("world")
         return :result
-      end@strArg
+      end @strArg
 
       @boolArg = () -->
         fn = (b) ->  b
         result Boolean = fn(true)
         return :result
-      end@boolArg
+      end @boolArg
 
     \ literal type inference — tuple fields
       @intField = () -->
         s = (count: 7)
         count: Integer = s
         return :count
-      end@intField
+      end @intField
 
       @strField = () -->
         s = (label: "hello")
         label: Text = s
         return :label
-      end@strField
+      end @strField
 
     \ literal type inference — explicit annotation coexists
       @explicitInt = { x Integer = 5; return :x }

@@ -37,8 +37,8 @@ const script = `
     ) -->
       n Integer = count + seed
       @n = { return n }
-    end#new
-  end@Lineal
+    end new
+  end @Lineal
 
   @Trailing = *(seed Integer) -> {
     n Integer = @Trailing.count
@@ -320,8 +320,8 @@ describe('class members — lineal scope', () => {
             seed Integer
         ) -->
           n Integer = count + seed
-        end#new
-      end#C
+        end new
+      end C
 
       @after = () -> 1
     `);
@@ -337,7 +337,7 @@ describe('class members — lineal singleton forms', () => {
         @n = () -> seed + C.count
       } ^ -->
         @count *Integer = 3
-      end#C
+      end C
       @go = () -> 1
     `)).not.toThrow();
   });
@@ -351,7 +351,7 @@ describe('class members — lineal singleton forms', () => {
         @count *Integer = 3
 
         @bump! = { @count <- @count + 1 }
-      end#B
+      end B
       @go = () -> 1
     `);
     expect(ast.actors.find(a => a.name === 'B').supertypes.map(t => t.supertype)).toEqual(['A']);

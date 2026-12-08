@@ -94,7 +94,7 @@ describe('file-level DI — outgoing CAM messages', () => {
     ) -->
       :greeting Text = Remote.greet(:name)
       return :greeting
-    end@greet
+    end @greet
   `;
 
   let compiled;
@@ -133,14 +133,14 @@ describe('file-level DI — full roundtrip', () => {
     ) -->
       :value Text = DB.lookup(:key)
       return :value
-    end@fetch
+    end @fetch
 
     @compute = (
       n: Integer
     ) -->
       :result Integer = Math.double(:n)
       return answer: result + 1
-    end@compute
+    end @compute
   `;
 
   let compiled;

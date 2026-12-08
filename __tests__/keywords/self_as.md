@@ -12,7 +12,7 @@ One =
   as Text = () -> "one"
   @ping = () -> pong: "ok" as Text
   .
-end#One
+end One
 ```
 
 Use by assigning to a target type:

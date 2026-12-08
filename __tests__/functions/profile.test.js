@@ -8,18 +8,18 @@ describe('reply forms', () => {
   const script = `
     @inlineParen = () -->
       return (answer: "world")
-    end@inlineParen
+    end @inlineParen
 
     @openBody = () -->
       return
         answer: "world"
-    end@openBody
+    end @openBody
 
     @multilineParen = () -->
       return (
         answer: "world"
       )
-    end@multilineParen
+    end @multilineParen
   `;
 
   it('->(answer: "world" as Text) — inline parens', async () => {
@@ -56,7 +56,7 @@ describe('multi-param forms', () => {
     ) -->
       c Integer = a + b
       return (:c)
-    end@inlineComma
+    end @inlineComma
 
     @sameLine = (
       a: Integer
@@ -64,7 +64,7 @@ describe('multi-param forms', () => {
     ) -->
       c Integer = a + b
       return :c
-    end@sameLine
+    end @sameLine
 
     @openForm = (
       a: Integer
@@ -73,7 +73,7 @@ describe('multi-param forms', () => {
       c Integer = a + b
       return
         :c
-    end@openForm
+    end @openForm
   `;
 
   it('explicit inline with commas', async () => {

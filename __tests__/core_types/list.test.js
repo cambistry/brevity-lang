@@ -11,24 +11,24 @@ describe('List construction + destructure', () => {
       @emptyList = () -->
         empty List[Integer] = []
         return result: empty
-      end@emptyList
+      end @emptyList
 
       @singleHead = () -->
         nums List[Integer] = [7]
         [h Integer] = nums
         return head: h
-      end@singleHead
+      end @singleHead
 
       @typedList = () -->
         nums List[Integer] = [1, 2, 3]
         return result: nums
-      end@typedList
+      end @typedList
 
       @textHead = () -->
         words List[Text] = ["hello", "world"]
         [h Text, ..._] = words
         return first: h
-      end@textHead
+      end @textHead
 
       \ positional destructure
 
@@ -36,13 +36,13 @@ describe('List construction + destructure', () => {
         nums List[Integer] = [5, 6, 7]
         [a Integer, b Integer, _] = nums
         return sum: a + b
-      end@posTwo
+      end @posTwo
 
       @posThree = () -->
         nums List[Integer] = [1, 2, 3]
         [a Integer, b Integer, c Integer] = nums
         return sum: a + b + c
-      end@posThree
+      end @posThree
 
       \ head+tail destructure
 
@@ -50,20 +50,20 @@ describe('List construction + destructure', () => {
         nums List[Integer] = [10, 20, 30]
         [h Integer, ...t] = nums
         return head: h
-      end@headTail
+      end @headTail
 
       @singleTail = () -->
         nums List[Integer] = [42]
         [h Integer, ...t] = nums
         return tail: t
-      end@singleTail
+      end @singleTail
 
       @discardHead = () -->
         nums List[Integer] = [100, 200, 300]
         [_, ...t] = nums
         [h Integer, ..._] = t
         return second: h
-      end@discardHead
+      end @discardHead
   `;
 
   it('empty list is []', async () => {
@@ -114,36 +114,36 @@ describe('List type matching + Anything + BV-A', () => {
       ) -->
         [a Integer, b Integer] = nums
         return total: a + b
-      end@sum
+      end @sum
 
       @buildAnything = () -->
         items List[Anything] = [1, "hello"]
         [h Anything, ..._] = items
         return first: h
-      end@buildAnything
+      end @buildAnything
 
       @buildBareList = () -->
         items List = [1, 2, 3]
         return result: items
-      end@buildBareList
+      end @buildBareList
 
       @buildMixedTy = () -->
         items List[Anything] = [1, "two"]
         return result: items
-      end@buildMixedTy
+      end @buildMixedTy
 
       @run = (
         items: List
       ) -->
         [h Anything, ..._] = items
         return first: h
-      end@run
+      end @run
 
       @arityError = () -->
         nums List[Integer] = [1, 2, 3]
         [a Integer, b Integer] = nums
         return result: 0
-      end@arityError
+      end @arityError
   `;
 
   it('List[Integer] param — type match dispatches', async () => {
@@ -211,7 +211,7 @@ describe('List — valid compilation', () => {
       @test = () -->
         x List[List[Integer]] = []
         return result: 0
-      end@test
+      end @test
     `)).not.toThrow();
   });
 });

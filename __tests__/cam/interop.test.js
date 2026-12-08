@@ -28,14 +28,14 @@ const script = String.raw`
     url: Text
   ) -->
     return response: "hello from remote"
-  end@get
+  end @get
 
   @call_remote = (
     url: Text
   ) -->
     :response Text = Remote.get(:url)
     return :response
-  end@call_remote
+  end @call_remote
 
   \ ── 2. Cross-call to silent public function ──
   @send_notify! = (
@@ -43,53 +43,53 @@ const script = String.raw`
   ) -->
     Store.notify(:msg)...
     return ack: "ok"
-  end@send_notify!
+  end @send_notify!
 
   @notify. = (
     msg: Text
   ) -->
     last <- msg
-  end@notify
+  end @notify
 
   @check = () -->
     return last: last
-  end@check
+  end @check
 
   \ ── 3. Three-actor chain ──
   @compute = (
     n: Integer
   ) -->
     return result: (n * 2)
-  end@compute
+  end @compute
 
   @process = (
     n: Integer
   ) -->
     :result Integer = Backend.compute(:n)
     return result: (result + 1)
-  end@process
+  end @process
 
   @start = (
     n: Integer
   ) -->
     :result Integer = Middle.process(:n)
     return answer: result
-  end@start
+  end @start
 
   \ ── 4. Callback ──
   @work = () -->
     :secret Text = Boss.get_secret()
     return result: secret
-  end@work
+  end @work
 
   @boss_start = () -->
     :result Text = Worker.process()
     return :result
-  end@boss_start
+  end @boss_start
 
   @get_secret = () -->
     return secret: "s3cret"
-  end@get_secret
+  end @get_secret
 `;
 
 // ── 1. Two-actor request-reply ───────────────────────────────────────────────

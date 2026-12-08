@@ -18,15 +18,15 @@ describe('a write, one-way or waited on', () => {
       update = (name: n Text) -> name <- n
       @get = () -->
         return name: name
-      end@get
-    end#Person
+      end @get
+    end Person
 
     @renamed = () -->
       a = *Person()
       a <|| name: "Somebody"
       :name Text = a.get()
       return :name
-    end@renamed
+    end @renamed
 
     @W = *{
       @send! = (n Integer) -> { total <- n }

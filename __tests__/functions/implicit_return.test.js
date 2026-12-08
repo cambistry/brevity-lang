@@ -15,115 +15,115 @@ const lambdas = `
       fn = (a) -> { a + 1 }
       result Integer = fn(5)
       return :result
-    end@intExpr
+    end @intExpr
 
     @intExprTyped = () -->
       fn = (a) -> { a + 1 }
       result Integer = fn(5)
       return :result
-    end@intExprTyped
+    end @intExprTyped
 
     @strLit = () -->
       fn = () -> { "hello" }
       result Text = fn()
       return :result
-    end@strLit
+    end @strLit
 
     @boolLit = () -->
       fn = () -> { true }
       result Boolean = fn()
       return :result
-    end@boolLit
+    end @boolLit
 
     @varRef = () -->
       fn = (a) -> { x = a * 2; x }
       result Integer = fn(4)
       return :result
-    end@varRef
+    end @varRef
 
     @assignReturn = () -->
       fn = (a) -> { r = a + 1 }
       result Integer = fn(5)
       return :result
-    end@assignReturn
+    end @assignReturn
 
     @sigil = () -->
       fn = (a) -> { x = a + 1; :x }
       x: n = fn(5)
       return x: n
-    end@sigil
+    end @sigil
 
     @posVars = () -->
       fn = (a, b) -> { a, b }
       x, y = fn(3, 4)
       return :x, :y
-    end@posVars
+    end @posVars
 
     @posParens = () -->
       fn = (a, b) -> { (a, b) }
       x, y = fn(3, 4)
       return :x, :y
-    end@posParens
+    end @posParens
 
     @namedVars = () -->
       fn = (a, b) -> { x: a, y: b }
       :x, :y = fn(10, 20)
       return :x, :y
-    end@namedVars
+    end @namedVars
 
     @namedParens = () -->
       fn = (a, b) -> { (x: a, y: b) }
       :x, :y = fn(10, 20)
       return :x, :y
-    end@namedParens
+    end @namedParens
 
     @mixed = () -->
       fn = (a, b, c) -> { a, b, extra: c }
       x, y, :extra = fn(1, 2, 3)
       return :x, :y, :extra
-    end@mixed
+    end @mixed
 
     @mixedParens = () -->
       fn = (a, b, c) -> { (a, b, extra: c) }
       x, y, :extra = fn(1, 2, 3)
       return :x, :y, :extra
-    end@mixedParens
+    end @mixedParens
 
     @mixedLiterals = () -->
       fn = (c, e) -> { 1 as Integer, "text" as Text, c, d: e }
       a, b, x, :d = fn(99, 77)
       return :a, :b, :x, :d
-    end@mixedLiterals
+    end @mixedLiterals
 
     @mixedLiteralsParens = () -->
       fn = (c, e) -> { (1 as Integer, "text" as Text, c, d: e) }
       a, b, x, :d = fn(99, 77)
       return :a, :b, :x, :d
-    end@mixedLiteralsParens
+    end @mixedLiteralsParens
 
     @structSigils = () -->
       fn = (a, b) -> { x = a + 1; y = b + 2; :x, :y }
       x: m, y: n = fn(3, 4)
       return x: m, y: n
-    end@structSigils
+    end @structSigils
 
     @structSigilsParens = () -->
       fn = (a, b) -> { x = a + 1; y = b + 2; (:x, :y) }
       x: m, y: n = fn(3, 4)
       return x: m, y: n
-    end@structSigilsParens
+    end @structSigilsParens
 
     @fnTypedSimple = () -->
       fn (Integer) -> (Boolean) = (x Integer) -> { x > 0 }
       result Boolean = fn(5)
       return :result
-    end@fnTypedSimple
+    end @fnTypedSimple
 
     @fnTypedMultistep = () -->
       fn (Integer) -> (Integer) = (x Integer) -> { y = x * 2; y + 1 }
       result Integer = fn(5)
       return :result
-    end@fnTypedMultistep
+    end @fnTypedMultistep
 `;
 
 describe('implicit return — single value', () => {
@@ -273,26 +273,26 @@ const publicHandlers = `
     @linealSigil = () -->
       x Integer = 1
       :x
-    end@linealSigil
+    end @linealSigil
 
     @linealMultiSigils = () -->
       x Integer = 1
       y Integer = 2
       :x, :y
-    end@linealMultiSigils
+    end @linealMultiSigils
 
     @linealParenSigils = () -->
       x Integer = 1
       y Integer = 2
       (:x, :y)
-    end@linealParenSigils
+    end @linealParenSigils
 
     @linealMixed = () -->
       x Integer = 1
       y Integer = 2
       z Integer = 3
       x, :y, alias: z
-    end@linealMixed
+    end @linealMixed
 `;
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -389,19 +389,19 @@ describe('implicit return — spread', () => {
       b Integer
     ) -->
       return (x: a as Integer, y: b as Integer)
-    end#inner
+    end inner
 
     @spreadNoParens = () -->
       fn = () -> { args (x: Integer, y: Integer) = inner(3, 4); ...args }
       :x, :y = fn()
       return :x, :y
-    end@spreadNoParens
+    end @spreadNoParens
 
     @spreadParens = () -->
       fn = () -> { args (x: Integer, y: Integer) = inner(3, 4); (...args) }
       :x, :y = fn()
       return :x, :y
-    end@spreadParens
+    end @spreadParens
   `;
 
   it('...args — spreading a tuple', async () => {

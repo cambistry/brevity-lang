@@ -9,36 +9,36 @@ const script = `
 
   @twoStmt! = () -->
     x <- 42; return x
-  end@twoStmt!
+  end @twoStmt!
 
   @threeStmt! = () -->
     a <- 1; b <- 2; return a: a, b: b
-  end@threeStmt!
+  end @threeStmt!
 
   @bracedFnBody! = () -->
     apply! = (v) -> { a <- v; b <- v + 1; . }
     apply!(10)
     return a: a, b: b
-  end@bracedFnBody!
+  end @bracedFnBody!
 
   @launchWhile! = () -->
     bump...; repeat while (a == 0) __tick__()
     return a
-  end@launchWhile!
+  end @launchWhile!
   bump. = () -->
     a <- 1;
-  end#bump
+  end bump
 
   @mixedNewlines! = () -->
     a <- 5
     b <- 10; return a: a, b: b
-  end@mixedNewlines!
+  end @mixedNewlines!
 `;
 
 const inlineParamScript = `
   @add = (n: Integer; m: Integer) -->
     return sum: n + m
-  end@add
+  end @add
 `;
 
 describe('semicolon — statement separator', () => {

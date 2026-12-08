@@ -53,19 +53,19 @@ const script = String.raw`
   ) -->
     Sink.takePoint(:p)
     return ()
-  end@fwdPoint
+  end @fwdPoint
   @fwdGame = (
     g: Game
   ) -->
     Sink.takeGame(:g)
     return ()
-  end@fwdGame
+  end @fwdGame
   @fwdMixed = (
     p: Point
   ) -->
     Sink.takeMixed(n: 7, :p)
     return ()
-  end@fwdMixed
+  end @fwdMixed
 
   \ Null fields, sent as null
   @namedOnly = () -> result: Opts(k: 1)

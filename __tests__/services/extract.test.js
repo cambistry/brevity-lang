@@ -188,7 +188,7 @@ describe('extract — no validation', () => {
       ) -->
         :response = Remote.get(:url)
         return :response as Text
-      end@fetch
+      end @fetch
     `)).not.toThrow();
   });
 });
@@ -202,7 +202,7 @@ describe('extract + compile — round-trip', () => {
         url: Text
       ) -->
         return response: "hello"
-      end@get
+      end @get
     `);
 
     const { ast } = extract(`
@@ -213,7 +213,7 @@ describe('extract + compile — round-trip', () => {
       ) -->
         :response = Remote.get(:url)
         return :response as Text
-      end@fetch
+      end @fetch
     `);
 
     expect(() => compile(ast, { remotes: [{ path: 'Remote', service: ifaceA.service }] })).not.toThrow();
@@ -243,7 +243,7 @@ describe('extract + compile — optional args round-trip', () => {
         greeting: Text = "hello"
       ) -->
         return result: (name + " " + greeting)
-      end@greet
+      end @greet
     `);
 
     // `greeting` is optional
@@ -255,7 +255,7 @@ describe('extract + compile — optional args round-trip', () => {
       @go = () -->
         :result = Greeter.greet(name: "world")
         return :result as Text
-      end@go
+      end @go
     `);
 
     // Should compile without error — greeting is optional in the interface
@@ -269,7 +269,7 @@ describe('extract + compile — optional args round-trip', () => {
         b Integer = 0
       ) -->
         return (a + b)
-      end@add
+      end @add
     `);
 
     const { ast } = extract(`
@@ -278,7 +278,7 @@ describe('extract + compile — optional args round-trip', () => {
       @go = () -->
         result Integer = Math.add(1, 2)
         return :result
-      end@go
+      end @go
     `);
 
     expect(() => compile(ast, { remotes: [{ path: 'Math', service: ifaceA.service }] })).not.toThrow();

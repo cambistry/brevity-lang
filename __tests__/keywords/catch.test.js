@@ -11,7 +11,7 @@ describe('catch — runtime', () => {
         x <- 99
       }
       return :x
-    end@simpleExit
+    end @simpleExit
 
     @whileExit = () -->
       x *Integer = 0
@@ -22,7 +22,7 @@ describe('catch — runtime', () => {
         }
       }
       return :x
-    end@whileExit
+    end @whileExit
 
     @parenForm = () -->
       x *Integer = 0
@@ -32,7 +32,7 @@ describe('catch — runtime', () => {
         x <- 999
       }
       return :x
-    end@parenForm
+    end @parenForm
 
     @bareInvocation = () -->
       x *Integer = 0
@@ -42,7 +42,7 @@ describe('catch — runtime', () => {
         x <- 999
       }
       return :x
-    end@bareInvocation
+    end @bareInvocation
 
     @nestedExit = () -->
       x *Integer = 0
@@ -57,7 +57,7 @@ describe('catch — runtime', () => {
         }
       }
       return :x, :y
-    end@nestedExit
+    end @nestedExit
 
     \ catch — Phase 2: value-carrying exit
     @found = () -->
@@ -66,7 +66,7 @@ describe('catch — runtime', () => {
         99
       }
       return :result
-    end@found
+    end @found
 
     @fallThrough = () -->
       result Integer = catch #f {
@@ -74,7 +74,7 @@ describe('catch — runtime', () => {
         7
       }
       return :result
-    end@fallThrough
+    end @fallThrough
 
     @inWhile = () -->
       x *Integer = 0
@@ -86,14 +86,14 @@ describe('catch — runtime', () => {
         0
       }
       return :result
-    end@inWhile
+    end @inWhile
 
     @directReturn = () -->
       catch #f {
         if (true) #f(123)
         0
       }
-    end@directReturn
+    end @directReturn
 
     \ catch — Phase 3: nested catch and multi-level exit
     @innerExits = () -->
@@ -107,7 +107,7 @@ describe('catch — runtime', () => {
         x <- x + 10
       }
       return :x
-    end@innerExits
+    end @innerExits
 
     @outerSkipsInner = () -->
       x *Integer = 0
@@ -120,7 +120,7 @@ describe('catch — runtime', () => {
         x <- 999
       }
       return :x
-    end@outerSkipsInner
+    end @outerSkipsInner
 
     @valueThroughNesting = () -->
       result Integer = catch #outer {
@@ -131,7 +131,7 @@ describe('catch — runtime', () => {
         99
       }
       return :result
-    end@valueThroughNesting
+    end @valueThroughNesting
 
     @outerCatchesNoMatchInner = () -->
       x *Integer = 0
@@ -144,7 +144,7 @@ describe('catch — runtime', () => {
         }
       }
       return :x
-    end@outerCatchesNoMatchInner
+    end @outerCatchesNoMatchInner
 
     \ catch — Phase 4: block-label syntax
     @blockRepeat = () -->
@@ -154,7 +154,7 @@ describe('catch — runtime', () => {
         if (x == 4) #loop
       }
       return :x
-    end@blockRepeat
+    end @blockRepeat
 
     @blockBrace = () -->
       x *Integer = 0
@@ -164,7 +164,7 @@ describe('catch — runtime', () => {
         x <- 999
       }
       return :x
-    end@blockBrace
+    end @blockBrace
 
     @endLabelOk = () -->
       x *Integer = 0
@@ -172,9 +172,9 @@ describe('catch — runtime', () => {
         x <- x + 1
         if (x == 2) #loop
       }
-      end#loop
+      end #loop
       return :x
-    end@endLabelOk
+    end @endLabelOk
 
     @blockValueCarrying = () -->
       result Integer = #region {
@@ -182,7 +182,7 @@ describe('catch — runtime', () => {
         99
       }
       return :result
-    end@blockValueCarrying
+    end @blockValueCarrying
 
     @nestedBlockLabels = () -->
       x *Integer = 0
@@ -196,7 +196,7 @@ describe('catch — runtime', () => {
         }
       }
       return :x, :y
-    end@nestedBlockLabels
+    end @nestedBlockLabels
   `;
 
   // ═══════════════════════════════════════════════════════════════════════════════
@@ -303,7 +303,7 @@ describe('catch — runtime', () => {
   // Phase 4 — block-label loop integration
   //
   // Spec §5: `#label <construct>` is sugar for `catch #label { construct }`.
-  // Optional `end#label` validates the closing label name.
+  // Optional `end #label` validates the closing label name.
   // ═══════════════════════════════════════════════════════════════════════════════
 
   it('catch — Phase 4: block-label syntax — block label on repeat exits the loop', async () => {
@@ -318,7 +318,7 @@ describe('catch — runtime', () => {
       { output: { id: '2', 'ty': [{ x: 'Integer' }], re: [{ x: 5 }], to: 'c' } });
   });
 
-  it('catch — Phase 4: block-label syntax — matching end#label is consumed silently', async () => {
+  it('catch — Phase 4: block-label syntax — matching end #label is consumed silently', async () => {
     await expectBehavior(script,
       { input: { id: '4', op: 'endLabelOk', from: 'c' } },
       { output: { id: '4', 'ty': [{ x: 'Integer' }], re: [{ x: 2 }], to: 'c' } });
@@ -430,7 +430,7 @@ describe('catch — compile errors', () => {
           catch #a { }
         }
         return
-      end@t
+      end @t
     `;
     expect(() => compileSource(src)).toThrow(/shadows outer/);
   });
@@ -444,22 +444,22 @@ describe('catch — compile errors', () => {
           0
         }
         return
-      end@t
+      end @t
     `;
     expect(() => compileSource(src)).toThrow(/Inconsistent #m/);
   });
 
-  it('rejects mismatched end#label', () => {
+  it('rejects mismatched end #label', () => {
     const src = `
       @t = () -->
         x *Integer = 0
         #a repeat while x < 5 {
           x <- x + 1
         }
-        end#b
+        end #b
         return :x
-      end@t
+      end @t
     `;
-    expect(() => compileSource(src)).toThrow(/end#b does not match opening #a/);
+    expect(() => compileSource(src)).toThrow("'end #b' does not match opening #a");
   });
 });

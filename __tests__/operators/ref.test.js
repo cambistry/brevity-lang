@@ -34,28 +34,28 @@ describe('ref — runtime', () => {
         a *Integer = 42
         result Integer = if (true) a else 0
         return :result
-      end@readIf
+      end @readIf
 
       @readFn = () -->
         a *Integer = 7
         fn = { a }
         result Integer = fn()
         return :result
-      end@readFn
+      end @readFn
 
       @putIf = () -->
         a *Integer = 0
         if true
           a <- 1
         return result: a
-      end@putIf
+      end @putIf
 
       @putFn = () -->
         a *Integer = 0
         fn! = { a <- 99 }
         fn!()
         return result: a
-      end@putFn
+      end @putFn
 
       @putWhile = () -->
         counter *Integer = 0
@@ -65,7 +65,7 @@ describe('ref — runtime', () => {
           i <- i - 1
         }
         return :counter
-      end@putWhile
+      end @putWhile
 
     \ ref — closure put and return value
       @closurePut = () -->
@@ -76,7 +76,7 @@ describe('ref — runtime', () => {
         }
         result Integer = fn!()
         return :result
-      end@closurePut
+      end @closurePut
 
       @closureReturnsCell = () -->
         a *Integer = 3
@@ -85,7 +85,7 @@ describe('ref — runtime', () => {
         }
         result Integer = fn()
         return :result
-      end@closureReturnsCell
+      end @closureReturnsCell
 
       @closureReturnsNamedCell = () -->
         a *Integer = 4
@@ -94,7 +94,7 @@ describe('ref — runtime', () => {
         }
         :value Integer = fn()
         return :value
-      end@closureReturnsNamedCell
+      end @closureReturnsNamedCell
 
       @closureTwice = () -->
         a *Integer = 0
@@ -102,7 +102,7 @@ describe('ref — runtime', () => {
         fn!()
         fn!()
         return result: a
-      end@closureTwice
+      end @closureTwice
 
       @closureAfterPut = () -->
         a *Integer = 0
@@ -110,7 +110,7 @@ describe('ref — runtime', () => {
         fn = { a + 5 }
         result Integer = fn()
         return :result
-      end@closureAfterPut
+      end @closureAfterPut
 
       @closureShared = () -->
         a *Integer = 0
@@ -121,7 +121,7 @@ describe('ref — runtime', () => {
         inc!()
         dec!()
         return result: a
-      end@closureShared
+      end @closureShared
 
     \ ref — pass by reference
       @passRef! = () -->
@@ -129,14 +129,14 @@ describe('ref — runtime', () => {
         fn! = (x *Integer) -> { x <- 1 }
         fn!(*a)
         return result: a
-      end@passRef!
+      end @passRef!
 
       @passRefExpr! = () -->
         a *Integer = 5
         add_ten! = (x *Integer) -> { x <- x + 10 }
         add_ten!(*a)
         return result: a
-      end@passRefExpr!
+      end @passRefExpr!
 
       @passRefMulti! = () -->
         a *Integer = 0
@@ -145,21 +145,21 @@ describe('ref — runtime', () => {
         bump!(*a)
         bump!(*a)
         return result: a
-      end@passRefMulti!
+      end @passRefMulti!
 
       @passRefExtra! = () -->
         a *Integer = 0
         add! = (x *Integer, n Integer) -> { x <- x + n }
         add!(*a, 7)
         return result: a
-      end@passRefExtra!
+      end @passRefExtra!
 
       @passRefNamed! = () -->
         a *Integer = 0
         fn! = (named: *Integer) -> { named <- 1 }
         fn!(named: *a)
         return result: a
-      end@passRefNamed!
+      end @passRefNamed!
 
     \ ref — public (@name *Type)
       @val *Integer = 0
@@ -173,14 +173,14 @@ describe('ref — runtime', () => {
         c = C()
         v = c.val
         return result: v as Integer
-      end@readInitial
+      end @readInitial
 
       @writeThenRead = () -->
         c = C()
         c.val <- 42
         v = c.val
         return result: v as Integer
-      end@writeThenRead
+      end @writeThenRead
 
     \ ref — public refs initialized from class param
       C7 = *(x: Integer) -> { @x *Integer = x }
@@ -189,14 +189,14 @@ describe('ref — runtime', () => {
         c = C7(x: 100)
         v = c.x
         return result: v as Integer
-      end@fromParam
+      end @fromParam
 
       @overrideParam = () -->
         c = C7(x: 100)
         c.x <- 101
         v = c.x
         return result: v as Integer
-      end@overrideParam
+      end @overrideParam
 
     \ ref — bare and @ namespaces are independent
     val8 *Integer = 11
@@ -468,7 +468,7 @@ describe('ref — compile errors', () => {
         a *Integer = 0
         a = 1
         return result: a
-      end@test!
+      end @test!
     `)).toThrow();
   });
 
@@ -478,7 +478,7 @@ describe('ref — compile errors', () => {
         a *Integer = 0
         a Integer = 1
         return result: a
-      end@test!
+      end @test!
     `)).toThrow();
   });
 
@@ -488,7 +488,7 @@ describe('ref — compile errors', () => {
         a Integer = 0
         a <- 1
         return result: a
-      end@test!
+      end @test!
     `)).toThrow();
   });
 
@@ -499,7 +499,7 @@ describe('ref — compile errors', () => {
         fn! = (x *Integer) -> { x <- 1 }
         fn!(*a)
         return result: a
-      end@test!
+      end @test!
     `)).toThrow();
   });
 
@@ -510,7 +510,7 @@ describe('ref — compile errors', () => {
         fn! = (x *Integer) -> { x <- 1 }
         fn!(a)
         return result: a
-      end@test!
+      end @test!
     `)).toThrow();
   });
 
@@ -521,7 +521,7 @@ describe('ref — compile errors', () => {
         fn! = (x *Integer) -> { x <- 1 }
         fn!(&a)
         return result: a
-      end@test!
+      end @test!
     `)).toThrow(/use '\*a'/);
   });
 

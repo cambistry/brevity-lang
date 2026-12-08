@@ -27,8 +27,8 @@ describe('silent name — definition', () => {
 
         @get = () -->
           return value: value
-        end@get
-      end#Box
+        end @get
+      end Box
 
       @go = () -> 1
     `)).not.toThrow();
@@ -54,20 +54,20 @@ describe('silent name — invocation', () => {
       fire...
       repeat while (x == 0) __tick__()
       return x
-    end@elided!
+    end @elided!
 
     @withArgs! = () -->
       bump(7)...
       repeat while (x == 0) __tick__()
       return x
-    end@withArgs!
+    end @withArgs!
 
     @early! = () -->
       bump(500)...
       bump(3)...
       repeat while (x == 0) __tick__()
       return x
-    end@early!
+    end @early!
   `;
 
   it('`fire...` runs the silent `fire.` without waiting', async () => {

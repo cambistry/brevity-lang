@@ -23,7 +23,7 @@ const script = String.raw`
       remainder Integer = a % b
       reconstructed Integer = quotient * b + remainder
       return matches: reconstructed == a
-    end@identity
+    end @identity
 
     \ precedence
     @mulBeforeAdd = (a Integer, b Integer, c Integer) -> result: a + b * c
@@ -52,7 +52,7 @@ const script = String.raw`
       remainder Integer = a % b
       reconstructed Integer = quotient * b + remainder
       return matches: reconstructed == a
-    end@bigDivIdentity
+    end @bigDivIdentity
 
     \ compound
     @compute = (a Integer, b Integer) -> result: (a + b) * 3 - a

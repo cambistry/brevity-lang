@@ -72,7 +72,7 @@ describe('public constants — in-script class', () => {
         c = C()
         v = c.tag
         return result: v as Text
-      end@readTag
+      end @readTag
   `;
 
   it('wrapper reads constant from child', async () => {

@@ -12,7 +12,7 @@ const script = `
       repeat while k < n { k <- k + 1 }
     }
     return r: k
-  end@go
+  end @go
 
   @either = (n Integer) -->
     k *Integer = 0
@@ -22,7 +22,7 @@ const script = `
       repeat while k < n { k <- k + 2 }
     }
     return r: k
-  end@either
+  end @either
 
   @nested = (n Integer) -->
     k *Integer = 0
@@ -32,7 +32,7 @@ const script = `
       }
     }
     return r: k
-  end@nested
+  end @nested
 
   @valued = (n Integer) -->
     k *Integer = 0
@@ -41,7 +41,7 @@ const script = `
       k * 10
     } else { 0 }
     return :r
-  end@valued
+  end @valued
 
   @firstOver = (n Integer) -->
     k *Integer = 0
@@ -52,7 +52,7 @@ const script = `
       }
     }
     return r: 0
-  end@firstOver
+  end @firstOver
 
   @drain! = (n Integer) -->
     x <- n
@@ -60,7 +60,7 @@ const script = `
       repeat while x > 0 { x <- x - 1 }
     }
     return :x
-  end@drain!
+  end @drain!
 
   @counted = (n Integer) -->
     k *Integer = 0
@@ -72,7 +72,7 @@ const script = `
       }
     }
     return r: k
-  end@counted
+  end @counted
 
   @parts = (n Integer) -->
     k *Integer = 0
@@ -87,11 +87,11 @@ const script = `
       c + d
     } else { 0 }
     return r: k, :v
-  end@parts
+  end @parts
 
   pair = (n Integer) -->
     return n, d: 2
-  end#pair
+  end pair
 
   @listed = (n Integer) -->
     k *Integer = 0
@@ -100,21 +100,21 @@ const script = `
       k <- a + b
     }
     return r: k
-  end@listed
+  end @listed
 
   ticks *Integer = 0
   @launch! = (n Integer) -->
     if n > 0 {
       @tick...
     }
-  end@launch!
+  end @launch!
   @tick. = () -->
     ticks <- ticks + 1
-  end@tick.
+  end @tick.
   @ticked = () -->
     t Integer = ticks
     return r: t
-  end@ticked
+  end @ticked
 `;
 
 describe('repeat while — in an if block', () => {

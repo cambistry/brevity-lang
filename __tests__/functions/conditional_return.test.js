@@ -16,7 +16,7 @@ describe('conditional return — block-body (lambda) functions', () => {
       neg Text = fn(0 - 3)
       zero Text = fn(0)
       return :pos, :neg, :zero
-    end@classify
+    end @classify
 
     @guards = () -->
       singleGuard = (a Integer) -> {
@@ -33,7 +33,7 @@ describe('conditional return — block-body (lambda) functions', () => {
       hi Text = withLocals(6)
       lo Text = withLocals(3)
       return :big, :small, :hi, :lo
-    end@guards
+    end @guards
 
     @elseClause = () -->
       fn = (a Integer) -> {
@@ -43,7 +43,7 @@ describe('conditional return — block-body (lambda) functions', () => {
       yes Text = fn(5)
       no Text = fn(0 - 5)
       return :yes, :no
-    end@elseClause
+    end @elseClause
 
     @nestedIf = () -->
       fn = (a Integer) -> {
@@ -57,7 +57,7 @@ describe('conditional return — block-body (lambda) functions', () => {
       small Text = fn(50)
       none Text = fn(0 - 1)
       return :big, :small, :none
-    end@nestedIf
+    end @nestedIf
 
     @nestedIfElse = () -->
       fn = (a Integer, b Integer) -> {
@@ -71,7 +71,7 @@ describe('conditional return — block-body (lambda) functions', () => {
       tf Text = fn(5, 0 - 3)
       ff Text = fn(0 - 5, 3)
       return :tt, :tf, :ff
-    end@nestedIfElse
+    end @nestedIfElse
   `;
 
   it('three-way classify: if-if-fallthrough', async () => {
@@ -123,14 +123,14 @@ describe('conditional return — lineal functions', () => {
       if (a > 0) { return "positive" }
       if (a < 0) { return "negative" }
       return "zero"
-    end#classify
+    end classify
 
     singleGuard = (
       a Integer
     ) -->
       if (a > 10) { return "big" }
       return "small"
-    end#singleGuard
+    end singleGuard
 
     withLocals = (
       a Integer
@@ -138,7 +138,7 @@ describe('conditional return — lineal functions', () => {
       doubled Integer = a * 2
       if (doubled > 10) { return "over ten" }
       return "under or equal"
-    end#withLocals
+    end withLocals
 
     elseReturn = (
       a Integer
@@ -146,7 +146,7 @@ describe('conditional return — lineal functions', () => {
       if (a > 0) { return "positive" }
       else { return "non-positive" }
       return "unreachable"
-    end#elseReturn
+    end elseReturn
 
     nested = (
       a Integer
@@ -156,7 +156,7 @@ describe('conditional return — lineal functions', () => {
         return "small positive"
       }
       return "non-positive"
-    end#nested
+    end nested
 
     nestedElse = (
       a Integer
@@ -168,7 +168,7 @@ describe('conditional return — lineal functions', () => {
       }
       else { return "a not positive" }
       return "unreachable"
-    end#nestedElse
+    end nestedElse
   `;
 
   it('if (a > 0) → "positive" branch taken', async () => {
@@ -291,7 +291,7 @@ describe('conditional return — single-line form (no curly braces)', () => {
       big Text = fn(100)
       small Text = fn(1)
       return :big, :small
-    end@lambdaGuard
+    end @lambdaGuard
 
     @lambdaIfElse = () -->
       fn = (a Integer) -> {
@@ -301,21 +301,21 @@ describe('conditional return — single-line form (no curly braces)', () => {
       pos Text = fn(5)
       neg Text = fn(0 - 5)
       return :pos, :neg
-    end@lambdaIfElse
+    end @lambdaIfElse
 
     singleLineGuard = (
       a Integer
     ) -->
       if (a > 10) return "big"
       return "small"
-    end#singleLineGuard
+    end singleLineGuard
 
     singleLineElse = (
       a Integer
     ) -->
       if (a > 0) return "positive"
       else return "non-positive"
-    end#singleLineElse
+    end singleLineElse
   `;
 
   it('lambda: guard — condition true → early return', async () => {

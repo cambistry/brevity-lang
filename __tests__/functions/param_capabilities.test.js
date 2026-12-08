@@ -20,7 +20,7 @@ describe('param capabilities — *Integer write-cap on lambda', () => {
       bump! = (x *Integer) -> { x <- x + 1 }
       bump!(*n)
       return result: n
-    end@bumpOnce!
+    end @bumpOnce!
 
     @bumpTwice! = () -->
       n *Integer = 0
@@ -28,7 +28,7 @@ describe('param capabilities — *Integer write-cap on lambda', () => {
       bump!(*n)
       bump!(*n)
       return result: n
-    end@bumpTwice!
+    end @bumpTwice!
   `;
 
   it('*Integer param mutates caller cell when granted *n', async () => {
@@ -57,7 +57,7 @@ describe('param capabilities — *Point write-cap on lambda', () => {
       reset! = (p *Point) -> { p <- Point(7, 8) }
       reset!(*coords)
       return :coords
-    end@replace!
+    end @replace!
   `;
 
   it('whole-cell replace via *Point grant propagates to caller', async () => {
@@ -82,7 +82,7 @@ describe('param capabilities — *List write-cap on lambda', () => {
       }
       reset!(*ns)
       return :ns
-    end@whole_replace!
+    end @whole_replace!
   `;
 
   it('whole-cell replace via *List grant propagates to caller', async () => {
@@ -103,7 +103,7 @@ describe('param capabilities — compile errors', () => {
         bump! = (x *Integer) -> { x <- x + 1 }
         bump!(n)
         return result: n
-      end@test
+      end @test
     `)).toThrow();
   });
 
@@ -114,7 +114,7 @@ describe('param capabilities — compile errors', () => {
         bump! = (x *Integer) -> { x <- x + 1 }
         bump!(*n)
         return result: n
-      end@test
+      end @test
     `)).toThrow(/not a ref cell/);
   });
 
@@ -125,7 +125,7 @@ describe('param capabilities — compile errors', () => {
         reader = (x Integer) -> { x + 1 }
         reader(*n)
         return result: n
-      end@test
+      end @test
     `)).toThrow();
   });
 
@@ -136,7 +136,7 @@ describe('param capabilities — compile errors', () => {
         bump! = (x *Integer) -> { x <- x + 1 }
         bump!(&n)
         return result: n
-      end@test
+      end @test
     `)).toThrow(/use '\*n'/);
   });
 });

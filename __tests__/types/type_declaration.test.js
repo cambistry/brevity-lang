@@ -10,7 +10,7 @@ describe('type declarations + typed RHS', () => {
         x Integer
         x = 1 as Integer
         return result: x
-      end@declThenUse
+      end @declThenUse
 
       @typedInt = { x = 1 as Integer; return result: x }
       @typedText = { x = "hello" as Text; return result: x }
@@ -21,7 +21,7 @@ describe('type declarations + typed RHS', () => {
       ) -->
         x = (a + b) as Integer
         return result: x
-      end@typedExpr
+      end @typedExpr
 
       @bothSides = { x Integer = 2 as Integer; return result: x }
       @hoisting = {

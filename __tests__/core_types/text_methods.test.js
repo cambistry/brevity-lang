@@ -80,31 +80,31 @@ describe('Text methods', () => {
         t *Text = "hello"
         t.upper!
         return result: t
-      end@bangUpper
+      end @bangUpper
 
       @bangLower = () -->
         t *Text = "HELLO"
         t.lower!
         return result: t
-      end@bangLower
+      end @bangLower
 
       @bangTrim = () -->
         t *Text = "  hi  "
         t.trim!
         return result: t
-      end@bangTrim
+      end @bangTrim
 
       @bangSlice = () -->
         t *Text = "hello world"
         t.slice!(0, 5)
         return result: t
-      end@bangSlice
+      end @bangSlice
 
       @bangReplace = () -->
         t *Text = "aabaa"
         t.replace!("a", "x")
         return result: t
-      end@bangReplace
+      end @bangReplace
 
       \ Text.reverse
       @rev = () -> result: Text.reverse("hello")
@@ -118,37 +118,37 @@ describe('Text methods', () => {
         t *Text = "hello"
         t.reverse!
         return result: t
-      end@bangReverse
+      end @bangReverse
 
       @bangTrimStart = () -->
         t *Text = "  hi  "
         t.trim_start!
         return result: t
-      end@bangTrimStart
+      end @bangTrimStart
 
       @bangTrimEnd = () -->
         t *Text = "  hi  "
         t.trim_end!
         return result: t
-      end@bangTrimEnd
+      end @bangTrimEnd
 
       @bangBefore = () -->
         t *Text = "hello-world"
         t.before!("-")
         return result: t
-      end@bangBefore
+      end @bangBefore
 
       @bangAfter = () -->
         t *Text = "hello-world"
         t.after!("-")
         return result: t
-      end@bangAfter
+      end @bangAfter
 
       @bangReplaceFirst = () -->
         t *Text = "aabaa"
         t.replace_first!("a", "x")
         return result: t
-      end@bangReplaceFirst
+      end @bangReplaceFirst
 
       \ Text.concat
       @concatFunc = () -> result: Text.concat("hello", " world")
@@ -159,7 +159,7 @@ describe('Text methods', () => {
         t *Text = "hello"
         t.append!(" world")
         return result: t
-      end@appendBang
+      end @appendBang
 
       \ Text.at
       @atFunc = () -> result: Text.at("hello", 1)

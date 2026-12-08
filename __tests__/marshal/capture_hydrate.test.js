@@ -19,7 +19,7 @@ const source = `
     ) -->
       label <- val
       return :val
-    end@setLabel!
+    end @setLabel!
 
     @setScore! = (
       val: Integer
@@ -27,18 +27,18 @@ const source = `
       score <- val
       active <- true
       return :val
-    end@setScore!
+    end @setScore!
 
     @useDouble. = () -->
       transform <- (x Integer) ->  x * 2 as Integer
-    end@useDouble
+    end @useDouble
 
     @apply = (
       n: Integer
     ) -->
       result Integer = transform(n)
       return :result
-    end@apply
+    end @apply
 `;
 
 describe('capture/hydrate round-trip — integer counter', () => {

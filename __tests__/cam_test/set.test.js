@@ -8,7 +8,7 @@ const script = `
       n Integer
     ) -->
       count <- n
-    end#set
+    end set
 
     @get = () -> :count
 
@@ -26,17 +26,17 @@ const script = `
         n Integer
       ) -->
         value <- n
-      end#set
+      end set
 
       @get = () -> value: value
-    end#Box
+    end Box
 
     @setAndGet = () -->
       box = *Box(0)
       box <- 42
       :value Integer = box.get()
       return :value
-    end@setAndGet
+    end @setAndGet
 
     b = *Box(0)
     c = *Box(42)
@@ -45,12 +45,12 @@ const script = `
       val *Integer = 0
       set = (n Integer) ->  val <- n
       @get = () -> val: val
-    end#Inner
+    end Inner
 
     Outer = *() -->
       inner = *Inner()
       @get = () -> ok: "ok"
-    end#Outer
+    end Outer
 
     o = *Outer()
 `;
@@ -85,7 +85,7 @@ describe('test.set — mixed positional + named args', () => {
       ) -->
         p <- val
         label <- l
-      end#set
+      end set
 
       @getP = () -> :p
       @getLabel = () -> :label

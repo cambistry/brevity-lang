@@ -6,12 +6,12 @@ describe('actors', () => {
       user = User()
       :answer = user.hello()
       return :answer as Text
-    end@refActor
+    end @refActor
 
     @inlineActor = () -->
       :answer = User().hello()
       return :answer as Text
-    end@inlineActor
+    end @inlineActor
 
     @multiActor = () -->
       greeter = Greeter()
@@ -19,19 +19,19 @@ describe('actors', () => {
       :answer = greeter.hello()
       text = echo.echo(answer)
       return text as Text
-    end@multiActor
+    end @multiActor
 
     User = *() -->
       @hello = () -> answer: "world" as Text
-    end#User
+    end User
 
     Greeter = *() -->
       @hello = () -> answer: "world" as Text
-    end#Greeter
+    end Greeter
 
     Echo = *() -->
       @echo = (text Text) ->(text as Text)
-    end#Echo
+    end Echo
   `;
 
   it('actor declaration — constructed with ref', async () => {
@@ -66,19 +66,19 @@ describe('actors — optional constructor args', () => {
       g = Greeter("hey")
       :answer = g.hello()
       return :answer as Text
-    end@testWithArg
+    end @testWithArg
 
     @testDefault = () -->
       g = Greeter()
       :answer = g.hello()
       return :answer as Text
-    end@testDefault
+    end @testDefault
 
     Greeter = *(
         greeting Text = "world"
     ) -->
       @hello = () -> answer: greeting as Text
-    end#Greeter
+    end Greeter
   `;
 
   it('actor with provided constructor arg', async () => {

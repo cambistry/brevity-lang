@@ -5,41 +5,41 @@ describe('ephemeral process actors', () => {
     @noArg = () -->
       :greeting Text = Greeter().hello()
       return :greeting
-    end@noArg
+    end @noArg
 
     @methodArg = () -->
       :result Integer = MathActor().double(5)
       return :result
-    end@methodArg
+    end @methodArg
 
     @initArg = () -->
       :value Integer = Counter(42).get()
       return :value
-    end@initArg
+    end @initArg
 
     @multiInit = () -->
       :sum Integer = Pair(3, 7).total()
       return :sum
-    end@multiInit
+    end @multiInit
 
     @initAndMethod = () -->
       :result Integer = Accumulator(10).add(5)
       return :result
-    end@initAndMethod
+    end @initAndMethod
 
     Greeter = *() -->
       @hello = () -->
         return greeting: "hi" as Text
-      end@hello
-    end#Greeter
+      end @hello
+    end Greeter
 
     MathActor = *() -->
       @double = (
         n Integer
       ) -->
         return result: (n * 2) as Integer
-      end@double
-    end#MathActor
+      end @double
+    end MathActor
 
     Counter = *(
         seed Integer
@@ -48,8 +48,8 @@ describe('ephemeral process actors', () => {
 
       @get = () -->
         return value: value as Integer
-      end@get
-    end#Counter
+      end @get
+    end Counter
 
     Pair = *(
         a Integer
@@ -57,8 +57,8 @@ describe('ephemeral process actors', () => {
     ) -->
       @total = () -->
         return sum: (a + b) as Integer
-      end@total
-    end#Pair
+      end @total
+    end Pair
 
     Accumulator = *(
         start Integer
@@ -69,8 +69,8 @@ describe('ephemeral process actors', () => {
         n Integer
       ) -->
         return result: value + n as Integer
-      end@add
-    end#Accumulator
+      end @add
+    end Accumulator
   `;
 
   it('no-arg ephemeral — inline construct and call', async () => {
@@ -103,17 +103,17 @@ describe('ephemeral process — optional class args', () => {
     @withArg = () -->
       :value Integer = Counter(42).get()
       return :value
-    end@withArg
+    end @withArg
 
     @withDefault = () -->
       :value Integer = Counter().get()
       return :value
-    end@withDefault
+    end @withDefault
 
     @partialArgs = () -->
       :sum Integer = Pair(3).total()
       return :sum
-    end@partialArgs
+    end @partialArgs
 
     Counter = *(
         seed Integer = 0
@@ -122,8 +122,8 @@ describe('ephemeral process — optional class args', () => {
 
       @get = () -->
         return value: value as Integer
-      end@get
-    end#Counter
+      end @get
+    end Counter
 
     Pair = *(
         a Integer
@@ -131,8 +131,8 @@ describe('ephemeral process — optional class args', () => {
     ) -->
       @total = () -->
         return sum: (a + b) as Integer
-      end@total
-    end#Pair
+      end @total
+    end Pair
   `;
 
   it('ephemeral with provided class arg', async () => {

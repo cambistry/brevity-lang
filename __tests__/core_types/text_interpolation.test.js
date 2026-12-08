@@ -5,83 +5,83 @@ describe('text interpolation — runtime', () => {
     \ Text interpolation — Text values
       @literalInside = () -->
         return result: "hello #{"world"}"
-      end@literalInside
+      end @literalInside
 
       @fromConst = () -->
         name Text = "World"
         return result: "Hello, #{name}!"
-      end@fromConst
+      end @fromConst
 
       @fromRef = () -->
         name *Text = "World"
         return result: "Hello, #{name}!" as Text
-      end@fromRef
+      end @fromRef
 
       @multipleRefs = () -->
         a *Text = "foo"
         b *Text = "bar"
         return result: "#{a}-#{b}" as Text
-      end@multipleRefs
+      end @multipleRefs
 
       @surrounding = () -->
         name Text = "X"
         return result: "pre #{name} post"
-      end@surrounding
+      end @surrounding
 
       @emptyValue = () -->
         name Text = ""
         return result: "[#{name}]"
-      end@emptyValue
+      end @emptyValue
 
       @leading = () -->
         name Text = "X"
         return result: "#{name} trails"
-      end@leading
+      end @leading
 
       @trailing = () -->
         name Text = "X"
         return result: "leads #{name}"
-      end@trailing
+      end @trailing
 
       @onlyInterpolation = () -->
         name Text = "solo"
         return result: "#{name}"
-      end@onlyInterpolation
+      end @onlyInterpolation
 
     \ Text interpolation — GraphemeText values
       @gtSimple = () -->
         g *GraphemeText = "hello"
         return result: "#{g}" as Text
-      end@gtSimple
+      end @gtSimple
 
       @gtSurrounding = () -->
         g *GraphemeText = "world"
         return result: "hello #{g}!" as Text
-      end@gtSurrounding
+      end @gtSurrounding
 
       @gtEmoji = () -->
         g *GraphemeText = "a😀b"
         return result: "#{g}" as Text
-      end@gtEmoji
+      end @gtEmoji
 
     \ Text interpolation — Integer values
       @intLit = () -->
         return result: "count=#{42}"
-      end@intLit
+      end @intLit
 
       @intConst = () -->
         n Integer = 7
         return result: "n=#{n}"
-      end@intConst
+      end @intConst
 
       @intZero = () -->
         return result: "#{0}"
-      end@intZero
+      end @intZero
 
       @intLarge = () -->
         n Integer = 123456789
         return result: "#{n}"
-      end@intLarge
+      end @intLarge
 
       @intParam = (n Integer) -> result: "#{n}"
 
@@ -89,17 +89,17 @@ describe('text interpolation — runtime', () => {
       @decConst = () -->
         d Decimal = 1.5
         return result: "#{d}"
-      end@decConst
+      end @decConst
 
       @decWithText = () -->
         d Decimal = 3.14
         return result: "pi=#{d}"
-      end@decWithText
+      end @decWithText
 
       @decHighPrecision = () -->
         d Decimal = 0.123456
         return result: "#{d}"
-      end@decHighPrecision
+      end @decHighPrecision
 
       @decParam = (d Decimal) -> result: "#{d}"
 
@@ -113,112 +113,112 @@ describe('text interpolation — runtime', () => {
       @tConst = () -->
         b Boolean = true
         return result: "flag=#{b}"
-      end@tConst
+      end @tConst
       @fConst = () -->
         b Boolean = false
         return result: "flag=#{b}"
-      end@fConst
+      end @fConst
       @fromCompare = () -->
         a Integer = 3
         b Integer = 4
         return result: "eq=#{a == b}"
-      end@fromCompare
+      end @fromCompare
 
     \ Text interpolation — expressions
       @arith = () -->
         a Integer = 3
         b Integer = 4
         return result: "#{a + b}"
-      end@arith
+      end @arith
 
       @concat = () -->
         name Text = "world"
         return result: "#{name + "!"}"
-      end@concat
+      end @concat
 
       @mixedMulti = () -->
         n Integer = 7
         return result: "item #{n} of #{n * 2}"
-      end@mixedMulti
+      end @mixedMulti
 
       @mixedTypes = () -->
         name Text = "box"
         count Integer = 3
         ready Boolean = true
         return result: "#{name}: #{count} (ready=#{ready})"
-      end@mixedTypes
+      end @mixedTypes
 
     \ Text — escape sequences in double-quoted strings
       @escHash = () -->
         name Text = "world"
         return result: "\#{name} vs #{name}"
-      end@escHash
+      end @escHash
 
       @escBackslash = () -->
         return result: "back\\slash"
-      end@escBackslash
+      end @escBackslash
 
       @escQuote = () -->
         return result: "say \"hi\""
-      end@escQuote
+      end @escQuote
 
       @escApostropheCourtesy = () -->
         return result: "it\'s fine"
-      end@escApostropheCourtesy
+      end @escApostropheCourtesy
 
       @escNewline = () -->
         return result: "line1\nline2"
-      end@escNewline
+      end @escNewline
 
       @escTab = () -->
         return result: "a\tb"
-      end@escTab
+      end @escTab
 
       @escCR = () -->
         return result: "a\rb"
-      end@escCR
+      end @escCR
 
       @escUnicode = () -->
         return result: "smile \u{1F600}!"
-      end@escUnicode
+      end @escUnicode
 
       @escHex = () -->
         return result: "byte=\x41"
-      end@escHex
+      end @escHex
 
       @escMixed = () -->
         name Text = "X"
         return result: "\#{ignored}-#{name}-\"q\""
-      end@escMixed
+      end @escMixed
 
     \ Text — single-quoted strings are raw
       @rawHash = () -->
         return result: 'hello #{name}'
-      end@rawHash
+      end @rawHash
 
       @rawBackslash = () -->
         return result: 'a\nb'
-      end@rawBackslash
+      end @rawBackslash
 
       @rawDoubleQuote = () -->
         return result: 'say "hi"'
-      end@rawDoubleQuote
+      end @rawDoubleQuote
 
       @doubledQuote = () -->
         return result: 'How''s that?'
-      end@doubledQuote
+      end @doubledQuote
 
       @emptySingle = () -->
         return result: ''
-      end@emptySingle
+      end @emptySingle
 
       @tripleAtEdges = () -->
         return result: '''wrapped'''
-      end@tripleAtEdges
+      end @tripleAtEdges
 
       @rawBraces = () -->
         return result: '{not a closure}'
-      end@rawBraces
+      end @rawBraces
   `;
 
   // ═══════════════════════════════════════════════════════════════════════════════

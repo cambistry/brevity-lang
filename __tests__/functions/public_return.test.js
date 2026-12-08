@@ -12,27 +12,27 @@ describe('public function return — same-line + delimited', () => {
       n: Integer
     ) -->
       return n
-    end@typedPos
+    end @typedPos
     @twoBarePos = (
       x: Integer
       y: Integer
     ) -->
       return x, y
-    end@twoBarePos
+    end @twoBarePos
 
     @sigilReturn = (
       a: Integer
       b: Integer
     ) -->
       return :a, :b
-    end@sigilReturn
+    end @sigilReturn
 
     @keyValueReturn = (
       a: Integer
       b: Integer
     ) -->
       return result: (a + b)
-    end@keyValueReturn
+    end @keyValueReturn
 
     \ delimited paren form
 
@@ -147,7 +147,7 @@ describe('public function return — lineal form', () => {
     ) -->
       return
       :a
-    end@spaciousSingle
+    end @spaciousSingle
 
     \ two named fields, blank-line terminated
 
@@ -158,39 +158,39 @@ describe('public function return — lineal form', () => {
       return
       :a
       :b
-    end@spaciousTwo
+    end @spaciousTwo
 
     \ lineal with typed key-value via private function
 
     @spaciousKeyValue = () -->
       result: x = part()
       return :x
-    end@spaciousKeyValue
+    end @spaciousKeyValue
 
     part = () -->
       return
         result: 99
-    end#part
+    end part
 
     \ ->() empty parens — next function follows immediately
 
     @emptyParens = () -->
       return ()
-    end@emptyParens
+    end @emptyParens
     @afterEmpty = () -->
       return answer: "pong"
-    end@afterEmpty
+    end @afterEmpty
 
     \ whitespace-only blank line terminates
 
     @greet = () -->
       return
       msg: "hello"
-    end@greet
+    end @greet
     ${'  '}
     @ping = () -->
       return status: "ok"
-    end@ping
+    end @ping
   `;
 
   it('-> \\n :a — single named field on next line', async () => {
@@ -249,7 +249,7 @@ describe('public function return — compile errors', () => {
       ) -->
         return :a
         :b
-      end@go
+      end @go
     `)).toThrow();
   });
 
@@ -260,10 +260,10 @@ describe('public function return — compile errors', () => {
         return
         :x
         y Integer = 1
-      end@go
+      end @go
       val = () -->
         return result: 5
-      end#val
+      end val
     `)).toThrow();
   });
 });

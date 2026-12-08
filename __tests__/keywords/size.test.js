@@ -5,115 +5,115 @@ describe('size — runtime', () => {
     \ size — literals
       @ascii = () -->
         return result: Text.size("hello")
-      end@ascii
+      end @ascii
 
       @empty = () -->
         return result: Text.size("")
-      end@empty
+      end @empty
 
       @singleChar = () -->
         return result: Text.size("x")
-      end@singleChar
+      end @singleChar
 
       @spaces = () -->
         return result: Text.size("a b c")
-      end@spaces
+      end @spaces
 
     \ size — constants and refs
       @fromConst = () -->
         greeting Text = "hello"
         return result: Text.size(greeting)
-      end@fromConst
+      end @fromConst
 
       @fromRef = () -->
         a *Text = "hello"
         return result: Text.size(a)
-      end@fromRef
+      end @fromRef
 
       @afterMutate = () -->
         a *Text = "hi"
         a <- "goodbye"
         return result: Text.size(a)
-      end@afterMutate
+      end @afterMutate
 
     \ size — Text.size() form
       @dotLiteral = () -->
         return result: Text.size("world")
-      end@dotLiteral
+      end @dotLiteral
 
       @dotConst = () -->
         name Text = "brevity"
         return result: Text.size(name)
-      end@dotConst
+      end @dotConst
 
       @dotRef = () -->
         a *Text = "ok"
         return result: Text.size(a)
-      end@dotRef
+      end @dotRef
 
     \ size — BMP scalars
       @cjk = () -->
         return result: Text.size("你好")
-      end@cjk
+      end @cjk
 
       @precomposedAccent = () -->
         return result: Text.size("é")
-      end@precomposedAccent
+      end @precomposedAccent
 
       @currencySymbol = () -->
         return result: Text.size("€")
-      end@currencySymbol
+      end @currencySymbol
 
     \ size — supplementary plane (astral) scalars
       @singleEmoji = () -->
         return result: Text.size("😀")
-      end@singleEmoji
+      end @singleEmoji
 
       @musicalSymbol = () -->
         return result: Text.size("𝄞")
-      end@musicalSymbol
+      end @musicalSymbol
 
       @mixedAsciiEmoji = () -->
         return result: Text.size("hi😀")
-      end@mixedAsciiEmoji
+      end @mixedAsciiEmoji
 
     \ size — combining sequences (scalar != grapheme), on x and q, which have no composed
     \ form with these marks; a Hangul jamo sequence is put in NFC as its syllable
       @combiningAcute = () -->
         return result: Text.size("x\u{301}")
-      end@combiningAcute
+      end @combiningAcute
 
       @doubleCombining = () -->
         return result: Text.size("q\u{308}\u{301}")
-      end@doubleCombining
+      end @doubleCombining
 
       @hangulJamo = () -->
         return result: Text.size("\u{1100}\u{1161}\u{11A8}")
-      end@hangulJamo
+      end @hangulJamo
 
     \ size — multi-scalar emoji sequences
       @flag = () -->
         return result: Text.size("🇺🇸")
-      end@flag
+      end @flag
 
       @familyEmoji = () -->
         return result: Text.size("👨‍👩‍👧‍👦")
-      end@familyEmoji
+      end @familyEmoji
 
       @skinTone = () -->
         return result: Text.size("👋🏽")
-      end@skinTone
+      end @skinTone
 
     \ size — concatenation result
       @concatSize = () -->
         a Text = "hello"
         b Text = " world"
         return result: Text.size(a + b)
-      end@concatSize
+      end @concatSize
 
       @concatLiteralSize = () -->
         return result: Text.size("ab" + "cd")
-      end@concatLiteralSize
+      end @concatLiteralSize
   `;
 
   // ═══════════════════════════════════════════════════════════════════════════════

@@ -7,13 +7,13 @@ describe('single-expression functions — runtime', () => {
       add = (a, b) -> (a + b) as Integer
       result Integer = add(2, 3)
       return :result
-    end@sum
+    end @sum
 
     @greet = () -->
       echo = (name) -> name as Text
       result Text = echo("Ada")
       return :result
-    end@greet
+    end @greet
 
     \ single-expression — fn = (params) ->  side_effect .
     count *Integer = 0
@@ -23,20 +23,20 @@ describe('single-expression functions — runtime', () => {
       fn!(5)
       fn!(3)
       return :count
-    end@test!
+    end @test!
 
     \ single-expression — fn = () -> return_vals (no params)
     @answer = () -->
       fn = () -> 42 as Integer
       result Integer = fn()
       return :result
-    end@answer
+    end @answer
 
     @hello = () -->
       fn = () -> "hello" as Text
       result Text = fn()
       return :result
-    end@hello
+    end @hello
 
     \ single-expression — public function forms
     @greet4 = () -> "Hello from Brevity!"

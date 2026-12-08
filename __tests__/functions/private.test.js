@@ -55,7 +55,7 @@ describe('private functions — runtime', () => {
       t = T()
       :result Integer = t.sum()
       return :result
-    end@test
+    end @test
 
     \ private functions — inside function — runtime
     @testLocal = {
@@ -138,13 +138,13 @@ const laterScript = `
 
     #answer = () -->
       return result: 42
-    end#answer
+    end #answer
 
     #double = (
       n Integer
     ) -->
       return result: (n * 2)
-    end#double
+    end #double
 `;
 
 // ── Forward references ────────────────────────────────────────────────────────

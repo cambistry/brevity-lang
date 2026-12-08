@@ -4,7 +4,7 @@ describe('public function', () => {
   const script = `
     @helloOpen = () -->
       return answer: "world"
-    end@helloOpen
+    end @helloOpen
 
     @helloInline = () -> answer: "world"
 
@@ -16,7 +16,7 @@ describe('public function', () => {
     ) -->
       x Integer = a + b
       return :x
-    end@add
+    end @add
   `;
 
   it('@hello — lineal form', async () => {

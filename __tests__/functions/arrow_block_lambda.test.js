@@ -39,7 +39,7 @@ describe('arrow + block lambda — parses and shapes a braced Function body', ()
       @go = () -->
         run = (e) -> { marka: e }
         return ok: 1
-      end@go
+      end @go
     `);
     const fn = findFunction(ast, 'marka');
     expect(fn).toBeTruthy();
@@ -53,7 +53,7 @@ describe('arrow + block lambda — parses and shapes a braced Function body', ()
       @go = () -->
         run = e -> { markb: e }
         return ok: 1
-      end@go
+      end @go
     `);
     const fn = findFunction(ast, 'markb');
     expect(fn).toBeTruthy();
@@ -66,13 +66,13 @@ describe('arrow + block lambda — parses and shapes a braced Function body', ()
       @go = () -->
         run = (e) -> { markd: e }
         return ok: 1
-      end@go
+      end @go
     `).ast, 'markd');
     const plainFn = findFunction(extract(`
       @go = () -->
         run = (e) -> { markd: e }
         return ok: 1
-      end@go
+      end @go
     `).ast, 'markd');
     expect(arrowFn).toEqual(plainFn);
   });
@@ -84,7 +84,7 @@ describe('arrow + block lambda — existing forms still parse', () => {
       @go = () -->
         run = (e) -> e
         return ok: 1
-      end@go
+      end @go
     `)).not.toThrow();
   });
 
@@ -93,7 +93,7 @@ describe('arrow + block lambda — existing forms still parse', () => {
       @go = () -->
         run = e -> e
         return ok: 1
-      end@go
+      end @go
     `)).not.toThrow();
   });
 
@@ -102,7 +102,7 @@ describe('arrow + block lambda — existing forms still parse', () => {
       @go = () -->
         run = (e) -> { marke: e }
         return ok: 1
-      end@go
+      end @go
     `)).not.toThrow();
   });
 
@@ -112,7 +112,7 @@ describe('arrow + block lambda — existing forms still parse', () => {
         a = (e) -> .
         b = () -> ()
         return ok: 1
-      end@go
+      end @go
     `)).not.toThrow();
   });
 });
@@ -124,7 +124,7 @@ describe('arrow + block lambda — compiles end to end', () => {
         add = (n) -> { r: Integer = n + 1; return out: r }
         out: v Integer = add(2)
         return result: v
-      end@go
+      end @go
     `)).not.toThrow();
   });
 });

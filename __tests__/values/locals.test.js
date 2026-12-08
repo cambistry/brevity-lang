@@ -38,14 +38,14 @@ describe('locals — runtime', () => {
         x = 2
         x = 3
         return :x
-      end@rebind
+      end @rebind
 
       @exprBind = () -->
         a Integer = 3
         b Integer = 4
         c Integer = a + b
         return :c
-      end@exprBind
+      end @exprBind
 
     \ locals — child scope read access
       @lambdaRead = () -->
@@ -53,20 +53,20 @@ describe('locals — runtime', () => {
         fn = { x }
         result Integer = fn()
         return :result
-      end@lambdaRead
+      end @lambdaRead
 
       @lambdaReadParam = () -->
         offset Integer = 100
         fn = (n) ->  offset + n
         result Integer = fn(5)
         return :result
-      end@lambdaReadParam
+      end @lambdaReadParam
 
       @ifRead = () -->
         x Integer = 42
         result Integer = if (true) x else 0
         return :result
-      end@ifRead
+      end @ifRead
 
     \ locals — nested lambda
       @nestedRead = () -->
@@ -77,21 +77,21 @@ describe('locals — runtime', () => {
         }
         result Integer = outer(3)
         return :result
-      end@nestedRead
+      end @nestedRead
 
     \ locals — header arg access
       @echoNamed = (
         n: Integer
       ) -->
         return :n
-      end@echoNamed
+      end @echoNamed
 
       @doubleArg = (
         n: Integer
       ) -->
         result Integer = n * 2
         return :result
-      end@doubleArg
+      end @doubleArg
 
       @argInLambda = (
         offset: Integer
@@ -99,14 +99,14 @@ describe('locals — runtime', () => {
         fn = (x) ->  offset + x
         result Integer = fn(10)
         return :result
-      end@argInLambda
+      end @argInLambda
 
       @multiArg = (
         a: Integer
         b: Integer
       ) -->
         return sum: a + b
-      end@multiArg
+      end @multiArg
 
     \ locals — nested lambda with header arg
       @argNested = (
@@ -118,7 +118,7 @@ describe('locals — runtime', () => {
         }
         result Integer = fn()
         return :result
-      end@argNested
+      end @argNested
   `;
 
   it('locals — declaration and binding — typed integer declaration', async () => {

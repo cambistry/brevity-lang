@@ -122,7 +122,7 @@ describe('unseparated input', () => {
         a Integer        b Integer
       ) -->
         return a + b
-      end@add
+      end @add
     `)).toThrow("Expected ',' between params, got IDENT 'b'");
   });
 
@@ -131,7 +131,7 @@ describe('unseparated input', () => {
       @g = () -->
         s = x: 5, y: 10 10
         return s
-      end@g
+      end @g
     `)).toThrow("Expected ',' between elements, got NUMBER '10'");
   });
 

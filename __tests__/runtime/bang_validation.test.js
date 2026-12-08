@@ -24,7 +24,7 @@ describe('bang form on receiver ref: same-type-return rule (Text)', () => {
         t *Text = "hello"
         t.size!
         return result: t
-      end@bad
+      end @bad
     `;
     expect(() => compile(extract(src).ast)).toThrow(/Text has no method .size!./);
   });
@@ -35,7 +35,7 @@ describe('bang form on receiver ref: same-type-return rule (Text)', () => {
         t *Text = "hello"
         t.empty?!
         return result: t
-      end@bad
+      end @bad
     `;
     expect(() => compile(extract(src).ast)).toThrow(/Text has no method .empty\?!./);
   });
@@ -46,7 +46,7 @@ describe('bang form on receiver ref: same-type-return rule (Text)', () => {
         t *Text = "hello"
         t.index_of!("x")
         return result: t
-      end@bad
+      end @bad
     `;
     expect(() => compile(extract(src).ast)).toThrow(/Text has no method .index_of!./);
   });
@@ -57,7 +57,7 @@ describe('bang form on receiver ref: same-type-return rule (Text)', () => {
         t *Text = "hello"
         t.contains!("x")
         return result: t
-      end@bad
+      end @bad
     `;
     expect(() => compile(extract(src).ast)).toThrow(/Text has no method .contains!./);
   });
@@ -68,7 +68,7 @@ describe('bang form on receiver ref: same-type-return rule (Text)', () => {
         t *Text = "hello"
         t.starts_with!("x")
         return result: t
-      end@bad
+      end @bad
     `;
     expect(() => compile(extract(src).ast)).toThrow(/Text has no method .starts_with!./);
   });
@@ -79,7 +79,7 @@ describe('bang form on receiver ref: same-type-return rule (Text)', () => {
         t *Text = "hello"
         t.ends_with!("x")
         return result: t
-      end@bad
+      end @bad
     `;
     expect(() => compile(extract(src).ast)).toThrow(/Text has no method .ends_with!./);
   });
@@ -90,7 +90,7 @@ describe('bang form on receiver ref: same-type-return rule (Text)', () => {
         t *Text = "hello"
         t.split!(",")
         return result: t
-      end@bad
+      end @bad
     `;
     expect(() => compile(extract(src).ast)).toThrow(/Text has no method .split!./);
   });
@@ -101,7 +101,7 @@ describe('bang form on receiver ref: same-type-return rule (Text)', () => {
         t *Text = "hello"
         t.lines!
         return result: t
-      end@bad
+      end @bad
     `;
     expect(() => compile(extract(src).ast)).toThrow(/Text has no method .lines!./);
   });
@@ -112,7 +112,7 @@ describe('bang form on receiver ref: same-type-return rule (Text)', () => {
         t *Text = "hello"
         t.upper!
         return result: t
-      end@ok
+      end @ok
     `;
     expect(() => compile(extract(src).ast)).not.toThrow();
   });
@@ -123,7 +123,7 @@ describe('bang form on receiver ref: same-type-return rule (Text)', () => {
         t *Text = "hello"
         t.lower!
         return result: t
-      end@ok
+      end @ok
     `;
     expect(() => compile(extract(src).ast)).not.toThrow();
   });
@@ -134,7 +134,7 @@ describe('bang form on receiver ref: same-type-return rule (Text)', () => {
         t *Text = "hello"
         t.trim!
         return result: t
-      end@ok
+      end @ok
     `;
     expect(() => compile(extract(src).ast)).not.toThrow();
   });
@@ -145,7 +145,7 @@ describe('bang form on receiver ref: same-type-return rule (Text)', () => {
         t *Text = "hello"
         t.trim_start!
         return result: t
-      end@ok
+      end @ok
     `;
     expect(() => compile(extract(src).ast)).not.toThrow();
   });
@@ -156,7 +156,7 @@ describe('bang form on receiver ref: same-type-return rule (Text)', () => {
         t *Text = "hello"
         t.trim_end!
         return result: t
-      end@ok
+      end @ok
     `;
     expect(() => compile(extract(src).ast)).not.toThrow();
   });
@@ -167,7 +167,7 @@ describe('bang form on receiver ref: same-type-return rule (Text)', () => {
         t *Text = "hello"
         t.reverse!
         return result: t
-      end@ok
+      end @ok
     `;
     expect(() => compile(extract(src).ast)).not.toThrow();
   });
@@ -178,7 +178,7 @@ describe('bang form on receiver ref: same-type-return rule (Text)', () => {
         t *Text = "hello"
         t.append!("x")
         return result: t
-      end@ok
+      end @ok
     `;
     expect(() => compile(extract(src).ast)).not.toThrow();
   });
@@ -189,7 +189,7 @@ describe('bang form on receiver ref: same-type-return rule (Text)', () => {
         t *Text = "hello"
         t.concat!("x")
         return result: t
-      end@ok
+      end @ok
     `;
     expect(() => compile(extract(src).ast)).not.toThrow();
   });
@@ -200,7 +200,7 @@ describe('bang form on receiver ref: same-type-return rule (Text)', () => {
         t *Text = "hello"
         t.before!("x")
         return result: t
-      end@ok
+      end @ok
     `;
     expect(() => compile(extract(src).ast)).not.toThrow();
   });
@@ -211,7 +211,7 @@ describe('bang form on receiver ref: same-type-return rule (Text)', () => {
         t *Text = "hello"
         t.after!("x")
         return result: t
-      end@ok
+      end @ok
     `;
     expect(() => compile(extract(src).ast)).not.toThrow();
   });
@@ -224,7 +224,7 @@ describe('bang form on receiver ref: same-type-return rule (Blob)', () => {
         b *Blob = "hi"
         b.size!
         return result: b
-      end@bad
+      end @bad
     `;
     expect(() => compile(extract(src).ast)).toThrow(/Blob has no method .size!./);
   });
@@ -235,7 +235,7 @@ describe('bang form on receiver ref: same-type-return rule (Blob)', () => {
         b *Blob = "hi"
         b.contains!("x")
         return result: b
-      end@bad
+      end @bad
     `;
     expect(() => compile(extract(src).ast)).toThrow(/Blob has no method .contains!./);
   });
@@ -246,7 +246,7 @@ describe('bang form on receiver ref: same-type-return rule (Blob)', () => {
         b *Blob = "hi"
         b.reverse!
         return result: b
-      end@ok
+      end @ok
     `;
     expect(() => compile(extract(src).ast)).not.toThrow();
   });
@@ -259,7 +259,7 @@ describe('bang form on receiver ref: same-type-return rule (GraphemeText)', () =
         g *GraphemeText = "hello"
         g.size!
         return result: g
-      end@bad
+      end @bad
     `;
     expect(() => compile(extract(src).ast)).toThrow(/GraphemeText has no method .size!./);
   });
@@ -270,7 +270,7 @@ describe('bang form on receiver ref: same-type-return rule (GraphemeText)', () =
         g *GraphemeText = "hello"
         g.index_of!("l")
         return result: g
-      end@bad
+      end @bad
     `;
     expect(() => compile(extract(src).ast)).toThrow(/GraphemeText has no method .index_of!./);
   });
@@ -281,7 +281,7 @@ describe('bang form on receiver ref: same-type-return rule (GraphemeText)', () =
         g *GraphemeText = "hello"
         g.reverse!
         return result: g
-      end@ok
+      end @ok
     `;
     expect(() => compile(extract(src).ast)).not.toThrow();
   });
@@ -296,7 +296,7 @@ describe('bang form on functional call: a different method', () => {
         t *Text = "hi"
         x Text = Text.upper!(t)
         return :x
-      end@bad
+      end @bad
     `;
     expect(() => compile(extract(src).ast)).toThrow("'Text' has no method 'upper!'");
   });
@@ -307,7 +307,7 @@ describe('bang form on functional call: a different method', () => {
         b *Blob = "hi"
         x Blob = Blob.reverse!(b)
         return :x
-      end@bad
+      end @bad
     `;
     expect(() => compile(extract(src).ast)).toThrow("'Blob' has no method 'reverse!'");
   });

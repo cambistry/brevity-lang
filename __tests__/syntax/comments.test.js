@@ -22,7 +22,7 @@ describe('\\ line comments', () => {
     const fns = functions(String.raw`
       @hello = () --> \ opens the function
         return answer: "world"
-      end@hello
+      end @hello
     `);
     expect(fns.map(f => f.name)).toEqual(['@hello']);
     expect(fns[0].body.find(s => s.type === 'Reply')).toBeDefined();
@@ -35,7 +35,7 @@ describe('\\ line comments', () => {
       ) -->
         bigger = x + 1 \ increment
         return :bigger
-      end@inc
+      end @inc
     `);
     expect(fns[0].params).toHaveLength(1);
     expect(fns[0].body).toHaveLength(2);
@@ -60,7 +60,7 @@ describe('\\ line comments', () => {
         d = c + 1
         \
         return :d
-      end@add
+      end @add
     `);
     expect(fns).toHaveLength(1);
     expect(fns[0].body).toHaveLength(3);
@@ -75,7 +75,7 @@ describe('\\ line comments', () => {
       ) -->
         c = a + b
         return :c
-      end@add
+      end @add
     `);
     expect(fns[0].params.map(p => p.name)).toEqual(['a', 'b']);
   });
@@ -248,7 +248,7 @@ describe('- fenced block comments', () => {
         return bogus: "this should not appear"
         ---
         return answer: "world"
-      end@hello
+      end @hello
     `);
     const replies = fns[0].body.filter(s => s.type === 'Reply');
     expect(replies).toHaveLength(1);
@@ -266,7 +266,7 @@ describe('- fenced block comments', () => {
       ) -->
         c = a + b
         return :c
-      end@add
+      end @add
     `);
     expect(fns[0].params).toHaveLength(2);
   });

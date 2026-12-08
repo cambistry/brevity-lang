@@ -9,7 +9,7 @@ describe('structure — runtime', () => {
     ) -->
       return
         ...args
-    end@passSpacious
+    end @passSpacious
 
     \ Tuple destructuring
     @namedTwo    = (...args) :a, :b = args;    return result: a
@@ -40,7 +40,7 @@ describe('structure — runtime', () => {
       :fn = s
       result Integer = fn()
       return result
-    end@constructClosure
+    end @constructClosure
 
     @constructLive = () -->
       x Integer = 10
@@ -48,7 +48,7 @@ describe('structure — runtime', () => {
       x = 20
       result Integer = fn()
       return result
-    end@constructLive
+    end @constructLive
 
     @constructTyped = (
       ...args
@@ -56,23 +56,23 @@ describe('structure — runtime', () => {
       a, b = args
       s = (a, b)
       return (...s)
-    end@constructTyped
+    end @constructTyped
 
     @constructNamed = () -->
       s = (a: "alpha", b: "beta")
       return (...s)
-    end@constructNamed
+    end @constructNamed
 
     @constructMixed = () -->
       s = (1, 2, x: "extra")
       return (...s)
-    end@constructMixed
+    end @constructMixed
 
     \ a tuple returned
     @rawStructureTwoArity = () -->
       s = (100, 200)
       return s
-    end@rawStructureTwoArity
+    end @rawStructureTwoArity
   `;
 
   // ═══════════════════════════════════════════════════════════════════════════════
@@ -237,7 +237,7 @@ describe('Tuple destructuring — runtime errors', () => {
     ) -->
       a, b, c = args
       return result: a
-    end@test
+    end @test
     @prefix = (...args) -> {
       a Integer, b Integer, ... = args
       return result: a + b
@@ -271,7 +271,7 @@ describe('Tuple destructuring — runtime errors', () => {
       ) -->
         :a, :b, :c = args
         return result: a
-      end@test
+      end @test
     `;
     await expectBehavior(script,
       { input: { id: '1', op: [[{ a: 1, b: 2 }], 'test'], ty: [[{ a: 'Integer', b: 'Integer' }]], from: 'caller' } },

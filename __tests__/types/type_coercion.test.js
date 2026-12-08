@@ -29,27 +29,27 @@ describe('type coercion — runtime', () => {
     @counterInt = () -->
       n Integer = Counter
       return n as Integer
-    end@counterInt
+    end @counterInt
 
     @storeInt = () -->
       n Integer = Store
       return n as Integer
-    end@storeInt
+    end @storeInt
 
     @storeText = () -->
       t Text = Store
       return t as Text
-    end@storeText
+    end @storeText
 
     @serviceInt = () -->
       n Integer = Service()
       return n as Integer
-    end@serviceInt
+    end @serviceInt
 
     @serviceText = () -->
       t Text = Service()
       return t as Text
-    end@serviceText
+    end @serviceText
 
     \ as — values in this file
     Answer = * {
@@ -670,27 +670,27 @@ describe('type coercion — documents supplied through options.remotes', () => {
     @counterInt = () -->
       n Integer = Counter
       return n as Integer
-    end@counterInt
+    end @counterInt
 
     @storeInt = () -->
       n Integer = Store
       return n as Integer
-    end@storeInt
+    end @storeInt
 
     @storeText = () -->
       t Text = Store
       return t as Text
-    end@storeText
+    end @storeText
 
     @serviceInt = () -->
       n Integer = Service()
       return n as Integer
-    end@serviceInt
+    end @serviceInt
 
     @serviceText = () -->
       t Text = Service()
       return t as Text
-    end@serviceText
+    end @serviceText
   `;
   const remotes = [
     { path: '/services/counter', service: {
@@ -768,7 +768,7 @@ describe('type coercion — class ref constructed at the top level', () => {
       @asInt = () -->
         n Integer = s
         return n as Integer
-      end@asInt
+      end @asInt
     `, { expects: [{ output: expect.objectContaining({ op: '$new', to: './service' }) }] });
     await expectActorBehavior(actor,
       { input: { id: '1', re: ['#<Service/1>'], 'ty': ['./service'], from: './service' } },
@@ -788,7 +788,7 @@ describe('type coercion — class ref constructed at the top level', () => {
       @asInt = () -->
         n Integer = s
         return n as Integer
-      end@asInt
+      end @asInt
     `, {
       compileOptions: { remotes: [{ path: './service', params: '()', service: { public: { 'ping.': [{ writes: true }], $as: [{ re: ['Integer'], writes: false }] } } }] },
       expects: [{ output: expect.objectContaining({ op: '$new', to: './service' }) }],
@@ -812,7 +812,7 @@ describe('type coercion — compile errors when the document lacks the as type',
       @readInt = () -->
         n Integer = Counter
         return n as Integer
-      end@readInt
+      end @readInt
     `)).toThrow();
   });
 
@@ -824,7 +824,7 @@ describe('type coercion — compile errors when the document lacks the as type',
       @asInt = () -->
         n Integer = Service()
         return n as Integer
-      end@asInt
+      end @asInt
     `)).toThrow();
   });
 
@@ -834,7 +834,7 @@ describe('type coercion — compile errors when the document lacks the as type',
       @readInt = () -->
         n Integer = Counter
         return n as Integer
-      end@readInt
+      end @readInt
     `, { remotes: [{ path: '/services/counter', service: { public: { get: [{ re: [{ count: 'Integer' }], writes: false }] } } }] })).toThrow();
   });
 
@@ -844,7 +844,7 @@ describe('type coercion — compile errors when the document lacks the as type',
       @asInt = () -->
         n Integer = Service()
         return n as Integer
-      end@asInt
+      end @asInt
     `, { remotes: [{ path: './service', params: '()', service: { public: { 'ping.': [{ writes: true }] } } }] })).toThrow();
   });
 });

@@ -8,7 +8,7 @@ describe('test.op — runtime', () => {
     @inc! = () -->
       x <- x + 1
       return :x
-    end@inc!
+    end @inc!
 
     @get = () -> :x
 
@@ -17,14 +17,14 @@ describe('test.op — runtime', () => {
       n Integer
     ) -->
       return n * 2
-    end#double
+    end double
 
     @call = (
       n: Integer
     ) -->
       result Integer = double(n)
       return :result
-    end@call
+    end @call
 
     \ test.op — with args (shares x)
     @add! = (
@@ -32,7 +32,7 @@ describe('test.op — runtime', () => {
     ) -->
       x <- x + n
       return :x
-    end@add!
+    end @add!
 
     \ test.op — an untagged op is refused
     @echo = (msg: Text) -> :msg

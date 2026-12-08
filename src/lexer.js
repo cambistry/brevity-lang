@@ -558,7 +558,7 @@ export function tokenize(source) {
     }
     if (source[i] === '<') { emit({ type: 'LT' }); i++; continue; }
 
-    // A lineal body's arrow: the body runs to \`end#name\` or the end of the file.
+    // A lineal body's arrow: the body runs to \`end name\` or the end of the file.
     if (source[i] === '-' && source[i + 1] === '-' && source[i + 2] === '>') {
       emit({ type: '-->', value: '-->' });
       i += 3;

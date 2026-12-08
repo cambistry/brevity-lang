@@ -12,20 +12,20 @@ describe('over — all forms', () => {
       n Integer
     ) -->
       return (n * 2) as Integer
-    end#double
+    end double
 
     increment = (
       n Integer
     ) -->
       return (n + 1) as Integer
-    end#increment
+    end increment
 
     square = (
       num Integer
     ) -->
       sq Integer = num * num
       return (result: sq as Integer)
-    end#square
+    end square
 
     \ inline trailing block
 
@@ -33,25 +33,25 @@ describe('over — all forms', () => {
       nums List[Integer] = [1, 2, 3]
       result List[Integer] = over(nums) (item Integer) -> { item + 1 }
       return :result
-    end@mapAddOne
+    end @mapAddOne
 
     @identityText = () -->
       words List[Text] = ["hello", "world"]
       result List[Text] = over(words) (w Text) -> { w }
       return :result
-    end@identityText
+    end @identityText
 
     @untypedBody = () -->
       nums List[Integer] = [10, 20]
       result List = over(nums) (item) -> { item }
       return :result
-    end@untypedBody
+    end @untypedBody
 
     @emptyList = () -->
       nums List[Integer] = []
       result List[Integer] = over(nums) (item Integer) -> { item + 1 }
       return :result
-    end@emptyList
+    end @emptyList
 
     @fnCallInBody = () -->
       nums List[Integer] = [3, 4]
@@ -60,7 +60,7 @@ describe('over — all forms', () => {
         sq
       }
       return :result
-    end@fnCallInBody
+    end @fnCallInBody
 
     \ function reference forms
 
@@ -68,27 +68,27 @@ describe('over — all forms', () => {
       nums List[Integer] = [1, 2, 3]
       result List[Integer] = over(nums, &double)
       return :result
-    end@refParen
+    end @refParen
 
     @refNoParen = () -->
       nums List[Integer] = [10, 20, 30]
       result List[Integer] = over nums, &increment
       return :result
-    end@refNoParen
+    end @refNoParen
 
     @localRefParen = () -->
       triple = (n Integer) ->  n * 3 as Integer
       nums List[Integer] = [1, 2, 3]
       result List[Integer] = over(nums, &triple)
       return :result
-    end@localRefParen
+    end @localRefParen
 
     @localRefNoParen = () -->
       negate = (n Integer) ->  0 - n as Integer
       nums List[Integer] = [5, 10, 15]
       result List[Integer] = over nums, &negate
       return :result
-    end@localRefNoParen
+    end @localRefNoParen
 
     \ a trailing block on the next line, in a lineal body
 
@@ -99,7 +99,7 @@ describe('over — all forms', () => {
           return item + 1 as Integer
         }
       return :result
-    end@spaciousParen
+    end @spaciousParen
 
     @spaciousNoParen = () -->
       nums List[Integer] = [10, 20, 30]
@@ -108,7 +108,7 @@ describe('over — all forms', () => {
           return item * 2 as Integer
         }
       return :result
-    end@spaciousNoParen
+    end @spaciousNoParen
 
     @statementsFirst = () -->
       nums List[Integer] = [1, 2, 3]
@@ -117,7 +117,7 @@ describe('over — all forms', () => {
         return doubled + 1
       }
       return :result
-    end@statementsFirst
+    end @statementsFirst
   `;
 
   it('maps integers: adds 1 to each element', async () => {
@@ -217,7 +217,7 @@ describe('over — compile errors', () => {
         nums List[Integer] = [1, 2, 3]
         result List[Integer] = over(nums, triple)
         return :result
-      end@test
+      end @test
     `)).toThrow(/use &triple/);
   });
 
@@ -267,7 +267,7 @@ describe('over — standalone', () => {
       nums List[Integer] = [1, 2, 3]
       over(nums) (item Integer) -> { total <- total + item }
       return :total
-    end@sumAll!
+    end @sumAll!
   `;
 
   it('standalone over (side-effect only) mutates actor state', async () => {

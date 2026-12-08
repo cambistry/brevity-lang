@@ -26,7 +26,7 @@ describe('extract', () => {
         b: Integer
       ) -->
         return (output: value as Boolean)
-      end@do_this
+      end @do_this
     `;
 
     const { interface: iface } = extract(source);

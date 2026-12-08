@@ -6,19 +6,19 @@ describe('Runtime errors', () => {
       nums List[Integer] = [1, 2, 3]
       [a Integer, b Integer] = nums
       return result: 0
-    end@arityMismatch
+    end @arityMismatch
 
     @emptyHead = () -->
       nums List[Integer] = []
       [h Integer] = nums
       return result: h
-    end@emptyHead
+    end @emptyHead
 
     @tooShort = () -->
       nums List[Integer] = [1]
       [a Integer, b Integer] = nums
       return result: 0
-    end@tooShort
+    end @tooShort
   `;
 
   it('list arity mismatch — [a, b] = [1, 2, 3] without discard', async () => {

@@ -16,7 +16,7 @@ describe('a lambda as a value', () => {
     @one = () -> { { 1 } }
     @noop = () -->
       { }
-    end@noop
+    end @noop
   `;
 
   it('a lambda in a *Function cell is its address, tagged Function', async () => {

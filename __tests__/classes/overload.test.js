@@ -66,13 +66,13 @@ describe('constructor overload — lineal form — compilation', () => {
         value Integer
       ) -->
         @get = () -> result: value
-      end#Box
+      end Box
 
       Box << *(
         label Text
       ) -->
         @get = () -> result: 0
-      end#Box
+      end Box
 
       @test = { b = Box(42); :result = b.get(); return :result as Integer }
     `)).not.toThrow();
@@ -84,13 +84,13 @@ describe('constructor overload — lineal form — compilation', () => {
         value Integer
       ) -->
         @get = () -> result: value
-      end#Box
+      end Box
 
       Box = *(
         label Text
       ) -->
         @get = () -> result: 0
-      end#Box
+      end Box
 
       @test = () -> 1
     `)).toThrow();
@@ -113,13 +113,13 @@ describe('class overload — runtime', () => {
       w = Wrapper(42)
       :result = w.get()
       return :result as Integer
-    end@testInteger
+    end @testInteger
 
     @testText = () -->
       w = Wrapper("hello")
       :result = w.kind()
       return :result as Text
-    end@testText
+    end @testText
 
     \ constructor overload — arity dispatch — runtime
     Point = *(x Integer) -> {
@@ -136,45 +136,45 @@ describe('class overload — runtime', () => {
       p = Point(5)
       :result = p.coords()
       return :result as Integer
-    end@test1d
+    end @test1d
 
     @test2d = () -->
       p = Point(3, 4)
       :result = p.coords()
       return :result as Integer
-    end@test2d
+    end @test2d
 
     @test3d = () -->
       p = Point(1, 2, 3)
       :result = p.coords()
       return :result as Integer
-    end@test3d
+    end @test3d
 
     \ constructor overload — lineal form — runtime
     Container = *(
       value Integer
     ) -->
       @get = () -> result: value
-    end#Container
+    end Container
 
     Container << *(
       label Text
     ) -->
       @get = () -> result: 0
       @label = () -> result: label
-    end#Container
+    end Container
 
     @testInt = () -->
       c = Container(99)
       :result = c.get()
       return :result as Integer
-    end@testInt
+    end @testInt
 
     @testLabel = () -->
       c = Container("hello")
       :result = c.label()
       return :result as Text
-    end@testLabel
+    end @testLabel
 
     \ constructor overload — subclasses — runtime
     Base = *(a Integer) -> {
@@ -194,13 +194,13 @@ describe('class overload — runtime', () => {
       s = Sub(3, 7)
       :result = s.sum()
       return :result as Integer
-    end@testIntSub
+    end @testIntSub
 
     @testTextSub = () -->
       s = Sub(3, "hello")
       :result = s.sum()
       return :result as Integer
-    end@testTextSub
+    end @testTextSub
 
     \ constructor optional args — delimited form
     \ typed positional default
@@ -225,37 +225,37 @@ describe('class overload — runtime', () => {
       p = Pair(3, 4)
       :total = p.sum()
       return :total as Integer
-    end@testPairBoth
+    end @testPairBoth
 
     @testPairDefault = () -->
       p = Pair(3)
       :total = p.sum()
       return :total as Integer
-    end@testPairDefault
+    end @testPairDefault
 
     @testOffsetBoth = () -->
       p = Offset(5, 20)
       :total = p.sum()
       return :total as Integer
-    end@testOffsetBoth
+    end @testOffsetBoth
 
     @testOffsetDefault = () -->
       p = Offset(5)
       :total = p.sum()
       return :total as Integer
-    end@testOffsetDefault
+    end @testOffsetDefault
 
     @testLabeledProvided = () -->
       l = Labeled(label: "hello")
       :label = l.get()
       return :label as Text
-    end@testLabeledProvided
+    end @testLabeledProvided
 
     @testLabeledDefault = () -->
       l = Labeled()
       :label = l.get()
       return :label as Text
-    end@testLabeledDefault
+    end @testLabeledDefault
 
     \ constructor optional args — mixed
     Config = *(a Text, b=15, c: Text, d: = 20) -> {
@@ -267,19 +267,19 @@ describe('class overload — runtime', () => {
       cfg = Config("x", 5, c: "y", d: 10)
       :result = cfg.info()
       return :result as Integer
-    end@testAllProvided
+    end @testAllProvided
 
     @testDefaultsUsed = () -->
       cfg = Config("x", c: "y")
       :result = cfg.info()
       return :result as Integer
-    end@testDefaultsUsed
+    end @testDefaultsUsed
 
     @testLabels = () -->
       cfg = Config("hello", c: "world")
       :result = cfg.label()
       return :result as Text
-    end@testLabels
+    end @testLabels
 
     \ constructor optional args — lineal form
     Item = *(
@@ -288,25 +288,25 @@ describe('class overload — runtime', () => {
     ) -->
       @getQuery = () -> result: query
       @getXyz = () -> result: xyz
-    end#Item
+    end Item
 
     @testLinealProvided = () -->
       i = Item("search", xyz: "custom")
       :result = i.getXyz()
       return :result as Text
-    end@testLinealProvided
+    end @testLinealProvided
 
     @testLinealDefault = () -->
       i = Item("search")
       :result = i.getXyz()
       return :result as Text
-    end@testLinealDefault
+    end @testLinealDefault
 
     @testLinealQuery = () -->
       i = Item("hello")
       :result = i.getQuery()
       return :result as Text
-    end@testLinealQuery
+    end @testLinealQuery
 
     \ Function() — empty overload — runtime
     Shape = Function()
@@ -323,25 +323,25 @@ describe('class overload — runtime', () => {
       s = Shape(5)
       :result = s.area()
       return :result as Integer
-    end@testSquare
+    end @testSquare
 
     @testRect = () -->
       s = Shape(3, 4)
       :result = s.area()
       return :result as Integer
-    end@testRect
+    end @testRect
 
     @testSquareKind = () -->
       s = Shape(5)
       :result = s.kind()
       return :result as Text
-    end@testSquareKind
+    end @testSquareKind
 
     @testRectKind = () -->
       s = Shape(3, 4)
       :result = s.kind()
       return :result as Text
-    end@testRectKind
+    end @testRectKind
   `;
 
   // ── Runtime: << appends constructor clause ───────────────────────────────────

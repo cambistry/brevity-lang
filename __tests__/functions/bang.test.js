@@ -228,7 +228,7 @@ describe('! functions — runtime', () => {
 
     @lineal! = () -->
       acc <- acc + 1
-    end@lineal!
+    end @lineal!
 
     @valueBranch! = (c Boolean) -> {
       if c {

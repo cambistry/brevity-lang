@@ -5,16 +5,16 @@ describe('null literal', () => {
       @nullVar = () -->
         x Integer | null = null
         return result: x
-      end@nullVar
+      end @nullVar
 
       @nonNullVar = () -->
         x Integer | null = 42
         return result: x
-      end@nonNullVar
+      end @nonNullVar
 
       @nullDirect = () -->
         return result: null
-      end@nullDirect
+      end @nullDirect
   `;
 
   it('null assigned to Integer | null var → result is null', async () => {

@@ -9,18 +9,18 @@ describe('Blob — declaration and return', () => {
       @constBlob = () -->
         b Blob = "hello"
         return result: b
-      end@constBlob
+      end @constBlob
 
       @refBlob = () -->
         b *Blob = "hello"
         return result: b
-      end@refBlob
+      end @refBlob
 
       @refMutate = () -->
         b *Blob = "hello"
         b <- "world"
         return result: b
-      end@refMutate
+      end @refMutate
   `;
 
   it('Blob constant declaration', async () => {
@@ -51,13 +51,13 @@ describe('Blob — casting', () => {
         t Text = "hello"
         b Blob = t as Blob
         return result: Blob.size(b)
-      end@textToBlob
+      end @textToBlob
 
       @blobToText = () -->
         b Blob = "hello"
         t Text = b as Text
         return result: Text.upper(t)
-      end@blobToText
+      end @blobToText
   `;
 
   it('Text as Blob — byte-level size', async () => {
@@ -79,24 +79,24 @@ describe('Blob — size (byte count)', () => {
   const script = `
       @ascii = () -->
         return result: Blob.size("hello")
-      end@ascii
+      end @ascii
 
       @multibyte = () -->
         return result: Blob.size("\u{00E9}")
-      end@multibyte
+      end @multibyte
 
       @emoji = () -->
         return result: Blob.size("\u{1F600}")
-      end@emoji
+      end @emoji
 
       @empty = () -->
         return result: Blob.size("")
-      end@empty
+      end @empty
 
       @refSize = () -->
         b *Blob = "hello"
         return result: b.size
-      end@refSize
+      end @refSize
   `;
 
   it('ascii — 1 byte per char', async () => {

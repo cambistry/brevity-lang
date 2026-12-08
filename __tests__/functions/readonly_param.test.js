@@ -24,7 +24,7 @@ describe('readonly param — &Type permits reads', () => {
         echo = (xs &List[Integer]) -> { xs }
         result List[Integer] = echo(ns)
         return :result
-      end@run
+      end @run
     `,
       { input: { id: '1', op: 'run', from: 'c' } },
       { output: { id: '1', 'ty': [{ result: ['%t', 'List', ['Integer']] }], re: [{ result: [10, 20, 30] }], to: 'c' } },
@@ -215,7 +215,7 @@ describe('readonly param — &Type rejects mutation', () => {
         bump = (x &Integer) -> { x <- x + 1 }
         bump(n)
         return result: n
-      end@run
+      end @run
     `)).toThrow(/read-only/);
   });
 
@@ -227,7 +227,7 @@ describe('readonly param — &Type rejects mutation', () => {
         replace = (p &Point) -> { p <- Point(7, 8) }
         replace(coords)
         return :coords
-      end@run
+      end @run
     `)).toThrow(/read-only/);
   });
 
@@ -238,7 +238,7 @@ describe('readonly param — &Type rejects mutation', () => {
         addOne = (xs &List[Integer]) -> { xs.append!(99) }
         addOne(ns)
         return :ns
-      end@run
+      end @run
     `)).toThrow(/read-only parameter/);
   });
 
@@ -249,7 +249,7 @@ describe('readonly param — &Type rejects mutation', () => {
         rev = (xs &List[Integer]) -> { xs.reverse! }
         rev(ns)
         return :ns
-      end@run
+      end @run
     `)).toThrow(/read-only parameter/);
   });
 });

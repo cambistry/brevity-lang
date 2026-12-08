@@ -12,19 +12,19 @@ describe("function — all forms", () => {
       fn = (a) -> { a + 1 }
       result Integer = fn(5)
       return :result
-    end@curlyOne
+    end @curlyOne
 
     @curlyTwo = () -->
       fn = (a, b) -> { a + b }
       result Integer = fn(3, 4)
       return :result
-    end@curlyTwo
+    end @curlyTwo
 
     @curlyMult = () -->
       fn = (a, b) -> { a * b }
       result Integer = fn(6, 7)
       return :result
-    end@curlyMult
+    end @curlyMult
 
     \ single-expr body, bare param (no parens)
 
@@ -32,7 +32,7 @@ describe("function — all forms", () => {
       fn = a -> a + 1
       result Integer = fn(10)
       return :result
-    end@bareExpr
+    end @bareExpr
 
     \ single-expr body, parens form
 
@@ -40,7 +40,7 @@ describe("function — all forms", () => {
       fn = (a) -> a + 1
       result Integer = fn(10)
       return :result
-    end@parenSingleExpr
+    end @parenSingleExpr
 
     \ single-expr body, typed param requires parens
 
@@ -48,7 +48,7 @@ describe("function — all forms", () => {
       fn = (a Integer) -> a * 2
       result Integer = fn(7)
       return :result
-    end@exprTyped
+    end @exprTyped
 
     \ single-expr body, multiple params
 
@@ -56,7 +56,7 @@ describe("function — all forms", () => {
       fn = (a, b) -> a - b
       result Integer = fn(10, 3)
       return :result
-    end@exprTwo
+    end @exprTwo
 
     \ return type annotation
 
@@ -64,7 +64,7 @@ describe("function — all forms", () => {
       fn = (a, b) -> { a / b }
       result Float = fn(3.0e0, 2.0e0)
       return :result
-    end@returnAnnotation
+    end @returnAnnotation
 
     \ closures
 
@@ -73,7 +73,7 @@ describe("function — all forms", () => {
       fn = a -> a + x
       result Integer = fn(3)
       return :result
-    end@closureRead
+    end @closureRead
 
     @closureOwnName = () -->
       x Integer = 10
@@ -82,7 +82,7 @@ describe("function — all forms", () => {
       }
       result Integer = fn()
       return :x, :result
-    end@closureOwnName
+    end @closureOwnName
 
     \ called multiple times
 
@@ -91,7 +91,7 @@ describe("function — all forms", () => {
       x Integer = fn(3)
       y Integer = fn(5)
       return :x, :y
-    end@calledTwice
+    end @calledTwice
 
     @twoFunctions = () -->
       double = a -> a * 2
@@ -99,7 +99,7 @@ describe("function — all forms", () => {
       x Integer = double(4)
       y Integer = triple(4)
       return :x, :y
-    end@twoFunctions
+    end @twoFunctions
   `;
 
   it("(a) -> { a + 1 } — single positional, curly body", async () => {
@@ -297,7 +297,7 @@ describe("function — compile errors", () => {
           x = 1
         }
         return :x
-      end@go
+      end @go
     `),
     ).toThrow(/re-bind.*'x'|'x'.*re-bind|cannot re-bind/i);
   });

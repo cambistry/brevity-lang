@@ -52,12 +52,12 @@ describe('Type | null — runtime behaviour', () => {
       @textNonNull = () -->
         msg Text | null = "hello"
         return result: msg
-      end@textNonNull
+      end @textNonNull
 
       @floatNull = () -->
         x Float | null = null
         return result: x
-      end@floatNull
+      end @floatNull
 
       last *Text? = null
       @keep! = (t Text?) -> { last <- t }
@@ -175,7 +175,7 @@ describe('General unions — valid syntax', () => {
         x Integer | Text
       ) -->
         return result: x
-      end@id
+      end @id
     `)).not.toThrow();
   });
 
@@ -185,7 +185,7 @@ describe('General unions — valid syntax', () => {
         flag Boolean
       ) -->
         return 1 as Integer | Text
-      end@pick
+      end @pick
     `)).not.toThrow();
   });
 
@@ -236,7 +236,7 @@ describe('General unions — call-site assignability', () => {
       @test = () -->
         :result = take(42)
         return :result
-      end@test
+      end @test
     `)).not.toThrow();
   });
 
@@ -246,7 +246,7 @@ describe('General unions — call-site assignability', () => {
       @test = () -->
         :result = take("hi")
         return :result
-      end@test
+      end @test
     `)).not.toThrow();
   });
 
@@ -256,7 +256,7 @@ describe('General unions — call-site assignability', () => {
       @test = () -->
         :result = take(true)
         return :result
-      end@test
+      end @test
     `))
       .toThrow(/'Boolean' is not assignable to 'Integer \| Text'/);
   });
@@ -267,18 +267,18 @@ describe('General unions — runtime behaviour', () => {
       @intSlot = () -->
         x Integer | Text = 42
         return result: x
-      end@intSlot
+      end @intSlot
 
       @textSlot = () -->
         x Integer | Text = "hi"
         return result: x
-      end@textSlot
+      end @textSlot
 
       @echo = (
         x Integer | Text
       ) -->
         return result: x
-      end@echo
+      end @echo
   `;
 
   it('Integer | Text slot holding an Integer replies correctly', async () => {
@@ -317,17 +317,17 @@ describe('Unions — ty is the type of the value sent', () => {
       @point = () -->
         p Point | null = Point(1, 2)
         return result: p
-      end@point
+      end @point
 
       @none = () -->
         p Point | null = null
         return result: p
-      end@none
+      end @none
 
       @items = () -->
         xs List[Integer] | null = [1, 2]
         return result: xs
-      end@items
+      end @items
   `;
 
   it('a Point in a Point | null slot is tagged Point', async () => {

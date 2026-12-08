@@ -22,7 +22,7 @@ describe('type patterns', () => {
         @limit <- @limit + 1
         return 0
       }
-    end#Counter
+    end Counter
     origin = Point(0, 0)
     near = (p Point(x, y) = origin) -> x + y
     count! = (c Counter(:get, :limit, :raise!)) : Integer -> {
@@ -138,7 +138,7 @@ describe('type patterns refuse', () => {
     expect(() => compileSource(`
       Counter = *() -->
         @get = () -> 2
-      end#Counter
+      end Counter
       f = (c Counter(g)) -> 1
       @h = () -> f(Counter())
     `)).toThrow("'Counter(g)': an actor opens by its named keys, ':name' or 'key: name', and 'c' is a Counter");

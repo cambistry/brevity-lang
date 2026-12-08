@@ -13,13 +13,13 @@ describe('>> single-value prepend', () => {
         ns *List[Integer] = [2, 3]
         1 >> ns
         return result: ns
-      end@one
+      end @one
 
       @ontoEmpty = () -->
         ns *List[Integer] = []
         42 >> ns
         return result: ns
-      end@ontoEmpty
+      end @ontoEmpty
   `;
   it('prepends to a non-empty list', async () => {
     await expectBehavior(script,
@@ -41,13 +41,13 @@ describe('>> chained prepends', () => {
         ns *List[Integer] = [3, 4]
         1 >> 2 >> ns
         return result: ns
-      end@two
+      end @two
 
       @three = () -->
         ns *List[Integer] = [4]
         1 >> 2 >> 3 >> ns
         return result: ns
-      end@three
+      end @three
   `;
   it('two-value chain — final order matches source order', async () => {
     await expectBehavior(script,

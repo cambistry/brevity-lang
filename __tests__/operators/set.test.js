@@ -13,12 +13,12 @@ describe("set operation", () => {
         n Integer
       ) -->
         value <- n
-      end#set
+      end set
 
       @get = () -->
         return value: value
-      end@get
-    end#Box
+      end @get
+    end Box
 
     Store = *(
         seed Integer
@@ -32,16 +32,16 @@ describe("set operation", () => {
       ) -->
         p <- val
         label <- l
-      end#set
+      end set
 
       @pos = () -->
         return value: p
-      end@pos
+      end @pos
 
       @named = () -->
         return value: label
-      end@named
-    end#Store
+      end @named
+    end Store
 
     Counter = *(
         seed Integer
@@ -52,40 +52,40 @@ describe("set operation", () => {
         n Integer
       ) -->
         count <- n
-      end#set
+      end set
 
 
       @get = () -->
         return count: count
-      end@get
-    end#Counter
+      end @get
+    end Counter
 
     @singlePos! = () -->
       b = Box(0)
       b <- 42
       :value Integer = b.get()
       return :value
-    end@singlePos!
+    end @singlePos!
 
     @posNamed! = () -->
       s = Store(0)
       s <- 11, label: "eleven"
       :value Integer = s.pos()
       return :value
-    end@posNamed!
+    end @posNamed!
 
     @statePersists! = () -->
       c = Counter(0)
       c <- 99
       :count Integer = c.get()
       return :count
-    end@statePersists!
+    end @statePersists!
 
     @scalarRef = () -->
       x *Integer = 0
       x <- 5
       return result: x
-    end@scalarRef
+    end @scalarRef
 
     @refFromIf = () -->
       b = *Box(0)
@@ -93,7 +93,7 @@ describe("set operation", () => {
         b <- 77
       :value Integer = b.get()
       return :value
-    end@refFromIf
+    end @refFromIf
 
     @refFromLambda = () -->
       b = *Box(0)
@@ -101,7 +101,7 @@ describe("set operation", () => {
       fn!()
       :value Integer = b.get()
       return :value
-    end@refFromLambda
+    end @refFromLambda
 
     three = () -> 3
     named = (s Text) -> Tag(name: s, n: 2)
@@ -113,7 +113,7 @@ describe("set operation", () => {
       tag <- named("b")
       s Text = tag.name
       return result: x, name: s
-    end@fromCall!
+    end @fromCall!
 
     Holder = *(k Integer) -> { @get = () -> k }
     held *Integer = 0
@@ -122,7 +122,7 @@ describe("set operation", () => {
       held <- h.get()
       z Integer = held + 1
       return result: z
-    end@fromInstance!
+    end @fromInstance!
   `;
 
   it("single positional set — actor receives via set handler", async () => {
@@ -301,13 +301,13 @@ describe("set operation — compile errors", () => {
           n Integer
         ) -->
           value <- n
-        end#set
+        end set
 
 
         @get = () -->
           return value: value
-        end@get
-      end#Box
+        end @get
+      end Box
 
       @test! = () -->
         b = Box(0)
@@ -315,7 +315,7 @@ describe("set operation — compile errors", () => {
           b <- 42
         :value Integer = b.get()
         return :value
-      end@test!
+      end @test!
     `),
     ).toThrow(/only '\*Type' variables support '<-'/);
   });
@@ -332,13 +332,13 @@ describe("set operation — compile errors", () => {
           n Integer
         ) -->
           value <- n
-        end#set
+        end set
 
 
         @get = () -->
           return value: value
-        end@get
-      end#Box
+        end @get
+      end Box
 
       @test! = () -->
         b = Box(0)
@@ -346,7 +346,7 @@ describe("set operation — compile errors", () => {
         fn!()
         :value Integer = b.get()
         return :value
-      end@test!
+      end @test!
     `),
     ).toThrow(/only '\*Type' variables support '<-'/);
   });
@@ -358,7 +358,7 @@ describe("set operation — compile errors", () => {
         x Integer = 0
         x <- 5
         return result: x
-      end@test!
+      end @test!
     `),
     ).toThrow();
   });
@@ -414,7 +414,7 @@ describe("set — public refs (set@name, silent)", () => {
         c.val <- 77
         v = c.val
         return result: v as Integer
-      end@writeRead
+      end @writeRead
     `;
     await expectBehavior(
       inner,

@@ -2,16 +2,16 @@ import { compileSource, expectBehavior } from '../helpers.js';
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // Lineal constructor grammar — `Name = *(params) -->` (params on one line, or one per
-// line), then the members, to the closer `end#Name` or the end of the file. With no
+// line), then the members, to the closer `end Name` or the end of the file. With no
 // params, `*() -->`, its `-->` on the same line or the next.
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe('lineal class grammar — accepted forms', () => {
-  it('Cls = *(params) --> … end#Cls', () => {
+  it('Cls = *(params) --> … end Cls', () => {
     expect(() => compileSource(`
       Box = *(value Integer) -->
         @get = () -> result: value
-      end#Box
+      end Box
 
       @test = { b = Box(7); :result = b.get(); return :result as Integer }
     `)).not.toThrow();
@@ -24,7 +24,7 @@ describe('lineal class grammar — accepted forms', () => {
         label Text
       ) -->
         @get = () -> result: value
-      end#Box
+      end Box
 
       @test = { b = Box(7, "x"); :result = b.get(); return :result as Integer }
     `)).not.toThrow();
@@ -35,17 +35,17 @@ describe('lineal class grammar — accepted forms', () => {
       Box = *()
       -->
         @get = () -> result: 1
-      end#Box
+      end Box
 
       @test = { b = Box(); :result = b.get(); return :result as Integer }
     `)).not.toThrow();
   });
 
-  it('a public class closes with end@Cls', () => {
+  it('a public class closes with end @Cls', () => {
     expect(() => compileSource(`
       @Box = *(value Integer) -->
         @get = () -> result: value
-      end@Box
+      end @Box
 
       @test = { b = @Box(7); :result = b.get(); return :result as Integer }
     `)).not.toThrow();
@@ -61,7 +61,7 @@ describe('lineal class grammar — accepted forms', () => {
         label Text
       ) -->
         @get = () -> result: 0
-      end#Box
+      end Box
 
       @test = 1
     `)).not.toThrow();
@@ -74,22 +74,22 @@ describe('lineal class grammar — accepted forms', () => {
 
         @bump! = (k Integer) -->
           n <- n + k
-        end@bump!
+        end @bump!
 
         @get = () -> result: n
-      end#Box
+      end Box
 
       @test = 1
     `)).not.toThrow();
   });
 
-  it('end-to-end runtime: Cls = *(params) --> … end#Cls', async () => {
+  it('end-to-end runtime: Cls = *(params) --> … end Cls', async () => {
     await expectBehavior(`
       Box = *(
         value Integer
       ) -->
         @get = () -> result: value
-      end#Box
+      end Box
 
       @test = { b = Box(99); :result = b.get(); return :result as Integer }
     `,
@@ -98,11 +98,11 @@ describe('lineal class grammar — accepted forms', () => {
     );
   });
 
-  it('end-to-end runtime: no params, *() --> … end#Cls', async () => {
+  it('end-to-end runtime: no params, *() --> … end Cls', async () => {
     await expectBehavior(`
       Box = *() -->
         @get = () -> result: 5
-      end#Box
+      end Box
 
       @test = { b = Box(); :result = b.get(); return :result as Integer }
     `,
@@ -127,8 +127,8 @@ describe('lineal class grammar — rejected forms', () => {
     expect(() => compileSource(`
       Box = *(value Integer) -->
         @get = () -> result: value
-      end#Bxo
-    `)).toThrow("'end#Bxo' doesn't close 'Box': write 'end#Box'");
+      end Bxo
+    `)).toThrow("'end Bxo' doesn't close 'Box': write 'end Box'");
   });
 
   it('an outer closer while an inner body is open', () => {
@@ -136,24 +136,24 @@ describe('lineal class grammar — rejected forms', () => {
       Box = *(value Integer) -->
         @get = () -->
           value
-      end#Box
-      end@get
-    `)).toThrow("'end#Box' closes 'Box' while '@get' is open: close '@get' first, with 'end@get'");
+      end Box
+      end @get
+    `)).toThrow("'end Box' closes 'Box' while '@get' is open: close '@get' first, with 'end @get'");
   });
 
   it('a lineal body starts on the line after its `-->`', () => {
     expect(() => compileSource(`
       @get = () --> x Integer = 1
         return x
-      end@get
+      end @get
     `)).toThrow("A lineal body starts on the line after its '-->', got IDENT 'x'");
   });
 
   it('a closer starts its line', () => {
     expect(() => compileSource(`
       @echo = (msg: Text) -->
-        return :msg      end@echo
-    `)).toThrow("Expected 'end@echo' on a line of its own to close '@echo', got KEYWORD 'end'");
+        return :msg      end @echo
+    `)).toThrow("Expected 'end @echo' on a line of its own to close '@echo', got KEYWORD 'end'");
   });
 
   it('a lineal body takes a binding to name it', () => {
@@ -162,9 +162,9 @@ describe('lineal class grammar — rejected forms', () => {
       @go = {
         r List[Integer] = over(xs) (x) -->
           x
-        end#x
+        end x
         return r
       }
-    `)).toThrow("A lineal body ('-->') is closed by its binding's name, so it needs one: 'f = (x) -->', then 'end#f'");
+    `)).toThrow("A lineal body ('-->') is closed by its binding's name, so it needs one: 'f = (x) -->', then 'end f'");
   });
 });
