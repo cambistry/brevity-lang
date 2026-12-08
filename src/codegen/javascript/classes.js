@@ -1,3 +1,4 @@
+import { bodyValue } from '../../return_shapes.js';
 import { wireDefault } from '../../type_defaults.js';
 import { inferType } from '../../type_infer.js';
 import { makerTag } from '../../actor_values.js';
@@ -103,7 +104,7 @@ function genPublicFn(ctx, { name, params, body: rawBody, actorDef, once }, state
   // Skip empty Function() initializers — they produce no dispatch arm
   if (arguments[1].emptyOverload) return null;
   const reply = rawBody.find(s => s.type === 'Reply');
-  let implicitReturn = !reply ? rawBody.filter(s => s.type === 'ImplicitReturn').pop() : null;
+  let implicitReturn = !reply ? bodyValue(rawBody) : null;
   let body = rawBody;
   // Trailing ExprStatement in braced body acts as implicit return (unless explicitly silent with .)
   const hasSilent = rawBody.some(s => s.type === 'SilentTerminator');
@@ -292,7 +293,7 @@ function delegatedTyLine(ctx, rawBody, tyLine, typeEnv) {
 
 function genFnMethod(ctx, { name, params, body: rawBody, once }, stateVarEnv = null) {
   const reply = rawBody.find(s => s.type === 'Reply');
-  let implicitReturn = !reply ? rawBody.filter(s => s.type === 'ImplicitReturn').pop() : null;
+  let implicitReturn = !reply ? bodyValue(rawBody) : null;
   let body = rawBody;
   const hasSilent = rawBody.some(s => s.type === 'SilentTerminator');
   if (!reply && !implicitReturn && !hasSilent && rawBody.length > 0 && rawBody[rawBody.length - 1].type === 'ExprStatement') {

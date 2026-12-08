@@ -117,6 +117,8 @@ export function lambdaLocals(body) {
   return new Map([...bound].filter(([, v]) => v?.type === 'Function'));
 }
 
+export { bodyValue } from './type_infer.js';
+
 // A lambda written \`(x Integer) -> x + 1\` keeps its value as \`expr\`: as one with a body.
 export const bodied = (fn) => (fn.body ? fn : { ...fn, body: [{ type: 'ImplicitReturn', expr: fn.expr }] });
 

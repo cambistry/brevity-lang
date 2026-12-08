@@ -1,3 +1,4 @@
+import { bodyValue } from '../../return_shapes.js';
 import { replyFieldsOf } from '../../call_types.js';
 // handlers.js — Handler and child actor generation for Rust codegen
 import { nextLambdaNumber } from '../lambda_numbers.js';
@@ -85,7 +86,7 @@ let inlineSeq = 0;
 function inlineLocalCall(expr, expectedType, typeEnv, functionAnalysis, lines) {
   // Else its type is the function's: declared, or its last value's, its params typed.
   const fnNode = functionAnalysis.fnDefs.get(expr.callee.name)?.node;
-  const last = fnNode?.expr ?? (fnNode?.body || []).find(s => s.type === 'ImplicitReturn')?.expr;
+  const last = fnNode?.expr ?? bodyValue(fnNode?.body)?.expr;
   const own = () => declaredReturn(fnNode) ?? (last ? inferType(last, new Map([...typeEnv, ...(fnNode.params || []).map(p => [p.name, p.typeEnc])])) : undefined);
   const t = expectedType ?? inferType(expr, typeEnv) ?? own();
   if (t === undefined || t === null) return false;
@@ -120,7 +121,7 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
   if (emptyOverload) return null;
 
   const reply = rawBody.find(s => s.type === 'Reply');
-  let implicitReturn = !reply ? rawBody.filter(s => s.type === 'ImplicitReturn').pop() : null;
+  let implicitReturn = !reply ? bodyValue(rawBody) : null;
   let body = rawBody;
   // Trailing ExprStatement promotion
   const hasSilent = rawBody.some(s => s.type === 'SilentTerminator');
@@ -309,7 +310,7 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
             const fnBody = fnNode.body || [];
             if (precomputeGuardedFnCall(expr, fnBody, typeEnv, functionAnalysis, `_pvfn_${precomputeIdx}`, lines)) { precomputeIdx++; return; }
             const fnReply = fnBody.find(s => s.type === 'Reply');
-            let implRet = fnBody.find(s => s.type === 'ImplicitReturn');
+            let implRet = bodyValue(fnBody);
             if (!implRet && !fnReply && fnBody.length > 0 && fnBody[fnBody.length - 1].type === 'ExprStatement') {
               implRet = { expr: fnBody[fnBody.length - 1].expr };
             }
@@ -612,7 +613,7 @@ function genRustLambdaArms(start, privateFns) {
         if (ty) lambdaLines.push(`                ty_re = Some(${ty});`);
       } else {
         // Implicit return — last expression in body
-        const implRet = fnNode.body.find(s => s.type === 'ImplicitReturn');
+        const implRet = bodyValue(fnNode.body);
         if (implRet) {
           const retType = declaredReturn(fnNode) ?? inferType(implRet.expr, capTypeEnv);
           const raw = genRustExpr(implRet.expr, capTypeEnv);
@@ -843,7 +844,7 @@ function genRustChildPublicFn(...args) {
 function genRustChildPublicFnCode(fn, eCtx, classTypes = new Map(), isPublic = false, overloaded = false) {
   const { name, params, body: rawBody } = fn;
   const reply = rawBody.find(s => s.type === 'Reply');
-  let implicitReturn = !reply ? rawBody.filter(s => s.type === 'ImplicitReturn').pop() : null;
+  let implicitReturn = !reply ? bodyValue(rawBody) : null;
   let body = rawBody;
   const hasSilent = rawBody.some(s => s.type === 'SilentTerminator');
   if (!reply && !implicitReturn && !hasSilent && rawBody.length > 0 && rawBody[rawBody.length - 1].type === 'ExprStatement') {
@@ -911,7 +912,7 @@ function genRustChildPublicFnCode(fn, eCtx, classTypes = new Map(), isPublic = f
           const fnNode = localFn.node;
           const fnBody = fnNode.body || [];
           if (precomputeGuardedFnCall(expr, fnBody, typeEnv, functionAnalysis, `_pvfn_${precomputeIdx}`, lines)) { precomputeIdx++; return; }
-          let implRet = fnBody.find(s => s.type === 'ImplicitReturn');
+          let implRet = bodyValue(fnBody);
           if (!implRet && fnBody.length > 0 && fnBody[fnBody.length - 1].type === 'ExprStatement') {
             implRet = { expr: fnBody[fnBody.length - 1].expr };
           }

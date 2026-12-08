@@ -1,3 +1,4 @@
+import { bodyValue } from '../../return_shapes.js';
 import { takesIndex } from '../../list_methods.js';
 import { sendFromOf, hasSendScope, lambdaValue, lambdaClassKey } from '../send_scopes.js';
 import { nextLambdaNumber } from '../lambda_numbers.js';
@@ -746,7 +747,7 @@ function genRustExprBody(expr, typeEnv, eCtx) {
   if (expr.type === 'Function') {
     // Closure expression — generate a Rust closure that returns Value
     if (expr.body && expr.body.length > 0) {
-      const implRet = expr.body.find(s => s.type === 'ImplicitReturn');
+      const implRet = bodyValue(expr.body);
       if (implRet) {
         const inner = genRustExpr(implRet.expr, typeEnv, eCtx);
         return `bv_val(${inner})`;
@@ -1496,7 +1497,7 @@ ${subRegLines.join('\n')}
     let env = typeEnv;
     const binds = [];
     if (expr.fn.type === 'Function') {
-      const tail = expr.fn.expr ?? expr.fn.body?.findLast(st => st.type === 'ImplicitReturn')?.expr;
+      const tail = expr.fn.expr ?? bodyValue(expr.fn.body)?.expr;
       if (!tail || (expr.fn.body || []).some(st => st.type !== 'ImplicitReturn')) throw new Error("A sort's function is one expression");
       env = new Map(typeEnv);
       expr.fn.params.forEach((p, i) => {
@@ -1931,7 +1932,7 @@ function genRustCondition(expr, typeEnv, eCtx) {
 
 // Whether some branch of an `if` is a Value.
 function ifYieldsValue(expr) {
-  const tail = (b) => b?.expr ?? b?.body?.findLast(st => st.type === 'ImplicitReturn')?.expr;
+  const tail = (b) => b?.expr ?? bodyValue(b?.body)?.expr;
   const isValue = (e) => e?.type === 'StateVar' || e?.type === 'RefRead'
     || (e?.type === 'FunctionCallExpr' && e.callee?.type === 'Identifier' && G.ctx.actorFnNames.has(e.callee.name));
   for (let b = expr; b; b = b.else?.type === 'IfExpr' ? b.else : null) {
@@ -1942,7 +1943,7 @@ function ifYieldsValue(expr) {
 
 // The value each branch of an `if` (and of its `else if`s) ends with.
 function rustIfTails(expr) {
-  const tail = (branch) => branch?.expr ?? [...(branch?.body || [])].reverse().find(s => s.type === 'ImplicitReturn')?.expr;
+  const tail = (branch) => branch?.expr ?? bodyValue(branch?.body)?.expr;
   const out = [tail(expr.then)];
   if (expr.else?.type === 'IfExpr') out.push(...rustIfTails(expr.else));
   else out.push(expr.else ? tail(expr.else) : { type: 'NullLiteral' });
@@ -2453,9 +2454,9 @@ function genRecursiveFnDef(name, funcNode, typeEnv) {
   const params = funcNode.params || [];
   const replies = (st) => st.type === 'ImplicitReturn' || st.type === 'Return' || st.type === 'Reply';
   const bodyStmts = funcNode.body ? funcNode.body.filter(st => !replies(st)) : [];
-  // Its value: the body's reply (its last expression, or a `return` of one value), or the lambda's
-  // one expression.
-  const replied = funcNode.body?.find(replies);
+  // Its value: the body's last expression, or a \`return\` of one value, or the lambda's one
+  // expression.
+  const replied = bodyValue(funcNode.body) ?? funcNode.body?.find(st => st.type === 'Return' || st.type === 'Reply');
   if (replied && replied.type !== 'ImplicitReturn' && !(replied.fields?.length === 1 && replied.fields[0].positional)) {
     throw new Error(`rust: recursive function '${name}' replies ${replied.fields?.length ? 'several values' : 'nothing'}, which has no generation`);
   }

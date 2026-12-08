@@ -28,7 +28,7 @@ import { resolveNames } from './names.js';
 import { resolveTypeNames } from './type_names.js';
 import { markCallResultTypes, markFieldTypes, markForwardedReplies, markReplyShapes } from './call_types.js';
 import { checkInitOrder } from './init_order.js';
-import { returnShapes, returnPaths, docReturnShapes, fieldAcrossReturns, mergeShapes, mergeTypesEnc, withTailReply, lambdaLocals, bodied } from './return_shapes.js';
+import { returnShapes, returnPaths, docReturnShapes, fieldAcrossReturns, mergeShapes, mergeTypesEnc, withTailReply, lambdaLocals, bodied, bodyValue } from './return_shapes.js';
 import { parseDecimalLiteral, isTerminatingDivision } from './codegen/decimal_utils.js';
 import { MATH_METHODS } from './math_methods.js';
 import { BUILTIN_TYPE_NAMES, launchStatement } from './ast.js';
@@ -1718,9 +1718,9 @@ function validateProgram(ast, options = {}) {
 
         // Get return type from super function (Reply or ImplicitReturn)
         const superReply = superFn.body?.find(s => s.type === 'Reply');
-        const superImplicit = superFn.body?.find(s => s.type === 'ImplicitReturn');
+        const superImplicit = bodyValue(superFn.body);
         const ownReply = fn.body?.find(s => s.type === 'Reply');
-        const ownImplicit = fn.body?.find(s => s.type === 'ImplicitReturn');
+        const ownImplicit = bodyValue(fn.body);
 
         // Compare implicit return types
         if (superImplicit && ownImplicit) {
@@ -1749,7 +1749,7 @@ function validateProgram(ast, options = {}) {
         const overrideFn = actor.functions.find(f => f.name === '@' + accessorName);
         if (overrideFn) {
           const reply = overrideFn.body?.find(s => s.type === 'Reply');
-          const implicitReturn = overrideFn.body?.find(s => s.type === 'ImplicitReturn');
+          const implicitReturn = bodyValue(overrideFn.body);
           if (reply) {
             for (const f of reply.fields) {
               if (f.typeEnc !== undefined && f.typeEnc !== sp.typeEnc) {
@@ -5184,7 +5184,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
       // A branch's value, or the type its \`v as T\` gives.
       const tailType = (b) => {
         if (b?.type === 'IfExpr') return boundType(b);
-        const last = b?.body?.findLast(st => st.type === 'ImplicitReturn');
+        const last = bodyValue(b?.body);
         const x = b?.expr ?? last?.expr;
         return b?.typeNameEnc ?? last?.typeNameEnc ?? x?.attestedAsEnc ?? boundType(x) ?? soleCallType(x);
       };

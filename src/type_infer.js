@@ -25,6 +25,20 @@ const registryType = (returns) => (returns === 'List' ? ANY_LIST
 
 const known = (t) => t !== undefined;
 
+// A body's value: its last line, where that's a value (notes/what-a-bind-evaluates-to-2026-12-06.md).
+// An \`if\` before it is a statement, a guard among them, never the value. Null for a body that
+// ends otherwise (a call there is a statement its target may take as the value).
+// What follows a body's last line and isn't one: what the compiler adds (a cell's notice to its
+// subscribers, a replay), and a silent body's \`.\`.
+const ADDED = new Set(['CellNotify', 'FnReplay']);
+const after = (st) => (st?.type === 'ExprStatement' && ADDED.has(st.expr?.type)) || st?.type === 'EntryReplay' || st?.type === 'SilentTerminator';
+export const bodyValue = (body) => {
+  if (!Array.isArray(body)) return null;
+  let i = body.length - 1;
+  while (i >= 0 && after(body[i])) i--;
+  return body[i]?.type === 'ImplicitReturn' ? body[i] : null;
+};
+
 // A read of a list's element may find none: `T?` for a `List[T]`, and for a `List[T?]`.
 const nullableElement = (list) => {
   const e = listElement(list);
@@ -150,7 +164,7 @@ export function inferType(expr, env) {
     // Its second, when it takes one, is the element's index.
     const ix = expr.fn.params?.[1];
     if (ix) local.set(ix.name, 'Integer');
-    const tail = expr.fn.expr ?? expr.fn.body?.findLast(st => st.type === 'ImplicitReturn')?.expr;
+    const tail = expr.fn.expr ?? bodyValue(expr.fn.body)?.expr;
     const r = tail ? inferType(tail, local) : undefined;
     if (known(r)) return listOf(r);
   }

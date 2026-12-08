@@ -1,3 +1,4 @@
+import { bodyValue } from '../../return_shapes.js';
 import { wireDefault } from '../../type_defaults.js';
 import { inferType } from '../../type_infer.js';
 import { isDynamicTy } from '../ty_tags.js';
@@ -270,7 +271,7 @@ function genFn(ctx, fn) {
   const typeEnv = buildTypeEnv(params, rawBody, ctx.typeDecls);
   const reply = rawBody.find(s => s.type === 'Reply');
   const hasSilentFn = rawBody.some(s => s.type === 'SilentTerminator');
-  let implicitReturn = !reply ? rawBody.filter(s => !isSilentGuard(s, hasSilentFn) && s.type === 'ImplicitReturn').pop() : null;
+  let implicitReturn = !reply ? [bodyValue(rawBody)].find(s => s && !isSilentGuard(s, hasSilentFn)) ?? null : null;
   let body = rawBody;
   if (!reply && !implicitReturn && !hasSilentFn && rawBody.length > 0 && rawBody[rawBody.length - 1].type === 'ExprStatement') {
     implicitReturn = { type: 'ImplicitReturn', expr: rawBody[rawBody.length - 1].expr, typeName: null };
@@ -752,7 +753,7 @@ function genPublicFnInner(ctx, fn, { skipTypeCheck = false, hasOverloads = false
   const reply = rawBody.find(s => s.type === 'Reply');
   // Trailing ExprStatement in braced body acts as implicit return (unless explicitly silent)
   const hasSilent = rawBody.some(s => s.type === 'SilentTerminator');
-  let implicitReturn = !reply ? rawBody.filter(s => !isSilentGuard(s, hasSilent) && s.type === 'ImplicitReturn').pop() : null;
+  let implicitReturn = !reply ? [bodyValue(rawBody)].find(s => s && !isSilentGuard(s, hasSilent)) ?? null : null;
   let body = rawBody;
   if (!reply && !implicitReturn && !hasSilent && rawBody.length > 0 && rawBody[rawBody.length - 1].type === 'ExprStatement') {
     implicitReturn = { type: 'ImplicitReturn', expr: rawBody[rawBody.length - 1].expr, typeName: null };
@@ -1506,7 +1507,7 @@ function genLambdaHandlerInner(ctx, lName, lVarName, fnNode, captures) {
   if (body.length > 0) {
     const reply = body.find(s => s.type === 'Reply');
     const returnNode = body.find(s => s.type === 'Return');
-    const implicitReturn = body.find(s => s.type === 'ImplicitReturn');
+    const implicitReturn = bodyValue(body);
     const ssaEnv = buildSSAEnv(body);
     const sCtx = { restVars: new Set(), refVars: new Set(), childActorRefs: new Map(), selfSpawnedRefs: fileChildRefs(ctx), ssaEnv };
     // Lambdas dispatch through handle_op so their early returns share the
