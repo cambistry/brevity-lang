@@ -1,5 +1,6 @@
 ---
 created: 2026-12-07
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-list-holding-a-call-is-tagged-as-a-declared-type
 ---
 # A List holding a call goes out tagged as a type the file declares
 
