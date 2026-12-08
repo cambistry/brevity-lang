@@ -1,5 +1,6 @@
 ---
 created: 2026-12-08
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/the-call-typing-loop-is-bounded
 ---
 # The call-typing loop is bounded
 
