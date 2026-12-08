@@ -1,4 +1,3 @@
-a-bound-tuple-passed-to-a-shape-param-skips-the-check
 the-browser-s-element-actors-refuse-an-op-with-args-and-no-ty
 an-untyped-local-of-a-type-reads-its-entry-as-a-tuple-part
 a-list-holding-a-call-is-tagged-as-a-declared-type
