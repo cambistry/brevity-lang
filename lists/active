@@ -5,3 +5,4 @@ fix-reactive-reads-through-instances-lose-subscriptions
 erlang-and-rust-reactive-reads-through-held-instances-don-t-propagate
 a-bare-lambda-mid-body-is-accepted-and-dropped
 be-able-to-retitle-a-ticket-file
+lineal-closer-with-a-space
