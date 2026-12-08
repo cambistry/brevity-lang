@@ -52,13 +52,45 @@ Generics proper, a signature relating its reply to its args across files (`first
 -> T`, `verify(Signed of T) -> T`), need declared type params. Untyped params never gave them;
 they stay a separate question (`generic-function-args-2026-11-03.md`).
 
+## Findings (2026-12-08)
+
+An inventory of every name left untyped after inference, over the js project's tests (160 test
+files hold one) and the board:
+
+- **Actor and function binds** are most of it: an actor bind in 97 test files, a function bind
+  in 63. Today they're exempted from the refusal by syntax tracing (`refuseUntypedBinds`:
+  `isActor`, `known`, `callReplies`), not typed.
+- **A local function's untyped params** (`apply = (n, f) -> …`): 19 test files, none in the
+  board. Their callers agree on each param's type in all but a handful of cases, and those few
+  are artifacts (an overload's clauses of different arity).
+- **A handler's untyped param** is made `Anything` by the parser (`fromSlot`, src/parser.js), not
+  written: 11 test files.
+- **A `sub` handler's params**: 8 test files. The subscribed function's reply types them.
+- **A destructure's items** from a call on an actor or a remote (`a, b = svc.f()`), from a local
+  of no known shape, or from a call: 28 test files; 16 items in the board.
+- **A lambda's param where it's passed**: `List.map`, `List.filter` and the rest already type
+  it. `over` and `reduce` infer the element for the body but never record it on the param: 6
+  test files.
+
+Where an unknown type is met, the passes settle it each their own way:
+- js drops a reply's whole `ty` when one slot's type is unknown (`genTyBody`).
+- rust takes an unknown type as `Value` (`rustType`), and converting a `Value` to a type it isn't
+  gives that type's default (`""`, `0.0`, `false`) unless the bind is strict (`convertFromValue`).
+- The checks skip a value of unknown type (`checkAnnotationValue`, `checkAnnotationCovers`, the
+  rebind check, `canJudgeEnc`).
+
 ## Open questions
 
-- **Callers that disagree.** `max(1, 2)` and `max(1.5, 2.5)` in one file. Leaning: each call
-  typed on its own, its reply what its args give (as the 2026-11-03 note argues). Alternatives:
-  refuse, or the param takes the union.
-- **A function no caller in the file reaches**: public, a service entry, or unused. Its params
-  are written; or, unused, it's refused as an unused value already is.
+- **Callers that disagree.** `max(1, 2)` and `max(1.5, 2.5)` in one file. Recommendation:
+  refuse, naming both calls; write the param's type (a union, or `Anything`). No test or board
+  code has such callers, so typing each call on its own has no case yet: it can follow one.
+- **A function no caller in the file reaches**: a handler, a service entry, or unused.
+  Recommendation: a handler's params are written; one left untyped is a compile error, not the
+  parser's silent `Anything`. An unused one is refused as an unused value already is.
 - **Actor and function binds**, kept untyped on purpose today: an instance has its class's type
-  (`:~Box`), a function its signature. Whether they take them as their static type.
-- **Recursion**: a function's callers include itself; its params' types are a fixed point.
+  (`:~Box`), a function its signature. Recommendation: they take them as their static types,
+  an actor of no class known here `Actor` (`inference-types-actor-and-anything-replies`). It's
+  the first step: the refusal is then only "no type".
+- **Recursion**: a function's callers include itself. Recommendation: its params take their
+  outer callers' types, and its own calls are checked against them, not counted as callers
+  (two test cases have one).
