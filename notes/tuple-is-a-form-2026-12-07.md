@@ -58,6 +58,16 @@ d = (...a, k: 9)        \ a name given twice: the last wins
 
 - **A spread may stand wherever parens build a tuple:** a bind, an argument, a reply, a list
   element; not only a reply (`return ...a, z: 3`).
+- **What spreads** (the user, 2026-12-07): a tuple, its positionals and named fields; a List, its
+  elements, each a positional slot (`(...xs, z: 3)` with `xs = [1, 2]` is `(1, 2, z: 3)`). A
+  value of a core type that isn't a collection (an Integer, a Boolean) doesn't spread: a compile
+  error. A type may spread in a way of its own (Text into its characters, say); none does yet.
+- **Positionals concatenate,** in order: `(...p, ...q)` puts `q`'s after `p`'s.
+- **A named rest takes the positionals** (confirmed, the user, 2026-12-07): `:k, ...rest = a` with
+  `a = (1, 2, k: 3, j: 4)` gives `(1, 2, j: 4)`.
+- **The merge runs at runtime for now,** through each target's `merge` and `rest`. To revisit:
+  settling it in slots at compile time, wholly where shapes are known. A List's spread can't be,
+  since its length is known only when it runs.
 - **A repeated name: the last wins,** as in JavaScript. Supersedes the error a reply gives today
   (`__tests__/core_types/object_names.test.js`, `@clash`). With known shapes it's settled at
   compile time.
