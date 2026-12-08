@@ -36,3 +36,9 @@ tests in `__tests__/functions/reply_untyped_names.test.js` ("a bind of a call re
 
 Its cases pass on js, erlang and rust on that branch (`__tests__/types/value_types.test.js`):
 `c = mk()`, an `if` replying one, a function that calls itself. Nothing left here once it lands.
+
+## Blocked
+
+Waits on `infer-type-types-actor-function-and-anything-values` (Review) landing: its branch
+settles every case here, tested on js, erlang and rust (`__tests__/types/value_types.test.js`).
+Once it lands: check those tests on `main`, and close this one (nothing else to build).
