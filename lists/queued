@@ -1,2 +1,3 @@
 a-rebind-of-another-type-compiles
 an-instance-call-s-tail-unwrap-is-marked-in-the-ast
+only-a-body-s-last-statement-is-its-value
