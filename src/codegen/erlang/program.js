@@ -23,7 +23,7 @@ import { outerNamesFor, readableNames, unsubscribableNames } from '../../outer_r
 import { withCellReady } from '../../init_order.js';
 import { isLiteralDefault, orderParamsForDefaults } from '../../param_defaults.js';
 import { RUNTIME_CALLBACKS, RUNTIME_IMPORT, erlVarName, erlString, erlJson, erlStateKey, erlOp, erlExKey } from './preambles.js';
-import { erlCellNotifyLines, erlNewOpEntries, erlCondValue, erlOneOf, erlOneCall, erlReplySlots, packedReplies } from './expressions.js';
+import { erlCellNotifyLines, erlNewOpEntries, erlCondValue, erlOneOf, erlOneCall, erlReplySlots, packedReplies, tailValues } from './expressions.js';
 import { bindLocalType } from '../../type_infer.js';
 import {
   buildTypeEnv,
@@ -926,6 +926,7 @@ function genPublicFnInner(ctx, fn, { skipTypeCheck = false, hasOverloads = false
       // Made only when the chain falls through to it: a tail that is the last guard isn't.
       makeFinalRet = () => {
         const replyCtxF = { ...sCtx, stmtIdx: body.length };
+        tailValues.add(implicitReturn.expr);
         const raw = genExpr(ctx, implicitReturn.expr, typeEnv, replyCtxF);
         const isCall = implicitReturn.expr.type === 'FunctionCallExpr';
         const val = isCall ? `bv_object_one(${raw})` : raw;
@@ -958,6 +959,7 @@ function genPublicFnInner(ctx, fn, { skipTypeCheck = false, hasOverloads = false
   } else if (implicitReturn) {
     const replyCtx = { ...sCtx, stmtIdx: body.length };
     {
+      tailValues.add(implicitReturn.expr);
       const raw = genExpr(ctx, implicitReturn.expr, typeEnv, replyCtx);
       const isCall = implicitReturn.expr.type === 'FunctionCallExpr';
       const val = isCall ? `bv_object_one(${raw})` : raw;

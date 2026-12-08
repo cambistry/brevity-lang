@@ -2163,6 +2163,7 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
           // referenced as a value (e.g. passed as an arg). Walks the rest of
           // the body for any non-inlining reference.
           let needsBinding = false;
+          let lambdaDepth = 0;
           const matchesIdent = (n) => n?.type === 'Identifier' && n.name === s.name;
           const walkRefs = (node) => {
             if (!node || needsBinding) return;
@@ -2179,11 +2180,17 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
               return;
             }
             if (node.type === 'FnRef' && node.name === s.name) { needsBinding = true; return; }
+            // In another function (a lambda given to \`over\`), a call goes through the value.
+            if (node.type === 'Function') {
+              lambdaDepth++;
+              try { for (const key of Object.keys(node)) walkRefs(node[key]); } finally { lambdaDepth--; }
+              return;
+            }
             // A call that is a statement's whole value is an inlinable callsite —
             // the function pipeline handles it. Don't treat it as a value reference.
             const whole = node.value ?? node.expr ?? node.source;
             const call = whole?.type === 'AsExpr' ? whole.expr : whole;
-            if (['Assign', 'TypedAssign', 'DestructureAssign', 'ExprStatement', 'ImplicitReturn'].includes(node.type) && call?.type === 'FunctionCallExpr') {
+            if (lambdaDepth === 0 && ['Assign', 'TypedAssign', 'DestructureAssign', 'ExprStatement', 'ImplicitReturn'].includes(node.type) && call?.type === 'FunctionCallExpr') {
               for (const a of (call.args || [])) walkRefs(a);
               return;
             }

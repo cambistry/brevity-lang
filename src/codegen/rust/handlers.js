@@ -30,7 +30,7 @@ import { resolveSuperclassChain, withInheritedState } from '../../subclass.js';
 import {
   genRustExpr, genRustDestructure, genRustDefaulted,
   genRustCondition, isRustGuardIf, inRustBranchScope, genRustBranchBind, precomputeGuardedFnCall,
-  rustCellNotifyLines, genRustFnCallExpr, instancePackedReplies,
+  rustCellNotifyLines, genRustFnCallExpr, instancePackedReplies, tailValues,
 } from './expressions.js';
 import {
   genRustLocals, genRustReBody, genRustTyBody, genRustBlockBind, blockBindRun, genRustWhileStatementLine, genRustWhileStatement,
@@ -382,6 +382,7 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
   } else if (implicitReturn && guards.length === 0) {
     {
       inlineLocalCalls(implicitReturn.expr, typeEnv, functionAnalysis, lines);
+      tailValues.add(implicitReturn.expr);
       const raw = genRustExpr(implicitReturn.expr, typeEnv);
       // A function's value that is a call (src/call_types.js) is its reply's Value, tagged
       // as the call's type.
@@ -965,6 +966,7 @@ function genRustChildPublicFnCode(fn, eCtx, classTypes = new Map(), isPublic = f
     }
   } else if (implicitReturn && !childGuards.includes(implicitReturn)) {
     inlineLocalCalls(implicitReturn.expr, typeEnv, functionAnalysis, lines);
+    tailValues.add(implicitReturn.expr);
     const raw = genRustExpr(implicitReturn.expr, typeEnv, eCtx);
     // A function's value that is a call (src/call_types.js) is its reply's Value.
     const tagType = inferType(implicitReturn.expr, typeEnv);

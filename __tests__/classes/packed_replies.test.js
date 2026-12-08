@@ -1,0 +1,107 @@
+import { expectBehavior, createActor, expectActorBehavior } from '../helpers.js';
+
+// A function whose value is a call on another actor replies that call's one value, once,
+// however the actor is reached: each path its target marks as replying a packed reply
+// (rust's \`instancePackedReplies\`, erlang's \`packedReplies\`), unwrapped where it's the tail.
+// One a function replied is in __tests__/types/value_types.test.js.
+describe('a function whose value is a call on an actor', () => {
+  const script = `
+    Box = *(n Integer) -> {
+      @one = { n }
+    }
+    @Pub = *{
+      @one = { 2 }
+    }
+    type R(Integer, f: () -> (Integer))
+    k = Box(3)
+    pinned *Box = Box(4)
+
+    @child = { k.one() }
+    @cell = { pinned.one() }
+    @spawned = {
+      b = @Pub()
+      b.one()
+    }
+    @field = (r: R) -> { r.f() }
+  `;
+
+  it('on a child the file built', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'child', from: 'c' } },
+      { output: { id: '1', re: [3], ty: ['Integer'], to: 'c' } },
+    );
+  });
+
+  it('on an instance in a cell', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'cell', from: 'c' } },
+      { output: { id: '1', re: [4], ty: ['Integer'], to: 'c' } },
+    );
+  });
+
+  it('on an instance the function built', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'spawned', from: 'c' } },
+      { output: { id: '1', re: [2], ty: ['Integer'], to: 'c' } },
+    );
+  });
+
+  it('through a reference field', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[{ r: [0, { f: '#<caller:cb>' }] }], 'field'], ty: [[{ r: ':R' }]], from: 'caller' } },
+      { output: expect.objectContaining({ id: '1', op: 'cb', to: 'caller:cb' }) },
+      { input: { id: '1', re: [5], ty: ['Integer'] } },
+      { output: { id: '1', re: [5], ty: ['Integer'], to: 'caller' } },
+    );
+  });
+});
+
+// A lambda ending in a call of a writer, in a List function: the writer's reply is its value,
+// empty when it replies nothing, its declared type's value when it declares one.
+describe('a List function\'s lambda ending in a writer', () => {
+  const script = `
+    total *Integer = 0
+    add! = (x Integer) -> { total <- total + x }
+    keep! = (x Integer) : Integer -> {
+      total <- total + x
+      x * 10
+    }
+    @own! = {
+      xs List[Integer] = [1, 2]
+      over(xs) (x Integer) -> { add!(x) }
+      return total
+    }
+    @local! = {
+      bump! = (x Integer) -> { total <- total + x }
+      xs List[Integer] = [3, 4]
+      over(xs) (x Integer) -> { bump!(x) }
+      return total
+    }
+    @declared! = {
+      xs List[Integer] = [1, 2]
+      ys List[Integer] = List.map(xs) (x Integer) -> { keep!(x) }
+      return ys
+    }
+  `;
+
+  it('an actor\'s own writer', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'own!', from: 'c' } },
+      { output: { id: '1', re: [3], ty: ['Integer'], to: 'c' } },
+    );
+  });
+
+  it('a writer bound in the handler', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'local!', from: 'c' } },
+      { output: { id: '1', re: [7], ty: ['Integer'], to: 'c' } },
+    );
+  });
+
+  it('a writer that declares its reply type', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'declared!', from: 'c' } },
+      { output: { id: '1', re: [[10, 20]], ty: [['%t', 'List', ['Integer']]], to: 'c' } },
+    );
+  });
+});

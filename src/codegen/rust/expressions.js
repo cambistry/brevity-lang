@@ -1009,6 +1009,26 @@ ${subRegLines.join('\n')}
         // (where perspective translation promotes it to #<selfAddr @N>), it
         // names a handler on us, so invoking it loops back to our own dispatch
         // instead of posting outward.
+        // A function's value waits for a callback's reply, its packed reply (the handler's tail).
+        if (ref.discipline === 'callback' && tailValues.has(expr)) {
+          instancePackedReplies.add(expr);
+          G.ctx.needsAwaitNew = true;
+          return `{
+        let _addr = ${refAddrExpr(expr.object, ref.field, typeEnv, eCtx)};
+        if _addr == "#<:>" || _addr.starts_with("#<:") {
+            self.self_send(&_addr, &json!([${posVals}]))
+        } else {
+            let seq = self.send_seq.get(); self.send_seq.set(seq + 1);
+            let send_id = seq.to_string();
+            let mut send_msg = Map::new();
+            send_msg.insert("id".to_string(), json!(send_id.clone()));
+            send_msg.insert("op".to_string(), ${opExpr});${rustFrom('send_msg')}
+            send_msg.insert("to".to_string(), json!(_addr));${tyInsert}
+            self.bv_send(Value::Object(send_msg));
+            self.await_response(&send_id)
+        }
+    }`;
+        }
         return `{
         let _addr = ${refAddrExpr(expr.object, ref.field, typeEnv, eCtx)};
         if _addr == "#<:>" || _addr.starts_with("#<:") {
@@ -2542,6 +2562,9 @@ function heldInstance(object, name) {
 // The dot calls whose code replies an instance's packed reply (its reply's list), as generated:
 // a function whose value is one unwraps it to its one value (src/codegen/rust/handlers.js).
 export const instancePackedReplies = new WeakSet();
+// A handler's tail value (src/codegen/rust/handlers.js): a call there is waited on, its reply
+// the handler's.
+export const tailValues = new WeakSet();
 
 function classCall(lc, ref, method, payload, expr) {
   if (expr.method.endsWith('.') || expr.launched) {

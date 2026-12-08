@@ -1,6 +1,6 @@
 import { returnShapes, mergeShapes, withTailReply, scopeTypesEnc, lambdaLocals, bodied, docReturnShapes } from './return_shapes.js';
 import { buildTypeTable } from './codegen/type_table.js';
-import { isUnion, isInstance, ownNames, isShape, isNamedEntries, intern } from './type_enc.js';
+import { isUnion, isInstance, ownNames, isShape, isNamedEntries, intern, isFn, fnSignature } from './type_enc.js';
 import { inferType, ANY_LIST } from './type_infer.js';
 import { markSendOperands, isSendOperand } from './codegen/send_operands.js';
 
@@ -30,6 +30,13 @@ export function markReplyShapes(ast) {
       shapes.set(name, shape);
       return shape;
     };
+    // A function bound in the body being visited (\`bump! = (x) -> { … }\`), by its name: a writer
+    // among them can return self too.
+    let locals = new Map();
+    const localOrSelf = (name) => {
+      const l = locals.get(name);
+      return !!l && returnShapes(withTailReply({ ...bodied(l), name })).orSelf;
+    };
     const visit = (n) => {
       if (!n || typeof n !== 'object') return;
       if (Array.isArray(n)) { n.forEach(visit); return; }
@@ -38,11 +45,19 @@ export function markReplyShapes(ast) {
       const name = n.type === 'FunctionCallExpr' && n.callee?.type === 'Identifier' && !n.inheritedCall && !n.outerFnCall ? n.callee.name
         : n.type === 'FnRef' ? n.name : null;
       if (name === null) return;
+      if (locals.has(name)) {
+        if (localOrSelf(name)) Object.defineProperty(n, 'replyOrSelf', { value: true, configurable: true, enumerable: false });
+        return;
+      }
       const shape = shapeOf(name);
       if (shape) Object.defineProperty(n, 'replyShape', { value: shape, configurable: true, enumerable: false });
       if (orSelves.has(name)) Object.defineProperty(n, 'replyOrSelf', { value: true, configurable: true, enumerable: false });
     };
-    for (const fn of actor.functions || []) visit(fn.body);
+    for (const fn of actor.functions || []) {
+      locals = lambdaLocals(fn.body);
+      visit(fn.body);
+    }
+    locals = new Map();
     visit(actor.initBody);
     visit(actor.constructorBody);
   }
@@ -147,6 +162,26 @@ export function markCallResultTypes(ast) {
   };
   const markSends = (actor, fn) => {
     const env = actorsBound(actor, fn);
+    // The names typed with a declared type, by its declaration: a param, a typed bind.
+    const typed_ = new Map();
+    const declOf = (enc) => {
+      const names = ownNames(enc);
+      return names ? (ast.types || []).find(t => t.name === names.join('::')) ?? null : null;
+    };
+    for (const p of [...(actor.initParams || []), ...(fn?.params || [])]) { const d = declOf(p?.typeEnc); if (d) typed_.set(p.name, d); }
+    const scanTyped = (n) => {
+      if (!n || typeof n !== 'object') return;
+      if (Array.isArray(n)) { n.forEach(scanTyped); return; }
+      if (n.type === 'TypedAssign' && n.name) { const d = declOf(n.typeNameEnc); if (d) typed_.set(n.name, d); }
+      for (const v of Object.values(n)) if (v && typeof v === 'object') scanTyped(v);
+    };
+    scanTyped(fn?.body ?? actor.constructorBody);
+    const refFieldReply = (o, method) => {
+      const decl = (o?.type === 'Identifier' || o?.type === 'RefRead') ? typed_.get(o.name) : null;
+      const f = decl?.fields?.find(ff => ff.name === method) ?? decl?.fields?.find(ff => ff.name === method.replace(/!$/, ''));
+      const re = isFn(f?.paramTypeEnc) ? fnSignature(f.paramTypeEnc)?.re : null;
+      return Array.isArray(re) && re.length === 1 && !isNamedEntries(re[0]) && !isUnion(re) ? re[0] : undefined;
+    };
     // A send a reply returns (\`return r: b.one()\`) or a bind holds (\`s = b.one()\`) is typed as
     // an operand is: its reply's tag.
     const replied = new WeakSet();
@@ -172,7 +207,13 @@ export function markCallResultTypes(ast) {
       // An outer name (`class`, a cell of an enclosing actor) carries the actor it names;
       // a construction (`K().n()`), the class it makes.
       const cls = (o?.type === 'Identifier' || o?.type === 'RefRead') ? env.get(o.name) ?? (o.outerTypeEnc ? byName.get(o.outerTypeEnc) : null) : classOfValue(o);
-      if (!cls) return;
+      // A value of a declared type whose field holds a function (\`r.f()\`, \`f: () -> (Integer)\`):
+      // the field's one reply.
+      if (!cls) {
+        const t = refFieldReply(o, n.method);
+        if (t !== undefined && t !== n.resultTypeEnc) { n.resultTypeEnc = t; typed++; }
+        return;
+      }
       const t = typeOf(cls, '@' + n.method) ?? typeOf(cls, n.method);
       if (t !== undefined && t !== n.resultTypeEnc) { n.resultTypeEnc = t; typed++; changing = n; }
     };
