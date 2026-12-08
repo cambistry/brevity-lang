@@ -1,6 +1,6 @@
 ---
 created: 2026-12-07
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/only-a-body-s-last-statement-is-its-value
+commit: https://github.com/cambistry/brevity-lang/commit/1558e2cdb832662ee33013a5cb2dee1e6b2920aa
 ---
 # Only a body's last statement is its value
 
