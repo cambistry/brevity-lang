@@ -1,4 +1,3 @@
-investigate-every-name-is-typed
 an-instance-call-s-tail-unwrap-is-marked-in-the-ast
 a-rebind-of-another-type-compiles
 js-a-list-mapped-from-instance-calls-in-a-class-replies-a-cons-list
