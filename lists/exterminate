@@ -1,3 +1,5 @@
+an-untyped-local-of-a-type-reads-its-entry-as-a-tuple-part
+a-list-holding-a-call-is-tagged-as-a-declared-type
 js-a-list-mapped-from-instance-calls-in-a-class-replies-a-cons-list
 the-browser-project-fails-34-tests-on-main
 rust-inliners-drop-statements-they-don-t-generate
