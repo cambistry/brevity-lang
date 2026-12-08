@@ -1,6 +1,6 @@
 ---
 created: 2026-12-07
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-body-cell-read-before-its-line-compiles
+commit: https://github.com/cambistry/brevity-lang/commit/4b9705d112695becb906e9a9842c20b558b48052
 ---
 # A body's cell read before its line compiles
 
