@@ -2599,15 +2599,27 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
           slotParams[0] = { ...slotParams[0], typeEnc: inferredParamType };
         }
 
-        // Register the subscribe handler slot; body is emitted later into a
-        // match inside receive().
-        if (!G.ctx.subscribeSlots) G.ctx.subscribeSlots = [];
-        const slot = G.ctx.subscribeSlots.length;
-        G.ctx.subscribeSlots.push({
-          slot,
-          params: slotParams,
-          body: s.expr.body,
-        });
+        // In a class, a subscribe to one of its own functions is the instance's: its callback
+        // a slot of the class's (child_<class>_dispatch_sub), run with the instance's state in.
+        const classCls = isSelfTarget ? G.ctx.childStatePrefix : null;
+        let slot;
+        if (classCls) {
+          if (!G.ctx.childSubscribeSlots) G.ctx.childSubscribeSlots = new Map();
+          if (!G.ctx.childSubscribeSlots.has(classCls)) G.ctx.childSubscribeSlots.set(classCls, []);
+          const classSlots = G.ctx.childSubscribeSlots.get(classCls);
+          slot = classSlots.length;
+          classSlots.push({ slot, params: slotParams, body: s.expr.body });
+        } else {
+          // Register the subscribe handler slot; body is emitted later into a
+          // match inside receive().
+          if (!G.ctx.subscribeSlots) G.ctx.subscribeSlots = [];
+          slot = G.ctx.subscribeSlots.length;
+          G.ctx.subscribeSlots.push({
+            slot,
+            params: slotParams,
+            body: s.expr.body,
+          });
+        }
 
         // Build op + payload + ty from the subscribe's caller-side args.
         const args = s.expr.args || [];
@@ -2665,7 +2677,18 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
           G.ctx.dependencyNames?.has(objectName) && !G.ctx.stateVarNames?.has(objectName);
         const childActorType = !isSelfTarget && G.ctx.childVarToActor?.get(objectName);
 
-        if (isSelfTarget) {
+        if (classCls) {
+          // The instance subscribes to itself: answered as any subscription is, its reads
+          // through held instances its dependencies (child_<class>_dispatch_at), and each
+          // value it publishes goes to the callback from "__inst:class:id:slot" (bv_publish).
+          lines.push(`${I}{`);
+          lines.push(`${I}    let _id = self.current_${classCls}_instance.unwrap_or(0);`);
+          lines.push(`${I}    let seq = self.send_seq.get();`);
+          lines.push(`${I}    self.send_seq.set(seq + 1);`);
+          lines.push(`${I}    let initial = self.child_${classCls}_dispatch(${JSON.stringify(internalSelector)}, &${payloadExpr}, &seq.to_string(), &format!("__inst:${classCls}:{}:${slot}", _id));`);
+          lines.push(s.expr.quiet ? `${I}    let _ = initial;` : `${I}    self.child_${classCls}_dispatch_sub(${slot}, &initial);`);
+          lines.push(`${I}}`);
+        } else if (isSelfTarget) {
           // Self-dispatch: call handle_op inline with the compound selector
           // so the $sub prologue fires. sub_msg's op carries the
           // compound too for the prologue's args extraction.

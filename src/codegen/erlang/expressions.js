@@ -1920,9 +1920,9 @@ function genOverExpr(ctx, expr, typeEnv, sCtx) {
             true when Item_ == self() ->
                 ${localResultBind};
             true ->
-                Sub_id_ = integer_to_binary(erlang:unique_integer([positive])),
-                Item_ ! {bv_dispatch, self(), ${methodBin}, #{}, Sub_id_},
-                bv_await_(Sub_id_);
+                %% As any call on an instance: read while a subscription is answered, it is one
+                %% of the subscription's dependencies (bv_child_call_).
+                bv_child_call_(Item_, ${methodBin}, #{});
             false ->
                 null
         end,

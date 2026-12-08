@@ -460,7 +460,10 @@ function genRustChildDispatchSub(cls) {
     if (s.params?.[0]?.name) env.set(s.params[0].name, paramType);
     const savedScope = G.ctx.ssaScope;
     const savedCounts = G.ctx.ssaCounts;
-    const body = genRustLocals(s.body, env, { fnDefs: new Map(), skipSet: new Set(), capturePoints: new Map() }, new Set(), '                ', new Map());
+    // A callback replies nothing: its last line, a value read as its reply elsewhere, runs as a
+    // statement (an \`if\` or an \`over\` there is a statement).
+    const stmts = (s.body || []).map(st => (st.type === 'ImplicitReturn' && st.expr ? { type: 'ExprStatement', expr: st.expr, ...(st.loc && { loc: st.loc }) } : st));
+    const body = genRustLocals(stmts, env, { fnDefs: new Map(), skipSet: new Set(), capturePoints: new Map() }, new Set(), '                ', new Map());
     G.ctx.ssaScope = savedScope;
     G.ctx.ssaCounts = savedCounts;
     return `            ${s.slot} => {\n                let ${paramName} = ${bindV};\n${body}\n            }`;
@@ -1257,8 +1260,8 @@ function genRustChildInit(actor) {
     } else if (isOwnCallStatement(s)) {
       // A call to the class's own function, run while constructing.
       lines.push(`        let _ = ${genRustFnCallExpr(s.expr, initTypeEnv)};`);
-    } else if (s.type === 'SetStatement' || (s.type === 'ExprStatement' && (s.expr?.type === 'DotCallExpr' || s.expr?.type === 'OuterSet' || s.expr?.type === 'RemoteNew' || s.expr?.type === 'IfExpr'))) {
-        // A write or a call in the constructor block, generated as in a function body.
+    } else if (s.type === 'SetStatement' || (s.type === 'ExprStatement' && (s.expr?.type === 'DotCallExpr' || s.expr?.type === 'OuterSet' || s.expr?.type === 'RemoteNew' || s.expr?.type === 'IfExpr' || s.expr?.type === 'SubscribeCall'))) {
+        // A write, a call or a subscribe in the constructor block, generated as in a function body.
         lines.push(`        {\n${genRustLocals([s], initTypeEnv, { fnDefs: new Map(), skipSet: new Set(), capturePoints: new Map() }, new Set(), '            ', new Map())}\n        }`);
       } else if (s.type === 'StateAssign') {
       if (s.value?.type === 'FunctionCallExpr' && G.ctx.actorInfo.has(s.value.callee?.name)

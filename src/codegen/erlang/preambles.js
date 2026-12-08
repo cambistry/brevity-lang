@@ -947,6 +947,8 @@ bv_from_(Scope) -> case get(bv_scope_at_) of undefined -> Scope; A_ -> <<A_/bina
 %% Message ids. Each actor numbers its own: a reply is matched by its \`to\` and its
 %% id (notes/from-names-the-sending-scope-2026-11-29.md).
 bv_seq_ref_() -> case get(bv_seq_ref_) of undefined -> R_ = atomics:new(1, []), put(bv_seq_ref_, R_), R_; R_ -> R_ end.
+%% Every id an actor waits on or subscribes under is drawn here, one sequence, so a call's, a
+%% dependency's and a subscription's never coincide (each keys {pending_subscribe, Id}).
 bv_next_seq_() -> atomics:add_get(bv_seq_ref_(), 1, 1).
 %% The actors a class is declared in, innermost first, each {Class, Pid}. The file
 %% actor is the last, and its class is <<>>.
@@ -1063,7 +1065,7 @@ bv_is_reply_(M) -> maps:is_key(<<"re">>, M) orelse maps:is_key(<<"ex">>, M).
 bv_reply_kind_(M) -> case maps:is_key(<<"re">>, M) of true -> {re, M}; false -> {ex, M} end.
 %% A call into a class that nothing waits on, such as a subscription callback.
 bv_launch_(Pid, Op, Payload) ->
-    Id_ = integer_to_binary(erlang:unique_integer([positive])),
+    Id_ = integer_to_binary(bv_next_seq_()),
     Pid ! {bv_dispatch, self(), Op, Payload, Id_},
     put(bv_launched_, [Id_ | bv_launched_()]),
     ok.
@@ -1855,7 +1857,7 @@ bv_from_wire(Tag, Payload, Fields) when is_binary(Tag), is_list(Payload) ->
     end;
 bv_from_wire(_Tag, Payload, _Fields) -> Payload.
 bv_inst_call_(Pid, Op, Payload) when is_pid(Pid) ->
-    Id_ = integer_to_binary(erlang:unique_integer([positive])),
+    Id_ = integer_to_binary(bv_next_seq_()),
     Pid ! {bv_dispatch, self(), Op, Payload, Id_, bv_call_scope_()},
     R_ = bv_await_(Id_),
     bv_drain_notify_(),
@@ -1865,7 +1867,7 @@ bv_inst_call_(_, _, _) -> null.
 %% and ended as bv_sub_read_'s are: each later value it publishes evaluates the
 %% subscription again. Any other call is a call.
 bv_child_call_(Pid, Op, Payload) ->
-    Id_ = integer_to_binary(erlang:unique_integer([positive])),
+    Id_ = integer_to_binary(bv_next_seq_()),
     case bv_child_sub_(Pid, Op, Payload, Id_) of
         {kept, V_} -> V_;
         plain ->

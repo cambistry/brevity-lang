@@ -123,7 +123,10 @@ function genSubscribeCallStmt(ctx, expr, _typeEnv, _sCtx, I, outLines) {
   if (savedStateNames && paramNames.size) ctx.stateVarNames = new Set([...savedStateNames].filter(n => !paramNames.has(n)));
   const funI = I + '        ';
   let bodyLines;
-  try { bodyLines = genLocals(ctx, expr.body, bodyTypeEnv, bodySCtx, funI); } finally {
+  // A handler replies nothing: its last line, a value read as its reply elsewhere, runs as a
+  // statement (an \`if\` or an \`over\` there is a statement).
+  const handlerBody = (expr.body || []).map(st => (st.type === 'ImplicitReturn' && st.expr ? { type: 'ExprStatement', expr: st.expr, ...(st.loc && { loc: st.loc }) } : st));
+  try { bodyLines = genLocals(ctx, handlerBody, bodyTypeEnv, bodySCtx, funI); } finally {
     ctx.currentTypeEnv = savedTypeEnv;
     ctx.stateVarNames = savedStateNames;
   }

@@ -2235,7 +2235,12 @@ ${(allActors || []).filter(a => a.name && G.ctx.actorInfo?.has(a.name)).map(a =>
         if from == "__parent" {
             if let Some(slot_val) = self.sub_slots.get(id).cloned() { self.dispatch_sub(slot_val.as_i64().unwrap_or(-1), &re); }
             return;
-        }
+        }${G.ctx.readsOuter ? `
+        // To an instance's subscription to itself: its callback, its state in.
+        if let Some(at) = from.strip_prefix("__inst:") {
+            self.bv_inst_sub_at(at, &re);
+            return;
+        }` : ''}
         let (re, ty) = bv_wrap_reply(re, ty);
         let mut resp = Map::new();
         resp.insert("id".to_string(), json!(id));

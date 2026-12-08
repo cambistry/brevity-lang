@@ -650,3 +650,4 @@ writes-are-one-way-and-waits-to-waits
 a-new-ticket-should-insert-above-the-currently-selected
 consolidate-test-fixtures-to-one-or-two-per-file
 a-lone-type-pattern-param-takes-no-parens
+rust-a-class-s-subscription-to-its-own-function
