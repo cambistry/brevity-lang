@@ -267,14 +267,18 @@ function checkBodyOrder(actor) {
       .filter(s => (s?.type === 'Assign' || s?.type === 'TypedAssign') && s.value?.type === 'Function')
       .map(s => ({ name: s.name, params: s.value.params, body: s.value.body ?? [s.value.expr] }));
     const reader = makeReader({ functions }, noClasses);
+    // A name bound above a line, as anything, is what the line reads: a cell of that name
+    // declared further down is another binding (\`i = …\`, then \`i *Integer = 0\`).
+    const bound = new Set();
     body.forEach((s, i) => {
       const r = reader.readsOf(s);
       for (const [verb, uses] of [['read', r.own], ['written', r.writes]]) for (const [name, via] of uses) {
         const at = declaredAt.get(name);
-        if (at === undefined || at < i) continue;
+        if (at === undefined || at < i || bound.has(name)) continue;
         const through = via ? `, through '${via}'` : '';
         throw new Error(`'${name}' is ${verb} before its declaration (by ${statementLabel(s)}${through}) — declare '${name}' above it`);
       }
+      for (const n of declaredNames(s)) bound.add(n);
     });
   };
   const walk = (node) => {
