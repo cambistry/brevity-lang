@@ -250,6 +250,23 @@ function handleTypedAssign_IfExpr(s, typeEnv, I, lines) {
   lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${ifVal};`);
 }
 
+// A function called inline as a value: its one value, a lambda's expression or its body's reply
+// (its last expression, or a `return` of one value). A statement before it, or a reply of no
+// value or several, has no generation here: an error, never dropped.
+function inlinedValue(func) {
+  if (func.expr) return func.expr;
+  const body = func.body || [];
+  const replies = (st) => st.type === 'ImplicitReturn' || st.type === 'Return' || st.type === 'Reply';
+  const other = body.find(st => !replies(st));
+  if (other) throw new Error(`rust: a '${other.type}' in a function called inline has no generation`);
+  const reply = body.find(replies);
+  if (reply?.type === 'ImplicitReturn') return reply.expr;
+  const f = reply?.fields?.length === 1 ? reply.fields[0] : null;
+  const e = f && (f.expr || (f.name ? { type: 'Identifier', name: f.name } : null));
+  if (!e) throw new Error(`rust: a function called inline replies ${reply?.fields?.length > 1 ? 'several values' : 'nothing'}, which has no generation`);
+  return e;
+}
+
 // Branch 9: Actor fn call (with function-typed args inlining)
 function handleTypedAssign_ActorFnCall(s, typeEnv, fnDefs, I, lines, fns) {
   // Check if any args are function-typed (Function, FnRef) — need fn inlining
@@ -257,8 +274,11 @@ function handleTypedAssign_ActorFnCall(s, typeEnv, fnDefs, I, lines, fns) {
     a.type === 'Function' || a.type === 'FnRef');
   // Inlining substitutes a lambda's one expression for its call. A lambda with
   // statements takes the general path, where it runs as a function of its own.
-  const oneExpression = (a) => a.type !== 'Function' || a.expr
-    || (a.body || []).every(st => st.type === 'ImplicitReturn') && (a.body || []).length <= 1;
+  const oneExpressionFn = (f) => !!f.expr
+    || (f.body || []).every(st => st.type === 'ImplicitReturn') && (f.body || []).length <= 1;
+  // A `&name` of a local function alike, by the function it names.
+  const oneExpression = (a) => (a.type === 'Function' ? oneExpressionFn(a)
+    : a.type === 'FnRef' && fnDefs.get(a.name) ? oneExpressionFn(fnDefs.get(a.name).node) : true);
   // And only a body of binds and its reply: any other statement takes the general path too.
   const inlinable = (f) => (f.body || []).every(st => ['TypedAssign', 'Assign', 'Reply', 'ImplicitReturn', 'Return'].includes(st.type));
   const fnDef = hasFunctionArgs && s.value.args.every(oneExpression) && fns ? fns.find(f => f.name === s.value.callee.name && inlinable(f)) : null;
@@ -266,7 +286,6 @@ function handleTypedAssign_ActorFnCall(s, typeEnv, fnDefs, I, lines, fns) {
     // Inline the fn body, resolving function params
     const fnParams = fnDef.params || [];
     const fnBody = fnDef.body || [];
-    const fnReply = fnBody.find(bs => bs.type === 'Reply');
     const callArgs = s.value.args.filter(a => a.type !== 'NamedArgsBag');
     const namedBagP = s.value.args.find(a => a.type === 'NamedArgsBag');
     const blockLines = [];
@@ -321,12 +340,7 @@ function handleTypedAssign_ActorFnCall(s, typeEnv, fnDefs, I, lines, fns) {
             if (fpt) bindings.push(`let ${rustIdent(fp.name)}: ${rustType(fpt)} = ${fargExpr};`);
             else bindings.push(`let ${rustIdent(fp.name)} = ${fargExpr};`);
           }
-          let fret = func.expr;
-          if (!fret && func.body) {
-            const ir = func.body.find(st => st.type === 'ImplicitReturn');
-            if (ir) fret = ir.expr;
-          }
-          const retCode = fret ? genExprResolvingFunctions(fret) : 'Value::Null';
+          const retCode = genExprResolvingFunctions(inlinedValue(func));
           if (bindings.length > 0) return `{ ${bindings.join(' ')} ${retCode} }`;
           return retCode;
         }
@@ -339,7 +353,7 @@ function handleTypedAssign_ActorFnCall(s, typeEnv, fnDefs, I, lines, fns) {
       return genRustExpr(expr, fnTypeEnv);
     }
     for (const bs of fnBody) {
-      if (bs.type === 'Reply') continue;
+      if (bs.type === 'Reply' || bs.type === 'Return' || bs.type === 'ImplicitReturn') continue;
       if ((bs.type === 'TypedAssign' || bs.type === 'Assign') && bs.value.type === 'FunctionCallExpr') {
         const innerCallee = bs.value.callee?.name;
         const cp = innerCallee ? fnFunctionParams.get(innerCallee) : null;
@@ -360,12 +374,7 @@ function handleTypedAssign_ActorFnCall(s, typeEnv, fnDefs, I, lines, fns) {
                 innerLines.push(`${I}        let ${rustIdent(ip.name)} = ${iexpr};`);
               }
             }
-            let innerRetExprB = innerFunc.expr;
-            if (!innerRetExprB && innerFunc.body) {
-              const implRetB = innerFunc.body.find(st => st.type === 'ImplicitReturn');
-              if (implRetB) innerRetExprB = implRetB.expr;
-            }
-            const innerExpr = innerRetExprB ? genRustExpr(innerRetExprB, fnTypeEnv) : 'Value::Null';
+            const innerExpr = genRustExpr(inlinedValue(innerFunc), fnTypeEnv);
             const rtype = bs.type === 'TypedAssign' ? bs.typeNameEnc : inferLiteralType(bs.value);
             if (innerLines.length > 0) {
               const innerBlock = `{\n${innerLines.join('\n')}\n${I}        ${innerExpr}\n${I}    }`;
@@ -387,21 +396,12 @@ function handleTypedAssign_ActorFnCall(s, typeEnv, fnDefs, I, lines, fns) {
         blockLines.push(`${I}    let ${rustIdent(bs.name)}: ${rustType(bs.typeNameEnc)} = ${rustInlineTypedValue(bs, fnTypeEnv, `${I}    `, blockLines)};`);
       } else if (bs.type === 'Assign') {
         blockLines.push(`${I}    let ${rustIdent(bs.name)} = ${genRustExpr(bs.value, fnTypeEnv)};`);
-      } else if (bs.type !== 'ImplicitReturn' && bs.type !== 'Return') {
+      } else {
         throw new Error(`rust: a '${bs.type}' in a function called inline has no generation`);
       }
     }
-    // Extract return value from fn reply, using function-aware resolver
-    if (fnReply) {
-      const retFields = fnReply.fields.filter(f => f.positional);
-      if (retFields.length === 1) {
-        const rf = retFields[0];
-        const rfExpr = rf.expr || (rf.name ? { type: 'Identifier', name: rf.name } : null);
-        if (rfExpr) {
-          blockLines.push(`${I}    ${genExprResolvingFunctions(rfExpr)}`);
-        }
-      }
-    }
+    // Its value, its reply's, with function-aware resolution.
+    blockLines.push(`${I}    ${genExprResolvingFunctions(inlinedValue({ body: fnBody.filter(bs => bs.type === 'Reply' || bs.type === 'Return' || bs.type === 'ImplicitReturn') }))}`);
     const block = `{\n${blockLines.join('\n')}\n${I}}`;
     lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${block};`);
   } else {
@@ -1662,7 +1662,7 @@ function genRustAssignFnCall(s, typeEnv, sCtx, I, lines, fnDefs, body, mutableVa
           // Inline fn body at call site, tracking returned function
           const fnParams = fnDef.params || [];
           const fnBody = fnDef.body || [];
-          const fnReply = fnBody.find(bs => bs.type === 'Reply');
+          const fnReply = fnBody.find(bs => bs.type === 'Reply' || bs.type === 'Return');
           const callArgs = s.value.args.filter(a => a.type !== 'NamedArgsBag');
 
           // Bind fn params at current scope
@@ -1678,7 +1678,7 @@ function genRustAssignFnCall(s, typeEnv, sCtx, I, lines, fnDefs, body, mutableVa
           // Process fn body: emit non-function statements, track function literals
           const fnLocalFunctions = new Map();
           for (const bs of fnBody) {
-            if (bs.type === 'Reply') continue;
+            if (bs.type === 'Reply' || bs.type === 'Return') continue;
             if ((bs.type === 'Assign' || bs.type === 'TypedAssign') && bs.value.type === 'Function') {
               fnLocalFunctions.set(bs.name, { node: bs.value, defIdx: i });
             } else if (bs.type === 'TypedAssign') {
@@ -1687,20 +1687,16 @@ function genRustAssignFnCall(s, typeEnv, sCtx, I, lines, fnDefs, body, mutableVa
               lines.push(`${I}let ${rustIdent(bs.name)}: ${rustType(bs.typeNameEnc)} = ${val};`);
             } else if (bs.type === 'Assign') {
               lines.push(`${I}let ${rustIdent(bs.name)} = ${genRustExpr(bs.value, typeEnv)};`);
+            } else {
+              throw new Error(`rust: a '${bs.type}' in '${fnDef.name}', whose function is returned inline, has no generation`);
             }
           }
 
-          // Find the returned function from Reply and register it under the call-site name
-          if (fnReply) {
-            const retField = fnReply.fields.find(f =>
-              f.typeEnc === "Function" || isFn(f.typeEnc));
-            if (retField) {
-              const retFunction = fnLocalFunctions.get(retField.name);
-              if (retFunction) {
-                fnDefs.set(s.name, { node: retFunction.node, defIdx: i });
-              }
-            }
-          }
+          // The returned function, from the reply, registered under the call-site name.
+          const retField = fnReply?.fields.find(f => f.typeEnc === "Function" || isFn(f.typeEnc));
+          const retFunction = retField ? fnLocalFunctions.get(retField.name) : null;
+          if (!retFunction) throw new Error(`rust: '${fnDef.name}' returns a function that isn't one of its own named functions, which has no generation inline`);
+          fnDefs.set(s.name, { node: retFunction.node, defIdx: i });
         } else {
           // Normal function call through Tuple
           const knownType = typeEnv.get(s.name);

@@ -1630,7 +1630,7 @@ ${subRegLines.join('\n')}
       stmtLines.push(wrapped);
       return `${coll}.as_array().map(|_arr| Value::Array(_arr.iter().enumerate().map(|(_ix, _el)| { ${stmtLines.join(' ')} }).collect())).unwrap_or(Value::Null)`;
     }
-    return 'Value::Null';
+    throw new Error("rust: a map's function has no value to map to");
   }
   if (expr.type === 'ReduceExpr') {
     const coll = genRustExpr(expr.collection, typeEnv, eCtx);
@@ -2431,9 +2431,15 @@ function genRecursiveFnDef(name, funcNode, typeEnv) {
   if (!G.ctx.recursiveFnNames) G.ctx.recursiveFnNames = new Set();
   G.ctx.recursiveFnNames.add(name);
   const params = funcNode.params || [];
-  const bodyStmts = funcNode.body ? funcNode.body.filter(st => st.type !== 'ImplicitReturn' && st.type !== 'Return') : [];
-  // Its value: the body's last expression, or the lambda's one expression.
-  const implRet = funcNode.body?.find(st => st.type === 'ImplicitReturn') ?? (funcNode.expr ? { expr: funcNode.expr } : null);
+  const replies = (st) => st.type === 'ImplicitReturn' || st.type === 'Return' || st.type === 'Reply';
+  const bodyStmts = funcNode.body ? funcNode.body.filter(st => !replies(st)) : [];
+  // Its value: the body's reply (its last expression, or a `return` of one value), or the lambda's
+  // one expression.
+  const replied = funcNode.body?.find(replies);
+  if (replied && replied.type !== 'ImplicitReturn' && !(replied.fields?.length === 1 && replied.fields[0].positional)) {
+    throw new Error(`rust: recursive function '${name}' replies ${replied.fields?.length ? 'several values' : 'nothing'}, which has no generation`);
+  }
+  const implRet = replied ? { expr: replied.expr ?? replied.fields[0].expr } : (funcNode.expr ? { expr: funcNode.expr } : null);
 
   // Its return type: declared in its header, or from its last body statement
   let returnType = funcNode.declaredReturnEnc;
@@ -2468,6 +2474,8 @@ function genRecursiveFnDef(name, funcNode, typeEnv) {
       } else {
         lines.push(`    let ${rustIdent(bs.name)} = ${genRustExpr(bs.value, fnTypeEnv)};`);
       }
+    } else {
+      throw new Error(`rust: a '${bs.type}' in recursive function '${name}' has no generation`);
     }
   }
 
