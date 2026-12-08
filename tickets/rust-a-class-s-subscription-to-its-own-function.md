@@ -1,6 +1,6 @@
 ---
 created: 2026-12-07
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-a-class-s-subscription-to-its-own-function
+commit: https://github.com/cambistry/brevity-lang/commit/3ccc0124b7997bd6944ef21d1caab04246b374b7
 ---
 # Rust: a class's subscription to its own function
 
