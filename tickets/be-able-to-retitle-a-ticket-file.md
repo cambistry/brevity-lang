@@ -11,7 +11,7 @@ Might need a forwarding mechanism.
 is a quick manual retitle; an automatic process may come later.
 
 Defaults taken:
-- `node kanban/retitle.mjs <slug> "<New title>"`: rewrites the `# Title`, renames
+- `node kanban/claim.mjs retitle <slug> "<New title>"`: rewrites the `# Title`, renames
   `tickets/<slug>.md` to the new title's slug (the board's `slugify`), and rewrites the slug in its
   list line, `blocked`, `claims/` and other tickets' text. One `kanban` commit
   (`retitle: <old> -> <new>`), pulled first and pushed.
