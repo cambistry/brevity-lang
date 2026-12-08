@@ -1,6 +1,6 @@
 ---
 created: 2026-12-07
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-bound-tuple-passed-to-a-shape-param-skips-the-check
+commit: https://github.com/cambistry/brevity-lang/commit/f21c149f847ccf692768fd5f4a9c9c2e10c2e634
 ---
 # A bound tuple passed to a shape param skips the shape check
 
@@ -35,3 +35,5 @@ Wanted: a bind of a tuple literal records its shape in the type environment, as
 so every check sees the shape and none sees `'Tuple'`. A rebind takes the type the name has.
 Keep the three tests; add one for the rebind and one for a typed bind from `o`. Drop the
 pre-scan. Moved to Queued.
+
+Answered by f21c149f (a-bound-tuple-passed-to-a-shape-param-skips-the-check).
