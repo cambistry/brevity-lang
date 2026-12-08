@@ -1,6 +1,6 @@
 ---
 created: 2026-12-08
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/tests-for-packed-reply-marks
+commit: https://github.com/cambistry/brevity-lang/commit/a608d0d92fbff14150294fe0ea42dda3b875b648
 ---
 # Tests for the packed-reply marks
 
