@@ -30,7 +30,7 @@ import { resolveSuperclassChain, withInheritedState } from '../../subclass.js';
 import {
   genRustExpr, genRustDestructure, genRustDefaulted,
   genRustCondition, isRustGuardIf, inRustBranchScope, genRustBranchBind, precomputeGuardedFnCall,
-  rustCellNotifyLines, genRustFnCallExpr,
+  rustCellNotifyLines, genRustFnCallExpr, instancePackedReplies,
 } from './expressions.js';
 import {
   genRustLocals, genRustReBody, genRustTyBody, genRustBlockBind, blockBindRun, genRustWhileStatementLine, genRustWhileStatement,
@@ -393,9 +393,9 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
       const needsTmp = implicitReturn.expr.type === 'FunctionCallExpr' || implicitReturn.expr.type === 'DotCallExpr';
       if (needsTmp) {
         // A call on an instance replies its reply's list: of one value of a known type, that value.
-        const ofInstance = implicitReturn.expr.type === 'DotCallExpr' && retType !== undefined && /_dispatch_at\(/.test(raw);
+        const ofInstance = retType !== undefined && instancePackedReplies.has(implicitReturn.expr);
         // Of a type not known, its reply is ours as it is.
-        const passed = implicitReturn.expr.type === 'DotCallExpr' && retType === undefined && /_dispatch_at\(/.test(raw);
+        const passed = retType === undefined && instancePackedReplies.has(implicitReturn.expr);
         lines.push(`                let _impl_ret = ${ofInstance ? `BvObject::pack(&${raw}).one_as("_impl_ret")` : raw};`);
         // An instance's one value is a Value already.
         const tmpVal = retType !== undefined && !ofInstance ? toJsonValue('_impl_ret', retType) : 'bv_val(_impl_ret)';
@@ -973,9 +973,9 @@ function genRustChildPublicFnCode(fn, eCtx, classTypes = new Map(), isPublic = f
     const needsTmp = implicitReturn.expr.type === 'FunctionCallExpr' || implicitReturn.expr.type === 'DotCallExpr';
     if (needsTmp) {
       // A call on an instance replies its reply's list: of one value of a known type, that value.
-      const ofInstance = implicitReturn.expr.type === 'DotCallExpr' && retType !== undefined && /_dispatch_at\(/.test(raw);
+      const ofInstance = retType !== undefined && instancePackedReplies.has(implicitReturn.expr);
       // Of a type not known, its reply is ours as it is.
-      const passed = implicitReturn.expr.type === 'DotCallExpr' && retType === undefined && /_dispatch_at\(/.test(raw);
+      const passed = retType === undefined && instancePackedReplies.has(implicitReturn.expr);
       lines.push(`                let _impl_ret = ${ofInstance ? `BvObject::pack(&${raw}).one_as("_impl_ret")` : raw};`);
       // An instance's one value is a Value already.
       const tmpVal = retType !== undefined && !ofInstance ? toJsonValue('_impl_ret', retType) : 'bv_val(_impl_ret)';

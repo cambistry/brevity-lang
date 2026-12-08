@@ -1075,6 +1075,7 @@ ${subRegLines.join('\n')}
           payloadX = `{ let mut _arr: Vec<Value> = vec![${posVals.join(', ')}]; let mut _nm = Map::new(); ${namedInserts} _arr.push(Value::Object(_nm)); Value::Array(_arr) }`;
         }
         if (enclosing) {
+          instancePackedReplies.add(expr);
           return `self.child_${enclosing}_dispatch_at(${idExpr}, ${method}, &${payloadX}, "", "__parent")`;
         }
         return `{ let (re, ty, _) = self.handle_op_at(${idExpr}, ${method}, &json!({}), &${payloadX}, "__parent", ""); let re = re.unwrap_or(Value::Null); ty.map_or_else(|| re.clone(), |t| bv_unwire_reply(&re, &t)) }`;
@@ -2530,10 +2531,15 @@ function heldInstance(object, name) {
   return { t, cell };
 }
 
+// The dot calls whose code replies an instance's packed reply (its reply's list), as generated:
+// a function whose value is one unwraps it to its one value (src/codegen/rust/handlers.js).
+export const instancePackedReplies = new WeakSet();
+
 function classCall(lc, ref, method, payload, expr) {
   if (expr.method.endsWith('.') || expr.launched) {
     return `{ let _inst = ${ref}.clone(); let _p = ${payload}; self.bv_deferred.push_back(Box::new(move |s: &mut Actor| { let _ = s.${instDispatchAt(lc, '_inst')}${method}, &_p, "", "__parent"); })); Value::Null }`;
   }
+  if (expr.type === 'DotCallExpr') instancePackedReplies.add(expr);
   return `{ let _inst = ${ref}.clone(); let _p = ${payload}; self.bv_run_deferred(); self.${instDispatchAt(lc, '_inst')}${method}, &_p, "", "__parent") }`;
 }
 

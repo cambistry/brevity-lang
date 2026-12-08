@@ -23,7 +23,7 @@ import { outerNamesFor, readableNames, unsubscribableNames } from '../../outer_r
 import { withCellReady } from '../../init_order.js';
 import { isLiteralDefault, orderParamsForDefaults } from '../../param_defaults.js';
 import { RUNTIME_CALLBACKS, RUNTIME_IMPORT, erlVarName, erlString, erlJson, erlStateKey, erlOp, erlExKey } from './preambles.js';
-import { erlCellNotifyLines, erlNewOpEntries, erlCondValue, erlOneOf, erlOneCall, erlReplySlots } from './expressions.js';
+import { erlCellNotifyLines, erlNewOpEntries, erlCondValue, erlOneOf, erlOneCall, erlReplySlots, packedReplies } from './expressions.js';
 import { bindLocalType } from '../../type_infer.js';
 import {
   buildTypeEnv,
@@ -431,9 +431,10 @@ function genFn(ctx, fn) {
 function erlTailReply(ctx, expr, typeEnv, val) {
   const t = inferType(expr, typeEnv);
   const v = `Tail_${ctx.sendCounter++}`;
-  // A call on an actor replies its packed reply: of one value of a known type, that value.
-  // Of a type not known, its one value all the same: the packed reply is no value.
-  if (expr?.type === 'DotCallExpr' && (typeof t === 'string' || /bv_object_pack\(bv_(child|inst)_call_\(/.test(val))) val = `bv_object_one(${val})`;
+  // A call on an actor replies its packed reply: of one value of a known type, that value. On
+  // an instance of ours, its one value whatever its type: the packed reply is no value.
+  const packedKind = expr ? packedReplies.get(expr) : undefined;
+  if (packedKind === 'instance' || (packedKind === 'call' && typeof t === 'string')) val = `bv_object_one(${val})`;
   // A type's value goes in its wire form, tagged from the value as it was.
   const wire = (t === undefined || t === null ? null : erlTypeWireWrap(ctx, v, t)) || v;
   return `begin ${v} = ${val}, {ok, [${wire}], [${erlSlotTag(ctx, t === undefined || t === null ? 'Anything' : t, v)}]} end`;

@@ -198,7 +198,7 @@ function genRefFieldSend(ctx, expr, typeEnv, sCtx, ref, awaitReply) {
                 ${v.msg} = #{<<"id">> => ${v.id}, <<"op">> => ${opExpr}, <<"to">> => bv_to_addr_(${v.addr})${erlFrom(ctx)}${tyExpr ? `, <<"ty">> => ${tyExpr}` : ''}},
                 bv_put_request_(bv_wire_out_(${v.msg})),
                 ${tail}`;
-  return `begin
+  const code = `begin
         ${v.addr} = ${addr},
         case ${v.addr} of
             <<"#<:", _/binary>> ->
@@ -207,6 +207,7 @@ function genRefFieldSend(ctx, expr, typeEnv, sCtx, ref, awaitReply) {
                 ${postBranch}
         end
     end`;
+  return awaitReply ? packed(expr, 'call', code) : code;
 }
 
 // Tell a published cell's subscribers its new value, in the getter's shape.
@@ -290,15 +291,22 @@ const erlListOf = (e, code) => (e?.type === 'FunctionCallExpr' && !/^bv_object_o
 // field's), as a short or long reply fails.
 export const erlOneOf = (ctx, code) => (ctx.bindName != null ? `bv_object_one(${code}, ${erlString(ctx.bindName)})` : `bv_object_one(${code})`);
 
+// The dot calls whose code replies a packed reply, as generated: \`instance\`, a call on an
+// instance of a class of ours (its reply's list, whatever its type); \`call\`, another actor's
+// reply awaited. A function whose value is one takes its one value (erlTailReply).
+export const packedReplies = new WeakMap();
+const packed = (expr, kind, code) => { packedReplies.set(expr, kind); return code; };
+
 // A List function's call of its function on its values: the reply's one value, read from its
 // values as they come when the function's reply is known to be one positional value.
 function erlEachCall(ctx, fnExpr, to, args) {
   const send = ctx.selfSendPrefix ? `${ctx.selfSendPrefix}_self_send` : 'self_send';
   let shape = fnExpr.type === 'FnRef' && ctx.actorFnNames.has(fnExpr.name) ? fnExpr.replyShape : null;
   if (fnExpr.type === 'Function') {
-    // Ending in a call to a writer, its value is that writer's reply, which may hold nothing.
+    // Ending in a call of a function that can reply self (a writer: src/call_types.js), its value
+    // is that reply, which may hold nothing.
     const tail = bodied(fnExpr).body?.findLast?.(st => st.type === 'ImplicitReturn' || st.type === 'ExprStatement')?.expr;
-    if (tail?.type === 'FunctionCallExpr' && tail.callee?.type === 'Identifier' && tail.callee.name.endsWith('!')) return `structure_splat(${send}(${to}, [${args}]))`;
+    if (tail?.type === 'FunctionCallExpr' && tail.replyOrSelf) return `structure_splat(${send}(${to}, [${args}]))`;
     const { alternatives, orSelf, opaque } = returnShapes(withTailReply(bodied(fnExpr)));
     if (alternatives.length === 1 && !orSelf && !opaque && alternatives[0].length === 1 && alternatives[0][0].name == null) shape = { pos: 1, named: [] };
   }
@@ -973,10 +981,10 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
       // Empty is `[]`, named only `#{k => v}`, mixed `[p…, #{k => v}]`.
       const payload = named.length === 0 ? `[${vals.join(', ')}]`
         : vals.length === 0 ? `#{${fields}}` : `[${vals.join(', ')}, #{${fields}}]`;
-      return `begin
+      return packed(expr, 'call', `begin
         {ok, _Wr_re, _} = child_dispatch(${childRef}, ${method}, #{}, ${payload}, <<"0">>, <<"__parent">>),
         bv_object_pack(_Wr_re)
-    end`;
+    end`);
     }
     // A call waits for its reply, as on every target, unless it's silent (`note.`) or
     // launched (`…...`).
@@ -987,12 +995,13 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
       const named = expr.args.filter(a => !a.positional);
       const positional = expr.args.filter(a => a.positional);
       const v = erlSendVars(ctx);
-      return `begin
+      const call = `begin
         ${v.seq} = bv_next_seq_(),
         ${v.msg} = #{<<"id">> => integer_to_binary(${v.seq}), ${erlOpEntries(positional, named, method, erlArgHelpers(ctx, typeEnv, sCtx))}, <<"to">> => ${to}${erlFrom(ctx)}},
         bv_put_request_(bv_wire_out_(${v.msg})),
         ${awaitUnlessSilent(v.seq)}
     end`;
+      return expr.method.endsWith('.') || expr.launched ? call : packed(expr, 'call', call);
     }
     // Any other receiver is a value holding an address: send to what it holds.
     const named = expr.args.filter(a => !a.positional);
@@ -1008,28 +1017,29 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
     const held = !ctx.localInstanceVars?.has(dotObjName) && !(expr.method.endsWith('.') || expr.launched);
     if (held) {
       ctx.usesHeldSend = true;
-      if (positional.length === 0 && named.length === 0) return `bv_held_send_(${to}, ${method}, null)`;
+      if (positional.length === 0 && named.length === 0) return packed(expr, 'call', `bv_held_send_(${to}, ${method}, null)`);
       const { opExpr, tyExpr } = erlArgSlots(positional, named, method, erlArgHelpers(ctx, typeEnv, sCtx));
-      return `bv_held_send_(${to}, ${opExpr}, ${tyExpr})`;
+      return packed(expr, 'call', `bv_held_send_(${to}, ${opExpr}, ${tyExpr})`);
     }
+    const awaited = (code) => (expr.method.endsWith('.') || expr.launched ? code : packed(expr, 'call', code));
     if (positional.length === 0 && named.length === 0) {
-      return `begin
+      return awaited(`begin
         ${v2.seq} = bv_next_seq_(),
         ${v2.msg} = #{<<"id">> => integer_to_binary(${v2.seq}), <<"op">> => ${method}, <<"to">> => ${to}${erlFrom(ctx)}},
         bv_put_request_(bv_wire_out_(${v2.msg})),
         ${awaitUnlessSilent(v2.seq)}
-    end`;
+    end`);
     }
     const argHelpers = erlArgHelpers(ctx, typeEnv, sCtx);
     const { opExpr, tyExpr } = erlArgSlots(positional, named, method, argHelpers);
-    return `begin
+    return awaited(`begin
         ${v2.seq} = bv_next_seq_(),
         ${v2.op} = ${opExpr},
         ${v2.ty} = ${tyExpr},
         ${v2.msg} = #{<<"id">> => integer_to_binary(${v2.seq}), <<"op">> => ${v2.op}, <<"to">> => ${to}${erlFrom(ctx)}, <<"ty">> => ${v2.ty}},
         bv_put_request_(bv_wire_out_(${v2.msg})),
         ${awaitUnlessSilent(v2.seq)}
-    end`;
+    end`);
   }
 
   if (expr.type === 'DotAccessExpr') {
@@ -1133,7 +1143,7 @@ function genErlStaticSend(ctx, expr, typeEnv, sCtx, awaited, argHelpers) {
   const method = erlString(op);
   if (expr.outerCall) {
     const call = erlOuterCall(ctx, expr, positional, named, method, to, argHelpers);
-    return awaited ? `bv_object_pack(${call})` : call;
+    return awaited ? packed(expr, 'call', `bv_object_pack(${call})`) : call;
   }
   const silent = expr.method.endsWith('.') || expr.launched;
   const v = erlSendVars(ctx);
@@ -1226,10 +1236,10 @@ function genDotCallAwait(ctx, expr, typeEnv, sCtx) {
       const vals = positional.map(a => a.expr ? genExpr(ctx, a.expr, typeEnv, sCtx) : erlVarName(a.name)).join(', ');
       payload = `[${vals}]`;
     }
-    return `begin
+    return packed(expr, 'call', `begin
         {ok, _Wr_re, _} = child_dispatch(${childRef}, ${method}, #{}, ${payload}, <<"0">>, <<"__parent">>),
         bv_object_pack(_Wr_re)
-    end`;
+    end`);
   }
   if (isRemote || isLocalInst) {
     // Local instances are local erlang variables that already hold the
@@ -1243,13 +1253,13 @@ function genDotCallAwait(ctx, expr, typeEnv, sCtx) {
     const named = expr.args.filter(a => !a.positional);
     const positional = expr.args.filter(a => a.positional);
     const v = erlSendVars(ctx);
-    return `begin
+    return packed(expr, 'call', `begin
         ${v.seq} = bv_next_seq_(),
         ${v.id} = integer_to_binary(${v.seq}),
         ${v.msg} = #{<<"id">> => ${v.id}, ${erlOpEntries(positional, named, method, erlArgHelpers(ctx, typeEnv, sCtx))}, <<"to">> => ${to}${erlFrom(ctx)}},
         bv_put_request_(bv_wire_out_(${v.msg})),
         bv_object_reply_(await_response_(${v.id}))
-    end`;
+    end`);
   }
   // Any other receiver is a value holding an address: send to what it holds.
   const named = expr.args.filter(a => !a.positional);
@@ -1259,17 +1269,17 @@ function genDotCallAwait(ctx, expr, typeEnv, sCtx) {
   const v2 = erlSendVars(ctx);
   if (positional.length === 0 && named.length === 0) {
     // No args — op is just the method string, no ty
-    return `begin
+    return packed(expr, 'call', `begin
         ${v2.seq} = bv_next_seq_(),
         ${v2.id} = integer_to_binary(${v2.seq}),
         ${v2.msg} = #{<<"id">> => ${v2.id}, <<"op">> => ${method}, <<"to">> => ${to}${erlFrom(ctx)}},
         bv_put_request_(bv_wire_out_(${v2.msg})),
         bv_object_reply_(await_response_(${v2.id}))
-    end`;
+    end`);
   }
   const argHelpers = erlArgHelpers(ctx, typeEnv, sCtx);
   const { opExpr, tyExpr } = erlArgSlots(positional, named, method, argHelpers);
-  return `begin
+  return packed(expr, 'call', `begin
         ${v2.seq} = bv_next_seq_(),
         ${v2.id} = integer_to_binary(${v2.seq}),
         ${v2.op} = ${opExpr},
@@ -1277,7 +1287,7 @@ function genDotCallAwait(ctx, expr, typeEnv, sCtx) {
         ${v2.msg} = #{<<"id">> => ${v2.id}, <<"op">> => ${v2.op}, <<"to">> => ${to}${erlFrom(ctx)}, <<"ty">> => ${v2.ty}},
         bv_put_request_(bv_wire_out_(${v2.msg})),
         bv_object_reply_(await_response_(${v2.id}))
-    end`;
+    end`);
 }
 
 function genChildDotCallAwait(ctx, expr, typeEnv, sCtx) {
@@ -1324,10 +1334,10 @@ function genChildDotCallAwait(ctx, expr, typeEnv, sCtx) {
     payload = '#{}';
   }
 
-  return `begin
+  return packed(expr, 'call', `begin
         ${initCall}{ok, ${reVar}, _} = ${prefix}_handle_op(${method}, #{}, ${payload}, <<"0">>, <<"__parent">>),
         bv_object_pack(${reVar})
-    end`;
+    end`);
 }
 
 // True when a ref cell's declared type union contains Self — meaning the
@@ -1400,7 +1410,7 @@ function genErlRefCellSelfDispatch(ctx, expr, typeEnv, sCtx) {
   // A silent or launched call isn't waited for: it's delivered, and runs once the
   // class takes it, not inside this turn.
   if (expr.method.endsWith('.') || expr.launched) return `begin bv_launch_(${pidExpr}, ${method}, ${payload}), null end`;
-  return `bv_object_pack(bv_child_call_(${pidExpr}, ${method}, ${payload}))`;
+  return packed(expr, 'instance', `bv_object_pack(bv_child_call_(${pidExpr}, ${method}, ${payload}))`);
 }
 
 // Dot-call dispatch on a self-spawned PID. Sends a {bv_dispatch,...} Erlang
@@ -1427,7 +1437,7 @@ function genErlSelfSpawnedDispatch(ctx, expr, typeEnv, sCtx) {
   // A silent or launched call isn't waited for: it's delivered, and runs once the
   // class takes it, not inside this turn.
   if (expr.method.endsWith('.') || expr.launched) return `begin bv_launch_(${pidExpr}, ${method}, ${payload}), null end`;
-  return `bv_object_pack(bv_child_call_(${pidExpr}, ${method}, ${payload}))`;
+  return packed(expr, 'instance', `bv_object_pack(bv_child_call_(${pidExpr}, ${method}, ${payload}))`);
 }
 
 function genObjectConstructor(ctx, expr, typeEnv, sCtx) {

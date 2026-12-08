@@ -1,4 +1,4 @@
-import { expectBehavior } from '../helpers.js';
+import { expectBehavior, createActor, expectActorBehavior } from '../helpers.js';
 
 // An instance's public cell, or its published constructor param, read by its name: its value,
 // however the instance is reached (a name, a lambda's param, a constructor's param).
@@ -45,6 +45,26 @@ describe('an instance\'s public cell, read through a reference', () => {
       { output: { id: '1', re: ['p'], ty: ['Text'], to: 'c' } },
       { input: { id: '2', op: 'viaParamShown', from: 'c' } },
       { output: { id: '2', re: ['<p>'], ty: ['Text'], to: 'c' } },
+    );
+  });
+});
+
+// A function whose value is a call of another kind, on a service: its reply's one value, once.
+describe('a function whose value is a call on a service', () => {
+  const script = `
+    use Svc = "./svc" as {
+      name () -> (Text)
+    }
+    @hi = { Svc.name() }
+  `;
+
+  it('replies the call\'s value', async () => {
+    const actor = await createActor(script);
+    await expectActorBehavior(actor,
+      { input: { id: 'a', op: 'hi', from: 'c' } },
+      { output: { id: '1', op: 'name', to: './svc', from: ':hi' } },
+      { input: { id: '1', re: ['svc'], ty: ['Text'], from: './svc' } },
+      { output: { id: 'a', re: ['svc'], ty: ['Text'], to: 'c' } },
     );
   });
 });
