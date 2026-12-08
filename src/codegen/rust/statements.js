@@ -314,12 +314,19 @@ function handleTypedAssign_ActorFnCall(s, typeEnv, fnDefs, I, lines, fns) {
       const pt = envTypeOf(pp) ?? inferLiteralType(arg) ?? (pp.defaultValue ? inferLiteralType(pp.defaultValue) : undefined);
       let argExpr = arg ? genRustExpr(arg, typeEnv) : (pp.defaultValue ? genRustDefaultExpr(pp, typeEnv) : 'Value::Null');
       if (pt === 'Text' && arg?.type === 'StringLiteral') argExpr += '.to_string()';
+      // An arg of another name copies its value: the name may be read again.
+      else if (arg?.type === 'Identifier' && /^[a-z_]\w*$/i.test(argExpr)) argExpr += '.clone()';
       if (pt) {
         blockLines.push(`${I}    let ${rustIdent(pp.name)}: ${rustType(pt)} = ${argExpr};`);
       } else {
         blockLines.push(`${I}    let ${rustIdent(pp.name)} = ${argExpr};`);
       }
     }
+    // In the body, a param or a name it binds is its own \`let\`, not a caller's name of it.
+    const callerSsaScope = G.ctx.ssaScope;
+    G.ctx.ssaScope = new Map(callerSsaScope ?? []);
+    for (const pp of fnParams) if (!fnFunctionParams.has(pp.name)) G.ctx.ssaScope.set(pp.name, rustIdent(pp.name));
+    for (const bs of fnBody) if ((bs.type === 'TypedAssign' || bs.type === 'Assign') && typeof bs.name === 'string') G.ctx.ssaScope.set(bs.name, rustIdent(bs.name));
     // Process fn body statements
     const fnTypeEnv = buildTypeEnv(fnParams, fnBody);
     // Helper to resolve function params in nested expressions
@@ -335,8 +342,10 @@ function handleTypedAssign_ActorFnCall(s, typeEnv, fnDefs, I, lines, fns) {
           let fIdx = 0;
           for (const fp of fparams) {
             const farg = fargs[fIdx++];
-            const fargExpr = farg ? genExprResolvingFunctions(farg) : (fp.defaultValue ? genRustDefaultExpr(fp, typeEnv) : 'Value::Null');
+            let fargExpr = farg ? genExprResolvingFunctions(farg) : (fp.defaultValue ? genRustDefaultExpr(fp, typeEnv) : 'Value::Null');
             const fpt = envTypeOf(fp) ?? inferLiteralType(farg) ?? (fp.defaultValue ? inferLiteralType(fp.defaultValue) : undefined);
+            if (fpt === 'Text' && farg?.type === 'StringLiteral') fargExpr += '.to_string()';
+            else if (farg?.type === 'Identifier' && /^[a-z_]\w*$/i.test(fargExpr)) fargExpr += '.clone()';
             if (fpt) bindings.push(`let ${rustIdent(fp.name)}: ${rustType(fpt)} = ${fargExpr};`);
             else bindings.push(`let ${rustIdent(fp.name)} = ${fargExpr};`);
           }
@@ -367,7 +376,9 @@ function handleTypedAssign_ActorFnCall(s, typeEnv, fnDefs, I, lines, fns) {
             for (const ip of innerParams) {
               const iarg = innerArgs[iiIdx++];
               const itype = envTypeOf(ip) ?? inferLiteralType(iarg) ?? (ip.defaultValue ? inferLiteralType(ip.defaultValue) : undefined);
-              const iexpr = iarg ? genRustExpr(iarg, fnTypeEnv) : (ip.defaultValue ? genRustDefaultExpr(ip, fnTypeEnv) : 'Value::Null');
+              let iexpr = iarg ? genRustExpr(iarg, fnTypeEnv) : (ip.defaultValue ? genRustDefaultExpr(ip, fnTypeEnv) : 'Value::Null');
+              if (itype === 'Text' && iarg?.type === 'StringLiteral') iexpr += '.to_string()';
+              else if (iarg?.type === 'Identifier' && /^[a-z_]\w*$/i.test(iexpr)) iexpr += '.clone()';
               if (itype) {
                 innerLines.push(`${I}        let ${rustIdent(ip.name)}: ${rustType(itype)} = ${iexpr};`);
               } else {
@@ -402,6 +413,7 @@ function handleTypedAssign_ActorFnCall(s, typeEnv, fnDefs, I, lines, fns) {
     }
     // Its value, its reply's, with function-aware resolution.
     blockLines.push(`${I}    ${genExprResolvingFunctions(inlinedValue({ body: fnBody.filter(bs => bs.type === 'Reply' || bs.type === 'Return' || bs.type === 'ImplicitReturn') }))}`);
+    G.ctx.ssaScope = callerSsaScope;
     const block = `{\n${blockLines.join('\n')}\n${I}}`;
     lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${block};`);
   } else {

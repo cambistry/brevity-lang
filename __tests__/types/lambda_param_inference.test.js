@@ -1,4 +1,4 @@
-import { compileSource } from '../helpers.js';
+import { compileSource, expectBehavior } from '../helpers.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Contextual lambda-parameter type inference — C1: local type callback field.
@@ -295,5 +295,59 @@ describe('lambda param inference — where it is passed', () => {
       }
       @go. = { sub #two(c: true), (v) -> { seen <- 1 } }
     `)).toThrow("Param 'v' of 'sub #two' in '@go.' needs a type");
+  });
+});
+
+// A param typed where it's passed is read as one written: its arithmetic, and its value replied.
+describe('lambda param inference — where it is passed, run', () => {
+  const script = String.raw`
+    body *Integer = 0
+    last *Integer = 0
+    #priv = { body + 1 }
+    @watch. = { sub #priv, (v) -> { last <- v * 2 } }
+    @bump. = (n: Integer) -> { body <- n }
+    @seen = { return last }
+
+    apply = (n Integer, f (Integer) -> (Integer)) -> {
+      y Integer = f(n)
+      return y
+    }
+    @applied = (n: Integer) -> {
+      r Integer = apply(n + 1, (x) -> x * 3)
+      return r
+    }
+
+    pick = (f (Integer) -> (Integer), g (Text) -> (Integer), k: Integer) -> {
+      a Integer = f(k)
+      b Integer = g("ab")
+      return a + b
+    }
+    @picked = {
+      r Integer = pick(k: 4, (x) -> x * 10, (s) -> if (s == "ab") 1 else 0)
+      return r
+    }
+  `;
+
+  it('a `sub` handler\'s param, by what its function replies', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'watch.', from: 'c' } },
+      { input: { id: '2', op: [[{ n: 5 }], 'bump.'], ty: [[{ n: 'Integer' }]], from: 'c' } },
+      { input: { id: '3', op: 'seen', from: 'c' } },
+      { output: { id: '3', re: [12], ty: ['Integer'], to: 'c' } },
+    );
+  });
+
+  it('a lambda\'s param, by the function type of the param it\'s passed to', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[{ n: 7 }], 'applied'], ty: [[{ n: 'Integer' }]], from: 'c' } },
+      { output: { id: '1', re: [24], ty: ['Integer'], to: 'c' } },
+    );
+  });
+
+  it('a named arg ahead of the lambdas: each takes the param of its place among the positionals', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'picked', from: 'c' } },
+      { output: { id: '1', re: [41], ty: ['Integer'], to: 'c' } },
+    );
   });
 });
