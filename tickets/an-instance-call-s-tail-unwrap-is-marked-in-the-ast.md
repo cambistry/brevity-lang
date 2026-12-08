@@ -29,3 +29,13 @@ Two more of the same kind, in that ticket's erlang:
 - `erlEachCall` (src/codegen/erlang/expressions.js) takes a lambda as ending in a writer, whose
   reply may hold nothing, when its tail callee's name ends in `!`. Decide it from the callee's
   reply, not its spelling.
+
+## Decision (2026-12-08)
+
+The mark is set where each target generates the call, not in `lowerBareMemberCalls`: lowering
+can't tell which calls a target packs (a held instance, a self-spawned one, a cell's, a child's
+or a remote's differ per target). rust marks the instance calls it emits (`instancePackedReplies`,
+src/codegen/rust/expressions.js); erlang marks each packed reply with its kind (`packedReplies`:
+`instance`, or `call` for another actor's awaited reply). Neither target reads its generated
+code. `erlEachCall` reads `replyOrSelf`, set on a call of a function that can reply self
+(src/call_types.js, beside `replyShape`).
