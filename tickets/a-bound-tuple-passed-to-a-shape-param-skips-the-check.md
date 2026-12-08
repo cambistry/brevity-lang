@@ -1,5 +1,6 @@
 ---
 created: 2026-12-07
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-bound-tuple-passed-to-a-shape-param-skips-the-check
 ---
 # A bound tuple passed to a shape param skips the shape check
 
