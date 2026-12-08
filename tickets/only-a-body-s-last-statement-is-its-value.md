@@ -1,5 +1,6 @@
 ---
 created: 2026-12-07
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/only-a-body-s-last-statement-is-its-value
 ---
 # Only a body's last statement is its value
 

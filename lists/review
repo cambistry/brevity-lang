@@ -2,3 +2,4 @@ the-call-typing-loop-is-bounded
 unused-value-tests-cover-a-write-in-parens
 tests-for-packed-reply-marks
 a-read-of-an-instance-s-public-cell-replies-untyped
+only-a-body-s-last-statement-is-its-value
