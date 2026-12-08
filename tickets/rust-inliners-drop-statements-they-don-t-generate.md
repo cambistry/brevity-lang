@@ -25,3 +25,14 @@ statement it can't. Still silent: `genRecursiveFnDef` (src/codegen/rust/expressi
 `Assign`/`TypedAssign`), the lambda inliner around expressions.js:1582, and
 `genExprResolvingFunctions`'s callers. Each should generate the statement or throw, never skip it
 (memory/compiler.md: no silent acceptance).
+
+## Blocked
+
+Readying waits on the user (2026-12-08): `review.mjs` brings `main` up to `origin/main`, and the
+main checkout's uncommitted edit to `notes/tuple-is-a-form-2026-12-07.md` overlaps what
+`origin/main` changed there (ec083d8a), so `main` can't catch up. Commit, merge or discard that
+edit.
+
+Done, on `t/rust-inliners-drop-statements-they-don-t-generate`: committed, full suite green
+(19566, opre 87). Next: `node kanban/review.mjs rust-inliners-drop-statements-they-don-t-generate
+--test "npm run test"`.
