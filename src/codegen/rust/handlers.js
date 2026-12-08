@@ -393,9 +393,11 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
       if (needsTmp) {
         // A call on an instance replies its reply's list: of one value of a known type, that value.
         const ofInstance = implicitReturn.expr.type === 'DotCallExpr' && retType !== undefined && /_dispatch_at\(/.test(raw);
+        // Of a type not known, its reply is ours as it is.
+        const passed = implicitReturn.expr.type === 'DotCallExpr' && retType === undefined && /_dispatch_at\(/.test(raw);
         lines.push(`                let _impl_ret = ${ofInstance ? `BvObject::pack(&${raw}).one_as("_impl_ret")` : raw};`);
         const tmpVal = retType !== undefined ? toJsonValue('_impl_ret', retType) : 'bv_val(_impl_ret)';
-        lines.push(`                re = Some(Value::Array(vec![${forceJsonWrap(tmpVal)}]));`);
+        lines.push(passed ? `                re = Some(_impl_ret);` : `                re = Some(Value::Array(vec![${forceJsonWrap(tmpVal)}]));`);
       } else {
         lines.push(`                re = Some(Value::Array(vec![${forceJsonWrap(val)}]));`);
       }
@@ -863,7 +865,9 @@ function genRustChildPublicFnCode(fn, eCtx, classTypes = new Map(), isPublic = f
     const reBody = genRustReBody(fields, te, refNames);
     const tyBody = genRustTyBody(fields, te, refNames);
     if (!tyBody) return reBody;
-    const unwire = `if from == "__parent" { bv_unwire_reply(&_r, &${tyBody}) } else { _r }`;
+    // In process (a parent, a subscription's read, an instance subscribed to itself), the reply
+    // is read as typed values.
+    const unwire = `if bv_in_process(from) { bv_unwire_reply(&_r, &${tyBody}) } else { _r }`;
     return `{ let _r = ${reBody}; ${tagWireReply(tyBody)} ${unwire} }`;
   };
   const childGuards = body.filter(s => s.type === 'ImplicitReturn' && s.expr?.type === 'IfExpr' && isRustGuardIf(s.expr));
@@ -955,7 +959,7 @@ function genRustChildPublicFnCode(fn, eCtx, classTypes = new Map(), isPublic = f
       lines.push(`                if bv_from_wire_caller(from) { self.wire_tag = re.as_ref().and_then(bv_splat_values_ty); }`);
     }
     if (childTy) {
-      lines.push(`                if from == "__parent" { re = re.map(|_r| bv_unwire_reply(&_r, &${childTy})); }`);
+      lines.push(`                if bv_in_process(from) { re = re.map(|_r| bv_unwire_reply(&_r, &${childTy})); }`);
     }
   } else if (implicitReturn && !childGuards.includes(implicitReturn)) {
     inlineLocalCalls(implicitReturn.expr, typeEnv, functionAnalysis, lines);
@@ -968,9 +972,11 @@ function genRustChildPublicFnCode(fn, eCtx, classTypes = new Map(), isPublic = f
     if (needsTmp) {
       // A call on an instance replies its reply's list: of one value of a known type, that value.
       const ofInstance = implicitReturn.expr.type === 'DotCallExpr' && retType !== undefined && /_dispatch_at\(/.test(raw);
+      // Of a type not known, its reply is ours as it is.
+      const passed = implicitReturn.expr.type === 'DotCallExpr' && retType === undefined && /_dispatch_at\(/.test(raw);
       lines.push(`                let _impl_ret = ${ofInstance ? `BvObject::pack(&${raw}).one_as("_impl_ret")` : raw};`);
       const tmpVal = retType !== undefined ? toJsonValue('_impl_ret', retType) : 'bv_val(_impl_ret)';
-      lines.push(`                re = Some(Value::Array(vec![${forceJsonWrap(tmpVal)}]));`);
+      lines.push(passed ? `                re = Some(_impl_ret);` : `                re = Some(Value::Array(vec![${forceJsonWrap(tmpVal)}]));`);
     } else {
       lines.push(`                re = Some(Value::Array(vec![${forceJsonWrap(val)}]));`);
     }

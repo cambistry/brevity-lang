@@ -2461,7 +2461,13 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
           loopEnv.set(ixParam.name, 'Integer');
         }
         const stmts = fn.body.map(b => b.type === 'ImplicitReturn' ? { type: 'ExprStatement', expr: b.expr } : b);
-        lines.push(...inRustBranchScope(() => genRustWhileBody(stmts, loopEnv, `${I}    `, null, 'return')));
+        // An element typed with a class of this file holds an instance: calls on it go to it.
+        const cls = param && hasType(param) ? classOfNullable(envTypeOf(param)) : undefined;
+        const saved = G.ctx.instanceLocals;
+        if (cls && G.ctx.actorInfo?.has(cls)) G.ctx.instanceLocals = new Map(saved ?? []).set(param.name, cls);
+        try {
+          lines.push(...inRustBranchScope(() => genRustWhileBody(stmts, loopEnv, `${I}    `, null, 'return')));
+        } finally { G.ctx.instanceLocals = saved; }
         lines.push(`${I}    }`);
         lines.push(`${I}}`);
         continue;
@@ -3434,7 +3440,10 @@ function genRustReBody(fields, typeEnv, refNames) {
     // A function value: its address, its handler registered (src/validate.js tags it).
     if (f.expr?.type === 'Function') return rustLambdaWireRef(f.expr);
     if (f.expr) {
-      const val = genRustExpr(f.expr, typeEnv);
+      const raw = genRustExpr(f.expr, typeEnv);
+      // A call on an instance replies its reply's list: of one value of a known type, that value.
+      const ofInstance = f.expr.type === 'DotCallExpr' && slotType !== undefined && /_dispatch_at\(/.test(raw);
+      const val = ofInstance ? `BvObject::pack(&${raw}).one_as("return")` : raw;
       const wrapped = typeWireWrap(`(${val})`, slotType);
       if (wrapped) return wrapped;
       return `bv_val(${val})`;

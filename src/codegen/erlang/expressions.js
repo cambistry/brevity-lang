@@ -296,6 +296,9 @@ function erlEachCall(ctx, fnExpr, to, args) {
   const send = ctx.selfSendPrefix ? `${ctx.selfSendPrefix}_self_send` : 'self_send';
   let shape = fnExpr.type === 'FnRef' && ctx.actorFnNames.has(fnExpr.name) ? fnExpr.replyShape : null;
   if (fnExpr.type === 'Function') {
+    // Ending in a call to a writer, its value is that writer's reply, which may hold nothing.
+    const tail = bodied(fnExpr).body?.findLast?.(st => st.type === 'ImplicitReturn' || st.type === 'ExprStatement')?.expr;
+    if (tail?.type === 'FunctionCallExpr' && tail.callee?.type === 'Identifier' && tail.callee.name.endsWith('!')) return `structure_splat(${send}(${to}, [${args}]))`;
     const { alternatives, orSelf, opaque } = returnShapes(withTailReply(bodied(fnExpr)));
     if (alternatives.length === 1 && !orSelf && !opaque && alternatives[0].length === 1 && alternatives[0][0].name == null) shape = { pos: 1, named: [] };
   }

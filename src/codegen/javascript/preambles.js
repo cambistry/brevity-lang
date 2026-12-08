@@ -794,7 +794,12 @@ function _bvAs(v0, d, name) {
   return r;
 }`;
 
-export const OBJECT_PREAMBLE = `// An arg list's named ones, marked where the program builds them: what says a message's last
+export const OBJECT_PREAMBLE = `// A message that never goes on the wire (to ourself, or to an actor we hold a handle on) has a
+// local id, \`.N\`, unique in the process: every holder of one actor sends it as \`__parent\`, so
+// ids alone tell their subscriptions apart, whichever module made them.
+const _BV_LOCAL_IDS = globalThis[Symbol.for('bv.localIds')] ??= { n: 0 };
+function _bvLocalId() { return '.' + (++_BV_LOCAL_IDS.n); }
+// An arg list's named ones, marked where the program builds them: what says a message's last
 // value is them, so its tags say so (notes/untyped-messages-are-suspect-2026-11-27.md).
 const _BV_NAMED_ARGS = Symbol.for('bv.namedArgs');
 function _bvNamedArgs(o) { Object.defineProperty(o, _BV_NAMED_ARGS, { value: true }); return o; }

@@ -517,7 +517,7 @@ function blockExtension(ctx, actor) {
     const name = Array.isArray(op) ? op[op.length - 1] : op;
     if (!direct && ctx && ctx.table.includes(name)) return this.#_await(ctx.send, { op, from: ${SELF}, as: ctx.as });
     if (!direct && !${J(inheritedFns)}.includes(name)) {
-      const id = '.' + (++this.#localId);
+      const id = _bvLocalId();
       const p = new Promise((resolve, reject) => this.#pending.set(id, { resolve, reject }));
       await this.#dispatch({ id, op, from: '__self', _ctx: ctx });
       return p;
@@ -528,7 +528,7 @@ function blockExtension(ctx, actor) {
   // An id for a message \`send\` delivers: a wire id for one that leaves us (\`send.wire\`),
   // so the ids we post run 1, 2, 3, …; a local one for one that doesn't.
   #_idFor(send) {
-    return send.wire ? String(++this.#nextId) : '.' + (++this.#localId);
+    return send.wire ? String(++this.#nextId) : _bvLocalId();
   }
 
   // A send to \`target\`, a wire one if \`target\` is across the wire.
@@ -569,7 +569,7 @@ function blockExtension(ctx, actor) {
       return;
     }
     ${hasBase ? `if (inherited) { this.#_baseSet(name, value, owner, tag); return; }` : ''}
-    await this.#dispatch({ id: '.' + (++this.#localId), op: [[value], '$set'], to: ':' + name, from: '__self', ty: [[tag]], _route: () => {} });
+    await this.#dispatch({ id: _bvLocalId(), op: [[value], '$set'], to: ':' + name, from: '__self', ty: [[tag]], _route: () => {} });
   }
 ${!isBlock && layers.length ? `
   // The layer we built for a parent in another file, as a base.
@@ -1239,9 +1239,9 @@ function genClass(ctx, actor, exportKw, remotes = null) {
   #_testFwd = new Map()
   #_cellSubs = new Map()
   #nextId = 0
-  // Ids for calls that never leave us (to an actor we hold, to ourselves): apart from
-  // the wire's, so the ids we post run 1, 2, 3, … on every target.
-  #localId = 0${publishesClasses ? `\n  #_instances = new Map()\n  #_layerOwner = new Map()\n  #_instanceSeq = new Map()\n  #_addrOf = new Map()\n  #_tyOf = new Map()\n  #_bornAddr = new Map()\n  #_bornAt = new Map()\n  #_classes = new Map([${ownClasses.map(a => `[${a.name}, ${JSON.stringify(sites.get(a.name))}]`).join(', ')}])` : ''}
+  // Calls that never leave us (to an actor we hold, to ourselves) take a local id
+  // (_bvLocalId), apart from the wire's, so the ids we post run 1, 2, 3, … on every target.
+${publishesClasses ? `\n  #_instances = new Map()\n  #_layerOwner = new Map()\n  #_instanceSeq = new Map()\n  #_addrOf = new Map()\n  #_tyOf = new Map()\n  #_bornAddr = new Map()\n  #_bornAt = new Map()\n  #_classes = new Map([${ownClasses.map(a => `[${a.name}, ${JSON.stringify(sites.get(a.name))}]`).join(', ')}])` : ''}
   #_remoteRoutes = null
   #_lift = null${mergedActor.requestFields ? '\n  #_reqFrom = \':\'' : ''}${hasDeferred ? '\n  #_pendingCells = new Map()\n  #_joins = []' : ''}${actor.spawnable ? '\n  #_starting = null' : ''}${actor.name && ctx.readsOuter ? '\n  #outer = null\n  #chain = []\n  #_at = null' : ''}${!actor.name && ctx.readsOuter ? '\n  #_selfFwd = new Map()' : ''}${homeExt ? homeExt.fields : ''}${ext ? ext.fields : ''}
 ${fieldSection ? fieldSection + '\n' : ''}
@@ -1505,7 +1505,7 @@ ${actor.spawnable ? `
     // the address itself (#out drops the brackets that mark it as a value).
     if (typeof child === 'string') return this.#send(op, child);
     const ty = Array.isArray(op) && op.length > 1 && Array.isArray(op[0]) ? [BvObject.argsTy(op[0], named)] : undefined;
-    const id = '.' + (++this.#localId);
+    const id = _bvLocalId();
     return new Promise((resolve, reject) => {
       // A child's self-return arrives untranslated. We're its parent, so the
       // translation is ours: its self address \`#<:>\` means this handle,
@@ -1528,7 +1528,7 @@ ${actor.spawnable ? `
   #childFire(child, op, scope, named = false) {
     if (typeof child === 'string') { this.#fire(op, child.startsWith('#<') && child.endsWith('>') ? child.slice(2, -1) : child); return; }
     const ty = Array.isArray(op) && op.length > 1 && Array.isArray(op[0]) ? [BvObject.argsTy(op[0], named)] : undefined;
-    child.receive({ id: '.' + (++this.#localId), op, ...(ty !== undefined && { ty }), from: '__parent', _route: () => {}, ...(scope !== undefined && { _scope: scope }) });
+    child.receive({ id: _bvLocalId(), op, ...(ty !== undefined && { ty }), from: '__parent', _route: () => {}, ...(scope !== undefined && { _scope: scope }) });
   }
 
   // A call on the result of a call. The receiver is whatever the first call
@@ -1560,7 +1560,7 @@ ${actor.spawnable ? `
     ans.seen.add(key);
     const held = ans.sub.deps.get(key);
     if (held) return held.value;
-    const id = '.' + (++this.#localId);
+    const id = _bvLocalId();
     const dep = { id, to: ':' + name, child };
     ans.sub.deps.set(key, dep);
     const sub = ans.sub;
@@ -1643,7 +1643,7 @@ ${readsOuter ? `  // A read of a cell of an actor this class is declared in, \`l
   // It's delivered, not run in the sender's turn: the owner answers at its next
   // await, or once the turn it's in ends.
   async #outerRead(name, level) {
-    const id = '.' + (++this.#localId);
+    const id = _bvLocalId();
     return new Promise((resolve, reject) => {
       this.#pending.set(id, { resolve: (v) => resolve(Array.isArray(v) ? v[0] : v), reject });
       const owner = this.#chain[level - 1];
@@ -1731,8 +1731,8 @@ ${readsOuter ? `  // A read of a cell of an actor this class is declared in, \`l
     const ty = Array.isArray(op) && op.length > 1 && Array.isArray(op[0]) ? [BvObject.argsTy(op[0], named)] : undefined;
     // Its Text goes escaped by its tags, as any message's does: the arm reads it back plain.
     if (ty !== undefined) op = [_bv_text_map(op[0], ty[0], _bv_text_esc), ...op.slice(1)];
-    // A call to ourself never leaves us: a local id (#localId).
-    const id = '.' + (++this.#localId);${[...silentFnNames].some(n => !intrinsicArm(n)) ? `
+    // A call to ourself never leaves us: a local id (_bvLocalId).
+    const id = _bvLocalId();${[...silentFnNames].some(n => !intrinsicArm(n)) ? `
     if (${JSON.stringify([...silentFnNames].filter(n => !intrinsicArm(n)).map(wireLabel))}.includes(_opName)) {
       this.#dispatch({ id, op, ...(ty !== undefined && { ty }), from: '__self', ...(scope !== undefined && { _scope: scope }) });
       return;

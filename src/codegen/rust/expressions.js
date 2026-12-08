@@ -514,8 +514,13 @@ function genRustExprBody(expr, typeEnv, eCtx) {
       return `({ let _l = ${lv}; if matches!(&_l, Value::Null) { ${rv} } else { _l } })`;
     }
     const rustOp = expr.op === '===' ? '==' : expr.op === '!==' ? '!=' : expr.op;
-    const left = genRustExpr(expr.left, typeEnv, eCtx);
-    const right = genRustExpr(expr.right, typeEnv, eCtx);
+    // A call on an instance replies its reply's list: an operand is its one value.
+    const operand = (e) => {
+      const code = genRustExpr(e, typeEnv, eCtx);
+      return e.type === 'DotCallExpr' && /^\{ let _inst = [^]*_dispatch_at\([^]*"__parent"\) \}$/.test(code) ? `BvObject::pack(&${code})${rustOne()}` : code;
+    };
+    const left = operand(expr.left);
+    const right = operand(expr.right);
     // Detect string concatenation: + with Text operands
     const exprTypeOf = (e) => {
       if (e.type === 'StringLiteral') return 'Text';
@@ -2512,9 +2517,12 @@ export function rustOpreTo(expr, gen) {
 // the name holds no such instance.
 function heldInstance(object, name) {
   const pointer = !object.outer && !G.ctx.stateVarNames?.has(name) ? G.ctx.pointerLocals?.get(name) : undefined;
-  const t = pointer ?? classOfNullable(object.outer ? object.outerTypeEnc
+  // An `over` loop's element, typed with a class (src/codegen/rust/statements.js): a local.
+  const element = !object.outer && !pointer ? G.ctx.instanceLocals?.get(name) : undefined;
+  const t = pointer ?? element ?? classOfNullable(object.outer ? object.outerTypeEnc
     : (G.ctx.stateVarNames?.has(name) ? G.ctx.stateVarDecls?.find(d => d.name === name)?.typeNameEnc : undefined));
   if (!G.ctx.actorInfo?.has(t) || !(pointer || classNeedsSpawnedInstances(G.ctx.actorInfo.get(t)?.actor))) return null;
+  if (element) return { t, cell: rustIdent(name) };
   const cell = object.outer
     ? outerRead({ ...object, type: 'RefRead' })
     : pointer ? `self.refs.get(${JSON.stringify(name)}).cloned().unwrap_or(Value::Null)`

@@ -565,6 +565,9 @@ ${sourceArms}
     newArgs.push('inst_depth: 0');
     structFields.push('    pending_subs: Vec<(i64, Value)>');
     newArgs.push('pending_subs: Vec::new()');
+    // An instance's own subscriptions' values, likewise until it returns to the host (bv_publish).
+    structFields.push('    pending_inst_subs: Vec<(String, Value)>');
+    newArgs.push('pending_inst_subs: Vec::new()');
     // Reactive reads: the subscription being answered, each subscription's reads, the
     // subscription a read's id belongs to, and a kept read's value for its send's id.
     structFields.push('    bv_ans: Option<BvSubKey>', '    bv_subs: std::collections::HashMap<BvSubKey, BvSub>', '    bv_dep_of: std::collections::HashMap<String, BvSubKey>', '    bv_kept: std::collections::HashMap<String, Value>');
@@ -1065,9 +1068,14 @@ ${bodyLines}
 
     fn flush_pending_subs(&mut self) {
         if self.inst_depth > 0 { return; }
-        while !self.pending_subs.is_empty() {
-            let (slot, re) = self.pending_subs.remove(0);
-            self.dispatch_sub(slot, &re);
+        while !self.pending_subs.is_empty() || !self.pending_inst_subs.is_empty() {
+            if !self.pending_subs.is_empty() {
+                let (slot, re) = self.pending_subs.remove(0);
+                self.dispatch_sub(slot, &re);
+                continue;
+            }
+            let (_at, _re) = self.pending_inst_subs.remove(0);${G.ctx.readsOuter ? `
+            self.bv_inst_sub_at(&_at, &_re);` : ''}
         }
     }`;
   const subscribeReceiveCheck = subSlots.length > 0 ? `
@@ -2236,8 +2244,11 @@ ${(allActors || []).filter(a => a.name && G.ctx.actorInfo?.has(a.name)).map(a =>
             if let Some(slot_val) = self.sub_slots.get(id).cloned() { self.dispatch_sub(slot_val.as_i64().unwrap_or(-1), &re); }
             return;
         }${G.ctx.readsOuter ? `
-        // To an instance's subscription to itself: its callback, its state in.
+        // To an instance's subscription to itself: its callback, its state in. While an instance
+        // is dispatching it waits, as a host's callback does (dispatch_sub): its callback may write,
+        // and publish back to an instance still running, its state swapped out.
         if let Some(at) = from.strip_prefix("__inst:") {
+            if self.inst_depth > 0 { self.pending_inst_subs.push((at.to_string(), re)); return; }
             self.bv_inst_sub_at(at, &re);
             return;
         }` : ''}
@@ -2688,6 +2699,13 @@ fn bv_sel(addr: &str) -> String {
 // A message we sent to an address under us (\`__loop\`, bv_held_send) is our own traffic.
 fn bv_from_wire_caller(from: &str) -> bool {
     !matches!(from, "__parent" | "__self" | "__test" | "__loop" | "__dep")
+}
+
+// Whether a reply goes to a caller in this process that takes typed values: a parent, a
+// subscription's read (\`__dep\`), an instance subscribed to itself (\`__inst:\`).
+#[allow(dead_code)]
+fn bv_in_process(from: &str) -> bool {
+    matches!(from, "__parent" | "__dep") || from.starts_with("__inst:")
 }
 
 fn bv_as_kind(v: &Value) -> String {
@@ -3560,6 +3578,13 @@ ${captureMethod}
         let _write = self.binding.note_write(message);
         let message: &Value = _write.as_ref().unwrap_or(message);
         self.bv_receive(message);
+        // What the turn set going runs before the next: a dependency's republish (bv_deferred)
+        // and a callback that waited for its instance (flush_pending_subs), each of which may
+        // queue more of the other.
+        while !self.bv_deferred.is_empty() || !self.pending_subs.is_empty() || !self.pending_inst_subs.is_empty() {
+            self.bv_run_deferred();
+            self.flush_pending_subs();
+        }
         // A write the turn left unanswered: a quiet one is done with; one that replies
         // answers with the address it wrote (Binding::note_write).
         let key = (message.get("from").and_then(|v| v.as_str()).unwrap_or("").to_string(), message.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string());
@@ -3604,6 +3629,9 @@ ${receiveBody}
     // run after it, as they would in a class's own process.
     #[allow(dead_code)]
     fn bv_run_deferred(&mut self) {
+        // Not while an instance is dispatching: one evaluated again then would find it swapped
+        // out. The host runs them once it's back (receive).
+        if self.inst_depth > 0 { return; }
         while let Some(f) = self.bv_deferred.pop_front() { f(self); }
     }
 ${initMethod}

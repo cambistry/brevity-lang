@@ -1261,7 +1261,7 @@ function genActorFieldSet(ctx, s) {
   // Child actor: relative to the child, the receiver: `:field`.
   const toExpr = JSON.stringify(joinAddress([null, toSelector]));
   if (!s.waits) return `\n        ${target}.receive({ op: [[${v}], ${JSON.stringify(wireOp)}], to: ${toExpr}, from: '__parent', _route: () => {} });`;
-  return `\n        await new Promise((_ok, _no) => ${target}.receive({ id: '.' + (++this.#localId), op: [[${v}], ${JSON.stringify(wireOp)}], to: ${toExpr}, from: '__parent', _route: (m) => ('ex' in m ? _no(m.ex) : _ok(m.re)) }));`;
+  return `\n        await new Promise((_ok, _no) => ${target}.receive({ id: _bvLocalId(), op: [[${v}], ${JSON.stringify(wireOp)}], to: ${toExpr}, from: '__parent', _route: (m) => ('ex' in m ? _no(m.ex) : _ok(m.re)) }));`;
 }
 
 // `a <- v` where `a` names an actor: `$set` (or `$update`) to it, its `set`.
@@ -1294,7 +1294,7 @@ function genActorSet(ctx, s) {
     payload = `[${pos.join(', ')}]`;
   }
   if (!s.waits) return `\n        ${target}.receive({ op: [${payload}, "${wireOp}"], from: '__parent', _route: () => {} });`;
-  return `\n        await new Promise((_ok, _no) => ${target}.receive({ id: '.' + (++this.#localId), op: [${payload}, "${wireOp}"], from: '__parent', _route: (m) => ('ex' in m ? _no(m.ex) : _ok(m.re)) }));`;
+  return `\n        await new Promise((_ok, _no) => ${target}.receive({ id: _bvLocalId(), op: [${payload}, "${wireOp}"], from: '__parent', _route: (m) => ('ex' in m ? _no(m.ex) : _ok(m.re)) }));`;
 }
 
 // A write to a cell or a local ref. A cell holding an actor stores the new one; its

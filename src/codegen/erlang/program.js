@@ -432,7 +432,8 @@ function erlTailReply(ctx, expr, typeEnv, val) {
   const t = inferType(expr, typeEnv);
   const v = `Tail_${ctx.sendCounter++}`;
   // A call on an actor replies its packed reply: of one value of a known type, that value.
-  if (expr?.type === 'DotCallExpr' && typeof t === 'string') val = `bv_object_one(${val})`;
+  // Of a type not known, its one value all the same: the packed reply is no value.
+  if (expr?.type === 'DotCallExpr' && (typeof t === 'string' || /bv_object_pack\(bv_(child|inst)_call_\(/.test(val))) val = `bv_object_one(${val})`;
   // A type's value goes in its wire form, tagged from the value as it was.
   const wire = (t === undefined || t === null ? null : erlTypeWireWrap(ctx, v, t)) || v;
   return `begin ${v} = ${val}, {ok, [${wire}], [${erlSlotTag(ctx, t === undefined || t === null ? 'Anything' : t, v)}]} end`;
@@ -1057,7 +1058,7 @@ function genCamInit(ctx, actor) {
   return lines.join('\n');
 }
 
-function genChildHandleOp(ctx, actor) {
+function genChildHandleOp(ctx, actor, lambdaFrom = ctx.lambdaHandlers.length) {
   const name = actor.name.toLowerCase();
   const prefix = `child_${name}`;
   const getClauses = genGetClauses(ctx, `${prefix}_handle_op`, actor);
@@ -1094,7 +1095,7 @@ function genChildHandleOp(ctx, actor) {
   ctx._refCapturedBy = refCapturedBy;
 
   // Set child self_send prefix so actorFnNames calls route to child dispatch
-  const lambdaStart = ctx.lambdaHandlers.length;
+  const lambdaStart = lambdaFrom;
   const savedSelfSendPrefix = ctx.selfSendPrefix;
   if (childPrivateFns.length > 0 || childPublicFns.length > 0) {
     ctx.selfSendPrefix = prefix;
@@ -1365,12 +1366,14 @@ function genChildActorCode(ctx, actors) {
     // A call in the constructor block is a call on the class's own functions.
     const savedInitSelfSend = ctx.selfSendPrefix;
     ctx.selfSendPrefix = `child_${name.toLowerCase()}`;
+    // A lambda made in the constructor block (a subscription's callback) is the class's too.
+    const initLambdaStart = ctx.lambdaHandlers.length;
     const initFn = genChildInit(ctx, mergedActor);
     ctx.selfSendPrefix = savedInitSelfSend;
     if (initFn) sections.push(initFn);
 
     // Generate public function dispatch
-    sections.push(genChildHandleOp(ctx, mergedActor));
+    sections.push(genChildHandleOp(ctx, mergedActor, initLambdaStart));
     ctx.scopeAt = savedScopeAt;
     ctx.scopeAtRuntime = savedScopeAtRuntime;
 
@@ -1440,10 +1443,12 @@ function genChildActorCode(ctx, actors) {
 // assignment from a call does (`X = bv_object_one(…)`).
 const oneOfCall = (expr, code) => expr?.type === 'FunctionCallExpr' ? `bv_object_one(${code})` : code;
 
-// A lambda's value: another actor's reply to a call is passed on, as a function's is; any
-// other value is the reply's one value.
+// A lambda's value: another actor's reply to a call is passed on, as a function's is, and so
+// is a writer's, which may reply nothing; any other value is the reply's one value.
 const lambdaValueReply = (expr, code, replyTag) => (expr?.type === 'DotCallExpr' && code.includes('await_response_(')
   ? `begin ReS_ = structure_splat(bv_object_pack(${code})), {ok, ReS_, bv_splat_ty_(ReS_)} end`
+  : expr?.type === 'FunctionCallExpr' && expr.callee?.type === 'Identifier' && expr.callee.name.endsWith('!')
+  ? `begin ReS_ = structure_splat(${code}), {ok, ReS_, bv_splat_ty_(ReS_)} end`
   : `{ok, [${oneOfCall(expr, code)}], ${replyTag}}`);
 
 // What a lambda's own name holds inside it: its address when it's a value (`#<:@N>`),
