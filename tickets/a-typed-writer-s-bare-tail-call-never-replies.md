@@ -1,6 +1,6 @@
 ---
 created: 2026-12-07
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-typed-writer-s-bare-tail-call-never-replies
+commit: https://github.com/cambistry/brevity-lang/commit/101f93c7a315d395b29173c978f3e434190a1698
 ---
 # A typed `!` function's bare tail call never replies
 
