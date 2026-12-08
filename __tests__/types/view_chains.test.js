@@ -11,27 +11,27 @@ describe('a chain through a view', () => {
   const script = `
     type TicketMeta(status: Text, created: Text)
     type TicketFile(Text) {
-      front_matter = (doc TicketFile) -> {
+      @front_matter = (doc TicketFile) -> {
         t Text = ...doc
         TicketMeta(status: Text.before(t, "|"), created: Text.after(t, "|"))
       }
-      set front_matter = (doc TicketFile, fm TicketMeta) -> TicketFile("#{fm.status}|#{fm.created}")
+      set @front_matter = (doc TicketFile, fm TicketMeta) -> TicketFile("#{fm.status}|#{fm.created}")
     }
     type Stamp(day: Text, n: Integer) {
-      set n = (s Stamp, k Decimal) -> {
+      set @n = (s Stamp, k Decimal) -> {
         m Integer = k as Integer
         Stamp(day: s.day, n: m)
       }
     }
     type Meta(status: Text, at: Stamp) {
-      set status = (m Meta, s Text) -> Meta(status: "#{s}!", at: m.at)
-      label = (m Meta) -> "#{m.status}@#{m.at.day}"
-      set label = (m Meta, l Text) -> Meta(status: Text.before(l, "@"), at: Stamp(day: Text.after(l, "@"), n: m.at.n))
-      shout = (m Meta) -> Meta(status: "#{m.status}?", at: m.at)
+      set @status = (m Meta, s Text) -> Meta(status: "#{s}!", at: m.at)
+      @label = (m Meta) -> "#{m.status}@#{m.at.day}"
+      set @label = (m Meta, l Text) -> Meta(status: Text.before(l, "@"), at: Stamp(day: Text.after(l, "@"), n: m.at.n))
+      @shout = (m Meta) -> Meta(status: "#{m.status}?", at: m.at)
     }
     type Doc(s: Text, day: Text, n: Integer) {
-      info = (d Doc) -> Meta(status: d.s, at: Stamp(day: d.day, n: d.n))
-      set info = (d Doc, m Meta) -> Doc(s: m.status, day: m.at.day, n: m.at.n)
+      @info = (d Doc) -> Meta(status: d.s, at: Stamp(day: d.day, n: d.n))
+      set @info = (d Doc, m Meta) -> Doc(s: m.status, day: m.at.day, n: m.at.n)
     }
     type Item(count: Integer, label: Text)
     md *TicketFile = TicketFile("open|mon")
@@ -165,8 +165,8 @@ describe('a chain through a view — compile errors', () => {
     expect(() => compileSource(`
       type Meta(status: Text)
       type Doc(Text) {
-        meta = (d Doc) -> Meta(status: "x")
-        set meta = (d Doc, m Meta) -> Doc(m.status)
+        @meta = (d Doc) -> Meta(status: "x")
+        set @meta = (d Doc, m Meta) -> Doc(m.status)
       }
       d *Doc = Doc("a")
       @go! = { d.meta.status <- "y" }
@@ -176,11 +176,11 @@ describe('a chain through a view — compile errors', () => {
   it('<- writes a view only through its set', () => {
     expect(() => compileSource(`
       type Meta(status: Text) {
-        label = (m Meta) -> m.status
+        @label = (m Meta) -> m.status
       }
       type Doc(Text) {
-        meta = (d Doc) -> Meta(status: "x")
-        set meta = (d Doc, m Meta) -> Doc(m.status)
+        @meta = (d Doc) -> Meta(status: "x")
+        set @meta = (d Doc, m Meta) -> Doc(m.status)
       }
       d *Doc = Doc("a")
       @go! = { d.meta.label <- "y" }
@@ -191,7 +191,7 @@ describe('a chain through a view — compile errors', () => {
     expect(() => compileSource(`
       type Meta(status: Text)
       type Doc(Text) {
-        meta = (d Doc) -> Meta(status: "x")
+        @meta = (d Doc) -> Meta(status: "x")
       }
       d *Doc = Doc("a")
       @go! = { d.meta.status!("y") }
@@ -201,11 +201,11 @@ describe('a chain through a view — compile errors', () => {
   it('! with no set takes a function that takes and gives the part', () => {
     expect(() => compileSource(`
       type Meta(status: Text) {
-        label = (m Meta) -> m.status
+        @label = (m Meta) -> m.status
       }
       type Doc(Text) {
-        meta = (d Doc) -> Meta(status: "x")
-        set meta = (d Doc, m Meta) -> Doc(m.status)
+        @meta = (d Doc) -> Meta(status: "x")
+        set @meta = (d Doc, m Meta) -> Doc(m.status)
       }
       d *Doc = Doc("a")
       @go! = { d.meta.label!() }
@@ -216,8 +216,8 @@ describe('a chain through a view — compile errors', () => {
     expect(() => compileSource(`
       type Meta(status: Text)
       type Doc(Text) {
-        meta = (d Doc) -> Meta(status: "x")
-        set meta = (d Doc, m Meta, mark Text) -> Doc(m.status)
+        @meta = (d Doc) -> Meta(status: "x")
+        set @meta = (d Doc, m Meta, mark Text) -> Doc(m.status)
       }
       d *Doc = Doc("a")
       @go! = { d.meta.status!("y") }
@@ -228,8 +228,8 @@ describe('a chain through a view — compile errors', () => {
     expect(() => compileSource(`
       type Meta(status: Text)
       type Doc(Text) {
-        meta = (d Doc) -> Meta(status: "x")
-        set meta = (d Doc, m Meta) -> Doc(m.status)
+        @meta = (d Doc) -> Meta(status: "x")
+        set @meta = (d Doc, m Meta) -> Doc(m.status)
       }
       d *Doc = Doc("a")
       @go! = { d.meta.state!("y") }
@@ -240,8 +240,8 @@ describe('a chain through a view — compile errors', () => {
     expect(() => compileSource(`
       type Mixed(Text, count: Integer)
       type Doc(Text) {
-        mixed = (d Doc) -> Mixed("x", count: 1)
-        set mixed = (d Doc, m Mixed) -> d
+        @mixed = (d Doc) -> Mixed("x", count: 1)
+        set @mixed = (d Doc, m Mixed) -> d
       }
       d *Doc = Doc("a")
       @go! = { d.mixed.count!(2) }
@@ -251,8 +251,8 @@ describe('a chain through a view — compile errors', () => {
   it('a chain writes through the parts of a declared type', () => {
     expect(() => compileSource(`
       type Doc(Text) {
-        title = (d Doc) -> "t"
-        set title = (d Doc, t Text) -> Doc(t)
+        @title = (d Doc) -> "t"
+        set @title = (d Doc, t Text) -> Doc(t)
       }
       d *Doc = Doc("a")
       @go! = { d.title.size <- 1 }
@@ -262,7 +262,7 @@ describe('a chain through a view — compile errors', () => {
   it('<- on a chain writes a cell, not a value', () => {
     expect(() => compileSource(`
       type Meta(status: Text) {
-        set status = (m Meta, s Text) -> Meta(status: s)
+        set @status = (m Meta, s Text) -> Meta(status: s)
       }
       type Doc(m: Meta)
       @go = {
@@ -299,7 +299,7 @@ describe('a chain through a view — compile errors', () => {
   it('<| on a chain updates the last part, which is a value of a declared type', () => {
     expect(() => compileSource(`
       type Meta(status: Text) {
-        set status = (m Meta, s Text) -> Meta(status: s)
+        set @status = (m Meta, s Text) -> Meta(status: s)
       }
       type Doc(m: Meta)
       d *Doc = Doc(m: Meta(status: "x"))

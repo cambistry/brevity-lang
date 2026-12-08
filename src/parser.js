@@ -4236,6 +4236,31 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     return [getter];
   }
 
+  // In a type's block, `@a, b = …`: the names its `@`s mark, with the `@`s taken out of the
+  // tokens; null when what's ahead isn't such a destructure.
+  function publishedDestructure() {
+    if (peek().type !== 'AT' || tokens[pos + 1]?.type !== 'IDENT') return null;
+    let comma = false;
+    let depth = 0;
+    let i = pos;
+    for (; i < tokens.length; i++) {
+      const t = tokens[i].type;
+      if (['LPAREN', 'LBRACKET', 'LBRACE'].includes(t)) depth++;
+      else if (['RPAREN', 'RBRACKET', 'RBRACE'].includes(t)) depth--;
+      else if (depth === 0 && t === 'COMMA') comma = true;
+      else if (depth === 0 && ['EQUALS', 'NEWLINE', 'BLOCK_SEP', 'EOF', '->'].includes(t)) break;
+    }
+    if (!comma || tokens[i]?.type !== 'EQUALS') return null;
+    const names = new Set();
+    for (let j = i - 1; j >= pos; j--) {
+      if (tokens[j].type === 'AT' && tokens[j + 1]?.type === 'IDENT' && (j === pos || tokens[j - 1].type === 'COMMA')) {
+        names.add(tokens[j + 1].value);
+        tokens.splice(j, 1);
+      }
+    }
+    return names;
+  }
+
   function isDestructureStart() {
     if (typePatternBindAhead()) return true;
     if (cellDestructureAhead()) return true;
@@ -5280,6 +5305,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         }
         declareLocal('@' + op);
         if (constructorBody) constructorBody.push(AST.typedAssign('@' + op, typeName, value));
+        // A type's block reads its constants itself (src/type_namespaces.js).
+        if (inTypeBlock) return [];
         const getter = AST.functionDecl('@' + op, [], [
           AST.reply([{ type: typeName, positional: true, expr: AST.identifier('@' + op) }]),
         ]);
@@ -5359,9 +5386,10 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       // After `@name =`, LPAREN unambiguously opens the param list.
       params = parseFunctionParamsParen();
       // Public function params require type annotations (except rest/spread params, and
-      // one typed by its default, src/param_defaults.js)
+      // one typed by its default, src/param_defaults.js). A type's functions take what they're
+      // given: they're called in this file, or as a message to it.
       for (const p of params) {
-        if (p.type == null && !p.rest && !p.typeFromDefault) {
+        if (p.type == null && !p.rest && !p.typeFromDefault && !inTypeBlock) {
           const pName = p.key ? `${p.key}: ${p.name}` : (p.name || 'param');
           throw new Error(`Public function param '${pName}' requires a type annotation`);
         }
@@ -5913,8 +5941,12 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       if (peek().type === 'EOF' || isEnd()) break;
       // A destructure binds each name as a cell, as \`a = f()\` does (made so below).
       // A core type's functions (\`map, filter = List\`) and an actor's entry (\`[k] = …\`) are their own.
-      if (!inTypeBlock && !coreDestructureAhead() && !actorKeyAhead() && isDestructureStart()) {
+      // `@a, b = …` in a type's block: a destructure whose `@` names are public. The `@`s are
+      // lifted off and the names kept (src/type_namespaces.js).
+      const published = inTypeBlock ? publishedDestructure() : null;
+      if (!coreDestructureAhead() && !actorKeyAhead() && isDestructureStart()) {
         const stmt = peek().type === 'LBRACKET' ? parseListDestructureAssign() : parseDestructureAssign();
+        if (published) stmt.published = published;
         for (const q of stmt.pattern) {
           if (!q.cell) continue;
           if (q.name.startsWith('#')) throw new Error(`'${q.shown}' doesn't parse at an actor's level, on a line of its own or in a destructure`);
@@ -5923,14 +5955,16 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         constructorBody.push(stmt);
         continue;
       }
-      // `update = (v T, …) -> …` in a type's block: an entry like any, named `update`, which
+      // `@update = (v T, …) -> …` in a type's block: an entry like any, named `update`, which
       // the update operator (`<|`) on a cell of the type calls (src/type_namespaces.js).
-      if (inTypeBlock && peek().type === 'KEYWORD' && peek().value === 'update' && tokens[pos + 1]?.type === 'EQUALS') {
-        tokens[pos] = { ...tokens[pos], type: 'IDENT' };
+      if (inTypeBlock) {
+        const at = ['AT', 'HASH'].includes(peek().type) ? pos + 1 : pos;
+        if (tokens[at]?.type === 'KEYWORD' && tokens[at].value === 'update' && tokens[at + 1]?.type === 'EQUALS') tokens[at] = { ...tokens[at], type: 'IDENT' };
       }
-      // `[k K] = …` / `set [k K] = …`: the brackets read as the entry's name, `[]`.
-      const keyFrom = inTypeBlock && peek().type === 'LBRACKET' ? pos
-        : inTypeBlock && peek().type === 'KEYWORD' && peek().value === 'set' && tokens[pos + 1]?.type === 'LBRACKET' ? pos + 1 : -1;
+      // `@[k K] = …` / `set @[k K] = …`: the brackets read as the entry's name, `[]`. A bare
+      // `[` is a destructure.
+      const keyFrom = inTypeBlock && peek().type === 'AT' && tokens[pos + 1]?.type === 'LBRACKET' ? pos + 1
+        : inTypeBlock && peek().type === 'KEYWORD' && peek().value === 'set' && tokens[pos + 1]?.type === 'AT' && tokens[pos + 2]?.type === 'LBRACKET' ? pos + 2 : -1;
       const actorKey = keyFrom < 0 ? actorKeyAhead() : null;
       if (actorKey) {
         // An actor's entries are public: inside, it reaches them as `self[k]`
@@ -5961,8 +5995,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         continue;
       }
       if (keyFrom >= 0) {
-        const isPut = keyFrom > pos;
+        const isPut = peek().type === 'KEYWORD';
         if (isPut) take(); // 'set'
+        take(); // @
         take(); // [
         const ks = [];
         while (peek().type !== 'RBRACKET') {
@@ -5971,7 +6006,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           if (!q) throw new Error(`Expected a key param in '[…]', got ${shownToken(peek())}`);
           ks.push(q);
         }
-        if (ks.length !== 1) throw new Error(`'[…]' in a type's block takes one key`);
+        if (ks.length !== 1) throw new Error(`'@[…]' in a type's block takes one key`);
         tokens[pos] = { ...tokens[pos], type: 'IDENT', value: '[]' };
         if (tokens[pos + 1]?.type !== 'EQUALS' && !(tokens[pos + 1]?.type === 'LT' && tokens[pos + 2]?.type === 'LT')) throw new Error(`Expected '=' after '[${ks[0].name}]', got ${shownToken(tokens[pos + 1])}`);
         keyAt = functions.length;
@@ -5981,7 +6016,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         last = -1;
         continue;
       }
-      if (inTypeBlock && peek().type === 'KEYWORD' && peek().value === 'set' && tokens[pos + 1]?.type === 'IDENT' && tokens[pos + 2]?.type === 'EQUALS') {
+      // `set @name = …` (or `set name`, `set #name`): the put of the view `name`.
+      const viewAt = ['AT', 'HASH'].includes(tokens[pos + 1]?.type) ? pos + 2 : pos + 1;
+      if (inTypeBlock && peek().type === 'KEYWORD' && peek().value === 'set' && tokens[viewAt]?.type === 'IDENT' && tokens[viewAt + 1]?.type === 'EQUALS') {
         take(); // 'set'
         putAt = functions.length;
         putFrom = pos;
@@ -6522,7 +6559,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         // (lowerBodyDestructures): it holds the destructure's place in the body till then.
         const at = { type: 'BodyDestructure', stmt };
         initBody.push(at);
-        bodyDestructures.push({ at, initBody, stateVarDecls, functions });
+        // A type's block takes its destructures apart itself (src/type_namespaces.js).
+        if (!inTypeBlock) bodyDestructures.push({ at, initBody, stateVarDecls, functions });
       }
     }
     // A protected cell is set by `{op: [[v], "$set"], to: ":~val"}`, from inside
@@ -7123,6 +7161,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         inTypeBlock++;
         let namespace;
         try { namespace = parseActorBody(() => peek().type === 'RBRACE'); } finally { inTypeBlock--; }
+        for (const f of namespace.functions || []) Object.defineProperty(f, 'ofTypeBlock', { value: true, configurable: true, enumerable: false });
             skipNewlines();
         expect('RBRACE');
         const decl = AST.typeDecl(name, fields);
@@ -8180,7 +8219,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           p.name = lone;
           p[typeField] = p.defaultValue ? inferDefaultType(p.defaultValue) : null;
           checkRenamedUse(p, owner);
-          if (!p[typeField] && owner?.type === 'FunctionDecl' && owner.name?.startsWith('@')) {
+          if (!p[typeField] && owner?.type === 'FunctionDecl' && owner.name?.startsWith('@') && !owner.ofTypeBlock) {
             throw new Error(`Public function param '${p.key}: ${p.name}' requires a type annotation`);
           }
         }

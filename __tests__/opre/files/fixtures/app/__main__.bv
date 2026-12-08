@@ -38,11 +38,11 @@ sub config.read, (t Text | null, v Text | null) -> { last <- t ?? "" }
 }
 
 type Lines(Text) {
-  lines = (ls Lines) -> {
+  @lines = (ls Lines) -> {
     t Text = ...ls
     Text.lines(t)
   }
-  set lines = (ls Lines, xs List[Text]) -> Lines(List.join(xs, "\n"))
+  set @lines = (ls Lines, xs List[Text]) -> Lines(List.join(xs, "\n"))
 }
 columns = File[Lines]("./columns")
 

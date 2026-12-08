@@ -661,3 +661,4 @@ a-bind-of-a-value-nothing-types-is-a-compile-error
 a-bare-lambda-mid-body-is-accepted-and-dropped
 fix-reactive-reads-through-instances-lose-subscriptions
 be-able-to-retitle-a-ticket-file
+a-type-s-block-is-a-singleton

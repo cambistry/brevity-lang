@@ -11,19 +11,19 @@ const script = `
   use Dir
   type Meta(status: Text)
   type Ticket(Text) {
-    meta = (d Ticket) -> {
+    @meta = (d Ticket) -> {
       t Text = ...d
       Meta(status: Text.before(t, "\\n"))
     }
-    set meta = (d Ticket, m Meta) -> {
+    set @meta = (d Ticket, m Meta) -> {
       t Text = ...d
       Ticket("#{m.status}\\n#{Text.after(t, "\\n")}")
     }
-    body = (d Ticket) -> {
+    @body = (d Ticket) -> {
       t Text = ...d
       Text.after(t, "\\n")
     }
-    set body = (d Ticket, b Text) -> {
+    set @body = (d Ticket, b Text) -> {
       t Text = ...d
       Ticket("#{Text.before(t, "\\n")}\\n#{b}")
     }
@@ -108,8 +108,8 @@ describe('a chain through a Dir entry\'s views — compile errors', () => {
       use Dir
       type Meta(status: Text)
       type Ticket(Text) {
-        meta = (d Ticket) -> Meta(status: "inbox")
-        set meta = (d Ticket, m Meta) -> d
+        @meta = (d Ticket) -> Meta(status: "inbox")
+        set @meta = (d Ticket, m Meta) -> d
       }
       tickets = Dir[Ticket]("./tickets/*.md")
       @go! = (k Text) -> { tickets[k].meta.status <- "review" }

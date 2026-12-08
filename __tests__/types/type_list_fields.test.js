@@ -111,7 +111,7 @@ describe('a typed value\'s List fields on the wire', () => {
 describe('a List given by a type\'s function', () => {
   const script = `
     type Lines(Text) {
-      lines = (ls Lines) -> {
+      @lines = (ls Lines) -> {
         t Text = ...ls
         List.filter(Text.lines(t)) (l) -> { l != "" }
       }

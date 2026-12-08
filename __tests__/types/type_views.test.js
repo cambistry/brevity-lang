@@ -7,24 +7,24 @@ import { compileSource, expectBehavior } from '../helpers.js';
 describe('a type\'s view', () => {
   const script = `
     type Doc(Text) {
-      body = (doc Doc) -> {
+      @body = (doc Doc) -> {
         text Text = ...doc
         text
       }
-      set body = (doc, body Text) -> Doc(body)
-      title = (doc Doc) -> "t"
-      set title = (doc Doc, title Text, mark Text) -> Doc("#{title}#{mark}")
-      retitled = (doc Doc) -> title(doc, "r", "!")
+      set @body = (doc, body Text) -> Doc(body)
+      @title = (doc Doc) -> "t"
+      set @title = (doc Doc, title Text, mark Text) -> Doc("#{title}#{mark}")
+      @retitled = (doc Doc) -> title(doc, "r", "!")
     }
     type Ticket(status: Text, n: Integer) {
-      set status = (t Ticket, status Text) -> Ticket(status: "#{status}!", n: t.n)
-      set n = (t Ticket, k Decimal) -> {
+      set @status = (t Ticket, status Text) -> Ticket(status: "#{status}!", n: t.n)
+      set @n = (t Ticket, k Decimal) -> {
         m Integer = k as Integer
         Ticket(status: t.status, n: m)
       }
     }
     type Span(from: Integer, to: Integer) {
-      set to = (s Span, by: Integer, times: Integer) -> Span(from: s.from, to: s.to + by * times)
+      set @to = (s Span, by: Integer, times: Integer) -> Span(from: s.from, to: s.to + by * times)
     }
     d *Doc = Doc("a")
     sp *Span = Span(from: 1, to: 2)
@@ -135,7 +135,7 @@ describe('a type\'s view — compile errors', () => {
   it('a set puts an entry or a named field of the type', () => {
     expect(() => compileSource(`
       type Doc(Text) {
-        set body = (doc Doc, body Text) -> Doc(body)
+        set @body = (doc Doc, body Text) -> Doc(body)
       }
       @go = () -> 1
     `)).toThrow("'set body' in the block of 'type Doc': 'Doc' has no entry or named field 'body' for it to put");
@@ -144,8 +144,8 @@ describe('a type\'s view — compile errors', () => {
   it('a set\'s get takes one param', () => {
     expect(() => compileSource(`
       type Doc(Text) {
-        body = (doc Doc, k Integer) -> "b"
-        set body = (doc Doc, body Text) -> Doc(body)
+        @body = (doc Doc, k Integer) -> "b"
+        set @body = (doc Doc, body Text) -> Doc(body)
       }
       @go = () -> 1
     `)).toThrow("'set body' in the block of 'type Doc': its get, 'body', takes one param, the type's value");
@@ -154,8 +154,8 @@ describe('a type\'s view — compile errors', () => {
   it('a set takes the value, then what is set', () => {
     expect(() => compileSource(`
       type Doc(Text) {
-        body = (doc Doc) -> "b"
-        set body = (doc Doc) -> doc
+        @body = (doc Doc) -> "b"
+        set @body = (doc Doc) -> doc
       }
       @go = () -> 1
     `)).toThrow("'set body' in the block of 'type Doc' takes the type's value, then what is set: '(v, …) -> Doc'");
@@ -164,8 +164,8 @@ describe('a type\'s view — compile errors', () => {
   it('a set gives back the whole value', () => {
     expect(() => compileSource(`
       type Doc(Text) {
-        body = (doc Doc) -> "b"
-        set body = (doc Doc, body Text) -> body
+        @body = (doc Doc) -> "b"
+        set @body = (doc Doc, body Text) -> body
       }
       @go = () -> 1
     `)).toThrow("'set body' in the block of 'type Doc' gives back the type's whole value, a 'Doc'");
@@ -174,7 +174,7 @@ describe('a type\'s view — compile errors', () => {
   it('<- on an entry with no set', () => {
     expect(() => compileSource(`
       type Item(count: Integer) {
-        label = (i Item) -> "x"
+        @label = (i Item) -> "x"
       }
       i *Item = Item(count: 0)
       @go! = { i.label <- "y" }
@@ -192,7 +192,7 @@ describe('a type\'s view — compile errors', () => {
   it('<- writes a cell, not a value', () => {
     expect(() => compileSource(`
       type Item(count: Integer) {
-        set count = (i Item, k Integer) -> Item(count: k)
+        set @count = (i Item, k Integer) -> Item(count: k)
       }
       @go = {
         i Item = Item(count: 0)
@@ -205,8 +205,8 @@ describe('a type\'s view — compile errors', () => {
   it('<- gives the put\'s values after the current one', () => {
     expect(() => compileSource(`
       type Doc(Text) {
-        title = (doc Doc) -> "t"
-        set title = (doc Doc, title Text, mark Text) -> Doc(title)
+        @title = (doc Doc) -> "t"
+        set @title = (doc Doc, title Text, mark Text) -> Doc(title)
       }
       d *Doc = Doc("a")
       @go! = { d.title <- "x" }

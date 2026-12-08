@@ -28,18 +28,27 @@ type Pair(x: Integer, y: Integer)
 @get_x = () -> result: Pair(x: 7, y: 8).x
 ```
 
-Give a type functions, reached through the type (`type_namespaces.test.js`):
+A type's block is a singleton: its members follow an actor's rules. An `@` member is public,
+reached through the type; a bare one is protected and a `#` one private, reached only inside
+the block, where siblings are called by their bare names. Constants and destructures are
+members too; cells and writers are not (`type_namespaces.test.js`, `type_block_members.test.js`;
+notes/a-type-s-block-is-a-singleton-2026-12-07.md):
 
 ```brevity
 type Item(count: Integer) {
-  bump = (i Item) -> Item(count: i.count + 1)
-  label = (i Item) -> "n=#{i.count}"
+  @limit = 10
+  step = 2
+  @bump = (i Item) -> Item(count: capped(i.count + step))
+  @label = (i Item) -> "n=#{i.count}"
+  capped = (n Integer) -> if (n > limit) limit else n
 }
 x = Item.label(Item(count: 1))
+k = Item.limit
 :label = Item
 i *Item = Item(count: 0)
 i.bump!          \ i <- Item.bump(i): an entry that takes the type and gives it back
 y = i.label      \ Item.label(i), on a cell only
+z = Item.capped(3)               \ compile error: 'capped' is protected to the block
 ```
 
 A type presents itself as other types. An `as` takes the type's value, which it reads
@@ -95,16 +104,16 @@ x, _ = ...Point(3, 4)            \ the first field
 x = ...Point(3, 4)               \ compile error: Arity mismatch, two positional fields
 ```
 
-A view is an entry and its put, `set name`. A put takes the value, then what is set, and gives a
+A view is an entry and its put, `set @name`. A put takes the value, then what is set, and gives a
 new value; on a cell, `x.name <- p` writes through it (`type_views.test.js`):
 
 ```brevity
 type Doc(Text) {
-  body = (doc Doc) -> {
+  @body = (doc Doc) -> {
     text Text = ...doc
     text
   }
-  set body = (doc, body Text) -> Doc(body)
+  set @body = (doc, body Text) -> Doc(body)
 }
 doc2 = Doc.body(Doc("a"), "b")   \ a new value, nothing written
 d *Doc = Doc("a")
@@ -116,7 +125,7 @@ What follows `<-` is the put's params after the current value, written as a call
 
 ```brevity
 type Span(from: Integer, to: Integer) {
-  set to = (s Span, by: Integer, times: Integer) -> Span(from: s.from, to: s.to + by * times)
+  set @to = (s Span, by: Integer, times: Integer) -> Span(from: s.from, to: s.to + by * times)
 }
 sp *Span = Span(from: 1, to: 2)
 sp.to <- by: 2, times: 3         \ sp <- Span.to(sp, by: 2, times: 3)
@@ -132,11 +141,11 @@ cell once (`view_chains.test.js`):
 
 ```brevity
 type Meta(status: Text, created: Text) {
-  set status = (m Meta, s Text) -> Meta(status: "#{s}!", created: m.created)
+  set @status = (m Meta, s Text) -> Meta(status: "#{s}!", created: m.created)
 }
 type Doc(Text) {
-  meta = (d Doc) -> Meta(…)
-  set meta = (d Doc, m Meta) -> Doc(…)
+  @meta = (d Doc) -> Meta(…)
+  set @meta = (d Doc, m Meta) -> Doc(…)
 }
 d *Doc = Doc("…")
 s Text = d.meta.status           \ Meta's status of Doc.meta(d)

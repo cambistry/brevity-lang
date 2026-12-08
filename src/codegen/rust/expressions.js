@@ -1794,7 +1794,7 @@ function genRustIfBranch(branch, typeEnv, eCtx, indent, targetType) {
   // Simple expression form
   if (branch.expr) {
     const raw = genRustExpr(branch.expr, typeEnv, eCtx);
-    return `${indent}${convertBranchExpr(raw, branch.expr, targetType)}`;
+    return `${indent}${convertBranchExpr(raw, branch.expr, targetType, inferType(branch.expr, typeEnv))}`;
   }
   // Block form with body: its names are its own.
   if (branch.body) {
@@ -1843,7 +1843,7 @@ function genRustIfBranch(branch, typeEnv, eCtx, indent, targetType) {
       } else if (s.type === 'ImplicitReturn') {
         lastTypedName = null;
         const raw = genRustExpr(s.expr, typeEnv, eCtx);
-        lines.push(`${indent}${convertBranchExpr(raw, s.expr, targetType)}`);
+        lines.push(`${indent}${convertBranchExpr(raw, s.expr, targetType, inferType(s.expr, typeEnv))}`);
       } else if (s.type === 'WhileStatement') {
         lastTypedName = null;
         lines.push(genRustWhileStatement(s, typeEnv, indent, G.ctx.makeRetExpr));

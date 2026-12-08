@@ -209,7 +209,9 @@ export function markCallResultTypes(ast) {
           else if (v && typeof v === 'object') visit(v);
         }
       } else for (const v of Object.values(node)) if (v && typeof v === 'object') visit(v, arith);
-      if (!operand || node.type !== 'FunctionCallExpr' || node.callee?.type !== 'Identifier' || node.resultTypeEnc !== undefined) return;
+      // A read of a type's constant (src/type_namespaces.js) is its value wherever it stands, as a
+      // cell's read is.
+      if ((!operand && !node.constantRead) || node.type !== 'FunctionCallExpr' || node.callee?.type !== 'Identifier' || node.resultTypeEnc !== undefined) return;
       // A lambda local is the function's own name, before the actor's.
       const lambda = lambdaOf?.(node.callee.name);
       if (lambda) {

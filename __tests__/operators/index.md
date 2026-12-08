@@ -115,28 +115,29 @@ xs *List[Integer] = [10, 20, 30]
 @at = (i Integer) { x Integer | null = xs[i]; return x }
 ```
 
-A type declares its `[key]` in its block. The key goes in the brackets, and the type's value in
-the parens. `set [key]` puts an entry, and `c[k] <- v` on a cell writes through it. A chain through
+A type declares its `@[key]` in its block, public as an actor's is; a bare `[` there is a
+destructure. The key goes in the brackets, and the type's value in the parens. `set @[key]` puts
+an entry, and `c[k] <- v` on a cell writes through it. A chain through
 an entry follows the view-chain rules (`c[k].label`, `c[k].status <- s`). A second key type is
 one more clause, with `<<`:
 
 ```brevity
 type Bag(List[Text]) {
-  [i Integer] = (b Bag) -> {
+  @[i Integer] = (b Bag) -> {
     xs List[Text] = b
     x Text | null = xs[i]
     x
   }
-  [name Text] << (b Bag) -> "#{name}?"
-  set [i Integer] = (b Bag, v Text) -> {
+  @[name Text] << (b Bag) -> "#{name}?"
+  set @[i Integer] = (b Bag, v Text) -> {
     xs List[Text] = b
     Bag(List.concat(List.take(xs, i), [v], List.from(xs, i + 1)))
   }
 }
 ```
 
-A type with no `[key]` has no subscript (its `as List[…]` isn't read through), and one with no
-`set [key]` is read-only.
+A type with no `@[key]` has no subscript (its `as List[…]` isn't read through), and one with no
+`set @[key]` is read-only.
 
 An actor answers at its entries' addresses, `c:[k]`. `@[key Text] = { … }` answers `$get` and
 `set @[key Text] = (v V) { … }` answers `$set`. An actor's entries are public: inside, it reads

@@ -15,13 +15,13 @@ const script = `
       t Text = ...ls
       Text.split(t, "\\n")
     }
-    lines = (ls Lines) -> {
+    @lines = (ls Lines) -> {
       t Text = ...ls
       Text.lines(t)
     }
-    set lines = (ls Lines, xs List[Text]) -> Lines(List.join(xs, "\\n"))
-    from = (xs List[Text]) -> Lines(List.join(xs, "\\n"))
-    update = (ls Lines, line: Text) -> {
+    set @lines = (ls Lines, xs List[Text]) -> Lines(List.join(xs, "\\n"))
+    @from = (xs List[Text]) -> Lines(List.join(xs, "\\n"))
+    @update = (ls Lines, line: Text) -> {
       t Text = ...ls
       Lines("#{t}\\n#{line}")
     }

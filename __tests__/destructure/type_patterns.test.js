@@ -7,12 +7,12 @@ import { expectBehavior, compileSource } from '../helpers.js';
 describe('type patterns', () => {
   const script = `
     type Point(Integer, Integer) {
-      product = (Point(a, b)) -> a * b
-      area = Point(a, b) -> a * b
+      @product = (Point(a, b)) -> a * b
+      @area = Point(a, b) -> a * b
     }
     type Label(Text, size: Integer = 1)
     type Raw(Text) {
-      raw = (Raw(r)) -> r
+      @raw = (Raw(r)) -> r
       as Text = (Raw(r)) -> "<#{r}>"
     }
     Counter = *() -->

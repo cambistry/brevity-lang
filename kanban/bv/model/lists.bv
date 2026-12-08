@@ -8,7 +8,7 @@ use Dir, File
 A file of lines: its blank lines dropped, each line trimmed.
 ------------------------------------------------------------------------
 type Lines(Text) {
-  lines = (ls Lines) -> {
+  @lines = (ls Lines) -> {
     t Text = ...ls
     trimmed List[Text] = List.map(Text.lines(t)) (l) -> { Text.trim(l) }
     List.filter(trimmed) (l) -> { l != "" }
@@ -16,14 +16,14 @@ type Lines(Text) {
   \ A list's lines as slugs: a line written as a path on main (`kanban/tickets/<slug>.md`,
   \ `kanban/finished/<slug>.md`) is its slug, and a line that is neither is no card
   \ (board.mjs's `slugOfLine`). A list written is written in slugs.
-  slugs = (ls Lines) -> {
+  @slugs = (ls Lines) -> {
     t Text = ...ls
     lines List[Text] = Text.lines(t)
     out *List[Text] = []
     i *Integer = 0
     repeat while i < List.size(lines) {
       line = List.at(lines, i) as Text
-      slug Text = Lines.slugOf(Text.trim(line))
+      slug Text = slugOf(Text.trim(line))
       out <- if (slug == "") out else List.append(out, slug)
       i <- i + 1
     }
@@ -37,8 +37,8 @@ type Lines(Text) {
     else if pathed and Text.contains(named, /^[a-z0-9][a-z0-9-]*$/) { named }
     else { "" }
   }
-  set lines = (ls Lines, xs List[Text]) -> Lines(Lines.text(xs))
-  from = (xs List[Text]) -> Lines(Lines.text(xs))
+  set @lines = (ls Lines, xs List[Text]) -> Lines(text(xs))
+  @from = (xs List[Text]) -> Lines(text(xs))
   \ Lines as a file's text: each ends its line.
   text = (xs List[Text]) -> {
     joined = List.join(xs, "\n")

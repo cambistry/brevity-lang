@@ -224,7 +224,7 @@ describe('type construction — a call as a field\'s value', () => {
     type Meta(status: Text | null, created: Text | null)
     type Pair(Text, Integer)
     type Doc(Text) {
-      field = (k Text) -> "#{k}!"
+      @field = (k Text) -> "#{k}!"
     }
     pick = (k Text) -> k
     num = () -> 3

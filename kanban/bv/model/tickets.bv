@@ -19,35 +19,35 @@ A ticket's file: a front matter (between `---` lines) and a body after
 it.
 ------------------------------------------------------------------------
 type TicketFile(Text) {
-  front_matter = (d TicketFile) -> {
+  @front_matter = (d TicketFile) -> {
     t Text = ...d
     head = if (Text.starts_with(t, "---\n")) Text.before(Text.after(t, "---\n"), "\n---\n") else ""
-    created Text | null = TicketFile.field(head, "created")
-    commit Text | null = TicketFile.field(head, "commit")
+    created Text | null = field(head, "created")
+    commit Text | null = field(head, "commit")
     TicketMeta(created: created, commit: commit)
   }
-  set front_matter = (d TicketFile, m TicketMeta) -> {
-    b = TicketFile.body(d)
-    TicketFile("#{TicketFile.head(m)}#{b}")
+  set @front_matter = (d TicketFile, m TicketMeta) -> {
+    b = body(d)
+    TicketFile("#{head(m)}#{b}")
   }
-  body = (d TicketFile) -> {
+  @body = (d TicketFile) -> {
     t Text = ...d
     if (Text.starts_with(t, "---\n")) Text.after(Text.after(t, "---\n"), "\n---\n") else t
   }
   \ Its front matter kept as it is written, whatever it holds.
-  set body = (d TicketFile, b Text) -> {
+  set @body = (d TicketFile, b Text) -> {
     t Text = ...d
     fenced = if (Text.starts_with(t, "---\n")) "---\n#{Text.before(Text.after(t, "---\n"), "\n---\n")}\n---\n" else ""
     TicketFile("#{fenced}#{b}")
   }
   \ Its body's heading (`heading`), "" when it has none.
-  title = (d TicketFile) -> {
-    b = TicketFile.body(d)
-    TicketFile.heading(b)
+  @title = (d TicketFile) -> {
+    b = body(d)
+    heading(b)
   }
   \ Its heading line written anew, or one put first when it has none; the rest kept.
-  set title = (d TicketFile, t Text) -> {
-    b Text = TicketFile.body(d)
+  set @title = (d TicketFile, t Text) -> {
+    b Text = body(d)
     lines = Text.lines(b)
     at *Integer = 0 - 1
     i *Integer = 0
@@ -57,16 +57,16 @@ type TicketFile(Text) {
       i <- i + 1
     }
     rest = if (at < 0) lines else List.concat(List.take(lines, at), List.from(lines, at + 1))
-    doc TicketFile = TicketFile.body(d, List.join(List.concat(["# #{t}"], rest), "\n"))
+    doc TicketFile = body(d, List.join(List.concat(["# #{t}"], rest), "\n"))
     doc
   }
   \ A ticket as its file says: the file's heading its title, or its slug when it has none.
-  ticket = (d TicketFile, slug Text) -> {
-    b = TicketFile.body(d)
-    m TicketMeta = TicketFile.front_matter(d)
-    h Text = TicketFile.heading(b)
+  @ticket = (d TicketFile, slug Text) -> {
+    b = body(d)
+    m TicketMeta = front_matter(d)
+    h Text = heading(b)
     title = if (h == "") slug else h
-    Ticket(slug: slug, title: title, created: m.created ?? "", rejected: TicketFile.rejection(b), commit: m.commit ?? "")
+    Ticket(slug: slug, title: title, created: m.created ?? "", rejected: rejection(b), commit: m.commit ?? "")
   }
   \ A body's heading: its first line that is `#`, a space or a tab, then text (board.mjs's
   \ `^#\s+(.+)$`); "" when none is.

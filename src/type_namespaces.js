@@ -1,15 +1,20 @@
-// A type's namespace: the block of functions a type declaration carries
-// (notes/type-namespaces-2026-11-25.md, notes/type-namespaces-settled-2026-11-27.md).
+// A type's block: a singleton whose members follow an actor's rules
+// (notes/type-namespaces-2026-11-25.md, notes/type-namespaces-settled-2026-11-27.md,
+// notes/a-type-s-block-is-a-singleton-2026-12-07.md).
 //
 //   type Item (count: Integer) {
-//     bump = (i Item) -> Item(count: i.count + 1)
-//     label = (i Item) -> "#{i.count}"
+//     @limit = 10
+//     @bump = (i Item) -> Item(count: capped(i.count + 1))
+//     @label = (i Item) -> "#{i.count}"
+//     capped = (n Integer) -> if (n > limit) limit else n
 //   }
 //
-// Each entry is a function of the actor that declares the type, named `Item__bump`.
-// It is reached through the type: `Item.bump(i)`, `:bump = Item`. On a cell of the
-// type, `i.label` is `Item.label(i)`, and `i.bump!` is `i <- Item.bump(i)` when the
-// entry takes the type first and returns it. On a plain value neither is a form.
+// Each member is a function of the actor that declares the type, named `Item__bump`; a
+// constant is one of nothing. A public (`@`) member is reached through the type:
+// `Item.bump(i)`, `Item.limit`, `:bump = Item`. On a cell of the type, `i.label` is
+// `Item.label(i)`, and `i.bump!` is `i <- Item.bump(i)` when the entry takes the type first
+// and returns it. On a plain value neither is a form. A protected (bare) or private (`#`)
+// member is reached only inside the block.
 import { ownCallType } from './call_types.js';
 import { returnShapes, withTailReply } from './return_shapes.js';
 import { isFn, isList, ownNames, unionOf } from './type_enc.js';
@@ -31,6 +36,17 @@ const dotForm = (n) => (n.args.length === 1
 // What it's asserted to be (`xs[0] as Integer`) stays with it.
 const KEPT = new Set(['loc', 'attestedAsEnc', 'attestedAs']);
 const replace = (n, next) => { for (const k of Object.keys(n)) if (!KEPT.has(k)) delete n[k]; Object.assign(n, next); };
+
+// A dot call's args, as a call's: positional values, then a bag of named ones.
+const callArgs = (args) => {
+  const positional = [];
+  const named = {};
+  for (const a of args || []) {
+    if (a.positional === false || a.name !== undefined && a.expr === undefined) named[a.name] = a.expr ?? { type: 'Identifier', name: a.name };
+    else positional.push(a.expr);
+  }
+  return Object.keys(named).length ? [...positional, { type: 'NamedArgsBag', fields: named }] : positional;
+};
 
 // The statement list that holds `stmt`.
 function findList(node, stmt) {
@@ -70,9 +86,16 @@ export function hoistTypeNamespaces(program) {
     const shown = t.bareName ?? t.name;
     const ns = t.namespace;
     const where = `the block of 'type ${shown}'`;
-    for (const d of ns.stateVarDecls || []) throw new Error(`'${d.name}' in ${where}: a type's block holds functions only, and this is a cell`);
+    // Its constants are what its body binds; it holds no cells (notes/a-type-s-block-is-a-singleton-2026-12-07.md).
+    for (const s of ns.constructorBody || []) {
+      if (s.type === 'RefDecl') throw new Error(`'${s.name}' in ${where}: a type's block holds functions and constants, and this is a cell`);
+      // A destructure's item too (\`@a *Integer, b = …\`).
+      const cell = (s.pattern || []).find(q => q?.cell);
+      if (cell) throw new Error(`'${s.published?.has(cell.name) ? '@' : ''}${cell.name}' in ${where}: a type's block holds functions and constants, and this is a cell`);
+      if (!['TypedAssign', 'DestructureAssign', 'ListDestructure'].includes(s.type)) throw new Error(`${where[0].toUpperCase()}${where.slice(1)} holds functions and constants`);
+    }
     if ((ns.nestedActors || []).length || (ns.types || []).length) {
-      throw new Error(`${where[0].toUpperCase()}${where.slice(1)} holds functions only`);
+      throw new Error(`${where[0].toUpperCase()}${where.slice(1)} holds functions and constants`);
     }
     // `as T = (v) -> …`: a presentation of the type's value as a T.
     const presents = [];
@@ -86,48 +109,75 @@ export function hoistTypeNamespaces(program) {
       presents.push({ clause: c, fn });
     }
     const fieldNames = new Set((t.fields || []).map(f => f.name));
-    const entries = new Map();
-    const puts = new Map();
+    // Every member, by its name without its sigil: its functions and its constants. A member
+    // is public with `@`, protected bare, private with `#`, as an actor's are; only the
+    // public ones are reached from outside (`entries`, `puts`).
+    const members = new Map();
+    const allPuts = new Map();
     const tag = (shown.replace(/::/g, '_'));
     // The hoisted name of an entry: `[]`'s is `at__`, which no name written in Brevity is.
     const hoisted = (name) => (name === '[]' ? 'at__' : name);
+    const sigilOf = (written) => (/^[@#]/.test(written) ? written[0] : '');
+    const baseOf = (written) => written.replace(/^[@#]/, '');
+    const declare = (written, member) => {
+      const base = baseOf(written);
+      if (base.endsWith('__')) throw new Error(`'${written}' in ${where}: a name ending '__' is the compiler's`);
+      if (fieldNames.has(base)) throw new Error(`'${written}' in ${where}: '${shown}' has a field '${base}', and a member of the type can't share its name`);
+      if (members.has(base)) throw new Error(`'${written}' in ${where}: '${base}' is declared once`);
+      members.set(base, { sigil: sigilOf(written), base, name: `${tag}__${hoisted(base)}`, ...member });
+    };
     for (const f of ns.functions || []) {
-      if (typeof f.name !== 'string' || f.actorDef) throw new Error(`${where[0].toUpperCase()}${where.slice(1)} holds functions only`);
-      if (f.name.startsWith('@')) throw new Error(`'${f.name}' in ${where}: a type's functions are reached through the type, so they take no '@': write '${f.name.slice(1)} = …'`);
-      if (f.name.startsWith('#')) throw new Error(`'${f.name}' in ${where}: a type's functions are all reached through the type, so none is private: write '${f.name.slice(1)} = …'`);
+      if (typeof f.name !== 'string' || f.actorDef) throw new Error(`${where[0].toUpperCase()}${where.slice(1)} holds functions and constants`);
       if (f.name.endsWith('!')) throw new Error(`'${f.name}' in ${where}: a type's functions write nothing, so none takes '!'`);
       if (f.name.endsWith('.')) throw new Error(`'${f.name}' in ${where}: a type's functions give a value, so none is silent`);
+      const base = baseOf(f.name);
       if (f.put) {
-        if (puts.has(f.name)) throw new Error(`'set ${f.name}' in ${where}: '${f.name}' has one set`);
-        puts.set(f.name, { fn: f, name: `${tag}__set_${hoisted(f.name)}` });
+        if (allPuts.has(base)) throw new Error(`'set ${f.name}' in ${where}: '${base}' has one set`);
+        allPuts.set(base, { fn: f, sigil: base === '[]' ? '@' : sigilOf(f.name), name: `${tag}__set_${hoisted(base)}` });
         continue;
       }
-      if (fieldNames.has(f.name)) throw new Error(`'${f.name}' in ${where}: '${shown}' has a field '${f.name}', and a function of the type can't share its name`);
       // A `<<` clause is one more clause of the entry: it is hoisted with it, under its name.
       if (f.overloadMode && f.overloadMode !== 'create') {
-        if (!entries.has(f.name)) throw new Error(`'${f.name}' << used before '${f.name}' is defined with '=', in ${where}`);
-        entries.get(f.name).clauses.push(f);
+        if (!members.get(base)?.clauses) throw new Error(`'${f.name}' << used before '${f.name}' is defined with '=', in ${where}`);
+        members.get(base).clauses.push(f);
         continue;
       }
-      if (f.name.endsWith('__')) throw new Error(`'${f.name}' in ${where}: a name ending '__' is the compiler's`);
-      entries.set(f.name, { fn: f, clauses: [f], name: `${tag}__${hoisted(f.name)}` });
+      // An entry, `@[k K]`, is public.
+      declare(base === '[]' ? '@[]' : f.name, { fn: f, clauses: [f] });
     }
+    // A constant is a function of nothing, its value; a destructure's name, one that takes
+    // the destructure's value apart and gives that name.
+    for (const s of ns.constructorBody || []) {
+      if (s.type === 'TypedAssign') {
+        const fn = { type: 'FunctionDecl', name: baseOf(s.name), params: [], body: [{ type: 'Reply', fields: [{ expr: s.value, type: s.typeName ?? null, positional: true }], tailValue: true }] };
+        declare(s.name, { fn, clauses: [fn], constant: true });
+        continue;
+      }
+      for (const item of s.pattern || []) {
+        if (!item.name || item.discard) continue;
+        const fn = { type: 'FunctionDecl', name: item.name, params: [], body: [structuredClone(s), { type: 'ImplicitReturn', expr: { type: 'Identifier', name: item.name }, typeName: item.type ?? null }] };
+        declare(s.published?.has(item.name) ? `@${item.name}` : item.name, { fn, clauses: [fn], constant: true });
+      }
+    }
+    const entries = new Map([...members].filter(([, m]) => m.sigil === '@'));
+    const puts = new Map([...allPuts].filter(([, p]) => p.sigil === '@'));
     // `set name = (v, …) -> T`: the put of the entry `name`, or of the named field `name`.
-    for (const [name, p] of puts) {
-      const get = entries.get(name);
+    for (const [name, p] of allPuts) {
+      const get = members.get(name);
       const field = (t.fields || []).find(f => f.named && f.name === name);
-      if (name === '[]' && !get) throw new Error(`'set [${p.fn.params?.[1]?.name ?? '…'}]' in ${where}: '${shown}' has no '[…]' for it to put`);
+      if (get?.constant) throw new Error(`'set ${p.fn.name}' in ${where}: '${name}' is a constant, and has no set`);
+      if (name === '[]' && !get) throw new Error(`'set @[${p.fn.params?.[1]?.name ?? '…'}]' in ${where}: '${shown}' has no '@[…]' for it to put`);
       if (!get && !field) throw new Error(`'set ${name}' in ${where}: '${shown}' has no entry or named field '${name}' for it to put`);
       // `[]`'s get takes the value and the key; its put, the value, the key and what is set.
       const keys = name === '[]' ? 1 : 0;
       if (get && get.clauses.some(c => (c.params || []).length !== 1 + keys)) {
-        throw new Error(keys ? `'set []' in ${where}: its get, '[…]', takes the type's value and its key` : `'set ${name}' in ${where}: its get, '${name}', takes one param, the type's value`);
+        throw new Error(keys ? `'set @[]' in ${where}: its get, '@[…]', takes the type's value and its key` : `'set ${name}' in ${where}: its get, '${name}', takes one param, the type's value`);
       }
       const ps = p.fn.params || [];
       // An untyped param of a declared function reads as Anything.
       const untyped = ps[0]?.type == null || ps[0].type === 'Anything';
       if (ps.length < 2 + keys || ps[0].rest || ps[0].positional === false || (!untyped && ps[0].type !== shown)) {
-        throw new Error(keys ? `'set [${ps[1]?.name ?? '…'}]' in ${where} takes the type's value, then what is set: 'set [k K] = (v, x X) -> ${shown}'`
+        throw new Error(keys ? `'set @[${ps[1]?.name ?? '…'}]' in ${where} takes the type's value, then what is set: 'set @[k K] = (v, x X) -> ${shown}'`
           : `'set ${name}' in ${where} takes the type's value, then what is set: '(v, …) -> ${shown}'`);
       }
       // Its first param is the current value.
@@ -148,33 +198,73 @@ export function hoistTypeNamespaces(program) {
         presents: { type: 'AsClause', targetType: clause.targetType, negated: false, written: String(clause.targetType) },
       };
     });
-    spaces.set(shown, { t, shown, entries, puts, owner, enc: `:${t.name}`, presentFns });
+    spaces.set(shown, { t, shown, entries, puts, members, allPuts, owner, enc: `:${t.name}`, presentFns });
   }
 
-  // The entries become their owner's functions; a sibling is called by its name.
+  // The members become their owner's functions. Inside the block every member is reached:
+  // a sibling by its name as written (`body(d)`, `@body(d)`, `#helper(d)`), or through the
+  // type (`T.body(d)`), and a constant read by its name is its value.
   for (const space of spaces.values()) {
-    // A sibling called by its name: its put when it's given the put's number of args.
-    const sibling = (n) => {
-      if (n.type !== 'FunctionCallExpr' || n.callee?.type !== 'Identifier') return;
-      const put = space.puts.get(n.callee.name);
-      if (put && (n.args || []).length === put.fn.params.length) n.callee.name = put.name;
-      else if (space.entries.has(n.callee.name)) n.callee.name = space.entries.get(n.callee.name).name;
+    // A member by a name as it's written: a public one bare or with its `@`, a protected one
+    // bare, a private one with its `#`.
+    const memberAt = (written) => {
+      const m = space.members.get(written.replace(/^[@#]/, ''));
+      if (!m) return null;
+      const sigil = /^[@#]/.test(written) ? written[0] : '';
+      return sigil === m.sigil || (sigil === '' && m.sigil === '@') ? m : null;
     };
-    for (const p of space.puts.values()) walk(p.fn.body, sibling);
-    for (const [entry, e] of space.entries) for (const f of e.clauses) {
-      walk(f.body, sibling);
-      f.name = e.name;
+    const putAt = (written, args) => {
+      const p = space.allPuts.get(written.replace(/^[@#]/, ''));
+      return p && args.length === p.fn.params.length ? p : null;
+    };
+    const callOf = (target, args) => ({ type: 'FunctionCallExpr', callee: { type: 'Identifier', name: target.name }, args });
+    // The names a function binds: they hide a member of the name.
+    const boundIn = (f) => {
+      const names = new Set((f.params || []).map(q => q?.name));
+      walk(f.body, (n) => {
+        if (['TypedAssign', 'Assign', 'RefDecl'].includes(n.type) && typeof n.name === 'string') names.add(n.name);
+        if (Array.isArray(n.pattern)) for (const q of n.pattern) if (q?.name) names.add(q.name);
+        if (n.type === 'Function') for (const q of n.params || []) if (q?.name) names.add(q.name);
+      });
+      return names;
+    };
+    const resolve = (f) => {
+      const bound = boundIn(f);
+      walk(f.body, (n, parent) => {
+        if (n.type === 'FunctionCallExpr' && n.callee?.type === 'Identifier' && !bound.has(n.callee.name)) {
+          const target = putAt(n.callee.name, n.args || []) ?? memberAt(n.callee.name);
+          if (target) n.callee.name = target.name;
+          return;
+        }
+        // `T.name(…)` and `T.name` inside: the member, whatever it shows outside.
+        if ((n.type === 'DotCallExpr' || n.type === 'DotAccessExpr') && n.object?.type === 'Identifier' && n.object.name === space.shown && !bound.has(space.shown)) {
+          const name = n.type === 'DotCallExpr' ? n.method : n.property;
+          const args = n.type === 'DotCallExpr' ? callArgs(n.args) : [];
+          const target = n.type === 'DotCallExpr' ? putAt(name, args) ?? space.members.get(name) : space.members.get(name);
+          if (target && (n.type === 'DotCallExpr' || target.constant)) replace(n, { ...callOf(target, args), ...(n.type === 'DotAccessExpr' && { constantRead: true }) });
+          return;
+        }
+        if (n.type === 'Identifier' && !(parent?.type === 'FunctionCallExpr' && parent.callee === n) && !bound.has(n.name)) {
+          const m = memberAt(n.name);
+          if (m?.constant) replace(n, { ...callOf(m, []), constantRead: true });
+        }
+      });
+    };
+    for (const [entry, m] of space.members) for (const f of m.clauses) {
+      resolve(f);
+      f.name = m.name;
       Object.defineProperty(f, 'namespaceOf', { value: { type: space.shown, entry }, configurable: true, enumerable: false });
       space.owner.functions.push(f);
     }
-    for (const [entry, p] of space.puts) {
+    for (const [entry, p] of space.allPuts) {
       const f = p.fn;
+      resolve(f);
       f.name = p.name;
       delete f.put;
       Object.defineProperty(f, 'namespaceOf', { value: { type: space.shown, entry, put: true }, configurable: true, enumerable: false });
       space.owner.functions.push(f);
     }
-    for (const f of space.presentFns) space.owner.functions.push(f);
+    for (const f of space.presentFns) { resolve(f); space.owner.functions.push(f); }
   }
   Object.defineProperty(program, 'typeNamespaces', { value: spaces, configurable: true, enumerable: false });
 }
@@ -186,6 +276,8 @@ export function lowerTypeNamespaces(program) {
   const actors = program.actors || [];
   const entryOf = (space, name, written) => {
     const e = space.entries.get(name);
+    const hidden = space.members?.get(name);
+    if (!e && hidden) throw new Error(`'${written}': '${hidden.sigil}${name}' is ${hidden.sigil === '#' ? 'private' : 'protected'} to the block of 'type ${space.shown}': only an '@' member is reached from outside it`);
     if (!e) throw new Error(`'${written}': '${space.shown}' has no function '${name}'`);
     return e;
   };
@@ -196,16 +288,6 @@ export function lowerTypeNamespaces(program) {
     return entryOf(space, name, written);
   };
   const call = (e, args) => ({ type: 'FunctionCallExpr', callee: { type: 'Identifier', name: e.name }, args });
-  // A dot call's args, as a call's: positional values, then a bag of named ones.
-  const callArgs = (args) => {
-    const positional = [];
-    const named = {};
-    for (const a of args || []) {
-      if (a.positional === false || a.name !== undefined && a.expr === undefined) named[a.name] = a.expr ?? { type: 'Identifier', name: a.name };
-      else positional.push(a.expr);
-    }
-    return Object.keys(named).length ? [...positional, { type: 'NamedArgsBag', fields: named }] : positional;
-  };
 
   const spaceOfEnc = (enc) => [...spaces.values()].find(s => s.enc === enc) ?? null;
   // The entry `name` of the cell `c`'s type, for the sugar on a cell.
@@ -365,7 +447,7 @@ export function lowerTypeNamespaces(program) {
       const entry = space?.entries.get(name);
       const put = space?.puts.get(name);
       const field = keyed ? undefined : (t.fields || []).find(f => f.named && f.name === name);
-      if (keyed && !entry) throw new Error(`'${written}': '${shown}' has no '[…]'`);
+      if (keyed && !entry) throw new Error(`'${written}': '${shown}' has no '@[…]'`);
       if (keyed && !put) throw new Error(`'${written}': '${shown}' has no 'set […]', so its entries are read-only`);
       if (!entry && !field) throw new Error(`'${written}': '${shown}' has no view or named field '${name}'`);
       // The key is read once: a name for it, when it is more than a name or a literal.
@@ -519,7 +601,7 @@ export function lowerTypeNamespaces(program) {
       aliasLists(body, body === actor.initBody || body === actor.constructorBody ? actor : null);
 
       // `x[k]`: the receiver's `[]`. A List's is its element at an Integer index from 0,
-      // `null` out of range; a declared type's is its `[k K] = …`
+      // `null` out of range; a declared type's is its `@[k K] = …`
       // (notes/bracket-access-2026-11-30.md). A literal key on anything else reads an
       // Tuple's part.
       // The names that hold an actor this body or its actor made (\`c = C()\`): their
@@ -617,7 +699,7 @@ export function lowerTypeNamespaces(program) {
         const t = enc !== undefined ? declared.get(enc) : undefined;
         if (t) {
           const entry = spaceOfEnc(enc)?.entries.get('[]');
-          if (!entry) throw new Error(`'${shownSubscript(n)}': '${shownOf(t)}' has no '[…]'`);
+          if (!entry) throw new Error(`'${shownSubscript(n)}': '${shownOf(t)}' has no '@[…]'`);
           replace(n, call(entry, [recv, key]));
           // What a chain reads through it: `c[k].a`; and what the call gives, as a reply.
           Object.defineProperty(n, 'entryGives', { value: givesType(entry), configurable: true, enumerable: false });
@@ -775,6 +857,14 @@ export function lowerTypeNamespaces(program) {
           if (!first || first.positional === false) throw new Error(`'${written}' takes the value to update first`);
           replace(n, updated(`:${n.object.name}`, first.expr, rest, written));
           return;
+        }
+        // `T.limit`: the constant's value.
+        if (n.type === 'DotAccessExpr' && n.object?.type === 'Identifier' && spaces.has(n.object.name) && !values.has(n.object.name) && !cells.has(n.object.name)) {
+          const space = spaces.get(n.object.name);
+          if (space.members.get(n.property)?.constant) {
+            replace(n, { ...call(entryOf(space, n.property, `${space.shown}.${n.property}`), []), constantRead: true });
+            return;
+          }
         }
         // `Item.bump(i)`: the entry, called.
         if (n.type === 'DotCallExpr' && n.object?.type === 'Identifier' && spaces.has(n.object.name) && !values.has(n.object.name) && !cells.has(n.object.name)) {

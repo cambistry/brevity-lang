@@ -10,18 +10,18 @@ import { compileSource, expectBehavior } from '../helpers.js';
 describe('the update operator on a type', () => {
   const script = `
     type Count(Integer) {
-      update = (c Count, by: Integer, times: Integer) -> {
+      @update = (c Count, by: Integer, times: Integer) -> {
         n Integer = ...c
         Count(n + by * times)
       }
     }
     type Ticket(status: Text, n: Integer)
     type Doc(Text) {
-      meta = (d Doc) -> {
+      @meta = (d Doc) -> {
         raw Text = ...d
         Ticket(status: Text.before(raw, "|"), n: 1)
       }
-      set meta = (d Doc, m Ticket) -> Doc("#{m.status}|#{m.n}")
+      set @meta = (d Doc, m Ticket) -> Doc("#{m.status}|#{m.n}")
     }
     c = *Count(1)
     t = *Ticket(status: "open", n: 1)
@@ -183,7 +183,7 @@ describe('the update operator on a type — compile errors', () => {
   it('what follows <| is a declared update\'s args after the value', () => {
     expect(() => compileSource(`
       type Count(Integer) {
-        update = (c Count, by: Integer) -> c
+        @update = (c Count, by: Integer) -> c
       }
       c = *Count(1)
       @go! = { c <| 2 }
@@ -193,7 +193,7 @@ describe('the update operator on a type — compile errors', () => {
   it('_ keeps a field of the free update; a declared update\'s params are its own', () => {
     expect(() => compileSource(`
       type Count(Integer) {
-        update = (c Count, by: Integer) -> c
+        @update = (c Count, by: Integer) -> c
       }
       c = *Count(1)
       @go! = { c <| _ }

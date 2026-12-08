@@ -150,14 +150,14 @@ describe('a nullable param defaults to null', () => {
 
     type Meta(created: Text | null, commit: Text | null)
     type Doc(Text) {
-      meta = (d Doc) -> {
+      @meta = (d Doc) -> {
         t Text = ...d
         Meta(created: t, commit: null)
       }
-      set meta = (d Doc, m Meta) -> {
+      set @meta = (d Doc, m Meta) -> {
         Doc("#{Doc.head(m)}x")
       }
-      head = (m Meta) -> {
+      @head = (m Meta) -> {
         created = if m.created == null { "" } else { "created: #{m.created}\\n" }
         commit = if m.commit == null { "" } else { "commit: #{m.commit}\\n" }
         "#{created}#{commit}"

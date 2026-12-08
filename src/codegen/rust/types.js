@@ -1388,10 +1388,12 @@ function needsJsonWrap(expr) {
          expr.type === 'BinaryExpr' || expr.type === 'Identifier';
 }
 
-function convertBranchExpr(raw, expr, targetType) {
+function convertBranchExpr(raw, expr, targetType, brevityType) {
   // A branch that names a local takes a copy: the local is still read after the \`if\`.
   if (expr.type === 'Identifier' && /^[A-Za-z_][A-Za-z0-9_]*$/.test(raw) && targetType !== 'Value') return `${raw}.clone()`;
   if (targetType === 'Value' && expr.type === 'IntLiteral') return intToValue(raw);
+  // A local of a known type, made a Value as its type is.
+  if (targetType === 'Value' && expr.type === 'Identifier' && /^[A-Za-z_][A-Za-z0-9_]*$/.test(raw) && typeof brevityType === 'string' && brevityType !== 'Anything') return toJsonValue(raw, brevityType);
   if (targetType === 'Value' && needsJsonWrap(expr)) return `json!(${raw})`;
   if (targetType === 'Value') return raw.startsWith('Value::') || raw.startsWith('json!(') || raw.startsWith('bv_val(') ? raw : `bv_val(${raw})`;
   if (targetType === 'String' && expr.type === 'StringLiteral') return `${raw}.to_string()`;

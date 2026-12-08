@@ -8,7 +8,7 @@ import { document as DIR } from '../../opre/dir.mjs';
 const script = `
   use Dir
   type Doc(Text) {
-    title = (d Doc) -> {
+    @title = (d Doc) -> {
       t Text = ...d
       Text.before(t, "\\n")
     }

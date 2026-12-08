@@ -11,15 +11,15 @@ describe('a List\'s []', () => {
     @next = (i Integer) -> { x Integer | null = xs[i + 1]; return x }
 
     type Meta(status: Text, n: Integer) {
-      label = (m Meta) -> "#{m.status}/#{m.n}"
-      set status = (m Meta, s Text) -> Meta(status: "#{s}!", n: m.n)
+      @label = (m Meta) -> "#{m.status}/#{m.n}"
+      set @status = (m Meta, s Text) -> Meta(status: "#{s}!", n: m.n)
     }
     type Board(List[Meta]) {
-      [i Integer] = (b Board) -> {
+      @[i Integer] = (b Board) -> {
         ms List[Meta] = ...b
         ms[i] as Meta
       }
-      set [i Integer] = (b Board, m Meta) -> {
+      set @[i Integer] = (b Board, m Meta) -> {
         ms List[Meta] = ...b
         Board(List.concat(List.take(ms, i), [m], List.from(ms, i + 1)))
       }
@@ -81,13 +81,13 @@ describe('a List\'s []', () => {
 describe('a type\'s []', () => {
   const script = `
     type Bag(List[Text]) {
-      [i Integer] = (b Bag) -> {
+      @[i Integer] = (b Bag) -> {
         xs List[Text] = ...b
         x Text | null = xs[i]
         x
       }
-      [name Text] << (b Bag) -> "#{name}?"
-      set [i Integer] = (b Bag, v Text) -> {
+      @[name Text] << (b Bag) -> "#{name}?"
+      set @[i Integer] = (b Bag, v Text) -> {
         xs List[Text] = ...b
         Bag(List.concat(List.take(xs, i), [v], List.from(xs, i + 1)))
       }
@@ -148,7 +148,7 @@ describe('[] — compile errors', () => {
     expect(() => compileSource(`
       type Item(n: Integer)
       @f = { i Item = Item(n: 1); x Integer = i[0]; return x }
-    `)).toThrow("'i[…]': 'Item' has no '[…]'");
+    `)).toThrow("'i[…]': 'Item' has no '@[…]'");
   });
 
   it('a type\'s as List[…] is not read through', () => {
@@ -160,13 +160,13 @@ describe('[] — compile errors', () => {
         }
       }
       @f = { ls Lines = Lines("a,b"); x Text | null = ls[0]; return x }
-    `)).toThrow("'ls[…]': 'Lines' has no '[…]'");
+    `)).toThrow("'ls[…]': 'Lines' has no '@[…]'");
   });
 
   it('a type with no set [] is read-only', () => {
     expect(() => compileSource(`
       type Bag(List[Text]) {
-        [i Integer] = (b Bag) -> "x"
+        @[i Integer] = (b Bag) -> "x"
       }
       bag *Bag = Bag(["a"])
       @f! = { bag[0] <- "y" }
@@ -176,8 +176,8 @@ describe('[] — compile errors', () => {
   it('a value is no cell to write', () => {
     expect(() => compileSource(`
       type Bag(List[Text]) {
-        [i Integer] = (b Bag) -> "x"
-        set [i Integer] = (b Bag, v Text) -> b
+        @[i Integer] = (b Bag) -> "x"
+        set @[i Integer] = (b Bag, v Text) -> b
       }
       @f! = { bag Bag = Bag(["a"]); bag[0] <- "y" }
     `)).toThrow("'bag[…] <- …': 'bag' is a value, not a cell, and '<-' writes a cell");
@@ -186,18 +186,18 @@ describe('[] — compile errors', () => {
   it('set [] needs a get', () => {
     expect(() => compileSource(`
       type Bag(List[Text]) {
-        set [i Integer] = (b Bag, v Text) -> b
+        set @[i Integer] = (b Bag, v Text) -> b
       }
       @f = () -> 1
-    `)).toThrow("'set [i]' in the block of 'type Bag': 'Bag' has no '[…]' for it to put");
+    `)).toThrow("'set @[i]' in the block of 'type Bag': 'Bag' has no '@[…]' for it to put");
   });
 
   it('[] takes one key', () => {
     expect(() => compileSource(`
       type Grid(List[Text]) {
-        [r Integer, c Integer] = (g Grid) -> "x"
+        @[r Integer, c Integer] = (g Grid) -> "x"
       }
       @f = () -> 1
-    `)).toThrow("'[…]' in a type's block takes one key");
+    `)).toThrow("'@[…]' in a type's block takes one key");
   });
 });
