@@ -24,7 +24,15 @@ Its lone form, `@body = self(t) -> { … }` with no parens, is this ticket's too
 takes a lone `Name(…) ->` as the param (`typePatternParamAhead`, from
 `a-lone-type-pattern-param-takes-no-parens`); `self` joins it here.
 
-## Blocked
+## Lands after
 
-Waits on `a-type-s-block-is-a-singleton` landing (in To Do, 2026-12-07). Nothing done yet: no
-branch. Next: once it lands, branch from `main` and build the three uses.
+The branch is built on `t/a-type-s-block-is-a-singleton` (in Review) and carries its commit.
+Land that first; a rebase then drops it from this branch. Landing this one first lands both.
+
+## Done
+
+The parser reads `self` in a type's block as the type's name, so every use follows: a param's
+type, a type pattern (alone with no parens, or beside other params) and a construction, in a
+type's block nested in an actor too. Tests: `__tests__/types/type_block_members.test.js`
+(second describe), js, erlang and rust. The board's `TicketFile` uses it, and
+`type-patterns-2026-12-06.md`'s open item is settled.
