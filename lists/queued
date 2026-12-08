@@ -3,7 +3,6 @@ a-typed-destructure-item-doesn-t-check-its-value
 infer-type-types-actor-function-and-anything-values
 erlang-and-rust-a-call-on-an-instance-a-function-replies-goes-to-null
 no-type-is-a-compile-error-everywhere
-rust-inliners-drop-statements-they-don-t-generate
 a-read-of-an-instance-s-public-cell-replies-untyped
 tests-for-packed-reply-marks
 the-call-typing-loop-is-bounded
