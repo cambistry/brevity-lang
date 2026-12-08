@@ -27,3 +27,20 @@ Want:
 
 Done when: a dom test sends an untagged op with args to an element and gets it refused, the
 browser runtime reads no named part from values, and the dom and browser projects are green.
+
+## Rejected (the user, 2026-12-07)
+
+The runtime part of the branch (`t/the-browser-s-element-actors-refuse-an-op-with-args-and-no-ty`,
+ae6b8887) is as wanted: routing refuses an op with args and no `ty`, `argsOf` splits by the tags
+alone, and compiled js tags a call on an actor held by its address, an address arg as `*`. Keep it.
+
+The tests aren't. `__tests__/html/element.dom.test.js` gains an in-file helper, `fieldTags`, placed
+between two imports, that guesses a `$new` payload's tags from its values (every array
+`List[Text]`, every number `Integer`). It breaks the testing rule (no in-file wrappers, step
+builders or assertion helpers; each step literal), and it does in the test what the ticket takes
+out of the runtime: reading types from values. And the tests tag address args `'Anything'`, where
+compiled code sends `'*'`.
+
+Wanted: `fieldTags` gone; each `$new` send that `makeAttached` makes, and every other, with its
+`ty` written out literally at its call site; address args tagged `*`, as compiled code sends them.
+The runtime and compiled-js changes stay as they are. Moved to Queued.
