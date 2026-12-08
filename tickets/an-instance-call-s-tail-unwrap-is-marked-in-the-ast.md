@@ -19,3 +19,13 @@ Want: the lowering that makes the call (`lowerBareMemberCalls`, `src/bare_calls.
 node (an instance call, its reply packed), and both targets unwrap on that mark alone. Tests:
 the cases in `__tests__/classes/instance_cell_reads.test.js` stay green, plus one dot call of
 another kind as a function's tail on erlang, replying its value once.
+
+## Also (from review of `fix-reactive-reads-through-instances-lose-subscriptions`, 2026-12-07)
+
+Two more of the same kind, in that ticket's erlang:
+- `erlTailReply` (src/codegen/erlang/program.js) unwraps a tail call on an actor of a type not
+  known by a regex on the generated code: `/bv_object_pack\(bv_(child|inst)_call_\(/.test(val)`.
+  The same mark on the node settles it.
+- `erlEachCall` (src/codegen/erlang/expressions.js) takes a lambda as ending in a writer, whose
+  reply may hold nothing, when its tail callee's name ends in `!`. Decide it from the callee's
+  reply, not its spelling.
