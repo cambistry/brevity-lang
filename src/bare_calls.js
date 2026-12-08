@@ -6,6 +6,7 @@
 
 import { buildActorMap, resolveSuperclassChain } from './subclass.js';
 import { classNameOf } from './codegen/enc_names.js';
+import { ownCallType } from './call_types.js';
 import { isFn, show, intern, translate } from './type_enc.js';
 import { encodeTypeText } from './parser_types.js';
 
@@ -164,6 +165,19 @@ export function lowerBareMemberCalls(ast, remotesParsed = {}) {
   const classes = new Set(ast.actors.filter(a => a.name).map(a => a.name));
   for (const actor of ast.actors) for (const f of actor.functions || []) if (f.actorDef && typeof f.name === 'string') classes.add(f.name);
   const isCtor = (n) => n?.type === 'FunctionCallExpr' && n.callee?.type === 'Identifier' && classes.has(n.callee.name);
+  // A class's public cell (\`@n *Integer\`) or published constructor param (\`*(@name: Text)\`), by
+  // its bare name: its declared type.
+  const byName = new Map(ast.actors.filter(a => a.name).map(a => [a.name, a]));
+  const memberCellType = (cls, name) => {
+    const a = cls ? byName.get(cls) : undefined;
+    if (!a) return undefined;
+    const cell = (a.stateVarDecls || []).find(d => d.name === '@' + name);
+    if (cell) return cell.typeNameEnc;
+    const param = (a.initParams || []).find(p => p.accessor === name);
+    if (param) return param.typeEnc;
+    // Or a public function of it: its reply's type, where it has one.
+    return ownCallType(a, '@' + name);
+  };
   // A service's own construction (`File("…")`, `Dir("…")`): the service, whose document it answers to.
   const serviceOf = (n) => (n?.type === 'FunctionCallExpr' && n.callee?.type === 'Identifier' && remotesParsed[n.callee.name] ? n.callee.name : null);
   for (const actor of ast.actors || []) {
@@ -176,21 +190,29 @@ export function lowerBareMemberCalls(ast, remotesParsed = {}) {
     const top = [actor.initBody, actor.constructorBody].filter(Array.isArray);
     if (top.length) bodies.push({ body: top, params: [] });
     for (const fn of bodies) {
-      const actorLocals = new Set();
+      // Each name that holds an actor, by its class where that's known.
+      const actorLocals = new Map();
+      // Those a lambda's or the class's constructor's param holds: their members typed by the class.
+      const viaParams = new Set();
       const shadowed = new Set();
       const services = new Map(fileServices);
       const scan = (n) => {
         if (!n || typeof n !== 'object') return;
         if (Array.isArray(n)) { n.forEach(scan); return; }
         if ((n.type === 'Assign' || n.type === 'TypedAssign') && typeof n.name === 'string') {
-          if (isCtor(n.value) || (n.type === 'TypedAssign' && classes.has(classNameOf(n.typeNameEnc)))) actorLocals.add(n.name);
+          if (isCtor(n.value)) actorLocals.set(n.name, n.value.callee.name);
+          else if (n.type === 'TypedAssign' && classes.has(classNameOf(n.typeNameEnc))) actorLocals.set(n.name, classNameOf(n.typeNameEnc));
           else if (serviceOf(n.value)) services.set(n.name, serviceOf(n.value));
           else shadowed.add(n.name);
         }
+        // A lambda's param typed with a class holds an actor too: \`(b Box) -> { b.n }\`.
+        if (n.type === 'Function') for (const p of n.params || []) if (p?.name && classes.has(classNameOf(p.typeEnc))) { actorLocals.set(p.name, classNameOf(p.typeEnc)); viaParams.add(p.name); }
         for (const v of Object.values(n)) if (v && typeof v === 'object') scan(v);
       };
       scan(fn.body);
-      for (const p of fn.params || []) if (p?.name) { if (classes.has(classNameOf(p.typeEnc))) actorLocals.add(p.name); else shadowed.add(p.name); }
+      for (const p of fn.params || []) if (p?.name) { if (classes.has(classNameOf(p.typeEnc))) actorLocals.set(p.name, classNameOf(p.typeEnc)); else shadowed.add(p.name); }
+      // So does a class's constructor param typed with one: \`Link = *(peer Peer) -> { … peer.name }\`.
+      for (const p of actor.initParams || []) if (p?.name && classes.has(classNameOf(p.typeEnc)) && !shadowed.has(p.name)) { actorLocals.set(p.name, classNameOf(p.typeEnc)); viaParams.add(p.name); }
       const isActor = (o) => isCtor(o) ||
         (o?.type === 'Identifier' && actorLocals.has(o.name) && !shadowed.has(o.name));
       const docFunction = (o, m) => o?.type === 'Identifier' && !shadowed.has(o.name) && !actorLocals.has(o.name) &&
@@ -216,8 +238,15 @@ export function lowerBareMemberCalls(ast, remotesParsed = {}) {
           const args = params.map(p => ({ ...(!p.positional && { name: p.name }), expr: { type: 'Identifier', name: p.name }, typeName: null, positional: p.positional }));
           return { type: 'Function', params, body: null, expr: { type: 'DotCallExpr', object, method: node.member, args }, returnType: null };
         }
+        // A call on an actor of a class of ours: its reply typed by the function's.
+        if (node.type === 'DotCallExpr' && node.resultTypeEnc === undefined && node.object?.type === 'Identifier' && viaParams.has(node.object.name) && isActor(node.object)) {
+          const t = memberCellType(actorLocals.get(node.object.name), node.method);
+          if (t !== undefined) node.resultTypeEnc = t;
+        }
         if (node.type === 'DotAccessExpr' && (isActor(node.object) || docFunction(node.object, node.property))) {
-          return { ...node, type: 'DotCallExpr', method: node.property, args: [], property: undefined };
+          // A public cell or published param of a class of ours: the call replies its value, of its type.
+          const t = node.object?.type === 'Identifier' && viaParams.has(node.object.name) ? memberCellType(actorLocals.get(node.object.name), node.property) : undefined;
+          return { ...node, type: 'DotCallExpr', method: node.property, args: [], property: undefined, ...(t !== undefined && { resultTypeEnc: t }) };
         }
         return node;
       };

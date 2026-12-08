@@ -391,7 +391,9 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
       const val = retType !== undefined ? toJsonValue(raw, retType) : `bv_val(${raw})`;
       const needsTmp = implicitReturn.expr.type === 'FunctionCallExpr' || implicitReturn.expr.type === 'DotCallExpr';
       if (needsTmp) {
-        lines.push(`                let _impl_ret = ${raw};`);
+        // A call on an instance replies its reply's list: of one value of a known type, that value.
+        const ofInstance = implicitReturn.expr.type === 'DotCallExpr' && retType !== undefined && /_dispatch_at\(/.test(raw);
+        lines.push(`                let _impl_ret = ${ofInstance ? `BvObject::pack(&${raw}).one_as("_impl_ret")` : raw};`);
         const tmpVal = retType !== undefined ? toJsonValue('_impl_ret', retType) : 'bv_val(_impl_ret)';
         lines.push(`                re = Some(Value::Array(vec![${forceJsonWrap(tmpVal)}]));`);
       } else {
@@ -964,7 +966,9 @@ function genRustChildPublicFnCode(fn, eCtx, classTypes = new Map(), isPublic = f
     const val = retType !== undefined ? toJsonValue(raw, retType) : `bv_val(${raw})`;
     const needsTmp = implicitReturn.expr.type === 'FunctionCallExpr' || implicitReturn.expr.type === 'DotCallExpr';
     if (needsTmp) {
-      lines.push(`                let _impl_ret = ${raw};`);
+      // A call on an instance replies its reply's list: of one value of a known type, that value.
+      const ofInstance = implicitReturn.expr.type === 'DotCallExpr' && retType !== undefined && /_dispatch_at\(/.test(raw);
+      lines.push(`                let _impl_ret = ${ofInstance ? `BvObject::pack(&${raw}).one_as("_impl_ret")` : raw};`);
       const tmpVal = retType !== undefined ? toJsonValue('_impl_ret', retType) : 'bv_val(_impl_ret)';
       lines.push(`                re = Some(Value::Array(vec![${forceJsonWrap(tmpVal)}]));`);
     } else {

@@ -431,6 +431,8 @@ function genFn(ctx, fn) {
 function erlTailReply(ctx, expr, typeEnv, val) {
   const t = inferType(expr, typeEnv);
   const v = `Tail_${ctx.sendCounter++}`;
+  // A call on an actor replies its packed reply: of one value of a known type, that value.
+  if (expr?.type === 'DotCallExpr' && typeof t === 'string') val = `bv_object_one(${val})`;
   // A type's value goes in its wire form, tagged from the value as it was.
   const wire = (t === undefined || t === null ? null : erlTypeWireWrap(ctx, v, t)) || v;
   return `begin ${v} = ${val}, {ok, [${wire}], [${erlSlotTag(ctx, t === undefined || t === null ? 'Anything' : t, v)}]} end`;

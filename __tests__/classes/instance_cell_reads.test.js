@@ -1,0 +1,50 @@
+import { expectBehavior } from '../helpers.js';
+
+// An instance's public cell, or its published constructor param, read by its name: its value,
+// however the instance is reached (a name, a lambda's param, a constructor's param).
+describe('an instance\'s public cell, read through a reference', () => {
+  const script = `
+    Box = *(start Integer) -> {
+      @n *Integer = start
+      @get = { @n }
+    }
+    Peer = *(@name: Text) -> {
+      @hi = { name }
+    }
+    Link = *(peer Peer) -> {
+      @name = { peer.name }
+      @shown = { "<#{peer.name}>" }
+    }
+    boxes List[Box] = [Box(1), Box(2)]
+    p = Peer(name: "p")
+    l = Link(p)
+    @viaCell = { List.map(boxes) (b Box) -> { b.n } }
+    @viaGet = { List.map(boxes) (b Box) -> { b.get() } }
+    @atCell = {
+      b = List.at(boxes, 0) as Box
+      return b.n
+    }
+    @viaParam = { l.name() }
+    @viaParamShown = { l.shown() }
+  `;
+
+  it('through a lambda\'s param, a getter, and bound from a List', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'viaCell', from: 'c' } },
+      { output: { id: '1', re: [[1, 2]], ty: [['%t', 'List', ['Integer']]], to: 'c' } },
+      { input: { id: '2', op: 'viaGet', from: 'c' } },
+      { output: { id: '2', re: [[1, 2]], ty: [['%t', 'List', ['Integer']]], to: 'c' } },
+      { input: { id: '3', op: 'atCell', from: 'c' } },
+      { output: { id: '3', re: [1], ty: ['Integer'], to: 'c' } },
+    );
+  });
+
+  it('a published constructor param, through a constructor\'s param', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'viaParam', from: 'c' } },
+      { output: { id: '1', re: ['p'], ty: ['Text'], to: 'c' } },
+      { input: { id: '2', op: 'viaParamShown', from: 'c' } },
+      { output: { id: '2', re: ['<p>'], ty: ['Text'], to: 'c' } },
+    );
+  });
+});
