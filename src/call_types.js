@@ -295,8 +295,16 @@ export function markFieldTypes(ast) {
   const table = new Map([...buildTypeTable(ast).values()].map(e => [e.key, e]));
   // An anonymous shape's named entries, its trailing object.
   const namedOf = (enc) => (isShape(enc) && isNamedEntries(enc.at(-1)) ? enc.at(-1) : null);
+  const byName = new Map((ast.actors || []).map(a => [a.name ?? null, a]));
   const fieldOf = (enc, name) => {
     if (isShape(enc)) return namedOf(enc)?.[name];
+    // An instance of one of the file's classes: a cell it publishes (`@es`, read `b.es`) is
+    // its getter's reply, the cell's type.
+    if (isInstance(enc)) {
+      const names = ownNames(enc);
+      const cls = names?.length === 1 ? byName.get(names[0]) : null;
+      return cls && (cls.functions || []).some(f => f.name === '@' + name && f.cellGetter) ? ownCallType(cls, '@' + name) : undefined;
+    }
     const f = table.get(enc)?.fields?.find(x => x.name === name);
     return f && !(f.optional && f.defaultValue === undefined) ? f.paramTypeEnc : undefined;
   };

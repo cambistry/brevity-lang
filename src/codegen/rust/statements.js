@@ -2255,6 +2255,8 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
           let val = genRustExpr(s.value, typeEnv);
           if ((knownType === 'Text' || knownType === 'Blob') && s.value.type === 'StringLiteral') val += '.to_string()';
           if (knownType && knownType.includes?.('|') && s.value.type !== 'NullLiteral' && s.value.type !== 'IfExpr') val = `bv_val(${val})`;
+          // A read of an instance's cell is its reply's one value, a Value: as the type it reads.
+          if (s.value.type === 'DotAccessExpr' && RUST_ONE_END.test(val.replace(/\s*\}$/, ''))) val = convertFromValue(val, knownType);
           lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(knownType)} = ${val};`);
         } else {
           let val = genRustExpr(s.value, typeEnv);

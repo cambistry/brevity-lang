@@ -685,3 +685,4 @@ a-destructure-s-names-take-their-reply-slots-types
 rust-inliners-drop-statements-they-don-t-generate
 the-call-typing-loop-is-bounded
 unused-value-tests-cover-a-write-in-parens
+a-read-of-an-instance-s-public-cell-replies-untyped

@@ -212,10 +212,12 @@ export function lowerAs(ast) {
         delete f.typeEnc;
         Object.assign(f, { spread: true, name, localObject: true });
       } else {
-        // The field reads the local, typed as the call's reply (src/call_types.js).
+        // The field reads the local, typed as the call's reply or the cell read
+        // (src/call_types.js).
         if (f.expr) f.expr = { type: 'Identifier', name };
         else f.value = { type: 'Identifier', name };
-        if (source.resultTypeEnc !== undefined) f.typeEnc = source.resultTypeEnc;
+        const t = source.resultTypeEnc ?? source.fieldTypeEnc;
+        if (t !== undefined) f.typeEnc = t;
       }
     }
   };
