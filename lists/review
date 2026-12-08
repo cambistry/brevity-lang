@@ -7,3 +7,4 @@ the-browser-s-element-actors-refuse-an-op-with-args-and-no-ty
 lineal-closer-with-a-space
 erlang-and-rust-reactive-reads-through-held-instances-don-t-propagate
 parallel-assignment-declares-public-cells
+a-bind-of-a-value-nothing-types-is-a-compile-error
