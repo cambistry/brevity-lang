@@ -6,3 +6,4 @@ js-a-list-mapped-from-instance-calls-in-a-class-replies-a-cons-list
 the-browser-project-fails-34-tests-on-main
 rust-inliners-drop-statements-they-don-t-generate
 rust-a-construction-in-a-file-level-construction-s-args-doesn-t-build
+a-read-of-an-instance-s-public-cell-replies-untyped
