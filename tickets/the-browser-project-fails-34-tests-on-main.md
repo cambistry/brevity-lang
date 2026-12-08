@@ -1,6 +1,6 @@
 ---
 created: 2026-12-07
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/the-browser-project-fails-34-tests-on-main
+commit: https://github.com/cambistry/brevity-lang/commit/33e6353c50283b2fc25279c6aa61d4ed319842bf
 ---
 # The browser project fails 34 tests on main
 
