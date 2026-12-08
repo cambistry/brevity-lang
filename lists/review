@@ -9,4 +9,3 @@ erlang-and-rust-reactive-reads-through-held-instances-don-t-propagate
 parallel-assignment-declares-public-cells
 a-bind-of-a-value-nothing-types-is-a-compile-error
 a-bare-lambda-mid-body-is-accepted-and-dropped
-be-able-to-retitle-a-ticket-file
