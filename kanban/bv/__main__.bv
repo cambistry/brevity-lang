@@ -90,6 +90,13 @@ rejecting *Text = ""
 reason *Text = ""
 
 ------------------------------------------------------------------------
+`s`: the ticket whose file is renamed ("" when none is), and the slug
+as it's typed.
+------------------------------------------------------------------------
+renaming *Text = ""
+newSlug *Text = ""
+
+------------------------------------------------------------------------
 The claims, by the slug claimed: the station, its handle and colour, the
 tag a card shows (` [handle]`, ` [handle: Blocked]` flagged blocked, and
 its age once stale), whether this station holds it, whether it's stale,
@@ -585,6 +592,9 @@ keysLine = () -> {
   dim = (t Text) -> "\u{1b}[2m#{t}\u{1b}[0m"
   if prompting {
     fit("New ticket title: #{prompt}", width)
+  } else if renaming != "" {
+    hint = "  enter rename  esc cancel"
+    "#{fit("Rename #{renaming}.md to: #{newSlug}█", Math.max(0, width - Text.size(hint)))}#{dim(fit(hint, Math.min(width, Text.size(hint))))}"
   } else if rejecting != "" {
     hint = "  enter add  esc skip"
     "#{fit("Rejected because: #{reason}█", Math.max(0, width - Text.size(hint)))}#{dim(fit(hint, Math.min(width, Text.size(hint))))}"
@@ -614,7 +624,7 @@ keysLine = () -> {
   } else {
     \ `g` only for a ticket with a commit to open.
     hub = if (commitOf(selected) == "") "" else "g github  "
-    dim(fit("arrows move  space grab  m move to  j jump to  enter view  / filter  f #{if (split) "full" else "split"}  e edit  d delete  u release  b block  c/C copy slug/title  #{hub}n new  r reload  q quit", width))
+    dim(fit("arrows move  space grab  m move to  j jump to  enter view  / filter  f #{if (split) "full" else "split"}  e edit  s rename  d delete  u release  b block  c/C copy slug/title  #{hub}n new  r reload  q quit", width))
   }
 }
 
@@ -1226,6 +1236,52 @@ rejectKey! = (k Text) -> {
 }
 
 ------------------------------------------------------------------------
+Typing a ticket's new slug, its title's offered first: enter renames its
+file, esc doesn't. What's typed is made a slug as a title is.
+------------------------------------------------------------------------
+renameKey! = (k Text) -> {
+  if k == "enter" {
+    from = renaming
+    renaming <- ""
+    to Text = Tickets.slug_of(newSlug)
+    rename!(from, to)
+  }
+  else if k == "esc" or k == "ctrl-c" { renaming <- "" }
+  else if k == "backspace" { newSlug <- Text.take(newSlug, Math.max(0, Text.size(newSlug) - 1)) }
+  else if k == "space" { newSlug <- "#{newSlug}-" }
+  else if Text.size(k) == 1 { newSlug <- "#{newSlug}#{k}" }
+}
+
+------------------------------------------------------------------------
+A ticket's file under a new slug, and the slug with it: in its lists,
+its claim and blocked flag, and every ticket that names it. Not once the
+slug has gone beyond `kanban` (a `t/<slug>` branch, a landed line),
+where a rename can't follow it.
+------------------------------------------------------------------------
+rename! = (from Text, to Text) -> {
+  gone Text = Sync.escaped!(from)
+  if to == from {
+    message <- "#{from}.md unchanged"
+  } else if gone != "" {
+    message <- "#{from} has #{if (gone == "landed") "landed" else "a branch"}: its slug stays"
+  } else {
+    r Text = Tickets.rename!(from, to)
+    if r == "ok" {
+      Board.rename!(from, to)
+      Claims.rename!(from, to)
+      Tickets.mention!(from, to)
+      refresh!
+      refreshClaims!
+      focus!(to)
+      message <- "renamed #{from}.md to #{to}.md"
+      sync!
+    } else {
+      message <- if (r == "conflict") "#{to}.md is already a ticket" else "#{from}.md is missing"
+    }
+  }
+}
+
+------------------------------------------------------------------------
 After `d`: `y` deletes the ticket, its file and its cards; any other key
 doesn't.
 ------------------------------------------------------------------------
@@ -1408,6 +1464,13 @@ browseKey! = (k Text) -> {
     openCommit!(s)
   }
   if k == "e" { edit! }
+  if k == "s" {
+    s = selected
+    if s != "" {
+      renaming <- s
+      newSlug <- Tickets.slug_of(titleOf(s))
+    }
+  }
   if k == "u" {
     s = selected
     if s != "" and List.contains(claimSlugs, s) {
@@ -1441,7 +1504,7 @@ browseKey! = (k Text) -> {
 key! = (k Text) -> {
   inKey <- true
   message <- ""
-  if (prompting) promptKey!(k) else if (rejecting != "") rejectKey!(k) else if (confirming != "") confirmKey!(k) else if (peeking != "") peekKey!(k) else if (filtering) filterKey!(k) else if (jumping) jumpKey!(k) else if (picking) pickKey!(k) else if (grabbed != "") carryKey!(k) else browseKey!(k)
+  if (prompting) promptKey!(k) else if (renaming != "") renameKey!(k) else if (rejecting != "") rejectKey!(k) else if (confirming != "") confirmKey!(k) else if (peeking != "") peekKey!(k) else if (filtering) filterKey!(k) else if (jumping) jumpKey!(k) else if (picking) pickKey!(k) else if (grabbed != "") carryKey!(k) else browseKey!(k)
   here = selected
   cursorCard <- here
   inKey <- false
@@ -1464,7 +1527,7 @@ heldY *Integer = 0
 dragging *Boolean = false
 
 mouse! = (kind Text, x Integer, y Integer, at Integer) -> {
-  browsing = not prompting and rejecting == "" and confirming == "" and peeking == "" and not filtering and not jumping and not picking and grabbed == ""
+  browsing = not prompting and renaming == "" and rejecting == "" and confirming == "" and peeking == "" and not filtering and not jumping and not picking and grabbed == ""
   if pressing and (kind == "drag" or kind == "release") {
     drag!(kind, x, y)
     paint!
@@ -1715,7 +1778,7 @@ rebased onto, nothing pushed. While a card is carried or a key is
 awaited it waits for the next.
 ------------------------------------------------------------------------
 poll! = {
-  if grabbed == "" and not prompting and rejecting == "" and confirming == "" and not filtering { Sync.poll... }
+  if grabbed == "" and not prompting and renaming == "" and rejecting == "" and confirming == "" and not filtering { Sync.poll... }
 }
 
 ------------------------------------------------------------------------

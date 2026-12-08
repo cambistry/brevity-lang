@@ -128,6 +128,24 @@ into Inbox, as `place!` does.
 }
 
 ------------------------------------------------------------------------
+A card under a new slug: put after the old in each list that holds it,
+then the old out of every list, each a move (Lists), so a sync that
+rebases makes them again. A card in Inbox is in no list, and has none.
+------------------------------------------------------------------------
+@rename! = (from Text, to Text) -> {
+  ns List[Text] = Lists.statuses()
+  i *Integer = 0
+  repeat while i < List.size(ns) {
+    status = List.at(ns, i) as Text
+    held List[Text] = Lists.cards(status)
+    if List.contains(held, from) { Lists.place_near!(to, status, from, "", 0) }
+    i <- i + 1
+  }
+  Lists.remove!(from)
+  arrange!
+}
+
+------------------------------------------------------------------------
 Kept current: arranged as each list is read, and again as one changes,
 on disk or through here, or as the ticket files listed change.
 ------------------------------------------------------------------------

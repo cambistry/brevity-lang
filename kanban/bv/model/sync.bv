@@ -169,6 +169,22 @@ current! = {
 }
 
 ------------------------------------------------------------------------
+Where a ticket's slug has gone beyond `kanban`, which keeps a rename
+from reaching it: "a branch" (`t/<slug>`, here or on origin), "landed"
+(a line of `kanban/landed` on `main`, here or on origin), or "" for
+neither.
+------------------------------------------------------------------------
+@escaped! = (slug Text) : Text -> {
+  here Integer = code!(["rev-parse", "--verify", "-q", "refs/heads/t/#{slug}"])
+  there Integer = code!(["rev-parse", "--verify", "-q", "refs/remotes/origin/t/#{slug}"])
+  if here == 0 or there == 0 { return "a branch" }
+  mine = out!(["show", "refs/heads/main:kanban/landed"])
+  theirs = out!(["show", "refs/remotes/origin/main:kanban/landed"])
+  landed List[Text] = List.map(Text.lines("#{mine}\n#{theirs}")) (l Text) -> { Text.trim(l) }
+  if (List.contains(landed, slug)) "landed" else ""
+}
+
+------------------------------------------------------------------------
 Each committed list given back the cards it held that it doesn't now,
 before the lists are put back as committed: `checkout` writes them one
 at a time, in its own order, and one that takes a card out before the

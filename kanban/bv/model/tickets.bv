@@ -438,3 +438,53 @@ with the reason, appended (notes/rejection-comments-2026-12-02.md).
 @set_body! = (slug Text, b Text) -> {
   tickets[fileOf(slug)].body <- b
 }
+
+\ The slug a title gives (slugify): what a rename offers first.
+@slug_of = (title Text) -> slugify(title)
+
+------------------------------------------------------------------------
+A ticket's file renamed, its text as it is: written under its new slug
+only if none has it, then the old deleted. "ok", "conflict" when the new
+slug has a file, or "missing" when the old has none.
+------------------------------------------------------------------------
+@rename! = (from Text, to Text) -> {
+  text, version = tickets[fileOf(from)].read
+  if text == null { return "missing" }
+  r Text = tickets[fileOf(to)].write!(TicketFile(text ?? ""), if: null)
+  if r == "ok" { tickets[fileOf(from)].delete!(if: version) }
+  return r
+}
+
+------------------------------------------------------------------------
+Each ticket's text with a slug written for another, where it stands as a
+word of its own: not part of a longer slug (`x` in `x-ray` stays).
+------------------------------------------------------------------------
+@mention! = (from Text, to Text) -> {
+  ns = tickets.names
+  i *Integer = 0
+  repeat while i < List.size(ns) {
+    name = List.at(ns, i) as Text
+    text, version = tickets[name].read
+    was = text ?? ""
+    now = swapped(was, from, to)
+    if now != was { tickets[name].write!(TicketFile(now), if: version) }
+    i <- i + 1
+  }
+}
+slugChar = (c Text) -> c != "" and Text.contains("abcdefghijklmnopqrstuvwxyz0123456789-", c)
+swapped = (text Text, from Text, to Text) : Text -> {
+  out *Text = ""
+  rest *Text = text
+  at *Integer = Text.index_of(rest, from)
+  repeat while at >= 0 {
+    before = Text.take(rest, at)
+    after = Text.from(rest, at + Text.size(from))
+    upto = "#{out}#{before}"
+    prev = if (Text.size(upto) == 0) "" else Text.from(upto, Text.size(upto) - 1)
+    word = not slugChar(prev) and not slugChar(Text.take(after, 1))
+    out <- "#{upto}#{if (word) to else from}"
+    rest <- after
+    at <- Text.index_of(rest, from)
+  }
+  "#{out}#{rest}"
+}

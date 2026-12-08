@@ -243,6 +243,24 @@ describe('the board\'s sync', () => {
     git(kanban, 'reset', '-q', '--', 'tickets/alpha.md');
   });
 
+  it('a slug gone beyond kanban, which a rename can\'t follow: a t/<slug> branch, here or on origin, or a line of main\'s kanban/landed', async () => {
+    const [main] = host.roots;
+    const escaped = async (slug) => (await host.send(main, { id: '1', op: [[slug], 'escaped!'], ty: [['Text']], to: './model/sync', from: 'c' })).re[0];
+    git(kanban, 'branch', 't/alpha');
+    git(kanban, 'update-ref', 'refs/remotes/origin/t/zeta', 'HEAD');
+    const blob = execFileSync('git', ['hash-object', '-w', '--stdin'], { cwd: kanban, input: 'epsilon\n' }).toString().trim();
+    const inner = execFileSync('git', ['mktree'], { cwd: kanban, input: `100644 blob ${blob}\tlanded\n` }).toString().trim();
+    const tree = execFileSync('git', ['mktree'], { cwd: kanban, input: `040000 tree ${inner}\tkanban\n` }).toString().trim();
+    git(kanban, 'update-ref', 'refs/heads/main', git(kanban, 'commit-tree', tree, '-m', 'main'));
+    expect(await escaped('alpha')).toBe('a branch');
+    expect(await escaped('zeta')).toBe('a branch');
+    expect(await escaped('epsilon')).toBe('landed');
+    expect(await escaped('delta')).toBe('');
+    git(kanban, 'branch', '-D', 't/alpha');
+    git(kanban, 'update-ref', '-d', 'refs/remotes/origin/t/zeta');
+    git(kanban, 'update-ref', '-d', 'refs/heads/main');
+  });
+
   it('q waits for the last sync, and leaves only its failure on the screen', async () => {
     git(kanban, 'remote', 'set-url', 'origin', join(root, 'nowhere.git'));
     await key(' ');

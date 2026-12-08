@@ -125,6 +125,26 @@ A ticket's blocked flag set, or cleared when it's set.
 }
 
 ------------------------------------------------------------------------
+A ticket's claim and blocked flag, under a new slug: its claim's file
+written under it and the old deleted, and its flag's line rewritten.
+------------------------------------------------------------------------
+@rename! = (from Text, to Text) -> {
+  text, version = claims[from].read
+  if text != null {
+    claims[to].write!(ClaimFile(text ?? ""), if: null)
+    claims[from].delete!(if: version)
+  }
+  reflagged!(from, to)
+}
+reflagged! = (from Text, to Text) -> {
+  if not List.contains(flagged, from) { return }
+  now List[Text] = List.map(flagged) (s Text) -> { if (s == from) to else s }
+  flags <- Flags("#{List.join(now, "\n")}\n")
+  flagged <- now
+  @changes <- @changes + 1
+}
+
+------------------------------------------------------------------------
 Kept current: the listing, each claim as it changes, on disk or through
 here, and the flags.
 ------------------------------------------------------------------------

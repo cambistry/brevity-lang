@@ -91,7 +91,7 @@ describe('the board\'s view', () => {
       '- gamma  (not found here: no ticket file in',
       '  this checkout)',
       'Alpha is a ticket with quite a long title that needs wrapping onto a second line and more…',
-      'arrows move  space grab  m move to  j jump to  enter view  / filter  f split  e edit  d d…',
+      'arrows move  space grab  m move to  j jump to  enter view  / filter  f split  e edit  s r…',
     ]);
   });
 
@@ -105,7 +105,7 @@ describe('the board\'s view', () => {
       '- gamma  (not found here: no ticket file in',
       '  this checkout)',
       'Beta  (beta)',
-      'arrows move  space grab  m move to  j jump to  enter view  / filter  f split  e edit  d d…',
+      'arrows move  space grab  m move to  j jump to  enter view  / filter  f split  e edit  s r…',
     ]);
     expect((await key('\x1b[B'))[0]).toBe('« Ideas 3 / 3                               »    To Do 1                                  ›');
     expect((await key('\x1b[B'))[0]).toBe('« Ideas 1 / 3                               »    To Do 1                                  ›');
@@ -315,7 +315,7 @@ describe('the board\'s view', () => {
       '- gamma  (not found here: no ticket file in',
       '  this checkout)',
       'Alpha is a ticket with quite a long title that needs wrapping onto a second line and more…',
-      'arrows move  space grab  m move to  j jump to  enter view  / filter  f split  e edit  d d…',
+      'arrows move  space grab  m move to  j jump to  enter view  / filter  f split  e edit  s r…',
     ]);
   });
 
@@ -363,7 +363,7 @@ describe('the board\'s view', () => {
     const landed = await key('t');
     expect([landed[0], landed[8]]).toEqual([
       ' Ideas 3                                      « To Do 1 / 2                              ›»',
-      'arrows move  space grab  m move to  j jump to  enter view  / filter  f split  e edit  d d…',
+      'arrows move  space grab  m move to  j jump to  enter view  / filter  f split  e edit  s r…',
     ]);
     await key('{');
     // Drafts and Done both have `d`.
@@ -451,12 +451,12 @@ describe('the board\'s view', () => {
   });
 
   it('esc closes it, on the card it reached; f turns the split pane on and off', async () => {
-    expect((await key('\x1b')).slice(7)).toEqual(['Delta  (delta)', 'arrows move  space grab  m move to  j jump to  enter view  / filter  f split  e edit  d d…']);
+    expect((await key('\x1b')).slice(7)).toEqual(['Delta  (delta)', 'arrows move  space grab  m move to  j jump to  enter view  / filter  f split  e edit  s r…']);
     expect((await key('f')).slice(7)).toEqual([
       '──────────────────────────────────────────────────────────────────────────────────────────',
       ' Delta · delta.md',
     ]);
-    expect((await key('f')).slice(7)).toEqual(['Delta  (delta)', 'arrows move  space grab  m move to  j jump to  enter view  / filter  f split  e edit  d d…']);
+    expect((await key('f')).slice(7)).toEqual(['Delta  (delta)', 'arrows move  space grab  m move to  j jump to  enter view  / filter  f split  e edit  s r…']);
   });
 
   it('/ starts a filter: typing narrows every column as it goes, the cursor staying on its card while that matches', async () => {
@@ -542,7 +542,7 @@ describe('the board\'s view', () => {
 
   it('d deletes the ticket under the cursor after a y, its file and its card; any other key keeps it', async () => {
     expect((await key('d'))[8]).toBe('Delete delta-2.md? (y/n)');
-    expect((await key('x'))[8]).toBe('arrows move  space grab  m move to  j jump to  enter view  / filter  f split  e edit  d d…');
+    expect((await key('x'))[8]).toBe('arrows move  space grab  m move to  j jump to  enter view  / filter  f split  e edit  s r…');
     expect(existsSync(join(tickets, 'delta-2.md'))).toBe(true);
     await key('d');
     expect((await key('y')).slice(7)).toEqual([
@@ -564,7 +564,7 @@ describe('the board\'s view', () => {
     expect((await key('r'))[8]).toBe('board read again');
     await key('n');
     await key('a');
-    expect((await key('\x1b'))[8]).toBe('arrows move  space grab  m move to  j jump to  enter view  / filter  f split  e edit  d d…');
+    expect((await key('\x1b'))[8]).toBe('arrows move  space grab  m move to  j jump to  enter view  / filter  f split  e edit  s r…');
     expect(readdirSync(tickets).sort()).toEqual(['alpha.md', 'beta.md', 'delta.md']);
   });
 
@@ -720,6 +720,37 @@ describe('the board\'s view', () => {
     const line = raw.split('\r\n').find((l) => l.includes('Eta'));
     expect(line).toMatch(/^.*\x1b\[7m.*\x1b\[38;5;\d+m[^\x1b]+\x1b\[0m\x1b\[7m/);
     rmSync(join(root, '.kanban', 'claims', 'eta'));
+    await screen();
+  });
+
+  it('s renames the ticket\'s file, its title\'s slug offered: its card, claim, flag and the tickets naming it follow; a slug another ticket has is refused', async () => {
+    const now = new Date().toISOString();
+    writeFileSync(join(tickets, 'eta.md'), '# Eta Theta\n');
+    writeFileSync(join(tickets, 'iota.md'), '# Iota\n\nAfter eta, not eta-ray.\n');
+    writeFileSync(join(root, '.kanban', 'claims', 'eta'), `station: elsewhere\nagent: no\nsince: ${now}\nlast: ${now}\n`);
+    writeFileSync(join(root, '.kanban', 'blocked'), 'eta\n');
+    let lines = [];
+    for (let i = 0; i < 20 && !lines.some((l) => l.includes('Eta Theta')); i++) lines = await screen();
+    expect((await key('s'))[8]).toBe('Rename eta.md to: eta-theta█                                      enter rename  esc cancel');
+    await key('\x1b');
+    await key('s');
+    for (let i = 0; i < 'eta-theta'.length; i++) await key('\x7f');
+    for (const k of 'Theta') await key(k);
+    expect((await key('\r'))[8]).toBe('renamed eta.md to theta.md');
+    expect(existsSync(join(tickets, 'eta.md'))).toBe(false);
+    expect(readFileSync(join(tickets, 'theta.md'), 'utf8')).toBe('# Eta Theta\n');
+    expect(readFileSync(join(tickets, 'iota.md'), 'utf8')).toBe('# Iota\n\nAfter theta, not eta-ray.\n');
+    expect(readFileSync(join(lists, 'rejected'), 'utf8')).toBe('kappa\ntheta\niota\n');
+    expect(existsSync(join(root, '.kanban', 'claims', 'eta'))).toBe(false);
+    expect(readFileSync(join(root, '.kanban', 'claims', 'theta'), 'utf8')).toBe(`station: elsewhere\nagent: no\nsince: ${now}\nlast: ${now}\n`);
+    expect(readFileSync(join(root, '.kanban', 'blocked'), 'utf8')).toBe('theta\n');
+    await key('s');
+    for (let i = 0; i < 'eta-theta'.length; i++) await key('\x7f');
+    for (const k of 'kappa') await key(k);
+    expect((await key('\r'))[8]).toBe('kappa.md is already a ticket');
+    expect(existsSync(join(tickets, 'theta.md'))).toBe(true);
+    rmSync(join(root, '.kanban', 'claims', 'theta'));
+    rmSync(join(root, '.kanban', 'blocked'));
     await screen();
   });
 
