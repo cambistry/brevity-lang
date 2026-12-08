@@ -72,6 +72,6 @@ An actor opens only by its named keys (`:name`, `key: name`): a positional name 
   the one spelling. Given a Point, `(x, y)` alone is the error it is in a body.
 - **A type pattern with its type inferred:** `(i (:meth, :const))` keeps the whole, its type
   inferred. Legal by the grammar; whether to allow it.
-- **A word for a type's own name in its functions** (`raw = (type(r)) -> r`)? Leaning: not yet.
-  The type's name is in scope; a word earns its place where the name isn't known (a function a
-  type shares by `extend`). `Self`, the file's class, was dropped.
+- **A word for a type's own name in its functions:** settled by
+  `a-type-s-block-is-a-singleton-2026-12-07.md`: `self`, in a type's block, is the type, as a
+  param's type (`(d self)`), a type pattern (`self(t) -> …`) and a construction (`self(t)`).

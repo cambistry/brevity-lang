@@ -19,34 +19,33 @@ A ticket's file: a front matter (between `---` lines) and a body after
 it.
 ------------------------------------------------------------------------
 type TicketFile(Text) {
-  @front_matter = (d TicketFile) -> {
+  @front_matter = (d self) -> {
     t Text = ...d
     head = if (Text.starts_with(t, "---\n")) Text.before(Text.after(t, "---\n"), "\n---\n") else ""
     created Text | null = field(head, "created")
     commit Text | null = field(head, "commit")
     TicketMeta(created: created, commit: commit)
   }
-  set @front_matter = (d TicketFile, m TicketMeta) -> {
+  set @front_matter = (d self, m TicketMeta) -> {
     b = body(d)
-    TicketFile("#{head(m)}#{b}")
+    self("#{head(m)}#{b}")
   }
-  @body = (d TicketFile) -> {
-    t Text = ...d
+  @body = self(t) -> {
     if (Text.starts_with(t, "---\n")) Text.after(Text.after(t, "---\n"), "\n---\n") else t
   }
   \ Its front matter kept as it is written, whatever it holds.
-  set @body = (d TicketFile, b Text) -> {
+  set @body = (d self, b Text) -> {
     t Text = ...d
     fenced = if (Text.starts_with(t, "---\n")) "---\n#{Text.before(Text.after(t, "---\n"), "\n---\n")}\n---\n" else ""
-    TicketFile("#{fenced}#{b}")
+    self("#{fenced}#{b}")
   }
   \ Its body's heading (`heading`), "" when it has none.
-  @title = (d TicketFile) -> {
+  @title = (d self) -> {
     b = body(d)
     heading(b)
   }
   \ Its heading line written anew, or one put first when it has none; the rest kept.
-  set @title = (d TicketFile, t Text) -> {
+  set @title = (d self, t Text) -> {
     b Text = body(d)
     lines = Text.lines(b)
     at *Integer = 0 - 1
@@ -57,11 +56,11 @@ type TicketFile(Text) {
       i <- i + 1
     }
     rest = if (at < 0) lines else List.concat(List.take(lines, at), List.from(lines, at + 1))
-    doc TicketFile = body(d, List.join(List.concat(["# #{t}"], rest), "\n"))
+    doc self = body(d, List.join(List.concat(["# #{t}"], rest), "\n"))
     doc
   }
   \ A ticket as its file says: the file's heading its title, or its slug when it has none.
-  @ticket = (d TicketFile, slug Text) -> {
+  @ticket = (d self, slug Text) -> {
     b = body(d)
     m TicketMeta = front_matter(d)
     h Text = heading(b)

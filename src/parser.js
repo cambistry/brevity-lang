@@ -7155,8 +7155,14 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         fields.push(parseTypeField(fields));
       }
       expect('RPAREN');
-      // A block of functions: the type's namespace (src/type_namespaces.js).
+      // A type's block: a singleton (src/type_namespaces.js). In it, `self` is the type: a
+      // param's type, a type pattern, a construction (notes/a-type-s-block-is-a-singleton-2026-12-07.md).
       if (peek().type === 'LBRACE') {
+        for (let i = pos + 1, depth = 1; i < tokens.length && depth > 0; i++) {
+          if (tokens[i].type === 'LBRACE') depth++;
+          else if (tokens[i].type === 'RBRACE') depth--;
+          else if (tokens[i].type === 'KEYWORD' && tokens[i].value === 'self') tokens[i] = { ...tokens[i], type: 'IDENT', value: name };
+        }
         take();
         inTypeBlock++;
         let namespace;

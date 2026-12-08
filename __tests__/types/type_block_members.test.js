@@ -79,3 +79,62 @@ describe("a type's block: its members", () => {
     );
   });
 });
+
+// In a type's block, `self` is the type: a param's type, a type pattern that opens one (alone,
+// with no parens), and a construction. So it is in a type's block nested in an actor.
+describe("self in a type's block", () => {
+  const script = `
+    type Doc(Text) {
+      @body = self(t) -> t
+      @title = (d self) -> "# #{body(d)}"
+      @wrap = (t Text) -> self("[#{t}]")
+      @pair = (self(a), b Text) -> "#{a}+#{b}"
+    }
+    W = *{
+      type Tag(Text) {
+        @make = (t Text) -> self("<#{t}>")
+        @raw = self(t) -> t
+      }
+      @tag = (t Text) -> {
+        x Text = Tag.raw(Tag.make(t))
+        return x
+      }
+    }
+    @wrapped = { x Text = Doc.body(Doc.wrap("x")); return x }
+    @title = { x Text = Doc.title(Doc("hi")); return x }
+    @pair = { x Text = Doc.pair(Doc("a"), "b"); return x }
+    @nested = {
+      w = W()
+      x Text = w.tag("q")
+      return x
+    }
+  `;
+
+  it('a construction, and a lone type pattern that opens it', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'wrapped', from: 'c' } },
+      { output: { id: '1', re: ['[x]'], ty: ['Text'], to: 'c' } },
+    );
+  });
+
+  it("a param's type", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'title', from: 'c' } },
+      { output: { id: '1', re: ['# hi'], ty: ['Text'], to: 'c' } },
+    );
+  });
+
+  it('a type pattern beside another param', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'pair', from: 'c' } },
+      { output: { id: '1', re: ['a+b'], ty: ['Text'], to: 'c' } },
+    );
+  });
+
+  it("in a type's block nested in an actor", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'nested', from: 'c' } },
+      { output: { id: '1', re: ['<q>'], ty: ['Text'], to: 'c' } },
+    );
+  });
+});
