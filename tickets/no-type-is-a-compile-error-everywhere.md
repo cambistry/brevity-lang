@@ -19,3 +19,12 @@ state a pass meets, and the fallbacks go:
 `Anything` is not "no type" (the user, 2026-12-08): it's a written type, the union of every type,
 and stays, as a parent class's slot takes a child's instance. Rust's `Value` is what an
 `Anything` is. A `ty` field reports a value's real type, never `Anything`.
+
+## From review of `a-destructure-s-names-take-their-reply-slots-types` (2026-12-08)
+
+- A destructure's item types are set after the body checks run (`destructureSlots`,
+  src/validate.js), so `t Text = x` of a destructured `x` isn't checked: with the checks'
+  unknown-type skip gone, type the items before the checks.
+- `returnShapes` (src/return_shapes.js) writes `'Anything'` for a slot it can't type, and
+  `destructureSlots`'s `oneShape` refuses any `Anything` slot to tell them apart. Drop the
+  fallback and that refusal together: a written `Anything` slot destructures.

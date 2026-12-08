@@ -25,3 +25,9 @@ Want:
   with its `ty`. The ticket's tests are compile-only.
 
 Before `no-type-is-a-compile-error-everywhere`: that one drops the fallbacks these params relied on.
+
+## Also (from review of `a-destructure-s-names-take-their-reply-slots-types`, 2026-12-08)
+
+`destructureSlots` (src/validate.js) has a third copy of the class-method lookup (supertype
+walk, appended constructor clauses), beside `valueTypeOf` and `typeLambdaParams`' `subSlots`,
+and reads the AST from `run.ast`. The same shared helpers.
