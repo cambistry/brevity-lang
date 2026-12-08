@@ -1,5 +1,6 @@
 ---
 created: 2026-12-07
+commit: https://github.com/cambistry/brevity-lang/commit/3ccc0124
 ---
 # Erlang and rust: a subscribed function's reads through held instances don't propagate
 
@@ -68,10 +69,7 @@ Tests: the shapes above on js, erlang and rust, and the peer model of
 (b): the rust port is its own ticket, `rust-a-class-s-subscription-to-its-own-function`, at the
 top of Queued. This ticket keeps the erlang half.
 
-## Blocked
+## Landed with rust-a-class-s-subscription-to-its-own-function
 
-Waits on `rust-a-class-s-subscription-to-its-own-function` (in Review), which carries this
-ticket's erlang commit (33032fd7, cherry-picked there as c8bcabb0) and its test
-(`__tests__/classes/instance_reactive_reads.test.js`), green on js, erlang and rust: the two halves
-couldn't be tested apart. Once it lands, nothing of this ticket is left: rebase shows the branch
-empty, and it goes to Review as already on `main`.
+Its erlang commit and its test went in with that ticket (3ccc0124): the two halves couldn't be
+tested apart. Nothing of it was left on its own branch.
