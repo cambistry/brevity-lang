@@ -50,3 +50,33 @@ of it with its `ty`) on js, erlang and rust.
   passed as an arg, and names a hoisted function-typed call's value for its field.
 - Tests: `__tests__/types/value_types.test.js` (each kind, js/erlang/rust/browser); `ty` added
   where a value of anything now goes out tagged (`structure`, `reply_untyped_names`).
+
+## Sent back from review (2026-12-08)
+
+The work stays on `t/infer-type-types-actor-function-and-anything-values` (origin): resume there.
+
+Its tests pass, but a call on an instance a function replies still fails without an untyped bind
+between (probe, js and erlang; `main` fails it too, so gaps left, not regressions):
+
+| Case | js | erlang |
+|---|---|---|
+| `c = mk()`, then `c.get()` | passes | passes |
+| `via(mk())`, as an arg | passes | passes |
+| `c Counter = mk()`, then `c.get()` | passes | sent to `null` |
+| `mk().get()`, no bind | error | sent to `null` |
+
+Why: only an untyped bind's value is marked (`valueTypeEnc`), so a call's reply used directly
+gets no type; and the new erlang/rust codegen records an instance name only at an untyped
+`Assign` of a call or an `if`, so a typed bind is missed.
+
+Before readying again:
+1. Type a call's value where it's met, not only on binds: `inferType` resolves a call's reply by
+   its function's, or the pass marks every call node. Then `valueTypeOf`'s call rule goes, as this
+   ticket asked.
+2. Erlang and rust codegen choose instance dispatch from `inferType` of the receiver at the call
+   (typed binds and unbound receivers included), not from names recorded at an untyped `Assign`;
+   this drops the block duplicated in both targets.
+3. Tests on every target (js, erlang, rust, browser): `mk().get()` and `c Counter = mk()`.
+4. Nit: a stray blank line in `handleTypedAssign_Generic` (src/codegen/rust/statements.js).
+
+Self-review (memory/ticket_worktrees.md) before readying: probe the general path.
