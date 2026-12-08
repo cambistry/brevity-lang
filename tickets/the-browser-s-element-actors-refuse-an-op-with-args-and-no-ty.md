@@ -1,6 +1,6 @@
 ---
 created: 2026-12-02
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/the-browser-s-element-actors-refuse-an-op-with-args-and-no-ty
+commit: https://github.com/cambistry/brevity-lang/commit/a5d091025549b496372f555ef78259dd31bf53eb
 ---
 # The browser's element actors should refuse an op with args and no `ty`
 
@@ -44,3 +44,5 @@ compiled code sends `'*'`.
 Wanted: `fieldTags` gone; each `$new` send that `makeAttached` makes, and every other, with its
 `ty` written out literally at its call site; address args tagged `*`, as compiled code sends them.
 The runtime and compiled-js changes stay as they are. Moved to Queued.
+
+Answered by a5d09102 (the-browser-s-element-actors-refuse-an-op-with-args-and-no-ty).
