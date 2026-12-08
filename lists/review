@@ -10,3 +10,4 @@ parallel-assignment-declares-public-cells
 a-bind-of-a-value-nothing-types-is-a-compile-error
 a-bare-lambda-mid-body-is-accepted-and-dropped
 fix-reactive-reads-through-instances-lose-subscriptions
+a-type-s-block-is-a-singleton
