@@ -1,6 +1,6 @@
 ---
 created: 2026-12-07
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/self-in-a-type-s-block-is-the-type
+commit: https://github.com/cambistry/brevity-lang/commit/0704977613224fd852658029ac7cbcc1f16cbf79
 ---
 # `self` in a type's block is the type
 
