@@ -57,3 +57,15 @@ has: `s = b.one()` is `s Integer = b.one()`, and a reply that doesn't fit fails 
 
 A reply of such a name carries the type as its `ty`.
 
+
+## A rebind is checked (2026-12-08)
+
+A name's type is its first bind's: written, taken from its value (a call's reply included), or
+its param's. A rebind's value is checked against it as a typed bind's is, on every target:
+`a = 1` then `a = "x"` is refused, as is `a Text = "x"` written on the rebind. A tuple's rebind
+takes a tuple of the same shape. A change of type needs a new name (the user, 2026-12-08).
+
+A destructure is a bind like any other (the user, 2026-12-08): each name takes its value's type,
+from a tuple written out or its slot of a call's reply, and a typed item is checked as its own
+bind is. A destructure binding a name again is a rebind of it: `a = 1` then `a, b = "x", 2` is
+refused.

@@ -87,3 +87,140 @@ describe('a List where a scalar is typed — compile errors', () => {
     `)).toThrow("Type construction 'Q(...)' positional arg 1: 'List[Text]' is not assignable to 'Text'");
   });
 });
+
+// A name's first bind gives it its type, written or taken from its value, and a rebind keeps
+// it: the rebind's value is checked as a typed bind's is (a param's type is its name's too).
+describe('a rebind keeps the name\'s type — compile errors', () => {
+  it('a value of another type, after an untyped bind', () => {
+    expect(() => compileSource(`
+      @f = {
+        a = 1
+        a = "x"
+        return a
+      }
+    `)).toThrow("Cannot bind 'a' to a value that is Text: a rebind keeps the name's type, Integer");
+  });
+
+  it('a value of another type, after a typed bind', () => {
+    expect(() => compileSource(`
+      @f = {
+        a Integer = 1
+        a = "x"
+        return a
+      }
+    `)).toThrow("Cannot bind 'a' to a value that is Text: a rebind keeps the name's type, Integer");
+  });
+
+  it('another type written on the rebind', () => {
+    expect(() => compileSource(`
+      @f = {
+        a = 1
+        a Text = "x"
+        return a
+      }
+    `)).toThrow("Cannot bind 'a' to a value that is Text: a rebind keeps the name's type, Integer");
+  });
+
+  it('a name of another type', () => {
+    expect(() => compileSource(`
+      @f = {
+        b = "t"
+        a = 1
+        a = b
+        return a
+      }
+    `)).toThrow("Cannot bind 'a' to 'b', which is Text: a rebind keeps the name's type, Integer");
+  });
+
+  it('a call replying another type', () => {
+    expect(() => compileSource(`
+      g = () : Text -> "x"
+      @f = {
+        a = 1
+        a = g()
+        return a
+      }
+    `)).toThrow("Cannot bind 'a' to 'g()' — it can return Text: a rebind keeps the name's type, Integer");
+  });
+
+  it('a param', () => {
+    expect(() => compileSource(`
+      @f = (a Integer) -> {
+        a = "x"
+        return a
+      }
+    `)).toThrow("Cannot bind 'a' to a value that is Text: a rebind keeps the name's type, Integer");
+  });
+
+  it('a tuple of another shape', () => {
+    expect(() => compileSource(`
+      @f = {
+        o = (1, 2)
+        o = (3, n: 4)
+        return o
+      }
+    `)).toThrow("Cannot bind 'o' to a value that is (Integer, n: Integer): a rebind keeps the name's type, (Integer, Integer)");
+  });
+
+  it('a call\'s reply typing the name first', () => {
+    expect(() => compileSource(`
+      g = () : Text -> "x"
+      @f = {
+        a = g()
+        a = 1
+        return a
+      }
+    `)).toThrow("Cannot bind 'a' to a value that is Integer: a rebind keeps the name's type, Text. Bind a new name");
+  });
+
+  it('a destructure typing the name first', () => {
+    expect(() => compileSource(`
+      @f = {
+        a, b = 1, 2
+        a = "x"
+        return a
+      }
+    `)).toThrow("Cannot bind 'a' to a value that is Text: a rebind keeps the name's type, Integer. Bind a new name");
+  });
+
+  it('a destructure rebinding the name, from a tuple written out', () => {
+    expect(() => compileSource(`
+      @f = {
+        a = 1
+        a, b = "x", 2
+        return a
+      }
+    `)).toThrow("Cannot bind 'a' to a value that is Text: a rebind keeps the name's type, Integer. Bind a new name");
+  });
+
+  it('a destructure rebinding the name, from a call\'s reply', () => {
+    expect(() => compileSource(`
+      g = () -> { return "x", 2 }
+      @f = {
+        a = 1
+        a, b = g()
+        return a + b
+      }
+    `)).toThrow("Cannot bind 'a' to 'g()' — it can return Text there: a rebind keeps the name's type, Integer. Bind a new name");
+  });
+
+  it('a value of the same type, a literal of the form the type asks for, a tuple of the same shape: fine', () => {
+    expect(() => compileSource(`
+      g = () -> { return 3, 4 }
+      h = () : Text -> "x"
+      @f = {
+        a = 1
+        a = a + 1
+        d Decimal = 1.5
+        d = 2
+        o = (1, n: 2)
+        o = (3, n: 4)
+        b, c = 1, 2
+        b, e = g()
+        t = h()
+        t = "y"
+        return a + b + c + e
+      }
+    `)).not.toThrow();
+  });
+});

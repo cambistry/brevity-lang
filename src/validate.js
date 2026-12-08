@@ -3564,6 +3564,7 @@ function validateActor(actor, actorInfo, dependencyNames, remotesParsed, factory
     const ctorTypeEnv = buildTypeEnv(actor.initParams || [], actor.constructorBody, null, localDepNames);
     for (const [k, v] of ctorTypeEnv) if (v === undefined) ctorTypeEnv.delete(k);
     for (const [k, v] of stateTypeEnv) if (!ctorTypeEnv.has(k)) ctorTypeEnv.set(k, v);
+    BODY_PARAMS.set(actor.constructorBody, actor.initParams || []);
     validateBody(actor.constructorBody, actorInfo, localDepNames, localRemotes, localFactoryDecls, ctorTypeEnv, actorMethods, actorMethodSigs, actorRefRequirements, coercionConstraints, actorMethodsFlat, actorConstructorSigs, actorByName, actorMethodSigsFlat, localFunctionSigs, actorNameSet, actorSettersFlat);
   }
 
@@ -3577,6 +3578,7 @@ function validateActor(actor, actorInfo, dependencyNames, remotesParsed, factory
     // A writer with no type of its own returns self, and a silent function nothing: an \`if\`
     // ending its body is a statement, its branches' last lines no value.
     if (Array.isArray(fn.body) && typeof fn.name === 'string' && /[!.]$/.test(fn.name) && fn.declaredReturnEnc === undefined) UNUSED_TAILS.add(fn.body);
+    if (Array.isArray(fn.body)) BODY_PARAMS.set(fn.body, fn.params || []);
     validateBody(fn.body, actorInfo, localDepNames, localRemotes, localFactoryDecls, typeEnv, actorMethods, actorMethodSigs, actorRefRequirements, coercionConstraints, actorMethodsFlat, actorConstructorSigs, actorByName, actorMethodSigsFlat, localFunctionSigs, actorNameSet, actorSettersFlat);
   }
 }
@@ -4948,7 +4950,84 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     return { ...expr, object: { type: 'Identifier', name: dep } };
   };
 
+  // A name's first bind gives it its type, and a rebind keeps it: `a = 1` then `a = "x"` is
+  // checked as `a Integer = "x"` is (notes/untyped-binds-take-their-value-s-type-2026-12-02.md).
+  // A block binds no name of its scope (checkBlockBinds), so a body's binds are all its own.
+  const literalValue = (e) => {
+    const shape = literalShape(e, typeEnv);
+    return shape !== undefined ? { type: shape, narrowable: false, literal: true } : valueType(e);
+  };
+  const nameTypes = new Map((BODY_PARAMS.get(body) || []).filter(p => p?.name && !p.rest).map(p => [p.name, p.typeEnc]));
+  // A call's reply as one value: its one positional slot's type, when it has one shape.
+  const slotTypes = (called, item) => (!called || called.shapes.opaque ? [] : called.shapes.alternatives
+    .map(alt => (item.positional ? alt.filter(c => c.name === null)[item.idx] : alt.find(c => c.name === (item.key ?? item.name)))?.typeEnc));
+  const replyType = (call) => {
+    if (call.attestedAsEnc !== undefined) return call.attestedAsEnc;
+    const called = callReturns(call);
+    const [t, ...rest] = slotTypes(called, { positional: true, idx: 0 });
+    return rest.length === 0 && t !== undefined ? t : call.resultTypeEnc;
+  };
+  const firstType = (value) => (isCall(value) ? replyType(value) : literalValue(value)?.type);
+  // A bind of a name: its first gives the name its type; a later one is checked against it.
+  const bindName = (s) => {
+    if (!nameTypes.has(s.name)) {
+      nameTypes.set(s.name, s.type === 'TypedAssign' ? s.typeNameEnc : firstType(s.value));
+      return;
+    }
+    const kept = nameTypes.get(s.name);
+    if (kept === undefined || kept === null || mentionsAnythingEnc(kept)) return;
+    if (s.type === 'TypedAssign' && s.typeNameEnc === kept) return;
+    const as = { ...s, type: 'TypedAssign', typeNameEnc: kept, rebind: true };
+    const value = isCall(s.value) ? null : literalValue(s.value);
+    // A tuple's shape against the name's: the same shape (shapes are interned).
+    if (isShapeEnc(kept) && isShapeEnc(value?.type)) {
+      if (intern(value.type) !== intern(kept)) throw new Error(`Cannot bind '${s.name}' to a value that is ${shown(value.type)}: a rebind keeps the name's type, ${shown(kept)}. Bind a new name`);
+      return;
+    }
+    if (!isCall(s.value)) { checkAnnotationValue(as, value, actorByName); return; }
+    if (s.value.attestedAsEnc !== undefined) return;
+    const called = callReturns(s.value);
+    if (called) checkAnnotationCovers(as, called.label, called.shapes, actorByName);
+  };
+  // A destructure is a bind of each of its names: from a tuple written out, its value; from a
+  // call, its slot of the reply.
+  const bindItems = (s) => {
+    const src = s.source;
+    const args = src?.type === 'ObjectConstructor' && !(src.args || []).some(a => a.spread) ? src.args || [] : null;
+    const positional = args?.filter(a => a.positional);
+    const called = !args && isCall(src) && src.attestedAsEnc === undefined ? callReturns(src) : null;
+    for (const item of s.pattern || []) {
+      // A cell's item is a cell: its name isn't bound again with '='.
+      if (!item || item.discard || item.spread || item.rest || typeof item.name !== 'string' || item.shown) continue;
+      const written = item.type === null ? undefined : item.typeEnc;
+      if (args) {
+        const arg = item.positional ? positional[item.idx] : args.find(a => !a.positional && (a.key ?? a.name) === (item.key ?? item.name));
+        const value = arg?.expr ?? arg?.value;
+        if (!value) continue;
+        bindName(written !== undefined ? { type: 'TypedAssign', name: item.name, typeNameEnc: written, value } : { type: 'Assign', name: item.name, value });
+        continue;
+      }
+      const slots = slotTypes(called, item);
+      if (!nameTypes.has(item.name)) {
+        nameTypes.set(item.name, written ?? item.typeEnc ?? (slots.length === 1 ? slots[0] : undefined));
+        continue;
+      }
+      const kept = nameTypes.get(item.name);
+      if (kept === undefined || kept === null || mentionsAnythingEnc(kept)) continue;
+      const bad = slots.filter(t => t !== undefined && canJudgeEnc(kept, actorByName) && canJudgeEnc(t, actorByName) && assignableEnc(t, kept, actorByName) === false);
+      if (bad.length) {
+        throw new Error(`Cannot bind '${item.name}' to '${called.label}()' — it can return ${[...new Set(bad.flatMap(encMembers))].map(shown).join(' | ')} there: a rebind keeps the name's type, ${shown(kept)}. Bind a new name`);
+      }
+    }
+  };
+  const checkRebind = (s) => {
+    if (s.type === 'DestructureAssign') { bindItems(s); return; }
+    if ((s.type !== 'Assign' && s.type !== 'TypedAssign') || typeof s.name !== 'string' || s.value?.type === 'Function') return;
+    bindName(s);
+  };
+
   for (const s of body) {
+    checkRebind(s);
     // ── Ref param validation at construction site ──────────────────
     // When b = B(a) and B has * ref params, check that a has the required methods
     if ((s.type === 'Assign' || s.type === 'TypedAssign') &&
@@ -5076,6 +5155,19 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
       if (called) checkAnnotationCovers(s, called.label, called.shapes, actorByName);
       else if (s.type === 'TypedAssign' && !isCall(callSrc)) checkAnnotationValue(s, valueType(callSrc), actorByName);
     }
+    // A destructure of a tuple written out (`x Integer, y = "s", 1`): each typed item is a bind of
+    // its value.
+    if (s.type === 'DestructureAssign' && s.source?.type === 'ObjectConstructor') {
+      const values = (s.source.args || []).filter(a => a.positional && !a.spread);
+      if (values.length === (s.source.args || []).length) {
+        for (const item of s.pattern || []) {
+          if (!item.positional || item.discard || item.type === null || item.typeEnc === undefined) continue;
+          const v = values[item.idx]?.expr;
+          if (!v || isCall(v)) continue;
+          checkAnnotationValue({ ...writtenItem(item), value: v }, valueType(v), actorByName);
+        }
+      }
+    }
 
     // A dependency's construction anywhere in the statement: its value, a reply, an arg.
     const constructs = (n) => {
@@ -5191,6 +5283,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     if ((s.type === 'TypedAssign' || s.type === 'Assign') && s.value?.type === 'Function' && s.value.body) {
       checkWhileReturnType(s.value);
       const fnTypeEnv = buildTypeEnv(s.value.params || [], s.value.body, null, dependencyNames);
+      if (Array.isArray(s.value.body)) BODY_PARAMS.set(s.value.body, s.value.params || []);
       validateBody(s.value.body, actorInfo, dependencyNames, remotesParsed, factoryDecls, fnTypeEnv, actorMethods, actorMethodSigs, actorRefRequirements, coercionConstraints, actorMethodsFlat, actorConstructorSigs, actorByName, actorMethodSigsFlat, localFunctionSigs, actorNameSet, actorSettersFlat);
     }
   }
@@ -5211,6 +5304,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     for (const { params, body: lambdaBody } of slotLambdas) {
       const fnTypeEnv = buildTypeEnv(params, lambdaBody, null, dependencyNames);
       for (const [k, v] of typeEnv) if (!fnTypeEnv.has(k) && !params.some(p => p.name === k)) fnTypeEnv.set(k, v);
+      if (Array.isArray(lambdaBody)) BODY_PARAMS.set(lambdaBody, params);
       validateBody(lambdaBody, actorInfo, dependencyNames, remotesParsed, factoryDecls, fnTypeEnv, actorMethods, actorMethodSigs, actorRefRequirements, coercionConstraints, actorMethodsFlat, actorConstructorSigs, actorByName, actorMethodSigsFlat, localFunctionSigs, actorNameSet, actorSettersFlat);
     }
   }
@@ -5220,6 +5314,9 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
 // or one ending such a branch. Each one's last line is no value, so nothing uses its result
 // (src/unused_values.js decides the same for warnings).
 const UNUSED_TAILS = new WeakSet();
+
+// A function's body, to its params: a param's type is its name's, which a rebind keeps.
+const BODY_PARAMS = new WeakMap();
 
 // The statement lists nested in a body, outermost first: an `if`'s branch bodies
 // and a loop's body, not those inside a function (it's validated with its own scope).
@@ -5739,6 +5836,7 @@ function checkAnnotationCovers(s, label, { alternatives, orSelf, opaque }, actor
     const bad = known.find(type => mismatch(declaredEnc, type));
     if (bad !== undefined) {
       const all = [...new Set(known.flatMap(encMembers))].map(shown).join(' | ');
+      if (s.rebind) throw new Error(`Cannot bind '${s.name}' to '${label}()' — it can return ${all}: a rebind keeps the name's type, ${declared}. Bind a new name`);
       throw new Error(`Cannot bind '${s.name} ${declared}' to '${label}()' — it can return ${all}. Annotate '${s.name} ${all}', or coerce: '${s.name} ${declared} = ${label}() as ${declared}'`);
     }
     return;
@@ -5747,7 +5845,18 @@ function checkAnnotationCovers(s, label, { alternatives, orSelf, opaque }, actor
   for (const item of s.pattern || []) {
     if (item.discard) continue;
     const key = item.key !== undefined ? item.key : item.named ? item.name : null;
-    if (key === null) continue;
+    // A positional item with a type written: its slot in each reply, as its own bind would be.
+    if (key === null) {
+      if (!item.positional || item.type === null || item.typeEnc === undefined || item.typeEnc === 'Anything') continue;
+      const { name, typeNameEnc, cellItem } = writtenItem(item);
+      const sigil = cellItem ? '*' : '';
+      const known = alternatives.map(alt => alt.filter(c => c.name === null)[item.idx]?.typeEnc).filter(t => t !== undefined);
+      if (known.some(t => mismatch(typeNameEnc, t))) {
+        const all = [...new Set(known.flatMap(encMembers))].map(shown).join(' | ');
+        throw new Error(`Cannot bind '${name} ${sigil}${shown(typeNameEnc)}' to '${label}()' — it can return ${all} there. Annotate '${name} ${sigil}${all}', or coerce: '${name} ${sigil}${shown(typeNameEnc)} = ${label}() as ${shown(typeNameEnc)}'`);
+      }
+      continue;
+    }
     for (const alt of alternatives) {
       const slot = alt.find(c => c.name === key);
       if (!slot) throw new Error(`Cannot destructure '${key}' from '${label}()' — only some of its paths return it`);
@@ -5835,6 +5944,14 @@ const LITERAL_FORMS = new Map([
   ['Integer', NUMERIC_FORMS], ['Decimal', NUMERIC_FORMS], ['Float', NUMERIC_FORMS], ['Text', ['Text', 'Blob']],
 ]);
 
+// A destructure's item as its own bind: its name as written, a cell's (`a *Integer`, whose local
+// is hidden) from what it shows.
+function writtenItem(item) {
+  const cellItem = typeof item.shown === 'string' && / \*/.test(item.shown);
+  const name = typeof item.shown === 'string' ? item.shown.replace(/ \*?\S.*$/, '') : item.name;
+  return { name, typeNameEnc: item.typeEnc, cellItem };
+}
+
 function checkAnnotationValue(s, value, actorByName) {
   const declaredEnc = s.typeNameEnc;
   if (!value || declaredEnc === undefined || declaredEnc === 'Anything') return;
@@ -5852,10 +5969,16 @@ function checkAnnotationValue(s, value, actorByName) {
   const is = members.length > 1 ? 'can be' : 'is';
   const named = s.value?.type === 'Identifier' || s.value?.type === 'RefRead' ? (s.value.shownAs ?? s.value.name) : null;
   const shownType = shown(type);
-  if (named) {
-    throw new Error(`Cannot bind '${s.name} ${declared}' to '${named}', which ${is} ${shownType}. Annotate '${s.name} ${shownType}', or coerce: '${s.name} ${declared} = ${named} as ${declared}'`);
+  // A rebind keeps its name's type: another type needs a new name.
+  if (s.rebind) {
+    throw new Error(`Cannot bind '${s.name}' to ${named ? `'${named}', which ${is}` : `a value that ${is}`} ${shownType}: a rebind keeps the name's type, ${declared}. Bind a new name`);
   }
-  throw new Error(`Cannot bind '${s.name} ${declared}' to a value that ${is} ${shownType}. Annotate '${s.name} ${shownType}', or coerce it with 'as ${declared}'`);
+  // A name as written: a cell's item (`a *Integer`) with its sigil.
+  const sigil = s.cellItem ? '*' : '';
+  if (named) {
+    throw new Error(`Cannot bind '${s.name} ${sigil}${declared}' to '${named}', which ${is} ${shownType}. Annotate '${s.name} ${sigil}${shownType}', or coerce: '${s.name} ${sigil}${declared} = ${named} as ${declared}'`);
+  }
+  throw new Error(`Cannot bind '${s.name} ${sigil}${declared}' to a value that ${is} ${shownType}. Annotate '${s.name} ${sigil}${shownType}', or coerce it with 'as ${declared}'`);
 }
 
 // `x T = f()` binds f's positional result. When f returns only named fields,
