@@ -1,6 +1,6 @@
 ---
 created: 2026-12-08
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-lambda-s-param-typing-is-one-path
+commit: https://github.com/cambistry/brevity-lang/commit/8ee3a49fb71ea54778d828c2bd0ef56ab8b6771d
 ---
 # A lambda's param typing is one path, and runs
 
