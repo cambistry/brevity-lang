@@ -1,6 +1,6 @@
 ---
 created: 2026-12-08
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/investigate-every-name-is-typed
+commit: https://github.com/cambistry/brevity-lang/commit/a01f503bb2ee377013fe59002a5487a2c6d82541
 ---
 # Investigate: every name is typed
 
