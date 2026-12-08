@@ -36,7 +36,8 @@ export const LIST_PREAMBLE = `const _List = {
   empty: _L_NIL,
   cons(head, tail) { return { head, tail }; },
   from(arr) { if (arr === null) return null; return arr.reduceRight((tail, head) => ({ head, tail }), _L_NIL); },
-  toArray(list) { if (_L_END(list)) return []; const a = []; while (!_L_END(list)) { a.push(list.head); list = list.tail; } return a; },
+  // A List read from a reply comes in as an array (_bv_from_wire): it is one already.
+  toArray(list) { if (Array.isArray(list)) return list; if (_L_END(list)) return []; const a = []; while (!_L_END(list)) { a.push(list.head); list = list.tail; } return a; },
   // indexed: the function takes each element's index from 0 too, an Integer.
   async mapAsync(list, fn, indexed = false) {
     if (_L_END(list)) return _L_NIL;
