@@ -1,4 +1,4 @@
-import { expectBehavior } from '../helpers.js';
+import { expectBehavior, compileSource } from '../helpers.js';
 
 // A changed tuple is built with a spread wherever parens build one, and taken apart with a
 // named rest (notes/tuple-is-a-form-2026-12-07.md): `(...a, z: 3)` adds or replaces a field,
@@ -58,5 +58,25 @@ describe('spread and rest build a changed tuple', () => {
       { input: { id: '3', op: [[5], 'rest'], ty: [['Integer']], from: 'c' } },
       { output: { id: '3', re: [{ k: 3, named: [5, 2, { j: 4 }], p: 5, after: [2, { k: 3, j: 4 }], replied: [5, { k: 1 }], copy: [5, 2, { k: 3, j: 4 }] }], ty: [{ k: 'Integer', named: ['Integer', 'Integer', { j: 'Integer' }], p: 'Integer', after: ['Integer', { k: 'Integer', j: 'Integer' }], replied: ['Integer', { k: 'Integer' }], copy: ['Integer', 'Integer', { k: 'Integer', j: 'Integer' }] }], to: 'c' } },
     );
+  });
+});
+
+// Only a tuple spreads: a value of a core type that isn't a collection has no parts, and a List's
+// length is known only as it runs (notes/tuple-is-a-form-2026-12-07.md).
+describe('a spread of anything but a tuple — compile errors', () => {
+  it('in parens', () => {
+    expect(() => compileSource(`@f = (n Integer) -> { b = (...n, z: 3); return b }`)).toThrow("'...n' spreads a value of Integer, which has no parts");
+  });
+
+  it('in a reply', () => {
+    expect(() => compileSource(`@f = (n Integer) -> { return ...n, z: 3 }`)).toThrow("'...n' spreads a value of Integer, which has no parts");
+  });
+
+  it('of a List', () => {
+    expect(() => compileSource(`@f = (xs List[Integer]) -> { b = (...xs, z: 3); return b }`)).toThrow("'...xs' spreads a List, whose length is known only as it runs");
+  });
+
+  it('of a union of such types', () => {
+    expect(() => compileSource(`@f = (t Text | null) -> { b = (...t, z: 3); return b }`)).toThrow("'...t' spreads a value of Text | null, which has no parts");
   });
 });

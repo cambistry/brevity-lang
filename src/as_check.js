@@ -377,6 +377,18 @@ export function lowerAs(ast) {
     return shapeOf(out);
   };
 
+  // Only a tuple spreads into parens (notes/tuple-is-a-form-2026-12-07.md): a value of a core
+  // type that isn't a collection has no parts, and a List's would be a shape known only as it
+  // runs. \`(...n, z: 3)\` with \`n Integer\`, or \`xs List[Integer]\`, is an error.
+  const checkSpreadable = (e, env) => {
+    const t = e?.type === 'Identifier' || e?.type === 'RefRead' ? env.get(e.name) : inferType(e, env);
+    const ms = members(t).filter(m => m !== null && m !== 'null');
+    if (!ms.length) return;
+    const shown = e?.type === 'Identifier' || e?.type === 'RefRead' ? e.name : '…';
+    if (ms.every(m => SCALARS.has(m))) throw new Error(`'...${shown}' spreads a value of ${typeShown(t)}, which has no parts: a tuple spreads`);
+    if (ms.every(m => isList(m))) throw new Error(`'...${shown}' spreads a List, whose length is known only as it runs: a tuple spreads`);
+  };
+
   // A tuple written with a spread (\`(...a, z: 3)\`), and one merged from its parts.
   const spreadsTuple = (e) => (e?.type === 'ObjectConstructor' || e?.type === 'ObjectLiteral') && (e.args || []).some(a => a.spread);
   const toMerge = (node) => {
@@ -424,7 +436,11 @@ export function lowerAs(ast) {
     let run = [];
     const flush = () => { if (run.length) parts.push({ type: 'ObjectLiteral', args: run }); run = []; };
     for (const f of s.fields) {
-      if (f.spread) { flush(); parts.push(f.expr ?? { type: 'Identifier', name: f.name }); continue; }
+      if (f.spread) {
+        const part = f.expr ?? { type: 'Identifier', name: f.name };
+        checkSpreadable(part, env);
+        flush(); parts.push(part); continue;
+      }
       if (f.positional) run.push({ positional: true, expr: f.expr, type: null });
       else if (f.key !== undefined) run.push({ key: f.key, expr: f.value ?? f.expr, type: null });
       else if (f.sigil !== undefined) run.push({ key: f.sigil, expr: { type: f.ref ? 'RefRead' : 'Identifier', name: f.sigil }, type: null });
@@ -531,6 +547,7 @@ export function lowerAs(ast) {
       return;
     }
     if (spreadsTuple(node)) {
+      for (const a of node.args) if (a.spread) checkSpreadable(a.expr, env);
       toMerge(node);
       node.parts.forEach(part => visit(part, env));
       return;
