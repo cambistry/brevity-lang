@@ -45,6 +45,7 @@ import {
   genReplyBody,
   genReplyFieldVal,
   genTyBody,
+  mayHoldBuiltActor,
 } from './statements.js';
 import { capturedRefs } from '../ref_captures.js';
 
@@ -299,9 +300,7 @@ function genFn(ctx, fn) {
       const posIdx = posAt.get(p);
       if (p.defaultValue) {
         paramLines.push(`${I}${erlVarName(p.name)} = case length(S_pos) > ${posIdx} of true -> lists:nth(${posIdx + 1}, S_pos); false -> ${dvOf(p)} end,`);
-      } else if (!hasType(p) || (ctx.program?.actors || []).some(a => a.name === classNameOf(p.typeEnc) && !a.singletonOf && !a.membersOf)) {
-        // An actor one of our classes built: from the wire it's its address,
-        // which names one we published.
+      } else if (mayHoldBuiltActor(ctx, p)) {
         paramLines.push(`${I}${erlVarName(p.name)} = bv_held_pid_(lists:nth(${posIdx + 1}, S_pos)),`);
       } else {
         paramLines.push(`${I}${erlVarName(p.name)} = lists:nth(${posIdx + 1}, S_pos),`);

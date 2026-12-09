@@ -117,12 +117,24 @@ const script = String.raw`
 
   returnsItsCall = (b @Box) -> { return b.who() }
   untyped = (b Anything) -> { return b.who() }
+  anActor = (b Actor) -> { return b.who() }
+  namedActor = (b: Actor) -> { return b.who() }
 
   @returnsTyped = { return returnsItsCall(@Box()) }
   @returnsUntyped = { return untyped(@Box()) }
   @returnsUntypedBound = {
     b = @Box()
     return untyped(b)
+  }
+  @returnsActor = { return anActor(@Box()) }
+  @returnsNamedActor = { return namedActor(b: @Box()) }
+  @boundAsActor = {
+    a Actor = @Box()
+    return a.who()
+  }
+  @returnsActorBound = {
+    b = @Box()
+    return anActor(b)
   }
 
   @toPublic = {
@@ -623,6 +635,30 @@ describe('passing an actor to a function', () => {
   it('an `Anything` param takes one held in a local', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'returnsUntypedBound', from: 'c' } },
+      { output: expect.objectContaining({ id: '1', re: ['public'], to: 'c' }) },
+    );
+  });
+  it('an `Actor` param takes it', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'returnsActor', from: 'c' } },
+      { output: expect.objectContaining({ id: '1', re: ['public'], to: 'c' }) },
+    );
+  });
+  it('a named `Actor` param takes it', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'returnsNamedActor', from: 'c' } },
+      { output: expect.objectContaining({ id: '1', re: ['public'], to: 'c' }) },
+    );
+  });
+  it('a bind typed `Actor` holds it', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'boundAsActor', from: 'c' } },
+      { output: expect.objectContaining({ id: '1', re: ['public'], to: 'c' }) },
+    );
+  });
+  it('an `Actor` param takes one held in a local', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'returnsActorBound', from: 'c' } },
       { output: expect.objectContaining({ id: '1', re: ['public'], to: 'c' }) },
     );
   });

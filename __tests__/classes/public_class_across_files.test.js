@@ -98,6 +98,7 @@ const CALLER = String.raw`
   use Svc = "./svc"
 
   read = (w Anything) -> { return w.get() }
+  readActor = (w Actor) -> { return w.get() }
   readTyped = (w Counter) -> { return w.get() }
 
   \ Caller side
@@ -116,6 +117,7 @@ const CALLER = String.raw`
   @chain = { return Svc.Counter(5, step: 2).get() }
   @give = { return Svc.Counter(5, step: 2) }
   @pass = { return read(Svc.Counter(5, step: 2)) }
+  @passActor = { return readActor(Svc.Counter(5, step: 2)) }
 
   \ ... through an instance
   @instanceChain = {
@@ -719,6 +721,10 @@ describe('end to end', () => {
 
     it('an argument', async () => {
       expect((await relay(CALLER, 'pass')).reply.re).toEqual([5]);
+    }, 120000);
+
+    it('an argument to a param of `Actor`', async () => {
+      expect((await relay(CALLER, 'passActor')).reply.re).toEqual([5]);
     }, 120000);
 
     it('an argument to a param typed as the class', async () => {

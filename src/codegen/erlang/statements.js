@@ -1455,10 +1455,7 @@ function genParamDestructure(params, indent, { ctx = null, afterBind = null, mes
     lines.push(`${I}{S_pos, S_named} = ${unpack},`);
   }
 
-  // An actor one of our classes built arrives from the wire as its address, which
-  // names one we published: its process.
-  // So may a param with no type.
-  const builtByClass = (p) => !hasType(p) || (ctx?.program?.actors || []).some(a => a.name === classNameOf(p.typeEnc) && !a.singletonOf && !a.membersOf);
+  const builtByClass = (p) => mayHoldBuiltActor(ctx, p);
   // A Tuple comes as its entries, split by its tag on the message (\`at\`: where its tag is).
   const wrapParam = (expr, p, at) => p.typeEnc === 'Decimal' ? `bv_dec_from_number(${expr})`
     : p.typeEnc === 'Tuple' && !p.ref ? `bv_object_param_(${expr}, ${message ?? 'null'}, ${at})`
@@ -1616,6 +1613,12 @@ function genReplyNamedMap(ctx, named, typeEnv, sCtx) {
 
 // \`reply\`: the reply's value as code, when it's bound before the tag (\`Re\`), to tag a union
 // slot whose value is an expression.
+// An actor one of our classes built arrives from the wire as its address, which names one we
+// published: its process. So may a param of anything, or of \`Actor\`.
+function mayHoldBuiltActor(ctx, p) {
+  return !hasType(p) || p.typeEnc === 'Actor' || (ctx?.program?.actors || []).some(a => a.name === classNameOf(p.typeEnc) && !a.singletonOf && !a.membersOf);
+}
+
 function genTyBody(ctx, fields, typeEnv, sCtx, reply = null) {
   // A self-return carries no tag: the parent that made this actor adds its class.
   if (fields[0]?.selfReturn) return null;
@@ -1702,6 +1705,7 @@ export {
   genReplyFieldVal,
   genReplyNamedMap,
   genTyBody,
+  mayHoldBuiltActor,
   erlSetTarget,
   genErlDefaultValue,
   genErlExprDefault,

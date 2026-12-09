@@ -1213,10 +1213,13 @@ bv_addr_class_named_(Addr) ->
         {match, [{P_, _}]} -> <<":", (binary:part(Addr, 0, P_))/binary>>;
         nomatch -> <<"*">>
     end.
-%% An actor we published, named by its address (#<:C:N>): its process. Any other
-%% value is itself.
+%% An actor we published, named by its address (#<:C:N>, its number last): its process. Any
+%% other value is itself, an address of no instance (an actor's own, a grant) included.
 bv_held_pid_(<<"#<:", _/binary>> = A) ->
-    case bv_instance_at_(bv_to_addr_(A)) of {_, P_} -> P_; none -> A end;
+    case re:run(A, <<":[0-9]+>$">>) of
+        nomatch -> A;
+        _ -> case bv_instance_at_(bv_to_addr_(A)) of {_, P_} -> P_; none -> A end
+    end;
 bv_held_pid_(V) -> V.
 %% A reply leaving for the wire names an actor we published by its address.
 bv_wire_own_(P) when is_pid(P) -> case get({bv_addr_of, P}) of undefined -> bv_wire_built_(P); A_ -> <<"#<:", A_/binary, ">">> end;

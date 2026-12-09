@@ -187,11 +187,11 @@ export function lowerAs(ast) {
     && (isCtorCall(e.object) || actorRef(e.object) || onActor(e.object));
   const isMemberCall = (e) => e?.type === 'FunctionCallExpr' && e.callee?.type === 'Identifier' && members_.has(e.callee.name);
   // Nothing says what an untyped param holds, so a call on it may be a call on an actor.
-  // A param typed as a class, here or in another file, certainly is.
+  // A param typed as a class, here or in another file, or as \`Actor\`, certainly is.
   const onUntyped = (e, env) => {
     if (e?.type !== 'DotCallExpr' || e.object?.type !== 'Identifier' || !env.has(e.object.name)) return false;
     const t = env.get(e.object.name);
-    return t === undefined || t === 'Anything' || isInstance(t) || ast.remoteClassNames?.has(t);
+    return t === undefined || t === 'Anything' || t === 'Actor' || isInstance(t) || ast.remoteClassNames?.has(t);
   };
 
   // Not in a lambda: its body returns through the call that runs it.

@@ -692,3 +692,4 @@ infer-type-types-actor-function-and-anything-values
 a-lambda-s-param-typing-is-one-path
 rename-type-to-value
 valuelast-goes-once-the-rust-inliners-take-a-body-s-value
+an-instance-passed-to-an-actor-param

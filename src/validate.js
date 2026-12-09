@@ -6106,6 +6106,8 @@ function assignableEnc(from, to, actorByName) {
   if (from === undefined || to === undefined) return null;
   if (from === to) return true;
   if (from === 'Anything' || to === 'Anything') return true;
+  // An instance of a class is an actor.
+  if (to === 'Actor' && isInstance(from)) return true;
   if (isUnion(to)) {
     if (isUnion(from)) return encMembers(from).every(fm => assignableEnc(fm, to, actorByName));
     return encMembers(to).some(tm => assignableEnc(from, tm, actorByName));
