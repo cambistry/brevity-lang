@@ -1,6 +1,6 @@
 ---
 created: 2026-12-08
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-s-unknown-type-is-value-goes
+commit: https://github.com/cambistry/brevity-lang/commit/c1b470464edd6a5d83783383f7cfcd51bc4fa380
 ---
 # Rust's unknown type as `Value` goes
 
