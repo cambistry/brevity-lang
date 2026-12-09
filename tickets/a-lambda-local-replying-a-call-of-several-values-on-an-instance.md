@@ -100,3 +100,12 @@ Not here, noted on `one-answer-to-what-a-call-replies`: `run(&w)` with `w = () -
 The branch also carries ff296250 (the note, memory and `/work` commit), which isn't this
 ticket's; `rust-a-lambda-reading-a-field-of-a-term-is-unsupported` (Accepted) carries it too and
 lands it.
+
+Answered (2026-12-09):
+1. A lambda bound to a name and given by `&f` (to a map, a reduce) is a function in a slot: it
+   gives one value for each element, and `as_check` neither lowers its call nor forwards it.
+   Runtime test, every target: the map replies `[3, 4]` (js and erlang too), a reduce `7`.
+2. The class's-function case replies `[1, 2]` on every target (erlang compiles it since
+   `erlang-a-class-reading-an-instance-s-cell-is-unsupported` landed). Runtime test.
+3. Rebased onto `main` c1b47046, without ff296250 (it's `rust-a-lambda-reading-a-field-of-a-term-is-unsupported`'s
+   to land); full suite with readying.

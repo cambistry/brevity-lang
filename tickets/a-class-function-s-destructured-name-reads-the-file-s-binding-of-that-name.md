@@ -24,3 +24,10 @@ they're in, as a bind's are (src/outer_reads.js marks the read as outer).
 
 Tests: runtime, every target: a destructured name, and a bound one, in a class's function, beside a
 file binding of the same name.
+
+## Found (2026-12-09)
+
+A class function's param too: `Box = *{ @add = (k Integer) -> { return k + 2 } }` beside a file
+binding `k = Fwd()` reads the file's `k`; erlang: "internal: a reply's value reached erlang codegen
+with no type" (found working `a-lambda-local-replying-a-call-of-several-values-on-an-instance`,
+whose test names the param `m`).
