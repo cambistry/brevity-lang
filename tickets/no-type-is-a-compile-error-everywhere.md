@@ -192,3 +192,92 @@ function value, a tuple bound, spread and written, nested lists, `as`, a rest pa
    `List.map` and bound and called. It found two more, fixed: a local List's element (`ys[0]`, an
    `IndexExpr` whose `index` `inferType` doesn't read before lowering) is its element or null; a
    field of a value of anything (`p.k`) is `Anything`.
+
+## Sent back from review, a third time (2026-12-08)
+
+The work stays on `t/no-type-is-a-compile-error-everywhere` (origin): resume there. The second
+send-back's three points are done: `b.label` in its three forms is typed and tested at runtime on
+every target, and the 178-shape probe holds.
+
+The review probed 52 more reply shapes, compiled on js, erlang and rust against the branch's base
+(`45375de38`; `main` is 2 ahead), and ran on js and erlang the ones compiling couldn't settle. 44
+compile the same on both: inherited calls (`U = T ^ *{…}`, `k.who()`, bare and named), a class's
+param read (`Box = *(n Integer) -> { @get = { return n } }`), a class's call of its own `@a()`, a
+term block's function (`Label.shout("x")`), `fact` and mutual recursion bare and named, `List.find`,
+`once(n)`, `m ?? 0`, `-n`, `not even(n)`, a `sub` handler, a `repeat` loop's local, a named tuple,
+a mixed reply (`return 1, v: "x"`), `{ pair() }`, `b.pair()`, an `if` as a value bare and named,
+`Text.size`, a cell's element, a lambda bound and called bare and named, a lambda replying in
+`List.map`.
+
+**1. A regression: `reduce` replied.**
+
+```brevity
+@seeded = {
+  xs List[Integer] = [1, 2, 3]
+  return reduce 0, xs, (a Integer, x Integer) -> a + x
+}
+@unseeded = {
+  xs List[Integer] = [1, 2, 3]
+  return reduce xs, (a Integer, x Integer) -> a + x
+}
+```
+
+| | the base | the branch |
+|---|---|---|
+| `@seeded` | compiles; replies `[6]` (js, erlang) | "A reply's value has no type: nothing gives one" |
+| `@unseeded` | compiles; replies `[6]` (js, erlang) | the same |
+
+`valueTypeOf` (src/validate.js) doesn't type a `ReduceExpr` (nor does `inferType`'s path reach
+it there). The suite is green because `__tests__/keywords/reduce.test.js` binds the value first
+(`result Integer = reduce 0, nums, &add`). `reduce`'s type is its function's reply (a seed's type
+merged in; unseeded, the element's, or null for an empty List: `Integer | null`, as the bound form
+writes it). Check `over` replied as a value the same way while there: it compiled in the earlier
+probe, but bound.
+
+**2. A decision for the user: `return f()` where `f` replies more than one value.**
+
+```brevity
+pair = () -> { return 1, 2 }
+@f = { return pair() }                \ the branch: "'pair()' replies Integer, Integer, and this takes one value"
+@g = { pair() }                       \ the branch: compiles (the function's whole value)
+Box = *{ @pair = { return 1, 2 } }
+b = Box()
+@h = { return b.pair() }              \ the branch: compiles
+```
+
+Refused the same: `@pair()` (an own public function), a lambda bound in the body
+(`pair = () -> {…}` inside `@f`), named slots (`pair = () -> { return a: 1, b: 2 }`), and a reply of
+varying arity (`g = (x Integer) -> { if x > 0 { return x }; return x, x }`, `return g(x)`).
+
+On the base each compiled, and failed at run time on js and erlang where the call replies more than
+one value: "'value': the destructure got 2 values for 1" (named: "got 0 values for 1"); the one-value
+path of `g` replied `[1]`. So the branch turns a run-time failure into a compile error, but
+unevenly: `{ pair() }` and `b.pair()` still forward, and this ticket's Done says "A reply of one call
+forwards it and isn't checked here" (`markCallValues`: `typed` skips a forwarding reply, but
+`oneValue` is run on every `Reply`/`Return` field, forwarding or not).
+
+Two readings (the user's call; the review leans (b)):
+- **(a) A `return` of one call takes one value.** Keep the refusal; say it as a reply's
+  ("'pair()' replies Integer, Integer: a reply of it forwards one value"), and refuse `{ pair() }`
+  and `b.pair()` alike, or say why they differ.
+- **(b) A reply of one call forwards that call's reply whole,** whatever its arity, as Done says and
+  as `{ pair() }` and `b.pair()` do. `oneValue` skips a reply that forwards one call (the
+  `forwards` test already there). The run-time failure of forwarding several values is a bug: fixed
+  here (js and erlang: a forwarded reply isn't destructured into one slot), or filed in Exterminate
+  and named here.
+
+Before readying again:
+1. `reduce`, seeded and not, typed as a reply's value; `over` checked the same way.
+2. Runtime tests, every target: `@seeded` and `@unseeded` above, replying `[6]` with `ty: Integer`
+   (unseeded: as the bound form's type gives it).
+3. Once the user has chosen (a) or (b) (asked in chat, 2026-12-08; written here as a decision when
+   answered): for (a), the error said as a reply's, `{ f() }` and `b.f()` treated alike, compile
+   tests for each form above; for (b), the check skipped for a forwarding reply, and runtime tests,
+   every target, of `return pair()`, `return @pair()`, a bound lambda's, named slots, and both
+   paths of `g`, each replying the call's whole reply. If the run-time fix is filed instead, its
+   slug here.
+4. The note (`notes/every-name-is-typed-2026-12-08.md`, "A reply's value, and a call for one
+   value"): the rule as decided for a forwarded reply.
+5. Self-review: the reply shapes above that compiled are the start of the list; add each keyword
+   form that makes a value (`reduce`, `over`, `once`, `catch` with a label, `repeat`), each as a
+   reply's value bare, named and as the function's whole value.
