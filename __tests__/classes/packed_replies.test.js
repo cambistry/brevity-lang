@@ -83,6 +83,36 @@ describe('a function whose value is a call on an actor', () => {
     }
   `;
 
+  // A call on an actor as an `if`'s branch, beside a literal: its reply's one value.
+  const branchScript = `
+    @Box = *{ @who = { return "public" } }
+    bound = (b @Box) -> {
+      t Text = if (true) b.who() else "x"
+      return t
+    }
+    chained = (b @Box, n Integer) -> { return if (n == 0) "zero" else if (n == 1) b.who() else "many" }
+    blocked = (b @Box) -> {
+      t Text = if true {
+        u Text = "y"
+        b.who()
+      } else { "x" }
+      return t
+    }
+    lastLine = (b @Box, n Integer) -> { if (n == 0) "zero" else b.who() }
+    @pub = (b @Box | null) -> { return if (b == null) "none" else b.who() }
+    @bound = { return bound(@Box()) }
+    @chained = { return chained(@Box(), 1) }
+    @blocked = { return blocked(@Box()) }
+    @untyped = {
+      b = @Box()
+      x = if (true) b.who() else "x"
+      return x
+    }
+    @last = { return lastLine(@Box(), 1) }
+    @viaPub = { return @pub(@Box()) }
+    @viaPubNull = { return @pub(null) }
+  `;
+
   it('on a child the file built', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'child', from: 'c' } },
@@ -122,6 +152,25 @@ describe('a function whose value is a call on an actor', () => {
       { output: expect.objectContaining({ id: '4', op: 'cb', to: 'caller:cb' }) },
       { input: { id: '4', re: [8], ty: ['Integer'] } },
       { output: { id: '4', re: [8], ty: ['Integer'], to: 'caller' } },
+    );
+  });
+
+  it('as a branch of an `if` beside a literal: bound, in an `else if`, ending a block, untyped, the last line, a public function\'s `@Box | null` param', async () => {
+    await expectBehavior(branchScript,
+      { input: { id: '1', op: 'bound', from: 'c' } },
+      { output: { id: '1', re: ['public'], ty: ['Text'], to: 'c' } },
+      { input: { id: '2', op: 'chained', from: 'c' } },
+      { output: { id: '2', re: ['public'], ty: ['Text'], to: 'c' } },
+      { input: { id: '3', op: 'blocked', from: 'c' } },
+      { output: { id: '3', re: ['public'], ty: ['Text'], to: 'c' } },
+      { input: { id: '4', op: 'untyped', from: 'c' } },
+      { output: { id: '4', re: ['public'], ty: ['Text'], to: 'c' } },
+      { input: { id: '5', op: 'last', from: 'c' } },
+      { output: { id: '5', re: ['public'], ty: ['Text'], to: 'c' } },
+      { input: { id: '6', op: 'viaPub', from: 'c' } },
+      { output: { id: '6', re: ['public'], ty: ['Text'], to: 'c' } },
+      { input: { id: '7', op: 'viaPubNull', from: 'c' } },
+      { output: { id: '7', re: ['none'], ty: ['Text'], to: 'c' } },
     );
   });
 
