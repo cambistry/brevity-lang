@@ -21,3 +21,20 @@ process.
 
 Tests: `List.map` and `List.filter` over instances, the param `Actor`, `Anything` and the class,
 every target.
+
+## Done
+
+- A lambda's value that is another actor's reply to a call is forwarded, on each target, as a
+  remote send's was: js `isSendCode` (a child's `#childSend` and a held actor's `#_sendHeld`
+  among them; classes.js), erlang `packedReplies` (`lambdaValueReply`, program.js), rust's inlined
+  map `instancePackedReplies` (expressions.js). The List function takes its one value.
+- Erlang reads a lambda's (and any function's) `Anything` param back to the process, as an untyped
+  or `Actor` one (`mayHoldBuiltActor`).
+- Rust: a send as an operand whose reply type isn't known (a call on an `Actor` or `Anything`)
+  gives its packed reply's one value, as a typed one is converted (`genRustExprBody`); a filter's
+  `b.who() == "public"` compared the packed reply.
+- `classes/instance_lists.test.js`, "a List function over instances, its lambda calling each",
+  every target: `List.map` with the param the class, `Actor`, `Anything`, and a block lambda;
+  `List.filter` with each, and `List.find`. Probed also: a bound lambda called (`f(@Box())`), and
+  an operand in a body (`b.who() == "public"`, `"#{b.who()}!"` with `b Actor`), passing on js,
+  erlang and rust before and after.
