@@ -1,4 +1,6 @@
 ---
 created: 2026-12-09
 ---
-# mouseover color
+# board mouseover color
+
+Rather than a fixed grey, let's do 65% opacity
