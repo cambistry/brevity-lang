@@ -22,6 +22,8 @@ Every ticket I start is worked on its own branch, in a worktree under `.worktree
 ## Blocked
 A ticket is blocked when I move on to another ticket while it waits: on a design question for the user that a sensible default can't settle, or on other tickets that must land first.
 
+Another ticket blocks one only as a clear base dependency: its work builds on that one's code (the user, 2026-12-08). An unlanded Accepted or Review ticket is otherwise no reason to park: do the part that doesn't depend on it and ready it; a case that needs the other's fix goes on that ticket's branch.
+
 Merge trouble is never "blocked" (the user, 2026-12-08): a rebase conflict, a red suite after a rebase, or `main` unable to catch up is mine to settle in the same pass. Resolve the conflict keeping both sides' intent; where they collide, the newest landed decision wins; say in chat what was resolved. When the main checkout can't catch up (the user's uncommitted edits), rebase the branch onto `origin/main` in its worktree instead of parking it. Only two of the user's decisions contradicting is a question, and then the ticket waits on that one question, not as "blocked" for its merge (`merge-trouble-isn-t-blocked`).
 1. Add a `## Blocked` section to the ticket in `.kanban`, committed and pushed on `kanban` ([workflow](workflow.md)): what it waits on (the question, the options and my leaning; or the tickets, by slug), what's done, what's next. It must be enough to resume from cold, since my memory of the ticket won't survive compaction.
 2. Commit on `t/<slug>` with the message `WIP: <slug>`. Standing-authorized, branch only. Never stash: stashes are shared across worktrees and invisible on the board.
