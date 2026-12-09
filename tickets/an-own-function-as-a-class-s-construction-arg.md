@@ -32,6 +32,25 @@ Lowering the arg to the address as a type's construction does (`FnAddress`, src/
 `lowerFnRefReplies`) isn't enough: on js the instance's `g()` then replies an error. `#<:~own>` is
 relative to the actor that built the instance, and the instance calls it from its own place.
 
+The same root, inside a class's body: a type built there with the file's function as a field
+(from the review of `a-function-field-built-here-holds-the-function-not-its-address`, 2026-12-08;
+probed 2026-12-09 on that branch):
+
+```brevity
+term R(Integer, f: () -> (Integer))
+own = { 5 }
+Inner = *{ @g = {
+  r = R(0, f: &own)
+  r.f()
+} }
+i = Inner()
+@go = { i.g() }
+```
+
+js replies `ex: { go: 'error' }`; erlang and rust post `{ op: '~own', to: '~own', from:
+':~Inner:1:g' }` outward. `#<:~own>` resolves against the instance, not the file that holds `own`.
+Tests: this case too, every target.
+
 Decide: what the instance's param holds (the address, resolved against the builder), so `g()` in
 the class reaches the builder's function on every target.
 
