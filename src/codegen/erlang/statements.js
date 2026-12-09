@@ -314,6 +314,9 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
   // Track lambda start index for scoped overload resolution
   const savedLambdaStartIdx = ctx._lambdaStartIdx;
   ctx._lambdaStartIdx = ctx.lambdaHandlers?.length || 0;
+  // The body a lambda bound here is made in (its handler's \`scope\`).
+  const savedLambdaBody = ctx._lambdaBody;
+  ctx._lambdaBody = body;
   // Per-handler-body local actor vars from dep constructor calls
   // A branch's statements read the names bound before it, so they count from past
   // the enclosing body, and they keep its local actors.
@@ -375,7 +378,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
             const src = ctx.stateVarNames.has(v) ? `get(${erlStateKey(ctx, v)})` : genExpr(ctx, { type: 'Identifier', name: v }, typeEnv, { ...sCtx, stmtIdx: i, ssaEnv });
             lines.push(`${I}put('${capKey}', ${src}),`);
           }
-          const entry = { name: lambdaName, varName: s.name, fn: s.value, captures: freeVars.map(v => ({ name: v, lambdaName: `${lambdaName}_ov${ctx.lambdaCounter}` })) };
+          const entry = { name: lambdaName, varName: s.name, fn: s.value, scope: body, captures: freeVars.map(v => ({ name: v, lambdaName: `${lambdaName}_ov${ctx.lambdaCounter}` })) };
           ctx.lambdaCounter++;
           ctx.lambdaHandlers.push(entry);
           continue; // Skip SSA variable emission — reuse existing label
@@ -385,7 +388,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
         // Function() initializer — register label, skip SSA renaming
         const lambdaName = `_lambda_${ctx.lambdaCounter++}`;
         ctx.lambdaVarNames.add(s.name);
-        ctx.lambdaHandlers.push({ name: lambdaName, varName: s.name, fn: s.value, captures: [] });
+        ctx.lambdaHandlers.push({ name: lambdaName, varName: s.name, fn: s.value, scope: body, captures: [] });
         const varName = erlVarName(s.name);
         lines.push(`${I}${varName} = ${erlOp(lambdaName)},`);
         continue;
@@ -679,7 +682,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
             const src = ctx.stateVarNames.has(v) ? `get(${erlStateKey(ctx, v)})` : genExpr(ctx, { type: 'Identifier', name: v }, typeEnv, stmtCtx);
             lines.push(`${I}put('${capKey}', ${src}),`);
           }
-          if (!existing) ctx.lambdaHandlers.push({ name: lambdaName, selector, varName: s.name, fn: s.value, captures: freeVars.map(v => ({ name: v, lambdaName })) });
+          if (!existing) ctx.lambdaHandlers.push({ name: lambdaName, selector, varName: s.name, fn: s.value, scope: body, captures: freeVars.map(v => ({ name: v, lambdaName })) });
           lines.push(`${I}${varName} = ${erlString(lambdaValue(selector, s.value))},`);
         }
       } else if (s.value?.type === 'DotCallExpr' && (
@@ -888,6 +891,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
   if (onceRestore) lines.push(onceRestore);
 
   ctx._lambdaStartIdx = savedLambdaStartIdx;
+  ctx._lambdaBody = savedLambdaBody;
   ctx.sendFrom = savedSendFrom;
   ctx.bindName = savedBindName;
   return lines;

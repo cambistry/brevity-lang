@@ -1495,10 +1495,19 @@ function genErlLambdaVarCall(ctx, expr, typeEnv, sCtx) {
 // its args are made: a call of the same function made meanwhile puts its own values under the
 // same keys. A local is never bound again, so its value here is the one the lambda was made
 // with; a cell's is the one put as it was bound.
+// The function is the one of that name made in the body being generated, else in the body the
+// lambda being generated was made in (its own name, a sibling's): a handler's lambdas are
+// generated after every function, and another function's of the same name holds other captures.
 function erlRestoreCaptures(ctx, name, typeEnv, sCtx) {
-  const h = ctx.lambdaHandlers.slice(ctx._lambdaStartIdx || 0).findLast(x => x.varName === name)
-    ?? ctx.lambdaHandlers.findLast(x => x.varName === name);
-  return (h?.captures || []).filter(c => !ctx.stateVarNames.has(c.name))
+  const named = ctx.lambdaHandlers.filter(x => x.varName === name);
+  const h = (ctx._lambdaBody && named.findLast(x => x.scope === ctx._lambdaBody))
+    ?? (ctx._lambdaScope && named.findLast(x => x.scope === ctx._lambdaScope))
+    ?? ctx.lambdaHandlers.slice(ctx._lambdaStartIdx || 0).findLast(x => x.varName === name)
+    ?? named.at(-1);
+  // One made in the body around this lambda is restored the captures this lambda holds; the rest
+  // are as its bind put them.
+  const held = (c) => !(ctx._lambdaHeld && h.scope !== ctx._lambdaBody) || ctx._lambdaHeld.has(c.name);
+  return (h?.captures || []).filter(c => !ctx.stateVarNames.has(c.name) && held(c))
     .map(c => `put('_cap_${c.lambdaName}_${c.name}', ${genExpr(ctx, { type: 'Identifier', name: c.name }, typeEnv, sCtx)}), `).join('');
 }
 

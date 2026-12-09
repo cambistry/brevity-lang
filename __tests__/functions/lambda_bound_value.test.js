@@ -38,6 +38,24 @@ describe('a local lambda, bound', () => {
       r Integer = f(List.first(xs) as Integer)
       return r
     }
+    @fact = (n Integer) -> {
+      f = (k Integer) : Integer -> if (k <= 1) 1 else k * f(k - 1)
+      r Integer = f(n)
+      return r
+    }
+    @other = (n Integer) -> {
+      f = (k Integer) -> k - 1
+      g = (k Integer) : Integer -> f(k) * 3
+      r Integer = g(n)
+      return r
+    }
+    @sibling = (n Integer) -> {
+      add Integer = 10
+      f = (k Integer) -> k + add
+      g = (k Integer) : Integer -> f(k) * 2
+      r Integer = g(n)
+      return r
+    }
   `;
 
   it('passed, aliased, recursive, untyped, given a list element or a field', async () => {
@@ -54,6 +72,19 @@ describe('a local lambda, bound', () => {
       { output: { id: '5', re: [{ v: 4 }], ty: [{ v: 'Integer' }], to: 'c' } },
       { input: { id: '6', op: [[4], 'fromField'], ty: [['Integer']], from: 'c' } },
       { output: { id: '6', re: [3], ty: ['Integer'], to: 'c' } },
+    );
+  });
+
+  // Each handler's local function holds its own captures, called by its own name or by another
+  // local function, beside another handler's of the same name.
+  it('beside another function\'s of the same name: recursive, called by another local function', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[4], 'fact'], ty: [['Integer']], from: 'c' } },
+      { output: { id: '1', re: [24], ty: ['Integer'], to: 'c' } },
+      { input: { id: '2', op: [[4], 'other'], ty: [['Integer']], from: 'c' } },
+      { output: { id: '2', re: [9], ty: ['Integer'], to: 'c' } },
+      { input: { id: '3', op: [[4], 'sibling'], ty: [['Integer']], from: 'c' } },
+      { output: { id: '3', re: [28], ty: ['Integer'], to: 'c' } },
     );
   });
 });

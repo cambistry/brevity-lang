@@ -395,7 +395,7 @@ function erlGenLambdaArgLabel(ctx, funcNode, typeEnv, sCtx, { wire = false } = {
   for (const v of freeVars) {
     ctx.lambdaCaptureKeys.push(`_cap_${lambdaName}_${v}`);
   }
-  ctx.lambdaHandlers.push({ name: lambdaName, selector, fn: funcNode, captures });
+  ctx.lambdaHandlers.push({ name: lambdaName, selector, fn: funcNode, scope: ctx._lambdaBody, captures });
   const labelValue = wire ? lambdaValue(selector, funcNode) : wireLabel(lambdaName);
   // If there are captures, emit put() calls as side effects before returning the label
   if (freeVars.length > 0) {

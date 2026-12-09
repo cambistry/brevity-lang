@@ -1503,6 +1503,12 @@ function genLambdaHandlerInner(ctx, lName, lVarName, fnNode, captures) {
   const typeEnv = buildTypeEnv(params, body, ctx.typeDecls);
   const savedTypeEnv = ctx.currentTypeEnv;
   ctx.currentTypeEnv = typeEnv;
+  // Its body is generated in the body it was made in: a call by name there is that body's local
+  // function, or one of its own (erlRestoreCaptures).
+  const saved = { body: ctx._lambdaBody, scope: ctx._lambdaScope, held: ctx._lambdaHeld };
+  ctx._lambdaBody = body;
+  ctx._lambdaScope = ctx.lambdaHandlers.find(h => h.name === lName && h.fn === fnNode)?.scope;
+  ctx._lambdaHeld = new Set((captures || []).map(c => c.name));
 
   if (body.length > 0) {
     const reply = body.find(s => s.type === 'Reply');
@@ -1608,6 +1614,9 @@ function genLambdaHandlerInner(ctx, lName, lVarName, fnNode, captures) {
   }
 
   ctx.currentTypeEnv = savedTypeEnv;
+  ctx._lambdaBody = saved.body;
+  ctx._lambdaScope = saved.scope;
+  ctx._lambdaHeld = saved.held;
   return lines.join('\n');
 }
 
