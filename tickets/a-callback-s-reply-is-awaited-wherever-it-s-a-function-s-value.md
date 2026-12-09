@@ -39,3 +39,15 @@ calls a field's function on a positional param.
 Tests, at runtime on every target, beside `__tests__/classes/packed_replies.test.js`'s "through a
 reference field": `@returned` and `@guarded` above, and `@tail` as a positional twin of the
 existing `@field`, which stays as the named form's one case.
+
+## Done
+
+- One reading of a function's value, marked on the AST once (`markFunctionValues`, src/type_infer.js,
+  run last in validation); the targets' per-path `tailValues` are gone. Its last line (a call written
+  as a statement too, unless the body is silent) is `'tail'`: the reply as it comes, a packed one
+  unwrapped by each target's tail code. A `return`'s one value and each branch of a tail `if` are
+  `'one'`: the call gives its one value itself (rust `BvObject::pack(…).one()`, erlang
+  `bv_object_one`). A reference field's callback marked either way is awaited (rust
+  `src/codegen/rust/expressions.js`, erlang `genRefFieldSend`).
+- `packed_replies.test.js`, every target, through a field of a positional param: `@tail`,
+  `@returned`, `@guarded`, and `@branched` (`if (n == 0) 0 else r.f()`). The named `@field` stays.
