@@ -193,7 +193,7 @@ function value, a tuple bound, spread and written, nested lists, `as`, a rest pa
    `IndexExpr` whose `index` `inferType` doesn't read before lowering) is its element or null; a
    field of a value of anything (`p.k`) is `Anything`.
 
-## Sent back from review, a third time (2026-12-08)
+## Sent back from review, a third time (2026-12-08), points 1, 2 and 5 answered
 
 The work stays on `t/no-type-is-a-compile-error-everywhere` (origin): resume there. The second
 send-back's three points are done: `b.label` in its three forms is typed and tested at runtime on
@@ -281,3 +281,30 @@ Before readying again:
 5. Self-review: the reply shapes above that compiled are the start of the list; add each keyword
    form that makes a value (`reduce`, `over`, `once`, `catch` with a label, `repeat`), each as a
    reply's value bare, named and as the function's whole value.
+
+## Answered, a third time (2026-12-08)
+
+1. `reduce` is typed as a value: its function's reply with the seed's type; unseeded, the element's
+   or null (`reduceType`, src/type_infer.js; `inferType` for a lambda written there, `valueTypeOf`
+   for a function named, `&add`). `over` replied was already typed (`inferType`'s `OverExpr`).
+2. `keywords/reduce.test.js`, "reduce — replied as a value", every target: seeded and unseeded
+   reply `[6]` with `ty: Integer`; unseeded of an empty List, `[null]` with `ty: null`; by a named
+   function in a named field.
+5. A keyword-value probe (`once`, `over`, `reduce`, each bare, named, as the whole value and bound;
+   `repeat` and `catch` aren't values on `main` either) and the 178-shape probe again: 654 compiles
+   against `main`, no regression. Found and fixed: `b = once(rate)` then `return b` on erlang (a
+   kept bind's value is marked for the targets); an untyped bind of a `reduce`, or of an `if` of a
+   data type, is a typed bind, so rust reads it as one with the type written (an `if` whose branch
+   is a `reduce`, `b = once(…)`), and a reduce's fold passes through rust's `toJsonValue` as the
+   Value it is. The unseeded `reduce` into a bind written `Integer` (two tests) is refused as a
+   nullable, as `reduce.test.js` writes it (`Integer | null`): the tests write the union.
+
+## Blocked
+
+Waits on the user's decision on point 2 of the third send-back, `return f()` where `f` replies
+more than one value: (a) a `return` of one call takes one value (keep the refusal, refuse
+`{ pair() }` and `b.pair()` alike), or (b) a reply of one call forwards that call's reply whole
+(skip the check for a forwarding reply; fix or file the run-time failure of forwarding several
+values on js and erlang). My leaning: (b), as Done says and as `{ pair() }` and `b.pair()` do.
+Points 1, 2 and 5 are done on the branch (`b5d0724a`, suite green). Next, once decided: point 3
+as chosen, point 4 (the note), then `review.mjs`.
