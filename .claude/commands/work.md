@@ -137,27 +137,43 @@ Before readying, review the ticket's own diff (`git diff main...`) as anyone's i
 from memory of the work. Readying waits until that review would say a plain "accept". "Accept
 with follow-up" means do the follow-up first, or file it (the top of To Do) and name it on the
 ticket. (Reviews kept coming back "accept, but fill this gap", each one the author could have
-caught.)
+caught; the send-backs cost a cycle each.)
 
 1. **Each case the ticket names has a test.** Where codegen reads the change, a runtime test on
    every target, not only a compile test.
-2. **The general path.** Probe the same shape in its other places: handler and file level, a
-   guard and a tail, positional and named args, the deferred path. Fix what's broken, or file it.
+2. **The review probe, run here: required.** The probing `/review` does
+   (.claude/commands/review.md, "Probing it"), done on the ticket's own branch before readying,
+   never left to the reviewer. The same shape in each of its other places: handler and file
+   level, a class's function, a lambda; bare, named and as a function's whole value; a typed name
+   and an untyped bind; a guard (`if … { return … }`) and a tail; positional and named args; the
+   deferred path.
+   - Compiled on js, erlang and rust, on the branch and on `main` (a scratch worktree of `main`).
+   - Run, js and erlang at least, wherever compiling can't settle it: what a shape replies,
+     its `ty` tags included, not only that it compiles. A shape that went from an error on `main`
+     to compiling on the branch is always run.
+   - Each failure fixed on the branch, or filed (a gap `main` has too) and named on the ticket. A
+     shape `main` compiles and the branch refuses or replies wrongly is a regression: fixed, never
+     filed.
+   - The results go in the ticket's Done section as a `### Probed` table: each shape, `main`
+     beside the branch, per target, and what wasn't probed. No table, no readying.
 3. **No duplicate logic.** Before writing a helper, grep for one that exists, and reuse or extend
    it.
 4. **No gap left only in prose.** Whatever the Done section admits is either fixed or a filed
    ticket it names.
 5. **Clean-up:** stale ticket sections removed; lint-level issues fixed (imports, dead code); the
-   test command picked for what changed, the board's tests too when `kanban/` changed.
+   test command picked for what changed, the board's tests too when `kanban/` changed; no commit
+   on the branch that isn't the ticket's.
 
 ## Readying for Review
 
-1. Uncommitted edits to the ticket's file in `.kanban` (a Blocked section, a decision): commit
+1. The self-review done, its `### Probed` table in the ticket's Done section
+   ([Self-review](#self-review)). A ticket without one doesn't go to Review.
+2. Uncommitted edits to the ticket's file in `.kanban` (a Blocked section, a decision): commit
    and push them on `kanban` first.
-2. The work is on the branch: everything committed in the worktree, and `git status --short` in
+3. The work is on the branch: everything committed in the worktree, and `git status --short` in
    the main checkout shows none of it. (A `cd` that carried back to the main checkout once left a
    ticket's edits there.)
-3. From the main checkout: `node kanban/review.mjs <slug> --test "<command>"`.
+4. From the main checkout: `node kanban/review.mjs <slug> --test "<command>"`.
    - The full suite, `npm run test`, for compiler and target work.
    - `npm run test && npm run test:board` when it changes the compiler and the board. A branch
      changing only `kanban/` runs the board's tests alone, chosen by the script.
@@ -165,7 +181,7 @@ caught.)
 
    It brings `main` up to `origin/main`, rebases the branch onto it, runs the tests, pushes
    `t/<slug>` and moves the ticket to Review, its claim released. The worktree stays.
-4. A conflict or a red run stops it, nothing pushed: fix it in the worktree and run it again at
+5. A conflict or a red run stops it, nothing pushed: fix it in the worktree and run it again at
    once. Never stash or touch the user's edits.
 
 ## Landing
