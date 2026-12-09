@@ -109,3 +109,20 @@ Answered (2026-12-09):
    `erlang-a-class-reading-an-instance-s-cell-is-unsupported` landed). Runtime test.
 3. Rebased onto `main` c1b47046, without ff296250 (it's `rust-a-lambda-reading-a-field-of-a-term-is-unsupported`'s
    to land); full suite with readying.
+
+## Second review (2026-12-09): fixed here, not sent back
+
+The user chose to fix it on the branch rather than send it back. Found:
+
+| `w = () -> b.pair()` (braced too, or `{ return pr() }`), then `if n == 0 { return w() }` | `main` | branch |
+|---|---|---|
+| js, erlang | internal: a reply's value reached … codegen with no type | replies `[1, 2]` with no `ty` |
+
+The same guard without a lambda (`return b.pair()`, `return pr()`) is tagged. To do:
+1. The guard case replies with its `ty`, every target: a lambda forwarding a call on an instance
+   or an own call, braced and bare. Runtime test.
+2. Drop `ed50d19a` (`ff296250`'s copy: `rust-a-lambda-reading-a-field-of-a-term-is-unsupported`
+   lands it).
+3. Rebase onto `main`, full suite.
+
+Not this ticket's, filed: `rust-a-map-of-a-named-lambda-inside-an-if-doesn-t-build` (Exterminate).
