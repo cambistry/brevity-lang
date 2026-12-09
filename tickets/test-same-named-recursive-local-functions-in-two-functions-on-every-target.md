@@ -1,0 +1,34 @@
+---
+created: 2026-12-08
+---
+# Test same-named recursive local functions in two functions, on every target
+
+Follow-up of `erlang-two-handlers-local-functions-of-one-name-share-captures`. Starts once
+`rust-a-recursive-local-function-s-destructure-has-no-generation` has landed: rust builds a
+recursive local function only with it.
+
+That ticket's own case, the recursive form, is untested: on `main`, rust can't build a recursive
+local function that captures or destructures. Its fix is tested in its non-recursive form
+(`__tests__/functions/lambda_bound_value.test.js`, "called by another local function, beside
+another function's of the same name").
+
+```brevity
+two = () -> (1, 2)
+@fact = (n Integer) -> {
+  f = (k Integer) : Integer -> {
+    a, b = two()
+    return if (k <= 1) b else k * f(k - 1)
+  }
+  r Integer = f(n)
+  return r
+}
+@captures = (n Integer) -> {
+  low Integer = 3
+  f = (k Integer) : Integer -> if (k <= 1) low else k * f(k - 1)
+  r Integer = f(n)
+  return r
+}
+```
+
+Tests: `fact(4)` replies 48 and `captures(4)` 72, every target, beside the recursive cases in
+`__tests__/functions/inlined_bodies.test.js`.

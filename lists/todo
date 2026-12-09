@@ -1,3 +1,5 @@
+test-same-named-recursive-local-functions-in-two-functions-on-every-target
+rust-a-recursive-local-function-passed-by-reference-doesn-t-build
 a-recursive-local-function-replying-several-values
 an-own-function-as-a-class-s-construction-arg
 a-positional-destructure-of-an-instance-s-mixed-reply
