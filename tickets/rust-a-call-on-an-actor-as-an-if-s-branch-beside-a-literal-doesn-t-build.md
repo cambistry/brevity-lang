@@ -1,5 +1,6 @@
 ---
 created: 2026-12-08
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-a-call-on-an-actor-as-an-if-s-branch-beside-a-literal-doesn-t-build
 ---
 # Rust: a call on an actor as an `if`'s branch beside a literal doesn't build
 
