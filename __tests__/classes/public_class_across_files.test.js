@@ -12,8 +12,8 @@ const SVC = `
     note. () => .
   }
 
-  type Mark(x: Integer)
-  type Point(Integer, y: Integer)
+  term Mark(x: Integer)
+  term Point(Integer, y: Integer)
 
   total *Integer = 4
 

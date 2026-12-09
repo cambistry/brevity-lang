@@ -20,13 +20,13 @@ const script = String.raw`
     take (ts: List[T]) -> ()
   }
 
-  type Point(Integer, Integer)
-  type Mixed(Integer, Text, Boolean)
-  type Game(Boolean?, turn: Integer?)
-  type Ranked(Integer, Boolean?, turn: Integer?)
-  type Opts(Boolean?, Integer?, k: Integer?)
-  type Prefs(Text = "plain", size: Integer = 12, bold: Boolean = false)
-  type T(a: Text)
+  term Point(Integer, Integer)
+  term Mixed(Integer, Text, Boolean)
+  term Game(Boolean?, turn: Integer?)
+  term Ranked(Integer, Boolean?, turn: Integer?)
+  term Opts(Boolean?, Integer?, k: Integer?)
+  term Prefs(Text = "plain", size: Integer = 12, bold: Boolean = false)
+  term T(a: Text)
 
   \ Outbound payload + ty
   @coords = () -> result: Point(1, 2)

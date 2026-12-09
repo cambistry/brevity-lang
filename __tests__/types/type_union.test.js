@@ -126,7 +126,7 @@ describe('T? — the same type as T | null', () => {
 
   it('in a local and an optional field', () => {
     expect(() => compileSource(`
-      type U(id: Text, nick: Text?)
+      term U(id: Text, nick: Text?)
       @f = {
         x Text? = null
         return 1
@@ -312,7 +312,7 @@ describe('General unions — runtime behaviour', () => {
 
 describe('Unions — ty is the type of the value sent', () => {
   const script = `
-      type Point(Integer, Integer)
+      term Point(Integer, Integer)
 
       @point = () -->
         p Point | null = Point(1, 2)

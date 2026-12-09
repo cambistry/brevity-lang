@@ -3,9 +3,9 @@ import { expectBehavior } from '../helpers.js';
 // A typed value's List field goes on the wire as an array, and comes in as one.
 describe('a typed value\'s List fields on the wire', () => {
   const script = `
-    type Column(slug: Text, cards: List[Text])
-    type Pair(Text, List[Integer])
-    type Board(name: Text, first: Column, columns: List[Column])
+    term Column(slug: Text, cards: List[Text])
+    term Pair(Text, List[Integer])
+    term Board(name: Text, first: Column, columns: List[Column])
     @named = {
       xs List[Text] = List.filter(["a", "", "b"]) (x) -> { x != "" }
       c Column = Column(slug: "s", cards: xs)
@@ -110,7 +110,7 @@ describe('a typed value\'s List fields on the wire', () => {
 // value of the type.
 describe('a List given by a type\'s function', () => {
   const script = `
-    type Lines(Text) {
+    term Lines(Text) {
       @lines = (ls Lines) -> {
         t Text = ...ls
         List.filter(Text.lines(t)) (l) -> { l != "" }

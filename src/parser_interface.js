@@ -76,7 +76,7 @@ export function parseFieldList(str) {
 // A service document is `{ entries }`, one entry per line (or comma-separated).
 // Every entry is a name, a space, and a definition — there is no entry colon:
 //
-//   type Point(Integer, y: Integer)       type declaration
+//   term Point(Integer, y: Integer)       value type declaration
 //   my_func (Type) -> (Type)              function; one line per overload
 //   log! (Text) => .                      silent function
 //   Counter *(start: Integer) -> { … }    constructor; body always written
@@ -334,11 +334,11 @@ function parseEntry(text) {
   const prefixed = text.match(/^untracked\s+([A-Za-z_][\s\S]*)$/);
   if (prefixed) return { ...parseEntry(prefixed[1]), untracked: true };
   if (text.startsWith('...')) return { kind: 'spread', name: text.slice(3).trim() };
-  const typeDecl = text.match(/^type\s+([A-Za-z_][A-Za-z0-9_]*)\s*([\s\S]*)$/);
+  const typeDecl = text.match(/^term\s+([A-Za-z_][A-Za-z0-9_]*)\s*([\s\S]*)$/);
   if (typeDecl) {
     const [, name, rest] = typeDecl;
     if (!rest.startsWith('(') || groupEnd(rest, 0) !== rest.length) {
-      throw new Error(`Type declaration 'type ${name}' expects a parenthesized field list: 'type ${name} (fields)'`);
+      throw new Error(`Term declaration 'term ${name}' expects a parenthesized field list: 'term ${name} (fields)'`);
     }
     return { kind: 'type', name, fields: parseTypeDeclFields(rest) };
   }

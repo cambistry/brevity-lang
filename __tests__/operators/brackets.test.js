@@ -10,11 +10,11 @@ describe('a List\'s []', () => {
     @at = (i Integer) -> { x Integer | null = xs[i]; return x }
     @next = (i Integer) -> { x Integer | null = xs[i + 1]; return x }
 
-    type Meta(status: Text, n: Integer) {
+    term Meta(status: Text, n: Integer) {
       @label = (m Meta) -> "#{m.status}/#{m.n}"
       set @status = (m Meta, s Text) -> Meta(status: "#{s}!", n: m.n)
     }
-    type Board(List[Meta]) {
+    term Board(List[Meta]) {
       @[i Integer] = (b Board) -> {
         ms List[Meta] = ...b
         ms[i] as Meta
@@ -81,7 +81,7 @@ describe('a List\'s []', () => {
 // bound to the type's value with no type written is of the type: its `[k]` is the entry.
 describe('a type\'s []', () => {
   const script = `
-    type Bag(List[Text]) {
+    term Bag(List[Text]) {
       @[i Integer] = (b Bag) -> {
         xs List[Text] = ...b
         x Text | null = xs[i]
@@ -159,14 +159,14 @@ describe('[] — compile errors', () => {
 
   it('a type with no []', () => {
     expect(() => compileSource(`
-      type Item(n: Integer)
+      term Item(n: Integer)
       @f = { i Item = Item(n: 1); x Integer = i[0]; return x }
     `)).toThrow("'i[…]': 'Item' has no '@[…]'");
   });
 
   it('a type\'s as List[…] is not read through', () => {
     expect(() => compileSource(`
-      type Lines(Text) {
+      term Lines(Text) {
         as List[Text] = (lines) -> {
           text Text = lines
           Text.split(text, ",")
@@ -178,7 +178,7 @@ describe('[] — compile errors', () => {
 
   it('a type with no set [] is read-only', () => {
     expect(() => compileSource(`
-      type Bag(List[Text]) {
+      term Bag(List[Text]) {
         @[i Integer] = (b Bag) -> "x"
       }
       bag *Bag = Bag(["a"])
@@ -188,7 +188,7 @@ describe('[] — compile errors', () => {
 
   it('a value is no cell to write', () => {
     expect(() => compileSource(`
-      type Bag(List[Text]) {
+      term Bag(List[Text]) {
         @[i Integer] = (b Bag) -> "x"
         set @[i Integer] = (b Bag, v Text) -> b
       }
@@ -198,16 +198,16 @@ describe('[] — compile errors', () => {
 
   it('set [] needs a get', () => {
     expect(() => compileSource(`
-      type Bag(List[Text]) {
+      term Bag(List[Text]) {
         set @[i Integer] = (b Bag, v Text) -> b
       }
       @f = () -> 1
-    `)).toThrow("'set @[i]' in the block of 'type Bag': 'Bag' has no '@[…]' for it to put");
+    `)).toThrow("'set @[i]' in the block of 'term Bag': 'Bag' has no '@[…]' for it to put");
   });
 
   it('[] takes one key', () => {
     expect(() => compileSource(`
-      type Grid(List[Text]) {
+      term Grid(List[Text]) {
         @[r Integer, c Integer] = (g Grid) -> "x"
       }
       @f = () -> 1

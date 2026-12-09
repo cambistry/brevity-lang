@@ -75,14 +75,14 @@ describe('a List where a scalar is typed — compile errors', () => {
 
   it('a list literal given to a named field', () => {
     expect(() => compileSource(`
-      type P(x: Text)
+      term P(x: Text)
       @f = { p P = P(x: ["k"]); return 1 }
     `)).toThrow("Type construction 'P(...)' named arg 'x': 'List[Text]' is not assignable to 'Text'");
   });
 
   it('a list literal given to a positional field', () => {
     expect(() => compileSource(`
-      type Q(Text)
+      term Q(Text)
       @f = { q Q = Q(["k"]); return 1 }
     `)).toThrow("Type construction 'Q(...)' positional arg 1: 'List[Text]' is not assignable to 'Text'");
   });

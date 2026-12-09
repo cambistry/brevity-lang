@@ -71,7 +71,7 @@ describe('a name is bound by', () => {
   it('a constant of the actor', () => expect(() => compileSource('limit = 4\n@f = () -> limit\n')).not.toThrow());
   it('a function of the actor, declared below', () => expect(() => compileSource('@f = () -> h()\nh = () -> 1\n')).not.toThrow());
   it('a class', () => expect(() => compileSource('C = *{ @ping = () -> 1 }\n@f = {\n  c = C()\n  return c.ping()\n}\n')).not.toThrow());
-  it('a type', () => expect(() => compileSource('type Point(Integer, Integer)\n@f = () -> Point(1, 2)\n')).not.toThrow());
+  it('a type', () => expect(() => compileSource('term Point(Integer, Integer)\n@f = () -> Point(1, 2)\n')).not.toThrow());
   it('a `use` later in the file', () => expect(() => compileSource('@f = () -> Svc.n()\nuse Svc = "./svc" as { n () -> (Integer) }\n')).not.toThrow());
   it('a dependency destructure', () => expect(() => compileSource('use :n = "./svc" as { n () -> (Integer) }\n@f = () -> n()\n')).not.toThrow());
   it('an enclosing actor\'s cell, from a nested class', () => expect(() => compileSource('total *Integer = 4\nW = *{ @get = { return total } }\n@f = () -> 1\n')).not.toThrow());

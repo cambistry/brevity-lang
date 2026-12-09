@@ -6,7 +6,7 @@ import { compileSource, expectBehavior } from '../helpers.js';
 
 describe('a type\'s view', () => {
   const script = `
-    type Doc(Text) {
+    term Doc(Text) {
       @body = (doc Doc) -> {
         text Text = ...doc
         text
@@ -16,14 +16,14 @@ describe('a type\'s view', () => {
       set @title = (doc Doc, title Text, mark Text) -> Doc("#{title}#{mark}")
       @retitled = (doc Doc) -> title(doc, "r", "!")
     }
-    type Ticket(status: Text, n: Integer) {
+    term Ticket(status: Text, n: Integer) {
       set @status = (t Ticket, status Text) -> Ticket(status: "#{status}!", n: t.n)
       set @n = (t Ticket, k Decimal) -> {
         m Integer = k as Integer
         Ticket(status: t.status, n: m)
       }
     }
-    type Span(from: Integer, to: Integer) {
+    term Span(from: Integer, to: Integer) {
       set @to = (s Span, by: Integer, times: Integer) -> Span(from: s.from, to: s.to + by * times)
     }
     d *Doc = Doc("a")
@@ -134,46 +134,46 @@ describe('a type\'s view', () => {
 describe('a type\'s view — compile errors', () => {
   it('a set puts an entry or a named field of the type', () => {
     expect(() => compileSource(`
-      type Doc(Text) {
+      term Doc(Text) {
         set @body = (doc Doc, body Text) -> Doc(body)
       }
       @go = () -> 1
-    `)).toThrow("'set body' in the block of 'type Doc': 'Doc' has no entry or named field 'body' for it to put");
+    `)).toThrow("'set body' in the block of 'term Doc': 'Doc' has no entry or named field 'body' for it to put");
   });
 
   it('a set\'s get takes one param', () => {
     expect(() => compileSource(`
-      type Doc(Text) {
+      term Doc(Text) {
         @body = (doc Doc, k Integer) -> "b"
         set @body = (doc Doc, body Text) -> Doc(body)
       }
       @go = () -> 1
-    `)).toThrow("'set body' in the block of 'type Doc': its get, 'body', takes one param, the type's value");
+    `)).toThrow("'set body' in the block of 'term Doc': its get, 'body', takes one param, the type's value");
   });
 
   it('a set takes the value, then what is set', () => {
     expect(() => compileSource(`
-      type Doc(Text) {
+      term Doc(Text) {
         @body = (doc Doc) -> "b"
         set @body = (doc Doc) -> doc
       }
       @go = () -> 1
-    `)).toThrow("'set body' in the block of 'type Doc' takes the type's value, then what is set: '(v, …) -> Doc'");
+    `)).toThrow("'set body' in the block of 'term Doc' takes the type's value, then what is set: '(v, …) -> Doc'");
   });
 
   it('a set gives back the whole value', () => {
     expect(() => compileSource(`
-      type Doc(Text) {
+      term Doc(Text) {
         @body = (doc Doc) -> "b"
         set @body = (doc Doc, body Text) -> body
       }
       @go = () -> 1
-    `)).toThrow("'set body' in the block of 'type Doc' gives back the type's whole value, a 'Doc'");
+    `)).toThrow("'set body' in the block of 'term Doc' gives back the type's whole value, a 'Doc'");
   });
 
   it('<- on an entry with no set', () => {
     expect(() => compileSource(`
-      type Item(count: Integer) {
+      term Item(count: Integer) {
         @label = (i Item) -> "x"
       }
       i *Item = Item(count: 0)
@@ -183,7 +183,7 @@ describe('a type\'s view — compile errors', () => {
 
   it('<- on a field with no set', () => {
     expect(() => compileSource(`
-      type Item(count: Integer)
+      term Item(count: Integer)
       i *Item = Item(count: 0)
       @go! = { i.count <- 3 }
     `)).toThrow("'i.count <- …': 'count' is a field of 'Item', and has no set");
@@ -191,7 +191,7 @@ describe('a type\'s view — compile errors', () => {
 
   it('<- writes a cell, not a value', () => {
     expect(() => compileSource(`
-      type Item(count: Integer) {
+      term Item(count: Integer) {
         set @count = (i Item, k Integer) -> Item(count: k)
       }
       @go = {
@@ -204,7 +204,7 @@ describe('a type\'s view — compile errors', () => {
 
   it('<- gives the put\'s values after the current one', () => {
     expect(() => compileSource(`
-      type Doc(Text) {
+      term Doc(Text) {
         @title = (doc Doc) -> "t"
         set @title = (doc Doc, title Text, mark Text) -> Doc(title)
       }

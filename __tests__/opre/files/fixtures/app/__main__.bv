@@ -37,7 +37,7 @@ sub config.read, (t Text | null, v Text | null) -> { last <- t ?? "" }
   return r
 }
 
-type Lines(Text) {
+term Lines(Text) {
   @lines = (ls Lines) -> {
     t Text = ...ls
     Text.lines(t)

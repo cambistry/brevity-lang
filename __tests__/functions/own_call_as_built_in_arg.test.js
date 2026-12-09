@@ -5,7 +5,7 @@ import { expectBehavior } from '../helpers.js';
 // of `xs List[Text] = f()`. A view read on a cell is a call to the type's entry.
 
 const script = `
-  type Doc(Text) {
+  term Doc(Text) {
     @words = (d Doc) -> {
       t Text = ...d
       Text.split(t, " ")

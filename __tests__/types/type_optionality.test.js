@@ -10,7 +10,7 @@ import { expectBehavior, compileSource } from '../helpers.js';
 describe('type defaults — declarations', () => {
   it('a field with a default, and a nullable one, is optional', () => {
     const { ast } = extract(`
-      type Game(
+      term Game(
         Boolean = false,
         turn: Integer?,
         name: Text
@@ -21,21 +21,21 @@ describe('type defaults — declarations', () => {
 
   it('a default is of its field\'s type', () => {
     expect(() => compileSource(`
-      type Prefs(size: Integer = "big")
+      term Prefs(size: Integer = "big")
       @go = () -> 1
-    `)).toThrow("'type Prefs': field 'size''s default isn't an Integer");
+    `)).toThrow("'term Prefs': field 'size''s default isn't an Integer");
   });
 
   it('a default is a literal', () => {
     expect(() => compileSource(`
-      type Prefs(size: Integer = 1 + 2)
+      term Prefs(size: Integer = 1 + 2)
       @go = () -> 1
     `)).toThrow("A field's default is a literal (line 2)");
   });
 
   it('no field is marked optional but by its default', () => {
     expect(() => compileSource(`
-      type Prefs(? size: Integer)
+      term Prefs(? size: Integer)
       @go = () -> 1
     `)).toThrow();
   });
@@ -44,7 +44,7 @@ describe('type defaults — declarations', () => {
 describe('type defaults — construction', () => {
   it('a field with no default is given', () => {
     expect(() => compileSource(`
-      type User(Text, nickname: Text?)
+      term User(Text, nickname: Text?)
       @go = {
         u = User()
         return result: 1
@@ -53,7 +53,7 @@ describe('type defaults — construction', () => {
   });
 
   const script = `
-    type Prefs(Text = "plain", size: Integer = 12, note: Text?)
+    term Prefs(Text = "plain", size: Integer = 12, note: Text?)
     @omitted = () -> {
       p = Prefs()
       style, ... = ...p
@@ -73,7 +73,7 @@ describe('type defaults — construction', () => {
     @whole = () -> Prefs(size: 3)
     @same = () -> result: Prefs() == Prefs("plain", size: 12, note: null)
 
-    type Game(Boolean?, turn: Integer?)
+    term Game(Boolean?, turn: Integer?)
     @valuePresent = () -> result: (Game(true, turn: 5).turn ?? 0)
     @valueOmitted = () -> result: (Game(true).turn ?? 99)
     @isPresent = () -> result: (Game(true, turn: 5).turn)?
@@ -148,8 +148,8 @@ describe('a nullable param defaults to null', () => {
     }
     @pub = (n Integer, m Integer?) -> result: n + (m ?? 10)
 
-    type Meta(created: Text | null, commit: Text | null)
-    type Doc(Text) {
+    term Meta(created: Text | null, commit: Text | null)
+    term Doc(Text) {
       @meta = (d Doc) -> {
         t Text = ...d
         Meta(created: t, commit: null)
@@ -209,26 +209,26 @@ describe('a nullable param defaults to null', () => {
 describe('types show their optional fields bracketed', () => {
   it('a function type in source takes its optional inputs bracketed', () => {
     const { interface: iface } = extract(`
-      type Btn(on: (Integer, [Text], k: Integer, [j: Boolean]) -> ())
+      term Btn(on: (Integer, [Text], k: Integer, [j: Boolean]) -> ())
     `);
     expect(iface.service.types[':Btn']).toEqual([{ on: ['%f', { args: ['Integer', ['%opt', 'Text'], { k: 'Integer', j: ['%opt', 'Boolean'] }], re: [], writes: false }] }]);
   });
 
   it('in the one shape: required, [optional] positional, then required, [optional] named', () => {
     expect(() => extract(`
-      type Btn(on: ([Text], Integer) -> ())
+      term Btn(on: ([Text], Integer) -> ())
     `)).toThrow("A function type's inputs go required positional, [optional positional], required named, [optional named]");
   });
 
   it('a group holds positional inputs or named ones', () => {
     expect(() => extract(`
-      type Btn(on: ([Text, k: Integer]) -> ())
+      term Btn(on: ([Text, k: Integer]) -> ())
     `)).toThrow('An optional group holds positional inputs or named ones, not both');
   });
 
   it('in a message', () => {
     expect(() => compileSource(`
-      type Btn(on: (Integer, [Text]) -> ())
+      term Btn(on: (Integer, [Text]) -> ())
       @go = () -> { b = Btn(on: 3); return 1 }
     `)).toThrow('(Integer, [Text]) -> ()');
   });
@@ -237,14 +237,14 @@ describe('types show their optional fields bracketed', () => {
 describe('type defaults — a named field typed by its default', () => {
   it('takes its default\'s type', () => {
     const { interface: iface } = extract(`
-      type Prefs(Text = "plain", size: = 12, bold: = false)
+      term Prefs(Text = "plain", size: = 12, bold: = false)
     `);
     expect(iface.service.types).toEqual({ ':Prefs': [['%opt', 'Text'], { size: ['%opt', 'Integer'], bold: ['%opt', 'Boolean'] }] });
   });
 
   it('a null default gives no type', () => {
     expect(() => extract(`
-      type Prefs(size: = null)
+      term Prefs(size: = null)
     `)).toThrow("Field 'size': a default of null gives no type — write 'size: Type = null' (line 2)");
   });
 });

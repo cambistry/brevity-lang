@@ -4,8 +4,8 @@ import { expectBehavior } from '../helpers.js';
 // tagged with the type the function gives, as it replies a value bound first.
 
 const script = `
-  type Point(Integer, Integer)
-  type Ticket(status: Text, n: Integer)
+  term Point(Integer, Integer)
+  term Ticket(status: Text, n: Integer)
   first = (p Point) -> { return p }
   parts = (t Text) -> Text.split(t, ",")
   open = () -> Ticket(status: "open", n: 1)
@@ -45,7 +45,7 @@ describe('a reply of an own function\'s call', () => {
 // An own function's List of a type, as its caller reads it: a List of its values, whichever way
 // the function made it, held and walked again.
 const lists = `
-  type Card(slug: Text)
+  term Card(slug: Text)
   held *List[Card] = [Card(slug: "a")]
   with = (cards List[Card], slug Text) -> {
     c Card = Card(slug: slug)

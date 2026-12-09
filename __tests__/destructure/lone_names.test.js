@@ -35,7 +35,7 @@ describe('destructure — key: X resolves by scope', () => {
 
   it('a lowercase type in scope is the field type', () => {
     expect(parse(tokenize(`
-      type pt(Integer)
+      term pt(Integer)
       g = (n Integer) -> { return value: pt(n) }
       @go = { value: pt = g(7); return :value }
     `)).actors[0].functions.find(fn => fn.name === '@go').body.find(s => s.type === 'DestructureAssign').pattern)
@@ -53,7 +53,7 @@ describe('destructure — key: X resolves by scope', () => {
 
   it('a local may not take the name of a type in scope', () => {
     expect(() => compileSource(`
-      type Pt(Integer)
+      term Pt(Integer)
       f = (n Integer) -> { return value: n }
       @go = { value: Pt Integer = f(7); return result: Pt }
     `))
@@ -74,7 +74,7 @@ describe('destructure — key: X resolves by scope', () => {
 describe('public constant — @x = Name(…) needs a type in scope', () => {
   it('a lowercase type constructs a constant', () => {
     expect(() => compileSource(`
-      type pt(Integer)
+      term pt(Integer)
       @origin = pt(0)
     `)).not.toThrow();
   });

@@ -15,7 +15,7 @@ describe('slot lambdas — run with the types their slot gives', () => {
     @calls = { r List[Integer] = over(ts) (t) -> { t.a() }; return r }
     @sum = { r Integer = reduce(0, xs) (acc, x) -> { acc + x }; return r }
     @found = { r = List.find(xs, (x) -> x > 4) as Integer; return r }
-    type P(a: Text)
+    term P(a: Text)
     ps *List[P] = [P(a: "x")]
     @findP = (k Text) -> List.find(ps) (p) -> { p.a == k }
     @watch. = { sub @n, (v) -> { seen <- seen + v } }

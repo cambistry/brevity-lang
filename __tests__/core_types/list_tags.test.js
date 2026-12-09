@@ -4,7 +4,7 @@ import { expectBehavior } from '../helpers.js';
 // type where the compiler knows it (a call's reply among them), else by its values.
 describe('a List replied, in a file that declares a type', () => {
   const script = `
-    type T(n: Integer)
+    term T(n: Integer)
     f = () -> 10
     k = (x Anything) -> [x, 3]
     @call = { return [f(), 3] }

@@ -10,7 +10,7 @@ describe('as in an argument', () => {
       take (Point) -> ()
       put (p: Point) -> ()
     }
-    type Point(Integer, Integer)
+    term Point(Integer, Integer)
     C = *(x Integer) -> { as Point = () -> Point(x, x) }
     pass = (p Point) -> { Svc.take(p) }
     @inArg = {
@@ -79,7 +79,7 @@ describe('as in an argument', () => {
 
 describe('as in a type construction\'s arg', () => {
   const script = `
-    type Ticket(status: Text, n: Integer)
+    term Ticket(status: Text, n: Integer)
     bump = (t Ticket, k Decimal) -> Ticket(status: t.status, n: k as Integer)
     @fraction = {
       x Ticket = bump(Ticket(status: "a", n: 1), 2.5)
@@ -103,7 +103,7 @@ describe('as in a type construction\'s arg', () => {
 
   it('is judged at compile time, as an as anywhere is', () => {
     expect(() => compileSource(`
-      type Ticket(status: Text, n: Integer)
+      term Ticket(status: Text, n: Integer)
       bump = (t Ticket, k Text) -> Ticket(status: t.status, n: k as Integer)
       @go = () -> 1
     `)).toThrow('Cannot render Text as Integer — no such rendering, so this \'as\' can only fail');

@@ -118,7 +118,7 @@ describe('a bind of a value nothing types', () => {
 // last line, an \`if\` whose branch calls another function, a field of a value read as a type.
 describe('a bind of a call, typed by its function\'s reply', () => {
   const script = `
-    type Column(slug: Text)
+    term Column(slug: Text)
     ascii = (t Text) -> {
       out *Text = ""
       out <- t

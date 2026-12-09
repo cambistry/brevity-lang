@@ -12,7 +12,7 @@ import { compileSource, expectBehavior, createActor, expectActorBehavior } from 
 
 describe('named param — rename', () => {
   const script = `
-    type Point(Integer, Integer)
+    term Point(Integer, Integer)
     typed = (key: k Integer) -> { k + 1 }
     lone = (p: Point) -> {
       (x, y) = ...p
@@ -107,7 +107,7 @@ describe('type names are reserved', () => {
 
   it('a param may not share the name of a :: type', () => {
     expect(() => compileSource(`
-      type Point(Integer)
+      term Point(Integer)
       f = (Point Integer) -> { 1 }
       @test = () -> 1
     `)).toThrow(/has the name of a type in scope/);
@@ -123,7 +123,7 @@ describe('type names are reserved', () => {
 
   it('a param may not share the name of a named param', () => {
     expect(() => compileSource(`
-      type Point(Integer)
+      term Point(Integer)
       f = (Point: Integer) -> { 1 }
       @test = () -> 1
     `)).toThrow(/has the name of a type in scope/);
@@ -131,7 +131,7 @@ describe('type names are reserved', () => {
 
   it('a param may not share the name of a rename local', () => {
     expect(() => compileSource(`
-      type Point(Integer)
+      term Point(Integer)
       f = (p: Point Integer) -> { 1 }
       @test = () -> 1
     `)).toThrow(/has the name of a type in scope/);

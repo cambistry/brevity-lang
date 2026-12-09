@@ -318,7 +318,7 @@ describe('zero-arity calls — errors', () => {
   // A bare name is a call, so its reply goes where a function is wanted: the type says so.
   it('a function-typed field takes a bare name\'s reply, an error naming `&`', () => {
     expect(() => compileSource(`
-      type Holder(fn: () -> (Integer))
+      term Holder(fn: () -> (Integer))
       @go = {
         x Integer = 10
         f = { x }

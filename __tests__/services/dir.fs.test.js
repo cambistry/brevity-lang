@@ -9,7 +9,7 @@ import { document as DIR } from '../../opre/dir.mjs';
 
 const script = `
   use Dir
-  type Doc(Text) {
+  term Doc(Text) {
     @body = (d Doc) -> {
       t Text = ...d
       t

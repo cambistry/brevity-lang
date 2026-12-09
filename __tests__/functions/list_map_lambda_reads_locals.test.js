@@ -5,7 +5,7 @@ import { expectBehavior } from '../helpers.js';
 
 describe('a List.map lambda reading its function\'s locals', () => {
   const script = `
-    type T(slug: Text, title: Text)
+    term T(slug: Text, title: Text)
     all *List[T] = [T(slug: "a", title: "A"), T(slug: "b", title: "B")]
     slugOf = (n Text) -> Text.take(n, 1)
     fresh = (s Text) -> T(slug: s, title: "new #{s}")

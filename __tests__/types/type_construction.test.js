@@ -1,13 +1,13 @@
 import { extract } from '../../index.js';
-import { compileSource, expectBehavior } from '../helpers.js';
+import { compileSource, expectBehavior, createActor, expectActorBehavior } from '../helpers.js';
 
-// Parser support for `type Name(fields)` declarations. A positional field is
+// Parser support for `term Name(fields)` declarations. A positional field is
 // a bare type, keyed by its index among the positional fields; a named field
 // is `name: Type` (notes/positional-type-fields-2026-11-26.md).
 
 describe('type declaration — parser', () => {
-  it('parses type Point(Integer, Integer)', () => {
-    const { ast } = extract('type Point(Integer, Integer)\n');
+  it('parses term Point(Integer, Integer)', () => {
+    const { ast } = extract('term Point(Integer, Integer)\n');
     expect(ast.types).toEqual([
       {
         type: 'TypeDecl',
@@ -22,21 +22,21 @@ describe('type declaration — parser', () => {
   });
 
   it('takes whitespace between the name and its fields', () => {
-    const { ast } = extract('type Point (Integer, Integer)\n');
+    const { ast } = extract('term Point (Integer, Integer)\n');
     expect(ast.types[0].fields.map(f => f.paramTypeEnc)).toEqual(['Integer', 'Integer']);
   });
 
   it('parses multiple type declarations in one file', () => {
     const { ast } = extract(`
-      type Point(Integer, Integer)
-      type Pair(Integer, Integer)
+      term Point(Integer, Integer)
+      term Pair(Integer, Integer)
     `);
     expect(ast.types.map(t => t.name)).toEqual(['Point', 'Pair']);
   });
 
   it('coexists with an actor body in the same file', () => {
     const { ast } = extract(`
-      type Point(Integer, Integer)
+      term Point(Integer, Integer)
 
       @ping = () -> ok: 1
     `);
@@ -47,7 +47,7 @@ describe('type declaration — parser', () => {
   });
 
   it('captures each field\'s key and declared type, positional fields first', () => {
-    const { ast } = extract('type Mixed(Integer, Text, ok: Boolean)\n');
+    const { ast } = extract('term Mixed(Integer, Text, ok: Boolean)\n');
     const [decl] = ast.types;
     expect(decl.fields).toEqual([
       { type: 'TypeField', name: '0', paramTypeEnc: 'Integer' },
@@ -57,30 +57,30 @@ describe('type declaration — parser', () => {
   });
 
   it('a positional field after a named one is a parse error', () => {
-    expect(() => extract('type Mixed(ok: Boolean, Integer)\n'))
+    expect(() => extract('term Mixed(ok: Boolean, Integer)\n'))
       .toThrow('A positional field follows a named one: positional fields come first (line 1)');
   });
 
   it('a positional field without a default after one with a default is an error', () => {
-    expect(() => extract('type T(Boolean = false, Integer)\n'))
-      .toThrow("'type T': a positional field without a default follows one with a default");
+    expect(() => extract('term T(Boolean = false, Integer)\n'))
+      .toThrow("'term T': a positional field without a default follows one with a default");
   });
 
   it('a nullable positional field before a required one is required', () => {
     expect(() => compileSource(`
-      type T(Text?, Integer)
+      term T(Text?, Integer)
       @go = () -> { t = T("a"); return 1 }
     `)).toThrow('expects 2 positional arguments, got 1');
   });
 
   it('a field name without its colon is a parse error', () => {
-    expect(() => extract('type Point(x Integer)\n@go = () -> 1\n')).toThrow();
+    expect(() => extract('term Point(x Integer)\n@go = () -> 1\n')).toThrow();
   });
 
   it('lineal: the fields start on the line below the name', () => {
-    expect(extract('type Point\n  Integer\n  y: Integer\n\n@go = () -> 1\n').ast.types[0].fields.map(f => f.name)).toEqual(['0', 'y']);
-    expect(() => extract('type Point  Integer\n  Integer\n\n@go = () -> 1\n'))
-      .toThrow("'type Point': its fields go on the lines below it, or in parens: 'type Point(…)' (line 1)");
+    expect(extract('term Point\n  Integer\n  y: Integer\n\n@go = () -> 1\n').ast.types[0].fields.map(f => f.name)).toEqual(['0', 'y']);
+    expect(() => extract('term Point  Integer\n  Integer\n\n@go = () -> 1\n'))
+      .toThrow("'term Point': its fields go on the lines below it, or in parens: 'term Point(…)' (line 1)");
   });
 });
 
@@ -90,26 +90,26 @@ describe('type declaration — parser', () => {
 describe('type declaration — registry validation', () => {
   it('accepts a well-formed declaration alongside an actor', () => {
     expect(() => compileSource(`
-      type Point(Integer, Integer)
+      term Point(Integer, Integer)
       @ping = () -> result: 1
     `)).not.toThrow();
   });
 
   it('accepts a lowercase type name — capitalization is convention', () => {
-    expect(() => compileSource('type point(Integer)\n@ping = () -> ok: 1\n')).not.toThrow();
+    expect(() => compileSource('term point(Integer)\n@ping = () -> ok: 1\n')).not.toThrow();
   });
 
   it('rejects two declarations of the same type name', () => {
     expect(() => compileSource(`
-      type Point(Integer, Integer)
-      type Point(Integer, Integer)
+      term Point(Integer, Integer)
+      term Point(Integer, Integer)
       @ping = () -> ok: 1
     `)).toThrow(/Duplicate type declaration: 'Point'/);
   });
 
   it('rejects duplicate field names within a type', () => {
     expect(() => compileSource(`
-      type Point(x: Integer, x: Integer)
+      term Point(x: Integer, x: Integer)
       @ping = () -> ok: 1
     `)).toThrow(/Duplicate field 'x' in 'Point'/);
   });
@@ -122,7 +122,7 @@ describe('type declaration — registry validation', () => {
 describe('type construction — Name(args)', () => {
   it('rewrites Point(1, 2) into a TypeConstruction node', () => {
     const { ast } = extract(`
-      type Point(Integer, Integer)
+      term Point(Integer, Integer)
 
       @use_point = {
         p = Point(3, 4)
@@ -140,7 +140,7 @@ describe('type construction — Name(args)', () => {
 
   it('does not rewrite a call to an undeclared name', () => {
     const { ast } = extract(`
-      type Point(Integer, Integer)
+      term Point(Integer, Integer)
 
       @go = {
         p = Other(3, 4)
@@ -154,7 +154,7 @@ describe('type construction — Name(args)', () => {
 
   it('rejects too few arguments', () => {
     expect(() => compileSource(`
-      type Point(Integer, Integer)
+      term Point(Integer, Integer)
       @go = {
         p = Point(1)
         return result: 1
@@ -164,7 +164,7 @@ describe('type construction — Name(args)', () => {
 
   it('rejects too many arguments', () => {
     expect(() => compileSource(`
-      type Point(Integer, Integer)
+      term Point(Integer, Integer)
       @go = {
         p = Point(1, 2, 3)
         return result: 1
@@ -175,7 +175,7 @@ describe('type construction — Name(args)', () => {
   // A construction takes its fields' types as a call takes its params'.
   it('rejects a positional arg of another type', () => {
     expect(() => compileSource(`
-      type Point(Integer, Integer)
+      term Point(Integer, Integer)
       @go = {
         p = Point(1, "two")
         return result: 1
@@ -185,7 +185,7 @@ describe('type construction — Name(args)', () => {
 
   it('rejects a named arg of another type, a function field included', () => {
     expect(() => compileSource(`
-      type Holder(fn: () -> (Integer))
+      term Holder(fn: () -> (Integer))
       @go = {
         h = Holder(fn: 3)
         return result: 1
@@ -195,7 +195,7 @@ describe('type construction — Name(args)', () => {
 
   it('compiles a construction without requiring a type annotation on the local', () => {
     expect(() => compileSource(`
-      type Point(Integer, Integer)
+      term Point(Integer, Integer)
       @go = {
         p = Point(1, 2)
         return result: 1
@@ -205,7 +205,7 @@ describe('type construction — Name(args)', () => {
 
   it('emits a tagged object carrying the field keys', () => {
     const { output } = compileSource(`
-      type Point(Integer, y: Integer)
+      term Point(Integer, y: Integer)
       @go = {
         p = Point(7, y: 8)
         return result: 1
@@ -221,9 +221,9 @@ describe('type construction — Name(args)', () => {
 // or of a type's namespace, by name or in position.
 describe('type construction — a call as a field\'s value', () => {
   const script = `
-    type Meta(status: Text | null, created: Text | null)
-    type Pair(Text, Integer)
-    type Doc(Text) {
+    term Meta(status: Text | null, created: Text | null)
+    term Pair(Text, Integer)
+    term Doc(Text) {
       @field = (k Text) -> "#{k}!"
     }
     pick = (k Text) -> k
@@ -250,5 +250,93 @@ describe('type construction — a call as a field\'s value', () => {
       { input: { id: '1', op: 'positional', from: 'c' } },
       { output: { id: '1', re: [['a', 3]], ty: [':Pair'], to: 'c' } },
     );
+  });
+});
+
+// `term` declares a value type; `type` is an ordinary name (notes/term-declares-a-value-type-2026-12-08.md).
+describe('type is an ordinary name', () => {
+  const script = `
+    term Item(type: Text, n: Integer)
+    @kind = (type Text) -> {
+      item Item = Item(type: type, n: 1)
+      return item.type
+    }
+    @local = {
+      type = "a"
+      return type
+    }
+    pair = () -> (type: "d", n: 2)
+    @named = (type: Text) -> type
+    @destructured = {
+      :type, :n = pair()
+      return type
+    }
+    @mapped = {
+      return List.map(["e"], (type) -> type)
+    }
+  `;
+
+  it('a field and a param', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [['b'], 'kind'], ty: [['Text']], from: 'c' } },
+      { output: { id: '1', re: ['b'], ty: ['Text'], to: 'c' } },
+    );
+  });
+
+  it('a local', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'local', from: 'c' } },
+      { output: { id: '1', re: ['a'], ty: ['Text'], to: 'c' } },
+    );
+  });
+
+  it('a named param', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[{ type: 'f' }], 'named'], ty: [[{ type: 'Text' }]], from: 'c' } },
+      { output: { id: '1', re: ['f'], ty: ['Text'], to: 'c' } },
+    );
+  });
+
+  it("a destructure's name", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'destructured', from: 'c' } },
+      { output: { id: '1', re: ['d'], ty: ['Text'], to: 'c' } },
+    );
+  });
+
+  it("a lambda's param", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'mapped', from: 'c' } },
+      { output: { id: '1', re: [['e']], ty: [['%t', 'List', ['Text']]], to: 'c' } },
+    );
+  });
+});
+
+describe('type names a cell', () => {
+  const script = `
+    type *Text = "c"
+    @get = { return type }
+    @put! = (t Text) -> { type <- t }
+  `;
+
+  it('read, written and read back', async () => {
+    const actor = await createActor(script);
+    await expectActorBehavior(actor,
+      { input: { id: '1', op: 'get', from: 'c' } },
+      { output: { id: '1', re: ['c'], ty: ['Text'], to: 'c' } },
+      { input: { id: '2', op: [['x'], 'put!'], ty: [['Text']], from: 'c' } },
+      { output: { id: '2', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { input: { id: '3', op: 'get', from: 'c' } },
+      { output: { id: '3', re: ['x'], ty: ['Text'], to: 'c' } },
+    );
+  });
+});
+
+describe('type declares nothing', () => {
+  it("'type T(…)' is an error", () => {
+    expect(() => compileSource(`
+      type Point(Integer, Integer)
+      @go = () -> 1
+    `)).toThrow();
   });
 });

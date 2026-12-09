@@ -8,15 +8,15 @@ import { compileSource, expectBehavior } from '../helpers.js';
 
 describe('a typed read of a type\'s value', () => {
   const script = `
-    type Num(Integer)
-    type Point(Integer, Integer)
-    type Lines(Text) {
+    term Num(Integer)
+    term Point(Integer, Integer)
+    term Lines(Text) {
       as List[Text] = (lines) -> {
         text = ...lines
         Text.split(text, ",")
       }
     }
-    type Area(Integer, Integer) {
+    term Area(Integer, Integer) {
       as Integer = (area) -> {
         w, h = ...area
         w * h
@@ -114,7 +114,7 @@ describe('a typed read of a type\'s value', () => {
 describe('a typed read of a type\'s value — compile errors', () => {
   it('a type it isn\'t and doesn\'t present itself as: its first field is not read', () => {
     expect(() => compileSource(`
-      type Point(Integer, Integer)
+      term Point(Integer, Integer)
       @go = {
         p Point = Point(3, 4)
         x Integer = p
@@ -125,7 +125,7 @@ describe('a typed read of a type\'s value — compile errors', () => {
 
   it('a type of one field is not read as its field\'s type', () => {
     expect(() => compileSource(`
-      type Num(Integer)
+      term Num(Integer)
       @go = {
         n = Num(1)
         x Integer = n
@@ -136,7 +136,7 @@ describe('a typed read of a type\'s value — compile errors', () => {
 
   it('as a type it neither is nor presents itself as', () => {
     expect(() => compileSource(`
-      type Lines(Text) {
+      term Lines(Text) {
         as Integer = (lines) -> 1
       }
       @go = {
@@ -148,13 +148,13 @@ describe('a typed read of a type\'s value — compile errors', () => {
 
   it('a presentation does not read its own value as the type it presents', () => {
     expect(() => compileSource(`
-      type Area(Integer, Integer) {
+      term Area(Integer, Integer) {
         as Integer = (area) -> {
           x Integer = area
           x
         }
       }
       @go = () -> 1
-    `)).toThrow("'x' is declared Integer, in the 'as Integer' clause of 'type Area': it would call the clause itself");
+    `)).toThrow("'x' is declared Integer, in the 'as Integer' clause of 'term Area': it would call the clause itself");
   });
 });

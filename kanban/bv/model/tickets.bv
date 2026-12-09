@@ -4,7 +4,7 @@ body.
 ========================================================================
 use Dir
 
-type TicketMeta(created: Text | null, commit: Text | null)
+term TicketMeta(created: Text | null, commit: Text | null)
 
 ------------------------------------------------------------------------
 A ticket: `rejected` when a `## Rejected` section of its body has no
@@ -12,13 +12,13 @@ A ticket: `rejected` when a `## Rejected` section of its body has no
 its landing's page, or "" before it lands. One with no file has the
 title "".
 ------------------------------------------------------------------------
-type Ticket(slug: Text, title: Text, created: Text, rejected: Boolean, commit: Text)
+term Ticket(slug: Text, title: Text, created: Text, rejected: Boolean, commit: Text)
 
 ------------------------------------------------------------------------
 A ticket's file: a front matter (between `---` lines) and a body after
 it.
 ------------------------------------------------------------------------
-type TicketFile(Text) {
+term TicketFile(Text) {
   @front_matter = (d self) -> {
     t Text = ...d
     head = if (Text.starts_with(t, "---\n")) Text.before(Text.after(t, "---\n"), "\n---\n") else ""
@@ -253,7 +253,7 @@ and is told as one of them changes.
 The tickets no list holds, by slug, newest first, those of one day by
 slug: each one's date read from its file.
 ------------------------------------------------------------------------
-type Dated(slug: Text, created: Text)
+term Dated(slug: Text, created: Text)
 
 @unfiled = (filed List[Text]) -> {
   ns List[Text] = names

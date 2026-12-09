@@ -6,8 +6,8 @@ import { createActor, expectActorBehavior, expectBehavior } from '../helpers.js'
 
 describe('a typed reply from a class in the same file', () => {
   const script = `
-    type Item(name: Text)
-    type Game(turn: Integer, note: Text?)
+    term Item(name: Text)
+    term Game(turn: Integer, note: Text?)
 
     C = *{
       n *Integer = 0
@@ -133,7 +133,7 @@ describe('a typed reply from a remote', () => {
     use Thing = "./thing" as *(a: Integer) -> {
       pop () -> (Item)
     }
-    type Item(name: Text)
+    term Item(name: Text)
     t = Thing(a: 5)
     @go = {
       i Item = t.pop()

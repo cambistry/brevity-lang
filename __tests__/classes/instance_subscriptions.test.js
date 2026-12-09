@@ -5,7 +5,7 @@ import { expectBehavior } from '../helpers.js';
 // peer subscribes to what its links read, and a link that's down reads nothing.
 describe('reactive reads through several instances of one class', () => {
   const script = String.raw`
-    type Entry(key: Text, value: Text, time: Integer)
+    term Entry(key: Text, value: Text, time: Integer)
 
     Peer = *(@name: Text) -> {
       @state *List[Entry] = []

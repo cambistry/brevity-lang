@@ -1603,10 +1603,10 @@ ${subRegLines.join('\n')}
       const stmtLines = [];
       if (paramType !== undefined) {
         const access = convertFromValue(`_el.clone()`, paramType);
-        stmtLines.push(`let ${paramName}: ${rustType(paramType)} = ${access};`);
+        stmtLines.push(`let ${rustIdent(paramName)}: ${rustType(paramType)} = ${access};`);
         typeEnv.set(paramName, paramType);
       } else {
-        stmtLines.push(`let ${paramName} = _el.clone();`);
+        stmtLines.push(`let ${rustIdent(paramName)} = _el.clone();`);
       }
       // The index, when the function takes it.
       const ixParam = takesIndex(expr) ? params[1] : null;
@@ -1710,9 +1710,9 @@ ${subRegLines.join('\n')}
       const ixBind = (from) => (ixParam ? `let ${rustIdent(ixParam.name)}: ${rustType('Integer')} = ${convertFromValue(`json!((_ix + ${from}) as i64)`, 'Integer')};` : '');
       if (expr.initial) {
         const initVal = toJsonValue(init, accType);
-        return `${coll}.as_array().map(|_arr| _arr.iter().enumerate().fold(${initVal}, |_a: Value, (_ix, _el)| { let ${accName}: ${accRustType} = ${accAccess}; let ${itemName}: ${itemRustType} = ${itemAccess}; ${ixBind(0)} ${wrapped} })).unwrap_or(Value::Null)`;
+        return `${coll}.as_array().map(|_arr| _arr.iter().enumerate().fold(${initVal}, |_a: Value, (_ix, _el)| { let ${rustIdent(accName)}: ${accRustType} = ${accAccess}; let ${rustIdent(itemName)}: ${itemRustType} = ${itemAccess}; ${ixBind(0)} ${wrapped} })).unwrap_or(Value::Null)`;
       } else {
-        return `{ let _cv = ${coll}; if let Some(_arr) = _cv.as_array() { if _arr.is_empty() { Value::Null } else { _arr[1..].iter().enumerate().fold(_arr[0].clone(), |_a: Value, (_ix, _el)| { let ${accName}: ${accRustType} = ${accAccess}; let ${itemName}: ${itemRustType} = ${itemAccess}; ${ixBind(1)} ${wrapped} }) } } else { Value::Null } }`;
+        return `{ let _cv = ${coll}; if let Some(_arr) = _cv.as_array() { if _arr.is_empty() { Value::Null } else { _arr[1..].iter().enumerate().fold(_arr[0].clone(), |_a: Value, (_ix, _el)| { let ${rustIdent(accName)}: ${accRustType} = ${accAccess}; let ${rustIdent(itemName)}: ${itemRustType} = ${itemAccess}; ${ixBind(1)} ${wrapped} }) } } else { Value::Null } }`;
       }
     }
     throw new Error("rust: a reduce's function has no value to fold");
@@ -2160,11 +2160,11 @@ function genRustFnMethod({ name: op, params, body }) {
   for (const p of orderParamsForDefaults(params)) {
     if (p.positional) {
       const accessor = genRustDefaulted(p, `_s.positional.get(${posAt.get(p)}).cloned()`, typeEnv);
-      paramLines.push(`${I}let ${p.name}: ${rustType(envTypeOf(p))} = ${convertFromValue(accessor, envTypeOf(p))};`);
+      paramLines.push(`${I}let ${rustIdent(p.name)}: ${rustType(envTypeOf(p))} = ${convertFromValue(accessor, envTypeOf(p))};`);
     } else {
       const key = p.key || p.name;
       const accessor = genRustDefaulted(p, `_s.named.get("${key}").cloned()`, typeEnv);
-      paramLines.push(`${I}let ${p.name}: ${rustType(envTypeOf(p))} = ${convertFromValue(accessor, envTypeOf(p))};`);
+      paramLines.push(`${I}let ${rustIdent(p.name)}: ${rustType(envTypeOf(p))} = ${convertFromValue(accessor, envTypeOf(p))};`);
     }
   }
 
@@ -2433,20 +2433,20 @@ function genRustDestructureParams(params, message = null) {
       // A Tuple param is held as one, split by its tag (bv_arg_object); untagged, its values
       // are positional.
       const accessor = genRustDefaulted(p, `_s.positional.get(${posAt.get(p)}).cloned()`, typeEnv);
-      lines.push(`                let ${p.name} = ${message ? `bv_arg_object(${message}, ${posAt.get(p)}, &${accessor})` : `BvObject::pack(&${accessor})`};`);
+      lines.push(`                let ${rustIdent(p.name)} = ${message ? `bv_arg_object(${message}, ${posAt.get(p)}, &${accessor})` : `BvObject::pack(&${accessor})`};`);
     } else if (p.positional) {
       const accessor = genRustDefaulted(p, `_s.positional.get(${posAt.get(p)}).cloned()`, typeEnv);
-      lines.push(`                let ${p.name} = ${bind(p, accessor, posAt.get(p))};`);
+      lines.push(`                let ${rustIdent(p.name)} = ${bind(p, accessor, posAt.get(p))};`);
     } else if (hasPositional) {
       // Named param in a mixed public function — use _s.named
       const key = p.key || p.name;
       const accessor = genRustDefaulted(p, `_s.named.get("${key}").cloned()`, typeEnv);
-      lines.push(`                let ${p.name} = ${bind(p, accessor, JSON.stringify(key))};`);
+      lines.push(`                let ${rustIdent(p.name)} = ${bind(p, accessor, JSON.stringify(key))};`);
     } else {
       // Pure named public function — use payload directly (existing behavior)
       const key = p.key || p.name;
       const accessor = genRustDefaulted(p, `payload.get("${key}").cloned()`, typeEnv);
-      lines.push(`                let ${p.name} = ${bind(p, accessor, JSON.stringify(key))};`);
+      lines.push(`                let ${rustIdent(p.name)} = ${bind(p, accessor, JSON.stringify(key))};`);
     }
   }
   return lines.join('\n');

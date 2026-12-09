@@ -5,7 +5,7 @@ import { expectBehavior } from '../helpers.js';
 // A read of its public cell alike: typed as the cell is.
 describe('an instance\'s List reply, put in a reply\'s field', () => {
   const script = `
-    type Entry(key: Text, time: Integer)
+    term Entry(key: Text, time: Integer)
     Box = *(start Integer) -> {
       @es *List[Entry] = [Entry(key: "a", time: start)]
       @get = { @es }
@@ -45,7 +45,7 @@ describe('an instance\'s List reply, put in a reply\'s field', () => {
 // Replied bare, the List goes out as it does in a field.
 describe('an instance\'s List reply, replied bare', () => {
   const script = `
-    type Entry(key: Text, time: Integer)
+    term Entry(key: Text, time: Integer)
     Box = *(start Integer) -> {
       @es *List[Entry] = [Entry(key: "a", time: start)]
       @get = { @es }

@@ -9,14 +9,14 @@ import { compileSource, expectBehavior } from '../helpers.js';
 
 describe('a spread read of a type\'s value', () => {
   const script = `
-    type Label(Text) {
+    term Label(Text) {
       as Text = (label) -> {
         raw = ...label
         "<#{raw}>"
       }
     }
-    type Point(Integer, Integer)
-    type Mixed(Integer, label: Text)
+    term Point(Integer, Integer)
+    term Mixed(Integer, label: Text)
     @shown = {
       l = Label("hi")
       t Text = l
@@ -108,7 +108,7 @@ describe('a spread read of a type\'s value', () => {
 describe('a spread read — compile errors', () => {
   it('one name takes the one positional field: not one of several', () => {
     expect(() => compileSource(`
-      type Point(Integer, Integer)
+      term Point(Integer, Integer)
       @go = {
         p = Point(3, 4)
         x = ...p
@@ -128,7 +128,7 @@ describe('a spread read — compile errors', () => {
 
   it('is what a bind or a destructure binds, and no other value', () => {
     expect(() => compileSource(`
-      type Count(Integer)
+      term Count(Integer)
       @go = {
         c = Count(3)
         x = 1 + ...c

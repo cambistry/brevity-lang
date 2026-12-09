@@ -571,10 +571,10 @@ export function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines)
         if (paramType) {
           if (paramType === 'Text' && arg?.type === 'StringLiteral') argExpr += '.to_string()';
           argExpr = paramArg(arg, argExpr, paramType, typeEnv);
-          blockLines.push(`${I}    let ${param.name}: ${rustType(paramType)} = ${argExpr};`);
+          blockLines.push(`${I}    let ${rustIdent(param.name)}: ${rustType(paramType)} = ${argExpr};`);
           typeEnv.set(param.name, paramType);
         } else {
-          blockLines.push(`${I}    let ${param.name} = ${argExpr};`);
+          blockLines.push(`${I}    let ${rustIdent(param.name)} = ${argExpr};`);
         }
       }
 
@@ -738,22 +738,22 @@ export function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines)
         if (bs.type === 'TypedAssign') {
           const bsVal = substituteCaptures(bs.value, tracked.captures);
           if (bs.typeNameEnc === 'Tuple' && bsVal.type === 'FunctionCallExpr') {
-            blockLines.push(`${I}    let ${bs.name} = ${genRustFnCallExpr(bsVal, typeEnv)};`);
+            blockLines.push(`${I}    let ${rustIdent(bs.name)} = ${genRustFnCallExpr(bsVal, typeEnv)};`);
           } else if (bsVal.type === 'DotCallExpr' || bsVal.type === 'DotAccessExpr') {
             // A call on another actor waits for its reply, whose one value takes the bind's type;
             // a field of a value is read as it is.
             const code = genRustExpr(bsVal, typeEnv);
-            blockLines.push(`${I}    let ${bs.name}: ${rustType(bs.typeNameEnc)} = ${convertFromValue(isFieldRead(code) ? code : `BvObject::pack(&(${code}))${rustOne()}`, bs.typeNameEnc)};`);
+            blockLines.push(`${I}    let ${rustIdent(bs.name)}: ${rustType(bs.typeNameEnc)} = ${convertFromValue(isFieldRead(code) ? code : `BvObject::pack(&(${code}))${rustOne()}`, bs.typeNameEnc)};`);
           } else {
-            blockLines.push(`${I}    let ${bs.name}: ${rustType(bs.typeNameEnc)} = ${rustInlineTypedValue({ ...bs, value: bsVal }, typeEnv, `${I}    `, blockLines)};`);
+            blockLines.push(`${I}    let ${rustIdent(bs.name)}: ${rustType(bs.typeNameEnc)} = ${rustInlineTypedValue({ ...bs, value: bsVal }, typeEnv, `${I}    `, blockLines)};`);
           }
         } else if (bs.type === 'Assign') {
           const bsVal = substituteCaptures(bs.value, tracked.captures);
           const knownType = inferLiteralType(bs.value);
           if (knownType) {
-            blockLines.push(`${I}    let ${bs.name}: ${rustType(knownType)} = ${genRustExpr(bsVal, typeEnv)};`);
+            blockLines.push(`${I}    let ${rustIdent(bs.name)}: ${rustType(knownType)} = ${genRustExpr(bsVal, typeEnv)};`);
           } else {
-            blockLines.push(`${I}    let ${bs.name} = ${genRustExpr(bsVal, typeEnv)};`);
+            blockLines.push(`${I}    let ${rustIdent(bs.name)} = ${genRustExpr(bsVal, typeEnv)};`);
           }
         } else if (bs.type === 'WhileStatement') {
           blockLines.push(genRustWhileStatement(bs, typeEnv, `${I}    `, G.ctx.makeRetExpr));
@@ -1348,24 +1348,24 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
             if (paramType) {
               if (paramType === 'Text' && arg?.type === 'StringLiteral') argExpr += '.to_string()';
               argExpr = paramArg(arg, argExpr, paramType, typeEnv);
-              blockLines.push(`${I}    let ${param.name}: ${rustType(paramType)} = ${argExpr};`);
+              blockLines.push(`${I}    let ${rustIdent(param.name)}: ${rustType(paramType)} = ${argExpr};`);
             } else {
-              blockLines.push(`${I}    let ${param.name} = ${argExpr};`);
+              blockLines.push(`${I}    let ${rustIdent(param.name)} = ${argExpr};`);
             }
           }
           for (const bs of fnBodyStmts) {
             if (bs.type === 'TypedAssign') {
               if (bs.typeNameEnc === 'Tuple' && bs.value.type === 'FunctionCallExpr') {
-                blockLines.push(`${I}    let ${bs.name} = ${genRustFnCallExpr(bs.value, typeEnv)};`);
+                blockLines.push(`${I}    let ${rustIdent(bs.name)} = ${genRustFnCallExpr(bs.value, typeEnv)};`);
               } else {
-                blockLines.push(`${I}    let ${bs.name}: ${rustType(bs.typeNameEnc)} = ${rustInlineTypedValue(bs, typeEnv, `${I}    `, blockLines)};`);
+                blockLines.push(`${I}    let ${rustIdent(bs.name)}: ${rustType(bs.typeNameEnc)} = ${rustInlineTypedValue(bs, typeEnv, `${I}    `, blockLines)};`);
               }
             } else if (bs.type === 'Assign') {
               const knownType = inferLiteralType(bs.value);
               if (knownType) {
-                blockLines.push(`${I}    let ${bs.name}: ${rustType(knownType)} = ${genRustExpr(bs.value, typeEnv)};`);
+                blockLines.push(`${I}    let ${rustIdent(bs.name)}: ${rustType(knownType)} = ${genRustExpr(bs.value, typeEnv)};`);
               } else {
-                blockLines.push(`${I}    let ${bs.name} = ${genRustExpr(bs.value, typeEnv)};`);
+                blockLines.push(`${I}    let ${rustIdent(bs.name)} = ${genRustExpr(bs.value, typeEnv)};`);
               }
             } else if (bs.type === 'SetStatement') {
               const bsVal = genRustExpr(bs.value, typeEnv);
@@ -2933,9 +2933,9 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
             if (paramType) {
               if (paramType === 'Text' && arg?.type === 'StringLiteral') argExpr += '.to_string()';
               argExpr = paramArg(arg, argExpr, paramType, typeEnv);
-              blockLines.push(`${I}let ${param.name}: ${rustType(paramType)} = ${argExpr};`);
+              blockLines.push(`${I}let ${rustIdent(param.name)}: ${rustType(paramType)} = ${argExpr};`);
             } else {
-              blockLines.push(`${I}let ${param.name} = ${argExpr};`);
+              blockLines.push(`${I}let ${rustIdent(param.name)} = ${argExpr};`);
             }
           }
           // Rewrite RefRead nodes in expressions that refer to ref params → use local let binding

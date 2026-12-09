@@ -9,14 +9,14 @@ import { compileSource, expectBehavior } from '../helpers.js';
 
 describe('the update operator on a type', () => {
   const script = `
-    type Count(Integer) {
+    term Count(Integer) {
       @update = (c Count, by: Integer, times: Integer) -> {
         n Integer = ...c
         Count(n + by * times)
       }
     }
-    type Ticket(status: Text, n: Integer)
-    type Doc(Text) {
+    term Ticket(status: Text, n: Integer)
+    term Doc(Text) {
       @meta = (d Doc) -> {
         raw Text = ...d
         Ticket(status: Text.before(raw, "|"), n: 1)
@@ -76,8 +76,8 @@ describe('the update operator on a type', () => {
 
 describe('a free update', () => {
   const script = `
-    type P(Integer, Integer, tag: Text)
-    type Lines(Text)
+    term P(Integer, Integer, tag: Text)
+    term Lines(Text)
     p = *P(1, 2, tag: "a")
     ls = *Lines("a")
     @first! = { p <| 9 }
@@ -158,7 +158,7 @@ describe('a free update', () => {
 describe('the update operator on a type — compile errors', () => {
   it('more positional args than the type has positional fields', () => {
     expect(() => compileSource(`
-      type Count(Integer)
+      term Count(Integer)
       c = *Count(1)
       @go! = { c <| 2, 3 }
     `)).toThrow("'c <| …': 'Count' has 1 positional field, and 2 are given");
@@ -166,7 +166,7 @@ describe('the update operator on a type — compile errors', () => {
 
   it('a type of named fields only takes named args', () => {
     expect(() => compileSource(`
-      type Ticket(status: Text, n: Integer)
+      term Ticket(status: Text, n: Integer)
       t = *Ticket(status: "open", n: 1)
       @go! = { t <| "done" }
     `)).toThrow("'t <| …': 'Ticket' has 0 positional fields, and 1 are given");
@@ -174,7 +174,7 @@ describe('the update operator on a type — compile errors', () => {
 
   it('a free update names fields of the type', () => {
     expect(() => compileSource(`
-      type Ticket(status: Text, n: Integer)
+      term Ticket(status: Text, n: Integer)
       t = *Ticket(status: "open", n: 1)
       @go! = { t <| state: "done" }
     `)).toThrow("'t <| …': 'Ticket' has no field 'state' to update");
@@ -182,7 +182,7 @@ describe('the update operator on a type — compile errors', () => {
 
   it('what follows <| is a declared update\'s args after the value', () => {
     expect(() => compileSource(`
-      type Count(Integer) {
+      term Count(Integer) {
         @update = (c Count, by: Integer) -> c
       }
       c = *Count(1)
@@ -192,7 +192,7 @@ describe('the update operator on a type — compile errors', () => {
 
   it('_ keeps a field of the free update; a declared update\'s params are its own', () => {
     expect(() => compileSource(`
-      type Count(Integer) {
+      term Count(Integer) {
         @update = (c Count, by: Integer) -> c
       }
       c = *Count(1)
@@ -212,7 +212,7 @@ describe('the update operator on a type — compile errors', () => {
 
   it('<| writes a cell, not a value', () => {
     expect(() => compileSource(`
-      type Ticket(status: Text, n: Integer)
+      term Ticket(status: Text, n: Integer)
       @go = {
         t Ticket = Ticket(status: "open", n: 1)
         t <| status: "done"
@@ -230,7 +230,7 @@ describe('the update operator on a type — compile errors', () => {
 
   it('a part of a built-in type has no update', () => {
     expect(() => compileSource(`
-      type Ticket(status: Text, n: Integer)
+      term Ticket(status: Text, n: Integer)
       t = *Ticket(status: "open", n: 1)
       @go! = { t.status <| "x" }
     `)).toThrow("'t.status <| …': '<|' updates a value of a declared type");

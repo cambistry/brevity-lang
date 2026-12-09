@@ -17,9 +17,9 @@ import { compileSource, expectBehavior } from '../helpers.js';
 describe('lambda param inference — C1 local type callback field', () => {
   it('infers the lambda param type from a named-arg callback field (reads a real field)', () => {
     expect(() => compileSource(`
-      type Signal(code: Integer)
-      type Panel(onpress.: (s: Signal) => ., label: Text)
-      type Tap((s: Signal) => ., label: Text)
+      term Signal(code: Integer)
+      term Panel(onpress.: (s: Signal) => ., label: Text)
+      term Tap((s: Signal) => ., label: Text)
 
             @make = () -> p: Panel(onpress.: (s) -> { use: Integer = s.code . }, label: "x")
     `)).not.toThrow();
@@ -27,9 +27,9 @@ describe('lambda param inference — C1 local type callback field', () => {
 
   it('infers from a positional callback field too', () => {
     expect(() => compileSource(`
-      type Signal(code: Integer)
-      type Panel(onpress.: (s: Signal) => ., label: Text)
-      type Tap((s: Signal) => ., label: Text)
+      term Signal(code: Integer)
+      term Panel(onpress.: (s: Signal) => ., label: Text)
+      term Tap((s: Signal) => ., label: Text)
 
             @make = () -> p: Tap((s) -> { use: Integer = s.code . }, label: "x")
     `)).not.toThrow();
@@ -37,9 +37,9 @@ describe('lambda param inference — C1 local type callback field', () => {
 
   it('rejects a field the inferred type does not declare', () => {
     expect(() => compileSource(`
-      type Signal(code: Integer)
-      type Panel(onpress.: (s: Signal) => ., label: Text)
-      type Tap((s: Signal) => ., label: Text)
+      term Signal(code: Integer)
+      term Panel(onpress.: (s: Signal) => ., label: Text)
+      term Tap((s: Signal) => ., label: Text)
 
             @make = () -> p: Panel(onpress.: (s) -> { bad: Integer = s.bogus . }, label: "x")
     `)).toThrow(/has no field 'bogus'/);
@@ -47,16 +47,16 @@ describe('lambda param inference — C1 local type callback field', () => {
 
   it('the arrow+block spelling infers the same way', () => {
     expect(() => compileSource(`
-      type Signal(code: Integer)
-      type Panel(onpress.: (s: Signal) => ., label: Text)
-      type Tap((s: Signal) => ., label: Text)
+      term Signal(code: Integer)
+      term Panel(onpress.: (s: Signal) => ., label: Text)
+      term Tap((s: Signal) => ., label: Text)
 
             @make = () -> p: Panel(onpress.: (s) -> { use: Integer = s.code . }, label: "x")
     `)).not.toThrow();
     expect(() => compileSource(`
-      type Signal(code: Integer)
-      type Panel(onpress.: (s: Signal) => ., label: Text)
-      type Tap((s: Signal) => ., label: Text)
+      term Signal(code: Integer)
+      term Panel(onpress.: (s: Signal) => ., label: Text)
+      term Tap((s: Signal) => ., label: Text)
 
             @make = () -> p: Panel(onpress.: (s) -> { bad: Integer = s.bogus . }, label: "x")
     `)).toThrow(/has no field 'bogus'/);
@@ -64,9 +64,9 @@ describe('lambda param inference — C1 local type callback field', () => {
 
   it('a param named differently from the signature still infers by position', () => {
     expect(() => compileSource(`
-      type Signal(code: Integer)
-      type Panel(onpress.: (s: Signal) => ., label: Text)
-      type Tap((s: Signal) => ., label: Text)
+      term Signal(code: Integer)
+      term Panel(onpress.: (s: Signal) => ., label: Text)
+      term Tap((s: Signal) => ., label: Text)
 
             @make = () -> p: Panel(onpress.: (evt) -> { use: Integer = evt.code . }, label: "x")
     `)).not.toThrow();
@@ -74,9 +74,9 @@ describe('lambda param inference — C1 local type callback field', () => {
 
   it('an explicit matching annotation is accepted', () => {
     expect(() => compileSource(`
-      type Signal(code: Integer)
-      type Panel(onpress.: (s: Signal) => ., label: Text)
-      type Tap((s: Signal) => ., label: Text)
+      term Signal(code: Integer)
+      term Panel(onpress.: (s: Signal) => ., label: Text)
+      term Tap((s: Signal) => ., label: Text)
 
             @make = () -> p: Panel(onpress.: (s: Signal) -> { use: Integer = s.code . }, label: "x")
     `)).not.toThrow();
@@ -89,9 +89,9 @@ describe('lambda param inference — C1 local type callback field', () => {
     // the explicit type sticks by confirming `s.code` is NOT validated as a
     // Signal field access (it compiles, because Integer has no decl to check).
     expect(() => compileSource(`
-      type Signal(code: Integer)
-      type Panel(onpress.: (s: Signal) => ., label: Text)
-      type Tap((s: Signal) => ., label: Text)
+      term Signal(code: Integer)
+      term Panel(onpress.: (s: Signal) => ., label: Text)
+      term Tap((s: Signal) => ., label: Text)
 
             @make = () -> p: Panel(onpress.: (s: Integer) -> { use: Integer = s . }, label: "x")
     `)).not.toThrow();
@@ -99,9 +99,9 @@ describe('lambda param inference — C1 local type callback field', () => {
 
   it('rejects invoking a plain value field as a reference inside the lambda', () => {
     expect(() => compileSource(`
-      type Signal(code: Integer)
-      type Panel(onpress.: (s: Signal) => ., label: Text)
-      type Tap((s: Signal) => ., label: Text)
+      term Signal(code: Integer)
+      term Panel(onpress.: (s: Signal) => ., label: Text)
+      term Tap((s: Signal) => ., label: Text)
 
             @make = () -> p: Panel(onpress.: (s) -> { s.code! . }, label: "x")
     `)).toThrow(/not a (reference|function|callable)|cannot be invoked/i);

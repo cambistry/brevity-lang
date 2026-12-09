@@ -198,7 +198,7 @@ function checkBareKeywordNames(tokens) {
     const kw = tokens[k];
     if (kw?.type !== 'KEYWORD') continue;
     // What follows the name: \`=\`, or a cell's type and then \`=\` (\`over *Integer =\`). A
-    // statement keyword takes a name of its own after it (\`use Svc = …\`, \`type T = …\`).
+    // statement keyword takes a name of its own after it (\`use Svc = …\`, \`term T = …\`).
     let j = k + 1;
     if (tokens[j]?.type === 'STAR' && tokens[j + 1]?.type === 'IDENT') j += 2;
     if (tokens[j]?.type !== 'EQUALS') continue;
@@ -6108,7 +6108,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         bindCoreFunctions();
         continue;
       }
-      if (isTypeKw()) {
+      if (isTermKw()) {
         const decl = parseTypeDecl();
         types.push(decl);
         ownTypes.push(decl);
@@ -7166,10 +7166,10 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     return AST.typeField(String(fields.length), paramType, { defaultValue: defaultOf() });
   }
 
-  // Parse `type Name(fields)` (delimited form, single- or multi-line) or
-  // `type Name <linebreak> <indented fields>` (lineal form). The lineal form
+  // Parse `term Name(fields)` (delimited form, single- or multi-line) or
+  // `term Name <linebreak> <indented fields>` (lineal form). The lineal form
   // terminates at the first BLOCK_SEP (blank line) or EOF.
-  const isTypeKw = (t = peek()) => t?.type === 'KEYWORD' && t.value === 'type';
+  const isTermKw = (t = peek()) => t?.type === 'KEYWORD' && t.value === 'term';
   function parseTypeDecl() {
     take(); // type
     const name = expect('IDENT').value;
@@ -7210,11 +7210,11 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     } else {
       // Lineal: the fields start on the line below the name.
       if (!['NEWLINE', 'BLOCK_SEP', 'EOF'].includes(peek().type)) {
-        throw new Error(`'type ${name}': its fields go on the lines below it, or in parens: 'type ${name}(…)' (line ${peek().line})`);
+        throw new Error(`'term ${name}': its fields go on the lines below it, or in parens: 'term ${name}(…)' (line ${peek().line})`);
       }
       while (peek().type === 'NEWLINE') consume();
       let last = -1;
-      while (peek().type !== 'EOF' && peek().type !== 'BLOCK_SEP' && !isTypeKw()) {
+      while (peek().type !== 'EOF' && peek().type !== 'BLOCK_SEP' && !isTermKw()) {
         const startsField = () => ['IDENT', 'LPAREN'].includes(peek().type);
         expectEntryEnd(last, () => !startsField(), 'fields');
         if (peek().type === 'COMMA' || peek().type === 'NEWLINE') { if (peek().type === 'COMMA') expectItemBeforeComma(undefined, 'the list'); consume(); continue; }
@@ -7526,7 +7526,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     skipBlanks();
     if (peek().type === 'EOF') break;
 
-    if (isTypeKw()) {
+    if (isTermKw()) {
       const at = pos;
       types.push(parseTypeDecl());
       expectStatementEnd(at, () => false);

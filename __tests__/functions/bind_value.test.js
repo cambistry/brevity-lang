@@ -8,7 +8,7 @@ import { expectBehavior } from '../helpers.js';
 
 describe('a bind as a body\'s last line', () => {
   const script = `
-    type Label(Text)
+    term Label(Text)
 
     @plain = (n Integer) -> { m = n + 1 }
     @typed = (n Integer) -> { m Integer = n + 1 }

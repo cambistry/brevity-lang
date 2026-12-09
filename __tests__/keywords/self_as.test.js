@@ -289,7 +289,7 @@ describe('as — compile errors', () => {
 
   it("a type's clause takes no 'self'", () => {
     expect(() => compileSource(`
-      type Lines(Text) {
+      term Lines(Text) {
         self as Integer = (lines) -> 1
       }
       @go = () -> 1

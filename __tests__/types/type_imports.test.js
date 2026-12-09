@@ -7,14 +7,14 @@ import { parseInterface } from '../../src/parser_interface.js';
 // Aliases are source-local; the wire tag stays canonical.
 
 const remoteIface = extract(`
-  type Point(Integer, Integer)
-  type Pair(Integer, Integer)
+  term Point(Integer, Integer)
+  term Pair(Integer, Integer)
   @get_origin = () -> coords: Point(0, 0)
 `).interface.service;
 
-describe('type imports — interface parser captures `type Name(...)`', () => {
+describe('type imports — interface parser captures `term Name(...)`', () => {
   it('parses a single typedecl into __typeDecls', () => {
-    const parsed = parseInterface('{ type Point(Integer, Integer) }');
+    const parsed = parseInterface('{ term Point(Integer, Integer) }');
     expect(parsed.__typeDecls).toEqual({
       Point: {
         fields: [
@@ -27,7 +27,7 @@ describe('type imports — interface parser captures `type Name(...)`', () => {
 
   it('parses optional/named field forms: the optional ones bracketed', () => {
     const parsed = parseInterface(`{
-      type Game(
+      term Game(
         [Boolean],
         [turn: Integer, players: List[Text]]
       )
@@ -40,13 +40,13 @@ describe('type imports — interface parser captures `type Name(...)`', () => {
   });
 
   it('parses the empty type', () => {
-    const parsed = parseInterface('{ type Empty() }');
+    const parsed = parseInterface('{ term Empty() }');
     expect(parsed.__typeDecls.Empty).toEqual({ fields: [] });
   });
 
   it('keeps method entries alongside typedecls', () => {
     const parsed = parseInterface(`{
-      type Point(Integer, Integer)
+      term Point(Integer, Integer)
       get_origin () -> (coords: Point)
     }`);
     expect(Object.keys(parsed.__typeDecls)).toEqual(['Point']);
@@ -79,7 +79,7 @@ describe('type imports — destructured type binding', () => {
   it('rejects local type colliding with destructured type name', () => {
     const { ast } = extract(`
       use :Point = "./geometry"
-      type Point(Integer, Integer)
+      term Point(Integer, Integer)
     `);
     expect(() => compile(ast, { remotes: [{ path: './geometry', service: remoteIface }] }))
       .toThrow(/collides with local 'Point'/);
@@ -118,7 +118,7 @@ describe('type imports — cross-module type refs (Service::Name)', () => {
   it('accepts Geom::Point in a field annotation when Geom exports Point', () => {
     const { ast } = extract(`
       use Geom = "./geometry"
-      type User(Geom::Point)
+      term User(Geom::Point)
     `);
     expect(() => compile(ast, { remotes: [{ path: './geometry', service: remoteIface }] })).not.toThrow();
   });
@@ -126,7 +126,7 @@ describe('type imports — cross-module type refs (Service::Name)', () => {
   it('rejects Geom::NoSuch when NoSuch is not exported', () => {
     const { ast } = extract(`
       use Geom = "./geometry"
-      type User(Geom::NoSuch)
+      term User(Geom::NoSuch)
     `);
     expect(() => compile(ast, { remotes: [{ path: './geometry', service: remoteIface }] }))
       .toThrow(/'NoSuch' is not exported by 'Geom'/);
@@ -134,7 +134,7 @@ describe('type imports — cross-module type refs (Service::Name)', () => {
 
   it('rejects Alias::Name when Alias is not a declared dependency', () => {
     const { ast } = extract(`
-      type User(NoSuch::Point)
+      term User(NoSuch::Point)
     `);
     expect(() => compile(ast)).toThrow(/unknown dependency alias 'NoSuch'/);
   });

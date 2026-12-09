@@ -2,7 +2,7 @@ import { expectBehavior, createActor, expectActorBehavior } from '../helpers.js'
 
 describe('Text on the wire, in a message and an own call', () => {
   const script = `
-    type Note(title: Text)
+    term Note(title: Text)
     @make = (t Text) -> Note(title: t)
     @title = (n Note) -> {
       :title = ...n

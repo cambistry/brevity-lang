@@ -8,7 +8,7 @@ import { document as FILE } from '../../opre/file.mjs';
 
 const script = `
   use File
-  type Note(Text)
+  term Note(Text)
   note = File[Note]("./note")
   @replace! = { note <| "x" }
 `;

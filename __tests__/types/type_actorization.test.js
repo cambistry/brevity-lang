@@ -11,7 +11,7 @@ import { createActor } from '../helpers.js';
 
 describe('type actorization — *Point state cell', () => {
   const script = `
-    type Point(Integer, Integer)
+    term Point(Integer, Integer)
 
     coords = *Point(0, 0)
 

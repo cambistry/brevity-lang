@@ -136,7 +136,7 @@ describe('a tuple\'s names, unique', () => {
 
   it('a construction or call naming an arg twice', () => {
     expect(() => compileSource(`
-      type P(x: Integer)
+      term P(x: Integer)
       @f = {
         p P = P(x: 1, x: 2)
         return p

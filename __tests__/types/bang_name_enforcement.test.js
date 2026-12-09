@@ -16,8 +16,8 @@ describe('bang enforcement — type reference fields', () => {
 
   it('rejects a spurious bang on a silent reference field', () => {
     expect(() => compileSource(`
-      type Signal(dismiss.: () => ., code: Integer)
-      type Panel(onpress.: (s: Signal) => ., label: Text)
+      term Signal(dismiss.: () => ., code: Integer)
+      term Panel(onpress.: (s: Signal) => ., label: Text)
 
             @h. = (s: Signal) -> { s.dismiss! }
     `)).toThrow(/declared without '!'|invoke it as '\.dismiss'/);
@@ -25,8 +25,8 @@ describe('bang enforcement — type reference fields', () => {
 
   it('accepts the declared (no-bang) form', () => {
     expect(() => compileSource(`
-      type Signal(dismiss.: () => ., code: Integer)
-      type Panel(onpress.: (s: Signal) => ., label: Text)
+      term Signal(dismiss.: () => ., code: Integer)
+      term Panel(onpress.: (s: Signal) => ., label: Text)
 
             @h. = (s: Signal) -> { s.dismiss... }
     `)).not.toThrow();
@@ -34,8 +34,8 @@ describe('bang enforcement — type reference fields', () => {
 
   it('rejects a bang on a value field (a value is not a function)', () => {
     expect(() => compileSource(`
-      type Signal(dismiss.: () => ., code: Integer)
-      type Panel(onpress.: (s: Signal) => ., label: Text)
+      term Signal(dismiss.: () => ., code: Integer)
+      term Panel(onpress.: (s: Signal) => ., label: Text)
 
             @h. = (s: Signal) -> { s.code! }
     `)).toThrow(/is a value, not a function|cannot be invoked with '!'/);
@@ -43,8 +43,8 @@ describe('bang enforcement — type reference fields', () => {
 
   it('rejects a spurious bang on a callback field invoked with args', () => {
     expect(() => compileSource(`
-      type Signal(dismiss.: () => ., code: Integer)
-      type Panel(onpress.: (s: Signal) => ., label: Text)
+      term Signal(dismiss.: () => ., code: Integer)
+      term Panel(onpress.: (s: Signal) => ., label: Text)
 
             @h. = (sig: Signal) -> { p = Panel(onpress.: (s) -> { s.dismiss... }, label: "x"); p.onpress!(sig) }
     `)).toThrow(/declared without '!'/);

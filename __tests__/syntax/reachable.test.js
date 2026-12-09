@@ -31,7 +31,7 @@ describe('a file actor that answers nothing', () => {
 
   it('only types', () => {
     expect(() => compileSource(`
-      type Point(Integer, Integer)
+      term Point(Integer, Integer)
     `)).not.toThrow();
   });
 

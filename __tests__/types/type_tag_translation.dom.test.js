@@ -19,7 +19,7 @@ async function forwardingActor(selfAddr) {
     use Sink = "Sink" as {
       take (p: Point) -> ()
     }
-    type Point(Integer, Integer)
+    term Point(Integer, Integer)
     @fwd = (
       p: Point
     ) -->

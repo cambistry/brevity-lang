@@ -2,7 +2,7 @@
 // (notes/type-namespaces-2026-11-25.md, notes/type-namespaces-settled-2026-11-27.md,
 // notes/a-type-s-block-is-a-singleton-2026-12-07.md).
 //
-//   type Item (count: Integer) {
+//   term Item (count: Integer) {
 //     @limit = 10
 //     @bump = (i Item) -> Item(count: capped(i.count + 1))
 //     @label = (i Item) -> "#{i.count}"
@@ -85,7 +85,7 @@ export function hoistTypeNamespaces(program) {
   for (const t of declared) {
     const shown = t.bareName ?? t.name;
     const ns = t.namespace;
-    const where = `the block of 'type ${shown}'`;
+    const where = `the block of 'term ${shown}'`;
     // Its constants are what its body binds; it holds no cells (notes/a-type-s-block-is-a-singleton-2026-12-07.md).
     for (const s of ns.constructorBody || []) {
       if (s.type === 'RefDecl') throw new Error(`'${s.name}' in ${where}: a type's block holds functions and constants, and this is a cell`);
@@ -277,7 +277,7 @@ export function lowerTypeNamespaces(program) {
   const entryOf = (space, name, written) => {
     const e = space.entries.get(name);
     const hidden = space.members?.get(name);
-    if (!e && hidden) throw new Error(`'${written}': '${hidden.sigil}${name}' is ${hidden.sigil === '#' ? 'private' : 'protected'} to the block of 'type ${space.shown}': only an '@' member is reached from outside it`);
+    if (!e && hidden) throw new Error(`'${written}': '${hidden.sigil}${name}' is ${hidden.sigil === '#' ? 'private' : 'protected'} to the block of 'term ${space.shown}': only an '@' member is reached from outside it`);
     if (!e) throw new Error(`'${written}': '${space.shown}' has no function '${name}'`);
     return e;
   };
@@ -300,7 +300,7 @@ export function lowerTypeNamespaces(program) {
 
   for (const space of spaces.values()) {
     for (const [name, put] of space.puts) {
-      if (!takesAndGives(put, space)) throw new Error(`'set ${name}' in the block of 'type ${space.shown}' gives back the type's whole value, a '${space.shown}'`);
+      if (!takesAndGives(put, space)) throw new Error(`'set ${name}' in the block of 'term ${space.shown}' gives back the type's whole value, a '${space.shown}'`);
     }
   }
 
@@ -977,7 +977,7 @@ function fileContent(value, { declared, dependencyNames, dirNames = new Set(), s
   const t = declared.get(`:${name}`);
   const fields = t?.fields || [];
   if (!t || fields.length !== 1 || fields[0].named || fields[0].paramTypeEnc !== 'Text') {
-    throw new Error(`'${written}': a File holds Text, so its type is one of one Text field, as 'type Lines(Text)'`);
+    throw new Error(`'${written}': a File holds Text, so its type is one of one Text field, as 'term Lines(Text)'`);
   }
   return { name, enc: `:${name}`, dir };
 }

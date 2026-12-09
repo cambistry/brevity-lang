@@ -41,7 +41,7 @@ export function lowerTypeValueReads(ast, decls, envOf) {
     const p = own.find(c => assignable(c.type, t));
     if (p) {
       if (p.fn === inFn) {
-        throw new Error(`${what}, in the 'as ${p.written}' clause of 'type ${shown}': it would call the clause itself`);
+        throw new Error(`${what}, in the 'as ${p.written}' clause of 'term ${shown}': it would call the clause itself`);
       }
       return { clause: p, type: p.type };
     }

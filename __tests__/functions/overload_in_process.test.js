@@ -8,8 +8,8 @@ import { expectBehavior, createActor, expectActorBehavior } from '../helpers.js'
 
 describe('an in-process call to an overload', () => {
   const script = `
-    type Point(Integer, Integer)
-    type Box(Integer)
+    term Point(Integer, Integer)
+    term Box(Integer)
     T = *(n Integer) -> {
       @put = (p Point) -> 1
       @put << (b Box) -> 2
@@ -85,8 +85,8 @@ describe('an in-process call to an overload of a class() actor', () => {
     *(
       n Integer
     ) -->
-    type Point(Integer, Integer)
-    type Box(Integer)
+    term Point(Integer, Integer)
+    term Box(Integer)
     @put = (p Point) -> 1
     @put << (b Box) -> 2
     @viaOther = {

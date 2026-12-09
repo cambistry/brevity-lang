@@ -4,7 +4,7 @@ import { expectBehavior } from '../helpers.js';
 // type, a List function's result. It is decoded and tagged as one with the type written.
 describe('a local bound with no type, as its value is typed', () => {
   const script = `
-    type Column(slug: Text, n: Integer)
+    term Column(slug: Text, n: Integer)
     nums = () -> [1, 2, 3]
     count = () -> 3
     pick = () -> Column(slug: "b", n: 2)

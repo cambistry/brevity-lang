@@ -7,7 +7,7 @@ use Dir, File
 ------------------------------------------------------------------------
 A file of lines: its blank lines dropped, each line trimmed.
 ------------------------------------------------------------------------
-type Lines(Text) {
+term Lines(Text) {
   @lines = (ls Lines) -> {
     t Text = ...ls
     trimmed List[Text] = List.map(Text.lines(t)) (l) -> { Text.trim(l) }
@@ -60,7 +60,7 @@ Every list's cards, held: read from disk once, when first asked for,
 then kept as each list changes, from what the change brought. What the
 board arranges from, in one message.
 ------------------------------------------------------------------------
-type Held(status: Text, cards: List[Text])
+term Held(status: Text, cards: List[Text])
 
 kept *List[Held] = []
 loaded *Boolean = false
@@ -131,7 +131,7 @@ in a status's list by its neighbours there, or at a row (`prev` and
 first puts the lists back as they were committed, rebases, and makes
 them again over what came in (Sync, as board.mjs's `change`).
 ------------------------------------------------------------------------
-type Move(card: Text, status: Text, prev: Text, next: Text, row: Integer)
+term Move(card: Text, status: Text, prev: Text, next: Text, row: Integer)
 
 moves *List[Move] = []
 

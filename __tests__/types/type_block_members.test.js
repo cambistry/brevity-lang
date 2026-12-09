@@ -7,7 +7,7 @@ import { expectBehavior } from '../helpers.js';
 
 describe("a type's block: its members", () => {
   const script = `
-    type Grid(cells: List[Integer]) {
+    term Grid(cells: List[Integer]) {
       @limit = 10
       step = 2
       @first Integer, last Integer = (1, 9)
@@ -84,14 +84,14 @@ describe("a type's block: its members", () => {
 // with no parens), and a construction. So it is in a type's block nested in an actor.
 describe("self in a type's block", () => {
   const script = `
-    type Doc(Text) {
+    term Doc(Text) {
       @body = self(t) -> t
       @title = (d self) -> "# #{body(d)}"
       @wrap = (t Text) -> self("[#{t}]")
       @pair = (self(a), b Text) -> "#{a}+#{b}"
     }
     W = *{
-      type Tag(Text) {
+      term Tag(Text) {
         @make = (t Text) -> self("<#{t}>")
         @raw = self(t) -> t
       }

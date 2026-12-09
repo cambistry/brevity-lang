@@ -33,7 +33,7 @@ definition: no entry colon, no `=` on types.
 
 ```text
 {
-  type Point(Integer, y: Integer)       type declaration
+  term Point(Integer, y: Integer)       value type declaration
   add (a: Integer, b: Integer) -> (sum: Integer)
   clone () -> (Node)                      overloads: one line each,
   clone (deep: Boolean) -> (Node)         repeating the name

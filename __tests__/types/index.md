@@ -8,7 +8,7 @@ type declaration and type-value work.
 Declare a type:
 
 ```brevity
-type Point(Integer, Integer)
+term Point(Integer, Integer)
 ```
 
 Construct a value:
@@ -20,7 +20,7 @@ p Point = Point(1, 2)
 Read positional fields by destructuring, named fields by name:
 
 ```brevity
-type Pair(x: Integer, y: Integer)
+term Pair(x: Integer, y: Integer)
 @first = {
   (a, b) = Point(7, 8)
   return result: a
@@ -35,7 +35,7 @@ members too; cells and writers are not (`type_namespaces.test.js`, `type_block_m
 notes/a-type-s-block-is-a-singleton-2026-12-07.md):
 
 ```brevity
-type Item(count: Integer) {
+term Item(count: Integer) {
   @limit = 10
   step = 2
   @bump = (i Item) -> Item(count: capped(i.count + step))
@@ -55,13 +55,13 @@ A type presents itself as other types. An `as` takes the type's value, which it 
 (`type_namespaces.test.js`):
 
 ```brevity
-type Lines(Text) {
+term Lines(Text) {
   as List[Text] = (lines) -> {
     text = ...lines
     Text.split(text, "\n")
   }
 }
-type Point(Integer, Integer) {
+term Point(Integer, Integer) {
   as Text = (point) -> {
     x, y = ...point
     "#{x}, #{y}"
@@ -91,7 +91,7 @@ one-field type may present itself as its field's type and still read that field
 (`spread_reads.test.js`; notes/a-type-value-destructures-only-by-spread-2026-12-05.md):
 
 ```brevity
-type Label(Text) {
+term Label(Text) {
   as Text = (label) -> {
     raw = ...label               \ the stored Text
     "<#{raw}>"
@@ -108,7 +108,7 @@ A view is an entry and its put, `set @name`. A put takes the value, then what is
 new value; on a cell, `x.name <- p` writes through it (`type_views.test.js`):
 
 ```brevity
-type Doc(Text) {
+term Doc(Text) {
   @body = (doc Doc) -> {
     text Text = ...doc
     text
@@ -124,7 +124,7 @@ d.body!("b")                     \ the same, by the automatic !
 What follows `<-` is the put's params after the current value, written as a call's args:
 
 ```brevity
-type Span(from: Integer, to: Integer) {
+term Span(from: Integer, to: Integer) {
   set @to = (s Span, by: Integer, times: Integer) -> Span(from: s.from, to: s.to + by * times)
 }
 sp *Span = Span(from: 1, to: 2)
@@ -140,10 +140,10 @@ reads through each part, and a write puts back through each, from the last up, w
 cell once (`view_chains.test.js`):
 
 ```brevity
-type Meta(status: Text, created: Text) {
+term Meta(status: Text, created: Text) {
   set @status = (m Meta, s Text) -> Meta(status: "#{s}!", created: m.created)
 }
-type Doc(Text) {
+term Doc(Text) {
   @meta = (d Doc) -> Meta(…)
   set @meta = (d Doc, m Meta) -> Doc(…)
 }
@@ -175,7 +175,7 @@ also Text? = null          \ the same type: `T?` is `T | null`
 argument only when it follows the bracket (`List[Text]?`). `List[Text?]` is a list of nullable
 Texts.
 
-A field with a default may be omitted, and only one with a default: `type User(id: Text, nickname:
+A field with a default may be omitted, and only one with a default: `term User(id: Text, nickname:
 Text = "")`. A default is a literal of the field's type, and a named field may take its type from
 it (`size: = 12`); a nullable field defaults to null
 unwritten (`nick: Text?`). An omitted field takes its default where the value is built and where
@@ -203,7 +203,7 @@ fields and params bracketed, required positional, `[optional positional]`, requi
 
 ## LLM Rules
 
-- Use `type Name(...)` for type declarations.
+- Use `term Name(...)` for value type declarations.
 - Use `Name(args)` for value construction.
 - Do not confuse values with actors. A `Point(1, 2)` is a value; `*Point(1, 2)`
   is an actor with the same shape.

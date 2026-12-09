@@ -21,7 +21,7 @@ For source generation patterns, use
   `use("source")` is the same in value position, scoped where it's bound. `use!`
   also brings the actor into existence.
 - `Name = *(...) -> { ... }` declares an actor with a `new`, which builds actors.
-- `type Name(...)` declares a type (constructs values).
+- `term Name(...)` declares a value type (constructs values).
 - `*Type` marks a mutable cell or actor-shaped binding.
 - `*Name(...)` asks the named actor's `new` for an actor.
 - Argument lists can be positional, named, or mixed on both input and return.
@@ -118,7 +118,7 @@ n, :k = p                              \ taken apart by a destructure
 
 `(5)` is `5`; `(k: 1)` is a tuple. A tuple travels by value and has no address:
 a cell of a shape is a compile error, and state that groups values takes a
-named type (`type Pos(x: Integer, y: Integer)`, `pos *Pos`). Keys computed at
+named type (`term Pos(x: Integer, y: Integer)`, `pos *Pos`). Keys computed at
 run time are Map's.
 
 ## Surface Forms and Effects
@@ -434,8 +434,8 @@ The returned actor address remains messageable.
 Types declare value shapes with `::`:
 
 ```brevity
-type Point(Integer, Integer)
-type Pair(x: Integer, y: Integer)
+term Point(Integer, Integer)
+term Pair(x: Integer, y: Integer)
 
 @first = {
   (a, b) = Point(1, 2)

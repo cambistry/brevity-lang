@@ -12,10 +12,10 @@ import { expectBehavior, compileSource } from '../helpers.js';
 
 describe('type destructure — runtime', () => {
   const script = `
-    type Point(Integer, Integer)
-    type Pair(x: Integer, y: Integer)
-    type Mixed(Integer, label: Text)
-    type Game(Boolean?, turn: Integer?)
+    term Point(Integer, Integer)
+    term Pair(x: Integer, y: Integer)
+    term Mixed(Integer, label: Text)
+    term Game(Boolean?, turn: Integer?)
 
     @parenPositional = {
       p = Point(1, 2)
@@ -29,7 +29,7 @@ describe('type destructure — runtime', () => {
       return rx: x, ry: y
     }
 
-    type One(Integer)
+    term One(Integer)
 
     @singlePositional = {
       p = Point(7, 8)
@@ -261,19 +261,19 @@ describe('type destructure — runtime', () => {
 // level, where each name is a cell (notes/body-destructure-binds-cells-2026-12-05.md).
 describe('type destructure — inside its type, and at file level', () => {
   const script = `
-    type Point(Integer, Integer, Integer) {
+    term Point(Integer, Integer, Integer) {
       as Integer = (p) -> {
         x, y, z = ...p
         x + y + z
       }
     }
-    type Pair(a: Integer, b: Integer) {
+    term Pair(a: Integer, b: Integer) {
       as Integer = (p) -> {
         :a, :b = ...p
         a * b
       }
     }
-    type Mixed(Integer, label: Text) {
+    term Mixed(Integer, label: Text) {
       as Text = (m) -> {
         count, :label = ...m
         "#{label} #{count}"
@@ -359,7 +359,7 @@ describe('type destructure — inside its type, and at file level', () => {
 describe('type destructure — compile errors', () => {
   it('a type\'s value is destructured only from its spread', () => {
     expect(() => compileSource(`
-      type Point(Integer, Integer)
+      term Point(Integer, Integer)
       @go = {
         p = Point(1, 2)
         x, y = p
@@ -370,7 +370,7 @@ describe('type destructure — compile errors', () => {
 
   it('one name takes a type of one positional field: not several', () => {
     expect(() => compileSource(`
-      type Point(Integer, Integer)
+      term Point(Integer, Integer)
       @go = {
         p = Point(1, 2)
         (x) = ...p
@@ -381,7 +381,7 @@ describe('type destructure — compile errors', () => {
 
   it('every positional field is accounted for', () => {
     expect(() => compileSource(`
-      type Point(Integer, Integer, Integer)
+      term Point(Integer, Integer, Integer)
       @go = {
         p = Point(1, 2, 3)
         x, y = ...p
@@ -392,7 +392,7 @@ describe('type destructure — compile errors', () => {
 
   it('... ends a destructure', () => {
     expect(() => compileSource(`
-      type Point(Integer, Integer)
+      term Point(Integer, Integer)
       @go = {
         p = Point(1, 2)
         x, ..., y = ...p
@@ -403,7 +403,7 @@ describe('type destructure — compile errors', () => {
 
   it('rejects positional destructure with more locals than fields', () => {
     expect(() => compileSource(`
-      type Point(Integer, Integer)
+      term Point(Integer, Integer)
       @go = {
         p = Point(1, 2)
         x, y, z = ...p
@@ -414,7 +414,7 @@ describe('type destructure — compile errors', () => {
 
   it('rejects positional destructure of a named field', () => {
     expect(() => compileSource(`
-      type Pair(x: Integer, y: Integer)
+      term Pair(x: Integer, y: Integer)
       @go = {
         p = Pair(x: 1, y: 2)
         (a, b) = ...p
@@ -425,7 +425,7 @@ describe('type destructure — compile errors', () => {
 
   it('rejects named destructure of a positional field', () => {
     expect(() => compileSource(`
-      type Point(Integer, y: Integer)
+      term Point(Integer, y: Integer)
       @go = {
         p = Point(1, y: 2)
         :x = ...p
@@ -436,7 +436,7 @@ describe('type destructure — compile errors', () => {
 
   it('rejects named destructure of an undeclared field', () => {
     expect(() => compileSource(`
-      type Point(Integer, Integer)
+      term Point(Integer, Integer)
       @go = {
         p = Point(1, 2)
         :z = ...p
@@ -447,7 +447,7 @@ describe('type destructure — compile errors', () => {
 
   it('named, without the spread, is refused', () => {
     expect(() => compileSource(`
-      type Pair(a: Integer, b: Integer)
+      term Pair(a: Integer, b: Integer)
       @f = {
         p = Pair(a: 4, b: 5)
         :a, :b = p
@@ -458,7 +458,7 @@ describe('type destructure — compile errors', () => {
 
   it('mixed, without the spread, is refused', () => {
     expect(() => compileSource(`
-      type Mixed(Integer, label: Text)
+      term Mixed(Integer, label: Text)
       @f = {
         m = Mixed(7, label: "seven")
         count, :label = m
@@ -469,7 +469,7 @@ describe('type destructure — compile errors', () => {
 
   it('inside its type, without the spread, is refused', () => {
     expect(() => compileSource(`
-      type Point(Integer, Integer) {
+      term Point(Integer, Integer) {
         as Integer = (p) -> {
           x, y = p
           x + y
@@ -481,7 +481,7 @@ describe('type destructure — compile errors', () => {
 
   it('a cell, without the spread, is refused', () => {
     expect(() => compileSource(`
-      type Pair(a: Integer, b: Integer)
+      term Pair(a: Integer, b: Integer)
       pr = Pair(a: 4, b: 5)
       @f = {
         :a, :b = pr
@@ -492,7 +492,7 @@ describe('type destructure — compile errors', () => {
 
   it('at file level, without the spread, is refused', () => {
     expect(() => compileSource(`
-      type Pair(a: Integer, b: Integer)
+      term Pair(a: Integer, b: Integer)
       pr = Pair(a: 4, b: 5)
       a: fa Integer, b: fb Integer = pr
       @f = () -> fa

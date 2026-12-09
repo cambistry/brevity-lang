@@ -4,7 +4,7 @@ import { expectBehavior } from '../helpers.js';
 // written, on every target.
 describe('a local lambda, bound', () => {
   const script = `
-    type Box(k: Integer)
+    term Box(k: Integer)
     apply = (h (Integer) -> (Integer), x Integer) -> h(x)
     @passed = (n Integer) -> {
       f = (j Integer) -> j * 2

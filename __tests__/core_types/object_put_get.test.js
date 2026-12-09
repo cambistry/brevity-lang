@@ -5,7 +5,7 @@ import { compileSource, expectBehavior } from '../helpers.js';
 // pairs (notes/tuple-is-a-form-2026-12-07.md).
 describe('a tuple\'s fields by name, and keyed state', () => {
   const script = `
-    type Entry(key: Text)
+    term Entry(key: Text)
     g = () -> (7, n: 2)
     entry *Entry = Entry(key: "val")
     pairs *List[(Text, Text)] = [("key", "val")]

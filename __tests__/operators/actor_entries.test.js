@@ -357,7 +357,7 @@ describe('an actor\'s entries — compile errors', () => {
 
   it('a type\'s entry is not subscribed to', () => {
     expect(() => compileSource(`
-      type Bag(List[Text]) {
+      term Bag(List[Text]) {
         @[i Integer] = (b Bag) -> "x"
       }
       bag *Bag = Bag(["a"])

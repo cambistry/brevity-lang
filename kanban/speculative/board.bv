@@ -25,7 +25,7 @@ writable reference, so `<-` writes through to the file system. Each entry's
 type decides how it is stored: a `TicketFile` is front-matter (its body,
 then `status` and `created`); `Lines` is one text per line.
 ---------------------------------------------------------------------------
-type TicketFile = FrontMatter[status Text?, created Text?]
+term TicketFile = FrontMatter[status Text?, created Text?]
 
 ticketFiles *Map[Text, TicketFile] = Dir("../../.kanban/tickets/*.md")
 listFiles *Map[Text, Lines] = Dir("../../.kanban/lists/*")
@@ -85,7 +85,7 @@ either = (text Text, fallback Text) -> if (text == "") fallback else text
 TICKETS
 =======
 
-type Ticket(slug Text, title Text, status Text, created Text)
+term Ticket(slug Text, title Text, status Text, created Text)
 
 \ A ticket from its file: the body's heading is the title; the front-matter gives the rest.
 ticketFrom = (slug Text)

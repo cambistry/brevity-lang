@@ -535,7 +535,7 @@ describe('if — runtime', () => {
       return 0
     }
     held *Integer = 0
-    type Holder(Integer)
+    term Holder(Integer)
     @refShadowed = (held: Holder) -> {
       (got) = ...held
       return got
@@ -662,7 +662,7 @@ describe('if — runtime', () => {
       repeat while matches(Text.repeat("a", w)) and w < 3 { w <- w + 1 }
       return w
     }
-    type Label(Text)
+    term Label(Text)
     lastLabel *Text = ""
     @labelIf! = (b Text) -> {
       if b != "" {

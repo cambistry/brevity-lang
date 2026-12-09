@@ -156,7 +156,7 @@ describe('type coercion — runtime', () => {
     }
 
     \ as — remote replies
-    type Point(x: Integer, y: Integer)
+    term Point(x: Integer, y: Integer)
 
     @overDoc = {
       x Integer = Svc.text() as Integer
@@ -854,7 +854,7 @@ describe('type coercion — compile errors when the document lacks the as type',
 describe('as — provably wrong is a compile error', () => {
   it('"x" as Integer', () => {
     expect(() => compileSource(`
-      type Point(x: Integer, y: Integer)
+      term Point(x: Integer, y: Integer)
       @go = {
       return "x" as Integer
       }
@@ -863,7 +863,7 @@ describe('as — provably wrong is a compile error', () => {
 
   it('"42" as Integer', () => {
     expect(() => compileSource(`
-      type Point(x: Integer, y: Integer)
+      term Point(x: Integer, y: Integer)
       @go = {
       return "42" as Integer
       }
@@ -872,7 +872,7 @@ describe('as — provably wrong is a compile error', () => {
 
   it('42 as Text', () => {
     expect(() => compileSource(`
-      type Point(x: Integer, y: Integer)
+      term Point(x: Integer, y: Integer)
       @go = {
       return 42 as Text
       }
@@ -881,7 +881,7 @@ describe('as — provably wrong is a compile error', () => {
 
   it('1.5 as Integer', () => {
     expect(() => compileSource(`
-      type Point(x: Integer, y: Integer)
+      term Point(x: Integer, y: Integer)
       @go = {
       return 1.5 as Integer
       }
@@ -890,7 +890,7 @@ describe('as — provably wrong is a compile error', () => {
 
   it('null as Integer', () => {
     expect(() => compileSource(`
-      type Point(x: Integer, y: Integer)
+      term Point(x: Integer, y: Integer)
       @go = {
       x = null as Integer
       return r: x
@@ -900,7 +900,7 @@ describe('as — provably wrong is a compile error', () => {
 
   it('true as Text', () => {
     expect(() => compileSource(`
-      type Point(x: Integer, y: Integer)
+      term Point(x: Integer, y: Integer)
       @go = {
       return true as Text
       }
@@ -909,7 +909,7 @@ describe('as — provably wrong is a compile error', () => {
 
   it('bound first', () => {
     expect(() => compileSource(`
-      type Point(x: Integer, y: Integer)
+      term Point(x: Integer, y: Integer)
       @go = {
       x = "x" as Integer
       return x
@@ -919,7 +919,7 @@ describe('as — provably wrong is a compile error', () => {
 
   it('"x" as a Type', () => {
     expect(() => compileSource(`
-      type Point(x: Integer, y: Integer)
+      term Point(x: Integer, y: Integer)
       @go = {
       return "x" as Point
       }
@@ -928,7 +928,7 @@ describe('as — provably wrong is a compile error', () => {
 
   it('a Type as a scalar it neither presents itself as nor holds first', () => {
     expect(() => compileSource(`
-      type Point(x: Integer, y: Integer)
+      term Point(x: Integer, y: Integer)
       @go = {
         p Point = Point(x: 1, y: 2)
         return p as Text
@@ -938,7 +938,7 @@ describe('as — provably wrong is a compile error', () => {
 
   it('a path as a constructor profile', () => {
     expect(() => compileSource(`
-      type Point(x: Integer, y: Integer)
+      term Point(x: Integer, y: Integer)
       Thing = "./thing" as *(a: Integer) -> { get () -> (Integer) }
       @go = () -> 1
     `)).toThrow("Cannot render Text as an actor — no such rendering, so this 'as' can only fail");
@@ -946,7 +946,7 @@ describe('as — provably wrong is a compile error', () => {
 
   it('a number as an interface', () => {
     expect(() => compileSource(`
-      type Point(x: Integer, y: Integer)
+      term Point(x: Integer, y: Integer)
       Thing = 5 as { get () -> (Integer) }
       @go = () -> 1
     `)).toThrow("Cannot render Integer as an actor — no such rendering, so this 'as' can only fail");
@@ -954,7 +954,7 @@ describe('as — provably wrong is a compile error', () => {
 
   it('a list as an interface', () => {
     expect(() => compileSource(`
-      type Point(x: Integer, y: Integer)
+      term Point(x: Integer, y: Integer)
       Thing = [1] as { get () -> (Integer) }
       @go = () -> 1
     `)).toThrow("Cannot render List[Integer] as an actor — no such rendering, so this 'as' can only fail");
@@ -962,7 +962,7 @@ describe('as — provably wrong is a compile error', () => {
 
   it('a Type as an interface', () => {
     expect(() => compileSource(`
-      type Point(x: Integer, y: Integer)
+      term Point(x: Integer, y: Integer)
       Thing = Point(x: 1, y: 2) as { get () -> (Integer) }
       @go = () -> 1
     `)).toThrow("Cannot render Point as an actor — no such rendering, so this 'as' can only fail");

@@ -2088,7 +2088,7 @@ function refuseShapeCells(ast) {
   const holdsShape = (t) => isShapeEnc(t) || (Array.isArray(t) && t[0] === '%or' && t.slice(1).some(isShapeEnc));
   const refuse = (name, t) => {
     const shape = isShapeEnc(t) ? t : t.slice(1).find(isShapeEnc);
-    throw new Error(`'${name}' is a cell of ${typeShown(t)}: a tuple has no address. Declare a type for it: 'type T${typeShown(shape)}'`);
+    throw new Error(`'${name}' is a cell of ${typeShown(t)}: a tuple has no address. Declare a value type for it: 'term T${typeShown(shape)}'`);
   };
   const visit = (n) => {
     if (!n || typeof n !== 'object') return;
@@ -4864,7 +4864,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
   };
   // A plain value (a scalar, a List of them) bound or written where its type can't go: a cell
   // write is judged as a bind of the cell's type is, and both judge declared types and Lists.
-  // A one-field type takes its field's value (`x P = 3`, `type P(Integer)`). A value of a
+  // A one-field type takes its field's value (`x P = 3`, `term P(Integer)`). A value of a
   // declared type or a class isn't judged here: a presentation or an under-destructure may read
   // it as another type, and instances are checkInstanceFits'.
   const declaredTypes = new Map((run.ast?.types || []).map(t => [`:${t.name}`, t]));

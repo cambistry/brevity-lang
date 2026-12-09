@@ -221,7 +221,7 @@ describe('readonly param — &Type rejects mutation', () => {
 
   it('`<-` against an &Point param → compile error', () => {
     expect(() => compileSource(`
-      type Point(Integer, Integer)
+      term Point(Integer, Integer)
       @run = () -->
         coords = *Point(0, 0)
         replace = (p &Point) -> { p <- Point(7, 8) }

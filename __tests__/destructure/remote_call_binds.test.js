@@ -29,7 +29,7 @@ const script = `
   }
   use :count = "./counter"
 
-  type Call(Integer, fn: (value: Integer) -> (Integer))
+  term Call(Integer, fn: (value: Integer) -> (Integer))
 
   C = *{ @seven = { 7 } }
   Named = *{ @seven = () -> seven: 7 }

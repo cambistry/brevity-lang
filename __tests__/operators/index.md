@@ -122,7 +122,7 @@ an entry follows the view-chain rules (`c[k].label`, `c[k].status <- s`). A seco
 one more clause, with `<<`:
 
 ```brevity
-type Bag(List[Text]) {
+term Bag(List[Text]) {
   @[i Integer] = (b Bag) -> {
     xs List[Text] = b
     x Text | null = xs[i]

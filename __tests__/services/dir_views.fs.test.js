@@ -9,8 +9,8 @@ import { document as DIR } from '../../opre/dir.mjs';
 
 const script = `
   use Dir
-  type Meta(status: Text)
-  type Ticket(Text) {
+  term Meta(status: Text)
+  term Ticket(Text) {
     @meta = (d Ticket) -> {
       t Text = ...d
       Meta(status: Text.before(t, "\\n"))
@@ -106,8 +106,8 @@ describe('a chain through a Dir entry\'s views — compile errors', () => {
   it('<- on a field needs its set, as on any cell', () => {
     expect(() => compileSource(`
       use Dir
-      type Meta(status: Text)
-      type Ticket(Text) {
+      term Meta(status: Text)
+      term Ticket(Text) {
         @meta = (d Ticket) -> Meta(status: "inbox")
         set @meta = (d Ticket, m Meta) -> d
       }

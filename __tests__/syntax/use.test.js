@@ -27,7 +27,7 @@ const script = `
 
   @logged. = { Log.note("hi")... }
 
-  type Note(text: Text)
+  term Note(text: Text)
   @each. = {
     sent List[Note] = List.map([Note(text: "x")]) (n Note) -> {
       Log.note(n.text)...

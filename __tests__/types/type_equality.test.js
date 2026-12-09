@@ -6,8 +6,8 @@ import { expectBehavior } from '../helpers.js';
 
 describe('type equality — Name(args) ==', () => {
   const script = `
-    type Point(Integer, Integer)
-    type Pair  (Integer, Integer)
+    term Point(Integer, Integer)
+    term Pair  (Integer, Integer)
 
     @same       = () -> result: (Point(1, 2) == Point(1, 2))
     @diff_field = () -> result: (Point(1, 2) == Point(3, 4))

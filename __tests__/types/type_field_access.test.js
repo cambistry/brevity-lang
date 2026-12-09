@@ -8,8 +8,8 @@ import { expectBehavior, compileSource } from '../helpers.js';
 
 describe('type field access — value.field', () => {
   const script = `
-    type Point(x: Integer, y: Integer)
-    type Mixed(Text, count: Integer, ok: Boolean)
+    term Point(x: Integer, y: Integer)
+    term Mixed(Text, count: Integer, ok: Boolean)
 
     make = () -> Point(x: 7, y: 8)
     built = (k Integer) -> {
@@ -63,7 +63,7 @@ describe('type field access — value.field', () => {
 
   it('a positional field has no name to read', () => {
     expect(() => compileSource(`
-      type Point(Integer, y: Integer)
+      term Point(Integer, y: Integer)
       @go = {
         p = Point(1, y: 2)
         return result: p.x as Integer
@@ -73,14 +73,14 @@ describe('type field access — value.field', () => {
 
   it('rejects access to an undeclared field on a TypeConstruction', () => {
     expect(() => compileSource(`
-      type Point(Integer, Integer)
+      term Point(Integer, Integer)
       @go = () -> result: Point(1, 2).bogus as Integer
     `)).toThrow(/Type 'Point' has no field 'bogus'/);
   });
 
   it('rejects access to an undeclared field on a typed local', () => {
     expect(() => compileSource(`
-      type Point(Integer, Integer)
+      term Point(Integer, Integer)
       @go = {
         p = Point(1, 2)
         return result: p.bogus as Integer
@@ -92,7 +92,7 @@ describe('type field access — value.field', () => {
     // .field access on a child-actor binding or unknown identifier should
     // pass through this validator without throwing.
     expect(() => compileSource(`
-      type Point(Integer, Integer)
+      term Point(Integer, Integer)
       @go = () -> result: 1
     `)).not.toThrow();
   });

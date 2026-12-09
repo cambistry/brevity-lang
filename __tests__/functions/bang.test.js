@@ -162,7 +162,7 @@ describe('! functions — runtime', () => {
     }
 
     \ ! function — return paths
-    type Flag(untracked: Boolean)
+    term Flag(untracked: Boolean)
 
     acc *Integer = 0
     held *Integer = 5
@@ -371,7 +371,7 @@ describe('! functions — runtime', () => {
     @shadowsLate = { return first(2) as Integer }
 
     \ a writing type field
-    type Act(Integer, run!: (value: Integer) => (out: Integer))
+    term Act(Integer, run!: (value: Integer) => (out: Integer))
 
     @go5! = (a: Act) -> {
       (arg) = ...a
@@ -969,7 +969,7 @@ describe('chains — validation', () => {
 
   it('a value-returning `!` call on a new actor can\'t be chained on', () => {
     expect(() => compileSource(`
-      type Item(name: Text)
+      term Item(name: Text)
       C = *{
         n *Integer = 0
         @pop! = {
@@ -987,7 +987,7 @@ describe('chains — validation', () => {
 
   it('a value-returning `!` call on a held actor can\'t be chained on', () => {
     expect(() => compileSource(`
-      type Item(name: Text)
+      term Item(name: Text)
       C = *{
         n *Integer = 0
         @pop! = {
@@ -1893,7 +1893,7 @@ describe('effect enforcement', () => {
   describe('`->` slots', () => {
     it('rejects a writing function in a type field', () => {
       expect(() => compileSource(`
-        type R(f: () -> (), g!: () => ())
+        term R(f: () -> (), g!: () => ())
         a *Integer = 0
         C = *(f: () -> ()) -> {
           @take = (f () -> ()) -> { return 1 }
@@ -1910,7 +1910,7 @@ describe('effect enforcement', () => {
 
     it('rejects a writing function in a class method', () => {
       expect(() => compileSource(`
-        type R(f: () -> (), g!: () => ())
+        term R(f: () -> (), g!: () => ())
         a *Integer = 0
         C = *(f: () -> ()) -> {
           @take = (f () -> ()) -> { return 1 }
@@ -1927,7 +1927,7 @@ describe('effect enforcement', () => {
 
     it('rejects a writing function in a class param', () => {
       expect(() => compileSource(`
-        type R(f: () -> (), g!: () => ())
+        term R(f: () -> (), g!: () => ())
         a *Integer = 0
         C = *(f: () -> ()) -> {
           @take = (f () -> ()) -> { return 1 }
@@ -1944,7 +1944,7 @@ describe('effect enforcement', () => {
 
     it('rejects a writing function in an inherited class param', () => {
       expect(() => compileSource(`
-        type R(f: () -> (), g!: () => ())
+        term R(f: () -> (), g!: () => ())
         a *Integer = 0
         C = *(f: () -> ()) -> {
           @take = (f () -> ()) -> { return 1 }
@@ -1989,7 +1989,7 @@ describe('effect enforcement', () => {
 
     it('accepts a writing function in a `=>` slot', () => {
       expect(() => compileSource(`
-        type R(f: () -> (), g!: () => ())
+        term R(f: () -> (), g!: () => ())
         a *Integer = 0
         C = *(f: () -> ()) -> {
           @take = (f () -> ()) -> { return 1 }
@@ -2003,7 +2003,7 @@ describe('effect enforcement', () => {
         }
       `)).not.toThrow();
       expect(() => compileSource(`
-        type R(f: () -> (), g!: () => ())
+        term R(f: () -> (), g!: () => ())
         a *Integer = 0
         C = *(f: () -> ()) -> {
           @take = (f () -> ()) -> { return 1 }
@@ -2031,7 +2031,7 @@ describe('effect enforcement', () => {
 
     it('accepts a reading function in a `->` slot', () => {
       expect(() => compileSource(`
-        type R(f: () -> (), g!: () => ())
+        term R(f: () -> (), g!: () => ())
         a *Integer = 0
         C = *(f: () -> ()) -> {
           @take = (f () -> ()) -> { return 1 }
@@ -2476,7 +2476,7 @@ const chained = String.raw`
       note. () => .
     }
 
-    type Item(name: Text)
+    term Item(name: Text)
 
     C = *{
       acc *Integer = 0
@@ -2746,57 +2746,57 @@ describe('a public class named with `!`', () => {
 describe('a type field\'s name matches its arrow — validation', () => {
   it('a writing field must be named with `!`', () => {
     expect(() => compileSource(`
-      type T(run: () => (Integer))
+      term T(run: () => (Integer))
       @go = { return 1 }
     `)).toThrow(/Field 'run' holds a writing function \('=>'\), so it must be named 'run!'/);
   });
 
   it('a read-only field takes no `!`', () => {
     expect(() => compileSource(`
-      type T(run!: () -> (Integer))
+      term T(run!: () -> (Integer))
       @go = { return 1 }
     `)).toThrow(/takes no '!' — name it 'run'/);
     expect(() => compileSource(`
-      type T(run!: () ~> (Integer))
+      term T(run!: () ~> (Integer))
       @go = { return 1 }
     `)).toThrow(/takes no '!'/);
   });
 
   it('a value field takes no `!`', () => {
     expect(() => compileSource(`
-      type T(n!: Integer)
+      term T(n!: Integer)
       @go = { return 1 }
     `)).toThrow(/Field 'n!' is a value/);
   });
 
   it('a silent field is named with `.` alone', () => {
     expect(() => compileSource(`
-      type T(run!: () => .)
+      term T(run!: () => .)
       @go = { return 1 }
     `)).toThrow(/name it 'run\.', without '!'/);
   });
 
   it('reads the field\'s own arrow, not one inside its params', () => {
     expect(() => compileSource(`
-      type T(run: (f: () => ()) -> (Integer))
+      term T(run: (f: () => ()) -> (Integer))
       @go = { return 1 }
     `)).not.toThrow();
   });
 
   it('a writing field is called by its whole name', () => {
     expect(() => compileSource(`
-      type T(run!: () => (Integer))
+      term T(run!: () => (Integer))
       @go! = (t T) -> { return t.run() }
     `)).toThrow(/Field 'run!' on 'T' writes — call it '.run!\(…\)'/);
   });
 
   it('calling a writing field is a write', () => {
     expect(() => compileSource(`
-      type T(run!: () => (Integer))
+      term T(run!: () => (Integer))
       @go = (t T) -> { return t.run!() }
     `)).toThrow(/'@go' writes \(t\.run!\(…\)\)/);
     expect(() => compileSource(`
-      type T(run!: () => (Integer))
+      term T(run!: () => (Integer))
       @go! = (t T) -> { return t.run!() }
     `)).not.toThrow();
   });

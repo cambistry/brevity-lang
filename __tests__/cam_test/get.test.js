@@ -92,7 +92,7 @@ describe('test.get — by wire label', () => {
 
 // One script for the function and the cell-as-reply describes.
 const values = `
-    type Point(Integer, Integer)
+    term Point(Integer, Integer)
     C = *{ @a = () -> 1 }
     n *Integer = 0
     l *List[Integer] = [1, 2]

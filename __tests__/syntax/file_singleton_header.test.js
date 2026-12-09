@@ -202,7 +202,7 @@ describe('file actor — actor { } only at the head of a file', () => {
 
   it('after a type', () => {
     expect(() => compileSource(`
-      type Point(Integer)
+      term Point(Integer)
       actor {
         @get = () -> 1
       }

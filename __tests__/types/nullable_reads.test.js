@@ -119,7 +119,7 @@ describe('a nullable read — used as a value', () => {
 
   it('a field read through it', () => {
     expect(() => compileSource(`
-      type P(a: Text)
+      term P(a: Text)
       @f = (ps List[P]) -> {
         a Text = List.first(ps).a
         return a

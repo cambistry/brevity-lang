@@ -5,7 +5,7 @@ order.
 use Tickets = "/model/tickets"
 use Lists = "/model/lists"
 
-type Column(slug: Text, name: Text, cards: List[Text])
+term Column(slug: Text, name: Text, cards: List[Text])
 
 columns *List[Column] = []
 runs *Integer = 0  \ How many arranges have started.

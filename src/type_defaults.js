@@ -1,7 +1,7 @@
 // Defaults make a field or param optional; nothing else does (notes/optional-params-2026-12-04.md).
 //
-//   type User(id: Text, nickname: Text = "")      a construction may omit `nickname`
-//   type Seen(at: Text?)                           a nullable one defaults to null unwritten
+//   term User(id: Text, nickname: Text = "")      a construction may omit `nickname`
+//   term Seen(at: Text?)                           a nullable one defaults to null unwritten
 //   f = (n Integer, note Text | null) -> …         and so does a nullable param
 //
 // A nullable positional followed by a required one stays required: its default
@@ -58,14 +58,14 @@ export function settleDefaults(ast) {
       f.optional = true;
       if (!fits(f.defaultValue, f.paramTypeEnc)) {
         const shown = f.named ? `'${f.name}'` : `${Number(f.name) + 1}`;
-        throw new Error(`'type ${t.name}': field ${shown}'s default isn't ${a(show(f.paramTypeEnc))}`);
+        throw new Error(`'term ${t.name}': field ${shown}'s default isn't ${a(show(f.paramTypeEnc))}`);
       }
     }
     // A construction omits trailing positionals only: one with no default can't follow one with.
     const positional = fields.filter(f => !f.named);
     const at = positional.findIndex(f => f.optional);
     if (at >= 0 && positional.slice(at).some(f => !f.optional)) {
-      throw new Error(`'type ${t.name}': a positional field without a default follows one with a default`);
+      throw new Error(`'term ${t.name}': a positional field without a default follows one with a default`);
     }
   }
   const params = (list) => nullDefaults(list || [], {

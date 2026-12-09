@@ -14,13 +14,13 @@ line. A flagged ticket stays in WIP, claimed (kanban/claim.mjs `block`).
 use Dir, File
 use Station = "/system/station"
 
-type Claim(slug: Text, station: Text, agent: Boolean, since: Text, last: Text)
+term Claim(slug: Text, station: Text, agent: Boolean, since: Text, last: Text)
 
-type ClaimFile(Text)
+term ClaimFile(Text)
 
 claims = Dir[ClaimFile]("../../../.kanban/claims/*")
 
-type Flags(Text)
+term Flags(Text)
 
 flags = File[Flags]("../../../.kanban/blocked")
 

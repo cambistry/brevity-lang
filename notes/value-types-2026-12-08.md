@@ -1,5 +1,7 @@
 # Value types: `value` declares one; "type" covers values and actors (2026-12-08)
 
+Its keyword is `term`, not `value`: `term-declares-a-value-type-2026-12-08.md`.
+
 Decided with the user. Supersedes, in `type-keyword-and-actor-scoped-types-2026-11-13.md`, "the
 literal keyword `type` declares a type". The rest of that note (where a type is declared, its
 address and identity, nesting) stands, for value types.

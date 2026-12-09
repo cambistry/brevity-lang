@@ -10,7 +10,7 @@ import { document as FILE } from '../../opre/file.mjs';
 
 const script = `
   use File
-  type Lines(Text) {
+  term Lines(Text) {
     as List[Text] = (ls) -> {
       t Text = ...ls
       Text.split(t, "\\n")
@@ -210,10 +210,10 @@ describe('a File of a type — compile errors', () => {
   it('a File holds a type of one Text field', () => {
     expect(() => compileSource(`
       use File
-      type Pair(a: Text, b: Text)
+      term Pair(a: Text, b: Text)
       p = File[Pair]("./p")
       @go = () -> 1
-    `, { remotes })).toThrow("'File[Pair]': a File holds Text, so its type is one of one Text field, as 'type Lines(Text)'");
+    `, { remotes })).toThrow("'File[Pair]': a File holds Text, so its type is one of one Text field, as 'term Lines(Text)'");
   });
 
   it('a list is not what a File holds', () => {
@@ -221,12 +221,12 @@ describe('a File of a type — compile errors', () => {
       use File
       p = File[List[Text]]("./p")
       @go = () -> 1
-    `, { remotes })).toThrow("'File[List[Text]]': a File holds Text, so its type is one of one Text field, as 'type Lines(Text)'");
+    `, { remotes })).toThrow("'File[List[Text]]': a File holds Text, so its type is one of one Text field, as 'term Lines(Text)'");
   });
 
   it('the type of what it holds is given to a service\'s construction', () => {
     expect(() => compileSource(`
-      type Lines(Text)
+      term Lines(Text)
       mk = (t Text) -> t
       p = mk[Lines]("./p")
       @go = () -> 1
@@ -236,7 +236,7 @@ describe('a File of a type — compile errors', () => {
   it('the type is followed by the construction\'s args', () => {
     expect(() => compileSource(`
       use File
-      type Lines(Text)
+      term Lines(Text)
       p = File[Lines]
       @go = () -> 1
     `, { remotes })).toThrow("'File[Lines]' is a construction: its args follow, 'File[Lines](…)'");

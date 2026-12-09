@@ -50,7 +50,7 @@ describe('param capabilities — *Integer write-cap on lambda', () => {
 
 describe('param capabilities — *Point write-cap on lambda', () => {
   const script = `
-    type Point(Integer, Integer)
+    term Point(Integer, Integer)
 
     @replace! = () -->
       coords = *Point(0, 0)

@@ -2,7 +2,7 @@ import { expectBehavior, compileSource } from "../helpers.js";
 
 describe("set operation", () => {
   const script = `
-    type Tag(name: Text, n: Integer)
+    term Tag(name: Text, n: Integer)
 
     Box = *(
         seed Integer
@@ -258,7 +258,7 @@ describe("set operation — compile errors", () => {
 
   it("a List into a cell of a declared type", () => {
     expect(() => compileSource(`
-      type Lines(Text)
+      term Lines(Text)
       ls *Lines = Lines("a")
       @go! = { ls <- ["x", "y"] }
     `)).toThrow("Cannot set 'ls *Lines' to a value that is List[Text]");
@@ -266,7 +266,7 @@ describe("set operation — compile errors", () => {
 
   it("a bind of a declared type is judged the same", () => {
     expect(() => compileSource(`
-      type Pair(a: Integer, b: Integer)
+      term Pair(a: Integer, b: Integer)
       @go = {
         p Pair = 3
         return p
@@ -276,7 +276,7 @@ describe("set operation — compile errors", () => {
 
   it("a one-field type takes its field's value; an empty List fits any List", () => {
     expect(() => compileSource(`
-      type P(Integer)
+      term P(Integer)
       p *P = P(1)
       xs *List[Integer] = []
       d *Decimal = 1.0

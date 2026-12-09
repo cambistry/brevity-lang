@@ -7,7 +7,7 @@ import { compileSource, expectBehavior } from '../helpers.js';
 
 describe('a type namespace', () => {
   const script = `
-    type Item(count: Integer) {
+    term Item(count: Integer) {
       @bump = (i Item) -> Item(count: i.count + 1)
       @label = (i Item) -> "n=#{i.count}"
       @twice = (i Item) -> bump(bump(i))
@@ -33,7 +33,7 @@ describe('a type namespace', () => {
       return x
     }
 
-    type Lines(Text) {
+    term Lines(Text) {
       as List[Text] = (lines) -> {
         text Text = ...lines
         Text.split(text, ",")
@@ -43,13 +43,13 @@ describe('a type namespace', () => {
         Text.size(text)
       }
     }
-    type Point(Integer, Integer) {
+    term Point(Integer, Integer) {
       as Text = (point) -> {
         x, y = ...point
         "#{x}, #{y}"
       }
     }
-    type Span(from: Integer, to: Integer) {
+    term Span(from: Integer, to: Integer) {
       as Integer = (span Span) -> span.to - span.from
     }
     @list = {
@@ -173,7 +173,7 @@ describe('a type namespace', () => {
 // matching one.
 describe('an entry of a type\'s block takes more clauses with <<', () => {
   const script = `
-    type Item(count: Integer) {
+    term Item(count: Integer) {
       @from = (xs List[Text]) -> Item(count: List.size(xs))
       @from << (t Text) -> Item(count: Text.size(t))
     }
@@ -216,7 +216,7 @@ describe('an entry of a type\'s block takes more clauses with <<', () => {
 describe('a type presents itself — compile errors', () => {
   it('no presentation as the bind\'s type', () => {
     expect(() => compileSource(`
-      type Lines(Text) {
+      term Lines(Text) {
         as Integer = (lines) -> 1
       }
       @go = { b Boolean = Lines("a"); return b }
@@ -225,129 +225,129 @@ describe('a type presents itself — compile errors', () => {
 
   it('a presentation takes the value: not no param', () => {
     expect(() => compileSource(`
-      type Lines(Text) {
+      term Lines(Text) {
         as Integer = () -> 1
       }
       @go = () -> 1
-    `)).toThrow("'as Integer' in the block of 'type Lines' takes the type's value, one param: '(v) -> …'");
+    `)).toThrow("'as Integer' in the block of 'term Lines' takes the type's value, one param: '(v) -> …'");
   });
 
   it('a presentation takes the value: not two params', () => {
     expect(() => compileSource(`
-      type Pair(Integer, Integer) {
+      term Pair(Integer, Integer) {
         as Integer = (a, b) -> 1
       }
       @go = () -> 1
-    `)).toThrow("'as Integer' in the block of 'type Pair' takes the type's value, one param: '(v) -> …'");
+    `)).toThrow("'as Integer' in the block of 'term Pair' takes the type's value, one param: '(v) -> …'");
   });
 
   it('a presentation takes the value: not a param of another type', () => {
     expect(() => compileSource(`
-      type Lines(Text) {
+      term Lines(Text) {
         as Integer = (text Text) -> 1
       }
       @go = () -> 1
-    `)).toThrow("'as Integer' in the block of 'type Lines' takes the type's value, one param: '(v) -> …'");
+    `)).toThrow("'as Integer' in the block of 'term Lines' takes the type's value, one param: '(v) -> …'");
   });
 });
 
 describe('a type namespace — compile errors', () => {
   it('<< on an entry before its =', () => {
     expect(() => compileSource(`
-      type Item(count: Integer) {
+      term Item(count: Integer) {
         @from << (t Text) -> Item(count: Text.size(t))
         @from = (xs List[Text]) -> Item(count: List.size(xs))
       }
       @go = () -> 1
-    `)).toThrow("'@from' << used before '@from' is defined with '=', in the block of 'type Item'");
+    `)).toThrow("'@from' << used before '@from' is defined with '=', in the block of 'term Item'");
   });
 
   it('holds functions and constants: no cell', () => {
     expect(() => compileSource(`
-      type Item(count: Integer) {
+      term Item(count: Integer) {
         n *Integer = 0
       }
       @go = () -> 1
-    `)).toThrow("'n' in the block of 'type Item': a type's block holds functions and constants, and this is a cell");
+    `)).toThrow("'n' in the block of 'term Item': a type's block holds functions and constants, and this is a cell");
   });
 
   it('holds functions and constants: no cell in a destructure', () => {
     expect(() => compileSource(`
-      type Item(count: Integer) {
+      term Item(count: Integer) {
         @n *Integer, k = 0, 1
       }
       @go = () -> 1
-    `)).toThrow("'@n' in the block of 'type Item': a type's block holds functions and constants, and this is a cell");
+    `)).toThrow("'@n' in the block of 'term Item': a type's block holds functions and constants, and this is a cell");
   });
 
   it('a function that writes', () => {
     expect(() => compileSource(`
-      type Item(count: Integer) {
+      term Item(count: Integer) {
         bump! = (i Item) -> i
       }
       @go = () -> 1
-    `)).toThrow("'bump!' in the block of 'type Item': a type's functions write nothing, so none takes '!'");
+    `)).toThrow("'bump!' in the block of 'term Item': a type's functions write nothing, so none takes '!'");
   });
 
   it('a protected member, from outside the block', () => {
     expect(() => compileSource(`
-      type Item(count: Integer) {
+      term Item(count: Integer) {
         label = (i Item) -> "x"
       }
       @go = { x Text = Item.label(Item(count: 1)); return x }
-    `)).toThrow("'Item.label': 'label' is protected to the block of 'type Item': only an '@' member is reached from outside it");
+    `)).toThrow("'Item.label': 'label' is protected to the block of 'term Item': only an '@' member is reached from outside it");
   });
 
   it('a private member, from outside the block', () => {
     expect(() => compileSource(`
-      type Item(count: Integer) {
+      term Item(count: Integer) {
         #label = (i Item) -> "x"
       }
       @go = { x Text = Item.label(Item(count: 1)); return x }
-    `)).toThrow("'Item.label': '#label' is private to the block of 'type Item': only an '@' member is reached from outside it");
+    `)).toThrow("'Item.label': '#label' is private to the block of 'term Item': only an '@' member is reached from outside it");
   });
 
   it('a protected constant, from outside the block', () => {
     expect(() => compileSource(`
-      type Item(count: Integer) {
+      term Item(count: Integer) {
         limit = 10
       }
       @go = { x Integer = Item.limit; return x }
-    `)).toThrow("'Item.limit': 'limit' is protected to the block of 'type Item': only an '@' member is reached from outside it");
+    `)).toThrow("'Item.limit': 'limit' is protected to the block of 'term Item': only an '@' member is reached from outside it");
   });
 
   it('a member declared twice, under two sigils', () => {
     expect(() => compileSource(`
-      type Item(count: Integer) {
+      term Item(count: Integer) {
         @label = (i Item) -> "x"
         #label = (i Item) -> "y"
       }
       @go = () -> 1
-    `)).toThrow("'#label' in the block of 'type Item': 'label' is declared once");
+    `)).toThrow("'#label' in the block of 'term Item': 'label' is declared once");
   });
 
   it('a set of a constant', () => {
     expect(() => compileSource(`
-      type Item(count: Integer) {
+      term Item(count: Integer) {
         @limit = 10
         set @limit = (i Item, n Integer) -> i
       }
       @go = () -> 1
-    `)).toThrow("'set @limit' in the block of 'type Item': 'limit' is a constant, and has no set");
+    `)).toThrow("'set @limit' in the block of 'term Item': 'limit' is a constant, and has no set");
   });
 
   it("an entry with a field's name", () => {
     expect(() => compileSource(`
-      type Item(count: Integer) {
+      term Item(count: Integer) {
         @count = (i Item) -> 1
       }
       @go = () -> 1
-    `)).toThrow("'@count' in the block of 'type Item': 'Item' has a field 'count', and a member of the type can't share its name");
+    `)).toThrow("'@count' in the block of 'term Item': 'Item' has a field 'count', and a member of the type can't share its name");
   });
 
   it('a function the type has no entry for', () => {
     expect(() => compileSource(`
-      type Item(count: Integer) {
+      term Item(count: Integer) {
         @label = (i Item) -> "x"
       }
       @go = { x Text = Item.name(Item(count: 1)); return x }
@@ -356,7 +356,7 @@ describe('a type namespace — compile errors', () => {
 
   it('through a plain value, not a cell', () => {
     expect(() => compileSource(`
-      type Item(count: Integer) {
+      term Item(count: Integer) {
         @label = (i Item) -> "x"
       }
       @go = { t Item = Item(count: 1); x Text = t.label; return x }
@@ -365,7 +365,7 @@ describe('a type namespace — compile errors', () => {
 
   it('through any other value of the type', () => {
     expect(() => compileSource(`
-      type Item(count: Integer) {
+      term Item(count: Integer) {
         @label = (i Item) -> "x"
       }
       @go = { t Item | null = Item(count: 1); x Text = (t ?? Item(count: 0)).label; return x }
@@ -374,7 +374,7 @@ describe('a type namespace — compile errors', () => {
 
   it("a bang with an entry that doesn't give the type back", () => {
     expect(() => compileSource(`
-      type Item(count: Integer) {
+      term Item(count: Integer) {
         @label = (i Item) -> "x"
       }
       i *Item = Item(count: 0)
@@ -384,7 +384,7 @@ describe('a type namespace — compile errors', () => {
 
   it('declares no set', () => {
     expect(() => compileSource(`
-      type Lines(Text) {
+      term Lines(Text) {
         set = (xs List[Text]) -> Lines("x")
       }
       @go = () -> 1
@@ -393,7 +393,7 @@ describe('a type namespace — compile errors', () => {
 
   it('declares no self set', () => {
     expect(() => compileSource(`
-      type Lines(Text) {
+      term Lines(Text) {
         self set = (xs List[Text]) -> "x"
       }
       @go = () -> 1

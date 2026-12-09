@@ -251,7 +251,7 @@ export function resolveTypePaths(ast, remotesParsed = {}, dependencyNames = new 
   }
 }
 
-// `type Box` and a class `Box` / `@Box` declared in the same actor conflict.
+// `term Box` and a class `Box` / `@Box` declared in the same actor conflict.
 export function checkTypeClassConflicts(ast) {
   const classPaths = (ast.actors || []).filter(a => a.name)
     .map(a => a.classPath ?? [(a.singletonOf ?? a.selector ?? a.name).replace(/^@/, '')]);

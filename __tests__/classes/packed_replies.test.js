@@ -12,7 +12,7 @@ describe('a function whose value is a call on an actor', () => {
     @Pub = *{
       @one = { 2 }
     }
-    type R(Integer, f: () -> (Integer))
+    term R(Integer, f: () -> (Integer))
     k = Box(3)
     pinned *Box = Box(4)
 

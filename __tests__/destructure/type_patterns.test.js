@@ -6,12 +6,12 @@ import { expectBehavior, compileSource } from '../helpers.js';
 // its default.
 describe('type patterns', () => {
   const script = `
-    type Point(Integer, Integer) {
+    term Point(Integer, Integer) {
       @product = (Point(a, b)) -> a * b
       @area = Point(a, b) -> a * b
     }
-    type Label(Text, size: Integer = 1)
-    type Raw(Text) {
+    term Label(Text, size: Integer = 1)
+    term Raw(Text) {
       @raw = (Raw(r)) -> r
       as Text = (Raw(r)) -> "<#{r}>"
     }
@@ -124,8 +124,8 @@ describe('type patterns', () => {
 describe('type patterns refuse', () => {
   it('a value of another type', () => {
     expect(() => compileSource(`
-      type Point(Integer, Integer)
-      type Size(Integer, Integer)
+      term Point(Integer, Integer)
+      term Size(Integer, Integer)
       @f = (a Integer) -> {
         s = Size(a, a)
         Point(x, y) = s
@@ -146,7 +146,7 @@ describe('type patterns refuse', () => {
 
   it('a lone pattern beside other params without its parens', () => {
     expect(() => compileSource(`
-      type Point(Integer, Integer)
+      term Point(Integer, Integer)
       f = Point(x, y), n -> x + n
       @g = () -> f(Point(1, 2), 3)
     `)).toThrow();
@@ -154,7 +154,7 @@ describe('type patterns refuse', () => {
 
   it('a pattern with more names than the type has fields', () => {
     expect(() => compileSource(`
-      type Point(Integer, Integer)
+      term Point(Integer, Integer)
       f = (Point(x, y, z)) -> x
       @g = () -> f(Point(1, 2))
     `)).toThrow("Arity mismatch: 'Point' has 2 positional fields, and the pattern 'Point(x, y, z)' takes 3");

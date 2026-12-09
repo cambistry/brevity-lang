@@ -86,7 +86,7 @@ describe('a value nothing uses', () => {
 
   it('is refused as a type\'s construction before a body\'s last line', () => {
     expect(() => compileSource(`
-      type T(a: Integer)
+      term T(a: Integer)
       @g = {
         T(a: 1)
         2
@@ -118,7 +118,7 @@ describe('a value nothing uses', () => {
 describe('a value something uses', () => {
   it('compiles as a body\'s last line, a type\'s construction included', () => {
     expect(() => compileSource(`
-      type T(a: Integer)
+      term T(a: Integer)
       make = (x Integer) -> {
         y Integer = x + 1
         T(a: y)

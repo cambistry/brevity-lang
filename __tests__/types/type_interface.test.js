@@ -8,21 +8,21 @@ import { extract } from '../../index.js';
 describe('type interface — the document\'s types', () => {
   it('positional fields', () => {
     const { interface: iface } = extract(`
-      type Point(Integer, Integer)
+      term Point(Integer, Integer)
     `);
     expect(iface.service.types).toEqual({ ':Point': ['Integer', 'Integer'] });
   });
 
   it('a field with a default is optional', () => {
     const { interface: iface } = extract(`
-      type Prefs(Text = "plain", size: Integer = 12)
+      term Prefs(Text = "plain", size: Integer = 12)
     `);
     expect(iface.service.types).toEqual({ ':Prefs': [['%opt', 'Text'], { size: ['%opt', 'Integer'] }] });
   });
 
   it('a nullable field is optional, its default null', () => {
     const { interface: iface } = extract(`
-      type Game(Boolean?, turn: Integer?, players: List[Text]?)
+      term Game(Boolean?, turn: Integer?, players: List[Text]?)
     `);
     expect(iface.service.types).toEqual({
       ':Game': [['%opt', ['%or', 'Boolean', null]], { turn: ['%opt', ['%or', 'Integer', null]], players: ['%opt', ['%or', ['%t', 'List', ['Text']], null]] }],
@@ -31,29 +31,29 @@ describe('type interface — the document\'s types', () => {
 
   it('named fields', () => {
     const { interface: iface } = extract(`
-      type Rank(Integer, kind: Text)
+      term Rank(Integer, kind: Text)
     `);
     expect(iface.service.types).toEqual({ ':Rank': ['Integer', { kind: 'Text' }] });
   });
 
   it('a type reached through another actor', () => {
     const { interface: iface } = extract(`
-      type User(Geom::Profile)
+      term User(Geom::Profile)
     `);
     expect(iface.service.types).toEqual({ ':User': ['Geom:Profile'] });
   });
 
   it('a type with no fields', () => {
     const { interface: iface } = extract(`
-      type Empty()
+      term Empty()
     `);
     expect(iface.service.types).toEqual({ ':Empty': [] });
   });
 
   it('multiple type declarations all appear in interface', () => {
     const { interface: iface } = extract(`
-      type Point(Integer, Integer)
-      type Pair(Integer, Integer)
+      term Point(Integer, Integer)
+      term Pair(Integer, Integer)
     `);
     expect(iface.service.types).toEqual({
       ':Point': ['Integer', 'Integer'],
@@ -63,7 +63,7 @@ describe('type interface — the document\'s types', () => {
 
   it('a node has its ops, then its types', () => {
     const { interface: iface } = extract(`
-      type Point(Integer, Integer)
+      term Point(Integer, Integer)
       @get = () -> coords: 1
     `);
     expect(iface.service).toEqual({
