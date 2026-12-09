@@ -85,3 +85,32 @@ Before readying again:
    top of To Do and named here.
 4. Self-review: the call through a field in a guard, an `if` as a value, an arg of another call,
    and bound then replied.
+
+## Blocked (2026-12-09)
+
+Waits on `a-callback-s-reply-is-awaited-wherever-it-s-a-function-s-value` landing (in Review): a
+clear base dependency. Its function-value marks (`markFunctionValues`, `isFunctionValue`,
+`isOneValue`) are what make a callback field's call await its reply in a `return`, a guard and a
+tail `if`'s branch; this branch's `&own` address is what fills the field here. Merged together in
+a scratch branch (2026-12-09), `return r.f()` and `return k.f()` reply `5` on js, erlang and rust.
+
+Probed on this branch (rebased onto `main` b077a0c0), `r = R(0, f: &own)`:
+
+| Form | js | erlang | rust | after the callback ticket |
+|---|---|---|---|---|
+| `r.f()` the whole value | 5 | 5 | 5 | 5 |
+| `return r.f()` (built, constant) | 5 | null | null | 5 everywhere |
+| `if n == 0 { return r.f() }` | 5 | null | null | covered (a guard's return) |
+| `if (n == 0) r.f() else 0` | 5 | null | null | covered (a branch) |
+| `return v: r.f()` (built, constant) | `{ v: {} }` | `{ v: null }` | `{ v: null }` | still wrong |
+| `add(r.f(), 1)` | 6 | ex error | ex "as Integer: got null" | still wrong |
+| `x Integer = r.f(); return x` | 5 | 5 | posts `~own` outward to `:~own` | rust's bind path |
+
+Done here: point 3 (the class-body case is named, with its probe, on
+`an-own-function-as-a-class-s-construction-arg`). Next, once the callback ticket lands: rebase;
+await a callback field's call wherever its value is used, not only as the function's value (a
+named field, an arg or operand: rust `src/codegen/rust/expressions.js` and erlang
+`genRefFieldSend` take `isFunctionValue` today; js's named field leaves the promise unawaited);
+rust's typed bind of the call loops back here as the tail does; runtime tests, every target, of
+`return r.f()` and `return v: r.f()` with the value built here and a constant (point 2), and the
+probes above (point 4).
