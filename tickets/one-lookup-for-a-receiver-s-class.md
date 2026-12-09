@@ -85,6 +85,39 @@ Also:
   method. `forwardFrom` returns null for a lambda local's inner call. Not a receiver's class:
   split it off if it isn't settled by the one lookup.
 
+## A destructure's receiver (2026-12-09)
+
+From the review of `rust-a-destructure-of-a-call-on-a-cell-held-instance-goes-out-on-the-wire`,
+which reads a cell as a receiver in rust's and erlang's destructure emitters
+(`genRustDestructureAssignBody`, src/codegen/rust/statements.js; `heldInstance`, both targets'
+expressions.js): two more lookups by the receiver's form. Still sent on the wire
+(`op: both, to: null`, the handler never replying), on `main` 94caf540 and on that branch merged:
+
+```brevity
+Box = *(n Integer) -> {
+  @both = () -> { return n, "box" }
+}
+bx *Box = Box(3)
+boxes *List[Box] = [Box(4)]
+@listElem = {
+  n Integer, l Text = (boxes[0] as Box).both()
+  return "#{n} #{l}"
+}
+@localOfCell = {
+  b = bx
+  n Integer, l Text = b.both()
+  return "#{n} #{l}"
+}
+```
+
+| | js | erlang | rust |
+|---|---|---|---|
+| `listElem` | `'4 box'` | on the wire | on the wire |
+| `localOfCell` | `'3 box'` | `'3 box'` | on the wire |
+
+Cases here, every target. That ticket's Done names an `over` loop's element and a pointer local
+as read the same way, with no test: test both here.
+
 ## Folds in
 
 - `a-reply-of-a-call-on-an-actor-of-a-union-is-an-internal-error` (Exterminate): its two cases are
