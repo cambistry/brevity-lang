@@ -74,6 +74,18 @@ function callFnCode(ref, payload) {
     : `self.call_fn(&${ref}, ${payload})`;
 }
 
+// A call through a function value replies a Value; one whose type is known (marked on the call,
+// src/validate.js) is read into that type, strictly, there. Flagged, for the sites that take the
+// call's result as it comes (\`fnValueTyped\`).
+function fnValueTyped(expr, code) {
+  const t = expr.valueTypeEnc;
+  if (t === undefined || rustType(t) === 'Value') return code;
+  expr.fnValueTyped = true;
+  const strict = G.strictConvert;
+  G.strictConvert = true;
+  try { return convertFromValue(code, t); } finally { G.strictConvert = strict; }
+}
+
 // Coerce a Rust operand expression to a target numeric type
 function coerceOperand(code, isValue, srcType, target) {
   switch (target) {
@@ -570,13 +582,13 @@ function genRustExprBody(expr, typeEnv, eCtx) {
       || (expr.left.type === 'Identifier' && typeEnv && typeEnv.has(expr.left.name) && typeEnv.get(expr.left.name) === undefined)
       || expr.left.type === 'DotAccessExpr'
       || (expr.left.type === 'BinaryExpr' && expr.left.op === '??')
-      || (expr.left.type === 'FunctionCallExpr' && (left.includes('_cfr = self.') || expr.left.outerFnCall || expr.left._precomputedValue || callYieldsValue(left)));
+      || (expr.left.type === 'FunctionCallExpr' && !expr.left.fnValueTyped && (left.includes('_cfr = self.') || expr.left.outerFnCall || expr.left._precomputedValue || callYieldsValue(left)));
     const rIsValue = nullableLocal(expr.right) || expr.right.type === 'StateVar' || expr.right.type === 'RefRead'
       || (expr.right.type === 'Identifier' && G.ctx.stateVarNames.has(expr.right.name))
       || (expr.right.type === 'Identifier' && typeEnv && typeEnv.has(expr.right.name) && typeEnv.get(expr.right.name) === undefined)
       || expr.right.type === 'DotAccessExpr'
       || (expr.right.type === 'BinaryExpr' && expr.right.op === '??')
-      || (expr.right.type === 'FunctionCallExpr' && (right.includes('_cfr = self.') || expr.right.outerFnCall || expr.right._precomputedValue || callYieldsValue(right)));
+      || (expr.right.type === 'FunctionCallExpr' && !expr.right.fnValueTyped && (right.includes('_cfr = self.') || expr.right.outerFnCall || expr.right._precomputedValue || callYieldsValue(right)));
     // Slice 10: type field access (`coords.x` where `coords` is a *Point
     // state cell or a typed local) infers the field's declared type so
     // BinaryExpr can pick the right numeric coercion path.
@@ -937,7 +949,7 @@ ${subRegLines.join('\n')}
         : rustSsaResolve(calleeName);
       const callArgs = (expr.args || []).filter(a => a.type !== 'NamedArgsBag');
       if (callArgs.length === 0) {
-        return `{ let _cfr = ${callFnCode(calleeRef, '&Value::Object(Map::new())')}; BvObject::pack(&_cfr)${rustOneOrNull()} }`;
+        return fnValueTyped(expr, `{ let _cfr = ${callFnCode(calleeRef, '&Value::Object(Map::new())')}; BvObject::pack(&_cfr)${rustOneOrNull()} }`);
       }
       // Pre-compute nested call_fn/self_send args to avoid double &mut self borrow
       const precomputes = [];
@@ -951,13 +963,13 @@ ${subRegLines.join('\n')}
         if (raw.includes('self.call_fn') || raw.includes('self.self_send')) {
           const tmp = `_fnarg_${i}`;
           precomputes.push(`let ${tmp} = ${raw};`);
-          return tmp;
+          return a.fnValueTyped ? toJsonValue(tmp, a.valueTypeEnc) : tmp;
         }
         const t = typeEnv.get(a.name) || inferLiteralType(a);
         return toJsonValue(raw, orAny(t));
       }).join(', ');
       const preStr = precomputes.length > 0 ? precomputes.join(' ') + ' ' : '';
-      return `{ ${preStr}let _cfr = ${callFnCode(fnRef, `&Value::Array(vec![${argExprs}])`)}; BvObject::pack(&_cfr)${rustOneOrNull()} }`;
+      return fnValueTyped(expr, `{ ${preStr}let _cfr = ${callFnCode(fnRef, `&Value::Array(vec![${argExprs}])`)}; BvObject::pack(&_cfr)${rustOneOrNull()} }`);
     }
     const callee = genRustExpr(expr.callee, typeEnv, eCtx);
     const callArgs = (expr.args || []).filter(a => a.type !== 'NamedArgsBag');
@@ -1837,7 +1849,8 @@ function genRustIfBranch(branch, typeEnv, eCtx, indent, targetType) {
         if (s.value.type === 'IfExpr') {
           lines.push(`${indent}let ${rustIdent(s.name)}: ${rustType(s.typeNameEnc)} = ${genRustIfExpr(s.value, typeEnv, eCtx, indent, rustType(s.typeNameEnc))};`);
         } else if (s.value.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && G.ctx.actorFnNames.has(s.value.callee.name)) {
-          const converted = convertFromValue(rustOneOf(s.value, typeEnv), s.typeNameEnc);
+          // A Tuple bind keeps the reply whole (a reply that forwards it); any other its one value.
+          const converted = s.typeNameEnc === 'Tuple' ? genRustFnCallExpr(s.value, typeEnv) : convertFromValue(rustOneOf(s.value, typeEnv), s.typeNameEnc);
           lines.push(`${indent}let ${rustIdent(s.name)}: ${rustType(s.typeNameEnc)} = ${converted};`);
         } else {
           let val = genRustExpr(s.value, typeEnv, eCtx);
@@ -2046,8 +2059,10 @@ function genRustBranchBind(s, typeEnv, indent, branchLocals = null) {
     return `${indent}let ${mintRustSsa(s.name)} = ${val};`;
   }
   if (fromValue) return `${indent}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${convertFromValue(val, s.typeNameEnc)};`;
-  // A call to the actor's own function gives a Value, which takes the bind's type.
+  // A call to the actor's own function gives a Value, which takes the bind's type; a Tuple bind
+  // keeps its whole reply (a reply that forwards it).
   if (s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && G.ctx.actorFnNames.has(s.value.callee.name)) {
+    if (s.typeNameEnc === 'Tuple') return `${indent}let ${mintRustSsa(s.name)} = ${genRustFnCallExpr(s.value, typeEnv)};`;
     return `${indent}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${convertFromValue(val, s.typeNameEnc)};`;
   }
   if ((s.typeNameEnc === 'Text' || s.typeNameEnc === 'Blob') && s.value.type === 'StringLiteral') val += '.to_string()';

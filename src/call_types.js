@@ -1,4 +1,4 @@
-import { returnShapes, mergeShapes, withTailReply, scopeTypesEnc, lambdaLocals, bodied, docReturnShapes } from './return_shapes.js';
+import { returnShapes, mergeShapes, withTailReply, scopeTypesEnc, lambdaLocals, bodied, docReturnShapes, ownCallShapes } from './return_shapes.js';
 import { buildTypeTable } from './codegen/type_table.js';
 import { isUnion, isInstance, ownNames, isShape, isNamedEntries, intern, isFn, fnSignature } from './type_enc.js';
 import { inferType, ANY_LIST } from './type_infer.js';
@@ -340,17 +340,22 @@ export function markFieldTypes(ast) {
   const fieldOf = (enc, name) => {
     if (isShape(enc)) return namedOf(enc)?.[name];
     // An instance of one of the file's classes: a cell it publishes (`@es`, read `b.es`) is
-    // its getter's reply, the cell's type.
+    // its getter's reply, the cell's type; a constructor param it publishes (`@label: Text`), the
+    // param's.
     if (isInstance(enc)) {
       const names = ownNames(enc);
       const cls = names?.length === 1 ? byName.get(names[0]) : null;
+      const param = (cls?.initParams || []).find(p => p.accessor === name);
+      if (param) return param.typeEnc;
       return cls && (cls.functions || []).some(f => f.name === '@' + name && f.cellGetter) ? ownCallType(cls, '@' + name) : undefined;
     }
     const f = table.get(enc)?.fields?.find(x => x.name === name);
     return f && !(f.optional && f.defaultValue === undefined) ? f.paramTypeEnc : undefined;
   };
   for (const actor of ast.actors || []) {
+    // Its cells, and a class's constructor params, which its functions read as cells.
     const cells = new Map((actor.stateVarDecls || []).filter(d => typeof d.name === 'string').map(d => [d.name, d.typeNameEnc]));
+    for (const p of actor.initParams || []) if (p?.name && p.typeEnc !== undefined && !cells.has(p.name)) cells.set(p.name, p.typeEnc);
     const bodies = [...(actor.functions || []).map(f => ({ body: f.body, params: f.params || [] })), { body: actor.initBody, params: actor.initParams || [] }];
     for (const { body, params } of bodies) {
       const env = new Map(cells);
@@ -359,6 +364,10 @@ export function markFieldTypes(ast) {
         if (!n || typeof n !== 'object') return;
         if (Array.isArray(n)) { n.forEach(scan); return; }
         if ((n.type === 'TypedAssign' || n.type === 'RefDecl') && typeof n.name === 'string' && n.typeNameEnc !== undefined) env.set(n.name, n.typeNameEnc);
+        // A bind with no type written, of a value whose type is known.
+        if (n.type === 'Assign' && typeof n.name === 'string' && !env.has(n.name)) { const t = inferType(n.value, env); if (t !== undefined) env.set(n.name, t); }
+        // A destructure's typed items.
+        if (n.type === 'DestructureAssign') for (const it of n.pattern || []) if (typeof it?.name === 'string' && it.typeEnc !== undefined && !env.has(it.name)) env.set(it.name, it.typeEnc);
         // A lambda's typed param (\`(c Column) -> { c.slug }\`).
         if (n.type === 'Function') for (const p of n.params || []) if (p?.name && p.typeEnc !== undefined) env.set(p.name, p.typeEnc);
         for (const v of Object.values(n)) if (v && typeof v === 'object') scan(v);
@@ -367,7 +376,8 @@ export function markFieldTypes(ast) {
       // A value read as a type (\`(v as Column).slug\`) is of that type.
       const typeOf = (o) => o?.attestedAsEnc !== undefined ? o.attestedAsEnc
         : (o?.type === 'Identifier' || o?.type === 'RefRead') ? env.get(o.name) : o?.type === 'DotAccessExpr' ? o.fieldTypeEnc
-        : o?.type === 'FunctionCallExpr' || o?.type === 'DotCallExpr' ? o.resultTypeEnc : undefined;
+        : o?.type === 'FunctionCallExpr' || o?.type === 'DotCallExpr' ? o.resultTypeEnc ?? o.valueTypeEnc ?? inferType(o, env)
+        : o?.type === 'TypeConstruction' ? inferType(o, env) : undefined;
       const visit = (n) => {
         if (!n || typeof n !== 'object') return;
         if (Array.isArray(n)) { n.forEach(visit); return; }
@@ -505,8 +515,12 @@ export function markForwardedReplies(ast, remotesParsed = {}) {
     }
     return null;
   };
-  const callShape = (env, v) => {
+  const callShape = (env, v, actor = null, within = null) => {
     if (v?.type === 'AsExpr') v = v.expr;
+    // An own function's (the actor's, or a lambda local of the function forwarding it).
+    if (actor && v?.type === 'FunctionCallExpr' && v.callee?.type === 'Identifier') {
+      return ownCallShapes((name) => (actor.functions || []).filter(f => f.name === name && !f.params?.some(p => p.rest)), within, v, () => classScope(actor));
+    }
     if (v?.type !== 'DotCallExpr') return null;
     const o = v.object;
     if (o?.type === 'Identifier' && dependencyNames.has(o.name) && !env.has(o.name)) {
@@ -541,7 +555,7 @@ export function markForwardedReplies(ast, remotesParsed = {}) {
     for (const st of actor.initBody || []) scan(st);
     scan(fn.body);
     for (const r of replies(fn.body)) {
-      if (isForward(r) && objects.has(r.fields[0].name)) out.set(r, fieldsOf(callShape(env, objects.get(r.fields[0].name))));
+      if (isForward(r) && objects.has(r.fields[0].name)) out.set(r, fieldsOf(callShape(env, objects.get(r.fields[0].name), actor, fn)));
     }
     return out;
   };

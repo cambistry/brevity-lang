@@ -82,7 +82,11 @@ export const members = (t) => (isUnion(t) ? t.slice(1) : [t]);
 // read as a shape: a type string, null or a tagged form (`-> Integer | Text` is
 // `['%or', 'Integer', 'Text']`).
 const aloneable = (e) => e === null || typeof e === 'string' || isTagged(e);
-export const replyUnionOf = (shapes) => unionOf(shapes.map(s => (s.length === 1 && aloneable(s[0]) ? s[0] : s)));
+export const replyUnionOf = (shapes) => {
+  // The same shape twice is that shape once.
+  const distinct = [...new Map(shapes.map(s => [JSON.stringify(s), s])).values()];
+  return distinct.length === 1 ? distinct[0] : unionOf(distinct.map(s => (s.length === 1 && aloneable(s[0]) ? s[0] : s)));
+};
 // A reply's shapes: a union's, each operand that isn't a shape read as a one-entry one;
 // else the reply, its one shape.
 export const replyShapes = (re) => (isUnion(re) ? members(re).map(m => (Array.isArray(m) && !isTagged(m) ? m : [m])) : [re]);

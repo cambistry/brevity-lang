@@ -82,6 +82,89 @@ describe('a bind of arithmetic on destructured names', () => {
 
 // Arithmetic on an \`Anything\` has no type to know, so a bind of it with no type written is
 // refused: of the arithmetic, or of a call replying it.
+// An element of a rest param's values is anything, replied with its own type.
+describe('a reply of a rest param\'s element', () => {
+  const script = `
+    @bare = (...args) -> { return args[0] }
+    @pos = (...args) -> { return v: args[0] }
+    @named = (...args) -> { return v: args["k"] }
+    f = (x Integer) -> {
+      if x > 0 { return x }
+      return x, x
+    }
+    @first = (x Integer) -> {
+      a Integer, ... = f(x)
+      return a
+    }
+  `;
+
+  it('read by place, positional', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[5, 'x'], 'bare'], ty: [['Integer', 'Text']], from: 'c' } },
+      { output: { id: '1', re: [5], ty: ['Integer'], to: 'c' } },
+    );
+  });
+
+  it('read by place, named', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [['x', 5], 'pos'], ty: [['Text', 'Integer']], from: 'c' } },
+      { output: { id: '1', re: [{ v: 'x' }], ty: [{ v: 'Text' }], to: 'c' } },
+    );
+  });
+
+  it('read by key', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[{ k: true }], 'named'], ty: [[{ k: 'Boolean' }]], from: 'c' } },
+      { output: { id: '1', re: [{ v: true }], ty: [{ v: 'Boolean' }], to: 'c' } },
+    );
+  });
+
+  it('a call of either arity, its first value taken', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[3], 'first'], ty: [['Integer']], from: 'c' } },
+      { output: { id: '1', re: [3], ty: ['Integer'], to: 'c' } },
+      { input: { id: '2', op: [[-2], 'first'], ty: [['Integer']], from: 'c' } },
+      { output: { id: '2', re: [-2], ty: ['Integer'], to: 'c' } },
+    );
+  });
+});
+
+describe('a reply\'s value nothing types', () => {
+  it('a call of a function that may reply more than one value, bound to one, is refused', () => {
+    expect(() => compileSource(`
+      f = (x Integer) -> {
+        if x > 0 { return x }
+        return x, x
+      }
+      @a = (x Integer) -> {
+        a Integer = f(x)
+        return a
+      }
+    `)).toThrow("'f()' replies Integer or Integer, Integer, and this takes one value");
+  });
+
+  it('is refused, a positional one', () => {
+    expect(() => compileSource(`
+      g *Function = (x Integer) -> x + 1
+      @go = { return g(1), 2 }
+    `)).toThrow("A reply's value has no type: nothing gives one (line 3). Write it: 'v T = …', then reply v");
+  });
+
+  it('is refused, a named one', () => {
+    expect(() => compileSource(`
+      g *Function = (x Integer) -> x + 1
+      @go = { return r: g(1) }
+    `)).toThrow("A reply's 'r' has no type: nothing gives one (line 3). Write it: 'v T = …', then reply v");
+  });
+
+  it('is typed by what it\'s written as', () => {
+    expect(() => compileSource(`
+      g *Function = (x Integer) -> x + 1
+      @go = { return r: g(1) as Integer }
+    `)).not.toThrow();
+  });
+});
+
 describe('a bind of a value nothing types', () => {
   it('is refused, of arithmetic on a lambda\'s reply', () => {
     expect(() => compileSource(`

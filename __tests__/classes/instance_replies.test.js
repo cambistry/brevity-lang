@@ -2,11 +2,12 @@ import { expectBehavior } from '../helpers.js';
 
 // An instance's reply is its value wherever the caller puts it: in a field of a tuple it
 // replies too, a List of records and a List mapped from them alike, as a cell of its own is.
-// A read of its public cell alike: typed as the cell is.
+// A read of its public cell alike: typed as the cell is; of a constructor param it publishes, as
+// the param.
 describe('an instance\'s List reply, put in a reply\'s field', () => {
   const script = `
     term Entry(key: Text, time: Integer)
-    Box = *(start Integer) -> {
+    Box = *(start Integer, @label: Text = "y") -> {
       @es *List[Entry] = [Entry(key: "a", time: start)]
       @get = { @es }
       @keys = { List.map(@es) (e Entry) -> { e.key } }
@@ -19,6 +20,9 @@ describe('an instance\'s List reply, put in a reply\'s field', () => {
     @fileCell = { return (x: mine) }
     @viaCell = { return (x: b.es) }
     @direct = { b.n }
+    @param = { return b.label }
+    @paramNamed = { return l: b.label }
+    @paramWhole = { b.label }
   `;
 
   it('a List of records, a List mapped from them, and a cell of our own', async () => {
@@ -29,6 +33,17 @@ describe('an instance\'s List reply, put in a reply\'s field', () => {
       { output: { id: '2', re: [{ x: ['a'] }], ty: [{ x: ['%t', 'List', ['Text']] }], to: 'c' } },
       { input: { id: '3', op: 'fileCell', from: 'c' } },
       { output: { id: '3', re: [{ x: [[{ key: 'm', time: 2 }]] }], ty: [{ x: ['%t', 'List', [':Entry']] }], to: 'c' } },
+    );
+  });
+
+  it('a read of a constructor param it publishes, replied, in a field and as a function\'s value', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'param', from: 'c' } },
+      { output: { id: '1', re: ['y'], ty: ['Text'], to: 'c' } },
+      { input: { id: '2', op: 'paramNamed', from: 'c' } },
+      { output: { id: '2', re: [{ l: 'y' }], ty: [{ l: 'Text' }], to: 'c' } },
+      { input: { id: '3', op: 'paramWhole', from: 'c' } },
+      { output: { id: '3', re: ['y'], ty: ['Text'], to: 'c' } },
     );
   });
 

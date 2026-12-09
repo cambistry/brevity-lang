@@ -1,5 +1,5 @@
 import { extract } from '../../index.js';
-import { expectBehavior } from '../helpers.js';
+import { expectBehavior, compileSource } from '../helpers.js';
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // Private function (lambda) return forms
@@ -137,13 +137,6 @@ describe('function return — all forms', () => {
       return :result
     end @boolReturn
 
-    \ arity error
-
-    @arityError = () -->
-      fn = (x Integer) -> { return (x as Integer, x as Integer) }
-      a Integer = fn(5)
-      return result: a
-    end @arityError
   `;
 
   it('{ expr } — implicit return of final expression', async () => {
@@ -251,11 +244,14 @@ describe('function return — all forms', () => {
     );
   });
 
-  it('plain assign from 2-positional return → runtime error', async () => {
-    await expectBehavior(script,
-      { input: { id: '14', op: 'arityError', from: 'c' } },
-      { output: { id: '14', ex: { arityError: "'a': the destructure got 2 values for 1" }, to: 'c' } },
-    );
+  it('plain assign from 2-positional return → compile error', () => {
+    expect(() => compileSource(`
+      @arityError = () -->
+        fn = (x Integer) -> { return (x as Integer, x as Integer) }
+        a Integer = fn(5)
+        return result: a
+      end @arityError
+    `)).toThrow("'fn()' replies Integer, Integer, and this takes one value");
   });
 });
 

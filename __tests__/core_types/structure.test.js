@@ -100,19 +100,19 @@ describe('structure — runtime', () => {
   // ═══════════════════════════════════════════════════════════════════════════════
 
   it('Tuple destructuring — named — :a, :b = args', async () => {
-    await expectBehavior(script, { input: { id: '1', op: [[{ a: 10, b: 20 }], 'namedTwo'], 'ty': [[{ a: 'Integer', b: 'Integer' }]], from: 'c' } }, { output: { id: '1', re: [{ result: 10 }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: [[{ a: 10, b: 20 }], 'namedTwo'], 'ty': [[{ a: 'Integer', b: 'Integer' }]], from: 'c' } }, { output: { id: '1', re: [{ result: 10 }], ty: [{ result: 'Integer' }], to: 'c' } });
   });
 
   it('Tuple destructuring — named — :a = args (extra keys ignored)', async () => {
-    await expectBehavior(script, { input: { id: '2', op: [[{ a: 99, b: 2, c: 3 }], 'namedOne'], 'ty': [[{ a: 'Integer', b: 'Integer', c: 'Integer' }]], from: 'c' } }, { output: { id: '2', re: [{ result: 99 }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '2', op: [[{ a: 99, b: 2, c: 3 }], 'namedOne'], 'ty': [[{ a: 'Integer', b: 'Integer', c: 'Integer' }]], from: 'c' } }, { output: { id: '2', re: [{ result: 99 }], ty: [{ result: 'Integer' }], to: 'c' } });
   });
 
   it('Tuple destructuring — named — paren form', async () => {
-    await expectBehavior(script, { input: { id: '3', op: [[{ a: 7, b: 8 }], 'namedParen'], 'ty': [[{ a: 'Integer', b: 'Integer' }]], from: 'c' } }, { output: { id: '3', re: [{ result: 7 }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '3', op: [[{ a: 7, b: 8 }], 'namedParen'], 'ty': [[{ a: 'Integer', b: 'Integer' }]], from: 'c' } }, { output: { id: '3', re: [{ result: 7 }], ty: [{ result: 'Integer' }], to: 'c' } });
   });
 
   it('Tuple destructuring — positional — a, b = args', async () => {
-    await expectBehavior(script, { input: { id: '4', op: [[3, 4], 'posTwo'], 'ty': [['Integer', 'Integer']], from: 'c' } }, { output: { id: '4', re: [{ result: 3 }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '4', op: [[3, 4], 'posTwo'], 'ty': [['Integer', 'Integer']], from: 'c' } }, { output: { id: '4', re: [{ result: 3 }], ty: [{ result: 'Integer' }], to: 'c' } });
   });
 
   it('Tuple destructuring — positional — a = args[0]', async () => {
@@ -120,15 +120,15 @@ describe('structure — runtime', () => {
   });
 
   it('Tuple destructuring — positional — paren form', async () => {
-    await expectBehavior(script, { input: { id: '6', op: [[5, 6], 'posParen'], 'ty': [['Integer', 'Integer']], from: 'c' } }, { output: { id: '6', re: [{ result: 5 }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '6', op: [[5, 6], 'posParen'], 'ty': [['Integer', 'Integer']], from: 'c' } }, { output: { id: '6', re: [{ result: 5 }], ty: [{ result: 'Integer' }], to: 'c' } });
   });
 
   it('Tuple destructuring — positional — a, ... = args takes the first and leaves the rest', async () => {
-    await expectBehavior(script, { input: { id: '7', op: [[11, 22, { k: 3 }], 'posPrefix'], 'ty': [['Integer', 'Integer', { k: 'Integer' }]], from: 'c' } }, { output: { id: '7', re: [{ result: 11 }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '7', op: [[11, 22, { k: 3 }], 'posPrefix'], 'ty': [['Integer', 'Integer', { k: 'Integer' }]], from: 'c' } }, { output: { id: '7', re: [{ result: 11 }], ty: [{ result: 'Integer' }], to: 'c' } });
   });
 
   it('Tuple destructuring — positional — (a) = args takes the one positional value', async () => {
-    await expectBehavior(script, { input: { id: '7', op: [[11], 'posSole'], 'ty': [['Integer']], from: 'c' } }, { output: { id: '7', re: [{ result: 11 }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '7', op: [[11], 'posSole'], 'ty': [['Integer']], from: 'c' } }, { output: { id: '7', re: [{ result: 11 }], ty: [{ result: 'Integer' }], to: 'c' } });
   });
 
   it('Tuple destructuring — positional — (a) = args of more than one value fails', async () => {
@@ -136,23 +136,23 @@ describe('structure — runtime', () => {
   });
 
   it('Tuple destructuring — positional — (a) = args of one positional and a named value takes the positional', async () => {
-    await expectBehavior(script, { input: { id: '7', op: [[11, { k: 3 }], 'posSole'], 'ty': [['Integer', { k: 'Integer' }]], from: 'c' } }, { output: { id: '7', re: [{ result: 11 }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '7', op: [[11, { k: 3 }], 'posSole'], 'ty': [['Integer', { k: 'Integer' }]], from: 'c' } }, { output: { id: '7', re: [{ result: 11 }], ty: [{ result: 'Integer' }], to: 'c' } });
   });
 
   it('Tuple destructuring — mixed — a, b, :c = args', async () => {
-    await expectBehavior(script, { input: { id: '8', op: [[1, 2, { c: 3 }], 'mixedThree'], 'ty': [['Integer', 'Integer', { c: 'Integer' }]], from: 'c' } }, { output: { id: '8', re: [{ result: 1 }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '8', op: [[1, 2, { c: 3 }], 'mixedThree'], 'ty': [['Integer', 'Integer', { c: 'Integer' }]], from: 'c' } }, { output: { id: '8', re: [{ result: 1 }], ty: [{ result: 'Integer' }], to: 'c' } });
   });
 
   it('Tuple destructuring — mixed — paren form, uses named field', async () => {
-    await expectBehavior(script, { input: { id: '9', op: [[1, 2, { c: 99 }], 'mixedParen'], 'ty': [['Integer', 'Integer', { c: 'Integer' }]], from: 'c' } }, { output: { id: '9', re: [{ result: 99 }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '9', op: [[1, 2, { c: 99 }], 'mixedParen'], 'ty': [['Integer', 'Integer', { c: 'Integer' }]], from: 'c' } }, { output: { id: '9', re: [{ result: 99 }], ty: [{ result: 'Integer' }], to: 'c' } });
   });
 
   it('Tuple destructuring — key-mapped — a: x = args', async () => {
-    await expectBehavior(script, { input: { id: '10', op: [[{ a: 55 }], 'keyMap'], 'ty': [[{ a: 'Integer' }]], from: 'c' } }, { output: { id: '10', re: [{ result: 55 }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '10', op: [[{ a: 55 }], 'keyMap'], 'ty': [[{ a: 'Integer' }]], from: 'c' } }, { output: { id: '10', re: [{ result: 55 }], ty: [{ result: 'Integer' }], to: 'c' } });
   });
 
   it('Tuple destructuring — key-mapped — paren form', async () => {
-    await expectBehavior(script, { input: { id: '11', op: [[{ a: 77 }], 'keyMapParen'], 'ty': [[{ a: 'Integer' }]], from: 'c' } }, { output: { id: '11', re: [{ result: 77 }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '11', op: [[{ a: 77 }], 'keyMapParen'], 'ty': [[{ a: 'Integer' }]], from: 'c' } }, { output: { id: '11', re: [{ result: 77 }], ty: [{ result: 'Integer' }], to: 'c' } });
   });
 
   // ═══════════════════════════════════════════════════════════════════════════════

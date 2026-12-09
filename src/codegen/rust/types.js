@@ -1076,8 +1076,12 @@ export const isFieldRead = (expr) => {
 // A call through a function value: its reply's Value (src/codegen/rust/expressions.js, callFnCode).
 const isFnValueCall = (expr) => /^\{ (?:.* )?let _cfr = .*\.one_or_null(\(\)|_as\("(?:[^"\\]|\\.)*"\)) \}$/.test(expr);
 
+// A \`reduce\`: its fold's Value (src/codegen/rust/expressions.js, ReduceExpr), by a function
+// named (\`_acc\`) or written there (\`.fold(\`).
+const isReduceFold = (expr) => /^\{ let (mut _acc: Value|_cv) = /.test(expr) || (expr.includes('.fold(') && expr.endsWith('.unwrap_or(Value::Null)'));
+
 function toJsonValue(expr, brevityType) {
-  if (isFieldRead(expr) || isFnValueCall(expr)) return expr;
+  if (isFieldRead(expr) || isFnValueCall(expr) || isReduceFold(expr)) return expr;
   // A Tuple is held as a BvObject or a Value; either is a Value here.
   if (brevityType === 'Tuple') return `bv_val(&(${expr}))`;
   // Element-returning list helpers always produce a Value (Value::Null on

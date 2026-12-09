@@ -156,13 +156,8 @@ const untypedScript = `
       return 9223372036854775807
     }
 
-    sum = { return same(9223372036854775807) + same(1) }
     product = { return big(2) * big(1) }
 
-    @passedBack = {
-      x Integer = sum()
-      return x
-    }
     @recursive = {
       x Integer = product()
       return x
@@ -174,11 +169,15 @@ const untypedScript = `
 describe('arithmetic on call results nothing types', () => {
   const script = untypedScript;
 
-  it('a function that passes its untyped param back', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: 'passedBack', from: 'c' } },
-      { output: expect.objectContaining({ id: '1', re: [9223372036854775808n], to: 'c' }) },
-    );
+  it('a function replying arithmetic on its `Anything` param is refused', () => {
+    expect(() => compileSource(`
+      same = (x Anything) -> x
+      sum = { return same(9223372036854775807) + same(1) }
+      @passedBack = {
+        x Integer = sum()
+        return x
+      }
+    `)).toThrow("Reply/return expression requires a type annotation — use 'expr as Type'");
   });
 
   it('a recursive function', async () => {

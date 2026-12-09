@@ -1,0 +1,109 @@
+import { expectBehavior, compileSource } from '../helpers.js';
+
+// A reply of one call is that call's reply: the whole Tuple, whatever its arity, its named part
+// and tags with it (notes/every-name-is-typed-2026-12-08.md). The same for an own function, a
+// public one, a lambda local and a call on an instance, by `return` or as the function's value.
+describe('a reply that forwards one call', () => {
+  const script = `
+    pair = () -> { return 1, 2 }
+    named = () -> { return a: 1, b: 2 }
+    mixed = () -> { return 1, x: "y" }
+    vary = (x Integer) -> {
+      if x > 0 { return x }
+      return x, x
+    }
+    Box = *{ @pair = { return 1, 2 } }
+    b = Box()
+    @twice = { return 1, 2 }
+    @returned = { return pair() }
+    @valued = { pair() }
+    @onInstance = { return b.pair() }
+    @public = { return @twice() }
+    @chained = { return @returned() }
+    @local = {
+      p = () -> { return 1, 2 }
+      return p()
+    }
+    @named = { return named() }
+    @mixed = { return mixed() }
+    @one = { return vary(1) }
+    @two = { return vary(-1) }
+    @summed = {
+      x Integer, y Integer = @valued()
+      return x + y
+    }
+    @guarded = (n Integer) -> {
+      if n == 0 { return pair() }
+      return 0, 0
+    }
+    @branched = (n Integer) -> { if (n == 0) pair() else mixed() }
+    Fwd = *{
+      three = () -> { return 3, 4 }
+      @fwd = { return three() }
+    }
+    k = Fwd()
+    @inClass = { return k.fwd() }
+  `;
+
+  it('two values, by return, as the value, on an instance, public, chained, a lambda local', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'returned', from: 'c' } },
+      { output: { id: '1', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
+      { input: { id: '2', op: 'valued', from: 'c' } },
+      { output: { id: '2', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
+      { input: { id: '3', op: 'onInstance', from: 'c' } },
+      { output: { id: '3', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
+      { input: { id: '4', op: 'public', from: 'c' } },
+      { output: { id: '4', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
+      { input: { id: '5', op: 'chained', from: 'c' } },
+      { output: { id: '5', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
+      { input: { id: '6', op: 'local', from: 'c' } },
+      { output: { id: '6', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
+    );
+  });
+
+  it('named slots, a mixed reply, each path of a varying arity, and a caller destructuring it', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'named', from: 'c' } },
+      { output: { id: '1', re: [{ a: 1, b: 2 }], ty: [{ a: 'Integer', b: 'Integer' }], to: 'c' } },
+      { input: { id: '2', op: 'mixed', from: 'c' } },
+      { output: { id: '2', re: [1, { x: 'y' }], ty: ['Integer', { x: 'Text' }], to: 'c' } },
+      { input: { id: '3', op: 'one', from: 'c' } },
+      { output: { id: '3', re: [1], ty: ['Integer'], to: 'c' } },
+      { input: { id: '4', op: 'two', from: 'c' } },
+      { output: { id: '4', re: [-1, -1], ty: ['Integer', 'Integer'], to: 'c' } },
+      { input: { id: '5', op: 'summed', from: 'c' } },
+      { output: { id: '5', re: [3], ty: ['Integer'], to: 'c' } },
+    );
+  });
+
+  it('from a guard, each branch of a tail if, and a class\'s function', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[0], 'guarded'], ty: [['Integer']], from: 'c' } },
+      { output: { id: '1', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
+      { input: { id: '2', op: [[0], 'branched'], ty: [['Integer']], from: 'c' } },
+      { output: { id: '2', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
+      { input: { id: '3', op: [[1], 'branched'], ty: [['Integer']], from: 'c' } },
+      { output: { id: '3', re: [1, { x: 'y' }], ty: ['Integer', { x: 'Text' }], to: 'c' } },
+      { input: { id: '4', op: 'inClass', from: 'c' } },
+      { output: { id: '4', re: [3, 4], ty: ['Integer', 'Integer'], to: 'c' } },
+    );
+  });
+});
+
+// One value is taken only where one is asked for: a field among others, or a named one.
+describe('a call of several values in a reply of more than it', () => {
+  it('a field among others takes one value', () => {
+    expect(() => compileSource(`
+      pair = () -> { return 1, 2 }
+      @f = { return pair(), 3 }
+    `)).toThrow("'pair()' replies Integer, Integer, and this takes one value");
+  });
+
+  it('a named field takes one value', () => {
+    expect(() => compileSource(`
+      pair = () -> { return 1, 2 }
+      @f = { return r: pair() }
+    `)).toThrow("'pair()' replies Integer, Integer, and this takes one value");
+  });
+});

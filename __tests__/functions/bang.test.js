@@ -1154,7 +1154,10 @@ describe('a `!` function by name', () => {
       expect(() => compileSource(`
         x *Integer = 0
         bump! = { x <- 1 }
-        run = (f () -> ()) -> { return f() }
+        run = (f () -> ()) -> {
+          f()
+          return 1
+        }
         @go = { return run(&bump!) }
       `)).toThrow(rejected);
     });
@@ -1175,7 +1178,10 @@ describe('a `!` function by name', () => {
     it('accepts a read-only function', () => {
       expect(() => compileSource(`
         get = { return 1 }
-        run = (f () -> ()) -> { return f() }
+        run = (f () -> ()) -> {
+          f()
+          return 1
+        }
         @go = { return run(&get) }
       `)).not.toThrow();
     });
@@ -1184,7 +1190,10 @@ describe('a `!` function by name', () => {
       expect(() => compileSource(`
         untracked n *Integer = 0
         untracked note! = { n <- 1 }
-        run = (f () -> ()) -> { return f() }
+        run = (f () -> ()) -> {
+          f()
+          return 1
+        }
         @go = { return run(&note!) }
       `)).not.toThrow();
     });

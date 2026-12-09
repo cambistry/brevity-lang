@@ -489,7 +489,7 @@ function branchBindValue(ctx, s) {
     const reply = `BvObject.pack(await ${code})`;
     return s.type === 'TypedAssign' && s.typeNameEnc === 'Tuple' ? reply : `BvObject.one(${reply}, ${JSON.stringify(s.name)})`;
   }
-  return CALL_LIKE.has(s.value.type) ? `BvObject.one(${code}, ${JSON.stringify(s.name)})` : code;
+  return CALL_LIKE.has(s.value.type) && !(s.type === 'TypedAssign' && s.typeNameEnc === 'Tuple') ? `BvObject.one(${code}, ${JSON.stringify(s.name)})` : code;
 }
 
 // A block's binds are its own: reads inside it see them, and the enclosing

@@ -266,21 +266,21 @@ describe('named construction — runtime field placement', () => {
   it('all-named, declared order → fields carry their values', async () => {
     await expectBehavior(fixture,
       { input: { id: '1', op: 'allNamed', from: 'c' } },
-      { output: { id: '1', re: [{ result: 10 }], to: 'c' } },
+      { output: { id: '1', re: [{ result: 10 }], ty: [{ result: 'Integer' }], to: 'c' } },
     );
   });
 
   it('all-named, reversed order → values follow the name, not the slot', async () => {
     await expectBehavior(fixture,
       { input: { id: '1', op: 'allNamedReversed', from: 'c' } },
-      { output: { id: '1', re: [{ result: 10 }], to: 'c' } },
+      { output: { id: '1', re: [{ result: 10 }], ty: [{ result: 'Integer' }], to: 'c' } },
     );
   });
 
   it('mixed: positional x, named y → the named field reads back correctly', async () => {
     await expectBehavior(fixture,
       { input: { id: '1', op: 'mixedNamedField', from: 'c' } },
-      { output: { id: '1', re: [{ result: 4 }], to: 'c' } },
+      { output: { id: '1', re: [{ result: 4 }], ty: [{ result: 'Integer' }], to: 'c' } },
     );
   });
 
@@ -294,7 +294,7 @@ describe('named construction — runtime field placement', () => {
   it('three named fields out of order each land correctly', async () => {
     await expectBehavior(fixture,
       { input: { id: '1', op: 'threeNamed', from: 'c' } },
-      { output: { id: '1', re: [{ result: 3 }], to: 'c' } },
+      { output: { id: '1', re: [{ result: 3 }], ty: [{ result: 'Integer' }], to: 'c' } },
     );
   });
 
@@ -315,14 +315,14 @@ describe('named construction — runtime field placement', () => {
   it('a named arg may be a computed expression, not just a literal', async () => {
     await expectBehavior(fixture,
       { input: { id: '1', op: 'computedNamed', from: 'c' } },
-      { output: { id: '1', re: [{ result: 10 }], to: 'c' } },
+      { output: { id: '1', re: [{ result: 10 }], ty: [{ result: 'Integer' }], to: 'c' } },
     );
   });
 
   it('a non-Integer named field reads back its value', async () => {
     await expectBehavior(fixture,
       { input: { id: '1', op: 'textNamed', from: 'c' } },
-      { output: { id: '1', re: [{ result: 'ann' }], to: 'c' } },
+      { output: { id: '1', re: [{ result: 'ann' }], ty: [{ result: 'Text' }], to: 'c' } },
     );
   });
 });

@@ -920,7 +920,9 @@ export function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines)
     if (isIterExpr && rustType(s.typeNameEnc) !== 'Value') {
       val = convertFromValue(val, s.typeNameEnc);
     } else if (calleeFnTyped && rustType(s.typeNameEnc) !== 'Value') {
-      val = convertFromValue(val, s.typeNameEnc);
+      // A call through a function value of a known type is read into it where it's made.
+      val = s.value.fnValueTyped && rustType(s.value.valueTypeEnc) === rustType(s.typeNameEnc) ? val
+        : convertFromValue(s.value.fnValueTyped ? toJsonValue(val, s.value.valueTypeEnc) : val, s.typeNameEnc);
     } else if ((s.value.type === 'StateVar' || s.value.type === 'RefRead' || s.value.type === 'DotAccessExpr') && rustType(s.typeNameEnc) !== 'Value') {
       val = convertFromValue(val, s.typeNameEnc);
     } else if ((s.typeNameEnc === 'Text' || s.typeNameEnc === 'Blob') && s.value.type === 'StringLiteral') val += '.to_string()';
@@ -1728,7 +1730,10 @@ function genRustAssignFnCall(s, typeEnv, sCtx, I, lines, fnDefs, body, mutableVa
         } else {
           // Normal function call through Tuple
           const knownType = typeEnv.get(s.name);
-          if (knownType) {
+          if (knownType === 'Tuple') {
+            // A Tuple bind keeps the reply whole (a reply that forwards it).
+            lines.push(`${I}let ${mintRustSsa(s.name)} = ${genRustFnCallExpr(s.value, typeEnv)};`);
+          } else if (knownType) {
             const converted = convertFromValue(rustOneOf(s.value, typeEnv), knownType);
             lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(knownType)} = ${converted};`);
           } else {
@@ -2305,7 +2310,11 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
       } else {
         // Use known type from typeEnv for proper Rust type
         const knownType = typeEnv.get(s.name);
-        if (knownType) {
+        if (knownType && (s.value.type === 'IfExpr' || s.value.onceRead)) {
+          // An \`if\`, or a read made once, of a known type: generated as a bind with the type written
+          // is, each branch or the read converted to it.
+          genRustTypedAssign({ ...s, type: 'TypedAssign', typeNameEnc: knownType }, typeEnv, fnDefs, sCtx, I, lines, i, body, mutableVars, fns, functionAnalysis);
+        } else if (knownType) {
           let val = genRustExpr(s.value, typeEnv);
           if ((knownType === 'Text' || knownType === 'Blob') && s.value.type === 'StringLiteral') val += '.to_string()';
           if (knownType && knownType.includes?.('|') && s.value.type !== 'NullLiteral' && s.value.type !== 'IfExpr') val = `bv_val(${val})`;
@@ -3507,7 +3516,8 @@ function genRustReBody(fields, typeEnv, refNames) {
       const wrapped = typeWireWrap(`(${base})`, slotType);
       return wrapped || base;
     }
-    if (f._precomputed) return f._precomputed;
+    // A precomputed call is its Value; one through a function value, typed, is read into its type.
+    if (f._precomputed) return f.expr?.fnValueTyped ? toJsonValue(f._precomputed, f.expr.valueTypeEnc) : f._precomputed;
     // A function value: its address, its handler registered (src/validate.js tags it).
     if (f.expr?.type === 'Function') return rustLambdaWireRef(f.expr);
     if (f.expr) {

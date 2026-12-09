@@ -649,13 +649,14 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
         lines.push(`${I}${varName} = bv_object_one(${genExpr(ctx, s.value, typeEnv, stmtCtx)}, ${erlString(s.name)}),`);
       } else if (s.value?.type === 'FunctionCallExpr' && genHeldNewCall(ctx, s.value, typeEnv, stmtCtx)) {
         lines.push(`${I}${varName} = ${genHeldNewCall(ctx, s.value, typeEnv, stmtCtx)},`);
-      } else if (s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && ctx.lambdaVarNames.has(s.value.callee.name)) {
-        lines.push(`${I}${varName} = bv_object_one(${genErlLambdaVarCall(ctx, s.value, typeEnv, stmtCtx)}, ${erlString(s.name)}),`);
-      } else if (s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && (() => {
+      } else if (s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && (ctx.lambdaVarNames.has(s.value.callee.name) || (() => {
         const ct = ctx.currentTypeEnv?.get(s.value.callee.name);
         return ct === 'Function' || isFn(ct);
-      })()) {
-        lines.push(`${I}${varName} = bv_object_one(${genErlLambdaVarCall(ctx, s.value, typeEnv, stmtCtx)}, ${erlString(s.name)}),`);
+      })())) {
+        // A call through a function value: a Tuple bind keeps its reply whole (a reply that
+        // forwards it); any other binds its one value.
+        const reply = genErlLambdaVarCall(ctx, s.value, typeEnv, stmtCtx);
+        lines.push(`${I}${varName} = ${s.type === 'TypedAssign' && s.typeNameEnc === 'Tuple' ? reply : `bv_object_one(${reply}, ${erlString(s.name)})`},`);
       } else if (s.value?.type === 'FunctionCallExpr') {
         lines.push(`${I}${varName} = bv_object_one(${genFunctionCallExpr(ctx, s.value, typeEnv, stmtCtx)}, ${erlString(s.name)}),`);
       } else if (s.value?.type === 'Function') {
@@ -1623,6 +1624,8 @@ function mayHoldBuiltActor(ctx, p) {
 }
 
 function genTyBody(ctx, fields, typeEnv, sCtx, reply = null) {
+  // A name's type; a cell read by name (a private function's \`return n\`), its declared type.
+  const nameType = (name) => (typeEnv.has(name) ? typeEnv.get(name) : (ctx.stateVarDecls || []).find(d => d.name === name)?.typeNameEnc);
   // A self-return carries no tag: the parent that made this actor adds its class.
   if (fields[0]?.selfReturn) return null;
   const spread = fields.find(f => f.spread);
@@ -1660,8 +1663,9 @@ function genTyBody(ctx, fields, typeEnv, sCtx, reply = null) {
     if (f.expr?.type === 'SelfValue') { posTypes.push(erlString(selfSlotTag(ctx.childStatePrefix ? { name: ctx.childStatePrefix } : null))); continue; }
     // A function value's tag, worked out by the front end (src/validate.js lowerFnRefReplies).
     if (f.wireTag !== undefined) { posTypes.push(erlJson(f.wireTag)); continue; }
-    const t = f.typeEnc ?? (f.name ? typeEnv.get(f.name) : undefined) ?? inferType(f.expr || f.value, typeEnv);
-    if (t === undefined) return null;
+    const t = f.typeEnc ?? f.valueTypeEnc ?? (f.name ? nameType(f.name) : undefined) ?? inferType(f.expr || f.value, typeEnv);
+    // Every reply's value is typed by validation (notes/every-name-is-typed-2026-12-08.md).
+    if (t === undefined) throw new Error(`internal: a reply's value reached erlang codegen with no type`);
     const tag = slotTag(t, f.name || (f.expr?.type === 'Identifier' ? f.expr.name : null), reply && `lists:nth(${i + 1}, ${reply})`);
     if (tag === null) return null;
     posTypes.push(tag);
@@ -1674,14 +1678,15 @@ function genTyBody(ctx, fields, typeEnv, sCtx, reply = null) {
     if (f.wireTag !== undefined) { namedTypes.push(`${erlString(f.key ?? f.sigil)} => ${erlJson(f.wireTag)}`); continue; }
     if ('sigil' in f) {
       key = f.sigil;
-      t = f.typeEnc ?? typeEnv.get(f.sigil);
+      t = f.typeEnc ?? f.valueTypeEnc ?? nameType(f.sigil);
       varName = f.sigil;
     } else if (f.key !== undefined) {
       key = f.key;
       varName = f.value?.type === 'Identifier' ? f.value.name : (f.value?.type === 'RefRead' ? f.value.name : null);
-      t = f.typeEnc ?? (varName ? typeEnv.get(varName) : undefined) ?? inferType(f.value, typeEnv);
+      t = f.typeEnc ?? (varName ? nameType(varName) : undefined) ?? inferType(f.value, typeEnv);
     }
-    if (!key || t === undefined) return null;
+    if (!key) return null;
+    if (t === undefined) throw new Error(`internal: a reply's '${key}' reached erlang codegen with no type`);
     const tag = slotTag(t, varName, reply && (mixed ? `maps:get(${erlString(key)}, lists:last(${reply}))` : `maps:get(${erlString(key)}, ${reply})`));
     if (tag === null) return null;
     namedTypes.push(`${erlString(key)} => ${tag}`);

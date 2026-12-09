@@ -191,7 +191,7 @@ ${RUN.map(kw => `    @${kw} = (n Integer) -> n + ${at(kw)}`).join('\n')}
   it('@set and @update are functions beside an actor\'s set and update entries', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'entries', from: 'c' } },
-      { output: { id: '1', re: [{ set: 2, update: 3, a: 4, b: 50 }], to: 'c' } },
+      { output: { id: '1', re: [{ set: 2, update: 3, a: 4, b: 50 }], ty: [{ set: 'Integer', update: 'Integer', a: 'Integer', b: 'Integer' }], to: 'c' } },
     );
   });
 

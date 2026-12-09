@@ -250,6 +250,8 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
     out.push(`${branchIndent}re = Some(${reBody});`);
     if (tyBody) out.push(`${branchIndent}ty_re = Some(${tyBody});`);
     // A reply carries its tags: where its types aren't known, its values' as made.
+    // A spread (a reply forwarded whole) is tagged by its values as the body's tail is.
+    else if (returnFields.some(f => f.spread)) out.push(`${branchIndent}ty_re = bv_splat_values_ty(re.as_ref().unwrap());`);
     else if (returnFields.length && !returnFields[0].selfReturn) out.push(`${branchIndent}ty_re = bv_values_ty(re.as_ref().unwrap(), ${returnFields.some(f => !f.positional && !f.spread)});`);
     out.push(`${branchIndent}handled = true;`);
     out.push(`${branchIndent}${onceRestore}return (re, ty_re, handled);`);

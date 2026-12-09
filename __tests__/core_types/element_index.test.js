@@ -33,7 +33,7 @@ describe('a function given the element\'s index', () => {
     @reduced = () -> {
       xs List[Integer] = [5, 6, 7]
       v Integer = reduce 0, xs (acc, x, i) -> acc + x * i
-      w Integer = reduce xs (acc, x, i) -> acc + x * i
+      w Integer | null = reduce xs (acc, x, i) -> acc + x * i
       return v: v, w: w
     }
     plus = (x Integer, i Integer) -> x + i

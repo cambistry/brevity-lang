@@ -6,8 +6,8 @@ import { exitsOuterLabel } from '../label_exits.js';
 
 import { erlStateKey, erlString, erlJson } from './preambles.js';
 import { wireLabel } from '../wire_labels.js';
-import { inferType, instanceValueType } from '../../type_infer.js';
-import { isInstance, isList, listElement } from '../../type_enc.js';
+import { inferType } from '../../type_infer.js';
+import { isFn, isList, listElement } from '../../type_enc.js';
 import { isDynamicTy, tyMembers, wireTypes } from '../ty_tags.js';
 import { typeTag, typeText, envTypeOf } from '../enc_names.js';
 
@@ -83,8 +83,12 @@ function buildTypeEnv(params, body, typeDecls = null) {
   }
   for (const s of body) {
     if (s.type === 'TypedAssign') env.set(s.name, s.typeNameEnc);
-    // A local bound to an actor: one it makes (\`f = File(p)\`), or a call or an \`if\` gives.
-    if (s.type === 'Assign' && typeof s.name === 'string' && instanceValueType(s.value, isInstance, env)) env.set(s.name, instanceValueType(s.value, isInstance, env));
+    // A local bound with no type written: its value's (an actor, anything; data's binds are typed
+    // ones). A local function is called as one, untyped here.
+    if (s.type === 'Assign' && typeof s.name === 'string' && s.value?.type !== 'Function') {
+      const t = inferType(s.value, env);
+      if (t !== undefined && t !== 'Function' && !isFn(t)) env.set(s.name, t);
+    }
     if (s.type === 'DestructureAssign') {
       for (const item of s.pattern) {
         if (!item.discard && item.name && known(item.typeEnc)) env.set(item.name, item.typeEnc);

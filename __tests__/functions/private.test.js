@@ -190,7 +190,7 @@ describe('private functions — lineal forms', () => {
 
   it('#fn = body (same-line) still works', () => {
     expect(() => compileSource(`
-      #answer = () -> result: 42
+      #answer = () -> 42
       @test = () -> result: #answer()
     `)).not.toThrow();
   });

@@ -274,7 +274,7 @@ describe('lambda param inference — where it is passed', () => {
     expect(() => compileSource(`
       @go = {
         xs List[Integer] = [1, 2]
-        w Integer = reduce xs (acc, x) -> acc + x
+        w Integer | null = reduce xs (acc, x) -> acc + x
         return w
       }
     `)).not.toThrow();

@@ -109,3 +109,37 @@ Where an unknown type is met, the passes settle it each their own way:
   the first step: the refusal is then only "no type".
 - ~~**Recursion.**~~ Superseded (Decision): its own calls are checked against its written
   params.
+
+## A reply's value, and a call for one value (2026-12-08)
+
+- **A reply's value has a type,** as a bind's does: refused where nothing gives one ("A reply's
+  'r' has no type"), arithmetic by `checkReplyAnnotations`' "requires a type annotation".
+- **A reply of one call is that call's reply** (the user, 2026-12-08: "the full reply tuple
+  propagates to the outer reply"). The whole Tuple passes on, whatever its arity, its named part
+  and its tags with it, and is typed by it: `return pair()`, `{ pair() }`, `return @twice()`, a
+  lambda local's `return p()`, and `return b.pair()` on an instance alike. No one value is taken
+  from it, so no arity is checked there; a caller counts the reply as the called function's
+  (`x Integer, y Integer = @f()` where `@f = { return pair() }`). A reply of varying arity
+  forwards each path's. One value is taken only where one is asked for: a field among several
+  (`return pair(), 3`), a named field (`return r: pair()`), a typed bind, an operand.
+- **A call for one value replies one** (the user, 2026-12-08). A positional arity that doesn't
+  match what takes it is a compile error: a reply's field among others or named, or a typed bind,
+  of a call whose
+  function replies several values, a name, or may reply more than one (`a Integer = f(1)`, `f`
+  replying `x` or `x, x`): "'f()' replies Integer or Integer, Integer, and this takes one value",
+  by a function value's signature or what the function replies. A reply of varying arity is
+  taken by its first value and the rest discarded: `a Integer, ... = f(1)`. A bind of several
+  values as one is a tuple (`x = two() as (Integer, Integer)`).
+- An element of a rest param's values (`args[0]`, `args["k"]`) is `Anything`, replied with its own
+  type, as a bind of it is.
+- **Where a call's value comes from,** each typed: a call through a name of a function type, by
+  its signature's reply; a send to a dependency's class's instance (`w Counter`, or typed by its
+  address `./svc:Counter`), by its document; to an instance of a class here, by its method's one
+  reply; to an actor of no class known here, or a value of `Anything`, `Anything`; a header
+  member's read (`use CONFIG: cfg Text = …`), by its document. A function whose replies all call
+  back into the functions being typed (`p`, `q` calling each other) takes the others' type.
+- A dependency's type a name is found to hold, never written, is known to the code generators as
+  one written is.
+
+The targets drop their fallback: a reply's value of no type reaching js or erlang codegen is an
+internal error (it dropped the reply's `ty`).

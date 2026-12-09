@@ -5,6 +5,7 @@ import { wireDefault } from './type_defaults.js';
 // emits as a call to its `as` runtime. It also adds that check to typed binds of
 // remote replies, whose docs are only claims. See notes/session-2026-11-01-as-renders-or-fails.md.
 import { inferType } from './type_infer.js';
+import { ownCallShapes } from './return_shapes.js';
 import { members, isUnion, isList, listElement, isFn, isInstance, ownPath } from './type_enc.js';
 import { typeShown } from './type_shown.js';
 import { buildTypeTable } from './codegen/type_table.js';
@@ -204,11 +205,27 @@ export function lowerAs(ast) {
   // Not in a lambda: its body returns through the call that runs it.
   let lambdaDepth = 0;
 
+  // A reply of one call on a function of its own (an own function, a lambda local) forwards the
+  // call's whole reply, as one on an actor does (notes/every-name-is-typed-2026-12-08.md). One
+  // whose callee replies one positional value on every path replies it as it is; a constructor's
+  // value is the instance; a writer's or a silent call's is no reply.
+  const fnsNamed = (name) => (ast.actors || []).flatMap(a => (a.functions || []).filter(f => f.name === name));
+  const oneValued = (shapes) => !shapes.orSelf && !shapes.opaque && shapes.alternatives.length > 0
+    && shapes.alternatives.every(alt => alt.length === 1 && alt[0].name === null);
+  const ownForward = (e) => {
+    if (e?.type !== 'FunctionCallExpr' || e.callee?.type !== 'Identifier' || isCtorCall(e)
+      || /^[A-Z]/.test(e.callee.name) || /[!.]$/.test(e.callee.name) || e.silent || e.launched) return false;
+    const shapes = ownCallShapes(fnsNamed, currentFn, e);
+    return shapes !== null && !oneValued(shapes);
+  };
+  let currentFn = null;
+
   const bindActorCalls = (fields, env, pre) => {
     if (lambdaDepth > 0) return;
     for (const f of fields) {
       const source = f.expr ?? f.value;
-      if (f.typeEnc !== undefined || f.spread || f.selfReturn || !(onActor(source) || isMemberCall(source) || onUntyped(source, env))) continue;
+      const sole = fields.length === 1 && f.expr && f.positional !== false;
+      if (f.typeEnc !== undefined || f.spread || f.selfReturn || !(onActor(source) || isMemberCall(source) || onUntyped(source, env) || (sole && ownForward(source)))) continue;
       const whole = fields.length === 1 && f.expr && source.type !== 'DotAccessExpr' && !source.method?.endsWith('!');
       const name = raw('r');
       pre.push(whole ? typedAssign(name, OBJECT, source) : { type: 'Assign', name, value: source });
@@ -241,7 +258,7 @@ export function lowerAs(ast) {
       if (s.type === 'TypedAssign' || s.type === 'RefDecl') scope.set(s.name, s.typeNameEnc);
       else if (s.type === 'Assign' && typeof s.name === 'string') scope.set(s.name, inferType(s.value, scope));
     }
-    if (!(onActor(expr) || isMemberCall(expr) || onUntyped(expr, scope))) return;
+    if (!(onActor(expr) || isMemberCall(expr) || onUntyped(expr, scope) || ownForward(expr))) return;
     if (fn.body.some(s => s.type === 'SilentTerminator' || s.type === 'Reply')) return;
     fn.body[fn.body.length - 1] = { type: 'Reply', fields: [{ positional: true, expr }] };
   };
@@ -571,7 +588,11 @@ export function lowerAs(ast) {
       if (node.type === 'Function') lambdaDepth++;
       const lower = () => { returnTailCall(node, inner); lowerList(node.body, inner); };
       if (node.type === 'Function') lower();
-      else inFunction(node, lower);
+      else {
+        const saved = currentFn;
+        currentFn = node;
+        try { inFunction(node, lower); } finally { currentFn = saved; }
+      }
       if (node.type === 'Function') {
         lambdaDepth--;
         // A lambda's value given by a call of the actor's function: the reply read into its type.

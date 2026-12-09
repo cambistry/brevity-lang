@@ -346,17 +346,6 @@ describe('calling a function value', () => {
       return r: g(1)
     }
 
-    @twoValues = {
-      f = (x Integer) -> { return x, x }
-      g = &f
-      return r: g(1)
-    }
-
-    @namedValue = {
-      f = (x Integer) -> { return v: x }
-      g = &f
-      return r: g(1)
-    }
   `;
 
   it('called directly', async () => {
@@ -369,7 +358,7 @@ describe('calling a function value', () => {
   it('through a reference', async () => {
     await expectBehavior(script,
       { input: { id: '4', op: 'reference', from: 'c' } },
-      { output: { id: '4', re: [{ r: 2 }], to: 'c' } },
+      { output: { id: '4', re: [{ r: 2 }], ty: [{ r: 'Integer' }], to: 'c' } },
     );
   });
 
@@ -390,7 +379,7 @@ describe('calling a function value', () => {
   it("the file's function, through a reference", async () => {
     await expectBehavior(script,
       { input: { id: '8', op: 'fileFunctionReference', from: 'c' } },
-      { output: { id: '8', re: [{ r: 2 }], to: 'c' } },
+      { output: { id: '8', re: [{ r: 2 }], ty: [{ r: 'Integer' }], to: 'c' } },
     );
   });
 
@@ -418,7 +407,7 @@ describe('calling a function value', () => {
   it('with no args', async () => {
     await expectBehavior(script,
       { input: { id: '13', op: 'noArgs', from: 'c' } },
-      { output: { id: '13', re: [{ r: 7 }], to: 'c' } },
+      { output: { id: '13', re: [{ r: 7 }], ty: [{ r: 'Integer' }], to: 'c' } },
     );
   });
 
@@ -432,28 +421,28 @@ describe('calling a function value', () => {
   it('returning Text', async () => {
     await expectBehavior(script,
       { input: { id: '16', op: 'text', from: 'c' } },
-      { output: { id: '16', re: [{ r: 'n' }], to: 'c' } },
+      { output: { id: '16', re: [{ r: 'n' }], ty: [{ r: 'Text' }], to: 'c' } },
     );
   });
 
   it('as a positional return', async () => {
     await expectBehavior(script,
       { input: { id: '17', op: 'positional', from: 'c' } },
-      { output: { id: '17', re: [2], to: 'c' } },
+      { output: { id: '17', re: [2], ty: ['Integer'], to: 'c' } },
     );
   });
 
   it('as positional and named returns together', async () => {
     await expectBehavior(script,
       { input: { id: '18', op: 'positionalAndNamed', from: 'c' } },
-      { output: { id: '18', re: [2, { r: 3 }], to: 'c' } },
+      { output: { id: '18', re: [2, { r: 3 }], ty: ['Integer', { r: 'Integer' }], to: 'c' } },
     );
   });
 
   it('as two named returns', async () => {
     await expectBehavior(script,
       { input: { id: '19', op: 'twoNamed', from: 'c' } },
-      { output: { id: '19', re: [{ a: 2, b: 3 }], to: 'c' } },
+      { output: { id: '19', re: [{ a: 2, b: 3 }], ty: [{ a: 'Integer', b: 'Integer' }], to: 'c' } },
     );
   });
 
@@ -467,14 +456,14 @@ describe('calling a function value', () => {
   it('as its own argument', async () => {
     await expectBehavior(script,
       { input: { id: '21', op: 'nested', from: 'c' } },
-      { output: { id: '21', re: [{ r: 3 }], to: 'c' } },
+      { output: { id: '21', re: [{ r: 3 }], ty: [{ r: 'Integer' }], to: 'c' } },
     );
   });
 
   it('in a list', async () => {
     await expectBehavior(script,
       { input: { id: '22', op: 'inList', from: 'c' } },
-      { output: { id: '22', re: [{ r: [2, 3] }], ty: [{ r: ['Integer', 'Integer'] }], to: 'c' } },
+      { output: { id: '22', re: [{ r: [2, 3] }], ty: [{ r: ['%t', 'List', ['Integer']] }], to: 'c' } },
     );
   });
 
@@ -509,23 +498,32 @@ describe('calling a function value', () => {
   it('runs once for a named return', async () => {
     await expectBehavior(script,
       { input: { id: '27', op: 'oneCall!', from: 'c' } },
-      { output: { id: '27', re: [{ r: 1 }], to: 'c' } },
+      { output: { id: '27', re: [{ r: 1 }], ty: [{ r: 'Integer' }], to: 'c' } },
       { input: { id: '28', test: { get: '~calls' }, from: 't' } },
       { output: { id: '28', 'ty': ['Integer'], re: [1], to: 't' } },
     );
   });
 
-  it('fails when the function returns two values', async () => {
-    await expectBehavior(script,
-      { input: { id: '29', op: 'twoValues', from: 'c' } },
-      { output: { id: '29', ex: { twoValues: "'r': the destructure got 2 values for 1" }, to: 'c' } },
-    );
+});
+
+describe('calling a function value — one slot, one value', () => {
+  it('a function replying two values, called for one, is refused', () => {
+    expect(() => compileSource(`
+      @twoValues = {
+        f = (x Integer) -> { return x, x }
+        g = &f
+        return r: g(1)
+      }
+    `)).toThrow("'g()' replies Integer, Integer, and this takes one value");
   });
 
-  it('fails when the function returns only a name', async () => {
-    await expectBehavior(script,
-      { input: { id: '30', op: 'namedValue', from: 'c' } },
-      { output: { id: '30', ex: { namedValue: "'r': the destructure got 0 values for 1" }, to: 'c' } },
-    );
+  it('a function replying a name, called for one value, is refused', () => {
+    expect(() => compileSource(`
+      @namedValue = {
+        f = (x Integer) -> { return v: x }
+        g = &f
+        return r: g(1)
+      }
+    `)).toThrow("'g()' replies v: Integer, and this takes one value");
   });
 });

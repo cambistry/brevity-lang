@@ -336,14 +336,6 @@ const edgeCaseScript = `
     return 42
   end getOne
 
-  @testTooMany = () -->
-    a Integer = getTwo()
-    return result: a
-  end @testTooMany
-
-  getTwo = () -->
-    return (1, 2)
-  end getTwo
 
   @fooStruct = () -->
     s (result: Integer) = square(10)
@@ -393,11 +385,17 @@ describe('lineal function — edge cases', () => {
     );
   });
 
-  it('plain assign from function returning 2 positionals throws at runtime', async () => {
-    await expectBehavior(edgeCaseScript,
-      { input: { id: '1', op: 'testTooMany', from: 'caller' } },
-      { output: { id: '1', ex: { testTooMany: "'a': the destructure got 2 values for 1" }, to: 'caller' } },
-    );
+  it('plain assign from function returning 2 positionals is refused', () => {
+    expect(() => compileSource(`
+      @testTooMany = () -->
+        a Integer = getTwo()
+        return result: a
+      end @testTooMany
+
+      getTwo = () -->
+        return (1, 2)
+      end getTwo
+    `)).toThrow("'getTwo()' replies Integer, Integer, and this takes one value");
   });
 });
 

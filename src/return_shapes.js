@@ -135,13 +135,26 @@ export function withTailReply(fn) {
   return { ...fn, body: [...body.slice(0, -1), { type: 'Reply', fields: [{ expr: last.expr, type: null, positional: true, ...typed }], tailValue: true }] };
 }
 
-export function returnShapes(fn, outer = null) {
+// A reply of one call forwards the call's whole reply (notes/every-name-is-typed-2026-12-08.md):
+// \`forward(call)\`, given, is the call's shapes, and they are this path's.
+export const forwardedCall = (fields) => (fields.length === 1 && fields[0].positional !== false && fields[0].typeEnc === undefined
+  && ['FunctionCallExpr', 'DotCallExpr'].includes(fields[0].expr?.type) ? fields[0].expr : null);
+
+export function returnShapes(fn, outer = null, forward = null) {
   const alternatives = [];
   let orSelf = false;
   let opaque = false;
   for (const { node, env } of returnPaths(fn, outer)) {
     const fields = node.fields ?? [];
     if (fields[0]?.selfReturn) { orSelf = true; continue; }
+    const call = forward && forwardedCall(fields);
+    const theirs = call ? forward(call) : null;
+    if (theirs) {
+      for (const alt of theirs.alternatives) addAlternative(alternatives, alt);
+      orSelf ||= theirs.orSelf;
+      opaque ||= theirs.opaque;
+      continue;
+    }
     // A spread of a value of a known shape gives that shape's slots; of any other, none known.
     const spreadSlots = (f) => {
       const t = f.expr ? inferType(f.expr, env) : env.get(f.name);
@@ -158,6 +171,18 @@ export function returnShapes(fn, outer = null) {
     }));
   }
   return { alternatives, orSelf, opaque };
+}
+
+// What a call on a function of its own replies (a lambda local of \`within\`, else a function
+// \`named(name)\` gives), its own forwards followed: null when there's no such function, or the
+// call comes back into one being resolved. \`outer(fn)\`: the scope a function's body sees.
+export function ownCallShapes(named, within, call, outer = () => null, seen = new Set()) {
+  const name = call.callee.name;
+  const local = within && Array.isArray(within.body) ? lambdaLocals(within.body).get(name) : undefined;
+  const fns = local ? [local] : named(name);
+  if (!fns.length || fns.some(f => seen.has(f))) return null;
+  return mergeShapes(fns.map(f => returnShapes(withTailReply(bodied(f)), outer(f), (c) => (
+    c.type === 'FunctionCallExpr' && c.callee?.type === 'Identifier' ? ownCallShapes(named, f, c, outer, new Set([...seen, f])) : null))));
 }
 
 // What several clauses can return between them, as one shape.

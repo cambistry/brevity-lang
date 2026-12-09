@@ -58,7 +58,7 @@ export const instanceValueType = (v, isInstance, env = null) => {
 };
 
 // A read of a list's element may find none: `T?` for a `List[T]`, and for a `List[T?]`.
-const nullableElement = (list) => {
+export const nullableElement = (list) => {
   const e = listElement(list);
   if (e === 'Anything' || members(e).includes(null)) return e;
   return intern(unionOf([...members(e), null]));
@@ -120,6 +120,14 @@ export function binaryResultType(op, lt, rt) {
   return undefined;
 }
 
+// A \`reduce\`'s type from its function's reply \`r\` and its seed's type (the element's, unseeded):
+// the two as one; unseeded, null too, an empty List's.
+export const reduceType = (r, seed, seeded) => {
+  if (!known(r)) return undefined;
+  const both = known(seed) && JSON.stringify(seed) !== JSON.stringify(r) ? intern(unionOf([...new Set([...members(r), ...members(seed)])])) : r;
+  return seeded ? both : intern(unionOf([...new Set([...members(both), null])]));
+};
+
 // The type of a braced branch's value: its last line's, a bind's being what it bound
 // (notes/what-a-bind-evaluates-to-2026-12-06.md), with the names the branch binds in scope.
 function bodyValueType(body, env) {
@@ -174,6 +182,8 @@ export function inferType(expr, env) {
   }
 
   if ((expr.type === 'Identifier' || expr.type === 'RefRead') && env?.has(expr.name)) return env.get(expr.name);
+  // A read of an enclosing actor's cell or param (src/outer_reads.js): its type.
+  if ((expr.type === 'Identifier' || expr.type === 'RefRead') && expr.outer && known(expr.outerTypeEnc)) return expr.outerTypeEnc;
 
   // `over` gives a List of what its function gives, the param an element.
   if (expr.type === 'OverExpr' && expr.fn?.type === 'Function') {
@@ -188,6 +198,22 @@ export function inferType(expr, env) {
     const tail = expr.fn.expr ?? bodyValue(expr.fn.body)?.expr;
     const r = tail ? inferType(tail, local) : undefined;
     if (known(r)) return listOf(r);
+  }
+
+  // `reduce` gives what its function gives, merged with its seed's type; with no seed, the first
+  // element is, and an empty List gives null.
+  if (expr.type === 'ReduceExpr' && expr.fn?.type === 'Function') {
+    const t = inferType(expr.collection, env);
+    const elem = isList(t) ? listElement(t) : undefined;
+    const seed = expr.initial ? inferType(expr.initial, env) : elem;
+    const [acc, item, ix] = expr.fn.params || [];
+    const local = new Map(env || []);
+    if (acc) { const pt = acc.typeEnc ?? acc.type ?? seed; if (known(pt)) local.set(acc.name, pt); }
+    if (item) { const pt = item.typeEnc ?? item.type ?? elem; if (known(pt)) local.set(item.name, pt); }
+    if (ix) local.set(ix.name, 'Integer');
+    const tail = expr.fn.expr ?? bodyValue(expr.fn.body)?.expr;
+    const r = tail ? inferType(tail, local) : undefined;
+    return reduceType(r, seed, !!expr.initial);
   }
 
   // `and`, `or`, `not` (the `if`s they lower to) give a Boolean.

@@ -195,6 +195,48 @@ describe('reduce', () => {
   });
 });
 
+// A \`reduce\` replied is typed as its function's reply, with its seed's type; unseeded, the
+// element's or null (an empty List's), tagged by the value it gives.
+describe('reduce — replied as a value', () => {
+  const script = `
+    add = (a Integer, x Integer) -> a + x
+    @seeded = {
+      xs List[Integer] = [1, 2, 3]
+      return reduce 0, xs, (a Integer, x Integer) -> a + x
+    }
+    @unseeded = {
+      xs List[Integer] = [1, 2, 3]
+      return reduce xs, (a Integer, x Integer) -> a + x
+    }
+    @empty = {
+      xs List[Integer] = []
+      return reduce xs, &add
+    }
+    @named = {
+      xs List[Integer] = [1, 2, 3]
+      return r: reduce 0, xs, &add
+    }
+  `;
+
+  it('seeded, and not', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'seeded', from: 'c' } },
+      { output: { id: '1', re: [6], ty: ['Integer'], to: 'c' } },
+      { input: { id: '2', op: 'unseeded', from: 'c' } },
+      { output: { id: '2', re: [6], ty: ['Integer'], to: 'c' } },
+    );
+  });
+
+  it('unseeded of an empty List, and by a named function in a named field', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'empty', from: 'c' } },
+      { output: { id: '1', re: [null], ty: ['null'], to: 'c' } },
+      { input: { id: '2', op: 'named', from: 'c' } },
+      { output: { id: '2', re: [{ r: 6 }], ty: [{ r: 'Integer' }], to: 'c' } },
+    );
+  });
+});
+
 describe('reduce — compile errors', () => {
   it('bare function name without & throws', () => {
     expect(() => compileSource(`

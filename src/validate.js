@@ -9,10 +9,10 @@ import { checkEffects } from './effects.js';
 import { readDocument } from './service_doc.js';
 import { readParamsDocument } from './parser_types.js';
 import { fnAddressOf, fnSignatureForm } from './codegen/fn_signature.js';
-import { unionOf } from './type_enc.js';
+import { unionOf, replyShapes } from './type_enc.js';
 import { isFn, fnReply, fnSignature, fnSignatures, fnOf, optionalType, isNamedEntries, isShape, isList, listElement, listOf, show, members as encMembers, isUnion, isInstance, ownPath, ownNames, addressesIn, intern } from './type_enc.js';
 import { _opre_split as splitAddress, _opre_quote as quoteToken } from './codegen/opre_tokens.js';
-import { inferType, bindLocalType, typesCompatible as typesCompatibleEnc, binaryResultType as binaryResultTypeEnc, withoutNull, ANY_LIST } from './type_infer.js';
+import { inferType, bindLocalType, typesCompatible as typesCompatibleEnc, binaryResultType as binaryResultTypeEnc, withoutNull, nullableElement, reduceType, ANY_LIST } from './type_infer.js';
 import { lowerAs } from './as_check.js';
 import { lowerTypeValueReads } from './type_value_reads.js';
 import { buildTypeTable } from './codegen/type_table.js';
@@ -1908,11 +1908,22 @@ function validateProgram(ast, options = {}) {
   checkInitOrder(ast);
   // Every bind is typed now that can be: what's left is refused, or kept untyped on purpose.
   refuseUntypedBinds(ast, remotesParsed);
+  registerServiceTypes(ast, remotesParsed);
+  // Again, for the field reads on the values typed since.
+  markFieldTypes(ast);
   checkDeclaredReturns(ast);
   checkFunctionTypeClauses(ast, actorByName);
   // A typed read of a type's value: the value, a presentation, or its first field.
   lowerTypeValueReads(ast, typesByAddress(ast), (actor, fn, body) => {
     const env = buildTypeEnv(fn ? fn.params || [] : [], fn ? fn.body : body);
+    // A bind with no type written, of a value whose type is marked (\`r = w.get()\`).
+    const binds = (n) => {
+      if (!n || typeof n !== 'object' || n.type === 'Function') return;
+      if (Array.isArray(n)) { n.forEach(binds); return; }
+      if (n.type === 'Assign' && typeof n.name === 'string' && !env.has(n.name) && n.value?.valueTypeEnc !== undefined) env.set(n.name, n.value.valueTypeEnc);
+      for (const v of Object.values(n)) if (v && typeof v === 'object') binds(v);
+    };
+    binds(fn ? fn.body : body);
     for (const d of actor.stateVarDecls || []) if (d.typeNameEnc !== undefined && !env.has(d.name)) env.set(d.name, d.typeNameEnc);
     for (const p of actor.initParams || []) if (p.typeEnc !== undefined && !env.has(p.name)) env.set(p.name, p.typeEnc);
     return env;
@@ -1932,7 +1943,7 @@ function validateProgram(ast, options = {}) {
 // as one with that type written. A name's first bind only: a rebind keeps the name's type.
 // Values of other kinds (a literal, a name, an actor, a function) are typed where they're used.
 // Whether any bind was typed.
-const INFERRED_BINDS = new Set(['FunctionCallExpr', 'DotCallExpr', 'DotAccessExpr', 'ListMethodExpr', 'TextMethodExpr',
+const INFERRED_BINDS = new Set(['FunctionCallExpr', 'IfExpr', 'DotCallExpr', 'DotAccessExpr', 'ListMethodExpr', 'TextMethodExpr',
   'BlobMethodExpr', 'GraphemeTextMethodExpr', 'MathMethodExpr', 'SizeExpr', 'OverExpr', 'ReduceExpr', 'SortByExpr', 'BinaryExpr']);
 // A file binding given no type (\`el = <div>…</div>\`) whose value is an actor takes the actor's
 // type: Text and an address are both strings at run time, so its sends are tagged by it
@@ -2136,9 +2147,11 @@ function refuseUntypedBinds(ast, remotesParsed) {
   typeUntypedBinds(ast, (s, t, scope, actor) => {
     if (s.value?.type === 'Function') scope.set(LAMBDA + s.name, s.value);
     if (!s.value) return undefined;
-    const v = t ?? valueTypeOf(s.value, scope, { actor, classes, remotesParsed });
+    const v = t ?? valueTypeOf(s.value, scope, { ast, actor, classes, remotesParsed });
     if (v === undefined || v === RECURSES) return v;
-    if (t === undefined) markValueType(s.value, v);
+    // Marked on the value, a bind kept untyped (a name's read, \`b = once(rate)\`) too: a target's
+    // narrower scope (erlang's, without the cells) reads the type there.
+    markValueType(s.value, v);
     // Of anything, it's a typed bind, as one written \`r Anything = …\` is: its value goes out
     // tagged with its own type.
     if (v === 'Anything') { s.type = 'TypedAssign'; s.typeNameEnc = 'Anything'; }
@@ -2148,7 +2161,7 @@ function refuseUntypedBinds(ast, remotesParsed) {
     if (!items.length) return;
     const src = s.source;
     // Taken from a value of anything (a rest param's), each is anything (typeUntypedBinds).
-    if ((src?.type === 'Identifier' || src?.type === 'RefRead') && scope.get(src.name) === 'Anything') return;
+    if ((src?.type === 'Identifier' || src?.type === 'RefRead') && scope.get(src.name) === 'Anything') { for (const it of items) it.typeEnc = 'Anything'; return; }
     const slots = destructureSlots(src, scope, { ast, actor, classes, remotesParsed });
     const positional = slots?.filter(sl => sl.name === null) ?? [];
     for (const it of items) {
@@ -2167,6 +2180,8 @@ function refuseUntypedBinds(ast, remotesParsed) {
     if (t !== undefined) return undefined;
     throw new Error(`'${s.name}' needs a type: nothing gives its value one. Write it: '${s.name} T = …'`);
   });
+  // Every name typed: a reply's value of no type is refused (notes/every-name-is-typed-2026-12-08.md).
+  markCallValues(ast, { classes, remotesParsed, check: true });
 }
 
 // The slots a destructure's value gives, \`{ name, typeEnc }\` (a positional one's name null), or
@@ -2224,44 +2239,116 @@ const markValueType = (n, t) => Object.defineProperty(n, 'valueTypeEnc', { value
 // A call's value (\`valueTypeEnc\`), where \`inferType\` gives none and it isn't data: a
 // construction's, a call of a function replying an actor, a function, anything. Each call in a function's body, with the names in scope where
 // it's met: the actor's cells, the function's params, its binds above it, its lambdas.
-function markCallValues(ast, { classes, remotesParsed }) {
+// \`check\`, once every bind is typed: a reply's value of no type is refused there.
+function markCallValues(ast, { classes, remotesParsed, check = false }) {
+  const byName = new Map((ast.actors || []).filter(a => a.name).map(a => [a.name, a]));
   for (const actor of ast.actors || []) {
+    // Its cells and constructor params, a subclass's its parents' too.
     const cells = new Map();
-    for (const d of actor.stateVarDecls || []) if (typeof d?.name === 'string' && d.typeNameEnc !== undefined) cells.set(d.name, d.typeNameEnc);
-    for (const p of actor.initParams || []) if (p?.name && p.typeEnc !== undefined) cells.set(p.name, p.typeEnc);
-    const ctx = { actor, classes, remotesParsed };
-    // A data type a call replies is the call-typing passes' (src/call_types.js), read where each
-    // target reads it: this marks what they don't give, an actor, a function, anything.
+    const { inheritedParams, inheritedState } = resolveSuperclassChain(byName, actor);
+    for (const p of [...inheritedParams, ...(actor.initParams || [])]) if (p?.name && p.typeEnc !== undefined) cells.set(p.name, p.typeEnc);
+    for (const d of [...inheritedState, ...(actor.stateVarDecls || [])]) if (typeof d?.name === 'string' && d.typeNameEnc !== undefined) cells.set(d.name, d.typeNameEnc);
+    const ctx = { ast, actor, classes, remotesParsed };
+    // A param's type: written, or a rest param's values, anything, as \`typeUntypedBinds\` has them.
+    const paramType = (p) => p.typeEnc ?? (p.rest ? 'Anything' : undefined);
+    // What the call-typing passes (src/call_types.js) don't give: an actor, a function, anything, and
+    // a reply only this finds (a call through a function value, a send to a dependency's class).
     const mark = (n, scope) => {
-      if (n?.type !== 'FunctionCallExpr' || inferType(n, scope) !== undefined) return;
+      if ((n?.type !== 'FunctionCallExpr' && n?.type !== 'DotCallExpr') || inferType(n, scope) !== undefined) return;
       const t = valueTypeOf(n, scope, ctx);
-      if (t !== undefined && t !== RECURSES && !isDataType(t)) markValueType(n, t);
+      // A send's data reply is the call-typing passes', where it's used (rust reads it there).
+      if (t !== undefined && t !== RECURSES && (n.type !== 'DotCallExpr' || !isDataType(t))) markValueType(n, t);
     };
-    const walk = (n, scope) => {
+    // \`around\`: in a lambda, the names of the scope around it.
+    const walk = (n, scope, around = null) => {
       if (!n || typeof n !== 'object') return;
       if (Array.isArray(n)) {
         const inner = new Map(scope);
         for (const st of n) {
-          walk(st, inner);
+          walk(st, inner, around);
           if ((st?.type === 'Assign' || st?.type === 'TypedAssign') && typeof st.name === 'string' && st.value?.type === 'Function') inner.set(LAMBDA + st.name, st.value);
           if ((st?.type === 'TypedAssign' || st?.type === 'RefDecl') && typeof st.name === 'string' && st.typeNameEnc !== undefined) inner.set(st.name, st.typeNameEnc);
-          else if (st?.type === 'Assign' && typeof st.name === 'string') { const t = inferType(st.value, inner); if (t !== undefined) inner.set(st.name, t); }
+          else if (st?.type === 'Assign' && typeof st.name === 'string') {
+            const t = inferType(st.value, inner) ?? valueTypeOf(st.value, inner, ctx);
+            if (t !== undefined && t !== RECURSES) inner.set(st.name, t);
+          }
+          if (st?.type === 'DestructureAssign' || st?.type === 'ListDestructure') {
+            for (const it of st.pattern || []) {
+              if (typeof it?.name !== 'string') continue;
+              // A list's rest is a list of what the source is; a tuple's, a tuple.
+              const t = it.typeEnc ?? (!it.rest ? undefined : st.type === 'ListDestructure' ? inferType(st.source, inner) : 'Tuple');
+              if (t !== undefined) inner.set(it.name, t);
+            }
+          }
         }
         return;
       }
       if (n.type === 'Function') {
         const inner = new Map(scope);
-        for (const p of n.params || []) if (p?.name && p.typeEnc !== undefined) inner.set(p.name, p.typeEnc);
-        walk(n.body ?? n.expr, inner);
+        const outside = new Set([...(around ?? []), ...scope.keys()]);
+        for (const p of n.params || []) if (p?.name) { outside.delete(p.name); if (paramType(p) !== undefined) inner.set(p.name, paramType(p)); }
+        walk(n.body ?? n.expr, inner, outside);
         return;
       }
       // Its args first: a call's value can rest on theirs.
-      for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') walk(v, scope);
+      for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') walk(v, scope, around);
       mark(n, scope);
+      // A lambda's read of a local around it carries its type: a target's scope in a lambda has
+      // only the lambda's own names.
+      if (check && around?.has(n.name) && (n.type === 'Identifier' || n.type === 'RefRead') && n.valueTypeEnc === undefined && scope.has(n.name)) {
+        const t = scope.get(n.name);
+        if (t !== undefined && t !== RECURSES) markValueType(n, t);
+      }
+      // A reply of one call is that call's reply, forwarded whole, whatever its arity
+      // (\`markForwardedReplies\`; notes/every-name-is-typed-2026-12-08.md): no one value is taken.
+      const forwards = (n.type === 'Reply' || n.type === 'Return') && (n.fields || []).length === 1 && n.fields[0]?.positional !== false && ['FunctionCallExpr', 'DotCallExpr'].includes(n.fields[0]?.expr?.type);
+      const ones = forwards ? []
+        : n.type === 'Reply' || n.type === 'Return' ? (n.fields || []).map(f => f?.expr ?? f?.value)
+        : n.type === 'TypedAssign' && !isShape(n.typeNameEnc) && n.typeNameEnc !== 'Tuple' && n.typeNameEnc !== 'Anything' ? [n.value] : [];
+      for (const v of ones) oneValue(v, scope);
+      if (check && (n.type === 'Reply' || n.type === 'Return') && !forwards) for (const f of n.fields || []) typed(f, scope);
+    };
+    // A reply's field: its value has a type.
+    const typed = (f, scope) => {
+      if (!f || f.selfReturn || f.wireTag !== undefined || f.typeEnc !== undefined || f.spread) return;
+      const name = 'sigil' in f ? f.sigil : f.name;
+      const v = f.expr ?? f.value ?? (typeof name === 'string' ? { type: 'Identifier', name } : null);
+      // Arithmetic is \`checkReplyAnnotations\`'s, which says to write its type.
+      if (!v || v.type === 'SelfValue' || v.type === 'BinaryExpr' || v.attestedAsEnc !== undefined) return;
+      const known = inferType(v, scope);
+      // A name of anything replied (a rest param, \`return args\`): marked, the targets keeping no
+      // type for a rest param.
+      if (known === 'Anything' && (v.type === 'Identifier' || v.type === 'RefRead')) markValueType((f.expr ?? f.value) === v ? v : f, known);
+      if (known !== undefined) return;
+      const t = valueTypeOf(v, scope, ctx);
+      // Found here only: marked, for the targets' inference.
+      if (t !== undefined && t !== RECURSES) { if (f.expr ?? f.value) markValueType(v, t); return; }
+      const key = f.key ?? ('sigil' in f ? f.sigil : f.positional ? null : name);
+      const what = typeof key === 'string' ? `'${key}'` : 'value';
+      throw new Error(`A reply's ${what} has no type: nothing gives one${v.loc?.line ? ` (line ${v.loc.line})` : ''}. Write it: 'v T = …', then reply v`);
+    };
+    // A value of one slot (a reply's field, a bind's value) from a function whose every reply isn't
+    // one value: a function value's, by its signature; the actor's own or a lambda bound here, by
+    // what it replies, where that's known.
+    const oneValue = (v, scope) => {
+      const name = v?.type === 'FunctionCallExpr' && v.attestedAsEnc === undefined && (v.callee?.type === 'Identifier' || v.callee?.type === 'RefRead') ? v.callee.name : null;
+      if (!name) return;
+      let shapes;
+      if (isFn(scope.get(name))) shapes = replyShapes(fnSignature(scope.get(name))?.re ?? []).map(entrySlots);
+      else {
+        const fns = scope.has(LAMBDA + name) ? [scope.get(LAMBDA + name)] : (actor.functions || []).filter(f => f.name === name && !f.emptyOverload);
+        if (!fns.length || fns.some(f => f.params?.some(p => p.rest))) return;
+        const { alternatives, orSelf, opaque } = mergeShapes(fns.map(fn => returnShapes(withTailReply(bodied(fn)), fnOuterTypes(fn))));
+        if (orSelf || opaque || !alternatives.length) return;
+        shapes = alternatives;
+      }
+      if (shapes.every(sh => sh.length === 1 && sh[0].name === null)) return;
+      const gives = shapes.map(sh => (sh.length ? sh.map(sl => (sl.name === null ? shown(sl.typeEnc) : `${sl.name}: ${shown(sl.typeEnc)}`)).join(', ') : 'nothing')).join(' or ');
+      throw new Error(`'${name}()' replies ${gives}, and this takes one value`);
     };
     for (const fn of actor.functions || []) {
       const scope = new Map(cells);
-      for (const p of fn.params || []) if (p?.name && p.typeEnc !== undefined) scope.set(p.name, p.typeEnc);
+      for (const p of fn.params || []) if (p?.name && paramType(p) !== undefined) scope.set(p.name, paramType(p));
       walk(fn.body, scope);
     }
     walk(actor.initBody, cells);
@@ -2290,10 +2377,32 @@ function valueTypeOf(v, scope, ctx) {
     const own = (actor?.functions || []).filter(f => f.name === v.name);
     return own.length ? fnOf(own.map(f => fnSignatureForm(f)[1])) : undefined;
   }
+  // Arithmetic on a call of the function itself (\`n * fact(n - 1)\`): the other operand's type,
+  // which its other replies confirm.
+  if (v.type === 'BinaryExpr' && ['+', '-', '*', '/', '%'].includes(v.op)) {
+    const l = valueTypeOf(v.left, scope, ctx);
+    const r = valueTypeOf(v.right, scope, ctx);
+    if (l === RECURSES || r === RECURSES) return l === RECURSES ? r : l;
+    return undefined;
+  }
+  // A member a header binds (\`use CONFIG: cfg Text = "./service"\`): the document's one value.
+  if ((v.type === 'Identifier' || v.type === 'RefRead') && !scope.has(v.name)) {
+    for (const d of ctx.ast?.dependencies || []) {
+      const e = (d.destructures || []).find(x => x.local === v.name && !x.isClass && !x.spread);
+      const t = docOneValue(e ? remotesParsed?.[d.name]?.[e.remote] : undefined);
+      if (t !== undefined) return t;
+    }
+  }
+  // An element constructed from a tag (\`<div>\`): its document's type, else an actor.
+  if (v.type === 'DomConstructor') return v.resultTypeEnc ?? 'Actor';
   // Live text (\`"a {{ n }}"\`): its hole's (src/extract_passes.js).
   if (v.type === 'LiveText') return '&Text';
   // An element of a value of anything (\`args[1]\`, of a rest param): anything.
   if (v.type === 'IndexExpr' && valueTypeOf(v.object, scope, ctx) === 'Anything') return 'Anything';
+  // An element of a List (\`ys[0]\`): its element, or null where there's none.
+  if (v.type === 'IndexExpr' && isList(valueTypeOf(v.object, scope, ctx))) return nullableElement(valueTypeOf(v.object, scope, ctx));
+  // So is a field of one (\`p.k\`).
+  if (v.type === 'DotAccessExpr' && valueTypeOf(v.object, scope, ctx) === 'Anything') return 'Anything';
   // An \`if\` as a value: its branches' types, as one. A branch that fails gives none.
   if (v.type === 'IfExpr' && v.else && !v.boolOp) {
     const types = [];
@@ -2334,11 +2443,41 @@ function valueTypeOf(v, scope, ctx) {
   if (v.type === 'DotCallExpr') {
     // A document's function replying self (\`poke! () -> *\`), or a write on an actor
     // (\`c.inc!(5)\`): its receiver.
-    const sigs = receiverDoc(v, remotesParsed)?.[v.method];
+    let sigs = receiverDoc(v, remotesParsed)?.[v.method];
     if (Array.isArray(sigs) && sigs.length && sigs.every(sig => sig.returnsSelf)) return 'Actor';
-    const recv = v.method?.endsWith('!') ? valueTypeOf(v.object, scope, ctx) : undefined;
-    return actorValue(recv) ? recv : undefined;
+    const recv = valueTypeOf(v.object, scope, ctx);
+    if (v.method?.endsWith('!')) return actorValue(recv) ? recv : undefined;
+    const one = (slots) => (slots?.length === 1 && slots[0].name === null ? slots[0].typeEnc : undefined);
+    // A dependency's documented function, or one of an instance of its class (\`w Counter\`, typed by
+    // its name or its address \`./svc:Counter\`; the document \`Svc.Counter\`): its one value.
+    const clsName = typeof recv === 'string' ? recv.slice(recv.lastIndexOf(':') + 1) : null;
+    // An instance of the dependency itself (\`Svc()\`), typed by its source.
+    const dep = typeof recv === 'string' ? (ctx.ast?.dependencies || []).find(d => d.path === recv) : null;
+    const classDocs = dep ? [[dep.name, remotesParsed?.[dep.name]]]
+      : clsName ? Object.entries(remotesParsed || {}).filter(([k]) => k === clsName || k.endsWith('.' + clsName)) : [];
+    if (!Array.isArray(sigs) && classDocs.length === 1) sigs = classDocs[0][1]?.[v.method];
+    if (Array.isArray(sigs)) return docOneValue(sigs);
+    // A call on an instance of a class here: what its method replies, where that's one value; a
+    // read of a constructor param it publishes (\`b.label\`, \`@label: Text\`), the param's type.
+    const methods = classMethods(ctx.ast, recv, v.method);
+    const published = (methods?.cls?.initParams || []).find(p => p.accessor === v.method);
+    if (published) return published.typeEnc;
+    if (methods) return one(oneReplyShape(methods.fns, methods.outer));
+    // On an actor of no class known here, or a value of anything: anything, tagged as it runs.
+    return recv === 'Actor' || recv === 'Anything' ? 'Anything' : undefined;
   }
+  // \`reduce\` by a function named (\`&add\`, the actor's own or a lambda bound here): what it replies,
+  // with the seed's type; unseeded, the element's and null.
+  if (v.type === 'ReduceExpr' && v.fn?.type === 'FnRef') {
+    const sig = valueTypeOf(v.fn, scope, ctx);
+    const r = isFn(sig) ? oneReplyOf(fnSignature(sig)?.re) ?? undefined : undefined;
+    const coll = valueTypeOf(v.collection, scope, ctx);
+    const seed = v.initial ? valueTypeOf(v.initial, scope, ctx) : isList(coll) ? listElement(coll) : undefined;
+    return reduceType(r, seed === RECURSES ? undefined : seed, !!v.initial);
+  }
+  // A call through a name of a function type (a param \`f (Integer) -> (Integer)\`, \`g = &f\`): its
+  // signature's reply, where that's one value.
+  if (v.type === 'FunctionCallExpr' && isFn(scope.get(callee(v))) && !scope.has(LAMBDA + callee(v))) return oneReplyOf(fnSignature(scope.get(callee(v)))?.re) ?? undefined;
   // A call of a function, the actor's or a lambda bound here: what it replies, where each
   // reply is one value (\`mk = () -> @G()\`, \`constant = (n) --> fn = { n }; return &fn\`,
   // \`id = (x) -> x\`).
@@ -2348,7 +2487,9 @@ function valueTypeOf(v, scope, ctx) {
     const fns = lambda ? [lambda] : (actor?.functions || []).filter(f => f.name === callee(v));
     const visiting = new Set([...(ctx.visiting ?? []), callee(v)]);
     const types = fns.flatMap(fn => repliedTypes(fn, scope, { ...ctx, visiting }));
-    if (!types.length || types.includes(undefined)) return undefined;
+    // Every reply a call back into the functions being typed (\`q\` replying \`p(i - 1)\`): theirs.
+    if (!types.length) return fns.length ? RECURSES : undefined;
+    if (types.includes(undefined)) return undefined;
     return types.reduce(mergeTypesEnc);
   }
   return undefined;
@@ -2380,6 +2521,13 @@ function repliedTypes(fn, outer, ctx) {
       if (t !== RECURSES) out.push(t);
     }
     for (const v of Object.values(n)) if (v && typeof v === 'object') walk(v);
+    // A name the body binds, for the replies after it: its type written, or its value's.
+    if ((n.type === 'TypedAssign' || n.type === 'RefDecl' || n.type === 'BareTypeDecl') && typeof n.name === 'string' && n.typeNameEnc !== undefined) env.set(n.name, n.typeNameEnc);
+    if (n.type === 'Assign' && typeof n.name === 'string' && !env.has(n.name)) {
+      const t = valueTypeOf(n.value, env, ctx);
+      if (t !== undefined && t !== RECURSES) env.set(n.name, t);
+    }
+    if (n.type === 'DestructureAssign' || n.type === 'ListDestructure') for (const it of n.pattern || []) if (typeof it?.name === 'string' && it.typeEnc !== undefined) env.set(it.name, it.typeEnc);
   };
   walk(body);
   // A tail \`if\` is a reply of its value.
@@ -2452,7 +2600,22 @@ function classMethods(ast, recv, method) {
       return own.length ? own : (k.supertypes || []).flatMap(st => methodFns(byName.get(st.supertype), seen));
     });
   };
-  return { fns: methodFns(byName.get(clsName) ?? { name: clsName }), outer: fn => envs.get(fn) };
+  const cls = byName.get(clsName) ?? { name: clsName };
+  return { cls, fns: methodFns(cls), outer: fn => envs.get(fn) };
+}
+// A documented function's reply as one value, its one signature replying one: its type.
+function docOneValue(sigs) {
+  if (!Array.isArray(sigs) || sigs.length !== 1) return undefined;
+  const { alternatives, orSelf, opaque } = docReturnShapes(sigs[0]);
+  const [only] = alternatives;
+  return alternatives.length === 1 && !orSelf && !opaque && only.length === 1 && only[0].name === null ? only[0].typeEnc : undefined;
+}
+// A signature's reply as one value: its type, each of its shapes one positional value (their types
+// merged); else null.
+function oneReplyOf(re) {
+  if (!Array.isArray(re)) return null;
+  const types = replyShapes(re).map(sh => { const sl = entrySlots(sh); return sl.length === 1 && sl[0].name === null ? sl[0].typeEnc : undefined; });
+  return types.length && !types.includes(undefined) ? types.reduce(mergeTypesEnc) : null;
 }
 // What a function a name holds replies, slot by slot: a function type's reply, or the actor's own
 // function's one shape.
@@ -2906,6 +3069,21 @@ function inferRemoteCallbackLambdas(ast, remotesParsed, dependencyNames) {
 // the address of the name it's imported as), and one reached through a service.
 function typesByAddress(ast) {
   return new Map([...buildTypeTable(ast).values()].map(e => [e.key, e]));
+}
+
+// A dependency's type a name or a value is found to hold, never written here: its declaration
+// registered for the code generators, as one written is (\`serviceTypesIn\`).
+function registerServiceTypes(ast, remotesParsed) {
+  const register = (ast.dependencies || []).map(d => serviceTypesIn(ast, remotesParsed, d.name));
+  const seen = new Set();
+  const visit = (n) => {
+    if (!n || typeof n !== 'object' || seen.has(n)) return;
+    seen.add(n);
+    if (Array.isArray(n)) { n.forEach(visit); return; }
+    for (const t of [n.typeNameEnc, n.typeEnc, n.valueTypeEnc, n.resultTypeEnc]) if (t !== undefined && t !== null) for (const r of register) r(t);
+    for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') visit(v);
+  };
+  visit(ast.actors);
 }
 
 // The types of the service `alias` that `t` names, registered in
@@ -4476,7 +4654,7 @@ function checkReplyAnnotations(ast) {
       for (const s of node) {
         walk(s, scope, shape);
         if (s && (((s.type === 'TypedAssign' || s.type === 'Assign') && typeof s.name === 'string') || s.type === 'DestructureAssign')) bindLocalType(scope, s);
-        else if (s?.type === 'RefDecl' && s.typeNameEnc !== undefined) scope.set(s.name, s.typeNameEnc);
+        else if ((s?.type === 'RefDecl' || s?.type === 'BareTypeDecl') && s.typeNameEnc !== undefined) scope.set(s.name, s.typeNameEnc);
         else if (s?.type === 'DestructureAssign' || s?.type === 'ListDestructure') {
           // From an inline Tuple (\`a, b = 1, 2\`), each takes its arg's type.
           const args = s.source?.type === 'ObjectConstructor' || s.source?.type === 'ObjectLiteral' ? s.source.args || [] : [];
@@ -4504,7 +4682,7 @@ function checkReplyAnnotations(ast) {
     for (const p of [...inheritedParams, ...(actor.initParams || [])]) if (p?.name && p.typeEnc !== undefined) cells.set(p.name, p.typeEnc);
     for (const d of [...inheritedState, ...(actor.stateVarDecls || [])]) if (d?.name && d.typeNameEnc !== undefined) cells.set(d.name, d.typeNameEnc);
     for (const fn of actor.functions || []) {
-      if (!Array.isArray(fn.body) || typeof fn.name !== 'string' || !fn.name.startsWith('@')) continue;
+      if (!Array.isArray(fn.body) || typeof fn.name !== 'string') continue;
       const env = new Map(cells);
       for (const p of fn.params || []) if (p?.name && !p.rest) { if (p.typeEnc !== undefined) env.set(p.name, p.typeEnc); else env.delete(p.name); }
       walk(fn.body, env, declaredShape(fn.returnTypeEnc));
@@ -5172,6 +5350,17 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
   // What a call gives back, across every clause it could select: `{ label, shapes }`,
   // or null when that can't be known.
   const lambdas = lambdaLocals(body);
+  // A reply that forwards one call has that call's shapes, resolved from where the call is
+  // written (a function of this actor, resolved as a call here is); one that forwards back into
+  // a function being resolved is the shapes found so far.
+  const resolving = new Set();
+  const forwardFrom = (fn) => (call) => {
+    if (call.type !== 'FunctionCallExpr' || call.callee?.type !== 'Identifier' || resolving.has(fn)) return null;
+    const inner = lambdaLocals(fn.body).get(call.callee.name);
+    if (inner) return returnShapes(withTailReply(bodied(inner)), fnOuterTypes(fn));
+    resolving.add(fn);
+    try { return callReturns(call)?.shapes ?? null; } finally { resolving.delete(fn); }
+  };
   const callReturns = (callSrc, resolved = resolveCall(callSrc)) => {
     // A lambda local replies what its body does, with this body's names in scope.
     const lambda = callSrc?.type === 'FunctionCallExpr' && callSrc.callee?.type === 'Identifier' ? lambdas.get(callSrc.callee.name) : null;
@@ -5182,7 +5371,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
       const chosen = selectClauses(fns, callSrc, fn => fn.params);
       if (chosen.length === 0) return null;
       // A braced body's last line is a reply too.
-      return { label: resolved.label, shapes: mergeShapes(chosen.map(fn => returnShapes(withTailReply(bodied(fn)), fnOuterTypes(fn)))) };
+      return { label: resolved.label, shapes: mergeShapes(chosen.map(fn => returnShapes(withTailReply(bodied(fn)), fnOuterTypes(fn), forwardFrom(fn)))) };
     }
     return remoteReturnShapes(callSrc, remotesParsed, typeEnv, dependencyNames,
       (sigs) => selectClauses(sigs, callSrc, sig => sig.params));
