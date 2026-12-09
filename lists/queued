@@ -4,3 +4,4 @@ one-lookup-for-a-receiver-s-class
 types-found-after-the-body-checks-are-checked
 a-list-destructure-of-a-call-s-reply-or-in-a-recursive-function-or-a-lambda-is-wrong
 a-lambda-local-replying-a-captured-list-or-calling-a-captured-actor
+js-a-term-value-as-a-function-s-value-replies-its-in-memory-form
