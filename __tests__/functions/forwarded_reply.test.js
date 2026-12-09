@@ -37,6 +37,12 @@ describe('a reply that forwards one call', () => {
       return 0, 0
     }
     @branched = (n Integer) -> { if (n == 0) pair() else mixed() }
+    @returnedIf = (n Integer) -> { return if (n == 0) pair() else mixed() }
+    @returnedElseIf = (n Integer) -> { return if (n == 0) mixed() else if (n == 1) mixed() else pair() }
+    @guardedIf = (n Integer) -> {
+      if n > 5 { return if (n == 6) pair() else mixed() }
+      return 0, 0
+    }
     Fwd = *{
       three = () -> { return 3, 4 }
       @fwd = { return three() }
@@ -180,6 +186,23 @@ describe('a reply that forwards one call', () => {
     );
   });
 
+  it('a returned if: each branch\'s reply whole, in an else if, from a guard', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[0], 'returnedIf'], ty: [['Integer']], from: 'c' } },
+      { output: { id: '1', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
+      { input: { id: '2', op: [[1], 'returnedIf'], ty: [['Integer']], from: 'c' } },
+      { output: { id: '2', re: [1, { x: 'y' }], ty: ['Integer', { x: 'Text' }], to: 'c' } },
+      { input: { id: '3', op: [[1], 'returnedElseIf'], ty: [['Integer']], from: 'c' } },
+      { output: { id: '3', re: [1, { x: 'y' }], ty: ['Integer', { x: 'Text' }], to: 'c' } },
+      { input: { id: '4', op: [[2], 'returnedElseIf'], ty: [['Integer']], from: 'c' } },
+      { output: { id: '4', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
+      { input: { id: '5', op: [[6], 'guardedIf'], ty: [['Integer']], from: 'c' } },
+      { output: { id: '5', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
+      { input: { id: '6', op: [[0], 'guardedIf'], ty: [['Integer']], from: 'c' } },
+      { output: { id: '6', re: [0, 0], ty: ['Integer', 'Integer'], to: 'c' } },
+    );
+  });
+
   it('an instance\'s reply a function forwards, destructured by its caller: by return, as the value, bound, inherited, positional, from a cell', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'viaReturn', from: 'c' } },
@@ -241,6 +264,27 @@ describe('a call of several values in a reply of more than it', () => {
     expect(() => compileSource(`
       pair = () -> { return 1, 2 }
       @f = { return r: pair() }
+    `)).toThrow("'pair()' replies Integer, Integer, and this takes one value");
+  });
+
+  it('a map\'s function gives one value for each element', () => {
+    expect(() => compileSource(`
+      pair = (x Integer) -> { return x, x }
+      @f = {
+        xs List[Integer] = [1, 2]
+        return List.map(xs, (x Integer) -> pair(x))
+      }
+    `)).toThrow("'pair()' replies Integer, Integer, and this takes one value");
+  });
+
+  it('a reduce\'s function gives one value for each element', () => {
+    expect(() => compileSource(`
+      pair = (x Integer) -> { return x, x }
+      @f = {
+        xs List[Integer] = [1, 2]
+        t Integer = reduce 0, xs, (a Integer, x Integer) -> { return pair(x) }
+        t
+      }
     `)).toThrow("'pair()' replies Integer, Integer, and this takes one value");
   });
 });

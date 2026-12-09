@@ -1894,6 +1894,7 @@ function validateProgram(ast, options = {}) {
   checkSilentCallForm(ast, remotesParsed);
   // ── A function that writes says so in its name ────────────────────────
   checkEffects(ast, remotesParsed);
+  lowerReturnedIfs(ast);
   rejectUnusedValues(ast);
   // A `new@` handler's params are a function's: they get their own names too.
   addConstructHandlers(ast);
@@ -2266,6 +2267,48 @@ function destructureSlots(src, scope, ctx) {
 // the tree meets.
 const markValueType = (n, t) => Object.defineProperty(n, 'valueTypeEnc', { value: t, configurable: true, enumerable: false, writable: true });
 
+// \`return if (c) f() else g()\` is the \`if\` whose branches return: a reply and a call's args are one
+// tuple shape (notes/every-name-is-typed-2026-12-08.md), so each branch's call forwards its whole
+// reply, as the same \`if\` does as a function's last line. Only an \`if\` with an \`else\` a branch of
+// which calls an own function that doesn't reply one value; any other is one value either way.
+function lowerReturnedIfs(ast) {
+  const several = (v, actor) => {
+    if (v?.type !== 'FunctionCallExpr' || v.callee?.type !== 'Identifier') return false;
+    const fns = (actor.functions || []).filter(f => f.name === v.callee.name && !f.emptyOverload);
+    if (!fns.length) return false;
+    const { alternatives, orSelf, opaque } = mergeShapes(fns.map(f => returnShapes(withTailReply(bodied(f)), fnOuterTypes(f))));
+    return !orSelf && !opaque && alternatives.some(alt => alt.length !== 1 || alt[0].name !== null);
+  };
+  const values = (ifx) => [ifx.then, ifx.else].flatMap(br => (br?.type === 'IfExpr' ? values(br)
+    : [br?.expr ?? (br?.body?.at(-1)?.type === 'ImplicitReturn' ? br.body.at(-1).expr : undefined)]));
+  const complete = (ifx) => !ifx.boolOp && ifx.then && ifx.else && (ifx.else.type !== 'IfExpr' || complete(ifx.else));
+  // Each branch's value a \`return\` of it.
+  const returning = (ifx) => {
+    for (const key of ['then', 'else']) {
+      const br = ifx[key];
+      if (br.type === 'IfExpr') { returning(br); continue; }
+      const ret = (expr) => ({ type: 'Return', fields: [{ positional: true, expr }], loc: expr.loc });
+      if (br.expr) { ifx[key] = { type: 'IfBranch', body: [ret(br.expr)] }; continue; }
+      br.body[br.body.length - 1] = ret(br.body.at(-1).expr);
+    }
+    return ifx;
+  };
+  const walk = (n, actor) => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) {
+      n.forEach((st, i) => {
+        const f = (st?.type === 'Return' || st?.type === 'Reply') && st.fields?.length === 1 ? st.fields[0] : null;
+        const ifx = f && f.positional !== false && !f.typeEnc && f.expr?.type === 'IfExpr' ? f.expr : null;
+        if (ifx && complete(ifx) && values(ifx).every(v => v !== undefined) && values(ifx).some(v => several(v, actor))) {
+          n[i] = { type: 'ImplicitReturn', expr: returning(ifx), loc: st.loc };
+        }
+      });
+    }
+    for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') walk(v, actor);
+  };
+  for (const actor of ast.actors || []) walk(actor.functions, actor);
+}
+
 // A call's value (\`valueTypeEnc\`), where \`inferType\` gives none and it isn't data: a
 // construction's, a call of a function replying an actor, a function, anything. Each call in a function's body, with the names in scope where
 // it's met: the actor's cells, the function's params, its binds above it, its lambdas.
@@ -2336,7 +2379,26 @@ function markCallValues(ast, { classes, remotesParsed, check = false }) {
         : n.type === 'Reply' || n.type === 'Return' ? (n.fields || []).map(f => f?.expr ?? f?.value)
         : n.type === 'TypedAssign' && !isShape(n.typeNameEnc) && n.typeNameEnc !== 'Tuple' && n.typeNameEnc !== 'Anything' ? [n.value] : [];
       for (const v of ones) oneValue(v, scope);
+      // A map's or a reduce's function gives one value for each element: what it gives is one.
+      const each = (n.type === 'OverExpr' && n.mustUse) || n.type === 'ReduceExpr' ? n.fn : null;
+      if (each?.type === 'Function') for (const v of givenValues(each)) oneValue(v, scope);
       if (check && (n.type === 'Reply' || n.type === 'Return') && !forwards) for (const f of n.fields || []) typed(f, scope);
+    };
+    // The values a function gives: its expression, its body's last line, each \`return\` of one value
+    // (not a lambda's in it).
+    const givenValues = (fn) => {
+      if (fn.expr) return [fn.expr];
+      const out = [];
+      const tail = bodyValue(fn.body || []);
+      if (tail?.expr) out.push(tail.expr);
+      const walkReturns = (x) => {
+        if (!x || typeof x !== 'object' || x.type === 'Function') return;
+        if (Array.isArray(x)) { x.forEach(walkReturns); return; }
+        if (x.type === 'Return' && x.fields?.length === 1 && x.fields[0].positional !== false && x.fields[0].expr) out.push(x.fields[0].expr);
+        for (const [k, v] of Object.entries(x)) if (k !== 'loc' && v && typeof v === 'object') walkReturns(v);
+      };
+      walkReturns(fn.body);
+      return out;
     };
     // A reply's field: its value has a type.
     const typed = (f, scope) => {

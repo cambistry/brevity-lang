@@ -713,3 +713,4 @@ rust-a-call-on-an-actor-as-an-if-s-branch-beside-a-literal-doesn-t-build
 erlang-a-class-reading-an-instance-s-cell-is-unsupported
 an-untyped-destructure-should-take-a-forwarded-reply-s-slot-types
 rust-s-unknown-type-is-value-goes
+fix-return-of-an-if-whose-branches-are-calls-of-several-values-says-no-type
