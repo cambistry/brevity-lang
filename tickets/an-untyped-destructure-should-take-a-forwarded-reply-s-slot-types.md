@@ -1,6 +1,6 @@
 ---
 created: 2026-12-09
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/an-untyped-destructure-should-take-a-forwarded-reply-s-slot-types
+commit: https://github.com/cambistry/brevity-lang/commit/8e0feee464f1878af625574e8134bfe54b3ba229
 ---
 # An untyped destructure should take a forwarded reply's slot types
 
