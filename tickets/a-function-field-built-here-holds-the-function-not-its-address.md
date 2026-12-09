@@ -104,3 +104,9 @@ Before readying again:
 Answered (2026-12-09): 1 and 2, every target, in `packed_replies.test.js`; 3 on
 `an-own-function-as-a-class-s-construction-arg`; 4, a guard, an `if` as a value, an arg, an operand
 and a bind, the same file.
+
+## From review (2026-12-09)
+
+Accepted. Left, filed as `a-callback-field-s-call-is-awaited-wherever-its-value-is-used` (To Do):
+the call in an interpolation, as a List's element and inside a lambda.
+

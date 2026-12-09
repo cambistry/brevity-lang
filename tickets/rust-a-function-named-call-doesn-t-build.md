@@ -1,0 +1,18 @@
+---
+created: 2026-12-09
+---
+# Rust: a function named `call` doesn't build
+
+From the review of `a-function-field-built-here-holds-the-function-not-its-address`.
+
+```brevity
+call = (k Integer) -> { k + 1 }
+@go = { call(1) }
+```
+
+Js and erlang reply 2. Rust fails cargo: ``duplicate definitions with name `call_fn` ``, the
+function's method beside the runtime's own `call_fn`. Seen on that ticket's branch merged onto
+`main` 94caf540; `main` alone wasn't run.
+
+Want: a function's generated name can't meet one of the runtime's. Ask what else the naming lets
+through (other `<name>_fn` methods of the runtime, a handler's name), and test those beside this.

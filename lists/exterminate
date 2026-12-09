@@ -1,3 +1,4 @@
+rust-a-function-named-call-doesn-t-build
 rust-a-local-function-called-twice-moves-its-argument
 a-class-function-s-destructured-name-reads-the-file-s-binding-of-that-name
 a-reply-of-a-call-on-an-actor-of-a-union-is-an-internal-error
