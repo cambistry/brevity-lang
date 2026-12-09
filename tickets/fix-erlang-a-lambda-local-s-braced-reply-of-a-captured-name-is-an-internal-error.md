@@ -36,3 +36,23 @@ Expected: each row compiles on erlang and replies as on js, with its `ty`.
 Done when: runtime tests, every target: a captured param, a captured local, two values, and a
 lambda forwarding `pair()`. `forwarded_reply.test.js`'s `@local` returns literals, which is why the
 suite missed it.
+
+## Done
+
+- The root: a reply's field that names a value as it is (`return n`: `{ name, positional }`, no
+  expression) wasn't read as a capture by any target's lambda capture walk (erlang
+  `erlCollectFreeVars`, js `collectFreeVars`, rust `genRustLiftedLambda`). Erlang then had no type
+  for it; js ran the arm with `n` undefined (an error at run time); rust didn't build. Each reads it
+  now.
+- Erlang: a capture carries its type where the lambda was made, and a lambda handler's scope holds
+  its captures' types and the actor's cells' (a class's param, `Cap = *(n Integer)`).
+- Rust: a capture is read back as its type (it was always read as an `Integer`: a captured `Text`
+  replied `0`).
+- A lambda's sole reply of one own call of several values forwards it whole, as a function's does
+  (`src/as_check.js`, `bindActorCalls`): js replied one value of it, an error.
+- Tests in `functions/forwarded_reply.test.js`, every target: a captured param, a captured `Text`
+  local, two values, in a class's function, bound and as a named reply, and a lambda forwarding
+  `pair()`.
+- Not here: `{ p() }`, a lambda local called as the function's last line, is unbound on rust,
+  on `main` too: `rust-a-no-param-lambda-with-a-braced-body-called-as-the-tail-is-unbound`
+  (Exterminate).
