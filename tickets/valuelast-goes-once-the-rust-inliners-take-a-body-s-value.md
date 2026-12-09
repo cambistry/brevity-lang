@@ -29,3 +29,15 @@ fact = (k Integer) : Integer -> {
 
 Tests: `tail_after_if.test.js` green with `valueLast` gone; the `fact` case at runtime on every
 target.
+
+## Done
+
+- `valueLast` (src/parser.js) is gone. `bodyValue` (src/type_infer.js) takes a value written as a
+  statement after an `if` statement, as `valueLast` promoted it: a call, a built-in's (`List.join`),
+  not a subscription, an `over`, a set or a silent call.
+- The rust readers take a body's value from it: the guarded inliner, `inlinedValue`, the handlers
+  (one helper, `handlerValue`; a handler still takes any trailing statement unless silent), the
+  declared-return reply (src/declared_returns.js) and the tail-call reply after a guard
+  (src/validate.js).
+- Tests: `tail_after_if.test.js` green without `valueLast`; `fact` (a guard, then a call of itself)
+  on every target.
