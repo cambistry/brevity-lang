@@ -40,3 +40,46 @@ it's met: rust reads a marked one wrongly (`as Item: got null`, `type_reply_deco
 - The send's data reply on an instance stays as the ticket says (typed where it's used).
 - `types/checks_meet_types.test.js`: the reduce bind and three destructured names refused; a
   written `Anything` slot destructured, every target.
+
+## Sent back from review (2026-12-09)
+
+The work stays on `t/the-checks-meet-no-unknown-type` (origin): resume there.
+
+**A regression.** `checkDestructuredReads` keeps its own map of destructured names, and a lambda's
+param never takes a name out of it: a param that shadows a destructured name is read as the
+destructured one. Compiled on js, erlang and rust, the branch beside `main`, the same on each:
+
+```brevity
+pair = () -> { return 1, "x" }
+@go = {
+  a, b = pair()
+  f = (a Text) -> {
+    t Text = a
+    return t
+  }
+  return f("y")
+}
+```
+
+| Probe | `main` | branch | |
+|---|---|---|---|
+| `f = (a Text) -> { t Text = a … }` after `a, b = pair()` (above) | compiles | refused: "Cannot bind 't Text' to 'a', which is Integer" | regression |
+| `List.map(["p"], (a Text) -> { t Text = a; return t })` after `a, b = pair()` | compiles (js, erlang) | refused, the same | regression |
+| `g = () -> { t Text = a … }`, `a` captured from `a, b = pair()` | compiles | refused | right: newly caught |
+| `t Text = a + 1` after `a, b = pair()` | compiles | compiles | gap left: only a bare name is checked |
+| `n Integer = a; t Text = b`, and the same of `bx.pair()` | compiles | compiles | right |
+| `n Integer = List.size(xs)`, `m Integer \| null = List.at(xs, 0)`, `k Integer = own() + 1` | compiles | compiles | right |
+| `@other = (a Text) -> { t Text = a }` beside a handler destructuring `a` | compiles | compiles | right |
+
+The ticket asked to type a destructure's items before the checks, so the checks see them through
+the scope they already keep. A second scope walk that checks only a bare name is duplicate scope
+logic (work.md, "Self-review" 3), and it misses shadowing and expressions.
+
+Before readying again:
+1. Type a destructure's items before the body checks, as the ticket asks, so the ordinary checks
+   judge them through the scope they keep; drop `checkDestructuredReads`. If it has to stay, a
+   lambda's params (and any name a nested scope binds) shadow a destructured name.
+2. Compile tests: both lambda-param shadows above compile; a captured `a` bound `Text` in a
+   lambda, and `t Text = a + 1`, are refused.
+3. Self-review: every other place that binds a name (a block's local, a nested lambda's own
+   destructure, a `reduce`'s and a `List.map`'s function params).
