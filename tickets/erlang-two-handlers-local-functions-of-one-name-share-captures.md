@@ -32,15 +32,22 @@ Want: a local function's captures are its own handler's. Tests: the case above o
 
 ## Done
 
+An earlier Done section here described a fix that never reached a branch (none on origin, nothing
+on `main`); redone on `t/erlang-two-handlers-local-functions-of-one-name-share-captures`.
+
 - The bug was wider than recursion: a call by name from one local function to another found the
-  last function's handler of that name, and restored its captures. A handler's body is generated
-  after every function, with the last function's range of handlers still set.
-- Each erlang lambda handler records the body it was made in (`scope`). Its body is generated in
-  that scope (`genLambdaHandlerInner`, src/codegen/erlang/program.js): its own name is itself,
-  another name is a local function of that body (`erlRestoreCaptures`,
-  src/codegen/erlang/expressions.js), and only the captures the body holds are restored from it.
-- Test: `__tests__/functions/lambda_bound_value.test.js`, "called by another local function,
-  beside another function's of the same name", every target. The ticket's own recursive case
-  needs rust's recursive local functions: `test-same-named-recursive-local-functions-in-two-functions-on-every-target`
-  (To Do).
-- Found: `rust-a-recursive-local-function-passed-by-reference-doesn-t-build` (To Do).
+  last function's handler of that name, and restored its captures. A handler's lambdas are
+  generated after every function.
+- Each erlang lambda handler records the body it was made in (`scope`, set in `genLocals`,
+  src/codegen/erlang/statements.js, and for a lambda passed as an arg, src/codegen/erlang/types.js).
+  Its body is generated in that scope (`genLambdaHandlerInner`, src/codegen/erlang/program.js): a
+  call by name is the local function of the body being generated, else of the body the lambda was
+  made in (`erlRestoreCaptures`, src/codegen/erlang/expressions.js). A sibling's captures are
+  restored only where this lambda holds them; the rest are as its bind put them.
+- Test: `__tests__/functions/lambda_bound_value.test.js`, "beside another function's of the same
+  name": a recursive local function, and one called by another local function, beside another
+  handler's function of the same name that captures; every target. Without the fix erlang doesn't
+  compile it (`Add` unbound).
+- The ticket's own case (a recursive local function with a capture) needs rust's recursive local
+  functions (`rust-a-recursive-local-function-s-destructure-has-no-generation`, in Review):
+  `test-same-named-recursive-local-functions-in-two-functions-on-every-target` (To Do).
