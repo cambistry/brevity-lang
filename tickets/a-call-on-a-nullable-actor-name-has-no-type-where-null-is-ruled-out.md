@@ -3,6 +3,12 @@ created: 2026-12-09
 ---
 # A call on a nullable actor name has no type where null is ruled out
 
+**Covered elsewhere (2026-12-09).** Since `erlang-a-param-of-an-actor-or-null-receives-null`
+landed (d051ea69), `return if (b == null) "none" else b.who()` compiles with `@Box | null` and
+`Actor | null`. The internal errors left (after a guard, the `if` as a public function's last line)
+are on `a-reply-of-a-call-on-an-actor-of-a-union-is-an-internal-error` (Exterminate). Nothing is
+left here: Won't Do is the user's call.
+
 Found reviewing `erlang-a-param-of-an-actor-or-null-receives-null` against `main` 9eb71350
 (after `no-type-is-a-compile-error-everywhere`'s "a reply's value has a type").
 

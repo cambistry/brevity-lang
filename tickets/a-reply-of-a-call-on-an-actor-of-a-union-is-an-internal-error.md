@@ -37,3 +37,16 @@ typed by its method's one reply); where they differ, the union. The guard's case
 reply of `return b.who()` after a `return` in an `if` above it.
 
 Tests: both functions, runtime, every target; the bound and typed forms beside them.
+
+## Also (2026-12-09)
+
+The same internal error, js and erlang, on `main` d051ea69, with the `if` as a public function's
+last line (rust compiles it):
+
+```brevity
+@Box = *{ @who = { return "public" } }
+@both = (b @Box | null) -> { if (b == null) "none" else b.who() }
+```
+
+From `a-call-on-a-nullable-actor-name-has-no-type-where-null-is-ruled-out`, which this ticket
+covers. Tests: it too, given an instance and null.
