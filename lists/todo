@@ -1,3 +1,5 @@
+a-callback-s-reply-is-awaited-in-a-return-if-and-a-lambda-s-value
+an-instance-s-function-relays-a-callback-s-reply
 mouseover-color
 test-same-named-recursive-local-functions-in-two-functions-on-every-target
 rust-a-recursive-local-function-passed-by-reference-doesn-t-build
