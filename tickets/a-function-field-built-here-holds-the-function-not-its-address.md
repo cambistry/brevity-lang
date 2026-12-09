@@ -41,6 +41,21 @@ Want: `&own` in a construction's arg (a type's, a class's) is the function's add
 - Tests in `__tests__/classes/packed_replies.test.js`: built in the handler, a constant, a cell,
   and the value replied with the address in its field.
 - Found: `js-a-term-value-as-a-function-s-value-replies-its-in-memory-form` (Exterminate).
+- `src/type_infer.js` `markFunctionValues`: a value used anywhere else (a reply's field, a
+  call's arg, an operation's operand) is marked one value too, as a `return`'s is: a callback
+  field's call there waits for its reply on every target (js awaits a marked one where the send is
+  made). A bind's value isn't marked: each target's bind reads the reply as it comes.
+- Rust: a typed bind and a destructure of a callback field's call loop back to a function of ours
+  (`#<:~own>`) as the expression's path does, through one helper (`refCallbackReply`,
+  `src/codegen/rust/statements.js`); both posted it outward.
+- Rust: an own call as a function's value is its reply's `Value` however it's typed
+  (`rustOwnCall`): since `no-type` typed it, `@go = (n Integer) -> { plus(n, 1) }` didn't build
+  (`bv_bigint_to_value(&_impl_ret)` of a `Value`), on `main` too.
+- Tests in `packed_replies.test.js`, every target: `return r.f()` and `return v: r.f()`, built here
+  and of a constant; built here, a guard's return, a tail `if`'s branch, an arg, an operand, a
+  typed bind, a typed destructure.
+- Filed `a-destructure-of-a-function-field-s-call-takes-its-slots-types` (Exterminate): `:n = s.g()`
+  takes no type from the field's function type; the test writes `:n Integer`.
 
 ## Sent back from review (2026-12-08)
 
@@ -86,31 +101,6 @@ Before readying again:
 4. Self-review: the call through a field in a guard, an `if` as a value, an arg of another call,
    and bound then replied.
 
-## Blocked (2026-12-09)
-
-Waits on `a-callback-s-reply-is-awaited-wherever-it-s-a-function-s-value` landing (in Review): a
-clear base dependency. Its function-value marks (`markFunctionValues`, `isFunctionValue`,
-`isOneValue`) are what make a callback field's call await its reply in a `return`, a guard and a
-tail `if`'s branch; this branch's `&own` address is what fills the field here. Merged together in
-a scratch branch (2026-12-09), `return r.f()` and `return k.f()` reply `5` on js, erlang and rust.
-
-Probed on this branch (rebased onto `main` b077a0c0), `r = R(0, f: &own)`:
-
-| Form | js | erlang | rust | after the callback ticket |
-|---|---|---|---|---|
-| `r.f()` the whole value | 5 | 5 | 5 | 5 |
-| `return r.f()` (built, constant) | 5 | null | null | 5 everywhere |
-| `if n == 0 { return r.f() }` | 5 | null | null | covered (a guard's return) |
-| `if (n == 0) r.f() else 0` | 5 | null | null | covered (a branch) |
-| `return v: r.f()` (built, constant) | `{ v: {} }` | `{ v: null }` | `{ v: null }` | still wrong |
-| `add(r.f(), 1)` | 6 | ex error | ex "as Integer: got null" | still wrong |
-| `x Integer = r.f(); return x` | 5 | 5 | posts `~own` outward to `:~own` | rust's bind path |
-
-Done here: point 3 (the class-body case is named, with its probe, on
-`an-own-function-as-a-class-s-construction-arg`). Next, once the callback ticket lands: rebase;
-await a callback field's call wherever its value is used, not only as the function's value (a
-named field, an arg or operand: rust `src/codegen/rust/expressions.js` and erlang
-`genRefFieldSend` take `isFunctionValue` today; js's named field leaves the promise unawaited);
-rust's typed bind of the call loops back here as the tail does; runtime tests, every target, of
-`return r.f()` and `return v: r.f()` with the value built here and a constant (point 2), and the
-probes above (point 4).
+Answered (2026-12-09): 1 and 2, every target, in `packed_replies.test.js`; 3 on
+`an-own-function-as-a-class-s-construction-arg`; 4, a guard, an `if` as a value, an arg, an operand
+and a bind, the same file.
