@@ -58,3 +58,8 @@ Next: on (a), lower a `return`'s `if` whose branches are calls as the tail `if` 
 reply forwarded: `markFunctionValues`/`returnTailCall` in src/as_check.js treat the tail);
 runtime tests on every target. On (b), the one-value check meets a `return`'s `IfExpr` branches
 (`oneValue` per branch) and a compile test.
+
+## Response to blocker
+
+Yes it forwards. How do I get you to understand tuple behavior better? Call and return arguments
+have the same tuple shape, and feed directly into each other.
