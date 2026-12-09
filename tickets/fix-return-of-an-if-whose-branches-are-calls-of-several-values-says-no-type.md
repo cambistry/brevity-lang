@@ -1,6 +1,6 @@
 ---
 created: 2026-12-09
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/fix-return-of-an-if-whose-branches-are-calls-of-several-values-says-no-type
+commit: https://github.com/cambistry/brevity-lang/commit/51ed97da9a5eefdd9052fcf75e994756518860df
 ---
 # Fix: `return` of an `if` whose branches are calls of several values says "no type"
 
