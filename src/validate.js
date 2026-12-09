@@ -2174,6 +2174,17 @@ function refuseUntypedBinds(ast, remotesParsed) {
     if (v === 'Anything') { s.type = 'TypedAssign'; s.typeNameEnc = 'Anything'; }
     return t === undefined ? v : undefined;
   }, (s, scope, actor) => {
+    // A List's: its head an element, its rest the List.
+    if (s.type === 'ListDestructure') {
+      const t = valueTypeOf(s.source, scope, { ast, actor, classes, remotesParsed });
+      for (const it of s.pattern || []) {
+        if (typeof it?.name !== 'string' || it.discard || it.typeEnc !== undefined) continue;
+        const each = !isList(t) ? undefined : it.rest ? t : listElement(t);
+        if (each === undefined) throw new Error(`'${it.name}' needs a type: nothing gives the List's elements one. Write it: '${it.name} T'`);
+        it.typeEnc = each;
+      }
+      return;
+    }
     const items = (s.pattern || []).filter(it => typeof it?.name === 'string' && !it.discard && !it.rest && !it.spread && it.typeEnc === undefined);
     if (!items.length) return;
     const src = s.source;
@@ -2803,9 +2814,9 @@ function typeUntypedBinds(ast, onUntyped = null, onUntypedItems = null) {
         if ((s?.type === 'TypedAssign' || s?.type === 'RefDecl') && typeof s.name === 'string' && s.typeNameEnc !== undefined) scope.set(s.name, s.typeNameEnc);
         if ((s?.type === 'Assign' || s?.type === 'TypedAssign' || s?.type === 'RefDecl') && typeof s.name === 'string') names.add(s.name);
         // A destructure's items no pass typed take their slots' types, or are refused.
-        if (s?.type === 'DestructureAssign' && onUntypedItems) onUntypedItems(s, scope, current);
+        if ((s?.type === 'DestructureAssign' || s?.type === 'ListDestructure') && onUntypedItems) onUntypedItems(s, scope, current);
         // A destructure's typed items (\`a, :d = pair(n)\`, src/call_types.js), as typed binds.
-        if (s?.type === 'DestructureAssign') for (const item of s.pattern || []) {
+        if (s?.type === 'DestructureAssign' || s?.type === 'ListDestructure') for (const item of s.pattern || []) {
           if (typeof item?.name !== 'string' || item.discard) continue;
           names.add(item.name);
           if (item.typeEnc !== undefined) scope.set(item.name, item.typeEnc);

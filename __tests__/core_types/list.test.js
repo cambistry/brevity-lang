@@ -64,6 +64,16 @@ describe('List construction + destructure', () => {
         [h Integer, ..._] = t
         return second: h
       end @discardHead
+
+      @untypedLocal = {
+        nums List[Integer] = [4, 5]
+        [h, ...t] = nums
+        return h, t
+      }
+      @untypedParam = (ws List[Text]) -> {
+        [h, ...t] = ws
+        return h, t
+      }
   `;
 
   it('empty list is []', async () => {
@@ -100,6 +110,24 @@ describe('List construction + destructure', () => {
 
   it('discard head, destructure tail — second element', async () => {
     await expectBehavior(script, { input: { id: '9', op: 'discardHead', from: 'c' } }, { output: { id: '9', 'ty': [{ second: 'Integer' }], re: [{ second: 200 }], to: 'c' } });
+  });
+
+  it('[h, ...t] untyped: the element and the List, of a local and a param', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'untypedLocal', from: 'c' } },
+      { output: { id: '1', re: [4, [5]], ty: ['Integer', ['%t', 'List', ['Integer']]], to: 'c' } },
+      { input: { id: '2', op: [[['a', 'b']], 'untypedParam'], ty: [[['%t', 'List', ['Text']]]], from: 'c' } },
+      { output: { id: '2', re: ['a', ['b']], ty: ['Text', ['%t', 'List', ['Text']]], to: 'c' } },
+    );
+  });
+
+  it('[h, ...t] of a value not a List (a rest param\'s Tuple) is refused', () => {
+    expect(() => compileSource(`
+      @f = (...args) -> {
+        [h, ...t] = args
+        return h
+      }
+    `)).toThrow("'h' needs a type: nothing gives the List's elements one");
   });
 });
 

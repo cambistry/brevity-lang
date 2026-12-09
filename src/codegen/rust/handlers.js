@@ -1257,10 +1257,12 @@ function genRustChildInit(actor) {
     const opt = p.defaultValue
       ? `args.as_array().and_then(|a| a.get(${i})).and_then(|v| if v.is_null() { None } else { Some(v.clone()) })`
       : `args.as_array().and_then(|a| a.get(${i})).cloned()`;
-    lines.push(`        let ${rustIdent(p.name)}: ${rustType(p.typeEnc)} = ${convertFromValue(genRustDefaulted(p, opt, paramTypes), p.typeEnc)};`);
+    // A reference (\`t &Text\`) holds what it's granted, an address or live text's parts, as it is.
+    if (p.readonly) lines.push(`        let ${rustIdent(p.name)}: Value = ${genRustDefaulted(p, opt, paramTypes)};`);
+    else lines.push(`        let ${rustIdent(p.name)}: ${rustType(p.typeEnc)} = ${convertFromValue(genRustDefaulted(p, opt, paramTypes), p.typeEnc)};`);
     // Store it as state (unprefixed — parent code reads these too) before the
     // next param: a default reads the params before it from there.
-    const storeVal = p.typeEnc === 'Integer' ? `bv_bigint_to_value(&${p.name})` : `json!(${p.name})`;
+    const storeVal = p.typeEnc === 'Integer' && !p.readonly ? `bv_bigint_to_value(&${p.name})` : `json!(${p.name})`;
     lines.push(`        self.state.insert("${stateKey(p.name)}".to_string(), ${storeVal});`);
   }
 

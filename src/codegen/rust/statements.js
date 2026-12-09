@@ -1084,8 +1084,9 @@ export function rustInlineTypedValue(bs, typeEnv, I, lines) {
 }
 
 function genRustTypedAssign(...args) {
+  const strict = G.strictConvert;
   G.strictConvert = true;
-  try { return genRustTypedAssignBody(...args); } finally { G.strictConvert = false; }
+  try { return genRustTypedAssignBody(...args); } finally { G.strictConvert = strict; }
 }
 
 // `x Integer = f() + g()`, `return n: (a + b) as Integer`: arithmetic whose
@@ -1273,9 +1274,10 @@ function heldActorValue(obj, typeEnv) {
 // Handles DestructureAssign statements.
 
 function genRustDestructureAssign(...args) {
+  const strict = G.strictConvert;
   G.strictConvert = true;
   try { return genRustDestructureAssignBody(...args); } finally {
-    G.strictConvert = false;
+    G.strictConvert = strict;
     // An item with no type of its own, taken from a reply (not a declared type's field,
     // which is its field's type), holds a Value: a typed bind of it later converts it.
     const [s, typeEnv] = args;

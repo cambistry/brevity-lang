@@ -2451,8 +2451,9 @@ function positionalIndexes(params) {
 // Params arrive from another actor, so a wrong value fails rather than defaulting.
 // `message`, the variable holding the message, when there is one: its `ty` splits the args.
 function genRustDestructure(params, { message = null } = {}) {
+  const strict = G.strictConvert;
   G.strictConvert = true;
-  try { return genRustDestructureParams(params, message); } finally { G.strictConvert = false; }
+  try { return genRustDestructureParams(params, message); } finally { G.strictConvert = strict; }
 }
 
 function genRustDestructureParams(params, message = null) {

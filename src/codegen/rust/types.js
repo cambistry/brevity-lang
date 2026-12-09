@@ -1039,6 +1039,8 @@ function matchIntLiteral(expr) {
 
 // `brevityType` is encoded.
 function rustType(brevityType) {
+  // Every name and value is typed (notes/every-name-is-typed-2026-12-08.md): none reaches here unknown.
+  if (brevityType === undefined) throw new Error('internal: a value reached rust codegen with no type');
   if (brevityType === 'Integer') return INT_TYPE;
   if (brevityType === 'Text') return 'String';
   if (brevityType === 'Blob') return 'String';
@@ -1049,13 +1051,13 @@ function rustType(brevityType) {
 }
 
 function convertFromValue(expr, brevityType) {
-  // A typed bind fails on a wrong value rather than taking the type's default.
-  if (G.strictConvert && ['Integer', 'Text', 'Blob', 'Decimal', 'Float', 'Boolean'].includes(brevityType)) {
+  // A value read into its type fails on a wrong value rather than taking the type's default,
+  // unless it's checked already (\`as\`, which turns this off).
+  if (G.strictConvert !== false && ['Integer', 'Text', 'Blob', 'Decimal', 'Float', 'Boolean'].includes(brevityType)) {
     const checked = `bv_as(&${expr}, &json!("${brevityType}"), "${brevityType}")`;
+    const strict = G.strictConvert;
     G.strictConvert = false;
-    const out = convertFromValue(checked, brevityType);
-    G.strictConvert = true;
-    return out;
+    try { return convertFromValue(checked, brevityType); } finally { G.strictConvert = strict; }
   }
   if (brevityType === 'Integer') return intFromValue(expr);
   if (brevityType === 'Text') return `${expr}.as_str().unwrap_or("").to_string()`;
