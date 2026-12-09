@@ -57,3 +57,20 @@ suite missed it.
 - Not here: `{ p() }`, a lambda local called as the function's last line, is unbound on rust,
   on `main` too: `rust-a-no-param-lambda-with-a-braced-body-called-as-the-tail-is-unbound`
   (Exterminate).
+
+## From review (2026-12-09)
+
+Accepted. Two conflicts to settle when it's refreshed or landed:
+
+- **With `main`** (96b97b5c), `__tests__/functions/forwarded_reply.test.js`:
+  `destructuring-a-function-s-forwarded-instance-reply` added handlers and an `it` at the same two
+  places. Keep both sides. The second hunk splits mid-block: the `it` from `main` ("an instance's
+  reply a function forwards…") needs its closing `);` and `});` put back before this ticket's `it`.
+  Probed so resolved: the file passes on js, erlang and rust.
+- **With `erlang-two-handlers-local-functions-of-one-name-share-captures`** (Accepted),
+  `src/codegen/erlang/statements.js`: both edit the `lambdaHandlers.push` lines in `genLocals`,
+  that one adding `scope: body`, this one `typeEnc: typeEnv?.get(v)` to each capture. Keep both.
+  The two together weren't run.
+
+Left, filed as `a-lambda-local-replying-a-captured-list-or-calling-a-captured-actor` (To Do).
+
