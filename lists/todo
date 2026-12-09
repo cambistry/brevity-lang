@@ -6,7 +6,6 @@ erlang-an-instance-s-member-read-through-a-constructor-param-or-in-a-lambda-repl
 global-terms
 a-callback-field-s-call-is-awaited-wherever-its-value-is-used
 rust-a-concat-of-a-call-on-an-actor-is-quoted
-a-call-on-a-nullable-actor-name-has-no-type-where-null-is-ruled-out
 a-callback-s-reply-is-awaited-in-a-return-if-and-a-lambda-s-value
 an-instance-s-function-relays-a-callback-s-reply
 mouseover-color
