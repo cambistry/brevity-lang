@@ -12,7 +12,7 @@ import { fnAddressOf, fnSignatureForm } from './codegen/fn_signature.js';
 import { unionOf, replyShapes } from './type_enc.js';
 import { isFn, fnReply, fnSignature, fnSignatures, fnOf, optionalType, isNamedEntries, isShape, isList, listElement, listOf, show, members as encMembers, isUnion, isInstance, ownPath, ownNames, addressesIn, intern } from './type_enc.js';
 import { _opre_split as splitAddress, _opre_quote as quoteToken } from './codegen/opre_tokens.js';
-import { inferType, bindLocalType, typesCompatible as typesCompatibleEnc, binaryResultType as binaryResultTypeEnc, withoutNull, nullableElement, reduceType, ANY_LIST } from './type_infer.js';
+import { inferType, markFunctionValues, bindLocalType, typesCompatible as typesCompatibleEnc, binaryResultType as binaryResultTypeEnc, withoutNull, nullableElement, reduceType, ANY_LIST } from './type_infer.js';
 import { lowerAs } from './as_check.js';
 import { lowerTypeValueReads } from './type_value_reads.js';
 import { buildTypeTable } from './codegen/type_table.js';
@@ -1936,6 +1936,7 @@ function validateProgram(ast, options = {}) {
   // After the returns are where they'll be generated (lowerAs, lowerBranchOrder).
   markForwardedReplies(ast, remotesParsed);
   markReplyShapes(ast);
+  markFunctionValues(ast);
 }
 
 // A local bound with no type (\`xs = nums()\`) takes its value's static type: a call's reply,

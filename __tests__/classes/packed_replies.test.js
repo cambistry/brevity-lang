@@ -23,6 +23,13 @@ describe('a function whose value is a call on an actor', () => {
       b.one()
     }
     @field = (r: R) -> { r.f() }
+    @tail = (r R) -> { r.f() }
+    @returned = (r R) -> { return r.f() }
+    @guarded = (r R, n Integer) -> {
+      if n == 0 { return 0 }
+      r.f()
+    }
+    @branched = (r R, n Integer) -> { if (n == 0) 0 else r.f() }
   `;
 
   it('on a child the file built', async () => {
@@ -43,6 +50,27 @@ describe('a function whose value is a call on an actor', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'spawned', from: 'c' } },
       { output: { id: '1', re: [2], ty: ['Integer'], to: 'c' } },
+    );
+  });
+
+  it('through a reference field of a positional param: the last line, a return, the last line after a guard, a branch of a tail if', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[[0, { f: '#<caller:cb>' }]], 'tail'], ty: [[':R']], from: 'caller' } },
+      { output: expect.objectContaining({ id: '1', op: 'cb', to: 'caller:cb' }) },
+      { input: { id: '1', re: [5], ty: ['Integer'] } },
+      { output: { id: '1', re: [5], ty: ['Integer'], to: 'caller' } },
+      { input: { id: '2', op: [[[0, { f: '#<caller:cb>' }]], 'returned'], ty: [[':R']], from: 'caller' } },
+      { output: expect.objectContaining({ id: '2', op: 'cb', to: 'caller:cb' }) },
+      { input: { id: '2', re: [6], ty: ['Integer'] } },
+      { output: { id: '2', re: [6], ty: ['Integer'], to: 'caller' } },
+      { input: { id: '3', op: [[[0, { f: '#<caller:cb>' }], 1], 'guarded'], ty: [[':R', 'Integer']], from: 'caller' } },
+      { output: expect.objectContaining({ id: '3', op: 'cb', to: 'caller:cb' }) },
+      { input: { id: '3', re: [7], ty: ['Integer'] } },
+      { output: { id: '3', re: [7], ty: ['Integer'], to: 'caller' } },
+      { input: { id: '4', op: [[[0, { f: '#<caller:cb>' }], 1], 'branched'], ty: [[':R', 'Integer']], from: 'caller' } },
+      { output: expect.objectContaining({ id: '4', op: 'cb', to: 'caller:cb' }) },
+      { input: { id: '4', re: [8], ty: ['Integer'] } },
+      { output: { id: '4', re: [8], ty: ['Integer'], to: 'caller' } },
     );
   });
 

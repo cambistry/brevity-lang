@@ -25,7 +25,7 @@ import {
   erlTypeWireWrap,
   erlTypeTag,
 } from './types.js';
-import { inferType } from '../../type_infer.js';
+import { inferType, isFunctionValue, isOneValue } from '../../type_infer.js';
 import { isInstance } from '../../type_enc.js';
 import { parseDecimalLiteral } from '../decimal_utils.js';
 import { ERL_BLOB_METHODS, ERL_TEXT_METHODS, ERL_GRAPHEME_METHODS, ERL_LIST_METHODS, dispatchMethod } from './method_tables.js';
@@ -208,6 +208,8 @@ function genRefFieldSend(ctx, expr, typeEnv, sCtx, ref, awaitReply) {
                 ${postBranch}
         end
     end`;
+  // A \`return\`'s value or a branch's is one value: the call gives it.
+  if (awaitReply && isOneValue(expr)) return `bv_object_one(${code})`;
   return awaitReply ? packed(expr, 'call', code) : code;
 }
 
@@ -297,7 +299,6 @@ export const erlOneOf = (ctx, code) => (ctx.bindName != null ? `bv_object_one(${
 // reply awaited. A function whose value is one takes its one value (erlTailReply).
 export const packedReplies = new WeakMap();
 // A function's tail value: a call there is waited on, its reply the function's.
-export const tailValues = new WeakSet();
 const packed = (expr, kind, code) => { packedReplies.set(expr, kind); return code; };
 
 // A List function's call of its function on its values: the reply's one value, read from its
@@ -943,7 +944,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
     {
       const ref = refFieldInvocationErl(ctx, expr.object, expr.method, typeEnv);
       // A function's value waits for the callback's reply (src/codegen/erlang/program.js).
-      if (ref && ref.discipline !== 'value') return genRefFieldSend(ctx, expr, typeEnv, sCtx, ref, ref.discipline === 'callback' && tailValues.has(expr));
+      if (ref && ref.discipline !== 'value') return genRefFieldSend(ctx, expr, typeEnv, sCtx, ref, ref.discipline === 'callback' && isFunctionValue(expr));
     }
     if (isOpreAddressed(expr)) return genErlStaticSend(ctx, expr, typeEnv, sCtx, false, erlArgHelpers(ctx, typeEnv, sCtx));
     const dotObjName = expr.object.type === 'RefRead' ? expr.object.name : (expr.object.type === 'Identifier' ? expr.object.name : null);

@@ -50,6 +50,47 @@ export const bodyValue = (body) => {
   return body.slice(0, i).some(st => st?.type === 'ImplicitReturn') ? last : null;
 };
 
+// A function's value, wherever it's written (notes/what-a-bind-evaluates-to-2026-12-06.md): its
+// body's last line, a \`return\` of one value, each branch of an \`if\` that is either; marked on the
+// expression (\`functionValue\`, not enumerable) for the targets, which await a call there (a
+// reference field's callback) as the reply it is. A lambda's body is its own function's.
+// The last line is the reply as it comes (\`'tail'\`: a target's tail code unwraps a packed one); a
+// \`return\`'s value, or a branch's, is one value (\`'one'\`), so a call there gives it itself.
+const markValue = (e, kind) => {
+  if (!e || typeof e !== 'object') return;
+  if (e.type === 'IfExpr') {
+    for (const br of [e.then, e.else]) {
+      if (br?.type === 'IfExpr') markValue(br, 'one');
+      else markValue(br?.expr ?? bodyValue(br?.body)?.expr, 'one');
+    }
+    return;
+  }
+  Object.defineProperty(e, 'functionValue', { value: kind, configurable: true, enumerable: false });
+};
+export function markFunctionValues(ast) {
+  const visitFns = (fns) => {
+    for (const fn of fns || []) {
+      if (fn.actorDef) visitFns(fn.actorDef.functions);
+      if (!Array.isArray(fn.body)) continue;
+      // Its last line, a call written as a statement too (\`{ r.f() }\`, as withTailReply takes it),
+      // unless the body is silent.
+      const last = fn.body.at(-1);
+      const silent = typeof fn.name === 'string' && fn.name.endsWith('.') || fn.body.some(st => st?.type === 'SilentTerminator');
+      markValue(bodyValue(fn.body)?.expr ?? (!silent && last?.type === 'ExprStatement' ? last.expr : undefined), 'tail');
+      const walk = (n) => {
+        if (!n || typeof n !== 'object' || n.type === 'Function') return;
+        if (Array.isArray(n)) { n.forEach(walk); return; }
+        if ((n.type === 'Return' || n.type === 'Reply') && n.fields?.length === 1 && n.fields[0].positional !== false) markValue(n.fields[0].expr, 'one');
+        for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') walk(v);
+      };
+      walk(fn.body);
+    }
+  };
+  for (const actor of ast.actors || []) visitFns(actor.functions);
+}
+export const isFunctionValue = (e) => e?.functionValue === 'tail' || e?.functionValue === 'one';
+export const isOneValue = (e) => e?.functionValue === 'one';
+
 // The instance a bind's value holds, by its type: a construction's (\`f = File(p)\`), or what a
 // call or an \`if\` gives (\`c = mk()\`, marked in src/validate.js). Undefined for any other.
 export const instanceValueType = (v, isInstance, env = null) => {

@@ -7,7 +7,7 @@ import { isSendOperand } from '../send_operands.js';
 import { isDependencyValue } from '../dep_address.js';
 import { addressToken, memberOp, wireLabel, actorAddress } from '../wire_labels.js';
 import { _opre_join as joinAddress, _opre_quote as quoteToken } from '../opre_tokens.js';
-import { inferType, bindLocalType, withoutNull } from '../../type_infer.js';
+import { inferType, bindLocalType, withoutNull, isFunctionValue, isOneValue } from '../../type_infer.js';
 import { publicLabel } from '../../singleton_classes.js';
 import { isFn, fnReply, members, isUnion, isList, listElement, isInstance } from '../../type_enc.js';
 import { typeText, classNameOf, envTypeOf, leadsWithList, declaredReturn, orAny, classOfNullable } from '../enc_names.js';
@@ -1022,11 +1022,13 @@ ${subRegLines.join('\n')}
         // (where perspective translation promotes it to #<selfAddr @N>), it
         // names a handler on us, so invoking it loops back to our own dispatch
         // instead of posting outward.
-        // A function's value waits for a callback's reply, its packed reply (the handler's tail).
-        if (ref.discipline === 'callback' && tailValues.has(expr)) {
-          instancePackedReplies.add(expr);
+        // A function's value waits for a callback's reply, its packed reply (src/type_infer.js).
+        if (ref.discipline === 'callback' && isFunctionValue(expr)) {
+          // A \`return\`'s value or a branch's is one value: the call gives it.
+          const one = isOneValue(expr);
+          if (!one) instancePackedReplies.add(expr);
           G.ctx.needsAwaitNew = true;
-          return `{
+          return `${one ? 'BvObject::pack(&' : ''}{
         let _addr = ${refAddrExpr(expr.object, ref.field, typeEnv, eCtx)};
         if _addr == "#<:>" || _addr.starts_with("#<:") {
             self.self_send(&_addr, &json!([${posVals}]))
@@ -1040,7 +1042,7 @@ ${subRegLines.join('\n')}
             self.bv_send(Value::Object(send_msg));
             self.await_response(&send_id)
         }
-    }`;
+    }${one ? `)${rustOne()}` : ''}`;
         }
         return `{
         let _addr = ${refAddrExpr(expr.object, ref.field, typeEnv, eCtx)};
@@ -2587,7 +2589,6 @@ function heldInstance(object, name) {
 export const instancePackedReplies = new WeakSet();
 // A handler's tail value (src/codegen/rust/handlers.js): a call there is waited on, its reply
 // the handler's.
-export const tailValues = new WeakSet();
 
 // The class of a pooled instance a call of the actor's own function replies, by the call's type.
 export function instanceReceiverClass(obj, typeEnv) {
