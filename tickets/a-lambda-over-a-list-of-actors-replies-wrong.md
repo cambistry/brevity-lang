@@ -1,6 +1,6 @@
 ---
 created: 2026-12-08
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-lambda-over-a-list-of-actors-replies-wrong
+commit: https://github.com/cambistry/brevity-lang/commit/4c87837646d9cc4659fb6905e017a324ad863bb7
 ---
 # A lambda over a list of actors replies wrong
 
