@@ -114,6 +114,10 @@ Where an unknown type is met, the passes settle it each their own way:
 
 - **A reply's value has a type,** as a bind's does: refused where nothing gives one ("A reply's
   'r' has no type"), arithmetic by `checkReplyAnnotations`' "requires a type annotation".
+- **Call and return arguments have the same tuple shape, and feed directly into each other**
+  (the user, 2026-12-09). A reply is a tuple as a call's args are; a value that is a call, wherever
+  it stands as the reply (`return e`, a tail `e`, each branch of an `if` either way), passes the
+  call's tuple on whole. So `return if (c) pair() else pair()` forwards, as the tail `if` does.
 - **A reply of one call is that call's reply** (the user, 2026-12-08: "the full reply tuple
   propagates to the outer reply"). The whole Tuple passes on, whatever its arity, its named part
   and its tags with it, and is typed by it: `return pair()`, `{ pair() }`, `return @twice()`, a

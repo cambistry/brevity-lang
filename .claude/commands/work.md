@@ -114,6 +114,9 @@ question, and then the ticket waits on that one question.
 
 ## Unblocking
 
+- Read the whole ticket file before judging it still blocked: the user answers anywhere in it (a
+  `## Response to blocker` under the Blocked section). Printing only the Blocked section's head
+  once missed an answer.
 - The user answered: write the answer into the ticket in `.kanban`, in place of `## Blocked`, as
   a decision. The tickets it waited on landed: drop the section and `git rebase main`.
 - Finish the active ticket first. Then `node kanban/claim.mjs unblock <slug>` and resume it,
