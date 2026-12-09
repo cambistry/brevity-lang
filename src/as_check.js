@@ -204,6 +204,10 @@ export function lowerAs(ast) {
 
   // Not in a lambda: its body returns through the call that runs it.
   let lambdaDepth = 0;
+  // The lambdas bound to a name (\`w = () -> …\`), a function of their own; and, for the lambda
+  // being lowered, whether it's one. A lambda given in a slot (a map's) gives one value.
+  const boundLambdas = new WeakSet();
+  const boundAt = [];
 
   // A reply of one call on a function of its own (an own function, a lambda local) forwards the
   // call's whole reply, as one on an actor does (notes/every-name-is-typed-2026-12-08.md). One
@@ -212,10 +216,12 @@ export function lowerAs(ast) {
   const fnsNamed = (name) => (ast.actors || []).flatMap(a => (a.functions || []).filter(f => f.name === name));
   const oneValued = (shapes) => !shapes.orSelf && !shapes.opaque && shapes.alternatives.length > 0
     && shapes.alternatives.every(alt => alt.length === 1 && alt[0].name === null);
+  // A call it forwards that isn't one of its own (on an instance): a reply of any shape.
+  const anyReply = () => ({ alternatives: [], orSelf: false, opaque: true });
   const ownForward = (e) => {
     if (e?.type !== 'FunctionCallExpr' || e.callee?.type !== 'Identifier' || isCtorCall(e)
       || /^[A-Z]/.test(e.callee.name) || /[!.]$/.test(e.callee.name) || e.silent || e.launched) return false;
-    const shapes = ownCallShapes(fnsNamed, currentFn, e);
+    const shapes = ownCallShapes(fnsNamed, currentFn, e, () => null, new Set(), anyReply);
     return shapes !== null && !oneValued(shapes);
   };
   let currentFn = null;
@@ -224,11 +230,12 @@ export function lowerAs(ast) {
     for (const f of fields) {
       const source = f.expr ?? f.value;
       const sole = fields.length === 1 && f.expr && f.positional !== false;
-      // In a lambda only a reply of one own call is bound: it forwards that call's whole reply.
       const forwards = sole && ownForward(source);
-      if (lambdaDepth > 0 && !forwards) continue;
       if (f.typeEnc !== undefined || f.spread || f.selfReturn || !(onActor(source) || isMemberCall(source) || onUntyped(source, env) || forwards)) continue;
       const whole = fields.length === 1 && f.expr && source.type !== 'DotAccessExpr' && !source.method?.endsWith('!');
+      // In a lambda bound to a name only a reply of one call is bound: it forwards that call's
+      // whole reply.
+      if (lambdaDepth > 0 && !(sole && whole && boundAt.at(-1))) continue;
       const name = raw('r');
       pre.push(whole ? typedAssign(name, OBJECT, source) : { type: 'Assign', name, value: source });
       env.set(name, whole ? 'Tuple' : undefined);
@@ -534,6 +541,16 @@ export function lowerAs(ast) {
 
   const lowerList = (list, env) => {
     const out = [];
+    // One given by \`&name\` (to a map, a reduce) is a function in a slot: it gives one value.
+    const given = new Set();
+    const refs = (x) => {
+      if (!x || typeof x !== 'object') return;
+      if (Array.isArray(x)) { x.forEach(refs); return; }
+      if (x.type === 'FnRef' && typeof x.name === 'string') given.add(x.name);
+      for (const [k, v] of Object.entries(x)) if (k !== 'loc' && v && typeof v === 'object') refs(v);
+    };
+    refs(list);
+    for (const s of list) if ((s?.type === 'Assign' || s?.type === 'TypedAssign') && s.value?.type === 'Function' && !given.has(s.name)) boundLambdas.add(s.value);
     for (const s of list) {
       if (s && typeof s === 'object' && !Array.isArray(s)) lowerStatement(s, env, out);
       else out.push(s);
@@ -584,10 +601,21 @@ export function lowerAs(ast) {
       return;
     }
     if (node.type === 'AsExpr') return;
+    // A lambda whose value is a call on an actor, or one forwarding an own call's reply, is one
+    // that returns it (\`() -> b.pair()\` is \`() -> { return b.pair() }\`): its reply is bound below.
+    if (node.type === 'Function' && boundLambdas.has(node) && !Array.isArray(node.body) && node.expr && Array.isArray(node.params)) {
+      const inner = new Map(env);
+      for (const p of node.params) if (p?.name) inner.set(p.key || p.name, p.typeEnc);
+      const e = node.expr;
+      if (!e.silent && !e.method?.endsWith('.') && (onActor(e) || isMemberCall(e) || onUntyped(e, inner) || ownForward(e))) {
+        node.body = [{ type: 'Return', fields: [{ positional: true, expr: e }] }];
+        node.expr = null;
+      }
+    }
     if (Array.isArray(node.params) && Array.isArray(node.body)) {
       const inner = new Map(env);
       for (const p of node.params) if (p?.name) inner.set(p.key || p.name, p.typeEnc);
-      if (node.type === 'Function') lambdaDepth++;
+      if (node.type === 'Function') { lambdaDepth++; boundAt.push(boundLambdas.has(node)); }
       const lower = () => { returnTailCall(node, inner); lowerList(node.body, inner); };
       if (node.type === 'Function') lower();
       else {
@@ -597,6 +625,7 @@ export function lowerAs(ast) {
       }
       if (node.type === 'Function') {
         lambdaDepth--;
+        boundAt.pop();
         // A lambda's value given by a call of the actor's function: the reply read into its type.
         const tail = node.body.at(-1);
         const t = tail?.type === 'ImplicitReturn' && ownCall(tail.expr) ? tail.expr.resultTypeEnc : undefined;

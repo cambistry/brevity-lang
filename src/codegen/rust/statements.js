@@ -439,7 +439,9 @@ function handleTypedAssign_ObjectType(s, typeEnv, sCtx, I, lines) {
     return;
   }
   const sVal = genRustExpr(s.value, typeEnv, sCtx);
-  lines.push(`${I}let ${mintRustSsa(s.name)} = ${sVal};`);
+  // A call through a function value keeps its reply whole: the Tuple it forwards.
+  const whole = s.value.type === 'FunctionCallExpr' ? sVal.replace(/BvObject::pack\(&_cfr\)\.one_or_null(?:\(\)|_as\("(?:[^"\\]|\\.)*"\)) \}$/, 'BvObject::pack(&_cfr) }') : sVal;
+  lines.push(`${I}let ${mintRustSsa(s.name)} = ${whole};`);
 }
 
 // Branch 11: ObjectConstructor value
@@ -747,7 +749,9 @@ export function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines)
             // A call on another actor waits for its reply, whose one value takes the bind's type;
             // a field of a value is read as it is.
             const code = genRustExpr(bsVal, typeEnv);
-            blockLines.push(`${I}    let ${rustIdent(bs.name)}: ${rustType(bs.typeNameEnc)} = ${convertFromValue(isFieldRead(code) ? code : `BvObject::pack(&(${code}))${rustOne()}`, bs.typeNameEnc)};`);
+            // A Tuple bind keeps the reply whole (a reply that forwards it).
+            if (bs.typeNameEnc === 'Tuple' && !isFieldRead(code)) blockLines.push(`${I}    let ${rustIdent(bs.name)} = BvObject::pack(&(${code}));`);
+            else blockLines.push(`${I}    let ${rustIdent(bs.name)}: ${rustType(bs.typeNameEnc)} = ${convertFromValue(isFieldRead(code) ? code : `BvObject::pack(&(${code}))${rustOne()}`, bs.typeNameEnc)};`);
           } else {
             blockLines.push(`${I}    let ${rustIdent(bs.name)}: ${rustType(bs.typeNameEnc)} = ${rustInlineTypedValue({ ...bs, value: bsVal }, typeEnv, `${I}    `, blockLines)};`);
           }
@@ -2241,9 +2245,10 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
             }
             // A call that is a statement's whole value is an inlinable callsite —
             // the function pipeline handles it. Don't treat it as a value reference.
+            // Only a statement of the body itself: one in a branch goes through the value.
             const whole = node.value ?? node.expr ?? node.source;
             const call = whole?.type === 'AsExpr' ? whole.expr : whole;
-            if (lambdaDepth === 0 && ['Assign', 'TypedAssign', 'DestructureAssign', 'ExprStatement', 'ImplicitReturn'].includes(node.type) && call?.type === 'FunctionCallExpr') {
+            if (lambdaDepth === 0 && topLevel.has(node) && ['Assign', 'TypedAssign', 'DestructureAssign', 'ExprStatement', 'ImplicitReturn'].includes(node.type) && call?.type === 'FunctionCallExpr') {
               for (const a of (call.args || [])) walkRefs(a);
               return;
             }
@@ -2255,6 +2260,7 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
             }
             for (const key of Object.keys(node)) walkRefs(node[key]);
           };
+          const topLevel = new Set(body);
           for (let j = 0; j < body.length && !needsBinding; j++) {
             if (j === i) continue;
             walkRefs(body[j]);

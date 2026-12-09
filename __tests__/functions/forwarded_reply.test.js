@@ -12,7 +12,11 @@ describe('a reply that forwards one call', () => {
       if x > 0 { return x }
       return x, x
     }
-    Box = *{ @pair = { return 1, 2 } }
+    Box = *{
+      @pair = { return 1, 2 }
+      @get = { return 2 }
+      @add = (m Integer) -> { return m + 2 }
+    }
     b = Box()
     @twice = { return 1, 2 }
     @returned = { return pair() }
@@ -139,6 +143,89 @@ describe('a reply that forwards one call', () => {
     }
     kr = Run()
     @inClassDestructure = { return kr.run() }
+    @localOnInstance = {
+      w = () -> { return b.pair() }
+      return w()
+    }
+    @localOnInstanceBare = {
+      w = () -> b.pair()
+      return w()
+    }
+    @localOneOnInstance = {
+      w = () -> { return b.get() }
+      return w()
+    }
+    @mapRef = {
+      f = (x Integer) -> b.add(x)
+      ys List[Integer] = List.map([1, 2], &f)
+      return ys
+    }
+    @reduceRef = {
+      f = (a Integer, x Integer) -> b.add(a + x)
+      t Integer = reduce 0, [1, 2], &f
+      return t
+    }
+    KL = *{
+      kb = Box()
+      @run = {
+        w = () -> kb.pair()
+        return w()
+      }
+    }
+    kl = KL()
+    @inClassLambda = { return kl.run() }
+    @guardOnInstance = {
+      n = 0
+      w = () -> b.pair()
+      if n == 0 { return w() }
+      return 0, 0
+    }
+    @guardOnInstanceBraced = {
+      n = 0
+      w = () -> { return b.pair() }
+      if n == 0 { return w() }
+      return 0, 0
+    }
+    @guardOwn = {
+      n = 0
+      w = () -> { return pair() }
+      if n == 0 { return w() }
+      return 0, 0
+    }
+    @guardElseIf = {
+      n = 1
+      w = () -> b.pair()
+      if n == 0 { return 0, 0 } else if n == 1 { return w() }
+      return 9, 9
+    }
+    KG = *{
+      kb = Box()
+      @run = {
+        n = 0
+        w = () -> kb.pair()
+        if n == 0 { return w() }
+        return 0, 0
+      }
+    }
+    kg = KG()
+    @guardInClass = { return kg.run() }
+    guarded = () -> {
+      n = 0
+      w = () -> b.pair()
+      if n == 0 { return w() }
+      return 0, 0
+    }
+    @guardInFunction = { return guarded() }
+    @lambdaTailIf = {
+      n = 0
+      w = () -> b.pair()
+      if (n == 0) w() else pair()
+    }
+    @lambdaReturnIf = {
+      n = 0
+      w = () -> b.pair()
+      return if (n == 0) w() else pair()
+    }
   `;
 
   it('two values, by return, as the value, on an instance, public, chained, a lambda local', async () => {
@@ -247,6 +334,49 @@ describe('a reply that forwards one call', () => {
       { output: { id: '3', re: [3], ty: ['Integer'], to: 'c' } },
       { input: { id: '4', op: 'inClassDestructure', from: 'c' } },
       { output: { id: '4', re: [3], ty: ['Integer'], to: 'c' } },
+    );
+  });
+
+  it('a lambda local replying a call on an instance: two values, braced and not; one value; in a class\'s function', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'localOnInstance', from: 'c' } },
+      { output: { id: '1', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
+      { input: { id: '2', op: 'localOnInstanceBare', from: 'c' } },
+      { output: { id: '2', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
+      { input: { id: '3', op: 'localOneOnInstance', from: 'c' } },
+      { output: { id: '3', re: [2], ty: ['Integer'], to: 'c' } },
+      { input: { id: '4', op: 'inClassLambda', from: 'c' } },
+      { output: { id: '4', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
+    );
+  });
+
+  it('a lambda local\'s forwarded reply from a guard (bare, braced, an own call, in an else if, a class\'s function, a function) and an if\'s branch', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'guardOnInstance', from: 'c' } },
+      { output: { id: '1', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
+      { input: { id: '2', op: 'guardOnInstanceBraced', from: 'c' } },
+      { output: { id: '2', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
+      { input: { id: '3', op: 'guardOwn', from: 'c' } },
+      { output: { id: '3', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
+      { input: { id: '4', op: 'guardElseIf', from: 'c' } },
+      { output: { id: '4', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
+      { input: { id: '5', op: 'guardInClass', from: 'c' } },
+      { output: { id: '5', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
+      { input: { id: '6', op: 'guardInFunction', from: 'c' } },
+      { output: { id: '6', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
+      { input: { id: '7', op: 'lambdaTailIf', from: 'c' } },
+      { output: { id: '7', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
+      { input: { id: '8', op: 'lambdaReturnIf', from: 'c' } },
+      { output: { id: '8', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
+    );
+  });
+
+  it('a lambda given by name to a map or a reduce gives one value for each element', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'mapRef', from: 'c' } },
+      { output: { id: '1', re: [[3, 4]], ty: [['%t', 'List', ['Integer']]], to: 'c' } },
+      { input: { id: '2', op: 'reduceRef', from: 'c' } },
+      { output: { id: '2', re: [7], ty: ['Integer'], to: 'c' } },
     );
   });
 });

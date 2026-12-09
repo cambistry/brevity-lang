@@ -524,7 +524,7 @@ export function markForwardedReplies(ast, remotesParsed = {}) {
     if (v?.type === 'AsExpr') v = v.expr;
     // An own function's (the actor's, or a lambda local of the function forwarding it).
     if (actor && v?.type === 'FunctionCallExpr' && v.callee?.type === 'Identifier') {
-      return ownCallShapes((name) => (actor.functions || []).filter(f => f.name === name && !f.params?.some(p => p.rest)), within, v, () => classScope(actor));
+      return ownCallShapes((name) => (actor.functions || []).filter(f => f.name === name && !f.params?.some(p => p.rest)), within, v, () => classScope(actor), new Set(), (c) => callShape(env, c));
     }
     if (v?.type !== 'DotCallExpr') return null;
     const o = v.object;

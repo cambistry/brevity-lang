@@ -141,14 +141,33 @@ export function withTailReply(fn) {
 export const forwardedCall = (fields) => (fields.length === 1 && fields[0].positional !== false && fields[0].typeEnc === undefined
   && ['FunctionCallExpr', 'DotCallExpr'].includes(fields[0].expr?.type) ? fields[0].expr : null);
 
+// A reply of a local bound whole to one call's reply (\`r Tuple = b.pair()\`, as a forward is
+// lowered: src/as_check.js): that call, by the local's name. Not a nested function's.
+const tupleCalls = (body) => {
+  const out = new Map();
+  const scan = (n) => {
+    if (!n || typeof n !== 'object' || n.type === 'Function') return;
+    if (Array.isArray(n)) { n.forEach(scan); return; }
+    if (n.type === 'TypedAssign' && n.typeNameEnc === 'Tuple' && typeof n.name === 'string') {
+      const v = n.value?.type === 'AsExpr' ? n.value.expr : n.value;
+      out.set(n.name, out.has(n.name) || !['FunctionCallExpr', 'DotCallExpr'].includes(v?.type) ? null : v);
+    }
+    for (const v of Object.values(n)) if (v && typeof v === 'object') scan(v);
+  };
+  scan(body);
+  return out;
+};
+
 export function returnShapes(fn, outer = null, forward = null) {
   const alternatives = [];
   let orSelf = false;
   let opaque = false;
+  const bound = forward ? tupleCalls(fn.body) : null;
   for (const { node, env } of returnPaths(fn, outer)) {
     const fields = node.fields ?? [];
     if (fields[0]?.selfReturn) { orSelf = true; continue; }
-    const call = forward && forwardedCall(fields);
+    const local = fields.length === 1 && fields[0].localObject ? bound?.get(fields[0].name) : null;
+    const call = forward && (forwardedCall(fields) ?? local);
     const theirs = call ? forward(call) : null;
     if (theirs) {
       for (const alt of theirs.alternatives) addAlternative(alternatives, alt);
@@ -177,13 +196,15 @@ export function returnShapes(fn, outer = null, forward = null) {
 // What a call on a function of its own replies (a lambda local of \`within\`, else a function
 // \`named(name)\` gives), its own forwards followed: null when there's no such function, or the
 // call comes back into one being resolved. \`outer(fn)\`: the scope a function's body sees.
-export function ownCallShapes(named, within, call, outer = () => null, seen = new Set()) {
+// \`other(call)\`: what any other call it forwards replies (a call on an instance), or null.
+export function ownCallShapes(named, within, call, outer = () => null, seen = new Set(), other = null) {
   const name = call.callee.name;
   const local = within && Array.isArray(within.body) ? lambdaLocals(within.body).get(name) : undefined;
   const fns = local ? [local] : named(name);
   if (!fns.length || fns.some(f => seen.has(f))) return null;
   return mergeShapes(fns.map(f => returnShapes(withTailReply(bodied(f)), outer(f), (c) => (
-    c.type === 'FunctionCallExpr' && c.callee?.type === 'Identifier' ? ownCallShapes(named, f, c, outer, new Set([...seen, f])) : null))));
+    c.type === 'FunctionCallExpr' && c.callee?.type === 'Identifier' ? ownCallShapes(named, f, c, outer, new Set([...seen, f]), other)
+      : other ? other(c) : null))));
 }
 
 // What several clauses can return between them, as one shape.
