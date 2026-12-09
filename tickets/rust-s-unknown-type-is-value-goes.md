@@ -13,10 +13,19 @@ Known shape it leans on: a call through a function value (`call_fn`) gives a `Va
 readers convert by its code (`_cfr = self.`); a typed one is now read into its type where it's
 made (`fnValueTyped`, src/codegen/rust/expressions.js), flagged for those readers.
 
-## Blocked
+## Done
 
-Waits on `no-type-is-a-compile-error-everywhere` (Review) landing: this works on its rust
-changes (`fnValueTyped` and its readers, src/codegen/rust/expressions.js and statements.js),
-which aren't on `main`. Nothing done yet. Next, once it lands: make `rustType` of no type an
-internal error (`Value` only for `Anything`), run the rust project to list where it's met, type
-each, then make `convertFromValue`'s defaults strict.
+- `rustType` of no type is an internal error (src/codegen/rust/types.js); `Value` is for
+  `Anything` and the types it names (a List, a term, an actor). Across the rust project it met one
+  place: a list destructure's untyped items (`[h, ...t] = xs`), which nothing typed.
+- A list destructure's items are typed in `refuseUntypedBinds` (src/validate.js): its head an
+  element of the List, its rest the List. Of a value not a List (a rest param's Tuple), they're
+  refused ("'h' needs a type"). On `main` the reply that read one was refused instead, the
+  destructure of a `List[Text]` param too.
+- Rust's conversion into a scalar is strict by default (`bv_as`: a value not of the type fails, not
+  `""`, `0.0`, `false`): off only where it's checked already (`as`, a param's expression default).
+  The sites that turned it on restore it as they found it. A reference param (`t &Text`) is kept
+  as the `Value` it's granted in a class's init (handlers.js): strict, it failed reading live
+  text's parts as Text.
+- Tests in `core_types/list.test.js`, every target: an untyped `[h, ...t]` of a local List and of a
+  `List[Text]` param; a compile test of one of a rest param, refused.
