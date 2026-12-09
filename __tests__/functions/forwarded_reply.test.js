@@ -111,6 +111,28 @@ describe('a reply that forwards one call', () => {
     }
     kc = Cap(3)
     @capturedInClass = { return kc.get() }
+    fwd = () -> { return pair() }
+    fwdValue = () -> { pair() }
+    @untypedFwd = {
+      x, y = fwd()
+      return x + y
+    }
+    @untypedFwdValue = {
+      x, y = fwdValue()
+      return x + y
+    }
+    @untypedPublic = {
+      x, y = @returned()
+      return x + y
+    }
+    Run = *{
+      @run = {
+        p, q = pair()
+        return p + q
+      }
+    }
+    kr = Run()
+    @inClassDestructure = { return kr.run() }
   `;
 
   it('two values, by return, as the value, on an instance, public, chained, a lambda local', async () => {
@@ -189,6 +211,19 @@ describe('a reply that forwards one call', () => {
       { output: { id: '5', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
       { input: { id: '6', op: [['t'], 'capturedUsed'], ty: [['Text']], from: 'c' } },
       { output: { id: '6', re: [{ r: 't', v: 't' }], ty: [{ r: 'Text', v: 'Text' }], to: 'c' } },
+    );
+  });
+
+  it('an untyped destructure takes its slots\' types: of a function forwarding a call, by return or as its value, public; in a class', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'untypedFwd', from: 'c' } },
+      { output: { id: '1', re: [3], ty: ['Integer'], to: 'c' } },
+      { input: { id: '2', op: 'untypedFwdValue', from: 'c' } },
+      { output: { id: '2', re: [3], ty: ['Integer'], to: 'c' } },
+      { input: { id: '3', op: 'untypedPublic', from: 'c' } },
+      { output: { id: '3', re: [3], ty: ['Integer'], to: 'c' } },
+      { input: { id: '4', op: 'inClassDestructure', from: 'c' } },
+      { output: { id: '4', re: [3], ty: ['Integer'], to: 'c' } },
     );
   });
 });

@@ -28,7 +28,7 @@ import { resolveNames } from './names.js';
 import { resolveTypeNames } from './type_names.js';
 import { markCallResultTypes, markFieldTypes, markForwardedReplies, markReplyShapes } from './call_types.js';
 import { checkInitOrder } from './init_order.js';
-import { returnShapes, returnPaths, docReturnShapes, fieldAcrossReturns, mergeShapes, mergeTypesEnc, withTailReply, lambdaLocals, bodied, bodyValue, scopeTypesEnc } from './return_shapes.js';
+import { returnShapes, returnPaths, docReturnShapes, fieldAcrossReturns, mergeShapes, mergeTypesEnc, withTailReply, lambdaLocals, bodied, bodyValue, scopeTypesEnc, ownCallShapes } from './return_shapes.js';
 import { parseDecimalLiteral, isTerminatingDivision } from './codegen/decimal_utils.js';
 import { MATH_METHODS } from './math_methods.js';
 import { BUILTIN_TYPE_NAMES, launchStatement } from './ast.js';
@@ -2208,8 +2208,8 @@ const MAYBE_TEXT = intern(unionOf(['Text', null]));
 function destructureSlots(src, scope, ctx) {
   if (src?.type === 'DotCallExpr' && src.entryOp === 'read') return [{ name: null, typeEnc: MAYBE_TEXT }, { name: null, typeEnc: MAYBE_TEXT }];
   // A reply's one shape, where it types each slot.
-  const oneShape = (fns, outer) => {
-    const slots = oneReplyShape(fns, outer);
+  const oneShape = (fns, outer, forward = null) => {
+    const slots = oneReplyShape(fns, outer, forward);
     return slots?.every(sl => sl.typeEnc !== undefined) ? slots : null;
   };
   const callee = src?.type === 'FunctionCallExpr' && (src.callee?.type === 'Identifier' || src.callee?.type === 'RefRead') ? src.callee.name : null;
@@ -2231,7 +2231,9 @@ function destructureSlots(src, scope, ctx) {
       seen.add(owner);
       owner = (owner.supertypes || []).map(st => byName.get(st.supertype)).find(Boolean) ?? null;
     }
-    if (owner) return oneShape(named(owner), fnOuterTypes);
+    // A class's call of one of the file's functions.
+    owner ??= (ctx.ast?.actors || []).find(a => !a.name && named(a).length) ?? null;
+    if (owner) return oneShape(named(owner), fnOuterTypes, forwardedShapes(ctx, (name) => (owner.functions || []).filter(f => f.name === name && !f.emptyOverload)));
   }
   if (src?.type === 'DotCallExpr') {
     const methods = classMethods(ctx.ast, valueTypeOf(src.object, scope, ctx), src.method);
@@ -2589,10 +2591,23 @@ function argsToParams(args, params) {
 }
 // What functions reply, where it's one shape for all of them: its slots. \`outer\`: the names in
 // scope of each, its actor's cells by default.
-function oneReplyShape(fns, outer = fnOuterTypes) {
+// \`forward(fn)\`: what a call \`fn\` forwards replies, or null where it isn't known.
+function oneReplyShape(fns, outer = fnOuterTypes, forward = null) {
   if (!fns.length) return null;
-  const { alternatives, orSelf, opaque } = mergeShapes(fns.map(fn => returnShapes(withTailReply(bodied(fn)), outer(fn))));
+  const { alternatives, orSelf, opaque } = mergeShapes(fns.map(fn => returnShapes(withTailReply(bodied(fn)), outer(fn), forward ? forward(fn) : null)));
   return alternatives.length === 1 && !orSelf && !opaque ? alternatives[0] : null;
+}
+// What a call a function forwards whole replies (notes/every-name-is-typed-2026-12-08.md): an own
+// function's or a lambda local's (\`ownCallShapes\`, followed through its forwards), or one on an
+// instance of a class here; null where no function is known.
+function forwardedShapes(ctx, named) {
+  return (fn) => (call) => {
+    if (call.type === 'FunctionCallExpr' && (call.callee?.type === 'Identifier' || call.callee?.type === 'RefRead')) return ownCallShapes(named, fn, call, fnOuterTypes, new Set([fn]));
+    if (call.type !== 'DotCallExpr') return null;
+    const scope = scopeTypesEnc(fn.params || [], Array.isArray(fn.body) ? fn.body : null, fnOuterTypes(fn));
+    const methods = classMethods(ctx.ast, valueTypeOf(call.object, scope, ctx), call.method);
+    return methods ? mergeShapes(methods.fns.map(f => returnShapes(withTailReply(bodied(f)), methods.outer(f)))) : null;
+  };
 }
 // The functions answering \`method\` on an instance of a class (its type, or its name), and the
 // names in scope of each, or null for a value of no class here. The class and each constructor
