@@ -1,4 +1,5 @@
 a-destructured-name-in-an-if-value-is-checked
+a-call-of-several-values-taken-as-one-says-no-type
 rust-a-recursive-local-function-s-destructure-has-no-generation
 rust-a-map-of-a-named-lambda-inside-an-if-doesn-t-build
 rust-a-function-named-call-doesn-t-build
