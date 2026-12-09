@@ -10,7 +10,7 @@ import { _opre_join as joinAddress } from '../opre_tokens.js';
 import { returnsOnlySelf } from '../../chains.js';
 import { argForParam } from '../../call_args.js';
 import { asDescriptor } from '../../as_check.js';
-import { inferType } from '../../type_infer.js';
+import { inferType, bodyValue } from '../../type_infer.js';
 import { orderParamsForDefaults } from '../../param_defaults.js';
 import {
   G, rustOne, RUST_ONE_END, inferLiteralType, rustIdent, mintRustSsa, rustSsaResolve, rustType, convertFromValue, toJsonValue,
@@ -256,11 +256,13 @@ function handleTypedAssign_IfExpr(s, typeEnv, I, lines) {
 function inlinedValue(func) {
   if (func.expr) return func.expr;
   const body = func.body || [];
-  const replies = (st) => st.type === 'ImplicitReturn' || st.type === 'Return' || st.type === 'Reply';
+  // Its value: its last line (src/type_infer.js), or its one reply.
+  const value = bodyValue(body);
+  const replies = (st) => st === value || st.type === 'ImplicitReturn' || st.type === 'Return' || st.type === 'Reply';
   const other = body.find(st => !replies(st));
   if (other) throw new Error(`rust: a '${other.type}' in a function called inline has no generation`);
+  if (value) return value.expr;
   const reply = body.find(replies);
-  if (reply?.type === 'ImplicitReturn') return reply.expr;
   const f = reply?.fields?.length === 1 ? reply.fields[0] : null;
   const e = f && (f.expr || (f.name ? { type: 'Identifier', name: f.name } : null));
   if (!e) throw new Error(`rust: a function called inline replies ${reply?.fields?.length > 1 ? 'several values' : 'nothing'}, which has no generation`);
@@ -485,8 +487,10 @@ export function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines)
     let returnNode = null;
     let bodyStmts = [];
     if (funcNode.body) {
-      bodyStmts = funcNode.body.filter(st => st.type !== 'ImplicitReturn' && st.type !== 'Return');
-      const implRet = guards.length === 0 ? funcNode.body.find(st => st.type === 'ImplicitReturn') : null;
+      // Its value: the body's last line (src/type_infer.js), past its guards.
+      const value = bodyValue(funcNode.body);
+      const implRet = value && !guards.includes(value) ? value : null;
+      bodyStmts = funcNode.body.filter(st => st.type !== 'ImplicitReturn' && st.type !== 'Return' && st !== implRet);
       returnNode = funcNode.body.find(st => st.type === 'Return');
       innerExpr = implRet ? implRet.expr : null;
       // If no ImplicitReturn, use last body statement's variable as return

@@ -5,6 +5,7 @@
 
 import { eachReturn } from './writer_body.js';
 import { isShapeEnc } from './shape_holds.js';
+import { bodyValue } from './type_infer.js';
 
 const shownName = (fn) => (fn.name ? `'${fn.name}'` : 'This function');
 
@@ -31,10 +32,11 @@ function declare(fn) {
       }
     }
   });
-  // The tail is the last return point: a reply of its value, typed as the others are.
-  const tail = body.at(-1);
-  if (tail?.type === 'ImplicitReturn' && tail.expr && tail.expr.type !== 'IfExpr') {
-    body[body.length - 1] = { type: 'Reply', fields: [{ expr: tail.expr, type: null, positional: true, typeEnc: tail.typeNameEnc ?? t }], tailValue: true, loc: tail.loc };
+  // The tail is the last return point: a reply of its value (its last line, a call written last
+  // too: src/type_infer.js bodyValue), typed as the others are.
+  const tail = bodyValue(body);
+  if (tail?.expr && tail.expr.type !== 'IfExpr') {
+    body[body.indexOf(tail)] = { type: 'Reply', fields: [{ expr: tail.expr, type: null, positional: true, typeEnc: tail.typeNameEnc ?? t }], tailValue: true, loc: tail.loc };
   }
 }
 

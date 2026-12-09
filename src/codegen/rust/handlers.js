@@ -77,6 +77,17 @@ function outersExpr(actor) {
   return `self.outers_with_members(${JSON.stringify(enclosing)}, ${JSON.stringify((actor.home ?? '').toLowerCase())}, ${JSON.stringify(wireLabel(members.singletonOf))})`;
 }
 
+// A handler's value, its body's last line (src/type_infer.js bodyValue), with the body it's
+// generated after: one written as a statement (\`f(n)\`) is taken out of it, as an \`ImplicitReturn\`.
+function handlerValue(rawBody, reply) {
+  if (reply) return { implicitReturn: null, body: rawBody };
+  // A handler takes its trailing statement as its value, whatever is before it, unless it's silent.
+  const silent = rawBody.some(s => s.type === 'SilentTerminator');
+  const value = bodyValue(rawBody) ?? (!silent && rawBody.at(-1)?.type === 'ExprStatement' ? rawBody.at(-1) : null);
+  if (value?.type !== 'ExprStatement') return { implicitReturn: value, body: rawBody };
+  return { implicitReturn: { type: 'ImplicitReturn', expr: value.expr, typeName: null }, body: rawBody.filter(s => s !== value) };
+}
+
 const classParamsOf = (params = []) => params.filter(p => G.ctx.actorInfo?.has(classNameOf(p.typeEnc))).map(p => [p.name, classNameOf(p.typeEnc)]);
 
 // A call of a local function with params, in a reply: inlined into a bind of its type, as a
@@ -121,14 +132,8 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
   if (emptyOverload) return null;
 
   const reply = rawBody.find(s => s.type === 'Reply');
-  let implicitReturn = !reply ? bodyValue(rawBody) : null;
-  let body = rawBody;
-  // Trailing ExprStatement promotion
+  const { implicitReturn, body } = handlerValue(rawBody, reply);
   const hasSilent = rawBody.some(s => s.type === 'SilentTerminator');
-  if (!reply && !implicitReturn && !hasSilent && rawBody.length > 0 && rawBody[rawBody.length - 1].type === 'ExprStatement') {
-    implicitReturn = { type: 'ImplicitReturn', expr: rawBody[rawBody.length - 1].expr, typeName: null };
-    body = rawBody.slice(0, -1);
-  }
   const typeEnv = buildTypeEnv(params, body);
   // Merge state var types for function-typed state var detection
   for (const n of G.ctx.stateVarNames) {
@@ -850,13 +855,8 @@ function genRustChildPublicFn(...args) {
 function genRustChildPublicFnCode(fn, eCtx, classTypes = new Map(), isPublic = false, overloaded = false) {
   const { name, params, body: rawBody } = fn;
   const reply = rawBody.find(s => s.type === 'Reply');
-  let implicitReturn = !reply ? bodyValue(rawBody) : null;
-  let body = rawBody;
+  const { implicitReturn, body } = handlerValue(rawBody, reply);
   const hasSilent = rawBody.some(s => s.type === 'SilentTerminator');
-  if (!reply && !implicitReturn && !hasSilent && rawBody.length > 0 && rawBody[rawBody.length - 1].type === 'ExprStatement') {
-    implicitReturn = { type: 'ImplicitReturn', expr: rawBody[rawBody.length - 1].expr, typeName: null };
-    body = rawBody.slice(0, -1);
-  }
   const typeEnv = buildTypeEnv(params, body);
   for (const [n, t] of classTypes) if (!typeEnv.has(n)) typeEnv.set(n, t);
   const mutableVars = findMutableVars(body);

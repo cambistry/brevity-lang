@@ -776,7 +776,7 @@ function lowerTailIfValues(ast) {
       const i = fn.body.length - 1;
       const last = fn.body[i];
       // A trailing call is a braced body's reply too, as each target reads one.
-      const tailCall = last?.type === 'ExprStatement' && ['FunctionCallExpr', 'DotCallExpr'].includes(last.expr?.type);
+      const tailCall = last?.type === 'ExprStatement' && bodyValue(fn.body) === last;
       if (tailCall && fn.body.slice(0, i).some(isGuard)) {
         fn.body[i] = { type: 'Reply', fields: [{ expr: last.expr, type: null, positional: true }] };
         continue;

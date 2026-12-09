@@ -60,8 +60,13 @@ describe('a value last, after if statements', () => {
       if k > 0 { total <- total + k }
       total + 1
     }
+    fact = (k Integer) : Integer -> {
+      if k <= 1 { return 1 }
+      k * fact(k - 1)
+    }
     @pick = (k Integer) -> { r Integer = pick(k); return r }
     @note! = (k Integer) -> { r Integer = note!(k); return r }
+    @fact = (k Integer) -> { r Integer = fact(k); return r }
   `;
 
   it('two guards, then a value', async () => {
@@ -72,6 +77,15 @@ describe('a value last, after if statements', () => {
       { output: { id: '2', re: [0], ty: ['Integer'], to: 'c' } },
       { input: { id: '3', op: [[500], 'pick'], ty: [['Integer']], from: 'c' } },
       { output: { id: '3', re: [100], ty: ['Integer'], to: 'c' } },
+    );
+  });
+
+  it('a guard in a function that calls itself', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[5], 'fact'], ty: [['Integer']], from: 'c' } },
+      { output: { id: '1', re: [120], ty: ['Integer'], to: 'c' } },
+      { input: { id: '2', op: [[1], 'fact'], ty: [['Integer']], from: 'c' } },
+      { output: { id: '2', re: [1], ty: ['Integer'], to: 'c' } },
     );
   });
 

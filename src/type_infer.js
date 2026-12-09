@@ -25,18 +25,29 @@ const registryType = (returns) => (returns === 'List' ? ANY_LIST
 
 const known = (t) => t !== undefined;
 
-// A body's value: its last line, where that's a value (notes/what-a-bind-evaluates-to-2026-12-06.md).
-// An \`if\` before it is a statement, a guard among them, never the value. Null for a body that
-// ends otherwise (a call there is a statement its target may take as the value).
-// What follows a body's last line and isn't one: what the compiler adds (a cell's notice to its
+// A body's value: its last line, where that's a value (notes/what-a-bind-evaluates-to-2026-12-06.md):
+// an expression, or one written as a statement (a call run for its effects reads so) after an
+// \`if\` statement. An \`if\` before it is a statement, a guard among them, never the value. A
+// subscription, an \`over\`, a set and a silent call (\`f.\`) stay statements. Null for a body that
+// ends otherwise. What follows a body's last line and isn't one: what the compiler adds (a cell's notice to its
 // subscribers, a replay), and a silent body's \`.\`.
 const ADDED = new Set(['CellNotify', 'FnReplay']);
+// An expression written last that is a statement, never a value.
+const STATEMENTS = new Set(['SubscribeCall', 'OverExpr', 'SetExpr']);
 const after = (st) => (st?.type === 'ExprStatement' && ADDED.has(st.expr?.type)) || st?.type === 'EntryReplay' || st?.type === 'SilentTerminator';
 export const bodyValue = (body) => {
   if (!Array.isArray(body)) return null;
   let i = body.length - 1;
   while (i >= 0 && after(body[i])) i--;
-  return body[i]?.type === 'ImplicitReturn' ? body[i] : null;
+  const last = body[i];
+  if (last?.type === 'ImplicitReturn') return last;
+  const e = last?.type === 'ExprStatement' ? last.expr : null;
+  const name = e?.method ?? e?.callee?.name;
+  if (!e || STATEMENTS.has(e.type) || ADDED.has(e.type) || (typeof name === 'string' && name.endsWith('.'))) return null;
+  // Written as a statement, it's the value only after a line that reads as one (an \`if\`
+  // statement, an ImplicitReturn of its IfExpr), which would be taken for it; else each reader
+  // takes a body's trailing statement as it does.
+  return body.slice(0, i).some(st => st?.type === 'ImplicitReturn') ? last : null;
 };
 
 // The instance a bind's value holds, by its type: a construction's (\`f = File(p)\`), or what a
