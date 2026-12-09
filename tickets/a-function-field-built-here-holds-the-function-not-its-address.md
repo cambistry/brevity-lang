@@ -23,3 +23,20 @@ by a caller's address works on every target (`__tests__/classes/packed_replies.t
 
 Want: `&own` in a construction's arg (a type's, a class's) is the function's address
 (`#<:~own>`), as in a reply, so `r.f()` loops back here. Tests: the case above on every target.
+
+## Decisions
+
+- This ticket covers a type's construction. A class's construction arg needs more than the
+  address (the instance calls it from its own place): `an-own-function-as-a-class-s-construction-arg`.
+
+## Done
+
+- `src/validate.js` `lowerFnRefReplies`: `&own` in a type's construction arg, positional or named,
+  is a `FnAddress`, wherever the construction is (a function's body, a cell's or a constant's
+  value).
+- `src/call_types.js`: a call through a function field is typed by the field's reply when the
+  value is a cell, a constant or a bind of a construction too. Erlang replied `null` untyped
+  without it.
+- Tests in `__tests__/classes/packed_replies.test.js`: built in the handler, a constant, a cell,
+  and the value replied with the address in its field.
+- Found: `js-a-term-value-as-a-function-s-value-replies-its-in-memory-form` (Exterminate).
