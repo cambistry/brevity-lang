@@ -34,32 +34,16 @@ branch of a tail if"), or is refused as one value ("'pair()' replies Integer, In
 takes one value"). The review leans forwarding; the user's to confirm. The `List.map` lambda takes
 one value per element: the one-value message.
 
-## Blocked (2026-12-09)
+## Decided (the user, 2026-12-09): it forwards
 
-Waits on one question: **`@c`, `return if (n == 0) pair() else pair()`: forward, or refuse as
-one value?**
+"Yes it forwards. … Call and return arguments have the same tuple shape, and feed directly into
+each other." `@c` forwards each branch's whole reply, as `@a` does (the note,
+`notes/every-name-is-typed-2026-12-08.md`, says so in the user's words).
 
-- (a) Forward, as `@a`'s tail `if` and `@b`'s returns do: each branch's whole reply passes on
-  (`[1, 2]`, typed `Integer, Integer`). The note's rules point here: "a reply of one call is that
-  call's reply", "a reply of varying arity forwards each path's", "each branch of a tail if".
-- (b) Refuse: a `return`'s `if` is one value, "'pair()' replies Integer, Integer, and this takes
-  one value"; `@a` and `@b` keep forwarding.
+## Done so far
 
-Leaning (a): `return e` and a tail `e` read the same everywhere else.
-
-Done (on `t/fix-return-of-an-if-whose-branches-are-calls-of-several-values-says-no-type`,
-`WIP:` commit): a map's or a reduce's function gives one value per element, so a call of several
-values there is refused with the one-value message (`markCallValues`' `givenValues`,
-src/validate.js), in place of "A reply's value has no type"; a typed bind of the map
-(`ys List[Integer] = List.map(…)`) compiled before and is refused too. Tests in
-`functions/forwarded_reply.test.js`: map and reduce.
-
-Next: on (a), lower a `return`'s `if` whose branches are calls as the tail `if` is (each branch's
-reply forwarded: `markFunctionValues`/`returnTailCall` in src/as_check.js treat the tail);
-runtime tests on every target. On (b), the one-value check meets a `return`'s `IfExpr` branches
-(`oneValue` per branch) and a compile test.
-
-## Response to blocker
-
-Yes it forwards. How do I get you to understand tuple behavior better? Call and return arguments
-have the same tuple shape, and feed directly into each other.
+On `t/fix-return-of-an-if-whose-branches-are-calls-of-several-values-says-no-type`: a map's or a
+reduce's function gives one value per element, so a call of several values there is refused with
+the one-value message (`markCallValues`' `givenValues`, src/validate.js), in place of "A reply's
+value has no type"; a typed bind of the map (`ys List[Integer] = List.map(…)`) compiled before and
+is refused too. Tests in `functions/forwarded_reply.test.js`: map and reduce.
