@@ -247,7 +247,10 @@ describe('the board\'s sync', () => {
     const [main] = host.roots;
     const escaped = async (slug) => (await host.send(main, { id: '1', op: [[slug], 'escaped!'], ty: [['Text']], to: './model/sync', from: 'c' })).re[0];
     git(kanban, 'branch', 't/alpha');
-    git(kanban, 'update-ref', 'refs/remotes/origin/t/zeta', 'HEAD');
+    // Zeta's branch is origin's, fetched: a sync's poll beside the case fetches t/* with --prune,
+    // and drops a remote ref origin hasn't.
+    git(seed, 'push', '-q', 'origin', 'HEAD:refs/heads/t/zeta');
+    git(kanban, 'fetch', '-q', 'origin', '+refs/heads/t/zeta:refs/remotes/origin/t/zeta');
     const blob = execFileSync('git', ['hash-object', '-w', '--stdin'], { cwd: kanban, input: 'epsilon\n' }).toString().trim();
     const inner = execFileSync('git', ['mktree'], { cwd: kanban, input: `100644 blob ${blob}\tlanded\n` }).toString().trim();
     const tree = execFileSync('git', ['mktree'], { cwd: kanban, input: `040000 tree ${inner}\tkanban\n` }).toString().trim();
@@ -257,6 +260,7 @@ describe('the board\'s sync', () => {
     expect(await escaped('epsilon')).toBe('landed');
     expect(await escaped('delta')).toBe('');
     git(kanban, 'branch', '-D', 't/alpha');
+    git(seed, 'push', '-q', 'origin', ':refs/heads/t/zeta');
     git(kanban, 'update-ref', '-d', 'refs/remotes/origin/t/zeta');
     git(kanban, 'update-ref', '-d', 'refs/heads/main');
   });

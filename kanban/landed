@@ -703,3 +703,4 @@ the-checks-meet-no-unknown-type
 erlang-a-param-of-an-actor-or-null-receives-null
 destructuring-a-function-s-forwarded-instance-reply
 fix-the-board-s-start-test-times-out-under-load
+board-start-and-sync-tests-fail-under-load
