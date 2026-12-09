@@ -1,0 +1,39 @@
+---
+created: 2026-12-09
+---
+# A reply of a call on an actor of a union is an internal error
+
+From the review of `erlang-a-param-of-an-actor-or-null-receives-null`.
+
+```brevity
+@Box = *{ @who = { return "public" } }
+@Bin = *{ @who = { return "bin" } }
+m = (b @Box | null) -> {
+  if (b == null) { return "none" }
+  return b.who()
+}
+either = (b @Box | @Bin) -> { return b.who() }
+@go = { return m(@Box()) }
+@goEither = { return either(@Bin()) }
+```
+
+Each function, in a script of its own, on js and erlang: `internal: a reply's value reached js
+codegen with no type` (erlang the same, naming erlang). Rust compiles both. Not run on any target.
+
+What does compile, on all three:
+
+- `m` with its reply written (`(b @Box | null) : Text -> …`).
+- `m` with a param that isn't a union (`(b @Box, n Integer)`, `if (n == 0) { return "none" }`
+  then `return b.who()`).
+- `either` with the call bound first (`t Text = b.who()`, `return t`).
+- `return if (b == null) "none" else b.who()`, since
+  `erlang-a-param-of-an-actor-or-null-receives-null`: `valueTypeOf` (src/validate.js) reads a
+  call's receiver without its null.
+
+Want: each is typed, or refused at the reply as any reply of no type is ("A reply's value has no
+type"), never an internal error. A call on `@Box | @Bin` where both classes' `who` reply one type
+is that type (notes/every-name-is-typed-2026-12-08.md: a call on an instance of a class here is
+typed by its method's one reply); where they differ, the union. The guard's case: the forwarded
+reply of `return b.who()` after a `return` in an `if` above it.
+
+Tests: both functions, runtime, every target; the bound and typed forms beside them.

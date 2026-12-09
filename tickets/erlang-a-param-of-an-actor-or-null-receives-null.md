@@ -47,3 +47,10 @@ params, given an instance and given null, every target.
   `Value`.
 - Tests also: a call on the actor as an `if`'s branch (bound, in an `else if`, ending a block), and
   a public function's `@Box | null` param.
+- Refreshed onto `main` (2026-12-09), whose reply typing ("A reply's value has a type") refused
+  the ticket's own case on every target: a call through a `@Box | null` or `Actor | null` name had
+  no type, `valueTypeOf` (src/validate.js) matching the receiver's type against a class or `Actor`
+  exactly. It reads the receiver without its null. This ticket's tests cover it.
+- Left, filed as `a-reply-of-a-call-on-an-actor-of-a-union-is-an-internal-error` (Exterminate): a
+  call on the param replied after a guard's `return`, and on `@Box | @Bin`, are internal errors on
+  js and erlang, on `main` as here.
