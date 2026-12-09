@@ -7,6 +7,7 @@ describe('a destructure\'s names take their slots\' types', () => {
     Box = *(n Integer) -> {
       @get = () -> result: n
       @both = () -> { return n, "box" }
+      @mixed = () -> { return n, label: "box" }
     }
     pair = (s Anything) : (Text, Integer) -> { s as Text, 2 }
 
@@ -15,6 +16,17 @@ describe('a destructure\'s names take their slots\' types', () => {
       :result = b.get()
       n, label = b.both()
       return :result, :n, :label
+    }
+
+    @mixed = {
+      b = Box(1)
+      n, :label = b.mixed()
+      return :n, :label
+    }
+    fb = Box(2)
+    @mixedFile = {
+      n, :label = fb.mixed()
+      return :n, :label
     }
 
     @declared = {
@@ -27,6 +39,15 @@ describe('a destructure\'s names take their slots\' types', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'instance', from: 'c' } },
       { output: { id: '1', re: [{ result: 1, n: 1, label: 'box' }], ty: [{ result: 'Integer', n: 'Integer', label: 'Text' }], to: 'c' } },
+    );
+  });
+
+  it('a call on an instance replying a positional and a named value, held in a body and at file level', async () => {
+    await expectBehavior(script,
+      { input: { id: '3', op: 'mixed', from: 'c' } },
+      { output: { id: '3', re: [{ n: 1, label: 'box' }], ty: [{ n: 'Integer', label: 'Text' }], to: 'c' } },
+      { input: { id: '4', op: 'mixedFile', from: 'c' } },
+      { output: { id: '4', re: [{ n: 2, label: 'box' }], ty: [{ n: 'Integer', label: 'Text' }], to: 'c' } },
     );
   });
 

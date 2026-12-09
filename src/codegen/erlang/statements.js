@@ -1335,9 +1335,12 @@ function genDestructureAssign(ctx, s, typeEnv, sCtx, ssaEnv, I, lines, stmtIdx) 
 
   if (isDotCall || isActorFnCall) {
     const tempName = `Tmp_${stmtIdx}`;
-    lines.push(`${I}${tempName} = ${srcExpr},`);
     const hasPosItems = s.pattern.some(p => p.positional && !p.rest);
     const hasNamedItems = s.pattern.some(p => p.named || p.key !== undefined);
+    // An instance's reply comes back as its values, untagged: taking a named item, its last value
+    // is the named ones (bv_object_shaped), not a positional.
+    const packed = /^bv_object_pack\((bv_child_call_\(.*)\)$/s.exec(srcExpr);
+    lines.push(`${I}${tempName} = ${packed && hasNamedItems ? `bv_object_shaped(${packed[1]}, true)` : srcExpr},`);
     if (hasPosItems || hasNamedItems) {
       lines.push(`${I}{${tempName}_pos, ${tempName}_named} = ${tempName},`);
     }

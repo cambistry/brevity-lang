@@ -1530,7 +1530,7 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
           }
           // Destructure the response: named/key items read the named field,
           // positional items read by index.
-          lines.push(`${I}let ${tempName}_s = BvObject::pack(&${tempName});`);
+          lines.push(`${I}let ${tempName}_s = ${replyObject(s, tempName)};`);
           for (const item of s.pattern) {
             if (item.discard) continue;
             const accessor = item.positional
@@ -1976,11 +1976,19 @@ function genRustActorSet(s, typeEnv, sCtx) {
   return `{ let mut _nm = Map::new(); ${namedInserts} ${dispatch('&Value::Object(_nm)')}; }`;
 }
 
+// A destructure's reply as a Tuple. A remote one (\`tagged\`) is split by the tags it came with; an
+// instance's comes back as its values, untagged, so a pattern taking a named item reads its last
+// value as the named ones (\`shaped\`), not a positional.
+function replyObject(s, tempName, tagged = false) {
+  if (tagged) return `BvObject::tagged(&${tempName}, self.last_reply_ty.take())`;
+  return s.pattern.some(p => p.named || p.key !== undefined) ? `BvObject::shaped(&${tempName}, true)` : `BvObject::pack(&${tempName})`;
+}
+
 // A destructure of a call's reply: positional items by index, named ones by name. \`tagged\`: a
 // remote reply, split by the tags it came with (its last tag a map, its last value is its named
 // part).
 function bindReplyPattern(s, tempName, I, lines, tagged = false) {
-  lines.push(`${I}let ${tempName}_s = ${tagged ? `BvObject::tagged(&${tempName}, self.last_reply_ty.take())` : `BvObject::pack(&${tempName})`};`);
+  lines.push(`${I}let ${tempName}_s = ${replyObject(s, tempName, tagged)};`);
   for (const item of s.pattern) {
     if (item.discard) continue;
     const key = item.key !== undefined ? item.key : item.positional ? null : item.name;
