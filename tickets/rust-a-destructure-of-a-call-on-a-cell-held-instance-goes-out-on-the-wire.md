@@ -1,5 +1,6 @@
 ---
 created: 2026-12-08
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-a-destructure-of-a-call-on-a-cell-held-instance-goes-out-on-the-wire
 ---
 # Rust: a destructure of a call on a cell-held instance goes out on the wire
 
