@@ -23,6 +23,28 @@ describe('an instance\'s List reply, put in a reply\'s field', () => {
     @param = { return b.label }
     @paramNamed = { return l: b.label }
     @paramWhole = { b.label }
+    K = *{
+      kb = Box(2, label: "z")
+      @cell = { return kb.n }
+      @cellNamed = { return v: kb.n }
+      @cellWhole = { kb.n }
+      @cellBound = {
+        v Integer = kb.n
+        return v
+      }
+      @label = { return kb.label }
+      @keysBound = {
+        v = kb.keys()
+        return v
+      }
+    }
+    k = K()
+    @inClassCell = { return k.cell() }
+    @inClassNamed = { return k.cellNamed() }
+    @inClassWhole = { return k.cellWhole() }
+    @inClassBound = { return k.cellBound() }
+    @inClassLabel = { return k.label() }
+    @inClassKeys = { return k.keysBound() }
   `;
 
   it('a List of records, a List mapped from them, and a cell of our own', async () => {
@@ -53,6 +75,23 @@ describe('an instance\'s List reply, put in a reply\'s field', () => {
       { output: { id: '1', re: [{ x: [[{ key: 'a', time: 1 }]] }], ty: [{ x: ['%t', 'List', [':Entry']] }], to: 'c' } },
       { input: { id: '2', op: 'direct', from: 'c' } },
       { output: { id: '2', re: [1], ty: ['Integer'], to: 'c' } },
+    );
+  });
+
+  it('read in a class\'s function, of an instance the class holds: its cell, its published param, a call bound', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'inClassCell', from: 'c' } },
+      { output: { id: '1', re: [2], ty: ['Integer'], to: 'c' } },
+      { input: { id: '2', op: 'inClassNamed', from: 'c' } },
+      { output: { id: '2', re: [{ v: 2 }], ty: [{ v: 'Integer' }], to: 'c' } },
+      { input: { id: '3', op: 'inClassWhole', from: 'c' } },
+      { output: { id: '3', re: [2], ty: ['Integer'], to: 'c' } },
+      { input: { id: '4', op: 'inClassBound', from: 'c' } },
+      { output: { id: '4', re: [2], ty: ['Integer'], to: 'c' } },
+      { input: { id: '5', op: 'inClassLabel', from: 'c' } },
+      { output: { id: '5', re: ['z'], ty: ['Text'], to: 'c' } },
+      { input: { id: '6', op: 'inClassKeys', from: 'c' } },
+      { output: { id: '6', re: [['a']], ty: [['%t', 'List', ['Text']]], to: 'c' } },
     );
   });
 });

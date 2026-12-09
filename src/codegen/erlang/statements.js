@@ -37,6 +37,7 @@ import {
   erlRefKey,
   erlActorSet,
   genExpr,
+  packedReplies,
   genDotCallAwait,
   genChildDotCallAwait,
   genErlLambdaVarCall,
@@ -305,6 +306,13 @@ function genErlDepConstructorAsAssign(ctx, s, varName, typeEnv, stmtCtx, I, line
   lines.push(`${I}io:put_chars([json_encode(bv_reply_from_(New_msg_${seq})), $\n]),`);
   lines.push(`${I}New_addr_${seq} = await_new_response_(New_id_${seq}),`);
   genErlAsSend(ctx, varName, s.typeNameEnc, `New_addr_${seq}`, I, lines);
+}
+
+// A bind of a call on an instance this generic path reaches (one a class holds, say): its packed
+// reply's one value; a Tuple bind keeps it whole. \`code\` is generated first: it marks the reply.
+function oneOfInstance(code, s) {
+  if (packedReplies.get(s.value) !== 'instance' || (s.type === 'TypedAssign' && s.typeNameEnc === 'Tuple')) return code;
+  return `bv_object_one(${code}, ${erlString(s.name)})`;
 }
 
 function genLocals(ctx, body, typeEnv, sCtx, indent) {
@@ -714,10 +722,10 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
         } else if (needsAwait) {
           lines.push(`${I}${varName} = bv_object_one(${genDotCallAwait(ctx, s.value, typeEnv, stmtCtx)}, ${erlString(s.name)}),`);
         } else {
-          lines.push(`${I}${varName} = ${genExpr(ctx, s.value, typeEnv, stmtCtx)},`);
+          lines.push(`${I}${varName} = ${oneOfInstance(genExpr(ctx, s.value, typeEnv, stmtCtx), s)},`);
         }
       } else {
-        lines.push(`${I}${varName} = ${genExpr(ctx, s.value, typeEnv, stmtCtx)},`);
+        lines.push(`${I}${varName} = ${oneOfInstance(genExpr(ctx, s.value, typeEnv, stmtCtx), s)},`);
       }
     }
 

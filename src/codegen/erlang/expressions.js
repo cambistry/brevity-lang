@@ -1099,6 +1099,14 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
       const inner = genExpr(ctx, expr.object, typeEnv, sCtx);
       return `maps:get(${erlString(expr.property)}, ${inner}, null)`;
     }
+    // A member of an instance a name holds (a class's bind of one): a message to it, as a call with
+    // no args is.
+    if (isInstance(objStaticType) && (expr.object?.type === 'Identifier' || expr.object?.type === 'RefRead')) {
+      const call = { type: 'DotCallExpr', object: expr.object, method: expr.property, args: [], loc: expr.loc };
+      const code = genExpr(ctx, call, typeEnv, sCtx);
+      // Its reply packed as the call's is, read where the member is.
+      return packedReplies.has(call) ? packed(expr, packedReplies.get(call), code) : code;
+    }
     // Nothing says what an untyped local holds (a reply, say): read the field off
     // whatever value it is, as JS does.
     const untyped = objStaticType === undefined || objStaticType === null || objStaticType === 'Anything' || objStaticType === 'Tuple';
