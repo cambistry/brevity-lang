@@ -39,3 +39,16 @@ takes (`genRustDestructureAssignBody` in a body, `bindReplyPattern` for one held
 src/codegen/rust/statements.js): it's sent as a remote's is.
 
 Tests: the four above, every target, beside `__tests__/destructure/slot_types.test.js`.
+
+## Done
+
+- Rust (`genRustDestructureAssignBody`, src/codegen/rust/statements.js): a name's receiver class
+  came only from `selfSpawnedRefs` (locals a construction binds). A cell holding an instance (or a
+  pointer, an `over` loop's element) is read through `heldInstance` (now exported from
+  src/codegen/rust/expressions.js), as the expression path reads it, and dispatched to the
+  instance. The file-level path (`bindReplyPattern`) already worked once this did.
+- Erlang, found probing a class's function destructuring a call on its own cell
+  (`inner *Box = Box(5)` in `Holder`): `heldInstance` (src/codegen/erlang/expressions.js) took a
+  name or a call, not a cell's read, so the destructure sent with `to: null`.
+- `destructure/held_instance_calls.test.js`, every target: positional, named, mixed and a plain
+  bind; at file level, in a branch, in a class's function of its own cell.
