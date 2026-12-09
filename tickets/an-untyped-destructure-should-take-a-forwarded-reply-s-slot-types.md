@@ -41,3 +41,19 @@ Box = *{
 ```
 
 `a Integer, b Text = pair()` compiles. Want it typed as at file level, with a runtime test.
+
+## Done
+
+- A destructure of a call takes its slots' types through a forward: the called function's reply
+  that forwards a call is that call's (`oneReplyShape`'s `forward`; `forwardedShapes`,
+  src/validate.js: an own function or a lambda local by `ownCallShapes`, a call on an instance by
+  its class's method). `x, y = g()` where `g` returns `pair()`, or has it as its value, or is
+  public (`@g()`), types `x` and `y` as `pair`'s slots.
+- In a class's function, a call of one of the file's functions finds it in the file's actor
+  (`destructureSlots`): `a, b = pair()` there is typed as at file level.
+- Tests in `functions/forwarded_reply.test.js`, every target: by return, as the function's value,
+  a public function, and in a class's function.
+- Found: `a-class-function-s-destructured-name-reads-the-file-s-binding-of-that-name`
+  (Exterminate): the test's class names its locals `p, q` beside the file's `b`.
+- Not here: `x, y = g()` where `g` returns `b.pair()` (a call on an instance) is refused for its
+  arity on `main`; `destructuring-a-function-s-forwarded-instance-reply` (in Review) types that one.
