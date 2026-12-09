@@ -1,6 +1,6 @@
 ---
 created: 2026-12-09
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-lambda-local-replying-a-call-of-several-values-on-an-instance
+commit: https://github.com/cambistry/brevity-lang/commit/eb044e58c83a23d1d6c5d0b29ee097d584745954
 ---
 # A lambda local replying a call of several values on an instance
 
