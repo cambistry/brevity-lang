@@ -30,3 +30,22 @@ Tests: `@tailNamed` and `@boundNamed` at runtime on every target, beside
 `__tests__/types/value_types.test.js`.
 
 Before `no-type-is-a-compile-error-everywhere` (in WIP, flagged blocked) goes on.
+
+## Done
+
+- The cause (src/as_check.js): a function's value that is a call on an actor binds like a `return`
+  of it and forwards the reply whole (`returnTailCall`), but only for a constructed actor
+  (`onActor`); a `Reply`'s fields already covered an instance a local holds (`onUntyped`). Now the
+  tail does too, with the body's names in scope (`c = mk()`, then `c.get()`), for a call replying an
+  instance (`mk().get()`), and for a file-level bind of one (`fb = mk()`: an actorish name by its
+  value's type, as a construction's is).
+- `__tests__/types/value_types.test.js`, every target: `@tailNamed`, `@boundNamed`, `@fileNamed`,
+  each `re: [{ value: 10 }], ty: [{ value: 'Integer' }]`. Rust replied the value already but tagged
+  it `null`; it's tagged now.
+- Probed beside it: a mixed reply (`mk().both()`) forwards on every target. A named reply forwarded
+  by a call *of a function* as a function's value (`{ typedParam(mk()) }`), by a bound lambda's call,
+  or into a named field (`return r: mk().get()`) still reads one value: that's "a call for one value
+  replies one" and its forwarding question, `no-type-is-a-compile-error-everywhere` point 2 (the
+  user's call, pending). Destructuring a named value out of such a function
+  (`:value Integer = tp(Counter(10))`) fails on `main` too: `destructuring-a-function-s-forwarded-instance-reply`
+  (Exterminate).
