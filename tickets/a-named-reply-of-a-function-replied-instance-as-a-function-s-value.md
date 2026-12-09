@@ -1,6 +1,6 @@
 ---
 created: 2026-12-08
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-named-reply-of-a-function-replied-instance-as-a-function-s-value
+commit: https://github.com/cambistry/brevity-lang/commit/b077a0c04aec0e2e6a9a53ddbdb82c884be30b8f
 ---
 # A call on an instance a function replied, as a function's value, replies a named value
 
