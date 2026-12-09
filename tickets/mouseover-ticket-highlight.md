@@ -1,6 +1,6 @@
 ---
 created: 2026-12-08
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/mouseover-ticket-highlight
+commit: https://github.com/cambistry/brevity-lang/commit/db8d233bab248fd1e0dccd8015f37c37bae15a90
 ---
 # mouseover ticket highlight
 
