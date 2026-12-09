@@ -299,7 +299,9 @@ function genFn(ctx, fn) {
     if (p.positional) {
       const posIdx = posAt.get(p);
       if (p.defaultValue) {
-        paramLines.push(`${I}${erlVarName(p.name)} = case length(S_pos) > ${posIdx} of true -> lists:nth(${posIdx + 1}, S_pos); false -> ${dvOf(p)} end,`);
+        // A param that may hold an actor (\`b @Box | null\`, defaulting to null) is read as one.
+        const arg = `case length(S_pos) > ${posIdx} of true -> lists:nth(${posIdx + 1}, S_pos); false -> ${dvOf(p)} end`;
+        paramLines.push(`${I}${erlVarName(p.name)} = ${mayHoldBuiltActor(ctx, p) ? `bv_held_pid_(${arg})` : arg},`);
       } else if (mayHoldBuiltActor(ctx, p)) {
         paramLines.push(`${I}${erlVarName(p.name)} = bv_held_pid_(lists:nth(${posIdx + 1}, S_pos)),`);
       } else {

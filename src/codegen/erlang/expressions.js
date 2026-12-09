@@ -2103,7 +2103,9 @@ function genIfBranch(ctx, branch, typeEnv, sCtx) {
     if (branch.expr.type === 'FunctionCallExpr') {
       return `bv_object_one(${genExpr(ctx, branch.expr, typeEnv, sCtx)})`;
     }
-    return genExpr(ctx, branch.expr, typeEnv, sCtx);
+    // So does a call on an actor (\`b.who()\`): the branch's value is its reply's one value.
+    const code = genExpr(ctx, branch.expr, typeEnv, sCtx);
+    return packedReplies.has(branch.expr) ? `bv_object_one(${code})` : code;
   }
   // A body of one value, `if c { v }`, is that value, as `if (c) v` is: genExpr reads it.
   const [one] = branch.body ?? [];

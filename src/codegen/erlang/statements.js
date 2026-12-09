@@ -9,7 +9,7 @@ import { addressToken, memberOp, wireLabel } from '../wire_labels.js';
 import { _opre_join as joinAddress } from '../opre_tokens.js';
 import { argForParam } from '../../call_args.js';
 import { isDynamicTy } from '../ty_tags.js';
-import { isFn } from '../../type_enc.js';
+import { isFn, members } from '../../type_enc.js';
 import { typeText, classNameOf, hasType } from '../enc_names.js';
 import { returnsOnlySelf, slotOnlySelf } from '../../chains.js';
 import { bindLocalType, inferType } from '../../type_infer.js';
@@ -1615,14 +1615,17 @@ function genReplyNamedMap(ctx, named, typeEnv, sCtx) {
   return `#{${entries.join(', ')}}`;
 }
 
-// \`reply\`: the reply's value as code, when it's bound before the tag (\`Re\`), to tag a union
-// slot whose value is an expression.
 // An actor one of our classes built arrives from the wire as its address, which names one we
-// published: its process. So may a param of anything, or of \`Actor\`.
+// published: its process. So may a param of anything, of \`Actor\`, or of a union holding either
+// (\`@Box | null\`): a value of another member passes as it is.
 function mayHoldBuiltActor(ctx, p) {
-  return !hasType(p) || p.typeEnc === 'Actor' || (ctx?.program?.actors || []).some(a => a.name === classNameOf(p.typeEnc) && !a.singletonOf && !a.membersOf);
+  if (!hasType(p)) return true;
+  const ours = (t) => t === 'Actor' || (ctx?.program?.actors || []).some(a => a.name === classNameOf(t) && !a.singletonOf && !a.membersOf);
+  return members(p.typeEnc).some(ours);
 }
 
+// \`reply\`: the reply's value as code, when it's bound before the tag (\`Re\`), to tag a union
+// slot whose value is an expression.
 function genTyBody(ctx, fields, typeEnv, sCtx, reply = null) {
   // A name's type; a cell read by name (a private function's \`return n\`), its declared type.
   const nameType = (name) => (typeEnv.has(name) ? typeEnv.get(name) : (ctx.stateVarDecls || []).find(d => d.name === name)?.typeNameEnc);

@@ -20,7 +20,7 @@ import {
   classNeedsSpawnedInstances, rustTypeWireWrap, outerRead, rustSlotTag, rustArgTag,
   instDispatchAt, rustTypeTag, isFieldRead, cellInsert } from './types.js';
 import { isDynamicTy } from '../ty_tags.js';
-import { intLiteral, intFromValue, intToValue, intFromI64, intArithOp, intPow, intToUsize, valueArray } from './int_repr.js';
+import { intLiteral, intFromValue, intToValue, intFromI64, intArithOp, intPow, intToUsize, valueArray, INT_TYPE } from './int_repr.js';
 import { decLiteral, decFromValue, decArithOp, decPow } from './dec_repr.js';
 import { genRustLiftedLambda, genRustLocals, genRustValueCatchExpr, genRustCatchBodyStmt, genRustWhileStatementLine, genRustWhileStatement, rustFnReplay, rustHoleSubscribe, rustLiveSubscribe } from './statements.js';
 import { exitsOuterLabel } from '../label_exits.js';
@@ -1832,12 +1832,22 @@ ${subRegLines.join('\n')}
   throw new Error(`Unsupported Rust expression: ${expr.type}`);
 }
 
+// A branch's value as the \`if\` holds it. A call on an actor replies its packed reply: the branch
+// takes its one value, a Value, read as the \`if\`'s type when it has one.
+const RUST_TO_BREVITY = { i64: 'Integer', f64: 'Float', String: 'Text', bool: 'Boolean' };
+function rustBranchValue(raw, expr, targetType, typeEnv) {
+  if (!instancePackedReplies.has(expr)) return convertBranchExpr(raw, expr, targetType, inferType(expr, typeEnv));
+  const one = `{ let _r = ${raw}; BvObject::pack(&_r)${rustOne()} }`;
+  const t = targetType === INT_TYPE ? 'Integer' : RUST_TO_BREVITY[targetType];
+  return t ? convertFromValue(one, t) : one;
+}
+
 function genRustIfBranch(branch, typeEnv, eCtx, indent, targetType) {
   if (!branch) return `${indent}Value::Null`;
   // Simple expression form
   if (branch.expr) {
     const raw = genRustExpr(branch.expr, typeEnv, eCtx);
-    return `${indent}${convertBranchExpr(raw, branch.expr, targetType, inferType(branch.expr, typeEnv))}`;
+    return `${indent}${rustBranchValue(raw, branch.expr, targetType, typeEnv)}`;
   }
   // Block form with body: its names are its own.
   if (branch.body) {
@@ -1857,6 +1867,8 @@ function genRustIfBranch(branch, typeEnv, eCtx, indent, targetType) {
         } else {
           let val = genRustExpr(s.value, typeEnv, eCtx);
           if (s.typeNameEnc === 'Text' && s.value.type === 'StringLiteral') val += '.to_string()';
+          // A call on an actor's reply: its one value, read as the bind's type.
+          if (instancePackedReplies.has(s.value)) val = convertFromValue(`{ let _r = ${val}; BvObject::pack(&_r)${rustOne()} }`, s.typeNameEnc);
           lines.push(`${indent}let ${rustIdent(s.name)}: ${rustType(s.typeNameEnc)} = ${val};`);
         }
       } else if (s.type === 'DestructureAssign') {
@@ -1887,7 +1899,7 @@ function genRustIfBranch(branch, typeEnv, eCtx, indent, targetType) {
       } else if (s.type === 'ImplicitReturn') {
         lastTypedName = null;
         const raw = genRustExpr(s.expr, typeEnv, eCtx);
-        lines.push(`${indent}${convertBranchExpr(raw, s.expr, targetType, inferType(s.expr, typeEnv))}`);
+        lines.push(`${indent}${rustBranchValue(raw, s.expr, targetType, typeEnv)}`);
       } else if (s.type === 'WhileStatement') {
         lastTypedName = null;
         lines.push(genRustWhileStatement(s, typeEnv, indent, G.ctx.makeRetExpr));
@@ -1975,6 +1987,13 @@ function rustIfTails(expr) {
 function genRustIfExpr(expr, typeEnv, eCtx, indent, targetType) {
   // A branch whose value is `null` beside one that's a value: both are one Rust type, a Value.
   if (targetType === undefined && rustIfTails(expr).some(t => t?.type === 'NullLiteral')) targetType = 'Value';
+  const code = genRustIfOf(expr, typeEnv, eCtx, indent, targetType);
+  // So is one whose value is a call on an actor's reply (rustBranchValue), when nothing gives the
+  // \`if\` a type: a call is known to be one only once it's generated.
+  if (targetType === undefined && rustIfTails(expr).some(t => instancePackedReplies.has(t))) return genRustIfOf(expr, typeEnv, eCtx, indent, 'Value');
+  return code;
+}
+function genRustIfOf(expr, typeEnv, eCtx, indent, targetType) {
   const I = indent || '    ';
   const cond = genRustCondition(expr.cond, typeEnv, eCtx);
   const thenCode = genRustIfBranch(expr.then, typeEnv, eCtx, I + '    ', targetType);

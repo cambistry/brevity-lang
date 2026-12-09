@@ -2446,7 +2446,10 @@ function valueTypeOf(v, scope, ctx) {
     // (\`c.inc!(5)\`): its receiver.
     let sigs = receiverDoc(v, remotesParsed)?.[v.method];
     if (Array.isArray(sigs) && sigs.length && sigs.every(sig => sig.returnsSelf)) return 'Actor';
-    const recv = valueTypeOf(v.object, scope, ctx);
+    // A receiver that may be null (\`b @Box | null\`) is called only where it's guarded: the call
+    // is on what it holds there.
+    const held = valueTypeOf(v.object, scope, ctx);
+    const recv = isUnion(held) ? withoutNull(held) : held;
     if (v.method?.endsWith('!')) return actorValue(recv) ? recv : undefined;
     const one = (slots) => (slots?.length === 1 && slots[0].name === null ? slots[0].typeEnc : undefined);
     // A dependency's documented function, or one of an instance of its class (\`w Counter\`, typed by

@@ -136,6 +136,36 @@ const script = String.raw`
     b = @Box()
     return anActor(b)
   }
+  maybeBox = (b @Box | null) -> { return if (b == null) "none" else b.who() }
+  maybeActor = (b Actor | null) -> { return if (b == null) "none" else b.who() }
+  @maybeBoxGiven = { return maybeBox(@Box()) }
+  @maybeBoxNull = { return maybeBox(null) }
+  @maybeActorGiven = { return maybeActor(@Box()) }
+  @maybeActorNull = { return maybeActor(null) }
+  maybeNamed = (b: @Box | null) -> { return if (b == null) "none" else b.who() }
+  @maybeNamedGiven = { return maybeNamed(b: @Box()) }
+  @maybeNamedNull = { return maybeNamed(b: null) }
+  @maybeHeld = {
+    b = @Box()
+    return maybeBox(b)
+  }
+  boundIf = (b @Box) -> {
+    t Text = if (true) b.who() else "x"
+    return t
+  }
+  chainedIf = (b @Box, n Integer) -> { return if (n == 0) "zero" else if (n == 1) b.who() else "many" }
+  blockIf = (b @Box) -> {
+    t Text = if true {
+      u Text = "y"
+      b.who()
+    } else { "x" }
+    return t
+  }
+  @maybePub = (b @Box | null) -> { return if (b == null) "none" else b.who() }
+  @callInIf = { return boundIf(@Box()) }
+  @callInElseIf = { return chainedIf(@Box(), 1) }
+  @callEndingABlock = { return blockIf(@Box()) }
+  @toMaybePub = { return @maybePub(@Box()) }
 
   @toPublic = {
     r Text = @takes(@Box())
@@ -660,6 +690,62 @@ describe('passing an actor to a function', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'returnsActorBound', from: 'c' } },
       { output: expect.objectContaining({ id: '1', re: ['public'], to: 'c' }) },
+    );
+  });
+  it('an `@Box | null` param takes it, or null', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'maybeBoxGiven', from: 'c' } },
+      { output: expect.objectContaining({ id: '1', re: ['public'], to: 'c' }) },
+    );
+    await expectBehavior(script,
+      { input: { id: '2', op: 'maybeBoxNull', from: 'c' } },
+      { output: expect.objectContaining({ id: '2', re: ['none'], to: 'c' }) },
+    );
+  });
+  it('a named `@Box | null` param takes it, or null', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'maybeNamedGiven', from: 'c' } },
+      { output: expect.objectContaining({ id: '1', re: ['public'], to: 'c' }) },
+    );
+    await expectBehavior(script,
+      { input: { id: '2', op: 'maybeNamedNull', from: 'c' } },
+      { output: expect.objectContaining({ id: '2', re: ['none'], to: 'c' }) },
+    );
+  });
+  it('an `@Box | null` param takes one held in a local', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'maybeHeld', from: 'c' } },
+      { output: expect.objectContaining({ id: '1', re: ['public'], to: 'c' }) },
+    );
+  });
+  it('a call on it is the value of an `if`\'s branch: bound, in an `else if`, ending a block', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'callInIf', from: 'c' } },
+      { output: expect.objectContaining({ id: '1', re: ['public'], to: 'c' }) },
+    );
+    await expectBehavior(script,
+      { input: { id: '2', op: 'callInElseIf', from: 'c' } },
+      { output: expect.objectContaining({ id: '2', re: ['public'], to: 'c' }) },
+    );
+    await expectBehavior(script,
+      { input: { id: '3', op: 'callEndingABlock', from: 'c' } },
+      { output: expect.objectContaining({ id: '3', re: ['public'], to: 'c' }) },
+    );
+  });
+  it('a public function\'s `@Box | null` param takes it', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'toMaybePub', from: 'c' } },
+      { output: expect.objectContaining({ id: '1', re: ['public'], to: 'c' }) },
+    );
+  });
+  it('an `Actor | null` param takes it, or null', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'maybeActorGiven', from: 'c' } },
+      { output: expect.objectContaining({ id: '1', re: ['public'], to: 'c' }) },
+    );
+    await expectBehavior(script,
+      { input: { id: '2', op: 'maybeActorNull', from: 'c' } },
+      { output: expect.objectContaining({ id: '2', re: ['none'], to: 'c' }) },
     );
   });
 });
