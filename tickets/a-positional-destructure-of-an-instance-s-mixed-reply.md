@@ -21,3 +21,10 @@ Box = *(n Integer) -> {
 
 Want: the split by the reply's static shape (the class's method, `classMethods`), not by the
 pattern, on erlang and rust. Tests on every target, beside `slot_types.test.js`.
+
+## From review of `erlang-and-rust-a-destructure-of-an-instance-s-mixed-reply-miscounts` (2026-12-08)
+
+Erlang finds the instance's call by matching the generated code's text
+(`/^bv_object_pack\((bv_child_call_\(.*)\)$/`, `genDestructureAssign`,
+src/codegen/erlang/statements.js): a change to how that call is emitted turns the fix off
+silently. While here, mark the call where it's generated and read the mark.
