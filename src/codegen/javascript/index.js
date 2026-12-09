@@ -47,9 +47,20 @@ function resolveConstructorArgs(ctx, source, constructorArgs) {
 }
 
 let _moduleSeq = 0;
-async function loadModule(extract, compile, source, exportName = 'default', compileOptions = {}) {
+// The compiled text of a source with its options: the same input compiles to the same text, and a
+// test's cases compile the same sources again and again (a pair run as local and remote, each case).
+const _compiled = new Map();
+function compiledJs(extract, compile, source, compileOptions) {
+  const key = JSON.stringify([source, compileOptions]);
+  if (_compiled.has(key)) return _compiled.get(key);
   const { ast } = extract(source, { remotes: compileOptions.remotes });
   const output = compile(ast, { ...compileOptions, target: 'js' });
+  _compiled.set(key, output);
+  return output;
+}
+
+async function loadModule(extract, compile, source, exportName = 'default', compileOptions = {}) {
+  const output = compiledJs(extract, compile, source, compileOptions);
   // Append unique comment to bust data: URL import cache
   const unique = output + `\n// _seq${_moduleSeq++}`;
   const dataUrl = `data:text/javascript;charset=utf-8,${encodeURIComponent(unique)}`;
