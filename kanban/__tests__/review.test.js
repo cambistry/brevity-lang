@@ -124,7 +124,7 @@ describe('the tests a branch needs', () => {
   });
 });
 
-// A refresh runs lighter tests than the full suite (memory/workflow.md): landing runs that.
+// A refresh runs lighter tests than the full suite (.claude/commands/work.md): landing runs that.
 describe('the tests a refresh runs', () => {
   it('js as a smoke test, and the test files the branch changes on erlang and rust', () => {
     expect(refreshTestsFor(['src/parser.js', '__tests__/types/a.test.js', 'notes/n.md'])).toBe(

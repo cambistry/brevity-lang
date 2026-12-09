@@ -35,7 +35,7 @@ In `.kanban`, `git pull --rebase` first; then `git fetch origin` in the main che
 
 ## Probing it
 
-Read is not enough: probe the general path (memory/compiler.md, memory/ticket_worktrees.md
+Read is not enough: probe the general path (memory/compiler.md, .claude/commands/work.md
 "Self-review"). The same shape in its other places: handler and file level, a class's function, a
 lambda; bare, named and as a function's whole value; a typed name and an untyped bind.
 
@@ -80,7 +80,7 @@ Written for someone reading it cold, in this order:
 
 ## Carrying out the answer
 
-Only on the user's word, and only that ticket (memory/workflow.md, memory/ticket_worktrees.md):
+Only on the user's word, and only that ticket (memory/workflow.md):
 
 - **accept:** its line from `.kanban/lists/review` to the bottom of `lists/accepted`, committed
   `order`; then `git pull --rebase` and `git push origin kanban`, separate calls; check

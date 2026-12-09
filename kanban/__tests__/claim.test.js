@@ -183,7 +183,7 @@ describe('a claim\'s life', () => {
 
 // Landing and refreshing claim a ticket as working one does, its list unchanged (`work: land` or
 // `work: refresh` in the claim): a landing claim on any Accepted ticket holds the one landing
-// slot; a refresh claim holds its ticket in Review alone. memory/workflow.md, the work order.
+// slot; a refresh claim holds its ticket in Review alone. .claude/commands/work.md, the work order.
 describe('landing and refresh claims', () => {
   // `lists` written and pushed from `name`'s station, as a board's move would.
   const setLists = (name, lists) => {

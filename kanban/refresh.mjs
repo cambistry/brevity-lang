@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Brings one ticket in Review up to main, from the main checkout (the work order's second duty,
-// memory/workflow.md):
+// .claude/commands/work.md):
 //
 //   node kanban/refresh.mjs [<slug>] [--test "<command>"]
 //

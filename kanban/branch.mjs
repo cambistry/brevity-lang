@@ -25,7 +25,7 @@ export function testsFor(files, command) {
   return component ? component.test : command;
 }
 
-// The lighter tests a refresh of a ticket in Review runs (memory/workflow.md), for a branch
+// The lighter tests a refresh of a ticket in Review runs (.claude/commands/work.md), for a branch
 // changing `files`; null when it changes nothing a test reads. The board's alone for a branch in
 // kanban/ only. Otherwise the js project as a smoke test; the erlang, rust and browser projects
 // whole when the branch changes their own code (the browser's: the page's, and the front end it
@@ -67,7 +67,7 @@ export function catchUp(repo) {
 }
 
 // The ticket's worktree: as it is, or made from its pushed branch (another station's), with the
-// shared caches linked and the cargo workspaces cloned, as memory/ticket_worktrees.md sets one up.
+// shared caches linked and the cargo workspaces cloned, as .claude/commands/work.md sets one up.
 export function ensureWorktree(repo, slug) {
   const wt = worktreeOf(repo, slug);
   if (fs.existsSync(wt)) return wt;

@@ -1,0 +1,218 @@
+---
+description: Work the ticket cycle: land Accepted, refresh Review, resume WIP, take from Queued
+argument-hint: "[accepted | wip | queued]"
+---
+
+Work the board's tickets for the user. Arguments: `$ARGUMENTS`
+
+This command is the user's word to start, and it is a self-supervised run: each ticket is
+committed on its branch, readied and left, with no report-and-wait between tickets. A turn never
+ends on a question to the user: park the ticket ([Parking](#parking-a-ticket)) and take the next
+in the same turn. Commit, test and filing rules are memory's (memory/workflow.md,
+memory/testing.md); this file is the cycle and each step's procedure.
+
+## Which work
+
+| Arguments | Steps of the work order | Stops when |
+|---|---|---|
+| none | 1 to 5, the whole order | `claim.mjs work` prints nothing |
+| `accepted` | 1 alone | nothing Accepted is left to land, or another station holds the landing slot |
+| `wip` | 3 and 4 | no ticket of this station's in WIP can move: each is in Review or still blocked |
+| `queued` | 3, 4, then 5 | this station's WIP is as for `wip`, and Queued has no unclaimed ticket |
+
+Anything else: name the variants and stop. A variant never does a step outside its row: `wip`
+and `queued` land and refresh nothing; `accepted` touches no ticket in WIP or Queued.
+
+## The work order
+
+Checked between tickets, never mid-ticket (one test process at a time: a WIP ticket's run leaves
+no bandwidth for another). One ticket a pass, then from the top again.
+`node kanban/claim.mjs work` says which, as `land|refresh|resume|unblock|queued <slug>`; under a
+variant, take only the lines of its steps (read the board for a step `work` didn't reach:
+`npm run board -- --print accepted active queued`).
+
+1. **Land** the top Accepted ticket, while no other station lands ([Landing](#landing)).
+   `node kanban/claim.mjs accepted` first: it moves to Done each Accepted ticket already on
+   `main`, and lists the rest.
+2. **Refresh** the first ticket in Review behind `main` that no other station refreshes
+   ([Refreshing](#refreshing)). Only while nothing is Accepted: a landing moves `main`, and every
+   ticket in Review is behind it again. While another station lands, go on to 3.
+3. **Resume** this station's ticket in WIP not flagged blocked.
+4. **Unblock** one of this station's flagged blocked whose blocker has resolved (its questions
+   answered on the ticket, the tickets it waited on landed), with no other of its own in WIP
+   unflagged ([Unblocking](#unblocking)).
+5. **Take** the top of Queued ([Starting a ticket](#starting-a-ticket)).
+
+Then, per ticket: claimed > done and green > self-reviewed > readied with `kanban/review.mjs` >
+the next. One ticket at a time, never two in one tree.
+
+- A ticket in Review already on `main` (no `t/<slug>` on origin, a `commit:` in its front matter)
+  needs nothing: it waits for acceptance, and once accepted `claim.mjs accepted` moves it to Done.
+- A rejected ticket (the `rejected` list) is taken up as an unblocked one: after the active
+  ticket, before any new Queued one ([Rejected](#rejected)).
+- Review → Accepted and Won't Do are the user's moves, never made here.
+
+## Starting a ticket
+
+Every ticket is worked on its own branch, in a worktree under `.worktrees/`. The main checkout
+stays on `main` for the user's design sessions: never switched off `main`, never edited for
+ticket work. (Tickets sometimes need the user while they're away: a parked branch lets the queue
+move on, and a separate worktree keeps ticket work out of the tree other sessions use.)
+
+1. **Claim it:** `node kanban/claim.mjs next` (the top Queued ticket no station claims; it prints
+   the slug) or `node kanban/claim.mjs claim <slug>`. It moves the line to the bottom of WIP and
+   pushes. Exit 2: another station holds it; take the next. A ticket the user moved to WIP on
+   this station's board is claimed already. A station may hold several claims. A claim released
+   (`claim.mjs release <slug>`) puts the ticket back in Queued, where it was, never left in WIP
+   unclaimed.
+2. **The worktree,** from the main checkout:
+   ```
+   git worktree add .worktrees/<slug> -b t/<slug> main
+   ln -s ../../node_modules .worktrees/<slug>/node_modules
+   ln -s ../../../rust/cache .worktrees/<slug>/rust/cache
+   cp -cR rust/w* .worktrees/<slug>/rust/
+   cp rust/src/main.rs .worktrees/<slug>/rust/src/
+   ```
+   - The cache is keyed by a hash of the generated Rust, so sharing it is safe.
+   - The cargo workspaces are cloned, never linked (APFS copy-on-write: instant). They hold the
+     compiled dependencies; a clone shares no mutable state, so even an accidental parallel run
+     can't poison another tree.
+   - `rust/src/main.rs` is gitignored; without it, cargo in `rust/w*` fails to parse the parent
+     `rust/Cargo.toml` ("no targets specified").
+   - Entries built in a worktree record its test paths: removing the worktree makes the sweep
+     drop them, and `main` rebuilds those tests after landing. Expected. If Rust results are
+     inexplicable, suspect the shared cache and ask.
+3. **Design questions first:** a ticket's design questions go to the user, and the answers into
+   the ticket, before its code. One a sensible default settles is settled: the default written
+   into the ticket, the narrower decision filed as a follow-up. One it can't: park the ticket.
+4. **Work, test and commit inside `.worktrees/<slug>`.** Name it in every command
+   (`cd .worktrees/<slug> && …`) rather than trusting a carried `cd`. From a worktree, the ticket
+   is `../../.kanban/tickets/<slug>.md`; ticket text and board moves happen in `.kanban`
+   (memory/workflow.md).
+5. After each `WIP:` commit, `node kanban/claim.mjs touch <slug>`, so the claim doesn't go stale.
+
+## Parking a ticket
+
+A ticket is blocked when the work moves on to another while it waits: on a question for the user
+that a sensible default can't settle, or on other tickets that must land first. Any question
+counts, not only design: scope, whether to land, what to defer.
+
+1. A `## Blocked` section on the ticket in `.kanban`, committed and pushed on `kanban`: what it
+   waits on (the question, the options and the leaning; or the tickets, by slug), what's done,
+   what's next. Enough to resume from cold: memory of the ticket won't survive compaction.
+2. Commit on `t/<slug>` with the message `WIP: <slug>` (branch only). Never stash: stashes are
+   shared across worktrees and invisible on the board.
+3. For a question: ask in chat, naming the slug, and send a push notification.
+4. `node kanban/claim.mjs block <slug>` (it stays in WIP, claimed), then on in the work order.
+
+**Merge trouble is never "blocked"** (2026-12-08): a rebase conflict, a red suite after a rebase,
+or `main` unable to catch up is settled in the same pass. Resolve the conflict keeping both
+sides' intent; where they collide, the newest landed decision wins; say in chat what was
+resolved. When the main checkout can't catch up (the user's uncommitted edits), rebase the branch
+onto `origin/main` in its worktree instead. Only two of the user's decisions contradicting is a
+question, and then the ticket waits on that one question.
+
+## Unblocking
+
+- The user answered: write the answer into the ticket in `.kanban`, in place of `## Blocked`, as
+  a decision. The tickets it waited on landed: drop the section and `git rebase main`.
+- Finish the active ticket first. Then `node kanban/claim.mjs unblock <slug>` and resume it,
+  before any new Queued ticket.
+
+## Rejected
+
+A ticket the user rejects from Review goes to the `rejected` list, and its open `## Rejected`
+section (no `Answered by` line) says why; `--print` marks it `!rejected`. Read that before the
+fix. Its work is still on its branch, its worktree kept: fix it there and ready it again with
+`review.mjs`. A fix filed as its own ticket goes to Review with
+`review.mjs <fix> --answers <rejected-slug>`, which moves the rejected one back with it;
+`land.mjs` answers the section when it lands.
+
+## Self-review
+
+Before readying, review the ticket's own diff (`git diff main...`) as anyone's is reviewed, not
+from memory of the work. Readying waits until that review would say a plain "accept". "Accept
+with follow-up" means do the follow-up first, or file it (the top of To Do) and name it on the
+ticket. (Reviews kept coming back "accept, but fill this gap", each one the author could have
+caught.)
+
+1. **Each case the ticket names has a test.** Where codegen reads the change, a runtime test on
+   every target, not only a compile test.
+2. **The general path.** Probe the same shape in its other places: handler and file level, a
+   guard and a tail, positional and named args, the deferred path. Fix what's broken, or file it.
+3. **No duplicate logic.** Before writing a helper, grep for one that exists, and reuse or extend
+   it.
+4. **No gap left only in prose.** Whatever the Done section admits is either fixed or a filed
+   ticket it names.
+5. **Clean-up:** stale ticket sections removed; lint-level issues fixed (imports, dead code); the
+   test command picked for what changed, the board's tests too when `kanban/` changed.
+
+## Readying for Review
+
+1. Uncommitted edits to the ticket's file in `.kanban` (a Blocked section, a decision): commit
+   and push them on `kanban` first.
+2. The work is on the branch: everything committed in the worktree, and `git status --short` in
+   the main checkout shows none of it. (A `cd` that carried back to the main checkout once left a
+   ticket's edits there.)
+3. From the main checkout: `node kanban/review.mjs <slug> --test "<command>"`.
+   - The full suite, `npm run test`, for compiler and target work.
+   - `npm run test && npm run test:board` when it changes the compiler and the board. A branch
+     changing only `kanban/` runs the board's tests alone, chosen by the script.
+   - A test-only branch: only its tests, on every project that runs them (memory/testing.md).
+
+   It brings `main` up to `origin/main`, rebases the branch onto it, runs the tests, pushes
+   `t/<slug>` and moves the ticket to Review, its claim released. The worktree stays.
+4. A conflict or a red run stops it, nothing pushed: fix it in the worktree and run it again at
+   once. Never stash or touch the user's edits.
+
+## Landing
+
+An Accepted ticket, any station's, the top one first:
+
+```
+node kanban/land.mjs <slug> --message <file> --test "<command>"
+```
+
+The message is in a scratchpad file; the test command is chosen as for readying.
+
+- It claims the one landing slot. Exit 2: another station lands; go on in the work order (under
+  `accepted`: say so and stop).
+- It takes the branch as origin has it, brings `main` up, rebases the branch locally and runs the
+  suite on it, always once. Red, nothing lands. Green, it squashes onto the merge base with the
+  slug appended to `kanban/landed`, fast-forwards `main`, pushes `main`, removes the branch (here
+  and on origin) and the worktree, writes the landing commit's link in the ticket and moves it to
+  Done. A push refused because another station landed first goes round again by itself.
+- The landing claim drops every station's refresh claims.
+- A conflict or a red run keeps the landing claim: settle it and land again at once, the slot
+  held. An obvious conflict (a neighbour's change beside the ticket's): resolve it in the
+  worktree, commit, land again; repeat until it lands.
+- One that needs the user's input: a `## Blocked` section saying what, the ticket flagged
+  blocked; landing it again waits for the answer.
+
+## Refreshing
+
+`node kanban/refresh.mjs`, no test command: it picks the lighter tests itself. It takes the first
+ticket in Review whose branch on origin is behind `main` and that no other station refreshes,
+claims it, takes the branch as origin has it (in a worktree made for it when this station has
+none, removed after), rebases, tests, pushes and releases the claim. One ticket a run.
+
+- A landing claim drops its claim: it checks before its tests and before its push, and a dropped
+  one stops it, nothing pushed (`dropped`). Go on in the work order.
+- A conflict or a red run keeps the claim and the worktree: settle it there and run
+  `refresh.mjs <slug>` again.
+
+## Limits
+
+- One test process at a time across all worktrees, the main checkout included. If the user says
+  they're running the suite, start none.
+- A `t/*` branch is pushed only by `review.mjs` and `refresh.mjs`; `main` only by `land.mjs`.
+- A landing or refresh claim quiet 30 minutes is taken over; `land.mjs` touches its claim each
+  try.
+- Never throttled: no check-ins between tickets, no wrapping up early, no scope shrunk to finish
+  sooner.
+
+## The end
+
+When the row's stop condition holds, report once: each ticket landed, refreshed, readied or
+parked, in a line apiece with its slug; each question still open, with its slug; and what stopped
+the run.

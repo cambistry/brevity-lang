@@ -307,7 +307,7 @@ function behindMain() {
     && !tryGit('merge-base', '--is-ancestor', 'refs/remotes/origin/main', `refs/remotes/origin/t/${s}`));
 }
 
-// What this station does next, in the work order (memory/workflow.md), one line each:
+// What this station does next, in the work order (.claude/commands/work.md), one line each:
 //   land <slug>      the top Accepted ticket, the landing slot free or this station's
 //   refresh <slug>   the first ticket in Review behind main that no other station refreshes
 //   resume <slug>    this station's ticket in Active not flagged blocked
