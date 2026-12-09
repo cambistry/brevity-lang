@@ -31,6 +31,5 @@ Tests: the case above on every target, beside `__tests__/destructure/slot_types.
 - Tests, every target (`slot_types.test.js`): `n, :label = b.mixed()`, `b` in a body and at file
   level. Probed too, each passing on js, erlang and rust: `:label = b.mixed()` alone, `(n, :label)`,
   `n, ... = b.mixed()`.
-- Left as it is: a destructure taking only positionals of such a reply reads by the pattern, so
-  `(n) = b.mixed()` would count the named part; the reply's static shape isn't read here. None of the
-  probed forms meets it.
+- A destructure taking only positionals of such a reply reads by the pattern, so `(n) = b.mixed()`
+  would count the named part: `a-positional-destructure-of-an-instance-s-mixed-reply` (To Do).
