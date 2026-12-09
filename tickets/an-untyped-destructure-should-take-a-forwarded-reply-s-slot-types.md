@@ -24,3 +24,20 @@ The same for `g = () -> { pair() }` and a public `@g`. Compiled on js, erlang an
 
 Want: `x, y = g()` types `x` and `y` as `pair`'s slots, as `x, y = pair()` does. Runtime tests on
 every target.
+
+## Note from review of `the-checks-meet-no-unknown-type` (2026-12-09)
+
+The same gap from a class's function: a destructure of a file-level function's reply gets no slot
+types there. On `main` and that branch, js, erlang and rust:
+
+```brevity
+pair = () -> { return 1, "x" }
+Box = *{
+  @run = {
+    a, b = pair()                 \ "'a' needs a type: nothing gives its slot one. Write it: 'a T'"
+    return a
+  }
+}
+```
+
+`a Integer, b Text = pair()` compiles. Want it typed as at file level, with a runtime test.
