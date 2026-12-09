@@ -1,5 +1,6 @@
 ---
 created: 2026-12-08
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/erlang-a-param-of-an-actor-or-null-receives-null
 ---
 # Erlang: a param of an actor or null receives null
 
