@@ -701,3 +701,4 @@ no-type-is-a-compile-error-everywhere
 a-callback-s-reply-is-awaited-wherever-it-s-a-function-s-value
 the-checks-meet-no-unknown-type
 erlang-a-param-of-an-actor-or-null-receives-null
+destructuring-a-function-s-forwarded-instance-reply

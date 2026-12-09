@@ -28,7 +28,7 @@ import { resolveNames } from './names.js';
 import { resolveTypeNames } from './type_names.js';
 import { markCallResultTypes, markFieldTypes, markForwardedReplies, markReplyShapes } from './call_types.js';
 import { checkInitOrder } from './init_order.js';
-import { returnShapes, returnPaths, docReturnShapes, fieldAcrossReturns, mergeShapes, mergeTypesEnc, withTailReply, lambdaLocals, bodied, bodyValue } from './return_shapes.js';
+import { returnShapes, returnPaths, docReturnShapes, fieldAcrossReturns, mergeShapes, mergeTypesEnc, withTailReply, lambdaLocals, bodied, bodyValue, scopeTypesEnc } from './return_shapes.js';
 import { parseDecimalLiteral, isTerminatingDivision } from './codegen/decimal_utils.js';
 import { MATH_METHODS } from './math_methods.js';
 import { BUILTIN_TYPE_NAMES, launchStatement } from './ast.js';
@@ -5261,7 +5261,8 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
   // A call to something in this file: its label, the shape of its returns for
   // the named-field checks, and the definitions it can reach (`fns`).
   const shadowed = (name) => body.some(b => (b.type === 'Assign' || b.type === 'TypedAssign') && b.name === name);
-  const resolveCall = (callSrc) => {
+  // \`objType\`: a receiver's class by its name, from the scope the call is written in.
+  const resolveCall = (callSrc, objType = resolveObjType) => {
     if (callSrc.type === 'FunctionCallExpr' && callSrc.callee?.type === 'Identifier') {
       const name = callSrc.callee.name;
       if (dependencyNames?.has(name) || shadowed(name)) return null;
@@ -5273,7 +5274,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
       if (fns?.length) return { label: name, shape: null, fns };
     } else if (callSrc.type === 'DotCallExpr' && (callSrc.object?.type === 'Identifier' || callSrc.object?.type === 'RefRead')
         && !dependencyNames?.has(callSrc.object.name)) {
-      const typeName = resolveObjType(callSrc.object.name);
+      const typeName = objType(callSrc.object.name);
       const method = callSrc.method.startsWith('@') ? callSrc.method : '@' + callSrc.method;
       // The class that declares the method: the receiver's class, else the
       // nearest ancestor (later supertypes win, as in resolveSuperclassChain).
@@ -5359,11 +5360,17 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
   // a function being resolved is the shapes found so far.
   const resolving = new Set();
   const forwardFrom = (fn) => (call) => {
-    if (call.type !== 'FunctionCallExpr' || call.callee?.type !== 'Identifier' || resolving.has(fn)) return null;
-    const inner = lambdaLocals(fn.body).get(call.callee.name);
+    if (resolving.has(fn)) return null;
+    const inner = call.type === 'FunctionCallExpr' && call.callee?.type === 'Identifier' ? lambdaLocals(fn.body).get(call.callee.name) : undefined;
     if (inner) return returnShapes(withTailReply(bodied(inner)), fnOuterTypes(fn));
+    // A call on a receiver is resolved by the receiver's type where the call is written.
+    const scope = scopeTypesEnc(fn.params, Array.isArray(fn.body) ? fn.body : null, fnOuterTypes(fn));
+    const objType = (name) => {
+      const t = scope.get(name);
+      return t === undefined ? null : classOfEnc(t, actorByName) ?? (typeof t === 'string' && !t.includes(':') ? t : null);
+    };
     resolving.add(fn);
-    try { return callReturns(call)?.shapes ?? null; } finally { resolving.delete(fn); }
+    try { return callReturns(call, call.type === 'DotCallExpr' ? resolveCall(call, objType) : resolveCall(call))?.shapes ?? null; } finally { resolving.delete(fn); }
   };
   const callReturns = (callSrc, resolved = resolveCall(callSrc)) => {
     // A lambda local replies what its body does, with this body's names in scope.

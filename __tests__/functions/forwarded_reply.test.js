@@ -43,6 +43,44 @@ describe('a reply that forwards one call', () => {
     }
     k = Fwd()
     @inClass = { return k.fwd() }
+    Counter = *(n Integer) -> {
+      @get = () -> value: n
+    }
+    tp = (c Counter) -> { return c.get() }
+    tv = (c Counter) -> { c.get() }
+    tb = (c Counter) -> {
+      v (value: Integer) = c.get()
+      return v
+    }
+    @viaReturn = {
+      :value Integer = tp(Counter(10))
+      return :value
+    }
+    @viaValue = {
+      :value Integer = tv(Counter(11))
+      return :value
+    }
+    @viaBind = {
+      :value Integer = tb(Counter(12))
+      return :value
+    }
+    Sub = Counter ^ *{ @more = { 1 } }
+    ti = (c Sub) -> { return c.get() }
+    @inherited = {
+      :value Integer = ti(Sub(13))
+      return :value
+    }
+    tq = (bx Box) -> { return bx.pair() }
+    @pairs = {
+      x Integer, y Integer = tq(Box())
+      return x + y
+    }
+    held *Counter = Counter(14)
+    th = () -> { return held.get() }
+    @cell = {
+      :value Integer = th()
+      return :value
+    }
   `;
 
   it('two values, by return, as the value, on an instance, public, chained, a lambda local', async () => {
@@ -87,6 +125,23 @@ describe('a reply that forwards one call', () => {
       { output: { id: '3', re: [1, { x: 'y' }], ty: ['Integer', { x: 'Text' }], to: 'c' } },
       { input: { id: '4', op: 'inClass', from: 'c' } },
       { output: { id: '4', re: [3, 4], ty: ['Integer', 'Integer'], to: 'c' } },
+    );
+  });
+
+  it('an instance\'s reply a function forwards, destructured by its caller: by return, as the value, bound, inherited, positional, from a cell', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'viaReturn', from: 'c' } },
+      { output: { id: '1', re: [{ value: 10 }], ty: [{ value: 'Integer' }], to: 'c' } },
+      { input: { id: '2', op: 'viaValue', from: 'c' } },
+      { output: { id: '2', re: [{ value: 11 }], ty: [{ value: 'Integer' }], to: 'c' } },
+      { input: { id: '3', op: 'viaBind', from: 'c' } },
+      { output: { id: '3', re: [{ value: 12 }], ty: [{ value: 'Integer' }], to: 'c' } },
+      { input: { id: '4', op: 'inherited', from: 'c' } },
+      { output: { id: '4', re: [{ value: 13 }], ty: [{ value: 'Integer' }], to: 'c' } },
+      { input: { id: '5', op: 'pairs', from: 'c' } },
+      { output: { id: '5', re: [3], ty: ['Integer'], to: 'c' } },
+      { input: { id: '6', op: 'cell', from: 'c' } },
+      { output: { id: '6', re: [{ value: 14 }], ty: [{ value: 'Integer' }], to: 'c' } },
     );
   });
 });
