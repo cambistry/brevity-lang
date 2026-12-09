@@ -1,6 +1,6 @@
 ---
 created: 2026-12-08
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-function-field-built-here-holds-the-function-not-its-address
+commit: https://github.com/cambistry/brevity-lang/commit/f9ac8e7dce6f051ea95c800f75d9fae5fa0a5c83
 ---
 # A function field built here holds the function, not its address
 
