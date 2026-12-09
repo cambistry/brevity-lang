@@ -1,5 +1,6 @@
 ---
 created: 2026-12-08
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/board-start-and-sync-tests-fail-under-load
 ---
 # Board tests "the board starting" and "the board's sync" fail intermittently
 
