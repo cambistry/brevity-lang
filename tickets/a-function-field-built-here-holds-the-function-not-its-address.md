@@ -41,3 +41,47 @@ Want: `&own` in a construction's arg (a type's, a class's) is the function's add
 - Tests in `__tests__/classes/packed_replies.test.js`: built in the handler, a constant, a cell,
   and the value replied with the address in its field.
 - Found: `js-a-term-value-as-a-function-s-value-replies-its-in-memory-form` (Exterminate).
+
+## Sent back from review (2026-12-08)
+
+The work stays on `t/a-function-field-built-here-holds-the-function-not-its-address` (origin):
+resume there.
+
+**Half the ticket.** `r.f()` comes back here as the function's whole value only. Probed at
+runtime on js and erlang, the branch beside `main` (each compiles on js, erlang and rust on both):
+
+```brevity
+term R(Integer, f: () -> (Integer))
+own = { 5 }
+@builtReturn = {
+  r = R(0, f: &own)
+  return r.f()
+}
+@builtNamed = {
+  r = R(0, f: &own)
+  return v: r.f()
+}
+```
+
+| Form | `main` | branch, js | branch, erlang |
+|---|---|---|---|
+| `r.f()` as the whole value (built here, aliased `r = lone`, typed `r R = …`, from a lambda, from a List) | posts to the function | `5` | `5` |
+| `return r.f()` | posts to the function | `5` | `null` |
+| `return v: r.f()` | posts to the function | `{ v: {} }` | `{ v: null }` |
+| an instance's, `return v: k.one()` | `{ v: 3 }` | `{ v: 3 }` | `{ v: 3 }` |
+
+js's `{}` looks like an unawaited promise. An instance's call is right in both forms, so the gap
+is the field path's. The ticket's tests use the whole-value form only.
+
+Also seen, not this ticket's to fix: inside a class's body,
+`Inner = *{ @g = { r = R(0, f: &own); r.f() } }` fails as on `main` (js an error; erlang posts to
+`~own` from `:~Inner:1:g`): the address resolves against the instance, not the file.
+
+Before readying again:
+1. `return r.f()` and `return v: r.f()` reply `5` and `{ v: 5 }`, `ty` `Integer`, on every target
+   (erlang's `return` path; js's and erlang's named reply).
+2. Runtime tests, every target, of both forms, with the value built here and with a constant.
+3. The class-body case named on `an-own-function-as-a-class-s-construction-arg`, or filed at the
+   top of To Do and named here.
+4. Self-review: the call through a field in a guard, an `if` as a value, an arg of another call,
+   and bound then replied.
