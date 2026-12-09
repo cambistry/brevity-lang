@@ -28,9 +28,13 @@ it's met: rust reads a marked one wrongly (`as Item: got null`, `type_reply_deco
 - `valueType` (the bind check's value) types a value that mentions a call, and a name missing from
   the scope's types, by `inferType`; it returned null for both, so `t Text = reduce 0, xs, …` went
   unchecked.
-- A destructure's items are typed in `refuseUntypedBinds`, after the body's checks:
-  `checkDestructuredReads` then judges each typed bind of a destructured name, as any bind of a
-  typed name is.
+- A destructure's items are typed in the body's checks: `bindItems` (`validateBody`) puts each
+  item's type (written, marked, or its slot's) into the scope the checks keep, so they judge a read
+  of it as any typed name's, a value reading it (`t Text = a + 1`) and a block's read too. A lambda
+  bound to a name takes the names around it that its params don't shadow (`withOuterNames`), as a
+  slot's lambda did: a captured destructured name is judged in it, and a param of the same name
+  shadows it. A lambda's body can't bind an enclosing name again (refused), so its params are all
+  that shadow.
 - `returnShapes` leaves a slot it can't type `undefined`, and `destructureSlots`' `oneShape`
   refuses that, not `Anything`: a written `Anything` slot destructures. `checkAnnotationCovers`
   still skips an untyped slot. `returnShapes` runs in the body checks, before every slot is
@@ -39,7 +43,12 @@ it's met: rust reads a marked one wrongly (`as Item: got null`, `type_reply_deco
   (`handleTypedAssign_Generic`); it didn't build, on `main` too.
 - The send's data reply on an instance stays as the ticket says (typed where it's used).
 - `types/checks_meet_types.test.js`: the reduce bind and three destructured names refused; a
-  written `Anything` slot destructured, every target.
+  value reading one, a block's read and a lambda's capture refused; a lambda's and a slot
+  lambda's (`List.map`, `reduce`) param shadowing one compiles; a written `Anything` slot
+  destructured, every target.
+- Filed `rust-a-map-s-braced-function-ending-in-return-doesn-t-build` (Exterminate): the review's
+  `List.map(…, (a Text) -> { t Text = a; return t })` doesn't build on rust, on `main` too; the
+  test's map function ends in `t`.
 
 ## Sent back from review (2026-12-09)
 
@@ -83,3 +92,8 @@ Before readying again:
    lambda, and `t Text = a + 1`, are refused.
 3. Self-review: every other place that binds a name (a block's local, a nested lambda's own
    destructure, a `reduce`'s and a `List.map`'s function params).
+
+Answered (2026-12-09): `checkDestructuredReads` is gone; the items are typed in the body's checks
+(1). The tests (2) are in `checks_meet_types.test.js`. Self-review (3): a block's local, a nested
+lambda's own destructure and a rebind in a lambda are refused as rebinds of an enclosing name;
+`reduce`'s and `List.map`'s params shadow.
