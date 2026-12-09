@@ -48,3 +48,45 @@ why. The design goes in `notes/` first if it changes what is inferred.
 
 Tests: the three cases, runtime, every target; and each asker crossed with each kind of call,
 compiled.
+
+## From review of `fix-return-of-an-if-whose-branches-are-calls-of-several-values-says-no-type` (2026-12-09)
+
+`lowerReturnedIfs`' `several` (src/validate.js) is one more lookup this replaces: it asks whether
+a branch's call replies several values, and knows only a direct call of the actor's own function.
+Each below, in a script of its own, is refused on js, erlang and rust, on that branch merged onto
+`main` 8e0feee4 and on `main`:
+
+```brevity
+pair = () -> { return 1, 2 }
+other = () -> { return 3, 4 }
+Box = *{ @pair = { return 5, 6 } }
+```
+
+| Shape | Refusal |
+|---|---|
+| `fw = () -> { return other() }`, `fp = () -> { return pair() }`, `return if (n == 0) fp() else fw()` | "A reply's value has no type: nothing gives one" |
+| `b = Box()`, `return if (n == 0) b.pair() else b.pair()` | the same |
+| `l = () -> { return 3, 4 }`, `return if (n == 0) l() else l()` | the same |
+| in a class's function: `K = *{ @run = (n Integer) -> { return if (n == 0) pair() else other() } }` | the same |
+| `g = (n Integer) -> { return if (n == 0) pair() else other() }`, `x Integer, y Integer = g(n)` (untyped too) | "Arity mismatch: 'g()' returns 1 positional value, and this destructure takes 2" |
+| a lambda local returning the `if`, destructured: `l = (m Integer) -> { return if (m == 0) pair() else other() }`, `x Integer, y Integer = l(n)` | the same arity message |
+
+These reply right there: one branch a forwarder beside a direct call, a public `@two()`, an own
+call beside `b.pair()`, a class calling its own function.
+
+Compiles on every target and fails at run time, both trees:
+
+```brevity
+@go = (n Integer) -> {
+  v Integer = if (n == 0) pair() else other()
+  return v
+}
+\ ex: { go: "'v': the destructure got 2 values for 1" }
+```
+
+Want it refused at compile time with the one-value message: a branch's call is asked what it
+replies as any other value is.
+
+The message: `return r: if (n == 0) pair() else other()` and a returned `if` with no `else` say "A
+reply's … has no type"; the reason is that the call replies several values where one is taken.
+

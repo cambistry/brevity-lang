@@ -55,3 +55,8 @@ each other." `@c` forwards each branch's whole reply, as `@a` does (the note,
   and is refused too.
 - Tests in `functions/forwarded_reply.test.js`, every target: a returned `if` on each branch, in an
   `else if`, from a guard; compile tests of the map and the reduce.
+
+## From review (2026-12-09)
+
+Accepted. The shapes `lowerReturnedIfs` doesn't reach (a branch that isn't a direct call of the
+actor's own function) are on `one-answer-to-what-a-call-replies` (To Do).
