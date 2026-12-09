@@ -1419,10 +1419,10 @@ function genErlRefCellSelfDispatch(ctx, expr, typeEnv, sCtx) {
 }
 
 // A receiver holding an instance of a class of ours, each one its own process, by its type where
-// the call is: a name of the class's type (bound or typed), a call replying one (\`mk().get()\`).
-// Names a construction binds are \`selfSpawnedRefs\`.
+// the call is: a name of the class's type (bound or typed), a cell's read, a call replying one
+// (\`mk().get()\`). Names a construction binds are \`selfSpawnedRefs\`.
 function heldInstance(ctx, obj, typeEnv) {
-  if (obj?.type !== 'Identifier' && obj?.type !== 'FunctionCallExpr') return false;
+  if (obj?.type !== 'Identifier' && obj?.type !== 'RefRead' && obj?.type !== 'FunctionCallExpr') return false;
   const t = inferType(obj, typeEnv);
   return isInstance(t) && !!ctx.actorInfo?.has(classNameOf(t));
 }

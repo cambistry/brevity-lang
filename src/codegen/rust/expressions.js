@@ -2597,7 +2597,7 @@ export function rustOpreTo(expr, gen) {
 // class and the Rust expression reading its ref. Its own cell, an outer actor's
 // (src/outer_reads.js), or a local pointer (src/validate.js lowerPointerWrites). Null when
 // the name holds no such instance.
-function heldInstance(object, name) {
+export function heldInstance(object, name) {
   const pointer = !object.outer && !G.ctx.stateVarNames?.has(name) ? G.ctx.pointerLocals?.get(name) : undefined;
   // An `over` loop's element, typed with a class (src/codegen/rust/statements.js): a local.
   const element = !object.outer && !pointer ? G.ctx.instanceLocals?.get(name) : undefined;

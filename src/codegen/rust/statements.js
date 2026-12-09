@@ -28,7 +28,7 @@ import {
   rustNewArgs,
   rustArgSlots,
   rustCallOp,
-  isOpreAddressed, rustOpreTo, wireOpOf, rustFrom, isWrappedChildCall, rustCallScope, constructionFrom, rustLambdaWireRef, rustObjectOf, instanceReceiverClass } from './expressions.js';
+  isOpreAddressed, rustOpreTo, wireOpOf, rustFrom, isWrappedChildCall, rustCallScope, constructionFrom, rustLambdaWireRef, rustObjectOf, instanceReceiverClass, heldInstance } from './expressions.js';
 
 function genRustDefaultExpr(param, typeEnv) {
   let expr = genRustExpr(param.defaultValue, typeEnv);
@@ -1488,7 +1488,12 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
         // Spawn-needing actor: dispatch via _at, with the variable
         // (a u32 instance id) as the first argument; or a call replying one (\`mk().get()\`), its
         // value bound first.
-        const receiverClass = dotName ? sCtx?.selfSpawnedRefs?.get(dotName) : instanceReceiverClass(expr.object, typeEnv);
+        // A local bound to one is read as itself; a cell holding one (or a pointer, an \`over\`
+        // loop's element) as the expression path reads it (heldInstance); a call replying one, by
+        // its value, read first.
+        const local = !!dotName && !!sCtx?.selfSpawnedRefs?.has(dotName);
+        const held = !local && dotName ? heldInstance(expr.object, dotName) : null;
+        const receiverClass = local ? sCtx.selfSpawnedRefs.get(dotName) : held ? held.t : instanceReceiverClass(expr.object, typeEnv);
         if (receiverClass) {
           const spawnClass = receiverClass;
           const method = JSON.stringify(wireOpOf(expr));
@@ -1515,8 +1520,8 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
           }
           const tempName = `_dc${G.ctx.fnTempCounter++}`;
           // An own call gives its reply's one value: the instance ref.
-          if (!dotName) lines.push(`${I}let ${tempName}_rcv = ${genRustExpr(expr.object, typeEnv)};`);
-          const idVar = dotName ? rustSsaResolve(dotName) : `${tempName}_rcv`;
+          if (!local) lines.push(`${I}let ${tempName}_rcv = ${held ? held.cell : genRustExpr(expr.object, typeEnv)};`);
+          const idVar = local ? rustSsaResolve(dotName) : `${tempName}_rcv`;
           if (spawnClass === '__self__') {
             lines.push(`${I}let (${tempName}_re_opt, _, _) = self.handle_op_at(bv_inst_id(&${idVar}), ${method}, &json!({}), &${payload}, "__parent", "");`);
             lines.push(`${I}let ${tempName} = ${tempName}_re_opt.unwrap_or(Value::Null);`);
