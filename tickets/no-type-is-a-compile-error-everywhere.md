@@ -58,7 +58,7 @@ and stays, as a parent class's slot takes a child's instance. Rust's `Value` is 
   order, `returnShapes`' `Anything`).
 - Notes: `notes/every-name-is-typed-2026-12-08.md`, "A reply's value, and a call for one value".
 
-## Sent back from review (2026-12-08)
+## Sent back from review (2026-12-08), answered
 
 The work stays on `t/no-type-is-a-compile-error-everywhere` (origin): resume there.
 
@@ -109,3 +109,18 @@ Before readying again:
 
 The deferred half stays with its follow-ups (To Do): `rust-s-unknown-type-is-value-goes`,
 `the-checks-meet-no-unknown-type`.
+
+## Answered (2026-12-08)
+
+1. A rest param is `Anything` in the reply check's scope (`markCallValues`' `paramType`, src/validate.js),
+   for a function's params and a lambda's. A name of anything replied is marked on it, or on its
+   field for a name-only one (`return args`), and js's and erlang's taggers read that mark: the
+   targets keep no type for a rest param. `@bare`, `@pos`, `@named` and `@bound` compile.
+2. and 4. `reply_untyped_names.test.js`, "a reply of a rest param's element", every target:
+   `args[0]` replied bare and named, `args["k"]`, each with its own `ty`; and `a Integer, ... =
+   f(x)` on both of `f`'s paths. A compile test of `a Integer = f(x)` refused.
+3. The note states the rule as the user's, with `a T, ... = f()` for a reply of varying arity,
+   and a rest param's element as `Anything`.
+5. Probed on js, erlang and rust, each compiles: `return args`, `all: args`, `:args`, a lambda's
+   rest param, a bound element, a destructure of the rest, a private function replying an
+   element, a guard replying one.
