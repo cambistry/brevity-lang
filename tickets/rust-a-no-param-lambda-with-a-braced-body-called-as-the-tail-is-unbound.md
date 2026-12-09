@@ -1,0 +1,22 @@
+---
+created: 2026-12-09
+---
+# Rust: a lambda of no params with a braced body, called as the tail, is unbound
+
+Found in the review of `a-callback-s-reply-is-awaited-wherever-it-s-a-function-s-value`.
+
+```brevity
+@lamPlain = (n Integer) -> {
+  h = () -> { return n + 1 }
+  h()
+}
+```
+
+Js and erlang reply `re: [5]` for `[[4], 'lamPlain']`. Rust doesn't build, on `main` too:
+`` cannot find value `h` in this scope `` at
+`self.call_fn_at(self.bv_scope_of(":lamPlain"), &h, …)`: the call reads a local the lambda was
+never bound to. `rust-a-lambda-called-as-a-handler-s-tail-is-unbound` (Done) fixed
+`f = (j Integer) -> j * 2` then `f(n)`; this form, no params and a braced body, isn't covered.
+
+Want: it builds and replies 5. Probe the neighbours: one param with a braced body, no params with an
+expression body, a `return h()`. Tests: the case on every target.
