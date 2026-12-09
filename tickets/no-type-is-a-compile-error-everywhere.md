@@ -125,7 +125,7 @@ The deferred half stays with its follow-ups (To Do): `rust-s-unknown-type-is-val
    rest param, a bound element, a destructure of the rest, a private function replying an
    element, a guard replying one.
 
-## Sent back from review, again (2026-12-08)
+## Sent back from review, again (2026-12-08), answered
 
 The work stays on `t/no-type-is-a-compile-error-everywhere` (origin): resume there. The first
 send-back's five points are done.
@@ -173,3 +173,22 @@ Shapes already compiled clean on the branch (js and erlang, some on rust): a lis
 construction, an optional field, a union param, an instance's call and its mixed reply, `self`,
 `Anything` bound and replied, a cell after a writer, a private function, `null`, `over`, a
 function value, a tuple bound, spread and written, nested lists, `as`, a rest param destructured.
+
+## Answered, again (2026-12-08)
+
+1. A read of a constructor param an instance publishes (`b.label`, `@label: Text`) is the param's
+   type: `markFieldTypes`' `fieldOf` (src/call_types.js), and `valueTypeOf` for the read parsed as a
+   send (`classMethods` gives the class, its `initParams`' `accessor`). The three forms compile on
+   js, erlang and rust.
+2. `instance_replies.test.js`, every target: `return b.label`, `return l: b.label`, `{ b.label }`,
+   each `"y"` with `ty: Text`.
+3. The broad probe (a script, compiled with `main` and with the branch on js, erlang and rust):
+   178 shapes, 534 compiles, none `main` compiles that the branch refuses. Reads: a cell, a
+   published param, a call, an element (`H[0]`), `List.first`, `List.size`, a term's field, a field
+   of anything, the holder itself. Holders: an untyped bind at file level and in a body, a typed
+   local, a cell of a class's instance, a cell of a List, a term, `Anything` and `Integer`, a local
+   List and term, and params of a class, a List, a term, `Anything`, `Actor` and a rest param. Each
+   written bare, named and as a function's value; and each read in a lambda's body, passed to
+   `List.map` and bound and called. It found two more, fixed: a local List's element (`ys[0]`, an
+   `IndexExpr` whose `index` `inferType` doesn't read before lowering) is its element or null; a
+   field of a value of anything (`p.k`) is `Anything`.
