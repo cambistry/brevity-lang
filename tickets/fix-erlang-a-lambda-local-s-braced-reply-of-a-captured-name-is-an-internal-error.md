@@ -1,5 +1,6 @@
 ---
 created: 2026-12-09
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/fix-erlang-a-lambda-local-s-braced-reply-of-a-captured-name-is-an-internal-error
 ---
 # Fix: erlang: a lambda local's braced reply of a captured name is an internal error
 
