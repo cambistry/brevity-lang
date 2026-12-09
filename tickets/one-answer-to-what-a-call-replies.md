@@ -90,3 +90,21 @@ replies as any other value is.
 The message: `return r: if (n == 0) pair() else other()` and a returned `if` with no `else` say "A
 reply's … has no type"; the reason is that the call replies several values where one is taken.
 
+## From review of `a-lambda-local-replying-a-call-of-several-values-on-an-instance` (2026-12-09)
+
+Compiled only, on that branch merged onto `main` c1b47046 and on `main`; refused on both:
+
+```brevity
+Box = *{
+  @pair = { return 1, 2 }
+  @get = { return 2 }
+}
+b = Box()
+run = (f Function) -> { return f() }
+```
+
+| Shape | Refusal |
+|---|---|
+| `w = () -> b.get()`, `return run(&w)` | js, erlang: "internal: a reply's value reached … codegen with no type"; rust compiles |
+| `w = () -> b.pair()`, `x Integer, y Integer = w()` (untyped too) | every target: "Arity mismatch: 'w()' returns 1 positional value, and this destructure takes 2" |
+

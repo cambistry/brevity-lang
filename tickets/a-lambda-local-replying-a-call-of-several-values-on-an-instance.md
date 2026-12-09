@@ -46,3 +46,57 @@ forward of an own call in a lambda (`as_check`; landed, 994ab99a).
   (src/codegen/rust/statements.js); it took one value.
 - Tests in `functions/forwarded_reply.test.js`, every target: two values braced and bare, one
   value. Full suite green on the branch (2026-12-09).
+
+## Sent back from review (2026-12-09)
+
+Compiled only, on the branch merged onto `main` c1b47046 and on `main`; nothing was run (the test
+lock was held).
+
+**A regression on rust.** A lambda bound to a name, given to a map by reference:
+
+```brevity
+Box = *{ @add = (k Integer) -> { return k + 2 } }
+b = Box()
+@go = {
+  f = (x Integer) -> b.add(x)
+  ys List[Integer] = List.map([1, 2], &f)
+  return ys
+}
+```
+
+| | js | erlang | rust |
+|---|---|---|---|
+| `main` | compiles | compiles | compiles |
+| the branch | compiles | compiles | "rust: a map's function has no value to map to" |
+
+`as_check` makes every lambda bound to a name with a bare call on an actor a `return` of it; the
+one-value exception covers only a lambda written in the slot. One bound to a name and given by
+`&f` is in a slot too.
+
+**The ticket's shape in a class's function,** erlang, on `main` too (js compiles it on the branch):
+
+```brevity
+K = *{
+  kb = Box()
+  @run = {
+    w = () -> kb.pair()
+    return w()
+  }
+}
+\ erlang: internal: a reply's value reached erlang codegen with no type
+```
+
+Before readying again:
+
+1. A lambda bound to a name and given by `&f` to a map, and to a reduce, gives one value for each
+   element on every target. Runtime test, every target; check js and erlang reply `[3, 4]` for the
+   case above, not only that they compile.
+2. The class's-function case replies `[1, 2]` on every target. Runtime test.
+3. Rebase onto `main`, full suite.
+
+Not here, noted on `one-answer-to-what-a-call-replies`: `run(&w)` with `w = () -> b.get()` (js, erlang: the internal error) and
+`x Integer, y Integer = w()` with `w = () -> b.pair()` (the arity message), both on `main` too.
+
+The branch also carries ff296250 (the note, memory and `/work` commit), which isn't this
+ticket's; `rust-a-lambda-reading-a-field-of-a-term-is-unsupported` (Accepted) carries it too and
+lands it.
