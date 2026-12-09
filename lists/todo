@@ -3,7 +3,6 @@ opre-a-one-slot-tuple-should-travel-as-its-value
 build-board-in-rust-and-profile-for-speed
 a-workstation-should-have-one-handle-for-all-windows-and
 erlang-an-instance-s-member-read-through-a-constructor-param-or-in-a-lambda-replies-null
-a-lambda-local-replying-a-captured-list-or-calling-a-captured-actor
 global-terms
 a-callback-field-s-call-is-awaited-wherever-its-value-is-used
 rust-a-concat-of-a-call-on-an-actor-is-quoted
