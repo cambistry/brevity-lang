@@ -124,3 +124,52 @@ The deferred half stays with its follow-ups (To Do): `rust-s-unknown-type-is-val
 5. Probed on js, erlang and rust, each compiles: `return args`, `all: args`, `:args`, a lambda's
    rest param, a bound element, a destructure of the rest, a private function replying an
    element, a guard replying one.
+
+## Sent back from review, again (2026-12-08)
+
+The work stays on `t/no-type-is-a-compile-error-everywhere` (origin): resume there. The first
+send-back's five points are done.
+
+**A second regression.** A read of a constructor param published with `@`, through an instance an
+untyped file-level bind holds, directly in a reply:
+
+```brevity
+Box = *(n Integer, @label: Text) -> {
+  @count *Integer = 0
+}
+b = Box(1, label: "y")
+```
+
+| Reply | `main` | The branch |
+|---|---|---|
+| `@f = { return b.label }` | compiles | "A reply's value has no type: nothing gives one" |
+| `@f = { return l: b.label }` | compiles | "A reply's 'l' has no type" |
+| `@f = { b.label }` | compiles | "internal: a reply's value reached js codegen with no type" |
+| `@f = { return b.count }` (a declared cell) | compiles | compiles |
+| `l Text = b.label`, then `return l` | compiles | compiles |
+| `(p Box) -> { return p.label }` (a typed param) | compiles | compiles |
+
+Compared on js (2026-12-08); the first failure showed on js, erlang and rust. The third row is a
+valid program reaching codegen's internal error, which validation is there to make unreachable.
+
+Both regressions were found by compiling ordinary reply shapes the suite doesn't have. The
+self-review after the first probed rest params only. The check is new and meets every reply in
+the language.
+
+Before readying again:
+1. A read of an instance's published constructor param is typed, as a declared cell's read is
+   (`a-read-of-an-instance-s-public-cell-replies-untyped`, `markFieldTypes`): the three forms
+   compile.
+2. Tests, at runtime on every target: those three, each replying `"y"` with `ty: Text`.
+3. A broad probe, its shapes listed here: each way a value is read (a cell, a published param, a
+   member, an element, a call, a field of a type, a field of anything), through each holder (an
+   untyped bind at file level and in a body, a typed name, a param, a cell), each written bare
+   (`return v`), named (`return k: v`) and as a function's whole value (`{ v }`). Compiled on js,
+   erlang and rust, against `main`: what `main` compiles, the branch compiles.
+
+Shapes already compiled clean on the branch (js and erlang, some on rust): a list's element and
+`List.first`, `??`, comparisons and `not`, Text functions and interpolation, an `if` as a value,
+`List.map`/`filter`/`size`, a lambda bound and called, a destructured call, a type's field and
+construction, an optional field, a union param, an instance's call and its mixed reply, `self`,
+`Anything` bound and replied, a cell after a writer, a private function, `null`, `over`, a
+function value, a tuple bound, spread and written, nested lists, `as`, a rest param destructured.
