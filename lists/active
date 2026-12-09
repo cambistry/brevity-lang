@@ -1,1 +1,2 @@
 rust-a-call-on-an-actor-as-an-if-s-branch-beside-a-literal-doesn-t-build
+fix-return-of-an-if-whose-branches-are-calls-of-several-values-says-no-type

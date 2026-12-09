@@ -1,4 +1,3 @@
-fix-return-of-an-if-whose-branches-are-calls-of-several-values-says-no-type
 a-checked-in-matrix-of-reply-shapes-compiled-on-every-target
 an-untyped-destructure-should-take-a-forwarded-reply-s-slot-types
 rust-s-unknown-type-is-value-goes
