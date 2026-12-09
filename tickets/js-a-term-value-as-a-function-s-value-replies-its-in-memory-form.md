@@ -37,3 +37,56 @@ it does. Tests: the three above on every target.
     held, and `forwardedSplat` wires each known field (one helper for both forward paths).
 - `types/term_value_replies.test.js`, every target: the last line, a bound name, a `return`, an
   `if`'s branch, a class's function, a List of them, a class's from a guard.
+
+## Sent back from review (2026-12-09)
+
+A regression on js: a guard forwarding a call that replies a named term value emits code that
+doesn't parse, so the file doesn't load.
+
+```brevity
+term Q(Integer, n: Integer)
+Maker = *{ @make = () -> q: Q(2, n: 3) }
+m = Maker()
+@go = (b Boolean) -> {
+  if b { return m.make() }
+  return q: Q(0, n: 0)
+}
+```
+
+The same with an own function in the instance's place (`mk = () -> q: Q(2, n: 3)`,
+`if b { return mk() }`). Checked by parsing the js emitted, the branch merged onto `main`
+94caf540; not run.
+
+| | `main` | branch, merged |
+|---|---|---|
+| the guard's forward, above | js parses | js: `SyntaxError: Unexpected token ':'` |
+| the same reply as the tail or by `return` (`@go = { m.make() }`, `@go = { return m.make() }`) | js: the same SyntaxError | the same |
+
+The line emitted, an arrow function whose body is an object literal with no parens:
+
+```js
+re = ((_s) => { "q": _bv_to_wire(_s.named["q"]) })(BvObject.pack(asraw1_r__1));
+```
+
+`main` reaches it from a tail or `return` forward; `genPackedReturn` here sends a guard's forward
+through the same path of `genReBody` (src/codegen/javascript/expressions.js).
+
+Also left, on `main` as here: a handler's tail that is an own call goes out as held on js.
+
+```brevity
+f = () -> { Q(0, n: 1) }
+@go = { f() }
+```
+
+js replies `re: [{ __type: ':Q', 0: 0, n: 1 }]`; erlang and rust `[[0, { n: 1 }]]`.
+`@go = { return f() }` and `q Q = f()` then `q` are right on js on the branch.
+
+Before readying again:
+
+1. `genReBody`'s forward of named fields emits an expression that parses: the guard, tail and
+   `return` forwards of a named term reply, of an instance's method and of an own function, go out
+   in wire form (`re: [{ q: [2, { n: 3 }] }]`).
+2. A handler's tail that is an own call goes out in wire form on js.
+3. Tests for each in `__tests__/types/term_value_replies.test.js`, every target.
+4. Refresh onto `main`, the full suite.
+

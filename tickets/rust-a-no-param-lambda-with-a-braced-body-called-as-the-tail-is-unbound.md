@@ -20,3 +20,21 @@ never bound to. `rust-a-lambda-called-as-a-handler-s-tail-is-unbound` (Done) fix
 
 Want: it builds and replies 5. Probe the neighbours: one param with a braced body, no params with an
 expression body, a `return h()`. Tests: the case on every target.
+
+## Note (2026-12-09)
+
+From the review of `js-a-term-value-as-a-function-s-value-replies-its-in-memory-form`: the
+expression-bodied neighbour fails the same way on `main` 94caf540.
+
+```brevity
+term Q(Integer, n: Integer)
+@lambdaLocal = {
+  g = () -> Q(0, n: 1)
+  g()
+}
+```
+
+Rust: `` cannot find value `g` in this scope `` at
+`self.call_fn_at(self.bv_scope_of(":lambdaLocal"), &g, …)`. Js and erlang weren't run for it
+alone.
+
