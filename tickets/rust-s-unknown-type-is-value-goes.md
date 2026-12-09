@@ -30,3 +30,8 @@ made (`fnValueTyped`, src/codegen/rust/expressions.js), flagged for those reader
   text's parts as Text.
 - Tests in `core_types/list.test.js`, every target: an untyped `[h, ...t]` of a local List and of a
   `List[Text]` param; a compile test of one of a rest param, refused.
+
+## From review (2026-12-09)
+
+Accepted. On the branch merged onto `main` 8c72a8bb the whole rust project passes (334 suites).
+Left, on `main` too: `a-list-destructure-of-a-call-s-reply-or-in-a-recursive-function-or-a-lambda-is-wrong` (To Do).
