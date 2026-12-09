@@ -8,3 +8,4 @@ fix-the-board-s-start-test-times-out-under-load
 mouseover-ticket-highlight
 rust-a-recursive-local-function-s-destructure-has-no-generation
 a-callback-s-reply-is-awaited-wherever-it-s-a-function-s-value
+board-start-and-sync-tests-fail-under-load
