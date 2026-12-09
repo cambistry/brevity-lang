@@ -1617,10 +1617,10 @@ function genReplyNamedMap(ctx, named, typeEnv, sCtx) {
 
 // An actor one of our classes built arrives from the wire as its address, which names one we
 // published: its process. So may a param of anything, of \`Actor\`, or of a union holding either
-// (\`@Box | null\`): a value of another member passes as it is.
+// (\`@Box | null\`), and an untyped one: a value of another member passes as it is.
 function mayHoldBuiltActor(ctx, p) {
   if (!hasType(p)) return true;
-  const ours = (t) => t === 'Actor' || (ctx?.program?.actors || []).some(a => a.name === classNameOf(t) && !a.singletonOf && !a.membersOf);
+  const ours = (t) => t === 'Actor' || t === 'Anything' || (ctx?.program?.actors || []).some(a => a.name === classNameOf(t) && !a.singletonOf && !a.membersOf);
   return members(p.typeEnc).some(ours);
 }
 

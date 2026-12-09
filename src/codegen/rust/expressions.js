@@ -359,6 +359,14 @@ function genRustExprBody(expr, typeEnv, eCtx) {
       return convertFromValue(code, expr.resultTypeEnc);
     } finally { G.strictConvert = strict; SENDS_CONVERTING.delete(expr); }
   }
+  // Of a type not known (a call on an \`Actor\` or \`Anything\`), its packed reply's one value.
+  if (expr && isSendOperand(expr) && !SENDS_CONVERTING.has(expr) && !expr._precomputed) {
+    SENDS_CONVERTING.add(expr);
+    try {
+      const code = genRustExpr(expr, typeEnv, eCtx);
+      return instancePackedReplies.has(expr) && !isFieldRead(code) && !RUST_ONE_END.test(code) ? `BvObject::pack(&(${code})).one()` : code;
+    } finally { SENDS_CONVERTING.delete(expr); }
+  }
   if (expr._precomputed) return expr._precomputed;
   // A clause list with no clause for its input (src/clause_lists.js): unhandled.
   if (expr.type === 'NoMatch') return 'panic!("{}", "bv_as:unhandled")'; // a String payload, as bv_panic_ex reads
@@ -1664,9 +1672,10 @@ ${subRegLines.join('\n')}
           throw new Error(`A lambda's body can't hold a ${bs.type} statement here`);
         }
       }
-      // Another actor's reply to a call is the call's value, as in a bind above.
+      // Another actor's reply to a call (a held actor's or a child's among them:
+      // \`instancePackedReplies\`) is the call's value, as in a bind above.
       const tailCode = genRustExpr(bodyExpr, typeEnv, eCtx);
-      const innerExpr = bodyExpr.type === 'DotCallExpr' && tailCode.includes('self.await_response(') && !isFieldRead(tailCode)
+      const innerExpr = bodyExpr.type === 'DotCallExpr' && (instancePackedReplies.has(bodyExpr) || tailCode.includes('self.await_response(')) && !isFieldRead(tailCode)
         ? `BvObject::pack(&(${tailCode}))${rustOne()}` : tailCode;
       const wrapped = toJsonValue(innerExpr, retType);
       stmtLines.push(wrapped);

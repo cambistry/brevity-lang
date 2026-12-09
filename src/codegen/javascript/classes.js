@@ -24,7 +24,7 @@ import { buildTypeEnv } from './types.js';
 import { readRemote } from '../../validate.js';
 export { parseInterface } from '../../parser_interface.js';
 import {
-  genExpr, genTailValue, genDestructure, genReBody, genTyBody,
+  genExpr, genTailValue, isSendCode, genDestructure, genReBody, genTyBody,
   genTypeCondition, genValueCondition, genDefaultValue, stateKey,
   genPackedReturn, genCellNotify, jsSlotTag, jsTyOf,
   genSendNew, jsIdent,
@@ -1012,9 +1012,10 @@ function genClass(ctx, actor, exportKw, remotes = null) {
         block += `\n        ${genExpr(ctx, fnNode.expr)};`;
       } else {
         // A call's result is already a reply (`BvObject.pack(…)`): pass it on, don't
-        // wrap it as one value. So is another actor's reply to a call (`#send`).
+        // wrap it as one value. So is another actor's reply to a call (a send, to a child or a
+        // held actor among them).
         const code = genExpr(ctx, fnNode.expr);
-        const sent = fnNode.expr.type === 'DotCallExpr' && code.startsWith('this.#send(');
+        const sent = fnNode.expr.type === 'DotCallExpr' && isSendCode(code);
         // A call through a function value (`#g(2)` of a local `#g`) is a reply too.
         const isReply = code.startsWith('BvObject.pack(') || /^\(typeof [\w$]+ === 'string' \? BvObject\.pack\(/.test(code);
         block += sent

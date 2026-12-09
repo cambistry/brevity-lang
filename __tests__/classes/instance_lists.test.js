@@ -38,3 +38,41 @@ describe('a List mapped from instance calls in a class', () => {
     );
   });
 });
+
+// A lambda over a List of instances whose value is a call on one: the call's one value, whether
+// the param is the class, `Actor` or `Anything`, the call the whole value or an operand.
+describe('a List function over instances, its lambda calling each', () => {
+  const script = `
+    @Box = *{ @who = { return "public" } }
+    @mapped = {
+      cls List[Text] = List.map([@Box()], (b @Box) -> b.who())
+      act List[Text] = List.map([@Box()], (b Actor) -> b.who())
+      any List[Text] = List.map([@Box()], (b Anything) -> b.who())
+      blk List[Text] = List.map([@Box()], (b Actor) -> {
+        b.who()
+      })
+      return cls, act, any, blk
+    }
+    @kept = {
+      cls List[@Box] = List.filter([@Box()], (b @Box) -> b.who() == "public")
+      act List[Actor] = List.filter([@Box()], (b Actor) -> b.who() == "public")
+      any List[Anything] = List.filter([@Box()], (b Anything) -> b.who() == "public")
+      found @Box | null = List.find([@Box()], (b Actor) -> b.who() == "public")
+      return List.size(cls), List.size(act), List.size(any), found != null
+    }
+  `;
+
+  it('mapped, by the class, Actor, Anything, and a block', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'mapped', from: 'c' } },
+      { output: { id: '1', re: [['public'], ['public'], ['public'], ['public']], ty: [['%t', 'List', ['Text']], ['%t', 'List', ['Text']], ['%t', 'List', ['Text']], ['%t', 'List', ['Text']]], to: 'c' } },
+    );
+  });
+
+  it('filtered, by the class, Actor and Anything, and found', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'kept', from: 'c' } },
+      { output: { id: '1', re: [1, 1, 1, true], ty: ['Integer', 'Integer', 'Integer', 'Boolean'], to: 'c' } },
+    );
+  });
+});

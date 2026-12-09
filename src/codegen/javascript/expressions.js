@@ -112,7 +112,7 @@ export function genTailValue(ctx, expr) {
 }
 
 // Code that sends to an actor and gives back the reply's promise.
-const isSendCode = code => /^this\.#(childSend|send|_sendHeld)\(/.test(code);
+export const isSendCode = code => /^this\.#(childSend|send|_sendHeld)\(/.test(code);
 const awaitSendValue = (code, name) => `BvObject.one(BvObject.pack(await ${code}), ${JSON.stringify(name)})`;
 
 // An own call's reply as it comes: its values, tagged (\`_ty\`). In a class block, a call

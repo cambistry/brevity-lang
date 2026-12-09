@@ -1446,9 +1446,10 @@ function genChildActorCode(ctx, actors) {
 // assignment from a call does (`X = bv_object_one(…)`).
 const oneOfCall = (expr, code) => expr?.type === 'FunctionCallExpr' ? `bv_object_one(${code})` : code;
 
-// A lambda's value: another actor's reply to a call is passed on, as a function's is, and so
-// is a writer's, which may reply nothing; any other value is the reply's one value.
-const lambdaValueReply = (expr, code, replyTag) => (expr?.type === 'DotCallExpr' && code.includes('await_response_(')
+// A lambda's value: another actor's reply to a call (a send, to a child or a held actor among
+// them: \`packedReplies\`) is passed on, as a function's is, and so is a writer's, which may reply
+// nothing; any other value is the reply's one value.
+const lambdaValueReply = (expr, code, replyTag) => (expr?.type === 'DotCallExpr' && (packedReplies.has(expr) || code.includes('await_response_('))
   ? `begin ReS_ = structure_splat(bv_object_pack(${code})), {ok, ReS_, bv_splat_ty_(ReS_)} end`
   : expr?.type === 'FunctionCallExpr' && expr.callee?.type === 'Identifier' && expr.callee.name.endsWith('!')
   ? `begin ReS_ = structure_splat(${code}), {ok, ReS_, bv_splat_ty_(ReS_)} end`
