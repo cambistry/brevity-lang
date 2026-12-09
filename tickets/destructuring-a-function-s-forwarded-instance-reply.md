@@ -1,5 +1,6 @@
 ---
 created: 2026-12-08
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/destructuring-a-function-s-forwarded-instance-reply
 ---
 # Destructuring a named value from a function that forwards an instance's reply
 
