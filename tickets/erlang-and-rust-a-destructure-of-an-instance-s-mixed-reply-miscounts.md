@@ -1,5 +1,6 @@
 ---
 created: 2026-12-08
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/erlang-and-rust-a-destructure-of-an-instance-s-mixed-reply-miscounts
 ---
 # Erlang and rust: a destructure of an instance's mixed reply miscounts its positionals
 
