@@ -60,8 +60,9 @@ erlang/w*/
 # AI session notes
 erl_crash.dump
 
-# Claude Code session artifacts
-.claude/
+# Claude Code session artifacts; its commands are shared (.claude/commands/)
+.claude/*
+!.claude/commands/
 
 # Kanban board worktree (kanban branch)
 .kanban/
