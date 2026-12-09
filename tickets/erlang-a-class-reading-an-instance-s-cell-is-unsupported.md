@@ -34,3 +34,7 @@ Tests: runtime, every target, in a class's function.
   bind keeping it whole (`oneOfInstance`, src/codegen/erlang/statements.js).
 - Tests in `classes/instance_replies.test.js`, every target: in a class's function, its instance's
   cell replied bare, named, as the whole value and bound typed; its published param; a call bound.
+
+## From review (2026-12-09)
+
+Accepted. Left, on `main` too: `erlang-an-instance-s-member-read-through-a-constructor-param-or-in-a-lambda-replies-null` (To Do).
