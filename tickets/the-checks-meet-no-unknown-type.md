@@ -39,11 +39,3 @@ it's met: rust reads a marked one wrongly (`as Item: got null`, `type_reply_deco
 - The send's data reply on an instance stays as the ticket says (typed where it's used).
 - `types/checks_meet_types.test.js`: the reduce bind and three destructured names refused; a
   written `Anything` slot destructured, every target.
-
-## Blocked (2026-12-09)
-
-Waits on `no-type-is-a-compile-error-everywhere` landing (in Review): a clear base dependency. The
-work assumes every name and reply typed, which `no-type` makes so. The branch
-`t/the-checks-meet-no-unknown-type` was made from `no-type`'s (`5d3a4afc`). Its one commit is
-`The checks meet no unknown type`, and the full suite is green on it (2026-12-09). Once `no-type`
-lands: `git rebase --onto main 5d3a4afc` in the worktree, then `review.mjs` with the full suite.
