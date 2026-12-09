@@ -3,3 +3,4 @@ rust-a-call-on-an-actor-as-an-if-s-branch-beside-a-literal-doesn-t-build
 erlang-two-handlers-local-functions-of-one-name-share-captures
 a-function-field-built-here-holds-the-function-not-its-address
 destructuring-a-function-s-forwarded-instance-reply
+js-a-term-value-as-a-function-s-value-replies-its-in-memory-form
