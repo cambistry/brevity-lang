@@ -378,7 +378,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
             const src = ctx.stateVarNames.has(v) ? `get(${erlStateKey(ctx, v)})` : genExpr(ctx, { type: 'Identifier', name: v }, typeEnv, { ...sCtx, stmtIdx: i, ssaEnv });
             lines.push(`${I}put('${capKey}', ${src}),`);
           }
-          const entry = { name: lambdaName, varName: s.name, fn: s.value, scope: body, captures: freeVars.map(v => ({ name: v, lambdaName: `${lambdaName}_ov${ctx.lambdaCounter}` })) };
+          const entry = { name: lambdaName, varName: s.name, fn: s.value, scope: body, captures: freeVars.map(v => ({ name: v, lambdaName: `${lambdaName}_ov${ctx.lambdaCounter}`, typeEnc: typeEnv?.get(v) })) };
           ctx.lambdaCounter++;
           ctx.lambdaHandlers.push(entry);
           continue; // Skip SSA variable emission — reuse existing label
@@ -682,7 +682,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
             const src = ctx.stateVarNames.has(v) ? `get(${erlStateKey(ctx, v)})` : genExpr(ctx, { type: 'Identifier', name: v }, typeEnv, stmtCtx);
             lines.push(`${I}put('${capKey}', ${src}),`);
           }
-          if (!existing) ctx.lambdaHandlers.push({ name: lambdaName, selector, varName: s.name, fn: s.value, scope: body, captures: freeVars.map(v => ({ name: v, lambdaName })) });
+          if (!existing) ctx.lambdaHandlers.push({ name: lambdaName, selector, varName: s.name, fn: s.value, scope: body, captures: freeVars.map(v => ({ name: v, lambdaName, typeEnc: typeEnv?.get(v) })) });
           lines.push(`${I}${varName} = ${erlString(lambdaValue(selector, s.value))},`);
         }
       } else if (s.value?.type === 'DotCallExpr' && (

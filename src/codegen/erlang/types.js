@@ -284,6 +284,8 @@ function erlCollectFreeVars(ctx, funcNode) {
       } else if (s.type === 'Reply' || s.type === 'Return') {
         for (const f of s.fields) {
           if (f.value ?? f.expr) walkExpr(f.value ?? f.expr);
+          // A name replied as it is (\`return n\`) reads it.
+          else if (typeof f.name === 'string') ids.add(f.name);
           if ('sigil' in f) ids.add(f.sigil);
         }
       } else if (s.type === 'DestructureAssign') {
@@ -391,7 +393,7 @@ function erlGenLambdaArgLabel(ctx, funcNode, typeEnv, sCtx, { wire = false } = {
   const lambdaName = `_lambda_${n}`;
   const selector = wire ? `@${n}` : null;
   const freeVars = erlCollectFreeVars(ctx, funcNode).filter(v => !ctx.actorFnNames.has(v));
-  const captures = freeVars.map(v => ({ name: v, lambdaName }));
+  const captures = freeVars.map(v => ({ name: v, lambdaName, typeEnc: typeEnv?.get(v) }));
   for (const v of freeVars) {
     ctx.lambdaCaptureKeys.push(`_cap_${lambdaName}_${v}`);
   }

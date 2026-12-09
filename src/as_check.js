@@ -221,11 +221,13 @@ export function lowerAs(ast) {
   let currentFn = null;
 
   const bindActorCalls = (fields, env, pre) => {
-    if (lambdaDepth > 0) return;
     for (const f of fields) {
       const source = f.expr ?? f.value;
       const sole = fields.length === 1 && f.expr && f.positional !== false;
-      if (f.typeEnc !== undefined || f.spread || f.selfReturn || !(onActor(source) || isMemberCall(source) || onUntyped(source, env) || (sole && ownForward(source)))) continue;
+      // In a lambda only a reply of one own call is bound: it forwards that call's whole reply.
+      const forwards = sole && ownForward(source);
+      if (lambdaDepth > 0 && !forwards) continue;
+      if (f.typeEnc !== undefined || f.spread || f.selfReturn || !(onActor(source) || isMemberCall(source) || onUntyped(source, env) || forwards)) continue;
       const whole = fields.length === 1 && f.expr && source.type !== 'DotAccessExpr' && !source.method?.endsWith('!');
       const name = raw('r');
       pre.push(whole ? typedAssign(name, OBJECT, source) : { type: 'Assign', name, value: source });

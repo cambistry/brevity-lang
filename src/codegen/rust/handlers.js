@@ -519,7 +519,9 @@ function genRustLambdaArms(start, privateFns) {
       for (const cap of captures) {
         const capKey = `_cap_${cap.lambdaName}_${cap.name}`;
         const raw = `self.state.get("${capKey}").cloned().unwrap_or(Value::Null)`;
-        lambdaLines.push(`                let ${rustIdent(cap.name)} = ${cap.isFn ? raw : intFromValue(raw)};`);
+        // Read back as its type where the lambda was made; one not known is an Integer.
+        const read = cap.isFn ? raw : cap.typeEnc !== undefined && cap.typeEnc !== 'Integer' ? convertFromValue(raw, cap.typeEnc) : intFromValue(raw);
+        lambdaLines.push(`                let ${rustIdent(cap.name)} = ${read};`);
       }
     }
 
@@ -537,7 +539,7 @@ function genRustLambdaArms(start, privateFns) {
     // Generate body — use full body codegen for multi-statement lambdas
     const capTypeEnv = new Map([
       ...params.map(p => [p.name, envTypeOf(p)]),
-      ...(captures || []).map(c => [c.name, 'Integer']),
+      ...(captures || []).map(c => [c.name, c.isFn || c.typeEnc === undefined ? 'Integer' : c.typeEnc]),
     ]);
     if (fnNode.body && fnNode.body.length > 0) {
       const reply = fnNode.body.find(s => s.type === 'Reply');

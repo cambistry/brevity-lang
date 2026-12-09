@@ -262,6 +262,8 @@ export function collectFreeVars(ctx, funcNode) {
       } else if (s.type === 'Reply' || s.type === 'Return') {
         for (const f of s.fields) {
           if (f.value ?? f.expr) walkExpr(f.value ?? f.expr);
+          // A name replied as it is (\`return n\`) reads it.
+          else if (typeof f.name === 'string') ids.add(f.name);
           if ('sigil' in f) ids.add(f.sigil);
         }
       } else if (s.type === 'DestructureAssign') {

@@ -2046,6 +2046,10 @@ function genRustLiftedLambda(s, fnNode, typeEnv, I, lines) {
     if (!node || typeof node !== 'object') return;
     if (Array.isArray(node)) { for (const n of node) walkForIdents(n, innerScope); return; }
     if (node.type === 'Identifier') { if (!innerScope.has(node.name)) freeVars.push(node.name); return; }
+    // A name replied as it is (\`return n\`) reads it.
+    if (node.type === 'Return' || node.type === 'Reply') {
+      for (const f of node.fields || []) if (!(f.expr ?? f.value) && typeof f.name === 'string' && !innerScope.has(f.name)) freeVars.push(f.name);
+    }
     if (node.type === 'Function') {
       const nestedScope = new Set([...innerScope, ...(node.params || []).map(p => p.name), ...bindsIn(node.body)]);
       walkForIdents(node.body, nestedScope);
@@ -2072,7 +2076,7 @@ function genRustLiftedLambda(s, fnNode, typeEnv, I, lines) {
     lines.push(`${I}self.state.insert("_cap_${lambdaName}_${v}".to_string(), ${capJson});`);
   }
   // A captured function value is a handler's name, not a number.
-  if (!existing) G.ctx.lambdaHandlers.push({ name: lambdaName, selector, fn: fnNode, captures: uniqueFreeVars.map(v => ({ name: v, lambdaName, isFn: G.ctx.lambdaVarNames.has(v) })) });
+  if (!existing) G.ctx.lambdaHandlers.push({ name: lambdaName, selector, fn: fnNode, captures: uniqueFreeVars.map(v => ({ name: v, lambdaName, isFn: G.ctx.lambdaVarNames.has(v), typeEnc: typeEnv.get(v) })) });
   G.ctx.lambdaVarNames.add(s.name);
   lines.push(`${I}let ${mintRustSsa(s.name)} = Value::String(${JSON.stringify(lambdaValue(selector, fnNode))}.to_string());`);
 }

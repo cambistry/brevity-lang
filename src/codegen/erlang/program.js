@@ -1501,6 +1501,9 @@ function genLambdaHandlerInner(ctx, lName, lVarName, fnNode, captures) {
   const tailSub = (s) => s?.type === 'ImplicitReturn' && s.expr?.type === 'SubscribeCall';
   const body = (fnNode.body || []).map(s => (tailSub(s) ? { type: 'ExprStatement', expr: s.expr } : s));
   const typeEnv = buildTypeEnv(params, body, ctx.typeDecls);
+  // A capture is of its type where the lambda was made; a cell of the actor, of its own.
+  for (const c of captures || []) if (c.typeEnc !== undefined && !typeEnv.has(c.name)) typeEnv.set(c.name, c.typeEnc);
+  for (const [k, t] of ctx.stateVarTypeEnv || []) if (t !== undefined && !typeEnv.has(k)) typeEnv.set(k, t);
   const savedTypeEnv = ctx.currentTypeEnv;
   ctx.currentTypeEnv = typeEnv;
   // Its body is generated in the body it was made in: a call by name there is that body's local
