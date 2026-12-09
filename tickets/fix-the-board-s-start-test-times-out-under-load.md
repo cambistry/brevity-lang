@@ -1,6 +1,6 @@
 ---
 created: 2026-12-07
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/fix-the-board-s-start-test-times-out-under-load
+commit: https://github.com/cambistry/brevity-lang/commit/1360fa4a62d1771b74c2ae2d4b90dc1af4ace98d
 ---
 # Fix: the board's start test should not time out under load
 
