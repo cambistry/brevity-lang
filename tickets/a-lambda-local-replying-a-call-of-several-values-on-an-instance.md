@@ -40,8 +40,9 @@ forward of an own call in a lambda (`as_check`; landed, 994ab99a).
   as returned (`src/as_check.js`). A lambda given in a slot (a map's) still gives one value:
   forwarding there broke rust's map inliner and sub-service calls.
 - A function's shapes follow a forward of a call on an instance (`ownCallShapes`' `other`
-  resolver, src/return_shapes.js; `call_types`' `callShape`), and a single slot of no known type
-  isn't taken for one value (`oneValued`).
+  resolver, src/return_shapes.js; `call_types`' `callShape`). In `as_check` a forwarded call on
+  an instance is a reply of any shape (`anyReply`), so the call of the lambda forwards it; a
+  value of no known type (`() -> a.k`, `a` Anything) is one value.
 - Rust: an inlined lambda keeps a Tuple bind of a call on an actor whole
   (src/codegen/rust/statements.js); it took one value.
 - Tests in `functions/forwarded_reply.test.js`, every target: two values braced and bare, one
@@ -143,6 +144,8 @@ Each run on js, erlang and rust (`ty` checked); `main` compiled.
 | `x Integer = w()` in a branch | compiles | compiles | `[3]` for `x + 1` |
 | `v = () -> w()`, `return v()` | internal error | compiles | `[1, 2]`, tagged (js, erlang) |
 | `&w` to a map and `w(1)` called | compiles | compiles | `[3, [3, 4]]` (js, erlang) |
+| `g = () -> a.k`, `a Anything`; `return g()` (lambda_bound_value.test.js, landed since) | `[6]`, tagged | `[6]`, tagged | `[6]`, tagged (rust replied `[]` until `anyReply`) |
+| `g = () -> a`; `f = (j Anything) -> j`, `return f(n)`; `() -> { return o.k }` from a guard and the tail; `() -> List.first(xs)` | compiles | compiles | the same code as `main`, every target (compiled, not run) |
 
 Not probed: a lambda forwarding a call on an actor received as a param; named slots through a
 lambda local in a guard. Left, on `main` too: `x, y = w()` (the arity message, on
