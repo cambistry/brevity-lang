@@ -28,8 +28,3 @@ fact = (k Integer) : Integer -> {
 
 Tests: `tail_after_if.test.js` green with `valueLast` gone; the `fact` case at runtime on every
 target.
-
-## Blocked
-
-Waits on `rust-inliners-drop-statements-they-don-t-generate` (Accepted) landing: its rewrite of
-the rust inliners is what this edits. Nothing done yet; next is the list above.
