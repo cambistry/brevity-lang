@@ -110,19 +110,41 @@ Answered (2026-12-09):
 3. Rebased onto `main` c1b47046, without ff296250 (it's `rust-a-lambda-reading-a-field-of-a-term-is-unsupported`'s
    to land); full suite with readying.
 
-## Second review (2026-12-09): fixed here, not sent back
+## Second review (2026-12-09): fixed here
 
-The user chose to fix it on the branch rather than send it back. Found:
+Found: `w = () -> b.pair()` (braced, or `{ return pair() }`), then `if n == 0 { return w() }`,
+replied `[1, 2]` with no `ty` on js and erlang (an internal error on `main`); rust didn't build it.
+Fixed on the branch, not sent back (the user's call):
+- A function's shapes follow a reply of a local bound whole to one call (`r Tuple = w()`, as a
+  forward is lowered): `tupleCalls`, src/return_shapes.js. The guard's reply is tagged as the
+  call's.
+- Rust: a lambda called in a branch is bound, not taken for an inlined callsite (only a statement
+  of the body itself is inlined); a Tuple bind of a call through a function value keeps the reply
+  whole (src/codegen/rust/statements.js).
+- `ed50d19a` dropped: `rust-a-lambda-reading-a-field-of-a-term-is-unsupported` lands it.
+- Tests in `functions/forwarded_reply.test.js`, every target: from a guard bare, braced, an own
+  call, in an `else if`, a class's function, a function; a tail `if` and a `return if` of `w()`.
 
-| `w = () -> b.pair()` (braced too, or `{ return pr() }`), then `if n == 0 { return w() }` | `main` | branch |
-|---|---|---|
-| js, erlang | internal: a reply's value reached … codegen with no type | replies `[1, 2]` with no `ty` |
+### Probed
 
-The same guard without a lambda (`return b.pair()`, `return pr()`) is tagged. To do:
-1. The guard case replies with its `ty`, every target: a lambda forwarding a call on an instance
-   or an own call, braced and bare. Runtime test.
-2. Drop `ed50d19a` (`ff296250`'s copy: `rust-a-lambda-reading-a-field-of-a-term-is-unsupported`
-   lands it).
-3. Rebase onto `main`, full suite.
+Each run on js, erlang and rust (`ty` checked); `main` compiled.
 
-Not this ticket's, filed: `rust-a-map-of-a-named-lambda-inside-an-if-doesn-t-build` (Exterminate).
+| Shape (`w` a lambda local) | `main` js / erlang | `main` rust | branch, every target |
+|---|---|---|---|
+| `w = () -> b.pair()`; `if … { return w() }`, braced too | internal error | doesn't build (`w` unbound) | `[1, 2]`, tagged |
+| `w = () -> { return pair() }`, the same guard | internal error | doesn't build | `[1, 2]`, tagged |
+| in an `else if` | internal error | doesn't build | `[1, 2]`, tagged |
+| in a class's function | internal error | doesn't build | `[1, 2]`, tagged |
+| in a file-level function `g`, `return g()` | internal error | doesn't build | `[1, 2]`, tagged |
+| a guard and the tail both `return w()` | internal error | doesn't build | `[1, 2]`, tagged |
+| `if (c) w() else pair()`, tail and `return if` | internal error | compiles | `[1, 2]` / `[3, 4]`, tagged |
+| `w = () -> b.get()`, one value, from a guard | compiles | compiles | `[2]`, tagged |
+| `w = (x Integer) -> b.add(x)`, `return w(1)` from a guard | compiles | compiles | `[3]`, tagged |
+| `x Integer = w()` in a branch | compiles | compiles | `[3]` for `x + 1` |
+| `v = () -> w()`, `return v()` | internal error | compiles | `[1, 2]`, tagged (js, erlang) |
+| `&w` to a map and `w(1)` called | compiles | compiles | `[3, [3, 4]]` (js, erlang) |
+
+Not probed: a lambda forwarding a call on an actor received as a param; named slots through a
+lambda local in a guard. Left, on `main` too: `x, y = w()` (the arity message, on
+`one-answer-to-what-a-call-replies`); `List.map(…, &w)` inside an `if` on rust
+(`rust-a-map-of-a-named-lambda-inside-an-if-doesn-t-build`, Exterminate).
