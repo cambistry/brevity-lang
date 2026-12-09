@@ -1,5 +1,5 @@
 ---
-description: Work the ticket cycle: land Accepted, refresh Review, resume WIP, take from Queued
+description: Work the ticket cycle: land Accepted, resume WIP, take from Queued, refresh Review
 argument-hint: "[accepted | wip | queued]"
 ---
 
@@ -17,8 +17,8 @@ memory/testing.md); this file is the cycle and each step's procedure.
 |---|---|---|
 | none | 1 to 5, the whole order | `claim.mjs work` prints nothing |
 | `accepted` | 1 alone | nothing Accepted is left to land, or another station holds the landing slot |
-| `wip` | 3 and 4 | no ticket of this station's in WIP can move: each is in Review or still blocked |
-| `queued` | 3, 4, then 5 | this station's WIP is as for `wip`, and Queued has no unclaimed ticket |
+| `wip` | 2 and 3 | no ticket of this station's in WIP can move: each is in Review or still blocked |
+| `queued` | 2, 3, then 4 | this station's WIP is as for `wip`, and Queued has no unclaimed ticket |
 
 Anything else: name the variants and stop. A variant never does a step outside its row: `wip`
 and `queued` land and refresh nothing; `accepted` touches no ticket in WIP or Queued.
@@ -27,21 +27,21 @@ and `queued` land and refresh nothing; `accepted` touches no ticket in WIP or Qu
 
 Checked between tickets, never mid-ticket (one test process at a time: a WIP ticket's run leaves
 no bandwidth for another). One ticket a pass, then from the top again.
-`node kanban/claim.mjs work` says which, as `land|refresh|resume|unblock|queued <slug>`; under a
+`node kanban/claim.mjs work` says which, as `land|resume|unblock|queued|refresh <slug>`; under a
 variant, take only the lines of its steps (read the board for a step `work` didn't reach:
 `npm run board -- --print accepted active queued`).
 
 1. **Land** the top Accepted ticket, while no other station lands ([Landing](#landing)).
    `node kanban/claim.mjs accepted` first: it moves to Done each Accepted ticket already on
    `main`, and lists the rest.
-2. **Refresh** the first ticket in Review behind `main` that no other station refreshes
-   ([Refreshing](#refreshing)). Only while nothing is Accepted: a landing moves `main`, and every
-   ticket in Review is behind it again. While another station lands, go on to 3.
-3. **Resume** this station's ticket in WIP not flagged blocked.
-4. **Unblock** one of this station's flagged blocked whose blocker has resolved (its questions
+2. **Resume** this station's ticket in WIP not flagged blocked.
+3. **Unblock** one of this station's flagged blocked whose blocker has resolved (its questions
    answered on the ticket, the tickets it waited on landed), with no other of its own in WIP
    unflagged ([Unblocking](#unblocking)).
-5. **Take** the top of Queued ([Starting a ticket](#starting-a-ticket)).
+4. **Take** the top of Queued ([Starting a ticket](#starting-a-ticket)).
+5. **Refresh** the first ticket in Review behind `main` that no other station refreshes
+   ([Refreshing](#refreshing)), when there's nothing to resume, unblock or take. Only while
+   nothing is Accepted: a landing moves `main`, and every ticket in Review is behind it again.
 
 Then, per ticket: claimed > done and green > self-reviewed > readied with `kanban/review.mjs` >
 the next. One ticket at a time, never two in one tree.
