@@ -14,9 +14,9 @@ marked. Read in the generated rust (compiled, not run), 2026-12-08:
 
 ```brevity
 type R(Integer, f: () -> (Integer))
-@tail = (r: R) -> { r.f() }              \ awaits the reply
-@returned = (r: R) -> { return r.f() }   \ sends, replies null
-@guarded = (r: R, n: Integer) -> {       \ sends, replies null
+@tail = (r R) -> { r.f() }              \ awaits the reply
+@returned = (r R) -> { return r.f() }   \ sends, replies null
+@guarded = (r R, n Integer) -> {        \ sends, replies null
   if n == 0 { return 0 }
   r.f()
 }
@@ -31,5 +31,11 @@ line, a `return`, the last line after guards, a branch of a tail `if`. One readi
 function's value" for the mark (the body-value reading the ticket above settles), not a mark per
 generation path.
 
-Tests: `@returned` and `@guarded` above, at runtime on every target, beside
-`__tests__/classes/packed_replies.test.js`'s "through a reference field".
+The value is a positional first param (`r R`), the normal pattern (the user, 2026-12-08): it is
+what enables the automatic `!` and `set`. The probe above was read with it named (`r: R`), as the
+one existing test writes it (`@field = (r: R) -> { r.f() }`, `packed_replies.test.js`): no test
+calls a field's function on a positional param.
+
+Tests, at runtime on every target, beside `__tests__/classes/packed_replies.test.js`'s "through a
+reference field": `@returned` and `@guarded` above, and `@tail` as a positional twin of the
+existing `@field`, which stays as the named form's one case.
