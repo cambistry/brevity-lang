@@ -1,6 +1,6 @@
 ---
 created: 2026-12-08
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/rename-type-to-value
+commit: https://github.com/cambistry/brevity-lang/commit/f46d60856ce79d05fdbf14c0b19881eb7c89dee6
 ---
 # Rename `type` to `term`
 
