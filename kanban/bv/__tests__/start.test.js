@@ -4,13 +4,16 @@ import { cpSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { basename, dirname, join } from 'path';
 import { fileURLToPath } from 'url';
-import { appOf, start } from '../../../opre/host.mjs';
+import { appOf, build, start } from '../../../opre/host.mjs';
 
 // How the board starts (kanban/bv/__main__.bv): over a .kanban worktree and on a terminal, or it
 // says why not and ends 1; with `--watch`, its print again on each change. Each over a root of
 // its own: `link` makes .kanban a worktree's (a `.git` file in it), `repo` the root a checkout.
+// The app is built once, in a root of its own, and each root starts with that build: its record
+// is the source's, the compiler's and each file's address in the app, none of them the root.
 const bv = join(dirname(fileURLToPath(import.meta.url)), '..');
 const roots = [];
+let built = null;
 const rootWith = ({ link, repo }) => {
   const root = mkdtempSync(join(tmpdir(), 'board-start-'));
   roots.push(root);
@@ -18,6 +21,7 @@ const rootWith = ({ link, repo }) => {
   for (const d of [app, join(root, '.kanban', 'lists'), join(root, '.kanban', 'tickets')]) mkdirSync(d, { recursive: true });
   cpSync(join(bv, '..', 'station.mjs'), join(root, 'kanban', 'station.mjs'));
   cpSync(bv, app, { recursive: true, filter: (src) => !/__tests__|\.opre-build|\.scratch/.test(src) });
+  if (built) cpSync(join(built, 'kanban', 'bv', '.opre-build'), join(app, '.opre-build'), { recursive: true });
   writeFileSync(join(root, '.kanban', 'columns'), 'inbox   Inbox\n');
   writeFileSync(join(root, '.kanban', 'lists', 'inbox'), 'alpha\n');
   writeFileSync(join(root, '.kanban', 'tickets', 'alpha.md'), '# Alpha\n');
@@ -40,12 +44,19 @@ const run = (root, { tty = true, args = [] } = {}) => {
   };
   return { seen, host: start([appOf('kanban/bv', { root })], { process: proc, args }) };
 };
-const SLOW = 30000;  // each case builds the app
-// A condition awaited, for up to 25 s, within the case's SLOW: the app's build, which blocks
-// this process while it runs, is part of the wait.
+const SLOW = 30000;
+// A condition awaited, for up to 25 s, within the case's SLOW.
 const until = async (check) => {
   for (const end = Date.now() + 25000; Date.now() < end && !check();) await new Promise((r) => setTimeout(r, 20));
 };
+
+// The one build, its wait sized for a loaded machine: about 7 s alone, several times that after a
+// full suite.
+beforeAll(async () => {
+  const root = rootWith({ link: true });
+  await build(appOf('kanban/bv', { root }));
+  built = root;
+}, 180000);
 
 const hosts = [];
 afterAll(async () => {
