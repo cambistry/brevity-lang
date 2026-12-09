@@ -40,10 +40,17 @@ one value per element: the one-value message.
 each other." `@c` forwards each branch's whole reply, as `@a` does (the note,
 `notes/every-name-is-typed-2026-12-08.md`, says so in the user's words).
 
-## Done so far
+## Done
 
-On `t/fix-return-of-an-if-whose-branches-are-calls-of-several-values-says-no-type`: a map's or a
-reduce's function gives one value per element, so a call of several values there is refused with
-the one-value message (`markCallValues`' `givenValues`, src/validate.js), in place of "A reply's
-value has no type"; a typed bind of the map (`ys List[Integer] = List.map(…)`) compiled before and
-is refused too. Tests in `functions/forwarded_reply.test.js`: map and reduce.
+- `return if (c) f() else g()` is the `if` whose branches return each value
+  (`lowerReturnedIfs`, src/validate.js, before the reply checks): each branch's call forwards its
+  whole reply, as the same `if` does as a function's last line. In an `else if` chain and from a
+  guard alike. Only where a branch calls an own function that doesn't reply one value: any other
+  `if` is one value either way, and lowered, a branch's call of no known reply type (`b.who()` on
+  an `Actor`) would lose the type the other branch gives the whole.
+- A map's or a reduce's function gives one value per element: a call of several values there is
+  refused with the one-value message (`markCallValues`' `givenValues`), in place of "A reply's
+  value has no type"; a typed bind of the map (`ys List[Integer] = List.map(…)`) compiled before
+  and is refused too.
+- Tests in `functions/forwarded_reply.test.js`, every target: a returned `if` on each branch, in an
+  `else if`, from a guard; compile tests of the map and the reduce.
