@@ -56,6 +56,26 @@ describe('a local lambda, bound', () => {
       r Integer = g(n)
       return r
     }
+    @termLocal = (n Integer) -> {
+      o Box = Box(k: n)
+      w = () -> o.k
+      return w()
+    }
+    @termLocalBraced = (n Integer) -> {
+      o Box = Box(k: n)
+      w = () -> { return o.k }
+      return w()
+    }
+    fieldOf = (o Box) -> {
+      w = () -> o.k
+      return w()
+    }
+    @termParam = (n Integer) -> { return fieldOf(Box(k: n)) }
+    anyField = (a Anything) -> {
+      g = () -> a.k
+      return g()
+    }
+    @ofAnything = (n Integer) -> { return anyField(Box(k: n)) }
   `;
 
   it('passed, aliased, recursive, untyped, given a list element or a field', async () => {
@@ -85,6 +105,19 @@ describe('a local lambda, bound', () => {
       { output: { id: '2', re: [9], ty: ['Integer'], to: 'c' } },
       { input: { id: '3', op: [[4], 'sibling'], ty: [['Integer']], from: 'c' } },
       { output: { id: '3', re: [28], ty: ['Integer'], to: 'c' } },
+    );
+  });
+
+  it('reading a field: of a term it captures, bare and braced; of a term param; of anything', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[4], 'termLocal'], ty: [['Integer']], from: 'c' } },
+      { output: { id: '1', re: [4], ty: ['Integer'], to: 'c' } },
+      { input: { id: '2', op: [[4], 'termLocalBraced'], ty: [['Integer']], from: 'c' } },
+      { output: { id: '2', re: [4], ty: ['Integer'], to: 'c' } },
+      { input: { id: '3', op: [[5], 'termParam'], ty: [['Integer']], from: 'c' } },
+      { output: { id: '3', re: [5], ty: ['Integer'], to: 'c' } },
+      { input: { id: '4', op: [[6], 'ofAnything'], ty: [['Integer']], from: 'c' } },
+      { output: { id: '4', re: [6], ty: ['Integer'], to: 'c' } },
     );
   });
 });
