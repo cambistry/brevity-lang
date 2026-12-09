@@ -1,6 +1,6 @@
 ---
 created: 2026-12-09
-commit: https://github.com/cambistry/brevity-lang/commit/eb044e58c83a23d1d6c5d0b29ee097d584745954
+commit: https://github.com/cambistry/brevity-lang/commit/7af6640bf5d26ee9f2d4ad46a712c6b6ca8e7e9b
 ---
 # A lambda local replying a call of several values on an instance
 
