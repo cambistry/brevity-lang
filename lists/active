@@ -2,3 +2,4 @@ fix-return-of-an-if-whose-branches-are-calls-of-several-values-says-no-type
 a-checked-in-matrix-of-reply-shapes-compiled-on-every-target
 a-lambda-local-replying-a-call-of-several-values-on-an-instance
 rust-a-lambda-reading-a-field-of-a-term-is-unsupported
+rust-s-unknown-type-is-value-goes
