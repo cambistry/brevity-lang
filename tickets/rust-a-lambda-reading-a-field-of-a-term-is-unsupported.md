@@ -23,3 +23,9 @@ Bound in the lambda (`v Integer = pp.k`) it compiles. Expected: the field's valu
 lambda.
 
 Tests: runtime, every target: a term param's field, a captured term local's, a field of anything.
+
+## Found (2026-12-09)
+
+`fix-erlang-a-lambda-local-s-braced-reply-of-a-captured-name-is-an-internal-error` (in Review)
+makes each form above compile on rust: a capture is read back as its type there, not always an
+`Integer`. What's left once it lands: the runtime tests, every target, and anything they find.

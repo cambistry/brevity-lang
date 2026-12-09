@@ -29,3 +29,26 @@ The caller's tags came out right, but the values didn't: js replied `[{}]`, erla
 forwarded instance reply back whole.
 
 Tests: runtime, every target, braced and not, of two values and of one.
+
+## Done
+
+On `t/a-lambda-local-replying-a-call-of-several-values-on-an-instance` (c3793db8), made from
+`fix-erlang-a-lambda-local-s-braced-reply-of-a-captured-name-is-an-internal-error`'s branch
+(3c2a1bd3): it extends that ticket's forward of an own call in a lambda (`as_check`).
+- A lambda bound to a name forwards a sole reply of one call, as a function does: a call on an
+  instance as well as an own call, written bare (`() -> b.pair()`, made a `return` of it) as well
+  as returned (`src/as_check.js`). A lambda given in a slot (a map's) still gives one value:
+  forwarding there broke rust's map inliner and sub-service calls.
+- A function's shapes follow a forward of a call on an instance (`ownCallShapes`' `other`
+  resolver, src/return_shapes.js; `call_types`' `callShape`), and a single slot of no known type
+  isn't taken for one value (`oneValued`).
+- Rust: an inlined lambda keeps a Tuple bind of a call on an actor whole
+  (src/codegen/rust/statements.js); it took one value.
+- Tests in `functions/forwarded_reply.test.js`, every target: two values braced and bare, one
+  value. Full suite green on the branch (2026-12-09).
+
+## Blocked (2026-12-09)
+
+Waits on `fix-erlang-a-lambda-local-s-braced-reply-of-a-captured-name-is-an-internal-error`
+landing (in Review): a clear base dependency (this branch is made from its). Once it lands:
+`git rebase --onto main 3c2a1bd3` in the worktree, then `review.mjs` with the full suite.
