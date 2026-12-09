@@ -17,7 +17,8 @@ scope and its own exact match on the type:
   `localActorTypes`.
 - `scopeTypesEnc` (src/return_shapes.js), read by `forwardFrom`'s `objType` for a forwarded
   reply's shapes.
-- `mayHoldBuiltActor` (src/codegen/erlang/statements.js).
+- `mayHoldBuiltActor` (src/codegen/erlang/statements.js), which
+  `a-lambda-over-a-list-of-actors-replies-wrong` gives one more exact match, `Anything`.
 
 Survey first: these five were found reading two tickets' diffs, not by a search. List every place
 that maps a receiver to a class (rust's and js's codegen too) before the code.

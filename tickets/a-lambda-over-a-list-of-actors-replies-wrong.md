@@ -39,3 +39,17 @@ every target.
   `List.filter` with each, and `List.find`. Probed also: a bound lambda called (`f(@Box())`), and
   an operand in a body (`b.who() == "public"`, `"#{b.who()}!"` with `b Actor`), passing on js,
   erlang and rust before and after.
+
+## From review (2026-12-09)
+
+- **A conflict to settle when it's refreshed or landed:** `mayHoldBuiltActor`
+  (src/codegen/erlang/statements.js). `main` (d051ea69) reads a union's members there; this branch
+  adds `Anything` to the one-line form it replaced. Keep `main`'s, with the one clause:
+
+  ```js
+  const ours = (t) => t === 'Anything' || t === 'Actor' || (ctx?.program?.actors || []).some(a => a.name === classNameOf(t) && !a.singletonOf && !a.membersOf);
+  ```
+
+  Probed so resolved, merged onto `main` 94caf540: this ticket's tests pass on js, erlang and rust.
+- Left, filed as `rust-a-concat-of-a-call-on-an-actor-is-quoted` (To Do): `b.who() + "!"` on rust.
+
