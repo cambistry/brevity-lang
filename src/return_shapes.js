@@ -5,7 +5,8 @@
 //   if b { return 1 }; return "x"                   (Integer | Text)
 //   if b { return a: 1 }; return 2, n: "x"          (a: Integer) | (Integer, n: Text)
 //
-// A slot whose type can't be inferred is `Anything`, which absorbs the rest of its union.
+// A slot whose type can't be inferred is undefined: a caller judges it unknown. `Anything`, a
+// written one, absorbs the rest of its union.
 
 import { inferType } from './type_infer.js';
 import { intern, members as encMembers, unionOf, fnOf } from './type_enc.js';
@@ -167,7 +168,7 @@ export function returnShapes(fn, outer = null, forward = null) {
     addAlternative(alternatives, fields.flatMap(f => {
       if (f.spread) return spreadSlots(f) ?? [];
       const enc = fieldTypeEnc(f, env);
-      return [{ name: fieldName(f), typeEnc: enc === undefined ? 'Anything' : enc }];
+      return [{ name: fieldName(f), typeEnc: enc }];
     }));
   }
   return { alternatives, orSelf, opaque };

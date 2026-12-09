@@ -1021,7 +1021,8 @@ function handleTypedAssign_Generic(s, typeEnv, fnDefs, I, lines) {
     lines.push(`${I}let ${mintRustSsa(s.name)}: Value = bv_tuple_value(&(${val}).bv_object());`);
     return;
   }
-  if (!isIterExpr2 && isUnion(s.typeNameEnc) && s.value.type !== 'NullLiteral' && s.value.type !== 'IfExpr') val = `bv_val(${val})`;
+  // A union's or \`Anything\`'s slot holds its value as a Value (\`r Anything = 1\`).
+  if (!isIterExpr2 && (isUnion(s.typeNameEnc) || s.typeNameEnc === 'Anything') && s.value.type !== 'NullLiteral' && s.value.type !== 'IfExpr') val = `bv_val(${val})`;
   lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${val};`);
 }
 

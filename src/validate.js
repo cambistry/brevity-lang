@@ -2194,7 +2194,7 @@ function destructureSlots(src, scope, ctx) {
   // A reply's one shape, where it types each slot.
   const oneShape = (fns, outer) => {
     const slots = oneReplyShape(fns, outer);
-    return slots?.every(sl => sl.typeEnc !== 'Anything') ? slots : null;
+    return slots?.every(sl => sl.typeEnc !== undefined) ? slots : null;
   };
   const callee = src?.type === 'FunctionCallExpr' && (src.callee?.type === 'Identifier' || src.callee?.type === 'RefRead') ? src.callee.name : null;
   // A name of a function type: by the type's reply.
@@ -5416,7 +5416,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     if (expr.type === 'ParenExpr') return valueType(expr.expr);
     if (expr.type === 'Identifier' || expr.type === 'RefRead') {
       if (dependencyNames?.has(expr.name)) return null;
-      const type = typeEnv.get(expr.name) ?? (localActorTypes.has(expr.name) ? classEnc(localActorTypes.get(expr.name)) : undefined);
+      const type = typeEnv.get(expr.name) ?? (localActorTypes.has(expr.name) ? classEnc(localActorTypes.get(expr.name)) : undefined) ?? inferType(expr, typeEnv);
       return type !== undefined ? { type, narrowable: true, literal: false } : null;
     }
     if (expr.type === 'BinaryExpr') {
@@ -5434,9 +5434,8 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
       return type !== undefined ? { type, ...flags } : null;
     }
     if (expr.type === 'UnaryExpr' && expr.op === '-') return valueType(expr.operand ?? expr.arg);
-    if (mentionsCall(expr)) return null;
     const type = inferType(expr, typeEnv);
-    return type !== undefined ? { type, narrowable: mentionsName(expr), literal: mentionsLiteral(expr) } : null;
+    return type !== undefined ? { type, narrowable: mentionsName(expr) || mentionsCall(expr), literal: mentionsLiteral(expr) } : null;
   };
 
   // An unannotated bind of a call takes the callee's return type when the callee has
@@ -5567,7 +5566,8 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
       return;
     }
     const kept = nameTypes.get(s.name);
-    if (kept === undefined || kept === null || mentionsAnythingEnc(kept)) return;
+    if (kept === undefined || kept === null) throw new Error(`internal: '${s.name}' was bound with no type`);
+    if (mentionsAnythingEnc(kept)) return;
     if (s.type === 'TypedAssign' && s.typeNameEnc === kept) return;
     const as = { ...s, type: 'TypedAssign', typeNameEnc: kept, rebind: true };
     const value = isCall(s.value) ? null : literalValue(s.value);
@@ -5580,6 +5580,11 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     if (s.value.attestedAsEnc !== undefined) return;
     const called = callReturns(s.value);
     if (called) checkAnnotationCovers(as, called.label, called.shapes, actorByName);
+  };
+  // A lambda's scope takes the names around it that its params don't shadow (its body can't
+  // bind one of them again).
+  const withOuterNames = (fnTypeEnv, params) => {
+    for (const [k, v] of typeEnv) if (!fnTypeEnv.has(k) && !params.some(p => p?.name === k)) fnTypeEnv.set(k, v);
   };
   // A destructure is a bind of each of its names: from a tuple written out, its value; from a
   // call, its slot of the reply.
@@ -5601,7 +5606,10 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
       }
       const slots = slotTypes(called, item);
       if (!nameTypes.has(item.name)) {
-        nameTypes.set(item.name, written ?? item.typeEnc ?? (slots.length === 1 ? slots[0] : undefined));
+        const t = written ?? item.typeEnc ?? (slots.length === 1 ? slots[0] : undefined);
+        nameTypes.set(item.name, t);
+        // In scope by its slot's type, for the checks below it.
+        if (t !== undefined && !typeEnv.has(item.name)) typeEnv.set(item.name, t);
         continue;
       }
       const kept = nameTypes.get(item.name);
@@ -5875,6 +5883,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     if ((s.type === 'TypedAssign' || s.type === 'Assign') && s.value?.type === 'Function' && s.value.body) {
       checkWhileReturnType(s.value);
       const fnTypeEnv = buildTypeEnv(s.value.params || [], s.value.body, null, dependencyNames);
+      withOuterNames(fnTypeEnv, s.value.params || []);
       if (Array.isArray(s.value.body)) BODY_PARAMS.set(s.value.body, s.value.params || []);
       validateBody(s.value.body, actorInfo, dependencyNames, remotesParsed, factoryDecls, fnTypeEnv, actorMethods, actorMethodSigs, actorRefRequirements, coercionConstraints, actorMethodsFlat, actorConstructorSigs, actorByName, actorMethodSigsFlat, localFunctionSigs, actorNameSet, actorSettersFlat);
     }
@@ -5895,7 +5904,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
   if (!inferOnly) {
     for (const { params, body: lambdaBody } of slotLambdas) {
       const fnTypeEnv = buildTypeEnv(params, lambdaBody, null, dependencyNames);
-      for (const [k, v] of typeEnv) if (!fnTypeEnv.has(k) && !params.some(p => p.name === k)) fnTypeEnv.set(k, v);
+      withOuterNames(fnTypeEnv, params);
       if (Array.isArray(lambdaBody)) BODY_PARAMS.set(lambdaBody, params);
       validateBody(lambdaBody, actorInfo, dependencyNames, remotesParsed, factoryDecls, fnTypeEnv, actorMethods, actorMethodSigs, actorRefRequirements, coercionConstraints, actorMethodsFlat, actorConstructorSigs, actorByName, actorMethodSigsFlat, localFunctionSigs, actorNameSet, actorSettersFlat);
     }
@@ -6284,7 +6293,8 @@ const comparable = (m) => m === null || (typeof m === 'string' && COMPARABLE_SCA
 // Whether validation can judge an encoded type: built-in scalars and classes of
 // this file whose actors have no `as` clauses.
 function canJudgeEnc(t, actorByName) {
-  if (t === undefined) return false;
+  // Every value is typed (notes/every-name-is-typed-2026-12-08.md).
+  if (t === undefined) throw new Error('internal: a type to judge reached the checks unknown');
   return encMembers(t).every(m => m === 'Anything' || comparable(m)
     || (classOfEnc(m, actorByName) && !actorByName.get(classOfEnc(m, actorByName)).asClauses?.length));
 }
@@ -6565,6 +6575,7 @@ function checkAnnotationValue(s, value, actorByName) {
   if (!value || declaredEnc === undefined || declaredEnc === 'Anything') return;
   const declared = shown(declaredEnc);
   const { type, narrowable, literal } = value;
+  if (type === undefined) throw new Error(`internal: the value bound to '${s.name}' has no type`);
   if (!canJudgeEnc(declaredEnc, actorByName) || !canJudgeEnc(type, actorByName)) return;
   const members = encMembers(type);
   // A name holding an actor is asked for `as` at run time, and may hold a
