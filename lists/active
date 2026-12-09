@@ -1,3 +1,4 @@
 no-type-is-a-compile-error-everywhere
 rust-s-unknown-type-is-value-goes
 rust-a-recursive-local-function-s-destructure-has-no-generation
+a-callback-s-reply-is-awaited-wherever-it-s-a-function-s-value
