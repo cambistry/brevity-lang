@@ -50,3 +50,8 @@ last line (rust compiles it):
 
 From `a-call-on-a-nullable-actor-name-has-no-type-where-null-is-ruled-out`, which this ticket
 covers. Tests: it too, given an instance and null.
+
+## Note (2026-12-09)
+
+Both cases are among `one-lookup-for-a-receiver-s-class`'s (To Do), which replaces the per-lookup
+matching they fall through. Fixed there, this needs no fix of its own.
