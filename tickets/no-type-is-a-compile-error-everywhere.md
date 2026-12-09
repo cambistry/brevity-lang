@@ -57,3 +57,55 @@ and stays, as a parent class's slot takes a child's instance. Rust's `Value` is 
   fallback), `the-checks-meet-no-unknown-type` (the checks' unknown skips, the destructure items'
   order, `returnShapes`' `Anything`).
 - Notes: `notes/every-name-is-typed-2026-12-08.md`, "A reply's value, and a call for one value".
+
+## Sent back from review (2026-12-08)
+
+The work stays on `t/no-type-is-a-compile-error-everywhere` (origin): resume there.
+
+**A regression.** A reply that reads a rest param's element directly is refused; `main` compiles
+each (compiled on js and erlang, 2026-12-08):
+
+```brevity
+@bare = (...args) -> { return args[0] }         \ "A reply's value has no type: nothing gives one"
+@pos = (...args) -> { return v: args[0] }       \ the same
+@named = (...args) -> { return v: args["k"] }   \ the same
+@bound = (...args) -> {                         \ compiles
+  a = args[0]
+  return a
+}
+```
+
+An element of an `Anything` is `Anything`, as the bound form has it. Likely cause, from the diff
+(not traced): the reply check's scope (`markCallValues`, src/validate.js) sets only the params
+with a type written, and a rest param has none. The suite is green because its tests bind the
+element first. Fifteen other reply shapes compiled on both targets.
+
+**"A call for one value replies one" is confirmed** (the user, 2026-12-08): a positional arity
+that doesn't match what takes it is a compile error, and a plain bind of a call that may reply
+more than one positional value doesn't compile. Taking the first and discarding the rest does:
+
+```brevity
+f = (x Integer) -> {
+  if x > 0 { return x }
+  return x, x
+}
+a Integer = f(1)        \ compile error: 'f()' replies Integer or Integer, Integer, and this takes one value
+a Integer, ... = f(1)   \ compiles
+```
+
+The branch does both already (compiled on js; not run).
+
+Before readying again:
+1. The rest param in the reply check's scope, as `Anything`: the three forms above compile.
+2. Tests, at runtime on every target: `@bare`, `@pos` and `@named`, each replying its value with
+   its own `ty`.
+3. The note (`notes/every-name-is-typed-2026-12-08.md`, "A reply's value, and a call for one
+   value"): the rule as the user's, with `a T, ... = f()` as the way to take a reply of varying
+   arity.
+4. A runtime test, every target, of `a Integer, ... = f(1)` with the `f` above, on each of its
+   paths.
+5. Self-review (memory/ticket_worktrees.md) before readying: probe reply shapes the suite doesn't
+   have.
+
+The deferred half stays with its follow-ups (To Do): `rust-s-unknown-type-is-value-goes`,
+`the-checks-meet-no-unknown-type`.
