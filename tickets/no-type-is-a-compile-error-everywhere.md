@@ -309,5 +309,23 @@ and named part, for an own function (`return pair()`, `{ pair() }`, `return @pai
 lambda) as for a call on an instance (`return b.pair()`). The one-value check skips such a reply;
 the caller counts its arity as the called function's. Run-time: `return pair()` and `{ pair() }`
 forward on js, erlang and rust as `return b.pair()` does (on `main` both fail: js "'_': the
-destructure got 2 values for 1"). Points 1, 2 and 5 are done on the branch (`b5d0724a`). Next:
-point 3 for (b), point 4 (the note), then `review.mjs`.
+destructure got 2 values for 1"). Points 1, 2 and 5 were done before the decision.
+
+## Answered, a fourth time (2026-12-08)
+
+3. (b), as decided. The one-value check skips a reply of one call (`markCallValues`,
+   src/validate.js); a function's shapes are the forwarded call's (`returnShapes`' `forward`
+   resolver, `ownCallShapes` in src/return_shapes.js), so `x Integer, y Integer = @f()` checks
+   against `pair`'s two. `as_check` lowers a sole call on an own function or a lambda local,
+   whose callee doesn't reply one positional value on every path, to a Tuple bind spread, as a
+   call on an actor was; `markForwardedReplies` tags it as the callee's (src/call_types.js). Run
+   time: a Tuple bind keeps a call's reply whole in a branch (js `branchBindValue`, rust
+   `genRustBranchBind` and `genRustIfExpr`'s binds, erlang a function value's call), and rust
+   tags a spread from a guard by its values. `functions/forwarded_reply.test.js`, every target:
+   `return pair()`, `{ pair() }`, `return b.pair()`, `return @twice()`, a chain through
+   `@returned()`, a lambda local, named slots, a mixed reply, both paths of `vary`, a caller's
+   destructure, a guard, each branch of a tail `if`, a class's function; and, compile errors,
+   one value still taken by a field among others (`return pair(), 3`) and a named one.
+4. The note (`notes/every-name-is-typed-2026-12-08.md`, "A reply's value, and a call for one
+   value"): a reply of one call is that call's reply, with the user's words, and where one value
+   is still taken.
