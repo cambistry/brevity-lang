@@ -521,6 +521,9 @@ function genRustLambdaArms(start, privateFns) {
       }
     }
 
+    // A function that calls itself: its own value, under its name.
+    if (lh.selfName) lambdaLines.push(`                let ${rustIdent(lh.selfName)} = Value::String(${JSON.stringify(lh.selfValue)}.to_string());`);
+
     // Destructure params from _s
     const paramTypes = new Map(params.map(p => [p.name, envTypeOf(p)]));
     for (const p of orderParamsForDefaults(params)) {

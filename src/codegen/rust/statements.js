@@ -21,7 +21,7 @@ import { isDynamicTy } from '../ty_tags.js';
 import { intToValue, valueArray } from './int_repr.js';
 import {
   genRustExpr, genRustIfExpr,
-  genRustFnReturn, genRustFnCallExpr, rustOneOf, rustReplySlots, rustSlotRead, genRecursiveFnDef,
+  genRustFnReturn, genRustFnCallExpr, rustOneOf, rustReplySlots, rustSlotRead,
   genRustCondition, isRustGuardIf, buildRustGuardChainExpr, inRustBranchScope, genRustBranchBind, genRustBodyStatement,
   refFieldInvocationRust, refAddrExpr,
   rustNewOpInserts,
@@ -465,12 +465,7 @@ function paramArg(arg, argExpr, paramType, typeEnv) {
 export function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines) {
   const calleeName = s.value.callee?.name;
   const tracked = calleeName ? fnDefs.get(calleeName) : null;
-  if (tracked && tracked.recursive) {
-    // Call the generated recursive function directly
-    const callArgs = s.value.args.filter(a => a.type !== 'NamedArgsBag');
-    const argExprs = callArgs.map(a => genRustExpr(a, typeEnv)).join(', ');
-    lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${rustIdent(calleeName)}(${argExprs});`);
-  } else if (tracked) {
+  if (tracked) {
     // Inline the closure body with param bindings in a block expression
     const funcNode = tracked.node;
     const funcParams = funcNode.params || [];
@@ -2054,14 +2049,16 @@ function genRustLiftedLambda(s, fnNode, typeEnv, I, lines) {
   const uniqueFreeVars = [...new Set(freeVars)].filter(v => boundOutside(v) && !G.ctx.actorFnNames.has(v) && !G.ctx.stateVarNames.has(v) && !G.ctx.destructuredMembers?.has(v));
   // Store captures in actor state — resolve through OUTER scope
   // before descending into the lambda body.
-  for (const v of uniqueFreeVars) {
+  for (const v of uniqueFreeVars.filter(v => v !== s.name)) {
     const capType = typeEnv.get(v);
     const capVal = rustSsaResolve(v);
     const capJson = capType === 'Integer' ? intToValue(capVal) : `json!(${capVal})`;
     lines.push(`${I}self.state.insert("_cap_${lambdaName}_${v}".to_string(), ${capJson});`);
   }
   // A captured function value is a handler's name, not a number.
-  if (!existing) G.ctx.lambdaHandlers.push({ name: lambdaName, selector, fn: fnNode, captures: uniqueFreeVars.map(v => ({ name: v, lambdaName, isFn: G.ctx.lambdaVarNames.has(v) })) });
+  // One that calls itself holds its own value under its name (\`selfName\`).
+  const self = freeVars.includes(s.name) ? { selfName: s.name, selfValue: lambdaValue(selector, fnNode) } : {};
+  if (!existing) G.ctx.lambdaHandlers.push({ name: lambdaName, selector, fn: fnNode, ...self, captures: uniqueFreeVars.filter(v => v !== s.name).map(v => ({ name: v, lambdaName, isFn: G.ctx.lambdaVarNames.has(v) })) });
   G.ctx.lambdaVarNames.add(s.name);
   lines.push(`${I}let ${mintRustSsa(s.name)} = Value::String(${JSON.stringify(lambdaValue(selector, fnNode))}.to_string());`);
 }
@@ -2186,12 +2183,13 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
     }
 
     // Skip statements that are part of the function pipeline
-    // But emit recursive fnDefs as actual Rust functions
+    // One that calls itself is a handler, called through its value: its body is generated as
+    // any lambda's is.
     if (skipSet.has(i)) {
       if (s.type === 'Assign' || s.type === 'TypedAssign') {
         const tracked = fnDefs.get(s.name);
         if (tracked && tracked.recursive) {
-          lines.push(`${I}${genRecursiveFnDef(s.name, tracked.node, typeEnv).split('\n').join('\n' + I)}`);
+          genRustLiftedLambda(s, tracked.node, typeEnv, I, lines);
         } else if (tracked && s.value.type === 'Function') {
           // Convert to a lambda-handler binding only when the function value
           // is needed beyond pure inlining: returned via Reply, captured into

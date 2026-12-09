@@ -914,14 +914,6 @@ ${subRegLines.join('\n')}
   if (expr.type === 'FunctionCallExpr') {
     const calleeName = expr.callee?.name;
     const calleeType = calleeName && typeEnv ? typeEnv.get(calleeName) : null;
-    // Recursive fn item: emit a direct `name(args)` Rust call. Any `self`-
-    // capturing dispatch (call_fn, self_send) fails in nested fn item context.
-    const isRecursiveFnSelf = calleeName && G.ctx.recursiveFnNames?.has(calleeName);
-    if (isRecursiveFnSelf) {
-      const callArgs = (expr.args || []).filter(a => a.type !== 'NamedArgsBag');
-      const argExprs = callArgs.map(a => genRustExpr(a, typeEnv, eCtx)).join(', ');
-      return `${rustIdent(calleeName)}(${argExprs})`;
-    }
     // Check if callee is a local lambda var (now a handler name in a Value::String)
     const isLocalLambda = calleeName && G.ctx.lambdaVarNames.has(calleeName);
     const isFnTyped = isLocalLambda || calleeType === 'Function' || isFn(calleeType);
@@ -2452,80 +2444,11 @@ function genRustDestructureParams(params, message = null) {
   return lines.join('\n');
 }
 
-function genRecursiveFnDef(name, funcNode, typeEnv) {
-  // Mark this name as a recursive fn item context so nested call sites use a
-  // direct `name(args)` Rust call instead of `self.call_fn(&name, ...)`. The
-  // generated `fn name(...)` is a nested fn item with no `self` available.
-  if (!G.ctx.recursiveFnNames) G.ctx.recursiveFnNames = new Set();
-  G.ctx.recursiveFnNames.add(name);
-  const params = funcNode.params || [];
-  const replies = (st) => st.type === 'ImplicitReturn' || st.type === 'Return' || st.type === 'Reply';
-  const bodyStmts = funcNode.body ? funcNode.body.filter(st => !replies(st)) : [];
-  // Its value: the body's last expression, or a \`return\` of one value, or the lambda's one
-  // expression.
-  const replied = bodyValue(funcNode.body) ?? funcNode.body?.find(st => st.type === 'Return' || st.type === 'Reply');
-  if (replied && replied.type !== 'ImplicitReturn' && !(replied.fields?.length === 1 && replied.fields[0].positional)) {
-    throw new Error(`rust: recursive function '${name}' replies ${replied.fields?.length ? 'several values' : 'nothing'}, which has no generation`);
-  }
-  const implRet = replied ? { expr: replied.expr ?? replied.fields[0].expr } : (funcNode.expr ? { expr: funcNode.expr } : null);
-
-  // Its return type: declared in its header, or from its last body statement
-  let returnType = funcNode.declaredReturnEnc;
-  if (returnType === undefined && bodyStmts.length > 0) {
-    const lastStmt = bodyStmts[bodyStmts.length - 1];
-    if (lastStmt.type === 'TypedAssign') returnType = lastStmt.typeNameEnc;
-  }
-  if (returnType === undefined) returnType = 'Value';
-
-  // Build param list
-  const paramList = params.map(p => {
-    const pt = envTypeOf(p) ?? returnType; // fallback: same type as return
-    return `${rustIdent(p.name)}: ${rustType(pt)}`;
-  }).join(', ');
-  const rt = rustType(returnType);
-
-  // Build local typeEnv for the function
-  const fnTypeEnv = new Map(typeEnv);
-  for (const p of params) {
-    fnTypeEnv.set(p.name, envTypeOf(p) ?? returnType);
-  }
-
-  const lines = [];
-  lines.push(`fn ${rustIdent(name)}(${paramList}) -> ${rt} {`);
-  for (const bs of bodyStmts) {
-    if (bs.type === 'TypedAssign') {
-      lines.push(`    let ${rustIdent(bs.name)}: ${rustType(bs.typeNameEnc)} = ${genRustExpr(bs.value, fnTypeEnv)};`);
-    } else if (bs.type === 'Assign') {
-      const knownType = inferLiteralType(bs.value);
-      if (knownType) {
-        lines.push(`    let ${rustIdent(bs.name)}: ${rustType(knownType)} = ${genRustExpr(bs.value, fnTypeEnv)};`);
-      } else {
-        lines.push(`    let ${rustIdent(bs.name)} = ${genRustExpr(bs.value, fnTypeEnv)};`);
-      }
-    } else {
-      throw new Error(`rust: a '${bs.type}' in recursive function '${name}' has no generation`);
-    }
-  }
-
-  // Return expression
-  let retExpr;
-  if (implRet) {
-    retExpr = genRustExpr(implRet.expr, fnTypeEnv);
-  } else if (bodyStmts.length > 0) {
-    const lastStmt = bodyStmts[bodyStmts.length - 1];
-    if (lastStmt.name) retExpr = rustIdent(lastStmt.name);
-  }
-  if (retExpr) lines.push(`    ${retExpr}`);
-  lines.push('}');
-  G.ctx.recursiveFnNames.delete(name);
-  return lines.join('\n');
-}
-
 // --- Helper functions extracted from genRustLocals ---
 
 // Handles TypedAssign statements. Returns true if the caller should `continue` (skip to next iteration).
 
-export { genRustBodyStatement, genRustDefaulted, positionalIndexes, genRustExpr, genRustIfBranch, genRustIfExpr, genRustFnMethod, genRustFnReturn, genRustFnCallExpr, genRustDestructure, genRecursiveFnDef, genRustCondition, genRustDefaultValue, isRustGuardIf, buildRustGuardBlock, buildRustGuardChainExpr, inRustBranchScope, genRustBranchBind, precomputeGuardedFnCall };
+export { genRustBodyStatement, genRustDefaulted, positionalIndexes, genRustExpr, genRustIfBranch, genRustIfExpr, genRustFnMethod, genRustFnReturn, genRustFnCallExpr, genRustDestructure, genRustCondition, genRustDefaultValue, isRustGuardIf, buildRustGuardBlock, buildRustGuardChainExpr, inRustBranchScope, genRustBranchBind, precomputeGuardedFnCall };
 
 // Where a lowered call goes (src/opre.js), as a Rust String expression: the
 // static address, or a value holding one with the member path after it

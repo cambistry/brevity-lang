@@ -26,6 +26,30 @@ describe('a body inlined at its call', () => {
       result Integer = fact(n)
       return :result
     }
+
+    pair = () -> (1, 2)
+    total *Integer = 0
+    @destructures = (n Integer) -> {
+      down = (k Integer) : Integer -> {
+        a, b = pair()
+        return if (k <= 1) b else k * down(k - 1)
+      }
+      return down(n) + 1
+    }
+    @captures = (n Integer) -> {
+      low Integer = 3
+      scaled = (k Integer) : Integer -> if (k <= 1) low else k * scaled(k - 1)
+      result Integer = scaled(n)
+      return :result
+    }
+    @writes! = (n Integer) -> {
+      tally! = (k Integer) : Integer -> {
+        total <- total + k
+        return if (k <= 1) 1 else k * tally!(k - 1)
+      }
+      result Integer = tally!(n)
+      return (result, total)
+    }
   `;
 
   it('a function passed by reference runs its statements, and its return is its value', async () => {
@@ -39,6 +63,27 @@ describe('a body inlined at its call', () => {
     await expectBehavior(script,
       { input: { id: '2', op: [[5], 'recursive'], ty: [['Integer']], from: 'c' } },
       { output: { id: '2', ty: [{ result: 'Integer' }], re: [{ result: 120 }], to: 'c' } },
+    );
+  });
+
+  it('a recursive local function takes a call of an own function apart', async () => {
+    await expectBehavior(script,
+      { input: { id: '3', op: [[4], 'destructures'], ty: [['Integer']], from: 'c' } },
+      { output: { id: '3', ty: ['Integer'], re: [49], to: 'c' } },
+    );
+  });
+
+  it('a recursive local function reads a name of the body around it', async () => {
+    await expectBehavior(script,
+      { input: { id: '4', op: [[4], 'captures'], ty: [['Integer']], from: 'c' } },
+      { output: { id: '4', ty: [{ result: 'Integer' }], re: [{ result: 72 }], to: 'c' } },
+    );
+  });
+
+  it('a recursive local function writes a cell at each call', async () => {
+    await expectBehavior(script,
+      { input: { id: '5', op: [[4], 'writes!'], ty: [['Integer']], from: 'c' } },
+      { output: { id: '5', ty: ['Integer', 'Integer'], re: [24, 10], to: 'c' } },
     );
   });
 });
