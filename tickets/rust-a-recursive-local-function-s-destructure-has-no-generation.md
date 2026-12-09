@@ -39,3 +39,38 @@ has no path yet either: the destructure needs that first.
   write at each call; every target.
 - Found: `erlang-two-handlers-local-functions-of-one-name-share-captures` (Exterminate).
 - Left: `a-recursive-local-function-replying-several-values` (To Do), failing on rust and erlang.
+
+## Sent back from review (2026-12-09)
+
+A regression on rust: a recursive call as the whole value of an `if`'s branch.
+
+```brevity
+@twoParams = (n Integer) -> {
+  f = (k Integer, acc Integer) : Integer -> if (k <= 1) acc else f(k - 1, acc * k)
+  r Integer = f(n, 1)
+  return r
+}
+```
+
+| | `twoParams(4)` on rust |
+|---|---|
+| `main` (d051ea69) | replies 24 |
+| branch (7be9a074), and the branch merged onto `main` | cargo: `` `if` and `else` have incompatible types ``, the value's branch a `BigInt` and the call's a `Value` (`{ let _cfr = self.call_fn_at(…); BvObject::pack(&_cfr).one_or_null() }`), at the bind and at the reply |
+
+Js and erlang reply 24. Where the call is an operand (`k * f(k - 1)`, this ticket's tests) it is
+converted; as a branch's whole value it isn't. The guard form (`if (k <= 1) { return acc }`, then
+`return f(k - 1, acc * k)`) builds on the merged tree. `main` has `rustBranchValue`
+(src/codegen/rust/expressions.js) for a call on an actor in this position; a lambda's call isn't
+read by it.
+
+Before readying again:
+
+1. A recursive call as an `if` branch's whole value takes its reply's one value, read as the
+   `if`'s type.
+2. A test in `__tests__/functions/inlined_bodies.test.js`: the function above, every target.
+3. Refresh onto `main`, the full suite.
+
+Older than this branch, filed apart: `rust-a-local-function-called-twice-moves-its-argument`
+(Exterminate), `rust-a-text-if-of-a-literal-beside-a-recursive-call-s-concat-doesn-t-build` and
+`rust-a-writer-lambda-ending-in-a-statement-if-is-refused` (Inbox).
+
