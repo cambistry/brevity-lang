@@ -1,5 +1,6 @@
 ---
 created: 2026-12-09
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-a-lambda-reading-a-field-of-a-term-is-unsupported
 ---
 # Rust: a lambda reading a field of a term is unsupported
 
