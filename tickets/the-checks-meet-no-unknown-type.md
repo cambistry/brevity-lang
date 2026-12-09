@@ -1,6 +1,6 @@
 ---
 created: 2026-12-08
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/the-checks-meet-no-unknown-type
+commit: https://github.com/cambistry/brevity-lang/commit/9eb7135037b8eef7f226d9e84bcc97fc4d7a51ee
 ---
 # The checks meet no unknown type
 
