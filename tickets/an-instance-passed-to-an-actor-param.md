@@ -1,6 +1,6 @@
 ---
 created: 2026-12-08
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/an-instance-passed-to-an-actor-param
+commit: https://github.com/cambistry/brevity-lang/commit/a8b46a772bb5729eab502ee456bee6535b9ba357
 ---
 # An instance passed to a param of `Actor`
 
