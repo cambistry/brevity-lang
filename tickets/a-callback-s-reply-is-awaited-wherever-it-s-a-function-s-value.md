@@ -1,6 +1,6 @@
 ---
 created: 2026-12-08
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-callback-s-reply-is-awaited-wherever-it-s-a-function-s-value
+commit: https://github.com/cambistry/brevity-lang/commit/e428f8a577114a5159f218d322ecce0ffa3f81dd
 ---
 # A callback's reply is awaited wherever it's a function's value
 
