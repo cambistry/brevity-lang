@@ -7,7 +7,8 @@ import { appOf, start } from '../../../opre/host.mjs';
 
 // The board's view, its root (kanban/bv/__main__.bv), run by opre over a .kanban of
 // its own, on a stand-in terminal: what it paints, as the screen's lines. A reversed run (the
-// cursor) shows as «…», and a carried card as […], to their full width; bold and dim are dropped.
+// cursor) shows as «…», a carried card as […] and the card under the pointer (grey) as {…}, to
+// their full width; bold and dim are dropped.
 const bv = join(dirname(fileURLToPath(import.meta.url)), '..');
 const root = mkdtempSync(join(tmpdir(), 'board-view-'));
 const app = join(root, 'kanban', 'bv');
@@ -44,10 +45,10 @@ const host = await start([appOf('kanban/bv', { root })], { process: proc, spawn:
   return { status: 0 };
 } });
 
-// The cursor's card as «…» and a carried one as […]: each style runs to the reset that doesn't
+// The cursor's card as «…», a carried one as […] and the pointer's as {…}: each style runs to the reset that doesn't
 // start it again (a claim's colours inside it reset and restart it).
 const span = (open, l, r) => (s) => s.replace(new RegExp(`${open}((?:[^\\x1b]|\\x1b\\[0m${open}|\\x1b\\[(?!0m)[0-9;]*m)*)\\x1b\\[0m`, 'g'), (_, inner) => `${l}${inner}${r}`);
-const marked = (s) => span('\\x1b\\[30;43m', '[', ']')(span('\\x1b\\[(?:1;)?7m', '«', '»')(s));
+const marked = (s) => span('\\x1b\\[90m', '{', '}')(span('\\x1b\\[30;43m', '[', ']')(span('\\x1b\\[(?:1;)?7m', '«', '»')(s)));
 
 // The screen after the next paint, its trailing spaces dropped.
 const screen = async () => {
@@ -138,6 +139,30 @@ describe('the board\'s view', () => {
     for (const cell of ['45;3', '6;2', '51;5']) {
       expect((await key(`\x1b[<0;${cell}M`))[0]).toBe(' Ideas 3                                      « To Do 1 / 1                              ›»');
     }
+  });
+
+  it('the card under the pointer shows grey, the cursor\'s as it was; a move on the same card paints nothing; a key clears it', async () => {
+    expect((await key('\x1b[<35;6;5M')).slice(2, 5)).toEqual([
+      '- Alpha is a ticket with quite a long title   «- Delta                                    »',
+      '  that needs wrapping onto a second line a…',
+      '{- Beta                                     }',
+    ]);
+    stdin.emit('data', '\x1b[<35;9;5M');
+    await new Promise((r) => setTimeout(r, 200));
+    expect(written.filter((w) => w.startsWith('\x1b[H'))).toEqual([]);
+    expect((await key('\x1b[<35;9;4M')).slice(2, 5)).toEqual([
+      '{- Alpha is a ticket with quite a long title}   «- Delta                                    »',
+      '{  that needs wrapping onto a second line a…}',
+      '- Beta',
+    ]);
+    expect((await key('\x1b[<35;51;3M')).slice(2, 4)).toEqual([
+      '- Alpha is a ticket with quite a long title   «- Delta                                    »',
+      '  that needs wrapping onto a second line a…',
+    ]);
+    await key('\x1b[<35;6;5M');
+    expect((await key('\x1b[B'))[4]).toBe('- Beta');
+    expect((await key('\x1b[<35;6;5M'))[4]).toBe('{- Beta                                     }');
+    expect((await key('\x1b[<35;6;8M'))[4]).toBe('- Beta');
   });
 
   it('a second press on a card at once peeks at it; the wheel steps the row of the column under the pointer', async () => {

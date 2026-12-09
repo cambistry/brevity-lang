@@ -37,7 +37,7 @@ describe('terminal', () => {
   it('enter takes the screen: the title pushed and set, the alternate screen, mouse reporting, raw mode', async () => {
     expect(await ask('enter!')).toEqual({ id: String(n), re: [{ done: true }], ty: [{ done: 'Boolean' }], to: 'c' });
     await settle();
-    expect(take()).toBe('\x1b[22;0t\x1b[?1049h\x1b[?25l\x1b[?1000h\x1b[?1002h\x1b[?1006h\x1b]0;Kanban\x07\x1b]1;Kanban\x07\x1b]2;Kanban\x07');
+    expect(take()).toBe('\x1b[22;0t\x1b[?1049h\x1b[?25l\x1b[?1000h\x1b[?1002h\x1b[?1003h\x1b[?1006h\x1b]0;Kanban\x07\x1b]1;Kanban\x07\x1b]2;Kanban\x07');
     expect({ raw: stdin.raw, paused: stdin.paused }).toEqual({ raw: true, paused: false });
   });
 
@@ -109,6 +109,16 @@ describe('terminal', () => {
     expect((await ask('clicked')).re).toEqual(['release 9 5', before + 5n]);
   });
 
+  it('motion with no button held is a move; of moves read at once, only the last is told', async () => {
+    const before = (await ask('clicked')).re[1];
+    stdin.emit('data', '\x1b[<35;3;2M');
+    await settle();
+    expect((await ask('clicked')).re).toEqual(['move 2 1', before + 1n]);
+    stdin.emit('data', '\x1b[<35;4;2M\x1b[<35;5;2M\x1b[<0;5;2M\x1b[<32;6;2M\x1b[<0;6;2m\x1b[<35;7;2M');
+    await settle();
+    expect((await ask('clicked')).re).toEqual(['move 6 1', before + 6n]);
+  });
+
   // Sent to the terminal itself, as an actor of the app sends: `$unsub` names the subscription
   // by its id, its member and its sender, and nothing is replied (notes/reactive-reads-2026-12-04.md).
   it('a key subscription ended by $unsub hears no more keys; the app\'s own still does', async () => {
@@ -174,13 +184,13 @@ describe('terminal', () => {
     expect(await ask('hand!')).toEqual({ id: String(n), re: [3n], ty: ['Integer'], to: 'c' });
     expect(commands).toEqual([{ command: 'vi x.md', opts: { stdio: 'inherit', shell: true }, raw: false }]);
     expect(stdin.raw).toBe(true);
-    expect(take()).toBe('\x1b[?1006l\x1b[?1002l\x1b[?1000l\x1b[?25h\x1b[?1049l\x1b[?1049h\x1b[?25l\x1b[?1000h\x1b[?1002h\x1b[?1006h\x1b]0;Kanban\x07\x1b]1;Kanban\x07\x1b]2;Kanban\x07');
+    expect(take()).toBe('\x1b[?1006l\x1b[?1003l\x1b[?1002l\x1b[?1000l\x1b[?25h\x1b[?1049l\x1b[?1049h\x1b[?25l\x1b[?1000h\x1b[?1002h\x1b[?1003h\x1b[?1006h\x1b]0;Kanban\x07\x1b]1;Kanban\x07\x1b]2;Kanban\x07');
   });
 
   it('SIGTERM restores the terminal, then exits with 143', () => {
     take();
     for (const fn of handlers.SIGTERM) fn();
-    expect(take()).toBe('\x1b[?1006l\x1b[?1002l\x1b[?1000l\x1b[?25h\x1b[?1049l\x1b[23;0t');
+    expect(take()).toBe('\x1b[?1006l\x1b[?1003l\x1b[?1002l\x1b[?1000l\x1b[?25h\x1b[?1049l\x1b[23;0t');
     expect({ raw: stdin.raw, exits }).toEqual({ raw: false, exits: [143] });
   });
 
@@ -193,6 +203,6 @@ describe('terminal', () => {
     await ask('enter!');
     await ask('leave!');
     await settle();
-    expect(take()).toBe('\x1b[22;0t\x1b[?1049h\x1b[?25l\x1b[?1000h\x1b[?1002h\x1b[?1006h\x1b]0;Kanban\x07\x1b]1;Kanban\x07\x1b]2;Kanban\x07\x1b[?1006l\x1b[?1002l\x1b[?1000l\x1b[?25h\x1b[?1049l\x1b[23;0t');
+    expect(take()).toBe('\x1b[22;0t\x1b[?1049h\x1b[?25l\x1b[?1000h\x1b[?1002h\x1b[?1003h\x1b[?1006h\x1b]0;Kanban\x07\x1b]1;Kanban\x07\x1b]2;Kanban\x07\x1b[?1006l\x1b[?1003l\x1b[?1002l\x1b[?1000l\x1b[?25h\x1b[?1049l\x1b[23;0t');
   });
 });
