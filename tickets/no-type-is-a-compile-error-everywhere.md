@@ -301,6 +301,9 @@ Before readying again:
 
 ## Decided (the user, 2026-12-08): (b)
 
+The user's answer, on this ticket: "The correct answer is that the full reply tuple propagates to
+the outer reply. I think that is (b)."
+
 A reply that is one call is that call's reply: the full reply Tuple propagates, whatever its arity
 and named part, for an own function (`return pair()`, `{ pair() }`, `return @pair()`, a bound
 lambda) as for a call on an instance (`return b.pair()`). The one-value check skips such a reply;
