@@ -1,6 +1,6 @@
 ---
 created: 2026-12-08
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/erlang-two-handlers-local-functions-of-one-name-share-captures
+commit: https://github.com/cambistry/brevity-lang/commit/a1de961082867477c2b156cc960fd5da7134c15e
 ---
 # Erlang: two handlers' local functions of one name share captures
 
