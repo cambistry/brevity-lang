@@ -29,10 +29,30 @@ and stays, as a parent class's slot takes a child's instance. Rust's `Value` is 
   `destructureSlots`'s `oneShape` refuses any `Anything` slot to tell them apart. Drop the
   fallback and that refusal together: a written `Anything` slot destructures.
 
-## Blocked
+## Done
 
-Waits on `a-lambda-s-param-takes-its-type-from-where-it-s-passed`,
-`a-destructure-s-names-take-their-reply-slots-types` (Accepted, not yet on `main`) and
-`infer-type-types-actor-function-and-anything-values` (Review), and on
-`a-lambda-s-param-typing-is-one-path`, which its ticket says comes first: the fallbacks it drops
-are the ones those leave. Nothing done yet. Next: list erlang's fallbacks, then drop each.
+- **Every reply's value is typed** (src/validate.js, `markCallValues` with `check`, after binds
+  are typed): one of no type is refused, "A reply's 'r' has no type"; arithmetic stays
+  `checkReplyAnnotations`', which covers every function now, not only handlers. A reply of one
+  call forwards it and isn't checked here.
+- **js `genTyBody`** and **erlang's** (the one erlang fallback the survey found: a slot of no type
+  dropped the reply's `ty`): an internal error. Erlang's env takes a bind's type (not a local
+  function's) and a cell's by name.
+- **A call for one value replies one:** "'g()' replies Integer, Integer, and this takes one
+  value", by a function value's signature or what an own function replies. Four runtime arity
+  tests became compile tests (`higher_order`, `return`, `lineal_form`), and `call_arithmetic`'s
+  reply of arithmetic on `Anything`.
+- **`valueTypeOf` types more:** a call through a function-typed name (a lambda bound here first),
+  a send to a dependency's class (by name or address) or to the dependency itself, to a class
+  here, to an actor or anything (`Anything`), a header member's read, an element made from a tag
+  (`Actor`), arithmetic beside a recursive call, functions calling each other; `repliedTypes`
+  reads the names a body binds. A lambda's read of a local around it carries its type.
+- A dependency's type a name holds, never written, is registered for the code generators
+  (`registerServiceTypes`); `markFieldTypes` runs again after the binds are typed, reads untyped
+  binds, destructured items, a type construction and a class's constructor params.
+- Reply `ty`s that were dropped are now on every target's expectations.
+- Rust: a typed call through a function value is read into its type where it's made.
+- Left for follow-ups (top of To Do): `rust-s-unknown-type-is-value-goes` (rust's `Value`
+  fallback), `the-checks-meet-no-unknown-type` (the checks' unknown skips, the destructure items'
+  order, `returnShapes`' `Anything`).
+- Notes: `notes/every-name-is-typed-2026-12-08.md`, "A reply's value, and a call for one value".
