@@ -1,0 +1,37 @@
+---
+created: 2026-12-09
+---
+# A call on a nullable actor name has no type where null is ruled out
+
+Found reviewing `erlang-a-param-of-an-actor-or-null-receives-null` against `main` 9eb71350
+(after `no-type-is-a-compile-error-everywhere`'s "a reply's value has a type").
+
+```brevity
+@Box = *{ @who = { return "public" } }
+maybe = (b @Box | null) -> { return if (b == null) "none" else b.who() }
+@both = (b @Box | null) -> { if (b == null) "none" else b.who() }
+@guarded = (b @Box | null) -> {
+  if b == null { return "none" }
+  return b.who()
+}
+```
+
+Compiled on js, erlang and rust:
+
+| Form | Result |
+|---|---|
+| `maybe` (and the same with `b Actor \| null`) | refused: "A reply's value has no type: nothing gives one" |
+| `@both`, `@guarded` | js and erlang: "internal: a reply's value reached … codegen with no type"; rust compiles |
+| `t Text = if (b == null) "none" else b.who()`, then `return t` | compiles |
+| `(b @Box)`, `(b Actor)` with no `null` | compiles |
+
+`b.who()` on a name of `@Box | null` gets no type, even where `b == null` is ruled out (an `if`'s
+else, after a guard). The reply check refuses it in a `return`; the guard and last-line forms pass
+the check and meet the codegen's internal error, a disagreement between the two.
+
+Want: a call on a `@Box | null` or `Actor | null` name is typed as the call on its non-null member
+where null is ruled out (the else of `b == null`, after a guard returning on it), as a plain `@Box`
+name's is; the internal errors gone with it. Tests: the forms above reply `re: ['public']` given an
+instance and `re: ['none']` given null, every target. `erlang-a-param-of-an-actor-or-null-receives-null`'s
+tests and the public `@pub = (b @Box | null) -> …` case of
+`rust-a-call-on-an-actor-as-an-if-s-branch-beside-a-literal-doesn-t-build` wait on this.
