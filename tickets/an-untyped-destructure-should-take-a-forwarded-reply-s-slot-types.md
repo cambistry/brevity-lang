@@ -58,3 +58,18 @@ Box = *{
   (Exterminate): the test's class names its locals `p, q` beside the file's `b`.
 - Not here: `x, y = g()` where `g` returns `b.pair()` (a call on an instance) is refused for its
   arity on `main`; `destructuring-a-function-s-forwarded-instance-reply` (in Review) types that one.
+
+## From review (2026-12-09)
+
+Accepted. Two conflicts with `main` (f9ac8e7d) to settle when it's refreshed or landed:
+
+- `src/validate.js`, the import from `./return_shapes.js`: take this branch's line (it has both
+  `scopeTypesEnc` and `ownCallShapes`).
+- `__tests__/functions/forwarded_reply.test.js`: `destructuring-a-function-s-forwarded-instance-reply`
+  added handlers and an `it` at the same two places. Keep both sides; the `it` from `main` ("an
+  instance's reply a function forwards…") needs its closing `);` and `});` put back before this
+  ticket's `it`. Probed so resolved: the file passes on js, erlang and rust.
+  `fix-erlang-a-lambda-local-s-braced-reply-of-a-captured-name-is-an-internal-error` (Accepted)
+  conflicts in the same file the same way.
+
+Left, on `main` too: `one-answer-to-what-a-call-replies` (To Do).
