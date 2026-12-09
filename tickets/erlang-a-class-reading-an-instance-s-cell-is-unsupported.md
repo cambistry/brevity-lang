@@ -22,3 +22,14 @@ whole value, bound, typed). js and rust compile; at file level erlang compiles i
 (`instance_replies.test.js`). Expected: each replies as at file level (`0`, `"y"`).
 
 Tests: runtime, every target, in a class's function.
+
+## Done
+
+- Erlang: a read of a member of an instance a name holds, the name typed as the instance (a
+  class's bind of one), is a message to it as a call with no args is, its reply packed as the
+  call's (src/codegen/erlang/expressions.js). It threw "Unsupported DotAccessExpr".
+- Erlang: a bind of a call on such an instance (`v = kb.get()`, `r = kb.n` as `as_check` lowers a
+  reply) took the packed reply whole as its value, on `main` too; it takes its one value, a Tuple
+  bind keeping it whole (`oneOfInstance`, src/codegen/erlang/statements.js).
+- Tests in `classes/instance_replies.test.js`, every target: in a class's function, its instance's
+  cell replied bare, named, as the whole value and bound typed; its published param; a call bound.
