@@ -1,2 +1,5 @@
+a-lambda-local-replying-a-call-of-several-values-on-an-instance
+erlang-a-class-reading-an-instance-s-cell-is-unsupported
+rust-a-lambda-reading-a-field-of-a-term-is-unsupported
 an-untyped-destructure-should-take-a-forwarded-reply-s-slot-types
 rust-s-unknown-type-is-value-goes

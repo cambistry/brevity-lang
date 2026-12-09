@@ -1,0 +1,25 @@
+---
+created: 2026-12-09
+---
+# Rust: a lambda reading a field of a term is unsupported
+
+Found by `a-checked-in-matrix-of-reply-shapes-compiled-on-every-target`, which it blocks. On
+`main`, rust:
+
+```brevity
+term P(k: Integer)
+@f = (pp P) -> {
+  w = () -> pp.k                \ braced too; a local `p P = P(k: 1)` captured too
+  return w()
+}
+@g = (a Anything) -> {
+  w = () -> a.k
+  return w()
+}
+```
+
+"Unsupported Rust DotAccessExpr on Identifier", replied bare or named. js and erlang compile.
+Bound in the lambda (`v Integer = pp.k`) it compiles. Expected: the field's value, as outside a
+lambda.
+
+Tests: runtime, every target: a term param's field, a captured term local's, a field of anything.
