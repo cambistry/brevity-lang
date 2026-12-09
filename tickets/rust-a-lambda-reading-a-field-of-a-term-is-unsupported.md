@@ -29,3 +29,19 @@ Tests: runtime, every target: a term param's field, a captured term local's, a f
 `fix-erlang-a-lambda-local-s-braced-reply-of-a-captured-name-is-an-internal-error` (in Review)
 makes each form above compile on rust: a capture is read back as its type there, not always an
 `Integer`. What's left once it lands: the runtime tests, every target, and anything they find.
+
+## Done
+
+On `t/rust-a-lambda-reading-a-field-of-a-term-is-unsupported`, made from
+`fix-erlang-a-lambda-local-s-braced-reply-of-a-captured-name-is-an-internal-error`'s branch
+(3c2a1bd3), whose capture types are the fix. This branch adds the tests:
+`functions/lambda_bound_value.test.js`, every target: a lambda local reading a field of a term it
+captures (bare and braced), of a term param, and of a value of anything. Green on js, erlang and
+rust.
+
+## Blocked (2026-12-09)
+
+Waits on `fix-erlang-a-lambda-local-s-braced-reply-of-a-captured-name-is-an-internal-error`
+landing (in Review): its change is this ticket's fix. Once it lands: `git rebase --onto main
+3c2a1bd3` in the worktree, then `review.mjs` with the test only (a test-only branch:
+`--selectProjects js erlang rust browser --testPathPattern=functions/lambda_bound_value`).
