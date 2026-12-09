@@ -32,12 +32,3 @@ from the call forwarded, so the destructure compiles and binds `value`; tests on
   compiles and is tested.
 - `functions/forwarded_reply.test.js`, every target: by `return`, as the value, bound, an
   inherited method, a positional pair (`x Integer, y Integer = tq(Box())`), from a cell.
-
-## Blocked (2026-12-09)
-
-Waits on `no-type-is-a-compile-error-everywhere` landing (in Review): a clear base dependency. The
-branch `t/destructuring-a-function-s-forwarded-instance-reply` was made from `no-type`'s
-(`5d3a4afc`), and its one commit (`A function forwarding an instance's reply has its shapes`) edits
-the resolver `no-type` adds. Full suite green on it (2026-12-09). Once `no-type` lands:
-`git rebase --onto main 5d3a4afc` in the worktree (only this ticket's commit on `main`), then
-`review.mjs` with the full suite.
