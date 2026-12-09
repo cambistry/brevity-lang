@@ -9,3 +9,4 @@ a-function-field-built-here-holds-the-function-not-its-address
 erlang-two-handlers-local-functions-of-one-name-share-captures
 fix-erlang-a-lambda-local-s-braced-reply-of-a-captured-name-is-an-internal-error
 rust-a-call-on-an-actor-as-an-if-s-branch-beside-a-literal-doesn-t-build
+erlang-a-class-reading-an-instance-s-cell-is-unsupported

@@ -1,5 +1,6 @@
 ---
 created: 2026-12-09
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/erlang-a-class-reading-an-instance-s-cell-is-unsupported
 ---
 # Erlang: a class's function reading an instance's cell is unsupported
 
