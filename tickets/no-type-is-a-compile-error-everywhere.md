@@ -299,22 +299,12 @@ Before readying again:
    Value it is. The unseeded `reduce` into a bind written `Integer` (two tests) is refused as a
    nullable, as `reduce.test.js` writes it (`Integer | null`): the tests write the union.
 
-## Blocked
+## Decided (the user, 2026-12-08): (b)
 
-Waits on the user's decision on point 2 of the third send-back, `return f()` where `f` replies
-more than one value: (a) a `return` of one call takes one value (keep the refusal, refuse
-`{ pair() }` and `b.pair()` alike), or (b) a reply of one call forwards that call's reply whole
-(skip the check for a forwarding reply; fix or file the run-time failure of forwarding several
-values on js and erlang). My leaning: (b), as Done says and as `{ pair() }` and `b.pair()` do.
-Checked on `main` (2026-12-08, js, erlang, rust): `@g = { pair() }` fails at run time as
-`return pair()` does (js "'_': the destructure got 2 values for 1"), and `x Integer, y Integer =
-@g()` is refused ("'@g()' returns 1 positional value"); only `return b.pair()` forwards
-(`re: [1, 2]`). So under (b) `{ pair() }` needs the same run-time fix, and the call's arity counted
-as the called function's.
-Points 1, 2 and 5 are done on the branch (`b5d0724a`, suite green). Next, once decided: point 3
-as chosen, point 4 (the note), then `review.mjs`.
-
-
-ANSWER
-
-The correct answer is that the full reply tuple propagates to the outer reply. I think that is (b).
+A reply that is one call is that call's reply: the full reply Tuple propagates, whatever its arity
+and named part, for an own function (`return pair()`, `{ pair() }`, `return @pair()`, a bound
+lambda) as for a call on an instance (`return b.pair()`). The one-value check skips such a reply;
+the caller counts its arity as the called function's. Run-time: `return pair()` and `{ pair() }`
+forward on js, erlang and rust as `return b.pair()` does (on `main` both fail: js "'_': the
+destructure got 2 values for 1"). Points 1, 2 and 5 are done on the branch (`b5d0724a`). Next:
+point 3 for (b), point 4 (the note), then `review.mjs`.
