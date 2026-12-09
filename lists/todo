@@ -1,3 +1,4 @@
+mouseover-color
 test-same-named-recursive-local-functions-in-two-functions-on-every-target
 rust-a-recursive-local-function-passed-by-reference-doesn-t-build
 a-recursive-local-function-replying-several-values
