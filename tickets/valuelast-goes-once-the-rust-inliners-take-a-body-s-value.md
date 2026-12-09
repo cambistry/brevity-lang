@@ -1,6 +1,6 @@
 ---
 created: 2026-12-08
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/valuelast-goes-once-the-rust-inliners-take-a-body-s-value
+commit: https://github.com/cambistry/brevity-lang/commit/45375de38c74da933d6185cbeed927527fc654f8
 ---
 # `valueLast` goes, once the rust inliners take a body's value from its last line
 
