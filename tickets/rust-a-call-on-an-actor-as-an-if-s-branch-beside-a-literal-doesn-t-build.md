@@ -31,18 +31,12 @@ Want: the call's branch is its reply's one value, of the branch's type, as erlan
 
 ## Done
 
-- Rust: a branch whose value is a call on an actor takes its reply's one value (`rustBranchValue`,
-  src/codegen/rust/expressions.js), read as the `if`'s type; an `if` holding one with no type given
-  is a `Value`; a typed bind in a block branch reads it the same way. Taken from
-  `erlang-a-param-of-an-actor-or-null-receives-null` (its commit "Rust: a call on an actor as an
-  if's branch is its reply's one value"), which can't land as it is: on `main` its own case no
-  longer compiles.
-- Erlang: `genIfBranch` (src/codegen/erlang/expressions.js) takes the one value of a branch whose
-  code is a packed reply; the `else if` case replied `null` without it. The same hunk is on that
-  branch.
+- The fix landed with `erlang-a-param-of-an-actor-or-null-receives-null` (d051ea69): rust's
+  `rustBranchValue` (src/codegen/rust/expressions.js) takes a branch's call on an actor as its
+  reply's one value, read as the `if`'s type, an untyped `if` holding one a `Value`; erlang's
+  `genIfBranch` takes the one value of a branch whose code is a packed reply. This branch was split
+  from it to carry the fix while that one couldn't land; after it landed, the branch holds only
+  tests.
 - Tests in `__tests__/classes/packed_replies.test.js`, every target: bound from an `if`, in an
-  `else if`, ending a block branch, an untyped bind at handler level, a function's last line, a
-  public function's `return`.
-- The ticket's `@pub` with `b @Box | null` waits on `a-call-on-a-nullable-actor-name-has-no-type-where-null-is-ruled-out`
-  (To Do): on `main`, a call on a nullable actor name has no type, so the form is refused before
-  codegen. Its test here is the same function with `b @Box`.
+  `else if`, ending a block branch, an untyped bind at handler level, a function's last line, and
+  the ticket's public `@pub = (b @Box | null) -> …`, given an instance and null.
