@@ -35,3 +35,10 @@ Fixed on `erlang-a-param-of-an-actor-or-null-receives-null`, whose tests reached
 value is a call on an actor takes its reply's one value (`rustBranchValue`,
 src/codegen/rust/expressions.js), read as the `if`'s type, and an `if` holding one with no type
 given is a `Value`. A typed bind of an `if` reads it the same way in each branch.
+
+## Blocked
+
+On `erlang-a-param-of-an-actor-or-null-receives-null` landing: this ticket's fix and its tests are
+on that branch (`t/erlang-a-param-of-an-actor-or-null-receives-null`, commit "Rust: a call on an
+actor as an if's branch is its reply's one value"), in Review. Nothing is left to do here; once
+that lands, this ticket's work is on `main` and it needs only the move to Done.
