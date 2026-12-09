@@ -11,7 +11,7 @@ import { exitsOuterLabel } from '../label_exits.js';
 import { isDependencyValue } from '../dep_address.js';
 import { isLiteralDefault, orderParamsForDefaults } from '../../param_defaults.js';
 import { inferLiteralType } from './types.js';
-import { inferType } from '../../type_infer.js';
+import { inferType, isOneValue } from '../../type_infer.js';
 import { selfSlotTag } from '../../actor_values.js';
 import { isList as isListEnc, listElement as listElementEnc, isFn, fnReply, isInstance } from '../../type_enc.js';
 import { typeText, leadsWithList, typeTag, paramTag, valueFitType, classNameOf, classOfNullable, hasGeneric } from '../enc_names.js';
@@ -1225,9 +1225,10 @@ export function genExpr(ctx, expr) {
       if (ref && ref.discipline !== 'value') {
         const addr = `${genExpr(ctx, expr.object)}[${JSON.stringify(ref.field)}]`;
         const { op, ty } = genCallOp(ctx, expr.args.filter(a => a.positional), [], `_bv_sel(${addr})`);
-        return ref.discipline === 'silent'
-          ? `this.#fire(${op}, ${addr}${sendTail(expr, ty)})`
-          : `this.#send(${op}, ${addr}${sendTail(expr, ty)})`;
+        if (ref.discipline === 'silent') return `this.#fire(${op}, ${addr}${sendTail(expr, ty)})`;
+        const send = `this.#send(${op}, ${addr}${sendTail(expr, ty)})`;
+        // A value used as one (src/type_infer.js, markFunctionValues) waits for the callback's.
+        return isOneValue(expr) ? awaitSendValue(send, '_') : send;
       }
     }
     // A message to an address the front end worked out (src/opre.js): a dependency,

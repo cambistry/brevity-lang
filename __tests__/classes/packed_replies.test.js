@@ -30,6 +30,57 @@ describe('a function whose value is a call on an actor', () => {
       r.f()
     }
     @branched = (r R, n Integer) -> { if (n == 0) 0 else r.f() }
+
+    own = { 5 }
+    lone = R(0, f: &own)
+    kept *R = R(0, f: &own)
+    @built = {
+      r = R(0, f: &own)
+      r.f()
+    }
+    @constant = { lone.f() }
+    @inCell = { kept.f() }
+    @handed = { return R(0, f: &own) }
+    plus = (a Integer, b Integer) -> { a + b }
+    @builtReturn = {
+      r = R(0, f: &own)
+      return r.f()
+    }
+    @constantReturn = { return lone.f() }
+    @builtNamed = {
+      r = R(0, f: &own)
+      return v: r.f()
+    }
+    @constantNamed = { return v: lone.f() }
+    @builtGuarded = (n Integer) -> {
+      r = R(0, f: &own)
+      if n == 0 { return r.f() }
+      0
+    }
+    @builtBranch = (n Integer) -> {
+      r = R(0, f: &own)
+      if (n == 0) r.f() else 0
+    }
+    @builtArg = {
+      r = R(0, f: &own)
+      plus(r.f(), 1)
+    }
+    @builtOperand = {
+      r = R(0, f: &own)
+      return r.f() + 1
+    }
+    @builtBound = {
+      r = R(0, f: &own)
+      x Integer = r.f()
+      return x
+    }
+    term S(Integer, g: () -> (n: Integer))
+    named = { return n: 7 }
+    @builtDestructured = {
+      s = S(0, g: &named)
+      :n Integer = s.g()
+      return n
+    }
   `;
 
   it('on a child the file built', async () => {
@@ -80,6 +131,66 @@ describe('a function whose value is a call on an actor', () => {
       { output: expect.objectContaining({ id: '1', op: 'cb', to: 'caller:cb' }) },
       { input: { id: '1', re: [5], ty: ['Integer'] } },
       { output: { id: '1', re: [5], ty: ['Integer'], to: 'caller' } },
+    );
+  });
+
+  // One of the actor's own functions in a type's construction is its address: the call through
+  // the field comes back here.
+  it('through a reference field built here, of an own function', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'built', from: 'c' } },
+      { output: { id: '1', re: [5], ty: ['Integer'], to: 'c' } },
+    );
+  });
+
+  it('through a reference field of a constant', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'constant', from: 'c' } },
+      { output: { id: '1', re: [5], ty: ['Integer'], to: 'c' } },
+    );
+  });
+
+  it('through a reference field of a cell\'s value', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'inCell', from: 'c' } },
+      { output: { id: '1', re: [5], ty: ['Integer'], to: 'c' } },
+    );
+  });
+
+  it('through a reference field built here or of a constant, returned: whole, named', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'builtReturn', from: 'c' } },
+      { output: { id: '1', re: [5], ty: ['Integer'], to: 'c' } },
+      { input: { id: '2', op: 'constantReturn', from: 'c' } },
+      { output: { id: '2', re: [5], ty: ['Integer'], to: 'c' } },
+      { input: { id: '3', op: 'builtNamed', from: 'c' } },
+      { output: { id: '3', re: [{ v: 5 }], ty: [{ v: 'Integer' }], to: 'c' } },
+      { input: { id: '4', op: 'constantNamed', from: 'c' } },
+      { output: { id: '4', re: [{ v: 5 }], ty: [{ v: 'Integer' }], to: 'c' } },
+    );
+  });
+
+  it('through a reference field built here: a guard\'s return, a branch, an arg, an operand, a bind, a destructure', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[0], 'builtGuarded'], ty: [['Integer']], from: 'c' } },
+      { output: { id: '1', re: [5], ty: ['Integer'], to: 'c' } },
+      { input: { id: '2', op: [[0], 'builtBranch'], ty: [['Integer']], from: 'c' } },
+      { output: { id: '2', re: [5], ty: ['Integer'], to: 'c' } },
+      { input: { id: '3', op: 'builtArg', from: 'c' } },
+      { output: { id: '3', re: [6], ty: ['Integer'], to: 'c' } },
+      { input: { id: '4', op: 'builtOperand', from: 'c' } },
+      { output: { id: '4', re: [6], ty: ['Integer'], to: 'c' } },
+      { input: { id: '5', op: 'builtBound', from: 'c' } },
+      { output: { id: '5', re: [5], ty: ['Integer'], to: 'c' } },
+      { input: { id: '6', op: 'builtDestructured', from: 'c' } },
+      { output: { id: '6', re: [7], ty: ['Integer'], to: 'c' } },
+    );
+  });
+
+  it('a value built with an own function replies its address in the field', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'handed', from: 'c' } },
+      { output: { id: '1', re: [[0, { f: '#<:~own>' }]], ty: [':R'], to: 'c' } },
     );
   });
 });

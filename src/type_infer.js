@@ -67,6 +67,15 @@ const markValue = (e, kind) => {
   }
   Object.defineProperty(e, 'functionValue', { value: kind, configurable: true, enumerable: false });
 };
+// The values a node uses (the calls among them are awaited): a reply's fields, a call's args, an
+// operation's operands. A bind's value is the reply as it comes, which each target's bind reads.
+const usedValues = (n) => {
+  if (n.type === 'Return' || n.type === 'Reply') return (n.fields || []).map(f => f.expr ?? f.value);
+  // A call's arg is the value itself, or a slot holding it (\`{ positional, expr }\`).
+  if (n.type === 'FunctionCallExpr' || n.type === 'DotCallExpr') return (n.args || []).map(a => ('positional' in a || 'key' in a ? a.expr ?? a.value : a));
+  if (n.type === 'BinaryExpr') return [n.left, n.right];
+  return [];
+};
 export function markFunctionValues(ast) {
   const visitFns = (fns) => {
     for (const fn of fns || []) {
@@ -81,6 +90,8 @@ export function markFunctionValues(ast) {
         if (!n || typeof n !== 'object' || n.type === 'Function') return;
         if (Array.isArray(n)) { n.forEach(walk); return; }
         if ((n.type === 'Return' || n.type === 'Reply') && n.fields?.length === 1 && n.fields[0].positional !== false) markValue(n.fields[0].expr, 'one');
+        // A value used anywhere else is one value too: a reply's field, an arg, an operand.
+        for (const e of usedValues(n)) if (e && !isFunctionValue(e)) markValue(e, 'one');
         for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') walk(v);
       };
       walk(fn.body);

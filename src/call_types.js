@@ -162,17 +162,22 @@ export function markCallResultTypes(ast) {
   };
   const markSends = (actor, fn) => {
     const env = actorsBound(actor, fn);
-    // The names typed with a declared type, by its declaration: a param, a typed bind.
+    // The names typed with a declared type, by its declaration: a cell or a constant, a param, a
+    // typed bind, a bind of a construction of it.
     const typed_ = new Map();
     const declOf = (enc) => {
       const names = ownNames(enc);
       return names ? (ast.types || []).find(t => t.name === names.join('::')) ?? null : null;
     };
+    for (const c of actor.stateVarDecls || []) { const d = declOf(c.typeNameEnc); if (d) typed_.set(c.name, d); }
     for (const p of [...(actor.initParams || []), ...(fn?.params || [])]) { const d = declOf(p?.typeEnc); if (d) typed_.set(p.name, d); }
     const scanTyped = (n) => {
       if (!n || typeof n !== 'object') return;
       if (Array.isArray(n)) { n.forEach(scanTyped); return; }
-      if (n.type === 'TypedAssign' && n.name) { const d = declOf(n.typeNameEnc); if (d) typed_.set(n.name, d); }
+      if ((n.type === 'TypedAssign' || n.type === 'Assign') && n.name) {
+        const d = declOf(n.typeNameEnc ?? (n.value?.type === 'TypeConstruction' ? n.value.typeNameEnc : undefined));
+        if (d) typed_.set(n.name, d);
+      }
       for (const v of Object.values(n)) if (v && typeof v === 'object') scanTyped(v);
     };
     scanTyped(fn?.body ?? actor.constructorBody);

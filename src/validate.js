@@ -234,6 +234,23 @@ function lowerFnRefReplies(ast) {
   for (const actor of ast.actors || []) {
     const own = new Set((actor.functions || []).map(f => f.name));
     const fnCells = new Set((actor.stateVarDecls || []).filter(v => v.isRef && v.typeNameEnc === 'Function').map(v => v.name));
+    // One of ours as an arg of a type's construction is its address, typed as a function: the
+    // field holds the address, so a call through it comes back here. Wherever the construction
+    // is: a function's body, a cell's or a constant's value.
+    const fnAddressNode = (e) => ({ type: 'FnAddress', name: e.name, address: fnAddressOf(e.name), typeEnc: fnOf([fnSignatureForm(actor.functions.find(d => d.name === e.name))[1]]), ...(e.loc && { loc: e.loc }) });
+    const ours = (e) => (e?.type === 'FnRef' && own.has(e.name) ? fnAddressNode(e) : e);
+    const built = (n) => {
+      if (!n || typeof n !== 'object') return;
+      if (Array.isArray(n)) { n.forEach(built); return; }
+      if (n.type === 'TypeConstruction') {
+        (n.args || []).forEach((a, i) => {
+          if (a?.type === 'NamedArgsBag') for (const k of Object.keys(a.fields)) a.fields[k] = ours(a.fields[k]);
+          else n.args[i] = ours(a);
+        });
+      }
+      for (const k in n) if (k !== 'loc' && n[k] && typeof n[k] === 'object') built(n[k]);
+    };
+    built(actor);
     for (const fn of actor.functions || []) {
       const lambdas = new Map();
       const collect = (n) => {
@@ -250,8 +267,7 @@ function lowerFnRefReplies(ast) {
       // So is a dependency's name (\`@get = { L }\`): a reply of its address (below).
       const isDep = (name) => typeof name === 'string' && (ast.dependencies || []).some(d => d.name === name);
       if (tail?.type === 'ImplicitReturn' && tail.expr?.type === 'Identifier' && isDep(tail.expr.name)) fn.body = withTailReply(fn).body;
-      // One of ours as an arg to another actor is its address too, typed as a function.
-      const fnAddressNode = (e) => ({ type: 'FnAddress', name: e.name, address: fnAddressOf(e.name), typeEnc: fnOf([fnSignatureForm(actor.functions.find(d => d.name === e.name))[1]]), ...(e.loc && { loc: e.loc }) });
+      // One of ours as an arg to another actor is its address too.
       const walk = (n) => {
         if (!n || typeof n !== 'object') return;
         if (Array.isArray(n)) { n.forEach(walk); return; }

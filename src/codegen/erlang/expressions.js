@@ -943,7 +943,8 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
     // genDotCallAwait. op selector = bv_sel_(addr).
     {
       const ref = refFieldInvocationErl(ctx, expr.object, expr.method, typeEnv);
-      // A function's value waits for the callback's reply (src/codegen/erlang/program.js).
+      // A function's value, or a value used (an arg, an operand, a reply's field), waits for the
+      // callback's reply (src/type_infer.js, markFunctionValues).
       if (ref && ref.discipline !== 'value') return genRefFieldSend(ctx, expr, typeEnv, sCtx, ref, ref.discipline === 'callback' && isFunctionValue(expr));
     }
     if (isOpreAddressed(expr)) return genErlStaticSend(ctx, expr, typeEnv, sCtx, false, erlArgHelpers(ctx, typeEnv, sCtx));

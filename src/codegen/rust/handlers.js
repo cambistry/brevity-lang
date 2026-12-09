@@ -31,7 +31,7 @@ import { resolveSuperclassChain, withInheritedState } from '../../subclass.js';
 import {
   genRustExpr, genRustDestructure, genRustDefaulted,
   genRustCondition, isRustGuardIf, inRustBranchScope, genRustBranchBind, precomputeGuardedFnCall,
-  rustCellNotifyLines, genRustFnCallExpr, instancePackedReplies,
+  rustCellNotifyLines, genRustFnCallExpr, instancePackedReplies, rustOwnCall,
 } from './expressions.js';
 import {
   genRustLocals, genRustReBody, genRustTyBody, genRustBlockBind, blockBindRun, genRustWhileStatementLine, genRustWhileStatement,
@@ -400,7 +400,8 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
       // A function's value that is a call (src/call_types.js) is its reply's Value, tagged
       // as the call's type.
       const tagType = inferType(implicitReturn.expr, typeEnv);
-      const retType = implicitReturn.expr.typedAsTail ? undefined : tagType;
+      // An own call's value is a Value, its reply's (rustOwnCall), however it's typed.
+      const retType = implicitReturn.expr.typedAsTail || rustOwnCall(implicitReturn.expr) ? undefined : tagType;
       const val = retType !== undefined ? toJsonValue(raw, retType) : `bv_val(${raw})`;
       // A List, or a value of a type, in its wire form.
       const wired = (v) => rustTypeWireWrap(`(${forceJsonWrap(v)})`, retType) || forceJsonWrap(v);
@@ -977,7 +978,8 @@ function genRustChildPublicFnCode(fn, eCtx, classTypes = new Map(), isPublic = f
     const raw = genRustExpr(implicitReturn.expr, typeEnv, eCtx);
     // A function's value that is a call (src/call_types.js) is its reply's Value.
     const tagType = inferType(implicitReturn.expr, typeEnv);
-    const retType = implicitReturn.expr.typedAsTail ? undefined : tagType;
+    // An own call's value is a Value, its reply's (rustOwnCall), however it's typed.
+    const retType = implicitReturn.expr.typedAsTail || rustOwnCall(implicitReturn.expr) ? undefined : tagType;
     const val = retType !== undefined ? toJsonValue(raw, retType) : `bv_val(${raw})`;
     const needsTmp = implicitReturn.expr.type === 'FunctionCallExpr' || implicitReturn.expr.type === 'DotCallExpr';
     if (needsTmp) {

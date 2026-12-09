@@ -887,7 +887,7 @@ ${subRegLines.join('\n')}
   if (expr.type === 'FunctionCallExpr' && expr.outerFnCall) {
     return `${genRustFnCallExpr(expr, typeEnv)}${rustOne()}`;
   }
-  if (expr.type === 'FunctionCallExpr' && expr.callee?.type === 'Identifier' && (G.ctx.actorFnNames.has(expr.callee.name) || expr.inheritedCall)) {
+  if (rustOwnCall(expr)) {
     // A reply known to be one positional value (\`replyShape\`, src/call_types.js): read from
     // its values as they come, with no Tuple built for it.
     return rustOneOf(expr, typeEnv);
@@ -1030,7 +1030,8 @@ ${subRegLines.join('\n')}
         // (where perspective translation promotes it to #<selfAddr @N>), it
         // names a handler on us, so invoking it loops back to our own dispatch
         // instead of posting outward.
-        // A function's value waits for a callback's reply, its packed reply (src/type_infer.js).
+        // A function's value, or a value used (an arg, an operand, a reply's field), waits for a
+        // callback's reply, its packed reply (src/type_infer.js, markFunctionValues).
         if (ref.discipline === 'callback' && isFunctionValue(expr)) {
           // A \`return\`'s value or a branch's is one value: the call gives it.
           const one = isOneValue(expr);
@@ -2323,6 +2324,10 @@ export function rustSlotRead(tmp, shape, item) {
 function keepLocal(arg, raw, value) {
   return arg?.type === 'Identifier' && value === raw && !raw.endsWith('.clone()') ? `${raw}.clone()` : value;
 }
+// A call of one of the actor's own functions (an outer one's too): its value is a Value, its
+// reply's one value.
+export const rustOwnCall = (expr) => expr?.type === 'FunctionCallExpr'
+  && (expr.outerFnCall || (expr.callee?.type === 'Identifier' && (G.ctx.actorFnNames.has(expr.callee.name) || expr.inheritedCall)));
 export function rustOneOf(expr, typeEnv) {
   const shape = expr?.type === 'FunctionCallExpr' && !expr.inheritedCall && !expr.outerFnCall ? expr.replyShape : null;
   if (shape?.pos === 1 && shape.named.length === 0) return `${genRustFnCallExpr(expr, typeEnv, true)}.reply_one()`;

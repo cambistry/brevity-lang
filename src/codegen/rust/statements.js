@@ -959,23 +959,37 @@ function handleTypedAssign_DotCallExpr(s, typeEnv, I, lines) {
 // handleTypedAssign_DotCallExpr but addresses the field's value and derives the
 // op selector at runtime (bv_sel).
 function handleTypedAssign_RefFieldCall(s, typeEnv, I, lines) {
-  const expr = s.value;
-  const ref = refFieldInvocationRust(expr.object, expr.method, typeEnv);
-  const { opExpr, ty } = rustCallOp(rustArgSlots(expr.args.filter(a => a.positional), [], typeEnv), 'json!(bv_sel(&_addr))');
   lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = {`);
-  lines.push(`${I}    let _addr = ${refAddrExpr(expr.object, ref.field, typeEnv)};`);
-  lines.push(`${I}    let seq = self.send_seq.get(); self.send_seq.set(seq + 1);`);
-  lines.push(`${I}    let send_id = seq.to_string();`);
-  lines.push(`${I}    let mut send_msg = Map::new();`);
-  lines.push(`${I}    send_msg.insert("id".to_string(), json!(send_id.clone()));`);
-  lines.push(`${I}    send_msg.insert("op".to_string(), ${opExpr});${rustFrom('send_msg')}`);
-  lines.push(`${I}    send_msg.insert("to".to_string(), json!(_addr));`);
-  if (ty) lines.push(`${I}    send_msg.insert("ty".to_string(), ${ty});`);
-  lines.push(`${I}    self.bv_send(Value::Object(send_msg));`);
-  lines.push(`${I}    let _re = self.await_response(&send_id);`);
+  lines.push(`${I}    let _re = ${refCallbackReply(s.value, typeEnv, `${I}    `)};`);
   lines.push(`${I}    ${convertFromValue(`BvObject::tagged(&_re, self.last_self_ty.take())${rustOne()}`, s.typeNameEnc)}`);
   lines.push(`${I}};`);
+}
+
+// A reference field's callback called and its reply awaited, as an expression: a function of
+// ours (\`#<:~own>\`) answers here, with its args as they are (as the expression's path sends
+// them, expressions.js); any other address is posted to and waited on.
+function refCallbackReply(expr, typeEnv, I) {
+  const ref = refFieldInvocationRust(expr.object, expr.method, typeEnv);
+  const positional = expr.args.filter(a => a.positional);
+  const { opExpr, ty } = rustCallOp(rustArgSlots(positional, [], typeEnv), 'json!(bv_sel(&_addr))');
+  const posVals = positional.map(a => toJsonValue(genRustExpr(a.expr, typeEnv), orAny(inferLiteralType(a.expr) ?? inferType(a.expr, typeEnv)))).join(', ');
   G.ctx.needsAwaitNew = true;
+  return [
+    `{`,
+    `${I}    let _addr = ${refAddrExpr(expr.object, ref.field, typeEnv)};`,
+    `${I}    if _addr == "#<:>" || _addr.starts_with("#<:") { self.self_send(&_addr, &json!([${posVals}])) } else {`,
+    `${I}        let seq = self.send_seq.get(); self.send_seq.set(seq + 1);`,
+    `${I}        let send_id = seq.to_string();`,
+    `${I}        let mut send_msg = Map::new();`,
+    `${I}        send_msg.insert("id".to_string(), json!(send_id.clone()));`,
+    `${I}        send_msg.insert("op".to_string(), ${opExpr});${rustFrom('send_msg')}`,
+    `${I}        send_msg.insert("to".to_string(), json!(_addr));`,
+    ...(ty ? [`${I}        send_msg.insert("ty".to_string(), ${ty});`] : []),
+    `${I}        self.bv_send(Value::Object(send_msg));`,
+    `${I}        self.await_response(&send_id)`,
+    `${I}    }`,
+    `${I}}`,
+  ].join('\n');
 }
 
 // Branch 14: Generic fallthrough
@@ -1460,22 +1474,8 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
         // Reference-field callback bound to a typed local: send to the address
         // the field holds (selector via bv_sel), await the reply, destructure.
         if (_refCb && _refCb.discipline === 'callback') {
-          const { opExpr: opJson, ty } = rustCallOp(rustArgSlots(expr.args.filter(a => a.positional), [], typeEnv), 'json!(bv_sel(&_addr))');
           const tempName = `_dc${G.ctx.fnTempCounter++}`;
-          lines.push(`${I}let ${tempName}_id = {`);
-          lines.push(`${I}    let _addr = ${refAddrExpr(expr.object, _refCb.field, typeEnv)};`);
-          lines.push(`${I}    let seq = self.send_seq.get();`);
-          lines.push(`${I}    self.send_seq.set(seq + 1);`);
-          lines.push(`${I}    let send_id = seq.to_string();`);
-          lines.push(`${I}    let mut send_msg = Map::new();`);
-          lines.push(`${I}    send_msg.insert("id".to_string(), json!(send_id.clone()));`);
-          lines.push(`${I}    send_msg.insert("op".to_string(), ${opJson});${rustFrom('send_msg')}`);
-          lines.push(`${I}    send_msg.insert("to".to_string(), json!(_addr));`);
-          if (ty) lines.push(`${I}    send_msg.insert("ty".to_string(), ${ty});`);
-          lines.push(`${I}    self.bv_send(Value::Object(send_msg));`);
-          lines.push(`${I}    send_id`);
-          lines.push(`${I}};`);
-          lines.push(`${I}let ${tempName} = self.await_response(&${tempName}_id);`);
+          lines.push(`${I}let ${tempName} = ${refCallbackReply(expr, typeEnv, I)};`);
           for (const item of s.pattern) {
             if (item.discard) continue;
             const key = item.key || item.name;
