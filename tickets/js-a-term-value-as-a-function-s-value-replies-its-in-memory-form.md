@@ -1,5 +1,6 @@
 ---
 created: 2026-12-08
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/js-a-term-value-as-a-function-s-value-replies-its-in-memory-form
 ---
 # js: a term value as a function's value replies its in-memory form
 

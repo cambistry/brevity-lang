@@ -5,3 +5,4 @@ rust-a-recursive-local-function-s-destructure-has-no-generation
 board-start-and-sync-tests-fail-under-load
 a-lambda-over-a-list-of-actors-replies-wrong
 no-type-is-a-compile-error-everywhere
+js-a-term-value-as-a-function-s-value-replies-its-in-memory-form
