@@ -313,3 +313,8 @@ Checked on `main` (2026-12-08, js, erlang, rust): `@g = { pair() }` fails at run
 as the called function's.
 Points 1, 2 and 5 are done on the branch (`b5d0724a`, suite green). Next, once decided: point 3
 as chosen, point 4 (the note), then `review.mjs`.
+
+
+ANSWER
+
+The correct answer is that the full reply tuple propagates to the outer reply. I think that is (b).
