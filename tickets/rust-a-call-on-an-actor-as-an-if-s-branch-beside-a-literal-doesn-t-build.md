@@ -27,3 +27,11 @@ function) builds and runs.
 
 Want: the call's branch is its reply's one value, of the branch's type, as erlang's
 `genIfBranch` reads it. Tests: the cases above on every target.
+
+## Done
+
+Fixed on `erlang-a-param-of-an-actor-or-null-receives-null`, whose tests reached it (a named
+`@Box | null` param, one held in a local): its branch carries the fix and the tests. A branch whose
+value is a call on an actor takes its reply's one value (`rustBranchValue`,
+src/codegen/rust/expressions.js), read as the `if`'s type, and an `if` holding one with no type
+given is a `Value`. A typed bind of an `if` reads it the same way in each branch.

@@ -39,4 +39,10 @@ params, given an instance and given null, every target.
   code is a packed reply, as it does a plain function call's.
 - Tests in `__tests__/classes/public_class.test.js` "passing an actor to a function": `@Box | null`
   and `Actor | null`, given an instance and null; the named form; one held in a local.
-- Found: `rust-a-call-on-an-actor-as-an-if-s-branch-beside-a-literal-doesn-t-build` (Exterminate).
+- Rust didn't build the named and held-in-a-local cases: a call on an actor as an `if`'s branch
+  beside a literal. Filed as `rust-a-call-on-an-actor-as-an-if-s-branch-beside-a-literal-doesn-t-build`
+  and fixed here, its cases among this ticket's tests: a branch's call takes its reply's one value
+  (`rustBranchValue`, src/codegen/rust/expressions.js), and an untyped `if` holding one is a
+  `Value`.
+- Tests also: a call on the actor as an `if`'s branch (bound, in an `else if`, ending a block), and
+  a public function's `@Box | null` param.
