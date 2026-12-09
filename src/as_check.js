@@ -123,11 +123,14 @@ export function lowerAs(ast) {
     const bind = (node.type === 'Assign' || node.type === 'TypedAssign' || node.type === 'RefDecl') && typeof node.name === 'string';
     const ctor = bind && isCtorCall(node.value);
     if (ctor) actorish.add(node.name);
-    if (node.type === 'TypedAssign' && ownInstance(node.typeNameEnc)) actorish.add(node.name);
+    // An instance of a class here, by the bind's type written, or by its value's: a call replying one
+    // (\`fb = mk()\`, src/call_types.js).
+    const instance = bind && ownInstance(node.typeNameEnc ?? inferType(node.value, new Map()));
+    if (instance) actorish.add(node.name);
     const child = node.name && node.value?.type === 'FunctionCallExpr' && (classes.has(node.value.callee?.name) || node.value.callee?.name === 'class');
     if (child) localChildren.add(node.name);
-    if (node.name && ownInstance(node.typeNameEnc)) localChildren.add(node.name);
-    if (inFunctions && bind && !ctor && !child && !ownInstance(node.typeNameEnc)) { actorish.delete(node.name); localChildren.delete(node.name); }
+    if (instance) localChildren.add(node.name);
+    if (inFunctions && bind && !ctor && !child && !instance) { actorish.delete(node.name); localChildren.delete(node.name); }
     for (const [k, v] of Object.entries(node)) {
       if (k === 'type' || !v || typeof v !== 'object') continue;
       // A function's body is collected when it's visited.
@@ -187,10 +190,14 @@ export function lowerAs(ast) {
     && (isCtorCall(e.object) || actorRef(e.object) || onActor(e.object));
   const isMemberCall = (e) => e?.type === 'FunctionCallExpr' && e.callee?.type === 'Identifier' && members_.has(e.callee.name);
   // Nothing says what an untyped param holds, so a call on it may be a call on an actor.
-  // A param typed as a class, here or in another file, or as \`Actor\`, certainly is.
+  // A param typed as a class, here or in another file, or as \`Actor\`, certainly is; so is a call
+  // replying an instance (\`mk().get()\`).
   const onUntyped = (e, env) => {
-    if (e?.type !== 'DotCallExpr' || e.object?.type !== 'Identifier' || !env.has(e.object.name)) return false;
-    const t = env.get(e.object.name);
+    if (e?.type !== 'DotCallExpr') return false;
+    const o = e.object;
+    if (o?.type === 'FunctionCallExpr') return isInstance(inferType(o, env));
+    if (o?.type !== 'Identifier' || !env.has(o.name)) return false;
+    const t = env.get(o.name);
     return t === undefined || t === 'Anything' || t === 'Actor' || isInstance(t) || ast.remoteClassNames?.has(t);
   };
 
@@ -222,12 +229,19 @@ export function lowerAs(ast) {
     }
   };
 
-  // A tail call on an actor is a return, so it binds like one.
-  const returnTailCall = (fn) => {
+  // A tail call on an actor is a return, so it binds like one. The body's names are in scope
+  // for it: a call on an instance a local holds (\`c = mk()\`, then \`c.get()\`).
+  const returnTailCall = (fn, env) => {
     if (lambdaDepth > 0) return;
     const last = fn.body[fn.body.length - 1];
     const expr = last?.type === 'ExprStatement' || (last?.type === 'ImplicitReturn' && last.typeNameEnc === undefined) ? last.expr : null;
-    if (!expr || !(onActor(expr) || isMemberCall(expr)) || expr.silent || expr.method?.endsWith('.')) return;
+    if (!expr || expr.silent || expr.method?.endsWith('.')) return;
+    const scope = new Map(env);
+    for (const s of fn.body.slice(0, -1)) {
+      if (s.type === 'TypedAssign' || s.type === 'RefDecl') scope.set(s.name, s.typeNameEnc);
+      else if (s.type === 'Assign' && typeof s.name === 'string') scope.set(s.name, inferType(s.value, scope));
+    }
+    if (!(onActor(expr) || isMemberCall(expr) || onUntyped(expr, scope))) return;
     if (fn.body.some(s => s.type === 'SilentTerminator' || s.type === 'Reply')) return;
     fn.body[fn.body.length - 1] = { type: 'Reply', fields: [{ positional: true, expr }] };
   };
@@ -555,7 +569,7 @@ export function lowerAs(ast) {
       const inner = new Map(env);
       for (const p of node.params) if (p?.name) inner.set(p.key || p.name, p.typeEnc);
       if (node.type === 'Function') lambdaDepth++;
-      const lower = () => { returnTailCall(node); lowerList(node.body, inner); };
+      const lower = () => { returnTailCall(node, inner); lowerList(node.body, inner); };
       if (node.type === 'Function') lower();
       else inFunction(node, lower);
       if (node.type === 'Function') {

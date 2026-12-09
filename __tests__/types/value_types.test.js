@@ -33,6 +33,13 @@ describe('a bind\'s value typed for every target', () => {
       :value Integer = c.get()
       return :value
     }
+    fb = mk()
+    @tailNamed = { mk().get() }
+    @boundNamed = {
+      c = mk()
+      c.get()
+    }
+    @fileNamed = { fb.get() }
     @typed = {
       c Counter = mk()
       :value Integer = c.get()
@@ -79,6 +86,17 @@ describe('a bind\'s value typed for every target', () => {
     await expectBehavior(script,
       { input: { id: '4', op: [[false], 'inline'], ty: [['Boolean']], from: 'c' } },
       { output: { id: '4', re: [{ value: 1 }], ty: [{ value: 'Integer' }], to: 'c' } },
+    );
+  });
+
+  it('a call on an instance a function replies, held in the body or at file level, as the function\'s value, replying a named value', async () => {
+    await expectBehavior(script,
+      { input: { id: '11', op: 'tailNamed', from: 'c' } },
+      { output: { id: '11', re: [{ value: 10 }], ty: [{ value: 'Integer' }], to: 'c' } },
+      { input: { id: '12', op: 'boundNamed', from: 'c' } },
+      { output: { id: '12', re: [{ value: 10 }], ty: [{ value: 'Integer' }], to: 'c' } },
+      { input: { id: '13', op: 'fileNamed', from: 'c' } },
+      { output: { id: '13', re: [{ value: 10 }], ty: [{ value: 'Integer' }], to: 'c' } },
     );
   });
 
