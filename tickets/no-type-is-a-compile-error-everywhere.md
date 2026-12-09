@@ -1,5 +1,6 @@
 ---
 created: 2026-12-08
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/no-type-is-a-compile-error-everywhere
 ---
 # No type is a compile error everywhere
 
