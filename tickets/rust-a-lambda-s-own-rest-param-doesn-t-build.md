@@ -1,5 +1,6 @@
 ---
 created: 2026-12-09
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-a-lambda-s-own-rest-param-doesn-t-build
 ---
 # Rust: a lambda's own rest param doesn't build
 
