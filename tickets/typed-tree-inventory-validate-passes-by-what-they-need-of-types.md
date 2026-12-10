@@ -1,5 +1,6 @@
 ---
 created: 2026-12-09
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/typed-tree-inventory-validate-passes-by-what-they-need-of-types
 ---
 # Typed tree: inventory validate's passes by what they need of types
 
