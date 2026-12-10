@@ -27,7 +27,8 @@ Found by `the-reply-shape-matrix-builds-through-each-target-s-compiler` (2026-12
    }
    ```
 3. A lambda local reading an instance's published param, bound or typed: `json!` given a block
-   (`unexpected end of macro invocation`).
+   (`unexpected end of macro invocation`). Fixed on
+   `t/erlang-a-lambda-local-reading-an-instance-s-field-replies-null` (in Review): `jsonOf`.
    ```brevity
    Box = *(n Integer, @label: Text) -> { }
    b = Box(1, label: "y")
