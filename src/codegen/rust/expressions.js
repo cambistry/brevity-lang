@@ -70,7 +70,8 @@ function callFnCode(ref, payload) {
   const cls = G.ctx.childSelfSendPrefix;
   return cls
     // A function value is its address, #<:g:@0>: the class's arm that answers it.
-    ? `self.child_${cls}_dispatch(&{ let _f = (${ref}).as_str().unwrap_or(""); match _f.strip_prefix("#<").and_then(|x| x.strip_suffix('>')) { Some(at) => bv_lambda_arm(${JSON.stringify(lambdaClassKey(cls))}, at).map(str::to_string).unwrap_or_else(|| at.strip_prefix(':').unwrap_or(at).to_string()), None => _f.to_string() } }, ${payload}, "", "__parent")`
+    // One of an actor holding us, or further up (\`#<..:r:@0>\`), runs there (bv_up_call).
+    ? `{ let _fv = (${ref}).clone(); if _fv.as_str().is_some_and(|s| s.starts_with("#<..:")) { self.bv_up_call(_fv.as_str().unwrap_or(""), ${payload}) } else { self.child_${cls}_dispatch(&{ let _f = _fv.as_str().unwrap_or(""); match _f.strip_prefix("#<").and_then(|x| x.strip_suffix('>')) { Some(at) => bv_lambda_arm(${JSON.stringify(lambdaClassKey(cls))}, at).map(str::to_string).unwrap_or_else(|| at.strip_prefix(':').unwrap_or(at).to_string()), None => _f.to_string() } }, ${payload}, "", "__parent") } }`
     : `self.call_fn(&${ref}, ${payload})`;
 }
 
@@ -131,7 +132,7 @@ export function rustArgSlots(positional, named, typeEnv, eCtx) {
   const typeOf = (a) => a.typeEnc ?? a.typeNameEnc ?? (a.expr ? inferLiteralType(a.expr) ?? inferType(a.expr, typeEnv) : typeEnv.get(a.name));
   const raw = (a) => genRustExpr(a.expr ?? { type: 'Identifier', name: a.name }, typeEnv, eCtx);
   const val = (a) => {
-    if (a.expr?.type === 'Function') return rustLambdaWireRef(a.expr);
+    if (a.expr?.type === 'Function') return rustLambdaWireRef(a.expr, typeEnv);
     const t = typeOf(a);
     const jv = forceJsonWrap(toJsonValue(raw(a), orAny(t)));
     return rustTypeWireWrap(`(${jv})`, t) || jv;
@@ -168,12 +169,73 @@ export function rustNewOpInserts(args, typeEnv, eCtx, msg = 'send_msg') {
   return `${msg}.insert("op".to_string(), Value::Array(vec![${payload}, json!("$new")]));${rustFrom(msg)}${ty ? ` ${msg}.insert("ty".to_string(), ${ty});` : ''}`;
 }
 
-export function rustLambdaWireRef(fnNode) {
-  const n = nextLambdaNumber(G.ctx);
-  const lambdaName = `_lambda_${n}`;
-  const selector = `@${n}`;
-  G.ctx.lambdaHandlers.push({ name: lambdaName, selector, fn: fnNode });
-  return `Value::String(${JSON.stringify(lambdaValue(selector, fnNode))}.to_string())`;
+// A lambda as a value: its address, \`#<:@N>\`, answered by its \`@N\` arm (one a body generated
+// again names again), and \`stores\`, the lines putting what it captures of the scope it's written
+// in where its arm reads it back (genRustLambdaArms).
+export function rustLambdaValue(fnNode, typeEnv) {
+  const existing = G.ctx.lambdaHandlers.find(h => h.fn === fnNode);
+  const n = existing ? null : nextLambdaNumber(G.ctx);
+  const lambdaName = existing?.name ?? `_lambda_${n}`;
+  // A lambda bound to a name is a value: its address, `#<:@N>`, answered by its `@N` arm.
+  const selector = existing?.selector ?? `@${n}`;
+  // Find free variables (identifiers used but not defined as params or locals)
+  const freeVars = [];
+  const paramNames = new Set((fnNode.params || []).map(p => p.name));
+  // The names a body binds, at any depth but not inside a lambda in it: locals, not captures.
+  const bindsIn = (node, out = new Set()) => {
+    if (!node || typeof node !== 'object') return out;
+    if (Array.isArray(node)) { for (const n of node) bindsIn(n, out); return out; }
+    if (node.type === 'Function') return out;
+    if (['Assign', 'TypedAssign', 'RefDecl'].includes(node.type) && typeof node.name === 'string') out.add(node.name);
+    if (node.type === 'DestructureAssign' || node.type === 'ListDestructure') for (const it of node.pattern || node.names || []) if (typeof it?.name === 'string') out.add(it.name);
+    for (const [k, v] of Object.entries(node)) if (k !== 'loc') bindsIn(v, out);
+    return out;
+  };
+  const localScope = new Set([...paramNames, ...bindsIn(fnNode.body)]);
+  // Every name read that the body doesn't bind, in any expression or statement of it; a lambda
+  // inside it binds its own params and locals, and what it reads beyond them the outer captures.
+  function walkForIdents(node, innerScope = localScope) {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) { for (const n of node) walkForIdents(n, innerScope); return; }
+    if (node.type === 'Identifier') { if (!innerScope.has(node.name)) freeVars.push(node.name); return; }
+    // A name replied as it is (\`return n\`) reads it.
+    if (node.type === 'Return' || node.type === 'Reply') {
+      for (const f of node.fields || []) if (!(f.expr ?? f.value) && typeof f.name === 'string' && !innerScope.has(f.name)) freeVars.push(f.name);
+    }
+    if (node.type === 'Function') {
+      const nestedScope = new Set([...innerScope, ...(node.params || []).map(p => p.name), ...bindsIn(node.body)]);
+      walkForIdents(node.body, nestedScope);
+      walkForIdents(node.expr, nestedScope);
+      return;
+    }
+    for (const [k, v] of Object.entries(node)) if (k !== 'loc') walkForIdents(v, innerScope);
+  }
+  walkForIdents(fnNode.body);
+  walkForIdents(fnNode.expr);
+  // Deduplicate and filter out actor function names (those are self-sends, not captures)
+  // An actor's own cells and constants are read where they are, not captured.
+  // An imported function (\`use :ping = S\`) is reached as from the function around it.
+  // Only a name the enclosing body binds is captured: a dependency, a class or a type is reached
+  // as it is.
+  const boundOutside = (v) => !!G.ctx.ssaScope?.has(v) || typeEnv.has(v);
+  const uniqueFreeVars = [...new Set(freeVars)].filter(v => boundOutside(v) && !G.ctx.actorFnNames.has(v) && !G.ctx.stateVarNames.has(v) && !G.ctx.destructuredMembers?.has(v));
+  // Store captures in actor state — resolve through OUTER scope
+  // before descending into the lambda body.
+  const stores = uniqueFreeVars.map(v => {
+    const capType = typeEnv.get(v);
+    const capVal = rustSsaResolve(v);
+    const capJson = capType === 'Integer' ? intToValue(capVal) : capType === 'Tuple' ? toJsonValue(capVal, 'Tuple') : `json!(${capVal})`;
+    return `self.state.insert("_cap_${lambdaName}_${v}".to_string(), ${capJson});`;
+  });
+  // A captured function value is a handler's name, not a number.
+  if (!existing) G.ctx.lambdaHandlers.push({ name: lambdaName, selector, fn: fnNode, captures: uniqueFreeVars.map(v => ({ name: v, lambdaName, isFn: G.ctx.lambdaVarNames.has(v), typeEnc: typeEnv.get(v) })) });
+  return { value: `Value::String(${JSON.stringify(lambdaValue(selector, fnNode))}.to_string())`, stores };
+}
+
+// A lambda written as a value (an arg, a field): its address, what it captures stored first.
+export function rustLambdaWireRef(fnNode, typeEnv = new Map()) {
+  const { value, stores } = rustLambdaValue(fnNode, typeEnv);
+  return stores.length ? `{ ${stores.join(' ')} ${value} }` : value;
 }
 
 // The CAM address an XML `<tag>` constructs against: the element-factory selector
@@ -712,7 +774,7 @@ function genRustExprBody(expr, typeEnv, eCtx) {
     // A lambda stored in a type field is a callback reference that travels with
     // the value: lower it to a routable self-address (#<:@N>).
     const fieldValue = (e) => {
-      if (e?.type === 'Function') return rustLambdaWireRef(e);
+      if (e?.type === 'Function') return rustLambdaWireRef(e, typeEnv);
       const raw = ownedLocal(e, genRustExpr(e, typeEnv, eCtx));
       const t = inferLiteralType(e) ?? inferType(e, typeEnv);
       return toJsonValue(raw, orAny(t));
@@ -1132,22 +1194,7 @@ ${subRegLines.join('\n')}
       const held = heldInstance(expr.object, dotObjName);
       if (held) {
         const { t, cell } = held;
-        const namedC = expr.args.filter(a => !a.positional);
-        const positionalC = expr.args.filter(a => a.positional);
-        const wrapArgC = (e) => { const raw = genRustExpr(e, typeEnv, eCtx); const tt = inferLiteralType(e) ?? inferType(e, typeEnv); return toJsonValue(raw, orAny(tt)); };
-        let payloadC;
-        if (positionalC.length === 0 && namedC.length === 0) {
-          payloadC = 'json!({})';
-        } else if (namedC.length > 0 && positionalC.length === 0) {
-          const namedInserts = namedC.map(a => `_nm.insert("${a.name}".to_string(), ${wrapArgC(a.expr || { type: 'Identifier', name: a.name })});`).join(' ');
-          payloadC = `{ let mut _nm = Map::new(); ${namedInserts} Value::Object(_nm) }`;
-        } else if (positionalC.length > 0 && namedC.length === 0) {
-          payloadC = valueArray(positionalC.map(a => wrapArgC(a.expr)));
-        } else {
-          const posVals = positionalC.map(a => wrapArgC(a.expr));
-          const namedInserts = namedC.map(a => `_nm.insert("${a.name}".to_string(), ${wrapArgC(a.expr || { type: 'Identifier', name: a.name })});`).join(' ');
-          payloadC = `{ let mut _arr: Vec<Value> = vec![${posVals.join(', ')}]; let mut _nm = Map::new(); ${namedInserts} _arr.push(Value::Object(_nm)); Value::Array(_arr) }`;
-        }
+        const payloadC = instancePayload(expr.args, typeEnv, eCtx);
         return classCall(t.toLowerCase(), cell, JSON.stringify(wireOpOf(expr)), payloadC, expr);
       }
     }
@@ -1159,22 +1206,7 @@ ${subRegLines.join('\n')}
       // An own call gives its reply's one value: the instance ref.
       const idVar = dotObjName ? rustSsaResolve(dotObjName) : `(${genRustExpr(expr.object, typeEnv, eCtx)})`;
       const method = JSON.stringify(wireOpOf(expr));
-      const named0 = expr.args.filter(a => !a.positional);
-      const positional0 = expr.args.filter(a => a.positional);
-      const wrapArg = (e) => { const raw = genRustExpr(e, typeEnv, eCtx); const t = inferLiteralType(e) ?? inferType(e, typeEnv); return toJsonValue(raw, orAny(t)); };
-      let payload;
-      if (positional0.length === 0 && named0.length === 0) {
-        payload = 'json!({})';
-      } else if (named0.length > 0 && positional0.length === 0) {
-        const namedInserts = named0.map(a => `_nm.insert("${a.name}".to_string(), ${wrapArg(a.expr || { type: 'Identifier', name: a.name })});`).join(' ');
-        payload = `{ let mut _nm = Map::new(); ${namedInserts} Value::Object(_nm) }`;
-      } else if (positional0.length > 0 && named0.length === 0) {
-        payload = valueArray(positional0.map(a => wrapArg(a.expr)));
-      } else {
-        const posVals = positional0.map(a => wrapArg(a.expr));
-        const namedInserts = named0.map(a => `_nm.insert("${a.name}".to_string(), ${wrapArg(a.expr || { type: 'Identifier', name: a.name })});`).join(' ');
-        payload = `{ let mut _arr: Vec<Value> = vec![${posVals.join(', ')}]; let mut _nm = Map::new(); ${namedInserts} _arr.push(Value::Object(_nm)); Value::Array(_arr) }`;
-      }
+      const payload = instancePayload(expr.args, typeEnv, eCtx);
       if (spawnClass === '__self__') {
         return `{ let (re, ty, _) = self.handle_op_at(bv_inst_id(&${idVar}), ${method}, &json!({}), &${payload}, "__parent", ""); let re = re.unwrap_or(Value::Null); ty.map_or_else(|| re.clone(), |t| bv_unwire_reply(&re, &t)) }`;
       }
@@ -1288,7 +1320,7 @@ ${subRegLines.join('\n')}
     const genArgValWrapped = a => {
       // A lambda argument to a cross-actor call travels as a routable
       // self-address (#<:@N>) so the callee can invoke it back through CAM.
-      if (a.expr?.type === 'Function') return rustLambdaWireRef(a.expr);
+      if (a.expr?.type === 'Function') return rustLambdaWireRef(a.expr, typeEnv);
       const t = argType(a);
       const jv = toJsonValue(genArgValRaw(a), orAny(t));
       return rustTypeWireWrap(`(${jv})`, t) || jv;
@@ -2635,12 +2667,31 @@ export function instanceReceiverClass(obj, typeEnv) {
   return cls && G.ctx.actorInfo?.has(cls) && classNeedsSpawnedInstances(G.ctx.actorInfo.get(cls)?.actor) ? cls : null;
 }
 
+// A call on an instance's args, as its dispatch takes them: positional ones in a list, named ones
+// in a map (last, beside positional ones). A lambda goes as its address (rustLambdaWireRef).
+function instancePayload(args, typeEnv, eCtx) {
+  const named = args.filter(a => !a.positional);
+  const positional = args.filter(a => a.positional);
+  const wrap = (e) => {
+    if (e?.type === 'Function') return rustLambdaWireRef(e, typeEnv);
+    const t = inferLiteralType(e) ?? inferType(e, typeEnv);
+    return toJsonValue(genRustExpr(e, typeEnv, eCtx), orAny(t));
+  };
+  const inserts = () => named.map(a => `_nm.insert("${a.name}".to_string(), ${wrap(a.expr || { type: 'Identifier', name: a.name })});`).join(' ');
+  if (positional.length === 0 && named.length === 0) return 'json!({})';
+  if (positional.length === 0) return `{ let mut _nm = Map::new(); ${inserts()} Value::Object(_nm) }`;
+  if (named.length === 0) return valueArray(positional.map(a => wrap(a.expr)));
+  return `{ let mut _arr: Vec<Value> = vec![${positional.map(a => wrap(a.expr)).join(', ')}]; let mut _nm = Map::new(); ${inserts()} _arr.push(Value::Object(_nm)); Value::Array(_arr) }`;
+}
+
 function classCall(lc, ref, method, payload, expr) {
   if (expr.method.endsWith('.') || expr.launched) {
     return `{ let _inst = ${ref}.clone(); let _p = ${payload}; self.bv_deferred.push_back(Box::new(move |s: &mut Actor| { let _ = s.${instDispatchAt(lc, '_inst')}${method}, &_p, "", "__parent"); })); Value::Null }`;
   }
   if (expr.type === 'DotCallExpr') instancePackedReplies.add(expr);
-  return `{ let _inst = ${ref}.clone(); let _p = ${payload}; self.bv_run_deferred(); self.${instDispatchAt(lc, '_inst')}${method}, &_p, "", "__parent") }`;
+  // Its function values go in as it sees them (bv_fn_down).
+  const down = G.ctx.readsOuter ? ' let _p = self.bv_fn_down(&_p);' : '';
+  return `{ let _inst = ${ref}.clone(); let _p = ${payload};${down} self.bv_run_deferred(); self.${instDispatchAt(lc, '_inst')}${method}, &_p, "", "__parent") }`;
 }
 
 // A call's wire op: the lowered one (`$get` for a cell read, src/opre.js), else

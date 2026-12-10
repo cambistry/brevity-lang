@@ -18,7 +18,7 @@ import {
   buildTypeEnv, fnReturnsFunction, resolveVarExpr, classNeedsSpawnedInstances, rustTypeTag, rustTyOf, rustSlotTag, rustArgTag, rustTypeWireWrap,
   instDispatchAt, analyzeFunctions, findMutableVars, isFieldRead, cellInsert } from './types.js';
 import { isDynamicTy } from '../ty_tags.js';
-import { intToValue, valueArray } from './int_repr.js';
+import { valueArray } from './int_repr.js';
 import {
   genRustExpr, genRustIfExpr,
   genRustFnReturn, genRustFnCallExpr, rustOneOf, rustReplySlots, rustSlotRead, genRecursiveFnDef,
@@ -28,7 +28,7 @@ import {
   rustNewArgs,
   rustArgSlots,
   rustCallOp,
-  isOpreAddressed, rustOpreTo, wireOpOf, rustFrom, isWrappedChildCall, rustCallScope, constructionFrom, rustLambdaWireRef, rustObjectOf, instanceReceiverClass, heldInstance } from './expressions.js';
+  isOpreAddressed, rustOpreTo, wireOpOf, rustFrom, isWrappedChildCall, rustCallScope, constructionFrom, rustLambdaWireRef, rustLambdaValue, rustObjectOf, instanceReceiverClass, heldInstance } from './expressions.js';
 
 function genRustDefaultExpr(param, typeEnv) {
   let expr = genRustExpr(param.defaultValue, typeEnv);
@@ -2033,64 +2033,10 @@ function storeInsert(store, key, value) {
 // A function that's used as a value, or bound in a branch, becomes a dispatch
 // handler with captured variables. A body generated twice names the same handler.
 function genRustLiftedLambda(s, fnNode, typeEnv, I, lines) {
-  const existing = G.ctx.lambdaHandlers.find(h => h.fn === fnNode);
-  const n = existing ? null : nextLambdaNumber(G.ctx);
-  const lambdaName = existing?.name ?? `_lambda_${n}`;
-  // A lambda bound to a name is a value: its address, `#<:@N>`, answered by its `@N` arm.
-  const selector = existing?.selector ?? `@${n}`;
-  // Find free variables (identifiers used but not defined as params or locals)
-  const freeVars = [];
-  const paramNames = new Set((fnNode.params || []).map(p => p.name));
-  // The names a body binds, at any depth but not inside a lambda in it: locals, not captures.
-  const bindsIn = (node, out = new Set()) => {
-    if (!node || typeof node !== 'object') return out;
-    if (Array.isArray(node)) { for (const n of node) bindsIn(n, out); return out; }
-    if (node.type === 'Function') return out;
-    if (['Assign', 'TypedAssign', 'RefDecl'].includes(node.type) && typeof node.name === 'string') out.add(node.name);
-    if (node.type === 'DestructureAssign' || node.type === 'ListDestructure') for (const it of node.pattern || node.names || []) if (typeof it?.name === 'string') out.add(it.name);
-    for (const [k, v] of Object.entries(node)) if (k !== 'loc') bindsIn(v, out);
-    return out;
-  };
-  const localScope = new Set([...paramNames, ...bindsIn(fnNode.body)]);
-  // Every name read that the body doesn't bind, in any expression or statement of it; a lambda
-  // inside it binds its own params and locals, and what it reads beyond them the outer captures.
-  function walkForIdents(node, innerScope = localScope) {
-    if (!node || typeof node !== 'object') return;
-    if (Array.isArray(node)) { for (const n of node) walkForIdents(n, innerScope); return; }
-    if (node.type === 'Identifier') { if (!innerScope.has(node.name)) freeVars.push(node.name); return; }
-    // A name replied as it is (\`return n\`) reads it.
-    if (node.type === 'Return' || node.type === 'Reply') {
-      for (const f of node.fields || []) if (!(f.expr ?? f.value) && typeof f.name === 'string' && !innerScope.has(f.name)) freeVars.push(f.name);
-    }
-    if (node.type === 'Function') {
-      const nestedScope = new Set([...innerScope, ...(node.params || []).map(p => p.name), ...bindsIn(node.body)]);
-      walkForIdents(node.body, nestedScope);
-      walkForIdents(node.expr, nestedScope);
-      return;
-    }
-    for (const [k, v] of Object.entries(node)) if (k !== 'loc') walkForIdents(v, innerScope);
-  }
-  walkForIdents(fnNode.body);
-  walkForIdents(fnNode.expr);
-  // Deduplicate and filter out actor function names (those are self-sends, not captures)
-  // An actor's own cells and constants are read where they are, not captured.
-  // An imported function (\`use :ping = S\`) is reached as from the function around it.
-  // Only a name the enclosing body binds is captured: a dependency, a class or a type is reached
-  // as it is.
-  const boundOutside = (v) => !!G.ctx.ssaScope?.has(v) || typeEnv.has(v);
-  const uniqueFreeVars = [...new Set(freeVars)].filter(v => boundOutside(v) && !G.ctx.actorFnNames.has(v) && !G.ctx.stateVarNames.has(v) && !G.ctx.destructuredMembers?.has(v));
-  // Store captures in actor state — resolve through OUTER scope
-  // before descending into the lambda body.
-  for (const v of uniqueFreeVars) {
-    const capType = typeEnv.get(v);
-    const capVal = rustSsaResolve(v);
-    const capJson = capType === 'Integer' ? intToValue(capVal) : capType === 'Tuple' ? toJsonValue(capVal, 'Tuple') : `json!(${capVal})`;
-    lines.push(`${I}self.state.insert("_cap_${lambdaName}_${v}".to_string(), ${capJson});`);
-  }
-  // A captured function value is a handler's name, not a number.
-  if (!existing) G.ctx.lambdaHandlers.push({ name: lambdaName, selector, fn: fnNode, captures: uniqueFreeVars.map(v => ({ name: v, lambdaName, isFn: G.ctx.lambdaVarNames.has(v), typeEnc: typeEnv.get(v) })) });
+  const { value, stores } = rustLambdaValue(fnNode, typeEnv);
+  for (const l of stores) lines.push(`${I}${l}`);
   G.ctx.lambdaVarNames.add(s.name);
-  lines.push(`${I}let ${mintRustSsa(s.name)} = Value::String(${JSON.stringify(lambdaValue(selector, fnNode))}.to_string());`);
+  lines.push(`${I}let ${mintRustSsa(s.name)} = ${value};`);
 }
 
 // A cell of the class whose code this is, named bare (`c`, `@c`, `#c`), in a class.
@@ -3543,7 +3489,7 @@ function genRustReBody(fields, typeEnv, refNames) {
     // A precomputed call is its Value; one through a function value, typed, is read into its type.
     if (f._precomputed) return f.expr?.fnValueTyped ? toJsonValue(f._precomputed, f.expr.valueTypeEnc) : f._precomputed;
     // A function value: its address, its handler registered (src/validate.js tags it).
-    if (f.expr?.type === 'Function') return rustLambdaWireRef(f.expr);
+    if (f.expr?.type === 'Function') return rustLambdaWireRef(f.expr, typeEnv ?? new Map());
     if (f.expr) {
       const raw = genRustExpr(f.expr, typeEnv);
       // A call on an instance replies its reply's list: of one value of a known type, that value.

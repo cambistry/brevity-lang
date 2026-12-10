@@ -103,3 +103,75 @@ describe('a lambda calling an imported function', () => {
     });
   });
 });
+
+// A lambda passed into an instance is its address as the instance sees it: under the actor
+// around it, `#<..:r:@0>`, one `..` a level. A call through it there goes up to the lambda.
+describe('a lambda passed to an instance', () => {
+  const script = `
+    J = *{
+      @g = (f () -> (Integer)) -> { return f() }
+    }
+    K = *{
+      j = J()
+      @f = (f () -> (Integer)) -> { return f() }
+      @bound = (f () -> (Integer)) -> {
+        v = f()
+        return v
+      }
+      @named = (f () -> (Integer)) -> { return k: f() }
+      @typed = (f () -> (Integer)) -> {
+        v Integer = f()
+        return v
+      }
+      @whole = (f () -> (Integer)) -> { f() }
+      @withArg = (f (Integer) -> (Integer)) -> { return f(2) }
+      @down = (f () -> (Integer)) -> { return j.g(f) }
+      @byName = (by: () -> (Integer)) -> { return by() }
+    }
+    k = K()
+    @bare = { return k.f(() -> 1) }
+    @bound = { return k.bound(() -> { return 2 }) }
+    @named = { return k.named(() -> 3) }
+    @typed = { return k.typed(() -> 8) }
+    @whole = { return k.whole(() -> 9) }
+    @captures = (n Integer) -> { return k.withArg((x Integer) -> x + n) }
+    @local = {
+      g = () -> 5
+      return k.f(&g)
+    }
+    @twoDown = { return k.down(() -> 6) }
+    @byName = { return k.byName(by: () -> 7) }
+    viaParam = (c K) -> { return c.f(() -> 4) }
+    @param = { return viaParam(k) }
+  `;
+
+  it('called in the instance\'s function: bare, bound, named, typed, as its value; with an arg, capturing a name of ours', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'bare', from: 'c' } },
+      { output: { id: '1', re: 1, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: 'bound', from: 'c' } },
+      { output: { id: '2', re: 2, ty: 'Integer', to: 'c' } },
+      { input: { id: '3', op: 'named', from: 'c' } },
+      { output: { id: '3', re: [{ k: 3 }], ty: [{ k: 'Integer' }], to: 'c' } },
+      { input: { id: '4', op: 'typed', from: 'c' } },
+      { output: { id: '4', re: 8, ty: 'Integer', to: 'c' } },
+      { input: { id: '5', op: 'whole', from: 'c' } },
+      { output: { id: '5', re: 9, ty: 'Integer', to: 'c' } },
+      { input: { id: '6', op: [10, 'captures'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '6', re: 12, ty: 'Integer', to: 'c' } },
+    );
+  });
+
+  it('a local named function, passed on to the instance\'s own instance, given by name, and to an instance held as a param', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'local', from: 'c' } },
+      { output: { id: '1', re: 5, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: 'twoDown', from: 'c' } },
+      { output: { id: '2', re: 6, ty: 'Integer', to: 'c' } },
+      { input: { id: '3', op: 'byName', from: 'c' } },
+      { output: { id: '3', re: 7, ty: 'Integer', to: 'c' } },
+      { input: { id: '4', op: 'param', from: 'c' } },
+      { output: { id: '4', re: 4, ty: 'Integer', to: 'c' } },
+    );
+  });
+});

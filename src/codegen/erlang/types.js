@@ -405,15 +405,18 @@ function erlLambdaUsesOuterRefs(ctx, funcNode) {
 // (used directly in self_send). The internal `_lambda_N` name is kept for
 // capture keys regardless.
 function erlGenLambdaArgLabel(ctx, funcNode, typeEnv, sCtx, { wire = false } = {}) {
-  const n = nextLambdaNumber(ctx);
-  const lambdaName = `_lambda_${n}`;
-  const selector = wire ? `@${n}` : null;
+  // A body generated again (each clause of a function, say) names the same arm: the lambda has
+  // one address, and its captures are put under that arm's name.
+  const existing = ctx.lambdaHandlers.find(h => h.fn === funcNode && (h.selector != null) === wire);
+  const n = existing ? null : nextLambdaNumber(ctx);
+  const lambdaName = existing?.name ?? `_lambda_${n}`;
+  const selector = existing ? existing.selector : (wire ? `@${n}` : null);
   const freeVars = erlCollectFreeVars(ctx, funcNode).filter(v => !ctx.actorFnNames.has(v));
   const captures = freeVars.map(v => erlCapture(v, lambdaName, typeEnv, sCtx));
-  for (const v of freeVars) {
-    ctx.lambdaCaptureKeys.push(`_cap_${lambdaName}_${v}`);
+  if (!existing) {
+    for (const v of freeVars) ctx.lambdaCaptureKeys.push(`_cap_${lambdaName}_${v}`);
+    ctx.lambdaHandlers.push({ name: lambdaName, selector, fn: funcNode, scope: ctx._lambdaBody, captures });
   }
-  ctx.lambdaHandlers.push({ name: lambdaName, selector, fn: funcNode, scope: ctx._lambdaBody, captures });
   const labelValue = wire ? lambdaValue(selector, funcNode) : wireLabel(lambdaName);
   // If there are captures, emit put() calls as side effects before returning the label
   if (freeVars.length > 0) {

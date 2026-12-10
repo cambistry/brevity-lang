@@ -1367,11 +1367,13 @@ function genChildDotCallAwait(ctx, expr, typeEnv, sCtx) {
 // block first, and its parent, each in the home's cell; so does a class whose block it is.
 // The outer context a construction passes, with its \`from\` when the class reads it
 // (\`*(x)(:from)\`): the calling scope, or a \`$new\`'s from as it arrived.
+// It's held by the actor building it, which a function value it's given is under (\`#<..:r:@0>\`).
 export function erlSpawnCtx(ctx, cls, call) {
   const node = ctx.actorInfo?.get(cls)?.actor ?? ctx.program?.actors?.find(a => a.name === cls);
-  if (!node?.requestFields) return erlOuterCtx(ctx, cls);
+  const held = (outer) => `{bv_holder, {bv_my_class_(), self()}, ${outer}}`;
+  if (!node?.requestFields) return held(erlOuterCtx(ctx, cls));
   const from = call?.passesRequestFrom ? 'bv_req_from_()' : erlCallScope(ctx);
-  return `{bv_req_from, ${from}, ${erlOuterCtx(ctx, cls)}}`;
+  return `{bv_req_from, ${from}, ${held(erlOuterCtx(ctx, cls))}}`;
 }
 
 export function erlOuterCtx(ctx, cls) {

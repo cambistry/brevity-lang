@@ -1506,7 +1506,24 @@ ${actor.spawnable ? `
 
   // \`scope\`: the calling scope, which the child's \`(:from)\` reads.
   // \`named\`: whether the args' last value is the named ones; the message carries their tags.
+  // A function value of ours crossing into an actor we hold is written as it sees it: under the
+  // actor around it, \`#<..:r:@0>\`; one from further up gets another \`..\`
+  // (notes/lambda-address-2026-11-30.md).
+  #_down(op) {
+    if (!Array.isArray(op) || op.length < 2 || !Array.isArray(op[0])) return op;
+    const arms = ${armsJs};
+    const down = (v) => {
+      if (typeof v !== 'string' || !v.startsWith('#<') || !v.endsWith('>')) return v;
+      const at = v.slice(2, -1);
+      if (at.startsWith('..:')) return '#<..:' + at + '>';
+      return arms[at] !== undefined ? '#<..' + at + '>' : v;
+    };
+    const args = op[0].map(v => (v && Object.getPrototypeOf(v) === Object.prototype ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, down(x)])) : down(v)));
+    return [args, ...op.slice(1)];
+  }
+
   async #childSend(child, op, scope, named = false) {
+    if (typeof child !== 'string') op = this.#_down(op);
     // A self-return from a remote yields an address, not a handle: \`to\` is
     // the address itself (#out drops the brackets that mark it as a value).
     const ty = Array.isArray(op) && op.length > 1 && Array.isArray(op[0]) ? [BvObject.argsTy(op[0], named)] : undefined;
@@ -1533,6 +1550,7 @@ ${actor.spawnable ? `
   // A launched call, or one to a silent function: nothing waits for a reply, so
   // any that comes is dropped.
   #childFire(child, op, scope, named = false) {
+    if (typeof child !== 'string') op = this.#_down(op);
     const ty = Array.isArray(op) && op.length > 1 && Array.isArray(op[0]) ? [BvObject.argsTy(op[0], named)] : undefined;
     if (typeof child === 'string') { this.#fire(op, child.startsWith('#<') && child.endsWith('>') ? child.slice(2, -1) : child, ty); return; }
     child.receive({ id: _bvLocalId(), op, ...(ty !== undefined && { ty }), from: '__parent', _route: () => {}, ...(scope !== undefined && { _scope: scope }) });
@@ -1560,6 +1578,7 @@ ${actor.spawnable ? `
     const name = Array.isArray(op) ? op[op.length - 1] : op;
     if (!ans || ans.sub.ended || typeof child?.receive !== 'function' || typeof name !== 'string'
         || name.endsWith('!') || name.endsWith('.') || name.startsWith('$')) return this.#childSend(child, op, scope, named);
+    op = this.#_down(op);
     const args = Array.isArray(op) && op.length > 1 ? op[0] : null;
     // Each instance by a number of its own: two read alike are two dependencies.
     if (!this.#_childKeys.has(child)) this.#_childKeys.set(child, this.#_childKeys.size);
@@ -1730,7 +1749,19 @@ ${readsOuter ? `  // A read of a cell of an actor this class is declared in, \`l
 
   // \`named\`: whether the args' last value is the named ones. An op with args carries their tags,
   // as made (notes/untyped-messages-are-suspect-2026-11-27.md).
-  async #selfSend(op, scope, named = false, ans = null) {
+  async #selfSend(op, scope, named = false, ans = null) {${actor.name ? `
+    // A function value of an actor that holds us, or one further up (\`#<..:r:@0>\`, #_down): sent
+    // up to it.
+    const _fn = Array.isArray(op) ? op[op.length - 1] : op;
+    if (typeof _fn === 'string' && _fn.startsWith('#<..:') && _fn.endsWith('>')) {
+      const at = _fn.slice(2, -1);
+      const upOp = Array.isArray(op) ? [...op.slice(0, -1), at.split(':').pop()] : at.split(':').pop();
+      const ty = Array.isArray(upOp) && upOp.length > 1 && Array.isArray(upOp[0]) ? [BvObject.argsTy(upOp[0], named)] : undefined;
+      const id = _bvLocalId();
+      const p = new Promise((resolve, reject) => this.#pending.set(id, { resolve, reject }));
+      this.receive({ id, op: upOp, to: at, from: '__inner', _route: (m) => this.receive(m), ...(ty !== undefined && { ty }) });
+      return p;
+    }` : ''}
     // A function value is its address, \`#<:g:@0>\`: sent to here, it's the arm that answers it.
     const _sel = (v) => (typeof v === 'string' && v.startsWith('#<:') && v.endsWith('>') ? (${armsJs}[v.slice(2, -1)] ?? v.slice(3, -1)) : v);
     op = Array.isArray(op) ? [...op.slice(0, -1), _sel(op[op.length - 1])] : _sel(op);
@@ -1939,7 +1970,14 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
         (message._route || ((msg) => this.#binding.post(msg)))({ id: message.id, ex: { [_op]: 'bad_address' }, to: _opre_unbracket(message.from) });
       }
       return;
-    }
+    }${actor.name ? `
+    // To the actor around us, the one that holds us (\`..:r:@0\`): passed up through our
+    // binding, a level of \`..\` taken off.
+    if ('op' in message && typeof message.to === 'string' && message.to.startsWith('..:')) {
+      const rest = message.to.slice(3);
+      this.#binding.post({ ...message, to: rest.startsWith('..:') ? rest : ':' + rest });
+      return;
+    }` : ''}
     // A request from another actor that names where it went: its reply comes from there.
     if ('op' in message && typeof message.to === 'string' && message.to !== '' && message.to !== ':'
         && typeof message.from === 'string' && !message.from.startsWith('__')) {

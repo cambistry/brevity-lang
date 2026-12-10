@@ -1439,6 +1439,40 @@ ${inInstanceClasses.map(lc => `            ${JSON.stringify(lc)} => self.${lc}_i
         st
     }
 
+    // A function value of ours crossing into an instance we hold is written as it sees it: under
+    // the actor around it, \`#<..:r:@0>\`; one from further up gets another \`..\`
+    // (notes/lambda-address-2026-11-30.md).
+    #[allow(dead_code)]
+    fn bv_fn_down(&self, v: &Value) -> Value {
+        match v {
+            Value::String(s) => {
+                if let Some(rest) = s.strip_prefix("#<..:") { return Value::String(format!("#<..:..:{}", rest)); }
+                let class = self.state_owner.split_once('/').map(|(c, _)| c).filter(|c| *c != "self").unwrap_or("");
+                match s.strip_prefix("#<").and_then(|x| x.strip_suffix('>')) {
+                    Some(at) if at.starts_with(':') && bv_lambda_arm(&bv_class_key(class), at).is_some() => Value::String(format!("#<..{}>", at)),
+                    _ => v.clone(),
+                }
+            }
+            Value::Array(a) => Value::Array(a.iter().map(|x| self.bv_fn_down(x)).collect()),
+            Value::Object(m) => Value::Object(m.iter().map(|(k, x)| (k.clone(), self.bv_fn_down(x))).collect()),
+            _ => v.clone(),
+        }
+    }
+
+    // A function value of the actor holding the running instance, or of one further up
+    // (\`#<..:r:@0>\`, one \`..\` a level): run as that actor, whose state is set aside while it
+    // waits on the call running us (outer_states), its arm answering.
+    #[allow(dead_code)]
+    fn bv_up_call(&mut self, f: &str, payload: &Value) -> Value {
+        let mut at = f.strip_prefix("#<").and_then(|x| x.strip_suffix('>')).unwrap_or("");
+        let mut level = 0;
+        while let Some(rest) = at.strip_prefix("..:") { at = rest; level += 1; }
+        let owner = self.outer_states.len().checked_sub(level).and_then(|i| self.outer_states.get(i)).map(|(o, _)| o.clone()).unwrap_or_default();
+        let class = owner.split_once('/').map(|(c, _)| c).filter(|c| *c != "self").unwrap_or("").to_string();
+        let arm = bv_lambda_arm(&bv_class_key(&class), &format!(":{}", at)).map(str::to_string).unwrap_or_else(|| at.to_string());
+        self.send_to_owner(&owner, &arm, payload)
+    }
+
     // The actors a class constructed here is declared in, innermost first: this actor
     // and the ones it's declared in, from the one that is the enclosing class ("" is the file).
     fn outers_for(&self, enclosing: &str) -> Value {

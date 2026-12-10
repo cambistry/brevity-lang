@@ -1081,6 +1081,8 @@ bv_chain_from_(E_, [{E_, _} | _] = C_) -> C_;
 bv_chain_from_(E_, [_ | T_]) -> bv_chain_from_(E_, T_).
 %% A class that reads its construction's from (\`*(x)(:from)\`) is handed it with its outer.
 bv_adopt_outer_({bv_req_from, From, Outer}) -> put(bv_req_from_, From), bv_adopt_outer_(Outer);
+%% The actor that built it and holds it, \`{Class, Pid}\`: where a function value of its goes (bv_up_send_).
+bv_adopt_outer_({bv_holder, Holder, Outer}) -> put(bv_holder_, Holder), bv_adopt_outer_(Outer);
 bv_adopt_outer_({Pid, Scope, Chain}) -> put(bv_outer_, Pid), put(bv_chain_, Chain), put(bv_scope_parent_, Scope).
 %% A singleton's scope is its label under the scope of the actor that built it.
 bv_scope_under_(Label) ->
@@ -1198,7 +1200,8 @@ bv_line_q_() -> case get(bv_line_q_) of undefined -> []; Q_ -> Q_ end.
 bv_is_reply_(M) -> maps:is_key(<<"re">>, M) orelse maps:is_key(<<"ex">>, M).
 bv_reply_kind_(M) -> case maps:is_key(<<"re">>, M) of true -> {re, M}; false -> {ex, M} end.
 %% A call into a class that nothing waits on, such as a subscription callback.
-bv_launch_(Pid, Op, Payload) ->
+bv_launch_(Pid, Op, Payload0) ->
+    Payload = bv_fn_down_(Payload0),
     Id_ = integer_to_binary(bv_next_seq_()),
     Pid ! {bv_dispatch, self(), Op, Payload, Id_},
     put(bv_launched_, [Id_ | bv_launched_()]),
@@ -2014,7 +2017,8 @@ bv_from_wire_(Name, Pos, Payload, Fields) ->
     end, Base, NamedFs),
     %% A field the sender omitted takes its default.
     maps:merge((bv_mod_()):bv_type_dflt(Name), Got).
-bv_inst_call_(Pid, Op, Payload) when is_pid(Pid) ->
+bv_inst_call_(Pid, Op, Payload0) when is_pid(Pid) ->
+    Payload = bv_fn_down_(Payload0),
     Id_ = integer_to_binary(bv_next_seq_()),
     Pid ! {bv_dispatch, self(), Op, Payload, Id_, bv_call_scope_()},
     R_ = bv_await_(Id_),
@@ -2024,7 +2028,8 @@ bv_inst_call_(_, _, _) -> null.
 %% A call on an instance we hold. One made answering a subscription is a $sub to it, kept
 %% and ended as bv_sub_read_'s are: each later value it publishes evaluates the
 %% subscription again. Any other call is a call.
-bv_child_call_(Pid, Op, Payload) ->
+bv_child_call_(Pid, Op, Payload0) ->
+    Payload = bv_fn_down_(Payload0),
     Id_ = integer_to_binary(bv_next_seq_()),
     case bv_child_sub_(Pid, Op, Payload, Id_) of
         {kept, V_} -> V_;
@@ -2169,7 +2174,37 @@ bv_answer_outer_op_(From, _Class, {<<"$set">>, Token} = Op, Payload, Ref) when T
         true -> get(bv_base_) ! {bv_outer_op, From, (bv_mod_()):bv_block_base_class_(bv_my_class_()), Op, Payload, Ref};
         false -> bv_answer_own_op_(From, _Class, Op, Payload, Ref)
     end;
+%% A function value called by an instance we hold (bv_up_send_): ours, its arm answers, as
+%% self_send's does; one of an actor further up, it's sent on up.
+bv_answer_outer_op_(From, _Class, {bv_fn_value, <<"#<..:", _/binary>> = F}, Payload, Ref) ->
+    case bv_guard_(fun() -> {bv_up, bv_up_send_(F, Payload)} end) of
+        {bv_up, V_} -> From ! {bv_reply, Ref, V_};
+        {bv_failed, Fail_} -> From ! {bv_error, Ref, Fail_};
+        _ -> From ! {bv_error, Ref, <<"error">>}
+    end;
+bv_answer_outer_op_(From, Class, {bv_fn_value, <<"#<:", Sel/binary>>}, Payload, Ref) ->
+    S_ = binary:part(Sel, 0, byte_size(Sel) - 1),
+    Op_ = case (bv_mod_()):bv_lambda_arm_(Class, <<":", S_/binary>>) of nomatch -> S_; A_ -> A_ end,
+    bv_answer_own_op_(From, Class, Op_, Payload, Ref);
 bv_answer_outer_op_(From, Class, Op, Payload, Ref) -> bv_answer_own_op_(From, Class, Op, Payload, Ref).
+%% A function value of the actor that holds us, or of one further up (\`#<..:r:@0>\`,
+%% notes/lambda-address-2026-11-30.md): its call goes to the holder, a level of \`..\` taken off,
+%% and is made there. Its reply's values, as a self_send_re's.
+bv_up_send_(<<"#<..:", Rest/binary>>, Payload) ->
+    {Class_, Holder_} = get(bv_holder_),
+    F_ = case Rest of <<"..:", _/binary>> -> <<"#<", Rest/binary>>; _ -> <<"#<:", Rest/binary>> end,
+    Ref_ = make_ref(),
+    Holder_ ! {bv_outer_op, self(), Class_, {bv_fn_value, F_}, Payload, Ref_},
+    receive {bv_reply, Ref_, V_} -> V_; {bv_error, Ref_, _} -> error(bv_call_failed) end.
+%% A function value of ours, crossing into an instance we hold, is written as it sees it: under
+%% the actor around it, \`#<..:r:@0>\`; one from further up gets another \`..\`.
+bv_fn_down_(<<"#<..:", _/binary>> = V) -> <<"#<..:", (binary:part(V, 2, byte_size(V) - 2))/binary>>;
+bv_fn_down_(<<"#<:", Sel/binary>> = V) when byte_size(Sel) > 1 ->
+    S_ = binary:part(Sel, 0, byte_size(Sel) - 1),
+    case (bv_mod_()):bv_lambda_arm_(bv_my_class_(), <<":", S_/binary>>) of nomatch -> V; _ -> <<"#<..:", Sel/binary>> end;
+bv_fn_down_(L) when is_list(L) -> [bv_fn_down_(X) || X <- L];
+bv_fn_down_(M) when is_map(M) -> maps:map(fun(_, X) -> bv_fn_down_(X) end, M);
+bv_fn_down_(V) -> V.
 bv_answer_own_op_(From, Class, Op, Payload, Ref) ->
     case bv_guard_(fun() -> (bv_mod_()):bv_run_as_(Class, Op, Payload) end) of
         {ok, Re_, Ty_} -> From ! {bv_reply, Ref, (bv_mod_()):bv_unwire_reply(Re_, Ty_)};
