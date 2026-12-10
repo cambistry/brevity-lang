@@ -1,6 +1,6 @@
 ---
 created: 2026-12-09
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/opre-a-one-slot-tuple-should-travel-as-its-value
+commit: https://github.com/cambistry/brevity-lang/commit/323366ca809f43035882624002b64c0ddcce5fa1
 ---
 # Opre: a one-slot tuple should travel as its value
 
