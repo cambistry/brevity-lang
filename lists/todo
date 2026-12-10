@@ -1,3 +1,4 @@
+rust-a-named-arg-to-a-lambda-given-to-an-inlined-function-is-dropped
 a-private-function-s-rest-param-refuses-named-args
 a-rest-param-after-another-param
 rust-a-lambda-s-local-function-called-as-its-value
