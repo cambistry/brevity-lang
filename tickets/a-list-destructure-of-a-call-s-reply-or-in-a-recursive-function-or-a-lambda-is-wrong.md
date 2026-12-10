@@ -1,5 +1,6 @@
 ---
 created: 2026-12-09
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-list-destructure-of-a-call-s-reply-or-in-a-recursive-function-or-a-lambda-is-wrong
 ---
 # A list destructure of a call's reply, in a recursive function, or in a lambda is wrong
 
