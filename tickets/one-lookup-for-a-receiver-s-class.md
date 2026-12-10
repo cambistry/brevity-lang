@@ -123,3 +123,29 @@ as read the same way, with no test: test both here.
 - `a-reply-of-a-call-on-an-actor-of-a-union-is-an-internal-error` (Exterminate): its two cases are
   `guarded` and `either` above.
 - `a-call-on-a-nullable-actor-name-has-no-type-where-null-is-ruled-out` (To Do): marked covered.
+
+## Survey (2026-12-09)
+
+About 45 places map a receiver to its class: 21 in the front end, 4 in js codegen, about 16 in rust,
+about 10 in erlang. They match six ways; only four read a union by its members
+(`lowerPointerWrites.classOf`, rust's self-bearing cell, erlang's `refCellTypeIsSelfBearing` and
+`mayHoldBuiltActor`), and a few drop null (`valueTypeOf` on a call's receiver; through
+`classOfNullable`: js's cell member read, rust's `heldInstance`, `isStateChildCall`, the `over`
+element). The shared helpers: `classNameOf` (enc_names.js; a union gives undefined),
+`classOfNullable` (one member left after null, else undefined), `isInstance` (type_enc.js),
+`classOfEnc` and `classEnc` (validate.js).
+
+Front end, exact only: `resolveObjType` and its near-copy `forwardFrom.objType` (validate.js),
+`classMethods` (and `subSlots`), `inferExpressionTypeEnc`, `localActorTypes`, call_types.js's
+`classOfType` (twice) / `classOfValue` / `fieldOf`, effects.js, chains.js, bare_calls.js,
+public_classes.js, type_patterns.js, type_namespaces.js, type_paths.js, `lowerCellMemberReads`.
+Codegen: js `childActorVars`, DotAccess cell read (`classOfNullable`); rust `heldInstance`,
+`instanceReceiverClass` (an own call only), `selfSpawnedRefs` (a Map), `classParams`,
+`isStateChildCall` (a copy of `heldInstance`'s cell part), `instanceLocals`, `pointerLocals`;
+erlang `heldInstance` (boolean; Identifier/RefRead/call only), `selfSpawnedRefs` (a Set, no
+class), `classParams`, the cell check at expressions.js:972 (no null strip), and
+`selfSpawnedClassMap`, written and never made (dead).
+
+Plan: one module (`receiverClasses(type)`: the classes of an encoded type, a union by its
+members, null dropped) that `classOfEnc`, `classOfNullable` and the exact matches call; then the
+lookups above moved to it, the near-copies merged; the ticket's cases each a test on every target.
