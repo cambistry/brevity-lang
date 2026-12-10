@@ -28,5 +28,6 @@ Want:
    class's function, a lambda) is its value; a bracketed one arriving is refused, a request with
    `bad_op` and a reply as malformed (the reply half has no test today).
 
-Open (the note's): how each runtime tells a one-element List from a tuple where no `ty` travels
-(bears on `typed-tree-each-target-s-values-describe-themselves`); the port's order across targets.
+Settled (the user, 2026-12-10): a one-element List is told from a tuple as on the wire, by its
+List tag. A prompt follow-up of the one-slot rule's work, to make the runtimes consistent with
+it; the order of targets is free.
