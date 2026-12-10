@@ -522,7 +522,8 @@ function genBlockBind(ctx, s, outerEnv) {
 function genBranchReturn(ctx, fields, forwardFields) {
   const packed = genPackedReturn(ctx, fields, ctx.currentTypeEnv, forwardFields);
   if (fields[0]?.selfReturn || fields.some(f => f.localObject)) return packed;
-  const tag = genTyBody(ctx, fields, ctx.currentTypeEnv);
+  // A spread (\`return ...xs\`) carries its values' own tags.
+  const tag = fields.some(f => f.spread) ? null : genTyBody(ctx, fields, ctx.currentTypeEnv);
   // Where its types aren't known, its tags are its values', as made: a reply carries them.
   if (tag === null) return `((_p) => Object.assign(_p, { pathTag: BvObject.splatTy(_p) ?? null }))(${packed})`;
   return `Object.assign(${packed}, { pathTag: ${tag} })`;

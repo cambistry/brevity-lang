@@ -227,8 +227,12 @@ function makeErlFnRet(ctx, fields, typeEnv, replyCtx) {
 // makeRet callback for dispatch context: returns {ok, Re, null} where Re is
 // either a positional list `[v1, v2]` or a named map `#{k => v}`.
 function makeErlDispatchRet(ctx, fields, typeEnv, replyCtx) {
-  // A call's reply forwarded whole is tagged as the call's (genTyBody); another spread isn't.
-  if (fields.some(f => f.spread)) return `{ok, ${genReplyBody(ctx, fields, typeEnv, replyCtx)}, ${genTyBody(ctx, fields, typeEnv, replyCtx) ?? 'null'}}`;
+  // A call's reply forwarded whole is tagged as the call's (genTyBody); another spread carries its
+  // values' own tags.
+  if (fields.some(f => f.spread)) {
+    const ty = genTyBody(ctx, fields, typeEnv, replyCtx);
+    return ty ? `{ok, ${genReplyBody(ctx, fields, typeEnv, replyCtx)}, ${ty}}` : `begin ReS_ = ${genReplyBody(ctx, fields, typeEnv, replyCtx)}, {ok, ReS_, bv_splat_ty_(ReS_)} end`;
+  }
   if (fields[0]?.selfReturn) return `{ok, ${genReplyBody(ctx, fields, typeEnv, replyCtx)}, null}`;
   const pos = fields.filter(f => f.positional);
   const named = fields.filter(f => !f.positional && (f.key !== undefined || 'sigil' in f));

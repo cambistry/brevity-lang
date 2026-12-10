@@ -91,6 +91,20 @@ describe('a reply of a rest param\'s element', () => {
     @other = (...xs) -> { return xs[1] }
     firstOf = (...xs) -> { return xs[0] }
     @viaFn = (x Integer) -> { return firstOf("y", x) }
+    @whole = (...xs) -> { return xs }
+    @asValue = (...xs) -> { xs }
+    on *Boolean = true
+    @guarded = (...xs) -> {
+      if on { return xs }
+      return 0
+    }
+    passOn = (...xs) -> { return xs }
+    @private = { return passOn(1, "y") }
+    K = *{
+      @g = (...xs) -> { return xs }
+    }
+    k = K()
+    @inClass = { return k.g(2, "z") }
     f = (x Integer) -> {
       if x > 0 { return x }
       return x, x
@@ -133,6 +147,21 @@ describe('a reply of a rest param\'s element', () => {
     await expectBehavior(script,
       { input: { id: '1', op: [5, 'viaFn'], ty: ['Integer'], from: 'c' } },
       { output: { id: '1', re: 'y', ty: 'Text', to: 'c' } },
+    );
+  });
+
+  it('replied whole: its values as they came, by return, as the value, from a guard; named ones; from a private function and a class\'s function', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[5, 'x'], 'whole'], ty: [['Integer', 'Text']], from: 'c' } },
+      { output: { id: '1', re: [5, 'x'], ty: ['Integer', 'Text'], to: 'c' } },
+      { input: { id: '2', op: [[5, { k: true }], 'asValue'], ty: [['Integer', { k: 'Boolean' }]], from: 'c' } },
+      { output: { id: '2', re: [5, { k: true }], ty: ['Integer', { k: 'Boolean' }], to: 'c' } },
+      { input: { id: '3', op: [[1, 'x'], 'guarded'], ty: [['Integer', 'Text']], from: 'c' } },
+      { output: { id: '3', re: [1, 'x'], ty: ['Integer', 'Text'], to: 'c' } },
+      { input: { id: '4', op: 'private', from: 'c' } },
+      { output: { id: '4', re: [1, 'y'], ty: ['Integer', 'Text'], to: 'c' } },
+      { input: { id: '5', op: 'inClass', from: 'c' } },
+      { output: { id: '5', re: [2, 'z'], ty: ['Integer', 'Text'], to: 'c' } },
     );
   });
 

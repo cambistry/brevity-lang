@@ -36,6 +36,7 @@ import { LIST_METHODS } from './list_methods.js';
 import { resolveSuperclassChain, PUBLIC_CLASS_SUFFIX } from './subclass.js';
 import { buildsBase } from './super_calls.js';
 import { lowerBareCalls, lowerBareMemberCalls } from './bare_calls.js';
+import { lowerRestReplies } from './rest_replies.js';
 import { rejectUnusedValues } from './unused_values.js';
 import { lowerRemoteCalls, resolveLoweredCall, receiverDoc, receiverLabel, remoteMember } from './opre.js';
 
@@ -819,6 +820,7 @@ function validateProgram(ast, options = {}) {
   lowerFnRefReplies(ast);
   checkOwnCellSubscriptions(ast);
   run.classEncByName = new Map();
+  lowerRestReplies(ast);
   lowerBareCalls(ast);
   spreadObjectReturns(ast);
   bindTupleSlots(ast);
