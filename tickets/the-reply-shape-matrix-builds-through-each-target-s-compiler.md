@@ -95,11 +95,10 @@ be withheld because it fails (memory/testing.md). So it lands as a report, not a
 A row is harvested only from a ticket that states its wanted reply exactly. The report's summary
 lists the tickets left unharvested, by slug.
 
-## Blocked (2026-12-10): a report run stopped for memory
+## Decision (2026-12-10, the user's): run the report again
 
-Waits on the user: Claude Code stopped the erlang report run because the machine was low on
-memory, and a stopped run is restarted only when the user says so. Run it again, or say to:
-`npm run report:shapes -- erlang`, then all four (`npm run report:shapes -- --json <file>`).
+Claude Code stopped the erlang report run because the machine was low on memory; the user said to
+run it again: `npm run report:shapes -- erlang`, then all four.
 
 Likely cause, fixed since, not yet run: every build loaded a new module into one erlang VM, never
 unloaded, and the harvest doubled the rows (1418 to 3158). Some harvested shape also kills or hangs
