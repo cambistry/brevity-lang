@@ -1,4 +1,3 @@
-a-rest-param-replied-whole
 a-lambda-given-to-an-instance-other-than-as-a-call-s-arg
 rust-a-lambda-s-own-rest-param-doesn-t-build
 a-reply-of-a-call-on-an-actor-of-a-union-is-an-internal-error
