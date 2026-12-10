@@ -21,3 +21,18 @@ Expected (notes/opre-one-slot-tuple-2026-12-09.md): `re: [1, 'a']`,
 Found by `opre-a-one-slot-tuple-should-travel-as-its-value`.
 
 Done when: the shape replies the List on every target, with a runtime test.
+
+## Also (2026-12-09)
+
+Found reviewing `erlang-an-untyped-bind-of-an-anything-param-sends-it-as`: the same through a
+param, on js (`main` edd1ede8). Erlang and rust reply the List there.
+
+```brevity
+@list = (an Anything) -> {
+  v = an
+  return v
+}
+@callList = { return @list([1, 2]) }
+```
+
+`re: [{ head: 1, tail: { head: 2, tail: [] } }]`, `ty: [['%t', 'List', ['Integer']]]`.
