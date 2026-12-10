@@ -27,3 +27,31 @@ is read before and after: no row worse, the rows turned green named in the Done 
 
 In a self-supervised run, the re-scope is written into this ticket and the work starts at once; the
 user reviews the scope with the work in Review.
+
+## Re-scoped (2026-12-10), from `notes/typed-tree-pass-inventory-2026-12-10.md`
+
+Supersedes the Want above where they differ.
+1. **Bindings come from name resolution.** `resolveNames` (src/names.js) holds every scoping rule
+   (block order, forward-bound cells and functions, nested actors, builtins); its scopes hold a
+   binding a name (`name`, `kind`, `decl`), and each name it resolves points to its binding
+   (`binding`, not enumerable). A capture is the outer binding itself. No second scope walker.
+2. **The typing pass runs at the end of `validate`, on the tree codegen sees** (`compileAst`,
+   before `holdShapesAsTuples`): the lowerings after today's typing change the tree (the
+   inventory's D.6), and the check mode compares there and in codegen. It resolves names again on
+   that tree, then types it. Moving it to decision 4's place is phase 2's.
+3. **`ty`** (not enumerable) on each expression and each binding; a function's reply on the
+   function (`replyTy`, its entry list); a call's `ty` its reply, one value collapsed to its type
+   (notes/opre-one-slot-tuple-2026-12-09.md). A binding says whether its type is written or
+   inferred (`declared`, the inventory's D.8).
+4. **Typing is by bindings, not scopes:** a name's `ty` is its binding's, narrowed where the walk
+   stands (after a null guard, in an `if`'s branches). A function's reply and a member's type are
+   typed when first asked for, once; a cycle (recursion) leaves the recursive path out of the
+   reply, as a fixed point does.
+5. **A node it can't type** has no `ty` and is listed on the program (`untyped`, not enumerable,
+   with its line). Not an error in phase 1: nothing reads `ty` yet but the check mode, which
+   reports them. It becomes the one "no type" error when codegen reads `ty` (phase 2).
+6. **Tests:** the matrix's reads (`__tests__/types/reply_shapes.js`, from
+   `the-reply-shape-matrix-builds-through-each-target-s-compiler`) in each place, each read's `ty`
+   at its reply against the read's written `ty`; and the rules named one by one (narrowing,
+   captures, recursion, lambda params from where passed). The matrix test waits on that ticket
+   landing.
