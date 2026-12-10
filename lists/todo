@@ -1,3 +1,6 @@
+a-cell-typed-as-a-function-s-signature-isn-t-called
+rust-a-term-holding-a-lambda-that-captures-doesn-t-build-in-a-cell
+a-function-value-in-a-list-can-t-be-typed-or-called
 a-guarded-call-on-a-nullable-cell-s-instance-replies-wrong
 a-rebound-actor-name-is-an-internal-error
 erlang-a-lambda-passed-to-an-instance-that-calls-it-back-hangs
