@@ -58,3 +58,25 @@ Done, on `t/the-reply-shape-matrix-builds-through-each-target-s-compiler` (`WIP:
 Next, once they land: rebase onto `main`, run the matrix on js, erlang, rust and browser, expect
 green; add a test that an unbraced lambda passes as an arg (src/validate.js) and that a named List
 reply forwards on js (or name the matrix rows that cover them); probe; full suite; `review.mjs`.
+
+## Re-scoped (2026-12-09): phase 0 of `notes/typed-tree-2026-12-09.md`
+
+Supersedes the Decision and Blocked sections above. Its branch is gone; the matrix on `main`
+(`__tests__/types/reply_shape_matrix.test.js`: reads, holders, forms, places) compiles only.
+
+Want: the matrix is the specification and the regression net (the note, decision 9).
+1. **Each read's reply is written once,** `re` and `ty`: what the language replies, not what a
+   target does today. It doesn't depend on the place, so each place, form and holder reuses it.
+2. **Places as an axis,** at least: a handler, a private function, a class's function, a lambda
+   braced and unbraced (its value, bound), bound untyped, bound typed, guarded
+   (`if … { return … }`), captured by a lambda, passed to an instance's function.
+3. **Built and run on every target** (js, erlang, rust, browser): one actor a place, each shape its
+   own function with a handler calling it, each sent once and its exact reply matched (the
+   Decision above, kept).
+4. **Rows harvested** from the open tickets' wanted replies (To Do, Exterminate, Inbox): each
+   ticket's case a row, the ticket named beside it.
+
+Open, the user's: the matrix will be red on many rows until phases 2 and 3 land, and a red test
+can't land, nor can a row be withheld because it fails (memory/testing.md). Either it lands as a
+report (a script printing each row's result per target, not a test) and becomes a test when it's
+green, or it waits on phases 2 and 3.

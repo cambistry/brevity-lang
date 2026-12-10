@@ -1,0 +1,13 @@
+---
+created: 2026-12-09
+---
+# Typed tree: js codegen reads ty
+
+Phase 2 of `notes/typed-tree-2026-12-09.md` (decision 6). Waits on phase 1
+(`typed-tree-bindings-and-one-typing-pass`, `typed-tree-check-mode-compares-inference-with-ty`).
+
+Want: src/codegen/javascript reads each expression's and binding's `ty`, and never infers: its
+`inferType` calls and the type envs it builds (`buildTypeEnv`, `ctx.currentTypeEnv`, a lambda's
+capture types) go, and its fallbacks with them (a reply's `ty` dropped when a slot's type is
+unknown, `genTyBody`). A missing `ty` throws, as a compiler bug. The check mode's entries for js
+are each settled.
