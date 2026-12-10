@@ -127,3 +127,50 @@ probe: every shape in all nine places, five forms, on js, erlang, rust and brows
 Not probed: opre (no opre rows yet).
 
 Test command (test-only branch): `node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/.bin/jest --no-coverage --selectProjects js erlang rust browser --testPathPattern=__tests__/types/reply_shape`
+
+## Sent back from review (2026-12-10)
+
+**The matrix's replies aren't Opre.** `notes/opre-one-slot-tuple-2026-12-09.md`: a one-slot tuple
+is its value, at every level; `[<single value>]` as a tuple is invalid Opre. In
+`__tests__/types/reply_shapes.js` 79 of the 97 written replies bracket a one-slot tuple, and
+`onWire` collapses only the outer bracket, only when matching. The written form must be the wire
+form, not a tuple a helper converts.
+
+| Row | Branch | Wanted |
+|---|---|---|
+| a literal | `re: [1], ty: ['Integer']` | `re: 1, ty: 'Integer'` |
+| a map | `re: [[2, 3]], ty: [['%t', 'List', ['Integer']]]` | `re: [2, 3], ty: ['%t', 'List', ['Integer']]` |
+| a term held by anything | `re: [[{ key: 'k' }]], ty: [':Entry']` | `re: [{ key: 'k' }], ty: ':Entry'` |
+| line 337 | `re: [[0, { n: 1 }]], ty: [':Qn']` | as its ticket states it, `re: [0, { n: 1 }]` (the branch re-bracketed it) |
+
+Already right, and kept: several values (`re: [5, 'x']`), names only (`re: [{ x: 5 }]`), and a
+List tag's element list (`['%t', 'List', ['Integer']]`, the note's encoding).
+
+(`main` has no reply matrix: it compiles only, so there is nothing to compare there.)
+
+What held up: the compile test is 815 cases, as on `main`; the js report, rerun in a scratch
+worktree, gives the stated 2690 of 3158; the sampled js failures are the compiler's, not the
+probe's (`a param of anything | bound | guard` raises on valid source).
+
+Before readying again:
+1. Write every `re` and `ty` in `READS`, `HARVESTED` and `PROGRAMS` in wire form, at every level:
+   a one-slot tuple is its value; several values and names-only stay bracketed.
+2. Drop `onWire`; match a row's reply as written. The named form's `wanted` wraps the row's wire
+   value (`{ k: re }`); the `tuple` / `re[0]` split goes, since the wire value is what the field
+   holds.
+3. Drop "written as its tuple" from the code's comments, and from this ticket's Done when it's
+   rewritten.
+4. Rerun the report on all four targets and record the new baseline. The counts shouldn't move,
+   since matching was already in wire form; a change is a rewriting mistake.
+
+Decisions for the user, raised in the review and open:
+- **Derived `ty`.** 23 of the 41 harvested rows fill in a `ty` their ticket didn't state ("Text
+  from the literal", "the declared Integer"), and a few take a target's current reply as wanted
+  ("wanted as erlang and rust reply it", "re is erlang main's"). The harvest decision says exact
+  wanted replies only. Each says so in its `note`.
+- **Adapted callback rows.** Three rows (two of
+  `a-callback-s-reply-is-awaited-in-a-return-if-and-a-lambda-s-value`, one of
+  `an-instance-s-function-relays-a-callback-s-reply`) replace the ticket's caller's address
+  (`#<caller:cb>`) with an own function `&own`. They don't probe the ticket's case; whether they
+  move to `UNHARVESTED` until the report can build a caller's address.
+- (Nit) A several-values harvested read wanted refused passes on any error (`{ error: '' }`).
