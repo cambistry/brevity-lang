@@ -1926,6 +1926,8 @@ function validateProgram(ast, options = {}) {
   checkInitOrder(ast);
   // Every bind is typed now that can be: what's left is refused, or kept untyped on purpose.
   refuseUntypedBinds(ast, remotesParsed);
+  // The bodies were checked before these types were found: a typed bind of such a name, now.
+  checkLateNameBinds(ast, actorByName);
   // A List's destructure of a call, its items typed: a bind of the call's List first.
   lowerListDestructureCalls(ast);
   registerServiceTypes(ast, remotesParsed);
@@ -5899,7 +5901,13 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
       const called = callReturns(callSrc, callShape);
       if (called && s.type === 'DestructureAssign') checkPositionalCount(s.pattern, called.label, called.shapes, s.prefix);
       if (called) checkAnnotationCovers(s, called.label, called.shapes, actorByName);
-      else if (s.type === 'TypedAssign' && !isCall(callSrc)) checkAnnotationValue(s, valueType(callSrc), actorByName);
+      else if (s.type === 'TypedAssign' && !isCall(callSrc)) {
+        const value = valueType(callSrc);
+        // A name of no type yet, or of anything (a destructured item's, a lambda's param's, typed
+        // once every call is): checked when it has one (checkLateNameBinds).
+        if ((!value || value.type === 'Anything') && (callSrc?.type === 'Identifier' || callSrc?.type === 'RefRead')) Object.defineProperty(s, 'lateCheck', { value: true, configurable: true, enumerable: false });
+        checkAnnotationValue(s, value, actorByName);
+      }
     }
     // A destructure of a tuple written out (`x Integer, y = "s", 1`): each typed item is a bind of
     // its value.
@@ -6143,13 +6151,18 @@ function typeSlotLambdas(body, typeEnv, actorByName) {
     if (n.type === 'OverExpr') lambda(n.fn, [elementOf(n.collection), 'Integer'], `'over' of ${shown(typeOf(n.collection))}`);
     if (n.type === 'SortByExpr') { const e = elementOf(n.list); lambda(n.fn, [e, e], `'List.sort' of ${shown(typeOf(n.list))}`); }
     if (n.type === 'ReduceExpr') lambda(n.fn, [typeOf(n.initial), elementOf(n.collection), 'Integer'], `'reduce' of ${shown(typeOf(n.collection))}`);
-    if (n.type === 'SubscribeCall' && Array.isArray(n.body) && (n.target?.type === 'RefRead' || n.target?.type === 'Identifier')) {
-      const t = typeEnv.get(n.target.name);
-      if (t !== undefined && !isFn(t)) apply(n.params || [], [t], `'sub ${n.target.name}'`);
-      // A function's: what it replies, slot by slot.
-      else {
-        const slots = replySlotsOf(run.actor, n.target.name, t);
-        if (slots) apply(n.params || [], (n.params || []).map((p, i) => slotFor(slots, p, i)), `'sub ${n.target.name}'`);
+    if (n.type === 'SubscribeCall' && Array.isArray(n.body)) {
+      // Its params, by what a name it subscribes to delivers; one on another actor's member
+      // (\`sub c.pub\`) is typed once calls are (typeLambdaParams), and checked then
+      // (checkLateNameBinds).
+      if (n.target?.type === 'RefRead' || n.target?.type === 'Identifier') {
+        const t = typeEnv.get(n.target.name);
+        if (t !== undefined && !isFn(t)) apply(n.params || [], [t], `'sub ${n.target.name}'`);
+        // A function's: what it replies, slot by slot.
+        else {
+          const slots = replySlotsOf(run.actor, n.target.name, t);
+          if (slots) apply(n.params || [], (n.params || []).map((p, i) => slotFor(slots, p, i)), `'sub ${n.target.name}'`);
+        }
       }
       // A handler's value isn't used: its tail is a statement.
       const last = n.body[n.body.length - 1];
@@ -6752,6 +6765,57 @@ function lowerListDestructureCalls(ast) {
     for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') lower(v);
   };
   lower(ast.actors);
+}
+
+// A typed bind of a name whose type was found only once every call was typed (a destructured
+// item's, a lambda's param's: a \`sub\` handler's, an \`over\`'s), marked \`lateCheck\` where the
+// body's check met it: checked against it now, as one known then is (checkAnnotationValue). The scope is what's written on the
+// tree by then: params, typed binds, an untyped bind's value's type, a destructure's items.
+function checkLateNameBinds(ast, actorByName) {
+  const bindIn = (env, s) => {
+    if ((s?.type === 'TypedAssign' || s?.type === 'RefDecl') && typeof s.name === 'string' && s.typeNameEnc !== undefined) env.set(s.name, s.typeNameEnc);
+    else if (s?.type === 'Assign' && typeof s.name === 'string') {
+      const t = inferType(s.value, env);
+      if (t !== undefined) env.set(s.name, t);
+    } else if (s?.type === 'DestructureAssign' || s?.type === 'ListDestructure') {
+      for (const it of s.pattern || []) if (typeof it?.name === 'string' && !it.discard && it.typeEnc !== undefined) env.set(it.name, it.typeEnc);
+    }
+  };
+  const withParams = (env, fn) => {
+    const inner = new Map(env);
+    for (const p of fn.params || []) if (p?.name && p.typeEnc !== undefined && !p.rest) inner.set(p.name, p.typeEnc);
+    return inner;
+  };
+  // A function met inside a statement (a lambda, a \`sub\` handler) or a block of one (an \`if\`'s):
+  // its statements, with the names in scope where it's written.
+  const nested = (n, env) => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) { walk(n, env); return; }
+    if (n.type === 'Function' || (Array.isArray(n.params) && (Array.isArray(n.body) || n.expr))) {
+      const inner = withParams(env, n);
+      if (Array.isArray(n.body)) walk(n.body, inner); else nested(n.expr, inner);
+      return;
+    }
+    for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') nested(v, env);
+  };
+  const walk = (body, outer) => {
+    const env = new Map(outer);
+    for (const s of body) {
+      if (!s || typeof s !== 'object') continue;
+      for (const [k, v] of Object.entries(s)) if (k !== 'loc' && v && typeof v === 'object') nested(v, env);
+      if (s.type === 'TypedAssign' && s.lateCheck && s.typeNameEnc !== undefined && (s.value?.type === 'Identifier' || s.value?.type === 'RefRead')) {
+        const type = env.get(s.value.name);
+        if (type !== undefined && type !== null && type !== 'Anything') checkAnnotationValue(s, { type, narrowable: true, literal: false }, actorByName);
+      }
+      bindIn(env, s);
+    }
+  };
+  for (const actor of ast.actors || []) {
+    const cells = new Map();
+    for (const c of actor.stateVarDecls || []) if (c.typeNameEnc !== undefined) cells.set(c.name, c.typeNameEnc);
+    for (const fn of actor.functions || []) if (Array.isArray(fn.body)) walk(fn.body, withParams(cells, fn));
+    if (Array.isArray(actor.constructorBody)) walk(actor.constructorBody, cells);
+  }
 }
 
 function checkAnnotationValue(s, value, actorByName) {
