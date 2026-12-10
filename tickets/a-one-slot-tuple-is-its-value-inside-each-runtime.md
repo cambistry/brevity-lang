@@ -46,3 +46,74 @@ it; the order of targets is free.
   (Queued). Here, live text's reply takes that form: `re: ['intro ', '#<:template:@0>'], ty: ['%t',
   'List', 'Text', '&Text']`; other List tags stay as they are until that ticket.
 
+
+## Done
+
+On `t/a-one-slot-tuple-is-its-value-inside-each-runtime` (erlang and rust ported on branches of it,
+merged in):
+
+- **js** (`src/codegen/javascript/`): `_bv_wire_out`, `_bv_wire_in`, `_bv_wire_create` and
+  `_bv_reply_one` gone (`runtime/wire.js`). Every message is built in wire form where it's made:
+  `_bv_call_op`/`_bv_call_msg` for a call's op (sends, fires, `$sub` reads, `$new`, self, child and
+  context calls, writes, entries, `test:` messages), `_bv_reply_of` for a reply (a handler's post,
+  `test: { get }`, a cell's read, an instance's post). Read by its tag where it's read: `BvObject.byTy`
+  and `BvObject.tags` take a lone tag (a type, or a `%` form) as one value; `_bv_args_of` /
+  `_bv_re_of` for an entry's key, a `$set`'s args, a subscription's key, a pending reply.
+  `_bv_malformed` refuses a bracketed one-slot tuple at dispatch, from anyone (`bad_op`), and
+  `_bv_bracketed` a reply to a pending call (malformed). A reply leaving on the wire has its Lists
+  read out of their cells (`_bv_wire_lists`): a List forwarded from a call's reply went out as cells
+  (`{ head, tail }`), on `main` too.
+- **browser** (`src/codegen/browser/runtime.js`): its routing edge (`inward`/`outward`) is refusal
+  only; the host's replies are built bare (`hostRe`: a List tagged a List, named values `[{ … }]`),
+  its `$set` args, event args and hole replies read by tag.
+- **erlang** (agent port): edge collapse/bracketing gone (`json_encode_wire` plain); messages in
+  wire form throughout; past "messages only": a handler returns `{ok, Re, Ty}` in wire form, an
+  in-program call carries its arg with its tag (`{bv_varg, V, T}`), a reply between processes
+  `{bv_re, Re, Ty}`; a reply of one null value carries `ty: 'null'`.
+- **rust** (agent port): `bv_opre_in`/`bv_opre_out`/`bv_opre_refused`/`bv_one_slot` gone; messages in
+  wire form (`bv_op_arg`, `bv_reply`, `bv_arg_values`, `bv_reply_values`); refusal at dispatch and in
+  every reply reader; an instance function returning a union (`Integer?`) is tagged from its value
+  (it had no `ty`).
+- **opre** (`opre/host.mjs`, `file.mjs`, `dir.mjs`, README): the host's `.mjs` edge and File/Dir's
+  conversion gone; File and Dir read args by tag and reply bare; a bracketed one-slot tuple to
+  them is refused. The board's system actors (`kanban/bv/system/{clock,process,station,terminal}.mjs`)
+  reply bare and read a lone arg by its tag.
+- **One empty List** is `re: []` with its tag (`_bv_to_wire`, erlang's and rust's equivalents);
+  **live text's** reply is tagged `['%t', 'List', 'Text', '&Text']` (`src/extract_passes.js`).
+- **Tests:** `__tests__/cam/one_slot_inside.test.js` (new: an instance's call and reply, a List of
+  one and an empty List through an instance, a class's function, a lambda, an instance's op taking
+  a lone arg bare and refusing it bracketed); `one_slot_tuple.test.js`'s empty-List case. Bracketed
+  one-slot expectations corrected: `type_list_fields`, `type_coercion` (2), `empty_list_and_null`,
+  `element.dom` (3), `event.dom` (6), `live_text_values` (2), `kanban/bv/__tests__/{lists,tickets}`;
+  opre fixtures (`twin` ×2, `greeter`, `relay`, `counter`, `sizer`, `writer`). The reply half of item
+  4 was already tested (`address_replies.test.js`).
+- Full suite green (29875, opre 87), board 295.
+
+Not changed, for the user:
+- **Service and interface documents** (`dom_documents.js`, `opre/file.mjs`'s `document`, the board's
+  `.mjs` documents) write a signature's reply as a list of types (`re: ['Text']`). A document's
+  signature, not a message; left as it is.
+- **Running copies of `kanban/`:** `~/code/kulakanban` runs a copy of `kanban/` on this checkout's
+  `opre`. Once this lands, its copy of `kanban/bv/system/*.mjs` needs the new copy, or its board's
+  system actors send bracketed replies that the host refuses. A running bv board here needs a
+  restart for the same reason.
+
+Follow-ups filed: `a-list-s-tag-is-its-elements-types-by-position` (Queued),
+`a-handler-s-reply-and-a-call-s-result-hold-one-value-bare` (To Do; js and rust).
+
+### Probed
+
+The reply-shape report (`the-reply-shape-matrix-builds-through-each-target-s-compiler`'s, copied in
+for the run and not committed): every read in every form and place, 3122 rows a target, built and
+run, `re` and `ty` matched, this branch against `main` (eebf88e0's run).
+
+| Target | `main` passing | Branch passing | Worse | Better |
+|---|---|---|---|---|
+| js | 2686 | 2753 | 0 | 67 |
+| erlang | 2512 | 2524 | 0 | 12 |
+| rust | 1878 | 1878 | 0 | 0 |
+| browser | 2693 | 2763 | 0 | 70 |
+
+The rows better are the forwarded-List and empty-List ones (js, browser) and erlang's
+lambda-rest-param, nullable-actor and union-forward rows. Not probed: opre (no opre rows; its
+project's tests, 87, green).
