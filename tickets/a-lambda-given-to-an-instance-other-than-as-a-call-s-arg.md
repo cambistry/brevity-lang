@@ -17,3 +17,10 @@ or in a List arg on erlang). Not yet:
   the wrong actor, or none. Js (the binding) and erlang (the spawn context) hold the holder itself.
 
 Each with a test on every target, and its notes' open line answered.
+
+## Blocked (2026-12-09)
+
+Waits on `a-function-value-passed-to-a-class-s-function-errors` (in Review): this ticket extends its
+translation (`#_down`, `bv_fn_down_`, `bv_fn_down`) and its up-calls, which aren't on `main` yet.
+Nothing done. Next, once it lands: branch from `main`, then the three cases above, each with a test
+on every target.
