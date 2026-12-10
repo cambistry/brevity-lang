@@ -188,3 +188,17 @@ Before readying again:
   `an-instance-s-function-relays-a-callback-s-reply`).
 - (The nit) A several-values read wanted refused names its error by form: a named field "and this
   takes one value", an untyped bind "'v' needs a type".
+
+## Blocked (2026-12-10): set aside for `a-one-slot-tuple-is-its-value-inside-each-runtime`
+
+The user asked for that ticket first, ASAP. Not a question: resume when it's done.
+
+Done for the send-back, on the branch (`WIP:` commit): every `re`/`ty` in wire form (86 collapsed;
+the 10 bracketed are several values or names only), `onWire` gone, `wanted` holds the wire value in
+the named field; the decisions above applied (40 reads, 17 programs, 96 unharvested); the compile
+matrix green on js, erlang, rust and browser (3260). Js report: 2686 of 3122.
+
+Next: the four-target report run (`--against` the last run, saved in the scratchpad as
+`all2.json`/`all2.out`; rerun if lost): expect no row worse, only the moved rows gone; rewrite the
+Baseline with its counts; `review.mjs` with the test-only command in Done. Note: that ticket
+changes the runtimes' one-slot handling, so rerun the report after it lands.
