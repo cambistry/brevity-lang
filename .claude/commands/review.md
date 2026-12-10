@@ -44,8 +44,16 @@ lambda; bare, named and as a function's whole value; a typed name and an untyped
 - **Compile first** (cheap, no lock): each shape on js, erlang and rust, and the same on
   `origin/main`. What `main` compiles and the branch refuses is a regression; what both refuse is
   a gap left.
-- **Run only what compiling can't settle,** js and erlang by default: one test process at a time,
-  through the machine-wide lock (memory/testing.md). Say in one line that a run is starting.
+- **Run only what compiling can't settle,** js and erlang by default, rust where its codegen
+  changed. Say in one line that a run is starting.
+- **A probe is built and sent messages, not run through jest** (2026-12-09): a node script
+  imports the worktree's `index.js` and the target's runner (`src/codegen/<target>/index.js`,
+  `runner.setup({ workerId: 'probe', baseDir, extract, compile })`, `createActor(ctx, source)`,
+  `sendAsync(msg)`, replies in `posts`), with a `.bv` file of the shapes and one op per shape.
+  No test file, no lock, no wait behind another session's suite; `workerId: 'probe'` keeps it out
+  of the test workers' `erlang/w{N}` and `rust/w{N}`. A rust build in a fresh worktree needs
+  `rust/src/main.rs` copied in (untracked; the parent manifest wants it). A shape that hangs
+  takes the rest of that run with it: rerun the rest without it.
 - A failure is checked before it's reported: a probe's own mistake (syntax, a writer with no `!`)
   is fixed and rerun, never reported as a finding.
 - Say what wasn't probed.
