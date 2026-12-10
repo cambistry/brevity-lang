@@ -26,12 +26,12 @@ describe('a block lambda ending in a call of its actor\'s function', () => {
 
   it('gives List.map, over and reduce its value', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [['p'], 'mapped'], ty: [['Text']], from: 'c' } },
-      { output: { id: '1', re: [['pa', 'pb']], ty: [['%t', 'List', ['Text']]], to: 'c' } },
-      { input: { id: '2', op: [['p'], 'overed'], ty: [['Text']], from: 'c' } },
-      { output: { id: '2', re: [['pa', 'pb']], ty: [['%t', 'List', ['Text']]], to: 'c' } },
+      { input: { id: '1', op: ['p', 'mapped'], ty: ['Text'], from: 'c' } },
+      { output: { id: '1', re: ['pa', 'pb'], ty: ['%t', 'List', ['Text']], to: 'c' } },
+      { input: { id: '2', op: ['p', 'overed'], ty: ['Text'], from: 'c' } },
+      { output: { id: '2', re: ['pa', 'pb'], ty: ['%t', 'List', ['Text']], to: 'c' } },
       { input: { id: '3', op: 'reduced', from: 'c' } },
-      { output: { id: '3', re: ['ab'], ty: ['Text'], to: 'c' } },
+      { output: { id: '3', re: 'ab', ty: 'Text', to: 'c' } },
     );
   });
 });

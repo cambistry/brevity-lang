@@ -134,10 +134,10 @@ describe('over — all forms', () => {
     );
   });
 
-  it('untyped fn body → ty emits component types', async () => {
+  it('untyped fn body → ty emits the List form', async () => {
     await expectBehavior(script,
       { input: { id: '3', op: 'untypedBody', from: 'c' } },
-      { output: expect.objectContaining({ 'ty': [{ result: ['Integer', 'Integer'] }], re: [{ result: [10, 20] }] }) },
+      { output: expect.objectContaining({ 'ty': [{ result: ['%t', 'List', ['Integer']] }], re: [{ result: [10, 20] }] }) },
     );
   });
 

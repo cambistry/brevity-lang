@@ -119,61 +119,61 @@ const script = `
 
 describe('repeat while — in an if block', () => {
   it('runs the loop when the condition holds', async () => {
-    await expectBehavior(script, { input: { id: '1', op: [[3], 'go'], ty: [['Integer']], from: 'c' } }, { output: expect.objectContaining({ id: '1', re: [{ r: 3 }], to: 'c' }) });
+    await expectBehavior(script, { input: { id: '1', op: [3, 'go'], ty: ['Integer'], from: 'c' } }, { output: expect.objectContaining({ id: '1', re: [{ r: 3 }], to: 'c' }) });
   });
 
   it('skips the loop when it does not', async () => {
-    await expectBehavior(script, { input: { id: '2', op: [[0], 'go'], ty: [['Integer']], from: 'c' } }, { output: expect.objectContaining({ id: '2', re: [{ r: 0 }], to: 'c' }) });
+    await expectBehavior(script, { input: { id: '2', op: [0, 'go'], ty: ['Integer'], from: 'c' } }, { output: expect.objectContaining({ id: '2', re: [{ r: 0 }], to: 'c' }) });
   });
 
   it('runs the then branch loop', async () => {
-    await expectBehavior(script, { input: { id: '3', op: [[8], 'either'], ty: [['Integer']], from: 'c' } }, { output: expect.objectContaining({ id: '3', re: [{ r: 5 }], to: 'c' }) });
+    await expectBehavior(script, { input: { id: '3', op: [8, 'either'], ty: ['Integer'], from: 'c' } }, { output: expect.objectContaining({ id: '3', re: [{ r: 5 }], to: 'c' }) });
   });
 
   it('runs the else branch loop', async () => {
-    await expectBehavior(script, { input: { id: '4', op: [[3], 'either'], ty: [['Integer']], from: 'c' } }, { output: expect.objectContaining({ id: '4', re: [{ r: 4 }], to: 'c' }) });
+    await expectBehavior(script, { input: { id: '4', op: [3, 'either'], ty: ['Integer'], from: 'c' } }, { output: expect.objectContaining({ id: '4', re: [{ r: 4 }], to: 'c' }) });
   });
 
   it('runs a loop in a nested if', async () => {
-    await expectBehavior(script, { input: { id: '5', op: [[4], 'nested'], ty: [['Integer']], from: 'c' } }, { output: expect.objectContaining({ id: '5', re: [{ r: 4 }], to: 'c' }) });
+    await expectBehavior(script, { input: { id: '5', op: [4, 'nested'], ty: ['Integer'], from: 'c' } }, { output: expect.objectContaining({ id: '5', re: [{ r: 4 }], to: 'c' }) });
   });
 
   it('gives the branch value after the loop', async () => {
-    await expectBehavior(script, { input: { id: '6', op: [[2], 'valued'], ty: [['Integer']], from: 'c' } }, { output: expect.objectContaining({ id: '6', re: [{ r: 20 }], to: 'c' }) });
+    await expectBehavior(script, { input: { id: '6', op: [2, 'valued'], ty: ['Integer'], from: 'c' } }, { output: expect.objectContaining({ id: '6', re: [{ r: 20 }], to: 'c' }) });
   });
 
   it('returns from inside the loop', async () => {
-    await expectBehavior(script, { input: { id: '7', op: [[10], 'firstOver'], ty: [['Integer']], from: 'c' } }, { output: expect.objectContaining({ id: '7', re: [{ r: 4 }], to: 'c' }) });
+    await expectBehavior(script, { input: { id: '7', op: [10, 'firstOver'], ty: ['Integer'], from: 'c' } }, { output: expect.objectContaining({ id: '7', re: [{ r: 4 }], to: 'c' }) });
   });
 
   it('drains a state ref', async () => {
-    await expectBehavior(script, { input: { id: '8', op: [[4], 'drain!'], ty: [['Integer']], from: 'c' } }, { output: expect.objectContaining({ id: '8', re: [{ x: 0 }], to: 'c' }) });
+    await expectBehavior(script, { input: { id: '8', op: [4, 'drain!'], ty: ['Integer'], from: 'c' } }, { output: expect.objectContaining({ id: '8', re: [{ x: 0 }], to: 'c' }) });
   });
 
   it('counts down a cell the block declares', async () => {
-    await expectBehavior(script, { input: { id: '9', op: [[3], 'counted'], ty: [['Integer']], from: 'c' } }, { output: expect.objectContaining({ id: '9', re: [{ r: 3 }], to: 'c' }) });
+    await expectBehavior(script, { input: { id: '9', op: [3, 'counted'], ty: ['Integer'], from: 'c' } }, { output: expect.objectContaining({ id: '9', re: [{ r: 3 }], to: 'c' }) });
   });
 
   it('takes a reply and a local apart', async () => {
-    await expectBehavior(script, { input: { id: '10', op: [[4], 'parts'], ty: [['Integer']], from: 'c' } }, { output: expect.objectContaining({ id: '10', re: [{ r: 24, v: 6 }], to: 'c' }) });
+    await expectBehavior(script, { input: { id: '10', op: [4, 'parts'], ty: ['Integer'], from: 'c' } }, { output: expect.objectContaining({ id: '10', re: [{ r: 24, v: 6 }], to: 'c' }) });
   });
 });
 
 describe("an 'if' block's statements", () => {
   it('takes a list apart', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[5], 'listed'], ty: [['Integer']], from: 'c' } },
+      { input: { id: '1', op: [5, 'listed'], ty: ['Integer'], from: 'c' } },
       { output: expect.objectContaining({ id: '1', re: [{ r: 7 }], to: 'c' }) },
-      { input: { id: '2', op: [[0], 'listed'], ty: [['Integer']], from: 'c' } },
+      { input: { id: '2', op: [0, 'listed'], ty: ['Integer'], from: 'c' } },
       { output: expect.objectContaining({ id: '2', re: [{ r: 0 }], to: 'c' }) },
     );
   });
 
   it('launches its own function', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[1], 'launch!'], ty: [['Integer']], from: 'c' } },
+      { input: { id: '1', op: [1, 'launch!'], ty: ['Integer'], from: 'c' } },
       { output: expect.objectContaining({ id: '1', to: 'c' }) },
-      { input: { id: '2', op: [[0], 'launch!'], ty: [['Integer']], from: 'c' } },
+      { input: { id: '2', op: [0, 'launch!'], ty: ['Integer'], from: 'c' } },
       { output: expect.objectContaining({ id: '2', to: 'c' }) },
       { input: { id: '3', op: 'ticked', from: 'c' } },
       { output: expect.objectContaining({ id: '3', re: [{ r: 1 }], to: 'c' }) },

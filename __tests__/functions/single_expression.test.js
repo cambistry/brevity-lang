@@ -91,14 +91,14 @@ describe('single-expression functions — runtime', () => {
   it('single-expression — public function forms — @op = () -> "Hello" as Text', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'greet4', from: 'c' } },
-      { output: { id: '1', 'ty': ['Text'], re: ['Hello from Brevity!'], to: 'c' } },
+      { output: { id: '1', 'ty': 'Text', re: 'Hello from Brevity!', to: 'c' } },
     );
   });
 
   it('single-expression — public function forms — @op = () -> 42 as Integer', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'answer4', from: 'c' } },
-      { output: { id: '1', 'ty': ['Integer'], re: [42], to: 'c' } },
+      { output: { id: '1', 'ty': 'Integer', re: 42, to: 'c' } },
     );
   });
 
@@ -112,7 +112,7 @@ describe('single-expression functions — runtime', () => {
   it('single-expression — public function forms — @op = () -> true as Boolean', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'alive', from: 'c' } },
-      { output: { id: '1', 'ty': ['Boolean'], re: [true], to: 'c' } },
+      { output: { id: '1', 'ty': 'Boolean', re: true, to: 'c' } },
     );
   });
 });

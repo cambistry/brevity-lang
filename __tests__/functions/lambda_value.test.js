@@ -22,35 +22,35 @@ describe('a lambda as a value', () => {
   it('a lambda in a *Function cell is its address, tagged Function', async () => {
     await expectBehavior(script,
       { input: { id: '1', test: { get: '~transform' }, from: 't' } },
-      { output: { id: '1', re: ['#<:@0>'], ty: ['Function'], to: 't' } },
+      { output: { id: '1', re: '#<:@0>', ty: 'Function', to: 't' } },
     );
   });
 
   it('a local lambda replied is its address, tagged with its signature', async () => {
     await expectBehavior(script,
       { input: { id: '2', op: 'lam', from: 't' } },
-      { output: { id: '2', re: ['#<:lam:g>'], ty: [['%f', { args: ['Integer'], re: ['Integer'], writes: false }]], to: 't' } },
+      { output: { id: '2', re: '#<:lam:g>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 't' } },
     );
   });
 
   it('a request to a lambda\'s address reaches it', async () => {
     await expectBehavior(script,
-      { input: { id: '5', op: [[4], 'g'], ty: [['Integer']], to: ':lam:g', from: 't' } },
-      { output: { id: '5', re: [5], ty: ['Integer'], to: 't', from: ':lam:g' } },
+      { input: { id: '5', op: [4, 'g'], ty: ['Integer'], to: ':lam:g', from: 't' } },
+      { output: { id: '5', re: 5, ty: 'Integer', to: 't', from: ':lam:g' } },
     );
   });
 
   it("a call through a cell's lambda reaches it", async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: [[2], 'apply'], ty: [['Integer']], from: 't' } },
-      { output: { id: '3', ty: ['Integer'], re: [6], to: 't' } },
+      { input: { id: '3', op: [2, 'apply'], ty: ['Integer'], from: 't' } },
+      { output: { id: '3', ty: 'Integer', re: 6, to: 't' } },
     );
   });
 
   it('a call through a local lambda reaches it', async () => {
     await expectBehavior(script,
-      { input: { id: '4', op: [[2], 'local'], ty: [['Integer']], from: 't' } },
-      { output: { id: '4', ty: ['Integer'], re: [3], to: 't' } },
+      { input: { id: '4', op: [2, 'local'], ty: ['Integer'], from: 't' } },
+      { output: { id: '4', ty: 'Integer', re: 3, to: 't' } },
     );
   });
 
@@ -61,18 +61,18 @@ describe('a lambda as a value', () => {
     it('is its address, tagged with its signature', async () => {
       await expectBehavior(script,
         { input: { id: '1', op: 'one', from: 't' } },
-        { output: { id: '1', re: ['#<:one:@0>'], ty: [['%f', { re: ['Integer'], writes: false }]], to: 't' } },
+        { output: { id: '1', re: '#<:one:@0>', ty: ['%f', { re: ['Integer'], writes: false }], to: 't' } },
         { input: { id: '2', op: 'noop', from: 't' } },
-        { output: { id: '2', re: ['#<:noop:@0>'], ty: [['%f', { re: [], writes: false }]], to: 't' } },
+        { output: { id: '2', re: '#<:noop:@0>', ty: ['%f', { re: [], writes: false }], to: 't' } },
       );
     });
 
     it('a request to its address reaches it', async () => {
       await expectBehavior(script,
         { input: { id: '3', op: 'one', from: 't' } },
-        { output: { id: '3', re: ['#<:one:@0>'], ty: [['%f', { re: ['Integer'], writes: false }]], to: 't' } },
+        { output: { id: '3', re: '#<:one:@0>', ty: ['%f', { re: ['Integer'], writes: false }], to: 't' } },
         { input: { id: '4', op: '@0', to: ':one:@0', from: 't' } },
-        { output: { id: '4', re: [1], ty: ['Integer'], to: 't', from: ':one:@0' } },
+        { output: { id: '4', re: 1, ty: 'Integer', to: 't', from: ':one:@0' } },
       );
     });
   });
@@ -96,9 +96,9 @@ describe('a lambda calling an imported function', () => {
       compileOptions: { remotes },
       expects: [
         { input: { id: 'a', op: 'g', from: 'c' } },
-        { output: { id: '1', op: [[1], 'ping'], ty: [['Integer']], to: 'S', from: ':g:f' } },
-        { input: { id: '1', re: [5], ty: ['Integer'], to: ':g:f', from: 'S' } },
-        { output: { id: 'a', re: [5], ty: ['Integer'], to: 'c' } },
+        { output: { id: '1', op: [1, 'ping'], ty: ['Integer'], to: 'S', from: ':g:f' } },
+        { input: { id: '1', re: 5, ty: 'Integer', to: ':g:f', from: 'S' } },
+        { output: { id: 'a', re: 5, ty: 'Integer', to: 'c' } },
       ],
     });
   });

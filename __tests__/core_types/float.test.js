@@ -482,35 +482,35 @@ describe('Float IEEE-754 behavior', () => {
 
 describe('Float type conversions', () => {
   it('to_integer(3.7) = 3 (truncates toward zero)', async () => {
-    await expectBehavior(script, { input: { id: '1', op: [[3.7e0], 'toInteger'], 'ty': [['Float']], from: 'c' } }, { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 3 }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: [3.7e0, 'toInteger'], 'ty': ['Float'], from: 'c' } }, { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 3 }], to: 'c' } });
   });
 
   it('to_integer(-3.7) = -3 (truncates toward zero)', async () => {
-    await expectBehavior(script, { input: { id: '1', op: [[-3.7e0], 'toInteger'], 'ty': [['Float']], from: 'c' } }, { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: -3 }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: [-3.7e0, 'toInteger'], 'ty': ['Float'], from: 'c' } }, { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: -3 }], to: 'c' } });
   });
 
   it('to_integer(0.0) = 0', async () => {
-    await expectBehavior(script, { input: { id: '1', op: [[0.0e0], 'toInteger'], 'ty': [['Float']], from: 'c' } }, { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 0 }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: [0.0e0, 'toInteger'], 'ty': ['Float'], from: 'c' } }, { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 0 }], to: 'c' } });
   });
 
   it('to_integer(5.0) = 5', async () => {
-    await expectBehavior(script, { input: { id: '1', op: [[5.0e0], 'toInteger'], 'ty': [['Float']], from: 'c' } }, { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 5 }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: [5.0e0, 'toInteger'], 'ty': ['Float'], from: 'c' } }, { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 5 }], to: 'c' } });
   });
 
   it('to_decimal(3.14) = 3.14', async () => {
-    await expectBehavior(script, { input: { id: '1', op: [[3.14e0], 'toDecimal'], 'ty': [['Float']], from: 'c' } }, { output: { id: '1', 'ty': [{ result: 'Decimal' }], re: [{ result: 3.14 }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: [3.14e0, 'toDecimal'], 'ty': ['Float'], from: 'c' } }, { output: { id: '1', 'ty': [{ result: 'Decimal' }], re: [{ result: 3.14 }], to: 'c' } });
   });
 
   it('to_decimal(0.0) = 0.0', async () => {
-    await expectBehavior(script, { input: { id: '1', op: [[0.0e0], 'toDecimal'], 'ty': [['Float']], from: 'c' } }, { output: { id: '1', 'ty': [{ result: 'Decimal' }], re: [{ result: 0 }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: [0.0e0, 'toDecimal'], 'ty': ['Float'], from: 'c' } }, { output: { id: '1', 'ty': [{ result: 'Decimal' }], re: [{ result: 0 }], to: 'c' } });
   });
 
   it('to_decimal(-2.5) = -2.5', async () => {
-    await expectBehavior(script, { input: { id: '1', op: [[-2.5e0], 'toDecimal'], 'ty': [['Float']], from: 'c' } }, { output: { id: '1', 'ty': [{ result: 'Decimal' }], re: [{ result: -2.5 }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: [-2.5e0, 'toDecimal'], 'ty': ['Float'], from: 'c' } }, { output: { id: '1', 'ty': [{ result: 'Decimal' }], re: [{ result: -2.5 }], to: 'c' } });
   });
 
   it('to_float(1.5) = 1.5 (identity)', async () => {
-    await expectBehavior(script, { input: { id: '1', op: [[1.5e0], 'toSelf'], 'ty': [['Float']], from: 'c' } }, { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: 1.5 }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: [1.5e0, 'toSelf'], 'ty': ['Float'], from: 'c' } }, { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: 1.5 }], to: 'c' } });
   });
 });
 

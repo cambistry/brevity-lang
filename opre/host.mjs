@@ -19,6 +19,7 @@ import { fileURLToPath, pathToFileURL } from 'url';
 import { spawnSync } from 'child_process';
 import { createHash } from 'crypto';
 import { _opre_split as split, _opre_join as join_ } from '../src/codegen/opre_tokens.js';
+import { _bv_wire_in, _bv_wire_out, _bv_wire_create } from '../src/codegen/javascript/runtime/wire.js';
 import { document as FILE_DOCUMENT, createFiles } from './file.mjs';
 import { document as DIR_DOCUMENT, createDirs } from './dir.mjs';
 
@@ -268,14 +269,16 @@ export async function start(apps, { process: proc = globalThis.process, timers =
     external(msg);
   };
   // The host's File: replies and pushes go to the actors that asked, by their file.
+  // File and Dir hold their tuples as lists, as a program does: what they post is collapsed as it
+  // leaves (notes/opre-one-slot-tuple-2026-12-09.md), and what they're sent bracketed as it arrives.
   const files = createFiles({
-    post: (msg) => route('File', msg),
+    post: (msg) => route('File', _bv_wire_out(msg)),
     appRootOf: (file) => actors.get(file)?.app.dir,
     onRead: trace?.read,
   });
   // Its Dir, whose entries are File's representatives.
   const dirs = createDirs({
-    post: (msg) => route('Dir', msg),
+    post: (msg) => route('Dir', _bv_wire_out(msg)),
     appRootOf: (file) => actors.get(file)?.app.dir,
     files,
   });
@@ -301,8 +304,14 @@ export async function start(apps, { process: proc = globalThis.process, timers =
     if ((head === 'File' || head === 'Dir') && actors.has(fromFile)) {
       // A host service always exists: \`use!\` of one does nothing.
       if (msg.op === '$use') return;
-      const next = { ...msg, from: fromOf(fromFile, msg) };
+      const next = _bv_wire_in({ ...msg, from: fromOf(fromFile, msg) });
       const service = head === 'File' ? files : dirs;
+      // A bracketed one-slot tuple is refused, as a program refuses it.
+      if (next === null) {
+        const op = Array.isArray(msg.op) ? msg.op[msg.op.length - 1] : msg.op;
+        if (msg.id !== undefined && typeof op === 'string') route(head, _bv_wire_out({ id: msg.id, ex: { [op]: 'bad_op' }, to: fromOf(fromFile, msg), from: msg.to }));
+        return undefined;
+      }
       return queueMicrotask(() => service.receive(next, fromFile, rest));
     }
     // A reply to a scope of an actor here (\`<file>:waiting\`): that actor, the rest under it.
@@ -352,7 +361,9 @@ export async function start(apps, { process: proc = globalThis.process, timers =
   // asks while it's built (a File it makes at file level) reaches it.
   const bindingOf = (file) => ({ post: (msg) => route(file, msg), fault: (f) => fault(file, f), process: proc, timers, spawn, args, created: (actor) => { actors.get(file).actor = actor; } });
   // A `.bv` actor runs its build (a fresh import, one per host); an `.mjs` one is an opre actor itself.
-  const loader = (file, out) => (out ? async () => (await import(`${pathToFileURL(out).href}?v=${Date.now()}${Math.random()}`)).default : () => loadModule(file));
+  // An \`.mjs\` actor holds its tuples as lists, as a program does: the wire is at its edges.
+  const loader = (file, out) => (out ? async () => (await import(`${pathToFileURL(out).href}?v=${Date.now()}${Math.random()}`)).default
+    : async () => { const A = await loadModule(file); return { create: (binding) => _bv_wire_create((b) => A.create(b), binding) }; });
 
   const roots = [];
   for (const app of apps) {

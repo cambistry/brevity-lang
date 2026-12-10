@@ -38,7 +38,9 @@ export function _bv_to_wire(v, _bv_types) {
   const out = [];
   for (let i = 0; i < n; i++) out.push(field(v[decl.fields[i]] ?? null, i));
   if (Object.keys(named).length > 0) out.push(named);
-  return out;
+  // A type of one positional field, with no named value, travels as that field's value: an empty
+  // List excepted, as \`[]\` is the tuple of nothing.
+  return decl.pos === 1 && out.length === 1 && !(Array.isArray(out[0]) && out[0].length === 0) ? out[0] : out;
 }
 
 // A type's tag is its address: its authority, the classes that own it, and its
@@ -94,6 +96,15 @@ export function _bv_is_list_tag(tag) { return Array.isArray(tag) && tag[0] === '
 // A List's cell: its first value and the rest.
 export function _bv_is_cell(v) { return v !== null && typeof v === 'object' && !Array.isArray(v) && 'head' in v && 'tail' in v; }
 
+// A typed value of a type of one positional field in its bracketed form: nothing, an empty List,
+// or with its named part.
+export function _bv_type_tuple(p, nFields) {
+  if (!Array.isArray(p)) return false;
+  if (p.length === 0 || (p.length === 1 && Array.isArray(p[0]) && p[0].length === 0)) return true;
+  const last = p[p.length - 1];
+  return nFields > 1 && p.length <= 2 && last != null && typeof last === 'object' && !Array.isArray(last);
+}
+
 export function _bv_from_wire(tag, payload, _bv_types) {
   if (tag === 'Text') return _bv_text_map(payload, tag, _bv_text_unesc);
   // A List's elements each come in as their own type: a typed value's Text fields plain too.
@@ -105,8 +116,14 @@ export function _bv_from_wire(tag, payload, _bv_types) {
     return Array.isArray(payload) ? payload.map((x, i) => _bv_from_wire(tag[i], x, _bv_types)) : payload;
   }
   const key = _bv_type_name(tag, _bv_types);
-  if (!key || !Array.isArray(payload)) return payload;
+  if (!key) return payload;
   const decl = _bv_types[key];
+  // A typed value handed on in this process is one already.
+  if (payload !== null && typeof payload === 'object' && typeof payload.__type === 'string') return payload;
+  // A type of one positional field comes as that field's value, unless it is a tuple: \`[]\`,
+  // \`[[]]\` (an empty List), \`[v, { k }]\`, or \`[{ k }]\` with the positional absent.
+  if (decl.pos === 1 && !_bv_type_tuple(payload, decl.fields.length)) payload = [payload];
+  if (!Array.isArray(payload)) return payload;
   const out = { __type: key };
   const last = payload[payload.length - 1];
   // A trailing plain object holds the named values of a type that has them.
@@ -192,9 +209,107 @@ export function _bv_unwire_packed(s, types, _bv_types) {
   return out;
 }
 
-// The address a reply names, unbracketed: its one value, `re: ['#<…>']`. A
-// reply with no address in it names the sender (`from`). A `re` that isn't a
-// list isn't a reply (undefined: malformed).
+// A tuple of one positional value and no named part is that value on the wire
+// (notes/opre-one-slot-tuple-2026-12-09.md): an op's lone arg, a reply's one value, each with its
+// tag alone in `ty`. Inside, a program keeps its tuples as lists: a message is collapsed as it
+// leaves (`_bv_wire_out`) and bracketed again as it arrives (`_bv_wire_in`).
+//
+// A named part: a plain object, never a value's wire form (a typed value is a list, a Decimal an
+// instance).
+export function _bv_plain(v) {
+  return v !== null && typeof v === 'object' && !Array.isArray(v) && (Object.getPrototypeOf(v) === Object.prototype || Object.getPrototypeOf(v) === null);
+}
+// A value's own tag, never a tuple's: a type (a string), or a `%` form (a List's, a union, …). A
+// plain list of tags is a tuple's.
+export function _bv_lone_tag(t) {
+  return typeof t === 'string' || t === null || (Array.isArray(t) && typeof t[0] === 'string' && t[0].startsWith('%'));
+}
+// A one-slot tuple: one positional value and no named part. One empty List stays bracketed, as `[]`
+// is the tuple of nothing.
+export function _bv_one_slot(a) { return Array.isArray(a) && a.length === 1 && !_bv_plain(a[0]) && !(Array.isArray(a[0]) && a[0].length === 0); }
+
+export function _bv_wire_out(m) {
+  if (m === null || typeof m !== 'object') return m;
+  let out = m;
+  // Each arg tuple before its op's name; `ty` holds one entry per arg tuple.
+  if (Array.isArray(m.op) && m.op.length > 1 && m.op.slice(0, -1).some(_bv_one_slot)) {
+    const op = m.op.slice();
+    const ty = Array.isArray(m.ty) ? m.ty.slice() : m.ty;
+    for (let i = 0, j = 0; i < op.length - 1; i++) {
+      if (!Array.isArray(op[i])) continue;
+      if (_bv_one_slot(op[i])) {
+        op[i] = op[i][0];
+        if (Array.isArray(ty) && Array.isArray(ty[j]) && ty[j].length === 1) ty[j] = ty[j][0];
+      }
+      j++;
+    }
+    out = { ...out, op, ...(ty !== undefined && { ty }) };
+  }
+  if (_bv_one_slot(m.re)) {
+    out = { ...out, re: m.re[0] };
+    if (Array.isArray(m.ty) && m.ty.length === 1) out.ty = m.ty[0];
+  }
+  // A test's message is one too.
+  if (m.test !== null && typeof m.test === 'object') out = { ...out, test: _bv_wire_out(m.test) };
+  return out;
+}
+
+// The message bracketed as a program holds it, or null when it is malformed: a bracketed one-slot
+// tuple, which is invalid Opre. An arg with no tag is bracketed by its value alone, a list taken
+// for a tuple (and an untagged arg is the actor's to refuse); \`$as\`'s type travels bare.
+export function _bv_wire_in(m) {
+  if (m === null || typeof m !== 'object') return m;
+  let out = m;
+  if (Array.isArray(m.op) && m.op.length > 1 && m.op[m.op.length - 1] !== '$as') {
+    const op = m.op.slice();
+    const ty = Array.isArray(m.ty) ? m.ty.slice() : m.ty;
+    for (let i = 0, j = 0; i < op.length - 1; i++, j++) {
+      const e = op[i];
+      const t = Array.isArray(ty) ? ty[j] : undefined;
+      if (t !== undefined && _bv_lone_tag(t)) { op[i] = [e]; ty[j] = [t]; continue; }
+      if (_bv_one_slot(e)) return null;
+      if (t === undefined && !Array.isArray(e) && !_bv_plain(e)) op[i] = [e];
+    }
+    out = { ...out, op, ...(ty !== undefined && { ty }) };
+  }
+  if ('re' in m) {
+    const re = m.re;
+    if (!Array.isArray(re) || (m.ty !== undefined && _bv_lone_tag(m.ty))) {
+      out = { ...out, re: [re], ...(m.ty !== undefined && { ty: [m.ty] }) };
+    } else if (_bv_one_slot(re)) return null;
+  }
+  if (m.test !== null && typeof m.test === 'object') {
+    const test = _bv_wire_in(m.test);
+    if (test === null) return null;
+    out = { ...out, test };
+  }
+  return out;
+}
+
+// An actor made with the wire at its edges: what it posts is collapsed as it leaves, and what its
+// host gives it is bracketed as it arrives, a bracketed one-slot tuple refused (an op's, with
+// \`bad_op\`; a reply's, as no list). \`make(binding)\` makes it; \`created\` and the result hand the
+// host the same face.
+export async function _bv_wire_create(make, binding) {
+  let face = null;
+  const faceOf = (inst) => face ??= { receive: (m) => {
+    const w = _bv_wire_in(m);
+    if (w !== null) return inst.receive(w);
+    if (!('op' in m)) return inst.receive({ ...m, re: null });
+    const name = Array.isArray(m.op) ? m.op[m.op.length - 1] : m.op;
+    if (m.id !== undefined && typeof name === 'string') binding.post({ id: m.id, ex: { [name]: 'bad_op' }, to: m.from });
+    return undefined;
+  } };
+  // A fault names the message that raised it, as it came.
+  const wired = { ...binding, post: (m) => binding.post(_bv_wire_out(m)),
+    ...(binding.fault && { fault: (f) => binding.fault(f?.message ? { ...f, message: _bv_wire_out(f.message) } : f) }),
+    ...(binding.created && { created: (inst) => binding.created(faceOf(inst)) }) };
+  return faceOf(await make(wired));
+}
+
+// The address a reply names, unbracketed: its one value, `re: ['#<…>']`, as the program holds
+// it (_bv_wire_in brackets it as it arrives). A reply with no address in it names the sender
+// (`from`). A `re` that isn't a list isn't a reply (undefined: malformed).
 export function _bv_new_reply_addr(message) {
   const re = message.re;
   if (!Array.isArray(re)) return undefined;

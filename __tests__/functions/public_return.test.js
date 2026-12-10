@@ -59,7 +59,7 @@ describe('public function return — same-line + delimited', () => {
   it('-> n : Integer — typed positional', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: [[{ n: 7 }], 'typedPos'], 'ty': [[{ n: 'Integer' }]], from: 'c' } },
-      { output: { id: '1', 'ty': ['Integer'], re: [7], to: 'c' } },
+      { output: { id: '1', 'ty': 'Integer', re: 7, to: 'c' } },
     );
   });
 
@@ -108,21 +108,21 @@ describe('public function return — same-line + delimited', () => {
   it('-> "Hello from Brevity!" as Text — string literal', async () => {
     await expectBehavior(script,
       { input: { id: '8', op: 'stringLiteral', from: 'c' } },
-      { output: { id: '8', 'ty': ['Text'], re: ['Hello from Brevity!'], to: 'c' } },
+      { output: { id: '8', 'ty': 'Text', re: 'Hello from Brevity!', to: 'c' } },
     );
   });
 
   it('-> 42 as Integer — number literal', async () => {
     await expectBehavior(script,
       { input: { id: '9', op: 'numLiteral', from: 'c' } },
-      { output: { id: '9', 'ty': ['Integer'], re: [42], to: 'c' } },
+      { output: { id: '9', 'ty': 'Integer', re: 42, to: 'c' } },
     );
   });
 
   it('-> true as Boolean — boolean literal', async () => {
     await expectBehavior(script,
       { input: { id: '10', op: 'boolLiteral', from: 'c' } },
-      { output: { id: '10', 'ty': ['Boolean'], re: [true], to: 'c' } },
+      { output: { id: '10', 'ty': 'Boolean', re: true, to: 'c' } },
     );
   });
 

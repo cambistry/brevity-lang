@@ -24,21 +24,21 @@ describe('the empty List and null', () => {
   it('the empty List is not null', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'empty_is_null', from: 'c' } },
-      { output: { id: '1', re: [false], ty: ['Boolean'], to: 'c' } },
+      { output: { id: '1', re: false, ty: 'Boolean', to: 'c' } },
     );
   });
 
   it('it equals the empty List', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'empty_is_empty', from: 'c' } },
-      { output: { id: '1', re: [true], ty: ['Boolean'], to: 'c' } },
+      { output: { id: '1', re: true, ty: 'Boolean', to: 'c' } },
     );
   });
 
   it('null is null', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'null_is_null', from: 'c' } },
-      { output: { id: '1', re: [true], ty: ['Boolean'], to: 'c' } },
+      { output: { id: '1', re: true, ty: 'Boolean', to: 'c' } },
     );
   });
 });
@@ -58,7 +58,7 @@ describe('a List | null from another actor', () => {
         { input: { id: 'a', op: 'g', from: 'c' } },
         { output: expect.objectContaining({ id: '1', op: 'maybe' }) },
         { input: { id: '1', re: [[]], ty: [['%t', 'List', ['Integer']]] } },
-        { output: { id: 'a', re: [false], ty: ['Boolean'], to: 'c' } },
+        { output: { id: 'a', re: false, ty: 'Boolean', to: 'c' } },
       ],
     });
   });
@@ -68,8 +68,8 @@ describe('a List | null from another actor', () => {
       expects: [
         { input: { id: 'a', op: 'g', from: 'c' } },
         { output: expect.objectContaining({ id: '1', op: 'maybe' }) },
-        { input: { id: '1', re: [null], ty: ['null'] } },
-        { output: { id: 'a', re: [true], ty: ['Boolean'], to: 'c' } },
+        { input: { id: '1', re: null, ty: 'null' } },
+        { output: { id: 'a', re: true, ty: 'Boolean', to: 'c' } },
       ],
     });
   });

@@ -42,8 +42,8 @@ describe('use("…") — calls reach the dependency', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'viaDestructure', from: 'c' } },
       { output: { id: '1', op: 'n', to: './svc', from: ':viaDestructure' } },
-      { input: { id: '1', re: [7], ty: ['Integer'], from: './svc' } },
-      { output: { id: '1', re: [7], ty: ['Integer'], to: 'c' } },
+      { input: { id: '1', re: 7, ty: 'Integer', from: './svc' } },
+      { output: { id: '1', re: 7, ty: 'Integer', to: 'c' } },
     );
   });
 
@@ -51,8 +51,8 @@ describe('use("…") — calls reach the dependency', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'viaAlias', from: 'c' } },
       { output: { id: '1', op: 'n', to: './svc', from: ':viaAlias' } },
-      { input: { id: '1', re: [8], ty: ['Integer'], from: './svc' } },
-      { output: { id: '1', re: [8], ty: ['Integer'], to: 'c' } },
+      { input: { id: '1', re: 8, ty: 'Integer', from: './svc' } },
+      { output: { id: '1', re: 8, ty: 'Integer', to: 'c' } },
     );
   });
 
@@ -60,8 +60,8 @@ describe('use("…") — calls reach the dependency', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'direct', from: 'c' } },
       { output: { id: '1', op: 'n', to: './svc', from: ':direct' } },
-      { input: { id: '1', re: [9], ty: ['Integer'], from: './svc' } },
-      { output: { id: '1', re: [9], ty: ['Integer'], to: 'c' } },
+      { input: { id: '1', re: 9, ty: 'Integer', from: './svc' } },
+      { output: { id: '1', re: 9, ty: 'Integer', to: 'c' } },
     );
   });
 });
@@ -78,7 +78,7 @@ describe('use("…") — in a constructor block', () => {
       ],
     });
     await expectActorBehavior(actor,
-      { input: { id: '1', re: ['#<Thing/1>'], ty: ['./thing'], from: './thing' } },
+      { input: { id: '1', re: '#<Thing/1>', ty: './thing', from: './thing' } },
       { input: { id: '99', op: 'go', from: 'caller' } },
       { output: expect.objectContaining({ op: 'get', to: 'Thing/1' }) },
       { input: { id: '2', re: [{ value: 42 }], ty: [{ value: 'Integer' }] } },

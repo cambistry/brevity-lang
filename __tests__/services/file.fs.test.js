@@ -45,12 +45,12 @@ describe('a File, through the host', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { output: { id: '1', op: [['./config.json'], '$new'], ty: [['Text']], to: 'File' } },
-        { input: { id: '1', re: ['#<File:1>'], ty: ['File'], from: 'File' } },
+        { output: { id: '1', op: ['./config.json', '$new'], ty: ['Text'], to: 'File' } },
+        { input: { id: '1', re: '#<File:1>', ty: 'File', from: 'File' } },
         { input: { id: 'a', op: 'text', from: 'c' } },
         { output: { id: '2', op: ['Text', '$as'], to: 'File:1', from: ':text' } },
-        { input: { id: '2', re: ['{"a":1}'], ty: ['Text'] } },
-        { output: { id: 'a', re: ['{"a":1}'], ty: ['Text'], to: 'c' } },
+        { input: { id: '2', re: '{"a":1}', ty: 'Text' } },
+        { output: { id: 'a', re: '{"a":1}', ty: 'Text', to: 'c' } },
       ],
     });
   });
@@ -60,12 +60,12 @@ describe('a File, through the host', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { output: { id: '1', op: [['./config.json'], '$new'], ty: [['Text']], to: 'File' } },
-        { input: { id: '1', re: ['#<File:1>'], ty: ['File'], from: 'File' } },
+        { output: { id: '1', op: ['./config.json', '$new'], ty: ['Text'], to: 'File' } },
+        { input: { id: '1', re: '#<File:1>', ty: 'File', from: 'File' } },
         { input: { id: 'a', op: 'text', from: 'c' } },
         { output: { id: '2', op: ['Text', '$as'], to: 'File:1', from: ':text' } },
-        { input: { id: '2', re: ['cafe\u0301'], ty: ['Text'] } },
-        { output: { id: 'a', re: ['caf\u00e9'], ty: ['Text'], to: 'c' } },
+        { input: { id: '2', re: 'cafe\u0301', ty: 'Text' } },
+        { output: { id: 'a', re: 'caf\u00e9', ty: 'Text', to: 'c' } },
       ],
     });
   });
@@ -74,8 +74,8 @@ describe('a File, through the host', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { output: { id: '1', op: [['./config.json'], '$new'], ty: [['Text']], to: 'File' } },
-        { input: { id: '1', re: ['#<File:1>'], ty: ['File'], from: 'File' } },
+        { output: { id: '1', op: ['./config.json', '$new'], ty: ['Text'], to: 'File' } },
+        { input: { id: '1', re: '#<File:1>', ty: 'File', from: 'File' } },
         { input: { id: 'a', op: 'read_bare', from: 'c' } },
         { output: { id: '2', op: 'read', to: 'File:1', from: ':read_bare' } },
         { input: { id: '2', re: ['{}', 'v1'], ty: ['Text', 'Text'] } },
@@ -88,8 +88,8 @@ describe('a File, through the host', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { output: { id: '1', op: [['./config.json'], '$new'], ty: [['Text']], to: 'File' } },
-        { input: { id: '1', re: ['#<File:1>'], ty: ['File'], from: 'File' } },
+        { output: { id: '1', op: ['./config.json', '$new'], ty: ['Text'], to: 'File' } },
+        { input: { id: '1', re: '#<File:1>', ty: 'File', from: 'File' } },
         { input: { id: 'a', op: 'read', from: 'c' } },
         { output: { id: '2', op: 'read', to: 'File:1', from: ':read' } },
         { input: { id: '2', re: [null, null], ty: ['null', 'null'] } },
@@ -102,13 +102,13 @@ describe('a File, through the host', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { output: { id: '1', op: [['./config.json'], '$new'], ty: [['Text']], to: 'File' } },
-        { input: { id: '1', re: ['#<File:1>'], ty: ['File'], from: 'File' } },
+        { output: { id: '1', op: ['./config.json', '$new'], ty: ['Text'], to: 'File' } },
+        { input: { id: '1', re: '#<File:1>', ty: 'File', from: 'File' } },
         { input: { id: 'a', op: 'meta', from: 'c' } },
         { output: { id: '2', op: 'modified', to: 'File:1', from: ':meta' } },
-        { input: { id: '2', re: ['2026-11-29T10:00:00.000Z'], ty: ['Text'] } },
+        { input: { id: '2', re: '2026-11-29T10:00:00.000Z', ty: 'Text' } },
         { output: { id: '3', op: 'path', to: 'File:1', from: ':meta' } },
-        { input: { id: '3', re: ['/config.json'], ty: ['Text'] } },
+        { input: { id: '3', re: '/config.json', ty: 'Text' } },
         { output: { id: 'a', re: ['2026-11-29T10:00:00.000Z', '/config.json'], ty: ['Text', 'Text'], to: 'c' } },
       ],
     });
@@ -118,11 +118,11 @@ describe('a File, through the host', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { output: { id: '1', op: [['./config.json'], '$new'], ty: [['Text']], to: 'File' } },
-        { input: { id: '1', re: ['#<File:1>'], ty: ['File'], from: 'File' } },
+        { output: { id: '1', op: ['./config.json', '$new'], ty: ['Text'], to: 'File' } },
+        { input: { id: '1', re: '#<File:1>', ty: 'File', from: 'File' } },
         { input: { id: 'a', op: 'put!', from: 'c' } },
-        { output: { id: '2', op: [['{}'], '$set.'], ty: [['Text']], to: 'File:1', from: ':put!' } },
-        { output: { id: 'a', re: ['#<:>'], ty: ['*'], to: 'c' } },
+        { output: { id: '2', op: ['{}', '$set.'], ty: ['Text'], to: 'File:1', from: ':put!' } },
+        { output: { id: 'a', re: '#<:>', ty: '*', to: 'c' } },
       ],
     });
   });
@@ -131,12 +131,12 @@ describe('a File, through the host', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { output: { id: '1', op: [['./config.json'], '$new'], ty: [['Text']], to: 'File' } },
-        { input: { id: '1', re: ['#<File:1>'], ty: ['File'], from: 'File' } },
-        { input: { id: 'a', op: [['v1'], 'put_if!'], ty: [['Text']], from: 'c' } },
+        { output: { id: '1', op: ['./config.json', '$new'], ty: ['Text'], to: 'File' } },
+        { input: { id: '1', re: '#<File:1>', ty: 'File', from: 'File' } },
+        { input: { id: 'a', op: ['v1', 'put_if!'], ty: ['Text'], from: 'c' } },
         { output: { id: '2', op: [['{}', { if: 'v1' }], 'write!'], ty: [['Text', { if: 'Text' }]], to: 'File:1', from: ':put_if!' } },
-        { input: { id: '2', re: ['conflict'], ty: ['Text'] } },
-        { output: { id: 'a', re: ['conflict'], ty: ['Text'], to: 'c' } },
+        { input: { id: '2', re: 'conflict', ty: 'Text' } },
+        { output: { id: 'a', re: 'conflict', ty: 'Text', to: 'c' } },
       ],
     });
   });
@@ -145,14 +145,14 @@ describe('a File, through the host', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { output: { id: '1', op: [['./config.json'], '$new'], ty: [['Text']], to: 'File' } },
-        { input: { id: '1', re: ['#<File:1>'], ty: ['File'], from: 'File' } },
+        { output: { id: '1', op: ['./config.json', '$new'], ty: ['Text'], to: 'File' } },
+        { input: { id: '1', re: '#<File:1>', ty: 'File', from: 'File' } },
         { input: { id: 'a', op: 'watch.', from: 'c' } },
         { output: { id: '2', op: '$sub', to: 'File:1:read', from: ':watch.' } },
         { input: { id: '2', re: ['one', 'v1'], ty: ['Text', 'Text'] } },
         { input: { id: '2', re: ['two', 'v2'], ty: ['Text', 'Text'] } },
         { input: { id: 'b', test: { get: '~last' }, from: 't' } },
-        { output: { id: 'b', re: ['two'], ty: ['Text'], to: 't' } },
+        { output: { id: 'b', re: 'two', ty: 'Text', to: 't' } },
       ],
     });
   });
@@ -174,12 +174,12 @@ describe('a File bound in a function', () => {
       compileOptions: { remotes },
       expects: [
         { input: { id: 'a', op: 'go!', from: 'c' } },
-        { output: { id: '1', op: [['../notes.txt'], '$new'], ty: [['Text']], to: 'File', from: ':go!' } },
-        { input: { id: '1', re: ['#<File:2>'], ty: ['File'], from: 'File' } },
-        { output: { id: '2', op: [['a'], '$set.'], ty: [['Text']], to: 'File:2', from: ':go!' } },
+        { output: { id: '1', op: ['../notes.txt', '$new'], ty: ['Text'], to: 'File', from: ':go!' } },
+        { input: { id: '1', re: '#<File:2>', ty: 'File', from: 'File' } },
+        { output: { id: '2', op: ['a', '$set.'], ty: ['Text'], to: 'File:2', from: ':go!' } },
         { output: { id: '3', op: 'path', to: 'File:2', from: ':go!' } },
-        { input: { id: '3', re: ['/notes.txt'], ty: ['Text'] } },
-        { output: { id: 'a', re: ['/notes.txt'], ty: ['Text'], to: 'c' } },
+        { input: { id: '3', re: '/notes.txt', ty: 'Text' } },
+        { output: { id: 'a', re: '/notes.txt', ty: 'Text', to: 'c' } },
       ],
     });
   });
@@ -203,10 +203,10 @@ describe('a File replied', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { output: { id: '1', op: [['./config.json'], '$new'], ty: [['Text']], to: 'File' } },
-        { input: { id: '1', re: ['#<File:1>'], ty: ['File'], from: 'File' } },
+        { output: { id: '1', op: ['./config.json', '$new'], ty: ['Text'], to: 'File' } },
+        { input: { id: '1', re: '#<File:1>', ty: 'File', from: 'File' } },
         { input: { id: 'a', op: 'where', from: 'c' } },
-        { output: { id: 'a', re: ['#<File:1>'], ty: ['File'], to: 'c' } },
+        { output: { id: 'a', re: '#<File:1>', ty: 'File', to: 'c' } },
       ],
     });
   });
@@ -215,12 +215,12 @@ describe('a File replied', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { output: { id: '1', op: [['./config.json'], '$new'], ty: [['Text']], to: 'File' } },
-        { input: { id: '1', re: ['#<File:1>'], ty: ['File'], from: 'File' } },
+        { output: { id: '1', op: ['./config.json', '$new'], ty: ['Text'], to: 'File' } },
+        { input: { id: '1', re: '#<File:1>', ty: 'File', from: 'File' } },
         { input: { id: 'a', op: 'local', from: 'c' } },
-        { output: { id: '2', op: [['./config.json'], '$new'], ty: [['Text']], to: 'File', from: ':local' } },
-        { input: { id: '2', re: ['#<File:1>'], ty: ['File'], from: 'File', to: ':local' } },
-        { output: { id: 'a', re: ['#<File:1>'], ty: ['File'], to: 'c' } },
+        { output: { id: '2', op: ['./config.json', '$new'], ty: ['Text'], to: 'File', from: ':local' } },
+        { input: { id: '2', re: '#<File:1>', ty: 'File', from: 'File', to: ':local' } },
+        { output: { id: 'a', re: '#<File:1>', ty: 'File', to: 'c' } },
       ],
     });
   });
@@ -229,12 +229,12 @@ describe('a File replied', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { output: { id: '1', op: [['./config.json'], '$new'], ty: [['Text']], to: 'File' } },
-        { input: { id: '1', re: ['#<File:1>'], ty: ['File'], from: 'File' } },
+        { output: { id: '1', op: ['./config.json', '$new'], ty: ['Text'], to: 'File' } },
+        { input: { id: '1', re: '#<File:1>', ty: 'File', from: 'File' } },
         { input: { id: 'a', op: 'rooted', from: 'c' } },
-        { output: { id: '2', op: [['/config.json'], '$new'], ty: [['Text']], to: 'File', from: ':rooted' } },
-        { input: { id: '2', re: ['#<File:2>'], ty: ['File'], from: 'File', to: ':rooted' } },
-        { output: { id: 'a', re: ['#<File:2>'], ty: ['File'], to: 'c' } },
+        { output: { id: '2', op: ['/config.json', '$new'], ty: ['Text'], to: 'File', from: ':rooted' } },
+        { input: { id: '2', re: '#<File:2>', ty: 'File', from: 'File', to: ':rooted' } },
+        { output: { id: 'a', re: '#<File:2>', ty: 'File', to: 'c' } },
       ],
     });
   });

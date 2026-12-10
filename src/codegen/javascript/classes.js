@@ -1277,7 +1277,11 @@ ${actor.name ? `  // The actor this one's class is declared in, for its address 
   // An actor of this class is tagged with its maker's address (BvObject.argsTy).
   static _bvTag = ${JSON.stringify(actor.name ? makerTag(actor.name) : '*')};
 
-  static async create(${['binding', ...ctorParamExprs].join(', ')}) {
+${actor.name ? '' : `  // The host's side of the wire (notes/opre-one-slot-tuple-2026-12-09.md): inside, its tuples
+  // are lists.
+  static create(binding, ..._args) { return _bv_wire_create((b) => this._create(b, ..._args), binding); }
+
+`}  static async ${actor.name ? 'create' : '_create'}(${['binding', ...ctorParamExprs].join(', ')}) {
     const instance = new this(binding);
     ${ext && !ext.isBlock ? `// Published as it's made, its address its own: a layer's callbacks reach it while
     // it's built.
@@ -2198,8 +2202,8 @@ ${answeringReads(ifChain)}
       if (_write?.quiet) return;
       _route({ id, ex: { [opName]: 'unhandled' }, to: _replyTo });
     } else if (re !== undefined) {
-      // A reply is a return Tuple, and its wire form is a list: an address is
-      // its one value (\`re: ['#<…>']\`), named values its last (\`re: [{ … }]\`).
+      // A reply is a return Tuple, held as a list (_bv_wire_out collapses a one-slot one as it
+      // leaves): an address is its one value (\`re: ['#<…>']\`), named values its last (\`re: [{ … }]\`).
       // A self-return is typed with our class, \`:*\` (\`self::class\`, which our host
       // reduces), or \`*\` when no \`new\` built us.
       if (!Array.isArray(re)) {

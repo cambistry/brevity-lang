@@ -93,17 +93,17 @@ describe('use in inner scopes — calls reach the dependency', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'early', from: 'c' } },
       { output: { id: '1', op: 'n', to: './svc', from: ':early' } },
-      { input: { id: '1', re: [7], ty: ['Integer'], from: './svc' } },
-      { output: { id: '1', re: [7], ty: ['Integer'], to: 'c' } },
+      { input: { id: '1', re: 7, ty: 'Integer', from: './svc' } },
+      { output: { id: '1', re: 7, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('in a branch', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'branch'], ty: [['Boolean']], from: 'c' } },
+      { input: { id: '1', op: [true, 'branch'], ty: ['Boolean'], from: 'c' } },
       { output: { id: '1', op: 'n', to: './b', from: ':branch:@0' } },
-      { input: { id: '1', re: [3], ty: ['Integer'], from: './b' } },
-      { output: { id: '1', re: [3], ty: ['Integer'], to: 'c' } },
+      { input: { id: '1', re: 3, ty: 'Integer', from: './b' } },
+      { output: { id: '1', re: 3, ty: 'Integer', to: 'c' } },
     );
   });
 
@@ -111,10 +111,10 @@ describe('use in inner scopes — calls reach the dependency', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'loop', from: 'c' } },
       { output: { id: '1', op: 'n', to: './l', from: ':loop' } },
-      { input: { id: '1', re: [1], ty: ['Integer'], from: './l' } },
+      { input: { id: '1', re: 1, ty: 'Integer', from: './l' } },
       { output: { id: '2', op: 'n', to: './l', from: ':loop' } },
-      { input: { id: '2', re: [1], ty: ['Integer'], from: './l' } },
-      { output: { id: '1', re: [2], ty: ['Integer'], to: 'c' } },
+      { input: { id: '2', re: 1, ty: 'Integer', from: './l' } },
+      { output: { id: '1', re: 2, ty: 'Integer', to: 'c' } },
     );
   });
 
@@ -122,8 +122,8 @@ describe('use in inner scopes — calls reach the dependency', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'shadowLocal', from: 'c' } },
       { output: { id: '1', op: 'n', to: './svc', from: ':shadowLocal:@0' } },
-      { input: { id: '1', re: [9], ty: ['Integer'], from: './svc' } },
-      { output: { id: '1', re: [9], ty: ['Integer'], to: 'c' } },
+      { input: { id: '1', re: 9, ty: 'Integer', from: './svc' } },
+      { output: { id: '1', re: 9, ty: 'Integer', to: 'c' } },
     );
   });
 
@@ -131,10 +131,10 @@ describe('use in inner scopes — calls reach the dependency', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'shadowUse', from: 'c' } },
       { output: { id: '1', op: 'n', to: './p', from: ':shadowUse' } },
-      { input: { id: '1', re: [1], ty: ['Integer'], from: './p' } },
+      { input: { id: '1', re: 1, ty: 'Integer', from: './p' } },
       { output: { id: '2', op: 'n', to: './q', from: ':shadowUse:@0' } },
-      { input: { id: '2', re: [2], ty: ['Integer'], from: './q' } },
-      { output: { id: '1', re: [3], ty: ['Integer'], to: 'c' } },
+      { input: { id: '2', re: 2, ty: 'Integer', from: './q' } },
+      { output: { id: '1', re: 3, ty: 'Integer', to: 'c' } },
     );
   });
 
@@ -191,7 +191,7 @@ describe('use in inner scopes — the manifest', () => {
     `,
       { input: { id: '1', op: 'a', from: 'c' } },
       { output: { id: '1', op: 'n', to: './shared', from: ':a' } },
-      { input: { id: '1', re: [1], ty: ['Integer'], from: './shared' } },
+      { input: { id: '1', re: 1, ty: 'Integer', from: './shared' } },
       { output: { id: '2', op: 'n', to: './shared', from: ':a' } },
     );
   });

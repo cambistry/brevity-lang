@@ -37,25 +37,25 @@ describe('a core type\'s functions, destructured', () => {
   it('at file level, piped', async () => {
     await expectBehavior(script,
       { input: { id: '1', test: { op: [['a:1; b: two ;c:3', 'b'], '~field'], ty: [['Text', 'Text']] }, from: 't' } },
-      { output: { id: '1', re: ['two'], ty: ['Text'], to: 't' } },
+      { output: { id: '1', re: 'two', ty: 'Text', to: 't' } },
     );
   });
 
   it('a List\'s functions, and a rename', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'list', from: 'c' } },
-      { output: { id: '1', re: [[2, 3]], ty: [['%t', 'List', ['Integer']]], to: 'c' } },
-      { input: { id: '2', op: [['hello'], 'renamed'], ty: [['Text']], from: 'c' } },
-      { output: { id: '2', re: [5], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: [2, 3], ty: ['%t', 'List', ['Integer']], to: 'c' } },
+      { input: { id: '2', op: ['hello', 'renamed'], ty: ['Text'], from: 'c' } },
+      { output: { id: '2', re: 5, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('in a body, and in a class of the file', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [['hi'], 'inBody'], ty: [['Text']], from: 'c' } },
-      { output: { id: '1', re: ['HI'], ty: ['Text'], to: 'c' } },
-      { input: { id: '2', op: [['  x  '], 'inClass'], ty: [['Text']], from: 'c' } },
-      { output: { id: '2', re: ['x'], ty: ['Text'], to: 'c' } },
+      { input: { id: '1', op: ['hi', 'inBody'], ty: ['Text'], from: 'c' } },
+      { output: { id: '1', re: 'HI', ty: 'Text', to: 'c' } },
+      { input: { id: '2', op: ['  x  ', 'inClass'], ty: ['Text'], from: 'c' } },
+      { output: { id: '2', re: 'x', ty: 'Text', to: 'c' } },
     );
   });
 });

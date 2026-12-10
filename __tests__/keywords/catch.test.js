@@ -265,7 +265,7 @@ describe('catch — runtime', () => {
     // routes through the value-carrying-catch return path.
     await expectBehavior(script,
       { input: { id: '4', op: 'directReturn', from: 'c' } },
-      { output: { id: '4', re: [123], ty: ['Integer'], to: 'c' } });
+      { output: { id: '4', re: 123, ty: 'Integer', to: 'c' } });
   });
 
   // ═══════════════════════════════════════════════════════════════════════════════
@@ -392,32 +392,32 @@ describe('catch — exiting through over and reduce', () => {
   it('a bare exit from over', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'overBare', from: 'c' } },
-      { output: { id: '1', re: [3], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 3, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a value exit from over, and falling through it', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[2], 'overValue'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '1', re: [30], ty: ['Integer'], to: 'c' } },
-      { input: { id: '2', op: [[9], 'overValue'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '2', re: [0], ty: ['Integer'], to: 'c' } },
+      { input: { id: '1', op: [2, 'overValue'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '1', re: 30, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: [9, 'overValue'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '2', re: 0, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a value exit from reduce, and falling through it', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[5], 'reduceValue'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '1', re: [3], ty: ['Integer'], to: 'c' } },
-      { input: { id: '2', op: [[99], 'reduceValue'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '2', re: [10], ty: ['Integer'], to: 'c' } },
+      { input: { id: '1', op: [5, 'reduceValue'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '1', re: 3, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: [99, 'reduceValue'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '2', re: 10, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a value exit from over nested in over, carrying a reduce', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'nested', from: 'c' } },
-      { output: { id: '1', re: [12], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 12, ty: 'Integer', to: 'c' } },
     );
   });
 });

@@ -333,21 +333,21 @@ describe('lambda param inference — where it is passed, run', () => {
       { input: { id: '1', op: 'watch.', from: 'c' } },
       { input: { id: '2', op: [[{ n: 5 }], 'bump.'], ty: [[{ n: 'Integer' }]], from: 'c' } },
       { input: { id: '3', op: 'seen', from: 'c' } },
-      { output: { id: '3', re: [12], ty: ['Integer'], to: 'c' } },
+      { output: { id: '3', re: 12, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a lambda\'s param, by the function type of the param it\'s passed to', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: [[{ n: 7 }], 'applied'], ty: [[{ n: 'Integer' }]], from: 'c' } },
-      { output: { id: '1', re: [24], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 24, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a named arg ahead of the lambdas: each takes the param of its place among the positionals', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'picked', from: 'c' } },
-      { output: { id: '1', re: [41], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 41, ty: 'Integer', to: 'c' } },
     );
   });
 });

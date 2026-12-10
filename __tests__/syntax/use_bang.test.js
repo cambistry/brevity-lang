@@ -45,7 +45,7 @@ describe('use! — runtime', () => {
     await createActor(script, { expects: [
       { output: { op: '$use', to: './audit' } },
       { input: { id: '1', op: 'one', from: 'c' } },
-      { output: { id: '1', re: [1], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 1, ty: 'Integer', to: 'c' } },
     ] });
   });
 
@@ -54,8 +54,8 @@ describe('use! — runtime', () => {
       { input: { id: '1', op: 'wake!', from: 'c' } },
       { output: { op: '$use', to: './plugin' } },
       { output: { id: '1', op: 'ping', to: './plugin', from: ':wake!' } },
-      { input: { id: '1', re: ['pong'], ty: ['Text'], from: './plugin' } },
-      { output: { id: '1', re: ['pong'], ty: ['Text'], to: 'c' } },
+      { input: { id: '1', re: 'pong', ty: 'Text', from: './plugin' } },
+      { output: { id: '1', re: 'pong', ty: 'Text', to: 'c' } },
     );
   });
 
@@ -63,7 +63,7 @@ describe('use! — runtime', () => {
     await expectBehavior(script,
       { input: { id: '2', op: 'register.', from: 'c' } },
       { output: { op: '$use', to: './extra' } },
-      { output: { id: '1', op: [['#<./extra>'], 'add.'], to: './reg', ty: [[null]], from: ':register.' } },
+      { output: { id: '1', op: ['#<./extra>', 'add.'], to: './reg', ty: [null], from: ':register.' } },
     );
   });
 });

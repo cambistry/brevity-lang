@@ -31,21 +31,21 @@ describe('destructure of a tuple led by a name', () => {
 
   it('(n + 0, 2)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[5], 'led'], ty: [['Integer']], from: 'c' } },
+      { input: { id: '1', op: [5, 'led'], ty: ['Integer'], from: 'c' } },
       { output: { id: '1', re: [{ a: 5, b: 2 }], ty: [{ a: 'Integer', b: 'Integer' }], to: 'c' } },
     );
   });
 
   it('(n, k: 1)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[5], 'named'], ty: [['Integer']], from: 'c' } },
+      { input: { id: '1', op: [5, 'named'], ty: ['Integer'], from: 'c' } },
       { output: { id: '1', re: [{ a: 5, k: 1 }], ty: [{ a: 'Integer', k: 'Integer' }], to: 'c' } },
     );
   });
 
   it('n, n * 2, bare', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[5], 'bare'], ty: [['Integer']], from: 'c' } },
+      { input: { id: '1', op: [5, 'bare'], ty: ['Integer'], from: 'c' } },
       { output: { id: '1', re: [{ a: 5, b: 10 }], ty: [{ a: 'Integer', b: 'Integer' }], to: 'c' } },
     );
   });

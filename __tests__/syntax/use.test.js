@@ -63,30 +63,30 @@ describe('use', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'early', from: 'c' } },
       { output: { id: '1', op: 'n', to: './svc', from: ':early' } },
-      { input: { id: '1', re: [7], ty: ['Integer'], from: './svc' } },
-      { output: { id: '1', re: [7], ty: ['Integer'], to: 'c' } },
+      { input: { id: '1', re: 7, ty: 'Integer', from: './svc' } },
+      { output: { id: '1', re: 7, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a second binding', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'logged.', from: 'c' } },
-      { output: { id: '1', op: [['hi'], 'note.'], ty: [['Text']], to: './log', from: ':logged.' } },
+      { output: { id: '1', op: ['hi', 'note.'], ty: ['Text'], to: './log', from: ':logged.' } },
     );
   });
 
   it('a field of a typed lambda param, as an arg, goes out typed', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'each.', from: 'c' } },
-      { output: { id: '1', op: [['x'], 'note.'], ty: [['Text']], to: './log', from: expect.any(String) } },
+      { output: { id: '1', op: ['x', 'note.'], ty: ['Text'], to: './log', from: expect.any(String) } },
     );
   });
 
   it('a call of its own function, as an arg, goes out as its value, typed', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'called.', from: 'c' } },
-      { output: { id: '1', op: [['up!'], 'note.'], ty: [['Text']], to: './log', from: ':called.' } },
-      { output: { id: '2', op: [['down.'], 'note.'], ty: [['Text']], to: './log', from: ':called.' } },
+      { output: { id: '1', op: ['up!', 'note.'], ty: ['Text'], to: './log', from: ':called.' } },
+      { output: { id: '2', op: ['down.', 'note.'], ty: ['Text'], to: './log', from: ':called.' } },
     );
   });
 
@@ -97,10 +97,10 @@ describe('use', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'make', from: 'c' } },
       { output: { id: '1', op: 'n', to: './svc', from: ':1:ask' } },
-      { input: { id: '1', re: [10], ty: ['Integer'], from: './svc', to: ':1:ask' } },
+      { input: { id: '1', re: 10, ty: 'Integer', from: './svc', to: ':1:ask' } },
       { output: { id: '1', op: 'n', to: './svc', from: ':2:ask' } },
-      { input: { id: '1', re: [20], ty: ['Integer'], from: './svc', to: ':2:ask' } },
-      { output: { id: '1', re: [33], ty: ['Integer'], to: 'c' } },
+      { input: { id: '1', re: 20, ty: 'Integer', from: './svc', to: ':2:ask' } },
+      { output: { id: '1', re: 33, ty: 'Integer', to: 'c' } },
     );
   });
 });
@@ -550,7 +550,7 @@ describe('use — documents and values the host supplies', () => {
     const actor = await createActor(script, load);
     await expectActorBehavior(actor,
       { input: { id: '1', op: 'get', from: 'c' } },
-      { output: { id: '1', re: [42], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 42, ty: 'Integer', to: 'c' } },
     );
   });
 
@@ -559,14 +559,14 @@ describe('use — documents and values the host supplies', () => {
     await expectActorBehavior(actor,
       { input: { id: 'a', op: 'viaService', from: 'c' } },
       { output: { id: '1', op: 'f', to: './svc', from: ':viaService' } },
-      { input: { id: '1', re: [3], ty: ['Integer'], from: './svc' } },
-      { output: { id: 'a', re: [3], ty: ['Integer'], to: 'c' } },
+      { input: { id: '1', re: 3, ty: 'Integer', from: './svc' } },
+      { output: { id: 'a', re: 3, ty: 'Integer', to: 'c' } },
       { input: { id: 'b', op: 'viaClass', from: 'c' } },
       { output: { id: '2', op: '$new', to: './svc:Counter', from: ':viaClass' } },
-      { input: { id: '2', re: ['#<./svc:Counter:1>'], ty: ['./svc:Counter'], from: './svc' } },
+      { input: { id: '2', re: '#<./svc:Counter:1>', ty: './svc:Counter', from: './svc' } },
       { output: { id: '3', op: 'get', to: './svc:Counter:1', from: ':viaClass' } },
-      { input: { id: '3', re: [4], ty: ['Integer'], from: './svc:Counter:1' } },
-      { output: { id: 'b', re: [4], ty: ['Integer'], to: 'c' } },
+      { input: { id: '3', re: 4, ty: 'Integer', from: './svc:Counter:1' } },
+      { output: { id: 'b', re: 4, ty: 'Integer', to: 'c' } },
     );
   });
 
@@ -576,7 +576,7 @@ describe('use — documents and values the host supplies', () => {
       { input: { id: 'a', op: 'slug', from: 'c' } },
       { output: { id: '1', op: 'first', to: './board', from: ':slug' } },
       { input: { id: '1', re: [{ slug: 'inbox' }], ty: ['./board:Column'], from: './board' } },
-      { output: { id: 'a', re: ['inbox'], ty: ['Text'], to: 'c' } },
+      { output: { id: 'a', re: 'inbox', ty: 'Text', to: 'c' } },
     );
   });
 

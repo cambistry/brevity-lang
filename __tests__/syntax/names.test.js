@@ -92,7 +92,7 @@ describe('a cell is bound before its line', () => {
   it('a function reading it runs after', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'get', from: 'c' } },
-      { output: { id: '1', 'ty': ['Integer'], re: [7], to: 'c' } },
+      { output: { id: '1', 'ty': 'Integer', re: 7, to: 'c' } },
     );
   });
 });

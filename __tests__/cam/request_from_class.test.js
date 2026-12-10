@@ -77,10 +77,10 @@ describe('a class\'s request is sent from its construction or its instance', () 
       expects: [
         { input: { id: 'a', op: 'call', from: 'c' } },
         { output: { id: '1', op: 'one', to: 'svc', from: ':Box:1' } },
-        { input: { id: '1', re: [4], ty: ['Integer'], to: ':Box:1' } },
+        { input: { id: '1', re: 4, ty: 'Integer', to: ':Box:1' } },
         { output: { id: '2', op: 'one', to: 'svc', from: ':Box:1:get' } },
-        { input: { id: '2', re: [5], ty: ['Integer'], to: ':Box:1:get' } },
-        { output: { id: 'a', re: [9], ty: ['Integer'], to: 'c' } },
+        { input: { id: '2', re: 5, ty: 'Integer', to: ':Box:1:get' } },
+        { output: { id: 'a', re: 9, ty: 'Integer', to: 'c' } },
       ],
     });
   });
@@ -90,12 +90,12 @@ describe('a class\'s request is sent from its construction or its instance', () 
       expects: [
         { input: { id: 'a', op: 'sub', from: 'c' } },
         { output: { id: '1', op: 'one', to: 'svc', from: ':Big:1' } },
-        { input: { id: '1', re: [1], ty: ['Integer'], to: ':Big:1' } },
+        { input: { id: '1', re: 1, ty: 'Integer', to: ':Big:1' } },
         { output: { id: '2', op: 'one', to: 'svc', from: ':Big:1' } },
-        { input: { id: '2', re: [2], ty: ['Integer'], to: ':Big:1' } },
+        { input: { id: '2', re: 2, ty: 'Integer', to: ':Big:1' } },
         { output: { id: '3', op: 'one', to: 'svc', from: ':Big:1:more' } },
-        { input: { id: '3', re: [3], ty: ['Integer'], to: ':Big:1:more' } },
-        { output: { id: 'a', re: [5], ty: ['Integer'], to: 'c' } },
+        { input: { id: '3', re: 3, ty: 'Integer', to: ':Big:1:more' } },
+        { output: { id: 'a', re: 5, ty: 'Integer', to: 'c' } },
       ],
     });
   });
@@ -105,8 +105,8 @@ describe('a class\'s request is sent from its construction or its instance', () 
       expects: [
         { input: { id: 'a', op: '$new', to: ':Box', from: 'c' } },
         { output: { id: '1', op: 'one', to: 'svc', from: ':Box:1' } },
-        { input: { id: '1', re: [4], ty: ['Integer'], to: ':Box:1' } },
-        { output: { id: 'a', re: ['#<:Box:1>'], ty: [':Box'], to: 'c', from: ':Box' } },
+        { input: { id: '1', re: 4, ty: 'Integer', to: ':Box:1' } },
+        { output: { id: 'a', re: '#<:Box:1>', ty: ':Box', to: 'c', from: ':Box' } },
       ],
     });
   });
@@ -116,8 +116,8 @@ describe('a class\'s request is sent from its construction or its instance', () 
       expects: [
         { input: { id: 'a', op: 'nestedActor', from: 'c' } },
         { output: { id: '1', op: 'one', to: 'svc', from: ':~Outer:1:~q:ask' } },
-        { input: { id: '1', re: [6], ty: ['Integer'], to: ':~Outer:1:~q:ask' } },
-        { output: { id: 'a', re: [6], ty: ['Integer'], to: 'c' } },
+        { input: { id: '1', re: 6, ty: 'Integer', to: ':~Outer:1:~q:ask' } },
+        { output: { id: 'a', re: 6, ty: 'Integer', to: 'c' } },
       ],
     });
   });
@@ -127,8 +127,8 @@ describe('a class\'s request is sent from its construction or its instance', () 
       expects: [
         { input: { id: 'a', op: 'nestedClass', from: 'c' } },
         { output: { id: '1', op: 'one', to: 'svc', from: ':~Outer:1:~Inner:1:ask' } },
-        { input: { id: '1', re: [7], ty: ['Integer'], to: ':~Outer:1:~Inner:1:ask' } },
-        { output: { id: 'a', re: [7], ty: ['Integer'], to: 'c' } },
+        { input: { id: '1', re: 7, ty: 'Integer', to: ':~Outer:1:~Inner:1:ask' } },
+        { output: { id: 'a', re: 7, ty: 'Integer', to: 'c' } },
       ],
     });
   });

@@ -241,14 +241,14 @@ describe('type construction — a call as a field\'s value', () => {
   it('by name', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'named', from: 'c' } },
-      { output: { id: '1', re: [[{ status: 's', created: 'c!' }]], ty: [':Meta'], to: 'c' } },
+      { output: { id: '1', re: [{ status: 's', created: 'c!' }], ty: ':Meta', to: 'c' } },
     );
   });
 
   it('in position', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'positional', from: 'c' } },
-      { output: { id: '1', re: [['a', 3]], ty: [':Pair'], to: 'c' } },
+      { output: { id: '1', re: ['a', 3], ty: ':Pair', to: 'c' } },
     );
   });
 });
@@ -278,36 +278,36 @@ describe('type is an ordinary name', () => {
 
   it('a field and a param', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [['b'], 'kind'], ty: [['Text']], from: 'c' } },
-      { output: { id: '1', re: ['b'], ty: ['Text'], to: 'c' } },
+      { input: { id: '1', op: ['b', 'kind'], ty: ['Text'], from: 'c' } },
+      { output: { id: '1', re: 'b', ty: 'Text', to: 'c' } },
     );
   });
 
   it('a local', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'local', from: 'c' } },
-      { output: { id: '1', re: ['a'], ty: ['Text'], to: 'c' } },
+      { output: { id: '1', re: 'a', ty: 'Text', to: 'c' } },
     );
   });
 
   it('a named param', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: [[{ type: 'f' }], 'named'], ty: [[{ type: 'Text' }]], from: 'c' } },
-      { output: { id: '1', re: ['f'], ty: ['Text'], to: 'c' } },
+      { output: { id: '1', re: 'f', ty: 'Text', to: 'c' } },
     );
   });
 
   it("a destructure's name", async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'destructured', from: 'c' } },
-      { output: { id: '1', re: ['d'], ty: ['Text'], to: 'c' } },
+      { output: { id: '1', re: 'd', ty: 'Text', to: 'c' } },
     );
   });
 
   it("a lambda's param", async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'mapped', from: 'c' } },
-      { output: { id: '1', re: [['e']], ty: [['%t', 'List', ['Text']]], to: 'c' } },
+      { output: { id: '1', re: ['e'], ty: ['%t', 'List', ['Text']], to: 'c' } },
     );
   });
 });
@@ -323,11 +323,11 @@ describe('type names a cell', () => {
     const actor = await createActor(script);
     await expectActorBehavior(actor,
       { input: { id: '1', op: 'get', from: 'c' } },
-      { output: { id: '1', re: ['c'], ty: ['Text'], to: 'c' } },
-      { input: { id: '2', op: [['x'], 'put!'], ty: [['Text']], from: 'c' } },
-      { output: { id: '2', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { output: { id: '1', re: 'c', ty: 'Text', to: 'c' } },
+      { input: { id: '2', op: ['x', 'put!'], ty: ['Text'], from: 'c' } },
+      { output: { id: '2', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '3', op: 'get', from: 'c' } },
-      { output: { id: '3', re: ['x'], ty: ['Text'], to: 'c' } },
+      { output: { id: '3', re: 'x', ty: 'Text', to: 'c' } },
     );
   });
 });

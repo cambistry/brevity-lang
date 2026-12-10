@@ -92,7 +92,7 @@ describe('type defaults — construction', () => {
   it('a value built with a default is whole (a null field sent as null), and the same as one given it', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'whole', from: 'c' } },
-      { output: { id: '1', re: [['plain', { size: 3, note: null }]], ty: [':Prefs'], to: 'c' } },
+      { output: { id: '1', re: ['plain', { size: 3, note: null }], ty: ':Prefs', to: 'c' } },
       { input: { id: '2', op: 'same', from: 'c' } },
       { output: { id: '2', re: [{ result: true }], ty: [{ result: 'Boolean' }], to: 'c' } },
     );
@@ -173,15 +173,15 @@ describe('a nullable param defaults to null', () => {
   it('a function\'s, so a call may omit it', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'short', from: 'c' } },
-      { output: { id: '1', re: ['hi friend ann'], ty: ['Text'], to: 'c' } },
+      { output: { id: '1', re: 'hi friend ann', ty: 'Text', to: 'c' } },
       { input: { id: '2', op: 'long', from: 'c' } },
-      { output: { id: '2', re: ['HI dr ann'], ty: ['Text'], to: 'c' } },
+      { output: { id: '2', re: 'HI dr ann', ty: 'Text', to: 'c' } },
     );
   });
 
   it('a public function\'s, so a request may omit it', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[1], 'pub'], ty: [['Integer']], from: 'c' } },
+      { input: { id: '1', op: [1, 'pub'], ty: ['Integer'], from: 'c' } },
       { output: { id: '1', re: [{ result: 11 }], ty: [{ result: 'Integer' }], to: 'c' } },
     );
   });
@@ -200,7 +200,7 @@ describe('a nullable param defaults to null', () => {
     it('reads as null', async () => {
       await expectBehavior(script,
         { input: { id: '1', op: 'write', from: 'c' } },
-        { output: { id: '1', re: ['created: c\nx'], ty: ['Text'], to: 'c' } },
+        { output: { id: '1', re: 'created: c\nx', ty: 'Text', to: 'c' } },
       );
     });
   });

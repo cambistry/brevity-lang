@@ -309,35 +309,35 @@ describe('type destructure — inside its type, and at file level', () => {
   it('positional, inside its type', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'insidePositional', from: 'c' } },
-      { output: { id: '1', re: [6], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 6, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('named, inside its type', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'insideNamed', from: 'c' } },
-      { output: { id: '1', re: [20], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 20, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('mixed, inside its type', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'insideMixed', from: 'c' } },
-      { output: { id: '1', re: ['seven 7'], ty: ['Text'], to: 'c' } },
+      { output: { id: '1', re: 'seven 7', ty: 'Text', to: 'c' } },
     );
   });
 
   it('positional, at file level', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'filePositional', from: 'c' } },
-      { output: { id: '1', re: [123], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 123, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('named, at file level, renamed', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'fileNamed', from: 'c' } },
-      { output: { id: '1', re: [45], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 45, ty: 'Integer', to: 'c' } },
     );
   });
 
@@ -351,7 +351,7 @@ describe('type destructure — inside its type, and at file level', () => {
   it('mixed, at file level, renamed', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'fileMixed', from: 'c' } },
-      { output: { id: '1', re: ['seven 7'], ty: ['Text'], to: 'c' } },
+      { output: { id: '1', re: 'seven 7', ty: 'Text', to: 'c' } },
     );
   });
 });

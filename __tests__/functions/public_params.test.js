@@ -118,8 +118,8 @@ describe('public params — runtime', () => {
 
   it('@params — delimited (pipe) — positional param n : Integer', async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: [[99], 'singlePos'], 'ty': [['Integer']], from: 'c' } },
-      { output: { id: '3', 'ty': ['Integer'], re: [99], to: 'c' } },
+      { input: { id: '3', op: [99, 'singlePos'], 'ty': ['Integer'], from: 'c' } },
+      { output: { id: '3', 'ty': 'Integer', re: 99, to: 'c' } },
     );
   });
 
@@ -133,7 +133,7 @@ describe('public params — runtime', () => {
   it('@params — delimited (pipe) — key-mapped a: x : Integer', async () => {
     await expectBehavior(script,
       { input: { id: '5', op: [[{ a: 77 }], 'keyMapped'], 'ty': [[{ a: 'Integer' }]], from: 'c' } },
-      { output: { id: '5', 'ty': ['Integer'], re: [77], to: 'c' } },
+      { output: { id: '5', 'ty': 'Integer', re: 77, to: 'c' } },
     );
   });
 
@@ -172,7 +172,7 @@ describe('public params — runtime', () => {
   it('@params — lineal form — key-mapped a: x : Integer', async () => {
     await expectBehavior(script,
       { input: { id: '4', op: [[{ a: 55 }], 'keyMappedOpen'], 'ty': [[{ a: 'Integer' }]], from: 'c' } },
-      { output: { id: '4', 'ty': ['Integer'], re: [55], to: 'c' } },
+      { output: { id: '4', 'ty': 'Integer', re: 55, to: 'c' } },
     );
   });
 
@@ -210,7 +210,7 @@ describe('public params — runtime', () => {
 
   it('@params — optional args — delimited (pipe) — positional default — omitted', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: [[3], 'posOpt'], 'ty': [['Integer']], from: 'c' } },
+      { input: { id: '2', op: [3, 'posOpt'], 'ty': ['Integer'], from: 'c' } },
       { output: { id: '2', 'ty': [{ sum: 'Integer' }], re: [{ sum: 3 }], to: 'c' } },
     );
   });
@@ -231,7 +231,7 @@ describe('public params — runtime', () => {
 
   it('@params — optional args — delimited (pipe) — mixed — named omitted uses default', async () => {
     await expectBehavior(script,
-      { input: { id: '5', op: [[10], 'mixedOpt'], 'ty': [['Integer']], from: 'c' } },
+      { input: { id: '5', op: [10, 'mixedOpt'], 'ty': ['Integer'], from: 'c' } },
       { output: { id: '5', 'ty': [{ sum: 'Integer' }], re: [{ sum: 60 }], to: 'c' } },
     );
   });
@@ -249,7 +249,7 @@ describe('public params — runtime', () => {
 
   it('@params — optional args — lineal form — lineal positional default — omitted', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: [[5], 'posOptOpen'], 'ty': [['Integer']], from: 'c' } },
+      { input: { id: '2', op: [5, 'posOptOpen'], 'ty': ['Integer'], from: 'c' } },
       { output: { id: '2', 'ty': [{ sum: 'Integer' }], re: [{ sum: 5 }], to: 'c' } },
     );
   });

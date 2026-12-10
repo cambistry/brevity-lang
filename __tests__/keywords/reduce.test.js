@@ -225,16 +225,16 @@ describe('reduce — replied as a value', () => {
   it('seeded, and not', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'seeded', from: 'c' } },
-      { output: { id: '1', re: [6], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 6, ty: 'Integer', to: 'c' } },
       { input: { id: '2', op: 'unseeded', from: 'c' } },
-      { output: { id: '2', re: [6], ty: ['Integer'], to: 'c' } },
+      { output: { id: '2', re: 6, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('unseeded of an empty List, and by a named function in a named field', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'empty', from: 'c' } },
-      { output: { id: '1', re: [null], ty: ['null'], to: 'c' } },
+      { output: { id: '1', re: null, ty: 'null', to: 'c' } },
       { input: { id: '2', op: 'named', from: 'c' } },
       { output: { id: '2', re: [{ r: 6 }], ty: [{ r: 'Integer' }], to: 'c' } },
     );
@@ -243,7 +243,7 @@ describe('reduce — replied as a value', () => {
   it('as a function\'s last line, its value', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'whole', from: 'c' } },
-      { output: { id: '1', re: [6], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 6, ty: 'Integer', to: 'c' } },
     );
   });
 });

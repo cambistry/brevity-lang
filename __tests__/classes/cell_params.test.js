@@ -23,29 +23,29 @@ describe('a class subscribes to a cell passed to it', () => {
   it('a private cell: the class hears a write', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'bump!', from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', test: { get: '~seen', target: '~r' }, from: 't' } },
-      { output: { id: '2', re: [1], ty: ['Integer'], to: 't' } },
+      { output: { id: '2', re: 1, ty: 'Integer', to: 't' } },
     );
   });
 
   it('a published cell, the same', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'bumpM!', from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', test: { get: '~seen', target: '~q' }, from: 't' } },
-      { output: { id: '2', re: [1], ty: ['Integer'], to: 't' } },
+      { output: { id: '2', re: 1, ty: 'Integer', to: 't' } },
     );
   });
 
   it('a class built in a handler hears a private cell too', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'make!', from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', op: 'bump!', from: 'c' } },
-      { output: { id: '2', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { output: { id: '2', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '3', test: { get: '~seen', target: '~holder' }, from: 't' } },
-      { output: { id: '3', re: [1], ty: ['Integer'], to: 't' } },
+      { output: { id: '3', re: 1, ty: 'Integer', to: 't' } },
     );
   });
 });

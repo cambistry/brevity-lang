@@ -28,27 +28,27 @@ describe('a tuple\'s fields by name, and keyed state', () => {
   it('a field by its name, of a local and of a reply', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'field', from: 'c' } },
-      { output: { id: '1', re: ['x'], ty: ['Text'], to: 'c' } },
+      { output: { id: '1', re: 'x', ty: 'Text', to: 'c' } },
       { input: { id: '2', op: 'replied', from: 'c' } },
-      { output: { id: '2', re: [2], ty: ['Integer'], to: 'c' } },
+      { output: { id: '2', re: 2, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a cell of a declared type is replaced whole', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [['z'], 'set!'], ty: [['Text']], from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { input: { id: '1', op: ['z', 'set!'], ty: ['Text'], from: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', op: 'read', from: 'c' } },
-      { output: { id: '2', re: ['z'], ty: ['Text'], to: 'c' } },
+      { output: { id: '2', re: 'z', ty: 'Text', to: 'c' } },
     );
   });
 
   it('computed keys: a List of pairs', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: [['b', 'x'], 'add!'], ty: [['Text', 'Text']], from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', op: 'list', from: 'c' } },
-      { output: { id: '2', re: [[['key', 'val'], ['b', 'x']]], ty: [['%t', 'List', [['Text', 'Text']]]], to: 'c' } },
+      { output: { id: '2', re: [['key', 'val'], ['b', 'x']], ty: ['%t', 'List', [['Text', 'Text']]], to: 'c' } },
     );
   });
 });

@@ -68,7 +68,7 @@ describe('named param — rename', () => {
     const actor = await createActor(header, { constructorArgs: { label: 'hi', limit: 7 } });
     await expectActorBehavior(actor,
       { input: { id: '1', op: 'label', from: 'c' } },
-      { output: expect.objectContaining({ id: '1', re: ['hi'], to: 'c' }) },
+      { output: expect.objectContaining({ id: '1', re: 'hi', to: 'c' }) },
     );
   });
 
@@ -76,7 +76,7 @@ describe('named param — rename', () => {
     const actor = await createActor(header, { constructorArgs: { label: 'hi', limit: 7 } });
     await expectActorBehavior(actor,
       { input: { id: '1', op: 'get', from: 'c' } },
-      { output: expect.objectContaining({ id: '1', re: [7], to: 'c' }) },
+      { output: expect.objectContaining({ id: '1', re: 7, to: 'c' }) },
     );
   });
 

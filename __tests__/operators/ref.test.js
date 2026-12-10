@@ -317,47 +317,47 @@ describe('ref — runtime', () => {
   it('ref — public (@name *Type) — get @val returns initial integer', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'val', from: 'c' } },
-      { output: { id: '1', 'ty': ['Integer'], re: [0], to: 'c' } },
+      { output: { id: '1', 'ty': 'Integer', re: 0, to: 'c' } },
     );
   });
 
   it('ref — public (@name *Type) — get @name returns initial text', async () => {
     await expectBehavior(script,
       { input: { id: '2', op: 'name', from: 'c' } },
-      { output: { id: '2', 'ty': ['Text'], re: ['hi'], to: 'c' } },
+      { output: { id: '2', 'ty': 'Text', re: 'hi', to: 'c' } },
     );
   });
 
   it('ref — public (@name *Type) — get @flag returns initial boolean', async () => {
     await expectBehavior(script,
       { input: { id: '3', op: 'flag', from: 'c' } },
-      { output: { id: '3', 'ty': ['Boolean'], re: [false], to: 'c' } },
+      { output: { id: '3', 'ty': 'Boolean', re: false, to: 'c' } },
     );
   });
 
   it('ref — public (@name *Type) — set@val then @val reflects new value', async () => {
     await expectBehavior(script,
-      { input: { op: [[7], '$set.'], to: ':val', 'ty': [['Integer']], from: 'c' } },
+      { input: { op: [7, '$set.'], to: ':val', 'ty': ['Integer'], from: 'c' } },
       { input: { id: '1', op: 'val', from: 'c' } },
-      { output: { id: '1', 'ty': ['Integer'], re: [7], to: 'c' } },
+      { output: { id: '1', 'ty': 'Integer', re: 7, to: 'c' } },
     );
   });
 
   it('ref — public (@name *Type) — sequential set@val — last wins', async () => {
     await expectBehavior(script,
-      { input: { op: [[1], '$set.'], to: ':val', 'ty': [['Integer']], from: 'c' } },
-      { input: { op: [[2], '$set.'], to: ':val', 'ty': [['Integer']], from: 'c' } },
-      { input: { op: [[3], '$set.'], to: ':val', 'ty': [['Integer']], from: 'c' } },
+      { input: { op: [1, '$set.'], to: ':val', 'ty': ['Integer'], from: 'c' } },
+      { input: { op: [2, '$set.'], to: ':val', 'ty': ['Integer'], from: 'c' } },
+      { input: { op: [3, '$set.'], to: ':val', 'ty': ['Integer'], from: 'c' } },
       { input: { id: '1', op: 'val', from: 'c' } },
-      { output: { id: '1', 'ty': ['Integer'], re: [3], to: 'c' } },
+      { output: { id: '1', 'ty': 'Integer', re: 3, to: 'c' } },
     );
   });
 
   it('ref — public (@name *Type) — set@name on text ref', async () => {
     await expectBehavior(script,
-      { input: { op: [['bye'], '$set.'], to: ':name', 'ty': [['Text']], from: 'c' } },
+      { input: { op: ['bye', '$set.'], to: ':name', 'ty': ['Text'], from: 'c' } },
       { input: { id: '1', op: 'name', from: 'c' } },
-      { output: { id: '1', 'ty': ['Text'], re: ['bye'], to: 'c' } },
+      { output: { id: '1', 'ty': 'Text', re: 'bye', to: 'c' } },
     );
   });
 
@@ -404,9 +404,9 @@ describe('ref — runtime', () => {
   it('ref — bare and @ namespaces are independent — bare val and @val coexist with independent values', async () => {
     await expectBehavior(script,
       { input: { id: '1', test: { get: '~val8' }, from: 't' } },
-      { output: { id: '1', ty: ['Integer'], re: [11], to: 't' } },
+      { output: { id: '1', ty: 'Integer', re: 11, to: 't' } },
       { input: { id: '2', test: { get: 'val8' }, from: 't' } },
-      { output: { id: '2', ty: ['Integer'], re: [22], to: 't' } },
+      { output: { id: '2', ty: 'Integer', re: 22, to: 't' } },
     );
   });
 
@@ -414,26 +414,26 @@ describe('ref — runtime', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'bumpBare.', from: 'c' } },
       { input: { id: '2', test: { get: '~val8' }, from: 't' } },
-      { output: { id: '2', ty: ['Integer'], re: [111], to: 't' } },
+      { output: { id: '2', ty: 'Integer', re: 111, to: 't' } },
       { input: { id: '3', test: { get: 'val8' }, from: 't' } },
-      { output: { id: '3', ty: ['Integer'], re: [22], to: 't' } },
+      { output: { id: '3', ty: 'Integer', re: 22, to: 't' } },
     );
   });
 
   it('ref — bare and @ namespaces are independent — mutating @val via set@val does not change bare val', async () => {
     await expectBehavior(script,
-      { input: { op: [[99], '$set.'], to: ':val8', 'ty': [['Integer']], from: 'c' } },
+      { input: { op: [99, '$set.'], to: ':val8', 'ty': ['Integer'], from: 'c' } },
       { input: { id: '2', test: { get: '~val8' }, from: 't' } },
-      { output: { id: '2', ty: ['Integer'], re: [11], to: 't' } },
+      { output: { id: '2', ty: 'Integer', re: 11, to: 't' } },
       { input: { id: '3', test: { get: 'val8' }, from: 't' } },
-      { output: { id: '3', ty: ['Integer'], re: [99], to: 't' } },
+      { output: { id: '3', ty: 'Integer', re: 99, to: 't' } },
     );
   });
 
   it('ref — bare and @ namespaces are independent — @val getter is independent of bare val', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'val8', from: 'c' } },
-      { output: { id: '1', 'ty': ['Integer'], re: [22], to: 'c' } },
+      { output: { id: '1', 'ty': 'Integer', re: 22, to: 'c' } },
     );
   });
 

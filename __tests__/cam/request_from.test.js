@@ -66,8 +66,8 @@ describe('a request is sent from its scope', () => {
       expects: [
         { input: { id: 'a', op: 'g', from: 'c' } },
         { output: { id: '1', op: 'one', to: 'svc', from: ':g' } },
-        { input: { id: '1', re: [4], ty: ['Integer'], to: ':g' } },
-        { output: { id: 'a', re: [4], ty: ['Integer'], to: 'c' } },
+        { input: { id: '1', re: 4, ty: 'Integer', to: ':g' } },
+        { output: { id: 'a', re: 4, ty: 'Integer', to: 'c' } },
       ],
     });
   });
@@ -95,8 +95,8 @@ describe('a request is sent from its scope', () => {
       expects: [
         { input: { id: 'a', op: 'local', from: 'c' } },
         { output: { id: '1', op: 'one', to: 'svc', from: ':local:f' } },
-        { input: { id: '1', re: [4], ty: ['Integer'], to: ':local:f' } },
-        { output: { id: 'a', re: [5], ty: ['Integer'], to: 'c' } },
+        { input: { id: '1', re: 4, ty: 'Integer', to: ':local:f' } },
+        { output: { id: 'a', re: 5, ty: 'Integer', to: 'c' } },
       ],
     });
   });
@@ -113,12 +113,12 @@ describe('a request is sent from its scope', () => {
   it('a block of an if, after its function\'s own call', async () => {
     await createActor(script, {
       expects: [
-        { input: { id: 'a', op: [[true], 'branch'], ty: [['Boolean']], from: 'c' } },
+        { input: { id: 'a', op: [true, 'branch'], ty: ['Boolean'], from: 'c' } },
         { output: { id: '1', op: 'one', to: 'svc', from: ':branch' } },
-        { input: { id: '1', re: [1], ty: ['Integer'], to: ':branch' } },
+        { input: { id: '1', re: 1, ty: 'Integer', to: ':branch' } },
         { output: { id: '2', op: 'one', to: 'svc', from: ':branch:@0' } },
-        { input: { id: '2', re: [2], ty: ['Integer'], to: ':branch:@0' } },
-        { output: { id: 'a', re: [3], ty: ['Integer'], to: 'c' } },
+        { input: { id: '2', re: 2, ty: 'Integer', to: ':branch:@0' } },
+        { output: { id: 'a', re: 3, ty: 'Integer', to: 'c' } },
       ],
     });
   });
@@ -128,8 +128,8 @@ describe('a request is sent from its scope', () => {
       expects: [
         { input: { id: 'a', op: 'viaQ', from: 'c' } },
         { output: { id: '1', op: 'one', to: 'svc', from: ':~q:ask' } },
-        { input: { id: '1', re: [6], ty: ['Integer'], to: ':~q:ask' } },
-        { output: { id: 'a', re: [6], ty: ['Integer'], to: 'c' } },
+        { input: { id: '1', re: 6, ty: 'Integer', to: ':~q:ask' } },
+        { output: { id: 'a', re: 6, ty: 'Integer', to: 'c' } },
       ],
     });
   });
@@ -147,7 +147,7 @@ describe('a request is sent from its scope', () => {
     await createActor(script, {
       expects: [
         { input: { id: 'a', op: 'put.', from: 'c' } },
-        { output: { op: [[3], '$set.'], to: 'svc:val', ty: [['Integer']], from: ':put.' } },
+        { output: { op: [3, '$set.'], to: 'svc:val', ty: ['Integer'], from: ':put.' } },
       ],
     });
   });

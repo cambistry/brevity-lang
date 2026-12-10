@@ -24,14 +24,14 @@ describe('a handler\'s fault, kept in the log the app names', () => {
   afterEach(() => host.close());
 
   it('with its actor, op, message and stack; its caller\'s ex is as it was', async () => {
-    expect(await host.send(app, { id: '1', op: [[0n], 'divide'], ty: [['Integer']], from: 'c' }))
+    expect(await host.send(app, { id: '1', op: [0n, 'divide'], ty: ['Integer'], from: 'c' }))
       .toEqual({ id: '1', ex: { divide: 'error' }, to: 'c' });
     const [entry] = entries(log);
     expect(entry).toEqual({
       time: expect.any(String),
       actor: '__main__.bv',
       op: 'divide',
-      message: { id: '1', op: [['0'], 'divide'], ty: [['Integer']], from: 'c' },
+      message: { id: '1', op: ['0', 'divide'], ty: ['Integer'], from: 'c' },
       reason: 'Division by zero',
       stack: expect.stringMatching(/^RangeError: Division by zero\n\s+at /),
     });
@@ -69,7 +69,7 @@ describe('a handler\'s fault, kept in the log the app names', () => {
   });
 
   it('a handler that doesn\'t fail leaves no entry', async () => {
-    expect(await host.send(app, { id: '3', op: 'fine', from: 'c' })).toEqual({ id: '3', re: [1n], ty: ['Integer'], to: 'c' });
+    expect(await host.send(app, { id: '3', op: 'fine', from: 'c' })).toEqual({ id: '3', re: 1n, ty: 'Integer', to: 'c' });
     expect(fs.existsSync(log)).toBe(false);
   });
 });
@@ -77,7 +77,7 @@ describe('a handler\'s fault, kept in the log the app names', () => {
 describe('with no log named', () => {
   it('a fault is its ex alone', async () => {
     const host = await start([appOf('app', { root })]);
-    expect(await host.send(host.roots[0], { id: '1', op: [[0n], 'divide'], ty: [['Integer']], from: 'c' }))
+    expect(await host.send(host.roots[0], { id: '1', op: [0n, 'divide'], ty: ['Integer'], from: 'c' }))
       .toEqual({ id: '1', ex: { divide: 'error' }, to: 'c' });
     host.close();
   });

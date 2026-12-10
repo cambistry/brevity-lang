@@ -29,21 +29,21 @@ describe('a tuple held or given as a param, destructured', () => {
   it('held at file level', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'direct', from: 'c' } },
-      { output: { id: '1', re: [3], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 3, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a param, given a local', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'viaParam', from: 'c' } },
-      { output: { id: '1', re: [21], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 21, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a param, given one held at file level', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'viaCell', from: 'c' } },
-      { output: { id: '1', re: [3], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 3, ty: 'Integer', to: 'c' } },
     );
   });
 });

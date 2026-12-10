@@ -108,35 +108,35 @@ const script = String.raw`
 describe('Math.ceil', () => {
   it('ceil(2.3) = 3', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[2.3e0], 'ceilF'], 'ty': [['Float']], from: 'c' } },
+      { input: { id: '1', op: [2.3e0, 'ceilF'], 'ty': ['Float'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 3 }], to: 'c' } },
     );
   });
 
   it('ceil(-2.3) = -2', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[-2.3e0], 'ceilF'], 'ty': [['Float']], from: 'c' } },
+      { input: { id: '1', op: [-2.3e0, 'ceilF'], 'ty': ['Float'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: -2 }], to: 'c' } },
     );
   });
 
   it('ceil(3.0) = 3', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[3.0e0], 'ceilF'], 'ty': [['Float']], from: 'c' } },
+      { input: { id: '1', op: [3.0e0, 'ceilF'], 'ty': ['Float'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 3 }], to: 'c' } },
     );
   });
 
   it('ceil(Decimal 2.7) = 3', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[2.7], 'ceilD'], 'ty': [['Decimal']], from: 'c' } },
+      { input: { id: '1', op: [2.7, 'ceilD'], 'ty': ['Decimal'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 3 }], to: 'c' } },
     );
   });
 
   it('ceil(Decimal -1.2) = -1', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[-1.2], 'ceilD'], 'ty': [['Decimal']], from: 'c' } },
+      { input: { id: '1', op: [-1.2, 'ceilD'], 'ty': ['Decimal'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: -1 }], to: 'c' } },
     );
   });
@@ -153,35 +153,35 @@ describe('Math.ceil', () => {
 describe('Math.floor', () => {
   it('floor(2.7) = 2', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[2.7e0], 'floorF'], 'ty': [['Float']], from: 'c' } },
+      { input: { id: '1', op: [2.7e0, 'floorF'], 'ty': ['Float'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 2 }], to: 'c' } },
     );
   });
 
   it('floor(-2.3) = -3', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[-2.3e0], 'floorF'], 'ty': [['Float']], from: 'c' } },
+      { input: { id: '1', op: [-2.3e0, 'floorF'], 'ty': ['Float'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: -3 }], to: 'c' } },
     );
   });
 
   it('floor(3.0) = 3', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[3.0e0], 'floorF'], 'ty': [['Float']], from: 'c' } },
+      { input: { id: '1', op: [3.0e0, 'floorF'], 'ty': ['Float'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 3 }], to: 'c' } },
     );
   });
 
   it('floor(Decimal 2.7) = 2', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[2.7], 'floorD'], 'ty': [['Decimal']], from: 'c' } },
+      { input: { id: '1', op: [2.7, 'floorD'], 'ty': ['Decimal'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 2 }], to: 'c' } },
     );
   });
 
   it('floor(Decimal -1.2) = -2', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[-1.2], 'floorD'], 'ty': [['Decimal']], from: 'c' } },
+      { input: { id: '1', op: [-1.2, 'floorD'], 'ty': ['Decimal'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: -2 }], to: 'c' } },
     );
   });
@@ -192,49 +192,49 @@ describe('Math.floor', () => {
 describe('Math.round', () => {
   it('round(2.3) = 2', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[2.3e0], 'roundF'], 'ty': [['Float']], from: 'c' } },
+      { input: { id: '1', op: [2.3e0, 'roundF'], 'ty': ['Float'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 2 }], to: 'c' } },
     );
   });
 
   it('round(2.5) = 3', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[2.5e0], 'roundF'], 'ty': [['Float']], from: 'c' } },
+      { input: { id: '1', op: [2.5e0, 'roundF'], 'ty': ['Float'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 3 }], to: 'c' } },
     );
   });
 
   it('round(-2.5) = -3 (half away from zero)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[-2.5e0], 'roundF'], 'ty': [['Float']], from: 'c' } },
+      { input: { id: '1', op: [-2.5e0, 'roundF'], 'ty': ['Float'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: -3 }], to: 'c' } },
     );
   });
 
   it('round(2.7) = 3', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[2.7e0], 'roundF'], 'ty': [['Float']], from: 'c' } },
+      { input: { id: '1', op: [2.7e0, 'roundF'], 'ty': ['Float'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 3 }], to: 'c' } },
     );
   });
 
   it('round(-0.5) = -1 (NOT 0, unlike JS Math.round)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[-5.0e-1], 'roundF'], 'ty': [['Float']], from: 'c' } },
+      { input: { id: '1', op: [-5.0e-1, 'roundF'], 'ty': ['Float'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: -1 }], to: 'c' } },
     );
   });
 
   it('round(Decimal 2.5) = 3', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[2.5], 'roundD'], 'ty': [['Decimal']], from: 'c' } },
+      { input: { id: '1', op: [2.5, 'roundD'], 'ty': ['Decimal'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 3 }], to: 'c' } },
     );
   });
 
   it('round(Decimal -2.5) = -3', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[-2.5], 'roundD'], 'ty': [['Decimal']], from: 'c' } },
+      { input: { id: '1', op: [-2.5, 'roundD'], 'ty': ['Decimal'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: -3 }], to: 'c' } },
     );
   });
@@ -245,28 +245,28 @@ describe('Math.round', () => {
 describe('Math.trunc', () => {
   it('trunc(2.7) = 2', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[2.7e0], 'truncF'], 'ty': [['Float']], from: 'c' } },
+      { input: { id: '1', op: [2.7e0, 'truncF'], 'ty': ['Float'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 2 }], to: 'c' } },
     );
   });
 
   it('trunc(-2.7) = -2', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[-2.7e0], 'truncF'], 'ty': [['Float']], from: 'c' } },
+      { input: { id: '1', op: [-2.7e0, 'truncF'], 'ty': ['Float'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: -2 }], to: 'c' } },
     );
   });
 
   it('trunc(Decimal 2.7) = 2', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[2.7], 'truncD'], 'ty': [['Decimal']], from: 'c' } },
+      { input: { id: '1', op: [2.7, 'truncD'], 'ty': ['Decimal'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 2 }], to: 'c' } },
     );
   });
 
   it('trunc(Decimal -2.7) = -2', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[-2.7], 'truncD'], 'ty': [['Decimal']], from: 'c' } },
+      { input: { id: '1', op: [-2.7, 'truncD'], 'ty': ['Decimal'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: -2 }], to: 'c' } },
     );
   });
@@ -277,35 +277,35 @@ describe('Math.trunc', () => {
 describe('Math.abs', () => {
   it('abs(-5) = 5 (Integer)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[-5], 'absI'], 'ty': [['Integer']], from: 'c' } },
+      { input: { id: '1', op: [-5, 'absI'], 'ty': ['Integer'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 5 }], to: 'c' } },
     );
   });
 
   it('abs(5) = 5 (Integer)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[5], 'absI'], 'ty': [['Integer']], from: 'c' } },
+      { input: { id: '1', op: [5, 'absI'], 'ty': ['Integer'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 5 }], to: 'c' } },
     );
   });
 
   it('abs(0) = 0 (Integer)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[0], 'absI'], 'ty': [['Integer']], from: 'c' } },
+      { input: { id: '1', op: [0, 'absI'], 'ty': ['Integer'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 0 }], to: 'c' } },
     );
   });
 
   it('abs(-3.14) = 3.14 (Float)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[-3.14e0], 'absF'], 'ty': [['Float']], from: 'c' } },
+      { input: { id: '1', op: [-3.14e0, 'absF'], 'ty': ['Float'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: 3.14 }], to: 'c' } },
     );
   });
 
   it('abs(-2.5) = 2.5 (Decimal)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[-2.5], 'absD'], 'ty': [['Decimal']], from: 'c' } },
+      { input: { id: '1', op: [-2.5, 'absD'], 'ty': ['Decimal'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Decimal' }], re: [{ result: 2.5 }], to: 'c' } },
     );
   });
@@ -316,56 +316,56 @@ describe('Math.abs', () => {
 describe('Math.sign', () => {
   it('sign(42) = 1', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[42], 'signI'], 'ty': [['Integer']], from: 'c' } },
+      { input: { id: '1', op: [42, 'signI'], 'ty': ['Integer'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 1 }], to: 'c' } },
     );
   });
 
   it('sign(-7) = -1', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[-7], 'signI'], 'ty': [['Integer']], from: 'c' } },
+      { input: { id: '1', op: [-7, 'signI'], 'ty': ['Integer'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: -1 }], to: 'c' } },
     );
   });
 
   it('sign(0) = 0', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[0], 'signI'], 'ty': [['Integer']], from: 'c' } },
+      { input: { id: '1', op: [0, 'signI'], 'ty': ['Integer'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 0 }], to: 'c' } },
     );
   });
 
   it('sign(3.14) = 1 (Float)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[3.14e0], 'signF'], 'ty': [['Float']], from: 'c' } },
+      { input: { id: '1', op: [3.14e0, 'signF'], 'ty': ['Float'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 1 }], to: 'c' } },
     );
   });
 
   it('sign(-2.0) = -1 (Float)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[-2.0e0], 'signF'], 'ty': [['Float']], from: 'c' } },
+      { input: { id: '1', op: [-2.0e0, 'signF'], 'ty': ['Float'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: -1 }], to: 'c' } },
     );
   });
 
   it('sign(2.5) = 1 (Decimal)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[2.5], 'signD'], 'ty': [['Decimal']], from: 'c' } },
+      { input: { id: '1', op: [2.5, 'signD'], 'ty': ['Decimal'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 1 }], to: 'c' } },
     );
   });
 
   it('sign(-3.7) = -1 (Decimal)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[-3.7], 'signD'], 'ty': [['Decimal']], from: 'c' } },
+      { input: { id: '1', op: [-3.7, 'signD'], 'ty': ['Decimal'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: -1 }], to: 'c' } },
     );
   });
 
   it('sign(0.0) = 0 (Decimal)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[0.0], 'signD'], 'ty': [['Decimal']], from: 'c' } },
+      { input: { id: '1', op: [0.0, 'signD'], 'ty': ['Decimal'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 0 }], to: 'c' } },
     );
   });
@@ -425,7 +425,7 @@ describe('Math.min / Math.max', () => {
 
   it('min(a) = a (single arg identity)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[42], 'min1I'], 'ty': [['Integer']], from: 'c' } },
+      { input: { id: '1', op: [42, 'min1I'], 'ty': ['Integer'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 42 }], to: 'c' } },
     );
   });
@@ -450,28 +450,28 @@ describe('Math.min / Math.max', () => {
 describe('Math.sqrt', () => {
   it('sqrt(4.0) = 2.0', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[4.0e0], 'sqrtF'], 'ty': [['Float']], from: 'c' } },
+      { input: { id: '1', op: [4.0e0, 'sqrtF'], 'ty': ['Float'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: 2.0 }], to: 'c' } },
     );
   });
 
   it('sqrt(2.0) ≈ 1.4142...', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[2.0e0], 'sqrtF'], 'ty': [['Float']], from: 'c' } },
+      { input: { id: '1', op: [2.0e0, 'sqrtF'], 'ty': ['Float'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: Math.sqrt(2) }], to: 'c' } },
     );
   });
 
   it('sqrt(9) = 3.0 (Integer → Float)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[9], 'sqrtI'], 'ty': [['Integer']], from: 'c' } },
+      { input: { id: '1', op: [9, 'sqrtI'], 'ty': ['Integer'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: 3.0 }], to: 'c' } },
     );
   });
 
   it('sqrt(Decimal 4.0) = 2.0 (Decimal → Float)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[4.0], 'sqrtD'], 'ty': [['Decimal']], from: 'c' } },
+      { input: { id: '1', op: [4.0, 'sqrtD'], 'ty': ['Decimal'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: 2.0 }], to: 'c' } },
     );
   });
@@ -482,56 +482,56 @@ describe('Math.sqrt', () => {
 describe('Math.exp / Math.log', () => {
   it('exp(0.0) = 1.0', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[0.0e0], 'expF'], 'ty': [['Float']], from: 'c' } },
+      { input: { id: '1', op: [0.0e0, 'expF'], 'ty': ['Float'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: 1.0 }], to: 'c' } },
     );
   });
 
   it('exp(1.0) = e', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[1.0e0], 'expF'], 'ty': [['Float']], from: 'c' } },
+      { input: { id: '1', op: [1.0e0, 'expF'], 'ty': ['Float'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: Math.E }], to: 'c' } },
     );
   });
 
   it('exp(0) = 1.0 (Integer → Float)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[0], 'expI'], 'ty': [['Integer']], from: 'c' } },
+      { input: { id: '1', op: [0, 'expI'], 'ty': ['Integer'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: 1.0 }], to: 'c' } },
     );
   });
 
   it('exp(Decimal 1.0) = e (Decimal → Float)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[1.0], 'expD'], 'ty': [['Decimal']], from: 'c' } },
+      { input: { id: '1', op: [1.0, 'expD'], 'ty': ['Decimal'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: Math.E }], to: 'c' } },
     );
   });
 
   it('log(1.0) = 0.0', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[1.0e0], 'logF'], 'ty': [['Float']], from: 'c' } },
+      { input: { id: '1', op: [1.0e0, 'logF'], 'ty': ['Float'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: 0.0 }], to: 'c' } },
     );
   });
 
   it('log(e) = 1.0', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[Math.E], 'logF'], 'ty': [['Float']], from: 'c' } },
+      { input: { id: '1', op: [Math.E, 'logF'], 'ty': ['Float'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: 1.0 }], to: 'c' } },
     );
   });
 
   it('log(1) = 0.0 (Integer → Float)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[1], 'logI'], 'ty': [['Integer']], from: 'c' } },
+      { input: { id: '1', op: [1, 'logI'], 'ty': ['Integer'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: 0.0 }], to: 'c' } },
     );
   });
 
   it('log(Decimal 1.0) = 0.0 (Decimal → Float)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[1.0], 'logD'], 'ty': [['Decimal']], from: 'c' } },
+      { input: { id: '1', op: [1.0, 'logD'], 'ty': ['Decimal'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: 0.0 }], to: 'c' } },
     );
   });
@@ -570,63 +570,63 @@ describe('Math.exp / Math.log', () => {
 describe('Math trigonometry', () => {
   it('sin(0.0) = 0.0', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[0.0e0], 'sinF'], 'ty': [['Float']], from: 'c' } },
+      { input: { id: '1', op: [0.0e0, 'sinF'], 'ty': ['Float'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: 0.0 }], to: 'c' } },
     );
   });
 
   it('sin(0) = 0.0 (Integer → Float)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[0], 'sinI'], 'ty': [['Integer']], from: 'c' } },
+      { input: { id: '1', op: [0, 'sinI'], 'ty': ['Integer'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: 0.0 }], to: 'c' } },
     );
   });
 
   it('sin(Decimal 0.0) = 0.0 (Decimal → Float)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[0.0], 'sinD'], 'ty': [['Decimal']], from: 'c' } },
+      { input: { id: '1', op: [0.0, 'sinD'], 'ty': ['Decimal'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: 0.0 }], to: 'c' } },
     );
   });
 
   it('cos(0.0) = 1.0', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[0.0e0], 'cosF'], 'ty': [['Float']], from: 'c' } },
+      { input: { id: '1', op: [0.0e0, 'cosF'], 'ty': ['Float'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: 1.0 }], to: 'c' } },
     );
   });
 
   it('cos(0) = 1.0 (Integer → Float)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[0], 'cosI'], 'ty': [['Integer']], from: 'c' } },
+      { input: { id: '1', op: [0, 'cosI'], 'ty': ['Integer'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: 1.0 }], to: 'c' } },
     );
   });
 
   it('cos(Decimal 0.0) = 1.0 (Decimal → Float)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[0.0], 'cosD'], 'ty': [['Decimal']], from: 'c' } },
+      { input: { id: '1', op: [0.0, 'cosD'], 'ty': ['Decimal'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: 1.0 }], to: 'c' } },
     );
   });
 
   it('tan(0.0) = 0.0', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[0.0e0], 'tanF'], 'ty': [['Float']], from: 'c' } },
+      { input: { id: '1', op: [0.0e0, 'tanF'], 'ty': ['Float'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: 0.0 }], to: 'c' } },
     );
   });
 
   it('tan(0) = 0.0 (Integer → Float)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[0], 'tanI'], 'ty': [['Integer']], from: 'c' } },
+      { input: { id: '1', op: [0, 'tanI'], 'ty': ['Integer'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: 0.0 }], to: 'c' } },
     );
   });
 
   it('tan(Decimal 0.0) = 0.0 (Decimal → Float)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[0.0], 'tanD'], 'ty': [['Decimal']], from: 'c' } },
+      { input: { id: '1', op: [0.0, 'tanD'], 'ty': ['Decimal'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: 0.0 }], to: 'c' } },
     );
   });
@@ -634,77 +634,77 @@ describe('Math trigonometry', () => {
   it('sin(pi/2) ≈ 1.0', async () => {
     const halfPi = Math.PI / 2;
     await expectBehavior(script,
-      { input: { id: '1', op: [[halfPi], 'sinF'], 'ty': [['Float']], from: 'c' } },
+      { input: { id: '1', op: [halfPi, 'sinF'], 'ty': ['Float'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: Math.sin(halfPi) }], to: 'c' } },
     );
   });
 
   it('cos(pi) ≈ -1.0', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[Math.PI], 'cosF'], 'ty': [['Float']], from: 'c' } },
+      { input: { id: '1', op: [Math.PI, 'cosF'], 'ty': ['Float'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: Math.cos(Math.PI) }], to: 'c' } },
     );
   });
 
   it('asin(1.0) ≈ pi/2', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[1.0e0], 'asinF'], 'ty': [['Float']], from: 'c' } },
+      { input: { id: '1', op: [1.0e0, 'asinF'], 'ty': ['Float'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: Math.asin(1.0) }], to: 'c' } },
     );
   });
 
   it('asin(1) ≈ pi/2 (Integer → Float)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[1], 'asinI'], 'ty': [['Integer']], from: 'c' } },
+      { input: { id: '1', op: [1, 'asinI'], 'ty': ['Integer'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: Math.asin(1.0) }], to: 'c' } },
     );
   });
 
   it('asin(Decimal 1.0) ≈ pi/2 (Decimal → Float)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[1.0], 'asinD'], 'ty': [['Decimal']], from: 'c' } },
+      { input: { id: '1', op: [1.0, 'asinD'], 'ty': ['Decimal'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: Math.asin(1.0) }], to: 'c' } },
     );
   });
 
   it('acos(1.0) = 0.0', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[1.0e0], 'acosF'], 'ty': [['Float']], from: 'c' } },
+      { input: { id: '1', op: [1.0e0, 'acosF'], 'ty': ['Float'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: 0.0 }], to: 'c' } },
     );
   });
 
   it('acos(1) = 0.0 (Integer → Float)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[1], 'acosI'], 'ty': [['Integer']], from: 'c' } },
+      { input: { id: '1', op: [1, 'acosI'], 'ty': ['Integer'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: 0.0 }], to: 'c' } },
     );
   });
 
   it('acos(Decimal 1.0) = 0.0 (Decimal → Float)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[1.0], 'acosD'], 'ty': [['Decimal']], from: 'c' } },
+      { input: { id: '1', op: [1.0, 'acosD'], 'ty': ['Decimal'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: 0.0 }], to: 'c' } },
     );
   });
 
   it('atan(1.0) ≈ pi/4', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[1.0e0], 'atanF'], 'ty': [['Float']], from: 'c' } },
+      { input: { id: '1', op: [1.0e0, 'atanF'], 'ty': ['Float'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: Math.atan(1.0) }], to: 'c' } },
     );
   });
 
   it('atan(0) = 0.0 (Integer → Float)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[0], 'atanI'], 'ty': [['Integer']], from: 'c' } },
+      { input: { id: '1', op: [0, 'atanI'], 'ty': ['Integer'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: 0.0 }], to: 'c' } },
     );
   });
 
   it('atan(Decimal 1.0) ≈ pi/4 (Decimal → Float)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[1.0], 'atanD'], 'ty': [['Decimal']], from: 'c' } },
+      { input: { id: '1', op: [1.0, 'atanD'], 'ty': ['Decimal'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: Math.atan(1.0) }], to: 'c' } },
     );
   });
@@ -824,7 +824,7 @@ describe('Math constants', () => {
 
   it('Math.sin(Math.pi / 2.0) ≈ 1.0 (used in expression)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[2.0e0], 'usePi'], 'ty': [['Float']], from: 'c' } },
+      { input: { id: '1', op: [2.0e0, 'usePi'], 'ty': ['Float'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: Math.sin(Math.PI / 2) }], to: 'c' } },
     );
   });
@@ -835,126 +835,126 @@ describe('Math constants', () => {
 describe('Math hyperbolic', () => {
   it('sinh(0.0) = 0.0', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[0.0e0], 'sinhF'], 'ty': [['Float']], from: 'c' } },
+      { input: { id: '1', op: [0.0e0, 'sinhF'], 'ty': ['Float'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: 0.0 }], to: 'c' } },
     );
   });
 
   it('sinh(1.0) ≈ 1.1752...', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[1.0e0], 'sinhF'], 'ty': [['Float']], from: 'c' } },
+      { input: { id: '1', op: [1.0e0, 'sinhF'], 'ty': ['Float'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: Math.sinh(1.0) }], to: 'c' } },
     );
   });
 
   it('sinh(0) = 0.0 (Integer → Float)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[0], 'sinhI'], 'ty': [['Integer']], from: 'c' } },
+      { input: { id: '1', op: [0, 'sinhI'], 'ty': ['Integer'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: 0.0 }], to: 'c' } },
     );
   });
 
   it('sinh(Decimal 1.0) (Decimal → Float)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[1.0], 'sinhD'], 'ty': [['Decimal']], from: 'c' } },
+      { input: { id: '1', op: [1.0, 'sinhD'], 'ty': ['Decimal'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: Math.sinh(1.0) }], to: 'c' } },
     );
   });
 
   it('cosh(0.0) = 1.0', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[0.0e0], 'coshF'], 'ty': [['Float']], from: 'c' } },
+      { input: { id: '1', op: [0.0e0, 'coshF'], 'ty': ['Float'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: 1.0 }], to: 'c' } },
     );
   });
 
   it('cosh(0) = 1.0 (Integer → Float)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[0], 'coshI'], 'ty': [['Integer']], from: 'c' } },
+      { input: { id: '1', op: [0, 'coshI'], 'ty': ['Integer'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: 1.0 }], to: 'c' } },
     );
   });
 
   it('cosh(Decimal 0.0) = 1.0 (Decimal → Float)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[0.0], 'coshD'], 'ty': [['Decimal']], from: 'c' } },
+      { input: { id: '1', op: [0.0, 'coshD'], 'ty': ['Decimal'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: 1.0 }], to: 'c' } },
     );
   });
 
   it('tanh(0.0) = 0.0', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[0.0e0], 'tanhF'], 'ty': [['Float']], from: 'c' } },
+      { input: { id: '1', op: [0.0e0, 'tanhF'], 'ty': ['Float'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: 0.0 }], to: 'c' } },
     );
   });
 
   it('tanh(0) = 0.0 (Integer → Float)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[0], 'tanhI'], 'ty': [['Integer']], from: 'c' } },
+      { input: { id: '1', op: [0, 'tanhI'], 'ty': ['Integer'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: 0.0 }], to: 'c' } },
     );
   });
 
   it('tanh(Decimal 0.0) = 0.0 (Decimal → Float)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[0.0], 'tanhD'], 'ty': [['Decimal']], from: 'c' } },
+      { input: { id: '1', op: [0.0, 'tanhD'], 'ty': ['Decimal'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: 0.0 }], to: 'c' } },
     );
   });
 
   it('asinh(0.0) = 0.0', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[0.0e0], 'asinhF'], 'ty': [['Float']], from: 'c' } },
+      { input: { id: '1', op: [0.0e0, 'asinhF'], 'ty': ['Float'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: 0.0 }], to: 'c' } },
     );
   });
 
   it('asinh(1) = 0.881... (Integer → Float)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[1], 'asinhI'], 'ty': [['Integer']], from: 'c' } },
+      { input: { id: '1', op: [1, 'asinhI'], 'ty': ['Integer'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: Math.asinh(1) }], to: 'c' } },
     );
   });
 
   it('asinh(Decimal 1.0) (Decimal → Float)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[1.0], 'asinhD'], 'ty': [['Decimal']], from: 'c' } },
+      { input: { id: '1', op: [1.0, 'asinhD'], 'ty': ['Decimal'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: Math.asinh(1) }], to: 'c' } },
     );
   });
 
   it('acosh(1.0) = 0.0', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[1.0e0], 'acoshF'], 'ty': [['Float']], from: 'c' } },
+      { input: { id: '1', op: [1.0e0, 'acoshF'], 'ty': ['Float'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: 0.0 }], to: 'c' } },
     );
   });
 
   it('acosh(1) = 0.0 (Integer → Float)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[1], 'acoshI'], 'ty': [['Integer']], from: 'c' } },
+      { input: { id: '1', op: [1, 'acoshI'], 'ty': ['Integer'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: 0.0 }], to: 'c' } },
     );
   });
 
   it('acosh(Decimal 1.0) = 0.0 (Decimal → Float)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[1.0], 'acoshD'], 'ty': [['Decimal']], from: 'c' } },
+      { input: { id: '1', op: [1.0, 'acoshD'], 'ty': ['Decimal'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: 0.0 }], to: 'c' } },
     );
   });
 
   it('atanh(0.0) = 0.0', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[0.0e0], 'atanhF'], 'ty': [['Float']], from: 'c' } },
+      { input: { id: '1', op: [0.0e0, 'atanhF'], 'ty': ['Float'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: 0.0 }], to: 'c' } },
     );
   });
 
   it('atanh(Decimal 0.5) ≈ 0.5493...', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[0.5], 'atanhD'], 'ty': [['Decimal']], from: 'c' } },
+      { input: { id: '1', op: [0.5, 'atanhD'], 'ty': ['Decimal'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: expect.closeTo(Math.atanh(0.5), 14) }], to: 'c' } },
     );
   });

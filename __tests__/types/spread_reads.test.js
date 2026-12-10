@@ -58,49 +58,49 @@ describe('a spread read of a type\'s value', () => {
   it('a one-field type presents itself as its field\'s type', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'shown', from: 'c' } },
-      { output: { id: '1', re: ['<hi>'], ty: ['Text'], to: 'c' } },
+      { output: { id: '1', re: '<hi>', ty: 'Text', to: 'c' } },
     );
   });
 
   it('a spread reads its field past the presentation', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'raw', from: 'c' } },
-      { output: { id: '1', re: ['hi'], ty: ['Text'], to: 'c' } },
+      { output: { id: '1', re: 'hi', ty: 'Text', to: 'c' } },
     );
   });
 
   it('into a typed bind', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'typed', from: 'c' } },
-      { output: { id: '1', re: ['hi'], ty: ['Text'], to: 'c' } },
+      { output: { id: '1', re: 'hi', ty: 'Text', to: 'c' } },
     );
   });
 
   it('destructured, a spread of many fields is its fields', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'spread', from: 'c' } },
-      { output: { id: '1', re: [12], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 12, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a destructure\'s names take their fields\' types', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'destructured', from: 'c' } },
-      { output: { id: '1', re: [7], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 7, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('the first field, the rest accounted for by _ or ...', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'first', from: 'c' } },
-      { output: { id: '1', re: [6], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 6, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a bind takes the one positional field, leaving the named ones', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'mixed', from: 'c' } },
-      { output: { id: '1', re: [7], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 7, ty: 'Integer', to: 'c' } },
     );
   });
 });

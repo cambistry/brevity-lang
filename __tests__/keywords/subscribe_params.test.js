@@ -94,10 +94,10 @@ describe('subscribe — a param named as a cell', () => {
         { input: { id: '1', re: [{ columns: 80, rows: 24 }], ty: [{ columns: 'Integer', rows: 'Integer' }] } },
         { input: { id: 'b', op: 'seen', from: 'c' } },
         { output: { id: 'b', re: [80, ['a', 'b']], ty: ['Integer', ['%t', 'List', ['Text']]], to: 'c' } },
-        { input: { id: 'n', op: [[4], 'named'], ty: [['Integer']], from: 'c' } },
-        { output: { id: 'n', re: [5], ty: ['Integer'], to: 'c' } },
+        { input: { id: 'n', op: [4, 'named'], ty: ['Integer'], from: 'c' } },
+        { output: { id: 'n', re: 5, ty: 'Integer', to: 'c' } },
         { input: { id: 'l', op: 'lambda!', from: 'c' } },
-        { output: { id: 'l', re: [7], ty: ['Integer'], to: 'c' } },
+        { output: { id: 'l', re: 7, ty: 'Integer', to: 'c' } },
       ],
     });
   });

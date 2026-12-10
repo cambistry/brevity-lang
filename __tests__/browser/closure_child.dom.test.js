@@ -196,8 +196,8 @@ describe('template emission — structured children wire shape', () => {
 
     it('the self address `#<:>` in a reply is promoted to the sender', async () => {
       await expectEmission('a *Integer = 0\n@inc! = (i Integer) -> { a <- a + i }\n',
-        { input: { id: '1', op: [[1], 'inc!'], 'ty': [['Integer']], from: 'c' } },
-        { output: expect.objectContaining({ id: '1', re: ['#<main>'], from: 'main' }) },
+        { input: { id: '1', op: [1, 'inc!'], 'ty': ['Integer'], from: 'c' } },
+        { output: expect.objectContaining({ id: '1', re: '#<main>', from: 'main' }) },
       );
     });
   });
@@ -221,7 +221,7 @@ describe('template emission — structured children wire shape', () => {
           to: 'HTML:div',
         }) },
         { input: { id: '2', op: '$sub', to: ':create:@0', from: 'c' } },
-        { output: expect.objectContaining({ id: '2', re: ['hello'], to: 'c' }) },
+        { output: expect.objectContaining({ id: '2', re: 'hello', to: 'c' }) },
       );
     });
   });

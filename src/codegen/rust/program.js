@@ -2536,8 +2536,8 @@ impl Binding {
     }
 }
 
-// A reply is a return Tuple, and its wire form is a list: an address is its
-// one value (re: ["#<…>"], ty: [t]), named values its last (re: [{ … }]). A
+// A reply is a return Tuple, held as a list (bv_opre_out collapses a one-slot one as it
+// leaves): an address is its one value (re: ["#<…>"], ty: [t]), named values its last (re: [{ … }]). A
 // self-return with no tag is the file's, which no \`new\` built: \`*\`.
 #[allow(dead_code)]
 fn bv_wrap_reply(re: Value, ty: Option<Value>) -> (Value, Option<Value>) {
@@ -2551,8 +2551,8 @@ fn bv_wrap_reply(re: Value, ty: Option<Value>) -> (Value, Option<Value>) {
 }
 
 // The address a reply names, unbracketed: its one positional value, re: ["#<…>"], beside
-// any named ones (a Dir's path). One with no address in it names its sender. A re that
-// isn't a list is malformed (null).
+// any named ones (a Dir's path), as the program holds it (bv_opre_in brackets it as it
+// arrives). One with no address in it names its sender. A re that isn't a list is malformed (null).
 #[allow(dead_code)]
 fn bv_new_reply_addr(msg: &Value) -> Value {
     let from = || msg.get("from").cloned().unwrap_or(Value::Null);
@@ -2757,11 +2757,14 @@ fn bv_as_try(v: &Value, d: &Value) -> Option<Value> {
         return out.map(Value::Array);
     }
     let fields = o.get("f")?.as_array()?;
+    // A type of one positional field comes as that field's value, unless it is a tuple.
+    let keys: Vec<&str> = fields.iter().map(|f| f[0].as_str().unwrap_or("")).collect();
+    let wrapped;
+    let v = if bv_pos(&keys) == 1 && !v.is_object() && !bv_type_tuple(v, keys.len()) { wrapped = json!([v.clone()]); &wrapped } else { v };
     let mut src: Map<String, Value> = match v {
         Value::Object(m) => m.clone(),
         Value::Array(a) => {
             // A typed value's wire list: its positional values, then its named object.
-            let keys: Vec<&str> = fields.iter().map(|f| f[0].as_str().unwrap_or("")).collect();
             let (vals, named) = bv_wire_split(a, bv_pos(&keys), keys.len());
             let mut m = named.cloned().unwrap_or_default();
             for (k, x) in keys.iter().zip(vals.iter()) { m.insert(k.to_string(), x.clone()); }
@@ -2795,11 +2798,6 @@ fn bv_as_try(v: &Value, d: &Value) -> Option<Value> {
 // Renders v as the type d describes, or ends the enclosing call with an ex naming both.
 fn bv_as(v0: &Value, d: &Value, name: &str) -> Value {
     let is_list = d.get("l").is_some();
-    // A type of one positional field travels as a list of one: read it as the type
-    // before reading it as a reply of one value.
-    if d.get("t").is_some() && matches!(v0, Value::Array(a) if a.len() == 1) {
-        if let Some(r) = bv_as_try(v0, d) { return r; }
-    }
     let v = match v0 {
         Value::Array(a) if a.len() == 1 && !is_list => &a[0],
         _ => v0,
@@ -3244,6 +3242,9 @@ fn bv_to_wire(v: &Value, fields: &[&str]) -> Value {
         .map(|f| m.get(*f).map(bv_wire_field).unwrap_or(Value::Null))
         .collect();
     if !named.is_empty() { out.push(Value::Object(named)); }
+    // A type of one positional field, with no named value, travels as that field's value: an empty
+    // List excepted, as [] is the tuple of nothing.
+    if pos == 1 && out.len() == 1 && !out[0].as_array().is_some_and(|a| a.is_empty()) { return out.remove(0); }
     Value::Array(out)
 }
 
@@ -3260,10 +3261,27 @@ fn bv_wire_field(v: &Value) -> Value {
 }
 
 #[allow(dead_code)]
+// A typed value of a type of one positional field in its bracketed form: nothing, an empty List,
+// or with its named part.
+#[allow(dead_code)]
+fn bv_type_tuple(p: &Value, n_fields: usize) -> bool {
+    match p.as_array() {
+        Some(a) if a.is_empty() => true,
+        Some(a) if a.len() == 1 && a[0].as_array().is_some_and(|x| x.is_empty()) => true,
+        Some(a) => n_fields > 1 && a.len() <= 2 && a.last().is_some_and(|l| l.is_object()),
+        None => false,
+    }
+}
 fn bv_from_wire(tag: &str, payload: &Value, fields: &[&str]) -> Value {
     let name = match bv_type_name(tag) { Some(n) => n, None => return payload.clone() };
-    let arr = match payload { Value::Array(a) => a, _ => return payload.clone() };
+    // A typed value handed on in this process is one already.
+    if payload.get("__type").is_some() { return payload.clone(); }
     let pos = bv_pos(fields);
+    // A type of one positional field comes as that field's value, unless it is a tuple: [],
+    // [[]] (an empty List), [v, { k }], or [{ k }] with the positional absent.
+    let wrapped;
+    let payload = if pos == 1 && !bv_type_tuple(payload, fields.len()) { wrapped = json!([payload.clone()]); &wrapped } else { payload };
+    let arr = match payload { Value::Array(a) => a, _ => return payload.clone() };
     let (vals, named) = bv_wire_split(arr, pos, fields.len());
     let mut out = Map::new();
     out.insert("__type".to_string(), Value::String(name.to_string()));
@@ -4006,8 +4024,8 @@ fn main() {
         let mut out = stdout.lock();
         for msg in rx {
             // A hole of live text's parts leaves as its address; a Tuple held as a Value, as its
-            // entries (bv_untuple).
-            let msg = bv_untuple(Actor::bv_live_holes(msg));
+            // entries (bv_untuple); a one-slot tuple as its value (bv_opre_out).
+            let msg = bv_opre_out(bv_untuple(Actor::bv_live_holes(msg)));
             serde_json::to_writer(&mut out, &msg).unwrap();
             out.write_all(b"\\n").unwrap();
             out.flush().unwrap();

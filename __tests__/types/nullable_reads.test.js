@@ -31,43 +31,43 @@ describe('a nullable read — at run time', () => {
 
   it('as T replies the element, and fails on a missing one', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[1], 'at'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '1', re: [20], ty: ['Integer'], to: 'c' } },
-      { input: { id: '2', op: [[5], 'at'], ty: [['Integer']], from: 'c' } },
+      { input: { id: '1', op: [1, 'at'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '1', re: 20, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: [5, 'at'], ty: ['Integer'], from: 'c' } },
       { output: { id: '2', ex: { at: 'as Integer: got null' }, to: 'c' } },
     );
   });
 
   it('?? gives the default, and a guard narrows the name', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[0], 'orZero'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '1', re: [11], ty: ['Integer'], to: 'c' } },
-      { input: { id: '2', op: [[5], 'orZero'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '2', re: [1], ty: ['Integer'], to: 'c' } },
-      { input: { id: '3', op: [[1], 'guarded'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '3', re: [21], ty: ['Integer'], to: 'c' } },
-      { input: { id: '4', op: [[5], 'guarded'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '4', re: [0], ty: ['Integer'], to: 'c' } },
+      { input: { id: '1', op: [0, 'orZero'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '1', re: 11, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: [5, 'orZero'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '2', re: 1, ty: 'Integer', to: 'c' } },
+      { input: { id: '3', op: [1, 'guarded'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '3', re: 21, ty: 'Integer', to: 'c' } },
+      { input: { id: '4', op: [5, 'guarded'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '4', re: 0, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a List[T?] gives its null element as a missing one', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[0], 'maybe'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '1', re: [1], ty: ['Integer'], to: 'c' } },
-      { input: { id: '2', op: [[1], 'maybe'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '2', re: [null], ty: ['null'], to: 'c' } },
-      { input: { id: '3', op: [[7], 'maybe'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '3', re: [null], ty: ['null'], to: 'c' } },
+      { input: { id: '1', op: [0, 'maybe'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '1', re: 1, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: [1, 'maybe'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '2', re: null, ty: 'null', to: 'c' } },
+      { input: { id: '3', op: [7, 'maybe'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '3', re: null, ty: 'null', to: 'c' } },
     );
   });
 
   it('#{} of a null is the empty string', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[0], 'shown'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '1', re: ['<1>'], ty: ['Text'], to: 'c' } },
-      { input: { id: '2', op: [[1], 'shown'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '2', re: ['<>'], ty: ['Text'], to: 'c' } },
+      { input: { id: '1', op: [0, 'shown'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '1', re: '<1>', ty: 'Text', to: 'c' } },
+      { input: { id: '2', op: [1, 'shown'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '2', re: '<>', ty: 'Text', to: 'c' } },
     );
   });
 });

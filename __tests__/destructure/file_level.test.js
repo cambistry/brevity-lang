@@ -17,17 +17,17 @@ describe('a destructure at file level', () => {
   it('binds each name as a cell, read by the file\'s functions', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'get', from: 'c' } },
-      { output: { id: '1', re: [38], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 38, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('each is a cell of its own: a write to one is read back, the others as they were', async () => {
     await expectBehavior(script,
-      { input: { op: [[7], 'setA.'], ty: [['Integer']], from: 'c' } },
+      { input: { op: [7, 'setA.'], ty: ['Integer'], from: 'c' } },
       { input: { id: '1', op: 'getA', from: 'c' } },
-      { output: { id: '1', re: [7], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 7, ty: 'Integer', to: 'c' } },
       { input: { id: '2', op: 'get', from: 'c' } },
-      { output: { id: '2', re: [44], ty: ['Integer'], to: 'c' } },
+      { output: { id: '2', re: 44, ty: 'Integer', to: 'c' } },
     );
   });
 });

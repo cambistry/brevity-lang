@@ -31,8 +31,8 @@ describe('a reply addressed to a scope of the file actor', () => {
       expects: [
         { input: { id: 'a', op: 'g', from: 'c' } },
         { output: { id: '1', op: 'one', to: 'svc.bv', from: ':g' } },
-        { input: { id: '1', re: [4], ty: ['Integer'], to: ':g' } },
-        { output: { id: 'a', re: [5], ty: ['Integer'], to: 'c' } },
+        { input: { id: '1', re: 4, ty: 'Integer', to: ':g' } },
+        { output: { id: 'a', re: 5, ty: 'Integer', to: 'c' } },
       ],
     });
   });
@@ -42,8 +42,8 @@ describe('a reply addressed to a scope of the file actor', () => {
       expects: [
         { input: { id: 'a', op: 'p', from: 'c' } },
         { output: { id: '1', op: 'one', to: 'svc.bv', from: ':#h' } },
-        { input: { id: '1', re: [4], ty: ['Integer'], to: ':#h' } },
-        { output: { id: 'a', re: [40], ty: ['Integer'], to: 'c' } },
+        { input: { id: '1', re: 4, ty: 'Integer', to: ':#h' } },
+        { output: { id: 'a', re: 40, ty: 'Integer', to: 'c' } },
       ],
     });
   });
@@ -53,8 +53,8 @@ describe('a reply addressed to a scope of the file actor', () => {
       expects: [
         { input: { id: 'a', op: 'l', from: 'c' } },
         { output: { id: '1', op: 'one', to: 'svc.bv', from: ':l:@0' } },
-        { input: { id: '1', re: [4], ty: ['Integer'], to: ':l:@0' } },
-        { output: { id: 'a', re: [[5]], ty: [['%t', 'List', ['Integer']]], to: 'c' } },
+        { input: { id: '1', re: 4, ty: 'Integer', to: ':l:@0' } },
+        { output: { id: 'a', re: [5], ty: ['%t', 'List', ['Integer']], to: 'c' } },
       ],
     });
   });
@@ -75,11 +75,11 @@ describe('a reply addressed to a function of an instance', () => {
     await createActor(script, {
       expects: [
         { input: { id: 'a', op: '$new', to: ':Box', from: 'c' } },
-        { output: { id: 'a', re: ['#<:Box:1>'], ty: [':Box'], to: 'c', from: ':Box' } },
+        { output: { id: 'a', re: '#<:Box:1>', ty: ':Box', to: 'c', from: ':Box' } },
         { input: { id: 'b', op: 'get', to: ':Box:1', from: 'c' } },
         { output: expect.objectContaining({ id: '1', op: 'one' }) },
-        { input: { id: '1', re: [4], ty: ['Integer'], to: ':Box:1:get' } },
-        { output: { id: 'b', re: [5], ty: ['Integer'], to: 'c', from: ':Box:1' } },
+        { input: { id: '1', re: 4, ty: 'Integer', to: ':Box:1:get' } },
+        { output: { id: 'b', re: 5, ty: 'Integer', to: 'c', from: ':Box:1' } },
       ],
     });
   });

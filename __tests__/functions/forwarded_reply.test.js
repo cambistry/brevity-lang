@@ -261,21 +261,21 @@ describe('a reply that forwards one call', () => {
       { input: { id: '2', op: 'mixed', from: 'c' } },
       { output: { id: '2', re: [1, { x: 'y' }], ty: ['Integer', { x: 'Text' }], to: 'c' } },
       { input: { id: '3', op: 'one', from: 'c' } },
-      { output: { id: '3', re: [1], ty: ['Integer'], to: 'c' } },
+      { output: { id: '3', re: 1, ty: 'Integer', to: 'c' } },
       { input: { id: '4', op: 'two', from: 'c' } },
       { output: { id: '4', re: [-1, -1], ty: ['Integer', 'Integer'], to: 'c' } },
       { input: { id: '5', op: 'summed', from: 'c' } },
-      { output: { id: '5', re: [3], ty: ['Integer'], to: 'c' } },
+      { output: { id: '5', re: 3, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('from a guard, each branch of a tail if, and a class\'s function', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[0], 'guarded'], ty: [['Integer']], from: 'c' } },
+      { input: { id: '1', op: [0, 'guarded'], ty: ['Integer'], from: 'c' } },
       { output: { id: '1', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
-      { input: { id: '2', op: [[0], 'branched'], ty: [['Integer']], from: 'c' } },
+      { input: { id: '2', op: [0, 'branched'], ty: ['Integer'], from: 'c' } },
       { output: { id: '2', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
-      { input: { id: '3', op: [[1], 'branched'], ty: [['Integer']], from: 'c' } },
+      { input: { id: '3', op: [1, 'branched'], ty: ['Integer'], from: 'c' } },
       { output: { id: '3', re: [1, { x: 'y' }], ty: ['Integer', { x: 'Text' }], to: 'c' } },
       { input: { id: '4', op: 'inClass', from: 'c' } },
       { output: { id: '4', re: [3, 4], ty: ['Integer', 'Integer'], to: 'c' } },
@@ -284,17 +284,17 @@ describe('a reply that forwards one call', () => {
 
   it('a returned if: each branch\'s reply whole, in an else if, from a guard', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[0], 'returnedIf'], ty: [['Integer']], from: 'c' } },
+      { input: { id: '1', op: [0, 'returnedIf'], ty: ['Integer'], from: 'c' } },
       { output: { id: '1', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
-      { input: { id: '2', op: [[1], 'returnedIf'], ty: [['Integer']], from: 'c' } },
+      { input: { id: '2', op: [1, 'returnedIf'], ty: ['Integer'], from: 'c' } },
       { output: { id: '2', re: [1, { x: 'y' }], ty: ['Integer', { x: 'Text' }], to: 'c' } },
-      { input: { id: '3', op: [[1], 'returnedElseIf'], ty: [['Integer']], from: 'c' } },
+      { input: { id: '3', op: [1, 'returnedElseIf'], ty: ['Integer'], from: 'c' } },
       { output: { id: '3', re: [1, { x: 'y' }], ty: ['Integer', { x: 'Text' }], to: 'c' } },
-      { input: { id: '4', op: [[2], 'returnedElseIf'], ty: [['Integer']], from: 'c' } },
+      { input: { id: '4', op: [2, 'returnedElseIf'], ty: ['Integer'], from: 'c' } },
       { output: { id: '4', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
-      { input: { id: '5', op: [[6], 'guardedIf'], ty: [['Integer']], from: 'c' } },
+      { input: { id: '5', op: [6, 'guardedIf'], ty: ['Integer'], from: 'c' } },
       { output: { id: '5', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
-      { input: { id: '6', op: [[0], 'guardedIf'], ty: [['Integer']], from: 'c' } },
+      { input: { id: '6', op: [0, 'guardedIf'], ty: ['Integer'], from: 'c' } },
       { output: { id: '6', re: [0, 0], ty: ['Integer', 'Integer'], to: 'c' } },
     );
   });
@@ -310,7 +310,7 @@ describe('a reply that forwards one call', () => {
       { input: { id: '4', op: 'inherited', from: 'c' } },
       { output: { id: '4', re: [{ value: 13 }], ty: [{ value: 'Integer' }], to: 'c' } },
       { input: { id: '5', op: 'pairs', from: 'c' } },
-      { output: { id: '5', re: [3], ty: ['Integer'], to: 'c' } },
+      { output: { id: '5', re: 3, ty: 'Integer', to: 'c' } },
       { input: { id: '6', op: 'cell', from: 'c' } },
       { output: { id: '6', re: [{ value: 14 }], ty: [{ value: 'Integer' }], to: 'c' } },
     );
@@ -318,17 +318,17 @@ describe('a reply that forwards one call', () => {
 
   it('a lambda local replying what it captures: a param, a local, two values, in a class, bound, named; and forwarding a call', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[5], 'capturedParam'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '1', re: [5], ty: ['Integer'], to: 'c' } },
+      { input: { id: '1', op: [5, 'capturedParam'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '1', re: 5, ty: 'Integer', to: 'c' } },
       { input: { id: '2', op: 'capturedLocal', from: 'c' } },
-      { output: { id: '2', re: ['x'], ty: ['Text'], to: 'c' } },
-      { input: { id: '3', op: [[5], 'capturedTwo'], ty: [['Integer']], from: 'c' } },
+      { output: { id: '2', re: 'x', ty: 'Text', to: 'c' } },
+      { input: { id: '3', op: [5, 'capturedTwo'], ty: ['Integer'], from: 'c' } },
       { output: { id: '3', re: [5, 5], ty: ['Integer', 'Integer'], to: 'c' } },
       { input: { id: '4', op: 'capturedInClass', from: 'c' } },
-      { output: { id: '4', re: [3], ty: ['Integer'], to: 'c' } },
+      { output: { id: '4', re: 3, ty: 'Integer', to: 'c' } },
       { input: { id: '5', op: 'localForwards', from: 'c' } },
       { output: { id: '5', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
-      { input: { id: '6', op: [['t'], 'capturedUsed'], ty: [['Text']], from: 'c' } },
+      { input: { id: '6', op: ['t', 'capturedUsed'], ty: ['Text'], from: 'c' } },
       { output: { id: '6', re: [{ r: 't', v: 't' }], ty: [{ r: 'Text', v: 'Text' }], to: 'c' } },
     );
   });
@@ -336,22 +336,22 @@ describe('a reply that forwards one call', () => {
   it('a lambda local capturing a rest param, and a param holding an instance', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: [[5, 'x'], 'capturedRest'], ty: [['Integer', 'Text']], from: 'c' } },
-      { output: { id: '1', re: ['x'], ty: ['Text'], to: 'c' } },
+      { output: { id: '1', re: 'x', ty: 'Text', to: 'c' } },
       { input: { id: '2', op: 'capturedInstance', from: 'c' } },
-      { output: { id: '2', re: [3], ty: ['Integer'], to: 'c' } },
+      { output: { id: '2', re: 3, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('an untyped destructure takes its slots\' types: of a function forwarding a call, by return or as its value, public; in a class', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'untypedFwd', from: 'c' } },
-      { output: { id: '1', re: [3], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 3, ty: 'Integer', to: 'c' } },
       { input: { id: '2', op: 'untypedFwdValue', from: 'c' } },
-      { output: { id: '2', re: [3], ty: ['Integer'], to: 'c' } },
+      { output: { id: '2', re: 3, ty: 'Integer', to: 'c' } },
       { input: { id: '3', op: 'untypedPublic', from: 'c' } },
-      { output: { id: '3', re: [3], ty: ['Integer'], to: 'c' } },
+      { output: { id: '3', re: 3, ty: 'Integer', to: 'c' } },
       { input: { id: '4', op: 'inClassDestructure', from: 'c' } },
-      { output: { id: '4', re: [3], ty: ['Integer'], to: 'c' } },
+      { output: { id: '4', re: 3, ty: 'Integer', to: 'c' } },
     );
   });
 
@@ -362,7 +362,7 @@ describe('a reply that forwards one call', () => {
       { input: { id: '2', op: 'localOnInstanceBare', from: 'c' } },
       { output: { id: '2', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
       { input: { id: '3', op: 'localOneOnInstance', from: 'c' } },
-      { output: { id: '3', re: [2], ty: ['Integer'], to: 'c' } },
+      { output: { id: '3', re: 2, ty: 'Integer', to: 'c' } },
       { input: { id: '4', op: 'inClassLambda', from: 'c' } },
       { output: { id: '4', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
     );
@@ -392,9 +392,9 @@ describe('a reply that forwards one call', () => {
   it('a lambda given by name to a map or a reduce gives one value for each element', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'mapRef', from: 'c' } },
-      { output: { id: '1', re: [[3, 4]], ty: [['%t', 'List', ['Integer']]], to: 'c' } },
+      { output: { id: '1', re: [3, 4], ty: ['%t', 'List', ['Integer']], to: 'c' } },
       { input: { id: '2', op: 'reduceRef', from: 'c' } },
-      { output: { id: '2', re: [7], ty: ['Integer'], to: 'c' } },
+      { output: { id: '2', re: 7, ty: 'Integer', to: 'c' } },
     );
   });
 });

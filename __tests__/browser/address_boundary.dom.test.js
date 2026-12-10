@@ -44,9 +44,9 @@ describe('global boundary', () => {
   // A singleton is a declared actor: its tag is `*`, which has no self token.
   it('re, ty and from of a reply resolve the self token', async () => {
     const actor = await boundary();
-    expect(actor.posts[0]).toEqual({ id: '1', re: ['#</app:Box:1>'], ty: ['/app:Box'], to: 'Tester', from: '/app:Box' });
+    expect(actor.posts[0]).toEqual({ id: '1', re: '#</app:Box:1>', ty: '/app:Box', to: 'Tester', from: '/app:Box' });
     await actor.sendAsync({ id: '2', op: 'me', to: ':Box:1:tally', from: 'Tester' });
-    expect(actor.posts[1]).toEqual({ id: '2', re: ['#</app:Box:1:tally>'], ty: ['*'], to: 'Tester', from: '/app:Box:1:tally' });
+    expect(actor.posts[1]).toEqual({ id: '2', re: '#</app:Box:1:tally>', ty: '*', to: 'Tester', from: '/app:Box:1:tally' });
   });
 
   it('a relative address the actor makes resolves', async () => {
@@ -57,10 +57,10 @@ describe('global boundary', () => {
 
   it('a global address passes through, whatever its head', async () => {
     const actor = await boundary();
-    await actor.sendAsync({ id: '2', op: [['#<.hidden.file:x>'], 'echo'], ty: [[fn]], to: ':Box:1:tally', from: 'Tester' });
-    expect(actor.posts[1]).toEqual({ id: '2', re: ['#<.hidden.file:x>'], ty: [fn], to: 'Tester', from: '/app:Box:1:tally' });
-    await actor.sendAsync({ id: '3', op: [['#<@foreign:y>'], 'echo'], ty: [[fn]], to: ':Box:1:tally', from: 'Tester' });
-    expect(actor.posts[2]).toEqual({ id: '3', re: ['#<@foreign:y>'], ty: [fn], to: 'Tester', from: '/app:Box:1:tally' });
+    await actor.sendAsync({ id: '2', op: ['#<.hidden.file:x>', 'echo'], ty: [fn], to: ':Box:1:tally', from: 'Tester' });
+    expect(actor.posts[1]).toEqual({ id: '2', re: '#<.hidden.file:x>', ty: fn, to: 'Tester', from: '/app:Box:1:tally' });
+    await actor.sendAsync({ id: '3', op: ['#<@foreign:y>', 'echo'], ty: [fn], to: ':Box:1:tally', from: 'Tester' });
+    expect(actor.posts[2]).toEqual({ id: '3', re: '#<@foreign:y>', ty: fn, to: 'Tester', from: '/app:Box:1:tally' });
   });
 
   it('a Text holding #< goes out escaped, and the boundary leaves it', async () => {

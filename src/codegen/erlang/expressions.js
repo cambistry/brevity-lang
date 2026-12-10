@@ -237,10 +237,10 @@ export function erlCellNotifyLines(ctx, cell, cellType, I, sfx = '', label = '@'
     // A subscriber from the wire, handed to us by our file actor: told from the address it subscribed to.
     `${I}        {wire, WTo${sfx}_, WAt${sfx}_} ->`,
     `${I}            WResp${sfx}_ = #{<<"id">> => SubId${sfx}_, <<"re">> => [${value}], <<"to">> => WTo${sfx}_${tyPart}},`,
-    `${I}            io:put_chars([json_encode(case WAt${sfx}_ of null -> WResp${sfx}_; _ -> WResp${sfx}_#{<<"from">> => WAt${sfx}_} end), $\\n]);`,
+    `${I}            io:put_chars([json_encode_wire(case WAt${sfx}_ of null -> WResp${sfx}_; _ -> WResp${sfx}_#{<<"from">> => WAt${sfx}_} end), $\\n]);`,
     `${I}        _ ->`,
     `${I}            Resp${sfx}_ = #{<<"id">> => SubId${sfx}_, <<"re">> => [${value}], <<"to">> => SubFrom${sfx}_${tyPart}},`,
-    `${I}            io:put_chars([json_encode(bv_reply_from_(Resp${sfx}_)), $\\n])`,
+    `${I}            io:put_chars([json_encode_wire(bv_reply_from_(Resp${sfx}_)), $\\n])`,
     `${I}    end;`,
     `${I}    (_) -> ok`,
     `${I}end, CellSubs${sfx}_),`,
@@ -361,7 +361,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
   // \`use!\`: a one-way \`$use\` brings the actor into existence, and the expression is the
   // dependency (notes/a-file-actor-exists-from-its-first-message-2026-12-02.md).
   if (expr?.type === 'UseBang') {
-    return `begin io:put_chars([json_encode(#{<<"op">> => <<"$use">>, <<"to">> => ${erlString(ctx.depAddress(expr.dep.name))}}), $\\n]), ${genExpr(ctx, expr.dep, typeEnv, sCtx)} end`;
+    return `begin io:put_chars([json_encode_wire(#{<<"op">> => <<"$use">>, <<"to">> => ${erlString(ctx.depAddress(expr.dep.name))}}), $\\n]), ${genExpr(ctx, expr.dep, typeEnv, sCtx)} end`;
   }
   // Code already generated in an inner scope (a lambda's args to a construction).
   if (expr?.type === 'ErlCode') return expr.code;
@@ -632,7 +632,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
     return `begin
         New_seq_${seq} = bv_next_seq_(),
         New_id_${seq} = integer_to_binary(New_seq_${seq}),
-        io:put_chars([json_encode(bv_reply_from_(#{<<"id">> => New_id_${seq}, ${erlNewOpEntries(ctx, expr.args, typeEnv, sCtx)}, <<"to">> => ${newTo}${erlFrom(ctx)}})), $\n]),
+        io:put_chars([json_encode_wire(bv_reply_from_(#{<<"id">> => New_id_${seq}, ${erlNewOpEntries(ctx, expr.args, typeEnv, sCtx)}, <<"to">> => ${newTo}${erlFrom(ctx)}})), $\n]),
         await_new_response_(New_id_${seq})
     end`;
   }
@@ -643,7 +643,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
     return `begin
         New_seq_${seq} = bv_next_seq_(),
         New_id_${seq} = integer_to_binary(New_seq_${seq}),
-        io:put_chars([json_encode(bv_reply_from_(#{<<"id">> => New_id_${seq}, ${erlNewOpEntries(ctx, expr.args, typeEnv, sCtx)}, <<"to">> => ${erlString(ctx.depAddress(expr.callee.name))}${erlFrom(ctx)}})), $\n]),
+        io:put_chars([json_encode_wire(bv_reply_from_(#{<<"id">> => New_id_${seq}, ${erlNewOpEntries(ctx, expr.args, typeEnv, sCtx)}, <<"to">> => ${erlString(ctx.depAddress(expr.callee.name))}${erlFrom(ctx)}})), $\n]),
         await_new_response_(New_id_${seq})
     end`;
   }

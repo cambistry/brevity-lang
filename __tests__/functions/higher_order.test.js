@@ -428,7 +428,7 @@ describe('calling a function value', () => {
   it('as a positional return', async () => {
     await expectBehavior(script,
       { input: { id: '17', op: 'positional', from: 'c' } },
-      { output: { id: '17', re: [2], ty: ['Integer'], to: 'c' } },
+      { output: { id: '17', re: 2, ty: 'Integer', to: 'c' } },
     );
   });
 
@@ -449,7 +449,7 @@ describe('calling a function value', () => {
   it('as the tail', async () => {
     await expectBehavior(script,
       { input: { id: '20', op: 'tail', from: 'c' } },
-      { output: { id: '20', re: [2], ty: ['Integer'], to: 'c' } },
+      { output: { id: '20', re: 2, ty: 'Integer', to: 'c' } },
     );
   });
 
@@ -500,7 +500,7 @@ describe('calling a function value', () => {
       { input: { id: '27', op: 'oneCall!', from: 'c' } },
       { output: { id: '27', re: [{ r: 1 }], ty: [{ r: 'Integer' }], to: 'c' } },
       { input: { id: '28', test: { get: '~calls' }, from: 't' } },
-      { output: { id: '28', 'ty': ['Integer'], re: [1], to: 't' } },
+      { output: { id: '28', 'ty': 'Integer', re: 1, to: 't' } },
     );
   });
 

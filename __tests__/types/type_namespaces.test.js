@@ -80,53 +80,53 @@ describe('a type namespace', () => {
   it('an entry, called through the type', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'label', from: 'c' } },
-      { output: { id: '1', re: ['n=4'], ty: ['Text'], to: 'c' } },
+      { output: { id: '1', re: 'n=4', ty: 'Text', to: 'c' } },
     );
   });
 
   it('calls a sibling by its bare name', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'sibling', from: 'c' } },
-      { output: { id: '1', re: [3], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 3, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('takes a value piped in', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'pipe', from: 'c' } },
-      { output: { id: '1', re: ['n=7'], ty: ['Text'], to: 'c' } },
+      { output: { id: '1', re: 'n=7', ty: 'Text', to: 'c' } },
     );
   });
 
   it('destructured out of the type, under its name or another', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'destructured', from: 'c' } },
-      { output: { id: '1', re: ['n=3'], ty: ['Text'], to: 'c' } },
+      { output: { id: '1', re: 'n=3', ty: 'Text', to: 'c' } },
     );
   });
 
   it('on a cell: a bang updates it, a dot reads it', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'bump!', from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', op: 'read', from: 'c' } },
-      { output: { id: '2', re: ['n=1'], ty: ['Text'], to: 'c' } },
+      { output: { id: '2', re: 'n=1', ty: 'Text', to: 'c' } },
     );
   });
 
   it('a cell overwritten from another type, through an entry that builds the type', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'from!', from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', op: 'read', from: 'c' } },
-      { output: { id: '2', re: ['n=4'], ty: ['Text'], to: 'c' } },
+      { output: { id: '2', re: 'n=4', ty: 'Text', to: 'c' } },
     );
   });
 
   it('on a local cell', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'local', from: 'c' } },
-      { output: { id: '1', re: ['n=6'], ty: ['Text'], to: 'c' } },
+      { output: { id: '1', re: 'n=6', ty: 'Text', to: 'c' } },
     );
   });
 
@@ -141,28 +141,28 @@ describe('a type namespace', () => {
     it('as an Integer, from a name of the type', async () => {
       await expectBehavior(script,
         { input: { id: '1', op: 'size', from: 'c' } },
-        { output: { id: '1', re: [3], ty: ['Integer'], to: 'c' } },
+        { output: { id: '1', re: 3, ty: 'Integer', to: 'c' } },
       );
     });
 
     it('a spread reads the stored value, whatever it presents itself as', async () => {
       await expectBehavior(script,
         { input: { id: '1', op: 'stored', from: 'c' } },
-        { output: { id: '1', re: ['q'], ty: ['Text'], to: 'c' } },
+        { output: { id: '1', re: 'q', ty: 'Text', to: 'c' } },
       );
     });
 
     it('a type of several positional fields', async () => {
       await expectBehavior(script,
         { input: { id: '1', op: 'point', from: 'c' } },
-        { output: { id: '1', re: ['3, 4'], ty: ['Text'], to: 'c' } },
+        { output: { id: '1', re: '3, 4', ty: 'Text', to: 'c' } },
       );
     });
 
     it('a type of named fields, its param typed', async () => {
       await expectBehavior(script,
         { input: { id: '1', op: 'span', from: 'c' } },
-        { output: { id: '1', re: [5], ty: ['Integer'], to: 'c' } },
+        { output: { id: '1', re: 5, ty: 'Integer', to: 'c' } },
       );
     });
   });
@@ -188,27 +188,27 @@ describe('an entry of a type\'s block takes more clauses with <<', () => {
   it('each call reaches the clause for what it is given', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'list', from: 'c' } },
-      { output: { id: '1', re: [2], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 2, ty: 'Integer', to: 'c' } },
       { input: { id: '2', op: 'text', from: 'c' } },
-      { output: { id: '2', re: [4], ty: ['Integer'], to: 'c' } },
+      { output: { id: '2', re: 4, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('through |> and destructured out of the type', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'pipe', from: 'c' } },
-      { output: { id: '1', re: [5], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 5, ty: 'Integer', to: 'c' } },
       { input: { id: '2', op: 'destructured', from: 'c' } },
-      { output: { id: '2', re: [1], ty: ['Integer'], to: 'c' } },
+      { output: { id: '2', re: 1, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a cell overwritten through the added clause', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'reset!', from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', test: { get: '~i' }, from: 't' } },
-      { output: { id: '2', re: [[{ count: 3 }]], ty: [':Item'], to: 't' } },
+      { output: { id: '2', re: [{ count: 3 }], ty: ':Item', to: 't' } },
     );
   });
 });

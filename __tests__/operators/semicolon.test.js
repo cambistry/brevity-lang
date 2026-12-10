@@ -45,7 +45,7 @@ describe('semicolon — statement separator', () => {
   it('two statements on one line', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'twoStmt!', from: 'c' } },
-      { output: expect.objectContaining({ id: '1', re: [42], to: 'c' }) },
+      { output: expect.objectContaining({ id: '1', re: 42, to: 'c' }) },
     );
   });
 
@@ -68,7 +68,7 @@ describe('semicolon — function body', () => {
   it('function body with semicolons + launch', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'launchWhile!', from: 'c' } },
-      { output: expect.objectContaining({ id: '1', re: [1], to: 'c' }) },
+      { output: expect.objectContaining({ id: '1', re: 1, to: 'c' }) },
     );
   });
 });
@@ -86,9 +86,9 @@ describe('semicolon — ref declaration', () => {
   it('ref state vars separated by semicolons', async () => {
     await expectBehavior(script,
       { input: { id: '1', test: { get: '~p' }, from: 't' } },
-      { output: { id: '1', ty: ['Integer'], re: [1], to: 't' } },
+      { output: { id: '1', ty: 'Integer', re: 1, to: 't' } },
       { input: { id: '2', test: { get: '~q' }, from: 't' } },
-      { output: { id: '2', ty: ['Integer'], re: [2], to: 't' } },
+      { output: { id: '2', ty: 'Integer', re: 2, to: 't' } },
     );
   });
 });

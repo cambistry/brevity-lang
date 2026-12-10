@@ -164,7 +164,7 @@ describe('published file params — runtime', () => {
     const actor = await createActor(source, { constructorArgs: [5, { quiet: 6 }] });
     await expectActorBehavior(actor,
       { input: { id: '1', op: 'count', from: 'c' } },
-      { output: expect.objectContaining({ id: '1', re: [5], to: 'c' }) },
+      { output: expect.objectContaining({ id: '1', re: 5, to: 'c' }) },
     );
   });
 

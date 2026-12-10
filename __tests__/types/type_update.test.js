@@ -36,40 +36,40 @@ describe('the update operator on a type', () => {
   it('<| calls the type\'s update, with what follows it as its args', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'bump!', from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', test: { get: '~c' }, from: 't' } },
-      { output: { id: '2', re: [[7]], ty: [':Count'], to: 't' } },
+      { output: { id: '2', re: 7, ty: ':Count', to: 't' } },
     );
   });
 
   it('the automatic ! of update writes the same', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'bang!', from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', test: { get: '~c' }, from: 't' } },
-      { output: { id: '2', re: [[2]], ty: [':Count'], to: 't' } },
+      { output: { id: '2', re: 2, ty: ':Count', to: 't' } },
     );
   });
 
   it('a type of named fields is updated by naming them; the rest are kept', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'close!', from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', test: { get: '~t' }, from: 't' } },
-      { output: { id: '2', re: [[{ status: 'done', n: 1 }]], ty: [':Ticket'], to: 't' } },
+      { output: { id: '2', re: [{ status: 'done', n: 1 }], ty: ':Ticket', to: 't' } },
       { input: { id: '3', op: 'both!', from: 'c' } },
-      { output: { id: '3', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { output: { id: '3', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '4', test: { get: '~t' }, from: 't' } },
-      { output: { id: '4', re: [[{ status: 'shut', n: 5 }]], ty: [':Ticket'], to: 't' } },
+      { output: { id: '4', re: [{ status: 'shut', n: 5 }], ty: ':Ticket', to: 't' } },
     );
   });
 
   it('through a view, the part is updated, then put back', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'meta!', from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', test: { get: '~d' }, from: 't' } },
-      { output: { id: '2', re: [['open|7']], ty: [':Doc'], to: 't' } },
+      { output: { id: '2', re: 'open|7', ty: ':Doc', to: 't' } },
     );
   });
 });
@@ -96,45 +96,45 @@ describe('a free update', () => {
   it('a positional field by place; the rest kept', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'first!', from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', test: { get: '~p' }, from: 't' } },
-      { output: { id: '2', re: [[9, 2, { tag: 'a' }]], ty: [':P'], to: 't' } },
+      { output: { id: '2', re: [9, 2, { tag: 'a' }], ty: ':P', to: 't' } },
     );
   });
 
   it('_ keeps a positional field', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'second!', from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', test: { get: '~p' }, from: 't' } },
-      { output: { id: '2', re: [[1, 8, { tag: 'a' }]], ty: [':P'], to: 't' } },
+      { output: { id: '2', re: [1, 8, { tag: 'a' }], ty: ':P', to: 't' } },
     );
   });
 
   it('positional and named fields together', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'mixed!', from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', test: { get: '~p' }, from: 't' } },
-      { output: { id: '2', re: [[7, 2, { tag: 'b' }]], ty: [':P'], to: 't' } },
+      { output: { id: '2', re: [7, 2, { tag: 'b' }], ty: ':P', to: 't' } },
     );
   });
 
   it('the args in parens are the same', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'paren!', from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', test: { get: '~p' }, from: 't' } },
-      { output: { id: '2', re: [[5, 6, { tag: 'c' }]], ty: [':P'], to: 't' } },
+      { output: { id: '2', re: [5, 6, { tag: 'c' }], ty: ':P', to: 't' } },
     );
   });
 
   it('update! takes the same args', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'bang!', from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', test: { get: '~p' }, from: 't' } },
-      { output: { id: '2', re: [[1, 4, { tag: 'a' }]], ty: [':P'], to: 't' } },
+      { output: { id: '2', re: [1, 4, { tag: 'a' }], ty: ':P', to: 't' } },
     );
   });
 
@@ -148,9 +148,9 @@ describe('a free update', () => {
   it('a one-field type\'s update replaces its field', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'one!', from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', test: { get: '~ls' }, from: 't' } },
-      { output: { id: '2', re: [['z']], ty: [':Lines'], to: 't' } },
+      { output: { id: '2', re: 'z', ty: ':Lines', to: 't' } },
     );
   });
 });

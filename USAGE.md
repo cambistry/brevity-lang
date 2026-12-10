@@ -248,7 +248,7 @@ Simple op:
 Op with payload:
 
 ```json
-{ "id": "2", "op": [{ "n": 5 }, "double"], "ty": [{ "n": "Integer" }], "from": "caller" }
+{ "id": "2", "op": [[{ "n": 5 }], "double"], "ty": [[{ "n": "Integer" }]], "from": "caller" }
 ```
 
 Reply:

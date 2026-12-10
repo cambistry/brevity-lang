@@ -122,8 +122,8 @@ describe('lambda ref invocation — service method callback param (CAM round-tri
     // to us. The value arrives as a wire Signal.
     await actor.sendAsync({
       id: '2',
-      op: [[sigWire], '@0'],
-      'ty': [[sigTag]],
+      op: [sigWire, '@0'],
+      'ty': [sigTag],
       to: ':go.:@0',
       from: 'Widget',
     });

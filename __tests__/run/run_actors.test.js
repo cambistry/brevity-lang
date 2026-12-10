@@ -20,18 +20,18 @@ describe('runActors', () => {
   it('a call to another actor of the network, and its reply', async () => {
     const net = await runActors({ svc: { source: svc }, main: { source: main } });
     await net.send('main', { id: '1', op: 'go', from: 'c' });
-    expect(net.external).toEqual([{ id: '1', re: [43], ty: ['Integer'], to: 'c' }]);
+    expect(net.external).toEqual([{ id: '1', re: 43, ty: 'Integer', to: 'c' }]);
   });
 
   it('three actors, a call through the middle one', async () => {
     const net = await runActors({ svc: { source: svc }, main: { source: main }, front: { source: front } });
     await net.send('front', { id: '1', op: 'ask', from: 'c' });
-    expect(net.external).toEqual([{ id: '1', re: [430], ty: ['Integer'], to: 'c' }]);
+    expect(net.external).toEqual([{ id: '1', re: 430, ty: 'Integer', to: 'c' }]);
   });
 
   it('what goes to no actor of the network is external', async () => {
     const net = await runActors({ main: { source: main } });
     await net.send('main', { id: '1', op: 'go', from: 'c' });
-    expect(net.external).toEqual([expect.objectContaining({ op: [[21], 'double'], to: 'svc' })]);
+    expect(net.external).toEqual([expect.objectContaining({ op: [21, 'double'], to: 'svc' })]);
   });
 });

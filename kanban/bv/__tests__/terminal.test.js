@@ -126,7 +126,7 @@ describe('terminal', () => {
     const first = host.send(app, { id: 'k', op: '$sub.', to: KEY, from: 'c' });
     await settle();
     stdin.emit('data', 'a');
-    expect(await first).toEqual({ id: 'k', re: ['a'], ty: ['Text'], to: 'c' });
+    expect(await first).toEqual({ id: 'k', re: 'a', ty: 'Text', to: 'c' });
     let said = false;
     host.send(app, { id: 'k', op: '$unsub', to: KEY, from: 'c' }).then(() => { said = true; });
     await settle();
@@ -181,7 +181,7 @@ describe('terminal', () => {
 
   it('hand gives the terminal to a command, takes it back, and replies its exit code', async () => {
     take();
-    expect(await ask('hand!')).toEqual({ id: String(n), re: [3n], ty: ['Integer'], to: 'c' });
+    expect(await ask('hand!')).toEqual({ id: String(n), re: 3n, ty: 'Integer', to: 'c' });
     expect(commands).toEqual([{ command: 'vi x.md', opts: { stdio: 'inherit', shell: true }, raw: false }]);
     expect(stdin.raw).toBe(true);
     expect(take()).toBe('\x1b[?1006l\x1b[?1003l\x1b[?1002l\x1b[?1000l\x1b[?25h\x1b[?1049l\x1b[?1049h\x1b[?25l\x1b[?1000h\x1b[?1002h\x1b[?1003h\x1b[?1006h\x1b]0;Kanban\x07\x1b]1;Kanban\x07\x1b]2;Kanban\x07');

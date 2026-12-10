@@ -66,7 +66,7 @@ describe('type matching — positional params', () => {
 
   it('too few positionals → unhandled', async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: [[3], 'mult'], 'ty': [['Integer']], from: 'c' } },
+      { input: { id: '3', op: [3, 'mult'], 'ty': ['Integer'], from: 'c' } },
       { output: { id: '3', ex: { 'mult': 'unhandled' }, to: 'c' } },
     );
   });

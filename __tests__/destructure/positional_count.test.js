@@ -84,7 +84,7 @@ describe('positional names — runtime', () => {
       { output: { id: '2', ty: [{ result: 'Integer' }], re: [{ result: 3 }], to: 'c' } },
       { input: { id: '3', op: 'exact', from: 'c' } },
       { output: { id: '3', re: [{ result: 2 }], ty: [{ result: 'Integer' }], to: 'c' } },
-      { input: { id: '4', op: [[5], 'inLambda'], ty: [['Integer']], from: 'c' } },
+      { input: { id: '4', op: [5, 'inLambda'], ty: ['Integer'], from: 'c' } },
       { output: { id: '4', re: [{ result: 6 }], ty: [{ result: 'Integer' }], to: 'c' } },
     );
   });

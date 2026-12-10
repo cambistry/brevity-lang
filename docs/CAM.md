@@ -107,11 +107,13 @@ execution.
 
 A normal CAM request names an operation with `op`. If the operation replies, the
 reply comes back as `re` with the same `id`. A reply is a tuple, its return
-values, and `re` is always a list, as an op's args are: positional values in
-order, named values in a final map (`re: [3]`, `re: [{ "result": 10 }]`,
-`re: [1, 2, { "x": 3 }]`), an actor by its address (`re: ["#<WebView:1>"]`), and
-nothing at all as `re: []`. Its `ty` has the same shape. A `re` that isn't a list
-is malformed.
+values, as an op's args are: positional values in order, named values in a final
+map (`re: [1, 2, { "x": 3 }]`, `re: [{ "result": 10 }]`), and nothing at all as
+`re: []`. A tuple of one positional value and no named part is that value
+(`re: 3`, an actor by its address `re: "#<WebView:1>"`, an op's lone arg
+`op: [3, "inc"]`), and in brackets is malformed: `[3]` is a List of one, its tag
+saying so. Its `ty` has the same shape: one tag alone for one value, a list of
+tags for a tuple's values, and a List tagged `["%t", "List", [element]]`.
 
 ```json
 {
@@ -155,7 +157,7 @@ that later messages can target:
 ```
 
 ```json
-{ "id": "1", "re": ["#<WebView:1>"], "ty": ["WebView"], "from": "WebView" }
+{ "id": "1", "re": "#<WebView:1>", "ty": "WebView", "from": "WebView" }
 ```
 
 After that, ordinary messages go to the returned actor address:
@@ -180,17 +182,17 @@ cell named by the last token of `to`:
 The first reply carries the current value:
 
 ```json
-{ "id": "9", "re": [0], "to": "Subscriber", "ty": ["Integer"] }
+{ "id": "9", "re": 0, "to": "Subscriber", "ty": "Integer" }
 ```
 
 Later changes replay through the same correlation:
 
 ```json
-{ "id": "9", "re": [7], "to": "Subscriber", "ty": ["Integer"] }
+{ "id": "9", "re": 7, "to": "Subscriber", "ty": "Integer" }
 ```
 
 ```json
-{ "id": "9", "re": [20], "to": "Subscriber", "ty": ["Integer"] }
+{ "id": "9", "re": 20, "to": "Subscriber", "ty": "Integer" }
 ```
 
 Remote function subscriptions use the same idea with an addressed member:

@@ -167,7 +167,7 @@ describe('reference fields — runtime invocation', () => {
     await expectBehavior(fixture,
       { input: { id: '50', op: [[{ c: [200, { fn: '#<caller:cb>' }] }], 'callback'], 'ty': [[{ c: ':Call' }]], from: 'caller' } },
       // The callback send: arg 200, selector @cb, addressed to the closure.
-      { output: expect.objectContaining({ id: '1', op: [[200], 'cb'], to: 'caller:cb' }) },
+      { output: expect.objectContaining({ id: '1', op: [200, 'cb'], to: 'caller:cb' }) },
       // Synthesize the callback's typed reply (internal send id '1'). 999 is an
       // arbitrary value the "remote" computed — not derived from the seed —
       // so a correct pass-through can only come from consuming this reply.

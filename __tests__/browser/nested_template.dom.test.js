@@ -54,14 +54,14 @@ describe('nested template — recursive HTML.X dispatch', () => {
 
     await expectBehavior(factory,
       { input: { id: '1', op: 'create', from: 'caller' } },
-      { output: expect.objectContaining({ id: '1', re: ['#<HTML:div:1>'] }) },
+      { output: expect.objectContaining({ id: '1', re: '#<HTML:div:1>' }) },
     );
 
     const div = await page.connectActor('HTML:div:1');
     await expectBehavior(div,
       { input: { id: 'q1', op: 'inner_html' } },
       { output: expect.objectContaining({
-        re: [expect.stringMatching(/<h1>Title<\/h1>.*<p>initial<\/p>/)],
+        re: expect.stringMatching(/<h1>Title<\/h1>.*<p>initial<\/p>/),
       }) },
     );
   });
@@ -83,7 +83,7 @@ describe('nested template — recursive HTML.X dispatch', () => {
     await expectBehavior(div,
       { input: { id: 'q1', op: 'inner_html' } },
       { output: expect.objectContaining({
-        re: [expect.stringMatching(/<h1>Title<\/h1>.*<p>updated<\/p>/)],
+        re: expect.stringMatching(/<h1>Title<\/h1>.*<p>updated<\/p>/),
       }) },
     );
   });
@@ -97,7 +97,7 @@ describe('nested template — recursive HTML.X dispatch', () => {
     const p = await page.connectActor('HTML:p:1');
     await expectBehavior(p,
       { input: { id: 'q1', op: 'inner_html' } },
-      { output: expect.objectContaining({ re: ['initial'] }) },
+      { output: expect.objectContaining({ re: 'initial' }) },
     );
   });
 });

@@ -88,9 +88,9 @@ describe('readonly param — &Type is live', () => {
     await actor.sendAsync({ id: '2', op: 'bump!', from: 'c' });
     await actor.sendAsync({ id: '3', op: 'bump!', from: 'c' });
     expect(notes(actor)).toEqual([
-      expect.objectContaining({ op: [[0], 'note.'], to: './svc' }),
-      expect.objectContaining({ op: [[1], 'note.'], to: './svc' }),
-      expect.objectContaining({ op: [[2], 'note.'], to: './svc' }),
+      expect.objectContaining({ op: [0, 'note.'], to: './svc' }),
+      expect.objectContaining({ op: [1, 'note.'], to: './svc' }),
+      expect.objectContaining({ op: [2, 'note.'], to: './svc' }),
     ]);
   });
 
@@ -99,8 +99,8 @@ describe('readonly param — &Type is live', () => {
     await actor.sendAsync({ id: '1', op: 'watchNamed', from: 'c' });
     await actor.sendAsync({ id: '2', op: 'bump!', from: 'c' });
     expect(notes(actor)).toEqual([
-      expect.objectContaining({ op: [[0], 'note.'], to: './svc' }),
-      expect.objectContaining({ op: [[1], 'note.'], to: './svc' }),
+      expect.objectContaining({ op: [0, 'note.'], to: './svc' }),
+      expect.objectContaining({ op: [1, 'note.'], to: './svc' }),
     ]);
   });
 
@@ -109,16 +109,16 @@ describe('readonly param — &Type is live', () => {
     await actor.sendAsync({ id: '1', op: 'watchStar', from: 'c' });
     await actor.sendAsync({ id: '2', op: 'bump!', from: 'c' });
     expect(notes(actor)).toEqual([
-      expect.objectContaining({ op: [[0], 'note.'], to: './svc' }),
-      expect.objectContaining({ op: [[1], 'note.'], to: './svc' }),
+      expect.objectContaining({ op: [0, 'note.'], to: './svc' }),
+      expect.objectContaining({ op: [1, 'note.'], to: './svc' }),
     ]);
   });
 
   it('a class that only reads it gets the cell\'s value', () => expectBehavior(script,
     { input: { id: '1', op: 'bump!', from: 'c' } },
-    { output: expect.objectContaining({ id: '1', re: ['#<:>'], to: 'c' }) },
+    { output: expect.objectContaining({ id: '1', re: '#<:>', to: 'c' }) },
     { input: { id: '2', op: 'read', from: 'c' } },
-    { output: { id: '2', re: [1], 'ty': ['Integer'], to: 'c' } },
+    { output: { id: '2', re: 1, 'ty': 'Integer', to: 'c' } },
   ));
 });
 
@@ -141,11 +141,11 @@ describe('readonly param — a subscription that writes a cell of the file', () 
 
   it('the cell holds what the callback last wrote', () => expectBehavior(script,
     { input: { id: '1', op: 'watch', from: 'c' } },
-    { output: { id: '1', re: [1], 'ty': ['Integer'], to: 'c' } },
+    { output: { id: '1', re: 1, 'ty': 'Integer', to: 'c' } },
     { input: { id: '2', op: 'bump!', from: 'c' } },
-    { output: { id: '2', re: ['#<:>'], 'ty': ['*'], to: 'c' } },
+    { output: { id: '2', re: '#<:>', 'ty': '*', to: 'c' } },
     { input: { id: '3', op: 'last', from: 'c' } },
-    { output: { id: '3', re: [10], 'ty': ['Integer'], to: 'c' } },
+    { output: { id: '3', re: 10, 'ty': 'Integer', to: 'c' } },
   ));
 });
 

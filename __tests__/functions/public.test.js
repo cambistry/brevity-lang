@@ -86,33 +86,33 @@ describe('f, @f and #f are different functions', () => {
   it('f() calls f', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'callsPrivate', from: 'c' } },
-      { output: { id: '1', re: ['private'], 'ty': ['Text'], to: 'c' } },
+      { output: { id: '1', re: 'private', 'ty': 'Text', to: 'c' } },
     );
   });
   it('@f() calls @f', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'callsPublic', from: 'c' } },
-      { output: { id: '1', re: ['public'], 'ty': ['Text'], to: 'c' } },
+      { output: { id: '1', re: 'public', 'ty': 'Text', to: 'c' } },
     );
   });
   it('#f() calls #f', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'callsHash', from: 'c' } },
-      { output: { id: '1', re: ['hash'], 'ty': ['Text'], to: 'c' } },
+      { output: { id: '1', re: 'hash', 'ty': 'Text', to: 'c' } },
     );
   });
 
   it('f() in place calls f', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'inPlacePrivate', from: 'c' } },
-      { output: expect.objectContaining({ id: '1', re: ['private'], to: 'c' }) },
+      { output: expect.objectContaining({ id: '1', re: 'private', to: 'c' }) },
     );
   });
 
   it('@f() in place calls @f', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'inPlacePublic', from: 'c' } },
-      { output: expect.objectContaining({ id: '1', re: ['public'], to: 'c' }) },
+      { output: expect.objectContaining({ id: '1', re: 'public', to: 'c' }) },
     );
   });
 
@@ -133,7 +133,7 @@ describe('f, @f and #f are different functions', () => {
   it('outside, @f answers', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'f', from: 'c' } },
-      { output: { id: '1', re: ['public'], 'ty': ['Text'], to: 'c' } },
+      { output: { id: '1', re: 'public', 'ty': 'Text', to: 'c' } },
     );
   });
 
@@ -148,7 +148,7 @@ describe('f, @f and #f are different functions', () => {
   it('inside, f is op ~f', async () => {
     await expectBehavior(script,
       { input: { id: '1', test: { op: '~f' }, from: 't' } },
-      { output: expect.objectContaining({ id: '1', re: ['private'] }) },
+      { output: expect.objectContaining({ id: '1', re: 'private' }) },
     );
   });
 
@@ -156,7 +156,7 @@ describe('f, @f and #f are different functions', () => {
   it('inside, op f is @f', async () => {
     await expectBehavior(script,
       { input: { id: '1', test: { op: 'f' }, from: 't' } },
-      { output: expect.objectContaining({ id: '1', re: ['public'] }) },
+      { output: expect.objectContaining({ id: '1', re: 'public' }) },
     );
   });
 

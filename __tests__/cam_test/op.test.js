@@ -51,8 +51,8 @@ describe('test.op — runtime', () => {
 
   it('test.op — private function — dispatches private function directly', async () => {
     await expectBehavior(script,
-      { input: { id: '1', test: { op: [[5], '~double'], ty: [['Integer']] }, from: 't' } },
-      { output: expect.objectContaining({ id: '1', re: [10] }) },
+      { input: { id: '1', test: { op: [5, '~double'], ty: ['Integer'] }, from: 't' } },
+      { output: expect.objectContaining({ id: '1', re: 10 }) },
     );
   });
 
@@ -63,7 +63,7 @@ describe('test.op — runtime', () => {
       { input: { id: '3', test: { get: '~x' }, from: 't' } },
       { output: expect.objectContaining({ id: '1', re: [{ x: 3 }] }) },
       { output: expect.objectContaining({ id: '2', re: [{ x: 10 }] }) },
-      { output: { id: '3', 'ty': ['Integer'], re: [10], to: 't' } },
+      { output: { id: '3', 'ty': 'Integer', re: 10, to: 't' } },
     );
   });
 

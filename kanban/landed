@@ -717,3 +717,4 @@ fix-return-of-an-if-whose-branches-are-calls-of-several-values-says-no-type
 rust-a-lambda-reading-a-field-of-a-term-is-unsupported
 a-lambda-local-replying-a-call-of-several-values-on-an-instance
 a-checked-in-matrix-of-reply-shapes-compiled-on-every-target
+opre-a-one-slot-tuple-should-travel-as-its-value

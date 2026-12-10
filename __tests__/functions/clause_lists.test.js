@@ -61,52 +61,52 @@ describe('clause lists', () => {
   it('literal and union heads, a block body, a condition, else', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: [['esc', 0], 'key'], ty: [['Text', 'Integer']], from: 'c' } },
-      { output: { id: '1', re: [1], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 1, ty: 'Integer', to: 'c' } },
       { input: { id: '2', op: [['r', 4], 'key'], ty: [['Text', 'Integer']], from: 'c' } },
-      { output: { id: '2', re: [9], ty: ['Integer'], to: 'c' } },
+      { output: { id: '2', re: 9, ty: 'Integer', to: 'c' } },
       { input: { id: '3', op: [['x', 6], 'key'], ty: [['Text', 'Integer']], from: 'c' } },
-      { output: { id: '3', re: [3], ty: ['Integer'], to: 'c' } },
+      { output: { id: '3', re: 3, ty: 'Integer', to: 'c' } },
       { input: { id: '4', op: [['x', 1], 'key'], ty: [['Text', 'Integer']], from: 'c' } },
-      { output: { id: '4', re: [4], ty: ['Integer'], to: 'c' } },
+      { output: { id: '4', re: 4, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('one head per argument; a name binds it; the first match answers', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: [[0, 7], 'pair'], ty: [['Integer', 'Integer']], from: 'c' } },
-      { output: { id: '1', re: [7], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 7, ty: 'Integer', to: 'c' } },
       { input: { id: '2', op: [[3, 0], 'pair'], ty: [['Integer', 'Integer']], from: 'c' } },
-      { output: { id: '2', re: [300], ty: ['Integer'], to: 'c' } },
+      { output: { id: '2', re: 300, ty: 'Integer', to: 'c' } },
       { input: { id: '3', op: [[3, 4], 'pair'], ty: [['Integer', 'Integer']], from: 'c' } },
-      { output: { id: '3', re: [7], ty: ['Integer'], to: 'c' } },
+      { output: { id: '3', re: 7, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a typed head binds a value of that type', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[0], 'sign'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '1', re: ['zero'], ty: ['Text'], to: 'c' } },
-      { input: { id: '2', op: [[-2], 'sign'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '2', re: ['minus'], ty: ['Text'], to: 'c' } },
+      { input: { id: '1', op: [0, 'sign'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '1', re: 'zero', ty: 'Text', to: 'c' } },
+      { input: { id: '2', op: [-2, 'sign'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '2', re: 'minus', ty: 'Text', to: 'c' } },
     );
   });
 
   it('a write in a clause belongs to the function that defines it', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [['up'], 'bump!'], ty: [['Text']], from: 'c' } },
-      { output: { id: '1', re: [1], ty: ['Integer'], to: 'c' } },
-      { input: { id: '2', op: [['down'], 'bump!'], ty: [['Text']], from: 'c' } },
-      { output: { id: '2', re: [1], ty: ['Integer'], to: 'c' } },
+      { input: { id: '1', op: ['up', 'bump!'], ty: ['Text'], from: 'c' } },
+      { output: { id: '1', re: 1, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: ['down', 'bump!'], ty: ['Text'], from: 'c' } },
+      { output: { id: '2', re: 1, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('no match: a public clause list is unhandled; inside a function, the call fails', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [['yes'], 'answer'], ty: [['Text']], from: 'c' } },
-      { output: { id: '1', re: [1], ty: ['Integer'], to: 'c' } },
-      { input: { id: '2', op: [['maybe'], 'answer'], ty: [['Text']], from: 'c' } },
+      { input: { id: '1', op: ['yes', 'answer'], ty: ['Text'], from: 'c' } },
+      { output: { id: '1', re: 1, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: ['maybe', 'answer'], ty: ['Text'], from: 'c' } },
       { output: { id: '2', ex: { answer: 'unhandled' }, to: 'c' } },
-      { input: { id: '3', op: [['b'], 'strict'], ty: [['Text']], from: 'c' } },
+      { input: { id: '3', op: ['b', 'strict'], ty: ['Text'], from: 'c' } },
       { output: { id: '3', ex: { strict: 'error' }, to: 'c' } },
     );
   });
@@ -176,12 +176,12 @@ describe('the empty clause list', () => {
 
   it('a typed [] in a class and in a body, and Function()', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[1], 'shape'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '1', re: ['n'], ty: ['Text'], to: 'c' } },
-      { input: { id: '2', op: [[1], 'other'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '2', re: ['o'], ty: ['Text'], to: 'c' } },
-      { input: { id: '3', op: [[1], 'local'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '3', re: ['l'], ty: ['Text'], to: 'c' } },
+      { input: { id: '1', op: [1, 'shape'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '1', re: 'n', ty: 'Text', to: 'c' } },
+      { input: { id: '2', op: [1, 'other'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '2', re: 'o', ty: 'Text', to: 'c' } },
+      { input: { id: '3', op: [1, 'local'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '3', re: 'l', ty: 'Text', to: 'c' } },
     );
   });
 

@@ -87,15 +87,15 @@ describe('Type | null — runtime behaviour', () => {
   it('a Text? cell and param take a Text and null', async () => {
     await expectBehavior(script,
       { input: { id: '1', test: { get: '~last' }, from: 't' } },
-      { output: { id: '1', ty: ['null'], re: [null], to: 't' } },
-      { input: { id: 'k1', op: [['hi'], 'keep!'], ty: [['Text']], from: 'c' } },
-      { output: { id: 'k1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { output: { id: '1', ty: 'null', re: null, to: 't' } },
+      { input: { id: 'k1', op: ['hi', 'keep!'], ty: ['Text'], from: 'c' } },
+      { output: { id: 'k1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', test: { get: '~last' }, from: 't' } },
-      { output: { id: '2', ty: ['Text'], re: ['hi'], to: 't' } },
-      { input: { id: 'k2', op: [[null], 'keep!'], ty: [['null']], from: 'c' } },
-      { output: { id: 'k2', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { output: { id: '2', ty: 'Text', re: 'hi', to: 't' } },
+      { input: { id: 'k2', op: [null, 'keep!'], ty: ['null'], from: 'c' } },
+      { output: { id: 'k2', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '3', test: { get: '~last' }, from: 't' } },
-      { output: { id: '3', ty: ['null'], re: [null], to: 't' } },
+      { output: { id: '3', ty: 'null', re: null, to: 't' } },
     );
   });
 
@@ -297,14 +297,14 @@ describe('General unions — runtime behaviour', () => {
 
   it('Integer | Text public param accepts an Integer', async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: [[99], 'echo'], 'ty': [['Integer']], from: 'c' } },
+      { input: { id: '3', op: [99, 'echo'], 'ty': ['Integer'], from: 'c' } },
       { output: { id: '3', 'ty': [{ result: 'Integer' }], re: [{ result: 99 }], to: 'c' } },
     );
   });
 
   it('Integer | Text public param accepts a Text', async () => {
     await expectBehavior(script,
-      { input: { id: '4', op: [['hi'], 'echo'], 'ty': [['Text']], from: 'c' } },
+      { input: { id: '4', op: ['hi', 'echo'], 'ty': ['Text'], from: 'c' } },
       { output: { id: '4', 'ty': [{ result: 'Text' }], re: [{ result: 'hi' }], to: 'c' } },
     );
   });

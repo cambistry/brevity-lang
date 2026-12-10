@@ -109,11 +109,11 @@ describe('subscribe — runtime', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'doSubs.', from: 'c' } },
       { input: { id: '2', test: { get: '~lastPub' }, from: 't' } },
-      { output: { id: '2', ty: ['Integer'], re: [0], to: 't' } },
+      { output: { id: '2', ty: 'Integer', re: 0, to: 't' } },
       { input: { id: '3', test: { get: '~lastPriv' }, from: 't' } },
-      { output: { id: '3', ty: ['Integer'], re: [1], to: 't' } },
+      { output: { id: '3', ty: 'Integer', re: 1, to: 't' } },
       { input: { id: '4', test: { get: '~lastParam' }, from: 't' } },
-      { output: { id: '4', ty: ['Integer'], re: [100], to: 't' } },
+      { output: { id: '4', ty: 'Integer', re: 100, to: 't' } },
     );
   });
 
@@ -122,11 +122,11 @@ describe('subscribe — runtime', () => {
       { input: { id: '1', op: 'doSubs.', from: 'c' } },
       { input: { id: '2', op: [[{ n: 5 }], 'bump.'], 'ty': [[{ n: 'Integer' }]], from: 'c' } },
       { input: { id: '3', test: { get: '~lastPub' }, from: 't' } },
-      { output: { id: '3', ty: ['Integer'], re: [10], to: 't' } },
+      { output: { id: '3', ty: 'Integer', re: 10, to: 't' } },
       { input: { id: '4', test: { get: '~lastPriv' }, from: 't' } },
-      { output: { id: '4', ty: ['Integer'], re: [6], to: 't' } },
+      { output: { id: '4', ty: 'Integer', re: 6, to: 't' } },
       { input: { id: '5', test: { get: '~lastParam' }, from: 't' } },
-      { output: { id: '5', ty: ['Integer'], re: [105], to: 't' } },
+      { output: { id: '5', ty: 'Integer', re: 105, to: 't' } },
     );
   });
 
@@ -135,18 +135,18 @@ describe('subscribe — runtime', () => {
       { input: { id: '1', op: 'doSubs.', from: 'c' } },
       { input: { id: '2', op: [[{ n: 5 }], 'bumpIf.'], 'ty': [[{ n: 'Integer' }]], from: 'c' } },
       { input: { id: '3', test: { get: '~lastPub' }, from: 't' } },
-      { output: { id: '3', ty: ['Integer'], re: [10], to: 't' } },
+      { output: { id: '3', ty: 'Integer', re: 10, to: 't' } },
       { input: { id: '4', test: { get: '~lastPriv' }, from: 't' } },
-      { output: { id: '4', ty: ['Integer'], re: [6], to: 't' } },
+      { output: { id: '4', ty: 'Integer', re: 6, to: 't' } },
       { input: { id: '5', test: { get: '~lastParam' }, from: 't' } },
-      { output: { id: '5', ty: ['Integer'], re: [105], to: 't' } },
+      { output: { id: '5', ty: 'Integer', re: 105, to: 't' } },
       { input: { id: '6', op: [[{ n: 2 }], 'bumpLoop.'], 'ty': [[{ n: 'Integer' }]], from: 'c' } },
       { input: { id: '7', test: { get: '~lastPub' }, from: 't' } },
-      { output: { id: '7', ty: ['Integer'], re: [14], to: 't' } },
+      { output: { id: '7', ty: 'Integer', re: 14, to: 't' } },
       { input: { id: '8', test: { get: '~lastPriv' }, from: 't' } },
-      { output: { id: '8', ty: ['Integer'], re: [8], to: 't' } },
+      { output: { id: '8', ty: 'Integer', re: 8, to: 't' } },
       { input: { id: '9', test: { get: '~lastParam' }, from: 't' } },
-      { output: { id: '9', ty: ['Integer'], re: [107], to: 't' } },
+      { output: { id: '9', ty: 'Integer', re: 107, to: 't' } },
     );
   });
 
@@ -154,9 +154,9 @@ describe('subscribe — runtime', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'doOwnSub.', from: 'c' } },
       { input: { id: '2', op: 'writeOwn', from: 'c' } },
-      { output: { id: '2', re: [2], ty: ['Integer'], to: 'c' } },
+      { output: { id: '2', re: 2, ty: 'Integer', to: 'c' } },
       { input: { id: '3', test: { get: '~replays' }, from: 't' } },
-      { output: { id: '3', ty: ['Integer'], re: [1], to: 't' } },
+      { output: { id: '3', ty: 'Integer', re: 1, to: 't' } },
     );
   });
 
@@ -165,11 +165,11 @@ describe('subscribe — runtime', () => {
       { input: { id: '1', op: 'doCallSubs.', from: 'c' } },
       { input: { id: '2', op: [[{ n: 3 }], 'bump.'], 'ty': [[{ n: 'Integer' }]], from: 'c' } },
       { input: { id: '3', test: { get: '~lastCalls' }, from: 't' } },
-      { output: { id: '3', ty: ['Integer'], re: [12], to: 't' } },
+      { output: { id: '3', ty: 'Integer', re: 12, to: 't' } },
       { input: { id: '4', test: { get: '~lastArgs' }, from: 't' } },
-      { output: { id: '4', ty: ['Integer'], re: [8], to: 't' } },
+      { output: { id: '4', ty: 'Integer', re: 8, to: 't' } },
       { input: { id: '5', test: { get: '~lastChain' }, from: 't' } },
-      { output: { id: '5', ty: ['Integer'], re: [13], to: 't' } },
+      { output: { id: '5', ty: 'Integer', re: 13, to: 't' } },
     );
   });
 
@@ -180,9 +180,9 @@ describe('subscribe — runtime', () => {
       { input: { id: '1', op: 'doTwoSubs.', from: 'c' } },
       { input: { id: '2', op: [[{ n: 3 }], 'bump.'], 'ty': [[{ n: 'Integer' }]], from: 'c' } },
       { input: { id: '3', test: { get: '~lastA' }, from: 't' } },
-      { output: { id: '3', ty: ['Integer'], re: [13], to: 't' } },
+      { output: { id: '3', ty: 'Integer', re: 13, to: 't' } },
       { input: { id: '4', test: { get: '~lastB' }, from: 't' } },
-      { output: { id: '4', ty: ['Integer'], re: [23], to: 't' } },
+      { output: { id: '4', ty: 'Integer', re: 23, to: 't' } },
     );
   });
 
@@ -195,7 +195,7 @@ describe('subscribe — runtime', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'doPubSub.', from: 'caller' } },
       { input: { id: '2', test: { get: '~last' }, from: 't' } },
-      { output: { id: '2', ty: ['Integer'], re: [0], to: 't' } },
+      { output: { id: '2', ty: 'Integer', re: 0, to: 't' } },
     );
   });
 
@@ -204,7 +204,7 @@ describe('subscribe — runtime', () => {
       { input: { id: '1', op: 'doPubSub.', from: 'caller' } },
       { input: { id: '2', op: [[{ n: 5 }], 'bumpC.'], 'ty': [[{ n: 'Integer' }]], from: 'caller' } },
       { input: { id: '3', test: { get: '~last' }, from: 't' } },
-      { output: { id: '3', ty: ['Integer'], re: [10], to: 't' } },
+      { output: { id: '3', ty: 'Integer', re: 10, to: 't' } },
     );
   });
 
@@ -212,7 +212,7 @@ describe('subscribe — runtime', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'doParamSub.', from: 'caller' } },
       { input: { id: '2', test: { get: '~last' }, from: 't' } },
-      { output: { id: '2', ty: ['Integer'], re: [100], to: 't' } },
+      { output: { id: '2', ty: 'Integer', re: 100, to: 't' } },
     );
   });
 
@@ -221,7 +221,7 @@ describe('subscribe — runtime', () => {
       { input: { id: '1', op: 'doParamSub.', from: 'caller' } },
       { input: { id: '2', op: [[{ n: 5 }], 'bumpC.'], 'ty': [[{ n: 'Integer' }]], from: 'caller' } },
       { input: { id: '3', test: { get: '~last' }, from: 't' } },
-      { output: { id: '3', ty: ['Integer'], re: [105], to: 't' } },
+      { output: { id: '3', ty: 'Integer', re: 105, to: 't' } },
     );
   });
 
@@ -258,9 +258,9 @@ describe('subscribe — runtime', () => {
       expects: [
         { input: { id: '1', op: 'doPubSub3.', from: 'caller' } },
         { output: expect.objectContaining({ id: '1', op: '$sub', to: 'Pub:pub' }) },
-        { input: { id: '1', re: [0], ty: ['Integer'] } },
+        { input: { id: '1', re: 0, ty: 'Integer' } },
         { input: { id: '2', test: { get: '~last' }, from: 't' } },
-        { output: { id: '2', ty: ['Integer'], re: [0], to: 't' } },
+        { output: { id: '2', ty: 'Integer', re: 0, to: 't' } },
       ],
     });
   });
@@ -273,9 +273,9 @@ describe('subscribe — runtime', () => {
         { input: { id: '1', op: 'doPubSub3.', from: 'caller' } },
         { output: expect.objectContaining({ id: '1', op: '$sub', to: 'Pub:pub' }) },
         { input: { id: '1', ex: { $sub: 'unhandled' } } },
-        { input: { id: '1', re: [42], ty: ['Integer'] } },
+        { input: { id: '1', re: 42, ty: 'Integer' } },
         { input: { id: '2', test: { get: '~last' }, from: 't' } },
-        { output: { id: '2', ty: ['Integer'], re: [0], to: 't' } },
+        { output: { id: '2', ty: 'Integer', re: 0, to: 't' } },
       ],
     });
   });
@@ -285,11 +285,11 @@ describe('subscribe — runtime', () => {
       expects: [
         { input: { id: '1', op: 'doPubSub3.', from: 'caller' } },
         { output: expect.objectContaining({ id: '1', op: '$sub', to: 'Pub:pub' }) },
-        { input: { id: '1', re: [0], ty: ['Integer'] } },
-        { input: { id: '1', re: [10], ty: ['Integer'] } },
-        { input: { id: '1', re: [42], ty: ['Integer'] } },
+        { input: { id: '1', re: 0, ty: 'Integer' } },
+        { input: { id: '1', re: 10, ty: 'Integer' } },
+        { input: { id: '1', re: 42, ty: 'Integer' } },
         { input: { id: '2', test: { get: '~last' }, from: 't' } },
-        { output: { id: '2', ty: ['Integer'], re: [42], to: 't' } },
+        { output: { id: '2', ty: 'Integer', re: 42, to: 't' } },
       ],
     });
   });
@@ -303,10 +303,10 @@ describe('subscribe — runtime', () => {
           op: [[{ p: 100 }], '$sub'],
           to: 'Pub:pub_w_params',
         }) },
-        { input: { id: '1', re: [100], ty: ['Integer'] } },
-        { input: { id: '1', re: [105], ty: ['Integer'] } },
+        { input: { id: '1', re: 100, ty: 'Integer' } },
+        { input: { id: '1', re: 105, ty: 'Integer' } },
         { input: { id: '2', test: { get: '~last' }, from: 't' } },
-        { output: { id: '2', ty: ['Integer'], re: [105], to: 't' } },
+        { output: { id: '2', ty: 'Integer', re: 105, to: 't' } },
       ],
     });
   });

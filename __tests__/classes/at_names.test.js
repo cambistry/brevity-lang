@@ -56,14 +56,14 @@ describe('a, @a and #a are different names — at runtime', () => {
   it('a class calls its file\'s helper by the bare name', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'viaFile', from: 'c' } },
-      { output: { id: '1', re: [3], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 3, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a class calls its own @helper by that name', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'viaOwn', from: 'c' } },
-      { output: { id: '1', re: [4], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 4, ty: 'Integer', to: 'c' } },
     );
   });
 
@@ -72,7 +72,7 @@ describe('a, @a and #a are different names — at runtime', () => {
   it('#new numbers its actor after those already made', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
-      { output: { id: '1', re: ['#<:Box:3>'], ty: [':Box'], to: 'c', from: ':Box' } },
+      { output: { id: '1', re: '#<:Box:3>', ty: ':Box', to: 'c', from: ':Box' } },
     );
   });
 });

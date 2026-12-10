@@ -30,11 +30,11 @@ describe('a List mapped from instance calls in a class', () => {
   it('their names, and whether each is up', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'link!', from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', op: 'names', from: 'c' } },
-      { output: { id: '2', re: [['b', 'c']], ty: [['%t', 'List', ['Text']]], to: 'c' } },
+      { output: { id: '2', re: ['b', 'c'], ty: ['%t', 'List', ['Text']], to: 'c' } },
       { input: { id: '3', op: 'ups', from: 'c' } },
-      { output: { id: '3', re: [[true, true]], ty: [['%t', 'List', ['Boolean']]], to: 'c' } },
+      { output: { id: '3', re: [true, true], ty: ['%t', 'List', ['Boolean']], to: 'c' } },
     );
   });
 });

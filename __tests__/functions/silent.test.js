@@ -133,7 +133,7 @@ describe('silent functions — runtime', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'bumpTwice.', from: 'c' } },
       { input: { id: '2', test: { get: '~bumps' }, from: 't' } },
-      { output: { id: '2', ty: ['Integer'], re: [2], to: 't' } },
+      { output: { id: '2', ty: 'Integer', re: 2, to: 't' } },
     );
   });
 
@@ -166,21 +166,21 @@ describe('silent functions — runtime', () => {
     await expectBehavior(script,
       { input: { id: 's1', op: [[{ msg: 'hello' }], 'store.'], 'ty': [[{ msg: 'Text' }]], from: 'c' } },
       { input: { id: 'c1', test: { get: '~last' }, from: 't' } },
-      { output: { id: 'c1', ty: ['Text'], re: ['hello'], to: 't' } },
+      { output: { id: 'c1', ty: 'Text', re: 'hello', to: 't' } },
     );
   });
 
   it('stateful silent functions + lambdas — lambda — inline same line', async () => {
     await expectBehavior(script,
       { input: { id: 'l1', op: 'lambdaInline!', from: 'c' } },
-      { output: expect.objectContaining({ id: 'l1', re: [42], to: 'c' }) },
+      { output: expect.objectContaining({ id: 'l1', re: 42, to: 'c' }) },
     );
   });
 
   it('stateful silent functions + lambdas — lambda — inline next line', async () => {
     await expectBehavior(script,
       { input: { id: 'l2', op: 'lambdaNextLine!', from: 'c' } },
-      { output: expect.objectContaining({ id: 'l2', re: [99], to: 'c' }) },
+      { output: expect.objectContaining({ id: 'l2', re: 99, to: 'c' }) },
     );
   });
 
@@ -231,7 +231,7 @@ describe('silent private — side-effect launch with __tick__', () => {
     `;
     await expectBehavior(script,
       { input: { id: '1', op: 'test!', from: 'c' } },
-      { output: expect.objectContaining({ id: '1', re: [1], to: 'c' }) },
+      { output: expect.objectContaining({ id: '1', re: 1, to: 'c' }) },
     );
   });
 });

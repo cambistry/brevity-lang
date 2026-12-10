@@ -296,18 +296,18 @@ describe('file with `new =`', () => {
   it('its actor closes over the file\'s members', async () => {
     await expectBehavior(classFile,
       { input: { id: '1', op: 'make', from: 'c' } },
-      { output: { id: '1', re: [15], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 15, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('`$new` to the file builds one, at `n` under it, of class `:`', async () => {
     await expectBehavior(classFile,
-      { input: { id: '1', op: [[5], '$new'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '1', re: ['#<:1>'], ty: [':'], to: 'c' } },
-      { input: { id: '2', op: [[6], '$new'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '2', re: ['#<:2>'], ty: [':'], to: 'c' } },
+      { input: { id: '1', op: [5, '$new'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '1', re: '#<:1>', ty: ':', to: 'c' } },
+      { input: { id: '2', op: [6, '$new'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '2', re: '#<:2>', ty: ':', to: 'c' } },
       { input: { id: '3', op: 'n', to: ':2', from: 'c' } },
-      { output: { id: '3', re: [16], ty: ['Integer'], to: 'c', from: ':2' } },
+      { output: { id: '3', re: 16, ty: 'Integer', to: 'c', from: ':2' } },
     );
   });
 
@@ -315,18 +315,18 @@ describe('file with `new =`', () => {
   it('`@new` is a function beside `$new`', async () => {
     await expectBehavior(classFile,
       { input: { id: '1', op: 'viaNew', from: 'c' } },
-      { output: { id: '1', re: [101], ty: ['Integer'], to: 'c' } },
-      { input: { id: '2', op: [[2], 'new'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '2', re: [102], ty: ['Integer'], to: 'c' } },
-      { input: { id: '3', op: [[5], '$new'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '3', re: ['#<:1>'], ty: [':'], to: 'c' } },
+      { output: { id: '1', re: 101, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: [2, 'new'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '2', re: 102, ty: 'Integer', to: 'c' } },
+      { input: { id: '3', op: [5, '$new'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '3', re: '#<:1>', ty: ':', to: 'c' } },
     );
   });
 
   it('a line holding only `\\` holds its body open', async () => {
     await expectBehavior(classFile,
       { input: { id: '1', op: 'viaLate', from: 'c' } },
-      { output: { id: '1', re: [1], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 1, ty: 'Integer', to: 'c' } },
     );
   });
 
@@ -336,7 +336,7 @@ describe('file with `new =`', () => {
     expect(file.functions.map(f => f.name)).not.toContain('@late');
     await expectBehavior(classFile,
       { input: { id: '1', op: 'after', from: 'c' } },
-      { output: { id: '1', re: [10], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 10, ty: 'Integer', to: 'c' } },
     );
   });
 
@@ -355,7 +355,7 @@ describe('file with `new =`', () => {
       }
     `,
       { input: { id: '1', op: 'make', from: 'c' } },
-      { output: { id: '1', re: [12], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 12, ty: 'Integer', to: 'c' } },
     );
   });
 

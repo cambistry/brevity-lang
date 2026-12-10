@@ -1,16 +1,16 @@
 import { createActor, expectActorBehavior } from '../helpers.js';
 
 // A reply is positional, and one that carries an address is no exception: the
-// address is its one value, `re: ['#<…>']`, and its tag is `ty: [t]`.
+// address is its one value, `re: '#<…>'`, and its tag is `ty: t`, each alone, as a
+// one-slot tuple is (notes/opre-one-slot-tuple-2026-12-09.md).
 //
-//   $new                      re: ['#<:Box:1>']   ty: [':Box']   (its maker)
-//   a self-return, the file   re: ['#<:>']        ty: ['*']      (no `new` built it)
-//   a self-return, built      re: ['#<:Box:1>']   ty: [':Box']   (the parent fills in `:`)
+//   $new                      re: '#<:Box:1>'   ty: ':Box'   (its maker)
+//   a self-return, the file   re: '#<:>'        ty: '*'      (no `new` built it)
+//   a self-return, built      re: '#<:Box:1>'   ty: ':Box'   (the parent fills in `:`)
 //
-// Every reply's `re` is a list, its return tuple: named values are its last
-// (`re: [{ ok: 'pong' }]`). Receiving, a reply to `$new` names its actor in
-// `re[0]`; a `re` that isn't a list is malformed, whatever the call. See
-// notes/actors-not-classes-2026-11-18.md.
+// Named values are a reply's last (`re: [{ ok: 'pong' }]`). Receiving, a reply to `$new`
+// names its actor as its one value; a one-slot `re` in brackets is malformed, whatever
+// the call. See notes/actors-not-classes-2026-11-18.md.
 
 describe('replies that carry an address', () => {
   const script = `
@@ -26,26 +26,26 @@ describe('replies that carry an address', () => {
 
   it('`$new` replies with the new actor\'s address, tagged with its maker', async () => {
     await expectActorBehavior(await createActor(script),
-      { input: { id: '1', op: [[3], '$new'], ty: [['Integer']], to: ':Box', from: 'c' } },
-      { output: { id: '1', re: ['#<:Box:1>'], ty: [':Box'], to: 'c', from: ':Box' } },
+      { input: { id: '1', op: [3, '$new'], ty: ['Integer'], to: ':Box', from: 'c' } },
+      { output: { id: '1', re: '#<:Box:1>', ty: ':Box', to: 'c', from: ':Box' } },
     );
   });
 
   it('the file\'s self-return is its local self address, tagged `*`', async () => {
     await expectActorBehavior(await createActor(script),
       { input: { id: '1', op: 'bump!', from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
     );
   });
 
   it('a built actor\'s self-return is its address, tagged with its maker', async () => {
     await expectActorBehavior(await createActor(script),
-      { input: { id: '1', op: [[3], '$new'], ty: [['Integer']], to: ':Box', from: 'c' } },
-      { output: { id: '1', re: ['#<:Box:1>'], ty: [':Box'], to: 'c', from: ':Box' } },
+      { input: { id: '1', op: [3, '$new'], ty: ['Integer'], to: ':Box', from: 'c' } },
+      { output: { id: '1', re: '#<:Box:1>', ty: ':Box', to: 'c', from: ':Box' } },
       { input: { id: '2', op: 'bump!', to: ':Box:1', from: 'c' } },
-      { output: { id: '2', re: ['#<:Box:1>'], ty: [':Box'], to: 'c', from: ':Box:1' } },
+      { output: { id: '2', re: '#<:Box:1>', ty: ':Box', to: 'c', from: ':Box:1' } },
       { input: { id: '3', op: 'get', to: ':Box:1', from: 'c' } },
-      { output: { id: '3', re: [4], ty: ['Integer'], to: 'c', from: ':Box:1' } },
+      { output: { id: '3', re: 4, ty: 'Integer', to: 'c', from: ':Box:1' } },
     );
   });
 });
@@ -67,29 +67,29 @@ describe('a dependency\'s reply to `$new`', () => {
     await expectActorBehavior(await createActor(script),
       { input: { id: '1', op: 'make', from: 'c' } },
       { output: { id: '1', op: [[{ tag: 'x' }], '$new'], ty: [[{ tag: 'Text' }]], to: './thing', from: ':make' } },
-      { input: { id: '1', re: ['#<./thing:9>'], ty: ['./thing'], from: './thing' } },
+      { input: { id: '1', re: '#<./thing:9>', ty: './thing', from: './thing' } },
       { output: { id: '2', op: 'ping', to: './thing:9', from: ':make' } },
       { input: { id: '2', re: [{ ok: 'pong' }], ty: [{ ok: 'Text' }], from: './thing:9' } },
       { output: { id: '1', re: [{ ok: 'pong' }], ty: [{ ok: 'Text' }], to: 'c' } },
     );
   });
 
-  it('a bare `re` isn\'t an address reply: the construction fails', async () => {
-    await expectActorBehavior(await createActor(script),
-      { input: { id: '1', op: 'make', from: 'c' } },
-      { output: { id: '1', op: [[{ tag: 'x' }], '$new'], ty: [[{ tag: 'Text' }]], to: './thing', from: ':make' } },
-      { input: { id: '1', re: '#<./thing:9>', ty: './thing', from: './thing' } },
-      { output: { id: '1', ex: { make: 'error' }, to: 'c' } },
-    );
-  });
-
-  it('a bare `re` to an ordinary call is malformed: the call fails', async () => {
+  it('a one-slot `re` in brackets is malformed: the construction fails', async () => {
     await expectActorBehavior(await createActor(script),
       { input: { id: '1', op: 'make', from: 'c' } },
       { output: { id: '1', op: [[{ tag: 'x' }], '$new'], ty: [[{ tag: 'Text' }]], to: './thing', from: ':make' } },
       { input: { id: '1', re: ['#<./thing:9>'], ty: ['./thing'], from: './thing' } },
+      { output: { id: '1', ex: { make: 'error' }, to: 'c' } },
+    );
+  });
+
+  it('a one-slot `re` in brackets to an ordinary call is malformed: the call fails', async () => {
+    await expectActorBehavior(await createActor(script),
+      { input: { id: '1', op: 'make', from: 'c' } },
+      { output: { id: '1', op: [[{ tag: 'x' }], '$new'], ty: [[{ tag: 'Text' }]], to: './thing', from: ':make' } },
+      { input: { id: '1', re: '#<./thing:9>', ty: './thing', from: './thing' } },
       { output: { id: '2', op: 'ping', to: './thing:9', from: ':make' } },
-      { input: { id: '2', re: { ok: 'pong' }, ty: { ok: 'Text' }, from: './thing:9' } },
+      { input: { id: '2', re: ['pong'], ty: ['Text'], from: './thing:9' } },
       { output: { id: '1', ex: { make: 'error' }, to: 'c' } },
     );
   });

@@ -53,10 +53,10 @@ describe('remote actor (constructor-block construction)', () => {
       expects: [{ output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: './thing' }) }],
     });
     await expectActorBehavior(actor,
-      { input: { id: '1', re: ['#<Thing/1>'], 'ty': ['./thing'], from: './thing' } },
+      { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', from: './thing' } },
       { input: { id: '99', op: 'typed', from: 'caller' } },
       { output: expect.objectContaining({ op: 'get', to: 'Thing/1' }) },
-      { input: { id: '2', re: [17], 'ty': ['Integer'] } },
+      { input: { id: '2', re: 17, 'ty': 'Integer' } },
       { output: expect.objectContaining({ id: '99', re: [{ a1: 17 }], to: 'caller' }) },
     );
   });
@@ -66,10 +66,10 @@ describe('remote actor (constructor-block construction)', () => {
       expects: [{ output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: './thing' }) }],
     });
     await expectActorBehavior(actor,
-      { input: { id: '1', re: ['#<Thing/1>'], 'ty': ['./thing'], from: './thing' } },
+      { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', from: './thing' } },
       { input: { id: '99', op: 'untyped', from: 'caller' } },
       { output: expect.objectContaining({ op: 'get', to: 'Thing/1' }) },
-      { input: { id: '2', re: [17], 'ty': ['Integer'] } },
+      { input: { id: '2', re: 17, 'ty': 'Integer' } },
       { output: expect.objectContaining({ id: '99', re: [{ a1: 17 }], to: 'caller' }) },
     );
   });
@@ -79,7 +79,7 @@ describe('remote actor (constructor-block construction)', () => {
       expects: [{ output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: './thing' }) }],
     });
     await expectActorBehavior(actor,
-      { input: { id: '1', re: ['#<Thing/1>'], 'ty': ['./thing'], from: './thing' } },
+      { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', from: './thing' } },
       { input: { id: '99', op: 'named', from: 'caller' } },
       { output: expect.objectContaining({ op: 'pair', to: 'Thing/1' }) },
       { input: { id: '2', re: [{ x: 17 }], ty: [{ x: 'Integer' }] } },
@@ -94,9 +94,9 @@ describe('remote actor (handler-local construction)', () => {
     await expectActorBehavior(actor,
       { input: { id: '99', op: 'typed', from: 'caller' } },
       { output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: './thing' }) },
-      { input: { id: '1', re: ['#<Thing/1>'], 'ty': ['./thing'], from: './thing' } },
+      { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', from: './thing' } },
       { output: expect.objectContaining({ to: 'Thing/1' }) },
-      { input: { id: '2', re: [17], 'ty': ['Integer'] } },
+      { input: { id: '2', re: 17, 'ty': 'Integer' } },
       { output: expect.objectContaining({ id: '99', re: [{ a1: 17 }], to: 'caller' }) },
     );
   });
@@ -106,9 +106,9 @@ describe('remote actor (handler-local construction)', () => {
     await expectActorBehavior(actor,
       { input: { id: '99', op: 'untyped', from: 'caller' } },
       { output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: './thing' }) },
-      { input: { id: '1', re: ['#<Thing/1>'], 'ty': ['./thing'], from: './thing' } },
+      { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', from: './thing' } },
       { output: expect.objectContaining({ to: 'Thing/1' }) },
-      { input: { id: '2', re: [17], 'ty': ['Integer'] } },
+      { input: { id: '2', re: 17, 'ty': 'Integer' } },
       { output: expect.objectContaining({ id: '99', re: [{ a1: 17 }], to: 'caller' }) },
     );
   });
@@ -118,7 +118,7 @@ describe('remote actor (handler-local construction)', () => {
     await expectActorBehavior(actor,
       { input: { id: '99', op: 'named', from: 'caller' } },
       { output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: './thing' }) },
-      { input: { id: '1', re: ['#<Thing/1>'], 'ty': ['./thing'], from: './thing' } },
+      { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', from: './thing' } },
       { output: expect.objectContaining({ to: 'Thing/1' }) },
       { input: { id: '2', re: [{ x: 17 }], ty: [{ x: 'Integer' }] } },
       { output: expect.objectContaining({ id: '99', re: [{ a1: 17 }], to: 'caller' }) },
@@ -155,7 +155,7 @@ describe('destructured service member — bare read', () => {
     await expectActorBehavior(actor,
       { input: { id: '99', op: 'readCount', from: 'caller' } },
       { output: expect.objectContaining({ op: 'count', to: './counter' }) },
-      { input: { id: '1', re: [17], 'ty': ['Integer'] } },
+      { input: { id: '1', re: 17, 'ty': 'Integer' } },
       { output: expect.objectContaining({ id: '99', re: [{ a1: 17 }], to: 'caller' }) },
     );
   });
@@ -176,8 +176,8 @@ describe('reference-field callback — typed bind', () => {
     const actor = await createActor(script, { compileOptions });
     await expectActorBehavior(actor,
       { input: { id: '50', op: [[{ c: [200, { fn: '#<caller:cb>' }] }], 'call'], 'ty': [[{ c: ':Call' }]], from: 'caller' } },
-      { output: expect.objectContaining({ id: '1', op: [[200], 'cb'], to: 'caller:cb' }) },
-      { input: { id: '1', re: [999], 'ty': ['Integer'] } },
+      { output: expect.objectContaining({ id: '1', op: [200, 'cb'], to: 'caller:cb' }) },
+      { input: { id: '1', re: 999, 'ty': 'Integer' } },
       { output: expect.objectContaining({ id: '50', re: [{ a1: 999 }], to: 'caller' }) },
     );
   });
@@ -186,7 +186,7 @@ describe('reference-field callback — typed bind', () => {
     const actor = await createActor(script, { compileOptions });
     await expectActorBehavior(actor,
       { input: { id: '50', op: [[{ c: [200, { fn: '#<caller:cb>' }] }], 'call'], 'ty': [[{ c: ':Call' }]], from: 'caller' } },
-      { output: expect.objectContaining({ id: '1', op: [[200], 'cb'], to: 'caller:cb' }) },
+      { output: expect.objectContaining({ id: '1', op: [200, 'cb'], to: 'caller:cb' }) },
       { input: { id: '1', re: [{ out: 999 }], ty: [{ out: 'Integer' }] } },
       { output: expect.objectContaining({ id: '50', ex: { call: "'out': the destructure got 0 values for 1" }, to: 'caller' }) },
     );

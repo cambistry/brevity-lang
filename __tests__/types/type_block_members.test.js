@@ -39,43 +39,43 @@ describe("a type's block: its members", () => {
   it('a public constant, and one of a destructure, from outside', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'constants', from: 'c' } },
-      { output: { id: '1', re: [[10, 1]], ty: [['%t', 'List', ['Integer']]], to: 'c' } },
+      { output: { id: '1', re: [10, 1], ty: ['%t', 'List', ['Integer']], to: 'c' } },
     );
   });
 
   it('a public member calls protected and private ones, and reads a protected constant', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'sum', from: 'c' } },
-      { output: { id: '1', re: [12], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 12, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a member through the type, and a protected constant of a destructure', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'span', from: 'c' } },
-      { output: { id: '1', re: [20], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 20, ty: 'Integer', to: 'c' } },
     );
   });
 
   it("an entry with '@', read and written, its put calling a sibling that reads a list destructure", async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'entry', from: 'c' } },
-      { output: { id: '1', re: [2], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 2, ty: 'Integer', to: 'c' } },
       { input: { id: '2', op: 'put!', from: 'c' } },
-      { output: { id: '2', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { output: { id: '2', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '3', op: 'cells', from: 'c' } },
-      { output: { id: '3', re: [[100, 2, 3]], ty: [['%t', 'List', ['Integer']]], to: 'c' } },
+      { output: { id: '3', re: [100, 2, 3], ty: ['%t', 'List', ['Integer']], to: 'c' } },
     );
   });
 
   it("a view with '@', read and written", async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'label', from: 'c' } },
-      { output: { id: '1', re: ['3 cells'], ty: ['Text'], to: 'c' } },
+      { output: { id: '1', re: '3 cells', ty: 'Text', to: 'c' } },
       { input: { id: '2', op: 'relabel!', from: 'c' } },
-      { output: { id: '2', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { output: { id: '2', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '3', op: 'cells', from: 'c' } },
-      { output: { id: '3', re: [[1, 2, 3, 4]], ty: [['%t', 'List', ['Integer']]], to: 'c' } },
+      { output: { id: '3', re: [1, 2, 3, 4], ty: ['%t', 'List', ['Integer']], to: 'c' } },
     );
   });
 });
@@ -113,28 +113,28 @@ describe("self in a type's block", () => {
   it('a construction, and a lone type pattern that opens it', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'wrapped', from: 'c' } },
-      { output: { id: '1', re: ['[x]'], ty: ['Text'], to: 'c' } },
+      { output: { id: '1', re: '[x]', ty: 'Text', to: 'c' } },
     );
   });
 
   it("a param's type", async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'title', from: 'c' } },
-      { output: { id: '1', re: ['# hi'], ty: ['Text'], to: 'c' } },
+      { output: { id: '1', re: '# hi', ty: 'Text', to: 'c' } },
     );
   });
 
   it('a type pattern beside another param', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'pair', from: 'c' } },
-      { output: { id: '1', re: ['a+b'], ty: ['Text'], to: 'c' } },
+      { output: { id: '1', re: 'a+b', ty: 'Text', to: 'c' } },
     );
   });
 
   it("in a type's block nested in an actor", async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'nested', from: 'c' } },
-      { output: { id: '1', re: ['<q>'], ty: ['Text'], to: 'c' } },
+      { output: { id: '1', re: '<q>', ty: 'Text', to: 'c' } },
     );
   });
 });

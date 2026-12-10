@@ -70,7 +70,7 @@ const until = async (check) => {
 };
 const atOrigin = (path) => git(root, '--git-dir', origin, 'show', `kanban:${path}`);
 // The board's model's columns, as `status:card,card`: what a key acts on.
-const held = async () => (await host.send(host.roots[0], { id: 'h', op: 'columns', to: './model/board', from: 'c' })).re[0]
+const held = async () => (await host.send(host.roots[0], { id: 'h', op: 'columns', to: './model/board', from: 'c' })).re
   .map(([c]) => `${c.slug}:${c.cards.join(',')}`).join(' ');
 
 afterAll(() => {
@@ -245,7 +245,7 @@ describe('the board\'s sync', () => {
 
   it('a slug gone beyond kanban, which a rename can\'t follow: a t/<slug> branch, here or on origin, or a line of main\'s kanban/landed', async () => {
     const [main] = host.roots;
-    const escaped = async (slug) => (await host.send(main, { id: '1', op: [[slug], 'escaped!'], ty: [['Text']], to: './model/sync', from: 'c' })).re[0];
+    const escaped = async (slug) => (await host.send(main, { id: '1', op: [slug, 'escaped!'], ty: ['Text'], to: './model/sync', from: 'c' })).re;
     git(kanban, 'branch', 't/alpha');
     // Zeta's branch is origin's, fetched: a sync's poll beside the case fetches t/* with --prune,
     // and drops a remote ref origin hasn't.

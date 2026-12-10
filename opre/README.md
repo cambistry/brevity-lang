@@ -42,7 +42,9 @@ export default { document, create(binding) { return { receive(msg) { binding.pos
 tick and run by hand. An actor answers a subscription by replying
 on its id, once per change (`kanban/bv/system/clock.mjs`, `kanban/bv/system/terminal.mjs`). A List arrives
 as its cells (`head`, `tail`), not an array. Messages pass
-as objects: an Integer is a BigInt. Apps in one host share an actor they both use.
+as objects: an Integer is a BigInt. An actor holds its tuples as lists, as a program does: the host
+collapses a one-slot tuple as a message leaves it and brackets it as one arrives
+(notes/opre-one-slot-tuple-2026-12-09.md), so `msg.op[0]` is always its arg list and `re` a list. Apps in one host share an actor they both use.
 
 ## Services opre provides
 

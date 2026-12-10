@@ -116,61 +116,61 @@ describe('a function whose value is a call on an actor', () => {
   it('on a child the file built', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'child', from: 'c' } },
-      { output: { id: '1', re: [3], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 3, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('on an instance in a cell', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'cell', from: 'c' } },
-      { output: { id: '1', re: [4], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 4, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('on an instance the function built', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'spawned', from: 'c' } },
-      { output: { id: '1', re: [2], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 2, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('through a reference field of a positional param: the last line, a return, the last line after a guard, a branch of a tail if', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[[0, { f: '#<caller:cb>' }]], 'tail'], ty: [[':R']], from: 'caller' } },
+      { input: { id: '1', op: [[0, { f: '#<caller:cb>' }], 'tail'], ty: [':R'], from: 'caller' } },
       { output: expect.objectContaining({ id: '1', op: 'cb', to: 'caller:cb' }) },
-      { input: { id: '1', re: [5], ty: ['Integer'] } },
-      { output: { id: '1', re: [5], ty: ['Integer'], to: 'caller' } },
-      { input: { id: '2', op: [[[0, { f: '#<caller:cb>' }]], 'returned'], ty: [[':R']], from: 'caller' } },
+      { input: { id: '1', re: 5, ty: 'Integer' } },
+      { output: { id: '1', re: 5, ty: 'Integer', to: 'caller' } },
+      { input: { id: '2', op: [[0, { f: '#<caller:cb>' }], 'returned'], ty: [':R'], from: 'caller' } },
       { output: expect.objectContaining({ id: '2', op: 'cb', to: 'caller:cb' }) },
-      { input: { id: '2', re: [6], ty: ['Integer'] } },
-      { output: { id: '2', re: [6], ty: ['Integer'], to: 'caller' } },
+      { input: { id: '2', re: 6, ty: 'Integer' } },
+      { output: { id: '2', re: 6, ty: 'Integer', to: 'caller' } },
       { input: { id: '3', op: [[[0, { f: '#<caller:cb>' }], 1], 'guarded'], ty: [[':R', 'Integer']], from: 'caller' } },
       { output: expect.objectContaining({ id: '3', op: 'cb', to: 'caller:cb' }) },
-      { input: { id: '3', re: [7], ty: ['Integer'] } },
-      { output: { id: '3', re: [7], ty: ['Integer'], to: 'caller' } },
+      { input: { id: '3', re: 7, ty: 'Integer' } },
+      { output: { id: '3', re: 7, ty: 'Integer', to: 'caller' } },
       { input: { id: '4', op: [[[0, { f: '#<caller:cb>' }], 1], 'branched'], ty: [[':R', 'Integer']], from: 'caller' } },
       { output: expect.objectContaining({ id: '4', op: 'cb', to: 'caller:cb' }) },
-      { input: { id: '4', re: [8], ty: ['Integer'] } },
-      { output: { id: '4', re: [8], ty: ['Integer'], to: 'caller' } },
+      { input: { id: '4', re: 8, ty: 'Integer' } },
+      { output: { id: '4', re: 8, ty: 'Integer', to: 'caller' } },
     );
   });
 
   it('as a branch of an `if` beside a literal: bound, in an `else if`, ending a block, untyped, the last line, a public function\'s `@Box | null` param', async () => {
     await expectBehavior(branchScript,
       { input: { id: '1', op: 'bound', from: 'c' } },
-      { output: { id: '1', re: ['public'], ty: ['Text'], to: 'c' } },
+      { output: { id: '1', re: 'public', ty: 'Text', to: 'c' } },
       { input: { id: '2', op: 'chained', from: 'c' } },
-      { output: { id: '2', re: ['public'], ty: ['Text'], to: 'c' } },
+      { output: { id: '2', re: 'public', ty: 'Text', to: 'c' } },
       { input: { id: '3', op: 'blocked', from: 'c' } },
-      { output: { id: '3', re: ['public'], ty: ['Text'], to: 'c' } },
+      { output: { id: '3', re: 'public', ty: 'Text', to: 'c' } },
       { input: { id: '4', op: 'untyped', from: 'c' } },
-      { output: { id: '4', re: ['public'], ty: ['Text'], to: 'c' } },
+      { output: { id: '4', re: 'public', ty: 'Text', to: 'c' } },
       { input: { id: '5', op: 'last', from: 'c' } },
-      { output: { id: '5', re: ['public'], ty: ['Text'], to: 'c' } },
+      { output: { id: '5', re: 'public', ty: 'Text', to: 'c' } },
       { input: { id: '6', op: 'viaPub', from: 'c' } },
-      { output: { id: '6', re: ['public'], ty: ['Text'], to: 'c' } },
+      { output: { id: '6', re: 'public', ty: 'Text', to: 'c' } },
       { input: { id: '7', op: 'viaPubNull', from: 'c' } },
-      { output: { id: '7', re: ['none'], ty: ['Text'], to: 'c' } },
+      { output: { id: '7', re: 'none', ty: 'Text', to: 'c' } },
     );
   });
 
@@ -178,8 +178,8 @@ describe('a function whose value is a call on an actor', () => {
     await expectBehavior(script,
       { input: { id: '1', op: [[{ r: [0, { f: '#<caller:cb>' }] }], 'field'], ty: [[{ r: ':R' }]], from: 'caller' } },
       { output: expect.objectContaining({ id: '1', op: 'cb', to: 'caller:cb' }) },
-      { input: { id: '1', re: [5], ty: ['Integer'] } },
-      { output: { id: '1', re: [5], ty: ['Integer'], to: 'caller' } },
+      { input: { id: '1', re: 5, ty: 'Integer' } },
+      { output: { id: '1', re: 5, ty: 'Integer', to: 'caller' } },
     );
   });
 
@@ -188,30 +188,30 @@ describe('a function whose value is a call on an actor', () => {
   it('through a reference field built here, of an own function', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'built', from: 'c' } },
-      { output: { id: '1', re: [5], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 5, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('through a reference field of a constant', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'constant', from: 'c' } },
-      { output: { id: '1', re: [5], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 5, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('through a reference field of a cell\'s value', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'inCell', from: 'c' } },
-      { output: { id: '1', re: [5], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 5, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('through a reference field built here or of a constant, returned: whole, named', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'builtReturn', from: 'c' } },
-      { output: { id: '1', re: [5], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 5, ty: 'Integer', to: 'c' } },
       { input: { id: '2', op: 'constantReturn', from: 'c' } },
-      { output: { id: '2', re: [5], ty: ['Integer'], to: 'c' } },
+      { output: { id: '2', re: 5, ty: 'Integer', to: 'c' } },
       { input: { id: '3', op: 'builtNamed', from: 'c' } },
       { output: { id: '3', re: [{ v: 5 }], ty: [{ v: 'Integer' }], to: 'c' } },
       { input: { id: '4', op: 'constantNamed', from: 'c' } },
@@ -221,25 +221,25 @@ describe('a function whose value is a call on an actor', () => {
 
   it('through a reference field built here: a guard\'s return, a branch, an arg, an operand, a bind, a destructure', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[0], 'builtGuarded'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '1', re: [5], ty: ['Integer'], to: 'c' } },
-      { input: { id: '2', op: [[0], 'builtBranch'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '2', re: [5], ty: ['Integer'], to: 'c' } },
+      { input: { id: '1', op: [0, 'builtGuarded'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '1', re: 5, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: [0, 'builtBranch'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '2', re: 5, ty: 'Integer', to: 'c' } },
       { input: { id: '3', op: 'builtArg', from: 'c' } },
-      { output: { id: '3', re: [6], ty: ['Integer'], to: 'c' } },
+      { output: { id: '3', re: 6, ty: 'Integer', to: 'c' } },
       { input: { id: '4', op: 'builtOperand', from: 'c' } },
-      { output: { id: '4', re: [6], ty: ['Integer'], to: 'c' } },
+      { output: { id: '4', re: 6, ty: 'Integer', to: 'c' } },
       { input: { id: '5', op: 'builtBound', from: 'c' } },
-      { output: { id: '5', re: [5], ty: ['Integer'], to: 'c' } },
+      { output: { id: '5', re: 5, ty: 'Integer', to: 'c' } },
       { input: { id: '6', op: 'builtDestructured', from: 'c' } },
-      { output: { id: '6', re: [7], ty: ['Integer'], to: 'c' } },
+      { output: { id: '6', re: 7, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a value built with an own function replies its address in the field', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'handed', from: 'c' } },
-      { output: { id: '1', re: [[0, { f: '#<:~own>' }]], ty: [':R'], to: 'c' } },
+      { output: { id: '1', re: [0, { f: '#<:~own>' }], ty: ':R', to: 'c' } },
     );
   });
 });
@@ -275,21 +275,21 @@ describe('a List function\'s lambda ending in a writer', () => {
   it('an actor\'s own writer', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'own!', from: 'c' } },
-      { output: { id: '1', re: [3], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 3, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a writer bound in the handler', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'local!', from: 'c' } },
-      { output: { id: '1', re: [7], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 7, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a writer that declares its reply type', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'declared!', from: 'c' } },
-      { output: { id: '1', re: [[10, 20]], ty: [['%t', 'List', ['Integer']]], to: 'c' } },
+      { output: { id: '1', re: [10, 20], ty: ['%t', 'List', ['Integer']], to: 'c' } },
     );
   });
 });

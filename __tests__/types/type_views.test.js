@@ -52,68 +52,68 @@ describe('a type\'s view', () => {
   it('a put gives a new value, through the type', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'put', from: 'c' } },
-      { output: { id: '1', re: ['b'], ty: ['Text'], to: 'c' } },
+      { output: { id: '1', re: 'b', ty: 'Text', to: 'c' } },
     );
   });
 
   it('a sibling calls the put by its name', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'sibling', from: 'c' } },
-      { output: { id: '1', re: ['r!'], ty: ['Text'], to: 'c' } },
+      { output: { id: '1', re: 'r!', ty: 'Text', to: 'c' } },
     );
   });
 
   it('<- on the view writes the cell through the put', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'write!', from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', test: { get: '~d' }, from: 't' } },
-      { output: { id: '2', re: [['new']], ty: [':Doc'], to: 't' } },
+      { output: { id: '2', re: 'new', ty: ':Doc', to: 't' } },
     );
   });
 
   it('the automatic ! writes through the put', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'bang!', from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', test: { get: '~d' }, from: 't' } },
-      { output: { id: '2', re: [['banged']], ty: [':Doc'], to: 't' } },
+      { output: { id: '2', re: 'banged', ty: ':Doc', to: 't' } },
     );
   });
 
   it('a put of several values, by the automatic !', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'two!', from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', test: { get: '~d' }, from: 't' } },
-      { output: { id: '2', re: [['x?']], ty: [':Doc'], to: 't' } },
+      { output: { id: '2', re: 'x?', ty: ':Doc', to: 't' } },
     );
   });
 
   it('<- takes the put\'s values after the current one, as a call does', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'two_set!', from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', test: { get: '~d' }, from: 't' } },
-      { output: { id: '2', re: [['y.']], ty: [':Doc'], to: 't' } },
+      { output: { id: '2', re: 'y.', ty: ':Doc', to: 't' } },
     );
   });
 
   it('<- with named values', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'named!', from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', test: { get: '~sp' }, from: 't' } },
-      { output: { id: '2', re: [[{ from: 1, to: 8 }]], ty: [':Span'], to: 't' } },
+      { output: { id: '2', re: [{ from: 1, to: 8 }], ty: ':Span', to: 't' } },
     );
   });
 
   it('a named field\'s set', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'field!', from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', test: { get: '~tk' }, from: 't' } },
-      { output: { id: '2', re: [[{ status: 'done!', n: 1 }]], ty: [':Ticket'], to: 't' } },
+      { output: { id: '2', re: [{ status: 'done!', n: 1 }], ty: ':Ticket', to: 't' } },
     );
   });
 
@@ -122,11 +122,11 @@ describe('a type\'s view', () => {
       { input: { id: '1', op: 'bad!', from: 'c' } },
       { output: { id: '1', ex: { 'bad!': 'error' }, to: 'c' } },
       { input: { id: '2', test: { get: '~tk' }, from: 't' } },
-      { output: { id: '2', re: [[{ status: 'open', n: 1 }]], ty: [':Ticket'], to: 't' } },
+      { output: { id: '2', re: [{ status: 'open', n: 1 }], ty: ':Ticket', to: 't' } },
       { input: { id: '3', op: 'good!', from: 'c' } },
-      { output: { id: '3', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { output: { id: '3', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '4', test: { get: '~tk' }, from: 't' } },
-      { output: { id: '4', re: [[{ status: 'open', n: 7 }]], ty: [':Ticket'], to: 't' } },
+      { output: { id: '4', re: [{ status: 'open', n: 7 }], ty: ':Ticket', to: 't' } },
     );
   });
 });

@@ -20,15 +20,15 @@ describe('a call leaving the host', () => {
     const reply = host.send(app, { id: '1', op: 'opened', from: 'c' });
     const open = await sent('open');
     expect(open).toEqual({ id: open.id, op: 'open', to: 'gate', from: join(root, 'app', 'door.bv') });
-    host.send(app, { id: open.id, re: ['ajar'], ty: ['Text'], to: open.from });
-    expect(await reply).toEqual({ id: '1', re: ['ajar'], ty: ['Text'], to: 'c' });
+    host.send(app, { id: open.id, re: 'ajar', ty: 'Text', to: open.from });
+    expect(await reply).toEqual({ id: '1', re: 'ajar', ty: 'Text', to: 'c' });
   });
 
   it('from a handler names its scope in that actor, and is answered there', async () => {
     const reply = host.send(app, { id: '2', op: 'knock', from: 'c' });
     const knock = await sent('knock');
     expect(knock).toEqual({ id: knock.id, op: 'knock', to: 'gate', from: `${join(root, 'app', '__main__.bv')}:knock` });
-    host.send(app, { id: knock.id, re: ['who'], ty: ['Text'], to: knock.from });
-    expect(await reply).toEqual({ id: '2', re: ['who'], ty: ['Text'], to: 'c' });
+    host.send(app, { id: knock.id, re: 'who', ty: 'Text', to: knock.from });
+    expect(await reply).toEqual({ id: '2', re: 'who', ty: 'Text', to: 'c' });
   });
 });

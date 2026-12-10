@@ -36,16 +36,16 @@ describe('arithmetic on Anything operands', () => {
   it('of numbers', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: [[2, 3], 'add'], ty: [['Integer', 'Integer']], from: 'c' } },
-      { output: { id: '1', re: [5], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 5, ty: 'Integer', to: 'c' } },
       { input: { id: '2', op: [[1.5, 2], 'addF'], ty: [['Float', 'Integer']], from: 'c' } },
-      { output: { id: '2', re: [3.5], ty: ['Float'], to: 'c' } },
+      { output: { id: '2', re: 3.5, ty: 'Float', to: 'c' } },
     );
   });
 
   it('of two Texts joins them', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: [['a', 'b'], 'join'], ty: [['Text', 'Text']], from: 'c' } },
-      { output: { id: '1', re: ['ab'], ty: ['Text'], to: 'c' } },
+      { output: { id: '1', re: 'ab', ty: 'Text', to: 'c' } },
     );
   });
 

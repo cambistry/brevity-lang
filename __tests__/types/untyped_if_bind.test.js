@@ -20,9 +20,9 @@ describe('an untyped bind of an if', () => {
 
   it('goes to another actor tagged, and is replied as its type', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[4], 'pick'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '1', op: [[5], 'double'], ty: [['Integer']], to: './svc', from: ':pick' } },
-      { input: { id: '1', re: [10], ty: ['Integer'], to: ':pick' } },
+      { input: { id: '1', op: [4, 'pick'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '1', op: [5, 'double'], ty: ['Integer'], to: './svc', from: ':pick' } },
+      { input: { id: '1', re: 10, ty: 'Integer', to: ':pick' } },
       { output: { id: '1', re: [{ to: 5, d: 10 }], ty: [{ to: 'Integer', d: 'Integer' }], to: 'c' } },
     );
   });

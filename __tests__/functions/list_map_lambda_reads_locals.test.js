@@ -25,10 +25,10 @@ describe('a List.map lambda reading its function\'s locals', () => {
 
   it('takes each held element, and makes the others', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[['b.md', 'c.md', 'a.md']], 'relist!'], ty: [[['%t', 'List', ['Text']]]], from: 'c' } },
-      { output: { id: '1', re: [['B', 'new c', 'A']], ty: [['%t', 'List', ['Text']]], to: 'c' } },
-      { input: { id: '2', op: [[['c.md', 'd.md']], 'relist!'], ty: [[['%t', 'List', ['Text']]]], from: 'c' } },
-      { output: { id: '2', re: [['new c', 'new d']], ty: [['%t', 'List', ['Text']]], to: 'c' } },
+      { input: { id: '1', op: [['b.md', 'c.md', 'a.md'], 'relist!'], ty: [['%t', 'List', ['Text']]], from: 'c' } },
+      { output: { id: '1', re: ['B', 'new c', 'A'], ty: ['%t', 'List', ['Text']], to: 'c' } },
+      { input: { id: '2', op: [['c.md', 'd.md'], 'relist!'], ty: [['%t', 'List', ['Text']]], from: 'c' } },
+      { output: { id: '2', re: ['new c', 'new d'], ty: ['%t', 'List', ['Text']], to: 'c' } },
     );
   });
 });

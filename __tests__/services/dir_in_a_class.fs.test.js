@@ -41,14 +41,14 @@ describe('a class reads its actor\'s Dir', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { output: { id: '1', op: [['./tickets/*.md'], '$new'], ty: [['Text']], to: 'Dir' } },
+        { output: { id: '1', op: ['./tickets/*.md', '$new'], ty: ['Text'], to: 'Dir' } },
         { input: { id: '1', re: ['#<Dir:1>', { path: '/tickets' }], ty: ['Dir', { path: 'Text' }], from: 'Dir' } },
-        { input: { id: 'a', op: [[['a', 'b']], 'titles'], ty: [[['%t', 'List', ['Text']]]], from: 'c' } },
+        { input: { id: 'a', op: [['a', 'b'], 'titles'], ty: [['%t', 'List', ['Text']]], from: 'c' } },
         { output: { id: '1', op: 'read', to: 'Dir:1:[a.md]', from: ':~C:1:titles:@0' } },
         { input: { id: '1', re: ['A\nbody', 'v1'], ty: ['Text', 'Text'], to: ':~C:1:titles:@0' } },
         { output: { id: '2', op: 'read', to: 'Dir:1:[b.md]', from: ':~C:1:titles:@0' } },
         { input: { id: '2', re: ['B\nbody', 'v1'], ty: ['Text', 'Text'], to: ':~C:1:titles:@0' } },
-        { output: { id: 'a', re: [['A', 'B']], ty: [['%t', 'List', ['Text']]], to: 'c' } },
+        { output: { id: 'a', re: ['A', 'B'], ty: ['%t', 'List', ['Text']], to: 'c' } },
       ],
     });
   });
@@ -57,12 +57,12 @@ describe('a class reads its actor\'s Dir', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { output: { id: '1', op: [['./tickets/*.md'], '$new'], ty: [['Text']], to: 'Dir' } },
+        { output: { id: '1', op: ['./tickets/*.md', '$new'], ty: ['Text'], to: 'Dir' } },
         { input: { id: '1', re: ['#<Dir:1>', { path: '/tickets' }], ty: ['Dir', { path: 'Text' }], from: 'Dir' } },
-        { input: { id: 'a', op: [['a.md'], 'title'], ty: [['Text']], from: 'c' } },
+        { input: { id: 'a', op: ['a.md', 'title'], ty: ['Text'], from: 'c' } },
         { output: { id: '1', op: 'read', to: 'Dir:1:[a.md]', from: ':~C:1:title' } },
         { input: { id: '1', re: ['A\nbody', 'v1'], ty: ['Text', 'Text'], to: ':~C:1:title' } },
-        { output: { id: 'a', re: ['A'], ty: ['Text'], to: 'c' } },
+        { output: { id: 'a', re: 'A', ty: 'Text', to: 'c' } },
       ],
     });
   });

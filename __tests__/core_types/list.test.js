@@ -116,7 +116,7 @@ describe('List construction + destructure', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'untypedLocal', from: 'c' } },
       { output: { id: '1', re: [4, [5]], ty: ['Integer', ['%t', 'List', ['Integer']]], to: 'c' } },
-      { input: { id: '2', op: [[['a', 'b']], 'untypedParam'], ty: [[['%t', 'List', ['Text']]]], from: 'c' } },
+      { input: { id: '2', op: [['a', 'b'], 'untypedParam'], ty: [['%t', 'List', ['Text']]], from: 'c' } },
       { output: { id: '2', re: ['a', ['b']], ty: ['Text', ['%t', 'List', ['Text']]], to: 'c' } },
     );
   });
@@ -186,16 +186,16 @@ describe('List type matching + Anything + BV-A', () => {
     await expectBehavior(script, { input: { id: '3', op: 'buildAnything', from: 'c' } }, { output: expect.objectContaining({ re: [{ first: 1 }] }) });
   });
 
-  it('bare List → component types array in ty', async () => {
-    await expectBehavior(script, { input: { id: '4', op: 'buildBareList', from: 'c' } }, { output: expect.objectContaining({ 'ty': [{ result: ['Integer', 'Integer', 'Integer'] }] }) });
+  it('bare List → the List form in ty, its element tag shared', async () => {
+    await expectBehavior(script, { input: { id: '4', op: 'buildBareList', from: 'c' } }, { output: expect.objectContaining({ 'ty': [{ result: ['%t', 'List', ['Integer']] }] }) });
   });
 
-  it('List[Anything] → component types in ty', async () => {
-    await expectBehavior(script, { input: { id: '5', op: 'buildMixedTy', from: 'c' } }, { output: { id: '5', 'ty': [{ result: ['Integer', 'Text'] }], re: [{ result: [1, 'two'] }], to: 'c' } });
+  it('List[Anything] → the List form in ty, its elements\' tags a union', async () => {
+    await expectBehavior(script, { input: { id: '5', op: 'buildMixedTy', from: 'c' } }, { output: { id: '5', 'ty': [{ result: ['%t', 'List', [['%or', 'Integer', 'Text']]] }], re: [{ result: [1, 'two'] }], to: 'c' } });
   });
 
-  it('List param accepts component ty from caller', async () => {
-    await expectBehavior(script, { input: { id: '6', op: [[{ items: [42, 'hello'] }], 'run'], 'ty': [[{ items: ['Integer', 'Text'] }]], from: 'c' } }, { output: { id: '6', 'ty': [{ first: 'Integer' }], re: [{ first: 42 }], to: 'c' } });
+  it('List param accepts a List tagged by a union of its elements\' tags', async () => {
+    await expectBehavior(script, { input: { id: '6', op: [[{ items: [42, 'hello'] }], 'run'], 'ty': [[{ items: ['%t', 'List', [['%or', 'Integer', 'Text']]] }]], from: 'c' } }, { output: { id: '6', 'ty': [{ first: 'Integer' }], re: [{ first: 42 }], to: 'c' } });
   });
 
   it('[a, b] = [1,2,3] — under-destructured without discard → runtime error', async () => {

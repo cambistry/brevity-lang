@@ -27,29 +27,29 @@ describe('a service\'s function as a value', () => {
   it('given to a List function', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'all', from: 'c' } },
-      { output: expect.objectContaining({ id: '1', op: [['a'], 'echo'], to: './echo' }) },
-      { input: { id: '1', re: ['A'], ty: ['Text'], to: ':all:@0' } },
-      { output: expect.objectContaining({ id: '2', op: [['b'], 'echo'], to: './echo' }) },
-      { input: { id: '2', re: ['B'], ty: ['Text'], to: ':all:@0' } },
-      { output: { id: '1', re: [['A', 'B']], ty: [['%t', 'List', ['Text']]], to: 'c' } },
+      { output: expect.objectContaining({ id: '1', op: ['a', 'echo'], to: './echo' }) },
+      { input: { id: '1', re: 'A', ty: 'Text', to: ':all:@0' } },
+      { output: expect.objectContaining({ id: '2', op: ['b', 'echo'], to: './echo' }) },
+      { input: { id: '2', re: 'B', ty: 'Text', to: ':all:@0' } },
+      { output: { id: '1', re: ['A', 'B'], ty: ['%t', 'List', ['Text']], to: 'c' } },
     );
   });
 
   it('held, and called through', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'held', from: 'c' } },
-      { output: expect.objectContaining({ id: '1', op: [['c'], 'echo'], to: './echo' }) },
-      { input: { id: '1', re: ['C'], ty: ['Text'], to: ':held:f' } },
-      { output: { id: '1', re: ['C'], ty: ['Text'], to: 'c' } },
+      { output: expect.objectContaining({ id: '1', op: ['c', 'echo'], to: './echo' }) },
+      { input: { id: '1', re: 'C', ty: 'Text', to: ':held:f' } },
+      { output: { id: '1', re: 'C', ty: 'Text', to: 'c' } },
     );
   });
 
   it('as a lambda written to call it does', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'written', from: 'c' } },
-      { output: expect.objectContaining({ id: '1', op: [['d'], 'echo'], to: './echo' }) },
-      { input: { id: '1', re: ['D'], ty: ['Text'], to: ':written:f' } },
-      { output: { id: '1', re: ['D'], ty: ['Text'], to: 'c' } },
+      { output: expect.objectContaining({ id: '1', op: ['d', 'echo'], to: './echo' }) },
+      { input: { id: '1', re: 'D', ty: 'Text', to: ':written:f' } },
+      { output: { id: '1', re: 'D', ty: 'Text', to: 'c' } },
     );
   });
 });

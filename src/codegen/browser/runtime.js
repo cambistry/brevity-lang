@@ -9,7 +9,7 @@
  */
 
 import { domDocument, documentDocument, jsDocument } from './dom_documents.js';
-import { _bv_text_map, _bv_text_unesc } from '../javascript/runtime/wire.js';
+import { _bv_text_map, _bv_text_unesc, _bv_wire_in, _bv_wire_out, _bv_one_slot } from '../javascript/runtime/wire.js';
 import { _opre_split as split, _opre_join as join, _opre_quote as quote, _opre_is_relative as isRelative, _opre_resolve as resolve, _opre_map_bracketed as mapBracketed, _opre_unbracket as unbracket, _opre_bad_address as badAddress } from '../opre_tokens.js';
 
 const documentDI = 'use document\n';
@@ -1385,6 +1385,23 @@ export async function start(document, { extract, compile, compileOptions = {}, f
     return v;
   }
 
+  // The host's edges (notes/opre-one-slot-tuple-2026-12-09.md): it routes messages bracketed, as a
+  // program holds them, and each goes on the wire collapsed. A message arriving with a bracketed
+  // one-slot tuple is refused. A List the host replies, untagged, is tagged a List as it leaves,
+  // its elements unread.
+  function inward(msg) {
+    const w = _bv_wire_in(msg);
+    if (w !== null) { route(w); return; }
+    const name = Array.isArray(msg.op) ? msg.op[msg.op.length - 1] : msg.op;
+    if ('op' in msg && msg.id !== undefined && typeof name === 'string') {
+      Promise.resolve().then(() => inward({ id: msg.id, ex: { [name]: 'bad_op' }, to: msg.from }));
+    }
+  }
+  function outward(msg) {
+    const listed = !('ty' in msg) && _bv_one_slot(msg.re) && Array.isArray(msg.re[0]);
+    return _bv_wire_out(listed ? { ...msg, ty: [['%t', 'List', ['Anything']]] } : msg);
+  }
+
   function route(originalMsg) {
     // A bracketed `to`, `from` or `ty` is malformed: rejected, never routed.
     if (badAddress(originalMsg)) {
@@ -1598,20 +1615,20 @@ export async function start(document, { extract, compile, compileOptions = {}, f
       addr = `script#__bv_anon_${++anonCounter}`;
     }
     const binding = {
-      post(msg) { route(translateOutbound(msg, addr)); },
+      post(msg) { inward(translateOutbound(msg, addr)); },
       created(inst) {
         // Register address as soon as the instance exists (before #init),
         // so deferred replies during init can reach the actor.
-        addresses.set(addr, msg => inst.receive(msg));
+        addresses.set(addr, msg => inst.receive(outward(msg)));
       },
     };
     await ActorClass.create(binding, ...fileActorArgs);
   }
 
   return {
-    send: route,
+    send: inward,
     register(id, handler) {
-      addresses.set(id, handler);
+      addresses.set(id, msg => handler(outward(msg)));
     },
   };
 }

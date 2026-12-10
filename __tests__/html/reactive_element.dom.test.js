@@ -109,7 +109,7 @@ describe('Q1: reactive element wire encoding', () => {
     // Sending @color to the actor returns the current value
     await actor.sendAsync({ id: '2', op: 'color', from: 'c' });
     expect(actor.posts[actor.posts.length - 1]).toEqual(
-      expect.objectContaining({ re: ['black'] }),
+      expect.objectContaining({ re: 'black' }),
     );
   });
 });
@@ -172,14 +172,14 @@ describe('Q3: external set on lifted ref cell', () => {
 
   it('external set on @color updates style to red', async () => {
     const page = await loadPage(html, { sources: { '/factory.bv': factorySource } });
-    await page.send({ id: '1', op: [['red'], '$set'], to: '/factory:color', from: 'test', 'ty': [['Text']] });
+    await page.send({ id: '1', op: ['red', '$set'], to: '/factory:color', from: 'test', 'ty': ['Text'] });
     const style = await page.evaluate(() => document.querySelector('div').getAttribute('style'));
     expect(style).toBe('color: red');
   });
 
   it('external set on @color updates style to blue', async () => {
     const page = await loadPage(html, { sources: { '/factory.bv': factorySource } });
-    await page.send({ id: '1', op: [['blue'], '$set'], to: '/factory:color', from: 'test', 'ty': [['Text']] });
+    await page.send({ id: '1', op: ['blue', '$set'], to: '/factory:color', from: 'test', 'ty': ['Text'] });
     const style = await page.evaluate(() => document.querySelector('div').getAttribute('style'));
     expect(style).toBe('color: blue');
   });

@@ -31,7 +31,7 @@ describe('browser inline script — JS eval', () => {
     await page.evaluate(() => new Promise(r => setTimeout(r, 20)));
 
     expect(replies).toEqual([
-      { id: '1', 'ty': ['Text'], re: ['3'], from: 'script#main', to: 't' },
+      { id: '1', 'ty': 'Text', re: '3', from: 'script#main', to: 't' },
     ]);
   });
 });
@@ -60,7 +60,7 @@ describe('browser inline script — JS eval reads page state', () => {
     await page.evaluate(() => new Promise(r => setTimeout(r, 20)));
 
     expect(replies).toEqual([
-      { id: '1', 'ty': ['Text'], re: ['Hello Eval'], from: 'script#main', to: 't' },
+      { id: '1', 'ty': 'Text', re: 'Hello Eval', from: 'script#main', to: 't' },
     ]);
   });
 });

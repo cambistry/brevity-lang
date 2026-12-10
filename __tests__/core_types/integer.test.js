@@ -523,31 +523,31 @@ describe('Arbitrary-precision integers', () => {
 
 describe('Integer type conversions', () => {
   it('to_float(42) = 42.0', async () => {
-    await expectBehavior(script, { input: { id: '1', op: [[42], 'toFloat'], 'ty': [['Integer']], from: 'c' } }, { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: 42 }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: [42, 'toFloat'], 'ty': ['Integer'], from: 'c' } }, { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: 42 }], to: 'c' } });
   });
 
   it('to_float(0) = 0.0', async () => {
-    await expectBehavior(script, { input: { id: '1', op: [[0], 'toFloat'], 'ty': [['Integer']], from: 'c' } }, { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: 0 }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: [0, 'toFloat'], 'ty': ['Integer'], from: 'c' } }, { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: 0 }], to: 'c' } });
   });
 
   it('to_float(-7) = -7.0', async () => {
-    await expectBehavior(script, { input: { id: '1', op: [[-7], 'toFloat'], 'ty': [['Integer']], from: 'c' } }, { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: -7 }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: [-7, 'toFloat'], 'ty': ['Integer'], from: 'c' } }, { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: -7 }], to: 'c' } });
   });
 
   it('to_decimal(42) = 42.0', async () => {
-    await expectBehavior(script, { input: { id: '1', op: [[42], 'toDecimal'], 'ty': [['Integer']], from: 'c' } }, { output: { id: '1', 'ty': [{ result: 'Decimal' }], re: [{ result: 42 }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: [42, 'toDecimal'], 'ty': ['Integer'], from: 'c' } }, { output: { id: '1', 'ty': [{ result: 'Decimal' }], re: [{ result: 42 }], to: 'c' } });
   });
 
   it('to_decimal(0) = 0.0', async () => {
-    await expectBehavior(script, { input: { id: '1', op: [[0], 'toDecimal'], 'ty': [['Integer']], from: 'c' } }, { output: { id: '1', 'ty': [{ result: 'Decimal' }], re: [{ result: 0 }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: [0, 'toDecimal'], 'ty': ['Integer'], from: 'c' } }, { output: { id: '1', 'ty': [{ result: 'Decimal' }], re: [{ result: 0 }], to: 'c' } });
   });
 
   it('to_decimal(-7) = -7.0', async () => {
-    await expectBehavior(script, { input: { id: '1', op: [[-7], 'toDecimal'], 'ty': [['Integer']], from: 'c' } }, { output: { id: '1', 'ty': [{ result: 'Decimal' }], re: [{ result: -7 }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: [-7, 'toDecimal'], 'ty': ['Integer'], from: 'c' } }, { output: { id: '1', 'ty': [{ result: 'Decimal' }], re: [{ result: -7 }], to: 'c' } });
   });
 
   it('to_integer(5) = 5 (identity)', async () => {
-    await expectBehavior(script, { input: { id: '1', op: [[5], 'toSelf'], 'ty': [['Integer']], from: 'c' } }, { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 5 }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: [5, 'toSelf'], 'ty': ['Integer'], from: 'c' } }, { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 5 }], to: 'c' } });
   });
 });
 

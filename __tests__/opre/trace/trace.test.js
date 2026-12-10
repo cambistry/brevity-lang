@@ -28,7 +28,7 @@ describe('opre trace', () => {
     writeFileSync(configPath, '{"a":1}');
     messages.length = 0;
     reads.length = 0;
-    expect(await host.send(app, { id: '1', op: 'text', from: 'c' })).toEqual({ id: '1', re: ['{"a":1}'], ty: ['Text'], to: 'c' });
+    expect(await host.send(app, { id: '1', op: 'text', from: 'c' })).toEqual({ id: '1', re: '{"a":1}', ty: 'Text', to: 'c' });
     expect(messages.map(({ from, msg }) => [from === app ? 'app' : from, msg.re !== undefined ? 'reply' : [msg.op].flat().pop()])).toEqual([
       ['app', '$as'],
       ['File', 'reply'],
@@ -40,11 +40,11 @@ describe('opre trace', () => {
   it('reads a file once while it doesn\'t change, and again when it does', async () => {
     writeFileSync(configPath, '{"b":2}');
     reads.length = 0;
-    expect(await host.send(app, { id: '1', op: 'text', from: 'c' })).toEqual({ id: '1', re: ['{"b":2}'], ty: ['Text'], to: 'c' });
-    expect(await host.send(app, { id: '2', op: 'text', from: 'c' })).toEqual({ id: '2', re: ['{"b":2}'], ty: ['Text'], to: 'c' });
+    expect(await host.send(app, { id: '1', op: 'text', from: 'c' })).toEqual({ id: '1', re: '{"b":2}', ty: 'Text', to: 'c' });
+    expect(await host.send(app, { id: '2', op: 'text', from: 'c' })).toEqual({ id: '2', re: '{"b":2}', ty: 'Text', to: 'c' });
     expect(reads).toEqual([configPath]);
     writeFileSync(configPath, '{"b":3}');
-    expect(await host.send(app, { id: '3', op: 'text', from: 'c' })).toEqual({ id: '3', re: ['{"b":3}'], ty: ['Text'], to: 'c' });
+    expect(await host.send(app, { id: '3', op: 'text', from: 'c' })).toEqual({ id: '3', re: '{"b":3}', ty: 'Text', to: 'c' });
     expect(reads).toEqual([configPath, configPath]);
   });
 });

@@ -51,7 +51,7 @@ describe('actors', () => {
   it('multiple actor definitions', async () => {
     await expectBehavior(script,
       { input: { id: '3', op: 'multiActor', from: 'c' } },
-      { output: { id: '3', 'ty': ['Text'], re: ['world'], to: 'c' } },
+      { output: { id: '3', 'ty': 'Text', re: 'world', to: 'c' } },
     );
   });
 });

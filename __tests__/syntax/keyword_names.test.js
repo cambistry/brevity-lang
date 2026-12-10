@@ -175,8 +175,8 @@ ${RUN.map(kw => `    @${kw} = (n Integer) -> n + ${at(kw)}`).join('\n')}
 
   it('each @keyword answers on the wire under its keyword', async () => {
     await expectBehavior(script, ...RUN.flatMap(kw => [
-      { input: { id: `${at(kw)}`, op: [[0], kw], ty: [['Integer']], from: 'c' } },
-      { output: { id: `${at(kw)}`, re: [at(kw)], ty: ['Integer'], to: 'c' } },
+      { input: { id: `${at(kw)}`, op: [0, kw], ty: ['Integer'], from: 'c' } },
+      { output: { id: `${at(kw)}`, re: at(kw), ty: 'Integer', to: 'c' } },
     ]));
   });
 
@@ -198,18 +198,18 @@ ${RUN.map(kw => `    @${kw} = (n Integer) -> n + ${at(kw)}`).join('\n')}
   // `update` is also a cell's intrinsic (`$update`): a function of that name is one like any.
   it('@set and @update are functions beside a cell\'s $set and $get', async () => {
     await expectBehavior(script,
-      { input: { op: [[7], '$set.'], ty: [['Integer']], to: ':count', from: 'c' } },
+      { input: { op: [7, '$set.'], ty: ['Integer'], to: ':count', from: 'c' } },
       { input: { id: '1', op: '$get', to: ':count', from: 'c' } },
-      { output: { id: '1', re: [7], ty: ['Integer'], to: 'c', from: ':count' } },
-      { input: { id: '2', op: [[1], 'update'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '2', re: [1 + at('update')], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 7, ty: 'Integer', to: 'c', from: ':count' } },
+      { input: { id: '2', op: [1, 'update'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '2', re: 1 + at('update'), ty: 'Integer', to: 'c' } },
     );
   });
 
   it('#if is called by its name', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'private', from: 'c' } },
-      { output: { id: '1', re: [8], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 8, ty: 'Integer', to: 'c' } },
     );
   });
 
@@ -223,14 +223,14 @@ ${RUN.map(kw => `    @${kw} = (n Integer) -> n + ${at(kw)}`).join('\n')}
   it('a key may be a keyword: a named param, taken under another name', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: [[{ over: 2 }], 'named'], ty: [[{ over: 'Integer' }]], from: 'c' } },
-      { output: { id: '1', re: [12], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 12, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a key may be a keyword: destructured under another name', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'destructured', from: 'c' } },
-      { output: { id: '1', ty: ['Integer'], re: [5], to: 'c' } },
+      { output: { id: '1', ty: 'Integer', re: 5, to: 'c' } },
     );
   });
 
@@ -239,8 +239,8 @@ ${RUN.map(kw => `    @${kw} = (n Integer) -> n + ${at(kw)}`).join('\n')}
       expects: [
         { input: { id: 'a', op: 'remote', from: 'c' } },
         { output: { id: '1', op: 'over', to: 'svc', from: ':remote' } },
-        { input: { id: '1', re: [7], ty: ['Integer'], to: ':remote' } },
-        { output: { id: 'a', re: [7], ty: ['Integer'], to: 'c' } },
+        { input: { id: '1', re: 7, ty: 'Integer', to: ':remote' } },
+        { output: { id: 'a', re: 7, ty: 'Integer', to: 'c' } },
       ],
     });
   });

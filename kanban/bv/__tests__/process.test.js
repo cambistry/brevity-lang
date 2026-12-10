@@ -18,17 +18,17 @@ const [app] = host.roots;
 describe('process', () => {
   it('env gives a variable that is set', async () => {
     expect(await host.send(app, { id: '1', op: [[{ name: 'HOME' }], 'env'], ty: [[{ name: 'Text' }]], from: 'c' }))
-      .toEqual({ id: '1', re: ['/home/ada'], ty: ['Text'], to: 'c' });
+      .toEqual({ id: '1', re: '/home/ada', ty: 'Text', to: 'c' });
   });
 
   it('env gives the fallback for one that is not', async () => {
     expect(await host.send(app, { id: '2', op: [[{ name: 'NOPE' }], 'env'], ty: [[{ name: 'Text' }]], from: 'c' }))
-      .toEqual({ id: '2', re: ['none'], ty: ['Text'], to: 'c' });
+      .toEqual({ id: '2', re: 'none', ty: 'Text', to: 'c' });
   });
 
   it('today is the local date', async () => {
     expect(await host.send(app, { id: '3', op: 'today', from: 'c' }))
-      .toEqual({ id: '3', re: [expect.stringMatching(/^\d{4}-\d\d-\d\d$/)], ty: ['Text'], to: 'c' });
+      .toEqual({ id: '3', re: expect.stringMatching(/^\d{4}-\d\d-\d\d$/), ty: 'Text', to: 'c' });
   });
 
   it('run runs a command with its input on stdin, and replies its exit code and why it failed', async () => {
@@ -41,7 +41,7 @@ describe('process', () => {
 
   it('args are the app\'s command-line arguments', async () => {
     expect(await host.send(app, { id: '7', op: 'args', from: 'c' }))
-      .toEqual({ id: '7', re: [['--print', 'inbox']], ty: [['%t', 'List', ['Text']]], to: 'c' });
+      .toEqual({ id: '7', re: ['--print', 'inbox'], ty: ['%t', 'List', ['Text']], to: 'c' });
   });
 
   it('write writes to stdout', async () => {

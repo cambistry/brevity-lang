@@ -73,8 +73,8 @@ describe('class instances — a writer\'s reply written to a cell', () => {
   // A body of writes alone (the loop's) takes the reply as one with a bind in it does.
   it('takes the reply, built twice or once, in a body of writes', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[2], 'run!'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '1', re: [119], ty: ['Integer'], to: 'c' } },
+      { input: { id: '1', op: [2, 'run!'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '1', re: 119, ty: 'Integer', to: 'c' } },
     );
   });
 });

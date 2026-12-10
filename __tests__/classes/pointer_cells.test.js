@@ -30,35 +30,35 @@ describe('a pointer — repointed, called, set and granted', () => {
 
   // After a function, \`name = *T(…)\` is still a cell's construction, not a class.
   it('a pointer declared after a function', async () => {
-    await expectBehavior(script, { input: { id: '1', op: 'late', from: 'c' } }, { output: { id: '1', ty: ['Integer'], re: [7], to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: 'late', from: 'c' } }, { output: { id: '1', ty: 'Integer', re: 7, to: 'c' } });
   });
 
   it('repointing a local takes a subclass instance, and a call reaches it', async () => {
-    await expectBehavior(script, { input: { id: '1', op: 'local', from: 'c' } }, { output: { id: '1', ty: ['Integer'], re: [6], to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: 'local', from: 'c' } }, { output: { id: '1', ty: 'Integer', re: 6, to: 'c' } });
   });
 
   it("a bare write to a local is the actor's set", async () => {
-    await expectBehavior(script, { input: { id: '2', op: 'localSet', from: 'c' } }, { output: { id: '2', ty: ['Integer'], re: [9], to: 'c' } });
+    await expectBehavior(script, { input: { id: '2', op: 'localSet', from: 'c' } }, { output: { id: '2', ty: 'Integer', re: 9, to: 'c' } });
   });
 
   it('repointing a state cell', async () => {
-    await expectBehavior(script, { input: { id: '3', op: 'state!', from: 'c' } }, { output: { id: '3', ty: ['Integer'], re: [8], to: 'c' } });
+    await expectBehavior(script, { input: { id: '3', op: 'state!', from: 'c' } }, { output: { id: '3', ty: 'Integer', re: 8, to: 'c' } });
   });
 
   it("a bare write to a state cell is the actor's set", async () => {
-    await expectBehavior(script, { input: { id: '4', op: 'stateSet!', from: 'c' } }, { output: { id: '4', ty: ['Integer'], re: [11], to: 'c' } });
+    await expectBehavior(script, { input: { id: '4', op: 'stateSet!', from: 'c' } }, { output: { id: '4', ty: 'Integer', re: 11, to: 'c' } });
   });
 
   it('a set and a repointing inside an if', async () => {
-    await expectBehavior(script, { input: { id: '5', op: [[1], 'inIf!'], from: 'c', ty: [['Integer']] } }, { output: { id: '5', ty: ['Integer'], re: [1213], to: 'c' } });
+    await expectBehavior(script, { input: { id: '5', op: [1, 'inIf!'], from: 'c', ty: ['Integer'] } }, { output: { id: '5', ty: 'Integer', re: 1213, to: 'c' } });
   });
 
   it('a bare pointer passed to a param passes the actor', async () => {
-    await expectBehavior(script, { input: { id: '6', op: 'pass', from: 'c' } }, { output: { id: '6', ty: ['Integer'], re: [3], to: 'c' } });
+    await expectBehavior(script, { input: { id: '6', op: 'pass', from: 'c' } }, { output: { id: '6', ty: 'Integer', re: 3, to: 'c' } });
   });
 
   it("a granted pointer is repointed by the callee", async () => {
-    await expectBehavior(script, { input: { id: '7', op: 'grant!', from: 'c' } }, { output: { id: '7', ty: ['Integer'], re: [5], to: 'c' } });
+    await expectBehavior(script, { input: { id: '7', op: 'grant!', from: 'c' } }, { output: { id: '7', ty: 'Integer', re: 5, to: 'c' } });
   });
 });
 
@@ -82,7 +82,7 @@ describe('a pointer — subscribed to', () => {
   `;
 
   it('a subscription to the cell takes its value, then each repointing', async () => {
-    await expectBehavior(script, { input: { id: '1', op: 'run', from: 'c' } }, { output: { id: '1', ty: ['Integer'], re: [3], to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: 'run', from: 'c' } }, { output: { id: '1', ty: 'Integer', re: 3, to: 'c' } });
   });
 });
 

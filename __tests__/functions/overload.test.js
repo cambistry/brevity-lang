@@ -305,7 +305,7 @@ describe('overload — runtime', () => {
 
   it('overload — << append — runtime — 1-arg matches first clause', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[10], 'calc'], 'ty': [['Integer']], from: 'c' } },
+      { input: { id: '1', op: [10, 'calc'], 'ty': ['Integer'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 10 }], to: 'c' } },
     );
   });
@@ -328,7 +328,7 @@ describe('overload — runtime', () => {
 
   it('overload — lineal form — runtime — 1-arg matches first clause', async () => {
     await expectBehavior(script,
-      { input: { id: '1', test: { op: [[5], '~add'], ty: [['Integer']] }, from: 't' } },
+      { input: { id: '1', test: { op: [5, '~add'], ty: ['Integer'] }, from: 't' } },
       { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 5 }], to: 't' } },
     );
   });
@@ -367,7 +367,7 @@ describe('overload — runtime', () => {
 
   it('Function() — empty overload — runtime — 1-arg dispatches correctly', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[5], 'calc5'], 'ty': [['Integer']], from: 'c' } },
+      { input: { id: '1', op: [5, 'calc5'], 'ty': ['Integer'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 5 }], to: 'c' } },
     );
   });
@@ -388,7 +388,7 @@ describe('overload — runtime', () => {
 
   it('Function() — empty overload called with no clauses — calling empty overload is unhandled', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[1], 'noop'], 'ty': [['Integer']], from: 'c' } },
+      { input: { id: '1', op: [1, 'noop'], 'ty': ['Integer'], from: 'c' } },
       { output: { id: '1', ex: { 'noop': 'unhandled' }, to: 'c' } },
     );
   });
@@ -412,7 +412,7 @@ describe('overload — runtime', () => {
 
   it('overload — arity dispatch — 1-arg dispatches to unary handler', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[10], 'calc8'], 'ty': [['Integer']], from: 'c' } },
+      { input: { id: '1', op: [10, 'calc8'], 'ty': ['Integer'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 10 }], to: 'c' } },
     );
   });
@@ -435,7 +435,7 @@ describe('overload — runtime', () => {
 
   it('overload — optional positional args fill gaps — 1-arg matches first handler via default b=0', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[5], 'add'], 'ty': [['Integer']], from: 'c' } },
+      { input: { id: '1', op: [5, 'add'], 'ty': ['Integer'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 5 }], to: 'c' } },
     );
   });
@@ -518,7 +518,7 @@ describe('overload — runtime', () => {
 
   it('overload — private lineal functions with defaults — private fn — optional arg uses default', async () => {
     await expectBehavior(script,
-      { input: { id: '2', test: { op: [[5], '~combine'], ty: [['Integer']] }, from: 't' } },
+      { input: { id: '2', test: { op: [5, '~combine'], ty: ['Integer'] }, from: 't' } },
       { output: { id: '2', 'ty': [{ result: 'Integer' }], re: [{ result: 1005 }], to: 't' } },
     );
   });
@@ -578,11 +578,11 @@ describe("overload — a class's protected function, by type — runtime", () =>
   it('each call takes the clause its arg fits', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: [[], '$new'], to: ':T', from: 'c' } },
-      { output: { id: '1', re: ['#<:T:1>'], ty: [':T'], to: 'c', from: ':T' } },
+      { output: { id: '1', re: '#<:T:1>', ty: ':T', to: 'c', from: ':T' } },
       { input: { id: '2', op: 'byInteger', to: ':T:1', from: 'c' } },
-      { output: { id: '2', re: [1], ty: ['Integer'], to: 'c', from: ':T:1' } },
+      { output: { id: '2', re: 1, ty: 'Integer', to: 'c', from: ':T:1' } },
       { input: { id: '3', op: 'byText', to: ':T:1', from: 'c' } },
-      { output: { id: '3', re: [2], ty: ['Integer'], to: 'c', from: ':T:1' } },
+      { output: { id: '3', re: 2, ty: 'Integer', to: 'c', from: ':T:1' } },
     );
   });
 });

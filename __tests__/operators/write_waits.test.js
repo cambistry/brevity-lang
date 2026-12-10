@@ -42,14 +42,14 @@ describe('a write, one-way or waited on', () => {
 
   it('on the actor\'s own cell: `c <- -n` negates, and `<--` writes as `<-` does', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[5], 'neg!'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { input: { id: '1', op: [5, 'neg!'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', op: 'total', from: 'c' } },
-      { output: { id: '2', re: [-5], ty: ['Integer'], to: 'c' } },
-      { input: { id: '3', op: [[7], 'own!'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '3', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { output: { id: '2', re: -5, ty: 'Integer', to: 'c' } },
+      { input: { id: '3', op: [7, 'own!'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '3', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '4', op: 'total', from: 'c' } },
-      { output: { id: '4', re: [7], ty: ['Integer'], to: 'c' } },
+      { output: { id: '4', re: 7, ty: 'Integer', to: 'c' } },
     );
   });
 
@@ -63,23 +63,23 @@ describe('a write, one-way or waited on', () => {
   it('on an enclosing actor\'s cell, each form lands, and a typed tail replies the cell\'s value', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$new', to: ':W', from: 'c' } },
-      { output: { id: '1', re: ['#<:W:1>'], ty: [':W'], to: 'c', from: ':W' } },
-      { input: { id: '2', op: [[1], 'send!'], ty: [['Integer']], to: ':W:1', from: 'c' } },
-      { output: { id: '2', re: ['#<:W:1>'], ty: [':W'], to: 'c', from: ':W:1' } },
+      { output: { id: '1', re: '#<:W:1>', ty: ':W', to: 'c', from: ':W' } },
+      { input: { id: '2', op: [1, 'send!'], ty: ['Integer'], to: ':W:1', from: 'c' } },
+      { output: { id: '2', re: '#<:W:1>', ty: ':W', to: 'c', from: ':W:1' } },
       { input: { id: '3', op: 'total', from: 'c' } },
-      { output: { id: '3', re: [1], ty: ['Integer'], to: 'c' } },
-      { input: { id: '4', op: [[2], 'waits!'], ty: [['Integer']], to: ':W:1', from: 'c' } },
-      { output: { id: '4', re: ['#<:W:1>'], ty: [':W'], to: 'c', from: ':W:1' } },
+      { output: { id: '3', re: 1, ty: 'Integer', to: 'c' } },
+      { input: { id: '4', op: [2, 'waits!'], ty: ['Integer'], to: ':W:1', from: 'c' } },
+      { output: { id: '4', re: '#<:W:1>', ty: ':W', to: 'c', from: ':W:1' } },
       { input: { id: '5', op: 'total', from: 'c' } },
-      { output: { id: '5', re: [2], ty: ['Integer'], to: 'c' } },
-      { input: { id: '6', op: [[3], 'used!'], ty: [['Integer']], to: ':W:1', from: 'c' } },
-      { output: { id: '6', re: ['#<:W:1>'], ty: [':W'], to: 'c', from: ':W:1' } },
+      { output: { id: '5', re: 2, ty: 'Integer', to: 'c' } },
+      { input: { id: '6', op: [3, 'used!'], ty: ['Integer'], to: ':W:1', from: 'c' } },
+      { output: { id: '6', re: '#<:W:1>', ty: ':W', to: 'c', from: ':W:1' } },
       { input: { id: '7', op: 'total', from: 'c' } },
-      { output: { id: '7', re: [3], ty: ['Integer'], to: 'c' } },
-      { input: { id: '8', op: [[4], 'tail!'], ty: [['Integer']], to: ':W:1', from: 'c' } },
-      { output: { id: '8', re: [5], ty: ['Integer'], to: 'c', from: ':W:1' } },
-      { input: { id: '9', op: [[5], 'last!'], ty: [['Integer']], to: ':W:1', from: 'c' } },
-      { output: { id: '9', re: [10], ty: ['Integer'], to: 'c', from: ':W:1' } },
+      { output: { id: '7', re: 3, ty: 'Integer', to: 'c' } },
+      { input: { id: '8', op: [4, 'tail!'], ty: ['Integer'], to: ':W:1', from: 'c' } },
+      { output: { id: '8', re: 5, ty: 'Integer', to: 'c', from: ':W:1' } },
+      { input: { id: '9', op: [5, 'last!'], ty: ['Integer'], to: ':W:1', from: 'c' } },
+      { output: { id: '9', re: 10, ty: 'Integer', to: 'c', from: ':W:1' } },
     );
   });
 });

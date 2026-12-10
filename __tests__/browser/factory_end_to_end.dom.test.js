@@ -48,14 +48,14 @@ describe('factory end-to-end', () => {
     // the factory's reply (the element's address) reaches the caller.
     await expectBehavior(factory,
       { input: { id: '1', op: 'create', from: 'caller' } },
-      { output: expect.objectContaining({ id: '1', re: ['#<HTML:div:1>'] }) },
+      { output: expect.objectContaining({ id: '1', re: '#<HTML:div:1>' }) },
     );
 
     // Query the element's innerHTML — should be the initial @content value.
     const el = await page.connectActor('HTML:div:1');
     await expectBehavior(el,
       { input: { id: 'q1', op: 'inner_html' } },
-      { output: expect.objectContaining({ re: ['initial'] }) },
+      { output: expect.objectContaining({ re: 'initial' }) },
     );
   });
 
@@ -78,7 +78,7 @@ describe('factory end-to-end', () => {
     const el = await page.connectActor('HTML:div:1');
     await expectBehavior(el,
       { input: { id: 'q1', op: 'inner_html' } },
-      { output: expect.objectContaining({ re: ['updated'] }) },
+      { output: expect.objectContaining({ re: 'updated' }) },
     );
   });
 
@@ -99,7 +99,7 @@ describe('factory end-to-end', () => {
       });
       await expectBehavior(el,
         { input: { id: 'q-' + seq, op: 'inner_html' } },
-        { output: expect.objectContaining({ re: [value] }) },
+        { output: expect.objectContaining({ re: value }) },
       );
     }
   });

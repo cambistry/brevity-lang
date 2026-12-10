@@ -139,21 +139,21 @@ describe('\\\\ inline comments, run', () => {
   it('a `\\\\` comment', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: [[2, 3], 'add'], ty: [['Integer', 'Integer']], from: 'c' } },
-      { output: { id: '1', re: [5], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 5, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a run of three, holding a `\\\\`', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: [[2, 3], 'held'], ty: [['Integer', 'Integer']], from: 'c' } },
-      { output: { id: '1', re: [5], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 5, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('after a string holding a `\\\\`', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'path', from: 'c' } },
-      { output: { id: '1', re: [String.raw`C:\\dir`], ty: ['Text'], to: 'c' } },
+      { output: { id: '1', re: String.raw`C:\\dir`, ty: 'Text', to: 'c' } },
     );
   });
 });
@@ -200,7 +200,7 @@ describe('\\\\ in an interpolated string, run', () => {
   it('ending a string, with an inline comment after it', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'closed', from: 'c' } },
-      { output: { id: '1', re: [String.raw`end\\`], ty: ['Text'], to: 'c' } },
+      { output: { id: '1', re: String.raw`end\\`, ty: 'Text', to: 'c' } },
     );
   });
 });

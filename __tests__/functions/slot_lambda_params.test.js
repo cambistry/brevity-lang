@@ -32,27 +32,27 @@ describe('slot lambdas — run with the types their slot gives', () => {
   // The element a find gives, replied as it is: a P, in its wire form, or null.
   it('find over a List of a type replies the element, typed', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [['x'], 'findP'], ty: [['Text']], from: 'c' } },
-      { output: { id: '1', re: [[{ a: 'x' }]], ty: [':P'], to: 'c' } },
-      { input: { id: '2', op: [['z'], 'findP'], ty: [['Text']], from: 'c' } },
-      { output: { id: '2', re: [null], ty: ['null'], to: 'c' } },
+      { input: { id: '1', op: ['x', 'findP'], ty: ['Text'], from: 'c' } },
+      { output: { id: '1', re: [{ a: 'x' }], ty: ':P', to: 'c' } },
+      { input: { id: '2', op: ['z', 'findP'], ty: ['Text'], from: 'c' } },
+      { output: { id: '2', re: null, ty: 'null', to: 'c' } },
     );
   });
 
   it("over: a class's method through each untyped element", async () => {
-    await expectBehavior(script, { input: { id: '1', op: 'calls', from: 'c' } }, { output: { id: '1', ty: [['%t', 'List', ['Integer']]], re: [[1, 2, 3]], to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: 'calls', from: 'c' } }, { output: { id: '1', ty: ['%t', 'List', ['Integer']], re: [1, 2, 3], to: 'c' } });
   });
 
   it('reduce: an untyped seed and element', async () => {
-    await expectBehavior(script, { input: { id: '2', op: 'sum', from: 'c' } }, { output: { id: '2', ty: ['Integer'], re: [15], to: 'c' } });
+    await expectBehavior(script, { input: { id: '2', op: 'sum', from: 'c' } }, { output: { id: '2', ty: 'Integer', re: 15, to: 'c' } });
   });
 
   it('List.find: an untyped element', async () => {
-    await expectBehavior(script, { input: { id: '3', op: 'found', from: 'c' } }, { output: { id: '3', ty: ['Integer'], re: [5], to: 'c' } });
+    await expectBehavior(script, { input: { id: '3', op: 'found', from: 'c' } }, { output: { id: '3', ty: 'Integer', re: 5, to: 'c' } });
   });
 
   it('a clause list: an untyped head takes the subject', async () => {
-    await expectBehavior(script, { input: { id: '4', op: [[2], 'piped'], ty: [['Integer']], from: 'c' } }, { output: { id: '4', ty: ['Integer'], re: [3], to: 'c' } });
+    await expectBehavior(script, { input: { id: '4', op: [2, 'piped'], ty: ['Integer'], from: 'c' } }, { output: { id: '4', ty: 'Integer', re: 3, to: 'c' } });
   });
 });
 

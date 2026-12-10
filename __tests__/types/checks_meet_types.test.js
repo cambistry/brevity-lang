@@ -131,7 +131,7 @@ describe('a destructure of a slot written Anything', () => {
   it('takes the slots', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'go', from: 'c' } },
-      { output: { id: '1', re: [2], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 2, ty: 'Integer', to: 'c' } },
     );
   });
 });

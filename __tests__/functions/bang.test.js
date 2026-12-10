@@ -381,13 +381,13 @@ describe('! functions — runtime', () => {
   `;
 
   it.each([
-    ['ret!', [5], ['Integer']],
+    ['ret!', 5, 'Integer'],
     ['regroup!', [3, 3], ['Integer', 'Integer']],
     ['inList!', [1, 2], ['Integer', 'Integer']],
-    ['chain!', [9], ['Integer']],
-    ['operand!', [5], ['Integer']],
-    ['published!', [6], ['Integer']],
-    ['local', [7], ['Integer']],
+    ['chain!', 9, 'Integer'],
+    ['operand!', 5, 'Integer'],
+    ['published!', 6, 'Integer'],
+    ['local', 7, 'Integer'],
   ])('%s yields the cell\'s new value', async (op, re, ty) => {
     await expectBehavior(script,
       { input: { id: '1', op, from: 'c' } },
@@ -397,9 +397,9 @@ describe('! functions — runtime', () => {
 
   it('<- as a value — a write in an `if` branch runs only on that branch', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'branch!'], 'ty': [['Boolean']], from: 'c' } },
+      { input: { id: '1', op: [true, 'branch!'], 'ty': ['Boolean'], from: 'c' } },
       { output: { id: '1', re: [8, 8], 'ty': ['Integer', 'Integer'], to: 'c' } },
-      { input: { id: '2', op: [[false], 'branch!'], 'ty': [['Boolean']], from: 'c' } },
+      { input: { id: '2', op: [false, 'branch!'], 'ty': ['Boolean'], from: 'c' } },
       { output: { id: '2', re: [0, 8], 'ty': ['Integer', 'Integer'], to: 'c' } },
     );
   });
@@ -416,159 +416,159 @@ describe('! functions — runtime', () => {
   it('an untracked published cell, logged from a read-only function — takes the write', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'get', from: 'c' } },
-      { output: { id: '1', re: [1], 'ty': ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 1, 'ty': 'Integer', to: 'c' } },
       { input: { id: '2', test: { get: 'log' }, from: 't' } },
-      { output: { id: '2', re: ['x'], 'ty': ['Text'], to: 't' } },
+      { output: { id: '2', re: 'x', 'ty': 'Text', to: 't' } },
     );
   });
 
   it('! function — return paths — falling off the end returns self', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[5], 'inc!'], 'ty': [['Integer']], from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { input: { id: '1', op: [5, 'inc!'], 'ty': ['Integer'], from: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
     );
   });
 
   it('! function — return paths — the write takes effect', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[5], 'inc!'], 'ty': [['Integer']], from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
-      { input: { id: '2', op: [[2], 'inc!'], 'ty': [['Integer']], from: 'c' } },
-      { output: { id: '2', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { input: { id: '1', op: [5, 'inc!'], 'ty': ['Integer'], from: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
+      { input: { id: '2', op: [2, 'inc!'], 'ty': ['Integer'], from: 'c' } },
+      { output: { id: '2', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '3', test: { get: '~acc' }, from: 't' } },
-      { output: { id: '3', re: [7], 'ty': ['Integer'], to: 't' } },
+      { output: { id: '3', re: 7, 'ty': 'Integer', to: 't' } },
     );
   });
 
   it('! function — return paths — `return self` returns self, even when it is the only path', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[5], 'explicit!'], 'ty': [['Integer']], from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { input: { id: '1', op: [5, 'explicit!'], 'ty': ['Integer'], from: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
     );
   });
 
   it('! function — return paths — `return v` returns v', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[3], 'inc!'], 'ty': [['Integer']], from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { input: { id: '1', op: [3, 'inc!'], 'ty': ['Integer'], from: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', op: 'take!', from: 'c' } },
-      { output: { id: '2', re: [3], 'ty': ['Integer'], to: 'c' } },
+      { output: { id: '2', re: 3, 'ty': 'Integer', to: 'c' } },
     );
   });
 
   it('! function — return paths — a bare `return` exits as falling off the end does', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[0], 'guarded!'], 'ty': [['Integer']], from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { input: { id: '1', op: [0, 'guarded!'], 'ty': ['Integer'], from: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', test: { get: '~acc' }, from: 't' } },
-      { output: { id: '2', re: [0], 'ty': ['Integer'], to: 't' } },
+      { output: { id: '2', re: 0, 'ty': 'Integer', to: 't' } },
     );
   });
 
   it('! function — return paths — every path may return self explicitly, and a write in a returning branch takes effect', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'every!'], 'ty': [['Boolean']], from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { input: { id: '1', op: [true, 'every!'], 'ty': ['Boolean'], from: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', test: { get: '~acc' }, from: 't' } },
-      { output: { id: '2', re: [1], 'ty': ['Integer'], to: 't' } },
+      { output: { id: '2', re: 1, 'ty': 'Integer', to: 't' } },
     );
   });
 
   it('! function — return paths — value on one path, explicit self on another', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'either!'], 'ty': [['Boolean']], from: 'c' } },
-      { output: { id: '1', re: [1], 'ty': ['Integer'], to: 'c' } },
-      { input: { id: '2', op: [[false], 'either!'], 'ty': [['Boolean']], from: 'c' } },
-      { output: { id: '2', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { input: { id: '1', op: [true, 'either!'], 'ty': ['Boolean'], from: 'c' } },
+      { output: { id: '1', re: 1, 'ty': 'Integer', to: 'c' } },
+      { input: { id: '2', op: [false, 'either!'], 'ty': ['Boolean'], from: 'c' } },
+      { output: { id: '2', re: '#<:>', ty: '*', to: 'c' } },
     );
   });
 
   it('! function — return paths — a write and a call in a tail `if` take effect', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'tailIf!'], 'ty': [['Boolean']], from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { input: { id: '1', op: [true, 'tailIf!'], 'ty': ['Boolean'], from: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', test: { get: '~acc' }, from: 't' } },
-      { output: { id: '2', re: [3], 'ty': ['Integer'], to: 't' } },
+      { output: { id: '2', re: 3, 'ty': 'Integer', to: 't' } },
     );
   });
 
   it('! function — return paths — a tail `if` not taken returns self', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[false], 'tailIf!'], 'ty': [['Boolean']], from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { input: { id: '1', op: [false, 'tailIf!'], 'ty': ['Boolean'], from: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', test: { get: '~acc' }, from: 't' } },
-      { output: { id: '2', re: [0], 'ty': ['Integer'], to: 't' } },
+      { output: { id: '2', re: 0, 'ty': 'Integer', to: 't' } },
     );
   });
 
   it.each([[1, 10], [2, 20], [3, 30]])('a tail `if`/`else if`/`else` takes one branch: %i', async (c, expected) => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[c], 'branches!'], 'ty': [['Integer']], from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { input: { id: '1', op: [c, 'branches!'], 'ty': ['Integer'], from: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', test: { get: '~acc' }, from: 't' } },
-      { output: { id: '2', re: [expected], 'ty': ['Integer'], to: 't' } },
+      { output: { id: '2', re: expected, 'ty': 'Integer', to: 't' } },
     );
   });
 
   it('! function — return paths — a final write in arrow form is a statement', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[2], 'arrow!'], 'ty': [['Integer']], from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { input: { id: '1', op: [2, 'arrow!'], 'ty': ['Integer'], from: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', test: { get: '~acc' }, from: 't' } },
-      { output: { id: '2', re: [2], 'ty': ['Integer'], to: 't' } },
+      { output: { id: '2', re: 2, 'ty': 'Integer', to: 't' } },
     );
   });
 
   it('! function — return paths — a lineal `!` function returns self', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'lineal!', from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
     );
   });
 
   it('! function — return paths — a write in a value-returning branch takes effect', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'valueBranch!'], 'ty': [['Boolean']], from: 'c' } },
-      { output: { id: '1', re: [1], 'ty': ['Integer'], to: 'c' } },
+      { input: { id: '1', op: [true, 'valueBranch!'], 'ty': ['Boolean'], from: 'c' } },
+      { output: { id: '1', re: 1, 'ty': 'Integer', to: 'c' } },
       { input: { id: '2', test: { get: '~acc' }, from: 't' } },
-      { output: { id: '2', re: [1], 'ty': ['Integer'], to: 't' } },
+      { output: { id: '2', re: 1, 'ty': 'Integer', to: 't' } },
     );
   });
 
   it('! function — return paths — a private `!` function runs, called with its bang', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'viaPrivate!', from: 'c' } },
-      { output: { id: '1', re: [3], 'ty': ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 3, 'ty': 'Integer', to: 'c' } },
     );
   });
 
   it('! function — return paths — a bare tail `self` in a read-only function is an ordinary tail return', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'me', from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
     );
   });
 
   it('! function — return paths — `return self` in a read-only function', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'meExplicit', from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
     );
   });
 
   it('! function — return paths — `foo` and `foo!` are distinct', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'same', from: 'c' } },
-      { output: { id: '1', re: [1], 'ty': ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 1, 'ty': 'Integer', to: 'c' } },
       { input: { id: '2', op: 'same!', from: 'c' } },
-      { output: { id: '2', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { output: { id: '2', re: '#<:>', ty: '*', to: 'c' } },
     );
   });
 
   it('! function — return paths — `!=` is still not-equal', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[2], 'notEqual'], 'ty': [['Integer']], from: 'c' } },
-      { output: { id: '1', re: [true], 'ty': ['Boolean'], to: 'c' } },
+      { input: { id: '1', op: [2, 'notEqual'], 'ty': ['Integer'], from: 'c' } },
+      { output: { id: '1', re: true, 'ty': 'Boolean', to: 'c' } },
     );
   });
 
@@ -582,21 +582,21 @@ describe('! functions — runtime', () => {
   it('! function — return paths — `untracked` works as a param key', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: [[{ untracked: 3 }], 'keyParam'], 'ty': [[{ untracked: 'Integer' }]], from: 'c' } },
-      { output: { id: '1', re: [3], 'ty': ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 3, 'ty': 'Integer', to: 'c' } },
     );
   });
 
   it('! function — return paths — `untracked` works as a named argument', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'keyArg', from: 'c' } },
-      { output: { id: '1', re: [2], 'ty': ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 2, 'ty': 'Integer', to: 'c' } },
     );
   });
 
   it('! function — return paths — `untracked` works as a type field', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'keyField', from: 'c' } },
-      { output: { id: '1', re: [true], 'ty': ['Boolean'], to: 'c' } },
+      { output: { id: '1', re: true, 'ty': 'Boolean', to: 'c' } },
     );
   });
 
@@ -610,28 +610,28 @@ describe('! functions — runtime', () => {
   it('! function — return paths — every link of a `<-` chain runs, in order', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'ordered!', from: 'c' } },
-      { output: { id: '1', re: [12], 'ty': ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 12, 'ty': 'Integer', to: 'c' } },
     );
   });
 
   it('! function — return paths — the right side of `<-` takes a whole expression', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'whole!', from: 'c' } },
-      { output: { id: '1', re: [3], 'ty': ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 3, 'ty': 'Integer', to: 'c' } },
     );
   });
 
   it('! function — return paths — `&name!` passes a `!` function', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'passes!', from: 'c' } },
-      { output: { id: '1', re: [2], 'ty': ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 2, 'ty': 'Integer', to: 'c' } },
     );
   });
 
   it('! function — return paths — `return` on a local cell returns its value', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'localCell', from: 'c' } },
-      { output: { id: '1', re: [2], 'ty': ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 2, 'ty': 'Integer', to: 'c' } },
     );
   });
 
@@ -645,28 +645,28 @@ describe('! functions — runtime', () => {
   it('! function — return paths — `#x!(…)` self-calls run', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'hashCall!', from: 'c' } },
-      { output: { id: '1', re: [5], 'ty': ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 5, 'ty': 'Integer', to: 'c' } },
     );
   });
 
   it('! function — return paths — `return #x()` returns its value', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'hashReturned', from: 'c' } },
-      { output: { id: '1', re: [8], 'ty': ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 8, 'ty': 'Integer', to: 'c' } },
     );
   });
 
   it('! function — return paths — `return` takes a bare builtin', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'builtinReturned', from: 'c' } },
-      { output: { id: '1', re: ['HI'], 'ty': ['Text'], to: 'c' } },
+      { output: { id: '1', re: 'HI', 'ty': 'Text', to: 'c' } },
     );
   });
 
   it('! function — return paths — `@x(…)` self-calls run in order', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'selfCalls!', from: 'c' } },
-      { output: { id: '1', re: [3], 'ty': ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 3, 'ty': 'Integer', to: 'c' } },
     );
   });
 
@@ -679,12 +679,12 @@ describe('! functions — runtime', () => {
 
   it('! function — return paths — a `@x(…)` self-call reads', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[3], 'inc!'], 'ty': [['Integer']], from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { input: { id: '1', op: [3, 'inc!'], 'ty': ['Integer'], from: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', op: 'selfCallRead', from: 'c' } },
-      { output: { id: '2', re: [3], 'ty': ['Integer'], to: 'c' } },
+      { output: { id: '2', re: 3, 'ty': 'Integer', to: 'c' } },
       { input: { id: '3', op: 'selfCallReturned', from: 'c' } },
-      { output: { id: '3', re: [3], 'ty': ['Integer'], to: 'c' } },
+      { output: { id: '3', re: 3, 'ty': 'Integer', to: 'c' } },
     );
   });
 
@@ -697,32 +697,32 @@ describe('! functions — runtime', () => {
   ])('a chain from a call on this actor: %s', async (op, expected) => {
     await expectBehavior(script,
       { input: { id: '1', op, from: 'c' } },
-      { output: { id: '1', re: [expected], 'ty': ['Integer'], to: 'c' } },
+      { output: { id: '1', re: expected, 'ty': 'Integer', to: 'c' } },
     );
   });
 
   it('! function — return paths — a chain in tail position returns self', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'chainTail!', from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', test: { get: '~acc' }, from: 't' } },
-      { output: { id: '2', re: [3], 'ty': ['Integer'], to: 't' } },
+      { output: { id: '2', re: 3, 'ty': 'Integer', to: 't' } },
     );
   });
 
   it('! function — return paths — a function named like a builtin shadows it', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'shadowsEarly', from: 'c' } },
-      { output: { id: '1', re: [11], 'ty': ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 11, 'ty': 'Integer', to: 'c' } },
       { input: { id: '2', op: 'shadowsLate', from: 'c' } },
-      { output: { id: '2', re: [12], 'ty': ['Integer'], to: 'c' } },
+      { output: { id: '2', re: 12, 'ty': 'Integer', to: 'c' } },
     );
   });
 
   it('a writing type field — is invoked at the address it holds', async () => {
     await expectBehavior(script,
       { input: { id: '50', op: [[{ a: [200, { 'run!': '#<caller:cb>' }] }], 'go5!'], 'ty': [[{ a: ':Act' }]], from: 'caller' } },
-      { output: expect.objectContaining({ id: '1', op: [[200], 'cb'], to: 'caller:cb' }) },
+      { output: expect.objectContaining({ id: '1', op: [200, 'cb'], to: 'caller:cb' }) },
       { input: { id: '1', re: [{ out: 999 }], 'ty': [{ out: 'Integer' }] } },
       { output: expect.objectContaining({ id: '50', re: [{ result: 999 }], 'ty': [{ result: 'Integer' }], to: 'caller' }) },
     );
@@ -2637,35 +2637,35 @@ describe('chained calls', () => {
   it('chains on a child held in a local', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'onHeld', from: 'c' } },
-      { output: { id: '1', re: [7], 'ty': ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 7, 'ty': 'Integer', to: 'c' } },
     );
   });
 
   it('chains on a fresh construction', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'onFresh', from: 'c' } },
-      { output: { id: '1', re: [7], 'ty': ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 7, 'ty': 'Integer', to: 'c' } },
     );
   });
 
   it('a bang call binds the receiver', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'bindsReceiver', from: 'c' } },
-      { output: { id: '1', re: [7], 'ty': ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 7, 'ty': 'Integer', to: 'c' } },
     );
   });
 
   it('a write in a returning branch takes effect in a child', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'branchInChild', from: 'c' } },
-      { output: { id: '1', re: [1], 'ty': ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 1, 'ty': 'Integer', to: 'c' } },
     );
   });
 
   it('a value-returning `!` call yields its value once bound', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'boundValue', from: 'c' } },
-      { output: { id: '1', re: ['x'], 'ty': ['Text'], to: 'c' } },
+      { output: { id: '1', re: 'x', 'ty': 'Text', to: 'c' } },
     );
   });
 
@@ -2673,7 +2673,7 @@ describe('chained calls', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'bangClassAnnotated!', from: 'c' } },
       { output: expect.objectContaining({ op: 'note.', to: './svc' }) },
-      { output: { id: '1', re: [3], 'ty': ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 3, 'ty': 'Integer', to: 'c' } },
     );
   });
 
@@ -2681,7 +2681,7 @@ describe('chained calls', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'bangSuper!', from: 'c' } },
       { output: expect.objectContaining({ op: 'note.', to: './svc' }) },
-      { output: { id: '1', re: [11], 'ty': ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 11, 'ty': 'Integer', to: 'c' } },
     );
   });
 
@@ -2689,7 +2689,7 @@ describe('chained calls', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'bangClass!', from: 'c' } },
       { output: expect.objectContaining({ op: 'note.', to: './svc' }) },
-      { output: { id: '1', re: [2], 'ty': ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 2, 'ty': 'Integer', to: 'c' } },
     );
   });
 
@@ -2701,7 +2701,7 @@ describe('chained calls', () => {
   ])('self-calls in a child: %s', async (op, expected) => {
     await expectBehavior(script,
       { input: { id: '1', op, from: 'c' } },
-      { output: { id: '1', re: [expected], 'ty': ['Integer'], to: 'c' } },
+      { output: { id: '1', re: expected, 'ty': 'Integer', to: 'c' } },
     );
   });
 
@@ -2731,10 +2731,10 @@ describe('chained calls through a remote', () => {
       expects: [{ output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: './thing' }) }],
     });
     await expectActorBehavior(actor,
-      { input: { id: '1', re: ['#<./thing:1>'], 'ty': ['./thing'], from: './thing' } },
+      { input: { id: '1', re: '#<./thing:1>', 'ty': './thing', from: './thing' } },
       { input: { id: '99', op: 'go!', from: 'caller' } },
-      { output: expect.objectContaining({ op: [[2], 'inc!'], to: './thing:1' }) },
-      { input: { id: '2', re: ['#<./thing:9>'], 'ty': ['./thing'] } },
+      { output: expect.objectContaining({ op: [2, 'inc!'], to: './thing:1' }) },
+      { input: { id: '2', re: '#<./thing:9>', 'ty': './thing' } },
       { output: expect.objectContaining({ op: 'total', to: './thing:9' }) },
       { input: { id: '3', re: [{ value: 7 }], ty: [{ value: 'Integer' }] } },
       { output: expect.objectContaining({ id: '99', re: [{ value: 7 }], to: 'caller' }) },
@@ -2747,7 +2747,7 @@ describe('a public class named with `!`', () => {
     await expectBehavior(chained,
       { input: { id: '1', op: 'pubBang!', from: 'c' } },
       { output: expect.objectContaining({ op: 'note.', to: './svc' }) },
-      { output: { id: '1', re: [5], 'ty': ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 5, 'ty': 'Integer', to: 'c' } },
     );
   });
 });

@@ -23,23 +23,23 @@ describe('a return type in the header', () => {
 
   it('a `!` function replies its tail, typed', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[3], 'bump!'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '1', re: [3], ty: ['Integer'], to: 'c' } },
+      { input: { id: '1', op: [3, 'bump!'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '1', re: 3, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a `!` function replies an early return, typed', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[9], 'capped!'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '1', re: [0], ty: ['Integer'], to: 'c' } },
-      { input: { id: '2', op: [[2], 'capped!'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '2', re: [2], ty: ['Integer'], to: 'c' } },
+      { input: { id: '1', op: [9, 'capped!'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '1', re: 0, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: [2, 'capped!'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '2', re: 2, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a named return', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [['hi'], 'ack'], ty: [['Text']], from: 'c' } },
+      { input: { id: '1', op: ['hi', 'ack'], ty: ['Text'], from: 'c' } },
       { output: { id: '1', re: [{ ack: 'hi!' }], ty: [{ ack: 'Text' }], to: 'c' } },
     );
   });
@@ -47,14 +47,14 @@ describe('a return type in the header', () => {
   it('a lambda', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'viaLambda', from: 'c' } },
-      { output: { id: '1', re: [2], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 2, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('`: self` returns the receiver', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'me!', from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
     );
   });
 });

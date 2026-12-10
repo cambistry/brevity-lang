@@ -50,52 +50,52 @@ describe('a clause that matches a value', () => {
 
   it('a positional value', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[5], 'fact'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '1', re: [120], ty: ['Integer'], to: 'c' } },
-      { input: { id: '2', op: [[true], 'sign'], ty: [['Boolean']], from: 'c' } },
-      { output: { id: '2', re: ['yes'], ty: ['Text'], to: 'c' } },
-      { input: { id: '3', op: [[false], 'sign'], ty: [['Boolean']], from: 'c' } },
-      { output: { id: '3', re: ['no'], ty: ['Text'], to: 'c' } },
+      { input: { id: '1', op: [5, 'fact'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '1', re: 120, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: [true, 'sign'], ty: ['Boolean'], from: 'c' } },
+      { output: { id: '2', re: 'yes', ty: 'Text', to: 'c' } },
+      { input: { id: '3', op: [false, 'sign'], ty: ['Boolean'], from: 'c' } },
+      { output: { id: '3', re: 'no', ty: 'Text', to: 'c' } },
     );
   });
 
   it('a clause between a value clause and the next of its shape is tried in its order', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[0], 'order'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '1', re: ['zero'], ty: ['Text'], to: 'c' } },
-      { input: { id: '2', op: [[1], 'order'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '2', re: ['union'], ty: ['Text'], to: 'c' } },
-      { input: { id: '3', op: [['a'], 'orderText'], ty: [['Text']], from: 'c' } },
-      { output: { id: '3', re: ['union'], ty: ['Text'], to: 'c' } },
+      { input: { id: '1', op: [0, 'order'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '1', re: 'zero', ty: 'Text', to: 'c' } },
+      { input: { id: '2', op: [1, 'order'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '2', re: 'union', ty: 'Text', to: 'c' } },
+      { input: { id: '3', op: ['a', 'orderText'], ty: ['Text'], from: 'c' } },
+      { output: { id: '3', re: 'union', ty: 'Text', to: 'c' } },
     );
   });
 
   it('a named value, one of several, its key a local; the clauses tried in order', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: [[1, 'done'], 'describe'], ty: [['Integer', 'Text']], from: 'c' } },
-      { output: { id: '1', re: ['1 done!'], ty: ['Text'], to: 'c' } },
+      { output: { id: '1', re: '1 done!', ty: 'Text', to: 'c' } },
       { input: { id: '2', op: [[1, 'closed'], 'describe'], ty: [['Integer', 'Text']], from: 'c' } },
-      { output: { id: '2', re: ['1 closed!'], ty: ['Text'], to: 'c' } },
+      { output: { id: '2', re: '1 closed!', ty: 'Text', to: 'c' } },
       { input: { id: '3', op: [[1, 'new'], 'describe'], ty: [['Integer', 'Text']], from: 'c' } },
-      { output: { id: '3', re: ['2 fresh'], ty: ['Text'], to: 'c' } },
+      { output: { id: '3', re: '2 fresh', ty: 'Text', to: 'c' } },
       { input: { id: '4', op: [[1, 'open'], 'describe'], ty: [['Integer', 'Text']], from: 'c' } },
-      { output: { id: '4', re: ['1 open'], ty: ['Text'], to: 'c' } },
+      { output: { id: '4', re: '1 open', ty: 'Text', to: 'c' } },
     );
   });
 
   it('a public function\'s', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: [[{ state: 'done' }], 'status'], ty: [[{ state: 'Text' }]], from: 'c' } },
-      { output: { id: '1', re: [1], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 1, ty: 'Integer', to: 'c' } },
       { input: { id: '2', op: [[{ state: 'open' }], 'status'], ty: [[{ state: 'Text' }]], from: 'c' } },
-      { output: { id: '2', re: [2], ty: ['Integer'], to: 'c' } },
+      { output: { id: '2', re: 2, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('with no clause for another value, a call with one is unhandled', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: [[{ k: 'a' }], 'only'], ty: [[{ k: 'Text' }]], from: 'c' } },
-      { output: { id: '1', re: [1], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 1, ty: 'Integer', to: 'c' } },
       { input: { id: '2', op: [[{ k: 'b' }], 'only'], ty: [[{ k: 'Text' }]], from: 'c' } },
       { output: { id: '2', ex: { only: 'unhandled' }, to: 'c' } },
     );
@@ -160,10 +160,10 @@ describe('a clause that matches a value — a writer\'s, and a class\'s', () => 
 
   it('a writer\'s clause ends its call', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[3], 'put!'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '1', re: [8], ty: ['Integer'], to: 'c' } },
-      { input: { id: '2', op: [[0], 'put!'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '2', re: [0], ty: ['Integer'], to: 'c' } },
+      { input: { id: '1', op: [3, 'put!'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '1', re: 8, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: [0, 'put!'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '2', re: 0, ty: 'Integer', to: 'c' } },
     );
   });
 

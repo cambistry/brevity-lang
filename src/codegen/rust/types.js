@@ -49,17 +49,19 @@ const TAG_MATCHES_FN = `fn tag_matches(tag: &Value, expected: &str) -> bool {
 
 fn bv_is_tagged(t: &Value) -> bool { t.get(0).and_then(|h| h.as_str()).map(|h| h.starts_with('%')).unwrap_or(false) }
 
-// A tag against an expected tag: a union, any of its members; a generic, by its name and
-// parameters (a List also by its elements' tags); a shape, by its entries.
+// A tag against an expected tag: a union, any of its members (an actual one, each of its own); a
+// generic, by its name and parameters; a shape, by its entries.
 fn tag_fits(tag: &Value, expected: &Value) -> bool {
+    if let Some(ts) = tag.as_array() {
+        if ts.first().and_then(|h| h.as_str()) == Some("%or") { return ts[1..].iter().all(|a| tag_fits(a, expected)); }
+    }
     match expected {
         Value::String(e) => tag_matches(tag, e),
         Value::Array(es) => match es.get(0).and_then(|h| h.as_str()) {
             Some("%or") => es[1..].iter().any(|m| tag_fits(tag, m)),
             Some("%t") => match tag.as_array() {
                 Some(ts) if bv_is_tagged(tag) => ts.len() == 3 && ts[0] == "%t" && tag_fits(&ts[1], &es[1]) && entries_fit(&ts[2], &es[2]),
-                Some(ts) => es[1] == "List" && ts.iter().all(|a| tag_fits(a, es[2].get(0).unwrap_or(&Value::Null))),
-                None => false,
+                _ => false,
             },
             Some(h) if h.starts_with('%') => tag == expected,
             _ => entries_fit(tag, expected),
@@ -437,10 +439,13 @@ fn bv_text_map(v: &Value, tag: &Value, f: &dyn Fn(&str) -> String) -> Value {
         (Value::String(s), Value::Array(ts)) if ts.first() == Some(&json!("%or")) && ts.iter().any(|t| t == "Text") => Value::String(f(s)),
         (_, Value::Array(ts)) if ts.first().and_then(|h| h.as_str()).map(|h| h.starts_with('%')).unwrap_or(false) => v.clone(),
         // A typed value in its wire form, its positionals and named object: each field by its type.
-        (Value::Array(a), Value::String(t)) => {
+        // One of a type of one positional field, with no named part, is that field's value.
+        (_, Value::String(t)) if !v.is_object() => {
             let Some(key) = bv_type_name(t) else { return v.clone() };
             let (Some(fs), Some(Value::Array(tys))) = (bv_type_fields(key), bv_type_tys(key)) else { return v.clone() };
             let pos = bv_pos(fs);
+            if pos == 1 && !bv_type_tuple(v, fs.len()) { return tys.first().map_or_else(|| v.clone(), |t| bv_text_map(v, t, f)); }
+            let Value::Array(a) = v else { return v.clone() };
             let (vals, named) = bv_wire_split(a, pos, fs.len());
             let mut out: Vec<Value> = vals.iter().enumerate().map(|(i, x)| match tys.get(i) { Some(t) => bv_text_map(x, t, f), None => x.clone() }).collect();
             if let Some(m) = named {
@@ -456,9 +461,119 @@ fn bv_text_map(v: &Value, tag: &Value, f: &dyn Fn(&str) -> String) -> Value {
 }
 #[allow(dead_code)]
 fn bv_text_out(v: &Value, tag: &Option<Value>) -> Value { match tag { Some(t) => bv_text_map(v, t, &bv_text_esc), None => v.clone() } }
-// A message off the wire: its reply's re, and its request's args, by their ty.
+// A tuple of one positional value and no named part is that value on the wire: an op's lone
+// arg and a reply's one value, each with its tag alone in ty
+// (notes/opre-one-slot-tuple-2026-12-09.md). Inside, tuples are lists: a message is collapsed as
+// it leaves (bv_opre_out) and bracketed again as it arrives (bv_opre_in).
+//
+// A value's own tag, never a tuple's: a type, or a % form. A plain list of tags is a tuple's.
 #[allow(dead_code)]
-fn bv_text_in_msg(mut m: Value) -> Value {
+fn bv_lone_tag(t: &Value) -> bool {
+    match t {
+        Value::String(_) | Value::Null => true,
+        Value::Array(a) => a.first().and_then(|x| x.as_str()).is_some_and(|s| s.starts_with('%')),
+        _ => false,
+    }
+}
+// A one-slot tuple: one positional value and no named part. One empty List stays bracketed, as []
+// is the tuple of nothing.
+#[allow(dead_code)]
+fn bv_one_slot(v: &Value) -> bool { v.as_array().is_some_and(|a| a.len() == 1 && !a[0].is_object() && !a[0].as_array().is_some_and(|x| x.is_empty())) }
+#[allow(dead_code)]
+fn bv_opre_out(mut m: Value) -> Value {
+    if let Some(obj) = m.as_object_mut() {
+        // Each arg tuple before its op's name; ty holds one entry per arg tuple.
+        if let Some(Value::Array(mut op)) = obj.get("op").cloned() {
+            if op.len() > 1 && op[..op.len() - 1].iter().any(bv_one_slot) {
+                let mut ty = obj.get("ty").cloned();
+                let mut j = 0;
+                for i in 0..op.len() - 1 {
+                    if !op[i].is_array() { continue; }
+                    if bv_one_slot(&op[i]) {
+                        op[i] = op[i][0].clone();
+                        if let Some(Value::Array(t)) = ty.as_mut() {
+                            if let Some(Value::Array(tj)) = t.get(j).cloned() { if tj.len() == 1 { t[j] = tj[0].clone(); } }
+                        }
+                    }
+                    j += 1;
+                }
+                obj.insert("op".to_string(), Value::Array(op));
+                if let Some(t) = ty { obj.insert("ty".to_string(), t); }
+            }
+        }
+        if let Some(re) = obj.get("re").cloned() {
+            if bv_one_slot(&re) {
+                obj.insert("re".to_string(), re[0].clone());
+                if let Some(Value::Array(t)) = obj.get("ty").cloned() { if t.len() == 1 { obj.insert("ty".to_string(), t[0].clone()); } }
+            }
+        }
+        // A test's message is one too.
+        if let Some(t) = obj.get("test").cloned() { if t.is_object() { obj.insert("test".to_string(), bv_opre_out(t)); } }
+    }
+    m
+}
+// The message bracketed as the program holds it, or None when it is malformed: a bracketed
+// one-slot tuple, which is invalid Opre. An arg with no tag is bracketed by its value alone, a
+// list taken for a tuple (and an untagged arg is the actor's to refuse); $as's type travels bare.
+#[allow(dead_code)]
+fn bv_opre_in(mut m: Value) -> Option<Value> {
+    if let Some(obj) = m.as_object_mut() {
+        if let Some(Value::Array(mut op)) = obj.get("op").cloned() {
+            if op.len() > 1 && op.last().and_then(|v| v.as_str()) != Some("$as") {
+                let mut ty = obj.get("ty").cloned();
+                for i in 0..op.len() - 1 {
+                    let t = ty.as_ref().and_then(|t| t.as_array()).and_then(|a| a.get(i)).cloned();
+                    match t {
+                        Some(t) if bv_lone_tag(&t) => {
+                            op[i] = json!([op[i].clone()]);
+                            if let Some(Value::Array(a)) = ty.as_mut() { a[i] = json!([t]); }
+                        }
+                        _ if bv_one_slot(&op[i]) => return None,
+                        None if !op[i].is_array() && !op[i].is_object() => { op[i] = json!([op[i].clone()]); }
+                        _ => {}
+                    }
+                }
+                obj.insert("op".to_string(), Value::Array(op));
+                if let Some(t) = ty { obj.insert("ty".to_string(), t); }
+            }
+        }
+        if let Some(re) = obj.get("re").cloned() {
+            let ty = obj.get("ty").cloned();
+            if !re.is_array() || ty.as_ref().is_some_and(bv_lone_tag) {
+                obj.insert("re".to_string(), json!([re]));
+                if let Some(t) = ty { obj.insert("ty".to_string(), json!([t])); }
+            } else if bv_one_slot(&re) {
+                return None;
+            }
+        }
+        if let Some(t) = obj.get("test").cloned() {
+            if t.is_object() { obj.insert("test".to_string(), bv_opre_in(t)?); }
+        }
+    }
+    Some(m)
+}
+// A message refused as it arrives, as the actor refuses one: a request's args an object (bad_op),
+// a reply's re no list.
+#[allow(dead_code)]
+fn bv_opre_refused(mut m: Value) -> Value {
+    if let Some(obj) = m.as_object_mut() {
+        match obj.get("op").cloned() {
+            Some(Value::Array(op)) if op.len() > 1 => {
+                let mut op = op;
+                op[0] = json!({});
+                obj.insert("op".to_string(), Value::Array(op));
+            }
+            Some(_) => {}
+            None => { obj.insert("re".to_string(), Value::Null); }
+        }
+        if let Some(t) = obj.get("test").cloned() { obj.insert("test".to_string(), bv_opre_refused(t)); }
+    }
+    m
+}
+// A message off the wire: bracketed, then its reply's re, and its request's args, by their ty.
+#[allow(dead_code)]
+fn bv_text_in_msg(m: Value) -> Value {
+    let mut m = match bv_opre_in(m.clone()) { Some(m) => m, None => return bv_opre_refused(m) };
     let ty = m.get("ty").cloned();
     if let (Some(ty), Some(obj)) = (ty, m.as_object_mut()) {
         if let Some(re) = obj.get("re").cloned() { obj.insert("re".to_string(), bv_text_map(&re, &ty, &bv_text_unesc)); }
@@ -758,9 +873,15 @@ fn bv_ty_of(v: &Value, m: &[(&str, &str)]) -> Value {
         .or_else(|| pick("*"));
     if let Some(e) = hit { return bv_tag_value(e.1); }
     match v {
+        // A List carries the List form, never its elements' tags alone: a plain list of tags is a
+        // tuple's (notes/opre-one-slot-tuple-2026-12-09.md). Its element tag is the one its
+        // elements share, a union of the ones present, or \`Anything\` for none.
         Value::Array(a) => {
             let el: Vec<(&str, &str)> = m.iter().filter(|e| e.0 != "List").cloned().collect();
-            Value::Array(a.iter().map(|x| bv_ty_of(x, &el)).collect())
+            let mut tags: Vec<Value> = Vec::new();
+            for x in a { let t = bv_ty_of(x, &el); if !tags.contains(&t) { tags.push(t); } }
+            let el_tag = match tags.len() { 0 => json!("Anything"), 1 => tags.remove(0), _ => { tags.insert(0, json!("%or")); Value::Array(tags) } };
+            json!(["%t", "List", [el_tag]])
         }
         Value::Object(o) if o.contains_key("__type") => json!(k),
         _ => json!(k),

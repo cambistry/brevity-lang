@@ -18,21 +18,21 @@ describe('a tuple built in a reply', () => {
 
   it('built in the reply', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[4], 'f'], ty: [['Integer']], from: 'c' } },
+      { input: { id: '1', op: [4, 'f'], ty: ['Integer'], from: 'c' } },
       { output: { id: '1', re: [4, { b: 5 }], ty: ['Integer', { b: 'Integer' }], to: 'c' } },
     );
   });
 
   it('bound to a name', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: [[4], 'g'], ty: [['Integer']], from: 'c' } },
+      { input: { id: '2', op: [4, 'g'], ty: ['Integer'], from: 'c' } },
       { output: { id: '2', re: [4, { b: 5 }], ty: ['Integer', { b: 'Integer' }], to: 'c' } },
     );
   });
 
   it('bound typed by its shape', async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: [[4], 'h'], ty: [['Integer']], from: 'c' } },
+      { input: { id: '3', op: [4, 'h'], ty: ['Integer'], from: 'c' } },
       { output: { id: '3', re: [4, { b: 'x' }], ty: ['Integer', { b: 'Text' }], to: 'c' } },
     );
   });

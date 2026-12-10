@@ -33,20 +33,20 @@ describe('a reply of an untyped local, by name', () => {
   `;
 
   it('a lambda\'s reply', async () => {
-    await expectBehavior(script, { input: { id: '1', op: [[5], 'lambda'], ty: [['Integer']], from: 'c' } }, { output: { id: '1', re: [{ r: 5 }], ty: [{ r: 'Integer' }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: [5, 'lambda'], ty: ['Integer'], from: 'c' } }, { output: { id: '1', re: [{ r: 5 }], ty: [{ r: 'Integer' }], to: 'c' } });
   });
 
   it('beside a positional value', async () => {
-    await expectBehavior(script, { input: { id: '2', op: [[6], 'mixed'], ty: [['Integer']], from: 'c' } }, { output: { id: '2', re: [1, { r: 6 }], ty: ['Integer', { r: 'Integer' }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '2', op: [6, 'mixed'], ty: ['Integer'], from: 'c' } }, { output: { id: '2', re: [1, { r: 6 }], ty: ['Integer', { r: 'Integer' }], to: 'c' } });
   });
 
   it('a private function\'s reply', async () => {
-    await expectBehavior(script, { input: { id: '3', op: [[7], 'private'], ty: [['Integer']], from: 'c' } }, { output: { id: '3', re: [{ r: 7 }], ty: [{ r: 'Integer' }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '3', op: [7, 'private'], ty: ['Integer'], from: 'c' } }, { output: { id: '3', re: [{ r: 7 }], ty: [{ r: 'Integer' }], to: 'c' } });
   });
 
   // An element of a List of no type written is anything, and so is an \`if\` with it as a branch.
   it('an `if` with a branch of anything', async () => {
-    await expectBehavior(script, { input: { id: '4', op: [[1], 'spelled'], ty: [['Integer']], from: 'c' } }, { output: { id: '4', ty: [{ s: 'Text' }], re: [{ s: 'b' }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '4', op: [1, 'spelled'], ty: ['Integer'], from: 'c' } }, { output: { id: '4', ty: [{ s: 'Text' }], re: [{ s: 'b' }], to: 'c' } });
   });
 });
 
@@ -72,11 +72,11 @@ describe('a bind of arithmetic on destructured names', () => {
   `;
 
   it('takes the reply\'s types', async () => {
-    await expectBehavior(script, { input: { id: '1', op: [[4], 'parts'], ty: [['Integer']], from: 'c' } }, { output: { id: '1', ty: [{ r: 'Integer' }], re: [{ r: 6 }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: [4, 'parts'], ty: ['Integer'], from: 'c' } }, { output: { id: '1', ty: [{ r: 'Integer' }], re: [{ r: 6 }], to: 'c' } });
   });
 
   it('takes the type written where nothing types it', async () => {
-    await expectBehavior(script, { input: { id: '2', op: [[4], 'typed'], ty: [['Integer']], from: 'c' } }, { output: { id: '2', ty: [{ r: 'Integer' }], re: [{ r: 5 }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '2', op: [4, 'typed'], ty: ['Integer'], from: 'c' } }, { output: { id: '2', ty: [{ r: 'Integer' }], re: [{ r: 5 }], to: 'c' } });
   });
 });
 
@@ -104,7 +104,7 @@ describe('a reply of a rest param\'s element', () => {
   it('read by place, positional', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: [[5, 'x'], 'bare'], ty: [['Integer', 'Text']], from: 'c' } },
-      { output: { id: '1', re: [5], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 5, ty: 'Integer', to: 'c' } },
     );
   });
 
@@ -125,23 +125,23 @@ describe('a reply of a rest param\'s element', () => {
   it('a rest param of any name', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: [[5, 'x'], 'other'], ty: [['Integer', 'Text']], from: 'c' } },
-      { output: { id: '1', re: ['x'], ty: ['Text'], to: 'c' } },
+      { output: { id: '1', re: 'x', ty: 'Text', to: 'c' } },
     );
   });
 
   it('a private function\'s rest param', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[5], 'viaFn'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '1', re: ['y'], ty: ['Text'], to: 'c' } },
+      { input: { id: '1', op: [5, 'viaFn'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '1', re: 'y', ty: 'Text', to: 'c' } },
     );
   });
 
   it('a call of either arity, its first value taken', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[3], 'first'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '1', re: [3], ty: ['Integer'], to: 'c' } },
-      { input: { id: '2', op: [[-2], 'first'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '2', re: [-2], ty: ['Integer'], to: 'c' } },
+      { input: { id: '1', op: [3, 'first'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '1', re: 3, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: [-2, 'first'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '2', re: -2, ty: 'Integer', to: 'c' } },
     );
   });
 });
@@ -247,15 +247,15 @@ describe('a bind of a call, typed by its function\'s reply', () => {
   `;
 
   it('its braced body\'s last line', async () => {
-    await expectBehavior(script, { input: { id: '1', op: [['a'], 'folded'], ty: [['Text']], from: 'c' } }, { output: { id: '1', ty: [{ r: 'Text' }], re: [{ r: 'a' }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: ['a', 'folded'], ty: ['Text'], from: 'c' } }, { output: { id: '1', ty: [{ r: 'Text' }], re: [{ r: 'a' }], to: 'c' } });
   });
 
   it('an `if` whose branch calls another function', async () => {
-    await expectBehavior(script, { input: { id: '2', op: [['b'], 'first'], ty: [['Text']], from: 'c' } }, { output: { id: '2', ty: [{ r: 'Text' }], re: [{ r: 'b' }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '2', op: ['b', 'first'], ty: ['Text'], from: 'c' } }, { output: { id: '2', ty: [{ r: 'Text' }], re: [{ r: 'b' }], to: 'c' } });
   });
 
   it('a field of a value read as a type', async () => {
-    await expectBehavior(script, { input: { id: '3', op: [['c'], 'slug'], ty: [['Text']], from: 'c' } }, { output: { id: '3', ty: [{ r: 'Text' }], re: [{ r: 'c' }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '3', op: ['c', 'slug'], ty: ['Text'], from: 'c' } }, { output: { id: '3', ty: [{ r: 'Text' }], re: [{ r: 'c' }], to: 'c' } });
   });
 });
 

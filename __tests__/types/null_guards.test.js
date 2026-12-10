@@ -20,11 +20,11 @@ describe('null guards — at run time', () => {
   it('an early exit answers while the cell is null, and the call after it once it holds an actor', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'read', from: 'c' } },
-      { output: { id: '1', ty: ['Integer'], re: [0], to: 'c' } },
+      { output: { id: '1', ty: 'Integer', re: 0, to: 'c' } },
       { input: { id: '2', op: 'fill!', from: 'c' } },
-      { output: { id: '2', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { output: { id: '2', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '3', op: 'read', from: 'c' } },
-      { output: { id: '3', ty: ['Integer'], re: [5], to: 'c' } },
+      { output: { id: '3', ty: 'Integer', re: 5, to: 'c' } },
     );
   });
 });

@@ -76,8 +76,8 @@ describe('the child of a parent block in another file', () => {
       { output: { id: '4', op: [[{ block: ['~h'] }], '$extend'], as: 'ext', to: 'svc:T', from: ':V' } },
       { input: { id: '4', re: [], to: ':V', from: 'svc:T' } },
       { output: { id: 'e', re: [], to: 'ext', from: ':V' } },
-      { input: { id: 's', op: [[7], '$set'], ty: [['Integer']], to: ':V:~timeout', from: 'ext' } },
-      { output: { id: '5', op: [[7], '$set'], ty: [['Integer']], to: 'svc:T:~timeout', from: ':V' } },
+      { input: { id: 's', op: [7, '$set'], ty: ['Integer'], to: ':V:~timeout', from: 'ext' } },
+      { output: { id: '5', op: [7, '$set'], ty: ['Integer'], to: 'svc:T:~timeout', from: ':V' } },
     );
   });
 
@@ -97,27 +97,27 @@ describe('the child of a parent block in another file', () => {
       { input: { id: 'x', op: 'connect', to: ':V', from: 'c' } },
       { output: { id: '4', op: 'connect', as: ':V', to: 'svc:T', from: ':V' } },
       { input: { id: '1', op: '~h', as: ':V', to: ':V', from: 'svc:T' } },
-      { output: { id: '1', re: [2], ty: ['Integer'], to: 'svc:T', from: ':V' } },
-      { input: { id: '4', re: [302], ty: ['Integer'], to: ':V', from: 'svc:T' } },
-      { output: { id: 'x', re: [302], ty: ['Integer'], to: 'c', from: ':V' } },
+      { output: { id: '1', re: 2, ty: 'Integer', to: 'svc:T', from: ':V' } },
+      { input: { id: '4', re: 302, ty: 'Integer', to: ':V', from: 'svc:T' } },
+      { output: { id: 'x', re: 302, ty: 'Integer', to: 'c', from: ':V' } },
       // Two levels down: the cell is the lower block's, the override the middle's.
       { input: { id: 'y', op: 'connect', to: ':W', from: 'c' } },
       { output: { id: '5', op: 'connect', as: ':W', to: 'svc:T', from: ':V' } },
       { input: { id: '2', op: '$get', as: ':W', to: ':V:~timeout', from: 'svc:T' } },
-      { output: { id: '2', re: [5], ty: ['Integer'], to: 'svc:T', from: ':V:~timeout' } },
+      { output: { id: '2', re: 5, ty: 'Integer', to: 'svc:T', from: ':V:~timeout' } },
       { input: { id: '3', op: '~h', as: ':W', to: ':V', from: 'svc:T' } },
-      { output: { id: '3', re: [2], ty: ['Integer'], to: 'svc:T', from: ':V' } },
-      { input: { id: '5', re: [52], ty: ['Integer'], to: ':V', from: 'svc:T' } },
-      { output: { id: 'y', re: [52], ty: ['Integer'], to: 'c', from: ':W' } },
+      { output: { id: '3', re: 2, ty: 'Integer', to: 'svc:T', from: ':V' } },
+      { input: { id: '5', re: 52, ty: 'Integer', to: ':V', from: 'svc:T' } },
+      { output: { id: 'y', re: 52, ty: 'Integer', to: 'c', from: ':W' } },
       // Three levels, an override at each.
       { input: { id: 'z', op: 'connect', to: ':X', from: 'c' } },
       { output: { id: '6', op: 'connect', as: ':X', to: 'svc:T', from: ':V' } },
       { input: { id: '4', op: '$get', as: ':X', to: ':V:~timeout', from: 'svc:T' } },
-      { output: { id: '4', re: [5], ty: ['Integer'], to: 'svc:T', from: ':V:~timeout' } },
+      { output: { id: '4', re: 5, ty: 'Integer', to: 'svc:T', from: ':V:~timeout' } },
       { input: { id: '5', op: '~h', as: ':X', to: ':V', from: 'svc:T' } },
-      { output: { id: '5', re: [3], ty: ['Integer'], to: 'svc:T', from: ':V' } },
-      { input: { id: '6', re: [53], ty: ['Integer'], to: ':V', from: 'svc:T' } },
-      { output: { id: 'z', re: [53], ty: ['Integer'], to: 'c', from: ':X' } },
+      { output: { id: '5', re: 3, ty: 'Integer', to: 'svc:T', from: ':V' } },
+      { input: { id: '6', re: 53, ty: 'Integer', to: ':V', from: 'svc:T' } },
+      { output: { id: 'z', re: 53, ty: 'Integer', to: 'c', from: ':X' } },
     );
   });
 
@@ -136,18 +136,18 @@ describe('the child of a parent block in another file', () => {
     await expectActorBehavior(actor,
       { input: { id: 'z', op: 'viaBase', to: ':V', from: 'c' } },
       { output: { id: '4', op: '~h', as: ':V', to: 'svc:T', from: ':V' } },
-      { input: { id: '4', re: [1], ty: ['Integer'], to: ':V', from: 'svc:T' } },
-      { output: { id: 'z', re: [102], ty: ['Integer'], to: 'c', from: ':V' } },
+      { input: { id: '4', re: 1, ty: 'Integer', to: ':V', from: 'svc:T' } },
+      { output: { id: 'z', re: 102, ty: 'Integer', to: 'c', from: ':V' } },
       { input: { id: 's', op: 'read', to: ':X', from: 'c' } },
       { output: { id: '5', op: 'read', as: ':X', to: 'svc:T', from: ':V' } },
       { input: { id: '1', op: '$get', as: ':X', to: ':V:~timeout', from: 'svc:T' } },
-      { output: { id: '1', re: [5], ty: ['Integer'], to: 'svc:T', from: ':V:~timeout' } },
-      { input: { id: '5', re: [5], ty: ['Integer'], to: ':V', from: 'svc:T' } },
-      { output: { id: 's', re: [1005], ty: ['Integer'], to: 'c', from: ':X' } },
+      { output: { id: '1', re: 5, ty: 'Integer', to: 'svc:T', from: ':V:~timeout' } },
+      { input: { id: '5', re: 5, ty: 'Integer', to: ':V', from: 'svc:T' } },
+      { output: { id: 's', re: 1005, ty: 'Integer', to: 'c', from: ':X' } },
       { input: { id: 'w', op: 'asParent', to: ':V', from: 'c' } },
       { output: { id: '6', op: 'connect', to: 'svc:T', from: ':V:asParent' } },
-      { input: { id: '6', re: [301], ty: ['Integer'], to: ':V:asParent', from: 'svc:T' } },
-      { output: { id: 'w', re: [301], ty: ['Integer'], to: 'c', from: ':V' } },
+      { input: { id: '6', re: 301, ty: 'Integer', to: ':V:asParent', from: 'svc:T' } },
+      { output: { id: 'w', re: 301, ty: 'Integer', to: 'c', from: ':V' } },
     );
   });
 
@@ -181,8 +181,8 @@ describe('the parent block, extended from another file', () => {
       { output: { id: 'e1', re: [], to: 'main:V', from: ':T' } },
       { input: { id: 'c1', op: 'connect', as: 'main:V', to: ':T', from: 'main:V' } },
       { output: { id: '1', op: '~h', as: 'main:V', to: 'main:V', from: ':T' } },
-      { input: { id: '1', re: [2], ty: ['Integer'], to: ':T', from: 'main:V' } },
-      { output: { id: 'c1', re: [302], ty: ['Integer'], to: 'main:V', from: ':T' } },
+      { input: { id: '1', re: 2, ty: 'Integer', to: ':T', from: 'main:V' } },
+      { output: { id: 'c1', re: 302, ty: 'Integer', to: 'main:V', from: ':T' } },
     );
   });
 
@@ -193,17 +193,17 @@ describe('the parent block, extended from another file', () => {
       { output: { id: 'e1', re: [], to: 'main:V', from: ':T' } },
       { input: { id: 'c1', op: 'connect', as: 'main:W', to: ':T', from: 'main:V' } },
       { output: { id: '1', op: '$get', as: 'main:W', to: 'main:V:~timeout', from: ':T' } },
-      { input: { id: '1', re: [5], to: ':T', from: 'main:V', ty: ['Integer'] } },
+      { input: { id: '1', re: 5, to: ':T', from: 'main:V', ty: 'Integer' } },
       { output: { id: '2', op: '~h', as: 'main:W', to: 'main:V', from: ':T' } },
-      { input: { id: '2', re: [2], ty: ['Integer'], to: ':T', from: 'main:V' } },
-      { output: { id: 'c1', re: [52], ty: ['Integer'], to: 'main:V', from: ':T' } },
+      { input: { id: '2', re: 2, ty: 'Integer', to: ':T', from: 'main:V' } },
+      { output: { id: 'c1', re: 52, ty: 'Integer', to: 'main:V', from: ':T' } },
       { input: { id: 'b1', op: 'bump!', as: 'main:W', to: ':T', from: 'main:V' } },
       { output: { id: '3', op: '$get', as: 'main:W', to: 'main:V:~timeout', from: ':T' } },
-      { input: { id: '3', re: [5], to: ':T', from: 'main:V', ty: ['Integer'] } },
-      { output: { id: '4', op: [[6], '$set.'], ty: [['Integer']], as: 'main:W', to: 'main:V:~timeout', from: ':T' } },
-      { output: { id: 'b1', re: ['#<:T>'], ty: ['*'], to: 'main:V', from: ':T' } },
+      { input: { id: '3', re: 5, to: ':T', from: 'main:V', ty: 'Integer' } },
+      { output: { id: '4', op: [6, '$set.'], ty: ['Integer'], as: 'main:W', to: 'main:V:~timeout', from: ':T' } },
+      { output: { id: 'b1', re: '#<:T>', ty: '*', to: 'main:V', from: ':T' } },
       { input: { id: 'r1', op: 'read', to: ':T', from: 'c' } },
-      { output: { id: 'r1', re: [30], ty: ['Integer'], to: 'c', from: ':T' } },
+      { output: { id: 'r1', re: 30, ty: 'Integer', to: 'c', from: ':T' } },
     );
   });
 
@@ -225,6 +225,6 @@ describe('the two files together', () => {
       main: { source: child, compileOptions: { remotes: [{ path: 'svc', service: extract(parent).interface.service }] } },
     });
     await net.send('main', { id: 'z', op: 'connect', to: ':X', from: 'c' });
-    expect(net.external).toEqual([{ id: 'z', re: [53], ty: ['Integer'], to: 'c', from: ':X' }]);
+    expect(net.external).toEqual([{ id: 'z', re: 53, ty: 'Integer', to: 'c', from: ':X' }]);
   });
 });

@@ -87,8 +87,8 @@ describe('a read made answering a $sub', () => {
     await expectActorBehavior(actor,
       { input: { id: 'x', op: 'one', from: 'c' } },
       { output: { id: '1', op: 'get', to: './svc:s', from: ':one' } },
-      { input: { id: '1', re: [7], ty: ['Integer'], from: './svc:s' } },
-      { output: { id: 'x', re: [7], ty: ['Integer'], to: 'c' } },
+      { input: { id: '1', re: 7, ty: 'Integer', from: './svc:s' } },
+      { output: { id: 'x', re: 7, ty: 'Integer', to: 'c' } },
     );
   });
 
@@ -97,10 +97,10 @@ describe('a read made answering a $sub', () => {
     await expectActorBehavior(actor,
       { input: { id: 's', op: '$sub', to: ':one', from: 'c' } },
       { output: { id: '1', op: '$sub', to: './svc:s:get', from: ':one' } },
-      { input: { id: '1', re: [7], ty: ['Integer'], from: './svc:s:get' } },
-      { output: { id: 's', re: [7], ty: ['Integer'], to: 'c', from: ':one' } },
-      { input: { id: '1', re: [8], ty: ['Integer'], from: './svc:s:get' } },
-      { output: { id: 's', re: [8], ty: ['Integer'], to: 'c', from: ':one' } },
+      { input: { id: '1', re: 7, ty: 'Integer', from: './svc:s:get' } },
+      { output: { id: 's', re: 7, ty: 'Integer', to: 'c', from: ':one' } },
+      { input: { id: '1', re: 8, ty: 'Integer', from: './svc:s:get' } },
+      { output: { id: 's', re: 8, ty: 'Integer', to: 'c', from: ':one' } },
     );
   });
 
@@ -109,10 +109,10 @@ describe('a read made answering a $sub', () => {
     await expectActorBehavior(actor,
       { input: { id: 's', op: '$sub', to: ':two', from: 'c' } },
       { output: { id: '1', op: '$sub', to: './svc:s:get', from: ':two' } },
-      { input: { id: '1', re: [1], ty: ['Integer'], from: './svc:s:get' } },
+      { input: { id: '1', re: 1, ty: 'Integer', from: './svc:s:get' } },
       { output: { id: '2', op: '$sub', to: './svc:s:n', from: ':two' } },
-      { input: { id: '2', re: [10], ty: ['Integer'], from: './svc:s:n' } },
-      { output: { id: 's', re: [11], ty: ['Integer'], to: 'c', from: ':two' } },
+      { input: { id: '2', re: 10, ty: 'Integer', from: './svc:s:n' } },
+      { output: { id: 's', re: 11, ty: 'Integer', to: 'c', from: ':two' } },
       { input: { id: 's', op: '$unsub', to: ':two', from: 'c' } },
       { output: { id: '1', op: '$unsub', to: './svc:s:get', from: ':two' } },
       { output: { id: '2', op: '$unsub', to: './svc:s:n', from: ':two' } },
@@ -124,14 +124,14 @@ describe('a read made answering a $sub', () => {
     await expectActorBehavior(actor,
       { input: { id: 's', op: '$sub', to: ':many', from: 'c' } },
       { output: { id: '1', op: [[1, { by: 10 }], '$sub'], ty: [['Integer', { by: 'Integer' }]], to: './svc:s:add', from: ':many:@0' } },
-      { input: { id: '1', re: [11], ty: ['Integer'], from: './svc:s:add' } },
+      { input: { id: '1', re: 11, ty: 'Integer', from: './svc:s:add' } },
       { output: { id: '2', op: [[2, { by: 10 }], '$sub'], ty: [['Integer', { by: 'Integer' }]], to: './svc:s:add', from: ':many:@0' } },
-      { input: { id: '2', re: [12], ty: ['Integer'], from: './svc:s:add' } },
-      { output: { id: 's', re: [[11, 12]], ty: [['%t', 'List', ['Integer']]], to: 'c', from: ':many' } },
-      { input: { op: [[[2, 3]], 'setKeys.'], ty: [[['%t', 'List', ['Integer']]]], from: 'c' } },
+      { input: { id: '2', re: 12, ty: 'Integer', from: './svc:s:add' } },
+      { output: { id: 's', re: [11, 12], ty: ['%t', 'List', ['Integer']], to: 'c', from: ':many' } },
+      { input: { op: [[2, 3], 'setKeys.'], ty: [['%t', 'List', ['Integer']]], from: 'c' } },
       { output: { id: '4', op: [[3, { by: 10 }], '$sub'], ty: [['Integer', { by: 'Integer' }]], to: './svc:s:add', from: ':many:@0' } },
-      { input: { id: '4', re: [13], ty: ['Integer'], from: './svc:s:add' } },
-      { output: { id: 's', re: [[12, 13]], ty: [['%t', 'List', ['Integer']]], to: 'c', from: ':many' } },
+      { input: { id: '4', re: 13, ty: 'Integer', from: './svc:s:add' } },
+      { output: { id: 's', re: [12, 13], ty: ['%t', 'List', ['Integer']], to: 'c', from: ':many' } },
       { output: { id: '1', op: '$unsub', to: './svc:s:add', from: ':many:@0' } },
     );
   });
@@ -141,18 +141,18 @@ describe('a read made answering a $sub', () => {
     await expectActorBehavior(actor,
       { input: { id: 'a', op: [[{ p: 1 }], '$sub'], ty: [[{ p: 'Integer' }]], to: ':scaled', from: 'c' } },
       { output: { id: '1', op: [[1, { by: 0 }], '$sub'], ty: [['Integer', { by: 'Integer' }]], to: './svc:s:add', from: ':scaled' } },
-      { input: { id: '1', re: [1], ty: ['Integer'], from: './svc:s:add' } },
-      { output: { id: 'a', re: [1], ty: ['Integer'], to: 'c', from: ':scaled' } },
+      { input: { id: '1', re: 1, ty: 'Integer', from: './svc:s:add' } },
+      { output: { id: 'a', re: 1, ty: 'Integer', to: 'c', from: ':scaled' } },
       { input: { id: 'b', op: [[{ p: 2 }], '$sub'], ty: [[{ p: 'Integer' }]], to: ':scaled', from: 'c' } },
       { output: { id: '2', op: [[2, { by: 0 }], '$sub'], ty: [['Integer', { by: 'Integer' }]], to: './svc:s:add', from: ':scaled' } },
-      { input: { id: '2', re: [2], ty: ['Integer'], from: './svc:s:add' } },
-      { output: { id: 'b', re: [2], ty: ['Integer'], to: 'c', from: ':scaled' } },
-      { input: { id: '2', re: [20], ty: ['Integer'], from: './svc:s:add' } },
-      { output: { id: 'b', re: [20], ty: ['Integer'], to: 'c', from: ':scaled' } },
+      { input: { id: '2', re: 2, ty: 'Integer', from: './svc:s:add' } },
+      { output: { id: 'b', re: 2, ty: 'Integer', to: 'c', from: ':scaled' } },
+      { input: { id: '2', re: 20, ty: 'Integer', from: './svc:s:add' } },
+      { output: { id: 'b', re: 20, ty: 'Integer', to: 'c', from: ':scaled' } },
       { input: { id: 'a', op: '$unsub', to: ':scaled', from: 'c' } },
       { output: { id: '1', op: '$unsub', to: './svc:s:add', from: ':scaled' } },
-      { input: { id: '2', re: [21], ty: ['Integer'], from: './svc:s:add' } },
-      { output: { id: 'b', re: [21], ty: ['Integer'], to: 'c', from: ':scaled' } },
+      { input: { id: '2', re: 21, ty: 'Integer', from: './svc:s:add' } },
+      { output: { id: 'b', re: 21, ty: 'Integer', to: 'c', from: ':scaled' } },
     );
   });
 
@@ -161,10 +161,10 @@ describe('a read made answering a $sub', () => {
     await expectActorBehavior(actor,
       { input: { id: 's', op: '$sub', to: ':Q:sum', from: 'c' } },
       { output: { id: '1', op: '$sub', to: './svc:s:get', from: ':Q:sum' } },
-      { input: { id: '1', re: [1], ty: ['Integer'], to: ':Q:sum', from: './svc:s:get' } },
-      { output: { id: 's', re: [2], ty: ['Integer'], to: 'c', from: ':Q:sum' } },
-      { input: { id: '1', re: [4], ty: ['Integer'], to: ':Q:sum', from: './svc:s:get' } },
-      { output: { id: 's', re: [5], ty: ['Integer'], to: 'c', from: ':Q:sum' } },
+      { input: { id: '1', re: 1, ty: 'Integer', to: ':Q:sum', from: './svc:s:get' } },
+      { output: { id: 's', re: 2, ty: 'Integer', to: 'c', from: ':Q:sum' } },
+      { input: { id: '1', re: 4, ty: 'Integer', to: ':Q:sum', from: './svc:s:get' } },
+      { output: { id: 's', re: 5, ty: 'Integer', to: 'c', from: ':Q:sum' } },
       { input: { id: 's', op: '$unsub', to: ':Q:sum', from: 'c' } },
       { output: { id: '1', op: '$unsub', to: './svc:s:get', from: ':Q:sum' } },
     );
@@ -175,15 +175,15 @@ describe('a read made answering a $sub', () => {
     const actor = await createActor(script, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
       { input: { id: 's', op: '$sub', to: ':held', from: 'c' } },
-      { output: { id: 's', re: [11], ty: ['Integer'], to: 'c', from: ':held' } },
-      { input: { op: [[5], 'putA.'], ty: [['Integer']], from: 'c' } },
-      { output: { id: 's', re: [15], ty: ['Integer'], to: 'c', from: ':held' } },
-      { input: { op: [[20], 'putB.'], ty: [['Integer']], from: 'c' } },
-      { output: { id: 's', re: [25], ty: ['Integer'], to: 'c', from: ':held' } },
+      { output: { id: 's', re: 11, ty: 'Integer', to: 'c', from: ':held' } },
+      { input: { op: [5, 'putA.'], ty: ['Integer'], from: 'c' } },
+      { output: { id: 's', re: 15, ty: 'Integer', to: 'c', from: ':held' } },
+      { input: { op: [20, 'putB.'], ty: ['Integer'], from: 'c' } },
+      { output: { id: 's', re: 25, ty: 'Integer', to: 'c', from: ':held' } },
       { input: { id: 's', op: '$unsub', to: ':held', from: 'c' } },
-      { input: { op: [[7], 'putA.'], ty: [['Integer']], from: 'c' } },
+      { input: { op: [7, 'putA.'], ty: ['Integer'], from: 'c' } },
       { input: { id: 'x', op: 'held', from: 'c' } },
-      { output: { id: 'x', re: [27], ty: ['Integer'], to: 'c' } },
+      { output: { id: 'x', re: 27, ty: 'Integer', to: 'c' } },
     );
   });
 
@@ -191,9 +191,9 @@ describe('a read made answering a $sub', () => {
     const actor = await createActor(script, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
       { input: { id: 's', op: '$sub', to: ':held', from: 'c' } },
-      { output: { id: 's', re: [11], ty: ['Integer'], to: 'c', from: ':held' } },
-      { input: { op: [[5], 'putAIf.'], ty: [['Integer']], from: 'c' } },
-      { output: { id: 's', re: [15], ty: ['Integer'], to: 'c', from: ':held' } },
+      { output: { id: 's', re: 11, ty: 'Integer', to: 'c', from: ':held' } },
+      { input: { op: [5, 'putAIf.'], ty: ['Integer'], from: 'c' } },
+      { output: { id: 's', re: 15, ty: 'Integer', to: 'c', from: ':held' } },
     );
   });
 
@@ -201,10 +201,10 @@ describe('a read made answering a $sub', () => {
     const actor = await createActor(script, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
       { input: { id: 's', op: [[{ i: 1 }], '$sub'], ty: [[{ i: 'Integer' }]], to: ':pick', from: 'c' } },
-      { output: { id: 's', re: [10], ty: ['Integer'], to: 'c', from: ':pick' } },
-      { input: { op: [[5], 'putA.'], ty: [['Integer']], from: 'c' } },
-      { input: { op: [[20], 'putB.'], ty: [['Integer']], from: 'c' } },
-      { output: { id: 's', re: [20], ty: ['Integer'], to: 'c', from: ':pick' } },
+      { output: { id: 's', re: 10, ty: 'Integer', to: 'c', from: ':pick' } },
+      { input: { op: [5, 'putA.'], ty: ['Integer'], from: 'c' } },
+      { input: { op: [20, 'putB.'], ty: ['Integer'], from: 'c' } },
+      { output: { id: 's', re: 20, ty: 'Integer', to: 'c', from: ':pick' } },
     );
   });
 
@@ -215,12 +215,12 @@ describe('a read made answering a $sub', () => {
     await expectActorBehavior(actor,
       { input: { id: 's', op: '$sub', to: ':two', from: 'c' } },
       { output: { id: '1', op: '$sub', to: './svc:s:get', from: ':two' } },
-      { input: { id: '1', re: [1], ty: ['Integer'], from: './svc:s:get' } },
+      { input: { id: '1', re: 1, ty: 'Integer', from: './svc:s:get' } },
       { output: { id: '2', op: '$sub', to: './svc:s:n', from: ':two' } },
-      { input: { id: '1', re: [5], ty: ['Integer'], from: './svc:s:get' } },
-      { input: { id: '2', re: [10], ty: ['Integer'], from: './svc:s:n' } },
-      { output: { id: 's', re: [11], ty: ['Integer'], to: 'c', from: ':two' } },
-      { output: { id: 's', re: [15], ty: ['Integer'], to: 'c', from: ':two' } },
+      { input: { id: '1', re: 5, ty: 'Integer', from: './svc:s:get' } },
+      { input: { id: '2', re: 10, ty: 'Integer', from: './svc:s:n' } },
+      { output: { id: 's', re: 11, ty: 'Integer', to: 'c', from: ':two' } },
+      { output: { id: 's', re: 15, ty: 'Integer', to: 'c', from: ':two' } },
     );
   });
 
@@ -232,9 +232,9 @@ describe('a read made answering a $sub', () => {
       { input: { id: 's', op: '$sub', to: ':two', from: 'c' } },
       { output: { id: '1', op: '$sub', to: './svc:s:get', from: ':two' } },
       { input: { id: 's', op: '$unsub', to: ':two', from: 'c' } },
-      { input: { id: '1', re: [1], ty: ['Integer'], from: './svc:s:get' } },
+      { input: { id: '1', re: 1, ty: 'Integer', from: './svc:s:get' } },
       { output: { id: '2', op: 'n', to: './svc:s', from: ':two' } },
-      { input: { id: '2', re: [10], ty: ['Integer'], from: './svc:s' } },
+      { input: { id: '2', re: 10, ty: 'Integer', from: './svc:s' } },
       { output: { id: '1', op: '$unsub', to: './svc:s:get', from: ':two' } },
     );
   });

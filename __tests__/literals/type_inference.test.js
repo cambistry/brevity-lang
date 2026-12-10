@@ -115,7 +115,7 @@ describe('literal type inference — runtime', () => {
   it('literal type inference — reply fields — integer in positional reply', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'intPos', from: 'c' } },
-      { output: { id: '1', 'ty': ['Integer'], re: [99], to: 'c' } },
+      { output: { id: '1', 'ty': 'Integer', re: 99, to: 'c' } },
     );
   });
 

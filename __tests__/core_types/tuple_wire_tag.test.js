@@ -30,11 +30,11 @@ describe('a tuple\'s tag', () => {
 
   it('a field, an Anything and a shape | null slot: its shape', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[4], 'field'], ty: [['Integer']], from: 'c' } },
+      { input: { id: '1', op: [4, 'field'], ty: ['Integer'], from: 'c' } },
       { output: { id: '1', re: [{ r: [4, { b: 'x' }] }], ty: [{ r: ['Integer', { b: 'Text' }] }], to: 'c' } },
-      { input: { id: '2', op: [[4], 'any'], ty: [['Integer']], from: 'c' } },
+      { input: { id: '2', op: [4, 'any'], ty: ['Integer'], from: 'c' } },
       { output: { id: '2', re: [{ v: [4, { b: 'x' }] }], ty: [{ v: ['Integer', { b: 'Text' }] }], to: 'c' } },
-      { input: { id: '3', op: [[4], 'maybe'], ty: [['Integer']], from: 'c' } },
+      { input: { id: '3', op: [4, 'maybe'], ty: ['Integer'], from: 'c' } },
       { output: { id: '3', re: [{ v: [4, { b: 'x' }] }], ty: [{ v: ['Integer', { b: 'Text' }] }], to: 'c' } },
       { input: { id: '4', op: 'named', from: 'c' } },
       { output: { id: '4', re: [{ v: { a: 1 } }], ty: [{ v: [{ a: 'Integer' }] }], to: 'c' } },
@@ -43,10 +43,10 @@ describe('a tuple\'s tag', () => {
 
   it('an arg built by an expression: its shape', async () => {
     await expectBehavior(script,
-      { input: { id: 's', op: [[4], 'sent'], ty: [['Integer']], from: 'c' } },
+      { input: { id: 's', op: [4, 'sent'], ty: ['Integer'], from: 'c' } },
       { output: { id: '1', op: [[1, [4, { b: 'x' }]], 'take'], ty: [['Integer', ['Integer', { b: 'Text' }]]], to: 'Sink', from: ':sent' } },
       { input: { id: '1', re: [], ty: [], from: 'Sink' } },
-      { output: { id: 's', re: [1], ty: ['Integer'], to: 'c' } },
+      { output: { id: 's', re: 1, ty: 'Integer', to: 'c' } },
     );
   });
 });

@@ -50,37 +50,37 @@ describe('$extend — inherited block cells', () => {
   it("a cell the block doesn't redeclare is the parent's: read and written through it", async () => {
     await expectBehavior(blocks,
       { input: { id: '1', op: 'shared!', from: 'c' } },
-      { output: { id: '1', re: [16], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 16, ty: 'Integer', to: 'c' } },
       { input: { id: '2', op: 'mine', from: 'c' } },
-      { output: { id: '2', re: [16], ty: ['Integer'], to: 'c' } },
+      { output: { id: '2', re: 16, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a cell it redeclares is its own; the parent keeps its own', async () => {
     await expectBehavior(blocks,
       { input: { id: '1', op: 'limits', from: 'c' } },
-      { output: { id: '1', re: [150], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 150, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('an actor of the extending class reaches the cell through its own class block', async () => {
     await expectBehavior(blocks,
       { input: { id: '1', op: 'instance!', from: 'c' } },
-      { output: { id: '1', re: [1717], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 1717, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('two levels: the middle block forwards to its own', async () => {
     await expectBehavior(blocks,
       { input: { id: '1', op: 'twoLevels!', from: 'c' } },
-      { output: { id: '1', re: [110], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 110, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('an empty block between two others is transparent', async () => {
     await expectBehavior(blocks,
       { input: { id: '1', op: 'emptyMiddle!', from: 'c' } },
-      { output: { id: '1', re: [1010], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 1010, ty: 'Integer', to: 'c' } },
     );
   });
 });
@@ -93,7 +93,7 @@ describe('$extend — the record', () => {
       { input: { id: '2', op: [[{ block: ['~count'] }], '$extend'], to: ':A', from: 'c', ty: [[{ block: ['%t', 'List', ['Text']] }]] } },
       { output: { id: '2', re: [], to: 'c', from: ':A' } },
       { input: { id: '3', op: '$get', to: ':A:~count', from: 'c' } },
-      { output: { id: '3', re: [10], ty: ['Integer'], to: 'c', from: ':A:~count' } },
+      { output: { id: '3', re: 10, ty: 'Integer', to: 'c', from: ':A:~count' } },
     );
   });
 

@@ -70,21 +70,21 @@ describe('a bind\'s value typed for every target', () => {
 
   it('an instance a function replies from an `if`', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: [[false], 'branch'], ty: [['Boolean']], from: 'c' } },
+      { input: { id: '2', op: [false, 'branch'], ty: ['Boolean'], from: 'c' } },
       { output: { id: '2', re: [{ value: 1 }], ty: [{ value: 'Integer' }], to: 'c' } },
     );
   });
 
   it('an instance a function that calls itself replies', async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: [[2], 'recursive'], ty: [['Integer']], from: 'c' } },
+      { input: { id: '3', op: [2, 'recursive'], ty: ['Integer'], from: 'c' } },
       { output: { id: '3', re: [{ value: 7 }], ty: [{ value: 'Integer' }], to: 'c' } },
     );
   });
 
   it('an instance an `if` gives, one branch a construction', async () => {
     await expectBehavior(script,
-      { input: { id: '4', op: [[false], 'inline'], ty: [['Boolean']], from: 'c' } },
+      { input: { id: '4', op: [false, 'inline'], ty: ['Boolean'], from: 'c' } },
       { output: { id: '4', re: [{ value: 1 }], ty: [{ value: 'Integer' }], to: 'c' } },
     );
   });
@@ -116,14 +116,14 @@ describe('a bind\'s value typed for every target', () => {
 
   it('a function, called through its name', async () => {
     await expectBehavior(script,
-      { input: { id: '5', op: [[4], 'function'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '5', re: [5], ty: ['Integer'], to: 'c' } },
+      { input: { id: '5', op: [4, 'function'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '5', re: 5, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a value of anything, tagged with its own type', async () => {
     await expectBehavior(script,
-      { input: { id: '6', op: [[4], 'anything'], ty: [['Integer']], from: 'c' } },
+      { input: { id: '6', op: [4, 'anything'], ty: ['Integer'], from: 'c' } },
       { output: { id: '6', re: [{ r: 4 }], ty: [{ r: 'Integer' }], to: 'c' } },
     );
   });
@@ -147,9 +147,9 @@ describe('a call on an instance a function replied, as a function\'s value', () 
   it('replies the call\'s value', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: [[], '$new'], to: ':Holder', from: 'c' } },
-      { output: { id: '1', re: ['#<:Holder:1>'], ty: [':Holder'], to: 'c', from: ':Holder' } },
+      { output: { id: '1', re: '#<:Holder:1>', ty: ':Holder', to: 'c', from: ':Holder' } },
       { input: { id: '2', op: 'held', to: ':Holder:1', from: 'c' } },
-      { output: { id: '2', re: [2], ty: ['Integer'], to: 'c', from: ':Holder:1' } },
+      { output: { id: '2', re: 2, ty: 'Integer', to: 'c', from: ':Holder:1' } },
     );
   });
 });

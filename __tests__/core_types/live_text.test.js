@@ -40,9 +40,9 @@ describe('live text', () => {
       compileOptions: { remotes },
       expects: [
         { input: { id: '1', op: '$sub', to: ':@0', from: 'c' } },
-        { output: { id: '1', re: ['top 0'], ty: ['Text'], to: 'c', from: ':@0' } },
+        { output: { id: '1', re: 'top 0', ty: 'Text', to: 'c', from: ':@0' } },
         { input: { id: '2', op: 'bump.', from: 'c' } },
-        { output: { id: '1', re: ['top 1'], ty: ['Text'], to: 'c', from: ':@0' } },
+        { output: { id: '1', re: 'top 1', ty: 'Text', to: 'c', from: ':@0' } },
       ],
     });
   });
@@ -53,11 +53,11 @@ describe('live text', () => {
       expects: [
         { input: { id: '1', op: 'bump.', from: 'c' } },
         { input: { id: '2', op: 'read', from: 'c' } },
-        { output: { id: '2', re: ['top 1'], ty: ['Text'], to: 'c' } },
+        { output: { id: '2', re: 'top 1', ty: 'Text', to: 'c' } },
         { input: { id: '3', op: 'local', from: 'c' } },
-        { output: { id: '3', re: ['local 1 5'], ty: ['Text'], to: 'c' } },
+        { output: { id: '3', re: 'local 1 5', ty: 'Text', to: 'c' } },
         { input: { id: '4', op: 'fence', from: 'c' } },
-        { output: { id: '4', re: ['fenced 1 {{ not }}'], ty: ['Text'], to: 'c' } },
+        { output: { id: '4', re: 'fenced 1 {{ not }}', ty: 'Text', to: 'c' } },
       ],
     });
   });
@@ -69,9 +69,9 @@ describe('live text', () => {
         { input: { id: '1', op: 'content', from: 'c' } },
         { output: { id: '1', op: [[{ children: ['#<:content:@0>'] }], '$new'], ty: [[{ children: [['%f', { re: ['Text'], writes: false }]] }]], to: 'Scene:node', from: ':content' } },
         { input: { id: 's', op: '$sub', to: ':content:@0', from: 'Scene' } },
-        { output: { id: 's', re: ['top 0'], ty: ['Text'], to: 'Scene', from: ':content:@0' } },
+        { output: { id: 's', re: 'top 0', ty: 'Text', to: 'Scene', from: ':content:@0' } },
         { input: { id: '2', op: 'bump.', from: 'c' } },
-        { output: { id: 's', re: ['top 1'], ty: ['Text'], to: 'Scene', from: ':content:@0' } },
+        { output: { id: 's', re: 'top 1', ty: 'Text', to: 'Scene', from: ':content:@0' } },
       ],
     });
   });
@@ -83,7 +83,7 @@ describe('live text', () => {
         { input: { id: '1', op: 'inline', from: 'c' } },
         { output: { id: '1', op: [[{ children: ['n is ', '#<:inline:@0>'] }], '$new'], ty: [[{ children: ['Text', ['%f', { re: ['Text'], writes: false }]] }]], to: 'Scene:node', from: ':inline' } },
         { input: { id: 's', op: '$sub', to: ':inline:@0', from: 'Scene' } },
-        { output: { id: 's', re: ['0'], ty: ['Text'], to: 'Scene', from: ':inline:@0' } },
+        { output: { id: 's', re: '0', ty: 'Text', to: 'Scene', from: ':inline:@0' } },
       ],
     });
   });

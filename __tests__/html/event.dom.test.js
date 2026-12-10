@@ -37,7 +37,7 @@ async function fireAndCapture(page, { on, tag = 'button', event }) {
 
   // document.body() → body address
   await page.send({ id: 'body', op: 'body', to: 'document', from: 't' });
-  const bodyAddr = replies.find(m => m.id === 'body').re[0];
+  const bodyAddr = replies.find(m => m.id === 'body').re;
 
   // HTML.<tag>(#new) with the handler wired back to us (`#<t>`)
   await page.send({
@@ -46,10 +46,10 @@ async function fireAndCapture(page, { on, tag = 'button', event }) {
     to: `HTML:${tag}`,
     from: 't',
   });
-  const elAddr = replies.find(m => m.id === 'new').re[0];
+  const elAddr = replies.find(m => m.id === 'new').re;
 
   // body.append!(element)
-  await page.send({ id: 'app', op: [[elAddr], 'append!'], ty: [['*']], to: bodyAddr.slice(2, -1), from: 't' });
+  await page.send({ id: 'app', op: [elAddr, 'append!'], ty: ['*'], to: bodyAddr.slice(2, -1), from: 't' });
 
   // Fire a real DOM event and drain what the listener routed to `t`. The
   // listener runs synchronously inside dispatchEvent, so the message is already

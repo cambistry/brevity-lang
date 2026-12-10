@@ -45,12 +45,12 @@ describe('live text as a value', () => {
       compileOptions: { remotes },
       expects: [
         { input: { id: '1', op: 'watch', from: 'c' } },
-        { output: { id: '1', re: [1], ty: ['Integer'], to: 'c' } },
+        { output: { id: '1', re: 1, ty: 'Integer', to: 'c' } },
         { input: { id: '2', op: 'last', from: 'c' } },
-        { output: { id: '2', re: ['n=0'], ty: ['Text'], to: 'c' } },
+        { output: { id: '2', re: 'n=0', ty: 'Text', to: 'c' } },
         { input: { id: '3', op: 'bump.', from: 'c' } },
         { input: { id: '4', op: 'last', from: 'c' } },
-        { output: { id: '4', re: ['n=1'], ty: ['Text'], to: 'c' } },
+        { output: { id: '4', re: 'n=1', ty: 'Text', to: 'c' } },
       ],
     });
   });
@@ -60,10 +60,10 @@ describe('live text as a value', () => {
       compileOptions: { remotes },
       expects: [
         { input: { id: '1', op: 'watchNamed', from: 'c' } },
-        { output: { id: '1', re: [1], ty: ['Integer'], to: 'c' } },
+        { output: { id: '1', re: 1, ty: 'Integer', to: 'c' } },
         { input: { id: '2', op: 'bump.', from: 'c' } },
         { input: { id: '3', op: 'last', from: 'c' } },
-        { output: { id: '3', re: ['top 1!'], ty: ['Text'], to: 'c' } },
+        { output: { id: '3', re: 'top 1!', ty: 'Text', to: 'c' } },
       ],
     });
   });
@@ -73,11 +73,11 @@ describe('live text as a value', () => {
       compileOptions: { remotes },
       expects: [
         { input: { id: '1', op: 'template', from: 'c' } },
-        { output: { id: '1', re: [['intro ', '#<:template:@0>']], ty: [['Text', '&Text']], to: 'c' } },
+        { output: { id: '1', re: ['intro ', '#<:template:@0>'], ty: ['Text', '&Text'], to: 'c' } },
         { input: { id: 's', op: '$sub', to: ':template:@0', from: 'c' } },
-        { output: { id: 's', re: ['0'], ty: ['Text'], to: 'c', from: ':template:@0' } },
+        { output: { id: 's', re: '0', ty: 'Text', to: 'c', from: ':template:@0' } },
         { input: { id: '2', op: 'bump.', from: 'c' } },
-        { output: { id: 's', re: ['1'], ty: ['Text'], to: 'c', from: ':template:@0' } },
+        { output: { id: 's', re: '1', ty: 'Text', to: 'c', from: ':template:@0' } },
       ],
     });
   });
@@ -86,8 +86,8 @@ describe('live text as a value', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { input: { id: '1', op: [['ada'], 'greet'], ty: [['Text']], from: 'c' } },
-        { output: { id: '1', re: [['hi ada, n ', '#<:greet:@0>']], ty: [['Text', '&Text']], to: 'c' } },
+        { input: { id: '1', op: ['ada', 'greet'], ty: ['Text'], from: 'c' } },
+        { output: { id: '1', re: ['hi ada, n ', '#<:greet:@0>'], ty: ['Text', '&Text'], to: 'c' } },
       ],
     });
   });
@@ -97,7 +97,7 @@ describe('live text as a value', () => {
       compileOptions: { remotes },
       expects: [
         { input: { id: '1', op: 'read', from: 'c' } },
-        { output: { id: '1', re: ['intro 0|top 0!|a 0b'], ty: ['Text'], to: 'c' } },
+        { output: { id: '1', re: 'intro 0|top 0!|a 0b', ty: 'Text', to: 'c' } },
       ],
     });
   });
@@ -136,13 +136,13 @@ describe('live text at a function\'s &Text param', () => {
     await createActor(script, {
       expects: [
         { input: { id: '1', op: 'viaCell', from: 'c' } },
-        { output: { id: '1', re: ['s0'], ty: ['Text'], to: 'c' } },
+        { output: { id: '1', re: 's0', ty: 'Text', to: 'c' } },
         { input: { id: '2', op: 'inPlace', from: 'c' } },
-        { output: { id: '2', re: ['n=0'], ty: ['Text'], to: 'c' } },
+        { output: { id: '2', re: 'n=0', ty: 'Text', to: 'c' } },
         { input: { id: '3', op: 'named', from: 'c' } },
-        { output: { id: '3', re: ['top 0'], ty: ['Text'], to: 'c' } },
+        { output: { id: '3', re: 'top 0', ty: 'Text', to: 'c' } },
         { input: { id: '4', op: 'replied', from: 'c' } },
-        { output: { id: '4', re: ['intro 0'], ty: ['Text'], to: 'c' } },
+        { output: { id: '4', re: 'intro 0', ty: 'Text', to: 'c' } },
       ],
     });
   });
@@ -151,12 +151,12 @@ describe('live text at a function\'s &Text param', () => {
     await createActor(script, {
       expects: [
         { input: { id: '1', op: 'inPlace', from: 'c' } },
-        { output: { id: '1', re: ['n=0'], ty: ['Text'], to: 'c' } },
+        { output: { id: '1', re: 'n=0', ty: 'Text', to: 'c' } },
         { input: { id: '2', op: 'bump.', from: 'c' } },
         { input: { id: '3', op: 'inPlace', from: 'c' } },
-        { output: { id: '3', re: ['n=1'], ty: ['Text'], to: 'c' } },
+        { output: { id: '3', re: 'n=1', ty: 'Text', to: 'c' } },
         { input: { id: '4', op: 'named', from: 'c' } },
-        { output: { id: '4', re: ['top 1'], ty: ['Text'], to: 'c' } },
+        { output: { id: '4', re: 'top 1', ty: 'Text', to: 'c' } },
       ],
     });
   });

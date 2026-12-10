@@ -65,42 +65,42 @@ const script = `
 describe('|> — runtime', () => {
   it('a call takes the value first; a bare callee takes it alone', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[7], 'call'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '1', re: [72], ty: ['Integer'], to: 'c' } },
-      { input: { id: '2', op: [[7], 'bare'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '2', re: [8], ty: ['Integer'], to: 'c' } },
+      { input: { id: '1', op: [7, 'call'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '1', re: 72, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: [7, 'bare'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '2', re: 8, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('left-associative, and the lowest operator', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[7], 'chain'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '1', re: [83], ty: ['Integer'], to: 'c' } },
-      { input: { id: '2', op: [[7], 'lowest'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '2', re: [9], ty: ['Integer'], to: 'c' } },
+      { input: { id: '1', op: [7, 'chain'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '1', re: 83, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: [7, 'lowest'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '2', re: 9, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a member call, and a writing call', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[3], 'member'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '1', re: [12], ty: ['Integer'], to: 'c' } },
-      { input: { id: '2', op: [[6], 'writes!'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '2', re: [6], ty: ['Integer'], to: 'c' } },
+      { input: { id: '1', op: [3, 'member'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '1', re: 12, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: [6, 'writes!'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '2', re: 6, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a line may start with |>', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[7], 'lines'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '1', re: [85], ty: ['Integer'], to: 'c' } },
+      { input: { id: '1', op: [7, 'lines'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '1', re: 85, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a core method', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [['a- b '], 'text'], ty: [['Text']], from: 'c' } },
-      { output: { id: '1', re: ['b'], ty: ['Text'], to: 'c' } },
+      { input: { id: '1', op: ['a- b ', 'text'], ty: ['Text'], from: 'c' } },
+      { output: { id: '1', re: 'b', ty: 'Text', to: 'c' } },
     );
   });
 });
@@ -120,8 +120,8 @@ describe('|> — a remote call', () => {
         }
       `,
     },
-      { input: { id: '1', op: [[4], 'go'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '1', re: [42], ty: ['Integer'], to: 'c' } },
+      { input: { id: '1', op: [4, 'go'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '1', re: 42, ty: 'Integer', to: 'c' } },
     );
   });
 });

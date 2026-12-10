@@ -44,8 +44,8 @@ describe('dependency addresses', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'viaAlias', from: 'c' } },
       { output: { id: '1', op: 'n', to: './svc', from: ':viaAlias' } },
-      { input: { id: '1', re: [7], ty: ['Integer'], from: './svc' } },
-      { output: { id: '1', re: [7], ty: ['Integer'], to: 'c' } },
+      { input: { id: '1', re: 7, ty: 'Integer', from: './svc' } },
+      { output: { id: '1', re: 7, ty: 'Integer', to: 'c' } },
     );
   });
 
@@ -53,8 +53,8 @@ describe('dependency addresses', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'quoted', from: 'c' } },
       { output: { id: '1', op: 'n', to: "'a:./b'", from: ':quoted' } },
-      { input: { id: '1', re: [3], ty: ['Integer'], from: "'a:./b'" } },
-      { output: { id: '1', re: [3], ty: ['Integer'], to: 'c' } },
+      { input: { id: '1', re: 3, ty: 'Integer', from: "'a:./b'" } },
+      { output: { id: '1', re: 3, ty: 'Integer', to: 'c' } },
     );
   });
 
@@ -71,15 +71,15 @@ describe('dependency addresses', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'inline', from: 'c' } },
       { output: { id: '1', op: 'n', to: './svc', from: ':inline' } },
-      { input: { id: '1', re: [5], ty: ['Integer'], from: './svc' } },
-      { output: { id: '1', re: [5], ty: ['Integer'], to: 'c' } },
+      { input: { id: '1', re: 5, ty: 'Integer', from: './svc' } },
+      { output: { id: '1', re: 5, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a dependency passed as a value is its address', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'give.', from: 'c' } },
-      { output: expect.objectContaining({ op: [['#<./svc>'], 'take.'], to: './peer' }) },
+      { output: expect.objectContaining({ op: ['#<./svc>', 'take.'], to: './peer' }) },
     );
   });
 });
@@ -101,7 +101,7 @@ describe('dependency addresses — construction', () => {
       ],
     });
     await expectActorBehavior(actor,
-      { input: { id: '1', re: ['#<./thing:1>'], ty: ['./thing'], from: './thing' } },
+      { input: { id: '1', re: '#<./thing:1>', ty: './thing', from: './thing' } },
       { input: { id: '99', op: 'go', from: 'c' } },
       { output: expect.objectContaining({ op: 'get', to: './thing:1' }) },
       { input: { id: '2', re: [{ value: 42 }], ty: [{ value: 'Integer' }] } },
@@ -118,9 +118,9 @@ describe('dependency addresses — tags', () => {
       ],
     });
     await expectActorBehavior(actor,
-      { input: { id: '1', re: ['#<./thing:1>'], ty: ['./thing'], from: './thing' } },
+      { input: { id: '1', re: '#<./thing:1>', ty: './thing', from: './thing' } },
       { input: { id: '2', op: 'give.', from: 'c' } },
-      { output: expect.objectContaining({ ty: [['./thing']], to: './peer' }) },
+      { output: expect.objectContaining({ ty: ['./thing'], to: './peer' }) },
     );
   });
 });

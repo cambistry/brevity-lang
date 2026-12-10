@@ -101,12 +101,12 @@ describe('reactive reads through several instances of one class', () => {
       { output: expect.objectContaining({ id: '3', to: 'c' }) },
       { input: { id: '4', op: [['two', 'y', 'v', 2], 'put!'], ty: [['Text', 'Text', 'Text', 'Integer']], from: 'c' } },
       { output: expect.objectContaining({ id: '4', to: 'c' }) },
-      { input: { id: '5', op: [['one'], 'shown'], ty: [['Text']], from: 'c' } },
-      { output: { id: '5', re: [['x@1', 'y@2']], ty: [['%t', 'List', ['Text']]], to: 'c' } },
-      { input: { id: '6', op: [['two'], 'shown'], ty: [['Text']], from: 'c' } },
-      { output: { id: '6', re: [['x@1', 'y@2']], ty: [['%t', 'List', ['Text']]], to: 'c' } },
-      { input: { id: '7', op: [['hub'], 'shown'], ty: [['Text']], from: 'c' } },
-      { output: { id: '7', re: [['x@1']], ty: [['%t', 'List', ['Text']]], to: 'c' } },
+      { input: { id: '5', op: ['one', 'shown'], ty: ['Text'], from: 'c' } },
+      { output: { id: '5', re: ['x@1', 'y@2'], ty: ['%t', 'List', ['Text']], to: 'c' } },
+      { input: { id: '6', op: ['two', 'shown'], ty: ['Text'], from: 'c' } },
+      { output: { id: '6', re: ['x@1', 'y@2'], ty: ['%t', 'List', ['Text']], to: 'c' } },
+      { input: { id: '7', op: ['hub', 'shown'], ty: ['Text'], from: 'c' } },
+      { output: { id: '7', re: ['x@1'], ty: ['%t', 'List', ['Text']], to: 'c' } },
     );
   });
 
@@ -122,12 +122,12 @@ describe('reactive reads through several instances of one class', () => {
       { output: expect.objectContaining({ id: '4', to: 'c' }) },
       { input: { id: '5', op: 'heal!', from: 'c' } },
       { output: expect.objectContaining({ id: '5', to: 'c' }) },
-      { input: { id: '6', op: [['one'], 'shown'], ty: [['Text']], from: 'c' } },
-      { output: { id: '6', re: [['x@1', 'z@3']], ty: [['%t', 'List', ['Text']]], to: 'c' } },
-      { input: { id: '7', op: [['two'], 'shown'], ty: [['Text']], from: 'c' } },
-      { output: { id: '7', re: [['x@1', 'z@3']], ty: [['%t', 'List', ['Text']]], to: 'c' } },
-      { input: { id: '8', op: [['hub'], 'shown'], ty: [['Text']], from: 'c' } },
-      { output: { id: '8', re: [['z@3', 'x@1']], ty: [['%t', 'List', ['Text']]], to: 'c' } },
+      { input: { id: '6', op: ['one', 'shown'], ty: ['Text'], from: 'c' } },
+      { output: { id: '6', re: ['x@1', 'z@3'], ty: ['%t', 'List', ['Text']], to: 'c' } },
+      { input: { id: '7', op: ['two', 'shown'], ty: ['Text'], from: 'c' } },
+      { output: { id: '7', re: ['x@1', 'z@3'], ty: ['%t', 'List', ['Text']], to: 'c' } },
+      { input: { id: '8', op: ['hub', 'shown'], ty: ['Text'], from: 'c' } },
+      { output: { id: '8', re: ['z@3', 'x@1'], ty: ['%t', 'List', ['Text']], to: 'c' } },
     );
   });
 });

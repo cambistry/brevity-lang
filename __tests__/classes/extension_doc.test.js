@@ -245,7 +245,7 @@ describe('the override table, as the child sends it', () => {
     });
     await expectActorBehavior(actor,
       { input: { id: '3', op: 'g', to: ':C', from: 'c' } },
-      { output: { id: '3', re: [30], ty: ['Integer'], to: 'c', from: ':C' } },
+      { output: { id: '3', re: 30, ty: 'Integer', to: 'c', from: ':C' } },
     );
   });
 });

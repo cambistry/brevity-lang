@@ -263,14 +263,14 @@ describe('type wire — a List of a type', () => {
   it('replied from a cell', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'all', from: 'c' } },
-      { output: { id: '1', re: [[[{ a: 'x' }]]], ty: [['%t', 'List', [':T']]], to: 'c' } },
+      { output: { id: '1', re: [[{ a: 'x' }]], ty: ['%t', 'List', [':T']], to: 'c' } },
     );
   });
 
   it('replied from a local', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'local', from: 'c' } },
-      { output: { id: '1', re: [[[{ a: 'z' }], [{ a: 'w' }]]], ty: [['%t', 'List', [':T']]], to: 'c' } },
+      { output: { id: '1', re: [[{ a: 'z' }], [{ a: 'w' }]], ty: ['%t', 'List', [':T']], to: 'c' } },
     );
   });
 

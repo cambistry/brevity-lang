@@ -271,10 +271,10 @@ describe('List methods', () => {
   });
 
   it('List.range — from 0 to n-1', async () => {
-    await expectBehavior(script, { input: { id: '1', op: [[4], 'range'], 'ty': [['Integer']], from: 'c' } }, { output: { id: '1', 'ty': [{ result: ['%t', 'List', ['Integer']] }], re: [{ result: [0, 1, 2, 3] }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: [4, 'range'], 'ty': ['Integer'], from: 'c' } }, { output: { id: '1', 'ty': [{ result: ['%t', 'List', ['Integer']] }], re: [{ result: [0, 1, 2, 3] }], to: 'c' } });
   });
   it('List.range — 0 is empty', async () => {
-    await expectBehavior(script, { input: { id: '2', op: [[0], 'range'], 'ty': [['Integer']], from: 'c' } }, { output: { id: '2', 'ty': [{ result: ['%t', 'List', ['Integer']] }], re: [{ result: [] }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '2', op: [0, 'range'], 'ty': ['Integer'], from: 'c' } }, { output: { id: '2', 'ty': [{ result: ['%t', 'List', ['Integer']] }], re: [{ result: [] }], to: 'c' } });
   });
   it('List.range — from a to b-1', async () => {
     await expectBehavior(script, { input: { id: '3', op: [[2, 5], 'rangeAB'], 'ty': [['Integer', 'Integer']], from: 'c' } }, { output: { id: '3', 'ty': [{ result: ['%t', 'List', ['Integer']] }], re: [{ result: [2, 3, 4] }], to: 'c' } });

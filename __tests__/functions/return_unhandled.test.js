@@ -48,49 +48,49 @@ describe('a clause that declines', () => {
 
   it('the next clause that takes the call answers; one of another type is passed over', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[3], 'size'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '1', re: ['counted'], ty: ['Text'], to: 'c' } },
-      { input: { id: '2', op: [[-3], 'size'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '2', re: ['other'], ty: ['Text'], to: 'c' } },
-      { input: { id: '3', op: [['x'], 'size'], ty: [['Text']], from: 'c' } },
-      { output: { id: '3', re: ['text'], ty: ['Text'], to: 'c' } },
+      { input: { id: '1', op: [3, 'size'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '1', re: 'counted', ty: 'Text', to: 'c' } },
+      { input: { id: '2', op: [-3, 'size'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '2', re: 'other', ty: 'Text', to: 'c' } },
+      { input: { id: '3', op: ['x', 'size'], ty: ['Text'], from: 'c' } },
+      { output: { id: '3', re: 'text', ty: 'Text', to: 'c' } },
     );
   });
 
   it('a value clause after it is tried by its value; when every clause declines, the call is unhandled', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[4], 'pick'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '1', re: ['small'], ty: ['Text'], to: 'c' } },
-      { input: { id: '2', op: [[10], 'pick'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '2', re: ['ten'], ty: ['Text'], to: 'c' } },
-      { input: { id: '3', op: [[50], 'pick'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '3', re: ['medium'], ty: ['Text'], to: 'c' } },
-      { input: { id: '4', op: [[500], 'pick'], ty: [['Integer']], from: 'c' } },
+      { input: { id: '1', op: [4, 'pick'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '1', re: 'small', ty: 'Text', to: 'c' } },
+      { input: { id: '2', op: [10, 'pick'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '2', re: 'ten', ty: 'Text', to: 'c' } },
+      { input: { id: '3', op: [50, 'pick'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '3', re: 'medium', ty: 'Text', to: 'c' } },
+      { input: { id: '4', op: [500, 'pick'], ty: ['Integer'], from: 'c' } },
       { output: { id: '4', ex: { pick: 'unhandled' }, to: 'c' } },
     );
   });
 
   it('a writer declines before it writes', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[5], 'add!'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
-      { input: { id: '2', op: [[-2], 'add!'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '2', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { input: { id: '1', op: [5, 'add!'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
+      { input: { id: '2', op: [-2, 'add!'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '2', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '3', test: { get: '~total' }, from: 't' } },
-      { output: { id: '3', re: [7], ty: ['Integer'], to: 't' } },
+      { output: { id: '3', re: 7, ty: 'Integer', to: 't' } },
     );
   });
 
   it('in a clause list, the clauses after it', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[5], 'label'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '1', re: ['some'], ty: ['Text'], to: 'c' } },
-      { input: { id: '2', op: [[500], 'label'], ty: [['Integer']], from: 'c' } },
+      { input: { id: '1', op: [5, 'label'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '1', re: 'some', ty: 'Text', to: 'c' } },
+      { input: { id: '2', op: [500, 'label'], ty: ['Integer'], from: 'c' } },
       { output: { id: '2', ex: { label: 'unhandled' }, to: 'c' } },
-      { input: { id: '3', op: [['hi'], 'word'], ty: [['Text']], from: 'c' } },
-      { output: { id: '3', re: ['a word'], ty: ['Text'], to: 'c' } },
-      { input: { id: '4', op: [[''], 'word'], ty: [['Text']], from: 'c' } },
-      { output: { id: '4', re: ['nothing'], ty: ['Text'], to: 'c' } },
+      { input: { id: '3', op: ['hi', 'word'], ty: ['Text'], from: 'c' } },
+      { output: { id: '3', re: 'a word', ty: 'Text', to: 'c' } },
+      { input: { id: '4', op: ['', 'word'], ty: ['Text'], from: 'c' } },
+      { output: { id: '4', re: 'nothing', ty: 'Text', to: 'c' } },
     );
   });
 });

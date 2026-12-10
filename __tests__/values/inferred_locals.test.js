@@ -44,7 +44,7 @@ describe('a local bound with no type, as its value is typed', () => {
   it('a List an own function replies', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'list', from: 'c' } },
-      { output: { id: '1', re: [[1, 2, 3]], ty: [['%t', 'List', ['Integer']]], to: 'c' } },
+      { output: { id: '1', re: [1, 2, 3], ty: ['%t', 'List', ['Integer']], to: 'c' } },
     );
   });
 
@@ -58,23 +58,23 @@ describe('a local bound with no type, as its value is typed', () => {
   it('a field of a typed value', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'field', from: 'c' } },
-      { output: { id: '1', re: ['a'], ty: ['Text'], to: 'c' } },
+      { output: { id: '1', re: 'a', ty: 'Text', to: 'c' } },
     );
   });
 
   it('a field sent on to an actor', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'sent', from: 'c' } },
-      { output: { id: '1', re: ['bb'], ty: ['Text'], to: 'c' } },
+      { output: { id: '1', re: 'bb', ty: 'Text', to: 'c' } },
     );
   });
 
   it('what a List function gives', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'mapped', from: 'c' } },
-      { output: { id: '1', re: [[2, 4, 6]], ty: [['%t', 'List', ['Integer']]], to: 'c' } },
+      { output: { id: '1', re: [2, 4, 6], ty: ['%t', 'List', ['Integer']], to: 'c' } },
       { input: { id: '2', op: 'filtered', from: 'c' } },
-      { output: { id: '2', re: [['a', 'c']], ty: [['%t', 'List', ['Text']]], to: 'c' } },
+      { output: { id: '2', re: ['a', 'c'], ty: ['%t', 'List', ['Text']], to: 'c' } },
     );
   });
 });

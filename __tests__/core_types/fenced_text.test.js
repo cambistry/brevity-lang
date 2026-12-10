@@ -225,14 +225,14 @@ describe('fenced text — runtime', () => {
   it('an = fence that is a comment is raw: its #{} never runs, and its \\ is no escape', async () => {
     await expectBehavior(script,
       { input: { id: '14', op: 'commentNeverRuns', from: 'c' } },
-      { output: { id: '14', 'ty': ['Integer'], re: [0], to: 'c' } },
+      { output: { id: '14', 'ty': 'Integer', re: 0, to: 'c' } },
     );
   });
 
   it('the same #{} in an = fence that is a value runs', async () => {
     await expectBehavior(script,
       { input: { id: '15', op: 'textRuns!', from: 'c' } },
-      { output: { id: '15', 'ty': ['Integer'], re: [1], to: 'c' } },
+      { output: { id: '15', 'ty': 'Integer', re: 1, to: 'c' } },
     );
   });
 

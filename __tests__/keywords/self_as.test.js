@@ -121,15 +121,15 @@ describe('as clauses', () => {
   const script = classes;
 
   it('as Integer — literal cast', async () => {
-    await expectBehavior(script, { input: { id: '1', op: 'asInt', from: 'c' } }, { output: { id: '1', 'ty': ['Integer'], re: [1], to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: 'asInt', from: 'c' } }, { output: { id: '1', 'ty': 'Integer', re: 1, to: 'c' } });
   });
 
   it('as Text — literal cast', async () => {
-    await expectBehavior(script, { input: { id: '2', op: 'asText', from: 'c' } }, { output: { id: '2', 'ty': ['Text'], re: ['one'], to: 'c' } });
+    await expectBehavior(script, { input: { id: '2', op: 'asText', from: 'c' } }, { output: { id: '2', 'ty': 'Text', re: 'one', to: 'c' } });
   });
 
   it('as Boolean — literal cast', async () => {
-    await expectBehavior(script, { input: { id: '3', op: 'asBool', from: 'c' } }, { output: { id: '3', 'ty': ['Boolean'], re: [true], to: 'c' } });
+    await expectBehavior(script, { input: { id: '3', op: 'asBool', from: 'c' } }, { output: { id: '3', 'ty': 'Boolean', re: true, to: 'c' } });
   });
 
   it('multiple as clauses — correct one selected by target type', async () => {
@@ -144,15 +144,15 @@ describe('as clauses', () => {
   });
 
   it('negated catch-all — as !Self (Integer target)', async () => {
-    await expectBehavior(script, { input: { id: '6', op: 'negatedInt', from: 'c' } }, { output: { id: '6', 'ty': ['Integer'], re: [0], to: 'c' } });
+    await expectBehavior(script, { input: { id: '6', op: 'negatedInt', from: 'c' } }, { output: { id: '6', 'ty': 'Integer', re: 0, to: 'c' } });
   });
 
   it('negated catch-all — as !Self (Text target)', async () => {
-    await expectBehavior(script, { input: { id: '7', op: 'negatedText', from: 'c' } }, { output: { id: '7', 'ty': ['Text'], re: ['default'], to: 'c' } });
+    await expectBehavior(script, { input: { id: '7', op: 'negatedText', from: 'c' } }, { output: { id: '7', 'ty': 'Text', re: 'default', to: 'c' } });
   });
 
   it('as clause — two-line form', async () => {
-    await expectBehavior(script, { input: { id: '8', op: 'twoLineForm', from: 'c' } }, { output: { id: '8', 'ty': ['Integer'], re: [1], to: 'c' } });
+    await expectBehavior(script, { input: { id: '8', op: 'twoLineForm', from: 'c' } }, { output: { id: '8', 'ty': 'Integer', re: 1, to: 'c' } });
   });
 
   it('a clause right after a function entry', async () => {
@@ -186,7 +186,7 @@ describe('as — CAM message (file-level actor)', () => {
   it('as Integer — file-level actor responds to [Integer, as] op', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: ['Integer', '$as'], from: 'c' } },
-      { output: { id: '1', 'ty': ['Integer'], re: [42], to: 'c' } },
+      { output: { id: '1', 'ty': 'Integer', re: 42, to: 'c' } },
     );
   });
 
@@ -204,21 +204,21 @@ describe('as — CAM message (file-level, multiple clauses)', () => {
   it('as Integer', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: ['Integer', '$as'], from: 'c' } },
-      { output: { id: '1', 'ty': ['Integer'], re: [42], to: 'c' } },
+      { output: { id: '1', 'ty': 'Integer', re: 42, to: 'c' } },
     );
   });
 
   it('as Text', async () => {
     await expectBehavior(script,
       { input: { id: '2', op: ['Text', '$as'], from: 'c' } },
-      { output: { id: '2', 'ty': ['Text'], re: ['forty-two'], to: 'c' } },
+      { output: { id: '2', 'ty': 'Text', re: 'forty-two', to: 'c' } },
     );
   });
 
   it('as Boolean', async () => {
     await expectBehavior(script,
       { input: { id: '3', op: ['Boolean', '$as'], from: 'c' } },
-      { output: { id: '3', 'ty': ['Boolean'], re: [false], to: 'c' } },
+      { output: { id: '3', 'ty': 'Boolean', re: false, to: 'c' } },
     );
   });
 });
@@ -232,14 +232,14 @@ describe('as — CAM message (file-level, negated catch-all)', () => {
   it('negated catch-all responds to any type', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: ['Integer', '$as'], from: 'c' } },
-      { output: { id: '1', 'ty': ['Integer'], re: [0], to: 'c' } },
+      { output: { id: '1', 'ty': 'Integer', re: 0, to: 'c' } },
     );
   });
 
   it('negated catch-all responds to Text', async () => {
     await expectBehavior(script,
       { input: { id: '2', op: ['Text', '$as'], from: 'c' } },
-      { output: { id: '2', 'ty': ['Text'], re: [0], to: 'c' } },
+      { output: { id: '2', 'ty': 'Text', re: 0, to: 'c' } },
     );
   });
 });
@@ -250,14 +250,14 @@ describe('as — CAM message (two-step: ref then typed assign)', () => {
   it('typed assign from ref sends [Integer, as] message', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'refInt', from: 'c' } },
-      { output: { id: '1', 'ty': ['Integer'], re: [42], to: 'c' } },
+      { output: { id: '1', 'ty': 'Integer', re: 42, to: 'c' } },
     );
   });
 
   it('typed assign from ref sends [Text, as] message', async () => {
     await expectBehavior(script,
       { input: { id: '2', op: 'refText', from: 'c' } },
-      { output: { id: '2', 'ty': ['Text'], re: ['forty-two'], to: 'c' } },
+      { output: { id: '2', 'ty': 'Text', re: 'forty-two', to: 'c' } },
     );
   });
 });

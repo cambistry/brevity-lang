@@ -44,7 +44,7 @@ describe('clock', () => {
     const first = host.send(app, { id: 't', op: [[{ seconds: 5 }], '$sub.'], ty: [[{ seconds: 'Integer' }]], to: CLOCK, from: 'c' });
     await settle();
     intervals[2].fn();
-    expect(await first).toEqual({ id: 't', re: ['2026-11-29T12:00:00.000Z'], ty: ['Text'], to: 'c' });
+    expect(await first).toEqual({ id: 't', re: '2026-11-29T12:00:00.000Z', ty: 'Text', to: 'c' });
     let said = false;
     host.send(app, { id: 't', op: '$unsub', to: CLOCK, from: 'c' }).then(() => { said = true; });
     await settle();

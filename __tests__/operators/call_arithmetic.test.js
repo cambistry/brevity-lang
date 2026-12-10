@@ -78,21 +78,21 @@ describe('arithmetic on untyped call results', () => {
   it('own functions', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'own', from: 'c' } },
-      { output: { id: '1', ty: ['Integer'], re: [8], to: 'c' } },
+      { output: { id: '1', ty: 'Integer', re: 8, to: 'c' } },
     );
   });
 
   it('an enclosing actor\'s functions, from a class', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'outer', from: 'c' } },
-      { output: expect.objectContaining({ id: '1', re: [5], to: 'c' }) },
+      { output: expect.objectContaining({ id: '1', re: 5, to: 'c' }) },
     );
   });
 
   it('the class block\'s functions, through `class::` and `C::`', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'viaClass', from: 'c' } },
-      { output: expect.objectContaining({ id: '1', re: [7], to: 'c' }) },
+      { output: expect.objectContaining({ id: '1', re: 7, to: 'c' }) },
     );
   });
 
@@ -106,7 +106,7 @@ describe('arithmetic on untyped call results', () => {
   it('a lambda local over the function\'s locals, called and bare', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'closure', from: 'c' } },
-      { output: { id: '1', re: [30], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 30, ty: 'Integer', to: 'c' } },
     );
   });
 
@@ -116,7 +116,7 @@ describe('arithmetic on untyped call results', () => {
     it('of an operator', async () => {
       await expectBehavior(script,
         { input: { id: '1', op: 'bin', from: 'c' } },
-        { output: { id: '1', re: [11], ty: ['Integer'], to: 'c' } },
+        { output: { id: '1', re: 11, ty: 'Integer', to: 'c' } },
       );
     });
 
@@ -130,14 +130,14 @@ describe('arithmetic on untyped call results', () => {
     it('in interpolated text', async () => {
       await expectBehavior(script,
         { input: { id: '1', op: 'interp', from: 'c' } },
-        { output: { id: '1', re: ['n=10'], ty: ['Text'], to: 'c' } },
+        { output: { id: '1', re: 'n=10', ty: 'Text', to: 'c' } },
       );
     });
 
     it('as a condition', async () => {
       await expectBehavior(script,
         { input: { id: '1', op: 'cond', from: 'c' } },
-        { output: { id: '1', re: ['big'], ty: ['Text'], to: 'c' } },
+        { output: { id: '1', re: 'big', ty: 'Text', to: 'c' } },
       );
     });
   });
@@ -183,7 +183,7 @@ describe('arithmetic on call results nothing types', () => {
   it('a recursive function', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'recursive', from: 'c' } },
-      { output: expect.objectContaining({ id: '1', re: [85070591730234615847396907784232501249n], to: 'c' }) },
+      { output: expect.objectContaining({ id: '1', re: 85070591730234615847396907784232501249n, to: 'c' }) },
     );
   });
 });
@@ -244,7 +244,7 @@ describe('a reply\'s arithmetic of an unknown type, annotated', () => {
   it('a positional one', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'positional', from: 'c' } },
-      { output: { id: '1', re: [12], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 12, ty: 'Integer', to: 'c' } },
     );
   });
 });

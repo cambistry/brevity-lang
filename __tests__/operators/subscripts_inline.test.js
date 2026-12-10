@@ -33,56 +33,56 @@ describe('a subscript on each kind of receiver', () => {
   it('a List held in a local', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'listValue', from: 'c' } },
-      { output: { id: '1', re: [1], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 1, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a list literal', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'listLiteral', from: 'c' } },
-      { output: { id: '1', re: [2], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 2, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a call\'s result', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'callResult', from: 'c' } },
-      { output: { id: '1', re: [6], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 6, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a type\'s value held in a local', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'bagValue', from: 'c' } },
-      { output: { id: '1', re: ['x'], ty: ['Text'], to: 'c' } },
+      { output: { id: '1', re: 'x', ty: 'Text', to: 'c' } },
     );
   });
 
   it('an actor held in a local', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'actorLocal', from: 'c' } },
-      { output: { id: '1', re: ['ck'], ty: ['Text'], to: 'c' } },
+      { output: { id: '1', re: 'ck', ty: 'Text', to: 'c' } },
     );
   });
 
   it('an actor param', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'actorParam', from: 'c' } },
-      { output: { id: '1', re: ['ch'], ty: ['Text'], to: 'c' } },
+      { output: { id: '1', re: 'ch', ty: 'Text', to: 'c' } },
     );
   });
 
   it('the actor\'s own entries, through self', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'selfEntry', from: 'c' } },
-      { output: { id: '1', re: ['ss'], ty: ['Text'], to: 'c' } },
+      { output: { id: '1', re: 'ss', ty: 'Text', to: 'c' } },
     );
   });
 
   it('an actor reached through a member', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'member', from: 'c' } },
-      { output: { id: '1', re: ['cm'], ty: ['Text'], to: 'c' } },
+      { output: { id: '1', re: 'cm', ty: 'Text', to: 'c' } },
     );
   });
 });
@@ -114,7 +114,7 @@ describe('a subscript in each position a value takes', () => {
   it('nested: a subscript as the key', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'nested', from: 'c' } },
-      { output: { id: '1', re: [1], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 1, ty: 'Integer', to: 'c' } },
     );
   });
 
@@ -122,56 +122,56 @@ describe('a subscript in each position a value takes', () => {
   it('a missing entry, defaulted', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'missing', from: 'c' } },
-      { output: { id: '1', re: ['d'], ty: ['Text'], to: 'c' } },
+      { output: { id: '1', re: 'd', ty: 'Text', to: 'c' } },
     );
   });
 
   it('an operand', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'operand', from: 'c' } },
-      { output: { id: '1', re: ['az'], ty: ['Text'], to: 'c' } },
+      { output: { id: '1', re: 'az', ty: 'Text', to: 'c' } },
     );
   });
 
   it('returned', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'returned', from: 'c' } },
-      { output: { id: '1', re: ['a'], ty: ['Text'], to: 'c' } },
+      { output: { id: '1', re: 'a', ty: 'Text', to: 'c' } },
     );
   });
 
   it('interpolated', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'interpolated', from: 'c' } },
-      { output: { id: '1', re: ['<a>'], ty: ['Text'], to: 'c' } },
+      { output: { id: '1', re: '<a>', ty: 'Text', to: 'c' } },
     );
   });
 
   it('an argument', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'argument', from: 'c' } },
-      { output: { id: '1', re: ['gb'], ty: ['Text'], to: 'c' } },
+      { output: { id: '1', re: 'gb', ty: 'Text', to: 'c' } },
     );
   });
 
   it('a condition', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'condition', from: 'c' } },
-      { output: { id: '1', re: ['yes'], ty: ['Text'], to: 'c' } },
+      { output: { id: '1', re: 'yes', ty: 'Text', to: 'c' } },
     );
   });
 
   it('an actor\'s entry, interpolated', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'entryInterpolated', from: 'c' } },
-      { output: { id: '1', re: ['<ci>'], ty: ['Text'], to: 'c' } },
+      { output: { id: '1', re: '<ci>', ty: 'Text', to: 'c' } },
     );
   });
 
   it('an actor\'s entry, defaulted', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'entryDefault', from: 'c' } },
-      { output: { id: '1', re: ['ck'], ty: ['Text'], to: 'c' } },
+      { output: { id: '1', re: 'ck', ty: 'Text', to: 'c' } },
     );
   });
 });

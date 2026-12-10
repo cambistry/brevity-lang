@@ -48,8 +48,8 @@ describe('use in a factory file — instances call the dependency', () => {
     await expectActorBehavior(actor,
       { input: { id: '1', op: 'get', from: 'c' } },
       { output: { id: '1', op: 'n', to: './svc', from: ':get' } },
-      { input: { id: '1', re: [2], ty: ['Integer'], from: './svc' } },
-      { output: { id: '1', re: [7], ty: ['Integer'], to: 'c' } },
+      { input: { id: '1', re: 2, ty: 'Integer', from: './svc' } },
+      { output: { id: '1', re: 7, ty: 'Integer', to: 'c' } },
     );
   });
 
@@ -66,8 +66,8 @@ describe('use in a factory file — instances call the dependency', () => {
     await expectActorBehavior(actor,
       { input: { id: '1', op: 'get', from: 'c' } },
       { output: { id: '1', op: 'n', to: './svc', from: ':get' } },
-      { input: { id: '1', re: [3], ty: ['Integer'], from: './svc' } },
-      { output: { id: '1', re: [3], ty: ['Integer'], to: 'c' } },
+      { input: { id: '1', re: 3, ty: 'Integer', from: './svc' } },
+      { output: { id: '1', re: 3, ty: 'Integer', to: 'c' } },
     );
   });
 
@@ -76,8 +76,8 @@ describe('use in a factory file — instances call the dependency', () => {
     await expectActorBehavior(actor,
       { input: { id: '1', op: 'get', from: 'c' } },
       { output: { id: '1', op: 'n', to: './svc', from: ':get' } },
-      { input: { id: '1', re: [1], ty: ['Integer'], from: './svc' } },
-      { output: { id: '1', re: [11], ty: ['Integer'], to: 'c' } },
+      { input: { id: '1', re: 1, ty: 'Integer', from: './svc' } },
+      { output: { id: '1', re: 11, ty: 'Integer', to: 'c' } },
     );
   });
 
@@ -86,8 +86,8 @@ describe('use in a factory file — instances call the dependency', () => {
     await expectActorBehavior(actor,
       { input: { id: '1', op: 'inner', from: 'c' } },
       { output: { id: '1', op: 'n', to: './inner', from: ':inner' } },
-      { input: { id: '1', re: [4], ty: ['Integer'], from: './inner' } },
-      { output: { id: '1', re: [8], ty: ['Integer'], to: 'c' } },
+      { input: { id: '1', re: 4, ty: 'Integer', from: './inner' } },
+      { output: { id: '1', re: 8, ty: 'Integer', to: 'c' } },
     );
   });
 });
@@ -99,12 +99,12 @@ describe('use in a factory file — two instances', () => {
     await expectActorBehavior(one, { input: { id: '1', op: 'get', from: 'c' } }, { output: { id: '1', op: 'n', to: './svc', from: ':get' } });
     await expectActorBehavior(two, { input: { id: '1', op: 'get', from: 'c' } }, { output: { id: '1', op: 'n', to: './svc', from: ':get' } });
     await expectActorBehavior(two,
-      { input: { id: '1', re: [20], ty: ['Integer'], from: './svc' } },
-      { output: { id: '1', re: [22], ty: ['Integer'], to: 'c' } },
+      { input: { id: '1', re: 20, ty: 'Integer', from: './svc' } },
+      { output: { id: '1', re: 22, ty: 'Integer', to: 'c' } },
     );
     await expectActorBehavior(one,
-      { input: { id: '1', re: [10], ty: ['Integer'], from: './svc' } },
-      { output: { id: '1', re: [11], ty: ['Integer'], to: 'c' } },
+      { input: { id: '1', re: 10, ty: 'Integer', from: './svc' } },
+      { output: { id: '1', re: 11, ty: 'Integer', to: 'c' } },
     );
   });
 });

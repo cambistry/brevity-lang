@@ -55,7 +55,7 @@ describe('a flattened class behaves as its instance', () => {
 
   it('keeps its state across calls', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[3], 'go!'], ty: [['Integer']], from: 'c' } },
+      { input: { id: '1', op: [3, 'go!'], ty: ['Integer'], from: 'c' } },
       { output: { id: '1', re: [{ a: 16, b: 20 }], to: 'c', ty: [{ a: 'Integer', b: 'Integer' }] } },
       { input: { id: '2', op: 'read', from: 'c' } },
       { output: { id: '2', re: [{ s: '20 after 3', h: 3, m: 25 }], to: 'c', ty: [{ s: 'Text', h: 'Integer', m: 'Integer' }] } },

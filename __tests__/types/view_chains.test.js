@@ -63,77 +63,77 @@ describe('a chain through a view', () => {
   it('a read follows the cell through the view and the field', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'status', from: 'c' } },
-      { output: { id: '1', re: ['open'], ty: ['Text'], to: 'c' } },
+      { output: { id: '1', re: 'open', ty: 'Text', to: 'c' } },
     );
   });
 
   it('a read through a view of a view', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'label', from: 'c' } },
-      { output: { id: '1', re: ['a@mon'], ty: ['Text'], to: 'c' } },
+      { output: { id: '1', re: 'a@mon', ty: 'Text', to: 'c' } },
     );
   });
 
   it('a read through three parts', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'day', from: 'c' } },
-      { output: { id: '1', re: ['mon'], ty: ['Text'], to: 'c' } },
+      { output: { id: '1', re: 'mon', ty: 'Text', to: 'c' } },
     );
   });
 
   it('! replaces a field with no set, puts the view, and writes the cell', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'done!', from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', op: 'status', from: 'c' } },
-      { output: { id: '2', re: ['done'], ty: ['Text'], to: 'c' } },
+      { output: { id: '2', re: 'done', ty: 'Text', to: 'c' } },
       { input: { id: '3', test: { get: '~md' }, from: 't' } },
-      { output: { id: '3', re: [['done|mon']], ty: [':TicketFile'], to: 't' } },
+      { output: { id: '3', re: 'done|mon', ty: ':TicketFile', to: 't' } },
     );
   });
 
   it('<- writes a field through its set', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'shut!', from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', test: { get: '~d' }, from: 't' } },
-      { output: { id: '2', re: [[{ s: 'shut!', day: 'mon', n: 1 }]], ty: [':Doc'], to: 't' } },
+      { output: { id: '2', re: [{ s: 'shut!', day: 'mon', n: 1 }], ty: ':Doc', to: 't' } },
     );
   });
 
   it('! writes a field with a set through it, as <- does', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'shut_bang!', from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', test: { get: '~d' }, from: 't' } },
-      { output: { id: '2', re: [[{ s: 'shut!', day: 'mon', n: 1 }]], ty: [':Doc'], to: 't' } },
+      { output: { id: '2', re: [{ s: 'shut!', day: 'mon', n: 1 }], ty: ':Doc', to: 't' } },
     );
   });
 
   it('<- writes a view of a view through each set', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'relabel!', from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', test: { get: '~d' }, from: 't' } },
-      { output: { id: '2', re: [[{ s: 'z', day: 'wed', n: 1 }]], ty: [':Doc'], to: 't' } },
+      { output: { id: '2', re: [{ s: 'z', day: 'wed', n: 1 }], ty: ':Doc', to: 't' } },
     );
   });
 
   it('! with no set takes a function of the type that takes and gives it', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'shout!', from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', test: { get: '~d' }, from: 't' } },
-      { output: { id: '2', re: [[{ s: 'a?', day: 'mon', n: 1 }]], ty: [':Doc'], to: 't' } },
+      { output: { id: '2', re: [{ s: 'a?', day: 'mon', n: 1 }], ty: ':Doc', to: 't' } },
     );
   });
 
   it('! through three parts replaces each field on the way up', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'tue!', from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', test: { get: '~d' }, from: 't' } },
-      { output: { id: '2', re: [[{ s: 'a', day: 'tue', n: 1 }]], ty: [':Doc'], to: 't' } },
+      { output: { id: '2', re: [{ s: 'a', day: 'tue', n: 1 }], ty: ':Doc', to: 't' } },
     );
   });
 
@@ -142,20 +142,20 @@ describe('a chain through a view', () => {
       { input: { id: '1', op: 'bad!', from: 'c' } },
       { output: { id: '1', ex: { 'bad!': 'error' }, to: 'c' } },
       { input: { id: '2', test: { get: '~d' }, from: 't' } },
-      { output: { id: '2', re: [[{ s: 'a', day: 'mon', n: 1 }]], ty: [':Doc'], to: 't' } },
+      { output: { id: '2', re: [{ s: 'a', day: 'mon', n: 1 }], ty: ':Doc', to: 't' } },
       { input: { id: '3', op: 'seven!', from: 'c' } },
-      { output: { id: '3', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { output: { id: '3', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '4', test: { get: '~d' }, from: 't' } },
-      { output: { id: '4', re: [[{ s: 'a', day: 'mon', n: 7 }]], ty: [':Doc'], to: 't' } },
+      { output: { id: '4', re: [{ s: 'a', day: 'mon', n: 7 }], ty: ':Doc', to: 't' } },
     );
   });
 
   it('! on a named field of a cell replaces it', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'count!', from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', test: { get: '~i' }, from: 't' } },
-      { output: { id: '2', re: [[{ count: 3, label: 'x' }]], ty: [':Item'], to: 't' } },
+      { output: { id: '2', re: [{ count: 3, label: 'x' }], ty: ':Item', to: 't' } },
     );
   });
 });

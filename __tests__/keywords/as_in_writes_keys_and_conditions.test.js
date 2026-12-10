@@ -28,22 +28,22 @@ describe('as in a write, a key and a condition', () => {
 
   it('a cell write takes its value as the type', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[1], 'write!'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '1', re: ['b'], ty: ['Text'], to: 'c' } },
+      { input: { id: '1', op: [1, 'write!'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '1', re: 'b', ty: 'Text', to: 'c' } },
     );
   });
 
   it('a subscript takes its key as the type', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'key', from: 'c' } },
-      { output: { id: '1', re: ['z'], ty: ['Text'], to: 'c' } },
+      { output: { id: '1', re: 'z', ty: 'Text', to: 'c' } },
     );
   });
 
   it('a loop\'s condition reads an operand in parens as the type', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[5], 'loop'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '1', re: [3], ty: ['Integer'], to: 'c' } },
+      { input: { id: '1', op: [5, 'loop'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '1', re: 3, ty: 'Integer', to: 'c' } },
     );
   });
 });

@@ -1,5 +1,5 @@
 import { _bv_eq } from './runtime/equality.js';
-import { _bv_to_wire, _bv_type_name, _bv_from_wire, _bv_unwire_packed, _bv_unwire_reply, _bv_tags_of, _bv_sel, _bv_local_tokens, _bv_new_reply_addr, _bv_write_of, _bv_reply_one, _bv_text_esc, _bv_text_unesc, _bv_text_map, _bv_is_list_tag, _bv_is_cell, _bv_sorted } from './runtime/wire.js';
+import { _bv_to_wire, _bv_type_name, _bv_from_wire, _bv_unwire_packed, _bv_unwire_reply, _bv_tags_of, _bv_sel, _bv_local_tokens, _bv_new_reply_addr, _bv_write_of, _bv_reply_one, _bv_text_esc, _bv_text_unesc, _bv_text_map, _bv_is_list_tag, _bv_is_cell, _bv_sorted, _bv_plain, _bv_lone_tag, _bv_one_slot, _bv_wire_out, _bv_wire_in, _bv_wire_create, _bv_type_tuple } from './runtime/wire.js';
 import { OPRE_TOKENS_PREAMBLE } from '../opre_tokens.js';
 
 // Canonical structural equality. Source lives in runtime/equality.js so the
@@ -18,8 +18,15 @@ export const WIRE_PREAMBLE = [
   _bv_is_list_tag.toString(),
   _bv_is_cell.toString(),
   _bv_sorted.toString(),
+  _bv_plain.toString(),
+  _bv_lone_tag.toString(),
+  _bv_one_slot.toString(),
+  _bv_wire_out.toString(),
+  _bv_wire_in.toString(),
+  _bv_wire_create.toString(),
   _bv_to_wire.toString().replace(', _bv_types)', ')'),
   _bv_type_name.toString().replace(', _bv_types)', ')'),
+  _bv_type_tuple.toString(),
   _bv_from_wire.toString().replace(', _bv_types)', ')'),
   _bv_unwire_packed.toString().replace(', _bv_types)', ')'),
   _bv_unwire_reply.toString().replace(', _bv_types)', ')'),
@@ -639,12 +646,16 @@ const _bvTyOf = (v, m) => {
     && ((Array.isArray(v) && v._ty !== undefined) || Object.getPrototypeOf(v) === Object.prototype);
   const shape = () => BvObject.shapeTy(BvObject.pack(v));
   if (hit) return hit[1] === 'Tuple' && tupleValue ? shape() : hit[1];
+  // A List carries the List form, never its elements' tags alone: a plain list of tags is a
+  // tuple's (notes/opre-one-slot-tuple-2026-12-09.md). Its element tag is the one its elements
+  // share, a union of the ones present, or \`Anything\` for none.
   if (k === 'List') {
     const el = m.filter(e => e[0] !== 'List');
-    if (Array.isArray(v)) return v.map(x => _bvTyOf(x, el));
-    const a = [];
-    for (let l = v; !_L_END(l); l = l.tail) a.push(_bvTyOf(l.head, el));
-    return a;
+    const tags = [];
+    const add = (t) => { if (!tags.some(x => JSON.stringify(x) === JSON.stringify(t))) tags.push(t); };
+    if (Array.isArray(v)) v.forEach(x => add(_bvTyOf(x, el)));
+    else for (let l = v; !_L_END(l); l = l.tail) add(_bvTyOf(l.head, el));
+    return ['%t', 'List', [tags.length === 0 ? 'Anything' : tags.length === 1 ? tags[0] : ['%or', ...tags]]];
   }
   if (typeof v?.__type === 'string') return v.__type;
   return tupleValue ? shape() : k;
@@ -953,12 +964,12 @@ function _matchTypes(types, named, positional, requiredPos) {
   });
   const memberOf = (actual, expected) => {
     if (actual === expected || expected === 'Anything') return true;
-    // A tagged form (notes/opre-tagged-forms-2026-11-24.md): a union, any of its members; a
-    // generic, by its name and parameters (a List also by its elements' tags); a shape, by its entries.
+    // A tagged form (notes/opre-tagged-forms-2026-11-24.md): a union, any of its members (an
+    // actual one, each of its own); a generic, by its name and parameters; a shape, by its entries.
+    if (Array.isArray(actual) && actual[0] === '%or') return actual.slice(1).every(a => memberOf(a, expected));
     if (Array.isArray(expected) && expected[0] === '%or') return expected.slice(1).some(m => memberOf(actual, m));
     if (Array.isArray(expected) && expected[0] === '%t') {
-      if (Array.isArray(actual) && actual[0] === '%t') return memberOf(actual[1], expected[1]) && entriesOf(actual[2], expected[2]);
-      return expected[1] === 'List' && Array.isArray(actual) && !tagged(actual) && actual.every(a => memberOf(a, expected[2][0]));
+      return Array.isArray(actual) && actual[0] === '%t' && memberOf(actual[1], expected[1]) && entriesOf(actual[2], expected[2]);
     }
     if (Array.isArray(expected) && !tagged(expected)) return entriesOf(actual, expected);
     // A Tuple is tagged with its shape: its entries' tags, or its named ones' alone.

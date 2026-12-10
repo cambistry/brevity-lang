@@ -222,8 +222,8 @@ describe('type coercion — runtime', () => {
     await expectBehavior(script,
       { input: { id: '99', op: 'counterInt', from: 'caller' } },
       { output: expect.objectContaining({ id: '1', op: ['Integer', '$as'], to: '/services/counter' }) },
-      { input: { id: '1', re: [42], 'ty': ['Integer'] } },
-      { output: { id: '99', re: [42], 'ty': ['Integer'], to: 'caller' } },
+      { input: { id: '1', re: 42, 'ty': 'Integer' } },
+      { output: { id: '99', re: 42, 'ty': 'Integer', to: 'caller' } },
     );
   });
 
@@ -242,10 +242,10 @@ describe('type coercion — runtime', () => {
     await expectBehavior(script,
       { input: { id: '99', op: 'serviceInt', from: 'caller' } },
       { output: expect.objectContaining({ id: '1', op: '$new', to: './service' }) },
-      { input: { id: '1', re: ['#<Service/1>'], 'ty': ['./service'], from: './service' } },
+      { input: { id: '1', re: '#<Service/1>', 'ty': './service', from: './service' } },
       { output: expect.objectContaining({ id: '2', op: ['Integer', '$as'], to: 'Service/1' }) },
-      { input: { id: '2', re: [42], 'ty': ['Integer'] } },
-      { output: { id: '99', re: [42], 'ty': ['Integer'], to: 'caller' } },
+      { input: { id: '2', re: 42, 'ty': 'Integer' } },
+      { output: { id: '99', re: 42, 'ty': 'Integer', to: 'caller' } },
     );
   });
 
@@ -253,10 +253,10 @@ describe('type coercion — runtime', () => {
     await expectBehavior(script,
       { input: { id: '99', op: 'serviceText', from: 'caller' } },
       { output: expect.objectContaining({ id: '1', op: '$new', to: './service' }) },
-      { input: { id: '1', re: ['#<Service/1>'], 'ty': ['./service'], from: './service' } },
+      { input: { id: '1', re: '#<Service/1>', 'ty': './service', from: './service' } },
       { output: expect.objectContaining({ id: '2', op: ['Text', '$as'], to: 'Service/1' }) },
-      { input: { id: '2', re: ['hello'], 'ty': ['Text'] } },
-      { output: { id: '99', re: ['hello'], 'ty': ['Text'], to: 'caller' } },
+      { input: { id: '2', re: 'hello', 'ty': 'Text' } },
+      { output: { id: '99', re: 'hello', 'ty': 'Text', to: 'caller' } },
     );
   });
 
@@ -290,43 +290,43 @@ describe('type coercion — runtime', () => {
   describe('a param', () => {
     it('as — values in this file — bound, holding the type', async () => {
       await expectBehavior(script,
-        { input: { id: '1', op: [[41], 'paramBound'], 'ty': [['Integer']], from: 'c' } },
+        { input: { id: '1', op: [41, 'paramBound'], 'ty': ['Integer'], from: 'c' } },
         { output: { id: '1', re: [{ r: 42 }], 'ty': [{ r: 'Integer' }], to: 'c' } },
       );
     });
     it('as — values in this file — bound, holding another type', async () => {
       await expectBehavior(script,
-        { input: { id: '1', op: [['x'], 'paramBound'], 'ty': [['Text']], from: 'c' } },
+        { input: { id: '1', op: ['x', 'paramBound'], 'ty': ['Text'], from: 'c' } },
         { output: { id: '1', ex: { 'paramBound': 'as Integer: got Text' }, to: 'c' } },
       );
     });
     it('as — values in this file — returned, holding the type', async () => {
       await expectBehavior(script,
-        { input: { id: '1', op: [[41], 'paramReturned'], 'ty': [['Integer']], from: 'c' } },
-        { output: { id: '1', re: [41], 'ty': ['Integer'], to: 'c' } },
+        { input: { id: '1', op: [41, 'paramReturned'], 'ty': ['Integer'], from: 'c' } },
+        { output: { id: '1', re: 41, 'ty': 'Integer', to: 'c' } },
       );
     });
     it('as — values in this file — returned, holding another type', async () => {
       await expectBehavior(script,
-        { input: { id: '1', op: [['x'], 'paramReturned'], 'ty': [['Text']], from: 'c' } },
+        { input: { id: '1', op: ['x', 'paramReturned'], 'ty': ['Text'], from: 'c' } },
         { output: { id: '1', ex: { 'paramReturned': 'as Integer: got Text' }, to: 'c' } },
       );
     });
     it('as — values in this file — a union takes any member', async () => {
       await expectBehavior(script,
-        { input: { id: '1', op: [['x'], 'paramUnion'], 'ty': [['Text']], from: 'c' } },
+        { input: { id: '1', op: ['x', 'paramUnion'], 'ty': ['Text'], from: 'c' } },
         { output: { id: '1', re: [{ r: 'ok' }], 'ty': [{ r: 'Text' }], to: 'c' } },
       );
     });
     it('as — values in this file — a union fails on anything else', async () => {
       await expectBehavior(script,
-        { input: { id: '1', op: [[true], 'paramUnion'], 'ty': [['Boolean']], from: 'c' } },
+        { input: { id: '1', op: [true, 'paramUnion'], 'ty': ['Boolean'], from: 'c' } },
         { output: { id: '1', ex: { 'paramUnion': 'as Integer | Text: got Boolean' }, to: 'c' } },
       );
     });
     it('as — values in this file — a typed param whose tag lies', async () => {
       await expectBehavior(script,
-        { input: { id: '1', op: [['x'], 'paramTyped'], 'ty': [['Integer']], from: 'c' } },
+        { input: { id: '1', op: ['x', 'paramTyped'], 'ty': ['Integer'], from: 'c' } },
         { output: { id: '1', ex: { 'paramTyped': 'as Integer: got Text' }, to: 'c' } },
       );
     });
@@ -335,13 +335,13 @@ describe('type coercion — runtime', () => {
   describe('a local call', () => {
     it('as — values in this file — the path that holds', async () => {
       await expectBehavior(script,
-        { input: { id: '1', op: [[true], 'callBound'], 'ty': [['Boolean']], from: 'c' } },
+        { input: { id: '1', op: [true, 'callBound'], 'ty': ['Boolean'], from: 'c' } },
         { output: { id: '1', re: [{ r: 2 }], 'ty': [{ r: 'Integer' }], to: 'c' } },
       );
     });
     it('as — values in this file — the path that fails, before later code', async () => {
       await expectBehavior(script,
-        { input: { id: '1', op: [[false], 'callBound'], 'ty': [['Boolean']], from: 'c' } },
+        { input: { id: '1', op: [false, 'callBound'], 'ty': ['Boolean'], from: 'c' } },
         { output: { id: '1', ex: { 'callBound': 'as Integer: got Text' }, to: 'c' } },
       );
     });
@@ -363,7 +363,7 @@ describe('type coercion — runtime', () => {
     it('as — values in this file — c as T asks the actor', async () => {
       await expectBehavior(script,
         { input: { id: '1', op: 'actorReturned', from: 'c' } },
-        { output: { id: '1', re: [42], 'ty': ['Integer'], to: 'c' } },
+        { output: { id: '1', re: 42, 'ty': 'Integer', to: 'c' } },
       );
     });
     it('as — values in this file — n T = c as T asks the actor', async () => {
@@ -436,7 +436,7 @@ describe('type coercion — runtime', () => {
       await expectBehavior(script,
         { input: { id: '99', op: 'overDoc', from: 'c' } },
         { output: expect.objectContaining({ id: '1', op: 'text', to: '/s' }) },
-        { input: { id: '1', re: ['x'], 'ty': ['Text'] } },
+        { input: { id: '1', re: 'x', 'ty': 'Text' } },
         { output: { id: '99', ex: { 'overDoc': 'as Integer: got Text' }, to: 'c' } },
       );
     });
@@ -444,7 +444,7 @@ describe('type coercion — runtime', () => {
       await expectBehavior(script,
         { input: { id: '99', op: 'overDoc', from: 'c' } },
         { output: expect.objectContaining({ id: '1', op: 'text', to: '/s' }) },
-        { input: { id: '1', re: [41], 'ty': ['Integer'] } },
+        { input: { id: '1', re: 41, 'ty': 'Integer' } },
         { output: { id: '99', re: [{ r: 42 }], 'ty': [{ r: 'Integer' }], to: 'c' } },
       );
     });
@@ -455,7 +455,7 @@ describe('type coercion — runtime', () => {
       await expectBehavior(script,
         { input: { id: '99', op: 'bare', from: 'c' } },
         { output: expect.objectContaining({ id: '1', op: 'int', to: '/s' }) },
-        { input: { id: '1', re: [41], 'ty': ['Integer'] } },
+        { input: { id: '1', re: 41, 'ty': 'Integer' } },
         { output: { id: '99', re: [{ r: 42 }], 'ty': [{ r: 'Integer' }], to: 'c' } },
       );
     });
@@ -463,7 +463,7 @@ describe('type coercion — runtime', () => {
       await expectBehavior(script,
         { input: { id: '99', op: 'bare', from: 'c' } },
         { output: expect.objectContaining({ id: '1', op: 'int', to: '/s' }) },
-        { input: { id: '1', re: ['x'], 'ty': ['Text'] } },
+        { input: { id: '1', re: 'x', 'ty': 'Text' } },
         { output: { id: '99', ex: { 'bare': 'as Integer: got Text' }, to: 'c' } },
       );
     });
@@ -471,7 +471,7 @@ describe('type coercion — runtime', () => {
       await expectBehavior(script,
         { input: { id: '99', op: 'bare', from: 'c' } },
         { output: expect.objectContaining({ id: '1', op: 'int', to: '/s' }) },
-        { input: { id: '1', re: ['x'], 'ty': ['Integer'] } },
+        { input: { id: '1', re: 'x', 'ty': 'Integer' } },
         { output: { id: '99', ex: { 'bare': 'as Integer: got Text' }, to: 'c' } },
       );
     });
@@ -490,7 +490,7 @@ describe('type coercion — runtime', () => {
       await expectBehavior(script,
         { input: { id: '99', op: 'floatBare', from: 'c' } },
         { output: expect.objectContaining({ id: '1', op: 'float', to: '/s' }) },
-        { input: { id: '1', re: [3], 'ty': ['Float'] } },
+        { input: { id: '1', re: 3, 'ty': 'Float' } },
         { output: { id: '99', re: [{ r: 1.5 }], 'ty': [{ r: 'Float' }], to: 'c' } },
       );
     });
@@ -498,7 +498,7 @@ describe('type coercion — runtime', () => {
       await expectBehavior(script,
         { input: { id: '99', op: 'floatAsInteger', from: 'c' } },
         { output: expect.objectContaining({ id: '1', op: 'float', to: '/s' }) },
-        { input: { id: '1', re: [3], 'ty': ['Float'] } },
+        { input: { id: '1', re: 3, 'ty': 'Float' } },
         { output: { id: '99', re: [{ r: 4 }], 'ty': [{ r: 'Integer' }], to: 'c' } },
       );
     });
@@ -506,7 +506,7 @@ describe('type coercion — runtime', () => {
       await expectBehavior(script,
         { input: { id: '99', op: 'floatAsInteger', from: 'c' } },
         { output: expect.objectContaining({ id: '1', op: 'float', to: '/s' }) },
-        { input: { id: '1', re: [1.5], 'ty': ['Float'] } },
+        { input: { id: '1', re: 1.5, 'ty': 'Float' } },
         { output: { id: '99', ex: { 'floatAsInteger': 'as Integer: got Float' }, to: 'c' } },
       );
     });
@@ -533,7 +533,7 @@ describe('type coercion — runtime', () => {
       await expectBehavior(script,
         { input: { id: '99', op: 'point', from: 'c' } },
         { output: expect.objectContaining({ id: '1', op: 'any', to: '/s' }) },
-        { input: { id: '1', re: [[{ x: 1, y: 2 }]], 'ty': [':Point'] } },
+        { input: { id: '1', re: [{ x: 1, y: 2 }], 'ty': ':Point' } },
         { output: { id: '99', re: [{ r: 3 }], 'ty': [{ r: 'Integer' }], to: 'c' } },
       );
     });
@@ -557,7 +557,7 @@ describe('type coercion — runtime', () => {
       await expectBehavior(script,
         { input: { id: '99', op: 'point', from: 'c' } },
         { output: expect.objectContaining({ id: '1', op: 'any', to: '/s' }) },
-        { input: { id: '1', re: ['x'], 'ty': ['Text'] } },
+        { input: { id: '1', re: 'x', 'ty': 'Text' } },
         { output: { id: '99', ex: { 'point': 'as Point: got Text' }, to: 'c' } },
       );
     });
@@ -581,9 +581,9 @@ describe('type coercion — runtime', () => {
     it('a value as a nullable type, then its default', async () => {
       await expectBehavior(script,
         { input: { id: '1', op: [[null, 'd'], 'thenDefault'], ty: [['null', 'Text']], from: 'c' } },
-        { output: { id: '1', re: ['d'], ty: ['Text'], to: 'c' } },
+        { output: { id: '1', re: 'd', ty: 'Text', to: 'c' } },
         { input: { id: '2', op: [['a', 'd'], 'thenDefault'], ty: [['Text', 'Text']], from: 'c' } },
-        { output: { id: '2', re: ['a'], ty: ['Text'], to: 'c' } },
+        { output: { id: '2', re: 'a', ty: 'Text', to: 'c' } },
         { input: { id: '3', op: [[7, 'd'], 'thenDefault'], ty: [['Integer', 'Text']], from: 'c' } },
         { output: { id: '3', ex: { thenDefault: 'as Text | null: got Integer' }, to: 'c' } },
       );
@@ -592,16 +592,16 @@ describe('type coercion — runtime', () => {
     it('in parens', async () => {
       await expectBehavior(script,
         { input: { id: '1', op: [[null, 'd'], 'grouped'], ty: [['null', 'Text']], from: 'c' } },
-        { output: { id: '1', re: ['d'], ty: ['Text'], to: 'c' } },
+        { output: { id: '1', re: 'd', ty: 'Text', to: 'c' } },
         { input: { id: '2', op: [['a', 'd'], 'grouped'], ty: [['Text', 'Text']], from: 'c' } },
-        { output: { id: '2', re: ['a'], ty: ['Text'], to: 'c' } },
+        { output: { id: '2', re: 'a', ty: 'Text', to: 'c' } },
       );
     });
 
     it('on the right of ??, the default\'s', async () => {
       await expectBehavior(script,
         { input: { id: '1', op: [[null, 'b'], 'right'], ty: [['null', 'Text']], from: 'c' } },
-        { output: { id: '1', re: ['b'], ty: ['Text'], to: 'c' } },
+        { output: { id: '1', re: 'b', ty: 'Text', to: 'c' } },
       );
     });
 
@@ -625,7 +625,7 @@ describe('type coercion — runtime', () => {
       await expectActorBehavior(actor,
         { input: { id: '99', op: 'list', from: 'caller' } },
         { output: expect.objectContaining({ op: 'get', to: './svc' }) },
-        { input: { id: '1', re: [null], ty: [['%t', 'List', ['Integer']]] } },
+        { input: { id: '1', re: null, ty: ['%t', 'List', ['Integer']] } },
         { output: { id: '99', ex: { list: 'as List[Integer]: got null' }, to: 'caller' } },
       );
     });
@@ -636,7 +636,7 @@ describe('type coercion — runtime', () => {
         { input: { id: '99', op: 'list', from: 'caller' } },
         { output: expect.objectContaining({ op: 'get', to: './svc' }) },
         { input: { id: '1', re: [[]], ty: [['%t', 'List', ['Integer']]] } },
-        { output: { id: '99', re: [0], ty: ['Integer'], to: 'caller' } },
+        { output: { id: '99', re: 0, ty: 'Integer', to: 'caller' } },
       );
     });
 
@@ -645,15 +645,15 @@ describe('type coercion — runtime', () => {
       await expectActorBehavior(actor,
         { input: { id: '99', op: 'maybe', from: 'caller' } },
         { output: expect.objectContaining({ op: 'maybe', to: './svc' }) },
-        { input: { id: '1', re: [null], ty: [['%or', ['%t', 'List', ['Integer']], null]] } },
-        { output: { id: '99', re: [1], ty: ['Integer'], to: 'caller' } },
+        { input: { id: '1', re: null, ty: ['%or', ['%t', 'List', ['Integer']], null] } },
+        { output: { id: '99', re: 1, ty: 'Integer', to: 'caller' } },
       );
       const other = await createActor(script);
       await expectActorBehavior(other,
         { input: { id: '98', op: 'maybe', from: 'caller' } },
         { output: expect.objectContaining({ op: 'maybe', to: './svc' }) },
         { input: { id: '1', re: [[]], ty: [['%or', ['%t', 'List', ['Integer']], null]] } },
-        { output: { id: '98', re: [1], ty: ['Integer'], to: 'caller' } },
+        { output: { id: '98', re: 1, ty: 'Integer', to: 'caller' } },
       );
     });
   });
@@ -715,8 +715,8 @@ describe('type coercion — documents supplied through options.remotes', () => {
     await expectActorBehavior(await createActor(script, { compileOptions: { remotes } }),
       { input: { id: '99', op: 'counterInt', from: 'caller' } },
       { output: expect.objectContaining({ id: '1', op: ['Integer', '$as'], to: '/services/counter' }) },
-      { input: { id: '1', re: [42], 'ty': ['Integer'] } },
-      { output: { id: '99', re: [42], 'ty': ['Integer'], to: 'caller' } },
+      { input: { id: '1', re: 42, 'ty': 'Integer' } },
+      { output: { id: '99', re: 42, 'ty': 'Integer', to: 'caller' } },
     );
   });
 
@@ -735,10 +735,10 @@ describe('type coercion — documents supplied through options.remotes', () => {
     await expectActorBehavior(await createActor(script, { compileOptions: { remotes } }),
       { input: { id: '99', op: 'serviceInt', from: 'caller' } },
       { output: expect.objectContaining({ id: '1', op: '$new', to: './service' }) },
-      { input: { id: '1', re: ['#<Service/1>'], 'ty': ['./service'], from: './service' } },
+      { input: { id: '1', re: '#<Service/1>', 'ty': './service', from: './service' } },
       { output: expect.objectContaining({ id: '2', op: ['Integer', '$as'], to: 'Service/1' }) },
-      { input: { id: '2', re: [42], 'ty': ['Integer'] } },
-      { output: { id: '99', re: [42], 'ty': ['Integer'], to: 'caller' } },
+      { input: { id: '2', re: 42, 'ty': 'Integer' } },
+      { output: { id: '99', re: 42, 'ty': 'Integer', to: 'caller' } },
     );
   });
 
@@ -746,10 +746,10 @@ describe('type coercion — documents supplied through options.remotes', () => {
     await expectActorBehavior(await createActor(script, { compileOptions: { remotes } }),
       { input: { id: '99', op: 'serviceText', from: 'caller' } },
       { output: expect.objectContaining({ id: '1', op: '$new', to: './service' }) },
-      { input: { id: '1', re: ['#<Service/1>'], 'ty': ['./service'], from: './service' } },
+      { input: { id: '1', re: '#<Service/1>', 'ty': './service', from: './service' } },
       { output: expect.objectContaining({ id: '2', op: ['Text', '$as'], to: 'Service/1' }) },
-      { input: { id: '2', re: ['hello'], 'ty': ['Text'] } },
-      { output: { id: '99', re: ['hello'], 'ty': ['Text'], to: 'caller' } },
+      { input: { id: '2', re: 'hello', 'ty': 'Text' } },
+      { output: { id: '99', re: 'hello', 'ty': 'Text', to: 'caller' } },
     );
   });
 });
@@ -769,11 +769,11 @@ describe('type coercion — class ref constructed at the top level', () => {
       end @asInt
     `, { expects: [{ output: expect.objectContaining({ op: '$new', to: './service' }) }] });
     await expectActorBehavior(actor,
-      { input: { id: '1', re: ['#<Service/1>'], 'ty': ['./service'], from: './service' } },
+      { input: { id: '1', re: '#<Service/1>', 'ty': './service', from: './service' } },
       { input: { id: '99', op: 'asInt', from: 'caller' } },
       { output: expect.objectContaining({ op: ['Integer', '$as'], to: 'Service/1' }) },
-      { input: { id: '2', re: [42], 'ty': ['Integer'] } },
-      { output: { id: '99', re: [42], 'ty': ['Integer'], to: 'caller' } },
+      { input: { id: '2', re: 42, 'ty': 'Integer' } },
+      { output: { id: '99', re: 42, 'ty': 'Integer', to: 'caller' } },
     );
   });
 
@@ -792,11 +792,11 @@ describe('type coercion — class ref constructed at the top level', () => {
       expects: [{ output: expect.objectContaining({ op: '$new', to: './service' }) }],
     });
     await expectActorBehavior(actor,
-      { input: { id: '1', re: ['#<Service/1>'], 'ty': ['./service'], from: './service' } },
+      { input: { id: '1', re: '#<Service/1>', 'ty': './service', from: './service' } },
       { input: { id: '99', op: 'asInt', from: 'caller' } },
       { output: expect.objectContaining({ op: ['Integer', '$as'], to: 'Service/1' }) },
-      { input: { id: '2', re: [42], 'ty': ['Integer'] } },
-      { output: { id: '99', re: [42], 'ty': ['Integer'], to: 'caller' } },
+      { input: { id: '2', re: 42, 'ty': 'Integer' } },
+      { output: { id: '99', re: 42, 'ty': 'Integer', to: 'caller' } },
     );
   });
 });

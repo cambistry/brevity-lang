@@ -108,7 +108,7 @@ describe('service-agnostic templating — reactive hole is a lambda ref invoked 
     await actor.sendAsync({ id: '9', op: '@0', to: ':hole.:@0', from: 'Scene' });
     const fired = actor.posts.slice(before);
     expect(fired).toContainEqual(
-      expect.objectContaining({ re: ['ready'], to: 'Scene' }),
+      expect.objectContaining({ re: 'ready', to: 'Scene' }),
     );
   });
 });

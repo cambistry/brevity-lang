@@ -50,8 +50,11 @@ bv_to_wire(V, Fields) ->
             end, #{}, NamedFs),
             Kept = lists:reverse(lists:dropwhile(fun(F) -> not maps:is_key(F, V) end, lists:reverse(PosFs))),
             Present = [bv_wire_field_(maps:get(F, V, null)) || F <- Kept],
-            case map_size(Named) of
-                0 -> Present;
+            %% A type of one positional field, with no named value, travels as that field's value.
+            %% An empty List excepted, as [] is the tuple of nothing.
+            case {map_size(Named), length(PosFs), Present} of
+                {0, 1, [One]} when One =/= [] -> One;
+                {0, _, _} -> Present;
                 _ -> Present ++ [Named]
             end
     end.
@@ -363,12 +366,17 @@ bv_as_try(V, {l, E}) when is_list(V) ->
         false -> {ok, [R || {ok, R} <- Rs]}
     end;
 bv_as_try(V, {t, Name, Fields}) when is_map(V) -> bv_as_fields(V, Name, Fields);
-bv_as_try(V, {t, Name, Fields}) when is_list(V) ->
+bv_as_try(V0, {t, Name, Fields}) ->
     Keys = [K || {K, _, _, _} <- Fields],
+    %% A type of one positional field comes as that field's value, unless it is a tuple.
+    V = case bv_pos_(Keys) =:= 1 andalso not bv_type_tuple_(V0, length(Keys)) of true -> [V0]; false -> V0 end,
+    bv_as_wire_(V, Name, Fields, Keys);
+bv_as_try(_, _) -> no.
+bv_as_wire_(V, _Name, _Fields, _Keys) when not is_list(V) -> no;
+bv_as_wire_(V, Name, Fields, Keys) ->
     {PosVals, Named} = bv_wire_split_(V, bv_pos_(Keys), length(Keys)),
     N = min(bv_pos_(Keys), length(PosVals)),
-    bv_as_fields(maps:merge(Named, maps:from_list(lists:zip(lists:sublist(Keys, N), lists:sublist(PosVals, N)))), Name, Fields);
-bv_as_try(_, _) -> no.
+    bv_as_fields(maps:merge(Named, maps:from_list(lists:zip(lists:sublist(Keys, N), lists:sublist(PosVals, N)))), Name, Fields).
 bv_as_first(_, []) -> no;
 bv_as_first(V, [M | Ms]) ->
     case bv_as_try(V, M) of
@@ -791,6 +799,115 @@ json_parse_object(Bin, Acc) ->
     end.
 
 %% ── JSON encoder ────────────────────────────────────────────────────────────
+%% A message as it goes on the wire, every one this program writes: a tuple of one positional
+%% value and no named part is that value, an op's lone arg and a reply's one value each with its
+%% tag alone in ty (notes/opre-one-slot-tuple-2026-12-09.md). Inside, tuples are lists.
+json_encode_wire(M) -> json_encode(bv_opre_out_(M)).
+%% A value's own tag, never a tuple's: a type, or a % form. A plain list of tags is a tuple's.
+bv_lone_tag_(T) when is_binary(T) -> true;
+bv_lone_tag_(null) -> true;
+bv_lone_tag_([<<"%", _/binary>> | _]) -> true;
+bv_lone_tag_(_) -> false.
+%% A one-slot tuple: one positional value and no named part.
+%% One empty List stays bracketed, as [] is the tuple of nothing.
+bv_one_slot_([[]]) -> false;
+bv_one_slot_([V]) when not is_map(V) -> true;
+bv_one_slot_(_) -> false.
+bv_set_nth_(N, L, V) -> {A_, [_ | B_]} = lists:split(N - 1, L), A_ ++ [V | B_].
+bv_opre_out_(M) when is_map(M) ->
+    M1 = case M of
+        #{<<"op">> := Op} when is_list(Op), length(Op) > 1 ->
+            {Args, Name} = lists:split(length(Op) - 1, Op),
+            {Args2, Ty2} = bv_opre_out_args_(Args, maps:get(<<"ty">>, M, undefined), 1, []),
+            M2 = M#{<<"op">> => Args2 ++ Name},
+            case Ty2 of undefined -> M2; _ -> M2#{<<"ty">> => Ty2} end;
+        _ -> M
+    end,
+    M3 = case M1 of
+        #{<<"re">> := Re} ->
+            case bv_one_slot_(Re) of
+                true ->
+                    [V] = Re,
+                    case maps:get(<<"ty">>, M1, undefined) of
+                        [T] -> M1#{<<"re">> => V, <<"ty">> => T};
+                        _ -> M1#{<<"re">> => V}
+                    end;
+                false -> M1
+            end;
+        _ -> M1
+    end,
+    case M3 of
+        #{<<"test">> := T0} when is_map(T0) -> M3#{<<"test">> => bv_opre_out_(T0)};
+        _ -> M3
+    end;
+bv_opre_out_(M) -> M.
+%% Each arg tuple before its op's name; ty holds one entry per arg tuple.
+bv_opre_out_args_([], Ty, _, Acc) -> {lists:reverse(Acc), Ty};
+bv_opre_out_args_([A | As], Ty, J, Acc) when is_list(A) ->
+    case bv_one_slot_(A) of
+        true ->
+            [V] = A,
+            Ty2 = case Ty of
+                L when is_list(L), length(L) >= J ->
+                    case lists:nth(J, L) of [T] -> bv_set_nth_(J, L, T); _ -> L end;
+                _ -> Ty
+            end,
+            bv_opre_out_args_(As, Ty2, J + 1, [V | Acc]);
+        false -> bv_opre_out_args_(As, Ty, J + 1, [A | Acc])
+    end;
+bv_opre_out_args_([A | As], Ty, J, Acc) -> bv_opre_out_args_(As, Ty, J, [A | Acc]).
+%% A message off the wire, bracketed as the program holds it: {ok, M}, or bad when it holds a
+%% bracketed one-slot tuple, which is invalid Opre. An arg with no tag is bracketed by its value
+%% alone, a list taken for a tuple; $as's type travels bare.
+bv_opre_in_(M) when is_map(M) ->
+    try {ok, bv_opre_in_1_(M)} catch throw:bv_bad_tuple -> bad end;
+bv_opre_in_(M) -> {ok, M}.
+bv_opre_in_1_(M) ->
+    M1 = case M of
+        #{<<"op">> := Op} when is_list(Op), length(Op) > 1 ->
+            case lists:last(Op) of
+                <<"$as">> -> M;
+                _ ->
+                    {Args, Name} = lists:split(length(Op) - 1, Op),
+                    {Args2, Ty2} = bv_opre_in_args_(Args, maps:get(<<"ty">>, M, undefined), 1, []),
+                    M2 = M#{<<"op">> => Args2 ++ Name},
+                    case Ty2 of undefined -> M2; _ -> M2#{<<"ty">> => Ty2} end
+            end;
+        _ -> M
+    end,
+    M3 = case M1 of
+        #{<<"re">> := Re} ->
+            TyR = maps:get(<<"ty">>, M1, undefined),
+            Lone = TyR =/= undefined andalso bv_lone_tag_(TyR),
+            if
+                not is_list(Re); Lone ->
+                    case TyR of
+                        undefined -> M1#{<<"re">> => [Re]};
+                        _ -> M1#{<<"re">> => [Re], <<"ty">> => [TyR]}
+                    end;
+                true ->
+                    case bv_one_slot_(Re) of true -> throw(bv_bad_tuple); false -> M1 end
+            end;
+        _ -> M1
+    end,
+    case M3 of
+        #{<<"test">> := T0} when is_map(T0) -> M3#{<<"test">> => bv_opre_in_1_(T0)};
+        _ -> M3
+    end.
+bv_opre_in_args_([], Ty, _, Acc) -> {lists:reverse(Acc), Ty};
+bv_opre_in_args_([E | Es], Ty, J, Acc) ->
+    T = case Ty of L when is_list(L), length(L) >= J -> lists:nth(J, L); _ -> undefined end,
+    case T =/= undefined andalso bv_lone_tag_(T) of
+        true -> bv_opre_in_args_(Es, bv_set_nth_(J, Ty, [T]), J + 1, [[E] | Acc]);
+        false ->
+            case bv_one_slot_(E) of
+                true -> throw(bv_bad_tuple);
+                false ->
+                    E2 = case T =:= undefined andalso not is_list(E) andalso not is_map(E) of true -> [E]; false -> E end,
+                    bv_opre_in_args_(Es, Ty, J + 1, [E2 | Acc])
+            end
+    end.
+
 json_encode(null) -> <<"null">>;
 json_encode(true) -> <<"true">>;
 json_encode(false) -> <<"false">>;
@@ -1003,19 +1120,36 @@ bv_take_line_(Ref, Data) ->
                     case unicode:characters_to_binary(string:trim(Data)) of
                         <<>> -> taken;
                         Bin_ ->
-                            Message_ = bv_text_in_msg_(json_decode(Bin_)),
-                            Id_ = maps:get(<<"id">>, Message_, <<>>),
-                            IsReply_ = maps:is_key(<<"re">>, Message_) orelse maps:is_key(<<"ex">>, Message_),
-                            case IsReply_ andalso erase({bv_line_waiter, maps:get(<<"to">>, Message_, undefined), Id_}) of
-                                Pid_ when is_pid(Pid_) ->
-                                    put(bv_line_waiters_, get(bv_line_waiters_) - 1),
-                                    Pid_ ! {bv_line, Id_, Message_},
-                                    handed;
-                                _ -> {line, Message_}
-                            end
+                            bv_take_message_(json_decode(Bin_))
                     end
             end;
         _ -> taken
+    end.
+%% A message off the wire, bracketed. One holding a bracketed one-slot tuple is refused: a
+%% request answered bad_op, a reply taken as no list.
+bv_take_message_(Raw_) ->
+    case bv_opre_in_(Raw_) of
+        {ok, In_} -> bv_take_message_in_(bv_text_in_msg_(In_));
+        bad when is_map_key(<<"op">>, Raw_) ->
+            Op_ = maps:get(<<"op">>, Raw_),
+            OpName_ = case Op_ of L_ when is_list(L_) -> lists:last(L_); _ -> Op_ end,
+            case maps:find(<<"id">>, Raw_) of
+                {ok, Id_} when is_binary(OpName_) ->
+                    io:put_chars([json_encode_wire(#{<<"id">> => Id_, <<"ex">> => #{OpName_ => <<"bad_op">>}, <<"to">> => maps:get(<<"from">>, Raw_, null)}), $\n]);
+                _ -> ok
+            end,
+            taken;
+        bad -> bv_take_message_in_(Raw_#{<<"re">> => null})
+    end.
+bv_take_message_in_(Message_) ->
+    Id_ = maps:get(<<"id">>, Message_, <<>>),
+    IsReply_ = maps:is_key(<<"re">>, Message_) orelse maps:is_key(<<"ex">>, Message_),
+    case IsReply_ andalso erase({bv_line_waiter, maps:get(<<"to">>, Message_, undefined), Id_}) of
+        Pid_ when is_pid(Pid_) ->
+            put(bv_line_waiters_, get(bv_line_waiters_) - 1),
+            Pid_ ! {bv_line, Id_, Message_},
+            handed;
+        _ -> {line, Message_}
     end.
 bv_lines_end_() ->
     [Pid_ ! {bv_line, Id_, eof} || {{bv_line_waiter, Id_}, Pid_} <- get()],
@@ -1486,11 +1620,17 @@ bv_ty_of(V, M) ->
     Types_ = case lists:keymember(<<"null">>, 1, M) of true -> [E || {Ek, _} = E <- M, Ek =/= <<"null">>]; false -> [] end,
     case bv_ty_pick_([K | Alt] ++ [<<"*">>], M) of
         {ok, T} -> T;
-        none when is_list(V), length(Types_) =:= 1 -> case Types_ of [{<<":", _/binary>>, T1}] -> T1; _ -> El1 = [E || {Ek, _} = E <- M, Ek =/= <<"List">>], [bv_ty_of(X, El1) || X <- V] end;
-        none when is_list(V) -> El = [E || {Ek, _} = E <- M, Ek =/= <<"List">>], [bv_ty_of(X, El) || X <- V];
+        none when is_list(V), length(Types_) =:= 1 -> case Types_ of [{<<":", _/binary>>, T1}] -> T1; _ -> bv_list_ty_(V, [E || {Ek, _} = E <- M, Ek =/= <<"List">>]) end;
+        none when is_list(V) -> bv_list_ty_(V, [E || {Ek, _} = E <- M, Ek =/= <<"List">>]);
         none when is_map(V), is_map_key(<<"__type">>, V) -> K;
         none -> K
     end.
+%% A List carries the List form, never its elements' tags alone: a plain list of tags is a
+%% tuple's (notes/opre-one-slot-tuple-2026-12-09.md). Its element tag is the one its elements
+%% share, a union of the ones present, or Anything for none.
+bv_list_ty_(V, El) ->
+    Tags = lists:foldl(fun(X, Acc) -> T = bv_ty_of(X, El), case lists:member(T, Acc) of true -> Acc; false -> Acc ++ [T] end end, [], V),
+    [<<"%t">>, <<"List">>, [case Tags of [] -> <<"Anything">>; [T1] -> T1; _ -> [<<"%or">> | Tags] end]].
 bv_ty_pick_([], _) -> none;
 bv_ty_pick_([K | Ks], M) ->
     case lists:keyfind(K, 1, M) of {_, T} -> {ok, T}; false -> bv_ty_pick_(Ks, M) end.
@@ -1838,28 +1978,42 @@ bv_mod_() -> get(bv_mod).
 %% with the program's registry, gives the key of the type a tag names, under
 %% its key or the alias spelling of its authority (Svc:Point), or undefined.
 
-bv_from_wire(Tag, Payload, Fields) when is_binary(Tag), is_list(Payload) ->
+%% A typed value of a type of one positional field in its bracketed form: nothing, an empty
+%% List, or with its named part.
+bv_type_tuple_([], _) -> true;
+bv_type_tuple_([[]], _) -> true;
+bv_type_tuple_(P, NFields) when is_list(P), NFields > 1, length(P) =< 2 -> is_map(lists:last(P));
+bv_type_tuple_(_, _) -> false.
+%% A typed value handed on in this process is one already.
+bv_from_wire(_Tag, #{<<"__type">> := _} = V, _Fields) -> V;
+bv_from_wire(Tag, Payload0, Fields) when is_binary(Tag) ->
     case (bv_mod_()):bv_type_name(Tag) of
-        undefined -> Payload;
+        undefined -> Payload0;
         Name ->
             Pos = bv_pos_(Fields),
-            {PosFs, NamedFs} = lists:split(Pos, Fields),
-            {PosVals, Named} = bv_wire_split_(Payload, Pos, length(Fields)),
-            N = min(Pos, length(PosVals)),
-            Base = lists:foldl(fun
-                ({_F, null}, Acc) -> Acc;
-                ({F, V}, Acc) -> Acc#{F => V}
-            end, #{<<"__type">> => Name}, lists:zip(lists:sublist(PosFs, N), lists:sublist(PosVals, N))),
-            Got = lists:foldl(fun(F, Acc) ->
-                case maps:get(F, Named, undefined) of
-                    undefined -> Acc;
-                    V -> Acc#{F => V}
-                end
-            end, Base, NamedFs),
-            %% A field the sender omitted takes its default.
-            maps:merge((bv_mod_()):bv_type_dflt(Name), Got)
+            %% A type of one positional field comes as that field's value, unless it is a tuple:
+            %% [], [[]] (an empty List), [V, #{K}], or [#{K}] with the positional absent.
+            Payload = case Pos =:= 1 andalso not bv_type_tuple_(Payload0, length(Fields)) of true -> [Payload0]; false -> Payload0 end,
+            bv_from_wire_(Name, Pos, Payload, Fields)
     end;
 bv_from_wire(_Tag, Payload, _Fields) -> Payload.
+bv_from_wire_(_Name, _Pos, Payload, _Fields) when not is_list(Payload) -> Payload;
+bv_from_wire_(Name, Pos, Payload, Fields) ->
+    {PosFs, NamedFs} = lists:split(Pos, Fields),
+    {PosVals, Named} = bv_wire_split_(Payload, Pos, length(Fields)),
+    N = min(Pos, length(PosVals)),
+    Base = lists:foldl(fun
+        ({_F, null}, Acc) -> Acc;
+        ({F, V}, Acc) -> Acc#{F => V}
+    end, #{<<"__type">> => Name}, lists:zip(lists:sublist(PosFs, N), lists:sublist(PosVals, N))),
+    Got = lists:foldl(fun(F, Acc) ->
+        case maps:get(F, Named, undefined) of
+            undefined -> Acc;
+            V -> Acc#{F => V}
+        end
+    end, Base, NamedFs),
+    %% A field the sender omitted takes its default.
+    maps:merge((bv_mod_()):bv_type_dflt(Name), Got).
 bv_inst_call_(Pid, Op, Payload) when is_pid(Pid) ->
     Id_ = integer_to_binary(bv_next_seq_()),
     Pid ! {bv_dispatch, self(), Op, Payload, Id_, bv_call_scope_()},
@@ -2137,7 +2291,7 @@ bv_wire_call_(To, Op, Payload, As, Wait, TyOver) ->
         true -> bv_outer_() ! {bv_await_line, self(), Self_, Id_};
         false -> ok
     end,
-    io:put_chars([json_encode(bv_reply_from_(Msg_)), $\n]),
+    io:put_chars([json_encode_wire(bv_reply_from_(Msg_)), $\n]),
     case Wait of true -> bv_block_await_(Id_); false -> null end.
 bv_block_await_(Id) ->
     receive
@@ -2237,7 +2391,7 @@ bv_forward_sub_(T, Id, To, Sub) ->
     put({pending_subscribe, Key_}, fun(Re_) ->
         Resp0_ = #{<<"id">> => Id, <<"re">> => Re_, <<"to">> => To},
         Resp_ = case Sub of S_ when is_binary(S_) -> Resp0_#{<<"from">> => S_}; _ -> Resp0_ end,
-        io:put_chars([json_encode(bv_reply_from_(case Ty_ of null -> Resp_; _ -> Resp_#{<<"ty">> => Ty_} end)), $\n])
+        io:put_chars([json_encode_wire(bv_reply_from_(case Ty_ of null -> Resp_; _ -> Resp_#{<<"ty">> => Ty_} end)), $\n])
     end),
     Ref_ = make_ref(),
     get(bv_base_) ! {bv_outer_sub, self(), T, Key_, Ref_},
@@ -2400,7 +2554,7 @@ bv_class_extend_(Sel, Names, Message, Payload, From) ->
 bv_class_handshake_(From, Address, Inst) ->
     Id_ = integer_to_binary(bv_next_seq_()),
     Msg_ = #{<<"id">> => Id_, <<"op">> => [[#{<<"block">> => [], <<"instance">> => Inst}], <<"$extend">>], <<"to">> => Address, <<"from">> => From},
-    io:put_chars([json_encode(bv_reply_from_(Msg_)), $\n]),
+    io:put_chars([json_encode_wire(bv_reply_from_(Msg_)), $\n]),
     await_response_(Id_),
     ok.
 %% A record from a class block of ours: one per context, a \`$extend\` again replacing it.
@@ -2465,7 +2619,7 @@ bv_outer_call_(Msg, Silent) ->
 %% The message is out before we ask for the next line, which says we're idle.
 bv_outer_post_(Pid, Msg, Silent) ->
     Out_ = bv_wire_out_(bv_lift_(Pid, Msg)),
-    io:put_chars([json_encode(Out_), $\n]),
+    io:put_chars([json_encode_wire(Out_), $\n]),
     %% A class's $sub: each later reply is the class's (bv_notify), until its $unsub.
     case {maps:get(<<"op">>, Out_, null), Silent} of
         {[_, <<"$sub">>], false} -> put({pending_subscribe, maps:get(<<"id">>, Out_)}, fun(Re_) -> Pid ! {bv_notify, maps:get(<<"id">>, Out_), Re_} end);
@@ -2614,20 +2768,17 @@ bv_text_map_(V, [<<"%opt">>, T], F) when V =/= null -> bv_text_map_(V, T, F);
 bv_text_map_(V, [<<"%or">> | Ms], F) when is_binary(V) ->
     case lists:member(<<"Text">>, Ms) of true -> F(V); false -> V end;
 bv_text_map_(V, [<<"%", _/binary>> | _], _) -> V;
-%% A typed value in its wire form, its positionals and named map: each field by its type.
-bv_text_map_(V, T, F) when is_list(V), is_binary(T) ->
+%% A typed value in its wire form, its positionals and named map: each field by its type. One of
+%% a type of one positional field, with no named part, is that field's value.
+bv_text_map_(V, T, F) when is_binary(T), not is_map(V) ->
     case (bv_mod_()):bv_type_name(T) of
         undefined -> V;
         K ->
             case {(bv_mod_()):bv_type_fields(K), (bv_mod_()):bv_type_tys(K)} of
-                {Fs, Tys} when is_list(Fs), is_list(Tys) ->
-                    Pos = bv_pos_(Fs),
-                    {PosTys, NamedTys} = lists:split(Pos, Tys),
-                    {Vals, Named} = bv_wire_split_(V, Pos, length(Fs)),
-                    PosOut = bv_text_zip_(Vals, PosTys, F),
-                    case map_size(Named) of
-                        0 -> PosOut;
-                        _ -> PosOut ++ [bv_text_map_(Named, maps:from_list(lists:zip(lists:nthtail(Pos, Fs), NamedTys)), F)]
+                {Fs, [Ty1 | _]} when is_list(Fs) ->
+                    case bv_pos_(Fs) =:= 1 andalso not bv_type_tuple_(V, length(Fs)) of
+                        true -> bv_text_map_(V, Ty1, F);
+                        false -> bv_text_map_wire_(V, Fs, (bv_mod_()):bv_type_tys(K), F)
                     end;
                 _ -> V
             end
@@ -2636,6 +2787,17 @@ bv_text_map_(V, T, F) when is_list(V), is_list(T) -> bv_text_zip_(V, T, F);
 bv_text_map_(V, T, F) when is_map(V), is_map(T) ->
     maps:map(fun(K, X) -> case maps:find(K, T) of {ok, TK} -> bv_text_map_(X, TK, F); error -> X end end, V);
 bv_text_map_(V, _, _) -> V.
+bv_text_map_wire_(V, _, _, _) when not is_list(V) -> V;
+bv_text_map_wire_(V, Fs, Tys, F) when is_list(Fs), is_list(Tys) ->
+    Pos = bv_pos_(Fs),
+    {PosTys, NamedTys} = lists:split(Pos, Tys),
+    {Vals, Named} = bv_wire_split_(V, Pos, length(Fs)),
+    PosOut = bv_text_zip_(Vals, PosTys, F),
+    case map_size(Named) of
+        0 -> PosOut;
+        _ -> PosOut ++ [bv_text_map_(Named, maps:from_list(lists:zip(lists:nthtail(Pos, Fs), NamedTys)), F)]
+    end;
+bv_text_map_wire_(V, _, _, _) -> V.
 bv_text_zip_([V | Vs], [T | Ts], F) -> [bv_text_map_(V, T, F) | bv_text_zip_(Vs, Ts, F)];
 bv_text_zip_(Vs, _, _) -> Vs.
 bv_text_out_(V, null) -> V;
@@ -2709,7 +2871,7 @@ bv_forward_(Pid, Addr, Op, Message, Payload, Id, From) ->
     RFrom_ = case maps:get(<<"to">>, Message, null) of T0_ when is_binary(T0_), T0_ =/= <<>>, T0_ =/= <<":">> -> T0_; _ -> <<":", Addr/binary>> end,
     Base_ = #{<<"id">> => Id, <<"to">> => From, <<"from">> => RFrom_},
     case (is_map(Payload) orelse is_list(Payload)) andalso Payload =/= #{} andalso Payload =/= [] andalso not maps:is_key(<<"ty">>, Message) andalso bv_wire_op_(Op) =/= <<"$extend">> andalso not maps:is_key(<<"as">>, Message) of
-        true -> io:put_chars([json_encode(bv_reply_from_(Base_#{<<"ex">> => #{bv_ex_key_(Op) => <<"schema_required">>}})), $\n]);
+        true -> io:put_chars([json_encode_wire(bv_reply_from_(Base_#{<<"ex">> => #{bv_ex_key_(Op) => <<"schema_required">>}})), $\n]);
         false ->
             %% At the instance's entry (\`C:1:[k]\`): its [...] handler, the key first, as for ours.
             {EOp_, EMsg_, EPay_} = bv_entry_op_(Op, Message, Payload),
@@ -2722,11 +2884,11 @@ bv_forward_(Pid, Addr, Op, Message, Payload, Id, From) ->
                 _ when Write_ =:= quiet -> ok;
                 {ok, _, _} when is_tuple(Write_), element(1, Write_) =:= reply ->
                     {reply, WA_, WT_} = Write_,
-                    io:put_chars([json_encode(bv_reply_from_(Base_#{<<"re">> => [WA_], <<"ty">> => [WT_]})), $\n]);
+                    io:put_chars([json_encode_wire(bv_reply_from_(Base_#{<<"re">> => [WA_], <<"ty">> => [WT_]})), $\n]);
                 {ok, null, _} -> ok;
                 %% A self-return: we made this actor, so we name it and its class, as for #new.
                 {ok, <<"#<:>"/utf8>>, _} ->
-                    io:put_chars([json_encode(bv_reply_from_(Base_#{<<"re">> => [<<"#<:", Addr/binary, ">">>], <<"ty">> => [bv_addr_class_(Addr)]})), $\n]);
+                    io:put_chars([json_encode_wire(bv_reply_from_(Base_#{<<"re">> => [<<"#<:", Addr/binary, ">">>], <<"ty">> => [bv_addr_class_(Addr)]})), $\n]);
                 %% Its relative addresses, "me" among them, go under it.
                 %% An actor of ours it names is named by us, with its type.
                 {ok, V_, Tag_} ->
@@ -2738,8 +2900,8 @@ bv_forward_(Pid, Addr, Op, Message, Payload, Id, From) ->
                         null -> Base_#{<<"re">> => Re_};
                         T_ -> Base_#{<<"re">> => Re_, <<"ty">> => T_}
                     end,
-                    io:put_chars([json_encode(bv_reply_from_(Resp_)), $\n]);
-                {failed, F_} -> io:put_chars([json_encode(bv_reply_from_(Base_#{<<"ex">> => #{bv_ex_key_(Op) => F_}})), $\n])
+                    io:put_chars([json_encode_wire(bv_reply_from_(Resp_)), $\n]);
+                {failed, F_} -> io:put_chars([json_encode_wire(bv_reply_from_(Base_#{<<"ex">> => #{bv_ex_key_(Op) => F_}})), $\n])
             end
     end.
 %% A subscribe carries its whole message (op args, ty) and its id.
@@ -2770,12 +2932,11 @@ bv_await_wire_(Id) ->
 type_member_of(Actual, Expected) when Actual =:= Expected -> true;
 type_member_of(_, <<"Anything">>) -> true;
 %% A tagged form (notes/opre-tagged-forms-2026-11-24.md): a union expects any of its
-%% members; a generic, its name and parameters (a List also its elements' tags); a
-%% shape, its entries.
+%% members (an actual one, each of its own); a generic, its name and parameters; a shape,
+%% its entries.
+type_member_of([<<"%or">> | As], Expected) -> lists:all(fun(A) -> type_member_of(A, Expected) end, As);
 type_member_of(Actual, [<<"%or">> | Ms]) -> lists:any(fun(M) -> type_member_of(Actual, M) end, Ms);
 type_member_of([<<"%t">>, AN, AP], [<<"%t">>, EN, EP]) -> type_member_of(AN, EN) andalso bv_entries_of_(AP, EP);
-type_member_of(Actual, [<<"%t">>, <<"List">>, [El]]) when is_list(Actual) ->
-    (not bv_tagged_form_(Actual)) andalso lists:all(fun(A) -> type_member_of(A, El) end, Actual);
 type_member_of(_, [<<"%t">> | _]) -> false;
 type_member_of(Actual, Expected) when is_list(Expected) ->
     (not bv_tagged_form_(Expected)) andalso bv_entries_of_(Actual, Expected);
@@ -2918,7 +3079,7 @@ await_response_(Id) ->
 bv_put_request_(M) ->
     case bv_sub_read_(M) of
         kept -> ok;
-        M2_ -> io:put_chars([json_encode(bv_reply_from_(M2_)), $\n])
+        M2_ -> io:put_chars([json_encode_wire(bv_reply_from_(M2_)), $\n])
     end.
 bv_sub_read_(M) ->
     case get(bv_ans_) of
@@ -3062,7 +3223,7 @@ bv_publish_(SId_, SFrom_, Re_, Ty_) ->
             R0_ = #{<<"id">> => SId_, <<"re">> => W_, <<"to">> => To_},
             R1_ = case At_ of null -> R0_; _ -> R0_#{<<"from">> => At_} end,
             R2_ = case WTy_ of null -> R1_; _ -> R1_#{<<"ty">> => WTy_} end,
-            io:put_chars([json_encode(bv_reply_from_(R2_)), $\n])
+            io:put_chars([json_encode_wire(bv_reply_from_(R2_)), $\n])
     end.
 %% A subscription's first answer. A publish asked for while it ran gives the latest.
 bv_first_answer_(Sub_, Fun) ->
@@ -3098,7 +3259,7 @@ bv_unsub_dep_({_, DId_, SubTo_, From_, _}) ->
     M_ = case From_ of undefined -> M0_; _ -> M0_#{<<"from">> => From_} end,
     %% A class's goes out through the actor that sent its $sub.
     case bv_outer_() of
-        Self_ when Self_ =:= self() -> io:put_chars([json_encode(M_), $\n]);
+        Self_ when Self_ =:= self() -> io:put_chars([json_encode_wire(M_), $\n]);
         Outer_ -> Outer_ ! {bv_outer_post, self(), M_, true}
     end.
 %% An incoming request is answered for itself, not as part of an evaluation it arrived in.

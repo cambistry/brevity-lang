@@ -14,29 +14,29 @@ describe('Text on the wire', () => {
 
   it('an escaped #< arrives as a plain #<', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [['a \\#<b>'], 'size'], ty: [['Text']], from: 'c' } },
-      { output: { id: '1', ty: ['Integer'], re: [6], to: 'c' } },
+      { input: { id: '1', op: ['a \\#<b>', 'size'], ty: ['Text'], from: 'c' } },
+      { output: { id: '1', ty: 'Integer', re: 6, to: 'c' } },
     );
   });
 
   it('an escaped backslash arrives as one backslash', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: [['a\\\\b'], 'size'], ty: [['Text']], from: 'c' } },
-      { output: { id: '2', ty: ['Integer'], re: [3], to: 'c' } },
+      { input: { id: '2', op: ['a\\\\b', 'size'], ty: ['Text'], from: 'c' } },
+      { output: { id: '2', ty: 'Integer', re: 3, to: 'c' } },
     );
   });
 
   it('a Text goes back out escaped as it came', async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: [['a \\#<b> \\\\'], 'echo'], ty: [['Text']], from: 'c' } },
-      { output: { id: '3', ty: ['Text'], re: ['a \\#<b> \\\\'], to: 'c' } },
+      { input: { id: '3', op: ['a \\#<b> \\\\', 'echo'], ty: ['Text'], from: 'c' } },
+      { output: { id: '3', ty: 'Text', re: 'a \\#<b> \\\\', to: 'c' } },
     );
   });
 
   it("a Text the program makes goes out escaped", async () => {
     await expectBehavior(script,
       { input: { id: '4', op: 'say', from: 'c' } },
-      { output: { id: '4', ty: ['Text'], re: ['see \\#<:x>'], to: 'c' } },
+      { output: { id: '4', ty: 'Text', re: 'see \\#<:x>', to: 'c' } },
     );
   });
 });

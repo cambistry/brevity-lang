@@ -118,55 +118,55 @@ describe('a class reads its file\'s cells', () => {
   it('reads a cell', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$new', to: ':W', from: 'c' } },
-      { output: expect.objectContaining({ id: '1', re: ['#<:W:1>'] }) },
+      { output: expect.objectContaining({ id: '1', re: '#<:W:1>' }) },
       { input: { id: '2', op: 'get', to: ':W:1', from: 'c' } },
-      { output: expect.objectContaining({ id: '2', re: [4], 'ty': ['Integer'] }) },
+      { output: expect.objectContaining({ id: '2', re: 4, 'ty': 'Integer' }) },
     );
   });
 
   it('sees a write the file makes after the class was constructed', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$new', to: ':W', from: 'c' } },
-      { output: expect.objectContaining({ id: '1', re: ['#<:W:1>'] }) },
+      { output: expect.objectContaining({ id: '1', re: '#<:W:1>' }) },
       { input: { id: '2', op: 'bump!', from: 'c' } },
-      { output: expect.objectContaining({ id: '2', re: ['#<:>'] }) },
+      { output: expect.objectContaining({ id: '2', re: '#<:>' }) },
       { input: { id: '3', op: 'get', to: ':W:1', from: 'c' } },
-      { output: expect.objectContaining({ id: '3', re: [14], to: 'c' }) },
+      { output: expect.objectContaining({ id: '3', re: 14, to: 'c' }) },
       { input: { id: '4', op: 'check', to: ':W:1', from: 'c' } },
-      { output: expect.objectContaining({ id: '4', re: ['big'], to: 'c' }) },
+      { output: expect.objectContaining({ id: '4', re: 'big', to: 'c' }) },
     );
   });
 
   it('reads in its constructor block, once', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$new', to: ':W', from: 'c' } },
-      { output: expect.objectContaining({ id: '1', re: ['#<:W:1>'] }) },
+      { output: expect.objectContaining({ id: '1', re: '#<:W:1>' }) },
       { input: { id: '2', op: 'bump!', from: 'c' } },
-      { output: expect.objectContaining({ id: '2', re: ['#<:>'] }) },
+      { output: expect.objectContaining({ id: '2', re: '#<:>' }) },
       { input: { id: '3', op: 'seed', to: ':W:1', from: 'c' } },
-      { output: expect.objectContaining({ id: '3', re: [4], to: 'c' }) },
+      { output: expect.objectContaining({ id: '3', re: 4, to: 'c' }) },
     );
   });
 
   it('reads a published cell, a constant, and both in one expression', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$new', to: ':W', from: 'c' } },
-      { output: expect.objectContaining({ id: '1', re: ['#<:W:1>'] }) },
+      { output: expect.objectContaining({ id: '1', re: '#<:W:1>' }) },
       { input: { id: '2', op: 'title', to: ':W:1', from: 'c' } },
-      { output: expect.objectContaining({ id: '2', re: ['box'], to: 'c' }) },
+      { output: expect.objectContaining({ id: '2', re: 'box', to: 'c' }) },
       { input: { id: '3', op: 'k', to: ':W:1', from: 'c' } },
-      { output: expect.objectContaining({ id: '3', re: [5], to: 'c' }) },
+      { output: expect.objectContaining({ id: '3', re: 5, to: 'c' }) },
       { input: { id: '4', op: 'sum', to: ':W:1', from: 'c' } },
-      { output: expect.objectContaining({ id: '4', re: [9], to: 'c' }) },
+      { output: expect.objectContaining({ id: '4', re: 9, to: 'c' }) },
       { input: { id: '5', op: 'check', to: ':W:1', from: 'c' } },
-      { output: expect.objectContaining({ id: '5', re: ['small'], to: 'c' }) },
+      { output: expect.objectContaining({ id: '5', re: 'small', to: 'c' }) },
     );
   });
 
   it('names the cell in a reply', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$new', to: ':W', from: 'c' } },
-      { output: expect.objectContaining({ id: '1', re: ['#<:W:1>'] }) },
+      { output: expect.objectContaining({ id: '1', re: '#<:W:1>' }) },
       { input: { id: '2', op: 'named', to: ':W:1', from: 'c' } },
       { output: expect.objectContaining({ id: '2', re: [{ total: 4 }] }) },
     );
@@ -175,23 +175,23 @@ describe('a class reads its file\'s cells', () => {
   it('a param of the same name means the param', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$new', to: ':W', from: 'c' } },
-      { output: expect.objectContaining({ id: '1', re: ['#<:W:1>'] }) },
-      { input: { id: '2', op: [[7], 'param'], 'ty': [['Integer']], to: ':W:1', from: 'c' } },
-      { output: expect.objectContaining({ id: '2', re: [7], to: 'c' }) },
+      { output: expect.objectContaining({ id: '1', re: '#<:W:1>' }) },
+      { input: { id: '2', op: [7, 'param'], 'ty': ['Integer'], to: ':W:1', from: 'c' } },
+      { output: expect.objectContaining({ id: '2', re: 7, to: 'c' }) },
     );
   });
 
   it('reads while the file actor waits on it', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'inProcess', from: 'c' } },
-      { output: expect.objectContaining({ id: '1', re: [4], to: 'c' }) },
+      { output: expect.objectContaining({ id: '1', re: 4, to: 'c' }) },
     );
   });
 
   it('a subclass reads through what it inherits', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'fromSubclass', from: 'c' } },
-      { output: expect.objectContaining({ id: '1', re: [4], to: 'c' }) },
+      { output: expect.objectContaining({ id: '1', re: 4, to: 'c' }) },
     );
   });
 });
@@ -254,31 +254,31 @@ describe('a class reaches its file actor while the file actor is idle', () => {
     const actor = await (await compileActor(idle)).spawn();
     await actor.sendAsync({ id: '1', op: 'read', from: 'c' });
     const [log] = made(actor);
-    expect(log).toEqual(expect.objectContaining({ op: [[4], '$new'], to: './svc:Log' }));
-    await actor.sendAsync({ id: log.id, re: ['#<Svc:Log:1>'], 'ty': ['./svc:Log'], to: log.from, from: './svc' });
-    expect(replies(actor)).toEqual([{ id: '1', re: [1], 'ty': ['Integer'], to: 'c' }]);
+    expect(log).toEqual(expect.objectContaining({ op: [4, '$new'], to: './svc:Log' }));
+    await actor.sendAsync({ id: log.id, re: '#<Svc:Log:1>', 'ty': './svc:Log', to: log.from, from: './svc' });
+    expect(replies(actor)).toEqual([{ id: '1', re: 1, 'ty': 'Integer', to: 'c' }]);
   });
 
   it('a launched call calls a file dependency', async () => {
     const actor = await (await compileActor(idle)).spawn();
     await actor.sendAsync({ id: '1', op: 'call!', from: 'c' });
-    expect(notes(actor)).toEqual([expect.objectContaining({ op: [[4], 'note.'], to: './svc' })]);
-    expect(replies(actor)).toEqual([{ id: '1', re: [1], 'ty': ['Integer'], to: 'c' }]);
+    expect(notes(actor)).toEqual([expect.objectContaining({ op: [4, 'note.'], to: './svc' })]);
+    expect(replies(actor)).toEqual([{ id: '1', re: 1, 'ty': 'Integer', to: 'c' }]);
   });
 
   it('a subscription callback reads a file cell', async () => {
     const actor = await (await compileActor(idle)).spawn();
     await actor.sendAsync({ id: '1', op: 'watchRead', from: 'c' });
     const [first] = made(actor);
-    expect(first).toEqual(expect.objectContaining({ op: [[4], '$new'], to: './svc:Log' }));
-    await actor.sendAsync({ id: first.id, re: ['#<Svc:Log:1>'], 'ty': ['./svc:Log'], to: first.from, from: './svc' });
+    expect(first).toEqual(expect.objectContaining({ op: [4, '$new'], to: './svc:Log' }));
+    await actor.sendAsync({ id: first.id, re: '#<Svc:Log:1>', 'ty': './svc:Log', to: first.from, from: './svc' });
     await actor.sendAsync({ id: '2', op: 'bump!', from: 'c' });
     const [, second] = made(actor);
-    expect(second).toEqual(expect.objectContaining({ op: [[5], '$new'], to: './svc:Log' }));
-    await actor.sendAsync({ id: second.id, re: ['#<Svc:Log:2>'], 'ty': ['./svc:Log'], to: second.from, from: './svc' });
+    expect(second).toEqual(expect.objectContaining({ op: [5, '$new'], to: './svc:Log' }));
+    await actor.sendAsync({ id: second.id, re: '#<Svc:Log:2>', 'ty': './svc:Log', to: second.from, from: './svc' });
     expect(replies(actor)).toEqual([
-      { id: '1', re: [1], 'ty': ['Integer'], to: 'c' },
-      expect.objectContaining({ id: '2', re: ['#<:>'], to: 'c' }),
+      { id: '1', re: 1, 'ty': 'Integer', to: 'c' },
+      expect.objectContaining({ id: '2', re: '#<:>', to: 'c' }),
     ]);
   });
 
@@ -287,8 +287,8 @@ describe('a class reaches its file actor while the file actor is idle', () => {
     await actor.sendAsync({ id: '1', op: 'watchCall', from: 'c' });
     await actor.sendAsync({ id: '2', op: 'bump!', from: 'c' });
     expect(notes(actor)).toEqual([
-      expect.objectContaining({ op: [[4], 'note.'], to: './svc' }),
-      expect.objectContaining({ op: [[5], 'note.'], to: './svc' }),
+      expect.objectContaining({ op: [4, 'note.'], to: './svc' }),
+      expect.objectContaining({ op: [5, 'note.'], to: './svc' }),
     ]);
   });
 });
@@ -337,9 +337,9 @@ describe('a class constructed by a class() actor reads that actor', () => {
     const actor = await createActor(fileClass, { constructorArgs: [4] });
     await expectActorBehavior(actor,
       { input: { id: '1', op: 'read', from: 'c' } },
-      { output: expect.objectContaining({ id: '1', re: [8], to: 'c' }) },
+      { output: expect.objectContaining({ id: '1', re: 8, to: 'c' }) },
       { input: { id: '2', op: 'spawn', from: 'c' } },
-      { output: expect.objectContaining({ id: '2', re: [40], to: 'c' }) },
+      { output: expect.objectContaining({ id: '2', re: 40, to: 'c' }) },
     );
   });
 });
@@ -349,29 +349,29 @@ describe('a file cell holding an actor', () => {
   it('is called by the file', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'direct', from: 'c' } },
-      { output: expect.objectContaining({ id: '1', re: [5], to: 'c' }) },
+      { output: expect.objectContaining({ id: '1', re: 5, to: 'c' }) },
     );
   });
 
   it('is read with no parens: as a reply, a bind, a return', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'bare', from: 'c' } },
-      { output: expect.objectContaining({ id: '1', re: [5], to: 'c' }) },
+      { output: expect.objectContaining({ id: '1', re: 5, to: 'c' }) },
       { input: { id: '2', op: 'bareBind', from: 'c' } },
-      { output: expect.objectContaining({ id: '2', re: [5], to: 'c' }) },
+      { output: expect.objectContaining({ id: '2', re: 5, to: 'c' }) },
       { input: { id: '3', op: 'bareReturn', from: 'c' } },
-      { output: expect.objectContaining({ id: '3', re: [5], to: 'c' }) },
+      { output: expect.objectContaining({ id: '3', re: 5, to: 'c' }) },
     );
   });
 
   it('is called by a class, and sees a call the file made', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'readCounter', from: 'c' } },
-      { output: expect.objectContaining({ id: '1', re: [5], to: 'c' }) },
+      { output: expect.objectContaining({ id: '1', re: 5, to: 'c' }) },
       { input: { id: '2', op: 'bumpCounter!', from: 'c' } },
-      { output: expect.objectContaining({ id: '2', re: ['#<:>'] }) },
+      { output: expect.objectContaining({ id: '2', re: '#<:>' }) },
       { input: { id: '3', op: 'readCounter', from: 'c' } },
-      { output: expect.objectContaining({ id: '3', re: [6], to: 'c' }) },
+      { output: expect.objectContaining({ id: '3', re: 6, to: 'c' }) },
     );
   });
 });
@@ -385,9 +385,9 @@ describe('a class reads a cell as the owner has it when it answers', () => {
   it('sees a write the owner made after launching the read', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'race!', from: 'c' } },
-      { output: expect.objectContaining({ id: '1', re: [1], to: 'c' }) },
+      { output: expect.objectContaining({ id: '1', re: 1, to: 'c' }) },
       { input: { id: '2', test: { get: '~seen', target: '~looker' }, from: 't' } },
-      { output: { id: '2', re: [5], ty: ['Integer'], to: 't' } },
+      { output: { id: '2', re: 5, ty: 'Integer', to: 't' } },
     );
   });
 });
@@ -396,9 +396,9 @@ describe('a class that waits on another actor before it reads', () => {
   it('sees the write the owner made meanwhile', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'raceWait!', from: 'c' } },
-      { output: expect.objectContaining({ id: '1', re: [1], to: 'c' }) },
+      { output: expect.objectContaining({ id: '1', re: 1, to: 'c' }) },
       { input: { id: '2', test: { get: '~seen', target: '~waitLooker' }, from: 't' } },
-      { output: { id: '2', re: [5], ty: ['Integer'], to: 't' } },
+      { output: { id: '2', re: 5, ty: 'Integer', to: 't' } },
     );
   });
 });

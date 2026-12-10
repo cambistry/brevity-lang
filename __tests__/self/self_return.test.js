@@ -51,16 +51,16 @@ describe('a self-return, seen from outside', () => {
   it('from an instance: its address, typed with its class', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
-      { output: { id: '1', re: ['#<:Box:1>'], ty: [':Box'], to: 'c', from: ':Box' } },
+      { output: { id: '1', re: '#<:Box:1>', ty: ':Box', to: 'c', from: ':Box' } },
       { input: { id: '2', op: 'bump!', to: ':Box:1', from: 'c' } },
-      { output: { id: '2', re: ['#<:Box:1>'], ty: [':Box'], to: 'c', from: ':Box:1' } },
+      { output: { id: '2', re: '#<:Box:1>', ty: ':Box', to: 'c', from: ':Box:1' } },
     );
   });
 
   it('`self` in a slot beside another value', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
-      { output: { id: '1', re: ['#<:Box:1>'], ty: [':Box'], to: 'c', from: ':Box' } },
+      { output: { id: '1', re: '#<:Box:1>', ty: ':Box', to: 'c', from: ':Box' } },
       { input: { id: '2', op: 'pair', to: ':Box:1', from: 'c' } },
       { output: { id: '2', re: [{ me: '#<:Box:1>', n: 0 }], ty: [{ me: ':Box', n: 'Integer' }], to: 'c', from: ':Box:1' } },
     );
@@ -69,32 +69,32 @@ describe('a self-return, seen from outside', () => {
   it('from an instance of a class in a class block', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'inBlock', from: 'c' } },
-      { output: { id: '1', re: ['#<:~A:~B:1>'], ty: [':~A:~B'], to: 'c' } },
+      { output: { id: '1', re: '#<:~A:~B:1>', ty: ':~A:~B', to: 'c' } },
       { input: { id: '2', op: 'bump!', to: ':~A:~B:1', from: 'c' } },
-      { output: { id: '2', re: ['#<:~A:~B:1>'], ty: [':~A:~B'], to: 'c', from: ':~A:~B:1' } },
+      { output: { id: '2', re: '#<:~A:~B:1>', ty: ':~A:~B', to: 'c', from: ':~A:~B:1' } },
     );
   });
 
   it('from an instance of a class an instance declares', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'inInstance', from: 'c' } },
-      { output: { id: '1', re: ['#<:~Outer:1:~Inner:1>'], ty: [':~Outer:1:~Inner'], to: 'c' } },
+      { output: { id: '1', re: '#<:~Outer:1:~Inner:1>', ty: ':~Outer:1:~Inner', to: 'c' } },
       { input: { id: '2', op: 'bump!', to: ':~Outer:1:~Inner:1', from: 'c' } },
-      { output: { id: '2', re: ['#<:~Outer:1:~Inner:1>'], ty: [':~Outer:1:~Inner'], to: 'c', from: ':~Outer:1:~Inner:1' } },
+      { output: { id: '2', re: '#<:~Outer:1:~Inner:1>', ty: ':~Outer:1:~Inner', to: 'c', from: ':~Outer:1:~Inner:1' } },
     );
   });
 
   it('from a singleton: a declared actor, typed `*`', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'bump!', to: ':s', from: 'c' } },
-      { output: { id: '1', re: ['#<:s>'], ty: ['*'], to: 'c', from: ':s' } },
+      { output: { id: '1', re: '#<:s>', ty: '*', to: 'c', from: ':s' } },
     );
   });
 
   it('from the file: a declared actor, typed `*`', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'bump!', from: 'c' } },
-      { output: { id: '1', re: ['#<:>'], ty: ['*'], to: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
     );
   });
 });

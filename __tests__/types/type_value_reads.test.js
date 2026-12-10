@@ -64,7 +64,7 @@ describe('a typed read of a type\'s value', () => {
   it('a plain bind copies the value, and keeps its type', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'copy', from: 'c' } },
-      { output: { id: '1', re: [[1]], ty: [':Num'], to: 'c' } },
+      { output: { id: '1', re: 1, ty: ':Num', to: 'c' } },
     );
   });
 
@@ -78,28 +78,28 @@ describe('a typed read of a type\'s value', () => {
   it('a bind of the presented type', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'presents', from: 'c' } },
-      { output: { id: '1', re: [12], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 12, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('as the presented type', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'presents_as', from: 'c' } },
-      { output: { id: '1', re: [12], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 12, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a spread reads the stored fields, whatever the type presents itself as', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'spread', from: 'c' } },
-      { output: { id: '1', re: [3], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 3, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a param of the type, its first field read from its spread', async () => {
     await expectBehavior(script,
-      { input: { id: '1', test: { op: [[[5, 6]], '~first'], ty: [[':Point']] }, from: 't' } },
-      { output: { id: '1', re: [5], ty: ['Integer'], to: 't' } },
+      { input: { id: '1', test: { op: [[5, 6], '~first'], ty: [':Point'] }, from: 't' } },
+      { output: { id: '1', re: 5, ty: 'Integer', to: 't' } },
     );
   });
 

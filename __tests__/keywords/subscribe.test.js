@@ -51,21 +51,21 @@ describe('subscribe — initial value', () => {
   it('integer cell: first re carries current value', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$sub', to: ':val', from: 'c' } },
-      { output: { id: '1', 'ty': ['Integer'], re: [0], to: 'c', from: ':val' } },
+      { output: { id: '1', 'ty': 'Integer', re: 0, to: 'c', from: ':val' } },
     );
   });
 
   it('text cell: first re carries current text', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$sub', to: ':label', from: 'c' } },
-      { output: { id: '1', 'ty': ['Text'], re: ['hi'], to: 'c', from: ':label' } },
+      { output: { id: '1', 'ty': 'Text', re: 'hi', to: 'c', from: ':label' } },
     );
   });
 
   it('boolean cell: first re carries current flag', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$sub', to: ':flag', from: 'c' } },
-      { output: { id: '1', 'ty': ['Boolean'], re: [false], to: 'c', from: ':flag' } },
+      { output: { id: '1', 'ty': 'Boolean', re: false, to: 'c', from: ':flag' } },
     );
   });
 });
@@ -74,31 +74,31 @@ describe('subscribe — replay on set', () => {
   it('set after subscribe replays new value with same id', async () => {
     await expectBehavior(script,
       { input: { id: '9', op: '$sub', to: ':val', from: 'c' } },
-      { output: { id: '9', 'ty': ['Integer'], re: [0], to: 'c', from: ':val' } },
-      { input: { op: [[7], '$set.'], to: ':val', 'ty': [['Integer']], from: 'c' } },
-      { output: { id: '9', 'ty': ['Integer'], re: [7], to: 'c', from: ':val' } },
+      { output: { id: '9', 'ty': 'Integer', re: 0, to: 'c', from: ':val' } },
+      { input: { op: [7, '$set.'], to: ':val', 'ty': ['Integer'], from: 'c' } },
+      { output: { id: '9', 'ty': 'Integer', re: 7, to: 'c', from: ':val' } },
     );
   });
 
   it('multiple sets each replay', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$sub', to: ':val', from: 'c' } },
-      { output: { id: '1', 'ty': ['Integer'], re: [0], to: 'c', from: ':val' } },
-      { input: { op: [[10], '$set.'], to: ':val', 'ty': [['Integer']], from: 'c' } },
-      { output: { id: '1', 'ty': ['Integer'], re: [10], to: 'c', from: ':val' } },
-      { input: { op: [[20], '$set.'], to: ':val', 'ty': [['Integer']], from: 'c' } },
-      { output: { id: '1', 'ty': ['Integer'], re: [20], to: 'c', from: ':val' } },
-      { input: { op: [[30], '$set.'], to: ':val', 'ty': [['Integer']], from: 'c' } },
-      { output: { id: '1', 'ty': ['Integer'], re: [30], to: 'c', from: ':val' } },
+      { output: { id: '1', 'ty': 'Integer', re: 0, to: 'c', from: ':val' } },
+      { input: { op: [10, '$set.'], to: ':val', 'ty': ['Integer'], from: 'c' } },
+      { output: { id: '1', 'ty': 'Integer', re: 10, to: 'c', from: ':val' } },
+      { input: { op: [20, '$set.'], to: ':val', 'ty': ['Integer'], from: 'c' } },
+      { output: { id: '1', 'ty': 'Integer', re: 20, to: 'c', from: ':val' } },
+      { input: { op: [30, '$set.'], to: ':val', 'ty': ['Integer'], from: 'c' } },
+      { output: { id: '1', 'ty': 'Integer', re: 30, to: 'c', from: ':val' } },
     );
   });
 
   it('text cell replays on set', async () => {
     await expectBehavior(script,
       { input: { id: '5', op: '$sub', to: ':label', from: 'c' } },
-      { output: { id: '5', 'ty': ['Text'], re: ['hi'], to: 'c', from: ':label' } },
-      { input: { op: [['bye'], '$set.'], to: ':label', 'ty': [['Text']], from: 'c' } },
-      { output: { id: '5', 'ty': ['Text'], re: ['bye'], to: 'c', from: ':label' } },
+      { output: { id: '5', 'ty': 'Text', re: 'hi', to: 'c', from: ':label' } },
+      { input: { op: ['bye', '$set.'], to: ':label', 'ty': ['Text'], from: 'c' } },
+      { output: { id: '5', 'ty': 'Text', re: 'bye', to: 'c', from: ':label' } },
     );
   });
 });
@@ -107,12 +107,12 @@ describe('subscribe — multiple subscribers', () => {
   it('two subscribers each receive replays under their own ids', async () => {
     await expectBehavior(script,
       { input: { id: 'A', op: '$sub', to: ':val', from: 'a' } },
-      { output: { id: 'A', 'ty': ['Integer'], re: [0], to: 'a', from: ':val' } },
+      { output: { id: 'A', 'ty': 'Integer', re: 0, to: 'a', from: ':val' } },
       { input: { id: 'B', op: '$sub', to: ':val', from: 'b' } },
-      { output: { id: 'B', 'ty': ['Integer'], re: [0], to: 'b', from: ':val' } },
-      { input: { op: [[42], '$set.'], to: ':val', 'ty': [['Integer']], from: 'c' } },
-      { output: { id: 'A', 'ty': ['Integer'], re: [42], to: 'a', from: ':val' } },
-      { output: { id: 'B', 'ty': ['Integer'], re: [42], to: 'b', from: ':val' } },
+      { output: { id: 'B', 'ty': 'Integer', re: 0, to: 'b', from: ':val' } },
+      { input: { op: [42, '$set.'], to: ':val', 'ty': ['Integer'], from: 'c' } },
+      { output: { id: 'A', 'ty': 'Integer', re: 42, to: 'a', from: ':val' } },
+      { output: { id: 'B', 'ty': 'Integer', re: 42, to: 'b', from: ':val' } },
     );
   });
 });
@@ -121,11 +121,11 @@ describe('subscribe — independence from get', () => {
   it('subscribe does not interfere with normal get/set', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$sub', to: ':val', from: 'c' } },
-      { output: { id: '1', 'ty': ['Integer'], re: [0], to: 'c', from: ':val' } },
-      { input: { op: [[5], '$set.'], to: ':val', 'ty': [['Integer']], from: 'c' } },
-      { output: { id: '1', 'ty': ['Integer'], re: [5], to: 'c', from: ':val' } },
+      { output: { id: '1', 'ty': 'Integer', re: 0, to: 'c', from: ':val' } },
+      { input: { op: [5, '$set.'], to: ':val', 'ty': ['Integer'], from: 'c' } },
+      { output: { id: '1', 'ty': 'Integer', re: 5, to: 'c', from: ':val' } },
       { input: { id: '2', op: 'val', from: 'c' } },
-      { output: { id: '2', 'ty': ['Integer'], re: [5], to: 'c' } },
+      { output: { id: '2', 'ty': 'Integer', re: 5, to: 'c' } },
     );
   });
 });
@@ -148,7 +148,7 @@ describe('subscribe — call-site syntax', () => {
     await expectBehavior(subscriber,
       { input: { id: '1', op: 'doSubscribe.', from: 'caller' } },
       { input: { id: '2', test: { get: '~last' }, from: 't' } },
-      { output: { id: '2', ty: ['Integer'], re: [0], to: 't' } },
+      { output: { id: '2', ty: 'Integer', re: 0, to: 't' } },
     );
   });
 
@@ -157,7 +157,7 @@ describe('subscribe — call-site syntax', () => {
       { input: { id: '1', op: 'doSubscribe.', from: 'caller' } },
       { input: { id: '2', op: [[{ n: 42 }], 'setVal.'], 'ty': [[{ n: 'Integer' }]], from: 'caller' } },
       { input: { id: '3', test: { get: '~last' }, from: 't' } },
-      { output: { id: '3', ty: ['Integer'], re: [42], to: 't' } },
+      { output: { id: '3', ty: 'Integer', re: 42, to: 't' } },
     );
   });
 
@@ -168,7 +168,7 @@ describe('subscribe — call-site syntax', () => {
       { input: { id: '3', op: [[{ n: 10 }], 'setVal.'], 'ty': [[{ n: 'Integer' }]], from: 'caller' } },
       { input: { id: '4', op: [[{ n: 99 }], 'setVal.'], 'ty': [[{ n: 'Integer' }]], from: 'caller' } },
       { input: { id: '5', test: { get: '~last' }, from: 't' } },
-      { output: { id: '5', ty: ['Integer'], re: [99], to: 't' } },
+      { output: { id: '5', ty: 'Integer', re: 99, to: 't' } },
     );
   });
 });
@@ -185,13 +185,13 @@ describe('sub — its forms', () => {
       { input: { id: '4', op: 'byReference.', from: 'caller' } },
       { input: { id: '5', op: [[{ n: 7 }], 'setVal.'], 'ty': [[{ n: 'Integer' }]], from: 'caller' } },
       { input: { id: '6', test: { get: '~a' }, from: 't' } },
-      { output: { id: '6', ty: ['Integer'], re: [7], to: 't' } },
+      { output: { id: '6', ty: 'Integer', re: 7, to: 't' } },
       { input: { id: '7', test: { get: '~b' }, from: 't' } },
-      { output: { id: '7', ty: ['Integer'], re: [7], to: 't' } },
+      { output: { id: '7', ty: 'Integer', re: 7, to: 't' } },
       { input: { id: '8', test: { get: '~pings' }, from: 't' } },
-      { output: { id: '8', ty: ['Integer'], re: [2], to: 't' } },
+      { output: { id: '8', ty: 'Integer', re: 2, to: 't' } },
       { input: { id: '9', test: { get: '~viaRef' }, from: 't' } },
-      { output: { id: '9', ty: ['Integer'], re: [7], to: 't' } },
+      { output: { id: '9', ty: 'Integer', re: 7, to: 't' } },
     );
   });
 });
@@ -264,9 +264,9 @@ describe('subscribe — remote (unit test with stubbed publisher)', () => {
       expects: [
         { input: { id: '1', op: 'subRemote.', from: 'caller' } },
         { output: expect.objectContaining({ id: '1', op: '$sub', to: 'Remote:val' }) },
-        { input: { id: '1', re: [7], ty: ['Integer'] } },
+        { input: { id: '1', re: 7, ty: 'Integer' } },
         { input: { id: '2', test: { get: '~last' }, from: 't' } },
-        { output: { id: '2', ty: ['Integer'], re: [7], to: 't' } },
+        { output: { id: '2', ty: 'Integer', re: 7, to: 't' } },
       ],
     });
   });
@@ -276,12 +276,12 @@ describe('subscribe — remote (unit test with stubbed publisher)', () => {
       expects: [
         { input: { id: '1', op: 'subRemote.', from: 'caller' } },
         { output: expect.objectContaining({ id: '1', op: '$sub', to: 'Remote:val' }) },
-        { input: { id: '1', re: [0], ty: ['Integer'] } },
-        { input: { id: '1', re: [5], ty: ['Integer'] } },
-        { input: { id: '1', re: [10], ty: ['Integer'] } },
-        { input: { id: '1', re: [42], ty: ['Integer'] } },
+        { input: { id: '1', re: 0, ty: 'Integer' } },
+        { input: { id: '1', re: 5, ty: 'Integer' } },
+        { input: { id: '1', re: 10, ty: 'Integer' } },
+        { input: { id: '1', re: 42, ty: 'Integer' } },
         { input: { id: '2', test: { get: '~last' }, from: 't' } },
-        { output: { id: '2', ty: ['Integer'], re: [42], to: 't' } },
+        { output: { id: '2', ty: 'Integer', re: 42, to: 't' } },
       ],
     });
   });
@@ -309,27 +309,27 @@ describe('subscribe — interop (two actors, manually shepherded)', () => {
     );
     await expectActorBehavior(pub,
       { input: { id: '1', op: '$sub', to: 'pub:val', from: 'sub' } },
-      { output: { id: '1', 'ty': ['Integer'], re: [0], to: 'sub', from: 'pub:val' } },
+      { output: { id: '1', 'ty': 'Integer', re: 0, to: 'sub', from: 'pub:val' } },
     );
     await expectActorBehavior(sub,
-      { input: { id: '1', 'ty': ['Integer'], re: [0], to: 'sub', from: 'pub' } },
+      { input: { id: '1', 'ty': 'Integer', re: 0, to: 'sub', from: 'pub' } },
     );
 
     // 2. Set: caller -> sub. sub posts $set(77) to pub; pub notifies sub with
     //    re:[77] on the subscription id, and sub's handler runs, last <- 77.
     await expectActorBehavior(sub,
       { input: { id: '2', op: [[{ n: 77 }], 'setPub.'], 'ty': [[{ n: 'Integer' }]], from: 'caller' } },
-      { output: expect.objectContaining({ op: [[77], '$set.'], to: 'pub:val', 'ty': [['Integer']] }) },
+      { output: expect.objectContaining({ op: [77, '$set.'], to: 'pub:val', 'ty': ['Integer'] }) },
     );
     await expectActorBehavior(pub,
-      { input: { op: [[77], '$set.'], to: 'pub:val', 'ty': [['Integer']], from: 'sub' } },
-      { output: { id: '1', 'ty': ['Integer'], re: [77], to: 'sub', from: 'pub:val' } },
+      { input: { op: [77, '$set.'], to: 'pub:val', 'ty': ['Integer'], from: 'sub' } },
+      { output: { id: '1', 'ty': 'Integer', re: 77, to: 'sub', from: 'pub:val' } },
     );
     await expectActorBehavior(sub,
-      { input: { id: '1', 'ty': ['Integer'], re: [77], to: 'sub', from: 'pub' } },
+      { input: { id: '1', 'ty': 'Integer', re: 77, to: 'sub', from: 'pub' } },
       // 3. Read: sub's last is 77.
       { input: { id: '3', test: { get: '~last' }, from: 't' } },
-      { output: { id: '3', ty: ['Integer'], re: [77], to: 't' } },
+      { output: { id: '3', ty: 'Integer', re: 77, to: 't' } },
     );
   });
 });

@@ -261,7 +261,7 @@ describe('a tuple in parens on a bind', () => {
   it('(n: Integer) -> … is still a function', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'function', from: 'c' } },
-      { output: { id: '1', re: [3], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 3, ty: 'Integer', to: 'c' } },
     );
   });
 
@@ -272,14 +272,14 @@ describe('a tuple in parens on a bind', () => {
     it('(x) = (1): its one value', async () => {
       await expectBehavior(script,
         { input: { id: '1', op: 'soleParens', from: 'c' } },
-        { output: { id: '1', re: [1], ty: ['Integer'], to: 'c' } },
+        { output: { id: '1', re: 1, ty: 'Integer', to: 'c' } },
       );
     });
 
     it('(x) = (1, k: 2): a named value may be left', async () => {
       await expectBehavior(script,
         { input: { id: '1', op: 'soleNamedLeft', from: 'c' } },
-        { output: { id: '1', re: [1], ty: ['Integer'], to: 'c' } },
+        { output: { id: '1', re: 1, ty: 'Integer', to: 'c' } },
       );
     });
 
@@ -293,14 +293,14 @@ describe('a tuple in parens on a bind', () => {
     it('(x, _) = 1, 2: _ accounts for a value', async () => {
       await expectBehavior(script,
         { input: { id: '1', op: 'discard', from: 'c' } },
-        { output: { id: '1', re: [1], ty: ['Integer'], to: 'c' } },
+        { output: { id: '1', re: 1, ty: 'Integer', to: 'c' } },
       );
     });
 
     it('x, ... = 1, 2: a closing ... takes the rest', async () => {
       await expectBehavior(script,
         { input: { id: '1', op: 'rest', from: 'c' } },
-        { output: { id: '1', re: [1], ty: ['Integer'], to: 'c' } },
+        { output: { id: '1', re: 1, ty: 'Integer', to: 'c' } },
       );
     });
   });

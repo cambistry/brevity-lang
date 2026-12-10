@@ -1018,7 +1018,9 @@ export function genExpr(ctx, expr) {
         const binding = childBinding(ctx, ctx.currentActor?.name, expr);
         const genArg = arg => CALL_LIKE.has(arg.type) ? jsOne(ctx, arg, '_') : genExpr(ctx, arg);
         const vals = expr.args.length > 0 ? expr.args.map(genArg).join(', ') : '';
-        return vals ? `await this.constructor.create(${binding}, ${vals})` : `await this.constructor.create(${binding})`;
+        // The file's own class is made from inside, past its host's face (\`_create\`).
+        const make = ctx.currentActor?.name ? 'create' : '_create';
+        return vals ? `await this.constructor.${make}(${binding}, ${vals})` : `await this.constructor.${make}(${binding})`;
       }
       // Actor construction — constructor args passed directly
       if (ctx.actorNames.has(name)) {

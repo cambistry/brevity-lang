@@ -128,7 +128,7 @@ describe('structure — runtime', () => {
   });
 
   it('Tuple destructuring — positional — (a) = args takes the one positional value', async () => {
-    await expectBehavior(script, { input: { id: '7', op: [[11], 'posSole'], 'ty': [['Integer']], from: 'c' } }, { output: { id: '7', re: [{ result: 11 }], ty: [{ result: 'Integer' }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '7', op: [11, 'posSole'], 'ty': ['Integer'], from: 'c' } }, { output: { id: '7', re: [{ result: 11 }], ty: [{ result: 'Integer' }], to: 'c' } });
   });
 
   it('Tuple destructuring — positional — (a) = args of more than one value fails', async () => {
@@ -176,11 +176,11 @@ describe('structure — runtime', () => {
   // ═══════════════════════════════════════════════════════════════════════════════
 
   it('tuple literal — function closure preserved through destructure', async () => {
-    await expectBehavior(script, { input: { id: '2', op: 'constructClosure', from: 'c' } }, { output: { id: '2', 'ty': ['Integer'], re: [10], to: 'c' } });
+    await expectBehavior(script, { input: { id: '2', op: 'constructClosure', from: 'c' } }, { output: { id: '2', 'ty': 'Integer', re: 10, to: 'c' } });
   });
 
   it('tuple literal — a function held in a tuple observes capture-time binding', async () => {
-    await expectBehavior(script, { input: { id: '3', op: 'constructLive', from: 'c' } }, { output: { id: '3', 'ty': ['Integer'], re: [10], to: 'c' } });
+    await expectBehavior(script, { input: { id: '3', op: 'constructLive', from: 'c' } }, { output: { id: '3', 'ty': 'Integer', re: 10, to: 'c' } });
   });
 
   it('tuple literal — (a, b) from typed locals carries types through', async () => {

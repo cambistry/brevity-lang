@@ -51,24 +51,24 @@ describe('a destructure of a call on an instance a cell holds', () => {
   it('positional, named, mixed, and a plain bind', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'positional', from: 'c' } },
-      { output: { id: '1', re: ['3 box'], ty: ['Text'], to: 'c' } },
+      { output: { id: '1', re: '3 box', ty: 'Text', to: 'c' } },
       { input: { id: '2', op: 'named', from: 'c' } },
-      { output: { id: '2', re: [3], ty: ['Integer'], to: 'c' } },
+      { output: { id: '2', re: 3, ty: 'Integer', to: 'c' } },
       { input: { id: '3', op: 'mixed', from: 'c' } },
-      { output: { id: '3', re: ['3 box'], ty: ['Text'], to: 'c' } },
+      { output: { id: '3', re: '3 box', ty: 'Text', to: 'c' } },
       { input: { id: '4', op: 'plain', from: 'c' } },
-      { output: { id: '4', re: [3], ty: ['Integer'], to: 'c' } },
+      { output: { id: '4', re: 3, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('at file level, in a branch, and in a class\'s function of its own cell', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'fileLevel', from: 'c' } },
-      { output: { id: '1', re: ['3 box'], ty: ['Text'], to: 'c' } },
-      { input: { id: '2', op: [[true], 'branched'], ty: [['Boolean']], from: 'c' } },
-      { output: { id: '2', re: ['3 box'], ty: ['Text'], to: 'c' } },
+      { output: { id: '1', re: '3 box', ty: 'Text', to: 'c' } },
+      { input: { id: '2', op: [true, 'branched'], ty: ['Boolean'], from: 'c' } },
+      { output: { id: '2', re: '3 box', ty: 'Text', to: 'c' } },
       { input: { id: '3', op: 'inClass', from: 'c' } },
-      { output: { id: '3', re: ['5 box'], ty: ['Text'], to: 'c' } },
+      { output: { id: '3', re: '5 box', ty: 'Text', to: 'c' } },
     );
   });
 });

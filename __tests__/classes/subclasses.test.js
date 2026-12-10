@@ -1035,7 +1035,7 @@ describe('subclasses — runtime', () => {
   it('subclasses — ^ bare forms and two parents — runtime — a chain of names whose head is a value is an exponent', async () => {
     await expectBehavior(script,
       { input: { id: '9', test: { get: '~squared' }, from: 't' } },
-      { output: { id: '9', ty: ['Integer'], re: [9], to: 't' } },
+      { output: { id: '9', ty: 'Integer', re: 9, to: 't' } },
     );
   });
 });

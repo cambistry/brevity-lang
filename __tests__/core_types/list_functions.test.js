@@ -52,11 +52,11 @@ describe('List.map, filter, find, sum', () => {
   it('map and filter, with a block and a reference', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'mapped', from: 'c' } },
-      { output: { id: '1', re: [[10, 20, 30]], ty: [['%t', 'List', ['Integer']]], to: 'c' } },
+      { output: { id: '1', re: [10, 20, 30], ty: ['%t', 'List', ['Integer']], to: 'c' } },
       { input: { id: '2', op: 'filtered', from: 'c' } },
-      { output: { id: '2', re: [[2, 4]], ty: [['%t', 'List', ['Integer']]], to: 'c' } },
+      { output: { id: '2', re: [2, 4], ty: ['%t', 'List', ['Integer']], to: 'c' } },
       { input: { id: '3', op: 'byRef', from: 'c' } },
-      { output: { id: '3', re: [[3, 4]], ty: [['%t', 'List', ['Integer']]], to: 'c' } },
+      { output: { id: '3', re: [3, 4], ty: ['%t', 'List', ['Integer']], to: 'c' } },
     );
   });
 
@@ -70,29 +70,29 @@ describe('List.map, filter, find, sum', () => {
   it('a map that is a function\'s value: its list', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'tens', from: 'c' } },
-      { output: { id: '1', re: [[10, 20]], ty: [['%t', 'List', ['Integer']]], to: 'c' } },
+      { output: { id: '1', re: [10, 20], ty: ['%t', 'List', ['Integer']], to: 'c' } },
       { input: { id: '2', op: 'pair', from: 'c' } },
-      { output: { id: '2', re: [[1, 2]], ty: [['%t', 'List', ['Integer']]], to: 'c' } },
+      { output: { id: '2', re: [1, 2], ty: ['%t', 'List', ['Integer']], to: 'c' } },
       { input: { id: '3', op: 'viaOwn', from: 'c' } },
-      { output: { id: '3', re: [[10, 20]], ty: [['%t', 'List', ['Integer']]], to: 'c' } },
+      { output: { id: '3', re: [10, 20], ty: ['%t', 'List', ['Integer']], to: 'c' } },
     );
   });
 
   it('find: the first match, or null', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[5], 'found'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '1', re: [8], ty: ['Integer'], to: 'c' } },
-      { input: { id: '2', op: [[20], 'found'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '2', re: [null], ty: ['null'], to: 'c' } },
+      { input: { id: '1', op: [5, 'found'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '1', re: 8, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: [20, 'found'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '2', re: null, ty: 'null', to: 'c' } },
     );
   });
 
   it('sum, of a value and of a cell', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'summed', from: 'c' } },
-      { output: { id: '1', re: [10], ty: ['Integer'], to: 'c' } },
+      { output: { id: '1', re: 10, ty: 'Integer', to: 'c' } },
       { input: { id: '2', op: 'ofCell', from: 'c' } },
-      { output: { id: '2', re: [13], ty: ['Integer'], to: 'c' } },
+      { output: { id: '2', re: 13, ty: 'Integer', to: 'c' } },
     );
   });
 });

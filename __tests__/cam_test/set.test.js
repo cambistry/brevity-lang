@@ -60,7 +60,7 @@ describe('test.set — single positional via set handler', () => {
     await expectBehavior(script,
       { input: { test: { set: 42 }, from: 't' } },
       { input: { id: '1', test: { get: '~count' }, from: 't' } },
-      { output: { id: '1', 'ty': ['Integer'], re: [42], to: 't' } },
+      { output: { id: '1', 'ty': 'Integer', re: 42, to: 't' } },
     );
   });
 
@@ -69,7 +69,7 @@ describe('test.set — single positional via set handler', () => {
       { input: { test: { set: 10 }, from: 't' } },
       { input: { test: { set: 20 }, from: 't' } },
       { input: { id: '1', test: { get: '~count' }, from: 't' } },
-      { output: { id: '1', 'ty': ['Integer'], re: [20], to: 't' } },
+      { output: { id: '1', 'ty': 'Integer', re: 20, to: 't' } },
     );
   });
 });
@@ -96,8 +96,8 @@ describe('test.set — mixed positional + named args', () => {
       { input: { test: { set: [11, { label: 'eleven' }], ty: [['Integer', { label: 'Text' }]] }, from: 't' }} ,
       { input: { id: '1', test: { get: '~p' }, from: 't' }} ,
       { input: { id: '2', test: { get: '~label' }, from: 't' }} ,
-      { output: { id: '1', 'ty': ['Integer'], re: [11], to: 't' }} ,
-      { output: { id: '2', 'ty': ['Text'], re: ['eleven'], to: 't' } },
+      { output: { id: '1', 'ty': 'Integer', re: 11, to: 't' }} ,
+      { output: { id: '2', 'ty': 'Text', re: 'eleven', to: 't' } },
     );
   });
 });
@@ -109,7 +109,7 @@ describe('test.set — then mutate with public function', () => {
       { input: { id: '1', test: { op: 'inc!' }, from: 't' } },
       { input: { id: '2', test: { get: '~count' }, from: 't' } },
       { output: expect.objectContaining({ id: '1', re: [{ count: 11 }] }) },
-      { output: { id: '2', 'ty': ['Integer'], re: [11], to: 't'  }},
+      { output: { id: '2', 'ty': 'Integer', re: 11, to: 't'  }},
     );
   });
 });
@@ -129,7 +129,7 @@ describe('test.set — target child actor', () => {
     await expectBehavior(script,
       { input: { test: { set: 99, target: '~b' }, from: 't' } },
       { input: { id: '1', test: { get: '~value', target: '~b' }, from: 't' } },
-      { output: { id: '1', 'ty': ['Integer'], re: [99], to: 't' } },
+      { output: { id: '1', 'ty': 'Integer', re: 99, to: 't' } },
     );
   });
 });
@@ -139,7 +139,7 @@ describe('test.set — nested target', () => {
     await expectBehavior(script,
       { input: { test: { set: 77, target: '~o ~inner' }, from: 't' } },
       { input: { id: '1', test: { get: '~val', target: '~o ~inner' }, from: 't' } },
-      { output: { id: '1', 'ty': ['Integer'], re: [77], to: 't' } },
+      { output: { id: '1', 'ty': 'Integer', re: 77, to: 't' } },
     );
   });
 });
@@ -148,7 +148,7 @@ describe('test.get — target child actor', () => {
   it('reads child state via target', async () => {
     await expectBehavior(script,
       { input: { id: '1', test: { get: '~value', target: '~c' }, from: 't' } },
-      { output: { id: '1', 'ty': ['Integer'], re: [42], to: 't' } },
+      { output: { id: '1', 'ty': 'Integer', re: 42, to: 't' } },
     );
   });
 });

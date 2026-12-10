@@ -128,25 +128,25 @@ describe('conditional return in while — runtime', () => {
   it('conditional return inside repeat while — public handler — block-body guard short-circuits enclosing handler', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'blockGuard', from: 'c' } },
-      { output: expect.objectContaining({ id: '1', re: ['early'], to: 'c' }) });
+      { output: expect.objectContaining({ id: '1', re: 'early', to: 'c' }) });
   });
 
   it('conditional return inside repeat while — public handler — guard never triggers — falls through to post-loop reply', async () => {
     await expectBehavior(script,
       { input: { id: '2', op: 'noTrigger', from: 'c' } },
-      { output: expect.objectContaining({ id: '2', re: ['after-loop'], to: 'c' }) });
+      { output: expect.objectContaining({ id: '2', re: 'after-loop', to: 'c' }) });
   });
 
   it('conditional return inside repeat while — public handler — single-line guard inside while — short-circuits', async () => {
     await expectBehavior(script,
       { input: { id: '3', op: 'singleLineGuard', from: 'c' } },
-      { output: expect.objectContaining({ id: '3', re: ['early-sl'], to: 'c' }) });
+      { output: expect.objectContaining({ id: '3', re: 'early-sl', to: 'c' }) });
   });
 
   it('conditional return inside repeat while — public handler — if/else inside while — if branch fires on first iteration', async () => {
     await expectBehavior(script,
       { input: { id: '4', op: 'ifElseInWhile', from: 'c' } },
-      { output: expect.objectContaining({ id: '4', re: ['got it'], to: 'c' }) });
+      { output: expect.objectContaining({ id: '4', re: 'got it', to: 'c' }) });
   });
 
   // ═══════════════════════════════════════════════════════════════════════════════
@@ -156,19 +156,19 @@ describe('conditional return in while — runtime', () => {
   it('conditional return inside repeat until — public handler — block-body guard inside repeat until short-circuits', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'blockGuard2', from: 'c' } },
-      { output: expect.objectContaining({ id: '1', re: ['early'], to: 'c' }) });
+      { output: expect.objectContaining({ id: '1', re: 'early', to: 'c' }) });
   });
 
   it('conditional return inside repeat until — public handler — guard never triggers — falls through after loop', async () => {
     await expectBehavior(script,
       { input: { id: '2', op: 'noTrigger2', from: 'c' } },
-      { output: expect.objectContaining({ id: '2', re: ['after-loop'], to: 'c' }) });
+      { output: expect.objectContaining({ id: '2', re: 'after-loop', to: 'c' }) });
   });
 
   it('conditional return inside repeat until — public handler — single-line guard inside repeat until — short-circuits', async () => {
     await expectBehavior(script,
       { input: { id: '3', op: 'singleLine', from: 'c' } },
-      { output: expect.objectContaining({ id: '3', re: ['sl-early'], to: 'c' }) });
+      { output: expect.objectContaining({ id: '3', re: 'sl-early', to: 'c' }) });
   });
 
   // ═══════════════════════════════════════════════════════════════════════════════
@@ -193,25 +193,25 @@ describe('conditional return in while — runtime', () => {
 
   it('conditional return inside repeat while — lineal — lineal — repeat while guard fires', async () => {
     await expectBehavior(script,
-      { input: { id: '1', test: { op: [[10], '~scan'], ty: [['Integer']] }, from: 't' } },
-      { output: { id: '1', 'ty': ['Text'], re: ['found'], to: 't' } });
+      { input: { id: '1', test: { op: [10, '~scan'], ty: ['Integer'] }, from: 't' } },
+      { output: { id: '1', 'ty': 'Text', re: 'found', to: 't' } });
   });
 
   it('conditional return inside repeat while — lineal — lineal — repeat while guard never fires, falls through', async () => {
     await expectBehavior(script,
-      { input: { id: '2', test: { op: [[2], '~scan'], ty: [['Integer']] }, from: 't' } },
-      { output: { id: '2', 'ty': ['Text'], re: ['none'], to: 't' } });
+      { input: { id: '2', test: { op: [2, '~scan'], ty: ['Integer'] }, from: 't' } },
+      { output: { id: '2', 'ty': 'Text', re: 'none', to: 't' } });
   });
 
   it('conditional return inside repeat while — lineal — lineal — repeat until guard fires', async () => {
     await expectBehavior(script,
-      { input: { id: '3', test: { op: [[10], '~scanUntil'], ty: [['Integer']] }, from: 't' } },
-      { output: { id: '3', 'ty': ['Text'], re: ['found'], to: 't' } });
+      { input: { id: '3', test: { op: [10, '~scanUntil'], ty: ['Integer'] }, from: 't' } },
+      { output: { id: '3', 'ty': 'Text', re: 'found', to: 't' } });
   });
 
   it('conditional return inside repeat while — lineal — lineal — repeat until guard never fires, falls through', async () => {
     await expectBehavior(script,
-      { input: { id: '4', test: { op: [[2], '~scanUntil'], ty: [['Integer']] }, from: 't' } },
-      { output: { id: '4', 'ty': ['Text'], re: ['none'], to: 't' } });
+      { input: { id: '4', test: { op: [2, '~scanUntil'], ty: ['Integer'] }, from: 't' } },
+      { output: { id: '4', 'ty': 'Text', re: 'none', to: 't' } });
   });
 });

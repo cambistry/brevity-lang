@@ -48,31 +48,31 @@ describe('parens build a tuple', () => {
 
   it('in a bind and an argument', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[4], 'bound'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '1', re: [454], ty: ['Integer'], to: 'c' } },
-      { input: { id: '2', op: [[4], 'args'], ty: [['Integer']], from: 'c' } },
+      { input: { id: '1', op: [4, 'bound'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '1', re: 454, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: [4, 'args'], ty: ['Integer'], from: 'c' } },
       { output: { id: '2', re: [{ a: 6, b: 43 }], ty: [{ a: 'Integer', b: 'Integer' }], to: 'c' } },
     );
   });
 
   it('in a list, an if branch, a pipe, and (x) as x', async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: [[4], 'listed'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '3', re: [[[4, 1], [2, 4]]], ty: [['%t', 'List', [['Integer', 'Integer']]]], to: 'c' } },
-      { input: { id: '4', op: [[4], 'chosen'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '4', re: [false], ty: ['Boolean'], to: 'c' } },
-      { input: { id: '5', op: [[0], 'chosen'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '5', re: [true], ty: ['Boolean'], to: 'c' } },
-      { input: { id: '7', op: [[4], 'piped'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '7', re: [6], ty: ['Integer'], to: 'c' } },
-      { input: { id: '6', op: [[4], 'grouped'], ty: [['Integer']], from: 'c' } },
-      { output: { id: '6', re: [8], ty: ['Integer'], to: 'c' } },
+      { input: { id: '3', op: [4, 'listed'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '3', re: [[4, 1], [2, 4]], ty: ['%t', 'List', [['Integer', 'Integer']]], to: 'c' } },
+      { input: { id: '4', op: [4, 'chosen'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '4', re: false, ty: 'Boolean', to: 'c' } },
+      { input: { id: '5', op: [0, 'chosen'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '5', re: true, ty: 'Boolean', to: 'c' } },
+      { input: { id: '7', op: [4, 'piped'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '7', re: 6, ty: 'Integer', to: 'c' } },
+      { input: { id: '6', op: [4, 'grouped'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '6', re: 8, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a field read by name, bound with its shape or without', async () => {
     await expectBehavior(script,
-      { input: { id: '8', op: [[4], 'read'], ty: [['Integer']], from: 'c' } },
+      { input: { id: '8', op: [4, 'read'], ty: ['Integer'], from: 'c' } },
       { output: { id: '8', re: [{ a: 'x', b: 'y' }], ty: [{ a: 'Text', b: 'Text' }], to: 'c' } },
     );
   });
