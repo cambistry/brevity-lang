@@ -168,7 +168,8 @@ On `t/one-lookup-for-a-receiver-s-class`.
   their exact match missed every public class, `:Box` named `Box__pub` here), as_check.js
   (`onUntyped`), enc_names.js (`classOfNullable`, js's, rust's and erlang's), rust
   (`instanceReceiverClass`, any receiver by its type; `heldActorValue`), erlang (`heldInstance`,
-  any receiver by its type; `mayHoldBuiltActor`). The rest, still exact, are filed:
+  any receiver by its type but a member of another actor, `d.c.n()`, reached through it as
+  before; `mayHoldBuiltActor`). The rest, still exact, are filed:
   `the-receiver-lookups-still-matching-one-type` (To Do).
 - Want 3: a call on a union of classes is typed by their methods' replies (`valueTypeOf`,
   `markCallResultTypes`), one type where they agree, their union where they differ; its shapes are
