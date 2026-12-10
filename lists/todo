@@ -1,4 +1,3 @@
-a-one-slot-tuple-is-its-value-inside-each-runtime
 a-literal-arg-to-an-overloaded-function-picks-its-clause-differently-per-target
 typed-tree-js-codegen-reads-ty
 typed-tree-erlang-codegen-reads-ty
