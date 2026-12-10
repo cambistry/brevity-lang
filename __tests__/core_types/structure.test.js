@@ -212,11 +212,11 @@ describe('structure — runtime', () => {
   it('a lambda\'s rest param: its args by place, braced, and by name', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'lambdaRest', from: 'c' } },
-      { output: { id: '1', re: ['b'], ty: ['Text'], to: 'c' } },
+      { output: { id: '1', re: 'b', ty: 'Text', to: 'c' } },
       { input: { id: '2', op: 'lambdaRestBraced', from: 'c' } },
-      { output: { id: '2', re: [3], ty: ['Integer'], to: 'c' } },
+      { output: { id: '2', re: 3, ty: 'Integer', to: 'c' } },
       { input: { id: '3', op: 'lambdaRestNamed', from: 'c' } },
-      { output: { id: '3', re: ['n'], ty: ['Text'], to: 'c' } },
+      { output: { id: '3', re: 'n', ty: 'Text', to: 'c' } },
     );
   });
 
