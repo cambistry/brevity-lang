@@ -723,3 +723,4 @@ erlang-an-untyped-bind-of-an-anything-param-sends-it-as
 a-function-value-passed-to-a-class-s-function-errors
 rust-reply-shapes-that-don-t-build
 one-lookup-for-a-receiver-s-class
+a-lambda-local-replying-a-captured-list-or-calling-a-captured-actor

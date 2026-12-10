@@ -989,8 +989,10 @@ function genClass(ctx, actor, exportKw, remotes = null) {
     // Generate body using genFunctionBodyCode-style to support all assignment forms
     // A silent local function (`h. = () -> { … }`) gives no reply, as `-> .` doesn't.
     const silentLambda = fnNode.returnType === '.' || !!lVarName?.endsWith('.');
+    // Its captures are in scope with their types where it was made.
+    const capTypes = new Map((captures || []).filter(c => c.typeEnc !== undefined).map(c => [c.name, c.typeEnc]));
     if (fnNode.body) {
-      const fnCode = genFunctionBodyCode(ctx, params, fnNode.body, null, fnNode.returnType);
+      const fnCode = genFunctionBodyCode(ctx, params, fnNode.body, null, fnNode.returnType, capTypes);
       if (silentLambda) {
         // Silent lambda — no reply
         block += `\n        await (${fnCode})(_s);`;
@@ -1007,7 +1009,7 @@ function genClass(ctx, actor, exportKw, remotes = null) {
     } else if (fnNode.expr) {
       // Its params are in scope with their types, as a body's are.
       const savedTypeEnv = ctx.currentTypeEnv;
-      ctx.currentTypeEnv = new Map([...(savedTypeEnv ?? []), ...buildTypeEnv(params, [], null, null, ctx.typeDecls).env]);
+      ctx.currentTypeEnv = new Map([...(savedTypeEnv ?? []), ...capTypes, ...buildTypeEnv(params, [], null, null, ctx.typeDecls).env]);
       if (silentLambda) {
         block += `\n        ${genExpr(ctx, fnNode.expr)};`;
       } else {

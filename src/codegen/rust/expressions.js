@@ -296,7 +296,9 @@ function lambdaTail(fn) {
   if (fn.expr) return { tail: fn.expr, rest: [] };
   const body = fn.body || [];
   const last = body[body.length - 1];
-  const one = last?.type === 'Return' && last.fields?.length === 1 && last.fields[0].positional ? last.fields[0].expr : undefined;
+  // A return of one value: an expression, or a name replied as it is (\`return n\`).
+  const f = last?.type === 'Return' && last.fields?.length === 1 && last.fields[0].positional ? last.fields[0] : null;
+  const one = f ? f.expr ?? (typeof f.name === 'string' ? { type: 'Identifier', name: f.name } : undefined) : undefined;
   const tail = last?.type === 'ImplicitReturn' ? last.expr : one;
   return tail === undefined ? { tail: undefined, rest: body } : { tail, rest: body.slice(0, -1) };
 }

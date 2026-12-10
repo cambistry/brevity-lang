@@ -415,7 +415,7 @@ export function genLambdaArgLabel(ctx, funcNode, { wire = false } = {}) {
   const lambdaName = existing?.name ?? `_lambda_${n}`;
   const selector = existing ? existing.selector : wire ? `@${n}` : null;
   const freeVars = collectFreeVars(ctx, funcNode).filter(v => !ctx.actorFnNames.has(v));
-  const captures = freeVars.map(v => ({ name: v, lambdaName }));
+  const captures = freeVars.map(v => ({ name: v, lambdaName, typeEnc: ctx.currentTypeEnv?.get(v) }));
   if (!existing) {
     for (const v of freeVars) {
       const fieldName = `_cap_${lambdaName}_${jsIdent(v)}`;

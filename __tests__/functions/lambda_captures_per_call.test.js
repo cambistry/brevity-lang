@@ -64,3 +64,45 @@ describe('a lambda captures its own call\'s values', () => {
     );
   });
 });
+
+// A lambda local replies what it captures as its own values go: a List in its wire form, a call on
+// a captured actor's reply, a Float. Given to a map, it may reply a captured name, not its param.
+describe('a lambda local replying what it captures', () => {
+  const script = `
+    Box = *{ @who = { return "box" } }
+    @list = (n Integer) -> {
+      xs List[Integer] = [n, 2]
+      p = () -> { return xs }
+      return p()
+    }
+    @actor = (n Integer) -> {
+      b = Box()
+      p = () -> { return b.who() }
+      return p()
+    }
+    @passed = (n Integer) -> {
+      ys List[Integer] = List.map([1, 2], (x Integer) -> { return n })
+      zs List[Integer] = List.map([1, 2], (x Integer) -> n)
+      return ys, zs
+    }
+    @float = (n Integer) -> {
+      x Float = 1.5
+      p = () -> { return x }
+      y Float = 2
+      return p(), y
+    }
+  `;
+
+  it('a List, a call on an actor, a captured name given to a map, a Float', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [4, 'list'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '1', re: [4, 2], ty: ['%t', 'List', ['Integer']], to: 'c' } },
+      { input: { id: '2', op: [4, 'actor'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '2', re: 'box', ty: 'Text', to: 'c' } },
+      { input: { id: '3', op: [4, 'passed'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '3', re: [[4, 4], [4, 4]], ty: [['%t', 'List', ['Integer']], ['%t', 'List', ['Integer']]], to: 'c' } },
+      { input: { id: '4', op: [4, 'float'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '4', re: [1.5, 2], ty: ['Float', 'Float'], to: 'c' } },
+    );
+  });
+});

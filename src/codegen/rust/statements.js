@@ -940,6 +940,8 @@ export function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines)
     } else if ((s.value.type === 'StateVar' || s.value.type === 'RefRead' || s.value.type === 'DotAccessExpr') && rustType(s.typeNameEnc) !== 'Value') {
       val = convertFromValue(val, s.typeNameEnc);
     } else if ((s.typeNameEnc === 'Text' || s.typeNameEnc === 'Blob') && s.value.type === 'StringLiteral') val += '.to_string()';
+  // A number written into a Float (\`x Float = 1.5\`) is an f64, not the Decimal its digits read as.
+  else if (s.typeNameEnc === 'Float' && (s.value.type === 'DecimalLiteral' || s.value.type === 'IntLiteral')) val = `${s.value.value}_f64`;
     if (!isIterExpr && isUnion(s.typeNameEnc) && s.value.type !== 'NullLiteral' && s.value.type !== 'IfExpr') val = `bv_val(${val})`;
     lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${val};`);
   }
@@ -1038,6 +1040,8 @@ function handleTypedAssign_Generic(s, typeEnv, fnDefs, I, lines) {
     // A call on a wrapped superclass answers with a Value.
     val = convertFromValue(`BvObject::pack(&${val})${rustOne()}`, s.typeNameEnc);
   } else if ((s.typeNameEnc === 'Text' || s.typeNameEnc === 'Blob') && s.value.type === 'StringLiteral') val += '.to_string()';
+  // A number written into a Float (\`x Float = 1.5\`) is an f64, not the Decimal its digits read as.
+  else if (s.typeNameEnc === 'Float' && (s.value.type === 'DecimalLiteral' || s.value.type === 'IntLiteral')) val = `${s.value.value}_f64`;
   // A bind from another name copies its value: the name may be read again. Into a slot of any
   // type (\`r Anything = n\`), a typed one is held as a Value.
   else if (s.value.type === 'Identifier' && /^[a-z_]\w*$/i.test(val)) {

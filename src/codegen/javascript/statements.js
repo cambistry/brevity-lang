@@ -260,8 +260,9 @@ function destructureSource(ctx, s) {
   return null;
 }
 
-export function genFunctionBodyCode(ctx, params, body, outerEnv = null, declaredReturnType = null) {
-  const { env: typeEnv } = buildTypeEnv(params, body, null, null, ctx.typeDecls);
+// \`outerTypes\`: the types of names from outside it (a lambda's captures).
+export function genFunctionBodyCode(ctx, params, body, outerEnv = null, declaredReturnType = null, outerTypes = null) {
+  const typeEnv = new Map([...(outerTypes ?? []), ...buildTypeEnv(params, body, null, null, ctx.typeDecls).env]);
   const savedTypeEnv = ctx.currentTypeEnv;
   ctx.currentTypeEnv = typeEnv;
   // A param hides a cell of its name inside the function: its name reads the param.
@@ -369,7 +370,7 @@ export function genFunctionBodyCode(ctx, params, body, outerEnv = null, declared
             const src = ctx.stateVarNames.has(v) ? `this.#${stateKey(v)}` : (ctx.ssaScope?.get(v) || jsIdent(v));
             code += `\n  this.#${fieldName} = ${src};`;
           }
-          ctx.lambdaHandlers.push({ name: lambdaName, varName: s.name, fn: s.value, captures: freeVars.map(v => ({ name: v, lambdaName })) });
+          ctx.lambdaHandlers.push({ name: lambdaName, varName: s.name, fn: s.value, captures: freeVars.map(v => ({ name: v, lambdaName, typeEnc: ctx.currentTypeEnv?.get(v) })) });
           const snap = snapshotCaptures(ctx, s.name, lambdaName, freeVars);
           if (snap) code += `\n  ${snap}`;
           code += emitBinding(s.name, `"${wireLabel(lambdaName)}"`);
@@ -847,7 +848,7 @@ export function genTypedAssignStmt(ctx, s, emitBinding, outerEnv, indent, counte
             const src = ctx.stateVarNames.has(v) ? `this.#${stateKey(v)}` : (ctx.ssaScope?.get(v) || jsIdent(v));
             captureCode += `\n${indent}this.#${fieldName} = ${src};`;
           }
-          const entry = { name: lambdaName, varName: s.name, fn: s.value, captures: freeVars.map(v => ({ name: v, lambdaName: `${lambdaName}_ov${ctx.lambdaCounter}` })) };
+          const entry = { name: lambdaName, varName: s.name, fn: s.value, captures: freeVars.map(v => ({ name: v, lambdaName: `${lambdaName}_ov${ctx.lambdaCounter}`, typeEnc: ctx.currentTypeEnv?.get(v) })) };
           ctx.lambdaCounter++;
           ctx.lambdaHandlers.push(entry);
           return captureCode;
@@ -864,7 +865,7 @@ export function genTypedAssignStmt(ctx, s, emitBinding, outerEnv, indent, counte
         const src = ctx.stateVarNames.has(v) ? `this.#${stateKey(v)}` : (ctx.ssaScope?.get(v) || jsIdent(v));
         captureCode += `\n${indent}this.#${fieldName} = ${src};`;
       }
-      ctx.lambdaHandlers.push({ name: lambdaName, varName: s.name, fn: s.value, captures: freeVars.map(v => ({ name: v, lambdaName })) });
+      ctx.lambdaHandlers.push({ name: lambdaName, varName: s.name, fn: s.value, captures: freeVars.map(v => ({ name: v, lambdaName, typeEnc: ctx.currentTypeEnv?.get(v) })) });
       const snap = snapshotCaptures(ctx, s.name, lambdaName, freeVars);
       if (snap) captureCode += `\n${indent}${snap}`;
       // Empty Function() initializer: body is empty, no binding needed (will be populated by << / >>)
@@ -1102,7 +1103,7 @@ export function genLocals(ctx, body, outerEnv) {
             const src = ctx.stateVarNames.has(v) ? `this.#${stateKey(v)}` : (ctx.ssaScope?.get(v) || jsIdent(v));
             captureCode += `\n        this.#${fieldName} = ${src};`;
           }
-          const entry = { name: lambdaName, varName: s.name, fn: s.value, captures: freeVars.map(v => ({ name: v, lambdaName: `${lambdaName}_ov${ctx.lambdaCounter}` })) };
+          const entry = { name: lambdaName, varName: s.name, fn: s.value, captures: freeVars.map(v => ({ name: v, lambdaName: `${lambdaName}_ov${ctx.lambdaCounter}`, typeEnc: ctx.currentTypeEnv?.get(v) })) };
           ctx.lambdaCounter++;
           ctx.lambdaHandlers.push(entry);
           return captureCode;
@@ -1175,7 +1176,7 @@ function genLiftedLambdaBind(ctx, s, emitBinding) {
     const src = ctx.stateVarNames.has(v) ? `this.#${stateKey(v)}` : (ctx.ssaScope?.get(v) || jsIdent(v));
     captureCode += `\n        this.#${fieldName} = ${src};`;
   }
-  if (!existing) ctx.lambdaHandlers.push({ name: lambdaName, selector, varName: s.name, fn: s.value, captures: freeVars.map(v => ({ name: v, lambdaName })) });
+  if (!existing) ctx.lambdaHandlers.push({ name: lambdaName, selector, varName: s.name, fn: s.value, captures: freeVars.map(v => ({ name: v, lambdaName, typeEnc: ctx.currentTypeEnv?.get(v) })) });
   const snap = snapshotCaptures(ctx, s.name, lambdaName, freeVars);
   if (snap) captureCode += `\n        ${snap}`;
   return captureCode + emitBinding(s.name, JSON.stringify(lambdaValue(selector, s.value)));
