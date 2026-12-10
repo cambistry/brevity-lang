@@ -1,5 +1,6 @@
 ---
 created: 2026-12-09
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/one-lookup-for-a-receiver-s-class
 ---
 # One lookup for a receiver's class
 
