@@ -152,7 +152,20 @@ What held up: the compile test is 815 cases, as on `main`; the js report, rerun 
 worktree, gives the stated 2690 of 3158; the sampled js failures are the compiler's, not the
 probe's (`a param of anything | bound | guard` raises on valid source).
 
+**Why nothing refused them.** The rows are expectations in a JS module: no Opre reader ever sees
+them. The reply that arrives goes through the runner's reader; the written one only through
+`onWire`, which brackets nothing and refuses nothing, and so rewrote an invalid form into a valid
+one before comparing. That is silent acceptance (memory/compiler.md). The runtimes' reader already
+refuses each of these: `_bv_wire_in` (src/codegen/javascript/runtime/wire.js:260) returns null for
+`{ re: [1], ty: ['Integer'] }`, `{ re: [[2, 3]], ty: [['%t', 'List', ['Integer']]] }` and
+`{ re: [[{ key: 'k' }]], ty: [':Entry'] }`, and takes `{ re: 1, ty: 'Integer' }`,
+`{ re: [2, 3], ty: ['%t', 'List', ['Integer']] }`, `{ re: [5, 'x'], ty: [...] }` and
+`{ re: [{ x: 5 }], ty: [...] }`.
+
 Before readying again:
+0. The matrix refuses an invalid written reply: each row's `re`/`ty` (and the named form's
+   `wanted`) goes through `_bv_wire_in` as the module loads, and one it refuses throws, naming
+   the row, before anything is built. Written first, so step 1's rewrite is checked by it.
 1. Write every `re` and `ty` in `READS`, `HARVESTED` and `PROGRAMS` in wire form, at every level:
    a one-slot tuple is its value; several values and names-only stay bracketed.
 2. Drop `onWire`; match a row's reply as written. The named form's `wanted` wraps the row's wire
