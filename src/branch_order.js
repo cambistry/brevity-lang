@@ -29,10 +29,11 @@ function asBranchBody(rest) {
   return rest.map(s => s.type === 'Reply' ? { ...s, type: 'Return' } : s);
 }
 
-// Branches run binds, writes and calls. A body that also makes an actor, binds
-// a function or destructures keeps its order as it is.
+// Branches run binds (a List's destructure among them), writes and calls. A body
+// that also makes an actor, binds a function or destructures a reply keeps its
+// order as it is.
 function canMove(s, classes) {
-  if (isReturn(s) || isGuard(s) || s.type === 'SetStatement' || s.type === 'ExprStatement') return true;
+  if (isReturn(s) || isGuard(s) || s.type === 'SetStatement' || s.type === 'ExprStatement' || s.type === 'ListDestructure') return true;
   if (s.type !== 'Assign' && s.type !== 'TypedAssign') return false;
   const value = s.value;
   if (value?.type === 'Function') return false;

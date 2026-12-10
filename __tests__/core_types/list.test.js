@@ -127,7 +127,7 @@ describe('List construction + destructure', () => {
         [h, ...t] = args
         return h
       }
-    `)).toThrow("'h' needs a type: nothing gives the List's elements one");
+    `)).toThrow("'h' needs a type: 'args' is its function's args, a tuple, not a List");
   });
 });
 

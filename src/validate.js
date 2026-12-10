@@ -1926,6 +1926,8 @@ function validateProgram(ast, options = {}) {
   checkInitOrder(ast);
   // Every bind is typed now that can be: what's left is refused, or kept untyped on purpose.
   refuseUntypedBinds(ast, remotesParsed);
+  // A List's destructure of a call, its items typed: a bind of the call's List first.
+  lowerListDestructureCalls(ast);
   registerServiceTypes(ast, remotesParsed);
   // Again, for the field reads on the values typed since.
   markFieldTypes(ast);
@@ -2182,6 +2184,9 @@ function refuseUntypedBinds(ast, remotesParsed) {
       for (const it of s.pattern || []) {
         if (typeof it?.name !== 'string' || it.discard || it.typeEnc !== undefined) continue;
         const each = !isList(t) ? undefined : it.rest ? t : listElement(t);
+        // Of a rest param: its function's args, a tuple, not a List.
+        const restOf = (s.source?.type === 'Identifier' || s.source?.type === 'RefRead') && scope.get(REST + s.source.name);
+        if (each === undefined && restOf) throw new Error(`'${it.name}' needs a type: '${s.source.name}' is its function's args, a tuple, not a List. Write it: '${it.name} T'`);
         if (each === undefined) throw new Error(`'${it.name}' needs a type: nothing gives the List's elements one. Write it: '${it.name} T'`);
         it.typeEnc = each;
       }
@@ -2532,7 +2537,15 @@ function valueTypeOf(v, scope, ctx) {
   }
   if (v.type === 'FunctionCallExpr' && actorValue(scope.get(callee(v)))) return 'Actor';
   // A dependency's sub-service (\`Svc.s\`).
-  if (v.type === 'DotAccessExpr') return receiverDoc({ object: v }, remotesParsed) ? 'Actor' : undefined;
+  if (v.type === 'DotAccessExpr') {
+    if (receiverDoc({ object: v }, remotesParsed)) return 'Actor';
+    // A required field of a value of a declared type (\`h.key\`, \`h\` an Entry a destructure
+    // gave): the field's type, as markFieldTypes (src/call_types.js) has it once items are typed.
+    const held = valueTypeOf(v.object, scope, ctx);
+    const decl = typeof held === 'string' ? (ctx.ast?.types || []).find(t => `:${t.name}` === held) : null;
+    const f = decl?.fields?.find(x => x.name === v.property);
+    return f && !(f.optional && f.defaultValue === undefined) ? f.paramTypeEnc : undefined;
+  }
   if (v.type === 'DotCallExpr') {
     // A document's function replying self (\`poke! () -> *\`), or a write on an actor
     // (\`c.inc!(5)\`): its receiver.
@@ -2599,6 +2612,8 @@ function valueTypeOf(v, scope, ctx) {
 // A lambda bound in a scope, under its name so marked: \`valueTypeOf\` types a call of it by
 // its replies.
 const LAMBDA = '\u0000lambda:';
+// A rest param's name, kept in scope beside its type: its values are its function's args.
+const REST = '\u0000rest:';
 // A function's call of itself, while its replies are typed: no type of its own, its other
 // replies give it.
 const RECURSES = Symbol('recurses');
@@ -2856,7 +2871,7 @@ function typeUntypedBinds(ast, onUntyped = null, onUntypedItems = null) {
     if (p.typeEnc !== undefined) env.set(p.name, p.typeEnc);
     else if (onUntyped && p.typeKind === 'ctor') env.set(p.name, 'Actor');
     // A rest param's values are of no shape known here (notes/tuple-is-a-form-2026-12-07.md).
-    else if (onUntyped && p.rest) env.set(p.name, 'Anything');
+    else if (onUntyped && p.rest) { env.set(p.name, 'Anything'); env.set(REST + p.name, true); }
     else env.delete(p.name);
   };
   const walk = (node, env, bound) => {
@@ -6704,6 +6719,39 @@ function writtenItem(item) {
   const cellItem = typeof item.shown === 'string' && / \*/.test(item.shown);
   const name = typeof item.shown === 'string' ? item.shown.replace(/ \*?\S.*$/, '') : item.name;
   return { name, typeNameEnc: item.typeEnc, cellItem };
+}
+
+// A List's destructure of a call (\`[h, ...t] = nums()\`, \`= b.get()\`) is a bind of the call's List,
+// then the destructure of that, as one written so is: each target reads a call's reply into the
+// List it is where a bind is typed with it. Its items are typed by now (refuseUntypedBinds).
+function lowerListDestructureCalls(ast) {
+  let seq = 0;
+  const listOfItems = (s) => {
+    const rest = s.pattern.find(it => it.rest && it.typeEnc !== undefined);
+    if (rest) return rest.typeEnc;
+    const one = s.pattern.find(it => !it.rest && !it.discard && it.typeEnc !== undefined);
+    return one ? listOf(one.typeEnc) : undefined;
+  };
+  const lower = (n) => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) {
+      for (let i = 0; i < n.length; i++) {
+        const s = n[i];
+        const call = s?.type === 'ListDestructure' && (s.source?.type === 'FunctionCallExpr' || s.source?.type === 'DotCallExpr');
+        const t = call ? listOfItems(s) : undefined;
+        if (t !== undefined) {
+          const name = `__ld${seq++}`;
+          n.splice(i, 0, { type: 'TypedAssign', name, typeNameEnc: t, value: s.source, ...(s.loc && { loc: s.loc }) });
+          s.source = { type: 'Identifier', name };
+          i++;
+        }
+        lower(n[i]);
+      }
+      return;
+    }
+    for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') lower(v);
+  };
+  lower(ast.actors);
 }
 
 function checkAnnotationValue(s, value, actorByName) {

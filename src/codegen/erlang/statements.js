@@ -801,7 +801,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
     }
 
     if (s.type === 'ListDestructure') {
-      genListDestructure(ctx, s, typeEnv, stmtCtx, ssaEnv, I, lines, i);
+      genListDestructure(ctx, s, typeEnv, stmtCtx, ssaEnv, I, lines, stmtIdx);
     }
 
     if (s.type === 'RefDecl') {

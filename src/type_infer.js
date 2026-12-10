@@ -143,7 +143,8 @@ function promoteNumeric(a, b) {
 // What a block-local bind makes its name, in the block's own copy of the env. A value
 // that can't be inferred leaves no entry, not the outer name's type.
 export function bindLocalType(env, s) {
-  if (s.type === 'DestructureAssign') {
+  // A destructure's items: each as validation typed it (a List's, its element or the List).
+  if (s.type === 'DestructureAssign' || s.type === 'ListDestructure') {
     for (const it of s.pattern || []) {
       if (it.discard || typeof it.name !== 'string') continue;
       if (known(it.typeEnc)) env.set(it.name, it.typeEnc);

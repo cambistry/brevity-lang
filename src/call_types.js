@@ -380,8 +380,8 @@ export function markFieldTypes(ast) {
         if ((n.type === 'TypedAssign' || n.type === 'RefDecl') && typeof n.name === 'string' && n.typeNameEnc !== undefined) env.set(n.name, n.typeNameEnc);
         // A bind with no type written, of a value whose type is known.
         if (n.type === 'Assign' && typeof n.name === 'string' && !env.has(n.name)) { const t = inferType(n.value, env); if (t !== undefined) env.set(n.name, t); }
-        // A destructure's typed items.
-        if (n.type === 'DestructureAssign') for (const it of n.pattern || []) if (typeof it?.name === 'string' && it.typeEnc !== undefined && !env.has(it.name)) env.set(it.name, it.typeEnc);
+        // A destructure's typed items (a List's: its element, or the List).
+        if (n.type === 'DestructureAssign' || n.type === 'ListDestructure') for (const it of n.pattern || []) if (typeof it?.name === 'string' && it.typeEnc !== undefined && !env.has(it.name)) env.set(it.name, it.typeEnc);
         // A lambda's typed param (\`(c Column) -> { c.slug }\`).
         if (n.type === 'Function') for (const p of n.params || []) if (p?.name && p.typeEnc !== undefined) env.set(p.name, p.typeEnc);
         for (const v of Object.values(n)) if (v && typeof v === 'object') scan(v);

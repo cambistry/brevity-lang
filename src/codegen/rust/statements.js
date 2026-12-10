@@ -3076,6 +3076,8 @@ function genRustStatementLine(s, typeEnv, I, makeRetExpr, retKeyword, lines) {
   } else if (s.type === 'DestructureAssign') {
     // A reply's values bound by position (a Dir entry's `read`, src/type_namespaces.js).
     genRustDestructureAssign(s, typeEnv, {}, `${I}    `, lines, 0, new Map());
+  } else if (s.type === 'ListDestructure') {
+    lines.push(genRustListDestructure(s, typeEnv, `${I}    `));
   } else {
     throw new Error(`rust: a '${s.type}' statement in a loop's body has no code`);
   }

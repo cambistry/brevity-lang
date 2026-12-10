@@ -97,6 +97,10 @@ let inlineSeq = 0;
 function inlineLocalCall(expr, expectedType, typeEnv, functionAnalysis, lines) {
   // Else its type is the function's: declared, or its last value's, its params typed.
   const fnNode = functionAnalysis.fnDefs.get(expr.callee.name)?.node;
+  // Inlined, its lines are binds and its reply, all the inline generator takes (statements.js);
+  // one with any other (a List's destructure) is called.
+  const INLINED = ['TypedAssign', 'Assign', 'Reply', 'Return', 'ImplicitReturn'];
+  if ((fnNode?.body || []).some(st => !INLINED.includes(st.type))) return false;
   const last = fnNode?.expr ?? bodyValue(fnNode?.body)?.expr;
   const own = () => declaredReturn(fnNode) ?? (last ? inferType(last, new Map([...typeEnv, ...(fnNode.params || []).map(p => [p.name, p.typeEnc])])) : undefined);
   const t = expectedType ?? inferType(expr, typeEnv) ?? own();

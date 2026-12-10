@@ -607,6 +607,7 @@ function genIfBlockStatements(ctx, body, tmpVar, _outerEnv) {
       // A list taken apart, as in a body: its temp numbered past the body's.
       lastTypedName = null;
       code += genListDestructureAssign(ctx, s, 1000 + (ctx.blockListIdx = (ctx.blockListIdx ?? 0) + 1));
+      if (ctx.currentTypeEnv) bindLocalType(ctx.currentTypeEnv, s);
     } else if (s.type === 'LaunchStatement') {
       // A launch of the actor's own function, as in a body: sent, not waited for.
       lastTypedName = null;
