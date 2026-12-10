@@ -48,3 +48,7 @@ perspective the note lacks; 2's clash is real.
 Done: reproduced on js (the generated `@f` arm: `#_selfRead(_bv_ans, f, …)`, `f` the parent's
 address). No code yet. Next, once answered: the translation on js, erlang and rust, and a test
 on every target (bare, named, bound; a lambda capturing a name of the actor's function).
+
+## Answer
+
+Agree: 1
