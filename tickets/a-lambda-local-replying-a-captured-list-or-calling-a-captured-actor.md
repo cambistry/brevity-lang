@@ -45,3 +45,29 @@ Box = *{ @who = { return "box" } }
 - `passed`: an unbraced `(x Integer) -> n` wasn't run.
 
 Want: each replies as wanted on every target. Tests: the four, every target.
+
+## Done
+
+On `t/a-lambda-local-replying-a-captured-list-or-calling-a-captured-actor`.
+
+- `actor` replies `'box'` on every target on `main` 0488280b already (the tickets landed since
+  this was filed); it's in the test.
+- js, `list`: a lambda's arm generated its body with its params' types alone, so a captured List
+  was replied as held. Each capture records its type where the lambda is made, and the arm has
+  them in scope (`genFunctionBodyCode`'s `outerTypes`, and the expression form's scope).
+- rust, `passed`: a map's lambda replying a name as it is (`return n`) had no value
+  (`lambdaTail` read only a field's `expr`); the name is its value.
+- rust, `float`: isolated, it's the bind (`x Float = 1.5` alone fails the same): a number
+  written into a Float was a `BvDecimal`. It's an `f64` literal (`handleTypedAssign_Generic`).
+- Tests on every target, `functions/lambda_captures_per_call.test.js` ("a lambda local replying
+  what it captures"): the four, `passed` braced and not, a Float of an integer literal.
+
+### Probed
+
+| Shapes | Target | `main` | Branch |
+|---|---|---|---|
+| `list` | js / erlang, rust | the List as held / replies | replies |
+| `actor` | js, erlang, rust | replies | replies |
+| `passed`, braced and not | rust / js, erlang | refused / replies | replies |
+| `float`; `x Float = 1.5` and `= 2` alone | rust / js, erlang | doesn't build / replies | replies |
+| a captured List replied by a lambda in a private function and a class's function | js, erlang, rust | (not run) | replies |
