@@ -17,5 +17,3 @@ which `npm run test` doesn't cover: the board project runs it. Bisect from `44d1
 `474bb42f` (Fix: js doesn't tag an empty List a type's function gives as the type) fixed this,
 landed without this slug: an empty List a type's function replied was tagged `:Lines`. The lists
 test is green on main (2026-12-02), with `@cards` unchanged; nothing left to do here.
-
-testing edit
