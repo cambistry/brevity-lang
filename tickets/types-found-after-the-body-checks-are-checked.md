@@ -1,6 +1,6 @@
 ---
 created: 2026-12-08
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/types-found-after-the-body-checks-are-checked
+commit: https://github.com/cambistry/brevity-lang/commit/ced952d76ab12e5f6fafd397a7b1fc6537476652
 ---
 # Types found after the body checks are checked
 
