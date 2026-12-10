@@ -30,7 +30,7 @@ Integer (`x Integer = 1.0`) is a compile error, whatever its value.
 ## Blocked (2026-12-10): on `the-reply-shape-matrix-builds-through-each-target-s-compiler`
 
 The ticket reads the reply-shape report before and after (no row worse, the rows turned green
-named); the report lands with that ticket, parked on the user's go to rerun it. Once it lands:
+named); the report lands with that ticket, in Review. Once it lands:
 rebase, run `npm run report:shapes` on `main` and on the branch with `--json` and `--against`, write
 the result here, the full suite, `review.mjs`. Everything else is done.
 

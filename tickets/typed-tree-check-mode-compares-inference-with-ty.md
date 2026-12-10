@@ -13,7 +13,7 @@ in the note. It measures the gap before phase 2, and each entry is a bug in one 
 
 ## Blocked (2026-12-10): on `typed-tree-bindings-and-one-typing-pass`
 
-The `ty` it compares against comes from that ticket's typing pass, parked (itself on
+The `ty` it compares against comes from that ticket's typing pass, parked (itself waiting on
 `the-reply-shape-matrix-builds-through-each-target-s-compiler`). Nothing done here yet.
 
 Next, once it lands: the mode (`BV_TYPE_CHECK=<log file>`) wraps `inferType`, `valueTypeOf`,

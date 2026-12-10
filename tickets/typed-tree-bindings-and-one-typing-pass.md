@@ -59,7 +59,7 @@ Supersedes the Want above where they differ.
 ## Blocked (2026-12-10): on `the-reply-shape-matrix-builds-through-each-target-s-compiler`
 
 The matrix test (Re-scoped, 6) reads `__tests__/types/reply_shapes.js`, which that ticket adds; it
-is parked on the user's go to rerun its report. Once it lands: rebase, add
+is in Review. Once it lands: rebase, add
 `__tests__/types/typing_pass_matrix.test.js` (each shape compiled through `compileAst`, its
 function's `replyTy` admitting the read's written `ty`: equal, a union holding it, `Anything`, or
 `Tuple` for any entries; a function found by `name` or `sourceName`, a cell-reading private one
