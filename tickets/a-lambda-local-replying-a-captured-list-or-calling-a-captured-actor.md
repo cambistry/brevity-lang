@@ -1,5 +1,6 @@
 ---
 created: 2026-12-09
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-lambda-local-replying-a-captured-list-or-calling-a-captured-actor
 ---
 # A lambda local replying a captured List, or calling a captured actor
 
