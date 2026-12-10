@@ -100,4 +100,5 @@ Each phase ends green, with the matrix no worse.
 - Whether each target's in-memory values already describe themselves: rust holds many as JSON,
   where Text and an address are both strings and number kinds may collapse.
 - Which of today's ~100 validate passes need types, and so where each falls in the new order.
+  Answered in `typed-tree-pass-inventory-2026-12-10.md`.
 - `opre-untagged-scalars-2026-12-09.md` stays a separate proposal; nothing here depends on it.
