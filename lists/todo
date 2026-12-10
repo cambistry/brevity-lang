@@ -11,7 +11,6 @@ a-tuple-alone-in-a-call-s-parens-is-its-args
 erlang-a-call-on-an-actor-replied-through-anything-goes-to-null
 narrowing-anything-to-a-type-its-value-isn-t
 a-lambda-passed-as-an-arg-is-not-checked-against-its-param
-opre-scalars-travel-untagged
 build-board-in-rust-and-profile-for-speed
 a-workstation-should-have-one-handle-for-all-windows-and
 erlang-an-instance-s-member-read-through-a-constructor-param-or-in-a-lambda-replies-null
