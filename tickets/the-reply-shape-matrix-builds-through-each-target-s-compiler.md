@@ -89,3 +89,8 @@ be withheld because it fails (memory/testing.md). So it lands as a report, not a
 - When every row passes on every target, it becomes a jest test, run in the suite: the ticket that
   turns the last row green makes it one.
 - The compile-only matrix test on `main` stays a test meanwhile (it's green).
+
+## Decision (2026-12-09, the user's): harvest only exact wanted replies
+
+A row is harvested only from a ticket that states its wanted reply exactly. The report's summary
+lists the tickets left unharvested, by slug.

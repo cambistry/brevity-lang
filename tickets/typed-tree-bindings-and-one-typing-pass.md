@@ -22,3 +22,8 @@ Tests: the typing pass's `ty` for each shape of the reply-shape matrix's reads, 
 
 The reply-shape matrix's report (`the-reply-shape-matrix-builds-through-each-target-s-compiler`)
 is read before and after: no row worse, the rows turned green named in the Done section.
+
+## Decision (2026-12-09, the user's): re-scope and go on
+
+In a self-supervised run, the re-scope is written into this ticket and the work starts at once; the
+user reviews the scope with the work in Review.

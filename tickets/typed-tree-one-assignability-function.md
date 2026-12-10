@@ -20,3 +20,9 @@ every target, compiled and run.
 
 The reply-shape matrix's report (`the-reply-shape-matrix-builds-through-each-target-s-compiler`)
 is read before and after: no row worse, the rows turned green named in the Done section.
+
+## Decision (2026-12-09, the user's): exact and at least as wide
+
+A literal goes only into a numeric type at least as wide as its own that holds it exactly: an
+Integer literal into a Decimal or a Float, a Decimal literal into a Float. A Decimal literal into an
+Integer (`x Integer = 1.0`) is a compile error, whatever its value.
