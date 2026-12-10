@@ -956,7 +956,9 @@ ${subRegLines.join('\n')}
         ? `self.state.get("${stateKey(calleeName)}").cloned().unwrap_or(Value::Null)`
         : rustSsaResolve(calleeName);
       const callArgs = (expr.args || []).filter(a => a.type !== 'NamedArgsBag');
-      if (callArgs.length === 0) {
+      // Its named args, the last value a map of them, as any call's are.
+      const named = Object.entries((expr.args || []).find(a => a.type === 'NamedArgsBag')?.fields ?? {});
+      if (callArgs.length === 0 && named.length === 0) {
         return fnValueTyped(expr, `{ let _cfr = ${callFnCode(calleeRef, '&Value::Object(Map::new())')}; BvObject::pack(&_cfr)${rustOneOrNull()} }`);
       }
       // Pre-compute nested call_fn/self_send args to avoid double &mut self borrow
@@ -966,7 +968,7 @@ ${subRegLines.join('\n')}
         precomputes.push(`let _fn_ref = ${calleeRef};`);
       }
       const fnRef = G.ctx.stateVarNames.has(calleeName) ? '_fn_ref' : rustSsaResolve(calleeName);
-      const argExprs = callArgs.map((a, i) => {
+      const argVal = (a, i) => {
         const raw = genRustExpr(a, typeEnv, eCtx);
         if (raw.includes('self.call_fn') || raw.includes('self.self_send')) {
           const tmp = `_fnarg_${i}`;
@@ -975,9 +977,14 @@ ${subRegLines.join('\n')}
         }
         const t = typeEnv.get(a.name) || inferLiteralType(a);
         return toJsonValue(raw, orAny(t));
-      }).join(', ');
+      };
+      const argExprs = callArgs.map(argVal);
+      const namedInserts = named.map(([k, e], i) => `_nm.insert(${JSON.stringify(k)}.to_string(), ${argVal(e, callArgs.length + i)});`);
+      const payload = named.length
+        ? `&{ let mut _arr: Vec<Value> = vec![${argExprs.join(', ')}]; let mut _nm = Map::new(); ${namedInserts.join(' ')} _arr.push(Value::Object(_nm)); Value::Array(_arr) }`
+        : `&Value::Array(vec![${argExprs.join(', ')}])`;
       const preStr = precomputes.length > 0 ? precomputes.join(' ') + ' ' : '';
-      return fnValueTyped(expr, `{ ${preStr}let _cfr = ${callFnCode(fnRef, `&Value::Array(vec![${argExprs}])`)}; BvObject::pack(&_cfr)${rustOneOrNull()} }`);
+      return fnValueTyped(expr, `{ ${preStr}let _cfr = ${callFnCode(fnRef, payload)}; BvObject::pack(&_cfr)${rustOneOrNull()} }`);
     }
     const callee = genRustExpr(expr.callee, typeEnv, eCtx);
     const callArgs = (expr.args || []).filter(a => a.type !== 'NamedArgsBag');

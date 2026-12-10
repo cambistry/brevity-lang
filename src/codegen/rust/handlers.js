@@ -97,6 +97,9 @@ let inlineSeq = 0;
 function inlineLocalCall(expr, expectedType, typeEnv, functionAnalysis, lines) {
   // Else its type is the function's: declared, or its last value's, its params typed.
   const fnNode = functionAnalysis.fnDefs.get(expr.callee.name)?.node;
+  // One with a rest param takes the args whole: it's called through its value, not inlined by
+  // position.
+  if (fnNode?.params?.some(p => p.rest)) return false;
   const last = fnNode?.expr ?? bodyValue(fnNode?.body)?.expr;
   const own = () => declaredReturn(fnNode) ?? (last ? inferType(last, new Map([...typeEnv, ...(fnNode.params || []).map(p => [p.name, p.typeEnc])])) : undefined);
   const t = expectedType ?? inferType(expr, typeEnv) ?? own();
@@ -526,9 +529,11 @@ function genRustLambdaArms(start, privateFns) {
       }
     }
 
-    // Destructure params from _s
-    const paramTypes = new Map(params.map(p => [p.name, envTypeOf(p)]));
+    // Destructure params from _s. A rest param is the args whole, a Tuple, as a handler's is.
+    const paramTypes = new Map(params.map(p => [p.name, p.rest ? 'Tuple' : envTypeOf(p)]));
     for (const p of orderParamsForDefaults(params)) {
+      // Untagged, its last map is its named ones, as a handler's rest takes them.
+      if (p.rest) { lambdaLines.push(`                let ${rustIdent(p.name)} = BvObject::args(payload, None, true);`); continue; }
       const accessor = genRustDefaulted(p, `_s.positional.get(${params.indexOf(p)}).cloned()`, paramTypes);
       if (hasType(p)) {
         lambdaLines.push(`                let ${rustIdent(p.name)}: ${rustType(p.typeEnc)} = ${convertFromValue(accessor, p.typeEnc)};`);
@@ -539,7 +544,7 @@ function genRustLambdaArms(start, privateFns) {
 
     // Generate body — use full body codegen for multi-statement lambdas
     const capTypeEnv = new Map([
-      ...params.map(p => [p.name, envTypeOf(p)]),
+      ...params.map(p => [p.name, p.rest ? 'Tuple' : envTypeOf(p)]),
       ...(captures || []).map(c => [c.name, c.isFn || c.typeEnc === undefined ? 'Integer' : c.typeEnc]),
     ]);
     if (fnNode.body && fnNode.body.length > 0) {

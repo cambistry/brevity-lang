@@ -30,6 +30,20 @@ describe('structure — runtime', () => {
     @accessSecond = (...args) x = args[1];   return result: x
     @accessNamed  = (...args) x = args["a"]; return result: x
 
+    \ a lambda's rest param
+    @lambdaRest = () -> {
+      w = (...a) -> a[1]
+      return w(1, "b")
+    }
+    @lambdaRestBraced = () -> {
+      w = (...a) -> { return a[0] }
+      return w(3, "b")
+    }
+    @lambdaRestNamed = () -> {
+      w = (...a) -> a["k"]
+      return w(1, k: "n")
+    }
+
     \ a tuple built in parens
     @constructClosure = (
       ...args
@@ -193,6 +207,17 @@ describe('structure — runtime', () => {
 
   it('tuple literal — (v, k: v) builds a mixed tuple', async () => {
     await expectBehavior(script, { input: { id: '6', op: 'constructMixed', from: 'c' } }, { output: { id: '6', re: [1, 2, { x: 'extra' }], ty: ['Integer', 'Integer', { x: 'Text' }], to: 'c' } });
+  });
+
+  it('a lambda\'s rest param: its args by place, braced, and by name', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'lambdaRest', from: 'c' } },
+      { output: { id: '1', re: ['b'], ty: ['Text'], to: 'c' } },
+      { input: { id: '2', op: 'lambdaRestBraced', from: 'c' } },
+      { output: { id: '2', re: [3], ty: ['Integer'], to: 'c' } },
+      { input: { id: '3', op: 'lambdaRestNamed', from: 'c' } },
+      { output: { id: '3', re: ['n'], ty: ['Text'], to: 'c' } },
+    );
   });
 
   // ═══════════════════════════════════════════════════════════════════════════════

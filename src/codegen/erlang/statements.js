@@ -1463,8 +1463,8 @@ function genParamDestructure(params, indent, { ctx = null, afterBind = null, mes
   const lines = [];
   const hasPositional = params.some(p => p.positional && !p.rest);
   const rest = params.find(p => p.rest);
-  // By the message's tags, else by these params: whether any is named.
-  const named = params.some(p => p.positional === false && !p.rest);
+  // By the message's tags, else by these params: whether any is named. A rest takes named ones too.
+  const named = !!rest || params.some(p => p.positional === false && !p.rest);
   const unpack = message ? `bv_object_args(Payload, ${message}, ${named})` : `bv_object_shaped(Payload, ${named})`;
 
   if (rest) {
