@@ -1,3 +1,5 @@
+a-guarded-call-on-a-nullable-cell-s-instance-replies-wrong
+a-rebound-actor-name-is-an-internal-error
 erlang-a-lambda-passed-to-an-instance-that-calls-it-back-hangs
 a-private-function-passed-by-name-to-an-instance-errors-on-erlang-and-rust
 opre-scalars-travel-untagged
