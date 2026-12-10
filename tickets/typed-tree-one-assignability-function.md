@@ -81,5 +81,6 @@ On `t/typed-tree-one-assignability-function` (`WIP:` commits):
 | a literal arg among clauses (`first(2)`, `kind(2)`) | js and erlang differ | the same as `main` (filed) |
 | every reply-shape matrix shape (3136 js and erlang, 3136 rust) | — | generated code identical to `main`'s, every target |
 
-Run on js, erlang and rust (the test file: browser too). Not probed: a literal into a cell write
-(`c <- 2` for a Decimal cell): the bind check judges it as a bind, untested here.
+| a cell write, `d <- 2` (Decimal), `f <- 1.5` (Float), then arithmetic | — | 2.5 and 0.75, js and erlang |
+
+Run on js, erlang and rust (the test file: browser too).
