@@ -108,3 +108,12 @@ run = (f Function) -> { return f() }
 | `w = () -> b.get()`, `return run(&w)` | js, erlang: "internal: a reply's value reached … codegen with no type"; rust compiles |
 | `w = () -> b.pair()`, `x Integer, y Integer = w()` (untyped too) | every target: "Arity mismatch: 'w()' returns 1 positional value, and this destructure takes 2" |
 
+
+## Blocked (2026-12-09)
+
+Waits on `one-lookup-for-a-receiver-s-class` (in Review), its sibling: that branch rewrites the
+functions this one would make the one answer from (src/validate.js `resolveCall`, which takes a
+receiver expression and a union's classes; `forwardFrom`, given a scope, a lambda local's forwards
+included; `callReturns`, merging a union's methods as paths). Started from `main`, the two would
+rewrite the same code apart. Nothing done. Next, once it lands: branch from `main`, survey the
+askers listed above against the code as it then is.
