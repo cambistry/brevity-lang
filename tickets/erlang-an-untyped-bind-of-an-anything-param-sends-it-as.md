@@ -1,6 +1,6 @@
 ---
 created: 2026-12-09
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/erlang-an-untyped-bind-of-an-anything-param-sends-it-as
+commit: https://github.com/cambistry/brevity-lang/commit/8f20e39358a621238709e84c04dfa6603a17f850
 ---
 # Erlang: an untyped bind of an Anything param sends it `$as`
 
