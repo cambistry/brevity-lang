@@ -76,7 +76,16 @@ Want: the matrix is the specification and the regression net (the note, decision
 4. **Rows harvested** from the open tickets' wanted replies (To Do, Exterminate, Inbox): each
    ticket's case a row, the ticket named beside it.
 
-Open, the user's: the matrix will be red on many rows until phases 2 and 3 land, and a red test
-can't land, nor can a row be withheld because it fails (memory/testing.md). Either it lands as a
-report (a script printing each row's result per target, not a test) and becomes a test when it's
-green, or it waits on phases 2 and 3.
+## Decision (2026-12-09, the user's): a report until it's green
+
+The matrix fails many rows until phases 2 and 3 land, and a failing test can't land, nor can a row
+be withheld because it fails (memory/testing.md). So it lands as a report, not a test:
+- A script (`scripts/`, run by an npm script) builds and runs each row on every target and prints
+  each row's result per target: pass, or what it replied against what's written. It exits 0 either
+  way; it's a measurement, not a gate. Nothing in it skips or hides a row.
+- Its summary (rows passing per target, failures grouped by cause) is what each typed-tree ticket
+  reads before and after: a ticket leaves no row worse than it found it, and names the rows it
+  turned green.
+- When every row passes on every target, it becomes a jest test, run in the suite: the ticket that
+  turns the last row green makes it one.
+- The compile-only matrix test on `main` stays a test meanwhile (it's green).

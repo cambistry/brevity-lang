@@ -11,3 +11,6 @@ Want: src/codegen/rust reads each expression's and binding's `ty`, and never inf
 `isStateChildCall`, `selfSpawnedRefs`, `instanceLocals`) go, and its fallbacks with them (an
 unknown type as `Value`, a conversion to a type's default). A missing `ty` throws, as a compiler
 bug. The check mode's entries for rust are each settled.
+
+The reply-shape matrix's report (`the-reply-shape-matrix-builds-through-each-target-s-compiler`)
+is read before and after: no row worse, the rows turned green named in the Done section.

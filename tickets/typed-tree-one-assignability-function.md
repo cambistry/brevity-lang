@@ -17,3 +17,6 @@ Float, a Decimal literal into a Float; a Float literal into a Decimal refused).
 
 Tests: the literal rule in each place (a bind, a default, a return, an arg, a term's field), on
 every target, compiled and run.
+
+The reply-shape matrix's report (`the-reply-shape-matrix-builds-through-each-target-s-compiler`)
+is read before and after: no row worse, the rows turned green named in the Done section.

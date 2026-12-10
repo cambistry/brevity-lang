@@ -19,3 +19,6 @@ Want:
   (`typed-tree-check-mode-compares-inference-with-ty`).
 
 Tests: the typing pass's `ty` for each shape of the reply-shape matrix's reads, in each place.
+
+The reply-shape matrix's report (`the-reply-shape-matrix-builds-through-each-target-s-compiler`)
+is read before and after: no row worse, the rows turned green named in the Done section.

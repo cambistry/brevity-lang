@@ -10,3 +10,6 @@ Want: src/codegen/erlang reads each expression's and binding's `ty`, and never i
 `inferType` calls and its receiver lookups by form (`heldInstance`, `selfSpawnedRefs`,
 `mayHoldBuiltActor`) go, and its fallbacks with them. A missing `ty` throws, as a compiler bug.
 The check mode's entries for erlang are each settled.
+
+The reply-shape matrix's report (`the-reply-shape-matrix-builds-through-each-target-s-compiler`)
+is read before and after: no row worse, the rows turned green named in the Done section.
