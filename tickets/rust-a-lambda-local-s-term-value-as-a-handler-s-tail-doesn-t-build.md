@@ -1,0 +1,20 @@
+---
+created: 2026-12-09
+---
+# rust: a lambda local's term value as a handler's tail doesn't build
+
+Found probing `js-a-term-value-as-a-function-s-value-replies-its-in-memory-form`. On `main`
+(edd1ede8) and on that branch.
+
+```brevity
+term Q(Integer, n: Integer)
+@go = {
+  h = () -> { Q(0, n: 1) }
+  h()
+}
+```
+
+rust: cargo `error[E0425]: cannot find value 'h' in this scope`. js (on that branch) and erlang
+reply `re: [0, { n: 1 }]`, `ty: ':Q'`.
+
+Want: it builds and replies so on rust. Tests: runtime, every target.
