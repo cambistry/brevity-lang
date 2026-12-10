@@ -142,6 +142,8 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
   }
   const mutableVars = findMutableVars(body);
   const functionAnalysis = analyzeFunctions(body, mutableVars, typeEnv);
+  // Its value isn't among its statements: what that calls of its local functions is read there.
+  functionAnalysis.tailValue = implicitReturn?.expr ?? null;
   const refNames = new Set(body.filter(s => s.type === 'RefDecl').map(s => s.name));
   G.ctx.refNames = refNames;
 
@@ -866,6 +868,7 @@ function genRustChildPublicFnCode(fn, eCtx, classTypes = new Map(), isPublic = f
   for (const [n, t] of classTypes) if (!typeEnv.has(n)) typeEnv.set(n, t);
   const mutableVars = findMutableVars(body);
   const functionAnalysis = analyzeFunctions(body, mutableVars, typeEnv);
+  functionAnalysis.tailValue = implicitReturn?.expr ?? null;
   const refNames = new Set(body.filter(s => s.type === 'RefDecl').map(s => s.name));
   G.ctx.refNames = refNames;
 

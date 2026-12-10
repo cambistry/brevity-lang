@@ -115,6 +115,38 @@ describe('a bind of a param of anything', () => {
   });
 });
 
+// A bind of the actor's cell, a type written or not, holds its value.
+describe('a bind of a cell', () => {
+  const script = `
+    c *Integer = 1
+    t *Text = "x"
+    @untyped = {
+      v = c
+      return v
+    }
+    @text = {
+      v = t
+      return v
+    }
+    viaPrivate = {
+      v = c
+      return v
+    }
+    @private = { return viaPrivate() }
+  `;
+
+  it('untyped, of an Integer and a Text; in a private function', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'untyped', from: 'c' } },
+      { output: { id: '1', re: 1, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: 'text', from: 'c' } },
+      { output: { id: '2', re: 'x', ty: 'Text', to: 'c' } },
+      { input: { id: '3', op: 'private', from: 'c' } },
+      { output: { id: '3', re: 1, ty: 'Integer', to: 'c' } },
+    );
+  });
+});
+
 // A bind of arithmetic on names a destructure of an own call gives: typed by the reply's
 // types, as the names are.
 describe('a bind of arithmetic on destructured names', () => {

@@ -288,7 +288,10 @@ function handleTypedAssign_ActorFnCall(s, typeEnv, fnDefs, I, lines, fns) {
   const oneExpression = (a) => (a.type === 'Function' ? oneExpressionFn(a)
     : a.type === 'FnRef' && fnDefs.get(a.name) ? oneExpressionFn(fnDefs.get(a.name).node) : true);
   // And only a body of binds and its reply: any other statement takes the general path too.
-  const inlinable = (f) => (f.body || []).every(st => ['TypedAssign', 'Assign', 'Reply', 'ImplicitReturn', 'Return'].includes(st.type));
+  // Inlined, it's one value (inlinedValue): a reply of a named one, or of several, is a call.
+  const positional = (f) => f.key === undefined && !('sigil' in f) && !f.spread;
+  const oneValue = (st) => !['Reply', 'Return'].includes(st.type) || (st.fields?.length === 1 && positional(st.fields[0]));
+  const inlinable = (f) => (f.body || []).every(st => ['TypedAssign', 'Assign', 'Reply', 'ImplicitReturn', 'Return'].includes(st.type) && oneValue(st));
   const fnDef = hasFunctionArgs && s.value.args.every(oneExpression) && fns ? fns.find(f => f.name === s.value.callee.name && inlinable(f)) : null;
   if (fnDef && hasFunctionArgs) {
     // Inline the fn body, resolving function params
@@ -2217,6 +2220,15 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
             if (j === i) continue;
             walkRefs(body[j]);
           }
+          // The function's value, when it isn't among its statements (a handler's tail): a call
+          // of it there is inlined only with params (inlineLocalCalls); any other goes through
+          // the value.
+          const tail = functionAnalysis.tailValue;
+          if (!needsBinding && tail) {
+            const inlined = tracked.node.params?.length && !tracked.recursive;
+            if (tail.type === 'FunctionCallExpr' && tail.callee?.name === s.name && inlined) (tail.args || []).forEach(walkRefs);
+            else walkRefs(tail);
+          }
           if (needsBinding) {
             genRustLiftedLambda(s, tracked.node, typeEnv, I, lines);
           }
@@ -2280,9 +2292,10 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
       } else {
         // Use known type from typeEnv for proper Rust type
         const knownType = typeEnv.get(s.name);
-        if (knownType && (s.value.type === 'IfExpr' || s.value.onceRead)) {
-          // An \`if\`, or a read made once, of a known type: generated as a bind with the type written
-          // is, each branch or the read converted to it.
+        const cellRead = (s.value.type === 'Identifier' || s.value.type === 'RefRead') && G.ctx.stateVarNames?.has(s.value.name);
+        if (knownType && (s.value.type === 'IfExpr' || s.value.onceRead || cellRead)) {
+          // An \`if\`, a read made once, or a read of the actor's cell (a Value), of a known type:
+          // generated as a bind with the type written is, each branch or the read converted to it.
           genRustTypedAssign({ ...s, type: 'TypedAssign', typeNameEnc: knownType }, typeEnv, fnDefs, sCtx, I, lines, i, body, mutableVars, fns, functionAnalysis);
         } else if (knownType) {
           let val = genRustExpr(s.value, typeEnv);

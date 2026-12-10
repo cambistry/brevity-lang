@@ -721,3 +721,4 @@ opre-a-one-slot-tuple-should-travel-as-its-value
 erlang-a-lambda-local-reading-an-instance-s-field-replies-null
 erlang-an-untyped-bind-of-an-anything-param-sends-it-as
 a-function-value-passed-to-a-class-s-function-errors
+rust-reply-shapes-that-don-t-build

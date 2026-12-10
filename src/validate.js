@@ -5055,7 +5055,9 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
       } else if (a.positional === false && a.name) {
         named.set(a.name, a.expr);
       } else {
-        positional.push(a);
+        // An arg written in a call's parens is its value; a dot call's is held as \`{ expr }\`.
+        // (A lambda's \`expr\` is its body, so the holder is told by its \`positional\`.)
+        positional.push(a.positional === true ? a.expr : a);
       }
     }
     return { named, positional };
@@ -5114,7 +5116,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     for (let i = 0; i < call.positional.length && i < sigPos.length; i++) {
       const sp = sigPos[i];
       if (sp.typeEnc === undefined) continue;
-      const argExpr = call.positional[i]?.expr || call.positional[i];
+      const argExpr = call.positional[i];
       wantsValue(argExpr, sp, `${label} positional arg ${i + 1}`);
       const argType = argTypeOf(argExpr) ?? soleCallType(argExpr);
       if (argType === undefined) continue;
@@ -5436,7 +5438,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     const { sigPos, sigNamed } = clauseArity({ params });
     const restPos = params.find(p => p.positional && p.rest);
     const fits = [
-      ...call.positional.map((a, i) => argFit(a?.expr || a, sigPos[i] ?? restPos)),
+      ...call.positional.map((a, i) => argFit(a, sigPos[i] ?? restPos)),
       ...sigNamed.filter(p => call.named.has(p.key || p.name)).map(p => argFit(call.named.get(p.key || p.name), p)),
     ];
     return fits.includes('no') ? 'no' : fits.includes('maybe') ? 'maybe' : 'yes';
