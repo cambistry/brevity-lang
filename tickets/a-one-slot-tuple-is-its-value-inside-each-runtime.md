@@ -28,6 +28,6 @@ Want:
    class's function, a lambda) is its value; a bracketed one arriving is refused, a request with
    `bad_op` and a reply as malformed (the reply half has no test today).
 
-Settled (the user, 2026-12-10): a one-element List is told from a tuple as on the wire, by its
-List tag. A prompt follow-up of the one-slot rule's work, to make the runtimes consistent with
+Settled (the user, 2026-12-10): a value always carries its type, inside as on the wire
+(`typed-tree-2026-12-09.md`, decision 7), so a one-element List is never taken for a tuple. A prompt follow-up of the one-slot rule's work, to make the runtimes consistent with
 it; the order of targets is free.
