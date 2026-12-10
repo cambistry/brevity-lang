@@ -26,7 +26,7 @@ export const DECLS = `
 export const READS = [
   { name: 'a literal', expr: '1', type: 'Integer',
     re: 1, ty: 'Integer' },
-  { name: 'a cell', members: 'c *Integer = 1', expr: 'c', type: 'Integer',
+  { name: 'a cell', members: 'cell *Integer = 1', expr: 'cell', type: 'Integer',
     re: 1, ty: 'Integer' },
   { name: 'an untyped bind of the actor', members: 'fb = 2', expr: 'fb', type: 'Integer',
     re: 2, ty: 'Integer' },
@@ -36,15 +36,15 @@ export const READS = [
     re: 3, ty: 'Integer' },
   { name: 'a typed local', local: 'lt Text = "x"', expr: 'lt', type: 'Text',
     re: 'x', ty: 'Text' },
-  { name: 'a published constructor param of an instance', members: 'b = Box(1, label: "y")', expr: 'b.label', type: 'Text',
+  { name: 'a published constructor param of an instance', members: 'bx = Box(1, label: "y")', expr: 'bx.label', type: 'Text',
     re: 'y', ty: 'Text' },
-  { name: 'a cell of an instance', members: 'b = Box(1, label: "y")', expr: 'b.count', type: 'Integer',
+  { name: 'a cell of an instance', members: 'bx = Box(1, label: "y")', expr: 'bx.count', type: 'Integer',
     re: 0, ty: 'Integer' },
   { name: 'a call of an own function', members: 'one = () -> { return 1 }', expr: 'one()', type: 'Integer',
     re: 1, ty: 'Integer' },
   { name: 'a call of an own public function', members: '@pub = { return 1 }', expr: '@pub()', type: 'Integer',
     re: 1, ty: 'Integer' },
-  { name: 'a call on an instance', members: 'b = Box(1, label: "y")', expr: 'b.get()', type: 'Integer',
+  { name: 'a call on an instance', members: 'bx = Box(1, label: "y")', expr: 'bx.get()', type: 'Integer',
     re: 2, ty: 'Integer' },
   { name: 'a call of a lambda local', local: 'q = () -> 4', expr: 'q()', type: 'Integer',
     re: 4, ty: 'Integer' },
@@ -52,7 +52,7 @@ export const READS = [
     arg: '() -> 1', re: 1, ty: 'Integer' },
   { name: 'a call of two values', members: 'pair = () -> { return 1, 2 }', expr: 'pair()', type: null,
     re: [1, 2], ty: ['Integer', 'Integer'] },
-  { name: 'a call of two values on an instance', members: 'b = Box(1, label: "y")', expr: 'b.pair()', type: null,
+  { name: 'a call of two values on an instance', members: 'bx = Box(1, label: "y")', expr: 'bx.pair()', type: null,
     re: [1, 2], ty: ['Integer', 'Integer'] },
   { name: 'an element of a local List', local: 'xs List[Integer] = [1, 2]', expr: 'xs[0]', type: 'Integer | null',
     re: 1, ty: 'Integer' },
@@ -280,8 +280,8 @@ export const HARVESTED = [
 
   // a-cell-typed-as-a-function-s-signature-isn-t-called (before the write; after: PROGRAMS)
   { ticket: 'a-cell-typed-as-a-function-s-signature-isn-t-called', name: "a call of a cell typed as a function's signature",
-    members: 'h *() -> (Integer) = () -> 0', expr: 'h()', type: 'Integer',
-    re: 0, ty: 'Integer', note: "ty not stated; the signature's Integer" },
+    members: 'hc *() -> (Integer) = () -> 0', expr: 'hc()', type: 'Integer',
+    re: 0, ty: 'Integer', note: "ty not stated; the signature's Integer. The ticket's cell h renamed hc" },
 
   // rust-a-term-holding-a-lambda-that-captures-doesn-t-build-in-a-cell (before the write)
   { ticket: 'rust-a-term-holding-a-lambda-that-captures-doesn-t-build-in-a-cell', name: "a call of a term's lambda field in a cell",

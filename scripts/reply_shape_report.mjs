@@ -14,7 +14,8 @@
 // Like a review's probe, it builds and sends messages through each target's runner, without jest
 // or the test lock, in workspaces of its own (`erlang/wshapes`, `rust/wshapes`).
 
-import { readdirSync, existsSync, writeFileSync, readFileSync } from 'fs';
+import { readdirSync, existsSync, writeFileSync, readFileSync, rmSync } from 'fs';
+import { createHash } from 'crypto';
 import { execFileSync } from 'child_process';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
@@ -108,7 +109,7 @@ function judge(post, want) {
 async function runTarget(name) {
   const { runner: run } = await descriptor(name);
   if (name === 'rust') rustWorkspace();
-  const target = await live(run);
+  const target = await live(run, name);
   const results = new Map();
   const fail = (row, why) => results.set(row.key, { ok: false, why });
   const compiles = (src) => { const { ast } = extract(src); compile(ast, { target: name === 'browser' ? 'js' : name }); };
@@ -125,8 +126,7 @@ async function runTarget(name) {
     else built.push(row);
   }
 
-  // Built and run, one actor a place; a place that doesn't build is halved until each shape that
-  // breaks it is found.
+  // Built and run, one actor a place; a build that fails names the shapes it fails in.
   const places = [...new Set(built.map(r => r.place))];
   for (const place of places) {
     const rows = built.filter(r => r.place === place).map((r, i) => ({ ...r, id: `f_${i}` }));
@@ -137,11 +137,12 @@ async function runTarget(name) {
   for (const row of ROWS.filter(r => r.program)) {
     try { compiles(row.program.source); } catch (e) { fail(row, `doesn't compile: ${firstLine(e)}`); continue; }
     let actor;
-    try { actor = await target.create(row.program.source); } catch (e) { fail(row, `doesn't build: ${firstLine(e)}`); continue; }
+    try { actor = await target.create(row.program.source); } catch (e) { fail(row, `doesn't build: ${firstLine(e)}`); target.release(); continue; }
     const got = await ask(actor, row.program.source.match(/@(probe[!.]?) =/)[1], '1');
     const why = got.post ? judge(got.post, row.program) : target.dead() ? `${name}'s VM died` : got.why;
     results.set(row.key, why ? { ok: false, why } : { ok: true });
     if (got.fatal) await target.fresh();
+    target.release();
   }
   target.ctx.teardown?.();
   return results;
@@ -150,38 +151,99 @@ async function runTarget(name) {
 // A target's runner, set up again when its VM (erlang's) has died, so a shape that kills it takes
 // no other row with it; and afresh for each place, after a shape that hangs, and for the programs,
 // so the modules built into one VM never pile up (they're never unloaded).
-async function live(run) {
+async function live(run, name) {
   const setup = async () => {
     const ctx = await run.setup({ workerId: WORKER, baseDir: ROOT, extract, compile, spawnTimeoutMs: 60000 });
     ctx.vm?.stdin.on('error', () => {});
     return ctx;
   };
   const target = {
+    name,
     ctx: await setup(),
+    // Rust binaries this run built, deleted once their actor is done (flush).
+    built: [],
     dead: () => Boolean(target.ctx.vm && (target.ctx.vm.exitCode !== null || target.ctx.vm.signalCode)),
     async create(src) {
       if (target.dead()) target.ctx = await setup();
+      if (name === 'rust') target.built.push(rustBinary(src));
       return run.createActor(target.ctx, src);
     },
     async fresh() {
-      if (!target.ctx.vm) return;
+      if (!target.ctx.vm) { target.stop(); return; }
       target.ctx.teardown?.();
       target.ctx = await setup();
+    },
+    // The actors built so far, ended where each is a process of its own (rust's): one is alive
+    // at a time.
+    stop() {
+      if (!target.ctx.vm) target.ctx.teardown?.();
+    },
+    // Done with what's built: its processes ended and its binaries flushed.
+    release() {
+      target.stop();
+      for (const bin of target.built.splice(0)) flush(bin);
     },
   };
   return target;
 }
 
-async function buildAndRun(target, place, rows, results) {
-  const src = actorSource(place, rows);
-  let actor;
-  try { actor = await target.create(src); } catch (e) {
-    if (rows.length === 1) { results.set(rows[0].key, { ok: false, why: `doesn't build: ${firstLine(e)}` }); return; }
-    const half = Math.ceil(rows.length / 2);
-    await buildAndRun(target, place, rows.slice(0, half), results);
-    await buildAndRun(target, place, rows.slice(half), results);
-    return;
+// The rust binary a source builds, as the runner's cache names it (__tests__/rust-cache.js).
+const RUST_CACHE = join(ROOT, 'rust', 'cache');
+const rustCode = (src) => compile(extract(src).ast, { target: 'rust' });
+const rustBinary = (src) => join(RUST_CACHE, createHash('sha256').update(rustCode(src)).digest('hex').slice(0, 16));
+// A binary this report built, deleted: one a test built (its meta names its test file) is kept.
+function flush(bin) {
+  if (!existsSync(`${bin}.meta`)) return;
+  try { if (JSON.parse(readFileSync(`${bin}.meta`, 'utf8')).testFile) return; } catch { return; }
+  rmSync(bin, { force: true });
+  rmSync(`${bin}.meta`, { force: true });
+}
+
+// The shapes a failed build's errors are in, by the lines they name in the generated code: each
+// shape's code starts where its id (\`f_N\`, its runner \`r_N\`) is first named, and what follows is
+// its own until the next. An error before any shape's (the shared declarations) is everyone's: null.
+function brokenShapes(target, src, rows, err) {
+  const text = String(err?.stderr ?? '') + String(err?.message ?? err);
+  let code, lines;
+  if (target.name === 'rust') {
+    code = rustCode(src);
+    lines = [...text.matchAll(/-->\s*src\/main\.rs:(\d+):/g)].map(m => Number(m[1]));
+  } else {
+    const file = /Compile failed: (\S+\.erl)/.exec(text)?.[1];
+    if (!file || !existsSync(file)) return null;
+    code = readFileSync(file, 'utf8');
+    lines = [...text.matchAll(/\.erl:(\d+):/g)].map(m => Number(m[1]));
   }
+  if (lines.length === 0) return null;
+  const owner = [];
+  let at = null;
+  const ids = new Set(rows.map(r => r.id));
+  for (const [i, l] of code.split('\n').entries()) {
+    for (const m of l.matchAll(/\b[fr]_(\d+)\b/g)) if (ids.has(`f_${m[1]}`)) { at = `f_${m[1]}`; break; }
+    owner[i + 1] = at;
+  }
+  const broken = new Set();
+  for (const l of lines) { if (!owner[l]) return null; broken.add(owner[l]); }
+  return rows.filter(r => broken.has(r.id));
+}
+
+// A place built and run: one actor of its shapes. A build that fails names the shapes its errors
+// are in; they fail, and the place builds again without them, until it builds.
+async function buildAndRun(target, place, rows, results) {
+  let actor;
+  for (;;) {
+    if (rows.length === 0) return;
+    const src = actorSource(place, rows);
+    try { actor = await target.create(src); break; } catch (e) {
+      const broken = target.name === 'rust' || target.name === 'erlang' ? brokenShapes(target, src, rows, e) : null;
+      target.release();
+      const why = `doesn't build: ${firstLine(e)}`;
+      if (!broken || broken.length === 0) { for (const row of rows) results.set(row.key, { ok: false, why }); return; }
+      for (const row of broken) results.set(row.key, { ok: false, why });
+      rows = rows.filter(r => !broken.includes(r));
+    }
+  }
+  const src = actorSource(place, rows);
   for (const [i, row] of rows.entries()) {
     const got = await ask(actor, runner(row.id), String(i + 1));
     const why = got.post ? judge(got.post, wanted(row)) : target.dead() ? 'its VM died' : got.why;
@@ -191,10 +253,12 @@ async function buildAndRun(target, place, rows, results) {
       await target.fresh();
       try { actor = await target.create(src); } catch (e) {
         for (const rest of rows.slice(i + 1)) results.set(rest.key, { ok: false, why: `doesn't rebuild: ${firstLine(e)}` });
+        target.release();
         return;
       }
     }
   }
+  target.release();
 }
 
 // A failure's cause: what it says, with the shape's own names and values left out.
