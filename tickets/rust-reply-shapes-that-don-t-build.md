@@ -1,6 +1,6 @@
 ---
 created: 2026-12-09
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-reply-shapes-that-don-t-build
+commit: https://github.com/cambistry/brevity-lang/commit/795d48d2d6cbdefe29a20cca9fd4337fcfa3b487
 ---
 # Rust: reply shapes that don't build
 
