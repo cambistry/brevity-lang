@@ -4,3 +4,4 @@ a-function-value-passed-to-a-class-s-function-errors
 rust-reply-shapes-that-don-t-build
 a-rest-param-replied-whole
 rust-a-lambda-s-own-rest-param-doesn-t-build
+opre-a-one-slot-tuple-should-travel-as-its-value
