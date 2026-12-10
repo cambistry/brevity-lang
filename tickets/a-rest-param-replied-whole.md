@@ -18,6 +18,9 @@ sent `[[5, 'x'], 'whole']`, on `main` (0488280b), the same with `...args`:
 
 `return ...xs` (the spread, `core_types/structure.test.js`) forwards the args and works.
 
-Open: what `return xs` replies. The args forwarded as its own values (`re: [5, 'x']`), as the
-spread does and as a call's reply passes on (notes/every-name-is-typed-2026-12-08.md); or one Tuple
-value. notes/tuple-is-a-form-2026-12-07.md says a rest param is the one open shape, and doesn't say.
+## Decision (2026-12-09, a default the language settles)
+
+`return xs` replies the args as its values (`re: [5, 'x']`, tagged as they came). A rest param is
+the args as a tuple (notes/tuple-is-a-form-2026-12-07.md), and a tuple replied bare is the reply's
+values on every target today (`b = (1, x: 2); return b` replies `[1, { x: 2 }]`), as the spread
+`return ...xs` is and as a call's reply passes on (notes/every-name-is-typed-2026-12-08.md).
