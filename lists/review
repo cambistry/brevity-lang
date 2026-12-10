@@ -6,3 +6,4 @@ a-rest-param-replied-whole
 rust-a-lambda-s-own-rest-param-doesn-t-build
 one-lookup-for-a-receiver-s-class
 a-lambda-local-replying-a-captured-list-or-calling-a-captured-actor
+types-found-after-the-body-checks-are-checked
