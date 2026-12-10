@@ -20,6 +20,8 @@ import {
   resolveSSAName,
   getSSANameForAssignment,
   erlCollectFreeVars,
+  erlCapture,
+  erlCaptureSource,
   erlLambdaUsesOuterRefs,
   erlTypeTag,
   erlTyOf,
@@ -379,14 +381,14 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
         const existing = ctx.lambdaHandlers.slice(ctx._lambdaStartIdx || 0).find(h => h.varName === s.name);
         if (existing) {
           const lambdaName = existing.name;
-          const freeVars = erlCollectFreeVars(ctx, s.value).filter(v => v !== s.name && !ctx.actorFnNames.has(v));
-          for (const v of freeVars) {
-            const capKey = `_cap_${lambdaName}_ov${ctx.lambdaCounter}_${v}`;
+          const captures = erlCollectFreeVars(ctx, s.value).filter(v => v !== s.name && !ctx.actorFnNames.has(v))
+            .map(v => erlCapture(v, `${lambdaName}_ov${ctx.lambdaCounter}`, typeEnv, sCtx));
+          for (const c of captures) {
+            const capKey = `_cap_${c.lambdaName}_${c.name}`;
             ctx.lambdaCaptureKeys.push(capKey);
-            const src = ctx.stateVarNames.has(v) ? `get(${erlStateKey(ctx, v)})` : genExpr(ctx, { type: 'Identifier', name: v }, typeEnv, { ...sCtx, stmtIdx: i, ssaEnv });
-            lines.push(`${I}put('${capKey}', ${src}),`);
+            lines.push(`${I}put('${capKey}', ${erlCaptureSource(ctx, c, typeEnv, { ...sCtx, stmtIdx: i, ssaEnv })}),`);
           }
-          const entry = { name: lambdaName, varName: s.name, fn: s.value, scope: body, captures: freeVars.map(v => ({ name: v, lambdaName: `${lambdaName}_ov${ctx.lambdaCounter}`, typeEnc: typeEnv?.get(v) })) };
+          const entry = { name: lambdaName, varName: s.name, fn: s.value, scope: body, captures };
           ctx.lambdaCounter++;
           ctx.lambdaHandlers.push(entry);
           continue; // Skip SSA variable emission — reuse existing label
@@ -683,14 +685,14 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
           // A lambda bound to a name is a value: its address, answered by its `@N` arm.
           const selector = existing?.selector ?? `@${n}`;
           ctx.lambdaVarNames.add(s.name);
-          const freeVars = erlCollectFreeVars(ctx, s.value).filter(v => v !== s.name && !ctx.actorFnNames.has(v));
-          for (const v of freeVars) {
-            const capKey = `_cap_${lambdaName}_${v}`;
+          const captures = erlCollectFreeVars(ctx, s.value).filter(v => v !== s.name && !ctx.actorFnNames.has(v))
+            .map(v => erlCapture(v, lambdaName, typeEnv, stmtCtx));
+          for (const c of captures) {
+            const capKey = `_cap_${lambdaName}_${c.name}`;
             if (!existing) ctx.lambdaCaptureKeys.push(capKey);
-            const src = ctx.stateVarNames.has(v) ? `get(${erlStateKey(ctx, v)})` : genExpr(ctx, { type: 'Identifier', name: v }, typeEnv, stmtCtx);
-            lines.push(`${I}put('${capKey}', ${src}),`);
+            lines.push(`${I}put('${capKey}', ${erlCaptureSource(ctx, c, typeEnv, stmtCtx)}),`);
           }
-          if (!existing) ctx.lambdaHandlers.push({ name: lambdaName, selector, varName: s.name, fn: s.value, scope: body, captures: freeVars.map(v => ({ name: v, lambdaName, typeEnc: typeEnv?.get(v) })) });
+          if (!existing) ctx.lambdaHandlers.push({ name: lambdaName, selector, varName: s.name, fn: s.value, scope: body, captures });
           lines.push(`${I}${varName} = ${erlString(lambdaValue(selector, s.value))},`);
         }
       } else if (s.value?.type === 'DotCallExpr' && (
@@ -1460,13 +1462,13 @@ function genParamDestructure(params, indent, { ctx = null, afterBind = null, mes
   const I = indent;
   const lines = [];
   const hasPositional = params.some(p => p.positional && !p.rest);
-  const hasRest = params.some(p => p.rest);
+  const rest = params.find(p => p.rest);
   // By the message's tags, else by these params: whether any is named.
   const named = params.some(p => p.positional === false && !p.rest);
   const unpack = message ? `bv_object_args(Payload, ${message}, ${named})` : `bv_object_shaped(Payload, ${named})`;
 
-  if (hasRest) {
-    lines.push(`${I}{Args_pos, Args_named} = ${unpack},`);
+  if (rest) {
+    lines.push(`${I}{${erlVarName(rest.name)}_pos, ${erlVarName(rest.name)}_named} = ${unpack},`);
   } else if (hasPositional) {
     lines.push(`${I}{S_pos, S_named} = ${unpack},`);
   }

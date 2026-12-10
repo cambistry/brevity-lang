@@ -121,6 +121,15 @@ describe('a reply that forwards one call', () => {
     }
     kc = Cap(3)
     @capturedInClass = { return kc.get() }
+    @capturedRest = (...xs) -> {
+      p = () -> xs[1]
+      return p()
+    }
+    viaInstance = (c Cap) -> {
+      p = () -> c.get()
+      return p()
+    }
+    @capturedInstance = { return viaInstance(kc) }
     fwd = () -> { return pair() }
     fwdValue = () -> { pair() }
     @untypedFwd = {
@@ -321,6 +330,15 @@ describe('a reply that forwards one call', () => {
       { output: { id: '5', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
       { input: { id: '6', op: [['t'], 'capturedUsed'], ty: [['Text']], from: 'c' } },
       { output: { id: '6', re: [{ r: 't', v: 't' }], ty: [{ r: 'Text', v: 'Text' }], to: 'c' } },
+    );
+  });
+
+  it('a lambda local capturing a rest param, and a param holding an instance', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[5, 'x'], 'capturedRest'], ty: [['Integer', 'Text']], from: 'c' } },
+      { output: { id: '1', re: ['x'], ty: ['Text'], to: 'c' } },
+      { input: { id: '2', op: 'capturedInstance', from: 'c' } },
+      { output: { id: '2', re: [3], ty: ['Integer'], to: 'c' } },
     );
   });
 

@@ -906,12 +906,13 @@ export function rustTypeWireWrap(valueExpr, t) {
   return `{ let _w: Value = ${valueExpr}; match _w.get("__type").and_then(|t| t.as_str()) { ${arms} _ => _w.clone() } }`;
 }
 
-// A scope's names and their encoded types. A param with no type is in scope, untyped.
+// A scope's names and their encoded types. A param with no type is in scope, untyped; a rest
+// param is the args whole, a Tuple.
 function buildTypeEnv(params, body) {
   const env = new Map();
   const known = (t) => t !== undefined;
   for (const p of params) {
-    if (p.name && !p.rest) env.set(p.name, envTypeOf(p));
+    if (p.name) env.set(p.name, p.rest ? 'Tuple' : envTypeOf(p));
   }
   for (const s of body) {
     if (s.type === 'TypedAssign') env.set(s.name, s.typeNameEnc);

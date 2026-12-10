@@ -4,7 +4,7 @@ import { nextLambdaNumber } from '../lambda_numbers.js';
 import { exitsOuterLabel } from '../label_exits.js';
 // ── Type inference, SSA, and lambda closure analysis for Erlang codegen ──────
 
-import { erlStateKey, erlString, erlJson } from './preambles.js';
+import { erlStateKey, erlString, erlJson, erlVarName } from './preambles.js';
 import { wireLabel } from '../wire_labels.js';
 import { inferType } from '../../type_infer.js';
 import { isFn, isList, listElement } from '../../type_enc.js';
@@ -242,7 +242,12 @@ function erlCollectFreeVars(ctx, funcNode) {
     if (expr.type === 'OverExpr') { walkExpr(expr.collection); walkExpr(expr.fn); return; }
     if (expr.type === 'ReduceExpr') { if (expr.initial) walkExpr(expr.initial); walkExpr(expr.collection); walkExpr(expr.fn); return; }
     if (expr.type === 'DotCallExpr') {
-      // A named arg written \`by: e\` reads \`e\`; one written bare, \`by\`, reads the name.
+      // It reads what it's called on, but a dependency or a path in one (\`S.f()\`, \`S.s.f()\`),
+      // reached as it is. A named arg written \`by: e\` reads \`e\`; one written bare, \`by\`, reads
+      // the name.
+      let root = expr.object;
+      while (root?.type === 'DotAccessExpr') root = root.object;
+      if (!(root?.type === 'Identifier' && ctx.dependencyNames?.has(root.name))) walkExpr(expr.object);
       expr.args.forEach(a => { if (a.expr) walkExpr(a.expr); else if (a.name) ids.add(a.name); });
       return;
     }
@@ -320,6 +325,17 @@ function erlCollectFreeVars(ctx, funcNode) {
   return [...ids].filter(v => !paramNames.has(v) && !localDefs.has(v) && !ctx.actorFnNames.has(v) && !ctx.stateVarNames.has(v) && !ctx.destructuredMembers?.has(v));
 }
 
+// What a lambda captures of a name, and what it holds it as: a cell's value; a rest param's two
+// parts, as it's held (\`{Args_pos, Args_named}\`); else the name's value.
+function erlCapture(v, lambdaName, typeEnv, sCtx) {
+  return { name: v, lambdaName, typeEnc: typeEnv?.get(v), rest: !!sCtx?.restVars?.has(v) };
+}
+function erlCaptureSource(ctx, cap, typeEnv, sCtx) {
+  if (ctx.stateVarNames.has(cap.name)) return `get(${erlStateKey(ctx, cap.name)})`;
+  if (cap.rest) return `{${erlVarName(cap.name)}_pos, ${erlVarName(cap.name)}_named}`;
+  return ctx.genExpr(ctx, { type: 'Identifier', name: cap.name }, typeEnv, sCtx);
+}
+
 // Check if a lambda references outer refs — these can't be lifted to dispatch handlers
 function erlLambdaUsesOuterRefs(ctx, funcNode) {
   // One that exits an enclosing `catch` runs inline, where its label is.
@@ -393,7 +409,7 @@ function erlGenLambdaArgLabel(ctx, funcNode, typeEnv, sCtx, { wire = false } = {
   const lambdaName = `_lambda_${n}`;
   const selector = wire ? `@${n}` : null;
   const freeVars = erlCollectFreeVars(ctx, funcNode).filter(v => !ctx.actorFnNames.has(v));
-  const captures = freeVars.map(v => ({ name: v, lambdaName, typeEnc: typeEnv?.get(v) }));
+  const captures = freeVars.map(v => erlCapture(v, lambdaName, typeEnv, sCtx));
   for (const v of freeVars) {
     ctx.lambdaCaptureKeys.push(`_cap_${lambdaName}_${v}`);
   }
@@ -401,10 +417,7 @@ function erlGenLambdaArgLabel(ctx, funcNode, typeEnv, sCtx, { wire = false } = {
   const labelValue = wire ? lambdaValue(selector, funcNode) : wireLabel(lambdaName);
   // If there are captures, emit put() calls as side effects before returning the label
   if (freeVars.length > 0) {
-    const stores = freeVars.map(v => {
-      const src = ctx.stateVarNames.has(v) ? `get(${erlStateKey(ctx, v)})` : ctx.genExpr(ctx, { type: 'Identifier', name: v }, typeEnv, sCtx);
-      return `put('_cap_${lambdaName}_${v}', ${src})`;
-    }).join(', ');
+    const stores = captures.map(c => `put('_cap_${lambdaName}_${c.name}', ${erlCaptureSource(ctx, c, typeEnv, sCtx)})`).join(', ');
     return `begin ${stores}, <<"${labelValue}">> end`;
   }
   return `<<"${labelValue}">>`;
@@ -419,6 +432,8 @@ export {
   getSSANameForAssignment,
   exprType,
   erlCollectFreeVars,
+  erlCapture,
+  erlCaptureSource,
   erlLambdaUsesOuterRefs,
   erlGenLambdaArgLabel,
   erlTypeTag,

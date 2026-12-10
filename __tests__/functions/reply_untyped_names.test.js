@@ -88,6 +88,9 @@ describe('a reply of a rest param\'s element', () => {
     @bare = (...args) -> { return args[0] }
     @pos = (...args) -> { return v: args[0] }
     @named = (...args) -> { return v: args["k"] }
+    @other = (...xs) -> { return xs[1] }
+    firstOf = (...xs) -> { return xs[0] }
+    @viaFn = (x Integer) -> { return firstOf("y", x) }
     f = (x Integer) -> {
       if x > 0 { return x }
       return x, x
@@ -116,6 +119,20 @@ describe('a reply of a rest param\'s element', () => {
     await expectBehavior(script,
       { input: { id: '1', op: [[{ k: true }], 'named'], ty: [[{ k: 'Boolean' }]], from: 'c' } },
       { output: { id: '1', re: [{ v: true }], ty: [{ v: 'Boolean' }], to: 'c' } },
+    );
+  });
+
+  it('a rest param of any name', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[5, 'x'], 'other'], ty: [['Integer', 'Text']], from: 'c' } },
+      { output: { id: '1', re: ['x'], ty: ['Text'], to: 'c' } },
+    );
+  });
+
+  it('a private function\'s rest param', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [[5], 'viaFn'], ty: [['Integer']], from: 'c' } },
+      { output: { id: '1', re: ['y'], ty: ['Text'], to: 'c' } },
     );
   });
 

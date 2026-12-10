@@ -92,6 +92,8 @@ export function rejectUnusedValues(ast) {
       // An `if` standing as a statement: its branches' values are used only as the reply.
       if (statement && st.expr?.type === 'IfExpr' && !seen.has(st.expr)) { branches(st.expr, tail); return; }
       const unused = statement && !tail;
+      // A reduce gives its value and nothing else: \`over\` is the form for effects, as for a map.
+      if (unused && st.expr?.type === 'ReduceExpr') throw new Error(`A 'reduce' whose value is unused: bind it or return it, or use 'over' for effects${lineOf(st.expr) !== undefined ? ` (line ${lineOf(st.expr)})` : ''}`);
       if (!unused || seen.has(st) || !effectFree(st.expr)) return;
       seen.add(st);
       const line = lineOf(st.expr) ?? st.loc?.line;

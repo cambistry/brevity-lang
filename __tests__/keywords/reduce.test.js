@@ -216,6 +216,10 @@ describe('reduce — replied as a value', () => {
       xs List[Integer] = [1, 2, 3]
       return r: reduce 0, xs, &add
     }
+    @whole = {
+      xs List[Integer] = [1, 2, 3]
+      reduce 0, xs, (a Integer, x Integer) -> a + x
+    }
   `;
 
   it('seeded, and not', async () => {
@@ -235,6 +239,13 @@ describe('reduce — replied as a value', () => {
       { output: { id: '2', re: [{ r: 6 }], ty: [{ r: 'Integer' }], to: 'c' } },
     );
   });
+
+  it('as a function\'s last line, its value', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'whole', from: 'c' } },
+      { output: { id: '1', re: [6], ty: ['Integer'], to: 'c' } },
+    );
+  });
 });
 
 describe('reduce — compile errors', () => {
@@ -247,5 +258,15 @@ describe('reduce — compile errors', () => {
         return :result
       end @test
     `)).toThrow(/use &sum/);
+  });
+
+  it('a reduce whose value nothing uses', () => {
+    expect(() => compileSource(`
+      @f = {
+        xs List[Integer] = [1, 2]
+        reduce 0, xs, (a Integer, x Integer) -> a + x
+        return 1
+      }
+    `)).toThrow("A 'reduce' whose value is unused");
   });
 });

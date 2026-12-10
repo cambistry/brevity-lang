@@ -21,6 +21,7 @@ import {
   inferLiteralType,
   erlLambdaUsesOuterRefs,
   erlGenLambdaArgLabel,
+  erlCaptureSource,
   erlSlotTag,
   erlTypeWireWrap,
   erlTypeTag,
@@ -1516,7 +1517,7 @@ function erlRestoreCaptures(ctx, name, typeEnv, sCtx) {
   // are as its bind put them.
   const held = (c) => !(ctx._lambdaHeld && h.scope !== ctx._lambdaBody) || ctx._lambdaHeld.has(c.name);
   return (h?.captures || []).filter(c => !ctx.stateVarNames.has(c.name) && held(c))
-    .map(c => `put('_cap_${c.lambdaName}_${c.name}', ${genExpr(ctx, { type: 'Identifier', name: c.name }, typeEnv, sCtx)}), `).join('');
+    .map(c => `put('_cap_${c.lambdaName}_${c.name}', ${erlCaptureSource(ctx, c, typeEnv, sCtx)}), `).join('');
 }
 
 function genErlLambdaVarCallBody(ctx, expr, typeEnv, sCtx) {

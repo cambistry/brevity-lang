@@ -220,7 +220,12 @@ export function collectFreeVars(ctx, funcNode) {
     if (expr.type === 'OverExpr') { walkExpr(expr.collection); walkExpr(expr.fn); return; }
     if (expr.type === 'ReduceExpr') { if (expr.initial) walkExpr(expr.initial); walkExpr(expr.collection); walkExpr(expr.fn); return; }
     if (expr.type === 'DotCallExpr') {
-      // A named arg written \`by: e\` reads \`e\`; one written bare, \`by\`, reads the name.
+      // It reads what it's called on, but a dependency or a path in one (\`S.f()\`, \`S.s.f()\`),
+      // reached as it is. A named arg written \`by: e\` reads \`e\`; one written bare, \`by\`, reads
+      // the name.
+      let root = expr.object;
+      while (root?.type === 'DotAccessExpr') root = root.object;
+      if (!(root?.type === 'Identifier' && ctx.dependencyNames?.has(root.name))) walkExpr(expr.object);
       expr.args.forEach(a => { if (a.expr) walkExpr(a.expr); else if (a.name) ids.add(a.name); });
       return;
     }

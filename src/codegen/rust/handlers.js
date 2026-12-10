@@ -519,8 +519,9 @@ function genRustLambdaArms(start, privateFns) {
       for (const cap of captures) {
         const capKey = `_cap_${cap.lambdaName}_${cap.name}`;
         const raw = `self.state.get("${capKey}").cloned().unwrap_or(Value::Null)`;
-        // Read back as its type where the lambda was made; one not known is an Integer.
-        const read = cap.isFn ? raw : cap.typeEnc !== undefined && cap.typeEnc !== 'Integer' ? convertFromValue(raw, cap.typeEnc) : intFromValue(raw);
+        // Read back as its type where the lambda was made; one not known is an Integer. A Tuple is
+        // held as a BvObject, as it's read.
+        const read = cap.isFn ? raw : cap.typeEnc === 'Tuple' ? `BvObject::pack(&${raw})` : cap.typeEnc !== undefined && cap.typeEnc !== 'Integer' ? convertFromValue(raw, cap.typeEnc) : intFromValue(raw);
         lambdaLines.push(`                let ${rustIdent(cap.name)} = ${read};`);
       }
     }

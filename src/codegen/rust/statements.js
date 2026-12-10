@@ -2078,7 +2078,7 @@ function genRustLiftedLambda(s, fnNode, typeEnv, I, lines) {
   for (const v of uniqueFreeVars) {
     const capType = typeEnv.get(v);
     const capVal = rustSsaResolve(v);
-    const capJson = capType === 'Integer' ? intToValue(capVal) : `json!(${capVal})`;
+    const capJson = capType === 'Integer' ? intToValue(capVal) : capType === 'Tuple' ? toJsonValue(capVal, 'Tuple') : `json!(${capVal})`;
     lines.push(`${I}self.state.insert("_cap_${lambdaName}_${v}".to_string(), ${capJson});`);
   }
   // A captured function value is a handler's name, not a number.

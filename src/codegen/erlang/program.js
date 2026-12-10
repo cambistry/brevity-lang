@@ -296,7 +296,11 @@ function genFn(ctx, fn) {
     ? genErlDefaultValue(p.defaultValue)
     : genErlExprDefault(ctx, p, paramTypes);
   for (const p of orderParamsForDefaults(params)) {
-    if (p.positional) {
+    if (p.rest) {
+      // The args whole, as a handler's rest takes them.
+      restVars.add(p.name);
+      paramLines.push(`${I}{${erlVarName(p.name)}_pos, ${erlVarName(p.name)}_named} = {S_pos, S_named},`);
+    } else if (p.positional) {
       const posIdx = posAt.get(p);
       if (p.defaultValue) {
         // A param that may hold an actor (\`b @Box | null\`, defaulting to null) is read as one.
@@ -982,10 +986,10 @@ function genPublicFnInner(ctx, fn, { skipTypeCheck = false, hasOverloads = false
     const bodyLines = lines.filter(l => !/bv_object_(args|pack|shaped)\(Payload/.test(l));
     const bodyBlock = onceBody(fn, bodyLines.length > 0 ? bodyLines.join('\n') + '\n' + replyBlock : replyBlock, I);
     const hasPositional = params.some(p => p.positional && !p.rest);
-    const hasRest = params.some(p => p.rest);
+    const rest = params.find(p => p.rest);
     const named = params.some(p => p.positional === false && !p.rest);
-    const structPackLine = hasRest
-      ? `${I}{Args_pos, Args_named} = bv_object_args(Payload, Message, ${named}),`
+    const structPackLine = rest
+      ? `${I}{${erlVarName(rest.name)}_pos, ${erlVarName(rest.name)}_named} = bv_object_args(Payload, Message, ${named}),`
       : `${I}{S_pos, S_named} = bv_object_args(Payload, Message, ${named}),`;
     const fullCondition = typeCheck ? `${arityCheck} andalso ${typeCheck}` : arityCheck;
     return `${structPackLine}\n${I}case ${fullCondition} of\n${I}    true ->\n${bodyBlock.split('\n').map(l => '        ' + l).join('\n')};\n${I}    false ->\n${I}        nomatch\n${I}end`;
@@ -1492,7 +1496,8 @@ function genLambdaHandlerInner(ctx, lName, lVarName, fnNode, captures) {
   // Load captures from process dictionary
   if (captures && captures.length > 0) {
     for (const cap of captures) {
-      lines.push(`${I}${erlVarName(cap.name)} = get('_cap_${cap.lambdaName}_${cap.name}'),`);
+      const held = cap.rest ? `{${erlVarName(cap.name)}_pos, ${erlVarName(cap.name)}_named}` : erlVarName(cap.name);
+      lines.push(`${I}${held} = get('_cap_${cap.lambdaName}_${cap.name}'),`);
     }
   }
 
@@ -1518,7 +1523,8 @@ function genLambdaHandlerInner(ctx, lName, lVarName, fnNode, captures) {
     const returnNode = body.find(s => s.type === 'Return');
     const implicitReturn = bodyValue(body);
     const ssaEnv = buildSSAEnv(body);
-    const sCtx = { restVars: new Set(), refVars: new Set(), childActorRefs: new Map(), selfSpawnedRefs: fileChildRefs(ctx), ssaEnv };
+    const restVars = new Set([...params.filter(p => p.rest), ...(captures || []).filter(c => c.rest)].map(r => r.name));
+    const sCtx = { restVars, refVars: new Set(), childActorRefs: new Map(), selfSpawnedRefs: fileChildRefs(ctx), ssaEnv };
     // Lambdas dispatch through handle_op so their early returns share the
     // op_return throw shape; the wrap below catches it and produces {ok,Re,Ty}.
     const lambdaHasEarlyWhile = bodyHasErlWhileEarlyReturn(body);

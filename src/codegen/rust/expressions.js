@@ -2204,7 +2204,10 @@ function genRustFnMethod({ name: op, params, body }) {
   const paramLines = [];
   const posAt = positionalIndexes(params);
   for (const p of orderParamsForDefaults(params)) {
-    if (p.positional) {
+    if (p.rest) {
+      // The args whole, as a handler's rest takes them.
+      paramLines.push(`${I}let ${rustIdent(p.name)} = _s.clone();`);
+    } else if (p.positional) {
       const accessor = genRustDefaulted(p, `_s.positional.get(${posAt.get(p)}).cloned()`, typeEnv);
       paramLines.push(`${I}let ${rustIdent(p.name)}: ${rustType(envTypeOf(p))} = ${convertFromValue(accessor, envTypeOf(p))};`);
     } else {
@@ -2477,7 +2480,7 @@ function genRustDestructureParams(params, message = null) {
   for (const p of orderParamsForDefaults(params)) {
     if (p.rest) {
       // The args whole, split by their tags; with none, a rest takes named ones too.
-      lines.push(`                let args = BvObject::args(&payload, ${message ? `${message}.get("ty").and_then(|t| t.get(0))` : 'None'}, true);`);
+      lines.push(`                let ${rustIdent(p.name)} = BvObject::args(&payload, ${message ? `${message}.get("ty").and_then(|t| t.get(0))` : 'None'}, true);`);
       continue;
     }
     if (p.positional && envTypeOf(p) === 'Tuple') {

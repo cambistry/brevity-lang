@@ -5151,8 +5151,6 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         // Standalone over: run the per-element body for its side effects. A
         // subscription runs its body on each delivery.
         body.push(AST.exprStatement(parseExpr()));
-      } else if (peek().type === 'KEYWORD' && peek().value === 'reduce') {
-        throw new Error("'reduce' must be assigned to a variable — use 'result : Type = reduce ...'");
       } else if (lineHasPrependOp()) {
         // Statement-level >> prepend operator (e.g. `1 >> ns` or `1 >> 2 >> ns`).
         // Lambda overload prepend is handled above via the PIPE guard; everything
