@@ -23,6 +23,27 @@ describe('an instance\'s List reply, put in a reply\'s field', () => {
     @param = { return b.label }
     @paramNamed = { return l: b.label }
     @paramWhole = { b.label }
+    @lamParam = {
+      w = () -> b.label
+      return w()
+    }
+    @lamCell = {
+      w = () -> { return b.n }
+      return w()
+    }
+    @lamBound = {
+      w = () -> b.n
+      v = w()
+      return v
+    }
+    @lamWhole = {
+      w = () -> { b.n }
+      return w()
+    }
+    @lamNamed = {
+      w = () -> { return k: b.label }
+      return w()
+    }
     K = *{
       kb = Box(2, label: "z")
       @cell = { return kb.n }
@@ -37,6 +58,10 @@ describe('an instance\'s List reply, put in a reply\'s field', () => {
         v = kb.keys()
         return v
       }
+      @lamLabel = {
+        w = () -> kb.label
+        return w()
+      }
     }
     k = K()
     @inClassCell = { return k.cell() }
@@ -45,6 +70,7 @@ describe('an instance\'s List reply, put in a reply\'s field', () => {
     @inClassBound = { return k.cellBound() }
     @inClassLabel = { return k.label() }
     @inClassKeys = { return k.keysBound() }
+    @inClassLam = { return k.lamLabel() }
   `;
 
   it('a List of records, a List mapped from them, and a cell of our own', async () => {
@@ -75,6 +101,23 @@ describe('an instance\'s List reply, put in a reply\'s field', () => {
       { output: { id: '1', re: [{ x: [[{ key: 'a', time: 1 }]] }], ty: [{ x: ['%t', 'List', [':Entry']] }], to: 'c' } },
       { input: { id: '2', op: 'direct', from: 'c' } },
       { output: { id: '2', re: 1, ty: 'Integer', to: 'c' } },
+    );
+  });
+
+  it('read by a lambda local: its published param, its cell braced, bound, as its value, named; in a class\'s function', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'lamParam', from: 'c' } },
+      { output: { id: '1', re: 'y', ty: 'Text', to: 'c' } },
+      { input: { id: '2', op: 'lamCell', from: 'c' } },
+      { output: { id: '2', re: 1, ty: 'Integer', to: 'c' } },
+      { input: { id: '3', op: 'lamBound', from: 'c' } },
+      { output: { id: '3', re: 1, ty: 'Integer', to: 'c' } },
+      { input: { id: '4', op: 'lamWhole', from: 'c' } },
+      { output: { id: '4', re: 1, ty: 'Integer', to: 'c' } },
+      { input: { id: '5', op: 'lamNamed', from: 'c' } },
+      { output: { id: '5', re: [{ k: 'y' }], ty: [{ k: 'Text' }], to: 'c' } },
+      { input: { id: '6', op: 'inClassLam', from: 'c' } },
+      { output: { id: '6', re: 'z', ty: 'Text', to: 'c' } },
     );
   });
 

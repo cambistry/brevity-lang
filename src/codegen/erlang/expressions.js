@@ -1065,15 +1065,16 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
       const method = erlString(memberOp(expr.property));
       const n = ctx.ephCounter++;
       const reVar = `Eph_re_${n}_`;
-      return `begin
+      // Its reply packed, as a call's on an instance is (packedReplies).
+      return packed(expr, 'instance', `begin
         {ok, ${reVar}, _} = ${prefix}_handle_op(${method}, #{}, #{}, <<"0">>, <<"__parent">>),
         bv_object_pack(${reVar})
-    end`;
+    end`);
     }
     // ...or on an instance process.
     if (expr.object.type === 'Identifier' && sCtx?.selfSpawnedRefs?.has(expr.object.name)) {
       const pid = genExpr(ctx, expr.object, typeEnv, sCtx);
-      return `bv_object_pack(bv_inst_call_(${pid}, ${erlString(memberOp(expr.property))}, #{}))`;
+      return packed(expr, 'instance', `bv_object_pack(bv_inst_call_(${pid}, ${erlString(memberOp(expr.property))}, #{}))`);
     }
     // Slice 5/9: field access on a TypeConstruction or a local typed with a
     // user-declared type. Tagged structures live in maps keyed by binary
@@ -1491,6 +1492,8 @@ function genExprScalar(ctx, expr, typeEnv, sCtx) {
   if (erlReplySlots(ctx, expr)) return erlOneCall(ctx, expr, typeEnv, sCtx);
   const raw = genExpr(ctx, expr, typeEnv, sCtx);
   if (raw.includes('self_send(') || raw.startsWith('case is_binary(')) return erlOneOf(ctx, raw);
+  // A member read of an instance is a message to it: its packed reply's one value.
+  if (expr?.type === 'DotAccessExpr' && packedReplies.has(expr)) return erlOneOf(ctx, raw);
   return raw;
 }
 

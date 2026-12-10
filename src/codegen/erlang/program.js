@@ -1446,9 +1446,10 @@ function genChildActorCode(ctx, actors) {
   return sections.length > 0 ? '\n' + sections.join('\n\n') + '\n' : '';
 }
 
-// A call's result is a packed reply; a lambda's tail yields its one value, as an
-// assignment from a call does (`X = bv_object_one(…)`).
-const oneOfCall = (expr, code) => expr?.type === 'FunctionCallExpr' ? `bv_object_one(${code})` : code;
+// A call's result is a packed reply, and so is a member read of an instance (`b.label`, a
+// message to it: packedReplies); a lambda's tail yields its one value, as an assignment from a
+// call does (`X = bv_object_one(…)`).
+const oneOfCall = (expr, code) => expr?.type === 'FunctionCallExpr' || packedReplies.has(expr) ? `bv_object_one(${code})` : code;
 
 // A lambda's value: another actor's reply to a call (a send, to a child or a held actor among
 // them: \`packedReplies\`) is passed on, as a function's is, and so is a writer's, which may reply

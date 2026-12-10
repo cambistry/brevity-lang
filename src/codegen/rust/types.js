@@ -1204,6 +1204,10 @@ const isFnValueCall = (expr) => /^\{ (?:.* )?let _cfr = .*\.one_or_null(\(\)|_as
 // named (\`_acc\`) or written there (\`.fold(\`).
 const isReduceFold = (expr) => /^\{ let (mut _acc: Value|_cv) = /.test(expr) || (expr.includes('.fold(') && expr.endsWith('.unwrap_or(Value::Null)'));
 
+// \`json!\` of a value's code; a block (\`{ let _r = …; … }\`) is put in parens, or the macro reads it
+// as an object literal.
+const jsonOf = (expr) => `json!(${expr.startsWith('{') ? `(${expr})` : expr})`;
+
 function toJsonValue(expr, brevityType) {
   if (isFieldRead(expr) || isFnValueCall(expr) || isReduceFold(expr)) return expr;
   // A Tuple is held as a BvObject or a Value; either is a Value here.
@@ -1246,10 +1250,10 @@ function toJsonValue(expr, brevityType) {
     if (brevityType === 'Float' && (expr.startsWith('BvDecimal::new(') || expr.startsWith('bv_dec_op(') || expr.startsWith('bv_to_decimal('))) {
       return decToValue(expr);
     }
-    return `json!(${expr})`;
+    return jsonOf(expr);
   }
   if (brevityType === 'Text' || brevityType === 'Blob') {
-    return `json!(${expr})`;
+    return jsonOf(expr);
   }
   if (brevityType === 'Anything' || brevityType === undefined) {
     // A local is read, not moved: it may be read again after.

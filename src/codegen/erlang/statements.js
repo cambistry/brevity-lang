@@ -1588,6 +1588,9 @@ function genReplyFieldVal(ctx, f, typeEnv, sCtx) {
       // Wrap self_send calls in bv_object_one to unwrap Tuple to scalar; a type's value then goes
       // in its wire form, as any other's.
       if (raw.includes('self_send(')) return wireWrap(erlOneOf(ctx, raw));
+      // A member read of an instance (\`b.label\`) is a message to it, its reply packed: its one
+      // value.
+      if (f.expr.type === 'DotAccessExpr' && packedReplies.has(f.expr)) return wireWrap(erlOneOf(ctx, raw));
       return wireWrap(raw);
     } finally { ctx.bindName = savedBindName; }
   }
