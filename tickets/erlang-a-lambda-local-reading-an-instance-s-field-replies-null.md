@@ -1,5 +1,6 @@
 ---
 created: 2026-12-09
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/erlang-a-lambda-local-reading-an-instance-s-field-replies-null
 ---
 # Erlang: a lambda local reading an instance's field replies null
 
