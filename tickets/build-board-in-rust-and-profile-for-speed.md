@@ -1,5 +1,6 @@
 ---
 created: 2026-12-09
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/build-board-in-rust-and-profile-for-speed
 ---
 # build board in rust and/or erlang and profile for speed comparison
 
