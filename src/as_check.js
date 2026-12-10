@@ -1,3 +1,4 @@
+import { receiverClassesBy } from './receiver_classes.js';
 import { isShapeEnc } from './shape_holds.js';
 import { wireDefault } from './type_defaults.js';
 // `as T` renders a value as T or fails. This pass runs last in validate and turns
@@ -199,7 +200,9 @@ export function lowerAs(ast) {
     if (o?.type === 'FunctionCallExpr') return isInstance(inferType(o, env));
     if (o?.type !== 'Identifier' || !env.has(o.name)) return false;
     const t = env.get(o.name);
-    return t === undefined || t === 'Anything' || t === 'Actor' || isInstance(t) || ast.remoteClassNames?.has(t);
+    // Of a union, a member that may be an actor (\`c Counter | null\`: null dropped, receiverClassesBy).
+    const actorMember = (m) => (m === 'Anything' || m === 'Actor' || isInstance(m) || ast.remoteClassNames?.has(m) ? m : null);
+    return t === undefined || receiverClassesBy(t, actorMember).length > 0;
   };
 
   // Not in a lambda: its body returns through the call that runs it.

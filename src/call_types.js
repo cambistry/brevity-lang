@@ -1,7 +1,8 @@
 import { returnShapes, mergeShapes, withTailReply, scopeTypesEnc, lambdaLocals, bodied, docReturnShapes, ownCallShapes } from './return_shapes.js';
 import { buildTypeTable } from './codegen/type_table.js';
-import { isUnion, isInstance, ownNames, isShape, isNamedEntries, intern, isFn, fnSignature } from './type_enc.js';
+import { isUnion, isInstance, ownNames, isShape, isNamedEntries, intern, isFn, fnSignature, unionOf } from './type_enc.js';
 import { inferType, ANY_LIST } from './type_infer.js';
+import { receiverClassesBy, classEncIn } from './receiver_classes.js';
 import { markSendOperands, isSendOperand } from './codegen/send_operands.js';
 
 // The shape of a call's reply, where its function, the actor's own, has one
@@ -114,6 +115,8 @@ function lambdaReplyTypes(actor, fn) {
 
 export function markCallResultTypes(ast) {
   const byName = new Map(ast.actors.map(a => [a.name ?? null, a]));
+  // A class by its encoded type (a public one's is \`:C\`, its name \`C__pub\` here).
+  const byEnc = new Map(ast.actors.filter(a => a.name).map(a => [classEncIn(ast, a.name), a]));
   const resultOf = new Map();
   const typeOf = (actor, name) => {
     const key = `${actor.name ?? ''}\u0000${name}`;
@@ -138,22 +141,26 @@ export function markCallResultTypes(ast) {
   // types as that class's function does: an unannotated bind of it takes that type.
   const classOfType = (t) => {
     if (!isInstance(t)) return null;
+    if (byEnc.has(t)) return byEnc.get(t);
     const names = ownNames(t);
     return names?.length === 1 ? byName.get(names[0]) ?? null : null;
   };
+  // A name's classes, by its type (receiverClassesBy: a union's members'), or a construction's.
+  const classesOfType = (t) => receiverClassesBy(t, classOfType);
   const classOfValue = (v) => (v?.type === 'FunctionCallExpr' && v.callee?.type === 'Identifier' && byName.get(v.callee.name)?.name ? byName.get(v.callee.name) : null);
   const actorsBound = (actor, fn) => {
     const env = new Map();
-    for (const c of actor.stateVarDecls || []) { const k = classOfType(c.typeNameEnc); if (k) env.set(c.name, k); }
-    for (const p of [...(actor.initParams || []), ...(fn?.params || [])]) { const k = classOfType(p.typeEnc); if (k) env.set(p.name, k); }
+    const bind = (name, ks) => { if (ks.length) env.set(name, ks); };
+    for (const c of actor.stateVarDecls || []) bind(c.name, classesOfType(c.typeNameEnc));
+    for (const p of [...(actor.initParams || []), ...(fn?.params || [])]) bind(p.name, classesOfType(p.typeEnc));
     const scan = (n) => {
       if (!n || typeof n !== 'object') return;
       if (Array.isArray(n)) { n.forEach(scan); return; }
       // A lambda's param typed with a class (\`(l L) -> { l.name() }\`).
-      if (n.type === 'Function') for (const p of n.params || []) { const k = classOfType(p?.typeEnc); if (k) env.set(p.name, k); }
+      if (n.type === 'Function') for (const p of n.params || []) bind(p.name, classesOfType(p?.typeEnc));
       if ((n.type === 'Assign' || n.type === 'TypedAssign') && n.name) {
-        const k = classOfType(n.typeNameEnc) ?? classOfValue(n.value);
-        if (k) env.set(n.name, k);
+        const ks = classesOfType(n.typeNameEnc);
+        bind(n.name, ks.length ? ks : [classOfValue(n.value)].filter(Boolean));
       }
       for (const v of Object.values(n)) if (v && typeof v === 'object') scan(v);
     };
@@ -211,15 +218,17 @@ export function markCallResultTypes(ast) {
       const o = n.object;
       // An outer name (`class`, a cell of an enclosing actor) carries the actor it names;
       // a construction (`K().n()`), the class it makes.
-      const cls = (o?.type === 'Identifier' || o?.type === 'RefRead') ? env.get(o.name) ?? (o.outerTypeEnc ? byName.get(o.outerTypeEnc) : null) : classOfValue(o);
+      const classes = (o?.type === 'Identifier' || o?.type === 'RefRead') ? env.get(o.name) ?? [byName.get(o.outerTypeEnc)].filter(Boolean) : [classOfValue(o)].filter(Boolean);
       // A value of a declared type whose field holds a function (\`r.f()\`, \`f: () -> (Integer)\`):
       // the field's one reply.
-      if (!cls) {
+      if (!classes.length) {
         const t = refFieldReply(o, n.method);
         if (t !== undefined && t !== n.resultTypeEnc) { n.resultTypeEnc = t; typed++; }
         return;
       }
-      const t = typeOf(cls, '@' + n.method) ?? typeOf(cls, n.method);
+      // On a union's: each class's reply, one type where they agree, their union where they differ.
+      const each = classes.map(cls => typeOf(cls, '@' + n.method) ?? typeOf(cls, n.method));
+      const t = each.includes(undefined) ? undefined : each.every(x => x === each[0]) ? each[0] : intern(unionOf(each));
       if (t !== undefined && t !== n.resultTypeEnc) { n.resultTypeEnc = t; typed++; changing = n; }
     };
     visit(fn?.body ?? actor.constructorBody);
@@ -453,9 +462,12 @@ export function markFieldTypes(ast) {
 // Kept on the reply as `forwardFields`, typed fields each target tags as it tags its own.
 export function markForwardedReplies(ast, remotesParsed = {}) {
   const byName = new Map(ast.actors.map(a => [a.name ?? null, a]));
+  // A class by its encoded type (a public one's is \`:C\`, its name \`C__pub\` here).
+  const byEnc = new Map(ast.actors.filter(a => a.name).map(a => [classEncIn(ast, a.name), a]));
   const dependencyNames = new Set((ast.dependencies || []).filter(d => d.type === 'Dependency').map(d => d.name));
   const classOfType = (t) => {
     if (!isInstance(t)) return null;
+    if (byEnc.has(t)) return byEnc.get(t);
     const names = ownNames(t);
     return names?.length === 1 ? byName.get(names[0]) ?? null : null;
   };
@@ -508,17 +520,20 @@ export function markForwardedReplies(ast, remotesParsed = {}) {
     shapes.set(fn, shape);
     return shape;
   };
-  // The class an expression's value is an actor of: a name bound to one, a construction, or a
-  // call that returns its receiver (`b.inc!()`).
-  const classOf = (env, o) => {
-    if (o?.type === 'Identifier' || o?.type === 'RefRead') return env.get(o.name) ?? (o.outerTypeEnc ? classOfType(o.outerTypeEnc) : null);
-    if (o?.type === 'FunctionCallExpr') return classOfConstruction(o);
+  // A name's classes, by its type (receiverClassesBy: a union's members').
+  const classesOfType = (t) => receiverClassesBy(t, classOfType);
+  // The classes an expression's value is an actor of: a name bound to one or a union of them, a
+  // construction, or a call that returns its receiver (`b.inc!()`).
+  const classesOf = (env, o) => {
+    if (o?.type === 'Identifier' || o?.type === 'RefRead') return env.get(o.name) ?? classesOfType(o.outerTypeEnc);
+    if (o?.type === 'FunctionCallExpr') return [classOfConstruction(o)].filter(Boolean);
     if (o?.type === 'DotCallExpr') {
-      const cls = classOf(env, o.object);
-      const shape = cls ? fnShape(cls, o.method) : null;
-      return shape?.orSelf && !shape.alternatives.length ? cls : null;
+      return classesOf(env, o.object).filter(cls => {
+        const shape = fnShape(cls, o.method);
+        return shape?.orSelf && !shape.alternatives.length;
+      });
     }
-    return null;
+    return [];
   };
   const callShape = (env, v, actor = null, within = null) => {
     if (v?.type === 'AsExpr') v = v.expr;
@@ -532,8 +547,9 @@ export function markForwardedReplies(ast, remotesParsed = {}) {
       const sigs = remotesParsed[o.name]?.[v.method];
       return sigs?.length === 1 ? docReturnShapes(sigs[0]) : null;
     }
-    const cls = classOf(env, o);
-    return cls ? fnShape(cls, v.method) : null;
+    // On a union's: each class's method a path of the call.
+    const shapes = classesOf(env, o).map(cls => fnShape(cls, v.method));
+    return shapes.length && !shapes.includes(null) ? (shapes.length === 1 ? shapes[0] : mergeShapes(shapes)) : null;
   };
   // Each forwarding reply of a function, with its fields (null when not known).
   const analysed = new Map();
@@ -544,15 +560,16 @@ export function markForwardedReplies(ast, remotesParsed = {}) {
     if (!Array.isArray(fn.body)) return out;
     // The names bound to an actor of a class of this file, and the locals forwarded.
     const env = new Map();
-    for (const c of actor.stateVarDecls || []) { const k = classOfType(c.typeNameEnc); if (k) env.set(c.name, k); }
-    for (const p of fn.params || []) { const k = classOfType(p.typeEnc); if (k) env.set(p.name, k); }
+    const bind = (name, ks) => { if (ks.length) env.set(name, ks); };
+    for (const c of actor.stateVarDecls || []) bind(c.name, classesOfType(c.typeNameEnc));
+    for (const p of fn.params || []) bind(p.name, classesOfType(p.typeEnc));
     const objects = new Map();
     const scan = (n) => {
       if (!n || typeof n !== 'object' || n.type === 'Function') return;
       if (Array.isArray(n)) { n.forEach(scan); return; }
       if ((n.type === 'Assign' || n.type === 'TypedAssign' || n.type === 'StateAssign') && typeof n.name === 'string') {
-        const k = classOfType(n.typeNameEnc) ?? classOfConstruction(n.value);
-        if (k) env.set(n.name, k);
+        const ks = classesOfType(n.typeNameEnc);
+        bind(n.name, ks.length ? ks : [classOfConstruction(n.value)].filter(Boolean));
         if (n.type === 'TypedAssign' && n.typeNameEnc === 'Tuple') objects.set(n.name, n.value);
       }
       for (const v of Object.values(n)) if (v && typeof v === 'object') scan(v);

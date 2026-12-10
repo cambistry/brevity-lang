@@ -1,3 +1,4 @@
+import { receiverClassesBy } from '../../receiver_classes.js';
 import { takesIndex } from '../../list_methods.js';
 import { sendFromOf, hasSendScope, lambdaValue } from '../send_scopes.js';
 // statements.js — Statement generation for Rust codegen
@@ -1279,8 +1280,9 @@ function genRustTypedAssignBody(s, typeEnv, fnDefs, sCtx, I, lines, i, body, mut
 // constructor profile, an interface), or untyped and not anything else we know.
 function heldActorValue(obj, typeEnv) {
   const t = typeEnv.get(obj.name);
-  // An actor, or an instance of a class a function replied (\`p = mk()\`): its address.
-  if (t === 'Actor' || isInstance(t)) return true;
+  // An actor, or an instance of a class a function replied (\`p = mk()\`), or a union of them
+  // (\`b @Box | @Bin\`, null dropped: receiverClassesBy): its address.
+  if (t !== undefined && receiverClassesBy(t, (m) => (m === 'Actor' || isInstance(m) ? m : null)).length) return true;
   return t === undefined && !G.ctx.actorInfo.has(obj.name) && !G.ctx.dependencyNames.has(obj.name) && !G.ctx.stateVarNames.has(obj.name);
 }
 

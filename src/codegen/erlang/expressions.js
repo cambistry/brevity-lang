@@ -12,7 +12,7 @@ import { isDynamicTy } from '../ty_tags.js';
 import { addressToken, memberOp, wireLabel, actorAddress } from '../wire_labels.js';
 import { publicLabel } from '../../singleton_classes.js';
 import { isFn, fnReply, members } from '../../type_enc.js';
-import { typeText, classNameOf, leadsWithList } from '../enc_names.js';
+import { typeText, classNameOf, leadsWithList, classOfNullable } from '../enc_names.js';
 import { _opre_join as joinAddress, _opre_quote as quoteToken } from '../opre_tokens.js';
 import { argForParam } from '../../call_args.js';
 import {
@@ -1433,11 +1433,13 @@ function genErlRefCellSelfDispatch(ctx, expr, typeEnv, sCtx) {
 
 // A receiver holding an instance of a class of ours, each one its own process, by its type where
 // the call is: a name of the class's type (bound or typed), a cell's read, a call replying one
-// (\`mk().get()\`). Names a construction binds are \`selfSpawnedRefs\`.
+// (\`mk().get()\`), an \`as\`, a List's element; a union with null by its one class
+// (classOfNullable). Names a construction binds are \`selfSpawnedRefs\`.
+// A member of another actor, or a call's reply on one (\`d.c.n()\`), is reached through it, not here.
 function heldInstance(ctx, obj, typeEnv) {
-  if (obj?.type !== 'Identifier' && obj?.type !== 'RefRead' && obj?.type !== 'FunctionCallExpr') return false;
-  const t = inferType(obj, typeEnv);
-  return isInstance(t) && !!ctx.actorInfo?.has(classNameOf(t));
+  if (!obj || obj.type === 'DotAccessExpr' || obj.type === 'DotCallExpr') return false;
+  const cls = classOfNullable(inferType(obj, typeEnv));
+  return !!cls && !!ctx.actorInfo?.has(cls);
 }
 
 // Dot-call dispatch on a self-spawned PID. Sends a {bv_dispatch,...} Erlang

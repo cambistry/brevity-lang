@@ -2,6 +2,7 @@
 // what it is: the class it names, as the program is compiled, and the text the
 // generated code carries for it.
 
+import { receiverClassesBy } from '../receiver_classes.js';
 import { ownPath, ownNames, isInstance, show, members, isList, isFn, fnSignature, isUnion, isOptional, optionalType, isGeneric, genericName, genericParams, isShape, isNamedEntries } from '../type_enc.js';
 import { PUBLIC_CLASS_SUFFIX } from '../subclass.js';
 import { _opre_quote as quote, _opre_split } from './opre_tokens.js';
@@ -74,8 +75,8 @@ export function tagForm(t, leaf) {
 
 // The class a type names, through a union with null (`T | null` names `T`).
 export function classOfNullable(t) {
-  const present = members(t).filter(m => m !== null);
-  return present.length === 1 ? classNameOf(present[0]) : classNameOf(t);
+  const [one, ...more] = receiverClassesBy(t, classNameOf);
+  return more.length ? undefined : one;
 }
 
 export function typeTag(ctx, t) {

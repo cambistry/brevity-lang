@@ -36,6 +36,7 @@ import { LIST_METHODS } from './list_methods.js';
 import { resolveSuperclassChain, PUBLIC_CLASS_SUFFIX } from './subclass.js';
 import { buildsBase } from './super_calls.js';
 import { lowerBareCalls, lowerBareMemberCalls } from './bare_calls.js';
+import { classEncIn, receiverClassesBy } from './receiver_classes.js';
 import { rejectUnusedValues } from './unused_values.js';
 import { lowerRemoteCalls, resolveLoweredCall, receiverDoc, receiverLabel, remoteMember } from './opre.js';
 
@@ -2554,10 +2555,15 @@ function valueTypeOf(v, scope, ctx) {
     if (Array.isArray(sigs)) return docOneValue(sigs);
     // A call on an instance of a class here: what its method replies, where that's one value; a
     // read of a constructor param it publishes (\`b.label\`, \`@label: Text\`), the param's type.
-    const methods = classMethods(ctx.ast, recv, v.method);
-    const published = (methods?.cls?.initParams || []).find(p => p.accessor === v.method);
-    if (published) return published.typeEnc;
-    if (methods) return one(oneReplyShape(methods.fns, methods.outer));
+    // On a union of classes (receiverClassesBy): each one's, one type where they agree, their
+    // union where they differ.
+    const onClass = (r) => {
+      const methods = classMethods(ctx.ast, r, v.method);
+      const published = (methods?.cls?.initParams || []).find(p => p.accessor === v.method);
+      return published ? published.typeEnc : methods ? one(oneReplyShape(methods.fns, methods.outer)) : null;
+    };
+    const each = receiverClassesBy(recv, (m) => (classMethods(ctx.ast, m, v.method) ? m : null)).map(onClass);
+    if (each.length && !each.includes(undefined)) return each.every(t => t === each[0]) ? each[0] : intern(unionOf(each));
     // On an actor of no class known here, or a value of anything: anything, tagged as it runs.
     return recv === 'Actor' || recv === 'Anything' ? 'Anything' : undefined;
   }
@@ -4865,16 +4871,14 @@ function inferLiteralTypeEnc(expr) {
   }
 }
 
-// Best-effort type of an expression given the current scope's type env and
-// locally-tracked actor-constructor bindings, encoded: `env` by encoded types,
-// `localActorTypes` by class name. Unknown when ambiguous — callers skip rather
+// Best-effort type of an expression given the current scope's type env (\`env\`, encoded types; a
+// name bound to a construction is of its class). Unknown when ambiguous — callers skip rather
 // than false-positive.
-function inferExpressionTypeEnc(expr, env, localActorTypes, actorNameSet) {
+function inferExpressionTypeEnc(expr, env, actorNameSet) {
   if (!expr) return undefined;
   const lit = inferLiteralTypeEnc(expr);
   if (lit !== undefined) return lit;
   if (expr.type === 'Identifier') {
-    if (localActorTypes?.has(expr.name)) return classEnc(localActorTypes.get(expr.name));
     return env?.get(expr.name);
   }
   if (expr.type === 'RefRead') return env?.get(expr.name);
@@ -4912,29 +4916,20 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
   if (!inferOnly) checkTypeConsistency(body);
   const slotLambdas = typeSlotLambdas(body, typeEnv, actorByName);
 
-  // Build a local map of variable → actor class from assignments like: a = A().
-  // Both locally-defined actors (in `actorMethods`) and manifest-declared classes
-  // (in `actorNameSet`) participate; the latter covers destructured remote tags
-  // like `(:div) = HTML` so `d = div()` typechecks `d` as `div`.
-  const localActorTypes = new Map();
+  // An unannotated bind whose class is certain is of that class: its static type is the class's
+  // (notes/every-name-is-typed-2026-12-08.md), so calls on it are checked like calls on an
+  // annotated one. A construction (\`a = A()\`, a class here or one a document declares, a
+  // destructured tag \`(:div) = HTML\` then \`d = div()\`), an element (\`el = <div>…</div>\`),
+  // a call whose every clause returns one class (\`b = document.body()\`).
   const soleRemoteClass = (call) => soleRemoteClassOf(call, remotesParsed, typeEnv, dependencyNames);
   for (const s of body) {
-    if ((s.type === 'Assign' || s.type === 'TypedAssign') &&
-        s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' &&
-        (actorMethods?.has(s.value.callee.name) || actorNameSet?.has(s.value.callee.name))) {
-      localActorTypes.set(s.name, s.value.callee.name);
-    }
     // A constructor block's unannotated bind is a TypedAssign with no typeName.
     const unannotated = s.type === 'Assign' || (s.type === 'TypedAssign' && s.typeNameEnc === undefined && !s.rhsType);
     if (!unannotated || (typeEnv.get(s.name) !== undefined && typeEnv.get(s.name) !== 'Anything')) continue;
-    // An unannotated bind whose class is certain types its name, so calls on it
-    // are checked like calls on an annotated one: `el = <div>…</div>` is a
-    // `div`, and `b = document.body()` is whatever class every clause returns.
-    const cls = s.value?.type === 'DomConstructor' ? s.value.tag : soleRemoteClass(s.value);
-    if (cls && actorNameSet?.has(cls)) {
-      localActorTypes.set(s.name, cls);
-      typeEnv.set(s.name, classEnc(cls));
-    }
+    const constructs = s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier'
+      && (actorMethods?.has(s.value.callee.name) || actorNameSet?.has(s.value.callee.name)) ? s.value.callee.name : null;
+    const cls = constructs ?? (s.value?.type === 'DomConstructor' ? s.value.tag : soleRemoteClass(s.value));
+    if (cls && (constructs || actorNameSet?.has(cls)) && classEnc(cls) !== undefined) typeEnv.set(s.name, classEnc(cls));
   }
 
   // Method-existence check: every `obj.method()` must name a method defined on
@@ -4942,10 +4937,25 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
   // dependency (remote calls validated elsewhere) or cannot be determined.
   // A TypedAssign's declared type takes precedence — `x T = U(...)` resolves
   // to T, so calling a U-only method on x is rejected (Liskov).
+  // A receiver's classes where it's written (\`scope\`, the names' types there): a name's, by its
+  // type (receiverClasses), else the class it was built of; any other value's, by its type.
+  const valueCtx = () => ({ ast: run.ast, actor: run.actor, classes: new Set(actorByName.keys()), remotesParsed });
+  const valueTypeIn = (v, scope) => {
+    const t = inferType(v, scope) ?? valueTypeOf(v, scope, valueCtx());
+    return t === RECURSES ? undefined : t;
+  };
+  const receiverClassesIn = (scope) => (expr) => {
+    if (expr?.type === 'Identifier' || expr?.type === 'RefRead') return receiverClasses(scope.get(expr.name), actorByName);
+    const t = expr ? valueTypeIn(expr, scope) : undefined;
+    return t === undefined ? [] : receiverClasses(t, actorByName);
+  };
+  // A name's one class, for the checks of a call or a write on it; a type of another kind as it's
+  // written (a dependency's).
   const resolveObjType = (objName) => {
+    const classes = receiverClassesIn(typeEnv)({ type: 'Identifier', name: objName });
+    if (classes.length === 1) return classes[0];
     const typed = typeEnv.get(objName);
-    if (typed !== undefined) return classOfEnc(typed, actorByName) ?? (typeof typed === 'string' && !typed.includes(':') ? typed : null);
-    return localActorTypes.get(objName) || null;
+    return classes.length === 0 && typeof typed === 'string' && !typed.includes(':') ? typed : null;
   };
   const checkMethodCall = (call) => {
     const obj = call.object;
@@ -5089,7 +5099,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
   // A tuple written out is of its shape, where its entries' types are known (literalShape):
   // 'Tuple' narrows to any shape.
   const argTypeOf = (expr) => literalShape(expr, typeEnv)
-    ?? inferExpressionTypeEnc(expr, typeEnv, localActorTypes, actorNameSet);
+    ?? inferExpressionTypeEnc(expr, typeEnv, actorNameSet);
   const remoteName = (t) => (typeof t === 'string' && t.includes(':') ? splitAddress(t).filter(x => x !== '*').at(-1) : null);
   // A tuple whose shape isn't known here is narrowed to a shape at the call
   // (notes/object-model-2026-12-02.md, narrowing); one whose shape is known is a tuple wherever
@@ -5368,7 +5378,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
   // the named-field checks, and the definitions it can reach (`fns`).
   const shadowed = (name) => body.some(b => (b.type === 'Assign' || b.type === 'TypedAssign') && b.name === name);
   // \`objType\`: a receiver's class by its name, from the scope the call is written in.
-  const resolveCall = (callSrc, objType = resolveObjType) => {
+  const resolveCall = (callSrc, objClasses = receiverClassesIn(typeEnv)) => {
     if (callSrc.type === 'FunctionCallExpr' && callSrc.callee?.type === 'Identifier') {
       const name = callSrc.callee.name;
       if (dependencyNames?.has(name) || shadowed(name)) return null;
@@ -5378,10 +5388,11 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
       if (fns?.length === 1) return { label: name, shape: null, fns };
       // Overloads without params of their own, `f = { … }` then `f << (a) -> { … }`.
       if (fns?.length) return { label: name, shape: null, fns };
-    } else if (callSrc.type === 'DotCallExpr' && (callSrc.object?.type === 'Identifier' || callSrc.object?.type === 'RefRead')
-        && !dependencyNames?.has(callSrc.object.name)) {
-      const typeName = objType(callSrc.object.name);
+    } else if (callSrc.type === 'DotCallExpr' && !((callSrc.object?.type === 'Identifier' || callSrc.object?.type === 'RefRead') && dependencyNames?.has(callSrc.object.name))) {
+      // The receiver's classes: one, or a union's (each member's method, each a path of the call).
+      const classes = objClasses(callSrc.object);
       const method = callSrc.method.startsWith('@') ? callSrc.method : '@' + callSrc.method;
+      const label = `${callSrc.object?.name ?? '…'}.${callSrc.method}`;
       // The class that declares the method: the receiver's class, else the
       // nearest ancestor (later supertypes win, as in resolveSuperclassChain).
       // Its own state/param types decide what its returns can carry.
@@ -5397,13 +5408,17 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
         }
         return null;
       };
-      const cls = typeName ? definingClass(actorByName.get(typeName)) : null;
-      const fns = (cls?.functions || []).filter(f => f.name === method && !f.emptyOverload);
-      if (fns.length > 0) {
-        const classTypes = new Map();
-        for (const v of (cls.stateVarDecls || [])) if (v.typeNameEnc !== undefined) classTypes.set(v.name, v.typeNameEnc);
-        for (const p of (cls.initParams || [])) if (p.typeEnc !== undefined) classTypes.set(p.key || p.name, p.typeEnc);
-        return { label: `${callSrc.object.name}.${callSrc.method}`, shape: knownReturnShape(fns, classTypes), fns };
+      const defining = classes.map(name => definingClass(actorByName.get(name)));
+      if (classes.length && defining.every(Boolean)) {
+        const fnsOf = (cls) => (cls.functions || []).filter(f => f.name === method && !f.emptyOverload);
+        if (defining.length === 1) {
+          const [cls] = defining;
+          const classTypes = new Map();
+          for (const v of (cls.stateVarDecls || [])) if (v.typeNameEnc !== undefined) classTypes.set(v.name, v.typeNameEnc);
+          for (const p of (cls.initParams || [])) if (p.typeEnc !== undefined) classTypes.set(p.key || p.name, p.typeEnc);
+          return { label, shape: knownReturnShape(fnsOf(cls), classTypes), fns: fnsOf(cls) };
+        }
+        return { label, shape: null, fns: defining.flatMap(fnsOf) };
       }
       // An auto-accessor replies with its param's value, positionally.
       const hasAccessor = (c, seen = new Set()) => {
@@ -5412,8 +5427,8 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
         if ((c.initParams || []).some(p => p.accessor && '@' + p.accessor === method)) return true;
         return (c.supertypes || []).some(sup => hasAccessor(actorByName.get(sup.supertype), seen));
       };
-      if (typeName && hasAccessor(actorByName.get(typeName))) {
-        return { label: `${callSrc.object.name}.${callSrc.method}`, shape: { keys: new Set(), hasPositional: true } };
+      if (classes.length === 1 && hasAccessor(actorByName.get(classes[0]))) {
+        return { label, shape: { keys: new Set(), hasPositional: true } };
       }
     }
     return null;
@@ -5465,30 +5480,29 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
   // written (a function of this actor, resolved as a call here is); one that forwards back into
   // a function being resolved is the shapes found so far.
   const resolving = new Set();
-  const forwardFrom = (fn) => (call) => {
+  // \`outer\`: the names in scope around it (a lambda local's, the body it's bound in).
+  const forwardFrom = (fn, outer = fnOuterTypes(fn)) => (call) => {
     if (resolving.has(fn)) return null;
     const inner = call.type === 'FunctionCallExpr' && call.callee?.type === 'Identifier' ? lambdaLocals(fn.body).get(call.callee.name) : undefined;
-    if (inner) return returnShapes(withTailReply(bodied(inner)), fnOuterTypes(fn));
+    if (inner) return returnShapes(withTailReply(bodied(inner)), outer);
     // A call on a receiver is resolved by the receiver's type where the call is written.
-    const scope = scopeTypesEnc(fn.params, Array.isArray(fn.body) ? fn.body : null, fnOuterTypes(fn));
-    const objType = (name) => {
-      const t = scope.get(name);
-      return t === undefined ? null : classOfEnc(t, actorByName) ?? (typeof t === 'string' && !t.includes(':') ? t : null);
-    };
+    const scope = scopeTypesEnc(fn.params, Array.isArray(fn.body) ? fn.body : null, outer, valueTypeIn);
     resolving.add(fn);
-    try { return callReturns(call, call.type === 'DotCallExpr' ? resolveCall(call, objType) : resolveCall(call))?.shapes ?? null; } finally { resolving.delete(fn); }
+    try { return callReturns(call, call.type === 'DotCallExpr' ? resolveCall(call, receiverClassesIn(scope)) : resolveCall(call))?.shapes ?? null; } finally { resolving.delete(fn); }
   };
   const callReturns = (callSrc, resolved = resolveCall(callSrc)) => {
     // A lambda local replies what its body does, with this body's names in scope.
     const lambda = callSrc?.type === 'FunctionCallExpr' && callSrc.callee?.type === 'Identifier' ? lambdas.get(callSrc.callee.name) : null;
-    if (lambda) return { label: callSrc.callee.name, shapes: returnShapes(withTailReply(bodied(lambda)), typeEnv) };
+    if (lambda) return { label: callSrc.callee.name, shapes: returnShapes(withTailReply(bodied(lambda)), typeEnv, forwardFrom(lambda, typeEnv)) };
     const fns = resolved?.fns;
     if (fns?.length) {
-      if (new Set(fns.map(fn => functionOwners.get(fn))).size !== 1) return null;
-      const chosen = selectClauses(fns, callSrc, fn => fn.params);
-      if (chosen.length === 0) return null;
+      // Each owner's clauses the call could select: one owner's, or each of a union's classes',
+      // each a path of the call.
+      const owners = [...new Set(fns.map(fn => functionOwners.get(fn)))];
+      const chosen = owners.map(o => selectClauses(fns.filter(fn => functionOwners.get(fn) === o), callSrc, fn => fn.params));
+      if (chosen.some(c => c.length === 0)) return null;
       // A braced body's last line is a reply too.
-      return { label: resolved.label, shapes: mergeShapes(chosen.map(fn => returnShapes(withTailReply(bodied(fn)), fnOuterTypes(fn), forwardFrom(fn)))) };
+      return { label: resolved.label, shapes: mergeShapes(chosen.flat().map(fn => returnShapes(withTailReply(bodied(fn)), fnOuterTypes(fn), forwardFrom(fn)))) };
     }
     return remoteReturnShapes(callSrc, remotesParsed, typeEnv, dependencyNames,
       (sigs) => selectClauses(sigs, callSrc, sig => sig.params));
@@ -5532,7 +5546,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     if (expr.type === 'ParenExpr') return valueType(expr.expr);
     if (expr.type === 'Identifier' || expr.type === 'RefRead') {
       if (dependencyNames?.has(expr.name)) return null;
-      const type = typeEnv.get(expr.name) ?? (localActorTypes.has(expr.name) ? classEnc(localActorTypes.get(expr.name)) : undefined) ?? inferType(expr, typeEnv);
+      const type = typeEnv.get(expr.name) ?? inferType(expr, typeEnv);
       return type !== undefined ? { type, narrowable: true, literal: false } : null;
     }
     if (expr.type === 'BinaryExpr') {
@@ -5769,7 +5783,8 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
         if (p.positional) posIdx++;
         if (!argExpr || !requirements.has(p.name)) continue;
         // Resolve the arg to an actor class
-        const argActorName = argExpr.type === 'Identifier' ? localActorTypes.get(argExpr.name) : null;
+        const [argActorName = null, ...others] = argExpr.type === 'Identifier' ? receiverClasses(typeEnv.get(argExpr.name), actorByName) : [];
+        if (others.length) continue;
         if (!argActorName || !actorMethods.has(argActorName)) continue;
         const availableMethods = actorMethods.get(argActorName);
         const requiredMethods = requirements.get(p.name);
@@ -6373,10 +6388,8 @@ const nodeShown = (node, key = 'type') => (node?.[`${key}Tree`] ? renderType(nod
 // A class, by its name here (a public one is `C__pub` while validation runs), as an
 // encoded type: an instance of it, as an annotation naming it would be encoded.
 function classEnc(name) {
-  if (typeof name !== 'string' || !run.ast?.typeNamed) return undefined;
-  if (run.classEncByName.has(name)) return run.classEncByName.get(name);
-  const written = name.endsWith(PUBLIC_CLASS_SUFFIX) ? `@${name.slice(0, -PUBLIC_CLASS_SUFFIX.length)}` : name;
-  return run.ast.typeNamed(written.includes('.') ? written.split('.') : [written]);
+  if (typeof name === 'string' && run.classEncByName.has(name)) return run.classEncByName.get(name);
+  return classEncIn(run.ast, name);
 }
 
 // The class an encoded type is an instance of, by its name here, or null.
@@ -6387,6 +6400,11 @@ function classOfEnc(t, actorByName) {
     classesByEnc.set(actorByName, new Map([...actorByName.keys()].map(n => [classEnc(n), n])));
   }
   return classesByEnc.get(actorByName).get(t) ?? null;
+}
+
+// The classes a receiver of an encoded type is of, by their names here (receiverClassesBy).
+function receiverClasses(t, actorByName) {
+  return receiverClassesBy(t, (m) => classOfEnc(m, actorByName) ?? (typeof m === 'string' && actorByName?.has(m) ? m : null));
 }
 
 // How a message writes an encoded type: as the source names it. A public class is
@@ -6591,6 +6609,8 @@ function checkAnnotationCovers(s, label, { alternatives, orSelf, opaque }, actor
       }
       continue;
     }
+    // None of its paths returns it: said as for a function of one path (checkNamedReturns).
+    if (!alternatives.some(alt => alt.some(c => c.name === key))) checkNamedReturns([item], label, { keys: new Set() });
     for (const alt of alternatives) {
       const slot = alt.find(c => c.name === key);
       if (!slot) throw new Error(`Cannot destructure '${key}' from '${label}()' — only some of its paths return it`);

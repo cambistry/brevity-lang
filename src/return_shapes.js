@@ -16,7 +16,9 @@ import { isShapeEnc } from './shape_holds.js';
 // Each slot's type is encoded (`typeEnc`, src/type_enc.js).
 
 // A scope's names and their encoded types.
-export function scopeTypesEnc(params, body, outer = null) {
+// \`valueType\`: a bind's type from its value, where none is written (\`inferType\`, or a caller's
+// that also knows a construction's class).
+export function scopeTypesEnc(params, body, outer = null, valueType = inferType) {
   const env = new Map(outer ?? []);
   for (const p of params || []) {
     if (p.rest) continue;
@@ -26,7 +28,7 @@ export function scopeTypesEnc(params, body, outer = null) {
     if ((s?.type === 'TypedAssign' || s?.type === 'BareTypeDecl') && s.typeNameEnc !== undefined) {
       env.set(s.name, s.typeNameEnc);
     } else if (s?.type === 'Assign') {
-      const t = inferType(s.value, env);
+      const t = valueType(s.value, env);
       if (t !== undefined) env.set(s.name, t);
     } else if (s?.type === 'RefDecl' && s.typeNameEnc !== undefined) {
       env.set(s.name, s.typeNameEnc);

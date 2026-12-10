@@ -103,10 +103,11 @@ Where an unknown type is met, the passes settle it each their own way:
 - ~~**Callers that disagree.**~~ Superseded (Decision): no caller types a param.
 - ~~**A function no caller in the file reaches.**~~ Settled (Decision): every function's params
   are written.
-- **Actor and function binds**, kept untyped on purpose today: an instance has its class's type
-  (`:~Box`), a function its signature. Recommendation: they take them as their static types,
-  an actor of no class known here `Actor` (`inference-types-actor-and-anything-replies`). It's
-  the first step: the refusal is then only "no type".
+- ~~**Actor and function binds.**~~ Settled (2026-12-09, the user's ok): an actor bind's static
+  type is its class (`c = Counter(5)` is a `Counter`); an actor of no class known here, `Actor`.
+  A function bind's is its signature. Every pass that asks a receiver's class reads it from
+  that one type (`one-lookup-for-a-receiver-s-class`), a union by its members, null dropped
+  where it's ruled out.
 - ~~**Recursion.**~~ Superseded (Decision): its own calls are checked against its written
   params.
 

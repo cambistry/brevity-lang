@@ -9,7 +9,7 @@ import { addressToken, memberOp, wireLabel, actorAddress } from '../wire_labels.
 import { _opre_join as joinAddress, _opre_quote as quoteToken } from '../opre_tokens.js';
 import { inferType, bindLocalType, withoutNull, isFunctionValue, isOneValue } from '../../type_infer.js';
 import { publicLabel } from '../../singleton_classes.js';
-import { isFn, fnReply, members, isUnion, isList, listElement, isInstance } from '../../type_enc.js';
+import { isFn, fnReply, members, isUnion, isList, listElement } from '../../type_enc.js';
 import { typeText, classNameOf, envTypeOf, leadsWithList, declaredReturn, orAny, classOfNullable } from '../enc_names.js';
 import { argForParam } from '../../call_args.js';
 import { isLiteralDefault, orderParamsForDefaults } from '../../param_defaults.js';
@@ -1200,7 +1200,7 @@ ${subRegLines.join('\n')}
     }
     // Spawn-needing actor: the var holds a u32 instance id; dispatch
     // through the per-instance handler. So does a call replying one (\`mk().get()\`), by its type.
-    const receiverClass = dotObjName ? eCtx?.selfSpawnedRefs?.get(dotObjName) : instanceReceiverClass(expr.object, typeEnv);
+    const receiverClass = (dotObjName && eCtx?.selfSpawnedRefs?.get(dotObjName)) || instanceReceiverClass(expr.object, typeEnv);
     if (receiverClass) {
       const spawnClass = receiverClass;
       // An own call gives its reply's one value: the instance ref.
@@ -2661,9 +2661,9 @@ export const instancePackedReplies = new WeakSet();
 
 // The class of a pooled instance a call of the actor's own function replies, by the call's type.
 export function instanceReceiverClass(obj, typeEnv) {
-  if (obj?.type !== 'FunctionCallExpr' || obj.callee?.type !== 'Identifier' || !G.ctx.actorFnNames?.has(obj.callee.name)) return null;
-  const t = inferType(obj, typeEnv);
-  const cls = isInstance(t) ? classNameOf(t) : null;
+  // Any receiver by its type: a call replying one, an \`as\`, a List's element, a local bound to a
+  // cell holding one (classOfNullable: null dropped).
+  const cls = classOfNullable(inferType(obj, typeEnv));
   return cls && G.ctx.actorInfo?.has(cls) && classNeedsSpawnedInstances(G.ctx.actorInfo.get(cls)?.actor) ? cls : null;
 }
 

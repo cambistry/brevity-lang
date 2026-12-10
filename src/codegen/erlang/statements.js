@@ -1,3 +1,4 @@
+import { receiverClassesBy } from '../../receiver_classes.js';
 import { lambdaValue } from '../send_scopes.js';
 import { sendFromOf, hasSendScope } from '../send_scopes.js';
 // ── Statement codegen for Erlang ─────────────────────────────────────────────
@@ -9,7 +10,7 @@ import { addressToken, memberOp, wireLabel } from '../wire_labels.js';
 import { _opre_join as joinAddress } from '../opre_tokens.js';
 import { argForParam } from '../../call_args.js';
 import { isDynamicTy } from '../ty_tags.js';
-import { isFn, members } from '../../type_enc.js';
+import { isFn } from '../../type_enc.js';
 import { typeText, classNameOf, hasType } from '../enc_names.js';
 import { returnsOnlySelf, slotOnlySelf } from '../../chains.js';
 import { bindLocalType, inferType } from '../../type_infer.js';
@@ -1652,8 +1653,9 @@ function genReplyNamedMap(ctx, named, typeEnv, sCtx) {
 // (\`@Box | null\`), and an untyped one: a value of another member passes as it is.
 function mayHoldBuiltActor(ctx, p) {
   if (!hasType(p)) return true;
-  const ours = (t) => t === 'Actor' || t === 'Anything' || (ctx?.program?.actors || []).some(a => a.name === classNameOf(t) && !a.singletonOf && !a.membersOf);
-  return members(p.typeEnc).some(ours);
+  const ours = (t) => (t === 'Actor' || t === 'Anything' || (ctx?.program?.actors || []).some(a => a.name === classNameOf(t) && !a.singletonOf && !a.membersOf) ? t : null);
+  // A union's members, null dropped (receiverClassesBy).
+  return receiverClassesBy(p.typeEnc, ours).length > 0;
 }
 
 // \`reply\`: the reply's value as code, when it's bound before the tag (\`Re\`), to tag a union
