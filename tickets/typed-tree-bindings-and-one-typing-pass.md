@@ -55,3 +55,58 @@ Supersedes the Want above where they differ.
    at its reply against the read's written `ty`; and the rules named one by one (narrowing,
    captures, recursion, lambda params from where passed). The matrix test waits on that ticket
    landing.
+
+## Blocked (2026-12-10): on `the-reply-shape-matrix-builds-through-each-target-s-compiler`
+
+The matrix test (Re-scoped, 6) reads `__tests__/types/reply_shapes.js`, which that ticket adds; it
+is parked on the user's go to rerun its report. Once it lands: rebase, add
+`__tests__/types/typing_pass_matrix.test.js` (each shape compiled through `compileAst`, its
+function's `replyTy` admitting the read's written `ty`: equal, a union holding it, `Anything`, or
+`Tuple` for any entries; a function found by `name` or `sourceName`, a cell-reading private one
+being published as `@0`), the full suite, `review.mjs`. Everything else is done.
+
+## Done
+
+On `t/typed-tree-bindings-and-one-typing-pass` (`WIP:` commits):
+- `src/names.js`: scopes hold a `Binding` a name (`kind`, `name`, `decl`); each name it resolves
+  (identifiers, refs, sets, a reply's shorthand and spread names) points to its binding (`binding`,
+  not enumerable). A capture is the outer binding itself.
+- `src/typing.js`, `typeProgram`, run in `compileAst` after validate, before `holdShapesAsTuples`:
+  resolves names on that tree, then gives each expression a `ty`, each binding its `ty` and
+  `declared`, each function its `replyTy` (entry list; a call's `ty` its reply collapsed). Walks
+  each function once, on demand; narrows after a null guard and in an `if`'s branches; types a
+  lambda's untyped params from the param it's given for; finds an instance's class by its
+  address (a public one's selector, a private one's `~name`); a recursive call's path left out,
+  then the function walked again with what it found, to a fixed point. What it can't type is listed
+  on `ast.untyped`.
+- `src/type_infer.js`: `inferType`'s rules that type a node from its parts are `typeByRules`,
+  shared with the pass; `joinBranchTypes` the `if` join; `bodyTail` a body's last line that can be
+  its value (`bodyValue` built on it). A `map` written last is a value there (the parser refuses one
+  unused), an `over` a statement.
+- `src/validate.js` `typeBind`: the four rewrites of an inferred bind into a `TypedAssign` mark it
+  `typeInferred`, so the pass types it by its value and calls it inferred (the inventory's D.8).
+- A List literal's `ty` is the types it holds, distinct (the note's rule); `inferType` keeps the
+  first element's: the check mode will show where they part.
+- Static types against the matrix's written (wire) `ty`: every read of the matrix in every place
+  admits its written type (1390 of 1390 shapes), and every harvested read that compiles (2945 of
+  2945 with them). Where a binding allows more than the value holds (`Integer | null`, `Anything`),
+  the static type admits the written one, not equal to it, as the note's "Anything is a property of
+  a binding" has it.
+- `__tests__/types/typing_pass.test.js`: bindings and captures, written against inferred, narrowing
+  after a guard and in branches, a recursive function's reply, a call on an instance, a lambda's
+  param from where it's passed, a node listed untyped.
+- `npm run test` green: 29891 and opre 87.
+
+### Probed
+
+No codegen reads `ty` yet. The one change codegen sees is `bodyValue` taking a `map` written last
+as a value. Every matrix shape (matrix and harvested reads, every form and place) compiled by
+`main` and the branch, the generated code compared:
+
+| target | identical | refused on both | differs | refused only on the branch | compiles only on the branch |
+|---|---|---|---|---|---|
+| js | 3016 | 120 | 0 | 0 | 0 |
+| erlang | 3016 | 120 | 0 | 0 | 0 |
+| rust | 2987 | 149 | 0 | 0 | 0 |
+
+Not run: nothing a target runs changed (the code is identical), so no shape was sent.
