@@ -26,3 +26,60 @@ is read before and after: no row worse, the rows turned green named in the Done 
 A literal goes only into a numeric type at least as wide as its own that holds it exactly: an
 Integer literal into a Decimal or a Float, a Decimal literal into a Float. A Decimal literal into an
 Integer (`x Integer = 1.0`) is a compile error, whatever its value.
+
+## Blocked (2026-12-10): on `the-reply-shape-matrix-builds-through-each-target-s-compiler`
+
+The ticket reads the reply-shape report before and after (no row worse, the rows turned green
+named); the report lands with that ticket, parked on the user's go to rerun it. Once it lands:
+rebase, run `npm run report:shapes` on `main` and on the branch with `--json` and `--against`, write
+the result here, the full suite, `review.mjs`. Everything else is done.
+
+## Done
+
+On `t/typed-tree-one-assignability-function` (`WIP:` commits):
+- `src/assignable.js`, `assignable(from, to, opts)`: the one rule over encoded types: the same,
+  `Anything`, an instance as an `Actor`, unions (each member given, any member wanted), Lists by
+  element, a `Tuple` hold and a shape, a remote's type by its document's name (`remoteName`), a
+  class's ancestors (`supertypes`), and the literal rule (`literal`, the value's node).
+- **The literal rule:** a literal takes the numeric type declared where it's written when it's at
+  least as wide as the literal's own: an Integer literal a Decimal or a Float, a Decimal literal a
+  Float; a Float literal no other; a Text literal a Blob. Per the note's list, by category: the
+  value isn't checked for binary exactness (`ratio *Float = 3.14` stands, as the tests have it).
+  An expression of literals alone (`e Float = 7 / 2`) takes it too, each literal in it: 3.5.
+- `widenLiteral`: a literal so taken is written as a literal of that type, so every target makes
+  that type's value. Without it, rust didn't build `x Decimal = 2; x + 0.5`, and erlang held
+  `x Float = 1.5` as a Decimal and raised on `x / 2.0e0`.
+- Its users, their own comparisons gone: `validate.js`'s `assignableEnc` (13 call sites, the class
+  ancestry now `inClasses`), the arg check (`acceptsArg`), the bind and cell-write check (`fits`;
+  `LITERAL_FORMS` gone, which let any numeric literal into any numeric type), the declared-return
+  check, the Text-method arg check, `checkAnnotationValue`; `type_defaults.js` (its table let a
+  Float literal into a Decimal); `type_value_reads.js`'s copy; `type_infer.js`'s `typesCompatible`.
+- New: `checkParamDefaults`. A function param's literal default wasn't checked at all
+  (`(x Integer = 1.5e0)` compiled).
+- Before, per place: a bind and a default took every numeric literal into every numeric type; a
+  return, an arg and a term's field refused them all. Now each place takes the three widenings and
+  refuses the rest.
+- Overload choice keeps a literal as its own type: a literal among clauses picks per target on
+  `main` already (js and erlang differ). Filed: `a-literal-arg-to-an-overloaded-function-picks-its-
+  clause-differently-per-target` (To Do, top).
+- A List literal into a `List[Decimal]` stays refused: that's the open
+  `a-list-of-integer-literals-fits-a-list-of-decimal`.
+- `__tests__/types/literal_into_type.test.js`: each place's widenings run on every target, the
+  reply's arithmetic the declared type's; one refusal a place, and the Float literal's.
+- `npm run test` green: 29895 and opre 87.
+
+### Probed
+
+| shape | `main` | branch (js, erlang, rust) |
+|---|---|---|
+| bind, Integer into Decimal or Float, Decimal into Float | compiles; rust doesn't build `x Decimal = 2` used, erlang raises on `x Float = 1.5` used | compiles and runs right |
+| bind, a narrowing (Decimal or Float into Integer, Float into Decimal) | compiles | refused |
+| default, the same nine pairs | all compile | 3 compile, 6 refused, as a bind |
+| return, arg, term's field: the three widenings | refused | compile and run right |
+| return, arg, term's field: the narrowings | refused | refused |
+| an expression of literals, `e Float = 7 / 2` | 3 | 3.5 |
+| a literal arg among clauses (`first(2)`, `kind(2)`) | js and erlang differ | the same as `main` (filed) |
+| every reply-shape matrix shape (3136 js and erlang, 3136 rust) | — | generated code identical to `main`'s, every target |
+
+Run on js, erlang and rust (the test file: browser too). Not probed: a literal into a cell write
+(`c <- 2` for a Decimal cell): the bind check judges it as a bind, untested here.
