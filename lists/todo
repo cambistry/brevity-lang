@@ -1,3 +1,4 @@
+opre-scalars-travel-untagged
 the-reply-shape-matrix-builds-through-each-target-s-compiler
 one-answer-to-what-a-call-replies
 a-cell-typed-as-a-function-s-signature-isn-t-called
@@ -7,7 +8,6 @@ a-guarded-call-on-a-nullable-cell-s-instance-replies-wrong
 a-rebound-actor-name-is-an-internal-error
 erlang-a-lambda-passed-to-an-instance-that-calls-it-back-hangs
 a-private-function-passed-by-name-to-an-instance-errors-on-erlang-and-rust
-opre-scalars-travel-untagged
 rust-an-if-of-an-instance-s-field-and-a-literal-doesn-t-build
 rust-a-lambda-local-s-term-value-as-a-handler-s-tail-doesn-t-build
 a-named-term-reply-forwarded-from-an-instance-s-guard-goes-out-held
