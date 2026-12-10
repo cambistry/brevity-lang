@@ -66,10 +66,26 @@ An op applies to the element before it: one value, or a tuple in brackets (the u
 single-step `op` the last element is the name, so `["one argument", "$new"]` reads without
 ambiguity.
 
+## Decided in building it
+
+- **A mixed List's element tag** is the union of the types present:
+  `["%t", "List", [["%or", "Integer", "Text"]]]`. An empty List's is `Anything`. A List tag holding
+  a union fits a param when each member does.
+- **Each runtime holds tuples as lists.** A message is collapsed at the edge it leaves by and
+  bracketed at the edge it arrives by: a program's reader and writer, the browser host's routing,
+  and the opre host for its services and `.mjs` actors, so an actor written in JS sees the
+  bracketed form. Arriving, a lone tag in `ty` (a type, or a `%` form) marks one value; a
+  bracketed one-slot tuple is refused: a request with `ex: { op: "bad_op" }`, a reply as malformed.
+  An arg with no `ty` is bracketed by its value alone, a list taken for a tuple. `$as`'s type
+  travels bare, as an op's name does.
+- **`[]` is always the tuple of nothing.** A type of one positional field holding an empty List
+  stays bracketed, `[[]]`, as does one with its named part, `[v, { k }]`.
+- **A service document's signatures** (`re: ["Text"]` in `document`) are a schema, not a
+  message, and keep their brackets.
+- The browser host tags a reply with no tag holding a List as `List[Anything]`, so it isn't read
+  as a tuple.
+
 ## Open
 
-- **A mixed List's element tag,** now that a list of tags can't stand for it:
-  `["%t", "List", [["%or", "Integer", "Text"]]]` names the element types present, against "`ty`
-  never holds a union" (`session-2026-11-06-ty-from-value.md`).
 - **Chains** (`opre-op-chains-2026-11-15.md`, not implemented): an arg-less step written as a
   bare name beside a lone Text arg, `["$new", "x", "tweak!"]`. Left for when chains are built.
