@@ -31,3 +31,18 @@ Want:
 Settled (the user, 2026-12-10): a value always carries its type, inside as on the wire
 (`typed-tree-2026-12-09.md`, decision 7), so a one-element List is never taken for a tuple. A prompt follow-up of the one-slot rule's work, to make the runtimes consistent with
 it; the order of targets is free.
+
+## Decisions (2026-12-10, the user's)
+
+- **Messages only.** Every message holds a one-slot tuple as its value: sends, dispatch, replies,
+  subscriptions, writes, `$new`, entries, the browser host's routing, the opre host and its
+  services and `.mjs` actors. A handler's own reply variable and a call's result inside generated
+  code stay the program's list, read by tag at the message: filed as
+  `a-handler-s-reply-and-a-call-s-result-hold-one-value-bare` (To Do).
+- **One empty List** is `re: []` with its tag alone; the `[[]]` exception goes (every value is
+  typed, so its tag says which).
+- **Live text's tag:** a List's tag is its elements' types by position, never a content type, and
+  no `ty` holds `%or`/`%and`. Its own ticket, next: `a-list-s-tag-is-its-elements-types-by-position`
+  (Queued). Here, live text's reply takes that form: `re: ['intro ', '#<:template:@0>'], ty: ['%t',
+  'List', 'Text', '&Text']`; other List tags stay as they are until that ticket.
+

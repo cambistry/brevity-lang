@@ -1,0 +1,26 @@
+---
+created: 2026-12-10
+---
+# A List's tag is its elements' types by position
+
+The user, 2026-12-10, settling `a-one-slot-tuple-is-its-value-inside-each-runtime`'s live text tag:
+- **No `%or` or `%and` in any `ty`,** within a file or between files. Those forms describe types in
+  Brevity's notation and in service documents, not values.
+- **A List's tag carries no content type, inside or on the wire:** `['%t', 'List', …]` and then its
+  elements' types, by position. `[1, 2]` is `ty: ['%t', 'List', 'Integer', 'Integer']`; a mixed
+  List `[1, "a"]` is `['%t', 'List', 'Integer', 'Text']`; an empty List `['%t', 'List']`.
+
+Today a List's tag is its element type (`['%t', 'List', ['Integer']]`), a union for a mixed one
+(`['%t', 'List', [['%or', 'Integer', 'Text']]]`, notes/opre-one-slot-tuple-2026-12-09.md, "Decided
+in building it"), and a value in a union or `Anything` slot can be tagged with a `%or`.
+
+Want:
+1. Every target tags a List by its elements' types, by position, wherever a value is tagged: a
+   message's `ty` (an arg, a reply, a publish), a test's and a report's expected reply.
+2. No `ty` holds `%or` or `%and`: each value is tagged with its own type.
+3. Reading a List tag: an element's type is its position's; a List param's element type is checked
+   against each.
+4. The note updated (a new dated note, superseding the List-tag lines of the 12-09 one).
+
+Live text's reply already takes this form in that ticket: its parts, `['%t', 'List', 'Text',
+'&Text']`.
