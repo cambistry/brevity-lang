@@ -60,3 +60,9 @@ matching they fall through. Fixed there, this needs no fix of its own.
 
 By `one-lookup-for-a-receiver-s-class` (in Review): `guarded`, `either` and `both`, each a runtime
 test on every target in `classes/receiver_class.test.js`, with the bound and typed forms.
+
+## Blocked (2026-12-09)
+
+Waits on `one-lookup-for-a-receiver-s-class` (in Review), which fixes and tests every case here.
+Nothing of its own to do: once that lands, this is done (its tests are in
+`classes/receiver_class.test.js`).
