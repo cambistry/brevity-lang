@@ -85,5 +85,6 @@ On `t/rust-reply-shapes-that-don-t-build`.
 | a cell bound untyped (Integer, Text; handler, private) | rust | doesn't build (`mismatched types`) | replies |
 | the same | js, erlang | replies | replies |
 
-Not probed: item 1 in a lambda's own body (`genRustLambdaArms`, which generates its locals with no
-value walk).
+Also run: item 1 in a lambda's own body (`w = () -> { q = () -> 4; q() }`, `return w()`): js and
+erlang reply, rust doesn't build on either side, by another path (the handler inlines `w`'s body).
+Filed: `rust-a-lambda-s-local-function-called-as-its-value` (To Do).
