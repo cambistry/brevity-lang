@@ -19,7 +19,7 @@ import { execFileSync } from 'child_process';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { extract, compile } from '../index.js';
-import { READS, HARVESTED, PROGRAMS, ANY, shapes, source, actorSource, runner, wanted, onWire } from '../__tests__/types/reply_shapes.js';
+import { READS, HARVESTED, PROGRAMS, ANY, shapes, source, actorSource, runner, wanted } from '../__tests__/types/reply_shapes.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const WORKER = 'shapes';
@@ -120,7 +120,7 @@ async function runTarget(name) {
     try { compiles(source(row.read, row.form, row.place)); } catch (e) { err = e; }
     if (row.refused) {
       if (err && String(err.message).includes(row.refused.error)) results.set(row.key, { ok: true });
-      else fail(row, err ? `refused with ${firstLine(err)}, wants ${row.refused.error}` : `compiles, wants refused: ${row.refused.error || 'by any error'}`);
+      else fail(row, err ? `refused with ${firstLine(err)}, wants ${row.refused.error}` : `compiles, wants refused: ${row.refused.error}`);
     } else if (err) fail(row, `doesn't compile: ${firstLine(err)}`);
     else built.push(row);
   }
@@ -139,7 +139,7 @@ async function runTarget(name) {
     let actor;
     try { actor = await target.create(row.program.source); } catch (e) { fail(row, `doesn't build: ${firstLine(e)}`); continue; }
     const got = await ask(actor, row.program.source.match(/@(probe[!.]?) =/)[1], '1');
-    const why = got.post ? judge(got.post, onWire(row.program)) : target.dead() ? `${name}'s VM died` : got.why;
+    const why = got.post ? judge(got.post, row.program) : target.dead() ? `${name}'s VM died` : got.why;
     results.set(row.key, why ? { ok: false, why } : { ok: true });
     if (got.fatal) await target.fresh();
   }
