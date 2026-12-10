@@ -1,6 +1,6 @@
 ---
 created: 2026-12-09
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-checked-in-matrix-of-reply-shapes-compiled-on-every-target
+commit: https://github.com/cambistry/brevity-lang/commit/0488280b4f52539fc4a148eeb4afdcbfa3fa61b7
 ---
 # A checked-in matrix of reply shapes, compiled on every target
 
