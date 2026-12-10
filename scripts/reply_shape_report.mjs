@@ -69,7 +69,11 @@ const show = (v) => JSON.stringify(v, (_, x) => (x === ANY ? '<any>' : typeof x 
 // What an error says, in a line: a build's first `error` line (cargo's, erlc's) when it has one.
 function firstLine(err) {
   const text = String(err?.message ?? err).split('\n');
-  return (text.find(l => /^\s*(error|[^:]+:\d+:( \d+:)? )/.test(l)) ?? text.find(l => l.trim()) ?? String(err)).trim();
+  // A compiler's `file:line[:col]: message` (erlang's has no space before the column) shows its
+  // message alone: the file is the report's own.
+  const loc = /^\s*[^:\s]+:\d+:( ?\d+:)? /;
+  const line = text.find(l => /^\s*error/.test(l) || loc.test(l)) ?? text.find(l => l.trim()) ?? String(err);
+  return line.replace(loc, '').trim();
 }
 
 async function withTimeout(promise, ms) {
@@ -116,7 +120,7 @@ async function runTarget(name) {
     try { compiles(source(row.read, row.form, row.place)); } catch (e) { err = e; }
     if (row.refused) {
       if (err && String(err.message).includes(row.refused.error)) results.set(row.key, { ok: true });
-      else fail(row, err ? `refused with ${firstLine(err)}, wants ${row.refused.error}` : `compiles, wants refused: ${row.refused.error}`);
+      else fail(row, err ? `refused with ${firstLine(err)}, wants ${row.refused.error}` : `compiles, wants refused: ${row.refused.error || 'by any error'}`);
     } else if (err) fail(row, `doesn't compile: ${firstLine(err)}`);
     else built.push(row);
   }
