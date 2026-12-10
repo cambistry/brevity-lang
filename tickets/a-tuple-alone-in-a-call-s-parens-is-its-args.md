@@ -1,0 +1,18 @@
+---
+created: 2026-12-09
+---
+# A tuple alone in a call's parens is its args
+
+Design: `notes/opre-one-slot-tuple-2026-12-09.md`, "The same rule in source": `f((1, 2))` and
+`f(1, 2)` are one expression, a call of arity 2. A rule of syntax, not of overloading: an overload
+on arity 1 against arity 2 stands, and neither call is arity 1.
+
+Today: `f((1, 2))` is a call of arity 1. With `f = (a Integer, b Integer) -> a * 10 + b`,
+`@two = () -> f((1, 2))` fails to compile: "'f()' call doesn't match any function signature:
+(Integer, Integer). Got 1 positional." (`g((5))` with one param already works: `(5)` is `5`.)
+
+Found by `opre-a-one-slot-tuple-should-travel-as-its-value`.
+
+Done when: a parenthesized tuple that is a call's whole content is that call's args, on every
+target, with a test that `f((1, 2))` and `f(1, 2)` reply alike, and one that an overload on arity
+1 against arity 2 picks arity 2 for both.
