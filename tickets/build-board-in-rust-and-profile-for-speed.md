@@ -26,11 +26,11 @@ Results (the board over this checkout's `.kanban`):
 
 | | js | erlang |
 |---|---|---|
-| build, cold | 3.9 s | 27 to 29 s |
-| first paint | 1.5 s | 4.0 to 4.4 s |
-| start, until quiet | 1.6 s | 4.9 to 5.7 s |
-| cursor key, to paint (median) | 28 ms | 14 ms |
-| drop | 954 ms | 307 ms |
+| build, cold | 3.8 s | 26 s |
+| first paint | 1.0 s | 3.4 s |
+| start, until quiet | 1.3 s, 755 messages | 5.9 s, 1354 messages |
+| cursor key, to paint (median) | 25 ms | 12 ms |
+| drop | 809 ms | 378 ms |
 
 Rust doesn't build the board yet: follow-up `the-bv-board-builds-and-runs-on-rust` (top of To Do).
 
@@ -41,10 +41,11 @@ Gaps the board found, fixed on every target where they were:
 - An `if` whose value is unused, ending in a call (erlang crashed; rust dropped a sub handler's tail).
 - Control characters in erlang's JSON lines; `\u` escapes in rust literals.
 - Rust: a cell set in a lambda; a cell declared in a branch; a Text or Boolean `if` of literals; an `if`'s, a field's or an element's value as a condition; an index held in a cell.
+- A call to another actor in the `if` that ends a body, with a statement after it, was never sent on erlang or rust (`board.bv`'s `Tickets.fill!`: the erlang board showed slugs, not titles).
 - Rust: a lambda returning its own cell; a cell set to a value that calls through the actor (`n <- n + f()`); a class's function's own cells.
 
 Tests: `__tests__/opre/targets/` (build and run a small app on each target, side by side),
-`functions/own_cells_per_call`, `functions/loop_and_inlined_lambda_bodies`,
+`functions/own_cells_per_call`, `functions/call_before_a_write_in_a_last_if`, `functions/loop_and_inlined_lambda_bodies`,
 `types/if_values_of_cells_and_elements`, and new cases in `library/math`,
 `keywords/subscribe_params`, `core_types/text_interpolation`, `services/file_level_sub.fs`,
 `types/type_list_fields`, `functions/own_call_as_send_arg`.
@@ -71,10 +72,13 @@ otherwise what came instead.
 | a sub handler ending in an if whose last is a call | ✓ | ✓ | actor exits | ✓ | doesn't build | ✓ |
 | a function called at file level reading a File made there | sent to null | ✓ | sent to null | ✓ | sent to null | ✓ |
 | a file-level sub on a File made there | ✓ | ✓ | never ready | ✓ | subscribes to `:read` | ✓ |
+| a call to another actor, then a write, in a body's last if | ✓ | ✓ | not sent | ✓ | not sent | ✓ |
+| an own call, then a write, in a body's last if | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| the board, interactive: titles on its cards | ✓ | ✓ | not run | ✓ (slugs before the fix) | doesn't build | doesn't build (follow-up) |
 | the board, `--print` | ✓ | ✓ | not run | same output as js | doesn't build | doesn't build (follow-up) |
 
 Not probed: the browser beyond its project's run of the shared tests (all green); a target per
 file (out of scope).
 
 Follow-up: `the-bv-board-builds-and-runs-on-rust` (top of To Do): the board on rust, about 70 cargo
-errors over 8 of its files.
+errors over 8 of its files. Filed from it: `a-list-cell-passed-as-the-one-arg-to-another-actor-goes-out-as-a-cons-list-on-js` (Exterminate).
