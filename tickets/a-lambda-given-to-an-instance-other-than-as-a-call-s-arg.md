@@ -1,6 +1,6 @@
 ---
 created: 2026-12-09
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-lambda-given-to-an-instance-other-than-as-a-call-s-arg
+commit: https://github.com/cambistry/brevity-lang/commit/3537849d1028856bc868fcdc764c70a0207dc930
 ---
 # A lambda given to an instance other than as a call's arg
 
