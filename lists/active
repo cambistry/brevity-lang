@@ -1,3 +1,4 @@
 the-reply-shape-matrix-builds-through-each-target-s-compiler
 opre-a-one-slot-tuple-should-travel-as-its-value
 a-lambda-given-to-an-instance-other-than-as-a-call-s-arg
+rust-a-lambda-s-own-rest-param-doesn-t-build
