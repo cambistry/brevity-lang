@@ -149,3 +149,50 @@ class), `classParams`, the cell check at expressions.js:972 (no null strip), and
 Plan: one module (`receiverClasses(type)`: the classes of an encoded type, a union by its
 members, null dropped) that `classOfEnc`, `classOfNullable` and the exact matches call; then the
 lookups above moved to it, the near-copies merged; the ticket's cases each a test on every target.
+
+## Done
+
+On `t/one-lookup-for-a-receiver-s-class`.
+
+- `receiverClassesBy` (src/receiver_classes.js): an encoded type's classes, a union by its
+  members, null dropped; and `classEncIn` (a class's encoded type, a public one's too). Each pass
+  names a member's class its own way and asks through it.
+- Want 1: an actor bind's static type is its class, in the note (every-name-is-typed: the open
+  question settled). `validateBody` types such a name in scope where it's bound;
+  `localActorTypes` is gone, its four readers reading the scope.
+- Want 2, the lookups the cases reach: validate.js (`resolveObjType`; `resolveCall`, which takes
+  a receiver expression, a construction inline too; `forwardFrom`, resolving in the scope where
+  the call is written, given to a lambda local's forwards too; `valueTypeOf`'s call; the
+  constructor-arg requirements), call_types.js (`markCallResultTypes`, `markForwardedReplies`:
+  their exact match missed every public class, `:Box` named `Box__pub` here), as_check.js
+  (`onUntyped`), enc_names.js (`classOfNullable`, js's, rust's and erlang's), rust
+  (`instanceReceiverClass`, any receiver by its type; `heldActorValue`), erlang (`heldInstance`,
+  any receiver by its type; `mayHoldBuiltActor`). The rest, still exact, are filed:
+  `the-receiver-lookups-still-matching-one-type` (To Do).
+- Want 3: a call on a union of classes is typed by their methods' replies (`valueTypeOf`,
+  `markCallResultTypes`), one type where they agree, their union where they differ; its shapes are
+  each class's method a path (`callReturns`, `callShape`).
+- The two "Also" items: a name no path of a forwarded reply returns says "it returns no named
+  'x'", as for a plain function; a lambda local forwarding a call (an own function's, an
+  instance's) has its shapes.
+- Tests on every target, `classes/receiver_class.test.js`: the forwarded replies (bound, inline,
+  nullable given an instance and null), `guarded` (instance and null), `both`, a union's call
+  replied, bound, typed and of differing types, the lambda locals; the destructure's receivers (a
+  List's element, a local of a cell, an `over` element, a pointer local); the message.
+- `a-reply-of-a-call-on-an-actor-of-a-union-is-an-internal-error` is covered here (`guarded`,
+  `either`, `both`).
+
+### Probed
+
+| Shapes | Target | `main` | Branch |
+|---|---|---|---|
+| `bound`, `inline`, `nullable` destructured | js, erlang, rust | "only some of its paths return it" | replies |
+| `guarded`, `either`, `both` | js, erlang / rust | internal error / wrong reply | replies |
+| a call on a union bound, typed, of differing types | js, erlang / rust | no type / doesn't build (`bv_held_send` a Value) | replies |
+| `listElem` / `localOfCell` destructured | erlang, rust / rust | on the wire | replies |
+| a union's call in a class's function, a guard there, a lambda local | js, erlang, rust | (not run) | replies |
+| `:nope Integer = tp(…)` | js | "only some of its paths return it" | "it returns no named 'nope'" |
+
+Not here: destructuring an `if` of forwarded calls (`:value Integer = if (n == 0) bound() else …`)
+gets "the destructure got 0 values for 1" at run time on every target, which is
+`one-answer-to-what-a-call-replies`'s case of an `if` of calls.

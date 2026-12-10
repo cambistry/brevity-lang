@@ -55,3 +55,8 @@ covers. Tests: it too, given an instance and null.
 
 Both cases are among `one-lookup-for-a-receiver-s-class`'s (To Do), which replaces the per-lookup
 matching they fall through. Fixed there, this needs no fix of its own.
+
+## Covered (2026-12-09)
+
+By `one-lookup-for-a-receiver-s-class` (in Review): `guarded`, `either` and `both`, each a runtime
+test on every target in `classes/receiver_class.test.js`, with the bound and typed forms.
