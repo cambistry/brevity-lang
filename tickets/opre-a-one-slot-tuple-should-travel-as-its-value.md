@@ -55,3 +55,60 @@ Pointers:
 
 Done when: every target sends and accepts only the collapsed form, a bracketed one-slot tuple is
 refused, and the full suite is green.
+
+## Done
+
+Each runtime keeps its tuples as lists and converts at its edges: `_bv_wire_out`/`_bv_wire_in`
+(`runtime/wire.js`; the file actor's `create`, the browser host's routing, the opre host's
+services and `.mjs` actors), Erlang's `bv_opre_out_`/`bv_opre_in_` (its writes all go through
+`json_encode_wire`, its reads through `bv_take_message_`), Rust's `bv_opre_out` in the writer
+thread and `bv_opre_in` in `bv_text_in_msg`. A bracketed one-slot arg is refused `bad_op`, a
+bracketed one-slot reply as malformed. A type of one positional field travels as its field's
+value. Every List carries `["%t", "List", [el]]`.
+
+Decided (in `notes/opre-one-slot-tuple-2026-12-09.md`, "Decided in building it"):
+
+- Mixed List: `["%t", "List", [["%or", "Integer", "Text"]]]`; an empty List's element is
+  `Anything`. A List tag holding a union fits a param when each member does.
+- `[]` is always the tuple of nothing, so one empty List stays bracketed: `re: [[]]`, and a
+  one-field type holding one, `[[]]`. Arriving, `re: []` with a lone List tag is read as one empty
+  List too.
+- An untagged lone arg is bracketed by its value alone; the actor's `schema_required` applies.
+  `$as`'s type travels bare.
+- Service-document signatures (`re: ['Text']` in `document`) are schemas, left bracketed.
+
+Found: `f((1, 2))` is a call of arity 1 today ("Got 1 positional"): filed
+`a-tuple-alone-in-a-call-s-parens-is-its-args` (To Do). Also filed
+`a-list-held-as-anything-replies-as-its-cells` (Exterminate): `v Anything = [1, "a"]` replies its
+persistent cells on `main` too.
+
+Tests: `__tests__/cam/one_slot_tuple.test.js` (lone arg and reply, bracketed refused, a List of
+one, one-field types, the empty List), `cam/address_replies.test.js` (a bracketed reply
+malformed); about 8,000 literals converted by codemod across `__tests__` and `kanban/bv/__tests__`.
+
+### Probed
+
+Branch at 0a6993d5 against `main` at 7af6640b, each message sent to one script. Compiled on js,
+erlang and rust in both trees; run on js and erlang (rust's run is the suite's and the new test's:
+a scratch tree has no cargo workspaces). js and erlang agree in every row, in both trees.
+
+| Shape | main (js, erlang) | branch (js, erlang) |
+|---|---|---|
+| file handler, one value `() -> 5` | `re: [5]` | `re: 5, ty: 'Integer'` |
+| named reply `(r: 5)` | `re: [{r: 5}]` | same |
+| tuple reply `(1, "x")` | `re: [1, 'x']` | same |
+| guard `if n > 0 { return n }`, lone arg `[4, 'guard']` | ex (js `as Integer: got null`, erlang `unhandled`) | `re: 4` |
+| same, bracketed `[[4], 'guard']` | `re: [4]` | ex `bad_op` |
+| a lambda's call as the reply | `re: [3]` | `re: 3` |
+| an instance's reply forwarded (`b.get()`) | `re: [3]` | `re: 3` |
+| `$new` with a lone arg / bracketed | ex / `re: ['#<:Box:2>']` | `re: '#<:Box:2>', ty: ':Box'` / ex `bad_op` |
+| a built instance's function | `re: [3]` | `re: 3` |
+| List reply `[1, 2]` | `re: [[1, 2]]` | `re: [1, 2], ty: List[Integer]` |
+| empty List reply | `re: [[]]` | same |
+| one-field type reply `Name("ann")` | `re: [['ann']]` | `re: 'ann', ty: ':Name'` |
+| one-field type arg `['bo', 'echo']` / bracketed | ex `as Name: got Text` (erlang `unhandled`) / same | `re: 'bo'` / ex `bad_op` |
+| two args `[[1, 2], 'two']` | `re: [3]` | `re: 3` |
+| named arg `[[{k: 7}], 'nm']` | `re: [7]` | `re: 7` |
+
+Not probed: rust's replies to the probe script (the suite and the new test cover rust); chains,
+which aren't built.
