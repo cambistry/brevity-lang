@@ -21,3 +21,10 @@ Want: the matrix catches those too.
   call of `f_shape` with its params given) would catch it on js and browser.
 
 Decide which of these the suite should pay for, against its run time.
+
+## Decision (2026-12-09, a default)
+
+Every shape that compiles goes into one actor (a class's place into one class in it), each shape
+its own function with a public handler calling it: one build a target (`compileActor`: `erlc`,
+`cargo`), and each shape run once, its reply checked to carry no exception. The per-shape codegen
+tests stay: they name the shape that broke, and check the refusals' messages.
