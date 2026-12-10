@@ -1,0 +1,247 @@
+#!/usr/bin/env node
+// The reply-shape matrix, built and run on every target (notes/typed-tree-2026-12-09.md, decision
+// 9): each row's result per target, pass or what it did against what's written, and a summary of
+// the rows passing per target and the failures grouped by cause. A measurement, not a gate: it
+// exits 0 either way, and nothing in it skips a row. When every row passes on every target, the
+// matrix becomes a test in the suite.
+//
+//   npm run report:shapes -- [target…] [--json <file>] [--against <file>] [--all]
+//
+// Targets: js, erlang, rust, browser (all, by default). `--json` saves each row's result;
+// `--against` a saved run, to list the rows that went worse or better since. `--all` prints the
+// passing rows too.
+//
+// Like a review's probe, it builds and sends messages through each target's runner, without jest
+// or the test lock, in workspaces of its own (`erlang/wshapes`, `rust/wshapes`).
+
+import { readdirSync, existsSync, writeFileSync, readFileSync } from 'fs';
+import { execFileSync } from 'child_process';
+import { dirname, join } from 'path';
+import { fileURLToPath } from 'url';
+import { extract, compile } from '../index.js';
+import { READS, HARVESTED, PROGRAMS, ANY, shapes, source, actorSource, runner, wanted, onWire } from '../__tests__/types/reply_shapes.js';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const WORKER = 'shapes';
+const REPLY_MS = 10000;
+
+const argv = process.argv.slice(2);
+const opt = (name) => { const i = argv.indexOf(name); return i < 0 ? null : argv.splice(i, 2)[1]; };
+const jsonOut = opt('--json');
+const against = opt('--against');
+const all = argv.includes('--all') ? (argv.splice(argv.indexOf('--all'), 1), true) : false;
+const targets = argv.length ? argv : ['js', 'erlang', 'rust', 'browser'];
+
+// Every row: each shape of every read (the matrix's and the tickets'), then each ticket's program.
+const ROWS = [
+  ...shapes([...READS, ...HARVESTED]).map(s => ({ ...s, key: `${s.read.name} | ${s.form.name} | ${s.place.name}`, ticket: s.read.ticket })),
+  ...PROGRAMS.map(p => ({ program: p, key: `program: ${p.name}`, ticket: p.ticket })),
+];
+
+async function descriptor(name) {
+  for (const entry of readdirSync(join(ROOT, 'src', 'codegen'), { withFileTypes: true })) {
+    const index = join(ROOT, 'src', 'codegen', entry.name, 'index.js');
+    if (!entry.isDirectory() || !existsSync(index)) continue;
+    const mod = (await import(index)).default;
+    if (mod?.name === name) return mod;
+  }
+  throw new Error(`No codegen target '${name}'`);
+}
+
+// A rust workspace starts as a clone of a test worker's, which holds the compiled dependencies.
+function rustWorkspace() {
+  const dir = join(ROOT, 'rust', `w${WORKER}`);
+  const from = join(ROOT, 'rust', 'w1');
+  if (!existsSync(dir) && existsSync(from)) execFileSync('cp', ['-cR', from, dir]);
+}
+
+// A reply's match: exact, but `ANY` matches whatever stands in its place.
+function matches(got, want) {
+  if (want === ANY) return got !== undefined;
+  if (Array.isArray(want)) return Array.isArray(got) && got.length === want.length && want.every((w, i) => matches(got[i], w));
+  if (want && typeof want === 'object') {
+    return got && typeof got === 'object' && !Array.isArray(got)
+      && Object.keys(got).length === Object.keys(want).length && Object.keys(want).every(k => matches(got[k], want[k]));
+  }
+  return got === want;
+}
+const show = (v) => JSON.stringify(v, (_, x) => (x === ANY ? '<any>' : typeof x === 'bigint' ? `${x}n` : x));
+// What an error says, in a line: a build's first `error` line (cargo's, erlc's) when it has one.
+function firstLine(err) {
+  const text = String(err?.message ?? err).split('\n');
+  return (text.find(l => /^\s*(error|[^:]+:\d+:( \d+:)? )/.test(l)) ?? text.find(l => l.trim()) ?? String(err)).trim();
+}
+
+async function withTimeout(promise, ms) {
+  let timer;
+  const out = await Promise.race([promise, new Promise(r => { timer = setTimeout(() => r(TIMEOUT), ms); })]);
+  clearTimeout(timer);
+  return out;
+}
+const TIMEOUT = Symbol('timeout');
+
+// The reply a message gets: its post, or why there's none.
+async function ask(actor, op, id) {
+  const from = actor.posts.length;
+  const sent = await withTimeout(actor.sendAsync({ id, op, from: 'c' }).then(() => null, (err) => err), REPLY_MS);
+  if (sent === TIMEOUT) return { why: 'no reply', fatal: true };
+  if (sent) return { why: `send failed: ${firstLine(sent)}`, fatal: true };
+  const deadline = Date.now() + REPLY_MS;
+  while (!actor.posts.slice(from).some(p => p.id === id) && Date.now() < deadline) {
+    await new Promise(r => setTimeout(r, 5));
+    await actor.refresh?.();
+  }
+  const post = actor.posts.slice(from).find(p => p.id === id);
+  return post ? { post } : { why: 'no reply', fatal: true };
+}
+
+function judge(post, want) {
+  if (post.ex !== undefined) return `raised ${show(post.ex)}`;
+  if (matches(post.re, want.re) && matches(post.ty, want.ty)) return null;
+  return `replied re ${show(post.re)} ty ${show(post.ty)}, wants re ${show(want.re)} ty ${show(want.ty)}`;
+}
+
+async function runTarget(name) {
+  const { runner: run } = await descriptor(name);
+  if (name === 'rust') rustWorkspace();
+  const target = await live(run);
+  const results = new Map();
+  const fail = (row, why) => results.set(row.key, { ok: false, why });
+  const compiles = (src) => { const { ast } = extract(src); compile(ast, { target: name === 'browser' ? 'js' : name }); };
+
+  // Compiled: a refused shape refuses with its error; the rest compile.
+  const built = [];
+  for (const row of ROWS.filter(r => !r.program)) {
+    let err = null;
+    try { compiles(source(row.read, row.form, row.place)); } catch (e) { err = e; }
+    if (row.refused) {
+      if (err && String(err.message).includes(row.refused.error)) results.set(row.key, { ok: true });
+      else fail(row, err ? `refused with ${firstLine(err)}, wants ${row.refused.error}` : `compiles, wants refused: ${row.refused.error}`);
+    } else if (err) fail(row, `doesn't compile: ${firstLine(err)}`);
+    else built.push(row);
+  }
+
+  // Built and run, one actor a place; a place that doesn't build is halved until each shape that
+  // breaks it is found.
+  const places = [...new Set(built.map(r => r.place))];
+  for (const place of places) {
+    const rows = built.filter(r => r.place === place).map((r, i) => ({ ...r, id: `f_${i}` }));
+    await target.fresh();
+    await buildAndRun(target, place, rows, results);
+  }
+  await target.fresh();
+  for (const row of ROWS.filter(r => r.program)) {
+    try { compiles(row.program.source); } catch (e) { fail(row, `doesn't compile: ${firstLine(e)}`); continue; }
+    let actor;
+    try { actor = await target.create(row.program.source); } catch (e) { fail(row, `doesn't build: ${firstLine(e)}`); continue; }
+    const got = await ask(actor, row.program.source.match(/@(probe[!.]?) =/)[1], '1');
+    const why = got.post ? judge(got.post, onWire(row.program)) : target.dead() ? `${name}'s VM died` : got.why;
+    results.set(row.key, why ? { ok: false, why } : { ok: true });
+    if (got.fatal) await target.fresh();
+  }
+  target.ctx.teardown?.();
+  return results;
+}
+
+// A target's runner, set up again when its VM (erlang's) has died, so a shape that kills it takes
+// no other row with it; and afresh for each place, after a shape that hangs, and for the programs,
+// so the modules built into one VM never pile up (they're never unloaded).
+async function live(run) {
+  const setup = async () => {
+    const ctx = await run.setup({ workerId: WORKER, baseDir: ROOT, extract, compile, spawnTimeoutMs: 60000 });
+    ctx.vm?.stdin.on('error', () => {});
+    return ctx;
+  };
+  const target = {
+    ctx: await setup(),
+    dead: () => Boolean(target.ctx.vm && (target.ctx.vm.exitCode !== null || target.ctx.vm.signalCode)),
+    async create(src) {
+      if (target.dead()) target.ctx = await setup();
+      return run.createActor(target.ctx, src);
+    },
+    async fresh() {
+      if (!target.ctx.vm) return;
+      target.ctx.teardown?.();
+      target.ctx = await setup();
+    },
+  };
+  return target;
+}
+
+async function buildAndRun(target, place, rows, results) {
+  const src = actorSource(place, rows);
+  let actor;
+  try { actor = await target.create(src); } catch (e) {
+    if (rows.length === 1) { results.set(rows[0].key, { ok: false, why: `doesn't build: ${firstLine(e)}` }); return; }
+    const half = Math.ceil(rows.length / 2);
+    await buildAndRun(target, place, rows.slice(0, half), results);
+    await buildAndRun(target, place, rows.slice(half), results);
+    return;
+  }
+  for (const [i, row] of rows.entries()) {
+    const got = await ask(actor, runner(row.id), String(i + 1));
+    const why = got.post ? judge(got.post, wanted(row)) : target.dead() ? 'its VM died' : got.why;
+    results.set(row.key, why ? { ok: false, why } : { ok: true });
+    // A shape that hangs or kills the actor takes no other with it: the rest go to a new one.
+    if (got.fatal && i + 1 < rows.length) {
+      await target.fresh();
+      try { actor = await target.create(src); } catch (e) {
+        for (const rest of rows.slice(i + 1)) results.set(rest.key, { ok: false, why: `doesn't rebuild: ${firstLine(e)}` });
+        return;
+      }
+    }
+  }
+}
+
+// A failure's cause: what it says, with the shape's own names and values left out.
+const cause = (why) => why
+  .replace(/^replied .*/, 'replied wrong')
+  .replace(/\b[fr]_\d+\b/g, 'f_N')
+  .replace(/\d+/g, 'N');
+
+const report = {};
+for (const name of targets) {
+  const started = Date.now();
+  const results = await runTarget(name);
+  report[name] = Object.fromEntries(results);
+  const rows = ROWS.filter(r => results.has(r.key));
+  console.log(`\n## ${name}\n`);
+  for (const row of rows) {
+    const r = results.get(row.key);
+    if (r.ok && !all) continue;
+    console.log(`${r.ok ? 'pass' : 'FAIL'}  ${row.key}${row.ticket ? `  [${row.ticket}]` : ''}${r.ok ? '' : `\n      ${r.why}`}`);
+  }
+  const failed = rows.filter(r => !results.get(r.key).ok);
+  console.log(`\n${name}: ${rows.length - failed.length} of ${rows.length} rows pass (${Math.round((Date.now() - started) / 1000)} s)`);
+  const groups = new Map();
+  for (const row of failed) {
+    const c = cause(results.get(row.key).why);
+    groups.set(c, [...(groups.get(c) ?? []), row]);
+  }
+  for (const [c, members] of [...groups].sort((a, b) => b[1].length - a[1].length)) {
+    const reads = [...new Set(members.map(m => m.read?.name ?? m.key))];
+    console.log(`  ${String(members.length).padStart(4)}  ${c}\n        ${reads.slice(0, 6).join('; ')}${reads.length > 6 ? `; and ${reads.length - 6} more` : ''}`);
+  }
+}
+
+console.log('\n## Summary\n');
+for (const name of targets) {
+  const rs = Object.values(report[name]);
+  console.log(`${name.padEnd(8)} ${rs.filter(r => r.ok).length} of ${rs.length} pass`);
+}
+const unharvested = (await import('../__tests__/types/reply_shapes.js')).UNHARVESTED ?? [];
+if (unharvested.length) console.log(`\nTickets read and not harvested: ${unharvested.map(u => u.ticket).join(', ')}`);
+
+if (against) {
+  const before = JSON.parse(readFileSync(against, 'utf8'));
+  console.log(`\n## Against ${against}\n`);
+  for (const name of targets) {
+    for (const [key, r] of Object.entries(report[name])) {
+      const was = before[name]?.[key];
+      if (was && was.ok && !r.ok) console.log(`worse   ${name}  ${key}\n        ${r.why}`);
+      if (was && !was.ok && r.ok) console.log(`better  ${name}  ${key}`);
+    }
+  }
+}
+if (jsonOut) writeFileSync(jsonOut, JSON.stringify(report, null, 1));
+process.exit(0);
