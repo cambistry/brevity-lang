@@ -2,3 +2,4 @@ the-reply-shape-matrix-builds-through-each-target-s-compiler
 a-lambda-given-to-an-instance-other-than-as-a-call-s-arg
 a-reply-of-a-call-on-an-actor-of-a-union-is-an-internal-error
 one-answer-to-what-a-call-replies
+types-found-after-the-body-checks-are-checked
