@@ -55,3 +55,51 @@ On `t/a-rest-param-replied-whole`.
 
 Not probed: a rest param of a lambda replied whole (`w = (...a) -> a`): rust builds no lambda's
 rest (`rust-a-lambda-s-own-rest-param-doesn-t-build`, Queued).
+
+## Sent back from review (2026-12-09)
+
+The branch rewrites the input, not the general path (memory/compiler.md): `src/rest_replies.js`
+turns `return xs` and a tail `xs` into `return ...xs`, but a rest param read as a value is still
+held wrongly, so each other use of it stays broken. Probed by building and sending
+`[[5, 'x'], <op>]` (`ty: [['Integer', 'Text']]`) on `main` (8f20e393) and the branch (27204579):
+
+```brevity
+@bound = (...xs) -> {
+  v = xs
+  return v
+}
+@withOther = (...xs) -> { return xs, 1 }
+@namedField = (...xs) -> { return k: xs }
+@parens = (...xs) -> { return (xs) }
+@lam = {
+  w = (...a) -> a
+  return w(3, "q")
+}
+@lamBraced = {
+  w = (...a) -> { return a }
+  return w(4, "r")
+}
+```
+
+| Shape | js | erlang | rust |
+|---|---|---|---|
+| `bound` | runtime object (`{ positional, named, … }`), both | `Xs` unbound, both | `[5, 'x']` tagged `['%t', 'List', …]`, both |
+| `withOther` | runtime object, `1`, both | `Xs` unbound, both | `[[5, 'x'], 1]`, both |
+| `namedField` | `[{ k: [5, 'x'] }]`, both | `Xs` unbound, both | `[{ k: [5, 'x'] }]`, both |
+| `parens` | `main` runtime object; branch `[5, 'x']` | `main` unbound; branch `[5, 'x']` | `[5, 'x']`, both |
+| `lam` (expression body) | runtime object, both | `A` unbound, both | not run (`rust-a-lambda-s-own-rest-param-doesn-t-build`) |
+| `lamBraced` | `main` runtime object; branch `[4, 'r']` | `main` unbound; branch `[4, 'r']` | not run |
+
+None is a regression, but all are this ticket's defect: js holds a rest param as its runtime
+object, erlang binds no variable for it (`{Xs_pos, Xs_named}` only), rust tags it as a List. The
+rewrite also misses an expression-bodied lambda (its value is `expr`, not `body`), so the braced
+and unbraced forms of one lambda now reply differently.
+
+Before readying again:
+1. A rest param read as a value is its args' tuple on every target: on js not the runtime object,
+   on erlang a variable bound from `{Xs_pos, Xs_named}`, on rust tagged as the tuple, not a List.
+2. `return xs` then follows from it: drop `src/rest_replies.js` unless it still earns its place.
+3. Runtime tests on every target for the shapes above, and a rest param passed whole to another
+   function (`f(xs)`, not spread; not probed).
+4. `return k: xs` (a tuple in a named field) isn't settled by the decision above: ask the user
+   what it replies, or file it.
