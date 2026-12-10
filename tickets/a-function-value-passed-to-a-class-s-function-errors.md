@@ -1,6 +1,6 @@
 ---
 created: 2026-12-09
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-function-value-passed-to-a-class-s-function-errors
+commit: https://github.com/cambistry/brevity-lang/commit/cd268e11342ab4a525e319e964af11cdf6a786dc
 ---
 # A function value passed to a class's function errors
 
