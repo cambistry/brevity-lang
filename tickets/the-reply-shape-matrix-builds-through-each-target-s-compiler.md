@@ -94,3 +94,38 @@ be withheld because it fails (memory/testing.md). So it lands as a report, not a
 
 A row is harvested only from a ticket that states its wanted reply exactly. The report's summary
 lists the tickets left unharvested, by slug.
+
+## Blocked (2026-12-10): a report run stopped for memory
+
+Waits on the user: Claude Code stopped the erlang report run because the machine was low on
+memory, and a stopped run is restarted only when the user says so. Run it again, or say to:
+`npm run report:shapes -- erlang`, then all four (`npm run report:shapes -- --json <file>`).
+
+Likely cause, fixed since, not yet run: every build loaded a new module into one erlang VM, never
+unloaded, and the harvest doubled the rows (1418 to 3158). Some harvested shape also kills or hangs
+the VM (an EPIPE ended the first run; the second crawled at 60 s event waits). The report now takes
+a fresh VM for each place, after a shape that hangs, and for the programs, and blames the row
+running when a VM dies.
+
+Done, on `t/the-reply-shape-matrix-builds-through-each-target-s-compiler` (`WIP:` commits):
+- `__tests__/types/reply_shapes.js`: the matrix, shared. Each read's reply written once, as its
+  tuple (`re`, `ty`); `wanted` collapses a one-slot tuple as the wire does
+  (notes/opre-one-slot-tuple-2026-12-09.md) and nests a `tuple` read whole in the named form (the
+  rest-param table). Places: handler, private, class, braced lambda, lambda (the five the compile
+  test runs, `tested`), and a braced lambda's body, guard, capture, an instance's function.
+  `HARVESTED` (41 reads), `PROGRAMS` (22) and `UNHARVESTED` (92 tickets, with why) from To Do,
+  Exterminate and Inbox; only exact wanted replies (the decision above).
+- `__tests__/types/reply_shape_matrix.test.js`: compile-only over the tested places, 815 cases,
+  as on `main`, green on js.
+- `scripts/reply_shape_report.mjs`, `npm run report:shapes -- [target…] [--json f] [--against f]
+  [--all]`: compiles each row, builds one actor a place (halving a place that doesn't build until
+  each breaking shape is named), sends each shape once, matches the exact reply; prints each failing
+  row, a summary per target and failures grouped by cause; `--against` lists rows worse or better.
+  Exits 0.
+- Measured before the harvest: js 1400 of 1418, erlang 1412 of 1418, rust 1391 of 1418 (144 s).
+  With it: js 2690 of 3158 (32 s). Browser not yet run.
+
+Next: run the report on all four targets (after the user's go), check each new erlang/rust/browser
+failure is the compiler's and not the probe's, write the baseline summary here, the `### Probed`
+table (no compiler code changes: the report's own rows stand for it), the matrix test on js, erlang,
+rust and browser, then `review.mjs` with that test-only command.
