@@ -864,30 +864,7 @@ function genRustExprBody(expr, typeEnv, eCtx) {
     if (childActor && classNeedsSpawnedInstances(childActor)) {
       const lc = cName.toLowerCase();
       const singletonLabel = publicLabel(G.ctx.actorNodes?.get(cName));
-      const namedBag = expr.args.find(a => a.type === 'NamedArgsBag');
-      const positionalArgs = expr.args.filter(a => a.type !== 'NamedArgsBag');
-      let initArgsExpr;
-      if (namedBag && childActor.initParams) {
-        const namedFields = namedBag.fields || {};
-        const argExprs = [];
-        let posIdx = 0;
-        for (const p of childActor.initParams) {
-          const key = p.key || p.name;
-          if (namedFields[key]) {
-            argExprs.push(genRustExpr(namedFields[key], typeEnv, eCtx));
-          } else if (p.positional && posIdx < positionalArgs.length) {
-            argExprs.push(genRustExpr(positionalArgs[posIdx++], typeEnv, eCtx));
-          } else {
-            argExprs.push('Value::Null');
-          }
-        }
-        initArgsExpr = valueArray(argExprs);
-      } else if (expr.args.length > 0) {
-        const args = positionalArgs.map(a => genRustExpr(a, typeEnv, eCtx));
-        initArgsExpr = valueArray(args);
-      } else {
-        initArgsExpr = 'json!({})';
-      }
+      const initArgsExpr = rustInitArgs(expr.args, childActor, typeEnv, eCtx);
       const paramSubs = childActor._paramSubscriptions || [];
       const subRegLines = [];
       if (paramSubs.length > 0) {
@@ -908,7 +885,7 @@ function genRustExprBody(expr, typeEnv, eCtx) {
         let _id = self.${lc}_next_id.get();
         self.${lc}_next_id.set(_id + 1);
         self.${lc}_instances.insert(_id, std::collections::HashMap::new());
-        let _init_args = ${initArgsExpr};
+        let _init_args = ${rustDownArgs(initArgsExpr)};
         ${expr.deferredConstruct
     // Its construction waits on our later cells: it runs after the last of their
     // lines (src/init_order.js, withDeferredRuns). Its address is made here.
@@ -1103,7 +1080,7 @@ ${subRegLines.join('\n')}
           G.ctx.needsAwaitNew = true;
           return `${one ? 'BvObject::pack(&' : ''}{
         let _addr = ${refAddrExpr(expr.object, ref.field, typeEnv, eCtx)};
-        if _addr == "#<:>" || _addr.starts_with("#<:") {
+        ${rustUpArm(posVals)}if _addr == "#<:>" || _addr.starts_with("#<:") {
             self.self_send(&_addr, &json!([${posVals}]))
         } else {
             let seq = self.send_seq.get(); self.send_seq.set(seq + 1);
@@ -1119,7 +1096,7 @@ ${subRegLines.join('\n')}
         }
         return `{
         let _addr = ${refAddrExpr(expr.object, ref.field, typeEnv, eCtx)};
-        if _addr == "#<:>" || _addr.starts_with("#<:") {
+        ${rustUpArm(posVals, true)}if _addr == "#<:>" || _addr.starts_with("#<:") {
             let _ = self.self_send(&_addr, &json!([${posVals}]));
             Value::Null
         } else {
@@ -2686,13 +2663,48 @@ function instancePayload(args, typeEnv, eCtx) {
   return `{ let mut _arr: Vec<Value> = vec![${positional.map(a => wrap(a.expr)).join(', ')}]; let mut _nm = Map::new(); ${inserts()} _arr.push(Value::Object(_nm)); Value::Array(_arr) }`;
 }
 
-function classCall(lc, ref, method, payload, expr) {
-  if (expr.method.endsWith('.') || expr.launched) {
-    return `{ let _inst = ${ref}.clone(); let _p = ${payload}; self.bv_deferred.push_back(Box::new(move |s: &mut Actor| { let _ = s.${instDispatchAt(lc, '_inst')}${method}, &_p, "", "__parent"); })); Value::Null }`;
+// In a class, a reference field holding a function value of an actor holding us (\`#<..:r:@0>\`):
+// its call runs there (bv_up_call). \`quiet\`: its reply isn't waited for.
+export function rustUpArm(args, quiet = false) {
+  if (!G.ctx.childSelfSendPrefix) return '';
+  const call = `self.bv_up_call(&_addr, &json!([${args}]))`;
+  return `if _addr.starts_with("#<..:") { ${quiet ? `let _ = ${call}; Value::Null` : call} } else `;
+}
+
+// A construction's args, in its params' order (a named one in its param's place, a missing one
+// null). A lambda goes as its address (rustLambdaWireRef), not its body.
+export function rustInitArgs(args, childActor, typeEnv, eCtx) {
+  const namedBag = args.find(a => a.type === 'NamedArgsBag');
+  const positionalArgs = args.filter(a => a.type !== 'NamedArgsBag');
+  const gen = (e) => (e.type === 'Function' ? rustLambdaWireRef(e, typeEnv) : genRustExpr(e, typeEnv, eCtx));
+  if (namedBag && childActor?.initParams) {
+    const namedFields = namedBag.fields || {};
+    let posIdx = 0;
+    return valueArray(childActor.initParams.map(p => {
+      const key = p.key || p.name;
+      if (namedFields[key]) return gen(namedFields[key]);
+      if (p.positional && posIdx < positionalArgs.length) return gen(positionalArgs[posIdx++]);
+      return 'Value::Null';
+    }));
   }
-  if (expr.type === 'DotCallExpr') instancePackedReplies.add(expr);
+  if (args.length > 0) return valueArray(positionalArgs.map(gen));
+  return 'json!({})';
+}
+
+// A construction's args: a function value of ours among them is written as the instance sees it
+// (bv_fn_down; notes/lambda-address-from-an-instance-2026-12-09.md).
+export function rustDownArgs(args) {
+  // Built first: a lambda among them stores its captures.
+  return G.ctx.readsOuter ? `{ let _a = ${args}; self.bv_fn_down(&_a) }` : args;
+}
+
+function classCall(lc, ref, method, payload, expr) {
   // Its function values go in as it sees them (bv_fn_down).
   const down = G.ctx.readsOuter ? ' let _p = self.bv_fn_down(&_p);' : '';
+  if (expr.method.endsWith('.') || expr.launched) {
+    return `{ let _inst = ${ref}.clone(); let _p = ${payload};${down} self.bv_deferred.push_back(Box::new(move |s: &mut Actor| { let _ = s.${instDispatchAt(lc, '_inst')}${method}, &_p, "", "__parent"); })); Value::Null }`;
+  }
+  if (expr.type === 'DotCallExpr') instancePackedReplies.add(expr);
   return `{ let _inst = ${ref}.clone(); let _p = ${payload};${down} self.bv_run_deferred(); self.${instDispatchAt(lc, '_inst')}${method}, &_p, "", "__parent") }`;
 }
 

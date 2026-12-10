@@ -55,6 +55,16 @@ export function blockHeads(actorNodes, node) {
   return heads;
 }
 
+// A construction's args, \`vals\` generated from \`args\`: a function value of ours among them is
+// written as the instance sees it (#_downArgs; notes/lambda-address-from-an-instance-2026-12-09.md).
+// Literals hold none.
+const LITERALS = new Set(['IntLiteral', 'FloatLiteral', 'StringLiteral', 'DecimalLiteral', 'BoolLiteral', 'NullLiteral']);
+function downVals(ctx, args, vals) {
+  if (args.every(a => LITERALS.has(a.type))) return vals;
+  ctx.usesChildSend = true;
+  return `...this.#_downArgs([${vals}])`;
+}
+
 // \`call\`: the construction, whose calling scope its class's \`(:from)\` reads.
 export function childBinding(ctx, cls, call = null) {
   const reqFrom = call ? `, reqFrom: ${call.passesRequestFrom ? '_reqFrom' : selfScope(ctx, call)}` : '';
@@ -1020,7 +1030,7 @@ export function genExpr(ctx, expr) {
         const vals = expr.args.length > 0 ? expr.args.map(genArg).join(', ') : '';
         // The file's own class is made from inside, past its host's face (\`_create\`).
         const make = ctx.currentActor?.name ? 'create' : '_create';
-        return vals ? `await this.constructor.${make}(${binding}, ${vals})` : `await this.constructor.${make}(${binding})`;
+        return vals ? `await this.constructor.${make}(${binding}, ${downVals(ctx, expr.args, vals)})` : `await this.constructor.${make}(${binding})`;
       }
       // Actor construction — constructor args passed directly
       if (ctx.actorNames.has(name)) {
@@ -1062,11 +1072,11 @@ export function genExpr(ctx, expr) {
           });
           if (match) {
             const vals = expr.args.length > 0 ? expr.args.map(genArg).join(', ') : '';
-            return vals ? `await ${match.className}.create(${binding}, ${vals})` : `await ${match.className}.create(${binding})`;
+            return vals ? `await ${match.className}.create(${binding}, ${downVals(ctx, expr.args, vals)})` : `await ${match.className}.create(${binding})`;
           }
           // Fallback: pass all args to primary (let it fail at runtime if wrong)
           const vals = expr.args.length > 0 ? expr.args.map(genArg).join(', ') : '';
-          return vals ? `await ${name}.create(${binding}, ${vals})` : `await ${name}.create(${binding})`;
+          return vals ? `await ${name}.create(${binding}, ${downVals(ctx, expr.args, vals)})` : `await ${name}.create(${binding})`;
         }
         if (expr.args.length > 0) {
           // A ref param (`*Type`, or read-only `&Type`) that the class
@@ -1111,11 +1121,11 @@ export function genExpr(ctx, expr) {
             }
             for (const a of positionalArgs) orderedArgs.push(genArg(a));
             const vals = orderedArgs.join(', ');
-            return `await ${name}.create(${binding}, ${vals})`;
+            return `await ${name}.create(${binding}, ${downVals(ctx, [...expr.args.filter(a => a.type !== 'NamedArgsBag'), ...Object.values(namedFields)], vals)})`;
           }
           const posParams = (ctx.actorNames.get(name)?.initParams || []).filter(p => p.positional);
           const vals = expr.args.map((a, i) => cellHandleArg(posParams[i], a) ?? genArg(a)).join(', ');
-          return `await ${name}.create(${binding}, ${vals})`;
+          return `await ${name}.create(${binding}, ${downVals(ctx, expr.args, vals)})`;
         }
         return `await ${name}.create(${binding})`;
       }

@@ -19,6 +19,14 @@ actor holds, it's written as the instance sees it, where it crosses in:
 - **One `..` a level.** An instance passing on a value it was given adds another.
 - **A call through it goes up,** a `..` taken off at each actor, and runs at the lambda's arm in
   the actor whose address it is then, as a call through any value of ours does there.
+- **Wherever it crosses in:** a call's arg, a construction's arg, a field of a value passed in
+  (at any depth). Each is written as the instance sees it there, where the value crosses.
+- **Its holder is fixed when the instance is built.** A lambda the instance keeps and calls
+  later, after the call that gave it has returned, or while another actor's call into it waits,
+  goes up to the same actor: the one that built the instance, not whoever is calling it now.
+- **Back up, a `..` less.** One the instance replies to the actor holding it (`return f`) is
+  written as that actor sees it again: `#<..:r:@0>` comes back `#<:r:@0>`, `#<..:..:r:@0>`
+  comes back `#<..:r:@0>`.
 
 ## Why
 
@@ -28,10 +36,3 @@ actor holds, it's written as the instance sees it, where it crosses in:
   instance's `#<:@0>` and its actor's would clash: lambdas are numbered per actor); and every
   in-process address relative to the file actor (it would change "from the instance" in the
   earlier note).
-
-## Open
-
-- A lambda an instance replies to its actor, or one it's given and stores, then calls after the
-  call that gave it has returned: the holder is still the actor that built it.
-- A lambda passed to a class's construction (`K(f: () -> 1)`), and one in a field of a value
-  passed in.

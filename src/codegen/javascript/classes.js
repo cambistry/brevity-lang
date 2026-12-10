@@ -1367,7 +1367,7 @@ ${actor.spawnable ? `
   // kept, and its latest reply is its value. Any other send is a send.
   #_read(ans, op, to, ty, from) {
     const name = Array.isArray(op) ? op[op.length - 1] : op;
-    if (!ans || ans.sub.ended || typeof name !== 'string' || typeof to !== 'string' || /^#<:/.test(to)
+    if (!ans || ans.sub.ended || typeof name !== 'string' || typeof to !== 'string' || /^#<(?:[.][.])?:/.test(to)
         || name.endsWith('!') || name.endsWith('.') || (name.startsWith('$') && name !== '$get')) return this.#send(op, to, ty, from);
     const subTo = name === '$get' ? to : _opre_join([..._opre_split(to), name]);
     const args = Array.isArray(op) && op.length > 1 ? op[0] : null;
@@ -1413,8 +1413,9 @@ ${actor.spawnable ? `
     // A relative address (\`#<:x>\`) is under us: a locally-held lambda, or an
     // actor we hold (one we declare, or built). It's delivered to us, \`to\` and
     // all, as a held child's handle is, and we await the reply rather than
-    // posting outward. (See #fire.)
-    if (typeof to === 'string' && /^#<:/.test(to)) {
+    // posting outward. (See #fire.) One of an actor holding us (\`#<..:r:@0>\`) goes up
+    // through us (receive).
+    if (typeof to === 'string' && /^#<(?:[.][.])?:/.test(to)) {
       const p = new Promise((resolve, reject) => this.#pending.set(id, { resolve, reject }));
       const held = this.#_heldAt(_opre_unbracket(to));
       const msg = { id, op, from: '__parent', _route: (m) => this.receive(m), ...(ty !== undefined && { ty }) };
@@ -1444,8 +1445,9 @@ ${actor.spawnable ? `
     // actor (where perspective translation promotes it to #<selfAddr @N>), it
     // names a handler on us, so invoking it loops back to our own dispatch
     // instead of posting outward to a peer that isn't there. One we hold, or one
-    // we built (an entry of it: \`#<:~C:1:[k]>\`), is delivered to, as #send does.
-    if (typeof to === 'string' && /^#<:/.test(to)) {
+    // we built (an entry of it: \`#<:~C:1:[k]>\`), is delivered to, as #send does, and one of an
+    // actor holding us goes up.
+    if (typeof to === 'string' && /^#<(?:[.][.])?:/.test(to)) {
       const held = this.#_heldAt(_opre_unbracket(to));
       if (held) { held.receive({ id, op, from: '__parent', _route: () => {}, ...(ty !== undefined ? { ty } : {}) }); return; }
       this.receive({ id, op, to: to.slice(2, -1), from: '__self', _route: () => {}, ...(ty !== undefined ? { ty } : {}) });
@@ -1510,18 +1512,58 @@ ${actor.spawnable ? `
   // \`named\`: whether the args' last value is the named ones; the message carries their tags.
   // A function value of ours crossing into an actor we hold is written as it sees it: under the
   // actor around it, \`#<..:r:@0>\`; one from further up gets another \`..\`
-  // (notes/lambda-address-2026-11-30.md).
+  // (notes/lambda-address-2026-11-30.md, notes/lambda-address-from-an-instance-2026-12-09.md).
   #_down(op) {
     if (!Array.isArray(op) || op.length < 2 || !Array.isArray(op[0])) return op;
+    return [this.#_downArgs(op[0]), ...op.slice(1)];
+  }
+
+  // A function value coming back from an actor we hold, written as we see it: one of ours
+  // (\`#<..:r:@0>\` there) is \`#<:r:@0>\`, one of an actor further up a \`..\` less.
+  #_fnUp(v) {
+    if (typeof v !== 'string' || !v.startsWith('#<..:') || !v.endsWith('>')) return v;
+    const rest = v.slice(5);
+    return rest.startsWith('..:') ? '#<' + rest : '#<:' + rest;
+  }
+
+  // A reply's values, as #_fnUp writes them; its tags kept (BvObject.pack reads them).
+  #_fnUpReply(r) {
+    const up = (v) => {
+      if (Array.isArray(v)) { const d = v.map(up); return d.some((x, i) => x !== v[i]) ? d : v; }
+      if (v && Object.getPrototypeOf(v) === Object.prototype) {
+        const d = Object.entries(v).map(([k, x]) => [k, up(x)]);
+        return d.every(([k, x]) => x === v[k]) ? v : Object.fromEntries(d);
+      }
+      return this.#_fnUp(v);
+    };
+    const m = up(r);
+    if (m !== r && Array.isArray(m) && r?._ty !== undefined) Object.defineProperty(m, '_ty', { value: r._ty });
+    return m;
+  }
+
+  // A call's or a construction's args, as #_down writes them: one in a value's field or a
+  // List's item too. A value holding none is passed as it is.
+  #_downArgs(args) {
     const arms = ${armsJs};
     const down = (v) => {
+      if (Array.isArray(v)) {
+        const d = v.map(down);
+        return d.some((x, i) => x !== v[i]) ? d : v;
+      }
+      if (v && Object.getPrototypeOf(v) === Object.prototype) {
+        const d = Object.entries(v).map(([k, x]) => [k, down(x)]);
+        if (d.every(([k, x]) => x === v[k])) return v;
+        // Its marks (the named args', _bvNamedArgs) go with it.
+        const o = Object.defineProperties({}, Object.getOwnPropertyDescriptors(v));
+        for (const [k, x] of d) o[k] = x;
+        return o;
+      }
       if (typeof v !== 'string' || !v.startsWith('#<') || !v.endsWith('>')) return v;
       const at = v.slice(2, -1);
       if (at.startsWith('..:')) return '#<..:' + at + '>';
       return arms[at] !== undefined ? '#<..' + at + '>' : v;
     };
-    const args = op[0].map(v => (v && Object.getPrototypeOf(v) === Object.prototype ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, down(x)])) : down(v)));
-    return [args, ...op.slice(1)];
+    return args.map(down);
   }
 
   async #childSend(child, op, scope, named = false) {
@@ -1535,9 +1577,11 @@ ${actor.spawnable ? `
     return new Promise((resolve, reject) => {
       // A child's self-return arrives untranslated. We're its parent, so the
       // translation is ours: its self address \`#<:>\` means this handle,
-      // as the whole value or one slot of several.
+      // as the whole value or one slot of several. A function value of ours it was given
+      // comes back as we see it, a \`..\` off (#_fnUp).
       const mine = (v) => {
         if (v === '#<:>') return child;
+        if (typeof v === 'string') return this.#_fnUp(v);
         if (Array.isArray(v)) return v.map(mine);
         if (v && Object.getPrototypeOf(v) === Object.prototype) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, mine(x)]));
         return v;
@@ -1596,6 +1640,7 @@ ${actor.spawnable ? `
     dep.value = new Promise((resolve, reject) => this.#pending.set(id, {
       persistent: true,
       handler: (r) => {
+        r = this.#_fnUpReply(r);
         if (!dep.got) { dep.got = true; dep.value = Promise.resolve(r); resolve(r); return; }
         dep.value = Promise.resolve(r);
         this.#_republish(sub);

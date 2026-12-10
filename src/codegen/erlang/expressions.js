@@ -200,10 +200,14 @@ function genRefFieldSend(ctx, expr, typeEnv, sCtx, ref, awaitReply) {
                 ${v.msg} = #{<<"id">> => ${v.id}, <<"op">> => ${opExpr}, <<"to">> => bv_to_addr_(${v.addr})${erlFrom(ctx)}${tyExpr ? `, <<"ty">> => ${tyExpr}` : ''}},
                 bv_put_request_(bv_wire_out_(${v.msg})),
                 ${tail}`;
+  // In a class, one of an actor holding us (`#<..:r:@0>`) is called there (its self_send).
+  const upArm = ctx.selfSendPrefix ? `<<"#<..:", _/binary>> ->
+                ${selfTail};
+            ` : '';
   const code = `begin
         ${v.addr} = ${addr},
         case ${v.addr} of
-            <<"#<:", _/binary>> ->
+            ${upArm}<<"#<:", _/binary>> ->
                 ${selfTail};
             _ ->
                 ${postBranch}
@@ -743,8 +747,8 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
           // the end of the block joins it (src/init_order.js).
           const sync = expr.deferredConstruct ? 'bv_join_' : 'bv_spawn_sync_';
           const iifeBody = subRegLines.length > 0
-            ? `NewPid_ = ${sync}(spawn(?MODULE, start_internal_${lc}, [${initArgsExpr}, ${erlSpawnCtx(ctx, cName, expr)}])), ${subRegLines.join(', ')}, NewPid_`
-            : `NewPid_ = ${sync}(spawn(?MODULE, start_internal_${lc}, [${initArgsExpr}, ${erlSpawnCtx(ctx, cName, expr)}])), NewPid_`;
+            ? `NewPid_ = ${sync}(spawn(?MODULE, start_internal_${lc}, [${erlDownArgs(initArgsExpr)}, ${erlSpawnCtx(ctx, cName, expr)}])), ${subRegLines.join(', ')}, NewPid_`
+            : `NewPid_ = ${sync}(spawn(?MODULE, start_internal_${lc}, [${erlDownArgs(initArgsExpr)}, ${erlSpawnCtx(ctx, cName, expr)}])), NewPid_`;
           return `(fun() -> ${iifeBody} end)()`;
         }
       }
@@ -1354,6 +1358,12 @@ function genChildDotCallAwait(ctx, expr, typeEnv, sCtx) {
         ${initCall}{ok, ${reVar}, _} = ${prefix}_handle_op(${method}, #{}, ${payload}, <<"0">>, <<"__parent">>),
         bv_object_pack(${reVar})
     end`);
+}
+
+// A construction's args: a function value of ours among them is written as the instance sees it
+// (bv_fn_down_; notes/lambda-address-from-an-instance-2026-12-09.md).
+export function erlDownArgs(initArgsExpr) {
+  return initArgsExpr === '#{}' || initArgsExpr === '[]' ? initArgsExpr : `bv_fn_down_(${initArgsExpr})`;
 }
 
 // True when a ref cell's declared type union contains Self — meaning the

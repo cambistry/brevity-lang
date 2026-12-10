@@ -2021,7 +2021,7 @@ bv_inst_call_(Pid, Op, Payload0) when is_pid(Pid) ->
     Payload = bv_fn_down_(Payload0),
     Id_ = integer_to_binary(bv_next_seq_()),
     Pid ! {bv_dispatch, self(), Op, Payload, Id_, bv_call_scope_()},
-    R_ = bv_await_(Id_),
+    R_ = bv_fn_up_(bv_await_(Id_)),
     bv_drain_notify_(),
     R_;
 bv_inst_call_(_, _, _) -> null.
@@ -2035,12 +2035,12 @@ bv_child_call_(Pid, Op, Payload0) ->
         {kept, V_} -> V_;
         plain ->
             Pid ! {bv_dispatch, self(), Op, Payload, Id_, bv_call_scope_()},
-            R_ = bv_await_(Id_),
+            R_ = bv_fn_up_(bv_await_(Id_)),
             bv_drain_notify_(),
             R_;
         Msg_ ->
             Pid ! {bv_dispatch_msg, self(), {<<"$sub">>, Op}, Msg_, Payload, Id_},
-            R_ = bv_await_(Id_),
+            R_ = bv_fn_up_(bv_await_(Id_)),
             bv_dep_got_(Id_, R_),
             bv_drain_notify_(),
             R_
@@ -2205,6 +2205,13 @@ bv_fn_down_(<<"#<:", Sel/binary>> = V) when byte_size(Sel) > 1 ->
 bv_fn_down_(L) when is_list(L) -> [bv_fn_down_(X) || X <- L];
 bv_fn_down_(M) when is_map(M) -> maps:map(fun(_, X) -> bv_fn_down_(X) end, M);
 bv_fn_down_(V) -> V.
+%% A function value coming back from an instance we hold, written as we see it: one of ours
+%% (\`#<..:r:@0>\` there) is \`#<:r:@0>\`, one of an actor further up a \`..\` less.
+bv_fn_up_(<<"#<..:..:", _/binary>> = V) -> <<"#<", (binary:part(V, 5, byte_size(V) - 5))/binary>>;
+bv_fn_up_(<<"#<..:", Rest/binary>>) -> <<"#<:", Rest/binary>>;
+bv_fn_up_(L) when is_list(L) -> [bv_fn_up_(X) || X <- L];
+bv_fn_up_(M) when is_map(M) -> maps:map(fun(_, X) -> bv_fn_up_(X) end, M);
+bv_fn_up_(V) -> V.
 bv_answer_own_op_(From, Class, Op, Payload, Ref) ->
     case bv_guard_(fun() -> (bv_mod_()):bv_run_as_(Class, Op, Payload) end) of
         {ok, Re_, Ty_} -> From ! {bv_reply, Ref, (bv_mod_()):bv_unwire_reply(Re_, Ty_)};

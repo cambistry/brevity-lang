@@ -175,3 +175,93 @@ describe('a lambda passed to an instance', () => {
     );
   });
 });
+
+// A lambda given to an instance other than as a call's arg is written as the instance sees it
+// too, where it crosses in: a construction's arg, a field of a value. One the
+// instance keeps is called after the call that gave it, its holder found then (one `..` a level,
+// notes/lambda-address-from-an-instance-2026-12-09.md). One it replies to us comes back a `..` less.
+describe('a lambda given to an instance other than as a call\'s arg', () => {
+  const script = `
+    term R(g: () -> (Integer))
+    term H(fn: () -> (Integer))
+    K = *(f () -> (Integer)) -> {
+      @call = { return f() }
+      @get = { return f }
+    }
+    N = *(by: () -> (Integer)) -> {
+      @call = { return by() }
+    }
+    M = *(f () -> (Integer)) -> {
+      k = K(f)
+      @call = { return k.call() }
+    }
+    L = *{
+      h *H = H(fn: () -> 0)
+      @viaField = (r R) -> { return r.g() }
+      @keep! = (f () -> (Integer)) -> { h <- H(fn: f) }
+      @later = { return h.fn() }
+    }
+    J = *{ @ask = (l L) -> { return l.later() } }
+    l = L()
+    j = J()
+    @built = {
+      k = K(() -> 1)
+      return k.call()
+    }
+    @builtNamed = {
+      k = N(by: () -> 2)
+      return k.call()
+    }
+    @passedOn = {
+      m = M(() -> 3)
+      return m.call()
+    }
+    @captures = (n Integer) -> {
+      k = K(() -> n + 1)
+      return k.call()
+    }
+    @inLambda = {
+      w = () -> K(() -> 7).call()
+      return w()
+    }
+    @back = {
+      k = K(() -> 8)
+      g = k.get()
+      return g()
+    }
+    @field = { return l.viaField(R(g: () -> 4)) }
+    @keep! = (n Integer) -> { l.keep!(() -> n + 6) }
+    @later = { return l.later() }
+    @viaOther = { return j.ask(l) }
+  `;
+
+  it('a construction\'s arg, positional and named; passed on to the instance\'s own construction; capturing a name of ours; in a lambda; replied back to us', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'built', from: 'c' } },
+      { output: { id: '1', re: 1, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: 'builtNamed', from: 'c' } },
+      { output: { id: '2', re: 2, ty: 'Integer', to: 'c' } },
+      { input: { id: '3', op: 'passedOn', from: 'c' } },
+      { output: { id: '3', re: 3, ty: 'Integer', to: 'c' } },
+      { input: { id: '4', op: [20, 'captures'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '4', re: 21, ty: 'Integer', to: 'c' } },
+      { input: { id: '5', op: 'inLambda', from: 'c' } },
+      { output: { id: '5', re: 7, ty: 'Integer', to: 'c' } },
+      { input: { id: '6', op: 'back', from: 'c' } },
+      { output: { id: '6', re: 8, ty: 'Integer', to: 'c' } },
+    );
+  });
+
+  it('a field of a value; kept and called later, by us and through another instance', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'field', from: 'c' } },
+      { output: { id: '1', re: 4, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: [10, 'keep!'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '2', re: '#<:>', ty: '*', to: 'c' } },
+      { input: { id: '3', op: 'later', from: 'c' } },
+      { output: { id: '3', re: 16, ty: 'Integer', to: 'c' } },
+      { input: { id: '4', op: 'viaOther', from: 'c' } },
+      { output: { id: '4', re: 16, ty: 'Integer', to: 'c' } },
+    );
+  });
+});

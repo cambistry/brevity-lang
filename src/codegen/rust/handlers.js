@@ -1477,7 +1477,9 @@ function genRustChildMethods(allActors) {
         ${G.ctx.readsOuter ? `// The actors it's declared in, taken from whoever is constructing it.
         let outers = ${outersExpr(mergedActor)};
         let mut incoming = self.${lc}_instances.remove(&instance_id).unwrap_or_default();
-        incoming.insert("__outers".to_string(), outers);${mergedActor.blockParent && !mergedActor.remoteBase ? `
+        incoming.insert("__outers".to_string(), outers);
+        // The actor building it holds it: where a function value of that actor's goes (bv_up_call).
+        incoming.insert("__holder".to_string(), json!(self.state_owner.clone()));${mergedActor.blockParent && !mergedActor.remoteBase ? `
         // A class block that extends another holds it as its base.
         incoming.insert("__base".to_string(), self.bv_block_in_home(${JSON.stringify((mergedActor.home ?? '').toLowerCase())}, ${JSON.stringify(wireLabel((G.ctx.actorInfo?.get(mergedActor.blockParent)?.actor ?? G.ctx.actorInfo?.get(mergedActor.blockParent))?.singletonOf))}));` : ''}
 ${mergedActor.isPublic || mergedActor.remoteLayers?.length ? `
@@ -1531,7 +1533,14 @@ ${mergedActor.isPublic || mergedActor.remoteLayers?.length ? `
         self.current_${lc}_instance = saved_current;
     }
 
+${G.ctx.readsOuter ? `    // A call into it from the actor holding it: a function value of that actor's in the reply
+    // comes back as that actor sees it (bv_fn_up).
     fn child_${lc}_dispatch_at(&mut self, instance_id: u32, op: &str, payload: &Value, id: &str, from: &str) -> Value {
+        let r = self.child_${lc}_dispatch_at_in(instance_id, op, payload, id, from);
+        if from == "__parent" || from == "__dep" { self.bv_fn_up(&r) } else { r }
+    }
+
+    fn child_${lc}_dispatch_at_in(` : `    fn child_${lc}_dispatch_at(`}&mut self, instance_id: u32, op: &str, payload: &Value, id: &str, from: &str) -> Value {
         // A read on an instance, made answering a subscription: a \`$sub\` to it from
         // \`__dep\`, kept and ended as bv_sub_read's are. Each value it publishes later
         // evaluates the subscription again (bv_publish).
@@ -1547,7 +1556,7 @@ ${mergedActor.isPublic || mergedActor.remoteLayers?.length ? `
                     None => {
                         st.deps.push(BvDep { key, id: dep_id.clone(), to, from: None, value: None });
                         self.bv_dep_of.insert(dep_id.clone(), sub.clone());
-                        let v = self.child_${lc}_dispatch_at(instance_id, &format!("$sub {}", op), payload, &dep_id, "__dep");
+                        let v = self.child_${lc}_dispatch_at${G.ctx.readsOuter ? '_in' : ''}(instance_id, &format!("$sub {}", op), payload, &dep_id, "__dep");
                         self.bv_dep_value(&sub, &dep_id, v.clone());
                         return v;
                     }

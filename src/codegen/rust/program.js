@@ -1459,15 +1459,34 @@ ${inInstanceClasses.map(lc => `            ${JSON.stringify(lc)} => self.${lc}_i
         }
     }
 
+    // A function value coming back from an instance we hold, written as we see it: one of ours
+    // (\`#<..:r:@0>\` there) is \`#<:r:@0>\`, one of an actor further up a \`..\` less.
+    #[allow(dead_code)]
+    fn bv_fn_up(&self, v: &Value) -> Value {
+        match v {
+            Value::String(s) => match s.strip_prefix("#<..:") {
+                Some(rest) if rest.starts_with("..:") => Value::String(format!("#<{}", rest)),
+                Some(rest) => Value::String(format!("#<:{}", rest)),
+                None => v.clone(),
+            },
+            Value::Array(a) => Value::Array(a.iter().map(|x| self.bv_fn_up(x)).collect()),
+            Value::Object(m) => Value::Object(m.iter().map(|(k, x)| (k.clone(), self.bv_fn_up(x))).collect()),
+            _ => v.clone(),
+        }
+    }
+
     // A function value of the actor holding the running instance, or of one further up
-    // (\`#<..:r:@0>\`, one \`..\` a level): run as that actor, whose state is set aside while it
-    // waits on the call running us (outer_states), its arm answering.
+    // (\`#<..:r:@0>\`, one \`..\` a level): run as that actor, its arm answering. Each instance
+    // keeps the actor that built it (\`__holder\`): set aside while it waits on a call into us
+    // (outer_states), or in its pool when the lambda is called later.
     #[allow(dead_code)]
     fn bv_up_call(&mut self, f: &str, payload: &Value) -> Value {
         let mut at = f.strip_prefix("#<").and_then(|x| x.strip_suffix('>')).unwrap_or("");
-        let mut level = 0;
-        while let Some(rest) = at.strip_prefix("..:") { at = rest; level += 1; }
-        let owner = self.outer_states.len().checked_sub(level).and_then(|i| self.outer_states.get(i)).map(|(o, _)| o.clone()).unwrap_or_default();
+        let mut owner = self.state_owner.clone();
+        while let Some(rest) = at.strip_prefix("..:") {
+            at = rest;
+            owner = self.state_of(&owner).and_then(|st| st.get("__holder")).and_then(|v| v.as_str()).unwrap_or("").to_string();
+        }
         let class = owner.split_once('/').map(|(c, _)| c).filter(|c| *c != "self").unwrap_or("").to_string();
         let arm = bv_lambda_arm(&bv_class_key(&class), &format!(":{}", at)).map(str::to_string).unwrap_or_else(|| at.to_string());
         self.send_to_owner(&owner, &arm, payload)

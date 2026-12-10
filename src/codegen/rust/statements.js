@@ -29,7 +29,7 @@ import {
   rustNewArgs,
   rustArgSlots,
   rustCallOp,
-  isOpreAddressed, rustOpreTo, wireOpOf, rustFrom, isWrappedChildCall, rustCallScope, constructionFrom, rustLambdaWireRef, rustLambdaValue, rustObjectOf, instanceReceiverClass, heldInstance } from './expressions.js';
+  isOpreAddressed, rustOpreTo, wireOpOf, rustFrom, isWrappedChildCall, rustCallScope, constructionFrom, rustLambdaWireRef, rustLambdaValue, rustObjectOf, instanceReceiverClass, heldInstance, rustDownArgs, rustUpArm, rustInitArgs } from './expressions.js';
 
 function genRustDefaultExpr(param, typeEnv) {
   let expr = genRustExpr(param.defaultValue, typeEnv);
@@ -175,31 +175,7 @@ function handleTypedAssign_ActorInstantiation(s, typeEnv, sCtx, I, lines) {
   const needsSpawn = classNeedsSpawnedInstances(childActor);
 
   // Build init args expression once, used by both flattened and spawn paths
-  const namedBag = s.value.args.find(a => a.type === 'NamedArgsBag');
-  const positionalArgs = s.value.args.filter(a => a.type !== 'NamedArgsBag');
-  let initArgsExpr;
-  if (namedBag && childActor?.initParams) {
-    const namedFields = namedBag.fields || {};
-    const argExprs = [];
-    let posIdx = 0;
-    for (const p of childActor.initParams) {
-      const key = p.key || p.name;
-      if (namedFields[key]) {
-        argExprs.push(genRustExpr(namedFields[key], typeEnv));
-      } else if (p.positional && posIdx < positionalArgs.length) {
-        argExprs.push(genRustExpr(positionalArgs[posIdx], typeEnv));
-        posIdx++;
-      } else {
-        argExprs.push('Value::Null');
-      }
-    }
-    initArgsExpr = valueArray(argExprs);
-  } else if (s.value.args.length > 0) {
-    const args = positionalArgs.map(a => genRustExpr(a, typeEnv));
-    initArgsExpr = valueArray(args);
-  } else {
-    initArgsExpr = 'json!({})';
-  }
+  const initArgsExpr = rustInitArgs(s.value.args, childActor, typeEnv);
 
   if (needsSpawn) {
     // Spawn-needing class: allocate an instance id, init at that id, and
@@ -232,7 +208,7 @@ function handleTypedAssign_ActorInstantiation(s, typeEnv, sCtx, I, lines) {
     lines.push(`${I}    self.${lc}_next_id.set(_id + 1);`);
     lines.push(`${I}    self.${lc}_instances.insert(_id, std::collections::HashMap::new());`);
     // Args first: one may construct a class too, which needs `self` itself.
-    lines.push(`${I}    let _init_args = ${initArgsExpr};`);
+    lines.push(`${I}    let _init_args = ${rustDownArgs(initArgsExpr)};`);
     lines.push(`${I}    ${constructionFrom(childActor, s.value)}self.child_${lc}_init_at(_id, &_init_args);`);
     if (subRegLines.length > 0) lines.push(...subRegLines);
     lines.push(`${I}    bv_inst_ref(${JSON.stringify(lc)}, _id)`);
@@ -993,7 +969,7 @@ function refCallbackReply(expr, typeEnv, I) {
   return [
     `{`,
     `${I}    let _addr = ${refAddrExpr(expr.object, ref.field, typeEnv)};`,
-    `${I}    if _addr == "#<:>" || _addr.starts_with("#<:") { self.self_send(&_addr, &json!([${posVals}])) } else {`,
+    `${I}    ${rustUpArm(posVals)}if _addr == "#<:>" || _addr.starts_with("#<:") { self.self_send(&_addr, &json!([${posVals}])) } else {`,
     `${I}        let seq = self.send_seq.get(); self.send_seq.set(seq + 1);`,
     `${I}        let send_id = seq.to_string();`,
     `${I}        let mut send_msg = Map::new();`,

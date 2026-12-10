@@ -321,8 +321,9 @@ function erlCollectFreeVars(ctx, funcNode) {
 
   if (funcNode.expr) walkExpr(funcNode.expr);
   if (funcNode.body) walkBody(funcNode.body);
-  // An imported function (\`use :ping = S\`) is reached as from the function around it.
-  return [...ids].filter(v => !paramNames.has(v) && !localDefs.has(v) && !ctx.actorFnNames.has(v) && !ctx.stateVarNames.has(v) && !ctx.destructuredMembers?.has(v));
+  // An imported function (\`use :ping = S\`) is reached as from the function around it, and a
+  // class constructed (\`K(…)\`) is the program's.
+  return [...ids].filter(v => !paramNames.has(v) && !localDefs.has(v) && !ctx.actorFnNames.has(v) && !ctx.stateVarNames.has(v) && !ctx.destructuredMembers?.has(v) && !ctx.actorInfo?.has(v));
 }
 
 // What a lambda captures of a name, and what it holds it as: a cell's value; a rest param's two
