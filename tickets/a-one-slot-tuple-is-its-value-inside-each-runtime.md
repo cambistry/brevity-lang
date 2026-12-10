@@ -1,5 +1,6 @@
 ---
 created: 2026-12-10
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-one-slot-tuple-is-its-value-inside-each-runtime
 ---
 # A one-slot tuple is its value inside each runtime
 
