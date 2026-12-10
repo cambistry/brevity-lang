@@ -298,6 +298,21 @@ function genErlAsSend(ctx, varName, type, target, I, lines) {
   lines.push(`${I}${varName} = hd(await_response_(${v.id})),`);
 }
 
+// An \`as\` of a name that may hold an actor or a value (a param of \`Anything\`, an untyped one): an
+// actor (its process, or its address) is asked, as genErlAsSend does; any other value is bound
+// as it is. To \`Anything\` it's the value whatever it is.
+function genErlMaybeAsSend(ctx, varName, type, target, I, lines) {
+  if (type === 'Anything') { lines.push(`${I}${varName} = ${target},`); return; }
+  const asked = [];
+  genErlAsSend(ctx, 'AsRe_', type, target, `${I}        `, asked);
+  lines.push(`${I}${varName} = case is_pid(${target}) orelse bv_bracketed_(${target}) of`);
+  lines.push(`${I}    true ->`);
+  lines.push(...asked.slice(0, -1));
+  lines.push(asked.at(-1).replace(/AsRe_ = (.*),$/, '$1;'));
+  lines.push(`${I}    false -> ${target}`);
+  lines.push(`${I}end,`);
+}
+
 function genErlDepConstructorAsAssign(ctx, s, varName, typeEnv, stmtCtx, I, lines) {
   const calleeName = s.value.callee.name;
   const targetName = ctx.constructorCoercions?.get(calleeName) || ctx.depAddress(calleeName);
@@ -504,7 +519,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
       if (s.type === 'TypedAssign' && s.typeNameEnc !== undefined && s.value?.type === 'Identifier' && ctx.localInstanceVars?.has(s.value.name)) {
         const resolved = resolveSSAName(s.value.name, stmtIdx, ssaEnv);
         const target = erlVarName(resolved);
-        genErlAsSend(ctx, varName, s.typeNameEnc, target, I, lines);
+        genErlMaybeAsSend(ctx, varName, s.typeNameEnc, target, I, lines);
         continue;
       }
 

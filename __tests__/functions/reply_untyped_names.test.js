@@ -50,6 +50,71 @@ describe('a reply of an untyped local, by name', () => {
   });
 });
 
+// A bind of a param of anything holds its value: an actor's is asked for the type it's bound as
+// (`$as`), any other value is itself. Bound as anything, it's the value whatever it is.
+describe('a bind of a param of anything', () => {
+  const script = `
+    Box = *{ @get = { return 2 } }
+    @untyped = (an Anything) -> {
+      v = an
+      return v
+    }
+    @typed = (an Anything) -> {
+      v Anything = an
+      return v
+    }
+    @narrowed = (an Anything) -> {
+      v Integer = an
+      return v
+    }
+    @text = (an Anything) -> {
+      v Text = an
+      return v
+    }
+    viaPrivate = (an Anything) -> {
+      v = an
+      return v
+    }
+    @private = { return viaPrivate(1) }
+    K = *{
+      @f = (an Anything) -> {
+        v = an
+        return v
+      }
+    }
+    k = K()
+    @inClass = { return k.f("x") }
+    @actor = {
+      b = Box()
+      return @untyped(b)
+    }
+  `;
+
+  it('untyped, typed anything, narrowed to its type; a Text value', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [1, 'untyped'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '1', re: 1, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: [1, 'typed'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '2', re: 1, ty: 'Integer', to: 'c' } },
+      { input: { id: '3', op: [1, 'narrowed'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '3', re: 1, ty: 'Integer', to: 'c' } },
+      { input: { id: '4', op: ['x', 'text'], ty: ['Text'], from: 'c' } },
+      { output: { id: '4', re: 'x', ty: 'Text', to: 'c' } },
+    );
+  });
+
+  it('in a private function and a class\'s function; an actor, bound and replied', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'private', from: 'c' } },
+      { output: { id: '1', re: 1, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: 'inClass', from: 'c' } },
+      { output: { id: '2', re: 'x', ty: 'Text', to: 'c' } },
+      { input: { id: '3', op: 'actor', from: 'c' } },
+      { output: { id: '3', re: '#<:~Box:1>', ty: ':~Box', to: 'c' } },
+    );
+  });
+});
+
 // A bind of arithmetic on names a destructure of an own call gives: typed by the reply's
 // types, as the names are.
 describe('a bind of arithmetic on destructured names', () => {

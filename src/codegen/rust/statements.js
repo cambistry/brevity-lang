@@ -110,16 +110,22 @@ function handleTypedAssign_RemoteInstanceVar(s, I, lines) {
 }
 
 // Branch 6: Local actor var assign. Nothing says what an untyped local holds: an
-// address is asked for the type, and a value (a slot of a reply) is checked here.
+// address is asked for the type, and a value (a slot of a reply) is checked here. To
+// \`Anything\` it's the value whatever it is.
 function handleTypedAssign_LocalInstanceVar(s, I, lines) {
   const src = rustSsaResolve(s.value.name);
+  if (s.typeNameEnc === 'Anything') {
+    lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType('Anything')} = ${src}.clone();`);
+    return true;
+  }
   const desc = asDescriptor(s.typeNameEnc, G.ctx.typeDecls || new Map());
   if (desc === null) {
     genRustAsSend(mintRustSsa(s.name), s.typeNameEnc, `${src}.as_str().unwrap_or("")`, I, lines);
   } else {
     const sent = [];
     genRustAsSend('_as_sent', s.typeNameEnc, `${src}.as_str().unwrap_or("")`, '', sent);
-    lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = if ${src}.is_string() {`);
+    // An actor is its address (\`#<…>\`); a Text value is a value.
+    lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = if ${src}.as_str().is_some_and(|a| a.starts_with("#<")) {`);
     for (const l of sent) lines.push(`${I}    ${l}`);
     lines.push(`${I}    _as_sent`);
     lines.push(`${I}} else {`);
