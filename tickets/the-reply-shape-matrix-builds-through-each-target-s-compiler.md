@@ -69,12 +69,11 @@ programs, and blames the row running when a VM dies.
 ## Done
 
 On `t/the-reply-shape-matrix-builds-through-each-target-s-compiler`:
-- `__tests__/types/reply_shapes.js`: the matrix, shared. Each read's reply written once, as its
-  tuple (`re`, `ty`); `wanted` collapses a one-slot tuple as the wire does
-  (notes/opre-one-slot-tuple-2026-12-09.md) and nests a `tuple` read whole in the named form (the
-  rest-param table). Places: handler, private, class, braced lambda, lambda (the five the compile
+- `__tests__/types/reply_shapes.js`: the matrix, shared. Each read's reply written once, in wire
+  form (`re`, `ty`): one value is itself, several values or names a bracketed tuple
+  (notes/opre-one-slot-tuple-2026-12-09.md); the named form holds it in its field. Places: handler, private, class, braced lambda, lambda (the five the compile
   test runs, `tested`), and a braced lambda's body, guard, capture, an instance's function.
-  `HARVESTED` (41 reads), `PROGRAMS` (22) and `UNHARVESTED` (92 tickets, with why) from To Do,
+  `HARVESTED` (40 reads), `PROGRAMS` (17) and `UNHARVESTED` (96 tickets, with why) from To Do,
   Exterminate and Inbox; only exact wanted replies.
 - `__tests__/types/reply_shape_matrix.test.js`: compile-only over the tested places, 815 cases, as
   on `main`; green on js, erlang, rust and browser (3260).
@@ -176,14 +175,16 @@ Before readying again:
 4. Rerun the report on all four targets and record the new baseline. The counts shouldn't move,
    since matching was already in wire form; a change is a rewriting mistake.
 
-Decisions for the user, raised in the review and open:
-- **Derived `ty`.** 23 of the 41 harvested rows fill in a `ty` their ticket didn't state ("Text
-  from the literal", "the declared Integer"), and a few take a target's current reply as wanted
-  ("wanted as erlang and rust reply it", "re is erlang main's"). The harvest decision says exact
-  wanted replies only. Each says so in its `note`.
-- **Adapted callback rows.** Three rows (two of
-  `a-callback-s-reply-is-awaited-in-a-return-if-and-a-lambda-s-value`, one of
-  `an-instance-s-function-relays-a-callback-s-reply`) replace the ticket's caller's address
-  (`#<caller:cb>`) with an own function `&own`. They don't probe the ticket's case; whether they
-  move to `UNHARVESTED` until the report can build a caller's address.
-- (Nit) A several-values harvested read wanted refused passes on any error (`{ error: '' }`).
+## Decision (2026-12-10, the user's): derived `ty` and the adapted rows
+
+- **Derived `ty`: keep rule-derived.** A row whose `ty` follows from a language rule (the literal's
+  type, the declared type) stays; its `note` says which. A row whose wanted is a target's current
+  reply, its ticket stating none, goes to `UNHARVESTED`: `tupleLast`
+  (`rust-a-lambda-s-own-rest-param-doesn-t-build`), and both rows of
+  `an-own-function-as-a-class-s-construction-arg`. The rows whose ticket says "js and erlang reply
+  N; want: it runs on rust" keep N: the ticket states it as wanted.
+- **Adapted callback rows: unharvested** until the report can build a caller's address
+  (`a-callback-s-reply-is-awaited-in-a-return-if-and-a-lambda-s-value`,
+  `an-instance-s-function-relays-a-callback-s-reply`).
+- (The nit) A several-values read wanted refused names its error by form: a named field "and this
+  takes one value", an untyped bind "'v' needs a type".
