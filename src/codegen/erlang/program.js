@@ -224,11 +224,35 @@ function makeErlFnRet(ctx, fields, typeEnv, replyCtx) {
   return `{[${posVals.join(', ')}], #{${namedPairs.join(', ')}}}`;
 }
 
+// A Tuple's values as a reply. A call's reply forwarded whole, of fields known (call_types
+// markForwardedReplies): each value in its wire form, as a tail value's is (erlTailReply); a call
+// on an instance of ours gives its values as held.
+function forwardedSplat(ctx, code, fwd) {
+  const at = (v, t) => erlTypeWireWrap(ctx, v, t) || v;
+  const posVals = (fwd || []).filter(f => f.positional).map((f, i) => at(`lists:nth(${i + 1}, element(1, Fw_))`, f.typeEnc));
+  const namedVals = (fwd || []).filter(f => !f.positional).map(f => `${erlString(f.key)} => ${at(`maps:get(${erlString(f.key)}, element(2, Fw_), null)`, f.typeEnc)}`);
+  return [...posVals, ...namedVals].some(v => v.includes('bv_to_wire('))
+    ? `begin Fw_ = bv_object_pack(${code}), structure_splat({[${posVals.join(', ')}], #{${namedVals.join(', ')}}}) end`
+    : `structure_splat(bv_object_pack(${code}))`;
+}
+
 // makeRet callback for dispatch context: returns {ok, Re, null} where Re is
 // either a positional list `[v1, v2]` or a named map `#{k => v}`.
 function makeErlDispatchRet(ctx, fields, typeEnv, replyCtx) {
+  // A value goes out in its wire form, as a tail value's does (erlTailReply): a term's value in its
+  // wire shape. A call's value is its reply, in the callee's wire form already.
+  const wired = (expr, code, typeEnc) => {
+    if (['DotCallExpr', 'FunctionCallExpr', 'DotAccessExpr'].includes(expr?.type)) return code;
+    const t = typeEnc ?? inferType(expr, typeEnv);
+    return (t === undefined || t === null ? null : erlTypeWireWrap(ctx, code, t)) || code;
+  };
   // A call's reply forwarded whole is tagged as the call's (genTyBody); another spread isn't.
-  if (fields.some(f => f.spread)) return `{ok, ${genReplyBody(ctx, fields, typeEnv, replyCtx)}, ${genTyBody(ctx, fields, typeEnv, replyCtx) ?? 'null'}}`;
+  const spread = fields.find(f => f.spread);
+  if (spread?.localObject && spread.forwardFields?.length) {
+    const code = genExpr(ctx, { type: 'Identifier', name: spread.name }, typeEnv, replyCtx);
+    return `{ok, ${forwardedSplat(ctx, code, spread.forwardFields)}, ${genTyBody(ctx, fields, typeEnv, replyCtx) ?? 'null'}}`;
+  }
+  if (spread) return `{ok, ${genReplyBody(ctx, fields, typeEnv, replyCtx)}, ${genTyBody(ctx, fields, typeEnv, replyCtx) ?? 'null'}}`;
   if (fields[0]?.selfReturn) return `{ok, ${genReplyBody(ctx, fields, typeEnv, replyCtx)}, null}`;
   const pos = fields.filter(f => f.positional);
   const named = fields.filter(f => !f.positional && (f.key !== undefined || 'sigil' in f));
@@ -236,8 +260,8 @@ function makeErlDispatchRet(ctx, fields, typeEnv, replyCtx) {
     const namedPairs = named.map(f => {
       if ('sigil' in f) return `${erlString(f.sigil)} => ${genExpr(ctx, { type: 'Identifier', name: f.sigil }, typeEnv, replyCtx)}`;
       const val = f.value !== undefined
-        ? genReturnValue(ctx, f.value, typeEnv, replyCtx, f.key)
-        : (f.expr ? genReturnValue(ctx, f.expr, typeEnv, replyCtx) : 'null');
+        ? wired(f.value, genReturnValue(ctx, f.value, typeEnv, replyCtx, f.key), f.typeEnc)
+        : (f.expr ? wired(f.expr, genReturnValue(ctx, f.expr, typeEnv, replyCtx), f.typeEnc) : 'null');
       return `${erlString(f.key)} => ${val}`;
     });
     const ty = genTyBody(ctx, fields, typeEnv, replyCtx);
@@ -246,7 +270,7 @@ function makeErlDispatchRet(ctx, fields, typeEnv, replyCtx) {
     return `{ok, #{${namedPairs.join(', ')}}, ${ty}}`;
   }
   const posVals = pos.map(f => {
-    if (f.expr) return genReturnValue(ctx, f.expr, typeEnv, replyCtx);
+    if (f.expr) return wired(f.expr, genReturnValue(ctx, f.expr, typeEnv, replyCtx), f.typeEnc);
     if (f.name) return genExpr(ctx, { type: 'Identifier', name: f.name }, typeEnv, replyCtx);
     return 'null';
   });
@@ -887,7 +911,7 @@ function genPublicFnInner(ctx, fn, { skipTypeCheck = false, hasOverloads = false
         const rawSn = erlVarName(spreadField.name);
         replyExpr = `structure_splat({${rawSn}_pos, ${rawSn}_named})`;
       } else {
-        replyExpr = `structure_splat(bv_object_pack(${sn}))`;
+        replyExpr = forwardedSplat(ctx, sn, spreadField.forwardFields);
       }
       tyExpr = genTyBody(ctx, reply.fields, typeEnv, replyCtx);
     } else {

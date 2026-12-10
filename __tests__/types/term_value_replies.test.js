@@ -1,0 +1,98 @@
+import { expectBehavior } from '../helpers.js';
+
+// A term's value replied goes out in its wire form, however the function's value is written:
+// the last line, a name bound to it, a `return`, an `if`'s branch, a class's function.
+describe('a term value as a function\'s value', () => {
+  const script = `
+    term Q(Integer, n: Integer)
+    Maker = *{
+      @make = { Q(2, n: 3) }
+    }
+    m = Maker()
+    @tail = { Q(0, n: 1) }
+    @bound = {
+      q = Q(0, n: 1)
+      q
+    }
+    @ret = { return Q(0, n: 1) }
+    @branched = (b Boolean) -> { if (b) Q(1, n: 1) else Q(0, n: 0) }
+    @inClass = { m.make() }
+    @listed = { [Q(0, n: 1)] }
+    @guardedInClass = (b Boolean) -> {
+      if b { return m.make() }
+      Q(0, n: 0)
+    }
+    f = () -> { Q(0, n: 1) }
+    fl = () -> { [Q(0, n: 1)] }
+    @ownTail = { f() }
+    @ownListTail = { fl() }
+  `;
+
+  // A reply of a named term value, forwarded from a call: the instance's and an own function's,
+  // from a guard, as the last line and by \`return\`.
+  const named = `
+    term Q(Integer, n: Integer)
+    Maker = *{ @make = () -> q: Q(2, n: 3) }
+    m = Maker()
+    mk = () -> q: Q(2, n: 3)
+    @guarded = (b Boolean) -> {
+      if b { return m.make() }
+      return q: Q(0, n: 0)
+    }
+    @guardedOwn = (b Boolean) -> {
+      if b { return mk() }
+      return q: Q(0, n: 0)
+    }
+    @tail = { m.make() }
+    @ret = { return m.make() }
+    @ownTail = { mk() }
+    @ownRet = { return mk() }
+  `;
+
+  it('the last line, a bound name, a return', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'tail', from: 'c' } },
+      { output: { id: '1', re: [0, { n: 1 }], ty: ':Q', to: 'c' } },
+      { input: { id: '2', op: 'bound', from: 'c' } },
+      { output: { id: '2', re: [0, { n: 1 }], ty: ':Q', to: 'c' } },
+      { input: { id: '3', op: 'ret', from: 'c' } },
+      { output: { id: '3', re: [0, { n: 1 }], ty: ':Q', to: 'c' } },
+    );
+  });
+
+  it('an if\'s branch, a class\'s function, a List of them, a class\'s from a guard, an own call\'s', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [true, 'branched'], ty: ['Boolean'], from: 'c' } },
+      { output: { id: '1', re: [1, { n: 1 }], ty: ':Q', to: 'c' } },
+      { input: { id: '2', op: 'inClass', from: 'c' } },
+      { output: { id: '2', re: [2, { n: 3 }], ty: ':Q', to: 'c' } },
+      { input: { id: '3', op: 'listed', from: 'c' } },
+      { output: { id: '3', re: [[0, { n: 1 }]], ty: ['%t', 'List', [':Q']], to: 'c' } },
+      { input: { id: '4', op: [true, 'guardedInClass'], ty: ['Boolean'], from: 'c' } },
+      { output: { id: '4', re: [2, { n: 3 }], ty: ':Q', to: 'c' } },
+      { input: { id: '5', op: 'ownTail', from: 'c' } },
+      { output: { id: '5', re: [0, { n: 1 }], ty: ':Q', to: 'c' } },
+      { input: { id: '6', op: 'ownListTail', from: 'c' } },
+      { output: { id: '6', re: [[0, { n: 1 }]], ty: ['%t', 'List', [':Q']], to: 'c' } },
+    );
+  });
+
+  it('a named one forwarded from a call, from a guard, as the last line and by return', async () => {
+    await expectBehavior(named,
+      { input: { id: '1', op: [true, 'guarded'], ty: ['Boolean'], from: 'c' } },
+      { output: { id: '1', re: [{ q: [2, { n: 3 }] }], ty: [{ q: ':Q' }], to: 'c' } },
+      { input: { id: '2', op: [false, 'guarded'], ty: ['Boolean'], from: 'c' } },
+      { output: { id: '2', re: [{ q: [0, { n: 0 }] }], ty: [{ q: ':Q' }], to: 'c' } },
+      { input: { id: '3', op: [true, 'guardedOwn'], ty: ['Boolean'], from: 'c' } },
+      { output: { id: '3', re: [{ q: [2, { n: 3 }] }], ty: [{ q: ':Q' }], to: 'c' } },
+      { input: { id: '4', op: 'tail', from: 'c' } },
+      { output: { id: '4', re: [{ q: [2, { n: 3 }] }], ty: [{ q: ':Q' }], to: 'c' } },
+      { input: { id: '5', op: 'ret', from: 'c' } },
+      { output: { id: '5', re: [{ q: [2, { n: 3 }] }], ty: [{ q: ':Q' }], to: 'c' } },
+      { input: { id: '6', op: 'ownTail', from: 'c' } },
+      { output: { id: '6', re: [{ q: [2, { n: 3 }] }], ty: [{ q: ':Q' }], to: 'c' } },
+      { input: { id: '7', op: 'ownRet', from: 'c' } },
+      { output: { id: '7', re: [{ q: [2, { n: 3 }] }], ty: [{ q: ':Q' }], to: 'c' } },
+    );
+  });
+});

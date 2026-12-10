@@ -1868,7 +1868,11 @@ export function genPackedReturn(ctx, fields, typeEnv, forwardFields) {
   // exactly when a field is named.
   const spread = fields.length === 1 && fields[0].spread;
   const named = fields.some(f => !f.positional && !f.spread);
-  const packed = spread ? `BvObject.pack(${ssaResolve(ctx, fields[0].name)})` : `BvObject.shaped(${genReBody(ctx, fields, typeEnv)}, ${named})`;
+  // A forwarded reply of fields known goes out in its wire form, as genReBody puts it.
+  const ff = spread ? fields[0].forwardFields ?? forwardFields : null;
+  const packed = !spread ? `BvObject.shaped(${genReBody(ctx, fields, typeEnv)}, ${named})`
+    : ff?.length ? `BvObject.shaped(${genReBody(ctx, [{ ...fields[0], forwardFields: ff }], typeEnv)}, ${ff.some(f => !f.positional)})`
+    : `BvObject.pack(${ssaResolve(ctx, fields[0].name)})`;
   // A call's reply forwarded whole: tagged as the call's, when that's known.
   const tag = forwardFields ? genTyBody(ctx, forwardFields, typeEnv) : null;
   return fields.some(f => f.localObject) ? `Object.assign(${packed}, { forwarded: true${tag !== null ? `, pathTag: ${tag}` : ''} })` : packed;
@@ -1893,7 +1897,8 @@ export function genReBody(ctx, fields, typeEnv) {
     const pos = ff.filter(f => f.positional).map((f, i) => wire(`_s.positional[${i}]`, f.typeEnc));
     const named = ff.filter(f => !f.positional).map(f => `${JSON.stringify(f.key)}: ${wire(`_s.named[${JSON.stringify(f.key)}]`, f.typeEnc)}`);
     const out = named.length ? (pos.length ? `[${pos.join(', ')}, { ${named.join(', ')} }]` : `{ ${named.join(', ')} }`) : `[${pos.join(', ')}]`;
-    return `((_s) => ${out})(${whole})`;
+    // An arrow's body in parens: a named-only reply's is an object literal.
+    return `((_s) => (${out}))(${whole})`;
   }
   const pos = fields.filter(f => f.positional);
   const named = fields.filter(f => !f.positional);

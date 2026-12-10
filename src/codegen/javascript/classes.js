@@ -12,7 +12,7 @@ import * as AST from '../../ast.js';
 import { resolveSuperclassChain, withInheritedState } from '../../subclass.js';
 import { members as unionMembers } from '../../type_enc.js';
 import { isDynamicTy } from '../ty_tags.js';
-import { typeText, dependencyAliases, leadsWithList, envTypeOf, orAny } from '../enc_names.js';
+import { typeText, dependencyAliases, envTypeOf, orAny } from '../enc_names.js';
 import { wireLabel, addressToken, selfAddress, intrinsicArm } from '../wire_labels.js';
 import { _opre_quote as quoteToken } from '../opre_tokens.js';
 import { fileOuterNames, hasOuterReads, outerNamesFor, unsubscribableNames } from '../../outer_reads.js';
@@ -28,7 +28,7 @@ import {
   genTypeCondition, genValueCondition, genDefaultValue, stateKey,
   genPackedReturn, genCellNotify, jsSlotTag, jsTyOf,
   genSendNew, jsIdent,
-  wireValue, isOwnCall,
+  wireValue,
 } from './expressions.js';
 import {
   genFunctionBodyCode, genLocals, hasBlockBodies, bodyHasEarlyReturn, genSubscribeCall, genIfChain, genStatementIf,
@@ -159,10 +159,10 @@ function genPublicFn(ctx, { name, params, body: rawBody, actorDef, once }, state
       // value; assign `re = []` so the handler still posts a reply.
       reLine = '';
     } else {
-      // A List goes out as `return` sends one: an array (an own call's reply is one already).
+      // The value goes out in its wire form, as \`return\` sends it: a List as an array, a term's
+      // value in its wire shape. An own call's comes back as held, and goes out so too.
       const tailT = inferType(implicitReturn.expr, typeEnv);
-      const tail = genTailValue(ctx, implicitReturn.expr);
-      reLine = `\n        re = [${leadsWithList(tailT) && !isOwnCall(ctx, implicitReturn.expr) ? wireValue(ctx, tail, tailT) : tail}];`;
+      reLine = `\n        re = [${wireValue(ctx, genTailValue(ctx, implicitReturn.expr), tailT)}];`;
     }
   } else if (hasSilent) {
     reLine = '';
@@ -317,10 +317,10 @@ function genFnMethod(ctx, { name, params, body: rawBody, once }, stateVarEnv = n
       // genLocals ran the branches into a local; a branch that returns has replied.
       reLine = tailIf ? `\n        re = [${tailIf}];` : '';
     } else {
-      // A List goes out as `return` sends one: an array (an own call's reply is one already).
+      // The value goes out in its wire form, as \`return\` sends it: a List as an array, a term's
+      // value in its wire shape. An own call's comes back as held, and goes out so too.
       const tailT = inferType(implicitReturn.expr, typeEnv);
-      const tail = genTailValue(ctx, implicitReturn.expr);
-      reLine = `\n        re = [${leadsWithList(tailT) && !isOwnCall(ctx, implicitReturn.expr) ? wireValue(ctx, tail, tailT) : tail}];`;
+      reLine = `\n        re = [${wireValue(ctx, genTailValue(ctx, implicitReturn.expr), tailT)}];`;
     }
   } else {
     reLine = '\n        re = [];';
