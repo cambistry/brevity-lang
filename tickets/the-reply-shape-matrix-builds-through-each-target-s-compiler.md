@@ -22,46 +22,9 @@ Want: the matrix catches those too.
 
 Decide which of these the suite should pay for, against its run time.
 
-## Decision (2026-12-09, a default)
-
-Every shape that compiles goes into one actor (a class's place into one class in it), each shape
-its own function with a public handler calling it: one build a target (`compileActor`: `erlc`,
-`cargo`), and each shape run once, its reply checked to carry no exception. The per-shape codegen
-tests stay: they name the shape that broke, and check the refusals' messages.
-
-## Blocked (2026-12-09)
-
-Waits on tickets, each a bug the built and run matrix finds (it's red without them):
-- `a-function-value-passed-to-a-class-s-function-errors` (js, erlang; 5 shapes)
-- `erlang-a-lambda-local-reading-an-instance-s-field-replies-null` (10)
-- `erlang-an-untyped-bind-of-an-anything-param-sends-it-as` (6)
-- `rust-reply-shapes-that-don-t-build` (four; no place's actor builds)
-- `a-lambda-local-replying-a-captured-list-or-calling-a-captured-actor` (js and browser, a
-  captured List replied bare: 3)
-
-Done, on `t/the-reply-shape-matrix-builds-through-each-target-s-compiler` (`WIP:` commit):
-- `__tests__/types/reply_shape_matrix.test.js`: each read has its runner's args (`arg`) and its
-  reply (`re`, `ty`). Every shape that compiles goes into one actor a place (`placeSource`; the
-  class's in `K`, held as `k`), each its own `f_N` with a handler `r_N` calling it; one describe a
-  place builds it (`createActor`) and sends each `r_N` once, matching the exact reply. One actor for
-  all 815 ran out of memory on js: each failure's stack carries the whole module as a `data:` URL.
-  Per place it builds in about half a second on js and runs 2 to 3 ms a shape.
-- Fixed: a call's arg check took an unbraced lambda's body for the arg (`() -> 1` refused as
-  `Integer`): `extractCallArgs` (src/validate.js) unwraps a dot call's arg holder once, by its
-  `positional`, not by `.expr`. Filed the gap behind it:
-  `a-lambda-passed-as-an-arg-is-not-checked-against-its-param` (To Do).
-- Fixed: js, a forwarded reply of named fields holding a List made `(_s) => { "k": … }`, a block,
-  not an object (a syntax error): `genReBody` parenthesizes it.
-- Js and browser: 1602 of 1610 pass; erlang 783 of 815 alone-checked (the class's other failures
-  are a cascade); rust builds no place.
-
-Next, once they land: rebase onto `main`, run the matrix on js, erlang, rust and browser, expect
-green; add a test that an unbraced lambda passes as an arg (src/validate.js) and that a named List
-reply forwards on js (or name the matrix rows that cover them); probe; full suite; `review.mjs`.
-
 ## Re-scoped (2026-12-09): phase 0 of `notes/typed-tree-2026-12-09.md`
 
-Supersedes the Decision and Blocked sections above. Its branch is gone; the matrix on `main`
+Supersedes a first pass (one actor for all, a test). That branch is gone; the matrix on `main`
 (`__tests__/types/reply_shape_matrix.test.js`: reads, holders, forms, places) compiles only.
 
 Want: the matrix is the specification and the regression net (the note, decision 9).
@@ -97,34 +60,69 @@ lists the tickets left unharvested, by slug.
 
 ## Decision (2026-12-10, the user's): run the report again
 
-Claude Code stopped the erlang report run because the machine was low on memory; the user said to
-run it again: `npm run report:shapes -- erlang`, then all four.
+Claude Code stopped the first erlang report run because the machine was low on memory; the user
+said to run it again. The cause, fixed: every build loaded a new module into one erlang VM, never
+unloaded. The report takes a fresh VM for each place, after a shape that hangs, and for the
+programs, and blames the row running when a VM dies.
 
-Likely cause, fixed since, not yet run: every build loaded a new module into one erlang VM, never
-unloaded, and the harvest doubled the rows (1418 to 3158). Some harvested shape also kills or hangs
-the VM (an EPIPE ended the first run; the second crawled at 60 s event waits). The report now takes
-a fresh VM for each place, after a shape that hangs, and for the programs, and blames the row
-running when a VM dies.
+## Done
 
-Done, on `t/the-reply-shape-matrix-builds-through-each-target-s-compiler` (`WIP:` commits):
+On `t/the-reply-shape-matrix-builds-through-each-target-s-compiler`:
 - `__tests__/types/reply_shapes.js`: the matrix, shared. Each read's reply written once, as its
   tuple (`re`, `ty`); `wanted` collapses a one-slot tuple as the wire does
   (notes/opre-one-slot-tuple-2026-12-09.md) and nests a `tuple` read whole in the named form (the
   rest-param table). Places: handler, private, class, braced lambda, lambda (the five the compile
   test runs, `tested`), and a braced lambda's body, guard, capture, an instance's function.
   `HARVESTED` (41 reads), `PROGRAMS` (22) and `UNHARVESTED` (92 tickets, with why) from To Do,
-  Exterminate and Inbox; only exact wanted replies (the decision above).
-- `__tests__/types/reply_shape_matrix.test.js`: compile-only over the tested places, 815 cases,
-  as on `main`, green on js.
+  Exterminate and Inbox; only exact wanted replies.
+- `__tests__/types/reply_shape_matrix.test.js`: compile-only over the tested places, 815 cases, as
+  on `main`; green on js, erlang, rust and browser (3260).
 - `scripts/reply_shape_report.mjs`, `npm run report:shapes -- [target…] [--json f] [--against f]
   [--all]`: compiles each row, builds one actor a place (halving a place that doesn't build until
-  each breaking shape is named), sends each shape once, matches the exact reply; prints each failing
-  row, a summary per target and failures grouped by cause; `--against` lists rows worse or better.
-  Exits 0.
-- Measured before the harvest: js 1400 of 1418, erlang 1412 of 1418, rust 1391 of 1418 (144 s).
-  With it: js 2690 of 3158 (32 s). Browser not yet run.
+  each breaking shape is named; a half holds only its own shapes' declarations), sends each shape
+  once, matches the exact reply; prints each failing row with its ticket, a summary per target and
+  failures grouped by cause (a build's compiler message, `file:line` dropped); `--against` lists
+  rows worse or better. Exits 0.
 
-Next: run the report on all four targets (after the user's go), check each new erlang/rust/browser
-failure is the compiler's and not the probe's, write the baseline summary here, the `### Probed`
-table (no compiler code changes: the report's own rows stand for it), the matrix test on js, erlang,
-rust and browser, then `review.mjs` with that test-only command.
+### Baseline (2026-12-10, on `main` eebf88e0)
+
+| Target | Pass of 3158 | The 1418 written rows failing | Harvested rows failing (of 1740) | Time |
+|---|---|---|---|---|
+| js | 2690 | 18 | 450 | 32 s |
+| erlang | 2515 | 6 | 637 | 841 s |
+| rust | 1879 | 27 | 1252 | 930 s |
+| browser | 2697 | 11 | 450 | 25 s |
+
+The written rows fail as before the harvest on js, erlang and rust: none worse, none better
+against that run. Largest causes:
+- rust: wrong replies (284); raises at run time (278: a callback field's call, a private function
+  passed by name to an instance, a named arg to a lambda given to a function, a term as a rest
+  param's last arg); `borrow of moved value` (132, a local function called twice or recursively);
+  `mismatched types` (116); `no field positional` (119, a lambda's rest param); `if and else have
+  incompatible types` (71); `can't capture dynamic environment` (44, a recursive local function
+  passed by reference); `duplicate definitions with name call_fn` (39).
+- erlang: wrong replies (218); raises (97); no reply (73: a lambda passed to an instance that calls
+  it back, a recursive local function replying several values); builds refused by `erlc`.
+- every target: `'c' was bound with no type` (44, a rebound actor name); `'n' needs a type` (44, a
+  destructured slot of a function field's call); compiles where refused is wanted (28, a call of a
+  lambda replying its rest param: a rest param is a tuple of several values, taken as one).
+
+Each failing harvested row names its ticket in the report; checked against those tickets that each
+failure is the compiler's (a target the ticket names, the same row passing on another target), not
+the probe's.
+
+### Probed
+
+No compiler or target code changed: the branch is tests and a script. The report's rows are the
+probe: every shape in all nine places, five forms, on js, erlang, rust and browser, built and run,
+`ty` matched. `main` beside the branch is the baseline above (the branch adds rows; the compiler is
+`main`'s).
+
+| Shapes | main | branch |
+|---|---|---|
+| compile matrix, 815, js / erlang / rust / browser | green | green |
+| report, 3158 rows a target | — | the baseline above |
+
+Not probed: opre (no opre rows yet).
+
+Test command (test-only branch): `node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/.bin/jest --no-coverage --selectProjects js erlang rust browser --testPathPattern=__tests__/types/reply_shape`
