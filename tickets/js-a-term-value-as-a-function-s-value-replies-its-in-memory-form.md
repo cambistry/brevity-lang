@@ -90,3 +90,37 @@ Before readying again:
 3. Tests for each in `__tests__/types/term_value_replies.test.js`, every target.
 4. Refresh onto `main`, the full suite.
 
+
+## Done after review (2026-12-09)
+
+Rebased onto `main` edd1ede8 (the one-slot tuple): the tests take its forms (a lone value bare,
+a lone arg bare, a named-only reply `[{ q: … }]`).
+
+1. `genReBody`'s forward parenthesises its arrow's body (src/codegen/javascript/expressions.js),
+   so a named-only reply's object literal parses: the guard, tail and `return` forwards of
+   `q: Q(2, n: 3)`, of an instance's function and of an own function, go out
+   `re: [{ q: [2, { n: 3 }] }]`, `ty: [{ q: ':Q' }]`.
+2. js: a handler's tail goes out by `wireValue` whatever it is (src/codegen/javascript/classes.js,
+   both handler paths). An own call's reply comes back as held: a term value, and a List of them,
+   went out so.
+3. `types/term_value_replies.test.js`, every target: a second script of the named forwards (seven
+   steps), an own call's term and List tails.
+
+### Probed
+
+Runtime, js, erlang and rust, `main` edd1ede8 beside the branch.
+
+| Shape | `main` | Branch |
+|---|---|---|
+| the review's named forwards: guard, tail, `return`; instance and own function | js: SyntaxError (tail, `return`); erlang, rust ok | ok, all |
+| `@ownTail = { f() }`, a term value | js held | ok, all |
+| `@ownListTail = { fl() }`, a List of them | js held | ok, all |
+| a class's tail of its own call (`@t = { g() }`, via `m.t()`) | erlang held | ok, all |
+| a lambda local's term value as the tail (`h = () -> …; h()`) | js held; rust doesn't build | js, erlang ok; rust doesn't build |
+| `@go = { m.guard(true) }`, the class's guard forwarding `mq()` named | held, all | held, all |
+| an own call's Integer tail | ok | ok |
+| the js project | | 7268 pass |
+
+Filed, at the top of To Do, gaps `main` has too:
+`a-named-term-reply-forwarded-from-an-instance-s-guard-goes-out-held` (the `m.guard` row) and
+`rust-a-lambda-local-s-term-value-as-a-handler-s-tail-doesn-t-build` (the lambda row's rust).
