@@ -198,7 +198,8 @@ the 10 bracketed are several values or names only), `onWire` gone, `wanted` hold
 the named field; the decisions above applied (40 reads, 17 programs, 96 unharvested); the compile
 matrix green on js, erlang, rust and browser (3260). Js report: 2686 of 3122.
 
-Next: the four-target report run (`--against` the last run, saved in the scratchpad as
-`all2.json`/`all2.out`; rerun if lost): expect no row worse, only the moved rows gone; rewrite the
-Baseline with its counts; `review.mjs` with the test-only command in Done. Note: that ticket
+The four-target report, run against the last (2026-12-10): no row worse, none better; js 2686,
+erlang 2512, rust 1878, browser 2693, of 3122.
+
+Next: rewrite the Baseline with those counts; `review.mjs` with the test-only command in Done. Note: that ticket
 changes the runtimes' one-slot handling, so rerun the report after it lands.
