@@ -95,7 +95,8 @@ actors; a bracketed one-slot tuple refused at dispatch and in every reply reader
   message's `op`/`re`/`ty`, the rest by hand); `one_slot_inside.test.js` gains the bracketed-`ty`
   refusal and a List of one and of two as an instance's arg; `list.test.js`'s matching cases
   renamed for positional tags; docs (`docs/CAM.md`, `USAGE.md`, two test docs).
-- Full suite green (29875, opre 87), board 295.
+- Rebased onto `main` 1351e849 (opre on erlang and rust): its new tests in the new forms, its
+  `.mjs` loader with no wire edge. Full suite green (29973, opre 98), board 295.
 
 Not changed, for the user:
 - **Service and interface documents** keep the type notation (`re: ['Text']`, `['%t', 'List',
@@ -114,7 +115,7 @@ ticket `a-list-s-tag-is-its-elements-types-by-position` is folded in and closes 
 ### Probed
 
 The reply-shape report (`the-reply-shape-matrix-builds-through-each-target-s-compiler`'s, copied in
-for the run and not committed): 3122 rows a target, built and run, `re` and `ty` matched. `main`
+for the run and not committed): 3122 rows a target, built and run, `re` and `ty` matched, before the rebase onto 1351e849. `main`
 (d80a6d40) run with the same report script and its own matrix (the old forms); the branch with the
 matrix's wanted values in the new forms.
 
