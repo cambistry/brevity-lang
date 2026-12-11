@@ -12,10 +12,11 @@ const CLAIM = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'cla
 let root, origin;
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim();
 const station = (name) => path.join(root, name);
-const run = (name, ...args) => spawnSync('node', [CLAIM, ...args], {
-  env: { ...process.env, KANBAN_WORKTREE: station(name), BREVITY_STATION: name, CLAUDECODE: '' },
-  encoding: 'utf8',
-});
+// A station's name, whatever the checkout's \`kanban.station\` holds: git's environment config
+// outranks a repository's own (kanban/station.mjs reads git config first).
+const named = (name) => ({ BREVITY_STATION: name, GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'kanban.station', GIT_CONFIG_VALUE_0: name });
+const stationEnv = (name) => ({ ...process.env, KANBAN_WORKTREE: station(name), ...named(name), CLAUDECODE: '' });
+const run = (name, ...args) => spawnSync('node', [CLAIM, ...args], { env: stationEnv(name), encoding: 'utf8' });
 const lines = (name, file) => fs.readFileSync(path.join(station(name), file), 'utf8').trim().split('\n').filter(Boolean);
 const claimer = (name, slug) => {
   git(station(name), 'pull', '-q', '--rebase', 'origin', 'kanban');
@@ -73,7 +74,7 @@ describe('claiming', () => {
   const raceWith = (slug) => {
     const hook = path.join(station('beta'), '.git', 'hooks', 'post-commit');
     const fired = path.join(root, 'fired');
-    fs.writeFileSync(hook, `#!/bin/sh\n[ -f '${fired}' ] && exit 0\ntouch '${fired}'\nKANBAN_WORKTREE='${station('alpha')}' BREVITY_STATION=alpha CLAUDECODE= node '${CLAIM}' claim ${slug}\n`);
+    fs.writeFileSync(hook, `#!/bin/sh\n[ -f '${fired}' ] && exit 0\ntouch '${fired}'\nKANBAN_WORKTREE='${station('alpha')}' ${Object.entries(named('alpha')).map(([k, v]) => `${k}=${v}`).join(' ')} CLAUDECODE= node '${CLAIM}' claim ${slug}\n`);
     fs.chmodSync(hook, 0o755);
   };
 
@@ -101,7 +102,7 @@ describe('a git step that meets another writer for a moment', () => {
     fs.writeFileSync(lock, '');
     const { spawn } = await import('child_process');
     const child = spawn('node', [CLAIM, 'claim', 'x'], {
-      env: { ...process.env, KANBAN_WORKTREE: station('beta'), BREVITY_STATION: 'beta', CLAUDECODE: '' },
+      env: stationEnv('beta'),
     });
     setTimeout(() => fs.rmSync(lock, { force: true }), 300);
     const code = await new Promise(resolve => child.on('exit', resolve));
