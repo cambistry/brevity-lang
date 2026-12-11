@@ -8,6 +8,7 @@ const PANE = {
   public: {
     size: [{ re: [{ columns: 'Integer', rows: 'Integer' }], writes: false }],
     pair: [{ re: ['Text', 'Text'], writes: false }],
+    ping: [{ args: ['Text'], re: ['Text'], writes: false }],
   },
 };
 
@@ -98,6 +99,48 @@ describe('subscribe — a param named as a cell', () => {
         { output: { id: 'n', re: 5, ty: 'Integer', to: 'c' } },
         { input: { id: 'l', op: 'lambda!', from: 'c' } },
         { output: { id: 'l', re: 7, ty: 'Integer', to: 'c' } },
+      ],
+    });
+  });
+});
+
+// A handler's last expression runs as a statement: an `if` whose block ends in a call to a
+// function of the file that replies nothing (kanban/bv/__main__.bv's `paint!`) runs the call,
+// with no value to take; a call on another actor is sent.
+const nothing = `
+  use Pane = "Pane"
+  n *Integer = 0
+  bump! = { n <- n + 1 }
+  @watch. = {
+    sub Pane.pair, (x Text, y Text) -> {
+      if x != "" { bump! }
+    }
+    sub Pane.size, (columns: Integer, rows: Integer) -> {
+      Pane.ping("sized")
+    }
+  }
+  @seen = {
+    c Integer = n
+    return c
+  }
+`;
+
+describe('subscribe — a handler\'s last expression', () => {
+  it('an if ending in a call that replies nothing runs the call; a call on another actor is sent', async () => {
+    await createActor(nothing, {
+      compileOptions: { remotes: [{ path: 'Pane', service: PANE }] },
+      expects: [
+        { input: { id: 'a', op: 'watch.', from: 'c' } },
+        { output: { id: '1', op: '$sub', to: 'Pane:pair', from: ':watch.' } },
+        { output: { id: '2', op: '$sub', to: 'Pane:size', from: ':watch.' } },
+        { input: { id: '2', re: [{ columns: 80, rows: 24 }], ty: [{ columns: 'Integer', rows: 'Integer' }] } },
+        { output: { id: '3', op: ['sized', 'ping'], ty: ['Text'], to: 'Pane', from: ':watch.' } },
+        { input: { id: '3', re: 'pong', ty: 'Text' } },
+        { input: { id: '1', re: ['p', 'q'], ty: ['Text', 'Text'] } },
+        { input: { id: '1', re: ['', 'q'], ty: ['Text', 'Text'] } },
+        { input: { id: '1', re: ['r', 'q'], ty: ['Text', 'Text'] } },
+        { input: { id: 'b', op: 'seen', from: 'c' } },
+        { output: { id: 'b', re: 2, ty: 'Integer', to: 'c' } },
       ],
     });
   });

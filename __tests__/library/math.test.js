@@ -15,6 +15,17 @@ const script = String.raw`
     @roundD = (x Decimal) -> result: Math.round(x)
     @truncF = (x Float) -> result: Math.trunc(x)
     @truncD = (x Decimal) -> result: Math.trunc(x)
+    @toFloatT = (t Text) -> result: Math.to_float(t)
+    @toIntegerT = (t Text) -> result: Math.to_integer(t)
+    @secondOf = (t Text) -> {
+      parts List[Text] = Text.split(t, " ")
+      if List.size(parts) > 1 {
+        n Integer = Math.to_integer(List.at(parts, 1) as Text)
+        f Float = Math.to_float(List.at(parts, 1) as Text)
+        return n, f
+      }
+      return 0, 0.0
+    }
     @absI = (x Integer) -> result: Math.abs(x)
     @absF = (x Float) -> result: Math.abs(x)
     @absD = (x Decimal) -> result: Math.abs(x)
@@ -267,6 +278,45 @@ describe('Math.trunc', () => {
   it('trunc(Decimal -2.7) = -2', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: [-2.7, 'truncD'], 'ty': ['Decimal'], from: 'c' } },
+      { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: -2 }], to: 'c' } },
+    );
+  });
+});
+
+// ─── to_float, to_integer of a Text: the number it reads as ────────────
+
+describe('Math.to_float / Math.to_integer of a Text', () => {
+  it('to_float(" 2.5 ") = 2.5', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: [' 2.5 ', 'toFloatT'], 'ty': ['Text'], from: 'c' } },
+      { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: 2.5 }], to: 'c' } },
+    );
+  });
+
+  it('to_float("4") = 4.0', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: ['4', 'toFloatT'], 'ty': ['Text'], from: 'c' } },
+      { output: { id: '1', 'ty': [{ result: 'Float' }], re: [{ result: 4.0 }], to: 'c' } },
+    );
+  });
+
+  it('to_integer("15") = 15', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: ['15', 'toIntegerT'], 'ty': ['Text'], from: 'c' } },
+      { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 15 }], to: 'c' } },
+    );
+  });
+
+  it('of a list\'s element read as Text, in an if\'s block', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: ['w 12', 'secondOf'], 'ty': ['Text'], from: 'c' } },
+      { output: { id: '1', 'ty': ['Integer', 'Float'], re: [12, 12.0], to: 'c' } },
+    );
+  });
+
+  it('to_integer("-2.7") = -2', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: ['-2.7', 'toIntegerT'], 'ty': ['Text'], from: 'c' } },
       { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: -2 }], to: 'c' } },
     );
   });

@@ -410,6 +410,29 @@ bv_as_pow10(N) -> 10 * bv_as_pow10(N - 1).
 bv_to_float(V) when is_float(V) -> V;
 bv_to_float(V) when is_integer(V) -> float(V).
 
+%% A Text's number (Math.to_float, Math.to_integer of a Text): its digits, spaces around them
+%% dropped; an Integer's are read whole, a Float's truncated toward zero for an Integer.
+bv_text_to_float_(T) ->
+    S = string:trim(T),
+    try binary_to_float(S) catch error:badarg -> float(binary_to_integer(S)) end.
+bv_text_to_int_(T) ->
+    S = string:trim(T),
+    try binary_to_integer(S) catch error:badarg -> trunc(binary_to_float(S)) end.
+%% A function's own cells (src/codegen/own_cells.js): what their keys held as it started, put
+%% back as it ends.
+bv_cells_save_(Keys) -> [{K, get(K)} || K <- Keys].
+bv_cells_restore_(Saved) ->
+    lists:foreach(fun({K, undefined}) -> erase(K); ({K, V}) -> put(K, V) end, Saved).
+%% Math.to_integer, Math.to_float of a value whose type is known only as it runs.
+bv_math_to_int_(V) when is_integer(V) -> V;
+bv_math_to_int_(V) when is_float(V) -> trunc(V);
+bv_math_to_int_(V) when is_binary(V) -> bv_text_to_int_(V);
+bv_math_to_int_({bv_decimal, _, _} = V) -> bv_dec_to_int(V).
+bv_math_to_float_(V) when is_float(V) -> V;
+bv_math_to_float_(V) when is_integer(V) -> float(V);
+bv_math_to_float_(V) when is_binary(V) -> bv_text_to_float_(V);
+bv_math_to_float_({bv_decimal, _, _} = V) -> bv_dec_to_float(V).
+
 bv_float_rem(A, B) ->
     math:fmod(A, B).
 
@@ -945,6 +968,7 @@ json_escape(<<$\\\\, R/binary>>, Acc) -> json_escape(R, [$\\\\, $\\\\|Acc]);
 json_escape(<<$\\n, R/binary>>, Acc) -> json_escape(R, [$n, $\\\\|Acc]);
 json_escape(<<$\\r, R/binary>>, Acc) -> json_escape(R, [$r, $\\\\|Acc]);
 json_escape(<<$\\t, R/binary>>, Acc) -> json_escape(R, [$t, $\\\\|Acc]);
+json_escape(<<C, R/binary>>, Acc) when C < 32 -> json_escape(R, [io_lib:format("\\\\u~4.16.0b", [C])|Acc]);
 json_escape(<<C/utf8, R/binary>>, Acc) when C > 127 ->
     json_escape(R, [unicode:characters_to_binary([C])|Acc]);
 json_escape(<<C, R/binary>>, Acc) -> json_escape(R, [C|Acc]).
@@ -1044,6 +1068,15 @@ bv_inst_get_(Pid, Key) when is_pid(Pid) ->
     Pid ! {bv_get, self(), Key, Ref_},
     receive {bv_reply, Ref_, V_} -> V_ after 5000 -> null end;
 bv_inst_get_(_, _) -> null.
+%% A handler's exception, which its caller gets as \`ex\`: told on stderr too, one line of JSON
+%% after \`bv-fault \`, for a host to keep (opre's fault log): the module, the op, the message
+%% and why, with the stack.
+bv_fault_(Op, Message, Class, Reason, Stack) ->
+    Why_ = unicode:characters_to_binary(io_lib:format("~p:~p", [Class, Reason])),
+    Where_ = unicode:characters_to_binary(io_lib:format("~p", [Stack])),
+    Fault_ = #{<<"mod">> => atom_to_binary(get(bv_mod), utf8), <<"op">> => Op, <<"reason">> => Why_, <<"stack">> => Where_},
+    Line_ = try json_encode(Fault_#{<<"message">> => Message}) catch _:_ -> json_encode(Fault_) end,
+    io:put_chars(standard_error, [<<"bv-fault ">>, Line_, $\n]).
 %% Run a handler in an instance's loop. A failure is reported to the caller and
 %% the instance lives on: a failed \`as\` keeps its message.
 bv_guard_(F) ->
@@ -2750,11 +2783,18 @@ bv_await_line_loop_(To, Id) ->
                                 %% Another reply isn't this wait's: it's queued for the idle loop, which may
                                 %% be waiting on it (the reply to a construction made as the file starts).
                                 true -> put(bv_line_q_, bv_line_q_() ++ [{line, M_}]), bv_want_line_(), bv_await_line_loop_(To, Id);
-                                false -> (bv_mod_()):dispatch(M_), bv_want_line_(), bv_await_line_loop_(To, Id)
+                                %% A call served while this waits may itself wait, and queue this wait's reply.
+                                false -> (bv_mod_()):dispatch(M_), bv_await_queued_(To, Id)
                             end
                     end
             end;
         ${serveClasses('bv_await_line_loop_(To, Id)')}
+    end.
+%% This wait's reply if it's queued, else the next line.
+bv_await_queued_(To, Id) ->
+    case lists:partition(fun({line, M_}) -> bv_reply_to_(M_, To, Id); (_) -> false end, bv_line_q_()) of
+        {[{line, M_} | _], Rest_} -> put(bv_line_q_, Rest_), bv_reply_kind_(M_);
+        _ -> bv_want_line_(), bv_await_line_loop_(To, Id)
     end.
 %% The file actor's next message of its own. Before it asks for one, what it launched
 %% into its classes has finished, unless one of them is waiting on the wire too.

@@ -1,4 +1,6 @@
 import { wireDefault } from '../../type_defaults.js';
+import { ownCellsByOp } from '../own_cells.js';
+import { readsCell } from '../file_news.js';
 import { isDynamicTy } from '../ty_tags.js';
 import { markSendScopes, lambdaValue, lambdaArmRows } from '../send_scopes.js';
 import { inspectableFunctions, fnSignatureForm, fnAddress, fnKey } from '../fn_signature.js';
@@ -491,7 +493,9 @@ ${sourceArms}
   const childMethodsCode = genRustChildMethods(allActors || []);
   // Either remote-instance method-call awaits (existing) or function-body
   // dep construction awaits (new) need the stdin reader + main loop.
-  const needsAwait = needsDotCallAwait(actor) || G.ctx.needsAwaitNew;
+  // A subscription's handler, generated with dispatch_sub below, may call another actor and wait.
+  const subCalls = (G.ctx.subscribeSlots || []).some(sl => JSON.stringify(sl.body ?? []).includes('"type":"DotCallExpr"'));
+  const needsAwait = needsDotCallAwait(actor) || G.ctx.needsAwaitNew || fileNewsAwaited(actor) || subCalls;
   // A class block may call, and be called back, across the wire.
   const hasBlocks = (allActors || []).some(a => a.membersOf || a.isPublic || a.remoteLayers?.length);
   const hasDotCallAwait = needsAwait || hasBlocks;
@@ -665,8 +669,15 @@ ${sourceArms}
       initTypeEnv.set(d.name, d.typeNameEnc);
     }
     const initBody = withDeferredRuns(actor.initBody || [], actor);
+    // A cell the body made by \`$new\` holds the made actor's address only once its reply is in:
+    // a later statement that reads the cell waits for that reply first (src/codegen/file_news.js).
+    const newsSent = [];
     for (let bi = 0; bi < initBody.length; bi++) {
       const s = initBody[bi];
+      for (const name of newsSent.filter(n => readsCell(s, n, actor.functions || []))) {
+        newsSent.splice(newsSent.indexOf(name), 1);
+        stateInitLines.push(`    if let Some(_p) = actor.state.get("_pending_new_${name}").and_then(|v| v.as_str()).map(str::to_string) { let _a = actor.await_new_response(&_p); actor.state.insert("${stateKey(name)}".to_string(), _a); actor.state.remove("_pending_new_${name}"); }`);
+      }
       if (s.type === 'TypedAssign' || s.type === 'Assign') {
         // There's no \`self\` in main: the block's binds go through \`actor\`.
         const run = blockBindRun(initBody, bi);
@@ -707,6 +718,7 @@ ${sourceArms}
         stateInitLines.push(`        new_msg.insert("to".to_string(), json!(${JSON.stringify(callee)}));`);
         stateInitLines.push(`        let _ = actor.binding.send(Value::Object(new_msg));`);
         stateInitLines.push(`    }`);
+        newsSent.push(s.name);
         continue;
       }
       if (s.type === 'StateAssign') {
@@ -1047,8 +1059,9 @@ ${subSlots.map(s => {
   if (savedStateNames && paramNames.size) G.ctx.stateVarNames = new Set([...savedStateNames].filter(n => !paramNames.has(n)));
   let bodyLines;
   try {
+    // The handler's value goes unused: its last expression runs as a statement.
     bodyLines = genRustLocals(
-      s.body,
+      (s.body || []).map(st => (st.type === 'ImplicitReturn' && st.expr ? { type: 'ExprStatement', expr: st.expr, ...(st.loc && { loc: st.loc }) } : st)),
       subTypeEnv,
       { fnDefs: new Map(), skipSet: new Set(), capturePoints: new Map() },
       new Set(),
@@ -2923,10 +2936,45 @@ fn bv_call_self<T>(f: impl FnOnce() -> T) -> T {
     }
 }
 
+// A condition's truth, however its value is held: a bool, or a Value (a field's, an element's),
+// true unless false or null.
+trait BvTruthy { fn bv_truthy(&self) -> bool; }
+impl BvTruthy for bool { fn bv_truthy(&self) -> bool { *self } }
+impl BvTruthy for Value { fn bv_truthy(&self) -> bool { !matches!(self, Value::Null | Value::Bool(false)) } }
+
+// A list's index, from an Integer however it's held: a BigInt, or a Value (a cell's).
+trait BvUsize { fn bv_usize(&self) -> usize; }
+impl BvUsize for BigInt { fn bv_usize(&self) -> usize { self.to_usize().unwrap_or(0) } }
+impl BvUsize for Value { fn bv_usize(&self) -> usize { bv_to_bigint(self).to_usize().unwrap_or(0) } }
+
 fn bv_to_bigint(v: &Value) -> BigInt {
     match v {
         Value::Number(n) => BigInt::from_str(&n.to_string()).unwrap_or_else(|_| BigInt::zero()),
         _ => BigInt::zero(),
+    }
+}
+
+// Math.to_integer, Math.to_float of a Text (its number: an Integer's digits read whole, a
+// Float's truncated toward zero for an Integer), or of a value whose type is known only as it runs.
+fn bv_text_to_int(t: &str) -> BigInt {
+    let t = t.trim();
+    t.parse::<BigInt>().unwrap_or_else(|_| BigInt::from(bv_text_to_float(t).trunc() as i64))
+}
+fn bv_text_to_float(t: &str) -> f64 {
+    let t = t.trim();
+    t.parse::<f64>().unwrap_or_else(|_| panic!("{:?} is no number", t))
+}
+fn bv_math_to_int(v: &Value) -> BigInt {
+    match v {
+        Value::String(t) => bv_text_to_int(t),
+        Value::Number(n) if n.is_f64() => BigInt::from(n.as_f64().unwrap_or(0.0).trunc() as i64),
+        _ => bv_to_bigint(v),
+    }
+}
+fn bv_math_to_float(v: &Value) -> f64 {
+    match v {
+        Value::String(t) => bv_text_to_float(t),
+        _ => v.as_f64().unwrap_or(0.0),
     }
 }
 
@@ -3701,14 +3749,24 @@ ${receiveBody}
     // The calls into our classes that the turn just ended launched, in order. They
     // run after it, as they would in a class's own process.
     #[allow(dead_code)]
-    fn bv_run_deferred(&mut self) {
+${(needsRefs || isStateful) ? `    // A function's own cells (src/codegen/own_cells.js): what their places held as it started,
+    // put back as it ends.
+    #[allow(dead_code)]
+    fn bv_cells_save(&self, names: &[&str]) -> Vec<(String, Option<Value>)> {
+        names.iter().map(|n| (n.to_string(), self.refs.get(*n).cloned())).collect()
+    }
+    #[allow(dead_code)]
+    fn bv_cells_restore(&mut self, saved: Vec<(String, Option<Value>)>) {
+        for (n, v) in saved { match v { Some(v) => { self.refs.insert(n, v); } None => { self.refs.remove(&n); } } }
+    }
+` : ''}    fn bv_run_deferred(&mut self) {
         // Not while an instance is dispatching: one evaluated again then would find it swapped
         // out. The host runs them once it's back (receive).
         if self.inst_depth > 0 { return; }
         while let Some(f) = self.bv_deferred.pop_front() { f(self); }
     }
 ${initMethod}
-${handleOpMethod}
+${ownCellsHandleOp(actor, handleOpMethod)}
 
     fn dispatch(&mut self, message: &Value) {
         let _entry_msg = bv_entry_msg(message);
@@ -4312,3 +4370,29 @@ function codegenRust(ast, options = {}) {
 }
 
 export { genRustProgram, codegenRust, createRustContext };
+
+// Whether the file's body reads a cell it made by \`$new\`, after making it: it waits for the reply.
+function fileNewsAwaited(actor) {
+  const body = actor.initBody || [];
+  return body.some((s, i) => s.type === 'StateAssign' && G.ctx.remoteInstanceVars.has(s.name) && body.slice(i + 1).some(t => readsCell(t, s.name, actor.functions || [])));
+}
+
+// An op's function's own cells (src/codegen/own_cells.js): handle_op saves what their places held
+// and puts it back once the function's arm has run, however it returns.
+function ownCellsHandleOp(actor, handleOpMethod) {
+  const byOp = ownCellsByOp(actor.functions, wireLabel);
+  if (!byOp.size) return handleOpMethod;
+  const arms = [...byOp].map(([op, names]) => `            ${JSON.stringify(op)} => &${JSON.stringify(names)},`).join('\n');
+  return `    fn handle_op(&mut self, op_name: &str, message: &Value, payload: &Value, from: &str, id: &str) -> (Option<Value>, Option<Value>, bool) {
+        let own: &[&str] = match op_name {
+${arms}
+            _ => &[],
+        };
+        if own.is_empty() { return self.handle_op_body(op_name, message, payload, from, id); }
+        let _saved_cells = self.bv_cells_save(own);
+        let _r = self.handle_op_body(op_name, message, payload, from, id);
+        self.bv_cells_restore(_saved_cells);
+        _r
+    }
+${handleOpMethod.replace('fn handle_op(', 'fn handle_op_body(')}`;
+}

@@ -1,4 +1,5 @@
 import { bodyValue } from '../../return_shapes.js';
+import { ownCellNames } from '../own_cells.js';
 import { takesIndex } from '../../list_methods.js';
 import { sendFromOf, hasSendScope, lambdaValue, lambdaClassKey } from '../send_scopes.js';
 import { nextLambdaNumber } from '../lambda_numbers.js';
@@ -355,6 +356,12 @@ const PER_ELEMENT = new Set(['OverExpr', 'ReduceExpr', 'SortByExpr']);
 // A Text or Blob function's subject: a string as Rust holds it where it certainly is one (a
 // literal, another function's result, a local of the type), else whatever it is, a Value
 // included (a cell, a list's element, a reply), taken as one (\`bv_text\`).
+// A Text as a Rust string literal: JSON's escapes, but a control character's as Rust spells it,
+// \u{1b} where JSON writes \u001b.
+export function rustStrLit(text) {
+  return JSON.stringify(text).replace(/(?<!\\)((?:\\\\)*)\\u([0-9a-fA-F]{4})/g, '$1\\u{$2}');
+}
+
 const NATIVE_TEXT = new Set(['StringLiteral', 'InterpolatedString', 'TextMethodExpr', 'BlobMethodExpr']);
 function textSubject(a0, raw, type, typeEnv) {
   // A function whose first arg isn't text (\`Blob.zeros(5)\`) takes it as it is.
@@ -453,7 +460,7 @@ function genRustExprBody(expr, typeEnv, eCtx) {
     // statement-side helper which already understands the label stack.
     return genRustValueCatchExpr(expr, typeEnv);
   }
-  if (expr.type === 'StringLiteral') return JSON.stringify(expr.value);
+  if (expr.type === 'StringLiteral') return rustStrLit(expr.value);
   if (expr.type === 'InterpolatedString') {
     // Emit a single format! call. Literal text parts go into the format
     // string (with { and } escaped as {{ and }}); expression parts are
@@ -470,7 +477,7 @@ function genRustExprBody(expr, typeEnv, eCtx) {
       }
     }
     if (args.length === 0) return JSON.stringify(fmtChunks.join(''));
-    return `format!(${JSON.stringify(fmtChunks.join(''))}, ${args.join(', ')})`;
+    return `format!(${rustStrLit(fmtChunks.join(''))}, ${args.join(', ')})`;
   }
   // A request's from, bound by a function's second group (\`(x)(:from)\`): as it
   // arrived, or for a call within us (\`__self\`, \`__parent\`) the calling scope.
@@ -524,7 +531,7 @@ function genRustExprBody(expr, typeEnv, eCtx) {
         if (!run) return;
         entries.push(run.args.length === 0
           ? `json!(${JSON.stringify(run.fmt.join(''))})`
-          : `json!(format!(${JSON.stringify(run.fmt.join(''))}, ${run.args.join(', ')}))`);
+          : `json!(format!(${rustStrLit(run.fmt.join(''))}, ${run.args.join(', ')}))`);
         run = null;
       };
       for (const c of (children || [])) {
@@ -1029,7 +1036,9 @@ ${subRegLines.join('\n')}
   // reply, a cell, a missing else), every branch is.
   if (expr.type === 'IfExpr') {
     // An \`if\` of anything (a branch of no known type) is a Value too.
-    return genRustIfExpr(expr, typeEnv, eCtx, undefined, ifYieldsValue(expr) || inferType(expr, typeEnv) === 'Anything' ? 'Value' : undefined);
+    // One of Text or Boolean is that Rust type, each branch made one (a literal's \`&str\` a String).
+    const t = inferType(expr, typeEnv);
+    return genRustIfExpr(expr, typeEnv, eCtx, undefined, ifYieldsValue(expr) || t === 'Anything' ? 'Value' : t === 'Text' ? 'String' : t === 'Boolean' ? 'bool' : undefined);
   }
   if (expr.type === 'StateVar') {
     return `self.state.get("${stateKey(expr.name)}").cloned().unwrap_or(Value::Null)`;
@@ -1444,8 +1453,10 @@ ${subRegLines.join('\n')}
           const d = isVal ? `bv_to_decimal(&${a0})` : a0;
           return `(&(${d}).c / num_traits::pow(BigInt::from(10), (${d}).s as usize))`;
         }
-        if (isVal) return `BigInt::from((${a0}).as_f64().unwrap_or(0.0).trunc() as i64)`;
-        return `BigInt::from((${a0}).trunc() as i64)`;
+        if (t0 === 'Text') return isVal ? `bv_math_to_int(&(${a0}))` : `bv_text_to_int(&(${a0}))`;
+        if (t0 === 'Float') return isVal ? `BigInt::from((${a0}).as_f64().unwrap_or(0.0).trunc() as i64)` : `BigInt::from((${a0}).trunc() as i64)`;
+        // A type known only as it runs: the value says.
+        return `bv_math_to_int(&(${a0}))`;
       }
       case 'to_float': {
         const isVal = isValueExpr(expr.args[0]);
@@ -1455,10 +1466,11 @@ ${subRegLines.join('\n')}
           const d = isVal ? `bv_to_decimal(&${a0})` : a0;
           return `(${d}).to_f64()`;
         }
+        if (t0 === 'Text') return isVal ? `bv_math_to_float(&(${a0}))` : `bv_text_to_float(&(${a0}))`;
         if (t0 === 'Integer' && isVal) return `bv_to_bigint(&${a0}).to_f64().unwrap_or(0.0)`;
         if (t0 === 'Integer') return `(${a0}).to_f64().unwrap_or(0.0)`;
-        if (isVal) return `(${a0}).as_f64().unwrap_or(0.0)`;
-        return `(${a0}).to_f64().unwrap_or(0.0)`;
+        // A type known only as it runs: the value says.
+        return `bv_math_to_float(&(${a0}))`;
       }
       case 'to_decimal': {
         const isVal = isValueExpr(expr.args[0]);
@@ -1677,8 +1689,9 @@ ${subRegLines.join('\n')}
           stmtLines.push(`let ${rustIdent(bs.name)} = ${genRustExpr(bs.value, typeEnv, eCtx)};`);
         } else if (bs.type === 'ExprStatement') {
           stmtLines.push(`${genRustExpr(bs.expr, typeEnv, eCtx)};`);
-        } else if (bs.type === 'DestructureAssign' || bs.type === 'RefDecl') {
-          // As in a body: a reply's values by position (a Dir entry's `read`), or a local cell.
+        } else if (bs.type === 'DestructureAssign' || bs.type === 'RefDecl' || bs.type === 'SetStatement') {
+          // As in a body: a reply's values by position (a Dir entry's `read`), a local cell, or a
+          // write to one (the loop runs in place, so an enclosing body's cell is in reach).
           stmtLines.push(genRustBodyStatement(bs, typeEnv, ''));
         } else {
           throw new Error(`A lambda's body can't hold a ${bs.type} statement here`);
@@ -1980,8 +1993,11 @@ function genRustCondition(expr, typeEnv, eCtx) {
   if (expr.type === 'NullLiteral') return 'false';
   // A number or text is never false or null: truthy, once evaluated.
   if (['Integer', 'Float', 'Decimal', 'Text'].includes(inferType(expr, typeEnv))) return `{ let _ = ${raw}; true }`;
-  // A call's reply, a Value: truthy unless false or null, evaluated once.
-  if (expr.type === 'FunctionCallExpr') return `{ let _c = bv_val(${raw}); _c != Value::Null && _c != json!(false) }`;
+  // A call's reply, a Value: truthy unless false or null, evaluated once. So is an \`if\`'s value
+  // (\`a and b\` of a cell's), of whatever Rust type its branches made it.
+  if (expr.type === 'FunctionCallExpr' || expr.type === 'IfExpr') return `{ let _c = bv_val(${raw}); _c != Value::Null && _c != json!(false) }`;
+  // A field's or an element's value is a Value; a computed Boolean a bool: either is read so.
+  if (expr.type === 'DotAccessExpr' || expr.type === 'ListMethodExpr' || expr.type === 'DotCallExpr') return `(${raw}).bv_truthy()`;
   return raw;
 }
 
@@ -2270,6 +2286,17 @@ function genRustFnMethod({ name: op, params, body }) {
   bodyLines.push(`${I}${retExpr}`);
 
   const fnBaseName = rustIdent(op);
+  // Its own cells (src/codegen/own_cells.js): what their places held, put back as it ends.
+  const own = ownCellNames(body);
+  if (own.length) {
+    return `    fn ${fnBaseName}_fn(&mut self, _s: &BvObject) -> BvObject {
+        let _saved_cells = self.bv_cells_save(&${JSON.stringify(own)});
+        let _r = self.${fnBaseName}_fn_body(_s);
+        self.bv_cells_restore(_saved_cells);
+        _r
+    }
+    fn ${fnBaseName}_fn_body(&mut self, _s: &BvObject) -> BvObject {\n${bodyLines.join('\n')}\n    }`;
+  }
   return `    fn ${fnBaseName}_fn(&mut self, _s: &BvObject) -> BvObject {\n${bodyLines.join('\n')}\n    }`;
 }
 
@@ -2433,7 +2460,7 @@ function genRustDefaultValue(node, _brevityType) {
   if (node.type === 'IntLiteral') return intToValue(intLiteral(node.value));
   if (node.type === 'DecimalLiteral') return `json!(${node.value})`;
   if (node.type === 'FloatLiteral') return `json!(${node.value})`;
-  if (node.type === 'StringLiteral') return `json!(${JSON.stringify(node.value)})`;
+  if (node.type === 'StringLiteral') return `json!(${rustStrLit(node.value)})`;
   if (node.type === 'BoolLiteral') return `json!(${node.value})`;
   if (node.type === 'NullLiteral') return 'Value::Null';
   if (node.type === 'ObjectLiteral') return 'json!({})';

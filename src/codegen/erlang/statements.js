@@ -55,6 +55,7 @@ import {
   isOpreAddressed,
   erlFrom,
   erlOneOf, erlOneCall, erlReplySlots,
+  genStatementExpr,
 } from './expressions.js';
 
 // Subscribe call-site codegen. `c.field.subscribe |v| { body }` emits:
@@ -171,9 +172,8 @@ function genSubscribeCallStmt(ctx, expr, _typeEnv, _sCtx, I, outLines) {
   const args = expr.args || [];
   const positional = args.filter(a => a.positional);
   const named = args.filter(a => !a.positional);
-  const genArgVal = a => a.expr
-    ? genExpr(ctx, a.expr, bodyTypeEnv, bodySCtx)
-    : erlVarName(a.name);
+  // The args are the statement's, read where it stands, not in the callback's body.
+  const genArgVal = a => genExpr(ctx, a.expr ?? { type: 'Identifier', name: a.name }, _typeEnv, _sCtx);
   const typeOf = a => a.typeNameEnc ?? (a.expr ? inferLiteralType(a.expr) : undefined);
   // Authority-address tag for a subscribe arg; the payload stays a live value
   // because this op is shared with in-process self/child delivery.
@@ -793,7 +793,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
       if (s.expr?.type === 'SubscribeCall') {
         genSubscribeCallStmt(ctx, s.expr, typeEnv, stmtCtx, I, lines);
       } else {
-        lines.push(`${I}${genExpr(ctx, s.expr, typeEnv, stmtCtx)},`);
+        lines.push(`${I}${genStatementExpr(ctx, s.expr, typeEnv, stmtCtx)},`);
       }
     }
 
@@ -1215,7 +1215,7 @@ function genWhileStatement(ctx, node, typeEnv, sCtx, indent) {
     } else if (s.type === 'ImplicitReturn' && s.expr?.type === 'IfExpr' && makeThrow) {
       bodyLines.push(`${I}            ${buildErlWhileGuardCase(ctx, s.expr, env, scope, makeThrow)}`);
     } else if (s.type === 'ExprStatement') {
-      bodyLines.push(`${I}            ${genExpr(ctx, s.expr, env, scope)}`);
+      bodyLines.push(`${I}            ${genStatementExpr(ctx, s.expr, env, scope)}`);
     } else if (s.type !== 'BareTypeDecl') {
       throw new Error(`A loop body can't hold a ${s.type} statement`);
     }

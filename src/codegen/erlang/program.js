@@ -1,4 +1,6 @@
 import { bodyValue } from '../../return_shapes.js';
+import { ownCellNames } from '../own_cells.js';
+import { readsCell } from '../file_news.js';
 import { wireDefault } from '../../type_defaults.js';
 import { inferType } from '../../type_infer.js';
 import { isDynamicTy } from '../ty_tags.js';
@@ -24,7 +26,7 @@ import { outerNamesFor, readableNames, unsubscribableNames } from '../../outer_r
 import { withCellReady } from '../../init_order.js';
 import { isLiteralDefault, orderParamsForDefaults } from '../../param_defaults.js';
 import { RUNTIME_CALLBACKS, RUNTIME_IMPORT, erlVarName, erlString, erlJson, erlStateKey, erlOp, erlExKey } from './preambles.js';
-import { erlCellNotifyLines, erlNewOpEntries, erlCondValue, erlOneOf, erlOneCall, erlReplySlots, packedReplies } from './expressions.js';
+import { erlCellNotifyLines, erlNewOpEntries, erlCondValue, erlOneOf, erlOneCall, erlReplySlots, packedReplies, erlRefKey } from './expressions.js';
 import { bindLocalType } from '../../type_infer.js';
 import {
   buildTypeEnv,
@@ -152,9 +154,11 @@ function buildErlCaseChain(ctx, guards, typeEnv, sCtx, I, makeRet, makeFinalRet,
   // The rest of the branch reads through `scope`, which sees what these bind.
   function genBranch(branchBody, indent, outer, otherwise, isTail) {
     const last = branchBody[branchBody.length - 1];
+    // An expression before the branch's last statement (a call) is run for its effect.
     const effects = branchBody.filter(s => s.type !== 'Return' &&
       !(s.type === 'ImplicitReturn' && s.expr?.type === 'IfExpr' && hasErlBlockBodies(s.expr)) &&
-      !(isTail && s === last && s.type === 'ImplicitReturn'));
+      !(isTail && s === last && s.type === 'ImplicitReturn'))
+      .map(s => (s.type === 'ImplicitReturn' && s.expr ? { type: 'ExprStatement', expr: s.expr, ...(s.loc && { loc: s.loc }) } : s));
     const stmtIdx = outer.stmtIdx + 1;
     const ssaEnv = branchSSAEnv(ctx, effects, outer.stmtIdx, outer.ssaEnv);
     // The branch's binds are typed as its statements read them (a typed value taken apart).
@@ -452,7 +456,7 @@ function genFn(ctx, fn) {
   // `set.val` (a protected cell's setter) has a `.` inside, too.
   const fnBaseName = (op.startsWith('#') ? `pv_${op.slice(1)}` : op).replace(/\.$/, '__s').replace(/!$/, '__w').replace(/\./g, '_d_');
   // Quoted: a name may start uppercase (`Self = …`), which unquoted is an Erlang variable.
-  return `'${fnBaseName}_fn'({S_pos, S_named}) ->\n${allLines.join('\n')}.`;
+  return `'${fnBaseName}_fn'({S_pos, S_named}) ->\n${withOwnCells(fn.body, allLines.join('\n'))}.`;
 }
 
 // ── Program codegen ─────────────────────────────────────────────────────────
@@ -776,7 +780,19 @@ function erlValueFit(ctx, params) {
   return [`bv_values_fit(S_pos, S_named, [${pos.map(erlString).join(', ')}], [${named.map(([k, t]) => `{${erlString(k)}, ${erlString(t)}}`).join(', ')}])`, ...classChecks].join(' andalso ');
 }
 
-function genPublicFnInner(ctx, fn, { skipTypeCheck = false, hasOverloads = false, instance = false } = {}) {
+function genPublicFnInner(ctx, fn, opts = {}) {
+  return withOwnCells(fn.body, genPublicFnBody(ctx, fn, opts));
+}
+
+// A body's own cells (src/codegen/own_cells.js): what their keys held before it, put back after
+// it however it ends.
+function withOwnCells(body, inner) {
+  const keys = ownCellNames(body).map(erlRefKey);
+  if (!keys.length) return inner;
+  return `    Saved_cells_ = bv_cells_save_([${keys.join(', ')}]),\n    try\n${inner}\n    after bv_cells_restore_(Saved_cells_)\n    end`;
+}
+
+function genPublicFnBody(ctx, fn, { skipTypeCheck = false, hasOverloads = false, instance = false } = {}) {
   const { params, body: rawBody } = fn;
   const typeEnv = buildTypeEnv(params, rawBody, ctx.typeDecls);
   const reply = rawBody.find(s => s.type === 'Reply');
@@ -1856,12 +1872,24 @@ function genProgram(ctx, actor, allActors, options = {}) {
   // A cell set from a call is bound to the block's locals, then stored
   // (src/as_check.js): the run is generated as a handler's body is.
   const blockStatements = withCellReady(actor.initBody || [], pendingCells);
+  // Constructions sent (\`config = File(…)\`) whose reply hasn't been waited for. A statement
+  // that reads one (src/codegen/file_news.js) waits for its reply where it stands; the rest
+  // arrive at the loop.
+  const newsSent = [];
+  const awaitNews = (s) => {
+    for (const name of newsSent.filter(n => readsCell(s, n, actor.functions || []))) {
+      newsSent.splice(newsSent.indexOf(name), 1);
+      const v = erlVarName(name);
+      blockLines.push(`    case get(pending_new_${name}) of undefined -> ok; Wait_id_${v} -> case bv_await_line_(Wait_id_${v}) of {re, Wait_m_${v}} -> put(${erlStateKey(ctx, name)}, bv_new_held_(bv_new_reply_addr_(Wait_m_${v}))); _ -> ok end, erase(pending_new_${name}) end`);
+    }
+  };
   for (let bi = 0; bi < blockStatements.length; bi++) {
     const s = blockStatements[bi];
     if (s.type === 'TypedAssign' || s.type === 'Assign') {
       let end = bi;
       while (blockStatements[end]?.type === 'TypedAssign' || blockStatements[end]?.type === 'Assign') end++;
       const run = blockStatements.slice(bi, end + 1);
+      awaitNews(run);
       const sCtx = { restVars: new Set(), refVars: new Set(), ssaEnv: buildSSAEnv(run) };
       blockLines.push(genLocals(ctx, run, ownCallEnv, sCtx, '    ').join('\n').replace(/,\s*$/, ''));
       bi = end;
@@ -1871,6 +1899,8 @@ function genProgram(ctx, actor, allActors, options = {}) {
       blockLines.push(`    ${genExpr(ctx, s.expr, new Map(), {})}`);
       continue;
     }
+    // What a statement reads of a construction sent above is there: its reply is waited for first.
+    awaitNews(s);
     if (isOwnCallStatement(s, ownFnNames)) { blockLines.push(`    _ = ${genExpr(ctx, s.expr, ownCallEnv, {})}`); continue; }
     // Any other statement runs as a handler's body would: a set, an \`if\`, a send.
     if (s.type !== 'StateAssign') {
@@ -1891,6 +1921,7 @@ function genProgram(ctx, actor, allActors, options = {}) {
       blockLines.push(`    io:put_chars([json_encode_wire(bv_reply_from_(New_msg_${v.name})), $\\n])`);
       blockLines.push(`    put(pending_new_${v.name}, New_id_${v.name})`);
       blockLines.push(`    put(${erlStateKey(ctx, v.name)}, null)`);
+      newsSent.push(v.name);
       continue;
     }
     if (!v.isRef && !s.value) continue;
@@ -2253,7 +2284,7 @@ handle_result(_, _Id, _From, _OpName) ->
   {
     dispatchFinal = dispatchBody.replace(
       '            Payload2 = bv_unwire_payload(Message, Payload),\n            Result = handle_op(OpName, Message, Payload2, Id, From),\n            handle_result(bv_write_result_(erase(bv_write_), Result), Id, From, OpName)',
-      '            Payload2 = bv_unwire_payload(Message, Payload),\n            {EOp_, EMsg_, EPay_} = bv_entry_op_(OpName, Message, Payload2),\n            Result = bv_entry_ex_(try handle_op(EOp_, EMsg_, EPay_, Id, From)\n            catch error:{bv_as, AsMsg_} ->\n                {caught_error, OpName, AsMsg_};\n            _:_ ->\n                {caught_error, OpName}\n            end, OpName),\n            handle_result(bv_write_result_(erase(bv_write_), Result), Id, From, OpName)',
+      '            Payload2 = bv_unwire_payload(Message, Payload),\n            {EOp_, EMsg_, EPay_} = bv_entry_op_(OpName, Message, Payload2),\n            Result = bv_entry_ex_(try handle_op(EOp_, EMsg_, EPay_, Id, From)\n            catch error:{bv_as, AsMsg_} ->\n                {caught_error, OpName, AsMsg_};\n            Class_:Reason_:Stack_ ->\n                bv_fault_(OpName, Message, Class_, Reason_, Stack_),\n                {caught_error, OpName}\n            end, OpName),\n            handle_result(bv_write_result_(erase(bv_write_), Result), Id, From, OpName)',
     ).replace(
       'handle_result(_, _Id, _From, _OpName) ->\n    ok.',
       'handle_result({caught_error, Op, Msg}, Id, From, _OpName) ->\n    Resp = #{<<"id">> => Id, <<"ex">> => #{bv_ex_key_(Op) => Msg}, <<"to">> => From},\n    io:put_chars([json_encode_wire(bv_reply_from_(Resp)), $\n]);\nhandle_result({caught_error, Op}, Id, From, _OpName) ->\n    Ex = #{bv_ex_key_(Op) => <<"error">>},\n    Resp = #{<<"id">> => Id, <<"ex">> => Ex, <<"to">> => From},\n    io:put_chars([json_encode_wire(bv_reply_from_(Resp)), $\n]);\nhandle_result(_, _Id, _From, _OpName) ->\n    ok.',
@@ -2406,15 +2437,15 @@ self_send(<<"#<:", Sel/binary>>, Payload) when byte_size(Sel) > 0 ->
     self_send(case bv_lambda_arm_(<<>>, <<":", S_/binary>>) of nomatch -> S_; A_ -> A_ end, Payload);
 self_send(OpName, Payload) ->
     {ok, Re, Ty} = bv_call_as_(fun() -> bv_call_self_(fun() -> handle_op(OpName, #{}, Payload, <<"0">>, <<"__self">>) end) end),
-    %% The reply split by its tags.
-    bv_object_tagged(Re, Ty).
+    %% The reply split by its tags, a type's value held as one, not in its wire form.
+    bv_object_tagged(bv_unwire_reply(Re, Ty), Ty).
 %% The same, its reply's values as they come: a call whose reply's shape is known reads them.
 self_send_re(<<"#<:", Sel/binary>>, Payload) when byte_size(Sel) > 0 ->
     S_ = binary:part(Sel, 0, byte_size(Sel) - 1),
     self_send_re(case bv_lambda_arm_(<<>>, <<":", S_/binary>>) of nomatch -> S_; A_ -> A_ end, Payload);
 self_send_re(OpName, Payload) ->
-    {ok, Re, _Ty} = bv_call_as_(fun() -> bv_call_self_(fun() -> handle_op(OpName, #{}, Payload, <<"0">>, <<"__self">>) end) end),
-    Re.
+    {ok, Re, Ty} = bv_call_as_(fun() -> bv_call_self_(fun() -> handle_op(OpName, #{}, Payload, <<"0">>, <<"__self">>) end) end),
+    bv_unwire_reply(Re, Ty).
 ` : '';
 
   // A message to an actor held as a value, by its address (src/actor_values.js).

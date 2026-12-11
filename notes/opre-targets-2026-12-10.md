@@ -1,0 +1,75 @@
+# opre builds an app for a target: js, erlang or rust (2026-12-10)
+
+Adds to notes/board-host-2026-11-27.md (opre builds an app's files to js) and
+notes/opre-reuses-builds-2026-12-03.md (a build reused while its inputs match). Replaces the
+`targets` map an app's `opre.json` could hold, which opre never read past js.
+
+## Decision
+
+One target an app, named on the command line: `opre run --target erlang <app>`,
+`opre build --target rust <app>`; js by default. Every `.bv` file of the app is built in it. A
+file in one language beside files in another is out of scope.
+
+Each target's build sits beside the others', in the source's `.build` folder: `build.mjs`,
+`build.erl` with its `build.beam`, `build.rs` with its binary `build`. Each has its own record
+(`build.mjs.json`, `build.erl.json`, `build.rs.json`), so switching target rebuilds nothing.
+
+How each runs:
+- **js:** the module, loaded into the host.
+- **erlang:** one VM a host starts, at first need, running `brevity_router` over stdio. Each
+  file's beam is loaded by the router (`load_beam`) and each actor spawned in it. The shared
+  runtime (`brevity_rt`) and the router are compiled into `.opre-build/erlang`. A file's module
+  is named for its address (`bv` and the address, each character outside `[A-Za-z0-9]` as `_`
+  and its hex), so the beams of every file live in one VM without clashing.
+- **rust:** cargo builds each file's program, optimised, in one workspace of the app's
+  (`.opre-build/rust`), its dependencies built once there. Each actor is a process.
+
+Every target's actor has the face a js build's has (`create(binding)`, `receive(msg)`), so the
+host routes to it as to any other, and the `.mjs` actors beside the app run in the host on
+every target. Messages cross into erlang and rust as JSON lines: an Integer as a bare number
+both ways (a BigInt in the host), a List as an array (`src/codegen/wire_json.js`).
+
+A fault in an erlang actor's op reaches the host as a `bv-fault` line on the VM's stderr; an
+actor that exits is reported with its reason. Both go to the app's fault log, as a js fault
+does.
+
+### What a target's actor does while it waits
+
+An actor waiting on a reply serves the ops that reach it meanwhile: js runs them concurrently,
+erlang dispatches them inside the wait and, when one returns, looks in its queue for the reply
+it waits on before reading another line. A reply that came while the actor was serving another
+op is not lost. Rust's `await_response` dispatches what it reads inside the wait too; the board
+hasn't run on it.
+
+## Measured (2026-12-10)
+
+The board (`kanban/bv`) over this checkout's `.kanban` (about 1000 tickets), `kanban/profile-bv.mjs`
+on one machine, no load. The CPU and its profile on erlang are the host's only.
+
+| | js | erlang |
+|---|---|---|
+| build, cold | 3.8 s | 26 s (erlc) |
+| first paint | 1.0 s | 3.4 s |
+| start, until quiet | 1.3 s, 755 messages | 5.9 s, 1354 messages |
+| a cursor key, to paint (median) | 25 ms | 12 ms |
+| a column key | 27 ms | 16 ms |
+| a drop | 809 ms | 378 ms |
+| `--print` (whole board) | 1.7 s | 4.6 s |
+
+Erlang paints a key in half the time and a drop in under half. It starts slower: the VM's start
+and the loading of the beams are in its first paint, and it sends nearly twice the messages
+before it's quiet. A cursor key sends 8 messages on either target, a drop 220 to 260: how much
+of a key's time is those messages between files, rather than the work in each, isn't measured
+(profiling components apart was out of scope). The host's own CPU under erlang is mostly the JSON lines' parsing (`bigintJsonParse`) and
+its garbage.
+
+Rust doesn't build the board yet: its codegen refuses or mistypes shapes the board's files hold
+(70 cargo errors over 8 of its 11 files when this was written). Hosting is in place and tested
+on a small app.
+
+## Open
+
+- Whether an erlang actor serving ops inside a wait gives the same orders of effects as js's
+  concurrent runs, for an app whose result depends on that order. The board's doesn't.
+- A target per file (mixing), and a target an app names for itself, if the command-line switch
+  stops being enough.

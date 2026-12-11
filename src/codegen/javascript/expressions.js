@@ -1726,8 +1726,10 @@ export function argWireVal(ctx, a) {
   // than a bare local dispatch label that names nothing on the recipient.
   if (a.expr?.type === 'Function') return genLambdaArgLabel(ctx, a.expr, { wire: true });
   // A shorthand \`:name\` reads the name as written: a cell, or a local by its binding.
-  const base = a.expr ? genExpr(ctx, a.expr) : (ctx.stateVarNames?.has(a.name) ? `this.#${stateKey(a.name)}` : ssaResolve(ctx, a.name));
   const t = argTypeOf(ctx, a);
+  // A call of the actor's own function passes its reply's one value.
+  const base = a.expr && t !== 'Tuple' && isOwnCall(ctx, a.expr) ? jsOne(ctx, a.expr, '_')
+    : a.expr ? genExpr(ctx, a.expr) : (ctx.stateVarNames?.has(a.name) ? `this.#${stateKey(a.name)}` : ssaResolve(ctx, a.name));
   if (isListEnc(t) && wireTypes(listElementEnc(t), ctx.typeDecls).length > 0) return wireList(ctx, base, t);
   // A Tuple as its entries (notes/object-model-2026-12-02.md); a call's, its one value.
   if (t === 'Tuple') return wireValue(ctx, a.expr && CALL_LIKE.has(a.expr.type) ? jsOne(ctx, a.expr, '_', true) : base, t);

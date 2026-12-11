@@ -22,6 +22,8 @@ import { _opre_split as split, _opre_join as join_ } from '../src/codegen/opre_t
 import { _bv_wire_in, _bv_wire_out, _bv_wire_create } from '../src/codegen/javascript/runtime/wire.js';
 import { document as FILE_DOCUMENT, createFiles } from './file.mjs';
 import { document as DIR_DOCUMENT, createDirs } from './dir.mjs';
+import { compileBeams, erlangVm } from './erlang.mjs';
+import { compileBinaries, rustActorOf } from './rust.mjs';
 
 // A folder's own actor: the entry when the folder is run or used, named by the folder.
 const ROOT_NAME = '__main__';
@@ -86,7 +88,7 @@ export function appOf(path, { root }) {
   const main = resolveActor(path, { from: root, appRoot: root });
   if (extname(main) !== '.bv') throw new Error(`'${path}' is ${basename(main)}, and opre runs a .bv`);
   const dir = dirname(main);
-  return { dir, main, config: readConfig(dir) };
+  return { dir, main };
 }
 
 // A file's address in its app: its path from the app's folder, without its extension. A
@@ -98,17 +100,16 @@ function addressOf(app, file) {
   return '/' + parts.join('/');
 }
 
-// An app's own config, beside its root: each file's target, js by default.
-function readConfig(dir) {
-  const file = join(dir, 'opre.json');
-  return isFile(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
-}
+// The targets opre builds, and each one's build file, beside the others in a source's folder.
+export const TARGETS = { js: 'build.mjs', rust: 'build.rs', erlang: 'build.erl' };
 
-function targetOf(app, file) {
-  const t = app.config.targets?.[relative(app.dir, file).split(sep).join('/')] ?? 'js';
-  if (t !== 'js') throw new Error(`'${relative(app.dir, file)}' is built for '${t}', and opre builds js so far`);
-  return t;
-}
+// What a build runs as, beside its source: js its module itself, erlang its .beam, rust its
+// binary.
+const binaryOf = (out, target) => (target === 'erlang' ? join(dirname(out), 'build.beam') : target === 'rust' ? join(dirname(out), 'build') : out);
+
+// An erlang build is a module, named for its file's address, so every actor's loads in one VM.
+const moduleOf = (target, fileName) => (target === 'erlang' ? { moduleName: erlangModule(fileName) } : {});
+export const erlangModule = (fileName) => `bv${fileName.replace(/[^A-Za-z0-9]/g, (c) => `_${c.charCodeAt(0).toString(16)}`)}`;
 
 const actorModules = new Map();
 async function loadModule(file) {
@@ -123,8 +124,8 @@ async function loadModule(file) {
 
 // Where a source's build goes: a hidden folder beside the app's root, one folder per
 // source file, a dependency's path mirrored. Beside it, `build.json`: what it was built from.
-export function buildPathOf(app, file) {
-  return join(app.dir, BUILD_DIR, `${relative(app.dir, file)}.build`, 'build.mjs');
+export function buildPathOf(app, file, target = 'js') {
+  return join(app.dir, BUILD_DIR, `${relative(app.dir, file)}.build`, TARGETS[target]);
 }
 
 // The compiler, loaded only when a file is compiled: a launch that reuses every build doesn't.
@@ -159,10 +160,14 @@ const readRecord = (file) => { try { return JSON.parse(readFileSync(file, 'utf8'
 // before the ones that use it; `compiled`, the files this build compiled. A file whose
 // source, compiler and the interfaces it uses are those of its last build reuses that build.
 // `compiler`: the compiler's hash (\`compilerHash()\`, or a test's stand-in).
-export async function build(app, { compiler = compilerHash() } = {}) {
+export async function build(app, { compiler = compilerHash(), target = 'js' } = {}) {
+  if (!Object.hasOwn(TARGETS, target)) throw new Error(`'${target}' is no target opre builds: ${Object.keys(TARGETS).join(', ')}`);
   const deps = [];
   const compiled = [];
-  const root = await buildFile(app, app.main, new Map(), deps, [], { compiler, compiled });
+  const binaries = [];
+  const root = await buildFile(app, app.main, new Map(), deps, [], { compiler, compiled, target, binaries });
+  if (target === 'erlang') compileBeams(binaries);
+  if (target === 'rust') compileBinaries(binaries, join(app.dir, BUILD_DIR, 'rust'));
   return { ...root, deps, compiled };
 }
 
@@ -171,14 +176,13 @@ export async function build(app, { compiler = compilerHash() } = {}) {
 async function buildFile(app, file, built, deps, using, run) {
   if (built.has(file)) return built.get(file);
   if (using.includes(file)) throw new Error(`'${relative(app.dir, file)}' uses itself: ${[...using, file].map(f => relative(app.dir, f)).join(' uses ')}`);
-  targetOf(app, file);
   const source = readFileSync(file, 'utf8');
-  const out = buildPathOf(app, file);
-  const recordFile = join(dirname(out), 'build.json');
+  const out = buildPathOf(app, file, run.target);
+  const recordFile = `${out}.json`;
   const sourceHash = hashOf(source);
   // Its uses are its source's: with the same source, the last build's list stands.
   const last = readRecord(recordFile);
-  const sameSource = last && last.source === sourceHash && last.compiler === run.compiler && existsSync(out);
+  const sameSource = last && last.source === sourceHash && last.compiler === run.compiler && existsSync(out) && existsSync(binaryOf(out, run.target));
   const uses = sameSource ? last.uses : (await loadCompiler()).extract(source).ast.dependencies.map(d => ({ path: d.path, interface: !!d.interface }));
   const remotes = [];
   for (const d of uses) {
@@ -192,7 +196,10 @@ async function buildFile(app, file, built, deps, using, run) {
     if (extname(dep) === '.mjs') service = (await loadModule(dep)).document;
     else service = (await buildFile(app, dep, built, deps, [...using, file], run)).service;
     if (!d.interface) remotes.push({ path: d.path, service });
-    if (!deps.some(x => x.file === dep)) deps.push({ path: d.path, file: dep, ...(extname(dep) === '.bv' ? { out: built.get(dep).out } : {}) });
+    if (!deps.some(x => x.file === dep)) {
+      const b = built.get(dep);
+      deps.push({ path: d.path, file: dep, ...(extname(dep) === '.bv' ? { out: b.out, ...(b.binary && { binary: b.binary }) } : {}) });
+    }
   }
   const fileName = addressOf(app, file);
   // What its build is made from: its source, the compiler, its address and the interfaces it uses.
@@ -202,18 +209,28 @@ async function buildFile(app, file, built, deps, using, run) {
     ({ warnings, service } = last);
   } else {
     const { extract, compile } = await loadCompiler();
-    const { ast, interface: iface } = extract(source, { remotes });
     warnings = [];
-    const code = compile(ast, { target: 'js', remotes, fileName, warnings });
+    let iface, code;
+    // A compile error names the file it's in.
+    try {
+      let ast;
+      ({ ast, interface: iface } = extract(source, { remotes }));
+      code = compile(ast, { target: run.target, remotes, fileName, warnings, ...moduleOf(run.target, fileName) });
+    } catch (error) {
+      error.message = `${relative(app.dir, file)}: ${error.message}`;
+      throw error;
+    }
     service = iface?.service;
     mkdirSync(dirname(out), { recursive: true });
     writeFileSync(out, code);
+    // An erlang build is loaded as its .beam, a rust one run as its binary: each made here.
+    if (run.target !== 'js') run.binaries.push([out, binaryOf(out, run.target)]);
     writeFileSync(recordFile, wire({ source: sourceHash, compiler: run.compiler, key, uses, warnings, service }));
     run.compiled.push(file);
   }
   // What compiled but is likely a mistake, each time it's built or reused. A warning never fails the build.
   for (const w of warnings) process.stderr.write(`warning: ${w.message} (${relative(app.dir, file)}${w.line === undefined ? '' : `:${w.line}`})\n`);
-  const result = { file, out, warnings, service };
+  const result = { file, out, ...(run.target !== 'js' && { binary: binaryOf(out, run.target) }), warnings, service };
   built.set(file, result);
   return result;
 }
@@ -252,7 +269,7 @@ export function recordFault(path, { actor = null, op = null, message = null, err
 // (`opre run --faults <path>`): each fault an actor hands the host is appended to it. `trace`,
 // for measuring (kanban/profile-bv.mjs): its `message(fromFile, msg)` hears each message as
 // it's routed, and its `read(path)` each file File reads from disk.
-export async function start(apps, { process: proc = globalThis.process, timers = REAL_TIMERS, spawn = spawnSync, args = [], external = () => {}, faults = null, trace = null } = {}) {
+export async function start(apps, { process: proc = globalThis.process, timers = REAL_TIMERS, spawn = spawnSync, args = [], external = () => {}, faults = null, trace = null, target = 'js' } = {}) {
   // Every actor the apps use, by file: how to make it. Built at launch, made on demand.
   const known = new Map();    // file → { app, dir, load: () => Promise<Actor> }
   // The actors that exist, by file. `ready` settles once its body has run.
@@ -362,23 +379,27 @@ export async function start(apps, { process: proc = globalThis.process, timers =
   const bindingOf = (file) => ({ post: (msg) => route(file, msg), fault: (f) => fault(file, f), process: proc, timers, spawn, args, created: (actor) => { actors.get(file).actor = actor; } });
   // A `.bv` actor runs its build (a fresh import, one per host); an `.mjs` one is an opre actor itself.
   // An \`.mjs\` actor holds its tuples as lists, as a program does: the wire is at its edges.
-  const loader = (file, out) => (out ? async () => (await import(`${pathToFileURL(out).href}?v=${Date.now()}${Math.random()}`)).default
-    : async () => { const A = await loadModule(file); return { create: (binding) => _bv_wire_create((b) => A.create(b), binding) }; });
+  // An erlang one runs in the host's one VM, as its module; a rust one as a process of its own.
+  let vm = null;
+  const loader = (app, file, built) => (!built ? async () => { const A = await loadModule(file); return { create: (binding) => _bv_wire_create((b) => A.create(b), binding) }; }
+    : target === 'erlang' ? async () => (vm ??= erlangVm(join(app.dir, BUILD_DIR, 'erlang'))).actorOf(erlangModule(addressOf(app, file)), built.binary)
+    : target === 'rust' ? async () => rustActorOf(built.binary)
+    : async () => (await import(`${pathToFileURL(built.out).href}?v=${Date.now()}${Math.random()}`)).default);
 
   const roots = [];
   for (const app of apps) {
-    const built = await build(app);
+    const built = await build(app, { target });
     for (const dep of built.deps) {
-      if (!known.has(dep.file)) known.set(dep.file, { app, dir: dirname(dep.file), load: loader(dep.file, dep.out) });
+      if (!known.has(dep.file)) known.set(dep.file, { app, dir: dirname(dep.file), load: loader(app, dep.file, dep.out && dep) });
     }
-    known.set(app.main, { app, dir: dirname(app.main), load: loader(app.main, built.out) });
+    known.set(app.main, { app, dir: dirname(app.main), load: loader(app, app.main, built) });
     await exist(app.main);
     roots.push(app.main);
   }
   return {
     roots,
     // Stops watching the files any actor here subscribed to.
-    close() { files.close(); dirs.close(); },
+    close() { files.close(); dirs.close(); vm?.close(); },
     // A message from outside, sent within an app: to its root, or to an address of the host
     // its \`to\` names (\`Dir:1\`, \`File:2:read\`), read from the root as the root's own messages
     // are. Resolves with its first reply, to \`from\`; later ones (a subscription's) go to

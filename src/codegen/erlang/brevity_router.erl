@@ -7,6 +7,7 @@
 %%
 %%   Commands (JS -> stdin):
 %%     {"cmd":"load","mod":"brevity_actor_1","dir":"/path/to/comp1"}
+%%     {"cmd":"load_beam","mod":"bv_x","file":"/path/to/build.beam"}
 %%     {"cmd":"compile","mod":"brevity_actor_1","file":"/path/to/comp1/brevity_actor_1.erl"}
 %%     {"cmd":"spawn","id":"a1","mod":"brevity_actor_1","args":[1,"x"]}
 %%     {"cmd":"msg","id":"a1","line":"{...json...}"}
@@ -59,9 +60,10 @@ router_loop(Instances) ->
             ok;
         %% An actor that exits (a failed construction, a crash) is gone: say so, so
         %% whoever waits on it hears.
-        {'EXIT', Pid, _Reason} ->
+        {'EXIT', Pid, Reason} ->
+            Why = json_escape(unicode:characters_to_binary(io_lib:format("~0p", [Reason]))),
             maps:foreach(fun(Id, #{pid := P}) when P =:= Pid ->
-                                 io:put_chars(standard_io, ["{\"ev\":\"exited\",\"id\":\"", Id, "\"}\n"]);
+                                 io:put_chars(standard_io, ["{\"ev\":\"exited\",\"id\":\"", Id, "\",\"reason\":\"", Why, "\"}\n"]);
                             (_, _) -> ok
                          end, Instances),
             router_loop(Instances)
@@ -74,6 +76,16 @@ handle_cmd(#{<<"cmd">> := <<"load">>, <<"mod">> := ModBin, <<"dir">> := DirBin},
     Mod = binary_to_atom(ModBin, utf8),
     code:add_patha(Dir),
     {module, Mod} = code:load_file(Mod),
+    io:put_chars(standard_io, ["{\"ev\":\"loaded\",\"mod\":\"", ModBin, "\"}\n"]),
+    Instances;
+
+%% Load a module from its .beam, whatever the file's name (opre's `build.beam`).
+handle_cmd(#{<<"cmd">> := <<"load_beam">>, <<"mod">> := ModBin, <<"file">> := FileBin}, Instances) ->
+    Mod = binary_to_atom(ModBin, utf8),
+    File = binary_to_list(FileBin),
+    {ok, Beam} = file:read_file(File),
+    code:purge(Mod),
+    {module, Mod} = code:load_binary(Mod, File, Beam),
     io:put_chars(standard_io, ["{\"ev\":\"loaded\",\"mod\":\"", ModBin, "\"}\n"]),
     Instances;
 

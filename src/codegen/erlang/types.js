@@ -334,7 +334,9 @@ function erlCapture(v, lambdaName, typeEnv, sCtx) {
 function erlCaptureSource(ctx, cap, typeEnv, sCtx) {
   if (ctx.stateVarNames.has(cap.name)) return `get(${erlStateKey(ctx, cap.name)})`;
   if (cap.rest) return `{${erlVarName(cap.name)}_pos, ${erlVarName(cap.name)}_named}`;
-  return ctx.genExpr(ctx, { type: 'Identifier', name: cap.name }, typeEnv, sCtx);
+  // A cell (\`seen *List\`) is captured as it holds when the lambda is made.
+  const cell = sCtx?.refVars?.has(cap.name) || ctx.refNames?.has(cap.name);
+  return ctx.genExpr(ctx, { type: cell ? 'RefRead' : 'Identifier', name: cap.name }, typeEnv, sCtx);
 }
 
 // Check if a lambda references outer refs — these can't be lifted to dispatch handlers

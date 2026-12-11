@@ -6,9 +6,10 @@ export function bigintJsonStringify(obj) {
   return str.replace(/"__BIGINT__(-?\d+)__"/g, '$1');
 }
 
-export function bigintJsonParse(str) {
+export function bigintJsonParse(str, { integers = 'number' } = {}) {
   // An integer literal past what a Number holds exactly becomes a BigInt, wherever
-  // it stands (a field's value, a list's element); strings are left as they are.
+  // it stands (a field's value, a list's element); strings are left as they are. With
+  // `integers: 'bigint'`, every integer literal does.
   let patched = '';
   for (let i = 0; i < str.length;) {
     const c = str[i];
@@ -21,7 +22,7 @@ export function bigintJsonParse(str) {
     }
     const num = /^-?\d+(?![.eE\d])/.exec(str.slice(i, i + 400))?.[0];
     if (num && !/[\w.]/.test(str[i - 1] ?? '')) {
-      patched += Number.isSafeInteger(Number(num)) ? num : `"__BIGINT__${num}__"`;
+      patched += integers !== 'bigint' && Number.isSafeInteger(Number(num)) ? num : `"__BIGINT__${num}__"`;
       i += num.length;
       continue;
     }

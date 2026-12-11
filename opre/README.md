@@ -11,7 +11,7 @@ npm run opre -- run kanban/bv --print inbox   # what follows the actor is the ap
 
 An app is the actor a path names, read from the repo's root (`opre.json` here), as a `use` path
 names one: a `.bv` file, or a folder, for its `__main__.bv`. The actor's folder is the app's: its
-`/` paths start there, and its `opre.json` and build are there. `build` writes
+`/` paths start there, and its build is there. `build` writes
 `<folder>/.opre-build/__main__.bv.build/build.mjs` (for `kanban/bv`); `run` builds, then loads the
 root: its body runs, and that is the program. Every file is built at launch, so a compile error
 stops it there.
@@ -100,10 +100,32 @@ tickets[k].meta.status!("review")            \ a write on the version read, else
 
 An entry is read, written, sent a File call or subscribed to; it isn't held as a value.
 
-An app may name each file's target in its own `opre.json` (`{ "targets": { "__main__.bv": "js" } }`);
-opre builds js so far.
+## Targets
+
+`--target` names the language every `.bv` actor of the app is built in: `js` (the default),
+`erlang` or `rust`.
+
+```sh
+npm run opre -- run --target erlang kanban/bv --print
+npm run opre -- build --target rust kanban/bv
+```
+
+Each target's build sits beside the others' in the source's `.build` folder, with a record of
+what it was built from (`build.mjs.json` beside `build.mjs`), so switching target rebuilds
+nothing the other targets built.
+
+- **js:** `build.mjs`, a module loaded into the host.
+- **erlang:** `build.erl`, compiled to `build.beam` (`erl` on the path). Every erlang actor runs
+  in one VM the host starts, through `src/codegen/erlang/brevity_router.erl`, compiled with the
+  shared runtime into `.opre-build/erlang`.
+- **rust:** `build.rs`, built by cargo, optimised, to the binary `build` (in a cargo workspace at
+  `.opre-build/rust`). Each actor is a process of its own.
+
+Messages to and from an erlang or rust actor cross as JSON lines, an Integer as a bare number
+(`src/codegen/wire_json.js`). The `.mjs` actors run in the host on every target. One target an
+app: a file in one language beside files in another is outside it.
 
 ## Tests
 
-`npm run test:opre` (`__tests__/opre/`: build, run and messaging, against fixture projects) and
+`npm run test:opre` (`__tests__/opre/`: build, run, messaging and targets, against fixture projects) and
 `npm run test:board` (`kanban/bv/__tests__/`). Neither is part of `npm run test`.

@@ -2008,8 +2008,10 @@ function bindReplyPattern(s, tempName, I, lines, tagged = false) {
   }
 }
 
+// The value first: it may call through \`self\` (a send, a lambda's call), which the store's
+// borrow would overlap.
 function storeInsert(store, key, value) {
-  if (/self\.(self_send|child_|handle_op)/.test(value)) {
+  if (/self\.(?!(refs|state)\.get\()/.test(value)) {
     return `{ let _sv = ${value}; ${store}.insert("${key}".to_string(), _sv); }`;
   }
   return `${store}.insert("${key}".to_string(), ${value});`;
@@ -3041,6 +3043,15 @@ function genRustStatementLine(s, typeEnv, I, makeRetExpr, retKeyword, lines) {
     lines.push(`${I}    ${retKeyword} ${makeRetExpr(s.fields, typeEnv)};`);
   } else if (s.type === 'ImplicitReturn' && s.expr?.type === 'IfExpr' && isRustGuardIf(s.expr) && makeRetExpr) {
     lines.push(buildWhileGuardBlock(s.expr, typeEnv, `${I}    `, makeRetExpr, retKeyword));
+  } else if (s.type === 'RefDecl' && !s.pointer) {
+    // A cell declared in a branch's or a loop's body, as a body's is.
+    const val = s.value ? genRustExpr(s.value, typeEnv) : 'Value::Null';
+    const t = s.typeNameEnc ?? inferLiteralType(s.value);
+    if (t !== undefined) typeEnv.set(s.name, t);
+    lines.push(`${I}    ${storeInsert(rsStore(s.name), s.name, forceJsonWrap(toJsonValue(val, t)))}`);
+  } else if (s.type === 'ImplicitReturn' && s.expr && !(s.expr.type === 'IfExpr' && isRustGuardIf(s.expr))) {
+    // A loop's body has no value: its last statement is a statement, as any other in it.
+    genRustStatementLine({ type: 'ExprStatement', expr: s.expr, ...(s.loc && { loc: s.loc }) }, typeEnv, I, makeRetExpr, retKeyword, lines);
   } else if (s.type === 'WhileStatement') {
     lines.push(genRustWhileStatement(s, typeEnv, `${I}    `, makeRetExpr));
   } else if (s.type === 'ExprStatement' && s.expr?.type === 'IfExpr') {

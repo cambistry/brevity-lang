@@ -1,0 +1,6 @@
+calls *Integer = 0
+
+@double! = (n Integer) -> {
+  calls <- calls + 1
+  return n * 2 + calls
+}

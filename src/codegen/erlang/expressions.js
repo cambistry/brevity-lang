@@ -62,7 +62,9 @@ function erlArgHelpers(ctx, typeEnv, sCtx) {
     // A lambda argument to a cross-actor call travels as a routable self-address
     // (#<@N>) so the callee can invoke it back through CAM.
     if (a.expr?.type === 'Function') return erlGenLambdaArgLabel(ctx, a.expr, typeEnv, sCtx, { wire: true });
-    const raw = a.expr ? genExpr(ctx, a.expr, typeEnv, sCtx) : erlVarName(a.name);
+    // A call of the actor's own function passes its reply's one value.
+    const raw = a.expr && erlOwnCall(ctx, a.expr) ? erlOneCall(ctx, a.expr, typeEnv, sCtx)
+      : a.expr ? genExpr(ctx, a.expr, typeEnv, sCtx) : erlVarName(a.name);
     // A Tuple as its entries (notes/object-model-2026-12-02.md).
     if (argType(a) === 'Tuple') return `bv_object_wire(${raw})`;
     return erlTypeWireWrap(ctx, raw, argType(a)) || raw;
@@ -856,11 +858,15 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
       case 'to_integer':
         if (t0 === 'Integer') return a0;
         if (t0 === 'Decimal') return `bv_dec_to_int(${a0})`;
-        return `trunc(${a0})`;
+        if (t0 === 'Text') return `bv_text_to_int_(${a0})`;
+        if (t0 === 'Float') return `trunc(${a0})`;
+        return `bv_math_to_int_(${a0})`;
       case 'to_float':
         if (t0 === 'Float') return a0;
         if (t0 === 'Decimal') return `bv_dec_to_float(${a0})`;
-        return `float(${a0})`;
+        if (t0 === 'Text') return `bv_text_to_float_(${a0})`;
+        if (t0 === 'Integer') return `float(${a0})`;
+        return `bv_math_to_float_(${a0})`;
       case 'to_decimal':
         if (t0 === 'Decimal') return a0;
         return `bv_dec_from_number(${a0})`;
@@ -1584,6 +1590,9 @@ function genActorFnCallExpr(ctx, expr, typeEnv, sCtx, re = false) {
 // (\`replyShape\`, src/call_types.js), sent by the actor's own self_send.
 export const erlReplySlots = (ctx, expr) => (expr?.type === 'FunctionCallExpr' && expr.callee?.type === 'Identifier'
   && ctx.actorFnNames?.has(expr.callee.name) && !expr.outerFnCall && !expr.inheritedCall && !ctx.inBlock ? expr.replyShape ?? null : null);
+// A call of the actor's own function, made by its self_send.
+const erlOwnCall = (ctx, expr) => expr?.type === 'FunctionCallExpr' && expr.callee?.type === 'Identifier'
+  && ctx.actorFnNames?.has(expr.callee.name) && !expr.outerFnCall && !expr.inheritedCall && !ctx.inBlock;
 // A call's one value: an own call whose reply is known to be one positional value is read from
 // its reply as it comes; any other is unpacked from the Tuple its reply is (\`name\`, what it's
 // bound to, as a short or long reply fails).
@@ -1613,7 +1622,7 @@ function genActorFnCallExprBody(ctx, expr, typeEnv, sCtx, re = false) {
   }
   // An argument that is itself a call to a function of ours passes its reply's one value.
   const argCode = (a) => {
-    if (erlReplySlots(ctx, a)) return erlOneCall(ctx, a, typeEnv, sCtx);
+    if (erlReplySlots(ctx, a) || erlOwnCall(ctx, a)) return erlOneCall(ctx, a, typeEnv, sCtx);
     const raw = genExpr(ctx, a, typeEnv, sCtx);
     return a.type === 'FunctionCallExpr' && /^(\w+_)?self_send\(|^bv_ctx_(direct_)?self_send\(|^outer_self_send\(/.test(raw) ? `bv_object_one(${raw})` : raw;
   };
@@ -1701,7 +1710,7 @@ function genFunctionLiteral(ctx, expr, typeEnv, sCtx, selfName, outerRenames) {
         : code(a)));
       return genExpr(ctx, { ...e, args }, typeEnv, sCtx);
     }
-    if (e.type === 'FunctionCallExpr') {
+    if (e.type === 'FunctionCallExpr' && !e.outerFnCall && !(e.callee?.type === 'Identifier' && ctx.actorFnNames.has(e.callee.name) && !innerRenames.has(e.callee.name))) {
       const callee = genInnerExpr(e.callee);
       const posArgs = (e.args || []).filter(a => a.type !== 'NamedArgsBag').map(a => genInnerExpr(a));
       const namedBag = (e.args || []).find(a => a.type === 'NamedArgsBag');
@@ -1754,8 +1763,8 @@ function genFunctionLiteral(ctx, expr, typeEnv, sCtx, selfName, outerRenames) {
       const args = e.args.filter(a => a.type !== 'NamedArgsBag').map(a => genInnerExpr(a));
       return `self_send(${erlOp(e.callee.name)}, [${args.join(', ')}])`;
     }
-    // Fallback to outer genExpr for complex expressions
-    return genExpr(ctx, e, typeEnv, sCtx);
+    // Any other expression, by the outer genExpr, with this fun's names as it binds them.
+    return genExpr(ctx, e, typeEnv, { ...(sCtx || {}), blockNames: new Map([...(sCtx?.blockNames || []), ...(outerRenames || []), ...innerRenames]) });
   }
 
   function genInnerIfBranch(branch) {
@@ -2116,24 +2125,32 @@ function erlBinaryOp(ctx, expr, left, right, typeEnv) {
   return `(${left} ${expr.op} ${right})`;
 }
 
-function genIfExpr(ctx, expr, typeEnv, sCtx) {
+// An expression run for its effect, as a statement: an `if` there gives no value, so a block's
+// last call is run, not taken as the block's one value (a call may reply nothing).
+export function genStatementExpr(ctx, expr, typeEnv, sCtx) {
+  if (expr?.type !== 'IfExpr') return genExpr(ctx, expr, typeEnv, sCtx);
+  return genIfExpr(ctx, expr, typeEnv, sCtx, true);
+}
+
+function genIfExpr(ctx, expr, typeEnv, sCtx, unused = false) {
   const cond = erlCondValue(expr.cond, genExpr(ctx, expr.cond, typeEnv, sCtx));
-  const thenCode = genIfBranch(ctx, expr.then, typeEnv, sCtx);
+  const thenCode = genIfBranch(ctx, expr.then, typeEnv, sCtx, unused);
   let elseCode;
   if (!expr.else) {
     elseCode = 'null';
   } else if (expr.else.type === 'IfExpr') {
-    elseCode = genIfExpr(ctx, expr.else, typeEnv, sCtx);
+    elseCode = genIfExpr(ctx, expr.else, typeEnv, sCtx, unused);
   } else {
-    elseCode = genIfBranch(ctx, expr.else, typeEnv, sCtx);
+    elseCode = genIfBranch(ctx, expr.else, typeEnv, sCtx, unused);
   }
   return `case is_truthy(${cond}) of true -> ${thenCode}; false -> ${elseCode} end`;
 }
 
-function genIfBranch(ctx, branch, typeEnv, sCtx) {
+function genIfBranch(ctx, branch, typeEnv, sCtx, unused = false) {
   if (!branch) return 'null';
   // Simple expression form
   if (branch.expr) {
+    if (unused) return genStatementExpr(ctx, branch.expr, typeEnv, sCtx);
     // Function calls return structures; unwrap when used as value
     // Function calls may return structures from Return nodes
     if (branch.expr.type === 'FunctionCallExpr') {
@@ -2146,17 +2163,18 @@ function genIfBranch(ctx, branch, typeEnv, sCtx) {
   // A body of one value, `if c { v }`, is that value, as `if (c) v` is: genExpr reads it.
   const [one] = branch.body ?? [];
   if (branch.body?.length === 1 && one.type === 'ImplicitReturn' && one.expr && one.expr.type !== 'IfExpr' && !one.typeName) {
-    return genIfBranch(ctx, { type: 'IfBranch', expr: one.expr }, typeEnv, sCtx);
+    return genIfBranch(ctx, { type: 'IfBranch', expr: one.expr }, typeEnv, sCtx, unused);
   }
   // Block form with body
-  if (branch.body) return genIfBlockBody(ctx, branch.body, typeEnv, sCtx);
+  if (branch.body) return genIfBlockBody(ctx, branch.body, typeEnv, sCtx, unused);
   return 'null';
 }
 
-function genIfBlockBody(ctx, body, typeEnv, sCtx) {
+function genIfBlockBody(ctx, body, typeEnv, sCtx, unused = false) {
   const scopeId = ctx.ifScopeCounter++;
   const prefix = `If${scopeId}_`;
-  const innerRenames = new Map();
+  // An enclosing block's names are read here too, as it bound them.
+  const innerRenames = new Map(sCtx?.blockNames ?? []);
   // What else reads the block's names goes through genExpr: it's told them, and their types.
   const blockEnv = new Map(typeEnv ?? []);
   const blockCtx = { ...(sCtx ?? {}), blockNames: innerRenames };
@@ -2209,6 +2227,12 @@ function genIfBlockBody(ctx, body, typeEnv, sCtx) {
 
   for (let si = 0; si < body.length; si++) {
     const s = body[si];
+    if (s.type === 'ImplicitReturn' && unused) {
+      // The block's value goes unused: its last expression runs as a statement.
+      lines.push(s.expr ? genStatementExpr(ctx, s.expr, blockEnv, blockCtx) : 'null');
+      lastAssignVar = null;
+      continue;
+    }
     if (s.type === 'ImplicitReturn') {
       // A call's reply is its one value, as in the expression form.
       const v = genInner(s.expr);
@@ -2285,7 +2309,7 @@ function genIfBlockBody(ctx, body, typeEnv, sCtx) {
     }
     if (s.type === 'ExprStatement') {
       // Run for its effect: a call, or a nested `if`.
-      lines.push(genInner(s.expr));
+      lines.push(s.expr?.type === 'IfExpr' ? genStatementExpr(ctx, s.expr, blockEnv, blockCtx) : genInner(s.expr));
       lastAssignVar = null;
       continue;
     }

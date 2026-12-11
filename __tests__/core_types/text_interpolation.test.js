@@ -182,6 +182,10 @@ describe('text interpolation — runtime', () => {
         return result: "smile \u{1F600}!"
       end @escUnicode
 
+      @escControl = () -->
+        return result: "\u{1b}[2m\u{7}"
+      end @escControl
+
       @escHex = () -->
         return result: "byte=\x41"
       end @escHex
@@ -538,6 +542,13 @@ describe('text interpolation — runtime', () => {
   // A bare backslash (not followed by a recognised escape char or `{` after `#`)
   // is a compile error.
   // ═══════════════════════════════════════════════════════════════════════════════
+
+  it('Text — escape sequences in double-quoted strings — \\u{…} of a control character goes on the wire escaped', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'escControl', from: 'c' } },
+      { output: { id: '1', 'ty': [{ result: 'Text' }], re: [{ result: '\u001b[2m\u0007' }], to: 'c' } },
+    );
+  });
 
   it('Text — escape sequences in double-quoted strings — \\#{...} produces literal "#{...}" and suppresses interpolation there', async () => {
     await expectBehavior(script,

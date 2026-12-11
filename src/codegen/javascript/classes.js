@@ -1,4 +1,5 @@
 import { bodyValue } from '../../return_shapes.js';
+import { readsCell } from '../file_news.js';
 import { wireDefault } from '../../type_defaults.js';
 import { inferType } from '../../type_infer.js';
 import { makerTag } from '../../actor_values.js';
@@ -887,21 +888,15 @@ function genClass(ctx, actor, exportKw, remotes = null) {
     return `this.#_join(${m[1]}.spawn(${code.slice(m[0].length)})`;
   };
   // A cell made by a remote construction (\`lists = Dir[Lines](…)\`) has its address when the
-  // reply comes. The block goes on meanwhile; a later line that reads the cell waits for it.
+  // reply comes. The block goes on meanwhile; a later line that reads the cell, itself or
+  // through a function of the file it calls, waits for it (src/codegen/file_news.js).
   const awaitingNew = new Map(); // cell → the local its reply settles
-  const namesIn = (node, into = new Set()) => {
-    if (!node || typeof node !== 'object') return into;
-    if (Array.isArray(node)) { for (const n of node) namesIn(n, into); return into; }
-    if (typeof node.name === 'string') into.add(node.name);
-    for (const v of Object.values(node)) if (v && typeof v === 'object') namesIn(v, into);
-    return into;
-  };
   function genOneInitLine(s) {
     const waits = [];
     if (awaitingNew.size) {
-      const read = namesIn(s.type === 'ExprStatement' ? s.expr : s.value);
+      const read = s.type === 'ExprStatement' ? s.expr : s.value;
       for (const [cell, local] of awaitingNew) {
-        if (read.has(cell)) { waits.push(`    await ${local};`); awaitingNew.delete(cell); }
+        if (readsCell(read, cell, mergedActor.functions || actor.functions || [])) { waits.push(`    await ${local};`); awaitingNew.delete(cell); }
       }
     }
     const line = (waits.length ? waits.join('\n') + '\n' : '') + genOneInitLineCore(s);

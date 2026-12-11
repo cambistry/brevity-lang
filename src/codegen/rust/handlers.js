@@ -1,3 +1,4 @@
+import { ownCellsByOp } from '../own_cells.js';
 import { bodyValue } from '../../return_shapes.js';
 import { replyFieldsOf } from '../../call_types.js';
 // handlers.js — Handler and child actor generation for Rust codegen
@@ -555,12 +556,14 @@ function genRustLambdaArms(start, privateFns) {
       );
       const mutableVars = findMutableVars(fnNode.body);
       const functionAnalysis = analyzeFunctions(fnNode.body, mutableVars, capTypeEnv);
+      // The lambda's own cells, read from their places, as a handler's are.
+      const lambdaCells = new Set(fnNode.body.filter(s => s.type === 'RefDecl').map(s => s.name));
       const savedSsaScope = G.ctx.ssaScope;
       const savedSsaCounts = G.ctx.ssaCounts;
       // Lambda inlined inside handle_op match arm: early returns short-circuit
       // handle_op via the `(re, ty_re, handled)` tuple.
       const lambdaRetExpr = (fields, te) => {
-        const refNames = new Set();
+        const refNames = lambdaCells;
         const reBody = genRustReBody(fields, te, refNames);
         const tyBody = genRustTyBody(fields, te, refNames);
         const tyPart = tyBody ? `Some(${tyBody})` : 'None';
@@ -569,7 +572,7 @@ function genRustLambdaArms(start, privateFns) {
       const locals = genRustLocals(fnNode.body, capTypeEnv, functionAnalysis, mutableVars, '                ', privateFns, lambdaRetExpr);
       if (locals) lambdaLines.push(locals);
       if (reply) {
-        const refNames = new Set();
+        const refNames = lambdaCells;
         lambdaLines.push(`                re = Some(${genRustReBody(reply.fields, capTypeEnv, refNames)});`);
         const ty = genRustTyBody(reply.fields, capTypeEnv, refNames);
         if (ty) lambdaLines.push(`                ty_re = Some(${ty});`);
@@ -580,7 +583,7 @@ function genRustLambdaArms(start, privateFns) {
         const I = '                ';
 
         function makeReturnFromFields(fields, env = capTypeEnv) {
-          const refNames = new Set();
+          const refNames = lambdaCells;
           const reBody = genRustReBody(fields, env, refNames);
           return `re = Some(${reBody}); handled = true; return (re, ty_re, handled);`;
         }
@@ -624,11 +627,11 @@ function genRustLambdaArms(start, privateFns) {
           lambdaLines.push(genGuardBlock(g.expr, I));
         }
         if (termReturn) {
-          const refNames = new Set();
+          const refNames = lambdaCells;
           lambdaLines.push(`${I}re = Some(${genRustReBody(termReturn.fields, capTypeEnv, refNames)});`);
         }
       } else if (fnNode.body.some(s => s.type === 'Return')) {
-        const refNames = new Set();
+        const refNames = lambdaCells;
         const ret = fnNode.body.find(s => s.type === 'Return');
         lambdaLines.push(`                re = Some(${genRustReBody(ret.fields, capTypeEnv, refNames)});`);
         const ty = genRustTyBody(ret.fields, capTypeEnv, refNames);
@@ -780,8 +783,11 @@ function rustGuardBlock(ifExpr, bI, typeEnv, makeReturnLines, makeRetExpr = null
       } else if (bs.type === 'TypedAssign' || bs.type === 'Assign') {
         out.push(genRustBranchBind(bs, env, bII, enclosing));
       } else {
-        // Writes and calls: anything else a branch does before it returns.
-        const code = walk(bs);
+        // Writes and calls: anything else a branch does before it returns. An expression
+        // before the branch's last statement (a call) is run for its effect.
+        const stmt = bs.type === 'ImplicitReturn' && bs.expr && bs !== branchBody[branchBody.length - 1]
+          ? { type: 'ExprStatement', expr: bs.expr, ...(bs.loc && { loc: bs.loc }) } : bs;
+        const code = walk(stmt);
         if (code) out.push(code);
       }
     }
@@ -1030,6 +1036,28 @@ function tagWireReply(tyBody) {
   return `if bv_from_wire_caller(from) { self.wire_tag = Some(${tyBody}); }`;
 }
 
+// A class's functions' own cells (src/codegen/own_cells.js), by the op that runs each.
+const ownCellOps = (actor) => ownCellsByOp(actor.functions, rustOpKey);
+
+// What their places held as a call starts, put back as it ends, as handle_op does.
+function childOwnCells(actor, name) {
+  const byOp = ownCellOps(actor);
+  if (!byOp.size) return '';
+  const arms = [...byOp].map(([op, names]) => `            ${JSON.stringify(op)} => &${JSON.stringify(names)},`).join('\n');
+  return `    fn child_${name}_dispatch(&mut self, op: &str, payload: &Value, id: &str, from: &str) -> Value {
+        let own: &[&str] = match op {
+${arms}
+            _ => &[],
+        };
+        if own.is_empty() { return self.child_${name}_dispatch_body(op, payload, id, from); }
+        let _saved_cells = self.bv_cells_save(own);
+        let _r = self.child_${name}_dispatch_body(op, payload, id, from);
+        self.bv_cells_restore(_saved_cells);
+        _r
+    }
+`;
+}
+
 function genRustChildDispatch(actor) {
   const _isPublicFn = f => f.name && (f.name.startsWith('@') || f.name === 'set' || f.name === 'update' || f.name.startsWith('set@') || f.name.startsWith('subscribe@') || f.name.startsWith('new@') || f.name === 'new');
   const publicFns = actor.functions.filter(f => _isPublicFn(f));
@@ -1095,7 +1123,7 @@ ${m[2]}
         match self.current_${name}_instance { Some(i) => format!("${name}/{}", i), None => "${name}".to_string() }
     }
 
-    fn child_${name}_dispatch(&mut self, op: &str, payload: &Value, id: &str, from: &str) -> Value {
+${childOwnCells(actor, name)}    fn child_${name}_dispatch${ownCellOps(actor).size ? '_body' : ''}(&mut self, op: &str, payload: &Value, id: &str, from: &str) -> Value {
         // The request's from, as a function's \`(:from)\` reads it: as it arrived, or for
         // a call within us (\`__self\`, \`__parent\`) the calling scope.
         self.req_from = if from.starts_with("__") { self.call_scope.clone() } else { from.to_string() };${actor.membersOf || actor.isPublic || actor.remoteLayers?.length ? `${actor.membersOf ? `

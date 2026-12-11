@@ -47,6 +47,12 @@ describe('a typed value\'s List fields on the wire', () => {
       t = List.last(c.cards) as Text
       return t
     }
+    @chosen = {
+      cs List[Column] = [Column(slug: "a", cards: []), Column(slug: "inbox", cards: [])]
+      filled List[Column] = List.map(cs) (c Column) -> { if (c.slug == "inbox") Column(slug: c.slug, cards: ["x"]) else c }
+      kept List[Column] = List.filter(filled) (c Column) -> { List.size(c.cards) > 0 }
+      return kept
+    }
   `;
 
   it('a List field of named fields', async () => {
@@ -95,6 +101,13 @@ describe('a typed value\'s List fields on the wire', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'typed', from: 'c' } },
       { output: { id: '1', re: ['a', 'b'], ty: ['%t', 'List', ['Text']], to: 'c' } },
+    );
+  });
+
+  it('a lambda\'s value of the type, made or given back, read by the next lambda', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'chosen', from: 'c' } },
+      { output: { id: '1', re: [[{ slug: 'inbox', cards: ['x'] }]], ty: ['%t', 'List', [':Column']], to: 'c' } },
     );
   });
 

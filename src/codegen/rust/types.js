@@ -1533,8 +1533,9 @@ function convertBranchExpr(raw, expr, targetType, brevityType) {
   if (targetType === 'Value' && needsJsonWrap(expr)) return `json!(${raw})`;
   if (targetType === 'Value') return raw.startsWith('Value::') || raw.startsWith('json!(') || raw.startsWith('bv_val(') ? raw : `bv_val(${raw})`;
   if (targetType === 'String' && expr.type === 'StringLiteral') return `${raw}.to_string()`;
-  // StateVar/RefRead return Value, as \`a ?? b\` does — convert to target type
-  if ((expr.type === 'StateVar' || expr.type === 'RefRead' || (expr.type === 'BinaryExpr' && expr.op === '??') || (expr.type === 'FunctionCallExpr' && expr.callee?.type === 'Identifier' && G.ctx.actorFnNames.has(expr.callee.name))) && targetType && targetType !== 'Value') {
+  // StateVar/RefRead return Value, as \`a ?? b\` does, and so does a branch read as one (a
+  // cell's): convert to target type.
+  if ((raw.startsWith('bv_val(') || expr.type === 'StateVar' || expr.type === 'RefRead' || (expr.type === 'BinaryExpr' && expr.op === '??') || (expr.type === 'FunctionCallExpr' && expr.callee?.type === 'Identifier' && G.ctx.actorFnNames.has(expr.callee.name))) && targetType && targetType !== 'Value') {
     const brevityType = (targetType === 'i64' || targetType === INT_TYPE) ? 'Integer' : targetType === 'f64' ? 'Float' : targetType === 'String' ? 'Text' : targetType === 'bool' ? 'Boolean' : null;
     if (brevityType) return convertFromValue(raw, brevityType);
   }

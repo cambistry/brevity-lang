@@ -1,0 +1,64 @@
+// The rust target in opre: each `.bv` actor's build is a program, `build.rs`, built by cargo
+// to a binary beside it, `build`, and each actor runs as a process of its own. An actor here
+// has the face a js build's has (`create(binding)`, `receive(msg)`), so the host routes to it
+// as to any other. Messages cross its stdin and stdout as JSON lines (src/codegen/wire_json.js).
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, renameSync } from 'fs';
+import { spawn, spawnSync } from 'child_process';
+import { createInterface } from 'readline';
+import { dirname, join } from 'path';
+import { fileURLToPath } from 'url';
+import { wireParse, wireStringify } from '../src/codegen/wire_json.js';
+
+const CARGO_TOML = join(dirname(fileURLToPath(import.meta.url)), '..', 'rust', 'Cargo.toml');
+
+// Builds programs (`[rs, binary]` pairs) to their binaries, optimised, one after another in a
+// cargo workspace of the app's (`dir`): its dependencies are built once, there. A build that
+// fails is thrown with cargo's messages, naming its file.
+export function compileBinaries(pairs, dir) {
+  if (!pairs.length) return;
+  mkdirSync(join(dir, 'src'), { recursive: true });
+  const toml = join(dir, 'Cargo.toml');
+  if (!existsSync(toml) || readFileSync(toml, 'utf8') !== readFileSync(CARGO_TOML, 'utf8')) copyFileSync(CARGO_TOML, toml);
+  for (const [rs, binary] of pairs) {
+    copyFileSync(rs, join(dir, 'src', 'main.rs'));
+    const r = spawnSync('cargo', ['build', '--release', '--quiet'], { cwd: dir, encoding: 'utf8', env: { ...process.env, RUSTFLAGS: '-A warnings' } });
+    if (r.status !== 0) throw new Error(`rust build failed: ${rs}\n${r.stderr || r.error?.message}`);
+    // Whole or not at all: written under another name and renamed into place.
+    const partial = `${binary}.partial`;
+    copyFileSync(join(dir, 'target', 'release', 'brevity-actor'), partial);
+    chmodSync(partial, 0o755);
+    renameSync(partial, binary);
+  }
+}
+
+// An actor run from its binary: its body runs as it starts, and `create` settles once it
+// has, when it first waits for a message. What it posts goes to `binding.post`; what it writes
+// to stderr is passed on.
+export function rustActorOf(binary) {
+  return {
+    async create(binding) {
+      const child = spawn(binary, [], { stdio: ['pipe', 'pipe', 'inherit'], env: { ...process.env, BREVITY_READY: '1' } });
+      // An actor's process ends with the host's.
+      child.unref();
+      child.stdout.unref?.();
+      child.stdin.on('error', () => { /* the exit reports it */ });
+      let made;
+      const body = new Promise((resolve) => { made = resolve; });
+      createInterface({ input: child.stdout }).on('line', (line) => {
+        if (!line.trim()) return;
+        let msg;
+        try { msg = wireParse(line); } catch { process.stderr.write(`${line}\n`); return; }
+        if (msg && msg.ev === 'ready' && Object.keys(msg).length === 1) { made(); return; }
+        binding.post(msg);
+      });
+      child.on('exit', (code, signal) => {
+        made();
+        if (code !== 0) binding.fault?.({ op: null, message: null, error: new Error(`${binary} exited (${code ?? signal})`) });
+      });
+      const actor = { receive(msg) { child.stdin.write(`${wireStringify(msg)}\n`); } };
+      binding.created?.(actor);
+      await body;
+      return actor;
+    },
+  };
+}

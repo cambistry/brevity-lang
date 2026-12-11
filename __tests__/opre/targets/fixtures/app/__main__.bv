@@ -1,0 +1,12 @@
+use Greeter = "./greeter"
+use Part = "./part"
+
+@greet = (name: Text) -> {
+  g Text = Greeter.greet(:name)
+  return g
+}
+
+@next! = (n Integer) -> {
+  d Integer = Part.double!(n)
+  return d + 1
+}

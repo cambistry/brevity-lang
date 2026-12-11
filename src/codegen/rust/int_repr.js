@@ -19,9 +19,9 @@ export function intToValue(expr) {
   return `bv_bigint_to_value(&${expr})`;
 }
 
-/** Convert an Integer expression to usize (for indexing) */
+/** Convert an Integer expression, a BigInt or a Value, to usize (for indexing) */
 export function intToUsize(expr) {
-  return `(${expr}).to_usize().unwrap_or(0)`;
+  return `(${expr}).bv_usize()`;
 }
 
 /** Binary arithmetic: use references to avoid move */

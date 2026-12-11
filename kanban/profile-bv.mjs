@@ -7,8 +7,12 @@
 // most frequent. Then the CPU of the keys, by kind of work and by function. The copy has no git,
 // so the board's sync does nothing.
 //
-//   node kanban/profile-bv.mjs [--load <n>] [--keys <n>] [--top <n>] [<.kanban>]
+//   node kanban/profile-bv.mjs [--target <t>] [--load <n>] [--keys <n>] [--top <n>] [<.kanban>]
 //
+//   --target <t> the language the board's actors are built in: js (default), erlang or rust
+//                (opre/README.md). Built first, timed apart from the first paint. On erlang
+//                and rust the CPU and its profile are the host's alone: the actors run in
+//                processes of their own.
 //   --load <n>   n busy processes beside the board, as a test run's workers are (default 0)
 //   --keys <n>   cursor presses to time; column moves are a fifth of them (default 20)
 //   --top <n>    functions to list by CPU (default 15)
@@ -22,10 +26,21 @@ import { cpus, tmpdir } from 'os';
 import { dirname, join, relative } from 'path';
 import { fileURLToPath } from 'url';
 import { Session } from 'inspector/promises';
-import { appOf, start } from '../opre/host.mjs';
+import { appOf, build, start, TARGETS } from '../opre/host.mjs';
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
+const target = (() => {
+  const at = args.indexOf('--target');
+  if (at < 0) return 'js';
+  const t = args[at + 1];
+  if (!Object.hasOwn(TARGETS, t)) {
+    console.error(`profile-bv: --target takes one of ${Object.keys(TARGETS).join(', ')}`);
+    process.exit(2);
+  }
+  args.splice(at, 2);
+  return t;
+})();
 const option = (name, fallback) => {
   const at = args.indexOf(name);
   if (at < 0) return fallback;
@@ -109,11 +124,14 @@ const quiet = async (from) => {
   return performance.now() - from - 300;
 };
 
-console.log(`load: ${load} busy processes, ${cpus().length} cores`);
+console.log(`target: ${target}; load: ${load} busy processes, ${cpus().length} cores`);
 let t = performance.now();
-const host = await start([appOf('kanban/bv', { root })], { process: proc, spawn: () => ({ status: 0 }), trace });
+await build(appOf('kanban/bv', { root }), { target });
+console.log(`build ${(performance.now() - t).toFixed(0)} ms`);
+t = performance.now();
+const host = await start([appOf('kanban/bv', { root })], { process: proc, spawn: () => ({ status: 0 }), trace, target });
 await painted(1);
-console.log(`first paint ${(performance.now() - t).toFixed(0)} ms, building included`);
+console.log(`first paint ${(performance.now() - t).toFixed(0)} ms`);
 const startup = await quiet(t);
 const s = tally();
 console.log(`start, until quiet ${startup.toFixed(0)} ms, ${s.messages} messages, ${s.reads} reads`);
