@@ -65,7 +65,7 @@ erl_crash.dump
 !.claude/commands/
 
 # Kanban board worktree (kanban branch)
-.kanban/
+/.kanban
 
 # Ticket worktrees (one branch per ticket)
 .worktrees/
