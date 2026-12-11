@@ -192,7 +192,9 @@ An Accepted ticket, any station's, the top one first:
 node kanban/land.mjs <slug> --message <file> --test "<command>"
 ```
 
-The message is in a scratchpad file; the test command is chosen as for readying.
+The message is in a scratchpad file; the test command is chosen as for readying. A ticket the user
+sends straight to `main` on a green `review.mjs` run (2026-12-09) lands with `--test true` when
+`main` hasn't moved since that run: the suite isn't run twice on the same tree.
 
 - It claims the one landing slot. Exit 2: another station lands; go on in the work order (under
   `accepted`: say so and stop).
