@@ -12,3 +12,18 @@ choice), every station in the tests is that name: 14 of the claim tests fail. Fo
 Want: the tests' stations their own whatever the checkout's config holds, with station naming
 unchanged. Git's environment config (`GIT_CONFIG_COUNT`, `GIT_CONFIG_KEY_0`, `GIT_CONFIG_VALUE_0`)
 outranks a repo's local config.
+
+## Done
+
+`kanban/__tests__/claim.test.js` names each station through git's environment config
+(`GIT_CONFIG_COUNT`/`_KEY_0`/`_VALUE_0`) beside `BREVITY_STATION`, for its runs and its race hook.
+Station naming (`kanban/station.mjs`) is unchanged. Test-only.
+
+### Probed
+
+| `kanban.station` set in the checkout | main | branch |
+|---|---|---|
+| `claim.test.js` | 14 of 38 fail (every station the config's name) | 38 pass |
+
+Not probed: a checkout without `kanban.station` (none here). Unchanged: the other board tests, which name stations by passing `cwd` or the env to
+`stationName` directly (`land.test.js`, `claims.test.js`) and passed with it set.
