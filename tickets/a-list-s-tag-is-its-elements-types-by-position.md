@@ -3,6 +3,9 @@ created: 2026-12-10
 ---
 # A List's tag is its elements' types by position
 
+**Folded into `a-one-slot-tuple-is-its-value-inside-each-runtime`** (the user, 2026-12-10): done
+there, and closes with it.
+
 The user, 2026-12-10, settling `a-one-slot-tuple-is-its-value-inside-each-runtime`'s live text tag:
 - **No `%or` or `%and` in any `ty`,** within a file or between files. Those forms describe types in
   Brevity's notation and in service documents, not values.

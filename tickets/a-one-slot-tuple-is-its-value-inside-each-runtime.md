@@ -42,11 +42,15 @@ it; the order of targets is free.
   `a-handler-s-reply-and-a-call-s-result-hold-one-value-bare` (To Do).
 - **One empty List** is `re: []` with its tag alone; the `[[]]` exception goes (every value is
   typed, so its tag says which).
-- **Live text's tag:** a List's tag is its elements' types by position, never a content type, and
-  no `ty` holds `%or`/`%and`. Its own ticket, next: `a-list-s-tag-is-its-elements-types-by-position`
-  (Queued). Here, live text's reply takes that form: `re: ['intro ', '#<:template:@0>'], ty: ['%t',
-  'List', 'Text', '&Text']`; other List tags stay as they are until that ticket.
-
+- **Lists, folded in** (the user's review, 2026-12-10): `a-list-s-tag-is-its-elements-types-by-position`
+  is done here, as that ticket states it. A List's elements travel as a tuple, one bare: `[5]` is
+  `re: 5, ty: ['%t', 'List', 'Integer']`; `['intro ', x]` is `ty: ['%t', 'List', ['Text', '&Text']]`.
+  A List's tag is `['%t', 'List', T]`, `T` its elements' types by position as a tuple; no `ty`
+  holds `%or`/`%and`. Empty: `re: []`, `ty: ['%t', 'List']` (default).
+- **A one-slot args tuple's `ty` is bare too** (the review): `op: [5, 'f'], ty: 'Integer'`, never
+  `ty: ['Integer']`, which is refused (`bad_op`) as a bracketed `op` is. Tests and fixtures
+  corrected wherever they write it.
+- **The reply-shape matrix's wanted values** take these forms where this branch's probe reads them.
 
 ## Done
 
