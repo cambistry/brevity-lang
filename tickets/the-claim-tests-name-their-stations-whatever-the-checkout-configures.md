@@ -1,6 +1,6 @@
 ---
 created: 2026-12-10
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/the-claim-tests-name-their-stations-whatever-the-checkout-configures
+commit: https://github.com/cambistry/brevity-lang/commit/653e1ed75cdee482506df47c4ebf52f71d4eebd6
 ---
 # The claim tests name their stations whatever the checkout configures
 
