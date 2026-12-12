@@ -189,3 +189,55 @@ Before readying again:
   `an-instance-s-function-relays-a-callback-s-reply`).
 - (The nit) A several-values read wanted refused names its error by form: a named field "and this
   takes one value", an untyped bind "'v' needs a type".
+
+## Sent back from review (2026-12-12)
+
+The forms are right against `notes/opre-op-args-bracketed-re-collapsed-2026-12-11.md`: every
+reply in wire form, names only a bare object, a List of one its element, no bracketed one-slot
+form at any level; the 2026-12-10 send-back's steps and the user's decisions are applied. Sent
+back for what follows.
+
+**Ticket slugs on `main` (the user's decision, 2026-12-12).** The branch commits 153 slugs into
+`__tests__/types/reply_shapes.js`: a `ticket:` on 57 harvested rows and programs, printed beside a
+failing row, and `UNHARVESTED`, 96 tickets with why. Tickets live on `kanban` and aren't durable
+here; `UNHARVESTED` is a snapshot of the board on `main`. Nothing else on `main` names a ticket.
+This supersedes item 4's "the ticket named beside it" and the harvest decision's "the report's
+summary lists the tickets left unharvested, by slug".
+
+**The `op` rules aren't exercised.** The report sends each shape's runner as a bare name
+(`{ id, op: 'r_N', from }`) and the runner passes the shape's args in Brevity
+(`@r_N = { return @f_N(5, "x") }`), so no arg ever crosses the wire. The rules to verify, from the
+2026-12-11 note:
+- an op's args are always an array, one arg included: `f(5)` is `op: [[5], "f"]`;
+- `ty` collapses `[T]` to `T` at every level, though the arg tuple it describes doesn't:
+  `ty: "Integer"`, `{ k: "Integer" }` for `f(k: 1)`, `["%t", "List", "Integer"]` for `f([7])`.
+
+Checked on `main` (c8dc1d7a) with `_bv_malformed`:
+
+| Message | Reader |
+|---|---|
+| `op: [[5], "f"], ty: "Integer"` | ok |
+| `op: [5, "f"], ty: "Integer"` | malformed |
+| `op: [[5], "f"], ty: ["Integer"]` | malformed |
+| `op: [[{ k: 1 }], "f"], ty: [{ k: "Integer" }]` | malformed |
+| `op: [[7], "f"], ty: ["%t", "List", "Integer"]` | ok |
+| `op: [[7], "f"], ty: ["%t", "List", ["Integer"]]` | **ok: should be malformed** (an inner `[T]` not reduced) |
+| `op: "f"` / `op: [[], "f"]` | ok / malformed |
+
+Before readying again:
+1. Rows name what they are, not where they came from: a descriptive name, and the note the wanted
+   reply rests on where there is one. The `ticket:` field goes, from rows and programs.
+2. A harvested ticket names its rows (in its `.kanban` file, a line with the row names), so the
+   link from a ticket to its rows lives with the ticket and goes with it.
+3. `UNHARVESTED` moves to this ticket as its harvest log, off `main`.
+4. The report prints row names only; no slug in its output or summary.
+5. Each shape with args is also sent its args on the wire: `op: [[…args], "f_N"]` with its `ty`,
+   written in wire form beside the row (`arg` in Brevity stays for the runner) and checked by
+   `_bv_malformed` as the module loads, the reply matched as now. Rows cover a lone positional, two
+   positionals, a names-only arg, a List of one (`ty: ["%t", "List", "Integer"]`) and none.
+6. The load check refuses an inner `[T]` in `ty` (op and re), as the note's "at every level"
+   says: by `_bv_malformed` once the reader refuses it (filed on its own), else by the matrix.
+7. `a param of an actor`: its `ty` written exactly, not `ANY` (only the address varies).
+8. The stale comment at `reply_shapes.js:222` (`[{ k: [5, 'x'] }]`) gives the named form as the
+   code builds it, `{ k: [5, 'x'] }`.
+9. Rerun the report on all four targets and record the baseline.
